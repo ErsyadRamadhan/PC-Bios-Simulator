@@ -82,6 +82,10 @@ export function BiosSetupScreen() {
   const unlockBiosPassword = useSimulationStore((s) => s.unlockBiosPassword);
 
   const initialSnap = getBiosScreenSnapshot(pcId);
+  const [postBios] = useState<BiosConfig>(() => ({
+    ...committedBios,
+    bootOrder: [...committedBios.bootOrder],
+  }));
   const [draft, setDraft] = useState<BiosConfig>(() => ({
     ...committedBios,
     bootOrder: [...committedBios.bootOrder],
@@ -156,8 +160,11 @@ export function BiosSetupScreen() {
   const cpu = getCpuSpec(hardware.cpuId);
   const ssd = disks.find((d) => d.key === 'disk-0');
   const usb = disks.find((d) => d.isRemovable);
-  const ssdConnected = isDiskPhysicallyConnected(ssd, hardware, draft);
-  const usbConnected = isDiskPhysicallyConnected(usb, hardware, draft);
+  // Real motherboard behavior: drive enumeration reflects POST-time CMOS settings until Save & Exit + Reboot
+  const ssdConnected = isDiskPhysicallyConnected(ssd, hardware, postBios);
+  const usbConnected = isDiskPhysicallyConnected(usb, hardware, postBios);
+  const sataActiveAtPost = postBios.sataControllerEnabled;
+  const bootDisplayBios: BiosConfig = { ...postBios, bootMode: draft.bootMode };
 
   const openSubmenu = useCallback((id: Exclude<BiosSubmenuId, null>) => {
     setSubmenu(id);
@@ -347,7 +354,7 @@ export function BiosSetupScreen() {
           id: 'sata-ctrl',
           label: 'OnChip SATA Controller',
           value: `[${draft.sataControllerEnabled ? 'Enabled' : 'Disabled'}]`,
-          help: 'Enable or disable onboard SATA III controller. Disabling hides MidasForce SSD.',
+          help: 'Enable or disable onboard SATA III controller. Changes apply after Save & Exit (F10) and restart.',
           onActivate: toggle('sataControllerEnabled'),
           onStep: toggle('sataControllerEnabled'),
         },
@@ -363,14 +370,14 @@ export function BiosSetupScreen() {
           id: 'sata-port-1',
           label: 'SATA Port 1',
           value: ssdConnected && ssd ? `[${ssd.model}]` : '[Not Present]',
-          help: 'Primary SATA III channel status.',
+          help: 'Primary SATA III channel status detected at POST. Enable SATA Controller and Save & Exit to detect.',
           readonly: true,
         },
         {
           id: 'sata-port-2',
           label: 'SATA Port 2',
           value:
-            hardware.opticalAttached && draft.sataControllerEnabled
+            hardware.opticalAttached && sataActiveAtPost
               ? `[${hardware.opticalDrive}]`
               : '[Not Present]',
           help: 'Optical drive connected to SATA Port 2.',
@@ -589,7 +596,7 @@ export function BiosSetupScreen() {
         {
           id: 'sub-boot-1',
           label: '1st Boot Device',
-          value: `[${getBootCategoryLabel(draft.bootOrder[0], disks, hardware, draft)}]`,
+          value: `[${getBootCategoryLabel(draft.bootOrder[0], disks, hardware, bootDisplayBios)}]`,
           help: 'Primary boot device checked after POST. Press +/- or Enter to change.',
           onActivate: () => cycleBootOptionAt(0, 1),
           onStep: (dir) => cycleBootOptionAt(0, dir),
@@ -597,7 +604,7 @@ export function BiosSetupScreen() {
         {
           id: 'sub-boot-2',
           label: '2nd Boot Device',
-          value: `[${getBootCategoryLabel(draft.bootOrder[1], disks, hardware, draft)}]`,
+          value: `[${getBootCategoryLabel(draft.bootOrder[1], disks, hardware, bootDisplayBios)}]`,
           help: 'Secondary boot device.',
           onActivate: () => cycleBootOptionAt(1, 1),
           onStep: (dir) => cycleBootOptionAt(1, dir),
@@ -605,7 +612,7 @@ export function BiosSetupScreen() {
         {
           id: 'sub-boot-3',
           label: '3rd Boot Device',
-          value: `[${getBootCategoryLabel(draft.bootOrder[2], disks, hardware, draft)}]`,
+          value: `[${getBootCategoryLabel(draft.bootOrder[2], disks, hardware, bootDisplayBios)}]`,
           help: 'Tertiary boot device.',
           onActivate: () => cycleBootOptionAt(2, 1),
           onStep: (dir) => cycleBootOptionAt(2, dir),
@@ -652,7 +659,7 @@ export function BiosSetupScreen() {
           id: 'hdd-1st',
           label: '1st Drive',
           value: usbFirst ? usbLabel : ssdLabel,
-          help: 'Specifies the boot sequence from the available drives. Press Enter or +/- to swap.',
+          help: 'Specifies the 1st drive checked at boot. Set to [USB:SanDisk] to boot Windows installer from USB (Enter or +/- to swap).',
           onActivate: swapSsdAndUsb,
           onStep: swapSsdAndUsb,
         },
@@ -693,7 +700,7 @@ export function BiosSetupScreen() {
           id: 'cd-1st',
           label: '1st Optical Drive',
           value:
-            hardware.opticalAttached && draft.sataControllerEnabled
+            hardware.opticalAttached && sataActiveAtPost
               ? `[${hardware.opticalDrive}]`
               : '[Not Detected]',
           help: 'SATA optical drive.',
@@ -1094,6 +1101,18 @@ export function BiosSetupScreen() {
       const toggleMode = () =>
         setDraft((p) => ({ ...p, bootMode: p.bootMode === 'UEFI' ? 'LEGACY' : 'UEFI' }));
 
+      const usbFirstInHdd =
+        usbConnected &&
+        Boolean(usb) &&
+        draft.bootOrder.indexOf('USB') !== -1 &&
+        draft.bootOrder.indexOf('USB') < draft.bootOrder.indexOf('SSD');
+      const hddSummaryValue =
+        usbFirstInHdd && usb
+          ? `[USB:${usb.model}]`
+          : ssdConnected && ssd
+            ? `[SATA:${ssd.model}]`
+            : '[Not Detected]';
+
       return [
         {
           id: 'boot-prio-sub',
@@ -1105,7 +1124,7 @@ export function BiosSetupScreen() {
         {
           id: 'boot-hdd-sub',
           label: '► Hard Disk Drives',
-          value: ssdConnected && ssd ? `[${ssd.model}]` : '[Not Detected]',
+          value: hddSummaryValue,
           help: 'View detected internal hard disk / SSD drives.',
           isSubmenu: true,
           onActivate: () => openSubmenu('BOOT_HDD'),
@@ -1121,7 +1140,8 @@ export function BiosSetupScreen() {
         {
           id: 'boot-cd-sub',
           label: '► CD-ROM Drives',
-          value: hardware.opticalAttached ? `[${hardware.opticalDrive}]` : '[None]',
+          value:
+            hardware.opticalAttached && sataActiveAtPost ? `[${hardware.opticalDrive}]` : '[None]',
           help: 'View optical CD/DVD drives.',
           isSubmenu: true,
           onActivate: () => openSubmenu('BOOT_CDROM'),
@@ -1144,7 +1164,7 @@ export function BiosSetupScreen() {
         {
           id: 'boot-opt-1',
           label: 'Boot Option #1',
-          value: `[${getBootCategoryLabel(draft.bootOrder[0], disks, hardware, draft)}]`,
+          value: `[${getBootCategoryLabel(draft.bootOrder[0], disks, hardware, bootDisplayBios)}]`,
           help: '1st boot device. Set to USB to boot Windows 10 Installation Media.',
           onActivate: () => cycleBootOptionAt(0, 1),
           onStep: (dir: -1 | 1) => cycleBootOptionAt(0, dir),
@@ -1152,7 +1172,7 @@ export function BiosSetupScreen() {
         {
           id: 'boot-opt-2',
           label: 'Boot Option #2',
-          value: `[${getBootCategoryLabel(draft.bootOrder[1], disks, hardware, draft)}]`,
+          value: `[${getBootCategoryLabel(draft.bootOrder[1], disks, hardware, bootDisplayBios)}]`,
           help: '2nd boot device if Boot Option #1 is unavailable.',
           onActivate: () => cycleBootOptionAt(1, 1),
           onStep: (dir: -1 | 1) => cycleBootOptionAt(1, dir),
@@ -1160,7 +1180,7 @@ export function BiosSetupScreen() {
         {
           id: 'boot-opt-3',
           label: 'Boot Option #3',
-          value: `[${getBootCategoryLabel(draft.bootOrder[2], disks, hardware, draft)}]`,
+          value: `[${getBootCategoryLabel(draft.bootOrder[2], disks, hardware, bootDisplayBios)}]`,
           help: '3rd boot device.',
           onActivate: () => cycleBootOptionAt(2, 1),
           onStep: (dir: -1 | 1) => cycleBootOptionAt(2, dir),
@@ -1265,12 +1285,15 @@ export function BiosSetupScreen() {
     ];
   }, [
     activeTab,
+    bootDisplayBios,
     cpu,
     cycleBootOptionAt,
     disks,
     draft,
     hardware,
     openSubmenu,
+    postBios,
+    sataActiveAtPost,
     saveBiosChanges,
     sensorTick,
     ssd,

@@ -1,15 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  Cpu,
-  Eraser,
-  FolderPlus,
-  HardDrive,
-  Maximize2,
-  RefreshCw,
-  Trash2,
-} from 'lucide-react';
-import {
   buildDiskTableRows,
   formatSizeMB,
   getAdjacentUnallocatedRight,
@@ -17,6 +7,109 @@ import {
 } from '../../engine/diskEngine';
 import { useSimulationStore } from '../../store';
 import { SetupWindowFrame } from './SetupWindowFrame';
+
+function WinHddIcon() {
+  return (
+    <svg width="20" height="14" viewBox="0 0 20 14" className="shrink-0" aria-hidden="true">
+      <polygon points="3,2 17,2 19,8 1,8" fill="#e5e8ec" stroke="#7d848d" strokeWidth="1" />
+      <rect x="1" y="8" width="18" height="4" rx="0.6" fill="#bfc5ce" stroke="#6c737c" strokeWidth="1" />
+      <rect x="13.5" y="9.3" width="3.5" height="1.2" fill="#5da65d" />
+    </svg>
+  );
+}
+
+function WinRefreshIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      <path d="M12.5 5.5A5 5 0 0 0 4 4.5" fill="none" stroke="#2c75c4" strokeWidth="1.7" strokeLinecap="round" />
+      <polygon points="13.5,2.8 13.8,6.5 10.2,6" fill="#2c75c4" />
+      <path d="M3.5 10.5A5 5 0 0 0 12 11.5" fill="none" stroke="#2c75c4" strokeWidth="1.7" strokeLinecap="round" />
+      <polygon points="2.5,13.2 2.2,9.5 5.8,10" fill="#2c75c4" />
+    </svg>
+  );
+}
+
+function WinDeleteIcon({ disabled }: { disabled?: boolean }) {
+  const stroke = disabled ? '#a4a4a4' : '#b73129';
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      <path d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5" stroke={stroke} strokeWidth="2.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function WinFormatIcon({ disabled }: { disabled?: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      <polygon
+        points="2,9 8,3.5 14,6.5 8,12"
+        fill={disabled ? '#d6d6d6' : '#e6e8eb'}
+        stroke={disabled ? '#a4a4a4' : '#737982'}
+        strokeWidth="1"
+      />
+      <polygon
+        points="2,9 8,12 8,14 2,11"
+        fill={disabled ? '#c2c2c2' : '#b4bac2'}
+        stroke={disabled ? '#a4a4a4' : '#737982'}
+        strokeWidth="1"
+      />
+      <polygon
+        points="8,12 14,6.5 14,8.5 8,14"
+        fill={disabled ? '#b8b8b8' : '#9aa1ab'}
+        stroke={disabled ? '#a4a4a4' : '#737982'}
+        strokeWidth="1"
+      />
+    </svg>
+  );
+}
+
+function WinNewIcon({ disabled }: { disabled?: boolean }) {
+  const fill = disabled ? '#bcbcbc' : '#f2b824';
+  const stroke = disabled ? '#999999' : '#b87d14';
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      <polygon
+        points="8,1 9.6,5.2 14,3.5 11.4,7.3 15.2,9.5 10.9,10.2 12.5,14.3 8.5,11.6 6,15 6.4,10.7 2,11 5.1,8 1.5,5 5.9,5.4 5,1.4 7.5,5"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth="0.7"
+      />
+    </svg>
+  );
+}
+
+function WinLoadDriverIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" fill="#d9e7f7" stroke="#6f89a7" strokeWidth="1" />
+      <path d="M8 8 L13.2 4.2 A6.5 6.5 0 0 1 14 10 Z" fill="#89b7e8" />
+      <circle cx="8" cy="8" r="2" fill="#ffffff" stroke="#6f89a7" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
+function WinExtendIcon({ disabled }: { disabled?: boolean }) {
+  const body = disabled ? '#d4d4d4' : '#d7dde5';
+  const border = disabled ? '#a4a4a4' : '#6c7480';
+  const accent = disabled ? '#a4a4a4' : '#539c4b';
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" className="shrink-0" aria-hidden="true">
+      <rect x="2" y="2" width="12" height="4.5" rx="0.8" fill={body} stroke={border} strokeWidth="0.9" />
+      <rect x="2" y="9.5" width="12" height="4.5" rx="0.8" fill={body} stroke={border} strokeWidth="0.9" />
+      <path d="M5 4.2L5 10.5M3.5 9L5 11L6.5 9" fill="none" stroke={accent} strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function WinWarningTriangleIcon() {
+  return (
+    <svg width="18" height="16" viewBox="0 0 18 16" className="shrink-0 mt-0.5" aria-hidden="true">
+      <polygon points="9,1 17,15 1,15" fill="#f7cf39" stroke="#a67c10" strokeWidth="1" />
+      <rect x="8.3" y="5.5" width="1.4" height="5" fill="#222222" />
+      <rect x="8.3" y="11.7" width="1.4" height="1.5" fill="#222222" />
+    </svg>
+  );
+}
 
 export function DiskPartitionScreen() {
   const disks = useSimulationStore((s) => s.disks);
@@ -226,7 +319,7 @@ export function DiskPartitionScreen() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (confirmModal || detailsModalOpen || loadDriverModalOpen) {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' || (e.altKey && e.key.toLowerCase() === 'c')) {
           e.preventDefault();
           setConfirmModal(null);
           setDetailsModalOpen(false);
@@ -236,10 +329,14 @@ export function DiskPartitionScreen() {
       }
 
       if (inlineMode !== 'NONE') {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' || (e.altKey && e.key.toLowerCase() === 'c')) {
           e.preventDefault();
           setInlineMode('NONE');
           setActionError('');
+        } else if (e.altKey && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          if (inlineMode === 'NEW') handleApplyNew();
+          else handleApplyExtend();
         }
         return;
       }
@@ -270,15 +367,18 @@ export function DiskPartitionScreen() {
         } else if (k === 'f' && canFormat) {
           e.preventDefault();
           setConfirmModal('FORMAT');
-        } else if (k === 'n' && canNew) {
+        } else if (k === 'e' && canNew) {
           e.preventDefault();
           openNewInline();
-        } else if (k === 'e' && canExtend) {
-          e.preventDefault();
-          openExtendInline();
         } else if (k === 'l') {
           e.preventDefault();
           setLoadDriverModalOpen(true);
+        } else if (k === 'x' && canExtend) {
+          e.preventDefault();
+          openExtendInline();
+        } else if (k === 'n' && validation.valid) {
+          e.preventDefault();
+          handleNext();
         }
       }
     };
@@ -291,64 +391,41 @@ export function DiskPartitionScreen() {
       title="Windows Setup"
       testId="disk-partition-screen"
       onBack={() => transitionTo('INSTALLATION_TYPE')}
+      footerVariant="plain"
       footer={
-        <>
-          <div className="flex items-center gap-2 min-w-0">
-            {!validation.valid ? (
-              <button
-                type="button"
-                onClick={() => setDetailsModalOpen(true)}
-                data-testid="partition-warning-banner"
-                className="flex items-center gap-1.5 text-[11.5px] text-[#9b1c1c] hover:underline text-left cursor-pointer truncate"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 text-[#d97706] shrink-0" />
-                <span className="truncate">{validation.summary} (Show details)</span>
-              </button>
-            ) : (
-              <span className="text-[11.5px] text-[#333333] truncate">
-                {ssd?.model ?? 'MidasForce SSD 256 GB'} • {bios.bootMode} (
-                {bios.bootMode === 'UEFI' ? 'GPT' : 'MBR'})
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            disabled={!validation.valid}
-            onClick={handleNext}
-            data-testid="partition-next-btn"
-            data-kbd-autofocus={validation.valid ? 'true' : undefined}
-            className="win-classic-btn win-classic-btn-primary shrink-0"
-          >
-            Next
-          </button>
-        </>
+        <button
+          type="button"
+          disabled={!validation.valid}
+          onClick={handleNext}
+          data-testid="partition-next-btn"
+          data-kbd-autofocus={validation.valid ? 'true' : undefined}
+          className="win-setup-aero-btn shrink-0"
+        >
+          <span className="underline">N</span>ext
+        </button>
       }
     >
       <div className="flex flex-col h-full space-y-2.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h1 className="text-[19px] font-normal text-[#003399]">
-            Where do you want to install Windows?
-          </h1>
-          <span className="text-[11px] text-[#555555]">
-            {ssd?.model} ({bios.bootMode})
-          </span>
-        </div>
+        <h1 className="text-[19px] font-normal text-[#1e3975] tracking-[-0.01em]">
+          Where do you want to install Windows?
+        </h1>
 
-        {/* Authentic Windows 10 Setup Disk & Partition Table */}
+        {/* Authentic Windows Setup Disk & Partition Table */}
         <div
           className={`flex-1 min-h-[165px] border border-[#828790] bg-white overflow-y-auto win-scroll ${
             refreshFlash ? 'opacity-60' : ''
           }`}
         >
-          <table className="w-full text-left border-collapse text-[12px]">
-            <thead className="bg-[#f0f0f0] border-b border-[#c8c8c8] text-[#222222] sticky top-0 z-10">
+          <table className="w-full text-left border-collapse text-[12.5px]">
+            <thead className="bg-[#f8f8f8] border-b border-[#e5e5e5] text-[#333333] sticky top-0 z-10">
               <tr>
-                <th className="py-1.5 px-2.5 font-normal border-r border-[#d9d9d9]">Name</th>
-                <th className="py-1.5 px-2.5 font-normal border-r border-[#d9d9d9] w-24 text-right">
-                  Total Size
+                <th className="w-9 py-1.5 border-r border-[#e5e5e5]" aria-label="Icon" />
+                <th className="py-1.5 px-2.5 font-normal border-r border-[#e5e5e5]">Name</th>
+                <th className="py-1.5 px-2.5 font-normal border-r border-[#e5e5e5] w-24 text-right">
+                  Total size
                 </th>
-                <th className="py-1.5 px-2.5 font-normal border-r border-[#d9d9d9] w-24 text-right">
-                  Free Space
+                <th className="py-1.5 px-2.5 font-normal border-r border-[#e5e5e5] w-24 text-right">
+                  Free space
                 </th>
                 <th className="py-1.5 px-2.5 font-normal w-32">Type</th>
               </tr>
@@ -356,7 +433,7 @@ export function DiskPartitionScreen() {
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-8 px-4 text-center text-[#555555]">
+                  <td colSpan={5} className="py-8 px-4 text-center text-[#555555]">
                     We couldn&apos;t find any drives. To get a storage driver, click{' '}
                     <strong>Load driver</strong>.
                   </td>
@@ -373,17 +450,26 @@ export function DiskPartitionScreen() {
                       setActionError('');
                     }}
                     data-testid={`disk-row-${row.diskId}-${row.kind.toLowerCase()}${row.partitionNumber ? `-${row.partitionNumber}` : ''}`}
-                    className={`cursor-pointer border-b border-[#f1f1f1] ${
+                    style={
                       isSelected
-                        ? 'bg-[#0078d7] text-white'
-                        : 'text-[#111111] hover:bg-[#e5f3ff]'
+                        ? {
+                            background:
+                              'linear-gradient(to bottom, #eaf6ff 0%, #d4ecff 50%, #bce1ff 100%)',
+                            boxShadow: 'inset 0 1px 0 #8dc3eb, inset 0 -1px 0 #8dc3eb',
+                          }
+                        : undefined
+                    }
+                    className={`cursor-pointer ${
+                      isSelected ? 'text-[#000000]' : 'bg-white text-[#111111] hover:bg-[#f2f9ff]'
                     }`}
                   >
-                    <td className="py-1.5 px-2.5">
-                      <div className="flex items-center gap-1.5">
-                        <HardDrive className="w-3.5 h-3.5 shrink-0 opacity-80" />
-                        <span className="truncate font-normal">{row.name}</span>
+                    <td className="py-1.5 px-2">
+                      <div className="flex items-center justify-center">
+                        <WinHddIcon />
                       </div>
+                    </td>
+                    <td className="py-1.5 px-2.5">
+                      <span className="truncate font-normal block">{row.name}</span>
                     </td>
                     <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
                       {formatSizeMB(row.totalSizeMB)}
@@ -399,16 +485,18 @@ export function DiskPartitionScreen() {
           </table>
         </div>
 
-        {/* Authentic Partition Action Buttons */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-[12px]">
+        {/* Authentic 2x4 Partition Action Grid with Underlined Alt+<key> Mnemonics */}
+        <div className="grid grid-cols-4 gap-y-2 gap-x-2 pt-1.5 text-[13px]">
           <button
             type="button"
             onClick={handleRefresh}
             data-testid="part-btn-refresh"
-            className="inline-flex items-center gap-1 text-[#003399] hover:underline cursor-pointer"
+            className="inline-flex items-center gap-2 text-[#0066cc] hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#3c7fb1] focus-visible:bg-[#eef7ff] justify-self-start cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
+            <WinRefreshIcon />
+            <span>
+              <span className="underline">R</span>efresh
+            </span>
           </button>
 
           <button
@@ -416,10 +504,12 @@ export function DiskPartitionScreen() {
             disabled={!canDelete}
             onClick={() => setConfirmModal('DELETE')}
             data-testid="part-btn-delete"
-            className="inline-flex items-center gap-1 text-[#003399] hover:underline disabled:text-[#999999] disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 text-[#0066cc] hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#3c7fb1] focus-visible:bg-[#eef7ff] disabled:text-[#7a7a7a] disabled:no-underline justify-self-start cursor-pointer disabled:cursor-not-allowed"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            Delete
+            <WinDeleteIcon disabled={!canDelete} />
+            <span>
+              <span className="underline">D</span>elete
+            </span>
           </button>
 
           <button
@@ -427,10 +517,12 @@ export function DiskPartitionScreen() {
             disabled={!canFormat}
             onClick={() => setConfirmModal('FORMAT')}
             data-testid="part-btn-format"
-            className="inline-flex items-center gap-1 text-[#003399] hover:underline disabled:text-[#999999] disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 text-[#0066cc] hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#3c7fb1] focus-visible:bg-[#eef7ff] disabled:text-[#7a7a7a] disabled:no-underline justify-self-start cursor-pointer disabled:cursor-not-allowed"
           >
-            <Eraser className="w-3.5 h-3.5" />
-            Format
+            <WinFormatIcon disabled={!canFormat} />
+            <span>
+              <span className="underline">F</span>ormat
+            </span>
           </button>
 
           <button
@@ -439,10 +531,24 @@ export function DiskPartitionScreen() {
             onClick={openNewInline}
             data-testid="part-btn-new"
             data-kbd-autofocus={!validation.valid && canNew ? 'true' : undefined}
-            className="inline-flex items-center gap-1 text-[#003399] hover:underline disabled:text-[#999999] disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 text-[#0066cc] hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#3c7fb1] focus-visible:bg-[#eef7ff] disabled:text-[#7a7a7a] disabled:no-underline justify-self-start cursor-pointer disabled:cursor-not-allowed"
           >
-            <FolderPlus className="w-3.5 h-3.5" />
-            New
+            <WinNewIcon disabled={!canNew} />
+            <span>
+              N<span className="underline">e</span>w
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLoadDriverModalOpen(true)}
+            data-testid="part-btn-load-driver"
+            className="inline-flex items-center gap-2 text-[#0066cc] hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#3c7fb1] focus-visible:bg-[#eef7ff] justify-self-start cursor-pointer"
+          >
+            <WinLoadDriverIcon />
+            <span>
+              <span className="underline">L</span>oad driver
+            </span>
           </button>
 
           <button
@@ -450,20 +556,12 @@ export function DiskPartitionScreen() {
             disabled={!canExtend}
             onClick={openExtendInline}
             data-testid="part-btn-extend"
-            className="inline-flex items-center gap-1 text-[#003399] hover:underline disabled:text-[#999999] disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 text-[#0066cc] hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#3c7fb1] focus-visible:bg-[#eef7ff] disabled:text-[#7a7a7a] disabled:no-underline justify-self-start cursor-pointer disabled:cursor-not-allowed"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
-            Extend
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setLoadDriverModalOpen(true)}
-            data-testid="part-btn-load-driver"
-            className="inline-flex items-center gap-1 text-[#003399] hover:underline cursor-pointer"
-          >
-            <Cpu className="w-3.5 h-3.5" />
-            Load driver
+            <WinExtendIcon disabled={!canExtend} />
+            <span>
+              E<span className="underline">x</span>tend
+            </span>
           </button>
         </div>
 
@@ -517,9 +615,9 @@ export function DiskPartitionScreen() {
                 type="button"
                 onClick={inlineMode === 'NEW' ? handleApplyNew : handleApplyExtend}
                 data-testid="partition-size-apply"
-                className="win-classic-btn win-classic-btn-primary"
+                className="win-setup-aero-btn"
               >
-                Apply
+                <span className="underline">A</span>pply
               </button>
               <button
                 type="button"
@@ -527,12 +625,27 @@ export function DiskPartitionScreen() {
                   setInlineMode('NONE');
                   setActionError('');
                 }}
-                className="win-classic-btn"
+                className="win-setup-aero-btn"
               >
-                Cancel
+                <span className="underline">C</span>ancel
               </button>
             </div>
           </div>
+        )}
+
+        {/* Authentic Validation Warning Below Action Grid */}
+        {!validation.valid && (
+          <button
+            type="button"
+            onClick={() => setDetailsModalOpen(true)}
+            data-testid="partition-warning-banner"
+            className="flex items-start gap-2.5 pt-1 text-left text-[12.5px] leading-snug text-[#111111] hover:underline cursor-pointer"
+          >
+            <WinWarningTriangleIcon />
+            <span>
+              {validation.summary} {validation.details}
+            </span>
+          </button>
         )}
 
         {actionError && (
@@ -670,7 +783,7 @@ export function DiskPartitionScreen() {
               Windows Setup
             </div>
             <div className="p-4 flex items-start gap-3 text-[12.5px] leading-relaxed">
-              <AlertTriangle className="w-6 h-6 text-[#d97706] shrink-0 mt-0.5" />
+              <WinWarningTriangleIcon />
               <div className="space-y-1.5">
                 <div className="font-semibold text-[#111111]">{validation.summary}</div>
                 <p className="text-[#333333]">{validation.details}</p>

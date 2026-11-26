@@ -11,13 +11,16 @@ import {
 import {
   MONITOR_SCREEN_HEIGHT,
   PLAYER_EYE_HEIGHT,
+  ROOM_DEPTH,
   SPAWN_POSE,
   getWorkstationSlot,
   resolvePlayerMovement,
 } from './labLayout';
 import { MonitorTextureManager } from './MonitorTextureManager';
 import { createSharedLabTextures } from './proceduralTextures';
+import { ProjectorBeamSampler } from './projectorBeamSampler';
 import { buildLabRoom } from './RoomBuilder';
+import { WHITEBOARD_BRUSH_PX } from './WhiteboardCanvas';
 import {
   buildAllWorkstations,
   createHeldSanDiskUsb,
@@ -27,6 +30,7 @@ import {
 const CSS3D_SCREEN_SCALE = 0.0004; // 1280px * 0.0004 = 0.512m, 720px * 0.0004 = 0.288m
 const ROAMING_FOV = 58;
 const OPERATOR_FOV = 48;
+const WHITEBOARD_FOV = 46;
 const FOCUS_ZOOM_FOV = 34;
 const FOCUS_BAR_HEIGHT_PX = 36;
 
@@ -35,8 +39,11 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   DESK_USB_DROP: 1,
   USB_PORT: 2,
   POWER_BUTTON: 3,
+  MONITOR_POWER_BUTTON: 3,
   RESET_BUTTON: 4,
+  PROJECTOR: 4,
   MONITOR: 5,
+  WHITEBOARD: 5,
   TOWER: 6,
 };
 
@@ -83,7 +90,10 @@ function buildActionHint(
     return `[Click / E] Place SanDisk USB on Desk — ${pcId}`;
   }
   if (part === 'POWER_BUTTON') {
-    return `[Click / E] ${snap.state === 'OFF' ? 'Power On' : 'Power Off'} ${pcId} (${statusLabel})`;
+    return `[Click / E] ${snap.state === 'OFF' ? 'Power On CPU' : 'Power Off CPU'} ${pcId} (${statusLabel})`;
+  }
+  if (part === 'MONITOR_POWER_BUTTON') {
+    return `[Click / E] ${snap.monitorPoweredOn ? 'Turn Off Monitor' : 'Turn On Monitor'} — ${pcId}`;
   }
   if (part === 'RESET_BUTTON') {
     return `[Click / E] Reset ${pcId}`;
@@ -104,12 +114,14 @@ function buildActionHint(
 export class LabSceneEngine {
   private container: HTMLElement;
   public readonly screenMountEl: HTMLDivElement;
+  public readonly projectorMountEl: HTMLDivElement;
 
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private webglRenderer: THREE.WebGLRenderer | null = null;
   private cssRenderer: CSS3DRenderer | null = null;
   private cssObject: CSS3DObject | null = null;
+  private projectorCssObject: CSS3DObject | null = null;
 
   private textures: ReturnType<typeof createSharedLabTextures> | null = null;
   private monitorTextures: MonitorTextureManager | null = null;
@@ -118,6 +130,9 @@ export class LabSceneEngine {
   private heldUsbHandle: ReturnType<typeof createHeldSanDiskUsb> | null = null;
   private plugAnimUntilMs = 0;
   private isDraggingUsb = false;
+  private isDrawingWhiteboard = false;
+  private whiteboardDrawTool: 'MARKER' | 'ERASER' = 'MARKER';
+  private lastWhiteboardUv: { u: number; v: number } | null = null;
 
   private rafId: number | null = null;
   private disposed = false;
@@ -140,8 +155,8 @@ export class LabSceneEngine {
 
   // Camera transition state
   private transition: {
-    kind: 'TO_WORKSTATION' | 'TO_ROAMING';
-    pcId: WorkstationId;
+    kind: 'TO_WORKSTATION' | 'TO_ROAMING' | 'TO_WHITEBOARD' | 'FROM_WHITEBOARD';
+    pcId: WorkstationId | null;
     startTime: number;
     durationMs: number;
     fromPos: THREE.Vector3;
@@ -168,6 +183,7 @@ export class LabSceneEngine {
   private isFlatFocusActive = false;
 
   private unsubLabStore: (() => void) | null = null;
+  private projectorBeamSampler = new ProjectorBeamSampler();
   private prevFocusedId: WorkstationId | null = null;
   private prevMode = useLabStore.getState().interactionMode;
   private prevFocusMode = useLabStore.getState().isFocusMode;
@@ -182,6 +198,13 @@ export class LabSceneEngine {
     this.screenMountEl.style.overflow = 'clip';
     this.screenMountEl.style.background = '#030406';
     this.screenMountEl.style.pointerEvents = 'auto';
+
+    this.projectorMountEl = document.createElement('div');
+    this.projectorMountEl.style.width = '960px';
+    this.projectorMountEl.style.height = '540px';
+    this.projectorMountEl.style.overflow = 'hidden';
+    this.projectorMountEl.style.background = 'transparent';
+    this.projectorMountEl.style.pointerEvents = 'none';
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xdbe2ea);
@@ -207,10 +230,11 @@ export class LabSceneEngine {
       const testCanvas = isJsdom ? null : document.createElement('canvas');
       const gl = testCanvas ? testCanvas.getContext('webgl2') || testCanvas.getContext('webgl') : null;
       if (!gl) {
-        // Headless/jsdom environment without WebGL: attach screenMountEl invisibly in container so portals still work in tests
+        // Headless/jsdom environment without WebGL: attach screenMountEl & projectorMountEl invisibly in container so portals still work in tests
         this.screenMountEl.style.width = '100%';
         this.screenMountEl.style.height = '100%';
         this.container.appendChild(this.screenMountEl);
+        this.container.appendChild(this.projectorMountEl);
         return;
       }
 
@@ -244,6 +268,13 @@ export class LabSceneEngine {
       cssObj.visible = false;
       this.scene.add(cssObj);
       this.cssObject = cssObj;
+
+      const projCssObj = new CSS3DObject(this.projectorMountEl);
+      projCssObj.scale.setScalar(1.28 / 540);
+      projCssObj.position.set(0, 1.78, -ROOM_DEPTH / 2 + 0.048);
+      projCssObj.visible = false;
+      this.scene.add(projCssObj);
+      this.projectorCssObject = projCssObj;
 
       this.textures = createSharedLabTextures(WORKSTATION_IDS);
       this.monitorTextures = new MonitorTextureManager();
@@ -298,6 +329,7 @@ export class LabSceneEngine {
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
     this.container.addEventListener('pointerdown', this.onContainerPointerDown);
     this.container.addEventListener('pointermove', this.onContainerPointerMove);
+    this.container.addEventListener('contextmenu', this.onContainerContextMenu);
     window.addEventListener('pointerup', this.onContainerPointerUp);
     this.container.addEventListener('scroll', this.resetScrollLock, true);
 
@@ -324,6 +356,10 @@ export class LabSceneEngine {
           this.beginTransitionToWorkstation(labState.focusedWorkstationId);
         } else if (labState.focusedWorkstationId && prevMode === 'WORKSTATION') {
           this.beginTransitionToRoaming(labState.focusedWorkstationId);
+        } else if (labState.whiteboardFocused && prevMode !== 'WHITEBOARD') {
+          this.beginTransitionToWhiteboard();
+        } else if (!labState.whiteboardFocused && prevMode === 'WHITEBOARD') {
+          this.beginTransitionFromWhiteboard();
         }
       }
 
@@ -552,6 +588,8 @@ export class LabSceneEngine {
   }
 
   private exitFocusDomMode(pcId: WorkstationId): void {
+    // Flush latest 3D monitor texture (e.g. open Windows apps / Setup selection) before pull-back begins
+    this.syncWorkstations(performance.now());
     const operatorPose = this.computeOperatorPose(pcId);
 
     if (!this.webglRenderer || this.prefersReducedMotion()) {
@@ -665,6 +703,95 @@ export class LabSceneEngine {
     this.savedRoomPose.pitch = this.pitch;
   }
 
+  public clearWhiteboard(): void {
+    this.roomHandle?.whiteboard.clearAll();
+  }
+
+  public resetWhiteboardNotes(): void {
+    this.roomHandle?.whiteboard.resetDefaultNotes();
+  }
+
+  private beginTransitionToWhiteboard(): void {
+    this.keys.clear();
+    this.focusTransition = null;
+    this.isFlatFocusActive = false;
+    this.isDrawingWhiteboard = false;
+    this.lastWhiteboardUv = null;
+    if (this.webglRenderer) {
+      this.webglRenderer.domElement.style.visibility = 'visible';
+      this.webglRenderer.domElement.style.opacity = '1';
+      this.webglRenderer.domElement.style.pointerEvents = 'auto';
+    }
+    this.hideCss3dScreen();
+    this.exitPointerLock();
+
+    this.savedRoomPose.pos.copy(this.camera.position);
+    this.savedRoomPose.yaw = this.yaw;
+    this.savedRoomPose.pitch = this.pitch;
+
+    const toPos = new THREE.Vector3(0, 1.78, -ROOM_DEPTH / 2 + 2.65);
+    const lookMatrix = new THREE.Matrix4().lookAt(
+      toPos,
+      new THREE.Vector3(0, 1.78, -ROOM_DEPTH / 2 + 0.042),
+      new THREE.Vector3(0, 1, 0)
+    );
+    const toQuat = new THREE.Quaternion().setFromRotationMatrix(lookMatrix);
+
+    if (!this.webglRenderer) {
+      this.camera.position.copy(toPos);
+      this.camera.quaternion.copy(toQuat);
+      this.camera.fov = WHITEBOARD_FOV;
+      this.camera.updateProjectionMatrix();
+      useLabStore.getState().finishTransitionToWhiteboard();
+      return;
+    }
+
+    this.transition = {
+      kind: 'TO_WHITEBOARD',
+      pcId: null,
+      startTime: performance.now(),
+      durationMs: 380,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      fromFov: this.camera.fov,
+      toPos,
+      toQuat,
+      toFov: WHITEBOARD_FOV,
+    };
+  }
+
+  private beginTransitionFromWhiteboard(): void {
+    this.keys.clear();
+    this.isDrawingWhiteboard = false;
+    this.lastWhiteboardUv = null;
+    this.container.style.cursor = '';
+
+    const toEuler = new THREE.Euler(this.savedRoomPose.pitch, this.savedRoomPose.yaw, 0, 'YXZ');
+    const toQuat = new THREE.Quaternion().setFromEuler(toEuler);
+
+    if (!this.webglRenderer) {
+      this.camera.position.copy(this.savedRoomPose.pos);
+      this.camera.quaternion.copy(toQuat);
+      this.camera.fov = ROAMING_FOV;
+      this.camera.updateProjectionMatrix();
+      useLabStore.getState().finishTransitionToRoaming();
+      return;
+    }
+
+    this.transition = {
+      kind: 'FROM_WHITEBOARD',
+      pcId: null,
+      startTime: performance.now(),
+      durationMs: 360,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      fromFov: this.camera.fov,
+      toPos: this.savedRoomPose.pos.clone(),
+      toQuat,
+      toFov: ROAMING_FOV,
+    };
+  }
+
   private beginTransitionToWorkstation(pcId: WorkstationId): void {
     this.keys.clear();
     this.focusTransition = null;
@@ -753,6 +880,48 @@ export class LabSceneEngine {
     };
   }
 
+  private syncProjectorOverlay(nowMs: number): void {
+    const lab = useLabStore.getState();
+    const hasVideo = Boolean(lab.projectorVideoId);
+    this.projectorBeamSampler.setVideoId(lab.projectorPoweredOn ? lab.projectorVideoId : null);
+    const beamSample = this.projectorBeamSampler.sampleAt(nowMs, hasVideo);
+    this.roomHandle?.updateProjectorBeam({
+      poweredOn: lab.projectorPoweredOn,
+      hasVideo,
+      brightness: lab.projectorBrightness,
+      leftColor: beamSample.leftColor,
+      centerColor: beamSample.centerColor,
+      rightColor: beamSample.rightColor,
+      dominantColor: beamSample.dominantColor,
+      pulseIntensity: beamSample.pulseIntensity,
+      timeSec: nowMs * 0.001,
+    });
+
+    if (!this.projectorCssObject || !this.cssRenderer) return;
+
+    const wbCenter = new THREE.Vector3(0, 1.78, -ROOM_DEPTH / 2 + 0.048);
+    const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    const toWb = wbCenter.clone().sub(this.camera.position).normalize();
+    const inFrontAndFacing =
+      this.camera.position.z > -ROOM_DEPTH / 2 + 0.15 && camForward.dot(toWb) > 0.12;
+
+    const showProjector =
+      lab.projectorPoweredOn &&
+      Boolean(lab.projectorVideoId) &&
+      !this.isFlatFocusActive &&
+      lab.interactionMode !== 'START' &&
+      lab.interactionMode !== 'PAUSED' &&
+      !this.cssObject?.visible &&
+      inFrontAndFacing;
+
+    this.projectorCssObject.visible = showProjector;
+
+    if (!this.isFlatFocusActive) {
+      const anyCssVisible = Boolean(this.cssObject?.visible || this.projectorCssObject.visible);
+      this.cssRenderer.domElement.style.display = anyCssVisible ? 'block' : 'none';
+    }
+  }
+
   private showCss3dScreen(pcId: WorkstationId): void {
     if (!this.cssObject || !this.cssRenderer || !this.workstations) return;
     const rig = this.workstations.rigs.get(pcId);
@@ -807,9 +976,21 @@ export class LabSceneEngine {
   };
 
   private onMouseMove = (e: MouseEvent) => {
-    const { interactionMode, pointerLocked, mouseSensitivity, hardwareModalOpen, locatorOpen } =
-      useLabStore.getState();
-    if (interactionMode !== 'ROAMING' || !pointerLocked || hardwareModalOpen || locatorOpen) {
+    const {
+      interactionMode,
+      pointerLocked,
+      mouseSensitivity,
+      hardwareModalOpen,
+      locatorOpen,
+      projectorModalOpen,
+    } = useLabStore.getState();
+    if (
+      interactionMode !== 'ROAMING' ||
+      !pointerLocked ||
+      hardwareModalOpen ||
+      locatorOpen ||
+      projectorModalOpen
+    ) {
       return;
     }
 
@@ -818,11 +999,57 @@ export class LabSceneEngine {
     this.pitch = Math.max(-1.25, Math.min(1.15, this.pitch - e.movementY * sens));
   };
 
+  private onContainerContextMenu = (e: MouseEvent) => {
+    if (useLabStore.getState().interactionMode === 'WHITEBOARD') {
+      e.preventDefault();
+    }
+  };
+
   private onContainerPointerDown = (e: PointerEvent) => {
     const lab = useLabStore.getState();
 
-    // Roaming mode: lock pointer if unlocked, or left-click hovered 3D hardware / desk USB directly
-    if (lab.interactionMode === 'ROAMING' && !lab.locatorOpen && !lab.hardwareModalOpen) {
+    // Whiteboard Mode: click/drag on 3D whiteboard with marker (left) or quick eraser (right)
+    if (
+      lab.interactionMode === 'WHITEBOARD' &&
+      this.roomHandle &&
+      this.webglRenderer &&
+      e.target === this.webglRenderer.domElement &&
+      (e.button === 0 || e.button === 2)
+    ) {
+      const rect = this.container.getBoundingClientRect();
+      this.pointerNdc.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+      this.raycaster.far = 6.0;
+      const hits = this.raycaster.intersectObject(this.roomHandle.whiteboardMesh, false);
+      if (hits.length > 0 && hits[0].uv) {
+        const uv = hits[0].uv;
+        const tool = e.button === 2 ? 'ERASER' : lab.whiteboardTool;
+        this.isDrawingWhiteboard = true;
+        this.whiteboardDrawTool = tool;
+        this.lastWhiteboardUv = { u: uv.x, v: uv.y };
+        this.roomHandle.whiteboard.drawStroke(
+          uv.x,
+          uv.y,
+          uv.x,
+          uv.y,
+          tool,
+          lab.whiteboardColor,
+          WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize]
+        );
+      }
+      return;
+    }
+
+    // Roaming mode: lock pointer if unlocked, or left-click hovered 3D hardware / projector / whiteboard
+    if (
+      lab.interactionMode === 'ROAMING' &&
+      !lab.locatorOpen &&
+      !lab.hardwareModalOpen &&
+      !lab.projectorModalOpen
+    ) {
       if (!lab.pointerLocked && e.target === this.webglRenderer?.domElement) {
         this.requestPointerLock();
         return;
@@ -870,6 +1097,42 @@ export class LabSceneEngine {
 
   private onContainerPointerMove = (e: PointerEvent) => {
     const lab = useLabStore.getState();
+
+    if (lab.interactionMode === 'WHITEBOARD' && this.roomHandle && this.webglRenderer) {
+      const rect = this.container.getBoundingClientRect();
+      this.pointerNdc.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+      this.raycaster.far = 6.0;
+      const hits = this.raycaster.intersectObject(this.roomHandle.whiteboardMesh, false);
+      if (hits.length > 0 && hits[0].uv) {
+        const uv = hits[0].uv;
+        this.container.style.cursor =
+          (this.isDrawingWhiteboard ? this.whiteboardDrawTool : lab.whiteboardTool) === 'ERASER'
+            ? 'cell'
+            : 'crosshair';
+        if (this.isDrawingWhiteboard) {
+          const prev = this.lastWhiteboardUv ?? { u: uv.x, v: uv.y };
+          this.roomHandle.whiteboard.drawStroke(
+            prev.u,
+            prev.v,
+            uv.x,
+            uv.y,
+            this.whiteboardDrawTool,
+            lab.whiteboardColor,
+            WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize]
+          );
+          this.lastWhiteboardUv = { u: uv.x, v: uv.y };
+        }
+      } else {
+        this.lastWhiteboardUv = null;
+        this.container.style.cursor = '';
+      }
+      return;
+    }
+
     if (
       lab.interactionMode !== 'WORKSTATION' ||
       !lab.focusedWorkstationId ||
@@ -924,6 +1187,10 @@ export class LabSceneEngine {
   };
 
   private onContainerPointerUp = (e: PointerEvent) => {
+    if (this.isDrawingWhiteboard) {
+      this.isDrawingWhiteboard = false;
+      this.lastWhiteboardUv = null;
+    }
     if (!this.isDraggingUsb) return;
     this.isDraggingUsb = false;
     this.container.style.cursor = '';
@@ -961,9 +1228,19 @@ export class LabSceneEngine {
     }
   };
 
-  private triggerHardwarePartAction(pcId: WorkstationId, part: InteractablePart): void {
-    const store = getWorkstationStore(pcId).getState();
+  private triggerHardwarePartAction(pcId: WorkstationId | null, part: InteractablePart): void {
     const lab = useLabStore.getState();
+    if (part === 'PROJECTOR') {
+      this.exitPointerLock();
+      lab.setProjectorModalOpen(true);
+      return;
+    }
+    if (part === 'WHITEBOARD') {
+      lab.focusWhiteboard();
+      return;
+    }
+    if (!pcId) return;
+    const store = getWorkstationStore(pcId).getState();
 
     if (part === 'DESK_USB') {
       const usb = store.disks.find((d) => d.isRemovable);
@@ -982,6 +1259,11 @@ export class LabSceneEngine {
       return;
     }
 
+    if (part === 'MONITOR_POWER_BUTTON') {
+      soundEngine.playPowerClick(!store.monitorPoweredOn);
+      store.toggleMonitorPower();
+      return;
+    }
     if (part === 'POWER_BUTTON') {
       if (store.state === 'OFF') {
         soundEngine.playPowerClick(true);
@@ -1021,7 +1303,7 @@ export class LabSceneEngine {
 
   private onKeyDown = (e: KeyboardEvent) => {
     const lab = useLabStore.getState();
-    if (lab.locatorOpen || lab.hardwareModalOpen) {
+    if (lab.locatorOpen || lab.hardwareModalOpen || lab.projectorModalOpen) {
       return;
     }
 
@@ -1039,6 +1321,21 @@ export class LabSceneEngine {
         e.preventDefault();
         soundEngine.playUsbAction(false);
         lab.clearHeldUsb();
+      }
+      return;
+    }
+
+    if (lab.interactionMode === 'WHITEBOARD') {
+      if (code === 'Digit1') {
+        lab.setWhiteboardColor('#111827');
+      } else if (code === 'Digit2') {
+        lab.setWhiteboardColor('#1d4ed8');
+      } else if (code === 'Digit3') {
+        lab.setWhiteboardColor('#dc2626');
+      } else if (code === 'Digit4') {
+        lab.setWhiteboardColor('#15803d');
+      } else if (code === 'Digit5' || code === 'KeyE') {
+        lab.setWhiteboardTool('ERASER');
       }
       return;
     }
@@ -1064,8 +1361,10 @@ export class LabSceneEngine {
   };
 
   private updateRoamingMovement(dtSec: number): void {
-    const { interactionMode, moveSpeed, locatorOpen, hardwareModalOpen } = useLabStore.getState();
-    if (interactionMode !== 'ROAMING' || locatorOpen || hardwareModalOpen) return;
+    const { interactionMode, moveSpeed, locatorOpen, hardwareModalOpen, projectorModalOpen } =
+      useLabStore.getState();
+    if (interactionMode !== 'ROAMING' || locatorOpen || hardwareModalOpen || projectorModalOpen)
+      return;
 
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
 
@@ -1118,6 +1417,34 @@ export class LabSceneEngine {
         });
         return;
       }
+
+      if (this.roomHandle) {
+        this.raycaster.far = 5.5;
+        const projHits = this.raycaster.intersectObjects(
+          this.roomHandle.projectorInteractables,
+          false
+        );
+        if (projHits.length > 0) {
+          useLabStore.getState().setHoveredTarget({
+            pcId: null,
+            part: 'PROJECTOR',
+            actionHint: '[Click / E] Projector Control (YouTube / Power)',
+          });
+          return;
+        }
+
+        this.raycaster.far = 4.4;
+        const wbHits = this.raycaster.intersectObject(this.roomHandle.whiteboardMesh, false);
+        if (wbHits.length > 0) {
+          useLabStore.getState().setHoveredTarget({
+            pcId: null,
+            part: 'WHITEBOARD',
+            actionHint: '[Click / E] Use Whiteboard (Spidol / Penghapus)',
+          });
+          return;
+        }
+      }
+
       useLabStore.getState().setHoveredTarget(null);
     }
   }
@@ -1147,9 +1474,11 @@ export class LabSceneEngine {
       this.transition = null;
       this.camera.fov = done.toFov;
       this.camera.updateProjectionMatrix();
-      if (done.kind === 'TO_WORKSTATION') {
+      if (done.kind === 'TO_WORKSTATION' && done.pcId) {
         this.showCss3dScreen(done.pcId);
         useLabStore.getState().finishTransitionToWorkstation();
+      } else if (done.kind === 'TO_WHITEBOARD') {
+        useLabStore.getState().finishTransitionToWhiteboard();
       } else {
         useLabStore.getState().finishTransitionToRoaming();
       }
@@ -1217,8 +1546,13 @@ export class LabSceneEngine {
       this.updateHeldUsbPose(nowMs, lab.heldUsbPcId);
       this.roomHandle?.updateRealtimeClock();
       this.syncWorkstations(nowMs);
+      this.syncProjectorOverlay(nowMs);
       this.webglRenderer?.render(this.scene, this.camera);
-      if (this.cssRenderer && this.cssObject?.visible && !this.isFlatFocusActive) {
+      if (
+        this.cssRenderer &&
+        (this.cssObject?.visible || this.projectorCssObject?.visible) &&
+        !this.isFlatFocusActive
+      ) {
         this.cssRenderer.render(this.scene, this.camera);
       }
 
@@ -1240,10 +1574,12 @@ export class LabSceneEngine {
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
     this.container.removeEventListener('pointerdown', this.onContainerPointerDown);
     this.container.removeEventListener('pointermove', this.onContainerPointerMove);
+    this.container.removeEventListener('contextmenu', this.onContainerContextMenu);
     window.removeEventListener('pointerup', this.onContainerPointerUp);
     this.container.removeEventListener('scroll', this.resetScrollLock, true);
     this.unsubLabStore?.();
 
+    this.projectorBeamSampler.dispose();
     this.heldUsbHandle?.dispose();
     this.workstations?.dispose();
     this.roomHandle?.dispose();
@@ -1259,6 +1595,9 @@ export class LabSceneEngine {
     }
     if (this.screenMountEl.parentElement) {
       this.screenMountEl.parentElement.removeChild(this.screenMountEl);
+    }
+    if (this.projectorMountEl.parentElement) {
+      this.projectorMountEl.parentElement.removeChild(this.projectorMountEl);
     }
   }
 }

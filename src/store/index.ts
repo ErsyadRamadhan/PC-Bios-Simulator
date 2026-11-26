@@ -23,5 +23,8 @@ export type {
   GraphicsQuality,
   HoveredTarget,
   LabSettings,
+  WhiteboardBrushSize,
+  WhiteboardColor,
+  WhiteboardTool,
 } from './useLabStore';
 export { WorkstationProvider, useWorkstationId } from './WorkstationContext';

@@ -2,9 +2,27 @@ import * as THREE from 'three';
 import type { GraphicsQuality } from '../store/useLabStore';
 import { AISLE_X, ROOM_DEPTH, ROOM_HEIGHT, ROOM_WIDTH, ROW_Z, WORKSTATION_SLOTS } from './labLayout';
 import type { SharedLabTextures } from './proceduralTextures';
+import { WhiteboardSurface } from './WhiteboardCanvas';
+
+export interface ProjectorBeamState {
+  poweredOn: boolean;
+  hasVideo: boolean;
+  brightness: number;
+  leftColor: THREE.Color;
+  centerColor: THREE.Color;
+  rightColor: THREE.Color;
+  dominantColor: THREE.Color;
+  pulseIntensity: number;
+  timeSec: number;
+}
 
 export interface LabRoomHandle {
   group: THREE.Group;
+  whiteboard: WhiteboardSurface;
+  whiteboardMesh: THREE.Mesh;
+  projectorInteractables: THREE.Object3D[];
+  setProjectorPowered: (on: boolean) => void;
+  updateProjectorBeam: (state: ProjectorBeamState) => void;
   applyQuality: (quality: GraphicsQuality) => void;
   updateRealtimeClock: (now?: Date) => void;
   dispose: () => void;
@@ -177,20 +195,56 @@ export function buildLabRoom(
   wbOuter.position.set(0, 1.78, -ROOM_DEPTH / 2 + 0.02);
   group.add(wbOuter);
 
+  const whiteboard = new WhiteboardSurface();
   const wbMat = trackMat(
     new THREE.MeshStandardMaterial({
-      map: textures.whiteboard,
+      map: whiteboard.texture,
       roughness: 0.32,
       metalness: 0.04,
     })
   );
   const wbBoard = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.48, 1.38)), wbMat);
+  wbBoard.name = 'ClassroomWhiteboard';
+  wbBoard.userData = { part: 'WHITEBOARD', active: true };
   wbBoard.position.set(0, 1.78, -ROOM_DEPTH / 2 + 0.042);
   group.add(wbBoard);
 
   const tray = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.6, 0.03, 0.09)), frameMat);
   tray.position.set(0, 1.03, -ROOM_DEPTH / 2 + 0.06);
   group.add(tray);
+
+  // Physical 3D colored markers + board eraser resting on the whiteboard tray
+  const markerBarrelMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+  );
+  const markerCapColors = [0x111827, 0x1d4ed8, 0xdc2626, 0x15803d];
+  const barrelGeo = trackGeo(new THREE.CylinderGeometry(0.009, 0.009, 0.11, 10));
+  const capGeo = trackGeo(new THREE.CylinderGeometry(0.0095, 0.0095, 0.028, 10));
+  markerCapColors.forEach((capHex, idx) => {
+    const mx = -0.35 + idx * 0.14;
+    const barrel = new THREE.Mesh(barrelGeo, markerBarrelMat);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(mx, 1.054, -ROOM_DEPTH / 2 + 0.072);
+    const cap = new THREE.Mesh(
+      capGeo,
+      trackMat(new THREE.MeshStandardMaterial({ color: capHex, roughness: 0.3 }))
+    );
+    cap.rotation.z = Math.PI / 2;
+    cap.position.set(mx + 0.062, 1.054, -ROOM_DEPTH / 2 + 0.072);
+    group.add(barrel, cap);
+  });
+
+  const eraserGrip = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.14, 0.028, 0.052)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45 }))
+  );
+  eraserGrip.position.set(0.38, 1.062, -ROOM_DEPTH / 2 + 0.072);
+  const eraserFelt = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.14, 0.014, 0.052)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95 }))
+  );
+  eraserFelt.position.set(0.38, 1.05, -ROOM_DEPTH / 2 + 0.072);
+  group.add(eraserGrip, eraserFelt);
 
   // Real-Time Analog Wall Clock on Front North Wall
   const clockGroup = new THREE.Group();
@@ -416,19 +470,6 @@ export function buildLabRoom(
   standoffBot.position.set(handleX, 0.92, doorZ - 0.09);
   doorGroup.add(pullBar, standoffTop, standoffBot);
 
-  // Green illuminated EXIT sign above glass door
-  const exitSign = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.36, 0.14, 0.04)),
-    trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x064e3b,
-        emissive: 0x10b981,
-        emissiveIntensity: 0.75,
-      })
-    )
-  );
-  exitSign.position.set(doorX, 2.74, doorZ - 0.04);
-  doorGroup.add(exitSign);
   group.add(doorGroup);
 
   // =========================================================================
@@ -950,6 +991,288 @@ export function buildLabRoom(
   halos.instanceMatrix.needsUpdate = true;
   group.add(housings, diffusers, halos);
 
+  // Ceiling-mounted Classroom Projector (front-center ceiling) aimed at ClassroomWhiteboard
+  const projectorGroup = new THREE.Group();
+  projectorGroup.name = 'CeilingProjector';
+  const projX = 0;
+  const projZ = -4.25;
+
+  const projFlange = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.095, 0.095, 0.02, 20)),
+    aluDarkMat
+  );
+  projFlange.position.set(projX, ROOM_HEIGHT - 0.01, projZ);
+
+  const projPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 16)),
+    chromeMat
+  );
+  projPole.position.set(projX, ROOM_HEIGHT - 0.19, projZ);
+
+  const projCable = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 10)),
+    aluDarkMat
+  );
+  projCable.position.set(projX + 0.036, ROOM_HEIGHT - 0.19, projZ + 0.015);
+
+  const projSpider = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.22, 0.018, 0.18)),
+    aluDarkMat
+  );
+  projSpider.position.set(projX, 2.88, projZ);
+  projectorGroup.add(projFlange, projPole, projCable, projSpider);
+
+  const projBodyGroup = new THREE.Group();
+  projBodyGroup.position.set(projX, 2.82, projZ);
+  projBodyGroup.rotation.x = -0.22;
+
+  const projShellMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.34, metalness: 0.1 })
+  );
+  const projChassis = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.38, 0.105, 0.29)),
+    projShellMat
+  );
+  projChassis.name = 'ProjectorChassisHitbox';
+  projChassis.userData = { part: 'PROJECTOR', active: true };
+  projChassis.castShadow = true;
+
+  const projTopBand = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.384, 0.022, 0.12)),
+    aluDarkMat
+  );
+  projTopBand.position.set(0, 0.044, -0.04);
+
+  const projVent = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.015, 0.055, 0.18)),
+    aluDarkMat
+  );
+  projVent.position.set(0.192, 0, 0.01);
+
+  const projLensBarrel = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.056, 0.06, 0.045, 22)),
+    aluDarkMat
+  );
+  projLensBarrel.rotation.x = Math.PI / 2;
+  projLensBarrel.position.set(-0.075, -0.004, -0.145);
+
+  const projLensRing = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.058, 0.058, 0.014, 22)),
+    chromeMat
+  );
+  projLensRing.rotation.x = Math.PI / 2;
+  projLensRing.position.set(-0.075, -0.004, -0.16);
+
+  const projLensGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0xcceeff,
+      emissiveIntensity: 2.2,
+      roughness: 0.1,
+    })
+  );
+  const projLensGlass = new THREE.Mesh(
+    trackGeo(new THREE.CircleGeometry(0.045, 22)),
+    projLensGlassMat
+  );
+  projLensGlass.rotation.y = Math.PI;
+  projLensGlass.position.set(-0.075, -0.004, -0.168);
+
+  const projLedMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: 0x22c55e,
+      emissiveIntensity: 1.4,
+    })
+  );
+  const projLed = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.007, 10, 10)),
+    projLedMat
+  );
+  projLed.position.set(0.11, 0.04, 0.145);
+
+  projBodyGroup.add(
+    projChassis,
+    projTopBand,
+    projVent,
+    projLensBarrel,
+    projLensRing,
+    projLensGlass,
+    projLed
+  );
+  projectorGroup.add(projBodyGroup);
+
+  // Wall-mounted Projector Control Switch beside the whiteboard (eye-level easy E / Click access)
+  const wallPanelGroup = new THREE.Group();
+  wallPanelGroup.name = 'ProjectorWallControl';
+  const wallCtrlX = -2.05;
+  const wallCtrlY = 1.38;
+  const wallCtrlZ = -ROOM_DEPTH / 2 + 0.02;
+
+  const wallPlate = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.15, 0.22, 0.024)),
+    aluDarkMat
+  );
+  wallPlate.userData = { part: 'PROJECTOR', active: true };
+  wallPlate.position.set(wallCtrlX, wallCtrlY, wallCtrlZ);
+
+  const wallButtonFace = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.095, 0.12, 0.008)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 }))
+  );
+  wallButtonFace.userData = { part: 'PROJECTOR', active: true };
+  wallButtonFace.position.set(wallCtrlX, wallCtrlY + 0.02, wallCtrlZ + 0.013);
+
+  const wallLedMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: 0x22c55e,
+      emissiveIntensity: 1.3,
+    })
+  );
+  const wallLed = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.008, 10, 10)), wallLedMat);
+  wallLed.position.set(wallCtrlX, wallCtrlY - 0.068, wallCtrlZ + 0.015);
+  wallPanelGroup.add(wallPlate, wallButtonFace, wallLed);
+  group.add(wallPanelGroup);
+
+  const lensWorldPos = new THREE.Vector3(projX - 0.075, 2.79, projZ - 0.16);
+  const wbCenter = new THREE.Vector3(0, 1.78, -ROOM_DEPTH / 2 + 0.05);
+
+  const projTarget = new THREE.Object3D();
+  projTarget.position.copy(wbCenter);
+  group.add(projTarget);
+
+  const projSpot = new THREE.SpotLight(0xf4f9ff, 3.4, 7.5, 0.44, 0.45, 1.3);
+  projSpot.position.copy(lensWorldPos);
+  projSpot.target = projTarget;
+  projectorGroup.add(projSpot);
+
+  // Volumetric RGB-synced projection cone (never intercepts whiteboard drawing raycasts)
+  const beamLen = lensWorldPos.distanceTo(wbCenter);
+  const beamGeo = trackGeo(new THREE.CylinderGeometry(1.05, 0.05, beamLen, 4, 8, true));
+  beamGeo.rotateY(Math.PI / 4);
+
+  const beamUniforms = {
+    uColorLeft: { value: new THREE.Color(0xdff2ff) },
+    uColorCenter: { value: new THREE.Color(0xdff2ff) },
+    uColorRight: { value: new THREE.Color(0xdff2ff) },
+    uOpacity: { value: 0.065 },
+    uTime: { value: 0 },
+    uHasVideo: { value: 0 },
+    uBeamLength: { value: beamLen },
+  };
+
+  const beamMat = trackMat(
+    new THREE.ShaderMaterial({
+      uniforms: beamUniforms,
+      vertexShader: /* glsl */ `
+        uniform float uBeamLength;
+        varying float vAlong;
+        varying float vAcross;
+        varying float vFacing;
+
+        void main() {
+          float along = clamp((position.y / max(0.01, uBeamLength)) + 0.5, 0.0, 1.0);
+          float halfSpan = mix(0.036, 0.745, along);
+          vAlong = along;
+          vAcross = clamp(0.5 + 0.5 * (position.x / max(0.02, halfSpan)), 0.0, 1.0);
+
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vec3 mvNormal = normalize(normalMatrix * normal);
+          vec3 viewDir = normalize(-mvPos.xyz);
+          vFacing = abs(dot(mvNormal, viewDir));
+
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColorLeft;
+        uniform vec3 uColorCenter;
+        uniform vec3 uColorRight;
+        uniform float uOpacity;
+        uniform float uTime;
+        uniform float uHasVideo;
+
+        varying float vAlong;
+        varying float vAcross;
+        varying float vFacing;
+
+        void main() {
+          vec3 leftToMid = mix(uColorLeft, uColorCenter, smoothstep(0.0, 0.55, vAcross));
+          vec3 col = mix(leftToMid, uColorRight, smoothstep(0.45, 1.0, vAcross));
+
+          // Inverse-distance fade from lens toward whiteboard
+          float axialFade = smoothstep(0.0, 0.05, vAlong) * pow(1.0 - vAlong * 0.88, 1.35);
+          // Soft cone edge falloff
+          float edgeSoft = mix(0.38, 1.0, smoothstep(0.0, 0.85, vFacing));
+
+          // Animated micro dust/light-shaft striations when video is playing
+          float rayWave = 0.88 + 0.12 * sin(vAcross * 22.0 + uTime * 2.2) * cos(vAlong * 8.0 - uTime * 1.4);
+          float shaftMult = mix(1.0, rayWave, uHasVideo);
+
+          float alpha = uOpacity * axialFade * edgeSoft * shaftMult;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  const beamPivot = new THREE.Group();
+  beamPivot.position.copy(lensWorldPos).lerp(wbCenter, 0.5);
+  beamPivot.lookAt(wbCenter);
+
+  const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+  beamMesh.name = 'ProjectorLightBeam';
+  beamMesh.scale.set(1.55, 1, 0.65);
+  beamMesh.rotation.x = Math.PI / 2;
+  beamMesh.raycast = () => {};
+  beamPivot.add(beamMesh);
+  projectorGroup.add(beamPivot);
+
+  group.add(projectorGroup);
+
+  const setProjectorPowered = (on: boolean) => {
+    projSpot.intensity = on ? 3.4 : 0;
+    beamMesh.visible = on;
+    projLensGlassMat.emissiveIntensity = on ? 2.2 : 0.08;
+    const ledHex = on ? 0x22c55e : 0xf59e0b;
+    projLedMat.color.setHex(ledHex);
+    projLedMat.emissive.setHex(ledHex);
+    wallLedMat.color.setHex(ledHex);
+    wallLedMat.emissive.setHex(ledHex);
+  };
+
+  const updateProjectorBeam = (state: ProjectorBeamState) => {
+    setProjectorPowered(state.poweredOn);
+    if (!state.poweredOn) {
+      projSpot.color.setHex(0xf4f9ff);
+      projLensGlassMat.color.setHex(0xe0f2fe);
+      projLensGlassMat.emissive.setHex(0xcceeff);
+      beamUniforms.uOpacity.value = 0;
+      return;
+    }
+
+    projSpot.color.copy(state.dominantColor);
+    projSpot.intensity =
+      (state.hasVideo ? 4.2 : 3.2) * state.brightness * state.pulseIntensity;
+
+    projLensGlassMat.color.copy(state.dominantColor);
+    projLensGlassMat.emissive.copy(state.dominantColor);
+    projLensGlassMat.emissiveIntensity = state.hasVideo ? 2.6 * state.pulseIntensity : 2.0;
+
+    beamUniforms.uColorLeft.value.copy(state.leftColor);
+    beamUniforms.uColorCenter.value.copy(state.centerColor);
+    beamUniforms.uColorRight.value.copy(state.rightColor);
+    beamUniforms.uHasVideo.value = state.hasVideo ? 1.0 : 0.0;
+    beamUniforms.uTime.value = state.timeSec;
+    beamUniforms.uOpacity.value = state.hasVideo
+      ? Math.min(0.32, 0.21 * state.brightness * state.pulseIntensity)
+      : 0.065 * state.brightness;
+  };
+
   // Subtle floor workstation row markers along all 3 walkways (-2.50, 0.00, +2.50)
   const aisleStripGeo = trackGeo(new THREE.PlaneGeometry(0.14, 0.06));
   const aisleStripMat = trackMat(
@@ -1014,10 +1337,16 @@ export function buildLabRoom(
 
   return {
     group,
+    whiteboard,
+    whiteboardMesh: wbBoard,
+    projectorInteractables: [projChassis, wallPlate, wallButtonFace],
+    setProjectorPowered,
+    updateProjectorBeam,
     applyQuality,
     updateRealtimeClock,
     dispose: () => {
       scene.remove(group);
+      whiteboard.dispose();
       clockDialTexture?.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

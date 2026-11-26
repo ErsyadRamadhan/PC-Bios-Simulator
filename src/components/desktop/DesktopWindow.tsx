@@ -10,6 +10,8 @@ export type DesktopAppId =
   | 'settings'
   | 'control'
   | 'edge'
+  | 'store'
+  | 'mail'
   | 'recycle';
 
 export interface WindowInstance {
@@ -141,7 +143,13 @@ export function DesktopWindow({
       </div>
 
       {/* App Content */}
-      <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">{children}</div>
+      <div
+        className={`flex-1 min-h-0 flex flex-col overflow-hidden bg-white ${
+          dragging ? 'pointer-events-none' : ''
+        }`}
+      >
+        {children}
+      </div>
     </div>
   );
 }

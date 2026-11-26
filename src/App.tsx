@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
 import { LabHud } from './components/lab/LabHud';
 import { MonitorDisplaySurface } from './components/lab/MonitorDisplaySurface';
+import { ProjectorControlModal } from './components/lab/ProjectorControlModal';
+import { ProjectorScreenSurface } from './components/lab/ProjectorScreenSurface';
+import { WhiteboardToolbar } from './components/lab/WhiteboardToolbar';
 import { WorkstationOperatorBar } from './components/lab/WorkstationOperatorBar';
 import { HardwareBenchPanel } from './components/shell/HardwareBenchPanel';
 import { LabSceneEngine } from './lab3d/LabSceneEngine';
@@ -17,10 +20,12 @@ export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<LabSceneEngine | null>(null);
   const [screenMountEl, setScreenMountEl] = useState<HTMLDivElement | null>(null);
+  const [projectorMountEl, setProjectorMountEl] = useState<HTMLDivElement | null>(null);
 
   const interactionMode = useLabStore((s) => s.interactionMode);
   const focusedWorkstationId = useLabStore((s) => s.focusedWorkstationId);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
+  const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const audioMuted = useLabStore((s) => s.audioMuted);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
 
@@ -28,8 +33,10 @@ export function App() {
   const pauseLab = useLabStore((s) => s.pauseLab);
   const exitFocusMode = useLabStore((s) => s.exitFocusMode);
   const leaveWorkstation = useLabStore((s) => s.leaveWorkstation);
+  const leaveWhiteboard = useLabStore((s) => s.leaveWhiteboard);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
+  const setProjectorModalOpen = useLabStore((s) => s.setProjectorModalOpen);
 
   // Initialize 3D Computer Laboratory WebGL + CSS3D Scene
   useEffect(() => {
@@ -39,11 +46,13 @@ export function App() {
     const engine = new LabSceneEngine(el);
     engineRef.current = engine;
     setScreenMountEl(engine.screenMountEl);
+    setProjectorMountEl(engine.projectorMountEl);
 
     return () => {
       engine.dispose();
       engineRef.current = null;
       setScreenMountEl(null);
+      setProjectorMountEl(null);
       soundEngine.dispose();
     };
   }, []);
@@ -102,6 +111,12 @@ export function App() {
         return;
       }
 
+      if (projectorModalOpen) {
+        e.preventDefault();
+        setProjectorModalOpen(false);
+        return;
+      }
+
       if (interactionMode === 'WORKSTATION' && focusedWorkstationId) {
         if (hardwareModalOpen) {
           e.preventDefault();
@@ -123,6 +138,12 @@ export function App() {
         return;
       }
 
+      if (interactionMode === 'WHITEBOARD') {
+        e.preventDefault();
+        leaveWhiteboard();
+        return;
+      }
+
       if (interactionMode === 'ROAMING') {
         e.preventDefault();
         pauseLab();
@@ -141,11 +162,14 @@ export function App() {
     focusedWorkstationId,
     hardwareModalOpen,
     interactionMode,
+    leaveWhiteboard,
     leaveWorkstation,
     locatorOpen,
     pauseLab,
+    projectorModalOpen,
     setHardwareModalOpen,
     setLocatorOpen,
+    setProjectorModalOpen,
     startRoaming,
   ]);
 
@@ -172,6 +196,20 @@ export function App() {
           <WorkstationOperatorBar />
         </WorkstationProvider>
       )}
+
+      {/* Live Projected YouTube Surface onto the 3D Front Classroom Whiteboard */}
+      {projectorMountEl && createPortal(<ProjectorScreenSurface />, projectorMountEl)}
+
+      {/* Interactive Whiteboard Toolbar when using the front 3D classroom whiteboard */}
+      {interactionMode === 'WHITEBOARD' && (
+        <WhiteboardToolbar
+          onClear={() => engineRef.current?.clearWhiteboard()}
+          onResetNotes={() => engineRef.current?.resetWhiteboardNotes()}
+        />
+      )}
+
+      {/* Ceiling / Wall Projector Control Modal (YouTube Link & Power) */}
+      <ProjectorControlModal />
 
       {/* Game HUD, Start Overlay, Crosshair, Settings & 4x4 Locator */}
       <LabHud onRequestPointerLock={() => engineRef.current?.requestPointerLock()} />

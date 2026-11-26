@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { buildBootMenuEntries } from '../../engine/hardware';
-import { useSimulationStore } from '../../store';
+import { useSimulationStore, useWorkstationId } from '../../store';
+import { getBootMenuUiSnapshot, setBootMenuUiSnapshot } from '../../store/screenUiSync';
 
 export function BootMenuScreen() {
+  const pcId = useWorkstationId();
   const disks = useSimulationStore((s) => s.disks);
   const hardware = useSimulationStore((s) => s.hardware);
   const bios = useSimulationStore((s) => s.bios);
@@ -16,7 +18,13 @@ export function BootMenuScreen() {
   );
 
   const totalItems = entries.length + 1;
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(() =>
+    Math.min(Math.max(0, getBootMenuUiSnapshot(pcId)?.selectedIndex ?? 0), totalItems - 1)
+  );
+
+  useEffect(() => {
+    setBootMenuUiSnapshot(pcId, selectedIndex);
+  }, [pcId, selectedIndex]);
 
   const activateIndex = (idx: number) => {
     if (idx === entries.length) {

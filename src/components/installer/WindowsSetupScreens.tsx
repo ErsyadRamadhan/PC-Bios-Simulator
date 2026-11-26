@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Wrench } from 'lucide-react';
 import { WINDOWS_EDITIONS } from '../../engine/hardware';
 import type { WindowsEdition } from '../../engine/types';
-import { useSimulationStore } from '../../store';
+import { useSimulationStore, useWorkstationId } from '../../store';
+import { getSetupUiSnapshot, setSetupUiSnapshot } from '../../store/screenUiSync';
 import { WindowsLogo } from '../common/WindowsLogo';
 import { SetupWindowFrame } from './SetupWindowFrame';
 
@@ -34,6 +35,9 @@ function formatProductKey(raw: string): string {
 }
 
 export function WindowsSetupScreens() {
+  const pcId = useWorkstationId();
+  const initialUi = useMemo(() => getSetupUiSnapshot(pcId), [pcId]);
+
   const simState = useSimulationStore((s) => s.state);
   const installer = useSimulationStore((s) => s.installer);
   const simulationSpeed = useSimulationStore((s) => s.simulationSpeed);
@@ -47,11 +51,26 @@ export function WindowsSetupScreens() {
   const selectCustomInstall = useSimulationStore((s) => s.selectCustomInstall);
   const rebootToBiosPost = useSimulationStore((s) => s.rebootToBiosPost);
 
-  const [keyInput, setKeyInput] = useState(installer.productKey);
+  const [keyInput, setKeyInput] = useState(() => initialUi?.productKey ?? installer.productKey);
   const [keyError, setKeyError] = useState('');
-  const [selectedEdition, setSelectedEdition] = useState<WindowsEdition>(installer.edition);
-  const [licenseChecked, setLicenseChecked] = useState(installer.licenseAccepted);
-  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
+  const [selectedEdition, setSelectedEdition] = useState<WindowsEdition>(
+    () => initialUi?.edition ?? installer.edition
+  );
+  const [licenseChecked, setLicenseChecked] = useState(
+    () => initialUi?.licenseAccepted ?? installer.licenseAccepted
+  );
+  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(
+    () => initialUi?.upgradeDialogOpen ?? false
+  );
+
+  useEffect(() => {
+    setSetupUiSnapshot(pcId, {
+      edition: selectedEdition,
+      licenseAccepted: licenseChecked,
+      productKey: keyInput,
+      upgradeDialogOpen,
+    });
+  }, [keyInput, licenseChecked, pcId, selectedEdition, upgradeDialogOpen]);
 
   // Handle "Setup is starting..." automatic transition into ACTIVATION
   useEffect(() => {
@@ -65,7 +84,7 @@ export function WindowsSetupScreens() {
     return () => window.clearTimeout(t);
   }, [installer.setupSubStep, simState, simulationSpeed, transitionTo]);
 
-  // Keyboard shortcuts for Windows Setup (edition ArrowUp/Down, Alt+N next, Escape dialog close)
+  // Keyboard shortcuts for Windows Setup (edition ArrowUp/Down, Alt+<key> mnemonics, Escape dialog close)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (simState === 'EDITION_SELECTION' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -86,23 +105,68 @@ export function WindowsSetupScreens() {
         return;
       }
 
-      if (e.altKey && (e.key === 'n' || e.key === 'N')) {
-        if (simState === 'WINDOWS_SETUP' && installer.setupSubStep === 'LANGUAGE') {
+      if (!e.altKey) return;
+      const k = e.key.toLowerCase();
+
+      if (simState === 'WINDOWS_SETUP' && installer.setupSubStep === 'LANGUAGE' && k === 'n') {
+        e.preventDefault();
+        updateInstaller({ setupSubStep: 'INSTALL_NOW' });
+      } else if (simState === 'WINDOWS_SETUP' && installer.setupSubStep === 'INSTALL_NOW') {
+        if (k === 'i') {
           e.preventDefault();
-          updateInstaller({ setupSubStep: 'INSTALL_NOW' });
-        } else if (simState === 'EDITION_SELECTION') {
+          updateInstaller({ setupSubStep: 'STARTING' });
+        } else if (k === 'r') {
           e.preventDefault();
-          selectEditionAndContinue(selectedEdition);
+          updateInstaller({ setupSubStep: 'REPAIR' });
+        }
+      } else if (simState === 'ACTIVATION') {
+        if (k === 'i') {
+          e.preventDefault();
+          skipProductKey();
+        } else if (k === 'n' && keyInput.trim().length > 0) {
+          e.preventDefault();
+          const res = submitProductKey(keyInput);
+          if (!res.ok) setKeyError(res.error ?? 'Invalid product key.');
+          else setKeyError('');
+        }
+      } else if (simState === 'EDITION_SELECTION' && k === 'n') {
+        e.preventDefault();
+        selectEditionAndContinue(selectedEdition);
+      } else if (simState === 'LICENSE') {
+        if (k === 'a') {
+          e.preventDefault();
+          setLicenseChecked((prev) => !prev);
+        } else if (k === 'n' && licenseChecked) {
+          e.preventDefault();
+          acceptLicenseAndContinue();
+        }
+      } else if (simState === 'INSTALLATION_TYPE') {
+        if (k === 'u' && !upgradeDialogOpen) {
+          e.preventDefault();
+          setUpgradeDialogOpen(true);
+        } else if (k === 'c') {
+          e.preventDefault();
+          if (upgradeDialogOpen) {
+            setUpgradeDialogOpen(false);
+          } else {
+            selectCustomInstall();
+          }
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    acceptLicenseAndContinue,
     installer.setupSubStep,
+    keyInput,
+    licenseChecked,
+    selectCustomInstall,
     selectEditionAndContinue,
     selectedEdition,
     simState,
+    skipProductKey,
+    submitProductKey,
     updateInstaller,
     upgradeDialogOpen,
   ]);
@@ -181,7 +245,9 @@ export function WindowsSetupScreens() {
                 className="text-[12px] text-[#0066cc] hover:underline flex items-center gap-1.5 cursor-pointer"
               >
                 <Wrench className="w-3.5 h-3.5" />
-                Repair your computer
+                <span>
+                  <span className="underline">R</span>epair your computer
+                </span>
               </button>
               <span className="text-[11px] text-[#666666]">Windows 10 Setup (64-bit)</span>
             </>
@@ -200,9 +266,9 @@ export function WindowsSetupScreens() {
               onClick={() => updateInstaller({ setupSubStep: 'STARTING' })}
               data-testid="install-now-btn"
               data-kbd-autofocus="true"
-              className="win-classic-btn win-classic-btn-primary px-8 py-2 text-[14px] font-normal"
+              className="win-setup-aero-btn px-8 py-2 text-[14px] font-normal"
             >
-              Install now
+              <span className="underline">I</span>nstall now
             </button>
           </div>
         </SetupWindowFrame>
@@ -216,16 +282,16 @@ export function WindowsSetupScreens() {
         footer={
           <>
             <span className="text-[11px] text-[#555555]">
-              Tab/Shift+Tab to select fields · Space/Arrows on dropdowns · Enter on Next (Alt+N)
+              Tab/Shift+Tab to select · Space/Arrows on dropdown · Enter / Alt+N Next
             </span>
             <button
               type="button"
               onClick={() => updateInstaller({ setupSubStep: 'INSTALL_NOW' })}
               data-testid="setup-language-next"
               data-kbd-autofocus="true"
-              className="win-classic-btn win-classic-btn-primary"
+              className="win-setup-aero-btn"
             >
-              Next
+              <span className="underline">N</span>ext
             </button>
           </>
         }
@@ -316,16 +382,16 @@ export function WindowsSetupScreens() {
                 data-testid="skip-product-key-btn"
                 className="text-[12px] text-[#0066cc] hover:underline cursor-pointer"
               >
-                I don&apos;t have a product key
+                <span className="underline">I</span> don&apos;t have a product key
               </button>
               <button
                 type="button"
                 onClick={handleKeyNext}
                 disabled={keyInput.trim().length === 0}
                 data-testid="activation-next-btn"
-                className="win-classic-btn win-classic-btn-primary"
+                className="win-setup-aero-btn"
               >
-                Next
+                <span className="underline">N</span>ext
               </button>
             </div>
           </>
@@ -393,9 +459,9 @@ export function WindowsSetupScreens() {
               onClick={() => selectEditionAndContinue(selectedEdition)}
               data-testid="edition-next-btn"
               data-kbd-autofocus="true"
-              className="win-classic-btn win-classic-btn-primary"
+              className="win-setup-aero-btn"
             >
-              Next
+              <span className="underline">N</span>ext
             </button>
           </>
         }
@@ -468,16 +534,18 @@ export function WindowsSetupScreens() {
                 data-kbd-autofocus="true"
                 className="accent-[#0078d7]"
               />
-              I accept the license terms
+              <span>
+                I <span className="underline">a</span>ccept the license terms
+              </span>
             </label>
             <button
               type="button"
               disabled={!licenseChecked}
               onClick={acceptLicenseAndContinue}
               data-testid="license-next-btn"
-              className="win-classic-btn win-classic-btn-primary"
+              className="win-setup-aero-btn"
             >
-              Next
+              <span className="underline">N</span>ext
             </button>
           </>
         }
@@ -550,7 +618,8 @@ export function WindowsSetupScreens() {
             className="w-full text-left border border-[#b8b8b8] hover:border-[#0078d7] hover:bg-[#e5f3ff] p-4 space-y-1 cursor-pointer transition-colors"
           >
             <div className="text-[14px] font-semibold text-[#003399]">
-              Upgrade: Install Windows and keep files, settings, and applications
+              <span className="underline">U</span>pgrade: Install Windows and keep files, settings,
+              and applications
             </div>
             <p className="text-[12px] text-[#333333] leading-relaxed">
               The files, settings, and applications are moved to Windows with this option. This
@@ -567,7 +636,7 @@ export function WindowsSetupScreens() {
             className="w-full text-left border-2 border-[#0078d7] bg-[#f4f9ff] hover:bg-[#e5f3ff] p-4 space-y-1 cursor-pointer transition-colors"
           >
             <div className="text-[14px] font-semibold text-[#003399]">
-              Custom: Install Windows only (advanced)
+              <span className="underline">C</span>ustom: Install Windows only (advanced)
             </div>
             <p className="text-[12px] text-[#333333] leading-relaxed">
               The files, settings, and applications aren&apos;t moved to Windows with this option.

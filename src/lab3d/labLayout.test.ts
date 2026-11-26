@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { WORKSTATION_IDS } from '../store/workstationRegistry';
 import { buildAcerMonitorInstance, createAcerMonitorResources } from './AcerMonitorModel';
 import { createSharedLabTextures } from './proceduralTextures';
+import {
+  ProjectorBeamSampler,
+  extractPaletteFromPixels,
+  getStandbyPalette,
+} from './projectorBeamSampler';
 import { buildLabRoom } from './RoomBuilder';
+import { parseYouTubeVideoId } from './youtubeUtils';
 import {
   AISLE_X,
   LAB_COLLIDERS,
@@ -107,6 +113,139 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(minutePivot!.rotation.z).toBeCloseTo(-(15.5 / 3600) * Math.PI * 2, 4);
     expect(hourPivot!.rotation.z).toBeCloseTo(-((3 + 15.5 / 3600) / 12) * Math.PI * 2, 4);
 
+    room.dispose();
+    textures.dispose();
+  });
+
+  it('supports drawing marker strokes, erasing, clearing, and restoring notes on the 3D classroom whiteboard', () => {
+    const scene = new THREE.Scene();
+    const textures = createSharedLabTextures(WORKSTATION_IDS);
+    const room = buildLabRoom(scene, textures);
+
+    expect(room.group.getObjectByName('ClassroomWhiteboard')).toBe(room.whiteboardMesh);
+    const projector = room.group.getObjectByName('CeilingProjector');
+    const beam = room.group.getObjectByName('ProjectorLightBeam');
+    expect(projector).toBeDefined();
+    expect(beam).toBeDefined();
+    expect(room.projectorInteractables.length).toBeGreaterThanOrEqual(2);
+
+    room.setProjectorPowered(false);
+    expect(beam!.visible).toBe(false);
+    room.setProjectorPowered(true);
+    expect(beam!.visible).toBe(true);
+
+    expect(parseYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(parseYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(parseYouTubeVideoId('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(parseYouTubeVideoId('not-a-youtube-url')).toBeNull();
+
+    expect(room.whiteboard.hasDefaultNotes).toBe(true);
+    expect(room.whiteboard.strokeCount).toBe(0);
+
+    room.whiteboard.drawStroke(0.2, 0.4, 0.5, 0.6, 'MARKER', '#1d4ed8', 7);
+    expect(room.whiteboard.strokeCount).toBe(1);
+
+    room.whiteboard.drawStroke(0.2, 0.4, 0.5, 0.6, 'ERASER', '#1d4ed8', 7);
+    expect(room.whiteboard.strokeCount).toBe(2);
+
+    room.whiteboard.clearAll();
+    expect(room.whiteboard.hasDefaultNotes).toBe(false);
+    expect(room.whiteboard.strokeCount).toBe(0);
+
+    room.whiteboard.resetDefaultNotes();
+    expect(room.whiteboard.hasDefaultNotes).toBe(true);
+
+    room.dispose();
+    textures.dispose();
+  });
+
+  it('extracts video-synced RGB zones for the projector beam and drives volumetric shader uniforms', () => {
+    // Construct a 6x5 RGBA buffer: top/bottom rows are black letterbox bars, middle has Red | Green | Blue
+    const w = 6;
+    const h = 5;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const idx = (y * w + x) * 4;
+        rgba[idx + 3] = 255;
+        if (y === 0 || y === h - 1) continue; // black letterbox bar should be skipped
+        if (x < 2) {
+          rgba[idx] = 240;
+          rgba[idx + 1] = 20;
+          rgba[idx + 2] = 20;
+        } else if (x < 4) {
+          rgba[idx] = 20;
+          rgba[idx + 1] = 240;
+          rgba[idx + 2] = 20;
+        } else {
+          rgba[idx] = 20;
+          rgba[idx + 1] = 30;
+          rgba[idx + 2] = 245;
+        }
+      }
+    }
+
+    const palette = extractPaletteFromPixels(rgba, w, h);
+    expect(palette.left[0]).toBeGreaterThan(palette.left[1]);
+    expect(palette.center[1]).toBeGreaterThan(palette.center[0]);
+    expect(palette.right[2]).toBeGreaterThan(palette.right[1]);
+
+    const sampler = new ProjectorBeamSampler();
+    const standby = getStandbyPalette();
+    sampler.setVideoId(null);
+    const idleSample = sampler.sampleAt(1000, false);
+    expect(idleSample.centerColor.b).toBeCloseTo(standby.center[2], 1);
+
+    sampler.setVideoId('dQw4w9WgXcQ');
+    let activeSample = sampler.sampleAt(2000, true);
+    for (let i = 0; i < 20; i += 1) {
+      activeSample = sampler.sampleAt(2000 + i * 50, true);
+    }
+    const spread =
+      Math.abs(activeSample.leftColor.r - activeSample.rightColor.r) +
+      Math.abs(activeSample.leftColor.g - activeSample.rightColor.g) +
+      Math.abs(activeSample.leftColor.b - activeSample.rightColor.b);
+    expect(spread).toBeGreaterThan(0.05);
+
+    const scene = new THREE.Scene();
+    const textures = createSharedLabTextures(WORKSTATION_IDS);
+    const room = buildLabRoom(scene, textures);
+    const beam = room.group.getObjectByName('ProjectorLightBeam') as THREE.Mesh;
+    const mat = beam.material as THREE.ShaderMaterial;
+
+    room.updateProjectorBeam({
+      poweredOn: true,
+      hasVideo: true,
+      brightness: 0.95,
+      leftColor: new THREE.Color(1, 0.2, 0.2),
+      centerColor: new THREE.Color(0.2, 1, 0.2),
+      rightColor: new THREE.Color(0.2, 0.3, 1),
+      dominantColor: new THREE.Color(0.8, 0.6, 0.9),
+      pulseIntensity: 1.0,
+      timeSec: 3.5,
+    });
+
+    expect(beam.visible).toBe(true);
+    expect(mat.uniforms.uHasVideo.value).toBe(1.0);
+    expect(mat.uniforms.uColorLeft.value.r).toBeCloseTo(1, 3);
+    expect(mat.uniforms.uColorRight.value.b).toBeCloseTo(1, 3);
+    expect(mat.uniforms.uOpacity.value).toBeGreaterThan(0.12);
+
+    room.updateProjectorBeam({
+      poweredOn: false,
+      hasVideo: true,
+      brightness: 0.95,
+      leftColor: activeSample.leftColor,
+      centerColor: activeSample.centerColor,
+      rightColor: activeSample.rightColor,
+      dominantColor: activeSample.dominantColor,
+      pulseIntensity: 1.0,
+      timeSec: 4.0,
+    });
+    expect(beam.visible).toBe(false);
+    expect(mat.uniforms.uOpacity.value).toBe(0);
+
+    sampler.dispose();
     room.dispose();
     textures.dispose();
   });

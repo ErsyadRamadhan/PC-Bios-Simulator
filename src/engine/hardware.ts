@@ -146,7 +146,7 @@ export function createDefaultBiosConfig(): BiosConfig {
     hyperThreading: true,
     executeDisableBit: true,
     ideConfiguration: 'Enhanced',
-    sataControllerEnabled: true,
+    sataControllerEnabled: false,
     sataMode: 'AHCI',
     smartMonitoring: true,
     usbControllerEnabled: true,

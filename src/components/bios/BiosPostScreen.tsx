@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCpuSpec, isDiskPhysicallyConnected } from '../../engine/hardware';
 import { useSimulationStore } from '../../store';
+import { AmericanMegatrendsLogo } from './AmericanMegatrendsLogo';
 
 export function BiosPostScreen() {
   const hardware = useSimulationStore((s) => s.hardware);
@@ -99,7 +100,7 @@ export function BiosPostScreen() {
     if (bootPassPrompt) return;
 
     const handleKeyAction = (key: string) => {
-      if (key === 'Delete' || key === 'DEL') {
+      if (key === 'Delete' || key === 'DEL' || key === 'F1') {
         setPendingAction('SETUP');
         if (step >= 2) {
           transitionTo('BIOS_SETUP');
@@ -117,7 +118,13 @@ export function BiosPostScreen() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (!hardware.connections.keyboardConnected) return;
-      if (e.key === 'Delete' || e.key === 'F8' || e.key === 'F11' || e.key === 'Escape') {
+      if (
+        e.key === 'Delete' ||
+        e.key === 'F1' ||
+        e.key === 'F8' ||
+        e.key === 'F11' ||
+        e.key === 'Escape'
+      ) {
         e.preventDefault();
         handleKeyAction(e.key);
       }
@@ -160,159 +167,82 @@ export function BiosPostScreen() {
   const usb = disks.find((d) => d.isRemovable);
   const ssdConnected = isDiskPhysicallyConnected(ssd, hardware, bios);
   const usbConnected = isDiskPhysicallyConnected(usb, hardware, bios);
-  const effectiveThreads = bios.hyperThreading ? cpu.threads : cpu.cores;
+  const usbDriveCount = usbConnected && usb ? 1 : 0;
+  const kbCount = hardware.connections.keyboardConnected ? 1 : 0;
+  const mouseCount = hardware.connections.mouseConnected ? 1 : 0;
+  const cpuFreqMhz = Math.round(cpu.clockGhz * 1000);
 
   return (
     <div
-      className="w-full h-full post-screen p-6 sm:p-8 flex flex-col justify-between text-[16px] sm:text-[17px] relative overflow-hidden"
+      className="w-full h-full bg-[#000000] text-[#e5e7eb] post-screen p-7 sm:p-9 flex flex-col justify-between text-[18px] leading-[1.42] relative overflow-hidden"
       data-testid="bios-post-screen"
     >
-      <div className="space-y-3.5">
-        {/* Top AMIBIOS Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2.5 text-white font-bold">
-              <span className="inline-block bg-[#aa0000] text-white px-2 py-0.5 text-[14px] border border-[#ffffff]">
-                AMI
-              </span>
-              <span>AMIBIOS (C) 2007 {hardware.biosVendor}</span>
-            </div>
-            <div className="text-[#a3a3a3]">
-              {hardware.motherboard} ACPI BIOS Revision {hardware.biosVersion}
-            </div>
-            <div className="text-[#808080] text-[14px]">BIOS ID: {hardware.biosId}</div>
-          </div>
-
-          <div className="hidden sm:block text-right text-[14px] text-[#facc15] font-mono">
-            <div>American Megatrends</div>
-            <div className="text-[#a3a3a3]">CMOS / POST {hardware.biosVersion}</div>
+      <div className="space-y-4">
+        {/* Authentic American Megatrends Logo & Copyright Header */}
+        <div className="space-y-4">
+          <AmericanMegatrendsLogo />
+          <div className="text-[#e5e7eb]">
+            AMIBIOS(C)2021 {hardware.biosVendor}
           </div>
         </div>
 
-        {/* CPU & Memory POST */}
-        <div className="pt-2 space-y-1">
+        {/* Board, CPU & Memory Lines */}
+        <div className="space-y-0.5 pt-1">
           <div>
-            CPU : <span className="text-white">{cpu.name}</span> @ {cpu.clockGhz.toFixed(2)}GHz (
-            {cpu.cores}C/{effectiveThreads}T)
+            {hardware.motherboard} ACPI BIOS Revision {hardware.biosVersion}
           </div>
-          <div>
-            Speed : {cpu.clockGhz.toFixed(2)} GHz • GPU : {hardware.gpu}
-          </div>
-          <div>
-            Memory Testing : <span className="text-white">{ramTestedMb}MB</span>{' '}
-            {ramTestedMb >= targetRamMb ? (
-              <span className="text-[#55ff55] font-bold">OK</span>
-            ) : (
-              <span className="dos-cursor" />
-            )}
-            <span className="text-[#9ca3af] ml-2">
-              (DDR3-{hardware.ramSpeedMhz} Dual-Channel Mode)
-            </span>
-          </div>
+          <div>CPU: {cpu.name}</div>
+          <div className="whitespace-pre">{`  Speed: ${cpuFreqMhz}MHz`}</div>
         </div>
 
-        {/* Device Detection Phase */}
+        <div>
+          Total Memory: {ramTestedMb}MB (DDR3-{hardware.ramSpeedMhz})
+        </div>
+
+        {/* USB & Storage Enumeration */}
         {step >= 1 && (
-          <div className="pt-2 space-y-0.5">
-            <div className="text-white">
-              SATA Controller [{bios.sataControllerEnabled ? bios.sataMode : 'Disabled'}] ...
-            </div>
-            <div className="pl-3 space-y-0.5">
-              <div>
-                Primary SATA Device :{' '}
-                {ssdConnected && ssd ? (
-                  <span className="text-white">
-                    {ssd.model} (SATA III){' '}
-                    {bios.bootMode === 'UEFI' && ssd.hasWindowsBootManager
-                      ? '[Windows Boot Manager]'
-                      : ''}
-                  </span>
-                ) : (
-                  <span className="text-[#ff5555]">Not Detected</span>
-                )}
-              </div>
-              <div>
-                CD-ROM / DVD Drive :{' '}
-                {hardware.opticalAttached && bios.sataControllerEnabled ? (
-                  <span className="text-white">{hardware.opticalDrive}</span>
-                ) : (
-                  <span className="text-[#737373]">Not Detected</span>
-                )}
-              </div>
-            </div>
+          <div>
+            USB Devices total: {usbDriveCount} Drive, {kbCount} Keyboard, {mouseCount} Mouse, 0 Hub
           </div>
         )}
 
-        {step >= 2 && (
-          <div className="pt-1 space-y-0.5">
+        {step >= 1 && (
+          <div className="space-y-0.5">
+            <div>Detected Devices...</div>
             <div>
-              Initializing USB Controllers ..{' '}
-              <span className="text-white">
-                {bios.usbControllerEnabled ? 'Done.' : 'Disabled.'}
-              </span>
+              SATA_1:{' '}
+              {ssdConnected && ssd
+                ? `${ssd.model}${bios.bootMode === 'UEFI' && ssd.hasWindowsBootManager ? ' [Windows Boot Manager]' : ''}`
+                : 'None'}
             </div>
-            <div className="pl-3">
-              USB Mass Storage :{' '}
-              {usbConnected && usb ? (
-                <span className="text-[#ffff55]">SanDisk USB (16 GB)</span>
-              ) : (
-                <span className="text-[#737373]">None</span>
-              )}
-            </div>
-            <div className="pl-3">
-              Keyboard :{' '}
-              {hardware.connections.keyboardConnected ? (
-                <span className="text-white">Detected</span>
-              ) : (
-                <span className="text-[#ff5555] font-bold">
-                  Keyboard Error or No Keyboard Present
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {step >= 3 && (
-          <div className="pt-1 space-y-0.5">
-            <div>
-              Network Controller : <span className="text-white">{hardware.networkAdapter}</span> [
-              {bios.onboardLan ? 'Enabled' : 'Disabled'}]
-            </div>
-            <div>
-              Boot Mode : <span className="text-[#55ffff]">{bios.bootMode}</span> • 1st Boot
-              Device : <span className="text-white">{bios.bootOrder[0]}</span>
-            </div>
-          </div>
-        )}
-
-        {step >= 4 && (
-          <div className="pt-2 text-white">
-            {pendingAction === 'SETUP'
-              ? 'Entering SETUP...'
-              : pendingAction === 'BOOT_MENU'
-                ? 'Entering Boot Menu...'
-                : 'Booting system...'}
-            <span className="dos-cursor ml-1" />
+            {hardware.opticalAttached && bios.sataControllerEnabled && (
+              <div>SATA_2: {hardware.opticalDrive}</div>
+            )}
+            {step >= 2 && usbConnected && usb && <div>USB_1:  {usb.model} 16GB</div>}
+            {step >= 2 && !hardware.connections.keyboardConnected && (
+              <div>Keyboard/Interface Error</div>
+            )}
           </div>
         )}
       </div>
 
-      {/* Bottom POST Prompt Bar */}
-      <div className="border-t border-[#333333] pt-3 flex flex-wrap items-center justify-between gap-2 text-[16px]">
-        <div>
-          Press <span className="text-white font-bold">DEL</span> to run Setup,{' '}
-          <span className="text-white font-bold">F8</span> or{' '}
-          <span className="text-white font-bold">F11</span> for BBS POPUP Boot Menu
-        </div>
-        <div className="text-[#9ca3af] text-[14.5px]">
-          {pendingAction === 'SETUP' && (
-            <span className="text-[#ffff55]">[DEL: Entering Setup]</span>
-          )}
-          {pendingAction === 'BOOT_MENU' && (
-            <span className="text-[#55ffff]">[Boot Menu Selected]</span>
-          )}
-          {pendingAction === 'NONE' && hardware.biosId}
-        </div>
+      {/* Bottom Setup / Boot Prompt (stark monochrome AMIBIOS style matching photo) */}
+      <div className="pt-4 space-y-0.5 text-[#e5e7eb]">
+        {bios.sataMode === 'RAID' && !ssd?.driverLoaded && (
+          <div>
+            When RAID configuration was built, ensure to set SATA Configuration to RAID mode.
+          </div>
+        )}
+        {pendingAction === 'SETUP' ? (
+          <div>Entering SETUP...</div>
+        ) : pendingAction === 'BOOT_MENU' ? (
+          <div>Entering Boot Menu...</div>
+        ) : (
+          <>
+            <div>Press DEL or F1 to Run SETUP</div>
+            <div>Press F8 or F11 for Boot Menu</div>
+          </>
+        )}
       </div>
 
       {/* Password On Boot Modal */}

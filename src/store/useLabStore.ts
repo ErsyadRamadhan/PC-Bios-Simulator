@@ -1,20 +1,36 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type {
+  WhiteboardBrushSize,
+  WhiteboardColor,
+  WhiteboardTool,
+} from '../lab3d/WhiteboardCanvas';
 import type { WorkstationId } from './workstationRegistry';
 
-export type LabInteractionMode = 'START' | 'ROAMING' | 'TRANSITIONING' | 'WORKSTATION' | 'PAUSED';
+export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
+
+export type LabInteractionMode =
+  | 'START'
+  | 'ROAMING'
+  | 'TRANSITIONING'
+  | 'WORKSTATION'
+  | 'WHITEBOARD'
+  | 'PAUSED';
 export type InteractablePart =
   | 'MONITOR'
+  | 'MONITOR_POWER_BUTTON'
   | 'TOWER'
   | 'POWER_BUTTON'
   | 'USB_PORT'
   | 'RESET_BUTTON'
   | 'DESK_USB'
-  | 'DESK_USB_DROP';
+  | 'DESK_USB_DROP'
+  | 'WHITEBOARD'
+  | 'PROJECTOR';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export interface HoveredTarget {
-  pcId: WorkstationId;
+  pcId: WorkstationId | null;
   part: InteractablePart;
   actionHint: string;
 }
@@ -37,6 +53,16 @@ export interface LabStoreState extends LabSettings {
   hardwareModalOpen: boolean;
   teleportRequest: { pcId: WorkstationId; seq: number } | null;
   heldUsbPcId: WorkstationId | null;
+  whiteboardFocused: boolean;
+  whiteboardTool: WhiteboardTool;
+  whiteboardColor: WhiteboardColor;
+  whiteboardBrushSize: WhiteboardBrushSize;
+  projectorModalOpen: boolean;
+  projectorPoweredOn: boolean;
+  projectorYoutubeUrl: string;
+  projectorVideoId: string | null;
+  projectorMuted: boolean;
+  projectorBrightness: number;
 }
 
 export interface LabStoreActions {
@@ -47,6 +73,17 @@ export interface LabStoreActions {
   enterFocusMode: () => void;
   exitFocusMode: () => void;
   leaveWorkstation: () => void;
+  focusWhiteboard: () => void;
+  finishTransitionToWhiteboard: () => void;
+  leaveWhiteboard: () => void;
+  setWhiteboardTool: (tool: WhiteboardTool) => void;
+  setWhiteboardColor: (color: WhiteboardColor) => void;
+  setWhiteboardBrushSize: (size: WhiteboardBrushSize) => void;
+  setProjectorModalOpen: (open: boolean) => void;
+  setProjectorPoweredOn: (on: boolean) => void;
+  setProjectorVideo: (url: string, videoId: string | null) => void;
+  setProjectorMuted: (muted: boolean) => void;
+  setProjectorBrightness: (brightness: number) => void;
   finishTransitionToRoaming: () => void;
   setPointerLocked: (locked: boolean) => void;
   setHoveredTarget: (target: HoveredTarget | null) => void;
@@ -75,6 +112,16 @@ export const useLabStore = create<LabStore>()(
       hardwareModalOpen: false,
       teleportRequest: null,
       heldUsbPcId: null,
+      whiteboardFocused: false,
+      whiteboardTool: 'MARKER',
+      whiteboardColor: '#111827',
+      whiteboardBrushSize: 'MD',
+      projectorModalOpen: false,
+      projectorPoweredOn: true,
+      projectorYoutubeUrl: '',
+      projectorVideoId: null,
+      projectorMuted: false,
+      projectorBrightness: 0.95,
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
@@ -86,6 +133,7 @@ export const useLabStore = create<LabStore>()(
         set({
           interactionMode: 'ROAMING',
           focusedWorkstationId: null,
+          whiteboardFocused: false,
           isFocusMode: false,
           locatorOpen: false,
           hardwareModalOpen: false,
@@ -97,16 +145,19 @@ export const useLabStore = create<LabStore>()(
           isFocusMode: false,
           pointerLocked: false,
           hoveredTarget: null,
+          projectorModalOpen: false,
         }),
 
       focusWorkstation: (pcId) =>
         set({
           interactionMode: 'TRANSITIONING',
           focusedWorkstationId: pcId,
+          whiteboardFocused: false,
           isFocusMode: false,
           hoveredTarget: null,
           locatorOpen: false,
           hardwareModalOpen: false,
+          projectorModalOpen: false,
         }),
 
       finishTransitionToWorkstation: () => {
@@ -131,10 +182,57 @@ export const useLabStore = create<LabStore>()(
           hoveredTarget: null,
         }),
 
+      focusWhiteboard: () =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          focusedWorkstationId: null,
+          whiteboardFocused: true,
+          isFocusMode: false,
+          hoveredTarget: null,
+          locatorOpen: false,
+          hardwareModalOpen: false,
+          projectorModalOpen: false,
+        }),
+
+      finishTransitionToWhiteboard: () => {
+        if (get().whiteboardFocused) {
+          set({ interactionMode: 'WHITEBOARD' });
+        }
+      },
+
+      leaveWhiteboard: () =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          whiteboardFocused: false,
+          hoveredTarget: null,
+        }),
+
+      setWhiteboardTool: (tool) => set({ whiteboardTool: tool }),
+
+      setWhiteboardColor: (color) => set({ whiteboardColor: color, whiteboardTool: 'MARKER' }),
+
+      setWhiteboardBrushSize: (size) => set({ whiteboardBrushSize: size }),
+
+      setProjectorModalOpen: (open) => set({ projectorModalOpen: open }),
+
+      setProjectorPoweredOn: (on) => set({ projectorPoweredOn: on }),
+
+      setProjectorVideo: (url, videoId) =>
+        set((s) => ({
+          projectorYoutubeUrl: url,
+          projectorVideoId: videoId,
+          projectorPoweredOn: videoId !== null ? true : s.projectorPoweredOn,
+        })),
+
+      setProjectorMuted: (muted) => set({ projectorMuted: muted }),
+
+      setProjectorBrightness: (brightness) => set({ projectorBrightness: brightness }),
+
       finishTransitionToRoaming: () =>
         set({
           interactionMode: 'ROAMING',
           focusedWorkstationId: null,
+          whiteboardFocused: false,
           isFocusMode: false,
           hardwareModalOpen: false,
         }),
@@ -177,6 +275,7 @@ export const useLabStore = create<LabStore>()(
         set({
           interactionMode: 'START',
           focusedWorkstationId: null,
+          whiteboardFocused: false,
           isFocusMode: false,
           pointerLocked: false,
           hoveredTarget: null,
@@ -184,6 +283,15 @@ export const useLabStore = create<LabStore>()(
           hardwareModalOpen: false,
           teleportRequest: null,
           heldUsbPcId: null,
+          whiteboardTool: 'MARKER',
+          whiteboardColor: '#111827',
+          whiteboardBrushSize: 'MD',
+          projectorModalOpen: false,
+          projectorPoweredOn: true,
+          projectorYoutubeUrl: '',
+          projectorVideoId: null,
+          projectorMuted: false,
+          projectorBrightness: 0.95,
         }),
     }),
     {

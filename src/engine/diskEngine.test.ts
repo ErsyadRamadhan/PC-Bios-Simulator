@@ -31,8 +31,19 @@ describe('Virtual Disk & Partition Engine (Single MidasForce SSD 256 GB)', () =>
     expect(removable[0].model).toBe('SanDisk');
     expect(removable[0].attached).toBe(false);
 
-    // Windows Setup disk table must display ONLY Drive 0 (MidasForce SSD), never removable USB or extra internal disks
-    const rows = buildDiskTableRows(disks, createDefaultHardware(), createDefaultBiosConfig());
+    // By default SATA controller is disabled in BIOS until enabled + restarted
+    const defaultHiddenRows = buildDiskTableRows(
+      disks,
+      createDefaultHardware(),
+      createDefaultBiosConfig()
+    );
+    expect(defaultHiddenRows).toHaveLength(0);
+
+    // Once SATA Controller is enabled in BIOS, Windows Setup disk table displays ONLY Drive 0 (MidasForce SSD)
+    const rows = buildDiskTableRows(disks, createDefaultHardware(), {
+      ...createDefaultBiosConfig(),
+      sataControllerEnabled: true,
+    });
     expect(rows).toHaveLength(1);
     expect(rows[0].name).toBe('Drive 0 Unallocated Space');
     expect(formatSizeMB(rows[0].totalSizeMB)).toBe('238.4 GB');
@@ -177,7 +188,7 @@ describe('Virtual Disk & Partition Engine (Single MidasForce SSD 256 GB)', () =>
   it('validates boot integrity after Windows installation (UEFI/GPT vs Legacy mismatch & drive letters)', () => {
     const disks = createDefaultDisks();
     const hw = createDefaultHardware();
-    const bios = createDefaultBiosConfig();
+    const bios = { ...createDefaultBiosConfig(), sataControllerEnabled: true };
 
     const row = buildDiskTableRows(disks, hw, bios)[0];
     const prep = prepareDiskForInstallation(disks, row, 'UEFI', hw, bios);

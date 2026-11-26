@@ -314,6 +314,7 @@ export function buildAllWorkstations(
   const usbDeskDropRingGeo = trackGeo(new THREE.RingGeometry(0.024, 0.031, 24));
   const usbDeskHitGeo = trackGeo(new THREE.BoxGeometry(0.095, 0.045, 0.11));
   const usbDeskDropHitGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.045, 0.11));
+  const towerPwrHitGeo = trackGeo(new THREE.BoxGeometry(0.036, 0.036, 0.032));
 
   // Shared Geometries
   const legGeo = trackGeo(new THREE.BoxGeometry(0.045, DESK_TOP_Y - 0.032, 0.045));
@@ -456,7 +457,7 @@ export function buildAllWorkstations(
     const acer = buildAcerMonitorInstance(acerResources, monitorTextures.getTexture(slot.pcId));
     acerInstances.push(acer);
     tagInteractable(acer.monitorHitMesh, slot.pcId, 'MONITOR');
-    tagInteractable(acer.bezelPowerHitMesh, slot.pcId, 'POWER_BUTTON');
+    tagInteractable(acer.bezelPowerHitMesh, slot.pcId, 'MONITOR_POWER_BUTTON');
     interactableMeshes.push(acer.monitorHitMesh, acer.bezelPowerHitMesh);
     root.add(acer.monitorGroup);
 
@@ -532,6 +533,15 @@ export function buildAllWorkstations(
     tagInteractable(pwrBtn, slot.pcId, 'POWER_BUTTON');
     towerGroup.add(pwrBtn);
     interactableMeshes.push(pwrBtn);
+
+    const towerPwrHitbox = new THREE.Mesh(
+      towerPwrHitGeo,
+      trackMat(new THREE.MeshBasicMaterial({ visible: false }))
+    );
+    towerPwrHitbox.position.set(-0.045, 0.055, 0.218);
+    tagInteractable(towerPwrHitbox, slot.pcId, 'POWER_BUTTON');
+    towerGroup.add(towerPwrHitbox);
+    interactableMeshes.push(towerPwrHitbox);
 
     // Physical Reset Button
     const rstBtn = new THREE.Mesh(rstBtnGeo, bezelAccentMat);
@@ -750,8 +760,12 @@ export function buildAllWorkstations(
     rig.usbPortHighlightMesh.visible = showDropPad;
     rig.usbPortHighlightMat.opacity = pulseOpacity;
 
-    // Monitor LED Ring (green when powered + signal, amber when standby/off — matches photo)
-    if (poweredOn && monConnected) {
+    // Monitor LED Ring (off when monitor power off, green when active + signal, amber when standby)
+    if (!snap.monitorPoweredOn) {
+      rig.monitorLedMat.color.setHex(0x1e293b);
+      rig.monitorLedMat.emissive.setHex(0x000000);
+      rig.monitorLedMat.emissiveIntensity = 0.0;
+    } else if (poweredOn && monConnected) {
       rig.monitorLedMat.color.setHex(0x22c55e);
       rig.monitorLedMat.emissive.setHex(0x22c55e);
       rig.monitorLedMat.emissiveIntensity = 1.1;

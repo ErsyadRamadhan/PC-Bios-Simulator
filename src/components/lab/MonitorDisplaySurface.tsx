@@ -39,6 +39,7 @@ export interface MonitorDisplaySurfaceProps {
 export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceProps) {
   const pcId = useWorkstationId();
   const simState = useSimulationStore((s) => s.state);
+  const monitorPoweredOn = useSimulationStore((s) => s.monitorPoweredOn);
   const hardware = useSimulationStore((s) => s.hardware);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const interactionMode = useLabStore((s) => s.interactionMode);
@@ -89,6 +90,7 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
       interactionMode === 'WORKSTATION' &&
       !hardwareModalOpen &&
       simState !== 'OFF' &&
+      monitorPoweredOn &&
       isKeyboardOnlyStage,
     simState,
     keyboardConnected: hardware.connections.keyboardConnected,
@@ -98,17 +100,17 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
     if (!hardware.connections.monitorConnected && simState !== 'OFF') {
       return (
         <div
-          className="w-full h-full bg-[#090b0f] app-ui flex flex-col items-center justify-center p-6 text-center space-y-4"
+          className="w-full h-full bg-[#0e0e0d] app-ui flex flex-col items-center justify-center p-6 text-center space-y-4"
           data-testid="monitor-disconnected-screen"
         >
-          <div className="size-12 rounded-[10px] bg-[#ef4444]/[0.12] border border-[#ef4444]/25 flex items-center justify-center">
-            <MonitorOff className="w-6 h-6 text-[#f87171]" />
+          <div className="size-12 rounded-[4px] bg-[#1f1514] border border-[#5c2b27] flex items-center justify-center">
+            <MonitorOff className="w-6 h-6 text-[#f28b82]" aria-hidden="true" />
           </div>
           <div className="space-y-1.5">
-            <div className="text-[15px] font-semibold text-[#f8fafc]">
-              No Video Signal — {pcId} Monitor Cable Disconnected
+            <div className="text-[15px] font-semibold text-[#f2f1ec]">
+              No Video Signal: {pcId} Monitor Cable Disconnected
             </div>
-            <p className="text-[12.5px] text-[#9aa3b2] max-w-md leading-relaxed">
+            <p className="text-[12.5px] text-[#b5b3a8] max-w-md leading-relaxed">
               The PC is powered on ({simState}), but the display cable to the monitor is unplugged.
             </p>
           </div>
@@ -223,10 +225,17 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
         {renderScreen()}
       </div>
 
-      {mouseDisconnectedInOs && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 rounded-[8px] bg-[#191014]/95 backdrop-blur-md border border-[#ef4444]/35 text-[#fecaca] px-3.5 py-2 text-[12px] app-ui flex items-center gap-3 shadow-[var(--shadow-md)] modal-panel-enter">
+      {!monitorPoweredOn && (
+        <div
+          className="absolute inset-0 z-50 bg-[#020305] cursor-default select-none"
+          data-testid="monitor-power-off-surface"
+        />
+      )}
+
+      {monitorPoweredOn && mouseDisconnectedInOs && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 rounded-[4px] bg-[#1f1514] border border-[#5c2b27] text-[#f2f1ec] px-3.5 py-2 text-[12px] app-ui flex items-center gap-3 shadow-[var(--shadow-md)] modal-panel-enter">
           <span>
-            <strong className="font-semibold text-[#fca5a5]">USB Mouse Disconnected:</strong>{' '}
+            <strong className="font-semibold text-[#f28b82]">USB Mouse Disconnected:</strong>{' '}
             Reconnect Mouse in Hardware Configuration.
           </span>
           <Button variant="destructiveSolid" size="xs" onClick={onOpenHardware}>

@@ -19,6 +19,28 @@ describe('Simulation Store End-to-End Lifecycle', () => {
     expect(useSimulationStore.getState().errorRecovery?.code).toBe('NO_BOOTABLE_DEVICE');
   });
 
+  it('requires Boot Option #1 to be set to USB before booting Windows Setup even when SanDisk USB is plugged in', () => {
+    const s = useSimulationStore.getState;
+    s().setDiskAttached('usb-0', true);
+    s().powerOn();
+    s().transitionTo('BIOS_POST');
+    s().transitionTo('DEVICE_DETECTION');
+    s().bootUsingPriorityOrder();
+
+    expect(s().state).toBe('ERROR_RECOVERY');
+    expect(s().errorRecovery?.code).toBe('NO_BOOTABLE_DEVICE');
+
+    // Even when SATA controller is enabled (blank SSD detected), SSD #1 must NOT auto-skip to USB #2
+    s().updateBiosConfig({ sataControllerEnabled: true });
+    s().bootUsingPriorityOrder();
+    expect(s().state).toBe('ERROR_RECOVERY');
+
+    // Setting Boot Option #1 to USB launches USB_BOOT
+    s().updateBiosConfig({ bootOrder: ['USB', 'SSD', 'DVD', 'NETWORK'] });
+    s().bootUsingPriorityOrder();
+    expect(s().state).toBe('USB_BOOT');
+  });
+
   it('completes full installation on MidasForce SSD 256 GB and verifies post-OOBE restart boot sequence', () => {
     const s = useSimulationStore.getState;
 
@@ -28,9 +50,14 @@ describe('Simulation Store End-to-End Lifecycle', () => {
     s().transitionTo('BIOS_POST');
     s().transitionTo('BIOS_SETUP');
 
-    const draft = { ...s().bios, bootOrder: ['USB', 'SSD', 'DVD', 'NETWORK'] as const };
+    const draft = {
+      ...s().bios,
+      sataControllerEnabled: true,
+      bootOrder: ['USB', 'SSD', 'DVD', 'NETWORK'] as const,
+    };
     s().saveBiosAndExit({ ...draft, bootOrder: [...draft.bootOrder] });
     expect(s().state).toBe('POWERING_ON');
+    expect(s().bios.sataControllerEnabled).toBe(true);
     expect(s().bios.bootOrder[0]).toBe('USB');
 
     // 2. Plug in SanDisk USB -> Boot USB -> Windows 10 Setup -> Custom -> Disk Selection (MidasForce SSD 256 GB)
@@ -102,6 +129,7 @@ describe('Simulation Store End-to-End Lifecycle', () => {
 
   it('blocks SSD boot into ERROR_RECOVERY if MidasForce SATA cable is disconnected after install', () => {
     const s = useSimulationStore.getState;
+    s().updateBiosConfig({ sataControllerEnabled: true });
     s().powerOn();
     s().transitionTo('BIOS_POST');
     s().transitionTo('USB_BOOT');

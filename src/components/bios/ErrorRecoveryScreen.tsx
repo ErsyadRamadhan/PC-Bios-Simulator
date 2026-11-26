@@ -1,93 +1,153 @@
-import { useEffect } from 'react';
-import { useSimulationStore } from '../../store';
+import { useEffect, useState } from 'react';
+import { getWorkstationStore, useSimulationStore, useWorkstationId } from '../../store';
 
 interface ErrorRecoveryScreenProps {
-  onOpenHardware: () => void;
+  onOpenHardware?: () => void;
 }
 
-export function ErrorRecoveryScreen({ onOpenHardware }: ErrorRecoveryScreenProps) {
+const WINDOWS_BOOTMGR_CODES = new Set([
+  'BOOTMGR_CORRUPT',
+  'UEFI_MBR_MISMATCH',
+  'LEGACY_GPT_MISMATCH',
+]);
+
+/**
+ * Authentic VGA text-mode boot failure screen matching real American Megatrends (AMIBIOS),
+ * Realtek PXE ROM, and monochrome Windows Boot Manager screens — zero HTML boxes or UI buttons.
+ */
+export function ErrorRecoveryScreen(_props: ErrorRecoveryScreenProps) {
+  const pcId = useWorkstationId();
   const error = useSimulationStore((s) => s.errorRecovery);
-  const transitionTo = useSimulationStore((s) => s.transitionTo);
+  const keyboardConnected = useSimulationStore((s) => s.hardware.connections.keyboardConnected);
+  const bootUsingPriorityOrder = useSimulationStore((s) => s.bootUsingPriorityOrder);
   const rebootToBiosPost = useSimulationStore((s) => s.rebootToBiosPost);
+
+  const errorCode = error?.code ?? 'NO_BOOTABLE_DEVICE';
+  const isBootMgrError = WINDOWS_BOOTMGR_CODES.has(errorCode);
+  const isPxeError = errorCode === 'PXE_E61';
+
+  const [repeatCount, setRepeatCount] = useState(1);
+
+  useEffect(() => {
+    setRepeatCount(1);
+  }, [errorCode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Delete') {
-        e.preventDefault();
-        transitionTo('BIOS_SETUP');
-      } else if (e.key === 'F8' || e.key === 'F11') {
-        e.preventDefault();
-        transitionTo('BOOT_MENU');
-      } else if (e.key === 'r' || e.key === 'R') {
+      if (!keyboardConnected) return;
+
+      if (e.ctrlKey && e.altKey && (e.key === 'Delete' || e.key === 'r' || e.key === 'R')) {
         e.preventDefault();
         rebootToBiosPost();
-      } else if (e.key === 'h' || e.key === 'H') {
-        e.preventDefault();
-        onOpenHardware();
+        return;
+      }
+
+      if (isBootMgrError) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          bootUsingPriorityOrder();
+        } else if (e.key === 'Escape' && !e.shiftKey) {
+          e.preventDefault();
+          rebootToBiosPost();
+        }
+        return;
+      }
+
+      // Standard AMIBIOS "press a key" retry behavior
+      if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab', 'Escape'].includes(e.key)) {
+        return;
+      }
+
+      e.preventDefault();
+      bootUsingPriorityOrder();
+
+      // If no bootable media was attached yet, state remains ERROR_RECOVERY and the prompt repeats down the screen
+      if (getWorkstationStore(pcId).getState().state === 'ERROR_RECOVERY') {
+        setRepeatCount((c) => Math.min(10, c + 1));
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onOpenHardware, rebootToBiosPost, transitionTo]);
+  }, [bootUsingPriorityOrder, isBootMgrError, keyboardConnected, pcId, rebootToBiosPost]);
 
-  return (
-    <div
-      className="w-full h-full post-screen p-7 sm:p-9 flex flex-col justify-between text-[16px]"
-      data-testid="error-recovery-screen"
-    >
-      <div className="space-y-4 max-w-3xl">
-        <div className="text-[#ff5555] font-bold">
-          BOOT FAILURE [{error?.code ?? 'BOOT_ERROR'}] — {error?.title ?? 'Boot Failure'}
-        </div>
+  if (isBootMgrError) {
+    const bcdFile =
+      errorCode === 'UEFI_MBR_MISMATCH' ? '\\EFI\\Microsoft\\Boot\\BCD' : '\\Boot\\BCD';
+    const statusHex = errorCode === 'BOOTMGR_CORRUPT' ? '0xc000000f' : '0xc000000e';
+    const infoText =
+      errorCode === 'UEFI_MBR_MISMATCH'
+        ? 'The Boot Configuration Data for your PC is missing or contains errors (UEFI firmware cannot boot MBR disk).'
+        : errorCode === 'LEGACY_GPT_MISMATCH'
+          ? 'An operating system wasn\u2019t found on an MBR-active partition (Legacy BIOS cannot boot GPT disk).'
+          : 'The boot selection failed because a required device is inaccessible or BOOTMGR is missing.';
 
-        <pre className="whitespace-pre-wrap font-mono text-white text-[17px] leading-relaxed">
-          {error?.message ??
-            'Reboot and Select proper Boot device\nor Insert Boot Media in selected Boot device and press a key_'}
-        </pre>
-
-        <div className="border border-[#404040] bg-[#111111] p-4 text-[15px] text-[#d4d4d4] leading-relaxed">
-          <div className="text-[#ffff55] font-bold mb-1">System Info:</div>
-          <div>
-            {error?.hint ??
-              'Verify MidasForce SSD 256 GB or SanDisk USB is connected and check BIOS Boot Priority.'}
+    return (
+      <div
+        className="w-full h-full bg-[#000000] text-[#c8c8c8] post-screen flex flex-col justify-between text-[17px] leading-[1.45] select-none"
+        data-testid="error-recovery-screen"
+      >
+        <div>
+          <div className="bg-[#c8c8c8] text-[#000000] font-bold text-center py-0.5 tracking-wide">
+            Windows Boot Manager
+          </div>
+          <div className="p-7 sm:p-9 space-y-5 max-w-4xl">
+            <p>
+              Windows failed to start. A recent hardware or software change might be the cause. To
+              fix the problem:
+            </p>
+            <div className="pl-4 space-y-1 text-[16px]">
+              <div>1. Insert your Windows installation disc and restart your computer.</div>
+              <div>2. Choose your language settings, and then click &quot;Next.&quot;</div>
+              <div>3. Click &quot;Repair your computer.&quot;</div>
+            </div>
+            <div className="space-y-1 pt-2">
+              <div>
+                File: <span className="text-white">{bcdFile}</span>
+              </div>
+              <div>
+                Status: <span className="text-white">{statusHex}</span>
+              </div>
+              <div className="pt-1">Info: {infoText}</div>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-3 pt-2">
-          <button
-            type="button"
-            onClick={rebootToBiosPost}
-            data-kbd-autofocus="true"
-            className="bg-[#0000aa] text-white border border-white px-5 py-2 text-[15px] font-bold"
-          >
-            [R] Reboot PC (POST)
-          </button>
-          <button
-            type="button"
-            onClick={() => transitionTo('BOOT_MENU')}
-            className="bg-[#c0c0c0] text-black border border-white px-5 py-2 text-[15px] font-bold"
-          >
-            [F8] Boot Menu
-          </button>
-          <button
-            type="button"
-            onClick={() => transitionTo('BIOS_SETUP')}
-            className="bg-[#333333] text-white border border-[#aaaaaa] px-5 py-2 text-[15px] font-bold"
-          >
-            [DEL] BIOS Setup Utility
-          </button>
-          <button
-            type="button"
-            onClick={onOpenHardware}
-            className="bg-[#1e3a5f] text-[#93c5fd] border border-[#60a5fa] px-5 py-2 text-[15px] font-bold"
-          >
-            [H] Hardware Configuration
-          </button>
+        <div className="bg-[#c8c8c8] text-[#000000] font-bold px-6 py-0.5 flex items-center justify-between text-[16px]">
+          <span>ENTER=Continue</span>
+          <span>ESC=Exit</span>
         </div>
       </div>
+    );
+  }
 
-      <div className="text-[#737373] text-[14px]">
-        Keyboard Only: [R] Reboot • [F8] Boot Menu • [DEL] BIOS Setup • [H] Hardware • Tab/↑↓ + Enter
+  return (
+    <div
+      className="w-full h-full bg-[#000000] text-[#d4d4d4] post-screen p-7 sm:p-9 flex flex-col justify-start text-[18px] leading-[1.48] select-none overflow-hidden"
+      data-testid="error-recovery-screen"
+    >
+      {isPxeError && (
+        <div className="mb-5 space-y-0.5">
+          <div>Intel UNDI, PXE-2.1 (build 083)</div>
+          <div>Realtek PCIe GBE Family Controller Series v2.59</div>
+          <div className="pt-3">PXE-E61: Media test failure, check cable.</div>
+          <div>PXE-M0F: Exiting Realtek PXE ROM.</div>
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {Array.from({ length: repeatCount }, (_, idx) => {
+          const isLast = idx === repeatCount - 1;
+          return (
+            <div key={idx} data-testid="amibios-no-boot-line">
+              <div>Reboot and Select proper Boot device</div>
+              <div>
+                or Insert Boot Media in selected Boot device and press a key
+                {isLast && <span className="dos-underscore-cursor" />}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

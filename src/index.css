@@ -3,8 +3,8 @@
 @theme {
   --font-bios: 'Consolas', 'Lucida Console', 'Courier New', monospace;
   --font-win: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
-  --font-app: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', system-ui, sans-serif;
-  --font-mono-app: 'JetBrains Mono', 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+  --font-app: 'IBM Plex Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono-app: 'IBM Plex Mono', 'Cascadia Code', 'Consolas', ui-monospace, monospace;
 
   /* Award / Phoenix BIOS Classic Palette */
   --color-bios-blue: #0000aa;
@@ -29,38 +29,52 @@
 }
 
 :root {
-  /* Application Shell Design System Tokens */
-  --surface-canvas: #090b0f;
-  --surface-panel: #11141b;
-  --surface-elevated: #171b24;
-  --surface-subtle: #1d222d;
-  --surface-hover: #232936;
-  --surface-active: #2a3140;
-  --surface-glass: rgba(15, 18, 25, 0.88);
+  /* Industrial Hardware Laboratory Instrument Design System Tokens */
+  --surface-canvas: #0e0e0d;
+  --surface-panel: #161614;
+  --surface-elevated: #1e1e1b;
+  --surface-recessed: #10100f;
+  --surface-hover: #262622;
+  --surface-active: #2e2e29;
 
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-default: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: #272723;
+  --border-default: #353530;
+  --border-strong: #484840;
 
-  --text-primary: #f3f5f8;
-  --text-secondary: #a1a9b8;
-  --text-muted: #6e7788;
+  --text-primary: #f2f1ec;
+  --text-secondary: #b5b3a8;
+  --text-muted: #939186;
 
-  --accent-primary: #2563eb;
-  --accent-primary-hover: #1d4ed8;
-  --accent-primary-active: #1e40af;
-  --accent-ring: rgba(59, 130, 246, 0.5);
+  --accent-primary: #b8400c;
+  --accent-primary-hover: #a33608;
+  --accent-primary-active: #8c2d06;
+  --accent-ink: #f07b3f;
+  --accent-ring: rgba(240, 123, 63, 0.55);
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-control: 2px;
+  --radius-panel: 4px;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --shadow-lg: 0 20px 48px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 20px -4px rgba(0, 0, 0, 0.58);
+  --shadow-lg: 0 18px 40px -8px rgba(0, 0, 0, 0.72);
 
-  --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-base: 180ms cubic-bezier(0.2, 0, 0, 1);
+  --ease-out-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-fast: 120ms var(--ease-out-snappy);
+  --transition-base: 160ms var(--ease-out-snappy);
+}
+
+button:not(:disabled),
+select:not(:disabled),
+input[type='range']:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+[role='switch']:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input[type='range']:disabled {
+  cursor: not-allowed;
 }
 
 * {
@@ -136,6 +150,45 @@ body,
 
 .win-classic-btn-primary {
   border: 2px solid #0078d7;
+}
+
+.win-setup-aero-btn {
+  background: linear-gradient(to bottom, #f4f4f4 0%, #eaeaea 48%, #dddddd 52%, #d5d5d5 100%);
+  border: 1px solid #8c8c8c;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #000000;
+  padding: 3px 20px;
+  font-size: 12.5px;
+  min-width: 82px;
+  min-height: 26px;
+  cursor: pointer;
+  transition: background 80ms linear, border-color 80ms linear;
+}
+
+.win-setup-aero-btn:hover:not(:disabled) {
+  background: linear-gradient(to bottom, #eaf6fd 0%, #d9f0fc 48%, #bee6fd 52%, #a7d9f5 100%);
+  border-color: #3c7fb1;
+}
+
+.win-setup-aero-btn:focus-visible {
+  background: linear-gradient(to bottom, #eaf6fd 0%, #d9f0fc 48%, #bee6fd 52%, #a7d9f5 100%);
+  border-color: #3c7fb1;
+  outline: 1px dotted #000000;
+  outline-offset: -3px;
+}
+
+.win-setup-aero-btn:active:not(:disabled) {
+  background: linear-gradient(to bottom, #e5f4fc 0%, #c4e5f6 48%, #98d1ef 52%, #68b3db 100%);
+  border-color: #2c628b;
+}
+
+.win-setup-aero-btn:disabled {
+  background: #ededed;
+  border-color: #b5b5b5;
+  color: #8c8c8c;
+  box-shadow: none;
+  cursor: not-allowed;
 }
 
 /* Authentic Windows 10 Circular Dot Spinner */
@@ -230,6 +283,16 @@ body,
   animation: dos-blink 0.9s steps(1) infinite;
 }
 
+.dos-underscore-cursor {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+  background-color: #d4d4d4;
+  vertical-align: baseline;
+  margin-left: 1px;
+  animation: dos-blink 0.8s steps(1) infinite;
+}
+
 /* Windows 10 Classic Setup progress bar shimmer */
 @keyframes win-progress-sheen {
   0% { transform: translateX(-100%); }
@@ -282,55 +345,55 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Refined minimal range slider for application shell */
+/* Precision machined range slider for laboratory instrument shell */
 .app-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
   height: 4px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.14);
+  border-radius: 1px;
+  background: #2c2c27;
   outline: none;
   cursor: pointer;
   transition: background-color var(--transition-fast);
 }
 
 .app-slider:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: #383832;
 }
 
 .app-slider:focus-visible {
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  box-shadow: 0 0 0 2px var(--accent-ring);
 }
 
 .app-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background: #f3f5f8;
-  border: 2px solid #2563eb;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  width: 12px;
+  height: 16px;
+  border-radius: 2px;
+  background: #f2f1ec;
+  border: 1.5px solid #b8400c;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   transition: transform var(--transition-fast), background-color var(--transition-fast);
 }
 
 .app-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.1);
+  transform: scale(1.06);
   background: #ffffff;
 }
 
 .app-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background: #f3f5f8;
-  border: 2px solid #2563eb;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  width: 12px;
+  height: 16px;
+  border-radius: 2px;
+  background: #f2f1ec;
+  border: 1.5px solid #b8400c;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   transition: transform var(--transition-fast), background-color var(--transition-fast);
 }
 
-/* Subtle dark scrollbar for application drawers and modals */
+/* Subtle dark scrollbar for instrument drawers and modals */
 .app-scroll::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -341,14 +404,14 @@ body,
 }
 
 .app-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 9999px;
+  background: #353530;
+  border-radius: 2px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 .app-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: #484840;
   border: 2px solid transparent;
   background-clip: content-box;
 }
@@ -378,7 +441,7 @@ body,
 @keyframes modal-panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.985);
+    transform: translateY(4px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -389,7 +452,7 @@ body,
 @keyframes drawer-panel-in {
   from {
     opacity: 0;
-    transform: translateX(18px);
+    transform: translateX(16px);
   }
   to {
     opacity: 1;
@@ -407,23 +470,23 @@ body,
 }
 
 .focus-bar-enter {
-  animation: focus-bar-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: focus-bar-in 160ms var(--ease-out-snappy) both;
 }
 
 .normal-hud-enter {
-  animation: normal-hud-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: normal-hud-in 160ms var(--ease-out-snappy) both;
 }
 
 .modal-panel-enter {
-  animation: modal-panel-in 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: modal-panel-in 150ms var(--ease-out-snappy) both;
 }
 
 .drawer-panel-enter {
-  animation: drawer-panel-in 200ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: drawer-panel-in 170ms var(--ease-out-snappy) both;
 }
 
 .backdrop-fade-enter {
-  animation: backdrop-fade-in 160ms ease-out both;
+  animation: backdrop-fade-in 130ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {

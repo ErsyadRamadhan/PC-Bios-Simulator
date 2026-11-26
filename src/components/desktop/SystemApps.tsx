@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   ChevronDown,
   ChevronRight,
   Cpu,
   Disc,
-  Globe,
   HardDrive,
+  Lock,
   Monitor,
   Network,
   RotateCcw,
+  RotateCw,
   Shield,
   Trash2,
   User,
@@ -19,6 +22,21 @@ import { getVisibleDisks } from '../../engine/diskEngine';
 import type { PrivacySettings } from '../../engine/types';
 import { useSimulationStore, useWorkstationId } from '../../store';
 import type { DesktopAppId } from './DesktopWindow';
+import { Win10EdgeIcon, Win10MailIcon, Win10StoreIcon } from './Windows10Icons';
+
+export const EDGE_REDIRECT_URL = 'https://www.instagram.com/ersyadramadhan';
+export const EDGE_EMBED_URL = 'https://www.instagram.com/ersyadramadhan/embed/';
+
+function resolveEdgeIframeUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return EDGE_EMBED_URL;
+  const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const igMatch = normalized.match(/^https?:\/\/(?:www\.)?instagram\.com\/([^/?#]+)\/?$/i);
+  if (igMatch) {
+    return `https://www.instagram.com/${igMatch[1]}/embed/`;
+  }
+  return normalized;
+}
 
 export function SystemInfoApp() {
   const pcId = useWorkstationId();
@@ -394,23 +412,150 @@ export function EdgeApp() {
   const oobe = useSimulationStore((s) => s.oobe);
   const bios = useSimulationStore((s) => s.bios);
   const connected = oobe.networkConnected && bios.onboardLan;
+  const [address, setAddress] = useState(EDGE_REDIRECT_URL);
+  const [iframeUrl, setIframeUrl] = useState(EDGE_EMBED_URL);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
+
+  const reloadPage = () => {
+    setIframeLoaded(false);
+    setReloadKey((k) => k + 1);
+  };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 text-[12px]" data-testid="edge-app">
-      <div className="px-3 py-1.5 bg-[#f3f3f3] border-b border-[#dcdcdc] flex items-center gap-2">
-        <Globe className="w-4 h-4 text-[#0078d7]" />
-        <div className="flex-1 bg-white border border-[#cccccc] px-2.5 py-1 text-[#444444]">
-          https://welcome.windows-simulator.local/
+    <div className="flex-1 flex flex-col min-h-0 text-[12px] bg-[#f7f7f7]" data-testid="edge-app">
+      {/* Chromium Edge Tab Strip */}
+      <div className="h-8 bg-[#dfe3e8] px-2 pt-1.5 flex items-end gap-1 border-b border-[#c8ccd2] shrink-0">
+        <div className="bg-[#f7f7f7] border border-b-0 border-[#c8ccd2] rounded-t-md px-2.5 py-1 flex items-center gap-2 max-w-[240px] text-[11px] text-[#1f2937]">
+          <Win10EdgeIcon size={13} />
+          <span className="truncate font-medium">ersyadramadhan • Instagram</span>
         </div>
       </div>
-      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-[#fafafa]">
-        <Globe className="w-12 h-12 text-[#0078d7]" />
-        <h2 className="text-xl font-light text-[#111111]">Microsoft Edge (Simulated)</h2>
-        <p className="text-xs text-[#555555] max-w-md">
-          {connected
-            ? `Connected via ${oobe.networkName}. This is a safe, sandboxed Microsoft Edge placeholder inside the Windows 10 Installation Simulator.`
-            : 'No internet connection detected. Enable Realtek Ethernet in BIOS or connect in OOBE Network settings.'}
-        </p>
+
+      {/* Navigation & Address Bar */}
+      <div className="px-2.5 py-1.5 bg-[#f7f7f7] border-b border-[#d4d4d4] flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 text-[#6b7280]">
+          <span className="p-1 opacity-50">
+            <ArrowLeft className="w-3.5 h-3.5" />
+          </span>
+          <span className="p-1 opacity-50">
+            <ArrowRight className="w-3.5 h-3.5" />
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (connected) reloadPage();
+            }}
+            title="Reload"
+            className="p-1 rounded hover:bg-[#e5e7eb] text-[#374151] cursor-pointer"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (connected) {
+              setIframeLoaded(false);
+              setIframeUrl(resolveEdgeIframeUrl(address));
+              setReloadKey((k) => k + 1);
+            }
+          }}
+          className="flex-1 flex items-center gap-2 bg-white border border-[#c4c7cc] rounded-full px-3 py-1 focus-within:border-[#0078d7]"
+        >
+          <Lock className="w-3 h-3 text-[#16a34a] shrink-0" />
+          <input
+            type="text"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            aria-label="Address bar"
+            className="w-full bg-transparent text-[11.5px] text-[#1f2937] focus:outline-none"
+          />
+        </form>
+      </div>
+
+      {/* In-PC Live Browser Viewport */}
+      {connected ? (
+        <div className="relative flex-1 min-h-0 bg-white flex flex-col">
+          {!iframeLoaded && (
+            <div className="absolute inset-x-0 top-0 py-2 px-3 bg-[#eff6ff] border-b border-[#dbeafe] text-[11px] text-[#1e40af] z-10">
+              Loading instagram.com/ersyadramadhan...
+            </div>
+          )}
+          <iframe
+            key={reloadKey}
+            src={iframeUrl}
+            title="Microsoft Edge - Instagram @ersyadramadhan"
+            data-testid="edge-live-iframe"
+            onLoad={() => setIframeLoaded(true)}
+            className="w-full flex-1 border-0 bg-white"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="encrypted-media"
+          />
+        </div>
+      ) : (
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3 bg-[#fafafa]">
+          <Win10EdgeIcon size={48} />
+          <h2 className="text-lg font-medium text-[#111111]">Hmmm… can&apos;t reach this page</h2>
+          <p className="text-xs text-[#555555] max-w-md">
+            No internet connection detected. Enable Realtek Ethernet in BIOS or connect in OOBE
+            Network settings to load {EDGE_REDIRECT_URL}.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MicrosoftStoreApp() {
+  return (
+    <div className="flex-1 flex flex-col p-5 bg-[#f9fafb] space-y-4 text-[12px]" data-testid="store-app">
+      <div className="flex items-center gap-3 pb-3 border-b border-[#e5e7eb]">
+        <Win10StoreIcon size={28} />
+        <div>
+          <h2 className="text-[16px] font-semibold text-[#111827]">Microsoft Store</h2>
+          <p className="text-[11px] text-[#6b7280]">Windows 10 Apps &amp; Utilities</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {[
+          { name: 'Windows Terminal', pub: 'Microsoft Corporation', cat: 'Developer Tools' },
+          { name: 'PowerToys', pub: 'Microsoft Corporation', cat: 'Utilities' },
+          { name: 'Sysinternals Suite', pub: 'Microsoft Corporation', cat: 'Diagnostics' },
+          { name: 'HEIF Image Extensions', pub: 'Microsoft Corporation', cat: 'Media' },
+        ].map((item) => (
+          <div key={item.name} className="bg-white border border-[#e5e7eb] p-3 rounded space-y-1">
+            <div className="font-semibold text-[#111827]">{item.name}</div>
+            <div className="text-[11px] text-[#6b7280]">{item.pub}</div>
+            <div className="text-[10.5px] text-[#0078d7]">Installed • {item.cat}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function WindowsMailApp() {
+  const oobe = useSimulationStore((s) => s.oobe);
+  return (
+    <div className="flex-1 flex flex-col p-5 bg-white space-y-3 text-[12px]" data-testid="mail-app">
+      <div className="flex items-center gap-2.5 pb-3 border-b border-[#e5e7eb]">
+        <Win10MailIcon size={26} />
+        <div>
+          <h2 className="text-[15px] font-semibold text-[#111827]">Mail — Inbox</h2>
+          <p className="text-[11px] text-[#6b7280]">
+            Account: {oobe.microsoftEmail || `${oobe.username || 'User'} (Local Profile)`}
+          </p>
+        </div>
+      </div>
+      <div className="border border-[#e5e7eb] rounded divide-y divide-[#f1f5f9]">
+        <div className="p-3 bg-[#eff6ff]">
+          <div className="font-semibold text-[#1e3a8a]">Welcome to Windows 10</div>
+          <div className="text-[11px] text-[#475569] mt-0.5">
+            Setup completed on MidasForce SSD 256 GB. Your workstation is ready.
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -24,7 +24,13 @@ import {
   isDiskPhysicallyConnected,
   validateProductKeyFormat,
 } from '../engine/hardware';
-import { clearAllBiosScreenSnapshots } from './biosScreenSync';
+import { clearAllBiosScreenSnapshots, clearBiosScreenSnapshot } from './biosScreenSync';
+import { clearAllDesktopScreenSnapshots, clearDesktopScreenSnapshot } from './desktopScreenSync';
+import {
+  clearAllScreenUiSnapshots,
+  clearBootMenuUiSnapshot,
+  clearSetupUiSnapshot,
+} from './screenUiSync';
 import { resolveHydratedState, validateTransition } from '../engine/stateMachine';
 import type {
   BiosConfig,
@@ -65,6 +71,7 @@ export type WorkstationId = (typeof WORKSTATION_IDS)[number];
 
 export interface SimulationStoreState {
   state: SimulationState;
+  monitorPoweredOn: boolean;
   lastTransitionError: string | null;
   hardware: HardwareConfig;
   bios: BiosConfig;
@@ -82,6 +89,8 @@ export interface SimulationStoreActions {
   transitionTo: (next: SimulationState) => boolean;
   powerOn: () => void;
   forcePowerOff: () => void;
+  toggleMonitorPower: () => void;
+  setMonitorPower: (on: boolean) => void;
   rebootToBiosPost: () => void;
   shutdownWindows: () => void;
   triggerHddActivity: () => void;
@@ -229,6 +238,7 @@ export function getWorkstationStateLabel(
 function createInitialState(): SimulationStoreState {
   return {
     state: 'OFF',
+    monitorPoweredOn: true,
     lastTransitionError: null,
     hardware: createDefaultHardware(),
     bios: createDefaultBiosConfig(),
@@ -312,6 +322,10 @@ function createWorkstationStore(pcId: WorkstationId) {
               biosPasswordUnlocked: false,
             });
           },
+
+          toggleMonitorPower: () => set((s) => ({ monitorPoweredOn: !s.monitorPoweredOn })),
+
+          setMonitorPower: (on) => set({ monitorPoweredOn: on }),
 
           rebootToBiosPost: () => {
             const prev = get().state;
@@ -442,6 +456,7 @@ function createWorkstationStore(pcId: WorkstationId) {
                 bios.usbMassStorageBoot
             );
             const winBootCheck = validateInstalledWindowsBoot(ssd, hardware, bios);
+            const firstCategory = bios.bootOrder[0];
 
             if (winBootCheck.ok) {
               const usbIndex = bios.bootOrder.indexOf('USB');
@@ -460,18 +475,8 @@ function createWorkstationStore(pcId: WorkstationId) {
               return;
             }
 
-            if (ssd?.hasWindowsBootManager && ssd.installationStatus === 'INSTALLED' && !usbBootable) {
-              get().enterErrorRecovery({
-                code: winBootCheck.code,
-                title: winBootCheck.title,
-                message: winBootCheck.message,
-                hint: winBootCheck.hint,
-              });
-              return;
-            }
-
-            for (const category of bios.bootOrder) {
-              if (category === 'USB' && usbBootable) {
+            if (firstCategory === 'USB') {
+              if (usbBootable) {
                 set({
                   installer: {
                     ...get().installer,
@@ -481,7 +486,23 @@ function createWorkstationStore(pcId: WorkstationId) {
                 get().transitionTo('USB_BOOT');
                 return;
               }
-              if (category === 'SSD' && ssd?.hasWindowsBootManager && !winBootCheck.ok) {
+
+              get().enterErrorRecovery({
+                code: 'NO_BOOTABLE_DEVICE',
+                title: 'No Bootable Device Detected',
+                message:
+                  'Reboot and Select proper Boot device\nor Insert Boot Media in selected Boot device and press a key_',
+                hint: !usb?.attached
+                  ? 'SanDisk USB is disconnected and no OS is installed on MidasForce SSD 256 GB. Pick up the SanDisk USB on the desk, plug it in, and reboot.'
+                  : !bios.usbBootEnabled || !bios.usbMassStorageBoot || !bios.usbControllerEnabled
+                    ? 'USB Boot or USB Controller is disabled in BIOS Setup. Press DEL to enter BIOS Setup and enable USB Boot.'
+                    : 'No bootable operating system or installation media was found.',
+              });
+              return;
+            }
+
+            if (firstCategory === 'SSD') {
+              if (ssd?.hasWindowsBootManager && ssd.installationStatus === 'INSTALLED') {
                 get().enterErrorRecovery({
                   code: winBootCheck.code,
                   title: winBootCheck.title,
@@ -490,6 +511,45 @@ function createWorkstationStore(pcId: WorkstationId) {
                 });
                 return;
               }
+
+              get().enterErrorRecovery({
+                code: 'NO_BOOTABLE_DEVICE',
+                title: 'No Bootable Device Detected',
+                message:
+                  'Reboot and Select proper Boot device\nor Insert Boot Media in selected Boot device and press a key_',
+                hint: usbBootable
+                  ? 'Boot Option #1 is set to SSD (no OS installed). Reboot into BIOS Setup (DEL/F1) -> Boot -> set 1st Boot Device or Hard Disk Drives 1st Drive to USB:SanDisk, or press F8/F11 for Boot Menu.'
+                  : !usb?.attached
+                    ? 'SanDisk USB is disconnected and no OS is installed on MidasForce SSD 256 GB. Plug in the SanDisk USB, enter BIOS Setup, and set USB:SanDisk as 1st Boot Device.'
+                    : 'USB Boot or USB Controller is disabled in BIOS Setup. Press DEL/F1 to enter BIOS Setup and configure USB Boot.',
+              });
+              return;
+            }
+
+            if (firstCategory === 'DVD') {
+              get().enterErrorRecovery({
+                code: 'NO_OPTICAL_MEDIA',
+                title: 'No Bootable Disc Found',
+                message:
+                  'Reboot and Select proper Boot device\nor Insert Boot Media in selected Boot device and press a key_',
+                hint: 'No bootable disc detected in optical drive. Set Boot Option #1 to USB:SanDisk in BIOS Setup.',
+              });
+              return;
+            }
+
+            if (
+              firstCategory === 'NETWORK' &&
+              bios.onboardLan &&
+              (bios.networkBootEnabled || bios.onboardLanBootRom)
+            ) {
+              get().enterErrorRecovery({
+                code: 'PXE_E61',
+                title: 'PXE Network Boot Failed',
+                message:
+                  'PXE-E61: Media test failure, check cable.\nPXE-M0F: Exiting Realtek PXE ROM.',
+                hint: 'No PXE boot server found on network. Set Boot Option #1 to USB:SanDisk in BIOS Setup.',
+              });
+              return;
             }
 
             get().enterErrorRecovery({
@@ -884,6 +944,10 @@ function createWorkstationStore(pcId: WorkstationId) {
           },
 
           resetPcFactory: () => {
+            clearBiosScreenSnapshot(pcId);
+            clearDesktopScreenSnapshot(pcId);
+            clearBootMenuUiSnapshot(pcId);
+            clearSetupUiSnapshot(pcId);
             const fresh = createInitialState();
             set(fresh);
             try {
@@ -960,6 +1024,7 @@ function createWorkstationStore(pcId: WorkstationId) {
               ...currentState,
               ...p,
               state: safeState,
+              monitorPoweredOn: typeof p.monitorPoweredOn === 'boolean' ? p.monitorPoweredOn : true,
               hardware: mergedHardware,
               bios: mergedBios,
               disks: normalizedDisks,
@@ -988,6 +1053,8 @@ export function getWorkstationStore(pcId: WorkstationId): WorkstationStoreHook {
 
 export function resetAllWorkstationsFactory(): void {
   clearAllBiosScreenSnapshots();
+  clearAllDesktopScreenSnapshots();
+  clearAllScreenUiSnapshots();
   for (const pcId of WORKSTATION_IDS) {
     backgroundTicks.delete(pcId);
     getWorkstationStore(pcId).getState().resetPcFactory();

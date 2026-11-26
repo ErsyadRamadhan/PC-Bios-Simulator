@@ -22,49 +22,49 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const BASE_CLASSES =
   'inline-flex items-center justify-center font-medium select-none whitespace-nowrap shrink-0 cursor-pointer ' +
-  'transition-[background-color,border-color,color,transform,opacity] duration-150 ease-out ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6]/60 focus-visible:ring-offset-1 focus-visible:ring-offset-[#11141b] ' +
-  'active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none disabled:cursor-not-allowed';
+  'transition-[background-color,border-color,color,transform,opacity] duration-120 ease-out ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07b3f] focus-visible:ring-offset-1 focus-visible:ring-offset-[#161614] ' +
+  'active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none disabled:cursor-not-allowed';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#2563eb] hover:bg-[#1d4ed8] active:bg-[#1e40af] text-white ' +
-    'border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_1px_2px_rgba(0,0,0,0.35)]',
+    'bg-[#b8400c] hover:bg-[#a33608] active:bg-[#8c2d06] text-white ' +
+    'border border-[#d65a24]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]',
   secondary:
-    'bg-[#1c212c] hover:bg-[#242a38] active:bg-[#2b3242] text-[#e6eaf0] ' +
-    'border border-white/[0.11] hover:border-white/[0.18] shadow-[0_1px_2px_rgba(0,0,0,0.28)]',
+    'bg-[#21211e] hover:bg-[#2a2a26] active:bg-[#32322d] text-[#f2f1ec] ' +
+    'border border-[#3a3a34] hover:border-[#4c4c44]',
   ghost:
-    'bg-transparent hover:bg-white/[0.07] active:bg-white/[0.11] text-[#a1a9b8] hover:text-[#f3f5f8] ' +
+    'bg-transparent hover:bg-[#262622] active:bg-[#2f2f2a] text-[#b5b3a8] hover:text-[#f2f1ec] ' +
     'border border-transparent',
   icon:
-    'bg-transparent hover:bg-white/[0.08] active:bg-white/[0.12] text-[#9aa3b2] hover:text-[#f3f5f8] ' +
-    'border border-transparent hover:border-white/[0.08]',
+    'bg-transparent hover:bg-[#262622] active:bg-[#2f2f2a] text-[#b5b3a8] hover:text-[#f2f1ec] ' +
+    'border border-transparent hover:border-[#3a3a34]',
   destructive:
-    'bg-[#ef4444]/[0.11] hover:bg-[#ef4444]/[0.18] active:bg-[#ef4444]/[0.24] text-[#fca5a5] hover:text-[#fecaca] ' +
-    'border border-[#ef4444]/25 hover:border-[#ef4444]/40',
+    'bg-[#1f1514] hover:bg-[#2a1a18] active:bg-[#331f1c] text-[#f28b82] ' +
+    'border border-[#5c2b27] hover:border-[#7d3933]',
   destructiveSolid:
-    'bg-[#dc2626] hover:bg-[#b91c1c] active:bg-[#991b1b] text-white ' +
-    'border border-white/10 shadow-[0_1px_2px_rgba(0,0,0,0.35)]',
+    'bg-[#b92d25] hover:bg-[#9e251e] active:bg-[#851e18] text-white ' +
+    'border border-[#dc4b42]/40',
   success:
-    'bg-[#22c55e]/[0.13] hover:bg-[#22c55e]/[0.2] active:bg-[#22c55e]/[0.26] text-[#86efac] hover:text-[#bbf7d0] ' +
-    'border border-[#22c55e]/28 hover:border-[#22c55e]/45',
+    'bg-[#141d17] hover:bg-[#19261d] active:bg-[#1f3024] text-[#7ad998] ' +
+    'border border-[#2b4d36] hover:border-[#3b694a]',
   warning:
-    'bg-[#f59e0b]/[0.12] hover:bg-[#f59e0b]/[0.19] active:bg-[#f59e0b]/[0.25] text-[#fcd34d] hover:text-[#fde68a] ' +
-    'border border-[#f59e0b]/28 hover:border-[#f59e0b]/45',
+    'bg-[#1f1b13] hover:bg-[#292317] active:bg-[#332b1c] text-[#f5c469] ' +
+    'border border-[#574525] hover:border-[#735c32]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: 'h-6 px-2 text-[11px] gap-1 rounded-[5px]',
-  sm: 'h-7 px-2.5 text-[11.5px] gap-1.5 rounded-[6px]',
-  md: 'h-8.5 px-3.5 text-[12.5px] gap-1.5 rounded-[7px]',
-  lg: 'h-10 px-4 text-[13px] gap-2 rounded-[8px]',
+  xs: 'h-6 px-2 text-[11px] gap-1 rounded-[2px]',
+  sm: 'h-7 px-2.5 text-[11.5px] gap-1.5 rounded-[2px]',
+  md: 'h-8.5 px-3.5 text-[12.5px] gap-1.5 rounded-[2px]',
+  lg: 'h-10 px-4 text-[13px] gap-2 rounded-[2px]',
 };
 
 const ICON_SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: 'size-6 rounded-[5px]',
-  sm: 'size-7 rounded-[6px]',
-  md: 'size-8 rounded-[7px]',
-  lg: 'size-9 rounded-[8px]',
+  xs: 'size-6 rounded-[2px]',
+  sm: 'size-7 rounded-[2px]',
+  md: 'size-8 rounded-[2px]',
+  lg: 'size-9 rounded-[2px]',
 };
 
 export function Button({

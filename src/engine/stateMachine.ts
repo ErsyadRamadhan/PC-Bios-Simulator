@@ -72,7 +72,17 @@ export const ALLOWED_TRANSITIONS: Record<SimulationState, readonly SimulationSta
   WINDOWS_LOGIN: ['WINDOWS_DESKTOP', 'SHUTDOWN', 'POST_INSTALL_BOOT', 'POWERING_ON', 'OFF'],
   WINDOWS_DESKTOP: ['WINDOWS_LOGIN', 'SHUTDOWN', 'POST_INSTALL_BOOT', 'POWERING_ON', 'OFF'],
   SHUTDOWN: ['OFF'],
-  ERROR_RECOVERY: ['POWERING_ON', 'BIOS_POST', 'BIOS_SETUP', 'BOOT_MENU', 'OFF'],
+  ERROR_RECOVERY: [
+    'POWERING_ON',
+    'BIOS_POST',
+    'BIOS_SETUP',
+    'BOOT_MENU',
+    'USB_BOOT',
+    'POST_INSTALL_BOOT',
+    'WINDOWS_FIRST_BOOT',
+    'WINDOWS_STARTUP',
+    'OFF',
+  ],
 };
 
 export function canTransition(from: SimulationState, to: SimulationState): boolean {

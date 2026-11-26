@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { buildDiskTableRows } from './engine/diskEngine';
 import {
@@ -53,12 +53,19 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
       'v02.58 (C)Copyright 1985-2007, American Megatrends, Inc.'
     );
     expect(screen.getByText('F10 Save and Exit')).toBeInTheDocument();
-    expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[MidasForce SSD 256 GB]');
+    // By default SATA Controller is Disabled -> MidasForce SSD is NOT detected yet
+    expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[Not Detected]');
 
     // Pure keyboard navigation inside BIOS: Advanced -> SATA Configuration submenu
     await user.keyboard('{ArrowRight}');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
-    expect(screen.getByTestId('bios-item-sata-port-1')).toHaveTextContent('[MidasForce SSD 256 GB]');
+    expect(screen.getByTestId('bios-item-sata-ctrl')).toHaveTextContent('[Disabled]');
+    expect(screen.getByTestId('bios-item-sata-port-1')).toHaveTextContent('[Not Present]');
+
+    // Enable OnChip SATA Controller in draft -> remains [Not Present] until Save & Exit + Restart
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('bios-item-sata-ctrl')).toHaveTextContent('[Enabled]');
+    expect(screen.getByTestId('bios-item-sata-port-1')).toHaveTextContent('[Not Present]');
 
     // Exit submenu via ESC -> navigate to Boot tab -> Boot Mode -> change to Legacy BIOS via Enter
     await user.keyboard('{Escape}');
@@ -80,9 +87,17 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('focus-mode-btn')).toHaveTextContent('Focus');
     expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[Legacy BIOS]');
 
-    // Bare ESC inside BIOS opens Discard dialog (does NOT leave workstation); F10 + Enter saves & exits
+    // Bare ESC inside BIOS opens Discard dialog (does NOT leave workstation); F10 + Enter saves & restarts
     await user.keyboard('{F10}{Enter}');
+    expect(getWorkstationStore('PC-01').getState().bios.sataControllerEnabled).toBe(true);
     expect(getWorkstationStore('PC-01').getState().bios.bootMode).toBe('LEGACY');
+
+    // Simulate restart POST -> re-entering BIOS Setup now detects MidasForce SSD 256 GB!
+    act(() => {
+      useSimulationStore.getState().transitionTo('BIOS_POST');
+      useSimulationStore.getState().transitionTo('BIOS_SETUP');
+    });
+    expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[MidasForce SSD 256 GB]');
 
     // Return to 3D lab and inspect PC-02 -> remains powered off & UEFI
     await user.click(screen.getByTestId('leave-workstation-btn'));
@@ -101,6 +116,7 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     useLabStore.getState().finishTransitionToWorkstation();
 
     const s = getWorkstationStore('PC-04').getState;
+    s().updateBiosConfig({ sataControllerEnabled: true });
     s().powerOn();
     s().transitionTo('BIOS_POST');
     s().transitionTo('USB_BOOT');
@@ -115,18 +131,26 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('disk-partition-screen')).toBeInTheDocument();
     expect(screen.getByTestId('disk-row-0-unallocated')).toHaveTextContent('Drive 0 Unallocated Space');
     expect(screen.getByTestId('disk-row-0-unallocated')).toHaveTextContent('238.4 GB');
+    expect(screen.getByTestId('part-btn-new')).toHaveTextContent('New');
+    expect(screen.getByTestId('part-btn-extend')).toHaveTextContent('Extend');
+    expect(screen.getByTestId('partition-next-btn')).toHaveTextContent('Next');
 
-    // Alt+N opens New partition size box, type size, Enter applies, Enter confirms system partitions modal
-    await user.keyboard('{Alt>}n{/Alt}');
+    // Alt+E opens New (N_e_w) partition size box, type size, Alt+A applies, Enter confirms system partitions modal
+    await user.keyboard('{Alt>}e{/Alt}');
     const sizeInput = screen.getByTestId('partition-size-input');
     expect(sizeInput).toHaveFocus();
     await user.clear(sizeInput);
-    await user.type(sizeInput, '100000{Enter}');
+    await user.type(sizeInput, '100000');
+    await user.keyboard('{Alt>}a{/Alt}');
 
     expect(screen.getByTestId('confirm-syspart-ok')).toHaveFocus();
     await user.keyboard('{Enter}');
 
     expect(s().disks.find((d) => d.id === 0)?.partitions.length).toBe(3);
+
+    // Alt+N launches Windows Installation on selected Primary partition
+    await user.keyboard('{Alt>}n{/Alt}');
+    expect(s().state).toBe('INSTALLATION');
   });
 
   it('re-enables mouse/cursor interaction from OOBE & setup profile through Windows 10 Desktop', async () => {
@@ -135,6 +159,7 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     useLabStore.getState().finishTransitionToWorkstation();
 
     const s = getWorkstationStore('PC-01').getState;
+    s().updateBiosConfig({ sataControllerEnabled: true });
     s().powerOn();
     s().transitionTo('BIOS_POST');
     s().transitionTo('USB_BOOT');
@@ -169,9 +194,23 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
 
     expect(screen.getByTestId('windows-desktop-screen')).toBeInTheDocument();
     expect(screen.getByTestId('pc-keyboard-only-content')).not.toHaveClass('pointer-events-none');
+    expect(screen.getByTestId('desktop-icon-recycle')).toHaveTextContent('Recycle Bin');
+    expect(screen.getByTestId('desktop-icon-edge')).toHaveTextContent('Microsoft Edge');
+    expect(screen.queryByTestId('desktop-icon-explorer')).not.toBeInTheDocument();
 
-    // Mouse clicks work normally on Desktop icons, Start Menu, System Info & Disk Management
-    await user.click(screen.getByTestId('desktop-icon-explorer'));
+    // Opening Microsoft Edge renders live Instagram embed inside the simulated PC (never spawns a host tab)
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    await user.click(screen.getByTestId('desktop-icon-edge'));
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('edge-app')).toHaveTextContent('ersyadramadhan • Instagram');
+    expect(screen.getByTestId('edge-live-iframe')).toHaveAttribute(
+      'src',
+      'https://www.instagram.com/ersyadramadhan/embed/'
+    );
+    openSpy.mockRestore();
+
+    // Mouse clicks work normally on taskbar File Explorer, Start Menu, System Info & Disk Management
+    await user.click(screen.getByTestId('taskbar-app-explorer'));
     expect(screen.getByTestId('explorer-drive-C')).toBeInTheDocument();
 
     await user.click(screen.getByTestId('taskbar-start-btn'));
@@ -190,5 +229,173 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByTestId('disk-management-app')).not.toBeInTheDocument();
     expect(useLabStore.getState().interactionMode).toBe('WORKSTATION');
+  });
+
+  it('keeps CPU power strictly on CPU tower button while monitor power only toggles the monitor display', async () => {
+    const user = userEvent.setup();
+    useLabStore.getState().focusWorkstation('PC-03');
+    useLabStore.getState().finishTransitionToWorkstation();
+
+    render(<App />);
+    const pc3 = getWorkstationStore('PC-03').getState;
+    expect(pc3().state).toBe('OFF');
+    expect(pc3().monitorPoweredOn).toBe(true);
+
+    // Toggling Monitor Power Off/On when CPU is OFF does NOT boot the PC
+    await user.click(screen.getByTestId('bezel-monitor-power-btn'));
+    expect(pc3().monitorPoweredOn).toBe(false);
+    expect(pc3().state).toBe('OFF');
+    expect(screen.getByTestId('monitor-power-off-surface')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('bezel-monitor-power-btn'));
+    expect(pc3().monitorPoweredOn).toBe(true);
+    expect(pc3().state).toBe('OFF');
+
+    // Turning on the PC happens via CPU Power button
+    await user.click(screen.getByTestId('power-on-btn'));
+    expect(pc3().state).toBe('POWERING_ON');
+
+    act(() => {
+      pc3().transitionTo('BIOS_POST');
+      pc3().transitionTo('BIOS_SETUP');
+    });
+    expect(await screen.findByTestId('bios-setup-screen')).toBeInTheDocument();
+
+    // Turning off Monitor Power blacks out display ONLY while CPU keeps running in BIOS_SETUP
+    await user.click(screen.getByTestId('bezel-monitor-power-btn'));
+    expect(pc3().state).toBe('BIOS_SETUP');
+    expect(screen.getByTestId('monitor-power-off-surface')).toBeInTheDocument();
+
+    // Turning Monitor Power back on restores live BIOS view immediately
+    await user.click(screen.getByTestId('bezel-monitor-power-btn'));
+    expect(screen.queryByTestId('monitor-power-off-surface')).not.toBeInTheDocument();
+    expect(screen.getByTestId('bios-setup-screen')).toBeInTheDocument();
+  });
+
+  it('renders authentic American Megatrends POST screen and opens BIOS Setup on F1', async () => {
+    const user = userEvent.setup();
+    useLabStore.getState().focusWorkstation('PC-02');
+    useLabStore.getState().finishTransitionToWorkstation();
+
+    const pc2 = getWorkstationStore('PC-02').getState;
+    pc2().setSimulationSpeed(2);
+    pc2().powerOn();
+    pc2().transitionTo('BIOS_POST');
+    pc2().transitionTo('DEVICE_DETECTION');
+
+    render(<App />);
+    const postScreen = screen.getByTestId('bios-post-screen');
+    expect(postScreen).toHaveTextContent('American');
+    expect(postScreen).toHaveTextContent('Megatrends');
+    expect(postScreen).toHaveTextContent('AMIBIOS(C)2021 American Megatrends, Inc.');
+    expect(postScreen).toHaveTextContent('Total Memory:');
+    expect(postScreen).toHaveTextContent('Press DEL or F1 to Run SETUP');
+
+    await user.keyboard('{F1}');
+    expect(postScreen).toHaveTextContent('Entering SETUP...');
+    expect(await screen.findByTestId('bios-setup-screen', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(pc2().state).toBe('BIOS_SETUP');
+  });
+
+  it('displays realistic AMIBIOS no-boot console (no fake cards/buttons) and boots on keypress once SanDisk USB is inserted', async () => {
+    const user = userEvent.setup();
+    useLabStore.getState().focusWorkstation('PC-05');
+    useLabStore.getState().finishTransitionToWorkstation();
+
+    const pc5 = getWorkstationStore('PC-05').getState;
+    pc5().powerOn();
+    pc5().transitionTo('BIOS_POST');
+    pc5().transitionTo('DEVICE_DETECTION');
+    pc5().bootUsingPriorityOrder();
+
+    expect(pc5().state).toBe('ERROR_RECOVERY');
+
+    render(<App />);
+    const errScreen = screen.getByTestId('error-recovery-screen');
+    expect(errScreen).toHaveTextContent('Reboot and Select proper Boot device');
+    expect(errScreen).toHaveTextContent('or Insert Boot Media in selected Boot device and press a key');
+    expect(errScreen).not.toHaveTextContent('BOOT FAILURE');
+    expect(errScreen).not.toHaveTextContent('System Info:');
+    expect(screen.getAllByTestId('amibios-no-boot-line')).toHaveLength(1);
+
+    // Pressing a key while still having no bootable media repeats the prompt line-by-line
+    await user.keyboard('{Enter}');
+    expect(pc5().state).toBe('ERROR_RECOVERY');
+    expect(screen.getAllByTestId('amibios-no-boot-line')).toHaveLength(2);
+
+    // Insert SanDisk USB while Boot Option #1 is still SSD -> stays in ERROR_RECOVERY (no auto-skip)
+    act(() => {
+      pc5().setDiskAttached('usb-0', true);
+    });
+    await user.keyboard('{Enter}');
+    expect(pc5().state).toBe('ERROR_RECOVERY');
+    expect(screen.getAllByTestId('amibios-no-boot-line')).toHaveLength(3);
+
+    // Set Boot Option #1 to USB -> press a key -> boots directly into USB_BOOT
+    act(() => {
+      pc5().updateBiosConfig({ bootOrder: ['USB', 'SSD', 'DVD', 'NETWORK'] });
+    });
+    await user.keyboard('{Enter}');
+    expect(pc5().state).toBe('USB_BOOT');
+  });
+
+  it('supports interactive whiteboard marker/eraser toolbar, clear/reset, and ESC exit', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    act(() => {
+      useLabStore.getState().startRoaming();
+    });
+
+    await user.click(screen.getByTestId('open-whiteboard-btn'));
+    expect(useLabStore.getState().interactionMode).toBe('WHITEBOARD');
+    expect(screen.getByTestId('whiteboard-toolbar')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('wb-color-red'));
+    expect(useLabStore.getState().whiteboardColor).toBe('#dc2626');
+    expect(useLabStore.getState().whiteboardTool).toBe('MARKER');
+
+    await user.click(screen.getByTestId('wb-tool-eraser'));
+    expect(useLabStore.getState().whiteboardTool).toBe('ERASER');
+
+    await user.click(screen.getByTestId('wb-clear-btn'));
+    await user.click(screen.getByTestId('wb-reset-notes-btn'));
+
+    await user.keyboard('{Escape}');
+    expect(useLabStore.getState().interactionMode).toBe('ROAMING');
+    expect(screen.queryByTestId('whiteboard-toolbar')).not.toBeInTheDocument();
+  });
+
+  it('opens projector control via E interaction, projects a YouTube link onto the whiteboard, and toggles power', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    act(() => {
+      useLabStore.getState().startRoaming();
+      useLabStore.getState().setHoveredTarget({
+        pcId: null,
+        part: 'PROJECTOR',
+        actionHint: '[Click / E] Projector Control (YouTube / Power)',
+      });
+    });
+
+    await user.keyboard('e');
+    expect(screen.getByTestId('projector-control-modal')).toBeInTheDocument();
+
+    const ytInput = screen.getByTestId('projector-youtube-input');
+    await user.type(ytInput, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await user.click(screen.getByTestId('projector-apply-btn'));
+
+    expect(useLabStore.getState().projectorVideoId).toBe('dQw4w9WgXcQ');
+    expect(useLabStore.getState().projectorPoweredOn).toBe(true);
+    const iframe = screen.getByTestId('projector-youtube-iframe');
+    expect(iframe.getAttribute('src')).toContain('https://www.youtube.com/embed/dQw4w9WgXcQ');
+
+    act(() => {
+      useLabStore.getState().setProjectorModalOpen(true);
+    });
+    await user.click(screen.getByTestId('projector-power-btn'));
+    expect(useLabStore.getState().projectorPoweredOn).toBe(false);
+    expect(screen.queryByTestId('projector-youtube-iframe')).not.toBeInTheDocument();
   });
 });

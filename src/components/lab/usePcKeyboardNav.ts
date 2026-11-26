@@ -7,6 +7,7 @@ const FIRMWARE_KEYBOARD_STAGES = new Set<SimulationState>([
   'BIOS_SETUP',
   'BOOT_MENU',
   'POST_INSTALL_BOOT',
+  'ERROR_RECOVERY',
 ]);
 
 const FOCUSABLE_SELECTOR = [

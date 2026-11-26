@@ -90,7 +90,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-end bg-[#07090d]/72 backdrop-blur-[2px] backdrop-fade-enter app-ui"
+      className="fixed inset-0 z-50 flex items-center justify-end bg-[#0e0e0d]/72 backdrop-fade-enter app-ui"
       role="dialog"
       aria-modal="true"
       aria-label="PC Hardware Configuration"
@@ -98,18 +98,18 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="h-full w-full max-w-[540px] bg-[#11141b] text-[#e6eaf0] border-l border-white/[0.1] flex flex-col shadow-[var(--shadow-lg)] drawer-panel-enter">
+      <div className="h-full w-full max-w-[540px] bg-[#161614] text-[#f2f1ec] border-l border-[#353530] flex flex-col shadow-[var(--shadow-lg)] drawer-panel-enter">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 bg-[#0d1016] border-b border-white/[0.08] shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 bg-[#121210] border-b border-[#272723] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="size-8 rounded-[8px] bg-[#2563eb]/[0.14] border border-[#3b82f6]/25 flex items-center justify-center shrink-0">
-              <Settings2 className="w-4 h-4 text-[#60a5fa]" />
+            <div className="size-8 rounded-[2px] bg-[#1e1e1b] border border-[#353530] flex items-center justify-center shrink-0">
+              <Settings2 className="w-4 h-4 text-[#f07b3f]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-[14px] font-semibold text-[#f8fafc] truncate">
+              <h2 className="text-[14px] font-semibold text-[#f2f1ec] truncate">
                 {pcId} · Hardware Configuration
               </h2>
-              <p className="text-[11.5px] text-[#8f98aa] truncate">
+              <p className="text-[11.5px] text-[#939186] app-mono truncate">
                 {hardware.motherboard} · {hardware.biosVendor} {hardware.biosVersion}
               </p>
             </div>
@@ -120,7 +120,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
             onClick={onClose}
             aria-label="Close hardware panel"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </Button>
         </div>
 
@@ -128,12 +128,13 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
         <div className="flex-1 overflow-y-auto app-scroll p-5 space-y-6 text-[12px]">
           {/* Processor & Memory */}
           <section className="space-y-3">
-            <h3 className="text-[11px] font-semibold uppercase text-[#8a94a6] flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5" /> Processor &amp; Memory
+            <h3 className="text-[12px] font-semibold text-[#e5e3da] flex items-center gap-1.5">
+              <Cpu className="w-3.5 h-3.5 text-[#939186]" aria-hidden="true" />
+              <span>Processor &amp; Memory</span>
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <label className="block space-y-1.5">
-                <span className="text-[12px] text-[#d3d9e3] font-medium">CPU Model</span>
+                <span className="text-[12px] text-[#b5b3a8] font-medium">CPU Model</span>
                 <SelectField
                   value={hardware.cpuId}
                   onChange={(e) => setCpu(e.target.value)}
@@ -144,7 +145,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                     </option>
                   ))}
                 </SelectField>
-                <p className="text-[11px] text-[#7c8598] app-mono">
+                <p className="text-[11px] text-[#939186] app-mono">
                   {currentCpu.clockGhz.toFixed(2)} GHz · {currentCpu.cores}C/
                   {bios.hyperThreading ? currentCpu.threads : currentCpu.cores}T ·{' '}
                   {currentCpu.cacheMb} MB L3
@@ -152,8 +153,9 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
               </label>
 
               <label className="block space-y-1.5">
-                <span className="text-[12px] text-[#d3d9e3] font-medium flex items-center gap-1.5">
-                  <MemoryStick className="w-3.5 h-3.5 text-[#8a94a6]" /> Installed RAM (DDR3)
+                <span className="text-[12px] text-[#b5b3a8] font-medium flex items-center gap-1.5">
+                  <MemoryStick className="w-3.5 h-3.5 text-[#939186]" aria-hidden="true" />
+                  <span>Installed RAM (DDR3)</span>
                 </span>
                 <SelectField
                   value={hardware.ramGb}
@@ -165,48 +167,43 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                     </option>
                   ))}
                 </SelectField>
-                <p className="text-[11px] text-[#7c8598] app-mono">
+                <p className="text-[11px] text-[#939186] app-mono">
                   POST Memory: {hardware.ramGb * 1024} MB
                 </p>
               </label>
             </div>
           </section>
 
-          <div className="border-t border-white/[0.07]" />
+          <div className="border-t border-[#272723]" />
 
           {/* Single Internal SSD + Removable USB + Optical */}
           <section className="space-y-3">
-            <h3 className="text-[11px] font-semibold uppercase text-[#8a94a6] flex items-center gap-1.5">
-              <HardDrive className="w-3.5 h-3.5" /> Storage Drive &amp; Media
+            <h3 className="text-[12px] font-semibold text-[#e5e3da] flex items-center gap-1.5">
+              <HardDrive className="w-3.5 h-3.5 text-[#939186]" aria-hidden="true" />
+              <span>Storage Drive &amp; Media</span>
             </h3>
 
-            <div className="rounded-[9px] border border-white/[0.09] bg-[#151923] divide-y divide-white/[0.07]">
+            <div className="rounded-[2px] border border-[#2e2e29] bg-[#1a1a17] divide-y divide-[#272723]">
               {disks.map((disk) => (
                 <div key={disk.key} className="p-3.5 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <div
-                        className={`mt-0.5 size-7 rounded-[7px] border flex items-center justify-center shrink-0 ${
-                          disk.isRemovable
-                            ? 'bg-[#f59e0b]/[0.1] border-[#f59e0b]/25 text-[#fbbf24]'
-                            : 'bg-[#3b82f6]/[0.1] border-[#3b82f6]/25 text-[#60a5fa]'
-                        }`}
-                      >
+                      <div className="mt-0.5 size-7 rounded-[2px] bg-[#1e1e1b] border border-[#353530] text-[#b5b3a8] flex items-center justify-center shrink-0">
                         {disk.isRemovable ? (
-                          <Usb className="w-3.5 h-3.5" />
+                          <Usb className="w-3.5 h-3.5" aria-hidden="true" />
                         ) : (
-                          <HardDrive className="w-3.5 h-3.5" />
+                          <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                       </div>
                       <div className="min-w-0 space-y-1">
-                        <div className="font-medium text-[12.5px] text-[#f3f5f8] flex items-center gap-1.5 flex-wrap">
+                        <div className="font-medium text-[12.5px] text-[#f2f1ec] flex items-center gap-1.5 flex-wrap">
                           <span>{disk.model}</span>
                           <StatusBadge tone="neutral">
                             {disk.isRemovable ? 'Removable USB' : 'SATA III'}
                           </StatusBadge>
-                          <StatusBadge tone="info">{disk.partitionStyle}</StatusBadge>
+                          <StatusBadge tone="neutral">{disk.partitionStyle}</StatusBadge>
                         </div>
-                        <p className="text-[11px] text-[#8f98aa] app-mono">
+                        <p className="text-[11px] text-[#939186] app-mono">
                           Usable: {formatSizeMB(disk.capacityMB)} · Partitions:{' '}
                           {disk.partitions.length}
                           {disk.hasWindowsBootManager ? ' · Windows Installed' : ''}
@@ -220,7 +217,11 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                       onClick={() => {
                         const willAttach = !disk.attached;
                         toggleDiskAttached(disk.key);
-                        if (disk.isRemovable && willAttach && useLabStore.getState().heldUsbPcId !== null) {
+                        if (
+                          disk.isRemovable &&
+                          willAttach &&
+                          useLabStore.getState().heldUsbPcId !== null
+                        ) {
                           useLabStore.getState().clearHeldUsb();
                         }
                       }}
@@ -228,7 +229,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                     >
                       <span
                         className={`size-1.5 rounded-full ${
-                          disk.attached ? 'bg-[#4ade80]' : 'bg-[#f87171]'
+                          disk.attached ? 'bg-[#3fb968]' : 'bg-[#f28b82]'
                         }`}
                       />
                       {disk.attached ? 'Connected' : 'Disconnected'}
@@ -236,8 +237,8 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                   </div>
 
                   {!disk.isRemovable && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-white/[0.06]">
-                      <div className="inline-flex items-center gap-2 text-[11.5px] text-[#cbd5e1]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-[#272723]">
+                      <div className="inline-flex items-center gap-2 text-[11.5px] text-[#b5b3a8]">
                         <ToggleSwitch
                           checked={disk.writeProtected}
                           onChange={() => toggleDiskWriteProtected(disk.key)}
@@ -245,12 +246,12 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                           tone="danger"
                           size="sm"
                         />
-                        <ShieldAlert className="w-3.5 h-3.5 text-[#f87171]" />
+                        <ShieldAlert className="w-3.5 h-3.5 text-[#939186]" aria-hidden="true" />
                         <span>Write Protected</span>
                       </div>
 
                       <div className="flex items-center gap-2 min-w-[200px]">
-                        <span className="text-[11px] text-[#8f98aa] shrink-0">Disk Layout</span>
+                        <span className="text-[11px] text-[#939186] shrink-0">Disk Layout</span>
                         <SelectField
                           size="sm"
                           aria-label="MidasForce SSD layout preset"
@@ -285,14 +286,14 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
               {/* Optical Drive */}
               <div className="p-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="size-7 rounded-[7px] bg-white/[0.05] border border-white/[0.1] text-[#a1a9b8] flex items-center justify-center shrink-0">
-                    <Disc className="w-3.5 h-3.5" />
+                  <div className="size-7 rounded-[2px] bg-[#1e1e1b] border border-[#353530] text-[#b5b3a8] flex items-center justify-center shrink-0">
+                    <Disc className="w-3.5 h-3.5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-medium text-[12.5px] text-[#f3f5f8] truncate">
+                    <div className="font-medium text-[12.5px] text-[#f2f1ec] truncate">
                       {hardware.opticalDrive}
                     </div>
-                    <div className="text-[11px] text-[#8f98aa]">SATA Port 2</div>
+                    <div className="text-[11px] text-[#939186] app-mono">SATA Port 2</div>
                   </div>
                 </div>
                 <Button
@@ -302,7 +303,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                 >
                   <span
                     className={`size-1.5 rounded-full ${
-                      hardware.opticalAttached ? 'bg-[#4ade80]' : 'bg-[#f87171]'
+                      hardware.opticalAttached ? 'bg-[#3fb968]' : 'bg-[#f28b82]'
                     }`}
                   />
                   {hardware.opticalAttached ? 'Connected' : 'Disconnected'}
@@ -311,11 +312,11 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
             </div>
           </section>
 
-          <div className="border-t border-white/[0.07]" />
+          <div className="border-t border-[#272723]" />
 
-          {/* Physical Cable & Peripheral Switches */}
+          {/* Physical Cable & Peripheral Switches (fault rows highlighted cleanly) */}
           <section className="space-y-3">
-            <h3 className="text-[11px] font-semibold uppercase text-[#8a94a6]">
+            <h3 className="text-[12px] font-semibold text-[#e5e3da]">
               Physical Cables &amp; Peripherals
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -324,19 +325,25 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                 return (
                   <div
                     key={key}
-                    className={`rounded-[8px] px-3 py-2 border flex items-center justify-between gap-2 transition-colors duration-150 ${
+                    className={`rounded-[2px] px-3 py-2 border flex items-center justify-between gap-2 transition-colors duration-120 ${
                       ok
-                        ? 'bg-[#151923] border-white/[0.09]'
-                        : 'bg-[#ef4444]/[0.07] border-[#ef4444]/25'
+                        ? 'bg-[#1a1a17] border-[#2e2e29]'
+                        : 'bg-[#1f1514] border-[#5c2b27]'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className={`size-1.5 rounded-full shrink-0 ${
-                          ok ? 'bg-[#4ade80]' : 'bg-[#f87171]'
+                          ok ? 'bg-[#636159]' : 'bg-[#f28b82]'
                         }`}
                       />
-                      <span className="text-[11.5px] text-[#dce2ec] truncate">{label}</span>
+                      <span
+                        className={`text-[11.5px] truncate ${
+                          ok ? 'text-[#e5e3da]' : 'text-[#f28b82] font-medium'
+                        }`}
+                      >
+                        {label}
+                      </span>
                     </div>
                     <ToggleSwitch
                       checked={ok}
@@ -350,16 +357,16 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
             </div>
           </section>
 
-          <div className="border-t border-white/[0.07]" />
+          <div className="border-t border-[#272723]" />
 
           {/* Firmware Mode & Boot Order */}
           <section className="space-y-3">
-            <h3 className="text-[11px] font-semibold uppercase text-[#8a94a6]">
+            <h3 className="text-[12px] font-semibold text-[#e5e3da]">
               Firmware Boot Mode &amp; Priority
             </h3>
             <div className="space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12.5px] text-[#d3d9e3] font-medium">Firmware Mode</span>
+                <span className="text-[12.5px] text-[#b5b3a8] font-medium">Firmware Mode</span>
                 <SegmentedControl
                   value={bios.bootMode}
                   options={BOOT_MODE_OPTIONS}
@@ -368,14 +375,14 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                 />
               </div>
 
-              <div className="rounded-[9px] border border-white/[0.09] bg-[#151923] divide-y divide-white/[0.06]">
+              <div className="rounded-[2px] border border-[#2e2e29] bg-[#1a1a17] divide-y divide-[#272723]">
                 {bios.bootOrder.map((cat, idx) => (
                   <div
                     key={cat}
                     className="flex items-center justify-between gap-2 px-3 py-2"
                   >
-                    <span className="text-[12px] text-[#e6eaf0] truncate">
-                      <span className="app-mono text-[#60a5fa] mr-2.5">#{idx + 1}</span>
+                    <span className="text-[12px] text-[#f2f1ec] truncate">
+                      <span className="app-mono text-[#f07b3f] mr-2.5">#{idx + 1}</span>
                       {getBootCategoryLabel(cat, disks, hardware, bios)}
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
@@ -386,7 +393,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                         onClick={() => moveBootItem(idx, -1)}
                         aria-label={`Move ${cat} up`}
                       >
-                        <ArrowUp className="w-3.5 h-3.5" />
+                        <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                       </Button>
                       <Button
                         variant="icon"
@@ -395,7 +402,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                         onClick={() => moveBootItem(idx, 1)}
                         aria-label={`Move ${cat} down`}
                       >
-                        <ArrowDown className="w-3.5 h-3.5" />
+                        <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                       </Button>
                     </div>
                   </div>
@@ -404,50 +411,50 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
             </div>
           </section>
 
-          <div className="border-t border-white/[0.07]" />
+          <div className="border-t border-[#272723]" />
 
           {/* System Components */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-[11px] font-semibold uppercase text-[#8a94a6]">
+              <h3 className="text-[12px] font-semibold text-[#e5e3da]">
                 System Components
               </h3>
               <StatusBadge tone="neutral">{simState}</StatusBadge>
             </div>
-            <div className="divide-y divide-white/[0.06] text-[12px]">
+            <div className="divide-y divide-[#272723] text-[12px]">
               <div className="py-2 flex items-center justify-between gap-4">
-                <span className="text-[#8f98aa]">Motherboard</span>
-                <span className="text-[#f3f5f8] font-medium text-right">{hardware.motherboard}</span>
+                <span className="text-[#939186]">Motherboard</span>
+                <span className="text-[#f2f1ec] font-medium text-right">{hardware.motherboard}</span>
               </div>
               <div className="py-2 flex items-center justify-between gap-4">
-                <span className="text-[#8f98aa]">BIOS Firmware</span>
-                <span className="text-[#f3f5f8] text-right">
+                <span className="text-[#939186]">BIOS Firmware</span>
+                <span className="text-[#f2f1ec] app-mono text-right">
                   {hardware.biosVendor} {hardware.biosVersion}
                 </span>
               </div>
               <div className="py-2 flex items-center justify-between gap-4">
-                <span className="text-[#8f98aa]">Graphics Card</span>
-                <span className="text-[#f3f5f8] text-right">{hardware.gpu}</span>
+                <span className="text-[#939186]">Graphics Card</span>
+                <span className="text-[#f2f1ec] text-right">{hardware.gpu}</span>
               </div>
               <div className="py-2 flex items-center justify-between gap-4">
-                <span className="text-[#8f98aa]">Network Controller</span>
-                <span className="text-[#f3f5f8] text-right">
+                <span className="text-[#939186]">Network Controller</span>
+                <span className="text-[#f2f1ec] text-right">
                   {hardware.networkAdapter} ({bios.onboardLan ? 'Enabled' : 'Disabled'})
                 </span>
               </div>
             </div>
           </section>
 
-          <div className="border-t border-white/[0.07]" />
+          <div className="border-t border-[#272723]" />
 
           {/* Simulation Speed & Reset PC */}
           <section className="space-y-3.5">
-            <h3 className="text-[11px] font-semibold uppercase text-[#8a94a6]">
+            <h3 className="text-[12px] font-semibold text-[#e5e3da]">
               Simulation Controls
             </h3>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[12.5px] text-[#d3d9e3] font-medium">Timing Speed</span>
+              <span className="text-[12.5px] text-[#b5b3a8] font-medium">Timing Speed</span>
               <SegmentedControl
                 value={simulationSpeed}
                 options={SPEED_OPTIONS}
@@ -464,12 +471,12 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                   onClick={() => setConfirmReset(true)}
                   className="w-full"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   Reset PC (Factory Wipe &amp; Clear CMOS)
                 </Button>
               ) : (
-                <div className="rounded-[8px] space-y-2.5 bg-[#ef4444]/[0.09] border border-[#ef4444]/30 p-3.5">
-                  <p className="text-[11.5px] text-[#fecaca] leading-relaxed">
+                <div className="rounded-[2px] space-y-2.5 bg-[#1f1514] border border-[#5c2b27] p-3.5">
+                  <p className="text-[11.5px] text-[#f28b82] leading-relaxed">
                     This clears all partitions on MidasForce SSD 256 GB, installed Windows state,
                     user accounts, and CMOS settings. Continue?
                   </p>
@@ -484,7 +491,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                       }}
                       className="flex-1"
                     >
-                      <Power className="w-3.5 h-3.5" /> Confirm Full Reset
+                      <Power className="w-3.5 h-3.5" aria-hidden="true" /> Confirm Full Reset
                     </Button>
                     <Button
                       variant="secondary"

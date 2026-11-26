@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getInstalledWindowsDisk } from '../../engine/diskEngine';
 import { getCpuSpec, isDiskPhysicallyConnected } from '../../engine/hardware';
 import { useSimulationStore } from '../../store';
+import { AmericanMegatrendsLogo } from '../bios/AmericanMegatrendsLogo';
 
 export function PostInstallBootScreen() {
   const hardware = useSimulationStore((s) => s.hardware);
@@ -79,7 +80,7 @@ export function PostInstallBootScreen() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!hardware.connections.keyboardConnected) return;
-      if (e.key === 'Delete') {
+      if (e.key === 'Delete' || e.key === 'F1') {
         e.preventDefault();
         transitionTo('BIOS_SETUP');
         return;
@@ -140,51 +141,56 @@ export function PostInstallBootScreen() {
   }
 
   const ssdDetected = isDiskPhysicallyConnected(ssd, hardware, bios);
+  const cpuFreqMhz = Math.round(cpu.clockGhz * 1000);
+  const usbDriveCount = usbConnected && usb ? 1 : 0;
+  const kbCount = hardware.connections.keyboardConnected ? 1 : 0;
+  const mouseCount = hardware.connections.mouseConnected ? 1 : 0;
 
   return (
     <div
-      className="w-full h-full post-screen p-6 sm:p-8 flex flex-col justify-between text-[13px]"
+      className="w-full h-full bg-[#000000] text-[#e5e7eb] post-screen p-7 sm:p-9 flex flex-col justify-between text-[17px] leading-[1.42]"
       data-testid="post-install-boot-screen"
     >
-      <div className="space-y-3">
-        <div>
-          <div className="text-white font-bold">
-            AMIBIOS (C) 2012 {hardware.biosVendor} — {hardware.motherboard} {hardware.biosVersion}
-          </div>
-          <div className="text-[#a3a3a3]">
-            CPU: {cpu.name} • Memory: {hardware.ramGb * 1024}MB OK
-          </div>
+      <div className="space-y-4">
+        <div className="space-y-3">
+          <AmericanMegatrendsLogo compact />
+          <div>AMIBIOS(C)2021 {hardware.biosVendor}</div>
         </div>
 
-        <div className="space-y-1 pt-2">
-          <div className="text-white">Detected Storage &amp; Boot Devices:</div>
-          <div className="pl-3">
-            Primary SATA Device :{' '}
-            {ssdDetected && ssd ? (
-              <>
-                <span className="text-white">{ssd.model}</span>{' '}
-                {bios.bootMode === 'UEFI' && ssd.hasWindowsBootManager && (
-                  <span className="text-[#55ff55]">[Windows Boot Manager]</span>
-                )}
-              </>
-            ) : (
-              <span className="text-[#ff5555]">Not Detected</span>
-            )}
+        <div className="space-y-0.5">
+          <div>
+            {hardware.motherboard} ACPI BIOS Revision {hardware.biosVersion}
           </div>
-          {usbConnected && usb && (
-            <div className="pl-3">
-              USB Mass Storage : <span className="text-[#ffff55]">{usb.model} USB</span>
-            </div>
-          )}
+          <div>CPU: {cpu.name}</div>
+          <div className="whitespace-pre">{`  Speed: ${cpuFreqMhz}MHz`}</div>
+        </div>
+
+        <div>
+          Total Memory: {hardware.ramGb * 1024}MB (DDR3-{hardware.ramSpeedMhz})
+        </div>
+
+        <div>
+          USB Devices total: {usbDriveCount} Drive, {kbCount} Keyboard, {mouseCount} Mouse, 0 Hub
+        </div>
+
+        <div className="space-y-0.5">
+          <div>Detected Devices...</div>
+          <div>
+            SATA_1:{' '}
+            {ssdDetected && ssd
+              ? `${ssd.model}${bios.bootMode === 'UEFI' && ssd.hasWindowsBootManager ? ' [Windows Boot Manager]' : ''}`
+              : 'None'}
+          </div>
+          {usbConnected && usb && <div>USB_1:  {usb.model} 16GB</div>}
         </div>
 
         {phase === 'USB_PROMPT' && (
-          <div className="pt-5 space-y-3 border-t border-[#333333]">
-            <div className="text-white text-sm">
+          <div className="pt-4 space-y-3">
+            <div className="text-white text-[17px]">
               Press any key to boot from USB{'.'.repeat(Math.max(1, 6 - countdown))}
               <span className="dos-cursor ml-1" />
             </div>
-            <div className="text-xs text-[#a3a3a3]">
+            <div className="text-[14px] text-[#d4d4d4]">
               Booting {installedDisk ? installedDisk.model : 'MidasForce SSD 256 GB'} in {countdown}
               s...
             </div>
@@ -218,13 +224,13 @@ export function PostInstallBootScreen() {
         )}
 
         {phase === 'WIN_BOOT_MGR' && (
-          <div className="pt-5 space-y-1 border-t border-[#333333]">
-            <div className="text-[#55ff55] font-bold">
+          <div className="pt-4 space-y-0.5 text-[#e5e7eb]">
+            <div>
               {bios.bootMode === 'UEFI'
                 ? `Starting Windows Boot Manager (${installedDisk?.model ?? 'MidasForce SSD 256 GB'})...`
                 : `Booting from ${installedDisk?.model ?? 'MidasForce SSD 256 GB'}...`}
             </div>
-            <div className="text-xs text-[#a3a3a3]">
+            <div className="text-[14px] text-[#a3a3a3]">
               Loader:{' '}
               {bios.bootMode === 'UEFI' ? '\\EFI\\Microsoft\\Boot\\bootmgfw.efi' : '\\bootmgr'}
             </div>
@@ -232,8 +238,9 @@ export function PostInstallBootScreen() {
         )}
       </div>
 
-      <div className="text-[#808080] text-[11px] border-t border-[#262626] pt-2">
-        Press DEL for BIOS Setup Utility • F8 / F11 for Boot Menu
+      <div className="text-[#e5e7eb] text-[15px] pt-2">
+        <div>Press DEL or F1 to Run SETUP</div>
+        <div>Press F8 or F11 for Boot Menu</div>
       </div>
     </div>
   );

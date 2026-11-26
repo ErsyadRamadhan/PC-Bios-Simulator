@@ -103,6 +103,74 @@ export function OobeScreens() {
     return () => window.clearInterval(interval);
   }, [completeOobeSetup, simState, simulationSpeed]);
 
+  // ArrowUp / ArrowDown list selection across Region, Keyboard, and Network OOBE screens
+  useEffect(() => {
+    if (
+      simState !== 'OOBE_REGION' &&
+      simState !== 'OOBE_KEYBOARD' &&
+      simState !== 'OOBE_NETWORK'
+    ) {
+      return;
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const delta = e.key === 'ArrowDown' ? 1 : -1;
+
+      if (simState === 'OOBE_REGION') {
+        e.preventDefault();
+        const curr = Math.max(0, REGIONS.indexOf(oobe.region));
+        updateOobe({ region: REGIONS[(curr + delta + REGIONS.length) % REGIONS.length] });
+        return;
+      }
+
+      if (simState === 'OOBE_KEYBOARD' && keyboardSubStep === 'PRIMARY') {
+        e.preventDefault();
+        const curr = Math.max(0, KEYBOARDS.indexOf(oobe.keyboardLayout));
+        updateOobe({
+          keyboardLayout: KEYBOARDS[(curr + delta + KEYBOARDS.length) % KEYBOARDS.length],
+        });
+        return;
+      }
+
+      if (simState === 'OOBE_KEYBOARD' && keyboardSubStep === 'SECOND_PICK') {
+        e.preventDefault();
+        const secondList = KEYBOARDS.filter((k) => k !== oobe.keyboardLayout);
+        const curr = Math.max(0, secondList.indexOf(oobe.secondKeyboardLayout ?? secondList[0]));
+        updateOobe({
+          secondKeyboardLayout:
+            secondList[(curr + delta + secondList.length) % secondList.length],
+        });
+        return;
+      }
+
+      if (simState === 'OOBE_NETWORK') {
+        e.preventDefault();
+        const ethName = `Ethernet (${hardware.networkAdapter})`;
+        const nets = bios.onboardLan
+          ? [ethName, 'Home-WiFi-5G', 'Lab-Network']
+          : ['Home-WiFi-5G', 'Lab-Network'];
+        const curr = oobe.networkConnected ? Math.max(0, nets.indexOf(oobe.networkName)) : 0;
+        const picked = nets[(curr + delta + nets.length) % nets.length];
+        updateOobe({ networkConnected: true, networkName: picked });
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    bios.onboardLan,
+    hardware.networkAdapter,
+    keyboardSubStep,
+    oobe.keyboardLayout,
+    oobe.networkConnected,
+    oobe.networkName,
+    oobe.region,
+    oobe.secondKeyboardLayout,
+    simState,
+    updateOobe,
+  ]);
+
   // 6. OOBE_FINALIZATION
   if (simState === 'OOBE_FINALIZATION') {
     return (
@@ -186,6 +254,7 @@ export function OobeScreens() {
                   transitionTo('OOBE_KEYBOARD');
                 }}
                 data-testid="oobe-region-next"
+                data-kbd-autofocus="true"
                 className="px-8 py-2 bg-white text-[#005a9e] hover:bg-[#e6f2fa] text-sm font-semibold cursor-pointer"
               >
                 Yes
@@ -239,6 +308,7 @@ export function OobeScreens() {
                     type="button"
                     onClick={() => setKeyboardSubStep('SECOND_ASK')}
                     data-testid="oobe-keyboard-yes"
+                    data-kbd-autofocus="true"
                     className="px-8 py-2 bg-white text-[#005a9e] hover:bg-[#e6f2fa] text-sm font-semibold cursor-pointer"
                   >
                     Yes
@@ -269,6 +339,7 @@ export function OobeScreens() {
                         transitionTo('OOBE_NETWORK');
                       }}
                       data-testid="oobe-second-kb-skip"
+                      data-kbd-autofocus="true"
                       className="px-6 py-2 border border-white/60 hover:bg-white/10 text-sm cursor-pointer"
                     >
                       Skip
@@ -317,6 +388,7 @@ export function OobeScreens() {
                   <button
                     type="button"
                     onClick={() => transitionTo('OOBE_NETWORK')}
+                    data-kbd-autofocus="true"
                     className="px-8 py-2 bg-white text-[#005a9e] hover:bg-[#e6f2fa] text-sm font-semibold cursor-pointer"
                   >
                     Next
@@ -422,6 +494,7 @@ export function OobeScreens() {
                     transitionTo('OOBE_ACCOUNT');
                   }}
                   data-testid="oobe-network-next"
+                  data-kbd-autofocus="true"
                   className="px-8 py-2 bg-white text-[#005a9e] hover:bg-[#e6f2fa] text-sm font-semibold cursor-pointer"
                 >
                   Next
@@ -454,6 +527,7 @@ export function OobeScreens() {
                       setAccountError('');
                     }}
                     data-testid="oobe-account-local"
+                    data-kbd-autofocus="true"
                     className={`p-4 border text-left space-y-1 cursor-pointer ${
                       oobe.accountType === 'LOCAL'
                         ? 'bg-white text-[#005a9e] border-white'
@@ -548,6 +622,7 @@ export function OobeScreens() {
                     }}
                     placeholder="e.g. Admin"
                     data-testid="oobe-username-input"
+                    data-kbd-autofocus="true"
                     className="w-full max-w-md bg-white text-black px-3 py-2 text-sm focus:outline-none"
                   />
                 </label>
@@ -601,6 +676,7 @@ export function OobeScreens() {
                       setAccountError('');
                     }}
                     data-testid="oobe-password-input"
+                    data-kbd-autofocus="true"
                     className="w-full max-w-md bg-white text-black px-3 py-2 text-sm focus:outline-none"
                   />
                 </label>
@@ -718,6 +794,7 @@ export function OobeScreens() {
                 type="button"
                 onClick={() => transitionTo('OOBE_FINALIZATION')}
                 data-testid="oobe-privacy-accept"
+                data-kbd-autofocus="true"
                 className="px-8 py-2 bg-white text-[#005a9e] hover:bg-[#e6f2fa] text-sm font-semibold cursor-pointer"
               >
                 Accept

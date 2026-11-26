@@ -65,6 +65,48 @@ export function WindowsSetupScreens() {
     return () => window.clearTimeout(t);
   }, [installer.setupSubStep, simState, simulationSpeed, transitionTo]);
 
+  // Keyboard shortcuts for Windows Setup (edition ArrowUp/Down, Alt+N next, Escape dialog close)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (simState === 'EDITION_SELECTION' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault();
+        const currIdx = WINDOWS_EDITIONS.findIndex((ed) => ed.name === selectedEdition);
+        const baseIdx = currIdx === -1 ? 0 : currIdx;
+        const nextIdx =
+          e.key === 'ArrowDown'
+            ? (baseIdx + 1) % WINDOWS_EDITIONS.length
+            : (baseIdx - 1 + WINDOWS_EDITIONS.length) % WINDOWS_EDITIONS.length;
+        setSelectedEdition(WINDOWS_EDITIONS[nextIdx].name);
+        return;
+      }
+
+      if (simState === 'INSTALLATION_TYPE' && upgradeDialogOpen && e.key === 'Escape') {
+        e.preventDefault();
+        setUpgradeDialogOpen(false);
+        return;
+      }
+
+      if (e.altKey && (e.key === 'n' || e.key === 'N')) {
+        if (simState === 'WINDOWS_SETUP' && installer.setupSubStep === 'LANGUAGE') {
+          e.preventDefault();
+          updateInstaller({ setupSubStep: 'INSTALL_NOW' });
+        } else if (simState === 'EDITION_SELECTION') {
+          e.preventDefault();
+          selectEditionAndContinue(selectedEdition);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    installer.setupSubStep,
+    selectEditionAndContinue,
+    selectedEdition,
+    simState,
+    updateInstaller,
+    upgradeDialogOpen,
+  ]);
+
   // 1. WINDOWS_SETUP (Language -> Install Now -> Starting / Repair)
   if (simState === 'WINDOWS_SETUP') {
     if (installer.setupSubStep === 'STARTING') {
@@ -157,6 +199,7 @@ export function WindowsSetupScreens() {
               type="button"
               onClick={() => updateInstaller({ setupSubStep: 'STARTING' })}
               data-testid="install-now-btn"
+              data-kbd-autofocus="true"
               className="win-classic-btn win-classic-btn-primary px-8 py-2 text-[14px] font-normal"
             >
               Install now
@@ -173,12 +216,13 @@ export function WindowsSetupScreens() {
         footer={
           <>
             <span className="text-[11px] text-[#555555]">
-              Enter your language and other preferences and click &quot;Next&quot; to continue.
+              Tab/Shift+Tab to select fields · Space/Arrows on dropdowns · Enter on Next (Alt+N)
             </span>
             <button
               type="button"
               onClick={() => updateInstaller({ setupSubStep: 'INSTALL_NOW' })}
               data-testid="setup-language-next"
+              data-kbd-autofocus="true"
               className="win-classic-btn win-classic-btn-primary"
             >
               Next
@@ -308,6 +352,13 @@ export function WindowsSetupScreens() {
               type="text"
               placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
               value={keyInput}
+              data-kbd-autofocus="true"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && keyInput.trim().length > 0) {
+                  e.preventDefault();
+                  handleKeyNext();
+                }
+              }}
               onChange={(e) => {
                 setKeyInput(formatProductKey(e.target.value));
                 setKeyError('');
@@ -341,6 +392,7 @@ export function WindowsSetupScreens() {
               type="button"
               onClick={() => selectEditionAndContinue(selectedEdition)}
               data-testid="edition-next-btn"
+              data-kbd-autofocus="true"
               className="win-classic-btn win-classic-btn-primary"
             >
               Next
@@ -413,6 +465,7 @@ export function WindowsSetupScreens() {
                 checked={licenseChecked}
                 onChange={(e) => setLicenseChecked(e.target.checked)}
                 data-testid="license-accept-checkbox"
+                data-kbd-autofocus="true"
                 className="accent-[#0078d7]"
               />
               I accept the license terms
@@ -510,6 +563,7 @@ export function WindowsSetupScreens() {
             type="button"
             onClick={selectCustomInstall}
             data-testid="install-type-custom"
+            data-kbd-autofocus="true"
             className="w-full text-left border-2 border-[#0078d7] bg-[#f4f9ff] hover:bg-[#e5f3ff] p-4 space-y-1 cursor-pointer transition-colors"
           >
             <div className="text-[14px] font-semibold text-[#003399]">
@@ -525,7 +579,10 @@ export function WindowsSetupScreens() {
 
         {/* Authentic Compatibility Report Dialog for Upgrade booted from USB */}
         {upgradeDialogOpen && (
-          <div className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-40">
+          <div
+            className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-40"
+            data-kbd-modal="true"
+          >
             <div className="bg-white text-[#1a1a1a] border border-[#0078d7] shadow-2xl w-full max-w-md">
               <div className="px-4 py-2 border-b border-[#e5e5e5] text-xs font-medium">
                 Compatibility report
@@ -549,6 +606,7 @@ export function WindowsSetupScreens() {
                 <button
                   type="button"
                   onClick={() => setUpgradeDialogOpen(false)}
+                  data-kbd-autofocus="true"
                   className="win-classic-btn win-classic-btn-primary"
                 >
                   Close

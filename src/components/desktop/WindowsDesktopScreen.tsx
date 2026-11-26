@@ -62,6 +62,7 @@ export function WindowsDesktopScreen() {
 
   const [windows, setWindows] = useState<WindowInstance[]>([]);
   const topZRef = useRef(20);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [startMenuOpen, setStartMenuOpen] = useState(false);
   const [powerMenuOpen, setPowerMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -131,6 +132,74 @@ export function WindowsDesktopScreen() {
     if (visible.length === 0) return null;
     return visible.reduce((a, b) => (a.zIndex > b.zIndex ? a : b)).id;
   }, [windows]);
+
+  // Full keyboard shortcuts for Windows 10 Desktop (Alt+S/F2 Start, / Search, Alt+F4 Close, Alt+Tab Switch, ESC)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const active = document.activeElement;
+      const inInput =
+        active instanceof HTMLElement &&
+        (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+
+      if (e.key === 'Escape' && !e.shiftKey) {
+        if (powerMenuOpen) {
+          e.preventDefault();
+          setPowerMenuOpen(false);
+          return;
+        }
+        if (startMenuOpen) {
+          e.preventDefault();
+          setStartMenuOpen(false);
+          return;
+        }
+        if (searchFocused) {
+          e.preventDefault();
+          setSearchFocused(false);
+          setSearchQuery('');
+          return;
+        }
+        if (activeWindowId) {
+          e.preventDefault();
+          setWindows((prev) => prev.filter((w) => w.id !== activeWindowId));
+          return;
+        }
+      }
+
+      if ((e.altKey && (e.key === 's' || e.key === 'S')) || e.key === 'F2') {
+        e.preventDefault();
+        setStartMenuOpen((v) => !v);
+        setPowerMenuOpen(false);
+        setSearchFocused(false);
+        return;
+      }
+
+      if (e.key === '/' && !inInput && !startMenuOpen) {
+        e.preventDefault();
+        setSearchFocused(true);
+        setStartMenuOpen(false);
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if (e.altKey && e.key === 'F4' && activeWindowId) {
+        e.preventDefault();
+        setWindows((prev) => prev.filter((w) => w.id !== activeWindowId));
+        return;
+      }
+
+      if (e.altKey && e.key === 'Tab') {
+        const visible = windows.filter((w) => !w.minimized);
+        if (visible.length > 1) {
+          e.preventDefault();
+          const sorted = [...visible].sort((a, b) => b.zIndex - a.zIndex);
+          focusWindow(sorted[1].id);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeWindowId, powerMenuOpen, searchFocused, startMenuOpen, windows]);
 
   const filteredApps = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -227,6 +296,11 @@ export function WindowsDesktopScreen() {
                 openApp(item.id);
               }}
               data-testid={`desktop-icon-${item.id}`}
+              data-kbd-autofocus={
+                item.id === 'explorer' && !startMenuOpen && !searchFocused && !activeWindowId
+                  ? 'true'
+                  : undefined
+              }
               className="flex flex-col items-center gap-1 p-1.5 rounded-sm hover:bg-white/15 focus:bg-white/20 text-white text-center cursor-pointer"
             >
               <Icon className="w-8 h-8 drop-shadow" style={{ color: item.color }} />
@@ -277,6 +351,7 @@ export function WindowsDesktopScreen() {
         <div
           onClick={(e) => e.stopPropagation()}
           data-testid="start-menu"
+          data-kbd-modal="true"
           className="absolute bottom-10 left-0 z-40 w-[500px] max-w-[96vw] h-[400px] max-h-[calc(100%-48px)] bg-[#1f1f1f]/95 text-white border border-[#3a3a3a] shadow-2xl flex backdrop-blur-md"
         >
           {/* Left Icon Rail */}
@@ -309,11 +384,15 @@ export function WindowsDesktopScreen() {
               </button>
 
               {powerMenuOpen && (
-                <div className="absolute bottom-11 left-0 w-36 bg-[#262626] border border-[#444444] shadow-xl py-1 text-xs z-50">
+                <div
+                  className="absolute bottom-11 left-0 w-36 bg-[#262626] border border-[#444444] shadow-xl py-1 text-xs z-50"
+                  data-kbd-modal="true"
+                >
                   <button
                     type="button"
                     onClick={shutdownWindows}
                     data-testid="start-shutdown-btn"
+                    data-kbd-autofocus="true"
                     className="w-full text-left px-3 py-2 hover:bg-[#3a3a3a] flex items-center gap-2 cursor-pointer"
                   >
                     <Power className="w-3.5 h-3.5" /> Shut down
@@ -343,6 +422,7 @@ export function WindowsDesktopScreen() {
                 type="button"
                 onClick={() => openApp(app.id)}
                 data-testid={`start-app-${app.id}`}
+                data-kbd-autofocus={app.id === 'explorer' && !powerMenuOpen ? 'true' : undefined}
                 className="w-full text-left px-2.5 py-1.5 hover:bg-white/15 truncate cursor-pointer"
               >
                 {app.shortLabel}
@@ -456,12 +536,19 @@ export function WindowsDesktopScreen() {
           <div className="hidden sm:flex items-center bg-white text-black h-full w-56 px-2.5 gap-2 border-r border-[#2a2a2a]">
             <Search className="w-3.5 h-3.5 text-[#444444] shrink-0" />
             <input
+              ref={searchInputRef}
               type="text"
-              placeholder="Type here to search"
+              placeholder="Type here to search (/)"
               value={searchQuery}
               onFocus={() => {
                 setSearchFocused(true);
                 setStartMenuOpen(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && filteredApps.length > 0) {
+                  e.preventDefault();
+                  openApp(filteredApps[0].id);
+                }
               }}
               onChange={(e) => setSearchQuery(e.target.value)}
               data-testid="taskbar-search-input"

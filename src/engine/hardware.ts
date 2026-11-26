@@ -83,8 +83,8 @@ export function createDefaultConnections(): PhysicalConnections {
 export function createDefaultHardware(): HardwareConfig {
   return {
     motherboard: 'H61M-DS2',
-    biosVendor: 'American Megatrends Inc.',
-    biosVersion: 'v02.61',
+    biosVendor: 'American Megatrends, Inc.',
+    biosVersion: 'v02.58',
     biosId: '63-0100-000001-00101111-H61M',
     cpuId: 'i7-3770',
     ramGb: 16,
@@ -100,7 +100,7 @@ export function createDefaultHardware(): HardwareConfig {
 /**
  * Physical & controller detection rule:
  * - Internal MidasForce SSD (disk-0) requires attached + SATA data cable + SATA power cable + SATA controller enabled.
- * - Removable Kingston USB (usb-0) requires attached + USB controller enabled.
+ * - Removable SanDisk USB (usb-0) requires attached + USB controller enabled.
  */
 export function isDiskPhysicallyConnected(
   disk: VirtualDisk | undefined,

@@ -7,9 +7,9 @@ describe('Simulation Store End-to-End Lifecycle', () => {
     useSimulationStore.getState().resetPcFactory();
   });
 
-  it('prevents Windows Setup launch when Kingston USB is disconnected', () => {
+  it('prevents Windows Setup launch when SanDisk USB is disconnected', () => {
     const store = useSimulationStore.getState();
-    store.toggleDiskAttached('usb-0');
+    store.setDiskAttached('usb-0', false);
     store.powerOn();
     store.transitionTo('BIOS_POST');
     store.transitionTo('DEVICE_DETECTION');
@@ -33,7 +33,8 @@ describe('Simulation Store End-to-End Lifecycle', () => {
     expect(s().state).toBe('POWERING_ON');
     expect(s().bios.bootOrder[0]).toBe('USB');
 
-    // 2. Boot USB -> Windows 10 Setup -> Custom -> Disk Selection (MidasForce SSD 256 GB)
+    // 2. Plug in SanDisk USB -> Boot USB -> Windows 10 Setup -> Custom -> Disk Selection (MidasForce SSD 256 GB)
+    s().setDiskAttached('usb-0', true);
     s().transitionTo('BIOS_POST');
     s().transitionTo('DEVICE_DETECTION');
     s().bootUsingPriorityOrder();

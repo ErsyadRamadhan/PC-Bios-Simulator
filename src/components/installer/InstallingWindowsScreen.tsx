@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useSimulationStore } from '../../store';
 import { SetupWindowFrame } from './SetupWindowFrame';
@@ -15,6 +15,8 @@ export function InstallingWindowsScreen() {
   const restartAfterInstallation = useSimulationStore((s) => s.restartAfterInstallation);
 
   const [restartCountdown, setRestartCountdown] = useState(10);
+  const stagesRef = useRef(installer.stages);
+  stagesRef.current = installer.stages;
 
   // Drive progressive 5-stage Windows installation cleanly
   useEffect(() => {
@@ -22,7 +24,7 @@ export function InstallingWindowsScreen() {
 
     const tickMs = simulationSpeed === 2 ? 120 : 240;
     const timer = window.setInterval(() => {
-      const currentStages = useSimulationStore.getState().installer.stages;
+      const currentStages = stagesRef.current;
       const activeIdx = currentStages.findIndex((st) => st.status !== 'done');
 
       if (activeIdx === -1) {
@@ -95,6 +97,7 @@ export function InstallingWindowsScreen() {
               type="button"
               onClick={restartAfterInstallation}
               data-testid="restart-now-btn"
+              data-kbd-autofocus="true"
               className="win-classic-btn win-classic-btn-primary"
             >
               Restart now

@@ -17,7 +17,7 @@ import {
 import { createDefaultBiosConfig, createDefaultHardware } from './hardware';
 
 describe('Virtual Disk & Partition Engine (Single MidasForce SSD 256 GB)', () => {
-  it('initializes only MidasForce SSD 256 GB (238.5 GB binary) as internal disk and Kingston DataTraveler as removable USB', () => {
+  it('initializes only MidasForce SSD 256 GB (238.4 GB binary) as internal disk and SanDisk as removable USB on desk', () => {
     const disks = createDefaultDisks();
     const internal = disks.filter((d) => !d.isRemovable);
     const removable = disks.filter((d) => d.isRemovable);
@@ -25,16 +25,17 @@ describe('Virtual Disk & Partition Engine (Single MidasForce SSD 256 GB)', () =>
     expect(internal).toHaveLength(1);
     expect(internal[0].model).toBe('MidasForce SSD 256 GB');
     expect(internal[0].capacityMB).toBe(MIDASFORCE_CAPACITY_MB);
-    expect(formatSizeMB(internal[0].capacityMB)).toBe('238.5 GB');
+    expect(formatSizeMB(internal[0].capacityMB)).toBe('238.4 GB');
 
     expect(removable).toHaveLength(1);
-    expect(removable[0].model).toBe('Kingston DataTraveler');
+    expect(removable[0].model).toBe('SanDisk');
+    expect(removable[0].attached).toBe(false);
 
     // Windows Setup disk table must display ONLY Drive 0 (MidasForce SSD), never removable USB or extra internal disks
     const rows = buildDiskTableRows(disks, createDefaultHardware(), createDefaultBiosConfig());
     expect(rows).toHaveLength(1);
     expect(rows[0].name).toBe('Drive 0 Unallocated Space');
-    expect(formatSizeMB(rows[0].totalSizeMB)).toBe('238.5 GB');
+    expect(formatSizeMB(rows[0].totalSizeMB)).toBe('238.4 GB');
     expect(rows[0].typeLabel).toBe('Unallocated');
   });
 
@@ -62,7 +63,7 @@ describe('Virtual Disk & Partition Engine (Single MidasForce SSD 256 GB)', () =>
     expect(totalAllocated).toBeLessThanOrEqual(ssd.capacityMB);
   });
 
-  it('creates Legacy BIOS+MBR automatic system partitions (System Reserved 500MB + Primary NTFS)', () => {
+  it('creates Legacy BIOS+MBR automatic system partitions (System Reserved 500MB + Primary NTFS + Recovery)', () => {
     const disks = createDefaultDisks();
     const row = buildDiskTableRows(disks)[0];
 
@@ -71,9 +72,10 @@ describe('Virtual Disk & Partition Engine (Single MidasForce SSD 256 GB)', () =>
 
     const ssd = prep.disks.find((d) => d.id === 0)!;
     expect(ssd.partitionStyle).toBe('MBR');
-    expect(ssd.partitions.map((p) => p.type)).toEqual(['System', 'Primary']);
+    expect(ssd.partitions.map((p) => p.type)).toEqual(['System', 'Primary', 'Recovery']);
     expect(ssd.partitions[0].sizeMB).toBe(500);
     expect(ssd.partitions[0].filesystem).toBe('NTFS');
+    expect(ssd.partitions[2].filesystem).toBe('NTFS');
   });
 
   it('supports manual New, Extend, Format, and Delete on MidasForce SSD 256 GB', () => {

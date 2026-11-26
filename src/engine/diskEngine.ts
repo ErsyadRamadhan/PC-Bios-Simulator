@@ -11,7 +11,7 @@ import type {
 } from './types';
 import { isDiskPhysicallyConnected } from './hardware';
 
-export const MIDASFORCE_CAPACITY_MB = 244198; // 256,060,514,304 bytes -> 238.5 GiB (binary)
+export const MIDASFORCE_CAPACITY_MB = 244141; // 256,000,000,000 bytes -> 238.4 GiB (binary)
 export const MIN_WINDOWS_INSTALL_MB = 20480; // 20 GB minimum for Windows 10 x64
 export const EFI_SYSTEM_SIZE_MB = 100;
 export const MSR_SIZE_MB = 16;
@@ -35,8 +35,8 @@ export function formatSizeMB(mb: number): string {
 }
 
 /**
- * Single physical internal drive: MidasForce SSD 256 GB (238.5 GB binary),
- * plus removable Kingston DataTraveler USB installation media.
+ * Single physical internal drive: MidasForce SSD 256 GB (238.4 GB binary),
+ * plus removable SanDisk USB installation media (placed on desk until plugged in).
  */
 export function createDefaultDisks(): VirtualDisk[] {
   return [
@@ -49,7 +49,7 @@ export function createDefaultDisks(): VirtualDisk[] {
       attached: true,
       requiresDriver: false,
       driverLoaded: false,
-      capacityMB: MIDASFORCE_CAPACITY_MB, // 238.5 GB binary
+      capacityMB: MIDASFORCE_CAPACITY_MB, // 238.4 GB binary
       partitionStyle: 'UNINITIALIZED',
       writeProtected: false,
       isRemovable: false,
@@ -61,9 +61,9 @@ export function createDefaultDisks(): VirtualDisk[] {
     {
       id: 1,
       key: 'usb-0',
-      model: 'Kingston DataTraveler',
+      model: 'SanDisk',
       interfaceType: 'USB',
-      attached: true,
+      attached: false,
       requiresDriver: false,
       driverLoaded: true,
       capacityMB: 15258, // 14.9 GB binary
@@ -744,7 +744,7 @@ export function validateInstallTarget(
     const requiredOverhead =
       firmwareMode === 'UEFI'
         ? EFI_SYSTEM_SIZE_MB + MSR_SIZE_MB + RECOVERY_SIZE_MB
-        : LEGACY_SYSTEM_RESERVED_MB;
+        : LEGACY_SYSTEM_RESERVED_MB + RECOVERY_SIZE_MB;
     const minNeeded =
       MIN_WINDOWS_INSTALL_MB + (disk.partitions.length === 0 ? requiredOverhead : 0);
 
@@ -980,12 +980,17 @@ export function prepareDiskForInstallation(
           remaining -= LEGACY_SYSTEM_RESERVED_MB;
         }
 
+        const canIncludeRecovery =
+          updatedPartitions.length <= 2 && remaining > MIN_WINDOWS_INSTALL_MB + RECOVERY_SIZE_MB;
+        const recoverySize = canIncludeRecovery ? RECOVERY_SIZE_MB : 0;
+        const primarySize = remaining - recoverySize;
+
         const primaryPart: VirtualPartition = {
           id: nextPartitionId(d.id),
           number: 0,
           label: 'Windows',
           startMB: cursor,
-          sizeMB: remaining,
+          sizeMB: primarySize,
           usedMB: 120,
           filesystem: 'NTFS',
           type: 'Primary',
@@ -994,7 +999,24 @@ export function prepareDiskForInstallation(
           files: [],
         };
         targetPartitionId = primaryPart.id;
+        cursor += primarySize;
         updatedPartitions.push(primaryPart);
+
+        if (canIncludeRecovery) {
+          updatedPartitions.push({
+            id: nextPartitionId(d.id),
+            number: 0,
+            label: 'Recovery',
+            startMB: cursor,
+            sizeMB: recoverySize,
+            usedMB: Math.round(recoverySize * 0.65),
+            filesystem: 'NTFS',
+            type: 'Recovery',
+            bootable: false,
+            isWindowsTarget: false,
+            files: [],
+          });
+        }
       }
     } else if (row.partitionId) {
       targetPartitionId = row.partitionId;
@@ -1271,7 +1293,7 @@ export function validateInstalledWindowsBoot(
       title: 'No Operating System Found',
       message:
         'Reboot and Select proper Boot device\nor Insert Boot Media in selected Boot device and press a key_',
-      hint: `No operating system is installed on ${disk.model}. Boot from Kingston DataTraveler USB to install Windows 10.`,
+      hint: `No operating system is installed on ${disk.model}. Boot from SanDisk USB to install Windows 10.`,
     };
   }
 
@@ -1286,7 +1308,7 @@ export function validateInstalledWindowsBoot(
       code: 'BOOTMGR_CORRUPT',
       title: 'Windows Boot Configuration Missing',
       message: 'BOOTMGR or EFI System Partition is missing on MidasForce SSD 256 GB.',
-      hint: 'Reinstall Windows 10 using the Kingston DataTraveler USB installer.',
+      hint: 'Reinstall Windows 10 using the SanDisk USB installer.',
     };
   }
 

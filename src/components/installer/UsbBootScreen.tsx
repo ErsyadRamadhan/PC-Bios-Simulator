@@ -28,8 +28,8 @@ export function UsbBootScreen() {
       enterErrorRecovery({
         code: 'USB_REMOVED',
         title: 'USB Boot Media Unavailable',
-        message: 'Kingston DataTraveler was disconnected or USB Boot is disabled in BIOS.',
-        hint: 'Connect Kingston DataTraveler in Hardware Configuration and enable USB Boot in BIOS Setup.',
+        message: 'SanDisk USB was disconnected or USB Boot is disabled in BIOS.',
+        hint: 'Plug the SanDisk USB into the front USB port (or Hardware Configuration) and enable USB Boot in BIOS Setup.',
       });
       return;
     }
@@ -73,7 +73,7 @@ export function UsbBootScreen() {
         data-testid="usb-boot-screen"
       >
         <div className="text-xs text-[#a3a3a3]">
-          Booting from {bios.bootMode === 'UEFI' ? 'UEFI: ' : ''}Kingston DataTraveler (Windows 10
+          Booting from {bios.bootMode === 'UEFI' ? 'UEFI: ' : ''}SanDisk (Windows 10
           Installation Media)...
         </div>
 

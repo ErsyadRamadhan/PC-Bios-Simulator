@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Power, RotateCw, User, Wifi, WifiOff } from 'lucide-react';
 import { useSimulationStore } from '../../store';
 
@@ -12,6 +12,18 @@ export function WindowsLoginScreen() {
   const [passwordInput, setPasswordInput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [powerMenuOpen, setPowerMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!powerMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPowerMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [powerMenuOpen]);
 
   const hasPassword = Boolean(oobe.password);
   const displayName = oobe.username || 'Admin';
@@ -74,6 +86,7 @@ export function WindowsLoginScreen() {
                   setErrorMsg('');
                 }}
                 data-testid="login-password-input"
+                data-kbd-autofocus="true"
                 className="flex-1 bg-transparent px-3 py-2 text-sm text-white placeholder:text-white/60 focus:outline-none"
               />
               <button
@@ -103,6 +116,7 @@ export function WindowsLoginScreen() {
           <button
             type="submit"
             data-testid="login-submit-btn"
+            data-kbd-autofocus="true"
             className="mt-1 px-8 py-2 bg-white/20 hover:bg-white/30 border border-white/60 text-sm font-medium cursor-pointer"
           >
             Sign in
@@ -135,13 +149,17 @@ export function WindowsLoginScreen() {
           </button>
 
           {powerMenuOpen && (
-            <div className="absolute bottom-10 right-0 w-40 bg-[#1f1f1f] border border-[#444444] shadow-xl py-1 text-xs">
+            <div
+              className="absolute bottom-10 right-0 w-40 bg-[#1f1f1f] border border-[#444444] shadow-xl py-1 text-xs"
+              data-kbd-modal="true"
+            >
               <button
                 type="button"
                 onClick={() => {
                   setPowerMenuOpen(false);
                   shutdownWindows();
                 }}
+                data-kbd-autofocus="true"
                 className="w-full text-left px-3 py-2 hover:bg-[#333333] flex items-center gap-2 cursor-pointer"
               >
                 <Power className="w-3.5 h-3.5" /> Shut down

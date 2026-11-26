@@ -164,28 +164,28 @@ export function BiosPostScreen() {
 
   return (
     <div
-      className="w-full h-full post-screen p-5 sm:p-7 flex flex-col justify-between text-[12px] sm:text-[13px] relative overflow-hidden"
+      className="w-full h-full post-screen p-6 sm:p-8 flex flex-col justify-between text-[16px] sm:text-[17px] relative overflow-hidden"
       data-testid="bios-post-screen"
     >
-      <div className="space-y-3">
+      <div className="space-y-3.5">
         {/* Top AMIBIOS Header */}
         <div className="flex items-start justify-between gap-4">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2 text-white font-bold">
-              <span className="inline-block bg-[#aa0000] text-white px-1.5 py-0.5 text-[11px] border border-[#ffffff]">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5 text-white font-bold">
+              <span className="inline-block bg-[#aa0000] text-white px-2 py-0.5 text-[14px] border border-[#ffffff]">
                 AMI
               </span>
-              <span>AMIBIOS (C) 2012 {hardware.biosVendor}</span>
+              <span>AMIBIOS (C) 2007 {hardware.biosVendor}</span>
             </div>
             <div className="text-[#a3a3a3]">
               {hardware.motherboard} ACPI BIOS Revision {hardware.biosVersion}
             </div>
-            <div className="text-[#808080] text-[11px]">BIOS ID: {hardware.biosId}</div>
+            <div className="text-[#808080] text-[14px]">BIOS ID: {hardware.biosId}</div>
           </div>
 
-          <div className="hidden sm:block text-right text-[11px] text-[#facc15] font-mono">
+          <div className="hidden sm:block text-right text-[14px] text-[#facc15] font-mono">
             <div>American Megatrends</div>
-            <div className="text-[#a3a3a3]">CMOS / POST v02.61</div>
+            <div className="text-[#a3a3a3]">CMOS / POST {hardware.biosVersion}</div>
           </div>
         </div>
 
@@ -254,7 +254,7 @@ export function BiosPostScreen() {
             <div className="pl-3">
               USB Mass Storage :{' '}
               {usbConnected && usb ? (
-                <span className="text-[#ffff55]">Kingston DataTraveler USB (16 GB)</span>
+                <span className="text-[#ffff55]">SanDisk USB (16 GB)</span>
               ) : (
                 <span className="text-[#737373]">None</span>
               )}
@@ -298,13 +298,13 @@ export function BiosPostScreen() {
       </div>
 
       {/* Bottom POST Prompt Bar */}
-      <div className="border-t border-[#333333] pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+      <div className="border-t border-[#333333] pt-3 flex flex-wrap items-center justify-between gap-2 text-[16px]">
         <div>
           Press <span className="text-white font-bold">DEL</span> to run Setup,{' '}
           <span className="text-white font-bold">F8</span> or{' '}
           <span className="text-white font-bold">F11</span> for BBS POPUP Boot Menu
         </div>
-        <div className="text-[#9ca3af] text-[11px]">
+        <div className="text-[#9ca3af] text-[14.5px]">
           {pendingAction === 'SETUP' && (
             <span className="text-[#ffff55]">[DEL: Entering Setup]</span>
           )}
@@ -320,26 +320,26 @@ export function BiosPostScreen() {
         <div className="absolute inset-0 bg-black/80 flex items-center justify-center p-4 z-20">
           <form
             onSubmit={handlePasswordSubmit}
-            className="bg-[#c0c0c0] text-black border-2 border-white p-4 w-full max-w-sm shadow-lg space-y-3"
+            className="bg-[#c0c0c0] text-black border-2 border-white p-5 w-full max-w-md shadow-lg space-y-4"
           >
-            <div className="bg-[#000080] text-white font-bold px-2 py-1 text-center text-xs">
+            <div className="bg-[#000080] text-white font-bold px-3 py-1.5 text-center text-[16px]">
               ENTER SYSTEM PASSWORD
             </div>
-            <label className="block space-y-1 text-xs">
+            <label className="block space-y-1.5 text-[16px]">
               <span>Password:</span>
               <input
                 type="password"
                 autoFocus
                 value={bootPassInput}
                 onChange={(e) => setBootPassInput(e.target.value)}
-                className="w-full bg-white text-black border border-black px-2 py-1 focus:outline-none"
+                className="w-full bg-white text-black border border-black px-3 py-1.5 text-[16px] focus:outline-none"
               />
             </label>
-            {bootPassError && <div className="text-[#aa0000] text-xs font-bold">{bootPassError}</div>}
+            {bootPassError && <div className="text-[#aa0000] text-[16px] font-bold">{bootPassError}</div>}
             <div className="flex justify-end gap-2">
               <button
                 type="submit"
-                className="bg-[#000080] text-white px-3 py-1 text-xs font-bold cursor-pointer"
+                className="bg-[#000080] text-white px-4 py-1.5 text-[16px] font-bold cursor-pointer"
               >
                 OK
               </button>

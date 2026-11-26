@@ -2,7 +2,11 @@ import { useEffect } from 'react';
 import { Power } from 'lucide-react';
 import { useSimulationStore } from '../../store';
 
-export function PowerOffScreen() {
+export interface PowerOffScreenProps {
+  diegetic?: boolean;
+}
+
+export function PowerOffScreen({ diegetic = false }: PowerOffScreenProps) {
   const simState = useSimulationStore((s) => s.state);
   const hardware = useSimulationStore((s) => s.hardware);
   const powerOn = useSimulationStore((s) => s.powerOn);
@@ -28,6 +32,10 @@ export function PowerOffScreen() {
         </div>
       </div>
     );
+  }
+
+  if (diegetic) {
+    return <div className="w-full h-full bg-[#030406] select-none" data-testid="monitor-off-surface" />;
   }
 
   return (

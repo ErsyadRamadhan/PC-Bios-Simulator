@@ -17,21 +17,23 @@ import {
 import { getCpuSpec } from '../../engine/hardware';
 import { getVisibleDisks } from '../../engine/diskEngine';
 import type { PrivacySettings } from '../../engine/types';
-import { useSimulationStore } from '../../store';
+import { useSimulationStore, useWorkstationId } from '../../store';
 import type { DesktopAppId } from './DesktopWindow';
 
 export function SystemInfoApp() {
+  const pcId = useWorkstationId();
   const hardware = useSimulationStore((s) => s.hardware);
   const bios = useSimulationStore((s) => s.bios);
   const installer = useSimulationStore((s) => s.installer);
   const oobe = useSimulationStore((s) => s.oobe);
   const cpu = getCpuSpec(hardware.cpuId);
   const threads = bios.hyperThreading ? cpu.threads : cpu.cores;
+  const hostName = `DESKTOP-${pcId.replace('-', '')}`;
 
   const entries: Array<[string, string]> = [
     ['OS Name', `Microsoft ${installer.edition}`],
     ['Version', '10.0.19045 Build 19045'],
-    ['System Name', 'DESKTOP-H61MDS2'],
+    ['System Name', hostName],
     ['System Type', 'x64-based PC'],
     ['Windows Activation', installer.isActivated ? 'Windows is activated' : 'Not activated'],
     ['System Manufacturer', 'Standard PC'],
@@ -78,12 +80,14 @@ export function SystemInfoApp() {
 }
 
 export function DeviceManagerApp() {
+  const pcId = useWorkstationId();
   const hardware = useSimulationStore((s) => s.hardware);
   const bios = useSimulationStore((s) => s.bios);
   const disks = useSimulationStore((s) => s.disks);
   const cpu = getCpuSpec(hardware.cpuId);
   const visibleDisks = getVisibleDisks(disks, hardware, bios);
   const threads = bios.hyperThreading ? cpu.threads : cpu.cores;
+  const hostName = `DESKTOP-${pcId.replace('-', '')}`;
 
   const categories = [
     {
@@ -128,7 +132,7 @@ export function DeviceManagerApp() {
       items: [
         'Intel(R) 6 Series/C200 Series Chipset USB Enhanced Host Controller',
         ...(disks.find((d) => d.isRemovable && d.attached)
-          ? ['USB Mass Storage Device (Kingston DataTraveler)']
+          ? ['USB Mass Storage Device (SanDisk)']
           : []),
       ],
     },
@@ -143,7 +147,9 @@ export function DeviceManagerApp() {
 
   return (
     <div className="flex-1 overflow-y-auto win-scroll p-3 text-[12px] space-y-1" data-testid="device-manager-app">
-      <div className="font-semibold text-[#111111] pb-1">DESKTOP-H61MDS2 ({hardware.motherboard})</div>
+      <div className="font-semibold text-[#111111] pb-1">
+        {hostName} ({hardware.motherboard})
+      </div>
       {categories.map((cat) => {
         const isOpen = Boolean(expanded[cat.id]);
         const Icon = cat.icon;

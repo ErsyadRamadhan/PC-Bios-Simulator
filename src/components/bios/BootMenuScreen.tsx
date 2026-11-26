@@ -51,17 +51,17 @@ export function BootMenuScreen() {
 
   return (
     <div
-      className="w-full h-full post-screen flex items-center justify-center p-4"
+      className="w-full h-full post-screen flex items-center justify-center p-6"
       data-testid="boot-menu-screen"
     >
-      <div className="bg-[#0000aa] border-2 border-[#c0c0c0] w-full max-w-md text-[12.5px]">
-        <div className="bg-[#c0c0c0] text-[#000080] font-bold text-center py-1 border-b border-black">
+      <div className="bg-[#0000aa] border-2 border-[#c0c0c0] w-full max-w-xl text-[17.5px]">
+        <div className="bg-[#c0c0c0] text-[#000080] font-bold text-center py-2 text-[18px] border-b border-black">
           Please select boot device:
         </div>
 
-        <div className="p-2.5 space-y-0.5 bg-[#0000aa]">
+        <div className="p-3.5 space-y-1 bg-[#0000aa]">
           {entries.length === 0 && (
-            <div className="text-[#ffff55] px-2 py-2 text-xs">
+            <div className="text-[#ffff55] px-3 py-2 text-[16px]">
               No bootable hardware devices detected.
             </div>
           )}
@@ -72,12 +72,11 @@ export function BootMenuScreen() {
                 key={entry.id}
                 type="button"
                 onClick={() => activateIndex(idx)}
-                onMouseEnter={() => setSelectedIndex(idx)}
                 data-testid={`boot-option-${entry.category.toLowerCase()}`}
-                className={`w-full text-left px-3 py-1 flex items-center justify-between cursor-pointer ${
+                className={`w-full text-left px-4 py-1.5 flex items-center justify-between ${
                   selected
                     ? 'bg-[#c0c0c0] text-[#000080] font-bold'
-                    : 'text-white hover:bg-[#000080]'
+                    : 'text-white'
                 }`}
               >
                 <span>{entry.label}</span>
@@ -85,24 +84,23 @@ export function BootMenuScreen() {
             );
           })}
 
-          <div className="border-t border-[#c0c0c0]/40 my-1.5" />
+          <div className="border-t border-[#c0c0c0]/40 my-2" />
 
           <button
             type="button"
             onClick={() => activateIndex(entries.length)}
-            onMouseEnter={() => setSelectedIndex(entries.length)}
             data-testid="boot-option-enter-setup"
-            className={`w-full text-left px-3 py-1 cursor-pointer ${
+            className={`w-full text-left px-4 py-1.5 ${
               selectedIndex === entries.length
                 ? 'bg-[#c0c0c0] text-[#000080] font-bold'
-                : 'text-[#ffff55] hover:bg-[#000080]'
+                : 'text-[#ffff55]'
             }`}
           >
             Enter Setup
           </button>
         </div>
 
-        <div className="bg-[#000080] border-t border-[#c0c0c0] px-3 py-1.5 text-[11px] text-[#c0c0c0] text-center space-y-0.5">
+        <div className="bg-[#000080] border-t border-[#c0c0c0] px-4 py-2 text-[14.5px] text-[#c0c0c0] text-center space-y-0.5">
           <div>↑ and ↓ to move selection • ENTER to select boot device</div>
           <div>ESC to enter Setup • Boot Mode: {bios.bootMode}</div>
         </div>

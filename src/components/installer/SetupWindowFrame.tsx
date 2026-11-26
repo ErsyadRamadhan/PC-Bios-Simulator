@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
 import { WindowsLogo } from '../common/WindowsLogo';
 import { useSimulationStore } from '../../store';
@@ -22,6 +22,28 @@ export function SetupWindowFrame({
 }: SetupWindowFrameProps) {
   const [confirmExit, setConfirmExit] = useState(false);
   const rebootToBiosPost = useSimulationStore((s) => s.rebootToBiosPost);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.altKey && e.key === 'ArrowLeft' && onBack && !confirmExit) {
+        e.preventDefault();
+        onBack();
+        return;
+      }
+      if (e.key === 'Escape' && !e.shiftKey) {
+        if (confirmExit) {
+          e.preventDefault();
+          setConfirmExit(false);
+        } else if (!disableClose) {
+          e.preventDefault();
+          setConfirmExit(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmExit, disableClose, onBack]);
 
   return (
     <div
@@ -77,7 +99,10 @@ export function SetupWindowFrame({
 
       {/* Authentic Exit Windows Setup Confirm Dialog */}
       {confirmExit && (
-        <div className="absolute inset-0 bg-black/45 flex items-center justify-center p-4 z-30">
+        <div
+          className="absolute inset-0 bg-black/45 flex items-center justify-center p-4 z-30"
+          data-kbd-modal="true"
+        >
           <div className="bg-white text-black border border-[#0078d7] shadow-xl w-full max-w-sm">
             <div className="px-3 py-2 border-b border-[#e5e5e5] text-xs font-medium">
               Windows Setup
@@ -99,6 +124,7 @@ export function SetupWindowFrame({
               <button
                 type="button"
                 onClick={() => setConfirmExit(false)}
+                data-kbd-autofocus="true"
                 className="win-classic-btn"
               >
                 No

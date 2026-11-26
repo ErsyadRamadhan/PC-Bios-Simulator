@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Cpu,
@@ -69,7 +69,14 @@ export function DiskPartitionScreen() {
   }, [selectedDisk, selectedRow]);
 
   const [inlineMode, setInlineMode] = useState<'NONE' | 'NEW' | 'EXTEND'>('NONE');
+  const sizeInputRef = useRef<HTMLInputElement | null>(null);
   const [sizeInputMB, setSizeInputMB] = useState('');
+
+  useEffect(() => {
+    if (inlineMode !== 'NONE') {
+      sizeInputRef.current?.focus();
+    }
+  }, [inlineMode]);
   const [actionError, setActionError] = useState('');
   const [refreshFlash, setRefreshFlash] = useState(false);
 
@@ -216,6 +223,69 @@ export function DiskPartitionScreen() {
 
   const ssd = disks.find((d) => d.key === 'disk-0');
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (confirmModal || detailsModalOpen || loadDriverModalOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setConfirmModal(null);
+          setDetailsModalOpen(false);
+          setLoadDriverModalOpen(false);
+        }
+        return;
+      }
+
+      if (inlineMode !== 'NONE') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setInlineMode('NONE');
+          setActionError('');
+        }
+        return;
+      }
+
+      const active = document.activeElement;
+      const inInput = active instanceof HTMLElement && active.tagName === 'INPUT';
+      if (!inInput && rows.length > 0 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault();
+        const currIdx = rows.findIndex((r) => r.rowId === selectedRow?.rowId);
+        const baseIdx = currIdx === -1 ? 0 : currIdx;
+        const nextIdx =
+          e.key === 'ArrowDown'
+            ? (baseIdx + 1) % rows.length
+            : (baseIdx - 1 + rows.length) % rows.length;
+        selectDiskRow(rows[nextIdx].rowId);
+        setActionError('');
+        return;
+      }
+
+      if (e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'r') {
+          e.preventDefault();
+          handleRefresh();
+        } else if (k === 'd' && canDelete) {
+          e.preventDefault();
+          setConfirmModal('DELETE');
+        } else if (k === 'f' && canFormat) {
+          e.preventDefault();
+          setConfirmModal('FORMAT');
+        } else if (k === 'n' && canNew) {
+          e.preventDefault();
+          openNewInline();
+        } else if (k === 'e' && canExtend) {
+          e.preventDefault();
+          openExtendInline();
+        } else if (k === 'l') {
+          e.preventDefault();
+          setLoadDriverModalOpen(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   return (
     <SetupWindowFrame
       title="Windows Setup"
@@ -246,6 +316,7 @@ export function DiskPartitionScreen() {
             disabled={!validation.valid}
             onClick={handleNext}
             data-testid="partition-next-btn"
+            data-kbd-autofocus={validation.valid ? 'true' : undefined}
             className="win-classic-btn win-classic-btn-primary shrink-0"
           >
             Next
@@ -367,6 +438,7 @@ export function DiskPartitionScreen() {
             disabled={!canNew}
             onClick={openNewInline}
             data-testid="part-btn-new"
+            data-kbd-autofocus={!validation.valid && canNew ? 'true' : undefined}
             className="inline-flex items-center gap-1 text-[#003399] hover:underline disabled:text-[#999999] disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
           >
             <FolderPlus className="w-3.5 h-3.5" />
@@ -406,6 +478,7 @@ export function DiskPartitionScreen() {
                 {inlineMode === 'NEW' ? 'Size:' : 'New Total Size:'}
               </label>
               <input
+                ref={sizeInputRef}
                 id="partition-size-mb"
                 type="number"
                 min={16}
@@ -415,6 +488,14 @@ export function DiskPartitionScreen() {
                     : Math.floor(selectedRow.totalSizeMB + (adjacentUnalloc?.sizeMB ?? 0))
                 }
                 value={sizeInputMB}
+                data-kbd-autofocus="true"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (inlineMode === 'NEW') handleApplyNew();
+                    else handleApplyExtend();
+                  }
+                }}
                 onChange={(e) => {
                   setSizeInputMB(e.target.value);
                   setActionError('');
@@ -463,7 +544,10 @@ export function DiskPartitionScreen() {
 
       {/* Confirmation Modals */}
       {confirmModal && (
-        <div className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-40">
+        <div
+          className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-40"
+          data-kbd-modal="true"
+        >
           <div className="bg-white text-[#1a1a1a] border border-[#0078d7] shadow-2xl w-full max-w-md">
             <div className="px-4 py-2 border-b border-[#e5e5e5] text-xs font-medium">
               Windows Setup
@@ -508,6 +592,7 @@ export function DiskPartitionScreen() {
                     type="button"
                     onClick={handleConfirmDelete}
                     data-testid="confirm-delete-ok"
+                    data-kbd-autofocus="true"
                     className="win-classic-btn win-classic-btn-primary"
                   >
                     OK
@@ -527,6 +612,7 @@ export function DiskPartitionScreen() {
                     type="button"
                     onClick={handleConfirmFormat}
                     data-testid="confirm-format-ok"
+                    data-kbd-autofocus="true"
                     className="win-classic-btn win-classic-btn-primary"
                   >
                     OK
@@ -546,6 +632,7 @@ export function DiskPartitionScreen() {
                     type="button"
                     onClick={() => handleConfirmSystemPartitions(true)}
                     data-testid="confirm-syspart-ok"
+                    data-kbd-autofocus="true"
                     className="win-classic-btn win-classic-btn-primary"
                   >
                     OK
@@ -574,7 +661,10 @@ export function DiskPartitionScreen() {
 
       {/* Validation Error Details */}
       {detailsModalOpen && !validation.valid && (
-        <div className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-40">
+        <div
+          className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-40"
+          data-kbd-modal="true"
+        >
           <div className="bg-white text-[#1a1a1a] border border-[#0078d7] shadow-2xl w-full max-w-md">
             <div className="px-4 py-2 border-b border-[#e5e5e5] text-xs font-medium">
               Windows Setup
@@ -590,6 +680,7 @@ export function DiskPartitionScreen() {
               <button
                 type="button"
                 onClick={() => setDetailsModalOpen(false)}
+                data-kbd-autofocus="true"
                 className="win-classic-btn win-classic-btn-primary"
               >
                 OK
@@ -601,7 +692,10 @@ export function DiskPartitionScreen() {
 
       {/* Load Storage Controller Driver Dialog */}
       {loadDriverModalOpen && (
-        <div className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-40">
+        <div
+          className="fixed inset-0 bg-black/45 flex items-center justify-center p-4 z-40"
+          data-kbd-modal="true"
+        >
           <div className="bg-white text-[#1a1a1a] border border-[#0078d7] shadow-2xl w-full max-w-md">
             <div className="px-4 py-2 border-b border-[#e5e5e5] text-xs font-medium">
               Load driver
@@ -630,6 +724,7 @@ export function DiskPartitionScreen() {
                   setLoadDriverModalOpen(false);
                 }}
                 data-testid="load-driver-install-btn"
+                data-kbd-autofocus="true"
                 className="win-classic-btn win-classic-btn-primary"
               >
                 Next

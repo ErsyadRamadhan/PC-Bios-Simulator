@@ -89,9 +89,21 @@ export function PostInstallBootScreen() {
         transitionTo('BOOT_MENU');
         return;
       }
-      if (phase === 'USB_PROMPT' && !['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) {
-        e.preventDefault();
-        transitionTo('USB_BOOT');
+      if (phase === 'USB_PROMPT') {
+        if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          disconnectUsbAndBootSsd();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          continuePostInstallToWindows();
+          return;
+        }
+        if (!['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) {
+          e.preventDefault();
+          transitionTo('USB_BOOT');
+        }
       }
     };
 
@@ -108,7 +120,13 @@ export function PostInstallBootScreen() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('sim-bios-key', onVirtualKey);
     };
-  }, [hardware.connections.keyboardConnected, phase, transitionTo]);
+  }, [
+    continuePostInstallToWindows,
+    disconnectUsbAndBootSsd,
+    hardware.connections.keyboardConnected,
+    phase,
+    transitionTo,
+  ]);
 
   if (phase === 'POWER_TRANSITION') {
     return (
@@ -175,25 +193,25 @@ export function PostInstallBootScreen() {
                 type="button"
                 onClick={disconnectUsbAndBootSsd}
                 data-testid="post-install-disconnect-usb-btn"
-                className="bg-[#14532d] hover:bg-[#166534] text-[#dcfce7] border border-[#22c55e] px-3 py-1 text-xs font-bold cursor-pointer"
+                className="bg-[#14532d] text-[#dcfce7] border border-[#22c55e] px-3 py-1 text-xs font-bold"
               >
-                Remove USB &amp; Boot MidasForce SSD
+                [R] Remove USB &amp; Boot MidasForce SSD
               </button>
               <button
                 type="button"
                 onClick={continuePostInstallToWindows}
                 data-testid="continue-to-windows-btn"
-                className="bg-[#0000aa] hover:bg-[#0000cc] text-white border border-white px-3 py-1 text-xs font-bold cursor-pointer"
+                className="bg-[#0000aa] text-white border border-white px-3 py-1 text-xs font-bold"
               >
-                Continue to Windows Boot Manager
+                [Enter] Continue to Windows Boot Manager
               </button>
               <button
                 type="button"
                 onClick={() => transitionTo('USB_BOOT')}
                 data-testid="post-install-boot-usb-again-btn"
-                className="bg-[#333333] hover:bg-[#4b4b4b] text-[#ffff55] border border-[#737373] px-3 py-1 text-xs cursor-pointer"
+                className="bg-[#333333] text-[#ffff55] border border-[#737373] px-3 py-1 text-xs"
               >
-                Boot from USB (Press key)
+                [Space] Boot from USB (Press key)
               </button>
             </div>
           </div>

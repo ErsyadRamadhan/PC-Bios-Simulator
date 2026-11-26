@@ -6,10 +6,15 @@ import {
   isDiskPhysicallyConnected,
 } from '../../engine/hardware';
 import type { BiosConfig, BootDeviceCategory } from '../../engine/types';
-import { useSimulationStore } from '../../store';
+import { useSimulationStore, useWorkstationId } from '../../store';
+import {
+  clearBiosScreenSnapshot,
+  getBiosScreenSnapshot,
+  setBiosScreenSnapshot,
+} from '../../store/biosScreenSync';
 
-type BiosTab = 'Main' | 'Advanced' | 'Power' | 'Boot' | 'Security' | 'Exit';
-const TABS: readonly BiosTab[] = ['Main', 'Advanced', 'Power', 'Boot', 'Security', 'Exit'];
+type BiosTab = 'Main' | 'Advanced' | 'Power' | 'Boot' | 'Tools' | 'Exit';
+const TABS: readonly BiosTab[] = ['Main', 'Advanced', 'Power', 'Boot', 'Tools', 'Exit'];
 
 type BiosSubmenuId =
   | null
@@ -28,7 +33,9 @@ type BiosSubmenuId =
   | 'BOOT_REMOVABLE'
   | 'BOOT_CDROM'
   | 'BOOT_SETTINGS'
-  | 'SEC_SETTINGS';
+  | 'BOOT_SECURITY'
+  | 'TOOLS_EZFLASH'
+  | 'TOOLS_SMART';
 
 interface BiosRowItem {
   id: string;
@@ -57,10 +64,13 @@ const SUBMENU_TITLES: Record<Exclude<BiosSubmenuId, null>, string> = {
   BOOT_REMOVABLE: 'Removable Devices',
   BOOT_CDROM: 'CD-ROM Drives',
   BOOT_SETTINGS: 'Boot Settings Configuration',
-  SEC_SETTINGS: 'Security Settings',
+  BOOT_SECURITY: 'Security Settings',
+  TOOLS_EZFLASH: 'ASUS EZ Flash 2',
+  TOOLS_SMART: 'S.M.A.R.T. Drive Self-Test',
 };
 
 export function BiosSetupScreen() {
+  const pcId = useWorkstationId();
   const hardware = useSimulationStore((s) => s.hardware);
   const committedBios = useSimulationStore((s) => s.bios);
   const disks = useSimulationStore((s) => s.disks);
@@ -71,24 +81,47 @@ export function BiosSetupScreen() {
   const discardBiosAndExit = useSimulationStore((s) => s.discardBiosAndExit);
   const unlockBiosPassword = useSimulationStore((s) => s.unlockBiosPassword);
 
+  const initialSnap = getBiosScreenSnapshot(pcId);
   const [draft, setDraft] = useState<BiosConfig>(() => ({
     ...committedBios,
     bootOrder: [...committedBios.bootOrder],
   }));
-  const [activeTab, setActiveTab] = useState<BiosTab>('Main');
-  const [submenu, setSubmenu] = useState<BiosSubmenuId>(null);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [activeTab, setActiveTab] = useState<BiosTab>(() => initialSnap?.activeTab ?? 'Main');
+  const [submenu, setSubmenu] = useState<BiosSubmenuId>(
+    () => (initialSnap?.submenu as BiosSubmenuId | null) ?? null
+  );
+  const [selectedIndex, setSelectedIndex] = useState(() => initialSnap?.selectedIndex ?? 0);
   const [statusMsg, setStatusMsg] = useState('');
 
   // Dialogs inside BIOS Setup
   const [confirmDialog, setConfirmDialog] = useState<
     null | 'SAVE_EXIT' | 'DISCARD_EXIT' | 'LOAD_DEFAULTS' | 'DISCARD_ONLY' | 'SAVE_ONLY'
   >(null);
+  const [confirmChoice, setConfirmChoice] = useState<'OK' | 'CANCEL'>('OK');
   const [passwordModal, setPasswordModal] = useState<null | 'SUPERVISOR' | 'USER'>(null);
   const [passInput, setPassInput] = useState('');
   const [dateEditModal, setDateEditModal] = useState<null | 'DATE' | 'TIME'>(null);
   const [dateTimeInput, setDateTimeInput] = useState('');
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (confirmDialog) {
+      setConfirmChoice('OK');
+    }
+  }, [confirmDialog]);
+
+  useEffect(() => {
+    if (!passwordModal && !dateEditModal) return;
+    const onModalKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPasswordModal(null);
+        setDateEditModal(null);
+      }
+    };
+    window.addEventListener('keydown', onModalKeyDown);
+    return () => window.removeEventListener('keydown', onModalKeyDown);
+  }, [dateEditModal, passwordModal]);
 
   // Supervisor password lock on BIOS entry
   const [setupPassInput, setSetupPassInput] = useState('');
@@ -202,7 +235,7 @@ export function BiosSetupScreen() {
         {
           id: 'sata-dev-cap',
           label: 'Size',
-          value: ssdConnected ? '256 GB (238.5 GB Usable)' : '0 MB',
+          value: ssdConnected ? '256 GB (238.4 GB Usable)' : '0 MB',
           help: 'Formatted binary capacity vs marketed 256 GB capacity.',
           readonly: true,
         },
@@ -581,13 +614,55 @@ export function BiosSetupScreen() {
     }
 
     if (submenu === 'BOOT_HDD') {
+      const swapSsdAndUsb = () => {
+        setDraft((prev) => {
+          const order = [...prev.bootOrder];
+          const ssdIdx = order.indexOf('SSD');
+          const usbIdx = order.indexOf('USB');
+          if (ssdIdx !== -1 && usbIdx !== -1) {
+            const tmp = order[ssdIdx];
+            order[ssdIdx] = order[usbIdx];
+            order[usbIdx] = tmp;
+          }
+          return { ...prev, bootOrder: order };
+        });
+      };
+
+      const ssdLabel = ssdConnected && ssd ? `[SATA:${ssd.model}]` : '[Not Detected]';
+      const usbLabel = usbConnected && usb ? `[USB:${usb.model}]` : '[Not Connected]';
+      const usbFirst =
+        usbConnected &&
+        draft.bootOrder.indexOf('USB') !== -1 &&
+        draft.bootOrder.indexOf('USB') < draft.bootOrder.indexOf('SSD');
+
+      if (!usbConnected || !usb) {
+        return [
+          {
+            id: 'hdd-1st',
+            label: '1st Drive',
+            value: ssdLabel,
+            help: 'Single installed internal drive on SATA Port 1.',
+            readonly: true,
+          },
+        ];
+      }
+
       return [
         {
           id: 'hdd-1st',
           label: '1st Drive',
-          value: ssdConnected && ssd ? `[${ssd.model}]` : '[Not Detected]',
-          help: 'Single installed internal drive on SATA Port 1.',
-          readonly: true,
+          value: usbFirst ? usbLabel : ssdLabel,
+          help: 'Specifies the boot sequence from the available drives. Press Enter or +/- to swap.',
+          onActivate: swapSsdAndUsb,
+          onStep: swapSsdAndUsb,
+        },
+        {
+          id: 'hdd-2nd',
+          label: '2nd Drive',
+          value: usbFirst ? ssdLabel : usbLabel,
+          help: 'Secondary storage drive in boot priority.',
+          onActivate: swapSsdAndUsb,
+          onStep: swapSsdAndUsb,
         },
       ];
     }
@@ -682,8 +757,42 @@ export function BiosSetupScreen() {
       ];
     }
 
-    if (submenu === 'SEC_SETTINGS') {
+    if (submenu === 'BOOT_SECURITY') {
+      const togglePassCheck = () =>
+        setDraft((p) => ({
+          ...p,
+          passwordCheck: p.passwordCheck === 'Setup' ? 'Always' : 'Setup',
+        }));
+
       return [
+        {
+          id: 'sec-sup',
+          label: 'Supervisor Password',
+          value: draft.supervisorPassword ? 'Installed' : 'Not Installed',
+          help: 'Press Enter to install, change, or clear Supervisor Password.',
+          onActivate: () => {
+            setPassInput('');
+            setPasswordModal('SUPERVISOR');
+          },
+        },
+        {
+          id: 'sec-usr',
+          label: 'User Password',
+          value: draft.userPassword ? 'Installed' : 'Not Installed',
+          help: 'Press Enter to install, change, or clear User Password.',
+          onActivate: () => {
+            setPassInput('');
+            setPasswordModal('USER');
+          },
+        },
+        {
+          id: 'sec-chk',
+          label: 'Password Check',
+          value: `[${draft.passwordCheck}]`,
+          help: 'Setup: require password only when entering BIOS Setup. Always: require password on every boot.',
+          onActivate: togglePassCheck,
+          onStep: togglePassCheck,
+        },
         {
           id: 'sec-virus',
           label: 'Boot Sector Virus Protection',
@@ -701,6 +810,73 @@ export function BiosSetupScreen() {
             setDraft((p) => ({ ...p, supervisorPassword: '', userPassword: '' }));
             setStatusMsg('All passwords cleared.');
           },
+        },
+      ];
+    }
+
+    if (submenu === 'TOOLS_EZFLASH') {
+      return [
+        {
+          id: 'ez-mb',
+          label: 'Motherboard Model',
+          value: hardware.motherboard,
+          help: 'Target system board for BIOS firmware image verification.',
+          readonly: true,
+        },
+        {
+          id: 'ez-rom',
+          label: 'Current BIOS Version',
+          value: hardware.biosVersion,
+          help: 'Installed American Megatrends ROM firmware version.',
+          readonly: true,
+        },
+        {
+          id: 'ez-date',
+          label: 'BIOS Build Date',
+          value: '11/04/2007',
+          help: 'AMIBIOS core build date.',
+          readonly: true,
+        },
+        {
+          id: 'ez-status',
+          label: 'Flash Status',
+          value: '[Ready]',
+          help: 'Firmware EEPROM write protection is unlocked for flash updates.',
+          readonly: true,
+        },
+      ];
+    }
+
+    if (submenu === 'TOOLS_SMART') {
+      return [
+        {
+          id: 'smart-model',
+          label: 'Primary Storage Drive',
+          value: ssdConnected && ssd ? ssd.model : '[Not Detected]',
+          help: 'Single installed SATA III storage drive.',
+          readonly: true,
+        },
+        {
+          id: 'smart-health',
+          label: 'Drive Health Status',
+          value: ssdConnected ? '[PASSED]' : '[N/A]',
+          help: 'Self-Monitoring, Analysis, and Reporting Technology overall status.',
+          readonly: true,
+        },
+        {
+          id: 'smart-iface',
+          label: 'Interface Speed',
+          value: ssdConnected ? 'SATA III 6.0Gb/s' : 'N/A',
+          help: 'Negotiated SATA PHY link speed.',
+          readonly: true,
+        },
+        {
+          id: 'smart-toggle',
+          label: 'S.M.A.R.T. Monitoring',
+          value: `[${draft.smartMonitoring ? 'Enabled' : 'Disabled'}]`,
+          help: 'Enable or disable S.M.A.R.T. telemetry checking during POST.',
+          onActivate: toggle('smartMonitoring'),
+          onStep: toggle('smartMonitoring'),
         },
       ];
     }
@@ -959,6 +1135,13 @@ export function BiosSetupScreen() {
           onActivate: () => openSubmenu('BOOT_SETTINGS'),
         },
         {
+          id: 'boot-sec-sub',
+          label: '► Security',
+          help: 'Configure Supervisor Password, User Password, and boot sector protection.',
+          isSubmenu: true,
+          onActivate: () => openSubmenu('BOOT_SECURITY'),
+        },
+        {
           id: 'boot-opt-1',
           label: 'Boot Option #1',
           value: `[${getBootCategoryLabel(draft.bootOrder[0], disks, hardware, draft)}]`,
@@ -1009,48 +1192,40 @@ export function BiosSetupScreen() {
       ];
     }
 
-    if (activeTab === 'Security') {
-      const togglePassCheck = () =>
-        setDraft((p) => ({
-          ...p,
-          passwordCheck: p.passwordCheck === 'Setup' ? 'Always' : 'Setup',
-        }));
-
+    if (activeTab === 'Tools') {
       return [
         {
-          id: 'sec-sup',
-          label: 'Supervisor Password',
-          value: draft.supervisorPassword ? 'Installed' : 'Not Installed',
-          help: 'Press Enter to install, change, or clear Supervisor Password.',
-          onActivate: () => {
-            setPassInput('');
-            setPasswordModal('SUPERVISOR');
-          },
-        },
-        {
-          id: 'sec-usr',
-          label: 'User Password',
-          value: draft.userPassword ? 'Installed' : 'Not Installed',
-          help: 'Press Enter to install, change, or clear User Password.',
-          onActivate: () => {
-            setPassInput('');
-            setPasswordModal('USER');
-          },
-        },
-        {
-          id: 'sec-chk',
-          label: 'Password Check',
-          value: `[${draft.passwordCheck}]`,
-          help: 'Setup: require password only when entering BIOS Setup. Always: require password on every boot.',
-          onActivate: togglePassCheck,
-          onStep: togglePassCheck,
-        },
-        {
-          id: 'sec-sub',
-          label: '► Security Settings',
-          help: 'Boot sector virus protection and password reset.',
+          id: 'tools-ezflash',
+          label: '► ASUS EZ Flash 2',
+          value: `[${hardware.biosVersion}]`,
+          help: 'Inspect BIOS firmware version, build date, and EEPROM flash status.',
           isSubmenu: true,
-          onActivate: () => openSubmenu('SEC_SETTINGS'),
+          onActivate: () => openSubmenu('TOOLS_EZFLASH'),
+        },
+        {
+          id: 'tools-smart',
+          label: '► Drive S.M.A.R.T. Status',
+          value: ssdConnected && ssd ? '[OK]' : '[N/A]',
+          help: 'Check MidasForce SSD 256 GB health telemetry and S.M.A.R.T. status.',
+          isSubmenu: true,
+          onActivate: () => openSubmenu('TOOLS_SMART'),
+        },
+        {
+          id: 'tools-save-profile',
+          label: 'Save CMOS to Profile 1',
+          value: '[Enter]',
+          help: 'Write current CMOS settings directly to Profile 1 without exiting BIOS.',
+          onActivate: () => {
+            saveBiosChanges(draft);
+            setStatusMsg('Saved to CMOS Profile 1.');
+          },
+        },
+        {
+          id: 'tools-load-defaults',
+          label: 'Load Setup Defaults',
+          value: '[Enter]',
+          help: 'Restore factory default configuration values (Shortcut: F9).',
+          onActivate: () => setConfirmDialog('LOAD_DEFAULTS'),
         },
       ];
     }
@@ -1096,6 +1271,7 @@ export function BiosSetupScreen() {
     draft,
     hardware,
     openSubmenu,
+    saveBiosChanges,
     sensorTick,
     ssd,
     ssdConnected,
@@ -1112,8 +1288,10 @@ export function BiosSetupScreen() {
 
   const executeConfirmDialog = useCallback(() => {
     if (confirmDialog === 'SAVE_EXIT') {
+      clearBiosScreenSnapshot(pcId);
       saveBiosAndExit(draft);
     } else if (confirmDialog === 'DISCARD_EXIT') {
+      clearBiosScreenSnapshot(pcId);
       discardBiosAndExit();
     } else if (confirmDialog === 'LOAD_DEFAULTS') {
       setDraft(createDefaultBiosConfig());
@@ -1129,7 +1307,46 @@ export function BiosSetupScreen() {
       setStatusMsg('Changes Saved to CMOS.');
     }
     setConfirmDialog(null);
-  }, [committedBios, confirmDialog, discardBiosAndExit, draft, saveBiosAndExit, saveBiosChanges]);
+  }, [
+    committedBios,
+    confirmDialog,
+    discardBiosAndExit,
+    draft,
+    pcId,
+    saveBiosAndExit,
+    saveBiosChanges,
+  ]);
+
+  // Publish live BIOS view state so the 3D lab monitor texture matches Focus/Monitor view 1:1 when stepping out
+  useEffect(() => {
+    const activeItem = rows[selectedIndex] ?? rows[0];
+    const sectionTitle = submenu
+      ? `${activeTab} > ${SUBMENU_TITLES[submenu]}`
+      : activeTab === 'Main'
+        ? 'System Overview'
+        : `${activeTab} Settings`;
+    const shortcutActionLine = activeItem?.isSubmenu
+      ? 'Enter  Go to Sub Screen'
+      : activeItem?.onStep
+        ? '+-     Change Option'
+        : 'Enter  Select';
+
+    setBiosScreenSnapshot(pcId, {
+      activeTab,
+      submenu,
+      sectionTitle,
+      selectedIndex,
+      rows: rows.map((r) => ({
+        label: r.label,
+        value: r.value,
+        readonly: r.readonly,
+      })),
+      helpTitle: activeItem?.label ?? '',
+      helpText: activeItem?.help ?? '',
+      shortcutActionLine,
+      statusMsg,
+    });
+  }, [activeTab, pcId, rows, selectedIndex, statusMsg, submenu]);
 
   // Primary keyboard navigation
   useEffect(() => {
@@ -1146,7 +1363,15 @@ export function BiosSetupScreen() {
       }
 
       if (confirmDialog) {
-        if (key === 'Enter' || key === 'y' || key === 'Y') {
+        if (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Tab') {
+          setConfirmChoice((c) => (c === 'OK' ? 'CANCEL' : 'OK'));
+        } else if (key === 'Enter' || key === ' ') {
+          if (confirmChoice === 'OK') {
+            executeConfirmDialog();
+          } else {
+            setConfirmDialog(null);
+          }
+        } else if (key === 'y' || key === 'Y') {
           executeConfirmDialog();
         } else if (key === 'Escape' || key === 'n' || key === 'N') {
           setConfirmDialog(null);
@@ -1196,6 +1421,7 @@ export function BiosSetupScreen() {
         'ArrowRight',
         'ArrowUp',
         'ArrowDown',
+        'Tab',
         'Enter',
         ' ',
         '+',
@@ -1232,6 +1458,7 @@ export function BiosSetupScreen() {
   }, [
     activeTab,
     confirmDialog,
+    confirmChoice,
     dateEditModal,
     executeConfirmDialog,
     hardware.connections.keyboardConnected,
@@ -1257,33 +1484,33 @@ export function BiosSetupScreen() {
               setSetupPassInput('');
             }
           }}
-          className="bg-[#c0c0c0] text-black border-2 border-white p-4 w-full max-w-sm space-y-3"
+          className="bg-[#c0c0c0] text-black border-2 border-white p-6 w-full max-w-lg space-y-4"
         >
-          <div className="bg-[#000080] text-white px-2 py-1 text-center text-xs font-bold">
+          <div className="bg-[#000080] text-white px-3 py-1.5 text-center text-[17px] font-bold">
             BIOS SETUP UTILITY — Password Required
           </div>
-          <label className="block space-y-1 text-xs">
+          <label className="block space-y-1.5 text-[16px]">
             <span>Enter Supervisor Password:</span>
             <input
               type="password"
               autoFocus
               value={setupPassInput}
               onChange={(e) => setSetupPassInput(e.target.value)}
-              className="w-full bg-white text-black border border-black px-2 py-1 focus:outline-none"
+              className="w-full bg-white text-black border border-black px-3 py-1.5 text-[16px] focus:outline-none"
             />
           </label>
-          {setupPassErr && <div className="text-[#aa0000] text-xs font-bold">{setupPassErr}</div>}
-          <div className="flex justify-end gap-2 text-xs">
+          {setupPassErr && <div className="text-[#aa0000] text-[16px] font-bold">{setupPassErr}</div>}
+          <div className="flex justify-end gap-3 text-[16px]">
             <button
               type="button"
               onClick={discardBiosAndExit}
-              className="border border-black px-3 py-1 bg-[#d4d4d4] cursor-pointer"
+              className="border border-black px-5 py-1.5 bg-[#d4d4d4] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="border border-black px-3 py-1 bg-[#000080] text-white font-bold cursor-pointer"
+              className="border border-black px-5 py-1.5 bg-[#000080] text-white font-bold cursor-pointer"
             >
               OK
             </button>
@@ -1297,22 +1524,22 @@ export function BiosSetupScreen() {
 
   return (
     <div
-      className="w-full h-full bios-screen flex flex-col text-[12px] relative overflow-hidden"
+      className="w-full h-full bios-screen flex flex-col text-[17.5px] relative overflow-hidden"
       data-testid="bios-setup-screen"
     >
       {/* Top Classic BIOS Header */}
-      <div className="bg-[#0000aa] text-white text-center py-1 font-bold tracking-wider border-b border-[#c0c0c0]">
+      <div className="bg-[#0000aa] text-white text-center py-1.5 text-[20px] font-bold tracking-[0.08em] border-b border-[#c0c0c0] shrink-0">
         BIOS SETUP UTILITY
       </div>
 
       {!hardware.connections.keyboardConnected && (
-        <div className="bg-[#aa0000] text-[#ffff55] text-center py-0.5 text-[11px] font-bold border-b border-black">
+        <div className="bg-[#aa0000] text-[#ffff55] text-center py-1 text-[15px] font-bold border-b border-black shrink-0">
           KEYBOARD DISCONNECTED — Reconnect Keyboard in Hardware Configuration
         </div>
       )}
 
       {/* Classic Navigation Bar */}
-      <div className="bg-[#000080] border-b border-[#000000] px-2 flex items-center gap-0 overflow-x-auto">
+      <div className="bg-[#000080] border-b border-[#000000] px-3 flex items-center gap-1 overflow-x-auto shrink-0 text-[17.5px]">
         {TABS.map((tab) => {
           const isActive = tab === activeTab;
           return (
@@ -1325,7 +1552,7 @@ export function BiosSetupScreen() {
                 setSelectedIndex(0);
               }}
               data-testid={`bios-tab-${tab.toLowerCase()}`}
-              className={`px-3.5 py-0.5 font-bold cursor-pointer ${
+              className={`px-5 py-1 font-bold cursor-pointer ${
                 isActive
                   ? 'bg-[#c0c0c0] text-[#0000aa]'
                   : 'text-[#c0c0c0] hover:text-white'
@@ -1336,17 +1563,17 @@ export function BiosSetupScreen() {
           );
         })}
         {statusMsg && (
-          <span className="ml-auto text-[#ffff55] text-[11px] pr-2">{statusMsg}</span>
+          <span className="ml-auto text-[#ffff55] text-[15px] pr-2">{statusMsg}</span>
         )}
       </div>
 
       {/* Main Content Area: Classic Gray Two-Column BIOS Panel */}
-      <div className="flex-1 min-h-0 bg-[#0000aa] p-1.5 flex">
-        <div className="flex-1 min-h-0 bg-[#c0c0c0] text-[#0000aa] border border-white outline outline-1 outline-black grid grid-cols-1 md:grid-cols-[1fr_240px]">
+      <div className="flex-1 min-h-0 bg-[#0000aa] p-2 pb-1.5 flex">
+        <div className="flex-1 min-h-0 bg-[#c0c0c0] text-[#0000aa] border border-white outline outline-1 outline-black grid grid-cols-1 md:grid-cols-[1fr_360px]">
           {/* Left Settings / Submenu Column */}
-          <div className="flex flex-col min-h-0 overflow-hidden p-2">
+          <div className="flex flex-col min-h-0 overflow-hidden p-3">
             {/* Submenu / Screen Title Bar */}
-            <div className="border-b border-[#000080] pb-1 mb-1.5 flex items-center justify-between text-[11.5px] font-bold text-[#000000]">
+            <div className="border-b-2 border-[#000080] pb-1.5 mb-2 flex items-center justify-between text-[17.5px] font-bold text-[#000000]">
               <span>
                 {submenu
                   ? `${activeTab} > ${SUBMENU_TITLES[submenu]}`
@@ -1369,7 +1596,7 @@ export function BiosSetupScreen() {
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-0.5 pr-1">
+            <div className="flex-1 overflow-y-auto space-y-1 pr-1">
               {rows.map((item, idx) => {
                 const isSelected = idx === selectedIndex;
                 return (
@@ -1383,7 +1610,7 @@ export function BiosSetupScreen() {
                       }
                     }}
                     data-testid={`bios-item-${item.id}`}
-                    className={`w-full text-left px-2 py-0.5 flex items-center justify-between gap-2 cursor-pointer leading-tight ${
+                    className={`w-full text-left px-3 py-1 flex items-center justify-between gap-4 cursor-pointer text-[17.5px] leading-snug ${
                       isSelected
                         ? 'bg-[#000080] text-white font-bold'
                         : item.readonly
@@ -1411,79 +1638,85 @@ export function BiosSetupScreen() {
             </div>
           </div>
 
-          {/* Right Context Help Pane */}
-          <div className="border-t md:border-t-0 md:border-l border-[#000080] p-2.5 flex flex-col justify-between text-[11.5px] text-[#000000] bg-[#c0c0c0]">
-            <div className="space-y-1.5">
-              <div className="font-bold text-[#000080] border-b border-[#808080] pb-0.5">
+          {/* Right Context Help & Keyboard Legend Pane (Authentic AMIBIOS Layout) */}
+          <div className="border-t md:border-t-0 md:border-l-2 border-[#0000aa] p-3.5 flex flex-col justify-between text-[16px] text-[#0000aa] bg-[#c0c0c0]">
+            <div className="space-y-2">
+              <div className="font-bold text-[17px] text-[#000080] border-b border-[#808080] pb-1">
                 {currentItem?.label}
               </div>
-              <p className="leading-snug">{currentItem?.help}</p>
+              <p className="leading-relaxed text-[15.5px] text-[#000080]">{currentItem?.help}</p>
             </div>
-            <div className="border-t border-[#808080] pt-1.5 text-[11px] space-y-0.5 text-[#222222]">
-              <div>BIOS: {hardware.biosVersion}</div>
-              <div>Mode: {draft.bootMode}</div>
-              <div>SATA: {draft.sataControllerEnabled ? draft.sataMode : 'Disabled'}</div>
-              <div>1st Boot: {draft.bootOrder[0]}</div>
+
+            <div className="border-t border-[#808080] pt-3 space-y-1 text-[15.5px] text-[#0000aa] font-mono">
+              <div className="whitespace-pre">{'←→     Select Screen'}</div>
+              <div className="whitespace-pre">{'↑↓     Select Item'}</div>
+              <div className="whitespace-pre">
+                {currentItem?.isSubmenu
+                  ? 'Enter  Go to Sub Screen'
+                  : currentItem?.onStep
+                    ? '+-     Change Option'
+                    : 'Enter  Select'}
+              </div>
+              <button
+                type="button"
+                onClick={() => setHelpModalOpen(true)}
+                data-testid="bios-f1-help"
+                className="block w-full text-left whitespace-pre hover:text-[#000000] hover:underline cursor-pointer"
+              >
+                {'F1     General Help'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDialog('LOAD_DEFAULTS')}
+                data-testid="bios-f9-defaults"
+                className="block w-full text-left whitespace-pre hover:text-[#000000] hover:underline cursor-pointer"
+              >
+                {'F9     Load Defaults'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDialog('SAVE_EXIT')}
+                data-testid="bios-f10-save"
+                className="block w-full text-left whitespace-pre hover:text-[#000000] hover:underline cursor-pointer"
+              >
+                {'F10    Save and Exit'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (submenu !== null) {
+                    setSubmenu(null);
+                    setSelectedIndex(0);
+                  } else {
+                    setConfirmDialog('DISCARD_EXIT');
+                  }
+                }}
+                data-testid="bios-esc-exit"
+                className="block w-full text-left whitespace-pre hover:text-[#000000] hover:underline cursor-pointer"
+              >
+                {'ESC    Exit'}
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Mandatory Classic BIOS Footer Legend */}
-      <div className="bg-[#0000aa] text-white border-t border-[#c0c0c0] px-3 py-1.5 text-[11px] grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-0.5 shrink-0">
-        <span>← → Select Screen</span>
-        <span>↑ ↓ Select Item</span>
-        <span>Enter Select</span>
-        <span>+/- Change Values</span>
-        <button
-          type="button"
-          onClick={() => setHelpModalOpen(true)}
-          data-testid="bios-f1-help"
-          className="text-left hover:text-[#ffff55] cursor-pointer"
-        >
-          F1 General Help
-        </button>
-        <button
-          type="button"
-          onClick={() => setConfirmDialog('LOAD_DEFAULTS')}
-          data-testid="bios-f9-defaults"
-          className="text-left hover:text-[#ffff55] cursor-pointer"
-        >
-          F9 Load Defaults
-        </button>
-        <button
-          type="button"
-          onClick={() => setConfirmDialog('SAVE_EXIT')}
-          data-testid="bios-f10-save"
-          className="text-left hover:text-[#ffff55] cursor-pointer"
-        >
-          F10 Save and Exit
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (submenu !== null) {
-              setSubmenu(null);
-              setSelectedIndex(0);
-            } else {
-              setConfirmDialog('DISCARD_EXIT');
-            }
-          }}
-          data-testid="bios-esc-exit"
-          className="text-left hover:text-[#ffff55] cursor-pointer"
-        >
-          ESC Exit
-        </button>
+      {/* Single Classic Blue AMI Copyright Footer Bar */}
+      <div
+        data-testid="bios-copyright-footer"
+        className="bg-[#0000aa] text-white border-t-2 border-[#c0c0c0] px-4 py-1.5 text-center text-[16px] font-bold tracking-wide shrink-0"
+      >
+        {hardware.biosVersion} (C)Copyright 1985-2007, {hardware.biosVendor}
       </div>
 
       {/* F1 General Help Dialog */}
       {helpModalOpen && (
         <div className="absolute inset-0 bg-black/55 flex items-center justify-center p-4 z-20">
-          <div className="bg-[#c0c0c0] text-black border-2 border-white outline outline-1 outline-black p-4 w-full max-w-md space-y-3 text-xs">
-            <div className="bg-[#000080] text-white px-2 py-1 font-bold text-center">
+          <div className="bg-[#c0c0c0] text-black border-2 border-white outline outline-1 outline-black p-6 w-full max-w-xl space-y-4 text-[16px]">
+            <div className="bg-[#000080] text-white px-3 py-1.5 text-[17px] font-bold text-center">
               General Help (F1)
             </div>
-            <div className="grid grid-cols-[120px_1fr] gap-y-1">
+            <div className="grid grid-cols-[150px_1fr] gap-y-1.5">
               <span className="font-bold">← / →</span>
               <span>Select Screen</span>
               <span className="font-bold">↑ / ↓</span>
@@ -1503,7 +1736,7 @@ export function BiosSetupScreen() {
               <button
                 type="button"
                 onClick={() => setHelpModalOpen(false)}
-                className="bg-[#000080] text-white border border-black px-5 py-0.5 font-bold cursor-pointer"
+                className="bg-[#000080] text-white border border-black px-6 py-1 text-[16px] font-bold cursor-pointer"
               >
                 [ Ok ]
               </button>
@@ -1515,27 +1748,36 @@ export function BiosSetupScreen() {
       {/* Confirmation Dialogs (F10 / F9 / ESC / Save Changes) */}
       {confirmDialog && (
         <div className="absolute inset-0 bg-black/50 flex items-center justify-center p-4 z-20">
-          <div className="bg-[#000080] border-2 border-white text-white p-4 w-full max-w-md space-y-4">
-            <div className="text-center font-bold text-[#ffff55] text-xs">
+          <div className="bg-[#000080] border-2 border-white text-white p-6 w-full max-w-lg space-y-5">
+            <div className="text-center font-bold text-[#ffff55] text-[17px]">
               {confirmDialog === 'SAVE_EXIT' && 'Save configuration changes and exit now?'}
               {confirmDialog === 'DISCARD_EXIT' && 'Discard changes and exit setup?'}
               {confirmDialog === 'LOAD_DEFAULTS' && 'Load setup default values?'}
               {confirmDialog === 'DISCARD_ONLY' && 'Discard changes made in this session?'}
               {confirmDialog === 'SAVE_ONLY' && 'Save configuration changes to CMOS?'}
             </div>
-            <div className="flex justify-center gap-4 text-xs font-bold">
+            <div className="flex justify-center gap-5 text-[16px] font-bold">
               <button
                 type="button"
                 onClick={executeConfirmDialog}
                 data-testid="bios-confirm-yes"
-                className="bg-[#c0c0c0] text-black border border-black px-5 py-0.5 hover:bg-white cursor-pointer"
+                className={`border px-6 py-1 ${
+                  confirmChoice === 'OK'
+                    ? 'bg-white text-black border-[#ffff55] outline outline-2 outline-[#ffff55]'
+                    : 'bg-[#0000aa] text-white border-white'
+                }`}
               >
                 [ Ok ]
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmDialog(null)}
-                className="bg-[#0000aa] text-white border border-white px-5 py-0.5 hover:bg-[#000080] cursor-pointer"
+                data-testid="bios-confirm-cancel"
+                className={`border px-6 py-1 ${
+                  confirmChoice === 'CANCEL'
+                    ? 'bg-white text-black border-[#ffff55] outline outline-2 outline-[#ffff55]'
+                    : 'bg-[#0000aa] text-white border-white'
+                }`}
               >
                 [ Cancel ]
               </button>
@@ -1561,32 +1803,32 @@ export function BiosSetupScreen() {
               }
               setPasswordModal(null);
             }}
-            className="bg-[#c0c0c0] text-black border-2 border-white p-4 w-full max-w-sm space-y-3"
+            className="bg-[#c0c0c0] text-black border-2 border-white p-5 w-full max-w-md space-y-4"
           >
-            <div className="bg-[#000080] text-white px-2 py-1 font-bold text-center text-xs">
+            <div className="bg-[#000080] text-white px-3 py-1.5 font-bold text-center text-[16.5px]">
               {passwordModal === 'SUPERVISOR' ? 'Change Supervisor Password' : 'Change User Password'}
             </div>
-            <label className="block space-y-1 text-xs">
+            <label className="block space-y-1.5 text-[16px]">
               <span>Enter New Password (blank to clear):</span>
               <input
                 type="password"
                 autoFocus
                 value={passInput}
                 onChange={(e) => setPassInput(e.target.value)}
-                className="w-full bg-white text-black border border-black px-2 py-1 focus:outline-none"
+                className="w-full bg-white text-black border border-black px-3 py-1.5 text-[16px] focus:outline-none"
               />
             </label>
-            <div className="flex justify-end gap-2 text-xs font-bold">
+            <div className="flex justify-end gap-3 text-[16px] font-bold">
               <button
                 type="button"
                 onClick={() => setPasswordModal(null)}
-                className="border border-black px-3 py-0.5 bg-[#d4d4d4] cursor-pointer"
+                className="border border-black px-4 py-1 bg-[#d4d4d4] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="border border-black px-3 py-0.5 bg-[#000080] text-white cursor-pointer"
+                className="border border-black px-4 py-1 bg-[#000080] text-white cursor-pointer"
               >
                 Ok
               </button>
@@ -1610,9 +1852,9 @@ export function BiosSetupScreen() {
               }
               setDateEditModal(null);
             }}
-            className="bg-[#c0c0c0] text-black border-2 border-white p-4 w-full max-w-sm space-y-3"
+            className="bg-[#c0c0c0] text-black border-2 border-white p-5 w-full max-w-md space-y-4"
           >
-            <div className="bg-[#000080] text-white px-2 py-1 font-bold text-center text-xs">
+            <div className="bg-[#000080] text-white px-3 py-1.5 font-bold text-center text-[16.5px]">
               Edit System {dateEditModal === 'DATE' ? 'Date (YYYY-MM-DD)' : 'Time (HH:MM:SS)'}
             </div>
             <input
@@ -1620,19 +1862,19 @@ export function BiosSetupScreen() {
               autoFocus
               value={dateTimeInput}
               onChange={(e) => setDateTimeInput(e.target.value)}
-              className="w-full bg-white text-black border border-black px-2 py-1 text-xs focus:outline-none"
+              className="w-full bg-white text-black border border-black px-3 py-1.5 text-[16px] focus:outline-none"
             />
-            <div className="flex justify-end gap-2 text-xs font-bold">
+            <div className="flex justify-end gap-3 text-[16px] font-bold">
               <button
                 type="button"
                 onClick={() => setDateEditModal(null)}
-                className="border border-black px-3 py-0.5 bg-[#d4d4d4] cursor-pointer"
+                className="border border-black px-4 py-1 bg-[#d4d4d4] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="border border-black px-3 py-0.5 bg-[#000080] text-white cursor-pointer"
+                className="border border-black px-4 py-1 bg-[#000080] text-white cursor-pointer"
               >
                 Ok
               </button>

@@ -4,3 +4,24 @@ export type {
   SimulationStoreState,
   SimulationStoreActions,
 } from './useSimulationStore';
+export {
+  WORKSTATION_IDS,
+  getWorkstationStore,
+  getWorkstationStorageKey,
+  getWorkstationStateLabel,
+  resetAllWorkstationsFactory,
+  tickBackgroundWorkstations,
+} from './workstationRegistry';
+export type { WorkstationId } from './workstationRegistry';
+export { useLabStore, LAB_SETTINGS_STORAGE_KEY } from './useLabStore';
+export type {
+  LabStore,
+  LabStoreState,
+  LabStoreActions,
+  LabInteractionMode,
+  InteractablePart,
+  GraphicsQuality,
+  HoveredTarget,
+  LabSettings,
+} from './useLabStore';
+export { WorkstationProvider, useWorkstationId } from './WorkstationContext';

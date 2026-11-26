@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+@theme {
+  --font-bios: 'Consolas', 'Lucida Console', 'Courier New', monospace;
+  --font-win: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+
+  /* Award / Phoenix BIOS Classic Palette */
+  --color-bios-blue: #0000aa;
+  --color-bios-blue-dark: #000080;
+  --color-bios-panel: #aaaaaa;
+  --color-bios-light: #ffffff;
+  --color-bios-yellow: #ffff55;
+  --color-bios-cyan: #55ffff;
+  --color-bios-red: #aa0000;
+  --color-bios-black: #000000;
+
+  /* Windows 10 Authentic Palette */
+  --color-win-setup-bg: #1c105c;
+  --color-win-setup-bg-deep: #0b2459;
+  --color-win-oobe-bg: #005a9e;
+  --color-win-accent: #0078d7;
+  --color-win-accent-hover: #006cc1;
+  --color-win-accent-active: #005a9e;
+  --color-win-border: #adadad;
+  --color-win-btn: #e1e1e1;
+  --color-win-btn-hover: #e5f1fb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Authentic Classic AMI / Award BIOS text-mode styling */
+.bios-screen {
+  font-family: var(--font-bios);
+  background-color: #0000aa;
+  color: #ffffff;
+  image-rendering: pixelated;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+.post-screen {
+  font-family: var(--font-bios);
+  background-color: #000000;
+  color: #c8c8c8;
+  line-height: 1.35;
+}
+
+/* Authentic Windows 10 UI font & classic button */
+.win-ui {
+  font-family: var(--font-win);
+}
+
+.win-classic-btn {
+  background-color: #e1e1e1;
+  border: 1px solid #adadad;
+  color: #000000;
+  padding: 4px 18px;
+  font-size: 12px;
+  min-width: 76px;
+  min-height: 25px;
+  cursor: pointer;
+  transition: background-color 80ms linear, border-color 80ms linear;
+}
+
+.win-classic-btn:hover:not(:disabled) {
+  background-color: #e5f1fb;
+  border-color: #0078d7;
+}
+
+.win-classic-btn:active:not(:disabled) {
+  background-color: #cce4f7;
+  border-color: #005499;
+}
+
+.win-classic-btn:focus-visible {
+  outline: 1px solid #0078d7;
+  outline-offset: -2px;
+}
+
+.win-classic-btn:disabled {
+  background-color: #cccccc;
+  border-color: #bfbfbf;
+  color: #838383;
+  cursor: not-allowed;
+}
+
+.win-classic-btn-primary {
+  border: 2px solid #0078d7;
+}
+
+/* Authentic Windows 10 Circular Dot Spinner */
+@keyframes win10-orbit {
+  0% {
+    transform: rotate(225deg);
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  7% {
+    transform: rotate(345deg);
+    animation-timing-function: linear;
+  }
+  30% {
+    transform: rotate(455deg);
+    animation-timing-function: ease-in-out;
+  }
+  39% {
+    transform: rotate(690deg);
+    animation-timing-function: linear;
+  }
+  70% {
+    transform: rotate(815deg);
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  75% {
+    transform: rotate(945deg);
+    animation-timing-function: ease-out;
+  }
+  76% {
+    transform: rotate(945deg);
+    opacity: 0;
+  }
+  100% {
+    transform: rotate(945deg);
+    opacity: 0;
+  }
+}
+
+.win10-spinner {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+
+.win10-spinner-dot {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transform: rotate(225deg);
+  animation: win10-orbit 4.5s infinite;
+}
+
+.win10-spinner-dot::after {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffffff;
+  top: 0;
+  left: calc(50% - 2.5px);
+}
+
+.win10-spinner-dot:nth-child(2) {
+  animation-delay: 220ms;
+}
+.win10-spinner-dot:nth-child(3) {
+  animation-delay: 440ms;
+}
+.win10-spinner-dot:nth-child(4) {
+  animation-delay: 660ms;
+}
+.win10-spinner-dot:nth-child(5) {
+  animation-delay: 880ms;
+}
+
+/* Blinking DOS cursor */
+@keyframes dos-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.dos-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 14px;
+  background-color: #c8c8c8;
+  vertical-align: middle;
+  animation: dos-blink 0.9s steps(1) infinite;
+}
+
+/* Windows 10 Classic Setup progress bar shimmer */
+@keyframes win-progress-sheen {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+.win-progress-bar {
+  position: relative;
+  overflow: hidden;
+  background-color: #06b025;
+}
+
+.win-progress-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: win-progress-sheen 2s linear infinite;
+}
+
+/* Thin Windows scrollbar */
+.win-scroll::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+.win-scroll::-webkit-scrollbar-track {
+  background: #f0f0f0;
+}
+
+.win-scroll::-webkit-scrollbar-thumb {
+  background: #cdcdcd;
+  border: 2px solid #f0f0f0;
+}
+
+.win-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a6a6a6;
+}

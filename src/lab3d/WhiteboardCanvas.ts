@@ -24,6 +24,7 @@ export class WhiteboardSurface {
 
   public strokeCount = 0;
   public hasDefaultNotes = true;
+  private dirty = false;
 
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -42,12 +43,30 @@ export class WhiteboardSurface {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.wrapS = THREE.ClampToEdgeWrapping;
     this.texture.wrapT = THREE.ClampToEdgeWrapping;
+    this.texture.generateMipmaps = false;
+    this.texture.minFilter = THREE.LinearFilter;
+    this.texture.magFilter = THREE.LinearFilter;
     this.texture.needsUpdate = true;
 
     this.resetDefaultNotes();
   }
 
-  public resetDefaultNotes(): void {
+  public flushTexture(): void {
+    if (!this.dirty) return;
+    this.texture.needsUpdate = true;
+    this.dirty = false;
+  }
+
+  private commitTexture(uploadTexture: boolean): void {
+    if (uploadTexture) {
+      this.texture.needsUpdate = true;
+      this.dirty = false;
+    } else {
+      this.dirty = true;
+    }
+  }
+
+  public resetDefaultNotes(uploadTexture = true): void {
     this.hasDefaultNotes = true;
     this.strokeCount = 0;
 
@@ -82,10 +101,10 @@ export class WhiteboardSurface {
       ctx.fillText('• Legacy BIOS   -> MBR (System Reserved 500MB, Primary NTFS, Recovery)', 54, 338);
     }
 
-    this.texture.needsUpdate = true;
+    this.commitTexture(uploadTexture);
   }
 
-  public clearAll(): void {
+  public clearAll(uploadTexture = true): void {
     this.hasDefaultNotes = false;
     this.strokeCount = 0;
 
@@ -94,7 +113,7 @@ export class WhiteboardSurface {
       this.ctx.fillRect(0, 0, WHITEBOARD_WIDTH, WHITEBOARD_HEIGHT);
     }
 
-    this.texture.needsUpdate = true;
+    this.commitTexture(uploadTexture);
   }
 
   public drawStroke(
@@ -104,7 +123,8 @@ export class WhiteboardSurface {
     v1: number,
     tool: WhiteboardTool,
     color: string,
-    sizePx: number
+    sizePx: number,
+    uploadTexture = true
   ): void {
     this.strokeCount += 1;
     if (!this.ctx) return;
@@ -136,7 +156,79 @@ export class WhiteboardSurface {
     }
     ctx.restore();
 
-    this.texture.needsUpdate = true;
+    this.commitTexture(uploadTexture);
+  }
+
+  public drawPolyline(
+    points: number[],
+    tool: WhiteboardTool,
+    color: string,
+    sizePx: number,
+    uploadTexture = true
+  ): void {
+    const pairCount = Math.floor(points.length / 2);
+    if (pairCount <= 0) return;
+
+    this.strokeCount += 1;
+    if (!this.ctx) return;
+
+    const toX = (u: number) => Math.max(0, Math.min(1, u)) * WHITEBOARD_WIDTH;
+    const toY = (v: number) => (1 - Math.max(0, Math.min(1, v))) * WHITEBOARD_HEIGHT;
+
+    const ctx = this.ctx;
+    const strokeWidth = tool === 'ERASER' ? sizePx * 4.8 : sizePx;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = tool === 'ERASER' ? '#f8fafc' : color;
+    ctx.fillStyle = tool === 'ERASER' ? '#f8fafc' : color;
+    ctx.lineWidth = strokeWidth;
+
+    const x0 = toX(points[0]);
+    const y0 = toY(points[1]);
+    if (pairCount === 1) {
+      ctx.beginPath();
+      ctx.arc(x0, y0, strokeWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      this.commitTexture(uploadTexture);
+      return;
+    }
+
+    let maxSpan = 0;
+    for (let i = 1; i < pairCount; i += 1) {
+      const span = Math.hypot(toX(points[i * 2]) - x0, toY(points[i * 2 + 1]) - y0);
+      if (span > maxSpan) maxSpan = span;
+    }
+
+    if (maxSpan < 0.5) {
+      ctx.beginPath();
+      ctx.arc(x0, y0, strokeWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pairCount === 2) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(toX(points[2]), toY(points[3]));
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      for (let i = 1; i < pairCount - 1; i += 1) {
+        const cx = toX(points[i * 2]);
+        const cy = toY(points[i * 2 + 1]);
+        const nx = toX(points[(i + 1) * 2]);
+        const ny = toY(points[(i + 1) * 2 + 1]);
+        ctx.quadraticCurveTo(cx, cy, (cx + nx) * 0.5, (cy + ny) * 0.5);
+      }
+      const lastX = toX(points[(pairCount - 1) * 2]);
+      const lastY = toY(points[(pairCount - 1) * 2 + 1]);
+      ctx.lineTo(lastX, lastY);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    this.commitTexture(uploadTexture);
   }
 
   public dispose(): void {

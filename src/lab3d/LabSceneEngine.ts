@@ -162,7 +162,13 @@ export class LabSceneEngine {
   private isDraggingUsb = false;
   private isDrawingWhiteboard = false;
   private whiteboardDrawTool: 'MARKER' | 'ERASER' = 'MARKER';
+  private whiteboardDrawColor = '#111827';
+  private whiteboardDrawSizePx = 7;
   private lastWhiteboardUv: { u: number; v: number } | null = null;
+  private whiteboardRectCache: DOMRect | null = null;
+  private activeStrokePoints: number[] = [];
+  private realtimeStrokePoints: number[] = [];
+  private lastRealtimeStrokeFlushMs = 0;
   private lastSyncedWbKey = '';
 
   private rafId: number | null = null;
@@ -824,7 +830,103 @@ export class LabSceneEngine {
     this.savedRoomPose.pitch = this.pitch;
   }
 
+  private roundWhiteboardUv(v: number): number {
+    return Math.round(Math.max(0, Math.min(1, v)) * 10000) / 10000;
+  }
+
+  private flushRealtimeWhiteboardBatch(force = false): void {
+    const len = this.realtimeStrokePoints.length;
+    if (len < 2) return;
+    if (len === 2 && !force) return;
+    const now = performance.now();
+    if (!force && now - this.lastRealtimeStrokeFlushMs < 33) return;
+
+    const points =
+      len === 2
+        ? [
+            this.realtimeStrokePoints[0],
+            this.realtimeStrokePoints[1],
+            this.realtimeStrokePoints[0],
+            this.realtimeStrokePoints[1],
+          ]
+        : this.realtimeStrokePoints.slice();
+
+    multiplayerService.broadcastWhiteboard(
+      {
+        action: 'stroke',
+        stroke: {
+          u0: points[0],
+          v0: points[1],
+          u1: points[points.length - 2],
+          v1: points[points.length - 1],
+          tool: this.whiteboardDrawTool,
+          color: this.whiteboardDrawColor,
+          sizePx: this.whiteboardDrawSizePx,
+          points,
+        },
+      },
+      false,
+      true
+    );
+
+    this.lastRealtimeStrokeFlushMs = now;
+    this.realtimeStrokePoints = force
+      ? []
+      : [points[points.length - 2], points[points.length - 1]];
+  }
+
+  private flushPersistedWhiteboardStroke(keepTailAnchor = false): void {
+    const len = this.activeStrokePoints.length;
+    if (len < 2) return;
+
+    const points =
+      len === 2
+        ? [
+            this.activeStrokePoints[0],
+            this.activeStrokePoints[1],
+            this.activeStrokePoints[0],
+            this.activeStrokePoints[1],
+          ]
+        : this.activeStrokePoints.slice();
+
+    multiplayerService.broadcastWhiteboard(
+      {
+        action: 'stroke',
+        stroke: {
+          u0: points[0],
+          v0: points[1],
+          u1: points[points.length - 2],
+          v1: points[points.length - 1],
+          tool: this.whiteboardDrawTool,
+          color: this.whiteboardDrawColor,
+          sizePx: this.whiteboardDrawSizePx,
+          points,
+        },
+      },
+      true,
+      false
+    );
+
+    this.activeStrokePoints = keepTailAnchor
+      ? [points[points.length - 2], points[points.length - 1]]
+      : [];
+  }
+
+  private finishWhiteboardStroke(): void {
+    if (!this.isDrawingWhiteboard) return;
+    this.isDrawingWhiteboard = false;
+    this.lastWhiteboardUv = null;
+    this.flushRealtimeWhiteboardBatch(true);
+    this.realtimeStrokePoints = [];
+    this.flushPersistedWhiteboardStroke(false);
+    this.roomHandle?.whiteboard.flushTexture();
+  }
+
   public clearWhiteboard(broadcast = true): void {
+    this.isDrawingWhiteboard = false;
+    this.lastWhiteboardUv = null;
+    this.activeStrokePoints = [];
+    this.realtimeStrokePoints = [];
     this.roomHandle?.whiteboard.clearAll();
     if (broadcast) {
       multiplayerService.broadcastWhiteboard({ action: 'clear' });
@@ -832,6 +934,10 @@ export class LabSceneEngine {
   }
 
   public resetWhiteboardNotes(broadcast = true): void {
+    this.isDrawingWhiteboard = false;
+    this.lastWhiteboardUv = null;
+    this.activeStrokePoints = [];
+    this.realtimeStrokePoints = [];
     this.roomHandle?.whiteboard.resetDefaultNotes();
     if (broadcast) {
       multiplayerService.broadcastWhiteboard({ action: 'reset' });
@@ -847,7 +953,11 @@ export class LabSceneEngine {
       wb.resetDefaultNotes();
     } else if (payload.action === 'stroke' && payload.stroke) {
       const s = payload.stroke;
-      wb.drawStroke(s.u0, s.v0, s.u1, s.v1, s.tool, s.color, s.sizePx);
+      if (s.points && s.points.length >= 4) {
+        wb.drawPolyline(s.points, s.tool, s.color, s.sizePx, false);
+      } else {
+        wb.drawStroke(s.u0, s.v0, s.u1, s.v1, s.tool, s.color, s.sizePx, false);
+      }
     }
   }
 
@@ -856,18 +966,23 @@ export class LabSceneEngine {
     if (!wb) return;
     const strokes = Array.isArray(state.strokes) ? state.strokes : [];
     const last = strokes[strokes.length - 1];
-    const key = `${state.hasDefaultNotes ? 1 : 0}:${strokes.length}:${last ? `${last.u1}:${last.v1}` : ''}`;
+    const key = `${state.hasDefaultNotes ? 1 : 0}:${strokes.length}:${last ? `${last.u1}:${last.v1}:${last.points?.length ?? 0}` : ''}`;
     if (key === this.lastSyncedWbKey) return;
     this.lastSyncedWbKey = key;
 
     if (state.hasDefaultNotes) {
-      wb.resetDefaultNotes();
+      wb.resetDefaultNotes(false);
     } else {
-      wb.clearAll();
+      wb.clearAll(false);
     }
     for (const s of strokes) {
-      wb.drawStroke(s.u0, s.v0, s.u1, s.v1, s.tool, s.color, s.sizePx);
+      if (s.points && s.points.length >= 4) {
+        wb.drawPolyline(s.points, s.tool, s.color, s.sizePx, false);
+      } else {
+        wb.drawStroke(s.u0, s.v0, s.u1, s.v1, s.tool, s.color, s.sizePx, false);
+      }
     }
+    wb.flushTexture();
   }
 
   private beginTransitionToWhiteboard(): void {
@@ -876,6 +991,9 @@ export class LabSceneEngine {
     this.isFlatFocusActive = false;
     this.isDrawingWhiteboard = false;
     this.lastWhiteboardUv = null;
+    this.whiteboardRectCache = null;
+    this.activeStrokePoints = [];
+    this.realtimeStrokePoints = [];
     if (this.webglRenderer) {
       this.webglRenderer.domElement.style.visibility = 'visible';
       this.webglRenderer.domElement.style.opacity = '1';
@@ -921,8 +1039,8 @@ export class LabSceneEngine {
 
   private beginTransitionFromWhiteboard(): void {
     this.keys.clear();
-    this.isDrawingWhiteboard = false;
-    this.lastWhiteboardUv = null;
+    this.finishWhiteboardStroke();
+    this.whiteboardRectCache = null;
     this.container.style.cursor = '';
 
     const toEuler = new THREE.Euler(this.savedRoomPose.pitch, this.savedRoomPose.yaw, 0, 'YXZ');
@@ -1137,6 +1255,7 @@ export class LabSceneEngine {
   private onResize = () => {
     const w = this.container.clientWidth || 1280;
     const h = this.container.clientHeight || 720;
+    this.whiteboardRectCache = null;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.projectorCssCamera.aspect = w / h;
@@ -1198,6 +1317,7 @@ export class LabSceneEngine {
       (e.button === 0 || e.button === 2)
     ) {
       const rect = this.container.getBoundingClientRect();
+      this.whiteboardRectCache = rect;
       this.pointerNdc.set(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
         -((e.clientY - rect.top) / rect.height) * 2 + 1
@@ -1207,31 +1327,28 @@ export class LabSceneEngine {
       const hits = this.raycaster.intersectObject(this.roomHandle.whiteboardMesh, false);
       if (hits.length > 0 && hits[0].uv) {
         const uv = hits[0].uv;
+        const ru = this.roundWhiteboardUv(uv.x);
+        const rv = this.roundWhiteboardUv(uv.y);
         const tool = e.button === 2 ? 'ERASER' : lab.whiteboardTool;
+        const sizePx = WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize];
         this.isDrawingWhiteboard = true;
         this.whiteboardDrawTool = tool;
+        this.whiteboardDrawColor = lab.whiteboardColor;
+        this.whiteboardDrawSizePx = sizePx;
         this.lastWhiteboardUv = { u: uv.x, v: uv.y };
+        this.activeStrokePoints = [ru, rv];
+        this.realtimeStrokePoints = [ru, rv];
+        this.lastRealtimeStrokeFlushMs = performance.now();
         this.roomHandle.whiteboard.drawStroke(
           uv.x,
           uv.y,
           uv.x,
           uv.y,
           tool,
-          lab.whiteboardColor,
-          WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize]
+          this.whiteboardDrawColor,
+          sizePx,
+          true
         );
-        multiplayerService.broadcastWhiteboard({
-          action: 'stroke',
-          stroke: {
-            u0: uv.x,
-            v0: uv.y,
-            u1: uv.x,
-            v1: uv.y,
-            tool,
-            color: lab.whiteboardColor,
-            sizePx: WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize],
-          },
-        });
       }
       return;
     }
@@ -1293,7 +1410,8 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
 
     if (lab.interactionMode === 'WHITEBOARD' && this.roomHandle && this.webglRenderer) {
-      const rect = this.container.getBoundingClientRect();
+      const rect = this.whiteboardRectCache ?? this.container.getBoundingClientRect();
+      this.whiteboardRectCache = rect;
       this.pointerNdc.set(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
         -((e.clientY - rect.top) / rect.height) * 2 + 1
@@ -1309,32 +1427,29 @@ export class LabSceneEngine {
             : 'crosshair';
         if (this.isDrawingWhiteboard) {
           const prev = this.lastWhiteboardUv ?? { u: uv.x, v: uv.y };
-          const brushSizePx = WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize];
+          if (this.lastWhiteboardUv && Math.hypot(uv.x - prev.u, uv.y - prev.v) < 0.0018) {
+            return;
+          }
           this.roomHandle.whiteboard.drawStroke(
             prev.u,
             prev.v,
             uv.x,
             uv.y,
             this.whiteboardDrawTool,
-            lab.whiteboardColor,
-            brushSizePx
+            this.whiteboardDrawColor,
+            this.whiteboardDrawSizePx,
+            false
           );
-          multiplayerService.broadcastWhiteboard(
-            {
-              action: 'stroke',
-              stroke: {
-                u0: prev.u,
-                v0: prev.v,
-                u1: uv.x,
-                v1: uv.y,
-                tool: this.whiteboardDrawTool,
-                color: lab.whiteboardColor,
-                sizePx: brushSizePx,
-              },
-            },
-            true
-          );
+          const ru = this.roundWhiteboardUv(uv.x);
+          const rv = this.roundWhiteboardUv(uv.y);
+          this.activeStrokePoints.push(ru, rv);
+          this.realtimeStrokePoints.push(ru, rv);
           this.lastWhiteboardUv = { u: uv.x, v: uv.y };
+
+          this.flushRealtimeWhiteboardBatch(false);
+          if (this.activeStrokePoints.length >= 96) {
+            this.flushPersistedWhiteboardStroke(true);
+          }
         }
       } else {
         this.lastWhiteboardUv = null;
@@ -1398,10 +1513,7 @@ export class LabSceneEngine {
   };
 
   private onContainerPointerUp = (e: PointerEvent) => {
-    if (this.isDrawingWhiteboard) {
-      this.isDrawingWhiteboard = false;
-      this.lastWhiteboardUv = null;
-    }
+    this.finishWhiteboardStroke();
     if (!this.isDraggingUsb) return;
     this.isDraggingUsb = false;
     this.container.style.cursor = '';
@@ -1820,6 +1932,7 @@ export class LabSceneEngine {
       this.roomHandle?.updateRealtimeClock();
       this.syncWorkstations(nowMs);
       this.syncProjectorOverlay(nowMs);
+      this.roomHandle?.whiteboard.flushTexture();
       this.webglRenderer?.render(this.scene, this.camera);
       if (
         this.projectorCssRenderer &&

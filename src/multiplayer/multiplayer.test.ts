@@ -234,4 +234,44 @@ describe('Global Multiplayer Client & Store', () => {
     );
     expect(received).toEqual(['jNQXAC9IVRw@1700000050000', 'dQw4w9WgXcQ@1700000090000']);
   });
+
+  it('supports compact polyline whiteboard broadcasts separating live stream from DB persistence', () => {
+    // Offline/jsdom safe call with persist=false (30Hz live stream) and broadcastLive=false (pointerup DB batch)
+    expect(() => {
+      multiplayerService.broadcastWhiteboard(
+        {
+          action: 'stroke',
+          stroke: {
+            u0: 0.1,
+            v0: 0.2,
+            u1: 0.4,
+            v1: 0.6,
+            tool: 'MARKER',
+            color: '#1d4ed8',
+            sizePx: 7,
+            points: [0.1, 0.2, 0.25, 0.4, 0.4, 0.6],
+          },
+        },
+        false,
+        true
+      );
+      multiplayerService.broadcastWhiteboard(
+        {
+          action: 'stroke',
+          stroke: {
+            u0: 0.1,
+            v0: 0.2,
+            u1: 0.4,
+            v1: 0.6,
+            tool: 'MARKER',
+            color: '#1d4ed8',
+            sizePx: 7,
+            points: [0.1, 0.2, 0.25, 0.4, 0.4, 0.6],
+          },
+        },
+        true,
+        false
+      );
+    }).not.toThrow();
+  });
 });

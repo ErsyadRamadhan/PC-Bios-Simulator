@@ -485,9 +485,6 @@ class MultiplayerService {
         if (nextWorld.projector) {
           this.applyRemoteProjector(nextWorld.projector, true);
         }
-        if (nextWorld.whiteboard) {
-          this.handlers.onRemoteWhiteboardSync?.(nextWorld.whiteboard);
-        }
       }
     );
 
@@ -823,13 +820,17 @@ class MultiplayerService {
     }
   }
 
-  public broadcastWhiteboard(payload: WhiteboardBroadcastPayload, persist = true): void {
+  public broadcastWhiteboard(
+    payload: WhiteboardBroadcastPayload,
+    persist = true,
+    broadcastLive = true
+  ): void {
     const channel = this.channel;
     const client = getSupabaseClient();
     const store = useMultiplayerStore.getState();
     if (!store.sessionToken) return;
 
-    if (channel && store.connectionState === 'connected') {
+    if (broadcastLive && channel && store.connectionState === 'connected') {
       void channel.send({
         type: 'broadcast',
         event: 'whiteboard',

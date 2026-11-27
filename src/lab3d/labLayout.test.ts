@@ -151,14 +151,20 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(embedSeek).toContain('mute=0');
     expect(embedSeek).toContain('start=45');
 
+    expect(room.whiteboard.texture.generateMipmaps).toBe(false);
+    expect(room.whiteboard.texture.minFilter).toBe(THREE.LinearFilter);
     expect(room.whiteboard.hasDefaultNotes).toBe(true);
     expect(room.whiteboard.strokeCount).toBe(0);
 
     room.whiteboard.drawStroke(0.2, 0.4, 0.5, 0.6, 'MARKER', '#1d4ed8', 7);
     expect(room.whiteboard.strokeCount).toBe(1);
 
-    room.whiteboard.drawStroke(0.2, 0.4, 0.5, 0.6, 'ERASER', '#1d4ed8', 7);
+    room.whiteboard.drawPolyline([0.1, 0.2, 0.3, 0.4, 0.5, 0.6], 'MARKER', '#1d4ed8', 7, false);
     expect(room.whiteboard.strokeCount).toBe(2);
+    room.whiteboard.flushTexture();
+
+    room.whiteboard.drawStroke(0.2, 0.4, 0.5, 0.6, 'ERASER', '#1d4ed8', 7);
+    expect(room.whiteboard.strokeCount).toBe(3);
 
     room.whiteboard.clearAll();
     expect(room.whiteboard.hasDefaultNotes).toBe(false);

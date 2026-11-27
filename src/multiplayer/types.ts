@@ -66,6 +66,7 @@ export interface WhiteboardStrokePayload {
   tool: WhiteboardTool;
   color: string;
   sizePx: number;
+  points?: number[];
 }
 
 export interface SharedWhiteboardState {

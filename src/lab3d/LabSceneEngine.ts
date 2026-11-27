@@ -20,12 +20,16 @@ import { MonitorTextureManager } from './MonitorTextureManager';
 import { createSharedLabTextures } from './proceduralTextures';
 import { ProjectorBeamSampler } from './projectorBeamSampler';
 import { buildLabRoom } from './RoomBuilder';
+import { RemoteAvatarManager } from './RemoteAvatarManager';
 import { WHITEBOARD_BRUSH_PX } from './WhiteboardCanvas';
 import {
   buildAllWorkstations,
   createHeldSanDiskUsb,
   type InteractableUserData,
 } from './WorkstationBuilder';
+import { multiplayerService } from '../multiplayer/multiplayerService';
+import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
+import type { SharedWhiteboardState, WhiteboardBroadcastPayload } from '../multiplayer/types';
 
 const CSS3D_SCREEN_SCALE = 0.0004; // 1280px * 0.0004 = 0.512m, 720px * 0.0004 = 0.288m
 const ROAMING_FOV = 58;
@@ -71,6 +75,17 @@ function pickActiveHit(
     return a.hit.distance - b.hit.distance;
   });
   return candidates[0];
+}
+
+function getRemoteWorkstationOccupant(pcId: WorkstationId): string | null {
+  const { playerId, players } = useMultiplayerStore.getState();
+  const occupant = players.find(
+    (p) =>
+      p.seated_pc_id === pcId &&
+      p.player_id !== playerId &&
+      p.connection_status === 'online'
+  );
+  return occupant ? occupant.username : null;
 }
 
 function buildActionHint(
@@ -127,12 +142,14 @@ export class LabSceneEngine {
   private monitorTextures: MonitorTextureManager | null = null;
   private roomHandle: ReturnType<typeof buildLabRoom> | null = null;
   private workstations: ReturnType<typeof buildAllWorkstations> | null = null;
+  private remoteAvatars: RemoteAvatarManager | null = null;
   private heldUsbHandle: ReturnType<typeof createHeldSanDiskUsb> | null = null;
   private plugAnimUntilMs = 0;
   private isDraggingUsb = false;
   private isDrawingWhiteboard = false;
   private whiteboardDrawTool: 'MARKER' | 'ERASER' = 'MARKER';
   private lastWhiteboardUv: { u: number; v: number } | null = null;
+  private lastSyncedWbKey = '';
 
   private rafId: number | null = null;
   private disposed = false;
@@ -183,6 +200,7 @@ export class LabSceneEngine {
   private isFlatFocusActive = false;
 
   private unsubLabStore: (() => void) | null = null;
+  private unsubMultiplayerStore: (() => void) | null = null;
   private projectorBeamSampler = new ProjectorBeamSampler();
   private prevFocusedId: WorkstationId | null = null;
   private prevMode = useLabStore.getState().interactionMode;
@@ -280,6 +298,14 @@ export class LabSceneEngine {
       this.monitorTextures = new MonitorTextureManager();
       this.roomHandle = buildLabRoom(this.scene, this.textures);
       this.workstations = buildAllWorkstations(this.scene, this.textures, this.monitorTextures);
+      this.remoteAvatars = new RemoteAvatarManager(this.scene);
+
+      const syncAvatarsNow = () => {
+        const mp = useMultiplayerStore.getState();
+        this.remoteAvatars?.syncState(mp.playerId, mp.players, mp.remoteStates);
+      };
+      syncAvatarsNow();
+      this.unsubMultiplayerStore = useMultiplayerStore.subscribe(syncAvatarsNow);
 
       this.scene.add(this.camera);
       this.heldUsbHandle = createHeldSanDiskUsb();
@@ -703,12 +729,50 @@ export class LabSceneEngine {
     this.savedRoomPose.pitch = this.pitch;
   }
 
-  public clearWhiteboard(): void {
+  public clearWhiteboard(broadcast = true): void {
     this.roomHandle?.whiteboard.clearAll();
+    if (broadcast) {
+      multiplayerService.broadcastWhiteboard({ action: 'clear' });
+    }
   }
 
-  public resetWhiteboardNotes(): void {
+  public resetWhiteboardNotes(broadcast = true): void {
     this.roomHandle?.whiteboard.resetDefaultNotes();
+    if (broadcast) {
+      multiplayerService.broadcastWhiteboard({ action: 'reset' });
+    }
+  }
+
+  public applyRemoteWhiteboardAction(payload: WhiteboardBroadcastPayload): void {
+    const wb = this.roomHandle?.whiteboard;
+    if (!wb) return;
+    if (payload.action === 'clear') {
+      wb.clearAll();
+    } else if (payload.action === 'reset') {
+      wb.resetDefaultNotes();
+    } else if (payload.action === 'stroke' && payload.stroke) {
+      const s = payload.stroke;
+      wb.drawStroke(s.u0, s.v0, s.u1, s.v1, s.tool, s.color, s.sizePx);
+    }
+  }
+
+  public syncRemoteWhiteboard(state: SharedWhiteboardState): void {
+    const wb = this.roomHandle?.whiteboard;
+    if (!wb) return;
+    const strokes = Array.isArray(state.strokes) ? state.strokes : [];
+    const last = strokes[strokes.length - 1];
+    const key = `${state.hasDefaultNotes ? 1 : 0}:${strokes.length}:${last ? `${last.u1}:${last.v1}` : ''}`;
+    if (key === this.lastSyncedWbKey) return;
+    this.lastSyncedWbKey = key;
+
+    if (state.hasDefaultNotes) {
+      wb.resetDefaultNotes();
+    } else {
+      wb.clearAll();
+    }
+    for (const s of strokes) {
+      wb.drawStroke(s.u0, s.v0, s.u1, s.v1, s.tool, s.color, s.sizePx);
+    }
   }
 
   private beginTransitionToWhiteboard(): void {
@@ -1039,6 +1103,18 @@ export class LabSceneEngine {
           lab.whiteboardColor,
           WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize]
         );
+        multiplayerService.broadcastWhiteboard({
+          action: 'stroke',
+          stroke: {
+            u0: uv.x,
+            v0: uv.y,
+            u1: uv.x,
+            v1: uv.y,
+            tool,
+            color: lab.whiteboardColor,
+            sizePx: WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize],
+          },
+        });
       }
       return;
     }
@@ -1115,6 +1191,7 @@ export class LabSceneEngine {
             : 'crosshair';
         if (this.isDrawingWhiteboard) {
           const prev = this.lastWhiteboardUv ?? { u: uv.x, v: uv.y };
+          const brushSizePx = WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize];
           this.roomHandle.whiteboard.drawStroke(
             prev.u,
             prev.v,
@@ -1122,7 +1199,22 @@ export class LabSceneEngine {
             uv.y,
             this.whiteboardDrawTool,
             lab.whiteboardColor,
-            WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize]
+            brushSizePx
+          );
+          multiplayerService.broadcastWhiteboard(
+            {
+              action: 'stroke',
+              stroke: {
+                u0: prev.u,
+                v0: prev.v,
+                u1: uv.x,
+                v1: uv.y,
+                tool: this.whiteboardDrawTool,
+                color: lab.whiteboardColor,
+                sizePx: brushSizePx,
+              },
+            },
+            true
           );
           this.lastWhiteboardUv = { u: uv.x, v: uv.y };
         }
@@ -1240,6 +1332,11 @@ export class LabSceneEngine {
       return;
     }
     if (!pcId) return;
+    const occupant = getRemoteWorkstationOccupant(pcId);
+    if (occupant) {
+      soundEngine.playKeyPress();
+      return;
+    }
     const store = getWorkstationStore(pcId).getState();
 
     if (part === 'DESK_USB') {
@@ -1406,14 +1503,17 @@ export class LabSceneEngine {
       const hits = this.raycaster.intersectObjects(this.workstations.interactableMeshes, false);
       const picked = pickActiveHit(hits);
       if (picked) {
+        const occupant = getRemoteWorkstationOccupant(picked.data.pcId);
         useLabStore.getState().setHoveredTarget({
           pcId: picked.data.pcId,
           part: picked.data.part,
-          actionHint: buildActionHint(
-            picked.data.pcId,
-            picked.data.part,
-            useLabStore.getState().heldUsbPcId
-          ),
+          actionHint: occupant
+            ? `[Occupied by ${occupant}] ${picked.data.pcId} sedang digunakan`
+            : buildActionHint(
+                picked.data.pcId,
+                picked.data.part,
+                useLabStore.getState().heldUsbPcId
+              ),
         });
         return;
       }
@@ -1544,6 +1644,47 @@ export class LabSceneEngine {
       }
 
       this.updateHeldUsbPose(nowMs, lab.heldUsbPcId);
+      if (
+        lab.interactionMode === 'ROAMING' ||
+        lab.interactionMode === 'WORKSTATION' ||
+        lab.interactionMode === 'WHITEBOARD'
+      ) {
+        const isMoving =
+          lab.interactionMode === 'ROAMING' &&
+          (this.keys.has('KeyW') ||
+            this.keys.has('KeyA') ||
+            this.keys.has('KeyS') ||
+            this.keys.has('KeyD') ||
+            this.keys.has('ArrowUp') ||
+            this.keys.has('ArrowDown') ||
+            this.keys.has('ArrowLeft') ||
+            this.keys.has('ArrowRight'));
+        const isSprinting =
+          isMoving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+        const animation_state =
+          lab.interactionMode === 'WORKSTATION'
+            ? 'seated'
+            : lab.interactionMode === 'WHITEBOARD'
+            ? 'whiteboard'
+            : isSprinting
+            ? 'sprint'
+            : isMoving
+            ? 'walk'
+            : 'idle';
+
+        multiplayerService.broadcastPlayerState({
+          position: {
+            x: this.playerPos.x,
+            y: this.playerPos.y,
+            z: this.playerPos.z,
+          },
+          rotation: { yaw: this.yaw, pitch: this.pitch },
+          animation_state,
+          seated_pc_id:
+            lab.interactionMode === 'WORKSTATION' ? lab.focusedWorkstationId : null,
+        });
+      }
+      this.remoteAvatars?.update(dtSec);
       this.roomHandle?.updateRealtimeClock();
       this.syncWorkstations(nowMs);
       this.syncProjectorOverlay(nowMs);
@@ -1578,7 +1719,9 @@ export class LabSceneEngine {
     window.removeEventListener('pointerup', this.onContainerPointerUp);
     this.container.removeEventListener('scroll', this.resetScrollLock, true);
     this.unsubLabStore?.();
+    this.unsubMultiplayerStore?.();
 
+    this.remoteAvatars?.dispose();
     this.projectorBeamSampler.dispose();
     this.heldUsbHandle?.dispose();
     this.workstations?.dispose();

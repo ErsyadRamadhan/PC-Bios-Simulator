@@ -58,7 +58,7 @@ export class WhiteboardSurface {
 
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 26px Consolas, monospace';
-      ctx.fillText('PC HARDWARE & OS INSTALLATION LAB', 38, 50);
+      ctx.fillText('LAB-UNIKOM | PC HARDWARE & OS INSTALLATION', 38, 50);
 
       ctx.fillStyle = '#334155';
       ctx.fillRect(38, 64, 948, 2);

@@ -9,12 +9,16 @@ import { WhiteboardToolbar } from './components/lab/WhiteboardToolbar';
 import { WorkstationOperatorBar } from './components/lab/WorkstationOperatorBar';
 import { HardwareBenchPanel } from './components/shell/HardwareBenchPanel';
 import { LabSceneEngine } from './lab3d/LabSceneEngine';
+import { multiplayerService } from './multiplayer/multiplayerService';
+import { useMultiplayerStore } from './multiplayer/useMultiplayerStore';
 import {
   WorkstationProvider,
   getWorkstationStore,
   tickBackgroundWorkstations,
   useLabStore,
 } from './store';
+import { getBiosScreenSnapshot, setBiosScreenSnapshot } from './store/biosScreenSync';
+import { getDesktopScreenSnapshot, setDesktopScreenSnapshot } from './store/desktopScreenSync';
 
 export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -28,6 +32,13 @@ export function App() {
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const audioMuted = useLabStore((s) => s.audioMuted);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
+  const projectorPoweredOn = useLabStore((s) => s.projectorPoweredOn);
+  const projectorYoutubeUrl = useLabStore((s) => s.projectorYoutubeUrl);
+  const projectorVideoId = useLabStore((s) => s.projectorVideoId);
+  const projectorMuted = useLabStore((s) => s.projectorMuted);
+  const projectorBrightness = useLabStore((s) => s.projectorBrightness);
+
+  const isApplyingRemoteProjectorRef = useRef(false);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
   const pauseLab = useLabStore((s) => s.pauseLab);
@@ -88,6 +99,169 @@ export function App() {
     };
   }, [audioMuted, focusedWorkstationId, interactionMode]);
 
+  // Global real-time multiplayer handlers and tab close cleanup
+  useEffect(() => {
+    multiplayerService.setHandlers({
+      onRemoteProjector: (proj) => {
+        isApplyingRemoteProjectorRef.current = true;
+        useLabStore.setState({
+          projectorPoweredOn: proj.poweredOn,
+          projectorYoutubeUrl: proj.youtubeUrl,
+          projectorVideoId: proj.videoId,
+          projectorMuted: proj.muted,
+          projectorBrightness: proj.brightness,
+        });
+        queueMicrotask(() => {
+          isApplyingRemoteProjectorRef.current = false;
+        });
+      },
+      onRemoteWhiteboardBroadcast: (payload) => {
+        engineRef.current?.applyRemoteWhiteboardAction(payload);
+      },
+      onRemoteWhiteboardSync: (wbState) => {
+        engineRef.current?.syncRemoteWhiteboard(wbState);
+      },
+      onRemoteWorkstation: (payload) => {
+        const lab = useLabStore.getState();
+        if (lab.interactionMode === 'WORKSTATION' && lab.focusedWorkstationId === payload.pcId) {
+          return;
+        }
+        const wsStore = getWorkstationStore(payload.pcId);
+        wsStore.setState({
+          state: payload.state,
+          monitorPoweredOn: payload.monitorPoweredOn,
+          bios: payload.bios,
+          disks: payload.disks,
+          installer: payload.installer,
+          oobe: payload.oobe,
+          errorRecovery: payload.errorRecovery,
+        });
+        if (payload.biosScreen) {
+          setBiosScreenSnapshot(payload.pcId, payload.biosScreen);
+        }
+        if (payload.desktopScreen) {
+          setDesktopScreenSnapshot(payload.pcId, payload.desktopScreen);
+        }
+      },
+    });
+
+    const handleLeave = () => {
+      multiplayerService.disconnectOnUnload();
+    };
+    window.addEventListener('beforeunload', handleLeave);
+    window.addEventListener('pagehide', handleLeave);
+    return () => {
+      window.removeEventListener('beforeunload', handleLeave);
+      window.removeEventListener('pagehide', handleLeave);
+      void multiplayerService.disconnect(true);
+    };
+  }, []);
+
+  // Reconnect automatically if already past Start Screen with saved session username
+  useEffect(() => {
+    if (interactionMode === 'START') return;
+    const mp = useMultiplayerStore.getState();
+    if (!mp.configured || !mp.username || mp.connectionState === 'connected' || mp.connectionState === 'connecting') {
+      return;
+    }
+    void multiplayerService.connect(mp.username);
+  }, [interactionMode]);
+
+  // Authoritative workstation seat claim / release
+  useEffect(() => {
+    const mp = useMultiplayerStore.getState();
+    if (!mp.sessionToken) return;
+    let cancelled = false;
+    const targetPcId = interactionMode === 'WORKSTATION' ? focusedWorkstationId : null;
+    void multiplayerService.claimWorkstation(targetPcId).then((res) => {
+      if (!cancelled && !res.ok && res.error === 'SEAT_TAKEN' && targetPcId) {
+        useLabStore.getState().leaveWorkstation();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [focusedWorkstationId, interactionMode]);
+
+  // Synchronize projector state across the global world when changed locally
+  useEffect(() => {
+    if (isApplyingRemoteProjectorRef.current) return;
+    const mp = useMultiplayerStore.getState();
+    if (!mp.sessionToken) return;
+    multiplayerService.broadcastProjector({
+      poweredOn: projectorPoweredOn,
+      youtubeUrl: projectorYoutubeUrl,
+      videoId: projectorVideoId,
+      muted: projectorMuted,
+      brightness: projectorBrightness,
+    });
+  }, [
+    projectorBrightness,
+    projectorMuted,
+    projectorPoweredOn,
+    projectorVideoId,
+    projectorYoutubeUrl,
+  ]);
+
+  // Synchronize active workstation state with other connected players
+  useEffect(() => {
+    if (interactionMode !== 'WORKSTATION' || !focusedWorkstationId) return;
+    const pcId = focusedWorkstationId;
+    let prevBootState = '';
+
+    const pushState = (forcePersist = false) => {
+      const mp = useMultiplayerStore.getState();
+      if (!mp.sessionToken) return;
+
+      const s = getWorkstationStore(pcId).getState();
+      const stateChanged = s.state !== prevBootState;
+      prevBootState = s.state;
+
+      const biosSnap = getBiosScreenSnapshot(pcId);
+      const desktopSnap = getDesktopScreenSnapshot(pcId);
+
+      multiplayerService.broadcastWorkstationState(
+        {
+          pcId,
+          state: s.state,
+          monitorPoweredOn: s.monitorPoweredOn,
+          bios: s.bios,
+          disks: s.disks,
+          installer: s.installer,
+          oobe: s.oobe,
+          errorRecovery: s.errorRecovery,
+          biosScreen: biosSnap
+            ? {
+                activeTab: biosSnap.activeTab,
+                submenu: biosSnap.submenu,
+                sectionTitle: biosSnap.sectionTitle,
+                selectedIndex: biosSnap.selectedIndex,
+                rows: biosSnap.rows,
+                helpTitle: biosSnap.helpTitle,
+                helpText: biosSnap.helpText,
+                shortcutActionLine: biosSnap.shortcutActionLine,
+                statusMsg: biosSnap.statusMsg,
+              }
+            : null,
+          desktopScreen: desktopSnap
+            ? {
+                windows: desktopSnap.windows,
+                activeWindowId: desktopSnap.activeWindowId,
+                startMenuOpen: desktopSnap.startMenuOpen,
+                nightLight: desktopSnap.nightLight,
+                clockDisplay: desktopSnap.clockDisplay,
+              }
+            : null,
+        },
+        forcePersist || stateChanged
+      );
+    };
+
+    pushState(true);
+    const id = window.setInterval(() => pushState(false), 250);
+    return () => window.clearInterval(id);
+  }, [focusedWorkstationId, interactionMode]);
+
   // Global ESC / Shift+ESC / Tab navigation between 3D room, Pause Menu, Locator, and Workstation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -129,12 +303,14 @@ export function App() {
 
         if (allowBareEscapeLeave || e.shiftKey) {
           e.preventDefault();
-          if (useLabStore.getState().isFocusMode) {
-            exitFocusMode();
-          } else {
-            leaveWorkstation();
-          }
+          leaveWorkstation();
+          return;
         }
+
+        if (useLabStore.getState().isFocusMode) {
+          return;
+        }
+
         return;
       }
 
@@ -146,8 +322,8 @@ export function App() {
 
       if (interactionMode === 'ROAMING') {
         e.preventDefault();
-        pauseLab();
         engineRef.current?.exitPointerLock();
+        pauseLab();
       } else if (interactionMode === 'PAUSED') {
         e.preventDefault();
         startRoaming();
@@ -211,7 +387,7 @@ export function App() {
       {/* Ceiling / Wall Projector Control Modal (YouTube Link & Power) */}
       <ProjectorControlModal />
 
-      {/* Game HUD, Start Overlay, Crosshair, Settings & 4x4 Locator */}
+      {/* Game HUD, Start Entry, Crosshair, Settings & 4x4 Locator */}
       <LabHud onRequestPointerLock={() => engineRef.current?.requestPointerLock()} />
 
       {/* Per-Workstation Hardware & Physical Cables Drawer */}
@@ -224,5 +400,4 @@ export function App() {
     </div>
   );
 }
-
 export default App;

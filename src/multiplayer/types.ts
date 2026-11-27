@@ -1,0 +1,151 @@
+import type {
+  BiosConfig,
+  ErrorRecoveryState,
+  InstallerState,
+  OobeState,
+  SimulationState,
+  VirtualDisk,
+} from '../engine/types';
+import type { BiosScreenSnapshot } from '../store/biosScreenSync';
+import type { DesktopScreenSnapshot } from '../store/desktopScreenSync';
+import type { WhiteboardTool } from '../store/useLabStore';
+import type { WorkstationId } from '../store/workstationRegistry';
+
+export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard';
+
+export type ConnectionState =
+  | 'offline'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'error';
+
+export interface PlayerPosition {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface PlayerRotation {
+  yaw: number;
+  pitch: number;
+}
+
+export interface GlobalPlayerRecord {
+  player_id: string;
+  username: string;
+  avatar_color: string;
+  pos_x: number;
+  pos_y: number;
+  pos_z: number;
+  rot_yaw: number;
+  rot_pitch: number;
+  animation_state: AnimationState;
+  seated_pc_id: WorkstationId | null;
+  connection_status: 'online' | 'reconnecting' | 'offline';
+  joined_at: string;
+  last_seen: string;
+}
+
+export interface SharedProjectorState {
+  poweredOn: boolean;
+  youtubeUrl: string;
+  videoId: string | null;
+  muted: boolean;
+  brightness: number;
+}
+
+export interface WhiteboardStrokePayload {
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+  tool: WhiteboardTool;
+  color: string;
+  sizePx: number;
+}
+
+export interface SharedWhiteboardState {
+  hasDefaultNotes: boolean;
+  strokes: WhiteboardStrokePayload[];
+}
+
+export interface RemoteWorkstationStatePayload {
+  pcId: WorkstationId;
+  state: SimulationState;
+  monitorPoweredOn: boolean;
+  bios: BiosConfig;
+  disks: VirtualDisk[];
+  installer: InstallerState;
+  oobe: OobeState;
+  errorRecovery: ErrorRecoveryState | null;
+  biosScreen: Omit<BiosScreenSnapshot, 'rev'> | null;
+  desktopScreen: Omit<DesktopScreenSnapshot, 'rev'> | null;
+  updatedBy: string;
+  updatedAt: number;
+}
+
+export interface GlobalWorldStateRecord {
+  world_key: string;
+  projector: SharedProjectorState;
+  whiteboard: SharedWhiteboardState;
+  workstations: Partial<Record<WorkstationId, RemoteWorkstationStatePayload>>;
+  updated_at: string;
+}
+
+export interface GlobalWorldSnapshotRpcResult {
+  ok: boolean;
+  error?: string;
+  holder_id?: string;
+  players?: GlobalPlayerRecord[];
+  world?: GlobalWorldStateRecord;
+  session_token?: string;
+}
+
+export interface PlayerStateBroadcastPayload {
+  eventId: string;
+  player_id: string;
+  username: string;
+  avatar_color: string;
+  position: PlayerPosition;
+  rotation: PlayerRotation;
+  animation_state: AnimationState;
+  seated_pc_id: WorkstationId | null;
+  sent_at: number;
+}
+
+export interface PlayerJoinedBroadcastPayload {
+  eventId: string;
+  player_id: string;
+  username: string;
+  avatar_color: string;
+  position: PlayerPosition;
+  rotation: PlayerRotation;
+  animation_state: AnimationState;
+  sent_at: number;
+}
+
+export interface PlayerLeftBroadcastPayload {
+  eventId: string;
+  player_id: string;
+  sent_at: number;
+}
+
+export interface BroadcastEnvelope<T = unknown> {
+  eventId: string;
+  sender_id: string;
+  sent_at: number;
+  payload: T;
+}
+
+export interface WhiteboardBroadcastPayload {
+  action: 'stroke' | 'clear' | 'reset';
+  stroke?: WhiteboardStrokePayload;
+}
+
+export interface PresenceMeta {
+  player_id: string;
+  username: string;
+  avatar_color: string;
+  connected_at: string;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
   Grid2x2,
@@ -10,11 +10,14 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Usb,
+  Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
+import { multiplayerService } from '../../multiplayer/multiplayerService';
+import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
   WORKSTATION_IDS,
   getWorkstationStateLabel,
@@ -40,6 +43,15 @@ function WorkstationLocatorCell({ pcId }: { pcId: WorkstationId }) {
 
   const focusWorkstation = useLabStore((s) => s.focusWorkstation);
   const requestApproachWorkstation = useLabStore((s) => s.requestApproachWorkstation);
+  const myPlayerId = useMultiplayerStore((s) => s.playerId);
+  const occupant = useMultiplayerStore((s) =>
+    s.players.find(
+      (p) =>
+        p.seated_pc_id === pcId &&
+        p.player_id !== myPlayerId &&
+        p.connection_status === 'online'
+    )
+  );
 
   const label = getWorkstationStateLabel(simState, installer);
   const isOff = simState === 'OFF';
@@ -75,6 +87,11 @@ function WorkstationLocatorCell({ pcId }: { pcId: WorkstationId }) {
         <div className="text-[10.5px] text-[#939186] app-mono truncate">
           SSD 256 GB · {usbAttached ? 'USB In' : 'No USB'}
         </div>
+        {occupant && (
+          <div className="text-[10px] app-mono text-[#f07b3f] truncate">
+            In use by {occupant.username}
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-1.5 pt-0.5">
@@ -90,11 +107,12 @@ function WorkstationLocatorCell({ pcId }: { pcId: WorkstationId }) {
         <Button
           variant="primary"
           size="xs"
+          disabled={Boolean(occupant)}
           onClick={() => focusWorkstation(pcId)}
           data-testid={`quick-operate-${pcId}`}
           className="flex-1"
         >
-          Operate
+          {occupant ? 'Busy' : 'Operate'}
         </Button>
       </div>
     </div>
@@ -118,6 +136,10 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const moveSpeed = useLabStore((s) => s.moveSpeed);
   const graphicsQuality = useLabStore((s) => s.graphicsQuality);
   const audioVolume = useLabStore((s) => s.audioVolume);
+  const mpPlayerId = useMultiplayerStore((s) => s.playerId);
+  const mpUsername = useMultiplayerStore((s) => s.username);
+  const mpPlayers = useMultiplayerStore((s) => s.players);
+  const mpConn = useMultiplayerStore((s) => s.connectionState);
   const audioMuted = useLabStore((s) => s.audioMuted);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
@@ -129,6 +151,15 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
 
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState(mpUsername);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [onlineListOpen, setOnlineListOpen] = useState(false);
+
+  useEffect(() => {
+    if (mpUsername && !nameDraft) {
+      setNameDraft(mpUsername);
+    }
+  }, [mpUsername, nameDraft]);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -136,10 +167,32 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
     return () => window.clearTimeout(id);
   }, [toastMsg]);
 
-  const handleEnterOrResume = () => {
+  const handleEnterFromStart = (e?: FormEvent) => {
+    e?.preventDefault();
+    const clean = nameDraft.trim();
+    if (!clean) {
+      setNameError('Enter a username before playing.');
+      return;
+    }
+    setNameError(null);
+    void multiplayerService.connect(clean);
     startRoaming();
     onRequestPointerLock();
   };
+
+  const handleResume = () => {
+    startRoaming();
+    onRequestPointerLock();
+  };
+
+  const activeOnlinePlayers = mpPlayers.filter((p) => p.connection_status === 'online');
+  const onlineCount = activeOnlinePlayers.length > 0 ? activeOnlinePlayers.length : mpConn === 'connected' ? 1 : 0;
+  const connLedClass =
+    mpConn === 'connected'
+      ? 'bg-emerald-400'
+      : mpConn === 'connecting' || mpConn === 'reconnecting'
+      ? 'bg-amber-400'
+      : 'bg-[#6b685f]';
 
   return (
     <>
@@ -160,10 +213,66 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
         <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 app-ui">
           {/* Top Bar */}
           <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 rounded-[4px] bg-[#161614] border border-[#353530] px-3 h-8 text-[12px] text-[#b5b3a8] shadow-[var(--shadow-sm)]">
-              <span className="app-mono font-semibold text-[#f07b3f]">LAB-01</span>
-              <span className="text-[#484840]">/</span>
-              <span className="app-mono text-[11px] text-[#f2f1ec]">16 Workstations</span>
+            <div className="relative pointer-events-auto">
+              <div className="inline-flex items-center gap-2 rounded-[4px] bg-[#161614] border border-[#353530] px-3 h-8 text-[12px] text-[#b5b3a8] shadow-[var(--shadow-sm)]">
+                <span className="app-mono font-semibold text-[#f07b3f]">LAB-UNIKOM</span>
+                <span className="text-[#484840]">/</span>
+                <span className="app-mono text-[11px] text-[#f2f1ec]">16 Workstations</span>
+                <span className="text-[#484840]">|</span>
+                <button
+                  type="button"
+                  data-testid="online-players-badge"
+                  onClick={() => setOnlineListOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 app-mono text-[11px] text-[#f2f1ec] hover:text-[#f07b3f] focus:outline-none"
+                >
+                  <span className={`size-2 rounded-[1px] ${connLedClass}`} aria-hidden="true" />
+                  <Users className="w-3 h-3" aria-hidden="true" />
+                  <span>{onlineCount} Online</span>
+                </button>
+                {mpConn === 'reconnecting' && (
+                  <span className="app-mono text-[10px] text-amber-400">RECONNECTING</span>
+                )}
+              </div>
+
+              {onlineListOpen && (
+                <div
+                  data-testid="online-players-list"
+                  className="mt-1.5 w-60 rounded-[4px] bg-[#161614] border border-[#353530] p-2.5 shadow-[var(--shadow-md)] space-y-1.5"
+                >
+                  <div className="app-mono text-[10px] uppercase tracking-[0.08em] text-[#939186] border-b border-[#272723] pb-1">
+                    Global Online Technicians ({onlineCount})
+                  </div>
+                  {activeOnlinePlayers.length === 0 ? (
+                    <div className="app-mono text-[11px] text-[#b5b3a8]">
+                      {mpUsername ? `${mpUsername} (You)` : 'Local Offline Mode'}
+                    </div>
+                  ) : (
+                    <div className="max-h-40 overflow-y-auto space-y-1">
+                      {activeOnlinePlayers.map((p) => (
+                        <div
+                          key={p.player_id}
+                          data-testid={`online-player-${p.player_id}`}
+                          className="flex items-center justify-between gap-2 app-mono text-[11px] text-[#edece8]"
+                        >
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            <span
+                              className="size-2 rounded-[1px] shrink-0"
+                              style={{ backgroundColor: p.avatar_color }}
+                            />
+                            <span className="truncate">
+                              {p.username}
+                              {p.player_id === mpPlayerId ? ' (You)' : ''}
+                            </span>
+                          </span>
+                          <span className="text-[10px] text-[#939186] shrink-0">
+                            {p.seated_pc_id ?? p.animation_state}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="pointer-events-auto flex items-center gap-1 rounded-[4px] bg-[#161614] border border-[#353530] p-1 shadow-[var(--shadow-sm)]">
@@ -262,7 +371,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
           <div className="w-full max-w-[440px] rounded-[4px] bg-[#161614] border border-[#353530] border-t-2 border-t-[#b8400c] p-6 text-[#f2f1ec] shadow-[var(--shadow-lg)] modal-panel-enter space-y-5">
             <div className="space-y-2">
               <h1 className="text-[20px] font-semibold text-[#f2f1ec] tracking-[-0.015em] leading-snug text-balance">
-                PC BIOS &amp; Windows 10 Lab
+                LAB-UNIKOM
               </h1>
               <div className="app-mono text-[11px] text-[#b5b3a8]">
                 16 Workstations (PC-01 to PC-16) · MidasForce SSD 256 GB · SanDisk USB
@@ -300,27 +409,60 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={handleEnterOrResume}
-                data-testid="enter-lab-btn"
-                className="flex-1 min-w-[180px]"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                Enter Laboratory
-              </Button>
+            <form onSubmit={handleEnterFromStart} className="space-y-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="player-username-input"
+                  className="block app-mono text-[11px] uppercase tracking-[0.08em] text-[#b5b3a8]"
+                >
+                  Technician Name
+                </label>
+                <input
+                  id="player-username-input"
+                  data-testid="player-username-input"
+                  type="text"
+                  maxLength={24}
+                  value={nameDraft}
+                  onChange={(e) => {
+                    setNameDraft(e.target.value);
+                    if (nameError) setNameError(null);
+                  }}
+                  placeholder="Enter your name..."
+                  className="w-full rounded-[2px] border border-[#353530] bg-[#0e0e0d] px-3 py-2 app-mono text-[12.5px] text-[#f2f1ec] placeholder:text-[#6b685f] focus:border-[#f07b3f] focus:outline-none"
+                />
+                {nameError && (
+                  <div
+                    data-testid="username-error"
+                    className="app-mono text-[11px] text-[#f28b82]"
+                  >
+                    {nameError}
+                  </div>
+                )}
+              </div>
 
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={() => setLocatorOpen(true)}
-                data-testid="toggle-locator-btn"
-              >
-                Select Workstation
-              </Button>
-            </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  data-testid="enter-lab-btn"
+                  className="flex-1 min-w-[180px]"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                  Play / Enter Laboratory
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => setLocatorOpen(true)}
+                  data-testid="toggle-locator-btn"
+                >
+                  Select Workstation
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -343,7 +485,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
               <Button
                 variant="icon"
                 size="sm"
-                onClick={handleEnterOrResume}
+                onClick={handleResume}
                 aria-label="Resume"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
@@ -414,7 +556,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 <Button
                   variant="primary"
                   size="md"
-                  onClick={handleEnterOrResume}
+                  onClick={handleResume}
                   className="flex-1"
                 >
                   Resume Laboratory

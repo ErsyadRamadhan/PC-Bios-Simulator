@@ -1,0 +1,775 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import { getSupabaseClient, getSupabaseConfig } from './supabaseClient';
+import { useMultiplayerStore } from './useMultiplayerStore';
+import type {
+  AnimationState,
+  BroadcastEnvelope,
+  GlobalWorldSnapshotRpcResult,
+  GlobalWorldStateRecord,
+  PlayerJoinedBroadcastPayload,
+  PlayerLeftBroadcastPayload,
+  PlayerPosition,
+  PlayerRotation,
+  PlayerStateBroadcastPayload,
+  PresenceMeta,
+  RemoteWorkstationStatePayload,
+  SharedProjectorState,
+  SharedWhiteboardState,
+  WhiteboardBroadcastPayload,
+} from './types';
+import type { WorkstationId } from '../store/workstationRegistry';
+
+export const GLOBAL_CHANNEL_NAME = 'global-lab-world';
+
+export interface MultiplayerHandlers {
+  onRemoteProjector?: (state: SharedProjectorState) => void;
+  onRemoteWhiteboardBroadcast?: (payload: WhiteboardBroadcastPayload) => void;
+  onRemoteWhiteboardSync?: (state: SharedWhiteboardState) => void;
+  onRemoteWorkstation?: (payload: RemoteWorkstationStatePayload) => void;
+}
+
+function makeEventId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+class MultiplayerService {
+  private channel: RealtimeChannel | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private pruneTimer: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private snapshotDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private networkBound = false;
+  private reconnectAttempt = 0;
+  private isDisconnecting = false;
+  private handlers: MultiplayerHandlers = {};
+
+  private readonly seenEvents = new Set<string>();
+  private readonly seenEventQueue: string[] = [];
+  private readonly recentlyLeftAt = new Map<string, number>();
+  private lastStateBroadcastAt = 0;
+  private lastBroadcastKey = '';
+  private readonly workstationThrottleMap = new Map<WorkstationId, number>();
+
+  private latestPosition: PlayerPosition = { x: 0, y: 1.66, z: 5.9 };
+  private latestRotation: PlayerRotation = { yaw: 0, pitch: -0.06 };
+  private latestAnimation: AnimationState = 'idle';
+  private latestSeatedPcId: WorkstationId | null = null;
+
+  public setHandlers(handlers: MultiplayerHandlers): void {
+    this.handlers = handlers;
+  }
+
+  private recordEventId(eventId: string): boolean {
+    if (!eventId) return true;
+    if (this.seenEvents.has(eventId)) return false;
+    this.seenEvents.add(eventId);
+    this.seenEventQueue.push(eventId);
+    if (this.seenEventQueue.length > 600) {
+      const stale = this.seenEventQueue.splice(0, 120);
+      for (const id of stale) {
+        this.seenEvents.delete(id);
+      }
+    }
+    return true;
+  }
+
+  private clearTimers(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.pruneTimer) {
+      clearInterval(this.pruneTimer);
+      this.pruneTimer = null;
+    }
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.snapshotDebounceTimer) {
+      clearTimeout(this.snapshotDebounceTimer);
+      this.snapshotDebounceTimer = null;
+    }
+  }
+
+  private onBrowserOffline = (): void => {
+    const store = useMultiplayerStore.getState();
+    if (store.sessionToken && !this.isDisconnecting) {
+      store.setConnectionState('reconnecting');
+    }
+  };
+
+  private onBrowserOnline = (): void => {
+    const store = useMultiplayerStore.getState();
+    if (store.username && !this.isDisconnecting && store.connectionState !== 'connected') {
+      void this.connect(store.username);
+    }
+  };
+
+  private bindNetworkEvents(): void {
+    if (this.networkBound || typeof window === 'undefined') return;
+    window.addEventListener('offline', this.onBrowserOffline);
+    window.addEventListener('online', this.onBrowserOnline);
+    this.networkBound = true;
+  }
+
+  private unbindNetworkEvents(): void {
+    if (!this.networkBound || typeof window === 'undefined') return;
+    window.removeEventListener('offline', this.onBrowserOffline);
+    window.removeEventListener('online', this.onBrowserOnline);
+    this.networkBound = false;
+  }
+
+  private async teardownChannelOnly(): Promise<void> {
+    const client = getSupabaseClient();
+    const active = this.channel;
+    this.channel = null;
+    if (client && active) {
+      try {
+        await client.removeChannel(active);
+      } catch {
+        // Ignore teardown errors
+      }
+    }
+  }
+
+  public async disconnect(notifyServer = true): Promise<void> {
+    this.isDisconnecting = true;
+    this.clearTimers();
+    this.unbindNetworkEvents();
+
+    const store = useMultiplayerStore.getState();
+    if (notifyServer && store.sessionToken) {
+      if (this.channel && store.connectionState === 'connected') {
+        try {
+          await this.channel.send({
+            type: 'broadcast',
+            event: 'player_left',
+            payload: {
+              eventId: makeEventId('left'),
+              player_id: store.playerId,
+              sent_at: Date.now(),
+            } satisfies PlayerLeftBroadcastPayload,
+          });
+        } catch {
+          // Ignore broadcast error on leave
+        }
+      }
+
+      const client = getSupabaseClient();
+      if (client) {
+        try {
+          await client.rpc('global_player_leave', {
+            p_player_id: store.playerId,
+            p_session_token: store.sessionToken,
+          });
+        } catch {
+          // Best-effort leave
+        }
+      }
+    }
+
+    await this.teardownChannelOnly();
+    store.resetSessionState();
+    this.isDisconnecting = false;
+  }
+
+  /** Reliable unload disconnect surviving tab close via fetch keepalive. */
+  public disconnectOnUnload(): void {
+    const store = useMultiplayerStore.getState();
+    const cfg = getSupabaseConfig();
+    if (!cfg || !store.sessionToken) return;
+
+    if (this.channel && store.connectionState === 'connected') {
+      void this.channel.send({
+        type: 'broadcast',
+        event: 'player_left',
+        payload: {
+          eventId: makeEventId('left'),
+          player_id: store.playerId,
+          sent_at: Date.now(),
+        } satisfies PlayerLeftBroadcastPayload,
+      });
+    }
+
+    try {
+      void fetch(`${cfg.url}/rest/v1/rpc/global_player_leave`, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+        body: JSON.stringify({
+          p_player_id: store.playerId,
+          p_session_token: store.sessionToken,
+        }),
+      });
+    } catch {
+      // Best-effort unload request
+    }
+  }
+
+  private applyWorldHydration(world: GlobalWorldStateRecord | undefined | null): void {
+    if (!world) return;
+    const myId = useMultiplayerStore.getState().playerId;
+    if (world.projector) {
+      this.handlers.onRemoteProjector?.(world.projector);
+    }
+    if (world.whiteboard) {
+      this.handlers.onRemoteWhiteboardSync?.(world.whiteboard);
+    }
+    if (world.workstations) {
+      for (const ws of Object.values(world.workstations)) {
+        if (ws && ws.updatedBy !== myId) {
+          this.handlers.onRemoteWorkstation?.(ws);
+        }
+      }
+    }
+  }
+
+  private filterRecentlyLeft(snap: GlobalWorldSnapshotRpcResult): GlobalWorldSnapshotRpcResult {
+    if (!snap.ok || !snap.players) return snap;
+    const now = Date.now();
+    for (const [id, leftTs] of this.recentlyLeftAt.entries()) {
+      if (now - leftTs > 40000) {
+        this.recentlyLeftAt.delete(id);
+      }
+    }
+    const filtered = snap.players.filter((p) => {
+      const leftTs = this.recentlyLeftAt.get(p.player_id);
+      if (!leftTs) return true;
+      const lastSeenMs = Date.parse(p.last_seen || '');
+      if (Number.isFinite(lastSeenMs) && lastSeenMs > leftTs + 500) {
+        this.recentlyLeftAt.delete(p.player_id);
+        return true;
+      }
+      return false;
+    });
+    return { ...snap, players: filtered };
+  }
+
+  private async refreshSnapshot(): Promise<void> {
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { data, error } = await client.rpc('global_world_snapshot');
+    if (error || !data) return;
+    const res = this.filterRecentlyLeft(data as GlobalWorldSnapshotRpcResult);
+    if (res.ok) {
+      useMultiplayerStore.getState().applyWorldSnapshot(res);
+    }
+  }
+
+  private scheduleRefreshSnapshot(): void {
+    if (this.snapshotDebounceTimer) {
+      clearTimeout(this.snapshotDebounceTimer);
+    }
+    this.snapshotDebounceTimer = setTimeout(() => {
+      this.snapshotDebounceTimer = null;
+      void this.refreshSnapshot();
+    }, 80);
+  }
+
+  private scheduleReconnect(): void {
+    if (this.isDisconnecting || this.reconnectTimer) return;
+    const store = useMultiplayerStore.getState();
+    if (!store.username) return;
+
+    store.setConnectionState('reconnecting');
+    const delayMs = Math.min(15000, 1000 * Math.pow(2, this.reconnectAttempt));
+    this.reconnectAttempt = Math.min(this.reconnectAttempt + 1, 4);
+
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      const latest = useMultiplayerStore.getState();
+      if (!this.isDisconnecting && latest.username) {
+        void this.connect(latest.username);
+      }
+    }, delayMs);
+  }
+
+  private startIntervals(): void {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    if (this.pruneTimer) clearInterval(this.pruneTimer);
+
+    this.heartbeatTimer = setInterval(() => {
+      void this.sendHeartbeat();
+    }, 12000);
+
+    this.pruneTimer = setInterval(() => {
+      useMultiplayerStore.getState().pruneRemoteStates(15000);
+    }, 5000);
+  }
+
+  private async sendHeartbeat(): Promise<void> {
+    const client = getSupabaseClient();
+    const store = useMultiplayerStore.getState();
+    if (!client || !store.sessionToken) return;
+
+    try {
+      const { data, error } = await client.rpc('global_player_heartbeat', {
+        p_player_id: store.playerId,
+        p_session_token: store.sessionToken,
+        p_pos_x: Number(this.latestPosition.x.toFixed(3)),
+        p_pos_y: Number(this.latestPosition.y.toFixed(3)),
+        p_pos_z: Number(this.latestPosition.z.toFixed(3)),
+        p_rot_yaw: Number(this.latestRotation.yaw.toFixed(3)),
+        p_rot_pitch: Number(this.latestRotation.pitch.toFixed(3)),
+        p_animation_state: this.latestAnimation,
+        p_timeout_sec: 35,
+      });
+
+      if (error) {
+        this.scheduleReconnect();
+        return;
+      }
+
+      const res = data as GlobalWorldSnapshotRpcResult | null;
+      if (!res || !res.ok) {
+        if (res?.error === 'UNAUTHORIZED' && store.username) {
+          this.scheduleReconnect();
+        }
+        return;
+      }
+
+      store.setLastHeartbeatAt(Date.now());
+      store.applyWorldSnapshot(this.filterRecentlyLeft(res));
+    } catch {
+      this.scheduleReconnect();
+    }
+  }
+
+  private sendCurrentPlayerStateImmediate(): void {
+    const channel = this.channel;
+    const store = useMultiplayerStore.getState();
+    if (!channel || store.connectionState !== 'connected') return;
+
+    const payload: PlayerStateBroadcastPayload = {
+      eventId: makeEventId('state'),
+      player_id: store.playerId,
+      username: store.username,
+      avatar_color: store.avatarColor,
+      position: {
+        x: Number(this.latestPosition.x.toFixed(3)),
+        y: Number(this.latestPosition.y.toFixed(3)),
+        z: Number(this.latestPosition.z.toFixed(3)),
+      },
+      rotation: {
+        yaw: Number(this.latestRotation.yaw.toFixed(3)),
+        pitch: Number(this.latestRotation.pitch.toFixed(3)),
+      },
+      animation_state: this.latestAnimation,
+      seated_pc_id: this.latestSeatedPcId,
+      sent_at: Date.now(),
+    };
+
+    void channel.send({
+      type: 'broadcast',
+      event: 'player_state',
+      payload,
+    });
+  }
+
+  private async connectGlobalChannel(): Promise<void> {
+    const client = getSupabaseClient();
+    const store = useMultiplayerStore.getState();
+    if (!client) return;
+
+    await this.teardownChannelOnly();
+    this.clearTimers();
+    this.bindNetworkEvents();
+
+    const channel = client.channel(GLOBAL_CHANNEL_NAME, {
+      config: {
+        broadcast: { self: false, ack: false },
+        presence: { key: store.playerId },
+      },
+    });
+
+    channel.on('presence', { event: 'sync' }, () => {
+      const state = channel.presenceState<PresenceMeta>();
+      useMultiplayerStore.getState().setOnlinePlayerIds(Object.keys(state));
+    });
+
+    channel.on('presence', { event: 'join' }, ({ key }) => {
+      if (key) {
+        this.recentlyLeftAt.delete(key);
+        this.scheduleRefreshSnapshot();
+      }
+    });
+
+    channel.on('presence', { event: 'leave' }, ({ key }) => {
+      if (key && key !== useMultiplayerStore.getState().playerId) {
+        this.recentlyLeftAt.set(key, Date.now());
+        useMultiplayerStore.getState().removeRemotePlayer(key);
+        this.scheduleRefreshSnapshot();
+      }
+    });
+
+    channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'global_players' },
+      () => {
+        this.scheduleRefreshSnapshot();
+      }
+    );
+
+    channel.on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'global_world_state',
+        filter: 'world_key=eq.main',
+      },
+      (payload) => {
+        const nextWorld = payload.new as GlobalWorldStateRecord | undefined;
+        if (!nextWorld) return;
+        useMultiplayerStore.getState().setWorldState(nextWorld);
+        if (nextWorld.projector) {
+          this.handlers.onRemoteProjector?.(nextWorld.projector);
+        }
+        if (nextWorld.whiteboard) {
+          this.handlers.onRemoteWhiteboardSync?.(nextWorld.whiteboard);
+        }
+      }
+    );
+
+    channel.on('broadcast', { event: 'player_joined' }, ({ payload }) => {
+      const joined = payload as PlayerJoinedBroadcastPayload | undefined;
+      if (!joined || joined.player_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(joined.eventId)) return;
+      this.recentlyLeftAt.delete(joined.player_id);
+
+      useMultiplayerStore.getState().upsertRemoteState({
+        eventId: joined.eventId,
+        player_id: joined.player_id,
+        username: joined.username,
+        avatar_color: joined.avatar_color,
+        position: joined.position,
+        rotation: joined.rotation,
+        animation_state: joined.animation_state,
+        seated_pc_id: null,
+        sent_at: joined.sent_at,
+      });
+      this.scheduleRefreshSnapshot();
+      // Share our own current state so newcomers immediately sync stationary avatars
+      this.sendCurrentPlayerStateImmediate();
+    });
+
+    channel.on('broadcast', { event: 'player_state' }, ({ payload }) => {
+      const state = payload as PlayerStateBroadcastPayload | undefined;
+      if (!state || state.player_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(state.eventId)) return;
+      useMultiplayerStore.getState().upsertRemoteState(state);
+    });
+
+    channel.on('broadcast', { event: 'player_left' }, ({ payload }) => {
+      const left = payload as PlayerLeftBroadcastPayload | undefined;
+      if (!left || left.player_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(left.eventId)) return;
+      this.recentlyLeftAt.set(left.player_id, Date.now());
+      useMultiplayerStore.getState().removeRemotePlayer(left.player_id);
+      this.scheduleRefreshSnapshot();
+    });
+
+    channel.on('broadcast', { event: 'whiteboard' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<WhiteboardBroadcastPayload> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.handlers.onRemoteWhiteboardBroadcast?.(env.payload);
+    });
+
+    channel.on('broadcast', { event: 'projector' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<SharedProjectorState> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.handlers.onRemoteProjector?.(env.payload);
+    });
+
+    channel.on('broadcast', { event: 'workstation_state' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<RemoteWorkstationStatePayload> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.handlers.onRemoteWorkstation?.(env.payload);
+    });
+
+    this.channel = channel;
+
+    channel.subscribe(async (status) => {
+      if (this.channel !== channel) return;
+
+      if (status === 'SUBSCRIBED') {
+        this.reconnectAttempt = 0;
+        const current = useMultiplayerStore.getState();
+        current.setConnectionState('connected');
+        current.setLastHeartbeatAt(Date.now());
+        this.startIntervals();
+
+        try {
+          await channel.track({
+            player_id: current.playerId,
+            username: current.username,
+            avatar_color: current.avatarColor,
+            connected_at: new Date().toISOString(),
+          } satisfies PresenceMeta);
+
+          await channel.send({
+            type: 'broadcast',
+            event: 'player_joined',
+            payload: {
+              eventId: makeEventId('join'),
+              player_id: current.playerId,
+              username: current.username,
+              avatar_color: current.avatarColor,
+              position: this.latestPosition,
+              rotation: this.latestRotation,
+              animation_state: this.latestAnimation,
+              sent_at: Date.now(),
+            } satisfies PlayerJoinedBroadcastPayload,
+          });
+        } catch {
+          // Presence/initial broadcast non-fatal error
+        }
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        this.scheduleReconnect();
+      } else if (status === 'CLOSED' && !this.isDisconnecting) {
+        this.scheduleReconnect();
+      }
+    });
+  }
+
+  public async connect(
+    usernameInput: string,
+    spawnPose?: { position: PlayerPosition; rotation: PlayerRotation }
+  ): Promise<GlobalWorldSnapshotRpcResult> {
+    const store = useMultiplayerStore.getState();
+    const cleanName = store.setUsername(usernameInput);
+    if (!cleanName) {
+      return { ok: false, error: 'INVALID_USERNAME' };
+    }
+
+    if (spawnPose) {
+      this.latestPosition = { ...spawnPose.position };
+      this.latestRotation = { ...spawnPose.rotation };
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      store.setConnectionState('offline');
+      return { ok: false, error: 'SUPABASE_NOT_CONFIGURED' };
+    }
+
+    store.setConnectionState('connecting');
+    const { data, error } = await client.rpc('global_player_join', {
+      p_player_id: store.playerId,
+      p_username: cleanName,
+      p_avatar_color: store.avatarColor,
+      p_pos_x: Number(this.latestPosition.x.toFixed(3)),
+      p_pos_y: Number(this.latestPosition.y.toFixed(3)),
+      p_pos_z: Number(this.latestPosition.z.toFixed(3)),
+      p_rot_yaw: Number(this.latestRotation.yaw.toFixed(3)),
+      p_rot_pitch: Number(this.latestRotation.pitch.toFixed(3)),
+    });
+
+    if (error || !data) {
+      const msg = error?.message ?? 'CONNECT_FAILED';
+      store.setConnectionState('error', msg);
+      this.scheduleReconnect();
+      return { ok: false, error: msg };
+    }
+
+    const res = data as GlobalWorldSnapshotRpcResult;
+    if (!res.ok) {
+      store.setConnectionState('error', res.error ?? 'CONNECT_FAILED');
+      return res;
+    }
+
+    store.applyWorldSnapshot(this.filterRecentlyLeft(res));
+    this.applyWorldHydration(res.world);
+    await this.connectGlobalChannel();
+    return res;
+  }
+
+  public async claimWorkstation(pcId: WorkstationId | null): Promise<GlobalWorldSnapshotRpcResult> {
+    this.latestSeatedPcId = pcId;
+    const client = getSupabaseClient();
+    const store = useMultiplayerStore.getState();
+    if (!client || !store.sessionToken) {
+      return { ok: true };
+    }
+
+    if (pcId) {
+      const occupant = store.players.find(
+        (p) =>
+          p.seated_pc_id === pcId &&
+          p.player_id !== store.playerId &&
+          p.connection_status === 'online'
+      );
+      if (occupant) {
+        return { ok: false, error: 'SEAT_TAKEN', holder_id: occupant.player_id };
+      }
+    }
+
+    const { data, error } = await client.rpc('global_claim_workstation', {
+      p_player_id: store.playerId,
+      p_session_token: store.sessionToken,
+      p_pc_id: pcId,
+    });
+    if (error || !data) return { ok: false, error: error?.message ?? 'RPC_FAILED' };
+    const res = data as GlobalWorldSnapshotRpcResult;
+    if (res.ok) {
+      store.applyWorldSnapshot(this.filterRecentlyLeft(res));
+    } else {
+      store.setLastError(res.error ?? 'CLAIM_FAILED');
+    }
+    return res;
+  }
+
+  public broadcastPlayerState(input: {
+    position: PlayerPosition;
+    rotation: PlayerRotation;
+    animation_state: AnimationState;
+    seated_pc_id: WorkstationId | null;
+  }): void {
+    this.latestPosition = input.position;
+    this.latestRotation = input.rotation;
+    this.latestAnimation = input.animation_state;
+    this.latestSeatedPcId = input.seated_pc_id;
+
+    const channel = this.channel;
+    const store = useMultiplayerStore.getState();
+    if (!channel || store.connectionState !== 'connected') return;
+
+    const now = performance.now();
+    if (now - this.lastStateBroadcastAt < 60) return;
+
+    const key = `${input.position.x.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}`;
+    if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 1500) {
+      return;
+    }
+
+    this.lastBroadcastKey = key;
+    this.lastStateBroadcastAt = now;
+    this.sendCurrentPlayerStateImmediate();
+  }
+
+  public broadcastProjector(state: SharedProjectorState): void {
+    const channel = this.channel;
+    const client = getSupabaseClient();
+    const store = useMultiplayerStore.getState();
+    if (!store.sessionToken) return;
+
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'projector',
+        payload: {
+          eventId: makeEventId('proj'),
+          sender_id: store.playerId,
+          sent_at: Date.now(),
+          payload: state,
+        } satisfies BroadcastEnvelope<SharedProjectorState>,
+      });
+    }
+
+    if (client) {
+      void client.rpc('global_sync_world_state', {
+        p_player_id: store.playerId,
+        p_session_token: store.sessionToken,
+        p_patch_type: 'projector',
+        p_payload: state,
+      });
+    }
+  }
+
+  public broadcastWhiteboard(payload: WhiteboardBroadcastPayload, persist = true): void {
+    const channel = this.channel;
+    const client = getSupabaseClient();
+    const store = useMultiplayerStore.getState();
+    if (!store.sessionToken) return;
+
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'whiteboard',
+        payload: {
+          eventId: makeEventId('wb'),
+          sender_id: store.playerId,
+          sent_at: Date.now(),
+          payload,
+        } satisfies BroadcastEnvelope<WhiteboardBroadcastPayload>,
+      });
+    }
+
+    if (!persist || !client) return;
+    if (payload.action === 'clear') {
+      void client.rpc('global_sync_world_state', {
+        p_player_id: store.playerId,
+        p_session_token: store.sessionToken,
+        p_patch_type: 'whiteboard_clear',
+        p_payload: {},
+      });
+    } else if (payload.action === 'reset') {
+      void client.rpc('global_sync_world_state', {
+        p_player_id: store.playerId,
+        p_session_token: store.sessionToken,
+        p_patch_type: 'whiteboard_reset',
+        p_payload: {},
+      });
+    } else if (payload.action === 'stroke' && payload.stroke) {
+      void client.rpc('global_sync_world_state', {
+        p_player_id: store.playerId,
+        p_session_token: store.sessionToken,
+        p_patch_type: 'whiteboard_stroke',
+        p_payload: payload.stroke,
+      });
+    }
+  }
+
+  public broadcastWorkstationState(
+    payload: Omit<RemoteWorkstationStatePayload, 'updatedBy' | 'updatedAt'>,
+    forcePersist = false
+  ): void {
+    const channel = this.channel;
+    const client = getSupabaseClient();
+    const store = useMultiplayerStore.getState();
+    if (!store.sessionToken) return;
+
+    const now = performance.now();
+    const prev = this.workstationThrottleMap.get(payload.pcId) ?? 0;
+    if (!forcePersist && now - prev < 200) return;
+    this.workstationThrottleMap.set(payload.pcId, now);
+
+    const fullPayload: RemoteWorkstationStatePayload = {
+      ...payload,
+      updatedBy: store.playerId,
+      updatedAt: Date.now(),
+    };
+
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'workstation_state',
+        payload: {
+          eventId: makeEventId('ws'),
+          sender_id: store.playerId,
+          sent_at: Date.now(),
+          payload: fullPayload,
+        } satisfies BroadcastEnvelope<RemoteWorkstationStatePayload>,
+      });
+    }
+
+    if (forcePersist && client) {
+      void client.rpc('global_sync_world_state', {
+        p_player_id: store.playerId,
+        p_session_token: store.sessionToken,
+        p_patch_type: 'workstation',
+        p_payload: fullPayload,
+      });
+    }
+  }
+}
+
+export const multiplayerService = new MultiplayerService();

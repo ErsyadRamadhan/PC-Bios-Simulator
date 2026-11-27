@@ -7,6 +7,8 @@ import { useLabStore } from '../../store';
  * Uses GPU-light iframe attributes and postMessage controls so mute/brightness never reload the video.
  */
 export function ProjectorScreenSurface() {
+  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
+  const labNetworkOnline = useLabStore((s) => s.labNetworkOnline);
   const projectorPoweredOn = useLabStore((s) => s.projectorPoweredOn);
   const projectorVideoId = useLabStore((s) => s.projectorVideoId);
   const projectorMuted = useLabStore((s) => s.projectorMuted);
@@ -57,8 +59,31 @@ export function ProjectorScreenSurface() {
     };
   }, [projectorMuted, projectorPoweredOn, projectorVideoId, sendPlayerCommand]);
 
-  if (!projectorPoweredOn || !projectorVideoId) {
+  if (!mainPowerOn || !projectorPoweredOn || !projectorVideoId) {
     return null;
+  }
+
+  if (!labNetworkOnline) {
+    return (
+      <div
+        className="w-full h-full relative overflow-hidden pointer-events-none select-none bg-[#060d1b] text-white flex flex-col items-center justify-center p-8 text-center"
+        data-testid="projector-no-network-screen"
+      >
+        <div className="rounded border border-[#ef4444]/60 bg-[#7f1d1d]/30 px-4 py-1.5 font-mono text-xs uppercase tracking-widest text-[#fca5a5] mb-3">
+          NO NETWORK SIGNAL
+        </div>
+        <div className="text-xl font-bold tracking-wide text-white">
+          Jaringan Laboratorium Terputus
+        </div>
+        <p className="text-sm text-[#cbd5e1] mt-2 max-w-md">
+          Core Router pada Rack Server 42U (belakang kanan) sedang dimatikan. Nyalakan router
+          untuk melanjutkan pemutaran video YouTube.
+        </p>
+        <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[11px] font-mono text-[#fca5a5] tracking-wide">
+          HDMI 1 · OFFLINE
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -42,6 +42,24 @@ export const COL_X = [-4.45, -1.47, 1.47, 4.45] as const;
 export const AISLE_X = [-2.96, 0.0, 2.96] as const;
 export const ROW_Z = [-4.3, -1.6, 1.1, 3.8] as const;
 
+export const CEILING_LAMP_POSITIONS: readonly (readonly [number, number])[] = [
+  [-3.7, -5.5], // North-West corner
+  [3.7, -5.5], // North-East corner
+  [-3.7, 5.5], // South-West corner
+  [3.7, 5.5], // South-East corner
+] as const;
+
+export const GLASS_DOOR_BOUNDS = {
+  x: -3.75,
+  halfWidth: 0.59,
+  z: ROOM_DEPTH / 2,
+} as const;
+
+export const LECTURER_SEAT_POSE = {
+  pos: { x: 3.7, y: 1.24, z: -6.78 },
+  lookAt: { x: 0.4, y: 1.08, z: 1.2 },
+} as const;
+
 export const WORKSTATION_SLOTS: readonly WorkstationSlot[] = WORKSTATION_IDS.map((pcId, index) => {
   const row = Math.floor(index / 4);
   const col = index % 4;
@@ -120,6 +138,17 @@ export const LAB_COLLIDERS: readonly AabbCollider2D[] = [
   ]),
 ];
 
+export const LAB_COLLIDERS_DOOR_OPEN: readonly AabbCollider2D[] = [
+  ...LAB_COLLIDERS.filter((c) => c.id !== 'wall-south'),
+  // South wall split around Rear-Left Glass Doorway (x: -4.34 .. -3.16)
+  { id: 'wall-south-left', minX: -5.6, maxX: GLASS_DOOR_BOUNDS.x - GLASS_DOOR_BOUNDS.halfWidth, minZ: 7.22, maxZ: 7.7 },
+  { id: 'wall-south-right', minX: GLASS_DOOR_BOUNDS.x + GLASS_DOOR_BOUNDS.halfWidth, maxX: 5.6, minZ: 7.22, maxZ: 7.7 },
+  // Exterior hallway corridor bounds behind doorway
+  { id: 'corridor-west', minX: -5.6, maxX: -4.24, minZ: 7.35, maxZ: 10.2 },
+  { id: 'corridor-east', minX: -3.26, maxX: -2.0, minZ: 7.35, maxZ: 10.2 },
+  { id: 'corridor-back', minX: -5.6, maxX: -2.0, minZ: 8.55, maxZ: 10.2 },
+];
+
 function intersectsAny(
   x: number,
   z: number,
@@ -149,15 +178,18 @@ export function resolvePlayerMovement(
   targetX: number,
   targetZ: number,
   radius: number = PLAYER_RADIUS,
-  colliders: readonly AabbCollider2D[] = LAB_COLLIDERS
+  colliders: readonly AabbCollider2D[] = LAB_COLLIDERS,
+  glassDoorOpen = false
 ): { x: number; z: number } {
+  const activeColliders =
+    glassDoorOpen && colliders === LAB_COLLIDERS ? LAB_COLLIDERS_DOOR_OPEN : colliders;
   let nextX = currentX;
   let nextZ = currentZ;
 
-  if (!intersectsAny(targetX, nextZ, radius, colliders)) {
+  if (!intersectsAny(targetX, nextZ, radius, activeColliders)) {
     nextX = targetX;
   }
-  if (!intersectsAny(nextX, targetZ, radius, colliders)) {
+  if (!intersectsAny(nextX, targetZ, radius, activeColliders)) {
     nextZ = targetZ;
   }
 

@@ -58,6 +58,47 @@ export interface SharedProjectorState {
   updatedBy?: string;
 }
 
+export interface SharedRoomLightsState {
+  lightsOn: boolean;
+  updatedAt?: number;
+  updatedBy?: string;
+}
+
+export interface SharedRoomEnvironmentState {
+  mainPowerOn: boolean;
+  ceilingLightsOn: boolean;
+  acPoweredOn: boolean;
+  acTemperature: number;
+  acSwingOn: boolean;
+  glassDoorOpen: boolean;
+  glassDoorLocked: boolean;
+  serverRackDoorOpen: boolean;
+  labNetworkOnline: boolean;
+  cabinetDoorOpen: boolean;
+  cabinetItemsTaken: {
+    SPARE_USB: boolean;
+    SCREWDRIVER: boolean;
+    MARKER: boolean;
+    LAN_CABLE: boolean;
+  };
+  updatedAt?: number;
+  updatedBy?: string;
+}
+
+export interface SharedClassAnnouncement {
+  id: string;
+  text: string;
+  sender: string;
+  sentAt: number;
+}
+
+export interface SharedPartitionChallengeBroadcast {
+  id: string;
+  question: import('../engine/partitionChallenge').PartitionChallengeQuestion;
+  issuedBy: string;
+  issuedAt: number;
+}
+
 export interface WhiteboardStrokePayload {
   u0: number;
   v0: number;

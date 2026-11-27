@@ -1,7 +1,18 @@
 import * as THREE from 'three';
-import type { GraphicsQuality } from '../store/useLabStore';
-import { AISLE_X, ROOM_DEPTH, ROOM_HEIGHT, ROOM_WIDTH, ROW_Z, WORKSTATION_SLOTS } from './labLayout';
+import type { CabinetItemId, GraphicsQuality, InteractablePart } from '../store/useLabStore';
+import { createAcRemoteModel } from './AcRemoteModel';
+import {
+  AISLE_X,
+  CEILING_LAMP_POSITIONS,
+  GLASS_DOOR_BOUNDS,
+  ROOM_DEPTH,
+  ROOM_HEIGHT,
+  ROOM_WIDTH,
+  ROW_Z,
+  WORKSTATION_SLOTS,
+} from './labLayout';
 import type { SharedLabTextures } from './proceduralTextures';
+import { buildRealisticServerRack } from './ServerRackBuilder';
 import { WhiteboardSurface } from './WhiteboardCanvas';
 
 export interface ProjectorBeamState {
@@ -16,16 +27,196 @@ export interface ProjectorBeamState {
   timeSec: number;
 }
 
+export interface RoomAnimationState {
+  mainPowerOn: boolean;
+  ceilingLightsOn: boolean;
+  acPoweredOn: boolean;
+  acTemperature: number;
+  acSwingOn: boolean;
+  heldAcRemote?: boolean;
+  glassDoorOpen: boolean;
+  glassDoorLocked: boolean;
+  serverRackDoorOpen: boolean;
+  labNetworkOnline: boolean;
+  cabinetDoorOpen: boolean;
+  cabinetItemsTaken: Record<CabinetItemId, boolean>;
+}
+
 export interface LabRoomHandle {
   group: THREE.Group;
   whiteboard: WhiteboardSurface;
   whiteboardMesh: THREE.Mesh;
   projectorInteractables: THREE.Object3D[];
+  lightSwitchInteractables: THREE.Object3D[];
+  roomInteractables: THREE.Object3D[];
   setProjectorPowered: (on: boolean) => void;
+  setCeilingLightsOn: (on: boolean) => void;
+  updateRoomState: (state: RoomAnimationState, dtSec: number, nowMs: number) => void;
   updateProjectorBeam: (state: ProjectorBeamState) => void;
   applyQuality: (quality: GraphicsQuality) => void;
   updateRealtimeClock: (now?: Date) => void;
   dispose: () => void;
+}
+
+function createLightSwitchLabelTexture(): THREE.CanvasTexture | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 40;
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = canvas.getContext('2d');
+  } catch {
+    ctx = null;
+  }
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#0046a8';
+  ctx.fillRect(0, 0, 128, 40);
+  ctx.strokeStyle = '#93c5fd';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(2, 2, 124, 36);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('LAMPU', 64, 21);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createAcDisplayTexture(): {
+  texture: THREE.CanvasTexture | null;
+  redraw: (on: boolean, temp: number) => void;
+} {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 64;
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = canvas.getContext('2d');
+  } catch {
+    ctx = null;
+  }
+  if (!ctx) {
+    return { texture: null, redraw: () => {} };
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+
+  const redraw = (on: boolean, temp: number) => {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, 128, 64);
+    if (on) {
+      ctx.save();
+      ctx.font = 'bold 34px "Consolas", "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // Crisp subtle hairline glow + pure white digits (no blue box, no background)
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.strokeText(`${Math.round(temp)}°C`, 64, 34);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+      ctx.shadowBlur = 4;
+      ctx.fillText(`${Math.round(temp)}°C`, 64, 34);
+      ctx.restore();
+    }
+    texture.needsUpdate = true;
+  };
+  redraw(true, 22);
+  return { texture, redraw };
+}
+
+function createAcMistTexture(): THREE.CanvasTexture | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = canvas.getContext('2d');
+  } catch {
+    ctx = null;
+  }
+  if (!ctx) return null;
+
+  const grad = ctx.createRadialGradient(64, 48, 4, 64, 64, 60);
+  grad.addColorStop(0, 'rgba(224, 242, 254, 0.55)');
+  grad.addColorStop(0.5, 'rgba(186, 230, 253, 0.22)');
+  grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createMcbLabelTexture(): THREE.CanvasTexture | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = 192;
+  canvas.height = 48;
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = canvas.getContext('2d');
+  } catch {
+    ctx = null;
+  }
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(0, 0, 192, 48);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(4, 4, 184, 40);
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('⚡ PANEL MCB', 96, 25);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createCorridorSignTexture(): THREE.CanvasTexture | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = canvas.getContext('2d');
+  } catch {
+    ctx = null;
+  }
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#0046a8';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, 496, 112);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('LAB KOMPUTER UNIKOM', 256, 52);
+  ctx.fillStyle = '#bae6fd';
+  ctx.font = '600 20px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('KORIDOR LANTAI LAB · RUANG PRAKTIKUM', 256, 92);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function createWallClockDialTexture(): THREE.CanvasTexture | null {
@@ -162,30 +353,78 @@ export function buildLabRoom(
     })
   );
 
-  const wallDefs: Array<{ w: number; x: number; z: number; ry: number }> = [
-    { w: ROOM_WIDTH, x: 0, z: -ROOM_DEPTH / 2, ry: 0 }, // North (front whiteboard)
-    { w: ROOM_WIDTH, x: 0, z: ROOM_DEPTH / 2, ry: Math.PI }, // South (rear: glass door left, server + wood cabinet right)
-    { w: ROOM_DEPTH, x: -ROOM_WIDTH / 2, z: 0, ry: Math.PI / 2 }, // West (windowless solid wall)
-    { w: ROOM_DEPTH, x: ROOM_WIDTH / 2, z: 0, ry: -Math.PI / 2 }, // East (windowless solid wall)
+  const doorOpeningMinX = GLASS_DOOR_BOUNDS.x - GLASS_DOOR_BOUNDS.halfWidth;
+  const doorOpeningMaxX = GLASS_DOOR_BOUNDS.x + GLASS_DOOR_BOUNDS.halfWidth;
+  const southLeftW = doorOpeningMinX - -ROOM_WIDTH / 2;
+  const southRightW = ROOM_WIDTH / 2 - doorOpeningMaxX;
+  const southHeaderH = Math.max(0.1, ROOM_HEIGHT - 2.58);
+
+  const wallDefs: Array<{ w: number; h: number; x: number; y: number; z: number; ry: number; trim: boolean }> = [
+    { w: ROOM_WIDTH, h: ROOM_HEIGHT, x: 0, y: ROOM_HEIGHT / 2, z: -ROOM_DEPTH / 2, ry: 0, trim: true }, // North
+    // South wall split around Rear-Left Glass Door opening so exterior corridor is visible when opened
+    {
+      w: southLeftW,
+      h: ROOM_HEIGHT,
+      x: -ROOM_WIDTH / 2 + southLeftW / 2,
+      y: ROOM_HEIGHT / 2,
+      z: ROOM_DEPTH / 2,
+      ry: Math.PI,
+      trim: true,
+    },
+    {
+      w: southRightW,
+      h: ROOM_HEIGHT,
+      x: doorOpeningMaxX + southRightW / 2,
+      y: ROOM_HEIGHT / 2,
+      z: ROOM_DEPTH / 2,
+      ry: Math.PI,
+      trim: true,
+    },
+    {
+      w: GLASS_DOOR_BOUNDS.halfWidth * 2,
+      h: southHeaderH,
+      x: GLASS_DOOR_BOUNDS.x,
+      y: ROOM_HEIGHT - southHeaderH / 2,
+      z: ROOM_DEPTH / 2,
+      ry: Math.PI,
+      trim: false,
+    },
+    { w: ROOM_DEPTH, h: ROOM_HEIGHT, x: -ROOM_WIDTH / 2, y: ROOM_HEIGHT / 2, z: 0, ry: Math.PI / 2, trim: true }, // West
+    { w: ROOM_DEPTH, h: ROOM_HEIGHT, x: ROOM_WIDTH / 2, y: ROOM_HEIGHT / 2, z: 0, ry: -Math.PI / 2, trim: true }, // East
   ];
 
   for (const def of wallDefs) {
-    const wall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(def.w, ROOM_HEIGHT)), wallMat);
-    wall.position.set(def.x, ROOM_HEIGHT / 2, def.z);
+    const wall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(def.w, def.h)), wallMat);
+    wall.position.set(def.x, def.y, def.z);
     wall.rotation.y = def.ry;
     wall.receiveShadow = true;
     group.add(wall);
 
-    const trim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(def.w, 0.12, 0.03)), baseboardMat);
-    trim.position.set(def.x, 0.06, def.z);
-    trim.rotation.y = def.ry;
-    group.add(trim);
+    if (def.trim) {
+      const trim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(def.w, 0.12, 0.03)), baseboardMat);
+      trim.position.set(def.x, 0.06, def.z);
+      trim.rotation.y = def.ry;
+      group.add(trim);
+    }
 
     const cornice = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(def.w, 0.06, 0.05)), corniceMat);
     cornice.position.set(def.x, ROOM_HEIGHT - 0.03, def.z);
     cornice.rotation.y = def.ry;
     group.add(cornice);
   }
+
+  const roomInteractables: THREE.Object3D[] = [];
+  const registerInteractable = (obj: THREE.Object3D, part: InteractablePart, active = true) => {
+    obj.userData = { part, active };
+    roomInteractables.push(obj);
+  };
+  const sharedHitboxMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    })
+  );
 
   // Front North-Wall Whiteboard + Aluminum Frame + Marker Tray
   const frameMat = trackMat(
@@ -345,11 +584,11 @@ export function buildLabRoom(
   updateRealtimeClock();
 
   // =========================================================================
-  // REAR-LEFT GLASS ENTRANCE DOOR (Pintu Kaca - South Wall, Left Side)
+  // REAR-LEFT GLASS ENTRANCE DOOR + EXTERIOR CORRIDOR + WALL MCB PANEL
   // =========================================================================
   const doorGroup = new THREE.Group();
   doorGroup.name = 'RearLeftGlassDoor';
-  const doorX = -3.75;
+  const doorX = GLASS_DOOR_BOUNDS.x;
   const doorZ = ROOM_DEPTH / 2;
 
   const aluDarkMat = trackMat(
@@ -358,19 +597,22 @@ export function buildLabRoom(
   const chromeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.22, metalness: 0.85 })
   );
-  const corridorBackdropMat = trackMat(
+  const corridorWallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2ebf5, roughness: 0.72, metalness: 0.04 })
+  );
+  const corridorSignTexture = createCorridorSignTexture();
+  const corridorSignMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xdbe7f3,
-      emissive: 0x94a3b8,
-      emissiveIntensity: 0.32,
-      roughness: 0.6,
+      ...(corridorSignTexture ? { map: corridorSignTexture } : { color: 0x0046a8 }),
+      roughness: 0.36,
+      metalness: 0.12,
     })
   );
   const glassDoorMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xbfe3f7,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.36,
       roughness: 0.08,
       metalness: 0.18,
     })
@@ -385,6 +627,66 @@ export function buildLabRoom(
     })
   );
 
+  // Exterior Campus Corridor visible through and when opening the glass door
+  const corridorGroup = new THREE.Group();
+  corridorGroup.name = 'ExteriorCorridor';
+  const corrW = 4.2;
+  const corrD = 2.6;
+  const corrCenterX = doorX + 0.1;
+  const corrCenterZ = doorZ + corrD / 2;
+
+  const corrFloor = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrW, corrD)), floorMat);
+  corrFloor.rotation.x = -Math.PI / 2;
+  corrFloor.position.set(corrCenterX, 0, corrCenterZ);
+  corrFloor.receiveShadow = true;
+
+  const corrCeil = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrW, corrD)), ceilMat);
+  corrCeil.rotation.x = Math.PI / 2;
+  corrCeil.position.set(corrCenterX, ROOM_HEIGHT, corrCenterZ);
+
+  const corrBackWall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrW, ROOM_HEIGHT)), corridorWallMat);
+  corrBackWall.rotation.y = Math.PI;
+  corrBackWall.position.set(corrCenterX, ROOM_HEIGHT / 2, doorZ + corrD);
+
+  const corrLeftWall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrD, ROOM_HEIGHT)), corridorWallMat);
+  corrLeftWall.rotation.y = Math.PI / 2;
+  corrLeftWall.position.set(corrCenterX - corrW / 2, ROOM_HEIGHT / 2, corrCenterZ);
+
+  const corrRightWall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrD, ROOM_HEIGHT)), corridorWallMat);
+  corrRightWall.rotation.y = -Math.PI / 2;
+  corrRightWall.position.set(corrCenterX + corrW / 2, ROOM_HEIGHT / 2, corrCenterZ);
+
+  const corrSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.55, 0.38, 0.03)), corridorSignMat);
+  corrSign.position.set(doorX, 1.85, doorZ + corrD - 0.02);
+
+  const corrCeilingPanel = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.95, 0.02, 0.35)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xf8fafc,
+        emissiveIntensity: 1.5,
+      })
+    )
+  );
+  corrCeilingPanel.position.set(doorX, ROOM_HEIGHT - 0.015, doorZ + 1.15);
+
+  const exteriorHallLight = new THREE.PointLight(0xeef6ff, 1.35, 6.5, 1.2);
+  exteriorHallLight.name = 'ExteriorHallLight';
+  exteriorHallLight.position.set(doorX, 2.75, doorZ + 1.15);
+
+  corridorGroup.add(
+    corrFloor,
+    corrCeil,
+    corrBackWall,
+    corrLeftWall,
+    corrRightWall,
+    corrSign,
+    corrCeilingPanel,
+    exteriorHallLight
+  );
+  group.add(corridorGroup);
+
   // Outer door frame (left jamb, right jamb, top header, transom header)
   const jambGeo = trackGeo(new THREE.BoxGeometry(0.07, 2.58, 0.09));
   const leftJamb = new THREE.Mesh(jambGeo, aluDarkMat);
@@ -397,158 +699,231 @@ export function buildLabRoom(
   topHeader.position.set(doorX, 2.56, doorZ - 0.045);
   const transomBar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.24, 0.06, 0.08)), aluDarkMat);
   transomBar.position.set(doorX, 2.18, doorZ - 0.045);
-  doorGroup.add(topHeader, transomBar);
+  const transomGlass = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.16, 0.32)), glassDoorMat);
+  transomGlass.rotation.y = Math.PI;
+  transomGlass.position.set(doorX, 2.37, doorZ - 0.052);
+  doorGroup.add(topHeader, transomBar, transomGlass);
 
-  // Bright hallway silhouette visible behind glass
-  const corridorPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.16, 2.48)),
-    corridorBackdropMat
-  );
-  corridorPlane.rotation.y = Math.PI;
-  corridorPlane.position.set(doorX, 1.28, doorZ - 0.015);
-  doorGroup.add(corridorPlane);
+  // Hinged Glass Door Leaf Pivot (hinged on left jamb, opens outward into exterior corridor)
+  const glassDoorPivot = new THREE.Group();
+  glassDoorPivot.name = 'GlassDoorLeafPivot';
+  const hingeX = doorX - 0.57;
+  const hingeZ = doorZ - 0.055;
+  glassDoorPivot.position.set(hingeX, 0, hingeZ);
+  const leafOffset = doorX - hingeX;
 
-  // Door leaf aluminum stiles, bottom kickplate, mid-rail, top rail
   const stileGeo = trackGeo(new THREE.BoxGeometry(0.055, 2.12, 0.05));
   const leafLeftStile = new THREE.Mesh(stileGeo, aluDarkMat);
-  leafLeftStile.position.set(doorX - 0.54, 1.07, doorZ - 0.055);
+  leafLeftStile.position.set(0.03, 1.07, 0);
   const leafRightStile = new THREE.Mesh(stileGeo, aluDarkMat);
-  leafRightStile.position.set(doorX + 0.54, 1.07, doorZ - 0.055);
-  doorGroup.add(leafLeftStile, leafRightStile);
+  leafRightStile.position.set(leafOffset + 0.54, 1.07, 0);
 
   const leafTopRail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.1, 0.06, 0.05)), aluDarkMat);
-  leafTopRail.position.set(doorX, 2.1, doorZ - 0.055);
+  leafTopRail.position.set(leafOffset, 2.1, 0);
   const leafMidRail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.06, 0.05, 0.048)), aluDarkMat);
-  leafMidRail.position.set(doorX, 0.96, doorZ - 0.055);
+  leafMidRail.position.set(leafOffset, 0.96, 0);
   const leafKickplate = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(1.1, 0.22, 0.052)),
     aluDarkMat
   );
-  leafKickplate.position.set(doorX, 0.12, doorZ - 0.055);
-  doorGroup.add(leafTopRail, leafMidRail, leafKickplate);
+  leafKickplate.position.set(leafOffset, 0.12, 0);
 
-  // Clear-tinted glass panes (upper leaf + lower leaf + upper transom)
   const upperGlass = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.02, 1.1)), glassDoorMat);
   upperGlass.rotation.y = Math.PI;
-  upperGlass.position.set(doorX, 1.53, doorZ - 0.056);
+  upperGlass.position.set(leafOffset, 1.53, -0.001);
   const lowerGlass = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.02, 0.72)), glassDoorMat);
   lowerGlass.rotation.y = Math.PI;
-  lowerGlass.position.set(doorX, 0.58, doorZ - 0.056);
-  const transomGlass = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.16, 0.32)), glassDoorMat);
-  transomGlass.rotation.y = Math.PI;
-  transomGlass.position.set(doorX, 2.37, doorZ - 0.052);
-  doorGroup.add(upperGlass, lowerGlass, transomGlass);
+  lowerGlass.position.set(leafOffset, 0.58, -0.001);
 
-  // Subtle frosted architectural privacy bands on the glass
   const frostBandMain = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(1.02, 0.14)),
     frostStripeMat
   );
   frostBandMain.rotation.y = Math.PI;
-  frostBandMain.position.set(doorX, 1.42, doorZ - 0.06);
+  frostBandMain.position.set(leafOffset, 1.42, -0.005);
   const frostBandThin = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(1.02, 0.035)),
     frostStripeMat
   );
   frostBandThin.rotation.y = Math.PI;
-  frostBandThin.position.set(doorX, 1.54, doorZ - 0.06);
-  doorGroup.add(frostBandMain, frostBandThin);
+  frostBandThin.position.set(leafOffset, 1.54, -0.005);
 
   // Brushed stainless vertical pull bar handle on interior side
-  const handleX = doorX + 0.42;
+  const handleRelX = leafOffset + 0.42;
   const pullBar = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 14)),
     chromeMat
   );
-  pullBar.position.set(handleX, 1.12, doorZ - 0.125);
+  pullBar.position.set(handleRelX, 1.12, -0.07);
   const standoffGeo = trackGeo(new THREE.CylinderGeometry(0.01, 0.01, 0.065, 10));
   const standoffTop = new THREE.Mesh(standoffGeo, chromeMat);
   standoffTop.rotation.x = Math.PI / 2;
-  standoffTop.position.set(handleX, 1.32, doorZ - 0.09);
+  standoffTop.position.set(handleRelX, 1.32, -0.035);
   const standoffBot = new THREE.Mesh(standoffGeo, chromeMat);
   standoffBot.rotation.x = Math.PI / 2;
-  standoffBot.position.set(handleX, 0.92, doorZ - 0.09);
-  doorGroup.add(pullBar, standoffTop, standoffBot);
+  standoffBot.position.set(handleRelX, 0.92, -0.035);
+
+  const doorLeafHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.12, 2.1, 0.22)),
+    sharedHitboxMat
+  );
+  doorLeafHitbox.position.set(leafOffset, 1.1, -0.04);
+  registerInteractable(doorLeafHitbox, 'GLASS_DOOR');
+  registerInteractable(pullBar, 'GLASS_DOOR');
+
+  glassDoorPivot.add(
+    leafLeftStile,
+    leafRightStile,
+    leafTopRail,
+    leafMidRail,
+    leafKickplate,
+    upperGlass,
+    lowerGlass,
+    frostBandMain,
+    frostBandThin,
+    pullBar,
+    standoffTop,
+    standoffBot,
+    doorLeafHitbox
+  );
+  doorGroup.add(glassDoorPivot);
+
+  // Physical Door Lock Cylinder + Indicator LED on interior jamb
+  const doorLockRingMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: 0x22c55e,
+      emissiveIntensity: 1.25,
+    })
+  );
+  const doorLockPlate = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.065, 0.14, 0.024)),
+    aluDarkMat
+  );
+  doorLockPlate.position.set(doorX + 0.62, 1.06, doorZ - 0.095);
+  const doorLockRing = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.018, 16)),
+    doorLockRingMat
+  );
+  doorLockRing.rotation.x = Math.PI / 2;
+  doorLockRing.position.set(doorX + 0.62, 1.06, doorZ - 0.11);
+  const doorLockHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.14, 0.24, 0.12)),
+    sharedHitboxMat
+  );
+  doorLockHitbox.position.set(doorX + 0.62, 1.06, doorZ - 0.12);
+  registerInteractable(doorLockHitbox, 'GLASS_DOOR_LOCK');
+  doorGroup.add(doorLockPlate, doorLockRing, doorLockHitbox);
 
   group.add(doorGroup);
 
   // =========================================================================
-  // REAR-RIGHT 42U SERVER RACK (Server - South-East Corner, Facing -Z)
+  // REAR WALL ELECTRICAL MCB PANEL (Panel Listrik Utama, Beside Rear Switch)
   // =========================================================================
-  const serverGroup = new THREE.Group();
-  serverGroup.name = 'RearRightServerRack';
-  const rackX = 4.68;
-  const rackZ = 6.93;
+  const mcbGroup = new THREE.Group();
+  mcbGroup.name = 'WallMcbPanel';
+  const mcbX = -2.28;
+  const mcbY = 1.48;
+  const mcbZ = ROOM_DEPTH / 2 - 0.03;
+  mcbGroup.position.set(mcbX, mcbY, mcbZ);
+  mcbGroup.rotation.y = Math.PI;
 
-  const rackMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x171a20, roughness: 0.44, metalness: 0.45 })
+  const mcbCabinetMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.45 })
   );
-  const rackUnitMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x252a34, roughness: 0.42, metalness: 0.55 })
+  const mcbDoorMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.36, metalness: 0.42 })
   );
-  const rackVentMat = trackMat(
+  const mcbRedLeverMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.15 })
+  );
+  const mcbLabelTexture = createMcbLabelTexture();
+  const mcbLabelMat = trackMat(
     new THREE.MeshStandardMaterial({
-      map: textures.caseMesh,
-      color: 0x20252f,
-      roughness: 0.6,
-      metalness: 0.35,
+      ...(mcbLabelTexture ? { map: mcbLabelTexture } : { color: 0xf59e0b }),
+      roughness: 0.35,
     })
   );
-  const switchLedGreenMat = trackMat(
+  const mcbOnLedMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x22c55e,
       emissive: 0x22c55e,
-      emissiveIntensity: 0.95,
+      emissiveIntensity: 1.4,
     })
   );
-  const switchLedBlueMat = trackMat(
+  const mcbOffLedMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.85,
+      color: 0x450a0a,
+      emissive: 0xef4444,
+      emissiveIntensity: 0.08,
     })
   );
 
-  const rackBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.8, 2.02, 0.78)), rackMat);
-  rackBody.position.set(rackX, 1.01, rackZ);
-  rackBody.castShadow = true;
-  rackBody.receiveShadow = true;
-  serverGroup.add(rackBody);
-
-  // Front perforated door panel facing -Z
-  const rackFrontMesh = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(0.68, 1.84)),
-    rackVentMat
+  const mcbEnclosure = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.32, 0.42, 0.08)),
+    mcbCabinetMat
   );
-  rackFrontMesh.rotation.y = Math.PI;
-  rackFrontMesh.position.set(rackX, 1.01, rackZ - 0.392);
-  serverGroup.add(rackFrontMesh);
+  mcbEnclosure.castShadow = true;
+  const mcbFaceTrim = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.28, 0.25, 0.015)),
+    mcbDoorMat
+  );
+  mcbFaceTrim.position.set(0, -0.02, 0.042);
 
-  // 6 rackmount servers / patch switches with status LEDs facing -Z
-  const unitGeo = trackGeo(new THREE.BoxGeometry(0.64, 0.085, 0.025));
-  const ledBarGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.014, 0.012));
-  for (let u = 0; u < 6; u += 1) {
-    const uy = 1.78 - u * 0.16;
-    const unitFace = new THREE.Mesh(unitGeo, rackUnitMat);
-    unitFace.position.set(rackX, uy, rackZ - 0.398);
-    serverGroup.add(unitFace);
+  const mcbLabel = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.26, 0.065)), mcbLabelMat);
+  mcbLabel.position.set(0, 0.155, 0.043);
 
-    const ledBar = new THREE.Mesh(
-      ledBarGeo,
-      u % 2 === 0 ? switchLedGreenMat : switchLedBlueMat
+  // Sub-circuit miniature breaker switches
+  for (let i = 0; i < 3; i += 1) {
+    const subToggle = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.026, 0.036, 0.025)),
+      aluDarkMat
     );
-    ledBar.position.set(rackX + 0.14, uy, rackZ - 0.412);
-    serverGroup.add(ledBar);
+    subToggle.position.set(-0.075 + i * 0.042, 0.045, 0.055);
+    mcbGroup.add(subToggle);
   }
 
-  // Vertical cable conduit riser from server rack top to ceiling
-  const riser = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 1.18, 0.14)), aluDarkMat);
-  riser.position.set(rackX + 0.24, 2.61, rackZ + 0.26);
-  serverGroup.add(riser);
-  group.add(serverGroup);
+  // Main Red Breaker Handle Pivot
+  const mcbLeverPivot = new THREE.Group();
+  mcbLeverPivot.name = 'McbMainLeverPivot';
+  mcbLeverPivot.position.set(0.06, -0.02, 0.05);
+  const mcbLeverHandle = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.058, 0.032, 0.042)),
+    mcbRedLeverMat
+  );
+  mcbLeverHandle.position.set(0, 0, 0.02);
+  mcbLeverPivot.add(mcbLeverHandle);
+
+  const mcbOnLed = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.01, 10, 10)), mcbOnLedMat);
+  mcbOnLed.position.set(-0.075, -0.11, 0.052);
+  const mcbOffLed = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.011, 10, 10)), mcbOffLedMat);
+  mcbOffLed.position.set(-0.035, -0.11, 0.052);
+
+  const mcbHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.4, 0.5, 0.18)),
+    sharedHitboxMat
+  );
+  mcbHitbox.position.set(0, 0, 0.06);
+  registerInteractable(mcbHitbox, 'MCB_MAIN_BREAKER');
+  registerInteractable(mcbLeverHandle, 'MCB_MAIN_BREAKER');
+
+  mcbGroup.add(mcbEnclosure, mcbFaceTrim, mcbLabel, mcbLeverPivot, mcbOnLed, mcbOffLed, mcbHitbox);
+  group.add(mcbGroup);
 
   // =========================================================================
-  // REAR-RIGHT WOODEN STORAGE CABINET (Lemari Kayu - Next to Server Rack)
+  // REAR-RIGHT 42U ENTERPRISE SERVER RACK (Realistic Tempered Glass + Patch Cables + LEDs)
+  // =========================================================================
+  const serverRack = buildRealisticServerRack({
+    rackX: 4.68,
+    rackZ: 6.93,
+    textures,
+    sharedHitboxMat,
+    registerInteractable,
+  });
+  group.add(serverRack.group);
+
+  // =========================================================================
+  // REAR-RIGHT WOODEN STORAGE CABINET (Openable Doors + 4 Physical Tools)
   // =========================================================================
   const cabinetGroup = new THREE.Group();
   cabinetGroup.name = 'RearRightWoodenCabinet';
@@ -577,12 +952,23 @@ export function buildLabRoom(
   cabPlinth.position.set(cabX, 0.045, cabZ + 0.01);
   cabinetGroup.add(cabPlinth);
 
-  // Main wooden carcass
-  const cabBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.38, 1.9, 0.56)), woodMainMat);
-  cabBody.position.set(cabX, 1.04, cabZ);
-  cabBody.castShadow = true;
-  cabBody.receiveShadow = true;
-  cabinetGroup.add(cabBody);
+  // Hollow wooden carcass (sides, back, bottom, top, and 2 interior shelves)
+  const cabSideGeo = trackGeo(new THREE.BoxGeometry(0.045, 1.9, 0.56));
+  const cabLeftWall = new THREE.Mesh(cabSideGeo, woodMainMat);
+  cabLeftWall.position.set(cabX - 0.667, 1.04, cabZ);
+  cabLeftWall.castShadow = true;
+  const cabRightWall = new THREE.Mesh(cabSideGeo, woodMainMat);
+  cabRightWall.position.set(cabX + 0.667, 1.04, cabZ);
+  cabRightWall.castShadow = true;
+  const cabBackWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.38, 1.9, 0.04)), woodDarkMat);
+  cabBackWall.position.set(cabX, 1.04, cabZ + 0.26);
+  const cabBottomFloor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.34, 0.04, 0.52)), woodDarkMat);
+  cabBottomFloor.position.set(cabX, 0.11, cabZ);
+  const cabShelf1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.29, 0.032, 0.5)), woodMainMat);
+  cabShelf1.position.set(cabX, 0.72, cabZ + 0.01);
+  const cabShelf2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.29, 0.032, 0.5)), woodMainMat);
+  cabShelf2.position.set(cabX, 1.32, cabZ + 0.01);
+  cabinetGroup.add(cabLeftWall, cabRightWall, cabBackWall, cabBottomFloor, cabShelf1, cabShelf2);
 
   // Top overhanging wooden cornice lip
   const cabTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.42, 0.045, 0.6)), woodDarkMat);
@@ -590,37 +976,126 @@ export function buildLabRoom(
   cabTop.castShadow = true;
   cabinetGroup.add(cabTop);
 
-  // Double wooden doors facing -Z with dark vertical seam & recessed decorative panel framing
+  // Hinged Double Wooden Doors (left & right pivots swinging outward toward -Z)
   const doorPanelGeo = trackGeo(new THREE.BoxGeometry(0.655, 1.84, 0.028));
-  const leftDoor = new THREE.Mesh(doorPanelGeo, woodMainMat);
-  leftDoor.position.set(cabX - 0.34, 1.04, cabZ - 0.285);
-  const rightDoor = new THREE.Mesh(doorPanelGeo, woodMainMat);
-  rightDoor.position.set(cabX + 0.34, 1.04, cabZ - 0.285);
-  cabinetGroup.add(leftDoor, rightDoor);
-
-  // Center door gap shadow strip & horizontal mid-divider trim
-  const centerSeam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.014, 1.85, 0.032)), woodDarkMat);
-  centerSeam.position.set(cabX, 1.04, cabZ - 0.288);
-  const midTrim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.34, 0.03, 0.036)), woodDarkMat);
-  midTrim.position.set(cabX, 1.02, cabZ - 0.292);
-  cabinetGroup.add(centerSeam, midTrim);
-
-  // Brushed metal cabinet handles on both doors facing -Z
   const cabHandleGeo = trackGeo(new THREE.BoxGeometry(0.022, 0.18, 0.032));
-  const leftHandle = new THREE.Mesh(cabHandleGeo, chromeMat);
-  leftHandle.position.set(cabX - 0.08, 1.12, cabZ - 0.312);
-  const rightHandle = new THREE.Mesh(cabHandleGeo, chromeMat);
-  rightHandle.position.set(cabX + 0.08, 1.12, cabZ - 0.312);
-  cabinetGroup.add(leftHandle, rightHandle);
+  const cabDoorHitboxGeo = trackGeo(new THREE.BoxGeometry(0.68, 1.88, 0.12));
 
-  // Small lock cylinder plate on right door
-  const lockPlate = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 12)),
-    chromeMat
+  const cabLeftPivot = new THREE.Group();
+  cabLeftPivot.name = 'CabinetLeftDoorPivot';
+  cabLeftPivot.position.set(cabX - 0.667, 1.04, cabZ - 0.285);
+  const leftDoor = new THREE.Mesh(doorPanelGeo, woodMainMat);
+  leftDoor.position.set(0.328, 0, 0);
+  const leftHandle = new THREE.Mesh(cabHandleGeo, chromeMat);
+  leftHandle.position.set(0.585, 0.08, -0.028);
+  const leftDoorHitbox = new THREE.Mesh(cabDoorHitboxGeo, sharedHitboxMat);
+  leftDoorHitbox.position.set(0.33, 0, -0.03);
+  registerInteractable(leftDoorHitbox, 'CABINET_DOOR');
+  cabLeftPivot.add(leftDoor, leftHandle, leftDoorHitbox);
+
+  const cabRightPivot = new THREE.Group();
+  cabRightPivot.name = 'CabinetRightDoorPivot';
+  cabRightPivot.position.set(cabX + 0.667, 1.04, cabZ - 0.285);
+  const rightDoor = new THREE.Mesh(doorPanelGeo, woodMainMat);
+  rightDoor.position.set(-0.328, 0, 0);
+  const rightHandle = new THREE.Mesh(cabHandleGeo, chromeMat);
+  rightHandle.position.set(-0.585, 0.08, -0.028);
+  const rightDoorHitbox = new THREE.Mesh(cabDoorHitboxGeo, sharedHitboxMat);
+  rightDoorHitbox.position.set(-0.33, 0, -0.03);
+  registerInteractable(rightDoorHitbox, 'CABINET_DOOR');
+  cabRightPivot.add(rightDoor, rightHandle, rightDoorHitbox);
+  cabinetGroup.add(cabLeftPivot, cabRightPivot);
+
+  // 4 Physical Pickable Lab Items Inside Wooden Cabinet Shelves (Middle & Upper shelves)
+  const itemMeshMap = new Map<CabinetItemId, { group: THREE.Group; hitbox: THREE.Mesh }>();
+  const addCabinetShelfItem = (
+    id: CabinetItemId,
+    part: InteractablePart,
+    x: number,
+    y: number,
+    z: number,
+    buildVisual: (target: THREE.Group) => void
+  ) => {
+    const itemGrp = new THREE.Group();
+    itemGrp.name = `CabinetItem-${id}`;
+    itemGrp.position.set(x, y, z);
+    buildVisual(itemGrp);
+    const hitbox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.24, 0.24)), sharedHitboxMat);
+    registerInteractable(hitbox, part, false);
+    itemGrp.add(hitbox);
+    cabinetGroup.add(itemGrp);
+    itemMeshMap.set(id, { group: itemGrp, hitbox });
+  };
+
+  // Item 1: Spare SanDisk USB Drive
+  addCabinetShelfItem('SPARE_USB', 'CABINET_ITEM_USB', cabX - 0.36, 1.38, cabZ - 0.06, (g) => {
+    const plug = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.055, 0.018, 0.045)),
+      chromeMat
+    );
+    plug.position.set(0, 0, -0.05);
+    const body = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.075, 0.028, 0.11)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 }))
+    );
+    const accent = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.072, 0.024, 0.035)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 }))
+    );
+    accent.position.set(0, 0, 0.065);
+    g.add(plug, body, accent);
+  });
+
+  // Item 2: Dry-Erase Whiteboard Marker
+  addCabinetShelfItem('MARKER', 'CABINET_ITEM_MARKER', cabX + 0.32, 1.39, cabZ - 0.05, (g) => {
+    const barrel = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.19, 12)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }))
+    );
+    barrel.rotation.z = Math.PI / 2;
+    const cap = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.055, 12)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x0046a8, roughness: 0.3 }))
+    );
+    cap.rotation.z = Math.PI / 2;
+    cap.position.set(0.11, 0, 0);
+    g.add(barrel, cap);
+  });
+
+  // Item 3: Phillips Precision Screwdriver
+  addCabinetShelfItem(
+    'SCREWDRIVER',
+    'CABINET_ITEM_SCREWDRIVER',
+    cabX - 0.34,
+    0.78,
+    cabZ - 0.05,
+    (g) => {
+      const handle = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.025, 0.024, 0.13, 12)),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42 }))
+      );
+      handle.rotation.z = Math.PI / 2;
+      handle.position.set(0.05, 0, 0);
+      const shaft = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 10)),
+        chromeMat
+      );
+      shaft.rotation.z = Math.PI / 2;
+      shaft.position.set(-0.08, 0, 0);
+      g.add(handle, shaft);
+    }
   );
-  lockPlate.rotation.x = Math.PI / 2;
-  lockPlate.position.set(cabX + 0.08, 0.92, cabZ - 0.302);
-  cabinetGroup.add(lockPlate);
+
+  // Item 4: Coiled Cat6 LAN Cable
+  addCabinetShelfItem('LAN_CABLE', 'CABINET_ITEM_CABLE', cabX + 0.32, 0.79, cabZ - 0.05, (g) => {
+    const coil = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.075, 0.015, 10, 22)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }))
+    );
+    coil.rotation.x = Math.PI / 2;
+    g.add(coil);
+  });
+
   group.add(cabinetGroup);
 
   // =========================================================================
@@ -726,7 +1201,13 @@ export function buildLabRoom(
   leftArm.position.set(lChairX - 0.25, 0.64, lChairZ - 0.02);
   const rightArm = new THREE.Mesh(armGeo, aluDarkMat);
   rightArm.position.set(lChairX + 0.25, 0.64, lChairZ - 0.02);
-  lecturerGroup.add(lChairBase, lChairPole, lChairSeat, lChairBack, leftArm, rightArm);
+  const lChairHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.62, 1.1, 0.62)),
+    sharedHitboxMat
+  );
+  lChairHitbox.position.set(lChairX, 0.62, lChairZ);
+  registerInteractable(lChairHitbox, 'LECTURER_CHAIR');
+  lecturerGroup.add(lChairBase, lChairPole, lChairSeat, lChairBack, leftArm, rightArm, lChairHitbox);
 
   // Desktop Props: Lecturer Laptop (screen angled toward lecturer -Z)
   const lapBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.34, 0.012, 0.23)), laptopMat);
@@ -740,7 +1221,13 @@ export function buildLabRoom(
   lapScreen.rotation.y = Math.PI;
   lapScreen.position.set(0, 0.11, -0.005);
   lapLidPivot.add(lapLid, lapScreen);
-  lecturerGroup.add(lapBase, lapLidPivot);
+  const lapHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.42, 0.28, 0.32)),
+    sharedHitboxMat
+  );
+  lapHitbox.position.set(lDeskX - 0.12, 0.87, lDeskZ - 0.01);
+  registerInteractable(lapHitbox, 'LECTURER_LAPTOP');
+  lecturerGroup.add(lapBase, lapLidPivot, lapHitbox);
 
   // Attendance Folder + Lab Module Stack & Whiteboard Marker Cup
   const folder = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.024, 0.31)), coverBookMat);
@@ -748,6 +1235,13 @@ export function buildLabRoom(
   const moduleBook = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.018, 0.29)), paperBookMat);
   moduleBook.position.set(lDeskX + 0.42, 0.793, lDeskZ + 0.02);
   moduleBook.rotation.y = 0.06;
+  const bookHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.32, 0.14, 0.38)),
+    sharedHitboxMat
+  );
+  bookHitbox.position.set(lDeskX + 0.42, 0.82, lDeskZ + 0.02);
+  registerInteractable(bookHitbox, 'ATTENDANCE_BOOK');
+  lecturerGroup.add(bookHitbox);
 
   const markerCup = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.036, 0.032, 0.095, 14)),
@@ -844,7 +1338,7 @@ export function buildLabRoom(
   group.add(instPlates, instSockets);
 
   // =========================================================================
-  // EAST (RIGHT) WALL SPLIT AIR CONDITIONING UNITS (2 Indoor Units, Facing -X)
+  // EAST (RIGHT) WALL SPLIT AIR CONDITIONING UNITS + AC REMOTE DOCK PANEL
   // =========================================================================
   const acGroup = new THREE.Group();
   acGroup.name = 'EastWallAirConditioners';
@@ -857,15 +1351,27 @@ export function buildLabRoom(
   const acVentDarkMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1e242d, roughness: 0.65, metalness: 0.15 })
   );
-  const acLedMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x34d399,
-      emissive: 0x10b981,
-      emissiveIntensity: 0.9,
+  const acDisplay = createAcDisplayTexture();
+  const acDisplayScreenMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      ...(acDisplay.texture ? { map: acDisplay.texture } : {}),
+      transparent: true,
+      depthWrite: false,
+      opacity: acDisplay.texture ? 1 : 0,
     })
   );
   const acConduitMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.05 })
+  );
+  const acMistTexture = createAcMistTexture();
+  const acMistMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      ...(acMistTexture ? { map: acMistTexture } : { color: 0xe0f2fe }),
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
   );
 
   const acChassisGeo = trackGeo(new THREE.BoxGeometry(0.23, 0.31, 1.08));
@@ -873,11 +1379,15 @@ export function buildLabRoom(
   const acSeamGeo = trackGeo(new THREE.BoxGeometry(0.01, 0.012, 1.04));
   const acOutletGeo = trackGeo(new THREE.BoxGeometry(0.05, 0.055, 0.96));
   const acLouverGeo = trackGeo(new THREE.BoxGeometry(0.045, 0.01, 0.94));
-  const acDisplayGeo = trackGeo(new THREE.BoxGeometry(0.008, 0.036, 0.075));
-  const acLedDotGeo = trackGeo(new THREE.BoxGeometry(0.01, 0.014, 0.035));
+  const acDisplayGeo = trackGeo(new THREE.PlaneGeometry(0.14, 0.07));
   const acConduitGeo = trackGeo(new THREE.BoxGeometry(0.055, 0.56, 0.07));
+  const acHitboxGeo = trackGeo(new THREE.BoxGeometry(0.45, 0.5, 1.25));
+  const acMistPlaneGeo = trackGeo(new THREE.PlaneGeometry(0.86, 0.52));
 
-  for (const acZ of [-2.9, 2.3]) {
+  const acLouverPivots: THREE.Group[] = [];
+  const acMistStrips: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; phase: number }> = [];
+
+  for (const [unitIdx, acZ] of ([-2.9, 2.3] as const).entries()) {
     const unit = new THREE.Group();
     const acWallX = ROOM_WIDTH / 2;
     const acY = 2.66;
@@ -888,95 +1398,144 @@ export function buildLabRoom(
     chassis.receiveShadow = true;
     unit.add(chassis);
 
-    // Top air intake louvers
     const intake = new THREE.Mesh(acIntakeGeo, acVentDarkMat);
     intake.position.set(acWallX - 0.11, acY + 0.152, acZ);
     unit.add(intake);
 
-    // Front cover panel contour seam
     const seam = new THREE.Mesh(acSeamGeo, acTrimMat);
     seam.position.set(acWallX - 0.232, acY + 0.03, acZ);
     unit.add(seam);
 
-    // Recessed dark air discharge mouth on lower-front edge
     const outlet = new THREE.Mesh(acOutletGeo, acVentDarkMat);
     outlet.position.set(acWallX - 0.21, acY - 0.125, acZ);
     unit.add(outlet);
 
-    // Motorized angled swing vane blowing cool air down toward the workstations
+    const louverPivot = new THREE.Group();
+    louverPivot.name = `AcLouverPivot-${unitIdx}`;
+    louverPivot.position.set(acWallX - 0.234, acY - 0.132, acZ);
     const louver = new THREE.Mesh(acLouverGeo, acTrimMat);
-    louver.position.set(acWallX - 0.236, acY - 0.132, acZ);
-    louver.rotation.z = 0.48;
-    unit.add(louver);
+    louver.position.set(-0.016, 0, 0);
+    louverPivot.rotation.z = 0.48;
+    louverPivot.add(louver);
+    unit.add(louverPivot);
+    acLouverPivots.push(louverPivot);
 
-    // Minimalist status display window & green running LED
-    const displayPanel = new THREE.Mesh(acDisplayGeo, acVentDarkMat);
-    displayPanel.position.set(acWallX - 0.232, acY - 0.035, acZ + 0.34);
-    const ledDot = new THREE.Mesh(acLedDotGeo, acLedMat);
-    ledDot.position.set(acWallX - 0.234, acY - 0.035, acZ + 0.34);
-    unit.add(displayPanel, ledDot);
+    // Pure white floating digital temperature digits facing -X (no blue box, no green block)
+    const displayPanel = new THREE.Mesh(acDisplayGeo, acDisplayScreenMat);
+    displayPanel.rotation.y = -Math.PI / 2;
+    displayPanel.position.set(acWallX - 0.232, acY - 0.028, acZ + 0.34);
+    unit.add(displayPanel);
 
-    // White PVC refrigerant trunking up into ceiling
     const conduit = new THREE.Mesh(acConduitGeo, acConduitMat);
     conduit.position.set(acWallX - 0.028, acY + 0.28, acZ - 0.42);
     unit.add(conduit);
 
+    const acHitbox = new THREE.Mesh(acHitboxGeo, sharedHitboxMat);
+    acHitbox.position.set(acWallX - 0.15, acY, acZ);
+    registerInteractable(acHitbox, 'AC_UNIT');
+    unit.add(acHitbox);
+
+    // Soft translucent cool airflow ribbons drifting from discharge mouth
+    for (let m = 0; m < 2; m += 1) {
+      const mist = new THREE.Mesh(acMistPlaneGeo, acMistMat);
+      const baseX = acWallX - 0.42 - m * 0.22;
+      const baseY = acY - 0.28 - m * 0.16;
+      mist.position.set(baseX, baseY, acZ);
+      mist.rotation.y = Math.PI / 2;
+      mist.rotation.x = 0.45;
+      mist.raycast = () => {};
+      unit.add(mist);
+      acMistStrips.push({ mesh: mist, baseX, baseY, phase: unitIdx * 1.4 + m * 0.5 });
+    }
+
     acGroup.add(unit);
   }
+
+  // Wall-mounted AC Remote Cradle Holder + Pickable 3D AC Remote on Front-Right North Wall
+  const acDock = new THREE.Group();
+  acDock.name = 'AcWallControlPanel';
+  const acDockX = 2.08;
+  const acDockY = 1.38;
+  const acDockZ = -ROOM_DEPTH / 2 + 0.018;
+
+  const cradleBack = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.078, 0.145, 0.012)),
+    acBodyMat
+  );
+  cradleBack.position.set(acDockX, acDockY, acDockZ);
+  const cradlePocket = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.078, 0.048, 0.038)),
+    acTrimMat
+  );
+  cradlePocket.position.set(acDockX, acDockY - 0.052, acDockZ + 0.014);
+
+  const wallAcRemote = createAcRemoteModel(true);
+  wallAcRemote.group.position.set(acDockX, acDockY + 0.008, acDockZ + 0.018);
+  wallAcRemote.group.rotation.x = -0.06;
+
+  const acDockHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.22, 0.28, 0.1)),
+    sharedHitboxMat
+  );
+  acDockHitbox.position.set(acDockX, acDockY, acDockZ + 0.03);
+  registerInteractable(acDockHitbox, 'AC_REMOTE_HOLDER');
+  acDock.add(cradleBack, cradlePocket, wallAcRemote.group, acDockHitbox);
+  acGroup.add(acDock);
+
   group.add(acGroup);
 
-  // Instanced Round Ceiling LED Downlights (3 x 5 = 15 fixtures on plain white gypsum)
-  const fixtureHousingGeo = trackGeo(new THREE.CylinderGeometry(0.17, 0.18, 0.028, 28));
+  // Instanced Round Ceiling LED Panels (4 Corner Side Lamps on plain white gypsum)
+  const ceilingLampsGroup = new THREE.Group();
+  ceilingLampsGroup.name = 'CeilingLamps';
+  const fixtureHousingGeo = trackGeo(new THREE.CylinderGeometry(0.3, 0.31, 0.036, 32));
   const fixtureHousingMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.35, metalness: 0.18 })
   );
-  const fixtureDiffuserGeo = trackGeo(new THREE.CircleGeometry(0.146, 28));
+  const fixtureDiffuserGeo = trackGeo(new THREE.CircleGeometry(0.255, 32));
   const fixtureDiffuserMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0xfffef8,
-      emissiveIntensity: 1.35,
+      emissiveIntensity: 1.45,
       roughness: 0.18,
     })
   );
-  const fixtureHaloGeo = trackGeo(new THREE.RingGeometry(0.18, 0.32, 28));
+  const fixtureHaloGeo = trackGeo(new THREE.RingGeometry(0.31, 0.56, 32));
   const fixtureHaloMat = trackMat(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.14,
     })
-  );
-
-  const downlightZ = [-5.7, -3.0, -0.3, 2.4, 5.1];
-  const lightPositions: Array<[number, number]> = downlightZ.flatMap((lz) =>
-    AISLE_X.map((lx) => [lx, lz] as [number, number])
   );
 
   const housings = new THREE.InstancedMesh(
     fixtureHousingGeo,
     fixtureHousingMat,
-    lightPositions.length
+    CEILING_LAMP_POSITIONS.length
   );
+  housings.name = 'CeilingLampHousings';
   const diffusers = new THREE.InstancedMesh(
     fixtureDiffuserGeo,
     fixtureDiffuserMat,
-    lightPositions.length
+    CEILING_LAMP_POSITIONS.length
   );
+  diffusers.name = 'CeilingLampDiffusers';
   const halos = new THREE.InstancedMesh(
     fixtureHaloGeo,
     fixtureHaloMat,
-    lightPositions.length
+    CEILING_LAMP_POSITIONS.length
   );
+  halos.name = 'CeilingLampHalos';
   const dummy = new THREE.Object3D();
 
-  lightPositions.forEach(([lx, lz], idx) => {
-    dummy.position.set(lx, ROOM_HEIGHT - 0.014, lz);
+  CEILING_LAMP_POSITIONS.forEach(([lx, lz], idx) => {
+    dummy.position.set(lx, ROOM_HEIGHT - 0.018, lz);
     dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     housings.setMatrixAt(idx, dummy.matrix);
 
-    dummy.position.set(lx, ROOM_HEIGHT - 0.029, lz);
+    dummy.position.set(lx, ROOM_HEIGHT - 0.037, lz);
     dummy.rotation.set(Math.PI / 2, 0, 0);
     dummy.updateMatrix();
     diffusers.setMatrixAt(idx, dummy.matrix);
@@ -989,7 +1548,116 @@ export function buildLabRoom(
   housings.instanceMatrix.needsUpdate = true;
   diffusers.instanceMatrix.needsUpdate = true;
   halos.instanceMatrix.needsUpdate = true;
-  group.add(housings, diffusers, halos);
+  ceilingLampsGroup.add(housings, diffusers, halos);
+  group.add(ceilingLampsGroup);
+
+  // =========================================================================
+  // INTERACTIVE 3D WALL LIGHT SWITCHES (Front Wall + Rear Glass Door Entrance)
+  // =========================================================================
+  const switchLabelTexture = createLightSwitchLabelTexture();
+  const switchPlateMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.05 })
+  );
+  const switchBevelMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.42, metalness: 0.18 })
+  );
+  const switchWellMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.48, metalness: 0.08 })
+  );
+  const switchRockerMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.06 })
+  );
+  const switchGripMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.1 })
+  );
+  const switchBadgeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(switchLabelTexture ? { map: switchLabelTexture } : { color: 0x0046a8 }),
+      roughness: 0.35,
+    })
+  );
+  const lightSwitchLedMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: 0x22c55e,
+      emissiveIntensity: 1.25,
+    })
+  );
+  const switchHitboxMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    })
+  );
+
+  const switchBevelGeo = trackGeo(new THREE.BoxGeometry(0.143, 0.198, 0.01));
+  const switchPlateGeo = trackGeo(new THREE.BoxGeometry(0.135, 0.19, 0.018));
+  const switchBadgeGeo = trackGeo(new THREE.PlaneGeometry(0.11, 0.032));
+  const switchWellGeo = trackGeo(new THREE.BoxGeometry(0.078, 0.095, 0.008));
+  const switchRockerGeo = trackGeo(new THREE.BoxGeometry(0.064, 0.082, 0.016));
+  const switchGripGeo = trackGeo(new THREE.BoxGeometry(0.044, 0.005, 0.004));
+  const switchLedGeo = trackGeo(new THREE.BoxGeometry(0.042, 0.01, 0.006));
+  const switchHitboxGeo = trackGeo(new THREE.BoxGeometry(0.24, 0.28, 0.08));
+
+  const lightSwitchInteractables: THREE.Object3D[] = [];
+  const lightSwitchRockerPivots: THREE.Group[] = [];
+
+  const createWallLightSwitch = (
+    name: string,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number
+  ) => {
+    const swGroup = new THREE.Group();
+    swGroup.name = name;
+    swGroup.position.set(x, y, z);
+    swGroup.rotation.y = rotY;
+
+    const bevel = new THREE.Mesh(switchBevelGeo, switchBevelMat);
+    bevel.position.set(0, 0, 0.004);
+
+    const plate = new THREE.Mesh(switchPlateGeo, switchPlateMat);
+    plate.position.set(0, 0, 0.009);
+    plate.castShadow = true;
+    plate.receiveShadow = true;
+    plate.userData = { part: 'LIGHT_SWITCH', active: true };
+
+    const badge = new THREE.Mesh(switchBadgeGeo, switchBadgeMat);
+    badge.position.set(0, 0.068, 0.019);
+
+    const well = new THREE.Mesh(switchWellGeo, switchWellMat);
+    well.position.set(0, -0.005, 0.016);
+
+    const rockerPivot = new THREE.Group();
+    rockerPivot.name = 'LightSwitchRockerPivot';
+    rockerPivot.position.set(0, -0.005, 0.02);
+
+    const rocker = new THREE.Mesh(switchRockerGeo, switchRockerMat);
+    rocker.castShadow = true;
+    rocker.userData = { part: 'LIGHT_SWITCH', active: true };
+
+    const grip = new THREE.Mesh(switchGripGeo, switchGripMat);
+    grip.position.set(0, -0.028, 0.009);
+    rockerPivot.add(rocker, grip);
+
+    const led = new THREE.Mesh(switchLedGeo, lightSwitchLedMat);
+    led.position.set(0, -0.068, 0.019);
+
+    const hitbox = new THREE.Mesh(switchHitboxGeo, switchHitboxMat);
+    hitbox.position.set(0, 0, 0.03);
+    hitbox.userData = { part: 'LIGHT_SWITCH', active: true };
+
+    swGroup.add(bevel, plate, badge, well, rockerPivot, led, hitbox);
+    group.add(swGroup);
+
+    lightSwitchInteractables.push(hitbox, plate, rocker);
+    lightSwitchRockerPivots.push(rockerPivot);
+  };
+
+  createWallLightSwitch('FrontWallLightSwitch', -2.36, 1.38, -ROOM_DEPTH / 2 + 0.012, 0);
+  createWallLightSwitch('RearDoorLightSwitch', -2.82, 1.32, ROOM_DEPTH / 2 - 0.012, Math.PI);
 
   // Ceiling-mounted Classroom Projector (front-center ceiling) aimed at ClassroomWhiteboard
   const projectorGroup = new THREE.Group();
@@ -1294,11 +1962,11 @@ export function buildLabRoom(
     }
   }
 
-  // Lighting (balanced indoor fluorescent lighting for windowless lab room)
-  const hemi = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.98);
+  // Lighting (4 corner ceiling lamps + balanced hemisphere & key light, controlled by wall switches)
+  const hemi = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.95);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.3);
+  const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.22);
   keyLight.position.set(2.8, 8.8, 4.5);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
@@ -1311,13 +1979,138 @@ export function buildLabRoom(
   keyLight.shadow.bias = -0.0005;
   group.add(keyLight);
 
-  const frontFill = new THREE.PointLight(0xf1f5f9, 1.45, 16, 1.2);
-  frontFill.position.set(0, 2.85, -2.6);
-  group.add(frontFill);
+  const cornerLights = CEILING_LAMP_POSITIONS.map(([lx, lz], idx) => {
+    const pt = new THREE.PointLight(0xf8fafc, 1.15, 14.5, 1.15);
+    pt.name = `CeilingLampLight-${idx}`;
+    pt.position.set(lx, ROOM_HEIGHT - 0.22, lz);
+    group.add(pt);
+    return pt;
+  });
 
-  const rearFill = new THREE.PointLight(0xf8fafc, 1.35, 16, 1.2);
-  rearFill.position.set(0, 2.85, 3.2);
-  group.add(rearFill);
+  const corridorSpillLight = new THREE.PointLight(0xbfe3f7, 0, 7.5, 1.4);
+  corridorSpillLight.name = 'CorridorSpillLight';
+  corridorSpillLight.position.set(doorX, 2.0, doorZ - 0.55);
+  group.add(corridorSpillLight);
+
+  const setCeilingLightsOn = (on: boolean) => {
+    for (const pt of cornerLights) {
+      pt.intensity = on ? 1.15 : 0;
+    }
+    keyLight.color.setHex(on ? 0xfffbeb : 0x93a8c4);
+    keyLight.intensity = on ? 1.22 : 0.16;
+    hemi.color.setHex(on ? 0xf8fafc : 0x7c93b5);
+    hemi.groundColor.setHex(on ? 0x64748b : 0x334155);
+    hemi.intensity = on ? 0.95 : 0.42;
+    corridorSpillLight.intensity = on ? 0 : 0.55;
+
+    fixtureDiffuserMat.color.setHex(on ? 0xffffff : 0x94a3b8);
+    fixtureDiffuserMat.emissive.setHex(on ? 0xfffef8 : 0x000000);
+    fixtureDiffuserMat.emissiveIntensity = on ? 1.45 : 0;
+    halos.visible = on;
+    fixtureHaloMat.opacity = on ? 0.14 : 0;
+
+    for (const pivot of lightSwitchRockerPivots) {
+      pivot.rotation.x = on ? -0.22 : 0.22;
+    }
+    const ledHex = on ? 0x22c55e : 0xf59e0b;
+    lightSwitchLedMat.color.setHex(ledHex);
+    lightSwitchLedMat.emissive.setHex(ledHex);
+    lightSwitchLedMat.emissiveIntensity = on ? 1.25 : 1.8;
+  };
+  setCeilingLightsOn(true);
+
+  let lastAcKey = '';
+  const updateRoomState = (state: RoomAnimationState, dtSec: number, nowMs: number) => {
+    const lerpAlpha = Math.min(1, Math.max(0.05, dtSec * 8.5));
+
+    // 1. MCB Blackout + Ceiling Lights
+    const effectiveLights = state.mainPowerOn && state.ceilingLightsOn;
+    setCeilingLightsOn(effectiveLights);
+    if (!state.mainPowerOn) {
+      keyLight.intensity = 0.08;
+      hemi.intensity = 0.28;
+      corridorSpillLight.intensity = 0.72;
+      laptopScreenMat.emissiveIntensity = 0;
+    } else {
+      laptopScreenMat.emissiveIntensity = 0.45;
+    }
+
+    mcbLeverPivot.rotation.x = THREE.MathUtils.lerp(
+      mcbLeverPivot.rotation.x,
+      state.mainPowerOn ? -0.42 : 0.42,
+      lerpAlpha
+    );
+    mcbOnLedMat.emissiveIntensity = state.mainPowerOn ? 1.4 : 0.05;
+    mcbOffLedMat.emissiveIntensity = state.mainPowerOn ? 0.05 : 2.3;
+
+    // 2. AC Units + White Digits + Wall Remote Cradle
+    const effectiveAcOn = state.mainPowerOn && state.acPoweredOn;
+    const acKey = `${effectiveAcOn ? 1 : 0}|${Math.round(state.acTemperature)}`;
+    if (acKey !== lastAcKey) {
+      lastAcKey = acKey;
+      acDisplay.redraw(effectiveAcOn, state.acTemperature);
+    }
+    acDisplayScreenMat.opacity = effectiveAcOn && acDisplay.texture ? 1 : 0;
+
+    wallAcRemote.group.visible = !state.heldAcRemote;
+    wallAcRemote.updateScreen(
+      state.acPoweredOn,
+      state.acTemperature,
+      state.acSwingOn,
+      state.mainPowerOn
+    );
+
+    const timeSec = nowMs * 0.001;
+    const targetLouverAngle = effectiveAcOn
+      ? state.acSwingOn
+        ? 0.44 + Math.sin(timeSec * 1.45) * 0.28
+        : 0.48
+      : 0.04;
+    for (const lp of acLouverPivots) {
+      lp.rotation.z = THREE.MathUtils.lerp(lp.rotation.z, targetLouverAngle, lerpAlpha);
+    }
+
+    const tempColdness = THREE.MathUtils.clamp((29 - state.acTemperature) / 13, 0.25, 1);
+    for (const strip of acMistStrips) {
+      strip.mesh.visible = effectiveAcOn;
+      if (effectiveAcOn) {
+        const cycle = (timeSec * 0.55 + strip.phase) % 1;
+        strip.mesh.position.x = strip.baseX - cycle * 0.55;
+        strip.mesh.position.y = strip.baseY - cycle * 0.45;
+      }
+    }
+    acMistMat.opacity = effectiveAcOn ? 0.1 + 0.16 * tempColdness : 0;
+
+    // 3. Glass Door Leaf & Lock
+    glassDoorPivot.rotation.y = THREE.MathUtils.lerp(
+      glassDoorPivot.rotation.y,
+      state.glassDoorOpen ? -1.42 : 0,
+      lerpAlpha
+    );
+    const lockHex = state.glassDoorLocked ? 0xef4444 : 0x22c55e;
+    doorLockRingMat.color.setHex(lockHex);
+    doorLockRingMat.emissive.setHex(lockHex);
+
+    // 4. Realistic 42U Server Rack (Tempered Glass Door, Patch Cables, Router & Live LEDs)
+    serverRack.update(state, dtSec, nowMs);
+
+    // 5. Wooden Storage Cabinet Doors & Physical Shelf Props
+    cabLeftPivot.rotation.y = THREE.MathUtils.lerp(
+      cabLeftPivot.rotation.y,
+      state.cabinetDoorOpen ? 1.72 : 0,
+      lerpAlpha
+    );
+    cabRightPivot.rotation.y = THREE.MathUtils.lerp(
+      cabRightPivot.rotation.y,
+      state.cabinetDoorOpen ? -1.72 : 0,
+      lerpAlpha
+    );
+    for (const [id, entry] of itemMeshMap.entries()) {
+      const available = !state.cabinetItemsTaken[id];
+      entry.group.visible = available;
+      entry.hitbox.userData.active = state.cabinetDoorOpen && available;
+    }
+  };
 
   scene.add(group);
 
@@ -1346,14 +2139,25 @@ export function buildLabRoom(
     whiteboard,
     whiteboardMesh: wbBoard,
     projectorInteractables: [projChassis, wallPlate, wallButtonFace],
+    lightSwitchInteractables,
+    roomInteractables,
     setProjectorPowered,
+    setCeilingLightsOn,
+    updateRoomState,
     updateProjectorBeam,
     applyQuality,
     updateRealtimeClock,
     dispose: () => {
       scene.remove(group);
       whiteboard.dispose();
+      wallAcRemote.dispose();
+      serverRack.dispose();
       clockDialTexture?.dispose();
+      switchLabelTexture?.dispose();
+      acDisplay.texture?.dispose();
+      acMistTexture?.dispose();
+      mcbLabelTexture?.dispose();
+      corridorSignTexture?.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },

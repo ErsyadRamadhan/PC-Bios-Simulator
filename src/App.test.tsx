@@ -623,4 +623,111 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
       vi.useRealTimers();
     }
   });
+
+  it('controls AC remote modal, Lecturer Laptop announcements/challenges, Router offline projector, and MCB blackout PC lock', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Enter lab roaming
+    await user.type(screen.getByTestId('player-username-input'), 'DosenLab');
+    await user.click(screen.getByTestId('enter-lab-btn'));
+
+    // 1. AC Remote Control Modal
+    act(() => {
+      useLabStore.getState().setAcModalOpen(true);
+    });
+    expect(await screen.findByTestId('ac-control-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('ac-temp-readout')).toHaveTextContent('22°C');
+    await user.click(screen.getByTestId('ac-temp-down-btn'));
+    expect(useLabStore.getState().acTemperature).toBe(21);
+    await user.click(screen.getByTestId('ac-swing-btn'));
+    expect(useLabStore.getState().acSwingOn).toBe(false);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('ac-control-modal')).not.toBeInTheDocument();
+
+    // 2. Lecturer Seat -> Attendance Book & Lecturer Laptop Announcement + Class Challenge
+    act(() => {
+      useLabStore.getState().focusLecturerSeat();
+      useLabStore.getState().finishTransitionToLecturerSeat();
+    });
+    expect(await screen.findByTestId('lecturer-seat-bar')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('open-attendance-book-btn'));
+    expect(await screen.findByTestId('attendance-book-modal')).toBeInTheDocument();
+    expect(screen.getByText('PC-01')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByTestId('open-lecturer-laptop-btn'));
+    expect(await screen.findByTestId('lecturer-laptop-modal')).toBeInTheDocument();
+    await user.type(screen.getByTestId('lecturer-announcement-input'), 'Ujian partisi dimulai');
+    await user.click(screen.getByTestId('lecturer-send-announcement-btn'));
+    expect(await screen.findByTestId('class-announcement-banner')).toHaveTextContent(
+      'Ujian partisi dimulai'
+    );
+    await user.click(screen.getByTestId('lecturer-broadcast-challenge-btn'));
+    expect(useLabStore.getState().sharedPartitionChallenge).not.toBeNull();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByTestId('leave-lecturer-seat-btn'));
+
+    // 3. Router Offline sets HUD NET OFF badge and disables YouTube Projector stream
+    act(() => {
+      useLabStore.getState().setProjectorVideo('https://youtu.be/dQw4w9WgXcQ', 'dQw4w9WgXcQ');
+      useLabStore.getState().setLabNetworkOnline(false);
+    });
+    expect(screen.getByTestId('hud-net-offline-badge')).toHaveTextContent('NET OFF');
+    expect(screen.getByTestId('projector-no-network-screen')).toBeInTheDocument();
+
+    // 4. MCB Blackout shows BLACKOUT badge and disables PC power-on until MCB restored
+    act(() => {
+      useLabStore.getState().setMainPowerOn(false);
+      useLabStore.getState().focusWorkstation('PC-01');
+      useLabStore.getState().finishTransitionToWorkstation();
+    });
+    expect(screen.getByTestId('power-on-btn')).toBeDisabled();
+    expect(screen.getByTestId('power-on-btn')).toHaveTextContent('No Power (MCB OFF)');
+
+    act(() => {
+      useLabStore.getState().setMainPowerOn(true);
+    });
+    expect(screen.getByTestId('power-on-btn')).not.toBeDisabled();
+  });
+
+  it('supports picking up handheld AC remote and tuning temperature with the scrollbar HUD', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByTestId('player-username-input'), 'AcTester');
+    await user.click(screen.getByTestId('enter-lab-btn'));
+
+    expect(screen.queryByTestId('held-ac-remote-hud')).not.toBeInTheDocument();
+
+    act(() => {
+      useLabStore.getState().pickupAcRemote();
+    });
+
+    const hud = await screen.findByTestId('held-ac-remote-hud');
+    expect(hud).toBeInTheDocument();
+    expect(screen.getByTestId('remote-hud-temp-val')).toHaveTextContent('22°C');
+
+    await user.click(screen.getByTestId('remote-hud-swing-btn'));
+    expect(useLabStore.getState().acSwingOn).toBe(false);
+
+    await user.click(screen.getByTestId('remote-hud-power-btn'));
+    expect(useLabStore.getState().acPoweredOn).toBe(false);
+
+    const slider = screen.getByTestId('ac-temp-scrollbar') as HTMLInputElement;
+    act(() => {
+      // Simulate range input change for AC scrollbar control
+      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value'
+      )?.set;
+      nativeInputValueSetter?.call(slider, '17');
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    // Fallback explicit click on return button verifies returning remote hides HUD
+    await user.click(screen.getByTestId('return-ac-remote-btn'));
+    expect(useLabStore.getState().heldAcRemote).toBe(false);
+    expect(screen.queryByTestId('held-ac-remote-hud')).not.toBeInTheDocument();
+  });
 });

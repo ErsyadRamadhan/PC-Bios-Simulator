@@ -13,7 +13,11 @@ import type {
   PlayerStateBroadcastPayload,
   PresenceMeta,
   RemoteWorkstationStatePayload,
+  SharedClassAnnouncement,
+  SharedPartitionChallengeBroadcast,
   SharedProjectorState,
+  SharedRoomEnvironmentState,
+  SharedRoomLightsState,
   SharedWhiteboardState,
   WhiteboardBroadcastPayload,
 } from './types';
@@ -23,6 +27,10 @@ export const GLOBAL_CHANNEL_NAME = 'global-lab-world';
 
 export interface MultiplayerHandlers {
   onRemoteProjector?: (state: SharedProjectorState) => void;
+  onRemoteRoomLights?: (state: SharedRoomLightsState) => void;
+  onRemoteRoomEnvironment?: (state: SharedRoomEnvironmentState) => void;
+  onRemoteAnnouncement?: (announcement: SharedClassAnnouncement) => void;
+  onRemotePartitionChallenge?: (challenge: SharedPartitionChallengeBroadcast) => void;
   onRemoteWhiteboardBroadcast?: (payload: WhiteboardBroadcastPayload) => void;
   onRemoteWhiteboardSync?: (state: SharedWhiteboardState) => void;
   onRemoteWorkstation?: (payload: RemoteWorkstationStatePayload) => void;
@@ -54,6 +62,13 @@ class MultiplayerService {
   private latestProjectorState: SharedProjectorState | null = null;
   private pendingProjectorBroadcast: SharedProjectorState | null = null;
   private projectorPersistTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastAppliedRoomLightsUpdatedAt = 0;
+  private latestRoomLightsState: SharedRoomLightsState | null = null;
+  private pendingRoomLightsBroadcast: SharedRoomLightsState | null = null;
+  private lastAppliedRoomEnvUpdatedAt = 0;
+  private latestRoomEnvironmentState: SharedRoomEnvironmentState | null = null;
+  private pendingRoomEnvBroadcast: SharedRoomEnvironmentState | null = null;
+  private latestPartitionChallenge: SharedPartitionChallengeBroadcast | null = null;
 
   private latestPosition: PlayerPosition = { x: 0, y: 1.66, z: 5.9 };
   private latestRotation: PlayerRotation = { yaw: 0, pitch: -0.06 };
@@ -183,6 +198,13 @@ class MultiplayerService {
     this.lastAppliedProjectorSig = '';
     this.latestProjectorState = null;
     this.pendingProjectorBroadcast = null;
+    this.lastAppliedRoomLightsUpdatedAt = 0;
+    this.latestRoomLightsState = null;
+    this.pendingRoomLightsBroadcast = null;
+    this.lastAppliedRoomEnvUpdatedAt = 0;
+    this.latestRoomEnvironmentState = null;
+    this.pendingRoomEnvBroadcast = null;
+    this.latestPartitionChallenge = null;
     store.resetSessionState();
     this.isDisconnecting = false;
   }
@@ -258,6 +280,66 @@ class MultiplayerService {
     );
     this.latestProjectorState = proj;
     this.handlers.onRemoteProjector?.(proj);
+  }
+
+  private applyRemoteRoomLights(
+    state: SharedRoomLightsState | undefined | null,
+    ignoreSelf = true
+  ): void {
+    if (!state || typeof state.lightsOn !== 'boolean') return;
+    const myId = useMultiplayerStore.getState().playerId;
+    if (ignoreSelf && state.updatedBy && state.updatedBy === myId) return;
+
+    const incomingUpdatedAt =
+      typeof state.updatedAt === 'number' && Number.isFinite(state.updatedAt) ? state.updatedAt : 0;
+    if (
+      ignoreSelf &&
+      this.lastAppliedRoomLightsUpdatedAt > 0 &&
+      incomingUpdatedAt < this.lastAppliedRoomLightsUpdatedAt
+    ) {
+      return;
+    }
+
+    if (
+      this.latestRoomLightsState &&
+      this.latestRoomLightsState.lightsOn === state.lightsOn &&
+      incomingUpdatedAt <= this.lastAppliedRoomLightsUpdatedAt
+    ) {
+      return;
+    }
+
+    this.lastAppliedRoomLightsUpdatedAt = Math.max(
+      this.lastAppliedRoomLightsUpdatedAt,
+      incomingUpdatedAt
+    );
+    this.latestRoomLightsState = state;
+    this.handlers.onRemoteRoomLights?.(state);
+  }
+
+  private applyRemoteRoomEnvironment(
+    state: SharedRoomEnvironmentState | undefined | null,
+    ignoreSelf = true
+  ): void {
+    if (!state || typeof state.mainPowerOn !== 'boolean') return;
+    const myId = useMultiplayerStore.getState().playerId;
+    if (ignoreSelf && state.updatedBy && state.updatedBy === myId) return;
+
+    const incomingUpdatedAt =
+      typeof state.updatedAt === 'number' && Number.isFinite(state.updatedAt) ? state.updatedAt : 0;
+    if (
+      ignoreSelf &&
+      this.lastAppliedRoomEnvUpdatedAt > 0 &&
+      incomingUpdatedAt < this.lastAppliedRoomEnvUpdatedAt
+    ) {
+      return;
+    }
+
+    this.lastAppliedRoomEnvUpdatedAt = Math.max(
+      this.lastAppliedRoomEnvUpdatedAt,
+      incomingUpdatedAt
+    );
+    this.latestRoomEnvironmentState = state;
+    this.handlers.onRemoteRoomEnvironment?.(state);
   }
 
   private applyWorldHydration(world: GlobalWorldStateRecord | undefined | null): void {
@@ -526,6 +608,42 @@ class MultiplayerService {
           } satisfies BroadcastEnvelope<SharedProjectorState>,
         });
       }
+      if (this.latestRoomLightsState !== null && mpNow.connectionState === 'connected') {
+        void channel.send({
+          type: 'broadcast',
+          event: 'room_lights',
+          payload: {
+            eventId: makeEventId('lights-welcome'),
+            sender_id: mpNow.playerId,
+            sent_at: Date.now(),
+            payload: this.latestRoomLightsState,
+          } satisfies BroadcastEnvelope<SharedRoomLightsState>,
+        });
+      }
+      if (this.latestRoomEnvironmentState !== null && mpNow.connectionState === 'connected') {
+        void channel.send({
+          type: 'broadcast',
+          event: 'room_environment',
+          payload: {
+            eventId: makeEventId('env-welcome'),
+            sender_id: mpNow.playerId,
+            sent_at: Date.now(),
+            payload: this.latestRoomEnvironmentState,
+          } satisfies BroadcastEnvelope<SharedRoomEnvironmentState>,
+        });
+      }
+      if (this.latestPartitionChallenge !== null && mpNow.connectionState === 'connected') {
+        void channel.send({
+          type: 'broadcast',
+          event: 'class_partition_challenge',
+          payload: {
+            eventId: makeEventId('chal-welcome'),
+            sender_id: mpNow.playerId,
+            sent_at: Date.now(),
+            payload: this.latestPartitionChallenge,
+          } satisfies BroadcastEnvelope<SharedPartitionChallengeBroadcast>,
+        });
+      }
     });
 
     channel.on('broadcast', { event: 'player_state' }, ({ payload }) => {
@@ -556,6 +674,35 @@ class MultiplayerService {
       if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
       if (!this.recordEventId(env.eventId)) return;
       this.applyRemoteProjector(env.payload, true);
+    });
+
+    channel.on('broadcast', { event: 'room_lights' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<SharedRoomLightsState> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.applyRemoteRoomLights(env.payload, true);
+    });
+
+    channel.on('broadcast', { event: 'room_environment' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<SharedRoomEnvironmentState> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.applyRemoteRoomEnvironment(env.payload, true);
+    });
+
+    channel.on('broadcast', { event: 'class_announcement' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<SharedClassAnnouncement> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.handlers.onRemoteAnnouncement?.(env.payload);
+    });
+
+    channel.on('broadcast', { event: 'class_partition_challenge' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<SharedPartitionChallengeBroadcast> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.latestPartitionChallenge = env.payload;
+      this.handlers.onRemotePartitionChallenge?.(env.payload);
     });
 
     channel.on('broadcast', { event: 'workstation_state' }, ({ payload }) => {
@@ -659,6 +806,10 @@ class MultiplayerService {
     store.applyWorldSnapshot(this.filterRecentlyLeft(res));
     const pendingProj = this.pendingProjectorBroadcast;
     this.pendingProjectorBroadcast = null;
+    const pendingLights = this.pendingRoomLightsBroadcast;
+    this.pendingRoomLightsBroadcast = null;
+    const pendingEnv = this.pendingRoomEnvBroadcast;
+    this.pendingRoomEnvBroadcast = null;
     if (pendingProj) {
       const worldWithoutProjector = res.world
         ? {
@@ -673,6 +824,12 @@ class MultiplayerService {
     await this.connectGlobalChannel();
     if (pendingProj) {
       this.broadcastProjector(pendingProj);
+    }
+    if (pendingLights) {
+      this.broadcastRoomLights(pendingLights.lightsOn);
+    }
+    if (pendingEnv) {
+      this.broadcastRoomEnvironment(pendingEnv);
     }
     return res;
   }
@@ -818,6 +975,100 @@ class MultiplayerService {
     } else {
       persistNow();
     }
+  }
+
+  public broadcastRoomLights(lightsOn: boolean): void {
+    const store = useMultiplayerStore.getState();
+    const stamped: SharedRoomLightsState = {
+      lightsOn,
+      updatedBy: store.playerId,
+      updatedAt: Date.now(),
+    };
+    this.latestRoomLightsState = stamped;
+    this.lastAppliedRoomLightsUpdatedAt = stamped.updatedAt ?? Date.now();
+
+    if (!store.sessionToken) {
+      this.pendingRoomLightsBroadcast = stamped;
+      return;
+    }
+
+    const channel = this.channel;
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'room_lights',
+        payload: {
+          eventId: makeEventId('lights'),
+          sender_id: store.playerId,
+          sent_at: Date.now(),
+          payload: stamped,
+        } satisfies BroadcastEnvelope<SharedRoomLightsState>,
+      });
+    }
+  }
+
+  public broadcastRoomEnvironment(state: Omit<SharedRoomEnvironmentState, 'updatedAt' | 'updatedBy'>): void {
+    const store = useMultiplayerStore.getState();
+    const stamped: SharedRoomEnvironmentState = {
+      ...state,
+      cabinetItemsTaken: { ...state.cabinetItemsTaken },
+      updatedBy: store.playerId,
+      updatedAt: Date.now(),
+    };
+    this.latestRoomEnvironmentState = stamped;
+    this.lastAppliedRoomEnvUpdatedAt = stamped.updatedAt ?? Date.now();
+
+    if (!store.sessionToken) {
+      this.pendingRoomEnvBroadcast = stamped;
+      return;
+    }
+
+    const channel = this.channel;
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'room_environment',
+        payload: {
+          eventId: makeEventId('env'),
+          sender_id: store.playerId,
+          sent_at: Date.now(),
+          payload: stamped,
+        } satisfies BroadcastEnvelope<SharedRoomEnvironmentState>,
+      });
+    }
+  }
+
+  public broadcastClassAnnouncement(announcement: SharedClassAnnouncement): void {
+    const store = useMultiplayerStore.getState();
+    const channel = this.channel;
+    if (!store.sessionToken || !channel || store.connectionState !== 'connected') return;
+    void channel.send({
+      type: 'broadcast',
+      event: 'class_announcement',
+      payload: {
+        eventId: makeEventId('ann'),
+        sender_id: store.playerId,
+        sent_at: Date.now(),
+        payload: announcement,
+      } satisfies BroadcastEnvelope<SharedClassAnnouncement>,
+    });
+  }
+
+  public broadcastPartitionChallenge(challenge: SharedPartitionChallengeBroadcast): void {
+    this.latestPartitionChallenge = challenge;
+    const store = useMultiplayerStore.getState();
+    const channel = this.channel;
+    if (!store.sessionToken || !channel || store.connectionState !== 'connected') return;
+    void channel.send({
+      type: 'broadcast',
+      event: 'class_partition_challenge',
+      payload: {
+        eventId: makeEventId('chal'),
+        sender_id: store.playerId,
+        sent_at: Date.now(),
+        payload: challenge,
+      } satisfies BroadcastEnvelope<SharedPartitionChallengeBroadcast>,
+    });
   }
 
   public broadcastWhiteboard(

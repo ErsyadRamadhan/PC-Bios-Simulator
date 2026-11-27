@@ -19,7 +19,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useSimulationStore, useWorkstationId } from '../../store';
+import { useLabStore, useSimulationStore, useWorkstationId } from '../../store';
 import { getDesktopScreenSnapshot, setDesktopScreenSnapshot } from '../../store/desktopScreenSync';
 import { WindowsLogo } from '../common/WindowsLogo';
 import { DesktopWindow, type DesktopAppId, type WindowInstance } from './DesktopWindow';
@@ -104,6 +104,8 @@ export function WindowsDesktopScreen() {
   const bios = useSimulationStore((s) => s.bios);
   const oobe = useSimulationStore((s) => s.oobe);
   const disks = useSimulationStore((s) => s.disks);
+  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
+  const labNetworkOnline = useLabStore((s) => s.labNetworkOnline);
   const shutdownWindows = useSimulationStore((s) => s.shutdownWindows);
   const restartFromWindows = useSimulationStore((s) => s.restartFromWindows);
   const signOutWindows = useSimulationStore((s) => s.signOutWindows);
@@ -146,7 +148,7 @@ export function WindowsDesktopScreen() {
     return () => window.clearInterval(id);
   }, [bios.systemTime]);
 
-  const networkUp = oobe.networkConnected && bios.onboardLan;
+  const networkUp = oobe.networkConnected && bios.onboardLan && labNetworkOnline && mainPowerOn;
   const usbAttached = Boolean(disks.find((d) => d.isRemovable && d.attached));
 
   const openApp = (appId: DesktopAppId) => {

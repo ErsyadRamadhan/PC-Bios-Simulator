@@ -274,4 +274,126 @@ describe('Global Multiplayer Client & Store', () => {
       );
     }).not.toThrow();
   });
+
+  it('syncs room light switch state while ignoring self-echo and stale timestamps', () => {
+    const selfId = useMultiplayerStore.getState().playerId;
+    const peerId = '77777777-7777-4777-8777-777777777777';
+    const changes: boolean[] = [];
+
+    multiplayerService.setHandlers({
+      onRemoteRoomLights: (state) => {
+        changes.push(state.lightsOn);
+      },
+    });
+
+    multiplayerService.broadcastRoomLights(false);
+
+    const svc = multiplayerService as unknown as {
+      applyRemoteRoomLights: (
+        state: {
+          lightsOn: boolean;
+          updatedAt?: number;
+          updatedBy?: string;
+        },
+        ignoreSelf?: boolean
+      ) => void;
+    };
+
+    const futureTs = Date.now() + 2000;
+    svc.applyRemoteRoomLights({ lightsOn: false, updatedAt: futureTs, updatedBy: peerId }, true);
+    expect(changes).toEqual([false]);
+
+    // Stale packet ignored
+    svc.applyRemoteRoomLights(
+      { lightsOn: true, updatedAt: futureTs - 1000, updatedBy: peerId },
+      true
+    );
+    expect(changes).toEqual([false]);
+
+    // Self-echo ignored when ignoreSelf=true
+    svc.applyRemoteRoomLights(
+      { lightsOn: true, updatedAt: futureTs + 1000, updatedBy: selfId },
+      true
+    );
+    expect(changes).toEqual([false]);
+
+    // Newer remote update accepted
+    svc.applyRemoteRoomLights(
+      { lightsOn: true, updatedAt: futureTs + 2000, updatedBy: peerId },
+      true
+    );
+    expect(changes).toEqual([false, true]);
+  });
+
+  it('syncs full room environment, class announcements, and partition challenges safely', () => {
+    const peerId = '88888888-8888-4888-8888-888888888888';
+    const envStates: boolean[] = [];
+
+    multiplayerService.setHandlers({
+      onRemoteRoomEnvironment: (env) => {
+        envStates.push(env.mainPowerOn);
+      },
+    });
+
+    const svc = multiplayerService as unknown as {
+      applyRemoteRoomEnvironment: (
+        env: {
+          mainPowerOn: boolean;
+          ceilingLightsOn: boolean;
+          acPoweredOn: boolean;
+          acTemperature: number;
+          acSwingOn: boolean;
+          glassDoorOpen: boolean;
+          glassDoorLocked: boolean;
+          serverRackDoorOpen: boolean;
+          labNetworkOnline: boolean;
+          cabinetDoorOpen: boolean;
+          cabinetItemsTaken: {
+            SPARE_USB: boolean;
+            SCREWDRIVER: boolean;
+            MARKER: boolean;
+            LAN_CABLE: boolean;
+          };
+          updatedAt?: number;
+          updatedBy?: string;
+        },
+        ignoreSelf?: boolean
+      ) => void;
+    };
+
+    const ts = Date.now() + 3000;
+    svc.applyRemoteRoomEnvironment(
+      {
+        mainPowerOn: false,
+        ceilingLightsOn: true,
+        acPoweredOn: true,
+        acTemperature: 19,
+        acSwingOn: true,
+        glassDoorOpen: true,
+        glassDoorLocked: false,
+        serverRackDoorOpen: true,
+        labNetworkOnline: false,
+        cabinetDoorOpen: false,
+        cabinetItemsTaken: {
+          SPARE_USB: false,
+          SCREWDRIVER: false,
+          MARKER: false,
+          LAN_CABLE: false,
+        },
+        updatedAt: ts,
+        updatedBy: peerId,
+      },
+      true
+    );
+    expect(envStates).toEqual([false]);
+
+    expect(() => {
+      multiplayerService.broadcastClassAnnouncement({
+        id: 'ann-1',
+        text: 'Praktikum dimulai!',
+        sender: 'Dosen',
+        sentAt: Date.now(),
+      });
+    }).not.toThrow();
+  });
 });

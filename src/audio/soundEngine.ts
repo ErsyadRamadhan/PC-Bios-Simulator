@@ -5,6 +5,8 @@ class SoundEngine {
   private lastKeyAt = 0;
   private fanOsc: OscillatorNode | null = null;
   private fanGain: GainNode | null = null;
+  private acNoiseSource: AudioBufferSourceNode | null = null;
+  private acNoiseGain: GainNode | null = null;
 
   private getVolume(): number {
     const { audioMuted, audioVolume } = useLabStore.getState();
@@ -191,6 +193,28 @@ class SoundEngine {
     osc.stop(now + 0.045);
   }
 
+  playLightSwitchClick(turningOn: boolean): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(turningOn ? 1050 : 840, now);
+    osc.frequency.exponentialRampToValueAtTime(turningOn ? 310 : 230, now + 0.025);
+
+    gain.gain.setValueAtTime(0.15 * vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.032);
+  }
+
   updateAmbientFan(active: boolean): void {
     const vol = this.getVolume();
     if (!active || vol <= 0) {
@@ -236,7 +260,229 @@ class SoundEngine {
     }
   }
 
+  playAcBeep(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(2100, now);
+
+    gain.gain.setValueAtTime(0.08 * vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
+  updateAmbientAc(active: boolean): void {
+    const vol = this.getVolume();
+    if (!active || vol <= 0) {
+      if (this.acNoiseGain && this.ctx) {
+        try {
+          this.acNoiseGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    if (!this.acNoiseSource || !this.acNoiseGain) {
+      try {
+        const bufferSize = ctx.sampleRate * 2;
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i += 1) {
+          output[i] = Math.random() * 2 - 1;
+        }
+        const source = ctx.createBufferSource();
+        source.buffer = noiseBuffer;
+        source.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 380;
+
+        const gain = ctx.createGain();
+        gain.gain.value = 0.0001;
+
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        source.start();
+
+        this.acNoiseSource = source;
+        this.acNoiseGain = gain;
+      } catch {
+        return;
+      }
+    }
+
+    try {
+      this.acNoiseGain.gain.setTargetAtTime(0.015 * vol, ctx.currentTime, 0.18);
+    } catch {
+      // ignore
+    }
+  }
+
+  playDoorAction(opening: boolean): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(opening ? 190 : 250, now);
+    osc.frequency.exponentialRampToValueAtTime(opening ? 95 : 70, now + 0.13);
+
+    gain.gain.setValueAtTime(0.11 * vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  playDoorLocked(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    [320, 250].forEach((freq, idx) => {
+      const start = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.08 * vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.04);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.045);
+    });
+  }
+
+  playCabinetDoor(opening: boolean): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(opening ? 160 : 120, now);
+    osc.frequency.exponentialRampToValueAtTime(65, now + 0.085);
+
+    gain.gain.setValueAtTime(0.11 * vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  }
+
+  playMcbBreaker(turningOn: boolean): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(turningOn ? 180 : 280, now);
+    osc.frequency.exponentialRampToValueAtTime(turningOn ? 85 : 48, now + 0.11);
+
+    gain.gain.setValueAtTime(0.2 * vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  playRouterSwitch(turningOn: boolean): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(turningOn ? 620 : 480, now);
+    osc.frequency.linearRampToValueAtTime(turningOn ? 1180 : 210, now + 0.06);
+
+    gain.gain.setValueAtTime(0.09 * vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
+  playAnnouncementChime(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    [659.25, 830.61].forEach((freq, idx) => {
+      const start = now + idx * 0.11;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.09 * vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+  }
+
   dispose(): void {
+    if (this.acNoiseSource) {
+      try {
+        this.acNoiseSource.stop();
+        this.acNoiseSource.disconnect();
+      } catch {
+        // ignore
+      }
+      this.acNoiseSource = null;
+    }
+    if (this.acNoiseGain) {
+      try {
+        this.acNoiseGain.disconnect();
+      } catch {
+        // ignore
+      }
+      this.acNoiseGain = null;
+    }
     if (this.fanOsc) {
       try {
         this.fanOsc.stop();

@@ -9,6 +9,7 @@ import {
   type WorkstationId,
 } from '../store/workstationRegistry';
 import {
+  LECTURER_SEAT_POSE,
   MONITOR_SCREEN_HEIGHT,
   PLAYER_EYE_HEIGHT,
   ROOM_DEPTH,
@@ -16,6 +17,8 @@ import {
   getWorkstationSlot,
   resolvePlayerMovement,
 } from './labLayout';
+import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
+import { createHeldLabItems, type HeldLabItemsHandle } from './HeldLabItemModels';
 import { MonitorTextureManager } from './MonitorTextureManager';
 import { createSharedLabTextures } from './proceduralTextures';
 import { ProjectorBeamSampler } from './projectorBeamSampler';
@@ -49,11 +52,27 @@ const FOCUS_BAR_HEIGHT_PX = 36;
 const PART_PRIORITY: Record<InteractablePart, number> = {
   DESK_USB: 0,
   DESK_USB_DROP: 1,
+  CABINET_ITEM_USB: 1,
+  CABINET_ITEM_SCREWDRIVER: 1,
+  CABINET_ITEM_MARKER: 1,
+  CABINET_ITEM_CABLE: 1,
+  SERVER_ROUTER_SWITCH: 1,
+  GLASS_DOOR_LOCK: 2,
   USB_PORT: 2,
+  AC_REMOTE_HOLDER: 2,
   POWER_BUTTON: 3,
   MONITOR_POWER_BUTTON: 3,
+  LIGHT_SWITCH: 3,
+  MCB_MAIN_BREAKER: 3,
+  AC_UNIT: 3,
+  LECTURER_LAPTOP: 3,
+  ATTENDANCE_BOOK: 3,
   RESET_BUTTON: 4,
   PROJECTOR: 4,
+  GLASS_DOOR: 4,
+  SERVER_RACK_DOOR: 4,
+  CABINET_DOOR: 4,
+  LECTURER_CHAIR: 4,
   MONITOR: 5,
   WHITEBOARD: 5,
   TOWER: 6,
@@ -101,6 +120,7 @@ function buildActionHint(
   part: InteractablePart,
   heldUsbPcId: WorkstationId | null
 ): string {
+  const lab = useLabStore.getState();
   const snap = getWorkstationStore(pcId).getState();
   const statusLabel = getWorkstationStateLabel(snap.state, snap.installer);
 
@@ -113,12 +133,21 @@ function buildActionHint(
     return `[Click / E] Place SanDisk USB on Desk — ${pcId}`;
   }
   if (part === 'POWER_BUTTON') {
+    if (!lab.mainPowerOn && snap.state === 'OFF') {
+      return `[No Power] Raise Main MCB Breaker to Power On ${pcId}`;
+    }
     return `[Click / E] ${snap.state === 'OFF' ? 'Power On CPU' : 'Power Off CPU'} ${pcId} (${statusLabel})`;
   }
   if (part === 'MONITOR_POWER_BUTTON') {
+    if (!lab.mainPowerOn && !snap.monitorPoweredOn) {
+      return `[No Power] Main MCB Breaker is OFF — ${pcId}`;
+    }
     return `[Click / E] ${snap.monitorPoweredOn ? 'Turn Off Monitor' : 'Turn On Monitor'} — ${pcId}`;
   }
   if (part === 'RESET_BUTTON') {
+    if (!lab.mainPowerOn) {
+      return `[No Power] Main MCB Breaker is OFF — ${pcId}`;
+    }
     return `[Click / E] Reset ${pcId}`;
   }
   if (part === 'USB_PORT') {
@@ -126,12 +155,105 @@ function buildActionHint(
     if (usb?.attached) {
       return `[Click / E] Unplug SanDisk USB — ${pcId}`;
     }
-    if (heldUsbPcId !== null) {
+    if (heldUsbPcId !== null || lab.heldCabinetItem === 'SPARE_USB') {
       return `[Click / E] Plug In SanDisk USB — ${pcId}`;
     }
     return `[USB Port Empty] Pick up SanDisk USB from desk first — ${pcId}`;
   }
   return `[Click / E] Operate ${pcId} — ${statusLabel}`;
+}
+
+function buildRoomInteractableHint(part: InteractablePart): string {
+  const lab = useLabStore.getState();
+  switch (part) {
+    case 'AC_UNIT':
+      if (!lab.mainPowerOn) {
+        return '[Info] AC Dinding (MCB Listrik Mati)';
+      }
+      if (!lab.heldAcRemote) {
+        return '[Info] Ambil Remote AC di dinding depan kanan dulu untuk mengontrol AC';
+      }
+      return `[Click / E] Toggle Power AC (${lab.acPoweredOn ? `${lab.acTemperature}°C · ON` : 'OFF'})`;
+    case 'AC_REMOTE_HOLDER':
+      return lab.heldAcRemote
+        ? '[Click / E] Taruh Kembali Remote AC ke Holder'
+        : '[Click / E] Ambil Remote AC';
+    case 'GLASS_DOOR':
+      if (lab.glassDoorLocked) {
+        return '[Click / E] Glass Door (Terkunci — Klik silinder kunci di samping)';
+      }
+      return lab.glassDoorOpen
+        ? '[Click / E] Tutup Pintu Kaca Lab'
+        : '[Click / E] Buka Pintu Kaca Lab (Lihat Koridor)';
+    case 'GLASS_DOOR_LOCK':
+      return lab.glassDoorLocked
+        ? '[Click / E] Buka Kunci Pintu Kaca Lab'
+        : '[Click / E] Kunci Pintu Kaca Lab';
+    case 'MCB_MAIN_BREAKER':
+      return lab.mainPowerOn
+        ? '[Click / E] Panel MCB Utama — Matikan Listrik Lab (Blackout)'
+        : '[Click / E] Panel MCB Utama — Nyalakan Listrik Lab';
+    case 'SERVER_RACK_DOOR':
+      return lab.serverRackDoorOpen
+        ? '[Click / E] Tutup Pintu Rack Server 42U'
+        : '[Click / E] Buka Pintu Rack Server 42U';
+    case 'SERVER_ROUTER_SWITCH':
+      if (!lab.mainPowerOn) {
+        return '[No Power] Core Router Lab (MCB Listrik Mati)';
+      }
+      return lab.labNetworkOnline
+        ? '[Click / E] Core Router Lab (ON) — Matikan Jaringan Lab'
+        : '[Click / E] Core Router Lab (OFF) — Nyalakan Jaringan Lab';
+    case 'CABINET_DOOR':
+      return lab.cabinetDoorOpen
+        ? '[Click / E] Tutup Pintu Lemari Kayu'
+        : '[Click / E] Buka Pintu Lemari Kayu Penyimpanan';
+    case 'CABINET_ITEM_USB':
+      return '[Click / E] Ambil Cadangan SanDisk USB';
+    case 'CABINET_ITEM_MARKER':
+      return '[Click / E] Ambil Spidol Papan Tulis';
+    case 'CABINET_ITEM_SCREWDRIVER':
+      return '[Click / E] Ambil Obeng Presisi';
+    case 'CABINET_ITEM_CABLE':
+      return '[Click / E] Ambil Kabel LAN Cat6';
+    case 'LECTURER_CHAIR':
+      return '[Click / E] Duduk di Kursi Dosen';
+    case 'LECTURER_LAPTOP':
+      return '[Click / E] Buka Laptop Dosen (Kontrol Kelas)';
+    case 'ATTENDANCE_BOOK':
+      return '[Click / E] Buka Buku Absen & Status PC';
+    default:
+      return '[Click / E] Interact';
+  }
+}
+
+function powerOffAllWorkstationsForBlackout(): void {
+  for (const id of WORKSTATION_IDS) {
+    const ws = getWorkstationStore(id).getState();
+    if (ws.state !== 'OFF') {
+      ws.forcePowerOff();
+    }
+    if (ws.monitorPoweredOn) {
+      ws.setMonitorPower(false);
+    }
+  }
+}
+
+function broadcastCurrentRoomEnvironment(): void {
+  const s = useLabStore.getState();
+  multiplayerService.broadcastRoomEnvironment({
+    mainPowerOn: s.mainPowerOn,
+    ceilingLightsOn: s.ceilingLightsOn,
+    acPoweredOn: s.acPoweredOn,
+    acTemperature: s.acTemperature,
+    acSwingOn: s.acSwingOn,
+    glassDoorOpen: s.glassDoorOpen,
+    glassDoorLocked: s.glassDoorLocked,
+    serverRackDoorOpen: s.serverRackDoorOpen,
+    labNetworkOnline: s.labNetworkOnline,
+    cabinetDoorOpen: s.cabinetDoorOpen,
+    cabinetItemsTaken: { ...s.cabinetItemsTaken },
+  });
 }
 
 export class LabSceneEngine {
@@ -158,7 +280,11 @@ export class LabSceneEngine {
   private workstations: ReturnType<typeof buildAllWorkstations> | null = null;
   private remoteAvatars: RemoteAvatarManager | null = null;
   private heldUsbHandle: ReturnType<typeof createHeldSanDiskUsb> | null = null;
+  private heldCabinetHandle: HeldLabItemsHandle | null = null;
+  private heldAcRemoteHandle: AcRemoteModelHandle | null = null;
   private plugAnimUntilMs = 0;
+  private acRemoteEquipStartMs = 0;
+  private acRemotePressUntilMs = 0;
   private isDraggingUsb = false;
   private isDrawingWhiteboard = false;
   private whiteboardDrawTool: 'MARKER' | 'ERASER' = 'MARKER';
@@ -189,10 +315,19 @@ export class LabSceneEngine {
   private screenCenter = new THREE.Vector2(0, 0);
   private pointerNdc = new THREE.Vector2();
   private lastTeleportSeq = 0;
+  private dragLookActive = false;
+  private dragLookLastX = 0;
+  private dragLookLastY = 0;
 
   // Camera transition state
   private transition: {
-    kind: 'TO_WORKSTATION' | 'TO_ROAMING' | 'TO_WHITEBOARD' | 'FROM_WHITEBOARD';
+    kind:
+      | 'TO_WORKSTATION'
+      | 'TO_ROAMING'
+      | 'TO_WHITEBOARD'
+      | 'FROM_WHITEBOARD'
+      | 'TO_LECTURER'
+      | 'FROM_LECTURER';
     pcId: WorkstationId | null;
     startTime: number;
     durationMs: number;
@@ -232,6 +367,8 @@ export class LabSceneEngine {
   private prevFocusedId: WorkstationId | null = useLabStore.getState().focusedWorkstationId;
   private prevMode = useLabStore.getState().interactionMode;
   private prevFocusMode = useLabStore.getState().isFocusMode;
+  private prevCeilingLightsOn = useLabStore.getState().ceilingLightsOn;
+  private prevHeldAcRemote = useLabStore.getState().heldAcRemote;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -415,7 +552,22 @@ export class LabSceneEngine {
       this.heldUsbHandle.group.visible = false;
       this.camera.add(this.heldUsbHandle.group);
 
+      this.heldCabinetHandle = createHeldLabItems();
+      this.heldCabinetHandle.group.position.set(0.18, -0.15, -0.34);
+      this.heldCabinetHandle.group.rotation.set(-0.18, -0.35, 0.1);
+      this.heldCabinetHandle.group.scale.setScalar(1.28);
+      this.heldCabinetHandle.group.visible = false;
+      this.camera.add(this.heldCabinetHandle.group);
+
+      this.heldAcRemoteHandle = createAcRemoteModel(true);
+      this.heldAcRemoteHandle.group.position.set(0.17, -0.14, -0.31);
+      this.heldAcRemoteHandle.group.rotation.set(-0.34, -0.24, 0.14);
+      this.heldAcRemoteHandle.group.scale.setScalar(1.35);
+      this.heldAcRemoteHandle.group.visible = false;
+      this.camera.add(this.heldAcRemoteHandle.group);
+
       this.roomHandle.applyQuality(useLabStore.getState().graphicsQuality);
+      this.applyCeilingLights(useLabStore.getState().ceilingLightsOn);
     } catch {
       // Fallback cleanly in constrained environments
       if (!this.screenMountEl.parentElement) {
@@ -452,6 +604,8 @@ export class LabSceneEngine {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('mousemove', this.onMouseMove);
+    window.addEventListener('wheel', this.onWheel, { passive: false });
+    window.addEventListener('lab-ac-remote-pulse', this.onAcRemotePulse);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
     this.container.addEventListener('pointerdown', this.onContainerPointerDown);
     this.container.addEventListener('pointermove', this.onContainerPointerMove);
@@ -463,11 +617,22 @@ export class LabSceneEngine {
       const prevMode = this.prevMode;
       const prevFocusedId = this.prevFocusedId;
       const prevFocusMode = this.prevFocusMode;
+      const prevCeilingLightsOn = this.prevCeilingLightsOn;
+      const prevHeldAcRemote = this.prevHeldAcRemote;
       this.prevMode = labState.interactionMode;
       this.prevFocusedId = labState.focusedWorkstationId;
       this.prevFocusMode = labState.isFocusMode;
+      this.prevCeilingLightsOn = labState.ceilingLightsOn;
+      this.prevHeldAcRemote = labState.heldAcRemote;
+
+      if (labState.heldAcRemote && !prevHeldAcRemote) {
+        this.acRemoteEquipStartMs = performance.now();
+      }
 
       this.roomHandle?.applyQuality(labState.graphicsQuality);
+      if (labState.ceilingLightsOn !== prevCeilingLightsOn) {
+        this.applyCeilingLights(labState.ceilingLightsOn);
+      }
 
       if (labState.teleportRequest && labState.teleportRequest.seq !== this.lastTeleportSeq) {
         this.lastTeleportSeq = labState.teleportRequest.seq;
@@ -486,6 +651,10 @@ export class LabSceneEngine {
           this.beginTransitionToWhiteboard();
         } else if (!labState.whiteboardFocused && prevMode === 'WHITEBOARD') {
           this.beginTransitionFromWhiteboard();
+        } else if (labState.lecturerSeated && prevMode !== 'LECTURER_SEAT') {
+          this.beginTransitionToLecturerSeat();
+        } else if (!labState.lecturerSeated && prevMode === 'LECTURER_SEAT') {
+          this.beginTransitionFromLecturerSeat();
         }
       }
 
@@ -509,6 +678,19 @@ export class LabSceneEngine {
     this.screenMountEl.scrollTop = 0;
     this.screenMountEl.scrollLeft = 0;
   };
+
+  private applyCeilingLights(on: boolean): void {
+    const effectiveOn = useLabStore.getState().mainPowerOn && on;
+    this.roomHandle?.setCeilingLightsOn(effectiveOn);
+    const bgHex = effectiveOn ? 0xdbe2ea : 0x162033;
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.setHex(bgHex);
+    }
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.setHex(bgHex);
+    }
+    this.webglRenderer?.setClearColor(bgHex, 1);
+  }
 
   private prefersReducedMotion(): boolean {
     return (
@@ -1069,6 +1251,92 @@ export class LabSceneEngine {
     };
   }
 
+  private beginTransitionToLecturerSeat(): void {
+    this.keys.clear();
+    this.focusTransition = null;
+    this.isFlatFocusActive = false;
+    this.dragLookActive = false;
+    if (this.webglRenderer) {
+      this.webglRenderer.domElement.style.visibility = 'visible';
+      this.webglRenderer.domElement.style.opacity = '1';
+      this.webglRenderer.domElement.style.pointerEvents = 'auto';
+    }
+    this.hideCss3dScreen();
+    this.exitPointerLock();
+
+    this.savedRoomPose.pos.copy(this.camera.position);
+    this.savedRoomPose.yaw = this.yaw;
+    this.savedRoomPose.pitch = this.pitch;
+
+    const toPos = new THREE.Vector3(
+      LECTURER_SEAT_POSE.pos.x,
+      LECTURER_SEAT_POSE.pos.y,
+      LECTURER_SEAT_POSE.pos.z
+    );
+    const lookMatrix = new THREE.Matrix4().lookAt(
+      toPos,
+      new THREE.Vector3(
+        LECTURER_SEAT_POSE.lookAt.x,
+        LECTURER_SEAT_POSE.lookAt.y,
+        LECTURER_SEAT_POSE.lookAt.z
+      ),
+      new THREE.Vector3(0, 1, 0)
+    );
+    const toQuat = new THREE.Quaternion().setFromRotationMatrix(lookMatrix);
+
+    if (!this.webglRenderer) {
+      this.camera.position.copy(toPos);
+      this.camera.quaternion.copy(toQuat);
+      this.camera.fov = 56;
+      this.camera.updateProjectionMatrix();
+      useLabStore.getState().finishTransitionToLecturerSeat();
+      return;
+    }
+
+    this.transition = {
+      kind: 'TO_LECTURER',
+      pcId: null,
+      startTime: performance.now(),
+      durationMs: 400,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      fromFov: this.camera.fov,
+      toPos,
+      toQuat,
+      toFov: 56,
+    };
+  }
+
+  private beginTransitionFromLecturerSeat(): void {
+    this.keys.clear();
+    this.container.style.cursor = '';
+
+    const toEuler = new THREE.Euler(this.savedRoomPose.pitch, this.savedRoomPose.yaw, 0, 'YXZ');
+    const toQuat = new THREE.Quaternion().setFromEuler(toEuler);
+
+    if (!this.webglRenderer) {
+      this.camera.position.copy(this.savedRoomPose.pos);
+      this.camera.quaternion.copy(toQuat);
+      this.camera.fov = ROAMING_FOV;
+      this.camera.updateProjectionMatrix();
+      useLabStore.getState().finishTransitionToRoaming();
+      return;
+    }
+
+    this.transition = {
+      kind: 'FROM_LECTURER',
+      pcId: null,
+      startTime: performance.now(),
+      durationMs: 360,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      fromFov: this.camera.fov,
+      toPos: this.savedRoomPose.pos.clone(),
+      toQuat,
+      toFov: ROAMING_FOV,
+    };
+  }
+
   private beginTransitionToWorkstation(pcId: WorkstationId): void {
     this.keys.clear();
     this.focusTransition = null;
@@ -1160,16 +1428,22 @@ export class LabSceneEngine {
 
   private syncProjectorOverlay(nowMs: number): void {
     const lab = useLabStore.getState();
+    const effectivePoweredOn = lab.mainPowerOn && lab.projectorPoweredOn;
     const hasVideo = Boolean(lab.projectorVideoId);
-    const beamKey = `${lab.projectorPoweredOn ? 1 : 0}|${lab.projectorVideoId ?? ''}|${lab.projectorBrightness.toFixed(2)}`;
+    const beamKey = `${effectivePoweredOn ? 1 : 0}|${lab.projectorVideoId ?? ''}|${lab.projectorBrightness.toFixed(2)}|${lab.labNetworkOnline ? 1 : 0}`;
     if (beamKey !== this.lastBeamKey || nowMs - this.lastBeamUpdateMs >= 66) {
       this.lastBeamKey = beamKey;
       this.lastBeamUpdateMs = nowMs;
-      this.projectorBeamSampler.setVideoId(lab.projectorPoweredOn ? lab.projectorVideoId : null);
-      const beamSample = this.projectorBeamSampler.sampleAt(nowMs, hasVideo);
+      this.projectorBeamSampler.setVideoId(
+        effectivePoweredOn && lab.labNetworkOnline ? lab.projectorVideoId : null
+      );
+      const beamSample = this.projectorBeamSampler.sampleAt(
+        nowMs,
+        hasVideo && lab.labNetworkOnline
+      );
       this.roomHandle?.updateProjectorBeam({
-        poweredOn: lab.projectorPoweredOn,
-        hasVideo,
+        poweredOn: effectivePoweredOn,
+        hasVideo: hasVideo && lab.labNetworkOnline,
         brightness: lab.projectorBrightness,
         leftColor: beamSample.leftColor,
         centerColor: beamSample.centerColor,
@@ -1189,7 +1463,7 @@ export class LabSceneEngine {
       this.tmpCamForward.dot(this.tmpToWb) > 0.12;
 
     const showProjector =
-      lab.projectorPoweredOn &&
+      effectivePoweredOn &&
       hasVideo &&
       !this.isFlatFocusActive &&
       this.focusTransition === null &&
@@ -1272,6 +1546,9 @@ export class LabSceneEngine {
 
   private onPointerLockChange = () => {
     const locked = Boolean(document.pointerLockElement);
+    if (locked) {
+      this.dragLookActive = false;
+    }
     useLabStore.getState().setPointerLocked(locked);
   };
 
@@ -1283,13 +1560,17 @@ export class LabSceneEngine {
       hardwareModalOpen,
       locatorOpen,
       projectorModalOpen,
+      acModalOpen,
+      lecturerModal,
     } = useLabStore.getState();
     if (
       interactionMode !== 'ROAMING' ||
       !pointerLocked ||
       hardwareModalOpen ||
       locatorOpen ||
-      projectorModalOpen
+      projectorModalOpen ||
+      acModalOpen ||
+      lecturerModal !== null
     ) {
       return;
     }
@@ -1300,7 +1581,8 @@ export class LabSceneEngine {
   };
 
   private onContainerContextMenu = (e: MouseEvent) => {
-    if (useLabStore.getState().interactionMode === 'WHITEBOARD') {
+    const mode = useLabStore.getState().interactionMode;
+    if (mode === 'WHITEBOARD' || mode === 'ROAMING') {
       e.preventDefault();
     }
   };
@@ -1353,21 +1635,56 @@ export class LabSceneEngine {
       return;
     }
 
-    // Roaming mode: lock pointer if unlocked, or left-click hovered 3D hardware / projector / whiteboard
+    // Roaming mode: lock pointer if unlocked (and start drag-look fallback), or left-click hovered 3D hardware / projector / light switch / room props / whiteboard
     if (
       lab.interactionMode === 'ROAMING' &&
       !lab.locatorOpen &&
       !lab.hardwareModalOpen &&
-      !lab.projectorModalOpen
+      !lab.projectorModalOpen &&
+      !lab.acModalOpen &&
+      lab.lecturerModal === null
     ) {
       if (!lab.pointerLocked && e.target === this.webglRenderer?.domElement) {
-        this.requestPointerLock();
+        if (e.button === 0 || e.button === 2) {
+          this.dragLookActive = true;
+          this.dragLookLastX = e.clientX;
+          this.dragLookLastY = e.clientY;
+        }
+        if (e.button === 0) {
+          this.requestPointerLock();
+        }
         return;
       }
       if (lab.pointerLocked && e.button === 0 && lab.hoveredTarget) {
         this.triggerHardwarePartAction(lab.hoveredTarget.pcId, lab.hoveredTarget.part);
         return;
       }
+    }
+
+    // Lecturer seat mode: click Laptop or Attendance Book right on desk
+    if (
+      lab.interactionMode === 'LECTURER_SEAT' &&
+      lab.lecturerModal === null &&
+      this.roomHandle &&
+      this.webglRenderer &&
+      e.button === 0
+    ) {
+      const rect = this.container.getBoundingClientRect();
+      this.pointerNdc.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+      this.raycaster.far = 3.5;
+      const roomHits = this.raycaster.intersectObjects(this.roomHandle.roomInteractables, false);
+      const hit = roomHits.find((h) => {
+        const p = h.object.userData?.part as InteractablePart | undefined;
+        return h.object.userData?.active !== false && (p === 'LECTURER_LAPTOP' || p === 'ATTENDANCE_BOOK');
+      });
+      if (hit) {
+        this.triggerHardwarePartAction(null, hit.object.userData.part as InteractablePart);
+      }
+      return;
     }
 
     // Normal Monitor View: click desk USB (also starts drag-and-drop), tower USB port, or tower buttons
@@ -1459,6 +1776,55 @@ export class LabSceneEngine {
     }
 
     if (
+      this.dragLookActive &&
+      lab.interactionMode === 'ROAMING' &&
+      !lab.pointerLocked &&
+      !lab.locatorOpen &&
+      !lab.hardwareModalOpen &&
+      !lab.projectorModalOpen &&
+      !lab.acModalOpen &&
+      lab.lecturerModal === null
+    ) {
+      const dx = e.clientX - this.dragLookLastX;
+      const dy = e.clientY - this.dragLookLastY;
+      this.dragLookLastX = e.clientX;
+      this.dragLookLastY = e.clientY;
+      const sens = 0.0032 * lab.mouseSensitivity;
+      this.yaw -= dx * sens;
+      this.pitch = Math.max(-1.25, Math.min(1.15, this.pitch - dy * sens));
+      return;
+    }
+
+    if (
+      lab.interactionMode === 'LECTURER_SEAT' &&
+      lab.lecturerModal === null &&
+      this.roomHandle &&
+      this.webglRenderer
+    ) {
+      const rect = this.container.getBoundingClientRect();
+      this.pointerNdc.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+      this.raycaster.far = 3.5;
+      const roomHits = this.raycaster.intersectObjects(this.roomHandle.roomInteractables, false);
+      const hit = roomHits.find((h) => {
+        const p = h.object.userData?.part as InteractablePart | undefined;
+        return h.object.userData?.active !== false && (p === 'LECTURER_LAPTOP' || p === 'ATTENDANCE_BOOK');
+      });
+      if (hit) {
+        const part = hit.object.userData.part as InteractablePart;
+        lab.setHoveredTarget({ pcId: null, part, actionHint: buildRoomInteractableHint(part) });
+        this.container.style.cursor = 'pointer';
+      } else {
+        lab.setHoveredTarget(null);
+        this.container.style.cursor = '';
+      }
+      return;
+    }
+
+    if (
       lab.interactionMode !== 'WORKSTATION' ||
       !lab.focusedWorkstationId ||
       lab.isSpectating ||
@@ -1513,6 +1879,7 @@ export class LabSceneEngine {
   };
 
   private onContainerPointerUp = (e: PointerEvent) => {
+    this.dragLookActive = false;
     this.finishWhiteboardStroke();
     if (!this.isDraggingUsb) return;
     this.isDraggingUsb = false;
@@ -1558,6 +1925,131 @@ export class LabSceneEngine {
       lab.setProjectorModalOpen(true);
       return;
     }
+    if (part === 'LIGHT_SWITCH') {
+      const nextOn = !lab.ceilingLightsOn;
+      soundEngine.playLightSwitchClick(nextOn);
+      lab.setCeilingLightsOn(nextOn);
+      multiplayerService.broadcastRoomLights(nextOn);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'AC_REMOTE_HOLDER') {
+      if (lab.heldAcRemote) {
+        soundEngine.playCabinetDoor(false);
+        lab.returnAcRemote();
+      } else {
+        soundEngine.playCabinetDoor(true);
+        lab.pickupAcRemote();
+      }
+      return;
+    }
+    if (part === 'AC_UNIT') {
+      if (!lab.mainPowerOn || !lab.heldAcRemote) {
+        soundEngine.playDoorLocked();
+        return;
+      }
+      const nextAcOn = !lab.acPoweredOn;
+      soundEngine.playAcBeep();
+      lab.setAcPoweredOn(nextAcOn);
+      this.triggerHeldAcRemotePulse();
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'GLASS_DOOR') {
+      if (lab.glassDoorLocked) {
+        soundEngine.playDoorLocked();
+        return;
+      }
+      const nextOpen = !lab.glassDoorOpen;
+      soundEngine.playDoorAction(nextOpen);
+      lab.setGlassDoorOpen(nextOpen);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'GLASS_DOOR_LOCK') {
+      const nextLocked = !lab.glassDoorLocked;
+      soundEngine.playDoorLocked();
+      lab.setGlassDoorLocked(nextLocked);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'MCB_MAIN_BREAKER') {
+      const nextMainPower = !lab.mainPowerOn;
+      soundEngine.playMcbBreaker(nextMainPower);
+      lab.setMainPowerOn(nextMainPower);
+      if (!nextMainPower) {
+        powerOffAllWorkstationsForBlackout();
+      }
+      this.applyCeilingLights(useLabStore.getState().ceilingLightsOn);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'SERVER_RACK_DOOR') {
+      const nextOpen = !lab.serverRackDoorOpen;
+      soundEngine.playDoorAction(nextOpen);
+      lab.setServerRackDoorOpen(nextOpen);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'SERVER_ROUTER_SWITCH') {
+      if (!lab.mainPowerOn) {
+        soundEngine.playDoorLocked();
+        return;
+      }
+      const nextOnline = !lab.labNetworkOnline;
+      soundEngine.playRouterSwitch(nextOnline);
+      lab.setLabNetworkOnline(nextOnline);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'CABINET_DOOR') {
+      const nextOpen = !lab.cabinetDoorOpen;
+      soundEngine.playCabinetDoor(nextOpen);
+      lab.setCabinetDoorOpen(nextOpen);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'CABINET_ITEM_USB') {
+      soundEngine.playUsbAction(true);
+      lab.pickupCabinetItem('SPARE_USB');
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'CABINET_ITEM_SCREWDRIVER') {
+      soundEngine.playKeyPress();
+      lab.pickupCabinetItem('SCREWDRIVER');
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'CABINET_ITEM_MARKER') {
+      soundEngine.playKeyPress();
+      lab.pickupCabinetItem('MARKER');
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'CABINET_ITEM_CABLE') {
+      soundEngine.playUsbAction(true);
+      lab.pickupCabinetItem('LAN_CABLE');
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'LECTURER_CHAIR') {
+      soundEngine.playKeyPress();
+      lab.focusLecturerSeat();
+      return;
+    }
+    if (part === 'LECTURER_LAPTOP') {
+      soundEngine.playKeyPress();
+      this.exitPointerLock();
+      lab.setLecturerModal('LAPTOP');
+      return;
+    }
+    if (part === 'ATTENDANCE_BOOK') {
+      soundEngine.playKeyPress();
+      this.exitPointerLock();
+      lab.setLecturerModal('ATTENDANCE');
+      return;
+    }
     if (part === 'WHITEBOARD') {
       lab.focusWhiteboard();
       return;
@@ -1589,12 +2081,20 @@ export class LabSceneEngine {
     }
 
     if (part === 'MONITOR_POWER_BUTTON') {
+      if (!lab.mainPowerOn && !store.monitorPoweredOn) {
+        soundEngine.playDoorLocked();
+        return;
+      }
       soundEngine.playPowerClick(!store.monitorPoweredOn);
       store.toggleMonitorPower();
       return;
     }
     if (part === 'POWER_BUTTON') {
       if (store.state === 'OFF') {
+        if (!lab.mainPowerOn) {
+          soundEngine.playDoorLocked();
+          return;
+        }
         soundEngine.playPowerClick(true);
         store.powerOn();
       } else {
@@ -1604,6 +2104,10 @@ export class LabSceneEngine {
       return;
     }
     if (part === 'RESET_BUTTON') {
+      if (!lab.mainPowerOn) {
+        soundEngine.playDoorLocked();
+        return;
+      }
       soundEngine.playRestartRelay();
       store.rebootToBiosPost();
       return;
@@ -1614,13 +2118,18 @@ export class LabSceneEngine {
       if (usb.attached) {
         soundEngine.playUsbAction(false);
         store.setDiskAttached(usb.key, false);
-        if (lab.heldUsbPcId === null) {
+        if (lab.heldUsbPcId === null && lab.heldCabinetItem === null) {
           lab.pickupUsb(pcId);
         }
-      } else if (lab.heldUsbPcId !== null) {
+      } else if (lab.heldUsbPcId !== null || lab.heldCabinetItem === 'SPARE_USB') {
         soundEngine.playUsbAction(true);
         store.setDiskAttached(usb.key, true);
-        lab.clearHeldUsb();
+        if (lab.heldUsbPcId !== null) {
+          lab.clearHeldUsb();
+        } else {
+          lab.consumeHeldCabinetItem();
+          broadcastCurrentRoomEnvironment();
+        }
         this.plugAnimUntilMs = performance.now() + 180;
       } else {
         soundEngine.playKeyPress();
@@ -1630,9 +2139,60 @@ export class LabSceneEngine {
     lab.focusWorkstation(pcId);
   }
 
+  private triggerHeldAcRemotePulse(): void {
+    const now = performance.now();
+    this.acRemotePressUntilMs = now + 260;
+    this.heldAcRemoteHandle?.triggerIrPulse(now);
+  }
+
+  private onAcRemotePulse = () => {
+    this.triggerHeldAcRemotePulse();
+  };
+
+  private onWheel = (e: WheelEvent) => {
+    const lab = useLabStore.getState();
+    const activeTag = document.activeElement?.tagName;
+    const inTextInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+    if (
+      lab.interactionMode !== 'ROAMING' ||
+      !lab.heldAcRemote ||
+      inTextInput ||
+      lab.locatorOpen ||
+      lab.hardwareModalOpen ||
+      lab.projectorModalOpen ||
+      lab.acModalOpen ||
+      lab.lecturerModal !== null
+    ) {
+      return;
+    }
+    if (Math.abs(e.deltaY) < 1) return;
+    e.preventDefault();
+    if (!lab.mainPowerOn) {
+      soundEngine.playDoorLocked();
+      return;
+    }
+    const delta = e.deltaY < 0 ? 1 : -1;
+    const nextTemp = Math.min(28, Math.max(16, lab.acTemperature + delta));
+    if (!lab.acPoweredOn) {
+      lab.setAcPoweredOn(true);
+    }
+    if (nextTemp !== lab.acTemperature) {
+      lab.setAcTemperature(nextTemp);
+    }
+    soundEngine.playAcBeep();
+    this.triggerHeldAcRemotePulse();
+    broadcastCurrentRoomEnvironment();
+  };
+
   private onKeyDown = (e: KeyboardEvent) => {
     const lab = useLabStore.getState();
-    if (lab.locatorOpen || lab.hardwareModalOpen || lab.projectorModalOpen) {
+    if (
+      lab.locatorOpen ||
+      lab.hardwareModalOpen ||
+      lab.projectorModalOpen ||
+      lab.acModalOpen ||
+      lab.lecturerModal !== null
+    ) {
       return;
     }
 
@@ -1650,6 +2210,15 @@ export class LabSceneEngine {
         e.preventDefault();
         soundEngine.playUsbAction(false);
         lab.clearHeldUsb();
+      } else if (lab.heldCabinetItem !== null && lab.interactionMode === 'ROAMING') {
+        e.preventDefault();
+        soundEngine.playCabinetDoor(false);
+        lab.returnCabinetItem();
+        broadcastCurrentRoomEnvironment();
+      } else if (lab.heldAcRemote && lab.interactionMode === 'ROAMING') {
+        e.preventDefault();
+        soundEngine.playCabinetDoor(false);
+        lab.returnAcRemote();
       }
       return;
     }
@@ -1682,6 +2251,34 @@ export class LabSceneEngine {
       return;
     }
 
+    if (code === 'KeyR' && lab.heldAcRemote && !inTextInput) {
+      e.preventDefault();
+      if (!lab.mainPowerOn) {
+        soundEngine.playDoorLocked();
+        return;
+      }
+      const nextAcOn = !lab.acPoweredOn;
+      soundEngine.playAcBeep();
+      lab.setAcPoweredOn(nextAcOn);
+      this.triggerHeldAcRemotePulse();
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+
+    if (code === 'KeyF' && lab.heldAcRemote && !inTextInput) {
+      e.preventDefault();
+      if (!lab.mainPowerOn) {
+        soundEngine.playDoorLocked();
+        return;
+      }
+      const nextSwing = !lab.acSwingOn;
+      soundEngine.playAcBeep();
+      lab.setAcSwingOn(nextSwing);
+      this.triggerHeldAcRemotePulse();
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+
     this.keys.add(code);
   };
 
@@ -1690,9 +2287,24 @@ export class LabSceneEngine {
   };
 
   private updateRoamingMovement(dtSec: number): void {
-    const { interactionMode, moveSpeed, locatorOpen, hardwareModalOpen, projectorModalOpen } =
-      useLabStore.getState();
-    if (interactionMode !== 'ROAMING' || locatorOpen || hardwareModalOpen || projectorModalOpen)
+    const {
+      interactionMode,
+      moveSpeed,
+      locatorOpen,
+      hardwareModalOpen,
+      projectorModalOpen,
+      acModalOpen,
+      lecturerModal,
+      glassDoorOpen,
+    } = useLabStore.getState();
+    if (
+      interactionMode !== 'ROAMING' ||
+      locatorOpen ||
+      hardwareModalOpen ||
+      projectorModalOpen ||
+      acModalOpen ||
+      lecturerModal !== null
+    )
       return;
 
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -1721,7 +2333,10 @@ export class LabSceneEngine {
         this.playerPos.x,
         this.playerPos.z,
         this.playerPos.x + dx,
-        this.playerPos.z + dz
+        this.playerPos.z + dz,
+        undefined,
+        undefined,
+        glassDoorOpen
       );
       this.playerPos.set(resolved.x, PLAYER_EYE_HEIGHT, resolved.z);
     }
@@ -1756,11 +2371,77 @@ export class LabSceneEngine {
           this.roomHandle.projectorInteractables,
           false
         );
-        if (projHits.length > 0) {
+        this.raycaster.far = 4.2;
+        const lightHits = this.raycaster.intersectObjects(
+          this.roomHandle.lightSwitchInteractables,
+          false
+        );
+        this.raycaster.far = 4.4;
+        const roomHits = this.raycaster.intersectObjects(
+          this.roomHandle.roomInteractables,
+          false
+        );
+
+        const activeRoomHits = roomHits.filter(
+          (h) => h.object.userData?.part && h.object.userData?.active !== false
+        );
+        const nearestRoomDist = activeRoomHits[0]?.distance ?? Infinity;
+        activeRoomHits.sort((a, b) => {
+          const aNear = a.distance - nearestRoomDist <= 0.2 ? 0 : 1;
+          const bNear = b.distance - nearestRoomDist <= 0.2 ? 0 : 1;
+          if (aNear !== bNear) return aNear - bNear;
+          if (aNear === 0) {
+            const pA = a.object.userData.part as InteractablePart;
+            const pB = b.object.userData.part as InteractablePart;
+            return PART_PRIORITY[pA] - PART_PRIORITY[pB];
+          }
+          return a.distance - b.distance;
+        });
+
+        const bestProj = projHits[0];
+        const bestLight = lightHits[0];
+        const bestRoom = activeRoomHits[0];
+
+        const candidates: Array<{ dist: number; kind: 'LIGHT' | 'PROJ' | 'ROOM'; part?: InteractablePart }> =
+          [];
+        if (bestLight) candidates.push({ dist: bestLight.distance, kind: 'LIGHT' });
+        if (bestProj) candidates.push({ dist: bestProj.distance, kind: 'PROJ' });
+        if (bestRoom) {
+          candidates.push({
+            dist: bestRoom.distance,
+            kind: 'ROOM',
+            part: bestRoom.object.userData.part as InteractablePart,
+          });
+        }
+        candidates.sort((a, b) => a.dist - b.dist);
+        const winner = candidates[0];
+
+        if (winner?.kind === 'LIGHT') {
+          const lightsOn = useLabStore.getState().ceilingLightsOn;
+          useLabStore.getState().setHoveredTarget({
+            pcId: null,
+            part: 'LIGHT_SWITCH',
+            actionHint: lightsOn
+              ? '[Click / E] Light Switch — Turn Off Ceiling Lights'
+              : '[Click / E] Light Switch — Turn On Ceiling Lights',
+          });
+          return;
+        }
+
+        if (winner?.kind === 'PROJ') {
           useLabStore.getState().setHoveredTarget({
             pcId: null,
             part: 'PROJECTOR',
             actionHint: '[Click / E] Projector Control (YouTube / Power)',
+          });
+          return;
+        }
+
+        if (winner?.kind === 'ROOM' && winner.part) {
+          useLabStore.getState().setHoveredTarget({
+            pcId: null,
+            part: winner.part,
+            actionHint: buildRoomInteractableHint(winner.part),
           });
           return;
         }
@@ -1811,6 +2492,8 @@ export class LabSceneEngine {
         useLabStore.getState().finishTransitionToWorkstation();
       } else if (done.kind === 'TO_WHITEBOARD') {
         useLabStore.getState().finishTransitionToWhiteboard();
+      } else if (done.kind === 'TO_LECTURER') {
+        useLabStore.getState().finishTransitionToLecturerSeat();
       } else {
         useLabStore.getState().finishTransitionToRoaming();
       }
@@ -1826,25 +2509,76 @@ export class LabSceneEngine {
     }
   }
 
-  private updateHeldUsbPose(nowMs: number, heldUsbPcId: WorkstationId | null): void {
-    if (!this.heldUsbHandle) return;
+  private updateHeldUsbPose(
+    nowMs: number,
+    heldUsbPcId: WorkstationId | null,
+    heldCabinetItem: import('../store/useLabStore').CabinetItemId | null = null,
+    heldAcRemote = false
+  ): void {
     const lab = useLabStore.getState();
-    const shouldShow =
-      (heldUsbPcId !== null || nowMs < this.plugAnimUntilMs) &&
-      !this.isFlatFocusActive &&
-      lab.interactionMode !== 'START' &&
-      lab.interactionMode !== 'PAUSED';
-    this.heldUsbHandle.group.visible = shouldShow;
-    if (!shouldShow) return;
+    const activeUiBlocked =
+      this.isFlatFocusActive ||
+      lab.interactionMode === 'START' ||
+      lab.interactionMode === 'PAUSED';
 
-    const bob = Math.sin(nowMs * 0.0042) * 0.0045;
-    const lungeT =
-      nowMs < this.plugAnimUntilMs ? (this.plugAnimUntilMs - nowMs) / 180 : 0;
-    this.heldUsbHandle.group.position.set(
-      0.18,
-      -0.15 + bob,
-      -0.34 - lungeT * 0.055
-    );
+    if (this.heldUsbHandle) {
+      const shouldShowUsb = (heldUsbPcId !== null || nowMs < this.plugAnimUntilMs) && !activeUiBlocked;
+      this.heldUsbHandle.group.visible = shouldShowUsb;
+      if (shouldShowUsb) {
+        const bob = Math.sin(nowMs * 0.0042) * 0.0045;
+        const lungeT = nowMs < this.plugAnimUntilMs ? (this.plugAnimUntilMs - nowMs) / 180 : 0;
+        this.heldUsbHandle.group.position.set(0.18, -0.15 + bob, -0.34 - lungeT * 0.055);
+      }
+    }
+
+    if (this.heldCabinetHandle) {
+      const shouldShowItem =
+        heldCabinetItem !== null && !activeUiBlocked && heldUsbPcId === null && !heldAcRemote;
+      this.heldCabinetHandle.setItem(shouldShowItem ? heldCabinetItem : null);
+      if (shouldShowItem) {
+        const bob = Math.sin(nowMs * 0.0042) * 0.0045;
+        this.heldCabinetHandle.group.position.set(0.18, -0.15 + bob, -0.34);
+      }
+    }
+
+    if (this.heldAcRemoteHandle) {
+      const shouldShowRemote =
+        heldAcRemote && !activeUiBlocked && heldUsbPcId === null && heldCabinetItem === null;
+      this.heldAcRemoteHandle.group.visible = shouldShowRemote;
+      if (shouldShowRemote) {
+        const equipElapsed = Math.min(1, Math.max(0, (nowMs - this.acRemoteEquipStartMs) / 240));
+        const equipDrop = (1 - equipElapsed) * (1 - equipElapsed) * 0.14;
+        const pressT =
+          nowMs < this.acRemotePressUntilMs
+            ? Math.sin(((this.acRemotePressUntilMs - nowMs) / 260) * Math.PI)
+            : 0;
+        const isWalking =
+          lab.interactionMode === 'ROAMING' &&
+          (this.keys.has('KeyW') ||
+            this.keys.has('KeyA') ||
+            this.keys.has('KeyS') ||
+            this.keys.has('KeyD'));
+        const bob = Math.sin(nowMs * (isWalking ? 0.0085 : 0.0038)) * (isWalking ? 0.0075 : 0.0035);
+        const swayX = isWalking ? Math.cos(nowMs * 0.00425) * 0.005 : 0;
+        this.heldAcRemoteHandle.group.position.set(
+          0.17 + swayX,
+          -0.14 + bob - equipDrop + pressT * 0.022,
+          -0.31 - pressT * 0.048
+        );
+        this.heldAcRemoteHandle.group.rotation.set(
+          -0.34 - pressT * 0.24 - equipDrop * 1.4,
+          -0.24 + swayX * 1.2,
+          0.14
+        );
+        this.heldAcRemoteHandle.updateScreen(
+          lab.acPoweredOn,
+          lab.acTemperature,
+          lab.acSwingOn,
+          lab.mainPowerOn
+        );
+        this.heldAcRemoteHandle.updateIrPulse(nowMs);
+      }
+    }
   }
 
   private getHiddenSeatedPcId(): WorkstationId | null {
@@ -1883,11 +2617,12 @@ export class LabSceneEngine {
         this.showCss3dScreen(lab.focusedWorkstationId);
       }
 
-      this.updateHeldUsbPose(nowMs, lab.heldUsbPcId);
+      this.updateHeldUsbPose(nowMs, lab.heldUsbPcId, lab.heldCabinetItem, lab.heldAcRemote);
       if (
         lab.interactionMode === 'ROAMING' ||
         lab.interactionMode === 'WORKSTATION' ||
-        lab.interactionMode === 'WHITEBOARD'
+        lab.interactionMode === 'WHITEBOARD' ||
+        lab.interactionMode === 'LECTURER_SEAT'
       ) {
         const isMoving =
           lab.interactionMode === 'ROAMING' &&
@@ -1930,6 +2665,24 @@ export class LabSceneEngine {
       }
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());
       this.roomHandle?.updateRealtimeClock();
+      this.roomHandle?.updateRoomState(
+        {
+          mainPowerOn: lab.mainPowerOn,
+          ceilingLightsOn: lab.ceilingLightsOn,
+          acPoweredOn: lab.acPoweredOn,
+          acTemperature: lab.acTemperature,
+          acSwingOn: lab.acSwingOn,
+          glassDoorOpen: lab.glassDoorOpen,
+          glassDoorLocked: lab.glassDoorLocked,
+          serverRackDoorOpen: lab.serverRackDoorOpen,
+          labNetworkOnline: lab.labNetworkOnline,
+          cabinetDoorOpen: lab.cabinetDoorOpen,
+          cabinetItemsTaken: lab.cabinetItemsTaken,
+          heldAcRemote: lab.heldAcRemote,
+        },
+        dtSec,
+        nowMs
+      );
       this.syncWorkstations(nowMs);
       this.syncProjectorOverlay(nowMs);
       this.roomHandle?.whiteboard.flushTexture();
@@ -1977,6 +2730,8 @@ export class LabSceneEngine {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('mousemove', this.onMouseMove);
+    window.removeEventListener('wheel', this.onWheel);
+    window.removeEventListener('lab-ac-remote-pulse', this.onAcRemotePulse);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
     this.container.removeEventListener('pointerdown', this.onContainerPointerDown);
     this.container.removeEventListener('pointermove', this.onContainerPointerMove);
@@ -1991,6 +2746,8 @@ export class LabSceneEngine {
     this.projectorCutoutMesh?.geometry.dispose();
     this.projectorCutoutMat?.dispose();
     this.heldUsbHandle?.dispose();
+    this.heldCabinetHandle?.dispose();
+    this.heldAcRemoteHandle?.dispose();
     this.workstations?.dispose();
     this.roomHandle?.dispose();
     this.monitorTextures?.dispose();

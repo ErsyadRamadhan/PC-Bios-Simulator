@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -30,11 +30,23 @@ export function PartitionQuestionPopup() {
   const isFocusMode = useLabStore((s) => s.isFocusMode);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
+  const sharedPartitionChallenge = useLabStore((s) => s.sharedPartitionChallenge);
+  const setPartitionCompleted = useLabStore((s) => s.setPartitionCompleted);
 
   const [questionsByPc, setQuestionsByPc] = useState<
     Record<string, PartitionChallengeQuestion | null>
   >({});
   const [collapsed, setCollapsed] = useState(false);
+  const appliedChallengeIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!sharedPartitionChallenge || sharedPartitionChallenge.id === appliedChallengeIdRef.current) {
+      return;
+    }
+    appliedChallengeIdRef.current = sharedPartitionChallenge.id;
+    setQuestionsByPc((prev) => ({ ...prev, [pcId]: sharedPartitionChallenge.question }));
+    setCollapsed(false);
+  }, [pcId, sharedPartitionChallenge]);
 
   const isPartitionStage =
     simState === 'DISK_SELECTION' || simState === 'PARTITION_MANAGEMENT';
@@ -50,6 +62,12 @@ export function PartitionQuestionPopup() {
     if (!activeQuestion) return null;
     return evaluatePartitionQuestion(activeQuestion, disks, hardware, bios);
   }, [activeQuestion, bios, disks, hardware]);
+
+  useEffect(() => {
+    if (activeQuestion && evaluation) {
+      setPartitionCompleted(pcId, evaluation.completed);
+    }
+  }, [activeQuestion, evaluation, pcId, setPartitionCompleted]);
 
   if (!isPartitionStage || isSpectating || hardwareModalOpen || locatorOpen) {
     return null;

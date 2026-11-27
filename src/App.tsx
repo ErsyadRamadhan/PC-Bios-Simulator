@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
+import { AcControlModal } from './components/lab/AcControlModal';
 import { LabHud } from './components/lab/LabHud';
+import {
+  AttendanceBookModal,
+  LecturerLaptopModal,
+  LecturerSeatBar,
+} from './components/lab/LecturerDeskModals';
 import { MonitorDisplaySurface } from './components/lab/MonitorDisplaySurface';
 import { ProjectorControlModal } from './components/lab/ProjectorControlModal';
 import { ProjectorScreenSurface } from './components/lab/ProjectorScreenSurface';
@@ -33,6 +39,11 @@ export function App() {
   const isSpectating = useLabStore((s) => s.isSpectating);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
+  const acModalOpen = useLabStore((s) => s.acModalOpen);
+  const lecturerModal = useLabStore((s) => s.lecturerModal);
+  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
+  const acPoweredOn = useLabStore((s) => s.acPoweredOn);
+  const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
   const audioMuted = useLabStore((s) => s.audioMuted);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
 
@@ -41,9 +52,13 @@ export function App() {
   const exitFocusMode = useLabStore((s) => s.exitFocusMode);
   const leaveWorkstation = useLabStore((s) => s.leaveWorkstation);
   const leaveWhiteboard = useLabStore((s) => s.leaveWhiteboard);
+  const leaveLecturerSeat = useLabStore((s) => s.leaveLecturerSeat);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
   const setProjectorModalOpen = useLabStore((s) => s.setProjectorModalOpen);
+  const setAcModalOpen = useLabStore((s) => s.setAcModalOpen);
+  const setLecturerModal = useLabStore((s) => s.setLecturerModal);
+  const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
 
   // Initialize 3D Computer Laboratory WebGL + CSS3D Scene
   useEffect(() => {
@@ -106,11 +121,58 @@ export function App() {
     };
   }, [audioMuted, focusedWorkstationId, interactionMode]);
 
+  // Subtle ambient split-AC airflow hum while inside powered lab
+  useEffect(() => {
+    const active =
+      mainPowerOn &&
+      acPoweredOn &&
+      !audioMuted &&
+      interactionMode !== 'START' &&
+      interactionMode !== 'PAUSED';
+    soundEngine.updateAmbientAc(active);
+    return () => {
+      soundEngine.updateAmbientAc(false);
+    };
+  }, [acPoweredOn, audioMuted, interactionMode, mainPowerOn]);
+
+  // Auto-dismiss class announcement banner after 10 seconds
+  useEffect(() => {
+    if (!activeAnnouncement) return;
+    const id = window.setTimeout(() => {
+      setActiveAnnouncement(null);
+    }, 10000);
+    return () => window.clearTimeout(id);
+  }, [activeAnnouncement, setActiveAnnouncement]);
+
   // Global real-time multiplayer handlers and tab close cleanup
   useEffect(() => {
     multiplayerService.setHandlers({
       onRemoteProjector: (proj) => {
         useLabStore.getState().applyRemoteProjectorState(proj);
+      },
+      onRemoteRoomLights: (state) => {
+        useLabStore.getState().setCeilingLightsOn(state.lightsOn);
+      },
+      onRemoteRoomEnvironment: (env) => {
+        useLabStore.getState().applyRemoteRoomEnvironment(env);
+        if (!env.mainPowerOn) {
+          const wsIds = Array.from({ length: 16 }, (_, i) =>
+            `PC-${String(i + 1).padStart(2, '0')}` as WorkstationId
+          );
+          for (const pcId of wsIds) {
+            const ws = getWorkstationStore(pcId).getState();
+            if (ws.state !== 'OFF') ws.forcePowerOff();
+            if (ws.monitorPoweredOn) ws.setMonitorPower(false);
+          }
+        }
+      },
+      onRemoteAnnouncement: (ann) => {
+        soundEngine.playAnnouncementChime();
+        useLabStore.getState().setActiveAnnouncement(ann);
+      },
+      onRemotePartitionChallenge: (challenge) => {
+        soundEngine.playAnnouncementChime();
+        useLabStore.getState().setSharedPartitionChallenge(challenge);
       },
       onRemoteWhiteboardBroadcast: (payload) => {
         engineRef.current?.applyRemoteWhiteboardAction(payload);
@@ -273,6 +335,24 @@ export function App() {
         return;
       }
 
+      if (acModalOpen) {
+        e.preventDefault();
+        setAcModalOpen(false);
+        return;
+      }
+
+      if (lecturerModal !== null) {
+        e.preventDefault();
+        setLecturerModal(null);
+        return;
+      }
+
+      if (interactionMode === 'LECTURER_SEAT') {
+        e.preventDefault();
+        leaveLecturerSeat();
+        return;
+      }
+
       if (interactionMode === 'WORKSTATION' && focusedWorkstationId) {
         if (isSpectating) {
           e.preventDefault();
@@ -328,11 +408,16 @@ export function App() {
     interactionMode,
     isSpectating,
     leaveWhiteboard,
+    leaveLecturerSeat,
     leaveWorkstation,
     locatorOpen,
     pauseLab,
     projectorModalOpen,
+    acModalOpen,
+    lecturerModal,
+    setAcModalOpen,
     setHardwareModalOpen,
+    setLecturerModal,
     setLocatorOpen,
     setProjectorModalOpen,
     startRoaming,
@@ -376,6 +461,14 @@ export function App() {
 
       {/* Ceiling / Wall Projector Control Modal (YouTube Link & Power) */}
       <ProjectorControlModal />
+
+      {/* Split AC Remote Control Modal */}
+      <AcControlModal />
+
+      {/* Lecturer Desk Seat Overlay & Laptop / Attendance Book Modals */}
+      <LecturerSeatBar />
+      <AttendanceBookModal />
+      <LecturerLaptopModal />
 
       {/* Game HUD, Start Entry, Crosshair, Settings & 4x4 Locator */}
       <LabHud onRequestPointerLock={() => engineRef.current?.requestPointerLock()} />

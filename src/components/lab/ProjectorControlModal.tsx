@@ -26,6 +26,8 @@ function syncProjectorToWorld(
 }
 
 export function ProjectorControlModal() {
+  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
+  const labNetworkOnline = useLabStore((s) => s.labNetworkOnline);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const projectorPoweredOn = useLabStore((s) => s.projectorPoweredOn);
   const projectorYoutubeUrl = useLabStore((s) => s.projectorYoutubeUrl);
@@ -107,6 +109,22 @@ export function ProjectorControlModal() {
 
         {/* Body */}
         <div className="p-5 space-y-4">
+          {!mainPowerOn && (
+            <div
+              data-testid="projector-blackout-warning"
+              className="rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[11.5px] font-medium text-[#B91C1C]"
+            >
+              Listrik Lab Mati (MCB OFF). Naikkan tuas Panel MCB di dinding belakang untuk menyalakan proyektor.
+            </div>
+          )}
+          {mainPowerOn && !labNetworkOnline && (
+            <div
+              data-testid="projector-offline-warning"
+              className="rounded-[2px] border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-[11.5px] font-medium text-[#B45309]"
+            >
+              Router Rack Server 42U sedang Offline — video YouTube tidak dapat terhubung ke internet sampai router dinyalakan.
+            </div>
+          )}
           {/* Power Toggle */}
           <div className="flex items-center justify-between rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] px-3.5 py-2.5">
             <div className="space-y-0.5">

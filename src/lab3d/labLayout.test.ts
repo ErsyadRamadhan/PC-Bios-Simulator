@@ -12,6 +12,7 @@ import { buildLabRoom } from './RoomBuilder';
 import { buildYouTubeEmbedUrl, parseYouTubeVideoId } from './youtubeUtils';
 import {
   AISLE_X,
+  CEILING_LAMP_POSITIONS,
   LAB_COLLIDERS,
   PLAYER_RADIUS,
   SPAWN_POSE,
@@ -264,6 +265,175 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(mat.uniforms.uOpacity.value).toBe(0);
 
     sampler.dispose();
+    room.dispose();
+    textures.dispose();
+  });
+
+  it('places 4 ceiling lamps at the 4 room corners and toggles lighting via the 3D wall light switches', () => {
+    expect(CEILING_LAMP_POSITIONS).toHaveLength(4);
+    expect(CEILING_LAMP_POSITIONS.filter(([x, z]) => x < 0 && z < 0)).toHaveLength(1);
+    expect(CEILING_LAMP_POSITIONS.filter(([x, z]) => x > 0 && z < 0)).toHaveLength(1);
+    expect(CEILING_LAMP_POSITIONS.filter(([x, z]) => x < 0 && z > 0)).toHaveLength(1);
+    expect(CEILING_LAMP_POSITIONS.filter(([x, z]) => x > 0 && z > 0)).toHaveLength(1);
+
+    const scene = new THREE.Scene();
+    const textures = createSharedLabTextures(WORKSTATION_IDS);
+    const room = buildLabRoom(scene, textures);
+
+    const housings = room.group.getObjectByName('CeilingLampHousings') as THREE.InstancedMesh;
+    const diffusers = room.group.getObjectByName('CeilingLampDiffusers') as THREE.InstancedMesh;
+    const halos = room.group.getObjectByName('CeilingLampHalos') as THREE.InstancedMesh;
+    expect(housings.count).toBe(4);
+    expect(diffusers.count).toBe(4);
+    expect(halos.count).toBe(4);
+
+    const frontSwitch = room.group.getObjectByName('FrontWallLightSwitch');
+    const rearSwitch = room.group.getObjectByName('RearDoorLightSwitch');
+    expect(frontSwitch).toBeDefined();
+    expect(rearSwitch).toBeDefined();
+    expect(room.lightSwitchInteractables.length).toBeGreaterThanOrEqual(2);
+
+    const cornerLights = CEILING_LAMP_POSITIONS.map(
+      (_, i) => room.group.getObjectByName(`CeilingLampLight-${i}`) as THREE.PointLight
+    );
+    const frontRocker = frontSwitch!.getObjectByName('LightSwitchRockerPivot')!;
+    const rearRocker = rearSwitch!.getObjectByName('LightSwitchRockerPivot')!;
+    const diffuserMat = diffusers.material as THREE.MeshStandardMaterial;
+
+    expect(cornerLights.every((l) => l.intensity > 0)).toBe(true);
+    expect(halos.visible).toBe(true);
+    expect(diffuserMat.emissiveIntensity).toBeGreaterThan(0);
+
+    room.setCeilingLightsOn(false);
+    expect(cornerLights.every((l) => l.intensity === 0)).toBe(true);
+    expect(halos.visible).toBe(false);
+    expect(diffuserMat.emissiveIntensity).toBe(0);
+    expect(frontRocker.rotation.x).toBeCloseTo(0.22, 4);
+    expect(rearRocker.rotation.x).toBeCloseTo(0.22, 4);
+
+    room.setCeilingLightsOn(true);
+    expect(cornerLights.every((l) => l.intensity > 0)).toBe(true);
+    expect(halos.visible).toBe(true);
+    expect(diffuserMat.emissiveIntensity).toBeGreaterThan(0);
+    expect(frontRocker.rotation.x).toBeCloseTo(-0.22, 4);
+    expect(rearRocker.rotation.x).toBeCloseTo(-0.22, 4);
+
+    room.dispose();
+    textures.dispose();
+  });
+
+  it('supports opening glass door into corridor and animating all 6 interactive lab fixtures cleanly', () => {
+    // Glass door closed blocks stepping through doorway z = 7.4; door open allows stepping into corridor
+    const blockedDoor = resolvePlayerMovement(-3.75, 6.8, -3.75, 7.6, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedDoor.z).toBe(6.8);
+
+    const openDoorWalk = resolvePlayerMovement(-3.75, 6.8, -3.75, 7.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(openDoorWalk.z).toBe(7.6);
+
+    const scene = new THREE.Scene();
+    const textures = createSharedLabTextures(WORKSTATION_IDS);
+    const room = buildLabRoom(scene, textures);
+
+    expect(room.group.getObjectByName('ExteriorCorridor')).toBeDefined();
+    expect(room.group.getObjectByName('GlassDoorLeafPivot')).toBeDefined();
+    expect(room.group.getObjectByName('WallMcbPanel')).toBeDefined();
+    expect(room.group.getObjectByName('McbMainLeverPivot')).toBeDefined();
+    expect(room.group.getObjectByName('ServerRackDoorPivot')).toBeDefined();
+    expect(room.group.getObjectByName('ServerRouterLeverPivot')).toBeDefined();
+    expect(room.group.getObjectByName('CabinetLeftDoorPivot')).toBeDefined();
+    expect(room.group.getObjectByName('CabinetRightDoorPivot')).toBeDefined();
+    expect(room.group.getObjectByName('AcWallControlPanel')).toBeDefined();
+
+    const routerHitbox = room.roomInteractables.find(
+      (obj) => obj.userData?.part === 'SERVER_ROUTER_SWITCH'
+    );
+    const usbItemHitbox = room.roomInteractables.find(
+      (obj) => obj.userData?.part === 'CABINET_ITEM_USB'
+    );
+    expect(routerHitbox).toBeDefined();
+    expect(usbItemHitbox).toBeDefined();
+    expect(routerHitbox!.userData.active).toBe(false);
+    expect(usbItemHitbox!.userData.active).toBe(false);
+
+    // Open server rack & cabinet doors, take SPARE_USB, and cut main power via MCB
+    room.updateRoomState(
+      {
+        mainPowerOn: false,
+        ceilingLightsOn: true,
+        acPoweredOn: true,
+        acTemperature: 18,
+        acSwingOn: true,
+        glassDoorOpen: true,
+        glassDoorLocked: false,
+        serverRackDoorOpen: true,
+        labNetworkOnline: false,
+        cabinetDoorOpen: true,
+        cabinetItemsTaken: {
+          SPARE_USB: true,
+          SCREWDRIVER: false,
+          MARKER: false,
+          LAN_CABLE: false,
+        },
+      },
+      0.5,
+      1000
+    );
+
+    const doorPivot = room.group.getObjectByName('GlassDoorLeafPivot')!;
+    const rackDoorPivot = room.group.getObjectByName('ServerRackDoorPivot')!;
+    const cabLeft = room.group.getObjectByName('CabinetLeftDoorPivot')!;
+    const usbItemGroup = room.group.getObjectByName('CabinetItem-SPARE_USB')!;
+    const cableItemGroup = room.group.getObjectByName('CabinetItem-LAN_CABLE')!;
+    const cableHitbox = room.roomInteractables.find(
+      (obj) => obj.userData?.part === 'CABINET_ITEM_CABLE'
+    );
+    const acHolderHitbox = room.roomInteractables.find(
+      (obj) => obj.userData?.part === 'AC_REMOTE_HOLDER'
+    );
+    const wallAcRemote = room.group.getObjectByName('AcRemoteModel')!;
+    const rackLedField = room.group.getObjectByName('ServerRackLedField')!;
+    const rackPatchCables = room.group.getObjectByName('ServerRackPatchCables')!;
+    const rackInteriorLight = room.group.getObjectByName('RackInteriorLight')!;
+
+    expect(doorPivot.rotation.y).toBeLessThan(-0.5);
+    expect(rackDoorPivot.rotation.y).toBeLessThan(-0.5);
+    expect(cabLeft.rotation.y).toBeGreaterThan(0.5);
+    expect(routerHitbox!.userData.active).toBe(true);
+    expect(usbItemGroup.visible).toBe(false);
+    expect(usbItemHitbox!.userData.active).toBe(false);
+    expect(cableItemGroup.visible).toBe(true);
+    expect(cableHitbox!.userData.active).toBe(true);
+    expect(acHolderHitbox).toBeDefined();
+    expect(wallAcRemote.visible).toBe(true);
+    expect(rackLedField).toBeDefined();
+    expect(rackPatchCables).toBeDefined();
+    expect(rackInteriorLight).toBeDefined();
+
+    room.updateRoomState(
+      {
+        mainPowerOn: true,
+        ceilingLightsOn: true,
+        acPoweredOn: true,
+        acTemperature: 19,
+        acSwingOn: true,
+        glassDoorOpen: true,
+        glassDoorLocked: false,
+        serverRackDoorOpen: true,
+        labNetworkOnline: true,
+        cabinetDoorOpen: true,
+        cabinetItemsTaken: {
+          SPARE_USB: true,
+          MARKER: false,
+          SCREWDRIVER: false,
+          LAN_CABLE: false,
+        },
+        heldAcRemote: true,
+      },
+      0.5,
+      2000
+    );
+    expect(wallAcRemote.visible).toBe(false);
+
     room.dispose();
     textures.dispose();
   });

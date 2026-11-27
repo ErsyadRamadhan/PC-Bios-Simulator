@@ -20,7 +20,7 @@ import {
 import { getCpuSpec } from '../../engine/hardware';
 import { getVisibleDisks } from '../../engine/diskEngine';
 import type { PrivacySettings } from '../../engine/types';
-import { useSimulationStore, useWorkstationId } from '../../store';
+import { useLabStore, useSimulationStore, useWorkstationId } from '../../store';
 import type { DesktopAppId } from './DesktopWindow';
 import { Win10EdgeIcon, Win10MailIcon, Win10StoreIcon } from './Windows10Icons';
 
@@ -411,7 +411,9 @@ export function ControlPanelApp({ onLaunchApp }: { onLaunchApp: (app: DesktopApp
 export function EdgeApp() {
   const oobe = useSimulationStore((s) => s.oobe);
   const bios = useSimulationStore((s) => s.bios);
-  const connected = oobe.networkConnected && bios.onboardLan;
+  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
+  const labNetworkOnline = useLabStore((s) => s.labNetworkOnline);
+  const connected = oobe.networkConnected && bios.onboardLan && labNetworkOnline && mainPowerOn;
   const [address, setAddress] = useState(EDGE_REDIRECT_URL);
   const [iframeUrl, setIframeUrl] = useState(EDGE_EMBED_URL);
   const [reloadKey, setReloadKey] = useState(0);
@@ -499,8 +501,9 @@ export function EdgeApp() {
           <Win10EdgeIcon size={48} />
           <h2 className="text-lg font-medium text-[#111111]">Hmmm… can&apos;t reach this page</h2>
           <p className="text-xs text-[#555555] max-w-md">
-            No internet connection detected. Enable Realtek Ethernet in BIOS or connect in OOBE
-            Network settings to load {EDGE_REDIRECT_URL}.
+            {!labNetworkOnline
+              ? 'Router Lab pada Rack Server 42U sedang Offline. Buka pintu rack server di pojok belakang kanan dan nyalakan switch router untuk memulihkan internet.'
+              : `No internet connection detected. Enable Realtek Ethernet in BIOS or connect in OOBE Network settings to load ${EDGE_REDIRECT_URL}.`}
           </p>
         </div>
       )}

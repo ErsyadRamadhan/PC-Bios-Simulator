@@ -5,15 +5,22 @@ import {
   Grid2x2,
   Lock,
   MapPin,
+  Megaphone,
   Pause,
   PenTool,
   Play,
+  Power,
   SlidersHorizontal,
+  Snowflake,
   Usb,
   Users,
   Volume2,
   VolumeX,
+  WifiOff,
+  Wind,
+  Wrench,
   X,
+  ZapOff,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
@@ -197,6 +204,16 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const pointerLocked = useLabStore((s) => s.pointerLocked);
   const hoveredTarget = useLabStore((s) => s.hoveredTarget);
   const heldUsbPcId = useLabStore((s) => s.heldUsbPcId);
+  const heldCabinetItem = useLabStore((s) => s.heldCabinetItem);
+  const heldAcRemote = useLabStore((s) => s.heldAcRemote);
+  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
+  const acPoweredOn = useLabStore((s) => s.acPoweredOn);
+  const acTemperature = useLabStore((s) => s.acTemperature);
+  const acSwingOn = useLabStore((s) => s.acSwingOn);
+  const labNetworkOnline = useLabStore((s) => s.labNetworkOnline);
+  const acModalOpen = useLabStore((s) => s.acModalOpen);
+  const lecturerModal = useLabStore((s) => s.lecturerModal);
+  const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
 
@@ -214,6 +231,12 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const pauseLab = useLabStore((s) => s.pauseLab);
   const focusWhiteboard = useLabStore((s) => s.focusWhiteboard);
   const clearHeldUsb = useLabStore((s) => s.clearHeldUsb);
+  const returnCabinetItem = useLabStore((s) => s.returnCabinetItem);
+  const returnAcRemote = useLabStore((s) => s.returnAcRemote);
+  const setAcPoweredOn = useLabStore((s) => s.setAcPoweredOn);
+  const setAcTemperature = useLabStore((s) => s.setAcTemperature);
+  const setAcSwingOn = useLabStore((s) => s.setAcSwingOn);
+  const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
   const updateSettings = useLabStore((s) => s.updateSettings);
 
@@ -257,10 +280,53 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
         ? 'bg-[#D97706]'
         : 'bg-[#526C91]';
 
+  const heldCabinetLabel =
+    heldCabinetItem === 'SPARE_USB'
+      ? 'Cadangan SanDisk USB'
+      : heldCabinetItem === 'SCREWDRIVER'
+        ? 'Obeng Presisi'
+        : heldCabinetItem === 'MARKER'
+          ? 'Spidol Papan Tulis'
+          : heldCabinetItem === 'LAN_CABLE'
+            ? 'Kabel LAN Cat6'
+            : null;
+
   return (
     <>
+      {/* Live Class Announcement Banner from Lecturer Laptop */}
+      {activeAnnouncement && interactionMode !== 'START' && (
+        <div
+          data-testid="class-announcement-banner"
+          className="fixed top-14 left-1/2 -translate-x-1/2 z-30 max-w-lg w-[calc(100vw-2rem)] rounded-[3px] bg-[#0046A8] border border-[#93C5FD] text-white px-3.5 py-2 shadow-[var(--shadow-lg)] flex items-center justify-between gap-3 app-ui modal-panel-enter"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Megaphone className="w-4 h-4 text-[#BAE6FD] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="app-mono text-[9.5px] uppercase tracking-wider text-[#DBEAFE]">
+                Pengumuman {activeAnnouncement.sender}
+              </div>
+              <div className="text-[12.5px] font-semibold leading-snug break-words">
+                {activeAnnouncement.text}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveAnnouncement(null)}
+            aria-label="Tutup pengumuman"
+            className="p-1 rounded hover:bg-white/15 shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* 1. First-Person Roaming UNIKOM Game Telemetry HUD */}
-      {interactionMode === 'ROAMING' && !locatorOpen && !projectorModalOpen && (
+      {interactionMode === 'ROAMING' &&
+        !locatorOpen &&
+        !projectorModalOpen &&
+        !acModalOpen &&
+        lecturerModal === null && (
         <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-3.5 sm:p-4 app-ui">
           {/* Top Bar */}
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -293,6 +359,24 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                   {mpConn === 'reconnecting' && (
                     <span className="app-mono text-[10px] font-semibold text-[#B45309] bg-[#FFFBEB] border border-[#FCD34D] px-1.5 py-0.5 rounded-[2px]">
                       RECONNECTING
+                    </span>
+                  )}
+                  {!mainPowerOn && (
+                    <span
+                      data-testid="hud-blackout-badge"
+                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#B91C1C] bg-[#FEF2F2] border border-[#FCA5A5] px-1.5 py-0.5 rounded-[2px]"
+                    >
+                      <ZapOff className="w-3 h-3" aria-hidden="true" />
+                      BLACKOUT
+                    </span>
+                  )}
+                  {mainPowerOn && !labNetworkOnline && (
+                    <span
+                      data-testid="hud-net-offline-badge"
+                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#B45309] bg-[#FFFBEB] border border-[#FCD34D] px-1.5 py-0.5 rounded-[2px]"
+                    >
+                      <WifiOff className="w-3 h-3" aria-hidden="true" />
+                      NET OFF
                     </span>
                   )}
                 </div>
@@ -422,6 +506,27 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
                   <Kbd>G</Kbd> Place USB
                 </span>
+              )}
+              {!heldUsbPcId && heldCabinetItem && (
+                <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                  <Kbd>G</Kbd> Taruh Barang
+                </span>
+              )}
+              {!heldUsbPcId && !heldCabinetItem && heldAcRemote && (
+                <>
+                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                    <Kbd>Scroll</Kbd> Suhu AC
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                    <Kbd>R</Kbd> Power
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                    <Kbd>F</Kbd> Swing
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                    <Kbd>G</Kbd> Taruh Remote
+                  </span>
+                </>
               )}
               <span className="inline-flex items-center gap-1.5">
                 <Kbd>Tab</Kbd> Floor Plan
@@ -743,6 +848,207 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 <span>Place on Desk</span>
                 <Kbd>G</Kbd>
               </Button>
+            </div>
+          </div>
+        )}
+
+      {/* 6. Held Cabinet Tool/Prop Indicator */}
+      {heldUsbPcId === null &&
+        heldCabinetItem !== null &&
+        heldCabinetLabel !== null &&
+        !locatorOpen &&
+        interactionMode === 'ROAMING' && (
+          <div
+            className="fixed bottom-16 left-4 z-20 app-ui modal-panel-enter rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden"
+            data-testid="held-cabinet-item-indicator"
+          >
+            <div className="bg-[#0046A8] px-3 py-0.5 app-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-white">
+              Equipped Lab Tool
+            </div>
+            <div className="px-3 py-2 inline-flex items-center gap-2.5 text-[12px] text-[#0B1D3A]">
+              <div className="size-7 rounded-[2px] bg-[#EAF2FF] border border-[#8EB6E8] flex items-center justify-center shrink-0">
+                <Wrench className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+              </div>
+              <div className="leading-tight pr-1">
+                <div className="font-semibold text-[12px] text-[#0B1D3A]">{heldCabinetLabel}</div>
+                <div className="text-[11px] text-[#526C91]">
+                  {heldCabinetItem === 'SPARE_USB'
+                    ? 'Colok ke port USB PC atau simpan kembali'
+                    : 'Dari Lemari Penyimpanan Lab'}
+                </div>
+              </div>
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={() => {
+                  soundEngine.playCabinetDoor(false);
+                  returnCabinetItem();
+                  const s = useLabStore.getState();
+                  multiplayerService.broadcastRoomEnvironment({
+                    mainPowerOn: s.mainPowerOn,
+                    ceilingLightsOn: s.ceilingLightsOn,
+                    acPoweredOn: s.acPoweredOn,
+                    acTemperature: s.acTemperature,
+                    acSwingOn: s.acSwingOn,
+                    glassDoorOpen: s.glassDoorOpen,
+                    glassDoorLocked: s.glassDoorLocked,
+                    serverRackDoorOpen: s.serverRackDoorOpen,
+                    labNetworkOnline: s.labNetworkOnline,
+                    cabinetDoorOpen: s.cabinetDoorOpen,
+                    cabinetItemsTaken: { ...s.cabinetItemsTaken },
+                  });
+                }}
+                data-testid="return-cabinet-item-btn"
+              >
+                <span>Put Back</span>
+                <Kbd>G</Kbd>
+              </Button>
+            </div>
+          </div>
+        )}
+
+      {/* 7. Handheld AC Remote Control Card with Scrollbar */}
+      {heldUsbPcId === null &&
+        heldCabinetItem === null &&
+        heldAcRemote &&
+        !locatorOpen &&
+        interactionMode === 'ROAMING' && (
+          <div
+            className="fixed bottom-16 left-4 z-20 w-[280px] app-ui modal-panel-enter rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden"
+            data-testid="held-ac-remote-hud"
+          >
+            <div className="bg-[#0046A8] px-3 py-1 flex items-center justify-between text-white">
+              <span className="app-mono text-[9.5px] font-semibold uppercase tracking-[0.1em]">
+                Holding AC Remote
+              </span>
+              <span className="app-mono text-[11px] font-bold text-[#BAE6FD]">
+                {!mainPowerOn ? 'MCB OFF' : acPoweredOn ? `${acTemperature}°C` : 'OFF'}
+              </span>
+            </div>
+
+            <div className="p-3 space-y-2.5 text-[12px] text-[#0B1D3A]">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#334E73]">
+                  <span className="inline-flex items-center gap-1">
+                    <Snowflake className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                    Suhu AC (Scroll / Slider)
+                  </span>
+                  <span className="app-mono font-bold text-[#0046A8]" data-testid="remote-hud-temp-val">
+                    {acTemperature}°C
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={16}
+                  max={28}
+                  step={1}
+                  value={acTemperature}
+                  aria-label="AC Temperature Scrollbar"
+                  data-testid="ac-temp-scrollbar"
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    soundEngine.playAcBeep();
+                    setAcTemperature(next);
+                    window.dispatchEvent(new CustomEvent('lab-ac-remote-pulse'));
+                    const s = useLabStore.getState();
+                    multiplayerService.broadcastRoomEnvironment({
+                      mainPowerOn: s.mainPowerOn,
+                      ceilingLightsOn: s.ceilingLightsOn,
+                      acPoweredOn: s.acPoweredOn,
+                      acTemperature: next,
+                      acSwingOn: s.acSwingOn,
+                      glassDoorOpen: s.glassDoorOpen,
+                      glassDoorLocked: s.glassDoorLocked,
+                      serverRackDoorOpen: s.serverRackDoorOpen,
+                      labNetworkOnline: s.labNetworkOnline,
+                      cabinetDoorOpen: s.cabinetDoorOpen,
+                      cabinetItemsTaken: { ...s.cabinetItemsTaken },
+                    });
+                  }}
+                  className="w-full h-2 accent-[#0046A8] bg-[#E2ECF9] rounded-lg cursor-pointer"
+                />
+                <div className="flex justify-between app-mono text-[9.5px] text-[#526C91]">
+                  <span>16°C</span>
+                  <span>22°C</span>
+                  <span>28°C</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant={acPoweredOn ? 'destructive' : 'success'}
+                  size="xs"
+                  data-testid="remote-hud-power-btn"
+                  onClick={() => {
+                    const nextOn = !acPoweredOn;
+                    soundEngine.playAcBeep();
+                    setAcPoweredOn(nextOn);
+                    window.dispatchEvent(new CustomEvent('lab-ac-remote-pulse'));
+                    const s = useLabStore.getState();
+                    multiplayerService.broadcastRoomEnvironment({
+                      mainPowerOn: s.mainPowerOn,
+                      ceilingLightsOn: s.ceilingLightsOn,
+                      acPoweredOn: nextOn,
+                      acTemperature: s.acTemperature,
+                      acSwingOn: s.acSwingOn,
+                      glassDoorOpen: s.glassDoorOpen,
+                      glassDoorLocked: s.glassDoorLocked,
+                      serverRackDoorOpen: s.serverRackDoorOpen,
+                      labNetworkOnline: s.labNetworkOnline,
+                      cabinetDoorOpen: s.cabinetDoorOpen,
+                      cabinetItemsTaken: { ...s.cabinetItemsTaken },
+                    });
+                  }}
+                >
+                  <Power className="w-3 h-3" aria-hidden="true" />
+                  <span>{acPoweredOn ? 'OFF' : 'ON'}</span>
+                  <Kbd>R</Kbd>
+                </Button>
+
+                <Button
+                  variant={acSwingOn ? 'primary' : 'secondary'}
+                  size="xs"
+                  data-testid="remote-hud-swing-btn"
+                  onClick={() => {
+                    const nextSwing = !acSwingOn;
+                    soundEngine.playAcBeep();
+                    setAcSwingOn(nextSwing);
+                    window.dispatchEvent(new CustomEvent('lab-ac-remote-pulse'));
+                    const s = useLabStore.getState();
+                    multiplayerService.broadcastRoomEnvironment({
+                      mainPowerOn: s.mainPowerOn,
+                      ceilingLightsOn: s.ceilingLightsOn,
+                      acPoweredOn: s.acPoweredOn,
+                      acTemperature: s.acTemperature,
+                      acSwingOn: nextSwing,
+                      glassDoorOpen: s.glassDoorOpen,
+                      glassDoorLocked: s.glassDoorLocked,
+                      serverRackDoorOpen: s.serverRackDoorOpen,
+                      labNetworkOnline: s.labNetworkOnline,
+                      cabinetDoorOpen: s.cabinetDoorOpen,
+                      cabinetItemsTaken: { ...s.cabinetItemsTaken },
+                    });
+                  }}
+                >
+                  <Wind className="w-3 h-3" aria-hidden="true" />
+                  <span>Swing</span>
+                  <Kbd>F</Kbd>
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  data-testid="return-ac-remote-btn"
+                  className="ml-auto"
+                  onClick={() => {
+                    soundEngine.playCabinetDoor(false);
+                    returnAcRemote();
+                  }}
+                >
+                  <span>Taruh</span>
+                  <Kbd>G</Kbd>
+                </Button>
+              </div>
             </div>
           </div>
         )}

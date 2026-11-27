@@ -5,9 +5,26 @@ import type {
   WhiteboardColor,
   WhiteboardTool,
 } from '../lab3d/WhiteboardCanvas';
+import type { PartitionChallengeQuestion } from '../engine/partitionChallenge';
 import type { WorkstationId } from './workstationRegistry';
 
 export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
+
+export type CabinetItemId = 'SPARE_USB' | 'SCREWDRIVER' | 'MARKER' | 'LAN_CABLE';
+
+export interface LabAnnouncement {
+  id: string;
+  text: string;
+  sender: string;
+  sentAt: number;
+}
+
+export interface SharedPartitionChallengeState {
+  id: string;
+  question: PartitionChallengeQuestion;
+  issuedBy: string;
+  issuedAt: number;
+}
 
 export type LabInteractionMode =
   | 'START'
@@ -15,6 +32,7 @@ export type LabInteractionMode =
   | 'TRANSITIONING'
   | 'WORKSTATION'
   | 'WHITEBOARD'
+  | 'LECTURER_SEAT'
   | 'PAUSED';
 export type InteractablePart =
   | 'MONITOR'
@@ -26,7 +44,23 @@ export type InteractablePart =
   | 'DESK_USB'
   | 'DESK_USB_DROP'
   | 'WHITEBOARD'
-  | 'PROJECTOR';
+  | 'PROJECTOR'
+  | 'LIGHT_SWITCH'
+  | 'AC_UNIT'
+  | 'AC_REMOTE_HOLDER'
+  | 'GLASS_DOOR'
+  | 'GLASS_DOOR_LOCK'
+  | 'SERVER_RACK_DOOR'
+  | 'SERVER_ROUTER_SWITCH'
+  | 'MCB_MAIN_BREAKER'
+  | 'LECTURER_CHAIR'
+  | 'LECTURER_LAPTOP'
+  | 'ATTENDANCE_BOOK'
+  | 'CABINET_DOOR'
+  | 'CABINET_ITEM_USB'
+  | 'CABINET_ITEM_SCREWDRIVER'
+  | 'CABINET_ITEM_MARKER'
+  | 'CABINET_ITEM_CABLE';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export interface HoveredTarget {
@@ -65,6 +99,25 @@ export interface LabStoreState extends LabSettings {
   projectorStartedAt: number | null;
   projectorMuted: boolean;
   projectorBrightness: number;
+  ceilingLightsOn: boolean;
+  mainPowerOn: boolean;
+  acPoweredOn: boolean;
+  acTemperature: number;
+  acSwingOn: boolean;
+  acModalOpen: boolean;
+  glassDoorOpen: boolean;
+  glassDoorLocked: boolean;
+  serverRackDoorOpen: boolean;
+  labNetworkOnline: boolean;
+  cabinetDoorOpen: boolean;
+  cabinetItemsTaken: Record<CabinetItemId, boolean>;
+  heldCabinetItem: CabinetItemId | null;
+  heldAcRemote: boolean;
+  lecturerSeated: boolean;
+  lecturerModal: null | 'LAPTOP' | 'ATTENDANCE';
+  activeAnnouncement: LabAnnouncement | null;
+  sharedPartitionChallenge: SharedPartitionChallengeState | null;
+  partitionCompletedByPc: Partial<Record<WorkstationId, boolean>>;
 }
 
 export interface LabStoreActions {
@@ -94,6 +147,45 @@ export interface LabStoreActions {
   }) => void;
   setProjectorMuted: (muted: boolean) => void;
   setProjectorBrightness: (brightness: number) => void;
+  setCeilingLightsOn: (on: boolean) => void;
+  toggleCeilingLights: () => void;
+  setMainPowerOn: (on: boolean) => void;
+  setAcPoweredOn: (on: boolean) => void;
+  setAcTemperature: (temp: number) => void;
+  setAcSwingOn: (on: boolean) => void;
+  setAcModalOpen: (open: boolean) => void;
+  setGlassDoorOpen: (open: boolean) => void;
+  setGlassDoorLocked: (locked: boolean) => void;
+  setServerRackDoorOpen: (open: boolean) => void;
+  setLabNetworkOnline: (online: boolean) => void;
+  setCabinetDoorOpen: (open: boolean) => void;
+  pickupCabinetItem: (item: CabinetItemId) => void;
+  returnCabinetItem: () => void;
+  consumeHeldCabinetItem: () => void;
+  pickupAcRemote: () => void;
+  returnAcRemote: () => void;
+  focusLecturerSeat: () => void;
+  finishTransitionToLecturerSeat: () => void;
+  leaveLecturerSeat: () => void;
+  setLecturerModal: (modal: null | 'LAPTOP' | 'ATTENDANCE') => void;
+  setActiveAnnouncement: (ann: LabAnnouncement | null) => void;
+  setSharedPartitionChallenge: (challenge: SharedPartitionChallengeState | null) => void;
+  setPartitionCompleted: (pcId: WorkstationId, completed: boolean) => void;
+  applyRemoteRoomEnvironment: (
+    env: Partial<{
+      mainPowerOn: boolean;
+      ceilingLightsOn: boolean;
+      acPoweredOn: boolean;
+      acTemperature: number;
+      acSwingOn: boolean;
+      glassDoorOpen: boolean;
+      glassDoorLocked: boolean;
+      serverRackDoorOpen: boolean;
+      labNetworkOnline: boolean;
+      cabinetDoorOpen: boolean;
+      cabinetItemsTaken: Record<CabinetItemId, boolean>;
+    }>
+  ) => void;
   finishTransitionToRoaming: () => void;
   setPointerLocked: (locked: boolean) => void;
   setHoveredTarget: (target: HoveredTarget | null) => void;
@@ -107,6 +199,13 @@ export interface LabStoreActions {
 }
 
 export type LabStore = LabStoreState & LabStoreActions;
+
+const DEFAULT_CABINET_ITEMS_TAKEN: Record<CabinetItemId, boolean> = {
+  SPARE_USB: false,
+  SCREWDRIVER: false,
+  MARKER: false,
+  LAN_CABLE: false,
+};
 
 export const LAB_SETTINGS_STORAGE_KEY = 'pc-lab-settings-v1';
 
@@ -134,6 +233,25 @@ export const useLabStore = create<LabStore>()(
       projectorStartedAt: null,
       projectorMuted: false,
       projectorBrightness: 0.95,
+      ceilingLightsOn: true,
+      mainPowerOn: true,
+      acPoweredOn: true,
+      acTemperature: 22,
+      acSwingOn: true,
+      acModalOpen: false,
+      glassDoorOpen: false,
+      glassDoorLocked: false,
+      serverRackDoorOpen: false,
+      labNetworkOnline: true,
+      cabinetDoorOpen: false,
+      cabinetItemsTaken: { ...DEFAULT_CABINET_ITEMS_TAKEN },
+      heldCabinetItem: null,
+      heldAcRemote: false,
+      lecturerSeated: false,
+      lecturerModal: null,
+      activeAnnouncement: null,
+      sharedPartitionChallenge: null,
+      partitionCompletedByPc: {},
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
@@ -147,9 +265,12 @@ export const useLabStore = create<LabStore>()(
           focusedWorkstationId: null,
           isSpectating: false,
           whiteboardFocused: false,
+          lecturerSeated: false,
           isFocusMode: false,
           locatorOpen: false,
           hardwareModalOpen: false,
+          acModalOpen: false,
+          lecturerModal: null,
         }),
 
       pauseLab: () =>
@@ -159,6 +280,8 @@ export const useLabStore = create<LabStore>()(
           pointerLocked: false,
           hoveredTarget: null,
           projectorModalOpen: false,
+          acModalOpen: false,
+          lecturerModal: null,
         }),
 
       focusWorkstation: (pcId) =>
@@ -167,11 +290,14 @@ export const useLabStore = create<LabStore>()(
           focusedWorkstationId: pcId,
           isSpectating: false,
           whiteboardFocused: false,
+          lecturerSeated: false,
           isFocusMode: false,
           hoveredTarget: null,
           locatorOpen: false,
           hardwareModalOpen: false,
           projectorModalOpen: false,
+          acModalOpen: false,
+          lecturerModal: null,
         }),
 
       spectateWorkstation: (pcId) =>
@@ -180,11 +306,14 @@ export const useLabStore = create<LabStore>()(
           focusedWorkstationId: pcId,
           isSpectating: true,
           whiteboardFocused: false,
+          lecturerSeated: false,
           isFocusMode: false,
           hoveredTarget: null,
           locatorOpen: false,
           hardwareModalOpen: false,
           projectorModalOpen: false,
+          acModalOpen: false,
+          lecturerModal: null,
         }),
 
       finishTransitionToWorkstation: () => {
@@ -215,11 +344,14 @@ export const useLabStore = create<LabStore>()(
           focusedWorkstationId: null,
           isSpectating: false,
           whiteboardFocused: true,
+          lecturerSeated: false,
           isFocusMode: false,
           hoveredTarget: null,
           locatorOpen: false,
           hardwareModalOpen: false,
           projectorModalOpen: false,
+          acModalOpen: false,
+          lecturerModal: null,
         }),
 
       finishTransitionToWhiteboard: () => {
@@ -269,14 +401,164 @@ export const useLabStore = create<LabStore>()(
 
       setProjectorBrightness: (brightness) => set({ projectorBrightness: brightness }),
 
+      setCeilingLightsOn: (on) => set({ ceilingLightsOn: on }),
+
+      toggleCeilingLights: () => set((s) => ({ ceilingLightsOn: !s.ceilingLightsOn })),
+
+      setMainPowerOn: (on) => set({ mainPowerOn: on }),
+
+      setAcPoweredOn: (on) => set({ acPoweredOn: on }),
+
+      setAcTemperature: (temp) =>
+        set({ acTemperature: Math.min(28, Math.max(16, Math.round(temp))) }),
+
+      setAcSwingOn: (on) => set({ acSwingOn: on }),
+
+      setAcModalOpen: (open) => set({ acModalOpen: open }),
+
+      setGlassDoorOpen: (open) =>
+        set((s) => (s.glassDoorLocked && open ? s : { glassDoorOpen: open })),
+
+      setGlassDoorLocked: (locked) =>
+        set((s) => ({
+          glassDoorLocked: locked,
+          glassDoorOpen: locked ? false : s.glassDoorOpen,
+        })),
+
+      setServerRackDoorOpen: (open) => set({ serverRackDoorOpen: open }),
+
+      setLabNetworkOnline: (online) => set({ labNetworkOnline: online }),
+
+      setCabinetDoorOpen: (open) => set({ cabinetDoorOpen: open }),
+
+      pickupCabinetItem: (item) =>
+        set((s) => {
+          const nextTaken = { ...s.cabinetItemsTaken };
+          if (s.heldCabinetItem) {
+            nextTaken[s.heldCabinetItem] = false;
+          }
+          nextTaken[item] = true;
+          return {
+            heldUsbPcId: null,
+            heldAcRemote: false,
+            heldCabinetItem: item,
+            cabinetItemsTaken: nextTaken,
+          };
+        }),
+
+      returnCabinetItem: () =>
+        set((s) => {
+          if (!s.heldCabinetItem) return s;
+          return {
+            heldCabinetItem: null,
+            cabinetItemsTaken: {
+              ...s.cabinetItemsTaken,
+              [s.heldCabinetItem]: false,
+            },
+          };
+        }),
+
+      consumeHeldCabinetItem: () => set({ heldCabinetItem: null }),
+
+      pickupAcRemote: () =>
+        set((s) => {
+          const nextTaken = s.heldCabinetItem
+            ? { ...s.cabinetItemsTaken, [s.heldCabinetItem]: false }
+            : s.cabinetItemsTaken;
+          return {
+            heldUsbPcId: null,
+            heldCabinetItem: null,
+            cabinetItemsTaken: nextTaken,
+            heldAcRemote: true,
+          };
+        }),
+
+      returnAcRemote: () => set({ heldAcRemote: false }),
+
+      focusLecturerSeat: () =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          focusedWorkstationId: null,
+          isSpectating: false,
+          whiteboardFocused: false,
+          lecturerSeated: true,
+          isFocusMode: false,
+          hoveredTarget: null,
+          locatorOpen: false,
+          hardwareModalOpen: false,
+          projectorModalOpen: false,
+          acModalOpen: false,
+          lecturerModal: null,
+        }),
+
+      finishTransitionToLecturerSeat: () => {
+        if (get().lecturerSeated) {
+          set({ interactionMode: 'LECTURER_SEAT' });
+        }
+      },
+
+      leaveLecturerSeat: () =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          lecturerSeated: false,
+          lecturerModal: null,
+          hoveredTarget: null,
+        }),
+
+      setLecturerModal: (modal) => set({ lecturerModal: modal }),
+
+      setActiveAnnouncement: (ann) => set({ activeAnnouncement: ann }),
+
+      setSharedPartitionChallenge: (challenge) => set({ sharedPartitionChallenge: challenge }),
+
+      setPartitionCompleted: (pcId, completed) =>
+        set((s) => ({
+          partitionCompletedByPc: {
+            ...s.partitionCompletedByPc,
+            [pcId]: completed,
+          },
+        })),
+
+      applyRemoteRoomEnvironment: (env) =>
+        set((s) => ({
+          ...(typeof env.mainPowerOn === 'boolean' ? { mainPowerOn: env.mainPowerOn } : {}),
+          ...(typeof env.ceilingLightsOn === 'boolean'
+            ? { ceilingLightsOn: env.ceilingLightsOn }
+            : {}),
+          ...(typeof env.acPoweredOn === 'boolean' ? { acPoweredOn: env.acPoweredOn } : {}),
+          ...(typeof env.acTemperature === 'number'
+            ? { acTemperature: Math.min(28, Math.max(16, Math.round(env.acTemperature))) }
+            : {}),
+          ...(typeof env.acSwingOn === 'boolean' ? { acSwingOn: env.acSwingOn } : {}),
+          ...(typeof env.glassDoorOpen === 'boolean' ? { glassDoorOpen: env.glassDoorOpen } : {}),
+          ...(typeof env.glassDoorLocked === 'boolean'
+            ? { glassDoorLocked: env.glassDoorLocked }
+            : {}),
+          ...(typeof env.serverRackDoorOpen === 'boolean'
+            ? { serverRackDoorOpen: env.serverRackDoorOpen }
+            : {}),
+          ...(typeof env.labNetworkOnline === 'boolean'
+            ? { labNetworkOnline: env.labNetworkOnline }
+            : {}),
+          ...(typeof env.cabinetDoorOpen === 'boolean'
+            ? { cabinetDoorOpen: env.cabinetDoorOpen }
+            : {}),
+          ...(env.cabinetItemsTaken
+            ? { cabinetItemsTaken: { ...s.cabinetItemsTaken, ...env.cabinetItemsTaken } }
+            : {}),
+        })),
+
       finishTransitionToRoaming: () =>
         set({
           interactionMode: 'ROAMING',
           focusedWorkstationId: null,
           isSpectating: false,
           whiteboardFocused: false,
+          lecturerSeated: false,
+          lecturerModal: null,
           isFocusMode: false,
           hardwareModalOpen: false,
+          acModalOpen: false,
         }),
 
       setPointerLocked: (locked) => set({ pointerLocked: locked }),
@@ -308,7 +590,18 @@ export const useLabStore = create<LabStore>()(
           teleportRequest: { pcId, seq: (s.teleportRequest?.seq ?? 0) + 1 },
         })),
 
-      pickupUsb: (pcId) => set({ heldUsbPcId: pcId }),
+      pickupUsb: (pcId) =>
+        set((s) => {
+          const nextTaken = s.heldCabinetItem
+            ? { ...s.cabinetItemsTaken, [s.heldCabinetItem]: false }
+            : s.cabinetItemsTaken;
+          return {
+            heldUsbPcId: pcId,
+            heldCabinetItem: null,
+            heldAcRemote: false,
+            cabinetItemsTaken: nextTaken,
+          };
+        }),
 
       clearHeldUsb: () => set({ heldUsbPcId: null }),
 
@@ -320,6 +613,8 @@ export const useLabStore = create<LabStore>()(
           focusedWorkstationId: null,
           isSpectating: false,
           whiteboardFocused: false,
+          lecturerSeated: false,
+          lecturerModal: null,
           isFocusMode: false,
           pointerLocked: false,
           hoveredTarget: null,
@@ -337,6 +632,23 @@ export const useLabStore = create<LabStore>()(
           projectorStartedAt: null,
           projectorMuted: false,
           projectorBrightness: 0.95,
+          ceilingLightsOn: true,
+          mainPowerOn: true,
+          acPoweredOn: true,
+          acTemperature: 22,
+          acSwingOn: true,
+          acModalOpen: false,
+          glassDoorOpen: false,
+          glassDoorLocked: false,
+          serverRackDoorOpen: false,
+          labNetworkOnline: true,
+          cabinetDoorOpen: false,
+          cabinetItemsTaken: { ...DEFAULT_CABINET_ITEMS_TAKEN },
+          heldCabinetItem: null,
+          heldAcRemote: false,
+          activeAnnouncement: null,
+          sharedPartitionChallenge: null,
+          partitionCompletedByPc: {},
         }),
     }),
     {

@@ -43,11 +43,14 @@ export function WorkstationOperatorBar() {
 
   const isFocusMode = useLabStore((s) => s.isFocusMode);
   const isSpectating = useLabStore((s) => s.isSpectating);
+  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const heldUsbPcId = useLabStore((s) => s.heldUsbPcId);
+  const heldCabinetItem = useLabStore((s) => s.heldCabinetItem);
   const hoveredTarget = useLabStore((s) => s.hoveredTarget);
   const enterFocusMode = useLabStore((s) => s.enterFocusMode);
   const exitFocusMode = useLabStore((s) => s.exitFocusMode);
   const clearHeldUsb = useLabStore((s) => s.clearHeldUsb);
+  const consumeHeldCabinetItem = useLabStore((s) => s.consumeHeldCabinetItem);
   const focusWorkstation = useLabStore((s) => s.focusWorkstation);
   const leaveWorkstation = useLabStore((s) => s.leaveWorkstation);
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
@@ -78,6 +81,7 @@ export function WorkstationOperatorBar() {
 
   const usbDisk = disks.find((d) => d.isRemovable);
   const usbAttached = Boolean(usbDisk?.attached);
+  const holdingAnyUsb = heldUsbPcId !== null || heldCabinetItem === 'SPARE_USB';
   const isPoweredOn = simState !== 'OFF';
   const showBiosShortcuts =
     simState === 'BIOS_POST' ||
@@ -213,30 +217,39 @@ export function WorkstationOperatorBar() {
       </div>
 
       <Button
-        variant={isPoweredOn ? 'destructive' : 'success'}
+        variant={isPoweredOn ? 'destructive' : mainPowerOn ? 'success' : 'secondary'}
         size={btnSize}
+        disabled={!isPoweredOn && !mainPowerOn}
         onClick={() => {
           if (isPoweredOn) {
             soundEngine.playPowerClick(false);
             forcePowerOff();
-          } else {
+          } else if (mainPowerOn) {
             soundEngine.playPowerClick(true);
             powerOn();
+          } else {
+            soundEngine.playDoorLocked();
           }
         }}
+        title={!mainPowerOn && !isPoweredOn ? 'Listrik Lab Mati (MCB OFF)' : undefined}
         data-testid={isPoweredOn ? 'bezel-power-btn' : 'power-on-btn'}
       >
         <Power className="w-3.5 h-3.5" aria-hidden="true" />
         <span>
-          {isPoweredOn ? 'Power Off' : 'Power On'}
-          <span className={darkShell ? 'hidden xl:inline' : ''}> CPU</span>
+          {isPoweredOn ? 'Power Off' : mainPowerOn ? 'Power On' : 'No Power (MCB OFF)'}
+          {mainPowerOn && <span className={darkShell ? 'hidden xl:inline' : ''}> CPU</span>}
         </span>
       </Button>
 
       <Button
         variant="secondary"
         size={btnSize}
+        disabled={!monitorPoweredOn && !mainPowerOn}
         onClick={() => {
+          if (!monitorPoweredOn && !mainPowerOn) {
+            soundEngine.playDoorLocked();
+            return;
+          }
           soundEngine.playPowerClick(!monitorPoweredOn);
           toggleMonitorPower();
         }}
@@ -273,14 +286,18 @@ export function WorkstationOperatorBar() {
       {usbDisk && (
         <Button
           variant={
-            usbAttached ? 'warning' : heldUsbPcId !== null ? 'primary' : 'secondary'
+            usbAttached ? 'warning' : holdingAnyUsb ? 'primary' : 'secondary'
           }
           size={btnSize}
           onClick={() => {
             soundEngine.playUsbAction(!usbAttached);
             toggleDiskAttached(usbDisk.key);
-            if (!usbAttached && heldUsbPcId !== null) {
-              clearHeldUsb();
+            if (!usbAttached) {
+              if (heldUsbPcId !== null) {
+                clearHeldUsb();
+              } else if (heldCabinetItem === 'SPARE_USB') {
+                consumeHeldCabinetItem();
+              }
             }
           }}
           data-testid="bezel-usb-toggle"
@@ -291,7 +308,7 @@ export function WorkstationOperatorBar() {
               <>
                 <span className={darkShell ? 'hidden xl:inline' : ''}>SanDisk </span>USB Connected
               </>
-            ) : heldUsbPcId !== null ? (
+            ) : holdingAnyUsb ? (
               <>
                 Plug In<span className={darkShell ? 'hidden xl:inline' : ''}> SanDisk</span> USB
               </>

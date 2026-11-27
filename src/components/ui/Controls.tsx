@@ -9,7 +9,7 @@ export interface KbdProps {
 export function Kbd({ children, className = '' }: KbdProps) {
   return (
     <kbd
-      className={`inline-flex items-center justify-center px-1.5 h-[18px] text-[10px] leading-none font-medium app-mono rounded-[2px] bg-[#242420] border border-[#3c3c36] border-b-2 border-b-[#11110f] text-[#e5e3da] ${className}`.trim()}
+      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 px-1.5 h-[19px] text-[10px] leading-none font-semibold app-mono rounded-[2px] bg-white border border-[#A5C3E8] border-b-[2.5px] border-b-[#0046A8] text-[#0B1D3A] shadow-[0_1px_1px_rgba(10,29,61,0.08)] ${className}`.trim()}
     >
       {children}
     </kbd>
@@ -23,17 +23,17 @@ export interface StatusBadgeProps {
 }
 
 const BADGE_TONES: Record<NonNullable<StatusBadgeProps['tone']>, string> = {
-  neutral: 'bg-[#21211e] border-[#353530] text-[#b5b3a8]',
-  info: 'bg-[#241a14] border-[#573522] text-[#f07b3f]',
-  success: 'bg-[#141d17] border-[#2b4d36] text-[#7ad998]',
-  warning: 'bg-[#1f1b13] border-[#574525] text-[#f5c469]',
-  danger: 'bg-[#1f1514] border-[#5c2b27] text-[#f28b82]',
+  neutral: 'bg-[#F4F8FF] border-[#BDD3F0] text-[#334E73]',
+  info: 'bg-[#EAF2FF] border-[#8EB6E8] text-[#0046A8]',
+  success: 'bg-[#ECFDF5] border-[#6EE7B7] text-[#047857]',
+  warning: 'bg-[#FFFBEB] border-[#FCD34D] text-[#B45309]',
+  danger: 'bg-[#FEF2F2] border-[#FCA5A5] text-[#B91C1C]',
 };
 
 export function StatusBadge({ children, tone = 'neutral', className = '' }: StatusBadgeProps) {
   return (
     <span
-      className={`inline-flex items-center px-1.5 py-0.5 text-[10px] leading-tight font-medium app-mono rounded-[2px] border ${BADGE_TONES[tone]} ${className}`.trim()}
+      className={`inline-flex items-center px-1.5 py-0.5 text-[10px] leading-tight font-semibold app-mono rounded-[2px] border ${BADGE_TONES[tone]} ${className}`.trim()}
     >
       {children}
     </span>
@@ -59,10 +59,10 @@ export function ToggleSwitch({
 }: ToggleSwitchProps) {
   const activeBg =
     tone === 'danger'
-      ? 'bg-[#b92d25] border-[#dc4b42]/50'
+      ? 'bg-[#DC2626] border-[#991B1B]'
       : tone === 'primary'
-        ? 'bg-[#b8400c] border-[#d65a24]/50'
-        : 'bg-[#257a43] border-[#3fb968]/50';
+        ? 'bg-[#0046A8] border-[#003178]'
+        : 'bg-[#059669] border-[#047857]';
 
   const trackSize = size === 'sm' ? 'w-7 h-4' : 'w-8 h-[18px]';
   const thumbSize = size === 'sm' ? 'size-2.5' : 'size-3';
@@ -83,12 +83,12 @@ export function ToggleSwitch({
       aria-label={ariaLabel}
       data-testid={dataTestId}
       onClick={onChange}
-      className={`relative inline-flex items-center shrink-0 rounded-[2px] cursor-pointer border transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07b3f] focus-visible:ring-offset-1 focus-visible:ring-offset-[#161614] ${trackSize} ${
-        checked ? activeBg : 'bg-[#2a2a26] border-[#42423b]'
+      className={`relative inline-flex items-center shrink-0 rounded-[2px] cursor-pointer border transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] focus-visible:ring-offset-1 focus-visible:ring-offset-white ${trackSize} ${
+        checked ? activeBg : 'bg-[#D6E4F7] border-[#9BBCE8]'
       }`}
     >
       <span
-        className={`pointer-events-none inline-block rounded-[1px] bg-[#f2f1ec] shadow-sm transition-transform duration-120 ease-out ${thumbSize} ${thumbShift}`}
+        className={`pointer-events-none inline-block rounded-[1px] bg-white shadow-sm transition-transform duration-120 ease-out ${thumbSize} ${thumbShift}`}
       />
     </button>
   );
@@ -116,7 +116,7 @@ export function SegmentedControl<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex items-center p-0.5 rounded-[2px] bg-[#10100f] border border-[#32322d] gap-0.5"
+      className="inline-flex items-center p-0.5 rounded-[2px] bg-[#EAF2FF] border border-[#BDD3F0] gap-0.5"
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -127,10 +127,10 @@ export function SegmentedControl<T extends string | number>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className={`px-2.5 h-6.5 text-[11.5px] font-medium rounded-[2px] cursor-pointer transition-[background-color,color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07b3f] ${
+            className={`px-2.5 h-6.5 text-[11.5px] font-medium rounded-[2px] cursor-pointer transition-[background-color,color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] ${
               active
-                ? 'bg-[#b8400c] text-white'
-                : 'text-[#b5b3a8] hover:text-[#f2f1ec] hover:bg-[#22221e]'
+                ? 'bg-[#0046A8] text-white shadow-[0_1px_2px_rgba(0,43,107,0.25)]'
+                : 'text-[#334E73] hover:text-[#0046A8] hover:bg-white/80'
             }`}
           >
             {opt.label}
@@ -151,13 +151,13 @@ export function SelectField({ size = 'md', className = '', children, ...props }:
   return (
     <div className="relative w-full">
       <select
-        className={`w-full appearance-none rounded-[2px] bg-[#10100f] hover:bg-[#191916] border border-[#383832] hover:border-[#4b4b43] text-[#f2f1ec] cursor-pointer transition-[background-color,border-color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07b3f] focus-visible:border-[#f07b3f] disabled:opacity-45 disabled:cursor-not-allowed ${heightCls} ${className}`.trim()}
+        className={`app-select w-full appearance-none rounded-[2px] bg-white hover:bg-[#F4F8FF] border border-[#B8D0EE] hover:border-[#0B66E4] text-[#0B1D3A] cursor-pointer transition-[background-color,border-color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] focus-visible:border-[#0046A8] disabled:opacity-45 disabled:cursor-not-allowed ${heightCls} ${className}`.trim()}
         {...props}
       >
         {children}
       </select>
       <ChevronDown
-        className="w-3.5 h-3.5 text-[#939186] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+        className="w-3.5 h-3.5 text-[#334E73] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
         aria-hidden="true"
       />
     </div>
@@ -188,10 +188,10 @@ export function SliderField({
   return (
     <label className="block space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12.5px] text-[#e5e3da] font-medium">{label}</span>
+        <span className="text-[12.5px] text-[#0B1D3A] font-medium">{label}</span>
         <div className="flex items-center gap-2">
           {rightSlot}
-          <span className="text-[11.5px] app-mono text-[#f07b3f]">{valueLabel}</span>
+          <span className="text-[11.5px] app-mono font-semibold text-[#0046A8]">{valueLabel}</span>
         </div>
       </div>
       <input

@@ -23,34 +23,34 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const BASE_CLASSES =
   'inline-flex items-center justify-center font-medium select-none whitespace-nowrap shrink-0 cursor-pointer ' +
   'transition-[background-color,border-color,color,transform,opacity] duration-120 ease-out ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f07b3f] focus-visible:ring-offset-1 focus-visible:ring-offset-[#161614] ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] focus-visible:ring-offset-1 focus-visible:ring-offset-white ' +
   'active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none disabled:cursor-not-allowed';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#b8400c] hover:bg-[#a33608] active:bg-[#8c2d06] text-white ' +
-    'border border-[#d65a24]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]',
+    'bg-[#0046A8] hover:bg-[#00388A] active:bg-[#002B6B] text-white ' +
+    'border border-[#003178] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(0,43,107,0.25)]',
   secondary:
-    'bg-[#21211e] hover:bg-[#2a2a26] active:bg-[#32322d] text-[#f2f1ec] ' +
-    'border border-[#3a3a34] hover:border-[#4c4c44]',
+    'bg-white hover:bg-[#EAF2FF] active:bg-[#DCEAFE] text-[#0B1D3A] ' +
+    'border border-[#B8D0EE] hover:border-[#0B66E4] shadow-[0_1px_1px_rgba(11,29,58,0.06)]',
   ghost:
-    'bg-transparent hover:bg-[#262622] active:bg-[#2f2f2a] text-[#b5b3a8] hover:text-[#f2f1ec] ' +
+    'bg-transparent hover:bg-[#EAF2FF] active:bg-[#DCEAFE] text-[#334E73] hover:text-[#0046A8] ' +
     'border border-transparent',
   icon:
-    'bg-transparent hover:bg-[#262622] active:bg-[#2f2f2a] text-[#b5b3a8] hover:text-[#f2f1ec] ' +
-    'border border-transparent hover:border-[#3a3a34]',
+    'bg-transparent hover:bg-[#EAF2FF] active:bg-[#DCEAFE] text-[#334E73] hover:text-[#0046A8] ' +
+    'border border-transparent hover:border-[#B8D0EE]',
   destructive:
-    'bg-[#1f1514] hover:bg-[#2a1a18] active:bg-[#331f1c] text-[#f28b82] ' +
-    'border border-[#5c2b27] hover:border-[#7d3933]',
+    'bg-[#FEF2F2] hover:bg-[#FEE2E2] active:bg-[#FECACA] text-[#B91C1C] ' +
+    'border border-[#FCA5A5] hover:border-[#DC2626]',
   destructiveSolid:
-    'bg-[#b92d25] hover:bg-[#9e251e] active:bg-[#851e18] text-white ' +
-    'border border-[#dc4b42]/40',
+    'bg-[#DC2626] hover:bg-[#B91C1C] active:bg-[#991B1B] text-white ' +
+    'border border-[#991B1B]',
   success:
-    'bg-[#141d17] hover:bg-[#19261d] active:bg-[#1f3024] text-[#7ad998] ' +
-    'border border-[#2b4d36] hover:border-[#3b694a]',
+    'bg-[#ECFDF5] hover:bg-[#D1FAE5] active:bg-[#A7F3D0] text-[#047857] ' +
+    'border border-[#6EE7B7] hover:border-[#059669]',
   warning:
-    'bg-[#1f1b13] hover:bg-[#292317] active:bg-[#332b1c] text-[#f5c469] ' +
-    'border border-[#574525] hover:border-[#735c32]',
+    'bg-[#FFFBEB] hover:bg-[#FEF3C7] active:bg-[#FDE68A] text-[#B45309] ' +
+    'border border-[#FCD34D] hover:border-[#D97706]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

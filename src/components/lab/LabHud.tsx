@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  CheckCircle2,
+  Cpu,
+  Eye,
   Grid2x2,
   Lock,
   MapPin,
   Pause,
   PenTool,
   Play,
-  RotateCcw,
   SlidersHorizontal,
   Usb,
   Users,
@@ -22,7 +22,6 @@ import {
   WORKSTATION_IDS,
   getWorkstationStateLabel,
   getWorkstationStore,
-  resetAllWorkstationsFactory,
   useLabStore,
   type GraphicsQuality,
   type WorkstationId,
@@ -35,6 +34,58 @@ const QUALITY_OPTIONS: readonly { value: GraphicsQuality; label: string }[] = [
   { value: 'HIGH', label: 'High' },
 ];
 
+function UnikomLabEmblem({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="2" y="2" width="28" height="28" rx="4" fill="#FFFFFF" />
+      <rect x="5" y="5" width="22" height="22" rx="2.5" fill="#0046A8" />
+      {/* Top & bottom microchip pins */}
+      <path
+        d="M11 2V5M16 2V5M21 2V5M11 27V30M16 27V30M21 27V30M2 11H5M2 16H5M2 21H5M27 11H30M27 16H30M27 21H30"
+        stroke="#0046A8"
+        strokeWidth="1.8"
+        strokeLinecap="square"
+      />
+      {/* Clean geometric U monogram */}
+      <path
+        d="M11 10V17.5C11 20.1 13.1 22 16 22C18.9 22 21 20.1 21 17.5V10"
+        stroke="#FFFFFF"
+        strokeWidth="2.8"
+        strokeLinecap="square"
+      />
+      <rect x="14.5" y="10" width="3" height="2.4" fill="#93C5FD" />
+    </svg>
+  );
+}
+
+function useActiveWorkstationCount(): number {
+  const [count, setCount] = useState(() =>
+    WORKSTATION_IDS.filter((id) => getWorkstationStore(id).getState().state !== 'OFF').length
+  );
+
+  useEffect(() => {
+    const compute = () =>
+      WORKSTATION_IDS.filter((id) => getWorkstationStore(id).getState().state !== 'OFF').length;
+    setCount(compute());
+    const unsubs = WORKSTATION_IDS.map((id) =>
+      getWorkstationStore(id).subscribe(
+        (s) => s.state,
+        () => setCount(compute())
+      )
+    );
+    return () => {
+      unsubs.forEach((unsub) => unsub());
+    };
+  }, []);
+
+  return count;
+}
+
 function WorkstationLocatorCell({ pcId }: { pcId: WorkstationId }) {
   const store = getWorkstationStore(pcId);
   const simState = store((s) => s.state);
@@ -42,6 +93,7 @@ function WorkstationLocatorCell({ pcId }: { pcId: WorkstationId }) {
   const usbAttached = store((s) => Boolean(s.disks.find((d) => d.isRemovable)?.attached));
 
   const focusWorkstation = useLabStore((s) => s.focusWorkstation);
+  const spectateWorkstation = useLabStore((s) => s.spectateWorkstation);
   const requestApproachWorkstation = useLabStore((s) => s.requestApproachWorkstation);
   const myPlayerId = useMultiplayerStore((s) => s.playerId);
   const occupant = useMultiplayerStore((s) =>
@@ -58,37 +110,40 @@ function WorkstationLocatorCell({ pcId }: { pcId: WorkstationId }) {
 
   return (
     <div
-      className={`rounded-[2px] border p-3 flex flex-col justify-between gap-2.5 transition-[background-color,border-color] duration-120 ${
+      className={`rounded-[3px] border p-3 flex flex-col justify-between gap-2.5 transition-[background-color,border-color,box-shadow] duration-120 ${
         isOff
-          ? 'bg-[#1a1a17] border-[#2e2e29] hover:border-[#42423b] text-[#e5e3da]'
-          : 'bg-[#211b17] border-[#b8400c] hover:border-[#f07b3f] text-[#f2f1ec]'
+          ? 'bg-white border-[#C5D9F2] hover:border-[#0B66E4] text-[#0B1D3A] shadow-[0_1px_3px_rgba(10,29,61,0.06)]'
+          : 'bg-[#EAF2FF] border-[#0B66E4] border-t-[3px] border-t-[#0046A8] hover:border-[#0046A8] text-[#0B1D3A] shadow-[0_3px_10px_rgba(0,70,168,0.12)]'
       }`}
       data-testid={`locator-cell-${pcId}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="app-mono text-[12px] font-semibold text-[#f2f1ec]">{pcId}</span>
+        <span className="app-display text-[13px] font-bold text-[#0046A8]">{pcId}</span>
         {!isOff ? (
           <span
-            className="inline-flex items-center gap-1.5 text-[10px] app-mono font-medium text-[#7ad998]"
+            className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[2px] bg-[#ECFDF5] border border-[#6EE7B7] text-[10px] app-mono font-semibold text-[#047857]"
             title="Powered On"
           >
-            <span className="size-1.5 rounded-full bg-[#3fb968]" aria-hidden="true" />
+            <span className="size-1.5 rounded-full bg-[#0E9F6E]" aria-hidden="true" />
             ON
           </span>
         ) : (
-          <span className="text-[10px] app-mono text-[#939186]" title="Powered Off">
+          <span
+            className="px-1.5 py-0.5 rounded-[2px] bg-[#F4F8FF] border border-[#D6E4F7] text-[10px] app-mono font-medium text-[#526C91]"
+            title="Powered Off"
+          >
             OFF
           </span>
         )}
       </div>
 
       <div className="space-y-0.5 min-w-0">
-        <div className="text-[11.5px] font-medium text-[#f2f1ec] truncate">{label}</div>
-        <div className="text-[10.5px] text-[#939186] app-mono truncate">
+        <div className="text-[11.5px] font-semibold text-[#0B1D3A] truncate">{label}</div>
+        <div className="text-[10.5px] text-[#526C91] app-mono truncate">
           SSD 256 GB · {usbAttached ? 'USB In' : 'No USB'}
         </div>
         {occupant && (
-          <div className="text-[10px] app-mono text-[#f07b3f] truncate">
+          <div className="inline-flex items-center gap-1 max-w-full rounded-[2px] bg-[#0046A8]/10 border border-[#0046A8]/25 px-1.5 py-0.5 text-[10px] app-mono font-semibold text-[#0046A8] truncate">
             In use by {occupant.username}
           </div>
         )}
@@ -101,19 +156,32 @@ function WorkstationLocatorCell({ pcId }: { pcId: WorkstationId }) {
           onClick={() => requestApproachWorkstation(pcId)}
           className="flex-1"
         >
-          <MapPin className="w-3 h-3" aria-hidden="true" />
+          <MapPin className="w-3 h-3 text-[#0046A8]" aria-hidden="true" />
           Walk
         </Button>
-        <Button
-          variant="primary"
-          size="xs"
-          disabled={Boolean(occupant)}
-          onClick={() => focusWorkstation(pcId)}
-          data-testid={`quick-operate-${pcId}`}
-          className="flex-1"
-        >
-          {occupant ? 'Busy' : 'Operate'}
-        </Button>
+        {occupant ? (
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => spectateWorkstation(pcId)}
+            data-testid={`quick-watch-${pcId}`}
+            className="flex-1 border-[#0B66E4] text-[#0046A8]"
+            title={`Watch ${occupant.username} (Read-Only)`}
+          >
+            <Eye className="w-3 h-3 text-[#0046A8]" aria-hidden="true" />
+            Watch
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            size="xs"
+            onClick={() => focusWorkstation(pcId)}
+            data-testid={`quick-operate-${pcId}`}
+            className="flex-1"
+          >
+            Operate
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -149,23 +217,17 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
   const updateSettings = useLabStore((s) => s.updateSettings);
 
-  const [confirmResetAll, setConfirmResetAll] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState(mpUsername);
   const [nameError, setNameError] = useState<string | null>(null);
   const [onlineListOpen, setOnlineListOpen] = useState(false);
+
+  const activePcCount = useActiveWorkstationCount();
 
   useEffect(() => {
     if (mpUsername && !nameDraft) {
       setNameDraft(mpUsername);
     }
   }, [mpUsername, nameDraft]);
-
-  useEffect(() => {
-    if (!toastMsg) return;
-    const id = window.setTimeout(() => setToastMsg(null), 2600);
-    return () => window.clearTimeout(id);
-  }, [toastMsg]);
 
   const handleEnterFromStart = (e?: FormEvent) => {
     e?.preventDefault();
@@ -186,96 +248,102 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   };
 
   const activeOnlinePlayers = mpPlayers.filter((p) => p.connection_status === 'online');
-  const onlineCount = activeOnlinePlayers.length > 0 ? activeOnlinePlayers.length : mpConn === 'connected' ? 1 : 0;
+  const onlineCount =
+    activeOnlinePlayers.length > 0 ? activeOnlinePlayers.length : mpConn === 'connected' ? 1 : 0;
   const connLedClass =
     mpConn === 'connected'
-      ? 'bg-emerald-400'
+      ? 'bg-[#0E9F6E]'
       : mpConn === 'connecting' || mpConn === 'reconnecting'
-      ? 'bg-amber-400'
-      : 'bg-[#6b685f]';
+        ? 'bg-[#D97706]'
+        : 'bg-[#526C91]';
 
   return (
     <>
-      {/* Non-Intrusive Status Feedback Toast */}
-      {toastMsg && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 app-ui modal-panel-enter inline-flex items-center gap-2 px-3.5 py-2 rounded-[2px] bg-[#161614] border border-[#353530] text-[12px] text-[#f2f1ec] shadow-[var(--shadow-md)]"
-        >
-          <CheckCircle2 className="w-3.5 h-3.5 text-[#7ad998] shrink-0" aria-hidden="true" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
-      {/* 1. First-Person Roaming Reticle & Instrument Strips */}
+      {/* 1. First-Person Roaming UNIKOM Game Telemetry HUD */}
       {interactionMode === 'ROAMING' && !locatorOpen && !projectorModalOpen && (
-        <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 app-ui">
+        <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-3.5 sm:p-4 app-ui">
           {/* Top Bar */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            {/* Top-Left UNIKOM Telemetry Module */}
             <div className="relative pointer-events-auto">
-              <div className="inline-flex items-center gap-2 rounded-[4px] bg-[#161614] border border-[#353530] px-3 h-8 text-[12px] text-[#b5b3a8] shadow-[var(--shadow-sm)]">
-                <span className="app-mono font-semibold text-[#f07b3f]">LAB-UNIKOM</span>
-                <span className="text-[#484840]">/</span>
-                <span className="app-mono text-[11px] text-[#f2f1ec]">16 Workstations</span>
-                <span className="text-[#484840]">|</span>
-                <button
-                  type="button"
-                  data-testid="online-players-badge"
-                  onClick={() => setOnlineListOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 app-mono text-[11px] text-[#f2f1ec] hover:text-[#f07b3f] focus:outline-none"
-                >
-                  <span className={`size-2 rounded-[1px] ${connLedClass}`} aria-hidden="true" />
-                  <Users className="w-3 h-3" aria-hidden="true" />
-                  <span>{onlineCount} Online</span>
-                </button>
-                {mpConn === 'reconnecting' && (
-                  <span className="app-mono text-[10px] text-amber-400">RECONNECTING</span>
-                )}
+              <div className="inline-flex items-stretch rounded-[3px] bg-white/95 border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden h-9">
+                <div className="inline-flex items-center gap-2 bg-[#0046A8] px-3 text-white">
+                  <UnikomLabEmblem className="w-5 h-5 shrink-0" />
+                  <span className="app-display text-[13px] font-bold tracking-wider">
+                    LAB-UNIKOM
+                  </span>
+                </div>
+
+                <div className="inline-flex items-center gap-2.5 px-3 text-[11.5px] text-[#0B1D3A]">
+                  <span className="inline-flex items-center gap-1.5 app-mono font-semibold text-[#334E73]">
+                    <Cpu className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                    <span>{activePcCount}/16 PC ACTIVE</span>
+                  </span>
+                  <span className="h-3.5 w-px bg-[#BDD3F0]" aria-hidden="true" />
+                  <button
+                    type="button"
+                    data-testid="online-players-badge"
+                    onClick={() => setOnlineListOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 app-mono font-semibold text-[#0046A8] hover:text-[#0B66E4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] rounded-[2px] px-1 py-0.5"
+                  >
+                    <span className={`size-2 rounded-full ${connLedClass}`} aria-hidden="true" />
+                    <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{onlineCount} Online</span>
+                  </button>
+                  {mpConn === 'reconnecting' && (
+                    <span className="app-mono text-[10px] font-semibold text-[#B45309] bg-[#FFFBEB] border border-[#FCD34D] px-1.5 py-0.5 rounded-[2px]">
+                      RECONNECTING
+                    </span>
+                  )}
+                </div>
               </div>
 
               {onlineListOpen && (
                 <div
                   data-testid="online-players-list"
-                  className="mt-1.5 w-60 rounded-[4px] bg-[#161614] border border-[#353530] p-2.5 shadow-[var(--shadow-md)] space-y-1.5"
+                  className="mt-1.5 w-64 rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] overflow-hidden"
                 >
-                  <div className="app-mono text-[10px] uppercase tracking-[0.08em] text-[#939186] border-b border-[#272723] pb-1">
-                    Global Online Technicians ({onlineCount})
+                  <div className="bg-[#0046A8] px-3 py-1.5 app-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-white flex items-center justify-between">
+                    <span>Global Online Technicians</span>
+                    <span>{onlineCount}</span>
                   </div>
-                  {activeOnlinePlayers.length === 0 ? (
-                    <div className="app-mono text-[11px] text-[#b5b3a8]">
-                      {mpUsername ? `${mpUsername} (You)` : 'Local Offline Mode'}
-                    </div>
-                  ) : (
-                    <div className="max-h-40 overflow-y-auto space-y-1">
-                      {activeOnlinePlayers.map((p) => (
-                        <div
-                          key={p.player_id}
-                          data-testid={`online-player-${p.player_id}`}
-                          className="flex items-center justify-between gap-2 app-mono text-[11px] text-[#edece8]"
-                        >
-                          <span className="inline-flex items-center gap-1.5 truncate">
-                            <span
-                              className="size-2 rounded-[1px] shrink-0"
-                              style={{ backgroundColor: p.avatar_color }}
-                            />
-                            <span className="truncate">
-                              {p.username}
-                              {p.player_id === mpPlayerId ? ' (You)' : ''}
+                  <div className="p-2.5 space-y-1.5">
+                    {activeOnlinePlayers.length === 0 ? (
+                      <div className="app-mono text-[11px] text-[#334E73]">
+                        {mpUsername ? `${mpUsername} (You)` : 'Local Offline Mode'}
+                      </div>
+                    ) : (
+                      <div className="max-h-40 overflow-y-auto app-scroll space-y-1">
+                        {activeOnlinePlayers.map((p) => (
+                          <div
+                            key={p.player_id}
+                            data-testid={`online-player-${p.player_id}`}
+                            className="flex items-center justify-between gap-2 rounded-[2px] bg-[#F4F8FF] border border-[#D6E4F7] px-2 py-1 app-mono text-[11px] text-[#0B1D3A]"
+                          >
+                            <span className="inline-flex items-center gap-1.5 truncate">
+                              <span
+                                className="size-2 rounded-[1px] shrink-0"
+                                style={{ backgroundColor: p.avatar_color }}
+                              />
+                              <span className="truncate font-medium">
+                                {p.username}
+                                {p.player_id === mpPlayerId ? ' (You)' : ''}
+                              </span>
                             </span>
-                          </span>
-                          <span className="text-[10px] text-[#939186] shrink-0">
-                            {p.seated_pc_id ?? p.animation_state}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                            <span className="text-[10px] font-semibold text-[#0046A8] shrink-0">
+                              {p.seated_pc_id ?? p.animation_state}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
 
-            <div className="pointer-events-auto flex items-center gap-1 rounded-[4px] bg-[#161614] border border-[#353530] p-1 shadow-[var(--shadow-sm)]">
+            {/* Top-Right Tactical Action Dock */}
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-[3px] bg-white/95 border border-[#8EB6E8] p-1 shadow-[var(--shadow-md)]">
               {!pointerLocked && (
                 <Button variant="primary" size="sm" onClick={onRequestPointerLock}>
                   <Lock className="w-3 h-3" aria-hidden="true" />
@@ -288,7 +356,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 onClick={focusWhiteboard}
                 data-testid="open-whiteboard-btn"
               >
-                <PenTool className="w-3.5 h-3.5" aria-hidden="true" />
+                <PenTool className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
                 <span>Whiteboard</span>
               </Button>
               <Button
@@ -297,7 +365,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 onClick={() => setLocatorOpen(true)}
                 data-testid="toggle-locator-btn"
               >
-                <Grid2x2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <Grid2x2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
                 <span>Workstations</span>
                 <Kbd>Tab</Kbd>
               </Button>
@@ -314,19 +382,23 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
             </div>
           </div>
 
-          {/* Center Reticle + Target Prompt */}
+          {/* Center Precision Reticle + Target Prompt */}
           <div className="flex flex-col items-center justify-center relative">
-            <div
-              className={`rounded-full transition-[width,height,background-color,box-shadow] duration-120 ease-out ${
-                hoveredTarget
-                  ? 'size-3 bg-transparent border-2 border-[#f07b3f] ring-1 ring-[#0e0e0d]/80'
-                  : 'size-1.5 bg-[#f2f1ec] ring-1 ring-[#0e0e0d]/80'
-              }`}
-            />
+            {hoveredTarget ? (
+              <div className="relative size-6 flex items-center justify-center">
+                <span className="absolute top-0 left-0 size-2 border-t-2 border-l-2 border-[#0B66E4]" />
+                <span className="absolute top-0 right-0 size-2 border-t-2 border-r-2 border-[#0B66E4]" />
+                <span className="absolute bottom-0 left-0 size-2 border-b-2 border-l-2 border-[#0B66E4]" />
+                <span className="absolute bottom-0 right-0 size-2 border-b-2 border-r-2 border-[#0B66E4]" />
+                <span className="size-1.5 rounded-full bg-white ring-1 ring-[#0046A8]" />
+              </div>
+            ) : (
+              <div className="size-1.5 rounded-full bg-white ring-2 ring-[#0A1D3D]/80 shadow-sm" />
+            )}
 
             {hoveredTarget && (
               <div
-                className="mt-4 px-3 py-1.5 rounded-[2px] bg-[#161614] border border-[#484840] text-[12px] text-[#f2f1ec] app-mono shadow-[var(--shadow-md)] modal-panel-enter"
+                className="mt-4 px-3 py-1.5 rounded-[2px] bg-white/95 border border-[#0046A8] border-l-[4px] border-l-[#0046A8] text-[12px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-md)] modal-panel-enter"
                 data-testid="interaction-prompt"
               >
                 {hoveredTarget.actionHint}
@@ -334,9 +406,9 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
             )}
           </div>
 
-          {/* Bottom Controls Legend */}
+          {/* Bottom Simulation Keybind Deck */}
           <div className="flex justify-center">
-            <div className="inline-flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-[4px] bg-[#161614]/95 border border-[#353530] px-3 py-1.5 text-[11px] text-[#b5b3a8] shadow-[var(--shadow-sm)]">
+            <div className="inline-flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-[3px] bg-white/95 border border-[#8EB6E8] border-b-[3px] border-b-[#0046A8] px-3.5 py-1.5 text-[11px] font-medium text-[#0B1D3A] shadow-[var(--shadow-md)]">
               <span className="inline-flex items-center gap-1.5">
                 <Kbd>WASD</Kbd> Move
               </span>
@@ -347,7 +419,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 <Kbd>Click / E</Kbd> Interact
               </span>
               {heldUsbPcId && (
-                <span className="inline-flex items-center gap-1.5 text-[#f07b3f]">
+                <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
                   <Kbd>G</Kbd> Place USB
                 </span>
               )}
@@ -362,107 +434,118 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
         </div>
       )}
 
-      {/* 2. Start Entry Screen: Bottom-Left Architectural Sheet leaving the live 3D Lab visible */}
+      {/* 2. Start Entry Screen: UNIKOM Blue & White Simulation Launch Card */}
       {interactionMode === 'START' && !locatorOpen && (
         <div
-          className="fixed inset-0 z-30 bg-gradient-to-tr from-[#0e0e0d]/92 via-[#0e0e0d]/40 to-transparent flex items-end justify-start p-5 sm:p-8 app-ui backdrop-fade-enter"
+          className="fixed inset-0 z-30 bg-gradient-to-tr from-[#06142C]/88 via-[#0A1D3D]/35 to-transparent flex items-end justify-start p-4 sm:p-8 app-ui backdrop-fade-enter"
           data-testid="lab-start-screen"
         >
-          <div className="w-full max-w-[440px] rounded-[4px] bg-[#161614] border border-[#353530] border-t-2 border-t-[#b8400c] p-6 text-[#f2f1ec] shadow-[var(--shadow-lg)] modal-panel-enter space-y-5">
-            <div className="space-y-2">
-              <h1 className="text-[20px] font-semibold text-[#f2f1ec] tracking-[-0.015em] leading-snug text-balance">
-                LAB-UNIKOM
-              </h1>
-              <div className="app-mono text-[11px] text-[#b5b3a8]">
+          <div className="w-full max-w-[460px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden hud-cut">
+            {/* Solid UNIKOM Royal Blue Title Header */}
+            <div className="bg-[#0046A8] px-5 py-4 text-white border-b-2 border-[#0B66E4] flex items-center gap-3.5">
+              <UnikomLabEmblem className="w-9 h-9 shrink-0 drop-shadow-sm" />
+              <div className="min-w-0">
+                <div className="app-mono text-[10px] uppercase tracking-[0.14em] text-[#DBEAFE] font-semibold">
+                  Computer Hardware &amp; OS Simulation
+                </div>
+                <h1 className="app-display text-[22px] font-bold text-white leading-tight tracking-wide">
+                  LAB-UNIKOM
+                </h1>
+              </div>
+            </div>
+
+            <div className="p-5 sm:p-6 space-y-4">
+              <div className="rounded-[2px] bg-[#F4F8FF] border border-[#D6E4F7] px-3 py-2 app-mono text-[11px] font-medium text-[#0046A8]">
                 16 Workstations (PC-01 to PC-16) · MidasForce SSD 256 GB · SanDisk USB
               </div>
-              <p className="text-[13px] text-[#b5b3a8] leading-relaxed text-pretty pt-0.5">
+
+              <p className="text-[13px] text-[#334E73] leading-relaxed text-pretty">
                 Walk up to any desk to power on the tower, configure firmware in AMI BIOS Setup,
                 partition storage, and deploy Windows 10.
               </p>
-            </div>
 
-            <div className="border-t border-b border-[#272723] py-3.5 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] text-[#b5b3a8]">
-              <div className="flex items-center gap-2">
-                <Kbd>WASD</Kbd>
-                <span>Move</span>
+              <div className="border-t border-b border-[#D6E4F7] py-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] text-[#334E73]">
+                <div className="flex items-center gap-2">
+                  <Kbd>WASD</Kbd>
+                  <span>Move</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Kbd>Mouse</Kbd>
+                  <span>Look around</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Kbd>Shift</Kbd>
+                  <span>Move faster</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Kbd>Click / E</Kbd>
+                  <span>Operate / USB / Projector</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Kbd>Tab</Kbd>
+                  <span>Floor plan</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Kbd>ESC</Kbd>
+                  <span>Pause / Step back</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Kbd>Mouse</Kbd>
-                <span>Look around</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Kbd>Shift</Kbd>
-                <span>Move faster</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Kbd>Click / E</Kbd>
-                <span>Operate / USB / Projector</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Kbd>Tab</Kbd>
-                <span>Floor plan</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Kbd>ESC</Kbd>
-                <span>Pause / Step back</span>
-              </div>
-            </div>
 
-            <form onSubmit={handleEnterFromStart} className="space-y-3">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="player-username-input"
-                  className="block app-mono text-[11px] uppercase tracking-[0.08em] text-[#b5b3a8]"
-                >
-                  Technician Name
-                </label>
-                <input
-                  id="player-username-input"
-                  data-testid="player-username-input"
-                  type="text"
-                  maxLength={24}
-                  value={nameDraft}
-                  onChange={(e) => {
-                    setNameDraft(e.target.value);
-                    if (nameError) setNameError(null);
-                  }}
-                  placeholder="Enter your name..."
-                  className="w-full rounded-[2px] border border-[#353530] bg-[#0e0e0d] px-3 py-2 app-mono text-[12.5px] text-[#f2f1ec] placeholder:text-[#6b685f] focus:border-[#f07b3f] focus:outline-none"
-                />
-                {nameError && (
-                  <div
-                    data-testid="username-error"
-                    className="app-mono text-[11px] text-[#f28b82]"
+              <form onSubmit={handleEnterFromStart} className="space-y-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="player-username-input"
+                    className="block app-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0046A8]"
                   >
-                    {nameError}
-                  </div>
-                )}
-              </div>
+                    Technician Name
+                  </label>
+                  <input
+                    id="player-username-input"
+                    data-testid="player-username-input"
+                    type="text"
+                    maxLength={24}
+                    value={nameDraft}
+                    onChange={(e) => {
+                      setNameDraft(e.target.value);
+                      if (nameError) setNameError(null);
+                    }}
+                    placeholder="Enter your name..."
+                    className="w-full rounded-[2px] border border-[#9BBCE8] bg-[#F4F8FF] px-3 py-2 app-mono text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30 focus:outline-none"
+                  />
+                  {nameError && (
+                    <div
+                      data-testid="username-error"
+                      className="app-mono text-[11px] font-medium text-[#B91C1C]"
+                    >
+                      {nameError}
+                    </div>
+                  )}
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="lg"
-                  data-testid="enter-lab-btn"
-                  className="flex-1 min-w-[180px]"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                  Play / Enter Laboratory
-                </Button>
+                <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    data-testid="enter-lab-btn"
+                    className="flex-1 min-w-[180px]"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                    Play / Enter Laboratory
+                  </Button>
 
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="lg"
-                  onClick={() => setLocatorOpen(true)}
-                  data-testid="toggle-locator-btn"
-                >
-                  Select Workstation
-                </Button>
-              </div>
-            </form>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => setLocatorOpen(true)}
+                    data-testid="toggle-locator-btn"
+                  >
+                    Select Workstation
+                  </Button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
@@ -470,15 +553,15 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
       {/* 3. Pause & Settings Overlay */}
       {interactionMode === 'PAUSED' && !locatorOpen && (
         <div
-          className="fixed inset-0 z-30 bg-[#0e0e0d]/78 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
+          className="fixed inset-0 z-30 bg-[#0A1628]/75 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
           data-testid="lab-pause-menu"
         >
-          <div className="w-full max-w-[420px] rounded-[4px] bg-[#161614] border border-[#353530] text-[#f2f1ec] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 bg-[#121210] border-b border-[#272723]">
+          <div className="w-full max-w-[430px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
+            {/* UNIKOM Blue Modal Header */}
+            <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4]">
               <div className="flex items-center gap-2.5">
-                <SlidersHorizontal className="w-4 h-4 text-[#b5b3a8]" aria-hidden="true" />
-                <h2 className="text-[14px] font-semibold text-[#f2f1ec]">
+                <SlidersHorizontal className="w-4 h-4 text-[#DBEAFE]" aria-hidden="true" />
+                <h2 className="app-display text-[15px] font-bold tracking-wide text-white">
                   Laboratory Controls &amp; Settings
                 </h2>
               </div>
@@ -487,6 +570,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 size="sm"
                 onClick={handleResume}
                 aria-label="Resume"
+                className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </Button>
@@ -515,7 +599,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
               />
 
               <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-[12.5px] text-[#e5e3da] font-medium">Graphics Quality</span>
+                <span className="text-[12.5px] text-[#0B1D3A] font-medium">Graphics Quality</span>
                 <SegmentedControl
                   value={graphicsQuality}
                   options={QUALITY_OPTIONS}
@@ -534,15 +618,15 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 onChange={(v) => updateSettings({ audioVolume: v, audioMuted: false })}
                 rightSlot={
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     size="xs"
                     onClick={() => updateSettings({ audioMuted: !audioMuted })}
                     aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
                   >
                     {audioMuted ? (
-                      <VolumeX className="w-3.5 h-3.5 text-[#f28b82]" aria-hidden="true" />
+                      <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
                     ) : (
-                      <Volume2 className="w-3.5 h-3.5 text-[#7ad998]" aria-hidden="true" />
+                      <Volume2 className="w-3.5 h-3.5 text-[#0E9F6E]" aria-hidden="true" />
                     )}
                     <span>{audioMuted ? 'Muted' : 'Mute'}</span>
                   </Button>
@@ -551,7 +635,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
             </div>
 
             {/* Footer Actions */}
-            <div className="px-5 py-4 bg-[#121210] border-t border-[#272723] space-y-2.5">
+            <div className="px-5 py-4 bg-[#F4F8FF] border-t border-[#D6E4F7] space-y-2.5">
               <div className="flex items-center gap-2">
                 <Button
                   variant="primary"
@@ -570,45 +654,14 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 </Button>
               </div>
 
-              {!confirmResetAll ? (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setConfirmResetAll(true)}
-                  className="w-full"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Reset All 16 Workstations
-                </Button>
-              ) : (
-                <div className="rounded-[2px] bg-[#1f1514] border border-[#5c2b27] p-3 space-y-2.5">
-                  <p className="text-[11.5px] text-[#f28b82] leading-relaxed">
-                    Reset all 16 computers (PC-01 to PC-16) back to Powered Off and unallocated
-                    MidasForce SSD?
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="destructiveSolid"
-                      size="sm"
-                      onClick={() => {
-                        resetAllWorkstationsFactory();
-                        setConfirmResetAll(false);
-                        setToastMsg('All 16 workstations have been factory reset.');
-                      }}
-                      className="flex-1"
-                    >
-                      Confirm Reset All
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setConfirmResetAll(false)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              )}
+              <div
+                data-testid="pause-reset-pc-safety"
+                className="rounded-[2px] border border-[#BDD3F0] bg-[#EAF2FF] px-3 py-2 text-[11px] text-[#334E73] leading-relaxed"
+              >
+                Factory reset is scoped per workstation inside each PC workspace (
+                <span className="app-mono font-semibold text-[#0046A8]">Reset PC</span>) so shared
+                lab computers remain protected.
+              </div>
             </div>
           </div>
         </div>
@@ -617,16 +670,16 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
       {/* 4. 4x4 Workstation Floor Plan */}
       {locatorOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#0e0e0d]/82 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
+          className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
           data-testid="workstation-locator-modal"
         >
-          <div className="w-full max-w-3xl max-h-[90dvh] rounded-[4px] bg-[#161614] border border-[#353530] shadow-[var(--shadow-lg)] modal-panel-enter flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 bg-[#121210] border-b border-[#272723] shrink-0">
+          <div className="w-full max-w-3xl max-h-[90dvh] rounded-[4px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] modal-panel-enter flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
               <div className="space-y-0.5">
-                <h2 className="text-[14.5px] font-semibold text-[#f2f1ec]">
+                <h2 className="app-display text-[16px] font-bold tracking-wide text-white">
                   Laboratory Floor Plan (4×4 Grid · PC-01 to PC-16)
                 </h2>
-                <p className="text-[11.5px] text-[#939186]">
+                <p className="text-[11.5px] text-[#DBEAFE]">
                   Row 1 faces the front whiteboard; Row 4 sits near the rear entrance.
                 </p>
               </div>
@@ -635,13 +688,14 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 size="sm"
                 onClick={() => setLocatorOpen(false)}
                 aria-label="Close locator"
+                className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </Button>
             </div>
 
-            <div className="p-4 overflow-y-auto app-scroll space-y-2.5">
-              <div className="rounded-[2px] bg-[#10100f] border border-[#272723] py-1.5 px-3 text-center app-mono text-[10.5px] text-[#939186]">
+            <div className="p-4 overflow-y-auto app-scroll bg-[#F4F8FF] space-y-2.5">
+              <div className="rounded-[2px] bg-[#0A1D3D] border border-[#0046A8] py-1.5 px-3 text-center app-mono text-[10.5px] font-semibold tracking-wider uppercase text-white">
                 Front Whiteboard &amp; Ceiling Projector
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -654,37 +708,42 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
         </div>
       )}
 
-      {/* 5. Held SanDisk USB Indicator */}
+      {/* 5. Held SanDisk USB Equipped Hardware Slot */}
       {heldUsbPcId !== null &&
         !locatorOpen &&
         (interactionMode === 'ROAMING' || (interactionMode === 'WORKSTATION' && !isFocusMode)) && (
           <div
-            className="fixed bottom-16 left-4 z-20 app-ui modal-panel-enter inline-flex items-center gap-2.5 rounded-[4px] bg-[#161614] border border-[#353530] border-l-2 border-l-[#f07b3f] px-3 py-2 text-[12px] text-[#f2f1ec] shadow-[var(--shadow-md)]"
+            className="fixed bottom-16 left-4 z-20 app-ui modal-panel-enter rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden"
             data-testid="held-usb-indicator"
           >
-            <div className="size-7 rounded-[2px] bg-[#1e1e1b] border border-[#353530] flex items-center justify-center shrink-0">
-              <Usb className="w-3.5 h-3.5 text-[#f07b3f]" aria-hidden="true" />
+            <div className="bg-[#0046A8] px-3 py-0.5 app-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-white">
+              Equipped Hardware
             </div>
-            <div className="leading-tight pr-1">
-              <div className="font-semibold text-[12px] text-[#f2f1ec]">
-                Holding SanDisk USB
+            <div className="px-3 py-2 inline-flex items-center gap-2.5 text-[12px] text-[#0B1D3A]">
+              <div className="size-7 rounded-[2px] bg-[#EAF2FF] border border-[#8EB6E8] flex items-center justify-center shrink-0">
+                <Usb className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
               </div>
-              <div className="text-[11px] text-[#939186]">
-                Click front USB port to plug in
+              <div className="leading-tight pr-1">
+                <div className="font-semibold text-[12px] text-[#0B1D3A]">
+                  Holding SanDisk USB
+                </div>
+                <div className="text-[11px] text-[#526C91]">
+                  Click front USB port to plug in
+                </div>
               </div>
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={() => {
+                  soundEngine.playUsbAction(false);
+                  clearHeldUsb();
+                }}
+                data-testid="place-usb-desk-btn"
+              >
+                <span>Place on Desk</span>
+                <Kbd>G</Kbd>
+              </Button>
             </div>
-            <Button
-              variant="secondary"
-              size="xs"
-              onClick={() => {
-                soundEngine.playUsbAction(false);
-                clearHeldUsb();
-              }}
-              data-testid="place-usb-desk-btn"
-            >
-              <span>Place on Desk</span>
-              <Kbd>G</Kbd>
-            </Button>
           </div>
         )}
     </>

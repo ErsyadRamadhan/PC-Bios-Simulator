@@ -49,15 +49,15 @@ export function ProjectorControlModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0e0e0d]/78 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
+      className="fixed inset-0 z-40 bg-[#0A1628]/75 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
       data-testid="projector-control-modal"
     >
-      <div className="w-full max-w-[460px] rounded-[4px] bg-[#161614] border border-[#353530] text-[#f2f1ec] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#121210] border-b border-[#272723]">
+      <div className="w-full max-w-[460px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
+        {/* UNIKOM Blue Header */}
+        <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Projector className="w-4 h-4 text-[#b5b3a8] shrink-0" aria-hidden="true" />
-            <h2 className="text-[14px] font-semibold text-[#f2f1ec] truncate">
+            <Projector className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+            <h2 className="app-display text-[15px] font-bold tracking-wide text-white truncate">
               Projector Control (HDMI 1)
             </h2>
           </div>
@@ -70,6 +70,7 @@ export function ProjectorControlModal() {
               size="sm"
               onClick={() => setProjectorModalOpen(false)}
               aria-label="Close projector control"
+              className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </Button>
@@ -79,10 +80,10 @@ export function ProjectorControlModal() {
         {/* Body */}
         <div className="p-5 space-y-4">
           {/* Power Toggle */}
-          <div className="flex items-center justify-between rounded-[2px] bg-[#1a1a17] border border-[#2e2e29] px-3.5 py-2.5">
+          <div className="flex items-center justify-between rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] px-3.5 py-2.5">
             <div className="space-y-0.5">
-              <div className="text-[12.5px] font-medium text-[#f2f1ec]">Daya Proyektor</div>
-              <div className="text-[11px] text-[#939186]">
+              <div className="text-[12.5px] font-semibold text-[#0B1D3A]">Daya Proyektor</div>
+              <div className="text-[11px] text-[#526C91]">
                 {projectorPoweredOn
                   ? 'Lampu proyektor aktif menyorot papan tulis'
                   : 'Proyektor dalam mode standby'}
@@ -103,9 +104,9 @@ export function ProjectorControlModal() {
           <form onSubmit={handleSubmit} className="space-y-2.5">
             <label
               htmlFor="projector-yt-input"
-              className="flex items-center gap-1.5 text-[12.5px] font-medium text-[#e5e3da]"
+              className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0B1D3A]"
             >
-              <Youtube className="w-4 h-4 text-[#b5b3a8]" aria-hidden="true" />
+              <Youtube className="w-4 h-4 text-[#0046A8]" aria-hidden="true" />
               <span>Link YouTube untuk Diproyeksikan</span>
             </label>
             <input
@@ -119,9 +120,9 @@ export function ProjectorControlModal() {
               }}
               placeholder="https://www.youtube.com/watch?v=... atau youtu.be/..."
               data-testid="projector-youtube-input"
-              className="w-full rounded-[2px] bg-[#10100f] border border-[#383832] px-3 py-2 text-[12.5px] text-[#f2f1ec] placeholder:text-[#939186] focus:outline-none focus:border-[#f07b3f] focus:ring-1 focus:ring-[#f07b3f]"
+              className="w-full rounded-[2px] bg-[#F4F8FF] border border-[#9BBCE8] px-3 py-2 text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:outline-none focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30"
             />
-            {errorMsg && <div className="text-[11.5px] text-[#f28b82]">{errorMsg}</div>}
+            {errorMsg && <div className="text-[11.5px] font-medium text-[#B91C1C]">{errorMsg}</div>}
 
             <div className="flex items-center gap-2 pt-0.5">
               <Button
@@ -151,7 +152,7 @@ export function ProjectorControlModal() {
           </form>
 
           {/* Brightness & Audio Controls */}
-          <div className="border-t border-[#272723] pt-3.5 space-y-3">
+          <div className="border-t border-[#D6E4F7] pt-3.5 space-y-3">
             <SliderField
               label="Kecerahan Lensa"
               valueLabel={`${Math.round(projectorBrightness * 100)}%`}
@@ -160,11 +161,11 @@ export function ProjectorControlModal() {
               step={0.05}
               value={projectorBrightness}
               onChange={setProjectorBrightness}
-              rightSlot={<Sun className="w-3.5 h-3.5 text-[#939186]" aria-hidden="true" />}
+              rightSlot={<Sun className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />}
             />
 
             <div className="flex items-center justify-between">
-              <span className="text-[12.5px] text-[#e5e3da] font-medium">Audio Proyektor</span>
+              <span className="text-[12.5px] text-[#0B1D3A] font-medium">Audio Proyektor</span>
               <Button
                 variant="secondary"
                 size="xs"
@@ -173,12 +174,12 @@ export function ProjectorControlModal() {
               >
                 {projectorMuted ? (
                   <>
-                    <VolumeX className="w-3.5 h-3.5 text-[#f28b82]" aria-hidden="true" />
+                    <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
                     <span>Muted</span>
                   </>
                 ) : (
                   <>
-                    <Volume2 className="w-3.5 h-3.5 text-[#7ad998]" aria-hidden="true" />
+                    <Volume2 className="w-3.5 h-3.5 text-[#0E9F6E]" aria-hidden="true" />
                     <span>Sound On</span>
                   </>
                 )}
@@ -188,7 +189,7 @@ export function ProjectorControlModal() {
         </div>
 
         {/* Footer Hint */}
-        <div className="px-5 py-3 bg-[#121210] border-t border-[#272723] flex items-center justify-between text-[11px] text-[#939186]">
+        <div className="px-5 py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between text-[11px] text-[#526C91]">
           <span>Arahkan ke proyektor / saklar kiri papan tulis, lalu tekan E</span>
           <span className="inline-flex items-center gap-1">
             <Kbd>ESC</Kbd> Tutup

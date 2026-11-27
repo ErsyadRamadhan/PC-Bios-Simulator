@@ -1,0 +1,147 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { getWorkstationSlot } from './labLayout';
+import {
+  RemoteAvatarManager,
+  createSeatedTypingClip,
+  pickAvatarVariant,
+  sanitizeRpmClip,
+} from './RemoteAvatarManager';
+import type { GlobalPlayerRecord } from '../multiplayer/types';
+
+function makePlayer(
+  playerId: string,
+  username: string,
+  overrides: Partial<GlobalPlayerRecord> = {}
+): GlobalPlayerRecord {
+  return {
+    player_id: playerId,
+    username,
+    avatar_color: '#38bdf8',
+    pos_x: 0,
+    pos_y: 1.66,
+    pos_z: 4.5,
+    rot_yaw: 0.25,
+    rot_pitch: 0,
+    animation_state: 'idle',
+    seated_pc_id: null,
+    connection_status: 'online',
+    joined_at: new Date().toISOString(),
+    last_seen: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+describe('RemoteAvatarManager realistic human avatars', () => {
+  it('deterministically picks an avatar variant from playerId', () => {
+    const idA = '11111111-1111-4111-8111-111111111111';
+    const first = pickAvatarVariant(idA);
+    expect(['male', 'female']).toContain(first);
+    expect(pickAvatarVariant(idA)).toBe(first);
+
+    const variants = new Set(
+      [
+        'player-01',
+        'player-02',
+        'player-03',
+        'player-04',
+        'player-05',
+        'player-06',
+        'player-07',
+        'player-08',
+      ].map((id) => pickAvatarVariant(id))
+    );
+    expect(variants.size).toBe(2);
+  });
+
+  it('sanitizes RPM animation clips by removing forward Z root motion and non-Hips position/scale tracks', () => {
+    const rawClip = new THREE.AnimationClip('M_Walk_001', 1.0, [
+      new THREE.VectorKeyframeTrack('RootNode.Hips.position', [0, 0.5, 1.0], [
+        0.04, 0.98, 0.0,
+        -0.04, 1.04, 1.6,
+        0.0, 1.01, 3.21,
+      ]),
+      new THREE.VectorKeyframeTrack('Armature/Spine2.position', [0, 1.0], [
+        0, 0.12, 0,
+        0, 0.2, 0,
+      ]),
+      new THREE.VectorKeyframeTrack('Hips.scale', [0, 1.0], [1, 1, 1, 1, 1, 1]),
+      new THREE.QuaternionKeyframeTrack('RootNode.LeftArm.quaternion', [0, 1.0], [
+        0, 0, 0, 1,
+        0.1, 0, 0, 0.995,
+      ]),
+    ]);
+
+    const clean = sanitizeRpmClip(rawClip, 1.03);
+    const trackNames = clean.tracks.map((t) => t.name);
+
+    expect(trackNames).toContain('Hips.position');
+    expect(trackNames).toContain('LeftArm.quaternion');
+    expect(trackNames).not.toContain('Spine2.position');
+    expect(trackNames).not.toContain('Hips.scale');
+
+    const hipsTrack = clean.tracks.find((t) => t.name === 'Hips.position')!;
+    const frameCount = hipsTrack.values.length / 3;
+    let sumY = 0;
+    for (let i = 0; i < frameCount; i += 1) {
+      expect(hipsTrack.values[i * 3 + 2]).toBe(0);
+      sumY += hipsTrack.values[i * 3 + 1];
+    }
+    expect(sumY / frameCount).toBeCloseTo(1.03, 4);
+  });
+
+  it('builds a looping seated typing clip targeting lower and upper body bones', () => {
+    const clip = createSeatedTypingClip(1.02);
+    expect(clip.duration).toBeGreaterThan(0);
+
+    const trackNames = clip.tracks.map((t) => t.name);
+    expect(trackNames).toContain('Hips.position');
+    expect(trackNames).toContain('LeftUpLeg.quaternion');
+    expect(trackNames).toContain('RightUpLeg.quaternion');
+    expect(trackNames).toContain('LeftLeg.quaternion');
+    expect(trackNames).toContain('RightLeg.quaternion');
+    expect(trackNames).toContain('LeftArm.quaternion');
+    expect(trackNames).toContain('RightForeArm.quaternion');
+  });
+
+  it('spawns, seats on workstation stool, ignores self, and cleans up remote avatars', () => {
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    const selfId = 'self-player-0';
+    const walkerId = 'peer-walk-1';
+    const seatedId = 'peer-seat-2';
+    const slot = getWorkstationSlot('PC-03');
+
+    manager.syncState(
+      selfId,
+      [
+        makePlayer(selfId, 'LocalUser'),
+        makePlayer(walkerId, 'Budi', { pos_x: -2.96, pos_z: 1.5, animation_state: 'walk' }),
+        makePlayer(seatedId, 'Sari', { seated_pc_id: 'PC-03', animation_state: 'seated' }),
+      ],
+      {}
+    );
+
+    const group = scene.getObjectByName('remote-player-avatars') as THREE.Group;
+    expect(group).toBeDefined();
+    expect(group.getObjectByName(`remote-avatar-${selfId}`)).toBeUndefined();
+
+    const walkerObj = group.getObjectByName(`remote-avatar-${walkerId}`) as THREE.Group;
+    const seatedObj = group.getObjectByName(`remote-avatar-${seatedId}`) as THREE.Group;
+    expect(walkerObj).toBeDefined();
+    expect(seatedObj).toBeDefined();
+
+    for (let i = 0; i < 60; i += 1) {
+      manager.update(0.05);
+    }
+
+    expect(seatedObj.position.x).toBeCloseTo(slot.x - 0.12, 2);
+    expect(seatedObj.position.z).toBeCloseTo(slot.z + 0.56, 2);
+
+    manager.syncState(selfId, [makePlayer(walkerId, 'Budi')], {});
+    expect(group.getObjectByName(`remote-avatar-${seatedId}`)).toBeUndefined();
+
+    manager.dispose();
+    expect(scene.getObjectByName('remote-player-avatars')).toBeUndefined();
+  });
+});

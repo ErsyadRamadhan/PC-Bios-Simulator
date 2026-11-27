@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Eye,
   HardDrive,
   Maximize2,
   Minimize2,
   Monitor,
   Power,
+  RotateCcw,
   RotateCw,
   Settings2,
   Usb,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
+import { multiplayerService } from '../../multiplayer/multiplayerService';
+import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
   getWorkstationStateLabel,
+  getWorkstationStore,
   useLabStore,
   useSimulationStore,
   useWorkstationId,
@@ -34,17 +39,35 @@ export function WorkstationOperatorBar() {
   const toggleMonitorPower = useSimulationStore((s) => s.toggleMonitorPower);
   const rebootToBiosPost = useSimulationStore((s) => s.rebootToBiosPost);
   const toggleDiskAttached = useSimulationStore((s) => s.toggleDiskAttached);
+  const resetPcFactory = useSimulationStore((s) => s.resetPcFactory);
 
   const isFocusMode = useLabStore((s) => s.isFocusMode);
+  const isSpectating = useLabStore((s) => s.isSpectating);
   const heldUsbPcId = useLabStore((s) => s.heldUsbPcId);
   const hoveredTarget = useLabStore((s) => s.hoveredTarget);
   const enterFocusMode = useLabStore((s) => s.enterFocusMode);
   const exitFocusMode = useLabStore((s) => s.exitFocusMode);
   const clearHeldUsb = useLabStore((s) => s.clearHeldUsb);
+  const focusWorkstation = useLabStore((s) => s.focusWorkstation);
   const leaveWorkstation = useLabStore((s) => s.leaveWorkstation);
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
 
+  const myPlayerId = useMultiplayerStore((s) => s.playerId);
+  const occupant = useMultiplayerStore((s) =>
+    s.players.find(
+      (p) =>
+        p.seated_pc_id === pcId &&
+        p.player_id !== myPlayerId &&
+        p.connection_status === 'online'
+    )
+  );
+
   const [hddLedOn, setHddLedOn] = useState(false);
+  const [confirmResetPc, setConfirmResetPc] = useState(false);
+
+  useEffect(() => {
+    setConfirmResetPc(false);
+  }, [pcId]);
 
   useEffect(() => {
     if (hddActivityTick === 0) return;
@@ -87,26 +110,102 @@ export function WorkstationOperatorBar() {
     window.dispatchEvent(new CustomEvent('sim-bios-key', { detail: key }));
   };
 
+  const handleConfirmResetPc = () => {
+    soundEngine.playPowerClick(false);
+    resetPcFactory();
+    setConfirmResetPc(false);
+    const fresh = getWorkstationStore(pcId).getState();
+    multiplayerService.broadcastWorkstationState(
+      {
+        pcId,
+        state: fresh.state,
+        monitorPoweredOn: fresh.monitorPoweredOn,
+        bios: fresh.bios,
+        disks: fresh.disks,
+        installer: fresh.installer,
+        oobe: fresh.oobe,
+        errorRecovery: fresh.errorRecovery,
+        biosScreen: null,
+        desktopScreen: null,
+      },
+      true
+    );
+  };
+
   const stateLabel = getWorkstationStateLabel(simState, installer);
 
-  const renderPeripheralControls = (btnSize: ButtonSize) => (
+  const renderSpectateControls = (btnSize: ButtonSize, darkShell: boolean) => (
+    <div
+      className={`flex items-center gap-2 ${darkShell ? 'text-[#F4F8FF]' : 'text-[#0B1D3A]'}`}
+      data-testid="spectate-readonly-bar"
+    >
+      <span
+        data-testid="spectate-mode-badge"
+        className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 app-mono text-[10.5px] font-semibold uppercase ${
+          darkShell
+            ? 'border-[#60A5FA] bg-[#0046A8] text-white'
+            : 'border-[#0B66E4] bg-[#EAF2FF] text-[#0046A8]'
+        }`}
+      >
+        <Eye className="w-3 h-3" aria-hidden="true" />
+        <span>WATCHING {occupant ? occupant.username : 'READ-ONLY'}</span>
+      </span>
+      <span className={`app-mono text-[11px] ${darkShell ? 'text-[#DBEAFE]' : 'text-[#334E73]'}`}>
+        {occupant
+          ? `Read-Only Spectate · Watching ${occupant.username} on ${pcId}`
+          : `Read-Only Spectate · ${pcId} is currently available`}
+      </span>
+      {!occupant && (
+        <Button
+          variant="primary"
+          size={btnSize}
+          onClick={() => focusWorkstation(pcId)}
+          data-testid="spectate-take-control-btn"
+        >
+          Take Control
+        </Button>
+      )}
+    </div>
+  );
+
+  const renderPeripheralControls = (btnSize: ButtonSize, darkShell: boolean) => (
     <>
-      <div className="flex items-center gap-2 pr-2 border-r border-[#272723]">
+      <div
+        className={`flex items-center gap-2 pr-2 border-r ${
+          darkShell ? 'border-[#1E3A6E]' : 'border-[#D6E4F7]'
+        }`}
+      >
         <div
           className="flex items-center gap-1.5"
           title={isPoweredOn ? 'CPU Power LED: ON' : 'CPU Power LED: OFF'}
         >
           <span
             className={`size-2 rounded-full transition-colors duration-120 ${
-              isPoweredOn ? 'bg-[#3fb968]' : 'bg-[#484840]'
+              isPoweredOn
+                ? 'bg-[#0E9F6E] shadow-[0_0_6px_rgba(14,159,110,0.6)]'
+                : darkShell
+                  ? 'bg-[#4B648E]'
+                  : 'bg-[#9BBCE8]'
             }`}
           />
-          <span className="text-[11px] font-medium app-mono text-[#b5b3a8]">CPU</span>
+          <span
+            className={`text-[11px] font-semibold app-mono ${
+              darkShell ? 'text-[#DBEAFE]' : 'text-[#334E73]'
+            }`}
+          >
+            CPU
+          </span>
         </div>
         <span title="SSD Activity LED" className="inline-flex">
           <HardDrive
             className={`w-3.5 h-3.5 transition-colors duration-120 ${
-              hddLedOn ? 'text-[#f07b3f]' : 'text-[#636159]'
+              hddLedOn
+                ? darkShell
+                  ? 'text-[#38BDF8]'
+                  : 'text-[#0B66E4]'
+                : darkShell
+                  ? 'text-[#BFDBFE]'
+                  : 'text-[#526C91]'
             }`}
             aria-hidden="true"
           />
@@ -128,7 +227,10 @@ export function WorkstationOperatorBar() {
         data-testid={isPoweredOn ? 'bezel-power-btn' : 'power-on-btn'}
       >
         <Power className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>{isPoweredOn ? 'Power Off CPU' : 'Power On CPU'}</span>
+        <span>
+          {isPoweredOn ? 'Power Off' : 'Power On'}
+          <span className={darkShell ? 'hidden xl:inline' : ''}> CPU</span>
+        </span>
       </Button>
 
       <Button
@@ -144,10 +246,10 @@ export function WorkstationOperatorBar() {
             : 'Turn On Monitor Screen'
         }
         data-testid="bezel-monitor-power-btn"
-        className={!monitorPoweredOn ? 'text-[#939186]' : ''}
+        className={!monitorPoweredOn ? 'text-[#526C91]' : ''}
       >
         <Monitor
-          className={`w-3.5 h-3.5 ${monitorPoweredOn ? 'text-[#7ad998]' : 'text-[#636159]'}`}
+          className={`w-3.5 h-3.5 ${monitorPoweredOn ? 'text-[#0E9F6E]' : 'text-[#526C91]'}`}
           aria-hidden="true"
         />
         <span>{monitorPoweredOn ? 'Monitor On' : 'Monitor Off'}</span>
@@ -161,9 +263,9 @@ export function WorkstationOperatorBar() {
             soundEngine.playRestartRelay();
             rebootToBiosPost();
           }}
-          title="Reset PC"
+          title="Restart CPU"
         >
-          <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+          <RotateCw className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
           <span className="hidden sm:inline">Reset</span>
         </Button>
       )}
@@ -185,17 +287,29 @@ export function WorkstationOperatorBar() {
         >
           <Usb className="w-3.5 h-3.5" aria-hidden="true" />
           <span>
-            {usbAttached
-              ? 'SanDisk USB Connected'
-              : heldUsbPcId !== null
-                ? 'Plug In SanDisk USB'
-                : 'Insert SanDisk USB'}
+            {usbAttached ? (
+              <>
+                <span className={darkShell ? 'hidden xl:inline' : ''}>SanDisk </span>USB Connected
+              </>
+            ) : heldUsbPcId !== null ? (
+              <>
+                Plug In<span className={darkShell ? 'hidden xl:inline' : ''}> SanDisk</span> USB
+              </>
+            ) : (
+              <>
+                Insert<span className={darkShell ? 'hidden xl:inline' : ''}> SanDisk</span> USB
+              </>
+            )}
           </span>
         </Button>
       )}
 
       {showBiosShortcuts && (
-        <div className="flex items-center gap-1.5 pl-2 border-l border-[#272723]">
+        <div
+          className={`flex items-center gap-1.5 pl-2 border-l ${
+            darkShell ? 'border-[#1E3A6E]' : 'border-[#D6E4F7]'
+          }`}
+        >
           {simState !== 'BIOS_SETUP' ? (
             <>
               <Button
@@ -246,26 +360,64 @@ export function WorkstationOperatorBar() {
         onClick={() => setHardwareModalOpen(true)}
         data-testid="open-hardware-bench-btn"
       >
-        <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>Hardware &amp; Cables</span>
+        <Settings2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+        <span>
+          Hardware<span className={darkShell ? 'hidden xl:inline' : ''}> &amp; Cables</span>
+        </span>
       </Button>
+
+      {!confirmResetPc ? (
+        <Button
+          variant="destructive"
+          size={btnSize}
+          onClick={() => setConfirmResetPc(true)}
+          data-testid="workspace-reset-pc-btn"
+          title={`Factory Reset ${pcId}`}
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Reset PC</span>
+        </Button>
+      ) : (
+        <div
+          className="inline-flex items-center gap-1 rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-1.5 py-0.5"
+          data-testid="confirm-reset-pc-panel"
+        >
+          <Button
+            variant="destructiveSolid"
+            size="xs"
+            onClick={handleConfirmResetPc}
+            data-testid="confirm-reset-pc-btn"
+          >
+            Confirm Reset {pcId}
+          </Button>
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => setConfirmResetPc(false)}
+            data-testid="cancel-reset-pc-btn"
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
     </>
   );
 
-  // FOCUS MODE: Flush 36px hardware control console strip beneath the fullscreen screen
+  // FOCUS MODE: Flush 36px Deep UNIKOM Navy console strip beneath fullscreen screen
   if (isFocusMode) {
     return (
       <div
         onMouseDown={(e) => e.preventDefault()}
-        className="fixed bottom-0 left-0 right-0 h-9 z-30 bg-[#121210] border-t border-[#2d2d28] px-3 flex items-center justify-between gap-2 text-[11px] text-[#e5e3da] app-ui focus-bar-enter"
+        className="fixed bottom-0 left-0 right-0 h-9 z-30 bg-[#0A1D3D] border-t-2 border-t-[#0B66E4] px-2.5 flex items-center justify-between gap-2 text-[11px] text-[#F4F8FF] app-ui focus-bar-enter"
         data-testid="focus-mode-bar"
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button
             variant="primary"
             size="xs"
             onClick={exitFocusMode}
             data-testid="exit-focus-btn"
+            className="border-[#60A5FA]/60"
           >
             <Minimize2 className="w-3 h-3" aria-hidden="true" />
             <span>Exit Focus</span>
@@ -277,48 +429,51 @@ export function WorkstationOperatorBar() {
             onClick={leaveWorkstation}
             data-testid="leave-workstation-btn"
           >
-            <ArrowLeft className="w-3 h-3" aria-hidden="true" />
+            <ArrowLeft className="w-3 h-3 text-[#0046A8]" aria-hidden="true" />
             <span>Back to Lab</span>
           </Button>
 
-          <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[#272723] min-w-0">
-            <span className="app-mono text-[11px] font-semibold text-[#f07b3f] shrink-0">
+          <div className="hidden md:flex items-center gap-1.5 pl-1.5 border-l border-[#1E3A6E] shrink-0">
+            <span className="app-display text-[11.5px] font-bold px-1.5 py-0.5 rounded-[2px] bg-[#0046A8] text-white shrink-0">
               {pcId}
             </span>
-            <span className="text-[#484840]">/</span>
             <span
-              className="app-mono text-[11px] text-[#b5b3a8] truncate"
+              className="app-mono text-[11px] text-[#E2EEFF] whitespace-nowrap"
               data-testid="sim-state-badge"
             >
               {stateLabel} · {bios.bootMode}
             </span>
-            <span className="hidden xl:inline-flex items-center gap-1.5 pl-2 border-l border-[#272723] text-[10.5px] shrink-0">
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#21211e] border border-[#353530] text-[#e5e3da]">
-                {inputModeLabel}
+            {!isSpectating && (
+              <span className="hidden 2xl:inline-flex items-center gap-1.5 pl-2 border-l border-[#1E3A6E] text-[10.5px] shrink-0">
+                <span className="px-1.5 py-0.5 rounded-[2px] bg-[#132E5B] border border-[#2D5597] text-[#93C5FD] font-semibold">
+                  {inputModeLabel}
+                </span>
+                <span className="app-mono text-[#BDD3F0]">{inputShortcutHint}</span>
               </span>
-              <span className="app-mono text-[#939186]">{inputShortcutHint}</span>
-            </span>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 overflow-x-auto">
-          {renderPeripheralControls('xs')}
+        <div className="flex items-center gap-1 min-w-0 overflow-x-auto">
+          {isSpectating
+            ? renderSpectateControls('xs', true)
+            : renderPeripheralControls('xs', true)}
         </div>
       </div>
     );
   }
 
-  // NORMAL MONITOR VIEW: Corners & slim bottom deck leaving 3D Acer bezel, desk & room clear
+  // NORMAL MONITOR VIEW: Crisp UNIKOM Blue & White corner bar & bottom deck
   return (
     <div
       className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between px-3.5 py-2.5 app-ui normal-hud-enter"
       data-testid="normal-monitor-view-hud"
     >
-      {/* Top Corners: Back to Lab (left) & Focus button (right) */}
+      {/* Top Corners: Back to Lab + Workstation Telemetry (left) & Focus button (right) */}
       <div className="flex items-center justify-between gap-3">
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto inline-flex items-center gap-2.5 rounded-[4px] bg-[#161614] border border-[#353530] px-2 py-1.5 text-[12px] text-[#f2f1ec] shadow-[var(--shadow-md)] min-w-0"
+          className="pointer-events-auto inline-flex items-center gap-2.5 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-2 py-1.5 text-[12px] text-[#0B1D3A] shadow-[var(--shadow-md)] min-w-0"
         >
           <Button
             variant="secondary"
@@ -326,28 +481,34 @@ export function WorkstationOperatorBar() {
             onClick={leaveWorkstation}
             data-testid="leave-workstation-btn"
           >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
             <span>Back to Lab</span>
-            <Kbd>{isPcEscCaptured ? 'Shift+ESC' : 'ESC'}</Kbd>
+            <Kbd>{!isSpectating && isPcEscCaptured ? 'Shift+ESC' : 'ESC'}</Kbd>
           </Button>
 
           <div className="flex items-center gap-2 pr-1.5 min-w-0">
-            <span className="app-mono text-[11.5px] font-semibold text-[#f07b3f] shrink-0">
+            <span className="app-display text-[12px] font-bold px-2 py-0.5 rounded-[2px] bg-[#0046A8] text-white shrink-0">
               {pcId}
             </span>
-            <span className="text-[#484840]">/</span>
             <span
-              className="app-mono text-[11px] text-[#b5b3a8] truncate"
+              className="app-mono text-[11px] font-medium text-[#334E73] truncate"
               data-testid="sim-state-badge"
             >
               {stateLabel} · {bios.bootMode}
             </span>
-            <span className="hidden lg:inline-flex items-center gap-1.5 pl-2 border-l border-[#272723] text-[10.5px] shrink-0">
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#21211e] border border-[#353530] text-[#e5e3da]">
-                {inputModeLabel}
+            {isSpectating ? (
+              <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#0B66E4] bg-[#EAF2FF] px-2 py-0.5 app-mono text-[10.5px] font-semibold uppercase text-[#0046A8] shrink-0">
+                <Eye className="w-3 h-3" aria-hidden="true" />
+                <span>READ-ONLY</span>
               </span>
-              <span className="app-mono text-[#939186]">({inputShortcutHint})</span>
-            </span>
+            ) : (
+              <span className="hidden lg:inline-flex items-center gap-1.5 pl-2 border-l border-[#D6E4F7] text-[10.5px] shrink-0">
+                <span className="px-1.5 py-0.5 rounded-[2px] bg-[#EAF2FF] border border-[#BDD3F0] text-[#0046A8] font-semibold">
+                  {inputModeLabel}
+                </span>
+                <span className="app-mono text-[#526C91]">({inputShortcutHint})</span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -366,16 +527,18 @@ export function WorkstationOperatorBar() {
 
       {/* Slim Bottom Peripheral Console */}
       <div className="flex flex-col items-center gap-1.5">
-        {hoveredTarget && (
-          <div className="px-3 py-1 rounded-[2px] bg-[#161614] border border-[#484840] text-[11px] text-[#f2f1ec] app-mono shadow-[var(--shadow-sm)]">
+        {!isSpectating && hoveredTarget && (
+          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] border-l-[4px] border-l-[#0046A8] text-[11px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-sm)]">
             {hoveredTarget.actionHint}
           </div>
         )}
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto rounded-[4px] bg-[#161614] border border-[#353530] px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-1.5 text-[11.5px] text-[#b5b3a8] shadow-[var(--shadow-md)] max-w-full"
+          className="pointer-events-auto rounded-[3px] bg-white/96 border border-[#8EB6E8] border-t-[2px] border-t-[#0046A8] px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-1.5 text-[11.5px] text-[#334E73] shadow-[var(--shadow-md)] max-w-full"
         >
-          {renderPeripheralControls('sm')}
+          {isSpectating
+            ? renderSpectateControls('sm', false)
+            : renderPeripheralControls('sm', false)}
         </div>
       </div>
     </div>

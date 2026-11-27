@@ -46,6 +46,7 @@ export interface LabSettings {
 export interface LabStoreState extends LabSettings {
   interactionMode: LabInteractionMode;
   focusedWorkstationId: WorkstationId | null;
+  isSpectating: boolean;
   isFocusMode: boolean;
   pointerLocked: boolean;
   hoveredTarget: HoveredTarget | null;
@@ -69,6 +70,7 @@ export interface LabStoreActions {
   startRoaming: () => void;
   pauseLab: () => void;
   focusWorkstation: (pcId: WorkstationId) => void;
+  spectateWorkstation: (pcId: WorkstationId) => void;
   finishTransitionToWorkstation: () => void;
   enterFocusMode: () => void;
   exitFocusMode: () => void;
@@ -105,6 +107,7 @@ export const useLabStore = create<LabStore>()(
     (set, get) => ({
       interactionMode: 'START',
       focusedWorkstationId: null,
+      isSpectating: false,
       isFocusMode: false,
       pointerLocked: false,
       hoveredTarget: null,
@@ -133,6 +136,7 @@ export const useLabStore = create<LabStore>()(
         set({
           interactionMode: 'ROAMING',
           focusedWorkstationId: null,
+          isSpectating: false,
           whiteboardFocused: false,
           isFocusMode: false,
           locatorOpen: false,
@@ -152,6 +156,20 @@ export const useLabStore = create<LabStore>()(
         set({
           interactionMode: 'TRANSITIONING',
           focusedWorkstationId: pcId,
+          isSpectating: false,
+          whiteboardFocused: false,
+          isFocusMode: false,
+          hoveredTarget: null,
+          locatorOpen: false,
+          hardwareModalOpen: false,
+          projectorModalOpen: false,
+        }),
+
+      spectateWorkstation: (pcId) =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          focusedWorkstationId: pcId,
+          isSpectating: true,
           whiteboardFocused: false,
           isFocusMode: false,
           hoveredTarget: null,
@@ -186,6 +204,7 @@ export const useLabStore = create<LabStore>()(
         set({
           interactionMode: 'TRANSITIONING',
           focusedWorkstationId: null,
+          isSpectating: false,
           whiteboardFocused: true,
           isFocusMode: false,
           hoveredTarget: null,
@@ -232,6 +251,7 @@ export const useLabStore = create<LabStore>()(
         set({
           interactionMode: 'ROAMING',
           focusedWorkstationId: null,
+          isSpectating: false,
           whiteboardFocused: false,
           isFocusMode: false,
           hardwareModalOpen: false,
@@ -259,6 +279,7 @@ export const useLabStore = create<LabStore>()(
         set((s) => ({
           interactionMode: 'ROAMING',
           focusedWorkstationId: null,
+          isSpectating: false,
           isFocusMode: false,
           locatorOpen: false,
           hardwareModalOpen: false,
@@ -275,6 +296,7 @@ export const useLabStore = create<LabStore>()(
         set({
           interactionMode: 'START',
           focusedWorkstationId: null,
+          isSpectating: false,
           whiteboardFocused: false,
           isFocusMode: false,
           pointerLocked: false,

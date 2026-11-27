@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { buildDiskTableRows } from './engine/diskEngine';
+import { useMultiplayerStore } from './multiplayer/useMultiplayerStore';
+import { setBiosScreenSnapshot } from './store/biosScreenSync';
 import {
   getWorkstationStore,
   resetAllWorkstationsFactory,
@@ -14,6 +16,7 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
   beforeEach(() => {
     resetAllWorkstationsFactory();
     useLabStore.getState().resetLabSession();
+    useMultiplayerStore.getState().resetSessionState();
   });
 
   it('operates BIOS SETUP UTILITY strictly via keyboard while mouse interaction inside PC screen is disabled', async () => {
@@ -397,5 +400,179 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     await user.click(screen.getByTestId('projector-power-btn'));
     expect(useLabStore.getState().projectorPoweredOn).toBe(false);
     expect(screen.queryByTestId('projector-youtube-iframe')).not.toBeInTheDocument();
+  });
+
+  it('supports read-only Spectate mode (Watch) on occupied workstations with live BIOS mirror and ESC exit', async () => {
+    const user = userEvent.setup();
+    const peerId = '88888888-8888-4888-8888-888888888888';
+
+    useMultiplayerStore.getState().setPlayers([
+      {
+        player_id: peerId,
+        username: 'StudentA',
+        avatar_color: '#38bdf8',
+        pos_x: 0,
+        pos_y: 1.66,
+        pos_z: 4,
+        rot_yaw: 0,
+        rot_pitch: 0,
+        animation_state: 'seated',
+        seated_pc_id: 'PC-01',
+        connection_status: 'online',
+        joined_at: new Date().toISOString(),
+        last_seen: new Date().toISOString(),
+      },
+    ]);
+
+    const pc1 = getWorkstationStore('PC-01').getState;
+    pc1().powerOn();
+    pc1().transitionTo('BIOS_POST');
+    pc1().transitionTo('BIOS_SETUP');
+
+    render(<App />);
+    await user.click(screen.getByTestId('toggle-locator-btn'));
+    expect(screen.getByTestId('locator-cell-PC-01')).toHaveTextContent('In use by StudentA');
+    expect(screen.queryByTestId('quick-operate-PC-01')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('quick-watch-PC-01'));
+    expect(useLabStore.getState().interactionMode).toBe('WORKSTATION');
+    expect(useLabStore.getState().isSpectating).toBe(true);
+    expect(screen.getByTestId('spectate-mode-badge')).toHaveTextContent('WATCHING StudentA');
+    expect(screen.getByTestId('spectate-readonly-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('pc-keyboard-only-content')).toHaveClass('pointer-events-none');
+    expect(screen.queryByTestId('power-on-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('bezel-power-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('workspace-reset-pc-btn')).not.toBeInTheDocument();
+
+    act(() => {
+      setBiosScreenSnapshot('PC-01', {
+        activeTab: 'Advanced',
+        submenu: 'SATA Configuration',
+        sectionTitle: 'SATA Configuration',
+        selectedIndex: 0,
+        rows: [{ label: 'OnChip SATA Controller', value: '[Enabled]' }],
+        helpTitle: 'SATA Controller',
+        helpText: 'Enable or disable SATA controller.',
+        shortcutActionLine: 'Enter: Select',
+        statusMsg: '',
+      });
+    });
+
+    const mirror = await screen.findByTestId('spectate-bios-mirror');
+    expect(mirror).toHaveTextContent('SATA Configuration');
+    expect(mirror).toHaveTextContent('[Enabled]');
+
+    // Keyboard input while spectating does not save/mutate PC-01
+    await user.keyboard('{F10}{Enter}');
+    expect(pc1().bios.sataControllerEnabled).toBe(false);
+    expect(pc1().state).toBe('BIOS_SETUP');
+
+    // Bare Escape immediately exits Spectate Mode back to ROAMING
+    await user.keyboard('{Escape}');
+    expect(useLabStore.getState().interactionMode).toBe('ROAMING');
+    expect(useLabStore.getState().isSpectating).toBe(false);
+  });
+
+  it('scopes factory reset to the active workstation only and removes global Reset All from Pause Menu', async () => {
+    const user = userEvent.setup();
+    const pc1 = getWorkstationStore('PC-01').getState;
+    const pc2 = getWorkstationStore('PC-02').getState;
+
+    pc1().updateBiosConfig({ sataControllerEnabled: true });
+    pc1().powerOn();
+    pc2().powerOn();
+
+    useLabStore.getState().focusWorkstation('PC-01');
+    useLabStore.getState().finishTransitionToWorkstation();
+
+    render(<App />);
+    await user.click(screen.getByTestId('workspace-reset-pc-btn'));
+    expect(screen.getByTestId('confirm-reset-pc-panel')).toBeInTheDocument();
+    await user.click(screen.getByTestId('confirm-reset-pc-btn'));
+
+    expect(pc1().state).toBe('OFF');
+    expect(pc1().bios.sataControllerEnabled).toBe(false);
+    expect(pc2().state).toBe('POWERING_ON');
+
+    await user.click(screen.getByTestId('leave-workstation-btn'));
+    await user.click(screen.getByTestId('pause-lab-btn'));
+    expect(screen.getByTestId('lab-pause-menu')).toBeInTheDocument();
+    expect(screen.queryByText('Reset All 16 Workstations')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pause-reset-pc-safety')).toBeInTheDocument();
+  });
+
+  it('shows right-side Start Random Question popup during disk partitioning and marks COMPLETED when 3 partitions match within 5 GB tolerance', async () => {
+    const user = userEvent.setup();
+    useLabStore.getState().focusWorkstation('PC-05');
+    useLabStore.getState().finishTransitionToWorkstation();
+
+    const s = getWorkstationStore('PC-05').getState;
+    s().updateBiosConfig({ sataControllerEnabled: true });
+    s().powerOn();
+    s().transitionTo('BIOS_POST');
+    s().transitionTo('USB_BOOT');
+    s().transitionTo('WINDOWS_SETUP');
+    s().transitionTo('ACTIVATION');
+    s().skipProductKey();
+    s().selectEditionAndContinue('Windows 10 Pro');
+    s().acceptLicenseAndContinue();
+    s().selectCustomInstall();
+
+    render(<App />);
+    expect(screen.getByTestId('disk-partition-screen')).toBeInTheDocument();
+    expect(screen.getByTestId('partition-question-popup')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('start-partition-question-btn'));
+    const row1 = screen.getByTestId('partition-target-row-1');
+    const row2 = screen.getByTestId('partition-target-row-2');
+    const row3 = screen.getByTestId('partition-target-row-3');
+    expect(screen.queryByTestId('partition-question-completed')).not.toBeInTheDocument();
+    expect(screen.getByTestId('partition-question-status')).toHaveTextContent('0/3');
+
+    const parseTargetGB = (el: HTMLElement): number => {
+      const m = el.textContent?.match(/(\d+)\s*GB\s*(?:Belum|Saat|Sesuai)/i) ??
+        el.textContent?.match(/MB\)\s*(\d+)\s*GB/i);
+      if (!m) throw new Error(`Could not parse target GB from: ${el.textContent}`);
+      return Number(m[1]);
+    };
+
+    const g1 = parseTargetGB(row1);
+    const g2 = parseTargetGB(row2);
+    expect(parseTargetGB(row3)).toBeGreaterThanOrEqual(35);
+
+    // Create Partition 1 via keyboard using decimal MB (targetGB * 1000) to test tolerance
+    await user.keyboard('{Alt>}e{/Alt}');
+    const sizeInput1 = screen.getByTestId('partition-size-input');
+    await user.clear(sizeInput1);
+    await user.type(sizeInput1, String(g1 * 1000));
+    await user.keyboard('{Alt>}a{/Alt}');
+    await user.keyboard('{Enter}'); // Confirm system partitions dialog
+    expect(screen.getByTestId('partition-question-status')).toHaveTextContent('1/3');
+
+    // Select trailing unallocated space row and create Partition 2 (g2 * 1000 MB)
+    const rowsAfter1 = buildDiskTableRows(s().disks, s().hardware, s().bios);
+    const unallocAfter1 = rowsAfter1.find((r) => r.kind === 'UNALLOCATED')!;
+    act(() => {
+      s().selectDiskRow(unallocAfter1.rowId);
+    });
+    await user.keyboard('{Alt>}e{/Alt}');
+    const sizeInput2 = screen.getByTestId('partition-size-input');
+    await user.clear(sizeInput2);
+    await user.type(sizeInput2, String(g2 * 1000));
+    await user.keyboard('{Alt>}a{/Alt}');
+    expect(screen.getByTestId('partition-question-status')).toHaveTextContent('2/3');
+
+    // Select remaining unallocated space and create Partition 3 (full remainder)
+    const rowsAfter2 = buildDiskTableRows(s().disks, s().hardware, s().bios);
+    const unallocAfter2 = rowsAfter2.find((r) => r.kind === 'UNALLOCATED')!;
+    act(() => {
+      s().selectDiskRow(unallocAfter2.rowId);
+    });
+    await user.keyboard('{Alt>}e{/Alt}');
+    await user.keyboard('{Alt>}a{/Alt}');
+
+    expect(screen.getByTestId('partition-question-status')).toHaveTextContent('COMPLETED');
+    expect(screen.getByTestId('partition-question-completed')).toBeInTheDocument();
+    expect(screen.getByTestId('partition-count-check')).toHaveTextContent('3 / 3');
   });
 });

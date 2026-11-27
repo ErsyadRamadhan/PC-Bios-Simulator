@@ -3,6 +3,7 @@
 @theme {
   --font-bios: 'Consolas', 'Lucida Console', 'Courier New', monospace;
   --font-win: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+  --font-display: 'Chakra Petch', 'IBM Plex Sans', 'Segoe UI', sans-serif;
   --font-app: 'IBM Plex Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-mono-app: 'IBM Plex Mono', 'Cascadia Code', 'Consolas', ui-monospace, monospace;
 
@@ -29,34 +30,35 @@
 }
 
 :root {
-  /* Industrial Hardware Laboratory Instrument Design System Tokens */
-  --surface-canvas: #0e0e0d;
-  --surface-panel: #161614;
-  --surface-elevated: #1e1e1b;
-  --surface-recessed: #10100f;
-  --surface-hover: #262622;
-  --surface-active: #2e2e29;
+  /* UNIKOM Blue & White Computer Simulation Game Design System Tokens */
+  --surface-canvas: #0a1628;
+  --surface-panel: #ffffff;
+  --surface-elevated: #f4f8ff;
+  --surface-recessed: #e8f1fd;
+  --surface-navy: #0a1d3d;
+  --surface-hover: #eaf2ff;
+  --surface-active: #dbeafe;
 
-  --border-subtle: #272723;
-  --border-default: #353530;
-  --border-strong: #484840;
+  --border-subtle: #d6e4f7;
+  --border-default: #bdd3f0;
+  --border-strong: #8cb4e6;
 
-  --text-primary: #f2f1ec;
-  --text-secondary: #b5b3a8;
-  --text-muted: #939186;
+  --text-primary: #0b1d3a;
+  --text-secondary: #334e73;
+  --text-muted: #526c91;
 
-  --accent-primary: #b8400c;
-  --accent-primary-hover: #a33608;
-  --accent-primary-active: #8c2d06;
-  --accent-ink: #f07b3f;
-  --accent-ring: rgba(240, 123, 63, 0.55);
+  --accent-primary: #0046a8;
+  --accent-primary-hover: #00388a;
+  --accent-primary-active: #002b6b;
+  --accent-ink: #0b66e4;
+  --accent-ring: rgba(11, 102, 228, 0.45);
 
   --radius-control: 2px;
   --radius-panel: 4px;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 8px 20px -4px rgba(0, 0, 0, 0.58);
-  --shadow-lg: 0 18px 40px -8px rgba(0, 0, 0, 0.72);
+  --shadow-sm: 0 2px 6px rgba(10, 29, 61, 0.14);
+  --shadow-md: 0 10px 24px -4px rgba(10, 29, 61, 0.24), 0 2px 6px rgba(0, 70, 168, 0.12);
+  --shadow-lg: 0 20px 44px -8px rgba(6, 20, 44, 0.42), 0 4px 12px rgba(0, 70, 168, 0.18);
 
   --ease-out-snappy: cubic-bezier(0.23, 1, 0.32, 1);
   --transition-fast: 120ms var(--ease-out-snappy);
@@ -340,26 +342,53 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
+.app-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+}
+
 .app-mono {
   font-family: var(--font-mono-app);
   font-variant-numeric: tabular-nums;
 }
 
-/* Precision machined range slider for laboratory instrument shell */
+.hud-cut {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% 100%,
+    12px 100%,
+    0 calc(100% - 12px)
+  );
+}
+
+.hud-cut-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 8px) 0,
+    100% 8px,
+    100% 100%,
+    8px 100%,
+    0 calc(100% - 8px)
+  );
+}
+
+/* Precision UNIKOM blue & white range slider for simulation controls */
 .app-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 4px;
-  border-radius: 1px;
-  background: #2c2c27;
+  height: 5px;
+  border-radius: 2px;
+  background: #d6e4f7;
   outline: none;
   cursor: pointer;
   transition: background-color var(--transition-fast);
 }
 
 .app-slider:hover {
-  background: #383832;
+  background: #bdd3f0;
 }
 
 .app-slider:focus-visible {
@@ -369,31 +398,42 @@ body,
 .app-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 12px;
-  height: 16px;
+  width: 14px;
+  height: 18px;
   border-radius: 2px;
-  background: #f2f1ec;
-  border: 1.5px solid #b8400c;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  background: #ffffff;
+  border: 2px solid #0046a8;
+  box-shadow: 0 1px 3px rgba(10, 29, 61, 0.35);
   transition: transform var(--transition-fast), background-color var(--transition-fast);
 }
 
 .app-slider::-webkit-slider-thumb:hover {
   transform: scale(1.06);
-  background: #ffffff;
+  background: #eaf2ff;
 }
 
 .app-slider::-moz-range-thumb {
-  width: 12px;
-  height: 16px;
+  width: 14px;
+  height: 18px;
   border-radius: 2px;
-  background: #f2f1ec;
-  border: 1.5px solid #b8400c;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  background: #ffffff;
+  border: 2px solid #0046a8;
+  box-shadow: 0 1px 3px rgba(10, 29, 61, 0.35);
   transition: transform var(--transition-fast), background-color var(--transition-fast);
 }
 
-/* Subtle dark scrollbar for instrument drawers and modals */
+.app-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+
+.app-select::picker-icon {
+  display: none !important;
+}
+
+/* Clean UNIKOM blue-tinted scrollbar for drawers and modals */
 .app-scroll::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -404,14 +444,14 @@ body,
 }
 
 .app-scroll::-webkit-scrollbar-thumb {
-  background: #353530;
+  background: #bdd3f0;
   border-radius: 2px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 .app-scroll::-webkit-scrollbar-thumb:hover {
-  background: #484840;
+  background: #7ea9e0;
   border: 2px solid transparent;
   background-clip: content-box;
 }

@@ -6,6 +6,7 @@ import { MonitorDisplaySurface } from './components/lab/MonitorDisplaySurface';
 import { ProjectorControlModal } from './components/lab/ProjectorControlModal';
 import { ProjectorScreenSurface } from './components/lab/ProjectorScreenSurface';
 import { WhiteboardToolbar } from './components/lab/WhiteboardToolbar';
+import { PartitionQuestionPopup } from './components/lab/PartitionQuestionPopup';
 import { WorkstationOperatorBar } from './components/lab/WorkstationOperatorBar';
 import { HardwareBenchPanel } from './components/shell/HardwareBenchPanel';
 import { LabSceneEngine } from './lab3d/LabSceneEngine';
@@ -28,6 +29,7 @@ export function App() {
 
   const interactionMode = useLabStore((s) => s.interactionMode);
   const focusedWorkstationId = useLabStore((s) => s.focusedWorkstationId);
+  const isSpectating = useLabStore((s) => s.isSpectating);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const audioMuted = useLabStore((s) => s.audioMuted);
@@ -123,7 +125,11 @@ export function App() {
       },
       onRemoteWorkstation: (payload) => {
         const lab = useLabStore.getState();
-        if (lab.interactionMode === 'WORKSTATION' && lab.focusedWorkstationId === payload.pcId) {
+        if (
+          lab.interactionMode === 'WORKSTATION' &&
+          lab.focusedWorkstationId === payload.pcId &&
+          !lab.isSpectating
+        ) {
           return;
         }
         const wsStore = getWorkstationStore(payload.pcId);
@@ -167,12 +173,13 @@ export function App() {
     void multiplayerService.connect(mp.username);
   }, [interactionMode]);
 
-  // Authoritative workstation seat claim / release
+  // Authoritative workstation seat claim / release (never claim when spectating)
   useEffect(() => {
     const mp = useMultiplayerStore.getState();
     if (!mp.sessionToken) return;
     let cancelled = false;
-    const targetPcId = interactionMode === 'WORKSTATION' ? focusedWorkstationId : null;
+    const targetPcId =
+      interactionMode === 'WORKSTATION' && !isSpectating ? focusedWorkstationId : null;
     void multiplayerService.claimWorkstation(targetPcId).then((res) => {
       if (!cancelled && !res.ok && res.error === 'SEAT_TAKEN' && targetPcId) {
         useLabStore.getState().leaveWorkstation();
@@ -181,7 +188,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [focusedWorkstationId, interactionMode]);
+  }, [focusedWorkstationId, interactionMode, isSpectating]);
 
   // Synchronize projector state across the global world when changed locally
   useEffect(() => {
@@ -203,9 +210,9 @@ export function App() {
     projectorYoutubeUrl,
   ]);
 
-  // Synchronize active workstation state with other connected players
+  // Synchronize active workstation state with other connected players (skip in Spectate)
   useEffect(() => {
-    if (interactionMode !== 'WORKSTATION' || !focusedWorkstationId) return;
+    if (interactionMode !== 'WORKSTATION' || !focusedWorkstationId || isSpectating) return;
     const pcId = focusedWorkstationId;
     let prevBootState = '';
 
@@ -260,7 +267,7 @@ export function App() {
     pushState(true);
     const id = window.setInterval(() => pushState(false), 250);
     return () => window.clearInterval(id);
-  }, [focusedWorkstationId, interactionMode]);
+  }, [focusedWorkstationId, interactionMode, isSpectating]);
 
   // Global ESC / Shift+ESC / Tab navigation between 3D room, Pause Menu, Locator, and Workstation
   useEffect(() => {
@@ -292,6 +299,12 @@ export function App() {
       }
 
       if (interactionMode === 'WORKSTATION' && focusedWorkstationId) {
+        if (isSpectating) {
+          e.preventDefault();
+          leaveWorkstation();
+          return;
+        }
+
         if (hardwareModalOpen) {
           e.preventDefault();
           setHardwareModalOpen(false);
@@ -338,6 +351,7 @@ export function App() {
     focusedWorkstationId,
     hardwareModalOpen,
     interactionMode,
+    isSpectating,
     leaveWhiteboard,
     leaveWorkstation,
     locatorOpen,
@@ -370,6 +384,7 @@ export function App() {
       {interactionMode === 'WORKSTATION' && focusedWorkstationId && (
         <WorkstationProvider pcId={focusedWorkstationId}>
           <WorkstationOperatorBar />
+          <PartitionQuestionPopup />
         </WorkstationProvider>
       )}
 

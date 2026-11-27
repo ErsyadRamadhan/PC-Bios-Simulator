@@ -1,8 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MonitorOff } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import type { SimulationState } from '../../engine/types';
 import { useLabStore, useSimulationStore, useWorkstationId } from '../../store';
+import {
+  getBiosScreenSnapshot,
+  subscribeBiosScreenSnapshot,
+  type BiosViewTab,
+} from '../../store/biosScreenSync';
 import { Button } from '../ui';
 import { usePcKeyboardNav } from './usePcKeyboardNav';
 import { BiosPostScreen } from '../bios/BiosPostScreen';
@@ -36,6 +41,8 @@ export interface MonitorDisplaySurfaceProps {
   onOpenHardware: () => void;
 }
 
+const SPECTATE_BIOS_TABS: readonly BiosViewTab[] = ['Main', 'Advanced', 'Power', 'Boot', 'Tools', 'Exit'];
+
 export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceProps) {
   const pcId = useWorkstationId();
   const simState = useSimulationStore((s) => s.state);
@@ -43,23 +50,40 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
   const hardware = useSimulationStore((s) => s.hardware);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const interactionMode = useLabStore((s) => s.interactionMode);
+  const isSpectating = useLabStore((s) => s.isSpectating);
 
   const screenRootRef = useRef<HTMLDivElement | null>(null);
   const prevStateRef = useRef(simState);
+  const [, setBiosMirrorTick] = useState(0);
+
+  useEffect(() => {
+    if (!isSpectating || simState !== 'BIOS_SETUP') return;
+    return subscribeBiosScreenSnapshot(() => {
+      setBiosMirrorTick((t) => t + 1);
+    });
+  }, [isSpectating, simState]);
 
   // Classic POST single short beep when booting into BIOS_POST
   useEffect(() => {
-    if (simState === 'BIOS_POST' && prevStateRef.current !== 'BIOS_POST') {
+    if (!isSpectating && simState === 'BIOS_POST' && prevStateRef.current !== 'BIOS_POST') {
       soundEngine.playPostBeep();
     }
     prevStateRef.current = simState;
-  }, [simState]);
+  }, [isSpectating, simState]);
 
-  // Enforce physical keyboard connection + play subtle mechanical key audio
+  // Enforce physical keyboard connection + play subtle mechanical key audio (or block all input in Spectate)
   useEffect(() => {
     if (interactionMode !== 'WORKSTATION') return;
 
     const onKeyDownCapture = (e: KeyboardEvent) => {
+      if (isSpectating) {
+        if (e.key !== 'Escape') {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+        return;
+      }
+
       if (hardwareModalOpen || simState === 'OFF') return;
       if (e.key === 'Escape' && e.shiftKey) return;
 
@@ -78,20 +102,21 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
 
     window.addEventListener('keydown', onKeyDownCapture, true);
     return () => window.removeEventListener('keydown', onKeyDownCapture, true);
-  }, [hardware.connections.keyboardConnected, hardwareModalOpen, interactionMode, simState]);
+  }, [hardware.connections.keyboardConnected, hardwareModalOpen, interactionMode, isSpectating, simState]);
 
   const isMouseStage = MOUSE_ENABLED_PC_STAGES.has(simState);
-  const isKeyboardOnlyStage = !isMouseStage;
-  const mouseDisconnectedInOs = isMouseStage && !hardware.connections.mouseConnected;
+  const isKeyboardOnlyStage = isSpectating || !isMouseStage;
+  const mouseDisconnectedInOs = !isSpectating && isMouseStage && !hardware.connections.mouseConnected;
 
   usePcKeyboardNav({
     rootRef: screenRootRef,
     enabled:
       interactionMode === 'WORKSTATION' &&
+      !isSpectating &&
       !hardwareModalOpen &&
       simState !== 'OFF' &&
       monitorPoweredOn &&
-      isKeyboardOnlyStage,
+      !isMouseStage,
     simState,
     keyboardConnected: hardware.connections.keyboardConnected,
   });
@@ -114,9 +139,75 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
               The PC is powered on ({simState}), but the display cable to the monitor is unplugged.
             </p>
           </div>
-          <Button variant="primary" size="md" onClick={onOpenHardware} data-kbd-autofocus="true">
-            Open Hardware Configuration
-          </Button>
+          {!isSpectating && (
+            <Button variant="primary" size="md" onClick={onOpenHardware} data-kbd-autofocus="true">
+              Open Hardware Configuration
+            </Button>
+          )}
+        </div>
+      );
+    }
+
+    const biosMirror = isSpectating && simState === 'BIOS_SETUP' ? getBiosScreenSnapshot(pcId) : undefined;
+    if (biosMirror) {
+      return (
+        <div
+          className="w-full h-full bg-[#b4b4b4] text-[#0b1f72] font-mono flex flex-col justify-between p-2 text-[17px] leading-snug"
+          data-testid="spectate-bios-mirror"
+        >
+          <div className="bg-[#001a94] text-white text-center py-1 font-bold tracking-wider">
+            BIOS SETUP UTILITY (LIVE MIRROR)
+          </div>
+          <div className="flex items-center gap-3 bg-[#001a94] text-[#d6d9e5] px-4 py-1 text-[16px]">
+            {SPECTATE_BIOS_TABS.map((tab) => (
+              <span
+                key={tab}
+                className={`px-3 py-0.5 ${
+                  biosMirror.activeTab === tab ? 'bg-[#b4b4b4] text-[#001a94] font-bold' : ''
+                }`}
+              >
+                {tab}
+              </span>
+            ))}
+          </div>
+          <div className="flex-1 grid grid-cols-12 gap-2 border-2 border-[#0b1f72] p-3 mt-1 bg-[#c5c7cd]">
+            <div className="col-span-8 pr-4 border-r border-[#6f7480] space-y-1 overflow-hidden">
+              <div className="font-bold text-black pb-1 border-b border-[#858a96]">
+                {biosMirror.sectionTitle}
+              </div>
+              {biosMirror.rows.map((row, idx) => {
+                const selected = idx === biosMirror.selectedIndex;
+                return (
+                  <div
+                    key={`${row.label}-${idx}`}
+                    className={`flex items-center justify-between px-2 py-0.5 ${
+                      selected ? 'bg-[#001a94] text-white font-bold' : 'text-[#0b1f72]'
+                    }`}
+                  >
+                    <span className="truncate">{row.label}</span>
+                    {row.value !== undefined && <span className="shrink-0">{row.value}</span>}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="col-span-4 pl-2 flex flex-col justify-between text-[15px] text-black">
+              <div className="space-y-1.5">
+                <div className="font-bold text-[#001a94]">{biosMirror.helpTitle}</div>
+                <div className="whitespace-pre-wrap text-[14px] text-[#1e2330]">
+                  {biosMirror.helpText}
+                </div>
+              </div>
+              {biosMirror.statusMsg && (
+                <div className="border border-[#001a94] bg-[#dfe3ec] px-2 py-1 text-[13px] text-[#001a94]">
+                  {biosMirror.statusMsg}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="bg-[#001a94] text-white px-3 py-1 text-[14px] flex justify-between">
+            <span>{biosMirror.shortcutActionLine}</span>
+            <span>READ-ONLY SPECTATE</span>
+          </div>
         </div>
       );
     }
@@ -176,7 +267,7 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
       }`}
       data-testid="diegetic-monitor-screen"
       onPointerDown={() => {
-        if (isMouseStage && simState !== 'OFF' && hardware.connections.mouseConnected) {
+        if (!isSpectating && isMouseStage && simState !== 'OFF' && hardware.connections.mouseConnected) {
           soundEngine.playMouseClick();
         }
       }}

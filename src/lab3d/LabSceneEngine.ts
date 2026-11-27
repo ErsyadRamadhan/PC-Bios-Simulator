@@ -202,7 +202,7 @@ export class LabSceneEngine {
   private unsubLabStore: (() => void) | null = null;
   private unsubMultiplayerStore: (() => void) | null = null;
   private projectorBeamSampler = new ProjectorBeamSampler();
-  private prevFocusedId: WorkstationId | null = null;
+  private prevFocusedId: WorkstationId | null = useLabStore.getState().focusedWorkstationId;
   private prevMode = useLabStore.getState().interactionMode;
   private prevFocusMode = useLabStore.getState().isFocusMode;
 
@@ -1140,6 +1140,7 @@ export class LabSceneEngine {
     if (
       lab.interactionMode === 'WORKSTATION' &&
       lab.focusedWorkstationId &&
+      !lab.isSpectating &&
       !lab.isFocusMode &&
       !lab.hardwareModalOpen &&
       !this.screenMountEl.contains(e.target as Node) &&
@@ -1228,6 +1229,7 @@ export class LabSceneEngine {
     if (
       lab.interactionMode !== 'WORKSTATION' ||
       !lab.focusedWorkstationId ||
+      lab.isSpectating ||
       lab.isFocusMode ||
       lab.hardwareModalOpen ||
       !this.webglRenderer ||
@@ -1335,6 +1337,7 @@ export class LabSceneEngine {
     const occupant = getRemoteWorkstationOccupant(pcId);
     if (occupant) {
       soundEngine.playKeyPress();
+      lab.spectateWorkstation(pcId);
       return;
     }
     const store = getWorkstationStore(pcId).getState();
@@ -1412,7 +1415,7 @@ export class LabSceneEngine {
       code === 'KeyG' &&
       !inTextInput &&
       (lab.interactionMode === 'ROAMING' ||
-        (lab.interactionMode === 'WORKSTATION' && !lab.isFocusMode))
+        (lab.interactionMode === 'WORKSTATION' && !lab.isFocusMode && !lab.isSpectating))
     ) {
       if (lab.heldUsbPcId !== null) {
         e.preventDefault();
@@ -1508,7 +1511,7 @@ export class LabSceneEngine {
           pcId: picked.data.pcId,
           part: picked.data.part,
           actionHint: occupant
-            ? `[Occupied by ${occupant}] ${picked.data.pcId} sedang digunakan`
+            ? `[Click / E] Watch ${occupant} on ${picked.data.pcId} (Read-Only)`
             : buildActionHint(
                 picked.data.pcId,
                 picked.data.part,
@@ -1663,7 +1666,9 @@ export class LabSceneEngine {
           isMoving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
         const animation_state =
           lab.interactionMode === 'WORKSTATION'
-            ? 'seated'
+            ? lab.isSpectating
+              ? 'idle'
+              : 'seated'
             : lab.interactionMode === 'WHITEBOARD'
             ? 'whiteboard'
             : isSprinting
@@ -1681,7 +1686,9 @@ export class LabSceneEngine {
           rotation: { yaw: this.yaw, pitch: this.pitch },
           animation_state,
           seated_pc_id:
-            lab.interactionMode === 'WORKSTATION' ? lab.focusedWorkstationId : null,
+            lab.interactionMode === 'WORKSTATION' && !lab.isSpectating
+              ? lab.focusedWorkstationId
+              : null,
         });
       }
       this.remoteAvatars?.update(dtSec);

@@ -22,7 +22,21 @@ export interface BiosScreenSnapshot {
 }
 
 const snapshotMap = new Map<WorkstationId, BiosScreenSnapshot>();
+const listeners = new Set<() => void>();
 let revCounter = 1;
+
+function emitBiosSnapshotChange(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export function subscribeBiosScreenSnapshot(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 export function setBiosScreenSnapshot(
   pcId: WorkstationId,
@@ -30,6 +44,7 @@ export function setBiosScreenSnapshot(
 ): void {
   revCounter += 1;
   snapshotMap.set(pcId, { ...data, rev: revCounter });
+  emitBiosSnapshotChange();
 }
 
 export function getBiosScreenSnapshot(pcId: WorkstationId): BiosScreenSnapshot | undefined {
@@ -38,8 +53,10 @@ export function getBiosScreenSnapshot(pcId: WorkstationId): BiosScreenSnapshot |
 
 export function clearBiosScreenSnapshot(pcId: WorkstationId): void {
   snapshotMap.delete(pcId);
+  emitBiosSnapshotChange();
 }
 
 export function clearAllBiosScreenSnapshots(): void {
   snapshotMap.clear();
+  emitBiosSnapshotChange();
 }

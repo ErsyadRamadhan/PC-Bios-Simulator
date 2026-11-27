@@ -352,28 +352,6 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-.hud-cut {
-  clip-path: polygon(
-    0 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% 100%,
-    12px 100%,
-    0 calc(100% - 12px)
-  );
-}
-
-.hud-cut-sm {
-  clip-path: polygon(
-    0 0,
-    calc(100% - 8px) 0,
-    100% 8px,
-    100% 100%,
-    8px 100%,
-    0 calc(100% - 8px)
-  );
-}
-
 /* Precision UNIKOM blue & white range slider for simulation controls */
 .app-slider {
   -webkit-appearance: none;

@@ -83,7 +83,7 @@ export function DiskManagementApp() {
               <tr key={v.id} className="border-b border-[#f0f0f0] hover:bg-[#e5f3ff]">
                 <td className="py-1 px-2 font-medium">{v.volume || '(System / Hidden)'}</td>
                 <td className="py-1 px-2">{v.layout}</td>
-                <td className="py-1 px-2">{v.fs || '—'}</td>
+                <td className="py-1 px-2">{v.fs || 'RAW'}</td>
                 <td className="py-1 px-2">{v.status}</td>
                 <td className="py-1 px-2 text-right whitespace-nowrap">
                   {formatSizeMB(v.capacityMB)}

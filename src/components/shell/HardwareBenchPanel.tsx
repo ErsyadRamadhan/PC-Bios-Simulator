@@ -106,8 +106,8 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
               <Settings2 className="w-4 h-4 text-white" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="app-display text-[15px] font-bold tracking-wide text-white truncate">
-                {pcId} · Hardware Configuration
+              <h2 className="app-display text-[15px] font-bold text-white truncate">
+                {pcId} · Konfigurasi Hardware &amp; Kabel
               </h2>
               <p className="text-[11px] text-[#DBEAFE] app-mono truncate">
                 {hardware.motherboard} · {hardware.biosVendor} {hardware.biosVersion}
@@ -118,7 +118,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
             variant="icon"
             size="sm"
             onClick={onClose}
-            aria-label="Close hardware panel"
+            aria-label="Tutup konfigurasi hardware"
             className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -473,13 +473,13 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                   className="w-full"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Reset PC (Factory Wipe &amp; Clear CMOS)
+                  Reset PC (Hapus Disk &amp; Reset CMOS)
                 </Button>
               ) : (
                 <div className="rounded-[2px] space-y-2.5 bg-[#FEF2F2] border border-[#FCA5A5] p-3.5">
                   <p className="text-[11.5px] text-[#B91C1C] leading-relaxed font-medium">
-                    This clears all partitions on MidasForce SSD 256 GB, installed Windows state,
-                    user accounts, and CMOS settings. Continue?
+                    Semua partisi pada MidasForce SSD 256 GB, sistem Windows, akun pengguna, dan
+                    pengaturan CMOS pada {pcId} akan dihapus. Lanjutkan?
                   </p>
                   <div className="flex items-center gap-2">
                     <Button
@@ -492,14 +492,14 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                       }}
                       className="flex-1"
                     >
-                      <Power className="w-3.5 h-3.5" aria-hidden="true" /> Confirm Full Reset
+                      <Power className="w-3.5 h-3.5" aria-hidden="true" /> Konfirmasi Reset
                     </Button>
                     <Button
                       variant="secondary"
                       size="sm"
                       onClick={() => setConfirmReset(false)}
                     >
-                      Cancel
+                      Batal
                     </Button>
                   </div>
                 </div>

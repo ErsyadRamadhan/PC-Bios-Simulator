@@ -492,7 +492,7 @@ export function WindowsDesktopScreen() {
           }}
           className="absolute inset-0 bottom-10 z-30 bg-[#0b1526]/75 backdrop-blur-md p-6 flex flex-col gap-4"
         >
-          <div className="text-white text-sm font-medium">Task View — Open Windows</div>
+          <div className="text-white text-sm font-medium">Task View · Open Windows</div>
           {windows.length === 0 ? (
             <div className="text-white/75 text-xs">No open application windows.</div>
           ) : (
@@ -690,7 +690,7 @@ export function WindowsDesktopScreen() {
             </button>
           ))}
           {filteredApps.length === 0 && (
-            <div className="px-2.5 py-2 text-[#888888]">No matching apps found.</div>
+            <div className="px-2.5 py-2 text-[#a3a3a3]">No matching apps found.</div>
           )}
         </div>
       )}
@@ -715,7 +715,7 @@ export function WindowsDesktopScreen() {
           onClick={(e) => e.stopPropagation()}
           className="absolute bottom-11 right-36 z-40 bg-[#1f1f1f]/95 text-white border border-[#3a3a3a] shadow-2xl p-2.5 flex items-center gap-3 text-xs backdrop-blur-md"
         >
-          <span title="Windows Security — No actions needed" className="p-1.5 hover:bg-white/10 rounded">
+          <span title="Windows Security: No actions needed" className="p-1.5 hover:bg-white/10 rounded">
             <Shield className="w-4 h-4 text-[#4ade80]" />
           </span>
           <span title="Recycle Bin" onClick={() => openApp('recycle')} className="p-1.5 hover:bg-white/10 rounded cursor-pointer">
@@ -761,6 +761,7 @@ export function WindowsDesktopScreen() {
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? 'Unmute speakers' : 'Mute speakers'}
               className="p-1 hover:bg-white/10 rounded cursor-pointer"
             >
               {muted || volumeLevel === 0 ? (

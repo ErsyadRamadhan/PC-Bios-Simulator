@@ -41,23 +41,21 @@ export function WhiteboardToolbar({ onClear, onResetNotes }: WhiteboardToolbarPr
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 app-ui">
-      {/* Top Status Strip */}
       <div className="flex justify-center">
-        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-[3px] bg-white/95 border border-[#8EB6E8] border-l-[4px] border-l-[#0046A8] px-3.5 py-1.5 text-[12px] text-[#0B1D3A] shadow-[var(--shadow-md)]">
+        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-3.5 py-1.5 text-[12px] text-[#0B1D3A] shadow-[var(--shadow-md)]">
           <PenTool className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
           <span className="app-display font-bold text-[#0046A8]">Papan Tulis Lab</span>
           <span className="text-[#BDD3F0]">/</span>
           <span className="text-[#334E73] text-[11.5px]">
-            Drag kiri untuk mencoret / menghapus · Klik kanan drag untuk hapus cepat
+            Tahan klik kiri untuk menulis · Tahan klik kanan untuk menghapus cepat
           </span>
         </div>
       </div>
 
-      {/* Bottom Floating Marker & Eraser Tray */}
       <div className="flex justify-center">
         <div
           data-testid="whiteboard-toolbar"
-          className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-[3px] bg-white/96 border border-[#8EB6E8] border-t-[2px] border-t-[#0046A8] px-3 py-2 shadow-[var(--shadow-lg)]"
+          className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-[3px] bg-white/96 border border-[#8EB6E8] px-3 py-2 shadow-[var(--shadow-lg)]"
         >
           {/* Marker Color Tray */}
           <div className="flex items-center gap-1.5 p-1 rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2]">
@@ -104,6 +102,7 @@ export function WhiteboardToolbar({ onClear, onResetNotes }: WhiteboardToolbarPr
                 <button
                   key={b.size}
                   type="button"
+                  aria-label={`Ukuran kuas ${b.label}`}
                   onClick={() => setWhiteboardBrushSize(b.size)}
                   data-testid={`wb-size-${b.size.toLowerCase()}`}
                   className={`w-7 h-7 rounded-[2px] text-[11px] font-semibold app-mono transition-colors duration-120 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] ${

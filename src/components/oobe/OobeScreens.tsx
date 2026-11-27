@@ -204,7 +204,7 @@ export function OobeScreens() {
     >
       {/* Top OOBE step badge */}
       <div className="flex items-center justify-between text-xs text-white/75">
-        <span>Windows 10 Setup — Out-Of-Box Experience</span>
+        <span>Windows 10 Setup · Out-Of-Box Experience</span>
         <span>
           {simState === 'OOBE_REGION' && 'Step 1 of 5 • Region'}
           {simState === 'OOBE_KEYBOARD' && 'Step 2 of 5 • Keyboard'}
@@ -431,7 +431,7 @@ export function OobeScreens() {
                 >
                   <div>
                     <div className="text-sm font-semibold">
-                      Ethernet — {hardware.networkAdapter}
+                      Ethernet ({hardware.networkAdapter})
                     </div>
                     <div className="text-xs opacity-80">1.0 Gbps • Connected</div>
                   </div>

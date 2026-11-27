@@ -119,9 +119,9 @@ export function PartitionQuestionPopup() {
           <span className="app-display tracking-wide">
             {activeQuestion
               ? isCompleted
-                ? 'Partition Task: COMPLETED'
-                : `Partition Task (${evaluation?.passedCount ?? 0}/3)`
-              : 'Partition Question'}
+                ? 'Soal Partisi: COMPLETED'
+                : `Soal Partisi (${evaluation?.passedCount ?? 0}/3)`
+              : 'Soal Partisi Disk'}
           </span>
           <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
@@ -150,8 +150,8 @@ export function PartitionQuestionPopup() {
             <ClipboardCheck className="w-3.5 h-3.5 text-[#DBEAFE] shrink-0" aria-hidden="true" />
           )}
           <div className="min-w-0">
-            <div className="app-display text-[12px] font-bold tracking-wide leading-tight truncate">
-              Partition Task
+            <div className="app-display text-[12px] font-bold leading-tight truncate">
+              Soal Partisi Disk
             </div>
             <div className="app-mono text-[9.5px] text-white/90 truncate">
               {pcId} · +/-5 GB
@@ -183,25 +183,23 @@ export function PartitionQuestionPopup() {
             type="button"
             onClick={() => setCollapsed(true)}
             data-testid="toggle-partition-question-collapse"
-            aria-label="Collapse partition question popup"
-            className="size-6 rounded-[2px] inline-flex items-center justify-center text-white/90 hover:bg-white/15 hover:text-white"
+            aria-label="Perkecil jendela soal partisi"
+            className="size-6 rounded-[2px] inline-flex items-center justify-center text-white/90 hover:bg-white/15 hover:text-white cursor-pointer"
           >
             <ChevronUp className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Body */}
       {!activeQuestion ? (
         <div className="p-3.5 space-y-3">
           <div className="rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] p-2.5 space-y-1.5">
             <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#0046A8]">
               <HardDrive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Latihan Pembagian 3 Partisi</span>
+              <span>Latihan 3 Partisi Primary</span>
             </div>
             <p className="text-[11.5px] text-[#334E73] leading-relaxed">
-              Acak soal untuk mendapatkan target ukuran 3 partisi Primary (dalam GB) sesuai
-              kapasitas disk. Toleransi selisih tiap partisi adalah{' '}
+              Acak soal untuk mendapatkan target ukuran 3 partisi Primary (GB). Batas selisih yang diterima:{' '}
               <span className="font-semibold text-[#0046A8]">+/-5 GB</span>.
             </p>
           </div>
@@ -214,7 +212,7 @@ export function PartitionQuestionPopup() {
             className="w-full"
           >
             <Dices className="w-4 h-4" aria-hidden="true" />
-            <span>Start Random Question</span>
+            <span>Mulai Soal Acak</span>
           </Button>
         </div>
       ) : (

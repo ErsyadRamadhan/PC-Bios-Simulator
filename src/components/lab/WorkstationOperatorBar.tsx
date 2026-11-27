@@ -166,7 +166,7 @@ export function WorkstationOperatorBar() {
           onClick={() => focusWorkstation(pcId)}
           data-testid="spectate-take-control-btn"
         >
-          Take Control
+          Ambil Kendali
         </Button>
       )}
     </div>
@@ -379,7 +379,7 @@ export function WorkstationOperatorBar() {
       >
         <Settings2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
         <span>
-          Hardware<span className={darkShell ? 'hidden xl:inline' : ''}> &amp; Cables</span>
+          Hardware<span className={darkShell ? 'hidden xl:inline' : ''}> &amp; Kabel</span>
         </span>
       </Button>
 
@@ -389,7 +389,7 @@ export function WorkstationOperatorBar() {
           size={btnSize}
           onClick={() => setConfirmResetPc(true)}
           data-testid="workspace-reset-pc-btn"
-          title={`Factory Reset ${pcId}`}
+          title={`Reset Pabrik ${pcId}`}
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Reset PC</span>
@@ -405,7 +405,7 @@ export function WorkstationOperatorBar() {
             onClick={handleConfirmResetPc}
             data-testid="confirm-reset-pc-btn"
           >
-            Confirm Reset {pcId}
+            Konfirmasi Reset {pcId}
           </Button>
           <Button
             variant="secondary"
@@ -413,7 +413,7 @@ export function WorkstationOperatorBar() {
             onClick={() => setConfirmResetPc(false)}
             data-testid="cancel-reset-pc-btn"
           >
-            Cancel
+            Batal
           </Button>
         </div>
       )}
@@ -447,7 +447,7 @@ export function WorkstationOperatorBar() {
             data-testid="leave-workstation-btn"
           >
             <ArrowLeft className="w-3 h-3 text-[#0046A8]" aria-hidden="true" />
-            <span>Back to Lab</span>
+            <span>Kembali ke Lab</span>
           </Button>
 
           <div className="hidden md:flex items-center gap-1.5 pl-1.5 border-l border-[#1E3A6E] shrink-0">
@@ -499,7 +499,7 @@ export function WorkstationOperatorBar() {
             data-testid="leave-workstation-btn"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
-            <span>Back to Lab</span>
+            <span>Kembali ke Lab</span>
             <Kbd>{!isSpectating && isPcEscCaptured ? 'Shift+ESC' : 'ESC'}</Kbd>
           </Button>
 
@@ -521,7 +521,7 @@ export function WorkstationOperatorBar() {
             ) : (
               <span className="hidden lg:inline-flex items-center gap-1.5 pl-2 border-l border-[#D6E4F7] text-[10.5px] shrink-0">
                 <span className="px-1.5 py-0.5 rounded-[2px] bg-[#EAF2FF] border border-[#BDD3F0] text-[#0046A8] font-semibold">
-                  {inputModeLabel}
+                  Mode Input: {inputModeLabel}
                 </span>
                 <span className="app-mono text-[#526C91]">({inputShortcutHint})</span>
               </span>
@@ -542,16 +542,15 @@ export function WorkstationOperatorBar() {
         </Button>
       </div>
 
-      {/* Slim Bottom Peripheral Console */}
       <div className="flex flex-col items-center gap-1.5">
         {!isSpectating && hoveredTarget && (
-          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] border-l-[4px] border-l-[#0046A8] text-[11px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-sm)]">
+          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] text-[11px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-sm)]">
             {hoveredTarget.actionHint}
           </div>
         )}
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto rounded-[3px] bg-white/96 border border-[#8EB6E8] border-t-[2px] border-t-[#0046A8] px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-1.5 text-[11.5px] text-[#334E73] shadow-[var(--shadow-md)] max-w-full"
+          className="pointer-events-auto rounded-[3px] bg-white/96 border border-[#8EB6E8] px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-1.5 text-[11.5px] text-[#334E73] shadow-[var(--shadow-md)] max-w-full"
         >
           {isSpectating
             ? renderSpectateControls('sm', false)

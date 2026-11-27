@@ -110,7 +110,7 @@ export function LecturerSeatBar() {
 
       {hoveredTarget && (
         <div className="flex justify-center">
-          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] border-l-[4px] border-l-[#0046A8] text-[11.5px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-md)]">
+          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] text-[11.5px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-md)]">
             {hoveredTarget.actionHint}
           </div>
         </div>
@@ -136,17 +136,23 @@ export function AttendanceBookModal() {
     <div
       className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
       data-testid="attendance-book-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="attendance-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setLecturerModal(null);
+      }}
     >
       <div className="w-full max-w-3xl max-h-[88dvh] rounded-[4px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] modal-panel-enter flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-4 h-4 text-[#DBEAFE]" aria-hidden="true" />
             <div>
-              <h2 className="app-display text-[15px] font-bold tracking-wide text-white">
+              <h2 id="attendance-modal-title" className="app-display text-[15px] font-bold text-white">
                 Buku Absen &amp; Monitor Praktikum Lab UNIKOM
               </h2>
               <p className="text-[11px] text-[#DBEAFE]">
-                Kehadiran teknisi online serta status 16 workstation (PC-01 s/d PC-16)
+                Daftar hadir praktikan online serta status 16 meja PC (PC-01 s/d PC-16)
               </p>
             </div>
           </div>
@@ -154,7 +160,7 @@ export function AttendanceBookModal() {
             variant="icon"
             size="sm"
             onClick={() => setLecturerModal(null)}
-            aria-label="Close attendance book"
+            aria-label="Tutup buku absen"
             className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
           >
             <X className="w-4 h-4" />
@@ -162,7 +168,6 @@ export function AttendanceBookModal() {
         </div>
 
         <div className="p-4 overflow-y-auto app-scroll space-y-4 bg-[#F4F8FF]">
-          {/* Online Roster */}
           <div className="rounded-[3px] bg-white border border-[#C5D9F2] p-3 space-y-2">
             <div className="flex items-center justify-between text-[12px] font-semibold text-[#0046A8]">
               <span className="inline-flex items-center gap-1.5">
@@ -195,15 +200,14 @@ export function AttendanceBookModal() {
             </div>
           </div>
 
-          {/* 16 Workstation Status Table */}
           <div className="rounded-[3px] bg-white border border-[#C5D9F2] overflow-hidden">
             <table className="w-full text-left border-collapse text-[11.5px]">
-              <thead className="bg-[#0A1D3D] text-white app-mono text-[10.5px] uppercase tracking-wider">
+              <thead className="bg-[#0A1D3D] text-white app-mono text-[10.5px]">
                 <tr>
                   <th className="py-2 px-3">PC</th>
                   <th className="py-2 px-3">Operator</th>
                   <th className="py-2 px-3">Status OS / BIOS</th>
-                  <th className="py-2 px-3">Task Partisi</th>
+                  <th className="py-2 px-3">Tugas Partisi</th>
                   <th className="py-2 px-3 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -217,7 +221,7 @@ export function AttendanceBookModal() {
                     <tr key={pcId} className="hover:bg-[#F4F8FF]">
                       <td className="py-1.5 px-3 app-display font-bold text-[#0046A8]">{pcId}</td>
                       <td className="py-1.5 px-3 app-mono text-[#0B1D3A]">
-                        {occupant ? occupant.username : <span className="text-[#64748B]">Kosong</span>}
+                        {occupant ? occupant.username : <span className="text-[#526C91]">Kosong</span>}
                       </td>
                       <td className="py-1.5 px-3">
                         <StatusBadge tone={snap.state === 'OFF' ? 'neutral' : 'info'}>
@@ -228,10 +232,10 @@ export function AttendanceBookModal() {
                         {completed ? (
                           <span className="inline-flex items-center gap-1 text-[#047857] font-semibold app-mono">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            COMPLETED
+                            Selesai
                           </span>
                         ) : (
-                          <span className="text-[#64748B] app-mono">—</span>
+                          <span className="text-[#526C91] app-mono">Belum selesai</span>
                         )}
                       </td>
                       <td className="py-1.5 px-3 text-right">
@@ -240,7 +244,7 @@ export function AttendanceBookModal() {
                           size="xs"
                           onClick={() => requestApproachWorkstation(pcId)}
                         >
-                          Samperin
+                          Hampiri
                         </Button>
                       </td>
                     </tr>
@@ -317,20 +321,26 @@ export function LecturerLaptopModal() {
     <div
       className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
       data-testid="lecturer-laptop-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lecturer-laptop-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setLecturerModal(null);
+      }}
     >
       <div className="w-full max-w-[520px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4]">
           <div className="flex items-center gap-2.5">
             <Laptop className="w-4 h-4 text-[#DBEAFE]" aria-hidden="true" />
-            <h2 className="app-display text-[15px] font-bold tracking-wide text-white">
-              Laptop Dosen — Pusat Kontrol Kelas
+            <h2 id="lecturer-laptop-title" className="app-display text-[15px] font-bold text-white">
+              Laptop Dosen · Kontrol Kelas
             </h2>
           </div>
           <Button
             variant="icon"
             size="sm"
             onClick={() => setLecturerModal(null)}
-            aria-label="Close lecturer laptop"
+            aria-label="Tutup laptop dosen"
             className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
           >
             <X className="w-4 h-4" />

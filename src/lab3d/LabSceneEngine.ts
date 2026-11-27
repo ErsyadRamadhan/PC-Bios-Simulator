@@ -115,6 +115,16 @@ function getRemoteWorkstationOccupant(pcId: WorkstationId): string | null {
   return occupant ? occupant.username : null;
 }
 
+function isTypingInTextField(el: Element | null): boolean {
+  if (!el) return false;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName === 'INPUT') {
+    const type = (el as HTMLInputElement).type;
+    return type !== 'range' && type !== 'checkbox' && type !== 'radio' && type !== 'button' && type !== 'submit' && type !== 'reset';
+  }
+  return false;
+}
+
 function buildActionHint(
   pcId: WorkstationId,
   part: InteractablePart,
@@ -126,41 +136,41 @@ function buildActionHint(
 
   if (part === 'DESK_USB') {
     return heldUsbPcId
-      ? `[Click / E] Switch to ${pcId} SanDisk USB`
-      : `[Click / E] Pick Up SanDisk USB — ${pcId}`;
+      ? `[Klik / E] Ganti ke USB SanDisk ${pcId}`
+      : `[Klik / E] Ambil USB SanDisk (${pcId})`;
   }
   if (part === 'DESK_USB_DROP') {
-    return `[Click / E] Place SanDisk USB on Desk — ${pcId}`;
+    return `[Klik / E] Taruh USB SanDisk di Meja (${pcId})`;
   }
   if (part === 'POWER_BUTTON') {
     if (!lab.mainPowerOn && snap.state === 'OFF') {
-      return `[No Power] Raise Main MCB Breaker to Power On ${pcId}`;
+      return `[Listrik Padam] Naikkan MCB Utama untuk menyalakan ${pcId}`;
     }
-    return `[Click / E] ${snap.state === 'OFF' ? 'Power On CPU' : 'Power Off CPU'} ${pcId} (${statusLabel})`;
+    return `[Klik / E] ${snap.state === 'OFF' ? 'Nyalakan CPU' : 'Matikan CPU'} ${pcId} (${statusLabel})`;
   }
   if (part === 'MONITOR_POWER_BUTTON') {
     if (!lab.mainPowerOn && !snap.monitorPoweredOn) {
-      return `[No Power] Main MCB Breaker is OFF — ${pcId}`;
+      return `[Listrik Padam] MCB Utama Mati (${pcId})`;
     }
-    return `[Click / E] ${snap.monitorPoweredOn ? 'Turn Off Monitor' : 'Turn On Monitor'} — ${pcId}`;
+    return `[Klik / E] ${snap.monitorPoweredOn ? 'Matikan Monitor' : 'Nyalakan Monitor'} (${pcId})`;
   }
   if (part === 'RESET_BUTTON') {
     if (!lab.mainPowerOn) {
-      return `[No Power] Main MCB Breaker is OFF — ${pcId}`;
+      return `[Listrik Padam] MCB Utama Mati (${pcId})`;
     }
-    return `[Click / E] Reset ${pcId}`;
+    return `[Klik / E] Restart CPU ${pcId}`;
   }
   if (part === 'USB_PORT') {
     const usb = snap.disks.find((d) => d.isRemovable);
     if (usb?.attached) {
-      return `[Click / E] Unplug SanDisk USB — ${pcId}`;
+      return `[Klik / E] Cabut USB SanDisk (${pcId})`;
     }
     if (heldUsbPcId !== null || lab.heldCabinetItem === 'SPARE_USB') {
-      return `[Click / E] Plug In SanDisk USB — ${pcId}`;
+      return `[Klik / E] Colok USB SanDisk (${pcId})`;
     }
-    return `[USB Port Empty] Pick up SanDisk USB from desk first — ${pcId}`;
+    return `[Port USB Kosong] Ambil USB SanDisk dari meja dulu (${pcId})`;
   }
-  return `[Click / E] Operate ${pcId} — ${statusLabel}`;
+  return `[Klik / E] Gunakan ${pcId} (${statusLabel})`;
 }
 
 function buildRoomInteractableHint(part: InteractablePart): string {
@@ -168,62 +178,62 @@ function buildRoomInteractableHint(part: InteractablePart): string {
   switch (part) {
     case 'AC_UNIT':
       if (!lab.mainPowerOn) {
-        return '[Info] AC Dinding (MCB Listrik Mati)';
+        return '[Listrik Padam] AC Dinding (MCB Mati)';
       }
       if (!lab.heldAcRemote) {
-        return '[Info] Ambil Remote AC di dinding depan kanan dulu untuk mengontrol AC';
+        return '[Info] Ambil Remote AC di holder dinding depan dulu';
       }
-      return `[Click / E] Toggle Power AC (${lab.acPoweredOn ? `${lab.acTemperature}°C · ON` : 'OFF'})`;
+      return `[Klik / E] ${lab.acPoweredOn ? 'Matikan' : 'Nyalakan'} AC (${lab.acPoweredOn ? `${lab.acTemperature}°C` : 'Mati'})`;
     case 'AC_REMOTE_HOLDER':
       return lab.heldAcRemote
-        ? '[Click / E] Taruh Kembali Remote AC ke Holder'
-        : '[Click / E] Ambil Remote AC';
+        ? '[Klik / E] Simpan Remote AC ke Holder'
+        : '[Klik / E] Ambil Remote AC';
     case 'GLASS_DOOR':
       if (lab.glassDoorLocked) {
-        return '[Click / E] Glass Door (Terkunci — Klik silinder kunci di samping)';
+        return '[Terkunci] Pintu Kaca Lab (Klik kunci silinder di samping)';
       }
       return lab.glassDoorOpen
-        ? '[Click / E] Tutup Pintu Kaca Lab'
-        : '[Click / E] Buka Pintu Kaca Lab (Lihat Koridor)';
+        ? '[Klik / E] Tutup Pintu Kaca Lab'
+        : '[Klik / E] Buka Pintu Kaca Lab';
     case 'GLASS_DOOR_LOCK':
       return lab.glassDoorLocked
-        ? '[Click / E] Buka Kunci Pintu Kaca Lab'
-        : '[Click / E] Kunci Pintu Kaca Lab';
+        ? '[Klik / E] Buka Kunci Pintu Kaca'
+        : '[Klik / E] Kunci Pintu Kaca';
     case 'MCB_MAIN_BREAKER':
       return lab.mainPowerOn
-        ? '[Click / E] Panel MCB Utama — Matikan Listrik Lab (Blackout)'
-        : '[Click / E] Panel MCB Utama — Nyalakan Listrik Lab';
+        ? '[Klik / E] Panel MCB Utama: Matikan Listrik Lab'
+        : '[Klik / E] Panel MCB Utama: Nyalakan Listrik Lab';
     case 'SERVER_RACK_DOOR':
       return lab.serverRackDoorOpen
-        ? '[Click / E] Tutup Pintu Rack Server 42U'
-        : '[Click / E] Buka Pintu Rack Server 42U';
+        ? '[Klik / E] Tutup Pintu Rack Server 42U'
+        : '[Klik / E] Buka Pintu Rack Server 42U';
     case 'SERVER_ROUTER_SWITCH':
       if (!lab.mainPowerOn) {
-        return '[No Power] Core Router Lab (MCB Listrik Mati)';
+        return '[Listrik Padam] Core Router Lab (MCB Mati)';
       }
       return lab.labNetworkOnline
-        ? '[Click / E] Core Router Lab (ON) — Matikan Jaringan Lab'
-        : '[Click / E] Core Router Lab (OFF) — Nyalakan Jaringan Lab';
+        ? '[Klik / E] Core Router Lab (Aktif): Matikan Jaringan'
+        : '[Klik / E] Core Router Lab (Mati): Nyalakan Jaringan';
     case 'CABINET_DOOR':
       return lab.cabinetDoorOpen
-        ? '[Click / E] Tutup Pintu Lemari Kayu'
-        : '[Click / E] Buka Pintu Lemari Kayu Penyimpanan';
+        ? '[Klik / E] Tutup Lemari Penyimpanan'
+        : '[Klik / E] Buka Lemari Penyimpanan';
     case 'CABINET_ITEM_USB':
-      return '[Click / E] Ambil Cadangan SanDisk USB';
+      return '[Klik / E] Ambil Cadangan USB SanDisk';
     case 'CABINET_ITEM_MARKER':
-      return '[Click / E] Ambil Spidol Papan Tulis';
+      return '[Klik / E] Ambil Spidol Papan Tulis';
     case 'CABINET_ITEM_SCREWDRIVER':
-      return '[Click / E] Ambil Obeng Presisi';
+      return '[Klik / E] Ambil Obeng Presisi';
     case 'CABINET_ITEM_CABLE':
-      return '[Click / E] Ambil Kabel LAN Cat6';
+      return '[Klik / E] Ambil Kabel LAN Cat6';
     case 'LECTURER_CHAIR':
-      return '[Click / E] Duduk di Kursi Dosen';
+      return '[Klik / E] Duduk di Kursi Dosen';
     case 'LECTURER_LAPTOP':
-      return '[Click / E] Buka Laptop Dosen (Kontrol Kelas)';
+      return '[Klik / E] Buka Laptop Dosen (Kontrol Kelas)';
     case 'ATTENDANCE_BOOK':
-      return '[Click / E] Buka Buku Absen & Status PC';
+      return '[Klik / E] Buka Buku Absen & Status PC';
     default:
-      return '[Click / E] Interact';
+      return '[Klik / E] Interaksi';
   }
 }
 
@@ -712,7 +722,7 @@ export class LabSceneEngine {
     const vpW = this.container.clientWidth || window.innerWidth || 1280;
     const vpH = this.container.clientHeight || window.innerHeight || 720;
     const availH = Math.max(1, vpH - FOCUS_BAR_HEIGHT_PX);
-    // Preserve exact 16:9 (1280x720) monitor proportions with uniform scale — zero stretching/squishing
+    // Preserve 16:9 (1280x720) monitor proportions with uniform scale without stretching
     const scale = Math.min(vpW / 1280, availH / 720);
     const fitW = 1280 * scale;
     const fitH = 720 * scale;
@@ -2151,8 +2161,7 @@ export class LabSceneEngine {
 
   private onWheel = (e: WheelEvent) => {
     const lab = useLabStore.getState();
-    const activeTag = document.activeElement?.tagName;
-    const inTextInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+    const inTextInput = isTypingInTextField(document.activeElement);
     if (
       lab.interactionMode !== 'ROAMING' ||
       !lab.heldAcRemote ||
@@ -2196,8 +2205,7 @@ export class LabSceneEngine {
       return;
     }
 
-    const activeTag = document.activeElement?.tagName;
-    const inTextInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+    const inTextInput = isTypingInTextField(document.activeElement);
 
     const code = e.code;
     if (
@@ -2355,7 +2363,7 @@ export class LabSceneEngine {
           pcId: picked.data.pcId,
           part: picked.data.part,
           actionHint: occupant
-            ? `[Click / E] Watch ${occupant} on ${picked.data.pcId} (Read-Only)`
+            ? `[Klik / E] Lihat layar ${occupant} di ${picked.data.pcId} (Hanya Lihat)`
             : buildActionHint(
                 picked.data.pcId,
                 picked.data.part,
@@ -2422,8 +2430,8 @@ export class LabSceneEngine {
             pcId: null,
             part: 'LIGHT_SWITCH',
             actionHint: lightsOn
-              ? '[Click / E] Light Switch — Turn Off Ceiling Lights'
-              : '[Click / E] Light Switch — Turn On Ceiling Lights',
+              ? '[Klik / E] Saklar Lampu: Matikan Lampu Ruangan'
+              : '[Klik / E] Saklar Lampu: Nyalakan Lampu Ruangan',
           });
           return;
         }
@@ -2432,7 +2440,7 @@ export class LabSceneEngine {
           useLabStore.getState().setHoveredTarget({
             pcId: null,
             part: 'PROJECTOR',
-            actionHint: '[Click / E] Projector Control (YouTube / Power)',
+            actionHint: '[Klik / E] Kontrol Proyektor (YouTube & Daya)',
           });
           return;
         }
@@ -2452,7 +2460,7 @@ export class LabSceneEngine {
           useLabStore.getState().setHoveredTarget({
             pcId: null,
             part: 'WHITEBOARD',
-            actionHint: '[Click / E] Use Whiteboard (Spidol / Penghapus)',
+            actionHint: '[Klik / E] Gunakan Papan Tulis (Spidol & Penghapus)',
           });
           return;
         }

@@ -373,7 +373,7 @@ export class MonitorTextureManager {
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 22px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`No Video Signal — ${pcId} Monitor Cable Disconnected`, VIRTUAL_W / 2, 354);
+    ctx.fillText(`No Video Signal: ${pcId} Monitor Cable Disconnected`, VIRTUAL_W / 2, 354);
     ctx.fillStyle = '#9aa3b2';
     ctx.font = '16px "Segoe UI", sans-serif';
     ctx.fillText(
@@ -1746,7 +1746,7 @@ export class MonitorTextureManager {
     };
     ctx.fillStyle = 'rgba(255,255,255,0.78)';
     ctx.font = '14px "Segoe UI", sans-serif';
-    ctx.fillText('Windows 10 Setup — Out-Of-Box Experience', 46, 44);
+    ctx.fillText('Windows 10 Setup · Out-Of-Box Experience', 46, 44);
     ctx.textAlign = 'right';
     ctx.fillText(stepBadgeMap[snap.state] ?? '', VIRTUAL_W - 46, 44);
     ctx.textAlign = 'left';
@@ -1784,7 +1784,7 @@ export class MonitorTextureManager {
       items = ['US', 'United Kingdom', 'US-International', 'Indonesian', 'German', 'Japanese'];
       selectedItem = snap.oobe.keyboardLayout;
     } else if (snap.state === 'OOBE_NETWORK') {
-      const eth = `Ethernet — ${snap.hardware.networkAdapter}`;
+      const eth = `Ethernet (${snap.hardware.networkAdapter})`;
       items = snap.bios.onboardLan
         ? [eth, 'Home-WiFi-5G', 'Lab-Network']
         : ['Home-WiFi-5G', 'Lab-Network'];
@@ -2240,7 +2240,7 @@ export class MonitorTextureManager {
       ctx.fillRect(bx, by, bw, 30);
       ctx.fillStyle = '#111827';
       ctx.font = '12px "Segoe UI", sans-serif';
-      ctx.fillText('Disk Management — MidasForce SSD 256 GB (238.4 GB)', bx + 14, by + 20);
+      ctx.fillText('Disk Management: MidasForce SSD 256 GB (238.4 GB)', bx + 14, by + 20);
       ctx.fillStyle = '#dbeafe';
       ctx.fillRect(bx + 20, by + 60, bw - 40, 68);
       ctx.strokeStyle = '#2563eb';
@@ -2250,7 +2250,7 @@ export class MonitorTextureManager {
     } else if (win.id === 'taskmgr') {
       ctx.fillStyle = '#111827';
       ctx.font = '600 13px "Segoe UI", sans-serif';
-      ctx.fillText('Performance — CPU / Memory / MidasForce SSD', bx + 18, by + 32);
+      ctx.fillText('Performance: CPU / Memory / MidasForce SSD', bx + 18, by + 32);
       ctx.strokeStyle = '#0284c7';
       ctx.fillStyle = 'rgba(2, 132, 199, 0.12)';
       ctx.fillRect(bx + 18, by + 54, bw - 36, 95);

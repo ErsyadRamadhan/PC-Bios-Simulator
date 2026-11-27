@@ -426,11 +426,9 @@ export function App() {
   const activePcId = focusedWorkstationId ?? 'PC-01';
 
   return (
-    <div className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root">
-      {/* 3D WebGL + CSS3D Canvas Container */}
+    <main className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root">
       <div ref={containerRef} className="w-full h-full relative" />
 
-      {/* Diegetic Monitor Surface projected directly onto the active 3D monitor screen quad */}
       {screenMountEl &&
         focusedWorkstationId &&
         createPortal(
@@ -440,7 +438,6 @@ export function App() {
           screenMountEl
         )}
 
-      {/* Subtle Operator Overlay & Physical Peripheral Bar while seated at a workstation */}
       {interactionMode === 'WORKSTATION' && focusedWorkstationId && (
         <WorkstationProvider pcId={focusedWorkstationId}>
           <WorkstationOperatorBar />
@@ -448,10 +445,8 @@ export function App() {
         </WorkstationProvider>
       )}
 
-      {/* Live Projected YouTube Surface onto the 3D Front Classroom Whiteboard */}
       {projectorMountEl && createPortal(<ProjectorScreenSurface />, projectorMountEl)}
 
-      {/* Interactive Whiteboard Toolbar when using the front 3D classroom whiteboard */}
       {interactionMode === 'WHITEBOARD' && (
         <WhiteboardToolbar
           onClear={() => engineRef.current?.clearWhiteboard()}
@@ -459,28 +454,21 @@ export function App() {
         />
       )}
 
-      {/* Ceiling / Wall Projector Control Modal (YouTube Link & Power) */}
       <ProjectorControlModal />
-
-      {/* Split AC Remote Control Modal */}
       <AcControlModal />
-
-      {/* Lecturer Desk Seat Overlay & Laptop / Attendance Book Modals */}
       <LecturerSeatBar />
       <AttendanceBookModal />
       <LecturerLaptopModal />
 
-      {/* Game HUD, Start Entry, Crosshair, Settings & 4x4 Locator */}
       <LabHud onRequestPointerLock={() => engineRef.current?.requestPointerLock()} />
 
-      {/* Per-Workstation Hardware & Physical Cables Drawer */}
       <WorkstationProvider pcId={activePcId}>
         <HardwareBenchPanel
           open={hardwareModalOpen}
           onClose={() => setHardwareModalOpen(false)}
         />
       </WorkstationProvider>
-    </div>
+    </main>
   );
 }
 export default App;

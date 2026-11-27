@@ -49,24 +49,30 @@ export function AcControlModal() {
     <div
       className="fixed inset-0 z-40 bg-[#0A1628]/75 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
       data-testid="ac-control-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ac-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setAcModalOpen(false);
+      }}
     >
       <div className="w-full max-w-[400px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4]">
           <div className="flex items-center gap-2.5 min-w-0">
             <Snowflake className="w-4 h-4 text-[#BAE6FD] shrink-0" aria-hidden="true" />
-            <h2 className="app-display text-[15px] font-bold tracking-wide text-white truncate">
-              AC Control (2 Split Units)
+            <h2 id="ac-modal-title" className="app-display text-[15px] font-bold text-white truncate">
+              Kontrol Unit AC Ruang Lab
             </h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <StatusBadge tone={effectiveOn ? 'success' : 'neutral'}>
-              {effectiveOn ? `${acTemperature}°C ON` : !mainPowerOn ? 'NO POWER' : 'OFF'}
+              {effectiveOn ? `${acTemperature}°C ON` : !mainPowerOn ? 'MCB Mati' : 'Mati'}
             </StatusBadge>
             <Button
               variant="icon"
               size="sm"
               onClick={() => setAcModalOpen(false)}
-              aria-label="Close AC control"
+              aria-label="Tutup kontrol AC"
               className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -80,15 +86,14 @@ export function AcControlModal() {
               data-testid="ac-blackout-warning"
               className="rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[11.5px] font-medium text-[#B91C1C]"
             >
-              Listrik Lab Mati (MCB OFF). AC tidak dapat mendinginkan ruangan sampai tuas Panel MCB dinaikkan.
+              Listrik lab padam (MCB mati). Naikkan saklar Panel MCB terlebih dahulu agar AC bisa menyala.
             </div>
           )}
 
-          {/* Simulated Remote LCD Display */}
           <div className="rounded-[3px] bg-[#0A1628] border border-[#1E3A6E] p-4 flex items-center justify-between text-white">
             <div>
-              <div className="app-mono text-[10px] uppercase tracking-widest text-[#93C5FD]">
-                EAST WALL COOLING · {effectiveOn ? 'COOL MODE' : 'STANDBY'}
+              <div className="app-mono text-[10.5px] font-medium text-[#93C5FD]">
+                2 Unit AC Dinding Kanan · {effectiveOn ? 'Pendinginan Aktif' : 'Siaga'}
               </div>
               <div
                 className="app-mono text-[36px] font-bold leading-none mt-1 text-[#38BDF8]"
@@ -97,7 +102,7 @@ export function AcControlModal() {
                 {effectiveOn ? `${acTemperature}°C` : '--°C'}
               </div>
               <div className="app-mono text-[11px] text-[#CBD5E1] mt-1.5">
-                Louver Swing: {effectiveOn && acSwingOn ? 'ACTIVE (AUTO)' : 'STOPPED'}
+                Sirip Udara: {effectiveOn && acSwingOn ? 'Ayun Otomatis' : 'Diam'}
               </div>
             </div>
 
@@ -116,11 +121,10 @@ export function AcControlModal() {
             </Button>
           </div>
 
-          {/* Temperature +/- & Presets */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[12.5px] font-semibold text-[#0B1D3A]">
-                Atur Suhu Ruangan (16°C – 28°C)
+                Suhu Ruangan (16°C s/d 28°C)
               </span>
               <div className="inline-flex items-center gap-1.5">
                 <Button
@@ -129,7 +133,7 @@ export function AcControlModal() {
                   disabled={acTemperature <= 16}
                   onClick={() => updateTemp(acTemperature - 1)}
                   data-testid="ac-temp-down-btn"
-                  aria-label="Decrease AC temperature"
+                  aria-label="Turunkan suhu AC"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </Button>
@@ -145,7 +149,7 @@ export function AcControlModal() {
                   disabled={acTemperature >= 28}
                   onClick={() => updateTemp(acTemperature + 1)}
                   data-testid="ac-temp-up-btn"
-                  aria-label="Increase AC temperature"
+                  aria-label="Naikkan suhu AC"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </Button>
@@ -166,14 +170,13 @@ export function AcControlModal() {
             </div>
           </div>
 
-          {/* Swing Toggle */}
           <div className="flex items-center justify-between rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] px-3.5 py-2.5">
             <div className="flex items-center gap-2.5">
               <Wind className="w-4 h-4 text-[#0046A8]" aria-hidden="true" />
               <div>
                 <div className="text-[12.5px] font-semibold text-[#0B1D3A]">Swing Sirip AC</div>
                 <div className="text-[11px] text-[#526C91]">
-                  Gerakkan sirip kisi AC naik-turun merata
+                  Gerakkan kisi udara naik turun agar dingin merata
                 </div>
               </div>
             </div>
@@ -193,7 +196,7 @@ export function AcControlModal() {
         </div>
 
         <div className="px-5 py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between text-[11px] text-[#526C91]">
-          <span>Arahkan ke AC dinding kanan / panel termostat depan</span>
+          <span>Atur langsung dari Remote AC di holder dinding depan</span>
           <span className="inline-flex items-center gap-1">
             <Kbd>ESC</Kbd> Tutup
           </span>

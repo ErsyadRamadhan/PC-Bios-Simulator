@@ -175,11 +175,22 @@ function createMcbLabelTexture(): THREE.CanvasTexture | null {
   ctx.fillRect(0, 0, 192, 48);
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(4, 4, 184, 40);
+  // Draw geometric high-voltage bolt glyph instead of raw emoji
   ctx.fillStyle = '#fbbf24';
-  ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
-  ctx.textAlign = 'center';
+  ctx.beginPath();
+  ctx.moveTo(28, 12);
+  ctx.lineTo(18, 25);
+  ctx.lineTo(25, 25);
+  ctx.lineTo(21, 36);
+  ctx.lineTo(34, 22);
+  ctx.lineTo(26, 22);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.font = 'bold 18px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText('⚡ PANEL MCB', 96, 25);
+  ctx.fillText('PANEL MCB', 46, 25);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -583,9 +594,7 @@ export function buildLabRoom(
   };
   updateRealtimeClock();
 
-  // =========================================================================
-  // REAR-LEFT GLASS ENTRANCE DOOR + EXTERIOR CORRIDOR + WALL MCB PANEL
-  // =========================================================================
+  // Rear-left glass entrance door, exterior corridor, and wall MCB panel
   const doorGroup = new THREE.Group();
   doorGroup.name = 'RearLeftGlassDoor';
   const doorX = GLASS_DOOR_BOUNDS.x;
@@ -817,9 +826,7 @@ export function buildLabRoom(
 
   group.add(doorGroup);
 
-  // =========================================================================
-  // REAR WALL ELECTRICAL MCB PANEL (Panel Listrik Utama, Beside Rear Switch)
-  // =========================================================================
+  // Rear wall electrical MCB panel beside rear switch
   const mcbGroup = new THREE.Group();
   mcbGroup.name = 'WallMcbPanel';
   const mcbX = -2.28;
@@ -910,9 +917,7 @@ export function buildLabRoom(
   mcbGroup.add(mcbEnclosure, mcbFaceTrim, mcbLabel, mcbLeverPivot, mcbOnLed, mcbOffLed, mcbHitbox);
   group.add(mcbGroup);
 
-  // =========================================================================
-  // REAR-RIGHT 42U ENTERPRISE SERVER RACK (Realistic Tempered Glass + Patch Cables + LEDs)
-  // =========================================================================
+  // Rear-right 42U server rack (tempered glass, patch cables, instanced LEDs)
   const serverRack = buildRealisticServerRack({
     rackX: 4.68,
     rackZ: 6.93,
@@ -922,9 +927,7 @@ export function buildLabRoom(
   });
   group.add(serverRack.group);
 
-  // =========================================================================
-  // REAR-RIGHT WOODEN STORAGE CABINET (Openable Doors + 4 Physical Tools)
-  // =========================================================================
+  // Rear-right wooden storage cabinet with hinged doors and 4 lab items
   const cabinetGroup = new THREE.Group();
   cabinetGroup.name = 'RearRightWoodenCabinet';
   const cabX = 3.42;
@@ -1098,9 +1101,7 @@ export function buildLabRoom(
 
   group.add(cabinetGroup);
 
-  // =========================================================================
-  // FRONT-RIGHT LECTURER DESK & CHAIR (Meja Dosen - Facing Students +Z)
-  // =========================================================================
+  // Front-right lecturer desk and chair (facing students +Z)
   const lecturerGroup = new THREE.Group();
   lecturerGroup.name = 'FrontRightLecturerDesk';
   const lDeskX = 3.65;
@@ -1337,9 +1338,7 @@ export function buildLabRoom(
   instSockets.instanceMatrix.needsUpdate = true;
   group.add(instPlates, instSockets);
 
-  // =========================================================================
-  // EAST (RIGHT) WALL SPLIT AIR CONDITIONING UNITS + AC REMOTE DOCK PANEL
-  // =========================================================================
+  // East wall split AC units and wall-mounted AC remote cradle
   const acGroup = new THREE.Group();
   acGroup.name = 'EastWallAirConditioners';
   const acBodyMat = trackMat(
@@ -1551,9 +1550,7 @@ export function buildLabRoom(
   ceilingLampsGroup.add(housings, diffusers, halos);
   group.add(ceilingLampsGroup);
 
-  // =========================================================================
-  // INTERACTIVE 3D WALL LIGHT SWITCHES (Front Wall + Rear Glass Door Entrance)
-  // =========================================================================
+  // 3D wall light switches (front wall and rear glass entrance)
   const switchLabelTexture = createLightSwitchLabelTexture();
   const switchPlateMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.05 })

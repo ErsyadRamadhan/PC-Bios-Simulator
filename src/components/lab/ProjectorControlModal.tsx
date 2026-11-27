@@ -81,25 +81,30 @@ export function ProjectorControlModal() {
     <div
       className="fixed inset-0 z-40 bg-[#0A1628]/75 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
       data-testid="projector-control-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="projector-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setProjectorModalOpen(false);
+      }}
     >
       <div className="w-full max-w-[460px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-        {/* UNIKOM Blue Header */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4]">
           <div className="flex items-center gap-2.5 min-w-0">
             <Projector className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
-            <h2 className="app-display text-[15px] font-bold tracking-wide text-white truncate">
-              Projector Control (HDMI 1)
+            <h2 id="projector-modal-title" className="app-display text-[15px] font-bold text-white truncate">
+              Kontrol Proyektor Kelas (HDMI 1)
             </h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <StatusBadge tone={projectorPoweredOn ? 'success' : 'neutral'}>
-              {projectorPoweredOn ? 'ON' : 'STANDBY'}
+              {projectorPoweredOn ? 'Aktif' : 'Siaga'}
             </StatusBadge>
             <Button
               variant="icon"
               size="sm"
               onClick={() => setProjectorModalOpen(false)}
-              aria-label="Close projector control"
+              aria-label="Tutup kontrol proyektor"
               className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -107,14 +112,13 @@ export function ProjectorControlModal() {
           </div>
         </div>
 
-        {/* Body */}
         <div className="p-5 space-y-4">
           {!mainPowerOn && (
             <div
               data-testid="projector-blackout-warning"
               className="rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[11.5px] font-medium text-[#B91C1C]"
             >
-              Listrik Lab Mati (MCB OFF). Naikkan tuas Panel MCB di dinding belakang untuk menyalakan proyektor.
+              Listrik lab mati (MCB mati). Naikkan saklar Panel MCB di dinding belakang untuk menyalakan proyektor.
             </div>
           )}
           {mainPowerOn && !labNetworkOnline && (
@@ -122,17 +126,16 @@ export function ProjectorControlModal() {
               data-testid="projector-offline-warning"
               className="rounded-[2px] border border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-[11.5px] font-medium text-[#B45309]"
             >
-              Router Rack Server 42U sedang Offline — video YouTube tidak dapat terhubung ke internet sampai router dinyalakan.
+              Router pada Rack Server 42U sedang mati. Nyalakan router di pojok belakang kanan agar YouTube dapat terhubung.
             </div>
           )}
-          {/* Power Toggle */}
           <div className="flex items-center justify-between rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] px-3.5 py-2.5">
             <div className="space-y-0.5">
               <div className="text-[12.5px] font-semibold text-[#0B1D3A]">Daya Proyektor</div>
               <div className="text-[11px] text-[#526C91]">
                 {projectorPoweredOn
                   ? 'Lampu proyektor aktif menyorot papan tulis'
-                  : 'Proyektor dalam mode standby'}
+                  : 'Proyektor dalam mode siaga'}
               </div>
             </div>
             <Button
@@ -150,7 +153,6 @@ export function ProjectorControlModal() {
             </Button>
           </div>
 
-          {/* YouTube Link Input */}
           <form onSubmit={handleSubmit} className="space-y-2.5">
             <label
               htmlFor="projector-yt-input"
@@ -206,7 +208,6 @@ export function ProjectorControlModal() {
             </div>
           </form>
 
-          {/* Brightness & Audio Controls */}
           <div className="border-t border-[#D6E4F7] pt-3.5 space-y-3">
             <SliderField
               label="Kecerahan Lensa"
@@ -233,12 +234,12 @@ export function ProjectorControlModal() {
                 {projectorMuted ? (
                   <>
                     <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
-                    <span>Muted</span>
+                    <span>Suara Mati</span>
                   </>
                 ) : (
                   <>
                     <Volume2 className="w-3.5 h-3.5 text-[#0E9F6E]" aria-hidden="true" />
-                    <span>Sound On</span>
+                    <span>Suara Aktif</span>
                   </>
                 )}
               </Button>
@@ -246,9 +247,8 @@ export function ProjectorControlModal() {
           </div>
         </div>
 
-        {/* Footer Hint */}
         <div className="px-5 py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between text-[11px] text-[#526C91]">
-          <span>Arahkan ke proyektor / saklar kiri papan tulis, lalu tekan E</span>
+          <span>Arahkan ke proyektor atau saklar dinding kiri, lalu tekan E</span>
           <span className="inline-flex items-center gap-1">
             <Kbd>ESC</Kbd> Tutup
           </span>

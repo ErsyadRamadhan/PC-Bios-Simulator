@@ -13,7 +13,7 @@ const WINDOWS_BOOTMGR_CODES = new Set([
 
 /**
  * Authentic VGA text-mode boot failure screen matching real American Megatrends (AMIBIOS),
- * Realtek PXE ROM, and monochrome Windows Boot Manager screens — zero HTML boxes or UI buttons.
+ * Realtek PXE ROM, and monochrome Windows Boot Manager screens without HTML boxes or UI buttons.
  */
 export function ErrorRecoveryScreen(_props: ErrorRecoveryScreenProps) {
   const pcId = useWorkstationId();

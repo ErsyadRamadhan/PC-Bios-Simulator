@@ -189,7 +189,7 @@ export function DeviceManagerApp() {
             {isOpen && (
               <div className="pl-7 space-y-0.5 py-0.5">
                 {cat.items.length === 0 ? (
-                  <div className="text-[#888888] italic">No hardware attached</div>
+                  <div className="text-[#595959] italic">No hardware attached</div>
                 ) : (
                   cat.items.map((item, idx) => (
                     <div key={`${cat.id}-${idx}`} className="py-0.5 text-[#222222]">
@@ -449,6 +449,7 @@ export function EdgeApp() {
               if (connected) reloadPage();
             }}
             title="Reload"
+            aria-label="Reload page"
             className="p-1 rounded hover:bg-[#e5e7eb] text-[#374151] cursor-pointer"
           >
             <RotateCw className="w-3.5 h-3.5" />
@@ -546,7 +547,7 @@ export function WindowsMailApp() {
       <div className="flex items-center gap-2.5 pb-3 border-b border-[#e5e7eb]">
         <Win10MailIcon size={26} />
         <div>
-          <h2 className="text-[15px] font-semibold text-[#111827]">Mail — Inbox</h2>
+          <h2 className="text-[15px] font-semibold text-[#111827]">Mail · Inbox</h2>
           <p className="text-[11px] text-[#6b7280]">
             Account: {oobe.microsoftEmail || `${oobe.username || 'User'} (Local Profile)`}
           </p>

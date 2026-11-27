@@ -242,9 +242,7 @@ export function buildRealisticServerRack({
     rackInteriorLight
   );
 
-  // -----------------------------------------------------------------------
-  // 19-inch Rack Hardware Stack (Facing -Z)
-  // -----------------------------------------------------------------------
+  // 19-inch rack hardware stack (facing -Z)
   const fz = rackZ - 0.325;
   const rackInnerW = 0.59;
   const leds: RackLedEntry[] = [];

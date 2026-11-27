@@ -509,7 +509,7 @@ export function WindowsSetupScreens() {
           </div>
 
           <div className="text-[12px] text-[#333333]">
-            Description: {selectedEdition} (64-bit) — Installed edition will appear in Windows
+            Description: {selectedEdition} (64-bit). Installed edition will appear in Windows
             System Information and Settings.
           </div>
         </div>

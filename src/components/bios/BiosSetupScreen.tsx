@@ -1510,7 +1510,7 @@ export function BiosSetupScreen() {
           className="bg-[#c0c0c0] text-black border-2 border-white p-6 w-full max-w-lg space-y-4"
         >
           <div className="bg-[#000080] text-white px-3 py-1.5 text-center text-[17px] font-bold">
-            BIOS SETUP UTILITY — Password Required
+            BIOS SETUP UTILITY - Password Required
           </div>
           <label className="block space-y-1.5 text-[16px]">
             <span>Enter Supervisor Password:</span>
@@ -1557,7 +1557,7 @@ export function BiosSetupScreen() {
 
       {!hardware.connections.keyboardConnected && (
         <div className="bg-[#aa0000] text-[#ffff55] text-center py-1 text-[15px] font-bold border-b border-black shrink-0">
-          KEYBOARD DISCONNECTED — Reconnect Keyboard in Hardware Configuration
+          KEYBOARD DISCONNECTED: Reconnect Keyboard in Hardware Configuration
         </div>
       )}
 

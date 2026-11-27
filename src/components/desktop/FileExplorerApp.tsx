@@ -227,7 +227,7 @@ export function FileExplorerApp() {
                           </>
                         ) : (
                           <div className="text-[11px] text-[#555555]">
-                            {drive.diskModel} — No disc inserted
+                            {drive.diskModel} · No disc inserted
                           </div>
                         )}
                       </div>

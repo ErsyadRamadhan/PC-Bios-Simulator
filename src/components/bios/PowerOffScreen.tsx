@@ -28,8 +28,8 @@ export function PowerOffScreen({ diegetic = false }: PowerOffScreenProps) {
   if (simState === 'POWERING_ON') {
     return (
       <div className="w-full h-full bg-[#000000] flex flex-col items-center justify-center post-screen text-[#9ca3af] select-none">
-        <div className="text-xs tracking-wider text-[#808080]">
-          Monitor Signal Active — Initializing System Hardware...
+        <div className="text-xs tracking-wider text-[#9ca3af]">
+          Monitor Signal Active: Initializing System Hardware...
         </div>
       </div>
     );
@@ -42,8 +42,8 @@ export function PowerOffScreen({ diegetic = false }: PowerOffScreenProps) {
   return (
     <div className="w-full h-full bg-[#07080a] flex flex-col items-center justify-center post-screen select-none relative">
       <div className="border border-[#232832] bg-[#0c0e12] px-8 py-7 text-center max-w-md space-y-5">
-        <div className="text-[11px] tracking-[0.18em] uppercase text-[#6b7280]">
-          Monitor Standby — No Signal
+        <div className="text-[11px] tracking-[0.18em] uppercase text-[#9ca3af]">
+          Monitor Standby: No Signal
         </div>
         <div className="space-y-1">
           <div className="text-sm text-[#e5e7eb] font-bold">
@@ -62,7 +62,7 @@ export function PowerOffScreen({ diegetic = false }: PowerOffScreenProps) {
           <Power className="w-4 h-4 text-[#22c55e]" />
           Power On PC
         </button>
-        <p className="text-[11px] text-[#6b7280]">
+        <p className="text-[11px] text-[#9ca3af]">
           During POST, press <span className="text-[#d1d5db]">DEL</span> for BIOS Setup Utility or{' '}
           <span className="text-[#d1d5db]">F8 / F11</span> for Boot Menu.
         </p>

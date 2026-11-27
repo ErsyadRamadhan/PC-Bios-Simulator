@@ -32,6 +32,14 @@ import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
 import type { SharedWhiteboardState, WhiteboardBroadcastPayload } from '../multiplayer/types';
 
 const CSS3D_SCREEN_SCALE = 0.0004; // 1280px * 0.0004 = 0.512m, 720px * 0.0004 = 0.288m
+const PROJECTOR_CSS_WIDTH = 800;
+const PROJECTOR_CSS_HEIGHT = 450;
+const PROJECTOR_WORLD_HEIGHT = 1.28;
+const PROJECTOR_WORLD_WIDTH =
+  (PROJECTOR_CSS_WIDTH / PROJECTOR_CSS_HEIGHT) * PROJECTOR_WORLD_HEIGHT; // ~2.2756m
+const PROJECTOR_CSS_PPM = PROJECTOR_CSS_HEIGHT / PROJECTOR_WORLD_HEIGHT; // 351.5625 px/m for scale(1,1,1) CSS3D
+const PROJECTOR_POS_Y = 1.78;
+const PROJECTOR_POS_Z = -ROOM_DEPTH / 2 + 0.048;
 const ROAMING_FOV = 58;
 const OPERATOR_FOV = 48;
 const WHITEBOARD_FOV = 46;
@@ -132,11 +140,17 @@ export class LabSceneEngine {
   public readonly projectorMountEl: HTMLDivElement;
 
   private scene: THREE.Scene;
+  private monitorCssScene = new THREE.Scene();
+  private projectorCssScene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
+  private projectorCssCamera: THREE.PerspectiveCamera;
   private webglRenderer: THREE.WebGLRenderer | null = null;
   private cssRenderer: CSS3DRenderer | null = null;
+  private projectorCssRenderer: CSS3DRenderer | null = null;
   private cssObject: CSS3DObject | null = null;
   private projectorCssObject: CSS3DObject | null = null;
+  private projectorCutoutMesh: THREE.Mesh | null = null;
+  private projectorCutoutMat: THREE.ShaderMaterial | null = null;
 
   private textures: ReturnType<typeof createSharedLabTextures> | null = null;
   private monitorTextures: MonitorTextureManager | null = null;
@@ -202,6 +216,13 @@ export class LabSceneEngine {
   private unsubLabStore: (() => void) | null = null;
   private unsubMultiplayerStore: (() => void) | null = null;
   private projectorBeamSampler = new ProjectorBeamSampler();
+  private readonly tmpWbCenter = new THREE.Vector3(0, PROJECTOR_POS_Y, PROJECTOR_POS_Z);
+  private readonly tmpCamForward = new THREE.Vector3();
+  private readonly tmpToWb = new THREE.Vector3();
+  private lastBeamUpdateMs = -1000;
+  private lastBeamKey = '';
+  private lastProjCamKey = '';
+  private lastProjectorVisible = false;
   private prevFocusedId: WorkstationId | null = useLabStore.getState().focusedWorkstationId;
   private prevMode = useLabStore.getState().interactionMode;
   private prevFocusMode = useLabStore.getState().isFocusMode;
@@ -209,6 +230,7 @@ export class LabSceneEngine {
   constructor(container: HTMLElement) {
     this.container = container;
     this.container.style.overflow = 'clip';
+    this.container.style.isolation = 'isolate';
 
     this.screenMountEl = document.createElement('div');
     this.screenMountEl.style.width = '1280px';
@@ -218,10 +240,10 @@ export class LabSceneEngine {
     this.screenMountEl.style.pointerEvents = 'auto';
 
     this.projectorMountEl = document.createElement('div');
-    this.projectorMountEl.style.width = '960px';
-    this.projectorMountEl.style.height = '540px';
+    this.projectorMountEl.style.width = `${PROJECTOR_CSS_WIDTH}px`;
+    this.projectorMountEl.style.height = `${PROJECTOR_CSS_HEIGHT}px`;
     this.projectorMountEl.style.overflow = 'hidden';
-    this.projectorMountEl.style.background = 'transparent';
+    this.projectorMountEl.style.background = '#000';
     this.projectorMountEl.style.pointerEvents = 'none';
 
     this.scene = new THREE.Scene();
@@ -234,6 +256,14 @@ export class LabSceneEngine {
     this.camera.rotation.order = 'YXZ';
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+
+    this.projectorCssCamera = new THREE.PerspectiveCamera(
+      ROAMING_FOV,
+      w / h,
+      0.04 * PROJECTOR_CSS_PPM,
+      40 * PROJECTOR_CSS_PPM
+    );
+    this.projectorCssCamera.rotation.order = 'YXZ';
 
     this.initRenderersAndScene(w, h);
     this.bindEvents();
@@ -256,7 +286,28 @@ export class LabSceneEngine {
         return;
       }
 
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      // Layer 1 (zIndex 1, behind WebGL): Dedicated CSS3D renderer for classroom YouTube projector
+      const projCssRenderer = new CSS3DRenderer();
+      projCssRenderer.setSize(width, height);
+      projCssRenderer.domElement.style.position = 'absolute';
+      projCssRenderer.domElement.style.inset = '0';
+      projCssRenderer.domElement.style.zIndex = '1';
+      projCssRenderer.domElement.style.isolation = 'isolate';
+      projCssRenderer.domElement.style.contain = 'layout style paint';
+      projCssRenderer.domElement.style.overflow = 'clip';
+      projCssRenderer.domElement.style.pointerEvents = 'none';
+      projCssRenderer.domElement.style.visibility = 'hidden';
+      this.container.appendChild(projCssRenderer.domElement);
+      this.projectorCssRenderer = projCssRenderer;
+
+      // Layer 2 (zIndex 2): Alpha-capable WebGL renderer so hardware depth-tested cutout reveals projector behind avatars/desks
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        premultipliedAlpha: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setClearColor(0xdbe2ea, 1);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = true;
@@ -266,10 +317,12 @@ export class LabSceneEngine {
       renderer.toneMappingExposure = 1.05;
       renderer.domElement.style.position = 'absolute';
       renderer.domElement.style.inset = '0';
-      renderer.domElement.style.zIndex = '1';
+      renderer.domElement.style.zIndex = '2';
+      renderer.domElement.style.transform = 'translateZ(0)';
       this.container.appendChild(renderer.domElement);
       this.webglRenderer = renderer;
 
+      // Layer 3 (zIndex 5, above WebGL): Dedicated CSS3D renderer for interactive PC monitor UI
       const cssRenderer = new CSS3DRenderer();
       cssRenderer.setSize(width, height);
       cssRenderer.domElement.style.position = 'absolute';
@@ -284,15 +337,56 @@ export class LabSceneEngine {
       const cssObj = new CSS3DObject(this.screenMountEl);
       cssObj.scale.setScalar(CSS3D_SCREEN_SCALE);
       cssObj.visible = false;
-      this.scene.add(cssObj);
+      this.monitorCssScene.add(cssObj);
       this.cssObject = cssObj;
 
       const projCssObj = new CSS3DObject(this.projectorMountEl);
-      projCssObj.scale.setScalar(1.28 / 540);
-      projCssObj.position.set(0, 1.78, -ROOM_DEPTH / 2 + 0.048);
+      // CSS3DObject resets pointerEvents to 'auto'; restore 'none' and keep exact scale=1 in pixel space
+      this.projectorMountEl.style.pointerEvents = 'none';
+      projCssObj.scale.set(1, 1, 1);
+      projCssObj.position.set(
+        0,
+        PROJECTOR_POS_Y * PROJECTOR_CSS_PPM,
+        PROJECTOR_POS_Z * PROJECTOR_CSS_PPM
+      );
       projCssObj.visible = false;
-      this.scene.add(projCssObj);
+      this.projectorCssScene.add(projCssObj);
       this.projectorCssObject = projCssObj;
+
+      // Depth-tested alpha cutout quad on whiteboard plane that lets WebGL objects in front cleanly occlude projector
+      const cutoutGeo = new THREE.PlaneGeometry(
+        PROJECTOR_WORLD_WIDTH - 0.004,
+        PROJECTOR_WORLD_HEIGHT - 0.004
+      );
+      const cutoutMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uDimAlpha: { value: 0.05 },
+        },
+        vertexShader: /* glsl */ `
+          void main() {
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uDimAlpha;
+          void main() {
+            gl_FragColor = vec4(0.0, 0.0, 0.0, uDimAlpha);
+          }
+        `,
+        blending: THREE.NoBlending,
+        depthTest: true,
+        depthWrite: true,
+        transparent: false,
+        side: THREE.FrontSide,
+      });
+      const cutoutMesh = new THREE.Mesh(cutoutGeo, cutoutMat);
+      cutoutMesh.name = 'ProjectorAlphaCutout';
+      cutoutMesh.position.set(0, PROJECTOR_POS_Y, PROJECTOR_POS_Z);
+      cutoutMesh.visible = false;
+      cutoutMesh.raycast = () => {};
+      this.scene.add(cutoutMesh);
+      this.projectorCutoutMat = cutoutMat;
+      this.projectorCutoutMesh = cutoutMesh;
 
       this.textures = createSharedLabTextures(WORKSTATION_IDS);
       this.monitorTextures = new MonitorTextureManager();
@@ -560,11 +654,11 @@ export class LabSceneEngine {
     if (this.cssRenderer && this.cssObject) {
       this.camera.position.x += 0.0002;
       this.cssObject.position.x += 0.0002;
-      this.cssRenderer.render(this.scene, this.camera);
+      this.cssRenderer.render(this.monitorCssScene, this.camera);
       this.camera.position.x -= 0.0002;
       this.cssObject.position.x -= 0.0002;
       this.showCss3dScreen(pcId);
-      this.cssRenderer.render(this.scene, this.camera);
+      this.cssRenderer.render(this.monitorCssScene, this.camera);
     }
     this.resetScrollLock();
   }
@@ -636,6 +730,7 @@ export class LabSceneEngine {
       this.camera.fov = focusPose.fov;
       this.camera.updateProjectionMatrix();
       this.restoreCss3dDom(pcId, 0);
+      this.remoteAvatars?.update(0, this.camera.position, pcId);
       this.webglRenderer.render(this.scene, this.camera);
     }
 
@@ -873,6 +968,7 @@ export class LabSceneEngine {
     const { pos: toPos, quat: toQuat, fov: toFov } = this.computeOperatorPose(pcId);
 
     this.workstations?.setChairSeatedOffset(pcId);
+    this.remoteAvatars?.update(0, this.camera.position, pcId);
 
     if (!this.webglRenderer) {
       // Immediate completion in headless tests
@@ -947,42 +1043,59 @@ export class LabSceneEngine {
   private syncProjectorOverlay(nowMs: number): void {
     const lab = useLabStore.getState();
     const hasVideo = Boolean(lab.projectorVideoId);
-    this.projectorBeamSampler.setVideoId(lab.projectorPoweredOn ? lab.projectorVideoId : null);
-    const beamSample = this.projectorBeamSampler.sampleAt(nowMs, hasVideo);
-    this.roomHandle?.updateProjectorBeam({
-      poweredOn: lab.projectorPoweredOn,
-      hasVideo,
-      brightness: lab.projectorBrightness,
-      leftColor: beamSample.leftColor,
-      centerColor: beamSample.centerColor,
-      rightColor: beamSample.rightColor,
-      dominantColor: beamSample.dominantColor,
-      pulseIntensity: beamSample.pulseIntensity,
-      timeSec: nowMs * 0.001,
-    });
+    const beamKey = `${lab.projectorPoweredOn ? 1 : 0}|${lab.projectorVideoId ?? ''}|${lab.projectorBrightness.toFixed(2)}`;
+    if (beamKey !== this.lastBeamKey || nowMs - this.lastBeamUpdateMs >= 66) {
+      this.lastBeamKey = beamKey;
+      this.lastBeamUpdateMs = nowMs;
+      this.projectorBeamSampler.setVideoId(lab.projectorPoweredOn ? lab.projectorVideoId : null);
+      const beamSample = this.projectorBeamSampler.sampleAt(nowMs, hasVideo);
+      this.roomHandle?.updateProjectorBeam({
+        poweredOn: lab.projectorPoweredOn,
+        hasVideo,
+        brightness: lab.projectorBrightness,
+        leftColor: beamSample.leftColor,
+        centerColor: beamSample.centerColor,
+        rightColor: beamSample.rightColor,
+        dominantColor: beamSample.dominantColor,
+        pulseIntensity: beamSample.pulseIntensity,
+        timeSec: nowMs * 0.001,
+      });
+    }
 
-    if (!this.projectorCssObject || !this.cssRenderer) return;
+    if (!this.projectorCssObject || !this.projectorCssRenderer) return;
 
-    const wbCenter = new THREE.Vector3(0, 1.78, -ROOM_DEPTH / 2 + 0.048);
-    const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    const toWb = wbCenter.clone().sub(this.camera.position).normalize();
+    this.tmpCamForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    this.tmpToWb.copy(this.tmpWbCenter).sub(this.camera.position).normalize();
     const inFrontAndFacing =
-      this.camera.position.z > -ROOM_DEPTH / 2 + 0.15 && camForward.dot(toWb) > 0.12;
+      this.camera.position.z > -ROOM_DEPTH / 2 + 0.15 &&
+      this.tmpCamForward.dot(this.tmpToWb) > 0.12;
 
     const showProjector =
       lab.projectorPoweredOn &&
-      Boolean(lab.projectorVideoId) &&
+      hasVideo &&
       !this.isFlatFocusActive &&
+      this.focusTransition === null &&
       lab.interactionMode !== 'START' &&
       lab.interactionMode !== 'PAUSED' &&
       !this.cssObject?.visible &&
       inFrontAndFacing;
 
-    this.projectorCssObject.visible = showProjector;
+    if (this.projectorCutoutMesh && this.projectorCutoutMat) {
+      this.projectorCutoutMesh.visible = showProjector;
+      this.projectorCutoutMat.uniforms.uDimAlpha.value = THREE.MathUtils.clamp(
+        1 - lab.projectorBrightness,
+        0,
+        0.45
+      );
+    }
 
-    if (!this.isFlatFocusActive) {
-      const anyCssVisible = Boolean(this.cssObject?.visible || this.projectorCssObject.visible);
-      this.cssRenderer.domElement.style.display = anyCssVisible ? 'block' : 'none';
+    this.projectorCssObject.visible = showProjector;
+    // Toggle visibility instead of display:none while active so Chromium keeps the video decoder warm
+    this.projectorCssRenderer.domElement.style.visibility = showProjector ? 'visible' : 'hidden';
+
+    if (showProjector !== this.lastProjectorVisible) {
+      this.lastProjectorVisible = showProjector;
+      this.lastProjCamKey = '';
     }
   }
 
@@ -1026,7 +1139,11 @@ export class LabSceneEngine {
     const h = this.container.clientHeight || 720;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.projectorCssCamera.aspect = w / h;
+    this.projectorCssCamera.updateProjectionMatrix();
     this.webglRenderer?.setSize(w, h);
+    this.projectorCssRenderer?.setSize(w, h);
+    this.lastProjCamKey = '';
     if (this.isFlatFocusActive) {
       this.layoutFlatFocusDom();
     } else {
@@ -1618,6 +1735,14 @@ export class LabSceneEngine {
     );
   }
 
+  private getHiddenSeatedPcId(): WorkstationId | null {
+    const lab = useLabStore.getState();
+    return lab.focusedWorkstationId !== null &&
+      (lab.interactionMode === 'WORKSTATION' || lab.interactionMode === 'TRANSITIONING')
+      ? lab.focusedWorkstationId
+      : null;
+  }
+
   private startLoop(): void {
     if (!this.webglRenderer) return;
     let lastTime = performance.now();
@@ -1691,17 +1816,37 @@ export class LabSceneEngine {
               : null,
         });
       }
-      this.remoteAvatars?.update(dtSec);
+      this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());
       this.roomHandle?.updateRealtimeClock();
       this.syncWorkstations(nowMs);
       this.syncProjectorOverlay(nowMs);
       this.webglRenderer?.render(this.scene, this.camera);
       if (
-        this.cssRenderer &&
-        (this.cssObject?.visible || this.projectorCssObject?.visible) &&
+        this.projectorCssRenderer &&
+        this.projectorCssObject?.visible &&
         !this.isFlatFocusActive
       ) {
-        this.cssRenderer.render(this.scene, this.camera);
+        const p = this.camera.position;
+        const q = this.camera.quaternion;
+        const camKey = `${p.x.toFixed(4)}|${p.y.toFixed(4)}|${p.z.toFixed(4)}|${q.x.toFixed(4)}|${q.y.toFixed(4)}|${q.z.toFixed(4)}|${q.w.toFixed(4)}|${this.camera.fov.toFixed(2)}|${this.camera.aspect.toFixed(3)}`;
+        if (camKey !== this.lastProjCamKey) {
+          this.lastProjCamKey = camKey;
+          this.projectorCssCamera.position.copy(p).multiplyScalar(PROJECTOR_CSS_PPM);
+          this.projectorCssCamera.quaternion.copy(q);
+          if (
+            this.projectorCssCamera.fov !== this.camera.fov ||
+            this.projectorCssCamera.aspect !== this.camera.aspect
+          ) {
+            this.projectorCssCamera.fov = this.camera.fov;
+            this.projectorCssCamera.aspect = this.camera.aspect;
+            this.projectorCssCamera.updateProjectionMatrix();
+          }
+          this.projectorCssCamera.updateMatrixWorld();
+          this.projectorCssRenderer.render(this.projectorCssScene, this.projectorCssCamera);
+        }
+      }
+      if (this.cssRenderer && this.cssObject?.visible && !this.isFlatFocusActive) {
+        this.cssRenderer.render(this.monitorCssScene, this.camera);
       }
 
       this.rafId = window.requestAnimationFrame(frame);
@@ -1730,6 +1875,8 @@ export class LabSceneEngine {
 
     this.remoteAvatars?.dispose();
     this.projectorBeamSampler.dispose();
+    this.projectorCutoutMesh?.geometry.dispose();
+    this.projectorCutoutMat?.dispose();
     this.heldUsbHandle?.dispose();
     this.workstations?.dispose();
     this.roomHandle?.dispose();
@@ -1739,6 +1886,11 @@ export class LabSceneEngine {
 
     if (this.webglRenderer?.domElement.parentElement) {
       this.webglRenderer.domElement.parentElement.removeChild(this.webglRenderer.domElement);
+    }
+    if (this.projectorCssRenderer?.domElement.parentElement) {
+      this.projectorCssRenderer.domElement.parentElement.removeChild(
+        this.projectorCssRenderer.domElement
+      );
     }
     if (this.cssRenderer?.domElement.parentElement) {
       this.cssRenderer.domElement.parentElement.removeChild(this.cssRenderer.domElement);

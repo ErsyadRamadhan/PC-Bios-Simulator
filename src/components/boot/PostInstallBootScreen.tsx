@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getInstalledWindowsDisk } from '../../engine/diskEngine';
 import { getCpuSpec, isDiskPhysicallyConnected } from '../../engine/hardware';
-import { useSimulationStore } from '../../store';
+import { useLabStore, useSimulationStore } from '../../store';
 import { AmericanMegatrendsLogo } from '../bios/AmericanMegatrendsLogo';
 
 export function PostInstallBootScreen() {
@@ -9,6 +9,7 @@ export function PostInstallBootScreen() {
   const bios = useSimulationStore((s) => s.bios);
   const disks = useSimulationStore((s) => s.disks);
   const simulationSpeed = useSimulationStore((s) => s.simulationSpeed);
+  const isSpectating = useLabStore((s) => s.isSpectating);
 
   const transitionTo = useSimulationStore((s) => s.transitionTo);
   const continuePostInstallToWindows = useSimulationStore((s) => s.continuePostInstallToWindows);
@@ -25,11 +26,15 @@ export function PostInstallBootScreen() {
   );
 
   const [phase, setPhase] = useState<'POWER_TRANSITION' | 'POST' | 'USB_PROMPT' | 'WIN_BOOT_MGR'>(
-    'POWER_TRANSITION'
+    isSpectating ? 'POST' : 'POWER_TRANSITION'
   );
   const [countdown, setCountdown] = useState(5);
 
   useEffect(() => {
+    if (isSpectating) {
+      setPhase('POST');
+      return;
+    }
     const unit = simulationSpeed === 2 ? 400 : 800;
     const t1 = window.setTimeout(() => {
       setPhase('POST');
@@ -48,26 +53,26 @@ export function PostInstallBootScreen() {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, [showUsbPrompt, simulationSpeed, triggerHddActivity]);
+  }, [isSpectating, showUsbPrompt, simulationSpeed, triggerHddActivity]);
 
   useEffect(() => {
-    if (phase !== 'USB_PROMPT') return;
+    if (isSpectating || phase !== 'USB_PROMPT') return;
     setCountdown(5);
     const interval = window.setInterval(() => {
       setCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
     }, simulationSpeed === 2 ? 450 : 900);
 
     return () => window.clearInterval(interval);
-  }, [phase, simulationSpeed]);
+  }, [isSpectating, phase, simulationSpeed]);
 
   useEffect(() => {
-    if (phase === 'USB_PROMPT' && countdown === 0) {
+    if (!isSpectating && phase === 'USB_PROMPT' && countdown === 0) {
       setPhase('WIN_BOOT_MGR');
     }
-  }, [countdown, phase]);
+  }, [countdown, isSpectating, phase]);
 
   useEffect(() => {
-    if (phase !== 'WIN_BOOT_MGR') return;
+    if (isSpectating || phase !== 'WIN_BOOT_MGR') return;
     const t = window.setTimeout(
       () => {
         continuePostInstallToWindows();
@@ -75,9 +80,10 @@ export function PostInstallBootScreen() {
       simulationSpeed === 2 ? 550 : 1050
     );
     return () => window.clearTimeout(t);
-  }, [continuePostInstallToWindows, phase, simulationSpeed]);
+  }, [continuePostInstallToWindows, isSpectating, phase, simulationSpeed]);
 
   useEffect(() => {
+    if (isSpectating) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (!hardware.connections.keyboardConnected) return;
       if (e.key === 'Delete' || e.key === 'F1') {
@@ -125,6 +131,7 @@ export function PostInstallBootScreen() {
     continuePostInstallToWindows,
     disconnectUsbAndBootSsd,
     hardware.connections.keyboardConnected,
+    isSpectating,
     phase,
     transitionTo,
   ]);

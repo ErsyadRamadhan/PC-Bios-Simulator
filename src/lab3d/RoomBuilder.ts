@@ -1217,7 +1217,13 @@ export function buildLabRoom(
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneFactor,
+      blendEquationAlpha: THREE.AddEquation,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
     })
   );
   const beamPivot = new THREE.Group();
@@ -1269,7 +1275,7 @@ export function buildLabRoom(
     beamUniforms.uHasVideo.value = state.hasVideo ? 1.0 : 0.0;
     beamUniforms.uTime.value = state.timeSec;
     beamUniforms.uOpacity.value = state.hasVideo
-      ? Math.min(0.32, 0.21 * state.brightness * state.pulseIntensity)
+      ? Math.min(0.22, 0.14 * state.brightness * state.pulseIntensity)
       : 0.065 * state.brightness;
   };
 

@@ -9,7 +9,7 @@ import {
   getStandbyPalette,
 } from './projectorBeamSampler';
 import { buildLabRoom } from './RoomBuilder';
-import { parseYouTubeVideoId } from './youtubeUtils';
+import { buildYouTubeEmbedUrl, parseYouTubeVideoId } from './youtubeUtils';
 import {
   AISLE_X,
   LAB_COLLIDERS,
@@ -138,6 +138,18 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(parseYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
     expect(parseYouTubeVideoId('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
     expect(parseYouTubeVideoId('not-a-youtube-url')).toBeNull();
+
+    const embedDefault = buildYouTubeEmbedUrl('dQw4w9WgXcQ', true, 1);
+    expect(embedDefault).toContain('autoplay=1');
+    expect(embedDefault).toContain('mute=1');
+    expect(embedDefault).toContain('enablejsapi=1');
+    expect(embedDefault).toContain('playsinline=1');
+    expect(embedDefault).toContain('iv_load_policy=3');
+    expect(embedDefault).not.toContain('start=');
+
+    const embedSeek = buildYouTubeEmbedUrl('dQw4w9WgXcQ', false, 45);
+    expect(embedSeek).toContain('mute=0');
+    expect(embedSeek).toContain('start=45');
 
     expect(room.whiteboard.hasDefaultNotes).toBe(true);
     expect(room.whiteboard.strokeCount).toBe(0);

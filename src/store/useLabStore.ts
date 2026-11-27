@@ -62,6 +62,7 @@ export interface LabStoreState extends LabSettings {
   projectorPoweredOn: boolean;
   projectorYoutubeUrl: string;
   projectorVideoId: string | null;
+  projectorStartedAt: number | null;
   projectorMuted: boolean;
   projectorBrightness: number;
 }
@@ -84,6 +85,13 @@ export interface LabStoreActions {
   setProjectorModalOpen: (open: boolean) => void;
   setProjectorPoweredOn: (on: boolean) => void;
   setProjectorVideo: (url: string, videoId: string | null) => void;
+  applyRemoteProjectorState: (proj: {
+    poweredOn: boolean;
+    youtubeUrl: string;
+    videoId: string | null;
+    brightness: number;
+    startedAt?: number | null;
+  }) => void;
   setProjectorMuted: (muted: boolean) => void;
   setProjectorBrightness: (brightness: number) => void;
   finishTransitionToRoaming: () => void;
@@ -123,6 +131,7 @@ export const useLabStore = create<LabStore>()(
       projectorPoweredOn: true,
       projectorYoutubeUrl: '',
       projectorVideoId: null,
+      projectorStartedAt: null,
       projectorMuted: false,
       projectorBrightness: 0.95,
 
@@ -241,7 +250,20 @@ export const useLabStore = create<LabStore>()(
           projectorYoutubeUrl: url,
           projectorVideoId: videoId,
           projectorPoweredOn: videoId !== null ? true : s.projectorPoweredOn,
+          projectorStartedAt: videoId !== null ? Date.now() : null,
         })),
+
+      applyRemoteProjectorState: (proj) =>
+        set({
+          projectorPoweredOn: proj.poweredOn,
+          projectorYoutubeUrl: proj.youtubeUrl ?? '',
+          projectorVideoId: proj.videoId ?? null,
+          projectorBrightness:
+            typeof proj.brightness === 'number' && Number.isFinite(proj.brightness)
+              ? proj.brightness
+              : 0.95,
+          projectorStartedAt: proj.videoId ? (proj.startedAt ?? Date.now()) : null,
+        }),
 
       setProjectorMuted: (muted) => set({ projectorMuted: muted }),
 
@@ -312,6 +334,7 @@ export const useLabStore = create<LabStore>()(
           projectorPoweredOn: true,
           projectorYoutubeUrl: '',
           projectorVideoId: null,
+          projectorStartedAt: null,
           projectorMuted: false,
           projectorBrightness: 0.95,
         }),

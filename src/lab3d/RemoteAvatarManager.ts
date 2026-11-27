@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { getWorkstationSlot } from './labLayout';
+import type { WorkstationId } from '../store/workstationRegistry';
 import type {
   AnimationState,
   GlobalPlayerRecord,
@@ -62,6 +63,7 @@ interface AvatarEntry {
   targetYaw: number;
   currentYaw: number;
   animationState: AnimationState;
+  seatedPcId: WorkstationId | null;
   animPhase: number;
 }
 
@@ -200,209 +202,291 @@ function makeEulerTrack(
   return new THREE.QuaternionKeyframeTrack(`${boneName}.quaternion`, times, values);
 }
 
+type EulerTriple = [number, number, number];
+
+interface SeatedArmVariantSpec {
+  baseHipsY: number;
+  hipsZ: number;
+  upLegX: number;
+  legX: number;
+  fingerCurl: EulerTriple;
+  leftArm: EulerTriple[];
+  rightArm: EulerTriple[];
+  leftForeArm: EulerTriple[];
+  rightForeArm: EulerTriple[];
+  leftHand: EulerTriple[];
+  rightHand: EulerTriple[];
+}
+
+const SEATED_FINGER_TAP_DELTAS: Record<'Left' | 'Right', number[][]> = {
+  Left: [
+    [0, 0.08, 0.02, 0.0, 0.06, 0.02, 0],
+    [0, 0.02, 0.09, 0.03, 0.0, 0.07, 0],
+    [0, 0.0, 0.03, 0.08, 0.02, 0.05, 0],
+    [0, 0.04, 0.0, 0.03, 0.07, 0.01, 0],
+  ],
+  Right: [
+    [0, 0.02, 0.07, 0.01, 0.08, 0.03, 0],
+    [0, 0.07, 0.01, 0.09, 0.02, 0.0, 0],
+    [0, 0.03, 0.06, 0.02, 0.07, 0.04, 0],
+    [0, 0.0, 0.04, 0.06, 0.01, 0.05, 0],
+  ],
+};
+
+function getSeatedVariantSpec(targetHipsRestY: number, variant: AvatarVariant): SeatedArmVariantSpec {
+  if (variant === 'female') {
+    return {
+      baseHipsY: THREE.MathUtils.clamp(targetHipsRestY * 0.6123, 0.6, 0.66),
+      hipsZ: 0.045,
+      upLegX: -1.55,
+      legX: -1.36,
+      fingerCurl: [0.15, 0.34, 0.24],
+      leftArm: [
+        [1.048, -0.388, 0.228],
+        [1.049, -0.391, 0.239],
+        [1.054, -0.386, 0.229],
+        [1.047, -0.39, 0.234],
+        [1.049, -0.386, 0.222],
+        [1.045, -0.391, 0.233],
+        [1.048, -0.388, 0.228],
+      ],
+      rightArm: [
+        [1.048, 0.388, -0.228],
+        [1.028, 0.388, -0.209],
+        [1.074, 0.388, -0.258],
+        [1.024, 0.387, -0.202],
+        [1.074, 0.388, -0.256],
+        [1.033, 0.388, -0.214],
+        [1.048, 0.388, -0.228],
+      ],
+      leftForeArm: [
+        [-0.651, 0.36, 2.266],
+        [-0.651, 0.377, 2.231],
+        [-0.651, 0.347, 2.298],
+        [-0.65, 0.372, 2.24],
+        [-0.651, 0.346, 2.297],
+        [-0.648, 0.374, 2.231],
+        [-0.651, 0.36, 2.266],
+      ],
+      rightForeArm: [
+        [-0.651, -0.36, -2.266],
+        [-0.627, -0.339, -2.272],
+        [-0.677, -0.385, -2.257],
+        [-0.626, -0.338, -2.271],
+        [-0.679, -0.383, -2.262],
+        [-0.632, -0.343, -2.271],
+        [-0.651, -0.36, -2.266],
+      ],
+      leftHand: [
+        [0.081, 0.372, -0.45],
+        [0.091, 0.365, -0.431],
+        [0.087, 0.374, -0.477],
+        [0.085, 0.368, -0.434],
+        [0.081, 0.375, -0.472],
+        [0.09, 0.366, -0.429],
+        [0.081, 0.372, -0.45],
+      ],
+      rightHand: [
+        [0.081, -0.372, 0.45],
+        [0.076, -0.38, 0.444],
+        [0.1, -0.358, 0.463],
+        [0.071, -0.381, 0.439],
+        [0.1, -0.357, 0.467],
+        [0.074, -0.38, 0.444],
+        [0.081, -0.372, 0.45],
+      ],
+    };
+  }
+
+  return {
+    baseHipsY: THREE.MathUtils.clamp(targetHipsRestY * 0.5887, 0.56, 0.62),
+    hipsZ: 0.035,
+    upLegX: -1.5,
+    legX: -1.42,
+    fingerCurl: [0.16, 0.36, 0.25],
+    leftArm: [
+      [1.134, -0.366, 0.25],
+      [1.133, -0.368, 0.259],
+      [1.143, -0.363, 0.251],
+      [1.131, -0.368, 0.254],
+      [1.138, -0.364, 0.245],
+      [1.128, -0.369, 0.253],
+      [1.134, -0.366, 0.25],
+    ],
+    rightArm: [
+      [1.134, 0.366, -0.25],
+      [1.114, 0.368, -0.233],
+      [1.16, 0.363, -0.276],
+      [1.11, 0.368, -0.227],
+      [1.161, 0.362, -0.274],
+      [1.119, 0.368, -0.237],
+      [1.134, 0.366, -0.25],
+    ],
+    leftForeArm: [
+      [-0.826, 0.408, 2.419],
+      [-0.825, 0.428, 2.386],
+      [-0.827, 0.391, 2.448],
+      [-0.824, 0.422, 2.395],
+      [-0.826, 0.391, 2.448],
+      [-0.822, 0.426, 2.387],
+      [-0.826, 0.408, 2.419],
+    ],
+    rightForeArm: [
+      [-0.826, -0.408, -2.419],
+      [-0.799, -0.39, -2.425],
+      [-0.853, -0.429, -2.41],
+      [-0.799, -0.389, -2.424],
+      [-0.856, -0.427, -2.415],
+      [-0.805, -0.394, -2.423],
+      [-0.826, -0.408, -2.419],
+    ],
+    leftHand: [
+      [0.024, 0.346, -0.57],
+      [0.031, 0.338, -0.549],
+      [0.033, 0.349, -0.596],
+      [0.026, 0.341, -0.554],
+      [0.028, 0.35, -0.592],
+      [0.029, 0.338, -0.548],
+      [0.024, 0.346, -0.57],
+    ],
+    rightHand: [
+      [0.024, -0.346, 0.57],
+      [0.021, -0.356, 0.567],
+      [0.041, -0.331, 0.577],
+      [0.015, -0.357, 0.563],
+      [0.042, -0.33, 0.581],
+      [0.019, -0.356, 0.566],
+      [0.024, -0.346, 0.57],
+    ],
+  };
+}
+
 /**
- * Generates a smooth looping seated-typing AnimationClip compatible with Wolf3D /
- * ReadyPlayerMe skeletons so seated technicians sit naturally on the 0.488m lab stool.
+ * Generates a smooth looping seated-typing AnimationClip calibrated per Wolf3D /
+ * ReadyPlayerMe rig so technicians sit on the 0.488m lab stool with palms down
+ * and arched fingers touching and typing directly on the 0.757m keyboard keys.
  */
-export function createSeatedTypingClip(targetHipsRestY: number): THREE.AnimationClip {
+export function createSeatedTypingClip(
+  targetHipsRestY: number,
+  variant: AvatarVariant = 'male'
+): THREE.AnimationClip {
   const times = [0, 0.35, 0.7, 1.05, 1.4, 1.75, 2.0];
-  const baseHipsY = Math.min(0.56, targetHipsRestY * 0.56);
-  const breathOffsets = [0, 0.002, 0.004, 0.002, -0.002, -0.001, 0];
+  const spec = getSeatedVariantSpec(targetHipsRestY, variant);
+  const breathOffsets = [0, 0.0015, 0.003, 0.0015, -0.0015, -0.0005, 0];
+  const repeatPose = (pose: EulerTriple): EulerTriple[] => times.map(() => pose);
 
   const hipsValues = new Float32Array(times.length * 3);
   for (let i = 0; i < times.length; i += 1) {
     const offset = i * 3;
     hipsValues[offset] = 0;
-    hipsValues[offset + 1] = baseHipsY + breathOffsets[i];
-    hipsValues[offset + 2] = 0.02;
+    hipsValues[offset + 1] = spec.baseHipsY + breathOffsets[i];
+    hipsValues[offset + 2] = spec.hipsZ;
   }
 
   const tracks: THREE.KeyframeTrack[] = [
     new THREE.VectorKeyframeTrack('Hips.position', times, hipsValues),
-    // Upright seated pelvis & spine leaning slightly forward toward keyboard & monitor
-    makeEulerTrack('Hips', times, [
-      [-0.12, 0, 0],
-      [-0.12, 0, 0],
-      [-0.12, 0, 0],
-      [-0.12, 0, 0],
-      [-0.12, 0, 0],
-      [-0.12, 0, 0],
-      [-0.12, 0, 0],
-    ]),
+    // Upright seated pelvis & spine leaning gently toward keyboard & monitor
+    makeEulerTrack('Hips', times, repeatPose([-0.08, 0, 0])),
     makeEulerTrack('Spine', times, [
-      [0.14, 0, 0],
-      [0.145, 0.008, 0],
       [0.15, 0, 0],
-      [0.145, -0.008, 0],
-      [0.14, 0, 0],
-      [0.145, 0.006, 0],
-      [0.14, 0, 0],
+      [0.152, 0.004, 0],
+      [0.153, 0, 0],
+      [0.152, -0.004, 0],
+      [0.148, 0, 0],
+      [0.15, 0.003, 0],
+      [0.15, 0, 0],
     ]),
     makeEulerTrack('Spine1', times, [
-      [0.06, 0, 0],
-      [0.065, 0.006, 0],
-      [0.07, 0, 0],
-      [0.065, -0.006, 0],
-      [0.06, 0, 0],
-      [0.065, 0.004, 0],
-      [0.06, 0, 0],
+      [0.08, 0, 0],
+      [0.082, 0.003, 0],
+      [0.083, 0, 0],
+      [0.082, -0.003, 0],
+      [0.078, 0, 0],
+      [0.08, 0.002, 0],
+      [0.08, 0, 0],
     ]),
     makeEulerTrack('Spine2', times, [
-      [0.04, 0, 0],
-      [0.045, 0, 0],
-      [0.05, 0, 0],
-      [0.045, 0, 0],
-      [0.04, 0, 0],
-      [0.045, 0, 0],
-      [0.04, 0, 0],
+      [0.06, 0, 0],
+      [0.061, 0, 0],
+      [0.062, 0, 0],
+      [0.061, 0, 0],
+      [0.059, 0, 0],
+      [0.06, 0, 0],
+      [0.06, 0, 0],
     ]),
     makeEulerTrack('Neck', times, [
       [0.04, 0, 0],
-      [0.04, 0.02, 0],
-      [0.035, 0, 0],
-      [0.04, -0.02, 0],
-      [0.035, 0, 0],
       [0.04, 0.015, 0],
+      [0.038, 0, 0],
+      [0.04, -0.015, 0],
+      [0.038, 0, 0],
+      [0.04, 0.01, 0],
       [0.04, 0, 0],
     ]),
     makeEulerTrack('Head', times, [
-      [-0.08, 0, 0],
-      [-0.07, 0.025, 0],
-      [-0.085, 0, 0],
-      [-0.075, -0.025, 0],
-      [-0.08, 0, 0],
-      [-0.07, 0.015, 0],
-      [-0.08, 0, 0],
+      [-0.1, 0, 0],
+      [-0.095, 0.02, 0],
+      [-0.102, 0, 0],
+      [-0.098, -0.02, 0],
+      [-0.1, 0, 0],
+      [-0.095, 0.012, 0],
+      [-0.1, 0, 0],
     ]),
-    // Legs seated forward under desk with knees bent ~87 deg
-    makeEulerTrack('LeftUpLeg', times, [
-      [-1.5, 0.06, -3.06],
-      [-1.5, 0.06, -3.06],
-      [-1.5, 0.06, -3.06],
-      [-1.5, 0.06, -3.06],
-      [-1.5, 0.06, -3.06],
-      [-1.5, 0.06, -3.06],
-      [-1.5, 0.06, -3.06],
-    ]),
-    makeEulerTrack('RightUpLeg', times, [
-      [-1.5, -0.06, 3.06],
-      [-1.5, -0.06, 3.06],
-      [-1.5, -0.06, 3.06],
-      [-1.5, -0.06, 3.06],
-      [-1.5, -0.06, 3.06],
-      [-1.5, -0.06, 3.06],
-      [-1.5, -0.06, 3.06],
-    ]),
-    makeEulerTrack('LeftLeg', times, [
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-    ]),
-    makeEulerTrack('RightLeg', times, [
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-      [-1.52, 0, 0],
-    ]),
-    makeEulerTrack('LeftFoot', times, [
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-    ]),
-    makeEulerTrack('RightFoot', times, [
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-      [1.02, 0, 0],
-    ]),
-    // Shoulders, upper arms, forearms & hands positioned in subtle alternating typing motion
-    makeEulerTrack('LeftShoulder', times, [
-      [1.68, -0.04, -1.34],
-      [1.68, -0.04, -1.34],
-      [1.68, -0.04, -1.34],
-      [1.68, -0.04, -1.34],
-      [1.68, -0.04, -1.34],
-      [1.68, -0.04, -1.34],
-      [1.68, -0.04, -1.34],
-    ]),
-    makeEulerTrack('RightShoulder', times, [
-      [1.68, 0.04, 1.34],
-      [1.68, 0.04, 1.34],
-      [1.68, 0.04, 1.34],
-      [1.68, 0.04, 1.34],
-      [1.68, 0.04, 1.34],
-      [1.68, 0.04, 1.34],
-      [1.68, 0.04, 1.34],
-    ]),
-    makeEulerTrack('LeftArm', times, [
-      [-0.08, 0.02, 1.04],
-      [-0.04, 0.05, 1.07],
-      [-0.09, 0.0, 1.02],
-      [-0.05, 0.04, 1.06],
-      [-0.09, -0.01, 1.03],
-      [-0.04, 0.03, 1.06],
-      [-0.08, 0.02, 1.04],
-    ]),
-    makeEulerTrack('RightArm', times, [
-      [0.08, -0.02, -1.04],
-      [0.04, -0.04, -1.06],
-      [0.09, 0.01, -1.03],
-      [0.05, -0.05, -1.07],
-      [0.08, -0.01, -1.02],
-      [0.04, -0.04, -1.06],
-      [0.08, -0.02, -1.04],
-    ]),
-    makeEulerTrack('LeftForeArm', times, [
-      [-0.06, 0.06, 0.88],
-      [-0.04, 0.08, 0.94],
-      [-0.07, 0.04, 0.84],
-      [-0.05, 0.07, 0.92],
-      [-0.08, 0.05, 0.86],
-      [-0.04, 0.08, 0.93],
-      [-0.06, 0.06, 0.88],
-    ]),
-    makeEulerTrack('RightForeArm', times, [
-      [-0.06, -0.06, -0.88],
-      [-0.08, -0.04, -0.84],
-      [-0.04, -0.08, -0.94],
-      [-0.07, -0.05, -0.86],
-      [-0.05, -0.07, -0.92],
-      [-0.08, -0.04, -0.85],
-      [-0.06, -0.06, -0.88],
-    ]),
-    makeEulerTrack('LeftHand', times, [
-      [0.18, -0.22, 0.14],
-      [0.24, -0.18, 0.18],
-      [0.14, -0.25, 0.12],
-      [0.22, -0.19, 0.16],
-      [0.16, -0.24, 0.13],
-      [0.23, -0.2, 0.17],
-      [0.18, -0.22, 0.14],
-    ]),
-    makeEulerTrack('RightHand', times, [
-      [0.18, 0.22, -0.14],
-      [0.14, 0.25, -0.12],
-      [0.24, 0.18, -0.18],
-      [0.16, 0.24, -0.13],
-      [0.22, 0.19, -0.16],
-      [0.15, 0.24, -0.12],
-      [0.18, 0.22, -0.14],
-    ]),
+    // Legs seated comfortably under the 0.708m desk underside with feet resting forward
+    makeEulerTrack('LeftUpLeg', times, repeatPose([spec.upLegX, 0.08, -3.08])),
+    makeEulerTrack('RightUpLeg', times, repeatPose([spec.upLegX, -0.08, 3.08])),
+    makeEulerTrack('LeftLeg', times, repeatPose([spec.legX, 0, 0])),
+    makeEulerTrack('RightLeg', times, repeatPose([spec.legX, 0, 0])),
+    makeEulerTrack('LeftFoot', times, repeatPose([1.02, 0, 0])),
+    makeEulerTrack('RightFoot', times, repeatPose([1.02, 0, 0])),
+    // Natural relaxed shoulders + IK-verified upper arms, forearms, and palms-down wrists
+    makeEulerTrack('LeftShoulder', times, repeatPose([1.56, -0.04, -1.56])),
+    makeEulerTrack('RightShoulder', times, repeatPose([1.56, 0.04, 1.56])),
+    makeEulerTrack('LeftArm', times, spec.leftArm),
+    makeEulerTrack('RightArm', times, spec.rightArm),
+    makeEulerTrack('LeftForeArm', times, spec.leftForeArm),
+    makeEulerTrack('RightForeArm', times, spec.rightForeArm),
+    makeEulerTrack('LeftHand', times, spec.leftHand),
+    makeEulerTrack('RightHand', times, spec.rightHand),
   ];
+
+  // Arched fingers & thumbs tapping cleanly across the keyboard keycaps
+  const fingers = ['Index', 'Middle', 'Ring', 'Pinky'] as const;
+  const [c1, c2, c3] = spec.fingerCurl;
+  for (const side of ['Left', 'Right'] as const) {
+    const isLeft = side === 'Left';
+    fingers.forEach((finger, fIdx) => {
+      const spread = (fIdx - 1.2) * (isLeft ? -0.04 : 0.04);
+      const taps = SEATED_FINGER_TAP_DELTAS[side][fIdx];
+      tracks.push(
+        makeEulerTrack(
+          `${side}Hand${finger}1`,
+          times,
+          taps.map((tap) => [c1 + tap, 0, spread])
+        ),
+        makeEulerTrack(
+          `${side}Hand${finger}2`,
+          times,
+          taps.map((tap) => [c2 + tap, 0, 0])
+        ),
+        makeEulerTrack(`${side}Hand${finger}3`, times, repeatPose([c3, 0, 0]))
+      );
+    });
+
+    tracks.push(
+      makeEulerTrack(
+        `${side}HandThumb1`,
+        times,
+        times.map((_, frameIdx) => [
+          0.24 + (frameIdx === 3 || frameIdx === 4 ? 0.04 : 0),
+          isLeft ? 0.14 : -0.14,
+          isLeft ? 0.58 : -0.58,
+        ])
+      ),
+      makeEulerTrack(`${side}HandThumb2`, times, repeatPose([0.1, 0, 0])),
+      makeEulerTrack(`${side}HandThumb3`, times, repeatPose([0.08, 0, 0]))
+    );
+  }
 
   return new THREE.AnimationClip('seated_typing', 2.0, tracks);
 }
@@ -430,6 +514,7 @@ export class RemoteAvatarManager {
   private readonly avatars = new Map<string, AvatarEntry>();
   private readonly templates = new Map<AvatarVariant, PreparedAvatarTemplate>();
   private readonly loader = new GLTFLoader();
+  private lastHiddenSeatedPcId: WorkstationId | null = null;
   private disposed = false;
 
   // Lightweight fallback primitives (rendered briefly while GLB downloads or inside jsdom tests)
@@ -526,7 +611,7 @@ export class RemoteAvatarManager {
         walk: sanitizeRpmClip(extractFirstClip(walkGltf, `${variant}_walk`), restHipsY),
         sprint: sanitizeRpmClip(extractFirstClip(sprintGltf, `${variant}_sprint`), restHipsY),
         whiteboard: sanitizeRpmClip(extractFirstClip(wbGltf, `${variant}_whiteboard`), restHipsY),
-        seated: createSeatedTypingClip(restHipsY),
+        seated: createSeatedTypingClip(restHipsY, variant),
       },
     };
 
@@ -682,6 +767,7 @@ export class RemoteAvatarManager {
       targetYaw: 0,
       currentYaw: 0,
       animationState: 'idle',
+      seatedPcId: null,
       animPhase: 0,
     };
 
@@ -790,6 +876,10 @@ export class RemoteAvatarManager {
       entry.fallback?.torsoMat.color.set(color);
       this.drawNametag(entry, username, color, seatedPcId);
       entry.animationState = anim;
+      entry.seatedPcId = seatedPcId;
+      entry.root.visible = !(
+        this.lastHiddenSeatedPcId !== null && entry.seatedPcId === this.lastHiddenSeatedPcId
+      );
 
       if (seatedPcId) {
         const slot = getWorkstationSlot(seatedPcId);
@@ -806,7 +896,12 @@ export class RemoteAvatarManager {
     }
   }
 
-  public update(dtSec: number): void {
+  public update(
+    dtSec: number,
+    cameraPos?: THREE.Vector3,
+    hiddenSeatedPcId: WorkstationId | null = null
+  ): void {
+    this.lastHiddenSeatedPcId = hiddenSeatedPcId;
     const clampedDt = Math.min(dtSec, 0.1);
     const alpha = 1 - Math.exp(-14 * clampedDt);
 
@@ -815,6 +910,17 @@ export class RemoteAvatarManager {
       const yawDelta = normalizeAngleDelta(entry.currentYaw, entry.targetYaw);
       entry.currentYaw += yawDelta * alpha;
       entry.root.rotation.y = entry.currentYaw;
+
+      const hiddenForSeat =
+        hiddenSeatedPcId !== null && entry.seatedPcId === hiddenSeatedPcId;
+      const hiddenTooClose =
+        hiddenSeatedPcId !== null &&
+        cameraPos !== undefined &&
+        Math.hypot(
+          entry.root.position.x - cameraPos.x,
+          entry.root.position.z - cameraPos.z
+        ) < 0.75;
+      entry.root.visible = !(hiddenForSeat || hiddenTooClose);
 
       const isSeated = entry.animationState === 'seated';
 

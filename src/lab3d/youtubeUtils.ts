@@ -44,6 +44,32 @@ export function parseYouTubeVideoId(input: string): string | null {
   return id && RAW_YT_ID_REGEX.test(id) ? id : null;
 }
 
-export function buildYouTubeEmbedUrl(videoId: string, muted = false): string {
-  return `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1&mute=${muted ? 1 : 0}`;
+export function buildYouTubeEmbedUrl(
+  videoId: string,
+  muted = false,
+  startSeconds = 0
+): string {
+  const params = [
+    'autoplay=1',
+    `mute=${muted ? 1 : 0}`,
+    'rel=0',
+    'modestbranding=1',
+    'playsinline=1',
+    'iv_load_policy=3',
+    'enablejsapi=1',
+  ];
+
+  if (Number.isFinite(startSeconds) && Math.floor(startSeconds) >= 2) {
+    params.push(`start=${Math.floor(startSeconds)}`);
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    window.location?.origin &&
+    /^https?:\/\//i.test(window.location.origin)
+  ) {
+    params.push(`origin=${encodeURIComponent(window.location.origin)}`);
+  }
+
+  return `https://www.youtube.com/embed/${videoId}?${params.join('&')}`;
 }

@@ -49,6 +49,11 @@ class MultiplayerService {
   private lastStateBroadcastAt = 0;
   private lastBroadcastKey = '';
   private readonly workstationThrottleMap = new Map<WorkstationId, number>();
+  private lastAppliedProjectorUpdatedAt = 0;
+  private lastAppliedProjectorSig = '';
+  private latestProjectorState: SharedProjectorState | null = null;
+  private pendingProjectorBroadcast: SharedProjectorState | null = null;
+  private projectorPersistTimer: ReturnType<typeof setTimeout> | null = null;
 
   private latestPosition: PlayerPosition = { x: 0, y: 1.66, z: 5.9 };
   private latestRotation: PlayerRotation = { yaw: 0, pitch: -0.06 };
@@ -89,6 +94,10 @@ class MultiplayerService {
     if (this.snapshotDebounceTimer) {
       clearTimeout(this.snapshotDebounceTimer);
       this.snapshotDebounceTimer = null;
+    }
+    if (this.projectorPersistTimer) {
+      clearTimeout(this.projectorPersistTimer);
+      this.projectorPersistTimer = null;
     }
   }
 
@@ -170,6 +179,10 @@ class MultiplayerService {
     }
 
     await this.teardownChannelOnly();
+    this.lastAppliedProjectorUpdatedAt = 0;
+    this.lastAppliedProjectorSig = '';
+    this.latestProjectorState = null;
+    this.pendingProjectorBroadcast = null;
     store.resetSessionState();
     this.isDisconnecting = false;
   }
@@ -211,11 +224,47 @@ class MultiplayerService {
     }
   }
 
+  private buildProjectorSig(proj: SharedProjectorState): string {
+    return `${proj.poweredOn ? 1 : 0}|${proj.videoId ?? ''}|${proj.youtubeUrl ?? ''}|${Number(
+      proj.brightness ?? 0.95
+    ).toFixed(2)}|${proj.startedAt ?? ''}`;
+  }
+
+  private applyRemoteProjector(
+    proj: SharedProjectorState | undefined | null,
+    ignoreSelf = true
+  ): void {
+    if (!proj) return;
+    const myId = useMultiplayerStore.getState().playerId;
+    if (ignoreSelf && proj.updatedBy && proj.updatedBy === myId) return;
+
+    const incomingUpdatedAt =
+      typeof proj.updatedAt === 'number' && Number.isFinite(proj.updatedAt) ? proj.updatedAt : 0;
+    if (
+      ignoreSelf &&
+      this.lastAppliedProjectorUpdatedAt > 0 &&
+      incomingUpdatedAt < this.lastAppliedProjectorUpdatedAt
+    ) {
+      return;
+    }
+
+    const sig = this.buildProjectorSig(proj);
+    if (sig === this.lastAppliedProjectorSig) return;
+
+    this.lastAppliedProjectorSig = sig;
+    this.lastAppliedProjectorUpdatedAt = Math.max(
+      this.lastAppliedProjectorUpdatedAt,
+      incomingUpdatedAt
+    );
+    this.latestProjectorState = proj;
+    this.handlers.onRemoteProjector?.(proj);
+  }
+
   private applyWorldHydration(world: GlobalWorldStateRecord | undefined | null): void {
     if (!world) return;
     const myId = useMultiplayerStore.getState().playerId;
     if (world.projector) {
-      this.handlers.onRemoteProjector?.(world.projector);
+      this.applyRemoteProjector(world.projector, false);
     }
     if (world.whiteboard) {
       this.handlers.onRemoteWhiteboardSync?.(world.whiteboard);
@@ -258,6 +307,9 @@ class MultiplayerService {
     const res = this.filterRecentlyLeft(data as GlobalWorldSnapshotRpcResult);
     if (res.ok) {
       useMultiplayerStore.getState().applyWorldSnapshot(res);
+      if (res.world?.projector) {
+        this.applyRemoteProjector(res.world.projector, true);
+      }
     }
   }
 
@@ -335,6 +387,9 @@ class MultiplayerService {
 
       store.setLastHeartbeatAt(Date.now());
       store.applyWorldSnapshot(this.filterRecentlyLeft(res));
+      if (res.world?.projector) {
+        this.applyRemoteProjector(res.world.projector, true);
+      }
     } catch {
       this.scheduleReconnect();
     }
@@ -428,7 +483,7 @@ class MultiplayerService {
         if (!nextWorld) return;
         useMultiplayerStore.getState().setWorldState(nextWorld);
         if (nextWorld.projector) {
-          this.handlers.onRemoteProjector?.(nextWorld.projector);
+          this.applyRemoteProjector(nextWorld.projector, true);
         }
         if (nextWorld.whiteboard) {
           this.handlers.onRemoteWhiteboardSync?.(nextWorld.whiteboard);
@@ -456,6 +511,24 @@ class MultiplayerService {
       this.scheduleRefreshSnapshot();
       // Share our own current state so newcomers immediately sync stationary avatars
       this.sendCurrentPlayerStateImmediate();
+      // Immediately share active projector state over Realtime even if DB write is still flushing
+      const mpNow = useMultiplayerStore.getState();
+      if (
+        this.latestProjectorState &&
+        (this.latestProjectorState.videoId || !this.latestProjectorState.poweredOn) &&
+        mpNow.connectionState === 'connected'
+      ) {
+        void channel.send({
+          type: 'broadcast',
+          event: 'projector',
+          payload: {
+            eventId: makeEventId('proj-welcome'),
+            sender_id: mpNow.playerId,
+            sent_at: Date.now(),
+            payload: this.latestProjectorState,
+          } satisfies BroadcastEnvelope<SharedProjectorState>,
+        });
+      }
     });
 
     channel.on('broadcast', { event: 'player_state' }, ({ payload }) => {
@@ -485,7 +558,7 @@ class MultiplayerService {
       const env = payload as BroadcastEnvelope<SharedProjectorState> | undefined;
       if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
       if (!this.recordEventId(env.eventId)) return;
-      this.handlers.onRemoteProjector?.(env.payload);
+      this.applyRemoteProjector(env.payload, true);
     });
 
     channel.on('broadcast', { event: 'workstation_state' }, ({ payload }) => {
@@ -587,8 +660,23 @@ class MultiplayerService {
     }
 
     store.applyWorldSnapshot(this.filterRecentlyLeft(res));
-    this.applyWorldHydration(res.world);
+    const pendingProj = this.pendingProjectorBroadcast;
+    this.pendingProjectorBroadcast = null;
+    if (pendingProj) {
+      const worldWithoutProjector = res.world
+        ? {
+            ...res.world,
+            projector: undefined as unknown as SharedProjectorState,
+          }
+        : res.world;
+      this.applyWorldHydration(worldWithoutProjector);
+    } else {
+      this.applyWorldHydration(res.world);
+    }
     await this.connectGlobalChannel();
+    if (pendingProj) {
+      this.broadcastProjector(pendingProj);
+    }
     return res;
   }
 
@@ -655,11 +743,51 @@ class MultiplayerService {
     this.sendCurrentPlayerStateImmediate();
   }
 
-  public broadcastProjector(state: SharedProjectorState): void {
-    const channel = this.channel;
+  private async persistWorldStatePatch(
+    patchType:
+      | 'projector'
+      | 'whiteboard_clear'
+      | 'whiteboard_reset'
+      | 'whiteboard_stroke'
+      | 'workstation',
+    payload: unknown
+  ): Promise<void> {
     const client = getSupabaseClient();
     const store = useMultiplayerStore.getState();
-    if (!store.sessionToken) return;
+    if (!client || !store.sessionToken) return;
+    try {
+      await client.rpc('global_sync_world_state', {
+        p_player_id: store.playerId,
+        p_session_token: store.sessionToken,
+        p_patch_type: patchType,
+        p_payload: payload,
+      });
+    } catch {
+      // Non-fatal persistence failure; next sync or heartbeat will recover
+    }
+  }
+
+  public broadcastProjector(
+    state: SharedProjectorState,
+    options?: { debouncePersistMs?: number }
+  ): void {
+    const store = useMultiplayerStore.getState();
+    const stamped: SharedProjectorState = {
+      ...state,
+      updatedBy: store.playerId,
+      updatedAt: Date.now(),
+    };
+    this.latestProjectorState = stamped;
+    this.lastAppliedProjectorUpdatedAt = stamped.updatedAt ?? Date.now();
+    this.lastAppliedProjectorSig = this.buildProjectorSig(stamped);
+
+    if (!store.sessionToken) {
+      this.pendingProjectorBroadcast = stamped;
+      return;
+    }
+
+    const channel = this.channel;
+    const client = getSupabaseClient();
 
     if (channel && store.connectionState === 'connected') {
       void channel.send({
@@ -669,18 +797,29 @@ class MultiplayerService {
           eventId: makeEventId('proj'),
           sender_id: store.playerId,
           sent_at: Date.now(),
-          payload: state,
+          payload: stamped,
         } satisfies BroadcastEnvelope<SharedProjectorState>,
       });
     }
 
-    if (client) {
-      void client.rpc('global_sync_world_state', {
-        p_player_id: store.playerId,
-        p_session_token: store.sessionToken,
-        p_patch_type: 'projector',
-        p_payload: state,
-      });
+    if (!client) return;
+    const persistNow = () => {
+      void this.persistWorldStatePatch('projector', stamped);
+    };
+
+    if (this.projectorPersistTimer) {
+      clearTimeout(this.projectorPersistTimer);
+      this.projectorPersistTimer = null;
+    }
+
+    const debounceMs = options?.debouncePersistMs ?? 0;
+    if (debounceMs > 0) {
+      this.projectorPersistTimer = setTimeout(() => {
+        this.projectorPersistTimer = null;
+        persistNow();
+      }, debounceMs);
+    } else {
+      persistNow();
     }
   }
 
@@ -705,26 +844,11 @@ class MultiplayerService {
 
     if (!persist || !client) return;
     if (payload.action === 'clear') {
-      void client.rpc('global_sync_world_state', {
-        p_player_id: store.playerId,
-        p_session_token: store.sessionToken,
-        p_patch_type: 'whiteboard_clear',
-        p_payload: {},
-      });
+      void this.persistWorldStatePatch('whiteboard_clear', {});
     } else if (payload.action === 'reset') {
-      void client.rpc('global_sync_world_state', {
-        p_player_id: store.playerId,
-        p_session_token: store.sessionToken,
-        p_patch_type: 'whiteboard_reset',
-        p_payload: {},
-      });
+      void this.persistWorldStatePatch('whiteboard_reset', {});
     } else if (payload.action === 'stroke' && payload.stroke) {
-      void client.rpc('global_sync_world_state', {
-        p_player_id: store.playerId,
-        p_session_token: store.sessionToken,
-        p_patch_type: 'whiteboard_stroke',
-        p_payload: payload.stroke,
-      });
+      void this.persistWorldStatePatch('whiteboard_stroke', payload.stroke);
     }
   }
 
@@ -762,12 +886,7 @@ class MultiplayerService {
     }
 
     if (forcePersist && client) {
-      void client.rpc('global_sync_world_state', {
-        p_player_id: store.playerId,
-        p_session_token: store.sessionToken,
-        p_patch_type: 'workstation',
-        p_payload: fullPayload,
-      });
+      void this.persistWorldStatePatch('workstation', fullPayload);
     }
   }
 }

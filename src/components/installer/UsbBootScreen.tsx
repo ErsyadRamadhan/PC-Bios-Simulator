@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isDiskPhysicallyConnected } from '../../engine/hardware';
-import { useSimulationStore } from '../../store';
+import { useLabStore, useSimulationStore } from '../../store';
 import { Win10Spinner } from '../common/Win10Spinner';
 import { WindowsLogo } from '../common/WindowsLogo';
 
@@ -9,17 +9,19 @@ export function UsbBootScreen() {
   const hardware = useSimulationStore((s) => s.hardware);
   const bios = useSimulationStore((s) => s.bios);
   const simulationSpeed = useSimulationStore((s) => s.simulationSpeed);
+  const isSpectating = useLabStore((s) => s.isSpectating);
 
   const transitionTo = useSimulationStore((s) => s.transitionTo);
   const enterErrorRecovery = useSimulationStore((s) => s.enterErrorRecovery);
   const triggerHddActivity = useSimulationStore((s) => s.triggerHddActivity);
 
   const [phase, setPhase] = useState<'LOADING_FILES' | 'WIN_LOGO'>('LOADING_FILES');
-  const [percent, setPercent] = useState(0);
+  const [percent, setPercent] = useState(isSpectating ? 60 : 0);
 
   const usb = disks.find((d) => d.isRemovable);
 
   useEffect(() => {
+    if (isSpectating) return;
     if (
       !isDiskPhysicallyConnected(usb, hardware, bios) ||
       !bios.usbBootEnabled ||
@@ -48,13 +50,14 @@ export function UsbBootScreen() {
     bios,
     enterErrorRecovery,
     hardware,
+    isSpectating,
     simulationSpeed,
     triggerHddActivity,
     usb,
   ]);
 
   useEffect(() => {
-    if (percent < 100) return;
+    if (isSpectating || percent < 100) return;
     if (phase === 'LOADING_FILES') {
       const t = window.setTimeout(() => setPhase('WIN_LOGO'), simulationSpeed === 2 ? 250 : 500);
       return () => window.clearTimeout(t);
@@ -64,7 +67,7 @@ export function UsbBootScreen() {
       simulationSpeed === 2 ? 700 : 1400
     );
     return () => window.clearTimeout(t);
-  }, [percent, phase, simulationSpeed, transitionTo]);
+  }, [isSpectating, percent, phase, simulationSpeed, transitionTo]);
 
   if (phase === 'LOADING_FILES') {
     return (

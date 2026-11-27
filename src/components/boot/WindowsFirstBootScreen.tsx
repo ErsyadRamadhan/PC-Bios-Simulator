@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Win10Spinner } from '../common/Win10Spinner';
 import { WindowsLogo } from '../common/WindowsLogo';
-import { useSimulationStore } from '../../store';
+import { useLabStore, useSimulationStore } from '../../store';
 
 const FIRST_BOOT_MESSAGES = [
   { label: 'Getting devices ready', showPercent: true },
@@ -15,6 +15,7 @@ export function WindowsFirstBootScreen() {
   const simState = useSimulationStore((s) => s.state);
   const oobeCompleted = useSimulationStore((s) => s.oobe.completed);
   const simulationSpeed = useSimulationStore((s) => s.simulationSpeed);
+  const isSpectating = useLabStore((s) => s.isSpectating);
 
   const transitionTo = useSimulationStore((s) => s.transitionTo);
   const triggerHddActivity = useSimulationStore((s) => s.triggerHddActivity);
@@ -24,28 +25,28 @@ export function WindowsFirstBootScreen() {
 
   // Handle SHUTDOWN state cleanly
   useEffect(() => {
-    if (simState !== 'SHUTDOWN') return;
+    if (isSpectating || simState !== 'SHUTDOWN') return;
     const t = window.setTimeout(
       () => transitionTo('OFF'),
       simulationSpeed === 2 ? 900 : 1800
     );
     return () => window.clearTimeout(t);
-  }, [simState, simulationSpeed, transitionTo]);
+  }, [isSpectating, simState, simulationSpeed, transitionTo]);
 
   // Handle normal subsequent boot (WINDOWS_STARTUP -> WINDOWS_LOGIN)
   useEffect(() => {
-    if (simState !== 'WINDOWS_STARTUP') return;
+    if (isSpectating || simState !== 'WINDOWS_STARTUP') return;
     triggerHddActivity();
     const t = window.setTimeout(
       () => transitionTo('WINDOWS_LOGIN'),
       simulationSpeed === 2 ? 700 : 1400
     );
     return () => window.clearTimeout(t);
-  }, [simState, simulationSpeed, transitionTo, triggerHddActivity]);
+  }, [isSpectating, simState, simulationSpeed, transitionTo, triggerHddActivity]);
 
   // Handle WINDOWS_FIRST_BOOT stage progression
   useEffect(() => {
-    if (simState !== 'WINDOWS_FIRST_BOOT') return;
+    if (isSpectating || simState !== 'WINDOWS_FIRST_BOOT') return;
     setMsgIndex(0);
     setDevicePercent(0);
 
@@ -67,7 +68,7 @@ export function WindowsFirstBootScreen() {
     }, tick);
 
     return () => window.clearInterval(interval);
-  }, [oobeCompleted, simState, simulationSpeed, transitionTo, triggerHddActivity]);
+  }, [isSpectating, oobeCompleted, simState, simulationSpeed, transitionTo, triggerHddActivity]);
 
   if (simState === 'SHUTDOWN') {
     return (

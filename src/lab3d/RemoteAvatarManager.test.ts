@@ -90,18 +90,35 @@ describe('RemoteAvatarManager realistic human avatars', () => {
     expect(sumY / frameCount).toBeCloseTo(1.03, 4);
   });
 
-  it('builds a looping seated typing clip targeting lower and upper body bones', () => {
-    const clip = createSeatedTypingClip(1.02);
-    expect(clip.duration).toBeGreaterThan(0);
+  it('builds looping seated typing clips calibrated for male and female rigs including hand and finger tracks', () => {
+    const maleClip = createSeatedTypingClip(1.02);
+    const femaleClip = createSeatedTypingClip(1.037, 'female');
 
-    const trackNames = clip.tracks.map((t) => t.name);
-    expect(trackNames).toContain('Hips.position');
-    expect(trackNames).toContain('LeftUpLeg.quaternion');
-    expect(trackNames).toContain('RightUpLeg.quaternion');
-    expect(trackNames).toContain('LeftLeg.quaternion');
-    expect(trackNames).toContain('RightLeg.quaternion');
-    expect(trackNames).toContain('LeftArm.quaternion');
-    expect(trackNames).toContain('RightForeArm.quaternion');
+    for (const clip of [maleClip, femaleClip]) {
+      expect(clip.duration).toBe(2.0);
+      const trackNames = clip.tracks.map((t) => t.name);
+      expect(trackNames).toContain('Hips.position');
+      expect(trackNames).toContain('LeftUpLeg.quaternion');
+      expect(trackNames).toContain('RightUpLeg.quaternion');
+      expect(trackNames).toContain('LeftLeg.quaternion');
+      expect(trackNames).toContain('RightLeg.quaternion');
+      expect(trackNames).toContain('LeftArm.quaternion');
+      expect(trackNames).toContain('RightForeArm.quaternion');
+      expect(trackNames).toContain('LeftHand.quaternion');
+      expect(trackNames).toContain('RightHand.quaternion');
+      expect(trackNames).toContain('LeftHandIndex1.quaternion');
+      expect(trackNames).toContain('RightHandMiddle2.quaternion');
+      expect(trackNames).toContain('LeftHandThumb1.quaternion');
+      expect(trackNames).toContain('RightHandThumb1.quaternion');
+    }
+
+    const maleHips = maleClip.tracks.find((t) => t.name === 'Hips.position')!;
+    const femaleHips = femaleClip.tracks.find((t) => t.name === 'Hips.position')!;
+    expect(maleHips.values[1]).not.toBeCloseTo(femaleHips.values[1], 2);
+
+    const maleArm = maleClip.tracks.find((t) => t.name === 'LeftArm.quaternion')!;
+    const femaleArm = femaleClip.tracks.find((t) => t.name === 'LeftArm.quaternion')!;
+    expect(maleArm.values[0]).not.toBeCloseTo(femaleArm.values[0], 2);
   });
 
   it('spawns, seats on workstation stool, ignores self, and cleans up remote avatars', () => {
@@ -143,5 +160,55 @@ describe('RemoteAvatarManager realistic human avatars', () => {
 
     manager.dispose();
     expect(scene.getObjectByName('remote-player-avatars')).toBeUndefined();
+  });
+
+  it('hides seated occupant and near-camera peers when spectating a workstation and restores them on exit', () => {
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    const selfId = 'spectator-0';
+    const seatedId = 'operator-pc03';
+    const nearId = 'passerby-near';
+    const farId = 'peer-far';
+    const slot = getWorkstationSlot('PC-03');
+    const camPos = new THREE.Vector3(
+      slot.operatorCamPos.x,
+      slot.operatorCamPos.y,
+      slot.operatorCamPos.z
+    );
+
+    manager.syncState(
+      selfId,
+      [
+        makePlayer(seatedId, 'Operator', { seated_pc_id: 'PC-03', animation_state: 'seated' }),
+        makePlayer(nearId, 'NearbyPeer', {
+          pos_x: slot.operatorCamPos.x + 0.15,
+          pos_z: slot.operatorCamPos.z + 0.15,
+          animation_state: 'walk',
+        }),
+        makePlayer(farId, 'FarPeer', { pos_x: 2.96, pos_z: 4.5, animation_state: 'idle' }),
+      ],
+      {}
+    );
+
+    const group = scene.getObjectByName('remote-player-avatars') as THREE.Group;
+    const seatedObj = group.getObjectByName(`remote-avatar-${seatedId}`) as THREE.Group;
+    const nearObj = group.getObjectByName(`remote-avatar-${nearId}`) as THREE.Group;
+    const farObj = group.getObjectByName(`remote-avatar-${farId}`) as THREE.Group;
+
+    // While spectating PC-03, seated operator and passerby inside 0.75m radius are hidden
+    for (let i = 0; i < 10; i += 1) {
+      manager.update(0.05, camPos, 'PC-03');
+    }
+    expect(seatedObj.visible).toBe(false);
+    expect(nearObj.visible).toBe(false);
+    expect(farObj.visible).toBe(true);
+
+    // Exiting Spectate Mode restores visibility for everyone
+    manager.update(0.05, camPos, null);
+    expect(seatedObj.visible).toBe(true);
+    expect(nearObj.visible).toBe(true);
+    expect(farObj.visible).toBe(true);
+
+    manager.dispose();
   });
 });

@@ -123,4 +123,115 @@ describe('Global Multiplayer Client & Store', () => {
     expect(state.players).toHaveLength(0);
     expect(state.remoteStates[p1]).toBeUndefined();
   });
+
+  it('queues projector state while connecting and ignores self-echo or stale timestamps', () => {
+    const selfId = useMultiplayerStore.getState().playerId;
+    const peerId = '66666666-6666-4666-8666-666666666666';
+    const received: string[] = [];
+
+    multiplayerService.setHandlers({
+      onRemoteProjector: (proj) => {
+        received.push(`${proj.videoId ?? 'none'}@${proj.startedAt ?? 0}`);
+      },
+    });
+
+    // Calling broadcastProjector before sessionToken queues state cleanly
+    multiplayerService.broadcastProjector({
+      poweredOn: true,
+      youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      videoId: 'dQw4w9WgXcQ',
+      muted: false,
+      brightness: 0.95,
+      startedAt: 1700000000000,
+    });
+
+    // Hydrate from world snapshot as if arriving from another peer
+    const svc = multiplayerService as unknown as {
+      applyRemoteProjector: (
+        proj: {
+          poweredOn: boolean;
+          youtubeUrl: string;
+          videoId: string | null;
+          muted: boolean;
+          brightness: number;
+          startedAt?: number | null;
+          updatedAt?: number;
+          updatedBy?: string;
+        },
+        ignoreSelf?: boolean
+      ) => void;
+    };
+
+    svc.applyRemoteProjector(
+      {
+        poweredOn: true,
+        youtubeUrl: 'https://youtu.be/jNQXAC9IVRw',
+        videoId: 'jNQXAC9IVRw',
+        muted: false,
+        brightness: 0.9,
+        startedAt: 1700000050000,
+        updatedAt: Date.now() + 1000,
+        updatedBy: peerId,
+      },
+      true
+    );
+    expect(received).toEqual(['jNQXAC9IVRw@1700000050000']);
+
+    // Stale packet and un-timestamped legacy DB snapshots cannot clobber newer synced state
+    svc.applyRemoteProjector(
+      {
+        poweredOn: true,
+        youtubeUrl: 'https://youtu.be/oldoldold11',
+        videoId: 'oldoldold11',
+        muted: false,
+        brightness: 0.9,
+        startedAt: 1600000000000,
+        updatedAt: Date.now() - 5000,
+        updatedBy: peerId,
+      },
+      true
+    );
+    svc.applyRemoteProjector(
+      {
+        poweredOn: true,
+        youtubeUrl: '',
+        videoId: null,
+        muted: false,
+        brightness: 0.95,
+      },
+      true
+    );
+    expect(received).toHaveLength(1);
+
+    // Self-echo packet is ignored when ignoreSelf=true, but allowed on initial reload hydration (ignoreSelf=false)
+    svc.applyRemoteProjector(
+      {
+        poweredOn: true,
+        youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        videoId: 'dQw4w9WgXcQ',
+        muted: false,
+        brightness: 0.95,
+        startedAt: 1700000090000,
+        updatedAt: Date.now() + 2000,
+        updatedBy: selfId,
+      },
+      true
+    );
+    expect(received).toHaveLength(1);
+
+    svc.applyRemoteProjector(
+      {
+        poweredOn: true,
+        youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        videoId: 'dQw4w9WgXcQ',
+        muted: false,
+        brightness: 0.95,
+        startedAt: 1700000090000,
+        updatedAt: Date.now() + 2000,
+        updatedBy: selfId,
+      },
+      false
+    );
+    expect(received).toEqual(['jNQXAC9IVRw@1700000050000', 'dQw4w9WgXcQ@1700000090000']);
+  });
 });

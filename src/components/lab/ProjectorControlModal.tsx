@@ -1,8 +1,29 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Power, Projector, Sun, Volume2, VolumeX, X, Youtube } from 'lucide-react';
 import { parseYouTubeVideoId } from '../../lab3d/youtubeUtils';
+import { multiplayerService } from '../../multiplayer/multiplayerService';
+import type { SharedProjectorState } from '../../multiplayer/types';
 import { useLabStore } from '../../store';
 import { Button, Kbd, SliderField, StatusBadge } from '../ui';
+
+function syncProjectorToWorld(
+  overrides: Partial<SharedProjectorState> = {},
+  debouncePersistMs = 0
+): void {
+  const s = useLabStore.getState();
+  multiplayerService.broadcastProjector(
+    {
+      poweredOn: s.projectorPoweredOn,
+      youtubeUrl: s.projectorYoutubeUrl,
+      videoId: s.projectorVideoId,
+      muted: s.projectorMuted,
+      brightness: s.projectorBrightness,
+      startedAt: s.projectorStartedAt,
+      ...overrides,
+    },
+    { debouncePersistMs }
+  );
+}
 
 export function ProjectorControlModal() {
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
@@ -43,7 +64,14 @@ export function ProjectorControlModal() {
       return;
     }
     setErrorMsg('');
+    const now = Date.now();
     setProjectorVideo(trimmed, id);
+    syncProjectorToWorld({
+      youtubeUrl: trimmed,
+      videoId: id,
+      poweredOn: true,
+      startedAt: now,
+    });
     setProjectorModalOpen(false);
   };
 
@@ -92,7 +120,11 @@ export function ProjectorControlModal() {
             <Button
               variant={projectorPoweredOn ? 'destructive' : 'success'}
               size="sm"
-              onClick={() => setProjectorPoweredOn(!projectorPoweredOn)}
+              onClick={() => {
+                const nextOn = !projectorPoweredOn;
+                setProjectorPoweredOn(nextOn);
+                syncProjectorToWorld({ poweredOn: nextOn });
+              }}
               data-testid="projector-power-btn"
             >
               <Power className="w-3.5 h-3.5" aria-hidden="true" />
@@ -142,6 +174,11 @@ export function ProjectorControlModal() {
                   onClick={() => {
                     setProjectorVideo('', null);
                     setUrlInput('');
+                    syncProjectorToWorld({
+                      youtubeUrl: '',
+                      videoId: null,
+                      startedAt: null,
+                    });
                   }}
                   data-testid="projector-stop-btn"
                 >
@@ -160,7 +197,10 @@ export function ProjectorControlModal() {
               max={1}
               step={0.05}
               value={projectorBrightness}
-              onChange={setProjectorBrightness}
+              onChange={(val) => {
+                setProjectorBrightness(val);
+                syncProjectorToWorld({ brightness: val }, 250);
+              }}
               rightSlot={<Sun className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />}
             />
 

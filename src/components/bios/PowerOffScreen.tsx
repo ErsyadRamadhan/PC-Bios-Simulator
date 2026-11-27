@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Power } from 'lucide-react';
-import { useSimulationStore } from '../../store';
+import { useLabStore, useSimulationStore } from '../../store';
 
 export interface PowerOffScreenProps {
   diegetic?: boolean;
@@ -12,9 +12,10 @@ export function PowerOffScreen({ diegetic = false }: PowerOffScreenProps) {
   const powerOn = useSimulationStore((s) => s.powerOn);
   const transitionTo = useSimulationStore((s) => s.transitionTo);
   const simulationSpeed = useSimulationStore((s) => s.simulationSpeed);
+  const isSpectating = useLabStore((s) => s.isSpectating);
 
   useEffect(() => {
-    if (simState !== 'POWERING_ON') return;
+    if (isSpectating || simState !== 'POWERING_ON') return;
     const timer = window.setTimeout(
       () => {
         transitionTo('BIOS_POST');
@@ -22,7 +23,7 @@ export function PowerOffScreen({ diegetic = false }: PowerOffScreenProps) {
       simulationSpeed === 2 ? 500 : 1000
     );
     return () => window.clearTimeout(timer);
-  }, [simState, simulationSpeed, transitionTo]);
+  }, [isSpectating, simState, simulationSpeed, transitionTo]);
 
   if (simState === 'POWERING_ON') {
     return (

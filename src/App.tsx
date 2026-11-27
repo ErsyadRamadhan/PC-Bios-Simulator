@@ -17,6 +17,7 @@ import {
   getWorkstationStore,
   tickBackgroundWorkstations,
   useLabStore,
+  type WorkstationId,
 } from './store';
 import { getBiosScreenSnapshot, setBiosScreenSnapshot } from './store/biosScreenSync';
 import { getDesktopScreenSnapshot, setDesktopScreenSnapshot } from './store/desktopScreenSync';
@@ -34,13 +35,6 @@ export function App() {
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const audioMuted = useLabStore((s) => s.audioMuted);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
-  const projectorPoweredOn = useLabStore((s) => s.projectorPoweredOn);
-  const projectorYoutubeUrl = useLabStore((s) => s.projectorYoutubeUrl);
-  const projectorVideoId = useLabStore((s) => s.projectorVideoId);
-  const projectorMuted = useLabStore((s) => s.projectorMuted);
-  const projectorBrightness = useLabStore((s) => s.projectorBrightness);
-
-  const isApplyingRemoteProjectorRef = useRef(false);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
   const pauseLab = useLabStore((s) => s.pauseLab);
@@ -70,10 +64,21 @@ export function App() {
     };
   }, []);
 
-  // Central autonomous tick for non-focused workstations (POST, Windows install progress, restarts)
+  // Central autonomous tick for non-focused workstations (skipping PCs currently operated remotely)
   useEffect(() => {
     const id = window.setInterval(() => {
-      tickBackgroundWorkstations(useLabStore.getState().focusedWorkstationId);
+      const mp = useMultiplayerStore.getState();
+      const remoteOccupied = new Set<WorkstationId>();
+      for (const p of mp.players) {
+        if (
+          p.player_id !== mp.playerId &&
+          p.connection_status === 'online' &&
+          p.seated_pc_id
+        ) {
+          remoteOccupied.add(p.seated_pc_id);
+        }
+      }
+      tickBackgroundWorkstations(useLabStore.getState().focusedWorkstationId, remoteOccupied);
     }, 400);
     return () => window.clearInterval(id);
   }, []);
@@ -105,17 +110,7 @@ export function App() {
   useEffect(() => {
     multiplayerService.setHandlers({
       onRemoteProjector: (proj) => {
-        isApplyingRemoteProjectorRef.current = true;
-        useLabStore.setState({
-          projectorPoweredOn: proj.poweredOn,
-          projectorYoutubeUrl: proj.youtubeUrl,
-          projectorVideoId: proj.videoId,
-          projectorMuted: proj.muted,
-          projectorBrightness: proj.brightness,
-        });
-        queueMicrotask(() => {
-          isApplyingRemoteProjectorRef.current = false;
-        });
+        useLabStore.getState().applyRemoteProjectorState(proj);
       },
       onRemoteWhiteboardBroadcast: (payload) => {
         engineRef.current?.applyRemoteWhiteboardAction(payload);
@@ -189,26 +184,6 @@ export function App() {
       cancelled = true;
     };
   }, [focusedWorkstationId, interactionMode, isSpectating]);
-
-  // Synchronize projector state across the global world when changed locally
-  useEffect(() => {
-    if (isApplyingRemoteProjectorRef.current) return;
-    const mp = useMultiplayerStore.getState();
-    if (!mp.sessionToken) return;
-    multiplayerService.broadcastProjector({
-      poweredOn: projectorPoweredOn,
-      youtubeUrl: projectorYoutubeUrl,
-      videoId: projectorVideoId,
-      muted: projectorMuted,
-      brightness: projectorBrightness,
-    });
-  }, [
-    projectorBrightness,
-    projectorMuted,
-    projectorPoweredOn,
-    projectorVideoId,
-    projectorYoutubeUrl,
-  ]);
 
   // Synchronize active workstation state with other connected players (skip in Spectate)
   useEffect(() => {

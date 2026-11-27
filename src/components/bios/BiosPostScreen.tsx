@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCpuSpec, isDiskPhysicallyConnected } from '../../engine/hardware';
-import { useSimulationStore } from '../../store';
+import { useLabStore, useSimulationStore } from '../../store';
 import { AmericanMegatrendsLogo } from './AmericanMegatrendsLogo';
 
 export function BiosPostScreen() {
@@ -9,6 +9,7 @@ export function BiosPostScreen() {
   const disks = useSimulationStore((s) => s.disks);
   const simulationSpeed = useSimulationStore((s) => s.simulationSpeed);
   const biosPasswordUnlocked = useSimulationStore((s) => s.biosPasswordUnlocked);
+  const isSpectating = useLabStore((s) => s.isSpectating);
 
   const transitionTo = useSimulationStore((s) => s.transitionTo);
   const bootUsingPriorityOrder = useSimulationStore((s) => s.bootUsingPriorityOrder);
@@ -18,8 +19,8 @@ export function BiosPostScreen() {
   const cpu = getCpuSpec(hardware.cpuId);
   const targetRamMb = hardware.ramGb * 1024;
 
-  const [ramTestedMb, setRamTestedMb] = useState(0);
-  const [step, setStep] = useState(0);
+  const [ramTestedMb, setRamTestedMb] = useState(isSpectating ? targetRamMb : 0);
+  const [step, setStep] = useState(isSpectating ? 4 : 0);
   const [pendingAction, setPendingAction] = useState<'NONE' | 'SETUP' | 'BOOT_MENU' | 'CONTINUE'>(
     'NONE'
   );
@@ -56,6 +57,12 @@ export function BiosPostScreen() {
 
   // Step through realistic POST & Hardware Detection sequence once per POST mount
   useEffect(() => {
+    if (isSpectating) {
+      setRamTestedMb(targetRamMb);
+      setStep(4);
+      return;
+    }
+
     const unit = simulationSpeed === 2 ? 160 : 320;
     const timers: number[] = [];
 
@@ -94,10 +101,10 @@ export function BiosPostScreen() {
     };
     // Run once per POST mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isSpectating]);
 
   useEffect(() => {
-    if (bootPassPrompt) return;
+    if (isSpectating || bootPassPrompt) return;
 
     const handleKeyAction = (key: string) => {
       if (key === 'Delete' || key === 'DEL' || key === 'F1') {
@@ -142,7 +149,7 @@ export function BiosPostScreen() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('sim-bios-key', onVirtualKey);
     };
-  }, [bootPassPrompt, executeFinalPostAction, hardware.connections.keyboardConnected, step, transitionTo]);
+  }, [bootPassPrompt, executeFinalPostAction, hardware.connections.keyboardConnected, isSpectating, step, transitionTo]);
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();

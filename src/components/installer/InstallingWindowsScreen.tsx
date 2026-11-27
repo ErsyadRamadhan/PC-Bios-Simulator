@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import { useSimulationStore } from '../../store';
+import { useLabStore, useSimulationStore } from '../../store';
 import { SetupWindowFrame } from './SetupWindowFrame';
 
 export function InstallingWindowsScreen() {
   const simState = useSimulationStore((s) => s.state);
   const installer = useSimulationStore((s) => s.installer);
   const simulationSpeed = useSimulationStore((s) => s.simulationSpeed);
+  const isSpectating = useLabStore((s) => s.isSpectating);
 
   const setInstallStages = useSimulationStore((s) => s.setInstallStages);
   const completeWindowsFileInstallation = useSimulationStore(
@@ -20,7 +21,7 @@ export function InstallingWindowsScreen() {
 
   // Drive progressive 5-stage Windows installation cleanly
   useEffect(() => {
-    if (simState !== 'INSTALLATION') return;
+    if (isSpectating || simState !== 'INSTALLATION') return;
 
     const tickMs = simulationSpeed === 2 ? 120 : 240;
     const timer = window.setInterval(() => {
@@ -50,24 +51,24 @@ export function InstallingWindowsScreen() {
     }, tickMs);
 
     return () => window.clearInterval(timer);
-  }, [completeWindowsFileInstallation, setInstallStages, simState, simulationSpeed]);
+  }, [completeWindowsFileInstallation, isSpectating, setInstallStages, simState, simulationSpeed]);
 
   // Countdown during INSTALL_RESTART
   useEffect(() => {
-    if (simState !== 'INSTALL_RESTART') return;
+    if (isSpectating || simState !== 'INSTALL_RESTART') return;
     setRestartCountdown(10);
     const interval = window.setInterval(() => {
       setRestartCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
     }, simulationSpeed === 2 ? 500 : 1000);
 
     return () => window.clearInterval(interval);
-  }, [simState, simulationSpeed]);
+  }, [isSpectating, simState, simulationSpeed]);
 
   useEffect(() => {
-    if (simState === 'INSTALL_RESTART' && restartCountdown === 0) {
+    if (!isSpectating && simState === 'INSTALL_RESTART' && restartCountdown === 0) {
       restartAfterInstallation();
     }
-  }, [restartAfterInstallation, restartCountdown, simState]);
+  }, [isSpectating, restartAfterInstallation, restartCountdown, simState]);
 
   const totalPercent = Math.round(
     installer.stages.reduce((acc, s) => acc + s.progress, 0) / installer.stages.length

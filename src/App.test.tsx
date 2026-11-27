@@ -391,12 +391,34 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
 
     expect(useLabStore.getState().projectorVideoId).toBe('dQw4w9WgXcQ');
     expect(useLabStore.getState().projectorPoweredOn).toBe(true);
+    expect(useLabStore.getState().projectorStartedAt).toEqual(expect.any(Number));
     const iframe = screen.getByTestId('projector-youtube-iframe');
     expect(iframe.getAttribute('src')).toContain('https://www.youtube.com/embed/dQw4w9WgXcQ');
+    expect(iframe.getAttribute('src')).toContain('autoplay=1');
+    expect(iframe.getAttribute('src')).toContain('enablejsapi=1');
 
+    // Toggling mute uses postMessage and must NOT remount/reload the iframe DOM node
     act(() => {
       useLabStore.getState().setProjectorModalOpen(true);
     });
+    await user.click(screen.getByTestId('projector-mute-btn'));
+    expect(useLabStore.getState().projectorMuted).toBe(true);
+    expect(screen.getByTestId('projector-youtube-iframe')).toBe(iframe);
+
+    // Remote projector hydration updates video & startedAt without overwriting local mute preference
+    act(() => {
+      useLabStore.getState().applyRemoteProjectorState({
+        poweredOn: true,
+        youtubeUrl: 'https://youtu.be/jNQXAC9IVRw',
+        videoId: 'jNQXAC9IVRw',
+        brightness: 0.9,
+        startedAt: Date.now() - 30000,
+      });
+    });
+    expect(useLabStore.getState().projectorVideoId).toBe('jNQXAC9IVRw');
+    expect(useLabStore.getState().projectorMuted).toBe(true);
+    expect(screen.getByTestId('projector-youtube-iframe').getAttribute('src')).toContain('start=');
+
     await user.click(screen.getByTestId('projector-power-btn'));
     expect(useLabStore.getState().projectorPoweredOn).toBe(false);
     expect(screen.queryByTestId('projector-youtube-iframe')).not.toBeInTheDocument();
@@ -574,5 +596,31 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('partition-question-status')).toHaveTextContent('COMPLETED');
     expect(screen.getByTestId('partition-question-completed')).toBeInTheDocument();
     expect(screen.getByTestId('partition-count-check')).toHaveTextContent('3 / 3');
+  });
+
+  it('keeps POST hardware details steady in Spectate Mode without local POST timers mutating state', () => {
+    vi.useFakeTimers();
+    try {
+      const pc2 = getWorkstationStore('PC-02').getState;
+      pc2().powerOn();
+      pc2().transitionTo('BIOS_POST');
+
+      useLabStore.getState().spectateWorkstation('PC-02');
+      useLabStore.getState().finishTransitionToWorkstation();
+
+      render(<App />);
+      expect(screen.getByTestId('spectate-mode-badge')).toBeInTheDocument();
+      const postScreen = screen.getByTestId('bios-post-screen');
+      expect(postScreen).toHaveTextContent('Detected Devices...');
+      expect(postScreen).toHaveTextContent('Total Memory: 16384MB');
+
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+
+      expect(pc2().state).toBe('BIOS_POST');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

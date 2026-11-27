@@ -53,6 +53,9 @@ export interface SharedProjectorState {
   videoId: string | null;
   muted: boolean;
   brightness: number;
+  startedAt?: number | null;
+  updatedAt?: number;
+  updatedBy?: string;
 }
 
 export interface WhiteboardStrokePayload {

@@ -1061,9 +1061,12 @@ export function resetAllWorkstationsFactory(): void {
   }
 }
 
-export function tickBackgroundWorkstations(activePcId: WorkstationId | null): void {
+export function tickBackgroundWorkstations(
+  activePcId: WorkstationId | null,
+  remoteOccupiedPcIds?: ReadonlySet<WorkstationId>
+): void {
   for (const pcId of WORKSTATION_IDS) {
-    if (pcId === activePcId) {
+    if (pcId === activePcId || remoteOccupiedPcIds?.has(pcId)) {
       backgroundTicks.delete(pcId);
       continue;
     }

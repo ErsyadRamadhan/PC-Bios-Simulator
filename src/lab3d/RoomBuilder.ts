@@ -668,6 +668,14 @@ export function buildLabRoom(
   const corrSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.55, 0.38, 0.03)), corridorSignMat);
   corrSign.position.set(doorX, 1.85, doorZ + corrD - 0.02);
 
+  const labExitPortalHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.35, 2.2, 0.45)),
+    sharedHitboxMat
+  );
+  labExitPortalHitbox.name = 'LabExitPortalHitbox';
+  labExitPortalHitbox.position.set(doorX, 1.1, doorZ + corrD - 0.12);
+  registerInteractable(labExitPortalHitbox, 'LAB_EXIT_PORTAL');
+
   const corrCeilingPanel = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(0.95, 0.02, 0.35)),
     trackMat(
@@ -691,6 +699,7 @@ export function buildLabRoom(
     corrLeftWall,
     corrRightWall,
     corrSign,
+    labExitPortalHitbox,
     corrCeilingPanel,
     exteriorHallLight
   );

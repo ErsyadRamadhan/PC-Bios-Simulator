@@ -179,6 +179,7 @@ export interface WorkstationRig {
 }
 
 export interface WorkstationFieldHandle {
+  group: THREE.Group;
   rigs: Map<WorkstationId, WorkstationRig>;
   interactableMeshes: THREE.Object3D[];
   syncFromStore: (
@@ -806,6 +807,7 @@ export function buildAllWorkstations(
   };
 
   return {
+    group: fieldGroup,
     rigs,
     interactableMeshes,
     syncFromStore,

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { getWorkstationSlot } from './labLayout';
+import { getWorkstationSlot, PLAYER_EYE_HEIGHT } from './labLayout';
 import type { WorkstationId } from '../store/workstationRegistry';
 import type {
   AnimationState,
@@ -863,10 +863,14 @@ export class RemoteAvatarManager {
       if (!entry) {
         entry = this.createAvatar(uid, color);
         const startX = live?.position.x ?? record?.pos_x ?? 0;
+        const startFloorY = Math.max(
+          0,
+          (live?.position.y ?? record?.pos_y ?? PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT
+        );
         const startZ = live?.position.z ?? record?.pos_z ?? 5.9;
         const startYaw = live?.rotation.yaw ?? record?.rot_yaw ?? 0;
-        entry.root.position.set(startX, 0, startZ);
-        entry.targetPos.set(startX, 0, startZ);
+        entry.root.position.set(startX, startFloorY, startZ);
+        entry.targetPos.set(startX, startFloorY, startZ);
         entry.currentYaw = startYaw;
         entry.targetYaw = startYaw;
         this.avatars.set(uid, entry);
@@ -887,10 +891,12 @@ export class RemoteAvatarManager {
         entry.targetPos.set(slot.x - 0.12, 0, slot.z + 0.56);
         entry.targetYaw = 0;
       } else if (live) {
-        entry.targetPos.set(live.position.x, 0, live.position.z);
+        const liveFloorY = Math.max(0, live.position.y - PLAYER_EYE_HEIGHT);
+        entry.targetPos.set(live.position.x, liveFloorY, live.position.z);
         entry.targetYaw = live.rotation.yaw;
       } else if (record) {
-        entry.targetPos.set(record.pos_x, 0, record.pos_z);
+        const recFloorY = Math.max(0, (record.pos_y ?? PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT);
+        entry.targetPos.set(record.pos_x, recFloorY, record.pos_z);
         entry.targetYaw = record.rot_yaw;
       }
     }

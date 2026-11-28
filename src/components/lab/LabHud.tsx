@@ -216,6 +216,9 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
+  const activeLocation = useLabStore((s) => s.activeLocation);
+  const nearExitPortal = useLabStore((s) => s.nearExitPortal);
+  const betuahFloor = useLabStore((s) => s.betuahFloor);
 
   const mouseSensitivity = useLabStore((s) => s.mouseSensitivity);
   const moveSpeed = useLabStore((s) => s.moveSpeed);
@@ -238,6 +241,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const setAcSwingOn = useLabStore((s) => s.setAcSwingOn);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
+  const teleportToLocation = useLabStore((s) => s.teleportToLocation);
   const updateSettings = useLabStore((s) => s.updateSettings);
 
   const [nameDraft, setNameDraft] = useState(mpUsername);
@@ -333,18 +337,35 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
             {/* Top-Left UNIKOM Telemetry Module */}
             <div className="relative pointer-events-auto">
               <div className="inline-flex items-stretch rounded-[3px] bg-white/95 border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden h-9">
-                <div className="inline-flex items-center gap-2 bg-[#0046A8] px-3 text-white">
+                <div
+                  className={`inline-flex items-center gap-2 px-3 text-white ${
+                    activeLocation === 'BETUAH' ? 'bg-[#991B1B]' : 'bg-[#0046A8]'
+                  }`}
+                >
                   <UnikomLabEmblem className="w-5 h-5 shrink-0" />
-                  <span className="app-display text-[13px] font-bold tracking-wider">
-                    LAB-UNIKOM
+                  <span
+                    className="app-display text-[13px] font-bold tracking-wider"
+                    data-testid="hud-location-title"
+                  >
+                    {activeLocation === 'BETUAH' ? 'BETUAH' : 'LAB-UNIKOM'}
                   </span>
                 </div>
 
                 <div className="inline-flex items-center gap-2.5 px-3 text-[11.5px] text-[#0B1D3A]">
-                  <span className="inline-flex items-center gap-1.5 app-mono font-semibold text-[#334E73]">
-                    <Cpu className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
-                    <span>{activePcCount}/16 PC Aktif</span>
-                  </span>
+                  {activeLocation === 'BETUAH' ? (
+                    <span
+                      data-testid="betuah-floor-badge"
+                      className="inline-flex items-center gap-1.5 app-mono font-semibold text-[#991B1B]"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-[#B91C1C]" aria-hidden="true" />
+                      <span>Lantai {betuahFloor}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 app-mono font-semibold text-[#334E73]">
+                      <Cpu className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                      <span>{activePcCount}/16 PC Aktif</span>
+                    </span>
+                  )}
                   <span className="h-3.5 w-px bg-[#BDD3F0]" aria-hidden="true" />
                   <button
                     type="button"
@@ -433,25 +454,39 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                   Kunci Kursor
                 </Button>
               )}
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={focusWhiteboard}
-                data-testid="open-whiteboard-btn"
-              >
-                <PenTool className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
-                <span>Papan Tulis</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setLocatorOpen(true)}
-                data-testid="toggle-locator-btn"
-              >
-                <Grid2x2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
-                <span>Denah PC</span>
-                <Kbd>Tab</Kbd>
-              </Button>
+              {activeLocation === 'BETUAH' ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => teleportToLocation('LAB')}
+                  data-testid="hud-back-to-lab-btn"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                  <span>Kembali ke Lab</span>
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={focusWhiteboard}
+                    data-testid="open-whiteboard-btn"
+                  >
+                    <PenTool className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                    <span>Papan Tulis</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setLocatorOpen(true)}
+                    data-testid="toggle-locator-btn"
+                  >
+                    <Grid2x2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                    <span>Denah PC</span>
+                    <Kbd>Tab</Kbd>
+                  </Button>
+                </>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -488,7 +523,48 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
             )}
           </div>
 
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center gap-2.5">
+            {nearExitPortal && (
+              <div
+                data-testid="exit-location-popup"
+                className="pointer-events-auto inline-flex items-center gap-3 rounded-[3px] bg-white/95 border-2 border-[#0046A8] px-3.5 py-2 shadow-[var(--shadow-lg)] modal-panel-enter"
+              >
+                <div className="flex flex-col leading-tight">
+                  <span className="app-mono text-[10px] font-bold uppercase tracking-wider text-[#334E73]">
+                    {activeLocation === 'LAB' ? 'Pintu Keluar Lab' : 'Pintu Masuk Betuah'}
+                  </span>
+                  <span className="text-[12px] font-semibold text-[#0B1D3A]">
+                    {activeLocation === 'LAB'
+                      ? 'Pergi ke tempat makan'
+                      : 'Kembali ke ruang praktikum'}
+                  </span>
+                </div>
+                {activeLocation === 'LAB' ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => teleportToLocation('BETUAH')}
+                    data-testid="teleport-betuah-btn"
+                  >
+                    <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Betuah</span>
+                    <Kbd>B</Kbd>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => teleportToLocation('LAB')}
+                    data-testid="teleport-lab-btn"
+                  >
+                    <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Lab UNIKOM</span>
+                    <Kbd>B</Kbd>
+                  </Button>
+                )}
+              </div>
+            )}
+
             <div className="inline-flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-3.5 py-1.5 text-[11px] font-medium text-[#0B1D3A] shadow-[var(--shadow-md)]">
               <span className="inline-flex items-center gap-1.5">
                 <Kbd>WASD</Kbd> Jalan
@@ -525,9 +601,11 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                   </span>
                 </>
               )}
-              <span className="inline-flex items-center gap-1.5">
-                <Kbd>Tab</Kbd> Denah PC
-              </span>
+              {activeLocation === 'LAB' && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>Tab</Kbd> Denah PC
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5">
                 <Kbd>ESC</Kbd> Menu
               </span>

@@ -7,6 +7,7 @@ import type {
 } from '../lab3d/WhiteboardCanvas';
 import type { PartitionChallengeQuestion } from '../engine/partitionChallenge';
 import type { WorkstationId } from './workstationRegistry';
+import type { WorldLocation } from '../lab3d/betuahLayout';
 
 export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
 
@@ -60,7 +61,10 @@ export type InteractablePart =
   | 'CABINET_ITEM_USB'
   | 'CABINET_ITEM_SCREWDRIVER'
   | 'CABINET_ITEM_MARKER'
-  | 'CABINET_ITEM_CABLE';
+  | 'CABINET_ITEM_CABLE'
+  | 'LAB_EXIT_PORTAL'
+  | 'BETUAH_EXIT_PORTAL'
+  | 'BETUAH_WC_DOOR';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export interface HoveredTarget {
@@ -118,6 +122,11 @@ export interface LabStoreState extends LabSettings {
   activeAnnouncement: LabAnnouncement | null;
   sharedPartitionChallenge: SharedPartitionChallengeState | null;
   partitionCompletedByPc: Partial<Record<WorkstationId, boolean>>;
+  activeLocation: WorldLocation;
+  locationChangeSeq: number;
+  nearExitPortal: boolean;
+  betuahFloor: 1 | 2;
+  betuahWcDoorOpen: boolean;
 }
 
 export interface LabStoreActions {
@@ -192,6 +201,10 @@ export interface LabStoreActions {
   setLocatorOpen: (open: boolean) => void;
   setHardwareModalOpen: (open: boolean) => void;
   requestApproachWorkstation: (pcId: WorkstationId) => void;
+  teleportToLocation: (target: WorldLocation) => void;
+  setNearExitPortal: (near: boolean) => void;
+  setBetuahFloor: (floor: 1 | 2) => void;
+  setBetuahWcDoorOpen: (open: boolean) => void;
   pickupUsb: (pcId: WorkstationId) => void;
   clearHeldUsb: () => void;
   updateSettings: (partial: Partial<LabSettings>) => void;
@@ -252,6 +265,11 @@ export const useLabStore = create<LabStore>()(
       activeAnnouncement: null,
       sharedPartitionChallenge: null,
       partitionCompletedByPc: {},
+      activeLocation: 'LAB',
+      locationChangeSeq: 0,
+      nearExitPortal: false,
+      betuahFloor: 1,
+      betuahWcDoorOpen: false,
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
@@ -590,6 +608,32 @@ export const useLabStore = create<LabStore>()(
           teleportRequest: { pcId, seq: (s.teleportRequest?.seq ?? 0) + 1 },
         })),
 
+      teleportToLocation: (target) =>
+        set((s) => ({
+          activeLocation: target,
+          locationChangeSeq: s.locationChangeSeq + 1,
+          nearExitPortal: false,
+          betuahFloor: 1,
+          interactionMode: 'ROAMING',
+          focusedWorkstationId: null,
+          isSpectating: false,
+          isFocusMode: false,
+          locatorOpen: false,
+          hardwareModalOpen: false,
+          lecturerModal: null,
+          projectorModalOpen: false,
+          hoveredPart: null,
+          hoveredPcId: null,
+        })),
+
+      setNearExitPortal: (near) =>
+        set((s) => (s.nearExitPortal === near ? s : { nearExitPortal: near })),
+
+      setBetuahFloor: (floor) =>
+        set((s) => (s.betuahFloor === floor ? s : { betuahFloor: floor })),
+
+      setBetuahWcDoorOpen: (open) => set({ betuahWcDoorOpen: open }),
+
       pickupUsb: (pcId) =>
         set((s) => {
           const nextTaken = s.heldCabinetItem
@@ -649,6 +693,11 @@ export const useLabStore = create<LabStore>()(
           activeAnnouncement: null,
           sharedPartitionChallenge: null,
           partitionCompletedByPc: {},
+          activeLocation: 'LAB',
+          locationChangeSeq: 0,
+          nearExitPortal: false,
+          betuahFloor: 1,
+          betuahWcDoorOpen: false,
         }),
     }),
     {

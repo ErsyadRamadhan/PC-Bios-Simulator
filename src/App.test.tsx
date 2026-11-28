@@ -730,4 +730,41 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(useLabStore.getState().heldAcRemote).toBe(false);
     expect(screen.queryByTestId('held-ac-remote-hud')).not.toBeInTheDocument();
   });
+
+  it('shows Betuah popup near Lab exit door, teleports to Betuah L1/L2, and returns to Lab', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(screen.getByTestId('player-username-input'), 'KulinerTester');
+    await user.click(screen.getByTestId('enter-lab-btn'));
+
+    expect(screen.getByTestId('hud-location-title')).toHaveTextContent('LAB-UNIKOM');
+    expect(screen.queryByTestId('exit-location-popup')).not.toBeInTheDocument();
+
+    // Walking near the Lab rear glass exit door shows the Betuah teleport popup
+    act(() => {
+      useLabStore.getState().setNearExitPortal(true);
+    });
+
+    const popup = await screen.findByTestId('exit-location-popup');
+    expect(popup).toBeInTheDocument();
+    expect(screen.getByTestId('teleport-betuah-btn')).toHaveTextContent('Betuah');
+
+    // Clicking Betuah teleports player to Rumah Makan Betuah L1
+    await user.click(screen.getByTestId('teleport-betuah-btn'));
+    expect(useLabStore.getState().activeLocation).toBe('BETUAH');
+    expect(screen.getByTestId('hud-location-title')).toHaveTextContent('BETUAH');
+    expect(screen.getByTestId('betuah-floor-badge')).toHaveTextContent('Lantai 1');
+
+    // Climbing stairs updates HUD floor badge to Lantai 2
+    act(() => {
+      useLabStore.getState().setBetuahFloor(2);
+    });
+    expect(screen.getByTestId('betuah-floor-badge')).toHaveTextContent('Lantai 2');
+
+    // Top-right button or L1 exit popup returns cleanly to Lab UNIKOM
+    await user.click(screen.getByTestId('hud-back-to-lab-btn'));
+    expect(useLabStore.getState().activeLocation).toBe('LAB');
+    expect(screen.getByTestId('hud-location-title')).toHaveTextContent('LAB-UNIKOM');
+  });
 });

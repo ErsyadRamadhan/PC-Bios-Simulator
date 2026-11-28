@@ -1,6 +1,6 @@
-# 3D Human Character & Animation Asset Attribution
+# 3D Human Character, Animation & Restaurant Asset Attribution
 
-This directory contains ready-made rigged human `.glb` avatars and motion-captured skeletal animations sourced from open-source GitHub repositories for **LAB-UNIKOM**.
+This directory contains ready-made open-source `.glb` / `.gltf` 3D models and animations sourced from GitHub repositories for **LAB-UNIKOM** and **Rumah Makan Betuah**.
 
 ## Avatars (`public/models/avatars/`)
 
@@ -18,6 +18,18 @@ This directory contains ready-made rigged human `.glb` avatars and motion-captur
 - **`F_Standing_Idle_Variations_001.glb`**, **`F_Walk_002.glb`**, **`F_Run_001.glb`**
   - Source: [`readyplayerme/animation-library`](https://github.com/readyplayerme/animation-library)
   - License: Ready Player Me Animation Library License (for use with Ready Player Me avatars)
+
+## Rumah Makan Betuah Furniture & Kitchen (`public/models/betuah/`)
+
+### Kenney Furniture Kit (CC0 1.0 Public Domain)
+- Files: `table.glb`, `stoolBarSquare.glb`, `chairDesk.glb`, `kitchenFridgeLarge.glb`, `kitchenSink.glb`, `toiletSquare.glb`, `bathroomSink.glb`, `bathroomMirror.glb`, `laptop.glb`, `pottedPlant.glb`, `trashcan.glb`
+- Source: [`shorepine/kenney` (`3d/furniture/`)](https://github.com/shorepine/kenney/tree/main/3d/furniture)
+- License: CC0 1.0 Universal (Kenney.nl)
+
+### KayKit: Restaurant Bits 1.0 (CC0 1.0 Public Domain)
+- Files: `restaurantbits_texture.png`, `dishrack_plates.gltf`, `dishrack_plates.bin`, `food_dinner.gltf`, `food_dinner.bin`, `food_stew.gltf`, `food_stew.bin`, `pot_A_stew.gltf`, `pot_A_stew.bin`, `ketchup.gltf`, `ketchup.bin`
+- Source: [`KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0`](https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0/tree/main/addons/kaykit_restaurant_bits/Assets/gltf)
+- License: CC0 1.0 Universal (Kay Lousberg)
 
 ## Procedural 42U Server Rack Reference (`src/lab3d/ServerRackBuilder.ts`)
 

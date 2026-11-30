@@ -3,6 +3,21 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { InteractablePart } from '../store/useLabStore';
 import { buildBetuahExterior } from './betuahExterior';
 import { buildBetuahKitchenCooks } from './betuahKitchenCooks';
+import { buildBetuahL1MenuPosters } from './betuahMenuPosters';
+import { buildBetuahMotorcycleParking } from './betuahParking';
+import { createBetuahPropTextures } from './betuahPropTextures';
+import {
+  buildRealisticCashierProps,
+  buildRealisticDishwashPrepTable,
+  buildRealisticEtalaseMakanan,
+  buildRealisticHangingSachets,
+  buildRealisticKeripikRack,
+  buildRealisticKitchenProps,
+  enhanceDishwashSinkProps,
+  populateRealisticFridgeDrinks,
+  populateRealisticTableClutter,
+  type BetuahPropContext,
+} from './betuahProps';
 import { createBetuahWeatheringTextures } from './betuahTextures';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import {
@@ -10,9 +25,7 @@ import {
   BETUAH_DEPTH,
   BETUAH_ENTRANCE_BOUNDS,
   BETUAH_L1_ETALASE_FRONT,
-  BETUAH_L1_ETALASE_SIDE,
   BETUAH_L1_HEIGHT,
-  BETUAH_L1_KERIPIK_RACK,
   BETUAH_L1_KULKAS,
   BETUAH_L1_RIGHT_TABLE,
   BETUAH_L1_SQUARE_TABLES,
@@ -556,6 +569,26 @@ export function buildBetuahVenue(
     mesh.position.set(x, y, z);
     parent.add(mesh);
     return mesh;
+  };
+
+  const propTex = createBetuahPropTextures();
+  const propCtx: BetuahPropContext = {
+    trackGeo,
+    trackMat,
+    addBox,
+    propTex,
+    mats: {
+      metalChromeMat,
+      darkMetalMat,
+      ceramicWhiteMat,
+      woodBrownMat,
+      darkWoodMat,
+      etalaseYellowMat,
+      kulkasBlueMat,
+      baksoPlasticMat,
+      yellowBandWallMat,
+      glassMat,
+    },
   };
 
   const addPlasticBaksoStool = (
@@ -1443,6 +1476,7 @@ export function buildBetuahVenue(
   );
   addBox(laptopFallback, 0.36, 0.09, 0.42, 0, 0.045, 0, darkMetalMat);
   addBox(laptopFallback, 0.04, 0.22, 0.28, -0.08, 0.2, 0, darkMetalMat);
+  buildRealisticCashierProps(propCtx, cashierGroup);
   group.add(cashierGroup);
 
   // Single plastic bakso stool placed INSIDE behind Meja Kasir
@@ -1455,537 +1489,28 @@ export function buildBetuahVenue(
     0x27272a
   );
 
-  // Small 4-tier snack & keripik rack flush against L1 East wall beside Meja Kasir
-  const keripikRackGroup = new THREE.Group();
-  keripikRackGroup.name = 'BetuahL1KeripikRack';
-  keripikRackGroup.position.set(BETUAH_L1_KERIPIK_RACK.x, 0, BETUAH_L1_KERIPIK_RACK.z);
-
-  const rackD = BETUAH_L1_KERIPIK_RACK.width;
-  const rackW = BETUAH_L1_KERIPIK_RACK.depth;
-  const rackH = 1.48;
-
-  const rackFrameMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xf1f5f9,
-      roughness: 0.35,
-      metalness: 0.35,
-    })
-  );
-  const jarGlassMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0xf8fafc,
-      transparent: true,
-      opacity: 0.34,
-      roughness: 0.14,
-      metalness: 0.04,
-      depthWrite: false,
-    })
-  );
-  const kerupukFillMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xfef3c7,
-      roughness: 0.68,
-      metalness: 0.02,
-    })
-  );
-  const keripikPackMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.32, metalness: 0.12 }),
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.12 }),
-    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.34, metalness: 0.1 }),
-    new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.32, metalness: 0.12 }),
-    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.36, metalness: 0.1 }),
-  ].map((mat) => trackMat(mat));
-
-  // 4 corner steel posts + dark foot caps
-  for (const px of [-rackD / 2 + 0.015, rackD / 2 - 0.015]) {
-    for (const pz of [-rackW / 2 + 0.015, rackW / 2 - 0.015]) {
-      addBox(keripikRackGroup, 0.024, rackH, 0.024, px, rackH / 2, pz, rackFrameMat);
-      addBox(keripikRackGroup, 0.032, 0.03, 0.032, px, 0.015, pz, darkMetalMat);
-    }
-  }
-  addBox(keripikRackGroup, rackD - 0.02, 0.02, rackW - 0.02, 0, rackH - 0.01, 0, rackFrameMat);
-
-  // 4 horizontal shelf decks with front/back guard rails & rear wire support bars
-  const rackTierHeights = [0.22, 0.56, 0.9, 1.24];
-  for (const sy of rackTierHeights) {
-    addBox(keripikRackGroup, rackD - 0.02, 0.02, rackW - 0.02, 0, sy, 0, rackFrameMat);
-    addBox(keripikRackGroup, 0.014, 0.024, rackW - 0.02, -rackD / 2 + 0.016, sy + 0.045, 0, rackFrameMat);
-    addBox(keripikRackGroup, 0.014, 0.024, rackW - 0.02, rackD / 2 - 0.016, sy + 0.055, 0, rackFrameMat);
-    addBox(keripikRackGroup, 0.012, 0.012, rackW - 0.02, rackD / 2 - 0.016, sy + 0.14, 0, rackFrameMat);
-  }
-
-  // Tiers 3 & 4: 6 upright puffed keripik bags per tier
-  const smallBagGeo = trackGeo(new THREE.BoxGeometry(0.085, 0.21, 0.135));
-  const smallSealGeo = trackGeo(new THREE.BoxGeometry(0.022, 0.018, 0.138));
-  for (const [tierIdx, sy] of [0.9, 1.24].entries()) {
-    for (let i = 0; i < 6; i++) {
-      const bz = -0.39 + i * 0.156;
-      const bagMat = keripikPackMaterials[(i + tierIdx * 2) % keripikPackMaterials.length];
-      const bagHolder = new THREE.Group();
-      bagHolder.position.set(0.02, sy + 0.115, bz);
-      bagHolder.rotation.z = -0.14;
-
-      const bag = new THREE.Mesh(smallBagGeo, bagMat);
-      bagHolder.add(bag);
-
-      const seal = new THREE.Mesh(smallSealGeo, ceramicWhiteMat);
-      seal.position.set(0, 0.108, 0);
-      bagHolder.add(seal);
-
-      keripikRackGroup.add(bagHolder);
-    }
-  }
-
-  // Tier 2: 4 clear plastic kerupuk/emping snack jars with colored lids
-  const jarOuterGeo = trackGeo(new THREE.CylinderGeometry(0.082, 0.082, 0.22, 14));
-  const jarFillGeo = trackGeo(new THREE.CylinderGeometry(0.068, 0.068, 0.17, 12));
-  const jarLidGeo = trackGeo(new THREE.CylinderGeometry(0.078, 0.082, 0.032, 14));
-  for (let i = 0; i < 4; i++) {
-    const jz = -0.345 + i * 0.23;
-    const fillMat = i % 2 === 0 ? kerupukFillMat : keripikPackMaterials[i % keripikPackMaterials.length];
-    const fill = new THREE.Mesh(jarFillGeo, fillMat);
-    fill.position.set(-0.01, 0.56 + 0.095, jz);
-    keripikRackGroup.add(fill);
-
-    const jar = new THREE.Mesh(jarOuterGeo, jarGlassMat);
-    jar.position.set(-0.01, 0.56 + 0.12, jz);
-    keripikRackGroup.add(jar);
-
-    const lid = new THREE.Mesh(jarLidGeo, i % 2 === 0 ? baksoPlasticMat : kulkasBlueMat);
-    lid.position.set(-0.01, 0.56 + 0.242, jz);
-    keripikRackGroup.add(lid);
-  }
-
-  // Tier 1 (bottom): 5 larger jumbo puffed keripik/kerupuk packs
-  const jumboBagGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.24, 0.165));
-  const jumboSealGeo = trackGeo(new THREE.BoxGeometry(0.024, 0.02, 0.168));
-  for (let i = 0; i < 5; i++) {
-    const bz = -0.37 + i * 0.185;
-    const bagMat = keripikPackMaterials[(i + 1) % keripikPackMaterials.length];
-    const bagHolder = new THREE.Group();
-    bagHolder.position.set(0.015, 0.22 + 0.13, bz);
-    bagHolder.rotation.z = -0.1;
-
-    const bag = new THREE.Mesh(jumboBagGeo, bagMat);
-    bagHolder.add(bag);
-
-    const seal = new THREE.Mesh(jumboSealGeo, ceramicWhiteMat);
-    seal.position.set(0, 0.122, 0);
-    bagHolder.add(seal);
-
-    keripikRackGroup.add(bagHolder);
-  }
-  group.add(keripikRackGroup);
+  // Realistic 4-tier snack & keripik rack flush against L1 East wall beside Meja Kasir
+  group.add(buildRealisticKeripikRack(propCtx));
 
   // Wide Yellow L-shaped Etalase Makanan with open stainless steel tray rack (no glass)
-  const etalaseGroup = new THREE.Group();
-  etalaseGroup.name = 'BetuahL1EtalaseMakanan';
-
-  const buildEtalaseCounter = (spec: RectFurnitureSpec, alongX: boolean): void => {
-    // Yellow lower cabinet base
-    addBox(etalaseGroup, spec.width, 0.86, spec.depth, spec.x, 0.43, spec.z, etalaseYellowMat);
-    // Brushed stainless steel top deck (open, zero glass enclosure or upper frame)
-    addBox(etalaseGroup, spec.width, 0.04, spec.depth, spec.x, 0.88, spec.z, metalChromeMat);
-
-    // Open stainless steel tray-holder rails along the two long outer edges
-    if (alongX) {
-      addBox(
-        etalaseGroup,
-        spec.width - 0.04,
-        0.055,
-        0.035,
-        spec.x,
-        0.928,
-        spec.z - (spec.depth / 2 - 0.03),
-        metalChromeMat
-      );
-      addBox(
-        etalaseGroup,
-        spec.width - 0.04,
-        0.055,
-        0.035,
-        spec.x,
-        0.928,
-        spec.z + (spec.depth / 2 - 0.03),
-        metalChromeMat
-      );
-    } else {
-      addBox(
-        etalaseGroup,
-        0.035,
-        0.055,
-        spec.depth - 0.04,
-        spec.x - (spec.width / 2 - 0.03),
-        0.928,
-        spec.z,
-        metalChromeMat
-      );
-      addBox(
-        etalaseGroup,
-        0.035,
-        0.055,
-        spec.depth - 0.04,
-        spec.x + (spec.width / 2 - 0.03),
-        0.928,
-        spec.z,
-        metalChromeMat
-      );
-    }
-  };
-  buildEtalaseCounter(BETUAH_L1_ETALASE_FRONT, true);
-  buildEtalaseCounter(BETUAH_L1_ETALASE_SIDE, false);
-
-  // Shared geometries & dish materials for metal catering trays (loyang besi + isi makanan)
-  const foodEggGeo = trackGeo(new THREE.SphereGeometry(0.052, 10, 8));
-  const foodCubeGeo = trackGeo(new THREE.BoxGeometry(0.046, 0.032, 0.046));
-  const foodFritterGeo = trackGeo(new THREE.CylinderGeometry(0.042, 0.044, 0.026, 10));
-  const foodVeggieGeo = trackGeo(new THREE.DodecahedronGeometry(0.042, 0));
-  const servingSpoonGeo = trackGeo(new THREE.BoxGeometry(0.022, 0.008, 0.22));
-
-  const sauceBedMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0x5c2c16, roughness: 0.42, metalness: 0.06 }),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.36, metalness: 0.08 }),
-    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.34, metalness: 0.08 }),
-    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.56, metalness: 0.03 }),
-    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.4, metalness: 0.06 }),
-    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.38, metalness: 0.05 }),
-    new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.38, metalness: 0.06 }),
-  ].map((mat) => trackMat(mat));
-
-  const dishPieceMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0x9a4a1a, roughness: 0.58, metalness: 0.04 }),
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.44, metalness: 0.03 }),
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.36, metalness: 0.06 }),
-    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.62, metalness: 0.02 }),
-    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.52, metalness: 0.04 }),
-    new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.48, metalness: 0.05 }),
-  ].map((mat) => trackMat(mat));
-
-  const addMetalFoodTray = (
-    cx: number,
-    cz: number,
-    panW: number,
-    panD: number,
-    dishIndex: number,
-    spoonAlongX: boolean
-  ): void => {
-    const trayGroup = new THREE.Group();
-    trayGroup.name = 'BetuahEtalaseMetalTray';
-
-    const wallT = 0.022;
-    const panH = 0.085;
-    const panBaseY = 0.9;
-    const panWallCy = panBaseY + panH / 2;
-    const lipY = panBaseY + panH;
-
-    // Stainless pan floor plate + 4 raised walls + perimeter top flange lip
-    addBox(trayGroup, panW - 0.03, 0.016, panD - 0.03, cx, panBaseY + 0.01, cz, darkMetalMat);
-    addBox(trayGroup, panW, panH, wallT, cx, panWallCy, cz - (panD - wallT) / 2, metalChromeMat);
-    addBox(trayGroup, panW, panH, wallT, cx, panWallCy, cz + (panD - wallT) / 2, metalChromeMat);
-    addBox(trayGroup, wallT, panH, panD - wallT * 2, cx - (panW - wallT) / 2, panWallCy, cz, metalChromeMat);
-    addBox(trayGroup, wallT, panH, panD - wallT * 2, cx + (panW - wallT) / 2, panWallCy, cz, metalChromeMat);
-
-    // Flat top rim flanges
-    addBox(trayGroup, panW + 0.048, 0.012, 0.028, cx, lipY, cz - panD / 2 - 0.008, metalChromeMat);
-    addBox(trayGroup, panW + 0.048, 0.012, 0.028, cx, lipY, cz + panD / 2 + 0.008, metalChromeMat);
-    addBox(trayGroup, 0.028, 0.012, panD + 0.016, cx - panW / 2 - 0.008, lipY, cz, metalChromeMat);
-    addBox(trayGroup, 0.028, 0.012, panD + 0.016, cx + panW / 2 + 0.008, lipY, cz, metalChromeMat);
-
-    // Glossy sauce / base food bed filling inside the metal tray
-    const sauceMat = sauceBedMaterials[dishIndex % sauceBedMaterials.length];
-    addBox(trayGroup, panW - 0.06, 0.042, panD - 0.06, cx, 0.942, cz, sauceMat);
-
-    // Varied 3D cooked food pieces arranged cleanly inside the pan
-    const variant = dishIndex % 5;
-    const primaryMat = dishPieceMaterials[dishIndex % dishPieceMaterials.length];
-    const secondaryMat = dishPieceMaterials[(dishIndex + 2) % dishPieceMaterials.length];
-    const cols = 3;
-    const rows = 3;
-    const innerSpanX = panW - 0.14;
-    const innerSpanZ = panD - 0.14;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const idx = r * cols + c;
-        const fx = cx - innerSpanX / 2 + (c / (cols - 1)) * innerSpanX + ((r % 2) - 0.5) * 0.018;
-        const fz = cz - innerSpanZ / 2 + (r / (rows - 1)) * innerSpanZ + ((c % 2) - 0.5) * 0.018;
-        let mesh: THREE.Mesh;
-
-        if (variant === 0) {
-          // Rendang / braised beef chunks topped with red chili bits
-          mesh = new THREE.Mesh(foodVeggieGeo, dishPieceMaterials[5]);
-          mesh.scale.set(1.15, 0.85, 1.05);
-          mesh.position.set(fx, 0.985, fz);
-        } else if (variant === 1) {
-          // Balado eggs in red chili sauce
-          mesh = new THREE.Mesh(foodEggGeo, idx % 3 === 0 ? dishPieceMaterials[2] : dishPieceMaterials[1]);
-          mesh.scale.set(1.15, 0.72, 0.92);
-          mesh.position.set(fx, 0.986, fz);
-        } else if (variant === 2) {
-          // Golden perkedel / tempe mendoan fritters
-          mesh = new THREE.Mesh(foodFritterGeo, dishPieceMaterials[4]);
-          mesh.position.set(fx, 0.978, fz);
-        } else if (variant === 3) {
-          // Green sayur daun singkong / orek vegetable chunks
-          mesh = new THREE.Mesh(foodVeggieGeo, idx % 2 === 0 ? dishPieceMaterials[3] : secondaryMat);
-          mesh.scale.set(1.08, 0.78, 1.08);
-          mesh.position.set(fx, 0.98, fz);
-        } else {
-          // Fried chicken / diced tahu tempe bacem
-          mesh = new THREE.Mesh(
-            idx % 2 === 0 ? foodCubeGeo : foodEggGeo,
-            idx % 2 === 0 ? primaryMat : dishPieceMaterials[0]
-          );
-          if (idx % 2 !== 0) {
-            mesh.scale.set(1.18, 0.78, 0.95);
-          }
-          mesh.position.set(fx, 0.982, fz);
-        }
-        trayGroup.add(mesh);
-      }
-    }
-
-    // Stainless serving spoon resting on alternating trays
-    if (dishIndex % 2 === 0) {
-      const spoon = new THREE.Mesh(servingSpoonGeo, metalChromeMat);
-      spoon.position.set(
-        spoonAlongX ? cx + panW * 0.2 : cx,
-        0.996,
-        spoonAlongX ? cz + panD * 0.2 : cz - panD * 0.2
-      );
-      spoon.rotation.y = spoonAlongX ? 0.35 : 1.25;
-      trayGroup.add(spoon);
-    }
-
-    etalaseGroup.add(trayGroup);
-  };
-
-  // Front leg: 7 open stainless food pans + cross divider support bars
-  for (let i = 0; i < 7; i++) {
-    const trayX = 35.34 + i * 0.72;
-    addMetalFoodTray(trayX, BETUAH_L1_ETALASE_FRONT.z, 0.58, 0.56, i, false);
-    if (i < 6) {
-      addBox(
-        etalaseGroup,
-        0.025,
-        0.055,
-        BETUAH_L1_ETALASE_FRONT.depth - 0.1,
-        trayX + 0.36,
-        0.928,
-        BETUAH_L1_ETALASE_FRONT.z,
-        metalChromeMat
-      );
-    }
-  }
-
-  // Side leg: 6 open stainless food pans + cross divider support bars
-  for (let i = 0; i < 6; i++) {
-    const trayZ = -4.65 + i * 0.8;
-    addMetalFoodTray(BETUAH_L1_ETALASE_SIDE.x, trayZ, 0.56, 0.62, i + 7, true);
-    if (i < 5) {
-      addBox(
-        etalaseGroup,
-        BETUAH_L1_ETALASE_SIDE.width - 0.1,
-        0.055,
-        0.025,
-        BETUAH_L1_ETALASE_SIDE.x,
-        0.928,
-        trayZ + 0.4,
-        metalChromeMat
-      );
-    }
-  }
-  group.add(etalaseGroup);
+  group.add(buildRealisticEtalaseMakanan(propCtx));
 
   // Overhead hanging rows of instant drink sachets (rencengan sachet minuman berjejer) above L1 Etalase
-  const hangingSachetsGroup = new THREE.Group();
-  hangingSachetsGroup.name = 'BetuahL1HangingSachets';
-
-  const railY = 2.52;
-  const frontRailZ = BETUAH_L1_ETALASE_FRONT.z + 0.14;
-  const sideRailX = BETUAH_L1_ETALASE_SIDE.x + 0.14;
-
-  // Overhead L-shaped hanging rails + ceiling suspension rods
-  addBox(hangingSachetsGroup, 5.2, 0.022, 0.022, 37.52, railY, frontRailZ, metalChromeMat);
-  addBox(hangingSachetsGroup, 0.022, 0.022, 5.42, sideRailX, railY, -2.31, metalChromeMat);
-  const suspensionRodPositions: Array<[number, number]> = [
-    [35.1, frontRailZ],
-    [37.55, frontRailZ],
-    [sideRailX, frontRailZ],
-    [sideRailX, -2.25],
-    [sideRailX, -4.85],
-  ];
-  const rodLen = BETUAH_L1_HEIGHT - railY;
-  const rodCy = (BETUAH_L1_HEIGHT + railY) / 2;
-  for (const [rx, rz] of suspensionRodPositions) {
-    addBox(hangingSachetsGroup, 0.014, rodLen, 0.014, rx, rodCy, rz, darkMetalMat);
-  }
-
-  interface SachetStripSlot {
-    x: number;
-    z: number;
-    rotY: number;
-    stripIdx: number;
-  }
-  const sachetStrips: SachetStripSlot[] = [];
-  for (let i = 0; i < 24; i++) {
-    sachetStrips.push({
-      x: 35.12 + i * 0.2,
-      z: frontRailZ,
-      rotY: ((i % 5) - 2) * 0.025,
-      stripIdx: i,
-    });
-  }
-  for (let i = 0; i < 25; i++) {
-    sachetStrips.push({
-      x: sideRailX,
-      z: -4.82 + i * 0.2,
-      rotY: Math.PI / 2 + ((i % 5) - 2) * 0.025,
-      stripIdx: i + 24,
-    });
-  }
-
-  const sachetPaletteColors = [
-    0xf97316, // Nutrisari / orange drink
-    0x451a03, // Kapal Api / black coffee
-    0xdc2626, // Red tea / berry sachet
-    0x16a34a, // Green pandan / matcha
-    0xfacc15, // Lemon / pineapple tea
-    0x0284c7, // Blue milk / soda sachet
-    0x7e22ce, // Taro / grape drink
-    0xec4899, // Strawberry drink
-    0xf8fafc, // White coffee / susu putih
-    0x92400e, // Milo / chocolate drink
-  ];
-  const sachetLabelPalette = [
-    0xfef9c3,
-    0xf8fafc,
-    0xfde047,
-    0xf8fafc,
-    0x1e293b,
-    0xf8fafc,
-    0xfef08a,
-    0xf8fafc,
-    0xdc2626,
-    0xfacc15,
-  ];
-
-  interface SachetInstancePlacement {
-    x: number;
-    y: number;
-    z: number;
-    rotY: number;
-    bodyColor: number;
-    labelColor: number;
-  }
-  const sachetPlacements: SachetInstancePlacement[] = [];
-  for (const strip of sachetStrips) {
-    const sachetCount = 4 + ((strip.stripIdx * 7) % 3);
-    const paletteIdx = strip.stripIdx % sachetPaletteColors.length;
-    for (let k = 0; k < sachetCount; k++) {
-      sachetPlacements.push({
-        x: strip.x,
-        y: railY - 0.095 - k * 0.132,
-        z: strip.z,
-        rotY: strip.rotY,
-        bodyColor: sachetPaletteColors[paletteIdx],
-        labelColor: sachetLabelPalette[paletteIdx],
-      });
-    }
-  }
-
-  const sachetClipGeo = trackGeo(new THREE.BoxGeometry(0.032, 0.045, 0.028));
-  const sachetBodyGeo = trackGeo(new THREE.BoxGeometry(0.12, 0.124, 0.02));
-  const sachetLabelGeo = trackGeo(new THREE.BoxGeometry(0.104, 0.046, 0.023));
-  const sachetCrimpGeo = trackGeo(new THREE.BoxGeometry(0.122, 0.012, 0.022));
-
-  const sachetBodyMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.24,
-      metalness: 0.22,
-    })
-  );
-  const sachetLabelMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.3,
-      metalness: 0.08,
-    })
-  );
-
-  const sachetClipsMesh = new THREE.InstancedMesh(sachetClipGeo, darkMetalMat, sachetStrips.length);
-  sachetClipsMesh.name = 'BetuahSachetClips';
-  const sachetBodyMesh = new THREE.InstancedMesh(
-    sachetBodyGeo,
-    sachetBodyMat,
-    sachetPlacements.length
-  );
-  sachetBodyMesh.name = 'BetuahSachetPouches';
-  const sachetLabelMesh = new THREE.InstancedMesh(
-    sachetLabelGeo,
-    sachetLabelMat,
-    sachetPlacements.length
-  );
-  sachetLabelMesh.name = 'BetuahSachetLabels';
-  const sachetCrimpMesh = new THREE.InstancedMesh(
-    sachetCrimpGeo,
-    metalChromeMat,
-    sachetPlacements.length
-  );
-  sachetCrimpMesh.name = 'BetuahSachetCrimps';
-
-  const sachetDummy = new THREE.Object3D();
-  const tempColor = new THREE.Color();
-
-  for (const [idx, strip] of sachetStrips.entries()) {
-    sachetDummy.position.set(strip.x, railY - 0.014, strip.z);
-    sachetDummy.rotation.set(0, strip.rotY, 0);
-    sachetDummy.scale.set(1, 1, 1);
-    sachetDummy.updateMatrix();
-    sachetClipsMesh.setMatrixAt(idx, sachetDummy.matrix);
-  }
-  sachetClipsMesh.instanceMatrix.needsUpdate = true;
-  sachetClipsMesh.computeBoundingBox();
-  sachetClipsMesh.computeBoundingSphere();
-
-  for (const [idx, item] of sachetPlacements.entries()) {
-    sachetDummy.position.set(item.x, item.y, item.z);
-    sachetDummy.rotation.set(0, item.rotY, 0);
-    sachetDummy.scale.set(1, 1, 1);
-    sachetDummy.updateMatrix();
-    sachetBodyMesh.setMatrixAt(idx, sachetDummy.matrix);
-    sachetBodyMesh.setColorAt(idx, tempColor.setHex(item.bodyColor));
-
-    sachetLabelMesh.setMatrixAt(idx, sachetDummy.matrix);
-    sachetLabelMesh.setColorAt(idx, tempColor.setHex(item.labelColor));
-
-    sachetDummy.position.set(item.x, item.y + 0.058, item.z);
-    sachetDummy.updateMatrix();
-    sachetCrimpMesh.setMatrixAt(idx, sachetDummy.matrix);
-  }
-  sachetBodyMesh.instanceMatrix.needsUpdate = true;
-  if (sachetBodyMesh.instanceColor) sachetBodyMesh.instanceColor.needsUpdate = true;
-  sachetBodyMesh.computeBoundingBox();
-  sachetBodyMesh.computeBoundingSphere();
-
-  sachetLabelMesh.instanceMatrix.needsUpdate = true;
-  if (sachetLabelMesh.instanceColor) sachetLabelMesh.instanceColor.needsUpdate = true;
-  sachetLabelMesh.computeBoundingBox();
-  sachetLabelMesh.computeBoundingSphere();
-
-  sachetCrimpMesh.instanceMatrix.needsUpdate = true;
-  sachetCrimpMesh.computeBoundingBox();
-  sachetCrimpMesh.computeBoundingSphere();
-
-  hangingSachetsGroup.add(sachetClipsMesh, sachetBodyMesh, sachetLabelMesh, sachetCrimpMesh);
-  group.add(hangingSachetsGroup);
+  group.add(buildRealisticHangingSachets(propCtx));
 
   // Expanded Dapur / Kitchen area behind the widened L-shaped Etalase
   const kitchenGroup = new THREE.Group();
   kitchenGroup.name = 'BetuahL1KitchenArea';
 
-  // Wide North stainless prep & gas-stove counter + backsplash
-  addBox(kitchenGroup, 4.1, 0.85, 0.82, 37.0, 0.425, -5.52, metalChromeMat);
+  // Wide North commercial open-frame stainless prep & gas-stove table + backsplash (reveals LPG & rice sack below)
+  addBox(kitchenGroup, 4.1, 0.055, 0.82, 37.0, 0.8225, -5.52, metalChromeMat);
+  addBox(kitchenGroup, 4.1, 0.08, 0.035, 37.0, 0.76, -5.125, metalChromeMat);
+  for (const lx of [35.02, 37.0, 38.98]) {
+    for (const lz of [-5.88, -5.16]) {
+      addBox(kitchenGroup, 0.045, 0.8, 0.045, lx, 0.4, lz, metalChromeMat);
+    }
+  }
+  addBox(kitchenGroup, 4.02, 0.024, 0.72, 37.0, 0.06, -5.52, metalChromeMat);
   addBox(kitchenGroup, 4.1, 0.55, 0.04, 37.0, 1.12, -5.94, metalChromeMat);
   // Dual commercial gas stove grates on East side of North counter
   for (const burnerX of [38.15, 38.65]) {
@@ -2020,9 +1545,15 @@ export function buildBetuahVenue(
   riceWarmerLid.position.set(36.6, 1.32, -5.5);
   kitchenGroup.add(riceWarmerLid);
 
-  // Wide West-wall stainless worktable with cutting board, sink basin & stacked plates
-  addBox(kitchenGroup, 0.76, 0.85, 3.6, 35.24, 0.425, -2.75, metalChromeMat);
-  addBox(kitchenGroup, 0.34, 0.035, 0.52, 35.3, 0.868, -1.75, woodBrownMat);
+  // Wide West-wall open-frame stainless worktable with sink basin & stacked plates (reveals oil jerrycan below)
+  addBox(kitchenGroup, 0.76, 0.055, 3.6, 35.24, 0.8225, -2.75, metalChromeMat);
+  addBox(kitchenGroup, 0.035, 0.08, 3.6, 35.602, 0.76, -2.75, metalChromeMat);
+  for (const lx of [34.9, 35.58]) {
+    for (const lz of [-4.48, -2.75, -1.02]) {
+      addBox(kitchenGroup, 0.045, 0.8, 0.045, lx, 0.4, lz, metalChromeMat);
+    }
+  }
+  addBox(kitchenGroup, 0.68, 0.024, 3.5, 35.24, 0.06, -2.75, metalChromeMat);
   addBox(kitchenGroup, 0.46, 0.03, 0.62, 35.24, 0.865, -3.55, darkMetalMat);
   const plateStack = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.14, 0.13, 0.22, 14)),
@@ -2034,6 +1565,7 @@ export function buildBetuahVenue(
   // Wall-mounted stainless kitchen shelves along North & West walls
   addBox(kitchenGroup, 3.2, 0.04, 0.34, 37.0, 1.78, -5.8, metalChromeMat);
   addBox(kitchenGroup, 0.36, 0.04, 2.6, 35.02, 1.72, -2.75, metalChromeMat);
+  buildRealisticKitchenProps(propCtx, kitchenGroup);
   group.add(kitchenGroup);
   const kitchenCooks = buildBetuahKitchenCooks(group);
 
@@ -2077,14 +1609,6 @@ export function buildBetuahVenue(
       depthWrite: false,
     })
   );
-  const drinkMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.16, metalness: 0.08 }),
-    new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.22, metalness: 0.06 }),
-    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.2, metalness: 0.06 }),
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.2, metalness: 0.08 }),
-    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.22, metalness: 0.08 }),
-  ].map((mat) => trackMat(mat));
-
   // Leveling feet and compressor housing at base (y = 0..0.34)
   for (const fx of [-fw / 2 + 0.08, fw / 2 - 0.08]) {
     for (const fz of [-fd / 2 + 0.08, fd / 2 - 0.08]) {
@@ -2155,33 +1679,8 @@ export function buildBetuahVenue(
     }
   }
 
-  // Stocked colorful bottles & beverage cans across all 5 interior levels
-  const fridgeBottleBodyGeo = trackGeo(new THREE.CylinderGeometry(0.036, 0.038, 0.165, 10));
-  const fridgeBottleNeckGeo = trackGeo(new THREE.CylinderGeometry(0.014, 0.028, 0.055, 10));
-  const fridgeCanGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.125, 10));
-  const stockLevels = [cavityBottomY + 0.01, 0.65, 0.95, 1.25, 1.55];
-  const rowZOffsets = [0.16, -0.06];
-  for (const [levelIdx, baseY] of stockLevels.entries()) {
-    for (const [rowIdx, bz] of rowZOffsets.entries()) {
-      for (let col = 0; col < 6; col++) {
-        const bx = -0.35 + col * 0.14;
-        const drinkMat = drinkMaterials[(levelIdx + col + rowIdx) % drinkMaterials.length];
-        if (levelIdx === 0 && col % 2 === 1) {
-          const canMesh = new THREE.Mesh(fridgeCanGeo, drinkMat);
-          canMesh.position.set(bx, baseY + 0.0625, bz);
-          fridgeGroup.add(canMesh);
-        } else {
-          const bottleBody = new THREE.Mesh(fridgeBottleBodyGeo, drinkMat);
-          bottleBody.position.set(bx, baseY + 0.0825, bz);
-          fridgeGroup.add(bottleBody);
-
-          const bottleNeck = new THREE.Mesh(fridgeBottleNeckGeo, ceramicWhiteMat);
-          bottleNeck.position.set(bx, baseY + 0.19, bz);
-          fridgeGroup.add(bottleNeck);
-        }
-      }
-    }
-  }
+  // Stocked sculpted PET beverage bottles & cans with printed labels across all 5 interior levels
+  populateRealisticFridgeDrinks(propCtx, fridgeGroup, cavityBottomY);
 
   // White-framed transparent glass door facing South (+Z) into L1
   const doorBorder = 0.065;
@@ -2884,111 +2383,9 @@ export function buildBetuahVenue(
     }
   }
 
-  // Full-brown wooden prep table flush against divider wall & WC North wall with ingredients & 1 stool
-  const prepGroup = new THREE.Group();
-  prepGroup.name = 'BetuahL2DishwashPrepTable';
-  prepGroup.position.set(prepTableSpec.x, BETUAH_L2_FLOOR_Y, prepTableSpec.z);
-
+  // Full-brown wooden prep table flush against divider wall & WC North wall with realistic ingredients & 1 stool
   const prepW = prepTableSpec.width;
-  const prepD = prepTableSpec.depth;
-  const prepH = 0.76;
-  const prepTopT = 0.055;
-  addBox(prepGroup, prepW, prepTopT, prepD, 0, prepH - prepTopT / 2, 0, woodBrownMat);
-  const pLegX = prepW / 2 - 0.07;
-  const pLegZ = prepD / 2 - 0.07;
-  const pLegH = prepH - prepTopT;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      addBox(prepGroup, 0.06, pLegH, 0.06, sx * pLegX, pLegH / 2, sz * pLegZ, darkWoodMat);
-    }
-  }
-  const pApronY = prepH - prepTopT - 0.038;
-  addBox(prepGroup, pLegX * 2 - 0.04, 0.075, 0.032, 0, pApronY, pLegZ, darkWoodMat);
-  addBox(prepGroup, pLegX * 2 - 0.04, 0.075, 0.032, 0, pApronY, -pLegZ, darkWoodMat);
-  addBox(prepGroup, 0.032, 0.075, pLegZ * 2 - 0.04, pLegX, pApronY, 0, darkWoodMat);
-  addBox(prepGroup, 0.032, 0.075, pLegZ * 2 - 0.04, -pLegX, pApronY, 0, darkWoodMat);
-
-  // Lower wooden storage shelf + flour sack & wooden supply crate
-  addBox(prepGroup, prepW - 0.1, 0.035, prepD - 0.1, 0, 0.2, 0, woodBrownMat);
-  addBox(prepGroup, 0.32, 0.22, 0.36, 0.08, 0.328, 0.22, ceramicWhiteMat);
-  addBox(prepGroup, 0.36, 0.18, 0.38, -0.02, 0.308, -0.22, darkWoodMat);
-
-  // Abundant food ingredients & prep items densely covering the brown tabletop (y = 0.76)
-  const veggieGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.65 }));
-  const leafyDarkGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 }));
-  const chiliRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 }));
-  const shallotPurpleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.5 }));
-  const spiceOrangeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.46 }));
-  const oilGoldMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.18, metalness: 0.06 }));
-  const soySauceMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.24, metalness: 0.06 }));
-
-  // Green plastic produce basket brimming with leafy vegetables & cabbages
-  addBox(prepGroup, 0.34, 0.11, 0.3, 0.16, prepH + 0.055, -0.28, veggieGreenMat);
-  const veggieGeo = trackGeo(new THREE.DodecahedronGeometry(0.055, 0));
-  for (let v = 0; v < 7; v++) {
-    const vx = 0.06 + (v % 3) * 0.09;
-    const vz = -0.37 + Math.floor(v / 3) * 0.085;
-    const vh = new THREE.Mesh(veggieGeo, v % 2 === 0 ? leafyDarkGreenMat : veggieGreenMat);
-    vh.position.set(vx, prepH + 0.125 + (v % 2) * 0.015, vz);
-    prepGroup.add(vh);
-  }
-
-  // Red plastic tray heaped with chilies, tomatoes & purple shallots
-  addBox(prepGroup, 0.26, 0.06, 0.24, 0.18, prepH + 0.03, 0.12, baksoPlasticMat);
-  const produceGeo = trackGeo(new THREE.SphereGeometry(0.036, 8, 6));
-  for (let p = 0; p < 8; p++) {
-    const px = 0.11 + (p % 3) * 0.07;
-    const pz = 0.05 + Math.floor(p / 3) * 0.07;
-    const piece = new THREE.Mesh(produceGeo, p % 3 === 0 ? shallotPurpleMat : chiliRedMat);
-    piece.position.set(px, prepH + 0.078, pz);
-    prepGroup.add(piece);
-  }
-
-  // Wooden cutting board + chopped vegetables + stainless kitchen cleaver
-  addBox(prepGroup, 0.28, 0.025, 0.22, -0.18, prepH + 0.0125, -0.02, darkWoodMat);
-  for (let c = 0; c < 5; c++) {
-    addBox(
-      prepGroup,
-      0.032,
-      0.018,
-      0.032,
-      -0.22 + c * 0.024,
-      prepH + 0.034,
-      -0.06 + (c % 2) * 0.05,
-      c % 2 === 0 ? veggieGreenMat : spiceOrangeMat
-    );
-  }
-  addBox(prepGroup, 0.12, 0.008, 0.055, -0.12, prepH + 0.03, 0.03, metalChromeMat);
-  addBox(prepGroup, 0.09, 0.016, 0.024, -0.02, prepH + 0.033, 0.03, darkWoodMat);
-
-  // 2 stainless steel prep bowls filled with garlic/tofu & golden spice paste
-  const prepBowlGeo = trackGeo(new THREE.CylinderGeometry(0.095, 0.072, 0.07, 14));
-  const prepFillGeo = trackGeo(new THREE.CylinderGeometry(0.082, 0.082, 0.03, 14));
-  for (const [bi, [bx, bz, fillMat]] of [
-    [-0.18, 0.28, ceramicWhiteMat] as const,
-    [-0.16, -0.3, spiceOrangeMat] as const,
-  ].entries()) {
-    const bowl = new THREE.Mesh(prepBowlGeo, metalChromeMat);
-    bowl.position.set(bx, prepH + 0.035, bz);
-    prepGroup.add(bowl);
-
-    const fill = new THREE.Mesh(prepFillGeo, fillMat);
-    fill.position.set(bx, prepH + 0.058 + bi * 0.002, bz);
-    prepGroup.add(fill);
-  }
-
-  // Cooking oil bottle, dark soy sauce bottle & white seasoning jar
-  const oilBottle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.044, 0.21, 12)), oilGoldMat);
-  oilBottle.position.set(0.24, prepH + 0.105, 0.36);
-  prepGroup.add(oilBottle);
-  const soyBottle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.034, 0.038, 0.19, 12)), soySauceMat);
-  soyBottle.position.set(0.11, prepH + 0.095, 0.38);
-  prepGroup.add(soyBottle);
-  const spiceJar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.048, 0.048, 0.13, 12)), ceramicWhiteMat);
-  spiceJar.position.set(-0.02, prepH + 0.065, 0.38);
-  prepGroup.add(spiceJar);
-
-  group.add(prepGroup);
+  group.add(buildRealisticDishwashPrepTable(propCtx, prepTableSpec));
 
   // ONLY 1 stool placed on the West side of the brown Dishwash prep table
   addPlasticBaksoStool(
@@ -3182,27 +2579,33 @@ export function buildBetuahVenue(
       opacity: 0.72,
     })
   );
-  const greenSoapMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.38 }));
   for (const basinX of [46.22, 47.02]) {
     addBox(sinkGroup, 0.62, 0.16, 0.48, basinX, sinkY + sinkH - 0.1, sinkCz - 0.03, metalChromeMat);
     addBox(sinkGroup, 0.54, 0.02, 0.4, basinX, sinkY + sinkH - 0.008, sinkCz - 0.03, darkMetalMat);
     addBox(sinkGroup, 0.52, 0.014, 0.38, basinX, sinkY + sinkH + 0.002, sinkCz - 0.03, soapWaterMat);
-    // Faucet stand + gooseneck spout + valve handle
     const fz = sinkCz + 0.28;
-    addBox(sinkGroup, 0.036, 0.24, 0.036, basinX, sinkY + sinkH + 0.12, fz, metalChromeMat);
-    addBox(sinkGroup, 0.028, 0.028, 0.16, basinX, sinkY + sinkH + 0.23, fz - 0.075, metalChromeMat);
-    addBox(sinkGroup, 0.026, 0.045, 0.026, basinX, sinkY + sinkH + 0.205, fz - 0.145, metalChromeMat);
+    const post = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.016, 0.02, 0.24, 10)),
+      metalChromeMat
+    );
+    post.position.set(basinX, sinkY + sinkH + 0.12, fz);
+    sinkGroup.add(post);
+    const spout = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 10)),
+      metalChromeMat
+    );
+    spout.rotation.x = Math.PI / 2;
+    spout.position.set(basinX, sinkY + sinkH + 0.23, fz - 0.075);
+    sinkGroup.add(spout);
+    const nozzle = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.014, 0.012, 0.045, 10)),
+      metalChromeMat
+    );
+    nozzle.position.set(basinX, sinkY + sinkH + 0.205, fz - 0.145);
+    sinkGroup.add(nozzle);
     addBox(sinkGroup, 0.07, 0.022, 0.026, basinX + 0.05, sinkY + sinkH + 0.035, fz, kulkasBlueMat);
   }
-
-  // Dish soap bottle, yellow sponge, and drying plate stack beside the twin sinks
-  const soapBottle = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.038, 0.042, 0.18, 12)),
-    greenSoapMat
-  );
-  soapBottle.position.set(46.62, sinkY + sinkH + 0.09, sinkCz + 0.2);
-  sinkGroup.add(soapBottle);
-  addBox(sinkGroup, 0.1, 0.04, 0.065, 47.42, sinkY + sinkH + 0.02, sinkCz + 0.14, yellowBandWallMat);
+  enhanceDishwashSinkProps(propCtx, sinkGroup, sinkCz, sinkY, sinkH);
   group.add(sinkGroup);
 
   // North stainless open shelf rack stocked with kitchenware + white wall box
@@ -3835,6 +3238,17 @@ export function buildBetuahVenue(
   const exteriorHandle = buildBetuahExterior(group, {
     loadPhotoBackdrop: shouldLoadModels,
   });
+  const parkingHandle = buildBetuahMotorcycleParking(group);
+  const menuPostersHandle = buildBetuahL1MenuPosters(group);
+  addPlasticBaksoStool(
+    parkingHandle.group,
+    45.95,
+    0,
+    7.25,
+    'BetuahParkingAttendantStool',
+    0x2563eb,
+    3
+  );
 
   // =========================================================================
   // 7. PHOTO-ACCURATE WEATHERING, DAMAGE, EXPOSED WIRING & LIVED-IN CLUTTER
@@ -4086,90 +3500,11 @@ export function buildBetuahVenue(
   }
   group.add(l2WeatheringGroup);
 
-  // 7D. Lived-in Warung Tabletop Clutter (ashtrays, es teh glasses, mineral water bottles, red caddies)
+  // 7D. Realistic Lived-in Warung Tabletop Clutter (ashtrays, es teh manis + ice cubes, mineral water, kecap/sambal, tissue/spoon caddy)
   const tableClutterGroup = new THREE.Group();
   tableClutterGroup.name = 'BetuahTableClutter';
-
-  const ashtrayGeo = trackGeo(new THREE.CylinderGeometry(0.056, 0.048, 0.022, 12));
-  const teaGlassGeo = trackGeo(new THREE.CylinderGeometry(0.036, 0.028, 0.115, 10));
-  const teaLiquidGeo = trackGeo(new THREE.CylinderGeometry(0.031, 0.025, 0.075, 10));
-  const strawGeo = trackGeo(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6));
-  const bottleBodyGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.19, 10));
-  const bottleCapGeo = trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.022, 8));
-  const caddyGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.12, 0.09));
-
-  const teaAmberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.22, metalness: 0.05 })
-  );
-  const bottleCapMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.36 })
-  );
-  const strawMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.45 })
-  );
-  const redCaddyMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48 })
-  );
-
-  const populateTableClutter = (
-    tables: readonly RectFurnitureSpec[],
-    surfaceY: number,
-    seedOffset: number
-  ): void => {
-    for (const [idx, spec] of tables.entries()) {
-      const s = idx + seedOffset;
-      const dx = ((s * 17) % 7 - 3) * 0.06;
-      const dz = ((s * 23) % 7 - 3) * 0.05;
-
-      // Metal/glass ashtray (asbak) on most L2 & some L1 tables (Photos 4 & 5)
-      if (s % 3 !== 2) {
-        const ashtray = new THREE.Mesh(ashtrayGeo, s % 2 === 0 ? metalChromeMat : glassMat);
-        ashtray.position.set(spec.x + dx + 0.16, surfaceY + 0.011, spec.z + dz - 0.14);
-        tableClutterGroup.add(ashtray);
-      }
-
-      // Iced tea glass (es teh manis) with straw
-      if (s % 2 === 0) {
-        const gx = spec.x - 0.2 + dx * 0.6;
-        const gz = spec.z + 0.12 + dz * 0.5;
-        const glass = new THREE.Mesh(teaGlassGeo, glassMat);
-        glass.position.set(gx, surfaceY + 0.058, gz);
-        tableClutterGroup.add(glass);
-
-        const tea = new THREE.Mesh(teaLiquidGeo, teaAmberMat);
-        tea.position.set(gx, surfaceY + 0.044, gz);
-        tableClutterGroup.add(tea);
-
-        const straw = new THREE.Mesh(strawGeo, strawMat);
-        straw.position.set(gx + 0.012, surfaceY + 0.095, gz);
-        straw.rotation.z = -0.18;
-        tableClutterGroup.add(straw);
-      }
-
-      // Clear mineral water bottle with blue cap (Photo 2 & Crop 3)
-      if (s % 3 === 1) {
-        const bx = spec.x + 0.22 - dx * 0.4;
-        const bz = spec.z + 0.16;
-        const body = new THREE.Mesh(bottleBodyGeo, glassMat);
-        body.position.set(bx, surfaceY + 0.095, bz);
-        tableClutterGroup.add(body);
-
-        const cap = new THREE.Mesh(bottleCapGeo, bottleCapMat);
-        cap.position.set(bx, surfaceY + 0.2, bz);
-        tableClutterGroup.add(cap);
-      }
-
-      // Red plastic tissue/cutlery caddy
-      if (s % 4 === 0) {
-        const caddy = new THREE.Mesh(caddyGeo, redCaddyMat);
-        caddy.position.set(spec.x - 0.14, surfaceY + 0.06, spec.z - 0.18);
-        caddy.rotation.y = (s % 5) * 0.12;
-        tableClutterGroup.add(caddy);
-      }
-    }
-  };
-  populateTableClutter(l2Tables, BETUAH_L2_FLOOR_Y + 0.768, 1);
-  populateTableClutter(BETUAH_L1_SQUARE_TABLES, 0.76, 15);
+  populateRealisticTableClutter(propCtx, tableClutterGroup, l2Tables, BETUAH_L2_FLOOR_Y + 0.768, 1);
+  populateRealisticTableClutter(propCtx, tableClutterGroup, BETUAH_L1_SQUARE_TABLES, 0.76, 15);
   group.add(tableClutterGroup);
 
   // 7E. Cohesive L1 Weathering: etalase/kulkas floor grime & cracked porch stains
@@ -4382,6 +3717,9 @@ export function buildBetuahVenue(
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();
       exteriorHandle.dispose();
+      parkingHandle.dispose();
+      menuPostersHandle.dispose();
+      propTex.dispose();
       weatheredTex.dispose();
     },
   };

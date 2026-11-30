@@ -226,7 +226,9 @@ describe('betuahLayout', () => {
     expect(unrotatedTableCount).toBe(16);
     expect(ceilingBulbCount).toBe(15);
 
-    expect(handle.group.getObjectByName('BetuahL1CashierCounter')).toBeDefined();
+    const cashierCounter = handle.group.getObjectByName('BetuahL1CashierCounter');
+    expect(cashierCounter).toBeDefined();
+    expect(cashierCounter?.getObjectByName('BetuahCashierQrisStand')).toBeDefined();
     const keripikRack = handle.group.getObjectByName('BetuahL1KeripikRack');
     expect(keripikRack).toBeDefined();
     expect(keripikRack?.children.length).toBeGreaterThanOrEqual(25);
@@ -257,6 +259,9 @@ describe('betuahLayout', () => {
     if (kitchenArea) {
       const kitchenBox = new THREE.Box3().setFromObject(kitchenArea);
       expect(kitchenBox.max.x - kitchenBox.min.x).toBeGreaterThanOrEqual(3.8);
+      expect(kitchenArea.getObjectByName('BetuahKitchenWok')).toBeDefined();
+      expect(kitchenArea.getObjectByName('BetuahKitchenLpgCylinder')).toBeDefined();
+      expect(kitchenArea.getObjectByName('BetuahKitchenCobek')).toBeDefined();
     }
     const kitchenCooks = handle.group.getObjectByName('BetuahL1KitchenCooks');
     const cook1Obj = handle.group.getObjectByName('BetuahKitchenCook1');
@@ -315,6 +320,9 @@ describe('betuahLayout', () => {
       expect(sachetPouches).toBeInstanceOf(THREE.InstancedMesh);
       if (sachetPouches instanceof THREE.InstancedMesh) {
         expect(sachetPouches.count).toBeGreaterThanOrEqual(200);
+      }
+      for (let b = 0; b < 8; b++) {
+        expect(hangingSachets.getObjectByName(`BetuahSachetPrint_${b}`)).toBeDefined();
       }
       const sachetsBox = new THREE.Box3().setFromObject(hangingSachets);
       expect(sachetsBox.min.y).toBeGreaterThanOrEqual(1.55);
@@ -422,6 +430,7 @@ describe('betuahLayout', () => {
     }
     if (prepTable) {
       expect(prepTable.children.length).toBeGreaterThanOrEqual(18);
+      expect(prepTable.getObjectByName('BetuahPrepEggTray')).toBeDefined();
       const prepBox = new THREE.Box3().setFromObject(prepTable);
       expect(prepBox.max.x).toBeGreaterThanOrEqual(45.0);
     }
@@ -495,6 +504,54 @@ describe('betuahLayout', () => {
     expect(l1CashierChairCount).toBe(1);
     expect(l1CashierChairX).toBeGreaterThan(BETUAH_L1_RIGHT_TABLE.x);
     expect(l2ChairCount).toBeGreaterThanOrEqual(66);
+
+    // Realistic Warmindo Betuah 88 menu posters mounted on L1 East wall clear of fan and keripik rack
+    const menuPostersGroup = handle.group.getObjectByName('BetuahL1MenuPosters');
+    const mainMenuPoster = handle.group.getObjectByName('BetuahL1MenuPosterMain');
+    const drinksMenuPoster = handle.group.getObjectByName('BetuahL1MenuPosterDrinks');
+    expect(menuPostersGroup).toBeDefined();
+    expect(mainMenuPoster).toBeDefined();
+    expect(drinksMenuPoster).toBeDefined();
+    if (mainMenuPoster && drinksMenuPoster) {
+      const mainBox = new THREE.Box3().setFromObject(mainMenuPoster);
+      const drinksBox = new THREE.Box3().setFromObject(drinksMenuPoster);
+      for (const b of [mainBox, drinksBox]) {
+        expect(b.max.x).toBeLessThanOrEqual(BETUAH_BOUNDS.maxX + 0.02);
+        expect(b.min.x).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxX - 0.12);
+        expect(b.min.y).toBeGreaterThanOrEqual(1.65);
+        expect(b.max.y).toBeLessThanOrEqual(BETUAH_L1_HEIGHT - 0.1);
+      }
+      // East wall fan sits at z = 1.2; posters stay strictly separated on either side
+      expect(mainBox.max.z).toBeLessThan(0.9);
+      expect(drinksBox.min.z).toBeGreaterThan(1.5);
+    }
+
+    // Realistic outdoor motorcycle parking lot right outside full-open L1 South entrance
+    const parkingGroup = handle.group.getObjectByName('BetuahL1MotorcycleParking');
+    expect(parkingGroup).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahParkingCanopy')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahParkingSign')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahParkingAttendantStool')).toBeDefined();
+    if (parkingGroup) {
+      const motorcycles: THREE.Object3D[] = [];
+      parkingGroup.traverse((obj) => {
+        if (obj.name === 'BetuahParkedMotorcycle') {
+          motorcycles.push(obj);
+        }
+      });
+      expect(motorcycles.length).toBeGreaterThanOrEqual(12);
+      for (const bike of motorcycles) {
+        const bikeBox = new THREE.Box3().setFromObject(bike);
+        expect(bikeBox.min.y).toBeGreaterThanOrEqual(-0.22);
+        expect(bikeBox.min.y).toBeLessThanOrEqual(0.06);
+        expect(bikeBox.min.z).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxZ + 0.3);
+        // Sidewalk bikes must keep the central L1 entrance walkway clear
+        if (bikeBox.min.z < 9.1) {
+          const overlapsWalkway = bikeBox.max.x > 38.6 && bikeBox.min.x < 41.4;
+          expect(overlapsWalkway).toBe(false);
+        }
+      }
+    }
 
     handle.dispose();
     expect(scene.getObjectByName('RumahMakanBetuahGroup')).toBeUndefined();
@@ -586,6 +643,54 @@ describe('betuahLayout', () => {
       expect(headerBox.min.y).toBeGreaterThanOrEqual(BETUAH_L1_HEIGHT - 0.02);
       expect(headerBox.min.x).toBeLessThanOrEqual(BETUAH_BOUNDS.minX - 0.15);
       expect(headerBox.max.x).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxX + 0.15);
+    }
+
+    // Realistic Warmindo Betuah 88 menu posters mounted on L1 East wall clear of fan and keripik rack
+    const menuPostersGroup = handle.group.getObjectByName('BetuahL1MenuPosters');
+    const mainMenuPoster = handle.group.getObjectByName('BetuahL1MenuPosterMain');
+    const drinksMenuPoster = handle.group.getObjectByName('BetuahL1MenuPosterDrinks');
+    expect(menuPostersGroup).toBeDefined();
+    expect(mainMenuPoster).toBeDefined();
+    expect(drinksMenuPoster).toBeDefined();
+    if (mainMenuPoster && drinksMenuPoster) {
+      const mainBox = new THREE.Box3().setFromObject(mainMenuPoster);
+      const drinksBox = new THREE.Box3().setFromObject(drinksMenuPoster);
+      for (const b of [mainBox, drinksBox]) {
+        expect(b.max.x).toBeLessThanOrEqual(BETUAH_BOUNDS.maxX + 0.02);
+        expect(b.min.x).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxX - 0.12);
+        expect(b.min.y).toBeGreaterThanOrEqual(1.65);
+        expect(b.max.y).toBeLessThanOrEqual(BETUAH_L1_HEIGHT - 0.1);
+      }
+      // East wall fan sits at z = 1.2; posters stay strictly separated on either side
+      expect(mainBox.max.z).toBeLessThan(0.9);
+      expect(drinksBox.min.z).toBeGreaterThan(1.5);
+    }
+
+    // Realistic outdoor motorcycle parking lot right outside full-open L1 South entrance
+    const parkingGroup = handle.group.getObjectByName('BetuahL1MotorcycleParking');
+    expect(parkingGroup).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahParkingCanopy')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahParkingSign')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahParkingAttendantStool')).toBeDefined();
+    if (parkingGroup) {
+      const motorcycles: THREE.Object3D[] = [];
+      parkingGroup.traverse((obj) => {
+        if (obj.name === 'BetuahParkedMotorcycle') {
+          motorcycles.push(obj);
+        }
+      });
+      expect(motorcycles.length).toBeGreaterThanOrEqual(12);
+      for (const bike of motorcycles) {
+        const bikeBox = new THREE.Box3().setFromObject(bike);
+        expect(bikeBox.min.y).toBeGreaterThanOrEqual(-0.22);
+        expect(bikeBox.min.y).toBeLessThanOrEqual(0.06);
+        expect(bikeBox.min.z).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxZ + 0.3);
+        // Sidewalk bikes must keep the central L1 entrance walkway clear
+        if (bikeBox.min.z < 9.1) {
+          const overlapsWalkway = bikeBox.max.x > 38.6 && bikeBox.min.x < 41.4;
+          expect(overlapsWalkway).toBe(false);
+        }
+      }
     }
 
     handle.dispose();

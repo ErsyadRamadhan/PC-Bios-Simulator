@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { InteractablePart } from '../store/useLabStore';
+import { buildBetuahExterior } from './betuahExterior';
+import { buildBetuahKitchenCooks } from './betuahKitchenCooks';
+import { createBetuahWeatheringTextures } from './betuahTextures';
+import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import {
   BETUAH_BOUNDS,
   BETUAH_DEPTH,
@@ -8,11 +12,15 @@ import {
   BETUAH_L1_ETALASE_FRONT,
   BETUAH_L1_ETALASE_SIDE,
   BETUAH_L1_HEIGHT,
+  BETUAH_L1_KERIPIK_RACK,
   BETUAH_L1_KULKAS,
   BETUAH_L1_RIGHT_TABLE,
   BETUAH_L1_SQUARE_TABLES,
+  BETUAH_L2_BOUNDS,
+  BETUAH_L2_CENTER_PILLAR,
   BETUAH_L2_CENTER_TABLES,
   BETUAH_L2_DISHWASH_BOUNDS,
+  BETUAH_L2_DISHWASH_DIVIDER_BOUNDS,
   BETUAH_L2_FLOOR_Y,
   BETUAH_L2_HEIGHT,
   BETUAH_L2_LEFT_TABLES,
@@ -22,6 +30,9 @@ import {
   BETUAH_ROOF_Y,
   BETUAH_SLAB_THICKNESS,
   BETUAH_STAIR_BOUNDS,
+  BETUAH_STAIR_LANDING_BOUNDS,
+  BETUAH_STAIR_LOWER_BOUNDS,
+  BETUAH_STAIR_MID_LANDING_BOUNDS,
   BETUAH_WIDTH,
   type RectFurnitureSpec,
 } from './betuahLayout';
@@ -43,6 +54,12 @@ export const BETUAH_OPEN_SOURCE_MODELS = {
   foodStew: '/models/betuah/food_stew.gltf',
   potStew: '/models/betuah/pot_A_stew.gltf',
   ketchup: '/models/betuah/ketchup.gltf',
+  baksoStool: '/models/betuah/Stool.glb',
+  curtainSingle: '/models/betuah/Curtains_Single.glb',
+  shelfLarge: '/models/betuah/Shelf_Large.glb',
+  pantryFridge: '/models/betuah/Kitchen_Fridge.glb',
+  serviceDoor: '/models/betuah/Door_2.glb',
+  ceilingFan: '/models/betuah/ceilingFan.glb',
 } as const;
 
 export type BetuahModelKey = keyof typeof BETUAH_OPEN_SOURCE_MODELS;
@@ -51,10 +68,20 @@ export interface BetuahBuildOptions {
   autoLoadAssets?: boolean;
 }
 
+export interface BetuahUpdateState {
+  wcDoorOpen: boolean;
+  tvPoweredOn?: boolean;
+  tvChannelIndex?: number;
+  tvMuted?: boolean;
+  audioVolume?: number;
+  audioMuted?: boolean;
+  inBetuah?: boolean;
+}
+
 export interface BetuahHandle {
   group: THREE.Group;
   interactables: THREE.Object3D[];
-  update: (state: { wcDoorOpen: boolean }, dtSec: number) => void;
+  update: (state: BetuahUpdateState, dtSec: number) => void;
   dispose: () => void;
 }
 
@@ -67,97 +94,6 @@ function registerInteractable(
   list.push(mesh);
 }
 
-function createSignTexture(
-  width: number,
-  height: number,
-  bgColor: string,
-  borderColor: string,
-  title: string,
-  subtitle?: string,
-  titleColor = '#ffffff',
-  subColor = '#fef08a'
-): THREE.CanvasTexture | null {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  let ctx: CanvasRenderingContext2D | null = null;
-  try {
-    ctx = canvas.getContext('2d');
-  } catch {
-    ctx = null;
-  }
-  if (!ctx) return null;
-
-  ctx.fillStyle = bgColor;
-  ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = Math.max(4, Math.round(height * 0.05));
-  ctx.strokeRect(6, 6, width - 12, height - 12);
-
-  const maxTextWidth = width - 28;
-  ctx.fillStyle = titleColor;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  if (subtitle) {
-    ctx.font = `bold ${Math.round(height * 0.34)}px "Segoe UI", Arial, sans-serif`;
-    ctx.fillText(title, width / 2, height * 0.38, maxTextWidth);
-    ctx.fillStyle = subColor;
-    ctx.font = `600 ${Math.round(height * 0.19)}px "Segoe UI", Arial, sans-serif`;
-    ctx.fillText(subtitle, width / 2, height * 0.72, maxTextWidth);
-  } else {
-    ctx.font = `bold ${Math.round(height * 0.42)}px "Segoe UI", Arial, sans-serif`;
-    ctx.fillText(title, width / 2, height / 2, maxTextWidth);
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function createTileTexture(
-  baseHex: string,
-  groutHex: string,
-  grid: number
-): THREE.CanvasTexture | null {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  let ctx: CanvasRenderingContext2D | null = null;
-  try {
-    ctx = canvas.getContext('2d');
-  } catch {
-    ctx = null;
-  }
-  if (!ctx) return null;
-
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = groutHex;
-  ctx.lineWidth = 3;
-  const step = size / grid;
-  for (let i = 0; i <= grid; i++) {
-    const pos = Math.round(i * step);
-    ctx.beginPath();
-    ctx.moveTo(pos, 0);
-    ctx.lineTo(pos, size);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, pos);
-    ctx.lineTo(size, pos);
-    ctx.stroke();
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(6, 7);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 export function buildBetuahVenue(
   scene: THREE.Scene,
   options: BetuahBuildOptions = {}
@@ -168,7 +104,6 @@ export function buildBetuahVenue(
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
-  const textures: THREE.Texture[] = [];
   const loadedRoots: THREE.Object3D[] = [];
   let disposed = false;
 
@@ -179,10 +114,6 @@ export function buildBetuahVenue(
   const trackMat = <T extends THREE.Material>(mat: T): T => {
     materials.push(mat);
     return mat;
-  };
-  const trackTex = <T extends THREE.Texture | null>(tex: T): T => {
-    if (tex) textures.push(tex);
-    return tex;
   };
   const sharedHitboxMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
 
@@ -296,140 +227,266 @@ export function buildBetuahVenue(
     slot.slotGroup.add(clone);
   };
 
-  // Textures
-  const floorTileTex = trackTex(createTileTexture('#efe7da', '#d4c6b0', 4));
-  const wetTileTex = trackTex(createTileTexture('#e4eef4', '#94b5cb', 6));
+  // Weathered procedural PBR texture pack (deterministic, jsdom-safe)
+  const weatheredTex = createBetuahWeatheringTextures();
+  const posterTex = weatheredTex.weatheredPosterMap;
 
-  // Shared materials
-  const floorMat = trackMat(
+  // Shared materials (crisp uniform wall paint + matching L1/L2 Betuah environment)
+  const l2FloorMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xf4ede0,
-      map: floorTileTex ?? undefined,
-      roughness: 0.72,
+      color: 0xffffff,
+      map: weatheredTex.l2TerracottaMap ?? undefined,
+      roughnessMap: weatheredTex.l2TerracottaRoughness ?? undefined,
+      bumpMap: weatheredTex.l2TerracottaBump ?? undefined,
+      bumpScale: 0.012,
+      roughness: 0.68,
       metalness: 0.05,
+    })
+  );
+  const l2CeilingMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: weatheredTex.l2CeilingMap ?? undefined,
+      bumpMap: weatheredTex.l2CeilingBump ?? undefined,
+      bumpScale: 0.018,
+      roughnessMap: weatheredTex.l2CeilingRoughness ?? undefined,
+      roughness: 0.92,
+      metalness: 0.01,
+    })
+  );
+  const triColorWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: weatheredTex.triColorWallMap ? 0xffffff : 0xdc2626,
+      map: weatheredTex.triColorWallMap ?? undefined,
+      bumpMap: weatheredTex.triColorWallBump ?? undefined,
+      bumpScale: 0.004,
+      roughness: 0.85,
+      metalness: 0.02,
+    })
+  );
+  const redWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      bumpMap: weatheredTex.triColorWallBump ?? undefined,
+      bumpScale: 0.004,
+      roughness: 0.85,
+      metalness: 0.02,
+    })
+  );
+  const yellowBandWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      bumpMap: weatheredTex.triColorWallBump ?? undefined,
+      bumpScale: 0.004,
+      roughness: 0.85,
+      metalness: 0.02,
+    })
+  );
+  const greenWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x16a34a,
+      bumpMap: weatheredTex.triColorWallBump ?? undefined,
+      bumpScale: 0.004,
+      roughness: 0.85,
+      metalness: 0.02,
+    })
+  );
+  const greenParapetMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: weatheredTex.greenParapetMap ? 0xffffff : 0x16a34a,
+      map: weatheredTex.greenParapetMap ?? undefined,
+      bumpMap: weatheredTex.triColorWallBump ?? undefined,
+      bumpScale: 0.004,
+      roughness: 0.85,
+      metalness: 0.02,
+    })
+  );
+  const yellowTableMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: weatheredTex.yellowTableMap ? 0xffffff : 0xf2c21a,
+      map: weatheredTex.yellowTableMap ?? undefined,
+      roughness: 0.42,
+      metalness: 0.06,
+    })
+  );
+  const bambooBlindMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: weatheredTex.bambooBlindMap ?? undefined,
+      transparent: true,
+      alphaTest: 0.16,
+      side: THREE.DoubleSide,
+      roughness: 0.92,
+    })
+  );
+  const balconyWireMeshMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: weatheredTex.balconyWireMeshMap ?? undefined,
+      transparent: true,
+      alphaTest: 0.12,
+      side: THREE.DoubleSide,
+      roughness: 0.72,
+      metalness: 0.42,
+    })
+  );
+  const polycarbonateAwningMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: weatheredTex.polycarbonateAwningMap ?? undefined,
+      emissive: 0xcbe0f8,
+      emissiveIntensity: 0.22,
+      transparent: true,
+      opacity: 0.48,
+      roughness: 0.28,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    })
+  );
+  const redCurtainMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xc92222,
+      roughness: 0.84,
+      metalness: 0.02,
+    })
+  );
+  const fanBladeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xc9bfb0,
+      roughness: 0.62,
+      metalness: 0.18,
     })
   );
   const wetFloorMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xecf5fb,
-      map: wetTileTex ?? undefined,
-      roughness: 0.45,
-      metalness: 0.08,
+      color: 0xf4f7f8,
+      map: weatheredTex.wetTileMap ?? undefined,
+      roughness: 0.48,
+      metalness: 0.06,
     })
   );
   const creamWallMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xf5ebd8,
-      roughness: 0.88,
+      color: 0xffffff,
+      map: weatheredTex.creamWallMap ?? undefined,
+      bumpMap: weatheredTex.creamWallBump ?? undefined,
+      bumpScale: 0.012,
+      roughness: 0.9,
       metalness: 0.02,
     })
   );
   const ceilingMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xfaf7f0,
-      roughness: 0.9,
+      color: 0xf3eee4,
+      map: weatheredTex.l2CeilingMap ?? undefined,
+      roughness: 0.92,
       metalness: 0.02,
     })
   );
   const woodBrownMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x9a5528,
-      roughness: 0.52,
-      metalness: 0.08,
+      color: 0xffffff,
+      map: weatheredTex.weatheredWoodMap ?? undefined,
+      roughness: 0.64,
+      metalness: 0.05,
     })
   );
   const darkWoodMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x5c2e14,
-      roughness: 0.62,
-      metalness: 0.06,
+      color: 0x8f6e56,
+      map: weatheredTex.weatheredWoodMap ?? undefined,
+      roughness: 0.72,
+      metalness: 0.04,
     })
   );
   const chairSeatMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x733a1b,
-      roughness: 0.58,
-      metalness: 0.06,
+      roughness: 0.64,
+      metalness: 0.05,
     })
   );
   const baksoPlasticMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      roughness: 0.36,
-      metalness: 0.04,
+      color: 0xd62626,
+      roughness: 0.44,
+      metalness: 0.03,
     })
   );
   const baksoHoleMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x450a0a,
-      roughness: 0.65,
+      roughness: 0.72,
       metalness: 0.02,
     })
   );
   const etalaseYellowMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
-      roughness: 0.38,
-      metalness: 0.14,
+      color: 0xeeb816,
+      roughness: 0.44,
+      metalness: 0.12,
     })
   );
   const kulkasBlueMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x1d4ed8,
-      roughness: 0.34,
-      metalness: 0.22,
+      roughness: 0.4,
+      metalness: 0.18,
     })
   );
   const metalChromeMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xdbe2ea,
-      roughness: 0.24,
-      metalness: 0.82,
+      color: 0xd0d7df,
+      roughness: 0.34,
+      metalness: 0.74,
     })
   );
   const darkMetalMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x2a313c,
-      roughness: 0.42,
-      metalness: 0.62,
+      color: 0x2a313a,
+      roughness: 0.54,
+      metalness: 0.54,
     })
   );
   const glassMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: 0xdff2ff,
       transparent: true,
-      opacity: 0.34,
-      roughness: 0.08,
+      opacity: 0.36,
+      roughness: 0.14,
       metalness: 0.06,
       side: THREE.DoubleSide,
     })
   );
   const stairTreadMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x5c361e,
-      roughness: 0.72,
-      metalness: 0.08,
+      color: 0xffffff,
+      map: weatheredTex.weatheredStairTreadMap ?? undefined,
+      roughness: 0.78,
+      metalness: 0.05,
     })
   );
   const sidewalkMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x9aa3af,
-      roughness: 0.9,
-      metalness: 0.04,
+      color: 0xffffff,
+      map: weatheredTex.weatheredSidewalkMap ?? undefined,
+      roughness: 0.94,
+      metalness: 0.03,
     })
   );
   const ceramicWhiteMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.28,
-      metalness: 0.08,
+      color: 0xf1f3f5,
+      roughness: 0.36,
+      metalness: 0.06,
     })
   );
   const wcDoorMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x854d27,
-      roughness: 0.56,
-      metalness: 0.08,
+      color: 0xffffff,
+      map: weatheredTex.weatheredServiceDoorMap ?? undefined,
+      roughness: 0.64,
+      metalness: 0.05,
     })
   );
   const lampEmissiveMat = trackMat(
@@ -437,7 +494,50 @@ export function buildBetuahVenue(
       color: 0xfff8e6,
       emissive: 0xffedd5,
       emissiveIntensity: 0.95,
-      roughness: 0.2,
+      roughness: 0.24,
+    })
+  );
+  const darkCableMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x1e2024,
+      roughness: 0.78,
+      metalness: 0.08,
+    })
+  );
+  const rustTrimMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x5c4738,
+      roughness: 0.82,
+      metalness: 0.38,
+    })
+  );
+  const grimeDecalMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x2b221a,
+      map: weatheredTex.grimeDecalMap ?? undefined,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.95,
+      metalness: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      side: THREE.DoubleSide,
+    })
+  );
+  const wetPuddleMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x5e7c92,
+      map: weatheredTex.grimeDecalMap ?? undefined,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.1,
+      metalness: 0.15,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     })
   );
 
@@ -463,84 +563,60 @@ export function buildBetuahVenue(
     x: number,
     floorY: number,
     z: number,
-    name: string
+    name: string,
+    tintHex = 0xdc2626,
+    wearSeed = 0
   ): THREE.Group => {
+    const yawJitter = wearSeed > 0 ? (((wearSeed * 37) % 11) - 5) * 0.024 : 0;
+    const roughWear = 0.42 + (wearSeed % 4) * 0.04;
     const { slotGroup, fallbackGroup } = registerModelSlot(
       parent,
-      'stoolBarSquare',
+      'baksoStool',
       x,
       floorY,
       z,
-      0,
-      0.32,
-      0.45,
-      0.32,
+      yawJitter,
+      0.36,
+      0.44,
+      0.36,
       {
         name,
-        uniform: true,
-        tintHex: 0xdc2626,
+        uniform: false,
+        tintHex,
         tintBlend: 0.88,
-        roughnessOverride: 0.36,
+        roughnessOverride: roughWear,
       }
     );
 
-    // Molded square plastic seat + skirt + center grab hole (fallback for jsdom/offline)
-    addBox(fallbackGroup, 0.3, 0.035, 0.3, 0, 0.44, 0, baksoPlasticMat);
-    addBox(fallbackGroup, 0.285, 0.055, 0.285, 0, 0.405, 0, baksoPlasticMat);
-    addBox(fallbackGroup, 0.085, 0.008, 0.032, 0, 0.46, 0, baksoHoleMat);
+    // Classic molded plastic bakso stool finger-hole detail on seat top
+    addBox(slotGroup, 0.08, 0.008, 0.032, 0, 0.442, 0, baksoHoleMat);
+
+    // Molded square plastic seat + skirt (fallback for jsdom/offline)
+    addBox(fallbackGroup, 0.34, 0.035, 0.34, 0, 0.425, 0, baksoPlasticMat);
+    addBox(fallbackGroup, 0.32, 0.055, 0.32, 0, 0.39, 0, baksoPlasticMat);
 
     // 4 splayed plastic legs + mid-height reinforcing crossbars
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const leg = addBox(
           fallbackGroup,
-          0.038,
-          0.42,
-          0.038,
-          sx * 0.12,
-          0.21,
-          sz * 0.12,
+          0.042,
+          0.41,
+          0.042,
+          sx * 0.135,
+          0.205,
+          sz * 0.135,
           baksoPlasticMat
         );
         leg.rotation.z = -sx * 0.08;
         leg.rotation.x = sz * 0.08;
       }
     }
-    addBox(fallbackGroup, 0.24, 0.024, 0.024, 0, 0.16, 0.125, baksoPlasticMat);
-    addBox(fallbackGroup, 0.24, 0.024, 0.024, 0, 0.16, -0.125, baksoPlasticMat);
-    addBox(fallbackGroup, 0.024, 0.024, 0.24, 0.125, 0.16, 0, baksoPlasticMat);
-    addBox(fallbackGroup, 0.024, 0.024, 0.24, -0.125, 0.16, 0, baksoPlasticMat);
+    addBox(fallbackGroup, 0.27, 0.024, 0.024, 0, 0.16, 0.14, baksoPlasticMat);
+    addBox(fallbackGroup, 0.27, 0.024, 0.024, 0, 0.16, -0.14, baksoPlasticMat);
+    addBox(fallbackGroup, 0.024, 0.024, 0.27, 0.14, 0.16, 0, baksoPlasticMat);
+    addBox(fallbackGroup, 0.024, 0.024, 0.27, -0.14, 0.16, 0, baksoPlasticMat);
 
-    return slotGroup;
-  };
-
-  const addWoodChair = (
-    parent: THREE.Object3D,
-    cx: number,
-    floorY: number,
-    cz: number,
-    facingAngle: number,
-    name: string
-  ): THREE.Group => {
-    const { slotGroup, fallbackGroup } = registerModelSlot(
-      parent,
-      'chairDesk',
-      cx,
-      floorY,
-      cz,
-      facingAngle,
-      0.56,
-      0.92,
-      0.56,
-      { name, uniform: true }
-    );
-    addBox(fallbackGroup, 0.38, 0.045, 0.38, 0, 0.44, 0, chairSeatMat);
-    addBox(fallbackGroup, 0.38, 0.44, 0.045, 0, 0.68, -0.17, woodBrownMat);
-    for (const lx of [-0.15, 0.15]) {
-      for (const lz of [-0.15, 0.15]) {
-        addBox(fallbackGroup, 0.045, 0.44, 0.045, lx, 0.22, lz, darkWoodMat);
-      }
-    }
     return slotGroup;
   };
 
@@ -548,98 +624,172 @@ export function buildBetuahVenue(
     parent: THREE.Object3D,
     spec: RectFurnitureSpec,
     floorY: number,
-    seatingMode: 'PLASTIC_BAKSO_L1' | 'PLASTIC_BAKSO_L2' | 'NONE'
+    seatingMode: 'PLASTIC_BAKSO_L1' | 'PLASTIC_BAKSO_L2' | 'NONE',
+    tableIndex = 0
   ): void => {
     const tableHeight = 0.76;
     const topThickness = 0.055;
-    const { fallbackGroup } = registerModelSlot(
-      parent,
-      'table',
-      spec.x,
-      floorY,
-      spec.z,
-      0,
-      spec.width,
-      tableHeight,
-      spec.depth,
-      {
-        uniform: false,
-        tintHex: 0x9a5528,
-        tintBlend: 0.84,
-        roughnessOverride: 0.54,
-      }
-    );
+    const isLongZ = spec.depth > spec.width;
+    const tableRotY = isLongZ ? Math.PI / 2 : 0;
+    const localWidth = isLongZ ? spec.depth : spec.width;
+    const localDepth = isLongZ ? spec.width : spec.depth;
+    const aspectRatio = localWidth / Math.max(0.01, localDepth);
 
-    // Fallback tabletop + 4 legs
-    addBox(
-      fallbackGroup,
-      spec.width,
-      topThickness,
-      spec.depth,
-      0,
-      tableHeight - topThickness / 2,
-      0,
-      woodBrownMat
-    );
-    const legInsetX = Math.max(0.08, spec.width / 2 - 0.09);
-    const legInsetZ = Math.max(0.08, spec.depth / 2 - 0.09);
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        addBox(
-          fallbackGroup,
-          0.06,
-          tableHeight - topThickness,
-          0.06,
-          sx * legInsetX,
-          (tableHeight - topThickness) / 2,
-          sz * legInsetZ,
-          darkWoodMat
-        );
+    if (aspectRatio >= 1.35) {
+      const { slotGroup, fallbackGroup } = registerModelSlot(
+        parent,
+        'table',
+        spec.x,
+        floorY,
+        spec.z,
+        tableRotY,
+        localWidth,
+        tableHeight,
+        localDepth,
+        {
+          name: 'BetuahDiningTable',
+          uniform: false,
+          tintHex: 0x9a5528,
+          tintBlend: 0.84,
+          roughnessOverride: 0.54,
+        }
+      );
+
+      // Fallback tabletop + 4 legs aligned with table local axes
+      addBox(
+        fallbackGroup,
+        localWidth,
+        topThickness,
+        localDepth,
+        0,
+        tableHeight - topThickness / 2,
+        0,
+        woodBrownMat
+      );
+      const legInsetX = Math.max(0.08, localWidth / 2 - 0.09);
+      const legInsetZ = Math.max(0.08, localDepth / 2 - 0.09);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          addBox(
+            fallbackGroup,
+            0.06,
+            tableHeight - topThickness,
+            0.06,
+            sx * legInsetX,
+            (tableHeight - topThickness) / 2,
+            sz * legInsetZ,
+            darkWoodMat
+          );
+        }
       }
+
+      // Plain yellow laminated tabletop inside slotGroup so orientation rotates cleanly
+      addBox(
+        slotGroup,
+        localWidth - 0.006,
+        0.008,
+        localDepth - 0.02,
+        0,
+        tableHeight + 0.004,
+        0,
+        yellowTableMat
+      );
+    } else {
+      // Square table built unstretched (avoid stretching 1.88:1 rectangular table.glb onto 1:1)
+      const squareTableGroup = new THREE.Group();
+      squareTableGroup.name = 'BetuahDiningTable';
+      squareTableGroup.position.set(spec.x, floorY, spec.z);
+      squareTableGroup.rotation.y = 0;
+
+      addBox(
+        squareTableGroup,
+        localWidth,
+        topThickness,
+        localDepth,
+        0,
+        tableHeight - topThickness / 2,
+        0,
+        woodBrownMat
+      );
+      const legInsetX = Math.max(0.08, localWidth / 2 - 0.09);
+      const legInsetZ = Math.max(0.08, localDepth / 2 - 0.09);
+      const legH = tableHeight - topThickness;
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          addBox(
+            squareTableGroup,
+            0.06,
+            legH,
+            0.06,
+            sx * legInsetX,
+            legH / 2,
+            sz * legInsetZ,
+            darkWoodMat
+          );
+        }
+      }
+      // Under-table wooden apron beams spanning cleanly between legs
+      const apronY = tableHeight - topThickness - 0.038;
+      addBox(squareTableGroup, legInsetX * 2 - 0.04, 0.075, 0.032, 0, apronY, legInsetZ, darkWoodMat);
+      addBox(squareTableGroup, legInsetX * 2 - 0.04, 0.075, 0.032, 0, apronY, -legInsetZ, darkWoodMat);
+      addBox(squareTableGroup, 0.032, 0.075, legInsetZ * 2 - 0.04, legInsetX, apronY, 0, darkWoodMat);
+      addBox(squareTableGroup, 0.032, 0.075, legInsetZ * 2 - 0.04, -legInsetX, apronY, 0, darkWoodMat);
+
+      addBox(
+        squareTableGroup,
+        localWidth - 0.006,
+        0.008,
+        localDepth - 0.02,
+        0,
+        tableHeight + 0.004,
+        0,
+        yellowTableMat
+      );
+      parent.add(squareTableGroup);
     }
 
     if (seatingMode === 'NONE') return;
 
-    const stoolName =
-      seatingMode === 'PLASTIC_BAKSO_L1' ? 'BetuahL1PlasticStool' : 'BetuahL2Chair';
+    const isL2 = seatingMode === 'PLASTIC_BAKSO_L2';
+    const stoolName = isL2 ? 'BetuahL2Chair' : 'BetuahL1PlasticStool';
+    const stoolTint = isL2 ? (tableIndex % 2 === 0 ? 0x27272a : 0x7c5332) : 0xdc2626;
     const offset = 0.18;
 
     if (spec.depth > spec.width * 1.45) {
       const rows = spec.depth > 2.2 ? [-0.72, 0, 0.72] : [-0.48, 0.48];
-      for (const rz of rows) {
-        addPlasticBaksoStool(parent, spec.x - spec.width / 2 - offset, floorY, spec.z + rz, stoolName);
-        addPlasticBaksoStool(parent, spec.x + spec.width / 2 + offset, floorY, spec.z + rz, stoolName);
+      for (const [ri, rz] of rows.entries()) {
+        addPlasticBaksoStool(parent, spec.x - spec.width / 2 - offset, floorY, spec.z + rz, stoolName, stoolTint, tableIndex * 7 + ri * 2 + 1);
+        addPlasticBaksoStool(parent, spec.x + spec.width / 2 + offset, floorY, spec.z + rz, stoolName, stoolTint, tableIndex * 7 + ri * 2 + 2);
       }
     } else if (spec.width > spec.depth * 1.45) {
       const cols = spec.width > 1.9 ? [-0.68, 0, 0.68] : [-0.44, 0.44];
-      for (const cx of cols) {
-        addPlasticBaksoStool(parent, spec.x + cx, floorY, spec.z - spec.depth / 2 - offset, stoolName);
-        addPlasticBaksoStool(parent, spec.x + cx, floorY, spec.z + spec.depth / 2 + offset, stoolName);
+      for (const [ci, cx] of cols.entries()) {
+        addPlasticBaksoStool(parent, spec.x + cx, floorY, spec.z - spec.depth / 2 - offset, stoolName, stoolTint, tableIndex * 9 + ci * 2 + 1);
+        addPlasticBaksoStool(parent, spec.x + cx, floorY, spec.z + spec.depth / 2 + offset, stoolName, stoolTint, tableIndex * 9 + ci * 2 + 2);
       }
     } else {
       // Square table: 4 plastic bakso stools around all 4 sides
-      addPlasticBaksoStool(parent, spec.x, floorY, spec.z - spec.depth / 2 - offset, stoolName);
-      addPlasticBaksoStool(parent, spec.x, floorY, spec.z + spec.depth / 2 + offset, stoolName);
-      addPlasticBaksoStool(parent, spec.x - spec.width / 2 - offset, floorY, spec.z, stoolName);
-      addPlasticBaksoStool(parent, spec.x + spec.width / 2 + offset, floorY, spec.z, stoolName);
+      addPlasticBaksoStool(parent, spec.x, floorY, spec.z - spec.depth / 2 - offset, stoolName, stoolTint, tableIndex * 5 + 1);
+      addPlasticBaksoStool(parent, spec.x, floorY, spec.z + spec.depth / 2 + offset, stoolName, stoolTint, tableIndex * 5 + 2);
+      addPlasticBaksoStool(parent, spec.x - spec.width / 2 - offset, floorY, spec.z, stoolName, stoolTint, tableIndex * 5 + 3);
+      addPlasticBaksoStool(parent, spec.x + spec.width / 2 + offset, floorY, spec.z, stoolName, stoolTint, tableIndex * 5 + 4);
     }
   };
 
   // =========================================================================
   // 1. FLOOR SLABS & PERIMETER WALLS (L1 + L2)
   // =========================================================================
-  const totalHeight = BETUAH_ROOF_Y;
 
-  // L1 ground floor
+  // L1 ground floor (matching L2 terracotta ceramic floor; tucked 8cm under West/East/North walls, flush with sidewalk at +Z)
   addBox(
     group,
-    BETUAH_WIDTH,
+    BETUAH_WIDTH + 0.16,
     0.16,
-    BETUAH_DEPTH,
+    BETUAH_DEPTH + 0.08,
     BETUAH_ORIGIN.x,
     -0.08,
-    BETUAH_ORIGIN.z,
-    floorMat
+    BETUAH_ORIGIN.z - 0.04,
+    l2FloorMat
   );
 
   // Exterior entrance sidewalk porch south of Pintu Masuk L1
@@ -654,135 +804,208 @@ export function buildBetuahVenue(
     sidewalkMat
   );
 
-  // North back wall (z = -6.0, full height L1+L2)
-  addBox(
+  // =========================================================================
+  // 1A. LANTAI 1 PERIMETER WALLS & ROOF SLAB (z in [-6.0, +6.0], y = 0..3.34)
+  // =========================================================================
+  // L1 North back wall (z = -6.0) - matching crisp Red-Yellow-Green tri-color wall
+  const l1NorthWall = addBox(
     group,
-    BETUAH_WIDTH + 0.24,
-    totalHeight,
+    BETUAH_WIDTH + 0.32,
+    BETUAH_L2_FLOOR_Y,
     0.16,
     BETUAH_ORIGIN.x,
-    totalHeight / 2,
+    BETUAH_L2_FLOOR_Y / 2,
     BETUAH_BOUNDS.minZ - 0.08,
-    creamWallMat
+    triColorWallMat
   );
-
-  // East wall (+X = 45.2, full height L1+L2)
-  addBox(
-    group,
-    0.16,
-    totalHeight,
-    BETUAH_DEPTH + 0.24,
-    BETUAH_BOUNDS.maxX + 0.08,
-    totalHeight / 2,
-    BETUAH_ORIGIN.z,
-    creamWallMat
-  );
-
-  // West wall (-X = 34.8): solid on L1, openings on L2 for WC & Dishwash
-  addBox(
+  l1NorthWall.name = 'BetuahL1NorthWall';
+  // L1 East wall (+X = 45.2, exact depth BETUAH_DEPTH so zero corner overlap)
+  const l1EastWall = addBox(
     group,
     0.16,
     BETUAH_L2_FLOOR_Y,
-    BETUAH_DEPTH + 0.24,
+    BETUAH_DEPTH,
+    BETUAH_BOUNDS.maxX + 0.08,
+    BETUAH_L2_FLOOR_Y / 2,
+    BETUAH_ORIGIN.z,
+    triColorWallMat
+  );
+  l1EastWall.name = 'BetuahL1EastWall';
+  // L1 West wall (-X = 34.8, exact depth BETUAH_DEPTH so zero corner overlap)
+  const l1WestWall = addBox(
+    group,
+    0.16,
+    BETUAH_L2_FLOOR_Y,
+    BETUAH_DEPTH,
     BETUAH_BOUNDS.minX - 0.08,
     BETUAH_L2_FLOOR_Y / 2,
     BETUAH_ORIGIN.z,
-    creamWallMat
+    triColorWallMat
   );
-  // L2 West wall north of WC door (z from -6.0 to -5.13)
-  const wcDoorMinZ = BETUAH_L2_WC_BOUNDS.doorCenterZ - BETUAH_L2_WC_BOUNDS.doorHalfWidth;
-  const wcDoorMaxZ = BETUAH_L2_WC_BOUNDS.doorCenterZ + BETUAH_L2_WC_BOUNDS.doorHalfWidth;
-  addBox(
+  l1WestWall.name = 'BetuahL1WestWall';
+  // L1 South storefront (z = +6.0): completely open (no front wall, only top ceiling fascia trim)
+  const l1SouthOpenHeader = addBox(
     group,
-    0.16,
-    BETUAH_L2_HEIGHT,
-    wcDoorMinZ - BETUAH_BOUNDS.minZ,
-    BETUAH_BOUNDS.minX - 0.08,
-    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
-    (BETUAH_BOUNDS.minZ + wcDoorMinZ) / 2,
-    creamWallMat
-  );
-  // Transom above WC door
-  addBox(
-    group,
-    0.16,
-    BETUAH_L2_HEIGHT - 2.12,
-    wcDoorMaxZ - wcDoorMinZ,
-    BETUAH_BOUNDS.minX - 0.08,
-    BETUAH_L2_FLOOR_Y + 2.12 + (BETUAH_L2_HEIGHT - 2.12) / 2,
-    BETUAH_L2_WC_BOUNDS.doorCenterZ,
-    creamWallMat
-  );
-  // L2 West wall between WC door and Dishwash door
-  addBox(
-    group,
-    0.16,
-    BETUAH_L2_HEIGHT,
-    BETUAH_L2_DISHWASH_BOUNDS.doorMinZ - wcDoorMaxZ,
-    BETUAH_BOUNDS.minX - 0.08,
-    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
-    (wcDoorMaxZ + BETUAH_L2_DISHWASH_BOUNDS.doorMinZ) / 2,
-    creamWallMat
-  );
-  // Transom above Dishwash doorway
-  addBox(
-    group,
-    0.16,
-    BETUAH_L2_HEIGHT - 2.18,
-    BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ - BETUAH_L2_DISHWASH_BOUNDS.doorMinZ,
-    BETUAH_BOUNDS.minX - 0.08,
-    BETUAH_L2_FLOOR_Y + 2.18 + (BETUAH_L2_HEIGHT - 2.18) / 2,
-    (BETUAH_L2_DISHWASH_BOUNDS.doorMinZ + BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ) / 2,
-    creamWallMat
-  );
-  // L2 West wall south of Dishwash doorway to South corner
-  addBox(
-    group,
-    0.16,
-    BETUAH_L2_HEIGHT,
-    BETUAH_BOUNDS.maxZ - BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ,
-    BETUAH_BOUNDS.minX - 0.08,
-    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
-    (BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ + BETUAH_BOUNDS.maxZ) / 2,
-    creamWallMat
-  );
-
-  // South front wall (z = +6.0): open entrance at center on L1, solid upper wall on L2
-  const doorLeftX = BETUAH_ENTRANCE_BOUNDS.x - BETUAH_ENTRANCE_BOUNDS.halfWidth;
-  const doorRightX = BETUAH_ENTRANCE_BOUNDS.x + BETUAH_ENTRANCE_BOUNDS.halfWidth;
-  addBox(
-    group,
-    doorLeftX - BETUAH_BOUNDS.minX,
-    BETUAH_L1_HEIGHT,
-    0.16,
-    (BETUAH_BOUNDS.minX + doorLeftX) / 2,
-    BETUAH_L1_HEIGHT / 2,
-    BETUAH_BOUNDS.maxZ + 0.08,
-    creamWallMat
-  );
-  addBox(
-    group,
-    BETUAH_BOUNDS.maxX - doorRightX,
-    BETUAH_L1_HEIGHT,
-    0.16,
-    (doorRightX + BETUAH_BOUNDS.maxX) / 2,
-    BETUAH_L1_HEIGHT / 2,
-    BETUAH_BOUNDS.maxZ + 0.08,
-    creamWallMat
-  );
-  // L2 South wall (plus header above L1 entrance)
-  addBox(
-    group,
-    BETUAH_WIDTH + 0.24,
-    totalHeight - 2.38,
+    BETUAH_WIDTH + 0.32,
+    BETUAH_SLAB_THICKNESS,
     0.16,
     BETUAH_ORIGIN.x,
-    2.38 + (totalHeight - 2.38) / 2,
+    BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
     BETUAH_BOUNDS.maxZ + 0.08,
-    creamWallMat
+    redWallMat
+  );
+  l1SouthOpenHeader.name = 'BetuahL1SouthOpenHeader';
+
+  // L1 Roof slabs (matching L2 gypsum ceiling with stairhead cutout at Back-Center/Back-Right; tucked 4cm into perimeter walls)
+  addBox(
+    group,
+    BETUAH_WIDTH + 0.08,
+    BETUAH_SLAB_THICKNESS,
+    BETUAH_BOUNDS.maxZ + 0.04 - BETUAH_STAIR_BOUNDS.maxZ,
+    BETUAH_ORIGIN.x,
+    BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
+    (BETUAH_STAIR_BOUNDS.maxZ + BETUAH_BOUNDS.maxZ + 0.04) / 2,
+    l2CeilingMat
+  );
+  addBox(
+    group,
+    BETUAH_STAIR_LANDING_BOUNDS.minX - (BETUAH_BOUNDS.minX - 0.04),
+    BETUAH_SLAB_THICKNESS,
+    BETUAH_STAIR_BOUNDS.maxZ - (BETUAH_BOUNDS.minZ - 0.04),
+    (BETUAH_BOUNDS.minX - 0.04 + BETUAH_STAIR_LANDING_BOUNDS.minX) / 2,
+    BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
+    (BETUAH_BOUNDS.minZ - 0.04 + BETUAH_STAIR_BOUNDS.maxZ) / 2,
+    l2CeilingMat
   );
 
-  // Roof ceiling over main building
+  // Flat Top Stair Landing Slab (y = 3.34) + Raised Stairhead Dormer Enclosure (y = 3.34..6.34)
+  const landingW = BETUAH_STAIR_LANDING_BOUNDS.maxX - BETUAH_STAIR_LANDING_BOUNDS.minX;
+  const landingMinZ = BETUAH_BOUNDS.minZ - 0.04;
+  const landingD = BETUAH_STAIR_BOUNDS.maxZ - landingMinZ;
+  const landingCx = (BETUAH_STAIR_LANDING_BOUNDS.minX + BETUAH_STAIR_LANDING_BOUNDS.maxX) / 2;
+  const landingCz = (landingMinZ + BETUAH_STAIR_BOUNDS.maxZ) / 2;
+  addBox(
+    group,
+    landingW,
+    BETUAH_SLAB_THICKNESS,
+    landingD,
+    landingCx,
+    BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
+    landingCz,
+    l2CeilingMat
+  );
+  const landingTileMinZ = BETUAH_BOUNDS.minZ - 0.005;
+  const landingTileD = BETUAH_STAIR_BOUNDS.maxZ - landingTileMinZ;
+  const landingTileCz = (landingTileMinZ + BETUAH_STAIR_BOUNDS.maxZ) / 2;
+  addBox(
+    group,
+    landingW,
+    0.018,
+    landingTileD,
+    landingCx,
+    BETUAH_L2_FLOOR_Y + 0.005,
+    landingTileCz,
+    l2FloorMat
+  );
+
+  const dormerMinX = BETUAH_STAIR_LANDING_BOUNDS.minX;
+  const dormerMaxX = BETUAH_BOUNDS.maxX;
+  const dormerW = dormerMaxX - dormerMinX;
+  const dormerCx = (dormerMinX + dormerMaxX) / 2;
+  const dormerSouthMaxZ = BETUAH_STAIR_BOUNDS.maxZ + 0.14;
+  const dormerCeilMinZ = BETUAH_L2_BOUNDS.maxZ + 0.2;
+  // Dormer ceiling (butts flush with L2 ceiling at z = -5.80), south wall, west wall, east wall (flush with L1/L2 East walls)
+  addBox(
+    group,
+    dormerW + 0.32,
+    0.14,
+    dormerSouthMaxZ - dormerCeilMinZ,
+    dormerCx,
+    BETUAH_ROOF_Y + 0.07,
+    (dormerCeilMinZ + dormerSouthMaxZ) / 2,
+    l2CeilingMat
+  );
+  addBox(
+    group,
+    dormerW,
+    BETUAH_L2_HEIGHT,
+    0.14,
+    dormerCx,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    BETUAH_STAIR_BOUNDS.maxZ + 0.07,
+    triColorWallMat
+  );
+  addBox(
+    group,
+    0.16,
+    BETUAH_L2_HEIGHT,
+    dormerSouthMaxZ - (BETUAH_BOUNDS.minZ - 0.04),
+    dormerMinX - 0.08,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    (BETUAH_BOUNDS.minZ - 0.04 + dormerSouthMaxZ) / 2,
+    triColorWallMat
+  );
+  addBox(
+    group,
+    0.16,
+    BETUAH_L2_HEIGHT,
+    dormerSouthMaxZ - BETUAH_BOUNDS.minZ,
+    dormerMaxX + 0.08,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    (BETUAH_BOUNDS.minZ + dormerSouthMaxZ) / 2,
+    triColorWallMat
+  );
+
+  // =========================================================================
+  // 1B. STAGGERED LANTAI 2 SHELL (z in [-18.0, -6.0], y = 3.34..6.34)
+  // =========================================================================
+  const l2CenterZ = (BETUAH_L2_BOUNDS.minZ + BETUAH_L2_BOUNDS.maxZ) / 2; // -12.0
+
+  // Hillside weathered concrete substructure below L2 (strictly behind L1 North wall z <= -6.16, top strictly at y = 3.16)
+  const subMinZ = BETUAH_L2_BOUNDS.minZ - 0.12;
+  const subMaxZ = BETUAH_BOUNDS.minZ - 0.16;
+  const l2Substructure = addBox(
+    group,
+    BETUAH_WIDTH + 0.24,
+    BETUAH_L1_HEIGHT + 0.12,
+    subMaxZ - subMinZ,
+    BETUAH_ORIGIN.x,
+    (BETUAH_L1_HEIGHT - 0.2) / 2,
+    (subMinZ + subMaxZ) / 2,
+    creamWallMat
+  );
+  l2Substructure.name = 'BetuahL2ConcreteSubstructure';
+
+  // L2 Main floor slab (ends at z = -6.04 so zero z-fighting against L1 North wall z = -6.00)
+  // + warm terracotta tile finish extending to z = -6.005 so open stairwell lip is cleanly tiled
+  const l2SlabMaxZ = BETUAH_L2_BOUNDS.maxZ - 0.04;
+  const l2SlabDepth = l2SlabMaxZ - BETUAH_L2_BOUNDS.minZ;
+  const l2SlabCenterZ = (BETUAH_L2_BOUNDS.minZ + l2SlabMaxZ) / 2;
+  const l2TileMaxZ = BETUAH_L2_BOUNDS.maxZ - 0.005;
+  const l2TileDepth = l2TileMaxZ - BETUAH_L2_BOUNDS.minZ;
+  const l2TileCenterZ = (BETUAH_L2_BOUNDS.minZ + l2TileMaxZ) / 2;
+  addBox(
+    group,
+    BETUAH_WIDTH,
+    BETUAH_SLAB_THICKNESS,
+    l2SlabDepth,
+    BETUAH_ORIGIN.x,
+    BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
+    l2SlabCenterZ,
+    l2CeilingMat
+  );
+  addBox(
+    group,
+    BETUAH_WIDTH,
+    0.018,
+    l2TileDepth,
+    BETUAH_ORIGIN.x,
+    BETUAH_L2_FLOOR_Y + 0.005,
+    l2TileCenterZ,
+    l2FloorMat
+  );
+
+  // L2 Gypsum panel ceiling (y = 6.34)
   addBox(
     group,
     BETUAH_WIDTH + 0.4,
@@ -790,87 +1013,365 @@ export function buildBetuahVenue(
     BETUAH_DEPTH + 0.4,
     BETUAH_ORIGIN.x,
     BETUAH_ROOF_Y + 0.08,
-    BETUAH_ORIGIN.z,
-    ceilingMat
+    l2CenterZ,
+    l2CeilingMat
   );
 
-  // L2 intermediate floor slab with stairwell cutout at Back-Center/Back-Right
-  // Stairwell void: x in [40.8, 44.75], z in [-6.0, -4.60]
-  // Slab A (main south portion z in [-4.60, +6.0])
-  addBox(
+  // L2 South wall (West section only: x in [34.8, 39.25]; stairwell x in [39.25, 45.2] stays open directly into L2)
+  const stairDoorMinX = BETUAH_STAIR_LANDING_BOUNDS.minX;
+  const stairDoorMaxX = BETUAH_STAIR_LANDING_BOUNDS.maxX;
+  const l2SouthWallDepth = 0.04;
+  const l2SouthWallCenterZ = BETUAH_L2_BOUNDS.maxZ - 0.02;
+  const l2SouthLeftWall = addBox(
     group,
-    BETUAH_WIDTH,
-    BETUAH_SLAB_THICKNESS,
-    BETUAH_BOUNDS.maxZ - BETUAH_STAIR_BOUNDS.maxZ,
-    BETUAH_ORIGIN.x,
-    BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
-    (BETUAH_STAIR_BOUNDS.maxZ + BETUAH_BOUNDS.maxZ) / 2,
-    floorMat
+    stairDoorMinX - BETUAH_L2_BOUNDS.minX,
+    BETUAH_L2_HEIGHT,
+    l2SouthWallDepth,
+    (BETUAH_L2_BOUNDS.minX + stairDoorMinX) / 2,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    l2SouthWallCenterZ,
+    triColorWallMat
   );
-  // Slab B (west of stairwell opening: x in [34.8, 40.85], z in [-6.0, -4.60])
-  addBox(
-    group,
-    40.85 - BETUAH_BOUNDS.minX,
-    BETUAH_SLAB_THICKNESS,
-    BETUAH_STAIR_BOUNDS.maxZ - BETUAH_BOUNDS.minZ,
-    (BETUAH_BOUNDS.minX + 40.85) / 2,
-    BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
-    (BETUAH_BOUNDS.minZ + BETUAH_STAIR_BOUNDS.maxZ) / 2,
-    floorMat
-  );
-  // Slab C (far-east sliver beside stairs: x in [44.75, 45.2])
-  addBox(
-    group,
-    BETUAH_BOUNDS.maxX - 44.75,
-    BETUAH_SLAB_THICKNESS,
-    BETUAH_STAIR_BOUNDS.maxZ - BETUAH_BOUNDS.minZ,
-    (44.75 + BETUAH_BOUNDS.maxX) / 2,
-    BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
-    (BETUAH_BOUNDS.minZ + BETUAH_STAIR_BOUNDS.maxZ) / 2,
-    floorMat
-  );
+  l2SouthLeftWall.name = 'BetuahL2SouthLeftWall';
 
-  // =========================================================================
-  // 2. SIGNBOARDS, ENTRANCE PORTAL & STOREFRONT AWNING
-  // =========================================================================
-  const frontSignTex = trackTex(
-    createSignTexture(
-      512,
-      128,
-      '#991b1b',
-      '#facc15',
-      'RUMAH MAKAN BETUAH',
-      'MASAKAN PADANG & ANEKA LAUK · L1 & L2'
-    )
+  // Neat low dark-wood stairwell floor-edge trim between top landing (40.90) and TOILET corner partition (43.94)
+  const stairEdgeTrim = addBox(
+    group,
+    43.94 - stairDoorMaxX,
+    0.045,
+    0.055,
+    (stairDoorMaxX + 43.94) / 2,
+    BETUAH_L2_FLOOR_Y + 0.022,
+    BETUAH_L2_BOUNDS.maxZ - 0.025,
+    darkWoodMat
   );
-  if (frontSignTex) {
-    const mat = trackMat(
-      new THREE.MeshBasicMaterial({ map: frontSignTex })
+  stairEdgeTrim.name = 'BetuahL2StairwellEdgeTrim';
+
+  // L2 East wall (+X = 45.2, right of Image 2): Red-Yellow-Green with Dishwash & WC openings
+  const wcDoorMinZ = BETUAH_L2_WC_BOUNDS.doorCenterZ - BETUAH_L2_WC_BOUNDS.doorHalfWidth;
+  const wcDoorMaxZ = BETUAH_L2_WC_BOUNDS.doorCenterZ + BETUAH_L2_WC_BOUNDS.doorHalfWidth;
+  // North section (z = -18.0 to Dishwash doorMinZ = -11.2)
+  addBox(
+    group,
+    0.16,
+    BETUAH_L2_HEIGHT,
+    BETUAH_L2_DISHWASH_BOUNDS.doorMinZ - BETUAH_L2_BOUNDS.minZ,
+    BETUAH_L2_BOUNDS.maxX + 0.08,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    (BETUAH_L2_BOUNDS.minZ + BETUAH_L2_DISHWASH_BOUNDS.doorMinZ) / 2,
+    triColorWallMat
+  );
+  // Transom above Dishwash doorway (solid red top zone)
+  addBox(
+    group,
+    0.16,
+    BETUAH_L2_HEIGHT - 2.18,
+    BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ - BETUAH_L2_DISHWASH_BOUNDS.doorMinZ,
+    BETUAH_L2_BOUNDS.maxX + 0.08,
+    BETUAH_L2_FLOOR_Y + 2.18 + (BETUAH_L2_HEIGHT - 2.18) / 2,
+    (BETUAH_L2_DISHWASH_BOUNDS.doorMinZ + BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ) / 2,
+    redWallMat
+  );
+  // Wall between Dishwash doorway and WC doorway
+  addBox(
+    group,
+    0.16,
+    BETUAH_L2_HEIGHT,
+    wcDoorMinZ - BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ,
+    BETUAH_L2_BOUNDS.maxX + 0.08,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    (BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ + wcDoorMinZ) / 2,
+    triColorWallMat
+  );
+  // Transom above WC door (solid red top zone) + detailed black louvered vent grille above WC sign (Photo 2)
+  addBox(
+    group,
+    0.16,
+    BETUAH_L2_HEIGHT - 2.12,
+    wcDoorMaxZ - wcDoorMinZ,
+    BETUAH_L2_BOUNDS.maxX + 0.08,
+    BETUAH_L2_FLOOR_Y + 2.12 + (BETUAH_L2_HEIGHT - 2.12) / 2,
+    BETUAH_L2_WC_BOUNDS.doorCenterZ,
+    redWallMat
+  );
+  addBox(
+    group,
+    0.04,
+    0.36,
+    0.84,
+    BETUAH_L2_BOUNDS.maxX - 0.01,
+    BETUAH_L2_FLOOR_Y + 2.66,
+    BETUAH_L2_WC_BOUNDS.doorCenterZ,
+    darkMetalMat
+  );
+  for (let slat = 0; slat < 6; slat++) {
+    const slatMesh = addBox(
+      group,
+      0.032,
+      0.018,
+      0.76,
+      BETUAH_L2_BOUNDS.maxX - 0.03,
+      BETUAH_L2_FLOOR_Y + 2.52 + slat * 0.052,
+      BETUAH_L2_WC_BOUNDS.doorCenterZ,
+      darkCableMat
     );
-    const signMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.8, 0.88)), mat);
-    signMesh.position.set(BETUAH_ORIGIN.x, 3.02, BETUAH_BOUNDS.maxZ + 0.19);
-    group.add(signMesh);
+    slatMesh.rotation.z = 0.28;
   }
-
-  // Interior return portal plaque facing into L1 right beside the exit doorway
-  const returnSignTex = trackTex(
-    createSignTexture(
-      512,
-      128,
-      '#0f172a',
-      '#38bdf8',
-      'PINTU KELUAR BETUAH',
-      'KEMBALI KE LAB UNIKOM [B]'
-    )
+  // Wall south of WC door to South-East corner (z = -6.0)
+  addBox(
+    group,
+    0.16,
+    BETUAH_L2_HEIGHT,
+    BETUAH_L2_BOUNDS.maxZ - wcDoorMaxZ,
+    BETUAH_L2_BOUNDS.maxX + 0.08,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    (wcDoorMaxZ + BETUAH_L2_BOUNDS.maxZ) / 2,
+    triColorWallMat
   );
-  if (returnSignTex) {
-    const mat = trackMat(new THREE.MeshBasicMaterial({ map: returnSignTex }));
-    const signMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.75, 0.44)), mat);
-    signMesh.position.set(BETUAH_ORIGIN.x, 2.15, BETUAH_BOUNDS.maxZ - 0.04);
-    signMesh.rotation.y = Math.PI;
-    group.add(signMesh);
+
+  // L2 Open-Air Balcony Railing, Green Parapet, Columns, Canopy & Bamboo Blinds
+  // North (-Z = -18.0, -> LUAR) + West (-X = 34.8, bamboo blinds side)
+  const balconyGroup = new THREE.Group();
+  balconyGroup.name = 'BetuahL2BalconyRailing';
+
+  // North (-> LUAR) low green parapet (0.72m) & steel railings
+  addBox(
+    balconyGroup,
+    BETUAH_WIDTH,
+    0.72,
+    0.14,
+    BETUAH_ORIGIN.x,
+    BETUAH_L2_FLOOR_Y + 0.36,
+    BETUAH_L2_BOUNDS.minZ - 0.05,
+    greenParapetMat
+  );
+  addBox(
+    balconyGroup,
+    BETUAH_WIDTH + 0.14,
+    0.05,
+    0.06,
+    BETUAH_ORIGIN.x,
+    BETUAH_L2_FLOOR_Y + 1.12,
+    BETUAH_L2_BOUNDS.minZ - 0.05,
+    darkMetalMat
+  );
+  addBox(
+    balconyGroup,
+    BETUAH_WIDTH + 0.14,
+    0.04,
+    0.04,
+    BETUAH_ORIGIN.x,
+    BETUAH_L2_FLOOR_Y + 0.92,
+    BETUAH_L2_BOUNDS.minZ - 0.05,
+    darkMetalMat
+  );
+  for (let px = BETUAH_L2_BOUNDS.minX + 0.2; px <= BETUAH_L2_BOUNDS.maxX + 0.05; px += 2.0) {
+    addBox(
+      balconyGroup,
+      0.06,
+      BETUAH_L2_HEIGHT,
+      0.06,
+      px,
+      BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+      BETUAH_L2_BOUNDS.minZ - 0.05,
+      darkMetalMat
+    );
   }
 
+  // West (-X = 34.8) low green parapet (0.72m), railings & 3 sturdy steel balcony posts (Image 1)
+  addBox(
+    balconyGroup,
+    0.14,
+    0.72,
+    BETUAH_DEPTH,
+    BETUAH_L2_BOUNDS.minX - 0.05,
+    BETUAH_L2_FLOOR_Y + 0.36,
+    l2CenterZ,
+    greenParapetMat
+  );
+  addBox(
+    balconyGroup,
+    0.06,
+    0.05,
+    BETUAH_DEPTH + 0.14,
+    BETUAH_L2_BOUNDS.minX - 0.05,
+    BETUAH_L2_FLOOR_Y + 1.12,
+    l2CenterZ,
+    darkMetalMat
+  );
+  addBox(
+    balconyGroup,
+    0.04,
+    0.04,
+    BETUAH_DEPTH + 0.14,
+    BETUAH_L2_BOUNDS.minX - 0.05,
+    BETUAH_L2_FLOOR_Y + 0.92,
+    l2CenterZ,
+    darkMetalMat
+  );
+  for (const pz of [-7.8, -11.8, -15.8, -17.95]) {
+    addBox(
+      balconyGroup,
+      0.095,
+      BETUAH_L2_HEIGHT,
+      0.095,
+      BETUAH_L2_BOUNDS.minX - 0.05,
+      BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+      pz,
+      darkMetalMat
+    );
+  }
+  // Beige ceiling soffit trim band above bamboo blinds (Image 1)
+  addBox(
+    balconyGroup,
+    0.42,
+    0.06,
+    4.6,
+    BETUAH_L2_BOUNDS.minX + 0.2,
+    BETUAH_ROOF_Y - 0.03,
+    -10.1,
+    creamWallMat
+  );
+
+  // Two tri-color painted balcony columns along North -> LUAR edge (Photos 2 & 5)
+  for (const [cx, cz] of [
+    [37.4, BETUAH_L2_BOUNDS.minZ + 0.22],
+    [42.9, BETUAH_L2_BOUNDS.minZ + 0.22],
+  ]) {
+    addBox(
+      balconyGroup,
+      0.26,
+      BETUAH_L2_HEIGHT,
+      0.26,
+      cx,
+      BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+      cz,
+      triColorWallMat
+    );
+  }
+
+  // Sloped dark polycarbonate canopy + hollow-steel truss lattice framing (Image 1 & Photo 5)
+  const northAwning = addBox(
+    balconyGroup,
+    BETUAH_WIDTH + 1.6,
+    0.04,
+    1.55,
+    BETUAH_ORIGIN.x - 0.65,
+    BETUAH_ROOF_Y - 0.16,
+    BETUAH_L2_BOUNDS.minZ - 0.72,
+    polycarbonateAwningMat
+  );
+  northAwning.rotation.x = -0.16;
+  const westAwning = addBox(
+    balconyGroup,
+    1.55,
+    0.04,
+    BETUAH_DEPTH + 0.2,
+    BETUAH_L2_BOUNDS.minX - 0.72,
+    BETUAH_ROOF_Y - 0.16,
+    l2CenterZ,
+    polycarbonateAwningMat
+  );
+  westAwning.rotation.z = 0.16;
+
+  // Hollow-steel canopy truss beams, purlins & diagonal struts under West & North canopy (Image 1)
+  addBox(
+    balconyGroup,
+    0.05,
+    0.05,
+    BETUAH_DEPTH + 0.4,
+    BETUAH_L2_BOUNDS.minX - 0.05,
+    BETUAH_ROOF_Y - 0.12,
+    l2CenterZ,
+    darkMetalMat
+  );
+  addBox(
+    balconyGroup,
+    0.05,
+    0.05,
+    BETUAH_DEPTH + 0.4,
+    BETUAH_L2_BOUNDS.minX - 1.35,
+    BETUAH_ROOF_Y - 0.34,
+    l2CenterZ,
+    darkMetalMat
+  );
+  for (let pz = -17.8; pz <= -6.4; pz += 1.9) {
+    const rafter = addBox(
+      balconyGroup,
+      1.45,
+      0.045,
+      0.045,
+      BETUAH_L2_BOUNDS.minX - 0.7,
+      BETUAH_ROOF_Y - 0.22,
+      pz,
+      darkMetalMat
+    );
+    rafter.rotation.z = 0.16;
+    const brace = addBox(
+      balconyGroup,
+      0.72,
+      0.032,
+      0.032,
+      BETUAH_L2_BOUNDS.minX - 0.38,
+      BETUAH_ROOF_Y - 0.42,
+      pz,
+      darkMetalMat
+    );
+    brace.rotation.z = 0.55;
+  }
+  addBox(
+    balconyGroup,
+    BETUAH_WIDTH + 0.4,
+    0.05,
+    0.05,
+    BETUAH_ORIGIN.x,
+    BETUAH_ROOF_Y - 0.34,
+    BETUAH_L2_BOUNDS.minZ - 1.35,
+    darkMetalMat
+  );
+  for (let px = 35.2; px <= 44.8; px += 2.0) {
+    const rafter = addBox(
+      balconyGroup,
+      0.045,
+      0.045,
+      1.45,
+      px,
+      BETUAH_ROOF_Y - 0.22,
+      BETUAH_L2_BOUNDS.minZ - 0.7,
+      darkMetalMat
+    );
+    rafter.rotation.x = -0.16;
+  }
+
+  // 2 woven bamboo krey blind panels hanging between southern & center posts (Image 1)
+  const bambooGroup = new THREE.Group();
+  bambooGroup.name = 'BetuahL2BambooBlind';
+  addBox(
+    bambooGroup,
+    0.025,
+    1.72,
+    2.25,
+    BETUAH_L2_BOUNDS.minX - 0.01,
+    BETUAH_ROOF_Y - 0.9,
+    -9.0,
+    bambooBlindMat
+  );
+  addBox(
+    bambooGroup,
+    0.025,
+    1.58,
+    2.25,
+    BETUAH_L2_BOUNDS.minX - 0.01,
+    BETUAH_ROOF_Y - 0.84,
+    -11.35,
+    bambooBlindMat
+  );
+  balconyGroup.add(bambooGroup);
+  group.add(balconyGroup);
+
+  // =========================================================================
+  // 2. ENTRANCE PORTAL HITBOX (clean doorway with no overhead text signboards)
+  // =========================================================================
   // Interactive Betuah -> Lab exit portal hitbox at Pintu Masuk L1
   const betuahExitPortalHitbox = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(2.2, 2.3, 0.5)),
@@ -895,14 +1396,14 @@ export function buildBetuahVenue(
     });
   }
 
-  // Potted plants flanking the inside of Pintu Masuk L1
-  for (const px of [BETUAH_BOUNDS.minX + 0.55, BETUAH_BOUNDS.maxX - 0.55]) {
+  // Potted plants tucked cleanly near the outer storefront corners
+  for (const px of [BETUAH_BOUNDS.minX + 0.38, BETUAH_BOUNDS.maxX - 0.38]) {
     const { fallbackGroup } = registerModelSlot(
       group,
       'pottedPlant',
       px,
       0,
-      BETUAH_BOUNDS.maxZ - 0.55,
+      BETUAH_BOUNDS.maxZ - 0.34,
       0,
       0.52,
       1.15,
@@ -942,257 +1443,1435 @@ export function buildBetuahVenue(
   );
   addBox(laptopFallback, 0.36, 0.09, 0.42, 0, 0.045, 0, darkMetalMat);
   addBox(laptopFallback, 0.04, 0.22, 0.28, -0.08, 0.2, 0, darkMetalMat);
-  const kasirSignTex = trackTex(
-    createSignTexture(256, 64, '#7c2d12', '#facc15', 'KASIR')
-  );
-  if (kasirSignTex) {
-    const mat = trackMat(new THREE.MeshBasicMaterial({ map: kasirSignTex }));
-    const signMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.64, 0.18)), mat);
-    signMesh.position.set(
-      BETUAH_L1_RIGHT_TABLE.x - BETUAH_L1_RIGHT_TABLE.width / 2 - 0.01,
-      0.55,
-      BETUAH_L1_RIGHT_TABLE.z
-    );
-    signMesh.rotation.y = -Math.PI / 2;
-    cashierGroup.add(signMesh);
-  }
   group.add(cashierGroup);
 
-  // Single chair placed INSIDE behind Meja Kasir (facing West toward customers)
-  addWoodChair(
+  // Single plastic bakso stool placed INSIDE behind Meja Kasir
+  addPlasticBaksoStool(
     group,
     BETUAH_L1_RIGHT_TABLE.x + BETUAH_L1_RIGHT_TABLE.width / 2 + 0.42,
     0,
     BETUAH_L1_RIGHT_TABLE.z,
-    -Math.PI / 2,
-    'BetuahL1CashierChair'
+    'BetuahL1CashierChair',
+    0x27272a
   );
 
-  // Yellow L-shaped Etalase Makanan
-  const buildEtalaseCounter = (spec: RectFurnitureSpec): void => {
-    // Yellow lower cabinet base
-    addBox(group, spec.width, 0.88, spec.depth, spec.x, 0.44, spec.z, etalaseYellowMat);
-    // Chrome countertop trim
-    addBox(
-      group,
-      spec.width + 0.04,
-      0.04,
-      spec.depth + 0.04,
-      spec.x,
-      0.9,
-      spec.z,
-      metalChromeMat
-    );
-    // Glass showcase box above counter
-    addBox(group, spec.width - 0.06, 0.62, spec.depth - 0.06, spec.x, 1.23, spec.z, glassMat);
-    // Top showcase frame bar
-    addBox(
-      group,
-      spec.width,
-      0.05,
-      spec.depth,
-      spec.x,
-      1.56,
-      spec.z,
-      etalaseYellowMat
-    );
-  };
-  buildEtalaseCounter(BETUAH_L1_ETALASE_FRONT);
-  buildEtalaseCounter(BETUAH_L1_ETALASE_SIDE);
+  // Small 4-tier snack & keripik rack flush against L1 East wall beside Meja Kasir
+  const keripikRackGroup = new THREE.Group();
+  keripikRackGroup.name = 'BetuahL1KeripikRack';
+  keripikRackGroup.position.set(BETUAH_L1_KERIPIK_RACK.x, 0, BETUAH_L1_KERIPIK_RACK.z);
 
-  // Food serving trays + KayKit dishes inside front & side yellow etalase
-  const dishColors = [0xd97706, 0xb91c1c, 0x15803d, 0xf59e0b, 0x92400e];
-  const etalaseFoodModels: BetuahModelKey[] = ['foodDinner', 'foodStew', 'potStew'];
-  for (let i = 0; i < 5; i++) {
-    const trayX = 35.35 + i * 0.78;
-    const dishMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: dishColors[i % dishColors.length],
-        roughness: 0.42,
-      })
-    );
-    addBox(group, 0.56, 0.06, 0.42, trayX, 0.94, BETUAH_L1_ETALASE_FRONT.z, metalChromeMat);
-    const { fallbackGroup: dishFb } = registerModelSlot(
-      group,
-      etalaseFoodModels[i % etalaseFoodModels.length],
-      trayX,
-      0.97,
-      BETUAH_L1_ETALASE_FRONT.z,
-      0,
-      0.44,
-      0.28,
-      0.34,
-      { uniform: true }
-    );
-    addBox(dishFb, 0.44, 0.08, 0.3, 0, 0.04, 0, dishMat);
-  }
-  for (let i = 0; i < 4; i++) {
-    const trayZ = -3.7 + i * 0.92;
-    const dishMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: dishColors[(i + 2) % dishColors.length],
-        roughness: 0.42,
-      })
-    );
-    addBox(group, 0.42, 0.06, 0.62, BETUAH_L1_ETALASE_SIDE.x, 0.94, trayZ, metalChromeMat);
-    const { fallbackGroup: dishFb } = registerModelSlot(
-      group,
-      etalaseFoodModels[(i + 1) % etalaseFoodModels.length],
-      BETUAH_L1_ETALASE_SIDE.x,
-      0.97,
-      trayZ,
-      Math.PI / 2,
-      0.44,
-      0.28,
-      0.34,
-      { uniform: true }
-    );
-    addBox(dishFb, 0.3, 0.08, 0.48, 0, 0.04, 0, dishMat);
-  }
+  const rackD = BETUAH_L1_KERIPIK_RACK.width;
+  const rackW = BETUAH_L1_KERIPIK_RACK.depth;
+  const rackH = 1.48;
 
-  // Rice warmer pot & prep table behind Etalase
-  addBox(group, 1.8, 0.85, 0.72, 36.2, 0.425, -5.5, metalChromeMat);
-  const { fallbackGroup: stewPotFb } = registerModelSlot(
-    group,
-    'potStew',
-    35.6,
-    0.85,
-    -5.48,
-    0,
-    0.55,
-    0.45,
-    0.55,
-    { uniform: true }
+  const rackFrameMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      roughness: 0.35,
+      metalness: 0.35,
+    })
   );
-  addBox(stewPotFb, 0.48, 0.42, 0.48, 0, 0.21, 0, ceramicWhiteMat);
+  const jarGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xf8fafc,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.14,
+      metalness: 0.04,
+      depthWrite: false,
+    })
+  );
+  const kerupukFillMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      roughness: 0.68,
+      metalness: 0.02,
+    })
+  );
+  const keripikPackMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.32, metalness: 0.12 }),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.12 }),
+    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.34, metalness: 0.1 }),
+    new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.32, metalness: 0.12 }),
+    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.36, metalness: 0.1 }),
+  ].map((mat) => trackMat(mat));
 
-  // Blue Kulkas (Back-Center beside vertical etalase, open-source kitchenFridgeLarge.glb)
-  const { fallbackGroup: kulkasFallback } = registerModelSlot(
-    group,
-    'kitchenFridgeLarge',
-    BETUAH_L1_KULKAS.x,
-    0,
-    BETUAH_L1_KULKAS.z,
-    0,
-    BETUAH_L1_KULKAS.width,
-    2.08,
-    BETUAH_L1_KULKAS.depth - 0.22,
-    {
-      uniform: false,
-      tintHex: 0x1d4ed8,
-      tintBlend: 0.72,
-      roughnessOverride: 0.34,
+  // 4 corner steel posts + dark foot caps
+  for (const px of [-rackD / 2 + 0.015, rackD / 2 - 0.015]) {
+    for (const pz of [-rackW / 2 + 0.015, rackW / 2 - 0.015]) {
+      addBox(keripikRackGroup, 0.024, rackH, 0.024, px, rackH / 2, pz, rackFrameMat);
+      addBox(keripikRackGroup, 0.032, 0.03, 0.032, px, 0.015, pz, darkMetalMat);
     }
+  }
+  addBox(keripikRackGroup, rackD - 0.02, 0.02, rackW - 0.02, 0, rackH - 0.01, 0, rackFrameMat);
+
+  // 4 horizontal shelf decks with front/back guard rails & rear wire support bars
+  const rackTierHeights = [0.22, 0.56, 0.9, 1.24];
+  for (const sy of rackTierHeights) {
+    addBox(keripikRackGroup, rackD - 0.02, 0.02, rackW - 0.02, 0, sy, 0, rackFrameMat);
+    addBox(keripikRackGroup, 0.014, 0.024, rackW - 0.02, -rackD / 2 + 0.016, sy + 0.045, 0, rackFrameMat);
+    addBox(keripikRackGroup, 0.014, 0.024, rackW - 0.02, rackD / 2 - 0.016, sy + 0.055, 0, rackFrameMat);
+    addBox(keripikRackGroup, 0.012, 0.012, rackW - 0.02, rackD / 2 - 0.016, sy + 0.14, 0, rackFrameMat);
+  }
+
+  // Tiers 3 & 4: 6 upright puffed keripik bags per tier
+  const smallBagGeo = trackGeo(new THREE.BoxGeometry(0.085, 0.21, 0.135));
+  const smallSealGeo = trackGeo(new THREE.BoxGeometry(0.022, 0.018, 0.138));
+  for (const [tierIdx, sy] of [0.9, 1.24].entries()) {
+    for (let i = 0; i < 6; i++) {
+      const bz = -0.39 + i * 0.156;
+      const bagMat = keripikPackMaterials[(i + tierIdx * 2) % keripikPackMaterials.length];
+      const bagHolder = new THREE.Group();
+      bagHolder.position.set(0.02, sy + 0.115, bz);
+      bagHolder.rotation.z = -0.14;
+
+      const bag = new THREE.Mesh(smallBagGeo, bagMat);
+      bagHolder.add(bag);
+
+      const seal = new THREE.Mesh(smallSealGeo, ceramicWhiteMat);
+      seal.position.set(0, 0.108, 0);
+      bagHolder.add(seal);
+
+      keripikRackGroup.add(bagHolder);
+    }
+  }
+
+  // Tier 2: 4 clear plastic kerupuk/emping snack jars with colored lids
+  const jarOuterGeo = trackGeo(new THREE.CylinderGeometry(0.082, 0.082, 0.22, 14));
+  const jarFillGeo = trackGeo(new THREE.CylinderGeometry(0.068, 0.068, 0.17, 12));
+  const jarLidGeo = trackGeo(new THREE.CylinderGeometry(0.078, 0.082, 0.032, 14));
+  for (let i = 0; i < 4; i++) {
+    const jz = -0.345 + i * 0.23;
+    const fillMat = i % 2 === 0 ? kerupukFillMat : keripikPackMaterials[i % keripikPackMaterials.length];
+    const fill = new THREE.Mesh(jarFillGeo, fillMat);
+    fill.position.set(-0.01, 0.56 + 0.095, jz);
+    keripikRackGroup.add(fill);
+
+    const jar = new THREE.Mesh(jarOuterGeo, jarGlassMat);
+    jar.position.set(-0.01, 0.56 + 0.12, jz);
+    keripikRackGroup.add(jar);
+
+    const lid = new THREE.Mesh(jarLidGeo, i % 2 === 0 ? baksoPlasticMat : kulkasBlueMat);
+    lid.position.set(-0.01, 0.56 + 0.242, jz);
+    keripikRackGroup.add(lid);
+  }
+
+  // Tier 1 (bottom): 5 larger jumbo puffed keripik/kerupuk packs
+  const jumboBagGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.24, 0.165));
+  const jumboSealGeo = trackGeo(new THREE.BoxGeometry(0.024, 0.02, 0.168));
+  for (let i = 0; i < 5; i++) {
+    const bz = -0.37 + i * 0.185;
+    const bagMat = keripikPackMaterials[(i + 1) % keripikPackMaterials.length];
+    const bagHolder = new THREE.Group();
+    bagHolder.position.set(0.015, 0.22 + 0.13, bz);
+    bagHolder.rotation.z = -0.1;
+
+    const bag = new THREE.Mesh(jumboBagGeo, bagMat);
+    bagHolder.add(bag);
+
+    const seal = new THREE.Mesh(jumboSealGeo, ceramicWhiteMat);
+    seal.position.set(0, 0.122, 0);
+    bagHolder.add(seal);
+
+    keripikRackGroup.add(bagHolder);
+  }
+  group.add(keripikRackGroup);
+
+  // Wide Yellow L-shaped Etalase Makanan with open stainless steel tray rack (no glass)
+  const etalaseGroup = new THREE.Group();
+  etalaseGroup.name = 'BetuahL1EtalaseMakanan';
+
+  const buildEtalaseCounter = (spec: RectFurnitureSpec, alongX: boolean): void => {
+    // Yellow lower cabinet base
+    addBox(etalaseGroup, spec.width, 0.86, spec.depth, spec.x, 0.43, spec.z, etalaseYellowMat);
+    // Brushed stainless steel top deck (open, zero glass enclosure or upper frame)
+    addBox(etalaseGroup, spec.width, 0.04, spec.depth, spec.x, 0.88, spec.z, metalChromeMat);
+
+    // Open stainless steel tray-holder rails along the two long outer edges
+    if (alongX) {
+      addBox(
+        etalaseGroup,
+        spec.width - 0.04,
+        0.055,
+        0.035,
+        spec.x,
+        0.928,
+        spec.z - (spec.depth / 2 - 0.03),
+        metalChromeMat
+      );
+      addBox(
+        etalaseGroup,
+        spec.width - 0.04,
+        0.055,
+        0.035,
+        spec.x,
+        0.928,
+        spec.z + (spec.depth / 2 - 0.03),
+        metalChromeMat
+      );
+    } else {
+      addBox(
+        etalaseGroup,
+        0.035,
+        0.055,
+        spec.depth - 0.04,
+        spec.x - (spec.width / 2 - 0.03),
+        0.928,
+        spec.z,
+        metalChromeMat
+      );
+      addBox(
+        etalaseGroup,
+        0.035,
+        0.055,
+        spec.depth - 0.04,
+        spec.x + (spec.width / 2 - 0.03),
+        0.928,
+        spec.z,
+        metalChromeMat
+      );
+    }
+  };
+  buildEtalaseCounter(BETUAH_L1_ETALASE_FRONT, true);
+  buildEtalaseCounter(BETUAH_L1_ETALASE_SIDE, false);
+
+  // Shared geometries & dish materials for metal catering trays (loyang besi + isi makanan)
+  const foodEggGeo = trackGeo(new THREE.SphereGeometry(0.052, 10, 8));
+  const foodCubeGeo = trackGeo(new THREE.BoxGeometry(0.046, 0.032, 0.046));
+  const foodFritterGeo = trackGeo(new THREE.CylinderGeometry(0.042, 0.044, 0.026, 10));
+  const foodVeggieGeo = trackGeo(new THREE.DodecahedronGeometry(0.042, 0));
+  const servingSpoonGeo = trackGeo(new THREE.BoxGeometry(0.022, 0.008, 0.22));
+
+  const sauceBedMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x5c2c16, roughness: 0.42, metalness: 0.06 }),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.36, metalness: 0.08 }),
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.34, metalness: 0.08 }),
+    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.56, metalness: 0.03 }),
+    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.4, metalness: 0.06 }),
+    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.38, metalness: 0.05 }),
+    new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.38, metalness: 0.06 }),
+  ].map((mat) => trackMat(mat));
+
+  const dishPieceMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x9a4a1a, roughness: 0.58, metalness: 0.04 }),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.44, metalness: 0.03 }),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.36, metalness: 0.06 }),
+    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.62, metalness: 0.02 }),
+    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.52, metalness: 0.04 }),
+    new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.48, metalness: 0.05 }),
+  ].map((mat) => trackMat(mat));
+
+  const addMetalFoodTray = (
+    cx: number,
+    cz: number,
+    panW: number,
+    panD: number,
+    dishIndex: number,
+    spoonAlongX: boolean
+  ): void => {
+    const trayGroup = new THREE.Group();
+    trayGroup.name = 'BetuahEtalaseMetalTray';
+
+    const wallT = 0.022;
+    const panH = 0.085;
+    const panBaseY = 0.9;
+    const panWallCy = panBaseY + panH / 2;
+    const lipY = panBaseY + panH;
+
+    // Stainless pan floor plate + 4 raised walls + perimeter top flange lip
+    addBox(trayGroup, panW - 0.03, 0.016, panD - 0.03, cx, panBaseY + 0.01, cz, darkMetalMat);
+    addBox(trayGroup, panW, panH, wallT, cx, panWallCy, cz - (panD - wallT) / 2, metalChromeMat);
+    addBox(trayGroup, panW, panH, wallT, cx, panWallCy, cz + (panD - wallT) / 2, metalChromeMat);
+    addBox(trayGroup, wallT, panH, panD - wallT * 2, cx - (panW - wallT) / 2, panWallCy, cz, metalChromeMat);
+    addBox(trayGroup, wallT, panH, panD - wallT * 2, cx + (panW - wallT) / 2, panWallCy, cz, metalChromeMat);
+
+    // Flat top rim flanges
+    addBox(trayGroup, panW + 0.048, 0.012, 0.028, cx, lipY, cz - panD / 2 - 0.008, metalChromeMat);
+    addBox(trayGroup, panW + 0.048, 0.012, 0.028, cx, lipY, cz + panD / 2 + 0.008, metalChromeMat);
+    addBox(trayGroup, 0.028, 0.012, panD + 0.016, cx - panW / 2 - 0.008, lipY, cz, metalChromeMat);
+    addBox(trayGroup, 0.028, 0.012, panD + 0.016, cx + panW / 2 + 0.008, lipY, cz, metalChromeMat);
+
+    // Glossy sauce / base food bed filling inside the metal tray
+    const sauceMat = sauceBedMaterials[dishIndex % sauceBedMaterials.length];
+    addBox(trayGroup, panW - 0.06, 0.042, panD - 0.06, cx, 0.942, cz, sauceMat);
+
+    // Varied 3D cooked food pieces arranged cleanly inside the pan
+    const variant = dishIndex % 5;
+    const primaryMat = dishPieceMaterials[dishIndex % dishPieceMaterials.length];
+    const secondaryMat = dishPieceMaterials[(dishIndex + 2) % dishPieceMaterials.length];
+    const cols = 3;
+    const rows = 3;
+    const innerSpanX = panW - 0.14;
+    const innerSpanZ = panD - 0.14;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c;
+        const fx = cx - innerSpanX / 2 + (c / (cols - 1)) * innerSpanX + ((r % 2) - 0.5) * 0.018;
+        const fz = cz - innerSpanZ / 2 + (r / (rows - 1)) * innerSpanZ + ((c % 2) - 0.5) * 0.018;
+        let mesh: THREE.Mesh;
+
+        if (variant === 0) {
+          // Rendang / braised beef chunks topped with red chili bits
+          mesh = new THREE.Mesh(foodVeggieGeo, dishPieceMaterials[5]);
+          mesh.scale.set(1.15, 0.85, 1.05);
+          mesh.position.set(fx, 0.985, fz);
+        } else if (variant === 1) {
+          // Balado eggs in red chili sauce
+          mesh = new THREE.Mesh(foodEggGeo, idx % 3 === 0 ? dishPieceMaterials[2] : dishPieceMaterials[1]);
+          mesh.scale.set(1.15, 0.72, 0.92);
+          mesh.position.set(fx, 0.986, fz);
+        } else if (variant === 2) {
+          // Golden perkedel / tempe mendoan fritters
+          mesh = new THREE.Mesh(foodFritterGeo, dishPieceMaterials[4]);
+          mesh.position.set(fx, 0.978, fz);
+        } else if (variant === 3) {
+          // Green sayur daun singkong / orek vegetable chunks
+          mesh = new THREE.Mesh(foodVeggieGeo, idx % 2 === 0 ? dishPieceMaterials[3] : secondaryMat);
+          mesh.scale.set(1.08, 0.78, 1.08);
+          mesh.position.set(fx, 0.98, fz);
+        } else {
+          // Fried chicken / diced tahu tempe bacem
+          mesh = new THREE.Mesh(
+            idx % 2 === 0 ? foodCubeGeo : foodEggGeo,
+            idx % 2 === 0 ? primaryMat : dishPieceMaterials[0]
+          );
+          if (idx % 2 !== 0) {
+            mesh.scale.set(1.18, 0.78, 0.95);
+          }
+          mesh.position.set(fx, 0.982, fz);
+        }
+        trayGroup.add(mesh);
+      }
+    }
+
+    // Stainless serving spoon resting on alternating trays
+    if (dishIndex % 2 === 0) {
+      const spoon = new THREE.Mesh(servingSpoonGeo, metalChromeMat);
+      spoon.position.set(
+        spoonAlongX ? cx + panW * 0.2 : cx,
+        0.996,
+        spoonAlongX ? cz + panD * 0.2 : cz - panD * 0.2
+      );
+      spoon.rotation.y = spoonAlongX ? 0.35 : 1.25;
+      trayGroup.add(spoon);
+    }
+
+    etalaseGroup.add(trayGroup);
+  };
+
+  // Front leg: 7 open stainless food pans + cross divider support bars
+  for (let i = 0; i < 7; i++) {
+    const trayX = 35.34 + i * 0.72;
+    addMetalFoodTray(trayX, BETUAH_L1_ETALASE_FRONT.z, 0.58, 0.56, i, false);
+    if (i < 6) {
+      addBox(
+        etalaseGroup,
+        0.025,
+        0.055,
+        BETUAH_L1_ETALASE_FRONT.depth - 0.1,
+        trayX + 0.36,
+        0.928,
+        BETUAH_L1_ETALASE_FRONT.z,
+        metalChromeMat
+      );
+    }
+  }
+
+  // Side leg: 6 open stainless food pans + cross divider support bars
+  for (let i = 0; i < 6; i++) {
+    const trayZ = -4.65 + i * 0.8;
+    addMetalFoodTray(BETUAH_L1_ETALASE_SIDE.x, trayZ, 0.56, 0.62, i + 7, true);
+    if (i < 5) {
+      addBox(
+        etalaseGroup,
+        BETUAH_L1_ETALASE_SIDE.width - 0.1,
+        0.055,
+        0.025,
+        BETUAH_L1_ETALASE_SIDE.x,
+        0.928,
+        trayZ + 0.4,
+        metalChromeMat
+      );
+    }
+  }
+  group.add(etalaseGroup);
+
+  // Overhead hanging rows of instant drink sachets (rencengan sachet minuman berjejer) above L1 Etalase
+  const hangingSachetsGroup = new THREE.Group();
+  hangingSachetsGroup.name = 'BetuahL1HangingSachets';
+
+  const railY = 2.52;
+  const frontRailZ = BETUAH_L1_ETALASE_FRONT.z + 0.14;
+  const sideRailX = BETUAH_L1_ETALASE_SIDE.x + 0.14;
+
+  // Overhead L-shaped hanging rails + ceiling suspension rods
+  addBox(hangingSachetsGroup, 5.2, 0.022, 0.022, 37.52, railY, frontRailZ, metalChromeMat);
+  addBox(hangingSachetsGroup, 0.022, 0.022, 5.42, sideRailX, railY, -2.31, metalChromeMat);
+  const suspensionRodPositions: Array<[number, number]> = [
+    [35.1, frontRailZ],
+    [37.55, frontRailZ],
+    [sideRailX, frontRailZ],
+    [sideRailX, -2.25],
+    [sideRailX, -4.85],
+  ];
+  const rodLen = BETUAH_L1_HEIGHT - railY;
+  const rodCy = (BETUAH_L1_HEIGHT + railY) / 2;
+  for (const [rx, rz] of suspensionRodPositions) {
+    addBox(hangingSachetsGroup, 0.014, rodLen, 0.014, rx, rodCy, rz, darkMetalMat);
+  }
+
+  interface SachetStripSlot {
+    x: number;
+    z: number;
+    rotY: number;
+    stripIdx: number;
+  }
+  const sachetStrips: SachetStripSlot[] = [];
+  for (let i = 0; i < 24; i++) {
+    sachetStrips.push({
+      x: 35.12 + i * 0.2,
+      z: frontRailZ,
+      rotY: ((i % 5) - 2) * 0.025,
+      stripIdx: i,
+    });
+  }
+  for (let i = 0; i < 25; i++) {
+    sachetStrips.push({
+      x: sideRailX,
+      z: -4.82 + i * 0.2,
+      rotY: Math.PI / 2 + ((i % 5) - 2) * 0.025,
+      stripIdx: i + 24,
+    });
+  }
+
+  const sachetPaletteColors = [
+    0xf97316, // Nutrisari / orange drink
+    0x451a03, // Kapal Api / black coffee
+    0xdc2626, // Red tea / berry sachet
+    0x16a34a, // Green pandan / matcha
+    0xfacc15, // Lemon / pineapple tea
+    0x0284c7, // Blue milk / soda sachet
+    0x7e22ce, // Taro / grape drink
+    0xec4899, // Strawberry drink
+    0xf8fafc, // White coffee / susu putih
+    0x92400e, // Milo / chocolate drink
+  ];
+  const sachetLabelPalette = [
+    0xfef9c3,
+    0xf8fafc,
+    0xfde047,
+    0xf8fafc,
+    0x1e293b,
+    0xf8fafc,
+    0xfef08a,
+    0xf8fafc,
+    0xdc2626,
+    0xfacc15,
+  ];
+
+  interface SachetInstancePlacement {
+    x: number;
+    y: number;
+    z: number;
+    rotY: number;
+    bodyColor: number;
+    labelColor: number;
+  }
+  const sachetPlacements: SachetInstancePlacement[] = [];
+  for (const strip of sachetStrips) {
+    const sachetCount = 4 + ((strip.stripIdx * 7) % 3);
+    const paletteIdx = strip.stripIdx % sachetPaletteColors.length;
+    for (let k = 0; k < sachetCount; k++) {
+      sachetPlacements.push({
+        x: strip.x,
+        y: railY - 0.095 - k * 0.132,
+        z: strip.z,
+        rotY: strip.rotY,
+        bodyColor: sachetPaletteColors[paletteIdx],
+        labelColor: sachetLabelPalette[paletteIdx],
+      });
+    }
+  }
+
+  const sachetClipGeo = trackGeo(new THREE.BoxGeometry(0.032, 0.045, 0.028));
+  const sachetBodyGeo = trackGeo(new THREE.BoxGeometry(0.12, 0.124, 0.02));
+  const sachetLabelGeo = trackGeo(new THREE.BoxGeometry(0.104, 0.046, 0.023));
+  const sachetCrimpGeo = trackGeo(new THREE.BoxGeometry(0.122, 0.012, 0.022));
+
+  const sachetBodyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.24,
+      metalness: 0.22,
+    })
   );
-  addBox(
-    kulkasFallback,
-    BETUAH_L1_KULKAS.width,
-    2.08,
-    BETUAH_L1_KULKAS.depth - 0.14,
-    0,
-    1.04,
-    -0.07,
-    kulkasBlueMat
+  const sachetLabelMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.3,
+      metalness: 0.08,
+    })
   );
-  addBox(
-    kulkasFallback,
-    BETUAH_L1_KULKAS.width - 0.14,
-    1.56,
-    0.04,
-    0,
-    1.02,
-    BETUAH_L1_KULKAS.depth / 2 - 0.04,
-    glassMat
+
+  const sachetClipsMesh = new THREE.InstancedMesh(sachetClipGeo, darkMetalMat, sachetStrips.length);
+  sachetClipsMesh.name = 'BetuahSachetClips';
+  const sachetBodyMesh = new THREE.InstancedMesh(
+    sachetBodyGeo,
+    sachetBodyMat,
+    sachetPlacements.length
   );
-  const kulkasBannerTex = trackTex(
-    createSignTexture(256, 64, '#1e3a8a', '#60a5fa', 'KULKAS MINUMAN')
+  sachetBodyMesh.name = 'BetuahSachetPouches';
+  const sachetLabelMesh = new THREE.InstancedMesh(
+    sachetLabelGeo,
+    sachetLabelMat,
+    sachetPlacements.length
   );
-  if (kulkasBannerTex) {
-    const mat = trackMat(new THREE.MeshBasicMaterial({ map: kulkasBannerTex }));
-    const mesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.92, 0.24)), mat);
-    mesh.position.set(
-      BETUAH_L1_KULKAS.x,
-      1.95,
-      BETUAH_L1_KULKAS.z + BETUAH_L1_KULKAS.depth / 2 + 0.02
+  sachetLabelMesh.name = 'BetuahSachetLabels';
+  const sachetCrimpMesh = new THREE.InstancedMesh(
+    sachetCrimpGeo,
+    metalChromeMat,
+    sachetPlacements.length
+  );
+  sachetCrimpMesh.name = 'BetuahSachetCrimps';
+
+  const sachetDummy = new THREE.Object3D();
+  const tempColor = new THREE.Color();
+
+  for (const [idx, strip] of sachetStrips.entries()) {
+    sachetDummy.position.set(strip.x, railY - 0.014, strip.z);
+    sachetDummy.rotation.set(0, strip.rotY, 0);
+    sachetDummy.scale.set(1, 1, 1);
+    sachetDummy.updateMatrix();
+    sachetClipsMesh.setMatrixAt(idx, sachetDummy.matrix);
+  }
+  sachetClipsMesh.instanceMatrix.needsUpdate = true;
+  sachetClipsMesh.computeBoundingBox();
+  sachetClipsMesh.computeBoundingSphere();
+
+  for (const [idx, item] of sachetPlacements.entries()) {
+    sachetDummy.position.set(item.x, item.y, item.z);
+    sachetDummy.rotation.set(0, item.rotY, 0);
+    sachetDummy.scale.set(1, 1, 1);
+    sachetDummy.updateMatrix();
+    sachetBodyMesh.setMatrixAt(idx, sachetDummy.matrix);
+    sachetBodyMesh.setColorAt(idx, tempColor.setHex(item.bodyColor));
+
+    sachetLabelMesh.setMatrixAt(idx, sachetDummy.matrix);
+    sachetLabelMesh.setColorAt(idx, tempColor.setHex(item.labelColor));
+
+    sachetDummy.position.set(item.x, item.y + 0.058, item.z);
+    sachetDummy.updateMatrix();
+    sachetCrimpMesh.setMatrixAt(idx, sachetDummy.matrix);
+  }
+  sachetBodyMesh.instanceMatrix.needsUpdate = true;
+  if (sachetBodyMesh.instanceColor) sachetBodyMesh.instanceColor.needsUpdate = true;
+  sachetBodyMesh.computeBoundingBox();
+  sachetBodyMesh.computeBoundingSphere();
+
+  sachetLabelMesh.instanceMatrix.needsUpdate = true;
+  if (sachetLabelMesh.instanceColor) sachetLabelMesh.instanceColor.needsUpdate = true;
+  sachetLabelMesh.computeBoundingBox();
+  sachetLabelMesh.computeBoundingSphere();
+
+  sachetCrimpMesh.instanceMatrix.needsUpdate = true;
+  sachetCrimpMesh.computeBoundingBox();
+  sachetCrimpMesh.computeBoundingSphere();
+
+  hangingSachetsGroup.add(sachetClipsMesh, sachetBodyMesh, sachetLabelMesh, sachetCrimpMesh);
+  group.add(hangingSachetsGroup);
+
+  // Expanded Dapur / Kitchen area behind the widened L-shaped Etalase
+  const kitchenGroup = new THREE.Group();
+  kitchenGroup.name = 'BetuahL1KitchenArea';
+
+  // Wide North stainless prep & gas-stove counter + backsplash
+  addBox(kitchenGroup, 4.1, 0.85, 0.82, 37.0, 0.425, -5.52, metalChromeMat);
+  addBox(kitchenGroup, 4.1, 0.55, 0.04, 37.0, 1.12, -5.94, metalChromeMat);
+  // Dual commercial gas stove grates on East side of North counter
+  for (const burnerX of [38.15, 38.65]) {
+    addBox(kitchenGroup, 0.36, 0.04, 0.36, burnerX, 0.87, -5.52, darkMetalMat);
+  }
+  // Two large stew/kuah pots + commercial stainless rice warmer (magic jar)
+  for (const potX of [35.65, 38.15]) {
+    const { fallbackGroup: stewPotFb } = registerModelSlot(
+      kitchenGroup,
+      'potStew',
+      potX,
+      0.85,
+      -5.5,
+      0,
+      0.55,
+      0.45,
+      0.55,
+      { uniform: true }
     );
-    group.add(mesh);
+    addBox(stewPotFb, 0.48, 0.42, 0.48, 0, 0.21, 0, ceramicWhiteMat);
   }
-
-  // =========================================================================
-  // 4. TANGGA KEATAS / KEBAWAH (14-STEP STAIRCASE ALONG NORTH WALL)
-  // =========================================================================
-  const stepCount = BETUAH_STAIR_BOUNDS.stepCount;
-  const stairRun = BETUAH_STAIR_BOUNDS.bottomX - BETUAH_STAIR_BOUNDS.topX;
-  const stepWidthX = stairRun / stepCount;
-  const stepDepthZ = BETUAH_STAIR_BOUNDS.maxZ - BETUAH_STAIR_BOUNDS.minZ;
-  const stairCenterZ = (BETUAH_STAIR_BOUNDS.minZ + BETUAH_STAIR_BOUNDS.maxZ) / 2;
-
-  for (let i = 0; i < stepCount; i++) {
-    const frac = (i + 1) / stepCount;
-    const stepH = frac * BETUAH_L2_FLOOR_Y;
-    const stepX = BETUAH_STAIR_BOUNDS.bottomX - (i + 0.5) * stepWidthX;
-    addBox(group, stepWidthX + 0.01, stepH, stepDepthZ, stepX, stepH / 2, stairCenterZ, stairTreadMat);
-  }
-
-  // Dining-side stair guardrail on L1 (leaving entrance open at Back-Right x >= 44.0)
-  for (const px of [41.2, 42.1, 43.0, 43.85]) {
-    addBox(group, 0.05, 0.96, 0.05, px, 0.48, BETUAH_STAIR_BOUNDS.maxZ + 0.04, darkMetalMat);
-  }
-  addBox(group, 2.75, 0.05, 0.06, 42.5, 0.96, BETUAH_STAIR_BOUNDS.maxZ + 0.04, darkMetalMat);
-
-  // =========================================================================
-  // 5. LANTAI 2 FURNITURE & ANNEXES (IMAGE 2)
-  // =========================================================================
-  // Bottom-Left stairwell bulkhead enclosure box (+X, -Z) with warm brown rim
-  addBox(
-    group,
-    1.75,
-    1.05,
-    1.55,
-    44.32,
-    BETUAH_L2_FLOOR_Y + 0.525,
-    -5.22,
-    creamWallMat
+  const riceWarmerBody = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.25, 0.44, 16)),
+    metalChromeMat
   );
-  addBox(group, 1.78, 0.06, 1.58, 44.32, BETUAH_L2_FLOOR_Y + 1.07, -5.22, woodBrownMat);
+  riceWarmerBody.position.set(36.6, 1.07, -5.5);
+  kitchenGroup.add(riceWarmerBody);
+  const riceWarmerLid = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 16)),
+    darkMetalMat
+  );
+  riceWarmerLid.position.set(36.6, 1.32, -5.5);
+  kitchenGroup.add(riceWarmerLid);
 
-  // L2 Stairwell guardrail along Tangga kebawah
-  for (const px of [41.75, 42.55, 43.35]) {
+  // Wide West-wall stainless worktable with cutting board, sink basin & stacked plates
+  addBox(kitchenGroup, 0.76, 0.85, 3.6, 35.24, 0.425, -2.75, metalChromeMat);
+  addBox(kitchenGroup, 0.34, 0.035, 0.52, 35.3, 0.868, -1.75, woodBrownMat);
+  addBox(kitchenGroup, 0.46, 0.03, 0.62, 35.24, 0.865, -3.55, darkMetalMat);
+  const plateStack = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.14, 0.13, 0.22, 14)),
+    ceramicWhiteMat
+  );
+  plateStack.position.set(35.28, 0.96, -2.55);
+  kitchenGroup.add(plateStack);
+
+  // Wall-mounted stainless kitchen shelves along North & West walls
+  addBox(kitchenGroup, 3.2, 0.04, 0.34, 37.0, 1.78, -5.8, metalChromeMat);
+  addBox(kitchenGroup, 0.36, 0.04, 2.6, 35.02, 1.72, -2.75, metalChromeMat);
+  group.add(kitchenGroup);
+  const kitchenCooks = buildBetuahKitchenCooks(group);
+
+  // White glass showcase beverage chiller in front of the brown wooden under-stair wall
+  const fridgeGroup = new THREE.Group();
+  fridgeGroup.name = 'BetuahL1WhiteGlassFridge';
+  fridgeGroup.position.set(BETUAH_L1_KULKAS.x, 0, BETUAH_L1_KULKAS.z);
+
+  const fw = BETUAH_L1_KULKAS.width;
+  const fh = 2.04;
+  const fd = BETUAH_L1_KULKAS.depth - 0.06;
+  const wt = 0.055;
+  const cavityBottomY = 0.34;
+  const cavityTopY = 1.88;
+  const cavityH = cavityTopY - cavityBottomY;
+  const cavityCy = (cavityBottomY + cavityTopY) / 2;
+
+  const fridgeWhiteMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.28,
+      metalness: 0.08,
+    })
+  );
+  const fridgeInteriorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      roughness: 0.42,
+      metalness: 0.04,
+      emissive: 0xdbeafe,
+      emissiveIntensity: 0.24,
+    })
+  );
+  const fridgeGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xeef8ff,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.08,
+      metalness: 0.1,
+      depthWrite: false,
+    })
+  );
+  const drinkMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.16, metalness: 0.08 }),
+    new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.22, metalness: 0.06 }),
+    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.2, metalness: 0.06 }),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.2, metalness: 0.08 }),
+    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.22, metalness: 0.08 }),
+  ].map((mat) => trackMat(mat));
+
+  // Leveling feet and compressor housing at base (y = 0..0.34)
+  for (const fx of [-fw / 2 + 0.08, fw / 2 - 0.08]) {
+    for (const fz of [-fd / 2 + 0.08, fd / 2 - 0.08]) {
+      addBox(fridgeGroup, 0.06, 0.03, 0.06, fx, 0.015, fz, darkMetalMat);
+    }
+  }
+  addBox(fridgeGroup, fw, 0.31, fd, 0, 0.185, 0, fridgeWhiteMat);
+  addBox(fridgeGroup, fw - 0.14, 0.21, 0.025, 0, 0.175, fd / 2 - 0.008, darkMetalMat);
+  for (let i = 0; i < 5; i++) {
     addBox(
-      group,
-      0.05,
-      0.98,
-      0.05,
-      px,
-      BETUAH_L2_FLOOR_Y + 0.49,
-      BETUAH_STAIR_BOUNDS.maxZ + 0.04,
+      fridgeGroup,
+      fw - 0.18,
+      0.014,
+      0.014,
+      0,
+      0.095 + i * 0.04,
+      fd / 2 + 0.002,
       darkMetalMat
     );
   }
+
+  // Plain white top canopy cap (y = 1.88..2.04)
+  addBox(fridgeGroup, fw, fh - cavityTopY, fd, 0, (fh + cavityTopY) / 2, 0, fridgeWhiteMat);
+
+  // Side and rear white cabinet walls + cool-white interior cavity + LED light bar
+  addBox(fridgeGroup, fw, cavityH, wt, 0, cavityCy, -fd / 2 + wt / 2, fridgeWhiteMat);
+  addBox(fridgeGroup, wt, cavityH, fd, -fw / 2 + wt / 2, cavityCy, 0, fridgeWhiteMat);
+  addBox(fridgeGroup, wt, cavityH, fd, fw / 2 - wt / 2, cavityCy, 0, fridgeWhiteMat);
   addBox(
-    group,
-    1.7,
-    0.05,
-    0.06,
-    42.55,
-    BETUAH_L2_FLOOR_Y + 0.98,
-    BETUAH_STAIR_BOUNDS.maxZ + 0.04,
+    fridgeGroup,
+    fw - wt * 2,
+    cavityH - 0.02,
+    0.012,
+    0,
+    cavityCy,
+    -fd / 2 + wt + 0.006,
+    fridgeInteriorMat
+  );
+  addBox(
+    fridgeGroup,
+    fw - wt * 2,
+    0.01,
+    fd - wt - 0.04,
+    0,
+    cavityBottomY + 0.005,
+    0.01,
+    fridgeInteriorMat
+  );
+  addBox(fridgeGroup, fw - 0.18, 0.025, 0.06, 0, cavityTopY - 0.02, fd / 2 - 0.14, lampEmissiveMat);
+
+  // 4 chrome wire shelves inside the beverage chiller
+  const shelfLevels = [0.64, 0.94, 1.24, 1.54];
+  const shelfSpanW = fw - 0.13;
+  for (const sy of shelfLevels) {
+    addBox(fridgeGroup, shelfSpanW, 0.016, 0.018, 0, sy, fd / 2 - 0.12, metalChromeMat);
+    addBox(fridgeGroup, shelfSpanW, 0.016, 0.018, 0, sy, -fd / 2 + wt + 0.04, metalChromeMat);
+    for (let bar = 0; bar < 4; bar++) {
+      addBox(
+        fridgeGroup,
+        shelfSpanW,
+        0.008,
+        0.008,
+        0,
+        sy,
+        -0.18 + bar * 0.13,
+        metalChromeMat
+      );
+    }
+  }
+
+  // Stocked colorful bottles & beverage cans across all 5 interior levels
+  const fridgeBottleBodyGeo = trackGeo(new THREE.CylinderGeometry(0.036, 0.038, 0.165, 10));
+  const fridgeBottleNeckGeo = trackGeo(new THREE.CylinderGeometry(0.014, 0.028, 0.055, 10));
+  const fridgeCanGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.125, 10));
+  const stockLevels = [cavityBottomY + 0.01, 0.65, 0.95, 1.25, 1.55];
+  const rowZOffsets = [0.16, -0.06];
+  for (const [levelIdx, baseY] of stockLevels.entries()) {
+    for (const [rowIdx, bz] of rowZOffsets.entries()) {
+      for (let col = 0; col < 6; col++) {
+        const bx = -0.35 + col * 0.14;
+        const drinkMat = drinkMaterials[(levelIdx + col + rowIdx) % drinkMaterials.length];
+        if (levelIdx === 0 && col % 2 === 1) {
+          const canMesh = new THREE.Mesh(fridgeCanGeo, drinkMat);
+          canMesh.position.set(bx, baseY + 0.0625, bz);
+          fridgeGroup.add(canMesh);
+        } else {
+          const bottleBody = new THREE.Mesh(fridgeBottleBodyGeo, drinkMat);
+          bottleBody.position.set(bx, baseY + 0.0825, bz);
+          fridgeGroup.add(bottleBody);
+
+          const bottleNeck = new THREE.Mesh(fridgeBottleNeckGeo, ceramicWhiteMat);
+          bottleNeck.position.set(bx, baseY + 0.19, bz);
+          fridgeGroup.add(bottleNeck);
+        }
+      }
+    }
+  }
+
+  // White-framed transparent glass door facing South (+Z) into L1
+  const doorBorder = 0.065;
+  const doorZ = fd / 2;
+  addBox(fridgeGroup, fw - 0.02, 0.016, 0.016, 0, cavityTopY - 0.02, doorZ - 0.024, darkMetalMat);
+  addBox(
+    fridgeGroup,
+    fw - 0.02,
+    0.016,
+    0.016,
+    0,
+    cavityBottomY + 0.02,
+    doorZ - 0.024,
+    darkMetalMat
+  );
+  addBox(
+    fridgeGroup,
+    0.016,
+    cavityH - 0.04,
+    0.016,
+    -fw / 2 + 0.02,
+    cavityCy,
+    doorZ - 0.024,
+    darkMetalMat
+  );
+  addBox(
+    fridgeGroup,
+    0.016,
+    cavityH - 0.04,
+    0.016,
+    fw / 2 - 0.02,
+    cavityCy,
+    doorZ - 0.024,
     darkMetalMat
   );
 
+  // Outer white door frame rails & stiles
+  addBox(fridgeGroup, doorBorder, cavityH, 0.042, -fw / 2 + doorBorder / 2, cavityCy, doorZ, fridgeWhiteMat);
+  addBox(fridgeGroup, doorBorder, cavityH, 0.042, fw / 2 - doorBorder / 2, cavityCy, doorZ, fridgeWhiteMat);
+  addBox(fridgeGroup, fw - doorBorder * 2, doorBorder, 0.042, 0, cavityTopY - doorBorder / 2, doorZ, fridgeWhiteMat);
+  addBox(fridgeGroup, fw - doorBorder * 2, doorBorder, 0.042, 0, cavityBottomY + doorBorder / 2, doorZ, fridgeWhiteMat);
+
+  // Clear transparent showcase glass pane + brushed-chrome vertical handle
+  addBox(
+    fridgeGroup,
+    fw - doorBorder * 2,
+    cavityH - doorBorder * 2,
+    0.014,
+    0,
+    cavityCy,
+    doorZ,
+    fridgeGlassMat
+  );
+  const handleX = -fw / 2 + 0.036;
+  addBox(fridgeGroup, 0.024, 0.48, 0.024, handleX, 1.18, doorZ + 0.048, metalChromeMat);
+  addBox(fridgeGroup, 0.022, 0.024, 0.038, handleX, 1.38, doorZ + 0.028, metalChromeMat);
+  addBox(fridgeGroup, 0.022, 0.024, 0.038, handleX, 0.98, doorZ + 0.028, metalChromeMat);
+
+  group.add(fridgeGroup);
+
+  // =========================================================================
+  // 4. TANGGA KEATAS / KEBAWAH (L-SHAPED OPEN-STRINGER STAIRCASE)
+  // =========================================================================
+  const stairGroup = new THREE.Group();
+  stairGroup.name = 'BetuahLShapedStaircase';
+
+  // 4A. Lower 3-step flight climbing NORTH (-Z) at Back-Right (x in [43.80, 45.12], z: -3.46 -> -4.60)
+  const lowerCount = BETUAH_STAIR_LOWER_BOUNDS.stepCount;
+  const lowerWidthX = BETUAH_STAIR_LOWER_BOUNDS.maxX - BETUAH_STAIR_LOWER_BOUNDS.minX;
+  const lowerCx = (BETUAH_STAIR_LOWER_BOUNDS.minX + BETUAH_STAIR_LOWER_BOUNDS.maxX) / 2;
+  const lowerRunZ = BETUAH_STAIR_LOWER_BOUNDS.bottomZ - BETUAH_STAIR_LOWER_BOUNDS.topZ;
+  const lowerStepD = lowerRunZ / lowerCount;
+  const lowerStepRise = BETUAH_STAIR_LOWER_BOUNDS.midLandingY / lowerCount;
+
+  for (let i = 0; i < lowerCount; i++) {
+    const stepH = (i + 1) * lowerStepRise;
+    const stepZ = BETUAH_STAIR_LOWER_BOUNDS.bottomZ - (i + 0.5) * lowerStepD;
+    addBox(stairGroup, lowerWidthX, stepH, lowerStepD + 0.01, lowerCx, stepH / 2, stepZ, stairTreadMat);
+    // Worn metallic nosing strip on South front edge of each lower step
+    addBox(
+      stairGroup,
+      lowerWidthX - 0.04,
+      0.018,
+      0.025,
+      lowerCx,
+      stepH + 0.004,
+      stepZ + lowerStepD / 2 - 0.012,
+      rustTrimMat
+    );
+  }
+  // West side stringer along the 3 lower steps
+  const lowerSlopeLen = Math.hypot(lowerRunZ, BETUAH_STAIR_LOWER_BOUNDS.midLandingY);
+  const lowerSlopeAngle = Math.atan2(BETUAH_STAIR_LOWER_BOUNDS.midLandingY, lowerRunZ);
+  const lowerMidZ = (BETUAH_STAIR_LOWER_BOUNDS.bottomZ + BETUAH_STAIR_LOWER_BOUNDS.topZ) / 2;
+  const lowerStringer = addBox(
+    stairGroup,
+    0.06,
+    0.16,
+    lowerSlopeLen + 0.12,
+    BETUAH_STAIR_LOWER_BOUNDS.minX,
+    BETUAH_STAIR_LOWER_BOUNDS.midLandingY / 2,
+    lowerMidZ,
+    darkWoodMat
+  );
+  lowerStringer.rotation.x = lowerSlopeAngle;
+
+  // 4B. Square Corner Mid-Landing (bordes sudut) where stairs turn 90 degrees left (West -X)
+  const midLandW = BETUAH_STAIR_MID_LANDING_BOUNDS.maxX - BETUAH_STAIR_MID_LANDING_BOUNDS.minX;
+  const midLandD = BETUAH_STAIR_MID_LANDING_BOUNDS.maxZ - BETUAH_STAIR_MID_LANDING_BOUNDS.minZ;
+  const midLandCx = (BETUAH_STAIR_MID_LANDING_BOUNDS.minX + BETUAH_STAIR_MID_LANDING_BOUNDS.maxX) / 2;
+  const midLandCz = (BETUAH_STAIR_MID_LANDING_BOUNDS.minZ + BETUAH_STAIR_MID_LANDING_BOUNDS.maxZ) / 2;
+  const midLandY = BETUAH_STAIR_MID_LANDING_BOUNDS.elevationY;
+  addBox(stairGroup, midLandW, midLandY, midLandD, midLandCx, midLandY / 2, midLandCz, stairTreadMat);
+
+  // 4C. Upper 11-step open-underside sloped flight climbing WEST (-X) from mid-landing to top landing
+  const stepCount = BETUAH_STAIR_BOUNDS.stepCount;
+  const stairRun = BETUAH_STAIR_BOUNDS.bottomX - BETUAH_STAIR_BOUNDS.topX;
+  const stairRise = BETUAH_L2_FLOOR_Y - BETUAH_STAIR_BOUNDS.startY;
+  const stepWidthX = stairRun / stepCount;
+  const stepRiseY = stairRise / stepCount;
+  const stepDepthZ = BETUAH_STAIR_BOUNDS.maxZ - BETUAH_STAIR_BOUNDS.minZ;
+  const stairCenterZ = (BETUAH_STAIR_BOUNDS.minZ + BETUAH_STAIR_BOUNDS.maxZ) / 2;
+  const upperMidX = (BETUAH_STAIR_BOUNDS.bottomX + BETUAH_STAIR_BOUNDS.topX) / 2;
+  const upperMidY = (BETUAH_STAIR_BOUNDS.startY + BETUAH_L2_FLOOR_Y) / 2;
+  const slopeLen = Math.hypot(stairRun, stairRise);
+  const slopeAngle = Math.atan2(stairRise, stairRun);
+
+  // Parallel sloped diagonal side stringer beams (South & North edges) + angled waist soffit slab underneath
+  for (const sz of [BETUAH_STAIR_BOUNDS.maxZ + 0.01, BETUAH_STAIR_BOUNDS.minZ - 0.01]) {
+    const stringer = addBox(
+      stairGroup,
+      slopeLen + 0.16,
+      0.18,
+      0.065,
+      upperMidX,
+      upperMidY - 0.08,
+      sz,
+      darkWoodMat
+    );
+    stringer.rotation.z = -slopeAngle;
+  }
+  const waistSlab = addBox(
+    stairGroup,
+    slopeLen + 0.1,
+    0.11,
+    stepDepthZ - 0.04,
+    upperMidX,
+    upperMidY - 0.15,
+    stairCenterZ,
+    darkWoodMat
+  );
+  waistSlab.rotation.z = -slopeAngle;
+
+  // Solid brown wooden under-stair foundation wall enclosing the space beneath the upper flight
+  const underWallGroup = new THREE.Group();
+  underWallGroup.name = 'BetuahStairUnderWall';
+  const underWallDepth = BETUAH_STAIR_BOUNDS.maxZ - BETUAH_BOUNDS.minZ - 0.02;
+  const underWallRightY = BETUAH_STAIR_MID_LANDING_BOUNDS.elevationY - 0.02;
+  const underWallShape = new THREE.Shape();
+  underWallShape.moveTo(0, 0);
+  underWallShape.lineTo(stairRun, 0);
+  underWallShape.lineTo(stairRun, underWallRightY);
+  underWallShape.lineTo(0, BETUAH_L1_HEIGHT);
+  underWallShape.closePath();
+  const underWallMesh = new THREE.Mesh(
+    trackGeo(new THREE.ExtrudeGeometry(underWallShape, { depth: underWallDepth, bevelEnabled: false })),
+    woodBrownMat
+  );
+  underWallMesh.position.set(BETUAH_STAIR_BOUNDS.topX, 0, BETUAH_BOUNDS.minZ);
+  underWallGroup.add(underWallMesh);
+
+  // Dark brown wooden baseboard plinth, vertical panel battens & West corner post
+  const underWallTrimZ = BETUAH_STAIR_BOUNDS.maxZ - 0.012;
+  addBox(underWallGroup, stairRun, 0.12, 0.024, upperMidX, 0.06, underWallTrimZ, darkWoodMat);
+  for (const frac of [0.02, 0.26, 0.5, 0.74, 0.98]) {
+    const bx = BETUAH_STAIR_BOUNDS.topX + frac * stairRun;
+    const topY = BETUAH_L1_HEIGHT - frac * (BETUAH_L1_HEIGHT - (underWallRightY - 0.02));
+    const battenH = Math.max(0.2, topY - 0.12);
+    addBox(underWallGroup, 0.042, battenH, 0.022, bx, 0.12 + battenH / 2, underWallTrimZ, darkWoodMat);
+  }
+  addBox(
+    underWallGroup,
+    0.06,
+    BETUAH_L1_HEIGHT,
+    underWallDepth,
+    BETUAH_STAIR_BOUNDS.topX,
+    BETUAH_L1_HEIGHT / 2,
+    BETUAH_BOUNDS.minZ + underWallDepth / 2,
+    darkWoodMat
+  );
+  stairGroup.add(underWallGroup);
+
+  // 11 individual open-underside step treads + vertical risers + worn metallic edge nosings
+  for (let i = 0; i < stepCount; i++) {
+    const stepTopY = BETUAH_STAIR_BOUNDS.startY + (i + 1) * stepRiseY;
+    const stepX = BETUAH_STAIR_BOUNDS.bottomX - (i + 0.5) * stepWidthX;
+    // Horizontal tread slab
+    addBox(stairGroup, stepWidthX + 0.03, 0.055, stepDepthZ, stepX, stepTopY - 0.0275, stairCenterZ, stairTreadMat);
+    // Vertical riser panel on East face of step
+    addBox(
+      stairGroup,
+      0.038,
+      stepRiseY,
+      stepDepthZ - 0.02,
+      stepX + stepWidthX / 2 - 0.015,
+      stepTopY - stepRiseY / 2,
+      stairCenterZ,
+      darkWoodMat
+    );
+    // Worn metallic nosing strip on East leading edge
+    addBox(
+      stairGroup,
+      0.025,
+      0.018,
+      stepDepthZ - 0.04,
+      stepX + stepWidthX / 2 - 0.012,
+      stepTopY + 0.004,
+      stairCenterZ,
+      rustTrimMat
+    );
+  }
+  group.add(stairGroup);
+
+  // =========================================================================
+  // 5. LANTAI 2 FURNITURE & ANNEXES (STAGGERED NORTH PAVILION, z in [-18, -6])
+  // =========================================================================
+  // Image 2 Right: Hollow corner room behind Red Curtain (x in [34.8, 36.75], z in [-7.6, -6.0])
+  const curtainRoomGroup = new THREE.Group();
+  curtainRoomGroup.name = 'BetuahL2CurtainRoom';
+  // Thin East wall of curtain room (trimmed at z = -7.53 to avoid corner overlap with North wall)
+  addBox(
+    curtainRoomGroup,
+    0.14,
+    BETUAH_L2_HEIGHT,
+    1.47,
+    36.74,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    -6.765,
+    triColorWallMat
+  );
+  // Thin North front wall left/right/header around doorway (doorway open x in [35.3, 36.3])
+  addBox(
+    curtainRoomGroup,
+    0.52,
+    BETUAH_L2_HEIGHT,
+    0.14,
+    35.06,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    -7.6,
+    triColorWallMat
+  );
+  addBox(
+    curtainRoomGroup,
+    0.5,
+    BETUAH_L2_HEIGHT,
+    0.14,
+    36.55,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    -7.6,
+    triColorWallMat
+  );
+  addBox(
+    curtainRoomGroup,
+    1.04,
+    BETUAH_L2_HEIGHT - 2.18,
+    0.14,
+    35.8,
+    BETUAH_L2_FLOOR_Y + 2.18 + (BETUAH_L2_HEIGHT - 2.18) / 2,
+    -7.6,
+    redWallMat
+  );
+  // Dark wooden door jamb trim + interior shelf inside the hollow curtain room
+  addBox(curtainRoomGroup, 0.05, 2.18, 0.16, 35.31, BETUAH_L2_FLOOR_Y + 1.09, -7.6, darkWoodMat);
+  addBox(curtainRoomGroup, 0.05, 2.18, 0.16, 36.29, BETUAH_L2_FLOOR_Y + 1.09, -7.6, darkWoodMat);
+  addBox(curtainRoomGroup, 1.02, 0.05, 0.16, 35.8, BETUAH_L2_FLOOR_Y + 2.18, -7.6, darkWoodMat);
+  addBox(curtainRoomGroup, 1.2, 0.06, 0.42, 35.75, BETUAH_L2_FLOOR_Y + 0.9, -6.32, woodBrownMat);
+  addBox(curtainRoomGroup, 1.2, 0.06, 0.42, 35.75, BETUAH_L2_FLOOR_Y + 1.55, -6.32, woodBrownMat);
+  group.add(curtainRoomGroup);
+
+  // Draped open-source red curtain partly parted across the doorway (Image 2)
+  const { fallbackGroup: curtainFb } = registerModelSlot(
+    group,
+    'curtainSingle',
+    35.72,
+    BETUAH_L2_FLOOR_Y,
+    -7.58,
+    Math.PI,
+    0.86,
+    2.14,
+    0.18,
+    {
+      name: 'BetuahL2RedCurtain',
+      uniform: false,
+      tintHex: 0xdc2626,
+      tintBlend: 0.92,
+      roughnessOverride: 0.78,
+    }
+  );
+  for (const offset of [-0.32, -0.16, 0, 0.16, 0.32]) {
+    addBox(curtainFb, 0.11, 2.12, 0.08, offset, 1.06, 0, redCurtainMat);
+  }
+
+  // Freestanding center tri-color pillar beside Row 0 center tables + South-wall calendar, Wi-Fi box, mini freezer, stacked stools
+  const centerPillarMesh = addBox(
+    group,
+    BETUAH_L2_CENTER_PILLAR.size,
+    BETUAH_L2_HEIGHT,
+    BETUAH_L2_CENTER_PILLAR.size,
+    BETUAH_L2_CENTER_PILLAR.x,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    BETUAH_L2_CENTER_PILLAR.z,
+    triColorWallMat
+  );
+  centerPillarMesh.name = 'BetuahL2CenterPillar';
+  const calendarMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: weatheredTex.wallCalendarMap ?? undefined,
+      roughness: 0.86,
+      metalness: 0.02,
+    })
+  );
+  const calendarMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.36, 0.48)), calendarMat);
+  calendarMesh.position.set(38.05, BETUAH_L2_FLOOR_Y + 2.05, -6.055);
+  calendarMesh.rotation.y = Math.PI;
+  group.add(calendarMesh);
+  addBox(group, 0.28, 0.2, 0.05, 37.25, BETUAH_L2_FLOOR_Y + 1.98, -6.07, ceramicWhiteMat);
+  addBox(group, 0.48, 0.62, 0.42, 37.45, BETUAH_L2_FLOOR_Y + 0.31, -6.28, ceramicWhiteMat);
+  for (let s = 0; s < 3; s++) {
+    addPlasticBaksoStool(
+      group,
+      36.98,
+      BETUAH_L2_FLOOR_Y + s * 0.16,
+      -6.36,
+      'BetuahL2StackedStool',
+      0x27272a,
+      s === 0 ? 0 : s
+    );
+  }
+
+  // Image 2 Far-Left: Lower (~2.25m) protruding Red-Yellow-Green TOILET corner partition
+  // Built as 3 exact world-height bands inset cleanly from South & East walls (zero corner z-fighting)
+  const toiletPartGroup = new THREE.Group();
+  toiletPartGroup.name = 'BetuahL2ToiletPartition';
+  addBox(
+    toiletPartGroup,
+    1.24,
+    1.14,
+    0.83,
+    44.565,
+    BETUAH_L2_FLOOR_Y + 0.57,
+    -6.425,
+    greenWallMat
+  );
+  addBox(
+    toiletPartGroup,
+    1.24,
+    0.3,
+    0.83,
+    44.565,
+    BETUAH_L2_FLOOR_Y + 1.29,
+    -6.425,
+    yellowBandWallMat
+  );
+  addBox(
+    toiletPartGroup,
+    1.24,
+    0.81,
+    0.83,
+    44.565,
+    BETUAH_L2_FLOOR_Y + 1.845,
+    -6.425,
+    redWallMat
+  );
+  group.add(toiletPartGroup);
+
+  // Protruding tri-color WC North wall on right/South side of the brown Dishwash prep table
+  const wcNorthWallGroup = new THREE.Group();
+  wcNorthWallGroup.name = 'BetuahL2WcNorthWall';
+  addBox(
+    wcNorthWallGroup,
+    1.12,
+    1.14,
+    0.16,
+    44.64,
+    BETUAH_L2_FLOOR_Y + 0.57,
+    -8.98,
+    greenWallMat
+  );
+  addBox(
+    wcNorthWallGroup,
+    1.12,
+    0.3,
+    0.16,
+    44.64,
+    BETUAH_L2_FLOOR_Y + 1.29,
+    -8.98,
+    yellowBandWallMat
+  );
+  addBox(
+    wcNorthWallGroup,
+    1.12,
+    0.81,
+    0.16,
+    44.64,
+    BETUAH_L2_FLOOR_Y + 1.845,
+    -8.98,
+    redWallMat
+  );
+  group.add(wcNorthWallGroup);
+
+  // Image 4 + Photo 2: East wall interactive TV (TV -> Poster -> Brown Door + Black Vent -> Tempat Cuci Piring -> WC)
+  const wallTvGroup = new THREE.Group();
+  wallTvGroup.name = 'BetuahL2WallTv';
+  addBox(wallTvGroup, 0.06, 0.86, 1.48, 45.12, BETUAH_L2_FLOOR_Y + 2.12, -15.35, darkMetalMat);
+
+  const tvScreenMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0x0c0e12,
+    })
+  );
+  const tvScreenMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.38, 0.78)), tvScreenMat);
+  tvScreenMesh.name = 'BetuahL2WallTvScreen';
+  tvScreenMesh.position.set(45.084, BETUAH_L2_FLOOR_Y + 2.12, -15.35);
+  tvScreenMesh.rotation.y = -Math.PI / 2;
+  wallTvGroup.add(tvScreenMesh);
+
+  const tvLedMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xdc2626,
+    })
+  );
+  const tvLedMesh = addBox(
+    wallTvGroup,
+    0.015,
+    0.018,
+    0.018,
+    45.086,
+    BETUAH_L2_FLOOR_Y + 1.71,
+    -14.66,
+    tvLedMat
+  );
+  tvLedMesh.name = 'BetuahL2WallTvLed';
+
+  const tvHitbox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.98, 1.6)), sharedHitboxMat);
+  tvHitbox.name = 'BetuahL2WallTvHitbox';
+  tvHitbox.position.set(45.06, BETUAH_L2_FLOOR_Y + 2.12, -15.35);
+  wallTvGroup.add(tvHitbox);
+  registerInteractable(interactables, tvHitbox, 'BETUAH_TV');
+  group.add(wallTvGroup);
+
+  const canUseDomTvVideo =
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    !/jsdom/i.test(window.navigator?.userAgent ?? '');
+
+  let tvFallbackCanvas: HTMLCanvasElement | null = null;
+  let tvFallbackCtx: CanvasRenderingContext2D | null = null;
+  let tvFallbackTex: THREE.CanvasTexture | null = null;
+  if (typeof document !== 'undefined') {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 288;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = c.getContext('2d');
+    } catch {
+      ctx = null;
+    }
+    if (ctx) {
+      tvFallbackCanvas = c;
+      tvFallbackCtx = ctx;
+      tvFallbackTex = new THREE.CanvasTexture(c);
+      tvFallbackTex.colorSpace = THREE.SRGBColorSpace;
+      tvFallbackTex.minFilter = THREE.LinearFilter;
+      tvFallbackTex.magFilter = THREE.LinearFilter;
+    }
+  }
+
+  let tvVideoEl: HTMLVideoElement | null = null;
+  let tvVideoTex: THREE.VideoTexture | null = null;
+  let tvVideoReady = false;
+  let tvBlobUrl: string | null = null;
+  let tvFetchController: AbortController | null = null;
+  let activeTvPowered = false;
+  let activeTvChannelIdx = -1;
+  let activeTvInBetuah = true;
+
+  const revokeTvBlobUrl = (): void => {
+    if (tvBlobUrl) {
+      URL.revokeObjectURL(tvBlobUrl);
+      tvBlobUrl = null;
+    }
+  };
+
+  const renderTvFallbackScreen = (channelIdx: number, statusLabel: string): void => {
+    if (!tvFallbackCtx || !tvFallbackCanvas || !tvFallbackTex) return;
+    const w = tvFallbackCanvas.width;
+    const h = tvFallbackCanvas.height;
+    const ch = BETUAH_TV_CHANNELS[channelIdx] ?? BETUAH_TV_CHANNELS[0];
+
+    const bars = ['#e5e7eb', '#facc15', '#22d3ee', '#22c55e', '#d946ef', '#ef4444', '#2563eb'];
+    const barW = w / bars.length;
+    for (const [i, col] of bars.entries()) {
+      tvFallbackCtx.fillStyle = col;
+      tvFallbackCtx.fillRect(i * barW, 0, Math.ceil(barW), h * 0.72);
+    }
+
+    tvFallbackCtx.fillStyle = '#0f172a';
+    tvFallbackCtx.fillRect(0, h * 0.72, w, h * 0.28);
+
+    // Translucent dark center OSD card
+    tvFallbackCtx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    tvFallbackCtx.fillRect(28, 72, w - 56, 128);
+    tvFallbackCtx.strokeStyle = '#38bdf8';
+    tvFallbackCtx.lineWidth = 2;
+    tvFallbackCtx.strokeRect(28, 72, w - 56, 128);
+
+    // Top-right green OSD channel badge
+    tvFallbackCtx.fillStyle = '#15803d';
+    tvFallbackCtx.fillRect(w - 134, 16, 114, 34);
+    tvFallbackCtx.fillStyle = '#ffffff';
+    tvFallbackCtx.font = 'bold 20px monospace';
+    tvFallbackCtx.textAlign = 'center';
+    tvFallbackCtx.fillText(`CH ${String(ch.number).padStart(2, '0')}`, w - 77, 40);
+
+    // Center channel label & local file drop path
+    tvFallbackCtx.textAlign = 'center';
+    tvFallbackCtx.fillStyle = '#f8fafc';
+    tvFallbackCtx.font = 'bold 20px sans-serif';
+    tvFallbackCtx.fillText(ch.name, w / 2, 108);
+
+    tvFallbackCtx.fillStyle = '#93c5fd';
+    tvFallbackCtx.font = 'bold 14px monospace';
+    tvFallbackCtx.fillText(statusLabel, w / 2, 138);
+
+    tvFallbackCtx.fillStyle = '#fde047';
+    tvFallbackCtx.font = 'bold 15px monospace';
+    tvFallbackCtx.fillText(`public${ch.src}`, w / 2, 164);
+
+    tvFallbackCtx.fillStyle = '#cbd5e1';
+    tvFallbackCtx.font = '14px sans-serif';
+    tvFallbackCtx.fillText('[E] Nyala / Mati   |   [N] Next Channel   |   [P] Prev', w / 2, h - 26);
+
+    tvFallbackTex.needsUpdate = true;
+  };
+
+  const applyTvVideoFrameToMaterial = (): void => {
+    if (!activeTvPowered || !tvVideoTex || !tvVideoReady) return;
+    tvScreenMat.map = tvVideoTex;
+    tvScreenMat.color.setHex(0xffffff);
+    tvScreenMat.needsUpdate = true;
+  };
+
+  const onTvVideoLoaded = (): void => {
+    tvVideoReady = true;
+    applyTvVideoFrameToMaterial();
+  };
+
+  const onTvVideoError = (): void => {
+    tvVideoReady = false;
+    if (!activeTvPowered) return;
+    const safeIdx = Math.max(0, activeTvChannelIdx);
+    renderTvFallbackScreen(safeIdx, 'ISI FILE VIDEO:');
+    tvScreenMat.map = tvFallbackTex;
+    tvScreenMat.color.setHex(tvFallbackTex ? 0xffffff : 0x1e3a8a);
+    tvScreenMat.needsUpdate = true;
+  };
+
+  const loadTvChannelMedia = async (channelIdx: number): Promise<void> => {
+    if (!tvVideoEl) return;
+    tvFetchController?.abort();
+    const controller = new AbortController();
+    tvFetchController = controller;
+    const channel = BETUAH_TV_CHANNELS[channelIdx] ?? BETUAH_TV_CHANNELS[0];
+
+    try {
+      const res = await fetch(channel.src, {
+        signal: controller.signal,
+        headers: { 'X-Betuah-Inline-Media': '1' },
+      });
+      if (disposed || controller.signal.aborted) return;
+      const ctype = (res.headers.get('content-type') ?? '').toLowerCase();
+      if (!res.ok || (!ctype.startsWith('video/') && !ctype.includes('application/vnd.betuah.tv-stream'))) {
+        onTvVideoError();
+        return;
+      }
+      const buf = await res.arrayBuffer();
+      if (disposed || controller.signal.aborted || !activeTvPowered || !activeTvInBetuah || activeTvChannelIdx !== channelIdx) {
+        return;
+      }
+      const blob = new Blob([buf], { type: 'video/mp4' });
+      revokeTvBlobUrl();
+      tvBlobUrl = URL.createObjectURL(blob);
+      tvVideoEl.src = tvBlobUrl;
+      tvVideoEl.play().catch(() => {
+        // Ignore autoplay rejection
+      });
+    } catch {
+      if (!disposed && !controller.signal.aborted) {
+        onTvVideoError();
+      }
+    }
+  };
+
+  if (canUseDomTvVideo) {
+    const video = document.createElement('video');
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.crossOrigin = 'anonymous';
+    video.addEventListener('loadeddata', onTvVideoLoaded);
+    video.addEventListener('playing', onTvVideoLoaded);
+    video.addEventListener('error', onTvVideoError);
+    tvVideoEl = video;
+    tvVideoTex = new THREE.VideoTexture(video);
+    tvVideoTex.colorSpace = THREE.SRGBColorSpace;
+    tvVideoTex.minFilter = THREE.LinearFilter;
+    tvVideoTex.magFilter = THREE.LinearFilter;
+  }
+
+  if (posterTex) {
+    const posterMat = trackMat(new THREE.MeshBasicMaterial({ map: posterTex }));
+    const posterMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.42, 0.56)), posterMat);
+    posterMesh.position.set(45.14, BETUAH_L2_FLOOR_Y + 2.16, -13.9);
+    posterMesh.rotation.y = -Math.PI / 2;
+    group.add(posterMesh);
+  }
+
+  // Weathered brown paneled door with 3-piece dark wood frame, louver slats, lever handle & black vent grille above
+  const serviceDoorGroup = new THREE.Group();
+  serviceDoorGroup.name = 'BetuahL2ServiceDoor';
+  const sdZ = -12.65;
+  // Clean dark wooden door jambs & lintel (no white/cream border frame)
+  addBox(serviceDoorGroup, 0.06, 2.16, 0.07, 45.14, BETUAH_L2_FLOOR_Y + 1.08, sdZ - 0.495, darkWoodMat);
+  addBox(serviceDoorGroup, 0.06, 2.16, 0.07, 45.14, BETUAH_L2_FLOOR_Y + 1.08, sdZ + 0.495, darkWoodMat);
+  addBox(serviceDoorGroup, 0.06, 0.07, 1.06, 45.14, BETUAH_L2_FLOOR_Y + 2.125, sdZ, darkWoodMat);
+  // Open-source Door_2.glb leaf fitted inside wooden frame
+  const { fallbackGroup: sdFb } = registerModelSlot(
+    serviceDoorGroup,
+    'serviceDoor',
+    45.11,
+    BETUAH_L2_FLOOR_Y,
+    sdZ,
+    -Math.PI / 2,
+    0.92,
+    2.1,
+    0.06,
+    { uniform: false, tintHex: 0x8c5a38, tintBlend: 0.72, roughnessOverride: 0.64 }
+  );
+  addBox(sdFb, 0.92, 2.1, 0.05, 0, 1.05, 0, wcDoorMat);
+  // Weathered front face panel overlay (clean wood grain & louver slats, no white plaque)
+  const sdFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.9, 2.08)), wcDoorMat);
+  sdFace.position.set(45.072, BETUAH_L2_FLOOR_Y + 1.05, sdZ);
+  sdFace.rotation.y = -Math.PI / 2;
+  serviceDoorGroup.add(sdFace);
+  // Brushed chrome door lever handle
+  addBox(serviceDoorGroup, 0.032, 0.032, 0.032, 45.058, BETUAH_L2_FLOOR_Y + 1.02, sdZ + 0.34, metalChromeMat);
+  addBox(serviceDoorGroup, 0.02, 0.024, 0.11, 45.042, BETUAH_L2_FLOOR_Y + 1.02, sdZ + 0.3, metalChromeMat);
+  // Large black horizontal louvered exhaust grille directly above brown door
+  addBox(serviceDoorGroup, 0.05, 0.44, 0.96, 45.13, BETUAH_L2_FLOOR_Y + 2.46, sdZ, darkMetalMat);
+  for (let slat = 0; slat < 7; slat++) {
+    const slatMesh = addBox(
+      serviceDoorGroup,
+      0.036,
+      0.02,
+      0.88,
+      45.095,
+      BETUAH_L2_FLOOR_Y + 2.28 + slat * 0.056,
+      sdZ,
+      darkCableMat
+    );
+    slatMesh.rotation.z = 0.28;
+  }
+  group.add(serviceDoorGroup);
+
+  const prepTableSpec = BETUAH_L2_RIGHT_TABLES[3];
   const l2Tables: RectFurnitureSpec[] = [
     ...BETUAH_L2_LEFT_TABLES,
     ...BETUAH_L2_CENTER_TABLES,
-    ...BETUAH_L2_RIGHT_TABLES,
+    ...BETUAH_L2_RIGHT_TABLES.filter((t) => t.id !== 'l2-tbl-right-dishwash'),
   ];
   for (const [idx, spec] of l2Tables.entries()) {
-    addDiningTable(group, spec, BETUAH_L2_FLOOR_Y, 'PLASTIC_BAKSO_L2');
+    addDiningTable(group, spec, BETUAH_L2_FLOOR_Y, 'PLASTIC_BAKSO_L2', idx);
     if (idx % 2 === 0) {
       registerModelSlot(
         group,
         'ketchup',
         spec.x,
-        BETUAH_L2_FLOOR_Y + 0.76,
+        BETUAH_L2_FLOOR_Y + 0.768,
         spec.z,
         idx * 0.4,
         0.1,
@@ -1200,36 +2879,184 @@ export function buildBetuahVenue(
         0.1,
         { uniform: true }
       );
+    } else {
+      addBox(group, 0.11, 0.03, 0.11, spec.x + 0.15, BETUAH_L2_FLOOR_Y + 0.78, spec.z, glassMat);
     }
   }
 
-  // --- Annex 1: Tempat cuci piring (Mid-Right extending West) ---
+  // Full-brown wooden prep table flush against divider wall & WC North wall with ingredients & 1 stool
+  const prepGroup = new THREE.Group();
+  prepGroup.name = 'BetuahL2DishwashPrepTable';
+  prepGroup.position.set(prepTableSpec.x, BETUAH_L2_FLOOR_Y, prepTableSpec.z);
+
+  const prepW = prepTableSpec.width;
+  const prepD = prepTableSpec.depth;
+  const prepH = 0.76;
+  const prepTopT = 0.055;
+  addBox(prepGroup, prepW, prepTopT, prepD, 0, prepH - prepTopT / 2, 0, woodBrownMat);
+  const pLegX = prepW / 2 - 0.07;
+  const pLegZ = prepD / 2 - 0.07;
+  const pLegH = prepH - prepTopT;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      addBox(prepGroup, 0.06, pLegH, 0.06, sx * pLegX, pLegH / 2, sz * pLegZ, darkWoodMat);
+    }
+  }
+  const pApronY = prepH - prepTopT - 0.038;
+  addBox(prepGroup, pLegX * 2 - 0.04, 0.075, 0.032, 0, pApronY, pLegZ, darkWoodMat);
+  addBox(prepGroup, pLegX * 2 - 0.04, 0.075, 0.032, 0, pApronY, -pLegZ, darkWoodMat);
+  addBox(prepGroup, 0.032, 0.075, pLegZ * 2 - 0.04, pLegX, pApronY, 0, darkWoodMat);
+  addBox(prepGroup, 0.032, 0.075, pLegZ * 2 - 0.04, -pLegX, pApronY, 0, darkWoodMat);
+
+  // Lower wooden storage shelf + flour sack & wooden supply crate
+  addBox(prepGroup, prepW - 0.1, 0.035, prepD - 0.1, 0, 0.2, 0, woodBrownMat);
+  addBox(prepGroup, 0.32, 0.22, 0.36, 0.08, 0.328, 0.22, ceramicWhiteMat);
+  addBox(prepGroup, 0.36, 0.18, 0.38, -0.02, 0.308, -0.22, darkWoodMat);
+
+  // Abundant food ingredients & prep items densely covering the brown tabletop (y = 0.76)
+  const veggieGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.65 }));
+  const leafyDarkGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 }));
+  const chiliRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 }));
+  const shallotPurpleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.5 }));
+  const spiceOrangeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.46 }));
+  const oilGoldMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.18, metalness: 0.06 }));
+  const soySauceMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.24, metalness: 0.06 }));
+
+  // Green plastic produce basket brimming with leafy vegetables & cabbages
+  addBox(prepGroup, 0.34, 0.11, 0.3, 0.16, prepH + 0.055, -0.28, veggieGreenMat);
+  const veggieGeo = trackGeo(new THREE.DodecahedronGeometry(0.055, 0));
+  for (let v = 0; v < 7; v++) {
+    const vx = 0.06 + (v % 3) * 0.09;
+    const vz = -0.37 + Math.floor(v / 3) * 0.085;
+    const vh = new THREE.Mesh(veggieGeo, v % 2 === 0 ? leafyDarkGreenMat : veggieGreenMat);
+    vh.position.set(vx, prepH + 0.125 + (v % 2) * 0.015, vz);
+    prepGroup.add(vh);
+  }
+
+  // Red plastic tray heaped with chilies, tomatoes & purple shallots
+  addBox(prepGroup, 0.26, 0.06, 0.24, 0.18, prepH + 0.03, 0.12, baksoPlasticMat);
+  const produceGeo = trackGeo(new THREE.SphereGeometry(0.036, 8, 6));
+  for (let p = 0; p < 8; p++) {
+    const px = 0.11 + (p % 3) * 0.07;
+    const pz = 0.05 + Math.floor(p / 3) * 0.07;
+    const piece = new THREE.Mesh(produceGeo, p % 3 === 0 ? shallotPurpleMat : chiliRedMat);
+    piece.position.set(px, prepH + 0.078, pz);
+    prepGroup.add(piece);
+  }
+
+  // Wooden cutting board + chopped vegetables + stainless kitchen cleaver
+  addBox(prepGroup, 0.28, 0.025, 0.22, -0.18, prepH + 0.0125, -0.02, darkWoodMat);
+  for (let c = 0; c < 5; c++) {
+    addBox(
+      prepGroup,
+      0.032,
+      0.018,
+      0.032,
+      -0.22 + c * 0.024,
+      prepH + 0.034,
+      -0.06 + (c % 2) * 0.05,
+      c % 2 === 0 ? veggieGreenMat : spiceOrangeMat
+    );
+  }
+  addBox(prepGroup, 0.12, 0.008, 0.055, -0.12, prepH + 0.03, 0.03, metalChromeMat);
+  addBox(prepGroup, 0.09, 0.016, 0.024, -0.02, prepH + 0.033, 0.03, darkWoodMat);
+
+  // 2 stainless steel prep bowls filled with garlic/tofu & golden spice paste
+  const prepBowlGeo = trackGeo(new THREE.CylinderGeometry(0.095, 0.072, 0.07, 14));
+  const prepFillGeo = trackGeo(new THREE.CylinderGeometry(0.082, 0.082, 0.03, 14));
+  for (const [bi, [bx, bz, fillMat]] of [
+    [-0.18, 0.28, ceramicWhiteMat] as const,
+    [-0.16, -0.3, spiceOrangeMat] as const,
+  ].entries()) {
+    const bowl = new THREE.Mesh(prepBowlGeo, metalChromeMat);
+    bowl.position.set(bx, prepH + 0.035, bz);
+    prepGroup.add(bowl);
+
+    const fill = new THREE.Mesh(prepFillGeo, fillMat);
+    fill.position.set(bx, prepH + 0.058 + bi * 0.002, bz);
+    prepGroup.add(fill);
+  }
+
+  // Cooking oil bottle, dark soy sauce bottle & white seasoning jar
+  const oilBottle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.044, 0.21, 12)), oilGoldMat);
+  oilBottle.position.set(0.24, prepH + 0.105, 0.36);
+  prepGroup.add(oilBottle);
+  const soyBottle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.034, 0.038, 0.19, 12)), soySauceMat);
+  soyBottle.position.set(0.11, prepH + 0.095, 0.38);
+  prepGroup.add(soyBottle);
+  const spiceJar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.048, 0.048, 0.13, 12)), ceramicWhiteMat);
+  spiceJar.position.set(-0.02, prepH + 0.065, 0.38);
+  prepGroup.add(spiceJar);
+
+  group.add(prepGroup);
+
+  // ONLY 1 stool placed on the West side of the brown Dishwash prep table
+  addPlasticBaksoStool(
+    group,
+    prepTableSpec.x - prepW / 2 - 0.18,
+    BETUAH_L2_FLOOR_Y,
+    prepTableSpec.z,
+    'BetuahL2Chair',
+    0x27272a,
+    1
+  );
+
+  // --- Annex 1: Tempat cuci piring (Image 3: navy upper walls, white tile lower backsplash, black showcase fridge & shelf rack) ---
   const dw = BETUAH_L2_DISHWASH_BOUNDS;
   const dwWidth = dw.maxX - dw.minX;
   const dwDepth = dw.maxZ - dw.minZ;
   const dwCx = (dw.minX + dw.maxX) / 2;
   const dwCz = (dw.minZ + dw.maxZ) / 2;
+  const navyWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: weatheredTex.navyWallMap ?? undefined,
+      roughness: 0.82,
+      metalness: 0.05,
+    })
+  );
+  // Dishwash floor slab + flush ceramic tile finish starting cleanly at x = 45.20
   addBox(
     group,
-    dwWidth,
+    dwWidth + 0.08,
     BETUAH_SLAB_THICKNESS,
-    dwDepth,
-    dwCx,
+    dwDepth + 0.08,
+    dwCx + 0.04,
     BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
+    dwCz,
+    l2CeilingMat
+  );
+  addBox(
+    group,
+    dwWidth + 0.08,
+    0.018,
+    dwDepth + 0.08,
+    dwCx + 0.04,
+    BETUAH_L2_FLOOR_Y + 0.005,
     dwCz,
     wetFloorMat
   );
   addBox(group, dwWidth + 0.16, 0.14, dwDepth + 0.16, dwCx, BETUAH_ROOF_Y + 0.07, dwCz, ceilingMat);
-  // Dishwash exterior West wall, South wall, and shared partition with WC (North)
+  // Dark navy upper walls + white glossy tile lower backsplash (Image 3)
   addBox(
     group,
     0.16,
     BETUAH_L2_HEIGHT,
     dwDepth + 0.16,
-    dw.minX - 0.08,
+    dw.maxX + 0.08,
     BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
     dwCz,
-    creamWallMat
+    navyWallMat
+  );
+  addBox(
+    group,
+    0.04,
+    1.28,
+    dwDepth - 0.14,
+    dw.maxX - 0.032,
+    BETUAH_L2_FLOOR_Y + 0.64,
+    dwCz,
+    wetFloorMat
   );
   addBox(
     group,
@@ -1238,8 +3065,8 @@ export function buildBetuahVenue(
     0.14,
     dwCx,
     BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
-    dw.maxZ + 0.07,
-    creamWallMat
+    dw.minZ - 0.07,
+    navyWallMat
   );
   addBox(
     group,
@@ -1248,91 +3075,220 @@ export function buildBetuahVenue(
     0.14,
     dwCx,
     BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
-    (dw.minZ + BETUAH_L2_WC_BOUNDS.maxZ) / 2,
-    creamWallMat
+    (dw.maxZ + BETUAH_L2_WC_BOUNDS.minZ) / 2,
+    navyWallMat
   );
-  // Kitchen sink bench + open-source kitchenSink, dishrack_plates & trashcan
-  for (const sz of [dwCz - 0.62, dwCz + 0.56]) {
-    const { fallbackGroup: sinkFb } = registerModelSlot(
-      group,
-      'kitchenSink',
-      dw.minX + 0.42,
-      BETUAH_L2_FLOOR_Y,
-      sz,
-      Math.PI / 2,
-      1.15,
-      0.92,
-      0.76,
-      { uniform: true }
-    );
-    addBox(sinkFb, 0.78, 0.86, 1.08, 0, 0.43, 0, metalChromeMat);
-    addBox(sinkFb, 0.55, 0.04, 0.65, 0, 0.88, 0, darkMetalMat);
+  addBox(
+    group,
+    dwWidth - 0.14,
+    1.28,
+    0.04,
+    dwCx,
+    BETUAH_L2_FLOOR_Y + 0.64,
+    dw.maxZ - 0.05,
+    wetFloorMat
+  );
+  // Stainless vertical support pipe at front pass-through (Image 3)
+  addBox(
+    group,
+    0.09,
+    BETUAH_L2_HEIGHT,
+    0.09,
+    dw.minX + 0.12,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    dwCz + 0.25,
+    metalChromeMat
+  );
+
+  // Small half-height divider wall at the South side of the Dishwash pass-through opening
+  const dishDivider = BETUAH_L2_DISHWASH_DIVIDER_BOUNDS;
+  const dividerW = 0.2;
+  const dividerD = dishDivider.maxZ - dishDivider.minZ;
+  const dividerCx = (dishDivider.minX + dishDivider.maxX) / 2;
+  const dividerCz = (dishDivider.minZ + dishDivider.maxZ) / 2;
+  const dividerGroup = new THREE.Group();
+  dividerGroup.name = 'BetuahL2DishwashDividerWall';
+  addBox(
+    dividerGroup,
+    dividerW,
+    0.96,
+    dividerD,
+    dividerCx,
+    BETUAH_L2_FLOOR_Y + 0.48,
+    dividerCz,
+    greenWallMat
+  );
+  addBox(
+    dividerGroup,
+    dividerW,
+    0.25,
+    dividerD,
+    dividerCx,
+    BETUAH_L2_FLOOR_Y + 1.085,
+    dividerCz,
+    yellowBandWallMat
+  );
+  addBox(
+    dividerGroup,
+    dividerW + 0.03,
+    0.04,
+    dividerD + 0.02,
+    dividerCx,
+    BETUAH_L2_FLOOR_Y + dishDivider.height - 0.02,
+    dividerCz,
+    woodBrownMat
+  );
+  group.add(dividerGroup);
+
+  // Stainless steel commercial twin-sink bench along the South/right wall (replaces removed black fridge spot)
+  const sinkGroup = new THREE.Group();
+  sinkGroup.name = 'BetuahL2DishwashSink';
+
+  const sinkCx = 46.95;
+  const sinkCz = -9.42;
+  const sinkW = 2.6;
+  const sinkD = 0.72;
+  const sinkH = 0.86;
+  const sinkY = BETUAH_L2_FLOOR_Y;
+
+  // 6 stainless legs + lower storage rack shelf + clean plates & soap jerrycans
+  for (const lx of [sinkCx - sinkW / 2 + 0.08, sinkCx, sinkCx + sinkW / 2 - 0.08]) {
+    for (const lz of [sinkCz - sinkD / 2 + 0.08, sinkCz + sinkD / 2 - 0.08]) {
+      addBox(sinkGroup, 0.045, sinkH - 0.06, 0.045, lx, sinkY + (sinkH - 0.06) / 2, lz, metalChromeMat);
+    }
   }
+  addBox(sinkGroup, sinkW - 0.08, 0.03, sinkD - 0.08, sinkCx, sinkY + 0.2, sinkCz, metalChromeMat);
+  const stackGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.13, 0.18, 14));
+  for (const sx of [46.2, 46.65]) {
+    const stack = new THREE.Mesh(stackGeo, ceramicWhiteMat);
+    stack.position.set(sx, sinkY + 0.305, sinkCz);
+    sinkGroup.add(stack);
+  }
+  addBox(sinkGroup, 0.22, 0.28, 0.16, 47.45, sinkY + 0.355, sinkCz, kulkasBlueMat);
+  addBox(sinkGroup, 0.2, 0.25, 0.15, 47.78, sinkY + 0.34, sinkCz, yellowBandWallMat);
+
+  // Main brushed stainless countertop deck + apron + rear splashback along South wall
+  addBox(sinkGroup, sinkW, 0.06, sinkD, sinkCx, sinkY + sinkH - 0.03, sinkCz, metalChromeMat);
+  addBox(sinkGroup, sinkW, 0.16, 0.04, sinkCx, sinkY + sinkH - 0.09, sinkCz - sinkD / 2 + 0.02, metalChromeMat);
+  addBox(sinkGroup, sinkW, 0.18, 0.035, sinkCx, sinkY + sinkH + 0.09, sinkCz + sinkD / 2 - 0.018, metalChromeMat);
+
+  // Twin deep wash basins + soapy water + arched gooseneck faucets facing North (-Z)
+  const soapWaterMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      roughness: 0.15,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.72,
+    })
+  );
+  const greenSoapMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.38 }));
+  for (const basinX of [46.22, 47.02]) {
+    addBox(sinkGroup, 0.62, 0.16, 0.48, basinX, sinkY + sinkH - 0.1, sinkCz - 0.03, metalChromeMat);
+    addBox(sinkGroup, 0.54, 0.02, 0.4, basinX, sinkY + sinkH - 0.008, sinkCz - 0.03, darkMetalMat);
+    addBox(sinkGroup, 0.52, 0.014, 0.38, basinX, sinkY + sinkH + 0.002, sinkCz - 0.03, soapWaterMat);
+    // Faucet stand + gooseneck spout + valve handle
+    const fz = sinkCz + 0.28;
+    addBox(sinkGroup, 0.036, 0.24, 0.036, basinX, sinkY + sinkH + 0.12, fz, metalChromeMat);
+    addBox(sinkGroup, 0.028, 0.028, 0.16, basinX, sinkY + sinkH + 0.23, fz - 0.075, metalChromeMat);
+    addBox(sinkGroup, 0.026, 0.045, 0.026, basinX, sinkY + sinkH + 0.205, fz - 0.145, metalChromeMat);
+    addBox(sinkGroup, 0.07, 0.022, 0.026, basinX + 0.05, sinkY + sinkH + 0.035, fz, kulkasBlueMat);
+  }
+
+  // Dish soap bottle, yellow sponge, and drying plate stack beside the twin sinks
+  const soapBottle = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.038, 0.042, 0.18, 12)),
+    greenSoapMat
+  );
+  soapBottle.position.set(46.62, sinkY + sinkH + 0.09, sinkCz + 0.2);
+  sinkGroup.add(soapBottle);
+  addBox(sinkGroup, 0.1, 0.04, 0.065, 47.42, sinkY + sinkH + 0.02, sinkCz + 0.14, yellowBandWallMat);
+  group.add(sinkGroup);
+
+  // North stainless open shelf rack stocked with kitchenware + white wall box
+  const { fallbackGroup: shelfFb } = registerModelSlot(
+    group,
+    'shelfLarge',
+    46.85,
+    BETUAH_L2_FLOOR_Y,
+    -11.55,
+    0,
+    1.15,
+    1.52,
+    0.48,
+    { uniform: false, tintHex: 0xcbd5e1, tintBlend: 0.78, roughnessOverride: 0.32 }
+  );
+  addBox(shelfFb, 1.12, 1.48, 0.44, 0, 0.74, 0, metalChromeMat);
+  addBox(group, 0.28, 0.28, 0.08, 46.85, BETUAH_L2_FLOOR_Y + 2.15, -11.92, ceramicWhiteMat);
+
+  // Plate drying rack sitting cleanly on East end of the South-side dishwash sink counter
   const { fallbackGroup: rackFb } = registerModelSlot(
     group,
     'dishrackPlates',
-    dw.minX + 0.46,
-    BETUAH_L2_FLOOR_Y + 0.89,
-    dwCz + 0.82,
-    Math.PI / 2,
+    47.82,
+    BETUAH_L2_FLOOR_Y + 0.87,
+    sinkCz - 0.02,
+    Math.PI,
     0.58,
     0.34,
     0.46,
     { uniform: true }
   );
-  addBox(rackFb, 0.45, 0.26, 0.52, 0, 0.13, 0, ceramicWhiteMat);
+  addBox(rackFb, 0.52, 0.26, 0.45, 0, 0.13, 0, ceramicWhiteMat);
 
   registerModelSlot(
     group,
     'trashcan',
-    dw.minX + 2.3,
+    dw.minX + 1.2,
     BETUAH_L2_FLOOR_Y,
-    dw.maxZ - 0.4,
+    dw.minZ + 0.4,
     0,
     0.44,
     0.66,
     0.44,
     { uniform: true }
   );
-  const dishwashSignTex = trackTex(
-    createSignTexture(512, 96, '#0369a1', '#e0f2fe', 'TEMPAT CUCI PIRING')
-  );
-  if (dishwashSignTex) {
-    const mat = trackMat(new THREE.MeshBasicMaterial({ map: dishwashSignTex }));
-    const mesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.18, 0.28)), mat);
-    mesh.position.set(
-      BETUAH_BOUNDS.minX + 0.02,
-      BETUAH_L2_FLOOR_Y + 2.38,
-      (dw.doorMinZ + dw.doorMaxZ) / 2
-    );
-    mesh.rotation.y = Math.PI / 2;
-    group.add(mesh);
-  }
 
-  // --- Annex 2: WC (Bottom-Right extending West with hinged interactive door) ---
+  // --- Annex 2: WC (Bottom-Right extending EAST +X with recessed 1m corridor & hinged door) ---
   const wc = BETUAH_L2_WC_BOUNDS;
   const wcWidth = wc.maxX - wc.minX;
   const wcDepth = wc.maxZ - wc.minZ;
   const wcCx = (wc.minX + wc.maxX) / 2;
   const wcCz = (wc.minZ + wc.maxZ) / 2;
+  // Sealed structural WC slab + flush ceramic tile cap (starts at x = 45.20, tucks into outer walls)
   addBox(
     group,
-    wcWidth,
+    wcWidth + 0.08,
     BETUAH_SLAB_THICKNESS,
-    wcDepth,
-    wcCx,
+    wcDepth + 0.12,
+    wcCx + 0.04,
     BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS / 2,
+    wcCz,
+    l2CeilingMat
+  );
+  const wcFloorMesh = addBox(
+    group,
+    wcWidth + 0.08,
+    0.018,
+    wcDepth + 0.12,
+    wcCx + 0.04,
+    BETUAH_L2_FLOOR_Y + 0.005,
     wcCz,
     wetFloorMat
   );
+  wcFloorMesh.name = 'BetuahWcFloor';
+  // Floor drain grate inside WC stall
+  const wcInteriorCx = (wc.doorX + wc.maxX) / 2;
+  addBox(group, 0.14, 0.006, 0.14, wcInteriorCx, BETUAH_L2_FLOOR_Y + 0.016, wcCz, darkMetalMat);
+
   addBox(group, wcWidth + 0.16, 0.14, wcDepth + 0.16, wcCx, BETUAH_ROOF_Y + 0.07, wcCz, ceilingMat);
-  // WC West and North walls
+  // WC exterior East, South, and extended North walls (sealing beyond Dishwash maxX)
   addBox(
     group,
     0.16,
     BETUAH_L2_HEIGHT,
     wcDepth + 0.16,
-    wc.minX - 0.08,
+    wc.maxX + 0.08,
     BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
     wcCz,
     creamWallMat
@@ -1344,114 +3300,950 @@ export function buildBetuahVenue(
     0.14,
     wcCx,
     BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
-    wc.minZ - 0.07,
+    wc.maxZ + 0.07,
     creamWallMat
   );
-  // Open-source toiletSquare, bathroomSink & bathroomMirror inside WC
+  if (wc.maxX > dw.maxX) {
+    const extNorthMinX = dw.maxX;
+    const extNorthMaxX = wc.maxX + 0.16;
+    addBox(
+      group,
+      extNorthMaxX - extNorthMinX,
+      BETUAH_L2_HEIGHT,
+      0.14,
+      (extNorthMinX + extNorthMaxX) / 2,
+      BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+      wc.minZ - 0.07,
+      creamWallMat
+    );
+  }
+
+  // WC Interior rotated 90 deg clockwise onto South wall (facing North -Z):
+  // Sitting toilet on South wall, sink to the right (West) of toilet, bucket + faucet on left (East) wall
   const { fallbackGroup: toiletFb } = registerModelSlot(
     group,
     'toiletSquare',
-    wc.minX + 0.46,
-    BETUAH_L2_FLOOR_Y,
-    wc.minZ + 0.52,
-    Math.PI / 2,
+    48.95,
+    BETUAH_L2_FLOOR_Y + 0.014,
+    wc.maxZ - 0.42,
+    Math.PI,
     0.72,
     0.82,
     0.54,
-    { uniform: true }
+    { name: 'BetuahWcToilet', uniform: true }
   );
-  addBox(toiletFb, 0.42, 0.42, 0.56, 0.08, 0.21, 0, ceramicWhiteMat);
-  addBox(toiletFb, 0.24, 0.48, 0.48, -0.2, 0.62, 0, ceramicWhiteMat);
+  addBox(toiletFb, 0.56, 0.42, 0.42, 0, 0.21, 0.08, ceramicWhiteMat);
+  addBox(toiletFb, 0.48, 0.48, 0.24, 0, 0.62, -0.2, ceramicWhiteMat);
 
   const { fallbackGroup: bathSinkFb } = registerModelSlot(
     group,
     'bathroomSink',
-    wc.minX + 0.65,
-    BETUAH_L2_FLOOR_Y,
+    47.85,
+    BETUAH_L2_FLOOR_Y + 0.014,
     wc.maxZ - 0.38,
     Math.PI,
     0.64,
     0.88,
     0.52,
-    { uniform: true }
+    { name: 'BetuahWcSink', uniform: true }
   );
   addBox(bathSinkFb, 0.52, 0.16, 0.42, 0, 0.78, 0, ceramicWhiteMat);
 
-  const { fallbackGroup: mirrorFb } = registerModelSlot(
-    group,
-    'bathroomMirror',
-    wc.minX + 0.65,
-    BETUAH_L2_FLOOR_Y + 1.15,
-    wc.maxZ - 0.12,
-    Math.PI,
-    0.58,
-    0.75,
-    0.08,
-    { uniform: true }
+  // Water bucket (ember), dipper (gayung) & wall faucet (kran) on East wall left of the South-wall toilet
+  const bucketGroup = new THREE.Group();
+  bucketGroup.name = 'BetuahWcBucketAndFaucet';
+  const bucketX = wc.maxX - 0.36;
+  const bucketZ = -6.12;
+  const bucketMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45, metalness: 0.04 })
   );
-  addBox(mirrorFb, 0.52, 0.75, 0.04, 0, 0.375, 0, metalChromeMat);
+  const waterMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x60a5fa,
+      roughness: 0.16,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.78,
+    })
+  );
+  const faucetHandleMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.12 })
+  );
+  const bucketMesh = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.22, 0.17, 0.42, 16)),
+    bucketMat
+  );
+  bucketMesh.position.set(bucketX, BETUAH_L2_FLOOR_Y + 0.224, bucketZ);
+  bucketGroup.add(bucketMesh);
+  const bucketRim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.22, 0.014, 8, 20)),
+    bucketMat
+  );
+  bucketRim.rotation.x = Math.PI / 2;
+  bucketRim.position.set(bucketX, BETUAH_L2_FLOOR_Y + 0.434, bucketZ);
+  bucketGroup.add(bucketRim);
+  const waterDisc = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 16)),
+    waterMat
+  );
+  waterDisc.position.set(bucketX, BETUAH_L2_FLOOR_Y + 0.344, bucketZ);
+  bucketGroup.add(waterDisc);
+  // Plastic gayung (dipper) resting across bucket top
+  const gayungCup = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.07, 0.06, 0.09, 12)),
+    kulkasBlueMat
+  );
+  gayungCup.position.set(bucketX - 0.03, BETUAH_L2_FLOOR_Y + 0.475, bucketZ);
+  bucketGroup.add(gayungCup);
+  addBox(
+    bucketGroup,
+    0.14,
+    0.018,
+    0.03,
+    bucketX - 0.13,
+    BETUAH_L2_FLOOR_Y + 0.495,
+    bucketZ,
+    kulkasBlueMat
+  );
+  // Chrome wall faucet (kran air) directly above the bucket on the East wall
+  const faucetY = BETUAH_L2_FLOOR_Y + 0.68;
+  addBox(bucketGroup, 0.025, 0.075, 0.075, wc.maxX - 0.012, faucetY, bucketZ, metalChromeMat);
+  addBox(bucketGroup, 0.18, 0.028, 0.028, wc.maxX - 0.1, faucetY, bucketZ, metalChromeMat);
+  addBox(bucketGroup, 0.026, 0.045, 0.026, wc.maxX - 0.18, faucetY - 0.025, bucketZ, metalChromeMat);
+  addBox(bucketGroup, 0.028, 0.025, 0.085, wc.maxX - 0.09, faucetY + 0.032, bucketZ, faucetHandleMat);
+  group.add(bucketGroup);
 
-  // WC Sign above doorway facing L2 main room
-  const wcSignTex = trackTex(createSignTexture(192, 64, '#1e293b', '#38bdf8', 'WC'));
-  if (wcSignTex) {
-    const mat = trackMat(new THREE.MeshBasicMaterial({ map: wcSignTex }));
-    const mesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.74, 0.25)), mat);
-    mesh.position.set(BETUAH_BOUNDS.minX + 0.02, BETUAH_L2_FLOOR_Y + 2.34, wc.doorCenterZ);
-    mesh.rotation.y = Math.PI / 2;
-    group.add(mesh);
-  }
+  // Recessed ~1m WC entry corridor (butts cleanly between L2 East wall x = 45.36 and WC partition x = 46.14)
+  const wcCorridorGroup = new THREE.Group();
+  wcCorridorGroup.name = 'BetuahL2WcCorridor';
+  const corridorStartX = BETUAH_L2_BOUNDS.maxX + 0.16;
+  const corridorEndX = wc.doorX - 0.06;
+  const corridorLen = corridorEndX - corridorStartX;
+  const corridorCx = (corridorStartX + corridorEndX) / 2;
+  addBox(
+    wcCorridorGroup,
+    corridorLen,
+    BETUAH_L2_HEIGHT,
+    0.12,
+    corridorCx,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    wcDoorMinZ - 0.06,
+    creamWallMat
+  );
+  addBox(
+    wcCorridorGroup,
+    corridorLen,
+    BETUAH_L2_HEIGHT,
+    0.12,
+    corridorCx,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    wcDoorMaxZ + 0.06,
+    creamWallMat
+  );
+  // Interior WC partition flanks + transom framing the recessed WC door at x = wc.doorX
+  addBox(
+    wcCorridorGroup,
+    0.12,
+    BETUAH_L2_HEIGHT,
+    wcDoorMinZ - wc.minZ,
+    wc.doorX,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    (wc.minZ + wcDoorMinZ) / 2,
+    creamWallMat
+  );
+  addBox(
+    wcCorridorGroup,
+    0.12,
+    BETUAH_L2_HEIGHT,
+    wc.maxZ - wcDoorMaxZ,
+    wc.doorX,
+    BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT / 2,
+    (wcDoorMaxZ + wc.maxZ) / 2,
+    creamWallMat
+  );
+  addBox(
+    wcCorridorGroup,
+    0.12,
+    BETUAH_L2_HEIGHT - 2.12,
+    wcDoorMaxZ - wcDoorMinZ,
+    wc.doorX,
+    BETUAH_L2_FLOOR_Y + 2.12 + (BETUAH_L2_HEIGHT - 2.12) / 2,
+    wc.doorCenterZ,
+    creamWallMat
+  );
+  group.add(wcCorridorGroup);
 
-  // Hinged WC Door Pivot (opens inward into WC so corridor walks cleanly)
+  // Full sealed door frame (jambs, top lintel & floor sill) eliminating any gap/slit around WC door
+  const wcDoorFrameGroup = new THREE.Group();
+  wcDoorFrameGroup.name = 'BetuahWcDoorFrame';
+  addBox(
+    wcDoorFrameGroup,
+    0.14,
+    2.12,
+    0.05,
+    wc.doorX,
+    BETUAH_L2_FLOOR_Y + 1.06,
+    wcDoorMinZ + 0.025,
+    darkWoodMat
+  );
+  addBox(
+    wcDoorFrameGroup,
+    0.14,
+    2.12,
+    0.05,
+    wc.doorX,
+    BETUAH_L2_FLOOR_Y + 1.06,
+    wcDoorMaxZ - 0.025,
+    darkWoodMat
+  );
+  addBox(
+    wcDoorFrameGroup,
+    0.14,
+    0.05,
+    wcDoorMaxZ - wcDoorMinZ,
+    wc.doorX,
+    BETUAH_L2_FLOOR_Y + 2.095,
+    wc.doorCenterZ,
+    darkWoodMat
+  );
+  addBox(
+    wcDoorFrameGroup,
+    0.14,
+    0.016,
+    wcDoorMaxZ - wcDoorMinZ,
+    wc.doorX,
+    BETUAH_L2_FLOOR_Y + 0.012,
+    wc.doorCenterZ,
+    metalChromeMat
+  );
+  group.add(wcDoorFrameGroup);
+
+  // Hinged WC Door Pivot snugly fitted inside BetuahWcDoorFrame (opens inward East into WC stall)
   const wcDoorPivot = new THREE.Group();
   wcDoorPivot.name = 'BetuahWcDoorPivot';
-  const doorHingeZ = wc.doorCenterZ - wc.doorHalfWidth + 0.04;
-  wcDoorPivot.position.set(BETUAH_BOUNDS.minX, BETUAH_L2_FLOOR_Y, doorHingeZ);
-  const doorWidth = wc.doorHalfWidth * 2 - 0.08;
-  addBox(wcDoorPivot, 0.06, 2.08, doorWidth, 0, 1.04, doorWidth / 2, wcDoorMat);
+  const doorHingeZ = wcDoorMinZ + 0.045;
+  wcDoorPivot.position.set(wc.doorX, BETUAH_L2_FLOOR_Y + 0.014, doorHingeZ);
+  const doorWidth = wcDoorMaxZ - wcDoorMinZ - 0.09;
+  addBox(wcDoorPivot, 0.06, 2.07, doorWidth, 0, 1.035, doorWidth / 2, wcDoorMat);
   addBox(wcDoorPivot, 0.1, 0.05, 0.14, 0, 1.0, doorWidth - 0.12, metalChromeMat);
 
   const wcDoorHitbox = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.32, 2.08, doorWidth)),
+    trackGeo(new THREE.BoxGeometry(0.32, 2.07, doorWidth)),
     sharedHitboxMat
   );
   wcDoorHitbox.name = 'BetuahWcDoorHitbox';
-  wcDoorHitbox.position.set(0, 1.04, doorWidth / 2);
+  wcDoorHitbox.position.set(0, 1.035, doorWidth / 2);
   wcDoorPivot.add(wcDoorHitbox);
   registerInteractable(interactables, wcDoorHitbox, 'BETUAH_WC_DOOR');
   group.add(wcDoorPivot);
 
   // =========================================================================
-  // 6. WARM CEILING LIGHTING (L1 & L2)
+  // 6. CEILING BOHLAM BULBS, SPINNING FANS, EXTERIOR NEIGHBORHOOD & LIGHTING
   // =========================================================================
-  const lampPositions: Array<[number, number, number]> = [
-    [37.4, BETUAH_L1_HEIGHT - 0.05, 2.8],
-    [42.6, BETUAH_L1_HEIGHT - 0.05, 2.8],
-    [39.8, BETUAH_L1_HEIGHT - 0.05, -2.5],
-    [37.8, BETUAH_ROOF_Y - 0.05, 2.6],
-    [42.4, BETUAH_ROOF_Y - 0.05, 2.6],
-    [39.8, BETUAH_ROOF_Y - 0.05, -2.0],
-    [33.0, BETUAH_ROOF_Y - 0.05, -1.85],
-    [33.0, BETUAH_ROOF_Y - 0.05, -4.65],
+  const bulbRosetteGeo = trackGeo(new THREE.CylinderGeometry(0.068, 0.056, 0.032, 16));
+  const bulbCordGeo = trackGeo(new THREE.CylinderGeometry(0.006, 0.006, 0.08, 8));
+  const bulbSocketGeo = trackGeo(new THREE.CylinderGeometry(0.026, 0.032, 0.048, 14));
+  const bulbRingGeo = trackGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 12));
+  const bulbNeckGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.042, 0.045, 14));
+  const bulbDomeGeo = trackGeo(new THREE.SphereGeometry(0.048, 16, 12));
+
+  const bulbLitMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfffdf5,
+      emissive: 0xfff4d6,
+      emissiveIntensity: 1.15,
+      roughness: 0.18,
+    })
+  );
+  const bulbUnlitMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x9ca3af,
+      roughness: 0.45,
+      metalness: 0.08,
+    })
+  );
+
+  const addCeilingBulb = (
+    parent: THREE.Object3D,
+    bx: number,
+    ceilingY: number,
+    bz: number,
+    hasCord: boolean,
+    lit = true
+  ): void => {
+    const bulbGroup = new THREE.Group();
+    bulbGroup.name = 'BetuahCeilingBulb';
+    bulbGroup.position.set(bx, ceilingY, bz);
+
+    const rosette = new THREE.Mesh(bulbRosetteGeo, ceramicWhiteMat);
+    rosette.position.set(0, -0.016, 0);
+    bulbGroup.add(rosette);
+
+    let dropY = -0.032;
+    if (hasCord) {
+      const cord = new THREE.Mesh(bulbCordGeo, darkCableMat);
+      cord.position.set(0, dropY - 0.04, 0);
+      bulbGroup.add(cord);
+      dropY -= 0.08;
+    }
+
+    const socket = new THREE.Mesh(bulbSocketGeo, ceramicWhiteMat);
+    socket.position.set(0, dropY - 0.024, 0);
+    bulbGroup.add(socket);
+
+    const ring = new THREE.Mesh(bulbRingGeo, metalChromeMat);
+    ring.position.set(0, dropY - 0.052, 0);
+    bulbGroup.add(ring);
+
+    const neck = new THREE.Mesh(bulbNeckGeo, ceramicWhiteMat);
+    neck.position.set(0, dropY - 0.078, 0);
+    bulbGroup.add(neck);
+
+    const dome = new THREE.Mesh(bulbDomeGeo, lit ? bulbLitMat : bulbUnlitMat);
+    dome.scale.set(1, 1.12, 1);
+    dome.position.set(0, dropY - 0.118, 0);
+    bulbGroup.add(dome);
+
+    parent.add(bulbGroup);
+  };
+
+  // Hanging bohlam ceiling bulbs across L1 dining/kitchen
+  const l1BulbCoords: Array<[number, number]> = [
+    [37.2, 4.0],
+    [42.5, 4.0],
+    [37.2, 0.2],
+    [42.5, 0.2],
+    [37.4, -3.5],
+    [42.2, -3.5],
   ];
-  for (const [lx, ly, lz] of lampPositions) {
-    addBox(group, 0.65, 0.04, 0.32, lx, ly, lz, lampEmissiveMat);
+  for (const [lx, lz] of l1BulbCoords) {
+    addCeilingBulb(group, lx, BETUAH_L1_HEIGHT, lz, true, true);
   }
 
-  const l1LightMain = new THREE.PointLight(0xfff3e0, 2.2, 18, 1.05);
-  l1LightMain.position.set(BETUAH_ORIGIN.x, 2.75, 1.8);
-  const l1LightBack = new THREE.PointLight(0xfff5e4, 1.9, 17, 1.05);
-  l1LightBack.position.set(BETUAH_ORIGIN.x - 0.6, 2.75, -3.2);
-  const l2LightMain = new THREE.PointLight(0xfff4e2, 2.15, 18, 1.05);
-  l2LightMain.position.set(BETUAH_ORIGIN.x, BETUAH_L2_FLOOR_Y + 2.55, 1.5);
-  const l2LightAnnex = new THREE.PointLight(0xf1f8ff, 1.45, 12, 1.15);
-  l2LightAnnex.position.set(33.4, BETUAH_L2_FLOOR_Y + 2.45, -3.1);
-  group.add(l1LightMain, l1LightBack, l2LightMain, l2LightAnnex);
+  // Hanging bohlam ceiling bulbs across L2 dining hall (1 socket left unlit for authentic wear)
+  const l2BulbCoords: Array<[number, number]> = [
+    [37.5, -8.5],
+    [41.5, -8.5],
+    [37.5, -12.5],
+    [42.0, -12.5],
+    [38.5, -16.2],
+    [42.5, -16.2],
+  ];
+  for (const [idx, [lx, lz]] of l2BulbCoords.entries()) {
+    addCeilingBulb(group, lx, BETUAH_ROOF_Y, lz, true, idx !== 1);
+  }
 
-  scene.add(group);
+  // Flush E27 ceiling bohlam bulbs in Tempat Cuci Piring, WC, and the 1m WC corridor
+  addCeilingBulb(group, 47.0, BETUAH_ROOF_Y, -10.5, false, true);
+  addCeilingBulb(group, wcInteriorCx, BETUAH_ROOF_Y, wcCz, false, true);
+  addCeilingBulb(group, (wc.minX + wc.doorX) / 2, BETUAH_ROOF_Y, wc.doorCenterZ, false, true);
+
+  // Authentic Indonesian KDK/Panasonic 3-blade ceiling fans (Photo 3):
+  // Stationary ceiling canopy + slender downrod; strictly concentric zero-wobble spinning rotor
+  const fanCanopyGeo = trackGeo(new THREE.CylinderGeometry(0.068, 0.032, 0.065, 18));
+  const fanDownrodGeo = trackGeo(new THREE.CylinderGeometry(0.013, 0.013, 0.34, 12));
+  const fanCollarGeo = trackGeo(new THREE.CylinderGeometry(0.028, 0.056, 0.045, 16));
+  const fanMotorDrumGeo = trackGeo(new THREE.CylinderGeometry(0.145, 0.145, 0.052, 24));
+  const fanVentRingGeo = trackGeo(new THREE.CylinderGeometry(0.128, 0.128, 0.014, 24));
+  const fanMotorCapGeo = trackGeo(new THREE.CylinderGeometry(0.112, 0.088, 0.026, 24));
+  const fanEmblemGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.024, 0.006, 14));
+  const fanBracketGeo = trackGeo(new THREE.BoxGeometry(0.062, 0.012, 0.15));
+  const fanRivetGeo = trackGeo(new THREE.CylinderGeometry(0.005, 0.005, 0.014, 8));
+  const fanBladeGeo = trackGeo(new THREE.BoxGeometry(0.125, 0.007, 0.56));
+  const fanBladeRibGeo = trackGeo(new THREE.BoxGeometry(0.018, 0.009, 0.52));
+  const fanBladeEdgeGeo = trackGeo(new THREE.BoxGeometry(0.014, 0.008, 0.555));
+
+  const fanEmblemMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xc26a2b, roughness: 0.45, metalness: 0.2 })
+  );
+  const fanDustEdgeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x9e9588, roughness: 0.78, metalness: 0.1 })
+  );
+
+  const buildCeilingFan = (name: string, fx: number, ceilingY: number, fz: number): THREE.Group => {
+    const fanGroup = new THREE.Group();
+    fanGroup.name = name;
+    fanGroup.position.set(fx, ceilingY, fz);
+
+    // Stationary ceiling mount canopy, slender vertical downrod & lower collar bell
+    const canopy = new THREE.Mesh(fanCanopyGeo, fanBladeMat);
+    canopy.position.set(0, -0.032, 0);
+    fanGroup.add(canopy);
+
+    const downrod = new THREE.Mesh(fanDownrodGeo, fanBladeMat);
+    downrod.position.set(0, -0.2, 0);
+    fanGroup.add(downrod);
+
+    const collar = new THREE.Mesh(fanCollarGeo, fanBladeMat);
+    collar.position.set(0, -0.35, 0);
+    fanGroup.add(collar);
+
+    // Strictly concentric spinning rotor hub + 3 pitched stamped-steel blades (zero wobble!)
+    const rotor = new THREE.Group();
+    rotor.name = 'CeilingFanRotor';
+    rotor.position.set(0, -0.39, 0);
+
+    const motorDrum = new THREE.Mesh(fanMotorDrumGeo, fanBladeMat);
+    rotor.add(motorDrum);
+
+    const ventRing = new THREE.Mesh(fanVentRingGeo, darkMetalMat);
+    ventRing.position.set(0, -0.028, 0);
+    rotor.add(ventRing);
+
+    const motorCap = new THREE.Mesh(fanMotorCapGeo, fanBladeMat);
+    motorCap.position.set(0, -0.042, 0);
+    rotor.add(motorCap);
+
+    const emblem = new THREE.Mesh(fanEmblemGeo, fanEmblemMat);
+    emblem.position.set(0, -0.056, 0);
+    rotor.add(emblem);
+
+    for (let b = 0; b < 3; b++) {
+      const bladeHolder = new THREE.Group();
+      bladeHolder.rotation.y = (b * Math.PI * 2) / 3;
+
+      const bracket = new THREE.Mesh(fanBracketGeo, fanBladeMat);
+      bracket.position.set(0, 0.008, 0.15);
+      bladeHolder.add(bracket);
+
+      for (const rx of [-0.016, 0.016]) {
+        const rivet = new THREE.Mesh(fanRivetGeo, darkMetalMat);
+        rivet.position.set(rx, 0.008, 0.19);
+        bladeHolder.add(rivet);
+      }
+
+      const bladeUnit = new THREE.Group();
+      bladeUnit.position.set(0, 0.006, 0.42);
+      bladeUnit.rotation.z = 0.14; // ~8 degree aerodynamic pitch
+
+      const bladeMesh = new THREE.Mesh(fanBladeGeo, fanBladeMat);
+      bladeUnit.add(bladeMesh);
+
+      const rib = new THREE.Mesh(fanBladeRibGeo, fanBladeMat);
+      rib.position.set(0, 0.002, 0);
+      bladeUnit.add(rib);
+
+      const dustyEdge = new THREE.Mesh(fanBladeEdgeGeo, fanDustEdgeMat);
+      dustyEdge.position.set(0.056, 0, 0);
+      bladeUnit.add(dustyEdge);
+
+      bladeHolder.add(bladeUnit);
+      rotor.add(bladeHolder);
+    }
+
+    fanGroup.add(rotor);
+    group.add(fanGroup);
+    return rotor;
+  };
+  const l1CeilingFanRotor = buildCeilingFan('BetuahL1CeilingFan', 40.4, BETUAH_L1_HEIGHT, 2.6);
+  const ceilingFanRotor = buildCeilingFan('BetuahL2CeilingFan', 40.0, BETUAH_ROOF_Y, -12.8);
+
+  // Realistic oscillating wall-mounted fans on the 3 West balcony posts + South tri-color pillar (Image 1 & 2)
+  const wallFanRotors: THREE.Group[] = [];
+  const addWallCageFan = (
+    fx: number,
+    fy: number,
+    fz: number,
+    rotY: number,
+    bladeHex: number,
+    hubHex: number,
+    name?: string
+  ): void => {
+    const fg = new THREE.Group();
+    if (name) {
+      fg.name = name;
+    }
+    fg.position.set(fx, fy, fz);
+    fg.rotation.y = rotY;
+    // White teardrop wall-mount bracket + angled support arm
+    addBox(fg, 0.11, 0.22, 0.05, 0, -0.14, -0.1, ceramicWhiteMat);
+    addBox(fg, 0.06, 0.06, 0.14, 0, -0.02, -0.06, ceramicWhiteMat);
+
+    // Tilted fan head facing slightly downward toward diners
+    const head = new THREE.Group();
+    head.rotation.x = 0.26;
+    head.position.set(0, 0.06, 0.02);
+    const motorHousing = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.06, 0.05, 0.14, 12)),
+      ceramicWhiteMat
+    );
+    motorHousing.rotation.x = Math.PI / 2;
+    motorHousing.position.set(0, 0, -0.07);
+    head.add(motorHousing);
+
+    const outerRing = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.24, 0.014, 8, 24)),
+      darkMetalMat
+    );
+    head.add(outerRing);
+    const innerRing = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.14, 0.008, 6, 18)),
+      darkMetalMat
+    );
+    innerRing.position.z = 0.04;
+    head.add(innerRing);
+
+    const bladeMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: bladeHex, roughness: 0.36, metalness: 0.1 })
+    );
+    const hubMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: hubHex, roughness: 0.4, metalness: 0.15 })
+    );
+    const cap = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 14)), hubMat);
+    cap.rotation.x = Math.PI / 2;
+    cap.position.z = 0.045;
+    head.add(cap);
+
+    const rotor = new THREE.Group();
+    rotor.position.z = 0.01;
+    for (let b = 0; b < 3; b++) {
+      const bh = new THREE.Group();
+      bh.rotation.z = (b * Math.PI * 2) / 3;
+      addBox(bh, 0.085, 0.19, 0.01, 0, 0.1, 0, bladeMat);
+      rotor.add(bh);
+    }
+    head.add(rotor);
+    fg.add(head);
+    wallFanRotors.push(rotor);
+    group.add(fg);
+  };
+  // 3 West balcony steel post fans matching Image 1 (grey/yellow, dark charcoal, light green)
+  addWallCageFan(34.92, BETUAH_L2_FLOOR_Y + 2.42, -7.85, Math.PI / 2, 0x9ca3af, 0xeab308);
+  addWallCageFan(34.92, BETUAH_L2_FLOOR_Y + 2.42, -11.85, Math.PI / 2, 0x27272a, 0x18181b);
+  addWallCageFan(34.92, BETUAH_L2_FLOOR_Y + 2.42, -15.85, Math.PI / 2, 0x86efac, 0x22c55e);
+  // High pillar fan mounted on freestanding center tri-color pillar beside Row 0 center tables
+  addWallCageFan(
+    BETUAH_L2_CENTER_PILLAR.x,
+    BETUAH_L2_FLOOR_Y + 2.48,
+    BETUAH_L2_CENTER_PILLAR.z - BETUAH_L2_CENTER_PILLAR.size / 2 - 0.12,
+    Math.PI,
+    0x475569,
+    0xe2e8f0,
+    'BetuahL2CenterPillarFan'
+  );
+  // Small exhaust fan inside Tempat Cuci Piring on dark navy North wall (Image 3)
+  addWallCageFan(46.2, BETUAH_L2_FLOOR_Y + 2.12, -11.85, 0, 0x334155, 0x94a3b8);
+  // Matching oscillating wall fans on L1 West & East walls so L1 matches L2 environment
+  addWallCageFan(34.92, 2.48, 3.2, Math.PI / 2, 0x9ca3af, 0xeab308);
+  addWallCageFan(45.08, 2.48, 1.2, -Math.PI / 2, 0x475569, 0xe2e8f0);
 
   const isJsdomEnv =
     typeof window !== 'undefined' && /jsdom/i.test(window.navigator?.userAgent ?? '');
   const shouldLoadModels = options.autoLoadAssets !== false && !isJsdomEnv;
+
+  // Grounded, dense, looping Bandung hillside kampung exterior + real-photo panorama sky
+  const exteriorHandle = buildBetuahExterior(group, {
+    loadPhotoBackdrop: shouldLoadModels,
+  });
+
+  // =========================================================================
+  // 7. PHOTO-ACCURATE WEATHERING, DAMAGE, EXPOSED WIRING & LIVED-IN CLUTTER
+  // =========================================================================
+
+  // 7A. L2 Ceiling Damage: sagging dark gypsum cracks, 9 physical 3D peeling paint curls, & tan patch board
+  const ceilingDamageGroup = new THREE.Group();
+  ceilingDamageGroup.name = 'BetuahL2CeilingDamage';
+
+  const crackDarkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x171412,
+      roughness: 0.96,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  const paintFlakeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf1ece2,
+      roughness: 0.9,
+      metalness: 0.01,
+      side: THREE.DoubleSide,
+    })
+  );
+  const tanPatchBoardMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xc2b299,
+      roughness: 0.92,
+      metalness: 0.02,
+    })
+  );
+
+  // Diagonal dark jagged gypsum crack in South-East ceiling corner above TOILET partition (Photos 1 & 2)
+  const seCrack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.48, 0.075)), crackDarkMat);
+  seCrack.rotation.x = Math.PI / 2;
+  seCrack.rotation.z = 0.24;
+  seCrack.position.set(43.25, BETUAH_ROOF_Y - 0.008, -7.05);
+  ceilingDamageGroup.add(seCrack);
+
+  // Secondary sagging gypsum board seam crack near center-east ceiling (Photo 2)
+  const midCrack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.12, 0.042)), crackDarkMat);
+  midCrack.rotation.x = Math.PI / 2;
+  midCrack.rotation.z = -0.11;
+  midCrack.position.set(42.1, BETUAH_ROOF_Y - 0.008, -11.45);
+  ceilingDamageGroup.add(midCrack);
+
+  // Mismatched unpainted tan gypsum patch board nailed proud over West bamboo blinds (Photo 4 & Crop 1)
+  addBox(
+    ceilingDamageGroup,
+    0.72,
+    0.026,
+    2.68,
+    BETUAH_L2_BOUNDS.minX + 0.36,
+    BETUAH_ROOF_Y - 0.016,
+    -10.2,
+    tanPatchBoardMat
+  );
+  // Subtle recessed dark seam trim & screw heads on patch board
+  addBox(
+    ceilingDamageGroup,
+    0.74,
+    0.01,
+    2.7,
+    BETUAH_L2_BOUNDS.minX + 0.36,
+    BETUAH_ROOF_Y - 0.004,
+    -10.2,
+    crackDarkMat
+  );
+
+  // 9 physical 3D curled peeling white paint flakes around ceiling fan & downlights (Photo 3)
+  const flakeBackGeo = trackGeo(new THREE.PlaneGeometry(0.068, 0.052));
+  const flakeCurlGeo = trackGeo(new THREE.BoxGeometry(0.056, 0.032, 0.003));
+  const peelingFlakeSpots: Array<[number, number, number, number]> = [
+    [39.45, -12.35, 0.55, 0.4],
+    [40.62, -12.55, 0.72, 1.3],
+    [39.72, -13.42, 0.64, 2.2],
+    [40.35, -11.95, 0.48, -0.7],
+    [38.95, -13.05, 0.8, 0.9],
+    [41.15, -13.25, 0.58, 2.8],
+    [38.25, -10.85, 0.66, -1.2],
+    [40.85, -9.95, 0.52, 0.25],
+    [39.15, -15.1, 0.7, 1.7],
+  ];
+  for (const [fx, fz, tiltX, yawY] of peelingFlakeSpots) {
+    const backSpot = new THREE.Mesh(flakeBackGeo, crackDarkMat);
+    backSpot.rotation.x = Math.PI / 2;
+    backSpot.rotation.z = yawY;
+    backSpot.position.set(fx, BETUAH_ROOF_Y - 0.006, fz);
+    ceilingDamageGroup.add(backSpot);
+
+    const curl = new THREE.Mesh(flakeCurlGeo, paintFlakeMat);
+    curl.position.set(fx, BETUAH_ROOF_Y - 0.022, fz);
+    curl.rotation.y = yawY;
+    curl.rotation.x = tiltX;
+    ceilingDamageGroup.add(curl);
+  }
+  group.add(ceilingDamageGroup);
+
+  // 7B. Exposed Drooping Wiring across Ceiling, Pillars, Brown Door, Wi-Fi Box & Balcony Posts (Photos 1-4)
+  const exposedWiringGroup = new THREE.Group();
+  exposedWiringGroup.name = 'BetuahL2ExposedWiring';
+
+  const addDroopingCable = (
+    points: Array<[number, number, number]>,
+    radius = 0.009,
+    mat: THREE.Material = darkCableMat
+  ): void => {
+    const curve = new THREE.CatmullRomCurve3(
+      points.map(([px, py, pz]) => new THREE.Vector3(px, py, pz))
+    );
+    const tube = new THREE.Mesh(
+      trackGeo(new THREE.TubeGeometry(curve, 14, radius, 5, false)),
+      mat
+    );
+    exposedWiringGroup.add(tube);
+  };
+
+  // 1. Loose wire from L2 ceiling fan mount across ceiling down to center pillar wall fan (Photo 3)
+  addDroopingCable([
+    [40.0, BETUAH_ROOF_Y - 0.025, -12.8],
+    [39.88, BETUAH_ROOF_Y - 0.06, -11.6],
+    [39.78, BETUAH_ROOF_Y - 0.08, -10.5],
+    [BETUAH_L2_CENTER_PILLAR.x + 0.03, BETUAH_L2_FLOOR_Y + 2.75, BETUAH_L2_CENTER_PILLAR.z - BETUAH_L2_CENTER_PILLAR.size / 2 - 0.14],
+    [BETUAH_L2_CENTER_PILLAR.x, BETUAH_L2_FLOOR_Y + 2.48, BETUAH_L2_CENTER_PILLAR.z - BETUAH_L2_CENTER_PILLAR.size / 2 - 0.12],
+  ]);
+
+  // 2. Long dark black power cable snaking across ceiling from NE tri-color column to East wall (Photo 2)
+  addDroopingCable([
+    [42.9, BETUAH_ROOF_Y - 0.04, -17.75],
+    [43.55, BETUAH_ROOF_Y - 0.09, -16.1],
+    [44.25, BETUAH_ROOF_Y - 0.07, -14.6],
+    [45.08, BETUAH_ROOF_Y - 0.06, -13.2],
+  ], 0.011);
+
+  // 3. Messy drooping wires & coil right above brown service door & black vent grille (Crop 4)
+  addDroopingCable([
+    [45.1, BETUAH_ROOF_Y - 0.05, -13.35],
+    [45.06, BETUAH_ROOF_Y - 0.16, -12.85],
+    [45.08, BETUAH_ROOF_Y - 0.08, -12.4],
+    [45.05, BETUAH_ROOF_Y - 0.21, -12.15],
+    [45.1, BETUAH_ROOF_Y - 0.06, -11.95],
+  ], 0.009);
+  addDroopingCable([
+    [45.09, BETUAH_ROOF_Y - 0.08, -13.1],
+    [45.05, BETUAH_ROOF_Y - 0.19, -12.6],
+    [45.09, BETUAH_ROOF_Y - 0.12, -12.1],
+  ], 0.007);
+
+  // 4. Tangled South-wall Wi-Fi router / outlet cords + pillar fan power cord (Photo 1 / Crop 2)
+  addDroopingCable([
+    [37.25, BETUAH_L2_FLOOR_Y + 1.98, -6.05],
+    [37.42, BETUAH_L2_FLOOR_Y + 1.62, -6.08],
+    [37.62, BETUAH_L2_FLOOR_Y + 1.48, -6.05],
+    [37.55, BETUAH_L2_FLOOR_Y + 1.15, -6.07],
+  ], 0.008);
+  addDroopingCable([
+    [37.2, BETUAH_L2_FLOOR_Y + 2.82, -6.05],
+    [37.28, BETUAH_L2_FLOOR_Y + 2.38, -6.06],
+    [37.24, BETUAH_L2_FLOOR_Y + 1.98, -6.06],
+  ], 0.007);
+  addDroopingCable([
+    [BETUAH_L2_CENTER_PILLAR.x, BETUAH_L2_FLOOR_Y + 2.34, BETUAH_L2_CENTER_PILLAR.z - BETUAH_L2_CENTER_PILLAR.size / 2 - 0.015],
+    [BETUAH_L2_CENTER_PILLAR.x - 0.03, BETUAH_L2_FLOOR_Y + 1.72, BETUAH_L2_CENTER_PILLAR.z - BETUAH_L2_CENTER_PILLAR.size / 2 - 0.02],
+    [BETUAH_L2_CENTER_PILLAR.x + 0.02, BETUAH_L2_FLOOR_Y + 1.05, BETUAH_L2_CENTER_PILLAR.z - BETUAH_L2_CENTER_PILLAR.size / 2 - 0.012],
+    [BETUAH_L2_CENTER_PILLAR.x - 0.01, BETUAH_L2_FLOOR_Y + 0.35, BETUAH_L2_CENTER_PILLAR.z - BETUAH_L2_CENTER_PILLAR.size / 2 - 0.015],
+  ], 0.008);
+
+  // 5. Power cords taped down the 3 West balcony steel posts from wall fans (Crop 1)
+  for (const postZ of [-7.85, -11.85, -15.85]) {
+    addDroopingCable([
+      [34.86, BETUAH_L2_FLOOR_Y + 2.3, postZ],
+      [34.83, BETUAH_L2_FLOOR_Y + 1.7, postZ + 0.03],
+      [34.84, BETUAH_L2_FLOOR_Y + 1.12, postZ - 0.02],
+      [34.86, BETUAH_L2_FLOOR_Y + 0.72, postZ],
+    ], 0.007);
+  }
+
+  // 6. TV hanging power cord down East wall
+  addDroopingCable([
+    [45.1, BETUAH_L2_FLOOR_Y + 1.72, -15.35],
+    [45.06, BETUAH_L2_FLOOR_Y + 1.38, -15.28],
+    [45.1, BETUAH_L2_FLOOR_Y + 1.12, -15.18],
+  ], 0.008);
+  group.add(exposedWiringGroup);
+
+  // 7C. L2 Details: balcony diamond wire mesh, clean wall switches, wet puddles & subtle floor scraps
+  const l2WeatheringGroup = new THREE.Group();
+  l2WeatheringGroup.name = 'BetuahL2WeatheringDetails';
+
+  // Balcony diamond wire mesh (kawat ram) between green parapet & steel rail (Photos 1, 4, 5)
+  const northWireMesh = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(BETUAH_WIDTH, 0.4)),
+    balconyWireMeshMat
+  );
+  northWireMesh.position.set(BETUAH_ORIGIN.x, BETUAH_L2_FLOOR_Y + 0.92, BETUAH_L2_BOUNDS.minZ - 0.05);
+  l2WeatheringGroup.add(northWireMesh);
+
+  const westWireMesh = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(BETUAH_DEPTH, 0.4)),
+    balconyWireMeshMat
+  );
+  westWireMesh.rotation.y = Math.PI / 2;
+  westWireMesh.position.set(BETUAH_L2_BOUNDS.minX - 0.05, BETUAH_L2_FLOOR_Y + 0.92, l2CenterZ);
+  l2WeatheringGroup.add(westWireMesh);
+
+  // Clean wall switch / outlet plates on South & East painted walls (Photo 1 & Crop 4)
+  for (const [sx, sy, sz, rotY] of [
+    [37.82, BETUAH_L2_FLOOR_Y + 1.38, -6.045, Math.PI],
+    [45.11, BETUAH_L2_FLOOR_Y + 1.32, -12.02, -Math.PI / 2],
+    [45.11, BETUAH_L2_FLOOR_Y + 1.18, -15.16, -Math.PI / 2],
+  ]) {
+    const plate = addBox(l2WeatheringGroup, 0.095, 0.095, 0.018, sx, sy, sz, ceramicWhiteMat);
+    plate.rotation.y = rotY;
+  }
+
+  // Glossy translucent wet water puddles on Tempat Cuci Piring & WC floors (Crop 3)
+  const puddleGeo = trackGeo(new THREE.CircleGeometry(0.46, 14));
+  for (const [px, pz, scaleX, scaleZ] of [
+    [47.55, -10.85, 1.2, 0.85],
+    [47.2, -9.85, 0.9, 1.15],
+    [46.8, -7.85, 0.85, 0.72],
+    [47.85, -7.2, 0.75, 0.95],
+  ]) {
+    const puddle = new THREE.Mesh(puddleGeo, wetPuddleMat);
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.scale.set(scaleX, scaleZ, 1);
+    puddle.position.set(px, BETUAH_L2_FLOOR_Y + 0.018, pz);
+    l2WeatheringGroup.add(puddle);
+  }
+
+  // Subtle floor litter scraps tucked under tables & beside dishwash trashcan (Photo 5)
+  const tissueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xeae5db, roughness: 0.92 })
+  );
+  const tissueGeo = trackGeo(new THREE.DodecahedronGeometry(0.024, 0));
+  for (const [lx, lz] of [
+    [36.35, -13.1],
+    [39.2, -16.25],
+    [41.45, -11.4],
+    [46.25, -11.45],
+  ]) {
+    const bit = new THREE.Mesh(tissueGeo, tissueMat);
+    bit.scale.set(1.2, 0.45, 0.9);
+    bit.position.set(lx, BETUAH_L2_FLOOR_Y + 0.022, lz);
+    l2WeatheringGroup.add(bit);
+  }
+  group.add(l2WeatheringGroup);
+
+  // 7D. Lived-in Warung Tabletop Clutter (ashtrays, es teh glasses, mineral water bottles, red caddies)
+  const tableClutterGroup = new THREE.Group();
+  tableClutterGroup.name = 'BetuahTableClutter';
+
+  const ashtrayGeo = trackGeo(new THREE.CylinderGeometry(0.056, 0.048, 0.022, 12));
+  const teaGlassGeo = trackGeo(new THREE.CylinderGeometry(0.036, 0.028, 0.115, 10));
+  const teaLiquidGeo = trackGeo(new THREE.CylinderGeometry(0.031, 0.025, 0.075, 10));
+  const strawGeo = trackGeo(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6));
+  const bottleBodyGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.19, 10));
+  const bottleCapGeo = trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.022, 8));
+  const caddyGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.12, 0.09));
+
+  const teaAmberMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.22, metalness: 0.05 })
+  );
+  const bottleCapMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.36 })
+  );
+  const strawMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.45 })
+  );
+  const redCaddyMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48 })
+  );
+
+  const populateTableClutter = (
+    tables: readonly RectFurnitureSpec[],
+    surfaceY: number,
+    seedOffset: number
+  ): void => {
+    for (const [idx, spec] of tables.entries()) {
+      const s = idx + seedOffset;
+      const dx = ((s * 17) % 7 - 3) * 0.06;
+      const dz = ((s * 23) % 7 - 3) * 0.05;
+
+      // Metal/glass ashtray (asbak) on most L2 & some L1 tables (Photos 4 & 5)
+      if (s % 3 !== 2) {
+        const ashtray = new THREE.Mesh(ashtrayGeo, s % 2 === 0 ? metalChromeMat : glassMat);
+        ashtray.position.set(spec.x + dx + 0.16, surfaceY + 0.011, spec.z + dz - 0.14);
+        tableClutterGroup.add(ashtray);
+      }
+
+      // Iced tea glass (es teh manis) with straw
+      if (s % 2 === 0) {
+        const gx = spec.x - 0.2 + dx * 0.6;
+        const gz = spec.z + 0.12 + dz * 0.5;
+        const glass = new THREE.Mesh(teaGlassGeo, glassMat);
+        glass.position.set(gx, surfaceY + 0.058, gz);
+        tableClutterGroup.add(glass);
+
+        const tea = new THREE.Mesh(teaLiquidGeo, teaAmberMat);
+        tea.position.set(gx, surfaceY + 0.044, gz);
+        tableClutterGroup.add(tea);
+
+        const straw = new THREE.Mesh(strawGeo, strawMat);
+        straw.position.set(gx + 0.012, surfaceY + 0.095, gz);
+        straw.rotation.z = -0.18;
+        tableClutterGroup.add(straw);
+      }
+
+      // Clear mineral water bottle with blue cap (Photo 2 & Crop 3)
+      if (s % 3 === 1) {
+        const bx = spec.x + 0.22 - dx * 0.4;
+        const bz = spec.z + 0.16;
+        const body = new THREE.Mesh(bottleBodyGeo, glassMat);
+        body.position.set(bx, surfaceY + 0.095, bz);
+        tableClutterGroup.add(body);
+
+        const cap = new THREE.Mesh(bottleCapGeo, bottleCapMat);
+        cap.position.set(bx, surfaceY + 0.2, bz);
+        tableClutterGroup.add(cap);
+      }
+
+      // Red plastic tissue/cutlery caddy
+      if (s % 4 === 0) {
+        const caddy = new THREE.Mesh(caddyGeo, redCaddyMat);
+        caddy.position.set(spec.x - 0.14, surfaceY + 0.06, spec.z - 0.18);
+        caddy.rotation.y = (s % 5) * 0.12;
+        tableClutterGroup.add(caddy);
+      }
+    }
+  };
+  populateTableClutter(l2Tables, BETUAH_L2_FLOOR_Y + 0.768, 1);
+  populateTableClutter(BETUAH_L1_SQUARE_TABLES, 0.76, 15);
+  group.add(tableClutterGroup);
+
+  // 7E. Cohesive L1 Weathering: etalase/kulkas floor grime & cracked porch stains
+  const l1WeatheringGroup = new THREE.Group();
+  l1WeatheringGroup.name = 'BetuahL1WeatheringDetails';
+
+  // Grease/water grime decals along floor behind yellow Etalase & under blue Kulkas
+  const etalaseGrime = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(BETUAH_L1_ETALASE_FRONT.width - 0.3, 0.55)),
+    grimeDecalMat
+  );
+  etalaseGrime.rotation.x = -Math.PI / 2;
+  etalaseGrime.position.set(BETUAH_L1_ETALASE_FRONT.x, 0.008, BETUAH_L1_ETALASE_FRONT.z - 0.58);
+  l1WeatheringGroup.add(etalaseGrime);
+
+  const kulkasPuddle = new THREE.Mesh(puddleGeo, wetPuddleMat);
+  kulkasPuddle.rotation.x = -Math.PI / 2;
+  kulkasPuddle.scale.set(1.1, 0.75, 1);
+  kulkasPuddle.position.set(
+    BETUAH_L1_KULKAS.x,
+    0.009,
+    BETUAH_L1_KULKAS.z + BETUAH_L1_KULKAS.depth / 2 + 0.14
+  );
+  l1WeatheringGroup.add(kulkasPuddle);
+
+  // Cracked damp moss/dirt patches on exterior entrance sidewalk porch
+  for (const [sx, sz, sw, sd] of [
+    [37.2, BETUAH_BOUNDS.maxZ + 1.1, 1.8, 0.85],
+    [42.8, BETUAH_BOUNDS.maxZ + 1.9, 2.2, 0.95],
+  ]) {
+    const porchPatch = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(sw, sd)), grimeDecalMat);
+    porchPatch.rotation.x = -Math.PI / 2;
+    porchPatch.position.set(sx, 0.008, sz);
+    l1WeatheringGroup.add(porchPatch);
+  }
+
+  group.add(l1WeatheringGroup);
+
+  const l1LightMain = new THREE.PointLight(0xfff3e0, 1.05, 11, 1.55);
+  l1LightMain.position.set(BETUAH_ORIGIN.x, 2.75, 1.8);
+  const l1LightBack = new THREE.PointLight(0xfff3e0, 0.95, 10, 1.55);
+  l1LightBack.position.set(BETUAH_ORIGIN.x - 0.6, 2.75, -3.2);
+  const l2LightMain = new THREE.PointLight(0xfff4e4, 1.05, 11.5, 1.55);
+  l2LightMain.position.set(BETUAH_ORIGIN.x, BETUAH_L2_FLOOR_Y + 2.55, -11.5);
+  const l2LightNorth = new THREE.PointLight(0xf8fafc, 0.75, 9.5, 1.55);
+  l2LightNorth.position.set(BETUAH_ORIGIN.x, BETUAH_L2_FLOOR_Y + 2.55, -15.8);
+  const l2LightAnnex = new THREE.PointLight(0xeef6ff, 0.85, 7.5, 1.55);
+  l2LightAnnex.position.set(47.0, BETUAH_L2_FLOOR_Y + 2.45, -10.5);
+  const l2LightWc = new THREE.PointLight(0xeef6ff, 0.9, 8.0, 1.55);
+  l2LightWc.position.set(wcInteriorCx, BETUAH_L2_FLOOR_Y + 2.45, wcCz);
+  const betuahDaylight = new THREE.HemisphereLight(0xdbeafe, 0x4a4036, 0.78);
+  betuahDaylight.name = 'BetuahDaylightHemisphere';
+  const betuahSunLight = new THREE.DirectionalLight(0xfff6e5, 1.05);
+  betuahSunLight.name = 'BetuahDaytimeSunLight';
+  betuahSunLight.position.set(20, 32, -38);
+  betuahSunLight.target.position.set(40, 2, -12);
+  const betuahSkyFillLight = new THREE.DirectionalLight(0xc8dff5, 0.28);
+  betuahSkyFillLight.position.set(62, 24, 14);
+  betuahSkyFillLight.target.position.set(40, 2, -12);
+  group.add(
+    l1LightMain,
+    l1LightBack,
+    l2LightMain,
+    l2LightNorth,
+    l2LightAnnex,
+    l2LightWc,
+    betuahDaylight,
+    betuahSunLight,
+    betuahSunLight.target,
+    betuahSkyFillLight,
+    betuahSkyFillLight.target
+  );
+
+  scene.add(group);
 
   if (shouldLoadModels) {
     const loader = new GLTFLoader();
@@ -1490,14 +4282,88 @@ export function buildBetuahVenue(
   return {
     group,
     interactables,
-    update: ({ wcDoorOpen }, dtSec) => {
-      const targetAngle = wcDoorOpen ? -Math.PI * 0.48 : 0;
+    update: (state, dtSec) => {
+      const {
+        wcDoorOpen,
+        tvPoweredOn = false,
+        tvChannelIndex = 0,
+        tvMuted = false,
+        audioVolume = 0.6,
+        audioMuted = false,
+        inBetuah = true,
+      } = state;
+
+      const chCount = BETUAH_TV_CHANNELS.length;
+      const normalizedCh = ((tvChannelIndex % chCount) + chCount) % chCount;
+      const channelChanged = normalizedCh !== activeTvChannelIdx;
+      const powerChanged = tvPoweredOn !== activeTvPowered;
+      const venueChanged = inBetuah !== activeTvInBetuah;
+
+      activeTvPowered = tvPoweredOn;
+      activeTvChannelIdx = normalizedCh;
+      activeTvInBetuah = inBetuah;
+
+      tvLedMat.color.setHex(tvPoweredOn ? 0x22c55e : 0xdc2626);
+
+      if (!tvPoweredOn) {
+        tvFetchController?.abort();
+        if (tvVideoEl && !tvVideoEl.paused) {
+          tvVideoEl.pause();
+        }
+        if (powerChanged) {
+          tvVideoReady = false;
+          tvScreenMat.map = null;
+          tvScreenMat.color.setHex(0x0c0e12);
+          tvScreenMat.needsUpdate = true;
+        }
+      } else if (!inBetuah) {
+        tvFetchController?.abort();
+        if (tvVideoEl && !tvVideoEl.paused) {
+          tvVideoEl.pause();
+        }
+      } else {
+        if (tvVideoEl) {
+          tvVideoEl.muted = Boolean(tvMuted || audioMuted);
+          tvVideoEl.volume = Math.max(0, Math.min(1, audioVolume));
+        }
+        if (powerChanged || channelChanged || venueChanged) {
+          tvVideoReady = false;
+          renderTvFallbackScreen(normalizedCh, 'ISI FILE VIDEO:');
+          tvScreenMat.map = tvFallbackTex;
+          tvScreenMat.color.setHex(tvFallbackTex ? 0xffffff : 0x1e3a8a);
+          tvScreenMat.needsUpdate = true;
+          void loadTvChannelMedia(normalizedCh);
+        }
+      }
+
+      if (!inBetuah) return;
+
+      const targetAngle = wcDoorOpen ? Math.PI * 0.48 : 0;
       const alpha = Math.min(1, dtSec * 10);
       currentDoorAngle += (targetAngle - currentDoorAngle) * alpha;
       wcDoorPivot.rotation.y = currentDoorAngle;
+      l1CeilingFanRotor.rotation.y -= dtSec * 6.5;
+      ceilingFanRotor.rotation.y -= dtSec * 6.5;
+      for (const rotor of wallFanRotors) {
+        rotor.rotation.z += dtSec * 9.0;
+      }
+      kitchenCooks.update(dtSec);
     },
     dispose: () => {
       disposed = true;
+      tvFetchController?.abort();
+      revokeTvBlobUrl();
+      kitchenCooks.dispose();
+      if (tvVideoEl) {
+        tvVideoEl.removeEventListener('loadeddata', onTvVideoLoaded);
+        tvVideoEl.removeEventListener('playing', onTvVideoLoaded);
+        tvVideoEl.removeEventListener('error', onTvVideoError);
+        tvVideoEl.pause();
+        tvVideoEl.removeAttribute('src');
+        tvVideoEl.load();
+      }
+      tvVideoTex?.dispose();
+      tvFallbackTex?.dispose();
       scene.remove(group);
       for (const root of loadedRoots) {
         root.traverse((obj) => {
@@ -1515,7 +4381,8 @@ export function buildBetuahVenue(
       }
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();
-      for (const tex of textures) tex.dispose();
+      exteriorHandle.dispose();
+      weatheredTex.dispose();
     },
   };
 }

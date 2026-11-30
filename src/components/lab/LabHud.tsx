@@ -10,8 +10,11 @@ import {
   PenTool,
   Play,
   Power,
+  SkipBack,
+  SkipForward,
   SlidersHorizontal,
   Snowflake,
+  Tv,
   Usb,
   Users,
   Volume2,
@@ -23,6 +26,7 @@ import {
   ZapOff,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
+import { BETUAH_TV_CHANNELS } from '../../lab3d/betuahTvChannels';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
@@ -219,6 +223,9 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const activeLocation = useLabStore((s) => s.activeLocation);
   const nearExitPortal = useLabStore((s) => s.nearExitPortal);
   const betuahFloor = useLabStore((s) => s.betuahFloor);
+  const betuahTvPoweredOn = useLabStore((s) => s.betuahTvPoweredOn);
+  const betuahTvChannelIndex = useLabStore((s) => s.betuahTvChannelIndex);
+  const betuahTvMuted = useLabStore((s) => s.betuahTvMuted);
 
   const mouseSensitivity = useLabStore((s) => s.mouseSensitivity);
   const moveSpeed = useLabStore((s) => s.moveSpeed);
@@ -242,6 +249,10 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
   const teleportToLocation = useLabStore((s) => s.teleportToLocation);
+  const toggleBetuahTvPower = useLabStore((s) => s.toggleBetuahTvPower);
+  const nextBetuahTvChannel = useLabStore((s) => s.nextBetuahTvChannel);
+  const prevBetuahTvChannel = useLabStore((s) => s.prevBetuahTvChannel);
+  const setBetuahTvMuted = useLabStore((s) => s.setBetuahTvMuted);
   const updateSettings = useLabStore((s) => s.updateSettings);
 
   const [nameDraft, setNameDraft] = useState(mpUsername);
@@ -524,6 +535,79 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
           </div>
 
           <div className="flex flex-col items-center gap-2.5">
+            {activeLocation === 'BETUAH' &&
+              betuahFloor === 2 &&
+              (betuahTvPoweredOn || hoveredTarget?.part === 'BETUAH_TV') && (
+                <div
+                  data-testid="betuah-tv-controls"
+                  className="pointer-events-auto inline-flex flex-wrap items-center gap-2 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-3 py-1.5 shadow-[var(--shadow-lg)] modal-panel-enter"
+                >
+                  <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#0B1D3A]">
+                    <Tv className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                    <span className="app-mono">
+                      {betuahTvPoweredOn
+                        ? BETUAH_TV_CHANNELS[betuahTvChannelIndex]?.name ?? 'CH 01'
+                        : 'TV Dinding L2 (Mati)'}
+                    </span>
+                  </div>
+                  <Button
+                    variant={betuahTvPoweredOn ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => {
+                      soundEngine.playAcBeep();
+                      toggleBetuahTvPower();
+                    }}
+                    data-testid="tv-power-btn"
+                  >
+                    <Power className="w-3 h-3" aria-hidden="true" />
+                    <span>{betuahTvPoweredOn ? 'Matikan' : 'Nyalakan'}</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      soundEngine.playAcBeep();
+                      prevBetuahTvChannel();
+                    }}
+                    data-testid="tv-prev-btn"
+                  >
+                    <SkipBack className="w-3 h-3" aria-hidden="true" />
+                    <Kbd>P</Kbd>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      soundEngine.playAcBeep();
+                      nextBetuahTvChannel();
+                    }}
+                    data-testid="tv-next-btn"
+                  >
+                    <SkipForward className="w-3 h-3" aria-hidden="true" />
+                    <span>Next</span>
+                    <Kbd>N</Kbd>
+                  </Button>
+                  {betuahTvPoweredOn && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        soundEngine.playAcBeep();
+                        setBetuahTvMuted(!betuahTvMuted);
+                      }}
+                      data-testid="tv-mute-btn"
+                      aria-label={betuahTvMuted ? 'Unmute TV' : 'Mute TV'}
+                    >
+                      {betuahTvMuted ? (
+                        <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                      )}
+                    </Button>
+                  )}
+                </div>
+              )}
+
             {nearExitPortal && (
               <div
                 data-testid="exit-location-popup"
@@ -600,6 +684,11 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     <Kbd>G</Kbd> Simpan Remote
                   </span>
                 </>
+              )}
+              {activeLocation === 'BETUAH' && betuahFloor === 2 && betuahTvPoweredOn && (
+                <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                  <Kbd>N</Kbd> Next Channel
+                </span>
               )}
               {activeLocation === 'LAB' && (
                 <span className="inline-flex items-center gap-1.5">

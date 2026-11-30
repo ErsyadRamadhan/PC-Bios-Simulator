@@ -22,9 +22,14 @@ This directory contains ready-made open-source `.glb` / `.gltf` 3D models and an
 ## Rumah Makan Betuah Furniture & Kitchen (`public/models/betuah/`)
 
 ### Kenney Furniture Kit (CC0 1.0 Public Domain)
-- Files: `table.glb`, `stoolBarSquare.glb`, `chairDesk.glb`, `kitchenFridgeLarge.glb`, `kitchenSink.glb`, `toiletSquare.glb`, `bathroomSink.glb`, `bathroomMirror.glb`, `laptop.glb`, `pottedPlant.glb`, `trashcan.glb`
+- Files: `table.glb`, `stoolBarSquare.glb`, `chairDesk.glb`, `kitchenFridgeLarge.glb`, `kitchenSink.glb`, `toiletSquare.glb`, `bathroomSink.glb`, `bathroomMirror.glb`, `laptop.glb`, `pottedPlant.glb`, `trashcan.glb`, `ceilingFan.glb`
 - Source: [`shorepine/kenney` (`3d/furniture/`)](https://github.com/shorepine/kenney/tree/main/3d/furniture)
 - License: CC0 1.0 Universal (Kenney.nl)
+
+### Quaternius Ultimate House Interior Pack (CC0 1.0 Public Domain)
+- Files: `Stool.glb`, `Curtains_Single.glb`, `Shelf_Large.glb`, `Kitchen_Fridge.glb`, `Door_2.glb`
+- Source: [`trebeljahr/quaternius-showcase` (`public/glb/house_interior_pack/`)](https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/house_interior_pack)
+- License: CC0 1.0 Universal (Quaternius)
 
 ### KayKit: Restaurant Bits 1.0 (CC0 1.0 Public Domain)
 - Files: `restaurantbits_texture.png`, `dishrack_plates.gltf`, `dishrack_plates.bin`, `food_dinner.gltf`, `food_dinner.bin`, `food_stew.gltf`, `food_stew.bin`, `pot_A_stew.gltf`, `pot_A_stew.bin`, `ketchup.gltf`, `ketchup.bin`

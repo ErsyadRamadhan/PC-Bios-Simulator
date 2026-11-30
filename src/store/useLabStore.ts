@@ -8,6 +8,7 @@ import type {
 import type { PartitionChallengeQuestion } from '../engine/partitionChallenge';
 import type { WorkstationId } from './workstationRegistry';
 import type { WorldLocation } from '../lab3d/betuahLayout';
+import { BETUAH_TV_CHANNELS } from '../lab3d/betuahTvChannels';
 
 export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
 
@@ -64,7 +65,8 @@ export type InteractablePart =
   | 'CABINET_ITEM_CABLE'
   | 'LAB_EXIT_PORTAL'
   | 'BETUAH_EXIT_PORTAL'
-  | 'BETUAH_WC_DOOR';
+  | 'BETUAH_WC_DOOR'
+  | 'BETUAH_TV';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export interface HoveredTarget {
@@ -127,6 +129,9 @@ export interface LabStoreState extends LabSettings {
   nearExitPortal: boolean;
   betuahFloor: 1 | 2;
   betuahWcDoorOpen: boolean;
+  betuahTvPoweredOn: boolean;
+  betuahTvChannelIndex: number;
+  betuahTvMuted: boolean;
 }
 
 export interface LabStoreActions {
@@ -205,6 +210,11 @@ export interface LabStoreActions {
   setNearExitPortal: (near: boolean) => void;
   setBetuahFloor: (floor: 1 | 2) => void;
   setBetuahWcDoorOpen: (open: boolean) => void;
+  setBetuahTvPoweredOn: (on: boolean) => void;
+  toggleBetuahTvPower: () => void;
+  nextBetuahTvChannel: () => void;
+  prevBetuahTvChannel: () => void;
+  setBetuahTvMuted: (muted: boolean) => void;
   pickupUsb: (pcId: WorkstationId) => void;
   clearHeldUsb: () => void;
   updateSettings: (partial: Partial<LabSettings>) => void;
@@ -270,6 +280,9 @@ export const useLabStore = create<LabStore>()(
       nearExitPortal: false,
       betuahFloor: 1,
       betuahWcDoorOpen: false,
+      betuahTvPoweredOn: false,
+      betuahTvChannelIndex: 0,
+      betuahTvMuted: false,
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
@@ -634,6 +647,25 @@ export const useLabStore = create<LabStore>()(
 
       setBetuahWcDoorOpen: (open) => set({ betuahWcDoorOpen: open }),
 
+      setBetuahTvPoweredOn: (on) => set({ betuahTvPoweredOn: on }),
+
+      toggleBetuahTvPower: () => set((s) => ({ betuahTvPoweredOn: !s.betuahTvPoweredOn })),
+
+      nextBetuahTvChannel: () =>
+        set((s) => ({
+          betuahTvPoweredOn: true,
+          betuahTvChannelIndex: (s.betuahTvChannelIndex + 1) % BETUAH_TV_CHANNELS.length,
+        })),
+
+      prevBetuahTvChannel: () =>
+        set((s) => ({
+          betuahTvPoweredOn: true,
+          betuahTvChannelIndex:
+            (s.betuahTvChannelIndex - 1 + BETUAH_TV_CHANNELS.length) % BETUAH_TV_CHANNELS.length,
+        })),
+
+      setBetuahTvMuted: (muted) => set({ betuahTvMuted: muted }),
+
       pickupUsb: (pcId) =>
         set((s) => {
           const nextTaken = s.heldCabinetItem
@@ -698,6 +730,9 @@ export const useLabStore = create<LabStore>()(
           nearExitPortal: false,
           betuahFloor: 1,
           betuahWcDoorOpen: false,
+          betuahTvPoweredOn: false,
+          betuahTvChannelIndex: 0,
+          betuahTvMuted: false,
         }),
     }),
     {

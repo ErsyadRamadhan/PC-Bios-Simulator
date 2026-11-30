@@ -26,6 +26,7 @@ import {
   resolveBetuahMovement,
 } from './betuahLayout';
 import { buildBetuahVenue, type BetuahHandle } from './BetuahBuilder';
+import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
 import { createHeldLabItems, type HeldLabItemsHandle } from './HeldLabItemModels';
 import { MonitorTextureManager } from './MonitorTextureManager';
@@ -85,6 +86,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   LAB_EXIT_PORTAL: 3,
   BETUAH_EXIT_PORTAL: 3,
   BETUAH_WC_DOOR: 3,
+  BETUAH_TV: 3,
   MONITOR: 5,
   WHITEBOARD: 5,
   TOWER: 6,
@@ -246,6 +248,10 @@ function buildRoomInteractableHint(part: InteractablePart): string {
       return '[Klik / E / B] Kembali ke Lab UNIKOM';
     case 'BETUAH_WC_DOOR':
       return lab.betuahWcDoorOpen ? '[Klik / E] Tutup Pintu WC' : '[Klik / E] Buka Pintu WC';
+    case 'BETUAH_TV':
+      return lab.betuahTvPoweredOn
+        ? `[Klik / E] Matikan TV | [N] Next Channel (${BETUAH_TV_CHANNELS[lab.betuahTvChannelIndex]?.name ?? 'CH 01'})`
+        : '[Klik / E] Nyalakan TV';
     case 'LECTURER_LAPTOP':
       return '[Klik / E] Buka Laptop Dosen (Kontrol Kelas)';
     case 'ATTENDANCE_BOOK':
@@ -719,6 +725,9 @@ export class LabSceneEngine {
   private applyCeilingLights(on: boolean): void {
     const effectiveOn = useLabStore.getState().mainPowerOn && on;
     this.roomHandle?.setCeilingLightsOn(effectiveOn);
+    if (useLabStore.getState().activeLocation === 'BETUAH') {
+      return;
+    }
     const bgHex = effectiveOn ? 0xdbe2ea : 0x162033;
     if (this.scene.background instanceof THREE.Color) {
       this.scene.background.setHex(bgHex);
@@ -2092,6 +2101,11 @@ export class LabSceneEngine {
       lab.setBetuahWcDoorOpen(nextWcOpen);
       return;
     }
+    if (part === 'BETUAH_TV') {
+      soundEngine.playAcBeep();
+      lab.toggleBetuahTvPower();
+      return;
+    }
     if (part === 'LECTURER_LAPTOP') {
       soundEngine.playKeyPress();
       this.exitPointerLock();
@@ -2310,6 +2324,31 @@ export class LabSceneEngine {
       return;
     }
 
+    if (
+      lab.activeLocation === 'BETUAH' &&
+      !inTextInput &&
+      (lab.betuahFloor === 2 || lab.hoveredTarget?.part === 'BETUAH_TV')
+    ) {
+      if (code === 'KeyN') {
+        e.preventDefault();
+        soundEngine.playAcBeep();
+        lab.nextBetuahTvChannel();
+        return;
+      }
+      if (code === 'KeyP') {
+        e.preventDefault();
+        soundEngine.playAcBeep();
+        lab.prevBetuahTvChannel();
+        return;
+      }
+      if (code === 'KeyM' && lab.betuahTvPoweredOn) {
+        e.preventDefault();
+        soundEngine.playAcBeep();
+        lab.setBetuahTvMuted(!lab.betuahTvMuted);
+        return;
+      }
+    }
+
     if (code === 'KeyR' && lab.heldAcRemote && !inTextInput) {
       e.preventDefault();
       if (!lab.mainPowerOn) {
@@ -2355,6 +2394,28 @@ export class LabSceneEngine {
     }
     if (this.betuahHandle) {
       this.betuahHandle.group.visible = inBetuah;
+    }
+    if (inBetuah) {
+      this.camera.far = 160;
+      this.camera.updateProjectionMatrix();
+      this.scene.background = new THREE.Color(0xc8dced);
+      this.scene.fog = new THREE.Fog(0xd4e2ee, 36, 118);
+      this.webglRenderer?.setClearColor(0xc8dced, 1);
+      if (this.webglRenderer) {
+        this.webglRenderer.toneMappingExposure = 0.94;
+      }
+    } else {
+      this.camera.far = 40;
+      this.camera.updateProjectionMatrix();
+      const labState = useLabStore.getState();
+      const effectiveOn = labState.mainPowerOn && labState.ceilingLightsOn;
+      const labBg = effectiveOn ? 0xdbe2ea : 0x162033;
+      this.scene.background = new THREE.Color(labBg);
+      this.scene.fog = new THREE.Fog(labBg, 12, 24);
+      this.webglRenderer?.setClearColor(labBg, 1);
+      if (this.webglRenderer) {
+        this.webglRenderer.toneMappingExposure = 1.05;
+      }
     }
   }
 
@@ -2450,7 +2511,7 @@ export class LabSceneEngine {
       );
       if (this.betuahHandle) {
         this.raycaster.setFromCamera(this.screenCenter, this.camera);
-        this.raycaster.far = 3.6;
+        this.raycaster.far = 5.5;
         const betuahHits = this.raycaster.intersectObjects(
           this.betuahHandle.interactables,
           false
@@ -2814,8 +2875,19 @@ export class LabSceneEngine {
         dtSec,
         nowMs
       );
-      if (lab.activeLocation === 'BETUAH') {
-        this.betuahHandle?.update({ wcDoorOpen: lab.betuahWcDoorOpen }, dtSec);
+      if (lab.activeLocation === 'BETUAH' || lab.betuahTvPoweredOn) {
+        this.betuahHandle?.update(
+          {
+            wcDoorOpen: lab.betuahWcDoorOpen,
+            tvPoweredOn: lab.betuahTvPoweredOn,
+            tvChannelIndex: lab.betuahTvChannelIndex,
+            tvMuted: lab.betuahTvMuted,
+            audioVolume: lab.audioVolume,
+            audioMuted: lab.audioMuted,
+            inBetuah: lab.activeLocation === 'BETUAH',
+          },
+          dtSec
+        );
       }
       this.syncWorkstations(nowMs);
       this.syncProjectorOverlay(nowMs);

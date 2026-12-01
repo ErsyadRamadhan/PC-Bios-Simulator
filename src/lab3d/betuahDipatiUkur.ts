@@ -145,9 +145,10 @@ export function buildBetuahDipatiUkurStreetscape(
     const { canvas, ctx } = lgC;
     const cx = 256;
     const cy = 256;
-    const r = 248;
+    const r = 254;
 
-    ctx.clearRect(0, 0, 512, 512);
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, 0, 512, 512);
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -180,6 +181,8 @@ export function buildBetuahDipatiUkurStreetscape(
     // Top "WARMINDO" bold green letters with crisp white halo
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
     ctx.font = '900 44px "Arial Black", "Segoe UI", sans-serif';
     ctx.lineWidth = 7;
     ctx.strokeStyle = '#f8fafc';
@@ -219,6 +222,8 @@ export function buildBetuahDipatiUkurStreetscape(
     ctx.fillRect(cx - 114, 308, 228, 10);
 
     // Bold "BETUAH" lettering across lower band
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
     ctx.font = '900 66px "Arial Black", "Segoe UI", sans-serif';
     ctx.lineWidth = 9;
     ctx.strokeStyle = '#fef9c3';
@@ -476,30 +481,28 @@ export function buildBetuahDipatiUkurStreetscape(
   const npC = safeMakeCanvas(256, 256);
   if (npC) {
     const { canvas, ctx } = npC;
-    ctx.clearRect(0, 0, 256, 256);
+    // Solid white reflective sign base (opaque CircleGeometry, zero alpha rim fringe)
     ctx.fillStyle = '#f8fafc';
-    ctx.beginPath();
-    ctx.arc(128, 128, 120, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(0, 0, 256, 256);
 
-    // Bold black P
+    // Bold black P centered cleanly
     ctx.fillStyle = '#0f172a';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '900 144px Arial, sans-serif';
-    ctx.fillText('P', 132, 138);
+    ctx.fillText('P', 132, 134);
 
     // Thick red outer ring + diagonal slash
     ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 22;
+    ctx.lineWidth = 24;
     ctx.beginPath();
-    ctx.arc(128, 128, 108, 0, Math.PI * 2);
+    ctx.arc(128, 128, 114, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.lineWidth = 20;
     ctx.beginPath();
-    ctx.moveTo(52, 52);
-    ctx.lineTo(204, 204);
+    ctx.moveTo(46, 46);
+    ctx.lineTo(210, 210);
     ctx.stroke();
 
     noParkingTex = trackTex(makeTexture(canvas, 1, 1, true));
@@ -738,16 +741,27 @@ export function buildBetuahDipatiUkurStreetscape(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: roundLogoTex ?? undefined,
+      emissive: 0xfff5d6,
+      emissiveMap: roundLogoTex ?? undefined,
+      emissiveIntensity: 0.2,
       roughness: 0.36,
       metalness: 0.08,
     })
   );
+  // Solid metallic backing cylinder + upright CircleGeometry face (avoids CylinderGeometry 90deg cap UV rotation)
   const discCylinder = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(1.04, 1.04, 0.08, 40)),
-    [logoRimMat, logoFaceMat, logoRimMat]
+    logoRimMat
   );
   discCylinder.rotation.x = Math.PI / 2;
   logoDiscGroup.add(discCylinder);
+
+  const discFrontFace = new THREE.Mesh(
+    trackGeo(new THREE.CircleGeometry(1.03, 40)),
+    logoFaceMat
+  );
+  discFrontFace.position.z = 0.042;
+  logoDiscGroup.add(discFrontFace);
 
   // Small black LED floodlight mounted directly under the circular logo (Photo 1)
   addBox(logoDiscGroup, 0.04, 0.04, 0.24, 0, -1.16, 0.08, darkIronMat);
@@ -1193,8 +1207,8 @@ export function buildBetuahDipatiUkurStreetscape(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: noParkingTex ?? undefined,
-      roughness: 0.38,
-      transparent: true,
+      roughness: 0.36,
+      metalness: 0.06,
     })
   );
   const signBackMat = trackMat(
@@ -1220,15 +1234,30 @@ export function buildBetuahDipatiUkurStreetscape(
   lowerPole.position.set(40.15, 1.275, 18.92);
   signsGroup.add(lowerPole);
 
-  const addNoParkingDisc = (x: number, y: number, z: number, radius: number, rotY: number): void => {
-    const disc = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(radius, radius, 0.022, 28)),
-      [signBackMat, npMat, npMat]
+  const addNoParkingDisc = (x: number, y: number, z: number, radius: number, yawY: number): void => {
+    const signDiscGroup = new THREE.Group();
+    signDiscGroup.position.set(x, y, z);
+    signDiscGroup.rotation.y = yawY;
+
+    const rimDisc = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(radius, radius, 0.022, 32)),
+      signBackMat
     );
-    disc.position.set(x, y, z);
-    disc.rotation.x = Math.PI / 2;
-    disc.rotation.z = rotY;
-    signsGroup.add(disc);
+    rimDisc.rotation.x = Math.PI / 2;
+    signDiscGroup.add(rimDisc);
+
+    // Upright front (+Z) and back (-Z, facing Betuah across Jl. Dipati Ukur) CircleGeometry faces
+    const faceGeo = trackGeo(new THREE.CircleGeometry(radius - 0.004, 32));
+    const frontFace = new THREE.Mesh(faceGeo, npMat);
+    frontFace.position.z = 0.012;
+    signDiscGroup.add(frontFace);
+
+    const backFace = new THREE.Mesh(faceGeo, npMat);
+    backFace.position.z = -0.012;
+    backFace.rotation.y = Math.PI;
+    signDiscGroup.add(backFace);
+
+    signsGroup.add(signDiscGroup);
   };
   // Upper sign mounted on tall streetlight pole + lower sign mounted on slim pole
   addNoParkingDisc(39.25, 4.35, 18.6, 0.31, -0.35);

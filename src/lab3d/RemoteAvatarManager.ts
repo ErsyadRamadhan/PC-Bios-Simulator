@@ -11,6 +11,26 @@ import type {
 
 export type AvatarVariant = 'male' | 'female';
 
+export const BETUAH_SEATED_EYE_HEIGHT = 1.18;
+
+/**
+ * Converts a player's broadcasted camera/eye Y coordinate back into exact floor/ground Y.
+ * Seated players on Betuah stools (L1/L2) or Lecturer chair sit lower than standing eye height
+ * (1.18m vs 1.66m), so subtracting PLAYER_EYE_HEIGHT would otherwise sink Betuah L2 avatars 48cm
+ * through the second-floor slab.
+ */
+export function computeAvatarFloorY(
+  posY: number,
+  anim: AnimationState,
+  seatedPcId: WorkstationId | null
+): number {
+  const eyeOffset = anim === 'seated' && !seatedPcId ? BETUAH_SEATED_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
+  const raw = posY - eyeOffset;
+  if (raw < -0.05) return raw; // Jl. Dipati Ukur asphalt street (-0.14)
+  if (raw < 0.25) return 0; // Lab / L1 floor (snaps Lecturer chair 1.24 - 1.18 = 0.06 cleanly to 0)
+  return raw;
+}
+
 export interface RemoteAvatarManagerOptions {
   autoLoadAssets?: boolean;
 }
@@ -837,7 +857,7 @@ export class RemoteAvatarManager {
 
     const activeIds = new Set<string>([...playerMap.keys()]);
     for (const uid of Object.keys(remoteStates)) {
-      if (uid !== localPlayerId && (playerMap.size === 0 || playerMap.has(uid))) {
+      if (uid !== localPlayerId) {
         activeIds.add(uid);
       }
     }
@@ -863,9 +883,10 @@ export class RemoteAvatarManager {
       if (!entry) {
         entry = this.createAvatar(uid, color);
         const startX = live?.position.x ?? record?.pos_x ?? 0;
-        const startFloorY = Math.max(
-          0,
-          (live?.position.y ?? record?.pos_y ?? PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT
+        const startFloorY = computeAvatarFloorY(
+          live?.position.y ?? record?.pos_y ?? PLAYER_EYE_HEIGHT,
+          anim,
+          seatedPcId
         );
         const startZ = live?.position.z ?? record?.pos_z ?? 5.9;
         const startYaw = live?.rotation.yaw ?? record?.rot_yaw ?? 0;
@@ -891,11 +912,11 @@ export class RemoteAvatarManager {
         entry.targetPos.set(slot.x - 0.12, 0, slot.z + 0.56);
         entry.targetYaw = 0;
       } else if (live) {
-        const liveFloorY = Math.max(0, live.position.y - PLAYER_EYE_HEIGHT);
+        const liveFloorY = computeAvatarFloorY(live.position.y, anim, null);
         entry.targetPos.set(live.position.x, liveFloorY, live.position.z);
         entry.targetYaw = live.rotation.yaw;
       } else if (record) {
-        const recFloorY = Math.max(0, (record.pos_y ?? PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT);
+        const recFloorY = computeAvatarFloorY(record.pos_y ?? PLAYER_EYE_HEIGHT, anim, null);
         entry.targetPos.set(record.pos_x, recFloorY, record.pos_z);
         entry.targetYaw = record.rot_yaw;
       }
@@ -932,9 +953,11 @@ export class RemoteAvatarManager {
 
       if (entry.rigged) {
         const rigged = entry.rigged;
-        entry.bodyGroup.position.y = 0;
+        // Betuah plastic stools (0.422m) are lower than Lab PC stools (0.52m):
+        // seat hips flush on the plastic stool without hovering or sinking through the floor.
+        entry.bodyGroup.position.y = isSeated && !entry.seatedPcId ? -0.11 : 0;
         entry.bodyGroup.rotation.x = 0;
-        entry.labelSprite.position.y = isSeated ? 1.54 : 1.98;
+        entry.labelSprite.position.y = isSeated ? (entry.seatedPcId ? 1.54 : 1.44) : 1.98;
 
         const horizDist = Math.hypot(
           entry.targetPos.x - entry.root.position.x,

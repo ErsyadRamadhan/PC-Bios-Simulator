@@ -238,6 +238,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const mpPlayerId = useMultiplayerStore((s) => s.playerId);
   const mpUsername = useMultiplayerStore((s) => s.username);
   const mpPlayers = useMultiplayerStore((s) => s.players);
+  const mpRemoteStates = useMultiplayerStore((s) => s.remoteStates);
   const mpConn = useMultiplayerStore((s) => s.connectionState);
   const audioMuted = useLabStore((s) => s.audioMuted);
 
@@ -290,7 +291,29 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
     onRequestPointerLock();
   };
 
-  const activeOnlinePlayers = mpPlayers.filter((p) => p.connection_status === 'online');
+  const dbOnlinePlayers = mpPlayers.filter((p) => p.connection_status === 'online');
+  const seenOnlineIds = new Set(dbOnlinePlayers.map((p) => p.player_id));
+  const mergedOnlinePlayers = [...dbOnlinePlayers];
+  for (const remote of Object.values(mpRemoteStates)) {
+    if (!remote.player_id || seenOnlineIds.has(remote.player_id)) continue;
+    seenOnlineIds.add(remote.player_id);
+    mergedOnlinePlayers.push({
+      player_id: remote.player_id,
+      username: remote.username,
+      avatar_color: remote.avatar_color,
+      pos_x: remote.position.x,
+      pos_y: remote.position.y,
+      pos_z: remote.position.z,
+      rot_yaw: remote.rotation.yaw,
+      rot_pitch: remote.rotation.pitch,
+      animation_state: remote.animation_state,
+      seated_pc_id: remote.seated_pc_id,
+      connection_status: 'online',
+      joined_at: '',
+      last_seen: '',
+    });
+  }
+  const activeOnlinePlayers = mergedOnlinePlayers;
   const onlineCount =
     activeOnlinePlayers.length > 0 ? activeOnlinePlayers.length : mpConn === 'connected' ? 1 : 0;
   const connLedClass =

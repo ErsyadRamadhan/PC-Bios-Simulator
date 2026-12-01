@@ -767,7 +767,7 @@ export function buildBetuahVenue(
     const isL2 = seatingMode === 'PLASTIC_BAKSO_L2';
     const stoolName = isL2 ? 'BetuahL2Chair' : 'BetuahL1PlasticStool';
     const stoolTint = isL2 ? (tableIndex % 2 === 0 ? 0x27272a : 0x7c5332) : 0xdc2626;
-    const offset = 0.18;
+    const offset = 0.24;
     const seatFloor: 1 | 2 = isL2 ? 2 : 1;
 
     if (spec.depth > spec.width * 1.45) {

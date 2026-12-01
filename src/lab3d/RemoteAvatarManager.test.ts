@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { getWorkstationSlot } from './labLayout';
 import {
+  BETUAH_SEATED_EYE_HEIGHT,
   RemoteAvatarManager,
+  computeAvatarFloorY,
   createSeatedTypingClip,
   pickAvatarVariant,
   sanitizeRpmClip,
@@ -208,6 +210,47 @@ describe('RemoteAvatarManager realistic human avatars', () => {
     expect(seatedObj.visible).toBe(true);
     expect(nearObj.visible).toBe(true);
     expect(farObj.visible).toBe(true);
+
+    manager.dispose();
+  });
+
+  it('places Betuah L2 seated avatars at exact L2 floor height (y = 3.34) and renders live broadcast peers even before DB snapshot catches up', () => {
+    // 1. Exact floor height derivation across Lab, Betuah L1, Betuah L2 seated, and Dipati Ukur street
+    expect(computeAvatarFloorY(3.34 + BETUAH_SEATED_EYE_HEIGHT, 'seated', null)).toBeCloseTo(3.34, 3);
+    expect(computeAvatarFloorY(BETUAH_SEATED_EYE_HEIGHT, 'seated', null)).toBeCloseTo(0, 3);
+    expect(computeAvatarFloorY(1.24, 'seated', null)).toBeCloseTo(0, 3);
+    expect(computeAvatarFloorY(3.34 + 1.66, 'idle', null)).toBeCloseTo(3.34, 3);
+    expect(computeAvatarFloorY(1.66 - 0.14, 'walk', null)).toBeCloseTo(-0.14, 3);
+
+    // 2. Live Realtime peer seated on Betuah L2 spawns at y = 3.34 even if DB player list only has someone else
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    const selfId = 'self-sync-0';
+    const otherDbId = 'db-other-1';
+    const livePeerId = 'live-betuah-l2-peer';
+
+    manager.syncState(
+      selfId,
+      [makePlayer(otherDbId, 'DbOnlyPeer', { pos_x: 1, pos_y: 1.66, pos_z: 3 })],
+      {
+        [livePeerId]: {
+          eventId: 'ev-l2-seat',
+          player_id: livePeerId,
+          username: 'TemanL2',
+          avatar_color: '#22c55e',
+          position: { x: 37.5, y: 3.34 + BETUAH_SEATED_EYE_HEIGHT, z: -10.5 },
+          rotation: { yaw: Math.PI / 2, pitch: -0.08 },
+          animation_state: 'seated',
+          seated_pc_id: null,
+          sent_at: Date.now(),
+        },
+      }
+    );
+
+    const group = scene.getObjectByName('remote-player-avatars') as THREE.Group;
+    const liveObj = group.getObjectByName(`remote-avatar-${livePeerId}`) as THREE.Group;
+    expect(liveObj).toBeDefined();
+    expect(liveObj.position.y).toBeCloseTo(3.34, 2);
 
     manager.dispose();
   });

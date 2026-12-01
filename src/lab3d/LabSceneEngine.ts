@@ -1453,6 +1453,12 @@ export class LabSceneEngine {
     this.yaw = targetYaw;
     this.pitch = targetPitch;
     this.playerPos.copy(toPos);
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: pose.x, y: pose.y, z: pose.z },
+      rotation: { yaw: pose.yaw, pitch: targetPitch },
+      animation_state: 'seated',
+      seated_pc_id: null,
+    });
 
     if (!this.webglRenderer) {
       this.camera.position.copy(toPos);
@@ -1487,6 +1493,12 @@ export class LabSceneEngine {
       new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ')
     );
     this.playerPos.copy(toPos);
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: toPos.x, y: toPos.y, z: toPos.z },
+      rotation: { yaw: this.yaw, pitch: this.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+    });
 
     if (!this.webglRenderer) {
       this.camera.position.copy(toPos);
@@ -2682,6 +2694,12 @@ export class LabSceneEngine {
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.applyLocationVisibility(location);
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z },
+      rotation: { yaw: this.yaw, pitch: this.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+    });
   }
 
   private updateRoamingMovement(dtSec: number): void {
@@ -3152,13 +3170,24 @@ export class LabSceneEngine {
             ? 'walk'
             : 'idle';
 
+        const seatedOnBetuah = lab.interactionMode === 'BETUAH_SEAT' && lab.betuahSeatPose !== null;
+        const broadcastPos = seatedOnBetuah && lab.betuahSeatPose
+          ? {
+              x: lab.betuahSeatPose.x,
+              y: lab.betuahSeatPose.y,
+              z: lab.betuahSeatPose.z,
+            }
+          : {
+              x: this.playerPos.x,
+              y: this.playerPos.y,
+              z: this.playerPos.z,
+            };
+        const broadcastYaw =
+          seatedOnBetuah && lab.betuahSeatPose ? lab.betuahSeatPose.yaw : this.yaw;
+
         multiplayerService.broadcastPlayerState({
-          position: {
-            x: this.playerPos.x,
-            y: this.playerPos.y,
-            z: this.playerPos.z,
-          },
-          rotation: { yaw: this.yaw, pitch: this.pitch },
+          position: broadcastPos,
+          rotation: { yaw: broadcastYaw, pitch: this.pitch },
           animation_state,
           seated_pc_id:
             lab.interactionMode === 'WORKSTATION' && !lab.isSpectating

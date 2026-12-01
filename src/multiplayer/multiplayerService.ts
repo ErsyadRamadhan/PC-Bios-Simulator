@@ -289,10 +289,15 @@ class MultiplayerService {
 
     const incomingUpdatedAt =
       typeof proj.updatedAt === 'number' && Number.isFinite(proj.updatedAt) ? proj.updatedAt : 0;
+    const sameSender =
+      Boolean(proj.updatedBy) &&
+      Boolean(this.latestProjectorState?.updatedBy) &&
+      proj.updatedBy === this.latestProjectorState?.updatedBy;
     if (
       ignoreSelf &&
       this.lastAppliedProjectorUpdatedAt > 0 &&
-      incomingUpdatedAt < this.lastAppliedProjectorUpdatedAt
+      (incomingUpdatedAt === 0 ||
+        (sameSender && incomingUpdatedAt < this.lastAppliedProjectorUpdatedAt))
     ) {
       return;
     }
@@ -319,9 +324,14 @@ class MultiplayerService {
 
     const incomingUpdatedAt =
       typeof state.updatedAt === 'number' && Number.isFinite(state.updatedAt) ? state.updatedAt : 0;
+    const sameSender =
+      Boolean(state.updatedBy) &&
+      Boolean(this.latestRoomLightsState?.updatedBy) &&
+      state.updatedBy === this.latestRoomLightsState?.updatedBy;
     if (
       ignoreSelf &&
       this.lastAppliedRoomLightsUpdatedAt > 0 &&
+      sameSender &&
       incomingUpdatedAt < this.lastAppliedRoomLightsUpdatedAt
     ) {
       return;
@@ -353,9 +363,14 @@ class MultiplayerService {
 
     const incomingUpdatedAt =
       typeof state.updatedAt === 'number' && Number.isFinite(state.updatedAt) ? state.updatedAt : 0;
+    const sameSender =
+      Boolean(state.updatedBy) &&
+      Boolean(this.latestRoomEnvironmentState?.updatedBy) &&
+      state.updatedBy === this.latestRoomEnvironmentState?.updatedBy;
     if (
       ignoreSelf &&
       this.lastAppliedRoomEnvUpdatedAt > 0 &&
+      sameSender &&
       incomingUpdatedAt < this.lastAppliedRoomEnvUpdatedAt
     ) {
       return;
@@ -456,10 +471,10 @@ class MultiplayerService {
 
     this.heartbeatTimer = setInterval(() => {
       void this.sendHeartbeat();
-    }, 12000);
+    }, 10000);
 
     this.pruneTimer = setInterval(() => {
-      useMultiplayerStore.getState().pruneRemoteStates(15000);
+      useMultiplayerStore.getState().pruneRemoteStates(30000);
     }, 5000);
   }
 
@@ -560,9 +575,24 @@ class MultiplayerService {
     });
 
     channel.on('presence', { event: 'join' }, ({ key }) => {
-      if (key) {
+      if (key && key !== useMultiplayerStore.getState().playerId) {
         this.recentlyLeftAt.delete(key);
         this.scheduleRefreshSnapshot();
+        // Immediately share our live pose & active room environment so newcomers sync without waiting
+        this.sendCurrentPlayerStateImmediate();
+        const mpNow = useMultiplayerStore.getState();
+        if (this.latestRoomEnvironmentState !== null && mpNow.connectionState === 'connected') {
+          void channel.send({
+            type: 'broadcast',
+            event: 'room_environment',
+            payload: {
+              eventId: makeEventId('env-presence'),
+              sender_id: mpNow.playerId,
+              sent_at: Date.now(),
+              payload: this.latestRoomEnvironmentState,
+            } satisfies BroadcastEnvelope<SharedRoomEnvironmentState>,
+          });
+        }
       }
     });
 
@@ -615,7 +645,8 @@ class MultiplayerService {
         rotation: joined.rotation,
         animation_state: joined.animation_state,
         seated_pc_id: null,
-        sent_at: joined.sent_at,
+        // Stamp with receiver's local clock so cross-device clock skew never prunes live peers
+        sent_at: Date.now(),
       });
       this.scheduleRefreshSnapshot();
       // Share our own current state so newcomers immediately sync stationary avatars
@@ -680,7 +711,11 @@ class MultiplayerService {
       const state = payload as PlayerStateBroadcastPayload | undefined;
       if (!state || state.player_id === useMultiplayerStore.getState().playerId) return;
       if (!this.recordEventId(state.eventId)) return;
-      useMultiplayerStore.getState().upsertRemoteState(state);
+      // Stamp with receiver's local clock so cross-device clock skew never prunes live peers
+      useMultiplayerStore.getState().upsertRemoteState({
+        ...state,
+        sent_at: Date.now(),
+      });
     });
 
     channel.on('broadcast', { event: 'player_left' }, ({ payload }) => {
@@ -776,6 +811,12 @@ class MultiplayerService {
               sent_at: Date.now(),
             } satisfies PlayerJoinedBroadcastPayload,
           });
+          this.sendCurrentPlayerStateImmediate();
+          setTimeout(() => {
+            if (this.channel === channel && !this.isDisconnecting) {
+              this.sendCurrentPlayerStateImmediate();
+            }
+          }, 800);
         } catch {
           // Presence/initial broadcast non-fatal error
         }
@@ -903,6 +944,21 @@ class MultiplayerService {
     return res;
   }
 
+  public forceBroadcastPlayerState(input: {
+    position: PlayerPosition;
+    rotation: PlayerRotation;
+    animation_state: AnimationState;
+    seated_pc_id: WorkstationId | null;
+  }): void {
+    this.latestPosition = input.position;
+    this.latestRotation = input.rotation;
+    this.latestAnimation = input.animation_state;
+    this.latestSeatedPcId = input.seated_pc_id;
+    this.lastBroadcastKey = '';
+    this.lastStateBroadcastAt = performance.now();
+    this.sendCurrentPlayerStateImmediate();
+  }
+
   public broadcastPlayerState(input: {
     position: PlayerPosition;
     rotation: PlayerRotation;
@@ -960,13 +1016,14 @@ class MultiplayerService {
     options?: { debouncePersistMs?: number }
   ): void {
     const store = useMultiplayerStore.getState();
+    const nowSynced = this.getSyncedNowMs();
     const stamped: SharedProjectorState = {
       ...state,
       updatedBy: store.playerId,
-      updatedAt: Date.now(),
+      updatedAt: nowSynced,
     };
     this.latestProjectorState = stamped;
-    this.lastAppliedProjectorUpdatedAt = stamped.updatedAt ?? Date.now();
+    this.lastAppliedProjectorUpdatedAt = stamped.updatedAt ?? nowSynced;
     this.lastAppliedProjectorSig = this.buildProjectorSig(stamped);
 
     if (!store.sessionToken) {
@@ -1013,13 +1070,14 @@ class MultiplayerService {
 
   public broadcastRoomLights(lightsOn: boolean): void {
     const store = useMultiplayerStore.getState();
+    const nowSynced = this.getSyncedNowMs();
     const stamped: SharedRoomLightsState = {
       lightsOn,
       updatedBy: store.playerId,
-      updatedAt: Date.now(),
+      updatedAt: nowSynced,
     };
     this.latestRoomLightsState = stamped;
-    this.lastAppliedRoomLightsUpdatedAt = stamped.updatedAt ?? Date.now();
+    this.lastAppliedRoomLightsUpdatedAt = stamped.updatedAt ?? nowSynced;
 
     if (!store.sessionToken) {
       this.pendingRoomLightsBroadcast = stamped;
@@ -1043,15 +1101,16 @@ class MultiplayerService {
 
   public broadcastRoomEnvironment(state: Omit<SharedRoomEnvironmentState, 'updatedAt' | 'updatedBy'>): void {
     const store = useMultiplayerStore.getState();
+    const nowSynced = this.getSyncedNowMs();
     const stamped: SharedRoomEnvironmentState = {
       ...state,
       cabinetItemsTaken: { ...state.cabinetItemsTaken },
       ...(state.betuahFansOn ? { betuahFansOn: { ...state.betuahFansOn } } : {}),
       updatedBy: store.playerId,
-      updatedAt: Date.now(),
+      updatedAt: nowSynced,
     };
     this.latestRoomEnvironmentState = stamped;
-    this.lastAppliedRoomEnvUpdatedAt = stamped.updatedAt ?? Date.now();
+    this.lastAppliedRoomEnvUpdatedAt = stamped.updatedAt ?? nowSynced;
 
     if (!store.sessionToken) {
       this.pendingRoomEnvBroadcast = stamped;

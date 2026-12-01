@@ -8,6 +8,7 @@ import { buildBetuahExterior } from './betuahExterior';
 import { buildBetuahKitchenCooks } from './betuahKitchenCooks';
 import { buildBetuahL1MenuPosters } from './betuahMenuPosters';
 import { buildBetuahMotorcycleParking } from './betuahParking';
+import { createBetuahOrderSlipTexture } from './BetuahFoodModels';
 import { createBetuahPropTextures } from './betuahPropTextures';
 import {
   buildRealisticCashierProps,
@@ -53,6 +54,7 @@ import {
   BETUAH_STAIR_LOWER_BOUNDS,
   BETUAH_STAIR_MID_LANDING_BOUNDS,
   BETUAH_WIDTH,
+  getBetuahTableById,
   type RectFurnitureSpec,
 } from './betuahLayout';
 
@@ -137,6 +139,7 @@ export function buildBetuahVenue(
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
+  const createdTextures: THREE.Texture[] = [];
   const loadedRoots: THREE.Object3D[] = [];
   let disposed = false;
 
@@ -147,6 +150,10 @@ export function buildBetuahVenue(
   const trackMat = <T extends THREE.Material>(mat: T): T => {
     materials.push(mat);
     return mat;
+  };
+  const trackTex = <T extends THREE.Texture>(tex: T): T => {
+    createdTextures.push(tex);
+    return tex;
   };
   const sharedHitboxMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
 
@@ -783,6 +790,69 @@ export function buildBetuahVenue(
     registerInteractable(interactables, tableHitMesh, 'BETUAH_TABLE');
     tableHitMesh.userData.tableTopY = floorY + tableHeight + 0.008;
     tableHitMesh.userData.tableFloor = seatingMode === 'PLASTIC_BAKSO_L2' ? 2 : 1;
+    const numberedTable = getBetuahTableById(spec.id);
+    if (numberedTable) {
+      tableHitMesh.userData.tableNumber = numberedTable.number;
+      const tentGroup = new THREE.Group();
+      tentGroup.name = 'BetuahTableNumberTent';
+      tentGroup.userData.tableNumber = numberedTable.number;
+      const tentX = spec.x - spec.width / 2 + 0.14;
+      const tentZ = spec.z - spec.depth / 2 + 0.14;
+      const tentY = floorY + tableHeight + 0.008;
+      tentGroup.position.set(tentX, tentY, tentZ);
+
+      let tentTex: THREE.CanvasTexture | null = null;
+      if (typeof document !== 'undefined') {
+        const tc = document.createElement('canvas');
+        tc.width = 128;
+        tc.height = 128;
+        let tctx: CanvasRenderingContext2D | null = null;
+        try {
+          tctx = tc.getContext('2d');
+        } catch {
+          tctx = null;
+        }
+        if (tctx) {
+          tctx.fillStyle = '#991B1B';
+          tctx.fillRect(0, 0, 128, 128);
+          tctx.fillStyle = '#FEF3C7';
+          tctx.fillRect(8, 8, 112, 112);
+          tctx.fillStyle = '#991B1B';
+          tctx.fillRect(8, 8, 112, 32);
+          tctx.fillStyle = '#FDE68A';
+          tctx.font = 'bold 18px "Segoe UI", sans-serif';
+          tctx.textAlign = 'center';
+          tctx.fillText('MEJA', 64, 30);
+          tctx.fillStyle = '#0F172A';
+          tctx.font = 'bold 54px "Segoe UI", sans-serif';
+          tctx.fillText(String(numberedTable.number).padStart(2, '0'), 64, 98);
+          tentTex = trackTex(new THREE.CanvasTexture(tc));
+          tentTex.colorSpace = THREE.SRGBColorSpace;
+        }
+      }
+      const tentBaseMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.45 })
+      );
+      const tentFaceMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: tentTex ?? undefined,
+          roughness: 0.35,
+        })
+      );
+      // Small acrylic A-frame table number tent (0.08m wide x 0.095m tall)
+      addBox(tentGroup, 0.082, 0.01, 0.056, 0, 0.005, 0, tentBaseMat);
+      const faceFront = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.076, 0.088)), tentFaceMat);
+      faceFront.position.set(0, 0.05, 0.015);
+      faceFront.rotation.x = -0.22;
+      tentGroup.add(faceFront);
+      const faceBack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.076, 0.088)), tentFaceMat);
+      faceBack.position.set(0, 0.05, -0.015);
+      faceBack.rotation.y = Math.PI;
+      faceBack.rotation.x = -0.22;
+      tentGroup.add(faceBack);
+      parent.add(tentGroup);
+    }
     parent.add(tableHitMesh);
 
     const isL2 = seatingMode === 'PLASTIC_BAKSO_L2';
@@ -1626,6 +1696,76 @@ export function buildBetuahVenue(
   );
   registerInteractable(interactables, cashierHitbox, 'BETUAH_CASHIER');
   cashierGroup.add(cashierHitbox);
+
+  // Stack of blank lined-table order-slip paper + resting blue ballpoint pen on front customer edge of Meja Kasir
+  const orderPadGroup = new THREE.Group();
+  orderPadGroup.name = 'BetuahCashierOrderPadGroup';
+  const padX = BETUAH_L1_RIGHT_TABLE.x - 0.22;
+  const padY = 0.768;
+  const padZ = BETUAH_L1_RIGHT_TABLE.z + 0.14;
+  orderPadGroup.position.set(padX, padY, padZ);
+  orderPadGroup.rotation.y = -Math.PI / 2; // Top of order slip oriented neatly toward West customers
+
+  const padBoardMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.74 })
+  );
+  const padStackSideMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf5f0df, roughness: 0.88 })
+  );
+  const blankSlipTex = createBetuahOrderSlipTexture(false);
+  if (blankSlipTex) trackTex(blankSlipTex);
+  const padTopMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfffdf4,
+      map: blankSlipTex ?? undefined,
+      roughness: 0.82,
+    })
+  );
+  const padClipMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.8 })
+  );
+  const padPenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.35, metalness: 0.12 })
+  );
+
+  // Wooden clipboard tray + thick stack of blank lined-table paper sheets
+  addBox(orderPadGroup, 0.19, 0.008, 0.25, 0, 0.004, 0, padBoardMat);
+  addBox(orderPadGroup, 0.165, 0.024, 0.225, 0, 0.02, 0, padStackSideMat);
+  const padTopSheet = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(0.162, 0.222)),
+    padTopMat
+  );
+  padTopSheet.rotation.x = -Math.PI / 2;
+  padTopSheet.position.set(0, 0.0332, 0);
+  orderPadGroup.add(padTopSheet);
+  // Metal binder clip at top of stack
+  addBox(orderPadGroup, 0.068, 0.016, 0.022, 0, 0.038, -0.104, padClipMat);
+  // Blue ballpoint pen resting diagonally on the paper pad
+  const padPen = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.0048, 0.0048, 0.15, 10)),
+    padPenMat
+  );
+  padPen.rotation.z = Math.PI / 2;
+  padPen.rotation.y = 0.42;
+  padPen.position.set(0.035, 0.038, 0.055);
+  orderPadGroup.add(padPen);
+
+  // Small upright red/yellow mini stand next to stack: "KERTAS PESANAN"
+  const padTagBase = addBox(orderPadGroup, 0.15, 0.008, 0.028, 0, 0.004, -0.145, signBaseMat);
+  padTagBase.name = 'BetuahOrderPadTagBase';
+  addBox(orderPadGroup, 0.142, 0.055, 0.008, 0, 0.035, -0.145, signBaseMat);
+
+  // Clickable hitbox slightly wider/taller so players can easily grab the blank lined paper pad
+  const orderPadHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.3, 0.22, 0.34)),
+    cashierHitMat
+  );
+  orderPadHitbox.name = 'BetuahOrderPadHitbox';
+  orderPadHitbox.position.set(0, 0.09, 0);
+  registerInteractable(interactables, orderPadHitbox, 'BETUAH_ORDER_PAD');
+  orderPadGroup.add(orderPadHitbox);
+
+  cashierGroup.add(orderPadGroup);
 
   group.add(cashierGroup);
 
@@ -4489,6 +4629,7 @@ export function buildBetuahVenue(
       }
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();
+      for (const tex of createdTextures) tex.dispose();
       exteriorHandle.dispose();
       dipatiUkurHandle.dispose();
       parkingHandle.dispose();

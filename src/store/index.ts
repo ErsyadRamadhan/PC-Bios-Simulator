@@ -20,6 +20,7 @@ export {
   BETUAH_CASHIER_ITEMS,
   BETUAH_FRIDGE_ITEMS,
   getBetuahMenuItem,
+  computeBetuahOrderPrepMs,
 } from './useLabStore';
 export type {
   LabStore,
@@ -31,6 +32,8 @@ export type {
   BetuahFoodItemId,
   BetuahMenuItemSpec,
   PlacedBetuahFoodItem,
+  BetuahOrderSlipDraft,
+  PendingBetuahTableOrder,
   LabAnnouncement,
   SharedPartitionChallengeState,
   GraphicsQuality,

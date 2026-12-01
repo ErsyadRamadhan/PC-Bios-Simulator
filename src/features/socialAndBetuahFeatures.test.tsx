@@ -4,7 +4,12 @@ import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { buildBetuahVenue } from '../lab3d/BetuahBuilder';
-import { createBetuahFoodMesh, createHeldBetuahFood } from '../lab3d/BetuahFoodModels';
+import {
+  createBetuahFoodMesh,
+  createHeldBetuahFood,
+  createHeldBetuahOrderSlip,
+} from '../lab3d/BetuahFoodModels';
+import { BETUAH_NUMBERED_TABLES, getBetuahTableByNumber } from '../lab3d/betuahLayout';
 import { sanitizeDirectVideoUrl } from '../lab3d/betuahTvChannels';
 import { RemoteAvatarManager } from '../lab3d/RemoteAvatarManager';
 import { buildPcMirrorMediaKey, parseProjectorMediaKey } from '../lab3d/youtubeUtils';
@@ -427,5 +432,103 @@ describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Ca
     expect(useLabStore.getState().placedBetuahFoods.length).toBe(0);
     expect(screen.queryByTestId('eat-placed-food-seat-btn')).not.toBeInTheDocument();
     expect(screen.getByTestId('betuah-food-toast')).toHaveTextContent(/habis/i);
+  });
+
+  it('picks up blank lined-table paper slip at cashier, fills customer name + table no + menu, hands over to cashier, and delivers food to exact table in < 30s', async () => {
+    const user = userEvent.setup();
+
+    // 1. Verify all 20 numbered dining tables (L1: 01..06, L2: 07..20), 3D table number tents, and cashier paper pad hitbox
+    expect(BETUAH_NUMBERED_TABLES.length).toBe(20);
+    expect(BETUAH_NUMBERED_TABLES.filter((t) => t.floor === 1).length).toBe(6);
+    expect(BETUAH_NUMBERED_TABLES.filter((t) => t.floor === 2).length).toBe(14);
+
+    const scene = new THREE.Scene();
+    const betuah = buildBetuahVenue(scene);
+    const orderPadHit = betuah.interactables.find(
+      (obj) => obj.name === 'BetuahOrderPadHitbox' && obj.userData?.part === 'BETUAH_ORDER_PAD'
+    );
+    expect(orderPadHit).toBeDefined();
+
+    let tableTentCount = 0;
+    betuah.group.traverse((obj) => {
+      if (obj.name === 'BetuahTableNumberTent') tableTentCount += 1;
+    });
+    expect(tableTentCount).toBe(20);
+    betuah.dispose();
+
+    // Verify first-person handheld 3D lined-table order slip + pen rig
+    const heldSlipRig = createHeldBetuahOrderSlip();
+    expect(heldSlipRig.group.visible).toBe(false);
+    heldSlipRig.setState(true, false);
+    expect(heldSlipRig.group.visible).toBe(true);
+    heldSlipRig.setState(true, true);
+    expect(heldSlipRig.group.children.length).toBeGreaterThanOrEqual(4);
+    heldSlipRig.dispose();
+
+    // 2. Open Cashier modal -> click "Ambil Kertas Nota" to grab blank lined-table paper slip
+    useMultiplayerStore.getState().setUsername('Nadia');
+    useLabStore.getState().startRoaming();
+    useLabStore.getState().teleportToLocation('BETUAH');
+    useLabStore.getState().setBetuahCashierModalOpen(true);
+
+    render(<App />);
+    await user.click(screen.getByTestId('cashier-take-order-slip-btn'));
+
+    expect(screen.queryByTestId('betuah-cashier-modal')).not.toBeInTheDocument();
+    expect(screen.getByTestId('betuah-order-slip-modal')).toBeInTheDocument();
+
+    // 3. Write Nama Pemesan, No. Meja (Meja 04), menu items (1x Indomie Goreng + 1x Es Teh Manis) & Catatan
+    const nameInput = screen.getByTestId('order-slip-name-input') as HTMLInputElement;
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Budi Santoso');
+    await user.selectOptions(screen.getByTestId('order-slip-table-select'), '4');
+    await user.click(screen.getByTestId('order-slip-inc-INDOMIE_GORENG'));
+    await user.click(screen.getByTestId('order-slip-inc-ES_TEH'));
+    await user.type(screen.getByTestId('order-slip-note-input'), 'Pedas telur setengah matang');
+
+    // Save to physical 3D paper slip in hand (carry to cashier)
+    await user.click(screen.getByTestId('order-slip-save-btn'));
+    expect(screen.queryByTestId('betuah-order-slip-modal')).not.toBeInTheDocument();
+    expect(useLabStore.getState().heldBetuahOrderSlip?.filled).toBe(true);
+    expect(useLabStore.getState().heldBetuahOrderSlip?.tableNumber).toBe(4);
+    expect(screen.getByTestId('held-order-slip-hud')).toHaveTextContent('Nota Meja 04 (2 item)');
+    expect(screen.getByTestId('held-order-slip-hud')).toHaveTextContent('SIAP KASIR');
+
+    // 4. Hand filled paper slip over to Cashier -> delivery countdown starts strictly under 30 seconds!
+    act(() => {
+      useLabStore.getState().submitBetuahOrderSlipToCashier();
+    });
+    expect(useLabStore.getState().heldBetuahOrderSlip).toBeNull();
+    const pending = useLabStore.getState().pendingBetuahOrders;
+    expect(pending.length).toBe(1);
+    const order = pending[0];
+    expect(order.customerName).toBe('Budi Santoso');
+    expect(order.tableNumber).toBe(4);
+    const prepDurationMs = order.deliverAt - order.orderedAt;
+    expect(prepDurationMs).toBeGreaterThanOrEqual(12000);
+    expect(prepDurationMs).toBeLessThan(30000);
+
+    // Live kitchen delivery countdown HUD appears with customer name & table number
+    expect(screen.getByTestId('betuah-pending-order-hud')).toHaveTextContent('Meja 04 (L1)');
+    expect(screen.getByTestId('betuah-pending-order-hud')).toHaveTextContent('Budi Santoso');
+
+    // 5. Once delivery countdown completes, all ordered dishes arrive right on Meja 04 tabletop!
+    act(() => {
+      useLabStore.getState().deliverDueBetuahOrders(order.deliverAt + 100);
+    });
+    expect(useLabStore.getState().pendingBetuahOrders.length).toBe(0);
+    expect(screen.queryByTestId('betuah-pending-order-hud')).not.toBeInTheDocument();
+
+    const table4 = getBetuahTableByNumber(4)!;
+    const placed = useLabStore.getState().placedBetuahFoods;
+    expect(placed.length).toBe(2);
+    expect(placed.map((p) => p.item).sort()).toEqual(['ES_TEH', 'INDOMIE_GORENG']);
+    for (const p of placed) {
+      expect(Math.abs(p.x - table4.x)).toBeLessThan(table4.width / 2);
+      expect(Math.abs(p.z - table4.z)).toBeLessThan(table4.depth / 2);
+      expect(p.y).toBeCloseTo(table4.y, 2);
+    }
+    expect(screen.getByTestId('betuah-food-toast')).toHaveTextContent(/Budi Santoso/);
+    expect(screen.getByTestId('betuah-food-toast')).toHaveTextContent(/Meja 04/);
   });
 });

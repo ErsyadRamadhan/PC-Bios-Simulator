@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  ClipboardList,
+  Clock,
   Cpu,
   CupSoda,
   Eye,
@@ -35,7 +37,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
-import { isBetuahClubKeyHolder } from '../../lab3d/betuahLayout';
+import { getBetuahTableByNumber, isBetuahClubKeyHolder } from '../../lab3d/betuahLayout';
 import { BETUAH_TV_CHANNELS } from '../../lab3d/betuahTvChannels';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import { broadcastCurrentRoomEnvironment } from '../../multiplayer/roomEnvSync';
@@ -263,6 +265,9 @@ export function LabHud({
   const betuahTvModalOpen = useLabStore((s) => s.betuahTvModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
   const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
+  const betuahOrderSlipModalOpen = useLabStore((s) => s.betuahOrderSlipModalOpen);
+  const heldBetuahOrderSlip = useLabStore((s) => s.heldBetuahOrderSlip);
+  const pendingBetuahOrders = useLabStore((s) => s.pendingBetuahOrders);
   const heldBetuahFood = useLabStore((s) => s.heldBetuahFood);
   const betuahFoodBitesLeft = useLabStore((s) => s.betuahFoodBitesLeft);
   const placedBetuahFoods = useLabStore((s) => s.placedBetuahFoods);
@@ -302,6 +307,8 @@ export function LabHud({
   const prevBetuahTvChannel = useLabStore((s) => s.prevBetuahTvChannel);
   const setBetuahTvMuted = useLabStore((s) => s.setBetuahTvMuted);
   const setBetuahTvModalOpen = useLabStore((s) => s.setBetuahTvModalOpen);
+  const setBetuahOrderSlipModalOpen = useLabStore((s) => s.setBetuahOrderSlipModalOpen);
+  const discardBetuahOrderSlip = useLabStore((s) => s.discardBetuahOrderSlip);
   const leaveBetuahSeat = useLabStore((s) => s.leaveBetuahSeat);
   const consumeBetuahFoodBite = useLabStore((s) => s.consumeBetuahFoodBite);
   const eatPlacedBetuahFood = useLabStore((s) => s.eatPlacedBetuahFood);
@@ -313,7 +320,17 @@ export function LabHud({
   const [nameError, setNameError] = useState<string | null>(null);
   const [onlineListOpen, setOnlineListOpen] = useState(false);
   const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
+  const [orderNowMs, setOrderNowMs] = useState(() => Date.now());
   const activeEmoteSpec = getPlayerEmoteSpec(activeEmote);
+
+  useEffect(() => {
+    if (pendingBetuahOrders.length === 0) return;
+    setOrderNowMs(Date.now());
+    const id = window.setInterval(() => {
+      setOrderNowMs(Date.now());
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [pendingBetuahOrders.length]);
 
   const activePcCount = useActiveWorkstationCount();
 
@@ -441,6 +458,47 @@ export function LabHud({
         </div>
       )}
 
+      {/* Pending Warmindo Betuah Kitchen-to-Table Delivery Countdown HUD */}
+      {pendingBetuahOrders.length > 0 &&
+        (interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
+        !betuahOrderSlipModalOpen &&
+        !betuahCashierModalOpen &&
+        !betuahFridgeModalOpen && (
+          <div
+            data-testid="betuah-pending-order-hud"
+            className="fixed left-2.5 sm:left-4 z-20 max-w-[min(340px,calc(100vw-1.25rem))] space-y-1.5 pointer-events-none app-ui"
+            style={{ top: 'max(3.9rem, calc(env(safe-area-inset-top) + 3.4rem))' }}
+          >
+            {pendingBetuahOrders.map((order) => {
+              const remainSec = Math.max(0, Math.ceil((order.deliverAt - orderNowMs) / 1000));
+              const tableSpec = getBetuahTableByNumber(order.tableNumber);
+              const totalCount = order.items.reduce((acc, it) => acc + it.qty, 0);
+              return (
+                <div
+                  key={order.id}
+                  data-testid={`pending-order-item-${order.id}`}
+                  className="rounded-[3px] bg-[#FFFDF5]/95 border-2 border-[#B45309] text-[#0F172A] px-3 py-2 shadow-[var(--shadow-md)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#991B1B]">
+                      <Clock className="w-3.5 h-3.5 text-[#D97706] shrink-0" aria-hidden="true" />
+                      <span>
+                        Dimasak · {tableSpec?.label ?? `Meja ${order.tableNumber}`} (L{order.floor})
+                      </span>
+                    </span>
+                    <span className="app-mono text-[11px] font-bold px-1.5 py-0.5 rounded-[2px] bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] shrink-0">
+                      {remainSec} dtk
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[#334155] mt-0.5 truncate">
+                    Atas nama <strong>{order.customerName}</strong> · {totalCount} menu diantar ke meja
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
       {/* 1. First-Person Roaming & Betuah Seat Telemetry HUD */}
       {(interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
         !locatorOpen &&
@@ -448,6 +506,7 @@ export function LabHud({
         !acModalOpen &&
         !betuahCashierModalOpen &&
         !betuahFridgeModalOpen &&
+        !betuahOrderSlipModalOpen &&
         !betuahTvModalOpen &&
         lecturerModal === null && (
         <div
@@ -1636,6 +1695,7 @@ export function LabHud({
         !acModalOpen &&
         !betuahCashierModalOpen &&
         !betuahFridgeModalOpen &&
+        !betuahOrderSlipModalOpen &&
         !betuahTvModalOpen &&
         lecturerModal === null && (() => {
           const foodSpec = getBetuahMenuItem(heldBetuahFood);
@@ -1720,6 +1780,91 @@ export function LabHud({
                 >
                   <span>Lempar</span>
                   <Kbd className="hidden sm:inline-flex">Q</Kbd>
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* 9. Held Warmindo Betuah Lined-Table Order Slip HUD */}
+      {heldBetuahOrderSlip &&
+        !heldBetuahFood &&
+        !heldUsbPcId &&
+        !heldCabinetItem &&
+        !heldAcRemote &&
+        (interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
+        !locatorOpen &&
+        !projectorModalOpen &&
+        !acModalOpen &&
+        !betuahCashierModalOpen &&
+        !betuahFridgeModalOpen &&
+        !betuahOrderSlipModalOpen &&
+        !betuahTvModalOpen &&
+        lecturerModal === null && (() => {
+          const tableSpec = getBetuahTableByNumber(heldBetuahOrderSlip.tableNumber);
+          const itemQty = Object.values(heldBetuahOrderSlip.items).reduce(
+            (sum, q) => sum + (q ?? 0),
+            0
+          );
+          return (
+            <div
+              className="fixed z-20 right-2.5 sm:right-4 w-[min(315px,calc(100vw-1.25rem))] rounded-[3px] bg-[#FFFDF5]/95 border-2 border-[#B45309] shadow-[var(--shadow-lg)] overflow-hidden app-ui modal-panel-enter"
+              style={{
+                bottom: showTouchControls
+                  ? 'max(9.5rem, calc(env(safe-area-inset-bottom) + 9rem))'
+                  : 'max(4.75rem, calc(env(safe-area-inset-bottom) + 4.5rem))',
+              }}
+              data-testid="held-order-slip-hud"
+            >
+              <div className="bg-[#B45309] px-3 py-1.5 text-white flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 min-w-0">
+                  <ClipboardList className="w-3.5 h-3.5 text-[#FEF08A] shrink-0" aria-hidden="true" />
+                  <span className="app-mono text-[11.5px] font-bold truncate">
+                    {heldBetuahOrderSlip.filled
+                      ? `Nota ${tableSpec?.label ?? `Meja ${heldBetuahOrderSlip.tableNumber}`} (${itemQty} item)`
+                      : 'Kertas Pesanan Kosong'}
+                  </span>
+                </div>
+                <span className="app-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] bg-white/15 text-[#FEF08A] shrink-0">
+                  {heldBetuahOrderSlip.filled ? 'SIAP KASIR' : 'BELUM DIISI'}
+                </span>
+              </div>
+              <div className="px-2.5 pt-2 text-[11px] text-[#78350F] leading-snug">
+                {heldBetuahOrderSlip.filled ? (
+                  <>
+                    Atas nama <strong>{heldBetuahOrderSlip.customerName || 'Pelanggan'}</strong>. Klik / tekan{' '}
+                    <Kbd>E</Kbd> di Meja Kasir untuk menyerahkan nota.
+                  </>
+                ) : (
+                  'Tekan F untuk menulis nama, no. meja & menu di kertas pesanan.'
+                )}
+              </div>
+              <div className="p-2.5 flex items-center gap-1.5">
+                <Button
+                  variant="primary"
+                  size="xs"
+                  data-testid="held-order-slip-edit-btn"
+                  className="flex-1 min-h-[34px] sm:min-h-0 bg-[#991B1B] hover:bg-[#7F1D1D] border-[#991B1B]"
+                  onClick={() => {
+                    soundEngine.playKeyPress();
+                    setBetuahOrderSlipModalOpen(true);
+                  }}
+                >
+                  <span>{heldBetuahOrderSlip.filled ? 'Edit Nota' : 'Tulis Menu'}</span>
+                  <Kbd className="hidden sm:inline-flex bg-white/15 border-white/40 text-white">F</Kbd>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  data-testid="held-order-slip-discard-btn"
+                  className="min-h-[34px] sm:min-h-0"
+                  onClick={() => {
+                    soundEngine.playKeyPress();
+                    discardBetuahOrderSlip();
+                  }}
+                >
+                  <span>Taruh</span>
+                  <Kbd className="hidden sm:inline-flex">G</Kbd>
                 </Button>
               </div>
             </div>

@@ -7,7 +7,11 @@ import type {
 } from '../lab3d/WhiteboardCanvas';
 import type { PartitionChallengeQuestion } from '../engine/partitionChallenge';
 import type { WorkstationId } from './workstationRegistry';
-import type { WorldLocation } from '../lab3d/betuahLayout';
+import {
+  BETUAH_NUMBERED_TABLES,
+  getBetuahTableByNumber,
+  type WorldLocation,
+} from '../lab3d/betuahLayout';
 import {
   BETUAH_TV_CHANNELS,
   sanitizeDirectVideoUrl,
@@ -146,6 +150,30 @@ export interface PlacedBetuahFoodItem {
   bitesLeft: number;
 }
 
+export interface BetuahOrderSlipDraft {
+  customerName: string;
+  tableNumber: number;
+  items: Partial<Record<BetuahFoodItemId, number>>;
+  note: string;
+  filled: boolean;
+}
+
+export interface PendingBetuahTableOrder {
+  id: string;
+  customerName: string;
+  tableNumber: number;
+  floor: 1 | 2;
+  items: Array<{ item: BetuahFoodItemId; qty: number }>;
+  note: string;
+  orderedAt: number;
+  deliverAt: number;
+}
+
+export function computeBetuahOrderPrepMs(totalQty: number): number {
+  const safeQty = Math.max(1, Math.floor(totalQty));
+  return Math.min(24000, Math.max(12000, 10000 + safeQty * 3000));
+}
+
 export interface LabAnnouncement {
   id: string;
   text: string;
@@ -234,6 +262,7 @@ export type InteractablePart =
   | 'BETUAH_FAN'
   | 'BETUAH_CHAIR'
   | 'BETUAH_CASHIER'
+  | 'BETUAH_ORDER_PAD'
   | 'BETUAH_FRIDGE'
   | 'BETUAH_TABLE'
   | 'BETUAH_PLACED_FOOD';
@@ -326,6 +355,9 @@ export interface LabStoreState extends LabSettings {
   betuahSeatPose: BetuahSeatPose | null;
   betuahCashierModalOpen: boolean;
   betuahFridgeModalOpen: boolean;
+  betuahOrderSlipModalOpen: boolean;
+  heldBetuahOrderSlip: BetuahOrderSlipDraft | null;
+  pendingBetuahOrders: PendingBetuahTableOrder[];
   heldBetuahFood: BetuahFoodItemId | null;
   betuahFoodBitesLeft: number;
   placedBetuahFoods: PlacedBetuahFoodItem[];
@@ -457,6 +489,18 @@ export interface LabStoreActions {
   leaveBetuahSeat: () => void;
   setBetuahCashierModalOpen: (open: boolean) => void;
   setBetuahFridgeModalOpen: (open: boolean) => void;
+  setBetuahOrderSlipModalOpen: (open: boolean) => void;
+  pickupBetuahOrderSlip: (
+    defaultName?: string,
+    defaultTableNumber?: number,
+    openModal?: boolean
+  ) => void;
+  saveBetuahOrderSlipDraft: (draft: Omit<BetuahOrderSlipDraft, 'filled'>) => void;
+  discardBetuahOrderSlip: () => void;
+  submitBetuahOrderSlipToCashier: (
+    draftOverride?: Omit<BetuahOrderSlipDraft, 'filled'>
+  ) => PendingBetuahTableOrder | null;
+  deliverDueBetuahOrders: (nowMs?: number) => PendingBetuahTableOrder[];
   orderBetuahFood: (item: BetuahFoodItemId) => void;
   takeFridgeDrink: (item: BetuahFoodItemId) => void;
   consumeBetuahFoodBite: () => void;
@@ -560,6 +604,9 @@ export const useLabStore = create<LabStore>()(
       betuahSeatPose: null,
       betuahCashierModalOpen: false,
       betuahFridgeModalOpen: false,
+      betuahOrderSlipModalOpen: false,
+      heldBetuahOrderSlip: null,
+      pendingBetuahOrders: [],
       heldBetuahFood: null,
       betuahFoodBitesLeft: 0,
       placedBetuahFoods: [],
@@ -590,6 +637,7 @@ export const useLabStore = create<LabStore>()(
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
+          betuahOrderSlipModalOpen: false,
           betuahTvModalOpen: false,
           lecturerModal: null,
         }),
@@ -605,6 +653,7 @@ export const useLabStore = create<LabStore>()(
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
+          betuahOrderSlipModalOpen: false,
           betuahTvModalOpen: false,
           lecturerModal: null,
           chatOpen: false,
@@ -782,6 +831,9 @@ export const useLabStore = create<LabStore>()(
           return {
             heldUsbPcId: null,
             heldAcRemote: false,
+            heldBetuahFood: null,
+            betuahFoodBitesLeft: 0,
+            heldBetuahOrderSlip: null,
             heldCabinetItem: item,
             cabinetItemsTaken: nextTaken,
           };
@@ -813,6 +865,7 @@ export const useLabStore = create<LabStore>()(
             heldAcRemote: true,
             heldBetuahFood: null,
             betuahFoodBitesLeft: 0,
+            heldBetuahOrderSlip: null,
           };
         }),
 
@@ -1177,6 +1230,206 @@ export const useLabStore = create<LabStore>()(
 
       setBetuahFridgeModalOpen: (open) => set({ betuahFridgeModalOpen: open }),
 
+      setBetuahOrderSlipModalOpen: (open) => set({ betuahOrderSlipModalOpen: open }),
+
+      pickupBetuahOrderSlip: (defaultName = '', defaultTableNumber = 1, openModal = true) =>
+        set((s) => {
+          const nextTaken = s.heldCabinetItem
+            ? { ...s.cabinetItemsTaken, [s.heldCabinetItem]: false }
+            : s.cabinetItemsTaken;
+          const validTable = getBetuahTableByNumber(defaultTableNumber)
+            ? defaultTableNumber
+            : BETUAH_NUMBERED_TABLES[0].number;
+          const nextSlip: BetuahOrderSlipDraft = s.heldBetuahOrderSlip
+            ? {
+                ...s.heldBetuahOrderSlip,
+                customerName: s.heldBetuahOrderSlip.customerName || defaultName.trim(),
+              }
+            : {
+                customerName: defaultName.trim(),
+                tableNumber: validTable,
+                items: {},
+                note: '',
+                filled: false,
+              };
+          const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
+          return {
+            betuahCashierModalOpen: false,
+            betuahFridgeModalOpen: false,
+            betuahOrderSlipModalOpen: openModal,
+            heldBetuahOrderSlip: nextSlip,
+            heldBetuahFood: null,
+            betuahFoodBitesLeft: 0,
+            heldUsbPcId: null,
+            heldCabinetItem: null,
+            heldAcRemote: false,
+            cabinetItemsTaken: nextTaken,
+            betuahFoodToast: {
+              text: 'Kertas nota pesanan diambil! Isi nama, no. meja & menu lalu serahkan ke Kasir.',
+              seq,
+            },
+          };
+        }),
+
+      saveBetuahOrderSlipDraft: (draft) =>
+        set((s) => {
+          const sanitizedItems: Partial<Record<BetuahFoodItemId, number>> = {};
+          let totalQty = 0;
+          for (const [key, rawQty] of Object.entries(draft.items)) {
+            const qty = Math.max(0, Math.min(6, Math.floor(Number(rawQty) || 0)));
+            if (qty > 0 && getBetuahMenuItem(key as BetuahFoodItemId)) {
+              sanitizedItems[key as BetuahFoodItemId] = qty;
+              totalQty += qty;
+            }
+          }
+          const table =
+            getBetuahTableByNumber(draft.tableNumber) ?? BETUAH_NUMBERED_TABLES[0];
+          const customerName = draft.customerName.trim().slice(0, 32);
+          const note = draft.note.trim().slice(0, 60);
+          const filled = totalQty > 0;
+          const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
+          return {
+            betuahOrderSlipModalOpen: false,
+            heldBetuahOrderSlip: {
+              customerName,
+              tableNumber: table.number,
+              items: sanitizedItems,
+              note,
+              filled,
+            },
+            betuahFoodToast: {
+              text: filled
+                ? `Catatan pesanan (${totalQty} item) untuk ${table.label} ditulis! Serahkan kertas ke Kasir.`
+                : 'Kertas pesanan disimpan di tangan. Tekan F untuk menulis menu.',
+              seq,
+            },
+          };
+        }),
+
+      discardBetuahOrderSlip: () =>
+        set((s) => ({
+          heldBetuahOrderSlip: null,
+          betuahOrderSlipModalOpen: false,
+          betuahFoodToast: s.heldBetuahOrderSlip
+            ? {
+                text: 'Kertas nota pesanan dikembalikan ke meja kasir.',
+                seq: (s.betuahFoodToast?.seq ?? 0) + 1,
+              }
+            : s.betuahFoodToast,
+        })),
+
+      submitBetuahOrderSlipToCashier: (draftOverride) => {
+        const s = get();
+        const source = draftOverride ?? s.heldBetuahOrderSlip;
+        if (!source) return null;
+
+        const normalizedItems: Array<{ item: BetuahFoodItemId; qty: number }> = [];
+        let totalQty = 0;
+        for (const [key, rawQty] of Object.entries(source.items)) {
+          const qty = Math.max(0, Math.min(6, Math.floor(Number(rawQty) || 0)));
+          if (qty > 0 && getBetuahMenuItem(key as BetuahFoodItemId)) {
+            normalizedItems.push({ item: key as BetuahFoodItemId, qty });
+            totalQty += qty;
+          }
+        }
+        if (totalQty <= 0) {
+          set({
+            betuahOrderSlipModalOpen: true,
+            betuahFoodToast: {
+              text: 'Isi minimal 1 menu di kertas pesanan sebelum menyerahkan ke kasir.',
+              seq: (s.betuahFoodToast?.seq ?? 0) + 1,
+            },
+          });
+          return null;
+        }
+
+        const table =
+          getBetuahTableByNumber(source.tableNumber) ?? BETUAH_NUMBERED_TABLES[0];
+        const customerName = source.customerName.trim().slice(0, 32) || 'Pelanggan';
+        const note = source.note.trim().slice(0, 60);
+        const now = Date.now();
+        const prepMs = computeBetuahOrderPrepMs(totalQty);
+        const order: PendingBetuahTableOrder = {
+          id: `order-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          customerName,
+          tableNumber: table.number,
+          floor: table.floor,
+          items: normalizedItems,
+          note,
+          orderedAt: now,
+          deliverAt: now + prepMs,
+        };
+        const prepSec = Math.round(prepMs / 1000);
+        set((curr) => ({
+          heldBetuahOrderSlip: null,
+          betuahOrderSlipModalOpen: false,
+          betuahCashierModalOpen: false,
+          pendingBetuahOrders: [...curr.pendingBetuahOrders, order].slice(-8),
+          betuahFoodToast: {
+            text: `Nota diterima kasir! Pesanan atas nama ${customerName} (${table.label} L${table.floor}) dimasak, tiba ~${prepSec} detik.`,
+            seq: (curr.betuahFoodToast?.seq ?? 0) + 1,
+          },
+        }));
+        return order;
+      },
+
+      deliverDueBetuahOrders: (nowMs = Date.now()) => {
+        const s = get();
+        if (s.pendingBetuahOrders.length === 0) return [];
+        const due = s.pendingBetuahOrders.filter((o) => nowMs >= o.deliverAt);
+        if (due.length === 0) return [];
+        const remaining = s.pendingBetuahOrders.filter((o) => nowMs < o.deliverAt);
+        const spawned: PlacedBetuahFoodItem[] = [];
+
+        for (const order of due) {
+          const table =
+            getBetuahTableByNumber(order.tableNumber) ?? BETUAH_NUMBERED_TABLES[0];
+          const flatItems: BetuahFoodItemId[] = [];
+          for (const line of order.items) {
+            for (let i = 0; i < line.qty; i++) {
+              if (flatItems.length < 12) flatItems.push(line.item);
+            }
+          }
+          const count = flatItems.length;
+          const cols = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(count))));
+          const rows = Math.max(1, Math.ceil(count / cols));
+          const maxOffsetX = Math.max(0.14, table.width * 0.3);
+          const maxOffsetZ = Math.max(0.14, table.depth * 0.3);
+          const stepX = cols > 1 ? Math.min(0.24, (maxOffsetX * 2) / (cols - 1)) : 0;
+          const stepZ = rows > 1 ? Math.min(0.24, (maxOffsetZ * 2) / (rows - 1)) : 0;
+
+          flatItems.forEach((itemId, idx) => {
+            const col = idx % cols;
+            const row = Math.floor(idx / cols);
+            const ox = cols > 1 ? (col - (cols - 1) / 2) * stepX : 0;
+            const oz = rows > 1 ? (row - (rows - 1) / 2) * stepZ : 0;
+            const spec = getBetuahMenuItem(itemId);
+            spawned.push({
+              id: `dlv-${order.id}-${idx}`,
+              item: itemId,
+              x: Number((table.x + ox).toFixed(3)),
+              y: Number(table.y.toFixed(3)),
+              z: Number((table.z + oz).toFixed(3)),
+              yaw: Number(((idx * 0.45) % (Math.PI * 2)).toFixed(3)),
+              bitesLeft: spec?.bites ?? 4,
+            });
+          });
+        }
+
+        const latest = due[due.length - 1];
+        const latestTable =
+          getBetuahTableByNumber(latest.tableNumber) ?? BETUAH_NUMBERED_TABLES[0];
+        set((curr) => ({
+          pendingBetuahOrders: remaining,
+          placedBetuahFoods: [...curr.placedBetuahFoods, ...spawned].slice(-24),
+          betuahFoodToast: {
+            text: `Pesanan atas nama ${latest.customerName} sudah tiba di ${latestTable.label} (L${latestTable.floor})! Selamat makan.`,
+            seq: (curr.betuahFoodToast?.seq ?? 0) + 1,
+          },
+        }));
+        return due;
+      },
+
       orderBetuahFood: (item) =>
         set((s) => {
           const spec = getBetuahMenuItem(item);
@@ -1187,6 +1440,8 @@ export const useLabStore = create<LabStore>()(
           return {
             betuahCashierModalOpen: false,
             betuahFridgeModalOpen: false,
+            betuahOrderSlipModalOpen: false,
+            heldBetuahOrderSlip: null,
             heldBetuahFood: item,
             betuahFoodBitesLeft: spec?.bites ?? 4,
             betuahFoodToast: {
@@ -1210,6 +1465,8 @@ export const useLabStore = create<LabStore>()(
           return {
             betuahFridgeModalOpen: false,
             betuahCashierModalOpen: false,
+            betuahOrderSlipModalOpen: false,
+            heldBetuahOrderSlip: null,
             heldBetuahFood: item,
             betuahFoodBitesLeft: spec?.bites ?? 4,
             betuahFoodToast: {
@@ -1304,7 +1561,7 @@ export const useLabStore = create<LabStore>()(
           return {
             heldBetuahFood: null,
             betuahFoodBitesLeft: 0,
-            placedBetuahFoods: [...s.placedBetuahFoods, entry].slice(-16),
+            placedBetuahFoods: [...s.placedBetuahFoods, entry].slice(-24),
             betuahFoodToast: {
               text: `${spec?.shortLabel ?? 'Pesanan'} ditaruh di meja. Klik lagi untuk makan/minum di tempat!`,
               seq,
@@ -1314,7 +1571,7 @@ export const useLabStore = create<LabStore>()(
 
       addPlacedBetuahFood: (entry) =>
         set((s) => ({
-          placedBetuahFoods: [...s.placedBetuahFoods, entry].slice(-16),
+          placedBetuahFoods: [...s.placedBetuahFoods, entry].slice(-24),
         })),
 
       pickupUsb: (pcId) =>
@@ -1328,6 +1585,7 @@ export const useLabStore = create<LabStore>()(
             heldAcRemote: false,
             heldBetuahFood: null,
             betuahFoodBitesLeft: 0,
+            heldBetuahOrderSlip: null,
             cabinetItemsTaken: nextTaken,
           };
         }),
@@ -1419,6 +1677,9 @@ export const useLabStore = create<LabStore>()(
           betuahSeatPose: null,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
+          betuahOrderSlipModalOpen: false,
+          heldBetuahOrderSlip: null,
+          pendingBetuahOrders: [],
           heldBetuahFood: null,
           betuahFoodBitesLeft: 0,
           placedBetuahFoods: [],

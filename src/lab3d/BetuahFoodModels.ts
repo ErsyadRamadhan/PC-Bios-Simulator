@@ -7,6 +7,142 @@ export interface HeldBetuahFoodHandle {
   dispose: () => void;
 }
 
+export interface HeldBetuahOrderSlipHandle {
+  group: THREE.Group;
+  setState: (visible: boolean, filled: boolean) => void;
+  dispose: () => void;
+}
+
+export function createBetuahOrderSlipTexture(filled: boolean): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 360;
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = canvas.getContext('2d');
+  } catch {
+    ctx = null;
+  }
+  if (!ctx) return null;
+
+  // Warm lined notebook/nota paper base
+  ctx.fillStyle = '#FFFDF4';
+  ctx.fillRect(0, 0, 256, 360);
+
+  // Subtle top red header bar ("WARMINDO BETUAH")
+  ctx.fillStyle = '#991B1B';
+  ctx.fillRect(0, 0, 256, 38);
+  ctx.fillStyle = '#FDE68A';
+  ctx.font = 'bold 14px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('NOTA PESANAN BETUAH', 128, 24);
+
+  // Nama & No. Meja blank lines
+  ctx.strokeStyle = '#64748B';
+  ctx.lineWidth = 1.2;
+  ctx.fillStyle = '#1E293B';
+  ctx.font = 'bold 11px "Segoe UI", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Nama:', 14, 58);
+  ctx.beginPath();
+  ctx.moveTo(56, 60);
+  ctx.lineTo(156, 60);
+  ctx.stroke();
+
+  ctx.fillText('Meja:', 164, 58);
+  ctx.beginPath();
+  ctx.moveTo(200, 60);
+  ctx.lineTo(242, 60);
+  ctx.stroke();
+
+  // Outer ruled table frame
+  const tableTop = 74;
+  const tableLeft = 14;
+  const tableW = 228;
+  const rowH = 26;
+  const rows = 9;
+  const tableH = rowH * rows;
+
+  ctx.fillStyle = '#FEF3C7';
+  ctx.fillRect(tableLeft, tableTop, tableW, rowH);
+
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(tableLeft, tableTop, tableW, tableH);
+
+  // Vertical column dividers (No | Menu | Qty)
+  const col1 = tableLeft + 26;
+  const col2 = tableLeft + 182;
+  ctx.beginPath();
+  ctx.moveTo(col1, tableTop);
+  ctx.lineTo(col1, tableTop + tableH);
+  ctx.moveTo(col2, tableTop);
+  ctx.lineTo(col2, tableTop + tableH);
+  ctx.stroke();
+
+  // Horizontal ruled table rows
+  for (let r = 1; r < rows; r++) {
+    const y = tableTop + r * rowH;
+    ctx.strokeStyle = r === 1 ? '#334155' : '#94A3B8';
+    ctx.lineWidth = r === 1 ? 1.4 : 1;
+    ctx.beginPath();
+    ctx.moveTo(tableLeft, y);
+    ctx.lineTo(tableLeft + tableW, y);
+    ctx.stroke();
+  }
+
+  // Table headers
+  ctx.fillStyle = '#7F1D1D';
+  ctx.font = 'bold 10px "Segoe UI", sans-serif';
+  ctx.fillText('No', tableLeft + 6, tableTop + 17);
+  ctx.fillText('Menu Pesanan', col1 + 8, tableTop + 17);
+  ctx.fillText('Qty', col2 + 12, tableTop + 17);
+
+  // Row numbers
+  ctx.fillStyle = '#64748B';
+  ctx.font = '10px "Segoe UI", sans-serif';
+  for (let r = 1; r < rows; r++) {
+    ctx.fillText(String(r), tableLeft + 9, tableTop + r * rowH + 17);
+  }
+
+  if (filled) {
+    // Blue ballpoint handwritten entries when slip is filled
+    ctx.fillStyle = '#1D4ED8';
+    ctx.font = 'italic bold 11px "Segoe UI", sans-serif';
+    ctx.fillText('Pelanggan', 59, 57);
+    ctx.fillText('#04', 206, 57);
+    const sampleRows = [
+      ['Indomie Goreng', '1x'],
+      ['Es Teh Manis', '1x'],
+      ['Pedas / Telur', 'OK'],
+    ];
+    sampleRows.forEach(([label, qty], idx) => {
+      const y = tableTop + (idx + 1) * rowH + 17;
+      ctx.fillText(label, col1 + 7, y);
+      ctx.fillText(qty, col2 + 12, y);
+    });
+    // Blue checkmark stamp at bottom right
+    ctx.strokeStyle = '#1D4ED8';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(192, 330);
+    ctx.lineTo(204, 342);
+    ctx.lineTo(232, 316);
+    ctx.stroke();
+  }
+
+  // Footer note line
+  ctx.fillStyle = '#475569';
+  ctx.font = '10px "Segoe UI", sans-serif';
+  ctx.fillText('Serahkan ke Kasir · Diantar < 30 dtk', 14, 336);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function disposeObjectTree(root: THREE.Object3D): void {
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
@@ -512,6 +648,99 @@ export function createHeldBetuahFood(): HeldBetuahFoodHandle {
       for (const mesh of Object.values(variants)) {
         disposeObjectTree(mesh);
       }
+    },
+  };
+}
+
+/**
+ * First-person handheld ruled-table order slip + mini wooden backing board + blue ballpoint pen.
+ */
+export function createHeldBetuahOrderSlip(): HeldBetuahOrderSlipHandle {
+  const group = new THREE.Group();
+  group.name = 'HeldBetuahOrderSlipGroup';
+  group.visible = false;
+
+  const boardMat = new THREE.MeshStandardMaterial({
+    color: 0x8b5a2b,
+    roughness: 0.72,
+    metalness: 0.06,
+  });
+  const clipMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.28,
+    metalness: 0.82,
+  });
+  const blankTex = createBetuahOrderSlipTexture(false);
+  const filledTex = createBetuahOrderSlipTexture(true);
+
+  const paperMat = new THREE.MeshStandardMaterial({
+    color: 0xfffdf4,
+    map: blankTex ?? undefined,
+    roughness: 0.85,
+    metalness: 0.02,
+  });
+  const penBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x1d4ed8,
+    roughness: 0.35,
+    metalness: 0.12,
+  });
+  const penTipMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.25,
+    metalness: 0.85,
+  });
+
+  // Compact warmindo clipboard backing
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.148, 0.008, 0.205), boardMat);
+  group.add(board);
+
+  // Metal top clip
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.012, 0.02), clipMat);
+  clip.position.set(0, 0.008, -0.088);
+  group.add(clip);
+
+  // Lined-table paper sheet resting flat on top of clipboard
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.132, 0.184), paperMat);
+  paper.rotation.x = -Math.PI / 2;
+  paper.position.set(0, 0.0052, 0.004);
+  group.add(paper);
+
+  // Blue ballpoint pen resting along the right edge
+  const penGroup = new THREE.Group();
+  penGroup.position.set(0.062, 0.012, 0.01);
+  penGroup.rotation.y = -0.14;
+  const penBarrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0045, 0.0045, 0.138, 10),
+    penBodyMat
+  );
+  penBarrel.rotation.x = Math.PI / 2;
+  penGroup.add(penBarrel);
+  const penTip = new THREE.Mesh(
+    new THREE.ConeGeometry(0.0044, 0.018, 10),
+    penTipMat
+  );
+  penTip.rotation.x = -Math.PI / 2;
+  penTip.position.z = -0.078;
+  penGroup.add(penTip);
+  group.add(penGroup);
+
+  let lastFilled = false;
+  const setState = (visible: boolean, filled: boolean) => {
+    group.visible = visible;
+    if (filled !== lastFilled) {
+      lastFilled = filled;
+      paperMat.map = (filled ? filledTex : blankTex) ?? null;
+      paperMat.needsUpdate = true;
+    }
+  };
+
+  return {
+    group,
+    setState,
+    dispose: () => {
+      disposeObjectTree(group);
+      blankTex?.dispose();
+      filledTex?.dispose();
     },
   };
 }

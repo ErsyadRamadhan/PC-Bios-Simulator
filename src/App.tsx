@@ -4,6 +4,7 @@ import { soundEngine } from './audio/soundEngine';
 import { AcControlModal } from './components/lab/AcControlModal';
 import { BetuahCashierModal } from './components/lab/BetuahCashierModal';
 import { BetuahFridgeModal } from './components/lab/BetuahFridgeModal';
+import { BetuahOrderSlipModal } from './components/lab/BetuahOrderSlipModal';
 import { BetuahTvControlModal } from './components/lab/BetuahTvControlModal';
 import { BetuahTvScreenSurface } from './components/lab/BetuahTvScreenSurface';
 import { ClubDjModal } from './components/lab/ClubDjModal';
@@ -68,7 +69,9 @@ export function App() {
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
   const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
+  const betuahOrderSlipModalOpen = useLabStore((s) => s.betuahOrderSlipModalOpen);
   const betuahTvModalOpen = useLabStore((s) => s.betuahTvModalOpen);
+  const pendingBetuahOrdersCount = useLabStore((s) => s.pendingBetuahOrders.length);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const acPoweredOn = useLabStore((s) => s.acPoweredOn);
@@ -93,6 +96,7 @@ export function App() {
   const setBetuahDjModalOpen = useLabStore((s) => s.setBetuahDjModalOpen);
   const setBetuahCashierModalOpen = useLabStore((s) => s.setBetuahCashierModalOpen);
   const setBetuahFridgeModalOpen = useLabStore((s) => s.setBetuahFridgeModalOpen);
+  const setBetuahOrderSlipModalOpen = useLabStore((s) => s.setBetuahOrderSlipModalOpen);
   const setBetuahTvModalOpen = useLabStore((s) => s.setBetuahTvModalOpen);
   const setLecturerModal = useLabStore((s) => s.setLecturerModal);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
@@ -183,6 +187,20 @@ export function App() {
     }, 10000);
     return () => window.clearTimeout(id);
   }, [activeAnnouncement, setActiveAnnouncement]);
+
+  // Deliver Warmindo Betuah kitchen orders to their numbered tables when countdown finishes (< 30s)
+  useEffect(() => {
+    if (pendingBetuahOrdersCount <= 0) return;
+    const tick = () => {
+      const delivered = useLabStore.getState().deliverDueBetuahOrders(Date.now());
+      if (delivered.length > 0) {
+        soundEngine.playCashierOrder();
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [pendingBetuahOrdersCount]);
 
   // Global real-time multiplayer handlers and tab close cleanup
   useEffect(() => {
@@ -378,6 +396,7 @@ export function App() {
         !betuahDjModalOpen &&
         !betuahCashierModalOpen &&
         !betuahFridgeModalOpen &&
+        !betuahOrderSlipModalOpen &&
         !betuahTvModalOpen &&
         lecturerModal === null &&
         (interactionMode === 'ROAMING' ||
@@ -445,6 +464,12 @@ export function App() {
       if (betuahFridgeModalOpen) {
         e.preventDefault();
         setBetuahFridgeModalOpen(false);
+        return;
+      }
+
+      if (betuahOrderSlipModalOpen) {
+        e.preventDefault();
+        setBetuahOrderSlipModalOpen(false);
         return;
       }
 
@@ -538,12 +563,14 @@ export function App() {
     betuahDjModalOpen,
     betuahCashierModalOpen,
     betuahFridgeModalOpen,
+    betuahOrderSlipModalOpen,
     betuahTvModalOpen,
     lecturerModal,
     setAcModalOpen,
     setBetuahDjModalOpen,
     setBetuahCashierModalOpen,
     setBetuahFridgeModalOpen,
+    setBetuahOrderSlipModalOpen,
     setBetuahTvModalOpen,
     setChatOpen,
     setHardwareModalOpen,
@@ -603,6 +630,7 @@ export function App() {
       <ClubDjModal />
       <BetuahCashierModal />
       <BetuahFridgeModal />
+      <BetuahOrderSlipModal />
       <BetuahTvControlModal />
       <LecturerSeatBar />
       <AttendanceBookModal />

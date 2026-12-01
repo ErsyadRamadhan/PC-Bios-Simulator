@@ -1,5 +1,6 @@
-import { CupSoda, ShoppingBag, Soup, Utensils, X } from 'lucide-react';
+import { ClipboardList, CupSoda, ShoppingBag, Soup, Utensils, X } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
+import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
   BETUAH_CASHIER_ITEMS,
   getBetuahMenuItem,
@@ -17,6 +18,8 @@ export function BetuahCashierModal() {
   const heldFood = useLabStore((s) => s.heldBetuahFood);
   const setBetuahCashierModalOpen = useLabStore((s) => s.setBetuahCashierModalOpen);
   const orderBetuahFood = useLabStore((s) => s.orderBetuahFood);
+  const pickupBetuahOrderSlip = useLabStore((s) => s.pickupBetuahOrderSlip);
+  const mpUsername = useMultiplayerStore((s) => s.username);
 
   if (!open) return null;
 
@@ -25,6 +28,11 @@ export function BetuahCashierModal() {
   const handleOrder = (itemId: BetuahFoodItemId) => {
     soundEngine.playCashierOrder();
     orderBetuahFood(itemId);
+  };
+
+  const handleTakeOrderSlip = () => {
+    soundEngine.playKeyPress();
+    pickupBetuahOrderSlip(mpUsername || '', 1, true);
   };
 
   return (
@@ -68,6 +76,31 @@ export function BetuahCashierModal() {
         </div>
 
         <div className="p-4 space-y-3 overflow-y-auto app-scroll flex-1 min-h-0">
+          <div className="rounded-[3px] bg-[#FFFDF5] border border-[#D97706] p-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+              <div className="size-9 rounded-[3px] bg-[#FEF3C7] border border-[#F59E0B] text-[#991B1B] flex items-center justify-center shrink-0">
+                <ClipboardList className="w-4.5 h-4.5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-bold text-[#7F1D1D]">
+                  Kertas Nota Pesanan Bergaris (Antar ke Meja &lt; 30 dtk)
+                </div>
+                <p className="text-[11px] text-[#78350F] leading-snug">
+                  Ambil kertas kosong bergaris tabel, tulis nama, no. meja &amp; menu lalu serahkan ke kasir.
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleTakeOrderSlip}
+              data-testid="cashier-take-order-slip-btn"
+              className="shrink-0 bg-[#B45309] hover:bg-[#92400E] border-[#B45309]"
+            >
+              Ambil Kertas Nota
+            </Button>
+          </div>
+
           {heldSpec && (
             <div className="rounded-[3px] bg-[#FFFBEB] border border-[#FCD34D] px-3 py-2 text-[11.5px] text-[#92400E] flex items-center justify-between gap-2">
               <span>

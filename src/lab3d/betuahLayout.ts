@@ -232,6 +232,89 @@ export const BETUAH_L2_RIGHT_TABLES: readonly RectFurnitureSpec[] = [
   { id: 'l2-tbl-right-dishwash', x: 44.62, z: -9.58, width: 0.88, depth: 1.04 },
 ];
 
+export interface BetuahNumberedTable {
+  number: number;
+  label: string;
+  floor: 1 | 2;
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  width: number;
+  depth: number;
+}
+
+const BETUAH_TABLE_TOP_OFFSET_Y = 0.768;
+
+function buildNumberedTables(): readonly BetuahNumberedTable[] {
+  const result: BetuahNumberedTable[] = [];
+  let num = 1;
+  const pushTable = (spec: RectFurnitureSpec, floor: 1 | 2) => {
+    const padded = String(num).padStart(2, '0');
+    result.push({
+      number: num,
+      label: `Meja ${padded}`,
+      floor,
+      id: spec.id,
+      x: spec.x,
+      y: (floor === 2 ? BETUAH_L2_FLOOR_Y : 0) + BETUAH_TABLE_TOP_OFFSET_Y,
+      z: spec.z,
+      width: spec.width,
+      depth: spec.depth,
+    });
+    num += 1;
+  };
+
+  for (const spec of BETUAH_L1_SQUARE_TABLES) {
+    pushTable(spec, 1);
+  }
+  for (const spec of BETUAH_L2_LEFT_TABLES) {
+    pushTable(spec, 2);
+  }
+  for (const spec of BETUAH_L2_CENTER_TABLES) {
+    pushTable(spec, 2);
+  }
+  for (const spec of BETUAH_L2_RIGHT_TABLES) {
+    if (spec.id === 'l2-tbl-right-dishwash') continue;
+    pushTable(spec, 2);
+  }
+  return result;
+}
+
+export const BETUAH_NUMBERED_TABLES: readonly BetuahNumberedTable[] = buildNumberedTables();
+
+export function getBetuahTableByNumber(tableNumber: number): BetuahNumberedTable | null {
+  return BETUAH_NUMBERED_TABLES.find((t) => t.number === tableNumber) ?? null;
+}
+
+export function getBetuahTableById(id: string): BetuahNumberedTable | null {
+  return BETUAH_NUMBERED_TABLES.find((t) => t.id === id) ?? null;
+}
+
+export function findNearestBetuahTable(
+  x: number,
+  z: number,
+  preferredFloor?: 1 | 2
+): BetuahNumberedTable {
+  const candidates =
+    preferredFloor !== undefined
+      ? BETUAH_NUMBERED_TABLES.filter((t) => t.floor === preferredFloor)
+      : BETUAH_NUMBERED_TABLES;
+  const pool = candidates.length > 0 ? candidates : BETUAH_NUMBERED_TABLES;
+  let best = pool[0];
+  let bestDistSq = Number.POSITIVE_INFINITY;
+  for (const table of pool) {
+    const dx = table.x - x;
+    const dz = table.z - z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < bestDistSq) {
+      bestDistSq = d2;
+      best = table;
+    }
+  }
+  return best;
+}
+
 export const BETUAH_L2_CENTER_PILLAR = {
   x: 39.7,
   z: -8.9,

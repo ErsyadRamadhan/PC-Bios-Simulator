@@ -30,7 +30,9 @@ import {
   BETUAH_SPAWN_POSE,
   LAB_RETURN_POSE,
   type WorldLocation,
+  findNearestBetuahTable,
   getBetuahClubAudioLevel,
+  getBetuahTableByNumber,
   isBetuahClubKeyHolder,
   isInsideLabPortalThreshold,
   isNearBetuahEntrance,
@@ -42,7 +44,9 @@ import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
 import {
   createBetuahFoodMesh,
   createHeldBetuahFood,
+  createHeldBetuahOrderSlip,
   type HeldBetuahFoodHandle,
+  type HeldBetuahOrderSlipHandle,
 } from './BetuahFoodModels';
 import { createHeldLabItems, type HeldLabItemsHandle } from './HeldLabItemModels';
 import { MonitorTextureManager } from './MonitorTextureManager';
@@ -141,6 +145,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   BETUAH_TV: 3,
   BETUAH_FAN: 3,
   BETUAH_CASHIER: 2,
+  BETUAH_ORDER_PAD: 1,
   BETUAH_FRIDGE: 2,
   BETUAH_PLACED_FOOD: 1,
   BETUAH_TABLE: 3,
@@ -343,8 +348,21 @@ function buildRoomInteractableHint(
     }
     case 'BETUAH_CHAIR':
       return '[Klik / E] Duduk di Kursi';
-    case 'BETUAH_CASHIER':
-      return '[Klik / E] Pesan Indomie / Nasi Goreng / Es Teh di Kasir';
+    case 'BETUAH_ORDER_PAD':
+      return lab.heldBetuahOrderSlip
+        ? '[Klik / E] Buka & Edit Kertas Pesanan Bergaris'
+        : '[Klik / E] Ambil Kertas Pesanan Bergaris + Pulpen';
+    case 'BETUAH_CASHIER': {
+      const slip = lab.heldBetuahOrderSlip;
+      if (slip?.filled) {
+        const tbl = getBetuahTableByNumber(slip.tableNumber);
+        return `[Klik / E] Serahkan Kertas Pesanan (${tbl?.label ?? `Meja ${slip.tableNumber}`}) ke Kasir`;
+      }
+      if (slip) {
+        return '[Klik / E] Isi Kertas Pesanan Dulu sebelum Diserahkan ke Kasir';
+      }
+      return '[Klik / E] Pesan Cepat di Kasir (atau Ambil Kertas Nota di Meja Kasir)';
+    }
     case 'BETUAH_FRIDGE':
       return '[Klik / E] Ambil Minuman Dingin dari Kulkas';
     case 'BETUAH_PLACED_FOOD': {
@@ -422,6 +440,7 @@ export class LabSceneEngine {
   private heldCabinetHandle: HeldLabItemsHandle | null = null;
   private heldAcRemoteHandle: AcRemoteModelHandle | null = null;
   private heldBetuahFoodHandle: HeldBetuahFoodHandle | null = null;
+  private heldBetuahOrderSlipHandle: HeldBetuahOrderSlipHandle | null = null;
   private foodEatAnimUntilMs = 0;
   private hoveredBetuahTablePoint: { x: number; y: number; z: number } | null = null;
   private hoveredPlacedFoodId: string | null = null;
@@ -823,6 +842,12 @@ export class LabSceneEngine {
       this.heldBetuahFoodHandle.group.visible = false;
       this.camera.add(this.heldBetuahFoodHandle.group);
 
+      this.heldBetuahOrderSlipHandle = createHeldBetuahOrderSlip();
+      this.heldBetuahOrderSlipHandle.group.position.set(0.17, -0.18, -0.34);
+      this.heldBetuahOrderSlipHandle.group.rotation.set(0.78, -0.22, 0.08);
+      this.heldBetuahOrderSlipHandle.group.visible = false;
+      this.camera.add(this.heldBetuahOrderSlipHandle.group);
+
       this.roomHandle.applyQuality(useLabStore.getState().graphicsQuality);
       this.applyCeilingLights(useLabStore.getState().ceilingLightsOn);
     } catch {
@@ -856,6 +881,7 @@ export class LabSceneEngine {
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
+      lab.betuahOrderSlipModalOpen ||
       lab.betuahTvModalOpen ||
       lab.lecturerModal !== null ||
       !lab.hoveredTarget
@@ -2217,6 +2243,7 @@ export class LabSceneEngine {
       betuahDjModalOpen,
       betuahCashierModalOpen,
       betuahFridgeModalOpen,
+      betuahOrderSlipModalOpen,
       betuahTvModalOpen,
       lecturerModal,
     } = useLabStore.getState();
@@ -2230,6 +2257,7 @@ export class LabSceneEngine {
       betuahDjModalOpen ||
       betuahCashierModalOpen ||
       betuahFridgeModalOpen ||
+      betuahOrderSlipModalOpen ||
       betuahTvModalOpen ||
       lecturerModal !== null
     ) {
@@ -2310,6 +2338,7 @@ export class LabSceneEngine {
       !lab.betuahDjModalOpen &&
       !lab.betuahCashierModalOpen &&
       !lab.betuahFridgeModalOpen &&
+      !lab.betuahOrderSlipModalOpen &&
       !lab.betuahTvModalOpen &&
       !lab.chatOpen &&
       lab.lecturerModal === null
@@ -2470,6 +2499,7 @@ export class LabSceneEngine {
       !lab.betuahDjModalOpen &&
       !lab.betuahCashierModalOpen &&
       !lab.betuahFridgeModalOpen &&
+      !lab.betuahOrderSlipModalOpen &&
       !lab.betuahTvModalOpen &&
       lab.lecturerModal === null
     ) {
@@ -2579,6 +2609,7 @@ export class LabSceneEngine {
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
+      lab.betuahOrderSlipModalOpen ||
       lab.betuahTvModalOpen ||
       lab.lecturerModal !== null ||
       !this.webglRenderer
@@ -2608,11 +2639,24 @@ export class LabSceneEngine {
           if (p === 'BETUAH_CHAIR' && h.distance > 3.2) return false;
           if (p === 'BETUAH_TABLE' && (!lab.heldBetuahFood || h.distance > 3.2)) return false;
           if (p === 'BETUAH_CASHIER' && h.distance > 3.8) return false;
+          if (p === 'BETUAH_ORDER_PAD' && h.distance > 3.8) return false;
           if (p === 'BETUAH_FRIDGE' && h.distance > 3.5) return false;
           if (p === 'BETUAH_PLACED_FOOD' && h.distance > 2.8) return false;
           return true;
         });
         if (validHits.length > 0) {
+          const nearestDist = validHits[0].distance;
+          validHits.sort((a, b) => {
+            const aNear = a.distance - nearestDist <= 0.45 ? 0 : 1;
+            const bNear = b.distance - nearestDist <= 0.45 ? 0 : 1;
+            if (aNear !== bNear) return aNear - bNear;
+            if (aNear === 0) {
+              const pA = a.object.userData.part as InteractablePart;
+              const pB = b.object.userData.part as InteractablePart;
+              return (PART_PRIORITY[pA] ?? 99) - (PART_PRIORITY[pB] ?? 99);
+            }
+            return a.distance - b.distance;
+          });
           const firstHit = validHits[0];
           const part = firstHit.object.userData.part as InteractablePart;
           this.hoveredPlacedFoodId =
@@ -2951,7 +2995,32 @@ export class LabSceneEngine {
       lab.sitAtBetuahChair(this.hoveredBetuahSeatPose);
       return;
     }
+    if (part === 'BETUAH_ORDER_PAD') {
+      soundEngine.playKeyPress();
+      this.exitPointerLock();
+      this.clearMovementKeys();
+      const username = useMultiplayerStore.getState().username || '';
+      const nearestTable = findNearestBetuahTable(
+        this.camera.position.x,
+        this.camera.position.z,
+        lab.betuahFloor
+      );
+      lab.pickupBetuahOrderSlip(username, nearestTable.number, true);
+      return;
+    }
     if (part === 'BETUAH_CASHIER') {
+      if (lab.heldBetuahOrderSlip) {
+        if (lab.heldBetuahOrderSlip.filled) {
+          soundEngine.playCashierOrder();
+          lab.submitBetuahOrderSlipToCashier();
+          return;
+        }
+        soundEngine.playKeyPress();
+        this.exitPointerLock();
+        this.clearMovementKeys();
+        lab.setBetuahOrderSlipModalOpen(true);
+        return;
+      }
       soundEngine.playKeyPress();
       this.exitPointerLock();
       this.clearMovementKeys();
@@ -3104,6 +3173,7 @@ export class LabSceneEngine {
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
+      lab.betuahOrderSlipModalOpen ||
       lab.betuahTvModalOpen ||
       lab.chatOpen ||
       lab.lecturerModal !== null
@@ -3139,6 +3209,7 @@ export class LabSceneEngine {
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
+      lab.betuahOrderSlipModalOpen ||
       lab.betuahTvModalOpen ||
       lab.chatOpen ||
       lab.lecturerModal !== null
@@ -3156,7 +3227,11 @@ export class LabSceneEngine {
         lab.interactionMode === 'BETUAH_SEAT' ||
         (lab.interactionMode === 'WORKSTATION' && !lab.isFocusMode && !lab.isSpectating))
     ) {
-      if (lab.heldBetuahFood !== null && (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')) {
+      if (lab.heldBetuahOrderSlip !== null && (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')) {
+        e.preventDefault();
+        soundEngine.playKeyPress();
+        lab.discardBetuahOrderSlip();
+      } else if (lab.heldBetuahFood !== null && (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')) {
         e.preventDefault();
         this.placeOrDropHeldBetuahFood();
       } else if (lab.heldUsbPcId !== null) {
@@ -3173,6 +3248,20 @@ export class LabSceneEngine {
         soundEngine.playCabinetDoor(false);
         lab.returnAcRemote();
       }
+      return;
+    }
+
+    if (
+      !inTextInput &&
+      lab.heldBetuahOrderSlip !== null &&
+      code === 'KeyF' &&
+      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')
+    ) {
+      e.preventDefault();
+      soundEngine.playKeyPress();
+      this.exitPointerLock();
+      this.clearMovementKeys();
+      lab.setBetuahOrderSlipModalOpen(true);
       return;
     }
 
@@ -3489,6 +3578,7 @@ export class LabSceneEngine {
       betuahDjModalOpen,
       betuahCashierModalOpen,
       betuahFridgeModalOpen,
+      betuahOrderSlipModalOpen,
       betuahTvModalOpen,
       lecturerModal,
       glassDoorOpen,
@@ -3505,6 +3595,7 @@ export class LabSceneEngine {
       betuahDjModalOpen ||
       betuahCashierModalOpen ||
       betuahFridgeModalOpen ||
+      betuahOrderSlipModalOpen ||
       betuahTvModalOpen ||
       lecturerModal !== null
     )
@@ -3615,6 +3706,7 @@ export class LabSceneEngine {
           if (p === 'BETUAH_CHAIR' && h.distance > 3.2) return false;
           if (p === 'BETUAH_TABLE' && (!storeNow.heldBetuahFood || h.distance > 3.2)) return false;
           if (p === 'BETUAH_CASHIER' && h.distance > 3.8) return false;
+          if (p === 'BETUAH_ORDER_PAD' && h.distance > 3.8) return false;
           if (p === 'BETUAH_FRIDGE' && h.distance > 3.5) return false;
           if (p === 'BETUAH_PLACED_FOOD' && h.distance > 2.8) return false;
           return true;
@@ -3622,8 +3714,8 @@ export class LabSceneEngine {
         if (validHits.length > 0) {
           const nearestDist = validHits[0].distance;
           validHits.sort((a, b) => {
-            const aNear = a.distance - nearestDist <= 0.2 ? 0 : 1;
-            const bNear = b.distance - nearestDist <= 0.2 ? 0 : 1;
+            const aNear = a.distance - nearestDist <= 0.45 ? 0 : 1;
+            const bNear = b.distance - nearestDist <= 0.45 ? 0 : 1;
             if (aNear !== bNear) return aNear - bNear;
             if (aNear === 0) {
               const pA = a.object.userData.part as InteractablePart;
@@ -3956,6 +4048,44 @@ export class LabSceneEngine {
           0.12 + eatT * (isDrink ? 0.42 : 0.25),
           -0.28 + swayX * 1.4,
           0.04 + eatT * 0.18
+        );
+      }
+    }
+
+    if (this.heldBetuahOrderSlipHandle) {
+      const shouldShowSlip =
+        lab.heldBetuahOrderSlip !== null &&
+        !activeUiBlocked &&
+        heldUsbPcId === null &&
+        heldCabinetItem === null &&
+        !heldAcRemote &&
+        lab.heldBetuahFood === null &&
+        (lab.interactionMode === 'ROAMING' ||
+          lab.interactionMode === 'BETUAH_SEAT' ||
+          lab.interactionMode === 'TRANSITIONING');
+      this.heldBetuahOrderSlipHandle.setState(
+        shouldShowSlip,
+        Boolean(lab.heldBetuahOrderSlip?.filled)
+      );
+      if (shouldShowSlip) {
+        const isWalking =
+          lab.interactionMode === 'ROAMING' &&
+          (this.keys.has('KeyW') ||
+            this.keys.has('KeyA') ||
+            this.keys.has('KeyS') ||
+            this.keys.has('KeyD') ||
+            Math.hypot(this.virtualForward, this.virtualStrafe) > 0.08);
+        const bob = Math.sin(nowMs * (isWalking ? 0.0085 : 0.0036)) * (isWalking ? 0.007 : 0.003);
+        const swayX = isWalking ? Math.cos(nowMs * 0.00425) * 0.005 : 0;
+        this.heldBetuahOrderSlipHandle.group.position.set(
+          0.17 + swayX,
+          -0.18 + bob,
+          -0.34
+        );
+        this.heldBetuahOrderSlipHandle.group.rotation.set(
+          0.78 + bob * 1.4,
+          -0.22 + swayX * 1.2,
+          0.08
         );
       }
     }
@@ -4295,6 +4425,7 @@ export class LabSceneEngine {
     this.heldCabinetHandle?.dispose();
     this.heldAcRemoteHandle?.dispose();
     this.heldBetuahFoodHandle?.dispose();
+    this.heldBetuahOrderSlipHandle?.dispose();
     this.placedFoodMeshes.clear();
     for (const hb of this.placedFoodHitboxes.values()) {
       hb.geometry.dispose();

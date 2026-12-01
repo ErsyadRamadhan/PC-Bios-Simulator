@@ -579,9 +579,29 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(useLabStore.getState().projectorMuted).toBe(true);
     expect(screen.getByTestId('projector-youtube-iframe').getAttribute('src')).toContain('start=');
 
+    // Projecting a Kick.com live channel works cleanly and Kick VOD shows helpful error
+    const mediaInput = screen.getByTestId('projector-youtube-input');
+    await user.clear(mediaInput);
+    await user.type(mediaInput, 'https://kick.com/xqc/videos/12345-vod');
+    await user.click(screen.getByTestId('projector-apply-btn'));
+    expect(screen.getByTestId('projector-url-error')).toHaveTextContent(/Live Channel/i);
+
+    await user.clear(mediaInput);
+    await user.type(mediaInput, 'https://kick.com/xqc');
+    await user.click(screen.getByTestId('projector-apply-btn'));
+    expect(useLabStore.getState().projectorVideoId).toBe('kick:channel:xqc');
+    const kickIframe = screen.getByTestId('projector-kick-iframe');
+    expect(kickIframe.getAttribute('src')).toBe(
+      'https://player.kick.com/xqc?autoplay=true&muted=true'
+    );
+
+    act(() => {
+      useLabStore.getState().setProjectorModalOpen(true);
+    });
     await user.click(screen.getByTestId('projector-power-btn'));
     expect(useLabStore.getState().projectorPoweredOn).toBe(false);
     expect(screen.queryByTestId('projector-youtube-iframe')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('projector-kick-iframe')).not.toBeInTheDocument();
     expect(screen.queryByTestId('projector-idle-screen')).not.toBeInTheDocument();
   });
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isKickMediaKey } from './youtubeUtils';
 
 export interface BeamColorFrame {
   left: [number, number, number];
@@ -225,7 +226,9 @@ export class ProjectorBeamSampler {
       this.cache.set(videoId, buildFallbackVideoPalette(videoId));
     }
 
-    this.fetchYouTubeThumbPalettes(videoId, this.activeLoadToken);
+    if (!isKickMediaKey(videoId)) {
+      this.fetchYouTubeThumbPalettes(videoId, this.activeLoadToken);
+    }
   }
 
   private fetchYouTubeThumbPalettes(videoId: string, token: number): void {

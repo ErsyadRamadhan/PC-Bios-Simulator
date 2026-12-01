@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Power, Projector, Sun, Volume2, VolumeX, X, Youtube } from 'lucide-react';
-import { parseYouTubeVideoId } from '../../lab3d/youtubeUtils';
+import { Power, Projector, Sun, Tv, Volume2, VolumeX, X } from 'lucide-react';
+import { parseProjectorMedia } from '../../lab3d/youtubeUtils';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import type { SharedProjectorState } from '../../multiplayer/types';
 import { useLabStore } from '../../store';
@@ -56,21 +56,27 @@ export function ProjectorControlModal() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = urlInput.trim();
-    if (!trimmed) {
-      setErrorMsg('Masukkan link YouTube terlebih dahulu.');
-      return;
-    }
-    const id = parseYouTubeVideoId(trimmed);
-    if (!id) {
-      setErrorMsg('Link YouTube tidak valid. Contoh: https://www.youtube.com/watch?v=...');
+    const parsed = parseProjectorMedia(trimmed);
+    if (!parsed.ok) {
+      if (parsed.reason === 'EMPTY') {
+        setErrorMsg('Masukkan link YouTube atau Kick.com terlebih dahulu.');
+      } else if (parsed.reason === 'KICK_VOD_UNSUPPORTED') {
+        setErrorMsg(
+          'Kick.com hanya mendukung embed Live Channel (kick.com/nama_channel) atau Clip (kick.com/channel/clips/...). Link VOD Kick tidak bisa di-embed.'
+        );
+      } else {
+        setErrorMsg(
+          'Link tidak valid. Gunakan link YouTube (youtube.com / youtu.be) atau Kick.com (kick.com/channel atau clip).'
+        );
+      }
       return;
     }
     setErrorMsg('');
     const now = Date.now();
-    setProjectorVideo(trimmed, id);
+    setProjectorVideo(trimmed, parsed.media.key);
     syncProjectorToWorld({
       youtubeUrl: trimmed,
-      videoId: id,
+      videoId: parsed.media.key,
       poweredOn: true,
       startedAt: now,
     });
@@ -158,8 +164,8 @@ export function ProjectorControlModal() {
               htmlFor="projector-yt-input"
               className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#0B1D3A]"
             >
-              <Youtube className="w-4 h-4 text-[#0046A8]" aria-hidden="true" />
-              <span>Link YouTube untuk Diproyeksikan</span>
+              <Tv className="w-4 h-4 text-[#0046A8]" aria-hidden="true" />
+              <span>Link YouTube atau Kick.com untuk Diproyeksikan</span>
             </label>
             <input
               id="projector-yt-input"
@@ -170,11 +176,22 @@ export function ProjectorControlModal() {
                 setUrlInput(e.target.value);
                 setErrorMsg('');
               }}
-              placeholder="https://www.youtube.com/watch?v=... atau youtu.be/..."
+              placeholder="youtube.com/watch?v=... atau kick.com/nama_channel"
               data-testid="projector-youtube-input"
               className="w-full rounded-[2px] bg-[#F4F8FF] border border-[#9BBCE8] px-3 py-2 text-[16px] sm:text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:outline-none focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30"
             />
-            {errorMsg && <div className="text-[11.5px] font-medium text-[#B91C1C]">{errorMsg}</div>}
+            <p className="text-[11px] text-[#526C91]">
+              Mendukung video YouTube, Kick Live Channel (<span className="app-mono">kick.com/channel</span>), dan Kick Clip.
+            </p>
+            {errorMsg && (
+              <div
+                role="alert"
+                data-testid="projector-url-error"
+                className="text-[11.5px] font-medium text-[#B91C1C]"
+              >
+                {errorMsg}
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <Button

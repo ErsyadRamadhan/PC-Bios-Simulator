@@ -9,7 +9,12 @@ import {
   getStandbyPalette,
 } from './projectorBeamSampler';
 import { buildLabRoom } from './RoomBuilder';
-import { buildYouTubeEmbedUrl, parseYouTubeVideoId } from './youtubeUtils';
+import {
+  buildProjectorEmbedUrl,
+  buildYouTubeEmbedUrl,
+  parseProjectorMedia,
+  parseYouTubeVideoId,
+} from './youtubeUtils';
 import {
   AISLE_X,
   CEILING_LAMP_POSITIONS,
@@ -139,6 +144,48 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(parseYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
     expect(parseYouTubeVideoId('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
     expect(parseYouTubeVideoId('not-a-youtube-url')).toBeNull();
+
+    // Kick.com live channel, clip, VOD rejection, and reserved path allowlist checks
+    const kickChan = parseProjectorMedia('https://kick.com/xqc');
+    expect(kickChan).toEqual({
+      ok: true,
+      media: { provider: 'kick', kind: 'channel', id: 'xqc', key: 'kick:channel:xqc' },
+    });
+    expect(buildProjectorEmbedUrl('kick:channel:xqc', true)).toBe(
+      'https://player.kick.com/xqc?autoplay=true&muted=true'
+    );
+
+    const kickClipQuery = parseProjectorMedia('https://kick.com/xqc?clip=clip_01HXYZ1234');
+    expect(kickClipQuery).toEqual({
+      ok: true,
+      media: {
+        provider: 'kick',
+        kind: 'clip',
+        id: 'clip_01HXYZ1234',
+        key: 'kick:clip:clip_01HXYZ1234',
+      },
+    });
+    expect(buildProjectorEmbedUrl('kick:clip:clip_01HXYZ1234', false)).toBe(
+      'https://player.kick.com/clips/clip_01HXYZ1234?autoplay=true&muted=false'
+    );
+
+    expect(parseProjectorMedia('https://kick.com/xqc/clips/clip_01ABC999')).toEqual({
+      ok: true,
+      media: {
+        provider: 'kick',
+        kind: 'clip',
+        id: 'clip_01ABC999',
+        key: 'kick:clip:clip_01ABC999',
+      },
+    });
+    expect(parseProjectorMedia('https://kick.com/xqc/videos/550e8400-e29b')).toEqual({
+      ok: false,
+      reason: 'KICK_VOD_UNSUPPORTED',
+    });
+    expect(parseProjectorMedia('https://kick.com/browse')).toEqual({
+      ok: false,
+      reason: 'INVALID_URL',
+    });
 
     const embedDefault = buildYouTubeEmbedUrl('dQw4w9WgXcQ', true, 1);
     expect(embedDefault).toContain('autoplay=1');

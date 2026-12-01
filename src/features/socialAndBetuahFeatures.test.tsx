@@ -10,6 +10,7 @@ import {
   createHeldBetuahOrderSlip,
 } from '../lab3d/BetuahFoodModels';
 import { BETUAH_NUMBERED_TABLES, getBetuahTableByNumber } from '../lab3d/betuahLayout';
+import { createRealisticPortal } from '../lab3d/RealisticPortalMesh';
 import { sanitizeDirectVideoUrl } from '../lab3d/betuahTvChannels';
 import { RemoteAvatarManager } from '../lab3d/RemoteAvatarManager';
 import { buildPcMirrorMediaKey, parseProjectorMediaKey } from '../lab3d/youtubeUtils';
@@ -530,5 +531,53 @@ describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Ca
     }
     expect(screen.getByTestId('betuah-food-toast')).toHaveTextContent(/Budi Santoso/);
     expect(screen.getByTestId('betuah-food-toast')).toHaveTextContent(/Meja 04/);
+  });
+
+  it('builds volumetric GLSL realistic 3D portals for Lab, Betuah entrance & UNIKOM lobby and displays warp transition overlay on teleport', () => {
+    // 1. Direct volumetric GLSL portal verification (BETUAH_DOORWAY & UNIKOM_LOBBY)
+    const labPortal = createRealisticPortal({
+      variant: 'BETUAH_DOORWAY',
+      width: 1.2,
+      height: 2.16,
+      facingZ: -1,
+      includeFloorCaustics: true,
+    });
+    labPortal.update(0, 0);
+    expect(labPortal.group.visible).toBe(false);
+    expect(labPortal.pointLight?.intensity).toBe(0);
+
+    labPortal.update(1.4, 1);
+    expect(labPortal.group.visible).toBe(true);
+    expect(labPortal.pointLight?.intensity).toBeGreaterThan(1.5);
+    const vortexMesh = labPortal.group.getObjectByName('LabBetuahDoorPortal_VortexShader') as THREE.Mesh;
+    expect(vortexMesh).toBeDefined();
+    expect(vortexMesh.material).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(labPortal.group.getObjectByName('LabBetuahDoorPortal_PlasmaHalo')).toBeDefined();
+    expect(labPortal.group.getObjectByName('LabBetuahDoorPortal_FloorCaustics')).toBeDefined();
+    expect(labPortal.group.getObjectByName('LabBetuahDoorPortal_EnergyRing')).toBeDefined();
+    labPortal.dispose();
+
+    // 2. Verify UNIKOM Lobby portal & Betuah floor threshold shimmer in buildBetuahVenue()
+    const scene = new THREE.Scene();
+    const betuah = buildBetuahVenue(scene);
+    expect(betuah.group.getObjectByName('UnikomLobbyPortalVisual')).toBeDefined();
+    expect(betuah.group.getObjectByName('BetuahEntrancePortalShimmer')).toBeDefined();
+    betuah.update({ wcDoorOpen: false }, 0.016);
+    betuah.dispose();
+
+    // 3. Verify cinematic portal-warp-overlay triggers on teleport
+    useLabStore.getState().startRoaming();
+    render(<App />);
+    expect(screen.queryByTestId('portal-warp-overlay')).not.toBeInTheDocument();
+
+    act(() => {
+      useLabStore.getState().teleportToLocation('BETUAH');
+    });
+    expect(screen.getByTestId('portal-warp-overlay')).toHaveTextContent(/Warmindo Betuah/i);
+
+    act(() => {
+      useLabStore.getState().teleportToLocation('LAB');
+    });
+    expect(screen.getByTestId('portal-warp-overlay')).toHaveTextContent(/Lab Hardware Komputer/i);
   });
 });

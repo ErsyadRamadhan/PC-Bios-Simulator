@@ -254,6 +254,7 @@ export function LabHud({
   const activeEmote = useLabStore((s) => s.activeEmote);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const activeLocation = useLabStore((s) => s.activeLocation);
+  const locationChangeSeq = useLabStore((s) => s.locationChangeSeq);
   const nearExitPortal = useLabStore((s) => s.nearExitPortal);
   const betuahFloor = useLabStore((s) => s.betuahFloor);
   const betuahInClub = useLabStore((s) => s.betuahInClub);
@@ -321,7 +322,17 @@ export function LabHud({
   const [onlineListOpen, setOnlineListOpen] = useState(false);
   const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
   const [orderNowMs, setOrderNowMs] = useState(() => Date.now());
+  const [portalWarpSeq, setPortalWarpSeq] = useState<number>(0);
   const activeEmoteSpec = getPlayerEmoteSpec(activeEmote);
+
+  useEffect(() => {
+    if (locationChangeSeq <= 0) return;
+    setPortalWarpSeq(locationChangeSeq);
+    const id = window.setTimeout(() => {
+      setPortalWarpSeq(0);
+    }, 560);
+    return () => window.clearTimeout(id);
+  }, [locationChangeSeq]);
 
   useEffect(() => {
     if (pendingBetuahOrders.length === 0) return;
@@ -444,6 +455,33 @@ export function LabHud({
           >
             <X className="w-3.5 h-3.5" />
           </button>
+        </div>
+      )}
+
+      {/* Cinematic Dimensional Portal Warp Transition Overlay */}
+      {portalWarpSeq > 0 && (
+        <div
+          key={`portal-warp-${portalWarpSeq}`}
+          data-testid="portal-warp-overlay"
+          aria-hidden="true"
+          className="fixed inset-0 z-50 pointer-events-none portal-warp-flash flex items-center justify-center"
+          style={{
+            background:
+              activeLocation === 'BETUAH'
+                ? 'radial-gradient(circle at center, rgba(254, 240, 138, 0.72) 0%, rgba(56, 189, 248, 0.52) 42%, rgba(11, 29, 58, 0.85) 100%)'
+                : 'radial-gradient(circle at center, rgba(224, 242, 254, 0.78) 0%, rgba(0, 70, 168, 0.56) 46%, rgba(8, 20, 44, 0.86) 100%)',
+          }}
+        >
+          <div className="rounded-[3px] bg-[#0B1D3A]/88 border border-[#7DD3FC] px-4 py-2 text-white shadow-[var(--shadow-lg)] text-center">
+            <div className="app-mono text-[10px] uppercase tracking-[0.2em] text-[#7DD3FC]">
+              PORTAL DIMENSI
+            </div>
+            <div className="app-display text-[13.5px] font-bold tracking-wide mt-0.5">
+              {activeLocation === 'BETUAH'
+                ? 'Warmindo Betuah · Jl. Dipati Ukur'
+                : 'Lab Hardware Komputer · UNIKOM'}
+            </div>
+          </div>
         </div>
       )}
 
@@ -974,7 +1012,10 @@ export function LabHud({
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => teleportToLocation('BETUAH')}
+                    onClick={() => {
+                      soundEngine.playPortalWarp();
+                      teleportToLocation('BETUAH');
+                    }}
                     data-testid="teleport-betuah-btn"
                     className="min-h-[38px] sm:min-h-0"
                   >
@@ -986,7 +1027,10 @@ export function LabHud({
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => teleportToLocation('LAB')}
+                    onClick={() => {
+                      soundEngine.playPortalWarp();
+                      teleportToLocation('LAB');
+                    }}
                     data-testid="teleport-lab-btn"
                     className="min-h-[38px] sm:min-h-0"
                   >

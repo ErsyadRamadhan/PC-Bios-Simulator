@@ -432,6 +432,7 @@ export class LabSceneEngine {
   private clubAmbienceActive = false;
   private lastClubProximity = 0;
   private portalTeleportCooldownUntilMs = 0;
+  private portalWarpKickUntilMs = 0;
   private hoveredBetuahFan: { id: BetuahFanId; label: string } | null = null;
   private workstations: ReturnType<typeof buildAllWorkstations> | null = null;
   private lastLocationChangeSeq = useLabStore.getState().locationChangeSeq;
@@ -2923,12 +2924,12 @@ export class LabSceneEngine {
       return;
     }
     if (part === 'LAB_EXIT_PORTAL') {
-      soundEngine.playDoorAction(true);
+      soundEngine.playPortalWarp();
       lab.teleportToLocation('BETUAH');
       return;
     }
     if (part === 'BETUAH_EXIT_PORTAL') {
-      soundEngine.playDoorAction(true);
+      soundEngine.playPortalWarp();
       lab.teleportToLocation('LAB');
       return;
     }
@@ -3414,7 +3415,7 @@ export class LabSceneEngine {
 
     if (code === 'KeyB' && lab.nearExitPortal && !inTextInput) {
       e.preventDefault();
-      soundEngine.playDoorAction(true);
+      soundEngine.playPortalWarp();
       lab.teleportToLocation(lab.activeLocation === 'LAB' ? 'BETUAH' : 'LAB');
       return;
     }
@@ -3548,7 +3549,9 @@ export class LabSceneEngine {
 
   private syncPlayerToLocation(location: WorldLocation): void {
     const targetPose = location === 'BETUAH' ? BETUAH_SPAWN_POSE : LAB_RETURN_POSE;
-    this.portalTeleportCooldownUntilMs = performance.now() + 1400;
+    const now = performance.now();
+    this.portalTeleportCooldownUntilMs = now + 1400;
+    this.portalWarpKickUntilMs = now + 480;
     this.keys.clear();
     this.clearVirtualMove();
     this.focusTransition = null;
@@ -3669,7 +3672,27 @@ export class LabSceneEngine {
     }
 
     const activeEmoteNow = useLabStore.getState().activeEmote;
-    const nowSec = performance.now() * 0.001;
+    const nowMs = performance.now();
+    const nowSec = nowMs * 0.001;
+    // Smooth dimensional portal emergence FOV kick easing back to responsive roaming FOV
+    if (this.portalWarpKickUntilMs > 0) {
+      const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
+      const remainMs = this.portalWarpKickUntilMs - nowMs;
+      if (remainMs > 0) {
+        const t = remainMs / 480;
+        const kickFov = baseRoamingFov + 10.5 * (t * t);
+        if (Math.abs(this.camera.fov - kickFov) > 0.02) {
+          this.camera.fov = kickFov;
+          this.camera.updateProjectionMatrix();
+        }
+      } else {
+        this.portalWarpKickUntilMs = 0;
+        if (Math.abs(this.camera.fov - baseRoamingFov) > 0.02) {
+          this.camera.fov = baseRoamingFov;
+          this.camera.updateProjectionMatrix();
+        }
+      }
+    }
     let emoteCamY = 0;
     let emoteCamRoll = 0;
     if (activeEmoteNow === 'SIT_CHILL') {

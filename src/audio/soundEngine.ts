@@ -511,25 +511,80 @@ class SoundEngine {
     if (!ctx || vol <= 0) return;
 
     const now = ctx.currentTime;
+
+    // 1. Sub-bass gravitational pulse
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(84, now);
+    subOsc.frequency.exponentialRampToValueAtTime(36, now + 0.36);
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.18 * vol, now + 0.045);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    subOsc.connect(subGain);
+    subGain.connect(ctx.destination);
+    subOsc.start(now);
+    subOsc.stop(now + 0.44);
+
+    // 2. Bandpass-filtered dimensional air/plasma rush whoosh
+    const noiseLen = Math.max(1, Math.floor(ctx.sampleRate * 0.46));
+    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < noiseLen; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = noiseBuf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(3.2, now);
+    filter.frequency.setValueAtTime(280, now);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + 0.16);
+    filter.frequency.exponentialRampToValueAtTime(480, now + 0.44);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.001, now);
+    noiseGain.gain.linearRampToValueAtTime(0.14 * vol, now + 0.08);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    noiseSrc.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noiseSrc.start(now);
+    noiseSrc.stop(now + 0.46);
+
+    // 3. Dual detuned resonant harmonic shimmer sweep
     const osc = ctx.createOscillator();
     const oscHarm = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
     oscHarm.type = 'triangle';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(760, now + 0.26);
-    oscHarm.frequency.setValueAtTime(360, now);
-    oscHarm.frequency.exponentialRampToValueAtTime(1140, now + 0.26);
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(660, now + 0.28);
+    oscHarm.frequency.setValueAtTime(332, now);
+    oscHarm.frequency.exponentialRampToValueAtTime(994, now + 0.28);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11 * vol, now + 0.06);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    gain.gain.linearRampToValueAtTime(0.095 * vol, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
     osc.connect(gain);
     oscHarm.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
     oscHarm.start(now);
-    osc.stop(now + 0.36);
-    oscHarm.stop(now + 0.36);
+    osc.stop(now + 0.4);
+    oscHarm.stop(now + 0.4);
+
+    // 4. Crisp crystalline emergence chime
+    const chime = ctx.createOscillator();
+    const chimeGain = ctx.createGain();
+    chime.type = 'sine';
+    chime.frequency.setValueAtTime(880, now + 0.14);
+    chime.frequency.exponentialRampToValueAtTime(1174.66, now + 0.42);
+    chimeGain.gain.setValueAtTime(0.0001, now + 0.14);
+    chimeGain.gain.linearRampToValueAtTime(0.055 * vol, now + 0.19);
+    chimeGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.5);
+    chime.connect(chimeGain);
+    chimeGain.connect(ctx.destination);
+    chime.start(now + 0.14);
+    chime.stop(now + 0.52);
   }
 
   /** Warmindo Betuah cashier order bell ("ting-ting!") */

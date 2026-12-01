@@ -4,6 +4,7 @@ import { buildDipatiUkurUnikomExtension } from './dipatiUkurUnikomExtension';
 
 export interface BetuahDipatiUkurHandle {
   group: THREE.Group;
+  update: (timeSec: number) => void;
   dispose: () => void;
 }
 
@@ -1381,6 +1382,9 @@ export function buildBetuahDipatiUkurStreetscape(
 
   return {
     group: root,
+    update: (timeSec: number) => {
+      unikomExtension.update(timeSec);
+    },
     dispose: () => {
       unikomExtension.dispose();
       parent.remove(root);

@@ -534,12 +534,32 @@ body,
   animation: backdrop-fade-in 130ms ease-out both;
 }
 
+@keyframes portal-warp-flash {
+  0% {
+    opacity: 0.92;
+    transform: scale(1.08);
+  }
+  38% {
+    opacity: 0.56;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.portal-warp-flash {
+  animation: portal-warp-flash 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .focus-bar-enter,
   .normal-hud-enter,
   .modal-panel-enter,
   .drawer-panel-enter,
-  .backdrop-fade-enter {
+  .backdrop-fade-enter,
+  .portal-warp-flash {
     animation: none;
   }
 }

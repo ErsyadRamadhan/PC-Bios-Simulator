@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { InteractablePart } from '../store/useLabStore';
+import { createRealisticPortal } from './RealisticPortalMesh';
 
 export interface DipatiUkurUnikomHandle {
   group: THREE.Group;
+  update: (timeSec: number) => void;
   dispose: () => void;
 }
 
@@ -739,10 +741,23 @@ export function buildDipatiUkurUnikomExtension(
   for (const cx of [-5.6, -2.8, 2.8, 5.6]) {
     addBox(smartTower, 0.46, 4.2, 0.46, towerX + cx, 2.3, lobbyZ + 3.1, whiteFacadeMat);
   }
-  // Illuminated glass double lobby entrance doors
+  // Illuminated glass double lobby entrance doors + volumetric UNIKOM return portal veil
   addBox(smartTower, 6.4, 3.55, 0.18, towerX, 2.1, lobbyZ + 0.12, warmLobbyGlassMat);
   addBox(smartTower, 0.16, 3.55, 0.24, towerX, 2.1, lobbyZ + 0.14, silverAluMat);
   addBox(smartTower, 6.6, 0.16, 0.24, towerX, 3.9, lobbyZ + 0.14, silverAluMat);
+
+  const unikomLobbyPortal = createRealisticPortal({
+    variant: 'UNIKOM_LOBBY',
+    width: 5.9,
+    height: 3.35,
+    facingZ: 1,
+    includeFloorCaustics: true,
+    includePointLight: false,
+    name: 'UnikomLobbyPortalVisual',
+  });
+  unikomLobbyPortal.group.position.set(towerX, 2.08, lobbyZ + 0.28);
+  unikomLobbyPortal.update(0, 0.92);
+  smartTower.add(unikomLobbyPortal.group);
 
   // Interactive Campus Lobby Portal Hitbox -> click / press E to enter LAB-UNIKOM!
   if (interactables) {
@@ -836,7 +851,11 @@ export function buildDipatiUkurUnikomExtension(
 
   return {
     group: root,
+    update: (timeSec: number) => {
+      unikomLobbyPortal.update(timeSec, 0.92);
+    },
     dispose: () => {
+      unikomLobbyPortal.dispose();
       parent.remove(root);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();

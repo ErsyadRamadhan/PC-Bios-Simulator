@@ -12,6 +12,7 @@ import {
   WORKSTATION_SLOTS,
 } from './labLayout';
 import type { SharedLabTextures } from './proceduralTextures';
+import { createRealisticPortal } from './RealisticPortalMesh';
 import { buildRealisticServerRack } from './ServerRackBuilder';
 import { WhiteboardSurface } from './WhiteboardCanvas';
 
@@ -691,10 +692,6 @@ export function buildLabRoom(
   corrCeilingPanel.position.set(doorX, ROOM_HEIGHT - 0.015, doorZ + 1.15);
   corrCeilingPanel.visible = false;
 
-  const exteriorHallLight = new THREE.PointLight(0x38bdf8, 0, 5.5, 1.4);
-  exteriorHallLight.name = 'ExteriorHallLight';
-  exteriorHallLight.position.set(doorX, 1.25, doorZ - 0.18);
-
   corridorGroup.add(
     corrFloor,
     corrCeil,
@@ -703,199 +700,22 @@ export function buildLabRoom(
     corrRightWall,
     corrSign,
     labExitPortalHitbox,
-    corrCeilingPanel,
-    exteriorHallLight
+    corrCeilingPanel
   );
   group.add(corridorGroup);
 
-  // Dimensional Swirling Portal Effect inside the open Lab Exit Doorway (auto-teleports to Betuah!)
-  const portalTextures: THREE.CanvasTexture[] = [];
-  const makePortalTexture = (
-    variant: 'backdrop' | 'swirlCyan' | 'swirlGold'
-  ): THREE.CanvasTexture | null => {
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
-    let ctx: CanvasRenderingContext2D | null = null;
-    try {
-      ctx = canvas.getContext('2d');
-    } catch {
-      ctx = null;
-    }
-    if (!ctx) return null;
-
-    if (variant === 'backdrop') {
-      const bg = ctx.createRadialGradient(128, 128, 10, 128, 128, 138);
-      bg.addColorStop(0, '#fef08a');
-      bg.addColorStop(0.24, '#38bdf8');
-      bg.addColorStop(0.58, '#1d4ed8');
-      bg.addColorStop(0.86, '#0b1128');
-      bg.addColorStop(1, '#04060f');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 256, 256);
-    } else {
-      ctx.clearRect(0, 0, 256, 256);
-      const isGold = variant === 'swirlGold';
-      const arms = isGold ? 5 : 6;
-      ctx.translate(128, 128);
-      for (let a = 0; a < arms; a++) {
-        ctx.save();
-        ctx.rotate((a / arms) * Math.PI * 2);
-        const grad = ctx.createLinearGradient(0, 0, 118, 0);
-        if (isGold) {
-          grad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-          grad.addColorStop(0.45, 'rgba(245, 158, 11, 0.72)');
-          grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
-        } else {
-          grad.addColorStop(0, 'rgba(224, 242, 254, 0.95)');
-          grad.addColorStop(0.45, 'rgba(56, 189, 248, 0.75)');
-          grad.addColorStop(1, 'rgba(37, 99, 235, 0)');
-        }
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = isGold ? 11 : 14;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (let t = 0; t <= 1; t += 0.05) {
-          const r = 8 + t * 112;
-          const theta = t * Math.PI * (isGold ? 2.4 : 2.9);
-          const x = Math.cos(theta) * r;
-          const y = Math.sin(theta) * r;
-          if (t === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    portalTextures.push(tex);
-    return tex;
-  };
-
-  const portalBackdropTex = makePortalTexture('backdrop');
-  const portalSwirlCyanTex = makePortalTexture('swirlCyan');
-  const portalSwirlGoldTex = makePortalTexture('swirlGold');
-
-  const betuahPortalGroup = new THREE.Group();
-  betuahPortalGroup.name = 'LabBetuahDoorPortal';
-  betuahPortalGroup.position.set(doorX, 1.09, doorZ + 0.02);
-  betuahPortalGroup.visible = false;
-
-  const portalBackdropMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      map: portalBackdropTex ?? undefined,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-    })
-  );
-  const portalBackdrop = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.18, 2.16)),
-    portalBackdropMat
-  );
-  portalBackdrop.rotation.y = Math.PI;
-  portalBackdrop.position.z = 0.05;
-  betuahPortalGroup.add(portalBackdrop);
-
-  const portalSwirlCyanMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
-      map: portalSwirlCyanTex ?? undefined,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  const portalSwirlCyan = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.06, 1.88)),
-    portalSwirlCyanMat
-  );
-  portalSwirlCyan.rotation.y = Math.PI;
-  portalSwirlCyan.position.z = 0.015;
-  betuahPortalGroup.add(portalSwirlCyan);
-
-  const portalSwirlGoldMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      color: 0xfde047,
-      map: portalSwirlGoldTex ?? undefined,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  const portalSwirlGold = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(0.92, 1.56)),
-    portalSwirlGoldMat
-  );
-  portalSwirlGold.rotation.y = Math.PI;
-  portalSwirlGold.position.z = -0.01;
-  betuahPortalGroup.add(portalSwirlGold);
-
-  // Glowing portal rim bars hugging inner edges of the black doorway frame
-  const portalRimMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
-  const rimVertGeo = trackGeo(new THREE.BoxGeometry(0.032, 2.14, 0.04));
-  const rimHorizGeo = trackGeo(new THREE.BoxGeometry(1.16, 0.032, 0.04));
-  const rimLeft = new THREE.Mesh(rimVertGeo, portalRimMat);
-  rimLeft.position.set(-0.57, 0, -0.01);
-  const rimRight = new THREE.Mesh(rimVertGeo, portalRimMat);
-  rimRight.position.set(0.57, 0, -0.01);
-  const rimTop = new THREE.Mesh(rimHorizGeo, portalRimMat);
-  rimTop.position.set(0, 1.06, -0.01);
-  const rimBot = new THREE.Mesh(rimHorizGeo, portalRimMat);
-  rimBot.position.set(0, -1.06, -0.01);
-  betuahPortalGroup.add(rimLeft, rimRight, rimTop, rimBot);
-
-  // Shimmering floating energy motes swirling inside the open portal doorway
-  interface PortalMote {
-    mesh: THREE.Mesh;
-    baseX: number;
-    phase: number;
-    speed: number;
-    radius: number;
-  }
-  const portalMotes: PortalMote[] = [];
-  const portalMoteMat = trackMat(
-    new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
-  const portalMoteGeo = trackGeo(new THREE.SphereGeometry(0.022, 8, 8));
-  for (let i = 0; i < 16; i++) {
-    const mote = new THREE.Mesh(portalMoteGeo, portalMoteMat);
-    const baseX = ((i % 4) - 1.5) * 0.28;
-    const phase = i * 0.47;
-    mote.position.set(baseX, -0.9 + (i / 16) * 1.8, -0.03 - (i % 3) * 0.02);
-    betuahPortalGroup.add(mote);
-    portalMotes.push({
-      mesh: mote,
-      baseX,
-      phase,
-      speed: 0.45 + (i % 5) * 0.14,
-      radius: 0.08 + (i % 3) * 0.05,
-    });
-  }
-  doorGroup.add(betuahPortalGroup);
+  // Volumetric GLSL Dimensional Portal inside the open Lab Exit Doorway (auto-teleports to Betuah!)
+  const betuahPortal = createRealisticPortal({
+    variant: 'BETUAH_DOORWAY',
+    width: 1.2,
+    height: 2.16,
+    facingZ: -1,
+    includeFloorCaustics: true,
+    name: 'LabBetuahDoorPortal',
+  });
+  betuahPortal.group.position.set(doorX, 1.09, doorZ + 0.02);
+  betuahPortal.group.visible = false;
+  doorGroup.add(betuahPortal.group);
 
   // Outer door frame (left jamb, right jamb, top header, transom header)
   const jambGeo = trackGeo(new THREE.BoxGeometry(0.07, 2.58, 0.09));
@@ -2290,27 +2110,7 @@ export function buildLabRoom(
     doorLockRingMat.emissive.setHex(lockHex);
 
     const portalOpenRatio = Math.min(1, Math.abs(glassDoorPivot.rotation.y) / 0.85);
-    const showPortal = portalOpenRatio > 0.03;
-    betuahPortalGroup.visible = showPortal;
-    if (showPortal) {
-      const pulse = 0.88 + 0.12 * Math.sin(timeSec * 3.8);
-      portalBackdropMat.opacity = portalOpenRatio * 0.96;
-      portalSwirlCyanMat.opacity = portalOpenRatio * 0.78 * pulse;
-      portalSwirlGoldMat.opacity = portalOpenRatio * 0.68 * pulse;
-      portalRimMat.opacity = portalOpenRatio * 0.82 * pulse;
-      portalMoteMat.opacity = portalOpenRatio * 0.9;
-      portalSwirlCyan.rotation.z = timeSec * 1.15;
-      portalSwirlGold.rotation.z = -timeSec * 0.82;
-      exteriorHallLight.intensity = portalOpenRatio * (2.15 + 0.35 * Math.sin(timeSec * 4.2));
-      for (let i = 0; i < portalMotes.length; i++) {
-        const m = portalMotes[i];
-        const cycle = (timeSec * m.speed + m.phase) % 2;
-        m.mesh.position.y = -0.98 + cycle;
-        m.mesh.position.x = m.baseX + Math.sin(timeSec * 2.2 + m.phase) * m.radius;
-      }
-    } else {
-      exteriorHallLight.intensity = 0;
-    }
+    betuahPortal.update(timeSec, portalOpenRatio);
 
     // 4. Realistic 42U Server Rack (Tempered Glass Door, Patch Cables, Router & Live LEDs)
     serverRack.update(state, dtSec, nowMs);
@@ -2379,7 +2179,7 @@ export function buildLabRoom(
       acMistTexture?.dispose();
       mcbLabelTexture?.dispose();
       corridorSignTexture?.dispose();
-      portalTextures.forEach((t) => t.dispose());
+      betuahPortal.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },

@@ -1563,6 +1563,54 @@ export function buildBetuahVenue(
   group.add(betuahExitPortalHitbox);
   registerInteractable(interactables, betuahExitPortalHitbox, 'BETUAH_EXIT_PORTAL');
 
+  // Subtle floor-level optical threshold shimmer at Betuah L1 entrance (flat on ground, zero overhead clutter)
+  const entranceShimmerUniforms = {
+    uTime: { value: 0 },
+  };
+  const entranceShimmerMat = trackMat(
+    new THREE.ShaderMaterial({
+      uniforms: entranceShimmerUniforms,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(vec2(p.x * 0.92, p.y * 1.35));
+          float ring = exp(-pow((r - (0.68 + 0.04 * sin(uTime * 2.6))) / 0.14, 2.0));
+          float wave = 0.5 + 0.5 * sin(r * 16.0 - uTime * 3.4);
+          float edge = 1.0 - smoothstep(0.75, 1.0, r);
+          float alpha = (ring * 0.42 + wave * 0.16 * edge) * edge;
+          if (alpha <= 0.004) discard;
+          vec3 col = mix(vec3(0.05, 0.45, 0.95), vec3(0.55, 0.88, 1.0), ring);
+          gl_FragColor = vec4(col, alpha * 0.65);
+        }
+      `,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  const entranceShimmerMesh = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.15, 0.95)),
+    entranceShimmerMat
+  );
+  entranceShimmerMesh.name = 'BetuahEntrancePortalShimmer';
+  entranceShimmerMesh.rotation.x = -Math.PI / 2;
+  entranceShimmerMesh.position.set(
+    BETUAH_ENTRANCE_BOUNDS.x,
+    0.015,
+    BETUAH_ENTRANCE_BOUNDS.z
+  );
+  group.add(entranceShimmerMesh);
+
   // =========================================================================
   // 3. LANTAI 1 FURNITURE (IMAGE 1)
   // =========================================================================
@@ -4421,6 +4469,7 @@ export function buildBetuahVenue(
 
   let currentDoorAngle = 0;
   let currentClubDoorAngle = 0;
+  let portalElapsedSec = 0;
 
   return {
     group,
@@ -4591,6 +4640,9 @@ export function buildBetuahVenue(
           fan.ledMats[l].color.setHex(ledHex);
         }
       }
+      portalElapsedSec += dtSec;
+      entranceShimmerUniforms.uTime.value = portalElapsedSec;
+      dipatiUkurHandle.update(portalElapsedSec);
       kitchenCooks.update(dtSec);
     },
     dispose: () => {

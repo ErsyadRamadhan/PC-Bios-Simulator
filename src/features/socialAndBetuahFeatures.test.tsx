@@ -13,6 +13,13 @@ import { BETUAH_NUMBERED_TABLES, getBetuahTableByNumber } from '../lab3d/betuahL
 import { createSharedLabTextures } from '../lab3d/proceduralTextures';
 import { createRealisticPortal } from '../lab3d/RealisticPortalMesh';
 import { buildLabRoom } from '../lab3d/RoomBuilder';
+import {
+  getRemoteBetuahSeatOccupant,
+  getRemoteLecturerSeatOccupant,
+  getRemoteWorkstationSeatOccupant,
+  LECTURER_CHAIR_OCCUPANCY_POS,
+  shouldYieldSeatToOccupant,
+} from '../lab3d/seatOccupancy';
 import { sanitizeDirectVideoUrl } from '../lab3d/betuahTvChannels';
 import { RemoteAvatarManager } from '../lab3d/RemoteAvatarManager';
 import { buildPcMirrorMediaKey, parseProjectorMediaKey } from '../lab3d/youtubeUtils';
@@ -685,5 +692,97 @@ describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Ca
     // 5. Escape closes Cisco modal cleanly
     await user.keyboard('{Escape}');
     expect(screen.queryByTestId('server-cisco-modal')).not.toBeInTheDocument();
+  });
+
+  it('prevents sitting on top of another player across Betuah chairs, Lecturer chair, and Workstation PC chairs', () => {
+    useMultiplayerStore.setState({ playerId: 'player-b', username: 'Nadia' });
+    useLabStore.getState().startRoaming();
+
+    const betuahChairA = { x: 36.25, y: 1.18, z: 4.65, yaw: 0, floor: 1 as const };
+    const betuahChairB = { x: 37.2, y: 1.18, z: 4.65, yaw: 0, floor: 1 as const };
+
+    // 1. Remote player "Raka" sits on Betuah chair A
+    useMultiplayerStore.getState().upsertRemoteState({
+      eventId: 'evt-seat-1',
+      player_id: 'player-a',
+      username: 'Raka',
+      avatar_color: '#0ea5e9',
+      position: { x: betuahChairA.x, y: betuahChairA.y, z: betuahChairA.z },
+      rotation: { yaw: 0, pitch: 0 },
+      animation_state: 'seated',
+      seated_pc_id: null,
+      sent_at: Date.now(),
+    });
+
+    expect(getRemoteBetuahSeatOccupant(betuahChairA)?.username).toBe('Raka');
+    expect(getRemoteBetuahSeatOccupant(betuahChairB)).toBeNull();
+    // Deterministic tie-breaker: player-a < player-b, so player-b yields
+    expect(shouldYieldSeatToOccupant(getRemoteBetuahSeatOccupant(betuahChairA))).toBe(true);
+
+    // Attempting to sit on occupied Betuah chair A is blocked with clear toast
+    useLabStore.getState().sitAtBetuahChair(betuahChairA);
+    expect(useLabStore.getState().betuahSeatPose).toBeNull();
+    expect(useLabStore.getState().interactionMode).toBe('ROAMING');
+    expect(useLabStore.getState().betuahFoodToast?.text).toContain('Raka');
+
+    // Sitting on adjacent empty Betuah chair B succeeds cleanly
+    useLabStore.getState().sitAtBetuahChair(betuahChairB);
+    expect(useLabStore.getState().betuahSeatPose).toEqual(betuahChairB);
+    useLabStore.getState().startRoaming();
+
+    // 2. Remote player "Raka" sits on the Lab Lecturer chair -> blocked for Nadia
+    useMultiplayerStore.getState().upsertRemoteState({
+      eventId: 'evt-seat-2',
+      player_id: 'player-a',
+      username: 'Raka',
+      avatar_color: '#0ea5e9',
+      position: {
+        x: LECTURER_CHAIR_OCCUPANCY_POS.x,
+        y: LECTURER_CHAIR_OCCUPANCY_POS.y,
+        z: LECTURER_CHAIR_OCCUPANCY_POS.z,
+      },
+      rotation: { yaw: Math.PI, pitch: 0 },
+      animation_state: 'seated',
+      seated_pc_id: null,
+      sent_at: Date.now(),
+    });
+    expect(getRemoteLecturerSeatOccupant()?.username).toBe('Raka');
+    useLabStore.getState().focusLecturerSeat();
+    expect(useLabStore.getState().lecturerSeated).toBe(false);
+    expect(useLabStore.getState().betuahFoodToast?.text).toContain('Kursi Dosen sudah diduduki Raka');
+
+    // Once Raka stands up (idle), Lecturer chair becomes available
+    useMultiplayerStore.getState().upsertRemoteState({
+      eventId: 'evt-seat-3',
+      player_id: 'player-a',
+      username: 'Raka',
+      avatar_color: '#0ea5e9',
+      position: { x: 2.0, y: 1.62, z: -4.0 },
+      rotation: { yaw: 0, pitch: 0 },
+      animation_state: 'idle',
+      seated_pc_id: null,
+      sent_at: Date.now(),
+    });
+    expect(getRemoteLecturerSeatOccupant()).toBeNull();
+    useLabStore.getState().focusLecturerSeat();
+    expect(useLabStore.getState().lecturerSeated).toBe(true);
+    useLabStore.getState().startRoaming();
+
+    // 3. Remote player "Raka" occupies PC-05 -> focusWorkstation('PC-05') is blocked
+    useMultiplayerStore.getState().upsertRemoteState({
+      eventId: 'evt-seat-4',
+      player_id: 'player-a',
+      username: 'Raka',
+      avatar_color: '#0ea5e9',
+      position: { x: -3.2, y: 1.22, z: -1.1 },
+      rotation: { yaw: 0, pitch: 0 },
+      animation_state: 'seated',
+      seated_pc_id: 'PC-05',
+      sent_at: Date.now(),
+    });
+    expect(getRemoteWorkstationSeatOccupant('PC-05')?.username).toBe('Raka');
+    useLabStore.getState().focusWorkstation('PC-05');
+    expect(useLabStore.getState().focusedWorkstationId).toBeNull();
+    expect(useLabStore.getState().betuahFoodToast?.text).toContain('PC-05 sudah diduduki Raka');
   });
 });

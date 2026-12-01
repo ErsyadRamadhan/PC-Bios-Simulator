@@ -55,6 +55,12 @@ import { ProjectorBeamSampler } from './projectorBeamSampler';
 import { isPcMirrorMediaKey } from './youtubeUtils';
 import { buildLabRoom } from './RoomBuilder';
 import { RemoteAvatarManager } from './RemoteAvatarManager';
+import {
+  getRemoteBetuahSeatOccupant,
+  getRemoteLecturerSeatOccupant,
+  getRemoteWorkstationSeatOccupant,
+  shouldYieldSeatToOccupant,
+} from './seatOccupancy';
 import { WHITEBOARD_BRUSH_PX } from './WhiteboardCanvas';
 import {
   buildAllWorkstations,
@@ -183,14 +189,7 @@ function pickActiveHit(
 }
 
 function getRemoteWorkstationOccupant(pcId: WorkstationId): string | null {
-  const { playerId, players } = useMultiplayerStore.getState();
-  const occupant = players.find(
-    (p) =>
-      p.seated_pc_id === pcId &&
-      p.player_id !== playerId &&
-      p.connection_status === 'online'
-  );
-  return occupant ? occupant.username : null;
+  return getRemoteWorkstationSeatOccupant(pcId)?.username ?? null;
 }
 
 function isTypingInTextField(el: Element | null): boolean {
@@ -254,7 +253,8 @@ function buildActionHint(
 function buildRoomInteractableHint(
   part: InteractablePart,
   hoveredFan?: { id: BetuahFanId; label: string } | null,
-  hoveredPlacedFoodId?: string | null
+  hoveredPlacedFoodId?: string | null,
+  hoveredBetuahSeatPose?: BetuahSeatPose | null
 ): string {
   const lab = useLabStore.getState();
   switch (part) {
@@ -313,8 +313,12 @@ function buildRoomInteractableHint(
       return '[Klik / E] Ambil Obeng Presisi';
     case 'CABINET_ITEM_CABLE':
       return '[Klik / E] Ambil Kabel LAN Cat6';
-    case 'LECTURER_CHAIR':
-      return '[Klik / E] Duduk di Kursi Dosen';
+    case 'LECTURER_CHAIR': {
+      const occ = getRemoteLecturerSeatOccupant();
+      return occ
+        ? `Kursi Dosen sudah diduduki ${occ.username} (tidak bisa duduk di situ)`
+        : '[Klik / E] Duduk di Kursi Dosen';
+    }
     case 'LAB_EXIT_PORTAL':
       return '[Klik / E / B] Pergi ke Betuah';
     case 'BETUAH_EXIT_PORTAL':
@@ -352,8 +356,14 @@ function buildRoomInteractableHint(
       const isOn = hoveredFan ? (lab.betuahFansOn[hoveredFan.id] ?? true) : true;
       return isOn ? `[Klik / E] Matikan ${label}` : `[Klik / E] Nyalakan ${label}`;
     }
-    case 'BETUAH_CHAIR':
-      return '[Klik / E] Duduk di Kursi';
+    case 'BETUAH_CHAIR': {
+      const occ = hoveredBetuahSeatPose
+        ? getRemoteBetuahSeatOccupant(hoveredBetuahSeatPose)
+        : null;
+      return occ
+        ? `Kursi sudah diduduki ${occ.username} (tidak bisa duduk di situ)`
+        : '[Klik / E] Duduk di Kursi';
+    }
     case 'BETUAH_ORDER_PAD':
       return lab.heldBetuahOrderSlip
         ? '[Klik / E] Buka & Edit Kertas Pesanan Bergaris'
@@ -2959,6 +2969,12 @@ export class LabSceneEngine {
       return;
     }
     if (part === 'LECTURER_CHAIR') {
+      const occ = getRemoteLecturerSeatOccupant();
+      if (occ) {
+        soundEngine.playDoorLocked();
+        lab.notifySeatBlocked(`Kursi Dosen sudah diduduki ${occ.username}, tidak bisa duduk di situ.`);
+        return;
+      }
       soundEngine.playKeyPress();
       lab.focusLecturerSeat();
       return;
@@ -3032,6 +3048,12 @@ export class LabSceneEngine {
     }
     if (part === 'BETUAH_CHAIR') {
       if (!this.hoveredBetuahSeatPose) return;
+      const occ = getRemoteBetuahSeatOccupant(this.hoveredBetuahSeatPose);
+      if (occ) {
+        soundEngine.playDoorLocked();
+        lab.notifySeatBlocked(`Kursi sudah diduduki ${occ.username}, silakan pilih kursi lain.`);
+        return;
+      }
       soundEngine.playKeyPress();
       lab.sitAtBetuahChair(this.hoveredBetuahSeatPose);
       return;
@@ -3825,7 +3847,12 @@ export class LabSceneEngine {
           storeNow.setHoveredTarget({
             pcId: null,
             part,
-            actionHint: buildRoomInteractableHint(part, this.hoveredBetuahFan, this.hoveredPlacedFoodId),
+            actionHint: buildRoomInteractableHint(
+              part,
+              this.hoveredBetuahFan,
+              this.hoveredPlacedFoodId,
+              this.hoveredBetuahSeatPose
+            ),
           });
           return;
         }
@@ -4349,6 +4376,23 @@ export class LabSceneEngine {
         });
       }
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());
+
+      // Simultaneous seat-race tie-breaker: never allow two players to stay overlapping on the same chair
+      if (lab.interactionMode === 'BETUAH_SEAT' && lab.betuahSeatPose) {
+        const occ = getRemoteBetuahSeatOccupant(lab.betuahSeatPose);
+        if (shouldYieldSeatToOccupant(occ) && occ) {
+          soundEngine.playDoorLocked();
+          lab.notifySeatBlocked(`Kursi sudah diduduki ${occ.username}, silakan pilih kursi lain.`);
+          lab.leaveBetuahSeat();
+        }
+      } else if (lab.interactionMode === 'LECTURER_SEAT') {
+        const occ = getRemoteLecturerSeatOccupant();
+        if (shouldYieldSeatToOccupant(occ) && occ) {
+          soundEngine.playDoorLocked();
+          lab.notifySeatBlocked(`Kursi Dosen sudah diduduki ${occ.username}, tidak bisa duduk di situ.`);
+          lab.leaveLecturerSeat();
+        }
+      }
       if (lab.activeLocation === 'LAB') {
         this.roomHandle?.updateRealtimeClock();
         this.roomHandle?.updateRoomState(

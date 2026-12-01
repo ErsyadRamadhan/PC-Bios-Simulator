@@ -18,6 +18,11 @@ import {
   type WorldLocation,
 } from '../lab3d/betuahLayout';
 import {
+  getRemoteBetuahSeatOccupant,
+  getRemoteLecturerSeatOccupant,
+  getRemoteWorkstationSeatOccupant,
+} from '../lab3d/seatOccupancy';
+import {
   BETUAH_TV_CHANNELS,
   sanitizeDirectVideoUrl,
   type BetuahTvMode,
@@ -503,6 +508,7 @@ export interface LabStoreActions {
   sitAtBetuahChair: (pose: BetuahSeatPose) => void;
   finishTransitionToBetuahSeat: () => void;
   leaveBetuahSeat: () => void;
+  notifySeatBlocked: (message: string) => void;
   setBetuahCashierModalOpen: (open: boolean) => void;
   setBetuahFridgeModalOpen: (open: boolean) => void;
   setBetuahOrderSlipModalOpen: (open: boolean) => void;
@@ -681,20 +687,31 @@ export const useLabStore = create<LabStore>()(
         }),
 
       focusWorkstation: (pcId) =>
-        set({
-          interactionMode: 'TRANSITIONING',
-          focusedWorkstationId: pcId,
-          isSpectating: false,
-          whiteboardFocused: false,
-          lecturerSeated: false,
-          isFocusMode: false,
-          hoveredTarget: null,
-          locatorOpen: false,
-          hardwareModalOpen: false,
-          projectorModalOpen: false,
-          acModalOpen: false,
-          lecturerModal: null,
-          activeEmote: null,
+        set((s) => {
+          const occupant = getRemoteWorkstationSeatOccupant(pcId);
+          if (occupant) {
+            return {
+              betuahFoodToast: {
+                text: `Kursi ${pcId} sudah diduduki ${occupant.username}, tidak bisa menimpa.`,
+                seq: (s.betuahFoodToast?.seq ?? 0) + 1,
+              },
+            };
+          }
+          return {
+            interactionMode: 'TRANSITIONING',
+            focusedWorkstationId: pcId,
+            isSpectating: false,
+            whiteboardFocused: false,
+            lecturerSeated: false,
+            isFocusMode: false,
+            hoveredTarget: null,
+            locatorOpen: false,
+            hardwareModalOpen: false,
+            projectorModalOpen: false,
+            acModalOpen: false,
+            lecturerModal: null,
+            activeEmote: null,
+          };
         }),
 
       spectateWorkstation: (pcId) =>
@@ -962,19 +979,30 @@ export const useLabStore = create<LabStore>()(
       returnAcRemote: () => set({ heldAcRemote: false }),
 
       focusLecturerSeat: () =>
-        set({
-          interactionMode: 'TRANSITIONING',
-          focusedWorkstationId: null,
-          isSpectating: false,
-          whiteboardFocused: false,
-          lecturerSeated: true,
-          isFocusMode: false,
-          hoveredTarget: null,
-          locatorOpen: false,
-          hardwareModalOpen: false,
-          projectorModalOpen: false,
-          acModalOpen: false,
-          lecturerModal: null,
+        set((s) => {
+          const occupant = getRemoteLecturerSeatOccupant();
+          if (occupant) {
+            return {
+              betuahFoodToast: {
+                text: `Kursi Dosen sudah diduduki ${occupant.username}, tidak bisa duduk di situ.`,
+                seq: (s.betuahFoodToast?.seq ?? 0) + 1,
+              },
+            };
+          }
+          return {
+            interactionMode: 'TRANSITIONING',
+            focusedWorkstationId: null,
+            isSpectating: false,
+            whiteboardFocused: false,
+            lecturerSeated: true,
+            isFocusMode: false,
+            hoveredTarget: null,
+            locatorOpen: false,
+            hardwareModalOpen: false,
+            projectorModalOpen: false,
+            acModalOpen: false,
+            lecturerModal: null,
+          };
         }),
 
       finishTransitionToLecturerSeat: () => {
@@ -1286,21 +1314,32 @@ export const useLabStore = create<LabStore>()(
         ),
 
       sitAtBetuahChair: (pose) =>
-        set({
-          interactionMode: 'TRANSITIONING',
-          focusedWorkstationId: null,
-          isSpectating: false,
-          whiteboardFocused: false,
-          lecturerSeated: false,
-          betuahSeatPose: pose,
-          betuahFloor: pose.floor,
-          isFocusMode: false,
-          hoveredTarget: null,
-          locatorOpen: false,
-          hardwareModalOpen: false,
-          projectorModalOpen: false,
-          acModalOpen: false,
-          lecturerModal: null,
+        set((s) => {
+          const occupant = getRemoteBetuahSeatOccupant(pose);
+          if (occupant) {
+            return {
+              betuahFoodToast: {
+                text: `Kursi sudah diduduki ${occupant.username}, silakan pilih kursi lain.`,
+                seq: (s.betuahFoodToast?.seq ?? 0) + 1,
+              },
+            };
+          }
+          return {
+            interactionMode: 'TRANSITIONING',
+            focusedWorkstationId: null,
+            isSpectating: false,
+            whiteboardFocused: false,
+            lecturerSeated: false,
+            betuahSeatPose: pose,
+            betuahFloor: pose.floor,
+            isFocusMode: false,
+            hoveredTarget: null,
+            locatorOpen: false,
+            hardwareModalOpen: false,
+            projectorModalOpen: false,
+            acModalOpen: false,
+            lecturerModal: null,
+          };
         }),
 
       finishTransitionToBetuahSeat: () => {
@@ -1315,6 +1354,14 @@ export const useLabStore = create<LabStore>()(
           betuahSeatPose: null,
           hoveredTarget: null,
         }),
+
+      notifySeatBlocked: (message) =>
+        set((s) => ({
+          betuahFoodToast: {
+            text: message,
+            seq: (s.betuahFoodToast?.seq ?? 0) + 1,
+          },
+        })),
 
       setBetuahCashierModalOpen: (open) => set({ betuahCashierModalOpen: open }),
 

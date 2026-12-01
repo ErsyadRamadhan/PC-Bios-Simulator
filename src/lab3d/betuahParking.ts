@@ -178,20 +178,6 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
     curbTex = trackTex(toTex(canvas, 6, 1, false));
   }
 
-  // Ribbed Milky-Blue Translucent Polycarbonate Canopy Sheet
-  let canopyTex: THREE.CanvasTexture | null = null;
-  const pc = safeMakeCanvas(256, 256);
-  if (pc) {
-    const { canvas, ctx } = pc;
-    ctx.fillStyle = '#dbeafe';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let x = 0; x < 256; x += 12) {
-      ctx.fillStyle = x % 24 === 0 ? 'rgba(96, 125, 160, 0.28)' : 'rgba(255, 255, 255, 0.45)';
-      ctx.fillRect(x, 0, 4, 256);
-    }
-    canopyTex = trackTex(toTex(canvas, 8, 2, false));
-  }
-
   // =========================================================================
   // 2. SHARED MATERIALS & SCULPTED MOTORCYCLE GEOMETRIES
   // =========================================================================
@@ -675,58 +661,29 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
   }
 
   // =========================================================================
-  // 5. SHADE CANOPY, CURB STRIPES, STALL LINES, PARKING SIGN & TRAFFIC CONES
+  // 5. STOREFRONT COLUMNS (FLUSH AT BUILDING / REAR SIDEWALK), CURB, LINES & CONES
   // =========================================================================
   const canopyGroup = new THREE.Group();
   canopyGroup.name = 'BetuahParkingCanopy';
-  const canopyZ0 = BETUAH_BOUNDS.maxZ + 0.08;
-  const canopyZ1 = 8.78;
-  const canopyY0 = BETUAH_L1_HEIGHT + 0.04;
-  const canopyY1 = 2.86;
-  const canopyDepth = Math.hypot(canopyZ1 - canopyZ0, canopyY0 - canopyY1);
-  const canopyTilt = Math.atan2(canopyY0 - canopyY1, canopyZ1 - canopyZ0);
-  const canopyMidZ = (canopyZ0 + canopyZ1) / 2;
-  const canopyMidY = (canopyY0 + canopyY1) / 2;
+  const colZ = BETUAH_BOUNDS.maxZ + 0.08;
+  const colH = BETUAH_L1_HEIGHT;
   const canopySpanW = 10.6;
 
   const pillarRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc43734, roughness: 0.62 }));
   const pillarYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe09a1d, roughness: 0.62 }));
   const pillarGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b9b35, roughness: 0.62 }));
 
-  // Dark iron rafters, front fascia beam & 4 slim ground columns (inner columns painted Red-Yellow-Green like Photo 1)
+  // 4 slim ground columns flush at building entrance / rear edge of sidewalk (no protruding translucent canopy)
   for (const rx of [34.86, 38.48, 41.52, 45.14]) {
-    const colH = canopyY1;
     if (rx === 41.52 || rx === 38.48) {
-      addBox(canopyGroup, 0.082, colH * 0.44, 0.082, rx, colH * 0.22, canopyZ1 - 0.1, pillarGreenMat);
-      addBox(canopyGroup, 0.082, colH * 0.14, 0.082, rx, colH * 0.51, canopyZ1 - 0.1, pillarYellowMat);
-      addBox(canopyGroup, 0.082, colH * 0.42, 0.082, rx, colH * 0.79, canopyZ1 - 0.1, pillarRedMat);
+      addBox(canopyGroup, 0.082, colH * 0.44, 0.082, rx, colH * 0.22, colZ, pillarGreenMat);
+      addBox(canopyGroup, 0.082, colH * 0.14, 0.082, rx, colH * 0.51, colZ, pillarYellowMat);
+      addBox(canopyGroup, 0.082, colH * 0.42, 0.082, rx, colH * 0.79, colZ, pillarRedMat);
     } else {
-      addBox(canopyGroup, 0.075, colH, 0.075, rx, colH / 2, canopyZ1 - 0.1, darkMetalMat);
+      addBox(canopyGroup, 0.075, colH, 0.075, rx, colH / 2, colZ, darkMetalMat);
     }
-    const rafter = addBox(canopyGroup, 0.06, 0.07, canopyDepth, rx, canopyMidY - 0.03, canopyMidZ, darkMetalMat);
-    rafter.rotation.x = canopyTilt;
   }
-  addBox(canopyGroup, canopySpanW, 0.075, 0.06, BETUAH_ORIGIN.x, canopyY1 - 0.03, canopyZ1 - 0.1, darkMetalMat);
-
-  const canopySheetMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: canopyTex ?? undefined,
-      transparent: true,
-      opacity: 0.48,
-      roughness: 0.35,
-      metalness: 0.06,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  const canopySheet = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(canopySpanW, canopyDepth)),
-    canopySheetMat
-  );
-  canopySheet.position.set(BETUAH_ORIGIN.x, canopyMidY + 0.02, canopyMidZ);
-  canopySheet.rotation.x = -Math.PI / 2 + canopyTilt;
-  canopyGroup.add(canopySheet);
+  addBox(canopyGroup, canopySpanW, 0.06, 0.06, BETUAH_ORIGIN.x, colH - 0.03, colZ, darkMetalMat);
   root.add(canopyGroup);
 
   // Black-and-white Indonesian striped curb along z = 9.12

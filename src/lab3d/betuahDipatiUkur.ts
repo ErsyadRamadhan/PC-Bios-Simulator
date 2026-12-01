@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BETUAH_BOUNDS, BETUAH_ORIGIN } from './betuahLayout';
+import { BETUAH_BOUNDS, BETUAH_L1_HEIGHT, BETUAH_ORIGIN } from './betuahLayout';
 
 export interface BetuahDipatiUkurHandle {
   group: THREE.Group;
@@ -693,15 +693,16 @@ export function buildBetuahDipatiUkurStreetscape(
 
   const fasciaW = 10.76;
   const fasciaH = 2.38;
-  const fasciaCenterY = 2.86 + fasciaH / 2; // 4.05 (spans y = 2.86..5.24)
-  const fasciaZ = 8.76;
+  const fasciaBottomY = BETUAH_L1_HEIGHT - 0.04; // 3.16 (flush over L1 front header, no canopy overhang)
+  const fasciaCenterY = fasciaBottomY + fasciaH / 2; // 4.35 (spans y = 3.16..5.54)
+  const fasciaZ = BETUAH_BOUNDS.maxZ + 0.14; // 6.14 (mounted directly on Betuah building front)
 
-  // Main front corrugated Red-Yellow-Green spandek wall
+  // Main front corrugated Red-Yellow-Green spandek signboard mounted directly on building
   addBox(
     facadeGroup,
     fasciaW,
     fasciaH,
-    0.1,
+    0.12,
     BETUAH_ORIGIN.x,
     fasciaCenterY,
     fasciaZ,
@@ -709,30 +710,36 @@ export function buildBetuahDipatiUkurStreetscape(
     'BetuahStorefrontFascia'
   );
   // Top & bottom galvanized flashing trims
-  addBox(facadeGroup, fasciaW + 0.08, 0.07, 0.16, BETUAH_ORIGIN.x, 5.26, fasciaZ, darkIronMat);
-  addBox(facadeGroup, fasciaW + 0.08, 0.06, 0.14, BETUAH_ORIGIN.x, 2.84, fasciaZ, darkIronMat);
-
-  // Side corrugated returns connecting front fascia back to Betuah L1 roof (z = 6.0..8.76)
-  for (const sx of [BETUAH_BOUNDS.minX - 0.14, BETUAH_BOUNDS.maxX + 0.14]) {
-    addBox(facadeGroup, 0.1, fasciaH, 2.86, sx, fasciaCenterY, 7.38, spandekMat);
-  }
-  // Sloped metal roof cap behind fascia covering porch (z = 6.0..8.76)
-  const fasciaRoof = addBox(
+  addBox(
     facadeGroup,
-    fasciaW + 0.04,
-    0.06,
-    2.96,
+    fasciaW + 0.08,
+    0.07,
+    0.18,
     BETUAH_ORIGIN.x,
-    4.65,
-    7.38,
-    darkRoofMat
+    fasciaBottomY + fasciaH + 0.02,
+    fasciaZ,
+    darkIronMat
   );
-  fasciaRoof.rotation.x = 0.28;
+  addBox(
+    facadeGroup,
+    fasciaW + 0.08,
+    0.06,
+    0.16,
+    BETUAH_ORIGIN.x,
+    fasciaBottomY - 0.02,
+    fasciaZ,
+    darkIronMat
+  );
+
+  // Shallow corrugated side end-caps seating fascia cleanly flush against building side walls
+  for (const sx of [BETUAH_BOUNDS.minX - 0.14, BETUAH_BOUNDS.maxX + 0.14]) {
+    addBox(facadeGroup, 0.1, fasciaH, 0.24, sx, fasciaCenterY, BETUAH_BOUNDS.maxZ + 0.06, spandekMat);
+  }
 
   // Iconic Circular "WARMINDO BETUAH" Logo Disc mounted dead-center on front fascia
   const logoDiscGroup = new THREE.Group();
   logoDiscGroup.name = 'BetuahRoundLogoSign';
-  logoDiscGroup.position.set(BETUAH_ORIGIN.x, 4.18, fasciaZ + 0.09);
+  logoDiscGroup.position.set(BETUAH_ORIGIN.x, fasciaCenterY + 0.1, fasciaZ + 0.1);
 
   const logoRimMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.45, metalness: 0.2 })
@@ -792,8 +799,8 @@ export function buildBetuahDipatiUkurStreetscape(
     yellowBannerMat
   );
   yellowBanner.name = 'BetuahFrontYellowBanner';
-  yellowBanner.position.set(BETUAH_BOUNDS.minX - 0.16, 2.32, 8.22);
-  yellowBanner.rotation.y = 0.28;
+  yellowBanner.position.set(BETUAH_BOUNDS.minX - 0.16, 2.32, BETUAH_BOUNDS.maxZ + 0.22);
+  yellowBanner.rotation.y = 0.24;
   facadeGroup.add(yellowBanner);
 
   // White Metal Wastafel (Hand-Washing Sink) on front-left paving (Photo 1 bottom-left)

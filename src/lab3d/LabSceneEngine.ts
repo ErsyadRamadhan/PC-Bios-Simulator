@@ -26,6 +26,7 @@ import {
   resolvePlayerMovement,
 } from './labLayout';
 import {
+  BETUAH_L2_FLOOR_Y,
   BETUAH_SPAWN_POSE,
   LAB_RETURN_POSE,
   type WorldLocation,
@@ -75,6 +76,11 @@ const PROJECTOR_WORLD_WIDTH =
 const PROJECTOR_CSS_PPM = PROJECTOR_CSS_HEIGHT / PROJECTOR_WORLD_HEIGHT; // 351.5625 px/m for scale(1,1,1) CSS3D
 const PROJECTOR_POS_Y = 1.78;
 const PROJECTOR_POS_Z = -ROOM_DEPTH / 2 + 0.048;
+const BETUAH_TV_WORLD_WIDTH = 1.38;
+const BETUAH_TV_WORLD_HEIGHT = 0.78;
+const BETUAH_TV_POS_X = 45.082;
+const BETUAH_TV_POS_Y = BETUAH_L2_FLOOR_Y + 2.12;
+const BETUAH_TV_POS_Z = -15.35;
 const ROAMING_FOV = 58;
 const OPERATOR_FOV = 48;
 const WHITEBOARD_FOV = 46;
@@ -317,10 +323,16 @@ function buildRoomInteractableHint(
     }
     case 'BETUAH_DJ_CONSOLE':
       return '[Klik / E] Buka DJ Playlist & Musik Club';
-    case 'BETUAH_TV':
-      return lab.betuahTvPoweredOn
-        ? `[Klik / E] Matikan TV | [N] Next Channel (${BETUAH_TV_CHANNELS[lab.betuahTvChannelIndex]?.name ?? 'CH 01'})`
-        : '[Klik / E] Nyalakan TV';
+    case 'BETUAH_TV': {
+      const sourceLabel = !lab.betuahTvPoweredOn
+        ? 'Mati'
+        : lab.betuahTvMode === 'YOUTUBE'
+          ? lab.betuahTvMediaTitle || 'YouTube / Kick'
+          : lab.betuahTvMode === 'VIDEO'
+            ? lab.betuahTvMediaTitle || 'Video'
+            : BETUAH_TV_CHANNELS[lab.betuahTvChannelIndex]?.name ?? 'CH 01';
+      return `[Klik / E] Kontrol Smart TV (${sourceLabel})`;
+    }
     case 'BETUAH_FAN': {
       const label = hoveredFan?.label ?? 'Kipas Angin';
       const isOn = hoveredFan ? (lab.betuahFansOn[hoveredFan.id] ?? true) : true;
@@ -361,6 +373,7 @@ export class LabSceneEngine {
   private container: HTMLElement;
   public readonly screenMountEl: HTMLDivElement;
   public readonly projectorMountEl: HTMLDivElement;
+  public readonly betuahTvMountEl: HTMLDivElement;
 
   private scene: THREE.Scene;
   private monitorCssScene = new THREE.Scene();
@@ -374,6 +387,9 @@ export class LabSceneEngine {
   private projectorCssObject: CSS3DObject | null = null;
   private projectorCutoutMesh: THREE.Mesh | null = null;
   private projectorCutoutMat: THREE.ShaderMaterial | null = null;
+  private betuahTvCssObject: CSS3DObject | null = null;
+  private betuahTvCutoutMesh: THREE.Mesh | null = null;
+  private betuahTvCutoutMat: THREE.ShaderMaterial | null = null;
 
   private textures: ReturnType<typeof createSharedLabTextures> | null = null;
   private monitorTextures: MonitorTextureManager | null = null;
@@ -490,12 +506,18 @@ export class LabSceneEngine {
   private unsubMultiplayerStore: (() => void) | null = null;
   private projectorBeamSampler = new ProjectorBeamSampler();
   private readonly tmpWbCenter = new THREE.Vector3(0, PROJECTOR_POS_Y, PROJECTOR_POS_Z);
+  private readonly tmpBetuahTvCenter = new THREE.Vector3(
+    BETUAH_TV_POS_X,
+    BETUAH_TV_POS_Y,
+    BETUAH_TV_POS_Z
+  );
   private readonly tmpCamForward = new THREE.Vector3();
   private readonly tmpToWb = new THREE.Vector3();
   private lastBeamUpdateMs = -1000;
   private lastBeamKey = '';
   private lastProjCamKey = '';
   private lastProjectorVisible = false;
+  private lastBetuahTvVisible = false;
   private prevFocusedId: WorkstationId | null = useLabStore.getState().focusedWorkstationId;
   private prevMode = useLabStore.getState().interactionMode;
   private prevFocusMode = useLabStore.getState().isFocusMode;
@@ -521,6 +543,13 @@ export class LabSceneEngine {
     this.projectorMountEl.style.overflow = 'hidden';
     this.projectorMountEl.style.background = '#000';
     this.projectorMountEl.style.pointerEvents = 'none';
+
+    this.betuahTvMountEl = document.createElement('div');
+    this.betuahTvMountEl.style.width = `${PROJECTOR_CSS_WIDTH}px`;
+    this.betuahTvMountEl.style.height = `${PROJECTOR_CSS_HEIGHT}px`;
+    this.betuahTvMountEl.style.overflow = 'hidden';
+    this.betuahTvMountEl.style.background = '#050810';
+    this.betuahTvMountEl.style.pointerEvents = 'none';
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xdbe2ea);
@@ -560,6 +589,7 @@ export class LabSceneEngine {
         this.screenMountEl.style.height = '100%';
         this.container.appendChild(this.screenMountEl);
         this.container.appendChild(this.projectorMountEl);
+        this.container.appendChild(this.betuahTvMountEl);
         return;
       }
 
@@ -675,6 +705,59 @@ export class LabSceneEngine {
       this.projectorCutoutMat = cutoutMat;
       this.projectorCutoutMesh = cutoutMesh;
 
+      // Betuah L2 Wall TV live CSS3D overlay + depth-tested alpha cutout (for YouTube, Kick.com & Video)
+      const betuahTvCssObj = new CSS3DObject(this.betuahTvMountEl);
+      this.betuahTvMountEl.style.pointerEvents = 'none';
+      betuahTvCssObj.scale.set(
+        (BETUAH_TV_WORLD_WIDTH * PROJECTOR_CSS_PPM) / PROJECTOR_CSS_WIDTH,
+        (BETUAH_TV_WORLD_HEIGHT * PROJECTOR_CSS_PPM) / PROJECTOR_CSS_HEIGHT,
+        1
+      );
+      betuahTvCssObj.position.set(
+        BETUAH_TV_POS_X * PROJECTOR_CSS_PPM,
+        BETUAH_TV_POS_Y * PROJECTOR_CSS_PPM,
+        BETUAH_TV_POS_Z * PROJECTOR_CSS_PPM
+      );
+      betuahTvCssObj.rotation.y = -Math.PI / 2;
+      betuahTvCssObj.visible = false;
+      this.projectorCssScene.add(betuahTvCssObj);
+      this.betuahTvCssObject = betuahTvCssObj;
+
+      const tvCutoutGeo = new THREE.PlaneGeometry(
+        BETUAH_TV_WORLD_WIDTH - 0.004,
+        BETUAH_TV_WORLD_HEIGHT - 0.004
+      );
+      const tvCutoutMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uDimAlpha: { value: 0.02 },
+        },
+        vertexShader: /* glsl */ `
+          void main() {
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uDimAlpha;
+          void main() {
+            gl_FragColor = vec4(0.0, 0.0, 0.0, uDimAlpha);
+          }
+        `,
+        blending: THREE.NoBlending,
+        depthTest: true,
+        depthWrite: true,
+        transparent: false,
+        side: THREE.FrontSide,
+      });
+      const tvCutoutMesh = new THREE.Mesh(tvCutoutGeo, tvCutoutMat);
+      tvCutoutMesh.name = 'BetuahTvAlphaCutout';
+      tvCutoutMesh.position.set(BETUAH_TV_POS_X - 0.002, BETUAH_TV_POS_Y, BETUAH_TV_POS_Z);
+      tvCutoutMesh.rotation.y = -Math.PI / 2;
+      tvCutoutMesh.visible = false;
+      tvCutoutMesh.raycast = () => {};
+      this.scene.add(tvCutoutMesh);
+      this.betuahTvCutoutMat = tvCutoutMat;
+      this.betuahTvCutoutMesh = tvCutoutMesh;
+
       this.textures = createSharedLabTextures(WORKSTATION_IDS);
       this.monitorTextures = new MonitorTextureManager();
       this.roomHandle = buildLabRoom(this.scene, this.textures);
@@ -754,6 +837,7 @@ export class LabSceneEngine {
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
+      lab.betuahTvModalOpen ||
       lab.lecturerModal !== null ||
       !lab.hoveredTarget
     ) {
@@ -1981,12 +2065,47 @@ export class LabSceneEngine {
       );
     }
 
+    if (this.betuahTvCssObject) this.betuahTvCssObject.visible = false;
+    if (this.betuahTvCutoutMesh) this.betuahTvCutoutMesh.visible = false;
     this.projectorCssObject.visible = showProjector;
     // Toggle visibility instead of display:none while active so Chromium keeps the video decoder warm
     this.projectorCssRenderer.domElement.style.visibility = showProjector ? 'visible' : 'hidden';
 
     if (showProjector !== this.lastProjectorVisible) {
       this.lastProjectorVisible = showProjector;
+      this.lastProjCamKey = '';
+    }
+  }
+
+  private syncBetuahTvOverlay(): void {
+    if (!this.betuahTvCssObject || !this.projectorCssRenderer) return;
+    const lab = useLabStore.getState();
+
+    this.tmpCamForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    this.tmpToWb.copy(this.tmpBetuahTvCenter).sub(this.camera.position).normalize();
+    const inFrontAndFacing =
+      this.camera.position.x < BETUAH_TV_POS_X - 0.12 &&
+      this.tmpCamForward.dot(this.tmpToWb) > 0.1;
+
+    const showBetuahTv =
+      lab.activeLocation === 'BETUAH' &&
+      !lab.betuahInClub &&
+      lab.betuahTvPoweredOn &&
+      (lab.betuahTvMode === 'YOUTUBE' || lab.betuahTvMode === 'VIDEO') &&
+      !this.isFlatFocusActive &&
+      inFrontAndFacing;
+
+    if (this.projectorCssObject) this.projectorCssObject.visible = false;
+    if (this.projectorCutoutMesh) this.projectorCutoutMesh.visible = false;
+
+    if (this.betuahTvCutoutMesh) {
+      this.betuahTvCutoutMesh.visible = showBetuahTv;
+    }
+    this.betuahTvCssObject.visible = showBetuahTv;
+    this.projectorCssRenderer.domElement.style.visibility = showBetuahTv ? 'visible' : 'hidden';
+
+    if (showBetuahTv !== this.lastBetuahTvVisible) {
+      this.lastBetuahTvVisible = showBetuahTv;
       this.lastProjCamKey = '';
     }
   }
@@ -2078,6 +2197,7 @@ export class LabSceneEngine {
       acModalOpen,
       betuahDjModalOpen,
       betuahCashierModalOpen,
+      betuahTvModalOpen,
       lecturerModal,
     } = useLabStore.getState();
     if (
@@ -2089,6 +2209,7 @@ export class LabSceneEngine {
       acModalOpen ||
       betuahDjModalOpen ||
       betuahCashierModalOpen ||
+      betuahTvModalOpen ||
       lecturerModal !== null
     ) {
       return;
@@ -2167,6 +2288,7 @@ export class LabSceneEngine {
       !lab.acModalOpen &&
       !lab.betuahDjModalOpen &&
       !lab.betuahCashierModalOpen &&
+      !lab.betuahTvModalOpen &&
       !lab.chatOpen &&
       lab.lecturerModal === null
     ) {
@@ -2325,6 +2447,7 @@ export class LabSceneEngine {
       !lab.acModalOpen &&
       !lab.betuahDjModalOpen &&
       !lab.betuahCashierModalOpen &&
+      !lab.betuahTvModalOpen &&
       lab.lecturerModal === null
     ) {
       const dx = e.clientX - this.dragLookLastX;
@@ -2432,6 +2555,7 @@ export class LabSceneEngine {
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
+      lab.betuahTvModalOpen ||
       lab.lecturerModal !== null ||
       !this.webglRenderer
     ) {
@@ -2768,8 +2892,9 @@ export class LabSceneEngine {
     }
     if (part === 'BETUAH_TV') {
       soundEngine.playAcBeep();
-      lab.toggleBetuahTvPower();
-      broadcastCurrentRoomEnvironment();
+      this.exitPointerLock();
+      this.clearMovementKeys();
+      lab.setBetuahTvModalOpen(true);
       return;
     }
     if (part === 'BETUAH_FAN') {
@@ -2928,6 +3053,7 @@ export class LabSceneEngine {
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
+      lab.betuahTvModalOpen ||
       lab.chatOpen ||
       lab.lecturerModal !== null
     ) {
@@ -2961,6 +3087,7 @@ export class LabSceneEngine {
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
+      lab.betuahTvModalOpen ||
       lab.chatOpen ||
       lab.lecturerModal !== null
     ) {
@@ -3217,11 +3344,20 @@ export class LabSceneEngine {
       if (this.projectorCssObject) {
         this.projectorCssObject.visible = false;
       }
+      if (this.projectorCutoutMesh) {
+        this.projectorCutoutMesh.visible = false;
+      }
       if (this.webglRenderer) {
         this.webglRenderer.shadowMap.autoUpdate = false;
         this.webglRenderer.toneMappingExposure = 1.04;
       }
     } else {
+      if (this.betuahTvCssObject) {
+        this.betuahTvCssObject.visible = false;
+      }
+      if (this.betuahTvCutoutMesh) {
+        this.betuahTvCutoutMesh.visible = false;
+      }
       this.clubAmbienceActive = false;
       this.lastClubProximity = 0;
       this.betuahHandle?.update(
@@ -3282,6 +3418,7 @@ export class LabSceneEngine {
       acModalOpen,
       betuahDjModalOpen,
       betuahCashierModalOpen,
+      betuahTvModalOpen,
       lecturerModal,
       glassDoorOpen,
       activeLocation,
@@ -3296,6 +3433,7 @@ export class LabSceneEngine {
       acModalOpen ||
       betuahDjModalOpen ||
       betuahCashierModalOpen ||
+      betuahTvModalOpen ||
       lecturerModal !== null
     )
       return;
@@ -3973,6 +4111,8 @@ export class LabSceneEngine {
             tvPoweredOn: lab.betuahTvPoweredOn,
             tvChannelIndex: lab.betuahTvChannelIndex,
             tvMuted: lab.betuahTvMuted,
+            tvVolume: lab.betuahTvVolume,
+            tvExternalOverlayActive: lab.betuahTvMode !== 'CHANNEL',
             audioVolume: lab.audioVolume,
             audioMuted: lab.audioMuted,
             inBetuah: lab.activeLocation === 'BETUAH',
@@ -3980,26 +4120,32 @@ export class LabSceneEngine {
           },
           dtSec
         );
+        if (lab.activeLocation === 'BETUAH') {
+          this.syncBetuahTvOverlay();
+        }
       }
       this.webglRenderer?.render(this.scene, this.camera);
       if (
         this.projectorCssRenderer &&
-        this.projectorCssObject?.visible &&
+        (this.projectorCssObject?.visible || this.betuahTvCssObject?.visible) &&
         !this.isFlatFocusActive
       ) {
         const p = this.camera.position;
         const q = this.camera.quaternion;
-        const camKey = `${p.x.toFixed(4)}|${p.y.toFixed(4)}|${p.z.toFixed(4)}|${q.x.toFixed(4)}|${q.y.toFixed(4)}|${q.z.toFixed(4)}|${q.w.toFixed(4)}|${this.camera.fov.toFixed(2)}|${this.camera.aspect.toFixed(3)}`;
+        const desiredFar = this.camera.far * PROJECTOR_CSS_PPM;
+        const camKey = `${p.x.toFixed(4)}|${p.y.toFixed(4)}|${p.z.toFixed(4)}|${q.x.toFixed(4)}|${q.y.toFixed(4)}|${q.z.toFixed(4)}|${q.w.toFixed(4)}|${this.camera.fov.toFixed(2)}|${this.camera.aspect.toFixed(3)}|${desiredFar.toFixed(0)}`;
         if (camKey !== this.lastProjCamKey) {
           this.lastProjCamKey = camKey;
           this.projectorCssCamera.position.copy(p).multiplyScalar(PROJECTOR_CSS_PPM);
           this.projectorCssCamera.quaternion.copy(q);
           if (
             this.projectorCssCamera.fov !== this.camera.fov ||
-            this.projectorCssCamera.aspect !== this.camera.aspect
+            this.projectorCssCamera.aspect !== this.camera.aspect ||
+            this.projectorCssCamera.far !== desiredFar
           ) {
             this.projectorCssCamera.fov = this.camera.fov;
             this.projectorCssCamera.aspect = this.camera.aspect;
+            this.projectorCssCamera.far = desiredFar;
             this.projectorCssCamera.updateProjectionMatrix();
           }
           this.projectorCssCamera.updateMatrixWorld();
@@ -4043,6 +4189,8 @@ export class LabSceneEngine {
     this.projectorBeamSampler.dispose();
     this.projectorCutoutMesh?.geometry.dispose();
     this.projectorCutoutMat?.dispose();
+    this.betuahTvCutoutMesh?.geometry.dispose();
+    this.betuahTvCutoutMat?.dispose();
     this.heldUsbHandle?.dispose();
     this.heldCabinetHandle?.dispose();
     this.heldAcRemoteHandle?.dispose();
@@ -4072,6 +4220,9 @@ export class LabSceneEngine {
     }
     if (this.projectorMountEl.parentElement) {
       this.projectorMountEl.parentElement.removeChild(this.projectorMountEl);
+    }
+    if (this.betuahTvMountEl.parentElement) {
+      this.betuahTvMountEl.parentElement.removeChild(this.betuahTvMountEl);
     }
   }
 }

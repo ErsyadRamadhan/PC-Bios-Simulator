@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { buildBetuahVenue } from '../lab3d/BetuahBuilder';
 import { createBetuahFoodMesh, createHeldBetuahFood } from '../lab3d/BetuahFoodModels';
+import { sanitizeDirectVideoUrl } from '../lab3d/betuahTvChannels';
 import { RemoteAvatarManager } from '../lab3d/RemoteAvatarManager';
 import { buildPcMirrorMediaKey, parseProjectorMediaKey } from '../lab3d/youtubeUtils';
 import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
@@ -236,5 +237,87 @@ describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Ca
     expect(screen.getByTestId('held-betuah-food-hud')).toHaveTextContent('Es Teh Manis Jumbo');
     await user.click(screen.getByTestId('betuah-food-toss-btn'));
     expect(useLabStore.getState().heldBetuahFood).toBeNull();
+  });
+
+  it('plays YouTube, Kick.com, direct Video URLs, local uploaded videos, and built-in channels on Betuah L2 Smart TV with security validation and multiplayer sync', async () => {
+    const user = userEvent.setup();
+
+    // 1. Security validation on direct video URLs
+    expect(sanitizeDirectVideoUrl('https://cdn.example.com/demo.mp4')).toBe(
+      'https://cdn.example.com/demo.mp4'
+    );
+    expect(sanitizeDirectVideoUrl('/videos/tv/channel1.mp4')).toBe('/videos/tv/channel1.mp4');
+    expect(sanitizeDirectVideoUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeDirectVideoUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
+    expect(sanitizeDirectVideoUrl('//evil.example/video.mp4')).toBeNull();
+
+    // 2. Open Smart TV Betuah modal from L2 HUD
+    useLabStore.getState().startRoaming();
+    useLabStore.getState().teleportToLocation('BETUAH');
+    useLabStore.getState().setBetuahFloor(2);
+    useLabStore.getState().sitAtBetuahChair({ x: 42.5, y: 4.52, z: -15.35, yaw: -Math.PI / 2, floor: 2 });
+    useLabStore.getState().finishTransitionToBetuahSeat();
+
+    render(<App />);
+
+    await user.click(screen.getByTestId('tv-open-modal-btn'));
+    expect(screen.getByTestId('betuah-tv-modal')).toBeInTheDocument();
+
+    // 3. Play a YouTube video on Betuah TV -> renders live YouTube iframe
+    await user.type(
+      screen.getByTestId('tv-youtube-url-input'),
+      'https://www.youtube.com/watch?v=jfKfPfyJRdk'
+    );
+    await user.click(screen.getByTestId('tv-play-youtube-btn'));
+    expect(screen.queryByTestId('betuah-tv-modal')).not.toBeInTheDocument();
+    expect(useLabStore.getState().betuahTvMode).toBe('YOUTUBE');
+    expect(useLabStore.getState().betuahTvMediaId).toBe('jfKfPfyJRdk');
+    const ytIframe = screen.getByTestId('betuah-tv-youtube-iframe') as HTMLIFrameElement;
+    expect(ytIframe.src).toContain('youtube.com/embed/jfKfPfyJRdk');
+
+    // 4. Reject unsafe video URL, then play valid MP4 URL -> renders <video> element
+    await user.click(screen.getByTestId('tv-open-modal-btn'));
+    await user.type(screen.getByTestId('tv-video-url-input'), 'javascript:alert(1)');
+    await user.click(screen.getByTestId('tv-play-video-url-btn'));
+    expect(screen.getByTestId('betuah-tv-error')).toBeInTheDocument();
+
+    await user.clear(screen.getByTestId('tv-video-url-input'));
+    await user.type(screen.getByTestId('tv-video-url-input'), 'https://cdn.example.com/betuah.mp4');
+    await user.click(screen.getByTestId('tv-play-video-url-btn'));
+    expect(useLabStore.getState().betuahTvMode).toBe('VIDEO');
+    const videoEl = screen.getByTestId('betuah-tv-video-element') as HTMLVideoElement;
+    expect(videoEl.getAttribute('src')).toBe('https://cdn.example.com/betuah.mp4');
+
+    // 5. Switch back to built-in channel CH 02 -> disables CSS3D overlay cleanly
+    await user.click(screen.getByTestId('tv-open-modal-btn'));
+    await user.click(screen.getByTestId('tv-channel-btn-2'));
+    expect(useLabStore.getState().betuahTvMode).toBe('CHANNEL');
+    expect(useLabStore.getState().betuahTvChannelIndex).toBe(1);
+    expect(screen.queryByTestId('betuah-tv-screen-surface')).not.toBeInTheDocument();
+
+    // 6. Remote room environment sync applies YouTube/Kick and rejects unsafe video URLs
+    act(() => {
+      useLabStore.getState().applyRemoteRoomEnvironment({
+        betuahTvPoweredOn: true,
+        betuahTvMode: 'YOUTUBE',
+        betuahTvMediaUrl: 'https://kick.com/xqc',
+        betuahTvMediaId: 'kick:channel:xqc',
+        betuahTvMediaTitle: 'Kick · xqc',
+        betuahTvStartedAt: Date.now(),
+      });
+    });
+    expect(useLabStore.getState().betuahTvMode).toBe('YOUTUBE');
+    const kickIframe = screen.getByTestId('betuah-tv-youtube-iframe') as HTMLIFrameElement;
+    expect(kickIframe.src).toContain('player.kick.com/xqc');
+
+    act(() => {
+      useLabStore.getState().applyRemoteRoomEnvironment({
+        betuahTvPoweredOn: true,
+        betuahTvMode: 'VIDEO',
+        betuahTvVideoSrc: 'javascript:evil()',
+      });
+    });
+    // Unsafe remote video URL must be ignored
+    expect(useLabStore.getState().betuahTvMode).toBe('YOUTUBE');
   });
 });

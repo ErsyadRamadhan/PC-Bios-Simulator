@@ -8,7 +8,11 @@ import type {
 import type { PartitionChallengeQuestion } from '../engine/partitionChallenge';
 import type { WorkstationId } from './workstationRegistry';
 import type { WorldLocation } from '../lab3d/betuahLayout';
-import { BETUAH_TV_CHANNELS } from '../lab3d/betuahTvChannels';
+import {
+  BETUAH_TV_CHANNELS,
+  sanitizeDirectVideoUrl,
+  type BetuahTvMode,
+} from '../lab3d/betuahTvChannels';
 import type { PlayerEmoteId } from '../multiplayer/types';
 
 export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
@@ -237,6 +241,14 @@ export interface LabStoreState extends LabSettings {
   betuahTvPoweredOn: boolean;
   betuahTvChannelIndex: number;
   betuahTvMuted: boolean;
+  betuahTvVolume: number;
+  betuahTvModalOpen: boolean;
+  betuahTvMode: BetuahTvMode;
+  betuahTvMediaUrl: string;
+  betuahTvMediaId: string | null;
+  betuahTvVideoSrc: string | null;
+  betuahTvMediaTitle: string;
+  betuahTvStartedAt: number | null;
   betuahFansOn: Record<BetuahFanId, boolean>;
   betuahSeatPose: BetuahSeatPose | null;
   betuahCashierModalOpen: boolean;
@@ -323,6 +335,12 @@ export interface LabStoreActions {
       betuahClubTrackStartedAt: number;
       betuahTvPoweredOn: boolean;
       betuahTvChannelIndex: number;
+      betuahTvMode: BetuahTvMode;
+      betuahTvMediaUrl: string;
+      betuahTvMediaId: string | null;
+      betuahTvVideoSrc: string | null;
+      betuahTvMediaTitle: string;
+      betuahTvStartedAt: number | null;
       betuahFansOn: Partial<Record<BetuahFanId, boolean>>;
     }>
   ) => void;
@@ -351,7 +369,12 @@ export interface LabStoreActions {
   toggleBetuahTvPower: () => void;
   nextBetuahTvChannel: () => void;
   prevBetuahTvChannel: () => void;
+  selectBetuahTvChannel: (index: number) => void;
   setBetuahTvMuted: (muted: boolean) => void;
+  setBetuahTvVolume: (volume: number) => void;
+  setBetuahTvModalOpen: (open: boolean) => void;
+  setBetuahTvYoutubeMedia: (url: string, mediaId: string, title?: string) => void;
+  setBetuahTvVideoMedia: (src: string, title?: string) => void;
   toggleBetuahFan: (fanId: BetuahFanId) => void;
   setBetuahFanOn: (fanId: BetuahFanId, on: boolean) => void;
   sitAtBetuahChair: (pose: BetuahSeatPose) => void;
@@ -446,6 +469,14 @@ export const useLabStore = create<LabStore>()(
       betuahTvPoweredOn: false,
       betuahTvChannelIndex: 0,
       betuahTvMuted: false,
+      betuahTvVolume: 80,
+      betuahTvModalOpen: false,
+      betuahTvMode: 'CHANNEL',
+      betuahTvMediaUrl: '',
+      betuahTvMediaId: null,
+      betuahTvVideoSrc: null,
+      betuahTvMediaTitle: '',
+      betuahTvStartedAt: null,
       betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
       betuahSeatPose: null,
       betuahCashierModalOpen: false,
@@ -477,6 +508,7 @@ export const useLabStore = create<LabStore>()(
           acModalOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
+          betuahTvModalOpen: false,
           lecturerModal: null,
         }),
 
@@ -490,6 +522,7 @@ export const useLabStore = create<LabStore>()(
           acModalOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
+          betuahTvModalOpen: false,
           lecturerModal: null,
           chatOpen: false,
           activeEmote: null,
@@ -821,6 +854,36 @@ export const useLabStore = create<LabStore>()(
             ...(typeof env.betuahTvChannelIndex === 'number'
               ? { betuahTvChannelIndex: nextTvChannel }
               : {}),
+            ...(env.betuahTvMode === 'CHANNEL' ||
+            env.betuahTvMode === 'YOUTUBE' ||
+            env.betuahTvMode === 'VIDEO'
+              ? {
+                  betuahTvMode:
+                    env.betuahTvMode === 'VIDEO' && !sanitizeDirectVideoUrl(env.betuahTvVideoSrc ?? '')
+                      ? s.betuahTvMode
+                      : env.betuahTvMode,
+                }
+              : {}),
+            ...(typeof env.betuahTvMediaUrl === 'string'
+              ? { betuahTvMediaUrl: env.betuahTvMediaUrl.slice(0, 2048) }
+              : {}),
+            ...(env.betuahTvMediaId !== undefined
+              ? { betuahTvMediaId: env.betuahTvMediaId }
+              : {}),
+            ...(env.betuahTvVideoSrc !== undefined
+              ? {
+                  betuahTvVideoSrc:
+                    env.betuahTvVideoSrc === null
+                      ? null
+                      : sanitizeDirectVideoUrl(env.betuahTvVideoSrc) ?? s.betuahTvVideoSrc,
+                }
+              : {}),
+            ...(typeof env.betuahTvMediaTitle === 'string'
+              ? { betuahTvMediaTitle: env.betuahTvMediaTitle.slice(0, 80) }
+              : {}),
+            ...(env.betuahTvStartedAt !== undefined
+              ? { betuahTvStartedAt: env.betuahTvStartedAt }
+              : {}),
             ...(env.betuahFansOn
               ? { betuahFansOn: { ...s.betuahFansOn, ...env.betuahFansOn } }
               : {}),
@@ -928,17 +991,58 @@ export const useLabStore = create<LabStore>()(
       nextBetuahTvChannel: () =>
         set((s) => ({
           betuahTvPoweredOn: true,
+          betuahTvMode: 'CHANNEL',
           betuahTvChannelIndex: (s.betuahTvChannelIndex + 1) % BETUAH_TV_CHANNELS.length,
         })),
 
       prevBetuahTvChannel: () =>
         set((s) => ({
           betuahTvPoweredOn: true,
+          betuahTvMode: 'CHANNEL',
           betuahTvChannelIndex:
             (s.betuahTvChannelIndex - 1 + BETUAH_TV_CHANNELS.length) % BETUAH_TV_CHANNELS.length,
         })),
 
+      selectBetuahTvChannel: (index) =>
+        set({
+          betuahTvPoweredOn: true,
+          betuahTvMode: 'CHANNEL',
+          betuahTvChannelIndex:
+            ((Math.round(index) % BETUAH_TV_CHANNELS.length) + BETUAH_TV_CHANNELS.length) %
+            BETUAH_TV_CHANNELS.length,
+        }),
+
       setBetuahTvMuted: (muted) => set({ betuahTvMuted: muted }),
+
+      setBetuahTvVolume: (volume) =>
+        set((s) => {
+          const clamped = Math.max(0, Math.min(100, Math.round(volume)));
+          return {
+            betuahTvVolume: clamped,
+            betuahTvMuted: clamped === 0 ? true : s.betuahTvMuted && clamped > 0 ? false : s.betuahTvMuted,
+          };
+        }),
+
+      setBetuahTvModalOpen: (open) => set({ betuahTvModalOpen: open }),
+
+      setBetuahTvYoutubeMedia: (url, mediaId, title = '') =>
+        set({
+          betuahTvPoweredOn: true,
+          betuahTvMode: 'YOUTUBE',
+          betuahTvMediaUrl: url.trim(),
+          betuahTvMediaId: mediaId,
+          betuahTvMediaTitle: title.trim() || 'YouTube / Kick',
+          betuahTvStartedAt: Date.now(),
+        }),
+
+      setBetuahTvVideoMedia: (src, title = '') =>
+        set({
+          betuahTvPoweredOn: true,
+          betuahTvMode: 'VIDEO',
+          betuahTvVideoSrc: src,
+          betuahTvMediaTitle: title.trim() || 'Video TV',
+          betuahTvStartedAt: Date.now(),
+        }),
 
       toggleBetuahFan: (fanId) =>
         set((s) => ({
@@ -1130,6 +1234,14 @@ export const useLabStore = create<LabStore>()(
           betuahTvPoweredOn: false,
           betuahTvChannelIndex: 0,
           betuahTvMuted: false,
+          betuahTvVolume: 80,
+          betuahTvModalOpen: false,
+          betuahTvMode: 'CHANNEL',
+          betuahTvMediaUrl: '',
+          betuahTvMediaId: null,
+          betuahTvVideoSrc: null,
+          betuahTvMediaTitle: '',
+          betuahTvStartedAt: null,
           betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
           betuahSeatPose: null,
           betuahCashierModalOpen: false,

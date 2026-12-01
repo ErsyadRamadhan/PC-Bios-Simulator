@@ -103,6 +103,8 @@ export interface BetuahUpdateState {
   tvPoweredOn?: boolean;
   tvChannelIndex?: number;
   tvMuted?: boolean;
+  tvVolume?: number;
+  tvExternalOverlayActive?: boolean;
   audioVolume?: number;
   audioMuted?: boolean;
   inBetuah?: boolean;
@@ -4332,7 +4334,8 @@ export function buildBetuahVenue(
         betuahSunLight.intensity = 1.15 * (1 - darkness) + 0.01 * darkness;
       }
 
-      const tvVisibleInBetuah = inBetuah && renderBetuahExterior;
+      const tvExternalOverlayActive = Boolean(state.tvExternalOverlayActive);
+      const tvVisibleInBetuah = inBetuah && renderBetuahExterior && !tvExternalOverlayActive;
       const chCount = BETUAH_TV_CHANNELS.length;
       const normalizedCh = ((tvChannelIndex % chCount) + chCount) % chCount;
       const channelChanged = normalizedCh !== activeTvChannelIdx;
@@ -4344,6 +4347,7 @@ export function buildBetuahVenue(
       activeTvInBetuah = tvVisibleInBetuah;
 
       tvLedMat.color.setHex(tvPoweredOn ? 0x22c55e : 0xdc2626);
+      tvScreenMesh.visible = !(tvPoweredOn && tvExternalOverlayActive && inBetuah && renderBetuahExterior);
 
       if (!tvPoweredOn) {
         tvFetchController?.abort();
@@ -4363,8 +4367,12 @@ export function buildBetuahVenue(
         }
       } else {
         if (tvVideoEl) {
-          tvVideoEl.muted = Boolean(tvMuted || audioMuted);
-          tvVideoEl.volume = Math.max(0, Math.min(1, audioVolume));
+          const tvVolScale =
+            typeof state.tvVolume === 'number'
+              ? Math.max(0, Math.min(1, state.tvVolume / 100))
+              : 1;
+          tvVideoEl.muted = Boolean(tvMuted || audioMuted || tvVolScale <= 0);
+          tvVideoEl.volume = Math.max(0, Math.min(1, audioVolume * tvVolScale));
         }
         if (powerChanged || channelChanged || venueChanged) {
           tvVideoReady = false;

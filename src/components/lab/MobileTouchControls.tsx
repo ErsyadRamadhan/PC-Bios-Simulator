@@ -29,6 +29,7 @@ export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsP
   const acModalOpen = useLabStore((s) => s.acModalOpen);
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
+  const betuahTvModalOpen = useLabStore((s) => s.betuahTvModalOpen);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const chatOpen = useLabStore((s) => s.chatOpen);
 
@@ -41,6 +42,7 @@ export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsP
     !acModalOpen &&
     !betuahDjModalOpen &&
     !betuahCashierModalOpen &&
+    !betuahTvModalOpen &&
     !chatOpen &&
     lecturerModal === null;
 

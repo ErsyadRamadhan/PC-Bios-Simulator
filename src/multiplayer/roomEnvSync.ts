@@ -1,3 +1,4 @@
+import { isLocalBlobVideoUrl } from '../lab3d/betuahTvChannels';
 import { useLabStore } from '../store/useLabStore';
 import { multiplayerService } from './multiplayerService';
 
@@ -7,6 +8,7 @@ import { multiplayerService } from './multiplayerService';
  */
 export function broadcastCurrentRoomEnvironment(): void {
   const s = useLabStore.getState();
+  const isLocalBlob = isLocalBlobVideoUrl(s.betuahTvVideoSrc);
   multiplayerService.broadcastRoomEnvironment({
     mainPowerOn: s.mainPowerOn,
     ceilingLightsOn: s.ceilingLightsOn,
@@ -29,6 +31,12 @@ export function broadcastCurrentRoomEnvironment(): void {
     betuahClubTrackStartedAt: s.betuahClubTrackStartedAt,
     betuahTvPoweredOn: s.betuahTvPoweredOn,
     betuahTvChannelIndex: s.betuahTvChannelIndex,
+    betuahTvMode: isLocalBlob ? 'CHANNEL' : s.betuahTvMode,
+    betuahTvMediaUrl: s.betuahTvMediaUrl,
+    betuahTvMediaId: s.betuahTvMediaId,
+    betuahTvVideoSrc: isLocalBlob ? null : s.betuahTvVideoSrc,
+    betuahTvMediaTitle: isLocalBlob ? '' : s.betuahTvMediaTitle,
+    betuahTvStartedAt: s.betuahTvStartedAt,
     betuahFansOn: { ...s.betuahFansOn },
   });
 }

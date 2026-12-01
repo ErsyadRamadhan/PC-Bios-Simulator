@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
 import { AcControlModal } from './components/lab/AcControlModal';
 import { BetuahCashierModal } from './components/lab/BetuahCashierModal';
+import { BetuahTvControlModal } from './components/lab/BetuahTvControlModal';
+import { BetuahTvScreenSurface } from './components/lab/BetuahTvScreenSurface';
 import { ClubDjModal } from './components/lab/ClubDjModal';
 import { LabChatPanel } from './components/lab/LabChatPanel';
 import { LabHud } from './components/lab/LabHud';
@@ -39,6 +41,7 @@ export function App() {
   const engineRef = useRef<LabSceneEngine | null>(null);
   const [screenMountEl, setScreenMountEl] = useState<HTMLDivElement | null>(null);
   const [projectorMountEl, setProjectorMountEl] = useState<HTMLDivElement | null>(null);
+  const [betuahTvMountEl, setBetuahTvMountEl] = useState<HTMLDivElement | null>(null);
   const [operatorBarHeightPx, setOperatorBarHeightPx] = useState(36);
   const [mobileKeyboardHeightPx, setMobileKeyboardHeightPx] = useState(0);
 
@@ -63,6 +66,7 @@ export function App() {
   const acModalOpen = useLabStore((s) => s.acModalOpen);
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
+  const betuahTvModalOpen = useLabStore((s) => s.betuahTvModalOpen);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const acPoweredOn = useLabStore((s) => s.acPoweredOn);
@@ -85,6 +89,7 @@ export function App() {
   const setAcModalOpen = useLabStore((s) => s.setAcModalOpen);
   const setBetuahDjModalOpen = useLabStore((s) => s.setBetuahDjModalOpen);
   const setBetuahCashierModalOpen = useLabStore((s) => s.setBetuahCashierModalOpen);
+  const setBetuahTvModalOpen = useLabStore((s) => s.setBetuahTvModalOpen);
   const setLecturerModal = useLabStore((s) => s.setLecturerModal);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
 
@@ -97,12 +102,14 @@ export function App() {
     engineRef.current = engine;
     setScreenMountEl(engine.screenMountEl);
     setProjectorMountEl(engine.projectorMountEl);
+    setBetuahTvMountEl(engine.betuahTvMountEl);
 
     return () => {
       engine.dispose();
       engineRef.current = null;
       setScreenMountEl(null);
       setProjectorMountEl(null);
+      setBetuahTvMountEl(null);
       soundEngine.dispose();
     };
   }, []);
@@ -365,6 +372,7 @@ export function App() {
         !acModalOpen &&
         !betuahDjModalOpen &&
         !betuahCashierModalOpen &&
+        !betuahTvModalOpen &&
         lecturerModal === null &&
         (interactionMode === 'ROAMING' ||
           interactionMode === 'BETUAH_SEAT' ||
@@ -425,6 +433,12 @@ export function App() {
       if (betuahCashierModalOpen) {
         e.preventDefault();
         setBetuahCashierModalOpen(false);
+        return;
+      }
+
+      if (betuahTvModalOpen) {
+        e.preventDefault();
+        setBetuahTvModalOpen(false);
         return;
       }
 
@@ -511,10 +525,12 @@ export function App() {
     acModalOpen,
     betuahDjModalOpen,
     betuahCashierModalOpen,
+    betuahTvModalOpen,
     lecturerModal,
     setAcModalOpen,
     setBetuahDjModalOpen,
     setBetuahCashierModalOpen,
+    setBetuahTvModalOpen,
     setChatOpen,
     setHardwareModalOpen,
     setLecturerModal,
@@ -559,6 +575,7 @@ export function App() {
       )}
 
       {projectorMountEl && createPortal(<ProjectorScreenSurface />, projectorMountEl)}
+      {betuahTvMountEl && createPortal(<BetuahTvScreenSurface />, betuahTvMountEl)}
 
       {interactionMode === 'WHITEBOARD' && (
         <WhiteboardToolbar
@@ -571,6 +588,7 @@ export function App() {
       <AcControlModal />
       <ClubDjModal />
       <BetuahCashierModal />
+      <BetuahTvControlModal />
       <LecturerSeatBar />
       <AttendanceBookModal />
       <LecturerLaptopModal />

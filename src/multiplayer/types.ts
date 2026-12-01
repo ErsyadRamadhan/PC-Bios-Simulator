@@ -9,6 +9,7 @@ import type {
 import type { BiosScreenSnapshot } from '../store/biosScreenSync';
 import type { DesktopScreenSnapshot } from '../store/desktopScreenSync';
 import type { BetuahFanId, WhiteboardTool } from '../store/useLabStore';
+import type { BetuahTvMode } from '../lab3d/betuahTvChannels';
 import type { WorkstationId } from '../store/workstationRegistry';
 
 export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard';
@@ -146,6 +147,12 @@ export interface SharedRoomEnvironmentState {
   betuahClubTrackStartedAt?: number;
   betuahTvPoweredOn?: boolean;
   betuahTvChannelIndex?: number;
+  betuahTvMode?: BetuahTvMode;
+  betuahTvMediaUrl?: string;
+  betuahTvMediaId?: string | null;
+  betuahTvVideoSrc?: string | null;
+  betuahTvMediaTitle?: string;
+  betuahTvStartedAt?: number | null;
   betuahFansOn?: Partial<Record<BetuahFanId, boolean>>;
   updatedAt?: number;
   updatedBy?: string;

@@ -10,6 +10,7 @@ import {
 import {
   WINDOWS_EDITIONS,
   buildBootMenuEntries,
+  formatBiosDisplayDate,
   getCpuSpec,
   isDiskPhysicallyConnected,
 } from '../engine/hardware';
@@ -133,11 +134,8 @@ function drawMnemonicText(
 }
 
 function buildFallbackBiosSnapshot(snap: SimulationStoreState): BiosScreenSnapshot {
-  const cpu = getCpuSpec(snap.hardware.cpuId);
   const ssd = snap.disks.find((d) => d.key === 'disk-0');
-  const usb = snap.disks.find((d) => d.isRemovable);
   const ssdConnected = isDiskPhysicallyConnected(ssd, snap.hardware, snap.bios);
-  const usbConnected = isDiskPhysicallyConnected(usb, snap.hardware, snap.bios);
 
   return {
     activeTab: 'Main',
@@ -146,30 +144,24 @@ function buildFallbackBiosSnapshot(snap: SimulationStoreState): BiosScreenSnapsh
     selectedIndex: 0,
     rows: [
       { label: 'System Time', value: `[${snap.bios.systemTime}]` },
-      { label: 'System Date', value: `[${snap.bios.systemDate}]` },
-      { label: 'BIOS Vendor', value: snap.hardware.biosVendor, readonly: true },
-      { label: 'BIOS Version', value: snap.hardware.biosVersion, readonly: true },
-      { label: 'BIOS ID', value: snap.hardware.biosId, readonly: true },
-      { label: 'Processor Type', value: cpu.name, readonly: true },
-      { label: 'Processor Speed', value: `${cpu.clockGhz.toFixed(2)} GHz`, readonly: true },
+      { label: 'System Date', value: `[${formatBiosDisplayDate(snap.bios.systemDate)}]` },
+      { label: 'Legacy Diskette A', value: `[${snap.bios.legacyDisketteA}]` },
+      { label: '► Primary IDE Master', value: ': [Not Detected]', spacerBefore: true },
+      { label: '► Primary IDE Slave', value: ': [Not Detected]' },
       {
-        label: 'Installed Memory',
-        value: `${snap.hardware.ramGb * 1024} MB (DDR3-${snap.hardware.ramSpeedMhz})`,
-        readonly: true,
+        label: '► SATA 1',
+        value: ssdConnected && ssd ? ': [MidasForce SSD 256]' : ': [Not Detected]',
       },
-      {
-        label: '► Primary SATA Device',
-        value: ssdConnected && ssd ? `[${ssd.model}]` : '[Not Detected]',
-      },
-      {
-        label: 'USB Device Information',
-        value: usbConnected && usb ? `${usb.model} (16 GB)` : 'None Detected',
-        readonly: true,
-      },
+      { label: '► SATA 2', value: ': [Not Detected]' },
+      { label: '► SATA 3', value: ': [Not Detected]' },
+      { label: '► SATA 4', value: ': [Not Detected]' },
+      { label: '► IDE Configuration', spacerBefore: true },
+      { label: '► System Information', spacerBefore: true },
     ],
     helpTitle: 'System Time',
-    helpText: 'Use [Enter] to edit system time (HH:MM:SS).',
-    shortcutActionLine: 'Enter  Select',
+    helpText:
+      'Use [ENTER], [TAB] or [SHIFT-TAB] to select a field.\n\nUse [+] or [-] to configure system Time.',
+    shortcutActionLine: '+-     Change Field',
     statusMsg: '',
     rev: 0,
   };
@@ -579,14 +571,16 @@ export class MonitorTextureManager {
       const labelW = ctx.measureText(tab).width;
       const boxW = Math.ceil(labelW) + 40;
       const isActive = tab === view.activeTab;
+      const hiddenInSubmenu = view.submenu !== null && !isActive;
       if (isActive) {
         ctx.fillStyle = '#c0c0c0';
         ctx.fillRect(tabX, tabBarY + 2, boxW, tabBarH - 2);
         ctx.fillStyle = '#0000aa';
-      } else {
+        ctx.fillText(tab, tabX + 20, tabBarY + 24);
+      } else if (!hiddenInSubmenu) {
         ctx.fillStyle = '#c0c0c0';
+        ctx.fillText(tab, tabX + 20, tabBarY + 24);
       }
-      ctx.fillText(tab, tabX + 20, tabBarY + 24);
       tabX += boxW + 4;
     }
 
@@ -633,12 +627,25 @@ export class MonitorTextureManager {
     ctx.fillStyle = '#000080';
     ctx.fillRect(leftX, panelY + 40, leftW, 2);
 
-    const rowStartY = panelY + 54;
-    const rowHeight = 36;
+    let cursorY = panelY + 54;
+    if (view.infoLines && view.infoLines.length > 0) {
+      ctx.fillStyle = '#000000';
+      ctx.font = 'bold 16.5px Consolas, monospace';
+      for (const infoLine of view.infoLines) {
+        ctx.fillText(infoLine, leftX + 12, cursorY + 16);
+        cursorY += 24;
+      }
+      cursorY += 10;
+    }
+
+    const rowHeight = 32;
     const visibleRows = view.rows.slice(0, 14);
     for (let i = 0; i < visibleRows.length; i += 1) {
       const row = visibleRows[i];
-      const ry = rowStartY + i * (rowHeight + 4);
+      if (row.spacerBefore && i > 0) {
+        cursorY += 10;
+      }
+      const ry = cursorY;
       if (ry + rowHeight > panelY + panelH - 8) break;
 
       const isSelected = i === view.selectedIndex;
@@ -647,44 +654,83 @@ export class MonitorTextureManager {
         ctx.fillRect(leftX, ry, leftW, rowHeight);
       }
 
-      ctx.font = `${isSelected ? 'bold ' : ''}18px Consolas, monospace`;
+      ctx.font = `${isSelected ? 'bold ' : ''}17px Consolas, monospace`;
       ctx.fillStyle = isSelected ? '#ffffff' : row.readonly ? '#333333' : '#0000aa';
 
+      const indentOffset = row.indent ? 24 : 12;
       const valWidth = row.value ? ctx.measureText(row.value).width + 24 : 0;
-      drawTruncated(ctx, row.label, leftX + 12, ry + 24, Math.max(120, leftW - valWidth - 16));
+      drawTruncated(
+        ctx,
+        row.label,
+        leftX + indentOffset,
+        ry + 22,
+        Math.max(120, leftW - valWidth - indentOffset - 4)
+      );
 
       if (row.value) {
         ctx.textAlign = 'right';
-        ctx.font = `${isSelected || !row.readonly ? 'bold ' : ''}18px Consolas, monospace`;
+        ctx.font = `${isSelected || !row.readonly ? 'bold ' : ''}17px Consolas, monospace`;
         ctx.fillStyle = isSelected ? '#ffff55' : '#000000';
-        ctx.fillText(row.value, leftX + leftW - 12, ry + 24);
+        ctx.fillText(row.value, leftX + leftW - 12, ry + 22);
         ctx.textAlign = 'left';
       }
+      cursorY += rowHeight + 3;
     }
 
-    // 5. Right Column: Item Help (top) + AMI Shortcut Legend (bottom)
+    // 5. Right Column: Options Box or Item Help (top) + AMI Shortcut Legend (bottom)
     const rightX = splitX + 18;
     const rightW = panelX + panelW - rightX - 16;
 
-    ctx.fillStyle = '#000080';
-    ctx.font = 'bold 17px Consolas, monospace';
-    drawTruncated(ctx, view.helpTitle, rightX, panelY + 30, rightW);
-    ctx.fillStyle = '#808080';
-    ctx.fillRect(rightX, panelY + 40, rightW, 1);
+    if (view.options && view.options.length > 0) {
+      ctx.fillStyle = '#000080';
+      ctx.fillRect(rightX, panelY + 12, rightW, 28);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 16.5px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Options', rightX + rightW / 2, panelY + 31);
+      ctx.textAlign = 'left';
 
-    ctx.fillStyle = '#000080';
-    ctx.font = '16px Consolas, monospace';
-    const helpLines = wrapTextLines(ctx, view.helpText, rightW, 8);
-    helpLines.forEach((line, idx) => {
-      ctx.fillText(line, rightX, panelY + 66 + idx * 24);
-    });
+      let optY = panelY + 62;
+      ctx.font = 'bold 16px Consolas, monospace';
+      for (const opt of view.options) {
+        ctx.fillStyle = opt === view.activeOption ? '#000000' : '#0000aa';
+        ctx.fillText(opt, rightX + 6, optY);
+        optY += 23;
+      }
+
+      if (view.helpText && optY + 36 < panelY + panelH - 190) {
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(rightX, optY + 2, rightW, 1);
+        ctx.fillStyle = '#000080';
+        ctx.font = '14.5px Consolas, monospace';
+        const helpLines = wrapTextLines(ctx, view.helpText, rightW, 4);
+        helpLines.forEach((line, idx) => {
+          ctx.fillText(line, rightX, optY + 22 + idx * 20);
+        });
+      }
+    } else {
+      ctx.fillStyle = '#000080';
+      ctx.font = 'bold 16px Consolas, monospace';
+      let helpY = panelY + 32;
+      const paragraphs = view.helpText.split('\n');
+      for (const para of paragraphs) {
+        if (!para.trim()) {
+          helpY += 14;
+          continue;
+        }
+        const wrapped = wrapTextLines(ctx, para, rightW, 6);
+        for (const line of wrapped) {
+          ctx.fillText(line, rightX, helpY);
+          helpY += 23;
+        }
+      }
+    }
 
     const shortcuts = [
       '←→     Select Screen',
       '↑↓     Select Item',
       view.shortcutActionLine,
       'F1     General Help',
-      'F9     Load Defaults',
       'F10    Save and Exit',
       'ESC    Exit',
     ];

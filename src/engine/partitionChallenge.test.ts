@@ -41,7 +41,11 @@ describe('Partition Random Challenge Engine', () => {
     const question = generateRandomPartitionQuestion(MIDASFORCE_CAPACITY_MB, () => 0.4);
     const [t1, t2] = question.targets.map((t) => t.targetGB);
     const hw = createDefaultHardware();
-    const uefiBios = { ...createDefaultBiosConfig(), sataControllerEnabled: true };
+    const uefiBios = {
+      ...createDefaultBiosConfig(),
+      sataControllerEnabled: true,
+      bootMode: 'UEFI' as const,
+    };
 
     // Empty disk -> 0/3
     let disks = createDefaultDisks();
@@ -107,7 +111,11 @@ describe('Partition Random Challenge Engine', () => {
       ],
     };
     const hw = createDefaultHardware();
-    const bios = { ...createDefaultBiosConfig(), sataControllerEnabled: true };
+    const bios = {
+      ...createDefaultBiosConfig(),
+      sataControllerEnabled: true,
+      bootMode: 'UEFI' as const,
+    };
 
     // 75.0 GB exactly on P1 (with EFI+MSR=116 MB inside first create -> pass exact 75*1024 + 116)
     let disks = createDefaultDisks();

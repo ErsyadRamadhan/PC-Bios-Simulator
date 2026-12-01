@@ -161,19 +161,20 @@ describe('Mobile adaptation & touch controls', () => {
     expect(await screen.findByTestId('mobile-pc-keyboard')).toBeInTheDocument();
     expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[Not Detected]');
 
-    // Navigate BIOS purely using virtual touch buttons: Right -> Down -> Down -> Enter -> Enter -> F10 -> Enter
-    await user.click(screen.getByTestId('vkey-right'));
-    await user.click(screen.getByTestId('vkey-down'));
-    await user.click(screen.getByTestId('vkey-down'));
+    // Navigate BIOS purely using virtual touch buttons: Main -> IDE Configuration (Up x2 wrap) -> ATA/IDE Configuration [Enhanced] -> F10 -> Enter
+    await user.click(screen.getByTestId('vkey-up'));
+    await user.click(screen.getByTestId('vkey-up'));
     await user.click(screen.getByTestId('vkey-enter'));
-    expect(screen.getByTestId('bios-item-sata-ctrl')).toHaveTextContent('[Disabled]');
+    expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Disabled]');
 
     await user.click(screen.getByTestId('vkey-enter'));
-    expect(screen.getByTestId('bios-item-sata-ctrl')).toHaveTextContent('[Enabled]');
+    await user.click(screen.getByTestId('vkey-enter'));
+    expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Enhanced]');
 
     await user.click(screen.getByTestId('vkey-f10'));
     await user.click(screen.getByTestId('vkey-enter'));
     expect(getWorkstationStore('PC-03').getState().bios.sataControllerEnabled).toBe(true);
+    expect(getWorkstationStore('PC-03').getState().bios.ideConfiguration).toBe('Enhanced');
 
     // Transition to Disk Partitioning -> verify virtual numpad toggle & hide/show controls
     act(() => {

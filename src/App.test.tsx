@@ -56,53 +56,62 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
       'v02.58 (C)Copyright 1985-2007, American Megatrends, Inc.'
     );
     expect(screen.getByText('F10 Save and Exit')).toBeInTheDocument();
-    // By default SATA Controller is Disabled -> MidasForce SSD is NOT detected yet
+    // By default Legacy Diskette A is [1.44M, 3.5 in.] and SATA/IDE Controller is Disabled -> MidasForce SSD is NOT detected yet
+    expect(screen.getByTestId('bios-item-legacy-diskette')).toHaveTextContent('[1.44M, 3.5 in.]');
     expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[Not Detected]');
 
-    // Pure keyboard navigation inside BIOS: Advanced -> SATA Configuration submenu
-    await user.keyboard('{ArrowRight}');
-    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
-    expect(screen.getByTestId('bios-item-sata-ctrl')).toHaveTextContent('[Disabled]');
-    expect(screen.getByTestId('bios-item-sata-port-1')).toHaveTextContent('[Not Present]');
+    // Pure keyboard navigation inside BIOS: Main -> IDE Configuration (index 9 via ArrowUp x2 wrap, Gambar 42)
+    await user.keyboard('{ArrowUp}{ArrowUp}{Enter}');
+    expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Disabled]');
+    expect(screen.getByTestId('bios-options-panel')).toHaveTextContent('Enhanced');
 
-    // Enable OnChip SATA Controller in draft -> remains [Not Present] until Save & Exit + Restart
-    await user.keyboard('{Enter}');
-    expect(screen.getByTestId('bios-item-sata-ctrl')).toHaveTextContent('[Enabled]');
-    expect(screen.getByTestId('bios-item-sata-port-1')).toHaveTextContent('[Not Present]');
+    // Change ATA/IDE Configuration: [Disabled] -> [Compatible] -> [Enhanced]
+    await user.keyboard('{Enter}{Enter}');
+    expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Enhanced]');
+    expect(screen.getByTestId('bios-item-ide-enhanced-mode')).toHaveTextContent('[S-ATA]');
+    expect(screen.getByTestId('bios-item-ide-timeout')).toHaveTextContent('[35]');
 
-    // Exit submenu via ESC -> navigate to Boot tab -> Boot Mode -> change to Legacy BIOS via Enter
-    await user.keyboard('{Escape}');
+    // Exit submenu via ESC -> Advanced tab (Gambar 43: verify exact 6 submenus)
+    await user.keyboard('{Escape}{ArrowRight}');
+    expect(screen.getByTestId('bios-item-adv-jumperfree')).toHaveTextContent('JumperFree Configuration');
+    expect(screen.getByTestId('bios-item-adv-usb')).toHaveTextContent('USB Configuration');
+    expect(screen.getByTestId('bios-item-adv-cpu')).toHaveTextContent('CPU Configuration');
+    expect(screen.getByTestId('bios-item-adv-chipset')).toHaveTextContent('Chipset');
+    expect(screen.getByTestId('bios-item-adv-onboard')).toHaveTextContent('Onboard Devices Configuration');
+    expect(screen.getByTestId('bios-item-adv-pci')).toHaveTextContent('PCIPnP');
+
+    // Navigate to Boot tab -> Boot Settings Configuration -> change Boot Mode Select from Legacy BIOS to UEFI
     await user.keyboard('{ArrowRight}{ArrowRight}');
-    expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[UEFI]');
-    await user.keyboard(
-      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}'
-    );
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[Legacy BIOS]');
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[UEFI]');
 
     // Toggle Focus / Exit Focus via outer HUD while preserving BIOS draft & keyboard-only focus lock
     await user.click(screen.getByTestId('focus-mode-btn'));
     expect(useLabStore.getState().isFocusMode).toBe(true);
     expect(screen.getByTestId('exit-focus-btn')).toHaveTextContent('Exit Focus');
-    expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[Legacy BIOS]');
+    expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[UEFI]');
 
     await user.click(screen.getByTestId('exit-focus-btn'));
     expect(useLabStore.getState().isFocusMode).toBe(false);
     expect(screen.getByTestId('focus-mode-btn')).toHaveTextContent('Focus');
-    expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[Legacy BIOS]');
+    expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[UEFI]');
 
-    // Bare ESC inside BIOS opens Discard dialog (does NOT leave workstation); F10 + Enter saves & restarts
+    // F10 + Enter saves & restarts
     await user.keyboard('{F10}{Enter}');
     expect(getWorkstationStore('PC-01').getState().bios.sataControllerEnabled).toBe(true);
-    expect(getWorkstationStore('PC-01').getState().bios.bootMode).toBe('LEGACY');
+    expect(getWorkstationStore('PC-01').getState().bios.ideConfiguration).toBe('Enhanced');
+    expect(getWorkstationStore('PC-01').getState().bios.bootMode).toBe('UEFI');
 
-    // Simulate restart POST -> re-entering BIOS Setup now detects MidasForce SSD 256 GB!
+    // Simulate restart POST -> re-entering BIOS Setup now detects MidasForce SSD on SATA 1!
     act(() => {
       useSimulationStore.getState().transitionTo('BIOS_POST');
       useSimulationStore.getState().transitionTo('BIOS_SETUP');
     });
-    expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[MidasForce SSD 256 GB]');
+    expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[MidasForce SSD 256]');
 
-    // Return to 3D lab and inspect PC-02 -> remains powered off & UEFI
+    // Return to 3D lab and inspect PC-02 -> remains powered off & Legacy BIOS
     await user.click(screen.getByTestId('leave-workstation-btn'));
     expect(useLabStore.getState().interactionMode).toBe('ROAMING');
 
@@ -110,7 +119,99 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     await user.click(screen.getByTestId('quick-operate-PC-02'));
     expect(screen.getByTestId('monitor-off-surface')).toBeInTheDocument();
     expect(getWorkstationStore('PC-02').getState().state).toBe('OFF');
-    expect(getWorkstationStore('PC-02').getState().bios.bootMode).toBe('UEFI');
+    expect(getWorkstationStore('PC-02').getState().bios.bootMode).toBe('LEGACY');
+  });
+
+  it('matches the UNIKOM Lab Hardware Komputer AMIBIOS v02.58 flow (Gambar 40-47)', async () => {
+    const user = userEvent.setup();
+    useLabStore.getState().focusWorkstation('PC-06');
+    useLabStore.getState().finishTransitionToWorkstation();
+
+    const pc6 = getWorkstationStore('PC-06').getState;
+    pc6().setDiskAttached('usb-0', true);
+    pc6().powerOn();
+    pc6().transitionTo('BIOS_POST');
+    pc6().transitionTo('BIOS_SETUP');
+
+    render(<App />);
+    expect(await screen.findByTestId('bios-setup-screen')).toBeInTheDocument();
+
+    // Gambar 40: Main tab shows System Time/Date, Legacy Diskette A, Primary IDE Master/Slave, SATA 1-4, IDE Configuration, System Information
+    expect(screen.getByTestId('bios-item-sys-time')).toBeInTheDocument();
+    expect(screen.getByTestId('bios-item-sys-date')).toBeInTheDocument();
+    expect(screen.getByTestId('bios-item-legacy-diskette')).toHaveTextContent('[1.44M, 3.5 in.]');
+    expect(screen.getByTestId('bios-item-ide-master')).toHaveTextContent('[Not Detected]');
+    expect(screen.getByTestId('bios-item-ide-slave')).toHaveTextContent('[Not Detected]');
+    expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[Not Detected]');
+    expect(screen.getByTestId('bios-item-sata-2')).toHaveTextContent('[Not Detected]');
+    expect(screen.getByTestId('bios-item-sata-3')).toHaveTextContent('[Not Detected]');
+    expect(screen.getByTestId('bios-item-sata-4')).toHaveTextContent('[Not Detected]');
+    expect(screen.getByTestId('bios-item-main-ide')).toHaveTextContent('IDE Configuration');
+    expect(screen.getByTestId('bios-item-main-sysinfo')).toHaveTextContent('System Information');
+
+    // Gambar 41: Open Legacy Diskette A Options popup -> move up 4x from 1.44M to Disabled -> Enter
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    const popup = screen.getByTestId('bios-option-popup');
+    expect(popup).toHaveTextContent('Disabled');
+    expect(popup).toHaveTextContent('1.44M, 3.5 in.');
+    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{Enter}');
+    expect(screen.queryByTestId('bios-option-popup')).not.toBeInTheDocument();
+    expect(screen.getByTestId('bios-item-legacy-diskette')).toHaveTextContent('[Disabled]');
+
+    // Gambar 42: Main -> IDE Configuration (7 steps down from index 2 to index 9) -> ATA/IDE Configuration [Enhanced]
+    await user.keyboard(
+      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}'
+    );
+    expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Disabled]');
+    await user.keyboard('++');
+    expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Enhanced]');
+    expect(screen.getByTestId('bios-item-ide-enhanced-mode')).toHaveTextContent('[S-ATA]');
+    expect(screen.getByTestId('bios-item-ide-timeout')).toHaveTextContent('[35]');
+
+    // Gambar 43 & 44: ESC -> Advanced -> USB Configuration
+    await user.keyboard('{Escape}{ArrowRight}{ArrowDown}{Enter}');
+    expect(screen.getByTestId('bios-info-lines')).toHaveTextContent('Module Version - 2.24.2-13.4');
+    expect(screen.getByTestId('bios-info-lines')).toHaveTextContent('USB Devices Enabled :');
+    expect(screen.getByTestId('bios-item-usb-ctrl')).toHaveTextContent('[Enabled]');
+    expect(screen.getByTestId('bios-item-usb-20-ctrl')).toHaveTextContent('[Enabled]');
+    expect(screen.getByTestId('bios-item-usb-legacy')).toHaveTextContent('[Auto]');
+    expect(screen.getByTestId('bios-item-usb-20-mode')).toHaveTextContent('[HiSpeed]');
+    expect(screen.getByTestId('bios-item-usb-mass-sub')).toHaveTextContent(
+      'USB Mass Storage Device Configuration'
+    );
+
+    // Gambar 45 & 46: ESC -> Boot -> Hard Disk Drives -> swap 1st Drive to [USB:SCSI DISK]
+    await user.keyboard('{Escape}{ArrowRight}{ArrowRight}');
+    expect(screen.getByTestId('bios-item-boot-prio-sub')).toHaveTextContent('Boot Device Priority');
+    expect(screen.getByTestId('bios-item-boot-hdd-sub')).toHaveTextContent('Hard Disk Drives');
+    expect(screen.getByTestId('bios-item-boot-cfg-sub')).toHaveTextContent('Boot Settings Configuration');
+    expect(screen.getByTestId('bios-item-boot-sec-sub')).toHaveTextContent('Security');
+
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[HDD:4M-MidasForce ]');
+    expect(screen.getByTestId('bios-item-hdd-2nd')).toHaveTextContent('[USB:SCSI DISK]');
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[USB:SCSI DISK]');
+    expect(screen.getByTestId('bios-item-hdd-2nd')).toHaveTextContent('[HDD:4M-MidasForce ]');
+
+    // Gambar 47: ESC -> Boot Device Priority starts at reset-from-0 default ([Removable Dev.] first), then promote [USB:SCSI DISK] to 1st
+    await user.keyboard('{Escape}{Enter}');
+    expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[Removable Dev.]');
+    expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[USB:SCSI DISK]');
+    expect(screen.getByTestId('bios-item-sub-boot-3')).toHaveTextContent('[ATAPI CD-ROM]');
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[USB:SCSI DISK]');
+    expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[Removable Dev.]');
+    expect(screen.getByTestId('bios-item-sub-boot-3')).toHaveTextContent('[ATAPI CD-ROM]');
+
+    // F10 Save and Exit -> persists Legacy Diskette A Disabled + Enhanced IDE + USB first boot order
+    await user.keyboard('{F10}{Enter}');
+    expect(pc6().bios.legacyDisketteA).toBe('Disabled');
+    expect(pc6().bios.sataControllerEnabled).toBe(true);
+    expect(pc6().bios.ideConfiguration).toBe('Enhanced');
+    expect(pc6().bios.bootPriorityGroups).toEqual(['HDD_GROUP', 'REMOVABLE', 'CDROM']);
+    expect(pc6().bios.bootOrder[0]).toBe('USB');
   });
 
   it('creates partitions in Windows Setup completely via keyboard without mouse', async () => {
@@ -149,7 +250,11 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('confirm-syspart-ok')).toHaveFocus();
     await user.keyboard('{Enter}');
 
-    expect(s().disks.find((d) => d.id === 0)?.partitions.length).toBe(3);
+    expect(s().disks.find((d) => d.id === 0)?.partitions.length).toBe(2);
+    expect(screen.getByTestId('disk-row-0-partition-1')).toHaveTextContent(
+      'Drive 0 Partition 1: System Reserved'
+    );
+    expect(screen.getByTestId('disk-row-0-partition-2')).toHaveTextContent('Drive 0 Partition 2');
 
     // Alt+N launches Windows Installation on selected Primary partition
     await user.keyboard('{Alt>}n{/Alt}');
@@ -226,7 +331,10 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     await user.click(screen.getByTestId('taskbar-start-btn'));
     await user.click(screen.getByTestId('start-app-diskmgmt'));
     expect(screen.getByTestId('disk-management-app')).toHaveTextContent('238.4 GB');
-    expect(screen.getByTestId('disk-management-app')).toHaveTextContent('EFI System Partition');
+    expect(screen.getByTestId('disk-management-app')).toHaveTextContent('System Reserved');
+    expect(screen.getByTestId('disk-management-app')).toHaveTextContent(
+      'Healthy (System, Active, Primary Partition)'
+    );
 
     // Keyboard Escape still works to close active Desktop window cleanly without exiting PC
     await user.keyboard('{Escape}');

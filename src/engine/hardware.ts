@@ -2,6 +2,7 @@ import type {
   BiosConfig,
   BootDeviceCategory,
   BootOptionEntry,
+  BootPriorityGroup,
   CpuSpec,
   HardwareConfig,
   InstallStage,
@@ -138,20 +139,38 @@ export function getCurrentTimeString(): string {
   return `${hh}:${mm}:${ss}`;
 }
 
+export function formatBiosDisplayDate(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const [yyyy, mm, dd] = parts;
+  const dateObj = new Date(yyyy, mm - 1, dd);
+  if (Number.isNaN(dateObj.getTime())) return isoDate;
+  const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+  const dayName = weekdays[dateObj.getDay()] ?? 'Sun';
+  return `${dayName} ${String(mm).padStart(2, '0')}/${String(dd).padStart(2, '0')}/${yyyy}`;
+}
+
 export function createDefaultBiosConfig(): BiosConfig {
   return {
     systemDate: getTodayDateString(),
     systemTime: getCurrentTimeString(),
+    legacyDisketteA: '1.44M, 3.5 in.',
     virtualization: true,
     hyperThreading: true,
     executeDisableBit: true,
-    ideConfiguration: 'Enhanced',
+    ideConfiguration: 'Disabled',
+    enhancedModeSupportOn: 'S-ATA',
+    ideDetectTimeoutSec: 35,
     sataControllerEnabled: false,
     sataMode: 'AHCI',
     smartMonitoring: true,
     usbControllerEnabled: true,
+    usb20Controller: true,
     legacyUsbSupport: true,
+    legacyUsbSupportMode: 'Auto',
+    usb20ControllerMode: 'HiSpeed',
     usbMassStorageBoot: true,
+    usbMassStorageEmulation: 'Auto',
     onboardLan: true,
     onboardLanBootRom: false,
     onboardAudio: true,
@@ -165,8 +184,9 @@ export function createDefaultBiosConfig(): BiosConfig {
     powerOnByKeyboard: false,
     restoreOnAcLoss: 'Power Off',
     eistEnabled: true,
-    bootMode: 'UEFI',
+    bootMode: 'LEGACY',
     bootOrder: ['SSD', 'USB', 'DVD', 'NETWORK'],
+    bootPriorityGroups: ['REMOVABLE', 'HDD_GROUP', 'CDROM'],
     usbBootEnabled: true,
     cdromBootEnabled: true,
     networkBootEnabled: false,
@@ -237,6 +257,37 @@ export function createDefaultOobeState(): OobeState {
     },
     completed: false,
   };
+}
+
+export function computeBootOrderFromPriorityGroups(
+  groups: readonly BootPriorityGroup[],
+  usbFirstInHdd: boolean
+): BootDeviceCategory[] {
+  const hdd1: BootDeviceCategory = usbFirstInHdd ? 'USB' : 'SSD';
+  const hdd2: BootDeviceCategory = usbFirstInHdd ? 'SSD' : 'USB';
+  const result: BootDeviceCategory[] = [];
+
+  const pushUnique = (cat: BootDeviceCategory) => {
+    if (!result.includes(cat)) {
+      result.push(cat);
+    }
+  };
+
+  for (const group of groups) {
+    if (group === 'HDD_GROUP') {
+      pushUnique(hdd1);
+      pushUnique(hdd2);
+    } else if (group === 'CDROM') {
+      pushUnique('DVD');
+    }
+    // 'REMOVABLE' (legacy floppy/removable slot) and 'DISABLED' fall through to the next populated group
+  }
+
+  for (const fallback of ['SSD', 'USB', 'DVD', 'NETWORK'] as const) {
+    pushUnique(fallback);
+  }
+
+  return result;
 }
 
 export function getBootCategoryLabel(

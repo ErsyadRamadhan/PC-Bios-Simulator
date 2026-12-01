@@ -175,27 +175,64 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
               <div className="font-bold text-black pb-1 border-b border-[#858a96]">
                 {biosMirror.sectionTitle}
               </div>
+              {biosMirror.infoLines && biosMirror.infoLines.length > 0 && (
+                <div className="pb-1.5 text-[15px] font-bold text-black space-y-0.5">
+                  {biosMirror.infoLines.map((line, i) => (
+                    <div key={`${line}-${i}`} className="whitespace-pre">
+                      {line}
+                    </div>
+                  ))}
+                </div>
+              )}
               {biosMirror.rows.map((row, idx) => {
                 const selected = idx === biosMirror.selectedIndex;
                 return (
                   <div
                     key={`${row.label}-${idx}`}
-                    className={`flex items-center justify-between px-2 py-0.5 ${
+                    className={`flex items-center justify-between py-0.5 ${
+                      row.indent ? 'pl-6 pr-2' : 'px-2'
+                    } ${row.spacerBefore ? 'mt-2.5' : ''} ${
                       selected ? 'bg-[#001a94] text-white font-bold' : 'text-[#0b1f72]'
                     }`}
                   >
                     <span className="truncate">{row.label}</span>
-                    {row.value !== undefined && <span className="shrink-0">{row.value}</span>}
+                    {row.value !== undefined && (
+                      <span className="shrink-0 whitespace-pre">{row.value}</span>
+                    )}
                   </div>
                 );
               })}
             </div>
             <div className="col-span-4 pl-2 flex flex-col justify-between text-[15px] text-black">
               <div className="space-y-1.5">
-                <div className="font-bold text-[#001a94]">{biosMirror.helpTitle}</div>
-                <div className="whitespace-pre-wrap text-[14px] text-[#1e2330]">
-                  {biosMirror.helpText}
-                </div>
+                {biosMirror.options && biosMirror.options.length > 0 ? (
+                  <div className="space-y-1">
+                    <div className="bg-[#001a94] text-white text-center font-bold py-0.5 text-[14px]">
+                      Options
+                    </div>
+                    <div className="space-y-0.5 text-[14px] font-bold">
+                      {biosMirror.options.map((opt) => (
+                        <div
+                          key={opt}
+                          className={
+                            opt === biosMirror.activeOption
+                              ? 'text-black underline'
+                              : 'text-[#0b1f72]'
+                          }
+                        >
+                          {opt}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="font-bold text-[#001a94]">{biosMirror.helpTitle}</div>
+                    <div className="whitespace-pre-wrap text-[14px] text-[#1e2330]">
+                      {biosMirror.helpText}
+                    </div>
+                  </>
+                )}
               </div>
               {biosMirror.statusMsg && (
                 <div className="border border-[#001a94] bg-[#dfe3ec] px-2 py-1 text-[13px] text-[#001a94]">

@@ -35,6 +35,7 @@ import { resolveHydratedState, validateTransition } from '../engine/stateMachine
 import type {
   BiosConfig,
   BootDeviceCategory,
+  BootPriorityGroup,
   DiskTableRow,
   ErrorRecoveryState,
   HardwareConfig,
@@ -646,9 +647,40 @@ function createWorkstationStore(pcId: WorkstationId) {
             })),
 
           updateBiosConfig: (partial) =>
-            set((s) => ({
-              bios: { ...s.bios, ...partial },
-            })),
+            set((s) => {
+              const next: BiosConfig = { ...s.bios, ...partial };
+              if (
+                partial.sataControllerEnabled !== undefined &&
+                partial.ideConfiguration === undefined
+              ) {
+                next.ideConfiguration = partial.sataControllerEnabled
+                  ? s.bios.ideConfiguration === 'Disabled'
+                    ? 'Enhanced'
+                    : s.bios.ideConfiguration
+                  : 'Disabled';
+              } else if (
+                partial.ideConfiguration !== undefined &&
+                partial.sataControllerEnabled === undefined
+              ) {
+                next.sataControllerEnabled = partial.ideConfiguration !== 'Disabled';
+              }
+              if (
+                partial.legacyUsbSupportMode !== undefined &&
+                partial.legacyUsbSupport === undefined
+              ) {
+                next.legacyUsbSupport = partial.legacyUsbSupportMode !== 'Disabled';
+              } else if (
+                partial.legacyUsbSupport !== undefined &&
+                partial.legacyUsbSupportMode === undefined
+              ) {
+                next.legacyUsbSupportMode = partial.legacyUsbSupport
+                  ? s.bios.legacyUsbSupportMode === 'Disabled'
+                    ? 'Auto'
+                    : s.bios.legacyUsbSupportMode
+                  : 'Disabled';
+              }
+              return { bios: next };
+            }),
 
           setBootOrder: (order) =>
             set((s) => ({
@@ -976,6 +1008,30 @@ function createWorkstationStore(pcId: WorkstationId) {
             if (!isCleanSingleSsdLayout(p.disks)) {
               return createInitialState();
             }
+            const defaults = createDefaultBiosConfig();
+            const rawBios: BiosConfig = {
+              ...defaults,
+              ...(p.bios ?? {}),
+            };
+            const validGroups =
+              Array.isArray(rawBios.bootPriorityGroups) &&
+              rawBios.bootPriorityGroups.length === 3
+                ? (rawBios.bootPriorityGroups as [
+                    BootPriorityGroup,
+                    BootPriorityGroup,
+                    BootPriorityGroup,
+                  ])
+                : defaults.bootPriorityGroups;
+            const normalizedBios: BiosConfig = {
+              ...rawBios,
+              ideConfiguration: rawBios.sataControllerEnabled
+                ? rawBios.ideConfiguration === 'Disabled'
+                  ? 'Enhanced'
+                  : rawBios.ideConfiguration
+                : 'Disabled',
+              legacyUsbSupport: rawBios.legacyUsbSupportMode !== 'Disabled',
+              bootPriorityGroups: validGroups,
+            };
             return {
               ...createInitialState(),
               ...p,
@@ -988,10 +1044,7 @@ function createWorkstationStore(pcId: WorkstationId) {
                   ...(p.hardware?.connections ?? {}),
                 },
               },
-              bios: {
-                ...createDefaultBiosConfig(),
-                ...(p.bios ?? {}),
-              },
+              bios: normalizedBios,
             };
           },
           merge: (persistedState, currentState) => {
@@ -1008,9 +1061,28 @@ function createWorkstationStore(pcId: WorkstationId) {
                 ...(p.hardware?.connections ?? {}),
               },
             };
-            const mergedBios: BiosConfig = {
+            const rawMergedBios: BiosConfig = {
               ...currentState.bios,
               ...(p.bios ?? {}),
+            };
+            const mergedGroups =
+              Array.isArray(rawMergedBios.bootPriorityGroups) &&
+              rawMergedBios.bootPriorityGroups.length === 3
+                ? (rawMergedBios.bootPriorityGroups as [
+                    BootPriorityGroup,
+                    BootPriorityGroup,
+                    BootPriorityGroup,
+                  ])
+                : currentState.bios.bootPriorityGroups;
+            const mergedBios: BiosConfig = {
+              ...rawMergedBios,
+              ideConfiguration: rawMergedBios.sataControllerEnabled
+                ? rawMergedBios.ideConfiguration === 'Disabled'
+                  ? 'Enhanced'
+                  : rawMergedBios.ideConfiguration
+                : 'Disabled',
+              legacyUsbSupport: rawMergedBios.legacyUsbSupportMode !== 'Disabled',
+              bootPriorityGroups: mergedGroups,
             };
             const mergedOobe = { ...currentState.oobe, ...(p.oobe ?? {}) };
             const hasInstalled = Boolean(

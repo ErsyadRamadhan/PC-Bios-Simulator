@@ -6,16 +6,21 @@ export interface BiosSnapshotRow {
   label: string;
   value?: string;
   readonly?: boolean;
+  indent?: boolean;
+  spacerBefore?: boolean;
 }
 
 export interface BiosScreenSnapshot {
   activeTab: BiosViewTab;
   submenu: string | null;
   sectionTitle: string;
+  infoLines?: string[];
   selectedIndex: number;
   rows: BiosSnapshotRow[];
   helpTitle: string;
   helpText: string;
+  options?: string[];
+  activeOption?: string;
   shortcutActionLine: string;
   statusMsg: string;
   rev: number;

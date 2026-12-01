@@ -225,7 +225,11 @@ export function buildDiskTableRows(
               : 'Primary';
 
       const suffix =
-        part.label && part.label !== labelText && part.type === 'Primary' ? `: ${part.label}` : '';
+        part.label &&
+        part.label !== labelText &&
+        (part.type === 'Primary' || part.label === 'System Reserved')
+          ? `: ${part.label}`
+          : '';
 
       rows.push({
         rowId: `disk-${disk.id}-part-${part.id}`,

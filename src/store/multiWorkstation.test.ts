@@ -47,7 +47,7 @@ describe('Multi-Workstation Registry (PC-01 to PC-16)', () => {
     pc1().saveBiosAndExit({
       ...pc1().bios,
       sataControllerEnabled: true,
-      bootMode: 'LEGACY',
+      bootMode: 'UEFI',
       bootOrder: ['USB', 'SSD', 'DVD', 'NETWORK'],
     });
     pc1().transitionTo('BIOS_POST');
@@ -63,13 +63,13 @@ describe('Multi-Workstation Registry (PC-01 to PC-16)', () => {
 
     expect(pc1().state).toBe('INSTALLATION');
     expect(pc1().bios.sataControllerEnabled).toBe(true);
-    expect(pc1().bios.bootMode).toBe('LEGACY');
-    expect(pc1().disks.find((d) => d.id === 0)?.partitionStyle).toBe('MBR');
+    expect(pc1().bios.bootMode).toBe('UEFI');
+    expect(pc1().disks.find((d) => d.id === 0)?.partitionStyle).toBe('GPT');
 
-    // PC-02 through PC-16 remain untouched (SATA still disabled by default)
+    // PC-02 through PC-16 remain untouched (SATA still disabled & Legacy BIOS by default)
     expect(pc2().state).toBe('OFF');
     expect(pc2().bios.sataControllerEnabled).toBe(false);
-    expect(pc2().bios.bootMode).toBe('UEFI');
+    expect(pc2().bios.bootMode).toBe('LEGACY');
     expect(pc2().disks.find((d) => d.id === 0)?.partitionStyle).toBe('UNINITIALIZED');
     expect(getWorkstationStore('PC-16').getState().state).toBe('OFF');
   });
@@ -101,13 +101,13 @@ describe('Multi-Workstation Registry (PC-01 to PC-16)', () => {
   it('persists independent workstation data under distinct localStorage keys', () => {
     const pc3 = getWorkstationStore('PC-03').getState;
     pc3().powerOn();
-    pc3().updateBiosConfig({ bootMode: 'LEGACY' });
+    pc3().updateBiosConfig({ bootMode: 'UEFI' });
 
     const rawPc3 = localStorage.getItem(getWorkstationStorageKey('PC-03'));
     const rawPc4 = localStorage.getItem(getWorkstationStorageKey('PC-04'));
 
-    expect(rawPc3).toContain('"bootMode":"LEGACY"');
-    expect(rawPc4 ?? '').not.toContain('"bootMode":"LEGACY"');
+    expect(rawPc3).toContain('"bootMode":"UEFI"');
+    expect(rawPc4 ?? '').not.toContain('"bootMode":"UEFI"');
   });
 
   it('places SanDisk USB unplugged on every desk initially and supports manual pickup -> plug-in lifecycle', () => {

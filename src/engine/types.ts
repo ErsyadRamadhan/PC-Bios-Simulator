@@ -39,6 +39,16 @@ export type PartitionRole = 'System' | 'MSR (Reserved)' | 'Primary' | 'Recovery'
 
 export type BootDeviceCategory = 'SSD' | 'USB' | 'DVD' | 'NETWORK';
 
+export type BootPriorityGroup = 'HDD_GROUP' | 'REMOVABLE' | 'CDROM' | 'DISABLED';
+
+export type LegacyDisketteOption =
+  | 'Disabled'
+  | '360K , 5.25 in.'
+  | '1.2M , 5.25 in.'
+  | '720K , 3.5 in.'
+  | '1.44M, 3.5 in.'
+  | '2.88M, 3.5 in.';
+
 export type WindowsEdition =
   | 'Windows 10 Home'
   | 'Windows 10 Home N'
@@ -83,17 +93,24 @@ export interface HardwareConfig {
 export interface BiosConfig {
   systemDate: string; // YYYY-MM-DD
   systemTime: string; // HH:MM:SS
+  legacyDisketteA: LegacyDisketteOption;
   // Advanced
   virtualization: boolean;
   hyperThreading: boolean;
   executeDisableBit: boolean;
-  ideConfiguration: 'Enhanced' | 'Compatible';
+  ideConfiguration: 'Disabled' | 'Compatible' | 'Enhanced';
+  enhancedModeSupportOn: 'S-ATA+P-ATA' | 'S-ATA' | 'P-ATA';
+  ideDetectTimeoutSec: number;
   sataControllerEnabled: boolean;
   sataMode: 'AHCI' | 'IDE' | 'RAID';
   smartMonitoring: boolean;
   usbControllerEnabled: boolean;
+  usb20Controller: boolean;
   legacyUsbSupport: boolean;
+  legacyUsbSupportMode: 'Disabled' | 'Enabled' | 'Auto';
+  usb20ControllerMode: 'FullSpeed' | 'HiSpeed';
   usbMassStorageBoot: boolean;
+  usbMassStorageEmulation: 'Auto' | 'Floppy' | 'Forced FDD' | 'Hard Disk' | 'CDROM';
   onboardLan: boolean;
   onboardLanBootRom: boolean;
   onboardAudio: boolean;
@@ -111,6 +128,7 @@ export interface BiosConfig {
   // Boot
   bootMode: FirmwareBootMode;
   bootOrder: BootDeviceCategory[];
+  bootPriorityGroups: [BootPriorityGroup, BootPriorityGroup, BootPriorityGroup];
   usbBootEnabled: boolean;
   cdromBootEnabled: boolean;
   networkBootEnabled: boolean;

@@ -87,6 +87,12 @@ describe('Virtual Disk & Partition Engine (Single MidasForce SSD 256 GB)', () =>
     expect(ssd.partitions[0].sizeMB).toBe(500);
     expect(ssd.partitions[0].filesystem).toBe('NTFS');
     expect(ssd.partitions[2].filesystem).toBe('NTFS');
+
+    const tableRows = buildDiskTableRows(prep.disks);
+    expect(tableRows[0].name).toBe('Drive 0 Partition 1: System Reserved');
+    expect(tableRows[0].typeLabel).toBe('System');
+    expect(tableRows[1].name).toBe('Drive 0 Partition 2: Windows');
+    expect(tableRows[1].typeLabel).toBe('Primary');
   });
 
   it('supports manual New, Extend, Format, and Delete on MidasForce SSD 256 GB', () => {
@@ -188,7 +194,11 @@ describe('Virtual Disk & Partition Engine (Single MidasForce SSD 256 GB)', () =>
   it('validates boot integrity after Windows installation (UEFI/GPT vs Legacy mismatch & drive letters)', () => {
     const disks = createDefaultDisks();
     const hw = createDefaultHardware();
-    const bios = { ...createDefaultBiosConfig(), sataControllerEnabled: true };
+    const bios = {
+      ...createDefaultBiosConfig(),
+      sataControllerEnabled: true,
+      bootMode: 'UEFI' as const,
+    };
 
     const row = buildDiskTableRows(disks, hw, bios)[0];
     const prep = prepareDiskForInstallation(disks, row, 'UEFI', hw, bios);

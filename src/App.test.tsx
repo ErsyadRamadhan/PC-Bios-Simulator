@@ -188,13 +188,33 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
       'USB Mass Storage Device Configuration'
     );
 
-    // Gambar 45 & 46: ESC -> Boot -> Hard Disk Drives -> swap 1st Drive to [USB:SCSI DISK]
+    // Before F10 Save & Reboot, MidasForce SSD is NOT detected in Boot either (authentic POST-time detection)
     await user.keyboard('{Escape}{ArrowRight}{ArrowRight}');
     expect(screen.getByTestId('bios-item-boot-prio-sub')).toHaveTextContent('Boot Device Priority');
     expect(screen.getByTestId('bios-item-boot-hdd-sub')).toHaveTextContent('Hard Disk Drives');
     expect(screen.getByTestId('bios-item-boot-cfg-sub')).toHaveTextContent('Boot Settings Configuration');
     expect(screen.getByTestId('bios-item-boot-sec-sub')).toHaveTextContent('Security');
 
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[USB:SanDisk]');
+    expect(screen.queryByTestId('bios-item-hdd-2nd')).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}{Enter}');
+    expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[Not Detected]');
+    expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[USB:SanDisk]');
+
+    // F10 Save & Exit -> reboot through POST -> re-enter BIOS Setup so SATA 1 & Boot now detect MidasForce SSD
+    await user.keyboard('{F10}{Enter}');
+    act(() => {
+      pc6().transitionTo('BIOS_POST');
+      pc6().transitionTo('BIOS_SETUP');
+    });
+
+    // Main now shows [MidasForce SSD 256] on SATA 1
+    expect(await screen.findByTestId('bios-item-primary-sata')).toHaveTextContent('[MidasForce SSD 256]');
+
+    // Gambar 45 & 46: Boot -> Hard Disk Drives now shows both [HDD:4M-MidasForce ] and [USB:SanDisk]
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
     await user.keyboard('{ArrowDown}{Enter}');
     expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[HDD:4M-MidasForce ]');
     expect(screen.getByTestId('bios-item-hdd-2nd')).toHaveTextContent('[USB:SanDisk]');
@@ -691,17 +711,29 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     const row3 = screen.getByTestId('partition-target-row-3');
     expect(screen.queryByTestId('partition-question-completed')).not.toBeInTheDocument();
     expect(screen.getByTestId('partition-question-status')).toHaveTextContent('0/3');
+    expect(screen.getByTestId('partition-remainder-position')).toHaveTextContent(
+      /Sisa:\s*(AWAL|TENGAH|AKHIR)/
+    );
 
-    const parseTargetGB = (el: HTMLElement): number => {
-      const m = el.textContent?.match(/(\d+)\s*GB\s*(?:Belum|Saat|Sesuai)/i) ??
+    const rows = [row1, row2, row3];
+    const remainderRows = rows.filter((r) => r.getAttribute('data-is-remainder') === 'true');
+    expect(remainderRows).toHaveLength(1);
+    expect(remainderRows[0]).toHaveTextContent('SISA');
+
+    const parseFixedGB = (el: HTMLElement): number | null => {
+      if (el.getAttribute('data-is-remainder') === 'true') return null;
+      const m =
+        el.textContent?.match(/(\d+)\s*GB\s*(?:Belum|Saat|Sesuai)/i) ??
         el.textContent?.match(/MB\)\s*(\d+)\s*GB/i);
       if (!m) throw new Error(`Could not parse target GB from: ${el.textContent}`);
       return Number(m[1]);
     };
 
-    const g1 = parseTargetGB(row1);
-    const g2 = parseTargetGB(row2);
-    expect(parseTargetGB(row3)).toBeGreaterThanOrEqual(35);
+    const parsed = rows.map(parseFixedGB);
+    const fixedSum = parsed.reduce<number>((acc, val) => acc + (val ?? 0), 0);
+    const computedTargets = parsed.map((val) => (val === null ? 238 - fixedSum : val));
+    const [g1, g2, g3] = computedTargets;
+    expect(g3).toBeGreaterThanOrEqual(35);
 
     // Create Partition 1 via keyboard using decimal MB (targetGB * 1000) to test tolerance
     await user.keyboard('{Alt>}e{/Alt}');

@@ -37,6 +37,56 @@ describe('Partition Random Challenge Engine', () => {
     expect(q2.targets.map((t) => t.targetGB)).not.toEqual(q1.targets.map((t) => t.targetGB));
   });
 
+  it('supports advanced remainder ("Sisa") placement at Awal (1), Tengah (2), and Akhir (3)', () => {
+    const cases: Array<{ idx: 0 | 1 | 2; pos: 'AWAL' | 'TENGAH' | 'AKHIR' }> = [
+      { idx: 0, pos: 'AWAL' },
+      { idx: 1, pos: 'TENGAH' },
+      { idx: 2, pos: 'AKHIR' },
+    ];
+    const hw = createDefaultHardware();
+    const bios = {
+      ...createDefaultBiosConfig(),
+      sataControllerEnabled: true,
+      bootMode: 'LEGACY' as const,
+    };
+
+    for (const { idx, pos } of cases) {
+      const q = generateRandomPartitionQuestion(MIDASFORCE_CAPACITY_MB, () => 0.5, undefined, idx);
+      expect(q.remainderIndex).toBe(idx);
+      expect(q.remainderPosition).toBe(pos);
+      expect(q.targets.filter((t) => t.isRemainder)).toHaveLength(1);
+      expect(q.targets[idx].isRemainder).toBe(true);
+      expect(q.targets[idx].label).toContain('Sisa');
+      expect(q.targets.reduce((acc, t) => acc + t.targetGB, 0)).toBe(238);
+
+      // Fixed slots are clean multiples of 5 GB
+      q.targets.forEach((t, i) => {
+        if (i !== idx) {
+          expect(t.isRemainder).toBe(false);
+          expect(t.targetGB % 5).toBe(0);
+        }
+      });
+
+      // Solving with exact calculated GB * 1024 MB passes COMPLETED for every remainder slot
+      const [g1, g2] = q.targets.map((t) => t.targetGB);
+      let disks = createDefaultDisks();
+      disks = createPartitionInUnallocated(disks, 0, 0, g1 * 1024, 'LEGACY', true).disks;
+      disks = createPartitionInUnallocated(disks, 0, g1 * 1024, g2 * 1024, 'LEGACY', true).disks;
+      const remStart = (g1 + g2) * 1024;
+      disks = createPartitionInUnallocated(
+        disks,
+        0,
+        remStart,
+        MIDASFORCE_CAPACITY_MB - remStart,
+        'LEGACY',
+        true
+      ).disks;
+
+      const evalRes = evaluatePartitionQuestion(q, disks, hw, bios);
+      expect(evalRes.completed).toBe(true);
+    }
+  });
+
   it('evaluates 0/3 on empty disk and COMPLETED on 3 Primary partitions within +/-5 GB for UEFI GPT and Legacy MBR', () => {
     const question = generateRandomPartitionQuestion(MIDASFORCE_CAPACITY_MB, () => 0.4);
     const [t1, t2] = question.targets.map((t) => t.targetGB);

@@ -1006,7 +1006,7 @@ function createWorkstationStore(pcId: WorkstationId) {
         }),
         {
           name: storageKey,
-          version: 1,
+          version: 2,
           partialize: (s) => ({
             state: s.state,
             hardware: s.hardware,
@@ -1018,22 +1018,26 @@ function createWorkstationStore(pcId: WorkstationId) {
             postInstallPhase: s.postInstallPhase,
             simulationSpeed: s.simulationSpeed,
           }),
-          migrate: (persistedState: unknown) => {
+          migrate: (persistedState: unknown, version: number) => {
             const p = (persistedState ?? {}) as Partial<SimulationStoreState>;
             if (!isCleanSingleSsdLayout(p.disks)) {
               return createInitialState();
             }
+            const normalizedDisks = normalizeSsdCapacity(p.disks);
             const defaults = createDefaultBiosConfig();
             const rawBios: BiosConfig = {
               ...defaults,
               ...(p.bios ?? {}),
             };
+            const ssdDisk = normalizedDisks.find((d) => !d.isRemovable);
+            const hasGptDisk = Boolean(ssdDisk && ssdDisk.partitionStyle === 'GPT');
             const validGroups = normalizeBootPriorityGroups(
               rawBios.bootPriorityGroups,
               rawBios.bootOrder
             );
             const normalizedBios: BiosConfig = {
               ...rawBios,
+              bootMode: version < 2 && !hasGptDisk ? 'LEGACY' : rawBios.bootMode,
               ideConfiguration: rawBios.sataControllerEnabled
                 ? rawBios.ideConfiguration === 'Disabled'
                   ? 'Enhanced'
@@ -1045,7 +1049,7 @@ function createWorkstationStore(pcId: WorkstationId) {
             return {
               ...createInitialState(),
               ...p,
-              disks: normalizeSsdCapacity(p.disks),
+              disks: normalizedDisks,
               hardware: {
                 ...createDefaultHardware(),
                 ...(p.hardware ?? {}),

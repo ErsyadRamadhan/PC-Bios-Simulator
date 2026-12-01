@@ -350,7 +350,9 @@ export function LecturerLaptopModal() {
     multiplayerService.broadcastPartitionChallenge(challenge);
     const ann = {
       id: `ann-task-${Date.now().toString(36)}`,
-      text: `Soal Partisi Kelas Baru dimulai (${question.targets.map((t) => `${t.targetGB} GB`).join(' / ')})`,
+      text: `Soal Partisi Kelas Baru dimulai (${question.targets
+        .map((t) => (t.isRemainder ? 'Sisa' : `${t.targetGB} GB`))
+        .join(' / ')})`,
       sender: username || 'Dosen Lab',
       sentAt: Date.now(),
     };
@@ -491,7 +493,11 @@ export function LecturerLaptopModal() {
               <div className="rounded-[2px] bg-white border border-[#BDD3F0] px-2.5 py-1.5 app-mono text-[11px] text-[#0B1D3A]">
                 Target aktif:{' '}
                 {sharedPartitionChallenge.question.targets
-                  .map((t) => `${t.label}: ${t.targetGB} GB`)
+                  .map((t) =>
+                    t.isRemainder
+                      ? `${t.label}: Sisa (~${t.targetGB} GB)`
+                      : `${t.label}: ${t.targetGB} GB`
+                  )
                   .join(' · ')}
               </div>
             )}

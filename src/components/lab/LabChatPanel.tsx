@@ -100,6 +100,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
     onBeforeOpen?.();
     clearUnreadChat();
     setErrorText(null);
+    inputRef.current?.focus();
     const frameId = window.requestAnimationFrame(() => {
       scrollToBottom();
       inputRef.current?.focus();

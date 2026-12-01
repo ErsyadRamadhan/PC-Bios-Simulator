@@ -4,17 +4,22 @@ import type { BiosConfig, HardwareConfig, VirtualDisk } from './types';
 export const PARTITION_TOLERANCE_GB = 5;
 export const PARTITION_TARGET_COUNT = 3;
 
+export type RemainderPosition = 'AWAL' | 'TENGAH' | 'AKHIR';
+
 export interface PartitionTargetSpec {
   index: number;
   label: string;
   targetGB: number;
   toleranceGB: number;
+  isRemainder?: boolean;
 }
 
 export interface PartitionChallengeQuestion {
   id: string;
   totalDiskGB: number;
   toleranceGB: number;
+  remainderIndex?: 0 | 1 | 2;
+  remainderPosition?: RemainderPosition;
   targets: PartitionTargetSpec[];
 }
 
@@ -35,11 +40,19 @@ export interface PartitionChallengeEvaluation {
   completed: boolean;
 }
 
-const TARGET_LABELS = [
+const BASE_ROLE_LABELS = [
   'Partisi 1 (Sistem OS)',
   'Partisi 2 (Data)',
-  'Partisi 3 (Backup / Sisa)',
+  'Partisi 3 (Backup)',
 ] as const;
+
+const REMAINDER_ROLE_LABELS = [
+  'Partisi 1 (Sistem OS · Sisa)',
+  'Partisi 2 (Data · Sisa)',
+  'Partisi 3 (Backup · Sisa)',
+] as const;
+
+const REMAINDER_POSITIONS: readonly RemainderPosition[] = ['AWAL', 'TENGAH', 'AKHIR'];
 
 let challengeCounter = 0;
 
@@ -54,35 +67,56 @@ function pickFiveStep(minVal: number, maxVal: number, rng: () => number): number
 
 /**
  * Generates 3 random Primary partition size targets in GB that sum to the
- * target internal disk's binary capacity (~238 GB for MidasForce SSD 256 GB),
- * ensuring enough headroom for UEFI/MBR system overhead and decimal MB entries
- * within +/-5 GB tolerance.
+ * target internal disk's binary capacity (~238 GB for MidasForce SSD 256 GB).
+ * The "Sisa" (remainder) slot is randomized across Awal (1), Tengah (2), or Akhir (3)
+ * so students practice computing remaining disk capacity in MB/GB for any slot order.
  */
 export function generateRandomPartitionQuestion(
   capacityMB: number = MIDASFORCE_CAPACITY_MB,
   rng: () => number = Math.random,
-  previousTargets?: number[]
+  previousTargets?: number[],
+  forcedRemainderIndex?: 0 | 1 | 2
 ): PartitionChallengeQuestion {
   const totalDiskGB = Math.max(90, Math.round(capacityMB / 1024));
   const scale = totalDiskGB / 238;
 
-  const minP1 = totalDiskGB >= 200 ? 50 : Math.max(25, Math.floor((50 * scale) / 5) * 5);
-  const maxP1 = totalDiskGB >= 200 ? 100 : Math.max(minP1, Math.floor((100 * scale) / 5) * 5);
-  const minP2 = totalDiskGB >= 200 ? 45 : Math.max(25, Math.floor((45 * scale) / 5) * 5);
-  const maxP2Cap = totalDiskGB >= 200 ? 95 : Math.max(minP2, Math.floor((95 * scale) / 5) * 5);
-  const minP3Reserve = totalDiskGB >= 200 ? 43 : Math.max(25, Math.round(43 * scale));
+  const minFixedA = totalDiskGB >= 200 ? 50 : Math.max(25, Math.floor((50 * scale) / 5) * 5);
+  const maxFixedA = totalDiskGB >= 200 ? 100 : Math.max(minFixedA, Math.floor((100 * scale) / 5) * 5);
+  const minFixedB = totalDiskGB >= 200 ? 45 : Math.max(25, Math.floor((45 * scale) / 5) * 5);
+  const maxFixedBCap = totalDiskGB >= 200 ? 95 : Math.max(minFixedB, Math.floor((95 * scale) / 5) * 5);
+  const minRemReserve = totalDiskGB >= 200 ? 48 : Math.max(25, Math.round(48 * scale));
 
-  let chosen: [number, number, number] = [minP1, minP2, totalDiskGB - minP1 - minP2];
+  let chosen: [number, number, number] = [minFixedA, minFixedB, totalDiskGB - minFixedA - minFixedB];
+  let remainderIndex: 0 | 1 | 2 = forcedRemainderIndex ?? 2;
 
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const p1MaxAllowed = Math.max(minP1, Math.min(maxP1, totalDiskGB - minP2 - minP3Reserve));
-    const p1 = pickFiveStep(minP1, p1MaxAllowed, rng);
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const slot =
+      forcedRemainderIndex !== undefined
+        ? forcedRemainderIndex
+        : (Math.min(2, Math.floor(rng() * 3)) as 0 | 1 | 2);
 
-    const p2MaxAllowed = Math.max(minP2, Math.min(maxP2Cap, totalDiskGB - p1 - minP3Reserve));
-    const p2 = pickFiveStep(minP2, p2MaxAllowed, rng);
+    const fixedAMaxAllowed = Math.max(
+      minFixedA,
+      Math.min(maxFixedA, totalDiskGB - minFixedB - minRemReserve)
+    );
+    const fixedA = pickFiveStep(minFixedA, fixedAMaxAllowed, rng);
 
-    const p3 = totalDiskGB - p1 - p2;
-    chosen = [p1, p2, p3];
+    const fixedBMaxAllowed = Math.max(
+      minFixedB,
+      Math.min(maxFixedBCap, totalDiskGB - fixedA - minRemReserve)
+    );
+    const fixedB = pickFiveStep(minFixedB, fixedBMaxAllowed, rng);
+
+    const rem = totalDiskGB - fixedA - fixedB;
+    const candidate: [number, number, number] =
+      slot === 0
+        ? [rem, fixedA, fixedB]
+        : slot === 1
+          ? [fixedA, rem, fixedB]
+          : [fixedA, fixedB, rem];
+
+    chosen = candidate;
+    remainderIndex = slot;
 
     if (
       !previousTargets ||
@@ -99,12 +133,18 @@ export function generateRandomPartitionQuestion(
     id: `pq-${Date.now().toString(36)}-${challengeCounter}`,
     totalDiskGB,
     toleranceGB: PARTITION_TOLERANCE_GB,
-    targets: chosen.map((targetGB, idx) => ({
-      index: idx + 1,
-      label: TARGET_LABELS[idx],
-      targetGB,
-      toleranceGB: PARTITION_TOLERANCE_GB,
-    })),
+    remainderIndex,
+    remainderPosition: REMAINDER_POSITIONS[remainderIndex],
+    targets: chosen.map((targetGB, idx) => {
+      const isRemainder = idx === remainderIndex;
+      return {
+        index: idx + 1,
+        label: isRemainder ? REMAINDER_ROLE_LABELS[idx] : BASE_ROLE_LABELS[idx],
+        targetGB,
+        toleranceGB: PARTITION_TOLERANCE_GB,
+        isRemainder,
+      };
+    }),
   };
 }
 

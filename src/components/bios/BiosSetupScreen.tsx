@@ -230,19 +230,12 @@ export function BiosSetupScreen() {
   const cpu = getCpuSpec(hardware.cpuId);
   const ssd = disks.find((d) => d.key === 'disk-0');
   const usb = disks.find((d) => d.isRemovable);
-  // POST-time CMOS drive detection (shown on Main tab until Save & Exit + Reboot)
+  // Authentic POST-time CMOS drive detection (both Main and Boot only list drives detected at POST,
+  // so enabling ATA/IDE Configuration or USB Functions requires F10 Save & Exit + Reboot first)
   const ssdConnected = isDiskPhysicallyConnected(ssd, hardware, postBios);
   const usbConnected = isDiskPhysicallyConnected(usb, hardware, postBios);
-  // Live-draft visibility for Hard Disk Drives / Boot Device Priority so students can complete
-  // Gambar 42 -> 44 -> 46 -> 47 in one continuous BIOS session
-  const ssdVisibleInHdd = Boolean(
-    ssd &&
-      ssd.attached &&
-      hardware.connections.ssdSataDataConnected &&
-      hardware.connections.ssdSataPowerConnected &&
-      (ssdConnected || draft.sataControllerEnabled)
-  );
-  const usbVisibleInHdd = Boolean(usb && usb.attached && draft.usbControllerEnabled);
+  const ssdVisibleInHdd = ssdConnected;
+  const usbVisibleInHdd = usbConnected;
   const usbFirstInHdd =
     usbVisibleInHdd &&
     (!ssdVisibleInHdd ||
@@ -352,6 +345,13 @@ export function BiosSetupScreen() {
 
   const cycleBootPrioritySlot = useCallback(
     (slotIndex: 0 | 1 | 2, dir: -1 | 1 = 1) => {
+      const availableOptions: BootPriorityGroup[] = BOOT_GROUP_OPTIONS.filter((g) => {
+        if (g === 'SSD' && !ssdVisibleInHdd) return false;
+        if (g === 'USB' && !usbVisibleInHdd) return false;
+        return true;
+      });
+      if (availableOptions.length === 0) return;
+
       setDraft((prev) => {
         const nextGroups = [...prev.bootPriorityGroups] as [
           BootPriorityGroup,
@@ -359,10 +359,10 @@ export function BiosSetupScreen() {
           BootPriorityGroup,
         ];
         const current = nextGroups[slotIndex];
-        const currIdx = BOOT_GROUP_OPTIONS.indexOf(current);
+        const currIdx = availableOptions.indexOf(current);
         const safeIdx = currIdx === -1 ? 0 : currIdx;
         const nextVal =
-          BOOT_GROUP_OPTIONS[(safeIdx + dir + BOOT_GROUP_OPTIONS.length) % BOOT_GROUP_OPTIONS.length];
+          availableOptions[(safeIdx + dir + availableOptions.length) % availableOptions.length];
         if (nextVal !== 'DISABLED') {
           const existingPos = nextGroups.indexOf(nextVal);
           if (existingPos !== -1 && existingPos !== slotIndex) {
@@ -377,7 +377,7 @@ export function BiosSetupScreen() {
         };
       });
     },
-    []
+    [ssdVisibleInHdd, usbVisibleInHdd]
   );
 
   const infoLines: string[] = useMemo(() => {
@@ -1199,7 +1199,7 @@ export function BiosSetupScreen() {
             id: 'hdd-1st',
             label: '1st Drive',
             value: usbLabel,
-            help: 'Specifies the boot sequence from the available devices. Set Main > IDE Configuration > ATA/IDE Configuration to Enhanced to detect [HDD:4M-MidasForce ].',
+            help: 'Specifies the boot sequence from the available devices. Set Main > IDE Configuration > ATA/IDE Configuration to Enhanced, then F10 Save & Exit and reboot to detect [HDD:4M-MidasForce ].',
             readonly: true,
           },
         ];
@@ -1210,7 +1210,7 @@ export function BiosSetupScreen() {
           id: 'hdd-1st',
           label: '1st Drive',
           value: '[Not Detected]',
-          help: 'No hard disk drives detected. Enable ATA/IDE Configuration in Main > IDE Configuration or connect USB drive.',
+          help: 'No hard disk drives detected at POST. Enable ATA/IDE Configuration in Main > IDE Configuration, save (F10) and reboot, or connect USB drive before power on.',
           readonly: true,
         },
       ];

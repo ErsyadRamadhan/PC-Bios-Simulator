@@ -198,10 +198,12 @@ export function PartitionQuestionPopup() {
           <div className="rounded-[2px] bg-[#F4F8FF] border border-[#C5D9F2] p-2.5 space-y-1.5">
             <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#0046A8]">
               <HardDrive className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Latihan 3 Partisi Primary</span>
+              <span>Latihan 3 Partisi Primary (Advanced)</span>
             </div>
             <p className="text-[11.5px] text-[#334E73] leading-relaxed">
-              Acak soal untuk mendapatkan target ukuran 3 partisi Primary (GB). Batas selisih yang diterima:{' '}
+              Acak soal 3 partisi Primary dengan posisi{' '}
+              <span className="font-semibold text-[#0046A8]">Sisa</span> acak di{' '}
+              <span className="font-semibold text-[#0046A8]">Awal / Tengah / Akhir</span>. Toleransi:{' '}
               <span className="font-semibold text-[#0046A8]">+/-5 GB</span>.
             </p>
           </div>
@@ -221,8 +223,11 @@ export function PartitionQuestionPopup() {
         <div className="p-2.5 space-y-2 overflow-y-auto app-scroll">
           <div className="flex items-center justify-between gap-2 text-[10px] app-mono text-[#526C91] px-0.5">
             <span className="whitespace-nowrap">Disk: {activeQuestion.totalDiskGB} GB (3 Primary)</span>
-            <span className="whitespace-nowrap shrink-0 font-semibold text-[#0046A8]">
-              +/-{activeQuestion.toleranceGB} GB
+            <span
+              data-testid="partition-remainder-position"
+              className="whitespace-nowrap shrink-0 font-semibold text-[#0046A8]"
+            >
+              Sisa: {activeQuestion.remainderPosition ?? 'AKHIR'}
             </span>
           </div>
 
@@ -230,16 +235,23 @@ export function PartitionQuestionPopup() {
           <div className="space-y-1.5">
             {evaluation?.items.map((item) => {
               const { target, actualGB, diffGB, passed } = item;
+              const isRem = Boolean(target.isRemainder);
               const minRange = target.targetGB - target.toleranceGB;
               const maxRange = target.targetGB + target.toleranceGB;
               const approxMB = target.targetGB * 1024;
 
-              let statusText = 'Belum dibuat';
+              let statusText = isRem ? 'Belum dibuat (hitung sisa disk)' : 'Belum dibuat';
               let statusToneClass = 'text-[#526C91]';
               if (actualGB !== null && diffGB !== null) {
                 if (passed) {
                   statusText = `Sesuai: ${actualGB.toFixed(1)} GB`;
                   statusToneClass = 'text-[#047857] font-semibold';
+                } else if (isRem) {
+                  statusText =
+                    diffGB < 0
+                      ? `Saat ini: ${actualGB.toFixed(1)} GB (terlalu kecil dari sisa)`
+                      : `Saat ini: ${actualGB.toFixed(1)} GB (melebihi sisa disk)`;
+                  statusToneClass = diffGB < 0 ? 'text-[#B91C1C] font-medium' : 'text-[#B45309] font-medium';
                 } else if (diffGB < 0) {
                   statusText = `Saat ini: ${actualGB.toFixed(1)} GB (kurang ${Math.abs(diffGB).toFixed(1)} GB)`;
                   statusToneClass = 'text-[#B91C1C] font-medium';
@@ -253,10 +265,13 @@ export function PartitionQuestionPopup() {
                 <div
                   key={target.index}
                   data-testid={`partition-target-row-${target.index}`}
+                  data-is-remainder={isRem ? 'true' : 'false'}
                   className={`rounded-[3px] border p-2 transition-colors duration-120 ${
                     passed
                       ? 'bg-[#ECFDF5] border-[#6EE7B7]'
-                      : 'bg-[#F4F8FF] border-[#C5D9F2]'
+                      : isRem
+                        ? 'bg-[#FFFBEB] border-[#FCD34D]'
+                        : 'bg-[#F4F8FF] border-[#C5D9F2]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-1.5">
@@ -265,7 +280,9 @@ export function PartitionQuestionPopup() {
                         className={`mt-0.5 size-4.5 rounded-[2px] inline-flex items-center justify-center shrink-0 app-mono text-[10px] font-bold ${
                           passed
                             ? 'bg-[#059669] text-white'
-                            : 'bg-[#0046A8] text-white'
+                            : isRem
+                              ? 'bg-[#D97706] text-white'
+                              : 'bg-[#0046A8] text-white'
                         }`}
                         aria-hidden="true"
                       >
@@ -275,14 +292,25 @@ export function PartitionQuestionPopup() {
                         <div className="text-[11px] font-semibold text-[#0B1D3A] leading-tight">
                           {target.label}
                         </div>
-                        <div className="app-mono text-[9.5px] text-[#526C91] mt-0.5 whitespace-nowrap">
-                          {minRange}-{maxRange} GB (~{approxMB.toLocaleString('en-US')} MB)
-                        </div>
+                        {isRem ? (
+                          <div className="app-mono text-[9.5px] text-[#92400E] mt-0.5 leading-snug">
+                            {target.index === 3
+                              ? 'Gunakan seluruh sisa ruang unallocated'
+                              : `Hitung: ~${activeQuestion.totalDiskGB} GB - 2 partisi lain`}
+                          </div>
+                        ) : (
+                          <div className="app-mono text-[9.5px] text-[#526C91] mt-0.5 whitespace-nowrap">
+                            {minRange}-{maxRange} GB (~{approxMB.toLocaleString('en-US')} MB)
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <StatusBadge tone={passed ? 'success' : 'info'} className="shrink-0">
-                      {target.targetGB} GB
+                    <StatusBadge
+                      tone={passed ? 'success' : isRem ? 'warning' : 'info'}
+                      className="shrink-0"
+                    >
+                      {isRem ? 'SISA' : `${target.targetGB} GB`}
                     </StatusBadge>
                   </div>
 

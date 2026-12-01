@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildKickEmbedUrl,
   buildYouTubeEmbedUrl,
@@ -8,7 +8,7 @@ import { useLabStore } from '../../store';
 
 /**
  * Optical video surface (YouTube & Kick.com) projected behind the WebGL alpha cutout on the 3D classroom whiteboard.
- * Uses GPU-light iframe attributes and postMessage controls so mute/brightness never reload YouTube playback.
+ * Uses GPU-light iframe attributes and postMessage controls so mute/volume/brightness never reload YouTube playback.
  */
 export function ProjectorScreenSurface() {
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
@@ -16,12 +16,32 @@ export function ProjectorScreenSurface() {
   const projectorPoweredOn = useLabStore((s) => s.projectorPoweredOn);
   const projectorVideoId = useLabStore((s) => s.projectorVideoId);
   const projectorMuted = useLabStore((s) => s.projectorMuted);
+  const projectorVolume = useLabStore((s) => s.projectorVolume);
   const projectorStartedAt = useLabStore((s) => s.projectorStartedAt);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const media = useMemo(() => parseProjectorMediaKey(projectorVideoId), [projectorVideoId]);
   const isYouTube = media?.provider === 'youtube';
   const isKick = media?.provider === 'kick';
+  const effectiveMuted = projectorMuted || projectorVolume <= 0;
+
+  const [showVolumeOsd, setShowVolumeOsd] = useState(false);
+  const prevAudioRef = useRef<{ vol: number; muted: boolean }>({
+    vol: projectorVolume,
+    muted: projectorMuted,
+  });
+
+  // Show classic InFocus on-screen volume OSD briefly whenever volume or mute is adjusted
+  useEffect(() => {
+    const prev = prevAudioRef.current;
+    const changed = prev.vol !== projectorVolume || prev.muted !== projectorMuted;
+    prevAudioRef.current = { vol: projectorVolume, muted: projectorMuted };
+    if (!changed || !mainPowerOn || !projectorPoweredOn) return;
+
+    setShowVolumeOsd(true);
+    const id = window.setTimeout(() => setShowVolumeOsd(false), 2200);
+    return () => window.clearTimeout(id);
+  }, [mainPowerOn, projectorMuted, projectorPoweredOn, projectorVolume]);
 
   const sendPlayerCommand = useCallback((func: string, args: unknown[] = []) => {
     const win = iframeRef.current?.contentWindow;
@@ -36,28 +56,30 @@ export function ProjectorScreenSurface() {
   const embedUrl = useMemo(() => {
     if (!media) return '';
     if (media.provider === 'kick') {
-      return buildKickEmbedUrl(media.kind, media.id, projectorMuted);
+      return buildKickEmbedUrl(media.kind, media.id, effectiveMuted);
     }
     const elapsedSec = projectorStartedAt
       ? Math.max(0, Math.floor((Date.now() - projectorStartedAt) / 1000))
       : 0;
     // Always start YouTube embed muted so Chromium/Firefox autoplay never blocks late-joining users
     return buildYouTubeEmbedUrl(media.id, true, elapsedSec);
-  }, [media, projectorMuted, projectorStartedAt]);
+  }, [effectiveMuted, media, projectorStartedAt]);
 
   useEffect(() => {
     if (!projectorPoweredOn || !isYouTube) return;
-    if (projectorMuted) {
+    sendPlayerCommand('setVolume', [projectorVolume]);
+    if (effectiveMuted) {
       sendPlayerCommand('mute');
     } else {
       sendPlayerCommand('unMute');
       sendPlayerCommand('playVideo');
     }
-  }, [isYouTube, projectorMuted, projectorPoweredOn, sendPlayerCommand]);
+  }, [effectiveMuted, isYouTube, projectorPoweredOn, projectorVolume, sendPlayerCommand]);
 
   useEffect(() => {
-    if (!projectorPoweredOn || !isYouTube || projectorMuted) return;
+    if (!projectorPoweredOn || !isYouTube || effectiveMuted) return;
     const handleGesture = () => {
+      sendPlayerCommand('setVolume', [projectorVolume]);
       sendPlayerCommand('unMute');
       sendPlayerCommand('playVideo');
     };
@@ -67,11 +89,38 @@ export function ProjectorScreenSurface() {
       window.removeEventListener('pointerdown', handleGesture);
       window.removeEventListener('keydown', handleGesture);
     };
-  }, [isYouTube, projectorMuted, projectorPoweredOn, sendPlayerCommand]);
+  }, [effectiveMuted, isYouTube, projectorPoweredOn, projectorVolume, sendPlayerCommand]);
 
   if (!mainPowerOn || !projectorPoweredOn) {
     return null;
   }
+
+  const volumeOsdBar = showVolumeOsd ? (
+    <div
+      data-testid="projector-volume-osd"
+      className="absolute bottom-5 left-1/2 -translate-x-1/2 px-4 py-2 rounded-[3px] bg-[#001866]/88 border border-[#93C5FD]/65 text-white font-mono shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center gap-3 pointer-events-none"
+    >
+      <span className="text-[11px] font-bold tracking-wider text-[#BAE6FD]">
+        {effectiveMuted ? 'MUTE' : 'VOL'}
+      </span>
+      <div className="flex items-center gap-1">
+        {Array.from({ length: 10 }, (_, idx) => {
+          const filled = !effectiveMuted && projectorVolume >= (idx + 1) * 10;
+          return (
+            <span
+              key={idx}
+              className={`w-2.5 h-3.5 rounded-[1px] ${
+                filled ? 'bg-[#38BDF8]' : 'bg-white/20'
+              }`}
+            />
+          );
+        })}
+      </div>
+      <span className="text-[11px] font-bold tabular-nums min-w-[34px] text-right">
+        {effectiveMuted ? '0%' : `${projectorVolume}%`}
+      </span>
+    </div>
+  ) : null;
 
   // Classic classroom InFocus blue "No Signal" standby screen when powered on & idle
   if (!media) {
@@ -101,6 +150,7 @@ export function ProjectorScreenSurface() {
             Menunggu sumber input. Tekan [E] pada proyektor untuk memutar YouTube atau Kick.com.
           </p>
         </div>
+        {volumeOsdBar}
       </div>
     );
   }
@@ -149,7 +199,8 @@ export function ProjectorScreenSurface() {
         allowFullScreen
         onLoad={() => {
           if (isYouTube) {
-            sendPlayerCommand(projectorMuted ? 'mute' : 'unMute');
+            sendPlayerCommand('setVolume', [projectorVolume]);
+            sendPlayerCommand(effectiveMuted ? 'mute' : 'unMute');
             sendPlayerCommand('playVideo');
           }
         }}
@@ -164,6 +215,7 @@ export function ProjectorScreenSurface() {
       >
         {osdLabel}
       </div>
+      {volumeOsdBar}
     </div>
   );
 }

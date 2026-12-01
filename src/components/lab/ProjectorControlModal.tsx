@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Power, Projector, Sun, Tv, Volume2, VolumeX, X } from 'lucide-react';
-import { parseProjectorMedia } from '../../lab3d/youtubeUtils';
+import { isKickMediaKey, parseProjectorMedia } from '../../lab3d/youtubeUtils';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import type { SharedProjectorState } from '../../multiplayer/types';
 import { useLabStore } from '../../store';
@@ -33,12 +33,14 @@ export function ProjectorControlModal() {
   const projectorYoutubeUrl = useLabStore((s) => s.projectorYoutubeUrl);
   const projectorVideoId = useLabStore((s) => s.projectorVideoId);
   const projectorMuted = useLabStore((s) => s.projectorMuted);
+  const projectorVolume = useLabStore((s) => s.projectorVolume);
   const projectorBrightness = useLabStore((s) => s.projectorBrightness);
 
   const setProjectorModalOpen = useLabStore((s) => s.setProjectorModalOpen);
   const setProjectorPoweredOn = useLabStore((s) => s.setProjectorPoweredOn);
   const setProjectorVideo = useLabStore((s) => s.setProjectorVideo);
   const setProjectorMuted = useLabStore((s) => s.setProjectorMuted);
+  const setProjectorVolume = useLabStore((s) => s.setProjectorVolume);
   const setProjectorBrightness = useLabStore((s) => s.setProjectorBrightness);
 
   const [urlInput, setUrlInput] = useState(projectorYoutubeUrl);
@@ -240,26 +242,47 @@ export function ProjectorControlModal() {
               rightSlot={<Sun className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />}
             />
 
-            <div className="flex items-center justify-between">
-              <span className="text-[12.5px] text-[#0B1D3A] font-medium">Audio Proyektor</span>
-              <Button
-                variant="secondary"
-                size="xs"
-                onClick={() => setProjectorMuted(!projectorMuted)}
-                data-testid="projector-mute-btn"
-              >
-                {projectorMuted ? (
-                  <>
-                    <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
-                    <span>Suara Mati</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-3.5 h-3.5 text-[#0E9F6E]" aria-hidden="true" />
-                    <span>Suara Aktif</span>
-                  </>
-                )}
-              </Button>
+            <div className="space-y-1">
+              <SliderField
+                label="Volume InFocus"
+                valueLabel={projectorMuted || projectorVolume === 0 ? 'Bisu' : `${projectorVolume}%`}
+                min={0}
+                max={100}
+                step={5}
+                value={projectorMuted ? 0 : projectorVolume}
+                dataTestId="projector-volume-slider"
+                onChange={(val) => setProjectorVolume(val)}
+                rightSlot={
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => setProjectorMuted(!projectorMuted)}
+                    data-testid="projector-mute-btn"
+                  >
+                    {projectorMuted || projectorVolume === 0 ? (
+                      <>
+                        <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
+                        <span>Suara Mati</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-3.5 h-3.5 text-[#0E9F6E]" aria-hidden="true" />
+                        <span>Suara Aktif</span>
+                      </>
+                    )}
+                  </Button>
+                }
+              />
+              <div className="flex justify-between app-mono text-[9.5px] text-[#526C91]">
+                <span>0%</span>
+                <span>50%</span>
+                <span>100%</span>
+              </div>
+              {isKickMediaKey(projectorVideoId) && (
+                <p className="text-[10.5px] text-[#526C91]">
+                  Pada Kick.com, 0% mematikan suara dan &gt;0% menyalakan suara; slider volume bertahap aktif untuk YouTube.
+                </p>
+              )}
             </div>
           </div>
         </div>

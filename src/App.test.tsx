@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -557,12 +557,21 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(iframe.getAttribute('src')).toContain('autoplay=1');
     expect(iframe.getAttribute('src')).toContain('enablejsapi=1');
 
-    // Toggling mute uses postMessage and must NOT remount/reload the iframe DOM node
+    // Toggling mute and adjusting Volume Bar use postMessage and must NOT remount/reload the iframe DOM node
     act(() => {
       useLabStore.getState().setProjectorModalOpen(true);
     });
+    const volumeSlider = screen.getByTestId('projector-volume-slider') as HTMLInputElement;
+    expect(volumeSlider.value).toBe('80');
+    fireEvent.change(volumeSlider, { target: { value: '35' } });
+    expect(useLabStore.getState().projectorVolume).toBe(35);
+    expect(useLabStore.getState().projectorMuted).toBe(false);
+    expect(screen.getByTestId('projector-volume-osd')).toHaveTextContent('35%');
+    expect(screen.getByTestId('projector-youtube-iframe')).toBe(iframe);
+
     await user.click(screen.getByTestId('projector-mute-btn'));
     expect(useLabStore.getState().projectorMuted).toBe(true);
+    expect(screen.getByTestId('projector-volume-osd')).toHaveTextContent('MUTE');
     expect(screen.getByTestId('projector-youtube-iframe')).toBe(iframe);
 
     // Remote projector hydration updates video & startedAt without overwriting local mute preference

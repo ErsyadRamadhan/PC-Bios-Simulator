@@ -173,6 +173,7 @@ export interface SliderFieldProps {
   value: number;
   onChange: (value: number) => void;
   rightSlot?: ReactNode;
+  dataTestId?: string;
 }
 
 export function SliderField({
@@ -184,6 +185,7 @@ export function SliderField({
   value,
   onChange,
   rightSlot,
+  dataTestId,
 }: SliderFieldProps) {
   return (
     <label className="block space-y-2">
@@ -200,6 +202,7 @@ export function SliderField({
         max={max}
         step={step}
         value={value}
+        data-testid={dataTestId}
         onChange={(e) => onChange(Number(e.target.value))}
         className="app-slider"
       />

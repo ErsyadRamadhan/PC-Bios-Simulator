@@ -140,6 +140,7 @@ export interface LabStoreState extends LabSettings {
   projectorVideoId: string | null;
   projectorStartedAt: number | null;
   projectorMuted: boolean;
+  projectorVolume: number;
   projectorBrightness: number;
   ceilingLightsOn: boolean;
   mainPowerOn: boolean;
@@ -209,6 +210,7 @@ export interface LabStoreActions {
     startedAt?: number | null;
   }) => void;
   setProjectorMuted: (muted: boolean) => void;
+  setProjectorVolume: (volume: number) => void;
   setProjectorBrightness: (brightness: number) => void;
   setCeilingLightsOn: (on: boolean) => void;
   toggleCeilingLights: () => void;
@@ -334,6 +336,7 @@ export const useLabStore = create<LabStore>()(
       projectorVideoId: null,
       projectorStartedAt: null,
       projectorMuted: false,
+      projectorVolume: 80,
       projectorBrightness: 0.95,
       ceilingLightsOn: true,
       mainPowerOn: true,
@@ -525,7 +528,19 @@ export const useLabStore = create<LabStore>()(
           projectorStartedAt: proj.videoId ? (proj.startedAt ?? Date.now()) : null,
         }),
 
-      setProjectorMuted: (muted) => set({ projectorMuted: muted }),
+      setProjectorMuted: (muted) =>
+        set((s) => ({
+          projectorMuted: muted,
+          projectorVolume: !muted && s.projectorVolume === 0 ? 50 : s.projectorVolume,
+        })),
+
+      setProjectorVolume: (volume) => {
+        const clamped = Math.min(100, Math.max(0, Math.round(volume)));
+        set({
+          projectorVolume: clamped,
+          projectorMuted: clamped === 0,
+        });
+      },
 
       setProjectorBrightness: (brightness) => set({ projectorBrightness: brightness }),
 
@@ -934,6 +949,7 @@ export const useLabStore = create<LabStore>()(
           projectorVideoId: null,
           projectorStartedAt: null,
           projectorMuted: false,
+          projectorVolume: 80,
           projectorBrightness: 0.95,
           ceilingLightsOn: true,
           mainPowerOn: true,

@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { useLabStore } from '../store/useLabStore';
 import { getSupabaseClient, isSupabaseConfigured } from './supabaseClient';
 import { GLOBAL_CHANNEL_NAME, multiplayerService } from './multiplayerService';
 import { useMultiplayerStore } from './useMultiplayerStore';
-import type { GlobalWorldSnapshotRpcResult, PlayerStateBroadcastPayload } from './types';
+import type {
+  GlobalWorldSnapshotRpcResult,
+  PlayerStateBroadcastPayload,
+  SharedRoomEnvironmentState,
+} from './types';
 
 function makeRemoteState(
   playerId: string,
@@ -395,5 +400,124 @@ describe('Global Multiplayer Client & Store', () => {
         sentAt: Date.now(),
       });
     }).not.toThrow();
+  });
+
+  it('syncs Betuah doors, club lock, TV, all 8 fans, and server clock alignment across players', () => {
+    const peerId = '99999999-9999-4999-9999-999999999999';
+    useLabStore.getState().resetLabSession();
+
+    multiplayerService.setHandlers({
+      onRemoteRoomEnvironment: (env) => {
+        useLabStore.getState().applyRemoteRoomEnvironment(env);
+      },
+    });
+
+    const svc = multiplayerService as unknown as {
+      applyRemoteRoomEnvironment: (env: SharedRoomEnvironmentState, ignoreSelf?: boolean) => void;
+      updateServerClockOffset: (
+        reqStartMs: number,
+        reqEndMs: number,
+        players: { player_id: string; last_seen: string }[],
+        selfId: string
+      ) => void;
+    };
+
+    const ts = Date.now() + 9000;
+    svc.applyRemoteRoomEnvironment(
+      {
+        mainPowerOn: true,
+        ceilingLightsOn: true,
+        acPoweredOn: true,
+        acTemperature: 22,
+        acSwingOn: true,
+        glassDoorOpen: false,
+        glassDoorLocked: false,
+        serverRackDoorOpen: false,
+        labNetworkOnline: true,
+        cabinetDoorOpen: false,
+        cabinetItemsTaken: {
+          SPARE_USB: false,
+          SCREWDRIVER: false,
+          MARKER: false,
+          LAN_CABLE: false,
+        },
+        betuahWcDoorOpen: true,
+        betuahClubDoorLocked: false,
+        betuahClubDoorOpen: true,
+        betuahClubTrackId: 'file:PartyNight.mp3',
+        betuahClubTrackSrc: '/audio/club/PartyNight.mp3',
+        betuahClubTrackTitle: 'PartyNight',
+        betuahClubMusicPlaying: true,
+        betuahClubTrackStartedAt: ts - 1200,
+        betuahTvPoweredOn: true,
+        betuahTvChannelIndex: 2,
+        betuahFansOn: {
+          'l1-ceiling': false,
+          'l2-center-pillar': false,
+        },
+        updatedAt: ts,
+        updatedBy: peerId,
+      },
+      true
+    );
+
+    const synced = useLabStore.getState();
+    expect(synced.betuahWcDoorOpen).toBe(true);
+    expect(synced.betuahClubDoorLocked).toBe(false);
+    expect(synced.betuahClubDoorOpen).toBe(true);
+    expect(synced.betuahClubTrackId).toBe('file:PartyNight.mp3');
+    expect(synced.betuahClubTrackSrc).toBe('/audio/club/PartyNight.mp3');
+    expect(synced.betuahClubTrackTitle).toBe('PartyNight');
+    expect(synced.betuahClubMusicPlaying).toBe(true);
+    expect(synced.betuahClubTrackStartedAt).toBe(ts - 1200);
+    expect(synced.betuahTvPoweredOn).toBe(true);
+    expect(synced.betuahTvChannelIndex).toBe(2);
+    expect(synced.betuahFansOn['l1-ceiling']).toBe(false);
+    expect(synced.betuahFansOn['l2-center-pillar']).toBe(false);
+    expect(synced.betuahFansOn['l2-ceiling']).toBe(true);
+
+    // Enforces invariant: locking club door forces betuahClubDoorOpen = false even if payload says open
+    svc.applyRemoteRoomEnvironment(
+      {
+        mainPowerOn: true,
+        ceilingLightsOn: true,
+        acPoweredOn: true,
+        acTemperature: 22,
+        acSwingOn: true,
+        glassDoorOpen: false,
+        glassDoorLocked: false,
+        serverRackDoorOpen: false,
+        labNetworkOnline: true,
+        cabinetDoorOpen: false,
+        cabinetItemsTaken: {
+          SPARE_USB: false,
+          SCREWDRIVER: false,
+          MARKER: false,
+          LAN_CABLE: false,
+        },
+        betuahClubDoorLocked: true,
+        betuahClubDoorOpen: true,
+        updatedAt: ts + 1000,
+        updatedBy: peerId,
+      },
+      true
+    );
+    expect(useLabStore.getState().betuahClubDoorLocked).toBe(true);
+    expect(useLabStore.getState().betuahClubDoorOpen).toBe(false);
+
+    // Server clock offset aligns synced timestamp to server now()
+    const selfId = useMultiplayerStore.getState().playerId;
+    const baseMs = Date.now();
+    svc.updateServerClockOffset(
+      baseMs - 40,
+      baseMs,
+      [{ player_id: selfId, last_seen: new Date(baseMs + 5000).toISOString() }],
+      selfId
+    );
+    const delta = multiplayerService.getSyncedNowMs() - Date.now();
+    expect(delta).toBeGreaterThan(4500);
+    expect(delta).toBeLessThan(5500);
+
+    useLabStore.getState().resetLabSession();
   });
 });

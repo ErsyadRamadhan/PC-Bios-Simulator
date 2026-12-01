@@ -3,6 +3,7 @@ import {
   Cpu,
   Eye,
   Grid2x2,
+  KeyRound,
   Lock,
   MapPin,
   Megaphone,
@@ -26,8 +27,10 @@ import {
   ZapOff,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
+import { isBetuahClubKeyHolder } from '../../lab3d/betuahLayout';
 import { BETUAH_TV_CHANNELS } from '../../lab3d/betuahTvChannels';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
+import { broadcastCurrentRoomEnvironment } from '../../multiplayer/roomEnvSync';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
   WORKSTATION_IDS,
@@ -223,6 +226,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const activeLocation = useLabStore((s) => s.activeLocation);
   const nearExitPortal = useLabStore((s) => s.nearExitPortal);
   const betuahFloor = useLabStore((s) => s.betuahFloor);
+  const betuahInClub = useLabStore((s) => s.betuahInClub);
   const betuahTvPoweredOn = useLabStore((s) => s.betuahTvPoweredOn);
   const betuahTvChannelIndex = useLabStore((s) => s.betuahTvChannelIndex);
   const betuahTvMuted = useLabStore((s) => s.betuahTvMuted);
@@ -253,6 +257,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const nextBetuahTvChannel = useLabStore((s) => s.nextBetuahTvChannel);
   const prevBetuahTvChannel = useLabStore((s) => s.prevBetuahTvChannel);
   const setBetuahTvMuted = useLabStore((s) => s.setBetuahTvMuted);
+  const leaveBetuahSeat = useLabStore((s) => s.leaveBetuahSeat);
   const updateSettings = useLabStore((s) => s.updateSettings);
 
   const [nameDraft, setNameDraft] = useState(mpUsername);
@@ -336,8 +341,8 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
         </div>
       )}
 
-      {/* 1. First-Person Roaming UNIKOM Game Telemetry HUD */}
-      {interactionMode === 'ROAMING' &&
+      {/* 1. First-Person Roaming & Betuah Seat Telemetry HUD */}
+      {(interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
         !locatorOpen &&
         !projectorModalOpen &&
         !acModalOpen &&
@@ -366,15 +371,31 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                   {activeLocation === 'BETUAH' ? (
                     <span
                       data-testid="betuah-floor-badge"
-                      className="inline-flex items-center gap-1.5 app-mono font-semibold text-[#991B1B]"
+                      className={`inline-flex items-center gap-1.5 app-mono font-semibold ${
+                        betuahInClub ? 'text-[#B45309]' : 'text-[#991B1B]'
+                      }`}
                     >
-                      <MapPin className="w-3.5 h-3.5 text-[#B91C1C]" aria-hidden="true" />
-                      <span>Lantai {betuahFloor}</span>
+                      <MapPin
+                        className={`w-3.5 h-3.5 ${
+                          betuahInClub ? 'text-[#D97706]' : 'text-[#B91C1C]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{betuahInClub ? 'Betuah Night Club' : `Lantai ${betuahFloor}`}</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 app-mono font-semibold text-[#334E73]">
                       <Cpu className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
                       <span>{activePcCount}/16 PC Aktif</span>
+                    </span>
+                  )}
+                  {activeLocation === 'BETUAH' && isBetuahClubKeyHolder(mpUsername) && (
+                    <span
+                      data-testid="ersyad-key-badge"
+                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FCD34D] px-1.5 py-0.5 rounded-[2px]"
+                    >
+                      <KeyRound className="w-3 h-3" aria-hidden="true" />
+                      Kunci Club
                     </span>
                   )}
                   <span className="h-3.5 w-px bg-[#BDD3F0]" aria-hidden="true" />
@@ -512,25 +533,29 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
           </div>
 
           <div className="flex flex-col items-center justify-center relative">
-            {hoveredTarget ? (
-              <div className="relative size-6 flex items-center justify-center">
-                <span className="absolute top-0 left-0 size-2 border-t-2 border-l-2 border-[#0B66E4]" />
-                <span className="absolute top-0 right-0 size-2 border-t-2 border-r-2 border-[#0B66E4]" />
-                <span className="absolute bottom-0 left-0 size-2 border-b-2 border-l-2 border-[#0B66E4]" />
-                <span className="absolute bottom-0 right-0 size-2 border-b-2 border-r-2 border-[#0B66E4]" />
-                <span className="size-1.5 rounded-full bg-white ring-1 ring-[#0046A8]" />
-              </div>
-            ) : (
-              <div className="size-1.5 rounded-full bg-white ring-2 ring-[#0A1D3D]/80 shadow-sm" />
-            )}
+            {interactionMode === 'ROAMING' && (
+              <>
+                {hoveredTarget ? (
+                  <div className="relative size-6 flex items-center justify-center">
+                    <span className="absolute top-0 left-0 size-2 border-t-2 border-l-2 border-[#0B66E4]" />
+                    <span className="absolute top-0 right-0 size-2 border-t-2 border-r-2 border-[#0B66E4]" />
+                    <span className="absolute bottom-0 left-0 size-2 border-b-2 border-l-2 border-[#0B66E4]" />
+                    <span className="absolute bottom-0 right-0 size-2 border-b-2 border-r-2 border-[#0B66E4]" />
+                    <span className="size-1.5 rounded-full bg-white ring-1 ring-[#0046A8]" />
+                  </div>
+                ) : (
+                  <div className="size-1.5 rounded-full bg-white ring-2 ring-[#0A1D3D]/80 shadow-sm" />
+                )}
 
-            {hoveredTarget && (
-              <div
-                className="mt-4 px-3 py-1.5 rounded-[2px] bg-white/95 border border-[#0046A8] text-[12px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-md)] modal-panel-enter"
-                data-testid="interaction-prompt"
-              >
-                {hoveredTarget.actionHint}
-              </div>
+                {hoveredTarget && (
+                  <div
+                    className="mt-4 px-3 py-1.5 rounded-[2px] bg-white/95 border border-[#0046A8] text-[12px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-md)] modal-panel-enter"
+                    data-testid="interaction-prompt"
+                  >
+                    {hoveredTarget.actionHint}
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -556,6 +581,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     onClick={() => {
                       soundEngine.playAcBeep();
                       toggleBetuahTvPower();
+                      broadcastCurrentRoomEnvironment();
                     }}
                     data-testid="tv-power-btn"
                   >
@@ -568,6 +594,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     onClick={() => {
                       soundEngine.playAcBeep();
                       prevBetuahTvChannel();
+                      broadcastCurrentRoomEnvironment();
                     }}
                     data-testid="tv-prev-btn"
                   >
@@ -580,6 +607,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     onClick={() => {
                       soundEngine.playAcBeep();
                       nextBetuahTvChannel();
+                      broadcastCurrentRoomEnvironment();
                     }}
                     data-testid="tv-next-btn"
                   >
@@ -649,56 +677,89 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
               </div>
             )}
 
-            <div className="inline-flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-3.5 py-1.5 text-[11px] font-medium text-[#0B1D3A] shadow-[var(--shadow-md)]">
-              <span className="inline-flex items-center gap-1.5">
-                <Kbd>WASD</Kbd> Jalan
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Kbd>Shift</Kbd> Lari
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Kbd>Klik / E</Kbd> Interaksi
-              </span>
-              {heldUsbPcId && (
-                <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                  <Kbd>G</Kbd> Taruh USB
+            {interactionMode === 'BETUAH_SEAT' ? (
+              <div
+                data-testid="betuah-seat-hud"
+                className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 rounded-[3px] bg-white/95 border-2 border-[#991B1B] px-3.5 py-1.5 text-[11.5px] font-medium text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter"
+              >
+                <span className="app-mono font-bold text-[#991B1B]">
+                  Mode Duduk · Lantai {betuahFloor}
                 </span>
-              )}
-              {!heldUsbPcId && heldCabinetItem && (
-                <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                  <Kbd>G</Kbd> Simpan Alat
-                </span>
-              )}
-              {!heldUsbPcId && !heldCabinetItem && heldAcRemote && (
-                <>
-                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                    <Kbd>Scroll</Kbd> Suhu AC
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                    <Kbd>R</Kbd> Daya
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                    <Kbd>F</Kbd> Swing
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                    <Kbd>G</Kbd> Simpan Remote
-                  </span>
-                </>
-              )}
-              {activeLocation === 'BETUAH' && betuahFloor === 2 && betuahTvPoweredOn && (
-                <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                  <Kbd>N</Kbd> Next Channel
-                </span>
-              )}
-              {activeLocation === 'LAB' && (
                 <span className="inline-flex items-center gap-1.5">
-                  <Kbd>Tab</Kbd> Denah PC
+                  <Kbd>Mouse</Kbd> Lihat Sekitar
                 </span>
-              )}
-              <span className="inline-flex items-center gap-1.5">
-                <Kbd>ESC</Kbd> Menu
-              </span>
-            </div>
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>WASD / E / Space / ESC</Kbd> Berdiri
+                </span>
+                {betuahFloor === 2 && betuahTvPoweredOn && (
+                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                    <Kbd>N</Kbd> Next Channel
+                  </span>
+                )}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    soundEngine.playKeyPress();
+                    leaveBetuahSeat();
+                  }}
+                  data-testid="betuah-stand-btn"
+                >
+                  Berdiri
+                </Button>
+              </div>
+            ) : (
+              <div className="inline-flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-3.5 py-1.5 text-[11px] font-medium text-[#0B1D3A] shadow-[var(--shadow-md)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>WASD</Kbd> Jalan
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>Shift</Kbd> Lari
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>Klik / E</Kbd> Interaksi
+                </span>
+                {heldUsbPcId && (
+                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                    <Kbd>G</Kbd> Taruh USB
+                  </span>
+                )}
+                {!heldUsbPcId && heldCabinetItem && (
+                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                    <Kbd>G</Kbd> Simpan Alat
+                  </span>
+                )}
+                {!heldUsbPcId && !heldCabinetItem && heldAcRemote && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                      <Kbd>Scroll</Kbd> Suhu AC
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                      <Kbd>R</Kbd> Daya
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                      <Kbd>F</Kbd> Swing
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                      <Kbd>G</Kbd> Simpan Remote
+                    </span>
+                  </>
+                )}
+                {activeLocation === 'BETUAH' && betuahFloor === 2 && betuahTvPoweredOn && (
+                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
+                    <Kbd>N</Kbd> Next Channel
+                  </span>
+                )}
+                {activeLocation === 'LAB' && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Kbd>Tab</Kbd> Denah PC
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>ESC</Kbd> Menu
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1051,20 +1112,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 onClick={() => {
                   soundEngine.playCabinetDoor(false);
                   returnCabinetItem();
-                  const s = useLabStore.getState();
-                  multiplayerService.broadcastRoomEnvironment({
-                    mainPowerOn: s.mainPowerOn,
-                    ceilingLightsOn: s.ceilingLightsOn,
-                    acPoweredOn: s.acPoweredOn,
-                    acTemperature: s.acTemperature,
-                    acSwingOn: s.acSwingOn,
-                    glassDoorOpen: s.glassDoorOpen,
-                    glassDoorLocked: s.glassDoorLocked,
-                    serverRackDoorOpen: s.serverRackDoorOpen,
-                    labNetworkOnline: s.labNetworkOnline,
-                    cabinetDoorOpen: s.cabinetDoorOpen,
-                    cabinetItemsTaken: { ...s.cabinetItemsTaken },
-                  });
+                  broadcastCurrentRoomEnvironment();
                 }}
                 data-testid="return-cabinet-item-btn"
               >
@@ -1115,20 +1163,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     soundEngine.playAcBeep();
                     setAcTemperature(next);
                     window.dispatchEvent(new CustomEvent('lab-ac-remote-pulse'));
-                    const s = useLabStore.getState();
-                    multiplayerService.broadcastRoomEnvironment({
-                      mainPowerOn: s.mainPowerOn,
-                      ceilingLightsOn: s.ceilingLightsOn,
-                      acPoweredOn: s.acPoweredOn,
-                      acTemperature: next,
-                      acSwingOn: s.acSwingOn,
-                      glassDoorOpen: s.glassDoorOpen,
-                      glassDoorLocked: s.glassDoorLocked,
-                      serverRackDoorOpen: s.serverRackDoorOpen,
-                      labNetworkOnline: s.labNetworkOnline,
-                      cabinetDoorOpen: s.cabinetDoorOpen,
-                      cabinetItemsTaken: { ...s.cabinetItemsTaken },
-                    });
+                    broadcastCurrentRoomEnvironment();
                   }}
                   className="app-slider"
                 />
@@ -1149,20 +1184,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     soundEngine.playAcBeep();
                     setAcPoweredOn(nextOn);
                     window.dispatchEvent(new CustomEvent('lab-ac-remote-pulse'));
-                    const s = useLabStore.getState();
-                    multiplayerService.broadcastRoomEnvironment({
-                      mainPowerOn: s.mainPowerOn,
-                      ceilingLightsOn: s.ceilingLightsOn,
-                      acPoweredOn: nextOn,
-                      acTemperature: s.acTemperature,
-                      acSwingOn: s.acSwingOn,
-                      glassDoorOpen: s.glassDoorOpen,
-                      glassDoorLocked: s.glassDoorLocked,
-                      serverRackDoorOpen: s.serverRackDoorOpen,
-                      labNetworkOnline: s.labNetworkOnline,
-                      cabinetDoorOpen: s.cabinetDoorOpen,
-                      cabinetItemsTaken: { ...s.cabinetItemsTaken },
-                    });
+                    broadcastCurrentRoomEnvironment();
                   }}
                 >
                   <Power className="w-3 h-3" aria-hidden="true" />
@@ -1179,20 +1201,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     soundEngine.playAcBeep();
                     setAcSwingOn(nextSwing);
                     window.dispatchEvent(new CustomEvent('lab-ac-remote-pulse'));
-                    const s = useLabStore.getState();
-                    multiplayerService.broadcastRoomEnvironment({
-                      mainPowerOn: s.mainPowerOn,
-                      ceilingLightsOn: s.ceilingLightsOn,
-                      acPoweredOn: s.acPoweredOn,
-                      acTemperature: s.acTemperature,
-                      acSwingOn: nextSwing,
-                      glassDoorOpen: s.glassDoorOpen,
-                      glassDoorLocked: s.glassDoorLocked,
-                      serverRackDoorOpen: s.serverRackDoorOpen,
-                      labNetworkOnline: s.labNetworkOnline,
-                      cabinetDoorOpen: s.cabinetDoorOpen,
-                      cabinetItemsTaken: { ...s.cabinetItemsTaken },
-                    });
+                    broadcastCurrentRoomEnvironment();
                   }}
                 >
                   <Wind className="w-3 h-3" aria-hidden="true" />

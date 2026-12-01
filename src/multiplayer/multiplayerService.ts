@@ -4,6 +4,7 @@ import { useMultiplayerStore } from './useMultiplayerStore';
 import type {
   AnimationState,
   BroadcastEnvelope,
+  GlobalPlayerRecord,
   GlobalWorldSnapshotRpcResult,
   GlobalWorldStateRecord,
   PlayerJoinedBroadcastPayload,
@@ -69,6 +70,7 @@ class MultiplayerService {
   private latestRoomEnvironmentState: SharedRoomEnvironmentState | null = null;
   private pendingRoomEnvBroadcast: SharedRoomEnvironmentState | null = null;
   private latestPartitionChallenge: SharedPartitionChallengeBroadcast | null = null;
+  private serverClockOffsetMs = 0;
 
   private latestPosition: PlayerPosition = { x: 0, y: 1.66, z: 5.9 };
   private latestRotation: PlayerRotation = { yaw: 0, pitch: -0.06 };
@@ -77,6 +79,30 @@ class MultiplayerService {
 
   public setHandlers(handlers: MultiplayerHandlers): void {
     this.handlers = handlers;
+  }
+
+  public getSyncedNowMs(): number {
+    return Date.now() + this.serverClockOffsetMs;
+  }
+
+  private updateServerClockOffset(
+    reqStartMs: number,
+    reqEndMs: number,
+    players: GlobalPlayerRecord[] | undefined,
+    selfId: string
+  ): void {
+    const rttMs = reqEndMs - reqStartMs;
+    if (!players || rttMs < 0 || rttMs > 4000) return;
+    const selfRec = players.find((p) => p.player_id === selfId);
+    if (!selfRec?.last_seen) return;
+    const serverMs = Date.parse(selfRec.last_seen);
+    if (!Number.isFinite(serverMs)) return;
+    const localMidMs = (reqStartMs + reqEndMs) / 2;
+    const sampleOffset = serverMs - localMidMs;
+    this.serverClockOffsetMs =
+      this.serverClockOffsetMs === 0
+        ? sampleOffset
+        : this.serverClockOffsetMs * 0.7 + sampleOffset * 0.3;
   }
 
   private recordEventId(eventId: string): boolean {
@@ -205,6 +231,7 @@ class MultiplayerService {
     this.latestRoomEnvironmentState = null;
     this.pendingRoomEnvBroadcast = null;
     this.latestPartitionChallenge = null;
+    this.serverClockOffsetMs = 0;
     store.resetSessionState();
     this.isDisconnecting = false;
   }
@@ -442,6 +469,7 @@ class MultiplayerService {
     if (!client || !store.sessionToken) return;
 
     try {
+      const reqStartMs = Date.now();
       const { data, error } = await client.rpc('global_player_heartbeat', {
         p_player_id: store.playerId,
         p_session_token: store.sessionToken,
@@ -453,6 +481,7 @@ class MultiplayerService {
         p_animation_state: this.latestAnimation,
         p_timeout_sec: 35,
       });
+      const reqEndMs = Date.now();
 
       if (error) {
         this.scheduleReconnect();
@@ -467,6 +496,7 @@ class MultiplayerService {
         return;
       }
 
+      this.updateServerClockOffset(reqStartMs, reqEndMs, res.players, store.playerId);
       store.setLastHeartbeatAt(Date.now());
       store.applyWorldSnapshot(this.filterRecentlyLeft(res));
       if (res.world?.projector) {
@@ -779,6 +809,7 @@ class MultiplayerService {
     }
 
     store.setConnectionState('connecting');
+    const reqStartMs = Date.now();
     const { data, error } = await client.rpc('global_player_join', {
       p_player_id: store.playerId,
       p_username: cleanName,
@@ -789,6 +820,7 @@ class MultiplayerService {
       p_rot_yaw: Number(this.latestRotation.yaw.toFixed(3)),
       p_rot_pitch: Number(this.latestRotation.pitch.toFixed(3)),
     });
+    const reqEndMs = Date.now();
 
     if (error || !data) {
       const msg = error?.message ?? 'CONNECT_FAILED';
@@ -802,6 +834,8 @@ class MultiplayerService {
       store.setConnectionState('error', res.error ?? 'CONNECT_FAILED');
       return res;
     }
+
+    this.updateServerClockOffset(reqStartMs, reqEndMs, res.players, store.playerId);
 
     store.applyWorldSnapshot(this.filterRecentlyLeft(res));
     const pendingProj = this.pendingProjectorBroadcast;
@@ -887,7 +921,7 @@ class MultiplayerService {
     const now = performance.now();
     if (now - this.lastStateBroadcastAt < 60) return;
 
-    const key = `${input.position.x.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}`;
+    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}`;
     if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 1500) {
       return;
     }
@@ -1012,6 +1046,7 @@ class MultiplayerService {
     const stamped: SharedRoomEnvironmentState = {
       ...state,
       cabinetItemsTaken: { ...state.cabinetItemsTaken },
+      ...(state.betuahFansOn ? { betuahFansOn: { ...state.betuahFansOn } } : {}),
       updatedBy: store.playerId,
       updatedAt: Date.now(),
     };

@@ -1,12 +1,18 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BETUAH_OPEN_SOURCE_MODELS, buildBetuahVenue } from './BetuahBuilder';
-import { BETUAH_BACKDROP_TEXTURE_URL } from './betuahExterior';
+import { BetuahClubAudioEngine } from './betuahClubAudio';
+import { BETUAH_BACKDROP_TEXTURE_URL, BETUAH_EXTERIOR_TREE_MODELS } from './betuahExterior';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { useLabStore } from '../store/useLabStore';
 import { PLAYER_EYE_HEIGHT, GLASS_DOOR_BOUNDS } from './labLayout';
 import {
   BETUAH_BOUNDS,
+  BETUAH_CLUB_BOUNDS,
+  BETUAH_CLUB_DOOR_BOUNDS,
+  BETUAH_CLUB_MID_LANDING_BOUNDS,
+  BETUAH_CLUB_STAGE_BOUNDS,
+  BETUAH_CLUB_STAIR_UPPER_BOUNDS,
   BETUAH_ENTRANCE_BOUNDS,
   BETUAH_L1_ETALASE_FRONT,
   BETUAH_L1_ETALASE_SIDE,
@@ -26,8 +32,11 @@ import {
   BETUAH_STAIR_LANDING_BOUNDS,
   BETUAH_STAIR_LOWER_BOUNDS,
   BETUAH_STAIR_MID_LANDING_BOUNDS,
+  getBetuahClubAudioLevel,
   getBetuahLowerStairElevation,
   getBetuahStairElevation,
+  isBetuahClubKeyHolder,
+  isInsideLabPortalThreshold,
   isNearBetuahEntrance,
   isNearLabExitDoor,
   resolveBetuahMovement,
@@ -47,12 +56,16 @@ describe('betuahLayout', () => {
       false
     );
     expect(isNearBetuahEntrance(BETUAH_ENTRANCE_BOUNDS.x, -2, 1)).toBe(false);
+    // Lab open glass door portal threshold auto-teleports only when door is open and player steps through
+    expect(isInsideLabPortalThreshold(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z - 0.1, false)).toBe(false);
+    expect(isInsideLabPortalThreshold(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z - 0.8, true)).toBe(false);
+    expect(isInsideLabPortalThreshold(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z - 0.1, true)).toBe(true);
   });
 
   it('staggers Lantai 2 behind Lantai 1 instead of stacking directly in one box', () => {
     expect(BETUAH_L2_BOUNDS.maxZ).toBeLessThanOrEqual(BETUAH_BOUNDS.minZ);
     expect(BETUAH_L2_BOUNDS.minZ).toBeLessThan(BETUAH_L2_BOUNDS.maxZ);
-    expect(BETUAH_L1_SQUARE_TABLES).toHaveLength(4);
+    expect(BETUAH_L1_SQUARE_TABLES).toHaveLength(6);
     expect(BETUAH_L1_RIGHT_TABLE.depth).toBeGreaterThan(BETUAH_L1_RIGHT_TABLE.width);
     expect(BETUAH_L1_RIGHT_TABLE.depth).toBeLessThanOrEqual(1.8);
     expect(BETUAH_L1_RIGHT_TABLE.width).toBeLessThanOrEqual(0.85);
@@ -221,10 +234,10 @@ describe('betuahLayout', () => {
       }
     });
 
-    expect(diningTableCount).toBe(19);
+    expect(diningTableCount).toBe(21);
     expect(rotatedTableCount).toBe(3);
-    expect(unrotatedTableCount).toBe(16);
-    expect(ceilingBulbCount).toBe(15);
+    expect(unrotatedTableCount).toBe(18);
+    expect(ceilingBulbCount).toBe(12);
 
     const cashierCounter = handle.group.getObjectByName('BetuahL1CashierCounter');
     expect(cashierCounter).toBeDefined();
@@ -405,6 +418,7 @@ describe('betuahLayout', () => {
       expect(fanBox.max.z).toBeLessThanOrEqual(-8.6);
     }
     expect(handle.group.getObjectByName('BetuahL2CurtainRoom')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahL2CurtainRoomWestWall')).toBeDefined();
     expect(handle.group.getObjectByName('BetuahL2RedCurtain')).toBeDefined();
     expect(handle.group.getObjectByName('BetuahL2ToiletPartition')).toBeDefined();
     const l2SouthLeftWall = handle.group.getObjectByName('BetuahL2SouthLeftWall');
@@ -446,12 +460,31 @@ describe('betuahLayout', () => {
     }
     const wcDoorFrame = handle.group.getObjectByName('BetuahWcDoorFrame');
     const wcFloor = handle.group.getObjectByName('BetuahWcFloor');
+    const wcSouthWall = handle.group.getObjectByName('BetuahWcSouthWall');
+    const wcInteriorNorthWall = handle.group.getObjectByName('BetuahWcInteriorNorthWall');
     const wcToilet = handle.group.getObjectByName('BetuahWcToilet');
     const wcSink = handle.group.getObjectByName('BetuahWcSink');
     const wcBucket = handle.group.getObjectByName('BetuahWcBucketAndFaucet');
     const wcMirror = handle.group.getObjectByName('BetuahWcMirror');
     expect(wcDoorFrame).toBeDefined();
     expect(wcFloor).toBeDefined();
+    expect(wcSouthWall).toBeDefined();
+    expect(wcInteriorNorthWall).toBeDefined();
+    // WC South/North walls & main floor slab must start strictly outside L2 East wall (x >= 45.35) so zero white bleed into stairwell
+    if (wcSouthWall && wcInteriorNorthWall && wcFloor) {
+      expect(new THREE.Box3().setFromObject(wcSouthWall).min.x).toBeGreaterThanOrEqual(
+        BETUAH_L2_BOUNDS.maxX + 0.14
+      );
+      expect(new THREE.Box3().setFromObject(wcInteriorNorthWall).min.x).toBeGreaterThanOrEqual(
+        BETUAH_L2_BOUNDS.maxX + 0.14
+      );
+      expect(new THREE.Box3().setFromObject(wcFloor).min.x).toBeGreaterThanOrEqual(
+        BETUAH_L2_BOUNDS.maxX + 0.14
+      );
+    }
+    if (wcInteriorNorthWall instanceof THREE.Mesh && wcInteriorNorthWall.material instanceof THREE.MeshStandardMaterial) {
+      expect(wcInteriorNorthWall.material.bumpScale).toBeCloseTo(0.012, 3);
+    }
     expect(wcToilet).toBeDefined();
     expect(wcSink).toBeDefined();
     expect(wcBucket).toBeDefined();
@@ -500,7 +533,7 @@ describe('betuahLayout', () => {
     expect(l1Weathering).toBeDefined();
     expect(ceilingDamage?.children.length).toBeGreaterThanOrEqual(6);
     expect(exposedWiring?.children.length).toBeGreaterThanOrEqual(6);
-    expect(l1StoolCount).toBe(16);
+    expect(l1StoolCount).toBe(24);
     expect(l1CashierChairCount).toBe(1);
     expect(l1CashierChairX).toBeGreaterThan(BETUAH_L1_RIGHT_TABLE.x);
     expect(l2ChairCount).toBeGreaterThanOrEqual(66);
@@ -545,6 +578,8 @@ describe('betuahLayout', () => {
         expect(bikeBox.min.y).toBeGreaterThanOrEqual(-0.22);
         expect(bikeBox.min.y).toBeLessThanOrEqual(0.06);
         expect(bikeBox.min.z).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxZ + 0.3);
+        // Motorcycles park nose-in facing Betuah L1 (-Z)
+        expect(Math.cos(bike.rotation.y)).toBeLessThan(0);
         // Sidewalk bikes must keep the central L1 entrance walkway clear
         if (bikeBox.min.z < 9.1) {
           const overlapsWalkway = bikeBox.max.x > 38.6 && bikeBox.min.x < 41.4;
@@ -562,6 +597,11 @@ describe('betuahLayout', () => {
     expect(entries).toHaveLength(22);
     for (const [, modelUrl] of entries) {
       expect(modelUrl).toMatch(/^\/models\/betuah\/.+\.(glb|gltf)$/);
+    }
+    const treeEntries = Object.entries(BETUAH_EXTERIOR_TREE_MODELS);
+    expect(treeEntries).toHaveLength(4);
+    for (const [, treeUrl] of treeEntries) {
+      expect(treeUrl).toMatch(/^\/models\/betuah\/.+\.glb$/);
     }
   });
 
@@ -685,6 +725,8 @@ describe('betuahLayout', () => {
         expect(bikeBox.min.y).toBeGreaterThanOrEqual(-0.22);
         expect(bikeBox.min.y).toBeLessThanOrEqual(0.06);
         expect(bikeBox.min.z).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxZ + 0.3);
+        // Motorcycles park nose-in facing Betuah L1 (-Z)
+        expect(Math.cos(bike.rotation.y)).toBeLessThan(0);
         // Sidewalk bikes must keep the central L1 entrance walkway clear
         if (bikeBox.min.z < 9.1) {
           const overlapsWalkway = bikeBox.max.x > 38.6 && bikeBox.min.x < 41.4;
@@ -695,5 +737,731 @@ describe('betuahLayout', () => {
 
     handle.dispose();
     expect(scene.getObjectByName('RumahMakanBetuahGroup')).toBeUndefined();
+  });
+
+  it('registers sittable BETUAH_CHAIR hitboxes on L1/L2 stools and supports sit/stand store transitions', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+
+    const chairHitboxes = handle.interactables.filter((obj) => obj.userData?.part === 'BETUAH_CHAIR');
+    // 24 L1 dining + 1 cashier + 1 outdoor parking + >=66 L2 chairs (excluding 3 stacked spare stools)
+    expect(chairHitboxes.length).toBeGreaterThanOrEqual(92);
+
+    let l1ChairHits = 0;
+    let l2ChairHits = 0;
+    for (const hitbox of chairHitboxes) {
+      expect(hitbox.parent?.name).not.toBe('BetuahL2StackedStool');
+      const pose = hitbox.userData?.seatPose as
+        | { x: number; y: number; z: number; yaw: number; floor: 1 | 2 }
+        | undefined;
+      expect(pose).toBeDefined();
+      if (!pose) continue;
+      expect(Number.isFinite(pose.yaw)).toBe(true);
+      if (pose.floor === 1) {
+        l1ChairHits += 1;
+        expect(pose.y).toBeCloseTo(1.18, 2);
+      } else {
+        l2ChairHits += 1;
+        expect(pose.y).toBeCloseTo(BETUAH_L2_FLOOR_Y + 1.18, 2);
+      }
+    }
+    expect(l1ChairHits).toBe(26);
+    expect(l2ChairHits).toBeGreaterThanOrEqual(66);
+
+    const samplePose = chairHitboxes[0].userData.seatPose as {
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      floor: 1 | 2;
+    };
+    const store = useLabStore.getState();
+    store.teleportToLocation('BETUAH');
+    store.sitAtBetuahChair(samplePose);
+    expect(useLabStore.getState().interactionMode).toBe('TRANSITIONING');
+    expect(useLabStore.getState().betuahSeatPose).toEqual(samplePose);
+    store.finishTransitionToBetuahSeat();
+    expect(useLabStore.getState().interactionMode).toBe('BETUAH_SEAT');
+    store.leaveBetuahSeat();
+    expect(useLabStore.getState().interactionMode).toBe('TRANSITIONING');
+    expect(useLabStore.getState().betuahSeatPose).toBeNull();
+    store.finishTransitionToRoaming();
+    expect(useLabStore.getState().interactionMode).toBe('ROAMING');
+
+    handle.dispose();
+  });
+
+  it('aligns a compact 5-PointLight floor pool dead-center onto active floor ceiling bulbs with zero offset', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+
+    const pointLights: THREE.PointLight[] = [];
+    const bulbs: THREE.Object3D[] = [];
+    handle.group.traverse((obj) => {
+      if (obj instanceof THREE.PointLight) pointLights.push(obj);
+      if (obj.name === 'BetuahCeilingBulb') bulbs.push(obj);
+    });
+
+    // Capped at 5 active PointLights (not 10+) for smooth GPU fragment performance
+    expect(pointLights).toHaveLength(5);
+
+    const assertEveryLightMatchesBulb = (expectedMinY: number) => {
+      for (const pt of pointLights) {
+        expect(pt.position.y).toBeGreaterThanOrEqual(expectedMinY);
+        const match = bulbs.some(
+          (b) =>
+            Math.abs(b.position.x - pt.position.x) < 0.01 &&
+            Math.abs(b.position.z - pt.position.z) < 0.01 &&
+            Math.abs(b.position.y - pt.position.y) <= 0.25
+        );
+        expect(match).toBe(true);
+      }
+    };
+
+    // Floor 1 lights match L1 bulbs directly
+    assertEveryLightMatchesBulb(2.8);
+
+    // Switching to Floor 2 snaps the same 5 PointLights directly onto L2/Annex/WC bulbs
+    handle.update({ wcDoorOpen: false, inBetuah: true, floor: 2 }, 0.016);
+    assertEveryLightMatchesBulb(BETUAH_L2_FLOOR_Y + 2.6);
+
+    // Standing on the upper club stairs (still in sightline of open L2 doorway) keeps L2 bright & lit
+    handle.update(
+      {
+        wcDoorOpen: false,
+        clubDoorOpen: true,
+        clubProximity: 0.45,
+        inClub: false,
+        inBetuah: true,
+        floor: 2,
+      },
+      0.016
+    );
+    assertEveryLightMatchesBulb(BETUAH_L2_FLOOR_Y + 2.6);
+    const sunUpper = handle.group.getObjectByName('BetuahDaytimeSunLight') as THREE.DirectionalLight;
+    const hemiUpper = handle.group.getObjectByName('BetuahDaylightHemisphere') as THREE.HemisphereLight;
+    expect(sunUpper.intensity).toBeGreaterThanOrEqual(1.1);
+    expect(hemiUpper.intensity).toBeGreaterThanOrEqual(0.9);
+
+    // Entering the underground club repurposes the same 5 PointLights into neon club fixtures & dims daylight
+    handle.update(
+      {
+        wcDoorOpen: false,
+        clubDoorOpen: true,
+        clubProximity: 1.0,
+        inClub: true,
+        inBetuah: true,
+        floor: 1,
+      },
+      0.016
+    );
+    expect(pointLights).toHaveLength(5);
+    for (const pt of pointLights) {
+      expect(pt.position.y).toBeLessThan(BETUAH_L2_FLOOR_Y);
+    }
+    const sun = handle.group.getObjectByName('BetuahDaytimeSunLight') as THREE.DirectionalLight;
+    const hemi = handle.group.getObjectByName('BetuahDaylightHemisphere') as THREE.HemisphereLight;
+    expect(sun.intensity).toBeLessThan(0.1);
+    expect(hemi.intensity).toBeLessThan(0.15);
+
+    handle.dispose();
+  });
+
+  it('grants exclusive VIP club door key privilege to username Ersyad (case-insensitive)', () => {
+    expect(isBetuahClubKeyHolder('Ersyad')).toBe(true);
+    expect(isBetuahClubKeyHolder('ersyad')).toBe(true);
+    expect(isBetuahClubKeyHolder('  ERSYAD  ')).toBe(true);
+    expect(isBetuahClubKeyHolder('Budi')).toBe(false);
+    expect(isBetuahClubKeyHolder('Ersyad2')).toBe(false);
+    expect(isBetuahClubKeyHolder('')).toBe(false);
+    expect(isBetuahClubKeyHolder(null)).toBe(false);
+    expect(isBetuahClubKeyHolder(undefined)).toBe(false);
+  });
+
+  it('blocks secret club door when closed and allows continuous L2 -> dark stairs -> underground club -> L2 traversal when open', () => {
+    const startY = PLAYER_EYE_HEIGHT + BETUAH_L2_FLOOR_Y;
+
+    // 1. Closed club door prevents crossing x = 45.2 into dark vestibule
+    const blocked = resolveBetuahMovement(
+      44.95,
+      startY,
+      BETUAH_CLUB_DOOR_BOUNDS.centerZ,
+      0.5,
+      0,
+      false,
+      undefined,
+      false
+    );
+    expect(blocked.x).toBeLessThan(45.15);
+    expect(blocked.inClub).toBe(false);
+
+    // 2. Open club door lets player walk East into dark vestibule -> North down upper stairs -> mid-landing -> West down lower stairs -> Club floor
+    let x = 44.95;
+    let y = startY;
+    let z: number = BETUAH_CLUB_DOOR_BOUNDS.centerZ;
+    let inClub = false;
+
+    // Step East into dark vestibule
+    for (let i = 0; i < 6; i++) {
+      const m = resolveBetuahMovement(x, y, z, 0.18, 0, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+      inClub = Boolean(m.inClub);
+    }
+    expect(x).toBeGreaterThan(45.5);
+    expect(y).toBeCloseTo(startY, 2);
+
+    // Walk North (-Z) down upper flight to corner mid-landing (y = 1.67 + eye)
+    for (let i = 0; i < 20; i++) {
+      const m = resolveBetuahMovement(x, y, z, 0, -0.18, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+      inClub = Boolean(m.inClub);
+    }
+    expect(z).toBeLessThanOrEqual(BETUAH_CLUB_MID_LANDING_BOUNDS.maxZ);
+    expect(y).toBeCloseTo(PLAYER_EYE_HEIGHT + BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY, 2);
+    expect(inClub).toBe(false);
+
+    // Turn West (-X) and descend lower flight onto Underground Club main floor (y = PLAYER_EYE_HEIGHT)
+    for (let i = 0; i < 22; i++) {
+      const m = resolveBetuahMovement(x, y, z, -0.18, 0, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+      inClub = Boolean(m.inClub);
+    }
+    expect(x).toBeLessThan(43.0);
+    expect(y).toBeCloseTo(PLAYER_EYE_HEIGHT, 2);
+    expect(inClub).toBe(true);
+
+    // Walk South into center dancefloor inside club bounds
+    for (let i = 0; i < 20; i++) {
+      const m = resolveBetuahMovement(x, y, z, 0, 0.2, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+    }
+    expect(z).toBeGreaterThan(-13.5);
+    expect(z).toBeLessThanOrEqual(BETUAH_CLUB_BOUNDS.maxZ);
+    expect(y).toBeCloseTo(PLAYER_EYE_HEIGHT, 2);
+
+    // Walk back North to lower stair entry (z ~ -16.2), climb East up lower flight -> mid-landing -> South up upper flight -> West back to L2
+    for (let i = 0; i < 22; i++) {
+      const m = resolveBetuahMovement(x, y, z, 0, -0.2, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+    }
+    for (let i = 0; i < 24; i++) {
+      const m = resolveBetuahMovement(x, y, z, 0.18, 0, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+    }
+    expect(y).toBeCloseTo(PLAYER_EYE_HEIGHT + BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY, 2);
+    for (let i = 0; i < 22; i++) {
+      const m = resolveBetuahMovement(x, y, z, 0, 0.18, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+    }
+    expect(y).toBeCloseTo(startY, 2);
+    for (let i = 0; i < 8; i++) {
+      const m = resolveBetuahMovement(x, y, z, -0.18, 0, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+      inClub = Boolean(m.inClub);
+    }
+    expect(x).toBeLessThan(45.1);
+    expect(y).toBeCloseTo(startY, 2);
+    expect(inClub).toBe(false);
+  });
+
+  it('guarantees zero club music leakage in Lantai 1, Lantai 2, and flat vestibule, fading in only on the descending stairs', () => {
+    const l2EyeY = PLAYER_EYE_HEIGHT + BETUAH_L2_FLOOR_Y;
+
+    // Lantai 1 dining hall -> zero leak
+    expect(getBetuahClubAudioLevel(40.0, PLAYER_EYE_HEIGHT, 2.0)).toEqual({
+      active: false,
+      proximity: 0,
+    });
+    // Lantai 2 dining hall directly right in front of the service door -> zero leak
+    expect(getBetuahClubAudioLevel(44.8, l2EyeY, BETUAH_CLUB_DOOR_BOUNDS.centerZ)).toEqual({
+      active: false,
+      proximity: 0,
+    });
+    // Lantai 2 directly above the club dancefloor -> zero leak
+    expect(getBetuahClubAudioLevel(40.5, l2EyeY, -12.0)).toEqual({
+      active: false,
+      proximity: 0,
+    });
+    // Flat upper vestibule behind open door before touching the stairs -> zero leak
+    expect(getBetuahClubAudioLevel(45.9, l2EyeY, -12.65)).toEqual({
+      active: false,
+      proximity: 0,
+    });
+
+    // Touching top descending stair step -> music starts softly
+    const topStep = getBetuahClubAudioLevel(
+      45.9,
+      PLAYER_EYE_HEIGHT + (BETUAH_L2_FLOOR_Y - 0.2),
+      BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ - 0.3
+    );
+    expect(topStep.active).toBe(true);
+    expect(topStep.proximity).toBeGreaterThan(0);
+    expect(topStep.proximity).toBeLessThan(0.25);
+
+    // Mid-landing -> noticeably louder, proportional to descent depth
+    const midLanding = getBetuahClubAudioLevel(
+      45.9,
+      PLAYER_EYE_HEIGHT + BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY,
+      -16.2
+    );
+    expect(midLanding.active).toBe(true);
+    expect(midLanding.proximity).toBeGreaterThan(topStep.proximity);
+    expect(midLanding.proximity).toBeCloseTo(
+      (BETUAH_L2_FLOOR_Y - BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY) / BETUAH_L2_FLOOR_Y,
+      2
+    );
+
+    // Underground Club main dancefloor -> full volume (1.0)
+    const dancefloor = getBetuahClubAudioLevel(40.5, PLAYER_EYE_HEIGHT, -12.0);
+    expect(dancefloor.active).toBe(true);
+    expect(dancefloor.proximity).toBe(1);
+  });
+
+  it('builds BetuahUndergroundClub with DJ stage, LED wall, disco ball, and swinging BETUAH_CLUB_DOOR hitbox', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+
+    expect(handle.group.getObjectByName('BetuahUndergroundClub')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahClubStairwell')).toBeDefined();
+    expect(handle.group.getObjectByName('ClubDJStage')).toBeDefined();
+    expect(handle.group.getObjectByName('ClubLedVisualizerWall')).toBeDefined();
+    expect(handle.group.getObjectByName('ClubDiscoBall')).toBeDefined();
+    expect(handle.group.getObjectByName('ClubNeonBar')).toBeDefined();
+
+    const clubDoorHitbox = handle.interactables.find(
+      (obj) => obj.userData?.part === 'BETUAH_CLUB_DOOR'
+    );
+    expect(clubDoorHitbox).toBeDefined();
+
+    const doorPivot = handle.group.getObjectByName('BetuahClubDoorPivot');
+    expect(doorPivot).toBeDefined();
+    if (doorPivot) {
+      expect(doorPivot.rotation.y).toBeCloseTo(0, 4);
+      handle.update({ wcDoorOpen: false, clubDoorOpen: true, inBetuah: true, floor: 2 }, 0.5);
+      expect(doorPivot.rotation.y).toBeLessThan(-0.8);
+    }
+
+    handle.dispose();
+  });
+
+  it('registers interactive BETUAH_FAN hitboxes on all 8 fans and ceiling-fan switches, toggling individual fans ON/OFF cleanly', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+
+    const fanHitboxes = handle.interactables.filter((obj) => obj.userData?.part === 'BETUAH_FAN');
+    // 8 individual fans + 2 eye-level ceiling-fan wall switches = 10 interactables
+    expect(fanHitboxes.length).toBe(10);
+    expect(handle.group.getObjectByName('BetuahL1CeilingFanSwitch')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahL2CeilingFanSwitch')).toBeDefined();
+
+    const uniqueIds = new Set(fanHitboxes.map((h) => h.userData?.fanId));
+    expect(uniqueIds).toEqual(
+      new Set([
+        'l1-ceiling',
+        'l2-ceiling',
+        'l2-west-mid',
+        'l2-west-north',
+        'l2-center-pillar',
+        'l2-dishwash',
+        'l1-west',
+        'l1-east',
+      ])
+    );
+    for (const hitbox of fanHitboxes) {
+      expect(typeof hitbox.userData?.fanLabel).toBe('string');
+      expect((hitbox.userData?.fanLabel as string).length).toBeGreaterThan(3);
+    }
+
+    const l1Rotor = handle.group
+      .getObjectByName('BetuahL1CeilingFan')
+      ?.getObjectByName('CeilingFanRotor');
+    const l2Rotor = handle.group
+      .getObjectByName('BetuahL2CeilingFan')
+      ?.getObjectByName('CeilingFanRotor');
+    expect(l1Rotor).toBeDefined();
+    expect(l2Rotor).toBeDefined();
+
+    const store = useLabStore.getState();
+    store.resetLabSession();
+    expect(useLabStore.getState().betuahFansOn['l2-ceiling']).toBe(true);
+
+    // Turn L2 ceiling fan OFF via store toggle while keeping L1 ceiling fan ON
+    store.toggleBetuahFan('l2-ceiling');
+    expect(useLabStore.getState().betuahFansOn['l2-ceiling']).toBe(false);
+    expect(useLabStore.getState().betuahFansOn['l1-ceiling']).toBe(true);
+
+    // Advance frames so L2 fan coasts down completely to a stop while L1 keeps spinning
+    for (let i = 0; i < 40; i++) {
+      handle.update(
+        {
+          wcDoorOpen: false,
+          fansOn: useLabStore.getState().betuahFansOn,
+          inBetuah: true,
+          floor: 2,
+        },
+        0.1
+      );
+    }
+    const l1Before = l1Rotor!.rotation.y;
+    const l2Before = l2Rotor!.rotation.y;
+    handle.update(
+      {
+        wcDoorOpen: false,
+        fansOn: useLabStore.getState().betuahFansOn,
+        inBetuah: true,
+        floor: 2,
+      },
+      0.1
+    );
+    expect(Math.abs(l1Rotor!.rotation.y - l1Before)).toBeGreaterThan(0.4);
+    expect(Math.abs(l2Rotor!.rotation.y - l2Before)).toBe(0);
+
+    // Turn L2 ceiling fan back ON and confirm it spins up again
+    store.toggleBetuahFan('l2-ceiling');
+    expect(useLabStore.getState().betuahFansOn['l2-ceiling']).toBe(true);
+    const l2RestartBefore = l2Rotor!.rotation.y;
+    handle.update(
+      {
+        wcDoorOpen: false,
+        fansOn: useLabStore.getState().betuahFansOn,
+        inBetuah: true,
+        floor: 2,
+      },
+      0.2
+    );
+    expect(Math.abs(l2Rotor!.rotation.y - l2RestartBefore)).toBeGreaterThan(0.5);
+
+    store.resetLabSession();
+    handle.dispose();
+  });
+
+  it('produces identical party club lighting, laser angles, disco ball rotation, and music step across independent clients at the same syncedNowMs', () => {
+    const sceneA = new THREE.Scene();
+    const sceneB = new THREE.Scene();
+    const clientA = buildBetuahVenue(sceneA);
+    const clientB = buildBetuahVenue(sceneB);
+
+    // Client A runs for several arbitrary prior frames while Client B joins fresh later
+    clientA.update(
+      {
+        wcDoorOpen: false,
+        clubDoorOpen: true,
+        clubProximity: 1.0,
+        inClub: true,
+        syncedNowMs: 1_796_100_000_000,
+        inBetuah: true,
+        floor: 1,
+      },
+      0.37
+    );
+    clientA.update(
+      {
+        wcDoorOpen: false,
+        clubDoorOpen: true,
+        clubProximity: 1.0,
+        inClub: true,
+        syncedNowMs: 1_796_100_004_200,
+        inBetuah: true,
+        floor: 1,
+      },
+      0.51
+    );
+
+    // Both clients now render the exact same synced server wall-clock instant
+    const sharedTs = 1_796_100_012_345;
+    clientA.update(
+      {
+        wcDoorOpen: false,
+        clubDoorOpen: true,
+        clubProximity: 1.0,
+        inClub: true,
+        syncedNowMs: sharedTs,
+        inBetuah: true,
+        floor: 1,
+      },
+      0.016
+    );
+    clientB.update(
+      {
+        wcDoorOpen: false,
+        clubDoorOpen: true,
+        clubProximity: 1.0,
+        inClub: true,
+        syncedNowMs: sharedTs,
+        inBetuah: true,
+        floor: 1,
+      },
+      0.033
+    );
+
+    const discoA = clientA.group.getObjectByName('ClubDiscoBall');
+    const discoB = clientB.group.getObjectByName('ClubDiscoBall');
+    expect(discoA).toBeDefined();
+    expect(discoB).toBeDefined();
+    expect(discoA!.rotation.y).toBeCloseTo(discoB!.rotation.y, 6);
+
+    for (let i = 0; i < 6; i++) {
+      const mhA = clientA.group.getObjectByName(`ClubMovingHead-${i}`);
+      const mhB = clientB.group.getObjectByName(`ClubMovingHead-${i}`);
+      expect(mhA!.rotation.y).toBeCloseTo(mhB!.rotation.y, 6);
+      expect(mhA!.rotation.z).toBeCloseTo(mhB!.rotation.z, 6);
+    }
+    for (let i = 0; i < 8; i++) {
+      const lA = clientA.group.getObjectByName(`ClubLaser-${i}`);
+      const lB = clientB.group.getObjectByName(`ClubLaser-${i}`);
+      expect(lA!.rotation.y).toBeCloseTo(lB!.rotation.y, 6);
+      expect(lA!.rotation.z).toBeCloseTo(lB!.rotation.z, 6);
+    }
+    for (let i = 0; i < 5; i++) {
+      const ptA = clientA.group.getObjectByName(`BetuahBulbPointLight-${i}`) as THREE.PointLight;
+      const ptB = clientB.group.getObjectByName(`BetuahBulbPointLight-${i}`) as THREE.PointLight;
+      expect(ptA.intensity).toBeCloseTo(ptB.intensity, 6);
+      expect(ptA.color.getHex()).toBe(ptB.color.getHex());
+    }
+
+    // Two independent audio engines lock to the exact same global step64 & beat pulse
+    const audioA = new BetuahClubAudioEngine();
+    const audioB = new BetuahClubAudioEngine();
+    expect(audioA.getGlobalStepAt(sharedTs)).toEqual(audioB.getGlobalStepAt(sharedTs));
+    expect(audioA.getBeatPulse(sharedTs)).toBeCloseTo(audioB.getBeatPulse(sharedTs), 6);
+    audioA.dispose();
+    audioB.dispose();
+
+    clientA.dispose();
+    clientB.dispose();
+  });
+
+  it('allows smooth climbing back up from underground club to Lantai 2 at realistic 60 FPS and 144 FPS micro-steps', () => {
+    const startL2Y = PLAYER_EYE_HEIGHT + BETUAH_L2_FLOOR_Y;
+
+    for (const stepSize of [0.045, 0.02]) {
+      let x = 42.3;
+      let y = PLAYER_EYE_HEIGHT;
+      let z = -16.25;
+      let inClub = true;
+
+      // 1. Walk East (+X) from club floor straight up lower stairs onto corner mid-landing
+      const eastSteps = Math.ceil(4.0 / stepSize);
+      for (let i = 0; i < eastSteps; i++) {
+        const m = resolveBetuahMovement(x, y, z, stepSize, 0, false, undefined, true);
+        x = m.x;
+        y = m.y;
+        z = m.z;
+        inClub = Boolean(m.inClub);
+      }
+      expect(x).toBeGreaterThanOrEqual(45.4);
+      expect(y).toBeCloseTo(PLAYER_EYE_HEIGHT + BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY, 2);
+
+      // 2. Walk South (+Z) up upper stairs into dark vestibule at L2 elevation
+      const southSteps = Math.ceil(4.2 / stepSize);
+      for (let i = 0; i < southSteps; i++) {
+        const m = resolveBetuahMovement(x, y, z, 0, stepSize, false, undefined, true);
+        x = m.x;
+        y = m.y;
+        z = m.z;
+        inClub = Boolean(m.inClub);
+      }
+      expect(z).toBeGreaterThan(-13.15);
+      expect(y).toBeCloseTo(startL2Y, 2);
+
+      // 3. Walk West (-X) through open club door back into Lantai 2 dining hall
+      const westSteps = Math.ceil(2.0 / stepSize);
+      for (let i = 0; i < westSteps; i++) {
+        const m = resolveBetuahMovement(x, y, z, -stepSize, 0, false, undefined, true);
+        x = m.x;
+        y = m.y;
+        z = m.z;
+        inClub = Boolean(m.inClub);
+      }
+      expect(x).toBeLessThan(45.0);
+      expect(y).toBeCloseTo(startL2Y, 2);
+      expect(inClub).toBe(false);
+    }
+  });
+
+  it('allows walking up North & South DJ stage stairs behind the DJ booth with full audio and BETUAH_DJ_CONSOLE hitbox', () => {
+    // 1. Climb North 3-step stage staircase at 60 FPS micro-steps and walk behind DJ booth
+    let x = 36.8;
+    let y = PLAYER_EYE_HEIGHT;
+    let z = -15.35;
+    for (let i = 0; i < 32; i++) {
+      const m = resolveBetuahMovement(x, y, z, 0, 0.045, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+    }
+    expect(y).toBeCloseTo(PLAYER_EYE_HEIGHT + BETUAH_CLUB_STAGE_BOUNDS.elevationY, 2);
+
+    // Move West into the wide DJ area behind the booth, then South to center behind CDJs
+    for (let i = 0; i < 24; i++) {
+      const m = resolveBetuahMovement(x, y, z, -0.045, 0, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+    }
+    for (let i = 0; i < 45; i++) {
+      const m = resolveBetuahMovement(x, y, z, 0, 0.045, false, undefined, true);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+    }
+    expect(x).toBeLessThan(36.5);
+    expect(z).toBeGreaterThan(-12.8);
+    expect(z).toBeLessThan(-11.2);
+    expect(y).toBeCloseTo(PLAYER_EYE_HEIGHT + BETUAH_CLUB_STAGE_BOUNDS.elevationY, 2);
+
+    // Full 1.0 audio clarity on the elevated DJ stage
+    expect(getBetuahClubAudioLevel(x, y, z)).toEqual({ active: true, proximity: 1 });
+
+    // 2. Also climb from South stage staircase cleanly
+    let sx = 36.8;
+    let sy = PLAYER_EYE_HEIGHT;
+    let sz = -8.65;
+    for (let i = 0; i < 32; i++) {
+      const m = resolveBetuahMovement(sx, sy, sz, 0, -0.045, false, undefined, true);
+      sx = m.x;
+      sy = m.y;
+      sz = m.z;
+    }
+    expect(sy).toBeCloseTo(PLAYER_EYE_HEIGHT + BETUAH_CLUB_STAGE_BOUNDS.elevationY, 2);
+
+    // 3. Verify DJ stage stairs and BETUAH_DJ_CONSOLE interactable hitbox exist in 3D scene
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+    expect(handle.group.getObjectByName('ClubStageNorthStairs')).toBeDefined();
+    expect(handle.group.getObjectByName('ClubStageSouthStairs')).toBeDefined();
+    expect(
+      handle.interactables.some((obj) => obj.userData?.part === 'BETUAH_DJ_CONSOLE')
+    ).toBe(true);
+    handle.dispose();
+  });
+
+  it('builds photo-matched Warmindo Betuah storefront facade, Jl. Dipati Ukur road, opposite white fence & green Bandung Angkot and allows walking onto the street', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+    handle.group.updateMatrixWorld(true);
+
+    // Photo 1: Corrugated spandek facade, circular WARMINDO BETUAH logo, yellow banner, wastafel, A-frame
+    expect(handle.group.getObjectByName('BetuahStorefrontFacade')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahStorefrontFascia')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahRoundLogoSign')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahFrontYellowBanner')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahFrontWastafel')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahYellowAFrame')).toBeDefined();
+
+    // Photo 2: Jl. Dipati Ukur road, roadside menu signboard, Kios Juara, parked white van & SUV
+    expect(handle.group.getObjectByName('BetuahDipatiUkurRoad')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahRoadsideSignboard')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahNeighborKiosJuara')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahDipatiUkurWhiteVan')).toBeDefined();
+
+    // Photo 3: Opposite white colonial fence, No Parking signs, shady street trees & green Bandung Angkot
+    expect(handle.group.getObjectByName('BetuahOppositeWhiteFence')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahNoParkingSigns')).toBeDefined();
+    const angkot = handle.group.getObjectByName('BetuahBandungAngkot');
+    expect(angkot).toBeDefined();
+    if (angkot) {
+      const box = new THREE.Box3().setFromObject(angkot);
+      expect(box.min.y).toBeCloseTo(-0.14, 1);
+      expect(box.min.z).toBeGreaterThan(13.5);
+    }
+
+    // Walking straight out from Betuah L1 entrance onto Jl. Dipati Ukur asphalt and roaming East/West
+    let px = 40.0;
+    let py = PLAYER_EYE_HEIGHT;
+    let pz = 5.4;
+    for (let i = 0; i < 65; i++) {
+      const m = resolveBetuahMovement(px, py, pz, 0, 0.14, false);
+      px = m.x;
+      py = m.y;
+      pz = m.z;
+    }
+    expect(pz).toBeGreaterThan(12.5);
+    expect(py).toBeCloseTo(PLAYER_EYE_HEIGHT - 0.14, 2);
+
+    // Roam West along Jl. Dipati Ukur to admire Warmindo Betuah & Kios Juara
+    for (let i = 0; i < 30; i++) {
+      const m = resolveBetuahMovement(px, py, pz, -0.14, 0, false);
+      px = m.x;
+      py = m.y;
+      pz = m.z;
+    }
+    expect(px).toBeLessThan(37.0);
+
+    handle.dispose();
+  });
+
+  it('mutually culls Betuah exterior/interior while inside Night Club and culls Night Club hall while outside in Betuah', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+
+    const clubHall = handle.group.getObjectByName('BetuahClubHall');
+    const clubStairwell = handle.group.getObjectByName('BetuahClubStairwell');
+    const neighborhood = handle.group.getObjectByName('BetuahBandungNeighborhood');
+    const dipatiUkur = handle.group.getObjectByName('BetuahDipatiUkurStreetscape');
+    const parking = handle.group.getObjectByName('BetuahL1MotorcycleParking');
+    const l1Wall = handle.group.getObjectByName('BetuahL1NorthWall');
+    const sunLight = handle.group.getObjectByName('BetuahDaytimeSunLight');
+
+    expect(clubHall).toBeDefined();
+    expect(clubStairwell).toBeDefined();
+    expect(neighborhood).toBeDefined();
+    expect(dipatiUkur).toBeDefined();
+    expect(parking).toBeDefined();
+    expect(l1Wall).toBeDefined();
+    expect(sunLight).toBeDefined();
+
+    // 1. Outside club (L1/L2 Betuah): Betuah renders, heavy Club Hall is NOT rendered
+    handle.update({ wcDoorOpen: false, inBetuah: true, floor: 2, inClub: false, clubProximity: 0 }, 0.016);
+    expect(clubHall?.visible).toBe(false);
+    expect(neighborhood?.visible).toBe(true);
+    expect(dipatiUkur?.visible).toBe(true);
+    expect(parking?.visible).toBe(true);
+    expect(l1Wall?.visible).toBe(true);
+    expect(sunLight?.visible).toBe(true);
+    const stairPoster = handle.group.getObjectByName('BetuahStairOtotHadidPoster');
+    expect(stairPoster).toBeDefined();
+    expect(stairPoster?.visible).toBe(true);
+
+    // 2. Rounding the 90-degree stairwell corner: pre-warms Club Hall before entering so zero pop-in
+    handle.update({ wcDoorOpen: false, clubDoorOpen: true, inBetuah: true, floor: 2, inClub: false, clubProximity: 0.55 }, 0.016);
+    expect(clubHall?.visible).toBe(true);
+    expect(neighborhood?.visible).toBe(true);
+
+    // 3. Inside Betuah Night Club: Club renders smoothly, entire Betuah + exteriors + parking + sunlight culled
+    handle.update({ wcDoorOpen: false, clubDoorOpen: true, inBetuah: true, floor: 1, inClub: true, clubProximity: 1 }, 0.016);
+    expect(clubHall?.visible).toBe(true);
+    expect(clubStairwell?.visible).toBe(true);
+    expect(neighborhood?.visible).toBe(false);
+    expect(dipatiUkur?.visible).toBe(false);
+    expect(parking?.visible).toBe(false);
+    expect(l1Wall?.visible).toBe(false);
+    expect(sunLight?.visible).toBe(false);
+
+    // 4. Exiting back to Betuah L2: Betuah restores cleanly and Club Hall culls again
+    handle.update({ wcDoorOpen: false, clubDoorOpen: true, inBetuah: true, floor: 2, inClub: false, clubProximity: 0 }, 0.016);
+    expect(clubHall?.visible).toBe(false);
+    expect(neighborhood?.visible).toBe(true);
+    expect(dipatiUkur?.visible).toBe(true);
+    expect(parking?.visible).toBe(true);
+    expect(sunLight?.visible).toBe(true);
+
+    handle.dispose();
   });
 });

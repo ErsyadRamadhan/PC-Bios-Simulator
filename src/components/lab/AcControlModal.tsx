@@ -1,25 +1,10 @@
 import { Minus, Plus, Power, Snowflake, Wind, X } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
-import { multiplayerService } from '../../multiplayer/multiplayerService';
+import { broadcastCurrentRoomEnvironment } from '../../multiplayer/roomEnvSync';
 import { useLabStore } from '../../store';
 import { Button, Kbd, StatusBadge } from '../ui';
 
-function broadcastEnvSnapshot(): void {
-  const s = useLabStore.getState();
-  multiplayerService.broadcastRoomEnvironment({
-    mainPowerOn: s.mainPowerOn,
-    ceilingLightsOn: s.ceilingLightsOn,
-    acPoweredOn: s.acPoweredOn,
-    acTemperature: s.acTemperature,
-    acSwingOn: s.acSwingOn,
-    glassDoorOpen: s.glassDoorOpen,
-    glassDoorLocked: s.glassDoorLocked,
-    serverRackDoorOpen: s.serverRackDoorOpen,
-    labNetworkOnline: s.labNetworkOnline,
-    cabinetDoorOpen: s.cabinetDoorOpen,
-    cabinetItemsTaken: { ...s.cabinetItemsTaken },
-  });
-}
+const broadcastEnvSnapshot = broadcastCurrentRoomEnvironment;
 
 const TEMP_PRESETS = [16, 18, 22, 24, 26] as const;
 

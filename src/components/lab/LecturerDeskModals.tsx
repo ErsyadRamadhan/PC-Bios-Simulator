@@ -17,6 +17,7 @@ import { soundEngine } from '../../audio/soundEngine';
 import { generateRandomPartitionQuestion } from '../../engine/partitionChallenge';
 import { MIDASFORCE_CAPACITY_MB } from '../../engine/diskEngine';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
+import { broadcastCurrentRoomEnvironment } from '../../multiplayer/roomEnvSync';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
   WORKSTATION_IDS,
@@ -26,22 +27,7 @@ import {
 } from '../../store';
 import { Button, Kbd, StatusBadge } from '../ui';
 
-function broadcastEnvSnapshot(): void {
-  const s = useLabStore.getState();
-  multiplayerService.broadcastRoomEnvironment({
-    mainPowerOn: s.mainPowerOn,
-    ceilingLightsOn: s.ceilingLightsOn,
-    acPoweredOn: s.acPoweredOn,
-    acTemperature: s.acTemperature,
-    acSwingOn: s.acSwingOn,
-    glassDoorOpen: s.glassDoorOpen,
-    glassDoorLocked: s.glassDoorLocked,
-    serverRackDoorOpen: s.serverRackDoorOpen,
-    labNetworkOnline: s.labNetworkOnline,
-    cabinetDoorOpen: s.cabinetDoorOpen,
-    cabinetItemsTaken: { ...s.cabinetItemsTaken },
-  });
-}
+const broadcastEnvSnapshot = broadcastCurrentRoomEnvironment;
 
 export function LecturerSeatBar() {
   const interactionMode = useLabStore((s) => s.interactionMode);

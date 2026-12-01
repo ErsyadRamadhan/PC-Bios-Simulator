@@ -105,9 +105,9 @@ export const BETUAH_EXIT_PORTAL_TRIGGER = {
 } as const;
 
 export const BETUAH_SPAWN_POSE: PlayerPose = {
-  x: BETUAH_ORIGIN.x,
+  x: 41.65,
   y: PLAYER_EYE_HEIGHT,
-  z: 4.95,
+  z: 5.05,
   yaw: 0,
   pitch: -0.04,
 };
@@ -128,12 +128,14 @@ export interface RectFurnitureSpec {
   depth: number;
 }
 
-// Lantai 1: 4 square brown tables (front-left) + 1 long vertical brown counter (Meja Kasir, front-right)
+// Lantai 1: 6 square brown tables (3x2 front-left/center grid) + 1 long vertical brown counter (Meja Kasir, front-right)
 export const BETUAH_L1_SQUARE_TABLES: readonly RectFurnitureSpec[] = [
   { id: 'l1-tbl-fl-1', x: 36.25, z: 4.05, width: 1.08, depth: 1.08 },
   { id: 'l1-tbl-fl-2', x: 38.08, z: 4.05, width: 1.08, depth: 1.08 },
   { id: 'l1-tbl-fl-3', x: 36.25, z: 2.2, width: 1.08, depth: 1.08 },
   { id: 'l1-tbl-fl-4', x: 38.08, z: 2.2, width: 1.08, depth: 1.08 },
+  { id: 'l1-tbl-fl-5', x: 39.91, z: 4.05, width: 1.08, depth: 1.08 },
+  { id: 'l1-tbl-fl-6', x: 39.91, z: 2.2, width: 1.08, depth: 1.08 },
 ];
 
 export const BETUAH_L1_RIGHT_TABLE: RectFurnitureSpec = {
@@ -202,8 +204,8 @@ export const BETUAH_L2_CENTER_TABLES: readonly RectFurnitureSpec[] = [
 
 export const BETUAH_L2_RIGHT_TABLES: readonly RectFurnitureSpec[] = [
   { id: 'l2-tbl-right-1', x: 44.12, z: -16.95, width: 1.02, depth: 1.02 },
-  { id: 'l2-tbl-right-2', x: 44.12, z: -15.15, width: 1.02, depth: 1.02 },
-  { id: 'l2-tbl-right-3', x: 44.12, z: -13.35, width: 1.02, depth: 1.02 },
+  { id: 'l2-tbl-right-2', x: 44.12, z: -15.35, width: 1.02, depth: 1.02 },
+  { id: 'l2-tbl-right-3', x: 44.12, z: -13.75, width: 1.02, depth: 1.02 },
   { id: 'l2-tbl-right-dishwash', x: 44.62, z: -9.58, width: 0.88, depth: 1.04 },
 ];
 
@@ -241,6 +243,87 @@ export const BETUAH_L2_WC_BOUNDS = {
   doorHalfWidth: 0.48,
 } as const;
 
+// Secret VIP Underground Nightclub directly underneath Lantai 2 (accessed via Ersyad's locked service door at x = 45.2, z = -12.65)
+export const BETUAH_CLUB_DOOR_BOUNDS = {
+  x: 45.2,
+  centerZ: -12.65,
+  halfWidth: 0.48,
+} as const;
+
+export const BETUAH_CLUB_VESTIBULE_BOUNDS = {
+  minX: 45.2,
+  maxX: 46.55,
+  minZ: -13.22,
+  maxZ: -12.12,
+} as const;
+
+// Descending Flight 1 (North -Z) from dark vestibule (z = -13.22, y = 3.34) down to corner mid-landing (z = -15.65, y = 1.24)
+export const BETUAH_CLUB_STAIR_UPPER_BOUNDS = {
+  minX: 45.32,
+  maxX: 46.55,
+  topZ: -13.22,
+  bottomZ: -15.65,
+  topY: BETUAH_L2_FLOOR_Y,
+  bottomY: 1.24,
+  stepCount: 12,
+} as const;
+
+// Dark corner mid-landing turning 90 degrees West (-X) under Lantai 2 (1.24m gives generous doorway headroom)
+export const BETUAH_CLUB_MID_LANDING_BOUNDS = {
+  minX: 45.32,
+  maxX: 46.55,
+  minZ: -16.85,
+  maxZ: -15.65,
+  elevationY: 1.24,
+} as const;
+
+// Descending Flight 2 (West -X) from mid-landing (x = 45.32, y = 1.24) down to Underground Club floor (x = 43.1, y = 0)
+export const BETUAH_CLUB_STAIR_LOWER_BOUNDS = {
+  topX: 45.32,
+  bottomX: 43.1,
+  minZ: -16.85,
+  maxZ: -15.65,
+  topY: 1.24,
+  bottomY: 0,
+  stepCount: 7,
+} as const;
+
+// Underground Club main floor directly beneath Lantai 2 (z in [-17.85, -6.35], x in [34.95, 45.05], y = 0)
+export const BETUAH_CLUB_BOUNDS = {
+  minX: 34.95,
+  maxX: 45.05,
+  minZ: -17.85,
+  maxZ: -6.35,
+  ceilingY: 3.16,
+} as const;
+
+// Walkable elevated DJ stage (y = 0.44) accessed via illuminated North & South 3-step stairs
+export const BETUAH_CLUB_STAGE_BOUNDS = {
+  minX: 34.95,
+  maxX: 37.9,
+  minZ: -14.55,
+  maxZ: -9.45,
+  elevationY: 0.44,
+} as const;
+
+export const BETUAH_CLUB_STAGE_NORTH_STAIRS = {
+  minX: 36.15,
+  maxX: 37.5,
+  bottomZ: -15.2,
+  topZ: -14.55,
+} as const;
+
+export const BETUAH_CLUB_STAGE_SOUTH_STAIRS = {
+  minX: 36.15,
+  maxX: 37.5,
+  bottomZ: -8.8,
+  topZ: -9.45,
+} as const;
+
+export function isBetuahClubKeyHolder(username: string | null | undefined): boolean {
+  return (username ?? '').trim().toLowerCase() === 'ersyad';
+}
+
 function rectToCollider(spec: RectFurnitureSpec, pad = 0.08): AabbCollider2D {
   return {
     id: spec.id,
@@ -277,25 +360,25 @@ export const BETUAH_L1_COLLIDERS: readonly AabbCollider2D[] = [
 ];
 
 const BETUAH_L2_BASE_COLLIDERS: readonly AabbCollider2D[] = [
-  // Bottom-Left hollow red-curtain room perimeter walls (leaving doorway x in [35.3, 36.3] walkable)
+  // Bottom-Left hollow red-curtain room perimeter walls (widened East to x = 37.46, doorway x in [35.55, 36.55] walkable)
   {
     id: 'l2-curtain-room-east-wall',
-    minX: 36.66,
-    maxX: 36.82,
+    minX: 37.38,
+    maxX: 37.54,
     minZ: -7.65,
     maxZ: BETUAH_L2_BOUNDS.maxZ,
   },
   {
     id: 'l2-curtain-room-north-left',
     minX: BETUAH_L2_BOUNDS.minX,
-    maxX: 35.3,
+    maxX: 35.55,
     minZ: -7.68,
     maxZ: -7.52,
   },
   {
     id: 'l2-curtain-room-north-right',
-    minX: 36.3,
-    maxX: 36.82,
+    minX: 36.55,
+    maxX: 37.54,
     minZ: -7.68,
     maxZ: -7.52,
   },
@@ -350,10 +433,17 @@ const BETUAH_L2_BASE_COLLIDERS: readonly AabbCollider2D[] = [
   },
   // Wall segments between main L2 East wall (x = 45.2) and East annexes
   {
-    id: 'l2-east-wall-north-of-dishwash',
+    id: 'l2-east-wall-north-of-club-door',
     minX: BETUAH_L2_BOUNDS.maxX - 0.12,
     maxX: BETUAH_L2_BOUNDS.maxX + 0.12,
     minZ: BETUAH_L2_BOUNDS.minZ,
+    maxZ: BETUAH_CLUB_DOOR_BOUNDS.centerZ - BETUAH_CLUB_DOOR_BOUNDS.halfWidth,
+  },
+  {
+    id: 'l2-east-wall-between-club-and-dishwash',
+    minX: BETUAH_L2_BOUNDS.maxX - 0.12,
+    maxX: BETUAH_L2_BOUNDS.maxX + 0.12,
+    minZ: BETUAH_CLUB_DOOR_BOUNDS.centerZ + BETUAH_CLUB_DOOR_BOUNDS.halfWidth,
     maxZ: BETUAH_L2_DISHWASH_BOUNDS.doorMinZ,
   },
   {
@@ -395,19 +485,216 @@ const BETUAH_L2_BASE_COLLIDERS: readonly AabbCollider2D[] = [
   },
 ];
 
+const BETUAH_L2_WC_DOOR_COLLIDER: AabbCollider2D = {
+  id: 'l2-wc-door-closed',
+  minX: BETUAH_L2_WC_BOUNDS.doorX - 0.12,
+  maxX: BETUAH_L2_WC_BOUNDS.doorX + 0.12,
+  minZ: BETUAH_L2_WC_BOUNDS.doorCenterZ - BETUAH_L2_WC_BOUNDS.doorHalfWidth,
+  maxZ: BETUAH_L2_WC_BOUNDS.doorCenterZ + BETUAH_L2_WC_BOUNDS.doorHalfWidth,
+};
+
+const BETUAH_L2_CLUB_DOOR_COLLIDER: AabbCollider2D = {
+  id: 'l2-club-door-closed',
+  minX: BETUAH_CLUB_DOOR_BOUNDS.x - 0.12,
+  maxX: BETUAH_CLUB_DOOR_BOUNDS.x + 0.12,
+  minZ: BETUAH_CLUB_DOOR_BOUNDS.centerZ - BETUAH_CLUB_DOOR_BOUNDS.halfWidth,
+  maxZ: BETUAH_CLUB_DOOR_BOUNDS.centerZ + BETUAH_CLUB_DOOR_BOUNDS.halfWidth,
+};
+
 export const BETUAH_L2_COLLIDERS_WC_CLOSED: readonly AabbCollider2D[] = [
   ...BETUAH_L2_BASE_COLLIDERS,
-  {
-    id: 'l2-wc-door-closed',
-    minX: BETUAH_L2_WC_BOUNDS.doorX - 0.12,
-    maxX: BETUAH_L2_WC_BOUNDS.doorX + 0.12,
-    minZ: BETUAH_L2_WC_BOUNDS.doorCenterZ - BETUAH_L2_WC_BOUNDS.doorHalfWidth,
-    maxZ: BETUAH_L2_WC_BOUNDS.doorCenterZ + BETUAH_L2_WC_BOUNDS.doorHalfWidth,
-  },
+  BETUAH_L2_WC_DOOR_COLLIDER,
 ];
 
 export const BETUAH_L2_COLLIDERS_WC_OPEN: readonly AabbCollider2D[] =
   BETUAH_L2_BASE_COLLIDERS;
+
+function getL2Colliders(wcDoorOpen: boolean, clubDoorOpen: boolean): readonly AabbCollider2D[] {
+  if (wcDoorOpen && clubDoorOpen) return BETUAH_L2_BASE_COLLIDERS;
+  const list: AabbCollider2D[] = [...BETUAH_L2_BASE_COLLIDERS];
+  if (!wcDoorOpen) list.push(BETUAH_L2_WC_DOOR_COLLIDER);
+  if (!clubDoorOpen) list.push(BETUAH_L2_CLUB_DOOR_COLLIDER);
+  return list;
+}
+
+export const BETUAH_CLUB_COLLIDERS: readonly AabbCollider2D[] = [
+  // DJ Booth Console on front-center of walkable DJ stage (wide 1.3m+ deck behind booth for DJ)
+  { id: 'club-dj-booth', minX: 36.68, maxX: 37.44, minZ: -13.08, maxZ: -10.92 },
+  // Dual Speaker Stacks flanking outer stage corners
+  { id: 'club-speaker-north', minX: 35.15, maxX: 35.92, minZ: -14.52, maxZ: -13.78 },
+  { id: 'club-speaker-south', minX: 35.15, maxX: 35.92, minZ: -10.22, maxZ: -9.48 },
+  // Backlit neon bar counter along South wall
+  { id: 'club-bar-counter', minX: 38.0, maxX: 43.4, minZ: -7.65, maxZ: -6.35 },
+  // VIP lounge sofa booth 1 (North-West)
+  { id: 'club-vip-booth-1', minX: 36.0, maxX: 38.9, minZ: -17.85, maxZ: -16.15 },
+  // VIP lounge sofa booth 2 (North-Center, leaves wide landing clearance East of x = 42.2)
+  { id: 'club-vip-booth-2', minX: 39.5, maxX: 42.2, minZ: -17.85, maxZ: -16.15 },
+  // Thin side balustrade guards flanking lower stair flight so West stair mouth stays 100% open at 60/144 FPS
+  {
+    id: 'club-stair-lower-south-guard',
+    minX: BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX + 0.14,
+    maxX: BETUAH_CLUB_BOUNDS.maxX,
+    minZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - 0.02,
+    maxZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.12,
+  },
+  {
+    id: 'club-stair-lower-north-guard',
+    minX: BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX + 0.14,
+    maxX: BETUAH_CLUB_BOUNDS.maxX,
+    minZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ - 0.12,
+    maxZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ + 0.02,
+  },
+];
+
+// Floor-level stage riser lips (only block walking straight into the 0.44m riser from the dancefloor;
+// players climb smoothly via North/South stage stairs and can step down anywhere off the stage).
+const BETUAH_CLUB_FLOOR_WITH_STAGE_LIPS: readonly AabbCollider2D[] = [
+  ...BETUAH_CLUB_COLLIDERS,
+  { id: 'club-stage-front-lip', minX: 37.78, maxX: 37.94, minZ: -14.55, maxZ: -9.45 },
+  { id: 'club-stage-north-west-lip', minX: 34.95, maxX: 36.12, minZ: -14.58, maxZ: -14.44 },
+  { id: 'club-stage-south-west-lip', minX: 34.95, maxX: 36.12, minZ: -9.56, maxZ: -9.42 },
+];
+
+export function getBetuahClubStageElevation(x: number, z: number): number {
+  if (
+    x >= BETUAH_CLUB_STAGE_BOUNDS.minX - 0.05 &&
+    x <= BETUAH_CLUB_STAGE_BOUNDS.maxX &&
+    z >= BETUAH_CLUB_STAGE_BOUNDS.minZ &&
+    z <= BETUAH_CLUB_STAGE_BOUNDS.maxZ
+  ) {
+    return BETUAH_CLUB_STAGE_BOUNDS.elevationY;
+  }
+  if (
+    x >= BETUAH_CLUB_STAGE_NORTH_STAIRS.minX - 0.04 &&
+    x <= BETUAH_CLUB_STAGE_NORTH_STAIRS.maxX + 0.04 &&
+    z >= BETUAH_CLUB_STAGE_NORTH_STAIRS.bottomZ &&
+    z <= BETUAH_CLUB_STAGE_NORTH_STAIRS.topZ
+  ) {
+    const span = BETUAH_CLUB_STAGE_NORTH_STAIRS.topZ - BETUAH_CLUB_STAGE_NORTH_STAIRS.bottomZ;
+    const t = Math.max(0, Math.min(1, (z - BETUAH_CLUB_STAGE_NORTH_STAIRS.bottomZ) / span));
+    return t * BETUAH_CLUB_STAGE_BOUNDS.elevationY;
+  }
+  if (
+    x >= BETUAH_CLUB_STAGE_SOUTH_STAIRS.minX - 0.04 &&
+    x <= BETUAH_CLUB_STAGE_SOUTH_STAIRS.maxX + 0.04 &&
+    z >= BETUAH_CLUB_STAGE_SOUTH_STAIRS.topZ &&
+    z <= BETUAH_CLUB_STAGE_SOUTH_STAIRS.bottomZ
+  ) {
+    const span = BETUAH_CLUB_STAGE_SOUTH_STAIRS.bottomZ - BETUAH_CLUB_STAGE_SOUTH_STAIRS.topZ;
+    const t = Math.max(0, Math.min(1, (BETUAH_CLUB_STAGE_SOUTH_STAIRS.bottomZ - z) / span));
+    return t * BETUAH_CLUB_STAGE_BOUNDS.elevationY;
+  }
+  return 0;
+}
+
+export function isOnClubVestibuleFootprint(x: number, z: number): boolean {
+  return (
+    x >= BETUAH_CLUB_VESTIBULE_BOUNDS.minX - 0.04 &&
+    x <= BETUAH_CLUB_VESTIBULE_BOUNDS.maxX + 0.05 &&
+    z >= BETUAH_CLUB_VESTIBULE_BOUNDS.minZ - 0.05 &&
+    z <= BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ + 0.05
+  );
+}
+
+export function isOnClubUpperStairFootprint(x: number, z: number): boolean {
+  return (
+    x >= BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX - 0.1 &&
+    x <= BETUAH_CLUB_STAIR_UPPER_BOUNDS.maxX + 0.06 &&
+    z >= BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomZ - 0.05 &&
+    z <= BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ + 0.04
+  );
+}
+
+export function isOnClubMidLandingFootprint(x: number, z: number): boolean {
+  return (
+    x >= BETUAH_CLUB_MID_LANDING_BOUNDS.minX - 0.06 &&
+    x <= BETUAH_CLUB_MID_LANDING_BOUNDS.maxX + 0.06 &&
+    z >= BETUAH_CLUB_MID_LANDING_BOUNDS.minZ - 0.05 &&
+    z <= BETUAH_CLUB_MID_LANDING_BOUNDS.maxZ + 0.05
+  );
+}
+
+export function isOnClubLowerStairFootprint(x: number, z: number): boolean {
+  return (
+    x >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX - 0.14 &&
+    x <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.topX + 0.06 &&
+    z >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ - 0.06 &&
+    z <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.06
+  );
+}
+
+export function isInClubMainRoomFootprint(x: number, z: number): boolean {
+  return (
+    x >= BETUAH_CLUB_BOUNDS.minX - 0.1 &&
+    x <= BETUAH_CLUB_BOUNDS.maxX + 0.1 &&
+    z >= BETUAH_CLUB_BOUNDS.minZ - 0.1 &&
+    z <= BETUAH_CLUB_BOUNDS.maxZ + 0.1
+  );
+}
+
+export function getBetuahClubUpperStairElevation(z: number): number {
+  const span = BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ - BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomZ;
+  if (span <= 0) return BETUAH_CLUB_STAIR_UPPER_BOUNDS.topY;
+  const t = Math.max(0, Math.min(1, (BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ - z) / span));
+  return (
+    BETUAH_CLUB_STAIR_UPPER_BOUNDS.topY -
+    t * (BETUAH_CLUB_STAIR_UPPER_BOUNDS.topY - BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomY)
+  );
+}
+
+export function getBetuahClubLowerStairElevation(x: number): number {
+  const span = BETUAH_CLUB_STAIR_LOWER_BOUNDS.topX - BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX;
+  if (span <= 0) return BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomY;
+  const t = Math.max(0, Math.min(1, (x - BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX) / span));
+  return (
+    BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomY +
+    t * (BETUAH_CLUB_STAIR_LOWER_BOUNDS.topY - BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomY)
+  );
+}
+
+export function getBetuahClubAudioLevel(
+  x: number,
+  eyeY: number,
+  z: number
+): { active: boolean; proximity: number } {
+  const floorY = Math.max(0, eyeY - PLAYER_EYE_HEIGHT);
+
+  // Never leak sound into Betuah L1 dining hall
+  if (z > BETUAH_CLUB_BOUNDS.maxZ + 0.2) {
+    return { active: false, proximity: 0 };
+  }
+  // Never leak sound into Lantai 2 dining hall, Dishwash, or WC
+  if (x <= BETUAH_L2_BOUNDS.maxX + 0.02 && floorY > 2.2) {
+    return { active: false, proximity: 0 };
+  }
+  // Never leak sound while standing in the flat upper vestibule before stepping onto the descending stairs
+  if (
+    x >= BETUAH_L2_BOUNDS.maxX &&
+    z >= BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ - 0.02 &&
+    floorY >= BETUAH_L2_FLOOR_Y - 0.05
+  ) {
+    return { active: false, proximity: 0 };
+  }
+
+  const onStairs =
+    (isOnClubUpperStairFootprint(x, z) && floorY < BETUAH_L2_FLOOR_Y - 0.03) ||
+    isOnClubMidLandingFootprint(x, z) ||
+    isOnClubLowerStairFootprint(x, z);
+  const inBasement = isInClubMainRoomFootprint(x, z) && floorY < 2.2;
+
+  if (!onStairs && !inBasement) {
+    return { active: false, proximity: 0 };
+  }
+
+  // Full crisp club audio anywhere on club dancefloor OR elevated 0.44m DJ stage
+  if (inBasement && floorY <= 0.6) {
+    return { active: true, proximity: 1 };
+  }
+
+  const raw = (BETUAH_L2_FLOOR_Y - floorY) / BETUAH_L2_FLOOR_Y;
+  const proximity = Math.max(0.08, Math.min(1, raw));
+  return { active: true, proximity };
+}
 
 export function isOnLowerStairFootprint(x: number, z: number): boolean {
   return (
@@ -465,6 +752,18 @@ export function isNearLabExitDoor(x: number, z: number): boolean {
   return dx * dx + dz * dz <= LAB_EXIT_PORTAL_TRIGGER.radius * LAB_EXIT_PORTAL_TRIGGER.radius;
 }
 
+export function isInsideLabPortalThreshold(
+  x: number,
+  z: number,
+  glassDoorOpen: boolean
+): boolean {
+  if (!glassDoorOpen) return false;
+  return (
+    Math.abs(x - GLASS_DOOR_BOUNDS.x) <= GLASS_DOOR_BOUNDS.halfWidth + 0.08 &&
+    z >= GLASS_DOOR_BOUNDS.z - 0.25
+  );
+}
+
 export function isNearBetuahEntrance(x: number, z: number, floor: 1 | 2): boolean {
   if (floor !== 1) return false;
   const dx = x - BETUAH_EXIT_PORTAL_TRIGGER.x;
@@ -512,18 +811,36 @@ function clampPlayerAgainstColliders(
   return { x: px, z: pz };
 }
 
+const BETUAH_STREET_COLLIDERS: readonly AabbCollider2D[] = [
+  // Parked West & East motorcycle rows along sidewalk + asphalt curb
+  { id: 'street-bikes-west', minX: 33.4, maxX: 38.45, minZ: 6.45, maxZ: 11.15 },
+  { id: 'street-bikes-east', minX: 41.55, maxX: 46.4, minZ: 6.45, maxZ: 11.15 },
+  // Iconic Green Bandung Angkot on far lane of Jl. Dipati Ukur
+  { id: 'street-bandung-angkot', minX: 35.5, maxX: 39.9, minZ: 14.7, maxZ: 16.55 },
+  // Roadside Warmindo Betuah signboard & Kios Juara
+  { id: 'street-kios-juara', minX: 28.1, maxX: 33.6, minZ: 6.1, maxZ: 9.4 },
+];
+
 function clampL1Bounds(x: number, z: number, radius: number): { x: number; z: number } {
+  // Zone 4B: Outside on Jl. Dipati Ukur street (z >= 11.15) - allow roaming left/right along the road
+  if (z >= 11.15) {
+    const c = clampPlayerAgainstColliders(x, z, BETUAH_STREET_COLLIDERS, radius);
+    const px = Math.max(27.5 + radius, Math.min(52.5 - radius, c.x));
+    const pz = Math.max(BETUAH_BOUNDS.minZ + radius, Math.min(17.95 - radius, c.z));
+    return { x: px, z: pz };
+  }
+
   let px = Math.max(
     BETUAH_BOUNDS.minX + radius,
     Math.min(BETUAH_BOUNDS.maxX - radius, x)
   );
   let pz = Math.max(BETUAH_BOUNDS.minZ + radius, z);
 
-  // Allow stepping onto exterior porch right outside Pintu Masuk L1
+  // Allow walking straight out through the open front walkway onto sidewalk & Jl. Dipati Ukur
   const inDoorway =
     px >= BETUAH_ENTRANCE_BOUNDS.x - (BETUAH_ENTRANCE_BOUNDS.halfWidth - radius * 0.4) &&
     px <= BETUAH_ENTRANCE_BOUNDS.x + (BETUAH_ENTRANCE_BOUNDS.halfWidth - radius * 0.4);
-  const maxPorchZ = inDoorway ? BETUAH_BOUNDS.maxZ + 1.5 : BETUAH_BOUNDS.maxZ - radius;
+  const maxPorchZ = inDoorway ? 17.95 - radius : BETUAH_BOUNDS.maxZ - radius;
   pz = Math.min(maxPorchZ, pz);
 
   if (pz > BETUAH_BOUNDS.maxZ - radius && !inDoorway) {
@@ -540,10 +857,12 @@ function clampL1Bounds(x: number, z: number, radius: number): { x: number; z: nu
 
 function clampL2Bounds(
   curX: number,
+  curZ: number,
   x: number,
   z: number,
   wcDoorOpen: boolean,
-  radius: number
+  radius: number,
+  clubDoorOpen = false
 ): { x: number; z: number } {
   const pxMin = BETUAH_L2_BOUNDS.minX + radius;
   const pzMin = BETUAH_L2_BOUNDS.minZ + radius;
@@ -556,19 +875,27 @@ function clampL2Bounds(
     ? BETUAH_STAIR_LANDING_BOUNDS.maxZ - radius * 0.5
     : BETUAH_L2_BOUNDS.maxZ - radius;
 
-  // Allow walking east across x = 45.2 into Dishwash, the 1m WC corridor, or open WC stall
+  // Allow walking east across x = 45.2 into Dishwash, the 1m WC corridor, open WC stall, or open Club vestibule
   const inDishwashOpening =
     z >= BETUAH_L2_DISHWASH_BOUNDS.doorMinZ + radius * 0.4 &&
     z <= BETUAH_L2_DISHWASH_BOUNDS.doorMaxZ - radius * 0.4;
   const inWcEntryway =
     z >= BETUAH_L2_WC_BOUNDS.doorCenterZ - (BETUAH_L2_WC_BOUNDS.doorHalfWidth - radius * 0.35) &&
     z <= BETUAH_L2_WC_BOUNDS.doorCenterZ + (BETUAH_L2_WC_BOUNDS.doorHalfWidth - radius * 0.35);
+  const inClubDoorway =
+    z >= BETUAH_CLUB_DOOR_BOUNDS.centerZ - (BETUAH_CLUB_DOOR_BOUNDS.halfWidth - radius * 0.35) &&
+    z <= BETUAH_CLUB_DOOR_BOUNDS.centerZ + (BETUAH_CLUB_DOOR_BOUNDS.halfWidth - radius * 0.35);
 
-  const alreadyInsideWc = curX > BETUAH_L2_BOUNDS.maxX && z >= -8.95;
-  const alreadyInsideDishwash = curX > BETUAH_L2_BOUNDS.maxX && z < -8.95;
+  const alreadyInsideWc = curX > BETUAH_L2_BOUNDS.maxX && curZ >= -8.95;
+  const alreadyInsideDishwash =
+    curX > BETUAH_L2_BOUNDS.maxX && curZ < -8.95 && curZ >= BETUAH_L2_DISHWASH_BOUNDS.minZ;
+  const alreadyInsideClubVestibule =
+    curX > BETUAH_L2_BOUNDS.maxX && curZ < BETUAH_L2_DISHWASH_BOUNDS.minZ;
 
   let pxMax = BETUAH_L2_BOUNDS.maxX - radius;
-  if (alreadyInsideWc || inWcEntryway) {
+  if (alreadyInsideClubVestibule || (clubDoorOpen && inClubDoorway)) {
+    pxMax = BETUAH_CLUB_VESTIBULE_BOUNDS.maxX - radius;
+  } else if (alreadyInsideWc || inWcEntryway) {
     pxMax =
       wcDoorOpen || curX > BETUAH_L2_WC_BOUNDS.doorX
         ? BETUAH_L2_WC_BOUNDS.maxX - radius
@@ -577,12 +904,20 @@ function clampL2Bounds(
     pxMax = BETUAH_L2_DISHWASH_BOUNDS.maxX - radius;
   }
 
-  const px = Math.max(pxMin, Math.min(pxMax, x));
+  let px = Math.max(pxMin, Math.min(pxMax, x));
+  if (alreadyInsideClubVestibule && !clubDoorOpen) {
+    px = Math.max(BETUAH_CLUB_VESTIBULE_BOUNDS.minX + radius * 0.5, px);
+  }
   let pz: number;
 
-  // Inside east annex, clamp directly against annex Z bounds so enlarged South WC space is walkable
+  // Inside east annexes, clamp directly against annex Z bounds
   if (px > BETUAH_L2_BOUNDS.maxX) {
-    if (z >= -8.95) {
+    if (alreadyInsideClubVestibule || z < BETUAH_L2_DISHWASH_BOUNDS.minZ) {
+      pz = Math.max(
+        BETUAH_CLUB_VESTIBULE_BOUNDS.minZ - 0.08,
+        Math.min(BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ - radius, z)
+      );
+    } else if (z >= -8.95) {
       pz = Math.max(
         BETUAH_L2_WC_BOUNDS.minZ + radius,
         Math.min(BETUAH_L2_WC_BOUNDS.maxZ - radius, z)
@@ -605,6 +940,8 @@ export interface BetuahMoveResult {
   y: number;
   z: number;
   floor: 1 | 2;
+  inClub?: boolean;
+  clubProximity?: number;
 }
 
 export function resolveBetuahMovement(
@@ -614,12 +951,145 @@ export function resolveBetuahMovement(
   dx: number,
   dz: number,
   wcDoorOpen: boolean,
-  radius = PLAYER_RADIUS
+  radius = PLAYER_RADIUS,
+  clubDoorOpen = false
 ): BetuahMoveResult {
   const curFloorHeight = Math.max(0, curY - PLAYER_EYE_HEIGHT);
   const nearUpperFloor = curFloorHeight >= BETUAH_L2_FLOOR_Y * 0.55;
   const targetX = curX + dx;
   const targetZ = curZ + dz;
+
+  // Club Zone C2: Corner mid-landing between upper and lower descending flights (y = 1.24)
+  const canUseClubMidLanding =
+    curFloorHeight >= BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY - 0.55 &&
+    curFloorHeight <= BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY + 0.65 &&
+    (isOnClubUpperStairFootprint(curX, curZ) ||
+      isOnClubMidLandingFootprint(curX, curZ) ||
+      isOnClubLowerStairFootprint(curX, curZ));
+
+  if (
+    canUseClubMidLanding &&
+    targetX >= BETUAH_CLUB_MID_LANDING_BOUNDS.minX - 0.02 &&
+    targetZ <= BETUAH_CLUB_MID_LANDING_BOUNDS.maxZ &&
+    isOnClubMidLandingFootprint(targetX, targetZ)
+  ) {
+    const midX = Math.max(
+      BETUAH_CLUB_MID_LANDING_BOUNDS.minX - 0.04,
+      Math.min(BETUAH_CLUB_MID_LANDING_BOUNDS.maxX - radius * 0.45, targetX)
+    );
+    const midZ = Math.max(
+      BETUAH_CLUB_MID_LANDING_BOUNDS.minZ + radius * 0.45,
+      Math.min(BETUAH_CLUB_MID_LANDING_BOUNDS.maxZ + 0.04, targetZ)
+    );
+    const eyeY = PLAYER_EYE_HEIGHT + BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY;
+    const audio = getBetuahClubAudioLevel(midX, eyeY, midZ);
+    return {
+      x: midX,
+      y: eyeY,
+      z: midZ,
+      floor: 2,
+      inClub: false,
+      clubProximity: audio.proximity,
+    };
+  }
+
+  // Club Zone C1: Upper descending flight North (-Z) from dark vestibule (z = -13.22, y = 3.34) to mid-landing (z = -15.65, y = 1.24)
+  const canUseClubUpperStair =
+    curFloorHeight >= BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY - 0.35 &&
+    (isOnClubVestibuleFootprint(curX, curZ) ||
+      isOnClubUpperStairFootprint(curX, curZ) ||
+      isOnClubMidLandingFootprint(curX, curZ));
+
+  if (
+    canUseClubUpperStair &&
+    targetZ <= BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ &&
+    targetZ > BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomZ &&
+    isOnClubUpperStairFootprint(targetX, targetZ)
+  ) {
+    const stairX = Math.max(
+      BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX + radius * 0.45,
+      Math.min(BETUAH_CLUB_STAIR_UPPER_BOUNDS.maxX - radius * 0.45, targetX)
+    );
+    const stairZ = Math.max(
+      BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomZ - 0.04,
+      Math.min(BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ + 0.02, targetZ)
+    );
+    const elev = getBetuahClubUpperStairElevation(stairZ);
+    const eyeY = PLAYER_EYE_HEIGHT + elev;
+    const audio = getBetuahClubAudioLevel(stairX, eyeY, stairZ);
+    return {
+      x: stairX,
+      y: eyeY,
+      z: stairZ,
+      floor: 2,
+      inClub: false,
+      clubProximity: audio.proximity,
+    };
+  }
+
+  // Club Zone C3: Lower descending flight West (-X) from mid-landing (x = 45.32, y = 1.24) to Club floor (x = 43.1, y = 0)
+  const canUseClubLowerStair =
+    curFloorHeight <= BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY + 0.5 &&
+    (isOnClubMidLandingFootprint(curX, curZ) ||
+      isOnClubLowerStairFootprint(curX, curZ) ||
+      (curFloorHeight <= 0.35 &&
+        curX <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX + 0.3 &&
+        curZ >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ - 0.06 &&
+        curZ <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.06));
+
+  if (
+    canUseClubLowerStair &&
+    targetX >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX - 0.12 &&
+    targetX < BETUAH_CLUB_STAIR_LOWER_BOUNDS.topX + 0.02 &&
+    isOnClubLowerStairFootprint(targetX, targetZ)
+  ) {
+    const stairX = Math.max(
+      BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX - 0.14,
+      Math.min(BETUAH_CLUB_STAIR_LOWER_BOUNDS.topX + 0.02, targetX)
+    );
+    const stairZ = Math.max(
+      BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ + radius * 0.45,
+      Math.min(BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - radius * 0.45, targetZ)
+    );
+    const elev = getBetuahClubLowerStairElevation(stairX);
+    const eyeY = PLAYER_EYE_HEIGHT + elev;
+    const audio = getBetuahClubAudioLevel(stairX, eyeY, stairZ);
+    const pastCorner = stairX < 45.0;
+    return {
+      x: stairX,
+      y: eyeY,
+      z: stairZ,
+      floor: pastCorner ? 1 : 2,
+      inClub: pastCorner,
+      clubProximity: audio.proximity,
+    };
+  }
+
+  // Club Zone C4: Underground Club main floor + walkable elevated DJ stage (z <= -6.2, y = 0..0.44)
+  if (curFloorHeight < 1.0 && curZ <= BETUAH_CLUB_BOUNDS.maxZ + 0.15) {
+    const activeClubColliders =
+      curFloorHeight < 0.22 ? BETUAH_CLUB_FLOOR_WITH_STAGE_LIPS : BETUAH_CLUB_COLLIDERS;
+    const c = clampPlayerAgainstColliders(targetX, targetZ, activeClubColliders, radius);
+    const px = Math.max(
+      BETUAH_CLUB_BOUNDS.minX + radius,
+      Math.min(BETUAH_CLUB_BOUNDS.maxX - radius, c.x)
+    );
+    const pz = Math.max(
+      BETUAH_CLUB_BOUNDS.minZ + radius,
+      Math.min(BETUAH_CLUB_BOUNDS.maxZ - radius, c.z)
+    );
+    const stageElev = getBetuahClubStageElevation(px, pz);
+    const eyeY = PLAYER_EYE_HEIGHT + stageElev;
+    const audio = getBetuahClubAudioLevel(px, eyeY, pz);
+    return {
+      x: px,
+      y: eyeY,
+      z: pz,
+      floor: 1,
+      inClub: true,
+      clubProximity: audio.proximity,
+    };
+  }
 
   // Zone 1: Flat top landing (connects top of stairs straight NORTH into L2)
   if (nearUpperFloor && isOnStairLandingFootprint(targetX, targetZ)) {
@@ -636,6 +1106,8 @@ export function resolveBetuahMovement(
       y: PLAYER_EYE_HEIGHT + BETUAH_L2_FLOOR_Y,
       z: landingZ,
       floor: 2,
+      inClub: false,
+      clubProximity: 0,
     };
   }
 
@@ -664,6 +1136,8 @@ export function resolveBetuahMovement(
       y: PLAYER_EYE_HEIGHT + elev,
       z: stairZ,
       floor: elev >= BETUAH_L2_FLOOR_Y * 0.5 ? 2 : 1,
+      inClub: false,
+      clubProximity: 0,
     };
   }
 
@@ -688,6 +1162,8 @@ export function resolveBetuahMovement(
       y: PLAYER_EYE_HEIGHT + BETUAH_STAIR_MID_LANDING_BOUNDS.elevationY,
       z: midZ,
       floor: 1,
+      inClub: false,
+      clubProximity: 0,
     };
   }
 
@@ -713,6 +1189,8 @@ export function resolveBetuahMovement(
       y: PLAYER_EYE_HEIGHT + elev,
       z: lowerZ,
       floor: 1,
+      inClub: false,
+      clubProximity: 0,
     };
   }
 
@@ -721,25 +1199,30 @@ export function resolveBetuahMovement(
     const c = clampPlayerAgainstColliders(
       targetX,
       targetZ,
-      wcDoorOpen ? BETUAH_L2_COLLIDERS_WC_OPEN : BETUAH_L2_COLLIDERS_WC_CLOSED,
+      getL2Colliders(wcDoorOpen, clubDoorOpen),
       radius
     );
-    const bounded = clampL2Bounds(curX, c.x, c.z, wcDoorOpen, radius);
+    const bounded = clampL2Bounds(curX, curZ, c.x, c.z, wcDoorOpen, radius, clubDoorOpen);
     return {
       x: bounded.x,
       y: PLAYER_EYE_HEIGHT + BETUAH_L2_FLOOR_Y,
       z: bounded.z,
       floor: 2,
+      inClub: false,
+      clubProximity: 0,
     };
   }
 
-  // Zone 4: Lantai 1 main hall & front porch (z in [-6.0, +6.0])
+  // Zone 4: Lantai 1 main hall, front porch & Jl. Dipati Ukur street (z in [-6.0, 17.95])
   const c = clampPlayerAgainstColliders(targetX, targetZ, BETUAH_L1_COLLIDERS, radius);
   const bounded = clampL1Bounds(c.x, c.z, radius);
+  const streetStepY = bounded.z > 9.15 && bounded.z < 18.1 ? -0.14 : 0;
   return {
     x: bounded.x,
-    y: PLAYER_EYE_HEIGHT,
+    y: PLAYER_EYE_HEIGHT + streetStepY,
     z: bounded.z,
     floor: 1,
+    inClub: false,
+    clubProximity: 0,
   };
 }

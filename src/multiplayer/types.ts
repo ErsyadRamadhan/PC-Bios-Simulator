@@ -8,7 +8,7 @@ import type {
 } from '../engine/types';
 import type { BiosScreenSnapshot } from '../store/biosScreenSync';
 import type { DesktopScreenSnapshot } from '../store/desktopScreenSync';
-import type { WhiteboardTool } from '../store/useLabStore';
+import type { BetuahFanId, WhiteboardTool } from '../store/useLabStore';
 import type { WorkstationId } from '../store/workstationRegistry';
 
 export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard';
@@ -81,6 +81,17 @@ export interface SharedRoomEnvironmentState {
     MARKER: boolean;
     LAN_CABLE: boolean;
   };
+  betuahWcDoorOpen?: boolean;
+  betuahClubDoorLocked?: boolean;
+  betuahClubDoorOpen?: boolean;
+  betuahClubTrackId?: string;
+  betuahClubTrackSrc?: string | null;
+  betuahClubTrackTitle?: string;
+  betuahClubMusicPlaying?: boolean;
+  betuahClubTrackStartedAt?: number;
+  betuahTvPoweredOn?: boolean;
+  betuahTvChannelIndex?: number;
+  betuahFansOn?: Partial<Record<BetuahFanId, boolean>>;
   updatedAt?: number;
   updatedBy?: string;
 }

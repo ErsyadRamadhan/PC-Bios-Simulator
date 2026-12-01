@@ -28,6 +28,35 @@ export interface SharedPartitionChallengeState {
   issuedAt: number;
 }
 
+export interface BetuahSeatPose {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  floor: 1 | 2;
+}
+
+export type BetuahFanId =
+  | 'l1-ceiling'
+  | 'l2-ceiling'
+  | 'l2-west-mid'
+  | 'l2-west-north'
+  | 'l2-center-pillar'
+  | 'l2-dishwash'
+  | 'l1-west'
+  | 'l1-east';
+
+export const DEFAULT_BETUAH_FANS_ON: Record<BetuahFanId, boolean> = {
+  'l1-ceiling': true,
+  'l2-ceiling': true,
+  'l2-west-mid': true,
+  'l2-west-north': true,
+  'l2-center-pillar': true,
+  'l2-dishwash': true,
+  'l1-west': true,
+  'l1-east': true,
+};
+
 export type LabInteractionMode =
   | 'START'
   | 'ROAMING'
@@ -35,6 +64,7 @@ export type LabInteractionMode =
   | 'WORKSTATION'
   | 'WHITEBOARD'
   | 'LECTURER_SEAT'
+  | 'BETUAH_SEAT'
   | 'PAUSED';
 export type InteractablePart =
   | 'MONITOR'
@@ -66,7 +96,11 @@ export type InteractablePart =
   | 'LAB_EXIT_PORTAL'
   | 'BETUAH_EXIT_PORTAL'
   | 'BETUAH_WC_DOOR'
-  | 'BETUAH_TV';
+  | 'BETUAH_CLUB_DOOR'
+  | 'BETUAH_DJ_CONSOLE'
+  | 'BETUAH_TV'
+  | 'BETUAH_FAN'
+  | 'BETUAH_CHAIR';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export interface HoveredTarget {
@@ -129,9 +163,20 @@ export interface LabStoreState extends LabSettings {
   nearExitPortal: boolean;
   betuahFloor: 1 | 2;
   betuahWcDoorOpen: boolean;
+  betuahClubDoorLocked: boolean;
+  betuahClubDoorOpen: boolean;
+  betuahInClub: boolean;
+  betuahDjModalOpen: boolean;
+  betuahClubTrackId: string;
+  betuahClubTrackSrc: string | null;
+  betuahClubTrackTitle: string;
+  betuahClubMusicPlaying: boolean;
+  betuahClubTrackStartedAt: number;
   betuahTvPoweredOn: boolean;
   betuahTvChannelIndex: number;
   betuahTvMuted: boolean;
+  betuahFansOn: Record<BetuahFanId, boolean>;
+  betuahSeatPose: BetuahSeatPose | null;
 }
 
 export interface LabStoreActions {
@@ -198,6 +243,17 @@ export interface LabStoreActions {
       labNetworkOnline: boolean;
       cabinetDoorOpen: boolean;
       cabinetItemsTaken: Record<CabinetItemId, boolean>;
+      betuahWcDoorOpen: boolean;
+      betuahClubDoorLocked: boolean;
+      betuahClubDoorOpen: boolean;
+      betuahClubTrackId: string;
+      betuahClubTrackSrc: string | null;
+      betuahClubTrackTitle: string;
+      betuahClubMusicPlaying: boolean;
+      betuahClubTrackStartedAt: number;
+      betuahTvPoweredOn: boolean;
+      betuahTvChannelIndex: number;
+      betuahFansOn: Partial<Record<BetuahFanId, boolean>>;
     }>
   ) => void;
   finishTransitionToRoaming: () => void;
@@ -210,11 +266,27 @@ export interface LabStoreActions {
   setNearExitPortal: (near: boolean) => void;
   setBetuahFloor: (floor: 1 | 2) => void;
   setBetuahWcDoorOpen: (open: boolean) => void;
+  setBetuahClubDoorState: (locked: boolean, open: boolean) => void;
+  setBetuahInClub: (inClub: boolean) => void;
+  setBetuahDjModalOpen: (open: boolean) => void;
+  setBetuahClubTrack: (track: {
+    id: string;
+    src: string | null;
+    title: string;
+    startedAt: number;
+    playing?: boolean;
+  }) => void;
+  setBetuahClubMusicPlaying: (playing: boolean, startedAt?: number) => void;
   setBetuahTvPoweredOn: (on: boolean) => void;
   toggleBetuahTvPower: () => void;
   nextBetuahTvChannel: () => void;
   prevBetuahTvChannel: () => void;
   setBetuahTvMuted: (muted: boolean) => void;
+  toggleBetuahFan: (fanId: BetuahFanId) => void;
+  setBetuahFanOn: (fanId: BetuahFanId, on: boolean) => void;
+  sitAtBetuahChair: (pose: BetuahSeatPose) => void;
+  finishTransitionToBetuahSeat: () => void;
+  leaveBetuahSeat: () => void;
   pickupUsb: (pcId: WorkstationId) => void;
   clearHeldUsb: () => void;
   updateSettings: (partial: Partial<LabSettings>) => void;
@@ -280,9 +352,20 @@ export const useLabStore = create<LabStore>()(
       nearExitPortal: false,
       betuahFloor: 1,
       betuahWcDoorOpen: false,
+      betuahClubDoorLocked: true,
+      betuahClubDoorOpen: false,
+      betuahInClub: false,
+      betuahDjModalOpen: false,
+      betuahClubTrackId: 'builtin-deephouse',
+      betuahClubTrackSrc: null,
+      betuahClubTrackTitle: 'Deep House 126 BPM (Built-in)',
+      betuahClubMusicPlaying: true,
+      betuahClubTrackStartedAt: 0,
       betuahTvPoweredOn: false,
       betuahTvChannelIndex: 0,
       betuahTvMuted: false,
+      betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
+      betuahSeatPose: null,
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
@@ -297,10 +380,12 @@ export const useLabStore = create<LabStore>()(
           isSpectating: false,
           whiteboardFocused: false,
           lecturerSeated: false,
+          betuahSeatPose: null,
           isFocusMode: false,
           locatorOpen: false,
           hardwareModalOpen: false,
           acModalOpen: false,
+          betuahDjModalOpen: false,
           lecturerModal: null,
         }),
 
@@ -312,6 +397,7 @@ export const useLabStore = create<LabStore>()(
           hoveredTarget: null,
           projectorModalOpen: false,
           acModalOpen: false,
+          betuahDjModalOpen: false,
           lecturerModal: null,
         }),
 
@@ -551,33 +637,85 @@ export const useLabStore = create<LabStore>()(
         })),
 
       applyRemoteRoomEnvironment: (env) =>
-        set((s) => ({
-          ...(typeof env.mainPowerOn === 'boolean' ? { mainPowerOn: env.mainPowerOn } : {}),
-          ...(typeof env.ceilingLightsOn === 'boolean'
-            ? { ceilingLightsOn: env.ceilingLightsOn }
-            : {}),
-          ...(typeof env.acPoweredOn === 'boolean' ? { acPoweredOn: env.acPoweredOn } : {}),
-          ...(typeof env.acTemperature === 'number'
-            ? { acTemperature: Math.min(28, Math.max(16, Math.round(env.acTemperature))) }
-            : {}),
-          ...(typeof env.acSwingOn === 'boolean' ? { acSwingOn: env.acSwingOn } : {}),
-          ...(typeof env.glassDoorOpen === 'boolean' ? { glassDoorOpen: env.glassDoorOpen } : {}),
-          ...(typeof env.glassDoorLocked === 'boolean'
-            ? { glassDoorLocked: env.glassDoorLocked }
-            : {}),
-          ...(typeof env.serverRackDoorOpen === 'boolean'
-            ? { serverRackDoorOpen: env.serverRackDoorOpen }
-            : {}),
-          ...(typeof env.labNetworkOnline === 'boolean'
-            ? { labNetworkOnline: env.labNetworkOnline }
-            : {}),
-          ...(typeof env.cabinetDoorOpen === 'boolean'
-            ? { cabinetDoorOpen: env.cabinetDoorOpen }
-            : {}),
-          ...(env.cabinetItemsTaken
-            ? { cabinetItemsTaken: { ...s.cabinetItemsTaken, ...env.cabinetItemsTaken } }
-            : {}),
-        })),
+        set((s) => {
+          const nextClubLocked =
+            typeof env.betuahClubDoorLocked === 'boolean'
+              ? env.betuahClubDoorLocked
+              : s.betuahClubDoorLocked;
+          const nextClubOpen = nextClubLocked
+            ? false
+            : typeof env.betuahClubDoorOpen === 'boolean'
+              ? env.betuahClubDoorOpen
+              : s.betuahClubDoorOpen;
+          const chCount = BETUAH_TV_CHANNELS.length;
+          const nextTvChannel =
+            typeof env.betuahTvChannelIndex === 'number' && Number.isFinite(env.betuahTvChannelIndex)
+              ? ((Math.round(env.betuahTvChannelIndex) % chCount) + chCount) % chCount
+              : s.betuahTvChannelIndex;
+
+          return {
+            ...(typeof env.mainPowerOn === 'boolean' ? { mainPowerOn: env.mainPowerOn } : {}),
+            ...(typeof env.ceilingLightsOn === 'boolean'
+              ? { ceilingLightsOn: env.ceilingLightsOn }
+              : {}),
+            ...(typeof env.acPoweredOn === 'boolean' ? { acPoweredOn: env.acPoweredOn } : {}),
+            ...(typeof env.acTemperature === 'number'
+              ? { acTemperature: Math.min(28, Math.max(16, Math.round(env.acTemperature))) }
+              : {}),
+            ...(typeof env.acSwingOn === 'boolean' ? { acSwingOn: env.acSwingOn } : {}),
+            ...(typeof env.glassDoorOpen === 'boolean' ? { glassDoorOpen: env.glassDoorOpen } : {}),
+            ...(typeof env.glassDoorLocked === 'boolean'
+              ? { glassDoorLocked: env.glassDoorLocked }
+              : {}),
+            ...(typeof env.serverRackDoorOpen === 'boolean'
+              ? { serverRackDoorOpen: env.serverRackDoorOpen }
+              : {}),
+            ...(typeof env.labNetworkOnline === 'boolean'
+              ? { labNetworkOnline: env.labNetworkOnline }
+              : {}),
+            ...(typeof env.cabinetDoorOpen === 'boolean'
+              ? { cabinetDoorOpen: env.cabinetDoorOpen }
+              : {}),
+            ...(env.cabinetItemsTaken
+              ? { cabinetItemsTaken: { ...s.cabinetItemsTaken, ...env.cabinetItemsTaken } }
+              : {}),
+            ...(typeof env.betuahWcDoorOpen === 'boolean'
+              ? { betuahWcDoorOpen: env.betuahWcDoorOpen }
+              : {}),
+            ...(typeof env.betuahClubDoorLocked === 'boolean' ||
+            typeof env.betuahClubDoorOpen === 'boolean'
+              ? {
+                  betuahClubDoorLocked: nextClubLocked,
+                  betuahClubDoorOpen: nextClubOpen,
+                }
+              : {}),
+            ...(typeof env.betuahClubTrackId === 'string'
+              ? { betuahClubTrackId: env.betuahClubTrackId }
+              : {}),
+            ...(env.betuahClubTrackSrc === null || typeof env.betuahClubTrackSrc === 'string'
+              ? { betuahClubTrackSrc: env.betuahClubTrackSrc }
+              : {}),
+            ...(typeof env.betuahClubTrackTitle === 'string'
+              ? { betuahClubTrackTitle: env.betuahClubTrackTitle }
+              : {}),
+            ...(typeof env.betuahClubMusicPlaying === 'boolean'
+              ? { betuahClubMusicPlaying: env.betuahClubMusicPlaying }
+              : {}),
+            ...(typeof env.betuahClubTrackStartedAt === 'number' &&
+            Number.isFinite(env.betuahClubTrackStartedAt)
+              ? { betuahClubTrackStartedAt: env.betuahClubTrackStartedAt }
+              : {}),
+            ...(typeof env.betuahTvPoweredOn === 'boolean'
+              ? { betuahTvPoweredOn: env.betuahTvPoweredOn }
+              : {}),
+            ...(typeof env.betuahTvChannelIndex === 'number'
+              ? { betuahTvChannelIndex: nextTvChannel }
+              : {}),
+            ...(env.betuahFansOn
+              ? { betuahFansOn: { ...s.betuahFansOn, ...env.betuahFansOn } }
+              : {}),
+          };
+        }),
 
       finishTransitionToRoaming: () =>
         set({
@@ -586,6 +724,7 @@ export const useLabStore = create<LabStore>()(
           isSpectating: false,
           whiteboardFocused: false,
           lecturerSeated: false,
+          betuahSeatPose: null,
           lecturerModal: null,
           isFocusMode: false,
           hardwareModalOpen: false,
@@ -627,6 +766,9 @@ export const useLabStore = create<LabStore>()(
           locationChangeSeq: s.locationChangeSeq + 1,
           nearExitPortal: false,
           betuahFloor: 1,
+          betuahInClub: false,
+          betuahDjModalOpen: false,
+          betuahSeatPose: null,
           interactionMode: 'ROAMING',
           focusedWorkstationId: null,
           isSpectating: false,
@@ -635,8 +777,7 @@ export const useLabStore = create<LabStore>()(
           hardwareModalOpen: false,
           lecturerModal: null,
           projectorModalOpen: false,
-          hoveredPart: null,
-          hoveredPcId: null,
+          hoveredTarget: null,
         })),
 
       setNearExitPortal: (near) =>
@@ -646,6 +787,29 @@ export const useLabStore = create<LabStore>()(
         set((s) => (s.betuahFloor === floor ? s : { betuahFloor: floor })),
 
       setBetuahWcDoorOpen: (open) => set({ betuahWcDoorOpen: open }),
+
+      setBetuahClubDoorState: (locked, open) =>
+        set({ betuahClubDoorLocked: locked, betuahClubDoorOpen: locked ? false : open }),
+
+      setBetuahInClub: (inClub) =>
+        set((s) => (s.betuahInClub === inClub ? s : { betuahInClub: inClub })),
+
+      setBetuahDjModalOpen: (open) => set({ betuahDjModalOpen: open }),
+
+      setBetuahClubTrack: (track) =>
+        set({
+          betuahClubTrackId: track.id,
+          betuahClubTrackSrc: track.src,
+          betuahClubTrackTitle: track.title,
+          betuahClubTrackStartedAt: track.startedAt,
+          betuahClubMusicPlaying: track.playing ?? true,
+        }),
+
+      setBetuahClubMusicPlaying: (playing, startedAt) =>
+        set({
+          betuahClubMusicPlaying: playing,
+          ...(typeof startedAt === 'number' ? { betuahClubTrackStartedAt: startedAt } : {}),
+        }),
 
       setBetuahTvPoweredOn: (on) => set({ betuahTvPoweredOn: on }),
 
@@ -665,6 +829,52 @@ export const useLabStore = create<LabStore>()(
         })),
 
       setBetuahTvMuted: (muted) => set({ betuahTvMuted: muted }),
+
+      toggleBetuahFan: (fanId) =>
+        set((s) => ({
+          betuahFansOn: {
+            ...s.betuahFansOn,
+            [fanId]: !(s.betuahFansOn[fanId] ?? true),
+          },
+        })),
+
+      setBetuahFanOn: (fanId, on) =>
+        set((s) =>
+          s.betuahFansOn[fanId] === on
+            ? s
+            : { betuahFansOn: { ...s.betuahFansOn, [fanId]: on } }
+        ),
+
+      sitAtBetuahChair: (pose) =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          focusedWorkstationId: null,
+          isSpectating: false,
+          whiteboardFocused: false,
+          lecturerSeated: false,
+          betuahSeatPose: pose,
+          betuahFloor: pose.floor,
+          isFocusMode: false,
+          hoveredTarget: null,
+          locatorOpen: false,
+          hardwareModalOpen: false,
+          projectorModalOpen: false,
+          acModalOpen: false,
+          lecturerModal: null,
+        }),
+
+      finishTransitionToBetuahSeat: () => {
+        if (get().betuahSeatPose !== null) {
+          set({ interactionMode: 'BETUAH_SEAT' });
+        }
+      },
+
+      leaveBetuahSeat: () =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          betuahSeatPose: null,
+          hoveredTarget: null,
+        }),
 
       pickupUsb: (pcId) =>
         set((s) => {
@@ -730,9 +940,20 @@ export const useLabStore = create<LabStore>()(
           nearExitPortal: false,
           betuahFloor: 1,
           betuahWcDoorOpen: false,
+          betuahClubDoorLocked: true,
+          betuahClubDoorOpen: false,
+          betuahInClub: false,
+          betuahDjModalOpen: false,
+          betuahClubTrackId: 'builtin-deephouse',
+          betuahClubTrackSrc: null,
+          betuahClubTrackTitle: 'Deep House 126 BPM (Built-in)',
+          betuahClubMusicPlaying: true,
+          betuahClubTrackStartedAt: 0,
           betuahTvPoweredOn: false,
           betuahTvChannelIndex: 0,
           betuahTvMuted: false,
+          betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
+          betuahSeatPose: null,
         }),
     }),
     {

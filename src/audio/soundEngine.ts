@@ -465,6 +465,33 @@ class SoundEngine {
     });
   }
 
+  playPortalWarp(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const oscHarm = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    oscHarm.type = 'triangle';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.26);
+    oscHarm.frequency.setValueAtTime(360, now);
+    oscHarm.frequency.exponentialRampToValueAtTime(1140, now + 0.26);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11 * vol, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    osc.connect(gain);
+    oscHarm.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    oscHarm.start(now);
+    osc.stop(now + 0.36);
+    oscHarm.stop(now + 0.36);
+  }
+
   dispose(): void {
     if (this.acNoiseSource) {
       try {

@@ -26,9 +26,10 @@ This directory contains ready-made open-source `.glb` / `.gltf` 3D models and an
 - Source: [`shorepine/kenney` (`3d/furniture/`)](https://github.com/shorepine/kenney/tree/main/3d/furniture)
 - License: CC0 1.0 Universal (Kenney.nl)
 
-### Quaternius Ultimate House Interior Pack (CC0 1.0 Public Domain)
-- Files: `Stool.glb`, `Curtains_Single.glb`, `Shelf_Large.glb`, `Kitchen_Fridge.glb`, `Door_2.glb`
-- Source: [`trebeljahr/quaternius-showcase` (`public/glb/house_interior_pack/`)](https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/house_interior_pack)
+### Quaternius Ultimate House Interior & Nature Packs (CC0 1.0 Public Domain)
+- Interior Files: `Stool.glb`, `Curtains_Single.glb`, `Shelf_Large.glb`, `Kitchen_Fridge.glb`, `Door_2.glb`
+- Exterior Tree Files: `CommonTree_1.glb`, `CommonTree_3.glb`, `CommonTree_5.glb`, `PalmTree_1.glb`
+- Source: [`trebeljahr/quaternius-showcase`](https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb) (`house_interior_pack/` & `nature_pack/`)
 - License: CC0 1.0 Universal (Quaternius)
 
 ### KayKit: Restaurant Bits 1.0 (CC0 1.0 Public Domain)

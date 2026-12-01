@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   BETUAH_L1_ETALASE_FRONT,
   BETUAH_L1_ETALASE_SIDE,
@@ -1817,6 +1818,201 @@ export function populateRealisticTableClutter(
       tableClutterGroup.add(cond);
     }
   }
+}
+
+/**
+ * 7. Sculpted Indonesian cocoa-brown woven rattan plastic bakso stool (SINBAK style).
+ *    Shared geometries + rattan weave albedo/bump maps for fast instancing across L1/L2.
+ */
+export function createBetuahRattanStoolFactory(
+  ctx: BetuahPropContext
+): (
+  parent: THREE.Object3D,
+  x: number,
+  floorY: number,
+  z: number,
+  name: string,
+  wearSeed?: number
+) => THREE.Group {
+  const { trackGeo, trackMat, propTex } = ctx;
+
+  // Helper to build a rounded rectangle path centered around (0, cy)
+  const addRoundedRectHole = (
+    shape: THREE.Shape,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    r: number
+  ): void => {
+    const hole = new THREE.Path();
+    hole.moveTo(x0 + r, y0);
+    hole.lineTo(x1 - r, y0);
+    hole.quadraticCurveTo(x1, y0, x1, y0 + r);
+    hole.lineTo(x1, y1 - r);
+    hole.quadraticCurveTo(x1, y1, x1 - r, y1);
+    hole.lineTo(x0 + r, y1);
+    hole.quadraticCurveTo(x0, y1, x0, y1 - r);
+    hole.lineTo(x0, y0 + r);
+    hole.quadraticCurveTo(x0, y0, x0 + r, y0);
+    shape.holes.push(hole);
+  };
+
+  // Single splayed side face: trapezoidal panel with bottom leg arch + large rounded window cutout
+  const botHalfW = 0.166;
+  const topHalfW = 0.142;
+  const wallH = 0.422;
+  const archHalfW = 0.098;
+  const archH = 0.082;
+  const archR = 0.018;
+
+  const sideShape = new THREE.Shape();
+  sideShape.moveTo(-botHalfW, 0);
+  sideShape.lineTo(-archHalfW, 0);
+  sideShape.lineTo(-archHalfW, archH - archR);
+  sideShape.quadraticCurveTo(-archHalfW, archH, -archHalfW + archR, archH);
+  sideShape.lineTo(archHalfW - archR, archH);
+  sideShape.quadraticCurveTo(archHalfW, archH, archHalfW, archH - archR);
+  sideShape.lineTo(archHalfW, 0);
+  sideShape.lineTo(botHalfW, 0);
+  sideShape.lineTo(topHalfW, wallH);
+  sideShape.lineTo(-topHalfW, wallH);
+  sideShape.closePath();
+
+  // Large rounded rectangular cutout between lower crossbar rail and upper apron skirt
+  addRoundedRectHole(sideShape, -0.088, 0.146, 0.088, 0.346, 0.024);
+
+  const sideWallGeo = new THREE.ExtrudeGeometry(sideShape, {
+    depth: 0.018,
+    curveSegments: 4,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 1,
+  });
+  // Shift wall geometry along Z so its inner face sits at z = 0
+  sideWallGeo.translate(0, 0, -0.009);
+
+  // Rounded-corner square woven seat cap
+  const seatHalf = 0.142;
+  const seatR = 0.022;
+  const seatShape = new THREE.Shape();
+  seatShape.moveTo(-seatHalf + seatR, -seatHalf);
+  seatShape.lineTo(seatHalf - seatR, -seatHalf);
+  seatShape.quadraticCurveTo(seatHalf, -seatHalf, seatHalf, -seatHalf + seatR);
+  seatShape.lineTo(seatHalf, seatHalf - seatR);
+  seatShape.quadraticCurveTo(seatHalf, seatHalf, seatHalf - seatR, seatHalf);
+  seatShape.lineTo(-seatHalf + seatR, seatHalf);
+  seatShape.quadraticCurveTo(-seatHalf, seatHalf, -seatHalf, seatHalf - seatR);
+  seatShape.lineTo(-seatHalf, -seatHalf + seatR);
+  seatShape.quadraticCurveTo(-seatHalf, -seatHalf, -seatHalf + seatR, -seatHalf);
+
+  const seatTopGeo = new THREE.ExtrudeGeometry(seatShape, {
+    depth: 0.018,
+    curveSegments: 4,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 1,
+  });
+  seatTopGeo.rotateX(-Math.PI / 2);
+
+  // Flared molded corner foot pads at bottom of all 4 splayed legs
+  const footPadGeo = new THREE.CylinderGeometry(0.032, 0.04, 0.018, 8);
+  // Subtle molded oval nameplate on upper front apron (SINBAK embossed plaque silhouette)
+  const plaqueGeo = new THREE.BoxGeometry(0.092, 0.022, 0.007);
+
+  const splayAngle = Math.atan2(botHalfW - topHalfW, wallH);
+
+  // Bake all 4 splayed side walls + seat top into 1 merged geometry and 4 foot pads + plaque into 1 trim geometry
+  const toBakedPart = (src: THREE.BufferGeometry, mat: THREE.Matrix4): THREE.BufferGeometry => {
+    const g = src.index ? src.toNonIndexed() : src.clone();
+    g.applyMatrix4(mat);
+    return g;
+  };
+  const bodyParts: THREE.BufferGeometry[] = [];
+  const trimParts: THREE.BufferGeometry[] = [];
+  const mPivot = new THREE.Matrix4();
+  const mLocal = new THREE.Matrix4();
+  const mFinal = new THREE.Matrix4();
+  const qRot = new THREE.Quaternion();
+  const eRot = new THREE.Euler();
+  const vPos = new THREE.Vector3();
+  const vScale = new THREE.Vector3(1, 1, 1);
+
+  for (let side = 0; side < 4; side++) {
+    mPivot.makeRotationY((side * Math.PI) / 2);
+    eRot.set(-splayAngle, 0, 0);
+    qRot.setFromEuler(eRot);
+    vPos.set(0, 0.012, botHalfW - 0.008);
+    mLocal.compose(vPos, qRot, vScale);
+    mFinal.multiplyMatrices(mPivot, mLocal);
+    bodyParts.push(toBakedPart(sideWallGeo, mFinal));
+
+    if (side === 0) {
+      vPos.set(0, 0.398, topHalfW + 0.008);
+      mLocal.compose(vPos, qRot, vScale);
+      mFinal.multiplyMatrices(mPivot, mLocal);
+      trimParts.push(toBakedPart(plaqueGeo, mFinal));
+    }
+  }
+  mFinal.makeTranslation(0, 0.426, 0);
+  bodyParts.push(toBakedPart(seatTopGeo, mFinal));
+
+  const footScale = new THREE.Vector3(1.12, 1, 1.12);
+  const identityQuat = new THREE.Quaternion();
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      vPos.set(sx * (botHalfW - 0.012), 0.009, sz * (botHalfW - 0.012));
+      mFinal.compose(vPos, identityQuat, footScale);
+      trimParts.push(toBakedPart(footPadGeo, mFinal));
+    }
+  }
+
+  const mergedBodyGeo = trackGeo(mergeGeometries(bodyParts, false) ?? sideWallGeo);
+  const mergedTrimGeo = trackGeo(mergeGeometries(trimParts, false) ?? footPadGeo);
+  for (const part of bodyParts) part.dispose();
+  for (const part of trimParts) part.dispose();
+  sideWallGeo.dispose();
+  seatTopGeo.dispose();
+  footPadGeo.dispose();
+  plaqueGeo.dispose();
+
+  const rattanMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: propTex.rattanWeaveMap ? 0xffffff : 0x7e543e,
+      map: propTex.rattanWeaveMap ?? undefined,
+      roughness: 0.64,
+      metalness: 0.04,
+    })
+  );
+  const plaqueMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x784f3a,
+      roughness: 0.56,
+      metalness: 0.05,
+    })
+  );
+
+  return (
+    parent: THREE.Object3D,
+    x: number,
+    floorY: number,
+    z: number,
+    name: string,
+    wearSeed = 0
+  ): THREE.Group => {
+    const stoolGroup = new THREE.Group();
+    stoolGroup.name = name;
+    stoolGroup.position.set(x, floorY, z);
+    stoolGroup.rotation.y = wearSeed > 0 ? (((wearSeed * 37) % 11) - 5) * 0.024 : 0;
+
+    stoolGroup.add(new THREE.Mesh(mergedBodyGeo, rattanMat));
+    stoolGroup.add(new THREE.Mesh(mergedTrimGeo, plaqueMat));
+
+    parent.add(stoolGroup);
+    return stoolGroup;
+  };
 }
 
 export function getKulkasAnchor(

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
 import { AcControlModal } from './components/lab/AcControlModal';
+import { ClubDjModal } from './components/lab/ClubDjModal';
 import { LabHud } from './components/lab/LabHud';
 import {
   AttendanceBookModal,
@@ -40,6 +41,7 @@ export function App() {
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const acModalOpen = useLabStore((s) => s.acModalOpen);
+  const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const acPoweredOn = useLabStore((s) => s.acPoweredOn);
@@ -53,10 +55,12 @@ export function App() {
   const leaveWorkstation = useLabStore((s) => s.leaveWorkstation);
   const leaveWhiteboard = useLabStore((s) => s.leaveWhiteboard);
   const leaveLecturerSeat = useLabStore((s) => s.leaveLecturerSeat);
+  const leaveBetuahSeat = useLabStore((s) => s.leaveBetuahSeat);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
   const setProjectorModalOpen = useLabStore((s) => s.setProjectorModalOpen);
   const setAcModalOpen = useLabStore((s) => s.setAcModalOpen);
+  const setBetuahDjModalOpen = useLabStore((s) => s.setBetuahDjModalOpen);
   const setLecturerModal = useLabStore((s) => s.setLecturerModal);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
 
@@ -341,6 +345,12 @@ export function App() {
         return;
       }
 
+      if (betuahDjModalOpen) {
+        e.preventDefault();
+        setBetuahDjModalOpen(false);
+        return;
+      }
+
       if (lecturerModal !== null) {
         e.preventDefault();
         setLecturerModal(null);
@@ -350,6 +360,12 @@ export function App() {
       if (interactionMode === 'LECTURER_SEAT') {
         e.preventDefault();
         leaveLecturerSeat();
+        return;
+      }
+
+      if (interactionMode === 'BETUAH_SEAT') {
+        e.preventDefault();
+        leaveBetuahSeat();
         return;
       }
 
@@ -409,13 +425,16 @@ export function App() {
     isSpectating,
     leaveWhiteboard,
     leaveLecturerSeat,
+    leaveBetuahSeat,
     leaveWorkstation,
     locatorOpen,
     pauseLab,
     projectorModalOpen,
     acModalOpen,
+    betuahDjModalOpen,
     lecturerModal,
     setAcModalOpen,
+    setBetuahDjModalOpen,
     setHardwareModalOpen,
     setLecturerModal,
     setLocatorOpen,
@@ -456,6 +475,7 @@ export function App() {
 
       <ProjectorControlModal />
       <AcControlModal />
+      <ClubDjModal />
       <LecturerSeatBar />
       <AttendanceBookModal />
       <LecturerLaptopModal />

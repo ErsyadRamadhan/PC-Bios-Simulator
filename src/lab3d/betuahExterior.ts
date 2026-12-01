@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BETUAH_BOUNDS,
   BETUAH_DEPTH,
@@ -10,6 +11,15 @@ import {
 } from './betuahLayout';
 
 export const BETUAH_BACKDROP_TEXTURE_URL = '/textures/betuah/bandung_backdrop.jpg';
+
+export const BETUAH_EXTERIOR_TREE_MODELS = {
+  common1: '/models/betuah/CommonTree_1.glb',
+  common3: '/models/betuah/CommonTree_3.glb',
+  common5: '/models/betuah/CommonTree_5.glb',
+  palm1: '/models/betuah/PalmTree_1.glb',
+} as const;
+
+export type BetuahExteriorTreeKey = keyof typeof BETUAH_EXTERIOR_TREE_MODELS;
 
 export interface BetuahExteriorOptions {
   loadPhotoBackdrop?: boolean;
@@ -150,17 +160,12 @@ export function buildBetuahExterior(
 
   // 1A. Exposed red Indonesian brick (bata merah) + clean mortar (no vertical black bars)
   const brickC = makeCanvas(256, 256);
-  const brickB = makeCanvas(256, 256);
   let brickMap: THREE.CanvasTexture | null = null;
-  let brickBump: THREE.CanvasTexture | null = null;
-  if (brickC.ctx && brickB.ctx) {
+  if (brickC.ctx) {
     const rng = createSeededRng(31001);
     const ctx = brickC.ctx;
-    const bctx = brickB.ctx;
     ctx.fillStyle = '#a49b8e';
     ctx.fillRect(0, 0, 256, 256);
-    bctx.fillStyle = '#525252';
-    bctx.fillRect(0, 0, 256, 256);
 
     const rowH = 16;
     const brickW = 36;
@@ -174,50 +179,34 @@ export function buildBetuahExterior(
         const b = Math.max(52, Math.min(92, 68 + Math.round(d * 0.45)));
         ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         ctx.fillRect(x + offset + 2, y + 2, brickW - 3, rowH - 3);
-        bctx.fillStyle = '#b4b4b4';
-        bctx.fillRect(x + offset + 2, y + 2, brickW - 3, rowH - 3);
       }
     }
     drawBlotches(ctx, rng, 256, 256, 10, '92, 74, 58', 18, 52, 0.04, 0.1);
     brickMap = trackTex(toTexture(brickC.canvas, 2, 2, true));
-    brickBump = trackTex(toTexture(brickB.canvas, 2, 2, false));
   }
 
   // 1B. Soft weathered warm-grey cement plaster (plesteran semen, zero barcode vertical stripes)
   const cemC = makeCanvas(256, 256);
-  const cemB = makeCanvas(256, 256);
   let cementMap: THREE.CanvasTexture | null = null;
-  let cementBump: THREE.CanvasTexture | null = null;
-  if (cemC.ctx && cemB.ctx) {
+  if (cemC.ctx) {
     const rng = createSeededRng(32009);
     const ctx = cemC.ctx;
-    const bctx = cemB.ctx;
     ctx.fillStyle = '#c8c2b6';
     ctx.fillRect(0, 0, 256, 256);
-    bctx.fillStyle = '#808080';
-    bctx.fillRect(0, 0, 256, 256);
 
     drawBlotches(ctx, rng, 256, 256, 18, '148, 142, 128', 20, 68, 0.04, 0.1);
     drawBlotches(ctx, rng, 256, 256, 14, '104, 98, 86', 16, 54, 0.04, 0.09);
-    drawBlotches(bctx, rng, 256, 256, 28, '158, 158, 158', 12, 36, 0.05, 0.12);
-    drawBlotches(bctx, rng, 256, 256, 28, '88, 88, 88', 12, 36, 0.05, 0.12);
     cementMap = trackTex(toTexture(cemC.canvas, 1, 1, true));
-    cementBump = trackTex(toTexture(cemB.canvas, 1, 1, false));
   }
 
   // 1C. Sunlit Indonesian terracotta clay roof tiles (genteng tanah liat)
   const genC = makeCanvas(256, 256);
-  const genB = makeCanvas(256, 256);
   let gentengMap: THREE.CanvasTexture | null = null;
-  let gentengBump: THREE.CanvasTexture | null = null;
-  if (genC.ctx && genB.ctx) {
+  if (genC.ctx) {
     const rng = createSeededRng(33017);
     const ctx = genC.ctx;
-    const bctx = genB.ctx;
     ctx.fillStyle = '#8b4528';
     ctx.fillRect(0, 0, 256, 256);
-    bctx.fillStyle = '#484848';
-    bctx.fillRect(0, 0, 256, 256);
 
     const tileW = 16;
     const tileH = 22;
@@ -234,38 +223,26 @@ export function buildBetuahExterior(
         ctx.fillRect(x + 1, y + 1, tileW - 2, tileH - 3);
         ctx.fillStyle = 'rgba(255, 232, 208, 0.16)';
         ctx.fillRect(x + 2, y + 1, 4, tileH - 4);
-        bctx.fillStyle = '#bcbcbc';
-        bctx.fillRect(x + 2, y + 2, tileW - 4, tileH - 4);
       }
     }
     drawBlotches(ctx, rng, 256, 256, 10, '92, 56, 38', 18, 56, 0.05, 0.12);
     gentengMap = trackTex(toTexture(genC.canvas, 2, 2, true));
-    gentengBump = trackTex(toTexture(genB.canvas, 2, 2, false));
   }
 
   // 1D. Smooth sunlit grey corrugated asbestos roof (asbes gelombang, no stark zebra stripes)
   const asbC = makeCanvas(256, 256);
-  const asbB = makeCanvas(256, 256);
   let asbesMap: THREE.CanvasTexture | null = null;
-  let asbesBump: THREE.CanvasTexture | null = null;
-  if (asbC.ctx && asbB.ctx) {
+  if (asbC.ctx) {
     const rng = createSeededRng(34029);
     const ctx = asbC.ctx;
-    const bctx = asbB.ctx;
     ctx.fillStyle = '#b2b9c0';
     ctx.fillRect(0, 0, 256, 256);
-    bctx.fillStyle = '#808080';
-    bctx.fillRect(0, 0, 256, 256);
 
     for (let x = 0; x < 256; x += 8) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
       ctx.fillRect(x, 0, 3, 256);
       ctx.fillStyle = 'rgba(60, 68, 76, 0.14)';
       ctx.fillRect(x + 4, 0, 3, 256);
-      bctx.fillStyle = '#a8a8a8';
-      bctx.fillRect(x, 0, 4, 256);
-      bctx.fillStyle = '#5c5c5c';
-      bctx.fillRect(x + 4, 0, 4, 256);
     }
     for (const sy of [84, 170]) {
       ctx.fillStyle = 'rgba(54, 60, 66, 0.22)';
@@ -273,7 +250,6 @@ export function buildBetuahExterior(
     }
     drawBlotches(ctx, rng, 256, 256, 12, '94, 98, 92', 18, 54, 0.05, 0.12);
     asbesMap = trackTex(toTexture(asbC.canvas, 2, 2, true));
-    asbesBump = trackTex(toTexture(asbB.canvas, 2, 2, false));
   }
 
   // 1E. Sunlit weathered reddish-brown corrugated zinc roof (seng berkarat)
@@ -399,131 +375,75 @@ export function buildBetuahExterior(
     );
   }
 
-  // Shared exterior materials
+  // Shared lightweight Lambert exterior materials (fast fragment shader across ~1,100 distant neighborhood meshes)
   const brickMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xffffff,
       map: brickMap ?? undefined,
-      bumpMap: brickBump ?? undefined,
-      bumpScale: 0.03,
-      roughness: 0.92,
-      metalness: 0.02,
     })
   );
   const cementMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xffffff,
       map: cementMap ?? undefined,
-      bumpMap: cementBump ?? undefined,
-      bumpScale: 0.025,
-      roughness: 0.94,
-      metalness: 0.02,
     })
   );
   const kostCreamMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xebe4d4,
       map: kostWallMap ?? undefined,
-      roughness: 0.88,
-      metalness: 0.02,
     })
   );
   const kostYellowMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xe6ca78,
       map: kostWallMap ?? undefined,
-      roughness: 0.86,
-      metalness: 0.02,
     })
   );
   const gentengMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xffffff,
       map: gentengMap ?? undefined,
-      bumpMap: gentengBump ?? undefined,
-      bumpScale: 0.04,
-      roughness: 0.84,
-      metalness: 0.04,
       side: THREE.DoubleSide,
     })
   );
   const asbesMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xffffff,
       map: asbesMap ?? undefined,
-      bumpMap: asbesBump ?? undefined,
-      bumpScale: 0.035,
-      roughness: 0.86,
-      metalness: 0.06,
       side: THREE.DoubleSide,
     })
   );
   const sengKaratMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xffffff,
       map: sengKaratMap ?? undefined,
-      bumpMap: asbesBump ?? undefined,
-      bumpScale: 0.032,
-      roughness: 0.78,
-      metalness: 0.24,
       side: THREE.DoubleSide,
     })
   );
   const alleyGroundMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xffffff,
       map: alleyGroundMap ?? undefined,
-      roughness: 0.95,
-      metalness: 0.02,
     })
   );
-  const darkWindowMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x181c22,
-      roughness: 0.45,
-      metalness: 0.15,
-    })
-  );
-  const darkIronMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x262a30,
-      roughness: 0.72,
-      metalness: 0.48,
-    })
-  );
-  const terracottaRidgeMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x8f4328,
-      roughness: 0.86,
-      metalness: 0.04,
-    })
-  );
-  const looseBrickMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x9c4b2e,
-      roughness: 0.92,
-      metalness: 0.02,
-    })
-  );
-  const tankOrangeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.48, metalness: 0.08 })
-  );
-  const tankBlueMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.46, metalness: 0.08 })
-  );
-  const treeTrunkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x45301f, roughness: 0.96, metalness: 0.01 })
-  );
+  const darkWindowMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x181c22 }));
+  const darkIronMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x262a30 }));
+  const terracottaRidgeMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x8f4328 }));
+  const looseBrickMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x9c4b2e }));
+  const tankOrangeMat = trackMat(new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+  const tankBlueMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }));
+  const treeTrunkMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x45301f }));
   const foliageMats = [
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x336e32, roughness: 0.92, metalness: 0.01 })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x42823d, roughness: 0.91, metalness: 0.01 })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x285928, roughness: 0.93, metalness: 0.01 })),
+    trackMat(new THREE.MeshLambertMaterial({ color: 0x336e32 })),
+    trackMat(new THREE.MeshLambertMaterial({ color: 0x42823d })),
+    trackMat(new THREE.MeshLambertMaterial({ color: 0x285928 })),
   ];
   const laundryMats = [
-    trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.88, side: THREE.DoubleSide })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.88, side: THREE.DoubleSide })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88, side: THREE.DoubleSide })),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.88, side: THREE.DoubleSide })),
+    trackMat(new THREE.MeshLambertMaterial({ color: 0xdc2626, side: THREE.DoubleSide })),
+    trackMat(new THREE.MeshLambertMaterial({ color: 0xeab308, side: THREE.DoubleSide })),
+    trackMat(new THREE.MeshLambertMaterial({ color: 0xe2e8f0, side: THREE.DoubleSide })),
+    trackMat(new THREE.MeshLambertMaterial({ color: 0x2563eb, side: THREE.DoubleSide })),
   ];
 
   const addBox = (
@@ -557,9 +477,8 @@ export function buildBetuahExterior(
   groundSlab.position.set(BETUAH_ORIGIN.x, TERRAIN_Y, -10);
   terrainGroup.add(groundSlab);
 
-  // Asphalt street (Jalan) right outside Betuah L1 entrance sidewalk (z >= 9.1) + curb
-  addBox(terrainGroup, 48, 2.4, 14, BETUAH_ORIGIN.x, -1.34, 16.0, alleyGroundMat);
-  addBox(terrainGroup, 48, 0.16, 0.24, BETUAH_ORIGIN.x, -0.06, 9.12, cementMat);
+  // Curb edge right outside Betuah L1 entrance porch (main 2-lane Jl. Dipati Ukur road built in betuahDipatiUkur.ts)
+  addBox(terrainGroup, 62, 0.16, 0.24, BETUAH_ORIGIN.x, -0.06, 9.12, cementMat);
 
   // Deep weathered-concrete foundation skirts stopping strictly below floor slabs (ZERO z-fighting!)
   const l1SkirtTop = -0.2;
@@ -839,10 +758,13 @@ export function buildBetuahExterior(
     { x: 29.5, z: -12.8, width: 5.0, depth: 4.6, wallTopY: 2.2, rotY: Math.PI / 2, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 102 },
     { x: 29.6, z: -7.9, width: 4.8, depth: 4.4, wallTopY: 1.9, rotY: Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 103 },
     { x: 29.4, z: -2.8, width: 5.0, depth: 4.6, wallTopY: 2.1, rotY: Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 104 },
-    { x: 29.6, z: 2.5, width: 4.8, depth: 4.6, wallTopY: 2.4, rotY: Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 105 },
+    { x: 29.6, z: 2.2, width: 4.8, depth: 4.4, wallTopY: 2.4, rotY: Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 105 },
+    { x: 29.5, z: -22.8, width: 4.6, depth: 4.4, wallTopY: 2.6, rotY: 0, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 119 },
     { x: 24.4, z: -15.8, width: 5.2, depth: 4.8, wallTopY: 2.6, rotY: 0.08, archetype: 'ASBES_SHED', wallVariant: 'cement', hasWaterTank: true, seed: 106 },
     { x: 24.2, z: -10.4, width: 5.0, depth: 4.6, wallTopY: 2.5, rotY: -0.05, archetype: 'BALCONY_LAUNDRY', wallVariant: 'brick', seed: 107 },
     { x: 24.5, z: -5.0, width: 5.2, depth: 4.8, wallTopY: 2.7, rotY: 0.04, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 108 },
+    { x: 24.4, z: -1.4, width: 5.2, depth: 4.4, wallTopY: 2.9, rotY: -0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 120 },
+    { x: 20.4, z: -25.6, width: 5.2, depth: 4.8, wallTopY: 3.1, rotY: 0.03, archetype: 'ASBES_SHED', wallVariant: 'kost', hasWaterTank: true, seed: 121 },
 
     // North flank (z <= -20.2, right outside -> LUAR North balcony!)
     { x: 31.8, z: -23.0, width: 4.8, depth: 4.4, wallTopY: 1.8, rotY: 0.06, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 109 },
@@ -857,12 +779,17 @@ export function buildBetuahExterior(
     { x: 52.4, z: -16.8, width: 4.8, depth: 4.8, wallTopY: 2.4, rotY: -Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 116 },
     { x: 52.6, z: -11.4, width: 4.8, depth: 4.8, wallTopY: 2.6, rotY: -Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 117 },
     { x: 52.4, z: -6.0, width: 4.8, depth: 4.6, wallTopY: 2.4, rotY: -Math.PI / 2, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 118 },
+    { x: 52.4, z: -0.6, width: 4.8, depth: 4.6, wallTopY: 2.7, rotY: -Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 122 },
+    { x: 56.2, z: -4.2, width: 5.0, depth: 4.8, wallTopY: 3.0, rotY: 0, archetype: 'BALCONY_LAUNDRY', wallVariant: 'kost', seed: 123 },
 
     // --- RING 2: MIDGROUND RISING BANDUNG HILLSIDE (d = 12..26m, gently stepped) ---
     { x: 18.6, z: -19.5, width: 5.6, depth: 5.0, wallTopY: 3.4, rotY: 0.12, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 201 },
     { x: 18.4, z: -13.5, width: 5.4, depth: 5.2, wallTopY: 3.6, rotY: -0.06, archetype: 'ASBES_SHED', wallVariant: 'cement', hasAntenna: true, seed: 202 },
     { x: 18.8, z: -7.2, width: 5.6, depth: 5.0, wallTopY: 3.4, rotY: 0.08, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 203 },
-    { x: 19.2, z: -0.8, width: 5.4, depth: 5.2, wallTopY: 3.5, rotY: 0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 204 },
+    { x: 19.2, z: -2.2, width: 5.4, depth: 4.8, wallTopY: 3.5, rotY: 0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 204 },
+    { x: 14.2, z: -2.8, width: 5.6, depth: 5.0, wallTopY: 3.7, rotY: -0.05, archetype: 'BALCONY_LAUNDRY', wallVariant: 'brick', seed: 223 },
+    { x: 16.5, z: 28.4, width: 5.8, depth: 5.6, wallTopY: 4.4, rotY: Math.PI, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 224 },
+    { x: 18.8, z: 34.2, width: 5.6, depth: 5.2, wallTopY: 5.1, rotY: Math.PI, archetype: 'CREAM_BLOCK_KOST', seed: 225 },
     { x: 24.0, z: -22.2, width: 5.4, depth: 5.0, wallTopY: 3.1, rotY: -0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 205 },
     { x: 27.6, z: -28.0, width: 5.4, depth: 4.8, wallTopY: 3.3, rotY: 0.05, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 206 },
     // Iconic tall unpainted cream concrete-block building on North-West (reference photo mid-left!)
@@ -878,6 +805,9 @@ export function buildBetuahExterior(
     { x: 58.4, z: -15.4, width: 5.6, depth: 5.0, wallTopY: 4.0, rotY: -0.05, archetype: 'BALCONY_LAUNDRY', wallVariant: 'brick', seed: 215 },
     { x: 58.2, z: -8.6, width: 5.4, depth: 5.0, wallTopY: 3.8, rotY: 0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 216 },
     { x: 58.0, z: -1.8, width: 5.6, depth: 5.2, wallTopY: 3.7, rotY: -0.04, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'kost', seed: 217 },
+    { x: 58.2, z: -2.4, width: 5.6, depth: 5.2, wallTopY: 3.9, rotY: 0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 226 },
+    { x: 65.4, z: 2.2, width: 5.8, depth: 5.4, wallTopY: 4.6, rotY: -Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 227 },
+    { x: 64.4, z: 28.4, width: 5.6, depth: 5.2, wallTopY: 4.8, rotY: Math.PI, archetype: 'YELLOW_KOST', seed: 228 },
     { x: 51.2, z: -27.8, width: 5.2, depth: 4.6, wallTopY: 3.3, rotY: 0.05, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 218 },
     { x: 21.8, z: -28.6, width: 5.4, depth: 4.8, wallTopY: 3.8, rotY: 0.14, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 219 },
     { x: 16.4, z: -26.2, width: 5.8, depth: 5.2, wallTopY: 4.4, rotY: -0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 220 },
@@ -896,15 +826,34 @@ export function buildBetuahExterior(
     { x: 11.8, z: -22.5, width: 6.4, depth: 5.8, wallTopY: 5.8, rotY: 0.08, archetype: 'CREAM_BLOCK_KOST', seed: 309 },
     { x: 11.6, z: -13.5, width: 6.2, depth: 5.8, wallTopY: 5.6, rotY: -0.06, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 310 },
     { x: 12.0, z: -4.5, width: 6.4, depth: 5.8, wallTopY: 5.4, rotY: 0.05, archetype: 'YELLOW_KOST', seed: 311 },
+    { x: 11.6, z: 1.8, width: 6.4, depth: 5.4, wallTopY: 5.6, rotY: -0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', hasWaterTank: true, seed: 313 },
+    { x: 9.2, z: 25.8, width: 6.4, depth: 5.8, wallTopY: 5.8, rotY: 0.08, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 314 },
+    { x: 11.8, z: 33.2, width: 6.6, depth: 5.8, wallTopY: 5.9, rotY: -0.05, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 315 },
+    { x: 5.2, z: -26.0, width: 6.8, depth: 6.0, wallTopY: 6.8, rotY: 0.06, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 316 },
+    { x: 4.8, z: -17.8, width: 6.8, depth: 6.0, wallTopY: 6.6, rotY: -0.08, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 317 },
+    { x: 5.0, z: -9.4, width: 6.8, depth: 6.0, wallTopY: 6.5, rotY: 0.04, archetype: 'CREAM_BLOCK_KOST', seed: 318 },
+    { x: 5.2, z: -1.0, width: 6.8, depth: 6.0, wallTopY: 6.6, rotY: -0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 319 },
+    { x: 5.4, z: 3.2, width: 6.8, depth: 5.6, wallTopY: 6.8, rotY: 0.06, archetype: 'YELLOW_KOST', seed: 320 },
+    { x: 5.4, z: 24.8, width: 6.8, depth: 6.0, wallTopY: 6.7, rotY: -0.04, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 321 },
     { x: 68.5, z: -9.5, width: 6.4, depth: 5.8, wallTopY: 5.8, rotY: -0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 312 },
+    { x: 68.6, z: -1.2, width: 6.4, depth: 5.8, wallTopY: 5.9, rotY: 0.06, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 322 },
+    { x: 68.8, z: 2.8, width: 6.6, depth: 5.4, wallTopY: 6.0, rotY: -0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 323 },
+    { x: 69.0, z: 26.6, width: 6.6, depth: 5.8, wallTopY: 6.1, rotY: 0.08, archetype: 'CREAM_BLOCK_KOST', seed: 324 },
 
-    // --- FRONT STREET ROW (South across Jalan outside Pintu Masuk L1, z >= 16.0) ---
-    { x: 25.0, z: 18.8, width: 5.4, depth: 5.0, wallTopY: 4.2, rotY: Math.PI, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 401 },
-    { x: 31.2, z: 18.8, width: 5.6, depth: 5.0, wallTopY: 4.5, rotY: Math.PI, archetype: 'YELLOW_KOST', seed: 402 },
-    { x: 37.6, z: 19.0, width: 5.6, depth: 5.0, wallTopY: 4.3, rotY: Math.PI, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 403 },
-    { x: 43.8, z: 18.8, width: 5.4, depth: 5.0, wallTopY: 4.2, rotY: Math.PI, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 404 },
-    { x: 50.0, z: 19.0, width: 5.6, depth: 5.0, wallTopY: 4.6, rotY: Math.PI, archetype: 'BALCONY_LAUNDRY', wallVariant: 'kost', seed: 405 },
-    { x: 56.2, z: 18.8, width: 5.4, depth: 5.0, wallTopY: 4.4, rotY: Math.PI, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 406 },
+    // --- SOUTH SKYLINE BEHIND JL. DIPATI UKUR COLONIAL FRONT (z >= 33.0) ---
+    { x: 25.0, z: 33.4, width: 5.4, depth: 5.0, wallTopY: 5.6, rotY: Math.PI, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 401 },
+    { x: 31.2, z: 33.4, width: 5.6, depth: 5.0, wallTopY: 5.8, rotY: Math.PI, archetype: 'YELLOW_KOST', seed: 402 },
+    { x: 37.6, z: 33.6, width: 5.6, depth: 5.0, wallTopY: 5.6, rotY: Math.PI, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 403 },
+    { x: 43.8, z: 33.4, width: 5.4, depth: 5.0, wallTopY: 5.5, rotY: Math.PI, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 404 },
+    { x: 50.0, z: 33.6, width: 5.6, depth: 5.0, wallTopY: 5.9, rotY: Math.PI, archetype: 'BALCONY_LAUNDRY', wallVariant: 'kost', seed: 405 },
+    { x: 56.2, z: 33.4, width: 5.4, depth: 5.0, wallTopY: 5.7, rotY: Math.PI, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 406 },
+    // Second elevated South hillside tier closing off the horizon behind Jl. Dipati Ukur
+    { x: 18.0, z: 40.4, width: 6.4, depth: 5.6, wallTopY: 7.2, rotY: Math.PI + 0.06, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 407 },
+    { x: 26.2, z: 40.6, width: 6.6, depth: 5.6, wallTopY: 7.4, rotY: Math.PI - 0.04, archetype: 'CREAM_BLOCK_KOST', seed: 408 },
+    { x: 34.4, z: 40.8, width: 6.6, depth: 5.6, wallTopY: 7.3, rotY: Math.PI + 0.05, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 409 },
+    { x: 42.6, z: 40.6, width: 6.6, depth: 5.6, wallTopY: 7.5, rotY: Math.PI - 0.05, archetype: 'YELLOW_KOST', hasWaterTank: true, seed: 410 },
+    { x: 50.8, z: 40.8, width: 6.6, depth: 5.6, wallTopY: 7.4, rotY: Math.PI + 0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 411 },
+    { x: 59.0, z: 40.4, width: 6.4, depth: 5.6, wallTopY: 7.2, rotY: Math.PI - 0.06, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 412 },
   ];
 
   for (const spec of houseSpecs) {
@@ -954,25 +903,41 @@ export function buildBetuahExterior(
   const treesAndCablesGroup = new THREE.Group();
   treesAndCablesGroup.name = 'BetuahKampungTreesAndCables';
 
-  const canopyGeo = trackGeo(new THREE.SphereGeometry(1.0, 14, 10));
-  const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.3, 1.0, 7));
+  const canopyGeo = trackGeo(new THREE.SphereGeometry(1.0, 10, 8));
+  const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.3, 1.0, 6));
+
+  interface TreeModelSlot {
+    key: BetuahExteriorTreeKey;
+    slotGroup: THREE.Group;
+    fallbackGroup: THREE.Group;
+    targetHeight: number;
+    rotY: number;
+  }
+  const treeSlotsByKey = new Map<BetuahExteriorTreeKey, TreeModelSlot[]>();
+  const loadedTreeRoots: THREE.Object3D[] = [];
 
   const addTropicalTree = (
     tx: number,
     tz: number,
     canopyCenterY: number,
     radius: number,
-    seed: number
+    seed: number,
+    modelKey: BetuahExteriorTreeKey
   ): void => {
     const rng = createSeededRng(seed);
-    const tg = new THREE.Group();
+    const slotGroup = new THREE.Group();
+    slotGroup.name = 'BetuahExteriorTree';
+    slotGroup.position.set(tx, FOUNDATION_BOTTOM_Y, tz);
+
+    // Grounded procedural fallback kept visible until CC0 Quaternius GLB finishes loading
+    const fallbackGroup = new THREE.Group();
     const trunkH = canopyCenterY - FOUNDATION_BOTTOM_Y;
     const trunk = new THREE.Mesh(trunkGeo, treeTrunkMat);
     trunk.scale.set(radius * 0.45, trunkH, radius * 0.45);
-    trunk.position.set(tx, FOUNDATION_BOTTOM_Y + trunkH / 2, tz);
-    tg.add(trunk);
+    trunk.position.set(0, trunkH / 2, 0);
+    fallbackGroup.add(trunk);
 
-    const clusterCount = 6;
+    const clusterCount = 5;
     for (let i = 0; i < clusterCount; i++) {
       const ang = (i / clusterCount) * Math.PI * 2 + rng() * 0.6;
       const dist = i === 0 ? 0 : radius * (0.42 + rng() * 0.35);
@@ -980,32 +945,49 @@ export function buildBetuahExterior(
       const blob = new THREE.Mesh(canopyGeo, foliageMats[(i + seed) % foliageMats.length]);
       blob.scale.set(rScale * 1.12, rScale * 0.85, rScale * 1.05);
       blob.position.set(
-        tx + Math.cos(ang) * dist,
-        canopyCenterY + (i === 0 ? 0.55 : (rng() - 0.35) * radius * 0.7),
-        tz + Math.sin(ang) * dist
+        Math.cos(ang) * dist,
+        trunkH + (i === 0 ? 0.55 : (rng() - 0.35) * radius * 0.7),
+        Math.sin(ang) * dist
       );
-      tg.add(blob);
+      fallbackGroup.add(blob);
     }
-    treesAndCablesGroup.add(tg);
+    slotGroup.add(fallbackGroup);
+    treesAndCablesGroup.add(slotGroup);
+
+    const slot: TreeModelSlot = {
+      key: modelKey,
+      slotGroup,
+      fallbackGroup,
+      targetHeight: Math.max(4.5, canopyCenterY + radius * 1.05 - FOUNDATION_BOTTOM_Y),
+      rotY: ((seed * 47) % 628) / 100,
+    };
+    const list = treeSlotsByKey.get(modelKey);
+    if (list) list.push(slot);
+    else treeSlotsByKey.set(modelKey, [slot]);
   };
 
-  // Smooth tropical trees framing the midground & left skyline (clear of close balcony sightline!)
-  const treePlacements: Array<[number, number, number, number, number]> = [
-    [21.8, -37.2, 8.6, 3.2, 501],
-    [26.2, -39.8, 9.2, 3.0, 502],
-    [18.2, -32.2, 7.2, 2.5, 503],
-    [32.5, -39.5, 7.8, 2.4, 504],
-    [40.8, -38.5, 7.5, 2.2, 505],
-    [48.2, -38.2, 7.4, 2.1, 506],
-    [56.2, -35.0, 7.8, 2.3, 507],
-    [49.8, -26.8, 4.6, 1.7, 510],
-    [20.2, -7.8, 5.2, 1.9, 511],
-    [56.0, -18.5, 5.6, 1.9, 512],
-    [21.6, 12.8, 4.8, 1.8, 513],
-    [56.8, 12.6, 5.0, 1.9, 514],
+  // Open-source Quaternius CC0 broadleaf & tropical palm trees framing the Bandung hillside
+  const treePlacements: Array<[number, number, number, number, number, BetuahExteriorTreeKey]> = [
+    [21.8, -37.2, 8.6, 3.2, 501, 'common3'],
+    [26.2, -39.8, 9.2, 3.0, 502, 'common1'],
+    [18.2, -32.2, 7.2, 2.5, 503, 'common5'],
+    [32.5, -39.5, 7.8, 2.4, 504, 'common3'],
+    [40.8, -38.5, 7.5, 2.2, 505, 'palm1'],
+    [48.2, -38.2, 7.4, 2.1, 506, 'common1'],
+    [56.2, -35.0, 7.8, 2.3, 507, 'common5'],
+    [49.8, -26.8, 4.6, 1.7, 510, 'palm1'],
+    [20.2, -7.8, 5.2, 1.9, 511, 'common3'],
+    [15.4, 2.2, 6.2, 2.2, 515, 'common1'],
+    [13.8, 22.4, 6.8, 2.3, 516, 'palm1'],
+    [56.0, -18.5, 5.6, 1.9, 512, 'common5'],
+    [62.0, 2.5, 6.2, 2.2, 517, 'common3'],
+    [22.6, 20.1, 6.4, 2.2, 513, 'common1'],
+    [56.8, 20.1, 6.2, 2.2, 514, 'common3'],
+    [34.6, 20.2, 6.8, 2.4, 518, 'common5'],
+    [45.8, 20.2, 6.6, 2.3, 519, 'common1'],
   ];
-  for (const [tx, tz, cy, r, seed] of treePlacements) {
-    addTropicalTree(tx, tz, cy, r, seed);
+  for (const [tx, tz, cy, r, seed, key] of treePlacements) {
+    addTropicalTree(tx, tz, cy, r, seed, key);
   }
 
   // Grounded Bandung utility poles (tiang listrik PLN) + drooping overhead power cables
@@ -1017,7 +999,7 @@ export function buildBetuahExterior(
     [32.4, 6.0, -2.5],
     [33.8, 6.4, -29.8],
     [46.8, 6.6, -29.6],
-    [34.2, 5.8, 12.5],
+    [34.2, 5.8, 9.05],
   ];
   const poleGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.13, 1.0, 8));
   for (const [px, topY, pz] of poleTops) {
@@ -1134,6 +1116,80 @@ export function buildBetuahExterior(
     } catch {
       // Ignore loader errors in constrained test environments
     }
+
+    // Load open-source CC0 Quaternius tree GLBs once per variant and convert to fast Lambert shading
+    const gltfLoader = new GLTFLoader();
+    for (const [key, slots] of treeSlotsByKey.entries()) {
+      const modelUrl = BETUAH_EXTERIOR_TREE_MODELS[key];
+      try {
+        gltfLoader.load(
+          modelUrl,
+          (gltf) => {
+            if (disposed) {
+              gltf.scene.traverse((obj) => {
+                if (obj instanceof THREE.Mesh) obj.geometry?.dispose();
+              });
+              return;
+            }
+            // Convert heavy PBR tree materials once into fast Lambert preserving original bark/leaf colors
+            const matMap = new Map<THREE.Material, THREE.MeshLambertMaterial>();
+            gltf.scene.traverse((obj) => {
+              if (!(obj instanceof THREE.Mesh)) return;
+              const convertMat = (src: THREE.Material): THREE.MeshLambertMaterial => {
+                const cached = matMap.get(src);
+                if (cached) return cached;
+                const std = src as THREE.MeshStandardMaterial;
+                const lambert = trackMat(
+                  new THREE.MeshLambertMaterial({
+                    color: std.color ? std.color.clone() : new THREE.Color(0x3a7a38),
+                    map: std.map ?? undefined,
+                    side: std.side ?? THREE.FrontSide,
+                  })
+                );
+                if (std.map) textures.push(std.map);
+                matMap.set(src, lambert);
+                return lambert;
+              };
+              if (Array.isArray(obj.material)) {
+                obj.material = obj.material.map(convertMat);
+              } else if (obj.material) {
+                obj.material = convertMat(obj.material);
+              }
+            });
+
+            loadedTreeRoots.push(gltf.scene);
+            const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+            const rawSize = new THREE.Vector3();
+            const rawCenter = new THREE.Vector3();
+            rawBox.getSize(rawSize);
+            rawBox.getCenter(rawCenter);
+            const baseH = Math.max(0.01, rawSize.y);
+
+            for (const slot of slots) {
+              const instance = gltf.scene.clone(true);
+              const scale = slot.targetHeight / baseH;
+              instance.scale.setScalar(scale);
+              instance.position.set(
+                -rawCenter.x * scale,
+                -rawBox.min.y * scale,
+                -rawCenter.z * scale
+              );
+              const wrapper = new THREE.Group();
+              wrapper.rotation.y = slot.rotY;
+              wrapper.add(instance);
+              slot.slotGroup.add(wrapper);
+              slot.fallbackGroup.visible = false;
+            }
+          },
+          undefined,
+          () => {
+            // Keep procedural fallback visible on network/asset failure
+          }
+        );
+      } catch {
+        // Ignore loader errors in constrained test environments
+      }
+    }
   }
 
   return {
@@ -1141,6 +1197,13 @@ export function buildBetuahExterior(
     dispose: () => {
       disposed = true;
       parent.remove(root);
+      for (const treeRoot of loadedTreeRoots) {
+        treeRoot.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.geometry?.dispose();
+          }
+        });
+      }
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();
       for (const tex of textures) tex.dispose();

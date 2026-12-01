@@ -515,12 +515,12 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
   // 4. 14 INDONESIAN MOTORCYCLES (CENTER ENTRANCE x in [38.6, 41.4] CLEAR!)
   // =========================================================================
   const placements: MotorcyclePlacement[] = [
-    // West Sidewalk Row (y = 0.0)
+    // West Sidewalk Row (y = 0.0) - parked nose-in facing Betuah L1 (-Z)
     {
       x: 34.45,
       y: 0,
       z: 7.62,
-      rotY: -0.34,
+      rotY: Math.PI - 0.34,
       steerAngle: 0.3,
       archetype: 'MAXI',
       bodyHex: 0x1e293b,
@@ -531,7 +531,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 35.48,
       y: 0,
       z: 7.7,
-      rotY: -0.4,
+      rotY: Math.PI - 0.4,
       steerAngle: 0.28,
       archetype: 'MATIC',
       bodyHex: 0xdc2626,
@@ -542,7 +542,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 36.5,
       y: 0,
       z: 7.64,
-      rotY: -0.36,
+      rotY: Math.PI - 0.36,
       steerAngle: 0.32,
       archetype: 'MATIC',
       bodyHex: 0xf1f5f9,
@@ -553,19 +553,19 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 37.52,
       y: 0,
       z: 7.72,
-      rotY: -0.42,
+      rotY: Math.PI - 0.42,
       steerAngle: 0.26,
       archetype: 'SPORT_BEBEK',
       bodyHex: 0x1d4ed8,
       plateCode: plateCodes[3],
     },
 
-    // East Sidewalk Row (y = 0.0)
+    // East Sidewalk Row (y = 0.0) - parked nose-in facing Betuah L1 (-Z)
     {
       x: 42.48,
       y: 0,
       z: 7.68,
-      rotY: 0.38,
+      rotY: Math.PI + 0.38,
       steerAngle: 0.28,
       archetype: 'MATIC',
       bodyHex: 0x94a3b8,
@@ -576,7 +576,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 43.48,
       y: 0,
       z: 7.62,
-      rotY: 0.34,
+      rotY: Math.PI + 0.34,
       steerAngle: 0.34,
       archetype: 'MAXI',
       bodyHex: 0x1e3a8a,
@@ -587,7 +587,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 44.48,
       y: 0,
       z: 7.7,
-      rotY: 0.4,
+      rotY: Math.PI + 0.4,
       steerAngle: 0.26,
       archetype: 'MATIC',
       bodyHex: 0xfef3c7,
@@ -598,19 +598,19 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 45.48,
       y: 0,
       z: 7.64,
-      rotY: 0.32,
+      rotY: Math.PI + 0.32,
       steerAngle: 0.3,
       archetype: 'MATIC',
       bodyHex: 0x18181b,
       plateCode: plateCodes[7],
     },
 
-    // Street Asphalt Curb Row (y = -0.14)
+    // Street Asphalt Curb Row (y = -0.14) - parked nose-in toward curb & Betuah L1 (-Z)
     {
       x: 34.65,
       y: -0.14,
       z: 10.38,
-      rotY: -0.68,
+      rotY: Math.PI - 0.68,
       steerAngle: 0.32,
       archetype: 'MATIC',
       bodyHex: 0x991b1b,
@@ -620,7 +620,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 35.95,
       y: -0.14,
       z: 10.42,
-      rotY: -0.72,
+      rotY: Math.PI - 0.72,
       steerAngle: 0.28,
       archetype: 'SPORT_BEBEK',
       bodyHex: 0x27272a,
@@ -631,7 +631,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 37.25,
       y: -0.14,
       z: 10.36,
-      rotY: -0.66,
+      rotY: Math.PI - 0.66,
       steerAngle: 0.3,
       archetype: 'MATIC',
       bodyHex: 0x365314,
@@ -641,7 +641,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 42.65,
       y: -0.14,
       z: 10.38,
-      rotY: 0.68,
+      rotY: Math.PI + 0.68,
       steerAngle: 0.34,
       archetype: 'MAXI',
       bodyHex: 0xe2e8f0,
@@ -652,7 +652,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 43.95,
       y: -0.14,
       z: 10.42,
-      rotY: 0.72,
+      rotY: Math.PI + 0.72,
       steerAngle: 0.28,
       archetype: 'MATIC',
       bodyHex: 0x475569,
@@ -662,7 +662,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       x: 45.25,
       y: -0.14,
       z: 10.36,
-      rotY: 0.64,
+      rotY: Math.PI + 0.64,
       steerAngle: 0.32,
       archetype: 'MATIC',
       bodyHex: 0xb91c1c,
@@ -689,10 +689,20 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
   const canopyMidY = (canopyY0 + canopyY1) / 2;
   const canopySpanW = 10.6;
 
-  // Dark iron rafters, front fascia beam, purlins & 4 slim ground columns leaving center walkway open
+  const pillarRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc43734, roughness: 0.62 }));
+  const pillarYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe09a1d, roughness: 0.62 }));
+  const pillarGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b9b35, roughness: 0.62 }));
+
+  // Dark iron rafters, front fascia beam & 4 slim ground columns (inner columns painted Red-Yellow-Green like Photo 1)
   for (const rx of [34.86, 38.48, 41.52, 45.14]) {
     const colH = canopyY1;
-    addBox(canopyGroup, 0.075, colH, 0.075, rx, colH / 2, canopyZ1 - 0.1, darkMetalMat);
+    if (rx === 41.52 || rx === 38.48) {
+      addBox(canopyGroup, 0.082, colH * 0.44, 0.082, rx, colH * 0.22, canopyZ1 - 0.1, pillarGreenMat);
+      addBox(canopyGroup, 0.082, colH * 0.14, 0.082, rx, colH * 0.51, canopyZ1 - 0.1, pillarYellowMat);
+      addBox(canopyGroup, 0.082, colH * 0.42, 0.082, rx, colH * 0.79, canopyZ1 - 0.1, pillarRedMat);
+    } else {
+      addBox(canopyGroup, 0.075, colH, 0.075, rx, colH / 2, canopyZ1 - 0.1, darkMetalMat);
+    }
     const rafter = addBox(canopyGroup, 0.06, 0.07, canopyDepth, rx, canopyMidY - 0.03, canopyMidZ, darkMetalMat);
     rafter.rotation.x = canopyTilt;
   }

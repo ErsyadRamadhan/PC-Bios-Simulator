@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { soundEngine } from '../audio/soundEngine';
-import { useLabStore, type InteractablePart } from '../store/useLabStore';
+import {
+  useLabStore,
+  type BetuahFanId,
+  type BetuahSeatPose,
+  type InteractablePart,
+} from '../store/useLabStore';
 import {
   WORKSTATION_IDS,
   getWorkstationStateLabel,
@@ -21,8 +26,10 @@ import {
   BETUAH_SPAWN_POSE,
   LAB_RETURN_POSE,
   type WorldLocation,
+  getBetuahClubAudioLevel,
+  isBetuahClubKeyHolder,
+  isInsideLabPortalThreshold,
   isNearBetuahEntrance,
-  isNearLabExitDoor,
   resolveBetuahMovement,
 } from './betuahLayout';
 import { buildBetuahVenue, type BetuahHandle } from './BetuahBuilder';
@@ -41,6 +48,7 @@ import {
   type InteractableUserData,
 } from './WorkstationBuilder';
 import { multiplayerService } from '../multiplayer/multiplayerService';
+import { broadcastCurrentRoomEnvironment } from '../multiplayer/roomEnvSync';
 import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
 import type { SharedWhiteboardState, WhiteboardBroadcastPayload } from '../multiplayer/types';
 
@@ -86,7 +94,11 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   LAB_EXIT_PORTAL: 3,
   BETUAH_EXIT_PORTAL: 3,
   BETUAH_WC_DOOR: 3,
+  BETUAH_CLUB_DOOR: 3,
+  BETUAH_DJ_CONSOLE: 2,
   BETUAH_TV: 3,
+  BETUAH_FAN: 3,
+  BETUAH_CHAIR: 4,
   MONITOR: 5,
   WHITEBOARD: 5,
   TOWER: 6,
@@ -187,7 +199,10 @@ function buildActionHint(
   return `[Klik / E] Gunakan ${pcId} (${statusLabel})`;
 }
 
-function buildRoomInteractableHint(part: InteractablePart): string {
+function buildRoomInteractableHint(
+  part: InteractablePart,
+  hoveredFan?: { id: BetuahFanId; label: string } | null
+): string {
   const lab = useLabStore.getState();
   switch (part) {
     case 'AC_UNIT':
@@ -248,10 +263,33 @@ function buildRoomInteractableHint(part: InteractablePart): string {
       return '[Klik / E / B] Kembali ke Lab UNIKOM';
     case 'BETUAH_WC_DOOR':
       return lab.betuahWcDoorOpen ? '[Klik / E] Tutup Pintu WC' : '[Klik / E] Buka Pintu WC';
+    case 'BETUAH_CLUB_DOOR': {
+      const isKeyHolder = isBetuahClubKeyHolder(useMultiplayerStore.getState().username);
+      if (lab.betuahClubDoorLocked) {
+        return isKeyHolder
+          ? '[Klik / E] Buka Kunci & Pintu (Kunci Ersyad)'
+          : 'Pintu Terkunci (Khusus Pemegang Kunci: Ersyad)';
+      }
+      if (lab.betuahClubDoorOpen) {
+        return isKeyHolder
+          ? '[Klik / E] Tutup & Kunci Pintu (Kunci Ersyad)'
+          : '[Klik / E] Tutup Pintu';
+      }
+      return '[Klik / E] Buka Pintu';
+    }
+    case 'BETUAH_DJ_CONSOLE':
+      return '[Klik / E] Buka DJ Playlist & Musik Club';
     case 'BETUAH_TV':
       return lab.betuahTvPoweredOn
         ? `[Klik / E] Matikan TV | [N] Next Channel (${BETUAH_TV_CHANNELS[lab.betuahTvChannelIndex]?.name ?? 'CH 01'})`
         : '[Klik / E] Nyalakan TV';
+    case 'BETUAH_FAN': {
+      const label = hoveredFan?.label ?? 'Kipas Angin';
+      const isOn = hoveredFan ? (lab.betuahFansOn[hoveredFan.id] ?? true) : true;
+      return isOn ? `[Klik / E] Matikan ${label}` : `[Klik / E] Nyalakan ${label}`;
+    }
+    case 'BETUAH_CHAIR':
+      return '[Klik / E] Duduk di Kursi';
     case 'LECTURER_LAPTOP':
       return '[Klik / E] Buka Laptop Dosen (Kontrol Kelas)';
     case 'ATTENDANCE_BOOK':
@@ -271,23 +309,6 @@ function powerOffAllWorkstationsForBlackout(): void {
       ws.setMonitorPower(false);
     }
   }
-}
-
-function broadcastCurrentRoomEnvironment(): void {
-  const s = useLabStore.getState();
-  multiplayerService.broadcastRoomEnvironment({
-    mainPowerOn: s.mainPowerOn,
-    ceilingLightsOn: s.ceilingLightsOn,
-    acPoweredOn: s.acPoweredOn,
-    acTemperature: s.acTemperature,
-    acSwingOn: s.acSwingOn,
-    glassDoorOpen: s.glassDoorOpen,
-    glassDoorLocked: s.glassDoorLocked,
-    serverRackDoorOpen: s.serverRackDoorOpen,
-    labNetworkOnline: s.labNetworkOnline,
-    cabinetDoorOpen: s.cabinetDoorOpen,
-    cabinetItemsTaken: { ...s.cabinetItemsTaken },
-  });
 }
 
 export class LabSceneEngine {
@@ -312,6 +333,10 @@ export class LabSceneEngine {
   private monitorTextures: MonitorTextureManager | null = null;
   private roomHandle: ReturnType<typeof buildLabRoom> | null = null;
   private betuahHandle: BetuahHandle | null = null;
+  private clubAmbienceActive = false;
+  private lastClubProximity = 0;
+  private portalTeleportCooldownUntilMs = 0;
+  private hoveredBetuahFan: { id: BetuahFanId; label: string } | null = null;
   private workstations: ReturnType<typeof buildAllWorkstations> | null = null;
   private lastLocationChangeSeq = useLabStore.getState().locationChangeSeq;
   private remoteAvatars: RemoteAvatarManager | null = null;
@@ -354,6 +379,7 @@ export class LabSceneEngine {
   private dragLookActive = false;
   private dragLookLastX = 0;
   private dragLookLastY = 0;
+  private hoveredBetuahSeatPose: BetuahSeatPose | null = null;
 
   // Camera transition state
   private transition: {
@@ -363,7 +389,9 @@ export class LabSceneEngine {
       | 'TO_WHITEBOARD'
       | 'FROM_WHITEBOARD'
       | 'TO_LECTURER'
-      | 'FROM_LECTURER';
+      | 'FROM_LECTURER'
+      | 'TO_BETUAH_SEAT'
+      | 'FROM_BETUAH_SEAT';
     pcId: WorkstationId | null;
     startTime: number;
     durationMs: number;
@@ -486,8 +514,12 @@ export class LabSceneEngine {
         premultipliedAlpha: true,
         powerPreference: 'high-performance',
       });
+      const initQuality = useLabStore.getState().graphicsQuality;
+      const dpr = window.devicePixelRatio || 1;
       renderer.setClearColor(0xdbe2ea, 1);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(
+        initQuality === 'LOW' ? 1 : initQuality === 'MEDIUM' ? Math.min(dpr, 1.5) : Math.min(dpr, 2)
+      );
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -668,6 +700,18 @@ export class LabSceneEngine {
       }
 
       this.roomHandle?.applyQuality(labState.graphicsQuality);
+      if (this.webglRenderer) {
+        const dpr = window.devicePixelRatio || 1;
+        const targetPr =
+          labState.graphicsQuality === 'LOW'
+            ? 1
+            : labState.graphicsQuality === 'MEDIUM'
+              ? Math.min(dpr, 1.5)
+              : Math.min(dpr, 2);
+        if (Math.abs(this.webglRenderer.getPixelRatio() - targetPr) > 0.01) {
+          this.webglRenderer.setPixelRatio(targetPr);
+        }
+      }
       if (labState.ceilingLightsOn !== prevCeilingLightsOn) {
         this.applyCeilingLights(labState.ceilingLightsOn);
       }
@@ -698,6 +742,10 @@ export class LabSceneEngine {
           this.beginTransitionToLecturerSeat();
         } else if (!labState.lecturerSeated && prevMode === 'LECTURER_SEAT') {
           this.beginTransitionFromLecturerSeat();
+        } else if (labState.betuahSeatPose && prevMode !== 'BETUAH_SEAT') {
+          this.beginTransitionToBetuahSeat(labState.betuahSeatPose);
+        } else if (!labState.betuahSeatPose && prevMode === 'BETUAH_SEAT') {
+          this.beginTransitionFromBetuahSeat();
         }
       }
 
@@ -1383,6 +1431,86 @@ export class LabSceneEngine {
     };
   }
 
+  private beginTransitionToBetuahSeat(pose: BetuahSeatPose): void {
+    this.keys.clear();
+    this.focusTransition = null;
+    this.isFlatFocusActive = false;
+    this.dragLookActive = false;
+    this.hoveredBetuahSeatPose = null;
+
+    // Preserve valid standing floor pose so standing back up never clips into table colliders
+    this.savedRoomPose.pos.copy(this.playerPos);
+    this.savedRoomPose.yaw = this.yaw;
+    this.savedRoomPose.pitch = this.pitch;
+
+    const toPos = new THREE.Vector3(pose.x, pose.y, pose.z);
+    const targetYaw = pose.yaw;
+    const targetPitch = -0.08;
+    const toQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(targetPitch, targetYaw, 0, 'YXZ')
+    );
+
+    this.yaw = targetYaw;
+    this.pitch = targetPitch;
+    this.playerPos.copy(toPos);
+
+    if (!this.webglRenderer) {
+      this.camera.position.copy(toPos);
+      this.camera.quaternion.copy(toQuat);
+      this.camera.fov = ROAMING_FOV;
+      this.camera.updateProjectionMatrix();
+      useLabStore.getState().finishTransitionToBetuahSeat();
+      return;
+    }
+
+    this.transition = {
+      kind: 'TO_BETUAH_SEAT',
+      pcId: null,
+      startTime: performance.now(),
+      durationMs: 320,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      fromFov: this.camera.fov,
+      toPos,
+      toQuat,
+      toFov: ROAMING_FOV,
+    };
+  }
+
+  private beginTransitionFromBetuahSeat(): void {
+    this.keys.clear();
+    this.dragLookActive = false;
+    this.container.style.cursor = '';
+
+    const toPos = this.savedRoomPose.pos.clone();
+    const toQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ')
+    );
+    this.playerPos.copy(toPos);
+
+    if (!this.webglRenderer) {
+      this.camera.position.copy(toPos);
+      this.camera.quaternion.copy(toQuat);
+      this.camera.fov = ROAMING_FOV;
+      this.camera.updateProjectionMatrix();
+      useLabStore.getState().finishTransitionToRoaming();
+      return;
+    }
+
+    this.transition = {
+      kind: 'FROM_BETUAH_SEAT',
+      pcId: null,
+      startTime: performance.now(),
+      durationMs: 280,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      fromFov: this.camera.fov,
+      toPos,
+      toQuat,
+      toFov: ROAMING_FOV,
+    };
+  }
+
   private beginTransitionToWorkstation(pcId: WorkstationId): void {
     this.keys.clear();
     this.focusTransition = null;
@@ -1608,15 +1736,17 @@ export class LabSceneEngine {
       locatorOpen,
       projectorModalOpen,
       acModalOpen,
+      betuahDjModalOpen,
       lecturerModal,
     } = useLabStore.getState();
     if (
-      interactionMode !== 'ROAMING' ||
+      (interactionMode !== 'ROAMING' && interactionMode !== 'BETUAH_SEAT') ||
       !pointerLocked ||
       hardwareModalOpen ||
       locatorOpen ||
       projectorModalOpen ||
       acModalOpen ||
+      betuahDjModalOpen ||
       lecturerModal !== null
     ) {
       return;
@@ -1629,7 +1759,7 @@ export class LabSceneEngine {
 
   private onContainerContextMenu = (e: MouseEvent) => {
     const mode = useLabStore.getState().interactionMode;
-    if (mode === 'WHITEBOARD' || mode === 'ROAMING') {
+    if (mode === 'WHITEBOARD' || mode === 'ROAMING' || mode === 'BETUAH_SEAT') {
       e.preventDefault();
     }
   };
@@ -1682,13 +1812,14 @@ export class LabSceneEngine {
       return;
     }
 
-    // Roaming mode: lock pointer if unlocked (and start drag-look fallback), or left-click hovered 3D hardware / projector / light switch / room props / whiteboard
+    // Roaming or Betuah Seat mode: lock pointer if unlocked (and start drag-look fallback), or left-click hovered 3D interactables
     if (
-      lab.interactionMode === 'ROAMING' &&
+      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
       !lab.locatorOpen &&
       !lab.hardwareModalOpen &&
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
+      !lab.betuahDjModalOpen &&
       lab.lecturerModal === null
     ) {
       if (!lab.pointerLocked && e.target === this.webglRenderer?.domElement) {
@@ -1702,7 +1833,7 @@ export class LabSceneEngine {
         }
         return;
       }
-      if (lab.pointerLocked && e.button === 0 && lab.hoveredTarget) {
+      if (lab.interactionMode === 'ROAMING' && lab.pointerLocked && e.button === 0 && lab.hoveredTarget) {
         this.triggerHardwarePartAction(lab.hoveredTarget.pcId, lab.hoveredTarget.part);
         return;
       }
@@ -1824,12 +1955,13 @@ export class LabSceneEngine {
 
     if (
       this.dragLookActive &&
-      lab.interactionMode === 'ROAMING' &&
+      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
       !lab.pointerLocked &&
       !lab.locatorOpen &&
       !lab.hardwareModalOpen &&
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
+      !lab.betuahDjModalOpen &&
       lab.lecturerModal === null
     ) {
       const dx = e.clientX - this.dragLookLastX;
@@ -2099,11 +2231,62 @@ export class LabSceneEngine {
       const nextWcOpen = !lab.betuahWcDoorOpen;
       soundEngine.playDoorAction(nextWcOpen);
       lab.setBetuahWcDoorOpen(nextWcOpen);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'BETUAH_CLUB_DOOR') {
+      const isKeyHolder = isBetuahClubKeyHolder(useMultiplayerStore.getState().username);
+      if (lab.betuahClubDoorLocked) {
+        if (!isKeyHolder) {
+          soundEngine.playDoorLocked();
+          return;
+        }
+        soundEngine.playDoorAction(true);
+        lab.setBetuahClubDoorState(false, true);
+        broadcastCurrentRoomEnvironment();
+        return;
+      }
+      if (lab.betuahClubDoorOpen) {
+        soundEngine.playDoorAction(false);
+        lab.setBetuahClubDoorState(isKeyHolder, false);
+        broadcastCurrentRoomEnvironment();
+        return;
+      }
+      soundEngine.playDoorAction(true);
+      lab.setBetuahClubDoorState(false, true);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'BETUAH_DJ_CONSOLE') {
+      soundEngine.playAcBeep();
+      this.exitPointerLock();
+      lab.setBetuahDjModalOpen(true);
       return;
     }
     if (part === 'BETUAH_TV') {
       soundEngine.playAcBeep();
       lab.toggleBetuahTvPower();
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'BETUAH_FAN') {
+      const fan = this.hoveredBetuahFan;
+      if (!fan) return;
+      const nextOn = !(lab.betuahFansOn[fan.id] ?? true);
+      soundEngine.playLightSwitchClick(nextOn);
+      lab.toggleBetuahFan(fan.id);
+      broadcastCurrentRoomEnvironment();
+      lab.setHoveredTarget({
+        pcId: null,
+        part: 'BETUAH_FAN',
+        actionHint: buildRoomInteractableHint('BETUAH_FAN', fan),
+      });
+      return;
+    }
+    if (part === 'BETUAH_CHAIR') {
+      if (!this.hoveredBetuahSeatPose) return;
+      soundEngine.playKeyPress();
+      lab.sitAtBetuahChair(this.hoveredBetuahSeatPose);
       return;
     }
     if (part === 'LECTURER_LAPTOP') {
@@ -2228,6 +2411,7 @@ export class LabSceneEngine {
       lab.hardwareModalOpen ||
       lab.projectorModalOpen ||
       lab.acModalOpen ||
+      lab.betuahDjModalOpen ||
       lab.lecturerModal !== null
     ) {
       return;
@@ -2258,6 +2442,7 @@ export class LabSceneEngine {
       lab.hardwareModalOpen ||
       lab.projectorModalOpen ||
       lab.acModalOpen ||
+      lab.betuahDjModalOpen ||
       lab.lecturerModal !== null
     ) {
       return;
@@ -2304,6 +2489,49 @@ export class LabSceneEngine {
       return;
     }
 
+    if (lab.interactionMode === 'BETUAH_SEAT') {
+      if (inTextInput) return;
+      if (lab.activeLocation === 'BETUAH' && lab.betuahFloor === 2) {
+        if (code === 'KeyN') {
+          e.preventDefault();
+          soundEngine.playAcBeep();
+          lab.nextBetuahTvChannel();
+          broadcastCurrentRoomEnvironment();
+          return;
+        }
+        if (code === 'KeyP') {
+          e.preventDefault();
+          soundEngine.playAcBeep();
+          lab.prevBetuahTvChannel();
+          broadcastCurrentRoomEnvironment();
+          return;
+        }
+        if (code === 'KeyM' && lab.betuahTvPoweredOn) {
+          e.preventDefault();
+          soundEngine.playAcBeep();
+          lab.setBetuahTvMuted(!lab.betuahTvMuted);
+          return;
+        }
+      }
+      if (
+        code === 'KeyE' ||
+        code === 'Space' ||
+        code === 'KeyW' ||
+        code === 'KeyA' ||
+        code === 'KeyS' ||
+        code === 'KeyD' ||
+        code === 'ArrowUp' ||
+        code === 'ArrowDown' ||
+        code === 'ArrowLeft' ||
+        code === 'ArrowRight'
+      ) {
+        e.preventDefault();
+        soundEngine.playKeyPress();
+        lab.leaveBetuahSeat();
+      }
+      return;
+    }
+
     if (lab.interactionMode !== 'ROAMING') {
       return;
     }
@@ -2333,12 +2561,14 @@ export class LabSceneEngine {
         e.preventDefault();
         soundEngine.playAcBeep();
         lab.nextBetuahTvChannel();
+        broadcastCurrentRoomEnvironment();
         return;
       }
       if (code === 'KeyP') {
         e.preventDefault();
         soundEngine.playAcBeep();
         lab.prevBetuahTvChannel();
+        broadcastCurrentRoomEnvironment();
         return;
       }
       if (code === 'KeyM' && lab.betuahTvPoweredOn) {
@@ -2396,15 +2626,34 @@ export class LabSceneEngine {
       this.betuahHandle.group.visible = inBetuah;
     }
     if (inBetuah) {
+      this.clubAmbienceActive = false;
+      this.lastClubProximity = 0;
       this.camera.far = 160;
       this.camera.updateProjectionMatrix();
       this.scene.background = new THREE.Color(0xc8dced);
       this.scene.fog = new THREE.Fog(0xd4e2ee, 36, 118);
       this.webglRenderer?.setClearColor(0xc8dced, 1);
+      if (this.projectorCssObject) {
+        this.projectorCssObject.visible = false;
+      }
       if (this.webglRenderer) {
-        this.webglRenderer.toneMappingExposure = 0.94;
+        this.webglRenderer.shadowMap.autoUpdate = false;
+        this.webglRenderer.toneMappingExposure = 1.04;
       }
     } else {
+      this.clubAmbienceActive = false;
+      this.lastClubProximity = 0;
+      this.betuahHandle?.update(
+        {
+          wcDoorOpen: false,
+          clubDoorOpen: false,
+          clubProximity: 0,
+          inClub: false,
+          inBetuah: false,
+          floor: 1,
+        },
+        0
+      );
       this.camera.far = 40;
       this.camera.updateProjectionMatrix();
       const labState = useLabStore.getState();
@@ -2414,6 +2663,8 @@ export class LabSceneEngine {
       this.scene.fog = new THREE.Fog(labBg, 12, 24);
       this.webglRenderer?.setClearColor(labBg, 1);
       if (this.webglRenderer) {
+        this.webglRenderer.shadowMap.autoUpdate = true;
+        this.webglRenderer.shadowMap.needsUpdate = true;
         this.webglRenderer.toneMappingExposure = 1.05;
       }
     }
@@ -2421,6 +2672,7 @@ export class LabSceneEngine {
 
   private syncPlayerToLocation(location: WorldLocation): void {
     const targetPose = location === 'BETUAH' ? BETUAH_SPAWN_POSE : LAB_RETURN_POSE;
+    this.portalTeleportCooldownUntilMs = performance.now() + 1400;
     this.keys.clear();
     this.focusTransition = null;
     this.isFlatFocusActive = false;
@@ -2440,10 +2692,12 @@ export class LabSceneEngine {
       hardwareModalOpen,
       projectorModalOpen,
       acModalOpen,
+      betuahDjModalOpen,
       lecturerModal,
       glassDoorOpen,
       activeLocation,
       betuahWcDoorOpen,
+      betuahClubDoorOpen,
     } = useLabStore.getState();
     if (
       interactionMode !== 'ROAMING' ||
@@ -2451,6 +2705,7 @@ export class LabSceneEngine {
       hardwareModalOpen ||
       projectorModalOpen ||
       acModalOpen ||
+      betuahDjModalOpen ||
       lecturerModal !== null
     )
       return;
@@ -2484,10 +2739,14 @@ export class LabSceneEngine {
           this.playerPos.z,
           dx,
           dz,
-          betuahWcDoorOpen
+          betuahWcDoorOpen,
+          undefined,
+          betuahClubDoorOpen
         );
         this.playerPos.set(resolved.x, resolved.y, resolved.z);
-        useLabStore.getState().setBetuahFloor(resolved.floor);
+        const labActions = useLabStore.getState();
+        labActions.setBetuahFloor(resolved.floor);
+        labActions.setBetuahInClub(Boolean(resolved.inClub));
       } else {
         const resolved = resolvePlayerMovement(
           this.playerPos.x,
@@ -2499,6 +2758,17 @@ export class LabSceneEngine {
           glassDoorOpen
         );
         this.playerPos.set(resolved.x, PLAYER_EYE_HEIGHT, resolved.z);
+
+        // Auto walk-through dimensional portal in open Lab glass doorway -> instant teleport to Betuah
+        if (
+          performance.now() >= this.portalTeleportCooldownUntilMs &&
+          isInsideLabPortalThreshold(this.playerPos.x, this.playerPos.z, glassDoorOpen)
+        ) {
+          this.portalTeleportCooldownUntilMs = performance.now() + 1400;
+          soundEngine.playPortalWarp();
+          useLabStore.getState().teleportToLocation('BETUAH');
+          return;
+        }
       }
     }
 
@@ -2516,24 +2786,58 @@ export class LabSceneEngine {
           this.betuahHandle.interactables,
           false
         );
-        const firstHit = betuahHits.find(
-          (h) => h.object.userData?.part && h.object.userData?.active !== false
-        );
-        if (firstHit) {
+        const validHits = betuahHits.filter((h) => {
+          const p = h.object.userData?.part as InteractablePart | undefined;
+          if (!p || h.object.userData?.active === false) return false;
+          if (p === 'BETUAH_CHAIR' && h.distance > 3.2) return false;
+          return true;
+        });
+        if (validHits.length > 0) {
+          const nearestDist = validHits[0].distance;
+          validHits.sort((a, b) => {
+            const aNear = a.distance - nearestDist <= 0.2 ? 0 : 1;
+            const bNear = b.distance - nearestDist <= 0.2 ? 0 : 1;
+            if (aNear !== bNear) return aNear - bNear;
+            if (aNear === 0) {
+              const pA = a.object.userData.part as InteractablePart;
+              const pB = b.object.userData.part as InteractablePart;
+              return PART_PRIORITY[pA] - PART_PRIORITY[pB];
+            }
+            return a.distance - b.distance;
+          });
+          const firstHit = validHits[0];
           const part = firstHit.object.userData.part as InteractablePart;
+          this.hoveredBetuahSeatPose =
+            part === 'BETUAH_CHAIR'
+              ? ((firstHit.object.userData.seatPose as BetuahSeatPose | undefined) ?? null)
+              : null;
+          this.hoveredBetuahFan =
+            part === 'BETUAH_FAN' && typeof firstHit.object.userData.fanId === 'string'
+              ? {
+                  id: firstHit.object.userData.fanId as BetuahFanId,
+                  label:
+                    typeof firstHit.object.userData.fanLabel === 'string'
+                      ? firstHit.object.userData.fanLabel
+                      : 'Kipas Angin',
+                }
+              : null;
           storeNow.setHoveredTarget({
             pcId: null,
             part,
-            actionHint: buildRoomInteractableHint(part),
+            actionHint: buildRoomInteractableHint(part, this.hoveredBetuahFan),
           });
           return;
         }
       }
+      this.hoveredBetuahSeatPose = null;
+      this.hoveredBetuahFan = null;
       storeNow.setHoveredTarget(null);
       return;
     }
 
-    storeNow.setNearExitPortal(isNearLabExitDoor(this.playerPos.x, this.playerPos.z));
+    if (storeNow.nearExitPortal) {
+      storeNow.setNearExitPortal(false);
+    }
 
     // Raycast from crosshair for interactables
     if (this.workstations) {
@@ -2686,6 +2990,8 @@ export class LabSceneEngine {
         useLabStore.getState().finishTransitionToWhiteboard();
       } else if (done.kind === 'TO_LECTURER') {
         useLabStore.getState().finishTransitionToLecturerSeat();
+      } else if (done.kind === 'TO_BETUAH_SEAT') {
+        useLabStore.getState().finishTransitionToBetuahSeat();
       } else {
         useLabStore.getState().finishTransitionToRoaming();
       }
@@ -2802,6 +3108,8 @@ export class LabSceneEngine {
         this.updateTransition(nowMs);
       } else if (lab.interactionMode === 'ROAMING') {
         this.updateRoamingMovement(dtSec);
+      } else if (lab.interactionMode === 'BETUAH_SEAT') {
+        this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
       } else if (lab.interactionMode === 'WORKSTATION' && this.focusTransition) {
         this.updateFocusTransition(nowMs);
       } else if (lab.interactionMode === 'WORKSTATION' && lab.focusedWorkstationId && this.cssObject) {
@@ -2814,7 +3122,8 @@ export class LabSceneEngine {
         lab.interactionMode === 'ROAMING' ||
         lab.interactionMode === 'WORKSTATION' ||
         lab.interactionMode === 'WHITEBOARD' ||
-        lab.interactionMode === 'LECTURER_SEAT'
+        lab.interactionMode === 'LECTURER_SEAT' ||
+        lab.interactionMode === 'BETUAH_SEAT'
       ) {
         const isMoving =
           lab.interactionMode === 'ROAMING' &&
@@ -2833,6 +3142,8 @@ export class LabSceneEngine {
             ? lab.isSpectating
               ? 'idle'
               : 'seated'
+            : lab.interactionMode === 'BETUAH_SEAT'
+            ? 'seated'
             : lab.interactionMode === 'WHITEBOARD'
             ? 'whiteboard'
             : isSprinting
@@ -2856,42 +3167,73 @@ export class LabSceneEngine {
         });
       }
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());
-      this.roomHandle?.updateRealtimeClock();
-      this.roomHandle?.updateRoomState(
-        {
-          mainPowerOn: lab.mainPowerOn,
-          ceilingLightsOn: lab.ceilingLightsOn,
-          acPoweredOn: lab.acPoweredOn,
-          acTemperature: lab.acTemperature,
-          acSwingOn: lab.acSwingOn,
-          glassDoorOpen: lab.glassDoorOpen,
-          glassDoorLocked: lab.glassDoorLocked,
-          serverRackDoorOpen: lab.serverRackDoorOpen,
-          labNetworkOnline: lab.labNetworkOnline,
-          cabinetDoorOpen: lab.cabinetDoorOpen,
-          cabinetItemsTaken: lab.cabinetItemsTaken,
-          heldAcRemote: lab.heldAcRemote,
-        },
-        dtSec,
-        nowMs
-      );
-      if (lab.activeLocation === 'BETUAH' || lab.betuahTvPoweredOn) {
+      if (lab.activeLocation === 'LAB') {
+        this.roomHandle?.updateRealtimeClock();
+        this.roomHandle?.updateRoomState(
+          {
+            mainPowerOn: lab.mainPowerOn,
+            ceilingLightsOn: lab.ceilingLightsOn,
+            acPoweredOn: lab.acPoweredOn,
+            acTemperature: lab.acTemperature,
+            acSwingOn: lab.acSwingOn,
+            glassDoorOpen: lab.glassDoorOpen,
+            glassDoorLocked: lab.glassDoorLocked,
+            serverRackDoorOpen: lab.serverRackDoorOpen,
+            labNetworkOnline: lab.labNetworkOnline,
+            cabinetDoorOpen: lab.cabinetDoorOpen,
+            cabinetItemsTaken: lab.cabinetItemsTaken,
+            heldAcRemote: lab.heldAcRemote,
+          },
+          dtSec,
+          nowMs
+        );
+        this.syncWorkstations(nowMs);
+        this.syncProjectorOverlay(nowMs);
+        this.roomHandle?.whiteboard.flushTexture();
+      }
+      if (lab.activeLocation === 'BETUAH' || lab.betuahTvPoweredOn || this.lastClubProximity > 0) {
+        const clubAudioState =
+          lab.activeLocation === 'BETUAH'
+            ? getBetuahClubAudioLevel(this.playerPos.x, this.playerPos.y, this.playerPos.z)
+            : { active: false, proximity: 0 };
+        this.lastClubProximity = clubAudioState.proximity;
+
+        if (lab.activeLocation === 'BETUAH' && lab.betuahInClub !== this.clubAmbienceActive) {
+          this.clubAmbienceActive = lab.betuahInClub;
+          if (lab.betuahInClub) {
+            this.scene.background = new THREE.Color(0x07080d);
+            this.scene.fog = new THREE.Fog(0x07080d, 10, 32);
+            this.webglRenderer?.setClearColor(0x07080d, 1);
+          } else {
+            this.scene.background = new THREE.Color(0xc8dced);
+            this.scene.fog = new THREE.Fog(0xd4e2ee, 36, 118);
+            this.webglRenderer?.setClearColor(0xc8dced, 1);
+          }
+        }
+
         this.betuahHandle?.update(
           {
             wcDoorOpen: lab.betuahWcDoorOpen,
+            clubDoorOpen: lab.betuahClubDoorOpen,
+            clubProximity: clubAudioState.proximity,
+            inClub: lab.betuahInClub,
+            syncedNowMs: multiplayerService.getSyncedNowMs(),
+            clubTrackSrc: lab.betuahClubTrackSrc,
+            clubTrackTitle: lab.betuahClubTrackTitle,
+            clubMusicPlaying: lab.betuahClubMusicPlaying,
+            clubTrackStartedAt: lab.betuahClubTrackStartedAt,
+            fansOn: lab.betuahFansOn,
             tvPoweredOn: lab.betuahTvPoweredOn,
             tvChannelIndex: lab.betuahTvChannelIndex,
             tvMuted: lab.betuahTvMuted,
             audioVolume: lab.audioVolume,
             audioMuted: lab.audioMuted,
             inBetuah: lab.activeLocation === 'BETUAH',
+            floor: lab.betuahFloor,
           },
           dtSec
         );
       }
-      this.syncWorkstations(nowMs);
-      this.syncProjectorOverlay(nowMs);
-      this.roomHandle?.whiteboard.flushTexture();
       this.webglRenderer?.render(this.scene, this.camera);
       if (
         this.projectorCssRenderer &&

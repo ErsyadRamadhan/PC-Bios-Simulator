@@ -75,6 +75,8 @@ export interface BetuahPropTexturePack {
   qrisStandMap: THREE.CanvasTexture | null;
   dishSauceMaps: Array<THREE.CanvasTexture | null>;
   cuttingBoardMap: THREE.CanvasTexture | null;
+  rattanWeaveMap: THREE.CanvasTexture | null;
+  rattanWeaveBump: THREE.CanvasTexture | null;
   dispose: () => void;
 }
 
@@ -616,6 +618,66 @@ export function createBetuahPropTextures(): BetuahPropTexturePack {
     cuttingBoardMap = track(toTexture(canvas, 1, 1, true, true));
   }
 
+  // 8. Molded cocoa-brown plastic rattan basketweave texture + bump map (SINBAK stool style)
+  let rattanWeaveMap: THREE.CanvasTexture | null = null;
+  let rattanWeaveBump: THREE.CanvasTexture | null = null;
+  const ratAlbedo = safeMakeCanvas(256, 256);
+  const ratBump = safeMakeCanvas(256, 256);
+  if (ratAlbedo && ratBump) {
+    const { canvas: cA, ctx } = ratAlbedo;
+    const { canvas: cB, ctx: bctx } = ratBump;
+    const rng = createSeededRng(90421);
+
+    // Recessed weave groove background
+    ctx.fillStyle = '#472a1c';
+    ctx.fillRect(0, 0, 256, 256);
+    bctx.fillStyle = '#242424';
+    bctx.fillRect(0, 0, 256, 256);
+
+    const rowH = 16;
+    const colW = 32;
+    for (let row = 0; row < 16; row++) {
+      const y = row * rowH;
+      const offset = (row % 2) * (colW / 2);
+      for (let x = -colW; x < 256 + colW; x += colW) {
+        const sx = x + offset;
+        const jitter = Math.round((rng() - 0.5) * 10);
+        // Horizontal woven rattan slat with convex rounded lighting
+        const grad = ctx.createLinearGradient(0, y + 1, 0, y + rowH - 1);
+        grad.addColorStop(0, `rgb(${156 + jitter}, ${108 + Math.round(jitter * 0.7)}, ${82 + Math.round(jitter * 0.5)})`);
+        grad.addColorStop(0.45, `rgb(${132 + jitter}, ${88 + Math.round(jitter * 0.7)}, ${66 + Math.round(jitter * 0.5)})`);
+        grad.addColorStop(1, `rgb(${94 + jitter}, ${60 + Math.round(jitter * 0.6)}, ${43 + Math.round(jitter * 0.5)})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(sx + 2, y + 1.5, colW - 6, rowH - 3);
+
+        // Subtle longitudinal fiber highlight along the horizontal slat
+        ctx.fillStyle = 'rgba(218, 174, 144, 0.18)';
+        ctx.fillRect(sx + 3, y + 4, colW - 8, 2);
+
+        // Vertical woven binder strip separating horizontal slats
+        const vGrad = ctx.createLinearGradient(sx + colW - 5, 0, sx + colW + 1, 0);
+        vGrad.addColorStop(0, '#5a3625');
+        vGrad.addColorStop(0.5, '#96664e');
+        vGrad.addColorStop(1, '#4c2c1d');
+        ctx.fillStyle = vGrad;
+        ctx.fillRect(sx + colW - 5, y, 6, rowH);
+
+        // Bump map convex slat profile
+        const bGrad = bctx.createLinearGradient(0, y + 1, 0, y + rowH - 1);
+        bGrad.addColorStop(0, '#a8a8a8');
+        bGrad.addColorStop(0.45, '#e8e8e8');
+        bGrad.addColorStop(1, '#707070');
+        bctx.fillStyle = bGrad;
+        bctx.fillRect(sx + 2, y + 1.5, colW - 6, rowH - 3);
+        bctx.fillStyle = '#cfcfcf';
+        bctx.fillRect(sx + colW - 4, y + 1, 4, rowH - 2);
+      }
+    }
+
+    rattanWeaveMap = track(toTexture(cA, 5.5, 5.5, true, false));
+    rattanWeaveBump = track(toTexture(cB, 5.5, 5.5, false, false));
+  }
+
   return {
     sachetMaps,
     keripikBagMaps,
@@ -631,6 +693,8 @@ export function createBetuahPropTextures(): BetuahPropTexturePack {
     qrisStandMap,
     dishSauceMaps,
     cuttingBoardMap,
+    rattanWeaveMap,
+    rattanWeaveBump,
     dispose: () => {
       for (const tex of disposable) {
         tex.dispose();

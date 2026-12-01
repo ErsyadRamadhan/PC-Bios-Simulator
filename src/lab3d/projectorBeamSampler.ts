@@ -16,14 +16,15 @@ export interface ProjectorBeamSample {
   pulseIntensity: number;
 }
 
-const STANDBY_RGB: [number, number, number] = [0.875, 0.949, 1.0];
+const STANDBY_RGB: [number, number, number] = [0.06, 0.28, 1.0];
+const STANDBY_DOMINANT_RGB: [number, number, number] = [0.1, 0.36, 1.0];
 
 export function getStandbyPalette(): BeamColorFrame {
   return {
     left: [...STANDBY_RGB],
     center: [...STANDBY_RGB],
     right: [...STANDBY_RGB],
-    dominant: [0.92, 0.96, 1.0],
+    dominant: [...STANDBY_DOMINANT_RGB],
     brightness: 1.0,
   };
 }
@@ -206,7 +207,7 @@ export class ProjectorBeamSampler {
   private readonly leftColor = new THREE.Color(...STANDBY_RGB);
   private readonly centerColor = new THREE.Color(...STANDBY_RGB);
   private readonly rightColor = new THREE.Color(...STANDBY_RGB);
-  private readonly dominantColor = new THREE.Color(0.92, 0.96, 1.0);
+  private readonly dominantColor = new THREE.Color(...STANDBY_DOMINANT_RGB);
 
   private readonly targetLeft = new THREE.Color();
   private readonly targetCenter = new THREE.Color();
@@ -283,7 +284,7 @@ export class ProjectorBeamSampler {
       this.targetLeft.setRGB(...STANDBY_RGB);
       this.targetCenter.setRGB(...STANDBY_RGB);
       this.targetRight.setRGB(...STANDBY_RGB);
-      this.targetDom.setRGB(0.92, 0.96, 1.0);
+      this.targetDom.setRGB(...STANDBY_DOMINANT_RGB);
 
       this.leftColor.lerp(this.targetLeft, 0.14);
       this.centerColor.lerp(this.targetCenter, 0.14);

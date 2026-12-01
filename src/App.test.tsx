@@ -516,12 +516,18 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
       });
     });
 
+    // When projector is powered ON and idle (no video), shows authentic InFocus blue No Signal screen
+    expect(screen.getByTestId('projector-idle-screen')).toBeInTheDocument();
+    expect(screen.getByTestId('projector-idle-screen')).toHaveTextContent('No Signal');
+
     await user.keyboard('e');
     expect(screen.getByTestId('projector-control-modal')).toBeInTheDocument();
 
     const ytInput = screen.getByTestId('projector-youtube-input');
     await user.type(ytInput, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     await user.click(screen.getByTestId('projector-apply-btn'));
+
+    expect(screen.queryByTestId('projector-idle-screen')).not.toBeInTheDocument();
 
     expect(useLabStore.getState().projectorVideoId).toBe('dQw4w9WgXcQ');
     expect(useLabStore.getState().projectorPoweredOn).toBe(true);
@@ -556,6 +562,7 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     await user.click(screen.getByTestId('projector-power-btn'));
     expect(useLabStore.getState().projectorPoweredOn).toBe(false);
     expect(screen.queryByTestId('projector-youtube-iframe')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('projector-idle-screen')).not.toBeInTheDocument();
   });
 
   it('supports read-only Spectate mode (Watch) on occupied workstations with live BIOS mirror and ESC exit', async () => {

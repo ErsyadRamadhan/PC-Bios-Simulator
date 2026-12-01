@@ -211,9 +211,14 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
     const sampler = new ProjectorBeamSampler();
     const standby = getStandbyPalette();
+    // Powered-on idle InFocus projector must project vivid blue, not white
+    expect(standby.center[2]).toBeGreaterThan(0.9);
+    expect(standby.center[0]).toBeLessThan(0.2);
+    expect(standby.center[2]).toBeGreaterThan(standby.center[1] * 2);
     sampler.setVideoId(null);
     const idleSample = sampler.sampleAt(1000, false);
     expect(idleSample.centerColor.b).toBeCloseTo(standby.center[2], 1);
+    expect(idleSample.centerColor.r).toBeLessThan(0.2);
 
     sampler.setVideoId('dQw4w9WgXcQ');
     let activeSample = sampler.sampleAt(2000, true);

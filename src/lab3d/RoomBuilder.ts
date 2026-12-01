@@ -1931,8 +1931,8 @@ export function buildLabRoom(
 
   const projLensGlassMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xe0f2fe,
-      emissive: 0xcceeff,
+      color: 0x2563eb,
+      emissive: 0x1d4ed8,
       emissiveIntensity: 2.2,
       roughness: 0.1,
     })
@@ -2008,7 +2008,7 @@ export function buildLabRoom(
   projTarget.position.copy(wbCenter);
   group.add(projTarget);
 
-  const projSpot = new THREE.SpotLight(0xf4f9ff, 3.4, 7.5, 0.44, 0.45, 1.3);
+  const projSpot = new THREE.SpotLight(0x1e56f0, 3.6, 7.5, 0.44, 0.45, 1.3);
   projSpot.position.copy(lensWorldPos);
   projSpot.target = projTarget;
   projectorGroup.add(projSpot);
@@ -2019,10 +2019,10 @@ export function buildLabRoom(
   beamGeo.rotateY(Math.PI / 4);
 
   const beamUniforms = {
-    uColorLeft: { value: new THREE.Color(0xdff2ff) },
-    uColorCenter: { value: new THREE.Color(0xdff2ff) },
-    uColorRight: { value: new THREE.Color(0xdff2ff) },
-    uOpacity: { value: 0.065 },
+    uColorLeft: { value: new THREE.Color(0x0f47ff) },
+    uColorCenter: { value: new THREE.Color(0x0f47ff) },
+    uColorRight: { value: new THREE.Color(0x0f47ff) },
+    uOpacity: { value: 0.105 },
     uTime: { value: 0 },
     uHasVideo: { value: 0 },
     uBeamLength: { value: beamLen },
@@ -2120,20 +2120,20 @@ export function buildLabRoom(
   const updateProjectorBeam = (state: ProjectorBeamState) => {
     setProjectorPowered(state.poweredOn);
     if (!state.poweredOn) {
-      projSpot.color.setHex(0xf4f9ff);
-      projLensGlassMat.color.setHex(0xe0f2fe);
-      projLensGlassMat.emissive.setHex(0xcceeff);
+      projSpot.color.setHex(0x1e56f0);
+      projLensGlassMat.color.setHex(0x1e293b);
+      projLensGlassMat.emissive.setHex(0x0f172a);
       beamUniforms.uOpacity.value = 0;
       return;
     }
 
     projSpot.color.copy(state.dominantColor);
     projSpot.intensity =
-      (state.hasVideo ? 4.2 : 3.2) * state.brightness * state.pulseIntensity;
+      (state.hasVideo ? 4.2 : 3.6) * state.brightness * state.pulseIntensity;
 
     projLensGlassMat.color.copy(state.dominantColor);
     projLensGlassMat.emissive.copy(state.dominantColor);
-    projLensGlassMat.emissiveIntensity = state.hasVideo ? 2.6 * state.pulseIntensity : 2.0;
+    projLensGlassMat.emissiveIntensity = state.hasVideo ? 2.6 * state.pulseIntensity : 2.2;
 
     beamUniforms.uColorLeft.value.copy(state.leftColor);
     beamUniforms.uColorCenter.value.copy(state.centerColor);
@@ -2142,7 +2142,7 @@ export function buildLabRoom(
     beamUniforms.uTime.value = state.timeSec;
     beamUniforms.uOpacity.value = state.hasVideo
       ? Math.min(0.22, 0.14 * state.brightness * state.pulseIntensity)
-      : 0.065 * state.brightness;
+      : 0.105 * state.brightness;
   };
 
   // Subtle floor workstation row markers along all 3 walkways (-2.50, 0.00, +2.50)

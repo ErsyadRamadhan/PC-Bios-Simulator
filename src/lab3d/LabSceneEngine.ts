@@ -1838,11 +1838,9 @@ export class LabSceneEngine {
     const showProjector =
       lab.activeLocation === 'LAB' &&
       effectivePoweredOn &&
-      hasVideo &&
+      !(lab.interactionMode === 'WHITEBOARD' && !hasVideo) &&
       !this.isFlatFocusActive &&
       this.focusTransition === null &&
-      lab.interactionMode !== 'START' &&
-      lab.interactionMode !== 'PAUSED' &&
       !this.cssObject?.visible &&
       inFrontAndFacing;
 

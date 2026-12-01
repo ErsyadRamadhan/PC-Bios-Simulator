@@ -59,8 +59,40 @@ export function ProjectorScreenSurface() {
     };
   }, [projectorMuted, projectorPoweredOn, projectorVideoId, sendPlayerCommand]);
 
-  if (!mainPowerOn || !projectorPoweredOn || !projectorVideoId) {
+  if (!mainPowerOn || !projectorPoweredOn) {
     return null;
+  }
+
+  // Classic classroom InFocus blue "No Signal" standby screen when powered on & idle
+  if (!projectorVideoId) {
+    return (
+      <div
+        className="w-full h-full relative overflow-hidden pointer-events-none select-none text-white flex flex-col items-center justify-center p-8 text-center"
+        style={{
+          background: 'radial-gradient(circle at 50% 48%, #0B4BE0 0%, #0033B8 58%, #00238A 100%)',
+        }}
+        data-testid="projector-idle-screen"
+      >
+        <div className="absolute top-3 left-3.5 px-2.5 py-1 rounded-[2px] bg-[#001866]/70 border border-[#60A5FA]/40 font-mono text-[11px] font-semibold tracking-wider text-[#DBEAFE]">
+          InFocus · LAB-UNIKOM
+        </div>
+        <div className="absolute top-3 right-3.5 px-2.5 py-1 rounded-[2px] bg-[#001866]/70 border border-[#60A5FA]/40 font-mono text-[11px] font-semibold tracking-wider text-[#93C5FD]">
+          HDMI 1 · NO SIGNAL
+        </div>
+
+        <div className="rounded-[4px] border-2 border-[#93C5FD]/60 bg-[#001E7A]/65 px-8 py-6 shadow-[0_12px_32px_rgba(0,12,56,0.45)] max-w-md space-y-2">
+          <div className="font-mono text-xs uppercase tracking-[0.24em] text-[#93C5FD]">
+            HDMI 1 : STANDBY
+          </div>
+          <div className="text-3xl font-bold tracking-wide text-white">
+            No Signal
+          </div>
+          <p className="text-sm text-[#DBEAFE] leading-relaxed">
+            Menunggu sumber input. Tekan [E] pada proyektor untuk memutar video YouTube.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   if (!labNetworkOnline) {

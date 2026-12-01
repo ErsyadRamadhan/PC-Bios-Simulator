@@ -262,8 +262,12 @@ export function LabHud({
   const betuahTvMediaTitle = useLabStore((s) => s.betuahTvMediaTitle);
   const betuahTvModalOpen = useLabStore((s) => s.betuahTvModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
+  const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
   const heldBetuahFood = useLabStore((s) => s.heldBetuahFood);
   const betuahFoodBitesLeft = useLabStore((s) => s.betuahFoodBitesLeft);
+  const placedBetuahFoods = useLabStore((s) => s.placedBetuahFoods);
+  const betuahSeatPose = useLabStore((s) => s.betuahSeatPose);
+  const betuahFoodToast = useLabStore((s) => s.betuahFoodToast);
 
   const mouseSensitivity = useLabStore((s) => s.mouseSensitivity);
   const moveSpeed = useLabStore((s) => s.moveSpeed);
@@ -300,7 +304,9 @@ export function LabHud({
   const setBetuahTvModalOpen = useLabStore((s) => s.setBetuahTvModalOpen);
   const leaveBetuahSeat = useLabStore((s) => s.leaveBetuahSeat);
   const consumeBetuahFoodBite = useLabStore((s) => s.consumeBetuahFoodBite);
+  const eatPlacedBetuahFood = useLabStore((s) => s.eatPlacedBetuahFood);
   const clearHeldBetuahFood = useLabStore((s) => s.clearHeldBetuahFood);
+  const clearBetuahFoodToast = useLabStore((s) => s.clearBetuahFoodToast);
   const updateSettings = useLabStore((s) => s.updateSettings);
 
   const [nameDraft, setNameDraft] = useState(mpUsername);
@@ -316,6 +322,21 @@ export function LabHud({
       setNameDraft(mpUsername);
     }
   }, [mpUsername, nameDraft]);
+
+  useEffect(() => {
+    if (!betuahFoodToast) return;
+    const id = window.setTimeout(() => {
+      clearBetuahFoodToast();
+    }, 2800);
+    return () => window.clearTimeout(id);
+  }, [betuahFoodToast, clearBetuahFoodToast]);
+
+  const seatedNearbyPlacedFood =
+    interactionMode === 'BETUAH_SEAT' && betuahSeatPose && !heldBetuahFood
+      ? placedBetuahFoods.find(
+          (p) => Math.hypot(p.x - betuahSeatPose.x, p.z - betuahSeatPose.z) <= 2.2
+        ) ?? null
+      : null;
 
   const handleEnterFromStart = (e?: FormEvent) => {
     e?.preventDefault();
@@ -409,12 +430,24 @@ export function LabHud({
         </div>
       )}
 
+      {/* Brief Warmindo Betuah Eat / Fridge Toast */}
+      {betuahFoodToast && interactionMode !== 'START' && interactionMode !== 'PAUSED' && (
+        <div
+          data-testid="betuah-food-toast"
+          className="fixed left-1/2 -translate-x-1/2 z-30 max-w-md w-[calc(100vw-2rem)] rounded-[3px] bg-[#0B1D3A]/92 border border-[#F59E0B] text-white px-3.5 py-2 shadow-[var(--shadow-lg)] text-center text-[12px] font-semibold app-ui pointer-events-none modal-panel-enter"
+          style={{ top: 'max(4rem, calc(env(safe-area-inset-top) + 3.5rem))' }}
+        >
+          {betuahFoodToast.text}
+        </div>
+      )}
+
       {/* 1. First-Person Roaming & Betuah Seat Telemetry HUD */}
       {(interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
         !locatorOpen &&
         !projectorModalOpen &&
         !acModalOpen &&
         !betuahCashierModalOpen &&
+        !betuahFridgeModalOpen &&
         !betuahTvModalOpen &&
         lecturerModal === null && (
         <div
@@ -933,6 +966,27 @@ export function LabHud({
                     <Kbd>N</Kbd> Next Channel
                   </span>
                 )}
+                {seatedNearbyPlacedFood && (() => {
+                  const spec = getBetuahMenuItem(seatedNearbyPlacedFood.item);
+                  if (!spec) return null;
+                  return (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      data-testid="eat-placed-food-seat-btn"
+                      onClick={() => {
+                        soundEngine.playEatSip(spec.isDrink);
+                        eatPlacedBetuahFood(seatedNearbyPlacedFood.id);
+                      }}
+                      className="min-h-[38px] sm:min-h-0 border-[#991B1B] text-[#991B1B]"
+                    >
+                      <span>
+                        {spec.isDrink ? 'Minum' : 'Makan'} {spec.shortLabel} ({seatedNearbyPlacedFood.bitesLeft}/{spec.bites})
+                      </span>
+                      <Kbd className="hidden sm:inline-flex">F</Kbd>
+                    </Button>
+                  );
+                })()}
                 <Button
                   variant="primary"
                   size="sm"
@@ -986,7 +1040,7 @@ export function LabHud({
                 {!heldUsbPcId && !heldCabinetItem && !heldAcRemote && heldBetuahFood && (
                   <>
                     <span className="inline-flex items-center gap-1.5 text-[#991B1B] font-semibold">
-                      <Kbd>F</Kbd> {heldBetuahFood === 'ES_TEH' ? 'Minum' : 'Makan'}
+                      <Kbd>F</Kbd> {getBetuahMenuItem(heldBetuahFood)?.isDrink ? 'Minum' : 'Makan'}
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-[#991B1B] font-semibold">
                       <Kbd>Q</Kbd> Lempar
@@ -1581,16 +1635,16 @@ export function LabHud({
         !projectorModalOpen &&
         !acModalOpen &&
         !betuahCashierModalOpen &&
+        !betuahFridgeModalOpen &&
         !betuahTvModalOpen &&
         lecturerModal === null && (() => {
           const foodSpec = getBetuahMenuItem(heldBetuahFood);
           if (!foodSpec) return null;
-          const FoodIcon =
-            heldBetuahFood === 'ES_TEH'
-              ? CupSoda
-              : heldBetuahFood === 'INDOMIE_REBUS'
-                ? Soup
-                : Utensils;
+          const FoodIcon = foodSpec.isDrink
+            ? CupSoda
+            : heldBetuahFood === 'INDOMIE_REBUS'
+              ? Soup
+              : Utensils;
           return (
             <div
               className="fixed z-20 right-2.5 sm:right-4 w-[min(300px,calc(100vw-1.25rem))] rounded-[3px] bg-white/95 border-2 border-[#991B1B] shadow-[var(--shadow-lg)] overflow-hidden app-ui modal-panel-enter"

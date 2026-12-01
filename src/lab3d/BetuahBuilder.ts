@@ -1893,6 +1893,16 @@ export function buildBetuahVenue(
 
   group.add(fridgeGroup);
 
+  // Interactive hitbox over L1 glass beverage fridge (kept separate from fridgeGroup to preserve fridge Box3 bounds)
+  const fridgeHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(fw + 0.14, fh, fd + 0.14)),
+    sharedHitboxMat
+  );
+  fridgeHitbox.name = 'BetuahFridgeHitbox';
+  fridgeHitbox.position.set(BETUAH_L1_KULKAS.x, fh / 2, BETUAH_L1_KULKAS.z);
+  registerInteractable(interactables, fridgeHitbox, 'BETUAH_FRIDGE');
+  group.add(fridgeHitbox);
+
   // =========================================================================
   // 4. TANGGA KEATAS / KEBAWAH (L-SHAPED OPEN-STRINGER STAIRCASE)
   // =========================================================================

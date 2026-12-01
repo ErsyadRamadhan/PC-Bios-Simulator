@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
 import { AcControlModal } from './components/lab/AcControlModal';
 import { BetuahCashierModal } from './components/lab/BetuahCashierModal';
+import { BetuahFridgeModal } from './components/lab/BetuahFridgeModal';
 import { BetuahTvControlModal } from './components/lab/BetuahTvControlModal';
 import { BetuahTvScreenSurface } from './components/lab/BetuahTvScreenSurface';
 import { ClubDjModal } from './components/lab/ClubDjModal';
@@ -66,6 +67,7 @@ export function App() {
   const acModalOpen = useLabStore((s) => s.acModalOpen);
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
+  const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
   const betuahTvModalOpen = useLabStore((s) => s.betuahTvModalOpen);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
@@ -90,6 +92,7 @@ export function App() {
   const setAcModalOpen = useLabStore((s) => s.setAcModalOpen);
   const setBetuahDjModalOpen = useLabStore((s) => s.setBetuahDjModalOpen);
   const setBetuahCashierModalOpen = useLabStore((s) => s.setBetuahCashierModalOpen);
+  const setBetuahFridgeModalOpen = useLabStore((s) => s.setBetuahFridgeModalOpen);
   const setBetuahTvModalOpen = useLabStore((s) => s.setBetuahTvModalOpen);
   const setLecturerModal = useLabStore((s) => s.setLecturerModal);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
@@ -374,6 +377,7 @@ export function App() {
         !acModalOpen &&
         !betuahDjModalOpen &&
         !betuahCashierModalOpen &&
+        !betuahFridgeModalOpen &&
         !betuahTvModalOpen &&
         lecturerModal === null &&
         (interactionMode === 'ROAMING' ||
@@ -435,6 +439,12 @@ export function App() {
       if (betuahCashierModalOpen) {
         e.preventDefault();
         setBetuahCashierModalOpen(false);
+        return;
+      }
+
+      if (betuahFridgeModalOpen) {
+        e.preventDefault();
+        setBetuahFridgeModalOpen(false);
         return;
       }
 
@@ -527,11 +537,13 @@ export function App() {
     acModalOpen,
     betuahDjModalOpen,
     betuahCashierModalOpen,
+    betuahFridgeModalOpen,
     betuahTvModalOpen,
     lecturerModal,
     setAcModalOpen,
     setBetuahDjModalOpen,
     setBetuahCashierModalOpen,
+    setBetuahFridgeModalOpen,
     setBetuahTvModalOpen,
     setChatOpen,
     setHardwareModalOpen,
@@ -590,6 +602,7 @@ export function App() {
       <AcControlModal />
       <ClubDjModal />
       <BetuahCashierModal />
+      <BetuahFridgeModal />
       <BetuahTvControlModal />
       <LecturerSeatBar />
       <AttendanceBookModal />

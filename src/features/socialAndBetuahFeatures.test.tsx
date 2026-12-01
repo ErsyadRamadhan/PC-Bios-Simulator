@@ -364,4 +364,68 @@ describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Ca
     expect(screen.queryByTestId('betuah-tv-youtube-iframe')).not.toBeInTheDocument();
     expect(screen.getByTestId('projector-youtube-iframe')).toBeInTheDocument();
   });
+
+  it('takes cold drinks from Betuah L1 glass fridge, orders Nasi Goreng, and eats placed food directly off a Betuah table while seated', async () => {
+    const user = userEvent.setup();
+
+    // 1. Verify BetuahFridgeHitbox + 3D meshes for fridge drinks & Nasi Goreng
+    const scene = new THREE.Scene();
+    const betuah = buildBetuahVenue(scene);
+    const fridgeHit = betuah.interactables.find(
+      (obj) => obj.name === 'BetuahFridgeHitbox' && obj.userData?.part === 'BETUAH_FRIDGE'
+    );
+    expect(fridgeHit).toBeDefined();
+    betuah.dispose();
+
+    for (const id of ['NASI_GORENG', 'TEH_PUCUK', 'AIR_MINERAL', 'FLORIDINA', 'KOPI_BOTOL'] as const) {
+      const m = createBetuahFoodMesh(id);
+      expect(m.children.length).toBeGreaterThanOrEqual(5);
+    }
+
+    // 2. Open Kulkas Minuman Dingin modal and grab Teh Pucuk Harum Dingin
+    useLabStore.getState().startRoaming();
+    useLabStore.getState().teleportToLocation('BETUAH');
+    useLabStore.getState().setBetuahFridgeModalOpen(true);
+
+    render(<App />);
+    expect(screen.getByTestId('betuah-fridge-modal')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('fridge-take-TEH_PUCUK-btn'));
+    expect(screen.queryByTestId('betuah-fridge-modal')).not.toBeInTheDocument();
+    expect(useLabStore.getState().heldBetuahFood).toBe('TEH_PUCUK');
+    expect(screen.getByTestId('held-betuah-food-hud')).toHaveTextContent('Teh Pucuk Harum Dingin');
+    expect(screen.getByTestId('betuah-food-toast')).toHaveTextContent(/Teh Pucuk/i);
+
+    // Sip until finished -> toast confirms finished & hand cleared
+    for (let i = 0; i < 4; i++) {
+      await user.click(screen.getByTestId('betuah-food-eat-btn'));
+    }
+    expect(useLabStore.getState().heldBetuahFood).toBeNull();
+    expect(screen.getByTestId('betuah-food-toast')).toHaveTextContent(/habis/i);
+
+    // 3. Order Nasi Goreng Betuah at cashier, place on table, sit right beside it, and eat right off the table!
+    act(() => {
+      useLabStore.getState().setBetuahCashierModalOpen(true);
+    });
+    await user.click(screen.getByTestId('order-NASI_GORENG-btn'));
+    expect(useLabStore.getState().heldBetuahFood).toBe('NASI_GORENG');
+
+    act(() => {
+      useLabStore.getState().placeHeldBetuahFood({ x: 42.0, y: 0.77, z: 2.0, yaw: 0 });
+      useLabStore.getState().sitAtBetuahChair({ x: 42.0, y: 1.18, z: 2.6, yaw: 0, floor: 1 });
+      useLabStore.getState().finishTransitionToBetuahSeat();
+    });
+
+    expect(useLabStore.getState().heldBetuahFood).toBeNull();
+    expect(useLabStore.getState().placedBetuahFoods.length).toBe(1);
+    const eatSeatBtn = screen.getByTestId('eat-placed-food-seat-btn');
+    expect(eatSeatBtn).toHaveTextContent('Makan Nasi Goreng (4/4)');
+
+    for (let i = 0; i < 4; i++) {
+      await user.click(screen.getByTestId('eat-placed-food-seat-btn'));
+    }
+    expect(useLabStore.getState().placedBetuahFoods.length).toBe(0);
+    expect(screen.queryByTestId('eat-placed-food-seat-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('betuah-food-toast')).toHaveTextContent(/habis/i);
+  });
 });

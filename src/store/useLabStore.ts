@@ -19,7 +19,15 @@ export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
 
 export type CabinetItemId = 'SPARE_USB' | 'SCREWDRIVER' | 'MARKER' | 'LAN_CABLE';
 
-export type BetuahFoodItemId = 'INDOMIE_GORENG' | 'INDOMIE_REBUS' | 'ES_TEH';
+export type BetuahFoodItemId =
+  | 'INDOMIE_GORENG'
+  | 'INDOMIE_REBUS'
+  | 'NASI_GORENG'
+  | 'ES_TEH'
+  | 'TEH_PUCUK'
+  | 'AIR_MINERAL'
+  | 'FLORIDINA'
+  | 'KOPI_BOTOL';
 
 export interface BetuahMenuItemSpec {
   id: BetuahFoodItemId;
@@ -27,6 +35,7 @@ export interface BetuahMenuItemSpec {
   shortLabel: string;
   priceRp: number;
   isDrink: boolean;
+  source: 'CASHIER' | 'FRIDGE';
   bites: number;
   description: string;
 }
@@ -38,6 +47,7 @@ export const BETUAH_MENU_ITEMS: readonly BetuahMenuItemSpec[] = [
     shortLabel: 'Indomie Goreng',
     priceRp: 10000,
     isDrink: false,
+    source: 'CASHIER',
     bites: 4,
     description: 'Mie goreng hangat dengan telur mata sapi, bawang goreng, dan irisan cabai.',
   },
@@ -47,8 +57,19 @@ export const BETUAH_MENU_ITEMS: readonly BetuahMenuItemSpec[] = [
     shortLabel: 'Indomie Rebus',
     priceRp: 11000,
     isDrink: false,
+    source: 'CASHIER',
     bites: 4,
     description: 'Mie kuah kari panas lengkap dengan telur, potongan sawi hijau, dan cabai.',
+  },
+  {
+    id: 'NASI_GORENG',
+    name: 'Nasi Goreng Betuah',
+    shortLabel: 'Nasi Goreng',
+    priceRp: 14000,
+    isDrink: false,
+    source: 'CASHIER',
+    bites: 4,
+    description: 'Nasi goreng spesial hangat dengan telur mata sapi, acar timun, tomat, dan kerupuk.',
   },
   {
     id: 'ES_TEH',
@@ -56,10 +77,59 @@ export const BETUAH_MENU_ITEMS: readonly BetuahMenuItemSpec[] = [
     shortLabel: 'Es Teh Manis',
     priceRp: 4000,
     isDrink: true,
+    source: 'CASHIER',
     bites: 4,
     description: 'Es teh manis segar gelas tinggi dengan es batu dan sedotan.',
   },
+  {
+    id: 'TEH_PUCUK',
+    name: 'Teh Pucuk Harum Dingin',
+    shortLabel: 'Teh Pucuk',
+    priceRp: 4000,
+    isDrink: true,
+    source: 'FRIDGE',
+    bites: 4,
+    description: 'Minuman teh melati botol 350ml dingin langsung dari kulkas kaca Betuah.',
+  },
+  {
+    id: 'AIR_MINERAL',
+    name: 'Air Mineral Dingin 600ml',
+    shortLabel: 'Air Mineral',
+    priceRp: 3500,
+    isDrink: true,
+    source: 'FRIDGE',
+    bites: 4,
+    description: 'Air mineral botol dingin menyegarkan, pas untuk teman makan mie pedas.',
+  },
+  {
+    id: 'FLORIDINA',
+    name: 'Floridina Jeruk Dingin',
+    shortLabel: 'Floridina Jeruk',
+    priceRp: 4000,
+    isDrink: true,
+    source: 'FRIDGE',
+    bites: 4,
+    description: 'Minuman sari buah jeruk segar dengan bulir jeruk asli dingin dari chiller.',
+  },
+  {
+    id: 'KOPI_BOTOL',
+    name: 'Kopi Susu Botol Dingin',
+    shortLabel: 'Kopi Botol',
+    priceRp: 6000,
+    isDrink: true,
+    source: 'FRIDGE',
+    bites: 4,
+    description: 'Kopi susu dingin siap minum buat tambah fokus praktikum BIOS di lab.',
+  },
 ];
+
+export const BETUAH_CASHIER_ITEMS: readonly BetuahMenuItemSpec[] = BETUAH_MENU_ITEMS.filter(
+  (item) => item.source === 'CASHIER'
+);
+
+export const BETUAH_FRIDGE_ITEMS: readonly BetuahMenuItemSpec[] = BETUAH_MENU_ITEMS.filter(
+  (item) => item.source === 'FRIDGE'
+);
 
 export function getBetuahMenuItem(id: BetuahFoodItemId | null | undefined): BetuahMenuItemSpec | null {
   if (!id) return null;
@@ -73,6 +143,7 @@ export interface PlacedBetuahFoodItem {
   y: number;
   z: number;
   yaw: number;
+  bitesLeft: number;
 }
 
 export interface LabAnnouncement {
@@ -163,7 +234,9 @@ export type InteractablePart =
   | 'BETUAH_FAN'
   | 'BETUAH_CHAIR'
   | 'BETUAH_CASHIER'
-  | 'BETUAH_TABLE';
+  | 'BETUAH_FRIDGE'
+  | 'BETUAH_TABLE'
+  | 'BETUAH_PLACED_FOOD';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
 export type TouchControlsMode = 'AUTO' | 'ON' | 'OFF';
 
@@ -252,9 +325,11 @@ export interface LabStoreState extends LabSettings {
   betuahFansOn: Record<BetuahFanId, boolean>;
   betuahSeatPose: BetuahSeatPose | null;
   betuahCashierModalOpen: boolean;
+  betuahFridgeModalOpen: boolean;
   heldBetuahFood: BetuahFoodItemId | null;
   betuahFoodBitesLeft: number;
   placedBetuahFoods: PlacedBetuahFoodItem[];
+  betuahFoodToast: { text: string; seq: number } | null;
   mobilePcKeyboardOpen: boolean;
   chatOpen: boolean;
   activeEmote: PlayerEmoteId | null;
@@ -381,9 +456,13 @@ export interface LabStoreActions {
   finishTransitionToBetuahSeat: () => void;
   leaveBetuahSeat: () => void;
   setBetuahCashierModalOpen: (open: boolean) => void;
+  setBetuahFridgeModalOpen: (open: boolean) => void;
   orderBetuahFood: (item: BetuahFoodItemId) => void;
+  takeFridgeDrink: (item: BetuahFoodItemId) => void;
   consumeBetuahFoodBite: () => void;
+  eatPlacedBetuahFood: (placedId: string) => void;
   clearHeldBetuahFood: () => void;
+  clearBetuahFoodToast: () => void;
   placeHeldBetuahFood: (pose: { x: number; y: number; z: number; yaw: number }) => void;
   addPlacedBetuahFood: (entry: PlacedBetuahFoodItem) => void;
   pickupUsb: (pcId: WorkstationId) => void;
@@ -480,9 +559,11 @@ export const useLabStore = create<LabStore>()(
       betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
       betuahSeatPose: null,
       betuahCashierModalOpen: false,
+      betuahFridgeModalOpen: false,
       heldBetuahFood: null,
       betuahFoodBitesLeft: 0,
       placedBetuahFoods: [],
+      betuahFoodToast: null,
       mobilePcKeyboardOpen: true,
       chatOpen: false,
       activeEmote: null,
@@ -508,6 +589,7 @@ export const useLabStore = create<LabStore>()(
           acModalOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
+          betuahFridgeModalOpen: false,
           betuahTvModalOpen: false,
           lecturerModal: null,
         }),
@@ -522,6 +604,7 @@ export const useLabStore = create<LabStore>()(
           acModalOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
+          betuahFridgeModalOpen: false,
           betuahTvModalOpen: false,
           lecturerModal: null,
           chatOpen: false,
@@ -1092,16 +1175,47 @@ export const useLabStore = create<LabStore>()(
 
       setBetuahCashierModalOpen: (open) => set({ betuahCashierModalOpen: open }),
 
+      setBetuahFridgeModalOpen: (open) => set({ betuahFridgeModalOpen: open }),
+
       orderBetuahFood: (item) =>
         set((s) => {
           const spec = getBetuahMenuItem(item);
           const nextTaken = s.heldCabinetItem
             ? { ...s.cabinetItemsTaken, [s.heldCabinetItem]: false }
             : s.cabinetItemsTaken;
+          const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
           return {
+            betuahCashierModalOpen: false,
+            betuahFridgeModalOpen: false,
+            heldBetuahFood: item,
+            betuahFoodBitesLeft: spec?.bites ?? 4,
+            betuahFoodToast: {
+              text: `${spec?.name ?? 'Pesanan'} siap! Tekan F untuk ${spec?.isDrink ? 'minum' : 'makan'} atau taruh di meja.`,
+              seq,
+            },
+            heldUsbPcId: null,
+            heldCabinetItem: null,
+            heldAcRemote: false,
+            cabinetItemsTaken: nextTaken,
+          };
+        }),
+
+      takeFridgeDrink: (item) =>
+        set((s) => {
+          const spec = getBetuahMenuItem(item);
+          const nextTaken = s.heldCabinetItem
+            ? { ...s.cabinetItemsTaken, [s.heldCabinetItem]: false }
+            : s.cabinetItemsTaken;
+          const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
+          return {
+            betuahFridgeModalOpen: false,
             betuahCashierModalOpen: false,
             heldBetuahFood: item,
             betuahFoodBitesLeft: spec?.bites ?? 4,
+            betuahFoodToast: {
+              text: `Mengambil ${spec?.name ?? 'minuman dingin'} dari kulkas Betuah.`,
+              seq,
+            },
             heldUsbPcId: null,
             heldCabinetItem: null,
             heldAcRemote: false,
@@ -1112,18 +1226,71 @@ export const useLabStore = create<LabStore>()(
       consumeBetuahFoodBite: () =>
         set((s) => {
           if (!s.heldBetuahFood) return s;
+          const spec = getBetuahMenuItem(s.heldBetuahFood);
           const nextBites = Math.max(0, s.betuahFoodBitesLeft - 1);
+          const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
           if (nextBites <= 0) {
-            return { heldBetuahFood: null, betuahFoodBitesLeft: 0 };
+            return {
+              heldBetuahFood: null,
+              betuahFoodBitesLeft: 0,
+              betuahFoodToast: {
+                text: spec?.isDrink
+                  ? `${spec.shortLabel} habis! Segar kembali.`
+                  : `${spec?.shortLabel ?? 'Makanan'} habis! Kenyang & siap lanjut praktikum.`,
+                seq,
+              },
+            };
           }
-          return { betuahFoodBitesLeft: nextBites };
+          return {
+            betuahFoodBitesLeft: nextBites,
+            betuahFoodToast: {
+              text: spec?.isDrink
+                ? `Meneguk ${spec.shortLabel} dingin (${nextBites}/${spec.bites})`
+                : `Menyantap ${spec?.shortLabel ?? 'makanan'} (${nextBites}/${spec?.bites ?? 4})`,
+              seq,
+            },
+          };
+        }),
+
+      eatPlacedBetuahFood: (placedId) =>
+        set((s) => {
+          const target = s.placedBetuahFoods.find((p) => p.id === placedId);
+          if (!target) return s;
+          const spec = getBetuahMenuItem(target.item);
+          const nextBites = Math.max(0, (target.bitesLeft ?? spec?.bites ?? 4) - 1);
+          const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
+          if (nextBites <= 0) {
+            return {
+              placedBetuahFoods: s.placedBetuahFoods.filter((p) => p.id !== placedId),
+              betuahFoodToast: {
+                text: spec?.isDrink
+                  ? `${spec.shortLabel} di meja habis! Segar kembali.`
+                  : `${spec?.shortLabel ?? 'Makanan'} di meja habis! Kenyang & siap lanjut praktikum.`,
+                seq,
+              },
+            };
+          }
+          return {
+            placedBetuahFoods: s.placedBetuahFoods.map((p) =>
+              p.id === placedId ? { ...p, bitesLeft: nextBites } : p
+            ),
+            betuahFoodToast: {
+              text: spec?.isDrink
+                ? `Minum ${spec.shortLabel} di meja (${nextBites}/${spec.bites})`
+                : `Makan ${spec?.shortLabel ?? 'makanan'} di meja (${nextBites}/${spec?.bites ?? 4})`,
+              seq,
+            },
+          };
         }),
 
       clearHeldBetuahFood: () => set({ heldBetuahFood: null, betuahFoodBitesLeft: 0 }),
 
+      clearBetuahFoodToast: () => set({ betuahFoodToast: null }),
+
       placeHeldBetuahFood: (pose) =>
         set((s) => {
           if (!s.heldBetuahFood) return s;
+          const spec = getBetuahMenuItem(s.heldBetuahFood);
           const entry: PlacedBetuahFoodItem = {
             id: `food-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
             item: s.heldBetuahFood,
@@ -1131,11 +1298,17 @@ export const useLabStore = create<LabStore>()(
             y: pose.y,
             z: pose.z,
             yaw: pose.yaw,
+            bitesLeft: Math.max(1, s.betuahFoodBitesLeft || spec?.bites || 4),
           };
+          const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
           return {
             heldBetuahFood: null,
             betuahFoodBitesLeft: 0,
             placedBetuahFoods: [...s.placedBetuahFoods, entry].slice(-16),
+            betuahFoodToast: {
+              text: `${spec?.shortLabel ?? 'Pesanan'} ditaruh di meja. Klik lagi untuk makan/minum di tempat!`,
+              seq,
+            },
           };
         }),
 
@@ -1245,9 +1418,11 @@ export const useLabStore = create<LabStore>()(
           betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
           betuahSeatPose: null,
           betuahCashierModalOpen: false,
+          betuahFridgeModalOpen: false,
           heldBetuahFood: null,
           betuahFoodBitesLeft: 0,
           placedBetuahFoods: [],
+          betuahFoodToast: null,
           mobilePcKeyboardOpen: true,
           chatOpen: false,
           activeEmote: null,

@@ -1,7 +1,7 @@
 import { CupSoda, ShoppingBag, Soup, Utensils, X } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import {
-  BETUAH_MENU_ITEMS,
+  BETUAH_CASHIER_ITEMS,
   getBetuahMenuItem,
   useLabStore,
   type BetuahFoodItemId,
@@ -77,7 +77,7 @@ export function BetuahCashierModal() {
           )}
 
           <div className="space-y-2.5">
-            {BETUAH_MENU_ITEMS.map((item) => {
+            {BETUAH_CASHIER_ITEMS.map((item) => {
               const Icon =
                 item.id === 'ES_TEH'
                   ? CupSoda

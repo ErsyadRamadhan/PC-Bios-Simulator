@@ -25,14 +25,152 @@ function disposeObjectTree(root: THREE.Object3D): void {
   materials.forEach((m) => m.dispose());
 }
 
+function buildColdBottleMesh(
+  root: THREE.Group,
+  spec: {
+    liquidColor: number;
+    liquidOpacity: number;
+    capColor: number;
+    labelColor: number;
+    labelStripeColor: number;
+    tall?: boolean;
+  }
+): THREE.Group {
+  const bodyH = spec.tall ? 0.135 : 0.115;
+  const radius = spec.tall ? 0.032 : 0.03;
+
+  const bottleShellMat = new THREE.MeshStandardMaterial({
+    color: 0xf0f9ff,
+    transparent: true,
+    opacity: 0.34,
+    roughness: 0.1,
+    metalness: 0.08,
+  });
+  const liquidMat = new THREE.MeshStandardMaterial({
+    color: spec.liquidColor,
+    transparent: spec.liquidOpacity < 1,
+    opacity: spec.liquidOpacity,
+    roughness: 0.22,
+    metalness: 0.04,
+  });
+  const capMat = new THREE.MeshStandardMaterial({
+    color: spec.capColor,
+    roughness: 0.38,
+  });
+  const labelMat = new THREE.MeshStandardMaterial({
+    color: spec.labelColor,
+    roughness: 0.42,
+  });
+  const stripeMat = new THREE.MeshStandardMaterial({
+    color: spec.labelStripeColor,
+    roughness: 0.4,
+  });
+
+  // Lower bottle body
+  const shell = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius * 0.96, bodyH, 18),
+    bottleShellMat
+  );
+  shell.position.y = bodyH / 2;
+  root.add(shell);
+
+  // Chilled beverage fill inside bottle
+  const liquid = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius - 0.0025, radius * 0.92, bodyH * 0.88, 16),
+    liquidMat
+  );
+  liquid.position.y = (bodyH * 0.88) / 2 + 0.004;
+  root.add(liquid);
+
+  // Tapered bottle shoulder
+  const shoulder = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.42, radius, 0.042, 18),
+    bottleShellMat
+  );
+  shoulder.position.y = bodyH + 0.021;
+  root.add(shoulder);
+
+  // Neck + screw cap
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.42, radius * 0.42, 0.014, 14),
+    bottleShellMat
+  );
+  neck.position.y = bodyH + 0.049;
+  root.add(neck);
+
+  const cap = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.46, radius * 0.46, 0.018, 14),
+    capMat
+  );
+  cap.position.y = bodyH + 0.062;
+  root.add(cap);
+
+  // Wrap-around beverage brand label + accent stripe
+  const label = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius + 0.001, radius + 0.001, bodyH * 0.44, 18, 1, true),
+    labelMat
+  );
+  label.position.y = bodyH * 0.54;
+  root.add(label);
+
+  const stripe = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius + 0.0014, radius + 0.0014, bodyH * 0.12, 18, 1, true),
+    stripeMat
+  );
+  stripe.position.y = bodyH * 0.68;
+  root.add(stripe);
+
+  return root;
+}
+
 /**
- * Builds a realistic procedural 3D Warmindo Betuah food or drink prop
- * (Indomie Goreng Telur, Indomie Rebus Kuah Telur, or Es Teh Manis Jumbo).
- * Origin (0, 0, 0) rests cleanly at the bottom center of the bowl or glass.
+ * Builds a realistic procedural 3D Warmindo Betuah food or chilled fridge drink prop.
+ * Origin (0, 0, 0) rests cleanly at the bottom center of the bowl, plate, glass, or bottle.
  */
 export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
   const root = new THREE.Group();
   root.name = `BetuahFood_${item}`;
+
+  if (item === 'TEH_PUCUK') {
+    return buildColdBottleMesh(root, {
+      liquidColor: 0x7c2d12,
+      liquidOpacity: 0.9,
+      capColor: 0x451a03,
+      labelColor: 0x16a34a,
+      labelStripeColor: 0xfacc15,
+    });
+  }
+
+  if (item === 'AIR_MINERAL') {
+    return buildColdBottleMesh(root, {
+      liquidColor: 0xbae6fd,
+      liquidOpacity: 0.48,
+      capColor: 0x0284c7,
+      labelColor: 0x0369a1,
+      labelStripeColor: 0xf8fafc,
+      tall: true,
+    });
+  }
+
+  if (item === 'FLORIDINA') {
+    return buildColdBottleMesh(root, {
+      liquidColor: 0xf97316,
+      liquidOpacity: 0.92,
+      capColor: 0xea580c,
+      labelColor: 0xf59e0b,
+      labelStripeColor: 0xfef08a,
+    });
+  }
+
+  if (item === 'KOPI_BOTOL') {
+    return buildColdBottleMesh(root, {
+      liquidColor: 0x4b2c20,
+      liquidOpacity: 0.96,
+      capColor: 0x1c1917,
+      labelColor: 0xd6b88e,
+      labelStripeColor: 0x78350f,
+    });
+  }
 
   if (item === 'ES_TEH') {
     const glassMat = new THREE.MeshStandardMaterial({
@@ -65,7 +203,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
       roughness: 0.42,
     });
 
-    // Clear tall warmindo glass (bottom at y=0, height=0.145m)
     const glassOuter = new THREE.Mesh(
       new THREE.CylinderGeometry(0.043, 0.032, 0.145, 20, 1, false),
       glassMat
@@ -73,7 +210,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
     glassOuter.position.y = 0.0725;
     root.add(glassOuter);
 
-    // Amber-brown sweet iced tea fill
     const teaFill = new THREE.Mesh(
       new THREE.CylinderGeometry(0.039, 0.03, 0.112, 18),
       teaMat
@@ -81,7 +217,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
     teaFill.position.y = 0.06;
     root.add(teaFill);
 
-    // Translucent ice cubes floating near surface
     const iceGeo = new THREE.BoxGeometry(0.019, 0.018, 0.019);
     const iceOffsets: Array<[number, number, number, number]> = [
       [-0.012, 0.112, 0.006, 0.35],
@@ -95,7 +230,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
       root.add(cube);
     }
 
-    // Angled red-white drinking straw
     const strawGroup = new THREE.Group();
     strawGroup.position.set(0.012, 0.02, -0.004);
     strawGroup.rotation.z = -0.18;
@@ -112,6 +246,67 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
     strawBand.position.y = 0.155;
     strawGroup.add(strawBand);
     root.add(strawGroup);
+
+    return root;
+  }
+
+  if (item === 'NASI_GORENG') {
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.24 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.3 });
+    const riceMat = new THREE.MeshStandardMaterial({ color: 0xc2782e, roughness: 0.78 });
+    const eggWhiteMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.35 });
+    const eggYolkMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.24 });
+    const cucumberMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45 });
+    const tomatoMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
+    const kerupukMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.72 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.26, metalness: 0.85 });
+
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.116, 0.072, 0.024, 24), plateMat);
+    plate.position.y = 0.012;
+    root.add(plate);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.114, 0.004, 8, 28), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.023;
+    root.add(rim);
+
+    // Golden-brown fried rice dome
+    const rice = new THREE.Mesh(new THREE.SphereGeometry(0.074, 16, 12), riceMat);
+    rice.scale.set(1.12, 0.52, 1.05);
+    rice.position.set(-0.006, 0.026, 0);
+    root.add(rice);
+
+    // Sunny fried egg on top
+    const eggW = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.006, 16), eggWhiteMat);
+    eggW.position.set(0.012, 0.06, -0.004);
+    root.add(eggW);
+    const eggY = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), eggYolkMat);
+    eggY.scale.set(1, 0.55, 1);
+    eggY.position.set(0.014, 0.064, -0.004);
+    root.add(eggY);
+
+    // Cucumber slices, tomato wedges & kerupuk
+    for (const [cx, cz] of [
+      [-0.065, 0.036],
+      [-0.052, 0.052],
+    ] as const) {
+      const cuc = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.005, 12), cucumberMat);
+      cuc.position.set(cx, 0.028, cz);
+      root.add(cuc);
+    }
+    const tom = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.008, 0.014), tomatoMat);
+    tom.position.set(-0.066, 0.029, -0.028);
+    root.add(tom);
+
+    const kerupuk = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.005, 10), kerupukMat);
+    kerupuk.position.set(0.068, 0.034, 0.024);
+    kerupuk.rotation.z = -0.32;
+    root.add(kerupuk);
+
+    const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.003, 0.145), metalMat);
+    spoon.position.set(0.058, 0.03, 0.032);
+    spoon.rotation.set(0.16, -0.35, 0);
+    root.add(spoon);
 
     return root;
   }
@@ -157,7 +352,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
     metalness: 0.85,
   });
 
-  // Outer ceramic bowl wall
   const bowlBody = new THREE.Mesh(
     new THREE.CylinderGeometry(topRadius, bottomRadius, bowlH, 24),
     ceramicMat
@@ -165,7 +359,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
   bowlBody.position.y = bowlH / 2;
   root.add(bowlBody);
 
-  // Authentic warmindo decorative rim stripe
   const rimRing = new THREE.Mesh(
     new THREE.TorusGeometry(topRadius - 0.001, 0.0045, 8, 28),
     rimStripeMat
@@ -174,7 +367,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
   rimRing.position.y = bowlH - 0.004;
   root.add(rimRing);
 
-  // Noodle bed + broth (for Rebus)
   const contentY = bowlH - 0.008;
   if (isRebus) {
     const brothMat = new THREE.MeshStandardMaterial({
@@ -191,7 +383,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
     root.add(broth);
   }
 
-  // Mound of wavy yellow Indomie noodles
   const noodleBase = new THREE.Mesh(
     new THREE.CylinderGeometry(topRadius - 0.014, topRadius - 0.022, 0.016, 18),
     noodleMat
@@ -215,7 +406,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
     root.add(strand);
   }
 
-  // Fried egg (Telur mata sapi) or poached egg on top
   const eggWhite = new THREE.Mesh(
     new THREE.CylinderGeometry(0.032, 0.034, 0.006, 16),
     eggWhiteMat
@@ -232,7 +422,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
   eggYolk.scale.set(1, 0.55, 1);
   root.add(eggYolk);
 
-  // Sawi hijau / scallion greens + red chili slices
   const leafGeo = new THREE.BoxGeometry(0.022, 0.004, 0.014);
   const greenOffsets: Array<[number, number, number]> = isRebus
     ? [
@@ -263,7 +452,6 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
     root.add(chili);
   }
 
-  // Stainless fork (and spoon for Indomie Rebus) resting on the bowl rim
   const fork = new THREE.Mesh(
     new THREE.BoxGeometry(0.009, 0.003, 0.145),
     metalMat
@@ -287,7 +475,7 @@ export function createBetuahFoodMesh(item: BetuahFoodItemId): THREE.Group {
 
 /**
  * First-person handheld rig attached to the player camera so the user sees
- * their ordered Indomie bowl or Es Teh Manis glass in hand while roaming or seated.
+ * their ordered meal or chilled fridge drink in hand while roaming or seated.
  */
 export function createHeldBetuahFood(): HeldBetuahFoodHandle {
   const group = new THREE.Group();
@@ -297,7 +485,12 @@ export function createHeldBetuahFood(): HeldBetuahFoodHandle {
   const variants: Record<BetuahFoodItemId, THREE.Group> = {
     INDOMIE_GORENG: createBetuahFoodMesh('INDOMIE_GORENG'),
     INDOMIE_REBUS: createBetuahFoodMesh('INDOMIE_REBUS'),
+    NASI_GORENG: createBetuahFoodMesh('NASI_GORENG'),
     ES_TEH: createBetuahFoodMesh('ES_TEH'),
+    TEH_PUCUK: createBetuahFoodMesh('TEH_PUCUK'),
+    AIR_MINERAL: createBetuahFoodMesh('AIR_MINERAL'),
+    FLORIDINA: createBetuahFoodMesh('FLORIDINA'),
+    KOPI_BOTOL: createBetuahFoodMesh('KOPI_BOTOL'),
   };
 
   for (const mesh of Object.values(variants)) {

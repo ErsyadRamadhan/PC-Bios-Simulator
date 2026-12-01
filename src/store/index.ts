@@ -17,6 +17,8 @@ export {
   useLabStore,
   LAB_SETTINGS_STORAGE_KEY,
   BETUAH_MENU_ITEMS,
+  BETUAH_CASHIER_ITEMS,
+  BETUAH_FRIDGE_ITEMS,
   getBetuahMenuItem,
 } from './useLabStore';
 export type {

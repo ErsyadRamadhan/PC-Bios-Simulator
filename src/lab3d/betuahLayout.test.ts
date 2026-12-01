@@ -1464,4 +1464,62 @@ describe('betuahLayout', () => {
 
     handle.dispose();
   });
+
+  it('extends Jl. Dipati Ukur all the way from Warmindo Betuah to Kampus UNIKOM (Smart Building, Miracle Wing, plaza & return portal)', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+    handle.group.updateMatrixWorld(true);
+
+    // 1. Verify realistic Jl. Dipati Ukur commercial corridor & Kampus UNIKOM 3D landmarks
+    expect(handle.group.getObjectByName('BetuahDipatiUkurUnikomCorridor')).toBeDefined();
+    expect(handle.group.getObjectByName('DipatiUkurCommercialRow')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahUnikomCampus')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahUnikomSmartBuilding')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahUnikomMiracleWing')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahUnikomMonumentSign')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahUnikomSecurityPost')).toBeDefined();
+    expect(handle.group.getObjectByName('BetuahUnikomBandungAngkot')).toBeDefined();
+
+    // Smart Building must tower realistically (> 38m tall)
+    const smartTower = handle.group.getObjectByName('BetuahUnikomSmartBuilding');
+    expect(smartTower).toBeDefined();
+    if (smartTower) {
+      const towerBox = new THREE.Box3().setFromObject(smartTower);
+      expect(towerBox.max.y).toBeGreaterThan(38);
+      expect(towerBox.min.x).toBeGreaterThan(114);
+    }
+
+    // Clickable campus lobby entrance hitbox registered as BETUAH_EXIT_PORTAL
+    const unikomPortal = handle.interactables.find(
+      (obj) => obj.name === 'UnikomCampusEntranceHitbox' && obj.userData?.part === 'BETUAH_EXIT_PORTAL'
+    );
+    expect(unikomPortal).toBeDefined();
+
+    // 2. Walk all the way from Warmindo Betuah (x=40) East along Jl. Dipati Ukur into Kampus UNIKOM plaza (x=128, z=5.4)
+    let px = 40.0;
+    let py = PLAYER_EYE_HEIGHT - 0.14;
+    let pz = 13.0;
+    for (let i = 0; i < 450; i++) {
+      const m = resolveBetuahMovement(px, py, pz, 0.22, 0, false);
+      px = m.x;
+      py = m.y;
+      pz = m.z;
+      if (px >= 128.0) break;
+    }
+    expect(px).toBeGreaterThanOrEqual(127.5);
+    expect(py).toBeCloseTo(PLAYER_EYE_HEIGHT - 0.14, 2);
+
+    // Step North onto the raised UNIKOM front plaza toward the lobby portal
+    for (let i = 0; i < 50; i++) {
+      const m = resolveBetuahMovement(px, py, pz, 0, -0.18, false);
+      px = m.x;
+      py = m.y;
+      pz = m.z;
+    }
+    expect(pz).toBeLessThan(6.5);
+    expect(py).toBeCloseTo(PLAYER_EYE_HEIGHT, 2);
+    expect(isNearBetuahEntrance(px, pz, 1)).toBe(true);
+
+    handle.dispose();
+  });
 });

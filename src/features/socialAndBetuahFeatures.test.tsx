@@ -320,4 +320,48 @@ describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Ca
     // Unsafe remote video URL must be ignored
     expect(useLabStore.getState().betuahTvMode).toBe('YOUTUBE');
   });
+
+  it('strictly isolates Lab InFocus audio and Betuah TV audio across locations (zero cross-venue leak)', () => {
+    useLabStore.getState().startRoaming();
+    useLabStore.getState().setProjectorPoweredOn(true);
+    useLabStore
+      .getState()
+      .setProjectorVideo('https://www.youtube.com/watch?v=jfKfPfyJRdk', 'jfKfPfyJRdk');
+    useLabStore
+      .getState()
+      .setBetuahTvYoutubeMedia(
+        'https://www.youtube.com/watch?v=4xDzrJKXOOY',
+        '4xDzrJKXOOY',
+        'Acoustic Cafe'
+      );
+
+    render(<App />);
+
+    // In LAB: InFocus iframe is mounted, Betuah TV iframe is completely unmounted
+    expect(useLabStore.getState().activeLocation).toBe('LAB');
+    expect(screen.getByTestId('projector-youtube-iframe')).toBeInTheDocument();
+    expect(screen.queryByTestId('betuah-tv-screen-surface')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('betuah-tv-youtube-iframe')).not.toBeInTheDocument();
+
+    // Teleport to BETUAH: InFocus iframe unmounts (zero audio leak!), Betuah TV iframe mounts
+    act(() => {
+      useLabStore.getState().teleportToLocation('BETUAH');
+    });
+    expect(screen.queryByTestId('projector-youtube-iframe')).not.toBeInTheDocument();
+    expect(screen.getByTestId('betuah-tv-youtube-iframe')).toBeInTheDocument();
+
+    // Enter Betuah Night Club: L2 TV unmounts so club DJ audio stays clean
+    act(() => {
+      useLabStore.getState().setBetuahInClub(true);
+    });
+    expect(screen.queryByTestId('betuah-tv-youtube-iframe')).not.toBeInTheDocument();
+
+    // Return to LAB: Betuah TV stays unmounted, InFocus remounts cleanly
+    act(() => {
+      useLabStore.getState().setBetuahInClub(false);
+      useLabStore.getState().teleportToLocation('LAB');
+    });
+    expect(screen.queryByTestId('betuah-tv-youtube-iframe')).not.toBeInTheDocument();
+    expect(screen.getByTestId('projector-youtube-iframe')).toBeInTheDocument();
+  });
 });

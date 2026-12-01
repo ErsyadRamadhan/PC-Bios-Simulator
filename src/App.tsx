@@ -70,6 +70,7 @@ export function App() {
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const acPoweredOn = useLabStore((s) => s.acPoweredOn);
+  const activeLocation = useLabStore((s) => s.activeLocation);
   const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
   const audioMuted = useLabStore((s) => s.audioMuted);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
@@ -159,6 +160,7 @@ export function App() {
   // Subtle ambient split-AC airflow hum while inside powered lab
   useEffect(() => {
     const active =
+      activeLocation === 'LAB' &&
       mainPowerOn &&
       acPoweredOn &&
       !audioMuted &&
@@ -168,7 +170,7 @@ export function App() {
     return () => {
       soundEngine.updateAmbientAc(false);
     };
-  }, [acPoweredOn, audioMuted, interactionMode, mainPowerOn]);
+  }, [acPoweredOn, activeLocation, audioMuted, interactionMode, mainPowerOn]);
 
   // Auto-dismiss class announcement banner after 10 seconds
   useEffect(() => {

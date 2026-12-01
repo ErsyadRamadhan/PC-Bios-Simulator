@@ -93,6 +93,7 @@ function ProjectorPcMirrorView({ pcId }: { pcId: WorkstationId }) {
  * Uses GPU-light iframe attributes and postMessage controls so mute/volume/brightness never reload YouTube playback.
  */
 export function ProjectorScreenSurface() {
+  const activeLocation = useLabStore((s) => s.activeLocation);
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const labNetworkOnline = useLabStore((s) => s.labNetworkOnline);
   const projectorPoweredOn = useLabStore((s) => s.projectorPoweredOn);
@@ -100,6 +101,8 @@ export function ProjectorScreenSurface() {
   const projectorMuted = useLabStore((s) => s.projectorMuted);
   const projectorVolume = useLabStore((s) => s.projectorVolume);
   const projectorStartedAt = useLabStore((s) => s.projectorStartedAt);
+
+  const inLab = activeLocation === 'LAB';
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const media = useMemo(() => parseProjectorMediaKey(projectorVideoId), [projectorVideoId]);
@@ -149,7 +152,7 @@ export function ProjectorScreenSurface() {
   }, [effectiveMuted, media, projectorStartedAt]);
 
   useEffect(() => {
-    if (!projectorPoweredOn || !isYouTube) return;
+    if (!inLab || !projectorPoweredOn || !isYouTube) return;
     sendPlayerCommand('setVolume', [projectorVolume]);
     if (effectiveMuted) {
       sendPlayerCommand('mute');
@@ -157,10 +160,10 @@ export function ProjectorScreenSurface() {
       sendPlayerCommand('unMute');
       sendPlayerCommand('playVideo');
     }
-  }, [effectiveMuted, isYouTube, projectorPoweredOn, projectorVolume, sendPlayerCommand]);
+  }, [effectiveMuted, inLab, isYouTube, projectorPoweredOn, projectorVolume, sendPlayerCommand]);
 
   useEffect(() => {
-    if (!projectorPoweredOn || !isYouTube || effectiveMuted) return;
+    if (!inLab || !projectorPoweredOn || !isYouTube || effectiveMuted) return;
     const handleGesture = () => {
       sendPlayerCommand('setVolume', [projectorVolume]);
       sendPlayerCommand('unMute');
@@ -172,9 +175,9 @@ export function ProjectorScreenSurface() {
       window.removeEventListener('pointerdown', handleGesture);
       window.removeEventListener('keydown', handleGesture);
     };
-  }, [effectiveMuted, isYouTube, projectorPoweredOn, projectorVolume, sendPlayerCommand]);
+  }, [effectiveMuted, inLab, isYouTube, projectorPoweredOn, projectorVolume, sendPlayerCommand]);
 
-  if (!mainPowerOn || !projectorPoweredOn) {
+  if (!inLab || !mainPowerOn || !projectorPoweredOn) {
     return null;
   }
 

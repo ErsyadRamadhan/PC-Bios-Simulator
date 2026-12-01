@@ -468,17 +468,17 @@ export function buildBetuahExterior(
   const terrainGroup = new THREE.Group();
   terrainGroup.name = 'BetuahHillsideTerrain';
 
-  // Continuous 160m x 160m hillside ground slab below all alleys & houses (zero void!)
+  // Continuous 290m x 220m hillside ground slab below all alleys, Dipati Ukur corridor & UNIKOM (zero void!)
   const groundSlab = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(160, 160)),
+    trackGeo(new THREE.PlaneGeometry(290, 220)),
     alleyGroundMat
   );
   groundSlab.rotation.x = -Math.PI / 2;
-  groundSlab.position.set(BETUAH_ORIGIN.x, TERRAIN_Y, -10);
+  groundSlab.position.set(BETUAH_ORIGIN.x + 42, TERRAIN_Y, -4);
   terrainGroup.add(groundSlab);
 
-  // Curb edge right outside Betuah L1 entrance porch (main 2-lane Jl. Dipati Ukur road built in betuahDipatiUkur.ts)
-  addBox(terrainGroup, 62, 0.16, 0.24, BETUAH_ORIGIN.x, -0.06, 9.12, cementMat);
+  // Curb edge right outside Betuah L1 entrance porch extending all the way to Kampus UNIKOM
+  addBox(terrainGroup, 160, 0.16, 0.24, BETUAH_ORIGIN.x + 44, -0.06, 9.12, cementMat);
 
   // Deep weathered-concrete foundation skirts stopping strictly below floor slabs (ZERO z-fighting!)
   const l1SkirtTop = -0.2;
@@ -806,8 +806,8 @@ export function buildBetuahExterior(
     { x: 58.2, z: -8.6, width: 5.4, depth: 5.0, wallTopY: 3.8, rotY: 0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 216 },
     { x: 58.0, z: -1.8, width: 5.6, depth: 5.2, wallTopY: 3.7, rotY: -0.04, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'kost', seed: 217 },
     { x: 58.2, z: -2.4, width: 5.6, depth: 5.2, wallTopY: 3.9, rotY: 0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 226 },
-    { x: 65.4, z: 2.2, width: 5.8, depth: 5.4, wallTopY: 4.6, rotY: -Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 227 },
-    { x: 64.4, z: 28.4, width: 5.6, depth: 5.2, wallTopY: 4.8, rotY: Math.PI, archetype: 'YELLOW_KOST', seed: 228 },
+    { x: 65.4, z: -10.8, width: 5.8, depth: 5.4, wallTopY: 4.6, rotY: -Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 227 },
+    { x: 64.4, z: 33.8, width: 5.6, depth: 5.2, wallTopY: 4.8, rotY: Math.PI, archetype: 'YELLOW_KOST', seed: 228 },
     { x: 51.2, z: -27.8, width: 5.2, depth: 4.6, wallTopY: 3.3, rotY: 0.05, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 218 },
     { x: 21.8, z: -28.6, width: 5.4, depth: 4.8, wallTopY: 3.8, rotY: 0.14, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 219 },
     { x: 16.4, z: -26.2, width: 5.8, depth: 5.2, wallTopY: 4.4, rotY: -0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 220 },
@@ -836,9 +836,9 @@ export function buildBetuahExterior(
     { x: 5.4, z: 3.2, width: 6.8, depth: 5.6, wallTopY: 6.8, rotY: 0.06, archetype: 'YELLOW_KOST', seed: 320 },
     { x: 5.4, z: 24.8, width: 6.8, depth: 6.0, wallTopY: 6.7, rotY: -0.04, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 321 },
     { x: 68.5, z: -9.5, width: 6.4, depth: 5.8, wallTopY: 5.8, rotY: -0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 312 },
-    { x: 68.6, z: -1.2, width: 6.4, depth: 5.8, wallTopY: 5.9, rotY: 0.06, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 322 },
-    { x: 68.8, z: 2.8, width: 6.6, depth: 5.4, wallTopY: 6.0, rotY: -0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 323 },
-    { x: 69.0, z: 26.6, width: 6.6, depth: 5.8, wallTopY: 6.1, rotY: 0.08, archetype: 'CREAM_BLOCK_KOST', seed: 324 },
+    { x: 74.6, z: -12.2, width: 6.4, depth: 5.8, wallTopY: 5.9, rotY: 0.06, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 322 },
+    { x: 82.8, z: -13.4, width: 6.6, depth: 5.4, wallTopY: 6.0, rotY: -0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 323 },
+    { x: 69.0, z: 35.6, width: 6.6, depth: 5.8, wallTopY: 6.1, rotY: 0.08, archetype: 'CREAM_BLOCK_KOST', seed: 324 },
 
     // --- SOUTH SKYLINE BEHIND JL. DIPATI UKUR COLONIAL FRONT (z >= 33.0) ---
     { x: 25.0, z: 33.4, width: 5.4, depth: 5.0, wallTopY: 5.6, rotY: Math.PI, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 401 },
@@ -1057,13 +1057,13 @@ export function buildBetuahExterior(
       depthWrite: false,
     })
   );
-  // Circumference = 2*pi*60 = 377m, repeat.x = 10 -> each mirrored tile ~37.7m x 70m (9:16 photo ratio, zero stretch!)
+  // Expanded sky cylinder enclosing both Warmindo Betuah (x=40) and Kampus UNIKOM (x=128..150) seamlessly
   const panoramaCylinder = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(60, 60, 70, 48, 1, true)),
+    trackGeo(new THREE.CylinderGeometry(126, 126, 118, 56, 1, true)),
     panoramaMat
   );
   panoramaCylinder.name = 'BetuahLoopingBackdropCylinder';
-  panoramaCylinder.position.set(BETUAH_ORIGIN.x, 9.0, -10.0);
+  panoramaCylinder.position.set(BETUAH_ORIGIN.x + 42, 22.0, -4.0);
   panoramaCylinder.renderOrder = -2;
   skyPanoramaGroup.add(panoramaCylinder);
 
@@ -1078,11 +1078,11 @@ export function buildBetuahExterior(
     })
   );
   const skyDome = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(62, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.48)),
+    trackGeo(new THREE.SphereGeometry(129, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.48)),
     skyDomeMat
   );
   skyDome.name = 'BetuahCloudySkyDome';
-  skyDome.position.set(BETUAH_ORIGIN.x, 9.0, -10.0);
+  skyDome.position.set(BETUAH_ORIGIN.x + 42, 22.0, -4.0);
   skyDome.renderOrder = -3;
   skyPanoramaGroup.add(skyDome);
 

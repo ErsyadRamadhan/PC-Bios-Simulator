@@ -3336,10 +3336,10 @@ export class LabSceneEngine {
     if (inBetuah) {
       this.clubAmbienceActive = false;
       this.lastClubProximity = 0;
-      this.camera.far = 160;
+      this.camera.far = 260;
       this.camera.updateProjectionMatrix();
       this.scene.background = new THREE.Color(0xc8dced);
-      this.scene.fog = new THREE.Fog(0xd4e2ee, 36, 118);
+      this.scene.fog = new THREE.Fog(0xd4e2ee, 78, 235);
       this.webglRenderer?.setClearColor(0xc8dced, 1);
       if (this.projectorCssObject) {
         this.projectorCssObject.visible = false;
@@ -4091,7 +4091,7 @@ export class LabSceneEngine {
             this.webglRenderer?.setClearColor(0x07080d, 1);
           } else {
             this.scene.background = new THREE.Color(0xc8dced);
-            this.scene.fog = new THREE.Fog(0xd4e2ee, 36, 118);
+            this.scene.fog = new THREE.Fog(0xd4e2ee, 78, 235);
             this.webglRenderer?.setClearColor(0xc8dced, 1);
           }
         }

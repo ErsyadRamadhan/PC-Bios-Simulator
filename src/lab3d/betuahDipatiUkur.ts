@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BETUAH_BOUNDS, BETUAH_L1_HEIGHT, BETUAH_ORIGIN } from './betuahLayout';
+import { buildDipatiUkurUnikomExtension } from './dipatiUkurUnikomExtension';
 
 export interface BetuahDipatiUkurHandle {
   group: THREE.Group;
@@ -52,7 +53,8 @@ function makeTexture(
  * and across-the-street Bandung white colonial fence, trees, No-Parking signs & green Angkot (Photo 3).
  */
 export function buildBetuahDipatiUkurStreetscape(
-  parent: THREE.Object3D
+  parent: THREE.Object3D,
+  interactables?: THREE.Object3D[]
 ): BetuahDipatiUkurHandle {
   const root = new THREE.Group();
   root.name = 'BetuahDipatiUkurStreetscape';
@@ -473,7 +475,7 @@ export function buildBetuahDipatiUkurStreetscape(
       ctx.fillRect(x, 250, 68, 12);
     }
 
-    dipatiUkurRoadTex = trackTex(makeTexture(canvas, 12, 1, false));
+    dipatiUkurRoadTex = trackTex(makeTexture(canvas, 22, 1, false));
   }
 
   // 1G. Red-Circle "No Parking (P)" Sign Texture (Photo 3)
@@ -863,8 +865,9 @@ export function buildBetuahDipatiUkurStreetscape(
   const streetGroup = new THREE.Group();
   streetGroup.name = 'BetuahDipatiUkurRoad';
 
-  // Wide continuous 2-lane Jl. Dipati Ukur asphalt street (z in [9.12, 18.2], x in [-10, 90])
-  const roadW = 100;
+  // Wide continuous 2-lane Jl. Dipati Ukur asphalt street stretching past Warmindo Betuah all the way to Kampus UNIKOM (x in [-10, 166])
+  const roadW = 176;
+  const roadCenterX = 78;
   const roadD = 9.08;
   const roadCenterZ = 13.66;
   const roadH = ROAD_SURFACE_Y - ROAD_BASE_Y;
@@ -873,20 +876,20 @@ export function buildBetuahDipatiUkurStreetscape(
     roadW,
     roadH,
     roadD,
-    BETUAH_ORIGIN.x,
+    roadCenterX,
     ROAD_BASE_Y + roadH / 2,
     roadCenterZ,
     roadMat
   );
 
-  // Continuous North sidewalk extending West & East beyond Betuah porch
+  // Continuous North sidewalk extending West & East beyond Betuah porch all the way to Kampus UNIKOM
   const swH = SIDEWALK_SURFACE_Y - ROAD_BASE_Y;
   addBox(streetGroup, 43.5, swH, 3.2, 11.75, ROAD_BASE_Y + swH / 2, 7.52, sidewalkTileMat);
-  addBox(streetGroup, 43.5, swH, 3.2, 68.25, ROAD_BASE_Y + swH / 2, 7.52, sidewalkTileMat);
+  addBox(streetGroup, 119.5, swH, 3.2, 106.25, ROAD_BASE_Y + swH / 2, 7.52, sidewalkTileMat);
 
   // Continuous South (opposite) sidewalk (z in [18.2, 20.8], y = 0) + concrete curb
-  addBox(streetGroup, roadW, swH, 2.6, BETUAH_ORIGIN.x, ROAD_BASE_Y + swH / 2, 19.5, sidewalkTileMat);
-  addBox(streetGroup, roadW, 0.18, 0.22, BETUAH_ORIGIN.x, -0.05, 18.22, concreteCurbMat);
+  addBox(streetGroup, roadW, swH, 2.6, roadCenterX, ROAD_BASE_Y + swH / 2, 19.5, sidewalkTileMat);
+  addBox(streetGroup, roadW, 0.18, 0.22, roadCenterX, -0.05, 18.22, concreteCurbMat);
 
   // Tall Roadside "WARMINDO BETUAH" Standing Signboard (Photo 2 right foreground)
   const roadsideSignGroup = new THREE.Group();
@@ -1372,11 +1375,14 @@ export function buildBetuahDipatiUkurStreetscape(
   oppositeGroup.add(angkotGroup);
 
   root.add(oppositeGroup);
+
+  const unikomExtension = buildDipatiUkurUnikomExtension(root, interactables);
   parent.add(root);
 
   return {
     group: root,
     dispose: () => {
+      unikomExtension.dispose();
       parent.remove(root);
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();

@@ -12,6 +12,7 @@ import { useLabStore } from '../../store';
  */
 export function BetuahTvScreenSurface() {
   const activeLocation = useLabStore((s) => s.activeLocation);
+  const betuahInClub = useLabStore((s) => s.betuahInClub);
   const poweredOn = useLabStore((s) => s.betuahTvPoweredOn);
   const mode = useLabStore((s) => s.betuahTvMode);
   const mediaId = useLabStore((s) => s.betuahTvMediaId);
@@ -97,7 +98,7 @@ export function BetuahTvScreenSurface() {
     return null;
   }, [effectiveMuted, mode, parsedYoutubeOrKick, poweredOn, startSeconds]);
 
-  if (activeLocation !== 'BETUAH' || !poweredOn || mode === 'CHANNEL') {
+  if (activeLocation !== 'BETUAH' || betuahInClub || !poweredOn || mode === 'CHANNEL') {
     return null;
   }
 

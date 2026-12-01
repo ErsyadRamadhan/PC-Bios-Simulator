@@ -3661,7 +3661,7 @@ export function buildBetuahVenue(
   const exteriorHandle = buildBetuahExterior(group, {
     loadPhotoBackdrop: shouldLoadModels,
   });
-  const dipatiUkurHandle = buildBetuahDipatiUkurStreetscape(group);
+  const dipatiUkurHandle = buildBetuahDipatiUkurStreetscape(group, interactables);
   const parkingHandle = buildBetuahMotorcycleParking(group);
   const menuPostersHandle = buildBetuahL1MenuPosters(group);
   addPlasticBaksoStool(
@@ -4362,8 +4362,11 @@ export function buildBetuahVenue(
         }
       } else if (!tvVisibleInBetuah) {
         tvFetchController?.abort();
-        if (tvVideoEl && !tvVideoEl.paused) {
-          tvVideoEl.pause();
+        if (tvVideoEl) {
+          tvVideoEl.muted = true;
+          if (!tvVideoEl.paused) {
+            tvVideoEl.pause();
+          }
         }
       } else {
         if (tvVideoEl) {

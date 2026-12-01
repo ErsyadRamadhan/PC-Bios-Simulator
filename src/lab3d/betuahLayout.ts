@@ -104,6 +104,29 @@ export const BETUAH_EXIT_PORTAL_TRIGGER = {
   radius: 1.65,
 } as const;
 
+// Walkable Jl. Dipati Ukur corridor stretching from Kios Juara/Gantry (West) to Kampus UNIKOM (East)
+export const DIPATI_UKUR_CORRIDOR_BOUNDS = {
+  minX: 16.0,
+  maxX: 146.5,
+  roadMinZ: 9.15,
+  roadMaxZ: 18.0,
+  northSidewalkMinZ: 6.25,
+  southSidewalkMaxZ: 19.6,
+} as const;
+
+export const UNIKOM_CAMPUS_PLAZA_BOUNDS = {
+  minX: 113.0,
+  maxX: 141.5,
+  minZ: 4.1,
+  maxZ: 9.25,
+} as const;
+
+export const UNIKOM_CAMPUS_PORTAL_TRIGGER = {
+  x: 128.0,
+  z: 5.4,
+  radius: 3.6,
+} as const;
+
 export const BETUAH_SPAWN_POSE: PlayerPose = {
   x: 41.65,
   y: PLAYER_EYE_HEIGHT,
@@ -764,11 +787,20 @@ export function isInsideLabPortalThreshold(
   );
 }
 
+export function isNearUnikomCampusGate(x: number, z: number, floor: 1 | 2): boolean {
+  if (floor !== 1) return false;
+  const dx = x - UNIKOM_CAMPUS_PORTAL_TRIGGER.x;
+  const dz = z - UNIKOM_CAMPUS_PORTAL_TRIGGER.z;
+  return dx * dx + dz * dz <= UNIKOM_CAMPUS_PORTAL_TRIGGER.radius * UNIKOM_CAMPUS_PORTAL_TRIGGER.radius;
+}
+
 export function isNearBetuahEntrance(x: number, z: number, floor: 1 | 2): boolean {
   if (floor !== 1) return false;
   const dx = x - BETUAH_EXIT_PORTAL_TRIGGER.x;
   const dz = z - BETUAH_EXIT_PORTAL_TRIGGER.z;
-  return dx * dx + dz * dz <= BETUAH_EXIT_PORTAL_TRIGGER.radius * BETUAH_EXIT_PORTAL_TRIGGER.radius;
+  const nearBetuahDoor =
+    dx * dx + dz * dz <= BETUAH_EXIT_PORTAL_TRIGGER.radius * BETUAH_EXIT_PORTAL_TRIGGER.radius;
+  return nearBetuahDoor || isNearUnikomCampusGate(x, z, floor);
 }
 
 function clampPlayerAgainstColliders(
@@ -812,21 +844,48 @@ function clampPlayerAgainstColliders(
 }
 
 const BETUAH_STREET_COLLIDERS: readonly AabbCollider2D[] = [
-  // Parked West & East motorcycle rows along sidewalk + asphalt curb
+  // Parked West & East motorcycle rows along sidewalk + asphalt curb in front of Betuah
   { id: 'street-bikes-west', minX: 33.4, maxX: 38.45, minZ: 6.45, maxZ: 11.15 },
   { id: 'street-bikes-east', minX: 41.55, maxX: 46.4, minZ: 6.45, maxZ: 11.15 },
-  // Iconic Green Bandung Angkot on far lane of Jl. Dipati Ukur
+  // Iconic Green Bandung Angkot on far lane of Jl. Dipati Ukur (near Betuah)
   { id: 'street-bandung-angkot', minX: 35.5, maxX: 39.9, minZ: 14.7, maxZ: 16.55 },
+  // Second Green Bandung Angkot cruising near Kampus UNIKOM
+  { id: 'street-unikom-angkot', minX: 98.0, maxX: 102.4, minZ: 14.7, maxZ: 16.55 },
   // Roadside Warmindo Betuah signboard & Kios Juara
   { id: 'street-kios-juara', minX: 28.1, maxX: 33.6, minZ: 6.1, maxZ: 9.4 },
+  // Parked white travel van & grey SUV on West stretch
+  { id: 'street-white-van', minX: 22.1, maxX: 27.1, minZ: 9.5, maxZ: 11.6 },
+  { id: 'street-parked-suv', minX: 25.0, maxX: 29.4, minZ: 15.8, maxZ: 17.8 },
+  // UNIKOM Campus stone monument sign & Pos Satpam along front plaza
+  { id: 'unikom-monument-sign', minX: 114.6, maxX: 120.4, minZ: 7.2, maxZ: 8.15 },
+  { id: 'unikom-pos-satpam', minX: 138.2, maxX: 141.2, minZ: 4.8, maxZ: 7.4 },
 ];
 
 function clampL1Bounds(x: number, z: number, radius: number): { x: number; z: number } {
-  // Zone 4B: Outside on Jl. Dipati Ukur street (z >= 11.15) - allow roaming left/right along the road
-  if (z >= 11.15) {
+  // Zone 4C: Kampus UNIKOM Front Plaza (x in [113, 141.5], z in [4.1, 9.25]) & East North Sidewalk (x >= 46.6, z >= 6.25)
+  const onUnikomPlaza =
+    x >= UNIKOM_CAMPUS_PLAZA_BOUNDS.minX &&
+    x <= UNIKOM_CAMPUS_PLAZA_BOUNDS.maxX &&
+    z >= UNIKOM_CAMPUS_PLAZA_BOUNDS.minZ - 0.15;
+  const onEastNorthSidewalk = x >= 46.6 && z >= DIPATI_UKUR_CORRIDOR_BOUNDS.northSidewalkMinZ - 0.15;
+
+  // Zone 4B: Outside on Jl. Dipati Ukur street, sidewalks, and Kampus UNIKOM plaza
+  if (z >= 11.15 || onUnikomPlaza || onEastNorthSidewalk) {
     const c = clampPlayerAgainstColliders(x, z, BETUAH_STREET_COLLIDERS, radius);
-    const px = Math.max(27.5 + radius, Math.min(52.5 - radius, c.x));
-    const pz = Math.max(BETUAH_BOUNDS.minZ + radius, Math.min(17.95 - radius, c.z));
+    const px = Math.max(
+      DIPATI_UKUR_CORRIDOR_BOUNDS.minX + radius,
+      Math.min(DIPATI_UKUR_CORRIDOR_BOUNDS.maxX - radius, c.x)
+    );
+    const minZForX =
+      px >= UNIKOM_CAMPUS_PLAZA_BOUNDS.minX && px <= UNIKOM_CAMPUS_PLAZA_BOUNDS.maxX
+        ? UNIKOM_CAMPUS_PLAZA_BOUNDS.minZ + radius
+        : px >= 46.6
+          ? DIPATI_UKUR_CORRIDOR_BOUNDS.northSidewalkMinZ + radius
+          : BETUAH_BOUNDS.minZ + radius;
+    const pz = Math.max(
+      minZForX,
+      Math.min(DIPATI_UKUR_CORRIDOR_BOUNDS.southSidewalkMaxZ - radius, c.z)
+    );
     return { x: px, z: pz };
   }
 
@@ -840,7 +899,9 @@ function clampL1Bounds(x: number, z: number, radius: number): { x: number; z: nu
   const inDoorway =
     px >= BETUAH_ENTRANCE_BOUNDS.x - (BETUAH_ENTRANCE_BOUNDS.halfWidth - radius * 0.4) &&
     px <= BETUAH_ENTRANCE_BOUNDS.x + (BETUAH_ENTRANCE_BOUNDS.halfWidth - radius * 0.4);
-  const maxPorchZ = inDoorway ? 17.95 - radius : BETUAH_BOUNDS.maxZ - radius;
+  const maxPorchZ = inDoorway
+    ? DIPATI_UKUR_CORRIDOR_BOUNDS.southSidewalkMaxZ - radius
+    : BETUAH_BOUNDS.maxZ - radius;
   pz = Math.min(maxPorchZ, pz);
 
   if (pz > BETUAH_BOUNDS.maxZ - radius && !inDoorway) {

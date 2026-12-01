@@ -7,6 +7,7 @@ import {
   Lock,
   MapPin,
   Megaphone,
+  MessageSquare,
   Minus,
   Pause,
   PenTool,
@@ -233,6 +234,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
+  const chatOpen = useLabStore((s) => s.chatOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const activeLocation = useLabStore((s) => s.activeLocation);
   const nearExitPortal = useLabStore((s) => s.nearExitPortal);
@@ -252,6 +254,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const mpPlayers = useMultiplayerStore((s) => s.players);
   const mpRemoteStates = useMultiplayerStore((s) => s.remoteStates);
   const mpConn = useMultiplayerStore((s) => s.connectionState);
+  const unreadChatCount = useMultiplayerStore((s) => s.unreadChatCount);
   const audioMuted = useLabStore((s) => s.audioMuted);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
@@ -265,6 +268,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const setAcSwingOn = useLabStore((s) => s.setAcSwingOn);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
+  const toggleChat = useLabStore((s) => s.toggleChat);
   const teleportToLocation = useLabStore((s) => s.teleportToLocation);
   const toggleBetuahTvPower = useLabStore((s) => s.toggleBetuahTvPower);
   const nextBetuahTvChannel = useLabStore((s) => s.nextBetuahTvChannel);
@@ -574,6 +578,34 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                 </>
               )}
               <Button
+                variant={chatOpen ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={toggleChat}
+                data-testid="toggle-chat-btn"
+                aria-expanded={chatOpen}
+                aria-label={
+                  unreadChatCount > 0
+                    ? `Buka obrolan (${unreadChatCount} pesan belum dibaca)`
+                    : 'Buka obrolan lab'
+                }
+                className="relative min-h-[34px] sm:min-h-0"
+              >
+                <MessageSquare
+                  className={`w-3.5 h-3.5 ${chatOpen ? 'text-white' : 'text-[#0046A8]'}`}
+                  aria-hidden="true"
+                />
+                <span>Chat</span>
+                {unreadChatCount > 0 && !chatOpen && (
+                  <span
+                    data-testid="chat-unread-badge"
+                    className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-[2px] bg-[#DC2626] text-white app-mono text-[10px] font-bold leading-none tabular-nums"
+                  >
+                    {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                  </span>
+                )}
+                <Kbd className="hidden sm:inline-flex">T</Kbd>
+              </Button>
+              <Button
                 variant="ghost"
                 size="sm"
                 onClick={pauseLab}
@@ -821,6 +853,9 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     <Kbd>Tab</Kbd> Denah PC
                   </span>
                 )}
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>T</Kbd> Chat
+                </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Kbd>ESC</Kbd> Menu
                 </span>

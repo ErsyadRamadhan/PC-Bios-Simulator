@@ -49,6 +49,7 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
   const monitorPoweredOn = useSimulationStore((s) => s.monitorPoweredOn);
   const hardware = useSimulationStore((s) => s.hardware);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
+  const chatOpen = useLabStore((s) => s.chatOpen);
   const interactionMode = useLabStore((s) => s.interactionMode);
   const isSpectating = useLabStore((s) => s.isSpectating);
 
@@ -76,6 +77,8 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
     if (interactionMode !== 'WORKSTATION') return;
 
     const onKeyDownCapture = (e: KeyboardEvent) => {
+      if (chatOpen) return;
+
       if (isSpectating) {
         if (e.key !== 'Escape') {
           e.stopPropagation();
@@ -102,7 +105,7 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
 
     window.addEventListener('keydown', onKeyDownCapture, true);
     return () => window.removeEventListener('keydown', onKeyDownCapture, true);
-  }, [hardware.connections.keyboardConnected, hardwareModalOpen, interactionMode, isSpectating, simState]);
+  }, [chatOpen, hardware.connections.keyboardConnected, hardwareModalOpen, interactionMode, isSpectating, simState]);
 
   const isMouseStage = MOUSE_ENABLED_PC_STAGES.has(simState);
   const isKeyboardOnlyStage = isSpectating || !isMouseStage;
@@ -114,6 +117,7 @@ export function MonitorDisplaySurface({ onOpenHardware }: MonitorDisplaySurfaceP
       interactionMode === 'WORKSTATION' &&
       !isSpectating &&
       !hardwareModalOpen &&
+      !chatOpen &&
       simState !== 'OFF' &&
       monitorPoweredOn &&
       !isMouseStage,

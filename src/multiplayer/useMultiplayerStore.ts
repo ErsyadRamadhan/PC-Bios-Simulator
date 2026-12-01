@@ -6,7 +6,69 @@ import type {
   GlobalWorldSnapshotRpcResult,
   GlobalWorldStateRecord,
   PlayerStateBroadcastPayload,
+  SharedChatMessage,
 } from './types';
+
+export const MAX_CHAT_MESSAGE_LENGTH = 240;
+export const MAX_CHAT_HISTORY = 120;
+
+const SAFE_HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const SAFE_PC_ID_RE = /^PC-(0[1-9]|1[0-6])$/;
+
+export function sanitizeChatText(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_CHAT_MESSAGE_LENGTH);
+}
+
+export function sanitizeChatMessage(raw: Partial<SharedChatMessage> | null | undefined): SharedChatMessage | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const text = sanitizeChatText(typeof raw.text === 'string' ? raw.text : '');
+  if (!text) return null;
+  const id =
+    typeof raw.id === 'string' && raw.id.trim().length > 0
+      ? raw.id.trim().slice(0, 64)
+      : `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const sender_id =
+    typeof raw.sender_id === 'string' && raw.sender_id.trim().length > 0
+      ? raw.sender_id.trim().slice(0, 64)
+      : 'system';
+  const rawName = typeof raw.username === 'string' ? raw.username : '';
+  const username =
+    rawName
+      .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 24) || 'Praktikan';
+  const avatar_color =
+    typeof raw.avatar_color === 'string' && SAFE_HEX_COLOR_RE.test(raw.avatar_color)
+      ? raw.avatar_color
+      : '#0046A8';
+  const location = raw.location === 'LAB' || raw.location === 'BETUAH' ? raw.location : undefined;
+  const seated_pc_id =
+    typeof raw.seated_pc_id === 'string' && SAFE_PC_ID_RE.test(raw.seated_pc_id)
+      ? (raw.seated_pc_id as SharedChatMessage['seated_pc_id'])
+      : null;
+  const kind = raw.kind === 'system' ? 'system' : 'chat';
+  const sent_at =
+    typeof raw.sent_at === 'number' && Number.isFinite(raw.sent_at) && raw.sent_at > 0
+      ? raw.sent_at
+      : Date.now();
+
+  return {
+    id,
+    sender_id,
+    username,
+    avatar_color,
+    text,
+    location,
+    seated_pc_id,
+    kind,
+    sent_at,
+  };
+}
 
 const AVATAR_PALETTE = [
   '#f07b3f',
@@ -82,6 +144,8 @@ export interface MultiplayerStoreState {
   worldState: GlobalWorldStateRecord | null;
   onlinePlayerIds: string[];
   remoteStates: Record<string, PlayerStateBroadcastPayload>;
+  chatMessages: SharedChatMessage[];
+  unreadChatCount: number;
   sessionToken: string | null;
   lastHeartbeatAt: number | null;
 
@@ -93,6 +157,9 @@ export interface MultiplayerStoreState {
   upsertRemoteState: (state: PlayerStateBroadcastPayload) => void;
   removeRemotePlayer: (playerId: string) => void;
   pruneRemoteStates: (maxAgeMs?: number) => void;
+  addChatMessage: (msg: SharedChatMessage, options?: { incrementUnread?: boolean }) => void;
+  mergeChatHistory: (messages: SharedChatMessage[]) => void;
+  clearUnreadChat: () => void;
   setPlayers: (players: GlobalPlayerRecord[]) => void;
   setWorldState: (world: GlobalWorldStateRecord | null) => void;
   setLastHeartbeatAt: (ts: number) => void;
@@ -112,6 +179,8 @@ export const useMultiplayerStore = create<MultiplayerStoreState>((set) => ({
   worldState: null,
   onlinePlayerIds: [],
   remoteStates: {},
+  chatMessages: [],
+  unreadChatCount: 0,
   sessionToken: null,
   lastHeartbeatAt: null,
 
@@ -183,6 +252,47 @@ export const useMultiplayerStore = create<MultiplayerStoreState>((set) => ({
       return changed ? { remoteStates: next } : state;
     }),
 
+  addChatMessage: (rawMsg, options) =>
+    set((state) => {
+      const msg = sanitizeChatMessage(rawMsg);
+      if (!msg) return state;
+      if (state.chatMessages.some((m) => m.id === msg.id)) {
+        return state;
+      }
+      const next = [...state.chatMessages, msg];
+      const trimmed = next.length > MAX_CHAT_HISTORY ? next.slice(next.length - MAX_CHAT_HISTORY) : next;
+      const shouldBump = Boolean(options?.incrementUnread) && msg.kind === 'chat';
+      return {
+        chatMessages: trimmed,
+        unreadChatCount: shouldBump ? Math.min(99, state.unreadChatCount + 1) : state.unreadChatCount,
+      };
+    }),
+
+  mergeChatHistory: (messages) =>
+    set((state) => {
+      if (!Array.isArray(messages) || messages.length === 0) return state;
+      const byId = new Map<string, SharedChatMessage>();
+      for (const existing of state.chatMessages) {
+        byId.set(existing.id, existing);
+      }
+      let added = false;
+      for (const raw of messages) {
+        const clean = sanitizeChatMessage(raw);
+        if (clean && !byId.has(clean.id)) {
+          byId.set(clean.id, clean);
+          added = true;
+        }
+      }
+      if (!added) return state;
+      const sorted = Array.from(byId.values()).sort((a, b) => a.sent_at - b.sent_at);
+      const trimmed =
+        sorted.length > MAX_CHAT_HISTORY ? sorted.slice(sorted.length - MAX_CHAT_HISTORY) : sorted;
+      return { chatMessages: trimmed };
+    }),
+
+  clearUnreadChat: () =>
+    set((state) => (state.unreadChatCount === 0 ? state : { unreadChatCount: 0 })),
+
   setPlayers: (players) => set({ players }),
 
   setWorldState: (worldState) => set({ worldState }),
@@ -219,6 +329,8 @@ export const useMultiplayerStore = create<MultiplayerStoreState>((set) => ({
       worldState: null,
       onlinePlayerIds: [],
       remoteStates: {},
+      chatMessages: [],
+      unreadChatCount: 0,
       sessionToken: null,
       lastHeartbeatAt: null,
     }),

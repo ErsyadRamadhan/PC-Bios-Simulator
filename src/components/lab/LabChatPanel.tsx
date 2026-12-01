@@ -1,0 +1,497 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
+import { ArrowDown, MessageSquare, Send, X } from 'lucide-react';
+import { soundEngine } from '../../audio/soundEngine';
+import { useMobileLayout } from '../../hooks/useMobileLayout';
+import { multiplayerService } from '../../multiplayer/multiplayerService';
+import type { SharedChatMessage } from '../../multiplayer/types';
+import {
+  MAX_CHAT_MESSAGE_LENGTH,
+  useMultiplayerStore,
+} from '../../multiplayer/useMultiplayerStore';
+import { useLabStore } from '../../store';
+import { Button, Kbd } from '../ui';
+
+const QUICK_STARTERS = [
+  'Halo semua!',
+  'Ada yang bisa bantu setting BIOS?',
+  'Lagi nongkrong di Betuah',
+] as const;
+
+const PREVIEW_TTL_MS = 10000;
+
+function formatChatTime(ts: number): string {
+  try {
+    const d = new Date(ts);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  } catch {
+    return '--:--';
+  }
+}
+
+export interface LabChatPanelProps {
+  onBeforeOpen?: () => void;
+}
+
+export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
+  const { showTouchControls } = useMobileLayout();
+  const interactionMode = useLabStore((s) => s.interactionMode);
+  const chatOpen = useLabStore((s) => s.chatOpen);
+  const setChatOpen = useLabStore((s) => s.setChatOpen);
+  const activeLocation = useLabStore((s) => s.activeLocation);
+  const focusedWorkstationId = useLabStore((s) => s.focusedWorkstationId);
+  const locatorOpen = useLabStore((s) => s.locatorOpen);
+  const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
+  const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
+  const acModalOpen = useLabStore((s) => s.acModalOpen);
+  const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
+  const lecturerModal = useLabStore((s) => s.lecturerModal);
+
+  const playerId = useMultiplayerStore((s) => s.playerId);
+  const mpConn = useMultiplayerStore((s) => s.connectionState);
+  const mpPlayers = useMultiplayerStore((s) => s.players);
+  const mpRemoteStates = useMultiplayerStore((s) => s.remoteStates);
+  const chatMessages = useMultiplayerStore((s) => s.chatMessages);
+  const clearUnreadChat = useMultiplayerStore((s) => s.clearUnreadChat);
+
+  const [draft, setDraft] = useState('');
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [isNearBottom, setIsNearBottom] = useState(true);
+  const [hasNewWhileScrolledUp, setHasNewWhileScrolledUp] = useState(false);
+  const [previewTick, setPreviewTick] = useState(() => Date.now());
+
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLOListElement | null>(null);
+  const prevMsgCountRef = useRef(chatMessages.length);
+
+  const canRenderPanel = interactionMode !== 'START' && interactionMode !== 'PAUSED';
+
+  const onlineCount = useMemo(() => {
+    const ids = new Set<string>();
+    for (const p of mpPlayers) {
+      if (p.connection_status === 'online') ids.add(p.player_id);
+    }
+    for (const r of Object.values(mpRemoteStates)) {
+      if (r.player_id) ids.add(r.player_id);
+    }
+    return ids.size > 0 ? ids.size : mpConn === 'connected' ? 1 : 0;
+  }, [mpConn, mpPlayers, mpRemoteStates]);
+
+  const scrollToBottom = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    setIsNearBottom(true);
+    setHasNewWhileScrolledUp(false);
+  }, []);
+
+  // Clear unread count and focus input whenever chat opens
+  useEffect(() => {
+    if (!chatOpen || !canRenderPanel) return;
+    onBeforeOpen?.();
+    clearUnreadChat();
+    setErrorText(null);
+    const frameId = window.requestAnimationFrame(() => {
+      scrollToBottom();
+      inputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [canRenderPanel, chatOpen, clearUnreadChat, onBeforeOpen, scrollToBottom]);
+
+  // Smart auto-scroll when new messages arrive
+  useEffect(() => {
+    const prevCount = prevMsgCountRef.current;
+    prevMsgCountRef.current = chatMessages.length;
+    if (!chatOpen || chatMessages.length <= prevCount) return;
+
+    const latest = chatMessages[chatMessages.length - 1];
+    if (isNearBottom || latest?.sender_id === playerId) {
+      window.requestAnimationFrame(scrollToBottom);
+    } else {
+      setHasNewWhileScrolledUp(true);
+    }
+  }, [chatMessages, chatOpen, isNearBottom, playerId, scrollToBottom]);
+
+  // Periodically expire closed-chat floating preview lines
+  useEffect(() => {
+    if (chatOpen || chatMessages.length === 0) return;
+    setPreviewTick(Date.now());
+    const id = window.setInterval(() => {
+      setPreviewTick(Date.now());
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [chatMessages.length, chatOpen]);
+
+  // Clear unread automatically when messages arrive while chat is open
+  useEffect(() => {
+    if (chatOpen && canRenderPanel) {
+      clearUnreadChat();
+    }
+  }, [canRenderPanel, chatMessages.length, chatOpen, clearUnreadChat]);
+
+  const handleListScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const near = distanceFromBottom <= 36;
+    setIsNearBottom(near);
+    if (near) {
+      setHasNewWhileScrolledUp(false);
+    }
+  };
+
+  const submitMessage = (rawText: string) => {
+    const res = multiplayerService.sendChatMessage(rawText, {
+      location: activeLocation,
+      seatedPcId: interactionMode === 'WORKSTATION' ? focusedWorkstationId : null,
+    });
+    if (!res.ok) {
+      if (res.error === 'RATE_LIMITED') {
+        const secs = Math.max(1, Math.ceil((res.retryAfterMs ?? 1000) / 1000));
+        setErrorText(`Terlalu cepat mengirim pesan. Tunggu ${secs} detik.`);
+      } else {
+        setErrorText('Tulis pesan terlebih dahulu sebelum mengirim.');
+      }
+      return;
+    }
+    soundEngine.playChatSend();
+    setDraft('');
+    setErrorText(null);
+    window.requestAnimationFrame(() => {
+      scrollToBottom();
+      inputRef.current?.focus();
+    });
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    submitMessage(draft);
+  };
+
+  const handlePanelKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setChatOpen(false);
+      return;
+    }
+    // Prevent typing/navigation inside chat from triggering 3D room, BIOS, or Windows Setup keys
+    e.stopPropagation();
+  };
+
+  if (!canRenderPanel) {
+    return null;
+  }
+
+  // Closed mode: compact non-blocking live preview feed for fresh messages during roaming
+  if (!chatOpen) {
+    const otherModalOpen =
+      locatorOpen ||
+      hardwareModalOpen ||
+      projectorModalOpen ||
+      acModalOpen ||
+      betuahDjModalOpen ||
+      lecturerModal !== null;
+
+    if (
+      otherModalOpen ||
+      (interactionMode !== 'ROAMING' && interactionMode !== 'BETUAH_SEAT')
+    ) {
+      return null;
+    }
+
+    const recentMessages = chatMessages
+      .filter((m) => previewTick - m.sent_at <= PREVIEW_TTL_MS)
+      .slice(-3);
+
+    if (recentMessages.length === 0) {
+      return null;
+    }
+
+    return (
+      <div
+        data-testid="chat-live-preview"
+        aria-live="polite"
+        className={`pointer-events-none fixed z-10 w-[min(320px,calc(100vw-1.5rem))] space-y-1 app-ui ${
+          showTouchControls ? 'top-14 left-2.5' : 'bottom-16 left-4'
+        }`}
+      >
+        {recentMessages.map((msg) => (
+          <div
+            key={msg.id}
+            className="rounded-[2px] bg-[#0A1D3D]/92 border-l-2 border-[#0B66E4] px-2.5 py-1.5 text-[11.5px] text-white shadow-[var(--shadow-sm)] leading-snug break-words"
+          >
+            {msg.kind === 'system' ? (
+              <span className="app-mono text-[10.5px] text-[#BAE6FD]">{msg.text}</span>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5 font-semibold mr-1.5">
+                  <span
+                    className="size-2 rounded-[1px] shrink-0 inline-block"
+                    style={{ backgroundColor: msg.avatar_color }}
+                    aria-hidden="true"
+                  />
+                  <span>{msg.username}:</span>
+                </span>
+                <span className="text-[#F4F8FF]">{msg.text}</span>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const connStatusLabel =
+    mpConn === 'connected'
+      ? `Online · ${onlineCount}`
+      : mpConn === 'connecting' || mpConn === 'reconnecting'
+        ? 'Menyambung...'
+        : 'Mode Lokal';
+
+  const connDotClass =
+    mpConn === 'connected'
+      ? 'bg-[#34D399]'
+      : mpConn === 'connecting' || mpConn === 'reconnecting'
+        ? 'bg-[#FBBF24]'
+        : 'bg-[#93C5FD]';
+
+  const showCharCounter = draft.length >= 160;
+  const trimmedEmpty = draft.trim().length === 0;
+
+  return (
+    <section
+      data-testid="lab-chat-panel"
+      data-chat-panel="true"
+      role="dialog"
+      aria-label="Obrolan Lab UNIKOM"
+      onKeyDown={handlePanelKeyDown}
+      className={`fixed z-40 flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] overflow-hidden app-ui ${
+        showTouchControls
+          ? 'left-2.5 right-2.5 bottom-2.5 max-h-[min(68dvh,440px)]'
+          : 'bottom-12 left-4 w-[364px] max-w-[calc(100vw-2rem)] h-[420px] max-h-[calc(100dvh-6rem)]'
+      }`}
+      style={
+        showTouchControls
+          ? { bottom: 'max(0.625rem, env(safe-area-inset-bottom))' }
+          : undefined
+      }
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <MessageSquare className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <h2 className="app-display text-[13.5px] font-bold leading-tight truncate">
+              Obrolan Lab
+            </h2>
+            <div className="flex items-center gap-1.5 app-mono text-[10px] text-[#DBEAFE]">
+              <span className={`size-1.5 rounded-full shrink-0 ${connDotClass}`} aria-hidden="true" />
+              <span>{connStatusLabel}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Kbd className="hidden sm:inline-flex bg-[#0A1D3D] border-[#2D5597] text-[#DBEAFE]">
+            ESC
+          </Kbd>
+          <Button
+            variant="icon"
+            size="sm"
+            onClick={() => setChatOpen(false)}
+            data-testid="chat-close-btn"
+            aria-label="Tutup obrolan"
+            className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30 size-9 sm:size-7"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Message Feed */}
+      <div className="relative flex-1 min-h-0 bg-[#F4F8FF] flex flex-col">
+        <ol
+          ref={listRef}
+          onScroll={handleListScroll}
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions text"
+          aria-label="Daftar pesan obrolan"
+          data-testid="chat-message-list"
+          className="flex-1 min-h-0 overflow-y-auto app-scroll p-3 space-y-2 list-none m-0"
+        >
+          {chatMessages.length === 0 ? (
+            <li
+              data-testid="chat-empty-state"
+              className="rounded-[3px] bg-white border border-[#D6E4F7] p-3.5 text-center space-y-2.5"
+            >
+              <p className="text-[12px] text-[#334E73] leading-relaxed">
+                Belum ada pesan. Sapa praktikan lain atau tanyakan kendala BIOS &amp; instalasi di sini.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {QUICK_STARTERS.map((starter, idx) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    data-testid={`chat-quick-starter-${idx}`}
+                    onClick={() => submitMessage(starter)}
+                    className="rounded-[2px] border border-[#B8D0EE] bg-[#F4F8FF] hover:bg-[#EAF2FF] hover:border-[#0B66E4] px-2.5 py-1.5 text-[11px] font-medium text-[#0046A8] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
+            </li>
+          ) : (
+            chatMessages.map((msg) => (
+              <ChatMessageRow key={msg.id} msg={msg} isSelf={msg.sender_id === playerId} />
+            ))
+          )}
+        </ol>
+
+        {hasNewWhileScrolledUp && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            data-testid="chat-jump-bottom-btn"
+            className="absolute bottom-2.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-[2px] bg-[#0046A8] hover:bg-[#00388A] text-white border border-[#93C5FD] px-2.5 py-1 text-[11px] font-semibold shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+          >
+            <ArrowDown className="w-3 h-3" aria-hidden="true" />
+            <span>Pesan baru</span>
+          </button>
+        )}
+      </div>
+
+      {/* Composer */}
+      <form
+        onSubmit={handleSubmit}
+        className="p-2.5 bg-white border-t border-[#D6E4F7] space-y-1.5 shrink-0"
+      >
+        <div className="flex items-center gap-1.5">
+          <label htmlFor="lab-chat-input" className="sr-only">
+            Tulis pesan obrolan
+          </label>
+          <input
+            ref={inputRef}
+            id="lab-chat-input"
+            data-testid="chat-message-input"
+            type="text"
+            value={draft}
+            maxLength={MAX_CHAT_MESSAGE_LENGTH}
+            autoComplete="off"
+            aria-invalid={errorText ? 'true' : undefined}
+            aria-describedby={errorText ? 'lab-chat-error' : undefined}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (errorText) setErrorText(null);
+            }}
+            placeholder="Ketik pesan ke semua praktikan..."
+            className="flex-1 min-w-0 rounded-[2px] border border-[#9BBCE8] bg-[#F4F8FF] px-2.5 py-2 sm:py-1.5 text-[16px] sm:text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30 focus:outline-none"
+          />
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            disabled={trimmedEmpty}
+            data-testid="chat-send-btn"
+            aria-label="Kirim pesan"
+            title={trimmedEmpty ? 'Ketik pesan terlebih dahulu' : 'Kirim pesan (Enter)'}
+            className="min-h-[40px] sm:min-h-[34px] px-3"
+          >
+            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden min-[380px]:inline">Kirim</span>
+          </Button>
+        </div>
+
+        {(errorText || showCharCounter) && (
+          <div className="flex items-center justify-between gap-2 px-0.5 text-[11px]">
+            {errorText ? (
+              <span
+                id="lab-chat-error"
+                role="alert"
+                data-testid="chat-error-msg"
+                className="font-medium text-[#B91C1C]"
+              >
+                {errorText}
+              </span>
+            ) : (
+              <span />
+            )}
+            {showCharCounter && (
+              <span className="app-mono text-[10.5px] text-[#526C91] tabular-nums shrink-0">
+                {draft.length}/{MAX_CHAT_MESSAGE_LENGTH}
+              </span>
+            )}
+          </div>
+        )}
+      </form>
+    </section>
+  );
+}
+
+function ChatMessageRow({ msg, isSelf }: { msg: SharedChatMessage; isSelf: boolean }) {
+  if (msg.kind === 'system') {
+    return (
+      <li
+        data-testid={`chat-msg-${msg.id}`}
+        className="text-center py-0.5"
+      >
+        <span className="inline-block rounded-[2px] bg-[#E8F1FD] border border-[#D6E4F7] px-2 py-0.5 app-mono text-[10.5px] text-[#334E73]">
+          {msg.text}
+        </span>
+      </li>
+    );
+  }
+
+  const contextTag = msg.seated_pc_id
+    ? msg.seated_pc_id
+    : msg.location === 'BETUAH'
+      ? 'Betuah'
+      : null;
+
+  return (
+    <li
+      data-testid={`chat-msg-${msg.id}`}
+      className={`rounded-[3px] border px-2.5 py-2 space-y-1 ${
+        isSelf
+          ? 'bg-[#EAF2FF] border-[#9BBCE8]'
+          : 'bg-white border-[#D6E4F7]'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            className="size-2 rounded-[1px] shrink-0"
+            style={{ backgroundColor: msg.avatar_color }}
+            aria-hidden="true"
+          />
+          <span className="text-[11.5px] font-semibold text-[#0B1D3A] truncate">
+            {msg.username}
+            {isSelf && <span className="font-normal text-[#334E73]"> (Anda)</span>}
+          </span>
+          {contextTag && (
+            <span className="rounded-[2px] bg-[#F4F8FF] border border-[#BDD3F0] px-1 py-0.25 app-mono text-[9.5px] font-semibold text-[#0046A8] shrink-0">
+              {contextTag}
+            </span>
+          )}
+        </div>
+        <time className="app-mono text-[10px] text-[#526C91] tabular-nums shrink-0">
+          {formatChatTime(msg.sent_at)}
+        </time>
+      </div>
+      <p className="text-[12.5px] text-[#0B1D3A] leading-snug break-words whitespace-pre-wrap select-text">
+        {msg.text}
+      </p>
+    </li>
+  );
+}

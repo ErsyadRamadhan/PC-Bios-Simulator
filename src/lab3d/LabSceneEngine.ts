@@ -760,6 +760,15 @@ export class LabSceneEngine {
     }
   }
 
+  public clearMovementKeys(): void {
+    this.keys.clear();
+    this.clearVirtualMove();
+  }
+
+  public showAvatarChatBubble(playerId: string, text: string): void {
+    this.remoteAvatars?.showChatBubble(playerId, text);
+  }
+
   private bindEvents(): void {
     window.addEventListener('resize', this.onResize);
     window.addEventListener('orientationchange', this.onResize);
@@ -2029,6 +2038,7 @@ export class LabSceneEngine {
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
       !lab.betuahDjModalOpen &&
+      !lab.chatOpen &&
       lab.lecturerModal === null
     ) {
       if (!lab.pointerLocked && e.target === this.webglRenderer?.domElement) {
@@ -2761,6 +2771,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
+      lab.chatOpen ||
       lab.lecturerModal !== null
     ) {
       return;
@@ -2792,6 +2803,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
+      lab.chatOpen ||
       lab.lecturerModal !== null
     ) {
       return;
@@ -2881,7 +2893,7 @@ export class LabSceneEngine {
       return;
     }
 
-    if (lab.interactionMode !== 'ROAMING') {
+    if (lab.interactionMode !== 'ROAMING' || inTextInput) {
       return;
     }
 

@@ -465,6 +465,46 @@ class SoundEngine {
     });
   }
 
+  playChatSend(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(740, now + 0.055);
+    gain.gain.setValueAtTime(0.05 * vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
+  playChatReceive(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, idx) => {
+      const start = now + idx * 0.075;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.055 * vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.15);
+    });
+  }
+
   playPortalWarp(): void {
     const ctx = this.ensureContext();
     const vol = this.getVolume();

@@ -210,6 +210,7 @@ export function MobilePcKeyboard({
   const isSpectating = useLabStore((s) => s.isSpectating);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
+  const chatOpen = useLabStore((s) => s.chatOpen);
   const mobilePcKeyboardOpen = useLabStore((s) => s.mobilePcKeyboardOpen);
   const setMobilePcKeyboardOpen = useLabStore((s) => s.setMobilePcKeyboardOpen);
 
@@ -258,6 +259,7 @@ export function MobilePcKeyboard({
     mobilePcKeyboardOpen &&
     interactionMode === 'WORKSTATION' &&
     !isSpectating &&
+    !chatOpen &&
     !hardwareModalOpen &&
     !locatorOpen &&
     simState !== 'OFF' &&

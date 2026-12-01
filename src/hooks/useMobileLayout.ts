@@ -11,8 +11,28 @@ export interface MobileLayoutSnapshot {
 }
 
 export interface MobileLayoutState extends MobileLayoutSnapshot {
+  isMobilePhone: boolean;
   showTouchControls: boolean;
   touchControlsMode: TouchControlsMode;
+}
+
+const MOBILE_PHONE_UA_RE =
+  /Android.*Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|Mobile Safari/i;
+
+export function isMobilePhoneDevice(
+  snapshot: Pick<
+    MobileLayoutSnapshot,
+    'viewportWidth' | 'viewportHeight' | 'isCompactViewport' | 'isLandscapePhone'
+  >,
+  userAgent?: string
+): boolean {
+  const ua =
+    userAgent !== undefined
+      ? userAgent
+      : typeof navigator !== 'undefined'
+        ? navigator.userAgent
+        : '';
+  return MOBILE_PHONE_UA_RE.test(ua) || snapshot.isCompactViewport || snapshot.isLandscapePhone;
 }
 
 export function detectMobileLayoutSnapshot(): MobileLayoutSnapshot {
@@ -123,6 +143,7 @@ export function useMobileLayout(): MobileLayoutState {
 
   return {
     ...snapshot,
+    isMobilePhone: isMobilePhoneDevice(snapshot),
     touchControlsMode,
     showTouchControls: resolveShowTouchControls(snapshot, touchControlsMode),
   };

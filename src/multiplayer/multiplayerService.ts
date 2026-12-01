@@ -1,6 +1,10 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient, getSupabaseConfig } from './supabaseClient';
-import { useMultiplayerStore } from './useMultiplayerStore';
+import {
+  sanitizeChatMessage,
+  sanitizeChatText,
+  useMultiplayerStore,
+} from './useMultiplayerStore';
 import type {
   AnimationState,
   BroadcastEnvelope,
@@ -14,6 +18,7 @@ import type {
   PlayerStateBroadcastPayload,
   PresenceMeta,
   RemoteWorkstationStatePayload,
+  SharedChatMessage,
   SharedClassAnnouncement,
   SharedPartitionChallengeBroadcast,
   SharedProjectorState,
@@ -26,6 +31,13 @@ import type { WorkstationId } from '../store/workstationRegistry';
 
 export const GLOBAL_CHANNEL_NAME = 'global-lab-world';
 
+export interface ChatSendResult {
+  ok: boolean;
+  message?: SharedChatMessage;
+  error?: 'EMPTY_MESSAGE' | 'RATE_LIMITED';
+  retryAfterMs?: number;
+}
+
 export interface MultiplayerHandlers {
   onRemoteProjector?: (state: SharedProjectorState) => void;
   onRemoteRoomLights?: (state: SharedRoomLightsState) => void;
@@ -35,6 +47,7 @@ export interface MultiplayerHandlers {
   onRemoteWhiteboardBroadcast?: (payload: WhiteboardBroadcastPayload) => void;
   onRemoteWhiteboardSync?: (state: SharedWhiteboardState) => void;
   onRemoteWorkstation?: (payload: RemoteWorkstationStatePayload) => void;
+  onRemoteChatMessage?: (message: SharedChatMessage) => void;
 }
 
 function makeEventId(prefix: string): string {
@@ -70,6 +83,8 @@ class MultiplayerService {
   private latestRoomEnvironmentState: SharedRoomEnvironmentState | null = null;
   private pendingRoomEnvBroadcast: SharedRoomEnvironmentState | null = null;
   private latestPartitionChallenge: SharedPartitionChallengeBroadcast | null = null;
+  private recentChatHistory: SharedChatMessage[] = [];
+  private chatSendTimestamps: number[] = [];
   private serverClockOffsetMs = 0;
 
   private latestPosition: PlayerPosition = { x: 0, y: 1.66, z: 5.9 };
@@ -231,6 +246,8 @@ class MultiplayerService {
     this.latestRoomEnvironmentState = null;
     this.pendingRoomEnvBroadcast = null;
     this.latestPartitionChallenge = null;
+    this.recentChatHistory = [];
+    this.chatSendTimestamps = [];
     this.serverClockOffsetMs = 0;
     store.resetSessionState();
     this.isDisconnecting = false;
@@ -705,6 +722,33 @@ class MultiplayerService {
           } satisfies BroadcastEnvelope<SharedPartitionChallengeBroadcast>,
         });
       }
+      if (this.recentChatHistory.length > 0 && mpNow.connectionState === 'connected') {
+        void channel.send({
+          type: 'broadcast',
+          event: 'chat_history',
+          payload: {
+            eventId: makeEventId('chat-hist'),
+            sender_id: mpNow.playerId,
+            sent_at: Date.now(),
+            payload: this.recentChatHistory.slice(-25),
+          } satisfies BroadcastEnvelope<SharedChatMessage[]>,
+        });
+      }
+      const cleanJoinName = sanitizeChatText(joined.username || '').slice(0, 24);
+      if (cleanJoinName) {
+        useMultiplayerStore.getState().addChatMessage(
+          {
+            id: `sys-join-${joined.eventId}`,
+            sender_id: 'system',
+            username: 'Sistem',
+            avatar_color: '#0046A8',
+            text: `${cleanJoinName} bergabung ke lab.`,
+            kind: 'system',
+            sent_at: Date.now(),
+          },
+          { incrementUnread: false }
+        );
+      }
     });
 
     channel.on('broadcast', { event: 'player_state' }, ({ payload }) => {
@@ -722,8 +766,28 @@ class MultiplayerService {
       const left = payload as PlayerLeftBroadcastPayload | undefined;
       if (!left || left.player_id === useMultiplayerStore.getState().playerId) return;
       if (!this.recordEventId(left.eventId)) return;
+      const mpState = useMultiplayerStore.getState();
+      const leavingName =
+        mpState.players.find((p) => p.player_id === left.player_id)?.username ??
+        mpState.remoteStates[left.player_id]?.username ??
+        '';
       this.recentlyLeftAt.set(left.player_id, Date.now());
-      useMultiplayerStore.getState().removeRemotePlayer(left.player_id);
+      mpState.removeRemotePlayer(left.player_id);
+      const cleanLeaveName = sanitizeChatText(leavingName).slice(0, 24);
+      if (cleanLeaveName) {
+        useMultiplayerStore.getState().addChatMessage(
+          {
+            id: `sys-left-${left.eventId}`,
+            sender_id: 'system',
+            username: 'Sistem',
+            avatar_color: '#526C91',
+            text: `${cleanLeaveName} meninggalkan lab.`,
+            kind: 'system',
+            sent_at: Date.now(),
+          },
+          { incrementUnread: false }
+        );
+      }
       this.scheduleRefreshSnapshot();
     });
 
@@ -775,6 +839,31 @@ class MultiplayerService {
       if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
       if (!this.recordEventId(env.eventId)) return;
       this.handlers.onRemoteWorkstation?.(env.payload);
+    });
+
+    channel.on('broadcast', { event: 'chat_message' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<SharedChatMessage> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.applyRemoteChatMessage(env.payload);
+    });
+
+    channel.on('broadcast', { event: 'chat_history' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<SharedChatMessage[]> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      if (!Array.isArray(env.payload) || env.payload.length === 0) return;
+      const sanitizedList: SharedChatMessage[] = [];
+      for (const item of env.payload.slice(-30)) {
+        const clean = sanitizeChatMessage(item);
+        if (clean && clean.kind === 'chat') {
+          sanitizedList.push(clean);
+          this.recordChatHistory(clean);
+        }
+      }
+      if (sanitizedList.length > 0) {
+        useMultiplayerStore.getState().mergeChatHistory(sanitizedList);
+      }
     });
 
     this.channel = channel;
@@ -1234,6 +1323,94 @@ class MultiplayerService {
     if (forcePersist && client) {
       void this.persistWorldStatePatch('workstation', fullPayload);
     }
+  }
+
+  private recordChatHistory(msg: SharedChatMessage): void {
+    if (msg.kind !== 'chat') return;
+    if (this.recentChatHistory.some((m) => m.id === msg.id)) return;
+    this.recentChatHistory.push(msg);
+    if (this.recentChatHistory.length > 30) {
+      this.recentChatHistory = this.recentChatHistory.slice(-30);
+    }
+  }
+
+  public applyRemoteChatMessage(raw: Partial<SharedChatMessage> | null | undefined): SharedChatMessage | null {
+    const clean = sanitizeChatMessage(raw);
+    if (!clean) return null;
+    if (clean.sender_id === useMultiplayerStore.getState().playerId) return null;
+    if (!this.recordEventId(`chat-msg-${clean.id}`)) return null;
+    // Stamp with receiver clock if remote clock is wildly skewed (>5m) while preserving relative order
+    const now = Date.now();
+    const stamped: SharedChatMessage =
+      Math.abs(now - clean.sent_at) > 5 * 60 * 1000 ? { ...clean, sent_at: now } : clean;
+    this.recordChatHistory(stamped);
+    this.handlers.onRemoteChatMessage?.(stamped);
+    return stamped;
+  }
+
+  public sendChatMessage(
+    rawText: string,
+    context?: {
+      location?: 'LAB' | 'BETUAH';
+      seatedPcId?: WorkstationId | null;
+      nowMs?: number;
+    }
+  ): ChatSendResult {
+    const text = sanitizeChatText(rawText);
+    if (!text) {
+      return { ok: false, error: 'EMPTY_MESSAGE' };
+    }
+
+    const now = context?.nowMs ?? Date.now();
+    const windowMs = 4000;
+    const maxBurst = 5;
+    this.chatSendTimestamps = this.chatSendTimestamps.filter((ts) => now - ts < windowMs);
+    if (this.chatSendTimestamps.length >= maxBurst) {
+      const oldest = this.chatSendTimestamps[0];
+      return {
+        ok: false,
+        error: 'RATE_LIMITED',
+        retryAfterMs: Math.max(250, windowMs - (now - oldest)),
+      };
+    }
+    this.chatSendTimestamps.push(now);
+
+    const store = useMultiplayerStore.getState();
+    const message: SharedChatMessage = {
+      id: makeEventId('chat'),
+      sender_id: store.playerId,
+      username: store.username || 'Praktikan',
+      avatar_color: store.avatarColor,
+      text,
+      location: context?.location,
+      seated_pc_id: context?.seatedPcId ?? null,
+      kind: 'chat',
+      sent_at: now,
+    };
+
+    this.recordChatHistory(message);
+    store.addChatMessage(message, { incrementUnread: false });
+
+    const channel = this.channel;
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'chat_message',
+        payload: {
+          eventId: makeEventId('chat-ev'),
+          sender_id: store.playerId,
+          sent_at: now,
+          payload: message,
+        } satisfies BroadcastEnvelope<SharedChatMessage>,
+      });
+    }
+
+    return { ok: true, message };
+  }
+
+  public resetChatRateLimitForTests(): void {
+    this.chatSendTimestamps = [];
+    this.recentChatHistory = [];
   }
 }
 

@@ -79,6 +79,10 @@ interface AvatarEntry {
   labelCanvas: HTMLCanvasElement;
   labelTexture: THREE.CanvasTexture;
   lastLabelKey: string;
+  chatSprite: THREE.Sprite | null;
+  chatCanvas: HTMLCanvasElement | null;
+  chatTexture: THREE.CanvasTexture | null;
+  chatExpiresAt: number;
   targetPos: THREE.Vector3;
   targetYaw: number;
   currentYaw: number;
@@ -783,6 +787,10 @@ export class RemoteAvatarManager {
       labelCanvas,
       labelTexture,
       lastLabelKey: '',
+      chatSprite: null,
+      chatCanvas: null,
+      chatTexture: null,
+      chatExpiresAt: 0,
       targetPos: new THREE.Vector3(0, 0, 5.9),
       targetYaw: 0,
       currentYaw: 0,
@@ -841,6 +849,102 @@ export class RemoteAvatarManager {
     ctx.fillText(text, 38, h / 2 + 2);
 
     entry.labelTexture.needsUpdate = true;
+  }
+
+  public showChatBubble(playerId: string, text: string, durationMs = 6000): void {
+    const entry = this.avatars.get(playerId);
+    if (!entry) return;
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+
+    if (!entry.chatSprite || !entry.chatCanvas || !entry.chatTexture) {
+      const chatCanvas = document.createElement('canvas');
+      chatCanvas.width = 440;
+      chatCanvas.height = 112;
+      const chatTexture = new THREE.CanvasTexture(chatCanvas);
+      chatTexture.colorSpace = THREE.SRGBColorSpace;
+      const chatMat = new THREE.SpriteMaterial({
+        map: chatTexture,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+      });
+      const chatSprite = new THREE.Sprite(chatMat);
+      chatSprite.scale.set(1.42, 0.36, 1);
+      chatSprite.position.set(0, entry.labelSprite.position.y + 0.32, 0);
+      entry.root.add(chatSprite);
+      entry.chatSprite = chatSprite;
+      entry.chatCanvas = chatCanvas;
+      entry.chatTexture = chatTexture;
+    }
+
+    const ctx = entry.chatCanvas.getContext('2d');
+    if (ctx) {
+      const w = entry.chatCanvas.width;
+      const h = entry.chatCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Wrap into at most 2 crisp lines
+      const maxChars = 28;
+      const words = clean.split(' ');
+      const lines: string[] = [];
+      let curr = '';
+      for (const word of words) {
+        const next = curr ? `${curr} ${word}` : word;
+        if (next.length <= maxChars) {
+          curr = next;
+        } else {
+          if (curr) lines.push(curr);
+          curr = word.length > maxChars ? `${word.slice(0, maxChars - 1)}...` : word;
+          if (lines.length === 1) break;
+        }
+      }
+      if (curr && lines.length < 2) {
+        lines.push(curr);
+      }
+      if (lines.length === 2 && clean.length > lines.join(' ').length + 1) {
+        lines[1] = `${lines[1].slice(0, maxChars - 3)}...`;
+      }
+
+      const boxH = lines.length > 1 ? 82 : 56;
+      const boxY = h - 18 - boxH;
+      const boxX = 16;
+      const boxW = w - 32;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0046A8';
+      ctx.lineWidth = 4;
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+      // Downward pointer notch
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - 12, boxY + boxH - 1);
+      ctx.lineTo(w / 2, boxY + boxH + 14);
+      ctx.lineTo(w / 2 + 12, boxY + boxH - 1);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '600 22px "IBM Plex Sans", "Segoe UI", sans-serif';
+      ctx.fillStyle = '#0B1D3A';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (lines.length === 1) {
+        ctx.fillText(lines[0], w / 2, boxY + boxH / 2);
+      } else {
+        ctx.fillText(lines[0], w / 2, boxY + boxH / 2 - 14);
+        ctx.fillText(lines[1], w / 2, boxY + boxH / 2 + 15);
+      }
+      ctx.textAlign = 'left';
+
+      entry.chatTexture.needsUpdate = true;
+    }
+
+    entry.chatExpiresAt = Date.now() + durationMs;
+    entry.chatSprite.visible = true;
+    (entry.chatSprite.material as THREE.SpriteMaterial).opacity = 1;
   }
 
   public syncState(
@@ -951,6 +1055,19 @@ export class RemoteAvatarManager {
 
       const isSeated = entry.animationState === 'seated';
 
+      const syncChatBubble = () => {
+        if (!entry.chatSprite) return;
+        const remaining = entry.chatExpiresAt - Date.now();
+        if (remaining <= 0) {
+          entry.chatSprite.visible = false;
+          return;
+        }
+        entry.chatSprite.visible = true;
+        entry.chatSprite.position.y = entry.labelSprite.position.y + 0.32;
+        const mat = entry.chatSprite.material as THREE.SpriteMaterial;
+        mat.opacity = remaining < 700 ? Math.max(0, remaining / 700) : 1;
+      };
+
       if (entry.rigged) {
         const rigged = entry.rigged;
         // Betuah plastic stools (0.422m) are lower than Lab PC stools (0.52m):
@@ -958,6 +1075,7 @@ export class RemoteAvatarManager {
         entry.bodyGroup.position.y = isSeated && !entry.seatedPcId ? -0.11 : 0;
         entry.bodyGroup.rotation.x = 0;
         entry.labelSprite.position.y = isSeated ? (entry.seatedPcId ? 1.54 : 1.44) : 1.98;
+        syncChatBubble();
 
         const horizDist = Math.hypot(
           entry.targetPos.x - entry.root.position.x,
@@ -983,6 +1101,7 @@ export class RemoteAvatarManager {
       const targetBodyY = isSeated ? -0.26 : 0;
       entry.bodyGroup.position.y += (targetBodyY - entry.bodyGroup.position.y) * alpha;
       entry.labelSprite.position.y = isSeated ? 1.48 : 1.76;
+      syncChatBubble();
 
       if (entry.animationState === 'walk' || entry.animationState === 'sprint') {
         const rate = entry.animationState === 'sprint' ? 14 : 9.5;
@@ -1035,6 +1154,15 @@ export class RemoteAvatarManager {
     entry.floorRingMat.dispose();
     entry.labelTexture.dispose();
     (entry.labelSprite.material as THREE.SpriteMaterial).dispose();
+    if (entry.chatTexture) {
+      entry.chatTexture.dispose();
+      entry.chatTexture = null;
+    }
+    if (entry.chatSprite) {
+      (entry.chatSprite.material as THREE.SpriteMaterial).dispose();
+      entry.chatSprite = null;
+    }
+    entry.chatCanvas = null;
   }
 
   public dispose(): void {

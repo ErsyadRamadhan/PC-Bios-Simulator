@@ -103,6 +103,20 @@ export interface SharedClassAnnouncement {
   sentAt: number;
 }
 
+export type ChatMessageKind = 'chat' | 'system';
+
+export interface SharedChatMessage {
+  id: string;
+  sender_id: string;
+  username: string;
+  avatar_color: string;
+  text: string;
+  location?: 'LAB' | 'BETUAH';
+  seated_pc_id?: WorkstationId | null;
+  kind: ChatMessageKind;
+  sent_at: number;
+}
+
 export interface SharedPartitionChallengeBroadcast {
   id: string;
   question: import('../engine/partitionChallenge').PartitionChallengeQuestion;

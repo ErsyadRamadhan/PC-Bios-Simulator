@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
 import { AcControlModal } from './components/lab/AcControlModal';
 import { ClubDjModal } from './components/lab/ClubDjModal';
+import { LabChatPanel } from './components/lab/LabChatPanel';
 import { LabHud } from './components/lab/LabHud';
 import {
   AttendanceBookModal,
@@ -10,6 +11,7 @@ import {
   LecturerSeatBar,
 } from './components/lab/LecturerDeskModals';
 import { MobilePcKeyboard } from './components/lab/MobilePcKeyboard';
+import { MobilePcRecommendationModal } from './components/lab/MobilePcRecommendationModal';
 import { MobileTouchControls } from './components/lab/MobileTouchControls';
 import { MonitorDisplaySurface } from './components/lab/MonitorDisplaySurface';
 import { ProjectorControlModal } from './components/lab/ProjectorControlModal';
@@ -47,6 +49,11 @@ export function App() {
     engineRef.current?.triggerCenterInteract();
   }, []);
 
+  const handleBeforeChatOpen = useCallback(() => {
+    engineRef.current?.exitPointerLock();
+    engineRef.current?.clearMovementKeys();
+  }, []);
+
   const interactionMode = useLabStore((s) => s.interactionMode);
   const focusedWorkstationId = useLabStore((s) => s.focusedWorkstationId);
   const isSpectating = useLabStore((s) => s.isSpectating);
@@ -60,6 +67,7 @@ export function App() {
   const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
   const audioMuted = useLabStore((s) => s.audioMuted);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
+  const chatOpen = useLabStore((s) => s.chatOpen);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
   const pauseLab = useLabStore((s) => s.pauseLab);
@@ -69,6 +77,7 @@ export function App() {
   const leaveLecturerSeat = useLabStore((s) => s.leaveLecturerSeat);
   const leaveBetuahSeat = useLabStore((s) => s.leaveBetuahSeat);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
+  const setChatOpen = useLabStore((s) => s.setChatOpen);
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
   const setProjectorModalOpen = useLabStore((s) => s.setProjectorModalOpen);
   const setAcModalOpen = useLabStore((s) => s.setAcModalOpen);
@@ -222,6 +231,14 @@ export function App() {
           setDesktopScreenSnapshot(payload.pcId, payload.desktopScreen);
         }
       },
+      onRemoteChatMessage: (msg) => {
+        const isOpen = useLabStore.getState().chatOpen;
+        useMultiplayerStore.getState().addChatMessage(msg, { incrementUnread: !isOpen });
+        if (msg.kind === 'chat') {
+          soundEngine.playChatReceive();
+          engineRef.current?.showAvatarChatBubble(msg.sender_id, msg.text);
+        }
+      },
     });
 
     const handleLeave = () => {
@@ -322,10 +339,42 @@ export function App() {
     return () => window.clearInterval(id);
   }, [focusedWorkstationId, interactionMode, isSpectating]);
 
-  // Global ESC / Shift+ESC / Tab navigation between 3D room, Pause Menu, Locator, and Workstation
+  // Global ESC / Shift+ESC / Tab / T (Chat) navigation between 3D room, Pause Menu, Locator, Chat, and Workstation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement;
+      const typingInField =
+        activeEl instanceof HTMLElement &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.isContentEditable);
+
+      if (
+        (e.key === 't' || e.key === 'T') &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !typingInField &&
+        !chatOpen &&
+        !locatorOpen &&
+        !hardwareModalOpen &&
+        !projectorModalOpen &&
+        !acModalOpen &&
+        !betuahDjModalOpen &&
+        lecturerModal === null &&
+        (interactionMode === 'ROAMING' ||
+          interactionMode === 'BETUAH_SEAT' ||
+          interactionMode === 'LECTURER_SEAT')
+      ) {
+        e.preventDefault();
+        engineRef.current?.exitPointerLock();
+        engineRef.current?.clearMovementKeys();
+        setChatOpen(true);
+        return;
+      }
+
       if (e.key === 'Tab') {
+        if (chatOpen) return;
         if (interactionMode === 'ROAMING' || interactionMode === 'PAUSED' || interactionMode === 'START') {
           e.preventDefault();
           const nextOpen = !useLabStore.getState().locatorOpen;
@@ -338,6 +387,12 @@ export function App() {
       }
 
       if (e.key !== 'Escape') return;
+
+      if (chatOpen) {
+        e.preventDefault();
+        setChatOpen(false);
+        return;
+      }
 
       if (locatorOpen) {
         e.preventDefault();
@@ -440,6 +495,7 @@ export function App() {
     leaveBetuahSeat,
     leaveWorkstation,
     locatorOpen,
+    chatOpen,
     pauseLab,
     projectorModalOpen,
     acModalOpen,
@@ -447,6 +503,7 @@ export function App() {
     lecturerModal,
     setAcModalOpen,
     setBetuahDjModalOpen,
+    setChatOpen,
     setHardwareModalOpen,
     setLecturerModal,
     setLocatorOpen,
@@ -507,6 +564,8 @@ export function App() {
 
       <MobileTouchControls onMove={handleMobileMove} onInteract={handleMobileInteract} />
       <LabHud onRequestPointerLock={() => engineRef.current?.requestPointerLock()} />
+      <LabChatPanel onBeforeOpen={handleBeforeChatOpen} />
+      <MobilePcRecommendationModal />
 
       <WorkstationProvider pcId={activePcId}>
         <HardwareBenchPanel

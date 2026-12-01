@@ -180,6 +180,7 @@ export interface LabStoreState extends LabSettings {
   betuahFansOn: Record<BetuahFanId, boolean>;
   betuahSeatPose: BetuahSeatPose | null;
   mobilePcKeyboardOpen: boolean;
+  chatOpen: boolean;
 }
 
 export interface LabStoreActions {
@@ -293,6 +294,8 @@ export interface LabStoreActions {
   pickupUsb: (pcId: WorkstationId) => void;
   clearHeldUsb: () => void;
   setMobilePcKeyboardOpen: (open: boolean) => void;
+  setChatOpen: (open: boolean) => void;
+  toggleChat: () => void;
   updateSettings: (partial: Partial<LabSettings>) => void;
   resetLabSession: () => void;
 }
@@ -371,6 +374,7 @@ export const useLabStore = create<LabStore>()(
       betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
       betuahSeatPose: null,
       mobilePcKeyboardOpen: true,
+      chatOpen: false,
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
@@ -405,6 +409,7 @@ export const useLabStore = create<LabStore>()(
           acModalOpen: false,
           betuahDjModalOpen: false,
           lecturerModal: null,
+          chatOpen: false,
         }),
 
       focusWorkstation: (pcId) =>
@@ -899,6 +904,10 @@ export const useLabStore = create<LabStore>()(
 
       setMobilePcKeyboardOpen: (open) => set({ mobilePcKeyboardOpen: open }),
 
+      setChatOpen: (open) => set({ chatOpen: open }),
+
+      toggleChat: () => set((s) => ({ chatOpen: !s.chatOpen })),
+
       updateSettings: (partial) => set((s) => ({ ...s, ...partial })),
 
       resetLabSession: () =>
@@ -963,6 +972,7 @@ export const useLabStore = create<LabStore>()(
           betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
           betuahSeatPose: null,
           mobilePcKeyboardOpen: true,
+          chatOpen: false,
           touchControlsMode: 'AUTO',
         }),
     }),

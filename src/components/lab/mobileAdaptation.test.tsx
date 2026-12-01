@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { resolveShowTouchControls } from '../../hooks/useMobileLayout';
+import { isMobilePhoneDevice, resolveShowTouchControls } from '../../hooks/useMobileLayout';
 import { computeResponsiveFov } from '../../lab3d/LabSceneEngine';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
@@ -262,5 +262,82 @@ describe('Mobile adaptation & touch controls', () => {
     expect(aktifRadio).toBeTruthy();
     await user.click(aktifRadio);
     expect(useLabStore.getState().touchControlsMode).toBe('ON');
+  });
+
+  it('detects mobile phone devices accurately without false-positives on desktop or touchscreen laptops', () => {
+    const desktopSnap = {
+      viewportWidth: 1280,
+      viewportHeight: 720,
+      isCompactViewport: false,
+      isLandscapePhone: false,
+    };
+    const portraitPhoneSnap = {
+      viewportWidth: 390,
+      viewportHeight: 844,
+      isCompactViewport: true,
+      isLandscapePhone: false,
+    };
+    const landscapePhoneSnap = {
+      viewportWidth: 844,
+      viewportHeight: 390,
+      isCompactViewport: true,
+      isLandscapePhone: true,
+    };
+
+    expect(
+      isMobilePhoneDevice(
+        desktopSnap,
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'
+      )
+    ).toBe(false);
+    expect(isMobilePhoneDevice(portraitPhoneSnap, 'Mozilla/5.0 (Macintosh)')).toBe(true);
+    expect(isMobilePhoneDevice(landscapePhoneSnap, 'Mozilla/5.0 (Macintosh)')).toBe(true);
+    expect(
+      isMobilePhoneDevice(
+        desktopSnap,
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36'
+      )
+    ).toBe(true);
+  });
+
+  it('shows the PC recommendation popup on initial mobile web load and hides it after closing', async () => {
+    const user = userEvent.setup();
+    const origWidth = window.innerWidth;
+    const origHeight = window.innerHeight;
+
+    try {
+      // Desktop viewport does not show the mobile PC recommendation popup
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 720 });
+      const desktopRender = render(<App />);
+      expect(screen.queryByTestId('mobile-pc-recommendation-modal')).not.toBeInTheDocument();
+      desktopRender.unmount();
+
+      // Portrait phone viewport shows the popup on initial open & closes via Close button
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
+      const mobileRender1 = render(<App />);
+
+      const modal = screen.getByTestId('mobile-pc-recommendation-modal');
+      expect(modal).toBeInTheDocument();
+      expect(modal).toHaveTextContent('PAKE PC BIAR EXPERIENCE LEBIH ENAK');
+
+      await user.click(screen.getByTestId('mobile-pc-notice-close-btn'));
+      expect(screen.queryByTestId('mobile-pc-recommendation-modal')).not.toBeInTheDocument();
+      expect(screen.getByTestId('lab-start-screen')).toBeInTheDocument();
+      mobileRender1.unmount();
+
+      // Also supports closing via header X button on landscape phone viewport
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 844 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 390 });
+      render(<App />);
+
+      expect(screen.getByTestId('mobile-pc-recommendation-modal')).toBeInTheDocument();
+      await user.click(screen.getByTestId('mobile-pc-notice-close-icon'));
+      expect(screen.queryByTestId('mobile-pc-recommendation-modal')).not.toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origWidth });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origHeight });
+    }
   });
 });

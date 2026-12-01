@@ -5,6 +5,7 @@ import {
   HardDrive,
   Keyboard,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Monitor,
   Power,
@@ -63,6 +64,8 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
   const mobilePcKeyboardOpen = useLabStore((s) => s.mobilePcKeyboardOpen);
   const setMobilePcKeyboardOpen = useLabStore((s) => s.setMobilePcKeyboardOpen);
+  const chatOpen = useLabStore((s) => s.chatOpen);
+  const toggleChat = useLabStore((s) => s.toggleChat);
 
   const bottomBarRef = useRef<HTMLDivElement | null>(null);
 
@@ -86,6 +89,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
   }, [isFocusMode, onBottomBarHeightChange, showTouchControls]);
 
   const myPlayerId = useMultiplayerStore((s) => s.playerId);
+  const unreadChatCount = useMultiplayerStore((s) => s.unreadChatCount);
   const occupant = useMultiplayerStore((s) =>
     s.players.find(
       (p) =>
@@ -485,6 +489,34 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
             <span className="min-[420px]:hidden">Lab</span>
           </Button>
 
+          <Button
+            variant={chatOpen ? 'primary' : 'secondary'}
+            size="xs"
+            onClick={toggleChat}
+            data-testid="workstation-chat-btn"
+            aria-expanded={chatOpen}
+            aria-label={
+              unreadChatCount > 0
+                ? `Buka obrolan (${unreadChatCount} belum dibaca)`
+                : 'Buka obrolan lab'
+            }
+            className="min-h-[34px] sm:min-h-0"
+          >
+            <MessageSquare
+              className={`w-3 h-3 ${chatOpen ? 'text-white' : 'text-[#0046A8]'}`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">Chat</span>
+            {unreadChatCount > 0 && !chatOpen && (
+              <span
+                data-testid="chat-unread-badge"
+                className="inline-flex items-center justify-center min-w-[15px] h-3.5 px-1 rounded-[2px] bg-[#DC2626] text-white app-mono text-[9.5px] font-bold leading-none tabular-nums"
+              >
+                {unreadChatCount > 99 ? '99+' : unreadChatCount}
+              </span>
+            )}
+          </Button>
+
           {showTouchControls && !isSpectating && isPoweredOn && (
             <Button
               variant={mobilePcKeyboardOpen ? 'primary' : 'secondary'}
@@ -588,6 +620,35 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          <Button
+            variant={chatOpen ? 'primary' : 'secondary'}
+            size="md"
+            onClick={toggleChat}
+            onMouseDown={(e) => e.preventDefault()}
+            data-testid="workstation-chat-btn"
+            aria-expanded={chatOpen}
+            aria-label={
+              unreadChatCount > 0
+                ? `Buka obrolan (${unreadChatCount} belum dibaca)`
+                : 'Buka obrolan lab'
+            }
+            className="shadow-[var(--shadow-md)] min-h-[38px] sm:min-h-0"
+          >
+            <MessageSquare
+              className={`w-3.5 h-3.5 ${chatOpen ? 'text-white' : 'text-[#0046A8]'}`}
+              aria-hidden="true"
+            />
+            <span className="hidden min-[440px]:inline">Chat</span>
+            {unreadChatCount > 0 && !chatOpen && (
+              <span
+                data-testid="chat-unread-badge"
+                className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-[2px] bg-[#DC2626] text-white app-mono text-[10px] font-bold leading-none tabular-nums"
+              >
+                {unreadChatCount > 99 ? '99+' : unreadChatCount}
+              </span>
+            )}
+          </Button>
+
           {showTouchControls && !isSpectating && isPoweredOn && (
             <Button
               variant={mobilePcKeyboardOpen ? 'primary' : 'secondary'}

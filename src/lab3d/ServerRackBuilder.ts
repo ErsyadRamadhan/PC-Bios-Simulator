@@ -23,6 +23,7 @@ interface RackLedEntry {
   pos: [number, number, number];
   kind: RackLedKind;
   phase: number;
+  portId?: string;
 }
 
 function createRackPlaqueTexture(): THREE.CanvasTexture | null {
@@ -318,6 +319,7 @@ export function buildRealisticServerRack({
       pos: [px, py + (row === 0 ? 0.012 : -0.012), fz - 0.008],
       kind: 'PORT',
       phase: i * 1.7,
+      portId: `Fa0/${i + 1}`,
     });
   }
   swPortInst.instanceMatrix.needsUpdate = true;
@@ -332,10 +334,33 @@ export function buildRealisticServerRack({
       pos: [sfp.position.x, sfp.position.y + 0.012, fz - 0.009],
       kind: 'UPLINK',
       phase: s * 2.1,
+      portId: s < 2 ? 'Gi0/1' : 'Gi0/2',
     });
   }
   leds.push({ pos: [rackX - 0.255, 1.47, fz - 0.01], kind: 'ALARM', phase: 0 });
   leds.push({ pos: [rackX - 0.235, 1.47, fz - 0.01], kind: 'SYS', phase: 0.7 });
+
+  // Signature Cisco Light-Blue RJ-45 Console Port + Console Cable Plug on right face of Core Switch
+  const ciscoBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.35,
+      roughness: 0.32,
+    })
+  );
+  const consoleBezel = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.03, 0.028, 0.012)),
+    ciscoBlueMat
+  );
+  consoleBezel.name = 'ServerCiscoConsolePort';
+  consoleBezel.position.set(rackX + 0.268, 1.44, fz - 0.007);
+  const consoleJack = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.014, 0.014, 0.014)),
+    portDarkMat
+  );
+  consoleJack.position.set(rackX + 0.268, 1.44, fz - 0.009);
+  group.add(consoleBezel, consoleJack);
 
   // Physical Interactive Core Router Toggle Switch inside rack (y = 1.44, left front)
   const routerLeverPivot = new THREE.Group();
@@ -349,12 +374,22 @@ export function buildRealisticServerRack({
   routerLeverPivot.add(routerCap);
 
   const routerSwitchHitbox = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.32, 0.22, 0.22)),
+    trackGeo(new THREE.BoxGeometry(0.18, 0.2, 0.2)),
     sharedHitboxMat
   );
-  routerSwitchHitbox.position.set(rackX - 0.14, 1.44, fz - 0.03);
+  routerSwitchHitbox.position.set(rackX - 0.22, 1.44, fz - 0.03);
   registerInteractable(routerSwitchHitbox, 'SERVER_ROUTER_SWITCH', false);
-  group.add(routerLeverPivot, routerSwitchHitbox);
+
+  // Interactive Cisco IOS Console & Switch Port Config hitbox (covers 24-port Cisco Switch + LAB-SRV-01 bay)
+  const ciscoConsoleHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.42, 0.46, 0.2)),
+    sharedHitboxMat
+  );
+  ciscoConsoleHitbox.name = 'ServerCiscoConsoleHitbox';
+  ciscoConsoleHitbox.position.set(rackX + 0.08, 1.29, fz - 0.03);
+  registerInteractable(ciscoConsoleHitbox, 'SERVER_CISCO_CONSOLE', false);
+
+  group.add(routerLeverPivot, routerSwitchHitbox, ciscoConsoleHitbox);
 
   // Curved Multicolored Cat6 Patch Cables (Patch Panel -> Brush Bar -> Core Switch)
   const patchCableGroup = new THREE.Group();
@@ -534,6 +569,7 @@ export function buildRealisticServerRack({
       lerpAlpha
     );
     routerSwitchHitbox.userData.active = state.serverRackDoorOpen;
+    ciscoConsoleHitbox.userData.active = state.serverRackDoorOpen;
     routerLeverPivot.rotation.x = THREE.MathUtils.lerp(
       routerLeverPivot.rotation.x,
       state.labNetworkOnline ? -0.38 : 0.38,
@@ -555,7 +591,11 @@ export function buildRealisticServerRack({
       } else if (l.kind === 'ALARM') {
         colorTmp.setHex(state.labNetworkOnline ? 0x22c55e : 0xef4444);
       } else if (l.kind === 'PORT' || l.kind === 'UPLINK') {
-        if (!state.labNetworkOnline) {
+        const portAdminUp =
+          l.portId && state.ciscoPortUpMap && l.portId in state.ciscoPortUpMap
+            ? state.ciscoPortUpMap[l.portId]
+            : true;
+        if (!state.labNetworkOnline || !portAdminUp) {
           colorTmp.setHex(0x111827);
         } else {
           const blink = deterministicHash(timeBucket * 1.3 + l.phase) > 0.36;

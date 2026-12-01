@@ -6,6 +6,11 @@ import type {
   WhiteboardTool,
 } from '../lab3d/WhiteboardCanvas';
 import type { PartitionChallengeQuestion } from '../engine/partitionChallenge';
+import {
+  createDefaultCiscoSwitchConfig,
+  type CiscoPortState,
+  type CiscoSwitchConfig,
+} from '../engine/ciscoIosEngine';
 import type { WorkstationId } from './workstationRegistry';
 import {
   BETUAH_NUMBERED_TABLES,
@@ -244,6 +249,7 @@ export type InteractablePart =
   | 'GLASS_DOOR_LOCK'
   | 'SERVER_RACK_DOOR'
   | 'SERVER_ROUTER_SWITCH'
+  | 'SERVER_CISCO_CONSOLE'
   | 'MCB_MAIN_BREAKER'
   | 'LECTURER_CHAIR'
   | 'LECTURER_LAPTOP'
@@ -317,6 +323,8 @@ export interface LabStoreState extends LabSettings {
   glassDoorLocked: boolean;
   serverRackDoorOpen: boolean;
   labNetworkOnline: boolean;
+  serverCiscoModalOpen: boolean;
+  ciscoSwitchConfig: CiscoSwitchConfig;
   cabinetDoorOpen: boolean;
   cabinetItemsTaken: Record<CabinetItemId, boolean>;
   heldCabinetItem: CabinetItemId | null;
@@ -406,6 +414,14 @@ export interface LabStoreActions {
   setGlassDoorLocked: (locked: boolean) => void;
   setServerRackDoorOpen: (open: boolean) => void;
   setLabNetworkOnline: (online: boolean) => void;
+  setServerCiscoModalOpen: (open: boolean) => void;
+  setCiscoSwitchConfig: (config: CiscoSwitchConfig) => void;
+  updateCiscoPort: (
+    portId: string,
+    partial: Partial<Pick<CiscoPortState, 'adminUp' | 'vlanId' | 'mode' | 'description'>>
+  ) => void;
+  addCiscoVlan: (id: number, name: string) => void;
+  resetCiscoSwitchConfig: () => void;
   setCabinetDoorOpen: (open: boolean) => void;
   pickupCabinetItem: (item: CabinetItemId) => void;
   returnCabinetItem: () => void;
@@ -566,6 +582,8 @@ export const useLabStore = create<LabStore>()(
       glassDoorLocked: false,
       serverRackDoorOpen: false,
       labNetworkOnline: true,
+      serverCiscoModalOpen: false,
+      ciscoSwitchConfig: createDefaultCiscoSwitchConfig(),
       cabinetDoorOpen: false,
       cabinetItemsTaken: { ...DEFAULT_CABINET_ITEMS_TAKEN },
       heldCabinetItem: null,
@@ -634,6 +652,7 @@ export const useLabStore = create<LabStore>()(
           locatorOpen: false,
           hardwareModalOpen: false,
           acModalOpen: false,
+          serverCiscoModalOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
@@ -650,6 +669,7 @@ export const useLabStore = create<LabStore>()(
           hoveredTarget: null,
           projectorModalOpen: false,
           acModalOpen: false,
+          serverCiscoModalOpen: false,
           betuahDjModalOpen: false,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
@@ -817,7 +837,77 @@ export const useLabStore = create<LabStore>()(
 
       setServerRackDoorOpen: (open) => set({ serverRackDoorOpen: open }),
 
-      setLabNetworkOnline: (online) => set({ labNetworkOnline: online }),
+      setLabNetworkOnline: (online) =>
+        set((s) => ({
+          labNetworkOnline: online,
+          ciscoSwitchConfig: {
+            ...s.ciscoSwitchConfig,
+            ports: s.ciscoSwitchConfig.ports.map((p) =>
+              p.id === 'Gi0/1' ? { ...p, adminUp: online } : p
+            ),
+          },
+        })),
+
+      setServerCiscoModalOpen: (open) => set({ serverCiscoModalOpen: open }),
+
+      setCiscoSwitchConfig: (config) => set({ ciscoSwitchConfig: config }),
+
+      updateCiscoPort: (portId, partial) =>
+        set((s) => {
+          const nextPorts = s.ciscoSwitchConfig.ports.map((p) =>
+            p.id === portId ? { ...p, ...partial } : p
+          );
+          const nextVlans =
+            partial.vlanId !== undefined &&
+            !s.ciscoSwitchConfig.vlans.some((v) => v.id === partial.vlanId)
+              ? [
+                  ...s.ciscoSwitchConfig.vlans,
+                  {
+                    id: partial.vlanId,
+                    name: `VLAN${String(partial.vlanId).padStart(4, '0')}`,
+                    status: 'active' as const,
+                  },
+                ].sort((a, b) => a.id - b.id)
+              : s.ciscoSwitchConfig.vlans;
+          const nextOnline =
+            portId === 'Gi0/1' && typeof partial.adminUp === 'boolean'
+              ? partial.adminUp
+              : s.labNetworkOnline;
+          return {
+            labNetworkOnline: nextOnline,
+            ciscoSwitchConfig: {
+              ...s.ciscoSwitchConfig,
+              vlans: nextVlans,
+              ports: nextPorts,
+            },
+          };
+        }),
+
+      addCiscoVlan: (id, name) =>
+        set((s) => {
+          const safeId = Math.max(2, Math.min(4094, Math.floor(id)));
+          const safeName = name.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || `VLAN${safeId}`;
+          const exists = s.ciscoSwitchConfig.vlans.some((v) => v.id === safeId);
+          const nextVlans = exists
+            ? s.ciscoSwitchConfig.vlans.map((v) =>
+                v.id === safeId ? { ...v, name: safeName } : v
+              )
+            : [...s.ciscoSwitchConfig.vlans, { id: safeId, name: safeName, status: 'active' as const }].sort(
+                (a, b) => a.id - b.id
+              );
+          return {
+            ciscoSwitchConfig: {
+              ...s.ciscoSwitchConfig,
+              vlans: nextVlans,
+            },
+          };
+        }),
+
+      resetCiscoSwitchConfig: () =>
+        set({
+          labNetworkOnline: true,
+          ciscoSwitchConfig: createDefaultCiscoSwitchConfig(),
+        }),
 
       setCabinetDoorOpen: (open) => set({ cabinetDoorOpen: open }),
 
@@ -1641,6 +1731,8 @@ export const useLabStore = create<LabStore>()(
           glassDoorLocked: false,
           serverRackDoorOpen: false,
           labNetworkOnline: true,
+          serverCiscoModalOpen: false,
+          ciscoSwitchConfig: createDefaultCiscoSwitchConfig(),
           cabinetDoorOpen: false,
           cabinetItemsTaken: { ...DEFAULT_CABINET_ITEMS_TAKEN },
           heldCabinetItem: null,

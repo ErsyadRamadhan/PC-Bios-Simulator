@@ -247,6 +247,7 @@ export function LabHud({
   const acSwingOn = useLabStore((s) => s.acSwingOn);
   const labNetworkOnline = useLabStore((s) => s.labNetworkOnline);
   const acModalOpen = useLabStore((s) => s.acModalOpen);
+  const serverCiscoModalOpen = useLabStore((s) => s.serverCiscoModalOpen);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
@@ -542,6 +543,7 @@ export function LabHud({
         !locatorOpen &&
         !projectorModalOpen &&
         !acModalOpen &&
+        !serverCiscoModalOpen &&
         !betuahCashierModalOpen &&
         !betuahFridgeModalOpen &&
         !betuahOrderSlipModalOpen &&
@@ -1737,6 +1739,7 @@ export function LabHud({
         !locatorOpen &&
         !projectorModalOpen &&
         !acModalOpen &&
+        !serverCiscoModalOpen &&
         !betuahCashierModalOpen &&
         !betuahFridgeModalOpen &&
         !betuahOrderSlipModalOpen &&
@@ -1840,6 +1843,7 @@ export function LabHud({
         !locatorOpen &&
         !projectorModalOpen &&
         !acModalOpen &&
+        !serverCiscoModalOpen &&
         !betuahCashierModalOpen &&
         !betuahFridgeModalOpen &&
         !betuahOrderSlipModalOpen &&

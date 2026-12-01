@@ -10,12 +10,14 @@ import {
   createHeldBetuahOrderSlip,
 } from '../lab3d/BetuahFoodModels';
 import { BETUAH_NUMBERED_TABLES, getBetuahTableByNumber } from '../lab3d/betuahLayout';
+import { createSharedLabTextures } from '../lab3d/proceduralTextures';
 import { createRealisticPortal } from '../lab3d/RealisticPortalMesh';
+import { buildLabRoom } from '../lab3d/RoomBuilder';
 import { sanitizeDirectVideoUrl } from '../lab3d/betuahTvChannels';
 import { RemoteAvatarManager } from '../lab3d/RemoteAvatarManager';
 import { buildPcMirrorMediaKey, parseProjectorMediaKey } from '../lab3d/youtubeUtils';
 import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
-import { resetAllWorkstationsFactory, useLabStore } from '../store';
+import { resetAllWorkstationsFactory, useLabStore, WORKSTATION_IDS } from '../store';
 
 describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Cashier', () => {
   beforeEach(() => {
@@ -579,5 +581,109 @@ describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Ca
       useLabStore.getState().teleportToLocation('LAB');
     });
     expect(screen.getByTestId('portal-warp-overlay')).toHaveTextContent(/Lab Hardware Komputer/i);
+  });
+
+  it('supports tinkering with the 42U Server Rack like Cisco IOS (CLI modes, VLANs, 24-port faceplate, ping, and live Gi0/1 WAN uplink sync)', async () => {
+    const user = userEvent.setup();
+
+    // 1. Verify 3D Cisco console port & hitbox inside 42U Server Rack activate when rack door opens
+    const scene = new THREE.Scene();
+    const textures = createSharedLabTextures(WORKSTATION_IDS);
+    const room = buildLabRoom(scene, textures);
+    expect(room.group.getObjectByName('ServerCiscoConsolePort')).toBeDefined();
+    const ciscoHit = room.roomInteractables.find(
+      (obj) => obj.name === 'ServerCiscoConsoleHitbox' && obj.userData?.part === 'SERVER_CISCO_CONSOLE'
+    );
+    expect(ciscoHit).toBeDefined();
+    expect(ciscoHit!.userData.active).toBe(false);
+
+    room.updateRoomState(
+      {
+        mainPowerOn: true,
+        ceilingLightsOn: true,
+        acPoweredOn: true,
+        acTemperature: 22,
+        acSwingOn: true,
+        glassDoorOpen: false,
+        glassDoorLocked: false,
+        serverRackDoorOpen: true,
+        labNetworkOnline: true,
+        ciscoPortUpMap: { 'Fa0/1': false, 'Gi0/1': true },
+        cabinetDoorOpen: false,
+        cabinetItemsTaken: {
+          SPARE_USB: false,
+          SCREWDRIVER: false,
+          MARKER: false,
+          LAN_CABLE: false,
+        },
+      },
+      0.5,
+      1000
+    );
+    expect(ciscoHit!.userData.active).toBe(true);
+    room.dispose();
+    textures.dispose();
+
+    // 2. Open Cisco IOS Console modal and run real Cisco IOS CLI workflow
+    useLabStore.getState().startRoaming();
+    useLabStore.getState().setServerCiscoModalOpen(true);
+
+    render(<App />);
+    expect(screen.getByTestId('server-cisco-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('cisco-cli-prompt')).toHaveTextContent('UNIKOM-SW1>');
+
+    const runCmd = async (cmd: string) => {
+      const input = screen.getByTestId('cisco-cli-input');
+      await user.clear(input);
+      await user.type(input, `${cmd}{Enter}`);
+    };
+
+    await runCmd('enable');
+    expect(screen.getByTestId('cisco-cli-prompt')).toHaveTextContent('UNIKOM-SW1#');
+
+    await runCmd('conf t');
+    expect(screen.getByTestId('cisco-cli-prompt')).toHaveTextContent('UNIKOM-SW1(config)#');
+
+    await runCmd('hostname LAB-CISCO');
+    expect(screen.getByTestId('cisco-cli-prompt')).toHaveTextContent('LAB-CISCO(config)#');
+
+    await runCmd('vlan 40');
+    await runCmd('name PRAKTIKUM-JARKOM');
+    await runCmd('exit');
+
+    await runCmd('int fa0/1');
+    await runCmd('switchport access vlan 40');
+    await runCmd('shutdown');
+    await runCmd('int gi0/1');
+    await runCmd('shutdown');
+
+    // Shutting down Gi0/1 immediately disconnects real labNetworkOnline!
+    expect(useLabStore.getState().labNetworkOnline).toBe(false);
+    expect(screen.getByTestId('cisco-wan-badge')).toHaveTextContent('WAN Gi0/1 SHUTDOWN');
+
+    await runCmd('end');
+    await runCmd('ping 8.8.8.8');
+    expect(screen.getByTestId('cisco-cli-output')).toHaveTextContent('0 percent (0/5)');
+
+    await runCmd('sh vlan br');
+    expect(screen.getByTestId('cisco-cli-output')).toHaveTextContent('PRAKTIKUM-JARKOM');
+
+    // 3. Switch to visual 24-Port Cisco Faceplate tab -> re-enable Gi0/1 and inspect Fa0/1
+    await user.click(screen.getByTestId('cisco-tab-faceplate'));
+    await user.click(screen.getByTestId('cisco-faceplate-port-Gi0/1'));
+    expect(screen.getByTestId('cisco-port-status-badge')).toHaveTextContent('SHUTDOWN');
+
+    await user.click(screen.getByTestId('cisco-port-toggle-btn'));
+    expect(useLabStore.getState().labNetworkOnline).toBe(true);
+    expect(screen.getByTestId('cisco-wan-badge')).toHaveTextContent('WAN Gi0/1 ONLINE');
+
+    // 4. Verify VLAN & Ping Diagnostics tab works live
+    await user.click(screen.getByTestId('cisco-tab-vlan'));
+    await user.click(screen.getByTestId('cisco-ping-8_8_8_8'));
+    expect(screen.getByTestId('cisco-ping-output')).toHaveTextContent('100 percent (5/5)');
+
+    // 5. Escape closes Cisco modal cleanly
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('server-cisco-modal')).not.toBeInTheDocument();
   });
 });

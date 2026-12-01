@@ -121,6 +121,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   CABINET_ITEM_MARKER: 1,
   CABINET_ITEM_CABLE: 1,
   SERVER_ROUTER_SWITCH: 1,
+  SERVER_CISCO_CONSOLE: 1,
   GLASS_DOOR_LOCK: 2,
   USB_PORT: 2,
   AC_REMOTE_HOLDER: 2,
@@ -295,6 +296,11 @@ function buildRoomInteractableHint(
       return lab.labNetworkOnline
         ? '[Klik / E] Core Router Lab (Aktif): Matikan Jaringan'
         : '[Klik / E] Core Router Lab (Mati): Nyalakan Jaringan';
+    case 'SERVER_CISCO_CONSOLE':
+      if (!lab.mainPowerOn) {
+        return '[Listrik Padam] Cisco Core Switch & Rack Server (MCB Mati)';
+      }
+      return '[Klik / E] Buka Cisco IOS Console & Konfigurasi 24-Port Switch';
     case 'CABINET_DOOR':
       return lab.cabinetDoorOpen
         ? '[Klik / E] Tutup Lemari Penyimpanan'
@@ -431,6 +437,23 @@ export class LabSceneEngine {
   private betuahHandle: BetuahHandle | null = null;
   private clubAmbienceActive = false;
   private lastClubProximity = 0;
+  private lastCiscoPortsRef: readonly { id: string; adminUp: boolean }[] | null = null;
+  private cachedCiscoPortUpMap: Record<string, boolean> = {};
+
+  private getCiscoPortUpMap(
+    ports: readonly { id: string; adminUp: boolean }[]
+  ): Record<string, boolean> {
+    if (this.lastCiscoPortsRef !== ports) {
+      this.lastCiscoPortsRef = ports;
+      const nextMap: Record<string, boolean> = {};
+      for (let i = 0; i < ports.length; i += 1) {
+        nextMap[ports[i].id] = ports[i].adminUp;
+      }
+      this.cachedCiscoPortUpMap = nextMap;
+    }
+    return this.cachedCiscoPortUpMap;
+  }
+
   private portalTeleportCooldownUntilMs = 0;
   private portalWarpKickUntilMs = 0;
   private hoveredBetuahFan: { id: BetuahFanId; label: string } | null = null;
@@ -879,6 +902,7 @@ export class LabSceneEngine {
       lab.hardwareModalOpen ||
       lab.projectorModalOpen ||
       lab.acModalOpen ||
+      lab.serverCiscoModalOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -2241,6 +2265,7 @@ export class LabSceneEngine {
       locatorOpen,
       projectorModalOpen,
       acModalOpen,
+      serverCiscoModalOpen,
       betuahDjModalOpen,
       betuahCashierModalOpen,
       betuahFridgeModalOpen,
@@ -2255,6 +2280,7 @@ export class LabSceneEngine {
       locatorOpen ||
       projectorModalOpen ||
       acModalOpen ||
+      serverCiscoModalOpen ||
       betuahDjModalOpen ||
       betuahCashierModalOpen ||
       betuahFridgeModalOpen ||
@@ -2336,6 +2362,7 @@ export class LabSceneEngine {
       !lab.hardwareModalOpen &&
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
+      !lab.serverCiscoModalOpen &&
       !lab.betuahDjModalOpen &&
       !lab.betuahCashierModalOpen &&
       !lab.betuahFridgeModalOpen &&
@@ -2497,6 +2524,7 @@ export class LabSceneEngine {
       !lab.hardwareModalOpen &&
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
+      !lab.serverCiscoModalOpen &&
       !lab.betuahDjModalOpen &&
       !lab.betuahCashierModalOpen &&
       !lab.betuahFridgeModalOpen &&
@@ -2607,6 +2635,7 @@ export class LabSceneEngine {
       lab.hardwareModalOpen ||
       lab.projectorModalOpen ||
       lab.acModalOpen ||
+      lab.serverCiscoModalOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -2885,6 +2914,17 @@ export class LabSceneEngine {
       soundEngine.playRouterSwitch(nextOnline);
       lab.setLabNetworkOnline(nextOnline);
       broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'SERVER_CISCO_CONSOLE') {
+      if (!lab.mainPowerOn) {
+        soundEngine.playDoorLocked();
+        return;
+      }
+      soundEngine.playKeyPress();
+      this.exitPointerLock();
+      this.clearMovementKeys();
+      lab.setServerCiscoModalOpen(true);
       return;
     }
     if (part === 'CABINET_DOOR') {
@@ -3171,6 +3211,7 @@ export class LabSceneEngine {
       lab.hardwareModalOpen ||
       lab.projectorModalOpen ||
       lab.acModalOpen ||
+      lab.serverCiscoModalOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -3207,6 +3248,7 @@ export class LabSceneEngine {
       lab.hardwareModalOpen ||
       lab.projectorModalOpen ||
       lab.acModalOpen ||
+      lab.serverCiscoModalOpen ||
       lab.betuahDjModalOpen ||
       lab.betuahCashierModalOpen ||
       lab.betuahFridgeModalOpen ||
@@ -3578,6 +3620,7 @@ export class LabSceneEngine {
       hardwareModalOpen,
       projectorModalOpen,
       acModalOpen,
+      serverCiscoModalOpen,
       betuahDjModalOpen,
       betuahCashierModalOpen,
       betuahFridgeModalOpen,
@@ -3595,6 +3638,7 @@ export class LabSceneEngine {
       hardwareModalOpen ||
       projectorModalOpen ||
       acModalOpen ||
+      serverCiscoModalOpen ||
       betuahDjModalOpen ||
       betuahCashierModalOpen ||
       betuahFridgeModalOpen ||
@@ -4318,6 +4362,7 @@ export class LabSceneEngine {
             glassDoorLocked: lab.glassDoorLocked,
             serverRackDoorOpen: lab.serverRackDoorOpen,
             labNetworkOnline: lab.labNetworkOnline,
+            ciscoPortUpMap: this.getCiscoPortUpMap(lab.ciscoSwitchConfig.ports),
             cabinetDoorOpen: lab.cabinetDoorOpen,
             cabinetItemsTaken: lab.cabinetItemsTaken,
             heldAcRemote: lab.heldAcRemote,

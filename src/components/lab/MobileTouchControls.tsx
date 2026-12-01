@@ -27,6 +27,7 @@ export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsP
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const acModalOpen = useLabStore((s) => s.acModalOpen);
+  const serverCiscoModalOpen = useLabStore((s) => s.serverCiscoModalOpen);
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
   const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
@@ -42,6 +43,7 @@ export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsP
     !hardwareModalOpen &&
     !projectorModalOpen &&
     !acModalOpen &&
+    !serverCiscoModalOpen &&
     !betuahDjModalOpen &&
     !betuahCashierModalOpen &&
     !betuahFridgeModalOpen &&

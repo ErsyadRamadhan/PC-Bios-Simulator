@@ -21,6 +21,7 @@ import { MobileTouchControls } from './components/lab/MobileTouchControls';
 import { MonitorDisplaySurface } from './components/lab/MonitorDisplaySurface';
 import { ProjectorControlModal } from './components/lab/ProjectorControlModal';
 import { ProjectorScreenSurface } from './components/lab/ProjectorScreenSurface';
+import { ServerCiscoModal } from './components/lab/ServerCiscoModal';
 import { WhiteboardToolbar } from './components/lab/WhiteboardToolbar';
 import { PartitionQuestionPopup } from './components/lab/PartitionQuestionPopup';
 import { WorkstationOperatorBar } from './components/lab/WorkstationOperatorBar';
@@ -66,6 +67,7 @@ export function App() {
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const acModalOpen = useLabStore((s) => s.acModalOpen);
+  const serverCiscoModalOpen = useLabStore((s) => s.serverCiscoModalOpen);
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
   const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
   const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
@@ -93,6 +95,7 @@ export function App() {
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
   const setProjectorModalOpen = useLabStore((s) => s.setProjectorModalOpen);
   const setAcModalOpen = useLabStore((s) => s.setAcModalOpen);
+  const setServerCiscoModalOpen = useLabStore((s) => s.setServerCiscoModalOpen);
   const setBetuahDjModalOpen = useLabStore((s) => s.setBetuahDjModalOpen);
   const setBetuahCashierModalOpen = useLabStore((s) => s.setBetuahCashierModalOpen);
   const setBetuahFridgeModalOpen = useLabStore((s) => s.setBetuahFridgeModalOpen);
@@ -393,6 +396,7 @@ export function App() {
         !hardwareModalOpen &&
         !projectorModalOpen &&
         !acModalOpen &&
+        !serverCiscoModalOpen &&
         !betuahDjModalOpen &&
         !betuahCashierModalOpen &&
         !betuahFridgeModalOpen &&
@@ -446,6 +450,12 @@ export function App() {
       if (acModalOpen) {
         e.preventDefault();
         setAcModalOpen(false);
+        return;
+      }
+
+      if (serverCiscoModalOpen) {
+        e.preventDefault();
+        setServerCiscoModalOpen(false);
         return;
       }
 
@@ -560,6 +570,7 @@ export function App() {
     pauseLab,
     projectorModalOpen,
     acModalOpen,
+    serverCiscoModalOpen,
     betuahDjModalOpen,
     betuahCashierModalOpen,
     betuahFridgeModalOpen,
@@ -567,6 +578,7 @@ export function App() {
     betuahTvModalOpen,
     lecturerModal,
     setAcModalOpen,
+    setServerCiscoModalOpen,
     setBetuahDjModalOpen,
     setBetuahCashierModalOpen,
     setBetuahFridgeModalOpen,
@@ -627,6 +639,7 @@ export function App() {
 
       <ProjectorControlModal />
       <AcControlModal />
+      <ServerCiscoModal />
       <ClubDjModal />
       <BetuahCashierModal />
       <BetuahFridgeModal />

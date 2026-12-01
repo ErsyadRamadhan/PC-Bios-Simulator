@@ -39,6 +39,7 @@ export interface RoomAnimationState {
   glassDoorLocked: boolean;
   serverRackDoorOpen: boolean;
   labNetworkOnline: boolean;
+  ciscoPortUpMap?: Record<string, boolean>;
   cabinetDoorOpen: boolean;
   cabinetItemsTaken: Record<CabinetItemId, boolean>;
 }

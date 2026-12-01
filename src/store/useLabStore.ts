@@ -9,10 +9,67 @@ import type { PartitionChallengeQuestion } from '../engine/partitionChallenge';
 import type { WorkstationId } from './workstationRegistry';
 import type { WorldLocation } from '../lab3d/betuahLayout';
 import { BETUAH_TV_CHANNELS } from '../lab3d/betuahTvChannels';
+import type { PlayerEmoteId } from '../multiplayer/types';
 
 export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
 
 export type CabinetItemId = 'SPARE_USB' | 'SCREWDRIVER' | 'MARKER' | 'LAN_CABLE';
+
+export type BetuahFoodItemId = 'INDOMIE_GORENG' | 'INDOMIE_REBUS' | 'ES_TEH';
+
+export interface BetuahMenuItemSpec {
+  id: BetuahFoodItemId;
+  name: string;
+  shortLabel: string;
+  priceRp: number;
+  isDrink: boolean;
+  bites: number;
+  description: string;
+}
+
+export const BETUAH_MENU_ITEMS: readonly BetuahMenuItemSpec[] = [
+  {
+    id: 'INDOMIE_GORENG',
+    name: 'Indomie Goreng Telur',
+    shortLabel: 'Indomie Goreng',
+    priceRp: 10000,
+    isDrink: false,
+    bites: 4,
+    description: 'Mie goreng hangat dengan telur mata sapi, bawang goreng, dan irisan cabai.',
+  },
+  {
+    id: 'INDOMIE_REBUS',
+    name: 'Indomie Rebus Kuah Telur',
+    shortLabel: 'Indomie Rebus',
+    priceRp: 11000,
+    isDrink: false,
+    bites: 4,
+    description: 'Mie kuah kari panas lengkap dengan telur, potongan sawi hijau, dan cabai.',
+  },
+  {
+    id: 'ES_TEH',
+    name: 'Es Teh Manis Jumbo',
+    shortLabel: 'Es Teh Manis',
+    priceRp: 4000,
+    isDrink: true,
+    bites: 4,
+    description: 'Es teh manis segar gelas tinggi dengan es batu dan sedotan.',
+  },
+];
+
+export function getBetuahMenuItem(id: BetuahFoodItemId | null | undefined): BetuahMenuItemSpec | null {
+  if (!id) return null;
+  return BETUAH_MENU_ITEMS.find((item) => item.id === id) ?? null;
+}
+
+export interface PlacedBetuahFoodItem {
+  id: string;
+  item: BetuahFoodItemId;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
 
 export interface LabAnnouncement {
   id: string;
@@ -100,7 +157,9 @@ export type InteractablePart =
   | 'BETUAH_DJ_CONSOLE'
   | 'BETUAH_TV'
   | 'BETUAH_FAN'
-  | 'BETUAH_CHAIR';
+  | 'BETUAH_CHAIR'
+  | 'BETUAH_CASHIER'
+  | 'BETUAH_TABLE';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
 export type TouchControlsMode = 'AUTO' | 'ON' | 'OFF';
 
@@ -180,8 +239,13 @@ export interface LabStoreState extends LabSettings {
   betuahTvMuted: boolean;
   betuahFansOn: Record<BetuahFanId, boolean>;
   betuahSeatPose: BetuahSeatPose | null;
+  betuahCashierModalOpen: boolean;
+  heldBetuahFood: BetuahFoodItemId | null;
+  betuahFoodBitesLeft: number;
+  placedBetuahFoods: PlacedBetuahFoodItem[];
   mobilePcKeyboardOpen: boolean;
   chatOpen: boolean;
+  activeEmote: PlayerEmoteId | null;
 }
 
 export interface LabStoreActions {
@@ -293,11 +357,19 @@ export interface LabStoreActions {
   sitAtBetuahChair: (pose: BetuahSeatPose) => void;
   finishTransitionToBetuahSeat: () => void;
   leaveBetuahSeat: () => void;
+  setBetuahCashierModalOpen: (open: boolean) => void;
+  orderBetuahFood: (item: BetuahFoodItemId) => void;
+  consumeBetuahFoodBite: () => void;
+  clearHeldBetuahFood: () => void;
+  placeHeldBetuahFood: (pose: { x: number; y: number; z: number; yaw: number }) => void;
+  addPlacedBetuahFood: (entry: PlacedBetuahFoodItem) => void;
   pickupUsb: (pcId: WorkstationId) => void;
   clearHeldUsb: () => void;
   setMobilePcKeyboardOpen: (open: boolean) => void;
   setChatOpen: (open: boolean) => void;
   toggleChat: () => void;
+  setActiveEmote: (emote: PlayerEmoteId | null) => void;
+  toggleEmote: (emote: PlayerEmoteId) => void;
   updateSettings: (partial: Partial<LabSettings>) => void;
   resetLabSession: () => void;
 }
@@ -376,8 +448,13 @@ export const useLabStore = create<LabStore>()(
       betuahTvMuted: false,
       betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
       betuahSeatPose: null,
+      betuahCashierModalOpen: false,
+      heldBetuahFood: null,
+      betuahFoodBitesLeft: 0,
+      placedBetuahFoods: [],
       mobilePcKeyboardOpen: true,
       chatOpen: false,
+      activeEmote: null,
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
@@ -399,6 +476,7 @@ export const useLabStore = create<LabStore>()(
           hardwareModalOpen: false,
           acModalOpen: false,
           betuahDjModalOpen: false,
+          betuahCashierModalOpen: false,
           lecturerModal: null,
         }),
 
@@ -411,8 +489,10 @@ export const useLabStore = create<LabStore>()(
           projectorModalOpen: false,
           acModalOpen: false,
           betuahDjModalOpen: false,
+          betuahCashierModalOpen: false,
           lecturerModal: null,
           chatOpen: false,
+          activeEmote: null,
         }),
 
       focusWorkstation: (pcId) =>
@@ -429,6 +509,7 @@ export const useLabStore = create<LabStore>()(
           projectorModalOpen: false,
           acModalOpen: false,
           lecturerModal: null,
+          activeEmote: null,
         }),
 
       spectateWorkstation: (pcId) =>
@@ -478,6 +559,7 @@ export const useLabStore = create<LabStore>()(
           lecturerSeated: false,
           isFocusMode: false,
           hoveredTarget: null,
+          activeEmote: null,
           locatorOpen: false,
           hardwareModalOpen: false,
           projectorModalOpen: false,
@@ -613,6 +695,8 @@ export const useLabStore = create<LabStore>()(
             heldCabinetItem: null,
             cabinetItemsTaken: nextTaken,
             heldAcRemote: true,
+            heldBetuahFood: null,
+            betuahFoodBitesLeft: 0,
           };
         }),
 
@@ -902,6 +986,60 @@ export const useLabStore = create<LabStore>()(
           hoveredTarget: null,
         }),
 
+      setBetuahCashierModalOpen: (open) => set({ betuahCashierModalOpen: open }),
+
+      orderBetuahFood: (item) =>
+        set((s) => {
+          const spec = getBetuahMenuItem(item);
+          const nextTaken = s.heldCabinetItem
+            ? { ...s.cabinetItemsTaken, [s.heldCabinetItem]: false }
+            : s.cabinetItemsTaken;
+          return {
+            betuahCashierModalOpen: false,
+            heldBetuahFood: item,
+            betuahFoodBitesLeft: spec?.bites ?? 4,
+            heldUsbPcId: null,
+            heldCabinetItem: null,
+            heldAcRemote: false,
+            cabinetItemsTaken: nextTaken,
+          };
+        }),
+
+      consumeBetuahFoodBite: () =>
+        set((s) => {
+          if (!s.heldBetuahFood) return s;
+          const nextBites = Math.max(0, s.betuahFoodBitesLeft - 1);
+          if (nextBites <= 0) {
+            return { heldBetuahFood: null, betuahFoodBitesLeft: 0 };
+          }
+          return { betuahFoodBitesLeft: nextBites };
+        }),
+
+      clearHeldBetuahFood: () => set({ heldBetuahFood: null, betuahFoodBitesLeft: 0 }),
+
+      placeHeldBetuahFood: (pose) =>
+        set((s) => {
+          if (!s.heldBetuahFood) return s;
+          const entry: PlacedBetuahFoodItem = {
+            id: `food-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            item: s.heldBetuahFood,
+            x: pose.x,
+            y: pose.y,
+            z: pose.z,
+            yaw: pose.yaw,
+          };
+          return {
+            heldBetuahFood: null,
+            betuahFoodBitesLeft: 0,
+            placedBetuahFoods: [...s.placedBetuahFoods, entry].slice(-16),
+          };
+        }),
+
+      addPlacedBetuahFood: (entry) =>
+        set((s) => ({
+          placedBetuahFoods: [...s.placedBetuahFoods, entry].slice(-16),
+        })),
+
       pickupUsb: (pcId) =>
         set((s) => {
           const nextTaken = s.heldCabinetItem
@@ -911,6 +1049,8 @@ export const useLabStore = create<LabStore>()(
             heldUsbPcId: pcId,
             heldCabinetItem: null,
             heldAcRemote: false,
+            heldBetuahFood: null,
+            betuahFoodBitesLeft: 0,
             cabinetItemsTaken: nextTaken,
           };
         }),
@@ -922,6 +1062,11 @@ export const useLabStore = create<LabStore>()(
       setChatOpen: (open) => set({ chatOpen: open }),
 
       toggleChat: () => set((s) => ({ chatOpen: !s.chatOpen })),
+
+      setActiveEmote: (emote) => set({ activeEmote: emote }),
+
+      toggleEmote: (emote) =>
+        set((s) => ({ activeEmote: s.activeEmote === emote ? null : emote })),
 
       updateSettings: (partial) => set((s) => ({ ...s, ...partial })),
 
@@ -987,8 +1132,13 @@ export const useLabStore = create<LabStore>()(
           betuahTvMuted: false,
           betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
           betuahSeatPose: null,
+          betuahCashierModalOpen: false,
+          heldBetuahFood: null,
+          betuahFoodBitesLeft: 0,
+          placedBetuahFoods: [],
           mobilePcKeyboardOpen: true,
           chatOpen: false,
+          activeEmote: null,
           touchControlsMode: 'AUTO',
         }),
     }),

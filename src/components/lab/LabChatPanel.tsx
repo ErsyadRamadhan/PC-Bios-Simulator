@@ -7,11 +7,11 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
-import { ArrowDown, MessageSquare, Send, X } from 'lucide-react';
+import { ArrowDown, CornerUpLeft, MessageSquare, Reply, Send, X } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
-import type { SharedChatMessage } from '../../multiplayer/types';
+import type { ChatReplyReference, SharedChatMessage } from '../../multiplayer/types';
 import {
   MAX_CHAT_MESSAGE_LENGTH,
   useMultiplayerStore,
@@ -64,6 +64,8 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
   const clearUnreadChat = useMultiplayerStore((s) => s.clearUnreadChat);
 
   const [draft, setDraft] = useState('');
+  const [replyTarget, setReplyTarget] = useState<ChatReplyReference | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [isNearBottom, setIsNearBottom] = useState(true);
   const [hasNewWhileScrolledUp, setHasNewWhileScrolledUp] = useState(false);
@@ -150,10 +152,34 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
     }
   };
 
+  const handleStartReply = useCallback((msg: SharedChatMessage) => {
+    setReplyTarget({
+      id: msg.id,
+      username: msg.username,
+      text: msg.text.slice(0, 120),
+    });
+    setErrorText(null);
+    inputRef.current?.focus();
+  }, []);
+
+  const handleJumpToMessage = useCallback((targetId: string) => {
+    const listEl = listRef.current;
+    if (!listEl) return;
+    const el = listEl.querySelector<HTMLElement>(`[data-chat-msg-id="${CSS.escape ? CSS.escape(targetId) : targetId}"]`);
+    if (el) {
+      el.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      setHighlightedMsgId(targetId);
+      window.setTimeout(() => {
+        setHighlightedMsgId((cur) => (cur === targetId ? null : cur));
+      }, 1400);
+    }
+  }, []);
+
   const submitMessage = (rawText: string) => {
     const res = multiplayerService.sendChatMessage(rawText, {
       location: activeLocation,
       seatedPcId: interactionMode === 'WORKSTATION' ? focusedWorkstationId : null,
+      replyTo: replyTarget,
     });
     if (!res.ok) {
       if (res.error === 'RATE_LIMITED') {
@@ -166,6 +192,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
     }
     soundEngine.playChatSend();
     setDraft('');
+    setReplyTarget(null);
     setErrorText(null);
     window.requestAnimationFrame(() => {
       scrollToBottom();
@@ -182,6 +209,11 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      if (replyTarget) {
+        setReplyTarget(null);
+        inputRef.current?.focus();
+        return;
+      }
       setChatOpen(false);
       return;
     }
@@ -355,7 +387,14 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
             </li>
           ) : (
             chatMessages.map((msg) => (
-              <ChatMessageRow key={msg.id} msg={msg} isSelf={msg.sender_id === playerId} />
+              <ChatMessageRow
+                key={msg.id}
+                msg={msg}
+                isSelf={msg.sender_id === playerId}
+                isHighlighted={highlightedMsgId === msg.id}
+                onReply={handleStartReply}
+                onJumpToMessage={handleJumpToMessage}
+              />
             ))
           )}
         </ol>
@@ -378,6 +417,33 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
         onSubmit={handleSubmit}
         className="p-2.5 bg-white border-t border-[#D6E4F7] space-y-1.5 shrink-0"
       >
+        {replyTarget && (
+          <div
+            data-testid="chat-reply-banner"
+            className="flex items-start justify-between gap-2 rounded-[2px] bg-[#EAF2FF] border border-[#9BBCE8] border-l-[3px] border-l-[#0046A8] px-2.5 py-1.5 text-[11px]"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="inline-flex items-center gap-1 font-semibold text-[#0046A8]">
+                <CornerUpLeft className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">Membalas {replyTarget.username}</span>
+              </div>
+              <div className="text-[#334E73] truncate">{replyTarget.text}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setReplyTarget(null);
+                inputRef.current?.focus();
+              }}
+              data-testid="chat-cancel-reply-btn"
+              aria-label="Batalkan balasan"
+              className="p-1 rounded-[2px] text-[#334E73] hover:text-[#0046A8] hover:bg-white/70 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center gap-1.5">
           <label htmlFor="lab-chat-input" className="sr-only">
             Tulis pesan obrolan
@@ -440,11 +506,24 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
   );
 }
 
-function ChatMessageRow({ msg, isSelf }: { msg: SharedChatMessage; isSelf: boolean }) {
+function ChatMessageRow({
+  msg,
+  isSelf,
+  isHighlighted,
+  onReply,
+  onJumpToMessage,
+}: {
+  msg: SharedChatMessage;
+  isSelf: boolean;
+  isHighlighted: boolean;
+  onReply: (msg: SharedChatMessage) => void;
+  onJumpToMessage: (id: string) => void;
+}) {
   if (msg.kind === 'system') {
     return (
       <li
         data-testid={`chat-msg-${msg.id}`}
+        data-chat-msg-id={msg.id}
         className="text-center py-0.5"
       >
         <span className="inline-block rounded-[2px] bg-[#E8F1FD] border border-[#D6E4F7] px-2 py-0.5 app-mono text-[10.5px] text-[#334E73]">
@@ -463,10 +542,13 @@ function ChatMessageRow({ msg, isSelf }: { msg: SharedChatMessage; isSelf: boole
   return (
     <li
       data-testid={`chat-msg-${msg.id}`}
-      className={`rounded-[3px] border px-2.5 py-2 space-y-1 ${
-        isSelf
-          ? 'bg-[#EAF2FF] border-[#9BBCE8]'
-          : 'bg-white border-[#D6E4F7]'
+      data-chat-msg-id={msg.id}
+      className={`rounded-[3px] border px-2.5 py-2 space-y-1 transition-colors duration-150 ${
+        isHighlighted
+          ? 'bg-[#DBEAFE] border-[#0046A8] ring-2 ring-[#0B66E4]/35'
+          : isSelf
+            ? 'bg-[#EAF2FF] border-[#9BBCE8]'
+            : 'bg-white border-[#D6E4F7]'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -486,10 +568,39 @@ function ChatMessageRow({ msg, isSelf }: { msg: SharedChatMessage; isSelf: boole
             </span>
           )}
         </div>
-        <time className="app-mono text-[10px] text-[#526C91] tabular-nums shrink-0">
-          {formatChatTime(msg.sent_at)}
-        </time>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <time className="app-mono text-[10px] text-[#526C91] tabular-nums">
+            {formatChatTime(msg.sent_at)}
+          </time>
+          <button
+            type="button"
+            onClick={() => onReply(msg)}
+            data-testid={`chat-reply-btn-${msg.id}`}
+            aria-label={`Balas pesan dari ${msg.username}`}
+            title="Balas pesan ini"
+            className="inline-flex items-center gap-0.5 rounded-[2px] px-1.5 py-0.5 text-[10px] font-medium text-[#334E73] hover:text-[#0046A8] hover:bg-[#DCEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+          >
+            <Reply className="w-3 h-3" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Balas</span>
+          </button>
+        </div>
       </div>
+
+      {msg.reply_to && (
+        <button
+          type="button"
+          onClick={() => onJumpToMessage(msg.reply_to!.id)}
+          data-testid={`chat-reply-quote-${msg.id}`}
+          className="w-full text-left rounded-[2px] bg-[#F4F8FF] hover:bg-[#DCEAFE]/70 border border-[#D6E4F7] border-l-2 border-l-[#0B66E4] px-2 py-1 space-y-0.5 transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4]"
+        >
+          <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#0046A8]">
+            <CornerUpLeft className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{msg.reply_to.username}</span>
+          </div>
+          <div className="text-[11px] text-[#334E73] truncate">{msg.reply_to.text}</div>
+        </button>
+      )}
+
       <p className="text-[12.5px] text-[#0B1D3A] leading-snug break-words whitespace-pre-wrap select-text">
         {msg.text}
       </p>

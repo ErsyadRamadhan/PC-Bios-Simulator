@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isKickMediaKey } from './youtubeUtils';
+import { isKickMediaKey, isPcMirrorMediaKey } from './youtubeUtils';
 
 export interface BeamColorFrame {
   left: [number, number, number];
@@ -223,10 +223,22 @@ export class ProjectorBeamSampler {
     if (!videoId) return;
 
     if (!this.cache.has(videoId)) {
-      this.cache.set(videoId, buildFallbackVideoPalette(videoId));
+      if (isPcMirrorMediaKey(videoId)) {
+        this.cache.set(videoId, [
+          {
+            left: [0.35, 0.58, 0.98],
+            center: [0.58, 0.76, 1.0],
+            right: [0.35, 0.58, 0.98],
+            dominant: [0.46, 0.68, 1.0],
+            brightness: 1.0,
+          },
+        ]);
+      } else {
+        this.cache.set(videoId, buildFallbackVideoPalette(videoId));
+      }
     }
 
-    if (!isKickMediaKey(videoId)) {
+    if (!isKickMediaKey(videoId) && !isPcMirrorMediaKey(videoId)) {
       this.fetchYouTubeThumbPalettes(videoId, this.activeLoadToken);
     }
   }

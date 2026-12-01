@@ -2,10 +2,13 @@ import * as THREE from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { soundEngine } from '../audio/soundEngine';
 import {
+  getBetuahMenuItem,
   useLabStore,
   type BetuahFanId,
+  type BetuahFoodItemId,
   type BetuahSeatPose,
   type InteractablePart,
+  type PlacedBetuahFoodItem,
 } from '../store/useLabStore';
 import {
   WORKSTATION_IDS,
@@ -35,10 +38,16 @@ import {
 import { buildBetuahVenue, type BetuahHandle } from './BetuahBuilder';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
+import {
+  createBetuahFoodMesh,
+  createHeldBetuahFood,
+  type HeldBetuahFoodHandle,
+} from './BetuahFoodModels';
 import { createHeldLabItems, type HeldLabItemsHandle } from './HeldLabItemModels';
 import { MonitorTextureManager } from './MonitorTextureManager';
 import { createSharedLabTextures } from './proceduralTextures';
 import { ProjectorBeamSampler } from './projectorBeamSampler';
+import { isPcMirrorMediaKey } from './youtubeUtils';
 import { buildLabRoom } from './RoomBuilder';
 import { RemoteAvatarManager } from './RemoteAvatarManager';
 import { WHITEBOARD_BRUSH_PX } from './WhiteboardCanvas';
@@ -50,7 +59,12 @@ import {
 import { multiplayerService } from '../multiplayer/multiplayerService';
 import { broadcastCurrentRoomEnvironment } from '../multiplayer/roomEnvSync';
 import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
-import type { SharedWhiteboardState, WhiteboardBroadcastPayload } from '../multiplayer/types';
+import {
+  PLAYER_EMOTES,
+  type PlayerEmoteId,
+  type SharedWhiteboardState,
+  type WhiteboardBroadcastPayload,
+} from '../multiplayer/types';
 
 const CSS3D_SCREEN_SCALE = 0.0004; // 1280px * 0.0004 = 0.512m, 720px * 0.0004 = 0.288m
 const PROJECTOR_CSS_WIDTH = 800;
@@ -120,6 +134,8 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   BETUAH_DJ_CONSOLE: 2,
   BETUAH_TV: 3,
   BETUAH_FAN: 3,
+  BETUAH_CASHIER: 2,
+  BETUAH_TABLE: 3,
   BETUAH_CHAIR: 4,
   MONITOR: 5,
   WHITEBOARD: 5,
@@ -312,6 +328,14 @@ function buildRoomInteractableHint(
     }
     case 'BETUAH_CHAIR':
       return '[Klik / E] Duduk di Kursi';
+    case 'BETUAH_CASHIER':
+      return '[Klik / E] Pesan Indomie / Es Teh di Kasir Betuah';
+    case 'BETUAH_TABLE': {
+      const heldSpec = getBetuahMenuItem(lab.heldBetuahFood);
+      return heldSpec
+        ? `[Klik / E] Taruh ${heldSpec.shortLabel} di Meja`
+        : '[Klik / E] Meja Makan Betuah';
+    }
     case 'LECTURER_LAPTOP':
       return '[Klik / E] Buka Laptop Dosen (Kontrol Kelas)';
     case 'ATTENDANCE_BOOK':
@@ -365,6 +389,20 @@ export class LabSceneEngine {
   private heldUsbHandle: ReturnType<typeof createHeldSanDiskUsb> | null = null;
   private heldCabinetHandle: HeldLabItemsHandle | null = null;
   private heldAcRemoteHandle: AcRemoteModelHandle | null = null;
+  private heldBetuahFoodHandle: HeldBetuahFoodHandle | null = null;
+  private foodEatAnimUntilMs = 0;
+  private hoveredBetuahTablePoint: { x: number; y: number; z: number } | null = null;
+  private betuahPlacedFoodGroup: THREE.Group | null = null;
+  private placedFoodMeshes = new Map<string, THREE.Group>();
+  private thrownFoods: Array<{
+    id: string;
+    item: BetuahFoodItemId;
+    mesh: THREE.Group;
+    pos: THREE.Vector3;
+    vel: THREE.Vector3;
+    floorY: number;
+    rotVel: number;
+  }> = [];
   private plugAnimUntilMs = 0;
   private acRemoteEquipStartMs = 0;
   private acRemotePressUntilMs = 0;
@@ -641,6 +679,9 @@ export class LabSceneEngine {
       this.monitorTextures = new MonitorTextureManager();
       this.roomHandle = buildLabRoom(this.scene, this.textures);
       this.betuahHandle = buildBetuahVenue(this.scene);
+      this.betuahPlacedFoodGroup = new THREE.Group();
+      this.betuahPlacedFoodGroup.name = 'BetuahPlacedFoodGroup';
+      this.betuahHandle.group.add(this.betuahPlacedFoodGroup);
       this.workstations = buildAllWorkstations(this.scene, this.textures, this.monitorTextures);
       this.applyLocationVisibility(useLabStore.getState().activeLocation);
       this.remoteAvatars = new RemoteAvatarManager(this.scene);
@@ -674,6 +715,13 @@ export class LabSceneEngine {
       this.heldAcRemoteHandle.group.visible = false;
       this.camera.add(this.heldAcRemoteHandle.group);
 
+      this.heldBetuahFoodHandle = createHeldBetuahFood();
+      this.heldBetuahFoodHandle.group.position.set(0.21, -0.2, -0.38);
+      this.heldBetuahFoodHandle.group.rotation.set(0.12, -0.28, 0.04);
+      this.heldBetuahFoodHandle.group.scale.setScalar(1.0);
+      this.heldBetuahFoodHandle.group.visible = false;
+      this.camera.add(this.heldBetuahFoodHandle.group);
+
       this.roomHandle.applyQuality(useLabStore.getState().graphicsQuality);
       this.applyCeilingLights(useLabStore.getState().ceilingLightsOn);
     } catch {
@@ -705,12 +753,90 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
+      lab.betuahCashierModalOpen ||
       lab.lecturerModal !== null ||
       !lab.hoveredTarget
     ) {
       return false;
     }
     this.triggerHardwarePartAction(lab.hoveredTarget.pcId, lab.hoveredTarget.part);
+    return true;
+  }
+
+  public eatHeldBetuahFood(): boolean {
+    const lab = useLabStore.getState();
+    if (!lab.heldBetuahFood) return false;
+    const spec = getBetuahMenuItem(lab.heldBetuahFood);
+    soundEngine.playEatSip(Boolean(spec?.isDrink));
+    this.foodEatAnimUntilMs = performance.now() + 420;
+    lab.consumeBetuahFoodBite();
+    return true;
+  }
+
+  public tossHeldBetuahFood(): boolean {
+    const lab = useLabStore.getState();
+    if (!lab.heldBetuahFood) return false;
+    const item = lab.heldBetuahFood;
+    soundEngine.playFoodToss();
+    lab.clearHeldBetuahFood();
+
+    if (lab.activeLocation !== 'BETUAH' || !this.betuahPlacedFoodGroup) {
+      return true;
+    }
+
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+    const startPos = this.camera.position.clone().addScaledVector(forward, 0.45);
+    startPos.y -= 0.14;
+    const vel = forward.clone().multiplyScalar(4.8);
+    vel.y = Math.max(1.3, vel.y + 2.0);
+    const floorY = lab.betuahFloor === 2 ? 3.55 : 0.0;
+    const mesh = createBetuahFoodMesh(item);
+    mesh.position.copy(startPos);
+    mesh.rotation.y = this.yaw;
+    this.betuahPlacedFoodGroup.add(mesh);
+
+    this.thrownFoods.push({
+      id: `toss-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      item,
+      mesh,
+      pos: startPos,
+      vel,
+      floorY,
+      rotVel: 5.5,
+    });
+    return true;
+  }
+
+  public placeOrDropHeldBetuahFood(): boolean {
+    const lab = useLabStore.getState();
+    if (!lab.heldBetuahFood) return false;
+    soundEngine.playCabinetDoor(false);
+
+    if (lab.activeLocation === 'BETUAH') {
+      if (this.hoveredBetuahTablePoint) {
+        lab.placeHeldBetuahFood({
+          x: this.hoveredBetuahTablePoint.x,
+          y: this.hoveredBetuahTablePoint.y,
+          z: this.hoveredBetuahTablePoint.z,
+          yaw: this.yaw,
+        });
+        return true;
+      }
+      // Place gently on surface/floor directly in front of player (or nearby table height if seated)
+      const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+      const floorY = lab.betuahFloor === 2 ? 3.55 : 0.0;
+      const dropY = lab.interactionMode === 'BETUAH_SEAT' ? floorY + 0.768 : floorY;
+      const dist = lab.interactionMode === 'BETUAH_SEAT' ? 0.52 : 0.65;
+      lab.placeHeldBetuahFood({
+        x: this.camera.position.x + forward.x * dist,
+        y: dropY,
+        z: this.camera.position.z + forward.z * dist,
+        yaw: this.yaw,
+      });
+      return true;
+    }
+
+    lab.clearHeldBetuahFood();
     return true;
   }
 
@@ -1803,20 +1929,22 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
     const effectivePoweredOn = lab.mainPowerOn && lab.projectorPoweredOn;
     const hasVideo = Boolean(lab.projectorVideoId);
+    const isPcMirror = isPcMirrorMediaKey(lab.projectorVideoId);
+    const hasPlayableMedia = hasVideo && (isPcMirror || lab.labNetworkOnline);
     const beamKey = `${effectivePoweredOn ? 1 : 0}|${lab.projectorVideoId ?? ''}|${lab.projectorBrightness.toFixed(2)}|${lab.labNetworkOnline ? 1 : 0}`;
     if (beamKey !== this.lastBeamKey || nowMs - this.lastBeamUpdateMs >= 66) {
       this.lastBeamKey = beamKey;
       this.lastBeamUpdateMs = nowMs;
       this.projectorBeamSampler.setVideoId(
-        effectivePoweredOn && lab.labNetworkOnline ? lab.projectorVideoId : null
+        effectivePoweredOn && hasPlayableMedia ? lab.projectorVideoId : null
       );
       const beamSample = this.projectorBeamSampler.sampleAt(
         nowMs,
-        hasVideo && lab.labNetworkOnline
+        hasPlayableMedia
       );
       this.roomHandle?.updateProjectorBeam({
         poweredOn: effectivePoweredOn,
-        hasVideo: hasVideo && lab.labNetworkOnline,
+        hasVideo: hasPlayableMedia,
         brightness: lab.projectorBrightness,
         leftColor: beamSample.leftColor,
         centerColor: beamSample.centerColor,
@@ -1949,6 +2077,7 @@ export class LabSceneEngine {
       projectorModalOpen,
       acModalOpen,
       betuahDjModalOpen,
+      betuahCashierModalOpen,
       lecturerModal,
     } = useLabStore.getState();
     if (
@@ -1959,6 +2088,7 @@ export class LabSceneEngine {
       projectorModalOpen ||
       acModalOpen ||
       betuahDjModalOpen ||
+      betuahCashierModalOpen ||
       lecturerModal !== null
     ) {
       return;
@@ -2036,6 +2166,7 @@ export class LabSceneEngine {
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
       !lab.betuahDjModalOpen &&
+      !lab.betuahCashierModalOpen &&
       !lab.chatOpen &&
       lab.lecturerModal === null
     ) {
@@ -2193,6 +2324,7 @@ export class LabSceneEngine {
       !lab.projectorModalOpen &&
       !lab.acModalOpen &&
       !lab.betuahDjModalOpen &&
+      !lab.betuahCashierModalOpen &&
       lab.lecturerModal === null
     ) {
       const dx = e.clientX - this.dragLookLastX;
@@ -2299,6 +2431,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
+      lab.betuahCashierModalOpen ||
       lab.lecturerModal !== null ||
       !this.webglRenderer
     ) {
@@ -2321,6 +2454,8 @@ export class LabSceneEngine {
           const p = h.object.userData?.part as InteractablePart | undefined;
           if (!p || h.object.userData?.active === false) return false;
           if (p === 'BETUAH_CHAIR' && h.distance > 3.2) return false;
+          if (p === 'BETUAH_TABLE' && (!lab.heldBetuahFood || h.distance > 3.2)) return false;
+          if (p === 'BETUAH_CASHIER' && h.distance > 3.8) return false;
           return true;
         });
         if (validHits.length > 0) {
@@ -2329,6 +2464,17 @@ export class LabSceneEngine {
           this.hoveredBetuahSeatPose =
             part === 'BETUAH_CHAIR'
               ? ((firstHit.object.userData.seatPose as BetuahSeatPose | undefined) ?? null)
+              : null;
+          this.hoveredBetuahTablePoint =
+            part === 'BETUAH_TABLE'
+              ? {
+                  x: firstHit.point.x,
+                  y:
+                    typeof firstHit.object.userData.tableTopY === 'number'
+                      ? firstHit.object.userData.tableTopY
+                      : firstHit.point.y,
+                  z: firstHit.point.z,
+                }
               : null;
           this.hoveredBetuahFan =
             part === 'BETUAH_FAN' && typeof firstHit.object.userData.fanId === 'string'
@@ -2646,6 +2792,18 @@ export class LabSceneEngine {
       lab.sitAtBetuahChair(this.hoveredBetuahSeatPose);
       return;
     }
+    if (part === 'BETUAH_CASHIER') {
+      soundEngine.playKeyPress();
+      this.exitPointerLock();
+      this.clearMovementKeys();
+      lab.setBetuahCashierModalOpen(true);
+      return;
+    }
+    if (part === 'BETUAH_TABLE') {
+      if (!lab.heldBetuahFood) return;
+      this.placeOrDropHeldBetuahFood();
+      return;
+    }
     if (part === 'LECTURER_LAPTOP') {
       soundEngine.playKeyPress();
       this.exitPointerLock();
@@ -2769,6 +2927,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
+      lab.betuahCashierModalOpen ||
       lab.chatOpen ||
       lab.lecturerModal !== null
     ) {
@@ -2801,6 +2960,7 @@ export class LabSceneEngine {
       lab.projectorModalOpen ||
       lab.acModalOpen ||
       lab.betuahDjModalOpen ||
+      lab.betuahCashierModalOpen ||
       lab.chatOpen ||
       lab.lecturerModal !== null
     ) {
@@ -2814,9 +2974,13 @@ export class LabSceneEngine {
       code === 'KeyG' &&
       !inTextInput &&
       (lab.interactionMode === 'ROAMING' ||
+        lab.interactionMode === 'BETUAH_SEAT' ||
         (lab.interactionMode === 'WORKSTATION' && !lab.isFocusMode && !lab.isSpectating))
     ) {
-      if (lab.heldUsbPcId !== null) {
+      if (lab.heldBetuahFood !== null && (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')) {
+        e.preventDefault();
+        this.placeOrDropHeldBetuahFood();
+      } else if (lab.heldUsbPcId !== null) {
         e.preventDefault();
         soundEngine.playUsbAction(false);
         lab.clearHeldUsb();
@@ -2831,6 +2995,23 @@ export class LabSceneEngine {
         lab.returnAcRemote();
       }
       return;
+    }
+
+    if (
+      !inTextInput &&
+      lab.heldBetuahFood !== null &&
+      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')
+    ) {
+      if (code === 'KeyF' && !lab.heldAcRemote) {
+        e.preventDefault();
+        this.eatHeldBetuahFood();
+        return;
+      }
+      if (code === 'KeyQ') {
+        e.preventDefault();
+        this.tossHeldBetuahFood();
+        return;
+      }
     }
 
     if (lab.interactionMode === 'WHITEBOARD') {
@@ -2850,6 +3031,29 @@ export class LabSceneEngine {
 
     if (lab.interactionMode === 'BETUAH_SEAT') {
       if (inTextInput) return;
+      const emoteByDigit: Record<string, PlayerEmoteId> = {
+        Digit1: 'RAISE_HAND',
+        Digit2: 'WAVE',
+        Digit3: 'DANCE',
+        Digit4: 'SIT_CHILL',
+      };
+      const digitEmote = !e.ctrlKey && !e.metaKey && !e.altKey ? emoteByDigit[code] : undefined;
+      if (digitEmote) {
+        e.preventDefault();
+        soundEngine.playKeyPress();
+        lab.toggleEmote(digitEmote);
+        const nextEmote = useLabStore.getState().activeEmote;
+        multiplayerService.forceBroadcastPlayerState({
+          position: lab.betuahSeatPose
+            ? { x: lab.betuahSeatPose.x, y: lab.betuahSeatPose.y, z: lab.betuahSeatPose.z }
+            : { x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z },
+          rotation: { yaw: lab.betuahSeatPose?.yaw ?? this.yaw, pitch: this.pitch },
+          animation_state: 'seated',
+          seated_pc_id: null,
+          emote: nextEmote,
+        });
+        return;
+      }
       if (lab.activeLocation === 'BETUAH' && lab.betuahFloor === 2) {
         if (code === 'KeyN') {
           e.preventDefault();
@@ -2893,6 +3097,24 @@ export class LabSceneEngine {
 
     if (lab.interactionMode !== 'ROAMING' || inTextInput) {
       return;
+    }
+
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      const matchedEmote = PLAYER_EMOTES.find((item) => `Digit${item.key}` === code);
+      if (matchedEmote) {
+        e.preventDefault();
+        soundEngine.playKeyPress();
+        lab.toggleEmote(matchedEmote.id);
+        const nextEmote = useLabStore.getState().activeEmote;
+        multiplayerService.forceBroadcastPlayerState({
+          position: { x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z },
+          rotation: { yaw: this.yaw, pitch: this.pitch },
+          animation_state: 'idle',
+          seated_pc_id: null,
+          emote: nextEmote,
+        });
+        return;
+      }
     }
 
     if (code === 'KeyE') {
@@ -3059,6 +3281,7 @@ export class LabSceneEngine {
       projectorModalOpen,
       acModalOpen,
       betuahDjModalOpen,
+      betuahCashierModalOpen,
       lecturerModal,
       glassDoorOpen,
       activeLocation,
@@ -3072,6 +3295,7 @@ export class LabSceneEngine {
       projectorModalOpen ||
       acModalOpen ||
       betuahDjModalOpen ||
+      betuahCashierModalOpen ||
       lecturerModal !== null
     )
       return;
@@ -3087,6 +3311,9 @@ export class LabSceneEngine {
 
     const inputLen = Math.hypot(forward, strafe);
     if (inputLen > 0.04) {
+      if (useLabStore.getState().activeEmote === 'SIT_CHILL') {
+        useLabStore.getState().setActiveEmote(null);
+      }
       const clampedScale = inputLen > 1 ? 1 / inputLen : 1;
       const nf = forward * clampedScale;
       const ns = strafe * clampedScale;
@@ -3140,7 +3367,24 @@ export class LabSceneEngine {
       }
     }
 
-    this.camera.position.copy(this.playerPos);
+    const activeEmoteNow = useLabStore.getState().activeEmote;
+    const nowSec = performance.now() * 0.001;
+    let emoteCamY = 0;
+    let emoteCamRoll = 0;
+    if (activeEmoteNow === 'SIT_CHILL') {
+      emoteCamY = -0.46;
+    } else if (activeEmoteNow === 'DANCE') {
+      emoteCamY = Math.abs(Math.sin(nowSec * 7.5)) * 0.048;
+      emoteCamRoll = Math.sin(nowSec * 3.75) * 0.028;
+    }
+    this.camera.position.set(
+      this.playerPos.x,
+      this.playerPos.y + emoteCamY,
+      this.playerPos.z
+    );
+    if (emoteCamRoll !== 0) {
+      this.camera.rotation.set(this.pitch, this.yaw, emoteCamRoll, 'YXZ');
+    }
 
     const storeNow = useLabStore.getState();
     if (storeNow.activeLocation === 'BETUAH') {
@@ -3158,6 +3402,8 @@ export class LabSceneEngine {
           const p = h.object.userData?.part as InteractablePart | undefined;
           if (!p || h.object.userData?.active === false) return false;
           if (p === 'BETUAH_CHAIR' && h.distance > 3.2) return false;
+          if (p === 'BETUAH_TABLE' && (!storeNow.heldBetuahFood || h.distance > 3.2)) return false;
+          if (p === 'BETUAH_CASHIER' && h.distance > 3.8) return false;
           return true;
         });
         if (validHits.length > 0) {
@@ -3178,6 +3424,17 @@ export class LabSceneEngine {
           this.hoveredBetuahSeatPose =
             part === 'BETUAH_CHAIR'
               ? ((firstHit.object.userData.seatPose as BetuahSeatPose | undefined) ?? null)
+              : null;
+          this.hoveredBetuahTablePoint =
+            part === 'BETUAH_TABLE'
+              ? {
+                  x: firstHit.point.x,
+                  y:
+                    typeof firstHit.object.userData.tableTopY === 'number'
+                      ? firstHit.object.userData.tableTopY
+                      : firstHit.point.y,
+                  z: firstHit.point.z,
+                }
               : null;
           this.hoveredBetuahFan =
             part === 'BETUAH_FAN' && typeof firstHit.object.userData.fanId === 'string'
@@ -3446,6 +3703,100 @@ export class LabSceneEngine {
         this.heldAcRemoteHandle.updateIrPulse(nowMs);
       }
     }
+
+    if (this.heldBetuahFoodHandle) {
+      const shouldShowFood =
+        lab.heldBetuahFood !== null &&
+        !activeUiBlocked &&
+        heldUsbPcId === null &&
+        heldCabinetItem === null &&
+        !heldAcRemote &&
+        (lab.interactionMode === 'ROAMING' ||
+          lab.interactionMode === 'BETUAH_SEAT' ||
+          lab.interactionMode === 'TRANSITIONING');
+      this.heldBetuahFoodHandle.setItem(shouldShowFood ? lab.heldBetuahFood : null);
+      if (shouldShowFood) {
+        const isWalking =
+          lab.interactionMode === 'ROAMING' &&
+          (this.keys.has('KeyW') ||
+            this.keys.has('KeyA') ||
+            this.keys.has('KeyS') ||
+            this.keys.has('KeyD') ||
+            Math.hypot(this.virtualForward, this.virtualStrafe) > 0.08);
+        const bob = Math.sin(nowMs * (isWalking ? 0.0085 : 0.0036)) * (isWalking ? 0.008 : 0.0035);
+        const swayX = isWalking ? Math.cos(nowMs * 0.00425) * 0.006 : 0;
+        const eatT =
+          nowMs < this.foodEatAnimUntilMs
+            ? Math.sin(((this.foodEatAnimUntilMs - nowMs) / 420) * Math.PI)
+            : 0;
+        const isDrink = lab.heldBetuahFood === 'ES_TEH';
+        this.heldBetuahFoodHandle.group.position.set(
+          0.21 + swayX - eatT * 0.14,
+          (isDrink ? -0.22 : -0.19) + bob + eatT * 0.11,
+          -0.38 + eatT * 0.12
+        );
+        this.heldBetuahFoodHandle.group.rotation.set(
+          0.12 + eatT * (isDrink ? 0.42 : 0.25),
+          -0.28 + swayX * 1.4,
+          0.04 + eatT * 0.18
+        );
+      }
+    }
+  }
+
+  private updateBetuahFoods(dtSec: number): void {
+    const lab = useLabStore.getState();
+    const placedGroup = this.betuahPlacedFoodGroup;
+    if (!placedGroup) return;
+
+    // 1. Sync persistent placed foods from store into 3D Betuah group
+    const activeIds = new Set<string>();
+    for (const entry of lab.placedBetuahFoods) {
+      activeIds.add(entry.id);
+      if (!this.placedFoodMeshes.has(entry.id)) {
+        const mesh = createBetuahFoodMesh(entry.item);
+        mesh.position.set(entry.x, entry.y, entry.z);
+        mesh.rotation.y = entry.yaw;
+        placedGroup.add(mesh);
+        this.placedFoodMeshes.set(entry.id, mesh);
+      }
+    }
+    for (const [id, mesh] of this.placedFoodMeshes.entries()) {
+      if (!activeIds.has(id)) {
+        placedGroup.remove(mesh);
+        this.placedFoodMeshes.delete(id);
+      }
+    }
+
+    // 2. Step parabolic physics for active tossed food projectiles
+    if (this.thrownFoods.length === 0) return;
+    const gravity = -9.8;
+    const remaining: typeof this.thrownFoods = [];
+    for (const proj of this.thrownFoods) {
+      proj.vel.y += gravity * dtSec;
+      proj.pos.addScaledVector(proj.vel, dtSec);
+      proj.mesh.position.copy(proj.pos);
+      proj.mesh.rotation.y += proj.rotVel * dtSec;
+      proj.mesh.rotation.x += proj.rotVel * 0.35 * dtSec;
+
+      if (proj.pos.y <= proj.floorY) {
+        proj.pos.y = proj.floorY;
+        placedGroup.remove(proj.mesh);
+        const landed: PlacedBetuahFoodItem = {
+          id: proj.id,
+          item: proj.item,
+          x: proj.pos.x,
+          y: proj.floorY,
+          z: proj.pos.z,
+          yaw: proj.mesh.rotation.y,
+        };
+        soundEngine.playCabinetDoor(false);
+        lab.addPlacedBetuahFood(landed);
+      } else {
+        remaining.push(proj);
+      }
+    }
+    this.thrownFoods = remaining;
   }
 
   private getHiddenSeatedPcId(): WorkstationId | null {
@@ -3487,6 +3838,7 @@ export class LabSceneEngine {
       }
 
       this.updateHeldUsbPose(nowMs, lab.heldUsbPcId, lab.heldCabinetItem, lab.heldAcRemote);
+      this.updateBetuahFoods(dtSec);
       if (
         lab.interactionMode === 'ROAMING' ||
         lab.interactionMode === 'WORKSTATION' ||
@@ -3558,6 +3910,7 @@ export class LabSceneEngine {
             lab.interactionMode === 'WORKSTATION' && !lab.isSpectating
               ? lab.focusedWorkstationId
               : null,
+          emote: lab.activeEmote,
         });
       }
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());
@@ -3693,6 +4046,9 @@ export class LabSceneEngine {
     this.heldUsbHandle?.dispose();
     this.heldCabinetHandle?.dispose();
     this.heldAcRemoteHandle?.dispose();
+    this.heldBetuahFoodHandle?.dispose();
+    this.placedFoodMeshes.clear();
+    this.thrownFoods = [];
     this.workstations?.dispose();
     this.betuahHandle?.dispose();
     this.roomHandle?.dispose();

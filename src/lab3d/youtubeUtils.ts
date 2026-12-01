@@ -1,6 +1,9 @@
+import type { WorkstationId } from '../store/workstationRegistry';
+
 const RAW_YT_ID_REGEX = /^[a-zA-Z0-9_-]{11}$/;
 const KICK_CHANNEL_REGEX = /^[a-zA-Z0-9_-]{1,40}$/;
 const KICK_CLIP_REGEX = /^[a-zA-Z0-9_-]{4,64}$/;
+const PC_MIRROR_ID_REGEX = /^PC-(0[1-9]|1[0-6])$/;
 const KICK_RESERVED_PATHS = new Set([
   'about',
   'browse',
@@ -34,6 +37,12 @@ export type ProjectorMediaSource =
       kind: 'channel' | 'clip';
       id: string;
       key: string;
+    }
+  | {
+      provider: 'pc';
+      kind: 'mirror';
+      id: WorkstationId;
+      key: `pc:${WorkstationId}`;
     };
 
 export type ParseProjectorMediaResult =
@@ -44,9 +53,25 @@ export function isKickMediaKey(key: string | null | undefined): boolean {
   return Boolean(key && key.startsWith('kick:'));
 }
 
+export function isPcMirrorMediaKey(key: string | null | undefined): boolean {
+  return Boolean(key && key.startsWith('pc:'));
+}
+
+export function buildPcMirrorMediaKey(pcId: WorkstationId): `pc:${WorkstationId}` {
+  return `pc:${pcId}`;
+}
+
 export function parseProjectorMediaKey(key: string | null | undefined): ProjectorMediaSource | null {
   if (!key) return null;
   const trimmed = key.trim();
+  if (trimmed.startsWith('pc:')) {
+    const id = trimmed.slice(3).toUpperCase();
+    if (PC_MIRROR_ID_REGEX.test(id)) {
+      const pcId = id as WorkstationId;
+      return { provider: 'pc', kind: 'mirror', id: pcId, key: `pc:${pcId}` };
+    }
+    return null;
+  }
   if (trimmed.startsWith('kick:channel:')) {
     const id = trimmed.slice('kick:channel:'.length);
     if (KICK_CHANNEL_REGEX.test(id) && !KICK_RESERVED_PATHS.has(id.toLowerCase())) {
@@ -186,7 +211,7 @@ export function buildProjectorEmbedUrl(
   startSeconds = 0
 ): string {
   const parsed = parseProjectorMediaKey(mediaKey);
-  if (!parsed) return '';
+  if (!parsed || parsed.provider === 'pc') return '';
   if (parsed.provider === 'kick') {
     return buildKickEmbedUrl(parsed.kind, parsed.id, muted);
   }

@@ -13,6 +13,61 @@ import type { WorkstationId } from '../store/workstationRegistry';
 
 export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard';
 
+export type PlayerEmoteId = 'RAISE_HAND' | 'WAVE' | 'DANCE' | 'SIT_CHILL';
+
+export interface PlayerEmoteSpec {
+  id: PlayerEmoteId;
+  key: '1' | '2' | '3' | '4';
+  label: string;
+  shortTag: string;
+  description: string;
+}
+
+export const PLAYER_EMOTES: readonly PlayerEmoteSpec[] = [
+  {
+    id: 'RAISE_HAND',
+    key: '1',
+    label: 'Angkat Tangan',
+    shortTag: 'Angkat Tangan',
+    description: 'Panggil dosen atau aslab saat butuh bantuan',
+  },
+  {
+    id: 'WAVE',
+    key: '2',
+    label: 'Lambaikan Tangan',
+    shortTag: 'Halo!',
+    description: 'Sapa teman praktikum di lab atau Betuah',
+  },
+  {
+    id: 'DANCE',
+    key: '3',
+    label: 'Joget',
+    shortTag: 'Joget',
+    description: 'Goyang santai, pas buat Betuah Night Club',
+  },
+  {
+    id: 'SIT_CHILL',
+    key: '4',
+    label: 'Duduk Santai',
+    shortTag: 'Santai',
+    description: 'Duduk rileks sejenak di tempat',
+  },
+];
+
+export function isValidPlayerEmote(value: unknown): value is PlayerEmoteId {
+  return (
+    value === 'RAISE_HAND' ||
+    value === 'WAVE' ||
+    value === 'DANCE' ||
+    value === 'SIT_CHILL'
+  );
+}
+
+export function getPlayerEmoteSpec(emote: PlayerEmoteId | null | undefined): PlayerEmoteSpec | null {
+  if (!emote) return null;
+  return PLAYER_EMOTES.find((e) => e.id === emote) ?? null;
+}
+
 export type ConnectionState =
   | 'offline'
   | 'connecting'
@@ -105,12 +160,19 @@ export interface SharedClassAnnouncement {
 
 export type ChatMessageKind = 'chat' | 'system';
 
+export interface ChatReplyReference {
+  id: string;
+  username: string;
+  text: string;
+}
+
 export interface SharedChatMessage {
   id: string;
   sender_id: string;
   username: string;
   avatar_color: string;
   text: string;
+  reply_to?: ChatReplyReference | null;
   location?: 'LAB' | 'BETUAH';
   seated_pc_id?: WorkstationId | null;
   kind: ChatMessageKind;
@@ -181,6 +243,7 @@ export interface PlayerStateBroadcastPayload {
   rotation: PlayerRotation;
   animation_state: AnimationState;
   seated_pc_id: WorkstationId | null;
+  emote?: PlayerEmoteId | null;
   sent_at: number;
 }
 

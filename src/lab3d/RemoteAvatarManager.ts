@@ -3,10 +3,13 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { getWorkstationSlot, PLAYER_EYE_HEIGHT } from './labLayout';
 import type { WorkstationId } from '../store/workstationRegistry';
-import type {
-  AnimationState,
-  GlobalPlayerRecord,
-  PlayerStateBroadcastPayload,
+import {
+  getPlayerEmoteSpec,
+  isValidPlayerEmote,
+  type AnimationState,
+  type GlobalPlayerRecord,
+  type PlayerEmoteId,
+  type PlayerStateBroadcastPayload,
 } from '../multiplayer/types';
 
 export type AvatarVariant = 'male' | 'female';
@@ -59,12 +62,27 @@ interface FallbackRig {
   torsoMat: THREE.MeshStandardMaterial;
 }
 
+interface RiggedEmoteBones {
+  spine: THREE.Object3D | null;
+  spine1: THREE.Object3D | null;
+  head: THREE.Object3D | null;
+  leftArm: THREE.Object3D | null;
+  leftForeArm: THREE.Object3D | null;
+  rightArm: THREE.Object3D | null;
+  rightForeArm: THREE.Object3D | null;
+  leftUpLeg: THREE.Object3D | null;
+  leftLeg: THREE.Object3D | null;
+  rightUpLeg: THREE.Object3D | null;
+  rightLeg: THREE.Object3D | null;
+}
+
 interface RiggedAvatarInstance {
   holder: THREE.Group;
   model: THREE.Object3D;
   mixer: THREE.AnimationMixer;
   actions: Record<AnimationState, THREE.AnimationAction>;
   activeState: AnimationState;
+  bones: RiggedEmoteBones;
 }
 
 interface AvatarEntry {
@@ -88,6 +106,8 @@ interface AvatarEntry {
   currentYaw: number;
   animationState: AnimationState;
   seatedPcId: WorkstationId | null;
+  emote: PlayerEmoteId | null;
+  emotePhase: number;
   animPhase: number;
 }
 
@@ -728,12 +748,27 @@ export class RemoteAvatarManager {
     actions[initialState].reset().play();
     mixer.update(0);
 
+    const bones: RiggedEmoteBones = {
+      spine: model.getObjectByName('Spine') ?? null,
+      spine1: model.getObjectByName('Spine1') ?? null,
+      head: model.getObjectByName('Head') ?? null,
+      leftArm: model.getObjectByName('LeftArm') ?? null,
+      leftForeArm: model.getObjectByName('LeftForeArm') ?? null,
+      rightArm: model.getObjectByName('RightArm') ?? null,
+      rightForeArm: model.getObjectByName('RightForeArm') ?? null,
+      leftUpLeg: model.getObjectByName('LeftUpLeg') ?? null,
+      leftLeg: model.getObjectByName('LeftLeg') ?? null,
+      rightUpLeg: model.getObjectByName('RightUpLeg') ?? null,
+      rightLeg: model.getObjectByName('RightLeg') ?? null,
+    };
+
     entry.rigged = {
       holder,
       model,
       mixer,
       actions,
       activeState: initialState,
+      bones,
     };
     entry.labelSprite.position.y = initialState === 'seated' ? 1.54 : 1.98;
   }
@@ -796,6 +831,8 @@ export class RemoteAvatarManager {
       currentYaw: 0,
       animationState: 'idle',
       seatedPcId: null,
+      emote: null,
+      emotePhase: 0,
       animPhase: 0,
     };
 
@@ -815,9 +852,10 @@ export class RemoteAvatarManager {
     entry: AvatarEntry,
     username: string,
     accentHex: string,
-    seatedPcId: string | null
+    seatedPcId: string | null,
+    emote: PlayerEmoteId | null
   ): void {
-    const key = `${username}|${accentHex}|${seatedPcId ?? ''}`;
+    const key = `${username}|${accentHex}|${seatedPcId ?? ''}|${emote ?? ''}`;
     if (entry.lastLabelKey === key) return;
     entry.lastLabelKey = key;
 
@@ -830,20 +868,25 @@ export class RemoteAvatarManager {
 
     ctx.fillStyle = 'rgba(10, 29, 61, 0.92)';
     ctx.fillRect(10, 8, w - 20, h - 16);
-    ctx.strokeStyle = '#0B66E4';
+    ctx.strokeStyle = emote ? '#38BDF8' : '#0B66E4';
     ctx.lineWidth = 3;
     ctx.strokeRect(10, 8, w - 20, h - 16);
 
-    // Crisp UNIKOM white top highlight bar
-    ctx.fillStyle = '#ffffff';
+    // Crisp UNIKOM white top highlight bar (gold highlight while emoting)
+    ctx.fillStyle = emote ? '#FCD34D' : '#ffffff';
     ctx.fillRect(10, 8, w - 20, 4);
 
     ctx.fillStyle = accentHex || '#0B66E4';
     ctx.fillRect(18, 18, 10, h - 34);
 
-    const badge = seatedPcId ? ` [${seatedPcId}]` : '';
-    const text = `${username}${badge}`.slice(0, 22);
-    ctx.font = 'bold 24px "IBM Plex Mono", "Consolas", monospace';
+    const emoteSpec = getPlayerEmoteSpec(emote);
+    const badge = emoteSpec
+      ? ` [${emoteSpec.shortTag}]`
+      : seatedPcId
+        ? ` [${seatedPcId}]`
+        : '';
+    const text = `${username}${badge}`.slice(0, 24);
+    ctx.font = 'bold 22px "IBM Plex Mono", "Consolas", monospace';
     ctx.fillStyle = '#ffffff';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 38, h / 2 + 2);
@@ -1001,9 +1044,15 @@ export class RemoteAvatarManager {
         this.avatars.set(uid, entry);
       }
 
+      const emote: PlayerEmoteId | null = isValidPlayerEmote(live?.emote) ? live.emote : null;
       entry.floorRingMat.color.set(color);
       entry.fallback?.torsoMat.color.set(color);
-      this.drawNametag(entry, username, color, seatedPcId);
+      if (entry.emote !== emote) {
+        entry.emote = emote;
+        entry.emotePhase = 0;
+      }
+      entry.root.userData.activeEmote = emote;
+      this.drawNametag(entry, username, color, seatedPcId, emote);
       entry.animationState = anim;
       entry.seatedPcId = seatedPcId;
       entry.root.visible = !(
@@ -1070,11 +1119,32 @@ export class RemoteAvatarManager {
 
       if (entry.rigged) {
         const rigged = entry.rigged;
-        // Betuah plastic stools (0.422m) are lower than Lab PC stools (0.52m):
-        // seat hips flush on the plastic stool without hovering or sinking through the floor.
-        entry.bodyGroup.position.y = isSeated && !entry.seatedPcId ? -0.11 : 0;
+        const emote = entry.emote;
+        if (emote) {
+          entry.emotePhase += clampedDt;
+        }
+        const t = entry.emotePhase;
+        const baseSeatY = isSeated && !entry.seatedPcId ? -0.11 : 0;
+        const chillOffsetY = !isSeated && emote === 'SIT_CHILL' ? -0.36 : 0;
+        const danceBounceY = emote === 'DANCE' ? Math.abs(Math.sin(t * 7.5)) * 0.085 : 0;
+        entry.bodyGroup.position.y = baseSeatY + chillOffsetY + danceBounceY;
         entry.bodyGroup.rotation.x = 0;
-        entry.labelSprite.position.y = isSeated ? (entry.seatedPcId ? 1.54 : 1.44) : 1.98;
+        entry.bodyGroup.rotation.z =
+          emote === 'DANCE'
+            ? Math.sin(t * 3.75) * 0.07
+            : emote === 'SIT_CHILL'
+              ? Math.sin(t * 1.6) * 0.025
+              : 0;
+        entry.bodyGroup.rotation.y = emote === 'DANCE' ? Math.sin(t * 3.75) * 0.14 : 0;
+
+        entry.labelSprite.position.y =
+          isSeated
+            ? entry.seatedPcId
+              ? 1.54
+              : 1.44
+            : emote === 'SIT_CHILL'
+              ? 1.62
+              : 1.98 + danceBounceY;
         syncChatBubble();
 
         const horizDist = Math.hypot(
@@ -1092,18 +1162,143 @@ export class RemoteAvatarManager {
           rigged.activeState = effectiveState;
         }
         rigged.mixer.update(clampedDt);
+
+        // Apply crisp procedural bone pose overlay on top of the active clip for emotes
+        if (emote) {
+          const { bones } = rigged;
+          if (emote === 'RAISE_HAND') {
+            if (bones.rightArm) {
+              bones.rightArm.rotation.set(-2.35, 0.12, -0.22 + Math.sin(t * 4.5) * 0.06);
+            }
+            if (bones.rightForeArm) {
+              bones.rightForeArm.rotation.set(-0.18, 0, -0.15);
+            }
+            if (bones.head) {
+              bones.head.rotation.y = Math.sin(t * 2.2) * 0.14;
+            }
+          } else if (emote === 'WAVE') {
+            if (bones.rightArm) {
+              bones.rightArm.rotation.set(-0.75, 0.2, -1.22);
+            }
+            if (bones.rightForeArm) {
+              bones.rightForeArm.rotation.set(-0.35, 0, -1.1 + Math.sin(t * 9.5) * 0.55);
+            }
+            if (bones.head) {
+              bones.head.rotation.z = Math.sin(t * 4.75) * 0.12;
+            }
+          } else if (emote === 'DANCE') {
+            const groove = Math.sin(t * 7.5);
+            const halfGroove = Math.sin(t * 3.75);
+            if (bones.spine) {
+              bones.spine.rotation.y = halfGroove * 0.24;
+              bones.spine.rotation.z = halfGroove * 0.08;
+            }
+            if (bones.head) {
+              bones.head.rotation.x = Math.abs(groove) * 0.14;
+              bones.head.rotation.y = -halfGroove * 0.18;
+            }
+            if (bones.leftArm) {
+              bones.leftArm.rotation.set(-1.05 + groove * 0.42, 0.2, 0.65);
+            }
+            if (bones.leftForeArm) {
+              bones.leftForeArm.rotation.set(-0.9, 0, 0.85);
+            }
+            if (bones.rightArm) {
+              bones.rightArm.rotation.set(-1.05 - groove * 0.42, -0.2, -0.65);
+            }
+            if (bones.rightForeArm) {
+              bones.rightForeArm.rotation.set(-0.9, 0, -0.85);
+            }
+          } else if (emote === 'SIT_CHILL') {
+            if (!isSeated) {
+              if (bones.leftUpLeg) bones.leftUpLeg.rotation.set(-1.42, 0.12, 0.1);
+              if (bones.rightUpLeg) bones.rightUpLeg.rotation.set(-1.42, -0.12, -0.1);
+              if (bones.leftLeg) bones.leftLeg.rotation.set(1.38, 0, 0);
+              if (bones.rightLeg) bones.rightLeg.rotation.set(1.38, 0, 0);
+            }
+            if (bones.spine) {
+              bones.spine.rotation.x = -0.16;
+            }
+            if (bones.head) {
+              bones.head.rotation.y = Math.sin(t * 1.4) * 0.16;
+            }
+            if (bones.leftArm) {
+              bones.leftArm.rotation.set(0.35, -0.2, 0.35);
+            }
+            if (bones.rightArm) {
+              bones.rightArm.rotation.set(0.35, 0.2, -0.35);
+            }
+          }
+        }
         continue;
       }
 
       const fallback = entry.fallback;
       if (!fallback) continue;
 
-      const targetBodyY = isSeated ? -0.26 : 0;
+      const emote = entry.emote;
+      if (emote) {
+        entry.emotePhase += clampedDt;
+      }
+      const t = entry.emotePhase;
+      const targetBodyY = isSeated ? -0.26 : emote === 'SIT_CHILL' ? -0.34 : 0;
       entry.bodyGroup.position.y += (targetBodyY - entry.bodyGroup.position.y) * alpha;
-      entry.labelSprite.position.y = isSeated ? 1.48 : 1.76;
+      entry.labelSprite.position.y = isSeated ? 1.48 : emote === 'SIT_CHILL' ? 1.44 : 1.76;
       syncChatBubble();
 
-      if (entry.animationState === 'walk' || entry.animationState === 'sprint') {
+      fallback.leftArm.rotation.z *= 1 - alpha;
+      fallback.rightArm.rotation.z *= 1 - alpha;
+      entry.bodyGroup.rotation.z *= 1 - alpha;
+      entry.bodyGroup.rotation.y *= 1 - alpha;
+
+      if (emote === 'RAISE_HAND') {
+        fallback.rightArm.rotation.x = -2.85 + Math.sin(t * 4.5) * 0.08;
+        fallback.rightArm.rotation.z = -0.15;
+        fallback.leftArm.rotation.x *= 1 - alpha;
+        if (isSeated) {
+          fallback.leftLeg.rotation.x = -0.8;
+          fallback.rightLeg.rotation.x = -0.8;
+        } else {
+          fallback.leftLeg.rotation.x *= 1 - alpha;
+          fallback.rightLeg.rotation.x *= 1 - alpha;
+        }
+        entry.bodyGroup.rotation.x *= 1 - alpha;
+      } else if (emote === 'WAVE') {
+        fallback.rightArm.rotation.x = -2.3;
+        fallback.rightArm.rotation.z = -0.45 + Math.sin(t * 9.5) * 0.42;
+        fallback.leftArm.rotation.x *= 1 - alpha;
+        if (isSeated) {
+          fallback.leftLeg.rotation.x = -0.8;
+          fallback.rightLeg.rotation.x = -0.8;
+        } else {
+          fallback.leftLeg.rotation.x *= 1 - alpha;
+          fallback.rightLeg.rotation.x *= 1 - alpha;
+        }
+        entry.bodyGroup.rotation.z = Math.sin(t * 4.75) * 0.05;
+      } else if (emote === 'DANCE') {
+        const groove = Math.sin(t * 7.5);
+        const halfGroove = Math.sin(t * 3.75);
+        fallback.leftArm.rotation.x = -1.35 + groove * 0.55;
+        fallback.rightArm.rotation.x = -1.35 - groove * 0.55;
+        fallback.leftArm.rotation.z = 0.35;
+        fallback.rightArm.rotation.z = -0.35;
+        if (!isSeated) {
+          fallback.leftLeg.rotation.x = groove * 0.26;
+          fallback.rightLeg.rotation.x = -groove * 0.26;
+        }
+        entry.bodyGroup.position.y += Math.abs(groove) * 0.075;
+        entry.bodyGroup.rotation.z = halfGroove * 0.09;
+        entry.bodyGroup.rotation.y = halfGroove * 0.16;
+      } else if (emote === 'SIT_CHILL') {
+        fallback.leftArm.rotation.x = -0.25;
+        fallback.rightArm.rotation.x = -0.25;
+        fallback.leftArm.rotation.z = 0.18;
+        fallback.rightArm.rotation.z = -0.18;
+        fallback.leftLeg.rotation.x = -1.15;
+        fallback.rightLeg.rotation.x = -1.15;
+        entry.bodyGroup.rotation.x = -0.14;
+        entry.bodyGroup.rotation.z = Math.sin(t * 1.6) * 0.03;
+      } else if (entry.animationState === 'walk' || entry.animationState === 'sprint') {
         const rate = entry.animationState === 'sprint' ? 14 : 9.5;
         const amp = entry.animationState === 'sprint' ? 0.52 : 0.34;
         entry.animPhase += clampedDt * rate;

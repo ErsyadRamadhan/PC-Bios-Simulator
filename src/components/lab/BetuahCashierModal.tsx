@@ -1,0 +1,165 @@
+import { CupSoda, ShoppingBag, Soup, Utensils, X } from 'lucide-react';
+import { soundEngine } from '../../audio/soundEngine';
+import {
+  BETUAH_MENU_ITEMS,
+  getBetuahMenuItem,
+  useLabStore,
+  type BetuahFoodItemId,
+} from '../../store/useLabStore';
+import { Button, Kbd } from '../ui';
+
+function formatRupiah(amount: number): string {
+  return `Rp ${amount.toLocaleString('id-ID')}`;
+}
+
+export function BetuahCashierModal() {
+  const open = useLabStore((s) => s.betuahCashierModalOpen);
+  const heldFood = useLabStore((s) => s.heldBetuahFood);
+  const setBetuahCashierModalOpen = useLabStore((s) => s.setBetuahCashierModalOpen);
+  const orderBetuahFood = useLabStore((s) => s.orderBetuahFood);
+
+  if (!open) return null;
+
+  const heldSpec = getBetuahMenuItem(heldFood);
+
+  const handleOrder = (itemId: BetuahFoodItemId) => {
+    soundEngine.playCashierOrder();
+    orderBetuahFood(itemId);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-40 bg-[#0A1D3D]/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+      data-testid="betuah-cashier-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="betuah-cashier-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          setBetuahCashierModalOpen(false);
+        }
+      }}
+    >
+      <div className="w-full max-w-lg max-h-[90dvh] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] overflow-hidden flex flex-col modal-panel-enter">
+        <div className="bg-[#991B1B] px-4 py-3 text-white border-b-2 border-[#F59E0B] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <ShoppingBag className="w-5 h-5 text-[#FDE68A] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2
+                id="betuah-cashier-title"
+                className="app-display text-[15px] sm:text-[16px] font-bold leading-tight truncate"
+              >
+                Kasir Warmindo Betuah (Lantai 1)
+              </h2>
+              <p className="text-[11px] text-[#FEE2E2] truncate">
+                Pesan Indomie hangat atau Es Teh Manis, bawa jalan atau duduk di L1/L2
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBetuahCashierModalOpen(false)}
+            data-testid="close-betuah-cashier-btn"
+            aria-label="Tutup kasir Betuah"
+            className="p-1.5 rounded-[2px] hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 space-y-3 overflow-y-auto app-scroll flex-1 min-h-0">
+          {heldSpec && (
+            <div className="rounded-[3px] bg-[#FFFBEB] border border-[#FCD34D] px-3 py-2 text-[11.5px] text-[#92400E] flex items-center justify-between gap-2">
+              <span>
+                Sedang memegang <strong>{heldSpec.name}</strong>. Pesanan baru akan mengganti item di tangan.
+              </span>
+            </div>
+          )}
+
+          <div className="space-y-2.5">
+            {BETUAH_MENU_ITEMS.map((item) => {
+              const Icon =
+                item.id === 'ES_TEH'
+                  ? CupSoda
+                  : item.id === 'INDOMIE_REBUS'
+                    ? Soup
+                    : Utensils;
+              const isHeld = heldFood === item.id;
+              return (
+                <div
+                  key={item.id}
+                  data-testid={`betuah-menu-card-${item.id}`}
+                  className={`rounded-[3px] border p-3 flex items-center justify-between gap-3 transition-colors ${
+                    isHeld
+                      ? 'bg-[#FEF2F2] border-[#DC2626]'
+                      : 'bg-[#F8FAFC] border-[#CBD5E1] hover:border-[#991B1B]'
+                  }`}
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="size-10 rounded-[3px] bg-[#991B1B] text-[#FDE68A] flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13.5px] font-bold text-[#0B1D3A]">
+                          {item.name}
+                        </span>
+                        <span className="app-mono text-[11px] font-bold text-[#991B1B] bg-[#FEE2E2] border border-[#FECACA] px-1.5 py-0.5 rounded-[2px]">
+                          {formatRupiah(item.priceRp)}
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] text-[#475569] leading-snug mt-0.5">
+                        {item.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleOrder(item.id)}
+                    data-testid={`order-${item.id}-btn`}
+                    className="shrink-0 bg-[#991B1B] hover:bg-[#7F1D1D] border-[#991B1B]"
+                  >
+                    Pesan
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="rounded-[3px] bg-[#F4F8FF] border border-[#D6E4F7] px-3 py-2.5 text-[11.5px] text-[#334E73] space-y-1">
+            <div className="font-semibold text-[#0046A8]">Cara Menikmati Pesanan:</div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1">
+                <Kbd>F</Kbd> Makan / Minum
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Kbd>Klik Meja</Kbd> Taruh di Meja
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Kbd>Q</Kbd> Lempar
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Kbd>Klik Kursi</Kbd> Duduk sambil pegang
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2 shrink-0">
+          <span className="text-[11px] text-[#526C91] app-mono">
+            Tekan ESC untuk kembali ke Warmindo
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setBetuahCashierModalOpen(false)}
+          >
+            Tutup
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

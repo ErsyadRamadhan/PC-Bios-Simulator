@@ -532,6 +532,77 @@ class SoundEngine {
     oscHarm.stop(now + 0.36);
   }
 
+  /** Warmindo Betuah cashier order bell ("ting-ting!") */
+  playCashierOrder(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const tones = [1046.5, 1318.5];
+    tones.forEach((freq, idx) => {
+      const start = now + idx * 0.085;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.11 * vol, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.3);
+    });
+  }
+
+  /** Subtle slurp/sip or warmindo noodle bite cue */
+  playEatSip(isDrink: boolean): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = isDrink ? 'sine' : 'triangle';
+    if (isDrink) {
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.14);
+    } else {
+      osc.frequency.setValueAtTime(290, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.09);
+    }
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.085 * vol, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
+  /** Light whoosh when tossing a bowl or glass */
+  playFoodToss(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.15);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.08 * vol, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
   dispose(): void {
     if (this.acNoiseSource) {
       try {

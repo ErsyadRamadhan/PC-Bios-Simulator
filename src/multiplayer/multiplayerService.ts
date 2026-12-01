@@ -13,11 +13,13 @@ import type {
   GlobalWorldStateRecord,
   PlayerJoinedBroadcastPayload,
   PlayerLeftBroadcastPayload,
+  PlayerEmoteId,
   PlayerPosition,
   PlayerRotation,
   PlayerStateBroadcastPayload,
   PresenceMeta,
   RemoteWorkstationStatePayload,
+  ChatReplyReference,
   SharedChatMessage,
   SharedClassAnnouncement,
   SharedPartitionChallengeBroadcast,
@@ -91,6 +93,7 @@ class MultiplayerService {
   private latestRotation: PlayerRotation = { yaw: 0, pitch: -0.06 };
   private latestAnimation: AnimationState = 'idle';
   private latestSeatedPcId: WorkstationId | null = null;
+  private latestEmote: PlayerEmoteId | null = null;
 
   public setHandlers(handlers: MultiplayerHandlers): void {
     this.handlers = handlers;
@@ -248,6 +251,7 @@ class MultiplayerService {
     this.latestPartitionChallenge = null;
     this.recentChatHistory = [];
     this.chatSendTimestamps = [];
+    this.latestEmote = null;
     this.serverClockOffsetMs = 0;
     store.resetSessionState();
     this.isDisconnecting = false;
@@ -560,6 +564,7 @@ class MultiplayerService {
       },
       animation_state: this.latestAnimation,
       seated_pc_id: this.latestSeatedPcId,
+      emote: this.latestEmote,
       sent_at: Date.now(),
     };
 
@@ -1038,11 +1043,15 @@ class MultiplayerService {
     rotation: PlayerRotation;
     animation_state: AnimationState;
     seated_pc_id: WorkstationId | null;
+    emote?: PlayerEmoteId | null;
   }): void {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
     this.latestAnimation = input.animation_state;
     this.latestSeatedPcId = input.seated_pc_id;
+    if (input.emote !== undefined) {
+      this.latestEmote = input.emote;
+    }
     this.lastBroadcastKey = '';
     this.lastStateBroadcastAt = performance.now();
     this.sendCurrentPlayerStateImmediate();
@@ -1053,11 +1062,15 @@ class MultiplayerService {
     rotation: PlayerRotation;
     animation_state: AnimationState;
     seated_pc_id: WorkstationId | null;
+    emote?: PlayerEmoteId | null;
   }): void {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
     this.latestAnimation = input.animation_state;
     this.latestSeatedPcId = input.seated_pc_id;
+    if (input.emote !== undefined) {
+      this.latestEmote = input.emote;
+    }
 
     const channel = this.channel;
     const store = useMultiplayerStore.getState();
@@ -1066,7 +1079,7 @@ class MultiplayerService {
     const now = performance.now();
     if (now - this.lastStateBroadcastAt < 60) return;
 
-    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}`;
+    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}`;
     if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 1500) {
       return;
     }
@@ -1353,6 +1366,7 @@ class MultiplayerService {
     context?: {
       location?: 'LAB' | 'BETUAH';
       seatedPcId?: WorkstationId | null;
+      replyTo?: ChatReplyReference | null;
       nowMs?: number;
     }
   ): ChatSendResult {
@@ -1376,12 +1390,21 @@ class MultiplayerService {
     this.chatSendTimestamps.push(now);
 
     const store = useMultiplayerStore.getState();
+    const cleanReply: ChatReplyReference | null =
+      context?.replyTo && context.replyTo.id && sanitizeChatText(context.replyTo.text)
+        ? {
+            id: context.replyTo.id.trim().slice(0, 64),
+            username: sanitizeChatText(context.replyTo.username).slice(0, 24) || 'Praktikan',
+            text: sanitizeChatText(context.replyTo.text).slice(0, 120),
+          }
+        : null;
     const message: SharedChatMessage = {
       id: makeEventId('chat'),
       sender_id: store.playerId,
       username: store.username || 'Praktikan',
       avatar_color: store.avatarColor,
       text,
+      reply_to: cleanReply,
       location: context?.location,
       seated_pc_id: context?.seatedPcId ?? null,
       kind: 'chat',

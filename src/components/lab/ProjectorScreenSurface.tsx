@@ -1,10 +1,92 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MonitorTextureManager } from '../../lab3d/MonitorTextureManager';
 import {
   buildKickEmbedUrl,
   buildYouTubeEmbedUrl,
   parseProjectorMediaKey,
 } from '../../lab3d/youtubeUtils';
-import { useLabStore } from '../../store';
+import {
+  getWorkstationStateLabel,
+  getWorkstationStore,
+  useLabStore,
+  type WorkstationId,
+} from '../../store';
+import { subscribeBiosScreenSnapshot } from '../../store/biosScreenSync';
+import { subscribeDesktopScreenSnapshot } from '../../store/desktopScreenSync';
+
+function ProjectorPcMirrorView({ pcId }: { pcId: WorkstationId }) {
+  const store = getWorkstationStore(pcId);
+  const simState = store((s) => s.state);
+  const monitorPoweredOn = store((s) => s.monitorPoweredOn);
+  const installer = store((s) => s.installer);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const textureMgrRef = useRef<MonitorTextureManager | null>(null);
+
+  useEffect(() => {
+    const mgr = new MonitorTextureManager();
+    textureMgrRef.current = mgr;
+
+    const paintNow = () => {
+      const target = canvasRef.current;
+      if (!target) return;
+      const snap = getWorkstationStore(pcId).getState();
+      mgr.syncWorkstation(pcId, snap);
+      const src = mgr.getCanvas(pcId);
+      let ctx: CanvasRenderingContext2D | null = null;
+      try {
+        ctx = target.getContext('2d');
+      } catch {
+        ctx = null;
+      }
+      if (!ctx) return;
+      ctx.clearRect(0, 0, target.width, target.height);
+      ctx.drawImage(src, 0, 0, target.width, target.height);
+    };
+
+    paintNow();
+    const unsubStore = store.subscribe(paintNow);
+    const unsubBios = subscribeBiosScreenSnapshot(paintNow);
+    const unsubDesktop = subscribeDesktopScreenSnapshot(paintNow);
+    const timer = window.setInterval(paintNow, 180);
+
+    return () => {
+      unsubStore();
+      unsubBios();
+      unsubDesktop();
+      window.clearInterval(timer);
+      mgr.dispose();
+      textureMgrRef.current = null;
+    };
+  }, [pcId, store]);
+
+  const stateLabel =
+    simState === 'OFF'
+      ? 'PC Mati'
+      : !monitorPoweredOn
+        ? 'Monitor Mati'
+        : getWorkstationStateLabel(simState, installer);
+
+  return (
+    <div
+      className="w-full h-full relative overflow-hidden pointer-events-none select-none bg-[#040812]"
+      data-testid="projector-pc-mirror-screen"
+    >
+      <canvas
+        ref={canvasRef}
+        width={1024}
+        height={576}
+        className="w-full h-full object-contain block"
+      />
+      <div className="absolute top-2.5 left-3 px-2.5 py-0.5 rounded-[2px] bg-[#001866]/82 border border-[#93C5FD]/45 text-[11px] font-mono text-white tracking-wide pointer-events-none flex items-center gap-2">
+        <span className="font-bold text-[#93C5FD]">MIRROR {pcId}</span>
+        <span className="text-[#DBEAFE]">· {stateLabel}</span>
+      </div>
+      <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-[2px] bg-black/65 border border-white/15 text-[11px] font-mono text-[#93C5FD] tracking-wide pointer-events-none">
+        HDMI 2 · PC LIVE
+      </div>
+    </div>
+  );
+}
 
 /**
  * Optical video surface (YouTube & Kick.com) projected behind the WebGL alpha cutout on the 3D classroom whiteboard.
@@ -23,6 +105,7 @@ export function ProjectorScreenSurface() {
   const media = useMemo(() => parseProjectorMediaKey(projectorVideoId), [projectorVideoId]);
   const isYouTube = media?.provider === 'youtube';
   const isKick = media?.provider === 'kick';
+  const isPcMirror = media?.provider === 'pc';
   const effectiveMuted = projectorMuted || projectorVolume <= 0;
 
   const [showVolumeOsd, setShowVolumeOsd] = useState(false);
@@ -54,7 +137,7 @@ export function ProjectorScreenSurface() {
   }, []);
 
   const embedUrl = useMemo(() => {
-    if (!media) return '';
+    if (!media || media.provider === 'pc') return '';
     if (media.provider === 'kick') {
       return buildKickEmbedUrl(media.kind, media.id, effectiveMuted);
     }
@@ -150,6 +233,16 @@ export function ProjectorScreenSurface() {
             Menunggu sumber input. Tekan [E] pada proyektor untuk memutar YouTube atau Kick.com.
           </p>
         </div>
+        {volumeOsdBar}
+      </div>
+    );
+  }
+
+  // Local HDMI mirror from any lab workstation (PC-01..PC-16) — works even without internet
+  if (isPcMirror && media) {
+    return (
+      <div className="w-full h-full relative overflow-hidden pointer-events-none select-none">
+        <ProjectorPcMirrorView pcId={media.id} />
         {volumeOsdBar}
       </div>
     );

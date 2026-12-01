@@ -170,6 +170,11 @@ function buildFallbackBiosSnapshot(snap: SimulationStoreState): BiosScreenSnapsh
 export class MonitorTextureManager {
   private entries = new Map<WorkstationId, ScreenEntry>();
 
+  getCanvas(pcId: WorkstationId): HTMLCanvasElement {
+    this.getTexture(pcId);
+    return this.entries.get(pcId)!.canvas;
+  }
+
   getTexture(pcId: WorkstationId): THREE.CanvasTexture {
     let entry = this.entries.get(pcId);
     if (!entry) {

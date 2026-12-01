@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Cpu,
+  CupSoda,
   Eye,
   Grid2x2,
+  Hand,
   KeyRound,
   Lock,
   MapPin,
@@ -18,9 +20,11 @@ import {
   SkipForward,
   SlidersHorizontal,
   Snowflake,
+  Soup,
   Tv,
   Usb,
   Users,
+  Utensils,
   Volume2,
   VolumeX,
   WifiOff,
@@ -35,9 +39,11 @@ import { isBetuahClubKeyHolder } from '../../lab3d/betuahLayout';
 import { BETUAH_TV_CHANNELS } from '../../lab3d/betuahTvChannels';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import { broadcastCurrentRoomEnvironment } from '../../multiplayer/roomEnvSync';
+import { getPlayerEmoteSpec, PLAYER_EMOTES } from '../../multiplayer/types';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
   WORKSTATION_IDS,
+  getBetuahMenuItem,
   getWorkstationStateLabel,
   getWorkstationStore,
   useLabStore,
@@ -214,9 +220,17 @@ function WorkstationLocatorCell({ pcId }: { pcId: WorkstationId }) {
 
 export interface LabHudProps {
   onRequestPointerLock: () => void;
+  onEatBetuahFood?: () => void;
+  onTossBetuahFood?: () => void;
+  onPlaceBetuahFood?: () => void;
 }
 
-export function LabHud({ onRequestPointerLock }: LabHudProps) {
+export function LabHud({
+  onRequestPointerLock,
+  onEatBetuahFood,
+  onTossBetuahFood,
+  onPlaceBetuahFood,
+}: LabHudProps) {
   const { showTouchControls, isTouchDevice } = useMobileLayout();
   const interactionMode = useLabStore((s) => s.interactionMode);
   const isFocusMode = useLabStore((s) => s.isFocusMode);
@@ -235,6 +249,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
   const chatOpen = useLabStore((s) => s.chatOpen);
+  const activeEmote = useLabStore((s) => s.activeEmote);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const activeLocation = useLabStore((s) => s.activeLocation);
   const nearExitPortal = useLabStore((s) => s.nearExitPortal);
@@ -243,6 +258,9 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const betuahTvPoweredOn = useLabStore((s) => s.betuahTvPoweredOn);
   const betuahTvChannelIndex = useLabStore((s) => s.betuahTvChannelIndex);
   const betuahTvMuted = useLabStore((s) => s.betuahTvMuted);
+  const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
+  const heldBetuahFood = useLabStore((s) => s.heldBetuahFood);
+  const betuahFoodBitesLeft = useLabStore((s) => s.betuahFoodBitesLeft);
 
   const mouseSensitivity = useLabStore((s) => s.mouseSensitivity);
   const moveSpeed = useLabStore((s) => s.moveSpeed);
@@ -269,17 +287,23 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
   const setLocatorOpen = useLabStore((s) => s.setLocatorOpen);
   const toggleChat = useLabStore((s) => s.toggleChat);
+  const toggleEmote = useLabStore((s) => s.toggleEmote);
+  const setActiveEmote = useLabStore((s) => s.setActiveEmote);
   const teleportToLocation = useLabStore((s) => s.teleportToLocation);
   const toggleBetuahTvPower = useLabStore((s) => s.toggleBetuahTvPower);
   const nextBetuahTvChannel = useLabStore((s) => s.nextBetuahTvChannel);
   const prevBetuahTvChannel = useLabStore((s) => s.prevBetuahTvChannel);
   const setBetuahTvMuted = useLabStore((s) => s.setBetuahTvMuted);
   const leaveBetuahSeat = useLabStore((s) => s.leaveBetuahSeat);
+  const consumeBetuahFoodBite = useLabStore((s) => s.consumeBetuahFoodBite);
+  const clearHeldBetuahFood = useLabStore((s) => s.clearHeldBetuahFood);
   const updateSettings = useLabStore((s) => s.updateSettings);
 
   const [nameDraft, setNameDraft] = useState(mpUsername);
   const [nameError, setNameError] = useState<string | null>(null);
   const [onlineListOpen, setOnlineListOpen] = useState(false);
+  const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
+  const activeEmoteSpec = getPlayerEmoteSpec(activeEmote);
 
   const activePcCount = useActiveWorkstationCount();
 
@@ -386,6 +410,7 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
         !locatorOpen &&
         !projectorModalOpen &&
         !acModalOpen &&
+        !betuahCashierModalOpen &&
         lecturerModal === null && (
         <div
           className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-4 app-ui"
@@ -577,6 +602,98 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                   </Button>
                 </>
               )}
+              <div className="relative">
+                <Button
+                  variant={emoteMenuOpen || activeEmote !== null ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={() => {
+                    soundEngine.playKeyPress();
+                    setEmoteMenuOpen((v) => !v);
+                  }}
+                  data-testid="toggle-emote-btn"
+                  aria-expanded={emoteMenuOpen}
+                  aria-label="Pilih emote avatar 3D"
+                  className="min-h-[34px] sm:min-h-0"
+                >
+                  <Hand
+                    className={`w-3.5 h-3.5 ${
+                      emoteMenuOpen || activeEmote !== null ? 'text-white' : 'text-[#0046A8]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{activeEmoteSpec ? activeEmoteSpec.shortTag : 'Emote'}</span>
+                  <Kbd className="hidden sm:inline-flex">1-4</Kbd>
+                </Button>
+
+                {emoteMenuOpen && (
+                  <div
+                    data-testid="emote-picker-bar"
+                    className="absolute right-0 top-full mt-1.5 z-30 w-64 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] overflow-hidden modal-panel-enter"
+                  >
+                    <div className="bg-[#0046A8] px-3 py-1.5 text-[11px] font-semibold text-white flex items-center justify-between">
+                      <span>Emote &amp; Aksi Avatar</span>
+                      <span className="app-mono text-[10px] text-[#DBEAFE]">Tombol 1-4</span>
+                    </div>
+                    <div className="p-2 space-y-1">
+                      {PLAYER_EMOTES.map((item) => {
+                        const isSelected = activeEmote === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            data-testid={`emote-btn-${item.id}`}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              soundEngine.playKeyPress();
+                              toggleEmote(item.id);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 rounded-[2px] border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#0046A8] border-[#0046A8] text-white'
+                                : 'bg-[#F4F8FF] border-[#D6E4F7] text-[#0B1D3A] hover:border-[#0B66E4] hover:bg-[#EAF2FF]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[12px] font-semibold leading-tight">
+                                {item.label}
+                              </div>
+                              <div
+                                className={`text-[10.5px] leading-tight mt-0.5 ${
+                                  isSelected ? 'text-[#DBEAFE]' : 'text-[#526C91]'
+                                }`}
+                              >
+                                {item.description}
+                              </div>
+                            </div>
+                            <Kbd
+                              className={
+                                isSelected
+                                  ? 'bg-white/15 border-white/40 text-white shrink-0'
+                                  : 'shrink-0'
+                              }
+                            >
+                              {item.key}
+                            </Kbd>
+                          </button>
+                        );
+                      })}
+                      {activeEmote && (
+                        <button
+                          type="button"
+                          data-testid="emote-stop-btn"
+                          onClick={() => {
+                            soundEngine.playKeyPress();
+                            setActiveEmote(null);
+                          }}
+                          className="w-full rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] hover:bg-[#FEE2E2] px-2.5 py-1.5 text-[11px] font-semibold text-[#B91C1C] cursor-pointer"
+                        >
+                          Hentikan Emote
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
               <Button
                 variant={chatOpen ? 'primary' : 'secondary'}
                 size="sm"
@@ -843,6 +960,19 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     </span>
                   </>
                 )}
+                {!heldUsbPcId && !heldCabinetItem && !heldAcRemote && heldBetuahFood && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 text-[#991B1B] font-semibold">
+                      <Kbd>F</Kbd> {heldBetuahFood === 'ES_TEH' ? 'Minum' : 'Makan'}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[#991B1B] font-semibold">
+                      <Kbd>Q</Kbd> Lempar
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[#991B1B] font-semibold">
+                      <Kbd>G</Kbd> Taruh
+                    </span>
+                  </>
+                )}
                 {activeLocation === 'BETUAH' && betuahFloor === 2 && betuahTvPoweredOn && (
                   <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
                     <Kbd>N</Kbd> Next Channel
@@ -853,6 +983,9 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
                     <Kbd>Tab</Kbd> Denah PC
                   </span>
                 )}
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>1-4</Kbd> Emote
+                </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Kbd>T</Kbd> Chat
                 </span>
@@ -1414,6 +1547,106 @@ export function LabHud({ onRequestPointerLock }: LabHudProps) {
             </div>
           </div>
         )}
+
+      {/* 8. Held Warmindo Betuah Food / Drink HUD (visible while Roaming OR Seated at L1/L2) */}
+      {heldBetuahFood &&
+        !heldUsbPcId &&
+        !heldCabinetItem &&
+        !heldAcRemote &&
+        (interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
+        !locatorOpen &&
+        !projectorModalOpen &&
+        !acModalOpen &&
+        !betuahCashierModalOpen &&
+        lecturerModal === null && (() => {
+          const foodSpec = getBetuahMenuItem(heldBetuahFood);
+          if (!foodSpec) return null;
+          const FoodIcon =
+            heldBetuahFood === 'ES_TEH'
+              ? CupSoda
+              : heldBetuahFood === 'INDOMIE_REBUS'
+                ? Soup
+                : Utensils;
+          return (
+            <div
+              className="fixed z-20 right-2.5 sm:right-4 w-[min(300px,calc(100vw-1.25rem))] rounded-[3px] bg-white/95 border-2 border-[#991B1B] shadow-[var(--shadow-lg)] overflow-hidden app-ui modal-panel-enter"
+              style={{
+                bottom: showTouchControls
+                  ? 'max(9.5rem, calc(env(safe-area-inset-bottom) + 9rem))'
+                  : 'max(4.75rem, calc(env(safe-area-inset-bottom) + 4.5rem))',
+              }}
+              data-testid="held-betuah-food-hud"
+            >
+              <div className="bg-[#991B1B] px-3 py-1.5 text-white flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 min-w-0">
+                  <FoodIcon className="w-3.5 h-3.5 text-[#FDE68A] shrink-0" aria-hidden="true" />
+                  <span className="app-mono text-[11.5px] font-bold truncate">
+                    {foodSpec.name}
+                  </span>
+                </div>
+                <span
+                  className="app-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] bg-white/15 text-[#FDE68A] shrink-0"
+                  data-testid="betuah-food-bites-badge"
+                >
+                  {betuahFoodBitesLeft}/{foodSpec.bites}
+                </span>
+              </div>
+              <div className="p-2.5 flex flex-wrap items-center gap-1.5">
+                <Button
+                  variant="primary"
+                  size="xs"
+                  data-testid="betuah-food-eat-btn"
+                  className="flex-1 min-h-[34px] sm:min-h-0 bg-[#991B1B] hover:bg-[#7F1D1D] border-[#991B1B]"
+                  onClick={() => {
+                    if (onEatBetuahFood) {
+                      onEatBetuahFood();
+                    } else {
+                      soundEngine.playEatSip(foodSpec.isDrink);
+                      consumeBetuahFoodBite();
+                    }
+                  }}
+                >
+                  <span>{foodSpec.isDrink ? 'Minum' : 'Makan'}</span>
+                  <Kbd className="hidden sm:inline-flex bg-white/15 border-white/40 text-white">F</Kbd>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  data-testid="betuah-food-place-btn"
+                  className="min-h-[34px] sm:min-h-0"
+                  onClick={() => {
+                    if (onPlaceBetuahFood) {
+                      onPlaceBetuahFood();
+                    } else {
+                      soundEngine.playCabinetDoor(false);
+                      clearHeldBetuahFood();
+                    }
+                  }}
+                >
+                  <span>Taruh</span>
+                  <Kbd className="hidden sm:inline-flex">G</Kbd>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  data-testid="betuah-food-toss-btn"
+                  className="min-h-[34px] sm:min-h-0"
+                  onClick={() => {
+                    if (onTossBetuahFood) {
+                      onTossBetuahFood();
+                    } else {
+                      soundEngine.playFoodToss();
+                      clearHeldBetuahFood();
+                    }
+                  }}
+                >
+                  <span>Lempar</span>
+                  <Kbd className="hidden sm:inline-flex">Q</Kbd>
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
     </>
   );
 }

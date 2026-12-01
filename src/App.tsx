@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
 import { AcControlModal } from './components/lab/AcControlModal';
+import { BetuahCashierModal } from './components/lab/BetuahCashierModal';
 import { ClubDjModal } from './components/lab/ClubDjModal';
 import { LabChatPanel } from './components/lab/LabChatPanel';
 import { LabHud } from './components/lab/LabHud';
@@ -61,6 +62,7 @@ export function App() {
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const acModalOpen = useLabStore((s) => s.acModalOpen);
   const betuahDjModalOpen = useLabStore((s) => s.betuahDjModalOpen);
+  const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const acPoweredOn = useLabStore((s) => s.acPoweredOn);
@@ -82,6 +84,7 @@ export function App() {
   const setProjectorModalOpen = useLabStore((s) => s.setProjectorModalOpen);
   const setAcModalOpen = useLabStore((s) => s.setAcModalOpen);
   const setBetuahDjModalOpen = useLabStore((s) => s.setBetuahDjModalOpen);
+  const setBetuahCashierModalOpen = useLabStore((s) => s.setBetuahCashierModalOpen);
   const setLecturerModal = useLabStore((s) => s.setLecturerModal);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
 
@@ -361,6 +364,7 @@ export function App() {
         !projectorModalOpen &&
         !acModalOpen &&
         !betuahDjModalOpen &&
+        !betuahCashierModalOpen &&
         lecturerModal === null &&
         (interactionMode === 'ROAMING' ||
           interactionMode === 'BETUAH_SEAT' ||
@@ -415,6 +419,12 @@ export function App() {
       if (betuahDjModalOpen) {
         e.preventDefault();
         setBetuahDjModalOpen(false);
+        return;
+      }
+
+      if (betuahCashierModalOpen) {
+        e.preventDefault();
+        setBetuahCashierModalOpen(false);
         return;
       }
 
@@ -500,9 +510,11 @@ export function App() {
     projectorModalOpen,
     acModalOpen,
     betuahDjModalOpen,
+    betuahCashierModalOpen,
     lecturerModal,
     setAcModalOpen,
     setBetuahDjModalOpen,
+    setBetuahCashierModalOpen,
     setChatOpen,
     setHardwareModalOpen,
     setLecturerModal,
@@ -558,12 +570,18 @@ export function App() {
       <ProjectorControlModal />
       <AcControlModal />
       <ClubDjModal />
+      <BetuahCashierModal />
       <LecturerSeatBar />
       <AttendanceBookModal />
       <LecturerLaptopModal />
 
       <MobileTouchControls onMove={handleMobileMove} onInteract={handleMobileInteract} />
-      <LabHud onRequestPointerLock={() => engineRef.current?.requestPointerLock()} />
+      <LabHud
+        onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
+        onEatBetuahFood={() => engineRef.current?.eatHeldBetuahFood()}
+        onTossBetuahFood={() => engineRef.current?.tossHeldBetuahFood()}
+        onPlaceBetuahFood={() => engineRef.current?.placeOrDropHeldBetuahFood()}
+      />
       <LabChatPanel onBeforeOpen={handleBeforeChatOpen} />
       <MobilePcRecommendationModal />
 

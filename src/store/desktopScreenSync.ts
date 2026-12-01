@@ -11,7 +11,21 @@ export interface DesktopScreenSnapshot {
 }
 
 const snapshotMap = new Map<WorkstationId, DesktopScreenSnapshot>();
+const listeners = new Set<() => void>();
 let revCounter = 1;
+
+function emitDesktopSnapshotChange(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export function subscribeDesktopScreenSnapshot(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 export function setDesktopScreenSnapshot(
   pcId: WorkstationId,
@@ -26,6 +40,7 @@ export function setDesktopScreenSnapshot(
     clockDisplay: data.clockDisplay,
     rev: revCounter,
   });
+  emitDesktopSnapshotChange();
 }
 
 export function getDesktopScreenSnapshot(pcId: WorkstationId): DesktopScreenSnapshot | undefined {
@@ -34,8 +49,10 @@ export function getDesktopScreenSnapshot(pcId: WorkstationId): DesktopScreenSnap
 
 export function clearDesktopScreenSnapshot(pcId: WorkstationId): void {
   snapshotMap.delete(pcId);
+  emitDesktopSnapshotChange();
 }
 
 export function clearAllDesktopScreenSnapshots(): void {
   snapshotMap.clear();
+  emitDesktopSnapshotChange();
 }

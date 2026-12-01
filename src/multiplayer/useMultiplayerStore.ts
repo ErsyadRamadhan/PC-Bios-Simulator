@@ -57,12 +57,29 @@ export function sanitizeChatMessage(raw: Partial<SharedChatMessage> | null | und
       ? raw.sent_at
       : Date.now();
 
+  let reply_to: SharedChatMessage['reply_to'] = null;
+  if (raw.reply_to && typeof raw.reply_to === 'object') {
+    const rText = sanitizeChatText(typeof raw.reply_to.text === 'string' ? raw.reply_to.text : '').slice(0, 120);
+    const rId =
+      typeof raw.reply_to.id === 'string' ? raw.reply_to.id.trim().slice(0, 64) : '';
+    const rUser =
+      (typeof raw.reply_to.username === 'string' ? raw.reply_to.username : '')
+        .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 24) || 'Praktikan';
+    if (rId && rText) {
+      reply_to = { id: rId, username: rUser, text: rText };
+    }
+  }
+
   return {
     id,
     sender_id,
     username,
     avatar_color,
     text,
+    reply_to,
     location,
     seated_pc_id,
     kind,

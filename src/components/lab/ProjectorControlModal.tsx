@@ -1,10 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Power, Projector, Sun, Tv, Volume2, VolumeX, X } from 'lucide-react';
-import { isKickMediaKey, parseProjectorMedia } from '../../lab3d/youtubeUtils';
+import { Monitor, Power, Projector, Sun, Tv, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  buildPcMirrorMediaKey,
+  isKickMediaKey,
+  parseProjectorMedia,
+  parseProjectorMediaKey,
+} from '../../lab3d/youtubeUtils';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import type { SharedProjectorState } from '../../multiplayer/types';
-import { useLabStore } from '../../store';
-import { Button, Kbd, SliderField, StatusBadge } from '../ui';
+import {
+  WORKSTATION_IDS,
+  getWorkstationStateLabel,
+  getWorkstationStore,
+  useLabStore,
+  type WorkstationId,
+} from '../../store';
+import { Button, Kbd, SelectField, SliderField, StatusBadge } from '../ui';
 
 function syncProjectorToWorld(
   overrides: Partial<SharedProjectorState> = {},
@@ -45,15 +56,36 @@ export function ProjectorControlModal() {
 
   const [urlInput, setUrlInput] = useState(projectorYoutubeUrl);
   const [errorMsg, setErrorMsg] = useState('');
+  const [selectedMirrorPc, setSelectedMirrorPc] = useState<WorkstationId>('PC-01');
+
+  const activeMedia = parseProjectorMediaKey(projectorVideoId);
 
   useEffect(() => {
     if (projectorModalOpen) {
-      setUrlInput(projectorYoutubeUrl);
+      setUrlInput(activeMedia?.provider === 'pc' ? '' : projectorYoutubeUrl);
+      if (activeMedia?.provider === 'pc') {
+        setSelectedMirrorPc(activeMedia.id);
+      }
       setErrorMsg('');
     }
-  }, [projectorModalOpen, projectorYoutubeUrl]);
+  }, [activeMedia?.id, activeMedia?.provider, projectorModalOpen, projectorYoutubeUrl]);
 
   if (!projectorModalOpen) return null;
+
+  const handleMirrorPc = () => {
+    const key = buildPcMirrorMediaKey(selectedMirrorPc);
+    const labelUrl = `mirror://${selectedMirrorPc}`;
+    const now = Date.now();
+    setErrorMsg('');
+    setProjectorVideo(labelUrl, key);
+    syncProjectorToWorld({
+      youtubeUrl: labelUrl,
+      videoId: key,
+      poweredOn: true,
+      startedAt: now,
+    });
+    setProjectorModalOpen(false);
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -221,11 +253,60 @@ export function ProjectorControlModal() {
                   }}
                   data-testid="projector-stop-btn"
                 >
-                  Hentikan Video
+                  Hentikan Tayangan
                 </Button>
               )}
             </div>
           </form>
+
+          {/* HDMI 2: Live Screen Mirror from any student workstation PC-01..PC-16 */}
+          <div className="rounded-[3px] border border-[#BDD3F0] bg-[#F4F8FF] p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0046A8]">
+                <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Mirror Layar PC Mahasiswa (HDMI 2)</span>
+              </div>
+              {activeMedia?.provider === 'pc' && (
+                <StatusBadge tone="info">Aktif: {activeMedia.id}</StatusBadge>
+              )}
+            </div>
+            <p className="text-[11px] text-[#334E73] leading-snug">
+              Tayangkan langsung layar BIOS, partisi, atau Windows dari PC mana pun ke papan tulis
+              untuk demo kelas bersama.
+            </p>
+            <div className="flex items-center gap-2">
+              <SelectField
+                size="sm"
+                value={selectedMirrorPc}
+                onChange={(e) => setSelectedMirrorPc(e.target.value as WorkstationId)}
+                aria-label="Pilih PC untuk di-mirror ke InFocus"
+                data-testid="projector-mirror-pc-select"
+                className="flex-1"
+              >
+                {WORKSTATION_IDS.map((pcId) => {
+                  const st = getWorkstationStore(pcId).getState();
+                  const statusText =
+                    st.state === 'OFF' ? 'Mati' : getWorkstationStateLabel(st.state, st.installer);
+                  return (
+                    <option key={pcId} value={pcId}>
+                      {pcId} ({statusText})
+                    </option>
+                  );
+                })}
+              </SelectField>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleMirrorPc}
+                data-testid="projector-mirror-pc-btn"
+                className="border-[#0B66E4] text-[#0046A8]"
+              >
+                <Monitor className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Mirror {selectedMirrorPc}</span>
+              </Button>
+            </div>
+          </div>
 
           <div className="border-t border-[#D6E4F7] pt-3.5 space-y-3">
             <SliderField

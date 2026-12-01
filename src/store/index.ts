@@ -13,7 +13,12 @@ export {
   tickBackgroundWorkstations,
 } from './workstationRegistry';
 export type { WorkstationId } from './workstationRegistry';
-export { useLabStore, LAB_SETTINGS_STORAGE_KEY } from './useLabStore';
+export {
+  useLabStore,
+  LAB_SETTINGS_STORAGE_KEY,
+  BETUAH_MENU_ITEMS,
+  getBetuahMenuItem,
+} from './useLabStore';
 export type {
   LabStore,
   LabStoreState,
@@ -21,6 +26,9 @@ export type {
   LabInteractionMode,
   InteractablePart,
   CabinetItemId,
+  BetuahFoodItemId,
+  BetuahMenuItemSpec,
+  PlacedBetuahFoodItem,
   LabAnnouncement,
   SharedPartitionChallengeState,
   GraphicsQuality,

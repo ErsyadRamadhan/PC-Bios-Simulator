@@ -764,6 +764,25 @@ export function buildBetuahVenue(
 
     if (seatingMode === 'NONE') return;
 
+    // Tabletop interactable hitbox so players carrying Indomie / Es Teh can place it cleanly on any dining table
+    const tableHitMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      })
+    );
+    const tableHitMesh = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(spec.width + 0.04, 0.14, spec.depth + 0.04)),
+      tableHitMat
+    );
+    tableHitMesh.name = 'BetuahTableHitbox';
+    tableHitMesh.position.set(spec.x, floorY + tableHeight + 0.04, spec.z);
+    registerInteractable(interactables, tableHitMesh, 'BETUAH_TABLE');
+    tableHitMesh.userData.tableTopY = floorY + tableHeight + 0.008;
+    tableHitMesh.userData.tableFloor = seatingMode === 'PLASTIC_BAKSO_L2' ? 2 : 1;
+    parent.add(tableHitMesh);
+
     const isL2 = seatingMode === 'PLASTIC_BAKSO_L2';
     const stoolName = isL2 ? 'BetuahL2Chair' : 'BetuahL1PlasticStool';
     const stoolTint = isL2 ? (tableIndex % 2 === 0 ? 0x27272a : 0x7c5332) : 0xdc2626;
@@ -1530,6 +1549,82 @@ export function buildBetuahVenue(
   addBox(laptopFallback, 0.36, 0.09, 0.42, 0, 0.045, 0, darkMetalMat);
   addBox(laptopFallback, 0.04, 0.22, 0.28, -0.08, 0.2, 0, darkMetalMat);
   buildRealisticCashierProps(propCtx, cashierGroup);
+
+  // Tabletop "KASIR BETUAH · PESAN MIE & ES TEH" acrylic desk sign
+  const signBaseMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.35 }));
+  addBox(
+    cashierGroup,
+    0.04,
+    0.025,
+    0.42,
+    BETUAH_L1_RIGHT_TABLE.x - BETUAH_L1_RIGHT_TABLE.width / 2 + 0.12,
+    0.775,
+    BETUAH_L1_RIGHT_TABLE.z + 0.56,
+    signBaseMat
+  );
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 512;
+  signCanvas.height = 160;
+  const sctx = signCanvas.getContext('2d');
+  if (sctx) {
+    sctx.fillStyle = '#991B1B';
+    sctx.fillRect(0, 0, 512, 160);
+    sctx.strokeStyle = '#FCD34D';
+    sctx.lineWidth = 10;
+    sctx.strokeRect(8, 8, 496, 144);
+    sctx.fillStyle = '#FCD34D';
+    sctx.font = 'bold 42px "Segoe UI", sans-serif';
+    sctx.textAlign = 'center';
+    sctx.fillText('KASIR WARMINDO', 256, 66);
+    sctx.fillStyle = '#FFFFFF';
+    sctx.font = 'bold 28px "Segoe UI", sans-serif';
+    sctx.fillText('Indomie Goreng / Rebus · Es Teh', 256, 118);
+  }
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const signCardMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: signTex,
+      roughness: 0.32,
+      emissive: 0x3b0b0b,
+      emissiveIntensity: 0.25,
+    })
+  );
+  const signCard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.018, 0.14, 0.4)), signCardMat);
+  signCard.position.set(
+    BETUAH_L1_RIGHT_TABLE.x - BETUAH_L1_RIGHT_TABLE.width / 2 + 0.12,
+    0.855,
+    BETUAH_L1_RIGHT_TABLE.z + 0.56
+  );
+  cashierGroup.add(signCard);
+
+  // Interactive cashier counter hitbox (front & top of Meja Kasir L1)
+  const cashierHitMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    })
+  );
+  const cashierHitbox = new THREE.Mesh(
+    trackGeo(
+      new THREE.BoxGeometry(
+        BETUAH_L1_RIGHT_TABLE.width + 0.32,
+        1.32,
+        BETUAH_L1_RIGHT_TABLE.depth + 0.2
+      )
+    ),
+    cashierHitMat
+  );
+  cashierHitbox.name = 'BetuahCashierHitbox';
+  cashierHitbox.position.set(
+    BETUAH_L1_RIGHT_TABLE.x - 0.08,
+    0.66,
+    BETUAH_L1_RIGHT_TABLE.z
+  );
+  registerInteractable(interactables, cashierHitbox, 'BETUAH_CASHIER');
+  cashierGroup.add(cashierHitbox);
+
   group.add(cashierGroup);
 
   // Single plastic bakso stool placed INSIDE behind Meja Kasir

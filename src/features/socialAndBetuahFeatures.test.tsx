@@ -1,0 +1,240 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import * as THREE from 'three';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import { buildBetuahVenue } from '../lab3d/BetuahBuilder';
+import { createBetuahFoodMesh, createHeldBetuahFood } from '../lab3d/BetuahFoodModels';
+import { RemoteAvatarManager } from '../lab3d/RemoteAvatarManager';
+import { buildPcMirrorMediaKey, parseProjectorMediaKey } from '../lab3d/youtubeUtils';
+import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
+import { resetAllWorkstationsFactory, useLabStore } from '../store';
+
+describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Cashier', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetAllWorkstationsFactory();
+    useLabStore.getState().resetLabSession();
+    useMultiplayerStore.getState().resetSessionState();
+    vi.restoreAllMocks();
+  });
+
+  it('supports replying to a chat message with quoted snippet, Escape-to-cancel reply, and XSS-safe rendering', async () => {
+    const user = userEvent.setup();
+    useMultiplayerStore.getState().setUsername('Nadia');
+    useLabStore.getState().startRoaming();
+
+    render(<App />);
+
+    act(() => {
+      useMultiplayerStore.getState().addChatMessage({
+        id: 'msg-orig-1',
+        sender_id: 'peer-1',
+        username: 'Raka',
+        avatar_color: '#0ea5e9',
+        text: '<b>Halo</b> cara ubah boot order gimana?',
+        location: 'LAB',
+        seated_pc_id: 'PC-03',
+        kind: 'chat',
+        sent_at: Date.now(),
+      });
+    });
+
+    await user.click(screen.getByTestId('toggle-chat-btn'));
+    expect(screen.getByTestId('lab-chat-panel')).toBeInTheDocument();
+
+    // Click Balas -> reply banner shows original author & plain text snippet
+    await user.click(screen.getByTestId('chat-reply-btn-msg-orig-1'));
+    const banner = screen.getByTestId('chat-reply-banner');
+    expect(banner).toHaveTextContent('Membalas Raka');
+    expect(banner).toHaveTextContent('<b>Halo</b> cara ubah boot order gimana?');
+    expect(banner.querySelector('b')).toBeNull();
+
+    // Pressing Escape cancels reply WITHOUT closing chat panel
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('chat-reply-banner')).not.toBeInTheDocument();
+    expect(screen.getByTestId('lab-chat-panel')).toBeInTheDocument();
+
+    // Re-select reply and send answer
+    await user.click(screen.getByTestId('chat-reply-btn-msg-orig-1'));
+    await user.type(screen.getByTestId('chat-message-input'), 'Buka tab Boot lalu F10!{Enter}');
+
+    expect(screen.queryByTestId('chat-reply-banner')).not.toBeInTheDocument();
+    const msgs = useMultiplayerStore.getState().chatMessages;
+    const replyMsg = msgs[msgs.length - 1];
+    expect(replyMsg.reply_to).toEqual({
+      id: 'msg-orig-1',
+      username: 'Raka',
+      text: '<b>Halo</b> cara ubah boot order gimana?',
+    });
+    const quoteEl = screen.getByTestId(`chat-reply-quote-${replyMsg.id}`);
+    expect(quoteEl).toHaveTextContent('Raka');
+    expect(quoteEl).toHaveTextContent('<b>Halo</b> cara ubah boot order gimana?');
+    expect(quoteEl.querySelector('b')).toBeNull();
+  });
+
+  it('mirrors student workstation PC-01..PC-16 onto the InFocus projector even when lab Internet router is offline', async () => {
+    const user = userEvent.setup();
+    expect(parseProjectorMediaKey(buildPcMirrorMediaKey('PC-07'))).toEqual({
+      provider: 'pc',
+      kind: 'mirror',
+      id: 'PC-07',
+      key: 'pc:PC-07',
+    });
+    expect(parseProjectorMediaKey('pc:PC-99')).toBeNull();
+
+    useLabStore.getState().startRoaming();
+    useLabStore.getState().setLabNetworkOnline(false);
+    useLabStore.getState().setProjectorModalOpen(true);
+
+    render(<App />);
+
+    expect(screen.getByTestId('projector-control-modal')).toBeInTheDocument();
+    await user.selectOptions(screen.getByTestId('projector-mirror-pc-select'), 'PC-04');
+    await user.click(screen.getByTestId('projector-mirror-pc-btn'));
+
+    expect(useLabStore.getState().projectorVideoId).toBe('pc:PC-04');
+    expect(useLabStore.getState().projectorModalOpen).toBe(false);
+
+    const mirrorScreen = screen.getByTestId('projector-pc-mirror-screen');
+    expect(mirrorScreen).toBeInTheDocument();
+    expect(mirrorScreen).toHaveTextContent('MIRROR PC-04');
+    expect(mirrorScreen).toHaveTextContent('HDMI 2 · PC LIVE');
+  });
+
+  it('triggers 3D avatar emotes via keys 1-4 and HUD picker, isolates Whiteboard keys, and animates remote avatars', async () => {
+    const user = userEvent.setup();
+    useLabStore.getState().startRoaming();
+
+    render(<App />);
+
+    // Keys 1..4 toggle the 4 emotes in ROAMING
+    await user.keyboard('1');
+    expect(useLabStore.getState().activeEmote).toBe('RAISE_HAND');
+    await user.keyboard('1');
+    expect(useLabStore.getState().activeEmote).toBeNull();
+
+    await user.keyboard('3');
+    expect(useLabStore.getState().activeEmote).toBe('DANCE');
+
+    // HUD Emote Picker toggles and stops emotes cleanly
+    await user.click(screen.getByTestId('toggle-emote-btn'));
+    expect(screen.getByTestId('emote-picker-bar')).toBeInTheDocument();
+    await user.click(screen.getByTestId('emote-btn-WAVE'));
+    expect(useLabStore.getState().activeEmote).toBe('WAVE');
+    await user.click(screen.getByTestId('emote-stop-btn'));
+    expect(useLabStore.getState().activeEmote).toBeNull();
+
+    // Whiteboard Digit1 must select marker color and NOT trigger RAISE_HAND emote
+    act(() => {
+      useLabStore.getState().focusWhiteboard();
+      useLabStore.getState().finishTransitionToWhiteboard();
+    });
+    await user.keyboard('1');
+    expect(useLabStore.getState().activeEmote).toBeNull();
+    expect(useLabStore.getState().whiteboardColor).toBe('#111827');
+
+    // RemoteAvatarManager syncs and animates remote avatar emote poses
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    const peerId = '77777777-7777-4777-8777-777777777777';
+
+    manager.syncState('self-id', [], {
+      [peerId]: {
+        eventId: 'ev-emote-1',
+        player_id: peerId,
+        username: 'Bima',
+        avatar_color: '#f59e0b',
+        position: { x: 0, y: 1.66, z: 4 },
+        rotation: { yaw: 0, pitch: 0 },
+        animation_state: 'idle',
+        seated_pc_id: null,
+        emote: 'RAISE_HAND',
+        sent_at: Date.now(),
+      },
+    });
+    manager.update(0.05);
+
+    const group = scene.getObjectByName('remote-player-avatars');
+    const avatarRoot = group?.getObjectByName(`remote-avatar-${peerId}`);
+    expect(avatarRoot?.userData.activeEmote).toBe('RAISE_HAND');
+
+    manager.dispose();
+  });
+
+  it('orders Indomie/Es Teh at Warmindo Betuah cashier, carries while seated, eats/sips, places, tosses, and builds 3D props & hitboxes', async () => {
+    const user = userEvent.setup();
+
+    // 1. Verify Betuah 3D cashier & dining table interactable hitboxes + 3D food meshes
+    const scene = new THREE.Scene();
+    const betuah = buildBetuahVenue(scene);
+    const cashierHits = betuah.interactables.filter((o) => o.userData?.part === 'BETUAH_CASHIER');
+    const tableHits = betuah.interactables.filter((o) => o.userData?.part === 'BETUAH_TABLE');
+    expect(cashierHits.length).toBe(1);
+    expect(tableHits.length).toBeGreaterThanOrEqual(18);
+    betuah.dispose();
+
+    const gorengMesh = createBetuahFoodMesh('INDOMIE_GORENG');
+    const rebusMesh = createBetuahFoodMesh('INDOMIE_REBUS');
+    const esTehMesh = createBetuahFoodMesh('ES_TEH');
+    expect(gorengMesh.children.length).toBeGreaterThan(4);
+    expect(rebusMesh.children.length).toBeGreaterThan(5);
+    expect(esTehMesh.children.length).toBeGreaterThan(3);
+
+    const heldRig = createHeldBetuahFood();
+    heldRig.setItem('INDOMIE_GORENG');
+    expect(heldRig.group.visible).toBe(true);
+    heldRig.setItem(null);
+    expect(heldRig.group.visible).toBe(false);
+    heldRig.dispose();
+
+    // 2. Order Indomie Goreng via BetuahCashierModal -> appears in HUD while Roaming & Seated
+    useLabStore.getState().startRoaming();
+    useLabStore.getState().teleportToLocation('BETUAH');
+    useLabStore.getState().setBetuahCashierModalOpen(true);
+
+    render(<App />);
+    expect(screen.getByTestId('betuah-cashier-modal')).toBeInTheDocument();
+
+    // Escape closes cashier modal without entering PAUSED
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('betuah-cashier-modal')).not.toBeInTheDocument();
+    expect(useLabStore.getState().interactionMode).toBe('ROAMING');
+
+    // Re-open cashier and order Indomie Goreng Telur
+    act(() => {
+      useLabStore.getState().setBetuahCashierModalOpen(true);
+    });
+    await user.click(screen.getByTestId('order-INDOMIE_GORENG-btn'));
+    expect(screen.queryByTestId('betuah-cashier-modal')).not.toBeInTheDocument();
+    expect(useLabStore.getState().heldBetuahFood).toBe('INDOMIE_GORENG');
+    expect(screen.getByTestId('held-betuah-food-hud')).toHaveTextContent('Indomie Goreng Telur');
+    expect(screen.getByTestId('betuah-food-bites-badge')).toHaveTextContent('4/4');
+
+    // Sit at L2 stool while holding Indomie Goreng -> HUD stays visible!
+    act(() => {
+      useLabStore.getState().sitAtBetuahChair({ x: 43, y: 4.73, z: 0, yaw: 0, floor: 2 });
+      useLabStore.getState().finishTransitionToBetuahSeat();
+    });
+    expect(useLabStore.getState().interactionMode).toBe('BETUAH_SEAT');
+    expect(screen.getByTestId('held-betuah-food-hud')).toBeInTheDocument();
+
+    // Eat bites via button until finished
+    await user.click(screen.getByTestId('betuah-food-eat-btn'));
+    expect(screen.getByTestId('betuah-food-bites-badge')).toHaveTextContent('3/4');
+
+    // Place held bowl -> added to placedBetuahFoods & hand cleared
+    await user.click(screen.getByTestId('betuah-food-place-btn'));
+    expect(useLabStore.getState().heldBetuahFood).toBeNull();
+    expect(useLabStore.getState().placedBetuahFoods.length).toBe(1);
+    expect(useLabStore.getState().placedBetuahFoods[0].item).toBe('INDOMIE_GORENG');
+
+    // Order Es Teh Manis Jumbo and toss it
+    act(() => {
+      useLabStore.getState().orderBetuahFood('ES_TEH');
+    });
+    expect(screen.getByTestId('held-betuah-food-hud')).toHaveTextContent('Es Teh Manis Jumbo');
+    await user.click(screen.getByTestId('betuah-food-toss-btn'));
+    expect(useLabStore.getState().heldBetuahFood).toBeNull();
+  });
+});

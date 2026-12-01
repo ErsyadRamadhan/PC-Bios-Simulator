@@ -1321,6 +1321,17 @@ export class LabSceneEngine {
 
     const toEuler = new THREE.Euler(this.savedRoomPose.pitch, this.savedRoomPose.yaw, 0, 'YXZ');
     const toQuat = new THREE.Quaternion().setFromEuler(toEuler);
+    this.playerPos.copy(this.savedRoomPose.pos);
+    multiplayerService.forceBroadcastPlayerState({
+      position: {
+        x: this.savedRoomPose.pos.x,
+        y: this.savedRoomPose.pos.y,
+        z: this.savedRoomPose.pos.z,
+      },
+      rotation: { yaw: this.savedRoomPose.yaw, pitch: this.savedRoomPose.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+    });
 
     if (!this.webglRenderer) {
       this.camera.position.copy(this.savedRoomPose.pos);
@@ -1377,6 +1388,13 @@ export class LabSceneEngine {
       new THREE.Vector3(0, 1, 0)
     );
     const toQuat = new THREE.Quaternion().setFromRotationMatrix(lookMatrix);
+    this.playerPos.copy(toPos);
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: 3.73, y: LECTURER_SEAT_POSE.pos.y, z: -6.82 },
+      rotation: { yaw: Math.PI, pitch: -0.04 },
+      animation_state: 'seated',
+      seated_pc_id: null,
+    });
 
     if (!this.webglRenderer) {
       this.camera.position.copy(toPos);
@@ -1407,6 +1425,17 @@ export class LabSceneEngine {
 
     const toEuler = new THREE.Euler(this.savedRoomPose.pitch, this.savedRoomPose.yaw, 0, 'YXZ');
     const toQuat = new THREE.Quaternion().setFromEuler(toEuler);
+    this.playerPos.copy(this.savedRoomPose.pos);
+    multiplayerService.forceBroadcastPlayerState({
+      position: {
+        x: this.savedRoomPose.pos.x,
+        y: this.savedRoomPose.pos.y,
+        z: this.savedRoomPose.pos.z,
+      },
+      rotation: { yaw: this.savedRoomPose.yaw, pitch: this.savedRoomPose.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+    });
 
     if (!this.webglRenderer) {
       this.camera.position.copy(this.savedRoomPose.pos);
@@ -1588,6 +1617,17 @@ export class LabSceneEngine {
 
     const toEuler = new THREE.Euler(this.savedRoomPose.pitch, this.savedRoomPose.yaw, 0, 'YXZ');
     const toQuat = new THREE.Quaternion().setFromEuler(toEuler);
+    this.playerPos.copy(this.savedRoomPose.pos);
+    multiplayerService.forceBroadcastPlayerState({
+      position: {
+        x: this.savedRoomPose.pos.x,
+        y: this.savedRoomPose.pos.y,
+        z: this.savedRoomPose.pos.z,
+      },
+      rotation: { yaw: this.savedRoomPose.yaw, pitch: this.savedRoomPose.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+    });
 
     if (!this.webglRenderer) {
       this.camera.position.copy(this.savedRoomPose.pos);
@@ -3160,7 +3200,7 @@ export class LabSceneEngine {
             ? lab.isSpectating
               ? 'idle'
               : 'seated'
-            : lab.interactionMode === 'BETUAH_SEAT'
+            : lab.interactionMode === 'BETUAH_SEAT' || lab.interactionMode === 'LECTURER_SEAT'
             ? 'seated'
             : lab.interactionMode === 'WHITEBOARD'
             ? 'whiteboard'
@@ -3171,19 +3211,31 @@ export class LabSceneEngine {
             : 'idle';
 
         const seatedOnBetuah = lab.interactionMode === 'BETUAH_SEAT' && lab.betuahSeatPose !== null;
-        const broadcastPos = seatedOnBetuah && lab.betuahSeatPose
-          ? {
-              x: lab.betuahSeatPose.x,
-              y: lab.betuahSeatPose.y,
-              z: lab.betuahSeatPose.z,
-            }
-          : {
-              x: this.playerPos.x,
-              y: this.playerPos.y,
-              z: this.playerPos.z,
-            };
+        const seatedAtLecturer = lab.interactionMode === 'LECTURER_SEAT';
+        const broadcastPos =
+          seatedOnBetuah && lab.betuahSeatPose
+            ? {
+                x: lab.betuahSeatPose.x,
+                y: lab.betuahSeatPose.y,
+                z: lab.betuahSeatPose.z,
+              }
+            : seatedAtLecturer
+            ? {
+                x: 3.73,
+                y: LECTURER_SEAT_POSE.pos.y,
+                z: -6.82,
+              }
+            : {
+                x: this.playerPos.x,
+                y: this.playerPos.y,
+                z: this.playerPos.z,
+              };
         const broadcastYaw =
-          seatedOnBetuah && lab.betuahSeatPose ? lab.betuahSeatPose.yaw : this.yaw;
+          seatedOnBetuah && lab.betuahSeatPose
+            ? lab.betuahSeatPose.yaw
+            : seatedAtLecturer
+            ? Math.PI
+            : this.yaw;
 
         multiplayerService.broadcastPlayerState({
           position: broadcastPos,

@@ -8,6 +8,7 @@ import {
   CornerDownLeft,
   Delete,
   Hash,
+  Type,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import type { SimulationState } from '../../engine/types';
@@ -25,6 +26,47 @@ const FIRMWARE_STAGES = new Set<SimulationState>([
 ]);
 
 const BIOS_CUSTOM_EVENT_KEYS = new Set(['Delete', 'F1', 'F2', 'F8', 'F9', 'F10']);
+
+const QWERTY_ROWS: readonly (readonly string[])[] = [
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+];
+
+interface QuickAltShortcut {
+  key: string;
+  label: string;
+  hint: string;
+  testId: string;
+}
+
+const PARTITION_ALT_SHORTCUTS: readonly QuickAltShortcut[] = [
+  { key: 'e', label: 'Alt+E', hint: 'New', testId: 'vkey-alt-e' },
+  { key: 'a', label: 'Alt+A', hint: 'Apply', testId: 'vkey-alt-a' },
+  { key: 'c', label: 'Alt+C', hint: 'Cancel', testId: 'vkey-alt-c' },
+  { key: 'd', label: 'Alt+D', hint: 'Delete', testId: 'vkey-alt-d' },
+  { key: 'f', label: 'Alt+F', hint: 'Format', testId: 'vkey-alt-f' },
+  { key: 'x', label: 'Alt+X', hint: 'Extend', testId: 'vkey-alt-x' },
+  { key: 'n', label: 'Alt+N', hint: 'Next', testId: 'vkey-alt-n' },
+  { key: 'r', label: 'Alt+R', hint: 'Refresh', testId: 'vkey-alt-r' },
+  { key: 'l', label: 'Alt+L', hint: 'Driver', testId: 'vkey-alt-l' },
+];
+
+const SETUP_ALT_SHORTCUTS: readonly QuickAltShortcut[] = [
+  { key: 'n', label: 'Alt+N', hint: 'Next', testId: 'vkey-alt-n' },
+  { key: 'i', label: 'Alt+I', hint: 'Install', testId: 'vkey-alt-i' },
+  { key: 'a', label: 'Alt+A', hint: 'Accept', testId: 'vkey-alt-a' },
+  { key: 'c', label: 'Alt+C', hint: 'Custom', testId: 'vkey-alt-c' },
+  { key: 'u', label: 'Alt+U', hint: 'Upgrade', testId: 'vkey-alt-u' },
+  { key: 'r', label: 'Alt+R', hint: 'Repair', testId: 'vkey-alt-r' },
+  { key: 'y', label: 'Alt+Y', hint: 'Yes', testId: 'vkey-alt-y' },
+];
+
+const DESKTOP_ALT_SHORTCUTS: readonly QuickAltShortcut[] = [
+  { key: 's', label: 'Alt+S', hint: 'Start', testId: 'vkey-alt-s' },
+  { key: 'Tab', label: 'Alt+Tab', hint: 'Switch', testId: 'vkey-alt-tab' },
+  { key: 'F4', label: 'Alt+F4', hint: 'Close', testId: 'vkey-alt-f4' },
+];
 
 function mapKeyToCode(key: string): string {
   if (key === ' ') return 'Space';
@@ -50,6 +92,7 @@ function setReactInputValue(input: HTMLInputElement, nextValue: string): void {
 export interface VirtualPcKeyOptions {
   shiftKey?: boolean;
   altKey?: boolean;
+  ctrlKey?: boolean;
   isFirmwareStage?: boolean;
 }
 
@@ -59,10 +102,10 @@ export interface VirtualPcKeyOptions {
  * and Disk Partition screens without a physical keyboard.
  */
 export function dispatchVirtualPcKey(key: string, opts: VirtualPcKeyOptions = {}): void {
-  const { shiftKey = false, altKey = false, isFirmwareStage = false } = opts;
+  const { shiftKey = false, altKey = false, ctrlKey = false, isFirmwareStage = false } = opts;
   soundEngine.playKeyPress();
 
-  if (isFirmwareStage && BIOS_CUSTOM_EVENT_KEYS.has(key)) {
+  if (isFirmwareStage && !altKey && !ctrlKey && BIOS_CUSTOM_EVENT_KEYS.has(key)) {
     window.dispatchEvent(new CustomEvent('sim-bios-key', { detail: key }));
     return;
   }
@@ -79,12 +122,13 @@ export function dispatchVirtualPcKey(key: string, opts: VirtualPcKeyOptions = {}
     code: mapKeyToCode(key),
     shiftKey,
     altKey,
+    ctrlKey,
     bubbles: true,
     cancelable: true,
   });
   target.dispatchEvent(ev);
 
-  if (ev.defaultPrevented || !activeInScreen) {
+  if (ev.defaultPrevented || !activeInScreen || altKey || ctrlKey) {
     return;
   }
 
@@ -140,7 +184,7 @@ export function dispatchVirtualPcKey(key: string, opts: VirtualPcKeyOptions = {}
       }
       return;
     }
-    if (key.length === 1 && !altKey) {
+    if (key.length === 1) {
       if (input.type === 'number' && !/^[0-9]$/.test(key)) {
         return;
       }
@@ -153,6 +197,8 @@ export interface MobilePcKeyboardProps {
   bottomOffsetPx?: number;
   onHeightChange?: (heightPx: number) => void;
 }
+
+type KeypadDrawerMode = 'NONE' | 'NUM' | 'ALPHA';
 
 export function MobilePcKeyboard({
   bottomOffsetPx = 44,
@@ -167,13 +213,16 @@ export function MobilePcKeyboard({
   const mobilePcKeyboardOpen = useLabStore((s) => s.mobilePcKeyboardOpen);
   const setMobilePcKeyboardOpen = useLabStore((s) => s.setMobilePcKeyboardOpen);
 
-  const [numpadOpen, setNumpadOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState<KeypadDrawerMode>('NONE');
+  const [altArmed, setAltArmed] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const prevStageKindRef = useRef<'NONE' | 'KEYBOARD' | 'MOUSE'>('NONE');
 
   const isMouseStage = MOUSE_ENABLED_PC_STAGES.has(simState);
   const isFirmwareStage = FIRMWARE_STAGES.has(simState);
   const isPartitionStage = simState === 'DISK_SELECTION' || simState === 'PARTITION_MANAGEMENT';
+  const isDesktopStage = simState === 'WINDOWS_DESKTOP';
+  const isErrorRecoveryStage = simState === 'ERROR_RECOVERY';
 
   // Auto-open virtual keyboard on keyboard-only stages, auto-collapse on touch-friendly mouse stages
   useEffect(() => {
@@ -192,10 +241,15 @@ export function MobilePcKeyboard({
     }
   }, [interactionMode, isMouseStage, isSpectating, setMobilePcKeyboardOpen, showTouchControls, simState]);
 
-  // Auto-open inline numpad when entering Disk Partitioning
+  // Reset sticky ALT when switching simulation stage
+  useEffect(() => {
+    setAltArmed(false);
+  }, [simState]);
+
+  // Close numeric row automatically when leaving Disk Partitioning
   useEffect(() => {
     if (!isPartitionStage) {
-      setNumpadOpen(false);
+      setDrawerMode((prev) => (prev === 'NUM' ? 'NONE' : prev));
     }
   }, [isPartitionStage]);
 
@@ -231,12 +285,28 @@ export function MobilePcKeyboard({
       };
     }
     return () => onHeightChange(0);
-  }, [isLandscapePhone, numpadOpen, onHeightChange, visible]);
+  }, [drawerMode, isLandscapePhone, onHeightChange, visible]);
 
   if (!visible) return null;
 
-  const fire = (key: string, opts?: { shiftKey?: boolean; altKey?: boolean }) => {
-    dispatchVirtualPcKey(key, { ...opts, isFirmwareStage });
+  const fire = (
+    key: string,
+    opts?: { shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean }
+  ) => {
+    const useAlt = Boolean(opts?.altKey || altArmed);
+    if (altArmed) {
+      setAltArmed(false);
+    }
+    dispatchVirtualPcKey(key, {
+      shiftKey: opts?.shiftKey,
+      altKey: useAlt,
+      ctrlKey: opts?.ctrlKey,
+      isFirmwareStage,
+    });
+  };
+
+  const toggleDrawer = (target: 'NUM' | 'ALPHA') => {
+    setDrawerMode((prev) => (prev === target ? 'NONE' : target));
   };
 
   const preventFocusLoss = (e: { preventDefault: () => void }) => {
@@ -246,7 +316,18 @@ export function MobilePcKeyboard({
   const keyBtnBase =
     'inline-flex items-center justify-center rounded-[2px] border border-[#2D5597] bg-[#132E5B] active:bg-[#0046A8] text-[#F4F8FF] app-mono font-semibold select-none touch-none transition-colors';
 
+  const altQuickBtnBase =
+    'inline-flex items-center gap-1 rounded-[2px] border border-[#F59E0B]/60 bg-[#3B2A0C] active:bg-[#B45309] text-[#FEF3C7] app-mono font-semibold min-h-[34px] px-2 text-[10.5px] shrink-0 touch-none transition-colors';
+
   const padBtnH = isLandscapePhone ? 'min-h-[36px]' : 'min-h-[42px]';
+
+  const quickAltShortcuts: readonly QuickAltShortcut[] = isPartitionStage
+    ? PARTITION_ALT_SHORTCUTS
+    : isDesktopStage
+      ? DESKTOP_ALT_SHORTCUTS
+      : !isFirmwareStage
+        ? SETUP_ALT_SHORTCUTS
+        : [];
 
   return (
     <div
@@ -258,7 +339,7 @@ export function MobilePcKeyboard({
       style={{ bottom: `${bottomOffsetPx}px` }}
     >
       <div className="max-w-xl mx-auto space-y-1.5">
-        {/* Row 1: Scrollable Function Keys + Always-Visible Pinned Hide Button */}
+        {/* Row 1: Scrollable Function Keys, Sticky ALT & 1-Tap Alt+Huruf + Pinned Hide Button */}
         <div className="flex items-center gap-1 min-w-0">
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1 py-0.5">
             <button
@@ -272,8 +353,40 @@ export function MobilePcKeyboard({
               ESC
             </button>
 
+            {/* Sticky ALT Modifier (works with ABC letters, Tab, ArrowLeft, F4) */}
+            <button
+              type="button"
+              data-testid="vkey-alt"
+              aria-pressed={altArmed}
+              onMouseDown={preventFocusLoss}
+              onPointerDown={preventFocusLoss}
+              onClick={() => {
+                soundEngine.playKeyPress();
+                setAltArmed((prev) => !prev);
+              }}
+              className={`inline-flex items-center justify-center rounded-[2px] border min-h-[34px] px-2.5 text-[11px] app-mono font-bold shrink-0 touch-none transition-colors ${
+                altArmed
+                  ? 'bg-[#D97706] border-[#FDE68A] text-white shadow-sm'
+                  : 'bg-[#1A2F5A] border-[#3B69B5] text-[#FDE68A]'
+              }`}
+            >
+              ALT{altArmed ? ' ●' : ''}
+            </button>
+
             {isFirmwareStage ? (
               <>
+                {isErrorRecoveryStage && (
+                  <button
+                    type="button"
+                    data-testid="vkey-ctrl-alt-del"
+                    onMouseDown={preventFocusLoss}
+                    onPointerDown={preventFocusLoss}
+                    onClick={() => fire('Delete', { ctrlKey: true, altKey: true })}
+                    className={altQuickBtnBase}
+                  >
+                    Ctrl+Alt+Del
+                  </button>
+                )}
                 <button
                   type="button"
                   data-testid="vkey-del"
@@ -349,6 +462,38 @@ export function MobilePcKeyboard({
               <>
                 <button
                   type="button"
+                  data-testid="vkey-alpha-toggle"
+                  aria-pressed={drawerMode === 'ALPHA'}
+                  onMouseDown={preventFocusLoss}
+                  onPointerDown={preventFocusLoss}
+                  onClick={() => toggleDrawer('ALPHA')}
+                  className={`inline-flex items-center gap-1 rounded-[2px] border min-h-[34px] px-2 text-[11px] app-mono font-semibold shrink-0 touch-none ${
+                    drawerMode === 'ALPHA'
+                      ? 'bg-[#0046A8] border-[#93C5FD] text-white'
+                      : 'bg-[#132E5B] border-[#2D5597] text-[#DBEAFE]'
+                  }`}
+                >
+                  <Type className="w-3 h-3" aria-hidden="true" />
+                  <span>ABC</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="vkey-numpad-toggle"
+                  aria-pressed={drawerMode === 'NUM'}
+                  onMouseDown={preventFocusLoss}
+                  onPointerDown={preventFocusLoss}
+                  onClick={() => toggleDrawer('NUM')}
+                  className={`inline-flex items-center gap-1 rounded-[2px] border min-h-[34px] px-2 text-[11px] app-mono font-semibold shrink-0 touch-none ${
+                    drawerMode === 'NUM'
+                      ? 'bg-[#0046A8] border-[#93C5FD] text-white'
+                      : 'bg-[#132E5B] border-[#2D5597] text-[#DBEAFE]'
+                  }`}
+                >
+                  <Hash className="w-3 h-3" aria-hidden="true" />
+                  <span>123</span>
+                </button>
+                <button
+                  type="button"
                   data-testid="vkey-tab"
                   onMouseDown={preventFocusLoss}
                   onPointerDown={preventFocusLoss}
@@ -379,28 +524,12 @@ export function MobilePcKeyboard({
                 </button>
                 <button
                   type="button"
-                  data-testid="vkey-numpad-toggle"
-                  aria-pressed={numpadOpen}
-                  onMouseDown={preventFocusLoss}
-                  onPointerDown={preventFocusLoss}
-                  onClick={() => setNumpadOpen((v) => !v)}
-                  className={`inline-flex items-center gap-1 rounded-[2px] border min-h-[34px] px-2.5 text-[11px] app-mono font-semibold shrink-0 touch-none ${
-                    numpadOpen
-                      ? 'bg-[#0046A8] border-[#93C5FD] text-white'
-                      : 'bg-[#132E5B] border-[#2D5597] text-[#DBEAFE]'
-                  }`}
-                >
-                  <Hash className="w-3 h-3" aria-hidden="true" />
-                  <span>123</span>
-                </button>
-                <button
-                  type="button"
                   data-testid="vkey-backspace"
                   aria-label="Backspace"
                   onMouseDown={preventFocusLoss}
                   onPointerDown={preventFocusLoss}
                   onClick={() => fire('Backspace')}
-                  className={`${keyBtnBase} min-h-[34px] px-2.5 text-[11px] shrink-0 gap-1`}
+                  className={`${keyBtnBase} min-h-[34px] px-2 text-[11px] shrink-0 gap-1`}
                 >
                   <Delete className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Bksp</span>
@@ -433,8 +562,31 @@ export function MobilePcKeyboard({
           </button>
         </div>
 
-        {/* Optional Inline Numeric Row (for Disk Partition MB input) */}
-        {numpadOpen && !isFirmwareStage && (
+        {/* Context-Aware 1-Tap Alt+Huruf Mnemonic Strip (Windows Setup / Disk Partition / Desktop) */}
+        {quickAltShortcuts.length > 0 && (
+          <div
+            data-testid="vkey-alt-shortcuts-row"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
+            {quickAltShortcuts.map((item) => (
+              <button
+                key={item.testId}
+                type="button"
+                data-testid={item.testId}
+                onMouseDown={preventFocusLoss}
+                onPointerDown={preventFocusLoss}
+                onClick={() => fire(item.key, { altKey: true })}
+                className={altQuickBtnBase}
+              >
+                <span>{item.label}</span>
+                <span className="text-[9.5px] text-[#FCD34D]/85 font-normal">{item.hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Inline Numeric Row (for Disk Partition MB input) */}
+        {drawerMode === 'NUM' && !isFirmwareStage && (
           <div className="grid grid-cols-10 gap-1" data-testid="vkey-numpad-row">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((digit) => (
               <button
@@ -452,17 +604,65 @@ export function MobilePcKeyboard({
           </div>
         )}
 
-        {/* Row 2: Tactile Arrow Keys + Large ENTER */}
+        {/* Compact 3-Row QWERTY Pad (supports typing & sticky ALT + A..Z combinations) */}
+        {drawerMode === 'ALPHA' && !isFirmwareStage && (
+          <div className="space-y-1" data-testid="vkey-alpha-pad">
+            {QWERTY_ROWS.map((row, rowIdx) => (
+              <div
+                key={rowIdx}
+                className="flex items-center justify-center gap-1"
+              >
+                {row.map((letter) => {
+                  const lower = letter.toLowerCase();
+                  return (
+                    <button
+                      key={letter}
+                      type="button"
+                      data-testid={`vkey-letter-${lower}`}
+                      aria-label={altArmed ? `Alt+${letter}` : letter}
+                      onMouseDown={preventFocusLoss}
+                      onPointerDown={preventFocusLoss}
+                      onClick={() => fire(lower)}
+                      className={`flex-1 max-w-[44px] min-h-[34px] rounded-[2px] border app-mono font-semibold text-[12px] select-none touch-none transition-colors ${
+                        altArmed
+                          ? 'bg-[#3B2A0C] active:bg-[#D97706] border-[#F59E0B] text-[#FEF3C7]'
+                          : 'bg-[#132E5B] active:bg-[#0046A8] border-[#2D5597] text-[#F4F8FF]'
+                      }`}
+                    >
+                      {letter}
+                    </button>
+                  );
+                })}
+                {rowIdx === 2 && (
+                  <button
+                    type="button"
+                    aria-label="Hapus karakter"
+                    onMouseDown={preventFocusLoss}
+                    onPointerDown={preventFocusLoss}
+                    onClick={() => fire('Backspace')}
+                    className={`${keyBtnBase} min-h-[34px] px-2.5 text-[11px] shrink-0`}
+                  >
+                    <Delete className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Bottom Row: Tactile Arrow Keys + Large ENTER */}
         <div className="flex items-center justify-between gap-2">
           <div className="grid grid-cols-4 gap-1.5 flex-1 max-w-[240px]">
             <button
               type="button"
               data-testid="vkey-left"
-              aria-label="Panah Kiri"
+              aria-label={altArmed ? 'Alt+Panah Kiri (Kembali)' : 'Panah Kiri'}
               onMouseDown={preventFocusLoss}
               onPointerDown={preventFocusLoss}
               onClick={() => fire('ArrowLeft')}
-              className={`${keyBtnBase} ${padBtnH}`}
+              className={`${keyBtnBase} ${padBtnH} ${
+                altArmed ? 'border-[#F59E0B] text-[#FEF3C7]' : ''
+              }`}
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </button>

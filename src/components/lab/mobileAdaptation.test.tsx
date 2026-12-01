@@ -193,6 +193,60 @@ describe('Mobile adaptation & touch controls', () => {
     expect(screen.getByTestId('mobile-pc-keyboard')).toBeInTheDocument();
   });
 
+  it('supports 1-tap Alt+letter shortcuts and sticky ALT + ABC letter pad in Windows Setup & Partitioning', async () => {
+    const user = userEvent.setup();
+    useLabStore.getState().updateSettings({ touchControlsMode: 'ON' });
+    useLabStore.getState().focusWorkstation('PC-05');
+    useLabStore.getState().finishTransitionToWorkstation();
+
+    act(() => {
+      getWorkstationStore('PC-05').setState({
+        state: 'WINDOWS_SETUP',
+        installer: {
+          ...getWorkstationStore('PC-05').getState().installer,
+          setupSubStep: 'LANGUAGE',
+        },
+      });
+    });
+
+    render(<App />);
+
+    // Sticky ALT + ABC letter 'n' -> triggers Alt+N advancing LANGUAGE -> INSTALL_NOW, then auto-disarms ALT
+    const altBtn = await screen.findByTestId('vkey-alt');
+    await user.click(altBtn);
+    expect(altBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByTestId('vkey-alpha-toggle'));
+    expect(screen.getByTestId('vkey-alpha-pad')).toBeInTheDocument();
+    await user.click(screen.getByTestId('vkey-letter-n'));
+
+    expect(getWorkstationStore('PC-05').getState().installer.setupSubStep).toBe('INSTALL_NOW');
+    expect(screen.getByTestId('vkey-alt')).toHaveAttribute('aria-pressed', 'false');
+
+    // Switch to Disk Partitioning (with SATA enabled so MidasForce SSD is visible)
+    act(() => {
+      const ws = getWorkstationStore('PC-05');
+      ws.setState({
+        state: 'PARTITION_MANAGEMENT',
+        bios: { ...ws.getState().bios, sataControllerEnabled: true },
+      });
+    });
+
+    // 1-tap Alt+E opens New Partition inline form, 1-tap Alt+A applies and opens system partition confirmation
+    const altEBtn = await screen.findByTestId('vkey-alt-e');
+    await user.click(altEBtn);
+    expect(await screen.findByTestId('partition-size-input')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('vkey-alt-a'));
+    expect(await screen.findByTestId('confirm-syspart-ok')).toBeInTheDocument();
+    await user.click(screen.getByTestId('vkey-enter'));
+
+    const ssd = getWorkstationStore('PC-05')
+      .getState()
+      .disks.find((d) => !d.isRemovable);
+    expect(ssd?.partitions.length ?? 0).toBeGreaterThan(0);
+  });
+
   it('allows switching touch controls mode inside the Pause Menu', async () => {
     const user = userEvent.setup();
     useLabStore.getState().pauseLab();

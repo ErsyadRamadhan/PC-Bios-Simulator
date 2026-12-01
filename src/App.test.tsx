@@ -189,28 +189,31 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
 
     await user.keyboard('{ArrowDown}{Enter}');
     expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[HDD:4M-MidasForce ]');
-    expect(screen.getByTestId('bios-item-hdd-2nd')).toHaveTextContent('[USB:SCSI DISK]');
+    expect(screen.getByTestId('bios-item-hdd-2nd')).toHaveTextContent('[USB:SanDisk]');
     await user.keyboard('{Enter}');
-    expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[USB:SCSI DISK]');
+    expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[USB:SanDisk]');
     expect(screen.getByTestId('bios-item-hdd-2nd')).toHaveTextContent('[HDD:4M-MidasForce ]');
 
-    // Gambar 47: ESC -> Boot Device Priority starts at reset-from-0 default ([Removable Dev.] first), then promote [USB:SCSI DISK] to 1st
+    // Gambar 47: ESC -> Boot Device Priority shows both [USB:SanDisk] (1st) and [HDD:4M-MidasForce ] (2nd) + [ATAPI CD-ROM] (3rd)
     await user.keyboard('{Escape}{Enter}');
-    expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[Removable Dev.]');
-    expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[USB:SCSI DISK]');
+    expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[USB:SanDisk]');
+    expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[HDD:4M-MidasForce ]');
     expect(screen.getByTestId('bios-item-sub-boot-3')).toHaveTextContent('[ATAPI CD-ROM]');
 
-    await user.keyboard('{Enter}');
-    expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[USB:SCSI DISK]');
-    expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[Removable Dev.]');
-    expect(screen.getByTestId('bios-item-sub-boot-3')).toHaveTextContent('[ATAPI CD-ROM]');
+    // Direct swap inside Boot Device Priority also works seamlessly (- cycles USB -> SSD, + cycles back SSD -> USB)
+    await user.keyboard('-');
+    expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[HDD:4M-MidasForce ]');
+    expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[USB:SanDisk]');
+    await user.keyboard('+');
+    expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[USB:SanDisk]');
+    expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[HDD:4M-MidasForce ]');
 
     // F10 Save and Exit -> persists Legacy Diskette A Disabled + Enhanced IDE + USB first boot order
     await user.keyboard('{F10}{Enter}');
     expect(pc6().bios.legacyDisketteA).toBe('Disabled');
     expect(pc6().bios.sataControllerEnabled).toBe(true);
     expect(pc6().bios.ideConfiguration).toBe('Enhanced');
-    expect(pc6().bios.bootPriorityGroups).toEqual(['HDD_GROUP', 'REMOVABLE', 'CDROM']);
+    expect(pc6().bios.bootPriorityGroups).toEqual(['USB', 'SSD', 'CDROM']);
     expect(pc6().bios.bootOrder[0]).toBe('USB');
   });
 

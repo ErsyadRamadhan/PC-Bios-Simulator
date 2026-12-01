@@ -236,6 +236,21 @@ export function getWorkstationStateLabel(
   }
 }
 
+function normalizeBootPriorityGroups(
+  raw: unknown,
+  bootOrder: readonly BootDeviceCategory[]
+): [BootPriorityGroup, BootPriorityGroup, BootPriorityGroup] {
+  const validSet = new Set<string>(['SSD', 'USB', 'REMOVABLE', 'CDROM', 'DISABLED']);
+  if (
+    Array.isArray(raw) &&
+    raw.length === 3 &&
+    raw.every((item) => typeof item === 'string' && validSet.has(item))
+  ) {
+    return [raw[0] as BootPriorityGroup, raw[1] as BootPriorityGroup, raw[2] as BootPriorityGroup];
+  }
+  return bootOrder[0] === 'USB' ? ['USB', 'SSD', 'CDROM'] : ['SSD', 'USB', 'CDROM'];
+}
+
 function createInitialState(): SimulationStoreState {
   return {
     state: 'OFF',
@@ -1013,15 +1028,10 @@ function createWorkstationStore(pcId: WorkstationId) {
               ...defaults,
               ...(p.bios ?? {}),
             };
-            const validGroups =
-              Array.isArray(rawBios.bootPriorityGroups) &&
-              rawBios.bootPriorityGroups.length === 3
-                ? (rawBios.bootPriorityGroups as [
-                    BootPriorityGroup,
-                    BootPriorityGroup,
-                    BootPriorityGroup,
-                  ])
-                : defaults.bootPriorityGroups;
+            const validGroups = normalizeBootPriorityGroups(
+              rawBios.bootPriorityGroups,
+              rawBios.bootOrder
+            );
             const normalizedBios: BiosConfig = {
               ...rawBios,
               ideConfiguration: rawBios.sataControllerEnabled
@@ -1065,15 +1075,10 @@ function createWorkstationStore(pcId: WorkstationId) {
               ...currentState.bios,
               ...(p.bios ?? {}),
             };
-            const mergedGroups =
-              Array.isArray(rawMergedBios.bootPriorityGroups) &&
-              rawMergedBios.bootPriorityGroups.length === 3
-                ? (rawMergedBios.bootPriorityGroups as [
-                    BootPriorityGroup,
-                    BootPriorityGroup,
-                    BootPriorityGroup,
-                  ])
-                : currentState.bios.bootPriorityGroups;
+            const mergedGroups = normalizeBootPriorityGroups(
+              rawMergedBios.bootPriorityGroups,
+              rawMergedBios.bootOrder
+            );
             const mergedBios: BiosConfig = {
               ...rawMergedBios,
               ideConfiguration: rawMergedBios.sataControllerEnabled

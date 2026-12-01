@@ -116,8 +116,9 @@ const USB_EMU_OPTIONS: readonly ('Auto' | 'Floppy' | 'Forced FDD' | 'Hard Disk' 
   'CDROM',
 ];
 const BOOT_GROUP_OPTIONS: readonly BootPriorityGroup[] = [
+  'SSD',
+  'USB',
   'REMOVABLE',
-  'HDD_GROUP',
   'CDROM',
   'DISABLED',
 ];
@@ -273,8 +274,9 @@ export function BiosSetupScreen() {
         ];
         const current = nextGroups[slotIndex];
         const currIdx = BOOT_GROUP_OPTIONS.indexOf(current);
+        const safeIdx = currIdx === -1 ? 0 : currIdx;
         const nextVal =
-          BOOT_GROUP_OPTIONS[(currIdx + dir + BOOT_GROUP_OPTIONS.length) % BOOT_GROUP_OPTIONS.length];
+          BOOT_GROUP_OPTIONS[(safeIdx + dir + BOOT_GROUP_OPTIONS.length) % BOOT_GROUP_OPTIONS.length];
         if (nextVal !== 'DISABLED') {
           const existingPos = nextGroups.indexOf(nextVal);
           if (existingPos !== -1 && existingPos !== slotIndex) {
@@ -282,19 +284,14 @@ export function BiosSetupScreen() {
           }
         }
         nextGroups[slotIndex] = nextVal;
-        const usbFirst =
-          usbVisibleInHdd &&
-          (!ssdVisibleInHdd ||
-            (prev.bootOrder.indexOf('USB') !== -1 &&
-              prev.bootOrder.indexOf('USB') < prev.bootOrder.indexOf('SSD')));
         return {
           ...prev,
           bootPriorityGroups: nextGroups,
-          bootOrder: computeBootOrderFromPriorityGroups(nextGroups, usbFirst),
+          bootOrder: computeBootOrderFromPriorityGroups(nextGroups),
         };
       });
     },
-    [ssdVisibleInHdd, usbVisibleInHdd]
+    []
   );
 
   const infoLines: string[] = useMemo(() => {
@@ -681,7 +678,7 @@ export function BiosSetupScreen() {
         {
           id: 'usb-detected',
           label: 'Device #1',
-          value: usb?.attached && draft.usbControllerEnabled ? 'USB:SCSI DISK' : 'None',
+          value: usb?.attached && draft.usbControllerEnabled ? 'USB:SanDisk' : 'None',
           help: 'Currently attached USB mass storage media.',
           readonly: true,
         },
@@ -897,11 +894,11 @@ export function BiosSetupScreen() {
 
     if (submenu === 'BOOT_PRIORITY') {
       const formatGroupLabel = (group: BootPriorityGroup): string => {
-        if (group === 'HDD_GROUP') {
-          if (usbVisibleInHdd && usbFirstInHdd) return '[USB:SCSI DISK]';
-          if (ssdVisibleInHdd) return '[HDD:4M-MidasForce ]';
-          if (usbVisibleInHdd) return '[USB:SCSI DISK]';
-          return '[Disabled]';
+        if (group === 'SSD') {
+          return ssdVisibleInHdd ? '[HDD:4M-MidasForce ]' : '[Not Detected]';
+        }
+        if (group === 'USB') {
+          return usbVisibleInHdd ? '[USB:SanDisk]' : '[Not Connected]';
         }
         if (group === 'REMOVABLE') return '[Removable Dev.]';
         if (group === 'CDROM') {
@@ -952,15 +949,43 @@ export function BiosSetupScreen() {
               (prev.bootOrder.indexOf('USB') !== -1 &&
                 prev.bootOrder.indexOf('USB') < prev.bootOrder.indexOf('SSD')));
           const nextUsbFirst = !prevUsbFirst;
+          const nextGroups = [...prev.bootPriorityGroups] as [
+            BootPriorityGroup,
+            BootPriorityGroup,
+            BootPriorityGroup,
+          ];
+          const ssdIdx = nextGroups.indexOf('SSD');
+          const usbIdx = nextGroups.indexOf('USB');
+          if (ssdIdx !== -1 && usbIdx !== -1) {
+            nextGroups[ssdIdx] = 'USB';
+            nextGroups[usbIdx] = 'SSD';
+          } else if (ssdIdx !== -1 && nextUsbFirst) {
+            nextGroups[ssdIdx] = 'USB';
+          } else if (usbIdx !== -1 && !nextUsbFirst) {
+            nextGroups[usbIdx] = 'SSD';
+          }
+          const nextOrder = computeBootOrderFromPriorityGroups(nextGroups);
+          const oSsd = nextOrder.indexOf('SSD');
+          const oUsb = nextOrder.indexOf('USB');
+          if (
+            oSsd !== -1 &&
+            oUsb !== -1 &&
+            ((nextUsbFirst && oUsb > oSsd) || (!nextUsbFirst && oSsd > oUsb))
+          ) {
+            const tmp = nextOrder[oSsd];
+            nextOrder[oSsd] = nextOrder[oUsb];
+            nextOrder[oUsb] = tmp;
+          }
           return {
             ...prev,
-            bootOrder: computeBootOrderFromPriorityGroups(prev.bootPriorityGroups, nextUsbFirst),
+            bootPriorityGroups: nextGroups,
+            bootOrder: nextOrder,
           };
         });
       };
 
       const hddLabel = '[HDD:4M-MidasForce ]';
-      const usbLabel = '[USB:SCSI DISK]';
+      const usbLabel = '[USB:SanDisk]';
 
       if (ssdVisibleInHdd && usbVisibleInHdd) {
         return [
@@ -989,7 +1014,7 @@ export function BiosSetupScreen() {
             id: 'hdd-1st',
             label: '1st Drive',
             value: hddLabel,
-            help: 'Specifies the boot sequence from the available devices. Plug in the SanDisk USB on the desk to list [USB:SCSI DISK].',
+            help: 'Specifies the boot sequence from the available devices. Plug in the SanDisk USB on the desk to list [USB:SanDisk].',
             readonly: true,
           },
         ];

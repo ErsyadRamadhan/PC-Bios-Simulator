@@ -39,7 +39,7 @@ export type PartitionRole = 'System' | 'MSR (Reserved)' | 'Primary' | 'Recovery'
 
 export type BootDeviceCategory = 'SSD' | 'USB' | 'DVD' | 'NETWORK';
 
-export type BootPriorityGroup = 'HDD_GROUP' | 'REMOVABLE' | 'CDROM' | 'DISABLED';
+export type BootPriorityGroup = 'SSD' | 'USB' | 'REMOVABLE' | 'CDROM' | 'DISABLED';
 
 export type LegacyDisketteOption =
   | 'Disabled'

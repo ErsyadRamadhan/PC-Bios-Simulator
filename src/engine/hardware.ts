@@ -186,7 +186,7 @@ export function createDefaultBiosConfig(): BiosConfig {
     eistEnabled: true,
     bootMode: 'LEGACY',
     bootOrder: ['SSD', 'USB', 'DVD', 'NETWORK'],
-    bootPriorityGroups: ['REMOVABLE', 'HDD_GROUP', 'CDROM'],
+    bootPriorityGroups: ['SSD', 'USB', 'CDROM'],
     usbBootEnabled: true,
     cdromBootEnabled: true,
     networkBootEnabled: false,
@@ -260,11 +260,8 @@ export function createDefaultOobeState(): OobeState {
 }
 
 export function computeBootOrderFromPriorityGroups(
-  groups: readonly BootPriorityGroup[],
-  usbFirstInHdd: boolean
+  groups: readonly BootPriorityGroup[]
 ): BootDeviceCategory[] {
-  const hdd1: BootDeviceCategory = usbFirstInHdd ? 'USB' : 'SSD';
-  const hdd2: BootDeviceCategory = usbFirstInHdd ? 'SSD' : 'USB';
   const result: BootDeviceCategory[] = [];
 
   const pushUnique = (cat: BootDeviceCategory) => {
@@ -274,9 +271,10 @@ export function computeBootOrderFromPriorityGroups(
   };
 
   for (const group of groups) {
-    if (group === 'HDD_GROUP') {
-      pushUnique(hdd1);
-      pushUnique(hdd2);
+    if (group === 'SSD') {
+      pushUnique('SSD');
+    } else if (group === 'USB') {
+      pushUnique('USB');
     } else if (group === 'CDROM') {
       pushUnique('DVD');
     }

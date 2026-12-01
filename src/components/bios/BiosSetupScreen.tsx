@@ -264,6 +264,92 @@ export function BiosSetupScreen() {
     }
   }, [submenu]);
 
+  const openOptionsPopup = useCallback(
+    (options: readonly string[], currentValue: string, onSelect: (val: string) => void) => {
+      const curIdx = options.indexOf(currentValue);
+      setOptionPopup({
+        title: 'Options',
+        options,
+        selectedIdx: curIdx === -1 ? 0 : curIdx,
+        onSelect,
+      });
+    },
+    []
+  );
+
+  const setBootPrioritySlotTo = useCallback(
+    (slotIndex: 0 | 1 | 2, targetGroup: BootPriorityGroup) => {
+      setDraft((prev) => {
+        const nextGroups = [...prev.bootPriorityGroups] as [
+          BootPriorityGroup,
+          BootPriorityGroup,
+          BootPriorityGroup,
+        ];
+        const current = nextGroups[slotIndex];
+        if (current === targetGroup) return prev;
+        if (targetGroup !== 'DISABLED') {
+          const existingPos = nextGroups.indexOf(targetGroup);
+          if (existingPos !== -1 && existingPos !== slotIndex) {
+            nextGroups[existingPos] = current;
+          }
+        }
+        nextGroups[slotIndex] = targetGroup;
+        return {
+          ...prev,
+          bootPriorityGroups: nextGroups,
+          bootOrder: computeBootOrderFromPriorityGroups(nextGroups),
+        };
+      });
+    },
+    []
+  );
+
+  const setHddFirstDrive = useCallback(
+    (wantUsbFirst: boolean) => {
+      setDraft((prev) => {
+        const prevUsbFirst =
+          usbVisibleInHdd &&
+          (!ssdVisibleInHdd ||
+            (prev.bootOrder.indexOf('USB') !== -1 &&
+              prev.bootOrder.indexOf('USB') < prev.bootOrder.indexOf('SSD')));
+        if (wantUsbFirst === prevUsbFirst) return prev;
+        const nextGroups = [...prev.bootPriorityGroups] as [
+          BootPriorityGroup,
+          BootPriorityGroup,
+          BootPriorityGroup,
+        ];
+        const ssdIdx = nextGroups.indexOf('SSD');
+        const usbIdx = nextGroups.indexOf('USB');
+        if (ssdIdx !== -1 && usbIdx !== -1) {
+          nextGroups[ssdIdx] = 'USB';
+          nextGroups[usbIdx] = 'SSD';
+        } else if (ssdIdx !== -1 && wantUsbFirst) {
+          nextGroups[ssdIdx] = 'USB';
+        } else if (usbIdx !== -1 && !wantUsbFirst) {
+          nextGroups[usbIdx] = 'SSD';
+        }
+        const nextOrder = computeBootOrderFromPriorityGroups(nextGroups);
+        const oSsd = nextOrder.indexOf('SSD');
+        const oUsb = nextOrder.indexOf('USB');
+        if (
+          oSsd !== -1 &&
+          oUsb !== -1 &&
+          ((wantUsbFirst && oUsb > oSsd) || (!wantUsbFirst && oSsd > oUsb))
+        ) {
+          const tmp = nextOrder[oSsd];
+          nextOrder[oSsd] = nextOrder[oUsb];
+          nextOrder[oUsb] = tmp;
+        }
+        return {
+          ...prev,
+          bootPriorityGroups: nextGroups,
+          bootOrder: nextOrder,
+        };
+      });
+    },
+    [ssdVisibleInHdd, usbVisibleInHdd]
+  );
+
   const cycleBootPrioritySlot = useCallback(
     (slotIndex: 0 | 1 | 2, dir: -1 | 1 = 1) => {
       setDraft((prev) => {
@@ -320,10 +406,27 @@ export function BiosSetupScreen() {
     const toggle = (key: keyof BiosConfig) => () =>
       setDraft((p) => ({ ...p, [key]: !p[key] }));
 
-    const cycleSataMode = () =>
+    const boolPopup = (
+      key: keyof BiosConfig,
+      current: boolean,
+      labels: readonly [string, string] = ['Disabled', 'Enabled']
+    ) => () =>
+      openOptionsPopup(labels, current ? labels[1] : labels[0], (val) => {
+        setDraft((p) => ({ ...p, [key]: val === labels[1] }));
+      });
+
+    const cycleSataMode = (dir: -1 | 1 = 1) =>
       setDraft((p) => {
         const modes: Array<'AHCI' | 'IDE' | 'RAID'> = ['AHCI', 'IDE', 'RAID'];
-        return { ...p, sataMode: modes[(modes.indexOf(p.sataMode) + 1) % modes.length] };
+        return {
+          ...p,
+          sataMode: modes[(modes.indexOf(p.sataMode) + dir + modes.length) % modes.length],
+        };
+      });
+
+    const sataModePopup = () =>
+      openOptionsPopup(['AHCI', 'IDE', 'RAID'], draft.sataMode, (val) => {
+        setDraft((p) => ({ ...p, sataMode: val as 'AHCI' | 'IDE' | 'RAID' }));
       });
 
     const cycleAcpiSuspend = () =>
@@ -332,14 +435,17 @@ export function BiosSetupScreen() {
         acpiSuspendType: p.acpiSuspendType === 'S3 (STR)' ? 'S1 (POS)' : 'S3 (STR)',
       }));
 
-    const cycleAcLoss = () =>
+    const cycleAcLoss = (dir: -1 | 1 = 1) =>
       setDraft((p) => {
         const opts: Array<'Power Off' | 'Power On' | 'Last State'> = [
           'Power Off',
           'Power On',
           'Last State',
         ];
-        return { ...p, restoreOnAcLoss: opts[(opts.indexOf(p.restoreOnAcLoss) + 1) % 3] };
+        return {
+          ...p,
+          restoreOnAcLoss: opts[(opts.indexOf(p.restoreOnAcLoss) + dir + opts.length) % opts.length],
+        };
       });
 
     const cpuTemp = cpu.baseTempC + (sensorTick % 3) - 1;
@@ -390,7 +496,9 @@ export function BiosSetupScreen() {
           label: 'S.M.A.R.T. Monitoring',
           value: `[${draft.smartMonitoring ? 'Enabled' : 'Disabled'}]`,
           help: 'Enable Self-Monitoring, Analysis, and Reporting Technology for MidasForce SSD.',
-          onActivate: toggle('smartMonitoring'),
+          options: ['Disabled', 'Enabled'],
+          activeOption: draft.smartMonitoring ? 'Enabled' : 'Disabled',
+          onActivate: boolPopup('smartMonitoring', draft.smartMonitoring),
           onStep: toggle('smartMonitoring'),
         },
       ];
@@ -417,7 +525,9 @@ export function BiosSetupScreen() {
           label: 'Intel Virtualization Tech',
           value: `[${draft.virtualization ? 'Enabled' : 'Disabled'}]`,
           help: 'Allows a hardware platform to run multiple operating systems simultaneously (VT-x).',
-          onActivate: toggle('virtualization'),
+          options: ['Disabled', 'Enabled'],
+          activeOption: draft.virtualization ? 'Enabled' : 'Disabled',
+          onActivate: boolPopup('virtualization', draft.virtualization),
           onStep: toggle('virtualization'),
         },
         {
@@ -425,7 +535,9 @@ export function BiosSetupScreen() {
           label: 'Hyper-Threading Technology',
           value: `[${draft.hyperThreading ? 'Enabled' : 'Disabled'}]`,
           help: 'Enables logical processor threads in Windows.',
-          onActivate: toggle('hyperThreading'),
+          options: ['Disabled', 'Enabled'],
+          activeOption: draft.hyperThreading ? 'Enabled' : 'Disabled',
+          onActivate: boolPopup('hyperThreading', draft.hyperThreading),
           onStep: toggle('hyperThreading'),
         },
         {
@@ -433,7 +545,9 @@ export function BiosSetupScreen() {
           label: 'Execute Disable Bit',
           value: `[${draft.executeDisableBit ? 'Enabled' : 'Disabled'}]`,
           help: 'Hardware memory protection required by Windows 10 64-bit.',
-          onActivate: toggle('executeDisableBit'),
+          options: ['Disabled', 'Enabled'],
+          activeOption: draft.executeDisableBit ? 'Enabled' : 'Disabled',
+          onActivate: boolPopup('executeDisableBit', draft.executeDisableBit),
           onStep: toggle('executeDisableBit'),
         },
         {
@@ -441,7 +555,9 @@ export function BiosSetupScreen() {
           label: 'Intel(R) SpeedStep(tm) tech',
           value: `[${draft.eistEnabled ? 'Enabled' : 'Disabled'}]`,
           help: 'Dynamic frequency and voltage scaling.',
-          onActivate: toggle('eistEnabled'),
+          options: ['Disabled', 'Enabled'],
+          activeOption: draft.eistEnabled ? 'Enabled' : 'Disabled',
+          onActivate: boolPopup('eistEnabled', draft.eistEnabled),
           onStep: toggle('eistEnabled'),
         },
       ];
@@ -499,7 +615,15 @@ export function BiosSetupScreen() {
           help: 'Set to Enhanced to detect attached SATA hard disks (MidasForce SSD).',
           options: [...IDE_MODE_OPTIONS],
           activeOption: effectiveIdeMode,
-          onActivate: () => cycleIdeMode(1),
+          onActivate: () =>
+            openOptionsPopup(IDE_MODE_OPTIONS, effectiveIdeMode, (val) => {
+              const next = val as 'Disabled' | 'Compatible' | 'Enhanced';
+              setDraft((p) => ({
+                ...p,
+                ideConfiguration: next,
+                sataControllerEnabled: next !== 'Disabled',
+              }));
+            }),
           onStep: (dir) => cycleIdeMode(dir),
         },
       ];
@@ -513,7 +637,13 @@ export function BiosSetupScreen() {
           indent: true,
           options: [...ENHANCED_SUPPORT_OPTIONS],
           activeOption: draft.enhancedModeSupportOn,
-          onActivate: () => cycleEnhancedSupport(1),
+          onActivate: () =>
+            openOptionsPopup(ENHANCED_SUPPORT_OPTIONS, draft.enhancedModeSupportOn, (val) => {
+              setDraft((p) => ({
+                ...p,
+                enhancedModeSupportOn: val as 'S-ATA+P-ATA' | 'S-ATA' | 'P-ATA',
+              }));
+            }),
           onStep: (dir) => cycleEnhancedSupport(dir),
         });
       }
@@ -527,7 +657,14 @@ export function BiosSetupScreen() {
           spacerBefore: true,
           options: IDE_TIMEOUT_OPTIONS.map(String),
           activeOption: String(draft.ideDetectTimeoutSec),
-          onActivate: () => cycleTimeout(1),
+          onActivate: () =>
+            openOptionsPopup(
+              IDE_TIMEOUT_OPTIONS.map(String),
+              String(draft.ideDetectTimeoutSec),
+              (val) => {
+                setDraft((p) => ({ ...p, ideDetectTimeoutSec: Number(val) }));
+              }
+            ),
           onStep: (dir) => cycleTimeout(dir),
         },
         {
@@ -537,8 +674,8 @@ export function BiosSetupScreen() {
           help: 'Select SATA host controller mode (AHCI recommended for MidasForce SSD & Windows 10).',
           options: ['AHCI', 'IDE', 'RAID'],
           activeOption: draft.sataMode,
-          onActivate: cycleSataMode,
-          onStep: cycleSataMode,
+          onActivate: sataModePopup,
+          onStep: (dir) => cycleSataMode(dir),
         }
       );
 
@@ -568,7 +705,7 @@ export function BiosSetupScreen() {
           help: 'Reduces EMI emissions from motherboard clock generator.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.spreadSpectrum ? 'Enabled' : 'Disabled',
-          onActivate: toggle('spreadSpectrum'),
+          onActivate: boolPopup('spreadSpectrum', draft.spreadSpectrum),
           onStep: toggle('spreadSpectrum'),
         },
       ];
@@ -607,7 +744,7 @@ export function BiosSetupScreen() {
           help: 'Enable or disable onboard USB host controllers.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.usbControllerEnabled ? 'Enabled' : 'Disabled',
-          onActivate: toggle('usbControllerEnabled'),
+          onActivate: boolPopup('usbControllerEnabled', draft.usbControllerEnabled),
           onStep: toggle('usbControllerEnabled'),
         },
       ];
@@ -621,7 +758,7 @@ export function BiosSetupScreen() {
             help: 'Enable or disable USB 2.0 EHCI controller.',
             options: ['Disabled', 'Enabled'],
             activeOption: draft.usb20Controller ? 'Enabled' : 'Disabled',
-            onActivate: toggle('usb20Controller'),
+            onActivate: boolPopup('usb20Controller', draft.usb20Controller),
             onStep: toggle('usb20Controller'),
           },
           {
@@ -631,7 +768,15 @@ export function BiosSetupScreen() {
             help: 'Enables support for legacy USB devices. Auto disables legacy support if no USB devices are connected.',
             options: [...LEGACY_USB_OPTIONS],
             activeOption: draft.legacyUsbSupportMode,
-            onActivate: () => cycleLegacyUsb(1),
+            onActivate: () =>
+              openOptionsPopup(LEGACY_USB_OPTIONS, draft.legacyUsbSupportMode, (val) => {
+                const next = val as 'Disabled' | 'Enabled' | 'Auto';
+                setDraft((p) => ({
+                  ...p,
+                  legacyUsbSupportMode: next,
+                  legacyUsbSupport: next !== 'Disabled',
+                }));
+              }),
             onStep: (dir) => cycleLegacyUsb(dir),
           },
           {
@@ -641,7 +786,10 @@ export function BiosSetupScreen() {
             help: 'Configures the USB 2.0 controller in HiSpeed (480Mbps) or FullSpeed (12Mbps).',
             options: [...USB_20_MODE_OPTIONS],
             activeOption: draft.usb20ControllerMode,
-            onActivate: () => cycleUsb20Mode(1),
+            onActivate: () =>
+              openOptionsPopup(USB_20_MODE_OPTIONS, draft.usb20ControllerMode, (val) => {
+                setDraft((p) => ({ ...p, usb20ControllerMode: val as 'FullSpeed' | 'HiSpeed' }));
+              }),
             onStep: (dir) => cycleUsb20Mode(dir),
           },
           {
@@ -689,7 +837,18 @@ export function BiosSetupScreen() {
           help: 'If Auto, USB devices less than 530MB are emulated as Floppy and remaining as Hard Disk.',
           options: [...USB_EMU_OPTIONS],
           activeOption: draft.usbMassStorageEmulation,
-          onActivate: () => cycleEmu(1),
+          onActivate: () =>
+            openOptionsPopup(USB_EMU_OPTIONS, draft.usbMassStorageEmulation, (val) => {
+              setDraft((p) => ({
+                ...p,
+                usbMassStorageEmulation: val as
+                  | 'Auto'
+                  | 'Floppy'
+                  | 'Forced FDD'
+                  | 'Hard Disk'
+                  | 'CDROM',
+              }));
+            }),
           onStep: (dir) => cycleEmu(dir),
         },
         {
@@ -699,7 +858,7 @@ export function BiosSetupScreen() {
           help: 'Allow booting from connected USB mass storage devices.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.usbMassStorageBoot ? 'Enabled' : 'Disabled',
-          onActivate: toggle('usbMassStorageBoot'),
+          onActivate: boolPopup('usbMassStorageBoot', draft.usbMassStorageBoot),
           onStep: toggle('usbMassStorageBoot'),
         },
       ];
@@ -731,7 +890,13 @@ export function BiosSetupScreen() {
           help: 'Select primary video display controller.',
           options: ['PCI Express', 'Onboard'],
           activeOption: draft.primaryGraphicsAdapter,
-          onActivate: cycleGfx,
+          onActivate: () =>
+            openOptionsPopup(['PCI Express', 'Onboard'], draft.primaryGraphicsAdapter, (val) => {
+              setDraft((p) => ({
+                ...p,
+                primaryGraphicsAdapter: val as 'PCI Express' | 'Onboard',
+              }));
+            }),
           onStep: cycleGfx,
         },
         {
@@ -741,7 +906,19 @@ export function BiosSetupScreen() {
           help: 'Enable or disable onboard SATA controller (synced with Main > IDE Configuration).',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.sataControllerEnabled ? 'Enabled' : 'Disabled',
-          onActivate: toggleSataCtrl,
+          onActivate: () =>
+            openOptionsPopup(
+              ['Disabled', 'Enabled'],
+              draft.sataControllerEnabled ? 'Enabled' : 'Disabled',
+              (val) => {
+                const nextEnabled = val === 'Enabled';
+                setDraft((p) => ({
+                  ...p,
+                  sataControllerEnabled: nextEnabled,
+                  ideConfiguration: nextEnabled ? 'Enhanced' : 'Disabled',
+                }));
+              }
+            ),
           onStep: toggleSataCtrl,
         },
         {
@@ -751,8 +928,8 @@ export function BiosSetupScreen() {
           help: 'AHCI (standard), IDE (legacy), or RAID (requires Load Driver in Windows Setup).',
           options: ['AHCI', 'IDE', 'RAID'],
           activeOption: draft.sataMode,
-          onActivate: cycleSataMode,
-          onStep: cycleSataMode,
+          onActivate: sataModePopup,
+          onStep: (dir) => cycleSataMode(dir),
         },
         {
           id: 'acpi-apic',
@@ -761,7 +938,7 @@ export function BiosSetupScreen() {
           help: 'Include ACPI APIC table pointer in RSDT pointer list.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.acpiApicSupport ? 'Enabled' : 'Disabled',
-          onActivate: toggle('acpiApicSupport'),
+          onActivate: boolPopup('acpiApicSupport', draft.acpiApicSupport),
           onStep: toggle('acpiApicSupport'),
         },
         {
@@ -771,7 +948,7 @@ export function BiosSetupScreen() {
           help: 'Log chassis cover open events.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.chassisIntrusion ? 'Enabled' : 'Disabled',
-          onActivate: toggle('chassisIntrusion'),
+          onActivate: boolPopup('chassisIntrusion', draft.chassisIntrusion),
           onStep: toggle('chassisIntrusion'),
         },
       ];
@@ -786,7 +963,7 @@ export function BiosSetupScreen() {
           help: 'Enable or disable integrated Ethernet adapter.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.onboardLan ? 'Enabled' : 'Disabled',
-          onActivate: toggle('onboardLan'),
+          onActivate: boolPopup('onboardLan', draft.onboardLan),
           onStep: toggle('onboardLan'),
         },
         {
@@ -796,7 +973,7 @@ export function BiosSetupScreen() {
           help: 'Enable PXE network boot option in Boot Priority.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.onboardLanBootRom ? 'Enabled' : 'Disabled',
-          onActivate: toggle('onboardLanBootRom'),
+          onActivate: boolPopup('onboardLanBootRom', draft.onboardLanBootRom),
           onStep: toggle('onboardLanBootRom'),
         },
         {
@@ -806,19 +983,19 @@ export function BiosSetupScreen() {
           help: 'Enable or disable onboard HD Audio codec.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.onboardAudio ? 'Enabled' : 'Disabled',
-          onActivate: toggle('onboardAudio'),
+          onActivate: boolPopup('onboardAudio', draft.onboardAudio),
           onStep: toggle('onboardAudio'),
         },
       ];
     }
 
     if (submenu === 'ADV_PCI') {
-      const cycleLatency = () =>
+      const cycleLatency = (dir: -1 | 1 = 1) =>
         setDraft((p) => {
           const vals: Array<32 | 64 | 128> = [32, 64, 128];
           return {
             ...p,
-            pciLatencyTimer: vals[(vals.indexOf(p.pciLatencyTimer) + 1) % vals.length],
+            pciLatencyTimer: vals[(vals.indexOf(p.pciLatencyTimer) + dir + vals.length) % vals.length],
           };
         });
       return [
@@ -829,7 +1006,7 @@ export function BiosSetupScreen() {
           help: 'No: lets the BIOS configure all the devices in the system. Yes: lets the OS configure Plug and Play devices.',
           options: ['No', 'Yes'],
           activeOption: draft.plugAndPlayOs ? 'Yes' : 'No',
-          onActivate: toggle('plugAndPlayOs'),
+          onActivate: boolPopup('plugAndPlayOs', draft.plugAndPlayOs, ['No', 'Yes']),
           onStep: toggle('plugAndPlayOs'),
         },
         {
@@ -839,8 +1016,11 @@ export function BiosSetupScreen() {
           help: 'Value in units of PCI clocks for PCI device latency timer register.',
           options: ['32', '64', '128'],
           activeOption: String(draft.pciLatencyTimer),
-          onActivate: cycleLatency,
-          onStep: cycleLatency,
+          onActivate: () =>
+            openOptionsPopup(['32', '64', '128'], String(draft.pciLatencyTimer), (val) => {
+              setDraft((p) => ({ ...p, pciLatencyTimer: Number(val) as 32 | 64 | 128 }));
+            }),
+          onStep: (dir) => cycleLatency(dir),
         },
       ];
     }
@@ -909,6 +1089,31 @@ export function BiosSetupScreen() {
         return '[Disabled]';
       };
 
+      const priorityPopupEntries: Array<{ group: BootPriorityGroup; label: string }> = [];
+      if (ssdVisibleInHdd) {
+        priorityPopupEntries.push({ group: 'SSD', label: 'HDD:4M-MidasForce ' });
+      }
+      if (usbVisibleInHdd) {
+        priorityPopupEntries.push({ group: 'USB', label: 'USB:SanDisk' });
+      }
+      priorityPopupEntries.push({ group: 'REMOVABLE', label: 'Removable Dev.' });
+      if (hardware.opticalAttached && draft.cdromBootEnabled) {
+        priorityPopupEntries.push({ group: 'CDROM', label: 'ATAPI CD-ROM' });
+      }
+      priorityPopupEntries.push({ group: 'DISABLED', label: 'Disabled' });
+
+      const openPriorityPopup = (slotIndex: 0 | 1 | 2) => () => {
+        const currentGroup = draft.bootPriorityGroups[slotIndex];
+        const labels = priorityPopupEntries.map((e) => e.label);
+        const curEntry = priorityPopupEntries.find((e) => e.group === currentGroup);
+        openOptionsPopup(labels, curEntry?.label ?? 'Disabled', (chosenLabel) => {
+          const found = priorityPopupEntries.find((e) => e.label === chosenLabel);
+          if (found) {
+            setBootPrioritySlotTo(slotIndex, found.group);
+          }
+        });
+      };
+
       const priorityHelp =
         'Specifies the boot sequence from the available devices.\n\nA device enclosed in parenthesis has been disabled in the corresponding type menu.';
 
@@ -918,7 +1123,7 @@ export function BiosSetupScreen() {
           label: '1st Boot Device',
           value: formatGroupLabel(draft.bootPriorityGroups[0]),
           help: priorityHelp,
-          onActivate: () => cycleBootPrioritySlot(0, 1),
+          onActivate: openPriorityPopup(0),
           onStep: (dir) => cycleBootPrioritySlot(0, dir),
         },
         {
@@ -926,7 +1131,7 @@ export function BiosSetupScreen() {
           label: '2nd Boot Device',
           value: formatGroupLabel(draft.bootPriorityGroups[1]),
           help: priorityHelp,
-          onActivate: () => cycleBootPrioritySlot(1, 1),
+          onActivate: openPriorityPopup(1),
           onStep: (dir) => cycleBootPrioritySlot(1, dir),
         },
         {
@@ -934,67 +1139,32 @@ export function BiosSetupScreen() {
           label: '3rd Boot Device',
           value: formatGroupLabel(draft.bootPriorityGroups[2]),
           help: priorityHelp,
-          onActivate: () => cycleBootPrioritySlot(2, 1),
+          onActivate: openPriorityPopup(2),
           onStep: (dir) => cycleBootPrioritySlot(2, dir),
         },
       ];
     }
 
     if (submenu === 'BOOT_HDD') {
-      const swapSsdAndUsb = () => {
-        setDraft((prev) => {
-          const prevUsbFirst =
-            usbVisibleInHdd &&
-            (!ssdVisibleInHdd ||
-              (prev.bootOrder.indexOf('USB') !== -1 &&
-                prev.bootOrder.indexOf('USB') < prev.bootOrder.indexOf('SSD')));
-          const nextUsbFirst = !prevUsbFirst;
-          const nextGroups = [...prev.bootPriorityGroups] as [
-            BootPriorityGroup,
-            BootPriorityGroup,
-            BootPriorityGroup,
-          ];
-          const ssdIdx = nextGroups.indexOf('SSD');
-          const usbIdx = nextGroups.indexOf('USB');
-          if (ssdIdx !== -1 && usbIdx !== -1) {
-            nextGroups[ssdIdx] = 'USB';
-            nextGroups[usbIdx] = 'SSD';
-          } else if (ssdIdx !== -1 && nextUsbFirst) {
-            nextGroups[ssdIdx] = 'USB';
-          } else if (usbIdx !== -1 && !nextUsbFirst) {
-            nextGroups[usbIdx] = 'SSD';
-          }
-          const nextOrder = computeBootOrderFromPriorityGroups(nextGroups);
-          const oSsd = nextOrder.indexOf('SSD');
-          const oUsb = nextOrder.indexOf('USB');
-          if (
-            oSsd !== -1 &&
-            oUsb !== -1 &&
-            ((nextUsbFirst && oUsb > oSsd) || (!nextUsbFirst && oSsd > oUsb))
-          ) {
-            const tmp = nextOrder[oSsd];
-            nextOrder[oSsd] = nextOrder[oUsb];
-            nextOrder[oUsb] = tmp;
-          }
-          return {
-            ...prev,
-            bootPriorityGroups: nextGroups,
-            bootOrder: nextOrder,
-          };
-        });
-      };
+      const swapSsdAndUsb = () => setHddFirstDrive(!usbFirstInHdd);
 
-      const hddLabel = '[HDD:4M-MidasForce ]';
-      const usbLabel = '[USB:SanDisk]';
+      const hddName = 'HDD:4M-MidasForce ';
+      const usbName = 'USB:SanDisk';
+      const hddLabel = `[${hddName}]`;
+      const usbLabel = `[${usbName}]`;
 
       if (ssdVisibleInHdd && usbVisibleInHdd) {
+        const hddOptions = [hddName, usbName] as const;
         return [
           {
             id: 'hdd-1st',
             label: '1st Drive',
             value: usbFirstInHdd ? usbLabel : hddLabel,
             help: 'Specifies the boot sequence from the available devices.',
-            onActivate: swapSsdAndUsb,
+            onActivate: () =>
+              openOptionsPopup(hddOptions, usbFirstInHdd ? usbName : hddName, (val) => {
+                setHddFirstDrive(val === usbName);
+              }),
             onStep: swapSsdAndUsb,
           },
           {
@@ -1002,7 +1172,10 @@ export function BiosSetupScreen() {
             label: '2nd Drive',
             value: usbFirstInHdd ? hddLabel : usbLabel,
             help: 'Specifies the boot sequence from the available devices.',
-            onActivate: swapSsdAndUsb,
+            onActivate: () =>
+              openOptionsPopup(hddOptions, usbFirstInHdd ? hddName : usbName, (val) => {
+                setHddFirstDrive(val === hddName);
+              }),
             onStep: swapSsdAndUsb,
           },
         ];
@@ -1054,7 +1227,14 @@ export function BiosSetupScreen() {
           help: 'UEFI uses GPT disks & Windows Boot Manager; Legacy BIOS uses MBR disks.',
           options: ['UEFI', 'Legacy BIOS'],
           activeOption: draft.bootMode === 'UEFI' ? 'UEFI' : 'Legacy BIOS',
-          onActivate: toggleMode,
+          onActivate: () =>
+            openOptionsPopup(
+              ['UEFI', 'Legacy BIOS'],
+              draft.bootMode === 'UEFI' ? 'UEFI' : 'Legacy BIOS',
+              (val) => {
+                setDraft((p) => ({ ...p, bootMode: val === 'UEFI' ? 'UEFI' : 'LEGACY' }));
+              }
+            ),
           onStep: toggleMode,
         },
         {
@@ -1064,7 +1244,7 @@ export function BiosSetupScreen() {
           help: 'Display OEM logo or detailed AMIBIOS POST diagnostic screen.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.fullScreenLogo ? 'Enabled' : 'Disabled',
-          onActivate: toggle('fullScreenLogo'),
+          onActivate: boolPopup('fullScreenLogo', draft.fullScreenLogo),
           onStep: toggle('fullScreenLogo'),
         },
         {
@@ -1074,7 +1254,7 @@ export function BiosSetupScreen() {
           help: 'Shortens POST memory and device timeout delays.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.quickBoot ? 'Enabled' : 'Disabled',
-          onActivate: toggle('quickBoot'),
+          onActivate: boolPopup('quickBoot', draft.quickBoot),
           onStep: toggle('quickBoot'),
         },
         {
@@ -1084,7 +1264,7 @@ export function BiosSetupScreen() {
           help: 'Initial Num-Lock state after POST.',
           options: ['Off', 'On'],
           activeOption: draft.bootupNumLock ? 'On' : 'Off',
-          onActivate: toggle('bootupNumLock'),
+          onActivate: boolPopup('bootupNumLock', draft.bootupNumLock, ['Off', 'On']),
           onStep: toggle('bootupNumLock'),
         },
         {
@@ -1094,7 +1274,7 @@ export function BiosSetupScreen() {
           help: 'Pause POST if a hardware error occurs.',
           options: ['Disabled', 'Enabled'],
           activeOption: draft.waitForF1IfError ? 'Enabled' : 'Disabled',
-          onActivate: toggle('waitForF1IfError'),
+          onActivate: boolPopup('waitForF1IfError', draft.waitForF1IfError),
           onStep: toggle('waitForF1IfError'),
         },
       ];
@@ -1133,7 +1313,12 @@ export function BiosSetupScreen() {
           label: 'Password Check',
           value: `[${draft.passwordCheck}]`,
           help: 'Setup: require password only when entering BIOS Setup. Always: require password on every boot.',
-          onActivate: togglePassCheck,
+          options: ['Setup', 'Always'],
+          activeOption: draft.passwordCheck,
+          onActivate: () =>
+            openOptionsPopup(['Setup', 'Always'], draft.passwordCheck, (val) => {
+              setDraft((p) => ({ ...p, passwordCheck: val as 'Setup' | 'Always' }));
+            }),
           onStep: togglePassCheck,
         },
         {
@@ -1141,7 +1326,9 @@ export function BiosSetupScreen() {
           label: 'Boot Sector Virus Protection',
           value: `[${draft.bootSectorVirusProtection ? 'Enabled' : 'Disabled'}]`,
           help: 'Warn when an OS installer attempts to write to MBR boot sector.',
-          onActivate: toggle('bootSectorVirusProtection'),
+          options: ['Disabled', 'Enabled'],
+          activeOption: draft.bootSectorVirusProtection ? 'Enabled' : 'Disabled',
+          onActivate: boolPopup('bootSectorVirusProtection', draft.bootSectorVirusProtection),
           onStep: toggle('bootSectorVirusProtection'),
         },
         {
@@ -1218,7 +1405,9 @@ export function BiosSetupScreen() {
           label: 'S.M.A.R.T. Monitoring',
           value: `[${draft.smartMonitoring ? 'Enabled' : 'Disabled'}]`,
           help: 'Enable or disable S.M.A.R.T. telemetry checking during POST.',
-          onActivate: toggle('smartMonitoring'),
+          options: ['Disabled', 'Enabled'],
+          activeOption: draft.smartMonitoring ? 'Enabled' : 'Disabled',
+          onActivate: boolPopup('smartMonitoring', draft.smartMonitoring),
           onStep: toggle('smartMonitoring'),
         },
       ];
@@ -1531,7 +1720,12 @@ export function BiosSetupScreen() {
           label: 'ACPI Suspend Type',
           value: `[${draft.acpiSuspendType}]`,
           help: 'Select ACPI sleep state: S3 (Suspend to RAM) or S1 (Power on Suspend).',
-          onActivate: cycleAcpiSuspend,
+          options: ['S1 (POS)', 'S3 (STR)'],
+          activeOption: draft.acpiSuspendType,
+          onActivate: () =>
+            openOptionsPopup(['S1 (POS)', 'S3 (STR)'], draft.acpiSuspendType, (val) => {
+              setDraft((p) => ({ ...p, acpiSuspendType: val as 'S3 (STR)' | 'S1 (POS)' }));
+            }),
           onStep: cycleAcpiSuspend,
         },
         {
@@ -1539,8 +1733,20 @@ export function BiosSetupScreen() {
           label: 'Restore on AC Power Loss',
           value: `[${draft.restoreOnAcLoss}]`,
           help: 'System state when AC power is reapplied after outage.',
-          onActivate: cycleAcLoss,
-          onStep: cycleAcLoss,
+          options: ['Power Off', 'Power On', 'Last State'],
+          activeOption: draft.restoreOnAcLoss,
+          onActivate: () =>
+            openOptionsPopup(
+              ['Power Off', 'Power On', 'Last State'],
+              draft.restoreOnAcLoss,
+              (val) => {
+                setDraft((p) => ({
+                  ...p,
+                  restoreOnAcLoss: val as 'Power Off' | 'Power On' | 'Last State',
+                }));
+              }
+            ),
+          onStep: (dir) => cycleAcLoss(dir),
         },
         {
           id: 'pwr-hw-mon',
@@ -1698,9 +1904,12 @@ export function BiosSetupScreen() {
     cycleBootPrioritySlot,
     draft,
     hardware,
+    openOptionsPopup,
     openSubmenu,
     saveBiosChanges,
     sensorTick,
+    setBootPrioritySlotTo,
+    setHddFirstDrive,
     ssd,
     ssdConnected,
     ssdVisibleInHdd,

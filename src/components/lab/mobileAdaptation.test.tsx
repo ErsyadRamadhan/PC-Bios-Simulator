@@ -161,13 +161,16 @@ describe('Mobile adaptation & touch controls', () => {
     expect(await screen.findByTestId('mobile-pc-keyboard')).toBeInTheDocument();
     expect(screen.getByTestId('bios-item-primary-sata')).toHaveTextContent('[Not Detected]');
 
-    // Navigate BIOS purely using virtual touch buttons: Main -> IDE Configuration (Up x2 wrap) -> ATA/IDE Configuration [Enhanced] -> F10 -> Enter
+    // Navigate BIOS purely using virtual touch buttons: Main -> IDE Configuration -> Options popup -> Enhanced -> F10 -> Enter
     await user.click(screen.getByTestId('vkey-up'));
     await user.click(screen.getByTestId('vkey-up'));
     await user.click(screen.getByTestId('vkey-enter'));
     expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Disabled]');
 
     await user.click(screen.getByTestId('vkey-enter'));
+    expect(screen.getByTestId('bios-option-popup')).toBeInTheDocument();
+    await user.click(screen.getByTestId('vkey-down'));
+    await user.click(screen.getByTestId('vkey-down'));
     await user.click(screen.getByTestId('vkey-enter'));
     expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Enhanced]');
 

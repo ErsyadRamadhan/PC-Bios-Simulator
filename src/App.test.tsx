@@ -65,8 +65,14 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Disabled]');
     expect(screen.getByTestId('bios-options-panel')).toHaveTextContent('Enhanced');
 
-    // Change ATA/IDE Configuration: [Disabled] -> [Compatible] -> [Enhanced]
-    await user.keyboard('{Enter}{Enter}');
+    // Change ATA/IDE Configuration via authentic Options popup: Enter -> Down x2 -> Enter ([Enhanced])
+    await user.keyboard('{Enter}');
+    const idePopup = screen.getByTestId('bios-option-popup');
+    expect(idePopup).toHaveTextContent('Disabled');
+    expect(idePopup).toHaveTextContent('Compatible');
+    expect(idePopup).toHaveTextContent('Enhanced');
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(screen.queryByTestId('bios-option-popup')).not.toBeInTheDocument();
     expect(screen.getByTestId('bios-item-ide-cfg')).toHaveTextContent('[Enhanced]');
     expect(screen.getByTestId('bios-item-ide-enhanced-mode')).toHaveTextContent('[S-ATA]');
     expect(screen.getByTestId('bios-item-ide-timeout')).toHaveTextContent('[35]');
@@ -80,11 +86,13 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('bios-item-adv-onboard')).toHaveTextContent('Onboard Devices Configuration');
     expect(screen.getByTestId('bios-item-adv-pci')).toHaveTextContent('PCIPnP');
 
-    // Navigate to Boot tab -> Boot Settings Configuration -> change Boot Mode Select from Legacy BIOS to UEFI
+    // Navigate to Boot tab -> Boot Settings Configuration -> change Boot Mode Select from Legacy BIOS to UEFI via Options popup
     await user.keyboard('{ArrowRight}{ArrowRight}');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[Legacy BIOS]');
     await user.keyboard('{Enter}');
+    expect(screen.getByTestId('bios-option-popup')).toHaveTextContent('UEFI');
+    await user.keyboard('{ArrowUp}{Enter}');
     expect(screen.getByTestId('bios-item-boot-mode')).toHaveTextContent('[UEFI]');
 
     // Toggle Focus / Exit Focus via outer HUD while preserving BIOS draft & keyboard-only focus lock
@@ -191,6 +199,10 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[HDD:4M-MidasForce ]');
     expect(screen.getByTestId('bios-item-hdd-2nd')).toHaveTextContent('[USB:SanDisk]');
     await user.keyboard('{Enter}');
+    const hddPopup = screen.getByTestId('bios-option-popup');
+    expect(hddPopup).toHaveTextContent('HDD:4M-MidasForce');
+    expect(hddPopup).toHaveTextContent('USB:SanDisk');
+    await user.keyboard('{ArrowDown}{Enter}');
     expect(screen.getByTestId('bios-item-hdd-1st')).toHaveTextContent('[USB:SanDisk]');
     expect(screen.getByTestId('bios-item-hdd-2nd')).toHaveTextContent('[HDD:4M-MidasForce ]');
 
@@ -200,7 +212,18 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[HDD:4M-MidasForce ]');
     expect(screen.getByTestId('bios-item-sub-boot-3')).toHaveTextContent('[ATAPI CD-ROM]');
 
-    // Direct swap inside Boot Device Priority also works seamlessly (- cycles USB -> SSD, + cycles back SSD -> USB)
+    // Enter opens Options popup listing all boot devices; Escape cancels cleanly
+    await user.keyboard('{Enter}');
+    const bootPopup = screen.getByTestId('bios-option-popup');
+    expect(bootPopup).toHaveTextContent('HDD:4M-MidasForce');
+    expect(bootPopup).toHaveTextContent('USB:SanDisk');
+    expect(bootPopup).toHaveTextContent('Removable Dev.');
+    expect(bootPopup).toHaveTextContent('ATAPI CD-ROM');
+    expect(bootPopup).toHaveTextContent('Disabled');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('bios-option-popup')).not.toBeInTheDocument();
+
+    // Direct swap inside Boot Device Priority via -/+ still works seamlessly
     await user.keyboard('-');
     expect(screen.getByTestId('bios-item-sub-boot-1')).toHaveTextContent('[HDD:4M-MidasForce ]');
     expect(screen.getByTestId('bios-item-sub-boot-2')).toHaveTextContent('[USB:SanDisk]');

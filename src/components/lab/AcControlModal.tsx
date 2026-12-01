@@ -32,7 +32,7 @@ export function AcControlModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1628]/75 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
+      className="fixed inset-0 z-40 bg-[#0A1628]/75 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
       data-testid="ac-control-modal"
       role="dialog"
       aria-modal="true"
@@ -41,8 +41,8 @@ export function AcControlModal() {
         if (e.target === e.currentTarget) setAcModalOpen(false);
       }}
     >
-      <div className="w-full max-w-[400px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4]">
+      <div className="w-full max-w-[400px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <Snowflake className="w-4 h-4 text-[#BAE6FD] shrink-0" aria-hidden="true" />
             <h2 id="ac-modal-title" className="app-display text-[15px] font-bold text-white truncate">
@@ -58,14 +58,14 @@ export function AcControlModal() {
               size="sm"
               onClick={() => setAcModalOpen(false)}
               aria-label="Tutup kontrol AC"
-              className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
+              className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30 size-9 sm:size-7"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
           {!mainPowerOn && (
             <div
               data-testid="ac-blackout-warning"
@@ -180,9 +180,9 @@ export function AcControlModal() {
           </div>
         </div>
 
-        <div className="px-5 py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between text-[11px] text-[#526C91]">
+        <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between gap-2 text-[11px] text-[#526C91] shrink-0">
           <span>Atur langsung dari Remote AC di holder dinding depan</span>
-          <span className="inline-flex items-center gap-1">
+          <span className="hidden sm:inline-flex items-center gap-1 shrink-0">
             <Kbd>ESC</Kbd> Tutup
           </span>
         </div>

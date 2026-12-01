@@ -16,6 +16,7 @@ import {
 import { soundEngine } from '../../audio/soundEngine';
 import { generateRandomPartitionQuestion } from '../../engine/partitionChallenge';
 import { MIDASFORCE_CAPACITY_MB } from '../../engine/diskEngine';
+import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import { broadcastCurrentRoomEnvironment } from '../../multiplayer/roomEnvSync';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
@@ -42,23 +43,28 @@ export function LecturerSeatBar() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 app-ui"
+      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-4 app-ui"
+      style={{
+        paddingTop: 'max(0.65rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(0.65rem, env(safe-area-inset-bottom))',
+      }}
       data-testid="lecturer-seat-bar"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-2.5 py-1.5 shadow-[var(--shadow-md)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div className="pointer-events-auto inline-flex items-center gap-2 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-2 sm:px-2.5 py-1.5 shadow-[var(--shadow-md)]">
           <Button
             variant="secondary"
             size="sm"
             onClick={leaveLecturerSeat}
             data-testid="leave-lecturer-seat-btn"
+            className="min-h-[36px] sm:min-h-0"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
-            <span>Berdiri dari Kursi</span>
-            <Kbd>ESC</Kbd>
+            <span>Berdiri</span>
+            <Kbd className="hidden sm:inline-flex">ESC</Kbd>
           </Button>
           <span className="h-4 w-px bg-[#C5D9F2]" aria-hidden="true" />
-          <span className="app-display text-[12px] font-bold px-2 py-0.5 rounded-[2px] bg-[#0046A8] text-white">
+          <span className="app-display text-[11.5px] sm:text-[12px] font-bold px-2 py-0.5 rounded-[2px] bg-[#0046A8] text-white">
             MEJA DOSEN
           </span>
           <span className="app-mono text-[11px] text-[#334E73] hidden sm:inline">
@@ -75,6 +81,7 @@ export function LecturerSeatBar() {
               setLecturerModal('LAPTOP');
             }}
             data-testid="open-lecturer-laptop-btn"
+            className="min-h-[36px] sm:min-h-0"
           >
             <Laptop className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Laptop Dosen</span>
@@ -87,6 +94,7 @@ export function LecturerSeatBar() {
               setLecturerModal('ATTENDANCE');
             }}
             data-testid="open-attendance-book-btn"
+            className="min-h-[36px] sm:min-h-0"
           >
             <BookOpen className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
             <span>Buku Absen</span>
@@ -106,6 +114,7 @@ export function LecturerSeatBar() {
 }
 
 export function AttendanceBookModal() {
+  const { isCompactViewport } = useMobileLayout();
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const partitionCompletedByPc = useLabStore((s) => s.partitionCompletedByPc);
   const setLecturerModal = useLabStore((s) => s.setLecturerModal);
@@ -120,7 +129,7 @@ export function AttendanceBookModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
+      className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
       data-testid="attendance-book-modal"
       role="dialog"
       aria-modal="true"
@@ -129,15 +138,15 @@ export function AttendanceBookModal() {
         if (e.target === e.currentTarget) setLecturerModal(null);
       }}
     >
-      <div className="w-full max-w-3xl max-h-[88dvh] rounded-[4px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] modal-panel-enter flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
-          <div className="flex items-center gap-2.5">
-            <BookOpen className="w-4 h-4 text-[#DBEAFE]" aria-hidden="true" />
-            <div>
-              <h2 id="attendance-modal-title" className="app-display text-[15px] font-bold text-white">
+      <div className="w-full max-w-3xl max-h-[92dvh] rounded-[4px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] modal-panel-enter flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0 pr-2">
+            <BookOpen className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2 id="attendance-modal-title" className="app-display text-[14.5px] sm:text-[15px] font-bold text-white truncate">
                 Buku Absen &amp; Monitor Praktikum Lab UNIKOM
               </h2>
-              <p className="text-[11px] text-[#DBEAFE]">
+              <p className="text-[11px] text-[#DBEAFE] truncate">
                 Daftar hadir praktikan online serta status 16 meja PC (PC-01 s/d PC-16)
               </p>
             </div>
@@ -147,13 +156,13 @@ export function AttendanceBookModal() {
             size="sm"
             onClick={() => setLecturerModal(null)}
             aria-label="Tutup buku absen"
-            className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
+            className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30 size-9 sm:size-7 shrink-0"
           >
             <X className="w-4 h-4" />
           </Button>
         </div>
 
-        <div className="p-4 overflow-y-auto app-scroll space-y-4 bg-[#F4F8FF]">
+        <div className="p-3 sm:p-4 overflow-y-auto app-scroll space-y-3.5 sm:space-y-4 bg-[#F4F8FF]">
           <div className="rounded-[3px] bg-white border border-[#C5D9F2] p-3 space-y-2">
             <div className="flex items-center justify-between text-[12px] font-semibold text-[#0046A8]">
               <span className="inline-flex items-center gap-1.5">
@@ -186,59 +195,105 @@ export function AttendanceBookModal() {
             </div>
           </div>
 
-          <div className="rounded-[3px] bg-white border border-[#C5D9F2] overflow-hidden">
-            <table className="w-full text-left border-collapse text-[11.5px]">
-              <thead className="bg-[#0A1D3D] text-white app-mono text-[10.5px]">
-                <tr>
-                  <th className="py-2 px-3">PC</th>
-                  <th className="py-2 px-3">Operator</th>
-                  <th className="py-2 px-3">Status OS / BIOS</th>
-                  <th className="py-2 px-3">Tugas Partisi</th>
-                  <th className="py-2 px-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2ECF9]">
-                {WORKSTATION_IDS.map((pcId) => {
-                  const snap = getWorkstationStore(pcId).getState();
-                  const statusLabel = getWorkstationStateLabel(snap.state, snap.installer);
-                  const occupant = onlinePlayers.find((p) => p.seated_pc_id === pcId);
-                  const completed = Boolean(partitionCompletedByPc[pcId]);
-                  return (
-                    <tr key={pcId} className="hover:bg-[#F4F8FF]">
-                      <td className="py-1.5 px-3 app-display font-bold text-[#0046A8]">{pcId}</td>
-                      <td className="py-1.5 px-3 app-mono text-[#0B1D3A]">
-                        {occupant ? occupant.username : <span className="text-[#526C91]">Kosong</span>}
-                      </td>
-                      <td className="py-1.5 px-3">
+          {isCompactViewport ? (
+            <div className="space-y-2">
+              {WORKSTATION_IDS.map((pcId) => {
+                const snap = getWorkstationStore(pcId).getState();
+                const statusLabel = getWorkstationStateLabel(snap.state, snap.installer);
+                const occupant = onlinePlayers.find((p) => p.seated_pc_id === pcId);
+                const completed = Boolean(partitionCompletedByPc[pcId]);
+                return (
+                  <div
+                    key={pcId}
+                    className="rounded-[3px] bg-white border border-[#C5D9F2] p-3 flex items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="app-display text-[13px] font-bold text-[#0046A8]">{pcId}</span>
                         <StatusBadge tone={snap.state === 'OFF' ? 'neutral' : 'info'}>
                           {statusLabel}
                         </StatusBadge>
-                      </td>
-                      <td className="py-1.5 px-3">
+                      </div>
+                      <div className="app-mono text-[11px] text-[#334E73] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span>{occupant ? occupant.username : 'Kosong'}</span>
+                        <span>·</span>
                         {completed ? (
-                          <span className="inline-flex items-center gap-1 text-[#047857] font-semibold app-mono">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span className="inline-flex items-center gap-1 text-[#047857] font-semibold">
+                            <CheckCircle2 className="w-3 h-3" />
                             Selesai
                           </span>
                         ) : (
-                          <span className="text-[#526C91] app-mono">Belum selesai</span>
+                          <span className="text-[#526C91]">Belum selesai</span>
                         )}
-                      </td>
-                      <td className="py-1.5 px-3 text-right">
-                        <Button
-                          variant="secondary"
-                          size="xs"
-                          onClick={() => requestApproachWorkstation(pcId)}
-                        >
-                          Hampiri
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => requestApproachWorkstation(pcId)}
+                      className="shrink-0 min-h-[36px]"
+                    >
+                      Hampiri
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-[3px] bg-white border border-[#C5D9F2] overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[11.5px]">
+                <thead className="bg-[#0A1D3D] text-white app-mono text-[10.5px]">
+                  <tr>
+                    <th className="py-2 px-3">PC</th>
+                    <th className="py-2 px-3">Operator</th>
+                    <th className="py-2 px-3">Status OS / BIOS</th>
+                    <th className="py-2 px-3">Tugas Partisi</th>
+                    <th className="py-2 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2ECF9]">
+                  {WORKSTATION_IDS.map((pcId) => {
+                    const snap = getWorkstationStore(pcId).getState();
+                    const statusLabel = getWorkstationStateLabel(snap.state, snap.installer);
+                    const occupant = onlinePlayers.find((p) => p.seated_pc_id === pcId);
+                    const completed = Boolean(partitionCompletedByPc[pcId]);
+                    return (
+                      <tr key={pcId} className="hover:bg-[#F4F8FF]">
+                        <td className="py-1.5 px-3 app-display font-bold text-[#0046A8]">{pcId}</td>
+                        <td className="py-1.5 px-3 app-mono text-[#0B1D3A]">
+                          {occupant ? occupant.username : <span className="text-[#526C91]">Kosong</span>}
+                        </td>
+                        <td className="py-1.5 px-3">
+                          <StatusBadge tone={snap.state === 'OFF' ? 'neutral' : 'info'}>
+                            {statusLabel}
+                          </StatusBadge>
+                        </td>
+                        <td className="py-1.5 px-3">
+                          {completed ? (
+                            <span className="inline-flex items-center gap-1 text-[#047857] font-semibold app-mono">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Selesai
+                            </span>
+                          ) : (
+                            <span className="text-[#526C91] app-mono">Belum selesai</span>
+                          )}
+                        </td>
+                        <td className="py-1.5 px-3 text-right">
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => requestApproachWorkstation(pcId)}
+                          >
+                            Hampiri
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -305,7 +360,7 @@ export function LecturerLaptopModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
+      className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
       data-testid="lecturer-laptop-modal"
       role="dialog"
       aria-modal="true"
@@ -314,11 +369,11 @@ export function LecturerLaptopModal() {
         if (e.target === e.currentTarget) setLecturerModal(null);
       }}
     >
-      <div className="w-full max-w-[520px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4]">
-          <div className="flex items-center gap-2.5">
-            <Laptop className="w-4 h-4 text-[#DBEAFE]" aria-hidden="true" />
-            <h2 id="lecturer-laptop-title" className="app-display text-[15px] font-bold text-white">
+      <div className="w-full max-w-[520px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Laptop className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+            <h2 id="lecturer-laptop-title" className="app-display text-[15px] font-bold text-white truncate">
               Laptop Dosen · Kontrol Kelas
             </h2>
           </div>
@@ -327,13 +382,13 @@ export function LecturerLaptopModal() {
             size="sm"
             onClick={() => setLecturerModal(null)}
             aria-label="Tutup laptop dosen"
-            className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
+            className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30 size-9 sm:size-7 shrink-0"
           >
             <X className="w-4 h-4" />
           </Button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
           {!mainPowerOn && (
             <div className="rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 text-[11.5px] font-medium text-[#B91C1C]">
               Listrik Lab sedang padam (MCB OFF). Kontrol fasilitas menunggu daya utama kembali menyala.
@@ -403,7 +458,7 @@ export function LecturerLaptopModal() {
                 onChange={(e) => setAnnouncementDraft(e.target.value)}
                 placeholder="Contoh: Silakan partisi 3 drive lalu install Windows 10..."
                 data-testid="lecturer-announcement-input"
-                className="flex-1 rounded-[2px] border border-[#9BBCE8] bg-[#F4F8FF] px-3 py-1.5 text-[12px] text-[#0B1D3A] focus:bg-white focus:border-[#0046A8] focus:outline-none"
+                className="flex-1 min-w-0 rounded-[2px] border border-[#9BBCE8] bg-[#F4F8FF] px-3 py-2 sm:py-1.5 text-[16px] sm:text-[12px] text-[#0B1D3A] focus:bg-white focus:border-[#0046A8] focus:outline-none"
               />
               <Button
                 type="submit"
@@ -453,9 +508,9 @@ export function LecturerLaptopModal() {
           </div>
         </div>
 
-        <div className="px-5 py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between text-[11px] text-[#526C91]">
+        <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between gap-2 text-[11px] text-[#526C91] shrink-0">
           <span>Kontrol dosen tersinkronisasi real-time ke seluruh ruangan</span>
-          <span className="inline-flex items-center gap-1">
+          <span className="hidden sm:inline-flex items-center gap-1 shrink-0">
             <Kbd>ESC</Kbd> Tutup
           </span>
         </div>

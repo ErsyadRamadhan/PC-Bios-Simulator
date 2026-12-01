@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
 import { AcControlModal } from './components/lab/AcControlModal';
@@ -9,6 +9,8 @@ import {
   LecturerLaptopModal,
   LecturerSeatBar,
 } from './components/lab/LecturerDeskModals';
+import { MobilePcKeyboard } from './components/lab/MobilePcKeyboard';
+import { MobileTouchControls } from './components/lab/MobileTouchControls';
 import { MonitorDisplaySurface } from './components/lab/MonitorDisplaySurface';
 import { ProjectorControlModal } from './components/lab/ProjectorControlModal';
 import { ProjectorScreenSurface } from './components/lab/ProjectorScreenSurface';
@@ -34,6 +36,16 @@ export function App() {
   const engineRef = useRef<LabSceneEngine | null>(null);
   const [screenMountEl, setScreenMountEl] = useState<HTMLDivElement | null>(null);
   const [projectorMountEl, setProjectorMountEl] = useState<HTMLDivElement | null>(null);
+  const [operatorBarHeightPx, setOperatorBarHeightPx] = useState(36);
+  const [mobileKeyboardHeightPx, setMobileKeyboardHeightPx] = useState(0);
+
+  const handleMobileMove = useCallback((strafe: number, forward: number, sprint: boolean) => {
+    engineRef.current?.setVirtualMove(strafe, forward, sprint);
+  }, []);
+
+  const handleMobileInteract = useCallback(() => {
+    engineRef.current?.triggerCenterInteract();
+  }, []);
 
   const interactionMode = useLabStore((s) => s.interactionMode);
   const focusedWorkstationId = useLabStore((s) => s.focusedWorkstationId);
@@ -442,6 +454,15 @@ export function App() {
     startRoaming,
   ]);
 
+  // Keep Focus Mode monitor projection clear of both the bottom Focus bar and any open Mobile PC Keyboard
+  useEffect(() => {
+    const reserve =
+      interactionMode === 'WORKSTATION'
+        ? Math.max(36, operatorBarHeightPx) + mobileKeyboardHeightPx
+        : 36;
+    engineRef.current?.setFocusBottomReservePx(reserve);
+  }, [interactionMode, mobileKeyboardHeightPx, operatorBarHeightPx]);
+
   const activePcId = focusedWorkstationId ?? 'PC-01';
 
   return (
@@ -459,7 +480,11 @@ export function App() {
 
       {interactionMode === 'WORKSTATION' && focusedWorkstationId && (
         <WorkstationProvider pcId={focusedWorkstationId}>
-          <WorkstationOperatorBar />
+          <WorkstationOperatorBar onBottomBarHeightChange={setOperatorBarHeightPx} />
+          <MobilePcKeyboard
+            bottomOffsetPx={Math.max(36, operatorBarHeightPx)}
+            onHeightChange={setMobileKeyboardHeightPx}
+          />
           <PartitionQuestionPopup />
         </WorkstationProvider>
       )}
@@ -480,6 +505,7 @@ export function App() {
       <AttendanceBookModal />
       <LecturerLaptopModal />
 
+      <MobileTouchControls onMove={handleMobileMove} onInteract={handleMobileInteract} />
       <LabHud onRequestPointerLock={() => engineRef.current?.requestPointerLock()} />
 
       <WorkstationProvider pcId={activePcId}>

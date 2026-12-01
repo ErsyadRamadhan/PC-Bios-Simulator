@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Eye,
   HardDrive,
+  Keyboard,
   Maximize2,
   Minimize2,
   Monitor,
@@ -13,6 +14,7 @@ import {
   Usb,
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
+import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { multiplayerService } from '../../multiplayer/multiplayerService';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import {
@@ -25,7 +27,12 @@ import {
 import { Button, Kbd, type ButtonSize } from '../ui';
 import { MOUSE_ENABLED_PC_STAGES } from './MonitorDisplaySurface';
 
-export function WorkstationOperatorBar() {
+export interface WorkstationOperatorBarProps {
+  onBottomBarHeightChange?: (heightPx: number) => void;
+}
+
+export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationOperatorBarProps = {}) {
+  const { showTouchControls } = useMobileLayout();
   const pcId = useWorkstationId();
   const simState = useSimulationStore((s) => s.state);
   const monitorPoweredOn = useSimulationStore((s) => s.monitorPoweredOn);
@@ -54,6 +61,29 @@ export function WorkstationOperatorBar() {
   const focusWorkstation = useLabStore((s) => s.focusWorkstation);
   const leaveWorkstation = useLabStore((s) => s.leaveWorkstation);
   const setHardwareModalOpen = useLabStore((s) => s.setHardwareModalOpen);
+  const mobilePcKeyboardOpen = useLabStore((s) => s.mobilePcKeyboardOpen);
+  const setMobilePcKeyboardOpen = useLabStore((s) => s.setMobilePcKeyboardOpen);
+
+  const bottomBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!onBottomBarHeightChange) return;
+    const el = bottomBarRef.current;
+    if (!el) {
+      onBottomBarHeightChange(36);
+      return;
+    }
+    const report = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      onBottomBarHeightChange(h > 0 ? h : isFocusMode ? 44 : 48);
+    };
+    report();
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => report());
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [isFocusMode, onBottomBarHeightChange, showTouchControls]);
 
   const myPlayerId = useMultiplayerStore((s) => s.playerId);
   const occupant = useMultiplayerStore((s) =>
@@ -84,10 +114,11 @@ export function WorkstationOperatorBar() {
   const holdingAnyUsb = heldUsbPcId !== null || heldCabinetItem === 'SPARE_USB';
   const isPoweredOn = simState !== 'OFF';
   const showBiosShortcuts =
-    simState === 'BIOS_POST' ||
-    simState === 'DEVICE_DETECTION' ||
-    simState === 'POST_INSTALL_BOOT' ||
-    simState === 'BIOS_SETUP';
+    !(showTouchControls && mobilePcKeyboardOpen) &&
+    (simState === 'BIOS_POST' ||
+      simState === 'DEVICE_DETECTION' ||
+      simState === 'POST_INSTALL_BOOT' ||
+      simState === 'BIOS_SETUP');
 
   const isPcEscCaptured = simState !== 'OFF' && simState !== 'POWERING_ON';
   const isMouseStage = MOUSE_ENABLED_PC_STAGES.has(simState);
@@ -175,7 +206,7 @@ export function WorkstationOperatorBar() {
   const renderPeripheralControls = (btnSize: ButtonSize, darkShell: boolean) => (
     <>
       <div
-        className={`flex items-center gap-2 pr-2 border-r ${
+        className={`hidden sm:flex items-center gap-2 pr-2 border-r ${
           darkShell ? 'border-[#1E3A6E]' : 'border-[#D6E4F7]'
         }`}
       >
@@ -420,12 +451,14 @@ export function WorkstationOperatorBar() {
     </>
   );
 
-  // FOCUS MODE: Flush 36px Deep UNIKOM Navy console strip beneath fullscreen screen
+  // FOCUS MODE: Flush Deep UNIKOM Navy console strip beneath fullscreen screen
   if (isFocusMode) {
     return (
       <div
+        ref={bottomBarRef}
         onMouseDown={(e) => e.preventDefault()}
-        className="fixed bottom-0 left-0 right-0 h-9 z-30 bg-[#0A1D3D] border-t-2 border-t-[#0B66E4] px-2.5 flex items-center justify-between gap-2 text-[11px] text-[#F4F8FF] app-ui focus-bar-enter"
+        className="fixed bottom-0 left-0 right-0 min-h-[44px] sm:min-h-0 sm:h-9 z-30 bg-[#0A1D3D] border-t-2 border-t-[#0B66E4] px-2 sm:px-2.5 py-1 sm:py-0 flex items-center justify-between gap-2 text-[11px] text-[#F4F8FF] app-ui focus-bar-enter"
+        style={{ paddingBottom: 'max(0.25rem, env(safe-area-inset-bottom))' }}
         data-testid="focus-mode-bar"
       >
         <div className="flex items-center gap-1.5 shrink-0">
@@ -434,7 +467,7 @@ export function WorkstationOperatorBar() {
             size="xs"
             onClick={exitFocusMode}
             data-testid="exit-focus-btn"
-            className="border-[#60A5FA]/60"
+            className="border-[#60A5FA]/60 min-h-[34px] sm:min-h-0"
           >
             <Minimize2 className="w-3 h-3" aria-hidden="true" />
             <span>Exit Focus</span>
@@ -445,10 +478,27 @@ export function WorkstationOperatorBar() {
             size="xs"
             onClick={leaveWorkstation}
             data-testid="leave-workstation-btn"
+            className="min-h-[34px] sm:min-h-0"
           >
             <ArrowLeft className="w-3 h-3 text-[#0046A8]" aria-hidden="true" />
-            <span>Kembali ke Lab</span>
+            <span className="hidden min-[420px]:inline">Kembali ke Lab</span>
+            <span className="min-[420px]:hidden">Lab</span>
           </Button>
+
+          {showTouchControls && !isSpectating && isPoweredOn && (
+            <Button
+              variant={mobilePcKeyboardOpen ? 'primary' : 'secondary'}
+              size="xs"
+              onClick={() => setMobilePcKeyboardOpen(!mobilePcKeyboardOpen)}
+              data-testid="toggle-mobile-pc-keyboard-btn"
+              className="min-h-[34px] sm:min-h-0"
+              aria-pressed={mobilePcKeyboardOpen}
+              aria-label="Toggle keyboard virtual PC"
+            >
+              <Keyboard className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Keyboard</span>
+            </Button>
+          )}
 
           <div className="hidden md:flex items-center gap-1.5 pl-1.5 border-l border-[#1E3A6E] shrink-0">
             <span className="app-display text-[11.5px] font-bold px-1.5 py-0.5 rounded-[2px] bg-[#0046A8] text-white shrink-0">
@@ -471,7 +521,7 @@ export function WorkstationOperatorBar() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 min-w-0 overflow-x-auto">
+        <div className="flex items-center gap-1 min-w-0 flex-1 justify-start lg:justify-end overflow-x-auto no-scrollbar">
           {isSpectating
             ? renderSpectateControls('xs', true)
             : renderPeripheralControls('xs', true)}
@@ -483,32 +533,40 @@ export function WorkstationOperatorBar() {
   // NORMAL MONITOR VIEW: Crisp UNIKOM Blue & White corner bar & bottom deck
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between px-3.5 py-2.5 app-ui normal-hud-enter"
+      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between px-2.5 sm:px-3.5 py-2 sm:py-2.5 app-ui normal-hud-enter"
+      style={{
+        paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))',
+      }}
       data-testid="normal-monitor-view-hud"
     >
       {/* Top Corners: Back to Lab + Workstation Telemetry (left) & Focus button (right) */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto inline-flex items-center gap-2.5 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-2 py-1.5 text-[12px] text-[#0B1D3A] shadow-[var(--shadow-md)] min-w-0"
+          className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2.5 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-1.5 sm:px-2 py-1 sm:py-1.5 text-[12px] text-[#0B1D3A] shadow-[var(--shadow-md)] min-w-0"
         >
           <Button
             variant="secondary"
             size="sm"
             onClick={leaveWorkstation}
             data-testid="leave-workstation-btn"
+            className="min-h-[36px] sm:min-h-0"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
-            <span>Kembali ke Lab</span>
-            <Kbd>{!isSpectating && isPcEscCaptured ? 'Shift+ESC' : 'ESC'}</Kbd>
+            <span className="hidden min-[440px]:inline">Kembali ke Lab</span>
+            <span className="min-[440px]:hidden">Lab</span>
+            <Kbd className="hidden sm:inline-flex">
+              {!isSpectating && isPcEscCaptured ? 'Shift+ESC' : 'ESC'}
+            </Kbd>
           </Button>
 
-          <div className="flex items-center gap-2 pr-1.5 min-w-0">
-            <span className="app-display text-[12px] font-bold px-2 py-0.5 rounded-[2px] bg-[#0046A8] text-white shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 pr-1 min-w-0">
+            <span className="app-display text-[11.5px] sm:text-[12px] font-bold px-1.5 sm:px-2 py-0.5 rounded-[2px] bg-[#0046A8] text-white shrink-0">
               {pcId}
             </span>
             <span
-              className="app-mono text-[11px] font-medium text-[#334E73] truncate"
+              className="app-mono text-[10.5px] sm:text-[11px] font-medium text-[#334E73] truncate"
               data-testid="sim-state-badge"
             >
               {stateLabel} · {bios.bootMode}
@@ -529,28 +587,46 @@ export function WorkstationOperatorBar() {
           </div>
         </div>
 
-        <Button
-          variant="primary"
-          size="md"
-          onClick={enterFocusMode}
-          onMouseDown={(e) => e.preventDefault()}
-          data-testid="focus-mode-btn"
-          className="pointer-events-auto shadow-[var(--shadow-md)]"
-        >
-          <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Focus</span>
-        </Button>
+        <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          {showTouchControls && !isSpectating && isPoweredOn && (
+            <Button
+              variant={mobilePcKeyboardOpen ? 'primary' : 'secondary'}
+              size="md"
+              onClick={() => setMobilePcKeyboardOpen(!mobilePcKeyboardOpen)}
+              onMouseDown={(e) => e.preventDefault()}
+              data-testid="toggle-mobile-pc-keyboard-btn"
+              className="shadow-[var(--shadow-md)] min-h-[38px] sm:min-h-0"
+              aria-pressed={mobilePcKeyboardOpen}
+              aria-label="Toggle keyboard virtual PC"
+            >
+              <Keyboard className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Keyboard</span>
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            size="md"
+            onClick={enterFocusMode}
+            onMouseDown={(e) => e.preventDefault()}
+            data-testid="focus-mode-btn"
+            className="shadow-[var(--shadow-md)] min-h-[38px] sm:min-h-0"
+          >
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Focus</span>
+          </Button>
+        </div>
       </div>
 
-      <div className="flex flex-col items-center gap-1.5">
+      <div className="flex flex-col items-center gap-1.5 max-w-full">
         {!isSpectating && hoveredTarget && (
-          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] text-[11px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-sm)]">
+          <div className="px-3 py-1 rounded-[2px] bg-white/95 border border-[#0046A8] text-[11px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-sm)] max-w-full truncate">
             {hoveredTarget.actionHint}
           </div>
         )}
         <div
+          ref={bottomBarRef}
           onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto rounded-[3px] bg-white/96 border border-[#8EB6E8] px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-1.5 text-[11.5px] text-[#334E73] shadow-[var(--shadow-md)] max-w-full"
+          className="pointer-events-auto rounded-[3px] bg-white/96 border border-[#8EB6E8] px-2 sm:px-2.5 py-1.5 flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible items-center justify-start sm:justify-center gap-1.5 text-[11.5px] text-[#334E73] shadow-[var(--shadow-md)] max-w-full"
         >
           {isSpectating
             ? renderSpectateControls('sm', false)

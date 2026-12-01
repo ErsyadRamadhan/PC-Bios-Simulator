@@ -64,8 +64,30 @@ const PROJECTOR_POS_Z = -ROOM_DEPTH / 2 + 0.048;
 const ROAMING_FOV = 58;
 const OPERATOR_FOV = 48;
 const WHITEBOARD_FOV = 46;
+const LECTURER_FOV = 56;
 const FOCUS_ZOOM_FOV = 34;
 const FOCUS_BAR_HEIGHT_PX = 36;
+
+export function computeResponsiveFov(
+  baseFov: number,
+  aspect: number,
+  minHorizontalFovDeg: number,
+  maxVerticalFovDeg = 82
+): number {
+  if (!Number.isFinite(aspect) || aspect <= 0 || aspect >= 1.25) {
+    return baseFov;
+  }
+  const safeAspect = Math.max(0.35, aspect);
+  const neededVertRad =
+    2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(minHorizontalFovDeg) / 2) / safeAspect);
+  const neededVertDeg = THREE.MathUtils.radToDeg(neededVertRad);
+  return THREE.MathUtils.clamp(Math.max(baseFov, neededVertDeg), baseFov, maxVerticalFovDeg);
+}
+
+function isCoarsePointerDevice(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(pointer: coarse)').matches;
+}
 
 const PART_PRIORITY: Record<InteractablePart, number> = {
   DESK_USB: 0,
@@ -348,6 +370,7 @@ export class LabSceneEngine {
   private acRemotePressUntilMs = 0;
   private isDraggingUsb = false;
   private isDrawingWhiteboard = false;
+  private whiteboardPointerId: number | null = null;
   private whiteboardDrawTool: 'MARKER' | 'ERASER' = 'MARKER';
   private whiteboardDrawColor = '#111827';
   private whiteboardDrawSizePx = 7;
@@ -372,11 +395,18 @@ export class LabSceneEngine {
   };
 
   private keys = new Set<string>();
+  private virtualStrafe = 0;
+  private virtualForward = 0;
+  private virtualSprint = false;
+  private focusBottomReservePx = FOCUS_BAR_HEIGHT_PX;
   private raycaster = new THREE.Raycaster();
   private screenCenter = new THREE.Vector2(0, 0);
   private pointerNdc = new THREE.Vector2();
   private lastTeleportSeq = 0;
   private dragLookActive = false;
+  private dragLookPointerId: number | null = null;
+  private dragLookPointerType = '';
+  private dragLookMovedDist = 0;
   private dragLookLastX = 0;
   private dragLookLastY = 0;
   private hoveredBetuahSeatPose: BetuahSeatPose | null = null;
@@ -438,6 +468,7 @@ export class LabSceneEngine {
     this.container = container;
     this.container.style.overflow = 'clip';
     this.container.style.isolation = 'isolate';
+    this.container.style.touchAction = 'none';
 
     this.screenMountEl = document.createElement('div');
     this.screenMountEl.style.width = '1280px';
@@ -459,13 +490,14 @@ export class LabSceneEngine {
 
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
-    this.camera = new THREE.PerspectiveCamera(ROAMING_FOV, w / h, 0.04, 40);
+    const initFov = computeResponsiveFov(ROAMING_FOV, w / h, 64);
+    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 40);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
 
     this.projectorCssCamera = new THREE.PerspectiveCamera(
-      ROAMING_FOV,
+      initFov,
       w / h,
       0.04 * PROJECTOR_CSS_PPM,
       40 * PROJECTOR_CSS_PPM
@@ -516,9 +548,14 @@ export class LabSceneEngine {
       });
       const initQuality = useLabStore.getState().graphicsQuality;
       const dpr = window.devicePixelRatio || 1;
+      const maxMobilePr = isCoarsePointerDevice() ? 1.5 : 2;
       renderer.setClearColor(0xdbe2ea, 1);
       renderer.setPixelRatio(
-        initQuality === 'LOW' ? 1 : initQuality === 'MEDIUM' ? Math.min(dpr, 1.5) : Math.min(dpr, 2)
+        initQuality === 'LOW'
+          ? 1
+          : initQuality === 'MEDIUM'
+            ? Math.min(dpr, 1.5)
+            : Math.min(dpr, maxMobilePr)
       );
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = true;
@@ -530,6 +567,7 @@ export class LabSceneEngine {
       renderer.domElement.style.inset = '0';
       renderer.domElement.style.zIndex = '2';
       renderer.domElement.style.transform = 'translateZ(0)';
+      renderer.domElement.style.touchAction = 'none';
       this.container.appendChild(renderer.domElement);
       this.webglRenderer = renderer;
 
@@ -646,7 +684,60 @@ export class LabSceneEngine {
     }
   }
 
+  public setVirtualMove(strafe: number, forward: number, sprint = false): void {
+    this.virtualStrafe = Number.isFinite(strafe) ? THREE.MathUtils.clamp(strafe, -1, 1) : 0;
+    this.virtualForward = Number.isFinite(forward) ? THREE.MathUtils.clamp(forward, -1, 1) : 0;
+    this.virtualSprint = Boolean(sprint);
+  }
+
+  private clearVirtualMove(): void {
+    this.virtualStrafe = 0;
+    this.virtualForward = 0;
+    this.virtualSprint = false;
+  }
+
+  public triggerCenterInteract(): boolean {
+    const lab = useLabStore.getState();
+    if (
+      lab.interactionMode !== 'ROAMING' ||
+      lab.locatorOpen ||
+      lab.hardwareModalOpen ||
+      lab.projectorModalOpen ||
+      lab.acModalOpen ||
+      lab.betuahDjModalOpen ||
+      lab.lecturerModal !== null ||
+      !lab.hoveredTarget
+    ) {
+      return false;
+    }
+    this.triggerHardwarePartAction(lab.hoveredTarget.pcId, lab.hoveredTarget.part);
+    return true;
+  }
+
+  public setFocusBottomReservePx(px: number): void {
+    const next = Math.max(FOCUS_BAR_HEIGHT_PX, Math.round(Number.isFinite(px) ? px : FOCUS_BAR_HEIGHT_PX));
+    if (next === this.focusBottomReservePx) return;
+    this.focusBottomReservePx = next;
+    if (this.isFlatFocusActive) {
+      this.layoutFlatFocusDom();
+    }
+  }
+
+  private getResponsiveRoamingFov(): number {
+    return computeResponsiveFov(ROAMING_FOV, this.camera.aspect, 64);
+  }
+
+  private onWindowBlur = () => {
+    this.keys.clear();
+    this.clearVirtualMove();
+    this.dragLookActive = false;
+    this.dragLookPointerId = null;
+    this.whiteboardPointerId = null;
+    this.finishWhiteboardStroke();
+  };
+
   public requestPointerLock(): void {
+    if (isCoarsePointerDevice()) return;
     const el = this.webglRenderer?.domElement ?? this.container;
     if (document.pointerLockElement === el) return;
     try {
@@ -671,6 +762,8 @@ export class LabSceneEngine {
 
   private bindEvents(): void {
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('orientationchange', this.onResize);
+    window.addEventListener('blur', this.onWindowBlur);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('mousemove', this.onMouseMove);
@@ -681,6 +774,7 @@ export class LabSceneEngine {
     this.container.addEventListener('pointermove', this.onContainerPointerMove);
     this.container.addEventListener('contextmenu', this.onContainerContextMenu);
     window.addEventListener('pointerup', this.onContainerPointerUp);
+    window.addEventListener('pointercancel', this.onContainerPointerUp);
     this.container.addEventListener('scroll', this.resetScrollLock, true);
 
     this.unsubLabStore = useLabStore.subscribe((labState) => {
@@ -702,15 +796,22 @@ export class LabSceneEngine {
       this.roomHandle?.applyQuality(labState.graphicsQuality);
       if (this.webglRenderer) {
         const dpr = window.devicePixelRatio || 1;
+        const maxMobilePr = isCoarsePointerDevice() ? 1.5 : 2;
         const targetPr =
           labState.graphicsQuality === 'LOW'
             ? 1
             : labState.graphicsQuality === 'MEDIUM'
               ? Math.min(dpr, 1.5)
-              : Math.min(dpr, 2);
+              : Math.min(dpr, maxMobilePr);
         if (Math.abs(this.webglRenderer.getPixelRatio() - targetPr) > 0.01) {
           this.webglRenderer.setPixelRatio(targetPr);
         }
+      }
+      if (labState.interactionMode === 'PAUSED' && prevMode !== 'PAUSED') {
+        this.keys.clear();
+        this.clearVirtualMove();
+        this.dragLookActive = false;
+        this.dragLookPointerId = null;
       }
       if (labState.ceilingLightsOn !== prevCeilingLightsOn) {
         this.applyCeilingLights(labState.ceilingLightsOn);
@@ -805,13 +906,13 @@ export class LabSceneEngine {
   } {
     const vpW = this.container.clientWidth || window.innerWidth || 1280;
     const vpH = this.container.clientHeight || window.innerHeight || 720;
-    const availH = Math.max(1, vpH - FOCUS_BAR_HEIGHT_PX);
+    const availH = Math.max(120, vpH - this.focusBottomReservePx);
     // Preserve 16:9 (1280x720) monitor proportions with uniform scale without stretching
     const scale = Math.min(vpW / 1280, availH / 720);
     const fitW = 1280 * scale;
     const fitH = 720 * scale;
     const left = (vpW - fitW) / 2;
-    const top = (availH - fitH) / 2;
+    const top = Math.max(0, (availH - fitH) / 2);
     return { vpW, vpH, scale, fitW, fitH, left, top };
   }
 
@@ -828,7 +929,7 @@ export class LabSceneEngine {
       new THREE.Vector3(0, 1, 0)
     );
     const quat = new THREE.Quaternion().setFromRotationMatrix(lookMatrix);
-    return { pos, quat, fov: OPERATOR_FOV };
+    return { pos, quat, fov: computeResponsiveFov(OPERATOR_FOV, this.camera.aspect, 56) };
   }
 
   private computeFocusZoomPose(pcId: WorkstationId): {
@@ -856,10 +957,10 @@ export class LabSceneEngine {
     // Exact camera distance where the 0.512m x 0.288m (16:9) 3D monitor projects to (left, top, fitW, fitH) with 0px delta
     const dZoom = (vpH * MONITOR_SCREEN_HEIGHT) / (2 * halfTan * Math.max(1, fitH));
 
-    // Shift camera slightly down along -screenUp so the 3D monitor lands centered above the 36px Focus bar
+    // Shift camera slightly down along -screenUp so the 3D monitor lands centered above the bottom Focus dock
     const visibleHeightAtZoom = 2 * dZoom * halfTan;
     const verticalOffsetMeters =
-      ((FOCUS_BAR_HEIGHT_PX * 0.5) / Math.max(1, vpH)) * visibleHeightAtZoom;
+      ((this.focusBottomReservePx * 0.5) / Math.max(1, vpH)) * visibleHeightAtZoom;
 
     const pos = screenPos
       .clone()
@@ -870,7 +971,22 @@ export class LabSceneEngine {
   }
 
   private layoutFlatFocusDom(): void {
-    const { scale, left, top } = this.computeFocusMonitorRect();
+    const { vpW, vpH, scale, left, top } = this.computeFocusMonitorRect();
+    if (this.cssRenderer) {
+      this.cssRenderer.setSize(vpW, vpH);
+      const viewEl = this.cssRenderer.domElement.firstElementChild as HTMLElement | null;
+      const camEl = viewEl?.firstElementChild as HTMLElement | null;
+      if (viewEl) {
+        viewEl.style.transform = 'none';
+        viewEl.style.width = '100%';
+        viewEl.style.height = '100%';
+      }
+      if (camEl) {
+        camEl.style.transform = 'none';
+        camEl.style.width = '100%';
+        camEl.style.height = '100%';
+      }
+    }
     this.screenMountEl.style.position = 'fixed';
     this.screenMountEl.style.top = '0px';
     this.screenMountEl.style.left = '0px';
@@ -1263,9 +1379,11 @@ export class LabSceneEngine {
 
   private beginTransitionToWhiteboard(): void {
     this.keys.clear();
+    this.clearVirtualMove();
     this.focusTransition = null;
     this.isFlatFocusActive = false;
     this.isDrawingWhiteboard = false;
+    this.whiteboardPointerId = null;
     this.lastWhiteboardUv = null;
     this.whiteboardRectCache = null;
     this.activeStrokePoints = [];
@@ -1282,6 +1400,7 @@ export class LabSceneEngine {
     this.savedRoomPose.yaw = this.yaw;
     this.savedRoomPose.pitch = this.pitch;
 
+    const wbFov = computeResponsiveFov(WHITEBOARD_FOV, this.camera.aspect, 64);
     const toPos = new THREE.Vector3(0, 1.78, -ROOM_DEPTH / 2 + 2.65);
     const lookMatrix = new THREE.Matrix4().lookAt(
       toPos,
@@ -1293,7 +1412,7 @@ export class LabSceneEngine {
     if (!this.webglRenderer) {
       this.camera.position.copy(toPos);
       this.camera.quaternion.copy(toQuat);
-      this.camera.fov = WHITEBOARD_FOV;
+      this.camera.fov = wbFov;
       this.camera.updateProjectionMatrix();
       useLabStore.getState().finishTransitionToWhiteboard();
       return;
@@ -1309,13 +1428,15 @@ export class LabSceneEngine {
       fromFov: this.camera.fov,
       toPos,
       toQuat,
-      toFov: WHITEBOARD_FOV,
+      toFov: wbFov,
     };
   }
 
   private beginTransitionFromWhiteboard(): void {
     this.keys.clear();
+    this.clearVirtualMove();
     this.finishWhiteboardStroke();
+    this.whiteboardPointerId = null;
     this.whiteboardRectCache = null;
     this.container.style.cursor = '';
 
@@ -1333,10 +1454,11 @@ export class LabSceneEngine {
       seated_pc_id: null,
     });
 
+    const roamingFov = this.getResponsiveRoamingFov();
     if (!this.webglRenderer) {
       this.camera.position.copy(this.savedRoomPose.pos);
       this.camera.quaternion.copy(toQuat);
-      this.camera.fov = ROAMING_FOV;
+      this.camera.fov = roamingFov;
       this.camera.updateProjectionMatrix();
       useLabStore.getState().finishTransitionToRoaming();
       return;
@@ -1352,15 +1474,17 @@ export class LabSceneEngine {
       fromFov: this.camera.fov,
       toPos: this.savedRoomPose.pos.clone(),
       toQuat,
-      toFov: ROAMING_FOV,
+      toFov: roamingFov,
     };
   }
 
   private beginTransitionToLecturerSeat(): void {
     this.keys.clear();
+    this.clearVirtualMove();
     this.focusTransition = null;
     this.isFlatFocusActive = false;
     this.dragLookActive = false;
+    this.dragLookPointerId = null;
     if (this.webglRenderer) {
       this.webglRenderer.domElement.style.visibility = 'visible';
       this.webglRenderer.domElement.style.opacity = '1';
@@ -1396,10 +1520,11 @@ export class LabSceneEngine {
       seated_pc_id: null,
     });
 
+    const lecturerFov = computeResponsiveFov(LECTURER_FOV, this.camera.aspect, 60);
     if (!this.webglRenderer) {
       this.camera.position.copy(toPos);
       this.camera.quaternion.copy(toQuat);
-      this.camera.fov = 56;
+      this.camera.fov = lecturerFov;
       this.camera.updateProjectionMatrix();
       useLabStore.getState().finishTransitionToLecturerSeat();
       return;
@@ -1415,12 +1540,13 @@ export class LabSceneEngine {
       fromFov: this.camera.fov,
       toPos,
       toQuat,
-      toFov: 56,
+      toFov: lecturerFov,
     };
   }
 
   private beginTransitionFromLecturerSeat(): void {
     this.keys.clear();
+    this.clearVirtualMove();
     this.container.style.cursor = '';
 
     const toEuler = new THREE.Euler(this.savedRoomPose.pitch, this.savedRoomPose.yaw, 0, 'YXZ');
@@ -1437,10 +1563,11 @@ export class LabSceneEngine {
       seated_pc_id: null,
     });
 
+    const roamingFov = this.getResponsiveRoamingFov();
     if (!this.webglRenderer) {
       this.camera.position.copy(this.savedRoomPose.pos);
       this.camera.quaternion.copy(toQuat);
-      this.camera.fov = ROAMING_FOV;
+      this.camera.fov = roamingFov;
       this.camera.updateProjectionMatrix();
       useLabStore.getState().finishTransitionToRoaming();
       return;
@@ -1456,15 +1583,17 @@ export class LabSceneEngine {
       fromFov: this.camera.fov,
       toPos: this.savedRoomPose.pos.clone(),
       toQuat,
-      toFov: ROAMING_FOV,
+      toFov: roamingFov,
     };
   }
 
   private beginTransitionToBetuahSeat(pose: BetuahSeatPose): void {
     this.keys.clear();
+    this.clearVirtualMove();
     this.focusTransition = null;
     this.isFlatFocusActive = false;
     this.dragLookActive = false;
+    this.dragLookPointerId = null;
     this.hoveredBetuahSeatPose = null;
 
     // Preserve valid standing floor pose so standing back up never clips into table colliders
@@ -1489,10 +1618,11 @@ export class LabSceneEngine {
       seated_pc_id: null,
     });
 
+    const roamingFov = this.getResponsiveRoamingFov();
     if (!this.webglRenderer) {
       this.camera.position.copy(toPos);
       this.camera.quaternion.copy(toQuat);
-      this.camera.fov = ROAMING_FOV;
+      this.camera.fov = roamingFov;
       this.camera.updateProjectionMatrix();
       useLabStore.getState().finishTransitionToBetuahSeat();
       return;
@@ -1508,13 +1638,15 @@ export class LabSceneEngine {
       fromFov: this.camera.fov,
       toPos,
       toQuat,
-      toFov: ROAMING_FOV,
+      toFov: roamingFov,
     };
   }
 
   private beginTransitionFromBetuahSeat(): void {
     this.keys.clear();
+    this.clearVirtualMove();
     this.dragLookActive = false;
+    this.dragLookPointerId = null;
     this.container.style.cursor = '';
 
     const toPos = this.savedRoomPose.pos.clone();
@@ -1529,10 +1661,11 @@ export class LabSceneEngine {
       seated_pc_id: null,
     });
 
+    const roamingFov = this.getResponsiveRoamingFov();
     if (!this.webglRenderer) {
       this.camera.position.copy(toPos);
       this.camera.quaternion.copy(toQuat);
-      this.camera.fov = ROAMING_FOV;
+      this.camera.fov = roamingFov;
       this.camera.updateProjectionMatrix();
       useLabStore.getState().finishTransitionToRoaming();
       return;
@@ -1548,14 +1681,17 @@ export class LabSceneEngine {
       fromFov: this.camera.fov,
       toPos,
       toQuat,
-      toFov: ROAMING_FOV,
+      toFov: roamingFov,
     };
   }
 
   private beginTransitionToWorkstation(pcId: WorkstationId): void {
     this.keys.clear();
+    this.clearVirtualMove();
     this.focusTransition = null;
     this.isFlatFocusActive = false;
+    this.dragLookActive = false;
+    this.dragLookPointerId = null;
     if (this.webglRenderer) {
       this.webglRenderer.domElement.style.visibility = 'visible';
       this.webglRenderer.domElement.style.opacity = '1';
@@ -1597,6 +1733,7 @@ export class LabSceneEngine {
 
   private beginTransitionToRoaming(pcId: WorkstationId): void {
     this.keys.clear();
+    this.clearVirtualMove();
     this.focusTransition = null;
     this.isFlatFocusActive = false;
     if (this.webglRenderer) {
@@ -1629,10 +1766,11 @@ export class LabSceneEngine {
       seated_pc_id: null,
     });
 
+    const roamingFov = this.getResponsiveRoamingFov();
     if (!this.webglRenderer) {
       this.camera.position.copy(this.savedRoomPose.pos);
       this.camera.quaternion.copy(toQuat);
-      this.camera.fov = ROAMING_FOV;
+      this.camera.fov = roamingFov;
       this.camera.updateProjectionMatrix();
       useLabStore.getState().finishTransitionToRoaming();
       return;
@@ -1648,7 +1786,7 @@ export class LabSceneEngine {
       fromFov: this.camera.fov,
       toPos: this.savedRoomPose.pos.clone(),
       toQuat,
-      toFov: ROAMING_FOV,
+      toFov: roamingFov,
     };
   }
 
@@ -1756,10 +1894,24 @@ export class LabSceneEngine {
   private onResize = () => {
     const w = this.container.clientWidth || 1280;
     const h = this.container.clientHeight || 720;
+    const aspect = w / h;
     this.whiteboardRectCache = null;
-    this.camera.aspect = w / h;
+    this.camera.aspect = aspect;
+    const lab = useLabStore.getState();
+    if (!this.transition && !this.focusTransition && !this.isFlatFocusActive) {
+      if (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT' || lab.interactionMode === 'START' || lab.interactionMode === 'PAUSED') {
+        this.camera.fov = computeResponsiveFov(ROAMING_FOV, aspect, 64);
+      } else if (lab.interactionMode === 'WORKSTATION') {
+        this.camera.fov = computeResponsiveFov(OPERATOR_FOV, aspect, 56);
+      } else if (lab.interactionMode === 'WHITEBOARD') {
+        this.camera.fov = computeResponsiveFov(WHITEBOARD_FOV, aspect, 64);
+      } else if (lab.interactionMode === 'LECTURER_SEAT') {
+        this.camera.fov = computeResponsiveFov(LECTURER_FOV, aspect, 60);
+      }
+    }
     this.camera.updateProjectionMatrix();
-    this.projectorCssCamera.aspect = w / h;
+    this.projectorCssCamera.aspect = aspect;
+    this.projectorCssCamera.fov = this.camera.fov;
     this.projectorCssCamera.updateProjectionMatrix();
     this.webglRenderer?.setSize(w, h);
     this.projectorCssRenderer?.setSize(w, h);
@@ -1775,6 +1927,7 @@ export class LabSceneEngine {
     const locked = Boolean(document.pointerLockElement);
     if (locked) {
       this.dragLookActive = false;
+      this.dragLookPointerId = null;
     }
     useLabStore.getState().setPointerLocked(locked);
   };
@@ -1819,14 +1972,17 @@ export class LabSceneEngine {
   private onContainerPointerDown = (e: PointerEvent) => {
     const lab = useLabStore.getState();
 
-    // Whiteboard Mode: click/drag on 3D whiteboard with marker (left) or quick eraser (right)
+    // Whiteboard Mode: click/drag on 3D whiteboard with marker (left/touch) or quick eraser (right)
     if (
       lab.interactionMode === 'WHITEBOARD' &&
       this.roomHandle &&
       this.webglRenderer &&
       e.target === this.webglRenderer.domElement &&
-      (e.button === 0 || e.button === 2)
+      (e.pointerType === 'touch' || e.button === 0 || e.button === 2)
     ) {
+      if (this.whiteboardPointerId !== null && this.whiteboardPointerId !== e.pointerId) {
+        return;
+      }
       const rect = this.container.getBoundingClientRect();
       this.whiteboardRectCache = rect;
       this.pointerNdc.set(
@@ -1843,6 +1999,7 @@ export class LabSceneEngine {
         const tool = e.button === 2 ? 'ERASER' : lab.whiteboardTool;
         const sizePx = WHITEBOARD_BRUSH_PX[lab.whiteboardBrushSize];
         this.isDrawingWhiteboard = true;
+        this.whiteboardPointerId = e.pointerId;
         this.whiteboardDrawTool = tool;
         this.whiteboardDrawColor = lab.whiteboardColor;
         this.whiteboardDrawSizePx = sizePx;
@@ -1864,7 +2021,7 @@ export class LabSceneEngine {
       return;
     }
 
-    // Roaming or Betuah Seat mode: lock pointer if unlocked (and start drag-look fallback), or left-click hovered 3D interactables
+    // Roaming or Betuah Seat mode: lock pointer on mouse, or multi-touch drag-look + tap-to-interact on touch
     if (
       (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
       !lab.locatorOpen &&
@@ -1875,12 +2032,18 @@ export class LabSceneEngine {
       lab.lecturerModal === null
     ) {
       if (!lab.pointerLocked && e.target === this.webglRenderer?.domElement) {
-        if (e.button === 0 || e.button === 2) {
+        if (
+          this.dragLookPointerId === null &&
+          (e.pointerType === 'touch' || e.pointerType === 'pen' || e.button === 0 || e.button === 2)
+        ) {
           this.dragLookActive = true;
+          this.dragLookPointerId = e.pointerId;
+          this.dragLookPointerType = e.pointerType || 'mouse';
+          this.dragLookMovedDist = 0;
           this.dragLookLastX = e.clientX;
           this.dragLookLastY = e.clientY;
         }
-        if (e.button === 0) {
+        if (e.pointerType === 'mouse' && e.button === 0) {
           this.requestPointerLock();
         }
         return;
@@ -1957,6 +2120,13 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
 
     if (lab.interactionMode === 'WHITEBOARD' && this.roomHandle && this.webglRenderer) {
+      if (
+        this.isDrawingWhiteboard &&
+        this.whiteboardPointerId !== null &&
+        e.pointerId !== this.whiteboardPointerId
+      ) {
+        return;
+      }
       const rect = this.whiteboardRectCache ?? this.container.getBoundingClientRect();
       this.whiteboardRectCache = rect;
       this.pointerNdc.set(
@@ -2007,6 +2177,7 @@ export class LabSceneEngine {
 
     if (
       this.dragLookActive &&
+      (this.dragLookPointerId === null || e.pointerId === this.dragLookPointerId) &&
       (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
       !lab.pointerLocked &&
       !lab.locatorOpen &&
@@ -2020,7 +2191,9 @@ export class LabSceneEngine {
       const dy = e.clientY - this.dragLookLastY;
       this.dragLookLastX = e.clientX;
       this.dragLookLastY = e.clientY;
-      const sens = 0.0032 * lab.mouseSensitivity;
+      this.dragLookMovedDist += Math.hypot(dx, dy);
+      const baseSens = this.dragLookPointerType === 'touch' ? 0.0046 : 0.0032;
+      const sens = baseSens * lab.mouseSensitivity;
       this.yaw -= dx * sens;
       this.pitch = Math.max(-1.25, Math.min(1.15, this.pitch - dy * sens));
       return;
@@ -2109,9 +2282,133 @@ export class LabSceneEngine {
     }
   };
 
+  private tryTouchTapInteract(clientX: number, clientY: number): boolean {
+    const lab = useLabStore.getState();
+    if (
+      lab.interactionMode !== 'ROAMING' ||
+      lab.locatorOpen ||
+      lab.hardwareModalOpen ||
+      lab.projectorModalOpen ||
+      lab.acModalOpen ||
+      lab.betuahDjModalOpen ||
+      lab.lecturerModal !== null ||
+      !this.webglRenderer
+    ) {
+      return false;
+    }
+
+    const rect = this.container.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    this.pointerNdc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+    if (lab.activeLocation === 'BETUAH') {
+      if (this.betuahHandle) {
+        this.raycaster.far = 5.5;
+        const betuahHits = this.raycaster.intersectObjects(this.betuahHandle.interactables, false);
+        const validHits = betuahHits.filter((h) => {
+          const p = h.object.userData?.part as InteractablePart | undefined;
+          if (!p || h.object.userData?.active === false) return false;
+          if (p === 'BETUAH_CHAIR' && h.distance > 3.2) return false;
+          return true;
+        });
+        if (validHits.length > 0) {
+          const firstHit = validHits[0];
+          const part = firstHit.object.userData.part as InteractablePart;
+          this.hoveredBetuahSeatPose =
+            part === 'BETUAH_CHAIR'
+              ? ((firstHit.object.userData.seatPose as BetuahSeatPose | undefined) ?? null)
+              : null;
+          this.hoveredBetuahFan =
+            part === 'BETUAH_FAN' && typeof firstHit.object.userData.fanId === 'string'
+              ? {
+                  id: firstHit.object.userData.fanId as BetuahFanId,
+                  label:
+                    typeof firstHit.object.userData.fanLabel === 'string'
+                      ? firstHit.object.userData.fanLabel
+                      : 'Kipas Angin',
+                }
+              : null;
+          this.triggerHardwarePartAction(null, part);
+          return true;
+        }
+      }
+      if (lab.hoveredTarget) {
+        this.triggerHardwarePartAction(lab.hoveredTarget.pcId, lab.hoveredTarget.part);
+        return true;
+      }
+      return false;
+    }
+
+    if (this.workstations) {
+      this.raycaster.far = 3.2;
+      const wsHits = this.raycaster.intersectObjects(this.workstations.interactableMeshes, false);
+      const picked = pickActiveHit(wsHits);
+      if (picked) {
+        this.triggerHardwarePartAction(picked.data.pcId, picked.data.part);
+        return true;
+      }
+    }
+
+    if (this.roomHandle) {
+      this.raycaster.far = 5.5;
+      const projHits = this.raycaster.intersectObjects(this.roomHandle.projectorInteractables, false);
+      this.raycaster.far = 4.4;
+      const lightHits = this.raycaster.intersectObjects(this.roomHandle.lightSwitchInteractables, false);
+      const roomHits = this.raycaster
+        .intersectObjects(this.roomHandle.roomInteractables, false)
+        .filter((h) => h.object.userData?.part && h.object.userData?.active !== false);
+      const candidates: Array<{ dist: number; part: InteractablePart }> = [];
+      if (lightHits[0]) candidates.push({ dist: lightHits[0].distance, part: 'LIGHT_SWITCH' });
+      if (projHits[0]) candidates.push({ dist: projHits[0].distance, part: 'PROJECTOR' });
+      if (roomHits[0]) {
+        candidates.push({
+          dist: roomHits[0].distance,
+          part: roomHits[0].object.userData.part as InteractablePart,
+        });
+      }
+      candidates.sort((a, b) => a.dist - b.dist);
+      if (candidates[0]) {
+        this.triggerHardwarePartAction(null, candidates[0].part);
+        return true;
+      }
+      const wbHits = this.raycaster.intersectObject(this.roomHandle.whiteboardMesh, false);
+      if (wbHits.length > 0) {
+        this.triggerHardwarePartAction(null, 'WHITEBOARD');
+        return true;
+      }
+    }
+
+    if (lab.hoveredTarget) {
+      this.triggerHardwarePartAction(lab.hoveredTarget.pcId, lab.hoveredTarget.part);
+      return true;
+    }
+    return false;
+  }
+
   private onContainerPointerUp = (e: PointerEvent) => {
-    this.dragLookActive = false;
-    this.finishWhiteboardStroke();
+    if (this.dragLookActive && (this.dragLookPointerId === null || e.pointerId === this.dragLookPointerId)) {
+      const wasTouchTap =
+        e.type === 'pointerup' &&
+        this.dragLookPointerType === 'touch' &&
+        this.dragLookMovedDist < 12;
+      this.dragLookActive = false;
+      this.dragLookPointerId = null;
+      this.dragLookPointerType = '';
+      this.dragLookMovedDist = 0;
+      if (wasTouchTap) {
+        this.tryTouchTapInteract(e.clientX, e.clientY);
+      }
+    }
+
+    if (this.isDrawingWhiteboard && (this.whiteboardPointerId === null || e.pointerId === this.whiteboardPointerId)) {
+      this.whiteboardPointerId = null;
+      this.finishWhiteboardStroke();
+    }
+
     if (!this.isDraggingUsb) return;
     this.isDraggingUsb = false;
     this.container.style.cursor = '';
@@ -2726,6 +3023,7 @@ export class LabSceneEngine {
     const targetPose = location === 'BETUAH' ? BETUAH_SPAWN_POSE : LAB_RETURN_POSE;
     this.portalTeleportCooldownUntilMs = performance.now() + 1400;
     this.keys.clear();
+    this.clearVirtualMove();
     this.focusTransition = null;
     this.isFlatFocusActive = false;
     this.playerPos.set(targetPose.x, targetPose.y, targetPose.z);
@@ -2770,18 +3068,20 @@ export class LabSceneEngine {
 
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
 
-    let forward = 0;
-    let strafe = 0;
+    let forward = this.virtualForward;
+    let strafe = this.virtualStrafe;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) forward -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) strafe += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
 
-    if (forward !== 0 || strafe !== 0) {
-      const len = Math.hypot(forward, strafe);
-      const nf = forward / len;
-      const ns = strafe / len;
-      const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 1.65 : 1.0;
+    const inputLen = Math.hypot(forward, strafe);
+    if (inputLen > 0.04) {
+      const clampedScale = inputLen > 1 ? 1 / inputLen : 1;
+      const nf = forward * clampedScale;
+      const ns = strafe * clampedScale;
+      const sprint =
+        this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint ? 1.65 : 1.0;
       const speed = 3.1 * moveSpeed * sprint;
 
       const sinY = Math.sin(this.yaw);
@@ -3113,7 +3413,8 @@ export class LabSceneEngine {
           (this.keys.has('KeyW') ||
             this.keys.has('KeyA') ||
             this.keys.has('KeyS') ||
-            this.keys.has('KeyD'));
+            this.keys.has('KeyD') ||
+            Math.hypot(this.virtualForward, this.virtualStrafe) > 0.08);
         const bob = Math.sin(nowMs * (isWalking ? 0.0085 : 0.0038)) * (isWalking ? 0.0075 : 0.0035);
         const swayX = isWalking ? Math.cos(nowMs * 0.00425) * 0.005 : 0;
         this.heldAcRemoteHandle.group.position.set(
@@ -3192,9 +3493,11 @@ export class LabSceneEngine {
             this.keys.has('ArrowUp') ||
             this.keys.has('ArrowDown') ||
             this.keys.has('ArrowLeft') ||
-            this.keys.has('ArrowRight'));
+            this.keys.has('ArrowRight') ||
+            Math.hypot(this.virtualForward, this.virtualStrafe) > 0.08);
         const isSprinting =
-          isMoving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+          isMoving &&
+          (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint);
         const animation_state =
           lab.interactionMode === 'WORKSTATION'
             ? lab.isSpectating
@@ -3356,6 +3659,8 @@ export class LabSceneEngine {
       window.cancelAnimationFrame(this.rafId);
     }
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('orientationchange', this.onResize);
+    window.removeEventListener('blur', this.onWindowBlur);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('mousemove', this.onMouseMove);
@@ -3366,6 +3671,7 @@ export class LabSceneEngine {
     this.container.removeEventListener('pointermove', this.onContainerPointerMove);
     this.container.removeEventListener('contextmenu', this.onContainerContextMenu);
     window.removeEventListener('pointerup', this.onContainerPointerUp);
+    window.removeEventListener('pointercancel', this.onContainerPointerUp);
     this.container.removeEventListener('scroll', this.resetScrollLock, true);
     this.unsubLabStore?.();
     this.unsubMultiplayerStore?.();

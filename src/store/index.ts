@@ -24,6 +24,7 @@ export type {
   LabAnnouncement,
   SharedPartitionChallengeState,
   GraphicsQuality,
+  TouchControlsMode,
   HoveredTarget,
   LabSettings,
   WhiteboardBrushSize,

@@ -102,6 +102,7 @@ export type InteractablePart =
   | 'BETUAH_FAN'
   | 'BETUAH_CHAIR';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
+export type TouchControlsMode = 'AUTO' | 'ON' | 'OFF';
 
 export interface HoveredTarget {
   pcId: WorkstationId | null;
@@ -115,6 +116,7 @@ export interface LabSettings {
   graphicsQuality: GraphicsQuality;
   audioVolume: number;
   audioMuted: boolean;
+  touchControlsMode: TouchControlsMode;
 }
 
 export interface LabStoreState extends LabSettings {
@@ -177,6 +179,7 @@ export interface LabStoreState extends LabSettings {
   betuahTvMuted: boolean;
   betuahFansOn: Record<BetuahFanId, boolean>;
   betuahSeatPose: BetuahSeatPose | null;
+  mobilePcKeyboardOpen: boolean;
 }
 
 export interface LabStoreActions {
@@ -289,6 +292,7 @@ export interface LabStoreActions {
   leaveBetuahSeat: () => void;
   pickupUsb: (pcId: WorkstationId) => void;
   clearHeldUsb: () => void;
+  setMobilePcKeyboardOpen: (open: boolean) => void;
   updateSettings: (partial: Partial<LabSettings>) => void;
   resetLabSession: () => void;
 }
@@ -366,12 +370,14 @@ export const useLabStore = create<LabStore>()(
       betuahTvMuted: false,
       betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
       betuahSeatPose: null,
+      mobilePcKeyboardOpen: true,
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
       graphicsQuality: 'MEDIUM',
       audioVolume: 0.45,
       audioMuted: false,
+      touchControlsMode: 'AUTO',
 
       startRoaming: () =>
         set({
@@ -891,6 +897,8 @@ export const useLabStore = create<LabStore>()(
 
       clearHeldUsb: () => set({ heldUsbPcId: null }),
 
+      setMobilePcKeyboardOpen: (open) => set({ mobilePcKeyboardOpen: open }),
+
       updateSettings: (partial) => set((s) => ({ ...s, ...partial })),
 
       resetLabSession: () =>
@@ -954,6 +962,8 @@ export const useLabStore = create<LabStore>()(
           betuahTvMuted: false,
           betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
           betuahSeatPose: null,
+          mobilePcKeyboardOpen: true,
+          touchControlsMode: 'AUTO',
         }),
     }),
     {
@@ -965,6 +975,7 @@ export const useLabStore = create<LabStore>()(
         graphicsQuality: s.graphicsQuality,
         audioVolume: s.audioVolume,
         audioMuted: s.audioMuted,
+        touchControlsMode: s.touchControlsMode,
       }),
     }
   )

@@ -36,7 +36,9 @@ export function PartitionQuestionPopup() {
   const [questionsByPc, setQuestionsByPc] = useState<
     Record<string, PartitionChallengeQuestion | null>
   >({});
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768
+  );
   const appliedChallengeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -98,14 +100,14 @@ export function PartitionQuestionPopup() {
     return (
       <div
         onMouseDown={(e) => e.preventDefault()}
-        className={`fixed right-2.5 ${topOffsetClass} z-30 app-ui modal-panel-enter`}
+        className={`fixed right-2.5 ${topOffsetClass} z-30 max-w-[calc(100vw-1rem)] app-ui modal-panel-enter`}
         data-testid="partition-question-popup"
       >
         <button
           type="button"
           onClick={() => setCollapsed(false)}
           data-testid="toggle-partition-question-collapse"
-          className={`inline-flex items-center gap-2 rounded-[3px] border px-3 py-1.5 text-[11.5px] font-semibold shadow-[var(--shadow-md)] transition-colors ${
+          className={`inline-flex items-center gap-2 min-h-[36px] rounded-[3px] border px-3 py-1.5 text-[11.5px] font-semibold shadow-[var(--shadow-md)] transition-colors ${
             isCompleted
               ? 'bg-[#047857] border-[#059669] text-white'
               : 'bg-[#0046A8] border-[#0B66E4] text-white hover:bg-[#00388A]'
@@ -133,7 +135,7 @@ export function PartitionQuestionPopup() {
     <div
       onMouseDown={(e) => e.preventDefault()}
       data-testid="partition-question-popup"
-      className={`fixed right-2 ${topOffsetClass} z-30 w-[248px] max-h-[calc(100dvh-100px)] flex flex-col rounded-[4px] bg-white/96 border text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden app-ui ${
+      className={`fixed right-2 ${topOffsetClass} z-30 w-[min(264px,calc(100vw-1rem))] max-h-[calc(100dvh-140px)] flex flex-col rounded-[4px] bg-white/96 border text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden app-ui ${
         isCompleted ? 'border-[#059669]' : 'border-[#8EB6E8]'
       }`}
     >

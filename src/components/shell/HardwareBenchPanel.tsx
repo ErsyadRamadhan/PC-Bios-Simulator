@@ -126,7 +126,10 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto app-scroll p-5 space-y-6 text-[12px]">
+        <div
+          className="flex-1 overflow-y-auto app-scroll p-4 sm:p-5 space-y-6 text-[12px]"
+          style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+        >
           {/* Processor & Memory */}
           <section className="space-y-3">
             <h3 className="text-[12px] font-semibold text-[#0046A8] flex items-center gap-1.5">
@@ -251,7 +254,7 @@ export function HardwareBenchPanel({ open, onClose }: HardwareBenchPanelProps) {
                         <span>Write Protected</span>
                       </div>
 
-                      <div className="flex items-center gap-2 min-w-[200px]">
+                      <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[200px]">
                         <span className="text-[11px] text-[#526C91] shrink-0">Disk Layout</span>
                         <SelectField
                           size="sm"

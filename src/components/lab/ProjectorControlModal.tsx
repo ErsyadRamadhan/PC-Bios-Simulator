@@ -79,7 +79,7 @@ export function ProjectorControlModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1628]/75 flex items-center justify-center p-4 app-ui backdrop-fade-enter"
+      className="fixed inset-0 z-40 bg-[#0A1628]/75 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
       data-testid="projector-control-modal"
       role="dialog"
       aria-modal="true"
@@ -88,8 +88,8 @@ export function ProjectorControlModal() {
         if (e.target === e.currentTarget) setProjectorModalOpen(false);
       }}
     >
-      <div className="w-full max-w-[460px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4]">
+      <div className="w-full max-w-[460px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <Projector className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
             <h2 id="projector-modal-title" className="app-display text-[15px] font-bold text-white truncate">
@@ -105,14 +105,14 @@ export function ProjectorControlModal() {
               size="sm"
               onClick={() => setProjectorModalOpen(false)}
               aria-label="Tutup kontrol proyektor"
-              className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30"
+              className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30 size-9 sm:size-7"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
           {!mainPowerOn && (
             <div
               data-testid="projector-blackout-warning"
@@ -172,11 +172,11 @@ export function ProjectorControlModal() {
               }}
               placeholder="https://www.youtube.com/watch?v=... atau youtu.be/..."
               data-testid="projector-youtube-input"
-              className="w-full rounded-[2px] bg-[#F4F8FF] border border-[#9BBCE8] px-3 py-2 text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:outline-none focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30"
+              className="w-full rounded-[2px] bg-[#F4F8FF] border border-[#9BBCE8] px-3 py-2 text-[16px] sm:text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:outline-none focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30"
             />
             {errorMsg && <div className="text-[11.5px] font-medium text-[#B91C1C]">{errorMsg}</div>}
 
-            <div className="flex items-center gap-2 pt-0.5">
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <Button
                 type="submit"
                 variant="primary"
@@ -247,9 +247,9 @@ export function ProjectorControlModal() {
           </div>
         </div>
 
-        <div className="px-5 py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between text-[11px] text-[#526C91]">
-          <span>Arahkan ke proyektor atau saklar dinding kiri, lalu tekan E</span>
-          <span className="inline-flex items-center gap-1">
+        <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-[#F4F8FF] border-t border-[#D6E4F7] flex items-center justify-between gap-2 text-[11px] text-[#526C91] shrink-0">
+          <span>Arahkan ke proyektor atau saklar dinding kiri untuk membuka kontrol</span>
+          <span className="hidden sm:inline-flex items-center gap-1 shrink-0">
             <Kbd>ESC</Kbd> Tutup
           </span>
         </div>

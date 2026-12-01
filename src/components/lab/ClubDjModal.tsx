@@ -89,7 +89,7 @@ export function ClubDjModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#090A0C]/75 p-4 app-ui"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#090A0C]/75 p-3 sm:p-4 app-ui"
       data-testid="club-dj-modal"
       role="dialog"
       aria-modal="true"
@@ -98,7 +98,7 @@ export function ClubDjModal() {
         if (e.target === e.currentTarget) setOpen(false);
       }}
     >
-      <div className="w-full max-w-[520px] max-h-[90vh] flex flex-col rounded-[4px] bg-[#111214] border border-[#2A2D34] shadow-[0_24px_60px_rgba(0,0,0,0.72)] overflow-hidden text-[#F3F4F6] modal-panel-enter">
+      <div className="w-full max-w-[520px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-[#111214] border border-[#2A2D34] shadow-[0_24px_60px_rgba(0,0,0,0.72)] overflow-hidden text-[#F3F4F6] modal-panel-enter">
         {/* Flat Anodized Hardware Header */}
         <header className="bg-[#16181C] px-4 py-3 flex items-center justify-between gap-3 border-b border-[#262A31] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -119,7 +119,7 @@ export function ClubDjModal() {
             onClick={() => setOpen(false)}
             aria-label="Tutup DJ Deck"
             data-testid="close-dj-modal-btn"
-            className="inline-flex items-center justify-center size-8 rounded-[2px] text-[#9CA3AF] hover:text-[#F9FAFB] hover:bg-[#232730] active:bg-[#1B1E24] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]"
+            className="inline-flex items-center justify-center size-9 sm:size-8 rounded-[2px] text-[#9CA3AF] hover:text-[#F9FAFB] hover:bg-[#232730] active:bg-[#1B1E24] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -170,7 +170,7 @@ export function ClubDjModal() {
                   onClick={() => stepTrack(-1)}
                   aria-label="Lagu sebelumnya"
                   data-testid="dj-prev-btn"
-                  className="inline-flex items-center justify-center size-9 rounded-[2px] bg-[#22252C] hover:bg-[#2C303A] active:bg-[#1B1E24] border border-[#343944] text-[#E5E7EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D]"
+                  className="inline-flex items-center justify-center size-10 sm:size-9 rounded-[2px] bg-[#22252C] hover:bg-[#2C303A] active:bg-[#1B1E24] border border-[#343944] text-[#E5E7EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D]"
                 >
                   <SkipBack className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -180,7 +180,7 @@ export function ClubDjModal() {
                   onClick={togglePlay}
                   aria-pressed={musicPlaying}
                   data-testid="dj-play-pause-btn"
-                  className={`inline-flex items-center justify-center gap-1.5 h-9 min-w-[96px] px-3.5 rounded-[2px] text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D] ${
+                  className={`inline-flex items-center justify-center gap-1.5 h-10 sm:h-9 min-w-[96px] px-3.5 rounded-[2px] text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D] ${
                     musicPlaying
                       ? 'bg-[#242830] hover:bg-[#2E333E] active:bg-[#1C1F26] border border-[#F59E0B] text-[#FBBF24]'
                       : 'bg-[#F59E0B] hover:bg-[#FBBF24] active:bg-[#D97706] border border-[#F59E0B] text-[#111214]'
@@ -204,7 +204,7 @@ export function ClubDjModal() {
                   onClick={() => stepTrack(1)}
                   aria-label="Lagu berikutnya"
                   data-testid="dj-next-btn"
-                  className="inline-flex items-center justify-center size-9 rounded-[2px] bg-[#22252C] hover:bg-[#2C303A] active:bg-[#1B1E24] border border-[#343944] text-[#E5E7EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D]"
+                  className="inline-flex items-center justify-center size-10 sm:size-9 rounded-[2px] bg-[#22252C] hover:bg-[#2C303A] active:bg-[#1B1E24] border border-[#343944] text-[#E5E7EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#17191D]"
                 >
                   <SkipForward className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -341,7 +341,7 @@ export function ClubDjModal() {
         {/* Quiet Hardware Footer */}
         <footer className="bg-[#14161A] px-4 py-2 border-t border-[#262A31] flex items-center justify-between gap-2 text-[11.5px] text-[#9CA3AF] shrink-0">
           <span>Pilih lagu untuk langsung memutar ke seluruh ruangan</span>
-          <span className="inline-flex items-center gap-1.5 shrink-0">
+          <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
             <kbd className="app-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-[2px] bg-[#22252C] border border-[#343944] text-[#E5E7EB]">
               ESC
             </kbd>

@@ -1604,15 +1604,16 @@ export function buildRealisticCashierProps(
   cashierGroup: THREE.Group
 ): void {
   const { trackGeo, trackMat, addBox, propTex, mats } = ctx;
-  const surfY = 0.76;
+  // Exact top surface of BetuahCashierTop (tableHeight 0.76 + 0.008 laminate)
+  const surfY = 0.768;
   const cx = BETUAH_L1_RIGHT_TABLE.x;
   const cz = BETUAH_L1_RIGHT_TABLE.z;
 
-  // 1. Upright Acrylic QRIS payment stand facing West (+X/-X customers)
+  // 1. Upright Acrylic QRIS payment stand on front-North customer edge (clear of order pad & KASIR sign)
   const qrisGroup = new THREE.Group();
   qrisGroup.name = 'BetuahCashierQrisStand';
-  qrisGroup.position.set(cx - 0.2, surfY, cz + 0.44);
-  qrisGroup.rotation.y = 0.25;
+  qrisGroup.position.set(cx - 0.2, surfY, cz - 0.28);
+  qrisGroup.rotation.y = 0.18;
   addBox(qrisGroup, 0.065, 0.012, 0.11, 0, 0.006, 0, mats.ceramicWhiteMat);
   const qrisPanel = addBox(qrisGroup, 0.012, 0.165, 0.115, 0, 0.092, 0, mats.ceramicWhiteMat);
   qrisPanel.rotation.z = -0.14;
@@ -1629,18 +1630,18 @@ export function buildRealisticCashierProps(
   qrisGroup.add(qrisFace);
   cashierGroup.add(qrisGroup);
 
-  // 2. Thermal receipt printer with curled white receipt strip
-  addBox(cashierGroup, 0.13, 0.1, 0.15, cx + 0.06, surfY + 0.05, cz + 0.48, mats.darkMetalMat);
-  addBox(cashierGroup, 0.02, 0.06, 0.072, cx + 0.04, surfY + 0.12, cz + 0.48, mats.ceramicWhiteMat);
+  // 2. Thermal receipt printer with curled white receipt strip on East cashier side (clear of laptop & sign)
+  addBox(cashierGroup, 0.13, 0.1, 0.15, cx + 0.12, surfY + 0.05, cz + 0.24, mats.darkMetalMat);
+  addBox(cashierGroup, 0.02, 0.06, 0.072, cx + 0.1, surfY + 0.12, cz + 0.24, mats.ceramicWhiteMat);
 
-  // 3. Cash drawer / metal box & desk calculator + pen cup on North side of counter
-  addBox(cashierGroup, 0.26, 0.085, 0.34, cx + 0.06, surfY + 0.0425, cz - 0.44, mats.darkMetalMat);
-  addBox(cashierGroup, 0.11, 0.018, 0.15, cx - 0.18, surfY + 0.009, cz - 0.4, mats.darkMetalMat);
+  // 3. Cash drawer / metal box, desk calculator & pen cup neatly spaced on North half of counter
+  addBox(cashierGroup, 0.24, 0.085, 0.3, cx + 0.1, surfY + 0.0425, cz - 0.54, mats.darkMetalMat);
+  addBox(cashierGroup, 0.11, 0.018, 0.15, cx - 0.18, surfY + 0.009, cz - 0.54, mats.darkMetalMat);
   const cup = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.036, 0.032, 0.09, 10)),
     mats.baksoPlasticMat
   );
-  cup.position.set(cx - 0.18, surfY + 0.045, cz - 0.6);
+  cup.position.set(cx - 0.2, surfY + 0.045, cz - 0.68);
   cashierGroup.add(cup);
   for (const [px, colMat] of [
     [-0.01, mats.kulkasBlueMat] as const,
@@ -1651,7 +1652,7 @@ export function buildRealisticCashierProps(
       colMat
     );
     pen.rotation.z = px * 8;
-    pen.position.set(cx - 0.18 + px, surfY + 0.075, cz - 0.6);
+    pen.position.set(cx - 0.2 + px, surfY + 0.075, cz - 0.68);
     cashierGroup.add(pen);
   }
 }
@@ -1700,39 +1701,25 @@ export function enhanceDishwashSinkProps(
 }
 
 /**
- * 6D. Sculpted lived-in dining table clutter (es teh manis + ice cubes, mineral water, kecap/sambal, tissue/spoon caddy)
+ * 6D. Photo-authentic non-overlapping dining table props:
+ * - L2_PHOTO_CLEAN (Photos 5, 6, 7): clean brushed stainless-steel round ashtrays spaced away from
+ *   table center (food-tray delivery spot) and corner BetuahTableNumberTent.
+ * - L1_WARMINDO: spaced stainless ashtray + compact red tissue/spoon/sambal caddy with zero overlap.
  */
 export function populateRealisticTableClutter(
   ctx: BetuahPropContext,
   tableClutterGroup: THREE.Group,
   tables: readonly RectFurnitureSpec[],
   surfaceY: number,
-  seedOffset: number
+  seedOffset: number,
+  mode: 'L2_PHOTO_CLEAN' | 'L1_WARMINDO' = 'L1_WARMINDO'
 ): void {
   const { trackGeo, trackMat, addBox, propTex, mats } = ctx;
 
-  const ashtrayGeo = trackGeo(createAshtrayGeometry(0.056, 0.024));
-  const teaGlassGeo = trackGeo(new THREE.CylinderGeometry(0.038, 0.028, 0.118, 12));
-  const teaLiquidGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.025, 0.078, 10));
-  const iceCubeGeo = trackGeo(new THREE.BoxGeometry(0.018, 0.016, 0.018));
-  const strawGeo = trackGeo(new THREE.CylinderGeometry(0.004, 0.004, 0.165, 6));
-  const bottleGeo = trackGeo(createPetBottleGeometry(0.034, 0.2));
-  const bottleCapGeo = trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 8));
-  const sauceBottleGeo = trackGeo(createPetBottleGeometry(0.026, 0.15));
+  const ashtrayGeo = trackGeo(createAshtrayGeometry(0.062, 0.022));
+  const notchGeo = trackGeo(new THREE.BoxGeometry(0.014, 0.006, 0.018));
+  const sauceBottleGeo = trackGeo(createPetBottleGeometry(0.025, 0.145));
 
-  const teaAmberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.18, metalness: 0.06 })
-  );
-  const iceMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.15, transparent: true, opacity: 0.72 })
-  );
-  const mineralMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: propTex.drinkLabelMaps[0] ? 0xffffff : 0xbae6fd,
-      map: propTex.drinkLabelMaps[0] ?? undefined,
-      roughness: 0.2,
-    })
-  );
   const sambalMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: propTex.sambalLabelMap ? 0xffffff : 0xdc2626,
@@ -1747,75 +1734,56 @@ export function populateRealisticTableClutter(
       roughness: 0.28,
     })
   );
-  const strawMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.45 }));
   const redCaddyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.46 }));
+
+  const addStainlessAshtray = (ax: number, az: number): void => {
+    const ashtrayGroup = new THREE.Group();
+    ashtrayGroup.name = 'BetuahTableAshtray';
+    ashtrayGroup.position.set(ax, surfaceY, az);
+    ashtrayGroup.add(new THREE.Mesh(ashtrayGeo, mats.metalChromeMat));
+    for (let n = 0; n < 3; n++) {
+      const ang = (n * Math.PI * 2) / 3;
+      const notch = new THREE.Mesh(notchGeo, mats.darkMetalMat);
+      notch.position.set(Math.cos(ang) * 0.056, 0.022, Math.sin(ang) * 0.056);
+      notch.rotation.y = -ang;
+      ashtrayGroup.add(notch);
+    }
+    tableClutterGroup.add(ashtrayGroup);
+  };
 
   for (const [idx, spec] of tables.entries()) {
     const s = idx + seedOffset;
-    const dx = ((s * 17) % 7 - 3) * 0.055;
-    const dz = ((s * 23) % 7 - 3) * 0.045;
 
-    // Concave ashtray (asbak)
-    if (s % 3 !== 2) {
-      const ashtray = new THREE.Mesh(ashtrayGeo, s % 2 === 0 ? mats.metalChromeMat : mats.glassMat);
-      ashtray.position.set(spec.x + dx + 0.16, surfaceY, spec.z + dz - 0.14);
-      tableClutterGroup.add(ashtray);
-    }
-
-    // Es teh manis glass with floating ice cubes & angled straw
-    if (s % 2 === 0) {
-      const gx = spec.x - 0.2 + dx * 0.6;
-      const gz = spec.z + 0.12 + dz * 0.5;
-      const glass = new THREE.Mesh(teaGlassGeo, mats.glassMat);
-      glass.position.set(gx, surfaceY + 0.059, gz);
-      tableClutterGroup.add(glass);
-
-      const tea = new THREE.Mesh(teaLiquidGeo, teaAmberMat);
-      tea.position.set(gx, surfaceY + 0.045, gz);
-      tableClutterGroup.add(tea);
-
-      for (let ic = 0; ic < 2; ic++) {
-        const cube = new THREE.Mesh(iceCubeGeo, iceMat);
-        cube.position.set(gx + (ic - 0.5) * 0.018, surfaceY + 0.082, gz + (ic - 0.5) * 0.012);
-        cube.rotation.set(0.3, ic * 0.9, 0.2);
-        tableClutterGroup.add(cube);
+    if (mode === 'L2_PHOTO_CLEAN') {
+      // Exact Photos 5, 6, 7: clean round stainless ashtrays spaced clear of center drop zone & corner tent
+      if (spec.width >= 1.7) {
+        addStainlessAshtray(spec.x - 0.46, spec.z + 0.12);
+        addStainlessAshtray(spec.x + 0.46, spec.z - 0.1);
+      } else if (spec.depth >= 1.7) {
+        addStainlessAshtray(spec.x + 0.12, spec.z - 0.46);
+        addStainlessAshtray(spec.x - 0.08, spec.z + 0.46);
+      } else {
+        addStainlessAshtray(spec.x + 0.18, spec.z + 0.14);
       }
-
-      const straw = new THREE.Mesh(strawGeo, strawMat);
-      straw.position.set(gx + 0.012, surfaceY + 0.095, gz);
-      straw.rotation.z = -0.18;
-      tableClutterGroup.add(straw);
+      continue;
     }
 
-    // Lathe-sculpted Air Mineral PET bottle with printed blue label & cap
-    if (s % 3 === 1) {
-      const bx = spec.x + 0.22 - dx * 0.4;
-      const bz = spec.z + 0.16;
-      const body = new THREE.Mesh(bottleGeo, mineralMat);
-      body.position.set(bx, surfaceY, bz);
-      tableClutterGroup.add(body);
-      const cap = new THREE.Mesh(bottleCapGeo, mats.kulkasBlueMat);
-      cap.position.set(bx, surfaceY + 0.202, bz);
-      tableClutterGroup.add(cap);
-    }
+    // L1_WARMINDO: clean stainless ashtray on SE quadrant + compact tissue/condiment set on NE quadrant
+    addStainlessAshtray(spec.x + 0.22, spec.z + 0.18);
 
-    // Red plastic warung caddy holding folded white tissues, metal spoon handles & condiment bottle
-    if (s % 4 === 0) {
+    if (s % 2 === 0) {
       const caddy = new THREE.Group();
-      caddy.position.set(spec.x - 0.14, surfaceY, spec.z - 0.18);
-      caddy.rotation.y = (s % 5) * 0.12;
+      caddy.name = 'BetuahTableCondimentCaddy';
+      caddy.position.set(spec.x + 0.22, surfaceY, spec.z - 0.22);
+      caddy.rotation.y = (s % 3 - 1) * 0.08;
       addBox(caddy, 0.115, 0.085, 0.085, 0, 0.0425, 0, redCaddyMat);
-      addBox(caddy, 0.082, 0.045, 0.055, 0, 0.095, 0, mats.ceramicWhiteMat); // tissue stack
-      addBox(caddy, 0.014, 0.065, 0.005, 0.036, 0.098, 0.012, mats.metalChromeMat); // spoon
-      addBox(caddy, 0.014, 0.065, 0.005, 0.036, 0.098, -0.012, mats.metalChromeMat); // fork
+      addBox(caddy, 0.082, 0.045, 0.055, 0, 0.095, 0, mats.ceramicWhiteMat);
+      addBox(caddy, 0.014, 0.065, 0.005, 0.036, 0.098, 0.012, mats.metalChromeMat);
+      addBox(caddy, 0.014, 0.065, 0.005, 0.036, 0.098, -0.012, mats.metalChromeMat);
+      const cond = new THREE.Mesh(sauceBottleGeo, s % 4 === 0 ? kecapMat : sambalMat);
+      cond.position.set(-0.095, 0, 0);
+      caddy.add(cond);
       tableClutterGroup.add(caddy);
-    }
-
-    // Companion Kecap Manis or Saus Sambal squeeze bottle
-    if (s % 3 === 0) {
-      const cond = new THREE.Mesh(sauceBottleGeo, s % 6 === 0 ? kecapMat : sambalMat);
-      cond.position.set(spec.x + 0.02, surfaceY, spec.z - 0.22);
-      tableClutterGroup.add(cond);
     }
   }
 }

@@ -447,6 +447,14 @@ export const BETUAH_L1_COLLIDERS: readonly AabbCollider2D[] = [
   rectToCollider(BETUAH_L1_ETALASE_SIDE, 0.06),
   rectToCollider(BETUAH_L1_KULKAS, 0.06),
   rectToCollider(BETUAH_L1_KERIPIK_RACK, 0.04),
+  // Front-right structural tri-color storefront pillar supporting red entrance beam & coffee quote poster
+  {
+    id: 'l1-front-pillar',
+    minX: 42.04,
+    maxX: 42.32,
+    minZ: 5.8,
+    maxZ: 6.08,
+  },
   // Solid brown wooden under-stair foundation wall & West side of lower flight
   // leaving the South front mouth of the lower flight (x in [43.8, 45.12], z = -3.46) open
   {

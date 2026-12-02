@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import {
   BETUAH_BOUNDS,
   BETUAH_L1_ETALASE_SIDE,
+  BETUAH_L1_HEIGHT,
   BETUAH_L2_CENTER_PILLAR,
   BETUAH_L2_FLOOR_Y,
+  BETUAH_ORIGIN,
   BETUAH_ROOF_Y,
+  BETUAH_WIDTH,
 } from './betuahLayout';
 
 export interface BetuahInteriorPhotoDetailsHandle {
@@ -199,6 +202,61 @@ function makeEtalaseCollageTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
+function makeToiletSignTexture(): THREE.CanvasTexture | null {
+  const { canvas, ctx } = safeCanvas(256, 128);
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, 256, 128);
+  // White rectangular TOILET label plaque (Photo 12)
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(66, 18, 124, 42);
+  ctx.strokeStyle = '#1f2937';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(66, 18, 124, 42);
+  ctx.fillStyle = '#111827';
+  ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('TOILET', 128, 49);
+  // Crisp white left-pointing arrow below plaque
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(156, 88);
+  ctx.lineTo(100, 88);
+  ctx.moveTo(118, 72);
+  ctx.lineTo(100, 88);
+  ctx.lineTo(118, 104);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeRiverStoneTexture(): THREE.CanvasTexture | null {
+  const { canvas, ctx } = safeCanvas(256, 512);
+  if (!ctx) return null;
+  ctx.fillStyle = '#27272a';
+  ctx.fillRect(0, 0, 256, 512);
+  const tones = ['#3f3f46', '#52525b', '#334155', '#475569', '#2e3238'];
+  for (let row = 0; row < 16; row++) {
+    const y = row * 32;
+    const offset = (row % 2) * 28;
+    for (let col = -1; col < 6; col++) {
+      const x = col * 52 + offset;
+      const tone = tones[(row * 5 + col * 3 + 17) % tones.length];
+      ctx.fillStyle = tone;
+      ctx.fillRect(x + 3, y + 3, 46, 26);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /**
  * Adds authentic lived-in interior details matching the 8 real-world photos of
  * Warmindo Betuah Lantai 2 (retro quote posters, Wi-Fi router & wall cables,
@@ -284,9 +342,39 @@ export function buildBetuahInteriorPhotoDetails(
   const trayBlackMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.46 })
   );
+  const stainlessMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.28, metalness: 0.78 })
+  );
+  const pillarRedMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.85, metalness: 0.02 })
+  );
+  const pillarYellowMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.85, metalness: 0.02 })
+  );
+  const pillarGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.85, metalness: 0.02 })
+  );
+  const maroonPlinthMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.82 })
+  );
+  const posterBackMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.86 })
+  );
+  const ceilingBattenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf1eee8, roughness: 0.88 })
+  );
+  const riverStoneTex = trackTex(makeRiverStoneTexture());
+  const riverStoneMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: riverStoneTex ? 0xffffff : 0x3f3f46,
+      map: riverStoneTex ?? undefined,
+      roughness: 0.9,
+      metalness: 0.06,
+    })
+  );
 
   // =========================================================================
-  // 1. LANTAI 2: 3 ICONIC RETRO MOTIVATIONAL QUOTE POSTERS (PHOTOS 1, 2, 3, 4, 6!)
+  // 1. LANTAI 2: 3 ICONIC RETRO MOTIVATIONAL QUOTE POSTERS (FLUSH ON WALLS, ZERO GAP)
   // =========================================================================
   const l2Group = new THREE.Group();
   l2Group.name = 'BetuahL2InteriorPhotoDetails';
@@ -300,36 +388,40 @@ export function buildBetuahInteriorPhotoDetails(
     y: number;
     z: number;
     rotY: number;
+    wallAxis: 'X' | 'Z';
   }> = [
     {
       name: 'BetuahL2PosterLangit',
       lines: ['LANGIT TAK PERLU', 'MENJELASKAN', 'BAHWA DIRINYA', 'TINGGI'],
       sub: '天空不需要解釋它的高度',
       motif: 'SKYLINE',
-      x: 45.175,
+      x: 45.197,
       y: BETUAH_L2_FLOOR_Y + 2.02,
       z: -16.62,
       rotY: -Math.PI / 2,
+      wallAxis: 'X',
     },
     {
       name: 'BetuahL2PosterSarapan',
       lines: ['UTAMAKAN', 'SARAPAN BUKAN', 'HARAPAN'],
       sub: '優先考慮早餐而不是希望',
       motif: 'COUPLE',
-      x: 45.175,
+      x: 45.197,
       y: BETUAH_L2_FLOOR_Y + 2.02,
-      z: -14.12,
+      z: -14.08,
       rotY: -Math.PI / 2,
+      wallAxis: 'X',
     },
     {
       name: 'BetuahL2PosterSukai',
       lines: ['JIKA KAMU BELUM', 'MEMILIKI APA YANG', 'KAMU SUKA, MULAILAH', 'SUKAI APA YANG', 'SUDAH KAMU MILIKI'],
       sub: '如果你還沒有得到你喜歡的',
       motif: 'BIKE',
-      x: 38.84,
+      x: 38.88,
       y: BETUAH_L2_FLOOR_Y + 1.98,
-      z: -6.068,
+      z: -6.043,
       rotY: Math.PI,
+      wallAxis: 'Z',
     },
   ];
 
@@ -342,94 +434,156 @@ export function buildBetuahInteriorPhotoDetails(
         roughness: 0.78,
       })
     );
-    const mesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 0.62)), mat);
-    mesh.name = p.name;
-    mesh.position.set(p.x, p.y, p.z);
-    mesh.rotation.y = p.rotY;
-    l2Group.add(mesh);
+    const posterHolder = new THREE.Group();
+    posterHolder.name = p.name;
+    // Thin 6mm physical backing card seated flush against wall plane (x = 45.20 or z = -6.04)
+    if (p.wallAxis === 'X') {
+      addBox(posterHolder, 0.006, 0.62, 0.46, p.x, p.y, p.z, posterBackMat);
+    } else {
+      addBox(posterHolder, 0.46, 0.62, 0.006, p.x, p.y, p.z, posterBackMat);
+    }
+    const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 0.62)), mat);
+    face.position.set(
+      p.wallAxis === 'X' ? p.x - 0.004 : p.x,
+      p.y,
+      p.wallAxis === 'Z' ? p.z - 0.004 : p.z
+    );
+    face.rotation.y = p.rotY;
+    posterHolder.add(face);
+    l2Group.add(posterHolder);
   }
 
   // =========================================================================
-  // 2. LANTAI 2: SOUTH WALL WI-FI ROUTER + ANTENNAS + STICKER + CABLES + VENT (PHOTO 6!)
+  // 2. LANTAI 2: SOUTH WALL WI-FI ROUTER + ANTENNAS + STICKER + CABLES (FLUSH AT z = -6.04)
   // =========================================================================
   const wifiGroup = new THREE.Group();
   wifiGroup.name = 'BetuahL2WifiAndCables';
-  // White dual-antenna Wi-Fi router box mounted on red South wall
-  addBox(wifiGroup, 0.24, 0.14, 0.05, 37.65, BETUAH_L2_FLOOR_Y + 1.96, -6.08, whitePlasticMat);
+  // White dual-antenna Wi-Fi router box mounted flush on red South wall (back at z = -6.04)
+  addBox(wifiGroup, 0.24, 0.14, 0.05, 37.98, BETUAH_L2_FLOOR_Y + 1.96, -6.065, whitePlasticMat);
   for (const ax of [-0.08, 0.08]) {
     const ant = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.005, 0.006, 0.16, 6)),
       whitePlasticMat
     );
-    ant.position.set(37.65 + ax, BETUAH_L2_FLOOR_Y + 2.1, -6.08);
+    ant.position.set(37.98 + ax, BETUAH_L2_FLOOR_Y + 2.1, -6.065);
     ant.rotation.z = ax * 2.2;
     wifiGroup.add(ant);
   }
-  // Wall power outlet + twin light switches + circular Wi-Fi logo decal
-  addBox(wifiGroup, 0.09, 0.13, 0.025, 38.18, BETUAH_L2_FLOOR_Y + 1.62, -6.065, plnBoxMat);
-  addBox(wifiGroup, 0.14, 0.075, 0.02, 38.76, BETUAH_L2_FLOOR_Y + 1.36, -6.065, whitePlasticMat);
+  // Wall power outlet + twin light switches + circular Wi-Fi logo decal (flush at z = -6.04)
+  addBox(wifiGroup, 0.09, 0.13, 0.024, 38.28, BETUAH_L2_FLOOR_Y + 1.62, -6.052, plnBoxMat);
+  addBox(wifiGroup, 0.14, 0.075, 0.02, 38.86, BETUAH_L2_FLOOR_Y + 1.36, -6.05, whitePlasticMat);
   const wifiStickerTex = trackTex(makeWifiStickerTexture());
   if (wifiStickerTex) {
     const wifiStickerMat = trackMat(
       new THREE.MeshBasicMaterial({ map: wifiStickerTex, transparent: true })
     );
     const wifiDecal = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.18, 0.18)), wifiStickerMat);
-    wifiDecal.position.set(38.48, BETUAH_L2_FLOOR_Y + 1.78, -6.062);
+    wifiDecal.position.set(38.52, BETUAH_L2_FLOOR_Y + 1.78, -6.045);
     wifiDecal.rotation.y = Math.PI;
     wifiGroup.add(wifiDecal);
   }
-  // Organic drooping black router & power cables on South wall
+  // Organic drooping black router & power cables routed neatly down to the chest freezer
   const cablePaths: Array<Array<[number, number, number]>> = [
     [
-      [37.65, BETUAH_L2_FLOOR_Y + 1.9, -6.09],
-      [37.92, BETUAH_L2_FLOOR_Y + 1.72, -6.1],
-      [38.18, BETUAH_L2_FLOOR_Y + 1.62, -6.09],
+      [37.98, BETUAH_L2_FLOOR_Y + 1.9, -6.06],
+      [38.14, BETUAH_L2_FLOOR_Y + 1.72, -6.07],
+      [38.28, BETUAH_L2_FLOOR_Y + 1.62, -6.06],
     ],
     [
-      [38.18, BETUAH_L2_FLOOR_Y + 2.95, -6.08],
-      [38.16, BETUAH_L2_FLOOR_Y + 2.25, -6.08],
-      [38.18, BETUAH_L2_FLOOR_Y + 1.62, -6.08],
+      [38.28, BETUAH_L2_FLOOR_Y + 2.95, -6.055],
+      [38.26, BETUAH_L2_FLOOR_Y + 2.25, -6.058],
+      [38.28, BETUAH_L2_FLOOR_Y + 1.62, -6.055],
     ],
     [
-      [38.18, BETUAH_L2_FLOOR_Y + 1.56, -6.09],
-      [38.35, BETUAH_L2_FLOOR_Y + 1.15, -6.1],
-      [38.22, BETUAH_L2_FLOOR_Y + 0.62, -6.12],
+      [38.28, BETUAH_L2_FLOOR_Y + 1.56, -6.06],
+      [38.34, BETUAH_L2_FLOOR_Y + 1.15, -6.07],
+      [38.26, BETUAH_L2_FLOOR_Y + 0.72, -6.09],
     ],
   ];
   for (const pts of cablePaths) {
     const curve = new THREE.CatmullRomCurve3(pts.map(([cx, cy, cz]) => new THREE.Vector3(cx, cy, cz)));
     wifiGroup.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(curve, 12, 0.006, 5, false)), darkCableMat));
   }
-  // Perforated dark floor-level stairwell vent grille (Photo 6 bottom!)
-  addBox(wifiGroup, 0.88, 0.28, 0.02, 38.68, BETUAH_L2_FLOOR_Y + 0.16, -6.06, darkCableMat);
   l2Group.add(wifiGroup);
 
   // =========================================================================
-  // 3. LANTAI 2: TOILET CORNER GREY BASIN + CARDBOARD BOX + BLUE WC BUCKET (PHOTO 5!)
+  // 3. LANTAI 2: TOILET CORNER HOLLOW BASIN + CARDBOARD BOX + WC SIGN + BLUE BARREL (PHOTO 12!)
   // =========================================================================
   const toiletProps = new THREE.Group();
   toiletProps.name = 'BetuahL2ToiletFloorProps';
-  // Grey round plastic wash basin resting on terracotta floor in front of TOILET partition
+  // Hollow open-top grey plastic wash basin resting cleanly on L2 floor (clear of box & partition)
+  const basinProfile = [
+    new THREE.Vector2(0, 0.002),
+    new THREE.Vector2(0.165, 0.002),
+    new THREE.Vector2(0.215, 0.155),
+    new THREE.Vector2(0.228, 0.16),
+    new THREE.Vector2(0.228, 0.145),
+    new THREE.Vector2(0.204, 0.145),
+    new THREE.Vector2(0.156, 0.014),
+    new THREE.Vector2(0, 0.014),
+  ];
   const basin = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.22, 0.17, 0.16, 16)),
+    trackGeo(new THREE.LatheGeometry(basinProfile, 20)),
     greyBasinMat
   );
-  basin.position.set(43.92, BETUAH_L2_FLOOR_Y + 0.08, -7.08);
-  const basinInner = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.19, 0.15, 0.04, 16)),
-    darkCableMat
-  );
-  basinInner.position.set(43.92, BETUAH_L2_FLOOR_Y + 0.145, -7.08);
-  // Small open cardboard box tucked beside the green TOILET wall
-  addBox(toiletProps, 0.28, 0.22, 0.24, 44.08, BETUAH_L2_FLOOR_Y + 0.11, -6.86, cardboardMat);
-  // Blue plastic tall bin visible inside WC doorway (Photo 5!)
+  basin.name = 'BetuahL2ToiletBasin';
+  basin.position.set(43.96, BETUAH_L2_FLOOR_Y + 0.014, -7.24);
+  // Small open cardboard box tucked neatly beside TOILET partition (z in [-7.06, -6.86], 2cm clear of z = -6.84)
+  const boxGroup = new THREE.Group();
+  boxGroup.name = 'BetuahL2ToiletCardboardBox';
+  boxGroup.position.set(44.32, BETUAH_L2_FLOOR_Y + 0.014, -6.96);
+  addBox(boxGroup, 0.26, 0.015, 0.2, 0, 0.0075, 0, cardboardMat);
+  addBox(boxGroup, 0.26, 0.2, 0.014, 0, 0.1, -0.093, cardboardMat);
+  addBox(boxGroup, 0.26, 0.2, 0.014, 0, 0.1, 0.093, cardboardMat);
+  addBox(boxGroup, 0.014, 0.2, 0.2, -0.123, 0.1, 0, cardboardMat);
+  addBox(boxGroup, 0.014, 0.2, 0.2, 0.123, 0.1, 0, cardboardMat);
+  // Tall blue water barrel positioned cleanly INSIDE WC stall (clear of closed door at doorX = 46.20!)
   const blueBin = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.17, 0.14, 0.44, 14)),
+    trackGeo(new THREE.CylinderGeometry(0.17, 0.14, 0.44, 16)),
     blueBucketMat
   );
-  blueBin.position.set(46.22, BETUAH_L2_FLOOR_Y + 0.26, -7.25);
-  toiletProps.add(basin, basinInner, blueBin);
+  blueBin.name = 'BetuahL2WcBlueBarrel';
+  blueBin.position.set(47.05, BETUAH_L2_FLOOR_Y + 0.234, -6.85);
+  toiletProps.add(basin, boxGroup, blueBin);
   l2Group.add(toiletProps);
+
+  // TOILET + left-arrow sign plaque on North red band + dark maroon lower kickplate trim (Photo 12!)
+  const toiletSignTex = trackTex(makeToiletSignTexture());
+  const toiletSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: toiletSignTex ?? undefined,
+      transparent: true,
+      roughness: 0.45,
+    })
+  );
+  const toiletSignMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 0.23)), toiletSignMat);
+  toiletSignMesh.name = 'BetuahL2ToiletSignPlaque';
+  toiletSignMesh.position.set(44.52, BETUAH_L2_FLOOR_Y + 1.62, -6.844);
+  toiletSignMesh.rotation.y = Math.PI;
+  l2Group.add(toiletSignMesh);
+  // Dark maroon painted lower kickplate band on West face of TOILET partition (Photo 12 bottom-right)
+  addBox(
+    l2Group,
+    0.012,
+    0.36,
+    0.83,
+    43.94,
+    BETUAH_L2_FLOOR_Y + 0.18,
+    -6.425,
+    maroonPlinthMat
+  );
+
+  // White painted wooden ceiling batten strips covering gypsum panel seams (Photos 6 & 9!)
+  const ceilingBattensGroup = new THREE.Group();
+  ceilingBattensGroup.name = 'BetuahL2CeilingBattens';
+  for (const bz of [-15.9, -13.1, -10.3]) {
+    addBox(ceilingBattensGroup, 5.2, 0.014, 0.045, 42.3, BETUAH_ROOF_Y - 0.007, bz, ceilingBattenMat);
+  }
+  for (const bx of [41.2, 43.4]) {
+    addBox(ceilingBattensGroup, 0.045, 0.014, 6.2, bx, BETUAH_ROOF_Y - 0.007, -13.2, ceilingBattenMat);
+  }
+  l2Group.add(ceilingBattensGroup);
 
   // Black electrical-tape accent bands on center tri-color pillar (Photos 2 & 3!)
   for (const bandY of [BETUAH_L2_FLOOR_Y + 1.66, BETUAH_L2_FLOOR_Y + 1.78]) {
@@ -461,12 +615,12 @@ export function buildBetuahInteriorPhotoDetails(
   group.add(l2Group);
 
   // =========================================================================
-  // 4. LANTAI 1: ROW OF BLUE 19L WATER GALLONS, FRONT PILLAR POSTER, DANGLERS & PLN METERS (PHOTOS 7 & 8!)
+  // 4. LANTAI 1: WATER GALLONS, STRUCTURAL FRONT PILLAR + RED BEAM, DANGLERS, PLN METERS & ETALASE OVERSHELF
   // =========================================================================
   const l1Group = new THREE.Group();
   l1Group.name = 'BetuahL1InteriorPhotoDetails';
 
-  // 4A. Row of 6 Blue 19L Water Gallons lined neatly against L1 East wall corridor (Photo 7 left!)
+  // 4A. Row of 6 Blue 19L Water Gallons tucked snugly against L1 East wall (Photo 7 left!)
   const gallonGroup = new THREE.Group();
   gallonGroup.name = 'BetuahL1WaterGallons';
   const gallonBodyGeo = trackGeo(new THREE.CylinderGeometry(0.135, 0.135, 0.34, 14));
@@ -475,7 +629,7 @@ export function buildBetuahInteriorPhotoDetails(
   const gallonLabelGeo = trackGeo(new THREE.CylinderGeometry(0.138, 0.138, 0.11, 14, 1, true));
   for (let i = 0; i < 6; i++) {
     const gz = -2.1 + i * 0.44;
-    const gx = BETUAH_BOUNDS.maxX - 0.28;
+    const gx = BETUAH_BOUNDS.maxX - 0.17;
     const jug = new THREE.Group();
     jug.position.set(gx, 0, gz);
     const body = new THREE.Mesh(gallonBodyGeo, gallonBlueMat);
@@ -491,7 +645,29 @@ export function buildBetuahInteriorPhotoDetails(
   }
   l1Group.add(gallonGroup);
 
-  // 4B. Front Storefront Pillar Poster: "JANGAN MENGELUH KOPIMU DINGIN..." (Photo 8 center!)
+  // 4B. Structural Front-Right Tri-Color Storefront Pillar + Dropped Red Entrance Beam (Photo 8!)
+  const frontPillarGroup = new THREE.Group();
+  frontPillarGroup.name = 'BetuahL1FrontPillar';
+  const pillarX = 42.18;
+  const pillarZ = 5.94;
+  addBox(frontPillarGroup, 0.26, 1.14, 0.26, pillarX, 0.57, pillarZ, pillarGreenMat);
+  addBox(frontPillarGroup, 0.26, 0.3, 0.26, pillarX, 1.29, pillarZ, pillarYellowMat);
+  addBox(frontPillarGroup, 0.26, BETUAH_L1_HEIGHT - 1.44, 0.26, pillarX, 1.44 + (BETUAH_L1_HEIGHT - 1.44) / 2, pillarZ, pillarRedMat);
+  l1Group.add(frontPillarGroup);
+
+  const frontBeam = addBox(
+    l1Group,
+    BETUAH_WIDTH,
+    0.22,
+    0.22,
+    BETUAH_ORIGIN.x,
+    BETUAH_L1_HEIGHT - 0.11,
+    pillarZ,
+    pillarRedMat
+  );
+  frontBeam.name = 'BetuahL1FrontRedBeam';
+
+  // Front Storefront Pillar Poster: "JANGAN MENGELUH KOPIMU DINGIN..." mounted FLUSH on North (-Z) face of pillar (Photo 8!)
   const kopiPosterTex = trackTex(
     makeQuotePosterTexture(
       ['JANGAN MENGELUH', 'KOPIMU DINGIN,', 'DIA PERNAH HANGAT,', 'TAPI KAU DIAMKAN'],
@@ -506,18 +682,24 @@ export function buildBetuahInteriorPhotoDetails(
       roughness: 0.78,
     })
   );
-  const l1PillarPoster = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.42, 0.56)), kopiPosterMat);
-  l1PillarPoster.name = 'BetuahL1PosterKopiDingin';
-  // Mounted prominently on the front-right storefront pillar beside entrance looking inward (-Z)
-  l1PillarPoster.position.set(41.92, 1.92, BETUAH_BOUNDS.maxZ - 0.12);
-  l1PillarPoster.rotation.y = Math.PI;
-  l1Group.add(l1PillarPoster);
+  const l1PosterHolder = new THREE.Group();
+  l1PosterHolder.name = 'BetuahL1PosterKopiDingin';
+  // Pillar North face is at z = 5.94 - 0.13 = 5.81; 6mm backing card touches z = 5.81 flush!
+  addBox(l1PosterHolder, 0.25, 0.36, 0.006, pillarX, 1.88, 5.807, posterBackMat);
+  const l1PillarPosterFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.246, 0.356)), kopiPosterMat);
+  l1PillarPosterFace.position.set(pillarX, 1.88, 5.803);
+  l1PillarPosterFace.rotation.y = Math.PI;
+  l1PosterHolder.add(l1PillarPosterFace);
+  // Small white-and-green mushola sticker plaque directly above the quote poster (Photo 8)
+  addBox(l1PosterHolder, 0.22, 0.16, 0.005, pillarX, 2.26, 5.807, whitePlasticMat);
+  addBox(l1PosterHolder, 0.14, 0.08, 0.006, pillarX, 2.26, 5.804, pillarGreenMat);
+  l1Group.add(l1PosterHolder);
 
-  // 4C. 5 Hanging Circular Yellow ExtraJoss Promo Danglers along L1 front entrance beam (Photo 8!)
+  // 4C. 5 Hanging Circular Yellow ExtraJoss Promo Danglers anchored DIRECTLY into BetuahL1FrontRedBeam (ZERO floating!)
   const danglerGroup = new THREE.Group();
   danglerGroup.name = 'BetuahL1HangingDanglers';
   const danglerTex = trackTex(makeDanglerTexture());
-  const danglerMat = trackMat(
+  const danglerFaceMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: danglerTex ?? undefined,
@@ -525,28 +707,52 @@ export function buildBetuahInteriorPhotoDetails(
       side: THREE.DoubleSide,
     })
   );
-  const danglerDiscGeo = trackGeo(new THREE.CircleGeometry(0.11, 18));
-  const stringGeo = trackGeo(new THREE.CylinderGeometry(0.0025, 0.0025, 0.42, 4));
-  for (const [idx, dx] of [36.2, 37.8, 39.5, 41.3, 43.1].entries()) {
-    const disc = new THREE.Mesh(danglerDiscGeo, danglerMat);
-    disc.position.set(dx, 2.58, BETUAH_BOUNDS.maxZ - 0.16);
-    disc.rotation.y = (idx % 2 === 0 ? 0.25 : -0.28);
+  const danglerEdgeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 })
+  );
+  const danglerDiscGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.006, 20));
+  const stringGeo = trackGeo(new THREE.CylinderGeometry(0.0028, 0.0028, 0.34, 5));
+  const eyeletGeo = trackGeo(new THREE.CylinderGeometry(0.01, 0.01, 0.016, 8));
+  for (const [idx, dx] of [36.1, 37.6, 39.2, 40.9, 43.2].entries()) {
+    const disc = new THREE.Mesh(danglerDiscGeo, [danglerEdgeMat, danglerFaceMat, danglerFaceMat]);
+    disc.position.set(dx, 2.56, pillarZ);
+    disc.rotation.x = Math.PI / 2;
+    disc.rotation.z = idx % 2 === 0 ? 0.22 : -0.25;
+    // Vertical string spans exact y = 2.655..2.995 -> embedded directly into beam underside y = 2.98!
     const str = new THREE.Mesh(stringGeo, darkCableMat);
-    str.position.set(dx, 2.86, BETUAH_BOUNDS.maxZ - 0.16);
-    danglerGroup.add(disc, str);
+    str.position.set(dx, 2.825, pillarZ);
+    const eyelet = new THREE.Mesh(eyeletGeo, stainlessMat);
+    eyelet.position.set(dx, 2.98, pillarZ);
+    danglerGroup.add(disc, str, eyelet);
   }
   l1Group.add(danglerGroup);
 
-  // 4D. Twin PLN Electricity Meter Boxes on Front-Right East Wall (Photo 8 right!)
+  // 4D. Front-Right Natural River-Stone Accent Panel + Twin PLN Electricity Meters + Vertical Conduits (Photo 8 right!)
+  const stonePanel = addBox(
+    l1Group,
+    0.012,
+    2.98,
+    1.18,
+    BETUAH_BOUNDS.maxX - 0.006,
+    1.49,
+    5.36,
+    riverStoneMat
+  );
+  stonePanel.name = 'BetuahL1StoneAccentWall';
+
   const plnGroup = new THREE.Group();
   plnGroup.name = 'BetuahL1PlnMeters';
-  for (const mz of [5.38, 4.98]) {
-    addBox(plnGroup, 0.09, 0.28, 0.18, BETUAH_BOUNDS.maxX - 0.06, 2.24, mz, plnBoxMat);
-    addBox(plnGroup, 0.02, 0.1, 0.11, BETUAH_BOUNDS.maxX - 0.11, 2.28, mz, plnGlassMat);
+  for (const mz of [5.42, 5.02]) {
+    // Meter box width = 0.09 centered at maxX - 0.045 -> back face flush at x = 45.20
+    addBox(plnGroup, 0.09, 0.28, 0.18, BETUAH_BOUNDS.maxX - 0.045, 2.24, mz, plnBoxMat);
+    addBox(plnGroup, 0.016, 0.1, 0.11, BETUAH_BOUNDS.maxX - 0.094, 2.28, mz, plnGlassMat);
+    // Vertical black PVC conduit pipe running from top of meter box straight into L1 ceiling (y = 3.20)
+    const conduitH = BETUAH_L1_HEIGHT - 2.38;
+    addBox(plnGroup, 0.022, conduitH, 0.022, BETUAH_BOUNDS.maxX - 0.032, 2.38 + conduitH / 2, mz, darkCableMat);
   }
   l1Group.add(plnGroup);
 
-  // 4E. Vintage Promo Poster Strip along L1 Etalase Side Apron + Black Serving Tray (Photo 7!)
+  // 4E. Vintage Promo Poster Strip flush along L1 Etalase Side Apron + Grounded 2-Tier Stainless Overshelf (Photo 7!)
   const collageTex = trackTex(makeEtalaseCollageTexture());
   const collageMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -562,23 +768,52 @@ export function buildBetuahInteriorPhotoDetails(
   apronPoster.name = 'BetuahL1EtalaseApronPosters';
   apronPoster.rotation.y = Math.PI / 2;
   apronPoster.position.set(
-    BETUAH_L1_ETALASE_SIDE.x + BETUAH_L1_ETALASE_SIDE.width / 2 + 0.012,
+    BETUAH_L1_ETALASE_SIDE.x + BETUAH_L1_ETALASE_SIDE.width / 2 + 0.003,
     0.46,
     BETUAH_L1_ETALASE_SIDE.z
   );
   l1Group.add(apronPoster);
 
-  // Matte black serving tray resting on upper etalase shelf (Photo 7!)
-  addBox(
-    l1Group,
-    0.34,
-    0.022,
-    0.46,
-    BETUAH_L1_ETALASE_SIDE.x + 0.05,
-    1.34,
-    BETUAH_L1_ETALASE_SIDE.z - 1.4,
-    trayBlackMat
+  // 2-tier stainless hollow-pipe overshelf standing solidly on etalase deck (y = 0.90..1.33) supporting black tray & teapot
+  const overshelfGroup = new THREE.Group();
+  overshelfGroup.name = 'BetuahL1EtalaseOvershelf';
+  const shelfX = BETUAH_L1_ETALASE_SIDE.x;
+  const shelfMinZ = -3.85;
+  const shelfMaxZ = -1.25;
+  const shelfCz = (shelfMinZ + shelfMaxZ) / 2;
+  const shelfLen = shelfMaxZ - shelfMinZ;
+  const shelfW = 0.56;
+  const legBottomY = 0.9;
+  const shelfTopY = 1.33;
+  const legH = shelfTopY - legBottomY;
+  for (const lx of [shelfX - shelfW / 2 + 0.025, shelfX + shelfW / 2 - 0.025]) {
+    for (const lz of [shelfMinZ + 0.03, shelfCz, shelfMaxZ - 0.03]) {
+      addBox(overshelfGroup, 0.024, legH, 0.024, lx, legBottomY + legH / 2, lz, stainlessMat);
+    }
+  }
+  // Middle stainless shelf (y = 1.12) & top stainless shelf (y = 1.33, top face at y = 1.339)
+  addBox(overshelfGroup, shelfW, 0.018, shelfLen, shelfX, 1.12, shelfCz, stainlessMat);
+  addBox(overshelfGroup, shelfW, 0.018, shelfLen, shelfX, shelfTopY, shelfCz, stainlessMat);
+  // Matte black serving tray resting flush at y = 1.339 + 0.011 = 1.35 on the top stainless shelf (Photo 7!)
+  addBox(overshelfGroup, 0.36, 0.022, 0.48, shelfX + 0.04, 1.35, -1.65, trayBlackMat);
+  // Gleaming stainless-steel teapot (teko) + white serving bowl resting flush on top stainless shelf
+  const teapotBody = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.068, 0.088, 0.14, 14)),
+    stainlessMat
   );
+  teapotBody.position.set(shelfX - 0.02, 1.409, -2.85);
+  const teapotLid = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.056, 0.068, 0.022, 14)),
+    stainlessMat
+  );
+  teapotLid.position.set(shelfX - 0.02, 1.49, -2.85);
+  const bowlMesh = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.095, 0.065, 0.07, 14)),
+    whitePlasticMat
+  );
+  bowlMesh.position.set(shelfX + 0.02, 1.374, -2.42);
+  overshelfGroup.add(teapotBody, teapotLid, bowlMesh);
+  l1Group.add(overshelfGroup);
 
   group.add(l1Group);
   parent.add(group);

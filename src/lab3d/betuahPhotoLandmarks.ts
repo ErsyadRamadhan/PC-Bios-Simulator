@@ -274,6 +274,36 @@ export function buildBetuahPhotoLandmarks({
   const deepBanyanFoliageMat = trackMat(
     new THREE.MeshLambertMaterial({ color: 0x2d5e29 })
   );
+  const darkAsbesRoofMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x2f3338, side: THREE.DoubleSide })
+  );
+  const weatheredStreakMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x6b7280, side: THREE.DoubleSide })
+  );
+  const greyBrickWallMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x8e9399 })
+  );
+  const louverWoodMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x6b4423 })
+  );
+  const darkTimberMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x4a3525 })
+  );
+  const terracottaTileLooseMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0xc25b32, side: THREE.DoubleSide })
+  );
+  const alleyConcreteMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x73777c })
+  );
+  const palmFrondMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x3f8f29, side: THREE.DoubleSide })
+  );
+  const whiteCordMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+  );
+  const copperPipeMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x374151 })
+  );
 
   // =========================================================================
   // 2. NORTH FOREGROUND: WIDE CORRUGATED SILVER SPANDEK ROOF (PHOTOS 6 & 7!)
@@ -311,6 +341,19 @@ export function buildBetuahPhotoLandmarks({
   );
   mainSpandekSheet.rotation.x = -0.095; // slopes gently down toward North (-Z)
   // Secondary adjacent lower spandek roof wing extending slightly North-East (Photo 5 & 7)
+  // Grounded supporting building directly underneath sideSpandekSheet so zero floating overhang
+  const sideSpandekWallTop = 2.42;
+  const sideSpandekWallH = sideSpandekWallTop - FOUNDATION_BOTTOM_Y;
+  addBox(
+    northSpandekGroup,
+    6.0,
+    sideSpandekWallH,
+    4.4,
+    45.4,
+    FOUNDATION_BOTTOM_Y + sideSpandekWallH / 2,
+    -26.2,
+    sharedMats.cementMat
+  );
   const sideSpandekSheet = addBox(
     northSpandekGroup,
     6.4,
@@ -355,6 +398,29 @@ export function buildBetuahPhotoLandmarks({
   // Concrete divider parapet wall running North along left edge of spandek roof
   addBox(waterTowerGroup, 0.26, 1.35, 5.6, twX + 1.18, twBaseTop + 0.55, twZ + 0.6, sharedMats.cementMat);
   // Dark brown ceramic tiled gable roof on the immediate left foreground (Photo 2 & 6!)
+  // Grounded grey concrete-brick house body directly underneath leftBrownRoof
+  const leftBrownWallTop = 3.72;
+  const leftBrownWallH = leftBrownWallTop - FOUNDATION_BOTTOM_Y;
+  addBox(
+    waterTowerGroup,
+    3.3,
+    leftBrownWallH,
+    4.3,
+    twX - 2.35,
+    FOUNDATION_BOTTOM_Y + leftBrownWallH / 2,
+    twZ + 1.4,
+    greyBrickWallMat
+  );
+  addBox(
+    waterTowerGroup,
+    0.1,
+    1.05,
+    0.76,
+    twX - 0.68,
+    2.55,
+    twZ + 1.5,
+    louverWoodMat
+  );
   const leftBrownRoof = addBox(
     waterTowerGroup,
     3.6,
@@ -613,7 +679,7 @@ export function buildBetuahPhotoLandmarks({
   }
   housesGroup.add(westKost);
 
-  // 5B. Wooden 2nd-Floor Balcony Deck with Bright Orange Water Tank (Toren Oranye — Photo 1 center-left!)
+  // 5B. Wooden 2nd-Floor Balcony Deck with Bright Orange Water Tank (Toren Oranye - Photo 1 center-left!)
   const orangeTankHouse = new THREE.Group();
   orangeTankHouse.name = 'BetuahWestOrangeTankBalcony';
   const otX = 28.4;
@@ -638,19 +704,196 @@ export function buildBetuahPhotoLandmarks({
   orangeTank.position.set(otX + 1.45, otBaseTop + 0.72, otZ - 0.35);
   orangeTankHouse.add(orangeTank);
 
-  // Foreground red-oxide shed roof & bright orange terracotta roof framing the left of Photo 1
+  // Foreground red-oxide shed roof + grounded white-plaster house framing the left of Photo 1 & Photo 10
+  const fgLeftWallTop = 3.18;
+  const fgLeftWallH = fgLeftWallTop - FOUNDATION_BOTTOM_Y;
+  addBox(
+    orangeTankHouse,
+    4.0,
+    fgLeftWallH,
+    4.8,
+    30.8,
+    FOUNDATION_BOTTOM_Y + fgLeftWallH / 2,
+    -6.2,
+    whitePlasterMat
+  );
+  for (const wz of [-7.4, -5.8]) {
+    addBox(orangeTankHouse, 0.08, 1.15, 0.92, 32.82, 2.25, wz, whitePlasterMat);
+    addBox(orangeTankHouse, 0.06, 0.96, 0.74, 32.84, 2.25, wz, sharedMats.darkWindowMat);
+  }
   const fgLeftRoof = addBox(orangeTankHouse, 4.4, 0.1, 5.2, 30.8, 3.55, -6.2, redOxideRoofMat);
   fgLeftRoof.rotation.z = -0.22;
-  const fgRightBrownRoof = addBox(orangeTankHouse, 4.2, 0.1, 4.6, 30.8, 3.65, -16.8, darkBrownTileMat);
+
+  // Photo 10 North-West exposed grey concrete-brick house with timber posts & 3 brown louver windows
+  const fgRightWallTop = 3.25;
+  const fgRightWallH = fgRightWallTop - FOUNDATION_BOTTOM_Y;
+  addBox(
+    orangeTankHouse,
+    3.8,
+    fgRightWallH,
+    4.4,
+    30.8,
+    FOUNDATION_BOTTOM_Y + fgRightWallH / 2,
+    -16.2,
+    greyBrickWallMat
+  );
+  for (const tz of [-18.2, -16.2, -14.2]) {
+    addBox(
+      orangeTankHouse,
+      0.16,
+      fgRightWallH,
+      0.16,
+      32.72,
+      FOUNDATION_BOTTOM_Y + fgRightWallH / 2,
+      tz,
+      darkTimberMat
+    );
+  }
+  for (const lz of [-17.4, -16.1, -14.8]) {
+    addBox(orangeTankHouse, 0.12, 1.04, 0.78, 32.73, 2.25, lz, darkTimberMat);
+    addBox(orangeTankHouse, 0.08, 0.88, 0.64, 32.76, 2.25, lz, louverWoodMat);
+  }
+  for (const lx of [29.6, 31.0]) {
+    addBox(orangeTankHouse, 0.86, 1.04, 0.12, lx, 2.25, -13.98, darkTimberMat);
+    addBox(orangeTankHouse, 0.72, 0.88, 0.08, lx, 2.25, -13.95, louverWoodMat);
+  }
+  const fgRightBrownRoof = addBox(orangeTankHouse, 4.2, 0.1, 4.7, 30.8, 3.65, -16.2, darkBrownTileMat);
   fgRightBrownRoof.rotation.z = -0.34;
   housesGroup.add(orangeTankHouse);
 
+  // 5C. Photo 10 Immediate Foreground Weathered Dark Fiber-Cement Roof + Loose Clay Tiles + Concrete Alley (Photo 11)
+  const westBelowRoofGroup = new THREE.Group();
+  westBelowRoofGroup.name = 'BetuahWestBelowDarkRoof';
+  const darkHouseTop = 2.48;
+  const darkHouseH = darkHouseTop - FOUNDATION_BOTTOM_Y;
+  // Grounded narrow lower house body leaving a ~0.75m concrete alley gap between x = 33.85 and Betuah West wall x = 34.68
+  addBox(
+    westBelowRoofGroup,
+    2.6,
+    darkHouseH,
+    7.4,
+    32.55,
+    FOUNDATION_BOTTOM_Y + darkHouseH / 2,
+    -12.3,
+    sharedMats.cementMat
+  );
+  // Narrow concrete alleyway floor slab (gang sempit, Photo 11) reaching FOUNDATION_BOTTOM_Y
+  const alleyTop = -0.15;
+  const alleyH = alleyTop - FOUNDATION_BOTTOM_Y;
+  addBox(
+    westBelowRoofGroup,
+    1.0,
+    alleyH,
+    11.2,
+    34.2,
+    FOUNDATION_BOTTOM_Y + alleyH / 2,
+    -12.0,
+    alleyConcreteMat
+  );
+  // Dark weathered corrugated fiber-cement pitched gable roof slopes + ridge cap
+  const darkSlopeWest = addBox(westBelowRoofGroup, 1.56, 0.09, 7.7, 31.86, 2.74, -12.3, darkAsbesRoofMat);
+  darkSlopeWest.rotation.z = 0.24;
+  const darkSlopeEast = addBox(westBelowRoofGroup, 1.56, 0.09, 7.7, 33.24, 2.74, -12.3, darkAsbesRoofMat);
+  darkSlopeEast.rotation.z = -0.24;
+  // Subtle pale weathered mineral streak patches along dark roof slope (Photo 10)
+  const roofStreak1 = addBox(westBelowRoofGroup, 0.92, 0.02, 2.1, 33.18, 2.81, -11.4, weatheredStreakMat);
+  roofStreak1.rotation.z = -0.24;
+  const roofStreak2 = addBox(westBelowRoofGroup, 0.78, 0.02, 1.85, 33.22, 2.8, -13.9, weatheredStreakMat);
+  roofStreak2.rotation.z = -0.24;
+  addBox(westBelowRoofGroup, 0.22, 0.14, 7.72, 32.55, 2.94, -12.3, darkAsbesRoofMat);
+  // 3 loose terracotta clay tiles resting on the dark roof slope to weigh down the sheets (exact Photo 10 detail)
+  for (const [tx, ty, tz, ry] of [
+    [33.14, 2.84, -11.9, 0.22],
+    [33.26, 2.81, -12.8, -0.35],
+    [32.98, 2.88, -12.25, 0.58],
+  ] as const) {
+    const looseTile = addBox(
+      westBelowRoofGroup,
+      0.34,
+      0.032,
+      0.46,
+      tx,
+      ty,
+      tz,
+      terracottaTileLooseMat
+    );
+    looseTile.rotation.set(0.05, ry, -0.24);
+  }
+  housesGroup.add(westBelowRoofGroup);
+
+  // 5D. Photo 11: 2 White Split-AC Outdoor Condenser Units on Triangular Galvanized Brackets bolted to Betuah West Wall
+  const westAcGroup = new THREE.Group();
+  westAcGroup.name = 'BetuahWestWallOutdoorAcUnits';
+  const betuahWestWallX = 34.68;
+  for (const acZ of [-10.35, -13.55]) {
+    // Pair of triangular galvanized steel L-brackets bolted flush to Betuah West exterior wall (x = 34.68)
+    for (const bz of [-0.28, 0.28]) {
+      // Vertical wall flange bolted flush at x = 34.68
+      addBox(westAcGroup, 0.035, 0.42, 0.045, betuahWestWallX - 0.018, 2.21, acZ + bz, galvanizedSteelMat);
+      // Horizontal support arm
+      addBox(westAcGroup, 0.36, 0.04, 0.045, betuahWestWallX - 0.18, 2.3, acZ + bz, galvanizedSteelMat);
+      // Diagonal bracing strut from lower wall flange to outer arm tip
+      const strut = addBox(westAcGroup, 0.42, 0.032, 0.036, betuahWestWallX - 0.17, 2.16, acZ + bz, galvanizedSteelMat);
+      strut.rotation.z = -0.68;
+    }
+    // White outdoor AC condenser cabinet sitting solidly on bracket horizontal arms (bottom y = 2.32)
+    addBox(westAcGroup, 0.28, 0.54, 0.76, betuahWestWallX - 0.16, 2.59, acZ, acWhiteMat);
+    // Dark circular fan grille facing West (-X)
+    const fanGrille = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 14)),
+      acGrilleMat
+    );
+    fanGrille.rotation.z = Math.PI / 2;
+    fanGrille.position.set(betuahWestWallX - 0.305, 2.59, acZ - 0.1);
+    westAcGroup.add(fanGrille);
+    // Side intake louvers on cabinet
+    for (let lv = 0; lv < 4; lv++) {
+      addBox(westAcGroup, 0.18, 0.025, 0.015, betuahWestWallX - 0.16, 2.44 + lv * 0.095, acZ + 0.382, acGrilleMat);
+    }
+    // Insulated copper refrigerant tubing entering Betuah West wall cleanly
+    addBox(westAcGroup, 0.14, 0.035, 0.045, betuahWestWallX - 0.05, 2.44, acZ + 0.41, copperPipeMat);
+    addBox(westAcGroup, 0.035, 0.56, 0.045, betuahWestWallX - 0.02, 2.72, acZ + 0.41, copperPipeMat);
+  }
+  // Hanging white power cable + 2-pin plug dangling just outside West balcony railing (Photo 11 left edge)
+  const plugCordCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(34.72, 4.18, -9.65),
+    new THREE.Vector3(34.67, 3.88, -9.63),
+    new THREE.Vector3(34.7, 3.56, -9.66),
+  ]);
+  westAcGroup.add(
+    new THREE.Mesh(trackGeo(new THREE.TubeGeometry(plugCordCurve, 10, 0.006, 5, false)), whiteCordMat)
+  );
+  addBox(westAcGroup, 0.024, 0.048, 0.036, 34.7, 3.53, -9.66, whiteCordMat);
+  addBox(westAcGroup, 0.006, 0.022, 0.006, 34.7, 3.495, -9.65, galvanizedSteelMat);
+  addBox(westAcGroup, 0.006, 0.022, 0.006, 34.7, 3.495, -9.67, galvanizedSteelMat);
+  treesGroup.add(westAcGroup);
+
   // =========================================================================
-  // 6. FOREGROUND BRIGHT LIME-GREEN FOLIAGE (PHOTO 1) & GIANT BANYAN TREE (PHOTOS 2-4)
+  // 6. FOREGROUND BRIGHT LIME-GREEN FOLIAGE (PHOTO 1), PALM TREE (PHOTOS 10-11) & GIANT BANYAN TREE
   // =========================================================================
   const photoFoliageGroup = new THREE.Group();
   photoFoliageGroup.name = 'BetuahPhotoMatchedFoliage';
   const blobGeo = trackGeo(new THREE.SphereGeometry(1.0, 10, 8));
+
+  // Grounded stems/trunks reaching FOUNDATION_BOTTOM_Y beneath lime-green West shrubs & kelor sapling
+  const addGroundedTrunk = (
+    tx: number,
+    topY: number,
+    tz: number,
+    rTop: number,
+    rBot: number
+  ): void => {
+    const h = topY - FOUNDATION_BOTTOM_Y;
+    const trunk = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(rTop, rBot, h, 8)),
+      sharedMats.treeTrunkMat
+    );
+    trunk.position.set(tx, FOUNDATION_BOTTOM_Y + h / 2, tz);
+    photoFoliageGroup.add(trunk);
+  };
+  addGroundedTrunk(31.8, 3.45, -10.8, 0.14, 0.24);
+  addGroundedTrunk(31.7, 5.2, -8.4, 0.08, 0.16);
+  addGroundedTrunk(34.7, 4.05, -24.4, 0.09, 0.16);
 
   // Bright lime-green sunlit shrub crown rising right outside West balcony center-bottom (Photo 1!)
   const limeBlobs: Array<[number, number, number, number]> = [
@@ -666,6 +909,28 @@ export function buildBetuahPhotoLandmarks({
     m.position.set(bx, by, bz);
     photoFoliageGroup.add(m);
   });
+
+  // Grounded tropical palm tree rising outside L2 West railing (Photos 10 & 11)
+  const palmX = 33.35;
+  const palmZ = -8.75;
+  const palmCrownY = 3.45;
+  addGroundedTrunk(palmX, palmCrownY, palmZ, 0.09, 0.15);
+  const frondGeo = trackGeo(new THREE.BoxGeometry(0.18, 0.016, 1.12));
+  for (let f = 0; f < 7; f++) {
+    const yaw = (f * Math.PI * 2) / 7 + 0.3;
+    const frondPivot = new THREE.Group();
+    frondPivot.position.set(palmX, palmCrownY, palmZ);
+    frondPivot.rotation.y = yaw;
+    const frondInner = new THREE.Mesh(frondGeo, palmFrondMat);
+    frondInner.position.set(0, 0.38, 0.42);
+    frondInner.rotation.x = -0.58;
+    const frondTip = new THREE.Mesh(frondGeo, brightLimeFoliageMat);
+    frondTip.scale.set(0.75, 1, 0.65);
+    frondTip.position.set(0, 0.52, 0.88);
+    frondTip.rotation.x = 0.28;
+    frondPivot.add(frondInner, frondTip);
+    photoFoliageGroup.add(frondPivot);
+  }
 
   // Giant dense dark-green Banyan / Rain Tree towering directly behind the NW Water Tower (Photos 2, 3, 4!)
   const banyanX = 34.4;

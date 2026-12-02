@@ -1562,13 +1562,16 @@ describe('betuahLayout', () => {
     expect(westKostBox.max.x).toBeLessThan(34.0);
     expect(westKostBox.max.y).toBeGreaterThan(8.5);
 
-    // ExtraJoss yellow vinyl tabletop graphic applied cleanly across all 20 customer dining tables
+    // ExtraJoss yellow vinyl tabletops (18) + West L2 balcony pale-mint Formica tabletops (2) = 20 customer dining tables
     expect(BETUAH_TABLE_EXTRAJOSS_URL).toBe('/textures/betuah/table_extrajoss.jpg');
     let extraJossTopCount = 0;
+    let formicaTopCount = 0;
     handle.group.traverse((obj) => {
       if (obj.name === 'BetuahTableExtraJossTop') extraJossTopCount += 1;
+      if (obj.name === 'BetuahTableFormicaTop') formicaTopCount += 1;
     });
-    expect(extraJossTopCount).toBe(20);
+    expect(extraJossTopCount).toBe(18);
+    expect(formicaTopCount).toBe(2);
 
     // Authentic L2 & L1 interior photo-matched props (quote posters, Wi-Fi router, toilet basin, water gallons, danglers, PLN meters)
     for (const interiorName of [
@@ -1586,6 +1589,133 @@ describe('betuahLayout', () => {
     ]) {
       expect(handle.group.getObjectByName(interiorName)).toBeDefined();
     }
+
+    handle.dispose();
+  });
+
+  it('guarantees zero floating props and zero overlapping furniture/tabletop clutter across L1, L2, and balcony foregrounds', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+    handle.group.updateMatrixWorld(true);
+
+    const requiredNames = [
+      'BetuahL1FloorSlab',
+      'BetuahL1FrontPillar',
+      'BetuahL1FrontRedBeam',
+      'BetuahL1EtalaseOvershelf',
+      'BetuahL1StoneAccentWall',
+      'BetuahCashierWhiteHelmet',
+      'BetuahL2ChestFreezer',
+      'BetuahL2StairwellRailing',
+      'BetuahL2CurtainStorageProps',
+      'BetuahL2ToiletSignPlaque',
+      'BetuahL2CeilingBattens',
+      'BetuahWestBelowDarkRoof',
+      'BetuahWestWallOutdoorAcUnits',
+    ];
+    for (const name of requiredNames) {
+      expect(handle.group.getObjectByName(name)).toBeDefined();
+    }
+
+    const boxesOverlapXZ = (a: THREE.Box3, b: THREE.Box3, margin = 0.002): boolean =>
+      a.min.x < b.max.x - margin &&
+      a.max.x > b.min.x + margin &&
+      a.min.z < b.max.z - margin &&
+      a.max.z > b.min.z + margin;
+
+    // 1. L1 front quote poster mounts flush against BetuahL1FrontPillar (zero air gap!)
+    const frontPillar = handle.group.getObjectByName('BetuahL1FrontPillar')!;
+    const kopiPoster = handle.group.getObjectByName('BetuahL1PosterKopiDingin')!;
+    const pillarBox = new THREE.Box3().setFromObject(frontPillar);
+    const posterBox = new THREE.Box3().setFromObject(kopiPoster);
+    expect(Math.abs(posterBox.max.z - pillarBox.min.z)).toBeLessThan(0.02);
+
+    // 2. L1 hanging ExtraJoss danglers attach directly into BetuahL1FrontRedBeam underside (y >= 2.98)
+    const danglers = handle.group.getObjectByName('BetuahL1HangingDanglers')!;
+    const danglerBox = new THREE.Box3().setFromObject(danglers);
+    expect(danglerBox.max.y).toBeGreaterThanOrEqual(2.98);
+
+    // 3. L1 Etalase overshelf stands solidly on etalase deck (y = 0.90) and supports the top tray
+    const overshelf = handle.group.getObjectByName('BetuahL1EtalaseOvershelf')!;
+    const overshelfBox = new THREE.Box3().setFromObject(overshelf);
+    expect(overshelfBox.min.y).toBeCloseTo(0.9, 2);
+    expect(overshelfBox.max.y).toBeGreaterThanOrEqual(1.36);
+
+    // 4. L2 Wall TV bridges solidly back to East wall (x = 45.20) via steel VESA mount
+    const wallTv = handle.group.getObjectByName('BetuahL2WallTv')!;
+    const tvBox = new THREE.Box3().setFromObject(wallTv);
+    expect(tvBox.max.x).toBeGreaterThanOrEqual(45.19);
+
+    // 5. L2 Toilet floor props (basin, cardboard box, blue WC barrel) never collide with partition or WC door
+    const toiletPartition = handle.group.getObjectByName('BetuahL2ToiletPartition')!;
+    const wcDoorPivot = handle.group.getObjectByName('BetuahWcDoorPivot')!;
+    const toiletBasin = handle.group.getObjectByName('BetuahL2ToiletBasin')!;
+    const toiletBox = handle.group.getObjectByName('BetuahL2ToiletCardboardBox')!;
+    const wcBlueBarrel = handle.group.getObjectByName('BetuahL2WcBlueBarrel')!;
+    const partBox = new THREE.Box3().setFromObject(toiletPartition);
+    const doorBox = new THREE.Box3().setFromObject(wcDoorPivot);
+    const basinBox = new THREE.Box3().setFromObject(toiletBasin);
+    const cardBox = new THREE.Box3().setFromObject(toiletBox);
+    const barrelBox = new THREE.Box3().setFromObject(wcBlueBarrel);
+
+    expect(boxesOverlapXZ(basinBox, partBox)).toBe(false);
+    expect(boxesOverlapXZ(cardBox, partBox)).toBe(false);
+    expect(boxesOverlapXZ(basinBox, cardBox)).toBe(false);
+    expect(boxesOverlapXZ(barrelBox, doorBox)).toBe(false);
+    expect(barrelBox.min.x).toBeGreaterThan(BETUAH_L2_WC_BOUNDS.doorX + 0.3);
+
+    // 6. L2 stacked stools & white RSA chest freezer both rest on L2 floor and do not overlap in XZ
+    const chestFreezer = handle.group.getObjectByName('BetuahL2ChestFreezer')!;
+    const freezerBox = new THREE.Box3().setFromObject(chestFreezer);
+    expect(freezerBox.min.y).toBeCloseTo(BETUAH_L2_FLOOR_Y, 2);
+    const stackedStools: THREE.Object3D[] = [];
+    handle.group.traverse((obj) => {
+      if (obj.name === 'BetuahL2StackedStool') stackedStools.push(obj);
+    });
+    expect(stackedStools).toHaveLength(4);
+    const bottomStoolBox = new THREE.Box3().setFromObject(stackedStools[0]);
+    expect(bottomStoolBox.min.y).toBeCloseTo(BETUAH_L2_FLOOR_Y, 2);
+    expect(boxesOverlapXZ(bottomStoolBox, freezerBox)).toBe(false);
+
+    // 7. Cashier QRIS stand and Order Pad never overlap on Meja Kasir
+    const qrisStand = handle.group.getObjectByName('BetuahCashierQrisStand')!;
+    const orderPad = handle.group.getObjectByName('BetuahCashierOrderPadGroup')!;
+    expect(
+      boxesOverlapXZ(new THREE.Box3().setFromObject(qrisStand), new THREE.Box3().setFromObject(orderPad))
+    ).toBe(false);
+
+    // 8. Every tabletop clutter item rests flush on L1 (0.768) or L2 (4.108) tabletop and never overlaps table tents
+    const clutterGroup = handle.group.getObjectByName('BetuahTableClutter')!;
+    const tableTents: THREE.Box3[] = [];
+    handle.group.traverse((obj) => {
+      if (obj.name === 'BetuahTableNumberTent') {
+        tableTents.push(new THREE.Box3().setFromObject(obj));
+      }
+    });
+    const clutterBoxes = clutterGroup.children.map((c) => new THREE.Box3().setFromObject(c));
+    expect(clutterBoxes.length).toBeGreaterThanOrEqual(20);
+    for (let i = 0; i < clutterBoxes.length; i++) {
+      const cb = clutterBoxes[i];
+      const onL1 = Math.abs(cb.min.y - 0.768) < 0.015;
+      const onL2 = Math.abs(cb.min.y - (BETUAH_L2_FLOOR_Y + 0.768)) < 0.015;
+      expect(onL1 || onL2).toBe(true);
+      for (let j = i + 1; j < clutterBoxes.length; j++) {
+        if (Math.abs(clutterBoxes[i].min.y - clutterBoxes[j].min.y) < 0.5) {
+          expect(boxesOverlapXZ(clutterBoxes[i], clutterBoxes[j])).toBe(false);
+        }
+      }
+      for (const tb of tableTents) {
+        if (Math.abs(cb.min.y - tb.min.y) < 0.5) {
+          expect(boxesOverlapXZ(cb, tb)).toBe(false);
+        }
+      }
+    }
+
+    // 9. Exterior dark roof below West balcony & foreground foliage both reach solidly below y = -1.0
+    const westDarkRoof = handle.group.getObjectByName('BetuahWestBelowDarkRoof')!;
+    const photoFoliage = handle.group.getObjectByName('BetuahPhotoMatchedFoliage')!;
+    expect(new THREE.Box3().setFromObject(westDarkRoof).min.y).toBeLessThanOrEqual(-1.0);
+    expect(new THREE.Box3().setFromObject(photoFoliage).min.y).toBeLessThanOrEqual(-1.0);
 
     handle.dispose();
   });

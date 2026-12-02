@@ -1,7 +1,7 @@
 import {
-  GLASS_DOOR_BOUNDS,
   PLAYER_EYE_HEIGHT,
   PLAYER_RADIUS,
+  POS_SATPAM_PORTAL_POSE,
   type AabbCollider2D,
 } from './labLayout';
 
@@ -90,11 +90,11 @@ export const BETUAH_ENTRANCE_BOUNDS = {
   halfWidth: 1.15,
 } as const;
 
-// Lab exit trigger region right outside/in front of RearLeftGlassDoor
+// Lab campus exit portal trigger region relocated beside Pos Satpam
 export const LAB_EXIT_PORTAL_TRIGGER = {
-  x: GLASS_DOOR_BOUNDS.x,
-  z: GLASS_DOOR_BOUNDS.z,
-  radius: 1.65,
+  x: POS_SATPAM_PORTAL_POSE.x,
+  z: POS_SATPAM_PORTAL_POSE.triggerZ,
+  radius: POS_SATPAM_PORTAL_POSE.nearRadius,
 } as const;
 
 // Betuah L1 entrance trigger region for returning to Lab UNIKOM
@@ -136,9 +136,9 @@ export const BETUAH_SPAWN_POSE: PlayerPose = {
 };
 
 export const LAB_RETURN_POSE: PlayerPose = {
-  x: GLASS_DOOR_BOUNDS.x,
+  x: POS_SATPAM_PORTAL_POSE.x,
   y: PLAYER_EYE_HEIGHT,
-  z: 6.35,
+  z: POS_SATPAM_PORTAL_POSE.triggerZ - 2.3,
   yaw: 0,
   pitch: -0.04,
 };
@@ -869,12 +869,12 @@ export function isNearLabExitDoor(x: number, z: number): boolean {
 export function isInsideLabPortalThreshold(
   x: number,
   z: number,
-  glassDoorOpen: boolean
+  _glassDoorOpen = true
 ): boolean {
-  if (!glassDoorOpen) return false;
   return (
-    Math.abs(x - GLASS_DOOR_BOUNDS.x) <= GLASS_DOOR_BOUNDS.halfWidth + 0.08 &&
-    z >= GLASS_DOOR_BOUNDS.z - 0.25
+    Math.abs(x - POS_SATPAM_PORTAL_POSE.x) <= POS_SATPAM_PORTAL_POSE.halfWidth &&
+    z >= POS_SATPAM_PORTAL_POSE.z - 0.85 &&
+    z <= POS_SATPAM_PORTAL_POSE.z + 0.85
   );
 }
 

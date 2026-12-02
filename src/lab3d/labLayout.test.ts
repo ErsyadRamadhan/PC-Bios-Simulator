@@ -8,6 +8,7 @@ import {
   extractPaletteFromPixels,
   getStandbyPalette,
 } from './projectorBeamSampler';
+import { buildLabCourtyard } from './LabCourtyardBuilder';
 import { buildLabRoom } from './RoomBuilder';
 import {
   buildProjectorEmbedUrl,
@@ -20,6 +21,7 @@ import {
   CEILING_LAMP_POSITIONS,
   LAB_COLLIDERS,
   PLAYER_RADIUS,
+  POS_SATPAM_PORTAL_POSE,
   SPAWN_POSE,
   WORKSTATION_SLOTS,
   getWorkstationSlot,
@@ -488,5 +490,101 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
     room.dispose();
     textures.dispose();
+  });
+
+  it('allows exploring the expansive UNIKOM campus courtyard outside the Lab and enforces outdoor colliders even when the door is closed', () => {
+    // Stepping out through the open glass door into veranda -> courtyard -> Pos Satpam -> East hex walkway
+    const outVeranda = resolvePlayerMovement(-3.75, 6.8, -3.75, 8.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(outVeranda.z).toBe(8.6);
+
+    const centerCourtyard = resolvePlayerMovement(-3.75, 8.6, -2.5, 13.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(centerCourtyard).toEqual({ x: -2.5, z: 13.0 });
+
+    const nearSatpamPortal = resolvePlayerMovement(
+      POS_SATPAM_PORTAL_POSE.x,
+      21.5,
+      POS_SATPAM_PORTAL_POSE.x,
+      POS_SATPAM_PORTAL_POSE.z,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true
+    );
+    expect(nearSatpamPortal).toEqual({ x: POS_SATPAM_PORTAL_POSE.x, z: POS_SATPAM_PORTAL_POSE.z });
+
+    const eastHexWalkway = resolvePlayerMovement(12.2, 22.0, 13.5, 22.8, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(eastHexWalkway).toEqual({ x: 13.5, z: 22.8 });
+
+    // Walk smoothly into the expanded South-East hex conblock plaza and South-West car parking lot
+    const southEastPlaza = resolvePlayerMovement(4.0, 26.5, 4.0, 31.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(southEastPlaza).toEqual({ x: 4.0, z: 31.0 });
+
+    const southWestCarLot = resolvePlayerMovement(-9.0, 32.0, -14.0, 32.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(southWestCarLot).toEqual({ x: -14.0, z: 32.0 });
+
+    const farWestCarLot = resolvePlayerMovement(-14.0, 32.0, -22.0, 32.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(farWestCarLot).toEqual({ x: -22.0, z: 32.0 });
+
+    // Outdoor obstacles stay solid even if glassDoorOpen === false (player closed door behind them)
+    const blockedSatpam = resolvePlayerMovement(-11.8, 21.0, -14.2, 21.0, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedSatpam.x).toBe(-11.8);
+
+    const blockedBench = resolvePlayerMovement(-4.2, 13.8, -4.2, 15.6, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedBench.z).toBe(13.8);
+
+    const blockedBanyan = resolvePlayerMovement(10.5, 16.6, 12.6, 16.6, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedBanyan.x).toBe(10.5);
+
+    const blockedEastDivider = resolvePlayerMovement(14.5, 21.0, 16.2, 21.0, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedEastDivider.x).toBe(14.5);
+
+    const blockedBlackAccord = resolvePlayerMovement(-16.8, 32.0, -16.8, 28.4, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedBlackAccord.z).toBe(32.0);
+
+    const blockedYellowHatch = resolvePlayerMovement(-13.6, 32.5, -13.6, 36.2, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedYellowHatch.z).toBe(32.5);
+
+    const blockedTealAtoz = resolvePlayerMovement(3.6, 33.0, 3.6, 36.4, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedTealAtoz.z).toBe(33.0);
+
+    const blockedMossyHero = resolvePlayerMovement(8.5, 31.8, 8.5, 34.2, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedMossyHero.z).toBe(31.8);
+
+    const blockedSeBench = resolvePlayerMovement(12.2, 26.2, 12.2, 28.4, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedSeBench.z).toBe(26.2);
+
+    const blockedSouthWall = resolvePlayerMovement(0, 37.8, 0, 39.2, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedSouthWall.z).toBe(37.8);
+
+    // Build and verify all realistic courtyard landmarks, cars, restroom wing, relocated portal, quality scaling, and clean disposal
+    const scene = new THREE.Scene();
+    const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
+
+    expect(courtyard.group.getObjectByName('LabExteriorShell')).toBeDefined();
+    expect(courtyard.group.getObjectByName('PosSatpamBuilding')).toBeDefined();
+    expect(courtyard.group.getObjectByName('OldTerracottaBuilding')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikomSkylineTower')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikomTwoStoryBuilding')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikomRestroomWing')).toBeDefined();
+    expect(courtyard.group.getObjectByName('SouthTallConcreteWall')).toBeDefined();
+    expect(courtyard.group.getObjectByName('CoveredParkingShelter')).toBeDefined();
+    expect(courtyard.group.getObjectByName('CarParkingLot')).toBeDefined();
+    expect(courtyard.group.getObjectByName('CourtyardBanyanTree')).toBeDefined();
+    expect(courtyard.group.getObjectByName('CourtyardPalmTrunks')).toBeDefined();
+    expect(courtyard.group.getObjectByName('CourtyardBenches')).toBeDefined();
+    expect(courtyard.group.getObjectByName('CourtyardMotorcycles')).toBeDefined();
+    expect(courtyard.group.getObjectByName('LabBetuahDoorPortal')).toBeDefined();
+
+    const portalHitbox = courtyard.interactables.find(
+      (obj) => obj.userData?.part === 'LAB_EXIT_PORTAL'
+    );
+    expect(portalHitbox).toBeDefined();
+    expect(portalHitbox!.name).toBe('LabExitPortalHitbox');
+
+    courtyard.applyQuality('LOW');
+    courtyard.applyQuality('MEDIUM');
+    courtyard.applyQuality('HIGH');
+    courtyard.update(0.016, 1500, 1, true);
+    courtyard.update(0.016, 2000, 0, false);
+    courtyard.dispose();
   });
 });

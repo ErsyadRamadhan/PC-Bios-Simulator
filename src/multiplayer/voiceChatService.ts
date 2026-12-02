@@ -817,7 +817,11 @@ class VoiceChatService {
       const speakerPos = remotePositions[peerId];
       if (!speakerPos) continue;
 
-      const params = computeSpatialVoiceParams(listenerPose, speakerPos, roomContext);
+      const effectiveRoomContext: SpatialRoomContext = {
+        ...roomContext,
+        glassDoorOpen: roomContext.glassDoorOpen ?? lab.glassDoorOpen,
+      };
+      const params = computeSpatialVoiceParams(listenerPose, speakerPos, effectiveRoomContext);
       const peerStore = peerStates[peerId];
       const localMuted = peerStore?.localMuted ?? false;
       const localVolume = peerStore?.localVolume ?? 1;

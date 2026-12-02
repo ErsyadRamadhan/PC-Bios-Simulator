@@ -9,7 +9,7 @@ import { BetuahClubAudioEngine } from './betuahClubAudio';
 import { BETUAH_BACKDROP_TEXTURE_URL, BETUAH_EXTERIOR_TREE_MODELS } from './betuahExterior';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { useLabStore } from '../store/useLabStore';
-import { PLAYER_EYE_HEIGHT, GLASS_DOOR_BOUNDS } from './labLayout';
+import { PLAYER_EYE_HEIGHT, GLASS_DOOR_BOUNDS, POS_SATPAM_PORTAL_POSE } from './labLayout';
 import {
   BETUAH_BOUNDS,
   BETUAH_CLUB_BOUNDS,
@@ -47,8 +47,11 @@ import {
 } from './betuahLayout';
 
 describe('betuahLayout', () => {
-  it('triggers Lab exit portal near RearLeftGlassDoor and not at Lab center', () => {
-    expect(isNearLabExitDoor(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z - 0.5)).toBe(true);
+  it('triggers Lab exit portal beside Pos Satpam and not at Lab center or Lab doorway', () => {
+    expect(isNearLabExitDoor(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.triggerZ - 0.8)).toBe(
+      true
+    );
+    expect(isNearLabExitDoor(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z)).toBe(false);
     expect(isNearLabExitDoor(0, 0)).toBe(false);
   });
 
@@ -60,10 +63,17 @@ describe('betuahLayout', () => {
       false
     );
     expect(isNearBetuahEntrance(BETUAH_ENTRANCE_BOUNDS.x, -2, 1)).toBe(false);
-    // Lab open glass door portal threshold auto-teleports only when door is open and player steps through
-    expect(isInsideLabPortalThreshold(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z - 0.1, false)).toBe(false);
-    expect(isInsideLabPortalThreshold(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z - 0.8, true)).toBe(false);
-    expect(isInsideLabPortalThreshold(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z - 0.1, true)).toBe(true);
+    // Stepping out of the Lab glass door enters the campus courtyard instead of auto-teleporting
+    expect(isInsideLabPortalThreshold(GLASS_DOOR_BOUNDS.x, GLASS_DOOR_BOUNDS.z + 0.1, true)).toBe(
+      false
+    );
+    expect(isInsideLabPortalThreshold(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z - 2.0, true)).toBe(
+      false
+    );
+    // Stepping into the relocated Pos Satpam portal archway triggers teleport to Betuah
+    expect(isInsideLabPortalThreshold(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z, false)).toBe(
+      true
+    );
   });
 
   it('staggers Lantai 2 behind Lantai 1 instead of stacking directly in one box', () => {

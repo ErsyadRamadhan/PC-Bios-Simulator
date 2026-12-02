@@ -797,4 +797,39 @@ describe('Voice UI Controls, Pause Settings & KeyV Hotkey Integration', () => {
     expect(screen.getByTestId('voice-ptt-hint')).toBeInTheDocument();
     expect(screen.queryByTestId('voice-settings-popover')).not.toBeInTheDocument();
   });
+
+  it('classifies UNIKOM campus courtyard as LAB_COURTYARD with door-dependent Lab attenuation and full Betuah isolation', () => {
+    expect(classifyVoiceZone({ x: 0, y: PLAYER_EYE_HEIGHT, z: 2 })).toBe('LAB');
+    expect(classifyVoiceZone({ x: -11.4, y: PLAYER_EYE_HEIGHT, z: 22.5 })).toBe('LAB_COURTYARD');
+    expect(classifyVoiceZone({ x: 14.5, y: PLAYER_EYE_HEIGHT, z: 22.0 })).toBe('LAB_COURTYARD');
+    expect(classifyVoiceZone({ x: -18.0, y: PLAYER_EYE_HEIGHT, z: 33.0 })).toBe('LAB_COURTYARD');
+    expect(classifyVoiceZone({ x: 10.0, y: PLAYER_EYE_HEIGHT, z: 34.0 })).toBe('LAB_COURTYARD');
+
+    // Closed Lab glass door heavily muffles voice between interior Lab and exterior courtyard
+    const doorClosed = computeSpatialVoiceParams(
+      { x: -3.75, y: PLAYER_EYE_HEIGHT, z: 6.4, yaw: Math.PI, pitch: 0 },
+      { x: -3.75, y: PLAYER_EYE_HEIGHT, z: 8.4 },
+      { spatialMode: 'PROXIMITY', betuahWcDoorOpen: false, betuahClubDoorOpen: false, glassDoorOpen: false }
+    );
+    const doorOpen = computeSpatialVoiceParams(
+      { x: -3.75, y: PLAYER_EYE_HEIGHT, z: 6.4, yaw: Math.PI, pitch: 0 },
+      { x: -3.75, y: PLAYER_EYE_HEIGHT, z: 8.4 },
+      { spatialMode: 'PROXIMITY', betuahWcDoorOpen: false, betuahClubDoorOpen: false, glassDoorOpen: true }
+    );
+    expect(doorClosed.listenerZone).toBe('LAB');
+    expect(doorClosed.speakerZone).toBe('LAB_COURTYARD');
+    expect(doorOpen.gain).toBeGreaterThan(doorClosed.gain * 3);
+    expect(doorOpen.lowpassHz).toBeGreaterThan(doorClosed.lowpassHz * 3);
+
+    // Courtyard stays completely isolated from Warmindo Betuah & Jl. Dipati Ukur
+    const isolated = computeSpatialVoiceParams(
+      { x: 14.5, y: PLAYER_EYE_HEIGHT, z: 18.0, yaw: 0, pitch: 0 },
+      { x: 17.0, y: PLAYER_EYE_HEIGHT, z: 15.0 },
+      { spatialMode: 'PROXIMITY', betuahWcDoorOpen: false, betuahClubDoorOpen: false, glassDoorOpen: true }
+    );
+    expect(isolated.listenerZone).toBe('LAB_COURTYARD');
+    expect(isolated.speakerZone).toBe('BETUAH_EXTERIOR');
+    expect(isolated.gain).toBe(0);
+    expect(isolated.audible).toBe(false);
+  });
 });

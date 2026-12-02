@@ -1,0 +1,2753 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { GraphicsQuality, InteractablePart } from '../store/useLabStore';
+import {
+  buildCampusCar,
+  createCampusVehicleResources,
+  type CampusCarSpec,
+} from './CampusVehicleBuilder';
+import {
+  GLASS_DOOR_BOUNDS,
+  POS_SATPAM_PORTAL_POSE,
+  ROOM_DEPTH,
+  ROOM_HEIGHT,
+} from './labLayout';
+import { createRealisticPortal } from './RealisticPortalMesh';
+
+export interface LabCourtyardOptions {
+  loadExternalModels?: boolean;
+}
+
+export interface LabCourtyardHandle {
+  group: THREE.Group;
+  interactables: THREE.Object3D[];
+  update: (dtSec: number, nowMs: number, outdoorBlend: number, glassDoorOpen: boolean) => void;
+  applyQuality: (quality: GraphicsQuality) => void;
+  dispose: () => void;
+}
+
+type CourtyardBikeArchetype = 'MATIC' | 'SCOOPY_RETRO' | 'MAXI' | 'CLASSIC_SPORT';
+
+interface CourtyardBikeSpec {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  steerAngle: number;
+  archetype: CourtyardBikeArchetype;
+  bodyHex: number;
+  accentHex?: number;
+  helmet?: {
+    placement: 'SEAT' | 'HANDLEBAR';
+    colorHex: number;
+  };
+  optional?: boolean;
+}
+
+const TREE_MODEL_URLS = {
+  common1: '/models/betuah/CommonTree_1.glb',
+  common3: '/models/betuah/CommonTree_3.glb',
+  common5: '/models/betuah/CommonTree_5.glb',
+  palm1: '/models/betuah/PalmTree_1.glb',
+} as const;
+
+type TreeModelKey = keyof typeof TREE_MODEL_URLS;
+
+interface GlbTreeSlot {
+  key: TreeModelKey;
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  scaleY?: number;
+  rotY: number;
+  tintHex: number;
+}
+
+function createSeededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function safeMakeCanvas(
+  width: number,
+  height: number
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = canvas.getContext('2d');
+  } catch {
+    ctx = null;
+  }
+  if (!ctx) return null;
+  return { canvas, ctx };
+}
+
+function toCanvasTexture(
+  canvas: HTMLCanvasElement,
+  repeatX = 1,
+  repeatY = 1,
+  clamp = false
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  tex.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  if (!clamp) {
+    tex.repeat.set(repeatX, repeatY);
+  }
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function drawBlotches(
+  ctx: CanvasRenderingContext2D,
+  rng: () => number,
+  w: number,
+  h: number,
+  count: number,
+  rgb: string,
+  minR: number,
+  maxR: number,
+  minA: number,
+  maxA: number
+): void {
+  for (let i = 0; i < count; i += 1) {
+    const cx = rng() * w;
+    const cy = rng() * h;
+    const r = minR + rng() * (maxR - minR);
+    const a = minA + rng() * (maxA - minA);
+    const grad = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+    grad.addColorStop(0, `rgba(${rgb}, ${a.toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+export function buildLabCourtyard(
+  scene: THREE.Scene,
+  options: LabCourtyardOptions = {}
+): LabCourtyardHandle {
+  const loadExternalModels = options.loadExternalModels !== false;
+  const group = new THREE.Group();
+  group.name = 'UnikomCampusCourtyard';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+  const interactables: THREE.Object3D[] = [];
+  let disposed = false;
+
+  const trackGeo = <T extends THREE.BufferGeometry>(geo: T): T => {
+    geometries.push(geo);
+    return geo;
+  };
+  const trackMat = <T extends THREE.Material>(mat: T): T => {
+    materials.push(mat);
+    return mat;
+  };
+  const trackTex = <T extends THREE.Texture | null>(tex: T): T => {
+    if (tex) textures.push(tex);
+    return tex;
+  };
+
+  const registerInteractable = (obj: THREE.Object3D, part: InteractablePart) => {
+    obj.userData = { ...obj.userData, part, active: true };
+    interactables.push(obj);
+  };
+
+  const addBox = (
+    parent: THREE.Object3D,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    mat: THREE.Material,
+    castShadow = false,
+    receiveShadow = false
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, d)), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = receiveShadow;
+    parent.add(mesh);
+    return mesh;
+  };
+
+  const lowQualityOptionalGroup = new THREE.Group();
+  lowQualityOptionalGroup.name = 'CourtyardOptionalDetail';
+  group.add(lowQualityOptionalGroup);
+
+  // =========================================================================
+  // 1. PROCEDURAL WEATHERED TEXTURES (BANDUNG UNIKOM CAMPUS REALISM)
+  // =========================================================================
+
+  // 1A. Hexagonal conblock paving with green moss in seams (Photo 3)
+  const hexConblockTex = (() => {
+    const c = safeMakeCanvas(512, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(3011);
+    ctx.fillStyle = '#3b4236';
+    ctx.fillRect(0, 0, 512, 512);
+
+    const r = 34;
+    const dx = r * 1.52;
+    const dy = r * Math.sqrt(3) * 0.515;
+    for (let row = -2; row < 20; row += 1) {
+      for (let col = -2; col < 14; col += 1) {
+        const cx = col * dx;
+        const cy = row * dy * 2 + (col % 2 === 0 ? 0 : dy);
+        const shade = 132 + Math.floor((rng() - 0.5) * 34);
+        const warm = Math.floor((rng() - 0.5) * 14);
+        ctx.beginPath();
+        for (let i = 0; i < 6; i += 1) {
+          const ang = (Math.PI / 3) * i;
+          const px = cx + Math.cos(ang) * (r - 2.6);
+          const py = cy + Math.sin(ang) * (r - 2.6);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = `rgb(${shade + warm}, ${shade + Math.floor(warm * 0.5)}, ${shade - 8})`;
+        ctx.fill();
+        ctx.strokeStyle = rng() > 0.35 ? 'rgba(62, 92, 34, 0.72)' : 'rgba(54, 52, 46, 0.75)';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+      }
+    }
+    drawBlotches(ctx, rng, 512, 512, 22, '66, 98, 32', 18, 64, 0.08, 0.24);
+    drawBlotches(ctx, rng, 512, 512, 18, '58, 52, 42', 20, 72, 0.06, 0.16);
+    // Tiny fallen leaves
+    for (let i = 0; i < 42; i += 1) {
+      ctx.fillStyle = rng() > 0.5 ? '#8f8743' : '#b2a648';
+      ctx.beginPath();
+      ctx.ellipse(rng() * 512, rng() * 512, 4.5, 2.2, rng() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return trackTex(toCanvasTexture(canvas, 4.5, 6.5));
+  })();
+
+  // 1B. Weathered rectangular courtyard pavers with moss & rain patina (Photo 1 & 2)
+  const courtyardPaverTex = (() => {
+    const c = safeMakeCanvas(512, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(4022);
+    ctx.fillStyle = '#53514a';
+    ctx.fillRect(0, 0, 512, 512);
+
+    const bw = 64;
+    const bh = 32;
+    for (let y = 0; y < 512; y += bh) {
+      const offset = ((y / bh) % 2) * (bw / 2);
+      for (let x = -bw; x < 512 + bw; x += bw) {
+        const base = 128 + Math.floor((rng() - 0.5) * 32);
+        const rC = base + Math.floor((rng() - 0.3) * 14);
+        const gC = base + Math.floor((rng() - 0.45) * 10);
+        const bC = base - 10 + Math.floor((rng() - 0.5) * 8);
+        ctx.fillStyle = `rgb(${rC}, ${gC}, ${bC})`;
+        ctx.fillRect(x + offset + 2, y + 2, bw - 4, bh - 4);
+      }
+    }
+    drawBlotches(ctx, rng, 512, 512, 34, '76, 102, 42', 22, 84, 0.08, 0.25);
+    drawBlotches(ctx, rng, 512, 512, 24, '48, 44, 38', 18, 70, 0.06, 0.18);
+    return trackTex(toCanvasTexture(canvas, 11, 8.5));
+  })();
+
+  // 1C. Foreground weathered concrete slab with mossy central erosion patch (Photo 1 foreground)
+  const mossyConcretePadTex = (() => {
+    const c = safeMakeCanvas(512, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(5091);
+    ctx.fillStyle = '#c4beb2';
+    ctx.fillRect(0, 0, 512, 512);
+    drawBlotches(ctx, rng, 512, 512, 50, '142, 134, 120', 22, 95, 0.08, 0.2);
+    // Concrete expansion grid lines
+    ctx.strokeStyle = 'rgba(72, 68, 60, 0.48)';
+    ctx.lineWidth = 3;
+    for (let x = 128; x < 512; x += 128) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 512);
+      ctx.stroke();
+    }
+    for (let y = 170; y < 512; y += 170) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y);
+      ctx.stroke();
+    }
+    // Signature central mossy earth patch (Photo 1 bottom-center)
+    drawBlotches(ctx, rng, 512, 512, 16, '92, 106, 52', 45, 110, 0.15, 0.34);
+    const centerMoss = ctx.createRadialGradient(262, 285, 16, 262, 285, 155);
+    centerMoss.addColorStop(0, 'rgba(84, 102, 46, 0.72)');
+    centerMoss.addColorStop(0.55, 'rgba(104, 112, 62, 0.42)');
+    centerMoss.addColorStop(1, 'rgba(116, 114, 96, 0)');
+    ctx.fillStyle = centerMoss;
+    ctx.fillRect(0, 0, 512, 512);
+    return trackTex(toCanvasTexture(canvas, 1, 1, true));
+  })();
+
+  // 1D. Weathered white-cream tropical campus stucco (Pos Satpam, Lab exterior, old building)
+  const weatheredStuccoTex = (() => {
+    const c = safeMakeCanvas(512, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(6123);
+    ctx.fillStyle = '#e8e6df';
+    ctx.fillRect(0, 0, 512, 512);
+    drawBlotches(ctx, rng, 512, 512, 45, '166, 162, 152', 20, 90, 0.05, 0.14);
+    // Subtle vertical rainwater streaks from roofline
+    for (let i = 0; i < 36; i += 1) {
+      const sx = rng() * 512;
+      const sh = 60 + rng() * 240;
+      const grad = ctx.createLinearGradient(sx, 0, sx, sh);
+      grad.addColorStop(0, 'rgba(90, 92, 86, 0.16)');
+      grad.addColorStop(1, 'rgba(90, 92, 86, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(sx, 0, 3 + rng() * 8, sh);
+    }
+    // Damp plinth shading at wall base
+    const baseGrad = ctx.createLinearGradient(0, 420, 0, 512);
+    baseGrad.addColorStop(0, 'rgba(72, 76, 68, 0)');
+    baseGrad.addColorStop(1, 'rgba(62, 66, 58, 0.34)');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 420, 512, 92);
+    return trackTex(toCanvasTexture(canvas, 2, 1));
+  })();
+
+  // 1E. Terracotta clay roof tiles (genteng oranye-cokelat, Photo 1 back-left)
+  const terracottaRoofTex = (() => {
+    const c = safeMakeCanvas(512, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(7234);
+    ctx.fillStyle = '#9a4c2d';
+    ctx.fillRect(0, 0, 512, 512);
+    const tileW = 24;
+    const tileH = 34;
+    for (let y = 0; y < 512; y += tileH) {
+      for (let x = 0; x < 512; x += tileW) {
+        const v = Math.floor((rng() - 0.5) * 28);
+        const grad = ctx.createLinearGradient(x, y, x + tileW, y);
+        grad.addColorStop(0, `rgb(${128 + v}, ${58 + Math.floor(v * 0.5)}, ${34 + Math.floor(v * 0.3)})`);
+        grad.addColorStop(0.55, `rgb(${176 + v}, ${88 + Math.floor(v * 0.5)}, ${50 + Math.floor(v * 0.3)})`);
+        grad.addColorStop(1, `rgb(${108 + v}, ${46 + Math.floor(v * 0.4)}, ${28 + Math.floor(v * 0.3)})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, tileW, tileH - 2);
+        ctx.fillStyle = 'rgba(32, 18, 12, 0.42)';
+        ctx.fillRect(x, y + tileH - 3, tileW, 3);
+      }
+    }
+    drawBlotches(ctx, rng, 512, 512, 26, '44, 38, 28', 22, 74, 0.08, 0.22);
+    return trackTex(toCanvasTexture(canvas, 4, 2.5));
+  })();
+
+  // 1F. Gray square outdoor tiles for Pos Satpam perimeter walkway (Photo 1 left)
+  const satpamTileTex = (() => {
+    const c = safeMakeCanvas(256, 256);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(8102);
+    ctx.fillStyle = '#8b8a84';
+    ctx.fillRect(0, 0, 256, 256);
+    const step = 64;
+    for (let y = 0; y < 256; y += step) {
+      for (let x = 0; x < 256; x += step) {
+        const s = 152 + Math.floor((rng() - 0.5) * 18);
+        ctx.fillStyle = `rgb(${s}, ${s - 2}, ${s - 5})`;
+        ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+      }
+    }
+    drawBlotches(ctx, rng, 256, 256, 12, '72, 74, 62', 16, 48, 0.06, 0.15);
+    return trackTex(toCanvasTexture(canvas, 2.2, 6));
+  })();
+
+  // 1G. Ringed Palm Bark Texture (Photo 1 right edge & Photo 2 foreground)
+  const palmBarkTex = (() => {
+    const c = safeMakeCanvas(256, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(9120);
+    ctx.fillStyle = '#978e7f';
+    ctx.fillRect(0, 0, 256, 512);
+    for (let y = 0; y < 512; y += 20) {
+      const shade = 132 + Math.floor((rng() - 0.5) * 26);
+      ctx.fillStyle = `rgb(${shade + 8}, ${shade + 2}, ${shade - 10})`;
+      ctx.fillRect(0, y, 256, 18);
+      ctx.fillStyle = 'rgba(58, 52, 42, 0.55)';
+      ctx.fillRect(0, y + 17, 256, 3);
+    }
+    drawBlotches(ctx, rng, 256, 512, 22, '94, 114, 72', 8, 28, 0.08, 0.22);
+    return trackTex(toCanvasTexture(canvas, 1, 3.2));
+  })();
+
+  // 1H. Furrowed Banyan / Tropical Tree Bark Texture (Photo 2-3 massive multi-trunk tree)
+  const banyanBarkTex = (() => {
+    const c = safeMakeCanvas(256, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(9412);
+    ctx.fillStyle = '#625648';
+    ctx.fillRect(0, 0, 256, 512);
+    for (let x = 0; x < 256; x += 10) {
+      const s = 84 + Math.floor((rng() - 0.5) * 32);
+      ctx.fillStyle = `rgb(${s + 10}, ${s + 2}, ${s - 8})`;
+      ctx.fillRect(x, 0, 8, 512);
+    }
+    drawBlotches(ctx, rng, 256, 512, 32, '58, 80, 42', 14, 42, 0.08, 0.24);
+    drawBlotches(ctx, rng, 256, 512, 24, '40, 34, 28', 12, 38, 0.1, 0.24);
+    return trackTex(toCanvasTexture(canvas, 1.5, 2.5));
+  })();
+
+  // 1I. Tropical Bandung Daylight Sky Dome Texture
+  const skyDomeTex = (() => {
+    const c = safeMakeCanvas(512, 256);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createSeededRng(1044);
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#78b0df');
+    grad.addColorStop(0.32, '#a7cee9');
+    grad.addColorStop(0.54, '#d9e7f3');
+    grad.addColorStop(0.65, '#e8eef3');
+    grad.addColorStop(1.0, '#8e988c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+    // Soft overcast Bandung midday clouds
+    for (let i = 0; i < 42; i += 1) {
+      const cx = rng() * 512;
+      const cy = 22 + rng() * 105;
+      const rx = 28 + rng() * 78;
+      const ry = 10 + rng() * 24;
+      const cloudGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
+      cloudGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+      cloudGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, ry / rx);
+      ctx.fillStyle = cloudGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    return trackTex(toCanvasTexture(canvas, 1, 1, true));
+  })();
+
+  const makeSignTex = (
+    bgHex: string,
+    borderHex: string,
+    title: string,
+    subtitle: string,
+    accentHex = '#bae6fd'
+  ): THREE.CanvasTexture | null => {
+    const c = safeMakeCanvas(512, 128);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = borderHex;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 112);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 31px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(title, 256, 48);
+    ctx.fillStyle = accentHex;
+    ctx.font = '600 19px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(subtitle, 256, 88);
+    return trackTex(toCanvasTexture(canvas, 1, 1, true));
+  };
+
+  const labVerandaSignTex = makeSignTex(
+    '#0046a8',
+    '#ffffff',
+    'LAB HARDWARE & JARINGAN',
+    'UNIVERSITAS KOMPUTER INDONESIA · UNIKOM'
+  );
+  const satpamGateSignTex = makeSignTex(
+    '#0b3b8c',
+    '#f59e0b',
+    'GERBANG POS SATPAM',
+    'PORTAL KE WARMINDO BETUAH / JL. DIPATI UKUR',
+    '#fde68a'
+  );
+  const posSatpamSignTex = makeSignTex(
+    '#ffffff',
+    '#0046a8',
+    'POS SATPAM',
+    'KEAMANAN KAMPUS UNIKOM',
+    '#334155'
+  );
+  if (posSatpamSignTex) {
+    // Re-draw dark text on white plaque for Pos Satpam
+    const c = safeMakeCanvas(512, 128);
+    if (c) {
+      const { canvas, ctx } = c;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = '#0046a8';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, 496, 112);
+      ctx.fillStyle = '#0046a8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 38px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('POS SATPAM', 256, 50);
+      ctx.fillStyle = '#334155';
+      ctx.font = '700 20px "Segoe UI", Arial, sans-serif';
+      ctx.fillText('KEAMANAN KAMPUS UNIKOM', 256, 92);
+      posSatpamSignTex.image = canvas;
+      posSatpamSignTex.needsUpdate = true;
+    }
+  }
+
+  // =========================================================================
+  // 2. SHARED PBR MATERIALS
+  // =========================================================================
+  const baseTerrainMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c5c52, roughness: 0.96, metalness: 0.02 })
+  );
+  const courtyardPaverMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(courtyardPaverTex ? { map: courtyardPaverTex } : { color: 0x7b786d }),
+      roughness: 0.92,
+      metalness: 0.03,
+    })
+  );
+  const hexConblockMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(hexConblockTex ? { map: hexConblockTex } : { color: 0x828475 }),
+      roughness: 0.9,
+      metalness: 0.03,
+    })
+  );
+  const mossyConcretePadMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(mossyConcretePadTex ? { map: mossyConcretePadTex } : { color: 0xb6b0a2 }),
+      roughness: 0.94,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  const weatheredWhiteMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0xe7e5de }),
+      roughness: 0.88,
+      metalness: 0.02,
+    })
+  );
+  const weatheredGrayWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0x9ca1a6 }),
+      color: 0xaab0b5,
+      roughness: 0.92,
+      metalness: 0.02,
+    })
+  );
+  const darkPlinthMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x565c62, roughness: 0.9, metalness: 0.04 })
+  );
+  const concreteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xaba79d, roughness: 0.92, metalness: 0.03 })
+  );
+  const weatheredBenchMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb9b4a8, roughness: 0.88, metalness: 0.02 })
+  );
+  const unikomBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2268c8, roughness: 0.62, metalness: 0.08 })
+  );
+  const unikomDeepBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x0b3b8c, roughness: 0.55, metalness: 0.14 })
+  );
+  const terracottaRoofMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(terracottaRoofTex ? { map: terracottaRoofTex } : { color: 0xa85231 }),
+      roughness: 0.82,
+      metalness: 0.04,
+    })
+  );
+  const satpamTileMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(satpamTileTex ? { map: satpamTileTex } : { color: 0x96958e }),
+      roughness: 0.78,
+      metalness: 0.05,
+    })
+  );
+  const darkAluMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x262c35, roughness: 0.42, metalness: 0.58 })
+  );
+  const silverAluMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.34, metalness: 0.72 })
+  );
+  const darkWindowGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x162230, roughness: 0.14, metalness: 0.42 })
+  );
+  const satpamWindowGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x8ea7a4, roughness: 0.22, metalness: 0.25 })
+  );
+  const skylineGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3b8f9c, roughness: 0.18, metalness: 0.35 })
+  );
+  const palmBarkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(palmBarkTex ? { map: palmBarkTex } : { color: 0x968c7b }),
+      roughness: 0.92,
+      metalness: 0.02,
+    })
+  );
+  const banyanBarkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(banyanBarkTex ? { map: banyanBarkTex } : { color: 0x625546 }),
+      roughness: 0.94,
+      metalness: 0.02,
+    })
+  );
+  const leafDarkMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x244a1e })
+  );
+  const leafMidMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x386b27 })
+  );
+  const leafSunMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x568d31 })
+  );
+  const mossCurbMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x586942, roughness: 0.95 })
+  );
+  const yellowPaintMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xeab308,
+      roughness: 0.76,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    })
+  );
+  const cableMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.85, metalness: 0.12 })
+  );
+  const rustOrangeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xc26a2b, roughness: 0.72, metalness: 0.25 })
+  );
+  const trashGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1f6b3b, roughness: 0.62, metalness: 0.06 })
+  );
+  const trashBagMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.42, metalness: 0.08 })
+  );
+  const hitboxMat = trackMat(
+    new THREE.MeshBasicMaterial({ visible: false, transparent: true, opacity: 0 })
+  );
+  const tallConcreteUpperMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0x8e9398 }),
+      color: 0x91969c,
+      roughness: 0.95,
+      metalness: 0.02,
+    })
+  );
+  const tallConcreteLowerMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0xb9b09f }),
+      color: 0xbeb5a2,
+      roughness: 0.94,
+      metalness: 0.02,
+    })
+  );
+  const polyBlueCanopyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      roughness: 0.28,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+    })
+  );
+  const mintCanopyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x99d6d0,
+      roughness: 0.36,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+    })
+  );
+  const restroomDoorMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x353431, roughness: 0.68, metalness: 0.14 })
+  );
+  const stairTileMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2ddd2, roughness: 0.72, metalness: 0.04 })
+  );
+  const dryPalmMat = trackMat(
+    new THREE.MeshLambertMaterial({ color: 0x8a724a })
+  );
+  const trafficConeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd95b26, roughness: 0.62, metalness: 0.05 })
+  );
+  const waterTankBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2a6fb3, roughness: 0.44, metalness: 0.1 })
+  );
+  const fadedYellowLineMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xd9b344,
+      roughness: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    })
+  );
+  const shelterRoofMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.74, metalness: 0.36 })
+  );
+
+  const greenParkingSignTex = makeSignTex('#15803d', '#ffffff', 'P', 'PARKIR MOBIL', '#dcfce7');
+
+  // =========================================================================
+  // 3. SKY DOME & OUTDOOR DAYLIGHT RIG (CROSSFADED BY outdoorBlend)
+  // =========================================================================
+  const skyDome = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(138, 24, 14)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        ...(skyDomeTex ? { map: skyDomeTex } : { color: 0xbdd8ee }),
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+      })
+    )
+  );
+  skyDome.name = 'CampusDaylightSkyDome';
+  skyDome.position.set(-2, 6, 22);
+  group.add(skyDome);
+
+  const courtyardHemi = new THREE.HemisphereLight(0xdceeff, 0x6a735c, 0.06);
+  courtyardHemi.name = 'CourtyardDaylightHemi';
+  group.add(courtyardHemi);
+
+  const courtyardSun = new THREE.DirectionalLight(0xfff5e4, 0.12);
+  courtyardSun.name = 'CourtyardDaylightSun';
+  courtyardSun.position.set(-20, 32, 36);
+  courtyardSun.target.position.set(-3, 0, 23);
+  courtyardSun.castShadow = true;
+  courtyardSun.shadow.mapSize.set(1024, 1024);
+  courtyardSun.shadow.camera.near = 4;
+  courtyardSun.shadow.camera.far = 96;
+  courtyardSun.shadow.camera.left = -34;
+  courtyardSun.shadow.camera.right = 26;
+  courtyardSun.shadow.camera.top = 32;
+  courtyardSun.shadow.camera.bottom = -32;
+  courtyardSun.shadow.bias = -0.0006;
+  courtyardSun.shadow.normalBias = 0.03;
+  group.add(courtyardSun);
+  group.add(courtyardSun.target);
+
+  // =========================================================================
+  // 4. COURTYARD GROUND LAYERS (STAGGERED Y TO PREVENT Z-FIGHTING)
+  // =========================================================================
+  const baseTerrain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(140, 140)), baseTerrainMat);
+  baseTerrain.rotation.x = -Math.PI / 2;
+  baseTerrain.position.set(-2, -0.04, 22);
+  baseTerrain.receiveShadow = true;
+  group.add(baseTerrain);
+
+  // North courtyard rectangular paver field (Photos 1 & 2)
+  const mainCourtyardFloor = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(31, 18.6)),
+    courtyardPaverMat
+  );
+  mainCourtyardFloor.rotation.x = -Math.PI / 2;
+  mainCourtyardFloor.position.set(-3.5, 0.0, 16.5);
+  mainCourtyardFloor.receiveShadow = true;
+  group.add(mainCourtyardFloor);
+
+  // Photo 1 foreground mossy concrete slab where bikes park (ends cleanly before South hex lot)
+  const mossyConcretePad = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(14.0, 6.0)),
+    mossyConcretePadMat
+  );
+  mossyConcretePad.rotation.x = -Math.PI / 2;
+  mossyConcretePad.position.set(-4.2, 0.012, 22.2);
+  mossyConcretePad.receiveShadow = true;
+  group.add(mossyConcretePad);
+
+  // Photo 2 yellow double strip across central paving
+  addBox(group, 7.2, 0.006, 0.11, 7.0, 0.016, 15.65, yellowPaintMat, false, true);
+  addBox(group, 7.2, 0.006, 0.11, 7.0, 0.016, 15.9, yellowPaintMat, false, true);
+
+  // East Wing hexagonal mossy conblock walkway (Z: 16.2..25.4, Photo 3)
+  const hexWalkwayEast = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(8.6, 9.4)), hexConblockMat);
+  hexWalkwayEast.rotation.x = -Math.PI / 2;
+  hexWalkwayEast.position.set(13.1, 0.015, 20.8);
+  hexWalkwayEast.receiveShadow = true;
+  group.add(hexWalkwayEast);
+
+  // Expansive South & South-West Hexagonal Mossy Conblock Lot (Photos 1, 2, 3, 7, 8, 10)
+  const southHexTex = hexConblockTex ? trackTex(hexConblockTex.clone()) : null;
+  if (southHexTex) {
+    southHexTex.repeat.set(22, 8.2);
+    southHexTex.needsUpdate = true;
+  }
+  const southHexMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(southHexTex ? { map: southHexTex } : { color: 0x828475 }),
+      roughness: 0.9,
+      metalness: 0.03,
+    })
+  );
+  const southHexLot = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(46.0, 14.8)), southHexMat);
+  southHexLot.rotation.x = -Math.PI / 2;
+  southHexLot.position.set(-5.6, 0.015, 32.7);
+  southHexLot.receiveShadow = true;
+  group.add(southHexLot);
+
+  // Faded yellow painted parking aisle & stall stripes on hexagonal conblock (Photos 1, 2, 3, 8)
+  addBox(group, 0.12, 0.006, 11.2, 4.8, 0.022, 32.2, fadedYellowLineMat, false, true);
+  addBox(group, 0.12, 0.006, 11.2, 1.8, 0.022, 32.2, fadedYellowLineMat, false, true);
+  addBox(group, 7.4, 0.006, 0.12, 11.6, 0.022, 26.2, fadedYellowLineMat, false, true);
+  for (const sx of [-15.3, -18.2, -21.1, -24.0]) {
+    addBox(group, 0.11, 0.006, 4.4, sx, 0.022, 28.4, fadedYellowLineMat, false, true);
+  }
+  for (const sx of [-12.2, -15.1, -18.0, -20.9]) {
+    addBox(group, 0.11, 0.006, 4.2, sx, 0.022, 36.2, fadedYellowLineMat, false, true);
+  }
+
+  // Mossy curb strip separating hexagonal walkway & banyan bed + yellow wheel-stops (Photos 2, 3, 8)
+  addBox(group, 0.24, 0.16, 9.2, 8.75, 0.08, 20.8, mossCurbMat, true, true);
+  addBox(group, 0.22, 0.14, 0.72, 9.15, 0.08, 24.4, yellowPaintMat, true, true);
+  for (const wx of [-16.8, -19.6, -22.5]) {
+    addBox(group, 1.35, 0.12, 0.22, wx, 0.075, 25.9, yellowPaintMat, true, true);
+  }
+
+  // =========================================================================
+  // 5. ZONE A: LAB BUILDING EXTERIOR SHELL & FRONT VERANDA (PHOTO 1 RED BOX)
+  // =========================================================================
+  const labShellGroup = new THREE.Group();
+  labShellGroup.name = 'LabExteriorShell';
+  const doorMinX = GLASS_DOOR_BOUNDS.x - GLASS_DOOR_BOUNDS.halfWidth;
+  const doorMaxX = GLASS_DOOR_BOUNDS.x + GLASS_DOOR_BOUNDS.halfWidth;
+  const southExtZ = ROOM_DEPTH / 2 + 0.14;
+
+  // Solid exterior South facade of the Lab split cleanly around doorway opening
+  const leftBayW = doorMinX - -7.6;
+  addBox(
+    labShellGroup,
+    leftBayW,
+    ROOM_HEIGHT + 0.25,
+    0.22,
+    -7.6 + leftBayW / 2,
+    (ROOM_HEIGHT + 0.25) / 2,
+    southExtZ,
+    weatheredWhiteMat,
+    true,
+    true
+  );
+  const rightBayW = 10.2 - doorMaxX;
+  addBox(
+    labShellGroup,
+    rightBayW,
+    ROOM_HEIGHT + 0.25,
+    0.22,
+    doorMaxX + rightBayW / 2,
+    (ROOM_HEIGHT + 0.25) / 2,
+    southExtZ,
+    weatheredWhiteMat,
+    true,
+    true
+  );
+  // Header above glass doorway opening (y: 2.58 .. 3.45)
+  const headerH = ROOM_HEIGHT + 0.25 - 2.58;
+  addBox(
+    labShellGroup,
+    GLASS_DOOR_BOUNDS.halfWidth * 2 + 0.12,
+    headerH,
+    0.22,
+    GLASS_DOOR_BOUNDS.x,
+    2.58 + headerH / 2,
+    southExtZ,
+    weatheredWhiteMat,
+    true,
+    true
+  );
+  // Lower dark plinth trim along exterior South facade
+  addBox(labShellGroup, leftBayW, 0.36, 0.25, -7.6 + leftBayW / 2, 0.18, southExtZ + 0.01, darkPlinthMat);
+  addBox(labShellGroup, rightBayW, 0.36, 0.25, doorMaxX + rightBayW / 2, 0.18, southExtZ + 0.01, darkPlinthMat);
+
+  // Solid exterior North, West, East shells + neighboring classroom wings & flat roof slab
+  addBox(labShellGroup, 17.8, ROOM_HEIGHT + 0.3, 0.26, 1.3, (ROOM_HEIGHT + 0.3) / 2, -ROOM_DEPTH / 2 - 0.14, weatheredWhiteMat, true, true);
+  addBox(labShellGroup, 0.26, ROOM_HEIGHT + 0.3, ROOM_DEPTH + 0.5, -7.6, (ROOM_HEIGHT + 0.3) / 2, 0, weatheredWhiteMat, true, true);
+  addBox(labShellGroup, 0.26, ROOM_HEIGHT + 0.3, ROOM_DEPTH + 0.5, 10.2, (ROOM_HEIGHT + 0.3) / 2, 0, weatheredWhiteMat, true, true);
+  // Roof slab over the entire Lab row + parapet
+  addBox(labShellGroup, 18.2, 0.38, ROOM_DEPTH + 0.65, 1.3, ROOM_HEIGHT + 0.24, 0, concreteMat, true, true);
+  addBox(labShellGroup, 18.4, 0.26, 0.24, 1.3, ROOM_HEIGHT + 0.52, southExtZ + 0.08, weatheredGrayWallMat, true, true);
+
+  // Veranda concrete floor slab (selasar teras Lab, Z: 7.4..9.5)
+  addBox(labShellGroup, 17.9, 0.07, 2.2, 1.3, 0.035, 8.5, concreteMat, false, true);
+  // Overhanging flat concrete veranda roof canopy (Photo 1 red box)
+  addBox(labShellGroup, 18.1, 0.24, 2.35, 1.3, 3.16, 8.62, weatheredGrayWallMat, true, true);
+  addBox(labShellGroup, 18.15, 0.1, 0.14, 1.3, 3.02, 9.74, unikomDeepBlueMat, true, false);
+
+  // Veranda support pillars at z = 9.25 (matching collider coordinates)
+  for (const px of [-6.8, -1.6, 3.0, 7.4]) {
+    addBox(labShellGroup, 0.28, 3.04, 0.28, px, 1.56, 9.25, weatheredWhiteMat, true, true);
+    addBox(labShellGroup, 0.32, 0.42, 0.32, px, 0.24, 9.25, darkPlinthMat, false, true);
+  }
+
+  // Dark-tinted classroom windows & neighboring classroom door along Lab South veranda facade
+  const extWindowXs = [-6.0, -0.35, 1.65, 4.6, 8.4];
+  for (const wx of extWindowXs) {
+    addBox(labShellGroup, 1.48, 1.24, 0.08, wx, 1.68, southExtZ + 0.1, darkAluMat);
+    addBox(labShellGroup, 1.36, 1.12, 0.04, wx, 1.68, southExtZ + 0.13, darkWindowGlassMat);
+    addBox(labShellGroup, 0.04, 1.12, 0.06, wx, 1.68, southExtZ + 0.14, darkAluMat);
+  }
+  // Neighboring classroom dark doorway (East wing, decorative)
+  addBox(labShellGroup, 1.16, 2.28, 0.1, 6.4, 1.18, southExtZ + 0.09, darkAluMat);
+  addBox(labShellGroup, 1.02, 2.14, 0.05, 6.4, 1.16, southExtZ + 0.12, darkWindowGlassMat);
+
+  // Lab Veranda Room Plaque right above our Lab's RearLeftGlassDoor
+  if (labVerandaSignTex) {
+    const signMesh = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(1.72, 0.4, 0.05)),
+      trackMat(new THREE.MeshStandardMaterial({ map: labVerandaSignTex, roughness: 0.35 }))
+    );
+    signMesh.position.set(GLASS_DOOR_BOUNDS.x, 2.78, southExtZ + 0.14);
+    labShellGroup.add(signMesh);
+  }
+
+  // Two exterior AC condenser boxes mounted high beside Lab wing
+  for (const ax of [3.2, 5.1]) {
+    addBox(labShellGroup, 0.72, 0.52, 0.28, ax, 2.58, southExtZ + 0.24, weatheredWhiteMat, true, false);
+    const fanGrill = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 14)),
+      darkAluMat
+    );
+    fanGrill.rotation.x = Math.PI / 2;
+    fanGrill.position.set(ax - 0.12, 2.58, southExtZ + 0.39);
+    labShellGroup.add(fanGrill);
+  }
+  group.add(labShellGroup);
+
+  // =========================================================================
+  // 6. ZONE B: OLD 1-STORY TERRACOTTA-ROOF CAMPUS BUILDING (PHOTO 1 BACK-LEFT)
+  // =========================================================================
+  const oldBldgGroup = new THREE.Group();
+  oldBldgGroup.name = 'OldTerracottaBuilding';
+  addBox(oldBldgGroup, 13.0, 3.45, 7.2, -14.1, 1.72, 8.1, weatheredWhiteMat, true, true);
+  addBox(oldBldgGroup, 13.1, 0.65, 7.3, -14.1, 0.32, 8.1, darkPlinthMat, false, true);
+  // Sloped terracotta clay tile roof (genteng merah-oranye)
+  const roofSlopeFront = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(13.8, 0.18, 4.4)),
+    terracottaRoofMat
+  );
+  roofSlopeFront.position.set(-14.1, 4.18, 10.15);
+  roofSlopeFront.rotation.x = 0.42;
+  roofSlopeFront.castShadow = true;
+  roofSlopeFront.receiveShadow = true;
+  const roofSlopeBack = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(13.8, 0.18, 4.4)),
+    terracottaRoofMat
+  );
+  roofSlopeBack.position.set(-14.1, 4.18, 6.05);
+  roofSlopeBack.rotation.x = -0.42;
+  roofSlopeBack.castShadow = true;
+  // Ridge cap beam
+  const ridgeCap = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(13.85, 0.24, 0.34)),
+    terracottaRoofMat
+  );
+  ridgeCap.position.set(-14.1, 5.08, 8.1);
+  // Dark shaded recessed porch + windows along South wall (z = 11.72)
+  addBox(oldBldgGroup, 5.4, 2.8, 0.12, -16.8, 1.4, 11.72, darkAluMat);
+  for (const ox of [-11.8, -9.6]) {
+    addBox(oldBldgGroup, 1.35, 1.15, 0.08, ox, 1.85, 11.74, darkAluMat);
+    addBox(oldBldgGroup, 1.2, 1.0, 0.04, ox, 1.85, 11.77, darkWindowGlassMat);
+  }
+  oldBldgGroup.add(roofSlopeFront, roofSlopeBack, ridgeCap);
+  group.add(oldBldgGroup);
+
+  // =========================================================================
+  // 7. ZONE C: DISTANT MODERN UNIKOM MAIN CAMPUS TOWER SKYLINE (PHOTO 1 TOP-LEFT)
+  // =========================================================================
+  const skylineGroup = new THREE.Group();
+  skylineGroup.name = 'UnikomSkylineTower';
+  // 7-story crisp white architectural tower behind the trees on North-West horizon
+  addBox(skylineGroup, 17.5, 22.5, 11.0, -24.5, 11.2, -14.0, weatheredWhiteMat);
+  for (let floor = 0; floor < 6; floor += 1) {
+    const fy = 4.2 + floor * 3.0;
+    addBox(skylineGroup, 16.2, 1.65, 0.25, -24.5, fy, -8.45, skylineGlassMat);
+    // Vertical architectural mullions
+    for (let mx = -31.5; mx <= -17.5; mx += 2.8) {
+      addBox(skylineGroup, 0.32, 2.8, 0.36, mx, fy, -8.38, weatheredWhiteMat);
+    }
+  }
+  // Iconic turquoise-blue rooftop glass skylight pergola frame (Photo 1 upper-left)
+  addBox(skylineGroup, 14.5, 2.8, 7.6, -24.5, 23.8, -14.0, skylineGlassMat);
+  for (let gx = -31.0; gx <= -18.0; gx += 2.6) {
+    addBox(skylineGroup, 0.22, 3.0, 7.9, gx, 23.8, -14.0, weatheredWhiteMat);
+  }
+  // Slim steel telecom lattice mast rising behind Pos Satpam (grounded cleanly on concrete base)
+  addBox(skylineGroup, 0.72, 0.32, 0.72, -16.2, 0.16, 15.2, concreteMat, true, true);
+  const mastPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.11, 0.24, 17.5, 6)),
+    silverAluMat
+  );
+  mastPole.position.set(-16.2, 8.75, 15.2);
+  skylineGroup.add(mastPole);
+  group.add(skylineGroup);
+
+  // =========================================================================
+  // 8. ZONE D: POS SATPAM + RELOCATED BETUAH DIMENSIONAL PORTAL (PHOTO 1 LEFT)
+  // =========================================================================
+  const satpamGroup = new THREE.Group();
+  satpamGroup.name = 'PosSatpamBuilding';
+  // Main crisp white boxy guard house (X: -20.0 .. -13.0, Z: 17.5 .. 24.8)
+  addBox(satpamGroup, 7.0, 3.25, 7.3, -16.5, 1.62, 21.15, weatheredWhiteMat, true, true);
+  // Thick overhanging flat concrete slab roof canopy (signature Photo 1 detail)
+  addBox(satpamGroup, 8.2, 0.56, 8.3, -16.2, 3.52, 21.15, weatheredWhiteMat, true, true);
+  addBox(satpamGroup, 8.28, 0.08, 8.38, -16.2, 3.82, 21.15, weatheredGrayWallMat, false, true);
+
+  // Silver-aluminum framed sliding windows on East wall (staggered X depths -> zero z-fighting)
+  addBox(satpamGroup, 0.06, 1.72, 2.86, -12.97, 1.68, 20.0, silverAluMat);
+  addBox(satpamGroup, 0.02, 1.54, 2.68, -12.925, 1.68, 20.0, satpamWindowGlassMat);
+  addBox(satpamGroup, 0.03, 1.56, 0.06, -12.905, 1.68, 20.0, silverAluMat);
+  // Sliding window on South-facing front wall (staggered Z depths -> zero z-fighting)
+  addBox(satpamGroup, 2.6, 1.72, 0.06, -15.3, 1.68, 24.83, silverAluMat);
+  addBox(satpamGroup, 2.42, 1.54, 0.02, -15.3, 1.68, 24.875, satpamWindowGlassMat);
+  addBox(satpamGroup, 0.06, 1.56, 0.03, -15.3, 1.68, 24.895, silverAluMat);
+
+  // Wall speaker/intercom lamp box under roof overhang + blue notice flyer (Photo 1)
+  addBox(satpamGroup, 0.42, 0.2, 0.24, -14.2, 3.04, 24.9, darkAluMat);
+  addBox(satpamGroup, 0.28, 0.36, 0.04, -12.96, 1.72, 22.8, unikomBlueMat);
+  addBox(satpamGroup, 0.24, 0.34, 0.14, -12.94, 1.12, 22.75, weatheredGrayWallMat);
+
+  // Pos Satpam signboard on East fascia
+  if (posSatpamSignTex) {
+    const plaque = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.05, 0.42, 1.65)),
+      trackMat(new THREE.MeshStandardMaterial({ map: posSatpamSignTex, roughness: 0.35 }))
+    );
+    plaque.position.set(-12.08, 3.52, 21.15);
+    satpamGroup.add(plaque);
+  }
+
+  // Raised gray tiled walkway apron along East & South side of Pos Satpam
+  addBox(satpamGroup, 1.45, 0.06, 7.9, -12.3, 0.03, 21.2, satpamTileMat, false, true);
+
+  // Two rust-orange rope bollards just North of Pos Satpam (Photo 1 detail)
+  for (const bz of [15.5, 16.35]) {
+    const post = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.045, 0.055, 0.92, 10)),
+      rustOrangeMat
+    );
+    post.position.set(-13.7, 0.46, bz);
+    post.castShadow = true;
+    satpamGroup.add(post);
+  }
+  addBox(satpamGroup, 0.03, 0.03, 0.88, -13.7, 0.72, 15.92, cableMat);
+
+  // Connected Terracotta-Roof Annex West of Pos Satpam + Blue Rooftop Water Tank (Photos 1 & 8)
+  addBox(satpamGroup, 10.6, 3.15, 8.2, -25.3, 1.575, 19.6, weatheredWhiteMat, true, true);
+  addBox(satpamGroup, 10.7, 0.45, 8.3, -25.3, 0.225, 19.6, darkPlinthMat, false, true);
+  const annexRoofFront = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(11.4, 0.18, 5.1)),
+    terracottaRoofMat
+  );
+  annexRoofFront.position.set(-25.3, 3.92, 22.05);
+  annexRoofFront.rotation.x = 0.38;
+  annexRoofFront.castShadow = true;
+  annexRoofFront.receiveShadow = true;
+  const annexRoofBack = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(11.4, 0.18, 5.1)),
+    terracottaRoofMat
+  );
+  annexRoofBack.position.set(-25.3, 3.92, 17.15);
+  annexRoofBack.rotation.x = -0.38;
+  const annexRidge = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(11.45, 0.24, 0.34)),
+    terracottaRoofMat
+  );
+  annexRidge.position.set(-25.3, 4.78, 19.6);
+  satpamGroup.add(annexRoofFront, annexRoofBack, annexRidge);
+  // Recessed South windows & outdoor AC unit on terracotta annex (staggered Z -> zero z-fighting)
+  for (const ax of [-22.4, -26.2]) {
+    addBox(satpamGroup, 1.95, 1.28, 0.06, ax, 1.72, 23.72, silverAluMat);
+    addBox(satpamGroup, 1.8, 1.14, 0.02, ax, 1.72, 23.765, satpamWindowGlassMat);
+  }
+  addBox(satpamGroup, 0.72, 0.48, 0.28, -24.2, 2.74, 23.88, weatheredWhiteMat, true, false);
+  // Iconic blue rooftop water tank (toren biru) visible behind Pos Satpam flat roof (Photo 8)
+  const waterTank = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.68, 0.72, 1.48, 16)),
+    waterTankBlueMat
+  );
+  waterTank.position.set(-19.2, 4.58, 21.8);
+  waterTank.castShadow = true;
+  satpamGroup.add(waterTank);
+  // Tall palm with drooping dried brown lower fronds at terracotta annex corner (Photos 1 & 8)
+  const cornerPalm = new THREE.Group();
+  cornerPalm.position.set(-21.2, 0, 23.6);
+  const cpTrunk = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.18, 0.26, 6.2, 10)),
+    palmBarkMat
+  );
+  cpTrunk.position.y = 3.1;
+  cpTrunk.castShadow = true;
+  cornerPalm.add(cpTrunk);
+  for (let f = 0; f < 9; f += 1) {
+    const ang = (f / 9) * Math.PI * 2;
+    const frond = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.38, 0.05, 2.55)),
+      f % 2 === 0 ? leafMidMat : leafSunMat
+    );
+    frond.position.set(Math.sin(ang) * 1.15, 6.05, Math.cos(ang) * 1.15);
+    frond.rotation.y = ang;
+    frond.rotation.x = 0.26;
+    cornerPalm.add(frond);
+  }
+  // Drooping dried brown fronds hugging upper trunk (exact Photo 1 detail)
+  for (let d = 0; d < 4; d += 1) {
+    const ang = d * 1.55 + 0.3;
+    const dryFrond = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.32, 1.75, 0.12)),
+      dryPalmMat
+    );
+    dryFrond.position.set(Math.sin(ang) * 0.24, 4.75, Math.cos(ang) * 0.24);
+    dryFrond.rotation.y = ang;
+    dryFrond.rotation.z = 0.14;
+    cornerPalm.add(dryFrond);
+  }
+  satpamGroup.add(cornerPalm);
+  group.add(satpamGroup);
+
+  // RELOCATED BETUAH DIMENSIONAL PORTAL RIGHT BESIDE POS SATPAM
+  const portalArchGroup = new THREE.Group();
+  portalArchGroup.name = 'PosSatpamBetuahGate';
+  const pxPortal = POS_SATPAM_PORTAL_POSE.x;
+  const pzPortal = POS_SATPAM_PORTAL_POSE.z;
+
+  // Sleek dark-steel & UNIKOM-blue campus exit archway flanking the volumetric portal
+  addBox(portalArchGroup, 0.24, 2.72, 0.36, pxPortal - 0.96, 1.36, pzPortal, darkAluMat, true, true);
+  addBox(portalArchGroup, 0.24, 2.72, 0.36, pxPortal + 0.96, 1.36, pzPortal, darkAluMat, true, true);
+  addBox(portalArchGroup, 2.26, 0.32, 0.42, pxPortal, 2.76, pzPortal, unikomDeepBlueMat, true, true);
+  addBox(portalArchGroup, 2.18, 0.07, 0.48, pxPortal, 0.035, pzPortal, concreteMat, false, true);
+  // Slim rear panel directly behind portal so South & East stay completely open to the car parking lot
+  addBox(portalArchGroup, 2.12, 2.66, 0.12, pxPortal, 1.35, pzPortal + 0.52, darkAluMat, true, true);
+
+  if (satpamGateSignTex) {
+    const gateSign = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(2.14, 0.52, 0.06)),
+      trackMat(new THREE.MeshStandardMaterial({ map: satpamGateSignTex, roughness: 0.32 }))
+    );
+    gateSign.position.set(pxPortal, 3.16, pzPortal - 0.14);
+    gateSign.rotation.y = Math.PI;
+    portalArchGroup.add(gateSign);
+    // Double-sided readability
+    const gateSignFront = gateSign.clone();
+    gateSignFront.position.set(pxPortal, 3.16, pzPortal - 0.18);
+    gateSignFront.rotation.y = 0;
+    portalArchGroup.add(gateSignFront);
+  }
+
+  const betuahPortal = createRealisticPortal({
+    variant: 'BETUAH_DOORWAY',
+    width: 1.54,
+    height: 2.38,
+    facingZ: -1,
+    includeFloorCaustics: true,
+    name: 'LabBetuahDoorPortal',
+  });
+  betuahPortal.group.position.set(pxPortal, 1.24, pzPortal);
+  betuahPortal.group.visible = true;
+  portalArchGroup.add(betuahPortal.group);
+
+  const labExitPortalHitbox = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.75, 2.55, 0.72)),
+    hitboxMat
+  );
+  labExitPortalHitbox.name = 'LabExitPortalHitbox';
+  labExitPortalHitbox.position.set(pxPortal, 1.28, pzPortal);
+  registerInteractable(labExitPortalHitbox, 'LAB_EXIT_PORTAL');
+  portalArchGroup.add(labExitPortalHitbox);
+  group.add(portalArchGroup);
+
+  // =========================================================================
+  // 9. ZONE E: TREE-RING CONCRETE BENCHES, BOLLARD, CABLES & BACK-EAST WALL
+  // =========================================================================
+  const benchesGroup = new THREE.Group();
+  benchesGroup.name = 'CourtyardBenches';
+
+  const addTreeRingBench = (cx: number, cz: number, outerSize: number) => {
+    const bg = new THREE.Group();
+    bg.position.set(cx, 0, cz);
+    const half = outerSize / 2;
+    const seatW = 0.36;
+    const seatY = 0.46;
+    // 4 concrete slab seats forming square ring around tree trunk
+    addBox(bg, outerSize, 0.1, seatW, 0, seatY, -half + seatW / 2, weatheredBenchMat, true, true);
+    addBox(bg, outerSize, 0.1, seatW, 0, seatY, half - seatW / 2, weatheredBenchMat, true, true);
+    addBox(
+      bg,
+      seatW,
+      0.1,
+      outerSize - seatW * 2,
+      -half + seatW / 2,
+      seatY,
+      0,
+      weatheredBenchMat,
+      true,
+      true
+    );
+    addBox(
+      bg,
+      seatW,
+      0.1,
+      outerSize - seatW * 2,
+      half - seatW / 2,
+      seatY,
+      0,
+      weatheredBenchMat,
+      true,
+      true
+    );
+    // 8 sturdy concrete support legs
+    const legOff = half - 0.22;
+    for (const [lx, lz] of [
+      [-legOff, -legOff],
+      [legOff, -legOff],
+      [-legOff, legOff],
+      [legOff, legOff],
+      [0, -legOff],
+      [0, legOff],
+      [-legOff, 0],
+      [legOff, 0],
+    ]) {
+      addBox(bg, 0.18, 0.42, 0.18, lx, 0.21, lz, concreteMat, true, true);
+    }
+    // Earth bed inside the square ring
+    addBox(bg, outerSize - seatW * 2, 0.08, outerSize - seatW * 2, 0, 0.04, 0, mossCurbMat, false, true);
+    benchesGroup.add(bg);
+  };
+
+  addTreeRingBench(-9.8, 15.0, 2.05);
+  addTreeRingBench(-4.2, 15.6, 2.05);
+  addTreeRingBench(2.4, 16.4, 2.45);
+  // South-East tree-ring concrete bench #4 in front of UNIKOM staircase/restrooms (Photos 2 & 3)
+  addTreeRingBench(12.2, 28.4, 2.05);
+
+  // Black trash sack + blue bucket next to West tree-ring bench (Photo 1 detail)
+  const trashSack = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.28, 1)), trashBagMat);
+  trashSack.scale.set(1.0, 1.15, 0.9);
+  trashSack.position.set(-9.1, 0.26, 15.4);
+  trashSack.castShadow = true;
+  benchesGroup.add(trashSack);
+
+  const blueBucket = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.14, 0.11, 0.28, 12)),
+    unikomBlueMat
+  );
+  blueBucket.position.set(-8.65, 0.14, 15.1);
+  benchesGroup.add(blueBucket);
+
+  // Concrete Bench #5 beside Hero Leaning Mossy Tree + Concrete Stump Bollard (Photos 2 & 7)
+  addBox(benchesGroup, 2.05, 0.11, 0.72, 9.9, 0.48, 34.2, weatheredBenchMat, true, true);
+  addBox(benchesGroup, 0.2, 0.44, 0.62, 9.15, 0.22, 34.2, concreteMat, true, true);
+  addBox(benchesGroup, 0.2, 0.44, 0.62, 10.65, 0.22, 34.2, concreteMat, true, true);
+  addBox(benchesGroup, 0.24, 0.56, 0.24, 6.1, 0.28, 33.4, weatheredBenchMat, true, true);
+
+  // Weathered concrete bollard post (Photo 1 center-right)
+  addBox(benchesGroup, 0.56, 0.24, 0.56, -1.6, 0.12, 19.2, concreteMat, true, true);
+  const bollardShaft = addBox(
+    benchesGroup,
+    0.24,
+    1.18,
+    0.24,
+    -1.6,
+    0.72,
+    19.2,
+    weatheredBenchMat,
+    true,
+    true
+  );
+  bollardShaft.rotation.z = -0.06;
+  group.add(benchesGroup);
+
+  // Overhead sagging black utility cables across courtyard (Photo 1)
+  const addSaggingCable = (
+    p0: THREE.Vector3,
+    p1: THREE.Vector3,
+    sag: number
+  ) => {
+    const mid = p0.clone().lerp(p1, 0.5);
+    mid.y -= sag;
+    const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
+    const tube = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(curve, 14, 0.014, 5, false)), cableMat);
+    lowQualityOptionalGroup.add(tube);
+  };
+  addSaggingCable(new THREE.Vector3(-12.2, 3.65, 18.2), new THREE.Vector3(3.1, 4.9, 16.4), 0.72);
+  addSaggingCable(new THREE.Vector3(-12.2, 3.55, 18.4), new THREE.Vector3(-1.5, 3.25, 9.6), 0.55);
+  addSaggingCable(new THREE.Vector3(-4.2, 4.8, 15.6), new THREE.Vector3(8.8, 5.1, 23.2), 0.65);
+  addSaggingCable(new THREE.Vector3(3.0, 3.25, 9.6), new THREE.Vector3(12.6, 5.2, 16.6), 0.52);
+
+  // Back-East weathered gray perimeter wall & older 2-story gray annex (Photo 2 back-right)
+  const backEastGroup = new THREE.Group();
+  backEastGroup.name = 'BackEastCampusWall';
+  addBox(backEastGroup, 10.2, 2.35, 0.28, 15.3, 1.17, 13.45, weatheredGrayWallMat, true, true);
+  addBox(backEastGroup, 10.3, 0.14, 0.36, 15.3, 2.38, 13.45, concreteMat);
+  // Older 2-story weathered gray annex rising behind the back-east wall
+  addBox(backEastGroup, 9.6, 6.8, 4.6, 15.4, 3.4, 10.6, weatheredGrayWallMat, true, true);
+  addBox(backEastGroup, 9.9, 0.24, 5.0, 15.4, 6.9, 10.6, darkPlinthMat);
+  for (const ax of [12.4, 15.2, 18.0]) {
+    addBox(backEastGroup, 1.5, 1.15, 0.08, ax, 4.8, 12.92, darkAluMat);
+    addBox(backEastGroup, 1.38, 1.02, 0.04, ax, 4.8, 12.95, darkWindowGlassMat);
+  }
+  // Green plastic trash bin + black garbage bags along back-east wall (Photo 2)
+  const greenBin = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.2, 0.72, 12)),
+    trashGreenMat
+  );
+  greenBin.position.set(10.65, 0.36, 13.85);
+  greenBin.castShadow = true;
+  backEastGroup.add(greenBin);
+  const backSack = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.26, 1)), trashBagMat);
+  backSack.position.set(11.15, 0.22, 13.95);
+  backEastGroup.add(backSack);
+  group.add(backEastGroup);
+
+  // =========================================================================
+  // 10. ZONE F: UPGRADED 2-STORY UNIKOM WHITE-BLUE BUILDING, SKYBRIDGE STAIRS & RESTROOM WING
+  // =========================================================================
+  const unikomBldgGroup = new THREE.Group();
+  unikomBldgGroup.name = 'UnikomTwoStoryBuilding';
+  // Raised concrete terrace running full length of East building front (Z: 11.5..39.4)
+  addBox(unikomBldgGroup, 10.4, 0.16, 28.0, 22.4, 0.08, 25.5, concreteMat, false, true);
+
+  // Low white-and-UNIKOM-blue retaining wall bridging Photo 2 right -> Photo 3 left
+  addBox(unikomBldgGroup, 5.6, 0.92, 0.34, 17.6, 0.46, 13.75, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 5.64, 0.36, 0.36, 17.6, 0.2, 13.75, unikomBlueMat);
+
+  // NORTH WING (Z: 11.6 .. 22.4): Shaded ground-floor colonnade porch + L2 facade + blue polycarbonate canopy
+  // L1 recessed interior back wall behind colonnade (x = 21.8, Photo 11 left!)
+  addBox(unikomBldgGroup, 5.4, 3.45, 10.8, 24.5, 1.88, 17.0, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 0.06, 0.56, 10.8, 21.77, 0.44, 17.0, unikomBlueMat);
+  // White colonnade columns supporting L2 overhang along x = 19.65 (Photo 11)
+  for (const cz of [12.0, 15.4, 18.8, 22.1]) {
+    addBox(unikomBldgGroup, 0.36, 3.45, 0.36, 19.65, 1.88, cz, weatheredWhiteMat, true, true);
+    addBox(unikomBldgGroup, 0.39, 0.56, 0.39, 19.65, 0.44, cz, unikomBlueMat);
+  }
+  // L2 solid upper wing projecting over the colonnade (x = 19.5 .. 27.2)
+  addBox(unikomBldgGroup, 7.7, 3.72, 10.8, 23.35, 5.42, 17.0, weatheredWhiteMat, true, true);
+  // Signature UNIKOM blue horizontal bands on North Wing (L2 slab + roof trim)
+  addBox(unikomBldgGroup, 0.14, 0.56, 10.84, 19.48, 3.72, 17.0, unikomBlueMat);
+  addBox(unikomBldgGroup, 0.18, 0.4, 10.88, 19.46, 7.12, 17.0, unikomBlueMat);
+  // Translucent sky-blue polycarbonate canopy overhang above L2 windows (Photo 9 detail!)
+  const l2PolyCanopy = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.45, 0.06, 9.8)),
+    polyBlueCanopyMat
+  );
+  l2PolyCanopy.position.set(18.85, 6.26, 17.0);
+  l2PolyCanopy.rotation.z = 0.22;
+  unikomBldgGroup.add(l2PolyCanopy);
+
+  // Dark-framed horizontal classroom windows (recessed inside L1 colonnade + flush on L2, staggered X -> zero z-fighting)
+  for (const wz of [13.5, 16.4, 19.6]) {
+    addBox(unikomBldgGroup, 0.06, 1.5, 2.25, 21.77, 1.88, wz, darkAluMat);
+    addBox(unikomBldgGroup, 0.02, 1.36, 2.1, 21.725, 1.88, wz, darkWindowGlassMat);
+    addBox(unikomBldgGroup, 0.04, 1.38, 0.06, 21.705, 1.88, wz, darkAluMat);
+    addBox(unikomBldgGroup, 0.06, 1.5, 2.25, 19.47, 5.26, wz, darkAluMat);
+    addBox(unikomBldgGroup, 0.02, 1.36, 2.1, 19.425, 5.26, wz, darkWindowGlassMat);
+    addBox(unikomBldgGroup, 0.04, 1.38, 0.06, 19.405, 5.26, wz, darkAluMat);
+  }
+
+  // CENTER STAIRCASE + OPEN-AIR SKYBRIDGE & WIDE GROUND BREEZEWAY (Z: 22.4 .. 29.5, Photos 6 & 11!)
+  // 15 cream-tiled concrete steps climbing East into the open-air L2 skybridge deck (z = 22.8..24.8)
+  const stairStepCount = 15;
+  for (let i = 0; i < stairStepCount; i += 1) {
+    const t = i / stairStepCount;
+    const sx = 18.95 + t * 2.55;
+    const sy = 0.22 + t * 3.35;
+    addBox(unikomBldgGroup, 0.28, 0.22, 1.72, sx, sy, 23.85, stairTileMat, true, true);
+  }
+  // Crisp UNIKOM-blue sloped concrete stair side parapets (Photos 6 & 11)
+  const stairStringerGeo = trackGeo(new THREE.BoxGeometry(4.25, 0.88, 0.14));
+  for (const sz of [22.92, 24.78]) {
+    const stringer = new THREE.Mesh(stairStringerGeo, unikomBlueMat);
+    stringer.position.set(20.22, 2.08, sz);
+    stringer.rotation.z = 0.92;
+    stringer.castShadow = true;
+    unikomBldgGroup.add(stringer);
+  }
+  // Open-air L2 skybridge deck & blue parapet spanning over the wide ground breezeway (Z: 24.8..29.5)
+  addBox(unikomBldgGroup, 6.2, 0.34, 7.1, 23.8, 3.62, 26.0, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 0.18, 0.82, 4.9, 20.78, 4.18, 27.15, unikomBlueMat, true, true);
+  // Square white open-air L2 deck roof pillars & top lintel beam (inward at x = 20.98 -> zero z-fighting with blue parapet!)
+  for (const pz of [23.2, 26.2, 29.1]) {
+    addBox(unikomBldgGroup, 0.32, 3.35, 0.32, 20.98, 5.45, pz, weatheredWhiteMat, true, true);
+  }
+  addBox(unikomBldgGroup, 6.4, 0.42, 7.2, 23.8, 7.15, 26.0, weatheredWhiteMat, true, true);
+  // Sunlit back campus corridor visible through the open breezeway (Z: 24.8..29.4)
+  addBox(unikomBldgGroup, 0.3, 3.7, 9.6, 29.2, 1.9, 26.8, weatheredWhiteMat);
+  addBox(unikomBldgGroup, 8.2, 0.1, 4.8, 25.0, 0.14, 27.1, concreteMat, false, true);
+  // Weathered orange traffic cone standing at the breezeway entrance (Photos 5 & 6)
+  const makeTrafficCone = (parent: THREE.Object3D, cx: number, cy: number, cz: number) => {
+    addBox(parent, 0.36, 0.05, 0.36, cx, cy + 0.025, cz, darkAluMat, true, true);
+    const cone = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(0.14, 0.62, 10)),
+      trafficConeMat
+    );
+    cone.position.set(cx, cy + 0.36, cz);
+    cone.castShadow = true;
+    parent.add(cone);
+    const collar = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.072, 0.095, 0.11, 10)),
+      stairTileMat
+    );
+    collar.position.set(cx, cy + 0.44, cz);
+    parent.add(collar);
+  };
+  makeTrafficCone(unikomBldgGroup, 15.85, 0.015, 26.85);
+
+  // SOUTH RESTROOM / TOILET ANNEX (Z: 29.5 .. 39.2, exact Photo 5 & 6 right side!)
+  const restroomGroup = new THREE.Group();
+  restroomGroup.name = 'UnikomRestroomWing';
+  // Ground-floor restroom block (x: 20.2 .. 27.2) + tall plain weathered white L2 wall rising above
+  addBox(restroomGroup, 7.0, 7.4, 9.6, 23.7, 3.84, 34.4, weatheredWhiteMat, true, true);
+  addBox(restroomGroup, 0.08, 0.56, 9.62, 20.18, 0.44, 34.4, unikomBlueMat);
+  // Thin translucent mint-blue corrugated roof canopy overhanging the 4 restroom doors (Photo 5!)
+  const wcCanopy = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.35, 0.06, 8.8)),
+    mintCanopyMat
+  );
+  wcCanopy.position.set(19.55, 2.98, 33.8);
+  wcCanopy.rotation.z = 0.12;
+  restroomGroup.add(wcCanopy);
+  // 4 tall dark charcoal/brown restroom doors with tiny blue/yellow WC icon plaques (Photo 5!)
+  const wcDoorZs = [30.85, 32.15, 34.25, 35.55];
+  wcDoorZs.forEach((dz, idx) => {
+    addBox(restroomGroup, 0.08, 2.38, 0.98, 20.17, 1.35, dz, darkAluMat);
+    addBox(restroomGroup, 0.04, 2.26, 0.86, 20.125, 1.34, dz, restroomDoorMat);
+    addBox(
+      restroomGroup,
+      0.03,
+      0.15,
+      0.12,
+      20.095,
+      2.12,
+      dz,
+      idx < 2 ? unikomBlueMat : yellowPaintMat
+    );
+  });
+  unikomBldgGroup.add(restroomGroup);
+
+  // Yellow concrete-base divider posts + dark rope along East scooter row (split cleanly around breezeway!)
+  const addRopeDividerSegment = (
+    parent: THREE.Object3D,
+    points: readonly (readonly [number, number])[]
+  ) => {
+    for (let i = 0; i < points.length; i += 1) {
+      const [rx, rz] = points[i];
+      const base = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.15, 0.18, 0.32, 10)),
+        yellowPaintMat
+      );
+      base.position.set(rx, 0.16, rz);
+      base.castShadow = true;
+      const pole = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.024, 0.028, 1.02, 8)),
+        yellowPaintMat
+      );
+      pole.position.set(rx, 0.67, rz);
+      parent.add(base, pole);
+
+      if (i < points.length - 1) {
+        const [nx, nz] = points[i + 1];
+        const ropeCurve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(rx, 0.94, rz),
+          new THREE.Vector3((rx + nx) * 0.5, 0.78, (rz + nz) * 0.5),
+          new THREE.Vector3(nx, 0.94, nz)
+        );
+        const rope = new THREE.Mesh(
+          trackGeo(new THREE.TubeGeometry(ropeCurve, 10, 0.015, 5, false)),
+          cableMat
+        );
+        parent.add(rope);
+      }
+    }
+  };
+  addRopeDividerSegment(unikomBldgGroup, [
+    [15.35, 15.4],
+    [15.35, 18.1],
+    [15.35, 20.8],
+    [15.35, 23.5],
+    [15.35, 26.0],
+  ]);
+  addRopeDividerSegment(unikomBldgGroup, [
+    [15.35, 28.4],
+    [15.35, 31.2],
+    [15.35, 34.0],
+    [15.35, 37.2],
+  ]);
+  group.add(unikomBldgGroup);
+
+  // =========================================================================
+  // 11. HERO MULTI-TRUNK BANYAN TREE, RINGED PALM TRUNKS & TROPICAL CANOPY
+  // =========================================================================
+  const palmGroup = new THREE.Group();
+  palmGroup.name = 'CourtyardPalmTrunks';
+
+  const addRaffiaPalm = (x: number, z: number, height: number) => {
+    const pg = new THREE.Group();
+    pg.position.set(x, 0, z);
+    const trunk = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.16, 0.24, height, 12)),
+      palmBarkMat
+    );
+    trunk.position.y = height / 2;
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    pg.add(trunk);
+
+    // Colorful raffia strings tied around trunk (signature Photo 1-2 detail!)
+    const stringSpecs: Array<{ y: number; color: number }> = [
+      { y: 1.05, color: 0x22c55e },
+      { y: 2.15, color: 0xf472b6 },
+      { y: 2.24, color: 0x1e293b },
+      { y: 3.1, color: 0x38bdf8 },
+    ];
+    for (const s of stringSpecs) {
+      const band = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.205 - (s.y / height) * 0.04, 0.016, 6, 14)),
+        trackMat(new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.65 }))
+      );
+      band.rotation.x = Math.PI / 2 + 0.08;
+      band.position.y = s.y;
+      pg.add(band);
+    }
+    // Sculpted layered palm frond crown atop the ringed trunk (no duplicate secondary trunk!)
+    for (let ring = 0; ring < 2; ring += 1) {
+      const frondCount = ring === 0 ? 10 : 7;
+      for (let f = 0; f < frondCount; f += 1) {
+        const ang = (f / frondCount) * Math.PI * 2 + ring * 0.35;
+        const frondGroup = new THREE.Group();
+        frondGroup.position.set(0, height - 0.12 + ring * 0.24, 0);
+        frondGroup.rotation.y = ang;
+        const inner = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.36, 0.05, 1.55)),
+          ring === 0 ? leafMidMat : leafSunMat
+        );
+        inner.position.set(0, 0.12, 0.78);
+        inner.rotation.x = ring === 0 ? -0.18 : -0.42;
+        const outer = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.28, 0.04, 1.35)),
+          f % 2 === 0 ? leafDarkMat : leafMidMat
+        );
+        outer.position.set(0, -0.08, 2.02);
+        outer.rotation.x = ring === 0 ? 0.36 : 0.15;
+        frondGroup.add(inner, outer);
+        pg.add(frondGroup);
+      }
+    }
+    palmGroup.add(pg);
+  };
+  addRaffiaPalm(3.2, 24.8, 7.6);
+  addRaffiaPalm(8.8, 23.2, 7.2);
+  group.add(palmGroup);
+
+  // Hero Multi-Trunk Banyan/Ficus Tree (Photo 2 right / Photo 3 left)
+  const banyanGroup = new THREE.Group();
+  banyanGroup.name = 'CourtyardBanyanTree';
+  const bx = 12.6;
+  const bz = 16.6;
+  // Low mossy brick/concrete planter curb around banyan roots
+  addBox(banyanGroup, 3.0, 0.28, 3.0, bx, 0.14, bz, mossCurbMat, true, true);
+
+  // 6 intertwined gnarled trunks rising into sprawling limbs
+  const subTrunks: Array<[number, number, number, number, number, number]> = [
+    [0.0, 0.0, 0.34, 0.24, 5.2, 0.04],
+    [-0.42, 0.28, 0.24, 0.16, 4.9, -0.14],
+    [0.44, -0.22, 0.26, 0.18, 5.1, 0.12],
+    [-0.28, -0.45, 0.22, 0.15, 4.7, 0.11],
+    [0.32, 0.45, 0.22, 0.14, 4.8, -0.1],
+    [0.62, 0.18, 0.18, 0.12, 4.5, 0.18],
+  ];
+  for (const [ox, oz, rBot, rTop, h, tilt] of subTrunks) {
+    const tMesh = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(rTop, rBot, h, 9)),
+      banyanBarkMat
+    );
+    tMesh.position.set(bx + ox, h / 2, bz + oz);
+    tMesh.rotation.z = tilt;
+    tMesh.rotation.x = tilt * 0.7;
+    tMesh.castShadow = true;
+    tMesh.receiveShadow = true;
+    banyanGroup.add(tMesh);
+  }
+  // Overarching boughs anchored inside the multi-trunk core and rising smoothly into canopy
+  const boughSpecs: Array<[number, number, number, number, number]> = [
+    [bx + 1.8, 5.1, bz + 1.2, 4.2, -0.28],
+    [bx + 2.2, 5.4, bz + 3.0, 4.8, -0.22],
+    [bx - 1.6, 5.0, bz + 0.9, 3.8, 0.26],
+    [bx + 0.6, 5.4, bz - 1.5, 3.6, -0.2],
+  ];
+  for (const [lx, ly, lz, len, rz] of boughSpecs) {
+    const limb = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.11, 0.2, len, 7)),
+      banyanBarkMat
+    );
+    limb.position.set(lx, ly, lz);
+    limb.rotation.z = Math.PI / 2 + rz;
+    limb.rotation.y = 0.4;
+    limb.castShadow = true;
+    banyanGroup.add(limb);
+  }
+
+  // Lush layered foliage dome builder (reused for banyan + courtyard shade trees)
+  const leafClusterGeo = trackGeo(new THREE.DodecahedronGeometry(1, 1));
+  const addFoliageCloud = (
+    parent: THREE.Object3D,
+    cx: number,
+    cy: number,
+    cz: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    seed: number
+  ) => {
+    const rng = createSeededRng(seed);
+    const count = 9;
+    for (let i = 0; i < count; i += 1) {
+      const ang = (i / count) * Math.PI * 2 + rng() * 0.4;
+      const dist = (0.35 + rng() * 0.65) * Math.min(rx, rz) * 0.65;
+      const mat = i % 3 === 0 ? leafDarkMat : i % 3 === 1 ? leafMidMat : leafSunMat;
+      const puff = new THREE.Mesh(leafClusterGeo, mat);
+      const sx = rx * (0.34 + rng() * 0.24);
+      const sy = ry * (0.45 + rng() * 0.32);
+      const sz = rz * (0.34 + rng() * 0.24);
+      puff.scale.set(sx, sy, sz);
+      puff.position.set(
+        cx + Math.cos(ang) * dist,
+        cy + (rng() - 0.35) * ry * 0.7,
+        cz + Math.sin(ang) * dist
+      );
+      puff.castShadow = i < 4;
+      parent.add(puff);
+    }
+  };
+
+  addFoliageCloud(banyanGroup, bx, 6.2, bz, 5.2, 2.3, 5.0, 2101);
+  addFoliageCloud(banyanGroup, bx + 3.4, 5.7, bz + 4.4, 4.8, 1.9, 5.2, 2102);
+  addFoliageCloud(banyanGroup, bx + 2.6, 5.5, bz + 8.5, 4.2, 1.7, 4.4, 2103);
+  group.add(banyanGroup);
+
+  // Courtyard shade trees growing from the 3 tree-ring benches & old building yard
+  // Procedural fallback group hidden automatically once crisp GLB trees finish loading
+  const shadeTreeGroup = new THREE.Group();
+  shadeTreeGroup.name = 'CourtyardShadeTrees';
+  const proceduralShadeFallback = new THREE.Group();
+  proceduralShadeFallback.name = 'CourtyardShadeTreesFallback';
+  const addShadeTree = (tx: number, tz: number, h: number, canopyR: number, seed: number) => {
+    const trunk = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.18, 0.28, h, 9)),
+      banyanBarkMat
+    );
+    trunk.position.set(tx, h / 2, tz);
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    proceduralShadeFallback.add(trunk);
+    addFoliageCloud(proceduralShadeFallback, tx, h + 0.9, tz, canopyR, 2.0, canopyR, seed);
+  };
+  addShadeTree(-9.8, 15.0, 4.6, 4.0, 3101);
+  addShadeTree(-4.2, 15.6, 5.2, 4.3, 3102);
+  addShadeTree(2.4, 16.4, 5.0, 4.5, 3103);
+  addShadeTree(-15.5, 13.8, 4.8, 3.8, 3104);
+  addShadeTree(7.4, 13.2, 4.6, 4.0, 3105);
+  addShadeTree(12.2, 28.4, 4.4, 3.8, 3106);
+  shadeTreeGroup.add(proceduralShadeFallback);
+
+  // Hero Massive Leaning Mossy-Bark Shade Tree in South-East Plaza (Photos 2, 7, 10)
+  const mossyHeroTree = new THREE.Group();
+  mossyHeroTree.name = 'CourtyardHeroMossyTree';
+  const heroTrunk = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.42, 0.56, 4.9, 10)),
+    banyanBarkMat
+  );
+  heroTrunk.position.set(7.2, 2.35, 34.4);
+  heroTrunk.rotation.z = -0.22;
+  heroTrunk.rotation.x = -0.14;
+  heroTrunk.castShadow = true;
+  heroTrunk.receiveShadow = true;
+  mossyHeroTree.add(heroTrunk);
+  // Both primary limbs anchored directly inside the upper trunk crotch (~7.7, 4.5, 34.1)
+  const heroLimb1 = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.18, 0.32, 3.8, 8)),
+    banyanBarkMat
+  );
+  heroLimb1.position.set(6.55, 5.35, 33.9);
+  heroLimb1.rotation.z = 0.72;
+  heroLimb1.rotation.y = 0.18;
+  heroLimb1.castShadow = true;
+  const heroLimb2 = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.16, 0.3, 3.8, 8)),
+    banyanBarkMat
+  );
+  heroLimb2.position.set(8.85, 5.35, 34.45);
+  heroLimb2.rotation.z = -0.68;
+  heroLimb2.castShadow = true;
+  mossyHeroTree.add(heroLimb1, heroLimb2);
+  addFoliageCloud(mossyHeroTree, 7.5, 6.7, 34.2, 6.0, 2.4, 5.6, 3201);
+  shadeTreeGroup.add(mossyHeroTree);
+  group.add(shadeTreeGroup);
+
+  // =========================================================================
+  // 11B. ZONE G & H: TALL 8.8m SOUTH CONCRETE WALL, COVERED PARKING SHELTER & CAR LOT
+  // =========================================================================
+  const southWallGroup = new THREE.Group();
+  southWallGroup.name = 'SouthTallConcreteWall';
+  // Lower aged cream/ochre concrete retaining plinth (y: 0 .. 2.65m, Photos 2, 5, 7, 10)
+  addBox(southWallGroup, 58.0, 2.65, 0.55, -2.0, 1.325, 39.55, tallConcreteLowerMat, true, true);
+  addBox(southWallGroup, 58.1, 0.16, 0.64, -2.0, 2.68, 39.55, concreteMat, false, true);
+  // Towering weathered raw gray concrete neighbor wall rising up to y = 8.8m (Photos 1, 2, 5, 7, 10!)
+  addBox(southWallGroup, 58.0, 6.15, 0.6, -2.0, 5.78, 39.7, tallConcreteUpperMat, true, true);
+  // Subtle vertical expansion joints along the tall gray concrete wall
+  for (let wx = -26; wx <= 22; wx += 6) {
+    addBox(southWallGroup, 0.14, 6.1, 0.08, wx, 5.75, 39.38, darkPlinthMat);
+  }
+  // Rope divider segments along South wall scooter rows
+  addRopeDividerSegment(southWallGroup, [
+    [-4.6, 36.9],
+    [-1.6, 36.9],
+    [1.4, 36.9],
+  ]);
+  addRopeDividerSegment(southWallGroup, [
+    [6.4, 36.9],
+    [10.2, 36.9],
+    [14.2, 36.9],
+  ]);
+  group.add(southWallGroup);
+
+  // Covered Dark-Roof Parking Shelter along South-West wall (Photos 1 & 7 background!)
+  const shelterGroup = new THREE.Group();
+  shelterGroup.name = 'CoveredParkingShelter';
+  const shelterRoof = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(13.4, 0.12, 3.6)),
+    shelterRoofMat
+  );
+  shelterRoof.position.set(-22.0, 2.86, 37.6);
+  shelterRoof.rotation.x = 0.12;
+  shelterRoof.castShadow = true;
+  shelterRoof.receiveShadow = true;
+  shelterGroup.add(shelterRoof);
+  for (const px of [-28.2, -24.0, -19.8, -15.6]) {
+    addBox(shelterGroup, 0.12, 2.75, 0.12, px, 1.38, 36.05, darkAluMat, true, false);
+    addBox(shelterGroup, 0.12, 3.05, 0.12, px, 1.52, 39.1, darkAluMat, true, false);
+  }
+  if (greenParkingSignTex) {
+    const pSign = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.68, 0.56, 0.05)),
+      trackMat(new THREE.MeshStandardMaterial({ map: greenParkingSignTex, roughness: 0.35 }))
+    );
+    pSign.position.set(-15.6, 2.38, 35.98);
+    shelterGroup.add(pSign);
+  }
+  group.add(shelterGroup);
+
+  // Realistic Parked Campus Cars (Photos 1, 2, 7, 8, 10)
+  const carLotGroup = new THREE.Group();
+  carLotGroup.name = 'CarParkingLot';
+  const vehicleResources = createCampusVehicleResources();
+  const carSpecs: CampusCarSpec[] = [
+    // North Car Row in front of Pos Satpam & Terracotta Annex (Photos 1 & 8)
+    {
+      id: 'black-accord',
+      x: -16.8,
+      y: 0.015,
+      z: 28.4,
+      rotY: 0.12,
+      archetype: 'SEDAN_CLASSIC',
+      bodyHex: 0x101318,
+      rimStyle: 'WHITE_ALLOY',
+      hasSpoiler: true,
+      plateCode: 'D 1994 UX',
+    },
+    {
+      id: 'silver-brv',
+      x: -19.6,
+      y: 0.015,
+      z: 28.0,
+      rotY: 0.1,
+      archetype: 'SUV',
+      bodyHex: 0xc8ced6,
+      rimStyle: 'SILVER_ALLOY',
+      hasRoofRails: true,
+      plateCode: 'D 1428 ABG',
+    },
+    {
+      id: 'black-rush',
+      x: -22.5,
+      y: 0.015,
+      z: 27.8,
+      rotY: 0.08,
+      archetype: 'SUV',
+      bodyHex: 0x171a20,
+      rimStyle: 'SILVER_ALLOY',
+      hasRoofRails: true,
+      plateCode: 'D 1760 YTR',
+    },
+    {
+      id: 'white-mpv',
+      x: -25.4,
+      y: 0.015,
+      z: 27.6,
+      rotY: 0.06,
+      archetype: 'MPV',
+      bodyHex: 0xf1f5f9,
+      rimStyle: 'SILVER_ALLOY',
+      plateCode: 'D 1205 KLM',
+      optional: true,
+    },
+    // South Car Row by Covered Shelter (Photos 1 & 7)
+    {
+      id: 'yellow-agya',
+      x: -13.6,
+      y: 0.015,
+      z: 36.2,
+      rotY: Math.PI - 0.12,
+      archetype: 'HATCHBACK',
+      bodyHex: 0xfacc15,
+      rimStyle: 'SILVER_ALLOY',
+      plateCode: 'D 1582 JKL',
+    },
+    {
+      id: 'gray-mpv',
+      x: -16.6,
+      y: 0.015,
+      z: 36.4,
+      rotY: Math.PI - 0.08,
+      archetype: 'MPV',
+      bodyHex: 0x3b3e42,
+      rimStyle: 'SILVER_ALLOY',
+      plateCode: 'D 1639 FGH',
+    },
+    {
+      id: 'black-sw-suv',
+      x: -20.4,
+      y: 0.015,
+      z: 36.6,
+      rotY: Math.PI - 0.05,
+      archetype: 'SUV',
+      bodyHex: 0x16191e,
+      rimStyle: 'SILVER_ALLOY',
+      hasRoofRails: true,
+      plateCode: 'D 1811 BVN',
+      optional: true,
+    },
+    // South-East Teal-Blue Hyundai Atoz City Car beside Hero Mossy Tree (Photos 2, 7, 10!)
+    {
+      id: 'teal-atoz',
+      x: 3.6,
+      y: 0.015,
+      z: 36.4,
+      rotY: Math.PI + 0.05,
+      archetype: 'HATCHBACK',
+      bodyHex: 0x0e7490,
+      bumperHex: 0x4b5563,
+      rimStyle: 'BLACK_STEEL',
+      boxyCityCar: true,
+      plateCode: 'D 1148 UDN',
+    },
+  ];
+  for (const carSpec of carSpecs) {
+    const carMesh = buildCampusCar(carSpec, vehicleResources);
+    if (carSpec.optional) {
+      lowQualityOptionalGroup.add(carMesh);
+    } else {
+      carLotGroup.add(carMesh);
+    }
+  }
+  group.add(carLotGroup);
+
+  // Perimeter West closing wall & distant campus driveway treeline (no void edges!)
+  const perimeterGroup = new THREE.Group();
+  perimeterGroup.name = 'CourtyardPerimeterBackdrop';
+  addBox(perimeterGroup, 0.34, 2.4, 6.2, -17.2, 1.2, 14.5, weatheredGrayWallMat, true, true);
+  // Distant lush tree treeline behind West & South-West campus exit road
+  const backdropTrees: Array<[number, number, number]> = [
+    [-31, 26, 6.0],
+    [-32, 34, 6.4],
+    [-26, 43, 6.2],
+    [-12, 44, 6.0],
+    [4, 44, 6.2],
+    [22, 43, 5.8],
+    [-26, 12, 6.2],
+  ];
+  backdropTrees.forEach(([tx, tz, tr], i) => {
+    addFoliageCloud(lowQualityOptionalGroup, tx, 5.6, tz, tr, 3.4, tr, 4500 + i);
+  });
+  group.add(perimeterGroup);
+
+  // Optional async CC0 Quaternius GLB tree layering (skipped when loadExternalModels === false)
+  // Note: palms use our custom ringed raffia trunk + frond crown directly so there is no duplicate trunk
+  if (loadExternalModels && typeof window !== 'undefined') {
+    const glbSlots: GlbTreeSlot[] = [
+      { key: 'common5', x: -9.8, y: 0.0, z: 15.0, scale: 2.5, rotY: 0.4, tintHex: 0x3b6e28 },
+      { key: 'common3', x: -4.2, y: 0.0, z: 15.6, scale: 2.75, rotY: 1.8, tintHex: 0x346424 },
+      { key: 'common5', x: 2.4, y: 0.0, z: 16.4, scale: 2.85, rotY: 3.1, tintHex: 0x2f5e21 },
+      { key: 'common1', x: 7.4, y: 0.0, z: 13.2, scale: 2.45, rotY: 0.9, tintHex: 0x3a6a29 },
+      { key: 'common5', x: 12.6, y: 0.2, z: 16.6, scale: 3.15, rotY: 2.2, tintHex: 0x2a541d },
+      { key: 'common3', x: -15.5, y: 0.0, z: 13.8, scale: 2.4, rotY: 4.5, tintHex: 0x3e732b },
+      { key: 'common3', x: 12.2, y: 0.0, z: 28.4, scale: 2.35, rotY: 1.1, tintHex: 0x366724 },
+      { key: 'common5', x: -27.0, y: 0.0, z: 33.5, scale: 3.0, rotY: 2.7, tintHex: 0x3a6f28 },
+    ];
+    const slotsByKey = new Map<TreeModelKey, GlbTreeSlot[]>();
+    for (const s of glbSlots) {
+      const list = slotsByKey.get(s.key) ?? [];
+      list.push(s);
+      slotsByKey.set(s.key, list);
+    }
+
+    let loadedTreeKeys = 0;
+    const totalTreeKeys = slotsByKey.size;
+    const loader = new GLTFLoader();
+    for (const [key, slots] of slotsByKey.entries()) {
+      try {
+        loader.load(
+          TREE_MODEL_URLS[key],
+          (gltf) => {
+            if (disposed) {
+              gltf.scene.traverse((obj) => {
+                if (obj instanceof THREE.Mesh) obj.geometry?.dispose();
+              });
+              return;
+            }
+            const matMap = new Map<THREE.Material, THREE.MeshLambertMaterial>();
+            gltf.scene.traverse((obj) => {
+              if (!(obj instanceof THREE.Mesh)) return;
+              const convert = (src: THREE.Material): THREE.MeshLambertMaterial => {
+                const cached = matMap.get(src);
+                if (cached) return cached;
+                const std = src as THREE.MeshStandardMaterial;
+                const lambert = trackMat(
+                  new THREE.MeshLambertMaterial({
+                    color: std.color ? std.color.clone() : new THREE.Color(0x3a6b28),
+                    map: std.map ?? null,
+                  })
+                );
+                matMap.set(src, lambert);
+                return lambert;
+              };
+              if (Array.isArray(obj.material)) {
+                obj.material = obj.material.map(convert);
+              } else if (obj.material) {
+                obj.material = convert(obj.material);
+              }
+              obj.castShadow = true;
+              obj.receiveShadow = false;
+            });
+
+            for (const slot of slots) {
+              const clone = gltf.scene.clone(true);
+              clone.position.set(slot.x, slot.y, slot.z);
+              clone.rotation.y = slot.rotY;
+              clone.scale.set(slot.scale, slot.scaleY ?? slot.scale, slot.scale);
+              group.add(clone);
+            }
+            loadedTreeKeys += 1;
+            if (loadedTreeKeys >= totalTreeKeys) {
+              // Hide procedural fallback trunks/blobs once all crisp GLB shade trees are active
+              proceduralShadeFallback.visible = false;
+            }
+          },
+          undefined,
+          () => {
+            // Keep procedural foliage cleanly when GLB asset is unavailable
+          }
+        );
+      } catch {
+        // Ignore loader errors in headless/offline environments
+      }
+    }
+  }
+
+  // =========================================================================
+  // 12. REALISTIC MOTORCYCLE FLEET (~24 SCULPTED BIKES MATCHING PHOTOS 1-3)
+  // =========================================================================
+  const bikesGroup = new THREE.Group();
+  bikesGroup.name = 'CourtyardMotorcycles';
+
+  const plateCodes = [
+    'D 5077 UDN',
+    'D 6495 ABG',
+    'D 3821 KLM',
+    'D 4912 YTR',
+    'D 2714 FGH',
+    'D 5840 JKL',
+    'D 6109 BVN',
+    'D 4428 QWE',
+  ];
+  const plateMats = plateCodes.map((code, idx) => {
+    let map: THREE.CanvasTexture | null = null;
+    const c = safeMakeCanvas(128, 64);
+    if (c) {
+      const { canvas, ctx } = c;
+      const whitePlate = idx % 3 === 0;
+      ctx.fillStyle = whitePlate ? '#f8fafc' : '#0f172a';
+      ctx.fillRect(0, 0, 128, 64);
+      ctx.strokeStyle = whitePlate ? '#0f172a' : '#f8fafc';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(3, 3, 122, 58);
+      ctx.fillStyle = whitePlate ? '#0f172a' : '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText(code, 64, 34);
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`0${(idx % 9) + 1} . 29`, 64, 53);
+      map = trackTex(toCanvasTexture(canvas, 1, 1, true));
+    }
+    return trackMat(
+      new THREE.MeshStandardMaterial({
+        ...(map ? { map } : { color: 0x0f172a }),
+        roughness: 0.42,
+        metalness: 0.14,
+      })
+    );
+  });
+
+  const tireMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.92 }));
+  const seatMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.8 }));
+  const bikeDarkMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x262a32, roughness: 0.56, metalness: 0.44 })
+  );
+  const chromeBikeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.18, metalness: 0.88 })
+  );
+  const headlightMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: 0xe2e8f0,
+      emissiveIntensity: 0.14,
+      roughness: 0.12,
+    })
+  );
+  const tailLightMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.24 })
+  );
+  const helmetVisorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.12,
+      metalness: 0.24,
+      transparent: true,
+      opacity: 0.84,
+    })
+  );
+
+  const bodyMatCache = new Map<number, THREE.MeshStandardMaterial>();
+  const getBikeBodyMat = (hex: number): THREE.MeshStandardMaterial => {
+    const cached = bodyMatCache.get(hex);
+    if (cached) return cached;
+    const mat = trackMat(
+      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.26, metalness: 0.36 })
+    );
+    bodyMatCache.set(hex, mat);
+    return mat;
+  };
+
+  // Shared motorcycle component geometries (low draw overhead & crisp silhouette)
+  const tireGeo = trackGeo(new THREE.TorusGeometry(0.2, 0.06, 8, 16));
+  const maxiTireGeo = trackGeo(new THREE.TorusGeometry(0.215, 0.07, 8, 16));
+  const hubGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.055, 0.085, 8));
+  const spokeGeo = trackGeo(new THREE.BoxGeometry(0.02, 0.26, 0.024));
+  const forkGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.02, 0.56, 7));
+  const barGeo = trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.62, 8));
+  const mirrorStalkGeo = trackGeo(new THREE.CylinderGeometry(0.007, 0.007, 0.15, 5));
+  const mirrorHeadGeo = trackGeo(new THREE.BoxGeometry(0.095, 0.058, 0.02));
+  const exhaustGeo = trackGeo(new THREE.CylinderGeometry(0.042, 0.05, 0.52, 8));
+  const plateGeo = trackGeo(new THREE.BoxGeometry(0.21, 0.095, 0.012));
+  const kickstandGeo = trackGeo(new THREE.CylinderGeometry(0.01, 0.013, 0.3, 6));
+  const helmetShellGeo = trackGeo(
+    new THREE.SphereGeometry(0.13, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.68)
+  );
+  const helmetVisorGeo = trackGeo(
+    new THREE.CylinderGeometry(0.133, 0.133, 0.075, 10, 1, true, -Math.PI * 0.35, Math.PI * 0.7)
+  );
+
+  const addWheel = (parent: THREE.Object3D, isMaxi: boolean, y: number, z: number) => {
+    const wg = new THREE.Group();
+    wg.position.set(0, y, z);
+    const tire = new THREE.Mesh(isMaxi ? maxiTireGeo : tireGeo, tireMat);
+    tire.rotation.y = Math.PI / 2;
+    tire.castShadow = true;
+    const hub = new THREE.Mesh(hubGeo, bikeDarkMat);
+    hub.rotation.z = Math.PI / 2;
+    wg.add(tire, hub);
+    for (let s = 0; s < 3; s += 1) {
+      const sp = new THREE.Mesh(spokeGeo, bikeDarkMat);
+      sp.rotation.x = (s * Math.PI) / 3;
+      wg.add(sp);
+    }
+    parent.add(wg);
+  };
+
+  const addCourtyardBike = (spec: CourtyardBikeSpec, idx: number) => {
+    const bikeRoot = new THREE.Group();
+    bikeRoot.name = `CourtyardBike-${idx}`;
+    bikeRoot.position.set(spec.x, spec.y, spec.z);
+    bikeRoot.rotation.y = spec.rotY;
+
+    const isMaxi = spec.archetype === 'MAXI';
+    const isRetro = spec.archetype === 'SCOOPY_RETRO';
+    const isSport = spec.archetype === 'CLASSIC_SPORT';
+    const axleY = isMaxi ? 0.285 : 0.26;
+    const frontZ = isMaxi ? 0.62 : 0.56;
+    const rearZ = isMaxi ? -0.58 : -0.54;
+    const bodyMat = getBikeBodyMat(spec.bodyHex);
+    const accentMat = getBikeBodyMat(spec.accentHex ?? 0x1e293b);
+    const plateMat = plateMats[idx % plateMats.length];
+
+    const lean = new THREE.Group();
+    lean.rotation.z = 0.095;
+    bikeRoot.add(lean);
+
+    // Wheels
+    addWheel(lean, isMaxi, axleY, rearZ);
+    // Exhaust + CVT
+    addBox(lean, 0.1, 0.16, 0.48, -0.095, axleY + 0.03, rearZ + 0.18, bikeDarkMat);
+    const exh = new THREE.Mesh(exhaustGeo, isSport ? chromeBikeMat : bikeDarkMat);
+    exh.rotation.x = Math.PI / 2 - 0.18;
+    exh.position.set(0.16, axleY + 0.08, rearZ + 0.18);
+    lean.add(exh);
+
+    // Kickstand
+    const stand = new THREE.Mesh(kickstandGeo, bikeDarkMat);
+    stand.position.set(-0.15, 0.14, -0.08);
+    stand.rotation.z = 0.42;
+    lean.add(stand);
+
+    if (isSport) {
+      // Classic street/naked bike (RX-King / CB style from Photo 1 & 2!)
+      addBox(lean, 0.24, 0.28, 0.38, 0, 0.46, 0.02, bikeDarkMat, true, false);
+      // Sculpted fuel tank
+      addBox(lean, 0.3, 0.22, 0.48, 0, 0.78, 0.16, bodyMat, true, false);
+      // Long flat bench seat
+      addBox(lean, 0.26, 0.11, 0.64, 0, 0.76, -0.34, seatMat, true, false);
+      // White/accent rear & front fenders (Photo 2 white-fender classic bike!)
+      addBox(lean, 0.16, 0.04, 0.38, 0, 0.58, rearZ - 0.08, accentMat);
+    } else {
+      // Floorboard + scooter rear fairing body
+      addBox(lean, isMaxi ? 0.44 : 0.38, 0.08, 0.46, 0, 0.3, 0.08, bikeDarkMat, true, false);
+      addBox(
+        lean,
+        isRetro ? 0.44 : isMaxi ? 0.46 : 0.38,
+        isMaxi ? 0.34 : 0.3,
+        0.74,
+        0,
+        0.6,
+        -0.34,
+        bodyMat,
+        true,
+        false
+      );
+      addBox(lean, isMaxi ? 0.34 : 0.3, 0.11, 0.68, 0, 0.78, -0.32, seatMat, true, false);
+    }
+    // Tail light + rear plate
+    addBox(lean, 0.16, 0.08, 0.05, 0, 0.66, -0.71, tailLightMat);
+    const rearPlate = new THREE.Mesh(plateGeo, plateMat);
+    rearPlate.position.set(0, 0.44, -0.74);
+    rearPlate.rotation.x = 0.22;
+    lean.add(rearPlate);
+
+    // Steering assembly (front wheel, forks, front shield, handlebar, mirrors, front plate)
+    const steer = new THREE.Group();
+    steer.position.set(0, 0, frontZ - 0.14);
+    steer.rotation.y = spec.steerAngle;
+    lean.add(steer);
+
+    addWheel(steer, isMaxi, axleY, 0.14);
+    for (const fx of [-0.085, 0.085]) {
+      const fork = new THREE.Mesh(forkGeo, chromeBikeMat);
+      fork.position.set(fx, 0.56, 0.06);
+      fork.rotation.x = -0.26;
+      steer.add(fork);
+    }
+    if (!isSport) {
+      addBox(
+        steer,
+        isRetro ? 0.42 : isMaxi ? 0.46 : 0.38,
+        0.58,
+        0.18,
+        0,
+        0.64,
+        0.04,
+        bodyMat,
+        true,
+        false
+      );
+      addBox(steer, 0.18, 0.05, 0.32, 0, 0.5, 0.16, bodyMat);
+    } else {
+      addBox(steer, 0.16, 0.05, 0.34, 0, 0.52, 0.16, accentMat);
+    }
+
+    // Headlight + front plate
+    if (isRetro) {
+      const roundLamp = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 12)),
+        headlightMat
+      );
+      roundLamp.rotation.x = Math.PI / 2;
+      roundLamp.position.set(0, 0.88, 0.14);
+      steer.add(roundLamp);
+    } else {
+      addBox(steer, 0.2, 0.12, 0.06, 0, 0.78, 0.14, headlightMat);
+    }
+    const frontPlate = new THREE.Mesh(plateGeo, plateMat);
+    frontPlate.position.set(0, 0.62, 0.16);
+    frontPlate.rotation.x = -0.18;
+    steer.add(frontPlate);
+
+    // Handlebar & mirrors
+    const hbar = new THREE.Mesh(barGeo, isSport ? chromeBikeMat : bikeDarkMat);
+    hbar.rotation.z = Math.PI / 2;
+    hbar.position.set(0, 0.96, -0.02);
+    steer.add(hbar);
+    for (const mx of [-0.24, 0.24]) {
+      const stalk = new THREE.Mesh(mirrorStalkGeo, bikeDarkMat);
+      stalk.position.set(mx, 1.05, -0.02);
+      stalk.rotation.z = mx < 0 ? 0.24 : -0.24;
+      const head = new THREE.Mesh(mirrorHeadGeo, bikeDarkMat);
+      head.position.set(mx * 1.15, 1.13, -0.02);
+      steer.add(stalk, head);
+    }
+
+    // Realistic helmet resting on mirror/handlebar or seat
+    if (spec.helmet) {
+      const hg = new THREE.Group();
+      const shell = new THREE.Mesh(helmetShellGeo, getBikeBodyMat(spec.helmet.colorHex));
+      const visor = new THREE.Mesh(helmetVisorGeo, helmetVisorMat);
+      visor.position.set(0, 0.025, 0.004);
+      hg.add(shell, visor);
+      if (spec.helmet.placement === 'HANDLEBAR') {
+        hg.position.set(-0.24, 1.12, -0.02);
+        hg.rotation.set(0.18, 0.4, 0.12);
+        steer.add(hg);
+      } else {
+        hg.position.set(0, 0.86, -0.28);
+        hg.rotation.set(0.1, 0.6, 0);
+        lean.add(hg);
+      }
+    }
+
+    if (spec.optional) {
+      lowQualityOptionalGroup.add(bikeRoot);
+    } else {
+      bikesGroup.add(bikeRoot);
+    }
+  };
+
+  const bikeSpecs: CourtyardBikeSpec[] = [
+    // Photo 1: Beside Pos Satpam apron (left)
+    {
+      x: -9.95,
+      y: 0.01,
+      z: 20.4,
+      rotY: 2.85,
+      steerAngle: -0.28,
+      archetype: 'MATIC',
+      bodyHex: 0x1e222a,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0xf1f5f9 },
+    },
+    // Photo 1: Foreground mossy concrete pad cluster (center-right)
+    {
+      x: -2.9,
+      y: 0.012,
+      z: 22.1,
+      rotY: 2.62,
+      steerAngle: -0.24,
+      archetype: 'CLASSIC_SPORT',
+      bodyHex: 0x7f1d1d,
+      accentHex: 0x1e293b,
+    },
+    {
+      x: -1.3,
+      y: 0.012,
+      z: 22.35,
+      rotY: 2.74,
+      steerAngle: -0.22,
+      archetype: 'MAXI',
+      bodyHex: 0x181c22,
+      helmet: { placement: 'SEAT', colorHex: 0x111827 },
+    },
+    {
+      x: 0.15,
+      y: 0.012,
+      z: 22.45,
+      rotY: 2.7,
+      steerAngle: -0.26,
+      archetype: 'MAXI',
+      bodyHex: 0x202630,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x1e293b },
+    },
+    {
+      x: 1.45,
+      y: 0.012,
+      z: 22.3,
+      rotY: 2.85,
+      steerAngle: -0.2,
+      archetype: 'MATIC',
+      bodyHex: 0xe5e7eb,
+    },
+    // Photo 1: Parked along Lab veranda edge (right of doorway)
+    {
+      x: 0.85,
+      y: 0.01,
+      z: 10.1,
+      rotY: 0.32,
+      steerAngle: -0.25,
+      archetype: 'MATIC',
+      bodyHex: 0x1e293b,
+    },
+    {
+      x: 1.85,
+      y: 0.01,
+      z: 10.15,
+      rotY: -0.18,
+      steerAngle: -0.22,
+      archetype: 'MATIC',
+      bodyHex: 0xdbeafe,
+    },
+    {
+      x: 4.9,
+      y: 0.01,
+      z: 10.05,
+      rotY: 0.25,
+      steerAngle: -0.24,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0xfef3c7,
+    },
+    {
+      x: 5.95,
+      y: 0.01,
+      z: 10.15,
+      rotY: -0.2,
+      steerAngle: -0.2,
+      archetype: 'MATIC',
+      bodyHex: 0x334155,
+      optional: true,
+    },
+    // Photo 1: Shaded near old terracotta building
+    {
+      x: -8.1,
+      y: 0.01,
+      z: 12.6,
+      rotY: -1.35,
+      steerAngle: -0.26,
+      archetype: 'MATIC',
+      bodyHex: 0x27272a,
+    },
+    // Photo 2: Foreground near the two ringed palm trunks (incl. classic white-fender RX-King!)
+    {
+      x: 4.5,
+      y: 0.01,
+      z: 24.4,
+      rotY: 2.55,
+      steerAngle: -0.22,
+      archetype: 'MAXI',
+      bodyHex: 0x171a20,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x1e293b },
+    },
+    {
+      x: 5.85,
+      y: 0.01,
+      z: 24.5,
+      rotY: 2.6,
+      steerAngle: -0.24,
+      archetype: 'MATIC',
+      bodyHex: 0x1e293b,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x60a5fa },
+    },
+    {
+      x: 7.4,
+      y: 0.01,
+      z: 23.2,
+      rotY: -1.48,
+      steerAngle: 0.22,
+      archetype: 'CLASSIC_SPORT',
+      bodyHex: 0x111827,
+      accentHex: 0xf8fafc,
+      helmet: { placement: 'SEAT', colorHex: 0x18181b },
+    },
+    // Photo 2: Shaded back-east bay near gray wall
+    {
+      x: 8.9,
+      y: 0.01,
+      z: 14.4,
+      rotY: -0.45,
+      steerAngle: -0.24,
+      archetype: 'MATIC',
+      bodyHex: 0x991b1b,
+      optional: true,
+    },
+    {
+      x: 10.3,
+      y: 0.01,
+      z: 14.45,
+      rotY: -0.35,
+      steerAngle: -0.22,
+      archetype: 'MATIC',
+      bodyHex: 0x1f2937,
+    },
+    // Photo 3: Orderly FRONT row of 9 colorful scooters behind rope divider (x = 16.4)
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 16.0,
+      rotY: -1.62,
+      steerAngle: -0.2,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0xf5f5f0,
+    },
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 17.15,
+      rotY: -1.55,
+      steerAngle: -0.22,
+      archetype: 'MATIC',
+      bodyHex: 0xf8fafc,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x1e293b },
+    },
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 18.3,
+      rotY: -1.58,
+      steerAngle: -0.18,
+      archetype: 'MATIC',
+      bodyHex: 0xe2e8f0,
+    },
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 19.45,
+      rotY: -1.52,
+      steerAngle: -0.24,
+      archetype: 'MATIC',
+      bodyHex: 0x1f2937,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x0f172a },
+    },
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 20.6,
+      rotY: -1.6,
+      steerAngle: -0.22,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0x334155,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0xdc2626 },
+    },
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 21.75,
+      rotY: -1.56,
+      steerAngle: -0.2,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0xf5e9d3,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x334155 },
+    },
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 22.9,
+      rotY: -1.54,
+      steerAngle: -0.24,
+      archetype: 'MATIC',
+      bodyHex: 0x991b1b,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x0f172a },
+    },
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 24.05,
+      rotY: -1.58,
+      steerAngle: -0.2,
+      archetype: 'MAXI',
+      bodyHex: 0x1e2229,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x1f2937 },
+    },
+    {
+      x: 16.45,
+      y: 0.01,
+      z: 25.2,
+      rotY: -1.52,
+      steerAngle: -0.22,
+      archetype: 'MAXI',
+      bodyHex: 0xf8fafc,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0xf1f5f9 },
+    },
+    // Photo 3: Rear row on raised concrete terrace beside the 2-story building (x = 18.8)
+    {
+      x: 18.85,
+      y: 0.16,
+      z: 15.2,
+      rotY: -1.45,
+      steerAngle: -0.2,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0x99d6c0,
+      optional: true,
+    },
+    {
+      x: 18.85,
+      y: 0.16,
+      z: 16.8,
+      rotY: -1.58,
+      steerAngle: -0.22,
+      archetype: 'MATIC',
+      bodyHex: 0x1e293b,
+      optional: true,
+    },
+    {
+      x: 18.85,
+      y: 0.16,
+      z: 18.4,
+      rotY: -1.52,
+      steerAngle: -0.18,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0xfef3c7,
+      optional: true,
+    },
+    {
+      x: 18.85,
+      y: 0.16,
+      z: 26.8,
+      rotY: -1.62,
+      steerAngle: -0.22,
+      archetype: 'MATIC',
+      bodyHex: 0x1f2937,
+      optional: true,
+    },
+    // Photos 5 & 6: Restroom Wing front row (angled scooters + red sportbike!)
+    {
+      x: 16.55,
+      y: 0.015,
+      z: 29.4,
+      rotY: -1.95,
+      steerAngle: -0.22,
+      archetype: 'CLASSIC_SPORT',
+      bodyHex: 0xdc2626,
+      accentHex: 0x111827,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0xf1f5f9 },
+    },
+    {
+      x: 16.65,
+      y: 0.015,
+      z: 30.8,
+      rotY: -1.75,
+      steerAngle: -0.2,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0xe8e1cf,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x1e293b },
+    },
+    {
+      x: 16.65,
+      y: 0.015,
+      z: 32.1,
+      rotY: -1.72,
+      steerAngle: -0.22,
+      archetype: 'MAXI',
+      bodyHex: 0x181c22,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x0f172a },
+    },
+    {
+      x: 16.65,
+      y: 0.015,
+      z: 33.4,
+      rotY: -1.68,
+      steerAngle: -0.2,
+      archetype: 'MATIC',
+      bodyHex: 0x1f2937,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x334155 },
+    },
+    {
+      x: 16.65,
+      y: 0.015,
+      z: 34.7,
+      rotY: -1.74,
+      steerAngle: -0.24,
+      archetype: 'MATIC',
+      bodyHex: 0x991b1b,
+      optional: true,
+    },
+    // Photos 2, 7 & 10: South-Wall scooter rows flanking the Teal-Blue Atoz (z = 38.0)
+    {
+      x: 7.4,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI - 0.14,
+      steerAngle: -0.2,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0x22d3ee, // Signature cyan/mint retro scooter right next to teal Atoz (Photo 10!)
+      helmet: { placement: 'HANDLEBAR', colorHex: 0xd6c7b2 },
+    },
+    {
+      x: 8.7,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI - 0.1,
+      steerAngle: -0.22,
+      archetype: 'MATIC',
+      bodyHex: 0x181c22,
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x111827 },
+    },
+    {
+      x: 10.1,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI - 0.08,
+      steerAngle: -0.2,
+      archetype: 'MATIC',
+      bodyHex: 0x991b1b,
+    },
+    {
+      x: 11.5,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI - 0.12,
+      steerAngle: -0.22,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0xf8fafc,
+      optional: true,
+    },
+    {
+      x: 13.0,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI - 0.06,
+      steerAngle: -0.18,
+      archetype: 'MATIC',
+      bodyHex: 0x1e293b,
+      optional: true,
+    },
+    {
+      x: 0.6,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI + 0.12,
+      steerAngle: -0.22,
+      archetype: 'MATIC',
+      bodyHex: 0x991b1b,
+    },
+    {
+      x: -0.9,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI + 0.08,
+      steerAngle: -0.2,
+      archetype: 'MATIC',
+      bodyHex: 0x1e293b,
+    },
+    {
+      x: -2.4,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI + 0.1,
+      steerAngle: -0.22,
+      archetype: 'SCOOPY_RETRO',
+      bodyHex: 0xe5e7eb,
+      optional: true,
+    },
+    {
+      x: -3.9,
+      y: 0.015,
+      z: 38.0,
+      rotY: Math.PI + 0.06,
+      steerAngle: -0.2,
+      archetype: 'MATIC',
+      bodyHex: 0x334155,
+      optional: true,
+    },
+  ];
+
+  bikeSpecs.forEach((spec, idx) => addCourtyardBike(spec, idx));
+  group.add(bikesGroup);
+
+  scene.add(group);
+
+  // =========================================================================
+  // 13. UPDATE, QUALITY SCALING & CLEAN DISPOSAL
+  // =========================================================================
+  const update = (
+    _dtSec: number,
+    nowMs: number,
+    outdoorBlend: number,
+    glassDoorOpen: boolean
+  ) => {
+    const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
+    courtyardHemi.intensity = 0.04 + 0.84 * blend;
+    courtyardSun.intensity = glassDoorOpen
+      ? 1.05 + 0.55 * blend
+      : 0.04 + 1.56 * blend;
+    betuahPortal.update(nowMs * 0.001, 1.0);
+  };
+
+  const applyQuality = (quality: GraphicsQuality) => {
+    if (quality === 'LOW') {
+      courtyardSun.castShadow = false;
+      lowQualityOptionalGroup.visible = false;
+    } else if (quality === 'MEDIUM') {
+      courtyardSun.castShadow = true;
+      lowQualityOptionalGroup.visible = true;
+      if (courtyardSun.shadow.mapSize.width !== 1024) {
+        courtyardSun.shadow.mapSize.set(1024, 1024);
+        courtyardSun.shadow.map?.dispose();
+        courtyardSun.shadow.map = null;
+      }
+    } else {
+      courtyardSun.castShadow = true;
+      lowQualityOptionalGroup.visible = true;
+      if (courtyardSun.shadow.mapSize.width !== 2048) {
+        courtyardSun.shadow.mapSize.set(2048, 2048);
+        courtyardSun.shadow.map?.dispose();
+        courtyardSun.shadow.map = null;
+      }
+    }
+  };
+
+  const dispose = () => {
+    disposed = true;
+    scene.remove(group);
+    betuahPortal.dispose();
+    vehicleResources.dispose();
+    geometries.forEach((g) => g.dispose());
+    materials.forEach((m) => m.dispose());
+    textures.forEach((t) => t.dispose());
+  };
+
+  return {
+    group,
+    interactables,
+    update,
+    applyQuality,
+    dispose,
+  };
+}

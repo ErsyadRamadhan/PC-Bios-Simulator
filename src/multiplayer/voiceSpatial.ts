@@ -11,11 +11,12 @@ import {
   isOnStairLandingFootprint,
   isOnStairRampFootprint,
 } from '../lab3d/betuahLayout';
-import { PLAYER_EYE_HEIGHT } from '../lab3d/labLayout';
+import { GLASS_DOOR_BOUNDS, PLAYER_EYE_HEIGHT } from '../lab3d/labLayout';
 import type { PlayerPosition, VoiceSpatialMode } from './types';
 
 export type VoiceZone =
   | 'LAB'
+  | 'LAB_COURTYARD'
   | 'BETUAH_L1'
   | 'BETUAH_L2'
   | 'BETUAH_WC'
@@ -38,6 +39,7 @@ export interface SpatialRoomContext {
   spatialMode: VoiceSpatialMode;
   betuahWcDoorOpen: boolean;
   betuahClubDoorOpen: boolean;
+  glassDoorOpen?: boolean;
 }
 
 export interface SpatialVoiceParams {
@@ -58,6 +60,7 @@ const STAIRWELL_BLEED_RADIUS = 5.0;
 const STOREFRONT_DOOR_X = 40.0;
 const STOREFRONT_DOOR_Z = 6.0;
 const STOREFRONT_BLEED_RADIUS = 4.0;
+const LAB_DOOR_BLEED_RADIUS = 4.5;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -68,7 +71,9 @@ function isBetuahL2MainOrAnnex(zone: VoiceZone): boolean {
 }
 
 export function classifyVoiceZone(pos: PlayerPosition): VoiceZone {
-  if (pos.x < 12) return 'LAB';
+  if (pos.x < 15.6) {
+    return pos.z > 7.45 ? 'LAB_COURTYARD' : 'LAB';
+  }
 
   const floorY = Math.max(0, pos.y - PLAYER_EYE_HEIGHT);
   const clubAudio = getBetuahClubAudioLevel(pos.x, pos.y, pos.z);
@@ -161,8 +166,28 @@ function resolveRoomOcclusion(
     return { roomFactor: 1, lowpassHz: 20000 };
   }
 
-  // Lab UNIKOM is completely isolated from Warmindo Betuah & Jl. Dipati Ukur
-  if (a === 'LAB' || b === 'LAB') {
+  // Lab interior <-> UNIKOM Campus Courtyard depends on RearLeftGlassDoor open/closed
+  if (
+    (a === 'LAB' && b === 'LAB_COURTYARD') ||
+    (b === 'LAB' && a === 'LAB_COURTYARD')
+  ) {
+    if (context.glassDoorOpen) {
+      const listenerNearDoor =
+        Math.hypot(listener.x - GLASS_DOOR_BOUNDS.x, listener.z - GLASS_DOOR_BOUNDS.z) <=
+        LAB_DOOR_BLEED_RADIUS;
+      const speakerNearDoor =
+        Math.hypot(speaker.x - GLASS_DOOR_BOUNDS.x, speaker.z - GLASS_DOOR_BOUNDS.z) <=
+        LAB_DOOR_BLEED_RADIUS;
+      if (listenerNearDoor && speakerNearDoor) {
+        return { roomFactor: 0.78, lowpassHz: 5200 };
+      }
+      return { roomFactor: 0.36, lowpassHz: 1850 };
+    }
+    return { roomFactor: 0.14, lowpassHz: 680 };
+  }
+
+  // Lab UNIKOM & its campus courtyard are completely isolated from Warmindo Betuah & Jl. Dipati Ukur
+  if (a === 'LAB' || b === 'LAB' || a === 'LAB_COURTYARD' || b === 'LAB_COURTYARD') {
     return { roomFactor: 0, lowpassHz: 600 };
   }
 

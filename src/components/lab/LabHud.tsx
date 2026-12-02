@@ -1062,11 +1062,11 @@ export function LabHud({
               >
                 <div className="flex flex-col leading-tight min-w-0">
                   <span className="app-mono text-[10px] font-bold uppercase tracking-wider text-[#334E73]">
-                    {activeLocation === 'LAB' ? 'Pintu Keluar Lab' : 'Pintu Masuk Betuah'}
+                    {activeLocation === 'LAB' ? 'Gerbang Pos Satpam' : 'Pintu Masuk Betuah'}
                   </span>
                   <span className="text-[11.5px] sm:text-[12px] font-semibold text-[#0B1D3A] truncate">
                     {activeLocation === 'LAB'
-                      ? 'Pergi ke tempat makan'
+                      ? 'Pergi ke Warmindo Betuah'
                       : 'Kembali ke ruang praktikum'}
                   </span>
                 </div>

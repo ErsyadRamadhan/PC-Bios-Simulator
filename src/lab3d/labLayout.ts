@@ -55,6 +55,21 @@ export const GLASS_DOOR_BOUNDS = {
   z: ROOM_DEPTH / 2,
 } as const;
 
+export const LAB_COURTYARD_BOUNDS = {
+  minX: -24.5,
+  maxX: 15.2,
+  minZ: ROOM_DEPTH / 2,
+  maxZ: 38.8,
+} as const;
+
+export const POS_SATPAM_PORTAL_POSE = {
+  x: -11.4,
+  z: 25.6,
+  triggerZ: 24.8,
+  halfWidth: 0.96,
+  nearRadius: 3.2,
+} as const;
+
 export const LECTURER_SEAT_POSE = {
   pos: { x: 3.7, y: 1.24, z: -6.78 },
   lookAt: { x: 0.4, y: 1.08, z: 1.2 },
@@ -107,6 +122,71 @@ export interface AabbCollider2D {
   maxZ: number;
 }
 
+export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
+  // Flanking exterior Lab building bays (strictly outside interior walls X: -5.2..+5.2)
+  { id: 'lab-ext-west-bay', minX: -7.6, maxX: -5.2, minZ: -7.6, maxZ: 7.55 },
+  { id: 'lab-ext-east-bay', minX: 5.2, maxX: 10.2, minZ: -7.6, maxZ: 7.55 },
+  { id: 'lab-ext-north-shell', minX: -7.6, maxX: 10.2, minZ: -8.0, maxZ: -7.45 },
+  // Veranda concrete pillars along z = 9.25 (clear wide opening in front of doorway x = -3.75)
+  { id: 'veranda-pillar-1', minX: -7.0, maxX: -6.6, minZ: 9.05, maxZ: 9.45 },
+  { id: 'veranda-pillar-2', minX: -1.8, maxX: -1.4, minZ: 9.05, maxZ: 9.45 },
+  { id: 'veranda-pillar-3', minX: 2.8, maxX: 3.2, minZ: 9.05, maxZ: 9.45 },
+  { id: 'veranda-pillar-4', minX: 7.2, maxX: 7.6, minZ: 9.05, maxZ: 9.45 },
+  // Veranda edge parked scooters (Photo 1 right of Lab door)
+  { id: 'veranda-bikes-1', minX: 0.1, maxX: 2.4, minZ: 9.5, maxZ: 10.75 },
+  { id: 'veranda-bikes-2', minX: 4.1, maxX: 6.5, minZ: 9.5, maxZ: 10.75 },
+  // Old 1-story terracotta-roof campus building (Photo 1 back-left)
+  { id: 'old-terracotta-building', minX: -21.0, maxX: -7.6, minZ: 4.0, maxZ: 11.8 },
+  { id: 'old-building-bike', minX: -8.9, maxX: -7.3, minZ: 12.0, maxZ: 13.3 },
+  // Pos Satpam white guard house + terracotta annex west of it (Photos 1 & 8)
+  { id: 'pos-satpam-building', minX: -20.0, maxX: -13.0, minZ: 17.5, maxZ: 24.85 },
+  { id: 'satpam-terracotta-annex', minX: -31.0, maxX: -20.0, minZ: 15.0, maxZ: 24.4 },
+  { id: 'satpam-corner-palm', minX: -21.55, maxX: -20.85, minZ: 23.25, maxZ: 23.95 },
+  { id: 'pos-satpam-bollards', minX: -14.2, maxX: -13.2, minZ: 15.2, maxZ: 16.7 },
+  { id: 'pos-satpam-bike', minX: -10.55, maxX: -9.35, minZ: 19.7, maxZ: 21.15 },
+  // Pos Satpam Betuah Portal frame posts & compact rear stop (leaves South & East wide open to car lot!)
+  { id: 'satpam-portal-post-w', minX: -12.65, maxX: -12.22, minZ: 25.3, maxZ: 26.05 },
+  { id: 'satpam-portal-post-e', minX: -10.58, maxX: -10.15, minZ: 25.3, maxZ: 26.05 },
+  { id: 'satpam-portal-back', minX: -12.6, maxX: -10.2, minZ: 26.05, maxZ: 26.45 },
+  // Back-east gray perimeter wall & 2-story annex behind trees (Photo 2 back-right)
+  { id: 'courtyard-back-east-wall', minX: 10.2, maxX: 20.4, minZ: 8.5, maxZ: 13.6 },
+  { id: 'photo2-back-bikes', minX: 8.1, maxX: 11.3, minZ: 13.8, maxZ: 15.1 },
+  // Central courtyard concrete tree-ring benches (Photo 1 & 2)
+  { id: 'tree-bench-west', minX: -10.85, maxX: -8.75, minZ: 13.95, maxZ: 16.05 },
+  { id: 'tree-bench-center', minX: -5.25, maxX: -3.15, minZ: 14.55, maxZ: 16.65 },
+  { id: 'tree-bench-east', minX: 1.1, maxX: 3.7, minZ: 15.25, maxZ: 17.55 },
+  // Weathered concrete bollard post (Photo 1 center-right)
+  { id: 'courtyard-concrete-bollard', minX: -1.9, maxX: -1.3, minZ: 18.9, maxZ: 19.5 },
+  // Foreground mossy concrete slab motorcycle cluster (Photo 1 bottom-center)
+  { id: 'foreground-pad-bikes', minX: -3.6, maxX: 1.9, minZ: 21.4, maxZ: 23.3 },
+  // Two foreground ringed palm trunks with raffia strings (Photo 1 right & Photo 2 foreground)
+  { id: 'courtyard-palm-1', minX: 2.85, maxX: 3.55, minZ: 24.45, maxZ: 25.15 },
+  { id: 'courtyard-palm-2', minX: 8.45, maxX: 9.15, minZ: 22.85, maxZ: 23.55 },
+  // Photo 2 foreground scooters & classic naked/sport motorbike
+  { id: 'photo2-foreground-bikes', minX: 4.0, maxX: 8.1, minZ: 22.4, maxZ: 25.2 },
+  // Hero multi-trunk banyan/ficus tree planter curb (Photo 2 right / Photo 3 left)
+  { id: 'courtyard-banyan-planter', minX: 11.1, maxX: 14.2, minZ: 15.1, maxZ: 18.2 },
+  // South-East concrete tree-ring bench #4 & hero leaning mossy shade tree + bench #5 (Photos 2, 3, 7, 10)
+  { id: 'tree-bench-se-1', minX: 11.15, maxX: 13.25, minZ: 27.35, maxZ: 29.45 },
+  { id: 'hero-mossy-tree-and-bench', minX: 6.0, maxX: 11.1, minZ: 33.1, maxZ: 35.6 },
+  // South-West Car Parking Lot: North car row (Black Accord, Silver SUV, Black SUV)
+  { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: 26.7, maxZ: 30.2 },
+  { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: 26.5, maxZ: 30.0 },
+  { id: 'car-black-suv', minX: -23.7, maxX: -21.4, minZ: 26.4, maxZ: 29.8 },
+  // South Car Row & Covered Shelter (Yellow Hatchback, Dark Gray MPV, Black SUV, Teal-Blue Atoz)
+  { id: 'car-yellow-hatchback', minX: -14.7, maxX: -12.5, minZ: 34.4, maxZ: 38.0 },
+  { id: 'car-sw-shelter-row', minX: -25.0, maxX: -15.4, minZ: 34.6, maxZ: 39.5 },
+  { id: 'car-teal-atoz', minX: 2.55, maxX: 4.65, minZ: 34.7, maxZ: 38.2 },
+  // South-wall scooter rows flanking the teal-blue city car
+  { id: 'south-scooters-west', minX: -4.8, maxX: 1.5, minZ: 37.0, maxZ: 39.2 },
+  { id: 'south-scooters-east', minX: 6.2, maxX: 14.8, minZ: 37.0, maxZ: 39.2 },
+  // Outer expanded perimeter walls (maxX = 15.2 guarantees zero overlap with Betuah minX = 16.0)
+  { id: 'courtyard-bound-west-north', minX: -17.5, maxX: -16.5, minZ: 11.0, maxZ: 17.6 },
+  { id: 'courtyard-bound-west-carlot', minX: -25.5, maxX: -24.5, minZ: 23.5, maxZ: 40.2 },
+  { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 16.5, minZ: 38.8, maxZ: 40.5 },
+  { id: 'courtyard-bound-east-parking', minX: 15.2, maxX: 21.0, minZ: 13.6, maxZ: 39.5 },
+];
+
 export const LAB_COLLIDERS: readonly AabbCollider2D[] = [
   // Room interior perimeter walls (10.4m x 14.8m classroom)
   { id: 'wall-north', minX: -5.6, maxX: 5.6, minZ: -7.7, maxZ: -7.22 },
@@ -136,6 +216,8 @@ export const LAB_COLLIDERS: readonly AabbCollider2D[] = [
       maxZ: slot.z + 0.73,
     },
   ]),
+  // Keep outdoor courtyard colliders solid even if a player closes the glass door from outside
+  ...LAB_COURTYARD_COLLIDERS,
 ];
 
 export const LAB_COLLIDERS_DOOR_OPEN: readonly AabbCollider2D[] = [
@@ -143,10 +225,6 @@ export const LAB_COLLIDERS_DOOR_OPEN: readonly AabbCollider2D[] = [
   // South wall split around Rear-Left Glass Doorway (x: -4.34 .. -3.16)
   { id: 'wall-south-left', minX: -5.6, maxX: GLASS_DOOR_BOUNDS.x - GLASS_DOOR_BOUNDS.halfWidth, minZ: 7.22, maxZ: 7.7 },
   { id: 'wall-south-right', minX: GLASS_DOOR_BOUNDS.x + GLASS_DOOR_BOUNDS.halfWidth, maxX: 5.6, minZ: 7.22, maxZ: 7.7 },
-  // Exterior hallway corridor bounds behind doorway
-  { id: 'corridor-west', minX: -5.6, maxX: -4.24, minZ: 7.35, maxZ: 10.2 },
-  { id: 'corridor-east', minX: -3.26, maxX: -2.0, minZ: 7.35, maxZ: 10.2 },
-  { id: 'corridor-back', minX: -5.6, maxX: -2.0, minZ: 8.55, maxZ: 10.2 },
 ];
 
 function intersectsAny(

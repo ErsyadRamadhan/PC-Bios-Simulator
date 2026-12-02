@@ -12,7 +12,6 @@ import {
   WORKSTATION_SLOTS,
 } from './labLayout';
 import type { SharedLabTextures } from './proceduralTextures';
-import { createRealisticPortal } from './RealisticPortalMesh';
 import { buildRealisticServerRack } from './ServerRackBuilder';
 import { WhiteboardSurface } from './WhiteboardCanvas';
 
@@ -193,38 +192,6 @@ function createMcbLabelTexture(): THREE.CanvasTexture | null {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText('PANEL MCB', 46, 25);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function createCorridorSignTexture(): THREE.CanvasTexture | null {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
-  let ctx: CanvasRenderingContext2D | null = null;
-  try {
-    ctx = canvas.getContext('2d');
-  } catch {
-    ctx = null;
-  }
-  if (!ctx) return null;
-
-  ctx.fillStyle = '#0046a8';
-  ctx.fillRect(0, 0, 512, 128);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 8, 496, 112);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('LAB KOMPUTER UNIKOM', 256, 52);
-  ctx.fillStyle = '#bae6fd';
-  ctx.font = '600 20px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('KORIDOR LANTAI LAB · RUANG PRAKTIKUM', 256, 92);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -608,16 +575,8 @@ export function buildLabRoom(
   const chromeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.22, metalness: 0.85 })
   );
-  const corridorWallMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x050811, roughness: 0.92, metalness: 0.04 })
-  );
-  const corridorSignTexture = createCorridorSignTexture();
-  const corridorSignMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      ...(corridorSignTexture ? { map: corridorSignTexture } : { color: 0x0046a8 }),
-      roughness: 0.36,
-      metalness: 0.12,
-    })
+  const thresholdStoneMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb8b5ae, roughness: 0.78, metalness: 0.04 })
   );
   // Opaque satin frosted white architectural glass (non-transparent white glass)
   const glassDoorMat = trackMat(
@@ -640,83 +599,22 @@ export function buildLabRoom(
     })
   );
 
-  // Exterior dark portal chamber behind the frosted white glass door
+  // Open doorway threshold bridging Lab interior into the sunlit exterior campus veranda
   const corridorGroup = new THREE.Group();
   corridorGroup.name = 'ExteriorCorridor';
-  const corrW = 4.2;
-  const corrD = 2.6;
-  const corrCenterX = doorX + 0.1;
-  const corrCenterZ = doorZ + corrD / 2;
-
-  const corrFloor = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrW, corrD)), corridorWallMat);
-  corrFloor.rotation.x = -Math.PI / 2;
-  corrFloor.position.set(corrCenterX, 0, corrCenterZ);
-
-  const corrCeil = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrW, corrD)), corridorWallMat);
-  corrCeil.rotation.x = Math.PI / 2;
-  corrCeil.position.set(corrCenterX, ROOM_HEIGHT, corrCenterZ);
-
-  const corrBackWall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrW, ROOM_HEIGHT)), corridorWallMat);
-  corrBackWall.rotation.y = Math.PI;
-  corrBackWall.position.set(corrCenterX, ROOM_HEIGHT / 2, doorZ + corrD);
-
-  const corrLeftWall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrD, ROOM_HEIGHT)), corridorWallMat);
-  corrLeftWall.rotation.y = Math.PI / 2;
-  corrLeftWall.position.set(corrCenterX - corrW / 2, ROOM_HEIGHT / 2, corrCenterZ);
-
-  const corrRightWall = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(corrD, ROOM_HEIGHT)), corridorWallMat);
-  corrRightWall.rotation.y = -Math.PI / 2;
-  corrRightWall.position.set(corrCenterX + corrW / 2, ROOM_HEIGHT / 2, corrCenterZ);
-
-  const corrSign = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.55, 0.38, 0.03)), corridorSignMat);
-  corrSign.position.set(doorX, 1.85, doorZ + corrD - 0.02);
-  corrSign.visible = false;
-
-  const labExitPortalHitbox = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.35, 2.2, 0.45)),
-    sharedHitboxMat
+  const thresholdSill = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.36, 0.024, 0.34)),
+    thresholdStoneMat
   );
-  labExitPortalHitbox.name = 'LabExitPortalHitbox';
-  labExitPortalHitbox.position.set(doorX, 1.1, doorZ + corrD - 0.12);
-  registerInteractable(labExitPortalHitbox, 'LAB_EXIT_PORTAL');
-
-  const corrCeilingPanel = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.95, 0.02, 0.35)),
-    trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        emissive: 0xf8fafc,
-        emissiveIntensity: 1.5,
-      })
-    )
+  thresholdSill.position.set(doorX, 0.012, doorZ + 0.08);
+  thresholdSill.receiveShadow = true;
+  const thresholdStrip = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.24, 0.008, 0.06)),
+    aluDarkMat
   );
-  corrCeilingPanel.position.set(doorX, ROOM_HEIGHT - 0.015, doorZ + 1.15);
-  corrCeilingPanel.visible = false;
-
-  corridorGroup.add(
-    corrFloor,
-    corrCeil,
-    corrBackWall,
-    corrLeftWall,
-    corrRightWall,
-    corrSign,
-    labExitPortalHitbox,
-    corrCeilingPanel
-  );
+  thresholdStrip.position.set(doorX, 0.026, doorZ + 0.01);
+  corridorGroup.add(thresholdSill, thresholdStrip);
   group.add(corridorGroup);
-
-  // Volumetric GLSL Dimensional Portal inside the open Lab Exit Doorway (auto-teleports to Betuah!)
-  const betuahPortal = createRealisticPortal({
-    variant: 'BETUAH_DOORWAY',
-    width: 1.2,
-    height: 2.16,
-    facingZ: -1,
-    includeFloorCaustics: true,
-    name: 'LabBetuahDoorPortal',
-  });
-  betuahPortal.group.position.set(doorX, 1.09, doorZ + 0.02);
-  betuahPortal.group.visible = false;
-  doorGroup.add(betuahPortal.group);
 
   // Outer door frame (left jamb, right jamb, top header, transom header)
   const jambGeo = trackGeo(new THREE.BoxGeometry(0.07, 2.58, 0.09));
@@ -779,13 +677,13 @@ export function buildLabRoom(
   frostBandThin.rotation.y = Math.PI;
   frostBandThin.position.set(leafOffset, 1.54, -0.005);
 
-  // Brushed stainless vertical pull bar handle on interior side
+  // Brushed stainless vertical pull bar handles on both interior and exterior sides
   const handleRelX = leafOffset + 0.42;
-  const pullBar = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 14)),
-    chromeMat
-  );
+  const pullBarGeo = trackGeo(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 14));
+  const pullBar = new THREE.Mesh(pullBarGeo, chromeMat);
   pullBar.position.set(handleRelX, 1.12, -0.07);
+  const pullBarExt = new THREE.Mesh(pullBarGeo, chromeMat);
+  pullBarExt.position.set(handleRelX, 1.12, 0.07);
   const standoffGeo = trackGeo(new THREE.CylinderGeometry(0.01, 0.01, 0.065, 10));
   const standoffTop = new THREE.Mesh(standoffGeo, chromeMat);
   standoffTop.rotation.x = Math.PI / 2;
@@ -793,14 +691,21 @@ export function buildLabRoom(
   const standoffBot = new THREE.Mesh(standoffGeo, chromeMat);
   standoffBot.rotation.x = Math.PI / 2;
   standoffBot.position.set(handleRelX, 0.92, -0.035);
+  const standoffTopExt = new THREE.Mesh(standoffGeo, chromeMat);
+  standoffTopExt.rotation.x = Math.PI / 2;
+  standoffTopExt.position.set(handleRelX, 1.32, 0.035);
+  const standoffBotExt = new THREE.Mesh(standoffGeo, chromeMat);
+  standoffBotExt.rotation.x = Math.PI / 2;
+  standoffBotExt.position.set(handleRelX, 0.92, 0.035);
 
   const doorLeafHitbox = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(1.12, 2.1, 0.22)),
+    trackGeo(new THREE.BoxGeometry(1.12, 2.1, 0.28)),
     sharedHitboxMat
   );
-  doorLeafHitbox.position.set(leafOffset, 1.1, -0.04);
+  doorLeafHitbox.position.set(leafOffset, 1.1, 0);
   registerInteractable(doorLeafHitbox, 'GLASS_DOOR');
   registerInteractable(pullBar, 'GLASS_DOOR');
+  registerInteractable(pullBarExt, 'GLASS_DOOR');
 
   glassDoorPivot.add(
     leafLeftStile,
@@ -813,13 +718,16 @@ export function buildLabRoom(
     frostBandMain,
     frostBandThin,
     pullBar,
+    pullBarExt,
     standoffTop,
     standoffBot,
+    standoffTopExt,
+    standoffBotExt,
     doorLeafHitbox
   );
   doorGroup.add(glassDoorPivot);
 
-  // Physical Door Lock Cylinder + Indicator LED on interior jamb
+  // Physical Door Lock Cylinder + Indicator LED on interior and exterior jambs
   const doorLockRingMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x22c55e,
@@ -827,24 +735,36 @@ export function buildLabRoom(
       emissiveIntensity: 1.25,
     })
   );
-  const doorLockPlate = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.065, 0.14, 0.024)),
-    aluDarkMat
-  );
+  const lockPlateGeo = trackGeo(new THREE.BoxGeometry(0.065, 0.14, 0.024));
+  const lockRingGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.018, 16));
+  const lockHitboxGeo = trackGeo(new THREE.BoxGeometry(0.14, 0.24, 0.14));
+
+  const doorLockPlate = new THREE.Mesh(lockPlateGeo, aluDarkMat);
   doorLockPlate.position.set(doorX + 0.62, 1.06, doorZ - 0.095);
-  const doorLockRing = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.018, 16)),
-    doorLockRingMat
-  );
+  const doorLockRing = new THREE.Mesh(lockRingGeo, doorLockRingMat);
   doorLockRing.rotation.x = Math.PI / 2;
   doorLockRing.position.set(doorX + 0.62, 1.06, doorZ - 0.11);
-  const doorLockHitbox = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.14, 0.24, 0.12)),
-    sharedHitboxMat
-  );
+  const doorLockHitbox = new THREE.Mesh(lockHitboxGeo, sharedHitboxMat);
   doorLockHitbox.position.set(doorX + 0.62, 1.06, doorZ - 0.12);
   registerInteractable(doorLockHitbox, 'GLASS_DOOR_LOCK');
-  doorGroup.add(doorLockPlate, doorLockRing, doorLockHitbox);
+
+  const doorLockPlateExt = new THREE.Mesh(lockPlateGeo, aluDarkMat);
+  doorLockPlateExt.position.set(doorX + 0.62, 1.06, doorZ + 0.175);
+  const doorLockRingExt = new THREE.Mesh(lockRingGeo, doorLockRingMat);
+  doorLockRingExt.rotation.x = Math.PI / 2;
+  doorLockRingExt.position.set(doorX + 0.62, 1.06, doorZ + 0.19);
+  const doorLockHitboxExt = new THREE.Mesh(lockHitboxGeo, sharedHitboxMat);
+  doorLockHitboxExt.position.set(doorX + 0.62, 1.06, doorZ + 0.2);
+  registerInteractable(doorLockHitboxExt, 'GLASS_DOOR_LOCK');
+
+  doorGroup.add(
+    doorLockPlate,
+    doorLockRing,
+    doorLockHitbox,
+    doorLockPlateExt,
+    doorLockRingExt,
+    doorLockHitboxExt
+  );
 
   group.add(doorGroup);
 
@@ -2100,7 +2020,7 @@ export function buildLabRoom(
     }
     acMistMat.opacity = effectiveAcOn ? 0.1 + 0.16 * tempColdness : 0;
 
-    // 3. Glass Door Leaf, Lock & Dimensional Betuah Portal Animation
+    // 3. Glass Door Leaf & Lock Animation
     glassDoorPivot.rotation.y = THREE.MathUtils.lerp(
       glassDoorPivot.rotation.y,
       state.glassDoorOpen ? -1.42 : 0,
@@ -2109,9 +2029,6 @@ export function buildLabRoom(
     const lockHex = state.glassDoorLocked ? 0xef4444 : 0x22c55e;
     doorLockRingMat.color.setHex(lockHex);
     doorLockRingMat.emissive.setHex(lockHex);
-
-    const portalOpenRatio = Math.min(1, Math.abs(glassDoorPivot.rotation.y) / 0.85);
-    betuahPortal.update(timeSec, portalOpenRatio);
 
     // 4. Realistic 42U Server Rack (Tempered Glass Door, Patch Cables, Router & Live LEDs)
     serverRack.update(state, dtSec, nowMs);
@@ -2179,8 +2096,6 @@ export function buildLabRoom(
       acDisplay.texture?.dispose();
       acMistTexture?.dispose();
       mcbLabelTexture?.dispose();
-      corridorSignTexture?.dispose();
-      betuahPortal.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },

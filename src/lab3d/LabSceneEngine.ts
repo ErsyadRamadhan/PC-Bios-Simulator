@@ -36,9 +36,11 @@ import {
   isBetuahClubKeyHolder,
   isInsideLabPortalThreshold,
   isNearBetuahEntrance,
+  isNearLabExitDoor,
   resolveBetuahMovement,
 } from './betuahLayout';
 import { buildBetuahVenue, type BetuahHandle } from './BetuahBuilder';
+import { buildLabCourtyard, type LabCourtyardHandle } from './LabCourtyardBuilder';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
 import {
@@ -447,6 +449,7 @@ export class LabSceneEngine {
   private textures: ReturnType<typeof createSharedLabTextures> | null = null;
   private monitorTextures: MonitorTextureManager | null = null;
   private roomHandle: ReturnType<typeof buildLabRoom> | null = null;
+  private courtyardHandle: LabCourtyardHandle | null = null;
   private betuahHandle: BetuahHandle | null = null;
   private clubAmbienceActive = false;
   private lastClubProximity = 0;
@@ -628,13 +631,13 @@ export class LabSceneEngine {
     this.betuahTvMountEl.style.pointerEvents = 'none';
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xdbe2ea);
-    this.scene.fog = new THREE.Fog(0xdbe2ea, 12, 24);
+    this.scene.background = new THREE.Color(0xc8ddef);
+    this.scene.fog = new THREE.Fog(0xd4e2ee, 58, 195);
 
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
     const initFov = computeResponsiveFov(ROAMING_FOV, w / h, 64);
-    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 40);
+    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 215);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -837,6 +840,7 @@ export class LabSceneEngine {
       this.textures = createSharedLabTextures(WORKSTATION_IDS);
       this.monitorTextures = new MonitorTextureManager();
       this.roomHandle = buildLabRoom(this.scene, this.textures);
+      this.courtyardHandle = buildLabCourtyard(this.scene, { loadExternalModels: true });
       this.betuahHandle = buildBetuahVenue(this.scene);
       this.betuahPlacedFoodGroup = new THREE.Group();
       this.betuahPlacedFoodGroup.name = 'BetuahPlacedFoodGroup';
@@ -905,6 +909,7 @@ export class LabSceneEngine {
       this.camera.add(this.heldBetuahOrderSlipHandle.group);
 
       this.roomHandle.applyQuality(useLabStore.getState().graphicsQuality);
+      this.courtyardHandle.applyQuality(useLabStore.getState().graphicsQuality);
       this.applyCeilingLights(useLabStore.getState().ceilingLightsOn);
     } catch {
       // Fallback cleanly in constrained environments
@@ -1115,6 +1120,7 @@ export class LabSceneEngine {
       }
 
       this.roomHandle?.applyQuality(labState.graphicsQuality);
+      this.courtyardHandle?.applyQuality(labState.graphicsQuality);
       if (this.webglRenderer) {
         const dpr = window.devicePixelRatio || 1;
         const maxMobilePr = isCoarsePointerDevice() ? 1.5 : 2;
@@ -1198,12 +1204,12 @@ export class LabSceneEngine {
     if (useLabStore.getState().activeLocation === 'BETUAH') {
       return;
     }
-    const bgHex = effectiveOn ? 0xdbe2ea : 0x162033;
+    const bgHex = 0xc8ddef;
     if (this.scene.background instanceof THREE.Color) {
       this.scene.background.setHex(bgHex);
     }
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.setHex(bgHex);
+      this.scene.fog.color.setHex(0xd4e2ee);
     }
     this.webglRenderer?.setClearColor(bgHex, 1);
   }
@@ -2774,10 +2780,13 @@ export class LabSceneEngine {
     if (this.roomHandle) {
       this.raycaster.far = 5.5;
       const projHits = this.raycaster.intersectObjects(this.roomHandle.projectorInteractables, false);
-      this.raycaster.far = 4.4;
+      this.raycaster.far = 4.6;
       const lightHits = this.raycaster.intersectObjects(this.roomHandle.lightSwitchInteractables, false);
+      const labRoomTargets = this.courtyardHandle
+        ? [...this.roomHandle.roomInteractables, ...this.courtyardHandle.interactables]
+        : this.roomHandle.roomInteractables;
       const roomHits = this.raycaster
-        .intersectObjects(this.roomHandle.roomInteractables, false)
+        .intersectObjects(labRoomTargets, false)
         .filter((h) => h.object.userData?.part && h.object.userData?.active !== false);
       const candidates: Array<{ dist: number; part: InteractablePart }> = [];
       if (lightHits[0]) candidates.push({ dist: lightHits[0].distance, part: 'LIGHT_SWITCH' });
@@ -3573,6 +3582,9 @@ export class LabSceneEngine {
     if (this.roomHandle) {
       this.roomHandle.group.visible = !inBetuah;
     }
+    if (this.courtyardHandle) {
+      this.courtyardHandle.group.visible = !inBetuah;
+    }
     if (this.workstations) {
       this.workstations.group.visible = !inBetuah;
     }
@@ -3617,14 +3629,11 @@ export class LabSceneEngine {
         },
         0
       );
-      this.camera.far = 40;
+      this.camera.far = 215;
       this.camera.updateProjectionMatrix();
-      const labState = useLabStore.getState();
-      const effectiveOn = labState.mainPowerOn && labState.ceilingLightsOn;
-      const labBg = effectiveOn ? 0xdbe2ea : 0x162033;
-      this.scene.background = new THREE.Color(labBg);
-      this.scene.fog = new THREE.Fog(labBg, 12, 24);
-      this.webglRenderer?.setClearColor(labBg, 1);
+      this.scene.background = new THREE.Color(0xc8ddef);
+      this.scene.fog = new THREE.Fog(0xd4e2ee, 58, 195);
+      this.webglRenderer?.setClearColor(0xc8ddef, 1);
       if (this.webglRenderer) {
         this.webglRenderer.shadowMap.autoUpdate = true;
         this.webglRenderer.shadowMap.needsUpdate = true;
@@ -3885,9 +3894,7 @@ export class LabSceneEngine {
       return;
     }
 
-    if (storeNow.nearExitPortal) {
-      storeNow.setNearExitPortal(false);
-    }
+    storeNow.setNearExitPortal(isNearLabExitDoor(this.playerPos.x, this.playerPos.z));
 
     // Raycast from crosshair for interactables
     if (this.workstations) {
@@ -3922,9 +3929,12 @@ export class LabSceneEngine {
           this.roomHandle.lightSwitchInteractables,
           false
         );
-        this.raycaster.far = 4.4;
+        this.raycaster.far = 4.6;
+        const labRoomTargets = this.courtyardHandle
+          ? [...this.roomHandle.roomInteractables, ...this.courtyardHandle.interactables]
+          : this.roomHandle.roomInteractables;
         const roomHits = this.raycaster.intersectObjects(
-          this.roomHandle.roomInteractables,
+          labRoomTargets,
           false
         );
 
@@ -4329,6 +4339,7 @@ export class LabSceneEngine {
         spatialMode: lab.voiceSpatialMode,
         betuahWcDoorOpen: lab.betuahWcDoorOpen,
         betuahClubDoorOpen: lab.betuahClubDoorOpen,
+        glassDoorOpen: lab.glassDoorOpen,
       }
     );
   }
@@ -4480,6 +4491,8 @@ export class LabSceneEngine {
           dtSec,
           nowMs
         );
+        const outdoorBlend = THREE.MathUtils.clamp((this.playerPos.z - 6.8) / 1.4, 0, 1);
+        this.courtyardHandle?.update(dtSec, nowMs, outdoorBlend, lab.glassDoorOpen);
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);
         this.roomHandle?.whiteboard.flushTexture();
@@ -4614,6 +4627,7 @@ export class LabSceneEngine {
     this.thrownFoods = [];
     this.workstations?.dispose();
     this.betuahHandle?.dispose();
+    this.courtyardHandle?.dispose();
     this.roomHandle?.dispose();
     this.monitorTextures?.dispose();
     this.textures?.dispose();

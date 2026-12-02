@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BETUAH_OPEN_SOURCE_MODELS, buildBetuahVenue } from './BetuahBuilder';
+import {
+  BETUAH_OPEN_SOURCE_MODELS,
+  BETUAH_TABLE_EXTRAJOSS_URL,
+  buildBetuahVenue,
+} from './BetuahBuilder';
 import { BetuahClubAudioEngine } from './betuahClubAudio';
 import { BETUAH_BACKDROP_TEXTURE_URL, BETUAH_EXTERIOR_TREE_MODELS } from './betuahExterior';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
@@ -1519,6 +1523,69 @@ describe('betuahLayout', () => {
     expect(pz).toBeLessThan(6.5);
     expect(py).toBeCloseTo(PLAYER_EYE_HEIGHT, 2);
     expect(isNearBetuahEntrance(px, pz, 1)).toBe(true);
+
+    handle.dispose();
+  });
+
+  it('renders photo-matched Betuah L2 North & West balcony landmarks grounded cleanly outside walkspace', () => {
+    const scene = new THREE.Scene();
+    const handle = buildBetuahVenue(scene);
+    handle.group.updateMatrixWorld(true);
+
+    const landmarkNames = [
+      'BetuahNorthSpandekRoof',
+      'BetuahWaterTankTower',
+      'BetuahNorthWhiteHouseLaundry',
+      'BetuahNorthGreenTrimHouse',
+      'BetuahNorthNeighborhoodMosque',
+      'BetuahNorthUnfinishedConcrete',
+      'BetuahNorthEastWhiteBuilding',
+      'BetuahWestKostWallBuilding',
+      'BetuahWestOrangeTankBalcony',
+      'BetuahPhotoMatchedFoliage',
+    ];
+    for (const name of landmarkNames) {
+      const obj = handle.group.getObjectByName(name);
+      expect(obj).toBeDefined();
+    }
+
+    // North spandek roof sits directly outside the L2 North balcony (maxZ < -18.0) and below railing height (< 4.35)
+    const spandek = handle.group.getObjectByName('BetuahNorthSpandekRoof')!;
+    const spandekBox = new THREE.Box3().setFromObject(spandek);
+    expect(spandekBox.max.z).toBeLessThan(-18.0);
+    expect(spandekBox.max.y).toBeLessThan(4.1);
+    expect(spandekBox.min.y).toBeLessThanOrEqual(-1.0);
+
+    // West grey concrete kost wall with AC units stays cleanly West of Betuah L2 (maxX < 34.0)
+    const westKost = handle.group.getObjectByName('BetuahWestKostWallBuilding')!;
+    const westKostBox = new THREE.Box3().setFromObject(westKost);
+    expect(westKostBox.max.x).toBeLessThan(34.0);
+    expect(westKostBox.max.y).toBeGreaterThan(8.5);
+
+    // ExtraJoss yellow vinyl tabletop graphic applied cleanly across all 20 customer dining tables
+    expect(BETUAH_TABLE_EXTRAJOSS_URL).toBe('/textures/betuah/table_extrajoss.jpg');
+    let extraJossTopCount = 0;
+    handle.group.traverse((obj) => {
+      if (obj.name === 'BetuahTableExtraJossTop') extraJossTopCount += 1;
+    });
+    expect(extraJossTopCount).toBe(20);
+
+    // Authentic L2 & L1 interior photo-matched props (quote posters, Wi-Fi router, toilet basin, water gallons, danglers, PLN meters)
+    for (const interiorName of [
+      'BetuahInteriorPhotoDetails',
+      'BetuahL2PosterLangit',
+      'BetuahL2PosterSarapan',
+      'BetuahL2PosterSukai',
+      'BetuahL2WifiAndCables',
+      'BetuahL2ToiletFloorProps',
+      'BetuahL1WaterGallons',
+      'BetuahL1PosterKopiDingin',
+      'BetuahL1HangingDanglers',
+      'BetuahL1PlnMeters',
+      'BetuahL1EtalaseApronPosters',
+    ]) {
+      expect(handle.group.getObjectByName(interiorName)).toBeDefined();
+    }
 
     handle.dispose();
   });

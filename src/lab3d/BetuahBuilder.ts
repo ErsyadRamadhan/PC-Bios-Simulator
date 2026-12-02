@@ -6,6 +6,7 @@ import { BetuahClubAudioEngine } from './betuahClubAudio';
 import { buildBetuahDipatiUkurStreetscape } from './betuahDipatiUkur';
 import { buildBetuahExterior } from './betuahExterior';
 import { buildBetuahKitchenCooks } from './betuahKitchenCooks';
+import { buildBetuahInteriorPhotoDetails } from './betuahInteriorPhotoDetails';
 import { buildBetuahL1MenuPosters } from './betuahMenuPosters';
 import { buildBetuahMotorcycleParking } from './betuahParking';
 import { createBetuahOrderSlipTexture } from './BetuahFoodModels';
@@ -59,6 +60,7 @@ import {
 } from './betuahLayout';
 
 export const BETUAH_STAIR_POSTER_URL = '/textures/betuah/poster_otot_hadid.jpg';
+export const BETUAH_TABLE_EXTRAJOSS_URL = '/textures/betuah/table_extrajoss.jpg';
 
 export const BETUAH_OPEN_SOURCE_MODELS = {
   table: '/models/betuah/table.glb',
@@ -349,6 +351,71 @@ export function buildBetuahVenue(
       metalness: 0.06,
     })
   );
+  // Glossy ExtraJoss vinyl table covers (full 16:9 for rectangular tables, center-cropped for square tables)
+  const extraJossRectMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: weatheredTex.yellowTableMap ? 0xffffff : 0xfacc15,
+      map: weatheredTex.yellowTableMap ?? undefined,
+      roughness: 0.28,
+      metalness: 0.04,
+    })
+  );
+  const extraJossSquareMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: weatheredTex.yellowTableMap ? 0xffffff : 0xfacc15,
+      map: weatheredTex.yellowTableMap ?? undefined,
+      roughness: 0.28,
+      metalness: 0.04,
+    })
+  );
+  const shouldLoadTableBanner =
+    options.autoLoadAssets !== false &&
+    !(typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent));
+  if (shouldLoadTableBanner) {
+    try {
+      const tableBannerLoader = new THREE.TextureLoader();
+      tableBannerLoader.load(
+        BETUAH_TABLE_EXTRAJOSS_URL,
+        (loadedTex) => {
+          if (disposed) {
+            loadedTex.dispose();
+            return;
+          }
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          loadedTex.anisotropy = 4;
+          loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+          loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+          loadedTex.needsUpdate = true;
+          trackTex(loadedTex);
+
+          // Center-cropped clone for square tables so logos & characters are never horizontally squished
+          const squareTex = loadedTex.clone();
+          squareTex.colorSpace = THREE.SRGBColorSpace;
+          squareTex.anisotropy = 4;
+          squareTex.wrapS = THREE.ClampToEdgeWrapping;
+          squareTex.wrapT = THREE.ClampToEdgeWrapping;
+          squareTex.repeat.set(0.62, 1);
+          squareTex.offset.set(0.19, 0);
+          squareTex.needsUpdate = true;
+          trackTex(squareTex);
+
+          extraJossRectMat.color.setHex(0xffffff);
+          extraJossRectMat.map = loadedTex;
+          extraJossRectMat.needsUpdate = true;
+
+          extraJossSquareMat.color.setHex(0xffffff);
+          extraJossSquareMat.map = squareTex;
+          extraJossSquareMat.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          // Keep yellow laminated fallback cleanly on network/test error
+        }
+      );
+    } catch {
+      // Ignore loader errors in headless environments
+    }
+  }
   const bambooBlindMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -706,17 +773,23 @@ export function buildBetuahVenue(
         }
       }
 
-      // Plain yellow laminated tabletop inside slotGroup so orientation rotates cleanly
-      addBox(
-        slotGroup,
-        localWidth - 0.006,
-        0.008,
-        localDepth - 0.02,
-        0,
-        tableHeight + 0.004,
-        0,
-        yellowTableMat
+      // Laminated tabletop inside slotGroup (ExtraJoss vinyl on dining tables, plain yellow on cashier counter)
+      const rectTopMesh = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(localWidth - 0.006, 0.008, localDepth - 0.02)),
+        seatingMode === 'NONE'
+          ? yellowTableMat
+          : [
+              yellowTableMat,
+              yellowTableMat,
+              extraJossRectMat,
+              yellowTableMat,
+              yellowTableMat,
+              yellowTableMat,
+            ]
       );
+      rectTopMesh.name = seatingMode === 'NONE' ? 'BetuahCashierTop' : 'BetuahTableExtraJossTop';
+      rectTopMesh.position.set(0, tableHeight + 0.004, 0);
+      slotGroup.add(rectTopMesh);
     } else {
       // Square table built unstretched (avoid stretching 1.88:1 rectangular table.glb onto 1:1)
       const squareTableGroup = new THREE.Group();
@@ -758,16 +831,22 @@ export function buildBetuahVenue(
       addBox(squareTableGroup, 0.032, 0.075, legInsetZ * 2 - 0.04, legInsetX, apronY, 0, darkWoodMat);
       addBox(squareTableGroup, 0.032, 0.075, legInsetZ * 2 - 0.04, -legInsetX, apronY, 0, darkWoodMat);
 
-      addBox(
-        squareTableGroup,
-        localWidth - 0.006,
-        0.008,
-        localDepth - 0.02,
-        0,
-        tableHeight + 0.004,
-        0,
-        yellowTableMat
+      const squareTopMesh = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(localWidth - 0.006, 0.008, localDepth - 0.02)),
+        seatingMode === 'NONE'
+          ? yellowTableMat
+          : [
+              yellowTableMat,
+              yellowTableMat,
+              extraJossSquareMat,
+              yellowTableMat,
+              yellowTableMat,
+              yellowTableMat,
+            ]
       );
+      squareTopMesh.name = seatingMode === 'NONE' ? 'BetuahCashierTop' : 'BetuahTableExtraJossTop';
+      squareTopMesh.position.set(0, tableHeight + 0.004, 0);
+      squareTableGroup.add(squareTopMesh);
       parent.add(squareTableGroup);
     }
 
@@ -2357,19 +2436,6 @@ export function buildBetuahVenue(
     triColorWallMat
   );
   centerPillarMesh.name = 'BetuahL2CenterPillar';
-  const calendarMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: weatheredTex.wallCalendarMap ?? undefined,
-      roughness: 0.86,
-      metalness: 0.02,
-    })
-  );
-  const calendarMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.36, 0.48)), calendarMat);
-  calendarMesh.position.set(38.84, BETUAH_L2_FLOOR_Y + 2.05, -6.055);
-  calendarMesh.rotation.y = Math.PI;
-  group.add(calendarMesh);
-  addBox(group, 0.28, 0.2, 0.05, 38.05, BETUAH_L2_FLOOR_Y + 1.98, -6.07, ceramicWhiteMat);
   addBox(group, 0.48, 0.62, 0.42, 38.22, BETUAH_L2_FLOOR_Y + 0.31, -6.28, ceramicWhiteMat);
   for (let s = 0; s < 3; s++) {
     addPlasticBaksoStool(
@@ -3862,6 +3928,7 @@ export function buildBetuahVenue(
   const dipatiUkurHandle = buildBetuahDipatiUkurStreetscape(group, interactables);
   const parkingHandle = buildBetuahMotorcycleParking(group);
   const menuPostersHandle = buildBetuahL1MenuPosters(group);
+  const interiorPhotoDetailsHandle = buildBetuahInteriorPhotoDetails(group);
   addPlasticBaksoStool(
     parkingHandle.group,
     45.95,
@@ -4686,6 +4753,7 @@ export function buildBetuahVenue(
       dipatiUkurHandle.dispose();
       parkingHandle.dispose();
       menuPostersHandle.dispose();
+      interiorPhotoDetailsHandle.dispose();
       propTex.dispose();
       weatheredTex.dispose();
     },

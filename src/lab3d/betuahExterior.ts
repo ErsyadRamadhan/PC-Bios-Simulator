@@ -9,6 +9,7 @@ import {
   BETUAH_ORIGIN,
   BETUAH_WIDTH,
 } from './betuahLayout';
+import { buildBetuahPhotoLandmarks } from './betuahPhotoLandmarks';
 
 export const BETUAH_BACKDROP_TEXTURE_URL = '/textures/betuah/bandung_backdrop.jpg';
 
@@ -751,64 +752,41 @@ export function buildBetuahExterior(
   };
 
   // Verified clearance envelope for Betuah: x in [33.0, 49.0], z in [-19.8, +9.6]
-  // Ring 1 stays cleanly below L2 eye level (y = 5.0) so balcony view opens onto the bright Bandung panorama!
+  // Photo-matched foreground & midground hero landmarks (silver spandek roof, dual stainless water tower,
+  // West grey concrete kost wall with AC units, wooden orange-tank balcony, neighborhood mosque) are mounted
+  // cleanly via buildBetuahPhotoLandmarks(); surrounding hillside houses fill the wider Bandung valley!
   const houseSpecs: KampungHouseSpec[] = [
-    // --- RING 1: CLOSE FOREGROUND CARPET (West, North, East) directly below L2 balcony ---
-    { x: 29.8, z: -17.5, width: 4.8, depth: 4.4, wallTopY: 2.0, rotY: Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 101 },
-    { x: 29.5, z: -12.8, width: 5.0, depth: 4.6, wallTopY: 2.2, rotY: Math.PI / 2, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 102 },
-    { x: 29.6, z: -7.9, width: 4.8, depth: 4.4, wallTopY: 1.9, rotY: Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 103 },
+    // --- RING 1: CLOSE FOREGROUND CARPET (clearing West photo sightline & North spandek roof footprint) ---
+    { x: 29.5, z: -13.2, width: 4.2, depth: 3.6, wallTopY: 1.9, rotY: Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 102 },
     { x: 29.4, z: -2.8, width: 5.0, depth: 4.6, wallTopY: 2.1, rotY: Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 104 },
     { x: 29.6, z: 2.2, width: 4.8, depth: 4.4, wallTopY: 2.4, rotY: Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 105 },
-    { x: 29.5, z: -22.8, width: 4.6, depth: 4.4, wallTopY: 2.6, rotY: 0, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 119 },
-    { x: 24.4, z: -15.8, width: 5.2, depth: 4.8, wallTopY: 2.6, rotY: 0.08, archetype: 'ASBES_SHED', wallVariant: 'cement', hasWaterTank: true, seed: 106 },
-    { x: 24.2, z: -10.4, width: 5.0, depth: 4.6, wallTopY: 2.5, rotY: -0.05, archetype: 'BALCONY_LAUNDRY', wallVariant: 'brick', seed: 107 },
-    { x: 24.5, z: -5.0, width: 5.2, depth: 4.8, wallTopY: 2.7, rotY: 0.04, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 108 },
-    { x: 24.4, z: -1.4, width: 5.2, depth: 4.4, wallTopY: 2.9, rotY: -0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 120 },
     { x: 20.4, z: -25.6, width: 5.2, depth: 4.8, wallTopY: 3.1, rotY: 0.03, archetype: 'ASBES_SHED', wallVariant: 'kost', hasWaterTank: true, seed: 121 },
 
-    // North flank (z <= -20.2, right outside -> LUAR North balcony!)
-    { x: 31.8, z: -23.0, width: 4.8, depth: 4.4, wallTopY: 1.8, rotY: 0.06, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 109 },
-    { x: 36.8, z: -22.6, width: 4.6, depth: 4.2, wallTopY: 1.7, rotY: -0.04, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 110 },
-    { x: 41.6, z: -22.8, width: 4.8, depth: 4.4, wallTopY: 2.0, rotY: 0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', hasAntenna: true, seed: 111 },
-    { x: 46.6, z: -22.7, width: 4.6, depth: 4.3, wallTopY: 1.9, rotY: -0.06, archetype: 'BALCONY_LAUNDRY', wallVariant: 'cement', seed: 112 },
-    { x: 51.6, z: -22.4, width: 4.8, depth: 4.5, wallTopY: 2.3, rotY: 0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 113 },
-    { x: 38.8, z: -27.2, width: 5.2, depth: 4.6, wallTopY: 2.5, rotY: 0.03, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 114 },
-    { x: 44.2, z: -27.4, width: 5.0, depth: 4.5, wallTopY: 2.6, rotY: -0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', hasWaterTank: true, seed: 115 },
-
     // East flank (x >= 49.4, outside Dishwash & WC side)
-    { x: 52.4, z: -16.8, width: 4.8, depth: 4.8, wallTopY: 2.4, rotY: -Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 116 },
-    { x: 52.6, z: -11.4, width: 4.8, depth: 4.8, wallTopY: 2.6, rotY: -Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 117 },
-    { x: 52.4, z: -6.0, width: 4.8, depth: 4.6, wallTopY: 2.4, rotY: -Math.PI / 2, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 118 },
+    { x: 52.4, z: -15.6, width: 4.8, depth: 4.4, wallTopY: 2.4, rotY: -Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 116 },
+    { x: 52.6, z: -10.4, width: 4.8, depth: 4.8, wallTopY: 2.6, rotY: -Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 117 },
+    { x: 52.4, z: -5.4, width: 4.8, depth: 4.6, wallTopY: 2.4, rotY: -Math.PI / 2, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 118 },
     { x: 52.4, z: -0.6, width: 4.8, depth: 4.6, wallTopY: 2.7, rotY: -Math.PI / 2, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 122 },
     { x: 56.2, z: -4.2, width: 5.0, depth: 4.8, wallTopY: 3.0, rotY: 0, archetype: 'BALCONY_LAUNDRY', wallVariant: 'kost', seed: 123 },
 
     // --- RING 2: MIDGROUND RISING BANDUNG HILLSIDE (d = 12..26m, gently stepped) ---
-    { x: 18.6, z: -19.5, width: 5.6, depth: 5.0, wallTopY: 3.4, rotY: 0.12, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 201 },
-    { x: 18.4, z: -13.5, width: 5.4, depth: 5.2, wallTopY: 3.6, rotY: -0.06, archetype: 'ASBES_SHED', wallVariant: 'cement', hasAntenna: true, seed: 202 },
-    { x: 18.8, z: -7.2, width: 5.6, depth: 5.0, wallTopY: 3.4, rotY: 0.08, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 203 },
-    { x: 19.2, z: -2.2, width: 5.4, depth: 4.8, wallTopY: 3.5, rotY: 0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'kost', seed: 204 },
     { x: 14.2, z: -2.8, width: 5.6, depth: 5.0, wallTopY: 3.7, rotY: -0.05, archetype: 'BALCONY_LAUNDRY', wallVariant: 'brick', seed: 223 },
     { x: 16.5, z: 28.4, width: 5.8, depth: 5.6, wallTopY: 4.4, rotY: Math.PI, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 224 },
     { x: 18.8, z: 34.2, width: 5.6, depth: 5.2, wallTopY: 5.1, rotY: Math.PI, archetype: 'CREAM_BLOCK_KOST', seed: 225 },
-    { x: 24.0, z: -22.2, width: 5.4, depth: 5.0, wallTopY: 3.1, rotY: -0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 205 },
-    { x: 27.6, z: -28.0, width: 5.4, depth: 4.8, wallTopY: 3.3, rotY: 0.05, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 206 },
-    // Iconic tall unpainted cream concrete-block building on North-West (reference photo mid-left!)
+    { x: 26.8, z: -26.5, width: 5.2, depth: 4.6, wallTopY: 3.3, rotY: 0.05, archetype: 'ASBES_SHED', wallVariant: 'brick', seed: 206 },
+    // Iconic tall unpainted cream concrete-block building on North-West
     { x: 26.2, z: -34.2, width: 6.4, depth: 5.6, wallTopY: 6.2, rotY: 0.12, archetype: 'CREAM_BLOCK_KOST', hasWaterTank: true, seed: 207 },
-    { x: 33.4, z: -28.8, width: 5.2, depth: 4.8, wallTopY: 3.3, rotY: -0.06, archetype: 'BALCONY_LAUNDRY', wallVariant: 'cement', seed: 208 },
-    { x: 33.2, z: -34.8, width: 5.8, depth: 5.2, wallTopY: 4.1, rotY: 0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', hasAntenna: true, seed: 209 },
-    { x: 39.4, z: -33.2, width: 5.8, depth: 5.0, wallTopY: 4.0, rotY: -0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 210 },
-    { x: 45.4, z: -33.6, width: 5.6, depth: 5.2, wallTopY: 4.3, rotY: 0.07, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', hasWaterTank: true, seed: 211 },
-    // Iconic 2-story yellow painted kost buildings on North-East (reference photo upper-right!)
-    { x: 51.4, z: -33.2, width: 6.4, depth: 5.2, wallTopY: 5.6, rotY: -0.08, archetype: 'YELLOW_KOST', hasWaterTank: true, seed: 212 },
-    { x: 57.6, z: -28.8, width: 5.8, depth: 5.0, wallTopY: 4.2, rotY: -0.1, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 213 },
-    { x: 58.2, z: -22.2, width: 5.4, depth: 5.2, wallTopY: 3.9, rotY: 0.06, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 214 },
+    { x: 32.8, z: -35.8, width: 5.8, depth: 5.2, wallTopY: 4.4, rotY: 0.04, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', hasAntenna: true, seed: 209 },
+    { x: 39.6, z: -35.6, width: 5.8, depth: 5.0, wallTopY: 4.6, rotY: -0.05, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'cement', seed: 210 },
+    { x: 54.4, z: -34.2, width: 6.0, depth: 5.0, wallTopY: 5.4, rotY: -0.08, archetype: 'YELLOW_KOST', hasWaterTank: true, seed: 212 },
+    { x: 58.6, z: -28.8, width: 5.8, depth: 5.0, wallTopY: 4.2, rotY: -0.1, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 213 },
+    { x: 59.2, z: -21.8, width: 5.4, depth: 5.2, wallTopY: 3.9, rotY: 0.06, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 214 },
     { x: 58.4, z: -15.4, width: 5.6, depth: 5.0, wallTopY: 4.0, rotY: -0.05, archetype: 'BALCONY_LAUNDRY', wallVariant: 'brick', seed: 215 },
     { x: 58.2, z: -8.6, width: 5.4, depth: 5.0, wallTopY: 3.8, rotY: 0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 216 },
     { x: 58.0, z: -1.8, width: 5.6, depth: 5.2, wallTopY: 3.7, rotY: -0.04, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'kost', seed: 217 },
     { x: 58.2, z: -2.4, width: 5.6, depth: 5.2, wallTopY: 3.9, rotY: 0.05, archetype: 'TERRACOTTA_GABLE', wallVariant: 'brick', seed: 226 },
     { x: 65.4, z: -10.8, width: 5.8, depth: 5.4, wallTopY: 4.6, rotY: -Math.PI / 2, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 227 },
     { x: 64.4, z: 33.8, width: 5.6, depth: 5.2, wallTopY: 4.8, rotY: Math.PI, archetype: 'YELLOW_KOST', seed: 228 },
-    { x: 51.2, z: -27.8, width: 5.2, depth: 4.6, wallTopY: 3.3, rotY: 0.05, archetype: 'ASBES_SHED', wallVariant: 'cement', seed: 218 },
     { x: 21.8, z: -28.6, width: 5.4, depth: 4.8, wallTopY: 3.8, rotY: 0.14, archetype: 'RUSTY_ZINC_BRICKS', wallVariant: 'brick', seed: 219 },
     { x: 16.4, z: -26.2, width: 5.8, depth: 5.2, wallTopY: 4.4, rotY: -0.08, archetype: 'TERRACOTTA_GABLE', wallVariant: 'cement', seed: 220 },
     { x: 63.6, z: -24.5, width: 6.0, depth: 5.4, wallTopY: 4.8, rotY: 0.1, archetype: 'YELLOW_KOST', seed: 221 },
@@ -859,41 +837,6 @@ export function buildBetuahExterior(
   for (const spec of houseSpecs) {
     addKampungHouse(spec);
   }
-
-  // Steel Water Tank Tower (menara toren air) visible right outside North-West L2 balcony (Photo 5!)
-  const waterTowerGroup = new THREE.Group();
-  waterTowerGroup.name = 'BetuahWaterTankTower';
-  const towerX = 34.4;
-  const towerZ = -23.6;
-  const towerH = 7.45; // from -2.65 up to +4.80
-  for (const sx of [-0.62, 0.62]) {
-    for (const sz of [-0.62, 0.62]) {
-      addBox(
-        waterTowerGroup,
-        0.09,
-        towerH,
-        0.09,
-        towerX + sx,
-        FOUNDATION_BOTTOM_Y + towerH / 2,
-        towerZ + sz,
-        darkIronMat
-      );
-    }
-  }
-  for (const braceY of [0.2, 1.8, 3.4, 4.7]) {
-    addBox(waterTowerGroup, 1.32, 0.06, 0.06, towerX, braceY, towerZ - 0.62, darkIronMat);
-    addBox(waterTowerGroup, 1.32, 0.06, 0.06, towerX, braceY, towerZ + 0.62, darkIronMat);
-    addBox(waterTowerGroup, 0.06, 0.06, 1.32, towerX - 0.62, braceY, towerZ, darkIronMat);
-    addBox(waterTowerGroup, 0.06, 0.06, 1.32, towerX + 0.62, braceY, towerZ, darkIronMat);
-  }
-  addBox(waterTowerGroup, 1.48, 0.1, 1.48, towerX, 4.82, towerZ, darkIronMat);
-  const towerTank = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.58, 0.62, 1.42, 16)),
-    tankBlueMat
-  );
-  towerTank.position.set(towerX, 5.56, towerZ);
-  waterTowerGroup.add(towerTank);
-  housesGroup.add(waterTowerGroup);
 
   root.add(housesGroup);
 
@@ -1040,6 +983,24 @@ export function buildBetuahExterior(
       treesAndCablesGroup.add(wire);
     }
   }
+  const photoLandmarks = buildBetuahPhotoLandmarks({
+    housesGroup,
+    treesGroup: treesAndCablesGroup,
+    sharedMats: {
+      brickMat,
+      cementMat,
+      gentengMat,
+      asbesMat,
+      sengKaratMat,
+      darkWindowMat,
+      darkIronMat,
+      terracottaRidgeMat,
+      tankOrangeMat,
+      treeTrunkMat,
+      laundryMats,
+    },
+  });
+
   root.add(treesAndCablesGroup);
 
   // =========================================================================
@@ -1207,6 +1168,7 @@ export function buildBetuahExterior(
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();
       for (const tex of textures) tex.dispose();
+      photoLandmarks.dispose();
     },
   };
 }

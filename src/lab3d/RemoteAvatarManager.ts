@@ -1003,7 +1003,7 @@ export class RemoteAvatarManager {
     localPlayerId: string,
     players: GlobalPlayerRecord[],
     remoteStates: Record<string, PlayerStateBroadcastPayload>,
-    voiceStates: Record<string, { speaking?: boolean }> = {}
+    voiceStates: Record<string, { speaking?: boolean; localMuted?: boolean }> = {}
   ): void {
     const playerMap = new Map<string, GlobalPlayerRecord>();
     for (const p of players) {
@@ -1055,7 +1055,7 @@ export class RemoteAvatarManager {
       }
 
       const emote: PlayerEmoteId | null = isValidPlayerEmote(live?.emote) ? live.emote : null;
-      const isSpeaking = Boolean(voiceStates[uid]?.speaking);
+      const isSpeaking = Boolean(voiceStates[uid]?.speaking && !voiceStates[uid]?.localMuted);
       entry.baseColor = color;
       entry.isSpeaking = isSpeaking;
       if (!isSpeaking) {

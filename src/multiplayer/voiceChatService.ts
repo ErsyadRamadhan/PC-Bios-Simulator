@@ -117,6 +117,9 @@ class VoiceChatService {
 
   private readonly peers = new Map<string, PeerConnectionEntry>();
   private readonly pendingIceByPeer = new Map<string, RTCIceCandidateInit[]>();
+  private readonly signaledSpeakingByPeer = new Map<string, boolean>();
+  private readonly retryCountByPeer = new Map<string, number>();
+  private readonly retryTimerByPeer = new Map<string, ReturnType<typeof setTimeout>>();
 
   private vadTimer: ReturnType<typeof setInterval> | null = null;
   private pttRequested = false;
@@ -148,9 +151,30 @@ class VoiceChatService {
   }
 
   public unlockAudioContext(): void {
+    let hasPausedRemoteAudio = false;
+    for (const entry of this.peers.values()) {
+      if (entry.audio?.audioEl?.paused) {
+        hasPausedRemoteAudio = true;
+        break;
+      }
+    }
+
+    if (this.audioCtx?.state === 'running' && !hasPausedRemoteAudio) {
+      return;
+    }
+
     const ctx = this.ensureAudioContext();
     if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
       void ctx.resume().catch(() => {});
+    }
+
+    if (hasPausedRemoteAudio) {
+      for (const entry of this.peers.values()) {
+        const el = entry.audio?.audioEl;
+        if (el && el.paused && typeof el.play === 'function') {
+          void el.play().catch(() => {});
+        }
+      }
     }
   }
 
@@ -230,18 +254,43 @@ class VoiceChatService {
     });
 
     const lab = useLabStore.getState();
-    const targetDeviceId =
+    let targetDeviceId =
       deviceIdOverride !== undefined ? deviceIdOverride : lab.voiceMicDeviceId;
 
-    const audioConstraints: MediaTrackConstraints = {
+    const baseAudioConstraints: MediaTrackConstraints = {
       echoCancellation: true,
       noiseSuppression: true,
       autoGainControl: true,
-      ...(targetDeviceId ? { deviceId: { exact: targetDeviceId } } : {}),
     };
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: targetDeviceId
+            ? { ...baseAudioConstraints, deviceId: { exact: targetDeviceId } }
+            : baseAudioConstraints,
+        });
+      } catch (firstErr) {
+        const firstErrName =
+          firstErr && typeof firstErr === 'object' && 'name' in firstErr
+            ? String((firstErr as { name?: unknown }).name ?? '')
+            : '';
+        if (
+          targetDeviceId &&
+          (firstErrName === 'OverconstrainedError' ||
+            firstErrName === 'NotFoundError' ||
+            firstErrName === 'DevicesNotFoundError')
+        ) {
+          // Saved device was unplugged: clear stale preference and retry with default microphone
+          targetDeviceId = '';
+          this.lastAppliedDeviceId = '';
+          useLabStore.getState().updateSettings({ voiceMicDeviceId: '' });
+          stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+        } else {
+          throw firstErr;
+        }
+      }
       const tracks = stream.getAudioTracks();
       const track = tracks[0] ?? null;
       if (!track) {
@@ -327,6 +376,10 @@ class VoiceChatService {
 
   public async toggleMic(): Promise<void> {
     this.unlockAudioContext();
+    if (useLabStore.getState().voiceDeafened) {
+      useLabStore.getState().updateSettings({ voiceDeafened: false });
+      this.applyMasterGain();
+    }
     const voice = useVoiceStore.getState();
     if (!voice.joined) {
       this.joinAsListener();
@@ -357,6 +410,10 @@ class VoiceChatService {
     this.pttRequested = active;
     if (active) {
       this.unlockAudioContext();
+      if (useLabStore.getState().voiceDeafened) {
+        useLabStore.getState().updateSettings({ voiceDeafened: false });
+        this.applyMasterGain();
+      }
       if (!useVoiceStore.getState().joined) {
         this.joinAsListener();
       }
@@ -394,6 +451,26 @@ class VoiceChatService {
     const voice = useVoiceStore.getState();
 
     this.applyMasterGain();
+
+    // Enabling Deafen must immediately silence outgoing microphone transmission (prevent hot-mic)
+    if (lab.voiceDeafened) {
+      const wasTransmitting =
+        Boolean(this.localAudioTrack?.enabled) || !voice.micMuted || voice.pttActive;
+      if (wasTransmitting) {
+        this.pttRequested = false;
+        if (this.localAudioTrack) {
+          this.localAudioTrack.enabled = false;
+        }
+        this.lastBroadcastedSpeaking = false;
+        voice.setLocalState({
+          micMuted: true,
+          pttActive: false,
+          localSpeaking: false,
+          localLevel: 0,
+        });
+        this.broadcastLocalVoiceState();
+      }
+    }
 
     if (lab.voiceInputMode !== this.lastAppliedInputMode) {
       const prevMode = this.lastAppliedInputMode;
@@ -500,6 +577,25 @@ class VoiceChatService {
     this.broadcastLocalVoiceState();
   }
 
+  public handleNetworkReconnected(): void {
+    const voice = useVoiceStore.getState();
+    if (!voice.joined) return;
+
+    this.retryCountByPeer.clear();
+    for (const timer of this.retryTimerByPeer.values()) {
+      clearTimeout(timer);
+    }
+    this.retryTimerByPeer.clear();
+
+    this.broadcastLocalVoiceState();
+    const myId = this.getLocalPlayerId();
+    for (const [peerId, peer] of Object.entries(voice.peerStates)) {
+      if (peer.joined && peerId !== myId && !this.peers.has(peerId)) {
+        this.maybeInitiateConnection(peerId);
+      }
+    }
+  }
+
   public handleRemoteVoiceState(payload: VoiceStateBroadcastPayload): void {
     const myId = this.getLocalPlayerId();
     if (!payload?.player_id || payload.player_id === myId) return;
@@ -509,11 +605,14 @@ class VoiceChatService {
       return;
     }
 
+    const signaledSpeaking = Boolean(payload.speaking && !payload.muted);
+    this.signaledSpeakingByPeer.set(payload.player_id, signaledSpeaking);
+
     useVoiceStore.getState().upsertPeerState(payload.player_id, {
       joined: true,
       micEnabled: Boolean(payload.mic_enabled),
       muted: Boolean(payload.muted),
-      speaking: Boolean(payload.speaking && !payload.muted),
+      speaking: signaledSpeaking,
     });
 
     if (useVoiceStore.getState().joined) {
@@ -525,7 +624,7 @@ class VoiceChatService {
     if (!senderId || senderId === this.getLocalPlayerId()) return;
     if (!useVoiceStore.getState().joined) return;
 
-    const entry = this.getOrCreatePeerConnection(senderId);
+    const entry = this.getOrCreatePeerConnection(senderId, { isOfferer: false });
     if (!entry) return;
 
     const pc = entry.pc;
@@ -551,6 +650,10 @@ class VoiceChatService {
           : payload.sdp;
       await pc.setRemoteDescription(remoteDesc);
       await this.flushPendingIce(senderId, pc);
+
+      if (this.localAudioTrack && this.localStream) {
+        await this.attachLocalTrackToPeer(pc, this.localAudioTrack, this.localStream);
+      }
 
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
@@ -608,6 +711,13 @@ class VoiceChatService {
   public handlePeerLeft(peerId: string): void {
     if (!peerId) return;
     this.pendingIceByPeer.delete(peerId);
+    this.signaledSpeakingByPeer.delete(peerId);
+    this.retryCountByPeer.delete(peerId);
+    const retryTimer = this.retryTimerByPeer.get(peerId);
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      this.retryTimerByPeer.delete(peerId);
+    }
     const entry = this.peers.get(peerId);
     if (entry) {
       this.disposePeerEntry(entry);
@@ -625,6 +735,13 @@ class VoiceChatService {
       clearInterval(this.vadTimer);
       this.vadTimer = null;
     }
+
+    for (const timer of this.retryTimerByPeer.values()) {
+      clearTimeout(timer);
+    }
+    this.retryTimerByPeer.clear();
+    this.retryCountByPeer.clear();
+    this.signaledSpeakingByPeer.clear();
 
     for (const entry of this.peers.values()) {
       this.disposePeerEntry(entry);
@@ -775,14 +892,17 @@ class VoiceChatService {
   private maybeInitiateConnection(peerId: string): void {
     if (this.peers.has(peerId)) return;
     if (this.getLocalPlayerId() < peerId) {
-      const entry = this.getOrCreatePeerConnection(peerId);
+      const entry = this.getOrCreatePeerConnection(peerId, { isOfferer: true });
       if (entry) {
         void this.sendOfferToPeer(peerId);
       }
     }
   }
 
-  private getOrCreatePeerConnection(peerId: string): PeerConnectionEntry | null {
+  private getOrCreatePeerConnection(
+    peerId: string,
+    options: { isOfferer: boolean } = { isOfferer: false }
+  ): PeerConnectionEntry | null {
     const existing = this.peers.get(peerId);
     if (existing) return existing;
 
@@ -798,12 +918,16 @@ class VoiceChatService {
       audio: null,
     };
 
-    if (this.localAudioTrack && this.localStream) {
-      if (typeof pc.addTrack === 'function') {
-        pc.addTrack(this.localAudioTrack, this.localStream);
+    // Only pre-create local track / recvonly transceiver when initiating an offer.
+    // Answerers attach tracks AFTER setRemoteDescription so Unified Plan never creates orphan m-lines.
+    if (options.isOfferer) {
+      if (this.localAudioTrack && this.localStream) {
+        if (typeof pc.addTrack === 'function') {
+          pc.addTrack(this.localAudioTrack, this.localStream);
+        }
+      } else if (typeof pc.addTransceiver === 'function') {
+        pc.addTransceiver('audio', { direction: 'recvonly' });
       }
-    } else if (typeof pc.addTransceiver === 'function') {
-      pc.addTransceiver('audio', { direction: 'recvonly' });
     }
 
     pc.onicecandidate = (event) => {
@@ -831,11 +955,18 @@ class VoiceChatService {
       useVoiceStore.getState().upsertPeerState(peerId, {
         connectionState: pc.connectionState,
       });
+      if (pc.connectionState === 'connected') {
+        this.retryCountByPeer.delete(peerId);
+        return;
+      }
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
         const current = this.peers.get(peerId);
         if (current === entry) {
           this.disposePeerEntry(entry);
           this.peers.delete(peerId);
+          if (pc.connectionState === 'failed') {
+            this.schedulePeerReconnect(peerId);
+          }
         }
       }
     };
@@ -847,6 +978,74 @@ class VoiceChatService {
     });
 
     return entry;
+  }
+
+  private schedulePeerReconnect(peerId: string): void {
+    const voice = useVoiceStore.getState();
+    if (!voice.joined || !voice.peerStates[peerId]?.joined) return;
+    const attempts = this.retryCountByPeer.get(peerId) ?? 0;
+    if (attempts >= 2 || this.retryTimerByPeer.has(peerId)) return;
+
+    this.retryCountByPeer.set(peerId, attempts + 1);
+    const timer = setTimeout(() => {
+      this.retryTimerByPeer.delete(peerId);
+      const latest = useVoiceStore.getState();
+      if (!latest.joined || !latest.peerStates[peerId]?.joined || this.peers.has(peerId)) {
+        return;
+      }
+      if (this.getLocalPlayerId() < peerId) {
+        this.maybeInitiateConnection(peerId);
+      } else {
+        this.broadcastLocalVoiceState();
+      }
+    }, 2000);
+    this.retryTimerByPeer.set(peerId, timer);
+  }
+
+  private async attachLocalTrackToPeer(
+    pc: RTCPeerConnection,
+    track: MediaStreamTrack,
+    stream: MediaStream
+  ): Promise<void> {
+    if (typeof pc.getTransceivers === 'function') {
+      const transceivers = pc.getTransceivers();
+      const negotiated = transceivers.find(
+        (t) =>
+          t.mid !== null &&
+          (t.receiver?.track?.kind === 'audio' || t.sender?.track?.kind === 'audio')
+      );
+      const audioTransceiver =
+        negotiated ??
+        transceivers.find(
+          (t) => t.receiver?.track?.kind === 'audio' || t.sender?.track?.kind === 'audio'
+        ) ??
+        (transceivers.length === 1 ? transceivers[0] : undefined);
+
+      if (audioTransceiver) {
+        audioTransceiver.direction = 'sendrecv';
+        if (audioTransceiver.sender && typeof audioTransceiver.sender.replaceTrack === 'function') {
+          if (audioTransceiver.sender.track !== track) {
+            await audioTransceiver.sender.replaceTrack(track);
+          }
+          const senderWithStreams = audioTransceiver.sender as RTCRtpSender & {
+            setStreams?: (...streams: MediaStream[]) => void;
+          };
+          if (typeof senderWithStreams.setStreams === 'function') {
+            senderWithStreams.setStreams(stream);
+          }
+          return;
+        }
+      }
+    }
+
+    if (typeof pc.addTrack === 'function') {
+      const alreadyAdded =
+        typeof pc.getSenders === 'function' &&
+        pc.getSenders().some((sender) => sender.track === track);
+      if (!alreadyAdded) {
+        pc.addTrack(track, stream);
+      }
+    }
   }
 
   private async sendOfferToPeer(peerId: string): Promise<void> {
@@ -873,31 +1072,7 @@ class VoiceChatService {
     stream: MediaStream
   ): Promise<void> {
     for (const [peerId, entry] of this.peers.entries()) {
-      const pc = entry.pc;
-      let upgraded = false;
-
-      if (typeof pc.getTransceivers === 'function') {
-        const transceivers = pc.getTransceivers();
-        const audioTransceiver = transceivers.find(
-          (t) =>
-            t.receiver?.track?.kind === 'audio' ||
-            t.sender?.track?.kind === 'audio' ||
-            t.mid !== null ||
-            transceivers.length === 1
-        );
-        if (audioTransceiver) {
-          audioTransceiver.direction = 'sendrecv';
-          if (audioTransceiver.sender && typeof audioTransceiver.sender.replaceTrack === 'function') {
-            await audioTransceiver.sender.replaceTrack(track);
-            upgraded = true;
-          }
-        }
-      }
-
-      if (!upgraded && typeof pc.addTrack === 'function') {
-        pc.addTrack(track, stream);
-      }
-
+      await this.attachLocalTrackToPeer(entry.pc, track, stream);
       await this.sendOfferToPeer(peerId);
     }
   }
@@ -918,7 +1093,15 @@ class VoiceChatService {
   }
 
   private attachRemoteStream(entry: PeerConnectionEntry, stream: MediaStream): void {
-    if (entry.audio?.stream === stream) return;
+    const incomingTrack = stream.getAudioTracks?.()[0] ?? null;
+    const existingTrack = entry.audio?.stream.getAudioTracks?.()[0] ?? null;
+    if (
+      entry.audio &&
+      (entry.audio.stream === stream ||
+        (incomingTrack !== null && existingTrack !== null && incomingTrack === existingTrack))
+    ) {
+      return;
+    }
     this.disposePeerAudio(entry);
 
     // Chrome WebRTC + Web Audio quirk: muted hidden <audio> kickstarts Chromium's decoder
@@ -1087,7 +1270,7 @@ class VoiceChatService {
         }
       }
 
-      // Remote peer VAD directly from incoming WebRTC audio analyser
+      // Remote peer VAD combined with signaled remote speaking so quiet/suspended analyser never flickers
       for (const [peerId, entry] of this.peers.entries()) {
         const audio = entry.audio;
         if (!audio?.analyserNode || !audio.analyserBuf) continue;
@@ -1096,8 +1279,11 @@ class VoiceChatService {
         if (rms >= REMOTE_SPEAK_THRESHOLD) {
           audio.remoteSpokeAt = now;
         }
-        const speaking = now - audio.remoteSpokeAt <= SPEAK_HANGOVER_MS;
+        const analyserSpeaking = now - audio.remoteSpokeAt <= SPEAK_HANGOVER_MS;
+        const signaledSpeaking = this.signaledSpeakingByPeer.get(peerId) ?? false;
         const peerStore = useVoiceStore.getState().peerStates[peerId];
+        const peerMuted = peerStore?.muted ?? false;
+        const speaking = !peerMuted && (signaledSpeaking || analyserSpeaking);
         if (
           peerStore &&
           (peerStore.speaking !== speaking || Math.abs(peerStore.level - level) > 0.08)

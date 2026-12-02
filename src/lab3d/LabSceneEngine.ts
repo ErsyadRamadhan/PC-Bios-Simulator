@@ -850,9 +850,24 @@ export class LabSceneEngine {
         const voicePeers = useVoiceStore.getState().peerStates;
         this.remoteAvatars?.syncState(mp.playerId, mp.players, mp.remoteStates, voicePeers);
       };
+      const buildSpeakingAvatarSig = (
+        peers: ReturnType<typeof useVoiceStore.getState>['peerStates']
+      ): string =>
+        Object.entries(peers)
+          .filter(([, p]) => p.speaking && !p.localMuted)
+          .map(([id]) => id)
+          .sort()
+          .join(',');
+      let lastVoiceAvatarSig = buildSpeakingAvatarSig(useVoiceStore.getState().peerStates);
       syncAvatarsNow();
       this.unsubMultiplayerStore = useMultiplayerStore.subscribe(syncAvatarsNow);
-      this.unsubVoiceStore = useVoiceStore.subscribe(syncAvatarsNow);
+      this.unsubVoiceStore = useVoiceStore.subscribe((state) => {
+        const nextSig = buildSpeakingAvatarSig(state.peerStates);
+        if (nextSig !== lastVoiceAvatarSig) {
+          lastVoiceAvatarSig = nextSig;
+          syncAvatarsNow();
+        }
+      });
 
       this.scene.add(this.camera);
       this.heldUsbHandle = createHeldSanDiskUsb();
@@ -4296,13 +4311,18 @@ export class LabSceneEngine {
       }
     }
 
+    this.camera.updateMatrixWorld(false);
+    this.camera.getWorldDirection(this.tmpCamForward);
+    const camPitch = Math.asin(THREE.MathUtils.clamp(this.tmpCamForward.y, -1, 1));
+    const camYaw = Math.atan2(-this.tmpCamForward.x, -this.tmpCamForward.z);
+
     voiceChatService.updateSpatialAudio(
       {
         x: this.camera.position.x,
         y: this.camera.position.y,
         z: this.camera.position.z,
-        yaw: this.yaw,
-        pitch: this.pitch,
+        yaw: camYaw,
+        pitch: camPitch,
       },
       remotePositions,
       {

@@ -100,7 +100,6 @@ export function VoiceControlWidget() {
 
     if (voiceInputMode === 'PUSH_TO_TALK') {
       setPttHintVisible(true);
-      setSettingsOpen((prev) => !prev);
       return;
     }
 
@@ -174,17 +173,40 @@ export function VoiceControlWidget() {
       <Button
         variant={primaryVariant}
         size="sm"
+        onPointerDown={() => {
+          voiceChatService.unlockAudioContext();
+          if (voiceInputMode === 'PUSH_TO_TALK' && joined && micEnabled && !voiceDeafened) {
+            void voiceChatService.setPushToTalkActive(true);
+          }
+        }}
+        onPointerUp={() => {
+          if (voiceInputMode === 'PUSH_TO_TALK' && pttActive) {
+            void voiceChatService.setPushToTalkActive(false);
+          }
+        }}
+        onPointerLeave={() => {
+          if (voiceInputMode === 'PUSH_TO_TALK' && pttActive) {
+            void voiceChatService.setPushToTalkActive(false);
+          }
+        }}
+        onPointerCancel={() => {
+          if (voiceInputMode === 'PUSH_TO_TALK' && pttActive) {
+            void voiceChatService.setPushToTalkActive(false);
+          }
+        }}
         onClick={handlePrimaryClick}
         data-testid="voice-mic-btn"
         aria-pressed={isTransmitting}
         aria-label={
           voiceDeafened
             ? 'Matikan mode deafen voice chat'
-            : role === 'LISTENER'
-              ? 'Aktifkan mikrofon voice chat (Mode Dengar aktif)'
-              : isTransmitting
-                ? 'Bisukan mikrofon voice chat'
-                : 'Nyalakan mikrofon voice chat'
+            : !joined
+              ? 'Gabung voice chat (Mode Dengar)'
+              : role === 'LISTENER'
+                ? 'Aktifkan mikrofon voice chat (Mode Dengar aktif)'
+                : isTransmitting
+                  ? 'Bisukan mikrofon voice chat'
+                  : 'Nyalakan mikrofon voice chat'
         }
         className={`relative min-h-[34px] sm:min-h-0 ${
           isTransmitting && (localSpeaking || pttActive)

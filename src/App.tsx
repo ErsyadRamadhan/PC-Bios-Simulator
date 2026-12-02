@@ -50,6 +50,7 @@ export function App() {
   const [operatorBarHeightPx, setOperatorBarHeightPx] = useState(36);
   const [mobileKeyboardHeightPx, setMobileKeyboardHeightPx] = useState(0);
   const voiceAutoJoinedRef = useRef(false);
+  const prevMpConnRef = useRef(useMultiplayerStore.getState().connectionState);
 
   const mpConnectionState = useMultiplayerStore((s) => s.connectionState);
   const voiceInputMode = useLabStore((s) => s.voiceInputMode);
@@ -320,7 +321,11 @@ export function App() {
   }, []);
 
   // Auto-join voice chat in default Listener-Only mode once multiplayer connects (never prompts mic)
+  // and recover peer connections automatically after a transient network reconnect
   useEffect(() => {
+    const prevConn = prevMpConnRef.current;
+    prevMpConnRef.current = mpConnectionState;
+
     if (interactionMode === 'START' || mpConnectionState !== 'connected') {
       if (mpConnectionState === 'offline') {
         voiceAutoJoinedRef.current = false;
@@ -330,8 +335,26 @@ export function App() {
     if (!voiceAutoJoinedRef.current) {
       voiceAutoJoinedRef.current = true;
       voiceChatService.joinAsListener();
+    } else if (prevConn === 'reconnecting' && useVoiceStore.getState().joined) {
+      voiceChatService.handleNetworkReconnected();
     }
   }, [interactionMode, mpConnectionState]);
+
+  // Unlock Web Audio & retry paused remote audio elements on first lab interaction
+  useEffect(() => {
+    if (interactionMode === 'START') return;
+    const onGestureUnlock = () => {
+      if (useVoiceStore.getState().joined) {
+        voiceChatService.unlockAudioContext();
+      }
+    };
+    window.addEventListener('pointerdown', onGestureUnlock, { passive: true });
+    window.addEventListener('keydown', onGestureUnlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onGestureUnlock);
+      window.removeEventListener('keydown', onGestureUnlock);
+    };
+  }, [interactionMode]);
 
   // Sync persisted LabStore voice preferences into voiceChatService
   useEffect(() => {
@@ -681,6 +704,10 @@ export function App() {
       if (!canUseVoiceHotkey(e)) return;
       if (e.repeat) return;
       e.preventDefault();
+      if (!useVoiceStore.getState().micEnabled) {
+        engineRef.current?.exitPointerLock();
+        engineRef.current?.clearMovementKeys();
+      }
       const mode = useLabStore.getState().voiceInputMode;
       if (mode === 'PUSH_TO_TALK') {
         void voiceChatService.setPushToTalkActive(true);

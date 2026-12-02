@@ -1,11 +1,13 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 import { App } from '../App';
 import { LabHud } from '../components/lab/LabHud';
 import { VoiceControlWidget } from '../components/lab/VoiceControlWidget';
 import { BETUAH_L2_FLOOR_Y } from '../lab3d/betuahLayout';
 import { PLAYER_EYE_HEIGHT } from '../lab3d/labLayout';
+import { RemoteAvatarManager } from '../lab3d/RemoteAvatarManager';
 import { resetAllWorkstationsFactory, useLabStore } from '../store';
 import { multiplayerService } from './multiplayerService';
 import { useMultiplayerStore } from './useMultiplayerStore';
@@ -41,17 +43,19 @@ class FakeMediaStream {
 
 class FakeTransceiver {
   public direction: RTCRtpTransceiverDirection;
-  public mid: string | null = '0';
+  public mid: string | null;
   public receiver = { track: { kind: 'audio' } };
   public sender = {
     track: null as unknown,
     replaceTrack: vi.fn(async (track: unknown) => {
       this.sender.track = track;
     }),
+    setStreams: vi.fn(),
   };
 
-  constructor(direction: RTCRtpTransceiverDirection) {
+  constructor(direction: RTCRtpTransceiverDirection, mid: string | null = '0') {
     this.direction = direction;
+    this.mid = mid;
   }
 }
 
@@ -76,13 +80,20 @@ class FakeRTCPeerConnection {
   }
 
   addTransceiver(_kind: string, init?: { direction?: RTCRtpTransceiverDirection }) {
-    const tr = new FakeTransceiver(init?.direction ?? 'sendrecv');
+    const tr = new FakeTransceiver(init?.direction ?? 'sendrecv', '0');
     this.transceivers.push(tr);
     return tr;
   }
 
   getTransceivers() {
     return this.transceivers;
+  }
+
+  getSenders() {
+    return [
+      ...this.transceivers.map((t) => t.sender),
+      ...this.addedTracks.map((track) => ({ track })),
+    ];
   }
 
   addTrack(track: unknown) {
@@ -112,6 +123,9 @@ class FakeRTCPeerConnection {
 
   setRemoteDescription = vi.fn(async (desc: RTCSessionDescriptionInit) => {
     this.remoteDescription = desc;
+    if (desc.type === 'offer' && !this.transceivers.some((t) => t.mid === '0')) {
+      this.transceivers.push(new FakeTransceiver('recvonly', '0'));
+    }
     this.signalingState = desc.type === 'offer' ? 'have-remote-offer' : 'stable';
   });
 
@@ -473,6 +487,158 @@ describe('VoiceChatService WebRTC & Listener-Only Lifecycle', () => {
     expect(pc.closed).toBe(true);
     expect(useVoiceStore.getState().peerStates['zzz-remote-peer']).toBeUndefined();
   });
+
+  it('does not add an orphan recvonly transceiver on answerer and attaches local mic onto negotiated mid', async () => {
+    const track = new FakeMediaStreamTrack();
+    getUserMediaMock.mockResolvedValueOnce(new FakeMediaStream([track]));
+
+    voiceChatService.joinAsListener();
+    await voiceChatService.enableMic();
+
+    await voiceChatService.handleRemoteOffer('000-offerer', {
+      target_id: 'aaa-local-player',
+      sdp: { type: 'offer', sdp: 'v=0-offer' },
+    });
+
+    const pc = FakeRTCPeerConnection.instances[0];
+    expect(pc.transceivers).toHaveLength(1);
+    expect(pc.transceivers[0].mid).toBe('0');
+    expect(pc.transceivers[0].direction).toBe('sendrecv');
+    expect(pc.transceivers[0].sender.replaceTrack).toHaveBeenCalledWith(track);
+    expect(pc.transceivers[0].sender.setStreams).toHaveBeenCalledTimes(1);
+  });
+
+  it('mutes outgoing microphone when Deafen is enabled and un-deafens cleanly when speaking again', async () => {
+    const track = new FakeMediaStreamTrack();
+    getUserMediaMock.mockResolvedValueOnce(new FakeMediaStream([track]));
+
+    voiceChatService.joinAsListener();
+    await voiceChatService.toggleMic();
+    expect(track.enabled).toBe(true);
+    expect(useVoiceStore.getState().micMuted).toBe(false);
+
+    // Enable Deafen -> must silence outgoing track immediately (no hot-mic)
+    useLabStore.getState().updateSettings({ voiceDeafened: true });
+    voiceChatService.applySettingsFromLabStore();
+    expect(track.enabled).toBe(false);
+    expect(useVoiceStore.getState().micMuted).toBe(true);
+
+    // Intentionally pressing toggleMic while deafened clears Deafen and unmutes cleanly
+    await voiceChatService.toggleMic();
+    expect(useLabStore.getState().voiceDeafened).toBe(false);
+    expect(track.enabled).toBe(true);
+    expect(useVoiceStore.getState().micMuted).toBe(false);
+  });
+
+  it('falls back to default microphone and clears stale voiceMicDeviceId on OverconstrainedError', async () => {
+    useLabStore.getState().updateSettings({ voiceMicDeviceId: 'unplugged-usb-mic' });
+    const fallbackTrack = new FakeMediaStreamTrack();
+    const overconstrained = Object.assign(new Error('Device unplugged'), {
+      name: 'OverconstrainedError',
+    });
+    getUserMediaMock
+      .mockRejectedValueOnce(overconstrained)
+      .mockResolvedValueOnce(new FakeMediaStream([fallbackTrack]));
+
+    voiceChatService.joinAsListener();
+    const ok = await voiceChatService.enableMic();
+
+    expect(ok).toBe(true);
+    expect(getUserMediaMock).toHaveBeenCalledTimes(2);
+    expect(useLabStore.getState().voiceMicDeviceId).toBe('');
+    expect(useVoiceStore.getState().role).toBe('SPEAKER');
+    expect(useVoiceStore.getState().micEnabled).toBe(true);
+  });
+
+  it('retries paused hidden audio elements on unlockAudioContext and recovers peers after network reconnect', async () => {
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const offerSpy = vi.spyOn(multiplayerService, 'sendVoiceOffer');
+
+    voiceChatService.joinAsListener();
+    voiceChatService.handleRemoteVoiceState({
+      player_id: 'zzz-remote-peer',
+      joined: true,
+      mic_enabled: true,
+      muted: false,
+      speaking: true,
+    });
+    await waitFor(() => {
+      expect(FakeRTCPeerConnection.instances).toHaveLength(1);
+    });
+
+    const pc = FakeRTCPeerConnection.instances[0];
+    const remoteStream = new FakeMediaStream() as unknown as MediaStream;
+    pc.ontrack?.({ streams: [remoteStream] });
+    expect(playSpy).toHaveBeenCalledTimes(1);
+
+    // In jsdom audioEl.paused stays true -> unlockAudioContext should retry play()
+    voiceChatService.unlockAudioContext();
+    expect(playSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+    // Simulate failed PC drop + network reconnect recovery
+    pc.connectionState = 'failed';
+    pc.onconnectionstatechange?.();
+    expect(voiceChatService.getPeerCountForTests()).toBe(0);
+
+    voiceChatService.handleNetworkReconnected();
+    await waitFor(() => {
+      expect(offerSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(voiceChatService.getPeerCountForTests()).toBe(1);
+  });
+
+  it('preserves remote signaled speaking state and hides avatar speaking badge when locally muted', () => {
+    vi.useFakeTimers();
+    try {
+      voiceChatService.joinAsListener();
+      voiceChatService.handleRemoteVoiceState({
+        player_id: 'zzz-remote-peer',
+        joined: true,
+        mic_enabled: true,
+        muted: false,
+        speaking: true,
+      });
+
+      // Advance past VAD ticks: signaled speaking must NOT be stomped to false
+      vi.advanceTimersByTime(500);
+      expect(useVoiceStore.getState().peerStates['zzz-remote-peer']?.speaking).toBe(true);
+
+      // RemoteAvatarManager hides speaking indicator when peer is locally muted
+      const scene = new THREE.Scene();
+      const mgr = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+      const peers = [
+        {
+          player_id: 'zzz-remote-peer',
+          username: 'Siti',
+          avatar_color: '#22c55e',
+          pos_x: 1,
+          pos_y: PLAYER_EYE_HEIGHT,
+          pos_z: 2,
+          rot_yaw: 0,
+          rot_pitch: 0,
+          animation_state: 'idle' as const,
+          seated_pc_id: null,
+          connection_status: 'online' as const,
+          joined_at: '',
+          last_seen: '',
+        },
+      ];
+
+      mgr.syncState('aaa-local-player', peers, {}, {
+        'zzz-remote-peer': { speaking: true, localMuted: false },
+      });
+      const avatarObj = scene.getObjectByName('remote-avatar-zzz-remote-peer');
+      expect(avatarObj?.userData.voiceSpeaking).toBe(true);
+
+      mgr.syncState('aaa-local-player', peers, {}, {
+        'zzz-remote-peer': { speaking: true, localMuted: true },
+      });
+      expect(avatarObj?.userData.voiceSpeaking).toBe(false);
+      mgr.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('Voice UI Controls, Pause Settings & KeyV Hotkey Integration', () => {
@@ -610,5 +776,25 @@ describe('Voice UI Controls, Pause Settings & KeyV Hotkey Integration', () => {
     fireEvent.keyDown(input, { code: 'KeyV', key: 'v' });
     expect(pttSpy).not.toHaveBeenCalled();
     input.remove();
+  });
+
+  it('classifies Betuah L2 WC hallway corridor as BETUAH_L2 and shows PTT hint cleanly on mic click', () => {
+    expect(
+      classifyVoiceZone({ x: 45.6, y: PLAYER_EYE_HEIGHT + BETUAH_L2_FLOOR_Y, z: -5.5 })
+    ).toBe('BETUAH_L2');
+
+    useLabStore.getState().updateSettings({ voiceInputMode: 'PUSH_TO_TALK' });
+    useVoiceStore.getState().setLocalState({
+      joined: true,
+      role: 'SPEAKER',
+      micEnabled: true,
+      micMuted: true,
+      pttActive: false,
+    });
+
+    render(React.createElement(VoiceControlWidget));
+    fireEvent.click(screen.getByTestId('voice-mic-btn'));
+    expect(screen.getByTestId('voice-ptt-hint')).toBeInTheDocument();
+    expect(screen.queryByTestId('voice-settings-popover')).not.toBeInTheDocument();
   });
 });

@@ -123,13 +123,17 @@ export function classifyVoiceZone(pos: PlayerPosition): VoiceZone {
     return 'BETUAH_STAIRS';
   }
 
-  if (
-    floorY >= 2.2 &&
+  const inL2MainHall =
     pos.x >= BETUAH_L2_BOUNDS.minX - 0.25 &&
-    pos.x <= BETUAH_L2_WC_BOUNDS.doorX + 0.05 &&
+    pos.x <= BETUAH_L2_BOUNDS.maxX + 0.15 &&
     pos.z >= BETUAH_L2_BOUNDS.minZ - 0.3 &&
-    pos.z <= BETUAH_L2_BOUNDS.maxZ + 0.15
-  ) {
+    pos.z <= BETUAH_L2_BOUNDS.maxZ + 0.15;
+  const inL2WcCorridor =
+    pos.x > BETUAH_L2_BOUNDS.maxX &&
+    pos.x <= BETUAH_L2_WC_BOUNDS.doorX + 0.05 &&
+    pos.z >= BETUAH_L2_WC_BOUNDS.minZ - 0.15 &&
+    pos.z <= BETUAH_L2_WC_BOUNDS.maxZ + 0.15;
+  if (floorY >= 2.2 && (inL2MainHall || inL2WcCorridor)) {
     return 'BETUAH_L2';
   }
 

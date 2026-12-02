@@ -109,6 +109,9 @@ interface AvatarEntry {
   emote: PlayerEmoteId | null;
   emotePhase: number;
   animPhase: number;
+  isSpeaking: boolean;
+  baseColor: string;
+  speakingPulsePhase: number;
 }
 
 const VARIANT_ASSETS: Record<AvatarVariant, VariantAssetUrls> = {
@@ -834,6 +837,9 @@ export class RemoteAvatarManager {
       emote: null,
       emotePhase: 0,
       animPhase: 0,
+      isSpeaking: false,
+      baseColor: colorHex || '#f07b3f',
+      speakingPulsePhase: 0,
     };
 
     const template = this.templates.get(variant);
@@ -853,9 +859,10 @@ export class RemoteAvatarManager {
     username: string,
     accentHex: string,
     seatedPcId: string | null,
-    emote: PlayerEmoteId | null
+    emote: PlayerEmoteId | null,
+    speaking = false
   ): void {
-    const key = `${username}|${accentHex}|${seatedPcId ?? ''}|${emote ?? ''}`;
+    const key = `${username}|${accentHex}|${seatedPcId ?? ''}|${emote ?? ''}|${speaking ? '1' : '0'}`;
     if (entry.lastLabelKey === key) return;
     entry.lastLabelKey = key;
 
@@ -868,23 +875,25 @@ export class RemoteAvatarManager {
 
     ctx.fillStyle = 'rgba(10, 29, 61, 0.92)';
     ctx.fillRect(10, 8, w - 20, h - 16);
-    ctx.strokeStyle = emote ? '#38BDF8' : '#0B66E4';
+    ctx.strokeStyle = speaking ? '#10B981' : emote ? '#38BDF8' : '#0B66E4';
     ctx.lineWidth = 3;
     ctx.strokeRect(10, 8, w - 20, h - 16);
 
-    // Crisp UNIKOM white top highlight bar (gold highlight while emoting)
-    ctx.fillStyle = emote ? '#FCD34D' : '#ffffff';
+    // Crisp UNIKOM white top highlight bar (emerald while speaking, gold while emoting)
+    ctx.fillStyle = speaking ? '#34D399' : emote ? '#FCD34D' : '#ffffff';
     ctx.fillRect(10, 8, w - 20, 4);
 
-    ctx.fillStyle = accentHex || '#0B66E4';
+    ctx.fillStyle = speaking ? '#10B981' : accentHex || '#0B66E4';
     ctx.fillRect(18, 18, 10, h - 34);
 
     const emoteSpec = getPlayerEmoteSpec(emote);
-    const badge = emoteSpec
-      ? ` [${emoteSpec.shortTag}]`
-      : seatedPcId
-        ? ` [${seatedPcId}]`
-        : '';
+    const badge = speaking
+      ? ' [BICARA]'
+      : emoteSpec
+        ? ` [${emoteSpec.shortTag}]`
+        : seatedPcId
+          ? ` [${seatedPcId}]`
+          : '';
     const text = `${username}${badge}`.slice(0, 24);
     ctx.font = 'bold 22px "IBM Plex Mono", "Consolas", monospace';
     ctx.fillStyle = '#ffffff';
@@ -993,7 +1002,8 @@ export class RemoteAvatarManager {
   public syncState(
     localPlayerId: string,
     players: GlobalPlayerRecord[],
-    remoteStates: Record<string, PlayerStateBroadcastPayload>
+    remoteStates: Record<string, PlayerStateBroadcastPayload>,
+    voiceStates: Record<string, { speaking?: boolean }> = {}
   ): void {
     const playerMap = new Map<string, GlobalPlayerRecord>();
     for (const p of players) {
@@ -1045,14 +1055,20 @@ export class RemoteAvatarManager {
       }
 
       const emote: PlayerEmoteId | null = isValidPlayerEmote(live?.emote) ? live.emote : null;
-      entry.floorRingMat.color.set(color);
+      const isSpeaking = Boolean(voiceStates[uid]?.speaking);
+      entry.baseColor = color;
+      entry.isSpeaking = isSpeaking;
+      if (!isSpeaking) {
+        entry.floorRingMat.color.set(color);
+      }
       entry.fallback?.torsoMat.color.set(color);
       if (entry.emote !== emote) {
         entry.emote = emote;
         entry.emotePhase = 0;
       }
       entry.root.userData.activeEmote = emote;
-      this.drawNametag(entry, username, color, seatedPcId, emote);
+      entry.root.userData.voiceSpeaking = isSpeaking;
+      this.drawNametag(entry, username, color, seatedPcId, emote, isSpeaking);
       entry.animationState = anim;
       entry.seatedPcId = seatedPcId;
       entry.root.visible = !(
@@ -1101,6 +1117,17 @@ export class RemoteAvatarManager {
           entry.root.position.z - cameraPos.z
         ) < 0.75;
       entry.root.visible = !(hiddenForSeat || hiddenTooClose);
+
+      if (entry.isSpeaking) {
+        entry.speakingPulsePhase += clampedDt;
+        const pulse = 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(entry.speakingPulsePhase * 9));
+        entry.floorRingMat.color.setHex(0x10b981);
+        entry.floorRingMat.opacity = pulse;
+      } else {
+        entry.speakingPulsePhase = 0;
+        entry.floorRingMat.color.set(entry.baseColor);
+        entry.floorRingMat.opacity = 0.55;
+      }
 
       const isSeated = entry.animationState === 'seated';
 

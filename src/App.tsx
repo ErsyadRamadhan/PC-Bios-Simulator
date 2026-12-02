@@ -29,6 +29,8 @@ import { HardwareBenchPanel } from './components/shell/HardwareBenchPanel';
 import { LabSceneEngine } from './lab3d/LabSceneEngine';
 import { multiplayerService } from './multiplayer/multiplayerService';
 import { useMultiplayerStore } from './multiplayer/useMultiplayerStore';
+import { useVoiceStore } from './multiplayer/useVoiceStore';
+import { voiceChatService } from './multiplayer/voiceChatService';
 import {
   WorkstationProvider,
   getWorkstationStore,
@@ -47,6 +49,14 @@ export function App() {
   const [betuahTvMountEl, setBetuahTvMountEl] = useState<HTMLDivElement | null>(null);
   const [operatorBarHeightPx, setOperatorBarHeightPx] = useState(36);
   const [mobileKeyboardHeightPx, setMobileKeyboardHeightPx] = useState(0);
+  const voiceAutoJoinedRef = useRef(false);
+
+  const mpConnectionState = useMultiplayerStore((s) => s.connectionState);
+  const voiceInputMode = useLabStore((s) => s.voiceInputMode);
+  const voiceSpatialMode = useLabStore((s) => s.voiceSpatialMode);
+  const voiceVolume = useLabStore((s) => s.voiceVolume);
+  const voiceDeafened = useLabStore((s) => s.voiceDeafened);
+  const voiceMicDeviceId = useLabStore((s) => s.voiceMicDeviceId);
 
   const handleMobileMove = useCallback((strafe: number, forward: number, sprint: boolean) => {
     engineRef.current?.setVirtualMove(strafe, forward, sprint);
@@ -275,9 +285,28 @@ export function App() {
           engineRef.current?.showAvatarChatBubble(msg.sender_id, msg.text);
         }
       },
+      onRemoteVoiceState: (payload) => {
+        voiceChatService.handleRemoteVoiceState(payload);
+      },
+      onRemoteVoiceOffer: (senderId, payload) => {
+        void voiceChatService.handleRemoteOffer(senderId, payload);
+      },
+      onRemoteVoiceAnswer: (senderId, payload) => {
+        void voiceChatService.handleRemoteAnswer(senderId, payload);
+      },
+      onRemoteVoiceIce: (senderId, payload) => {
+        void voiceChatService.handleRemoteIce(senderId, payload);
+      },
+      onPeerJoined: () => {
+        voiceChatService.rebroadcastVoiceState();
+      },
+      onPeerLeft: (peerId) => {
+        voiceChatService.handlePeerLeft(peerId);
+      },
     });
 
     const handleLeave = () => {
+      voiceChatService.leaveVoice();
       multiplayerService.disconnectOnUnload();
     };
     window.addEventListener('beforeunload', handleLeave);
@@ -285,9 +314,29 @@ export function App() {
     return () => {
       window.removeEventListener('beforeunload', handleLeave);
       window.removeEventListener('pagehide', handleLeave);
+      voiceChatService.leaveVoice();
       void multiplayerService.disconnect(true);
     };
   }, []);
+
+  // Auto-join voice chat in default Listener-Only mode once multiplayer connects (never prompts mic)
+  useEffect(() => {
+    if (interactionMode === 'START' || mpConnectionState !== 'connected') {
+      if (mpConnectionState === 'offline') {
+        voiceAutoJoinedRef.current = false;
+      }
+      return;
+    }
+    if (!voiceAutoJoinedRef.current) {
+      voiceAutoJoinedRef.current = true;
+      voiceChatService.joinAsListener();
+    }
+  }, [interactionMode, mpConnectionState]);
+
+  // Sync persisted LabStore voice preferences into voiceChatService
+  useEffect(() => {
+    voiceChatService.applySettingsFromLabStore();
+  }, [voiceInputMode, voiceSpatialMode, voiceVolume, voiceDeafened, voiceMicDeviceId]);
 
   // Reconnect automatically if already past Start Screen with saved session username
   useEffect(() => {
@@ -590,6 +639,88 @@ export function App() {
     setLocatorOpen,
     setProjectorModalOpen,
     startRoaming,
+  ]);
+
+  // Global KeyV shortcut for Voice Chat (Open Mic toggle / Push-to-Talk hold)
+  useEffect(() => {
+    const isVoiceKey = (e: KeyboardEvent) =>
+      e.code === 'KeyV' || (e.code === '' && e.key.toLowerCase() === 'v');
+
+    const canUseVoiceHotkey = (e: KeyboardEvent): boolean => {
+      if (!isVoiceKey(e) || e.ctrlKey || e.metaKey || e.altKey) return false;
+      const activeEl = document.activeElement;
+      const typingInField =
+        activeEl instanceof HTMLElement &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable);
+      if (typingInField) return false;
+      if (interactionMode === 'START') return false;
+      if (
+        chatOpen ||
+        projectorModalOpen ||
+        betuahTvModalOpen ||
+        betuahOrderSlipModalOpen ||
+        betuahDjModalOpen ||
+        serverCiscoModalOpen ||
+        lecturerModal !== null
+      ) {
+        return false;
+      }
+      if (interactionMode === 'WORKSTATION' && focusedWorkstationId && !isSpectating) {
+        const simState = getWorkstationStore(focusedWorkstationId).getState().state;
+        if (simState !== 'OFF' && simState !== 'POWERING_ON') {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const onVoiceKeyDown = (e: KeyboardEvent) => {
+      if (!canUseVoiceHotkey(e)) return;
+      if (e.repeat) return;
+      e.preventDefault();
+      const mode = useLabStore.getState().voiceInputMode;
+      if (mode === 'PUSH_TO_TALK') {
+        void voiceChatService.setPushToTalkActive(true);
+      } else {
+        void voiceChatService.toggleMic();
+      }
+    };
+
+    const onVoiceKeyUp = (e: KeyboardEvent) => {
+      if (!isVoiceKey(e)) return;
+      if (useLabStore.getState().voiceInputMode === 'PUSH_TO_TALK') {
+        void voiceChatService.setPushToTalkActive(false);
+      }
+    };
+
+    const onVoiceBlur = () => {
+      if (useVoiceStore.getState().pttActive) {
+        void voiceChatService.setPushToTalkActive(false);
+      }
+    };
+
+    window.addEventListener('keydown', onVoiceKeyDown);
+    window.addEventListener('keyup', onVoiceKeyUp);
+    window.addEventListener('blur', onVoiceBlur);
+    return () => {
+      window.removeEventListener('keydown', onVoiceKeyDown);
+      window.removeEventListener('keyup', onVoiceKeyUp);
+      window.removeEventListener('blur', onVoiceBlur);
+    };
+  }, [
+    interactionMode,
+    focusedWorkstationId,
+    isSpectating,
+    chatOpen,
+    projectorModalOpen,
+    betuahTvModalOpen,
+    betuahOrderSlipModalOpen,
+    betuahDjModalOpen,
+    serverCiscoModalOpen,
+    lecturerModal,
   ]);
 
   // Keep Focus Mode monitor projection clear of both the bottom Focus bar and any open Mobile PC Keyboard

@@ -12,6 +12,7 @@ import {
   MapPin,
   Megaphone,
   MessageSquare,
+  Mic,
   Minus,
   Pause,
   PenTool,
@@ -43,6 +44,13 @@ import { multiplayerService } from '../../multiplayer/multiplayerService';
 import { broadcastCurrentRoomEnvironment } from '../../multiplayer/roomEnvSync';
 import { getPlayerEmoteSpec, PLAYER_EMOTES } from '../../multiplayer/types';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
+import { useVoiceStore } from '../../multiplayer/useVoiceStore';
+import { voiceChatService } from '../../multiplayer/voiceChatService';
+import {
+  VOICE_INPUT_MODE_OPTIONS,
+  VOICE_SPATIAL_MODE_OPTIONS,
+  VoiceControlWidget,
+} from './VoiceControlWidget';
 import {
   WORKSTATION_IDS,
   getBetuahMenuItem,
@@ -281,12 +289,17 @@ export function LabHud({
   const graphicsQuality = useLabStore((s) => s.graphicsQuality);
   const audioVolume = useLabStore((s) => s.audioVolume);
   const touchControlsMode = useLabStore((s) => s.touchControlsMode);
+  const voiceInputMode = useLabStore((s) => s.voiceInputMode);
+  const voiceSpatialMode = useLabStore((s) => s.voiceSpatialMode);
+  const voiceVolume = useLabStore((s) => s.voiceVolume);
+  const voiceDeafened = useLabStore((s) => s.voiceDeafened);
   const mpPlayerId = useMultiplayerStore((s) => s.playerId);
   const mpUsername = useMultiplayerStore((s) => s.username);
   const mpPlayers = useMultiplayerStore((s) => s.players);
   const mpRemoteStates = useMultiplayerStore((s) => s.remoteStates);
   const mpConn = useMultiplayerStore((s) => s.connectionState);
   const unreadChatCount = useMultiplayerStore((s) => s.unreadChatCount);
+  const voicePeers = useVoiceStore((s) => s.peerStates);
   const audioMuted = useLabStore((s) => s.audioMuted);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
@@ -375,6 +388,7 @@ export function LabHud({
       return;
     }
     setNameError(null);
+    voiceChatService.unlockAudioContext();
     void multiplayerService.connect(clean);
     startRoaming();
     onRequestPointerLock();
@@ -667,27 +681,72 @@ export function LabHud({
                       </div>
                     ) : (
                       <div className="max-h-40 overflow-y-auto app-scroll space-y-1">
-                        {activeOnlinePlayers.map((p) => (
-                          <div
-                            key={p.player_id}
-                            data-testid={`online-player-${p.player_id}`}
-                            className="flex items-center justify-between gap-2 rounded-[2px] bg-[#F4F8FF] border border-[#D6E4F7] px-2 py-1 app-mono text-[11px] text-[#0B1D3A]"
-                          >
-                            <span className="inline-flex items-center gap-1.5 truncate">
-                              <span
-                                className="size-2 rounded-[1px] shrink-0"
-                                style={{ backgroundColor: p.avatar_color }}
-                              />
-                              <span className="truncate font-medium">
-                                {p.username}
-                                {p.player_id === mpPlayerId ? ' (Anda)' : ''}
+                        {activeOnlinePlayers.map((p) => {
+                          const isSelf = p.player_id === mpPlayerId;
+                          const voicePeer = voicePeers[p.player_id];
+                          const isSpeaking = Boolean(voicePeer?.speaking && !voicePeer.localMuted);
+                          const isLocallyMuted = Boolean(voicePeer?.localMuted);
+                          return (
+                            <div
+                              key={p.player_id}
+                              data-testid={`online-player-${p.player_id}`}
+                              className="flex items-center justify-between gap-1.5 rounded-[2px] bg-[#F4F8FF] border border-[#D6E4F7] px-2 py-1 app-mono text-[11px] text-[#0B1D3A]"
+                            >
+                              <span className="inline-flex items-center gap-1.5 truncate min-w-0">
+                                <span
+                                  className="size-2 rounded-[1px] shrink-0"
+                                  style={{ backgroundColor: p.avatar_color }}
+                                />
+                                <span className="truncate font-medium">
+                                  {p.username}
+                                  {isSelf ? ' (Anda)' : ''}
+                                </span>
+                                {isSpeaking && (
+                                  <span
+                                    title="Sedang berbicara"
+                                    className="inline-flex items-center text-[#0E9F6E] shrink-0"
+                                  >
+                                    <Mic className="w-3 h-3" aria-hidden="true" />
+                                  </span>
+                                )}
                               </span>
-                            </span>
-                            <span className="text-[10px] font-semibold text-[#0046A8] shrink-0">
-                              {p.seated_pc_id ?? p.animation_state}
-                            </span>
-                          </div>
-                        ))}
+                              <span className="inline-flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] font-semibold text-[#0046A8]">
+                                  {p.seated_pc_id ?? p.animation_state}
+                                </span>
+                                {!isSelf && (
+                                  <button
+                                    type="button"
+                                    data-testid={`online-player-mute-${p.player_id}`}
+                                    aria-label={
+                                      isLocallyMuted
+                                        ? `Nyalakan suara ${p.username}`
+                                        : `Bisukan suara ${p.username}`
+                                    }
+                                    aria-pressed={isLocallyMuted}
+                                    onClick={() =>
+                                      voiceChatService.setPeerLocalMute(
+                                        p.player_id,
+                                        !isLocallyMuted
+                                      )
+                                    }
+                                    className={`p-0.5 rounded-[2px] border cursor-pointer transition-colors ${
+                                      isLocallyMuted
+                                        ? 'border-[#FCA5A5] bg-[#FEF2F2] text-[#DC2626]'
+                                        : 'border-[#BDD3F0] bg-white text-[#334E73] hover:text-[#0046A8]'
+                                    }`}
+                                  >
+                                    {isLocallyMuted ? (
+                                      <VolumeX className="w-3 h-3" aria-hidden="true" />
+                                    ) : (
+                                      <Volume2 className="w-3 h-3" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                )}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -831,6 +890,7 @@ export function LabHud({
                   </div>
                 )}
               </div>
+              <VoiceControlWidget />
               <Button
                 variant={chatOpen ? 'primary' : 'secondary'}
                 size="sm"
@@ -1255,6 +1315,14 @@ export function LabHud({
                     <span>Denah PC</span>
                   </div>
                   <div className="flex items-center gap-2">
+                    <Kbd>V</Kbd>
+                    <span>Voice Chat 3D</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Kbd>T</Kbd>
+                    <span>Obrolan</span>
+                  </div>
+                  <div className="flex items-center gap-2">
                     <Kbd>ESC</Kbd>
                     <span>Menu &amp; kembali</span>
                   </div>
@@ -1421,6 +1489,64 @@ export function LabHud({
                   </Button>
                 }
               />
+
+              <div className="pt-3 mt-1 border-t border-[#D6E4F7] space-y-3">
+                <div className="app-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#0046A8]">
+                  Pengaturan Voice Chat 3D
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2"
+                  data-testid="pause-voice-input-mode"
+                >
+                  <span className="text-[12.5px] text-[#0B1D3A] font-medium">Mode Input Voice</span>
+                  <SegmentedControl
+                    value={voiceInputMode}
+                    options={VOICE_INPUT_MODE_OPTIONS}
+                    onChange={(mode) => updateSettings({ voiceInputMode: mode })}
+                    ariaLabel="Mode Input Voice"
+                  />
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2"
+                  data-testid="pause-voice-spatial-mode"
+                >
+                  <span className="text-[12.5px] text-[#0B1D3A] font-medium">Jangkauan Voice</span>
+                  <SegmentedControl
+                    value={voiceSpatialMode}
+                    options={VOICE_SPATIAL_MODE_OPTIONS}
+                    onChange={(mode) => updateSettings({ voiceSpatialMode: mode })}
+                    ariaLabel="Jangkauan Voice"
+                  />
+                </div>
+
+                <SliderField
+                  label="Volume Voice Chat"
+                  valueLabel={voiceDeafened ? 'Deafen' : `${Math.round(voiceVolume * 100)}%`}
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={voiceVolume}
+                  onChange={(v) => updateSettings({ voiceVolume: v, voiceDeafened: false })}
+                  rightSlot={
+                    <Button
+                      variant={voiceDeafened ? 'destructiveSolid' : 'secondary'}
+                      size="xs"
+                      data-testid="pause-voice-deafen-btn"
+                      onClick={() => updateSettings({ voiceDeafened: !voiceDeafened })}
+                      aria-label={voiceDeafened ? 'Matikan deafen voice' : 'Aktifkan deafen voice'}
+                    >
+                      {voiceDeafened ? (
+                        <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5 text-[#0E9F6E]" aria-hidden="true" />
+                      )}
+                      <span>{voiceDeafened ? 'Deafen' : 'Dengar'}</span>
+                    </Button>
+                  }
+                />
+              </div>
             </div>
 
             <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-[#F4F8FF] border-t border-[#D6E4F7] space-y-2.5 shrink-0">

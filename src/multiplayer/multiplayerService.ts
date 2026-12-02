@@ -27,6 +27,10 @@ import type {
   SharedRoomEnvironmentState,
   SharedRoomLightsState,
   SharedWhiteboardState,
+  VoiceAnswerPayload,
+  VoiceIcePayload,
+  VoiceOfferPayload,
+  VoiceStateBroadcastPayload,
   WhiteboardBroadcastPayload,
 } from './types';
 import type { WorkstationId } from '../store/workstationRegistry';
@@ -50,6 +54,12 @@ export interface MultiplayerHandlers {
   onRemoteWhiteboardSync?: (state: SharedWhiteboardState) => void;
   onRemoteWorkstation?: (payload: RemoteWorkstationStatePayload) => void;
   onRemoteChatMessage?: (message: SharedChatMessage) => void;
+  onRemoteVoiceState?: (payload: VoiceStateBroadcastPayload) => void;
+  onRemoteVoiceOffer?: (senderId: string, payload: VoiceOfferPayload) => void;
+  onRemoteVoiceAnswer?: (senderId: string, payload: VoiceAnswerPayload) => void;
+  onRemoteVoiceIce?: (senderId: string, payload: VoiceIcePayload) => void;
+  onPeerJoined?: (playerId: string) => void;
+  onPeerLeft?: (playerId: string) => void;
 }
 
 function makeEventId(prefix: string): string {
@@ -602,6 +612,7 @@ class MultiplayerService {
         this.scheduleRefreshSnapshot();
         // Immediately share our live pose & active room environment so newcomers sync without waiting
         this.sendCurrentPlayerStateImmediate();
+        this.handlers.onPeerJoined?.(key);
         const mpNow = useMultiplayerStore.getState();
         if (this.latestRoomEnvironmentState !== null && mpNow.connectionState === 'connected') {
           void channel.send({
@@ -622,6 +633,7 @@ class MultiplayerService {
       if (key && key !== useMultiplayerStore.getState().playerId) {
         this.recentlyLeftAt.set(key, Date.now());
         useMultiplayerStore.getState().removeRemotePlayer(key);
+        this.handlers.onPeerLeft?.(key);
         this.scheduleRefreshSnapshot();
       }
     });
@@ -673,6 +685,7 @@ class MultiplayerService {
       this.scheduleRefreshSnapshot();
       // Share our own current state so newcomers immediately sync stationary avatars
       this.sendCurrentPlayerStateImmediate();
+      this.handlers.onPeerJoined?.(joined.player_id);
       // Immediately share active projector state over Realtime even if DB write is still flushing
       const mpNow = useMultiplayerStore.getState();
       if (
@@ -778,6 +791,7 @@ class MultiplayerService {
         '';
       this.recentlyLeftAt.set(left.player_id, Date.now());
       mpState.removeRemotePlayer(left.player_id);
+      this.handlers.onPeerLeft?.(left.player_id);
       const cleanLeaveName = sanitizeChatText(leavingName).slice(0, 24);
       if (cleanLeaveName) {
         useMultiplayerStore.getState().addChatMessage(
@@ -869,6 +883,40 @@ class MultiplayerService {
       if (sanitizedList.length > 0) {
         useMultiplayerStore.getState().mergeChatHistory(sanitizedList);
       }
+    });
+
+    channel.on('broadcast', { event: 'voice_state' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<VoiceStateBroadcastPayload> | undefined;
+      if (!env || env.sender_id === useMultiplayerStore.getState().playerId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      this.handlers.onRemoteVoiceState?.(env.payload);
+    });
+
+    channel.on('broadcast', { event: 'voice_offer' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<VoiceOfferPayload> | undefined;
+      const myId = useMultiplayerStore.getState().playerId;
+      if (!env || env.sender_id === myId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      if (!env.payload || env.payload.target_id !== myId) return;
+      this.handlers.onRemoteVoiceOffer?.(env.sender_id, env.payload);
+    });
+
+    channel.on('broadcast', { event: 'voice_answer' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<VoiceAnswerPayload> | undefined;
+      const myId = useMultiplayerStore.getState().playerId;
+      if (!env || env.sender_id === myId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      if (!env.payload || env.payload.target_id !== myId) return;
+      this.handlers.onRemoteVoiceAnswer?.(env.sender_id, env.payload);
+    });
+
+    channel.on('broadcast', { event: 'voice_ice' }, ({ payload }) => {
+      const env = payload as BroadcastEnvelope<VoiceIcePayload> | undefined;
+      const myId = useMultiplayerStore.getState().playerId;
+      if (!env || env.sender_id === myId) return;
+      if (!this.recordEventId(env.eventId)) return;
+      if (!env.payload || env.payload.target_id !== myId) return;
+      this.handlers.onRemoteVoiceIce?.(env.sender_id, env.payload);
     });
 
     this.channel = channel;
@@ -1429,6 +1477,74 @@ class MultiplayerService {
     }
 
     return { ok: true, message };
+  }
+
+  public broadcastVoiceState(state: Omit<VoiceStateBroadcastPayload, 'player_id'>): void {
+    const channel = this.channel;
+    const store = useMultiplayerStore.getState();
+    if (!channel || store.connectionState !== 'connected') return;
+    const payload: VoiceStateBroadcastPayload = {
+      ...state,
+      player_id: store.playerId,
+    };
+    void channel.send({
+      type: 'broadcast',
+      event: 'voice_state',
+      payload: {
+        eventId: makeEventId('vstate'),
+        sender_id: store.playerId,
+        sent_at: Date.now(),
+        payload,
+      } satisfies BroadcastEnvelope<VoiceStateBroadcastPayload>,
+    });
+  }
+
+  public sendVoiceOffer(targetId: string, sdp: RTCSessionDescriptionInit): void {
+    const channel = this.channel;
+    const store = useMultiplayerStore.getState();
+    if (!targetId || !channel || store.connectionState !== 'connected') return;
+    void channel.send({
+      type: 'broadcast',
+      event: 'voice_offer',
+      payload: {
+        eventId: makeEventId('voffer'),
+        sender_id: store.playerId,
+        sent_at: Date.now(),
+        payload: { target_id: targetId, sdp },
+      } satisfies BroadcastEnvelope<VoiceOfferPayload>,
+    });
+  }
+
+  public sendVoiceAnswer(targetId: string, sdp: RTCSessionDescriptionInit): void {
+    const channel = this.channel;
+    const store = useMultiplayerStore.getState();
+    if (!targetId || !channel || store.connectionState !== 'connected') return;
+    void channel.send({
+      type: 'broadcast',
+      event: 'voice_answer',
+      payload: {
+        eventId: makeEventId('vanswer'),
+        sender_id: store.playerId,
+        sent_at: Date.now(),
+        payload: { target_id: targetId, sdp },
+      } satisfies BroadcastEnvelope<VoiceAnswerPayload>,
+    });
+  }
+
+  public sendVoiceIce(targetId: string, candidate: RTCIceCandidateInit): void {
+    const channel = this.channel;
+    const store = useMultiplayerStore.getState();
+    if (!targetId || !channel || store.connectionState !== 'connected') return;
+    void channel.send({
+      type: 'broadcast',
+      event: 'voice_ice',
+      payload: {
+        eventId: makeEventId('vice'),
+        sender_id: store.playerId,
+        sent_at: Date.now(),
+        payload: { target_id: targetId, candidate },
+      } satisfies BroadcastEnvelope<VoiceIcePayload>,
+    });
   }
 
   public resetChatRateLimitForTests(): void {

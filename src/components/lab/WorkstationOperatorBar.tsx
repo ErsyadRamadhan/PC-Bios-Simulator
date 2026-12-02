@@ -27,6 +27,7 @@ import {
 } from '../../store';
 import { Button, Kbd, type ButtonSize } from '../ui';
 import { MOUSE_ENABLED_PC_STAGES } from './MonitorDisplaySurface';
+import { CompactVoiceMicButton } from './VoiceControlWidget';
 
 export interface WorkstationOperatorBarProps {
   onBottomBarHeightChange?: (heightPx: number) => void;
@@ -517,6 +518,8 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
             )}
           </Button>
 
+          <CompactVoiceMicButton variant="workstation-focus" />
+
           {showTouchControls && !isSpectating && isPoweredOn && (
             <Button
               variant={mobilePcKeyboardOpen ? 'primary' : 'secondary'}
@@ -620,6 +623,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          <CompactVoiceMicButton variant="workstation-normal" />
           <Button
             variant={chatOpen ? 'primary' : 'secondary'}
             size="md"

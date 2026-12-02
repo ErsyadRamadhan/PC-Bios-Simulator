@@ -27,7 +27,11 @@ import {
   sanitizeDirectVideoUrl,
   type BetuahTvMode,
 } from '../lab3d/betuahTvChannels';
-import type { PlayerEmoteId } from '../multiplayer/types';
+import type {
+  PlayerEmoteId,
+  VoiceInputMode,
+  VoiceSpatialMode,
+} from '../multiplayer/types';
 
 export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
 
@@ -293,6 +297,11 @@ export interface LabSettings {
   audioVolume: number;
   audioMuted: boolean;
   touchControlsMode: TouchControlsMode;
+  voiceInputMode: VoiceInputMode;
+  voiceSpatialMode: VoiceSpatialMode;
+  voiceVolume: number;
+  voiceDeafened: boolean;
+  voiceMicDeviceId: string;
 }
 
 export interface LabStoreState extends LabSettings {
@@ -645,6 +654,11 @@ export const useLabStore = create<LabStore>()(
       audioVolume: 0.45,
       audioMuted: false,
       touchControlsMode: 'AUTO',
+      voiceInputMode: 'OPEN_MIC',
+      voiceSpatialMode: 'PROXIMITY',
+      voiceVolume: 0.9,
+      voiceDeafened: false,
+      voiceMicDeviceId: '',
 
       startRoaming: () =>
         set({
@@ -1740,7 +1754,14 @@ export const useLabStore = create<LabStore>()(
       toggleEmote: (emote) =>
         set((s) => ({ activeEmote: s.activeEmote === emote ? null : emote })),
 
-      updateSettings: (partial) => set((s) => ({ ...s, ...partial })),
+      updateSettings: (partial) =>
+        set((s) => {
+          const nextPartial: Partial<LabSettings> = { ...partial };
+          if (typeof nextPartial.voiceVolume === 'number' && Number.isFinite(nextPartial.voiceVolume)) {
+            nextPartial.voiceVolume = Math.max(0, Math.min(1, nextPartial.voiceVolume));
+          }
+          return { ...s, ...nextPartial };
+        }),
 
       resetLabSession: () =>
         set({
@@ -1839,6 +1860,11 @@ export const useLabStore = create<LabStore>()(
         audioVolume: s.audioVolume,
         audioMuted: s.audioMuted,
         touchControlsMode: s.touchControlsMode,
+        voiceInputMode: s.voiceInputMode,
+        voiceSpatialMode: s.voiceSpatialMode,
+        voiceVolume: s.voiceVolume,
+        voiceDeafened: s.voiceDeafened,
+        voiceMicDeviceId: s.voiceMicDeviceId,
       }),
     }
   )

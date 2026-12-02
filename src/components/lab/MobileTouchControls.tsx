@@ -3,6 +3,7 @@ import { Footprints, Hand } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { useLabStore } from '../../store';
+import { CompactVoiceMicButton } from './VoiceControlWidget';
 
 export interface MobileTouchControlsProps {
   onMove: (strafe: number, forward: number, sprint: boolean) => void;
@@ -245,7 +246,7 @@ export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsP
         </button>
       </div>
 
-      {/* Bottom-Right Context Interact Button */}
+      {/* Bottom-Right Voice & Context Interact Buttons */}
       <div
         className="pointer-events-none fixed flex flex-col items-end gap-2"
         style={{
@@ -253,6 +254,7 @@ export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsP
           bottom: 'max(0.95rem, env(safe-area-inset-bottom))',
         }}
       >
+        <CompactVoiceMicButton variant="mobile" />
         {hoveredTarget && (
           <button
             type="button"

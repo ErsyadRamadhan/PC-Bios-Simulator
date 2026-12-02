@@ -289,3 +289,30 @@ export interface PresenceMeta {
   avatar_color: string;
   connected_at: string;
 }
+
+export type VoiceInputMode = 'OPEN_MIC' | 'PUSH_TO_TALK';
+
+export type VoiceSpatialMode = 'PROXIMITY' | 'GLOBAL';
+
+export interface VoiceStateBroadcastPayload {
+  player_id: string;
+  joined: boolean;
+  mic_enabled: boolean;
+  muted: boolean;
+  speaking: boolean;
+}
+
+export interface VoiceOfferPayload {
+  target_id: string;
+  sdp: RTCSessionDescriptionInit;
+}
+
+export interface VoiceAnswerPayload {
+  target_id: string;
+  sdp: RTCSessionDescriptionInit;
+}
+
+export interface VoiceIcePayload {
+  target_id: string;
+  candidate: RTCIceCandidateInit;
+}

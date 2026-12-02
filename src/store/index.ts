@@ -45,3 +45,4 @@ export type {
   WhiteboardTool,
 } from './useLabStore';
 export { WorkstationProvider, useWorkstationId } from './WorkstationContext';
+export type { VoiceInputMode, VoiceSpatialMode } from '../multiplayer/types';

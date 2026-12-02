@@ -70,9 +70,12 @@ import {
 import { multiplayerService } from '../multiplayer/multiplayerService';
 import { broadcastCurrentRoomEnvironment } from '../multiplayer/roomEnvSync';
 import { useMultiplayerStore } from '../multiplayer/useMultiplayerStore';
+import { useVoiceStore } from '../multiplayer/useVoiceStore';
+import { voiceChatService } from '../multiplayer/voiceChatService';
 import {
   PLAYER_EMOTES,
   type PlayerEmoteId,
+  type PlayerPosition,
   type SharedWhiteboardState,
   type WhiteboardBroadcastPayload,
 } from '../multiplayer/types';
@@ -575,6 +578,8 @@ export class LabSceneEngine {
 
   private unsubLabStore: (() => void) | null = null;
   private unsubMultiplayerStore: (() => void) | null = null;
+  private unsubVoiceStore: (() => void) | null = null;
+  private lastSpatialAudioUpdateAt = 0;
   private projectorBeamSampler = new ProjectorBeamSampler();
   private readonly tmpWbCenter = new THREE.Vector3(0, PROJECTOR_POS_Y, PROJECTOR_POS_Z);
   private readonly tmpBetuahTvCenter = new THREE.Vector3(
@@ -842,10 +847,12 @@ export class LabSceneEngine {
 
       const syncAvatarsNow = () => {
         const mp = useMultiplayerStore.getState();
-        this.remoteAvatars?.syncState(mp.playerId, mp.players, mp.remoteStates);
+        const voicePeers = useVoiceStore.getState().peerStates;
+        this.remoteAvatars?.syncState(mp.playerId, mp.players, mp.remoteStates, voicePeers);
       };
       syncAvatarsNow();
       this.unsubMultiplayerStore = useMultiplayerStore.subscribe(syncAvatarsNow);
+      this.unsubVoiceStore = useVoiceStore.subscribe(syncAvatarsNow);
 
       this.scene.add(this.camera);
       this.heldUsbHandle = createHeldSanDiskUsb();
@@ -4269,6 +4276,43 @@ export class LabSceneEngine {
       : null;
   }
 
+  private updateVoiceSpatial(nowMs: number): void {
+    if (nowMs - this.lastSpatialAudioUpdateAt < 65) return;
+    this.lastSpatialAudioUpdateAt = nowMs;
+
+    if (!useVoiceStore.getState().joined) return;
+    const mp = useMultiplayerStore.getState();
+    const lab = useLabStore.getState();
+
+    const remotePositions: Record<string, PlayerPosition> = {};
+    for (const p of mp.players) {
+      if (p.player_id !== mp.playerId && p.connection_status === 'online') {
+        remotePositions[p.player_id] = { x: p.pos_x, y: p.pos_y, z: p.pos_z };
+      }
+    }
+    for (const [uid, remote] of Object.entries(mp.remoteStates)) {
+      if (uid !== mp.playerId) {
+        remotePositions[uid] = remote.position;
+      }
+    }
+
+    voiceChatService.updateSpatialAudio(
+      {
+        x: this.camera.position.x,
+        y: this.camera.position.y,
+        z: this.camera.position.z,
+        yaw: this.yaw,
+        pitch: this.pitch,
+      },
+      remotePositions,
+      {
+        spatialMode: lab.voiceSpatialMode,
+        betuahWcDoorOpen: lab.betuahWcDoorOpen,
+        betuahClubDoorOpen: lab.betuahClubDoorOpen,
+      }
+    );
+  }
+
   private startLoop(): void {
     if (!this.webglRenderer) return;
     let lastTime = performance.now();
@@ -4281,6 +4325,7 @@ export class LabSceneEngine {
       const lab = useLabStore.getState();
       if (lab.interactionMode === 'WORKSTATION' && lab.isFocusMode && this.isFlatFocusActive) {
         this.updateHeldUsbPose(nowMs, null);
+        this.updateVoiceSpatial(nowMs);
         this.resetScrollLock();
         this.rafId = window.requestAnimationFrame(frame);
         return;
@@ -4376,6 +4421,7 @@ export class LabSceneEngine {
         });
       }
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());
+      this.updateVoiceSpatial(nowMs);
 
       // Simultaneous seat-race tie-breaker: never allow two players to stay overlapping on the same chair
       if (lab.interactionMode === 'BETUAH_SEAT' && lab.betuahSeatPose) {
@@ -4526,6 +4572,7 @@ export class LabSceneEngine {
     this.container.removeEventListener('scroll', this.resetScrollLock, true);
     this.unsubLabStore?.();
     this.unsubMultiplayerStore?.();
+    this.unsubVoiceStore?.();
 
     this.remoteAvatars?.dispose();
     this.projectorBeamSampler.dispose();

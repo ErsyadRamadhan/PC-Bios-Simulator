@@ -281,7 +281,7 @@ export type InteractablePart =
   | 'BETUAH_FRIDGE'
   | 'BETUAH_TABLE'
   | 'BETUAH_PLACED_FOOD';
-export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH';
+export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
 export type TouchControlsMode = 'AUTO' | 'ON' | 'OFF';
 
 export interface HoveredTarget {
@@ -650,7 +650,7 @@ export const useLabStore = create<LabStore>()(
 
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
-      graphicsQuality: 'MEDIUM',
+      graphicsQuality: 'HIGH',
       audioVolume: 0.45,
       audioMuted: false,
       touchControlsMode: 'AUTO',

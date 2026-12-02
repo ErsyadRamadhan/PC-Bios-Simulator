@@ -67,6 +67,7 @@ const QUALITY_OPTIONS: readonly { value: GraphicsQuality; label: string }[] = [
   { value: 'LOW', label: 'Rendah' },
   { value: 'MEDIUM', label: 'Sedang' },
   { value: 'HIGH', label: 'Tinggi' },
+  { value: 'ULTRA', label: 'Ultra' },
 ];
 
 const TOUCH_MODE_OPTIONS: readonly { value: TouchControlsMode; label: string }[] = [

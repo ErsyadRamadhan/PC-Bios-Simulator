@@ -1,0 +1,221 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import type { GraphicsQuality } from '../store/useLabStore';
+
+export type PostProcessSceneMode = 'LAB' | 'COURTYARD' | 'BETUAH' | 'CLUB';
+
+const CinematicFinishShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
+    uVignetteStrength: { value: 0.16 },
+    uVibrance: { value: 0.12 },
+    uContrast: { value: 1.03 },
+    uSharpenAmount: { value: 0.14 },
+    uWarmth: { value: 0.018 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uVignetteStrength;
+    uniform float uVibrance;
+    uniform float uContrast;
+    uniform float uSharpenAmount;
+    uniform float uWarmth;
+    varying vec2 vUv;
+
+    void main() {
+      vec4 base = texture2D(tDiffuse, vUv);
+      vec3 col = base.rgb;
+
+      // Subtle contrast-adaptive micro-sharpen for crisp foliage, masonry & UI text clarity
+      if (uSharpenAmount > 0.001) {
+        vec2 texel = 1.0 / max(uResolution, vec2(1.0));
+        vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb;
+        vec3 s = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+        vec3 e = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb;
+        vec3 w = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
+        vec3 blur = (n + s + e + w) * 0.25;
+        vec3 detail = col - blur;
+        // Clamp detail to avoid haloing on high-contrast edges
+        detail = clamp(detail, vec3(-0.08), vec3(0.08));
+        col += detail * uSharpenAmount;
+      }
+
+      // Filmic subtle contrast S-curve around mid-gray
+      col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
+
+      // Natural vibrance (boosts muted colors more than already saturated colors)
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      float maxC = max(col.r, max(col.g, col.b));
+      float minC = min(col.r, min(col.g, col.b));
+      float sat = maxC - minC;
+      col = mix(vec3(luma), col, 1.0 + uVibrance * (1.0 - sat));
+
+      // Gentle warm highlights / crisp cool shadows split-tone
+      float hiWeight = smoothstep(0.45, 0.95, luma);
+      float shWeight = 1.0 - smoothstep(0.05, 0.5, luma);
+      col += vec3(uWarmth, uWarmth * 0.45, -uWarmth * 0.4) * hiWeight;
+      col += vec3(-uWarmth * 0.35, 0.0, uWarmth * 0.55) * shWeight;
+
+      // Soft optical lens vignette
+      vec2 centered = vUv * 2.0 - 1.0;
+      float distSq = dot(centered, centered);
+      float vig = 1.0 - smoothstep(0.45, 1.85, distSq) * uVignetteStrength;
+      col *= vig;
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), base.a);
+    }
+  `,
+};
+
+export interface PostProcessingHandle {
+  isActive: () => boolean;
+  setSize: (width: number, height: number, pixelRatio: number) => void;
+  applyQuality: (quality: GraphicsQuality) => void;
+  setMode: (mode: PostProcessSceneMode) => void;
+  render: (bypassForCutout: boolean) => void;
+  dispose: () => void;
+}
+
+/**
+ * Cinematic WebGL2 MSAA EffectComposer (Selective Bloom + ACES Output + Filmic Micro-Sharpen/Grade).
+ * Automatically bypasses cleanly on LOW quality or whenever hardware CSS3D alpha cutouts (YouTube/TV) are active.
+ */
+export function createPostProcessingPipeline(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.PerspectiveCamera,
+  width: number,
+  height: number,
+  initialQuality: GraphicsQuality
+): PostProcessingHandle | null {
+  try {
+    const isWebGL2 = renderer.capabilities.isWebGL2;
+    const renderTarget = new THREE.WebGLRenderTarget(Math.max(1, width), Math.max(1, height), {
+      type: isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      samples: isWebGL2 ? 4 : 0,
+      depthBuffer: true,
+    });
+
+    const composer = new EffectComposer(renderer, renderTarget);
+    const renderPass = new RenderPass(scene, camera);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(1, width), Math.max(1, height)),
+      0.22, // strength
+      0.52, // radius
+      0.92 // high threshold: only bright sun/sky/LEDs/portal glow
+    );
+    const outputPass = new OutputPass();
+    const finishPass = new ShaderPass(CinematicFinishShader);
+
+    composer.addPass(renderPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
+    composer.addPass(finishPass);
+
+    let enabled = initialQuality !== 'LOW';
+    let currentQuality: GraphicsQuality = initialQuality;
+    let currentMode: PostProcessSceneMode = 'LAB';
+
+    const syncTuning = () => {
+      const isUltra = currentQuality === 'ULTRA';
+      const isHigh = currentQuality === 'HIGH';
+      const isMed = currentQuality === 'MEDIUM';
+
+      enabled = currentQuality !== 'LOW';
+      bloomPass.enabled = isHigh || isUltra;
+
+      if (currentMode === 'CLUB') {
+        bloomPass.threshold = 0.8;
+        bloomPass.strength = isUltra ? 0.48 : 0.38;
+        bloomPass.radius = 0.62;
+        finishPass.uniforms.uVignetteStrength.value = 0.28;
+        finishPass.uniforms.uVibrance.value = 0.18;
+        finishPass.uniforms.uContrast.value = 1.05;
+        finishPass.uniforms.uWarmth.value = -0.01;
+      } else if (currentMode === 'COURTYARD') {
+        // High HDR threshold so sunlit white stucco walls & benches never blow out into glare
+        bloomPass.threshold = 1.75;
+        bloomPass.strength = isUltra ? 0.19 : 0.14;
+        bloomPass.radius = 0.42;
+        finishPass.uniforms.uVignetteStrength.value = isUltra ? 0.14 : 0.11;
+        finishPass.uniforms.uVibrance.value = 0.16;
+        finishPass.uniforms.uContrast.value = 1.05;
+        finishPass.uniforms.uWarmth.value = 0.018;
+      } else if (currentMode === 'BETUAH') {
+        bloomPass.threshold = 1.65;
+        bloomPass.strength = isUltra ? 0.19 : 0.14;
+        bloomPass.radius = 0.42;
+        finishPass.uniforms.uVignetteStrength.value = 0.13;
+        finishPass.uniforms.uVibrance.value = 0.14;
+        finishPass.uniforms.uContrast.value = 1.04;
+        finishPass.uniforms.uWarmth.value = 0.016;
+      } else {
+        // LAB interior: crisp readable monitors, subtle ceiling LED bloom
+        bloomPass.threshold = 1.45;
+        bloomPass.strength = isUltra ? 0.18 : 0.13;
+        bloomPass.radius = 0.38;
+        finishPass.uniforms.uVignetteStrength.value = 0.09;
+        finishPass.uniforms.uVibrance.value = 0.09;
+        finishPass.uniforms.uContrast.value = 1.03;
+        finishPass.uniforms.uWarmth.value = 0.006;
+      }
+
+      finishPass.uniforms.uSharpenAmount.value = isUltra ? 0.18 : isHigh ? 0.13 : isMed ? 0.08 : 0;
+    };
+
+    const setSize = (w: number, h: number, pixelRatio: number) => {
+      const safeW = Math.max(1, w);
+      const safeH = Math.max(1, h);
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(safeW, safeH);
+      bloomPass.resolution.set(safeW, safeH);
+      finishPass.uniforms.uResolution.value.set(safeW * pixelRatio, safeH * pixelRatio);
+    };
+
+    syncTuning();
+    setSize(width, height, renderer.getPixelRatio());
+
+    return {
+      isActive: () => enabled,
+      setSize,
+      applyQuality: (quality: GraphicsQuality) => {
+        currentQuality = quality;
+        syncTuning();
+      },
+      setMode: (mode: PostProcessSceneMode) => {
+        if (mode === currentMode) return;
+        currentMode = mode;
+        syncTuning();
+      },
+      render: (bypassForCutout: boolean) => {
+        if (!enabled || bypassForCutout) {
+          renderer.render(scene, camera);
+          return;
+        }
+        composer.render();
+      },
+      dispose: () => {
+        bloomPass.dispose();
+        outputPass.dispose();
+        finishPass.dispose();
+        composer.dispose();
+        renderTarget.dispose();
+      },
+    };
+  } catch {
+    return null;
+  }
+}

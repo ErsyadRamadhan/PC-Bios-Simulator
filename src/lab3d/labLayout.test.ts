@@ -19,11 +19,13 @@ import {
 import {
   AISLE_X,
   CEILING_LAMP_POSITIONS,
+  COURTYARD_UPPER_Y,
   LAB_COLLIDERS,
   PLAYER_RADIUS,
   POS_SATPAM_PORTAL_POSE,
   SPAWN_POSE,
   WORKSTATION_SLOTS,
+  getCourtyardGroundY,
   getWorkstationSlot,
   resolvePlayerMovement,
 } from './labLayout';
@@ -564,7 +566,21 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('OldTerracottaBuilding')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomSkylineTower')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomTwoStoryBuilding')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikomTwoStoryBuilding')!.position.y).toBeCloseTo(
+      COURTYARD_UPPER_Y,
+      3
+    );
+    expect(courtyard.group.getObjectByName('CourtyardTanjakanRamp')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomRestroomWing')).toBeDefined();
+
+    // Verify continuous two-level courtyard elevation (Lower Lab yard = 0 -> Tanjakan ramp -> Upper Plaza = 1.18m)
+    expect(getCourtyardGroundY(-3.75, 8.6)).toBe(0);
+    expect(getCourtyardGroundY(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z)).toBe(0);
+    expect(getCourtyardGroundY(11.0, 21.0)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2);
+    expect(getCourtyardGroundY(0, 25.0)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2);
+    expect(getCourtyardGroundY(14.5, 22.0)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(-14.0, 32.0)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(4.0, 31.0)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
     expect(courtyard.group.getObjectByName('SouthTallConcreteWall')).toBeDefined();
     expect(courtyard.group.getObjectByName('CoveredParkingShelter')).toBeDefined();
     expect(courtyard.group.getObjectByName('CarParkingLot')).toBeDefined();

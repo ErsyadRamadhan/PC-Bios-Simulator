@@ -281,13 +281,16 @@ export function buildLabRoom(
     return m;
   };
 
-  // Floor
+  // Floor (anti-static satin vinyl tiles catching overhead LED & IBL sheen)
   const floorMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: textures.floorColor,
       roughnessMap: textures.floorRoughness,
-      roughness: 0.72,
-      metalness: 0.06,
+      bumpMap: textures.floorBump,
+      bumpScale: 0.012,
+      roughness: 0.54,
+      metalness: 0.08,
+      envMapIntensity: 0.85,
     })
   );
   const floorGeo = trackGeo(new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_DEPTH));
@@ -314,7 +317,9 @@ export function buildLabRoom(
   const wallMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: textures.wallPlaster,
-      roughness: 0.88,
+      bumpMap: textures.wallPlasterBump,
+      bumpScale: 0.008,
+      roughness: 0.86,
       metalness: 0.02,
     })
   );
@@ -578,13 +583,16 @@ export function buildLabRoom(
   const thresholdStoneMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb8b5ae, roughness: 0.78, metalness: 0.04 })
   );
-  // Opaque satin frosted white architectural glass (non-transparent white glass)
+  // Opaque satin frosted white architectural glass with clearcoat sheen
   const glassDoorMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0xf1f5f9,
       transparent: false,
-      roughness: 0.24,
+      roughness: 0.2,
       metalness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.45,
       side: THREE.DoubleSide,
     })
   );
@@ -1915,7 +1923,9 @@ export function buildLabRoom(
   keyLight.shadow.camera.right = 6.8;
   keyLight.shadow.camera.top = 8.4;
   keyLight.shadow.camera.bottom = -8.4;
-  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.bias = -0.0004;
+  keyLight.shadow.normalBias = 0.02;
+  keyLight.shadow.radius = 2.4;
   group.add(keyLight);
 
   const cornerLights = CEILING_LAMP_POSITIONS.map(([lx, lz], idx) => {
@@ -2065,8 +2075,9 @@ export function buildLabRoom(
       }
     } else {
       keyLight.castShadow = true;
-      if (keyLight.shadow.mapSize.width !== 2048) {
-        keyLight.shadow.mapSize.set(2048, 2048);
+      const targetSize = quality === 'ULTRA' ? 4096 : 2048;
+      if (keyLight.shadow.mapSize.width !== targetSize) {
+        keyLight.shadow.mapSize.set(targetSize, targetSize);
         keyLight.shadow.map?.dispose();
         keyLight.shadow.map = null;
       }

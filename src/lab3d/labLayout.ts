@@ -7,6 +7,48 @@ export const ROOM_HEIGHT = 3.2;
 export const PLAYER_EYE_HEIGHT = 1.66;
 export const PLAYER_RADIUS = 0.3;
 
+// Two-level UNIKOM campus outdoor elevation:
+// Lower courtyard (Lab, Pos Satpam, tree-ring benches, mossy pad) at y = 0,
+// connected by a sloped Tanjakan ramp up to the Upper Hex Plaza + UNIKOM 2-story blue buildings at y = 1.18m.
+export const COURTYARD_UPPER_Y = 1.18;
+export const COURTYARD_EAST_RAMP_MIN_X = 8.8;
+export const COURTYARD_EAST_RAMP_MAX_X = 13.2;
+export const COURTYARD_SOUTH_RAMP_MIN_Z = 23.4;
+export const COURTYARD_SOUTH_RAMP_MAX_Z = 26.6;
+export const COURTYARD_SATPAM_LANE_MAX_X = -9.6;
+
+/**
+ * Returns the continuous ground elevation Y at any world (x, z) coordinate inside the Lab or UNIKOM courtyard.
+ */
+export function getCourtyardGroundY(x: number, z: number): number {
+  if (z <= ROOM_DEPTH / 2 + 0.2) return 0;
+  // Flat lower apron around Pos Satpam & Betuah Portal
+  if (x < COURTYARD_SATPAM_LANE_MAX_X && z < COURTYARD_SOUTH_RAMP_MAX_Z) {
+    return 0;
+  }
+  // North-East retaining ledge beside Banyan tree & UNIKOM North Wing
+  if (z < 18.4) {
+    return x >= COURTYARD_EAST_RAMP_MAX_X ? COURTYARD_UPPER_Y : 0;
+  }
+  const tx = Math.max(
+    0,
+    Math.min(
+      1,
+      (x - COURTYARD_EAST_RAMP_MIN_X) /
+        (COURTYARD_EAST_RAMP_MAX_X - COURTYARD_EAST_RAMP_MIN_X)
+    )
+  );
+  const tz = Math.max(
+    0,
+    Math.min(
+      1,
+      (z - COURTYARD_SOUTH_RAMP_MIN_Z) /
+        (COURTYARD_SOUTH_RAMP_MAX_Z - COURTYARD_SOUTH_RAMP_MIN_Z)
+    )
+  );
+  return COURTYARD_UPPER_Y * Math.max(tx, tz);
+}
+
 export const SPAWN_POSE = {
   x: 0,
   y: PLAYER_EYE_HEIGHT,
@@ -148,6 +190,11 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'satpam-portal-post-w', minX: -12.65, maxX: -12.22, minZ: 25.3, maxZ: 26.05 },
   { id: 'satpam-portal-post-e', minX: -10.58, maxX: -10.15, minZ: 25.3, maxZ: 26.05 },
   { id: 'satpam-portal-back', minX: -12.6, maxX: -10.2, minZ: 26.05, maxZ: 26.45 },
+  // Tanjakan retaining walls separating Lower Courtyard (y=0) from Upper Hex Plaza / UNIKOM Terrace (y=1.18m)
+  { id: 'courtyard-retaining-ne', minX: 12.85, maxX: 13.55, minZ: 13.4, maxZ: 18.5 },
+  { id: 'courtyard-east-ramp-north-curb', minX: 8.8, maxX: 13.2, minZ: 18.1, maxZ: 18.55 },
+  { id: 'courtyard-retaining-satpam', minX: -25.5, maxX: -12.6, minZ: 25.6, maxZ: 26.5 },
+  { id: 'courtyard-retaining-portal-e', minX: -10.2, maxX: -9.6, minZ: 23.4, maxZ: 26.5 },
   // Back-east gray perimeter wall & 2-story annex behind trees (Photo 2 back-right)
   { id: 'courtyard-back-east-wall', minX: 10.2, maxX: 20.4, minZ: 8.5, maxZ: 13.6 },
   { id: 'photo2-back-bikes', minX: 8.1, maxX: 11.3, minZ: 13.8, maxZ: 15.1 },

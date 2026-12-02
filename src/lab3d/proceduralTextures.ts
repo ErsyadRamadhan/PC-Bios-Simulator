@@ -29,7 +29,10 @@ function finalizeTexture(
   tex.repeat.set(repeatX, repeatY);
   if (srgb) {
     tex.colorSpace = THREE.SRGBColorSpace;
+  } else {
+    tex.colorSpace = THREE.NoColorSpace;
   }
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -37,12 +40,15 @@ function finalizeTexture(
 export interface SharedLabTextures {
   floorColor: THREE.CanvasTexture;
   floorRoughness: THREE.CanvasTexture;
+  floorBump: THREE.CanvasTexture;
   deskWood: THREE.CanvasTexture;
+  deskWoodBump: THREE.CanvasTexture;
   ceilingGrid: THREE.CanvasTexture;
   whiteboard: THREE.CanvasTexture;
   keyboardKeys: THREE.CanvasTexture;
   caseMesh: THREE.CanvasTexture;
   wallPlaster: THREE.CanvasTexture;
+  wallPlasterBump: THREE.CanvasTexture;
   pcBadges: Map<WorkstationId, THREE.CanvasTexture>;
   dispose: () => void;
 }
@@ -107,6 +113,7 @@ export function createSharedLabTextures(pcIds: readonly WorkstationId[]): Shared
     }
   }
   const floorRoughness = track(finalizeTexture(floorRoughC.canvas, 7, 7.5, false));
+  const floorBump = track(finalizeTexture(floorC.canvas, 7, 7.5, false));
 
   // 2. Dark walnut / classroom lab wood desk surface (matches reference photo)
   const woodC = makeCanvas(512, 256);
@@ -130,6 +137,7 @@ export function createSharedLabTextures(pcIds: readonly WorkstationId[]): Shared
     }
   }
   const deskWood = track(finalizeTexture(woodC.canvas, 1, 1, true));
+  const deskWoodBump = track(finalizeTexture(woodC.canvas, 1, 1, false));
 
   // 3. Acoustic ceiling grid
   const ceilC = makeCanvas(256, 256);
@@ -244,6 +252,7 @@ export function createSharedLabTextures(pcIds: readonly WorkstationId[]): Shared
     }
   }
   const wallPlaster = track(finalizeTexture(wallC.canvas, 4, 2, true));
+  const wallPlasterBump = track(finalizeTexture(wallC.canvas, 4, 2, false));
 
   // 8. Per-PC crisp metal asset tags (PC-01 .. PC-16)
   const pcBadges = new Map<WorkstationId, THREE.CanvasTexture>();
@@ -271,12 +280,15 @@ export function createSharedLabTextures(pcIds: readonly WorkstationId[]): Shared
   return {
     floorColor,
     floorRoughness,
+    floorBump,
     deskWood,
+    deskWoodBump,
     ceilingGrid,
     whiteboard,
     keyboardKeys,
     caseMesh,
     wallPlaster,
+    wallPlasterBump,
     pcBadges,
     dispose: () => {
       disposable.forEach((t) => t.dispose());

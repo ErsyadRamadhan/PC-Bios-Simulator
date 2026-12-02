@@ -7,10 +7,29 @@ import {
   type CampusCarSpec,
 } from './CampusVehicleBuilder';
 import {
+  attachFoliageWindSway,
+  createBotanicalLeafClusterTexture,
+  createDriftingLeavesSystem,
+  createLinearBumpTexture,
+  createPalmFrondTexture,
+  createReflectiveWindowTexture,
+} from './CourtyardVisualAssets';
+import {
+  createAtmosphericSkyDome,
+  createContactShadowTexture,
+} from './GraphicsEnvironment';
+import {
+  COURTYARD_EAST_RAMP_MAX_X,
+  COURTYARD_EAST_RAMP_MIN_X,
+  COURTYARD_SATPAM_LANE_MAX_X,
+  COURTYARD_SOUTH_RAMP_MAX_Z,
+  COURTYARD_SOUTH_RAMP_MIN_Z,
+  COURTYARD_UPPER_Y,
   GLASS_DOOR_BOUNDS,
   POS_SATPAM_PORTAL_POSE,
   ROOM_DEPTH,
   ROOM_HEIGHT,
+  getCourtyardGroundY,
 } from './labLayout';
 import { createRealisticPortal } from './RealisticPortalMesh';
 
@@ -105,7 +124,7 @@ function toCanvasTexture(
     tex.repeat.set(repeatX, repeatY);
   }
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -417,40 +436,19 @@ export function buildLabCourtyard(
     return trackTex(toCanvasTexture(canvas, 1.5, 2.5));
   })();
 
-  // 1I. Tropical Bandung Daylight Sky Dome Texture
-  const skyDomeTex = (() => {
-    const c = safeMakeCanvas(512, 256);
-    if (!c) return null;
-    const { canvas, ctx } = c;
-    const rng = createSeededRng(1044);
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.0, '#78b0df');
-    grad.addColorStop(0.32, '#a7cee9');
-    grad.addColorStop(0.54, '#d9e7f3');
-    grad.addColorStop(0.65, '#e8eef3');
-    grad.addColorStop(1.0, '#8e988c');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
-    // Soft overcast Bandung midday clouds
-    for (let i = 0; i < 42; i += 1) {
-      const cx = rng() * 512;
-      const cy = 22 + rng() * 105;
-      const rx = 28 + rng() * 78;
-      const ry = 10 + rng() * 24;
-      const cloudGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-      cloudGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
-      cloudGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(1, ry / rx);
-      ctx.fillStyle = cloudGrad;
-      ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    return trackTex(toCanvasTexture(canvas, 1, 1, true));
-  })();
+  // 1I. Botanical foliage, palm frond, architectural glass, contact shadow & linear bump maps
+  const botanicalLeafTex = trackTex(createBotanicalLeafClusterTexture());
+  const palmFrondTex = trackTex(createPalmFrondTexture());
+  const reflectiveWindowTex = trackTex(createReflectiveWindowTexture());
+  const contactShadowTex = trackTex(createContactShadowTexture(256));
+
+  const hexConblockBumpTex = trackTex(createLinearBumpTexture(hexConblockTex, 4.5, 6.5));
+  const courtyardPaverBumpTex = trackTex(createLinearBumpTexture(courtyardPaverTex, 11, 8.5));
+  const mossyPadBumpTex = trackTex(createLinearBumpTexture(mossyConcretePadTex, 1, 1, true));
+  const weatheredStuccoBumpTex = trackTex(createLinearBumpTexture(weatheredStuccoTex, 2, 1));
+  const terracottaBumpTex = trackTex(createLinearBumpTexture(terracottaRoofTex, 4, 2.5));
+  const palmBarkBumpTex = trackTex(createLinearBumpTexture(palmBarkTex, 1, 3.2));
+  const banyanBarkBumpTex = trackTex(createLinearBumpTexture(banyanBarkTex, 1.5, 2.5));
 
   const makeSignTex = (
     bgHex: string,
@@ -522,30 +520,38 @@ export function buildLabCourtyard(
   }
 
   // =========================================================================
-  // 2. SHARED PBR MATERIALS
+  // 2. SHARED PBR MATERIALS (WITH BUMP MAPS, CLEARCOAT GLASS & WIND FOLIAGE)
   // =========================================================================
+  const windTimeUniform = { value: 0 };
+
   const baseTerrainMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x5c5c52, roughness: 0.96, metalness: 0.02 })
   );
   const courtyardPaverMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(courtyardPaverTex ? { map: courtyardPaverTex } : { color: 0x7b786d }),
-      roughness: 0.92,
+      ...(courtyardPaverBumpTex ? { bumpMap: courtyardPaverBumpTex, bumpScale: 0.036 } : {}),
+      roughness: 0.88,
       metalness: 0.03,
+      envMapIntensity: 0.42,
     })
   );
   const hexConblockMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(hexConblockTex ? { map: hexConblockTex } : { color: 0x828475 }),
-      roughness: 0.9,
+      ...(hexConblockBumpTex ? { bumpMap: hexConblockBumpTex, bumpScale: 0.046 } : {}),
+      roughness: 0.85,
       metalness: 0.03,
+      envMapIntensity: 0.42,
     })
   );
   const mossyConcretePadMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(mossyConcretePadTex ? { map: mossyConcretePadTex } : { color: 0xb6b0a2 }),
-      roughness: 0.94,
+      ...(mossyPadBumpTex ? { bumpMap: mossyPadBumpTex, bumpScale: 0.03 } : {}),
+      roughness: 0.9,
       metalness: 0.02,
+      envMapIntensity: 0.38,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
@@ -553,85 +559,191 @@ export function buildLabCourtyard(
   );
   const weatheredWhiteMat = trackMat(
     new THREE.MeshStandardMaterial({
-      ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0xe7e5de }),
+      ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0xdcd9d0 }),
+      ...(weatheredStuccoBumpTex ? { bumpMap: weatheredStuccoBumpTex, bumpScale: 0.02 } : {}),
+      color: 0xe6e3da,
       roughness: 0.88,
-      metalness: 0.02,
+      metalness: 0.01,
+      envMapIntensity: 0.38,
     })
   );
   const weatheredGrayWallMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0x9ca1a6 }),
+      ...(weatheredStuccoBumpTex ? { bumpMap: weatheredStuccoBumpTex, bumpScale: 0.022 } : {}),
       color: 0xaab0b5,
-      roughness: 0.92,
-      metalness: 0.02,
+      roughness: 0.9,
+      metalness: 0.01,
+      envMapIntensity: 0.38,
     })
   );
   const darkPlinthMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x565c62, roughness: 0.9, metalness: 0.04 })
+    new THREE.MeshStandardMaterial({
+      color: 0x565c62,
+      roughness: 0.88,
+      metalness: 0.03,
+      envMapIntensity: 0.42,
+    })
   );
   const concreteMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xaba79d, roughness: 0.92, metalness: 0.03 })
+    new THREE.MeshStandardMaterial({
+      color: 0xa7a399,
+      roughness: 0.9,
+      metalness: 0.02,
+      envMapIntensity: 0.38,
+    })
   );
   const weatheredBenchMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xb9b4a8, roughness: 0.88, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({
+      ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : {}),
+      ...(weatheredStuccoBumpTex ? { bumpMap: weatheredStuccoBumpTex, bumpScale: 0.015 } : {}),
+      color: 0xb8b3a8,
+      roughness: 0.88,
+      metalness: 0.02,
+      envMapIntensity: 0.38,
+    })
   );
   const unikomBlueMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2268c8, roughness: 0.62, metalness: 0.08 })
+    new THREE.MeshStandardMaterial({
+      ...(weatheredStuccoBumpTex ? { bumpMap: weatheredStuccoBumpTex, bumpScale: 0.012 } : {}),
+      color: 0x1d63c4,
+      roughness: 0.56,
+      metalness: 0.08,
+    })
   );
   const unikomDeepBlueMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x0b3b8c, roughness: 0.55, metalness: 0.14 })
+    new THREE.MeshStandardMaterial({ color: 0x0b3b8c, roughness: 0.5, metalness: 0.14 })
   );
   const terracottaRoofMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(terracottaRoofTex ? { map: terracottaRoofTex } : { color: 0xa85231 }),
-      roughness: 0.82,
-      metalness: 0.04,
+      ...(terracottaBumpTex ? { bumpMap: terracottaBumpTex, bumpScale: 0.052 } : {}),
+      roughness: 0.78,
+      metalness: 0.05,
     })
   );
   const satpamTileMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(satpamTileTex ? { map: satpamTileTex } : { color: 0x96958e }),
-      roughness: 0.78,
-      metalness: 0.05,
+      roughness: 0.68,
+      metalness: 0.06,
     })
   );
   const darkAluMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x262c35, roughness: 0.42, metalness: 0.58 })
+    new THREE.MeshStandardMaterial({ color: 0x262c35, roughness: 0.36, metalness: 0.68 })
   );
   const silverAluMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.34, metalness: 0.72 })
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.28, metalness: 0.82 })
   );
   const darkWindowGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x162230, roughness: 0.14, metalness: 0.42 })
+    new THREE.MeshPhysicalMaterial({
+      ...(reflectiveWindowTex ? { map: reflectiveWindowTex } : {}),
+      color: 0x8ea9c4,
+      roughness: 0.07,
+      metalness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      reflectivity: 0.96,
+      envMapIntensity: 1.85,
+    })
   );
   const satpamWindowGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8ea7a4, roughness: 0.22, metalness: 0.25 })
+    new THREE.MeshPhysicalMaterial({
+      ...(reflectiveWindowTex ? { map: reflectiveWindowTex } : {}),
+      color: 0xb7d4d2,
+      roughness: 0.09,
+      metalness: 0.14,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      reflectivity: 0.92,
+      envMapIntensity: 1.65,
+    })
   );
   const skylineGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b8f9c, roughness: 0.18, metalness: 0.35 })
+    new THREE.MeshPhysicalMaterial({
+      ...(reflectiveWindowTex ? { map: reflectiveWindowTex } : {}),
+      color: 0x76c5d4,
+      roughness: 0.08,
+      metalness: 0.22,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.7,
+    })
   );
   const palmBarkMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(palmBarkTex ? { map: palmBarkTex } : { color: 0x968c7b }),
-      roughness: 0.92,
+      ...(palmBarkBumpTex ? { bumpMap: palmBarkBumpTex, bumpScale: 0.055 } : {}),
+      roughness: 0.9,
       metalness: 0.02,
     })
   );
   const banyanBarkMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(banyanBarkTex ? { map: banyanBarkTex } : { color: 0x625546 }),
-      roughness: 0.94,
+      ...(banyanBarkBumpTex ? { bumpMap: banyanBarkBumpTex, bumpScale: 0.065 } : {}),
+      roughness: 0.92,
       metalness: 0.02,
     })
   );
-  const leafDarkMat = trackMat(
-    new THREE.MeshLambertMaterial({ color: 0x244a1e })
+  const botanicalCanopyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(botanicalLeafTex ? { map: botanicalLeafTex } : { color: 0x3b7128 }),
+      alphaTest: botanicalLeafTex ? 0.36 : 0,
+      side: THREE.DoubleSide,
+      roughness: 0.78,
+      metalness: 0.01,
+      envMapIntensity: 0.35,
+    })
   );
+  attachFoliageWindSway(botanicalCanopyMat, windTimeUniform, 0.085);
+
+  const palmFrondMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(palmFrondTex ? { map: palmFrondTex } : { color: 0x457d2c }),
+      alphaTest: palmFrondTex ? 0.34 : 0,
+      side: THREE.DoubleSide,
+      roughness: 0.62,
+      metalness: 0.02,
+      envMapIntensity: 0.75,
+    })
+  );
+  attachFoliageWindSway(palmFrondMat, windTimeUniform, 0.12);
+
+  const contactShadowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      ...(contactShadowTex ? { map: contactShadowTex } : { color: 0x0a0d12 }),
+      transparent: true,
+      opacity: contactShadowTex ? 0.78 : 0.3,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    })
+  );
+  const contactShadowGeo = trackGeo(new THREE.PlaneGeometry(1, 1));
+  const addGroundContactShadow = (
+    parent: THREE.Object3D,
+    w: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    rotY = 0
+  ) => {
+    const shadow = new THREE.Mesh(contactShadowGeo, contactShadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.rotation.z = -rotY;
+    shadow.position.set(x, y, z);
+    shadow.scale.set(w, d, 1);
+    parent.add(shadow);
+  };
+
   const leafMidMat = trackMat(
-    new THREE.MeshLambertMaterial({ color: 0x386b27 })
+    new THREE.MeshStandardMaterial({ color: 0x386b27, roughness: 0.82, metalness: 0.02 })
   );
   const leafSunMat = trackMat(
-    new THREE.MeshLambertMaterial({ color: 0x568d31 })
+    new THREE.MeshStandardMaterial({ color: 0x568d31, roughness: 0.78, metalness: 0.02 })
   );
   const mossCurbMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x586942, roughness: 0.95 })
@@ -663,16 +775,18 @@ export function buildLabCourtyard(
   const tallConcreteUpperMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0x8e9398 }),
+      ...(weatheredStuccoBumpTex ? { bumpMap: weatheredStuccoBumpTex, bumpScale: 0.025 } : {}),
       color: 0x91969c,
-      roughness: 0.95,
+      roughness: 0.94,
       metalness: 0.02,
     })
   );
   const tallConcreteLowerMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(weatheredStuccoTex ? { map: weatheredStuccoTex } : { color: 0xb9b09f }),
+      ...(weatheredStuccoBumpTex ? { bumpMap: weatheredStuccoBumpTex, bumpScale: 0.024 } : {}),
       color: 0xbeb5a2,
-      roughness: 0.94,
+      roughness: 0.92,
       metalness: 0.02,
     })
   );
@@ -727,46 +841,47 @@ export function buildLabCourtyard(
   const greenParkingSignTex = makeSignTex('#15803d', '#ffffff', 'P', 'PARKIR MOBIL', '#dcfce7');
 
   // =========================================================================
-  // 3. SKY DOME & OUTDOOR DAYLIGHT RIG (CROSSFADED BY outdoorBlend)
+  // 3. ATMOSPHERIC SKY DOME & OUTDOOR DAYLIGHT RIG (CROSSFADED BY outdoorBlend)
   // =========================================================================
-  const skyDome = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(138, 24, 14)),
-    trackMat(
-      new THREE.MeshBasicMaterial({
-        ...(skyDomeTex ? { map: skyDomeTex } : { color: 0xbdd8ee }),
-        side: THREE.BackSide,
-        depthWrite: false,
-        fog: false,
-      })
-    )
-  );
-  skyDome.name = 'CampusDaylightSkyDome';
-  skyDome.position.set(-2, 6, 22);
-  group.add(skyDome);
+  const sunWorldDir = new THREE.Vector3(-20, 32, 36);
+  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 148);
+  skyDomeHandle.mesh.position.set(-2, 6, 22);
+  group.add(skyDomeHandle.mesh);
 
-  const courtyardHemi = new THREE.HemisphereLight(0xdceeff, 0x6a735c, 0.06);
+  const courtyardHemi = new THREE.HemisphereLight(0xbce0ff, 0x4f5c43, 0.06);
   courtyardHemi.name = 'CourtyardDaylightHemi';
   group.add(courtyardHemi);
 
-  const courtyardSun = new THREE.DirectionalLight(0xfff5e4, 0.12);
+  const courtyardSun = new THREE.DirectionalLight(0xfff1d6, 0.14);
   courtyardSun.name = 'CourtyardDaylightSun';
   courtyardSun.position.set(-20, 32, 36);
   courtyardSun.target.position.set(-3, 0, 23);
   courtyardSun.castShadow = true;
-  courtyardSun.shadow.mapSize.set(1024, 1024);
+  courtyardSun.shadow.mapSize.set(2048, 2048);
   courtyardSun.shadow.camera.near = 4;
   courtyardSun.shadow.camera.far = 96;
   courtyardSun.shadow.camera.left = -34;
   courtyardSun.shadow.camera.right = 26;
   courtyardSun.shadow.camera.top = 32;
   courtyardSun.shadow.camera.bottom = -32;
-  courtyardSun.shadow.bias = -0.0006;
-  courtyardSun.shadow.normalBias = 0.03;
+  courtyardSun.shadow.bias = -0.00035;
+  courtyardSun.shadow.normalBias = 0.022;
+  courtyardSun.shadow.radius = 2.6;
   group.add(courtyardSun);
   group.add(courtyardSun.target);
 
+  // Cool sky bounce fill from opposite azimuth so shadowed walls/vehicles have realistic depth
+  const courtyardSkyBounce = new THREE.DirectionalLight(0xbdd9f8, 0.02);
+  courtyardSkyBounce.name = 'CourtyardSkyBounceFill';
+  courtyardSkyBounce.position.set(22, 16, -16);
+  courtyardSkyBounce.castShadow = false;
+  group.add(courtyardSkyBounce);
+
+  const driftingLeaves = createDriftingLeavesSystem(72);
+  group.add(driftingLeaves.mesh);
+
   // =========================================================================
-  // 4. COURTYARD GROUND LAYERS (STAGGERED Y TO PREVENT Z-FIGHTING)
+  // 4. TWO-LEVEL COURTYARD TERRAIN, 3D SLOPED TANJAKAN & UPPER HEX PLAZA
   // =========================================================================
   const baseTerrain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(140, 140)), baseTerrainMat);
   baseTerrain.rotation.x = -Math.PI / 2;
@@ -774,72 +889,311 @@ export function buildLabCourtyard(
   baseTerrain.receiveShadow = true;
   group.add(baseTerrain);
 
-  // North courtyard rectangular paver field (Photos 1 & 2)
+  // Lower Courtyard rectangular paver field (y = 0: Lab, Pos Satpam, tree-ring benches, Photos 1 & 2)
   const mainCourtyardFloor = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(31, 18.6)),
+    trackGeo(new THREE.PlaneGeometry(34, 20.0)),
     courtyardPaverMat
   );
   mainCourtyardFloor.rotation.x = -Math.PI / 2;
-  mainCourtyardFloor.position.set(-3.5, 0.0, 16.5);
+  mainCourtyardFloor.position.set(-3.2, 0.0, 17.0);
   mainCourtyardFloor.receiveShadow = true;
   group.add(mainCourtyardFloor);
 
-  // Photo 1 foreground mossy concrete slab where bikes park (ends cleanly before South hex lot)
+  // Photo 1 foreground mossy concrete slab on lower level (ends cleanly at foot of South Tanjakan z = 23.4)
   const mossyConcretePad = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(14.0, 6.0)),
+    trackGeo(new THREE.PlaneGeometry(14.0, 4.4)),
     mossyConcretePadMat
   );
   mossyConcretePad.rotation.x = -Math.PI / 2;
-  mossyConcretePad.position.set(-4.2, 0.012, 22.2);
+  mossyConcretePad.position.set(-4.2, 0.012, 21.2);
   mossyConcretePad.receiveShadow = true;
   group.add(mossyConcretePad);
 
-  // Photo 2 yellow double strip across central paving
-  addBox(group, 7.2, 0.006, 0.11, 7.0, 0.016, 15.65, yellowPaintMat, false, true);
-  addBox(group, 7.2, 0.006, 0.11, 7.0, 0.016, 15.9, yellowPaintMat, false, true);
+  // Photo 2 yellow double strip across central lower paving leading toward East Tanjakan
+  addBox(group, 7.2, 0.006, 0.11, 5.2, 0.016, 19.6, yellowPaintMat, false, true);
+  addBox(group, 7.2, 0.006, 0.11, 5.2, 0.016, 19.85, yellowPaintMat, false, true);
 
-  // East Wing hexagonal mossy conblock walkway (Z: 16.2..25.4, Photo 3)
-  const hexWalkwayEast = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(8.6, 9.4)), hexConblockMat);
-  hexWalkwayEast.rotation.x = -Math.PI / 2;
-  hexWalkwayEast.position.set(13.1, 0.015, 20.8);
-  hexWalkwayEast.receiveShadow = true;
-  group.add(hexWalkwayEast);
-
-  // Expansive South & South-West Hexagonal Mossy Conblock Lot (Photos 1, 2, 3, 7, 8, 10)
+  // Upper Plateau Hexagonal Mossy Conblock Material (y = COURTYARD_UPPER_Y = 1.18m)
   const southHexTex = hexConblockTex ? trackTex(hexConblockTex.clone()) : null;
   if (southHexTex) {
-    southHexTex.repeat.set(22, 8.2);
+    southHexTex.repeat.set(22, 7.4);
     southHexTex.needsUpdate = true;
+  }
+  const southHexBumpTex = hexConblockBumpTex ? trackTex(hexConblockBumpTex.clone()) : null;
+  if (southHexBumpTex) {
+    southHexBumpTex.repeat.set(22, 7.4);
+    southHexBumpTex.needsUpdate = true;
   }
   const southHexMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(southHexTex ? { map: southHexTex } : { color: 0x828475 }),
-      roughness: 0.9,
+      ...(southHexBumpTex ? { bumpMap: southHexBumpTex, bumpScale: 0.044 } : {}),
+      roughness: 0.85,
       metalness: 0.03,
+      envMapIntensity: 0.42,
     })
   );
-  const southHexLot = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(46.0, 14.8)), southHexMat);
+
+  // Dedicated concrete/conblock Tanjakan ramp surface material (world-UV mapped)
+  const rampSurfaceTex = hexConblockTex ? trackTex(hexConblockTex.clone()) : null;
+  if (rampSurfaceTex) {
+    rampSurfaceTex.repeat.set(1, 1);
+    rampSurfaceTex.needsUpdate = true;
+  }
+  const rampSurfaceBumpTex = hexConblockBumpTex ? trackTex(hexConblockBumpTex.clone()) : null;
+  if (rampSurfaceBumpTex) {
+    rampSurfaceBumpTex.repeat.set(1, 1);
+    rampSurfaceBumpTex.needsUpdate = true;
+  }
+  const tanjakanRampMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      ...(rampSurfaceTex ? { map: rampSurfaceTex } : { color: 0x88897c }),
+      ...(rampSurfaceBumpTex ? { bumpMap: rampSurfaceBumpTex, bumpScale: 0.048 } : {}),
+      color: 0xd6d4ca,
+      roughness: 0.86,
+      metalness: 0.03,
+      envMapIntensity: 0.42,
+    })
+  );
+
+  // 3D SLOPED TANJAKAN GROUP (connecting Lower Courtyard y=0 up to Upper Plaza + UNIKOM Buildings y=1.18m)
+  const tanjakanGroup = new THREE.Group();
+  tanjakanGroup.name = 'CourtyardTanjakanRamp';
+
+  const buildRampHeightfield = (
+    minX: number,
+    maxX: number,
+    minZ: number,
+    maxZ: number,
+    segX: number,
+    segZ: number
+  ) => {
+    const w = maxX - minX;
+    const d = maxZ - minZ;
+    const geo = new THREE.PlaneGeometry(w, d, segX, segZ);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    for (let i = 0; i < pos.count; i += 1) {
+      const wx = pos.getX(i) + cx;
+      const wz = pos.getZ(i) + cz;
+      const wy = getCourtyardGroundY(wx, wz) + 0.015;
+      pos.setXYZ(i, wx, wy, wz);
+      // Consistent 1.8m world tiling so hex conblock matches flat upper plaza seamlessly
+      uv.setXY(i, wx / 2.1, wz / 2.1);
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(trackGeo(geo), tanjakanRampMat);
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    tanjakanGroup.add(mesh);
+    return mesh;
+  };
+
+  // East Tanjakan + corner join (X: 8.8..13.2, Z: 18.4..26.6 -> climbs East toward UNIKOM Blue Building 1 & 2!)
+  buildRampHeightfield(
+    COURTYARD_EAST_RAMP_MIN_X,
+    COURTYARD_EAST_RAMP_MAX_X,
+    18.4,
+    COURTYARD_SOUTH_RAMP_MAX_Z,
+    12,
+    16
+  );
+  // South Tanjakan (X: -9.6..8.8, Z: 23.4..26.6 -> climbs South toward Car Parking Lot & South Hex Plaza!)
+  buildRampHeightfield(
+    COURTYARD_SATPAM_LANE_MAX_X,
+    COURTYARD_EAST_RAMP_MIN_X,
+    COURTYARD_SOUTH_RAMP_MIN_Z,
+    COURTYARD_SOUTH_RAMP_MAX_Z,
+    18,
+    10
+  );
+
+  // Subtle concrete anti-slip traction ribs embedded flush along the Tanjakan slope for clear visual depth
+  const eastRampLen = Math.hypot(
+    COURTYARD_EAST_RAMP_MAX_X - COURTYARD_EAST_RAMP_MIN_X,
+    COURTYARD_UPPER_Y
+  );
+  const eastRampPitch = Math.atan2(
+    COURTYARD_UPPER_Y,
+    COURTYARD_EAST_RAMP_MAX_X - COURTYARD_EAST_RAMP_MIN_X
+  );
+  for (let i = 1; i <= 5; i += 1) {
+    const t = i / 6;
+    const rx = THREE.MathUtils.lerp(COURTYARD_EAST_RAMP_MIN_X, COURTYARD_EAST_RAMP_MAX_X, t);
+    const ry = t * COURTYARD_UPPER_Y + 0.018;
+    const rib = addBox(tanjakanGroup, 0.08, 0.012, 4.8, rx, ry, 20.9, darkPlinthMat, false, true);
+    rib.rotation.z = eastRampPitch;
+  }
+  const southRampPitch = Math.atan2(
+    COURTYARD_UPPER_Y,
+    COURTYARD_SOUTH_RAMP_MAX_Z - COURTYARD_SOUTH_RAMP_MIN_Z
+  );
+  for (let i = 1; i <= 4; i += 1) {
+    const t = i / 5;
+    const rz = THREE.MathUtils.lerp(COURTYARD_SOUTH_RAMP_MIN_Z, COURTYARD_SOUTH_RAMP_MAX_Z, t);
+    const ry = t * COURTYARD_UPPER_Y + 0.018;
+    const rib = addBox(tanjakanGroup, 18.0, 0.012, 0.08, -0.4, ry, rz, darkPlinthMat, false, true);
+    rib.rotation.x = -southRampPitch;
+  }
+
+  // Exposed triangular retaining wedge wall on North side of East Tanjakan (exact side-profile triangle!)
+  const eastWedgeShape = new THREE.Shape();
+  eastWedgeShape.moveTo(0, 0);
+  eastWedgeShape.lineTo(COURTYARD_EAST_RAMP_MAX_X - COURTYARD_EAST_RAMP_MIN_X, 0);
+  eastWedgeShape.lineTo(COURTYARD_EAST_RAMP_MAX_X - COURTYARD_EAST_RAMP_MIN_X, COURTYARD_UPPER_Y);
+  eastWedgeShape.closePath();
+  const eastWedgeGeo = trackGeo(
+    new THREE.ExtrudeGeometry(eastWedgeShape, { depth: 0.28, bevelEnabled: false })
+  );
+  const eastWedgeMesh = new THREE.Mesh(eastWedgeGeo, weatheredGrayWallMat);
+  eastWedgeMesh.position.set(COURTYARD_EAST_RAMP_MIN_X, 0, 18.24);
+  eastWedgeMesh.castShadow = true;
+  eastWedgeMesh.receiveShadow = true;
+  tanjakanGroup.add(eastWedgeMesh);
+  // Sloped mossy concrete curb coping along top of East Tanjakan North wedge
+  const eastWedgeCap = addBox(
+    tanjakanGroup,
+    eastRampLen + 0.08,
+    0.14,
+    0.34,
+    (COURTYARD_EAST_RAMP_MIN_X + COURTYARD_EAST_RAMP_MAX_X) * 0.5,
+    COURTYARD_UPPER_Y * 0.5 + 0.06,
+    18.38,
+    mossCurbMat,
+    true,
+    true
+  );
+  eastWedgeCap.rotation.z = eastRampPitch;
+
+  // Exposed triangular retaining wedge wall on West side of South Tanjakan (beside Pos Satpam Portal)
+  const southRampRun = COURTYARD_SOUTH_RAMP_MAX_Z - COURTYARD_SOUTH_RAMP_MIN_Z;
+  const southWedgeShape = new THREE.Shape();
+  southWedgeShape.moveTo(0, 0);
+  southWedgeShape.lineTo(southRampRun, 0);
+  southWedgeShape.lineTo(southRampRun, COURTYARD_UPPER_Y);
+  southWedgeShape.closePath();
+  const southWedgeGeo = trackGeo(
+    new THREE.ExtrudeGeometry(southWedgeShape, { depth: 0.28, bevelEnabled: false })
+  );
+  const southWedgeMesh = new THREE.Mesh(southWedgeGeo, weatheredGrayWallMat);
+  southWedgeMesh.rotation.y = -Math.PI / 2;
+  southWedgeMesh.position.set(COURTYARD_SATPAM_LANE_MAX_X + 0.14, 0, COURTYARD_SOUTH_RAMP_MIN_Z);
+  southWedgeMesh.castShadow = true;
+  southWedgeMesh.receiveShadow = true;
+  tanjakanGroup.add(southWedgeMesh);
+  const southRampLen = Math.hypot(southRampRun, COURTYARD_UPPER_Y);
+  const southWedgeCap = addBox(
+    tanjakanGroup,
+    0.34,
+    0.14,
+    southRampLen + 0.08,
+    COURTYARD_SATPAM_LANE_MAX_X,
+    COURTYARD_UPPER_Y * 0.5 + 0.06,
+    (COURTYARD_SOUTH_RAMP_MIN_Z + COURTYARD_SOUTH_RAMP_MAX_Z) * 0.5,
+    concreteMat,
+    true,
+    true
+  );
+  southWedgeCap.rotation.x = -southRampPitch;
+
+  // Exposed vertical 1.18m Concrete Retaining Wall along North-East UNIKOM Terrace (behind Banyan tree, Photo 2/3!)
+  addBox(
+    tanjakanGroup,
+    0.38,
+    COURTYARD_UPPER_Y,
+    5.2,
+    COURTYARD_EAST_RAMP_MAX_X + 0.02,
+    COURTYARD_UPPER_Y * 0.5,
+    15.9,
+    weatheredGrayWallMat,
+    true,
+    true
+  );
+  addBox(
+    tanjakanGroup,
+    0.44,
+    0.14,
+    5.3,
+    COURTYARD_EAST_RAMP_MAX_X + 0.02,
+    COURTYARD_UPPER_Y + 0.05,
+    15.9,
+    mossCurbMat,
+    true,
+    true
+  );
+  addBox(
+    tanjakanGroup,
+    0.4,
+    0.26,
+    5.22,
+    COURTYARD_EAST_RAMP_MAX_X + 0.02,
+    0.13,
+    15.9,
+    darkPlinthMat,
+    false,
+    true
+  );
+
+  // Exposed vertical 1.18m Concrete Retaining Wall behind Pos Satpam & Terracotta Annex supporting Upper Car Lot
+  addBox(
+    tanjakanGroup,
+    19.0,
+    COURTYARD_UPPER_Y,
+    0.38,
+    -19.1,
+    COURTYARD_UPPER_Y * 0.5,
+    COURTYARD_SOUTH_RAMP_MAX_Z - 0.14,
+    weatheredGrayWallMat,
+    true,
+    true
+  );
+  addBox(
+    tanjakanGroup,
+    19.1,
+    0.14,
+    0.44,
+    -19.1,
+    COURTYARD_UPPER_Y + 0.05,
+    COURTYARD_SOUTH_RAMP_MAX_Z - 0.14,
+    concreteMat,
+    true,
+    true
+  );
+  group.add(tanjakanGroup);
+
+  // Upper East Hexagonal Mossy Conblock Walkway (X: 13.2..17.6, Z: 13.6..26.6 at y = 1.18m, Photo 3)
+  const hexWalkwayEast = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.4, 13.0)), hexConblockMat);
+  hexWalkwayEast.rotation.x = -Math.PI / 2;
+  hexWalkwayEast.position.set(15.4, COURTYARD_UPPER_Y + 0.015, 20.1);
+  hexWalkwayEast.receiveShadow = true;
+  group.add(hexWalkwayEast);
+
+  // Expansive Upper South & South-West Hexagonal Mossy Conblock Plaza (y = 1.18m, Photos 1, 2, 3, 7, 8, 10)
+  const southHexLot = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(46.2, 13.6)), southHexMat);
   southHexLot.rotation.x = -Math.PI / 2;
-  southHexLot.position.set(-5.6, 0.015, 32.7);
+  southHexLot.position.set(-5.5, COURTYARD_UPPER_Y + 0.015, 33.4);
   southHexLot.receiveShadow = true;
   group.add(southHexLot);
 
-  // Faded yellow painted parking aisle & stall stripes on hexagonal conblock (Photos 1, 2, 3, 8)
-  addBox(group, 0.12, 0.006, 11.2, 4.8, 0.022, 32.2, fadedYellowLineMat, false, true);
-  addBox(group, 0.12, 0.006, 11.2, 1.8, 0.022, 32.2, fadedYellowLineMat, false, true);
-  addBox(group, 7.4, 0.006, 0.12, 11.6, 0.022, 26.2, fadedYellowLineMat, false, true);
+  // Faded yellow painted parking aisle & stall stripes on Upper Hexagonal Conblock Plaza (y = 1.202)
+  const upperLineY = COURTYARD_UPPER_Y + 0.022;
+  addBox(group, 0.12, 0.006, 11.2, 4.8, upperLineY, 32.4, fadedYellowLineMat, false, true);
+  addBox(group, 0.12, 0.006, 11.2, 1.8, upperLineY, 32.4, fadedYellowLineMat, false, true);
+  addBox(group, 7.4, 0.006, 0.12, 11.6, upperLineY, 27.0, fadedYellowLineMat, false, true);
   for (const sx of [-15.3, -18.2, -21.1, -24.0]) {
-    addBox(group, 0.11, 0.006, 4.4, sx, 0.022, 28.4, fadedYellowLineMat, false, true);
+    addBox(group, 0.11, 0.006, 4.2, sx, upperLineY, 28.8, fadedYellowLineMat, false, true);
   }
   for (const sx of [-12.2, -15.1, -18.0, -20.9]) {
-    addBox(group, 0.11, 0.006, 4.2, sx, 0.022, 36.2, fadedYellowLineMat, false, true);
+    addBox(group, 0.11, 0.006, 4.2, sx, upperLineY, 36.2, fadedYellowLineMat, false, true);
   }
 
-  // Mossy curb strip separating hexagonal walkway & banyan bed + yellow wheel-stops (Photos 2, 3, 8)
-  addBox(group, 0.24, 0.16, 9.2, 8.75, 0.08, 20.8, mossCurbMat, true, true);
-  addBox(group, 0.22, 0.14, 0.72, 9.15, 0.08, 24.4, yellowPaintMat, true, true);
+  // Yellow wheel-stops on Upper Car Lot & East ramp lip
+  addBox(group, 0.22, 0.14, 0.72, 13.45, COURTYARD_UPPER_Y + 0.08, 24.4, yellowPaintMat, true, true);
   for (const wx of [-16.8, -19.6, -22.5]) {
-    addBox(group, 1.35, 0.12, 0.22, wx, 0.075, 25.9, yellowPaintMat, true, true);
+    addBox(group, 1.35, 0.12, 0.22, wx, COURTYARD_UPPER_Y + 0.075, 26.85, yellowPaintMat, true, true);
   }
 
   // =========================================================================
@@ -1200,7 +1554,7 @@ export function buildLabCourtyard(
 
   const addTreeRingBench = (cx: number, cz: number, outerSize: number) => {
     const bg = new THREE.Group();
-    bg.position.set(cx, 0, cz);
+    bg.position.set(cx, getCourtyardGroundY(cx, cz), cz);
     const half = outerSize / 2;
     const seatW = 0.36;
     const seatY = 0.46;
@@ -1270,11 +1624,55 @@ export function buildLabCourtyard(
   blueBucket.position.set(-8.65, 0.14, 15.1);
   benchesGroup.add(blueBucket);
 
-  // Concrete Bench #5 beside Hero Leaning Mossy Tree + Concrete Stump Bollard (Photos 2 & 7)
-  addBox(benchesGroup, 2.05, 0.11, 0.72, 9.9, 0.48, 34.2, weatheredBenchMat, true, true);
-  addBox(benchesGroup, 0.2, 0.44, 0.62, 9.15, 0.22, 34.2, concreteMat, true, true);
-  addBox(benchesGroup, 0.2, 0.44, 0.62, 10.65, 0.22, 34.2, concreteMat, true, true);
-  addBox(benchesGroup, 0.24, 0.56, 0.24, 6.1, 0.28, 33.4, weatheredBenchMat, true, true);
+  // Concrete Bench #5 beside Hero Leaning Mossy Tree + Concrete Stump Bollard (Upper Plaza y = 1.18m)
+  addBox(
+    benchesGroup,
+    2.05,
+    0.11,
+    0.72,
+    9.9,
+    COURTYARD_UPPER_Y + 0.48,
+    34.2,
+    weatheredBenchMat,
+    true,
+    true
+  );
+  addBox(
+    benchesGroup,
+    0.2,
+    0.44,
+    0.62,
+    9.15,
+    COURTYARD_UPPER_Y + 0.22,
+    34.2,
+    concreteMat,
+    true,
+    true
+  );
+  addBox(
+    benchesGroup,
+    0.2,
+    0.44,
+    0.62,
+    10.65,
+    COURTYARD_UPPER_Y + 0.22,
+    34.2,
+    concreteMat,
+    true,
+    true
+  );
+  addBox(
+    benchesGroup,
+    0.24,
+    0.56,
+    0.24,
+    6.1,
+    COURTYARD_UPPER_Y + 0.28,
+    33.4,
+    weatheredBenchMat,
+    true,
+    true
+  );
 
   // Weathered concrete bollard post (Photo 1 center-right)
   addBox(benchesGroup, 0.56, 0.24, 0.56, -1.6, 0.12, 19.2, concreteMat, true, true);
@@ -1337,9 +1735,24 @@ export function buildLabCourtyard(
 
   // =========================================================================
   // 10. ZONE F: UPGRADED 2-STORY UNIKOM WHITE-BLUE BUILDING, SKYBRIDGE STAIRS & RESTROOM WING
+  // Perched atop the Upper Plaza elevation (y = COURTYARD_UPPER_Y = 1.18m) above the Tanjakan!
   // =========================================================================
   const unikomBldgGroup = new THREE.Group();
   unikomBldgGroup.name = 'UnikomTwoStoryBuilding';
+  unikomBldgGroup.position.y = COURTYARD_UPPER_Y;
+  // Solid concrete foundation plinth reaching down to y = 0 beneath the upper terrace
+  addBox(
+    unikomBldgGroup,
+    10.6,
+    COURTYARD_UPPER_Y,
+    28.2,
+    22.4,
+    -COURTYARD_UPPER_Y * 0.5,
+    25.5,
+    weatheredGrayWallMat,
+    false,
+    true
+  );
   // Raised concrete terrace running full length of East building front (Z: 11.5..39.4)
   addBox(unikomBldgGroup, 10.4, 0.16, 28.0, 22.4, 0.08, 25.5, concreteMat, false, true);
 
@@ -1544,28 +1957,39 @@ export function buildLabCourtyard(
       band.position.y = s.y;
       pg.add(band);
     }
-    // Sculpted layered palm frond crown atop the ringed trunk (no duplicate secondary trunk!)
+    // Curved arched pinnate palm frond blade geometry (organic droop, alpha-cutout leaflets)
+    const createCurvedFrondGeo = (length: number, width: number, droop: number) => {
+      const geo = trackGeo(new THREE.PlaneGeometry(width, length, 2, 7));
+      const pos = geo.attributes.position;
+      for (let vi = 0; vi < pos.count; vi += 1) {
+        const vx = pos.getX(vi);
+        const vy = pos.getY(vi);
+        // Shift origin to frond stem base (t: 0 at trunk -> 1 at frond tip)
+        const t = (vy + length * 0.5) / length;
+        const archZ = t * length;
+        const archY = Math.sin(t * Math.PI * 0.85) * 0.58 - t * t * droop;
+        // Slight V-fold across leaflet width for 3D volume
+        const vFold = -Math.abs(vx) * 0.28;
+        pos.setXYZ(vi, vx, archY + vFold, archZ);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const lowerPalmFrondGeo = createCurvedFrondGeo(3.2, 1.32, 1.25);
+    const upperPalmFrondGeo = createCurvedFrondGeo(2.55, 1.08, 0.72);
+
+    // Sculpted layered pinnate palm frond crown atop the ringed trunk
     for (let ring = 0; ring < 2; ring += 1) {
-      const frondCount = ring === 0 ? 10 : 7;
+      const frondCount = ring === 0 ? 11 : 8;
+      const geo = ring === 0 ? lowerPalmFrondGeo : upperPalmFrondGeo;
       for (let f = 0; f < frondCount; f += 1) {
         const ang = (f / frondCount) * Math.PI * 2 + ring * 0.35;
-        const frondGroup = new THREE.Group();
-        frondGroup.position.set(0, height - 0.12 + ring * 0.24, 0);
-        frondGroup.rotation.y = ang;
-        const inner = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(0.36, 0.05, 1.55)),
-          ring === 0 ? leafMidMat : leafSunMat
-        );
-        inner.position.set(0, 0.12, 0.78);
-        inner.rotation.x = ring === 0 ? -0.18 : -0.42;
-        const outer = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(0.28, 0.04, 1.35)),
-          f % 2 === 0 ? leafDarkMat : leafMidMat
-        );
-        outer.position.set(0, -0.08, 2.02);
-        outer.rotation.x = ring === 0 ? 0.36 : 0.15;
-        frondGroup.add(inner, outer);
-        pg.add(frondGroup);
+        const frondMesh = new THREE.Mesh(geo, palmFrondMat);
+        frondMesh.position.set(0, height - 0.14 + ring * 0.24, 0);
+        frondMesh.rotation.y = ang;
+        frondMesh.rotation.x = ring === 0 ? 0.08 : -0.26;
+        frondMesh.castShadow = true;
+        pg.add(frondMesh);
       }
     }
     palmGroup.add(pg);
@@ -1622,8 +2046,68 @@ export function buildLabCourtyard(
     banyanGroup.add(limb);
   }
 
-  // Lush layered foliage dome builder (reused for banyan + courtyard shade trees)
-  const leafClusterGeo = trackGeo(new THREE.DodecahedronGeometry(1, 1));
+  // Lush layered botanical alpha-cutout leaf card builder (replaces low-poly spheres/blobs)
+  // Uses a crossed-card geometry batched into 1 InstancedMesh per owner for silky 60 FPS & crisp silhouettes
+  const createCrossedLeafCardGeo = () => {
+    const p1 = new THREE.PlaneGeometry(1, 1);
+    const p2 = new THREE.PlaneGeometry(1, 1);
+    p2.rotateY(Math.PI * 0.5);
+    const p3 = new THREE.PlaneGeometry(1, 1);
+    p3.rotateX(Math.PI * 0.42);
+    p3.rotateY(Math.PI * 0.25);
+
+    const geos = [p1, p2, p3];
+    const totalVerts = geos.reduce((acc, g) => acc + g.attributes.position.count, 0);
+    const positions = new Float32Array(totalVerts * 3);
+    const normals = new Float32Array(totalVerts * 3);
+    const uvs = new Float32Array(totalVerts * 2);
+    const indices: number[] = [];
+
+    let vOffset = 0;
+    for (const g of geos) {
+      const pos = g.attributes.position;
+      const nrm = g.attributes.normal;
+      const uv = g.attributes.uv;
+      for (let i = 0; i < pos.count; i += 1) {
+        const idx3 = (vOffset + i) * 3;
+        positions[idx3] = pos.getX(i);
+        positions[idx3 + 1] = pos.getY(i);
+        positions[idx3 + 2] = pos.getZ(i);
+        // Spherical outward canopy normals so sunlight wraps naturally across the whole leaf crown!
+        const len = Math.hypot(pos.getX(i), pos.getY(i) + 0.35, pos.getZ(i)) || 1;
+        normals[idx3] = pos.getX(i) / len;
+        normals[idx3 + 1] = (pos.getY(i) + 0.35) / len;
+        normals[idx3 + 2] = pos.getZ(i) / len;
+        const idx2 = (vOffset + i) * 2;
+        uvs[idx2] = uv.getX(i);
+        uvs[idx2 + 1] = uv.getY(i);
+        void nrm;
+      }
+      if (g.index) {
+        for (let i = 0; i < g.index.count; i += 1) {
+          indices.push(g.index.getX(i) + vOffset);
+        }
+      }
+      vOffset += pos.count;
+      g.dispose();
+    }
+
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    merged.setIndex(indices);
+    return trackGeo(merged);
+  };
+  const crossedLeafCardGeo = createCrossedLeafCardGeo();
+
+  interface FoliageCardInstance {
+    matrix: THREE.Matrix4;
+    colorHex: number;
+  }
+  const foliageBuckets = new Map<THREE.Object3D, FoliageCardInstance[]>();
+  const foliageDummy = new THREE.Object3D();
+
   const addFoliageCloud = (
     parent: THREE.Object3D,
     cx: number,
@@ -1632,32 +2116,77 @@ export function buildLabCourtyard(
     rx: number,
     ry: number,
     rz: number,
-    seed: number
+    seed: number,
+    density = 24
   ) => {
     const rng = createSeededRng(seed);
-    const count = 9;
-    for (let i = 0; i < count; i += 1) {
-      const ang = (i / count) * Math.PI * 2 + rng() * 0.4;
-      const dist = (0.35 + rng() * 0.65) * Math.min(rx, rz) * 0.65;
-      const mat = i % 3 === 0 ? leafDarkMat : i % 3 === 1 ? leafMidMat : leafSunMat;
-      const puff = new THREE.Mesh(leafClusterGeo, mat);
-      const sx = rx * (0.34 + rng() * 0.24);
-      const sy = ry * (0.45 + rng() * 0.32);
-      const sz = rz * (0.34 + rng() * 0.24);
-      puff.scale.set(sx, sy, sz);
-      puff.position.set(
-        cx + Math.cos(ang) * dist,
-        cy + (rng() - 0.35) * ry * 0.7,
-        cz + Math.sin(ang) * dist
+    let bucket = foliageBuckets.get(parent);
+    if (!bucket) {
+      bucket = [];
+      foliageBuckets.set(parent, bucket);
+    }
+
+    // Layered outer sunlit + mid lush + deep inner shaded tropical leaf clusters
+    for (let i = 0; i < density; i += 1) {
+      const u = rng();
+      const v = rng();
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(2 * v - 1);
+      const radial = 0.25 + Math.pow(rng(), 0.58) * 0.78;
+      const ox = Math.sin(phi) * Math.cos(theta) * rx * radial;
+      const oy = Math.cos(phi) * ry * radial * 0.85;
+      const oz = Math.sin(phi) * Math.sin(theta) * rz * radial;
+
+      const cardScale = (1.82 + rng() * 1.32) * Math.min(1.5, Math.max(0.85, (rx + rz) / 8.0));
+      foliageDummy.position.set(cx + ox, cy + oy, cz + oz);
+      foliageDummy.rotation.set(
+        (rng() - 0.5) * 0.7,
+        rng() * Math.PI * 2,
+        (rng() - 0.5) * 0.7
       );
-      puff.castShadow = i < 4;
-      parent.add(puff);
+      foliageDummy.scale.set(cardScale, cardScale * (0.82 + rng() * 0.28), cardScale);
+      foliageDummy.updateMatrix();
+
+      // Sunlit upper tips warmer tropical green, deep interior rich dark emerald
+      const heightRatio = THREE.MathUtils.clamp((oy / Math.max(0.5, ry) + 1) * 0.5, 0, 1);
+      const colorHex =
+        heightRatio > 0.68
+          ? rng() > 0.45
+            ? 0x96ca56
+            : 0x7cb646
+          : heightRatio > 0.34
+            ? rng() > 0.5
+              ? 0x5d9938
+              : 0x4b802c
+            : 0x315c20;
+
+      bucket.push({ matrix: foliageDummy.matrix.clone(), colorHex });
     }
   };
 
-  addFoliageCloud(banyanGroup, bx, 6.2, bz, 5.2, 2.3, 5.0, 2101);
-  addFoliageCloud(banyanGroup, bx + 3.4, 5.7, bz + 4.4, 4.8, 1.9, 5.2, 2102);
-  addFoliageCloud(banyanGroup, bx + 2.6, 5.5, bz + 8.5, 4.2, 1.7, 4.4, 2103);
+  const flushFoliageBucket = (parent: THREE.Object3D, name: string, castShadow = true) => {
+    const list = foliageBuckets.get(parent);
+    if (!list || list.length === 0) return;
+    const inst = new THREE.InstancedMesh(crossedLeafCardGeo, botanicalCanopyMat, list.length);
+    inst.name = name;
+    const col = new THREE.Color();
+    for (let i = 0; i < list.length; i += 1) {
+      inst.setMatrixAt(i, list[i].matrix);
+      col.setHex(list[i].colorHex);
+      inst.setColorAt(i, col);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    inst.castShadow = castShadow;
+    inst.receiveShadow = true;
+    parent.add(inst);
+    foliageBuckets.delete(parent);
+  };
+
+  addFoliageCloud(banyanGroup, bx, 6.2, bz, 5.2, 2.3, 5.0, 2101, 34);
+  addFoliageCloud(banyanGroup, bx + 3.4, 5.7, bz + 4.4, 4.8, 1.9, 5.2, 2102, 28);
+  addFoliageCloud(banyanGroup, bx + 2.6, 5.5, bz + 8.5, 4.2, 1.7, 4.4, 2103, 24);
+  flushFoliageBucket(banyanGroup, 'CourtyardBanyanCanopyInstanced', true);
   group.add(banyanGroup);
 
   // Courtyard shade trees growing from the 3 tree-ring benches & old building yard
@@ -1667,15 +2196,26 @@ export function buildLabCourtyard(
   const proceduralShadeFallback = new THREE.Group();
   proceduralShadeFallback.name = 'CourtyardShadeTreesFallback';
   const addShadeTree = (tx: number, tz: number, h: number, canopyR: number, seed: number) => {
+    const baseY = getCourtyardGroundY(tx, tz);
     const trunk = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.18, 0.28, h, 9)),
       banyanBarkMat
     );
-    trunk.position.set(tx, h / 2, tz);
+    trunk.position.set(tx, baseY + h / 2, tz);
     trunk.castShadow = true;
     trunk.receiveShadow = true;
     proceduralShadeFallback.add(trunk);
-    addFoliageCloud(proceduralShadeFallback, tx, h + 0.9, tz, canopyR, 2.0, canopyR, seed);
+    addFoliageCloud(
+      proceduralShadeFallback,
+      tx,
+      baseY + h + 0.9,
+      tz,
+      canopyR,
+      2.0,
+      canopyR,
+      seed,
+      24
+    );
   };
   addShadeTree(-9.8, 15.0, 4.6, 4.0, 3101);
   addShadeTree(-4.2, 15.6, 5.2, 4.3, 3102);
@@ -1683,11 +2223,13 @@ export function buildLabCourtyard(
   addShadeTree(-15.5, 13.8, 4.8, 3.8, 3104);
   addShadeTree(7.4, 13.2, 4.6, 4.0, 3105);
   addShadeTree(12.2, 28.4, 4.4, 3.8, 3106);
+  flushFoliageBucket(proceduralShadeFallback, 'CourtyardShadeFallbackCanopyInstanced', true);
   shadeTreeGroup.add(proceduralShadeFallback);
 
-  // Hero Massive Leaning Mossy-Bark Shade Tree in South-East Plaza (Photos 2, 7, 10)
+  // Hero Massive Leaning Mossy-Bark Shade Tree in South-East Upper Plaza (Photos 2, 7, 10)
   const mossyHeroTree = new THREE.Group();
   mossyHeroTree.name = 'CourtyardHeroMossyTree';
+  mossyHeroTree.position.y = COURTYARD_UPPER_Y;
   const heroTrunk = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.42, 0.56, 4.9, 10)),
     banyanBarkMat
@@ -1715,7 +2257,8 @@ export function buildLabCourtyard(
   heroLimb2.rotation.z = -0.68;
   heroLimb2.castShadow = true;
   mossyHeroTree.add(heroLimb1, heroLimb2);
-  addFoliageCloud(mossyHeroTree, 7.5, 6.7, 34.2, 6.0, 2.4, 5.6, 3201);
+  addFoliageCloud(mossyHeroTree, 7.5, 6.7, 34.2, 6.0, 2.4, 5.6, 3201, 36);
+  flushFoliageBucket(mossyHeroTree, 'CourtyardMossyHeroCanopyInstanced', true);
   shadeTreeGroup.add(mossyHeroTree);
   group.add(shadeTreeGroup);
 
@@ -1724,6 +2267,7 @@ export function buildLabCourtyard(
   // =========================================================================
   const southWallGroup = new THREE.Group();
   southWallGroup.name = 'SouthTallConcreteWall';
+  southWallGroup.position.y = COURTYARD_UPPER_Y;
   // Lower aged cream/ochre concrete retaining plinth (y: 0 .. 2.65m, Photos 2, 5, 7, 10)
   addBox(southWallGroup, 58.0, 2.65, 0.55, -2.0, 1.325, 39.55, tallConcreteLowerMat, true, true);
   addBox(southWallGroup, 58.1, 0.16, 0.64, -2.0, 2.68, 39.55, concreteMat, false, true);
@@ -1749,6 +2293,7 @@ export function buildLabCourtyard(
   // Covered Dark-Roof Parking Shelter along South-West wall (Photos 1 & 7 background!)
   const shelterGroup = new THREE.Group();
   shelterGroup.name = 'CoveredParkingShelter';
+  shelterGroup.position.y = COURTYARD_UPPER_Y;
   const shelterRoof = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(13.4, 0.12, 3.6)),
     shelterRoofMat
@@ -1878,7 +2423,11 @@ export function buildLabCourtyard(
     },
   ];
   for (const carSpec of carSpecs) {
-    const carMesh = buildCampusCar(carSpec, vehicleResources);
+    const elevatedSpec: CampusCarSpec = {
+      ...carSpec,
+      y: COURTYARD_UPPER_Y + carSpec.y,
+    };
+    const carMesh = buildCampusCar(elevatedSpec, vehicleResources);
     if (carSpec.optional) {
       lowQualityOptionalGroup.add(carMesh);
     } else {
@@ -1891,23 +2440,28 @@ export function buildLabCourtyard(
   const perimeterGroup = new THREE.Group();
   perimeterGroup.name = 'CourtyardPerimeterBackdrop';
   addBox(perimeterGroup, 0.34, 2.4, 6.2, -17.2, 1.2, 14.5, weatheredGrayWallMat, true, true);
-  // Distant lush tree treeline behind West & South-West campus exit road
+  // Distant lush tree treeline behind West & South-West campus exit road (safely behind z=39.7 South wall)
   const backdropTrees: Array<[number, number, number]> = [
-    [-31, 26, 6.0],
-    [-32, 34, 6.4],
-    [-26, 43, 6.2],
-    [-12, 44, 6.0],
-    [4, 44, 6.2],
-    [22, 43, 5.8],
+    [-32, 26, 6.2],
+    [-34, 33, 6.5],
+    [-35, 42, 6.6],
+    [-26, 47.5, 6.2],
+    [-18, 48.0, 6.0],
+    [-10, 48.0, 6.0],
+    [4, 48.0, 6.2],
+    [22, 47.5, 6.0],
     [-26, 12, 6.2],
+    [-32, 18, 6.0],
   ];
   backdropTrees.forEach(([tx, tz, tr], i) => {
-    addFoliageCloud(lowQualityOptionalGroup, tx, 5.6, tz, tr, 3.4, tr, 4500 + i);
+    const baseY = tz > 28 ? COURTYARD_UPPER_Y : 0;
+    addFoliageCloud(lowQualityOptionalGroup, tx, baseY + 5.4, tz, tr, 3.8, tr, 4500 + i, 24);
   });
+  flushFoliageBucket(lowQualityOptionalGroup, 'CourtyardBackdropCanopyInstanced', false);
   group.add(perimeterGroup);
 
-  // Optional async CC0 Quaternius GLB tree layering (skipped when loadExternalModels === false)
-  // Note: palms use our custom ringed raffia trunk + frond crown directly so there is no duplicate trunk
+  // Optional async CC0 Quaternius GLB sculpted tree trunks + botanical alpha-cutout leaf canopies
+  // Keeps organic gnarled branching trunks while completely removing faceted low-poly leaf cones
   if (loadExternalModels && typeof window !== 'undefined') {
     const glbSlots: GlbTreeSlot[] = [
       { key: 'common5', x: -9.8, y: 0.0, z: 15.0, scale: 2.5, rotY: 0.4, tintHex: 0x3b6e28 },
@@ -1916,8 +2470,24 @@ export function buildLabCourtyard(
       { key: 'common1', x: 7.4, y: 0.0, z: 13.2, scale: 2.45, rotY: 0.9, tintHex: 0x3a6a29 },
       { key: 'common5', x: 12.6, y: 0.2, z: 16.6, scale: 3.15, rotY: 2.2, tintHex: 0x2a541d },
       { key: 'common3', x: -15.5, y: 0.0, z: 13.8, scale: 2.4, rotY: 4.5, tintHex: 0x3e732b },
-      { key: 'common3', x: 12.2, y: 0.0, z: 28.4, scale: 2.35, rotY: 1.1, tintHex: 0x366724 },
-      { key: 'common5', x: -27.0, y: 0.0, z: 33.5, scale: 3.0, rotY: 2.7, tintHex: 0x3a6f28 },
+      {
+        key: 'common3',
+        x: 12.2,
+        y: COURTYARD_UPPER_Y,
+        z: 28.4,
+        scale: 2.35,
+        rotY: 1.1,
+        tintHex: 0x366724,
+      },
+      {
+        key: 'common5',
+        x: -27.0,
+        y: COURTYARD_UPPER_Y,
+        z: 33.5,
+        scale: 3.0,
+        rotY: 2.7,
+        tintHex: 0x3a6f28,
+      },
     ];
     const slotsByKey = new Map<TreeModelKey, GlbTreeSlot[]>();
     for (const s of glbSlots) {
@@ -1925,6 +2495,13 @@ export function buildLabCourtyard(
       list.push(s);
       slotsByKey.set(s.key, list);
     }
+
+    const hiddenLowPolyLeafMat = trackMat(
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    const glbCanopyGroup = new THREE.Group();
+    glbCanopyGroup.name = 'CourtyardGlbBotanicalCanopies';
+    group.add(glbCanopyGroup);
 
     let loadedTreeKeys = 0;
     const totalTreeKeys = slotsByKey.size;
@@ -1940,41 +2517,70 @@ export function buildLabCourtyard(
               });
               return;
             }
-            const matMap = new Map<THREE.Material, THREE.MeshLambertMaterial>();
+            // Quaternius CommonTree GLBs use "Wood" for trunks/limbs and "Green" / "DarkGreen" for faceted canopy blobs
+            const isLeafMaterial = (src: THREE.Material): boolean => {
+              const name = (src.name || '').toLowerCase();
+              if (/green|leaf|leaves|foliage|canopy|crown|bush/.test(name)) return true;
+              if (/wood|bark|trunk|brown|stem/.test(name)) return false;
+              const std = src as THREE.MeshStandardMaterial;
+              if (std.color && std.color.g > std.color.r) return true;
+              return false;
+            };
+
             gltf.scene.traverse((obj) => {
               if (!(obj instanceof THREE.Mesh)) return;
-              const convert = (src: THREE.Material): THREE.MeshLambertMaterial => {
-                const cached = matMap.get(src);
-                if (cached) return cached;
-                const std = src as THREE.MeshStandardMaterial;
-                const lambert = trackMat(
-                  new THREE.MeshLambertMaterial({
-                    color: std.color ? std.color.clone() : new THREE.Color(0x3a6b28),
-                    map: std.map ?? null,
-                  })
-                );
-                matMap.set(src, lambert);
-                return lambert;
-              };
               if (Array.isArray(obj.material)) {
-                obj.material = obj.material.map(convert);
+                const converted = obj.material.map((m) =>
+                  isLeafMaterial(m) ? hiddenLowPolyLeafMat : banyanBarkMat
+                );
+                obj.material = converted;
+                const allHidden = converted.every((m) => m === hiddenLowPolyLeafMat);
+                obj.visible = !allHidden;
+                obj.castShadow = !allHidden;
+                obj.receiveShadow = !allHidden;
               } else if (obj.material) {
-                obj.material = convert(obj.material);
+                if (isLeafMaterial(obj.material)) {
+                  obj.visible = false;
+                  obj.castShadow = false;
+                  obj.receiveShadow = false;
+                } else {
+                  obj.material = banyanBarkMat;
+                  obj.castShadow = true;
+                  obj.receiveShadow = true;
+                }
               }
-              obj.castShadow = true;
-              obj.receiveShadow = false;
             });
 
-            for (const slot of slots) {
+            slots.forEach((slot, sIdx) => {
               const clone = gltf.scene.clone(true);
               clone.position.set(slot.x, slot.y, slot.z);
               clone.rotation.y = slot.rotY;
               clone.scale.set(slot.scale, slot.scaleY ?? slot.scale, slot.scale);
               group.add(clone);
-            }
+
+              // Crown each sculpted GLB trunk with dense multi-layered botanical alpha-cutout leaf cards
+              const canopyY = slot.y + slot.scale * 2.15;
+              const canopyR = slot.scale * 1.62;
+              addFoliageCloud(
+                glbCanopyGroup,
+                slot.x,
+                canopyY,
+                slot.z,
+                canopyR,
+                slot.scale * 0.96,
+                canopyR,
+                6100 + loadedTreeKeys * 100 + sIdx * 17,
+                42
+              );
+            });
+            flushFoliageBucket(
+              glbCanopyGroup,
+              `CourtyardGlbCanopy-${key}`,
+              true
+            );
             loadedTreeKeys += 1;
             if (loadedTreeKeys >= totalTreeKeys) {
-              // Hide procedural fallback trunks/blobs once all crisp GLB shade trees are active
+              // Hide procedural fallback trunks/blobs once all sculpted GLB trunks + botanical canopies are active
               proceduralShadeFallback.visible = false;
             }
           },
@@ -2039,35 +2645,61 @@ export function buildLabCourtyard(
     new THREE.MeshStandardMaterial({ color: 0x262a32, roughness: 0.56, metalness: 0.44 })
   );
   const chromeBikeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.18, metalness: 0.88 })
+    new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.14,
+      metalness: 0.94,
+      envMapIntensity: 1.65,
+    })
   );
   const headlightMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0xf8fafc,
       emissive: 0xe2e8f0,
-      emissiveIntensity: 0.14,
-      roughness: 0.12,
+      emissiveIntensity: 0.28,
+      roughness: 0.08,
+      metalness: 0.2,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.6,
     })
   );
   const tailLightMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.24 })
+    new THREE.MeshPhysicalMaterial({
+      color: 0xdc2626,
+      emissive: 0x7f1d1d,
+      emissiveIntensity: 0.2,
+      roughness: 0.14,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+    })
   );
   const helmetVisorMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0x0f172a,
-      roughness: 0.12,
-      metalness: 0.24,
+      roughness: 0.06,
+      metalness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
       transparent: true,
-      opacity: 0.84,
+      opacity: 0.86,
+      envMapIntensity: 1.7,
     })
   );
 
-  const bodyMatCache = new Map<number, THREE.MeshStandardMaterial>();
-  const getBikeBodyMat = (hex: number): THREE.MeshStandardMaterial => {
+  const bodyMatCache = new Map<number, THREE.MeshPhysicalMaterial>();
+  const getBikeBodyMat = (hex: number): THREE.MeshPhysicalMaterial => {
     const cached = bodyMatCache.get(hex);
     if (cached) return cached;
     const mat = trackMat(
-      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.26, metalness: 0.36 })
+      new THREE.MeshPhysicalMaterial({
+        color: hex,
+        roughness: 0.24,
+        metalness: 0.36,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.1,
+        envMapIntensity: 1.4,
+      })
     );
     bodyMatCache.set(hex, mat);
     return mat;
@@ -2112,8 +2744,12 @@ export function buildLabCourtyard(
   const addCourtyardBike = (spec: CourtyardBikeSpec, idx: number) => {
     const bikeRoot = new THREE.Group();
     bikeRoot.name = `CourtyardBike-${idx}`;
-    bikeRoot.position.set(spec.x, spec.y, spec.z);
+    const groundY = getCourtyardGroundY(spec.x, spec.z);
+    bikeRoot.position.set(spec.x, groundY + spec.y, spec.z);
     bikeRoot.rotation.y = spec.rotY;
+
+    // Soft ground ambient-occlusion contact shadow anchoring tires & kickstand
+    addGroundContactShadow(bikeRoot, 1.05, 1.95, -0.04, 0.008, 0, 0);
 
     const isMaxi = spec.archetype === 'MAXI';
     const isRetro = spec.archetype === 'SCOOPY_RETRO';
@@ -2191,19 +2827,45 @@ export function buildLabCourtyard(
       steer.add(fork);
     }
     if (!isSport) {
-      addBox(
+      // Sculpted aerodynamic scooter front shield (angled upper nose + tapered lower apron + handlebar cowl)
+      const noseW = isRetro ? 0.38 : isMaxi ? 0.44 : 0.35;
+      const lowerShield = addBox(
         steer,
-        isRetro ? 0.42 : isMaxi ? 0.46 : 0.38,
-        0.58,
-        0.18,
+        noseW * 0.92,
+        0.34,
+        0.14,
         0,
-        0.64,
+        0.52,
         0.04,
         bodyMat,
         true,
         false
       );
-      addBox(steer, 0.18, 0.05, 0.32, 0, 0.5, 0.16, bodyMat);
+      lowerShield.rotation.x = -0.16;
+      const upperCowl = addBox(
+        steer,
+        noseW,
+        0.28,
+        0.16,
+        0,
+        0.78,
+        0.01,
+        bodyMat,
+        true,
+        false
+      );
+      upperCowl.rotation.x = -0.28;
+      // Sleek inner dark leg-shield panel & handlebar speedometer nacelle
+      addBox(steer, noseW * 0.84, 0.5, 0.07, 0, 0.64, -0.05, bikeDarkMat);
+      addBox(steer, 0.28, 0.1, 0.14, 0, 0.97, 0.01, bodyMat);
+      if (isMaxi) {
+        // Smoked aero windscreen on NMAX / PCX maxi scooters
+        const screen = addBox(steer, 0.3, 0.24, 0.025, 0, 1.1, 0.06, helmetVisorMat);
+        screen.rotation.x = -0.36;
+      }
+      // Curved front mudguard over front wheel
+      const fender = addBox(steer, 0.17, 0.045, 0.34, 0, 0.5, 0.16, bodyMat);
+      fender.rotation.x = 0.14;
     } else {
       addBox(steer, 0.16, 0.05, 0.34, 0, 0.52, 0.16, accentMat);
     }
@@ -2364,11 +3026,11 @@ export function buildLabCourtyard(
       archetype: 'MATIC',
       bodyHex: 0x27272a,
     },
-    // Photo 2: Foreground near the two ringed palm trunks (incl. classic white-fender RX-King!)
+    // Photo 2: Foreground at the flat foot of the South Tanjakan near the ringed palm trunks (incl. RX-King!)
     {
       x: 4.5,
       y: 0.01,
-      z: 24.4,
+      z: 22.0,
       rotY: 2.55,
       steerAngle: -0.22,
       archetype: 'MAXI',
@@ -2378,7 +3040,7 @@ export function buildLabCourtyard(
     {
       x: 5.85,
       y: 0.01,
-      z: 24.5,
+      z: 22.1,
       rotY: 2.6,
       steerAngle: -0.24,
       archetype: 'MATIC',
@@ -2388,7 +3050,7 @@ export function buildLabCourtyard(
     {
       x: 7.4,
       y: 0.01,
-      z: 23.2,
+      z: 22.2,
       rotY: -1.48,
       steerAngle: 0.22,
       archetype: 'CLASSIC_SPORT',
@@ -2697,26 +3359,34 @@ export function buildLabCourtyard(
   // 13. UPDATE, QUALITY SCALING & CLEAN DISPOSAL
   // =========================================================================
   const update = (
-    _dtSec: number,
+    dtSec: number,
     nowMs: number,
     outdoorBlend: number,
     glassDoorOpen: boolean
   ) => {
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
-    courtyardHemi.intensity = 0.04 + 0.84 * blend;
+    const timeSec = nowMs * 0.001;
+    windTimeUniform.value = timeSec;
+    skyDomeHandle.update(timeSec);
+    driftingLeaves.update(dtSec, timeSec);
+
+    courtyardHemi.intensity = 0.05 + 0.56 * blend;
     courtyardSun.intensity = glassDoorOpen
-      ? 1.05 + 0.55 * blend
-      : 0.04 + 1.56 * blend;
-    betuahPortal.update(nowMs * 0.001, 1.0);
+      ? 0.85 + 0.58 * blend
+      : 0.05 + 1.38 * blend;
+    courtyardSkyBounce.intensity = 0.02 + 0.22 * blend;
+    betuahPortal.update(timeSec, 1.0);
   };
 
   const applyQuality = (quality: GraphicsQuality) => {
     if (quality === 'LOW') {
       courtyardSun.castShadow = false;
       lowQualityOptionalGroup.visible = false;
+      driftingLeaves.setVisible(false);
     } else if (quality === 'MEDIUM') {
       courtyardSun.castShadow = true;
       lowQualityOptionalGroup.visible = true;
+      driftingLeaves.setVisible(true);
       if (courtyardSun.shadow.mapSize.width !== 1024) {
         courtyardSun.shadow.mapSize.set(1024, 1024);
         courtyardSun.shadow.map?.dispose();
@@ -2725,8 +3395,10 @@ export function buildLabCourtyard(
     } else {
       courtyardSun.castShadow = true;
       lowQualityOptionalGroup.visible = true;
-      if (courtyardSun.shadow.mapSize.width !== 2048) {
-        courtyardSun.shadow.mapSize.set(2048, 2048);
+      driftingLeaves.setVisible(true);
+      const targetShadowSize = quality === 'ULTRA' ? 4096 : 2048;
+      if (courtyardSun.shadow.mapSize.width !== targetShadowSize) {
+        courtyardSun.shadow.mapSize.set(targetShadowSize, targetShadowSize);
         courtyardSun.shadow.map?.dispose();
         courtyardSun.shadow.map = null;
       }
@@ -2736,6 +3408,8 @@ export function buildLabCourtyard(
   const dispose = () => {
     disposed = true;
     scene.remove(group);
+    skyDomeHandle.dispose();
+    driftingLeaves.dispose();
     betuahPortal.dispose();
     vehicleResources.dispose();
     geometries.forEach((g) => g.dispose());

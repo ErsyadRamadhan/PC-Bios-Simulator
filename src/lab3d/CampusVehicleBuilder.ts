@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createContactShadowTexture } from './GraphicsEnvironment';
 
 export type CampusCarArchetype = 'SEDAN_CLASSIC' | 'SUV' | 'MPV' | 'HATCHBACK';
 
@@ -28,17 +29,19 @@ export interface CampusVehicleResources {
   spokeGeo: THREE.BoxGeometry;
   plateGeo: THREE.BoxGeometry;
   mirrorGeo: THREE.BoxGeometry;
+  contactShadowGeo: THREE.PlaneGeometry;
+  contactShadowMat: THREE.MeshBasicMaterial;
   tireMat: THREE.MeshStandardMaterial;
-  glassMat: THREE.MeshStandardMaterial;
+  glassMat: THREE.MeshPhysicalMaterial;
   darkTrimMat: THREE.MeshStandardMaterial;
   chromeMat: THREE.MeshStandardMaterial;
-  headlightMat: THREE.MeshStandardMaterial;
-  taillightMat: THREE.MeshStandardMaterial;
+  headlightMat: THREE.MeshPhysicalMaterial;
+  taillightMat: THREE.MeshPhysicalMaterial;
   amberMat: THREE.MeshStandardMaterial;
   whiteRimMat: THREE.MeshStandardMaterial;
   silverRimMat: THREE.MeshStandardMaterial;
   blackRimMat: THREE.MeshStandardMaterial;
-  getBodyMat: (hex: number, roughness?: number, metalness?: number) => THREE.MeshStandardMaterial;
+  getBodyMat: (hex: number, roughness?: number, metalness?: number) => THREE.MeshPhysicalMaterial;
   getPlateMat: (plateCode: string, whitePlate: boolean) => THREE.MeshStandardMaterial;
   dispose: () => void;
 }
@@ -80,59 +83,104 @@ export function createCampusVehicleResources(): CampusVehicleResources {
   const spokeGeo = trackGeo(new THREE.BoxGeometry(0.032, 0.238, 0.34));
   const plateGeo = trackGeo(new THREE.BoxGeometry(0.42, 0.12, 0.018));
   const mirrorGeo = trackGeo(new THREE.BoxGeometry(0.16, 0.1, 0.11));
+  const contactShadowGeo = trackGeo(new THREE.PlaneGeometry(1, 1));
+  const contactShadowTex = createContactShadowTexture(256);
+  if (contactShadowTex) textures.push(contactShadowTex);
+  const contactShadowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      ...(contactShadowTex ? { map: contactShadowTex } : { color: 0x0a0d12 }),
+      transparent: true,
+      opacity: contactShadowTex ? 0.86 : 0.36,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    })
+  );
 
   const tireMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.92, metalness: 0.04 })
   );
   const glassMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0x162430,
-      roughness: 0.12,
-      metalness: 0.55,
+      roughness: 0.05,
+      metalness: 0.14,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      reflectivity: 0.98,
+      envMapIntensity: 1.85,
     })
   );
   const darkTrimMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1f242c, roughness: 0.72, metalness: 0.18 })
+    new THREE.MeshStandardMaterial({ color: 0x1f242c, roughness: 0.68, metalness: 0.22 })
   );
   const chromeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.9 })
+    new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.14,
+      metalness: 0.94,
+      envMapIntensity: 1.6,
+    })
   );
   const headlightMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0xf8fafc,
       emissive: 0xe2e8f0,
-      emissiveIntensity: 0.14,
-      roughness: 0.12,
-      metalness: 0.2,
+      emissiveIntensity: 0.26,
+      roughness: 0.08,
+      metalness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.6,
     })
   );
   const taillightMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: 0xb91c1c,
       emissive: 0x7f1d1d,
-      emissiveIntensity: 0.16,
-      roughness: 0.2,
+      emissiveIntensity: 0.22,
+      roughness: 0.12,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.4,
     })
   );
   const amberMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.24, metalness: 0.1 })
+    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.2, metalness: 0.14 })
   );
   const whiteRimMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.28, metalness: 0.28 })
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.24, metalness: 0.32 })
   );
   const silverRimMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.78 })
+    new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.2,
+      metalness: 0.84,
+      envMapIntensity: 1.45,
+    })
   );
   const blackRimMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.52, metalness: 0.45 })
+    new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.48, metalness: 0.48 })
   );
 
-  const bodyCache = new Map<string, THREE.MeshStandardMaterial>();
+  const bodyCache = new Map<string, THREE.MeshPhysicalMaterial>();
   const getBodyMat = (hex: number, roughness = 0.24, metalness = 0.42) => {
     const key = `${hex}|${roughness}|${metalness}`;
     const existing = bodyCache.get(key);
     if (existing) return existing;
-    const mat = trackMat(new THREE.MeshStandardMaterial({ color: hex, roughness, metalness }));
+    const isMatteTrim = roughness >= 0.55;
+    const mat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: hex,
+        roughness,
+        metalness,
+        clearcoat: isMatteTrim ? 0.0 : 1.0,
+        clearcoatRoughness: isMatteTrim ? 0.6 : 0.08,
+        envMapIntensity: isMatteTrim ? 0.7 : 1.45,
+      })
+    );
     bodyCache.set(key, mat);
     return mat;
   };
@@ -182,6 +230,8 @@ export function createCampusVehicleResources(): CampusVehicleResources {
     spokeGeo,
     plateGeo,
     mirrorGeo,
+    contactShadowGeo,
+    contactShadowMat,
     tireMat,
     glassMat,
     darkTrimMat,
@@ -259,6 +309,13 @@ export function buildCampusCar(
     car.add(mesh);
     return mesh;
   };
+
+  // Soft ground ambient-occlusion contact shadow anchoring the car to the conblock
+  const contactShadow = new THREE.Mesh(res.contactShadowGeo, res.contactShadowMat);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.set(0, 0.008, 0);
+  contactShadow.scale.set(width * 1.38, length * 1.18, 1);
+  car.add(contactShadow);
 
   // Chassis lower underbody & dark rocker skirt
   addPart(width - 0.08, 0.14, length - 0.24, 0, groundClearance + 0.07, 0, res.darkTrimMat, false);

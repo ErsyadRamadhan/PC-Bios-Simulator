@@ -22,6 +22,7 @@ import {
   PLAYER_EYE_HEIGHT,
   ROOM_DEPTH,
   SPAWN_POSE,
+  getCourtyardGroundY,
   getWorkstationSlot,
   resolvePlayerMovement,
 } from './labLayout';
@@ -51,7 +52,15 @@ import {
   type HeldBetuahOrderSlipHandle,
 } from './BetuahFoodModels';
 import { createHeldLabItems, type HeldLabItemsHandle } from './HeldLabItemModels';
+import {
+  createSceneEnvironmentMaps,
+  type SceneEnvironmentMaps,
+} from './GraphicsEnvironment';
 import { MonitorTextureManager } from './MonitorTextureManager';
+import {
+  createPostProcessingPipeline,
+  type PostProcessingHandle,
+} from './PostProcessingPipeline';
 import { createSharedLabTextures } from './proceduralTextures';
 import { ProjectorBeamSampler } from './projectorBeamSampler';
 import { isPcMirrorMediaKey } from './youtubeUtils';
@@ -436,6 +445,8 @@ export class LabSceneEngine {
   private camera: THREE.PerspectiveCamera;
   private projectorCssCamera: THREE.PerspectiveCamera;
   private webglRenderer: THREE.WebGLRenderer | null = null;
+  private sceneEnvs: SceneEnvironmentMaps | null = null;
+  private postProcess: PostProcessingHandle | null = null;
   private cssRenderer: CSS3DRenderer | null = null;
   private projectorCssRenderer: CSS3DRenderer | null = null;
   private cssObject: CSS3DObject | null = null;
@@ -695,8 +706,12 @@ export class LabSceneEngine {
       });
       const initQuality = useLabStore.getState().graphicsQuality;
       const dpr = window.devicePixelRatio || 1;
-      const maxMobilePr = isCoarsePointerDevice() ? 1.5 : 2;
-      renderer.setClearColor(0xdbe2ea, 1);
+      const maxMobilePr = isCoarsePointerDevice()
+        ? initQuality === 'ULTRA'
+          ? 1.75
+          : 1.5
+        : 2;
+      renderer.setClearColor(0xc8dcf0, 1);
       renderer.setPixelRatio(
         initQuality === 'LOW'
           ? 1
@@ -709,7 +724,7 @@ export class LabSceneEngine {
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 1.06;
       renderer.domElement.style.position = 'absolute';
       renderer.domElement.style.inset = '0';
       renderer.domElement.style.zIndex = '2';
@@ -717,6 +732,25 @@ export class LabSceneEngine {
       renderer.domElement.style.touchAction = 'none';
       this.container.appendChild(renderer.domElement);
       this.webglRenderer = renderer;
+
+      // Procedural HDR PMREM environment reflections (indoor lab + outdoor tropical sky)
+      try {
+        this.sceneEnvs = createSceneEnvironmentMaps(renderer);
+        this.scene.environment = this.sceneEnvs.indoorEnvMap;
+        this.scene.environmentIntensity = 0.62;
+      } catch {
+        this.sceneEnvs = null;
+      }
+
+      // Alpha-safe WebGL2 MSAA EffectComposer (selective bloom + ACES + subtle filmic polish)
+      this.postProcess = createPostProcessingPipeline(
+        renderer,
+        this.scene,
+        this.camera,
+        width,
+        height,
+        initQuality
+      );
 
       // Layer 3 (zIndex 5, above WebGL): Dedicated CSS3D renderer for interactive PC monitor UI
       const cssRenderer = new CSS3DRenderer();
@@ -841,6 +875,8 @@ export class LabSceneEngine {
       this.monitorTextures = new MonitorTextureManager();
       this.roomHandle = buildLabRoom(this.scene, this.textures);
       this.courtyardHandle = buildLabCourtyard(this.scene, { loadExternalModels: true });
+      this.roomHandle.applyQuality(initQuality);
+      this.courtyardHandle.applyQuality(initQuality);
       this.betuahHandle = buildBetuahVenue(this.scene);
       this.betuahPlacedFoodGroup = new THREE.Group();
       this.betuahPlacedFoodGroup.name = 'BetuahPlacedFoodGroup';
@@ -1121,9 +1157,14 @@ export class LabSceneEngine {
 
       this.roomHandle?.applyQuality(labState.graphicsQuality);
       this.courtyardHandle?.applyQuality(labState.graphicsQuality);
+      this.postProcess?.applyQuality(labState.graphicsQuality);
       if (this.webglRenderer) {
         const dpr = window.devicePixelRatio || 1;
-        const maxMobilePr = isCoarsePointerDevice() ? 1.5 : 2;
+        const maxMobilePr = isCoarsePointerDevice()
+          ? labState.graphicsQuality === 'ULTRA'
+            ? 1.75
+            : 1.5
+          : 2;
         const targetPr =
           labState.graphicsQuality === 'LOW'
             ? 1
@@ -1132,6 +1173,9 @@ export class LabSceneEngine {
               : Math.min(dpr, maxMobilePr);
         if (Math.abs(this.webglRenderer.getPixelRatio() - targetPr) > 0.01) {
           this.webglRenderer.setPixelRatio(targetPr);
+          const cw = this.container.clientWidth || 1280;
+          const ch = this.container.clientHeight || 720;
+          this.postProcess?.setSize(cw, ch, targetPr);
         }
       }
       if (labState.interactionMode === 'PAUSED' && prevMode !== 'PAUSED') {
@@ -2276,6 +2320,9 @@ export class LabSceneEngine {
     this.projectorCssCamera.fov = this.camera.fov;
     this.projectorCssCamera.updateProjectionMatrix();
     this.webglRenderer?.setSize(w, h);
+    if (this.webglRenderer) {
+      this.postProcess?.setSize(w, h, this.webglRenderer.getPixelRatio());
+    }
     this.projectorCssRenderer?.setSize(w, h);
     this.lastProjCamKey = '';
     if (this.isFlatFocusActive) {
@@ -3597,8 +3644,13 @@ export class LabSceneEngine {
       this.camera.far = 260;
       this.camera.updateProjectionMatrix();
       this.scene.background = new THREE.Color(0xc8dced);
-      this.scene.fog = new THREE.Fog(0xd4e2ee, 78, 235);
+      this.scene.fog = new THREE.FogExp2(0xd4e2ee, 0.0046);
       this.webglRenderer?.setClearColor(0xc8dced, 1);
+      if (this.sceneEnvs) {
+        this.scene.environment = this.sceneEnvs.outdoorEnvMap;
+        this.scene.environmentIntensity = 0.96;
+      }
+      this.postProcess?.setMode('BETUAH');
       if (this.projectorCssObject) {
         this.projectorCssObject.visible = false;
       }
@@ -3607,7 +3659,7 @@ export class LabSceneEngine {
       }
       if (this.webglRenderer) {
         this.webglRenderer.shadowMap.autoUpdate = false;
-        this.webglRenderer.toneMappingExposure = 1.04;
+        this.webglRenderer.toneMappingExposure = 1.05;
       }
     } else {
       if (this.betuahTvCssObject) {
@@ -3632,12 +3684,17 @@ export class LabSceneEngine {
       this.camera.far = 215;
       this.camera.updateProjectionMatrix();
       this.scene.background = new THREE.Color(0xc8ddef);
-      this.scene.fog = new THREE.Fog(0xd4e2ee, 58, 195);
+      this.scene.fog = new THREE.FogExp2(0xd6e4f2, 0.0055);
       this.webglRenderer?.setClearColor(0xc8ddef, 1);
+      if (this.sceneEnvs) {
+        this.scene.environment = this.sceneEnvs.indoorEnvMap;
+        this.scene.environmentIntensity = 0.62;
+      }
+      this.postProcess?.setMode('LAB');
       if (this.webglRenderer) {
         this.webglRenderer.shadowMap.autoUpdate = true;
         this.webglRenderer.shadowMap.needsUpdate = true;
-        this.webglRenderer.toneMappingExposure = 1.05;
+        this.webglRenderer.toneMappingExposure = 1.06;
       }
     }
   }
@@ -3753,7 +3810,13 @@ export class LabSceneEngine {
           undefined,
           glassDoorOpen
         );
-        this.playerPos.set(resolved.x, PLAYER_EYE_HEIGHT, resolved.z);
+        const targetEyeY = getCourtyardGroundY(resolved.x, resolved.z) + PLAYER_EYE_HEIGHT;
+        const smoothY = THREE.MathUtils.lerp(
+          this.playerPos.y,
+          targetEyeY,
+          Math.min(1, dtSec * 18)
+        );
+        this.playerPos.set(resolved.x, smoothY, resolved.z);
 
         // Auto walk-through dimensional portal in open Lab glass doorway -> instant teleport to Betuah
         if (
@@ -4493,6 +4556,24 @@ export class LabSceneEngine {
         );
         const outdoorBlend = THREE.MathUtils.clamp((this.playerPos.z - 6.8) / 1.4, 0, 1);
         this.courtyardHandle?.update(dtSec, nowMs, outdoorBlend, lab.glassDoorOpen);
+        if (this.sceneEnvs) {
+          const isOutdoor = outdoorBlend >= 0.42;
+          const desiredEnv = isOutdoor ? this.sceneEnvs.outdoorEnvMap : this.sceneEnvs.indoorEnvMap;
+          if (this.scene.environment !== desiredEnv) {
+            this.scene.environment = desiredEnv;
+          }
+          const indoorEnvInt = lab.mainPowerOn && lab.ceilingLightsOn ? 0.54 : 0.22;
+          this.scene.environmentIntensity = isOutdoor
+            ? 0.58 + 0.16 * outdoorBlend
+            : indoorEnvInt;
+          this.postProcess?.setMode(isOutdoor ? 'COURTYARD' : 'LAB');
+          if (this.webglRenderer) {
+            this.webglRenderer.toneMappingExposure = isOutdoor ? 1.0 : 1.03;
+          }
+        }
+        if (this.scene.fog instanceof THREE.FogExp2) {
+          this.scene.fog.density = THREE.MathUtils.lerp(0.0024, 0.0068, outdoorBlend);
+        }
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);
         this.roomHandle?.whiteboard.flushTexture();
@@ -4508,12 +4589,22 @@ export class LabSceneEngine {
           this.clubAmbienceActive = lab.betuahInClub;
           if (lab.betuahInClub) {
             this.scene.background = new THREE.Color(0x07080d);
-            this.scene.fog = new THREE.Fog(0x07080d, 10, 32);
+            this.scene.fog = new THREE.FogExp2(0x07080d, 0.042);
             this.webglRenderer?.setClearColor(0x07080d, 1);
+            if (this.sceneEnvs) {
+              this.scene.environment = this.sceneEnvs.indoorEnvMap;
+              this.scene.environmentIntensity = 0.22;
+            }
+            this.postProcess?.setMode('CLUB');
           } else {
             this.scene.background = new THREE.Color(0xc8dced);
-            this.scene.fog = new THREE.Fog(0xd4e2ee, 78, 235);
+            this.scene.fog = new THREE.FogExp2(0xd4e2ee, 0.0046);
             this.webglRenderer?.setClearColor(0xc8dced, 1);
+            if (this.sceneEnvs) {
+              this.scene.environment = this.sceneEnvs.outdoorEnvMap;
+              this.scene.environmentIntensity = 0.96;
+            }
+            this.postProcess?.setMode('BETUAH');
           }
         }
 
@@ -4545,7 +4636,16 @@ export class LabSceneEngine {
           this.syncBetuahTvOverlay();
         }
       }
-      this.webglRenderer?.render(this.scene, this.camera);
+      const bypassPostForCutout = Boolean(
+        this.projectorCutoutMesh?.visible ||
+          this.betuahTvCutoutMesh?.visible ||
+          this.isFlatFocusActive
+      );
+      if (this.postProcess) {
+        this.postProcess.render(bypassPostForCutout);
+      } else {
+        this.webglRenderer?.render(this.scene, this.camera);
+      }
       if (
         this.projectorCssRenderer &&
         (this.projectorCssObject?.visible || this.betuahTvCssObject?.visible) &&
@@ -4631,6 +4731,9 @@ export class LabSceneEngine {
     this.roomHandle?.dispose();
     this.monitorTextures?.dispose();
     this.textures?.dispose();
+    this.postProcess?.dispose();
+    this.sceneEnvs?.dispose();
+    this.scene.environment = null;
     this.webglRenderer?.dispose();
 
     if (this.webglRenderer?.domElement.parentElement) {

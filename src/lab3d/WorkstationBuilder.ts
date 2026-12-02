@@ -226,23 +226,43 @@ export function buildAllWorkstations(
 
   // Shared PBR Materials
   const deskTopMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       map: textures.deskWood,
-      roughness: 0.62,
-      metalness: 0.05,
+      bumpMap: textures.deskWoodBump,
+      bumpScale: 0.01,
+      roughness: 0.48,
+      metalness: 0.04,
+      clearcoat: 0.26,
+      clearcoatRoughness: 0.34,
+      envMapIntensity: 0.9,
     })
   );
   const deskTrimMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x26211c, roughness: 0.65, metalness: 0.1 })
+    new THREE.MeshStandardMaterial({ color: 0x26211c, roughness: 0.62, metalness: 0.1 })
   );
   const steelMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x333942, roughness: 0.45, metalness: 0.65 })
+    new THREE.MeshStandardMaterial({
+      color: 0x333942,
+      roughness: 0.38,
+      metalness: 0.72,
+      envMapIntensity: 1.2,
+    })
   );
   const bezelAccentMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.35, metalness: 0.7 })
+    new THREE.MeshStandardMaterial({
+      color: 0x9ca3af,
+      roughness: 0.28,
+      metalness: 0.78,
+      envMapIntensity: 1.3,
+    })
   );
   const towerBodyMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1e2229, roughness: 0.48, metalness: 0.38 })
+    new THREE.MeshStandardMaterial({
+      color: 0x1e2229,
+      roughness: 0.44,
+      metalness: 0.42,
+      envMapIntensity: 1.1,
+    })
   );
   const towerFrontMeshMat = trackMat(
     new THREE.MeshStandardMaterial({

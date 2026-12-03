@@ -138,6 +138,7 @@ export interface SharedRoomEnvironmentState {
     LAN_CABLE: boolean;
   };
   betuahWcDoorOpen?: boolean;
+  courtyardWcDoorsOpen?: [boolean, boolean, boolean, boolean];
   betuahClubDoorLocked?: boolean;
   betuahClubDoorOpen?: boolean;
   betuahClubTrackId?: string;

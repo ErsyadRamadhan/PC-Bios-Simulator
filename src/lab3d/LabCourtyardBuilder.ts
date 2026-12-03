@@ -25,6 +25,7 @@ import {
   COURTYARD_SOUTH_RAMP_MAX_Z,
   COURTYARD_SOUTH_RAMP_MIN_Z,
   COURTYARD_UPPER_Y,
+  COURTYARD_WC_STALLS,
   GLASS_DOOR_BOUNDS,
   POS_SATPAM_PORTAL_POSE,
   ROOM_DEPTH,
@@ -32,6 +33,10 @@ import {
   getCourtyardGroundY,
 } from './labLayout';
 import { createRealisticPortal } from './RealisticPortalMesh';
+import {
+  createOpenSourceMotorcycleManager,
+  type OpenSourceBikeVariant,
+} from './OpenSourceMotorcycleLoader';
 
 export interface LabCourtyardOptions {
   loadExternalModels?: boolean;
@@ -40,7 +45,13 @@ export interface LabCourtyardOptions {
 export interface LabCourtyardHandle {
   group: THREE.Group;
   interactables: THREE.Object3D[];
-  update: (dtSec: number, nowMs: number, outdoorBlend: number, glassDoorOpen: boolean) => void;
+  update: (
+    dtSec: number,
+    nowMs: number,
+    outdoorBlend: number,
+    glassDoorOpen: boolean,
+    courtyardWcDoorsOpen?: readonly boolean[]
+  ) => void;
   applyQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;
 }
@@ -1841,12 +1852,158 @@ export function buildLabCourtyard(
   };
   makeTrafficCone(unikomBldgGroup, 15.85, 0.015, 26.85);
 
-  // SOUTH RESTROOM / TOILET ANNEX (Z: 29.5 .. 39.2, exact Photo 5 & 6 right side!)
+  // SOUTH RESTROOM / TOILET ANNEX (Z: 29.5 .. 39.2, 4 interactive hinged WC stalls!)
   const restroomGroup = new THREE.Group();
   restroomGroup.name = 'UnikomRestroomWing';
-  // Ground-floor restroom block (x: 20.2 .. 27.2) + tall plain weathered white L2 wall rising above
-  addBox(restroomGroup, 7.0, 7.4, 9.6, 23.7, 3.84, 34.4, weatheredWhiteMat, true, true);
-  addBox(restroomGroup, 0.08, 0.56, 9.62, 20.18, 0.44, 34.4, unikomBlueMat);
+  const wcDoorPivots: THREE.Group[] = [];
+  const wcDoorAngles = [0, 0, 0, 0];
+
+  // Procedural crisp bathroom floor ceramic tile texture
+  let wcTileTex: THREE.CanvasTexture | null = null;
+  const wcTileC = safeMakeCanvas(128, 128);
+  if (wcTileC) {
+    const { canvas, ctx } = wcTileC;
+    ctx.fillStyle = '#dce7ee';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#9db4c4';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, 61, 61);
+    ctx.strokeRect(65.5, 1.5, 61, 61);
+    ctx.strokeRect(1.5, 65.5, 61, 61);
+    ctx.strokeRect(65.5, 65.5, 61, 61);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(4, 4, 56, 56);
+    ctx.fillRect(68, 68, 56, 56);
+    wcTileTex = trackTex(toCanvasTexture(canvas, 6, 12, false));
+  }
+
+  const wcFloorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: wcTileTex ? 0xffffff : 0xdce7ee,
+      map: wcTileTex ?? undefined,
+      roughness: 0.42,
+      metalness: 0.06,
+    })
+  );
+  const wcWallTileMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xe6f1f8,
+      roughness: 0.28,
+      metalness: 0.08,
+    })
+  );
+  const wcUpperWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf4f7fa,
+      roughness: 0.78,
+      metalness: 0.02,
+    })
+  );
+  const wcCeramicMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfafcff,
+      roughness: 0.14,
+      metalness: 0.05,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.1,
+    })
+  );
+  const wcWaterMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x38bdf8,
+      roughness: 0.08,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 0.78,
+    })
+  );
+  const wcTubTileMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x93c5fd,
+      roughness: 0.26,
+      metalness: 0.08,
+    })
+  );
+  const wcGayungBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x0284c7,
+      roughness: 0.32,
+    })
+  );
+  const wcGayungRedMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xe11d48,
+      roughness: 0.32,
+    })
+  );
+  const wcChromeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.18,
+      metalness: 0.9,
+    })
+  );
+  const wcLampMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff8e1,
+      emissiveIntensity: 1.45,
+      roughness: 0.2,
+    })
+  );
+  const wcDoorHitboxMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    })
+  );
+
+  // Structural shell preserving exact tall weathered white L2 wall while hollowing out all 4 ground-floor WC stalls
+  // 1) Upper L2 solid facade above WC ceiling (y: 2.78 .. 7.54)
+  addBox(restroomGroup, 7.0, 4.76, 9.7, 23.7, 5.16, 34.35, weatheredWhiteMat, true, true);
+  // 2) Solid East back core behind stalls (x: 22.88 .. 27.2, y: 0.16 .. 2.78)
+  addBox(restroomGroup, 4.32, 2.62, 9.7, 25.04, 1.47, 34.35, weatheredWhiteMat, true, true);
+  // 3) Solid North end block (z: 29.5 .. 30.22) & South end block (z: 36.18 .. 39.2)
+  addBox(restroomGroup, 2.68, 2.62, 0.72, 21.54, 1.47, 29.86, weatheredWhiteMat, true, true);
+  addBox(restroomGroup, 0.08, 0.56, 0.74, 20.16, 0.44, 29.86, unikomBlueMat);
+  addBox(restroomGroup, 2.68, 2.62, 3.02, 21.54, 1.47, 37.69, weatheredWhiteMat, true, true);
+  addBox(restroomGroup, 0.08, 0.56, 3.04, 20.16, 0.44, 37.69, unikomBlueMat);
+
+  // 4) Front West wall lintel header above doorways (y: 2.46 .. 2.78) & 5 solid vertical piers between doors
+  addBox(restroomGroup, 0.16, 0.32, 5.98, 20.2, 2.62, 33.2, weatheredWhiteMat, true, true);
+  const frontPierSpans: readonly [number, number][] = [
+    [30.22, 30.4],
+    [31.3, 31.7],
+    [32.6, 33.8],
+    [34.7, 35.1],
+    [36.0, 36.18],
+  ];
+  for (const [zMin, zMax] of frontPierSpans) {
+    const len = zMax - zMin;
+    const zMid = (zMin + zMax) * 0.5;
+    addBox(restroomGroup, 0.16, 2.3, len, 20.2, 1.31, zMid, weatheredWhiteMat, true, true);
+    addBox(restroomGroup, 0.06, 0.56, len + 0.01, 20.11, 0.44, zMid, unikomBlueMat);
+  }
+
+  // 5) Interior stall ceramic floor, ceiling slab & 3 partition walls (z = 31.50, 33.20, 34.90)
+  addBox(restroomGroup, 2.74, 0.03, 6.02, 21.54, 0.175, 33.2, wcFloorMat, false, true);
+  addBox(restroomGroup, 2.76, 0.08, 6.02, 21.55, 2.76, 33.2, wcUpperWallMat, false, false);
+  for (const divZ of [31.5, 33.2, 34.9]) {
+    addBox(restroomGroup, 2.68, 2.6, 0.08, 21.54, 1.46, divZ, wcUpperWallMat, false, true);
+    addBox(restroomGroup, 2.66, 1.44, 0.095, 21.54, 0.9, divZ, wcWallTileMat, false, true);
+  }
+  // Glossy ceramic dado on interior East back wall & North/South inner walls
+  addBox(restroomGroup, 0.04, 1.44, 5.96, 22.86, 0.9, 33.2, wcWallTileMat, false, true);
+  addBox(restroomGroup, 2.66, 1.44, 0.04, 21.54, 0.9, 30.24, wcWallTileMat, false, true);
+  addBox(restroomGroup, 2.66, 1.44, 0.04, 21.54, 0.9, 36.16, wcWallTileMat, false, true);
+
+  // Subtle shared interior fill light illuminating all 4 WC stalls cleanly when opened
+  const wcInteriorLight = new THREE.PointLight(0xfff6e5, 1.35, 7.5, 1.8);
+  wcInteriorLight.position.set(21.6, 2.45, 33.2);
+  restroomGroup.add(wcInteriorLight);
+
   // Thin translucent mint-blue corrugated roof canopy overhanging the 4 restroom doors (Photo 5!)
   const wcCanopy = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(1.35, 0.06, 8.8)),
@@ -1855,22 +2012,159 @@ export function buildLabCourtyard(
   wcCanopy.position.set(19.55, 2.98, 33.8);
   wcCanopy.rotation.z = 0.12;
   restroomGroup.add(wcCanopy);
-  // 4 tall dark charcoal/brown restroom doors with tiny blue/yellow WC icon plaques (Photo 5!)
-  const wcDoorZs = [30.85, 32.15, 34.25, 35.55];
-  wcDoorZs.forEach((dz, idx) => {
-    addBox(restroomGroup, 0.08, 2.38, 0.98, 20.17, 1.35, dz, darkAluMat);
-    addBox(restroomGroup, 0.04, 2.26, 0.86, 20.125, 1.34, dz, restroomDoorMat);
+
+  // 6) Build all 4 hinged WC doors + realistic toilet / bak mandi interiors!
+  for (const stall of COURTYARD_WC_STALLS) {
+    const dz = stall.doorZ;
+    const stallCenterZ = (stall.minZ + stall.maxZ) * 0.5;
+    const doorW = stall.doorHalfWidth * 2 - 0.03; // 0.87m leaf inside 0.90m frame
+    const doorH = 2.26;
+
+    // Dark aluminum door jamb frame (North jamb, South jamb, top lintel)
+    addBox(restroomGroup, 0.18, 2.32, 0.035, 20.19, 1.32, dz - stall.doorHalfWidth + 0.015, darkAluMat);
+    addBox(restroomGroup, 0.18, 2.32, 0.035, 20.19, 1.32, dz + stall.doorHalfWidth - 0.015, darkAluMat);
+    addBox(restroomGroup, 0.18, 0.04, stall.doorHalfWidth * 2, 20.19, 2.46, dz, darkAluMat);
+
+    // Hinged door pivot at North jamb (rotates +Y inward East into the WC stall!)
+    const doorPivot = new THREE.Group();
+    doorPivot.name = `CourtyardWcDoorPivot-${stall.index}`;
+    doorPivot.position.set(stall.doorX, 0.185, dz - doorW * 0.5);
+
+    // Main dark charcoal door leaf
+    addBox(doorPivot, 0.045, doorH, doorW, 0, doorH * 0.5, doorW * 0.5, restroomDoorMat, true, true);
+    // Lower bathroom ventilation louver slats
+    for (let lv = 0; lv < 4; lv += 1) {
+      addBox(doorPivot, 0.056, 0.022, 0.44, 0, 0.28 + lv * 0.06, doorW * 0.5, darkAluMat);
+    }
+    // Chrome lever handle + interior deadbolt latch on BOTH outside & inside faces
+    const handleZ = doorW - 0.12;
+    addBox(doorPivot, 0.12, 0.032, 0.032, 0, 1.02, handleZ, wcChromeMat);
+    addBox(doorPivot, 0.022, 0.026, 0.12, -0.058, 1.02, handleZ - 0.045, wcChromeMat);
+    addBox(doorPivot, 0.022, 0.026, 0.12, 0.058, 1.02, handleZ - 0.045, wcChromeMat);
+    addBox(doorPivot, 0.026, 0.055, 0.04, 0.038, 1.14, handleZ, wcChromeMat);
+    // Exterior blue (WC Pria) / gold (WC Wanita) icon plaque
     addBox(
-      restroomGroup,
-      0.03,
-      0.15,
-      0.12,
-      20.095,
-      2.12,
-      dz,
-      idx < 2 ? unikomBlueMat : yellowPaintMat
+      doorPivot,
+      0.02,
+      0.16,
+      0.13,
+      -0.03,
+      1.92,
+      doorW * 0.5,
+      stall.gender === 'MALE' ? unikomBlueMat : yellowPaintMat
     );
-  });
+
+    // Clickable / E-interactable hitbox bound to the hinged door leaf (works open or closed!)
+    const doorPart = `COURTYARD_WC_DOOR_${stall.index}` as InteractablePart;
+    const doorHitbox = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.24, doorH, doorW)),
+      wcDoorHitboxMat
+    );
+    doorHitbox.name = `CourtyardWcDoorHitbox-${stall.index}`;
+    doorHitbox.position.set(0, doorH * 0.5, doorW * 0.5);
+    doorHitbox.userData.part = doorPart;
+    doorHitbox.userData.wcIndex = stall.index;
+    doorPivot.add(doorHitbox);
+    interactables.push(doorHitbox);
+
+    restroomGroup.add(doorPivot);
+    wcDoorPivots.push(doorPivot);
+
+    // Interior fixtures for this stall
+    const stallGroup = new THREE.Group();
+    stallGroup.name = `CourtyardWcInterior-${stall.index}`;
+
+    // Warm recessed ceiling LED light + chrome floor drain + side clothes hook
+    addBox(stallGroup, 0.24, 0.03, 0.24, 21.55, 2.71, stallCenterZ, wcLampMat);
+    addBox(stallGroup, 0.14, 0.008, 0.14, 21.65, 0.194, stall.maxZ - 0.24, wcChromeMat);
+    addBox(stallGroup, 0.03, 0.08, 0.03, 21.3, 1.62, stall.maxZ - 0.03, wcChromeMat);
+
+    if (stall.toiletStyle === 'SIT') {
+      // Modern white ceramic sitting flush toilet (kloset duduk) + bidet jet shower + tissue roll
+      const tx = 22.35;
+      const tz = stallCenterZ;
+      // Ceramic cistern tank against East back wall
+      addBox(stallGroup, 0.22, 0.44, 0.42, tx + 0.34, 0.74, tz, wcCeramicMat, false, true);
+      addBox(stallGroup, 0.05, 0.025, 0.08, tx + 0.34, 0.97, tz, wcChromeMat);
+      // Pedestal base & oval toilet bowl
+      const ped = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.14, 0.18, 0.38, 14)),
+        wcCeramicMat
+      );
+      ped.position.set(tx, 0.37, tz);
+      const bowl = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.21, 0.15, 0.2, 16)),
+        wcCeramicMat
+      );
+      bowl.scale.set(1.22, 1, 0.92);
+      bowl.position.set(tx - 0.04, 0.49, tz);
+      const seatRing = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.18, 0.032, 8, 18)),
+        wcCeramicMat
+      );
+      seatRing.rotation.x = Math.PI / 2;
+      seatRing.scale.set(1.18, 0.88, 1);
+      seatRing.position.set(tx - 0.04, 0.6, tz);
+      const bowlWater = new THREE.Mesh(
+        trackGeo(new THREE.CircleGeometry(0.14, 14)),
+        wcWaterMat
+      );
+      bowlWater.rotation.x = -Math.PI / 2;
+      bowlWater.position.set(tx - 0.04, 0.45, tz);
+      stallGroup.add(ped, bowl, seatRing, bowlWater);
+      // Side bidet jet-shower holder + toilet paper roll on side wall
+      addBox(stallGroup, 0.06, 0.14, 0.05, 22.45, 0.64, stall.maxZ - 0.06, wcChromeMat);
+      const tpRoll = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.055, 0.055, 0.11, 12)),
+        wcCeramicMat
+      );
+      tpRoll.rotation.x = Math.PI / 2;
+      tpRoll.position.set(22.02, 0.72, stall.maxZ - 0.1);
+      stallGroup.add(tpRoll);
+    } else {
+      // Authentic Indonesian squat toilet (kloset jongkok) + tiled bak mandi + gayung + wall faucet!
+      const sqX = 22.12;
+      const sqZ = stallCenterZ + 0.22;
+      // Raised ceramic squat platform + recessed basin + ribbed foot pads
+      addBox(stallGroup, 0.76, 0.11, 0.62, sqX, 0.235, sqZ, wcWallTileMat, false, true);
+      addBox(stallGroup, 0.56, 0.03, 0.44, sqX, 0.295, sqZ, wcCeramicMat, false, true);
+      addBox(stallGroup, 0.34, 0.015, 0.16, sqX + 0.04, 0.305, sqZ, darkAluMat);
+      addBox(stallGroup, 0.32, 0.02, 0.1, sqX, 0.315, sqZ - 0.15, wcCeramicMat);
+      addBox(stallGroup, 0.32, 0.02, 0.1, sqX, 0.315, sqZ + 0.15, wcCeramicMat);
+
+      // Tiled bak mandi water tub in corner (x: 22.15..22.84, z: stall.minZ+0.06 .. stallCenterZ-0.16)
+      const tubX = 22.48;
+      const tubZ = stall.minZ + 0.36;
+      addBox(stallGroup, 0.68, 0.58, 0.58, tubX, 0.47, tubZ, wcTubTileMat, false, true);
+      // Shimmering water surface inside bak mandi
+      const tubWater = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(0.54, 0.44)),
+        wcWaterMat
+      );
+      tubWater.rotation.x = -Math.PI / 2;
+      tubWater.position.set(tubX, 0.765, tubZ);
+      stallGroup.add(tubWater);
+      // Floating plastic gayung water scoop on tub water
+      const gayungMat = stall.index === 1 ? wcGayungBlueMat : wcGayungRedMat;
+      const gayungCup = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.085, 0.072, 0.11, 14)),
+        gayungMat
+      );
+      gayungCup.position.set(tubX - 0.04, 0.79, tubZ + 0.02);
+      const gayungHandle = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.14, 0.022, 0.028)),
+        gayungMat
+      );
+      gayungHandle.position.set(tubX - 0.15, 0.83, tubZ + 0.02);
+      gayungHandle.rotation.z = 0.2;
+      stallGroup.add(gayungCup, gayungHandle);
+      // Chrome wall faucet (keran air) mounted above bak mandi
+      addBox(stallGroup, 0.16, 0.032, 0.032, 22.76, 1.02, tubZ, wcChromeMat);
+      addBox(stallGroup, 0.032, 0.05, 0.032, 22.69, 0.99, tubZ, wcChromeMat);
+    }
+
+    restroomGroup.add(stallGroup);
+  }
   unikomBldgGroup.add(restroomGroup);
 
   // Yellow concrete-base divider posts + dark rope along East scooter row (split cleanly around breezeway!)
@@ -2596,10 +2890,11 @@ export function buildLabCourtyard(
   }
 
   // =========================================================================
-  // 12. REALISTIC MOTORCYCLE FLEET (~24 SCULPTED BIKES MATCHING PHOTOS 1-3)
+  // 12. REALISTIC MOTORCYCLE FLEET (OPEN-SOURCE CC-BY GLBS + FALLBACKS)
   // =========================================================================
   const bikesGroup = new THREE.Group();
   bikesGroup.name = 'CourtyardMotorcycles';
+  const motorcycleManager = createOpenSourceMotorcycleManager();
 
   const plateCodes = [
     'D 5077 UDN',
@@ -2918,6 +3213,21 @@ export function buildLabCourtyard(
         lean.add(hg);
       }
     }
+
+    const glbVariant: OpenSourceBikeVariant =
+      spec.archetype === 'CLASSIC_SPORT'
+        ? spec.bodyHex === 0xdc2626
+          ? 'SPORT'
+          : 'STREET'
+        : spec.archetype;
+    motorcycleManager.registerSlot({
+      bikeRoot,
+      fallbackGroup: lean,
+      variant: glbVariant,
+      bodyHex: spec.bodyHex,
+      leanZ: 0.085,
+      castShadow: true,
+    });
 
     if (spec.optional) {
       lowQualityOptionalGroup.add(bikeRoot);
@@ -3351,6 +3661,9 @@ export function buildLabCourtyard(
   ];
 
   bikeSpecs.forEach((spec, idx) => addCourtyardBike(spec, idx));
+  if (loadExternalModels) {
+    motorcycleManager.startLoading();
+  }
   group.add(bikesGroup);
 
   scene.add(group);
@@ -3362,7 +3675,8 @@ export function buildLabCourtyard(
     dtSec: number,
     nowMs: number,
     outdoorBlend: number,
-    glassDoorOpen: boolean
+    glassDoorOpen: boolean,
+    courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false]
   ) => {
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
     const timeSec = nowMs * 0.001;
@@ -3376,6 +3690,14 @@ export function buildLabCourtyard(
       : 0.05 + 1.38 * blend;
     courtyardSkyBounce.intensity = 0.02 + 0.22 * blend;
     betuahPortal.update(timeSec, 1.0);
+
+    // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
+    const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));
+    for (let i = 0; i < wcDoorPivots.length; i += 1) {
+      const targetAngle = courtyardWcDoorsOpen[i] ? Math.PI * 0.52 : 0;
+      wcDoorAngles[i] = THREE.MathUtils.lerp(wcDoorAngles[i], targetAngle, doorLerp);
+      wcDoorPivots[i].rotation.y = wcDoorAngles[i];
+    }
   };
 
   const applyQuality = (quality: GraphicsQuality) => {
@@ -3412,6 +3734,7 @@ export function buildLabCourtyard(
     driftingLeaves.dispose();
     betuahPortal.dispose();
     vehicleResources.dispose();
+    motorcycleManager.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

@@ -11,11 +11,92 @@ export const PLAYER_RADIUS = 0.3;
 // Lower courtyard (Lab, Pos Satpam, tree-ring benches, mossy pad) at y = 0,
 // connected by a sloped Tanjakan ramp up to the Upper Hex Plaza + UNIKOM 2-story blue buildings at y = 1.18m.
 export const COURTYARD_UPPER_Y = 1.18;
+export const COURTYARD_RESTROOM_TERRACE_Y = COURTYARD_UPPER_Y + 0.16;
 export const COURTYARD_EAST_RAMP_MIN_X = 8.8;
 export const COURTYARD_EAST_RAMP_MAX_X = 13.2;
 export const COURTYARD_SOUTH_RAMP_MIN_Z = 23.4;
 export const COURTYARD_SOUTH_RAMP_MAX_Z = 26.6;
 export const COURTYARD_SATPAM_LANE_MAX_X = -9.6;
+
+export interface CourtyardWcStallSpec {
+  index: 0 | 1 | 2 | 3;
+  label: string;
+  gender: 'MALE' | 'FEMALE';
+  toiletStyle: 'SIT' | 'SQUAT';
+  doorX: number;
+  doorZ: number;
+  doorHalfWidth: number;
+  minZ: number;
+  maxZ: number;
+  interiorMinX: number;
+  interiorMaxX: number;
+}
+
+export const COURTYARD_WC_STALLS: readonly CourtyardWcStallSpec[] = [
+  {
+    index: 0,
+    label: 'WC Pria 1',
+    gender: 'MALE',
+    toiletStyle: 'SIT',
+    doorX: 20.18,
+    doorZ: 30.85,
+    doorHalfWidth: 0.45,
+    minZ: 30.22,
+    maxZ: 31.46,
+    interiorMinX: 20.22,
+    interiorMaxX: 22.85,
+  },
+  {
+    index: 1,
+    label: 'WC Pria 2',
+    gender: 'MALE',
+    toiletStyle: 'SQUAT',
+    doorX: 20.18,
+    doorZ: 32.15,
+    doorHalfWidth: 0.45,
+    minZ: 31.54,
+    maxZ: 33.16,
+    interiorMinX: 20.22,
+    interiorMaxX: 22.85,
+  },
+  {
+    index: 2,
+    label: 'WC Wanita 1',
+    gender: 'FEMALE',
+    toiletStyle: 'SIT',
+    doorX: 20.18,
+    doorZ: 34.25,
+    doorHalfWidth: 0.45,
+    minZ: 33.24,
+    maxZ: 34.86,
+    interiorMinX: 20.22,
+    interiorMaxX: 22.85,
+  },
+  {
+    index: 3,
+    label: 'WC Wanita 2',
+    gender: 'FEMALE',
+    toiletStyle: 'SQUAT',
+    doorX: 20.18,
+    doorZ: 35.55,
+    doorHalfWidth: 0.45,
+    minZ: 34.94,
+    maxZ: 36.18,
+    interiorMinX: 20.22,
+    interiorMaxX: 22.85,
+  },
+];
+
+/**
+ * Returns true strictly when the player is physically inside the UNIKOM Lab classroom walls.
+ */
+export function isInsideLabRoom(x: number, z: number): boolean {
+  return (
+    Math.abs(x) <= ROOM_WIDTH / 2 + 0.05 &&
+    z >= -ROOM_DEPTH / 2 - 0.05 &&
+    z <= ROOM_DEPTH / 2 + 0.05
+  );
+}
 
 /**
  * Returns the continuous ground elevation Y at any world (x, z) coordinate inside the Lab or UNIKOM courtyard.
@@ -46,6 +127,10 @@ export function getCourtyardGroundY(x: number, z: number): number {
         (COURTYARD_SOUTH_RAMP_MAX_Z - COURTYARD_SOUTH_RAMP_MIN_Z)
     )
   );
+  // Concrete raised terrace in front of & inside the UNIKOM Restroom Wing (+0.16m step)
+  if (x >= 17.2 && z >= 26.0) {
+    return COURTYARD_RESTROOM_TERRACE_Y;
+  }
   return COURTYARD_UPPER_Y * Math.max(tx, tz);
 }
 
@@ -227,12 +312,40 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // South-wall scooter rows flanking the teal-blue city car
   { id: 'south-scooters-west', minX: -4.8, maxX: 1.5, minZ: 37.0, maxZ: 39.2 },
   { id: 'south-scooters-east', minX: 6.2, maxX: 14.8, minZ: 37.0, maxZ: 39.2 },
-  // Outer expanded perimeter walls (maxX = 15.2 guarantees zero overlap with Betuah minX = 16.0)
+  // Outer expanded perimeter walls + walkable Restroom Wing front corridor & 4 WC stalls
   { id: 'courtyard-bound-west-north', minX: -17.5, maxX: -16.5, minZ: 11.0, maxZ: 17.6 },
   { id: 'courtyard-bound-west-carlot', minX: -25.5, maxX: -24.5, minZ: 23.5, maxZ: 40.2 },
-  { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 16.5, minZ: 38.8, maxZ: 40.5 },
-  { id: 'courtyard-bound-east-parking', minX: 15.2, maxX: 21.0, minZ: 13.6, maxZ: 39.5 },
+  { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4, minZ: 38.8, maxZ: 40.5 },
+  // North scooter row & rope divider (z: 13.6..26.0) — leaves breezeway z: 26.0..28.4 open to walk to WC!
+  { id: 'courtyard-bound-east-parking', minX: 15.2, maxX: 21.0, minZ: 13.6, maxZ: 26.0 },
+  // Breezeway east building stop & Restroom Wing north end wall
+  { id: 'courtyard-breezeway-east-stop', minX: 20.1, maxX: 27.4, minZ: 26.0, maxZ: 30.22 },
+  // Restroom front parked scooter row (x: 15.2..17.45, z: 28.4..36.2) — leaves 2.6m walkway x: 17.5..20.1 clear!
+  { id: 'courtyard-restroom-front-scooters', minX: 15.2, maxX: 17.45, minZ: 28.4, maxZ: 36.2 },
+  // Restroom Wing back & south structural walls
+  { id: 'courtyard-wc-east-back', minX: 22.85, maxX: 27.4, minZ: 29.5, maxZ: 39.5 },
+  { id: 'courtyard-wc-south-end', minX: 20.1, maxX: 27.4, minZ: 36.18, maxZ: 39.5 },
+  // Front wall piers between the 4 WC doorways (x: 20.10..20.28)
+  { id: 'courtyard-wc-pier-0', minX: 20.1, maxX: 20.28, minZ: 30.2, maxZ: 30.4 },
+  { id: 'courtyard-wc-pier-1', minX: 20.1, maxX: 20.28, minZ: 31.3, maxZ: 31.7 },
+  { id: 'courtyard-wc-pier-2', minX: 20.1, maxX: 20.28, minZ: 32.6, maxZ: 33.8 },
+  { id: 'courtyard-wc-pier-3', minX: 20.1, maxX: 20.28, minZ: 34.7, maxZ: 35.1 },
+  { id: 'courtyard-wc-pier-4', minX: 20.1, maxX: 20.28, minZ: 36.0, maxZ: 36.25 },
+  // Interior partition walls separating the 4 WC stalls
+  { id: 'courtyard-wc-div-01', minX: 20.1, maxX: 22.9, minZ: 31.46, maxZ: 31.54 },
+  { id: 'courtyard-wc-div-12', minX: 20.1, maxX: 22.9, minZ: 33.16, maxZ: 33.24 },
+  { id: 'courtyard-wc-div-23', minX: 20.1, maxX: 22.9, minZ: 34.86, maxZ: 34.94 },
 ];
+
+export const COURTYARD_WC_DOOR_COLLIDERS: readonly AabbCollider2D[] = COURTYARD_WC_STALLS.map(
+  (stall) => ({
+    id: `courtyard-wc-door-${stall.index}`,
+    minX: stall.doorX - 0.08,
+    maxX: stall.doorX + 0.08,
+    minZ: stall.doorZ - stall.doorHalfWidth,
+    maxZ: stall.doorZ + stall.doorHalfWidth,
+  })
+);
 
 export const LAB_COLLIDERS: readonly AabbCollider2D[] = [
   // Room interior perimeter walls (10.4m x 14.8m classroom)
@@ -304,10 +417,18 @@ export function resolvePlayerMovement(
   targetZ: number,
   radius: number = PLAYER_RADIUS,
   colliders: readonly AabbCollider2D[] = LAB_COLLIDERS,
-  glassDoorOpen = false
+  glassDoorOpen = false,
+  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false]
 ): { x: number; z: number } {
-  const activeColliders =
+  const baseColliders =
     glassDoorOpen && colliders === LAB_COLLIDERS ? LAB_COLLIDERS_DOOR_OPEN : colliders;
+  const activeColliders =
+    colliders === LAB_COLLIDERS
+      ? [
+          ...baseColliders,
+          ...COURTYARD_WC_DOOR_COLLIDERS.filter((_, idx) => !courtyardWcDoorsOpen[idx]),
+        ]
+      : baseColliders;
   let nextX = currentX;
   let nextZ = currentZ;
 

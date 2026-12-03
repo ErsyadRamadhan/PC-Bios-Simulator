@@ -22,6 +22,7 @@ export function broadcastCurrentRoomEnvironment(): void {
     cabinetDoorOpen: s.cabinetDoorOpen,
     cabinetItemsTaken: { ...s.cabinetItemsTaken },
     betuahWcDoorOpen: s.betuahWcDoorOpen,
+    courtyardWcDoorsOpen: [...s.courtyardWcDoorsOpen] as [boolean, boolean, boolean, boolean],
     betuahClubDoorLocked: s.betuahClubDoorLocked,
     betuahClubDoorOpen: s.betuahClubDoorOpen,
     betuahClubTrackId: s.betuahClubTrackId,

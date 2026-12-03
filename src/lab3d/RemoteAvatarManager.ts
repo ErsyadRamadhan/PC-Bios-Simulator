@@ -55,25 +55,30 @@ interface PreparedAvatarTemplate {
 
 interface FallbackRig {
   group: THREE.Group;
-  leftArm: THREE.Mesh;
-  rightArm: THREE.Mesh;
-  leftLeg: THREE.Mesh;
-  rightLeg: THREE.Mesh;
+  leftArm: THREE.Object3D;
+  rightArm: THREE.Object3D;
+  leftLeg: THREE.Object3D;
+  rightLeg: THREE.Object3D;
   torsoMat: THREE.MeshStandardMaterial;
 }
 
 interface RiggedEmoteBones {
+  hips: THREE.Object3D | null;
   spine: THREE.Object3D | null;
   spine1: THREE.Object3D | null;
   head: THREE.Object3D | null;
   leftArm: THREE.Object3D | null;
   leftForeArm: THREE.Object3D | null;
+  leftHand: THREE.Object3D | null;
   rightArm: THREE.Object3D | null;
   rightForeArm: THREE.Object3D | null;
+  rightHand: THREE.Object3D | null;
   leftUpLeg: THREE.Object3D | null;
   leftLeg: THREE.Object3D | null;
+  leftFoot: THREE.Object3D | null;
   rightUpLeg: THREE.Object3D | null;
   rightLeg: THREE.Object3D | null;
+  rightFoot: THREE.Object3D | null;
 }
 
 interface RiggedAvatarInstance {
@@ -82,6 +87,7 @@ interface RiggedAvatarInstance {
   mixer: THREE.AnimationMixer;
   actions: Record<AnimationState, THREE.AnimationAction>;
   activeState: AnimationState;
+  restHipsY: number;
   bones: RiggedEmoteBones;
 }
 
@@ -538,6 +544,57 @@ export function createSeatedTypingClip(
   return new THREE.AnimationClip('seated_typing', 2.0, tracks);
 }
 
+// Zero-allocation scratch objects for model-space bone aiming on RPM/Mixamo skeletons
+const _aimRootQuatInv = new THREE.Quaternion();
+const _aimParentWorldQ = new THREE.Quaternion();
+const _aimParentModelQ = new THREE.Quaternion();
+const _aimParentModelQInv = new THREE.Quaternion();
+const _aimDesiredModelQ = new THREE.Quaternion();
+const _aimBasisMat = new THREE.Matrix4();
+const _aimY = new THREE.Vector3();
+const _aimZHint = new THREE.Vector3();
+const _aimX = new THREE.Vector3();
+const _aimZ = new THREE.Vector3();
+
+/**
+ * Aims a ReadyPlayerMe / Mixamo limb bone so its local +Y axis (along the bone shaft)
+ * aligns with (dirX, dirY, dirZ) in model space (+X = avatar left, +Y = up, +Z = forward)
+ * while its local +Z axis (front of limb / palm / kneecap) faces toward (hintX, hintY, hintZ).
+ * Works identically on both male and female rigs regardless of shoulder/hip rest orientation.
+ */
+function aimBoneInModelSpace(
+  modelRoot: THREE.Object3D,
+  bone: THREE.Object3D | null,
+  dirX: number,
+  dirY: number,
+  dirZ: number,
+  hintX: number,
+  hintY: number,
+  hintZ: number
+): void {
+  if (!bone || !bone.parent) return;
+  modelRoot.updateMatrixWorld(true);
+  modelRoot.getWorldQuaternion(_aimRootQuatInv).invert();
+  bone.parent.getWorldQuaternion(_aimParentWorldQ);
+  _aimParentModelQ.copy(_aimRootQuatInv).multiply(_aimParentWorldQ);
+
+  _aimY.set(dirX, dirY, dirZ).normalize();
+  _aimZHint.set(hintX, hintY, hintZ).normalize();
+  _aimX.crossVectors(_aimY, _aimZHint);
+  if (_aimX.lengthSq() < 1e-6) {
+    _aimX.set(1, 0, 0);
+  } else {
+    _aimX.normalize();
+  }
+  _aimZ.crossVectors(_aimX, _aimY).normalize();
+
+  _aimBasisMat.makeBasis(_aimX, _aimY, _aimZ);
+  _aimDesiredModelQ.setFromRotationMatrix(_aimBasisMat);
+  _aimParentModelQInv.copy(_aimParentModelQ).invert();
+  bone.quaternion.copy(_aimParentModelQInv).multiply(_aimDesiredModelQ);
+  bone.updateMatrixWorld(true);
+}
+
 function disposeObjectResources(root: THREE.Object3D): void {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -679,14 +736,21 @@ export class RemoteAvatarManager {
       metalness: 0.08,
     });
 
-    const leftLeg = new THREE.Mesh(this.legGeo, this.pantsMat);
-    leftLeg.position.set(-0.085, 0.31, 0);
-    leftLeg.castShadow = true;
+    // Hip-pivoted legs (pivot at y = 0.62 so seated/dance bends swing cleanly from the hips)
+    const leftLeg = new THREE.Group();
+    leftLeg.position.set(-0.085, 0.62, 0);
+    const leftLegMesh = new THREE.Mesh(this.legGeo, this.pantsMat);
+    leftLegMesh.position.set(0, -0.31, 0);
+    leftLegMesh.castShadow = true;
+    leftLeg.add(leftLegMesh);
     group.add(leftLeg);
 
-    const rightLeg = new THREE.Mesh(this.legGeo, this.pantsMat);
-    rightLeg.position.set(0.085, 0.31, 0);
-    rightLeg.castShadow = true;
+    const rightLeg = new THREE.Group();
+    rightLeg.position.set(0.085, 0.62, 0);
+    const rightLegMesh = new THREE.Mesh(this.legGeo, this.pantsMat);
+    rightLegMesh.position.set(0, -0.31, 0);
+    rightLegMesh.castShadow = true;
+    rightLeg.add(rightLegMesh);
     group.add(rightLeg);
 
     const torso = new THREE.Mesh(this.torsoGeo, torsoMat);
@@ -694,14 +758,21 @@ export class RemoteAvatarManager {
     torso.castShadow = true;
     group.add(torso);
 
-    const leftArm = new THREE.Mesh(this.armGeo, torsoMat);
-    leftArm.position.set(-0.22, 0.92, 0);
-    leftArm.castShadow = true;
+    // Shoulder-pivoted arms (pivot at y = 1.10 so raise-hand/wave swing cleanly from the shoulders)
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-0.22, 1.1, 0);
+    const leftArmMesh = new THREE.Mesh(this.armGeo, torsoMat);
+    leftArmMesh.position.set(0, -0.18, 0);
+    leftArmMesh.castShadow = true;
+    leftArm.add(leftArmMesh);
     group.add(leftArm);
 
-    const rightArm = new THREE.Mesh(this.armGeo, torsoMat);
-    rightArm.position.set(0.22, 0.92, 0);
-    rightArm.castShadow = true;
+    const rightArm = new THREE.Group();
+    rightArm.position.set(0.22, 1.1, 0);
+    const rightArmMesh = new THREE.Mesh(this.armGeo, torsoMat);
+    rightArmMesh.position.set(0, -0.18, 0);
+    rightArmMesh.castShadow = true;
+    rightArm.add(rightArmMesh);
     group.add(rightArm);
 
     const head = new THREE.Mesh(this.headGeo, this.skinMat);
@@ -752,17 +823,22 @@ export class RemoteAvatarManager {
     mixer.update(0);
 
     const bones: RiggedEmoteBones = {
+      hips: model.getObjectByName('Hips') ?? null,
       spine: model.getObjectByName('Spine') ?? null,
       spine1: model.getObjectByName('Spine1') ?? null,
       head: model.getObjectByName('Head') ?? null,
       leftArm: model.getObjectByName('LeftArm') ?? null,
       leftForeArm: model.getObjectByName('LeftForeArm') ?? null,
+      leftHand: model.getObjectByName('LeftHand') ?? null,
       rightArm: model.getObjectByName('RightArm') ?? null,
       rightForeArm: model.getObjectByName('RightForeArm') ?? null,
+      rightHand: model.getObjectByName('RightHand') ?? null,
       leftUpLeg: model.getObjectByName('LeftUpLeg') ?? null,
       leftLeg: model.getObjectByName('LeftLeg') ?? null,
+      leftFoot: model.getObjectByName('LeftFoot') ?? null,
       rightUpLeg: model.getObjectByName('RightUpLeg') ?? null,
       rightLeg: model.getObjectByName('RightLeg') ?? null,
+      rightFoot: model.getObjectByName('RightFoot') ?? null,
     };
 
     entry.rigged = {
@@ -771,6 +847,7 @@ export class RemoteAvatarManager {
       mixer,
       actions,
       activeState: initialState,
+      restHipsY: template.restHipsY,
       bones,
     };
     entry.labelSprite.position.y = initialState === 'seated' ? 1.54 : 1.98;
@@ -796,7 +873,7 @@ export class RemoteAvatarManager {
     root.add(floorRing);
 
     const labelCanvas = document.createElement('canvas');
-    labelCanvas.width = 320;
+    labelCanvas.width = 400;
     labelCanvas.height = 68;
     const labelTexture = new THREE.CanvasTexture(labelCanvas);
     labelTexture.colorSpace = THREE.SRGBColorSpace;
@@ -807,7 +884,7 @@ export class RemoteAvatarManager {
       depthWrite: false,
     });
     const labelSprite = new THREE.Sprite(labelMat);
-    labelSprite.scale.set(1.05, 0.22, 1);
+    labelSprite.scale.set(1.24, 0.22, 1);
     labelSprite.position.set(0, 1.76, 0);
     root.add(labelSprite);
 
@@ -894,11 +971,17 @@ export class RemoteAvatarManager {
         : seatedPcId
           ? ` [${seatedPcId}]`
           : '';
-    const text = `${username}${badge}`.slice(0, 24);
-    ctx.font = 'bold 22px "IBM Plex Mono", "Consolas", monospace';
+    const text = `${username}${badge}`.slice(0, 32);
+    const maxTextW = w - 54;
+    let fontSize = 22;
+    ctx.font = `bold ${fontSize}px "IBM Plex Mono", "Consolas", monospace`;
+    while (fontSize > 14 && ctx.measureText(text).width > maxTextW) {
+      fontSize -= 2;
+      ctx.font = `bold ${fontSize}px "IBM Plex Mono", "Consolas", monospace`;
+    }
     ctx.fillStyle = '#ffffff';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 38, h / 2 + 2);
+    ctx.fillText(text, 38, h / 2 + 2, maxTextW);
 
     entry.labelTexture.needsUpdate = true;
   }
@@ -1152,17 +1235,19 @@ export class RemoteAvatarManager {
         }
         const t = entry.emotePhase;
         const baseSeatY = isSeated && !entry.seatedPcId ? -0.11 : 0;
-        const chillOffsetY = !isSeated && emote === 'SIT_CHILL' ? -0.36 : 0;
-        const danceBounceY = emote === 'DANCE' ? Math.abs(Math.sin(t * 7.5)) * 0.085 : 0;
-        entry.bodyGroup.position.y = baseSeatY + chillOffsetY + danceBounceY;
+        const danceGroove = Math.sin(t * 7.2);
+        const danceHalf = Math.sin(t * 3.6);
+        const danceBounce = Math.abs(danceGroove);
+
+        entry.bodyGroup.position.y = baseSeatY;
         entry.bodyGroup.rotation.x = 0;
         entry.bodyGroup.rotation.z =
           emote === 'DANCE'
-            ? Math.sin(t * 3.75) * 0.07
-            : emote === 'SIT_CHILL'
-              ? Math.sin(t * 1.6) * 0.025
+            ? danceHalf * 0.045
+            : emote === 'WAVE'
+              ? Math.sin(t * 4.25) * 0.028
               : 0;
-        entry.bodyGroup.rotation.y = emote === 'DANCE' ? Math.sin(t * 3.75) * 0.14 : 0;
+        entry.bodyGroup.rotation.y = emote === 'DANCE' ? danceHalf * 0.14 : 0;
 
         entry.labelSprite.position.y =
           isSeated
@@ -1170,8 +1255,8 @@ export class RemoteAvatarManager {
               ? 1.54
               : 1.44
             : emote === 'SIT_CHILL'
-              ? 1.62
-              : 1.98 + danceBounceY;
+              ? 1.18
+              : 1.98 + (emote === 'DANCE' ? danceBounce * 0.04 : 0);
         syncChatBubble();
 
         const horizDist = Math.hypot(
@@ -1190,70 +1275,210 @@ export class RemoteAvatarManager {
         }
         rigged.mixer.update(clampedDt);
 
-        // Apply crisp procedural bone pose overlay on top of the active clip for emotes
+        // Apply calibrated model-space bone poses on top of the active clip for emotes
+        // Model space: +X = avatar left, +Y = up, +Z = forward (works identically on male & female RPM rigs)
         if (emote) {
-          const { bones } = rigged;
+          const { bones, model } = rigged;
           if (emote === 'RAISE_HAND') {
-            if (bones.rightArm) {
-              bones.rightArm.rotation.set(-2.35, 0.12, -0.22 + Math.sin(t * 4.5) * 0.06);
-            }
-            if (bones.rightForeArm) {
-              bones.rightForeArm.rotation.set(-0.18, 0, -0.15);
-            }
+            const sway = Math.sin(t * 3.6) * 0.045;
             if (bones.head) {
-              bones.head.rotation.y = Math.sin(t * 2.2) * 0.14;
+              bones.head.rotation.x = -0.05;
+              bones.head.rotation.y = Math.sin(t * 2.0) * 0.12;
             }
+            aimBoneInModelSpace(model, bones.rightArm, -0.18 + sway * 0.4, 0.94, 0.28, 0, 0, 1);
+            aimBoneInModelSpace(model, bones.rightForeArm, -0.06 + sway, 0.97, 0.22, 0, 0, 1);
+            aimBoneInModelSpace(model, bones.rightHand, -0.04 + sway * 1.2, 0.98, 0.18, 0, 0, 1);
           } else if (emote === 'WAVE') {
-            if (bones.rightArm) {
-              bones.rightArm.rotation.set(-0.75, 0.2, -1.22);
-            }
-            if (bones.rightForeArm) {
-              bones.rightForeArm.rotation.set(-0.35, 0, -1.1 + Math.sin(t * 9.5) * 0.55);
-            }
-            if (bones.head) {
-              bones.head.rotation.z = Math.sin(t * 4.75) * 0.12;
-            }
-          } else if (emote === 'DANCE') {
-            const groove = Math.sin(t * 7.5);
-            const halfGroove = Math.sin(t * 3.75);
+            const waveSwing = Math.sin(t * 8.5);
             if (bones.spine) {
-              bones.spine.rotation.y = halfGroove * 0.24;
-              bones.spine.rotation.z = halfGroove * 0.08;
+              bones.spine.rotation.z = 0.04 + Math.sin(t * 4.25) * 0.03;
             }
             if (bones.head) {
-              bones.head.rotation.x = Math.abs(groove) * 0.14;
-              bones.head.rotation.y = -halfGroove * 0.18;
+              bones.head.rotation.z = -0.07 + Math.sin(t * 4.25) * 0.06;
+              bones.head.rotation.y = 0.06;
             }
-            if (bones.leftArm) {
-              bones.leftArm.rotation.set(-1.05 + groove * 0.42, 0.2, 0.65);
+            aimBoneInModelSpace(model, bones.rightArm, -0.78, 0.48, 0.38, 0, 0, 1);
+            aimBoneInModelSpace(
+              model,
+              bones.rightForeArm,
+              -0.28 + waveSwing * 0.42,
+              0.88,
+              0.3,
+              0,
+              0,
+              1
+            );
+            aimBoneInModelSpace(
+              model,
+              bones.rightHand,
+              -0.24 + waveSwing * 0.56,
+              0.86,
+              0.26,
+              0,
+              0,
+              1
+            );
+          } else if (emote === 'DANCE') {
+            if (!isSeated && bones.hips) {
+              // Subtle rhythmic knee-bend bounce keeping feet planted near floor
+              const kneeDip = (1 - danceBounce) * 0.075;
+              bones.hips.position.y = rigged.restHipsY - kneeDip;
+              bones.hips.rotation.y = danceHalf * 0.18;
+              // Gently flex knees in sync with hip dip
+              aimBoneInModelSpace(
+                model,
+                bones.leftUpLeg,
+                0.1 + danceHalf * 0.05,
+                -0.96,
+                0.22 * (1 - danceBounce) + 0.04,
+                0,
+                0.2,
+                1
+              );
+              aimBoneInModelSpace(
+                model,
+                bones.leftLeg,
+                0.04,
+                -0.98,
+                -0.24 * (1 - danceBounce),
+                0,
+                0.1,
+                1
+              );
+              aimBoneInModelSpace(
+                model,
+                bones.rightUpLeg,
+                -0.1 + danceHalf * 0.05,
+                -0.96,
+                0.22 * (1 - danceBounce) + 0.04,
+                0,
+                0.2,
+                1
+              );
+              aimBoneInModelSpace(
+                model,
+                bones.rightLeg,
+                -0.04,
+                -0.98,
+                -0.24 * (1 - danceBounce),
+                0,
+                0.1,
+                1
+              );
             }
-            if (bones.leftForeArm) {
-              bones.leftForeArm.rotation.set(-0.9, 0, 0.85);
+            if (bones.spine) {
+              bones.spine.rotation.y = danceHalf * 0.22;
+              bones.spine.rotation.z = danceHalf * 0.08;
             }
-            if (bones.rightArm) {
-              bones.rightArm.rotation.set(-1.05 - groove * 0.42, -0.2, -0.65);
+            if (bones.spine1) {
+              bones.spine1.rotation.x = 0.06 + (1 - danceBounce) * 0.06;
             }
-            if (bones.rightForeArm) {
-              bones.rightForeArm.rotation.set(-0.9, 0, -0.85);
+            if (bones.head) {
+              bones.head.rotation.x = 0.09 * danceBounce;
+              bones.head.rotation.y = -danceHalf * 0.15;
             }
+            // Rhythmic alternating arms bent cleanly in front of chest
+            aimBoneInModelSpace(
+              model,
+              bones.leftArm,
+              0.58,
+              -0.58 + danceGroove * 0.22,
+              0.54,
+              -0.5,
+              0.5,
+              0.7
+            );
+            aimBoneInModelSpace(
+              model,
+              bones.leftForeArm,
+              -0.22 + danceHalf * 0.22,
+              0.52 + danceGroove * 0.44,
+              0.72,
+              -0.6,
+              0.4,
+              0.6
+            );
+            aimBoneInModelSpace(
+              model,
+              bones.leftHand,
+              -0.18 + danceHalf * 0.28,
+              0.6 + danceGroove * 0.48,
+              0.66,
+              -0.6,
+              0.5,
+              0.5
+            );
+            aimBoneInModelSpace(
+              model,
+              bones.rightArm,
+              -0.58,
+              -0.58 - danceGroove * 0.22,
+              0.54,
+              0.5,
+              0.5,
+              0.7
+            );
+            aimBoneInModelSpace(
+              model,
+              bones.rightForeArm,
+              0.22 + danceHalf * 0.22,
+              0.52 - danceGroove * 0.44,
+              0.72,
+              0.6,
+              0.4,
+              0.6
+            );
+            aimBoneInModelSpace(
+              model,
+              bones.rightHand,
+              0.18 + danceHalf * 0.28,
+              0.6 - danceGroove * 0.48,
+              0.66,
+              0.6,
+              0.5,
+              0.5
+            );
           } else if (emote === 'SIT_CHILL') {
             if (!isSeated) {
-              if (bones.leftUpLeg) bones.leftUpLeg.rotation.set(-1.42, 0.12, 0.1);
-              if (bones.rightUpLeg) bones.rightUpLeg.rotation.set(-1.42, -0.12, -0.1);
-              if (bones.leftLeg) bones.leftLeg.rotation.set(1.38, 0, 0);
-              if (bones.rightLeg) bones.rightLeg.rotation.set(1.38, 0, 0);
-            }
-            if (bones.spine) {
-              bones.spine.rotation.x = -0.16;
-            }
-            if (bones.head) {
-              bones.head.rotation.y = Math.sin(t * 1.4) * 0.16;
-            }
-            if (bones.leftArm) {
-              bones.leftArm.rotation.set(0.35, -0.2, 0.35);
-            }
-            if (bones.rightArm) {
-              bones.rightArm.rotation.set(0.35, 0.2, -0.35);
+              // Grounded relaxed floor sit (lesehan) — upright relaxed torso looking forward, clean splayed legs
+              if (bones.hips) {
+                bones.hips.position.y = 0.2;
+                bones.hips.rotation.set(0, 0, 0);
+              }
+              if (bones.spine) {
+                bones.spine.rotation.set(-0.04, 0, Math.sin(t * 1.4) * 0.02);
+              }
+              if (bones.spine1) {
+                bones.spine1.rotation.set(-0.04, 0, 0);
+              }
+              if (bones.head) {
+                bones.head.rotation.x = -0.14;
+                bones.head.rotation.y = Math.sin(t * 1.1) * 0.16;
+              }
+              aimBoneInModelSpace(model, bones.leftUpLeg, 0.44, -0.1, 0.89, 0.18, 0.97, 0.12);
+              aimBoneInModelSpace(model, bones.leftLeg, -0.32, -0.34, 0.88, 0.12, 0.94, 0.32);
+              aimBoneInModelSpace(model, bones.leftFoot, -0.22, -0.16, 0.96, 0, 1, 0);
+              aimBoneInModelSpace(model, bones.rightUpLeg, -0.44, -0.1, 0.89, -0.18, 0.97, 0.12);
+              aimBoneInModelSpace(model, bones.rightLeg, 0.32, -0.34, 0.88, -0.12, 0.94, 0.32);
+              aimBoneInModelSpace(model, bones.rightFoot, 0.22, -0.16, 0.96, 0, 1, 0);
+              // Arms resting naturally on thighs/knees
+              aimBoneInModelSpace(model, bones.leftArm, 0.32, -0.78, 0.54, -0.5, 0.3, 0.8);
+              aimBoneInModelSpace(model, bones.leftForeArm, -0.06, -0.42, 0.9, -0.4, 0.7, 0.5);
+              aimBoneInModelSpace(model, bones.rightArm, -0.32, -0.78, 0.54, 0.5, 0.3, 0.8);
+              aimBoneInModelSpace(model, bones.rightForeArm, 0.06, -0.42, 0.9, 0.4, 0.7, 0.5);
+            } else {
+              // Already seated on chair/stool: relaxed lean-back with hands resting on lap
+              if (bones.spine) {
+                bones.spine.rotation.x = -0.12;
+                bones.spine.rotation.z = Math.sin(t * 1.4) * 0.025;
+              }
+              if (bones.head) {
+                bones.head.rotation.y = Math.sin(t * 1.2) * 0.16;
+              }
+              aimBoneInModelSpace(model, bones.leftArm, 0.28, -0.82, 0.48, -0.5, 0.2, 0.8);
+              aimBoneInModelSpace(model, bones.leftForeArm, -0.18, -0.35, 0.92, -0.4, 0.8, 0.4);
+              aimBoneInModelSpace(model, bones.rightArm, -0.28, -0.82, 0.48, 0.5, 0.2, 0.8);
+              aimBoneInModelSpace(model, bones.rightForeArm, 0.18, -0.35, 0.92, 0.4, 0.8, 0.4);
             }
           }
         }
@@ -1268,9 +1493,9 @@ export class RemoteAvatarManager {
         entry.emotePhase += clampedDt;
       }
       const t = entry.emotePhase;
-      const targetBodyY = isSeated ? -0.26 : emote === 'SIT_CHILL' ? -0.34 : 0;
+      const targetBodyY = isSeated ? -0.26 : emote === 'SIT_CHILL' ? -0.5 : 0;
       entry.bodyGroup.position.y += (targetBodyY - entry.bodyGroup.position.y) * alpha;
-      entry.labelSprite.position.y = isSeated ? 1.48 : emote === 'SIT_CHILL' ? 1.44 : 1.76;
+      entry.labelSprite.position.y = isSeated ? 1.48 : emote === 'SIT_CHILL' ? 1.24 : 1.76;
       syncChatBubble();
 
       fallback.leftArm.rotation.z *= 1 - alpha;
@@ -1278,53 +1503,57 @@ export class RemoteAvatarManager {
       entry.bodyGroup.rotation.z *= 1 - alpha;
       entry.bodyGroup.rotation.y *= 1 - alpha;
 
+      // Fallback rig faces -Z, so +X rotation swings downward limbs forward (-Z) and up (+Y)
       if (emote === 'RAISE_HAND') {
-        fallback.rightArm.rotation.x = -2.85 + Math.sin(t * 4.5) * 0.08;
-        fallback.rightArm.rotation.z = -0.15;
+        fallback.rightArm.rotation.x = 2.85 + Math.sin(t * 3.6) * 0.08;
+        fallback.rightArm.rotation.z = 0.14;
         fallback.leftArm.rotation.x *= 1 - alpha;
         if (isSeated) {
-          fallback.leftLeg.rotation.x = -0.8;
-          fallback.rightLeg.rotation.x = -0.8;
+          fallback.leftLeg.rotation.x = 1.15;
+          fallback.rightLeg.rotation.x = 1.15;
         } else {
           fallback.leftLeg.rotation.x *= 1 - alpha;
           fallback.rightLeg.rotation.x *= 1 - alpha;
         }
         entry.bodyGroup.rotation.x *= 1 - alpha;
       } else if (emote === 'WAVE') {
-        fallback.rightArm.rotation.x = -2.3;
-        fallback.rightArm.rotation.z = -0.45 + Math.sin(t * 9.5) * 0.42;
+        fallback.rightArm.rotation.x = 2.35;
+        fallback.rightArm.rotation.z = 0.42 + Math.sin(t * 8.5) * 0.42;
         fallback.leftArm.rotation.x *= 1 - alpha;
         if (isSeated) {
-          fallback.leftLeg.rotation.x = -0.8;
-          fallback.rightLeg.rotation.x = -0.8;
+          fallback.leftLeg.rotation.x = 1.15;
+          fallback.rightLeg.rotation.x = 1.15;
         } else {
           fallback.leftLeg.rotation.x *= 1 - alpha;
           fallback.rightLeg.rotation.x *= 1 - alpha;
         }
-        entry.bodyGroup.rotation.z = Math.sin(t * 4.75) * 0.05;
+        entry.bodyGroup.rotation.z = Math.sin(t * 4.25) * 0.05;
       } else if (emote === 'DANCE') {
-        const groove = Math.sin(t * 7.5);
-        const halfGroove = Math.sin(t * 3.75);
-        fallback.leftArm.rotation.x = -1.35 + groove * 0.55;
-        fallback.rightArm.rotation.x = -1.35 - groove * 0.55;
-        fallback.leftArm.rotation.z = 0.35;
-        fallback.rightArm.rotation.z = -0.35;
+        const groove = Math.sin(t * 7.2);
+        const halfGroove = Math.sin(t * 3.6);
+        fallback.leftArm.rotation.x = 1.35 + groove * 0.52;
+        fallback.rightArm.rotation.x = 1.35 - groove * 0.52;
+        fallback.leftArm.rotation.z = -0.32;
+        fallback.rightArm.rotation.z = 0.32;
         if (!isSeated) {
-          fallback.leftLeg.rotation.x = groove * 0.26;
-          fallback.rightLeg.rotation.x = -groove * 0.26;
+          fallback.leftLeg.rotation.x = groove * 0.24;
+          fallback.rightLeg.rotation.x = -groove * 0.24;
+        } else {
+          fallback.leftLeg.rotation.x = 1.15;
+          fallback.rightLeg.rotation.x = 1.15;
         }
-        entry.bodyGroup.position.y += Math.abs(groove) * 0.075;
-        entry.bodyGroup.rotation.z = halfGroove * 0.09;
-        entry.bodyGroup.rotation.y = halfGroove * 0.16;
+        entry.bodyGroup.position.y += Math.abs(groove) * 0.055;
+        entry.bodyGroup.rotation.z = halfGroove * 0.08;
+        entry.bodyGroup.rotation.y = halfGroove * 0.14;
       } else if (emote === 'SIT_CHILL') {
-        fallback.leftArm.rotation.x = -0.25;
-        fallback.rightArm.rotation.x = -0.25;
-        fallback.leftArm.rotation.z = 0.18;
-        fallback.rightArm.rotation.z = -0.18;
-        fallback.leftLeg.rotation.x = -1.15;
-        fallback.rightLeg.rotation.x = -1.15;
-        entry.bodyGroup.rotation.x = -0.14;
-        entry.bodyGroup.rotation.z = Math.sin(t * 1.6) * 0.03;
+        fallback.leftArm.rotation.x = 0.42;
+        fallback.rightArm.rotation.x = 0.42;
+        fallback.leftArm.rotation.z = -0.18;
+        fallback.rightArm.rotation.z = 0.18;
+        fallback.leftLeg.rotation.x = 1.48;
+        fallback.rightLeg.rotation.x = 1.48;
+        entry.bodyGroup.rotation.x = 0.12;
+        entry.bodyGroup.rotation.z = Math.sin(t * 1.4) * 0.025;
       } else if (entry.animationState === 'walk' || entry.animationState === 'sprint') {
         const rate = entry.animationState === 'sprint' ? 14 : 9.5;
         const amp = entry.animationState === 'sprint' ? 0.52 : 0.34;

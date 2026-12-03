@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { BETUAH_BOUNDS, BETUAH_L1_HEIGHT, BETUAH_ORIGIN } from './betuahLayout';
+import { createContactShadowTexture } from './GraphicsEnvironment';
+import {
+  createOpenSourceMotorcycleManager,
+  type OpenSourceBikeVariant,
+} from './OpenSourceMotorcycleLoader';
 
 export interface BetuahParkingHandle {
   group: THREE.Group;
@@ -319,13 +324,36 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
   };
 
   // =========================================================================
-  // 3. SCULPTED MOTORCYCLE BUILDER (LOCAL ORIGIN = TIRE CONTACT Y = 0)
+  // 3. SCULPTED MOTORCYCLE BUILDER (OPEN-SOURCE GLBS + FALLBACKS, Y = 0)
   // =========================================================================
+  const motorcycleManager = createOpenSourceMotorcycleManager();
+  const contactShadowTex = trackTex(createContactShadowTexture());
+  const contactShadowMat = contactShadowTex
+    ? trackMat(
+        new THREE.MeshBasicMaterial({
+          map: contactShadowTex,
+          transparent: true,
+          opacity: 0.62,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        })
+      )
+    : null;
+  const contactShadowGeo = trackGeo(new THREE.PlaneGeometry(1.02, 1.92));
+
   const addMotorcycle = (spec: MotorcyclePlacement, idx: number): void => {
     const bikeRoot = new THREE.Group();
     bikeRoot.name = 'BetuahParkedMotorcycle';
     bikeRoot.position.set(spec.x, spec.y, spec.z);
     bikeRoot.rotation.y = spec.rotY;
+
+    if (contactShadowMat) {
+      const shadow = new THREE.Mesh(contactShadowGeo, contactShadowMat);
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.set(-0.04, 0.008, 0);
+      bikeRoot.add(shadow);
+    }
 
     const isMaxi = spec.archetype === 'MAXI';
     const isSport = spec.archetype === 'SPORT_BEBEK';
@@ -494,6 +522,26 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
       }
     }
 
+    const glbVariant: OpenSourceBikeVariant =
+      spec.archetype === 'MAXI'
+        ? 'MAXI'
+        : spec.archetype === 'SPORT_BEBEK'
+          ? idx > 5
+            ? 'STREET'
+            : 'SPORT'
+          : spec.bodyHex === 0xfef3c7 || spec.bodyHex === 0xf1f5f9
+            ? 'SCOOPY_RETRO'
+            : 'MATIC';
+
+    motorcycleManager.registerSlot({
+      bikeRoot,
+      fallbackGroup: leanGroup,
+      variant: glbVariant,
+      bodyHex: spec.bodyHex,
+      leanZ: 0.088,
+      castShadow: false,
+    });
+
     root.add(bikeRoot);
   };
 
@@ -659,6 +707,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
   for (const [idx, spec] of placements.entries()) {
     addMotorcycle(spec, idx);
   }
+  motorcycleManager.startLoading();
 
   // =========================================================================
   // 5. STOREFRONT COLUMNS (FLUSH AT BUILDING / REAR SIDEWALK), CURB, LINES & CONES
@@ -769,6 +818,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
     group: root,
     dispose: () => {
       parent.remove(root);
+      motorcycleManager.dispose();
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();
       for (const tex of textures) tex.dispose();

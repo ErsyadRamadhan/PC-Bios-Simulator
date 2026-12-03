@@ -24,6 +24,7 @@ import {
   SPAWN_POSE,
   getCourtyardGroundY,
   getWorkstationSlot,
+  isInsideLabRoom,
   resolvePlayerMovement,
 } from './labLayout';
 import {
@@ -52,6 +53,10 @@ import {
   type HeldBetuahOrderSlipHandle,
 } from './BetuahFoodModels';
 import { createHeldLabItems, type HeldLabItemsHandle } from './HeldLabItemModels';
+import {
+  createFirstPersonEmoteHands,
+  type FirstPersonEmoteHandsHandle,
+} from './FirstPersonEmoteHands';
 import {
   createSceneEnvironmentMaps,
   type SceneEnvironmentMaps,
@@ -159,6 +164,10 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   CABINET_DOOR: 4,
   LECTURER_CHAIR: 4,
   LAB_EXIT_PORTAL: 3,
+  COURTYARD_WC_DOOR_0: 3,
+  COURTYARD_WC_DOOR_1: 3,
+  COURTYARD_WC_DOOR_2: 3,
+  COURTYARD_WC_DOOR_3: 3,
   BETUAH_EXIT_PORTAL: 3,
   BETUAH_WC_DOOR: 3,
   BETUAH_CLUB_DOOR: 3,
@@ -335,6 +344,22 @@ function buildRoomInteractableHint(
     }
     case 'LAB_EXIT_PORTAL':
       return '[Klik / E / B] Pergi ke Betuah';
+    case 'COURTYARD_WC_DOOR_0':
+      return lab.courtyardWcDoorsOpen[0]
+        ? '[Klik / E] Tutup Pintu WC Pria 1'
+        : '[Klik / E] Buka Pintu WC Pria 1';
+    case 'COURTYARD_WC_DOOR_1':
+      return lab.courtyardWcDoorsOpen[1]
+        ? '[Klik / E] Tutup Pintu WC Pria 2'
+        : '[Klik / E] Buka Pintu WC Pria 2';
+    case 'COURTYARD_WC_DOOR_2':
+      return lab.courtyardWcDoorsOpen[2]
+        ? '[Klik / E] Tutup Pintu WC Wanita 1'
+        : '[Klik / E] Buka Pintu WC Wanita 1';
+    case 'COURTYARD_WC_DOOR_3':
+      return lab.courtyardWcDoorsOpen[3]
+        ? '[Klik / E] Tutup Pintu WC Wanita 2'
+        : '[Klik / E] Buka Pintu WC Wanita 2';
     case 'BETUAH_EXIT_PORTAL':
       return '[Klik / E / B] Kembali ke Lab UNIKOM';
     case 'BETUAH_WC_DOOR':
@@ -492,6 +517,8 @@ export class LabSceneEngine {
   private heldAcRemoteHandle: AcRemoteModelHandle | null = null;
   private heldBetuahFoodHandle: HeldBetuahFoodHandle | null = null;
   private heldBetuahOrderSlipHandle: HeldBetuahOrderSlipHandle | null = null;
+  private firstPersonEmoteHands: FirstPersonEmoteHandsHandle | null = null;
+  private emoteCamOffsetY = 0;
   private foodEatAnimUntilMs = 0;
   private hoveredBetuahTablePoint: { x: number; y: number; z: number } | null = null;
   private hoveredPlacedFoodId: string | null = null;
@@ -613,6 +640,7 @@ export class LabSceneEngine {
   private prevFocusMode = useLabStore.getState().isFocusMode;
   private prevCeilingLightsOn = useLabStore.getState().ceilingLightsOn;
   private prevHeldAcRemote = useLabStore.getState().heldAcRemote;
+  private prevActiveEmote = useLabStore.getState().activeEmote;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -944,6 +972,9 @@ export class LabSceneEngine {
       this.heldBetuahOrderSlipHandle.group.visible = false;
       this.camera.add(this.heldBetuahOrderSlipHandle.group);
 
+      this.firstPersonEmoteHands = createFirstPersonEmoteHands();
+      this.camera.add(this.firstPersonEmoteHands.group);
+
       this.roomHandle.applyQuality(useLabStore.getState().graphicsQuality);
       this.courtyardHandle.applyQuality(useLabStore.getState().graphicsQuality);
       this.applyCeilingLights(useLabStore.getState().ceilingLightsOn);
@@ -1145,11 +1176,40 @@ export class LabSceneEngine {
       const prevFocusMode = this.prevFocusMode;
       const prevCeilingLightsOn = this.prevCeilingLightsOn;
       const prevHeldAcRemote = this.prevHeldAcRemote;
+      const prevActiveEmote = this.prevActiveEmote;
       this.prevMode = labState.interactionMode;
       this.prevFocusedId = labState.focusedWorkstationId;
       this.prevFocusMode = labState.isFocusMode;
       this.prevCeilingLightsOn = labState.ceilingLightsOn;
       this.prevHeldAcRemote = labState.heldAcRemote;
+      this.prevActiveEmote = labState.activeEmote;
+
+      if (labState.activeEmote !== prevActiveEmote) {
+        const isBetuahSeated = labState.interactionMode === 'BETUAH_SEAT';
+        multiplayerService.forceBroadcastPlayerState({
+          position:
+            isBetuahSeated && labState.betuahSeatPose
+              ? {
+                  x: labState.betuahSeatPose.x,
+                  y: labState.betuahSeatPose.y,
+                  z: labState.betuahSeatPose.z,
+                }
+              : { x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z },
+          rotation: {
+            yaw: isBetuahSeated ? (labState.betuahSeatPose?.yaw ?? this.yaw) : this.yaw,
+            pitch: this.pitch,
+          },
+          animation_state:
+            isBetuahSeated ||
+            labState.interactionMode === 'WORKSTATION' ||
+            labState.interactionMode === 'LECTURER_SEAT'
+              ? 'seated'
+              : 'idle',
+          seated_pc_id:
+            labState.interactionMode === 'WORKSTATION' ? labState.focusedWorkstationId : null,
+          emote: labState.activeEmote,
+        });
+      }
 
       if (labState.heldAcRemote && !prevHeldAcRemote) {
         this.acRemoteEquipStartMs = performance.now();
@@ -3062,6 +3122,19 @@ export class LabSceneEngine {
       lab.teleportToLocation('BETUAH');
       return;
     }
+    if (
+      part === 'COURTYARD_WC_DOOR_0' ||
+      part === 'COURTYARD_WC_DOOR_1' ||
+      part === 'COURTYARD_WC_DOOR_2' ||
+      part === 'COURTYARD_WC_DOOR_3'
+    ) {
+      const idx = Number(part.slice(-1)) as 0 | 1 | 2 | 3;
+      const nextOpen = !lab.courtyardWcDoorsOpen[idx];
+      soundEngine.playDoorAction(nextOpen);
+      lab.setCourtyardWcDoorOpen(idx, nextOpen);
+      broadcastCurrentRoomEnvironment();
+      return;
+    }
     if (part === 'BETUAH_EXIT_PORTAL') {
       soundEngine.playPortalWarp();
       lab.teleportToLocation('LAB');
@@ -3709,6 +3782,11 @@ export class LabSceneEngine {
     this.focusTransition = null;
     this.isFlatFocusActive = false;
     this.playerPos.set(targetPose.x, targetPose.y, targetPose.z);
+    useLabStore
+      .getState()
+      .setPlayerInLabRoom(
+        location === 'LAB' && isInsideLabRoom(targetPose.x, targetPose.z)
+      );
     this.yaw = targetPose.yaw;
     this.pitch = targetPose.pitch;
     this.camera.position.copy(this.playerPos);
@@ -3738,6 +3816,7 @@ export class LabSceneEngine {
       betuahTvModalOpen,
       lecturerModal,
       glassDoorOpen,
+      courtyardWcDoorsOpen,
       activeLocation,
       betuahWcDoorOpen,
       betuahClubDoorOpen,
@@ -3808,7 +3887,8 @@ export class LabSceneEngine {
           this.playerPos.z + dz,
           undefined,
           undefined,
-          glassDoorOpen
+          glassDoorOpen,
+          courtyardWcDoorsOpen
         );
         const targetEyeY = getCourtyardGroundY(resolved.x, resolved.z) + PLAYER_EYE_HEIGHT;
         const smoothY = THREE.MathUtils.lerp(
@@ -3817,6 +3897,7 @@ export class LabSceneEngine {
           Math.min(1, dtSec * 18)
         );
         this.playerPos.set(resolved.x, smoothY, resolved.z);
+        useLabStore.getState().setPlayerInLabRoom(isInsideLabRoom(resolved.x, resolved.z));
 
         // Auto walk-through dimensional portal in open Lab glass doorway -> instant teleport to Betuah
         if (
@@ -3853,13 +3934,17 @@ export class LabSceneEngine {
         }
       }
     }
-    let emoteCamY = 0;
+    const targetEmoteCamY = activeEmoteNow === 'SIT_CHILL' ? -0.72 : 0;
+    this.emoteCamOffsetY = THREE.MathUtils.lerp(
+      this.emoteCamOffsetY,
+      targetEmoteCamY,
+      Math.min(1, dtSec * 10)
+    );
+    let emoteCamY = this.emoteCamOffsetY;
     let emoteCamRoll = 0;
-    if (activeEmoteNow === 'SIT_CHILL') {
-      emoteCamY = -0.46;
-    } else if (activeEmoteNow === 'DANCE') {
-      emoteCamY = Math.abs(Math.sin(nowSec * 7.5)) * 0.048;
-      emoteCamRoll = Math.sin(nowSec * 3.75) * 0.028;
+    if (activeEmoteNow === 'DANCE') {
+      emoteCamY += Math.abs(Math.sin(nowSec * 7.2)) * 0.045;
+      emoteCamRoll = Math.sin(nowSec * 3.6) * 0.026;
     }
     this.camera.position.set(
       this.playerPos.x,
@@ -4419,6 +4504,7 @@ export class LabSceneEngine {
       const lab = useLabStore.getState();
       if (lab.interactionMode === 'WORKSTATION' && lab.isFocusMode && this.isFlatFocusActive) {
         this.updateHeldUsbPose(nowMs, null);
+        this.firstPersonEmoteHands?.update(nowMs, dtSec, null, false);
         this.updateVoiceSpatial(nowMs);
         this.resetScrollLock();
         this.rafId = window.requestAnimationFrame(frame);
@@ -4430,7 +4516,17 @@ export class LabSceneEngine {
       } else if (lab.interactionMode === 'ROAMING') {
         this.updateRoamingMovement(dtSec);
       } else if (lab.interactionMode === 'BETUAH_SEAT') {
-        this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+        const nowSec = nowMs * 0.001;
+        const danceRoll = lab.activeEmote === 'DANCE' ? Math.sin(nowSec * 3.6) * 0.024 : 0;
+        const danceBob = lab.activeEmote === 'DANCE' ? Math.abs(Math.sin(nowSec * 7.2)) * 0.032 : 0;
+        if (lab.betuahSeatPose) {
+          this.camera.position.set(
+            lab.betuahSeatPose.x,
+            lab.betuahSeatPose.y + danceBob,
+            lab.betuahSeatPose.z
+          );
+        }
+        this.camera.rotation.set(this.pitch, this.yaw, danceRoll, 'YXZ');
       } else if (lab.interactionMode === 'WORKSTATION' && this.focusTransition) {
         this.updateFocusTransition(nowMs);
       } else if (lab.interactionMode === 'WORKSTATION' && lab.focusedWorkstationId && this.cssObject) {
@@ -4439,6 +4535,26 @@ export class LabSceneEngine {
       }
 
       this.updateHeldUsbPose(nowMs, lab.heldUsbPcId, lab.heldCabinetItem, lab.heldAcRemote);
+      const showFpEmoteHands =
+        !this.isFlatFocusActive &&
+        (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
+        lab.heldUsbPcId === null &&
+        lab.heldCabinetItem === null &&
+        !lab.heldAcRemote &&
+        lab.heldBetuahFood === null &&
+        lab.heldBetuahOrderSlip === null &&
+        !lab.locatorOpen &&
+        !lab.hardwareModalOpen &&
+        !lab.projectorModalOpen &&
+        !lab.acModalOpen &&
+        !lab.serverCiscoModalOpen &&
+        !lab.betuahDjModalOpen &&
+        !lab.betuahCashierModalOpen &&
+        !lab.betuahFridgeModalOpen &&
+        !lab.betuahOrderSlipModalOpen &&
+        !lab.betuahTvModalOpen &&
+        lab.lecturerModal === null;
+      this.firstPersonEmoteHands?.update(nowMs, dtSec, lab.activeEmote, showFpEmoteHands);
       this.updateBetuahFoods(dtSec);
       if (
         lab.interactionMode === 'ROAMING' ||
@@ -4555,7 +4671,13 @@ export class LabSceneEngine {
           nowMs
         );
         const outdoorBlend = THREE.MathUtils.clamp((this.playerPos.z - 6.8) / 1.4, 0, 1);
-        this.courtyardHandle?.update(dtSec, nowMs, outdoorBlend, lab.glassDoorOpen);
+        this.courtyardHandle?.update(
+          dtSec,
+          nowMs,
+          outdoorBlend,
+          lab.glassDoorOpen,
+          lab.courtyardWcDoorsOpen
+        );
         if (this.sceneEnvs) {
           const isOutdoor = outdoorBlend >= 0.42;
           const desiredEnv = isOutdoor ? this.sceneEnvs.outdoorEnvMap : this.sceneEnvs.indoorEnvMap;
@@ -4718,6 +4840,7 @@ export class LabSceneEngine {
     this.heldAcRemoteHandle?.dispose();
     this.heldBetuahFoodHandle?.dispose();
     this.heldBetuahOrderSlipHandle?.dispose();
+    this.firstPersonEmoteHands?.dispose();
     this.placedFoodMeshes.clear();
     for (const hb of this.placedFoodHitboxes.values()) {
       hb.geometry.dispose();

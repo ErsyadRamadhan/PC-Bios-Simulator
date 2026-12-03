@@ -41,3 +41,21 @@ This directory contains ready-made open-source `.glb` / `.gltf` 3D models and an
 
 - Architecture & live instanced telemetry LED pattern inspired by [`csiber/rackscape`](https://github.com/csiber/rackscape) (`src/scene/Rack.tsx` & `src/scene/Cables.tsx`)
 - License: MIT License (`csiber/rackscape`)
+
+## Open-Source Motorcycles & Scooters (`public/models/vehicles/`)
+
+- **`scooter-matic.glb`**
+  - Source: [Poly Pizza (`08035dc9-6bc2-4f30-89e0-607f3e2baebd`)](https://poly.pizza/m/08035dc9-6bc2-4f30-89e0-607f3e2baebd)
+  - License: Creative Commons Attribution (CC-BY)
+
+- **`scooter-vespa.glb`**
+  - Source: [Vespa by Jasmine Roberts on Poly Pizza (`b771a0df-3c43-42a9-b0dd-6e3d10a83b31`)](https://poly.pizza/m/b771a0df-3c43-42a9-b0dd-6e3d10a83b31)
+  - License: Creative Commons Attribution (CC-BY)
+
+- **`motorcycle-sport.glb`**
+  - Source: [Motorcycle by Poly by Google on Poly Pizza (`f7635710-7cfa-4768-ad70-8366ab485358`)](https://poly.pizza/m/f7635710-7cfa-4768-ad70-8366ab485358)
+  - License: Creative Commons Attribution (CC-BY)
+
+- **`motorcycle-street.glb`**
+  - Source: [Motorcycle by Poly by Google on Poly Pizza (`4fa4f21a-c3b8-425f-8e57-9c202b1d6ba6`)](https://poly.pizza/m/4fa4f21a-c3b8-425f-8e57-9c202b1d6ba6)
+  - License: Creative Commons Attribution (CC-BY)

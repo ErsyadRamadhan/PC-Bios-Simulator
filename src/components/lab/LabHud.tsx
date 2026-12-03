@@ -264,6 +264,8 @@ export function LabHud({
   const activeEmote = useLabStore((s) => s.activeEmote);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const activeLocation = useLabStore((s) => s.activeLocation);
+  const playerInLabRoom = useLabStore((s) => s.playerInLabRoom);
+  const insideLabRoom = activeLocation === 'LAB' && playerInLabRoom;
   const locationChangeSeq = useLabStore((s) => s.locationChangeSeq);
   const nearExitPortal = useLabStore((s) => s.nearExitPortal);
   const betuahFloor = useLabStore((s) => s.betuahFloor);
@@ -608,12 +610,20 @@ export function LabHud({
                       />
                       <span>{betuahInClub ? 'Betuah Night Club' : `Lantai ${betuahFloor}`}</span>
                     </span>
-                  ) : (
+                  ) : insideLabRoom ? (
                     <span className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold text-[#334E73]">
                       <Cpu className="w-3.5 h-3.5 text-[#0046A8] shrink-0" aria-hidden="true" />
                       <span>
                         {activePcCount}/16 PC<span className="hidden sm:inline"> Aktif</span>
                       </span>
+                    </span>
+                  ) : (
+                    <span
+                      data-testid="courtyard-location-badge"
+                      className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold text-[#0046A8]"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-[#0046A8] shrink-0" aria-hidden="true" />
+                      <span>Area Kampus</span>
                     </span>
                   )}
                   {activeLocation === 'BETUAH' && isBetuahClubKeyHolder(mpUsername) && (
@@ -773,7 +783,7 @@ export function LabHud({
                   <MapPin className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
                   <span>Kembali ke Lab</span>
                 </Button>
-              ) : (
+              ) : insideLabRoom ? (
                 <>
                   <Button
                     variant="secondary"
@@ -798,7 +808,7 @@ export function LabHud({
                     <Kbd className="hidden sm:inline-flex">Tab</Kbd>
                   </Button>
                 </>
-              )}
+              ) : null}
               <div className="relative">
                 <Button
                   variant={emoteMenuOpen || activeEmote !== null ? 'primary' : 'secondary'}
@@ -1221,7 +1231,7 @@ export function LabHud({
                     <Kbd>N</Kbd> Next Channel
                   </span>
                 )}
-                {activeLocation === 'LAB' && (
+                {insideLabRoom && (
                   <span className="inline-flex items-center gap-1.5">
                     <Kbd>Tab</Kbd> Denah PC
                   </span>
@@ -1560,14 +1570,16 @@ export function LabHud({
                 >
                   Lanjutkan Simulasi
                 </Button>
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={() => setLocatorOpen(true)}
-                  className="min-h-[42px] sm:min-h-0"
-                >
-                  Buka Denah PC
-                </Button>
+                {insideLabRoom && (
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => setLocatorOpen(true)}
+                    className="min-h-[42px] sm:min-h-0"
+                  >
+                    Buka Denah PC
+                  </Button>
+                )}
               </div>
 
               <div
@@ -1583,7 +1595,7 @@ export function LabHud({
         </div>
       )}
 
-      {locatorOpen && (
+      {locatorOpen && insideLabRoom && (
         <div
           className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
           data-testid="workstation-locator-modal"

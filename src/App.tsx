@@ -489,8 +489,11 @@ export function App() {
       if (e.key === 'Tab') {
         if (chatOpen) return;
         if (interactionMode === 'ROAMING' || interactionMode === 'PAUSED' || interactionMode === 'START') {
+          const st = useLabStore.getState();
+          const insideLab = st.activeLocation === 'LAB' && st.playerInLabRoom;
+          if (!insideLab && !st.locatorOpen) return;
           e.preventDefault();
-          const nextOpen = !useLabStore.getState().locatorOpen;
+          const nextOpen = insideLab ? !st.locatorOpen : false;
           setLocatorOpen(nextOpen);
           if (nextOpen) {
             engineRef.current?.exitPointerLock();

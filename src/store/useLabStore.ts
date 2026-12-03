@@ -269,6 +269,10 @@ export type InteractablePart =
   | 'CABINET_ITEM_MARKER'
   | 'CABINET_ITEM_CABLE'
   | 'LAB_EXIT_PORTAL'
+  | 'COURTYARD_WC_DOOR_0'
+  | 'COURTYARD_WC_DOOR_1'
+  | 'COURTYARD_WC_DOOR_2'
+  | 'COURTYARD_WC_DOOR_3'
   | 'BETUAH_EXIT_PORTAL'
   | 'BETUAH_WC_DOOR'
   | 'BETUAH_CLUB_DOOR'
@@ -349,10 +353,12 @@ export interface LabStoreState extends LabSettings {
   sharedPartitionChallenge: SharedPartitionChallengeState | null;
   partitionCompletedByPc: Partial<Record<WorkstationId, boolean>>;
   activeLocation: WorldLocation;
+  playerInLabRoom: boolean;
   locationChangeSeq: number;
   nearExitPortal: boolean;
   betuahFloor: 1 | 2;
   betuahWcDoorOpen: boolean;
+  courtyardWcDoorsOpen: [boolean, boolean, boolean, boolean];
   betuahClubDoorLocked: boolean;
   betuahClubDoorOpen: boolean;
   betuahInClub: boolean;
@@ -463,6 +469,7 @@ export interface LabStoreActions {
       cabinetDoorOpen: boolean;
       cabinetItemsTaken: Record<CabinetItemId, boolean>;
       betuahWcDoorOpen: boolean;
+      courtyardWcDoorsOpen: [boolean, boolean, boolean, boolean];
       betuahClubDoorLocked: boolean;
       betuahClubDoorOpen: boolean;
       betuahClubTrackId: string;
@@ -488,9 +495,12 @@ export interface LabStoreActions {
   setHardwareModalOpen: (open: boolean) => void;
   requestApproachWorkstation: (pcId: WorkstationId) => void;
   teleportToLocation: (target: WorldLocation) => void;
+  setPlayerInLabRoom: (inRoom: boolean) => void;
   setNearExitPortal: (near: boolean) => void;
   setBetuahFloor: (floor: 1 | 2) => void;
   setBetuahWcDoorOpen: (open: boolean) => void;
+  toggleCourtyardWcDoor: (index: 0 | 1 | 2 | 3) => void;
+  setCourtyardWcDoorOpen: (index: 0 | 1 | 2 | 3, open: boolean) => void;
   setBetuahClubDoorState: (locked: boolean, open: boolean) => void;
   setBetuahInClub: (inClub: boolean) => void;
   setBetuahDjModalOpen: (open: boolean) => void;
@@ -609,10 +619,12 @@ export const useLabStore = create<LabStore>()(
       sharedPartitionChallenge: null,
       partitionCompletedByPc: {},
       activeLocation: 'LAB',
+      playerInLabRoom: true,
       locationChangeSeq: 0,
       nearExitPortal: false,
       betuahFloor: 1,
       betuahWcDoorOpen: false,
+      courtyardWcDoorsOpen: [false, false, false, false],
       betuahClubDoorLocked: true,
       betuahClubDoorOpen: false,
       betuahInClub: false,
@@ -767,20 +779,25 @@ export const useLabStore = create<LabStore>()(
         }),
 
       focusWhiteboard: () =>
-        set({
-          interactionMode: 'TRANSITIONING',
-          focusedWorkstationId: null,
-          isSpectating: false,
-          whiteboardFocused: true,
-          lecturerSeated: false,
-          isFocusMode: false,
-          hoveredTarget: null,
-          activeEmote: null,
-          locatorOpen: false,
-          hardwareModalOpen: false,
-          projectorModalOpen: false,
-          acModalOpen: false,
-          lecturerModal: null,
+        set((s) => {
+          if (s.activeLocation !== 'LAB' || !s.playerInLabRoom) {
+            return s;
+          }
+          return {
+            interactionMode: 'TRANSITIONING',
+            focusedWorkstationId: null,
+            isSpectating: false,
+            whiteboardFocused: true,
+            lecturerSeated: false,
+            isFocusMode: false,
+            hoveredTarget: null,
+            activeEmote: null,
+            locatorOpen: false,
+            hardwareModalOpen: false,
+            projectorModalOpen: false,
+            acModalOpen: false,
+            lecturerModal: null,
+          };
         }),
 
       finishTransitionToWhiteboard: () => {
@@ -1093,6 +1110,16 @@ export const useLabStore = create<LabStore>()(
             ...(typeof env.betuahWcDoorOpen === 'boolean'
               ? { betuahWcDoorOpen: env.betuahWcDoorOpen }
               : {}),
+            ...(Array.isArray(env.courtyardWcDoorsOpen) && env.courtyardWcDoorsOpen.length === 4
+              ? {
+                  courtyardWcDoorsOpen: [
+                    Boolean(env.courtyardWcDoorsOpen[0]),
+                    Boolean(env.courtyardWcDoorsOpen[1]),
+                    Boolean(env.courtyardWcDoorsOpen[2]),
+                    Boolean(env.courtyardWcDoorsOpen[3]),
+                  ] as [boolean, boolean, boolean, boolean],
+                }
+              : {}),
             ...(typeof env.betuahClubDoorLocked === 'boolean' ||
             typeof env.betuahClubDoorOpen === 'boolean'
               ? {
@@ -1186,13 +1213,20 @@ export const useLabStore = create<LabStore>()(
         set({ hoveredTarget: target });
       },
 
-      setLocatorOpen: (open) => set({ locatorOpen: open }),
+      setLocatorOpen: (open) =>
+        set((s) => {
+          if (open && (s.activeLocation !== 'LAB' || !s.playerInLabRoom)) {
+            return s.locatorOpen ? { locatorOpen: false } : s;
+          }
+          return { locatorOpen: open };
+        }),
 
       setHardwareModalOpen: (open) => set({ hardwareModalOpen: open }),
 
       requestApproachWorkstation: (pcId) =>
         set((s) => ({
           interactionMode: 'ROAMING',
+          playerInLabRoom: true,
           focusedWorkstationId: null,
           isSpectating: false,
           isFocusMode: false,
@@ -1204,6 +1238,7 @@ export const useLabStore = create<LabStore>()(
       teleportToLocation: (target) =>
         set((s) => ({
           activeLocation: target,
+          playerInLabRoom: false,
           locationChangeSeq: s.locationChangeSeq + 1,
           nearExitPortal: false,
           betuahFloor: 1,
@@ -1221,6 +1256,17 @@ export const useLabStore = create<LabStore>()(
           hoveredTarget: null,
         })),
 
+      setPlayerInLabRoom: (inRoom) =>
+        set((s) => {
+          if (s.playerInLabRoom === inRoom && (inRoom || !s.locatorOpen)) {
+            return s;
+          }
+          return {
+            playerInLabRoom: inRoom,
+            ...(inRoom ? {} : { locatorOpen: false }),
+          };
+        }),
+
       setNearExitPortal: (near) =>
         set((s) => (s.nearExitPortal === near ? s : { nearExitPortal: near })),
 
@@ -1228,6 +1274,21 @@ export const useLabStore = create<LabStore>()(
         set((s) => (s.betuahFloor === floor ? s : { betuahFloor: floor })),
 
       setBetuahWcDoorOpen: (open) => set({ betuahWcDoorOpen: open }),
+
+      toggleCourtyardWcDoor: (index) =>
+        set((s) => {
+          const next: [boolean, boolean, boolean, boolean] = [...s.courtyardWcDoorsOpen];
+          next[index] = !next[index];
+          return { courtyardWcDoorsOpen: next };
+        }),
+
+      setCourtyardWcDoorOpen: (index, open) =>
+        set((s) => {
+          if (s.courtyardWcDoorsOpen[index] === open) return s;
+          const next: [boolean, boolean, boolean, boolean] = [...s.courtyardWcDoorsOpen];
+          next[index] = open;
+          return { courtyardWcDoorsOpen: next };
+        }),
 
       setBetuahClubDoorState: (locked, open) =>
         set({ betuahClubDoorLocked: locked, betuahClubDoorOpen: locked ? false : open }),
@@ -1798,6 +1859,7 @@ export const useLabStore = create<LabStore>()(
           glassDoorOpen: false,
           glassDoorLocked: false,
           serverRackDoorOpen: false,
+          playerInLabRoom: true,
           labNetworkOnline: true,
           serverCiscoModalOpen: false,
           ciscoSwitchConfig: createDefaultCiscoSwitchConfig(),
@@ -1813,6 +1875,7 @@ export const useLabStore = create<LabStore>()(
           nearExitPortal: false,
           betuahFloor: 1,
           betuahWcDoorOpen: false,
+          courtyardWcDoorsOpen: [false, false, false, false],
           betuahClubDoorLocked: true,
           betuahClubDoorOpen: false,
           betuahInClub: false,

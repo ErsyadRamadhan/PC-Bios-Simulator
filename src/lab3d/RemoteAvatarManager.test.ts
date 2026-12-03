@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { getWorkstationSlot } from './labLayout';
+import { createFirstPersonEmoteHands } from './FirstPersonEmoteHands';
 import {
   BETUAH_SEATED_EYE_HEIGHT,
   RemoteAvatarManager,
@@ -253,5 +254,61 @@ describe('RemoteAvatarManager realistic human avatars', () => {
     expect(liveObj.position.y).toBeCloseTo(3.34, 2);
 
     manager.dispose();
+  });
+
+  it('animates all 4 emotes cleanly on remote avatars and first-person emote hands', () => {
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    const peerId = 'emote-peer-1';
+
+    for (const emote of ['RAISE_HAND', 'WAVE', 'DANCE', 'SIT_CHILL'] as const) {
+      manager.syncState('self-emote-0', [], {
+        [peerId]: {
+          eventId: `ev-${emote}`,
+          player_id: peerId,
+          username: 'Raka',
+          avatar_color: '#38bdf8',
+          position: { x: 0, y: 1.66, z: 3 },
+          rotation: { yaw: 0, pitch: 0 },
+          animation_state: 'idle',
+          seated_pc_id: null,
+          emote,
+          sent_at: Date.now(),
+        },
+      });
+      manager.update(0.05);
+      const group = scene.getObjectByName('remote-player-avatars') as THREE.Group;
+      const avatar = group.getObjectByName(`remote-avatar-${peerId}`) as THREE.Group;
+      expect(avatar.userData.activeEmote).toBe(emote);
+    }
+    manager.dispose();
+
+    // First-person emote hands show right hand on RAISE_HAND/WAVE, both on DANCE, hidden on SIT_CHILL
+    const fpHands = createFirstPersonEmoteHands();
+    const rightArm = fpHands.group.getObjectByName('FPEmoteArm-right')!;
+    const leftArm = fpHands.group.getObjectByName('FPEmoteArm-left')!;
+
+    fpHands.update(100, 0.05, 'RAISE_HAND', true);
+    expect(fpHands.group.visible).toBe(true);
+    expect(rightArm.visible).toBe(true);
+    expect(leftArm.visible).toBe(false);
+
+    fpHands.update(200, 0.05, 'WAVE', true);
+    expect(fpHands.group.visible).toBe(true);
+    expect(rightArm.visible).toBe(true);
+    expect(leftArm.visible).toBe(false);
+
+    fpHands.update(300, 0.05, 'DANCE', true);
+    expect(fpHands.group.visible).toBe(true);
+    expect(rightArm.visible).toBe(true);
+    expect(leftArm.visible).toBe(true);
+
+    // Fade out cleanly on SIT_CHILL or when hidden
+    for (let i = 0; i < 20; i += 1) {
+      fpHands.update(400 + i * 30, 0.05, 'SIT_CHILL', true);
+    }
+    expect(fpHands.group.visible).toBe(false);
+
+    fpHands.dispose();
   });
 });

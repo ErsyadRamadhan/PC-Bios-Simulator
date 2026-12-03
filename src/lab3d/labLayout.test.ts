@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { useLabStore } from '../store/useLabStore';
 import { WORKSTATION_IDS } from '../store/workstationRegistry';
 import { buildAcerMonitorInstance, createAcerMonitorResources } from './AcerMonitorModel';
 import { createSharedLabTextures } from './proceduralTextures';
@@ -19,7 +20,9 @@ import {
 import {
   AISLE_X,
   CEILING_LAMP_POSITIONS,
+  COURTYARD_RESTROOM_TERRACE_Y,
   COURTYARD_UPPER_Y,
+  COURTYARD_WC_STALLS,
   LAB_COLLIDERS,
   PLAYER_RADIUS,
   POS_SATPAM_PORTAL_POSE,
@@ -27,6 +30,7 @@ import {
   WORKSTATION_SLOTS,
   getCourtyardGroundY,
   getWorkstationSlot,
+  isInsideLabRoom,
   resolvePlayerMovement,
 } from './labLayout';
 
@@ -601,6 +605,130 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     courtyard.applyQuality('HIGH');
     courtyard.update(0.016, 1500, 1, true);
     courtyard.update(0.016, 2000, 0, false);
+    courtyard.dispose();
+  });
+
+  it('disables Papan Tulis and Denah PC whenever the player leaves the Lab room or enters Betuah', () => {
+    expect(isInsideLabRoom(SPAWN_POSE.x, SPAWN_POSE.z)).toBe(true);
+    expect(isInsideLabRoom(-3.75, 8.6)).toBe(false);
+    expect(isInsideLabRoom(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z)).toBe(false);
+
+    useLabStore.getState().resetLabSession();
+    useLabStore.getState().startRoaming();
+    expect(useLabStore.getState().playerInLabRoom).toBe(true);
+
+    // Allowed inside Lab room
+    useLabStore.getState().setLocatorOpen(true);
+    expect(useLabStore.getState().locatorOpen).toBe(true);
+
+    // Stepping outside Lab room into UNIKOM courtyard auto-closes Denah PC & blocks Whiteboard/Denah PC
+    useLabStore.getState().setPlayerInLabRoom(false);
+    expect(useLabStore.getState().locatorOpen).toBe(false);
+    useLabStore.getState().setLocatorOpen(true);
+    expect(useLabStore.getState().locatorOpen).toBe(false);
+    useLabStore.getState().focusWhiteboard();
+    expect(useLabStore.getState().whiteboardFocused).toBe(false);
+
+    // Also blocked in Betuah
+    useLabStore.getState().teleportToLocation('BETUAH');
+    expect(useLabStore.getState().playerInLabRoom).toBe(false);
+    useLabStore.getState().setLocatorOpen(true);
+    expect(useLabStore.getState().locatorOpen).toBe(false);
+    useLabStore.getState().focusWhiteboard();
+    expect(useLabStore.getState().whiteboardFocused).toBe(false);
+
+    useLabStore.getState().resetLabSession();
+  });
+
+  it('builds 4 interactive UNIKOM Courtyard WC stalls with hinged open/close doors and dynamic stall collision', () => {
+    // Player can walk through breezeway (z=27.2) onto the Restroom Wing walkway (x=18.8)
+    const breezeway = resolvePlayerMovement(14.5, 27.2, 18.8, 27.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(breezeway).toEqual({ x: 18.8, z: 27.2 });
+
+    const frontOfWc0 = resolvePlayerMovement(18.8, 27.2, 18.8, 30.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(frontOfWc0).toEqual({ x: 18.8, z: 30.85 });
+    expect(getCourtyardGroundY(18.8, 30.85)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
+
+    // Closed WC door blocks walking through the doorway threshold (x = 20.18)
+    const blockedClosed = resolvePlayerMovement(
+      19.5,
+      30.85,
+      20.2,
+      30.85,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false]
+    );
+    expect(blockedClosed.x).toBe(19.5);
+
+    // Opening WC Pria 1 lets player walk straight through the doorway & inside the WC stall, while back wall remains solid
+    const throughDoorWc0 = resolvePlayerMovement(
+      19.5,
+      30.85,
+      20.2,
+      30.85,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [true, false, false, false]
+    );
+    expect(throughDoorWc0.x).toBe(20.2);
+    const insideWc0 = resolvePlayerMovement(
+      20.2,
+      30.85,
+      21.4,
+      30.85,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [true, false, false, false]
+    );
+    expect(insideWc0.x).toBe(21.4);
+    expect(getCourtyardGroundY(21.4, 30.85)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
+
+    const blockedBackWall = resolvePlayerMovement(
+      21.4,
+      30.85,
+      23.2,
+      30.85,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [true, false, false, false]
+    );
+    expect(blockedBackWall.x).toBe(21.4);
+
+    // Verify all 4 door pivots, hitboxes, interiors, and smooth hinge swing animation
+    const scene = new THREE.Scene();
+    const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
+    expect(COURTYARD_WC_STALLS).toHaveLength(4);
+    for (let i = 0; i < 4; i += 1) {
+      expect(courtyard.group.getObjectByName(`CourtyardWcDoorPivot-${i}`)).toBeDefined();
+      expect(courtyard.group.getObjectByName(`CourtyardWcInterior-${i}`)).toBeDefined();
+      expect(
+        courtyard.interactables.find((o) => o.userData?.part === `COURTYARD_WC_DOOR_${i}`)
+      ).toBeDefined();
+    }
+
+    const pivot0 = courtyard.group.getObjectByName('CourtyardWcDoorPivot-0')!;
+    const pivot1 = courtyard.group.getObjectByName('CourtyardWcDoorPivot-1')!;
+    for (let step = 0; step < 30; step += 1) {
+      courtyard.update(0.05, step * 50, 1, true, [true, false, false, true]);
+    }
+    expect(pivot0.rotation.y).toBeGreaterThan(1.4);
+    expect(pivot1.rotation.y).toBeCloseTo(0, 2);
+
+    // Store toggle + remote sync
+    useLabStore.getState().resetLabSession();
+    useLabStore.getState().toggleCourtyardWcDoor(2);
+    expect(useLabStore.getState().courtyardWcDoorsOpen).toEqual([false, false, true, false]);
+    useLabStore.getState().applyRemoteRoomEnvironment({
+      courtyardWcDoorsOpen: [true, true, false, false],
+    });
+    expect(useLabStore.getState().courtyardWcDoorsOpen).toEqual([true, true, false, false]);
+    useLabStore.getState().resetLabSession();
+
     courtyard.dispose();
   });
 });

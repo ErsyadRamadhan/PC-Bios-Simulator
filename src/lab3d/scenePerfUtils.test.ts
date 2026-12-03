@@ -1,0 +1,85 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+
+describe('scenePerfUtils', () => {
+  it('merges static unnamed opaque meshes sharing material and shadow flags while preserving exclusions', () => {
+    const root = new THREE.Group();
+    const sharedMat = new THREE.MeshStandardMaterial({ color: 0x336699 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.4,
+    });
+
+    // 4 static unnamed boxes sharing sharedMat -> should merge into 1 draw call
+    for (let i = 0; i < 4; i += 1) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sharedMat);
+      m.position.set(i * 2, 0.5, 0);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      root.add(m);
+    }
+
+    // 2 transparent meshes -> must NOT be merged (preserves back-to-front sorting)
+    const pane1 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glassMat);
+    const pane2 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glassMat);
+    root.add(pane1, pane2);
+
+    // Excluded dynamic subtree & interactable hitbox -> must NOT be merged
+    const doorPivot = new THREE.Group();
+    const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 0.1), sharedMat);
+    doorPivot.add(doorLeaf);
+    root.add(doorPivot);
+
+    const hitbox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sharedMat);
+    root.add(hitbox);
+
+    const result = batchStaticMeshes(root, {
+      excludeSubtrees: [doorPivot],
+      excludeObjects: [hitbox],
+      batchNamePrefix: 'TestBatch',
+    });
+
+    expect(result.sourceMeshCount).toBe(4);
+    expect(result.batchCount).toBe(1);
+    expect(result.mergedMeshes[0].name).toBe('TestBatch-0');
+    expect(result.mergedMeshes[0].castShadow).toBe(true);
+    expect(result.mergedMeshes[0].receiveShadow).toBe(true);
+    expect(result.mergedMeshes[0].matrixAutoUpdate).toBe(false);
+    // Transparent panes, doorPivot child, and hitbox remain untouched in scene graph
+    expect(pane1.parent).toBe(root);
+    expect(pane2.parent).toBe(root);
+    expect(doorLeaf.parent).toBe(doorPivot);
+    expect(hitbox.parent).toBe(root);
+
+    result.dispose();
+    sharedMat.dispose();
+    glassMat.dispose();
+  });
+
+  it('freezes static transforms while keeping dynamic subtrees and their ancestor chain dynamic', () => {
+    const root = new THREE.Group();
+    const staticChild = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial()
+    );
+    const container = new THREE.Group();
+    const dynamicPivot = new THREE.Group();
+    const dynamicChild = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial()
+    );
+    dynamicPivot.add(dynamicChild);
+    container.add(dynamicPivot);
+    root.add(staticChild, container);
+
+    freezeStaticTransforms(root, [dynamicPivot]);
+
+    expect(staticChild.matrixAutoUpdate).toBe(false);
+    expect(root.matrixAutoUpdate).toBe(true);
+    expect(container.matrixAutoUpdate).toBe(true);
+    expect(dynamicPivot.matrixAutoUpdate).toBe(true);
+    expect(dynamicChild.matrixAutoUpdate).toBe(true);
+  });
+});

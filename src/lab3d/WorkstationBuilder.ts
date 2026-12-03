@@ -14,6 +14,7 @@ import {
 } from './labLayout';
 import type { MonitorTextureManager } from './MonitorTextureManager';
 import type { SharedLabTextures } from './proceduralTextures';
+import { batchStaticMeshes, freezeStaticTransforms, type StaticBatchResult } from './scenePerfUtils';
 
 export interface InteractableUserData {
   pcId: WorkstationId;
@@ -749,6 +750,37 @@ export function buildAllWorkstations(
   instLegs.instanceMatrix.needsUpdate = true;
   instCrossbars.instanceMatrix.needsUpdate = true;
   fieldGroup.add(instLegs, instCrossbars);
+
+  // Batch static workstation geometry across all 16 desks/towers/monitors/keyboards/mice
+  // and per-chair static parts (while keeping chairs, USB groups, screens & hitboxes dynamic)
+  const workstationBatches: StaticBatchResult[] = [];
+  const dynamicWorkstationSubtrees: THREE.Object3D[] = [];
+  const excludedWorkstationObjects: THREE.Object3D[] = [...interactableMeshes];
+  for (const rig of rigs.values()) {
+    workstationBatches.push(
+      batchStaticMeshes(rig.chairGroup, {
+        excludeObjects: interactableMeshes,
+        batchNamePrefix: `ChairStaticBatch-${rig.pcId}`,
+      })
+    );
+    dynamicWorkstationSubtrees.push(
+      rig.chairGroup,
+      rig.usbStickGroup,
+      rig.usbDeskGroup,
+      rig.usbDeskDropGroup,
+      rig.usbPortHighlightMesh
+    );
+    excludedWorkstationObjects.push(rig.screenMesh, rig.screenFocusAnchor);
+  }
+  workstationBatches.push(
+    batchStaticMeshes(fieldGroup, {
+      excludeSubtrees: dynamicWorkstationSubtrees,
+      excludeObjects: excludedWorkstationObjects,
+      batchNamePrefix: 'WorkstationFieldStaticBatch',
+    })
+  );
+  freezeStaticTransforms(fieldGroup, dynamicWorkstationSubtrees);
+
   scene.add(fieldGroup);
 
   const syncFromStore = (
@@ -834,6 +866,7 @@ export function buildAllWorkstations(
     setChairSeatedOffset,
     dispose: () => {
       scene.remove(fieldGroup);
+      workstationBatches.forEach((b) => b.dispose());
       acerInstances.forEach((inst) => inst.dispose());
       acerResources.dispose();
       geometries.forEach((g) => g.dispose());

@@ -304,7 +304,15 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
               holder.add(aligned);
               holder.rotation.z = slot.leanZ ?? 0.085;
               slot.bikeRoot.add(holder);
+              // Detach procedural fallback subtree once the GLB mounts so Three.js skips traversing it
               slot.fallbackGroup.visible = false;
+              slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
+              // Freeze static parked bike transforms to avoid redundant per-frame matrix updates
+              holder.updateMatrixWorld(true);
+              holder.traverse((n) => {
+                n.updateMatrix();
+                n.matrixAutoUpdate = false;
+              });
             }
           },
           undefined,

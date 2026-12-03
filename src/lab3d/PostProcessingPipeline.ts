@@ -111,8 +111,10 @@ export function createPostProcessingPipeline(
 
     const composer = new EffectComposer(renderer, renderTarget);
     const renderPass = new RenderPass(scene, camera);
+    // Run UnrealBloomPass at 0.5x internal resolution: soft Gaussian bloom is visually
+    // identical while slashing fullscreen bloom fillrate & mip-chain bandwidth by 75%.
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(1, width), Math.max(1, height)),
+      new THREE.Vector2(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5))),
       0.22, // strength
       0.52, // radius
       0.92 // high threshold: only bright sun/sky/LEDs/portal glow
@@ -181,7 +183,10 @@ export function createPostProcessingPipeline(
       const safeH = Math.max(1, h);
       composer.setPixelRatio(pixelRatio);
       composer.setSize(safeW, safeH);
-      bloomPass.resolution.set(safeW, safeH);
+      const bloomW = Math.max(1, Math.floor(safeW * pixelRatio * 0.5));
+      const bloomH = Math.max(1, Math.floor(safeH * pixelRatio * 0.5));
+      bloomPass.resolution.set(bloomW, bloomH);
+      bloomPass.setSize(bloomW, bloomH);
       finishPass.uniforms.uResolution.value.set(safeW * pixelRatio, safeH * pixelRatio);
     };
 

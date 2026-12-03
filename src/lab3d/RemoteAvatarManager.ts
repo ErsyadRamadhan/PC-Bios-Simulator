@@ -586,7 +586,6 @@ function aimBoneInModelSpace(
   hintZ: number
 ): void {
   if (!bone || !bone.parent) return;
-  modelRoot.updateMatrixWorld(true);
   modelRoot.getWorldQuaternion(_aimRootQuatInv).invert();
   bone.parent.getWorldQuaternion(_aimParentWorldQ);
   _aimParentModelQ.copy(_aimRootQuatInv).multiply(_aimParentWorldQ);
@@ -1217,6 +1216,7 @@ export class RemoteAvatarManager {
           entry.root.position.z - cameraPos.z
         ) < 0.75;
       entry.root.visible = !(hiddenForSeat || hiddenTooClose);
+      if (!entry.root.visible) continue;
 
       if (entry.isSpeaking) {
         entry.speakingPulsePhase += clampedDt;
@@ -1354,6 +1354,8 @@ export class RemoteAvatarManager {
         // Model space: +X = avatar left, +Y = up, +Z = forward (works identically on male & female RPM rigs)
         if (emote) {
           const { bones, model } = rigged;
+          // Refresh world matrices ONCE after mixer update (instead of per-bone inside aimBoneInModelSpace)
+          model.updateMatrixWorld(true);
           if (emote === 'RAISE_HAND') {
             const sway = Math.sin(t * 3.6) * 0.045;
             if (bones.head) {
@@ -1367,6 +1369,7 @@ export class RemoteAvatarManager {
             const waveSwing = Math.sin(t * 8.5);
             if (bones.spine) {
               bones.spine.rotation.z = 0.04 + Math.sin(t * 4.25) * 0.03;
+              bones.spine.updateMatrixWorld(true);
             }
             if (bones.head) {
               bones.head.rotation.z = -0.07 + Math.sin(t * 4.25) * 0.06;
@@ -1399,6 +1402,7 @@ export class RemoteAvatarManager {
               const kneeDip = (1 - danceBounce) * 0.075;
               bones.hips.position.y = rigged.restHipsY - kneeDip;
               bones.hips.rotation.y = danceHalf * 0.18;
+              bones.hips.updateMatrixWorld(true);
               // Gently flex knees in sync with hip dip
               aimBoneInModelSpace(
                 model,
@@ -1448,6 +1452,7 @@ export class RemoteAvatarManager {
             if (bones.spine1) {
               bones.spine1.rotation.x = 0.06 + (1 - danceBounce) * 0.06;
             }
+            bones.spine?.updateMatrixWorld(true);
             if (bones.head) {
               bones.head.rotation.x = 0.09 * danceBounce;
               bones.head.rotation.y = -danceHalf * 0.15;
@@ -1526,6 +1531,7 @@ export class RemoteAvatarManager {
               if (bones.spine1) {
                 bones.spine1.rotation.set(-0.04, 0, 0);
               }
+              bones.hips?.updateMatrixWorld(true);
               if (bones.head) {
                 bones.head.rotation.x = -0.14;
                 bones.head.rotation.y = Math.sin(t * 1.1) * 0.16;
@@ -1546,6 +1552,7 @@ export class RemoteAvatarManager {
               if (bones.spine) {
                 bones.spine.rotation.x = -0.12;
                 bones.spine.rotation.z = Math.sin(t * 1.4) * 0.025;
+                bones.spine.updateMatrixWorld(true);
               }
               if (bones.head) {
                 bones.head.rotation.y = Math.sin(t * 1.2) * 0.16;
@@ -1559,9 +1566,11 @@ export class RemoteAvatarManager {
         } else if (isAirborne && !isSeated) {
           // Athletic mid-air jump pose (gentle knee tuck + balance arms, ascending vs landing pitch)
           const { bones, model } = rigged;
+          model.updateMatrixWorld(true);
           const riseFactor = THREE.MathUtils.clamp(verticalVelocity / 5.2, -1, 1);
           if (bones.spine) {
             bones.spine.rotation.x = 0.08 - riseFactor * 0.06;
+            bones.spine.updateMatrixWorld(true);
           }
           aimBoneInModelSpace(model, bones.leftUpLeg, 0.14, -0.78, 0.61, 0, 0.4, 0.9);
           aimBoneInModelSpace(model, bones.leftLeg, 0.06, -0.82, -0.57, 0, 0.4, 0.9);

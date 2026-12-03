@@ -77,6 +77,14 @@ function isLowFurnitureCollider(id: string): boolean {
   );
 }
 
+// Pre-filtered camera-blocking colliders computed once at module load (avoids per-frame string checks)
+const LAB_CAMERA_COLLIDERS: readonly AabbCollider2D[] = LAB_COLLIDERS.filter(
+  (c) => !isLowFurnitureCollider(c.id)
+);
+const LAB_CAMERA_COLLIDERS_DOOR_OPEN: readonly AabbCollider2D[] = LAB_COLLIDERS_DOOR_OPEN.filter(
+  (c) => !isLowFurnitureCollider(c.id)
+);
+
 /**
  * Exact 2D ray-segment vs padded AABB slab intersection.
  * Returns smallest entry fraction t in [0, 1], or 1 if no hit.
@@ -182,11 +190,24 @@ export class ThirdPersonCameraController {
   private readonly pivotPos = new THREE.Vector3();
   private readonly desiredPos = new THREE.Vector3();
   private readonly outPos = new THREE.Vector3();
+  private readonly result: CameraUpdateResult = {
+    position: this.outPos,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    modeBlend: 0,
+    effectiveDistance: 0,
+    shouldShowLocalAvatar: false,
+    shouldHideFirstPersonViewmodel: false,
+  };
   private smoothedYaw = 0;
   private smoothedPitch = 0;
   private modeBlend = 0; // 0 = FPS, 1 = TPP
   private currentDistance = 0;
   private initialized = false;
+  // Stationary collision cache so idle TPP frames skip redundant AABB ray sweeps
+  private lastColKey = '';
+  private lastColFrac = 1;
 
   /**
    * Immediately snaps internal springs to a new spawn/teleport pose so there is no
@@ -204,6 +225,7 @@ export class ThirdPersonCameraController {
     this.smoothedPitch = pitch;
     this.modeBlend = cameraMode === 'TPP' ? 1 : 0;
     this.currentDistance = cameraMode === 'TPP' ? tppDistance : 0;
+    this.lastColKey = '';
     this.initialized = true;
   }
 
@@ -238,16 +260,15 @@ export class ThirdPersonCameraController {
       this.smoothedPitch = input.pitch;
       this.currentDistance = 0;
       this.outPos.copy(input.anchorPos);
-      return {
-        position: this.outPos,
-        yaw: input.yaw,
-        pitch: input.pitch,
-        roll: input.roll,
-        modeBlend: 0,
-        effectiveDistance: 0,
-        shouldShowLocalAvatar: false,
-        shouldHideFirstPersonViewmodel: false,
-      };
+      this.result.position = this.outPos;
+      this.result.yaw = input.yaw;
+      this.result.pitch = input.pitch;
+      this.result.roll = input.roll;
+      this.result.modeBlend = 0;
+      this.result.effectiveDistance = 0;
+      this.result.shouldShowLocalAvatar = false;
+      this.result.shouldHideFirstPersonViewmodel = false;
+      return this.result;
     }
 
     // Damped follow & rotation scaled cleanly by tppSmoothness (0.2 = snappy, 2.0 = cinematic)
@@ -299,15 +320,29 @@ export class ThirdPersonCameraController {
       this.pivotPos.z + backZ * targetDist + lateralRightZ
     );
 
-    const safeFrac = this.computeCollisionFraction(
-      this.pivotPos.x,
-      this.pivotPos.y,
-      this.pivotPos.z,
-      this.desiredPos.x,
-      this.desiredPos.y,
-      this.desiredPos.z,
-      input.collision
-    );
+    const col = input.collision;
+    const wcBits =
+      (col.courtyardWcDoorsOpen[0] ? 1 : 0) |
+      (col.courtyardWcDoorsOpen[1] ? 2 : 0) |
+      (col.courtyardWcDoorsOpen[2] ? 4 : 0) |
+      (col.courtyardWcDoorsOpen[3] ? 8 : 0);
+    const colKey = `${this.pivotPos.x.toFixed(3)}|${this.pivotPos.y.toFixed(3)}|${this.pivotPos.z.toFixed(3)}|${this.desiredPos.x.toFixed(3)}|${this.desiredPos.y.toFixed(3)}|${this.desiredPos.z.toFixed(3)}|${col.location}|${col.glassDoorOpen ? 1 : 0}|${col.playerInLabRoom ? 1 : 0}|${col.betuahFloor}|${col.betuahInClub ? 1 : 0}|${wcBits}`;
+    let safeFrac: number;
+    if (colKey === this.lastColKey) {
+      safeFrac = this.lastColFrac;
+    } else {
+      safeFrac = this.computeCollisionFraction(
+        this.pivotPos.x,
+        this.pivotPos.y,
+        this.pivotPos.z,
+        this.desiredPos.x,
+        this.desiredPos.y,
+        this.desiredPos.z,
+        col
+      );
+      this.lastColKey = colKey;
+      this.lastColFrac = safeFrac;
+    }
     const safeDist = targetDist * safeFrac;
 
     // AAA spring response: instant pull-in on wall hit, smooth ease-out when clear
@@ -332,16 +367,15 @@ export class ThirdPersonCameraController {
     this.clampFinalVerticalBounds(this.outPos, input.collision);
 
     const actualDist = this.outPos.distanceTo(input.anchorPos);
-    return {
-      position: this.outPos,
-      yaw: effYaw,
-      pitch: effPitch,
-      roll: input.roll,
-      modeBlend: blend,
-      effectiveDistance: actualDist,
-      shouldShowLocalAvatar: blend > 0.08 && actualDist >= MIN_AVATAR_VISIBLE_DIST,
-      shouldHideFirstPersonViewmodel: blend > 0.35,
-    };
+    this.result.position = this.outPos;
+    this.result.yaw = effYaw;
+    this.result.pitch = effPitch;
+    this.result.roll = input.roll;
+    this.result.modeBlend = blend;
+    this.result.effectiveDistance = actualDist;
+    this.result.shouldShowLocalAvatar = blend > 0.08 && actualDist >= MIN_AVATAR_VISIBLE_DIST;
+    this.result.shouldHideFirstPersonViewmodel = blend > 0.35;
+    return this.result;
   }
 
   private computeCollisionFraction(
@@ -359,11 +393,18 @@ export class ThirdPersonCameraController {
     let bestT = 1;
 
     if (ctx.location === 'LAB') {
-      const baseColliders = ctx.glassDoorOpen ? LAB_COLLIDERS_DOOR_OPEN : LAB_COLLIDERS;
+      const baseColliders = ctx.glassDoorOpen
+        ? LAB_CAMERA_COLLIDERS_DOOR_OPEN
+        : LAB_CAMERA_COLLIDERS;
       for (let i = 0; i < baseColliders.length; i += 1) {
-        const c = baseColliders[i];
-        if (isLowFurnitureCollider(c.id)) continue;
-        const hitT = intersectSegmentAabb2D(ox, oz, dx, dz, c, CAMERA_COLLISION_PADDING);
+        const hitT = intersectSegmentAabb2D(
+          ox,
+          oz,
+          dx,
+          dz,
+          baseColliders[i],
+          CAMERA_COLLISION_PADDING
+        );
         if (hitT < bestT) bestT = hitT;
       }
       // Also respect closed UNIKOM Courtyard WC doors

@@ -529,6 +529,27 @@ export class LabSceneEngine {
   private lastTppShowLocalAvatar = false;
   private lastTppHideFpViewmodel = false;
   private lastTppEffectiveDist = 0;
+  private initSceneMs = 0;
+  private perfHudEl: HTMLDivElement | null = null;
+  private readonly perfFrameRing = new Float32Array(120);
+  private readonly perfCpuRing = new Float32Array(120);
+  private perfRingIdx = 0;
+  private perfRingCount = 0;
+  private lastPerfHudUpdateMs = 0;
+  private cachedLabRoomTargets: THREE.Object3D[] = [];
+  private lastHoverCheckKey = '';
+  private lastHoverCheckMs = 0;
+  private lastBgWorkstationSyncMs = 0;
+  private readonly cachedVoiceRemotePositions: Record<string, PlayerPosition> = {};
+  private shadowDirty = true;
+  private lastShadowUpdateMs = 0;
+  private shadowBurstUntilMs = 0;
+  private lastShadowStateSig = '';
+  private lastShadowPlayerX = 0;
+  private lastShadowPlayerY = 0;
+  private lastShadowPlayerZ = 0;
+  private startupShadowRefreshCount = 0;
+  private readonly startupAtMs = performance.now();
   private foodEatAnimUntilMs = 0;
   private hoveredBetuahTablePoint: { x: number; y: number; z: number } | null = null;
   private hoveredPlacedFoodId: string | null = null;
@@ -699,9 +720,24 @@ export class LabSceneEngine {
     );
     this.projectorCssCamera.rotation.order = 'YXZ';
 
+    const initStartMs = performance.now();
     this.initRenderersAndScene(w, h);
+    this.initSceneMs = performance.now() - initStartMs;
+    if (typeof window !== 'undefined' && window.location.search.includes('perf=1')) {
+      const el = document.createElement('div');
+      el.id = 'lab-perf-overlay';
+      el.setAttribute('data-testid', 'lab-perf-overlay');
+      el.style.cssText =
+        'position:fixed;left:10px;bottom:52px;z-index:9999;pointer-events:none;background:rgba(8,15,30,0.88);color:#e2f1ff;font:600 11px/1.45 "IBM Plex Mono",Consolas,monospace;padding:6px 9px;border-radius:3px;border:1px solid #38bdf8;white-space:pre;';
+      el.textContent = `INIT: ${this.initSceneMs.toFixed(0)}ms`;
+      document.body.appendChild(el);
+      this.perfHudEl = el;
+      if (this.webglRenderer) {
+        this.webglRenderer.info.autoReset = false;
+      }
+    }
     this.bindEvents();
-    this.syncWorkstations(performance.now());
+    this.syncWorkstations(performance.now(), true);
     this.startLoop();
   }
 
@@ -760,6 +796,8 @@ export class LabSceneEngine {
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;
@@ -913,12 +951,15 @@ export class LabSceneEngine {
       this.monitorTextures = new MonitorTextureManager();
       this.roomHandle = buildLabRoom(this.scene, this.textures);
       this.courtyardHandle = buildLabCourtyard(this.scene, { loadExternalModels: true });
+      this.cachedLabRoomTargets = [
+        ...this.roomHandle.roomInteractables,
+        ...this.courtyardHandle.interactables,
+      ];
       this.roomHandle.applyQuality(initQuality);
       this.courtyardHandle.applyQuality(initQuality);
-      this.betuahHandle = buildBetuahVenue(this.scene);
+      // Lazy-build Warmindo Betuah on demand when entering BETUAH to keep Lab startup & VRAM lean
       this.betuahPlacedFoodGroup = new THREE.Group();
       this.betuahPlacedFoodGroup.name = 'BetuahPlacedFoodGroup';
-      this.betuahHandle.group.add(this.betuahPlacedFoodGroup);
       this.workstations = buildAllWorkstations(this.scene, this.textures, this.monitorTextures);
       this.applyLocationVisibility(useLabStore.getState().activeLocation);
       this.remoteAvatars = new RemoteAvatarManager(this.scene);
@@ -2937,9 +2978,10 @@ export class LabSceneEngine {
       const projHits = this.raycaster.intersectObjects(this.roomHandle.projectorInteractables, false);
       this.raycaster.far = 4.6 + clickReachBonus;
       const lightHits = this.raycaster.intersectObjects(this.roomHandle.lightSwitchInteractables, false);
-      const labRoomTargets = this.courtyardHandle
-        ? [...this.roomHandle.roomInteractables, ...this.courtyardHandle.interactables]
-        : this.roomHandle.roomInteractables;
+      const labRoomTargets =
+        this.cachedLabRoomTargets.length > 0
+          ? this.cachedLabRoomTargets
+          : this.roomHandle.roomInteractables;
       const roomHits = this.raycaster
         .intersectObjects(labRoomTargets, false)
         .filter((h) => h.object.userData?.part && h.object.userData?.active !== false);
@@ -3783,8 +3825,21 @@ export class LabSceneEngine {
     this.keys.delete(e.code);
   };
 
+  private ensureBetuahBuilt(): void {
+    if (this.betuahHandle || this.disposed) return;
+    this.betuahHandle = buildBetuahVenue(this.scene);
+    if (!this.betuahPlacedFoodGroup) {
+      this.betuahPlacedFoodGroup = new THREE.Group();
+      this.betuahPlacedFoodGroup.name = 'BetuahPlacedFoodGroup';
+    }
+    this.betuahHandle.group.add(this.betuahPlacedFoodGroup);
+  }
+
   private applyLocationVisibility(location: WorldLocation): void {
     const inBetuah = location === 'BETUAH';
+    if (inBetuah) {
+      this.ensureBetuahBuilt();
+    }
     if (this.roomHandle) {
       this.roomHandle.group.visible = !inBetuah;
     }
@@ -3851,8 +3906,9 @@ export class LabSceneEngine {
       }
       this.postProcess?.setMode('LAB');
       if (this.webglRenderer) {
-        this.webglRenderer.shadowMap.autoUpdate = true;
+        this.webglRenderer.shadowMap.autoUpdate = false;
         this.webglRenderer.shadowMap.needsUpdate = true;
+        this.shadowDirty = true;
         this.webglRenderer.toneMappingExposure = 1.06;
       }
     }
@@ -4095,6 +4151,14 @@ export class LabSceneEngine {
     this.lastTppEffectiveDist = camResult.effectiveDistance;
 
     const tppReachBonus = this.lastTppEffectiveDist;
+    const hoverNowMs = performance.now();
+    const hoverKey = `${this.camera.position.x.toFixed(3)}|${this.camera.position.y.toFixed(3)}|${this.camera.position.z.toFixed(3)}|${this.camera.rotation.x.toFixed(3)}|${this.camera.rotation.y.toFixed(3)}|${storeNow.activeLocation}|${storeNow.heldUsbPcId ?? ''}|${storeNow.heldBetuahFood ?? ''}|${this.placedFoodHitboxes.size}`;
+    if (hoverKey === this.lastHoverCheckKey && hoverNowMs - this.lastHoverCheckMs < 120) {
+      return;
+    }
+    this.lastHoverCheckKey = hoverKey;
+    this.lastHoverCheckMs = hoverNowMs;
+
     if (storeNow.activeLocation === 'BETUAH') {
       storeNow.setNearExitPortal(
         isNearBetuahEntrance(this.playerPos.x, this.playerPos.z, storeNow.betuahFloor)
@@ -4223,9 +4287,10 @@ export class LabSceneEngine {
           false
         );
         this.raycaster.far = 4.6 + tppReachBonus;
-        const labRoomTargets = this.courtyardHandle
-          ? [...this.roomHandle.roomInteractables, ...this.courtyardHandle.interactables]
-          : this.roomHandle.roomInteractables;
+        const labRoomTargets =
+          this.cachedLabRoomTargets.length > 0
+            ? this.cachedLabRoomTargets
+            : this.roomHandle.roomInteractables;
         const roomHits = this.raycaster.intersectObjects(
           labRoomTargets,
           false
@@ -4351,12 +4416,24 @@ export class LabSceneEngine {
     }
   }
 
-  private syncWorkstations(nowMs: number): void {
+  private syncWorkstations(nowMs: number, forceAll = false): void {
     if (!this.workstations) return;
-    const heldUsbPcId = useLabStore.getState().heldUsbPcId;
-    for (const pcId of WORKSTATION_IDS) {
-      const snap = getWorkstationStore(pcId).getState();
-      this.workstations.syncFromStore(pcId, snap, nowMs, heldUsbPcId);
+    const lab = useLabStore.getState();
+    const heldUsbPcId = lab.heldUsbPcId;
+    const syncAll =
+      forceAll || heldUsbPcId !== null || nowMs - this.lastBgWorkstationSyncMs >= 120;
+    if (syncAll) {
+      this.lastBgWorkstationSyncMs = nowMs;
+      for (const pcId of WORKSTATION_IDS) {
+        const snap = getWorkstationStore(pcId).getState();
+        this.workstations.syncFromStore(pcId, snap, nowMs, heldUsbPcId);
+      }
+      return;
+    }
+    const focused = lab.focusedWorkstationId;
+    if (focused) {
+      const snap = getWorkstationStore(focused).getState();
+      this.workstations.syncFromStore(focused, snap, nowMs, null);
     }
   }
 
@@ -4603,7 +4680,10 @@ export class LabSceneEngine {
     const mp = useMultiplayerStore.getState();
     const lab = useLabStore.getState();
 
-    const remotePositions: Record<string, PlayerPosition> = {};
+    const remotePositions = this.cachedVoiceRemotePositions;
+    for (const key in remotePositions) {
+      delete remotePositions[key];
+    }
     for (const p of mp.players) {
       if (p.player_id !== mp.playerId && p.connection_status === 'online') {
         remotePositions[p.player_id] = { x: p.pos_x, y: p.pos_y, z: p.pos_z };
@@ -4644,7 +4724,9 @@ export class LabSceneEngine {
 
     const frame = (nowMs: number) => {
       if (this.disposed) return;
-      const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - lastTime) / 1000));
+      const frameStartCpuMs = this.perfHudEl ? performance.now() : 0;
+      const rawDeltaMs = Math.max(0.1, nowMs - lastTime);
+      const dtSec = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000));
       lastTime = nowMs;
 
       const lab = useLabStore.getState();
@@ -4922,8 +5004,52 @@ export class LabSceneEngine {
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);
         this.roomHandle?.whiteboard.flushTexture();
+
+        // Smart shadow-map scheduling: re-rasterize shadows on state/door/light changes,
+        // async GLB arrival milestones, or throttled ~15Hz while TPP avatar/remote avatars move (0Hz when stationary).
+        if (this.webglRenderer && lab.graphicsQuality !== 'LOW') {
+          const shadowStateSig = `${lab.glassDoorOpen ? 1 : 0}${lab.cabinetDoorOpen ? 1 : 0}${lab.serverRackDoorOpen ? 1 : 0}${lab.mainPowerOn ? 1 : 0}${lab.ceilingLightsOn ? 1 : 0}${lab.courtyardWcDoorsOpen.map((o) => (o ? 1 : 0)).join('')}|${lab.graphicsQuality}|${lab.cameraMode}|${outdoorBlend >= 0.05 ? 1 : 0}`;
+          if (shadowStateSig !== this.lastShadowStateSig) {
+            this.lastShadowStateSig = shadowStateSig;
+            this.shadowDirty = true;
+            this.shadowBurstUntilMs = nowMs + 950;
+          }
+          // Catch async GLB trees/motorcycles finishing load in courtyard
+          const elapsedStartup = nowMs - this.startupAtMs;
+          if (
+            (this.startupShadowRefreshCount === 0 && elapsedStartup > 1600) ||
+            (this.startupShadowRefreshCount === 1 && elapsedStartup > 3600)
+          ) {
+            this.startupShadowRefreshCount += 1;
+            this.shadowDirty = true;
+          }
+          const playerMoved =
+            Math.abs(this.playerPos.x - this.lastShadowPlayerX) > 0.015 ||
+            Math.abs(this.playerPos.y - this.lastShadowPlayerY) > 0.015 ||
+            Math.abs(this.playerPos.z - this.lastShadowPlayerZ) > 0.015;
+          const hasRemoteAvatars = useMultiplayerStore.getState().players.length > 1;
+          const dynamicShadowMoving =
+            nowMs < this.shadowBurstUntilMs ||
+            (this.lastTppShowLocalAvatar && (playerMoved || this.isAirborne || lab.activeEmote !== null)) ||
+            hasRemoteAvatars;
+
+          if (this.shadowDirty || (dynamicShadowMoving && nowMs - this.lastShadowUpdateMs >= 66)) {
+            this.webglRenderer.shadowMap.needsUpdate = true;
+            this.shadowDirty = false;
+            this.lastShadowUpdateMs = nowMs;
+            this.lastShadowPlayerX = this.playerPos.x;
+            this.lastShadowPlayerY = this.playerPos.y;
+            this.lastShadowPlayerZ = this.playerPos.z;
+          }
+        }
       }
-      if (lab.activeLocation === 'BETUAH' || lab.betuahTvPoweredOn || this.lastClubProximity > 0) {
+      if (lab.activeLocation === 'BETUAH' && !this.betuahHandle) {
+        this.ensureBetuahBuilt();
+      }
+      if (
+        this.betuahHandle &&
+        (lab.activeLocation === 'BETUAH' || lab.betuahTvPoweredOn || this.lastClubProximity > 0)
+      ) {
         const clubAudioState =
           lab.activeLocation === 'BETUAH'
             ? getBetuahClubAudioLevel(this.playerPos.x, this.playerPos.y, this.playerPos.z)
@@ -4986,6 +5112,9 @@ export class LabSceneEngine {
           this.betuahTvCutoutMesh?.visible ||
           this.isFlatFocusActive
       );
+      if (this.perfHudEl && this.webglRenderer) {
+        this.webglRenderer.info.reset();
+      }
       if (this.postProcess) {
         this.postProcess.render(bypassPostForCutout);
       } else {
@@ -5022,6 +5151,43 @@ export class LabSceneEngine {
         this.cssRenderer.render(this.monitorCssScene, this.camera);
       }
 
+      if (this.perfHudEl) {
+        const cpuMs = performance.now() - frameStartCpuMs;
+        this.perfFrameRing[this.perfRingIdx] = rawDeltaMs;
+        this.perfCpuRing[this.perfRingIdx] = cpuMs;
+        this.perfRingIdx = (this.perfRingIdx + 1) % this.perfFrameRing.length;
+        if (this.perfRingCount < this.perfFrameRing.length) this.perfRingCount += 1;
+        if (nowMs - this.lastPerfHudUpdateMs >= 250 && this.perfRingCount > 5) {
+          this.lastPerfHudUpdateMs = nowMs;
+          const n = this.perfRingCount;
+          const sorted: number[] = [];
+          let sumFt = 0;
+          let sumCpu = 0;
+          for (let i = 0; i < n; i += 1) {
+            const ft = this.perfFrameRing[i];
+            sorted.push(ft);
+            sumFt += ft;
+            sumCpu += this.perfCpuRing[i];
+          }
+          sorted.sort((a, b) => a - b);
+          const avgFt = sumFt / n;
+          const avgCpu = sumCpu / n;
+          const p95Ft = sorted[Math.min(n - 1, Math.floor(n * 0.95))];
+          const p99Ft = sorted[Math.min(n - 1, Math.floor(n * 0.99))];
+          const avgFps = 1000 / Math.max(0.1, avgFt);
+          const low1PctFps = 1000 / Math.max(0.1, p99Ft);
+          const info = this.webglRenderer?.info;
+          const memInfo = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+          const heapMb = memInfo ? `${(memInfo.usedJSHeapSize / 1048576).toFixed(1)}MB` : 'N/A';
+          this.perfHudEl.textContent =
+            `INIT: ${this.initSceneMs.toFixed(0)}ms | HEAP: ${heapMb}\n` +
+            `FPS: ${avgFps.toFixed(1)} (1% low: ${low1PctFps.toFixed(1)})\n` +
+            `FT: ${avgFt.toFixed(2)}ms (p95: ${p95Ft.toFixed(2)}ms) | CPU: ${avgCpu.toFixed(2)}ms\n` +
+            `CALLS: ${info?.render.calls ?? 0} | TRIS: ${info?.render.triangles ?? 0}\n` +
+            `GEO: ${info?.memory.geometries ?? 0} | TEX: ${info?.memory.textures ?? 0}`;
+        }
+      }
+
       this.rafId = window.requestAnimationFrame(frame);
     };
 
@@ -5051,6 +5217,10 @@ export class LabSceneEngine {
     this.unsubLabStore?.();
     this.unsubMultiplayerStore?.();
     this.unsubVoiceStore?.();
+    if (this.perfHudEl) {
+      this.perfHudEl.remove();
+      this.perfHudEl = null;
+    }
 
     this.remoteAvatars?.dispose();
     this.projectorBeamSampler.dispose();

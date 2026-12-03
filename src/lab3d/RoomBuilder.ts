@@ -13,6 +13,7 @@ import {
 } from './labLayout';
 import type { SharedLabTextures } from './proceduralTextures';
 import { buildRealisticServerRack } from './ServerRackBuilder';
+import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 import { WhiteboardSurface } from './WhiteboardCanvas';
 
 export interface ProjectorBeamState {
@@ -1941,7 +1942,10 @@ export function buildLabRoom(
   corridorSpillLight.position.set(doorX, 2.0, doorZ - 0.55);
   group.add(corridorSpillLight);
 
+  let lastCeilingLightsOn: boolean | null = null;
   const setCeilingLightsOn = (on: boolean) => {
+    if (lastCeilingLightsOn === on) return;
+    lastCeilingLightsOn = on;
     for (const pt of cornerLights) {
       pt.intensity = on ? 1.15 : 0;
     }
@@ -2061,6 +2065,37 @@ export function buildLabRoom(
     }
   };
 
+  // Batch static architectural/furniture meshes and freeze static transforms in Lab room
+  const dynamicRoomSubtrees: THREE.Object3D[] = [
+    glassDoorPivot,
+    cabLeftPivot,
+    cabRightPivot,
+    mcbLeverPivot,
+    wallAcRemote.group,
+    serverRack.group,
+    hourPivot,
+    minutePivot,
+    secondPivot,
+    beamPivot,
+    ...acLouverPivots,
+    ...acMistStrips.map((s) => s.mesh),
+    ...lightSwitchRockerPivots,
+    ...Array.from(itemMeshMap.values()).map((entry) => entry.group),
+  ];
+  const roomStaticBatch = batchStaticMeshes(group, {
+    excludeSubtrees: dynamicRoomSubtrees,
+    excludeObjects: [
+      wbBoard,
+      projChassis,
+      wallPlate,
+      wallButtonFace,
+      ...lightSwitchInteractables,
+      ...roomInteractables,
+    ],
+    batchNamePrefix: 'LabRoomStaticBatch',
+  });
+  freezeStaticTransforms(group, dynamicRoomSubtrees);
+
   scene.add(group);
 
   const applyQuality = (quality: GraphicsQuality) => {
@@ -2099,6 +2134,7 @@ export function buildLabRoom(
     updateRealtimeClock,
     dispose: () => {
       scene.remove(group);
+      roomStaticBatch.dispose();
       whiteboard.dispose();
       wallAcRemote.dispose();
       serverRack.dispose();

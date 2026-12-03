@@ -1128,7 +1128,7 @@ class MultiplayerService {
     if (now - this.lastStateBroadcastAt < 60) return;
 
     const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}`;
-    if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 1500) {
+    if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 4000) {
       return;
     }
 

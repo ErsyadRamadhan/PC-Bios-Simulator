@@ -37,6 +37,7 @@ import {
   createOpenSourceMotorcycleManager,
   type OpenSourceBikeVariant,
 } from './OpenSourceMotorcycleLoader';
+import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 
 export interface LabCourtyardOptions {
   loadExternalModels?: boolean;
@@ -2851,6 +2852,7 @@ export function buildLabCourtyard(
               clone.rotation.y = slot.rotY;
               clone.scale.set(slot.scale, slot.scaleY ?? slot.scale, slot.scale);
               group.add(clone);
+              freezeStaticTransforms(clone);
 
               // Crown each sculpted GLB trunk with dense multi-layered botanical alpha-cutout leaf cards
               const canopyY = slot.y + slot.scale * 2.15;
@@ -3666,11 +3668,30 @@ export function buildLabCourtyard(
   }
   group.add(bikesGroup);
 
+  // Batch static opaque architectural/prop meshes and freeze static transforms to slash draw calls & CPU matrix work
+  const dynamicCourtyardSubtrees: THREE.Object3D[] = [
+    lowQualityOptionalGroup,
+    bikesGroup,
+    proceduralShadeFallback,
+    skyDomeHandle.mesh,
+    driftingLeaves.mesh,
+    betuahPortal.group,
+    ...wcDoorPivots,
+  ];
+  const courtyardStaticBatch = batchStaticMeshes(group, {
+    excludeSubtrees: dynamicCourtyardSubtrees,
+    excludeObjects: interactables,
+    batchNamePrefix: 'CourtyardStaticBatch',
+  });
+  freezeStaticTransforms(group, dynamicCourtyardSubtrees);
+
   scene.add(group);
 
   // =========================================================================
   // 13. UPDATE, QUALITY SCALING & CLEAN DISPOSAL
   // =========================================================================
+  let qualityAllowsShadows = true;
+
   const update = (
     dtSec: number,
     nowMs: number,
@@ -3680,32 +3701,52 @@ export function buildLabCourtyard(
   ) => {
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
     const timeSec = nowMs * 0.001;
-    windTimeUniform.value = timeSec;
-    skyDomeHandle.update(timeSec);
-    driftingLeaves.update(dtSec, timeSec);
+    const outdoorVisible = blend >= 0.05 || glassDoorOpen;
+
+    // Gate outdoor sun shadow rasterization when player is fully indoors behind a closed door
+    const wantSunShadow = qualityAllowsShadows && blend >= 0.05;
+    if (courtyardSun.castShadow !== wantSunShadow) {
+      courtyardSun.castShadow = wantSunShadow;
+    }
+
+    if (outdoorVisible) {
+      windTimeUniform.value = timeSec;
+      skyDomeHandle.update(timeSec);
+      if (blend >= 0.05) {
+        driftingLeaves.update(dtSec, timeSec);
+        betuahPortal.update(timeSec, 1.0);
+      }
+    }
 
     courtyardHemi.intensity = 0.05 + 0.56 * blend;
     courtyardSun.intensity = glassDoorOpen
       ? 0.85 + 0.58 * blend
       : 0.05 + 1.38 * blend;
     courtyardSkyBounce.intensity = 0.02 + 0.22 * blend;
-    betuahPortal.update(timeSec, 1.0);
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));
     for (let i = 0; i < wcDoorPivots.length; i += 1) {
       const targetAngle = courtyardWcDoorsOpen[i] ? Math.PI * 0.52 : 0;
-      wcDoorAngles[i] = THREE.MathUtils.lerp(wcDoorAngles[i], targetAngle, doorLerp);
-      wcDoorPivots[i].rotation.y = wcDoorAngles[i];
+      const diff = targetAngle - wcDoorAngles[i];
+      if (Math.abs(diff) > 0.0004) {
+        wcDoorAngles[i] = THREE.MathUtils.lerp(wcDoorAngles[i], targetAngle, doorLerp);
+        wcDoorPivots[i].rotation.y = wcDoorAngles[i];
+      } else if (wcDoorAngles[i] !== targetAngle) {
+        wcDoorAngles[i] = targetAngle;
+        wcDoorPivots[i].rotation.y = targetAngle;
+      }
     }
   };
 
   const applyQuality = (quality: GraphicsQuality) => {
     if (quality === 'LOW') {
+      qualityAllowsShadows = false;
       courtyardSun.castShadow = false;
       lowQualityOptionalGroup.visible = false;
       driftingLeaves.setVisible(false);
     } else if (quality === 'MEDIUM') {
+      qualityAllowsShadows = true;
       courtyardSun.castShadow = true;
       lowQualityOptionalGroup.visible = true;
       driftingLeaves.setVisible(true);
@@ -3715,6 +3756,7 @@ export function buildLabCourtyard(
         courtyardSun.shadow.map = null;
       }
     } else {
+      qualityAllowsShadows = true;
       courtyardSun.castShadow = true;
       lowQualityOptionalGroup.visible = true;
       driftingLeaves.setVisible(true);
@@ -3730,6 +3772,7 @@ export function buildLabCourtyard(
   const dispose = () => {
     disposed = true;
     scene.remove(group);
+    courtyardStaticBatch.dispose();
     skyDomeHandle.dispose();
     driftingLeaves.dispose();
     betuahPortal.dispose();

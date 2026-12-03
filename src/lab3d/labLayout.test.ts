@@ -21,6 +21,7 @@ import {
   AISLE_X,
   CEILING_LAMP_POSITIONS,
   COURTYARD_RESTROOM_TERRACE_Y,
+  COURTYARD_SOUTH_OFFSET,
   COURTYARD_UPPER_Y,
   COURTYARD_WC_STALLS,
   LAB_COLLIDERS,
@@ -506,9 +507,10 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const centerCourtyard = resolvePlayerMovement(-3.75, 8.6, -2.5, 13.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(centerCourtyard).toEqual({ x: -2.5, z: 13.0 });
 
+    const S = COURTYARD_SOUTH_OFFSET;
     const nearSatpamPortal = resolvePlayerMovement(
       POS_SATPAM_PORTAL_POSE.x,
-      21.5,
+      21.5 + S,
       POS_SATPAM_PORTAL_POSE.x,
       POS_SATPAM_PORTAL_POSE.z,
       PLAYER_RADIUS,
@@ -517,49 +519,53 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     );
     expect(nearSatpamPortal).toEqual({ x: POS_SATPAM_PORTAL_POSE.x, z: POS_SATPAM_PORTAL_POSE.z });
 
-    const eastHexWalkway = resolvePlayerMovement(12.2, 22.0, 13.5, 22.8, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(eastHexWalkway).toEqual({ x: 13.5, z: 22.8 });
+    const eastHexWalkway = resolvePlayerMovement(12.2, 22.0 + S, 13.5, 22.8 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(eastHexWalkway).toEqual({ x: 13.5, z: 22.8 + S });
 
     // Walk smoothly into the expanded South-East hex conblock plaza and South-West car parking lot
-    const southEastPlaza = resolvePlayerMovement(4.0, 26.5, 4.0, 31.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(southEastPlaza).toEqual({ x: 4.0, z: 31.0 });
+    const southEastPlaza = resolvePlayerMovement(4.0, 27.4 + S, 4.0, 31.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(southEastPlaza).toEqual({ x: 4.0, z: 31.0 + S });
 
-    const southWestCarLot = resolvePlayerMovement(-9.0, 32.0, -14.0, 32.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(southWestCarLot).toEqual({ x: -14.0, z: 32.0 });
+    // Vertical South retaining wall blocks walking straight through from lower motorcycle yard onto upper plaza
+    const blockedSouthStep = resolvePlayerMovement(0, 25.8 + S, 0, 26.5 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSouthStep.z).toBe(25.8 + S);
 
-    const farWestCarLot = resolvePlayerMovement(-14.0, 32.0, -22.0, 32.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(farWestCarLot).toEqual({ x: -22.0, z: 32.0 });
+    const southWestCarLot = resolvePlayerMovement(-9.0, 32.0 + S, -14.0, 32.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(southWestCarLot).toEqual({ x: -14.0, z: 32.0 + S });
+
+    const farWestCarLot = resolvePlayerMovement(-14.0, 32.0 + S, -22.0, 32.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(farWestCarLot).toEqual({ x: -22.0, z: 32.0 + S });
 
     // Outdoor obstacles stay solid even if glassDoorOpen === false (player closed door behind them)
-    const blockedSatpam = resolvePlayerMovement(-11.8, 21.0, -14.2, 21.0, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    const blockedSatpam = resolvePlayerMovement(-11.8, 21.0 + S, -14.2, 21.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedSatpam.x).toBe(-11.8);
 
-    const blockedBench = resolvePlayerMovement(-4.2, 13.8, -4.2, 15.6, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedBench.z).toBe(13.8);
+    const blockedBench = resolvePlayerMovement(-4.2, 13.8 + S, -4.2, 15.6 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedBench.z).toBe(13.8 + S);
 
-    const blockedBanyan = resolvePlayerMovement(10.5, 16.6, 12.6, 16.6, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    const blockedBanyan = resolvePlayerMovement(10.5, 16.6 + S, 12.6, 16.6 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedBanyan.x).toBe(10.5);
 
-    const blockedEastDivider = resolvePlayerMovement(14.5, 21.0, 16.2, 21.0, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    const blockedEastDivider = resolvePlayerMovement(14.5, 21.0 + S, 16.2, 21.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedEastDivider.x).toBe(14.5);
 
-    const blockedBlackAccord = resolvePlayerMovement(-16.8, 32.0, -16.8, 28.4, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedBlackAccord.z).toBe(32.0);
+    const blockedBlackAccord = resolvePlayerMovement(-16.8, 32.0 + S, -16.8, 28.4 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedBlackAccord.z).toBe(32.0 + S);
 
-    const blockedYellowHatch = resolvePlayerMovement(-13.6, 32.5, -13.6, 36.2, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedYellowHatch.z).toBe(32.5);
+    const blockedYellowHatch = resolvePlayerMovement(-13.6, 32.5 + S, -13.6, 36.2 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedYellowHatch.z).toBe(32.5 + S);
 
-    const blockedTealAtoz = resolvePlayerMovement(3.6, 33.0, 3.6, 36.4, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedTealAtoz.z).toBe(33.0);
+    const blockedTealAtoz = resolvePlayerMovement(3.6, 33.0 + S, 3.6, 36.4 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedTealAtoz.z).toBe(33.0 + S);
 
-    const blockedMossyHero = resolvePlayerMovement(8.5, 31.8, 8.5, 34.2, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedMossyHero.z).toBe(31.8);
+    const blockedMossyHero = resolvePlayerMovement(8.5, 31.8 + S, 8.5, 34.2 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedMossyHero.z).toBe(31.8 + S);
 
-    const blockedSeBench = resolvePlayerMovement(12.2, 26.2, 12.2, 28.4, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedSeBench.z).toBe(26.2);
+    const blockedSeBench = resolvePlayerMovement(12.2, 26.2 + S, 12.2, 28.4 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedSeBench.z).toBe(26.2 + S);
 
-    const blockedSouthWall = resolvePlayerMovement(0, 37.8, 0, 39.2, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedSouthWall.z).toBe(37.8);
+    const blockedSouthWall = resolvePlayerMovement(0, 37.8 + S, 0, 39.2 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedSouthWall.z).toBe(37.8 + S);
 
     // Build and verify all realistic courtyard landmarks, cars, restroom wing, relocated portal, quality scaling, and clean disposal
     const scene = new THREE.Scene();
@@ -577,14 +583,16 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('CourtyardTanjakanRamp')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomRestroomWing')).toBeDefined();
 
-    // Verify continuous two-level courtyard elevation (Lower Lab yard = 0 -> Tanjakan ramp -> Upper Plaza = 1.18m)
+    // Verify continuous two-level courtyard elevation (Lower Lab yard = 0 -> vertical South wall step -> East Tanjakan ramp -> Upper Plaza = 1.18m)
     expect(getCourtyardGroundY(-3.75, 8.6)).toBe(0);
+    expect(getCourtyardGroundY(0, 18.0)).toBe(0); // Spacious flat setback in front of Lab
     expect(getCourtyardGroundY(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z)).toBe(0);
-    expect(getCourtyardGroundY(11.0, 21.0)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2);
-    expect(getCourtyardGroundY(0, 25.0)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2);
-    expect(getCourtyardGroundY(14.5, 22.0)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
-    expect(getCourtyardGroundY(-14.0, 32.0)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
-    expect(getCourtyardGroundY(4.0, 31.0)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(0, 25.0 + S)).toBe(0); // Flat lower motorcycle yard right in front of vertical South wall
+    expect(getCourtyardGroundY(0, 26.8 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Immediate 90-degree step up to Upper Plaza
+    expect(getCourtyardGroundY(11.0, 21.0 + S)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2); // Smooth East Tanjakan ramp
+    expect(getCourtyardGroundY(14.5, 22.0 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(-14.0, 32.0 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(4.0, 31.0 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
     expect(courtyard.group.getObjectByName('SouthTallConcreteWall')).toBeDefined();
     expect(courtyard.group.getObjectByName('CoveredParkingShelter')).toBeDefined();
     expect(courtyard.group.getObjectByName('CarParkingLot')).toBeDefined();
@@ -641,20 +649,22 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
   });
 
   it('builds 4 interactive UNIKOM Courtyard WC stalls with hinged open/close doors and dynamic stall collision', () => {
-    // Player can walk through breezeway (z=27.2) onto the Restroom Wing walkway (x=18.8)
-    const breezeway = resolvePlayerMovement(14.5, 27.2, 18.8, 27.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(breezeway).toEqual({ x: 18.8, z: 27.2 });
+    const S = COURTYARD_SOUTH_OFFSET;
+    // Player can walk through breezeway (z=27.2+S) onto the Restroom Wing walkway (x=18.8)
+    const breezeway = resolvePlayerMovement(14.5, 27.2 + S, 18.8, 27.2 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(breezeway).toEqual({ x: 18.8, z: 27.2 + S });
 
-    const frontOfWc0 = resolvePlayerMovement(18.8, 27.2, 18.8, 30.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(frontOfWc0).toEqual({ x: 18.8, z: 30.85 });
-    expect(getCourtyardGroundY(18.8, 30.85)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
+    const wc0Z = COURTYARD_WC_STALLS[0].doorZ;
+    const frontOfWc0 = resolvePlayerMovement(18.8, 27.2 + S, 18.8, wc0Z, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(frontOfWc0).toEqual({ x: 18.8, z: wc0Z });
+    expect(getCourtyardGroundY(18.8, wc0Z)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
 
     // Closed WC door blocks walking through the doorway threshold (x = 20.18)
     const blockedClosed = resolvePlayerMovement(
       19.5,
-      30.85,
+      wc0Z,
       20.2,
-      30.85,
+      wc0Z,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
@@ -665,9 +675,9 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     // Opening WC Pria 1 lets player walk straight through the doorway & inside the WC stall, while back wall remains solid
     const throughDoorWc0 = resolvePlayerMovement(
       19.5,
-      30.85,
+      wc0Z,
       20.2,
-      30.85,
+      wc0Z,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
@@ -676,22 +686,22 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(throughDoorWc0.x).toBe(20.2);
     const insideWc0 = resolvePlayerMovement(
       20.2,
-      30.85,
+      wc0Z,
       21.4,
-      30.85,
+      wc0Z,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [true, false, false, false]
     );
     expect(insideWc0.x).toBe(21.4);
-    expect(getCourtyardGroundY(21.4, 30.85)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
+    expect(getCourtyardGroundY(21.4, wc0Z)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3);
 
     const blockedBackWall = resolvePlayerMovement(
       21.4,
-      30.85,
+      wc0Z,
       23.2,
-      30.85,
+      wc0Z,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,

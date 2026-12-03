@@ -21,9 +21,9 @@ import {
 import {
   COURTYARD_EAST_RAMP_MAX_X,
   COURTYARD_EAST_RAMP_MIN_X,
-  COURTYARD_SATPAM_LANE_MAX_X,
+  COURTYARD_EAST_RAMP_MIN_Z,
+  COURTYARD_SOUTH_OFFSET,
   COURTYARD_SOUTH_RAMP_MAX_Z,
-  COURTYARD_SOUTH_RAMP_MIN_Z,
   COURTYARD_UPPER_Y,
   COURTYARD_WC_STALLS,
   GLASS_DOOR_BOUNDS,
@@ -33,6 +33,10 @@ import {
   getCourtyardGroundY,
 } from './labLayout';
 import { createRealisticPortal } from './RealisticPortalMesh';
+import {
+  createOpenSourceCarManager,
+  type OpenSourceCarVariant,
+} from './OpenSourceCarLoader';
 import {
   createOpenSourceMotorcycleManager,
   type OpenSourceBikeVariant,
@@ -223,6 +227,12 @@ export function buildLabCourtyard(
   const lowQualityOptionalGroup = new THREE.Group();
   lowQualityOptionalGroup.name = 'CourtyardOptionalDetail';
   group.add(lowQualityOptionalGroup);
+
+  const S = COURTYARD_SOUTH_OFFSET;
+  const southZoneGroup = new THREE.Group();
+  southZoneGroup.name = 'CourtyardSouthZone';
+  southZoneGroup.position.z = S;
+  group.add(southZoneGroup);
 
   // =========================================================================
   // 1. PROCEDURAL WEATHERED TEXTURES (BANDUNG UNIKOM CAMPUS REALISM)
@@ -866,16 +876,16 @@ export function buildLabCourtyard(
 
   const courtyardSun = new THREE.DirectionalLight(0xfff1d6, 0.14);
   courtyardSun.name = 'CourtyardDaylightSun';
-  courtyardSun.position.set(-20, 32, 36);
-  courtyardSun.target.position.set(-3, 0, 23);
+  courtyardSun.position.set(-20, 32, 36 + S * 0.6);
+  courtyardSun.target.position.set(-3, 0, 23 + S * 0.6);
   courtyardSun.castShadow = true;
   courtyardSun.shadow.mapSize.set(2048, 2048);
   courtyardSun.shadow.camera.near = 4;
-  courtyardSun.shadow.camera.far = 96;
-  courtyardSun.shadow.camera.left = -34;
-  courtyardSun.shadow.camera.right = 26;
-  courtyardSun.shadow.camera.top = 32;
-  courtyardSun.shadow.camera.bottom = -32;
+  courtyardSun.shadow.camera.far = 104;
+  courtyardSun.shadow.camera.left = -36;
+  courtyardSun.shadow.camera.right = 28;
+  courtyardSun.shadow.camera.top = 38;
+  courtyardSun.shadow.camera.bottom = -38;
   courtyardSun.shadow.bias = -0.00035;
   courtyardSun.shadow.normalBias = 0.022;
   courtyardSun.shadow.radius = 2.6;
@@ -895,35 +905,35 @@ export function buildLabCourtyard(
   // =========================================================================
   // 4. TWO-LEVEL COURTYARD TERRAIN, 3D SLOPED TANJAKAN & UPPER HEX PLAZA
   // =========================================================================
-  const baseTerrain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(140, 140)), baseTerrainMat);
+  const baseTerrain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(155, 155)), baseTerrainMat);
   baseTerrain.rotation.x = -Math.PI / 2;
-  baseTerrain.position.set(-2, -0.04, 22);
+  baseTerrain.position.set(-2, -0.04, 22 + S * 0.5);
   baseTerrain.receiveShadow = true;
   group.add(baseTerrain);
 
-  // Lower Courtyard rectangular paver field (y = 0: Lab, Pos Satpam, tree-ring benches, Photos 1 & 2)
+  // Lower Courtyard rectangular paver field (y = 0: Lab, wide open plaza, Pos Satpam, tree-ring benches)
   const mainCourtyardFloor = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(34, 20.0)),
+    trackGeo(new THREE.PlaneGeometry(34, 20.0 + S)),
     courtyardPaverMat
   );
   mainCourtyardFloor.rotation.x = -Math.PI / 2;
-  mainCourtyardFloor.position.set(-3.2, 0.0, 17.0);
+  mainCourtyardFloor.position.set(-3.2, 0.0, 17.0 + S * 0.5);
   mainCourtyardFloor.receiveShadow = true;
   group.add(mainCourtyardFloor);
 
-  // Photo 1 foreground mossy concrete slab on lower level (ends cleanly at foot of South Tanjakan z = 23.4)
+  // Photo 1 foreground mossy concrete slab on lower level (extends flush to base of vertical South retaining wall)
   const mossyConcretePad = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(14.0, 4.4)),
+    trackGeo(new THREE.PlaneGeometry(14.0, 7.6)),
     mossyConcretePadMat
   );
   mossyConcretePad.rotation.x = -Math.PI / 2;
-  mossyConcretePad.position.set(-4.2, 0.012, 21.2);
+  mossyConcretePad.position.set(-4.2, 0.012, 22.8 + S);
   mossyConcretePad.receiveShadow = true;
   group.add(mossyConcretePad);
 
   // Photo 2 yellow double strip across central lower paving leading toward East Tanjakan
-  addBox(group, 7.2, 0.006, 0.11, 5.2, 0.016, 19.6, yellowPaintMat, false, true);
-  addBox(group, 7.2, 0.006, 0.11, 5.2, 0.016, 19.85, yellowPaintMat, false, true);
+  addBox(group, 7.2, 0.006, 0.11, 5.2, 0.016, 19.6 + S, yellowPaintMat, false, true);
+  addBox(group, 7.2, 0.006, 0.11, 5.2, 0.016, 19.85 + S, yellowPaintMat, false, true);
 
   // Upper Plateau Hexagonal Mossy Conblock Material (y = COURTYARD_UPPER_Y = 1.18m)
   const southHexTex = hexConblockTex ? trackTex(hexConblockTex.clone()) : null;
@@ -1004,26 +1014,17 @@ export function buildLabCourtyard(
     return mesh;
   };
 
-  // East Tanjakan + corner join (X: 8.8..13.2, Z: 18.4..26.6 -> climbs East toward UNIKOM Blue Building 1 & 2!)
+  // East Tanjakan sloped ramp (X: 8.8..13.2 -> climbs smoothly East toward UNIKOM Blue Building & Upper Plaza!)
   buildRampHeightfield(
     COURTYARD_EAST_RAMP_MIN_X,
     COURTYARD_EAST_RAMP_MAX_X,
-    18.4,
-    COURTYARD_SOUTH_RAMP_MAX_Z,
+    COURTYARD_EAST_RAMP_MIN_Z,
+    COURTYARD_SOUTH_RAMP_MAX_Z - 0.02,
     12,
     16
   );
-  // South Tanjakan (X: -9.6..8.8, Z: 23.4..26.6 -> climbs South toward Car Parking Lot & South Hex Plaza!)
-  buildRampHeightfield(
-    COURTYARD_SATPAM_LANE_MAX_X,
-    COURTYARD_EAST_RAMP_MIN_X,
-    COURTYARD_SOUTH_RAMP_MIN_Z,
-    COURTYARD_SOUTH_RAMP_MAX_Z,
-    18,
-    10
-  );
 
-  // Subtle concrete anti-slip traction ribs embedded flush along the Tanjakan slope for clear visual depth
+  // Subtle concrete anti-slip traction ribs embedded flush along the East Tanjakan slope
   const eastRampLen = Math.hypot(
     COURTYARD_EAST_RAMP_MAX_X - COURTYARD_EAST_RAMP_MIN_X,
     COURTYARD_UPPER_Y
@@ -1036,19 +1037,8 @@ export function buildLabCourtyard(
     const t = i / 6;
     const rx = THREE.MathUtils.lerp(COURTYARD_EAST_RAMP_MIN_X, COURTYARD_EAST_RAMP_MAX_X, t);
     const ry = t * COURTYARD_UPPER_Y + 0.018;
-    const rib = addBox(tanjakanGroup, 0.08, 0.012, 4.8, rx, ry, 20.9, darkPlinthMat, false, true);
+    const rib = addBox(tanjakanGroup, 0.08, 0.012, 7.6, rx, ry, 22.5 + S, darkPlinthMat, false, true);
     rib.rotation.z = eastRampPitch;
-  }
-  const southRampPitch = Math.atan2(
-    COURTYARD_UPPER_Y,
-    COURTYARD_SOUTH_RAMP_MAX_Z - COURTYARD_SOUTH_RAMP_MIN_Z
-  );
-  for (let i = 1; i <= 4; i += 1) {
-    const t = i / 5;
-    const rz = THREE.MathUtils.lerp(COURTYARD_SOUTH_RAMP_MIN_Z, COURTYARD_SOUTH_RAMP_MAX_Z, t);
-    const ry = t * COURTYARD_UPPER_Y + 0.018;
-    const rib = addBox(tanjakanGroup, 18.0, 0.012, 0.08, -0.4, ry, rz, darkPlinthMat, false, true);
-    rib.rotation.x = -southRampPitch;
   }
 
   // Exposed triangular retaining wedge wall on North side of East Tanjakan (exact side-profile triangle!)
@@ -1061,7 +1051,7 @@ export function buildLabCourtyard(
     new THREE.ExtrudeGeometry(eastWedgeShape, { depth: 0.28, bevelEnabled: false })
   );
   const eastWedgeMesh = new THREE.Mesh(eastWedgeGeo, weatheredGrayWallMat);
-  eastWedgeMesh.position.set(COURTYARD_EAST_RAMP_MIN_X, 0, 18.24);
+  eastWedgeMesh.position.set(COURTYARD_EAST_RAMP_MIN_X, 0, 18.24 + S);
   eastWedgeMesh.castShadow = true;
   eastWedgeMesh.receiveShadow = true;
   tanjakanGroup.add(eastWedgeMesh);
@@ -1073,43 +1063,12 @@ export function buildLabCourtyard(
     0.34,
     (COURTYARD_EAST_RAMP_MIN_X + COURTYARD_EAST_RAMP_MAX_X) * 0.5,
     COURTYARD_UPPER_Y * 0.5 + 0.06,
-    18.38,
+    18.38 + S,
     mossCurbMat,
     true,
     true
   );
   eastWedgeCap.rotation.z = eastRampPitch;
-
-  // Exposed triangular retaining wedge wall on West side of South Tanjakan (beside Pos Satpam Portal)
-  const southRampRun = COURTYARD_SOUTH_RAMP_MAX_Z - COURTYARD_SOUTH_RAMP_MIN_Z;
-  const southWedgeShape = new THREE.Shape();
-  southWedgeShape.moveTo(0, 0);
-  southWedgeShape.lineTo(southRampRun, 0);
-  southWedgeShape.lineTo(southRampRun, COURTYARD_UPPER_Y);
-  southWedgeShape.closePath();
-  const southWedgeGeo = trackGeo(
-    new THREE.ExtrudeGeometry(southWedgeShape, { depth: 0.28, bevelEnabled: false })
-  );
-  const southWedgeMesh = new THREE.Mesh(southWedgeGeo, weatheredGrayWallMat);
-  southWedgeMesh.rotation.y = -Math.PI / 2;
-  southWedgeMesh.position.set(COURTYARD_SATPAM_LANE_MAX_X + 0.14, 0, COURTYARD_SOUTH_RAMP_MIN_Z);
-  southWedgeMesh.castShadow = true;
-  southWedgeMesh.receiveShadow = true;
-  tanjakanGroup.add(southWedgeMesh);
-  const southRampLen = Math.hypot(southRampRun, COURTYARD_UPPER_Y);
-  const southWedgeCap = addBox(
-    tanjakanGroup,
-    0.34,
-    0.14,
-    southRampLen + 0.08,
-    COURTYARD_SATPAM_LANE_MAX_X,
-    COURTYARD_UPPER_Y * 0.5 + 0.06,
-    (COURTYARD_SOUTH_RAMP_MIN_Z + COURTYARD_SOUTH_RAMP_MAX_Z) * 0.5,
-    concreteMat,
-    true,
-    true
-  );
-  southWedgeCap.rotation.x = -southRampPitch;
 
   // Exposed vertical 1.18m Concrete Retaining Wall along North-East UNIKOM Terrace (behind Banyan tree, Photo 2/3!)
   addBox(
@@ -1119,7 +1078,7 @@ export function buildLabCourtyard(
     5.2,
     COURTYARD_EAST_RAMP_MAX_X + 0.02,
     COURTYARD_UPPER_Y * 0.5,
-    15.9,
+    15.9 + S,
     weatheredGrayWallMat,
     true,
     true
@@ -1131,7 +1090,7 @@ export function buildLabCourtyard(
     5.3,
     COURTYARD_EAST_RAMP_MAX_X + 0.02,
     COURTYARD_UPPER_Y + 0.05,
-    15.9,
+    15.9 + S,
     mossCurbMat,
     true,
     true
@@ -1143,69 +1102,87 @@ export function buildLabCourtyard(
     5.22,
     COURTYARD_EAST_RAMP_MAX_X + 0.02,
     0.13,
-    15.9,
+    15.9 + S,
     darkPlinthMat,
     false,
     true
   );
 
-  // Exposed vertical 1.18m Concrete Retaining Wall behind Pos Satpam & Terracotta Annex supporting Upper Car Lot
+  // Continuous 90-degree vertical 1.18m Concrete Retaining Wall along the entire South drop-off
+  // (runs behind Pos Satpam, behind the lower motorcycle row, and seamlessly tucks into the East Tanjakan at x=13.2)
+  const southWallMinX = -28.6;
+  const southWallMaxX = COURTYARD_EAST_RAMP_MAX_X + 0.12;
+  const southWallLen = southWallMaxX - southWallMinX;
+  const southWallCenterX = (southWallMinX + southWallMaxX) * 0.5;
+  const southWallZ = COURTYARD_SOUTH_RAMP_MAX_Z - 0.14;
   addBox(
     tanjakanGroup,
-    19.0,
+    southWallLen,
     COURTYARD_UPPER_Y,
     0.38,
-    -19.1,
+    southWallCenterX,
     COURTYARD_UPPER_Y * 0.5,
-    COURTYARD_SOUTH_RAMP_MAX_Z - 0.14,
+    southWallZ,
     weatheredGrayWallMat,
     true,
     true
   );
   addBox(
     tanjakanGroup,
-    19.1,
+    southWallLen + 0.1,
     0.14,
     0.44,
-    -19.1,
-    COURTYARD_UPPER_Y + 0.05,
-    COURTYARD_SOUTH_RAMP_MAX_Z - 0.14,
+    southWallCenterX,
+    COURTYARD_UPPER_Y + 0.02,
+    southWallZ,
     concreteMat,
     true,
     true
   );
+  addBox(
+    tanjakanGroup,
+    southWallLen + 0.04,
+    0.26,
+    0.4,
+    southWallCenterX,
+    0.13,
+    southWallZ,
+    darkPlinthMat,
+    false,
+    true
+  );
   group.add(tanjakanGroup);
 
-  // Upper East Hexagonal Mossy Conblock Walkway (X: 13.2..17.6, Z: 13.6..26.6 at y = 1.18m, Photo 3)
+  // Upper East Hexagonal Mossy Conblock Walkway (X: 13.2..17.6 at y = 1.18m, Photo 3)
   const hexWalkwayEast = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.4, 13.0)), hexConblockMat);
   hexWalkwayEast.rotation.x = -Math.PI / 2;
-  hexWalkwayEast.position.set(15.4, COURTYARD_UPPER_Y + 0.015, 20.1);
+  hexWalkwayEast.position.set(15.4, COURTYARD_UPPER_Y + 0.015, 20.1 + S);
   hexWalkwayEast.receiveShadow = true;
   group.add(hexWalkwayEast);
 
   // Expansive Upper South & South-West Hexagonal Mossy Conblock Plaza (y = 1.18m, Photos 1, 2, 3, 7, 8, 10)
   const southHexLot = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(46.2, 13.6)), southHexMat);
   southHexLot.rotation.x = -Math.PI / 2;
-  southHexLot.position.set(-5.5, COURTYARD_UPPER_Y + 0.015, 33.4);
+  southHexLot.position.set(-5.5, COURTYARD_UPPER_Y + 0.015, 33.4 + S);
   southHexLot.receiveShadow = true;
   group.add(southHexLot);
 
   // Faded yellow painted parking aisle & stall stripes on Upper Hexagonal Conblock Plaza (y = 1.202)
   const upperLineY = COURTYARD_UPPER_Y + 0.022;
-  addBox(group, 0.12, 0.006, 11.2, 4.8, upperLineY, 32.4, fadedYellowLineMat, false, true);
-  addBox(group, 0.12, 0.006, 11.2, 1.8, upperLineY, 32.4, fadedYellowLineMat, false, true);
-  addBox(group, 7.4, 0.006, 0.12, 11.6, upperLineY, 27.0, fadedYellowLineMat, false, true);
+  addBox(southZoneGroup, 0.12, 0.006, 11.2, 4.8, upperLineY, 32.4, fadedYellowLineMat, false, true);
+  addBox(southZoneGroup, 0.12, 0.006, 11.2, 1.8, upperLineY, 32.4, fadedYellowLineMat, false, true);
+  addBox(southZoneGroup, 7.4, 0.006, 0.12, 11.6, upperLineY, 27.0, fadedYellowLineMat, false, true);
   for (const sx of [-15.3, -18.2, -21.1, -24.0]) {
-    addBox(group, 0.11, 0.006, 4.2, sx, upperLineY, 28.8, fadedYellowLineMat, false, true);
+    addBox(southZoneGroup, 0.11, 0.006, 4.2, sx, upperLineY, 28.8, fadedYellowLineMat, false, true);
   }
   for (const sx of [-12.2, -15.1, -18.0, -20.9]) {
-    addBox(group, 0.11, 0.006, 4.2, sx, upperLineY, 36.2, fadedYellowLineMat, false, true);
+    addBox(southZoneGroup, 0.11, 0.006, 4.2, sx, upperLineY, 36.2, fadedYellowLineMat, false, true);
   }
 
   // Yellow wheel-stops on Upper Car Lot & East ramp lip
-  addBox(group, 0.22, 0.14, 0.72, 13.45, COURTYARD_UPPER_Y + 0.08, 24.4, yellowPaintMat, true, true);
+  addBox(southZoneGroup, 0.22, 0.14, 0.72, 13.45, COURTYARD_UPPER_Y + 0.08, 24.4, yellowPaintMat, true, true);
   for (const wx of [-16.8, -19.6, -22.5]) {
-    addBox(group, 1.35, 0.12, 0.22, wx, COURTYARD_UPPER_Y + 0.075, 26.85, yellowPaintMat, true, true);
+    addBox(southZoneGroup, 1.35, 0.12, 0.22, wx, COURTYARD_UPPER_Y + 0.075, 26.85, yellowPaintMat, true, true);
   }
 
   // =========================================================================
@@ -1505,7 +1482,7 @@ export function buildLabCourtyard(
     cornerPalm.add(dryFrond);
   }
   satpamGroup.add(cornerPalm);
-  group.add(satpamGroup);
+  southZoneGroup.add(satpamGroup);
 
   // RELOCATED BETUAH DIMENSIONAL PORTAL RIGHT BESIDE POS SATPAM
   const portalArchGroup = new THREE.Group();
@@ -1566,7 +1543,7 @@ export function buildLabCourtyard(
 
   const addTreeRingBench = (cx: number, cz: number, outerSize: number) => {
     const bg = new THREE.Group();
-    bg.position.set(cx, getCourtyardGroundY(cx, cz), cz);
+    bg.position.set(cx, getCourtyardGroundY(cx, cz + S), cz);
     const half = outerSize / 2;
     const seatW = 0.36;
     const seatY = 0.46;
@@ -1701,7 +1678,7 @@ export function buildLabCourtyard(
     true
   );
   bollardShaft.rotation.z = -0.06;
-  group.add(benchesGroup);
+  southZoneGroup.add(benchesGroup);
 
   // Overhead sagging black utility cables across courtyard (Photo 1)
   const addSaggingCable = (
@@ -1715,16 +1692,20 @@ export function buildLabCourtyard(
     const tube = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(curve, 14, 0.014, 5, false)), cableMat);
     lowQualityOptionalGroup.add(tube);
   };
-  addSaggingCable(new THREE.Vector3(-12.2, 3.65, 18.2), new THREE.Vector3(3.1, 4.9, 16.4), 0.72);
-  addSaggingCable(new THREE.Vector3(-12.2, 3.55, 18.4), new THREE.Vector3(-1.5, 3.25, 9.6), 0.55);
-  addSaggingCable(new THREE.Vector3(-4.2, 4.8, 15.6), new THREE.Vector3(8.8, 5.1, 23.2), 0.65);
-  addSaggingCable(new THREE.Vector3(3.0, 3.25, 9.6), new THREE.Vector3(12.6, 5.2, 16.6), 0.52);
+  addSaggingCable(new THREE.Vector3(-12.2, 3.65, 18.2 + S), new THREE.Vector3(3.1, 4.9, 16.4 + S), 0.72);
+  addSaggingCable(new THREE.Vector3(-12.2, 3.55, 18.4 + S), new THREE.Vector3(-1.5, 3.25, 9.6), 0.65);
+  addSaggingCable(new THREE.Vector3(-4.2, 4.8, 15.6 + S), new THREE.Vector3(8.8, 5.1, 23.2 + S), 0.65);
+  addSaggingCable(new THREE.Vector3(3.0, 3.25, 9.6), new THREE.Vector3(12.6, 5.2, 16.6 + S), 0.62);
 
   // Back-East weathered gray perimeter wall & older 2-story gray annex (Photo 2 back-right)
   const backEastGroup = new THREE.Group();
   backEastGroup.name = 'BackEastCampusWall';
   addBox(backEastGroup, 10.2, 2.35, 0.28, 15.3, 1.17, 13.45, weatheredGrayWallMat, true, true);
   addBox(backEastGroup, 10.3, 0.14, 0.36, 15.3, 2.38, 13.45, concreteMat);
+  // East flank closing wall bridging Back-East wall (z=13.45) smoothly to shifted UNIKOM North Wing (z=13.75+S)
+  addBox(backEastGroup, 0.32, 2.35, S + 0.6, 15.4, 1.17, 13.45 + (S + 0.6) * 0.5, weatheredGrayWallMat, true, true);
+  addBox(backEastGroup, 0.38, 0.14, S + 0.7, 15.4, 2.38, 13.45 + (S + 0.6) * 0.5, concreteMat);
+  addBox(backEastGroup, 0.34, 0.42, S + 0.62, 15.38, 0.22, 13.45 + (S + 0.6) * 0.5, unikomBlueMat);
   // Older 2-story weathered gray annex rising behind the back-east wall
   addBox(backEastGroup, 9.6, 6.8, 4.6, 15.4, 3.4, 10.6, weatheredGrayWallMat, true, true);
   addBox(backEastGroup, 9.9, 0.24, 5.0, 15.4, 6.9, 10.6, darkPlinthMat);
@@ -2016,8 +1997,8 @@ export function buildLabCourtyard(
 
   // 6) Build all 4 hinged WC doors + realistic toilet / bak mandi interiors!
   for (const stall of COURTYARD_WC_STALLS) {
-    const dz = stall.doorZ;
-    const stallCenterZ = (stall.minZ + stall.maxZ) * 0.5;
+    const dz = stall.doorZ - S;
+    const stallCenterZ = (stall.minZ + stall.maxZ) * 0.5 - S;
     const doorW = stall.doorHalfWidth * 2 - 0.03; // 0.87m leaf inside 0.90m frame
     const doorH = 2.26;
 
@@ -2216,7 +2197,7 @@ export function buildLabCourtyard(
     [15.35, 34.0],
     [15.35, 37.2],
   ]);
-  group.add(unikomBldgGroup);
+  southZoneGroup.add(unikomBldgGroup);
 
   // =========================================================================
   // 11. HERO MULTI-TRUNK BANYAN TREE, RINGED PALM TRUNKS & TROPICAL CANOPY
@@ -2291,7 +2272,7 @@ export function buildLabCourtyard(
   };
   addRaffiaPalm(3.2, 24.8, 7.6);
   addRaffiaPalm(8.8, 23.2, 7.2);
-  group.add(palmGroup);
+  southZoneGroup.add(palmGroup);
 
   // Hero Multi-Trunk Banyan/Ficus Tree (Photo 2 right / Photo 3 left)
   const banyanGroup = new THREE.Group();
@@ -2482,7 +2463,7 @@ export function buildLabCourtyard(
   addFoliageCloud(banyanGroup, bx + 3.4, 5.7, bz + 4.4, 4.8, 1.9, 5.2, 2102, 28);
   addFoliageCloud(banyanGroup, bx + 2.6, 5.5, bz + 8.5, 4.2, 1.7, 4.4, 2103, 24);
   flushFoliageBucket(banyanGroup, 'CourtyardBanyanCanopyInstanced', true);
-  group.add(banyanGroup);
+  southZoneGroup.add(banyanGroup);
 
   // Courtyard shade trees growing from the 3 tree-ring benches & old building yard
   // Procedural fallback group hidden automatically once crisp GLB trees finish loading
@@ -2491,7 +2472,7 @@ export function buildLabCourtyard(
   const proceduralShadeFallback = new THREE.Group();
   proceduralShadeFallback.name = 'CourtyardShadeTreesFallback';
   const addShadeTree = (tx: number, tz: number, h: number, canopyR: number, seed: number) => {
-    const baseY = getCourtyardGroundY(tx, tz);
+    const baseY = getCourtyardGroundY(tx, tz + S);
     const trunk = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.18, 0.28, h, 9)),
       banyanBarkMat
@@ -2555,7 +2536,7 @@ export function buildLabCourtyard(
   addFoliageCloud(mossyHeroTree, 7.5, 6.7, 34.2, 6.0, 2.4, 5.6, 3201, 36);
   flushFoliageBucket(mossyHeroTree, 'CourtyardMossyHeroCanopyInstanced', true);
   shadeTreeGroup.add(mossyHeroTree);
-  group.add(shadeTreeGroup);
+  southZoneGroup.add(shadeTreeGroup);
 
   // =========================================================================
   // 11B. ZONE G & H: TALL 8.8m SOUTH CONCRETE WALL, COVERED PARKING SHELTER & CAR LOT
@@ -2583,7 +2564,7 @@ export function buildLabCourtyard(
     [10.2, 36.9],
     [14.2, 36.9],
   ]);
-  group.add(southWallGroup);
+  southZoneGroup.add(southWallGroup);
 
   // Covered Dark-Roof Parking Shelter along South-West wall (Photos 1 & 7 background!)
   const shelterGroup = new THREE.Group();
@@ -2598,7 +2579,7 @@ export function buildLabCourtyard(
   shelterRoof.castShadow = true;
   shelterRoof.receiveShadow = true;
   shelterGroup.add(shelterRoof);
-  for (const px of [-28.2, -24.0, -19.8, -15.6]) {
+  for (const px of [-28.2, -23.0, -18.4, -15.1]) {
     addBox(shelterGroup, 0.12, 2.75, 0.12, px, 1.38, 36.05, darkAluMat, true, false);
     addBox(shelterGroup, 0.12, 3.05, 0.12, px, 1.52, 39.1, darkAluMat, true, false);
   }
@@ -2607,10 +2588,10 @@ export function buildLabCourtyard(
       trackGeo(new THREE.BoxGeometry(0.68, 0.56, 0.05)),
       trackMat(new THREE.MeshStandardMaterial({ map: greenParkingSignTex, roughness: 0.35 }))
     );
-    pSign.position.set(-15.6, 2.38, 35.98);
+    pSign.position.set(-15.1, 2.38, 35.98);
     shelterGroup.add(pSign);
   }
-  group.add(shelterGroup);
+  southZoneGroup.add(shelterGroup);
 
   // Realistic Parked Campus Cars (Photos 1, 2, 7, 8, 10)
   const carLotGroup = new THREE.Group();
@@ -2717,39 +2698,64 @@ export function buildLabCourtyard(
       plateCode: 'D 1148 UDN',
     },
   ];
+  const carManager = createOpenSourceCarManager();
+  const mapCarVariant = (archetype: CampusCarSpec['archetype']): OpenSourceCarVariant => {
+    if (archetype === 'SEDAN_CLASSIC') return 'SEDAN';
+    if (archetype === 'SUV') return 'SUV';
+    if (archetype === 'MPV') return 'MPV';
+    return 'HATCHBACK';
+  };
   for (const carSpec of carSpecs) {
     const elevatedSpec: CampusCarSpec = {
       ...carSpec,
       y: COURTYARD_UPPER_Y + carSpec.y,
+      // Optional cars mount directly under lowQualityOptionalGroup (world Z), while core cars mount under southZoneGroup (+S)
+      z: carSpec.optional ? carSpec.z + S : carSpec.z,
     };
     const carMesh = buildCampusCar(elevatedSpec, vehicleResources);
+    const fallbackGroup = carMesh.userData.fallbackGroup as THREE.Group | undefined;
+    if (fallbackGroup) {
+      carManager.registerSlot({
+        carRoot: carMesh,
+        fallbackGroup,
+        variant: mapCarVariant(carSpec.archetype),
+        bodyHex: carSpec.bodyHex,
+        targetLength: carSpec.boxyCityCar ? 3.42 : undefined,
+        heightFactor: carSpec.boxyCityCar ? 1.24 : undefined,
+        rimStyle: carSpec.rimStyle,
+        castShadow: !carSpec.optional,
+      });
+    }
     if (carSpec.optional) {
       lowQualityOptionalGroup.add(carMesh);
     } else {
       carLotGroup.add(carMesh);
     }
   }
-  group.add(carLotGroup);
+  if (loadExternalModels) {
+    carManager.startLoading();
+  }
+  southZoneGroup.add(carLotGroup);
 
   // Perimeter West closing wall & distant campus driveway treeline (no void edges!)
   const perimeterGroup = new THREE.Group();
   perimeterGroup.name = 'CourtyardPerimeterBackdrop';
-  addBox(perimeterGroup, 0.34, 2.4, 6.2, -17.2, 1.2, 14.5, weatheredGrayWallMat, true, true);
-  // Distant lush tree treeline behind West & South-West campus exit road (safely behind z=39.7 South wall)
+  addBox(perimeterGroup, 0.34, 2.4, 6.2 + S, -17.2, 1.2, 14.5 + S * 0.5, weatheredGrayWallMat, true, true);
+  // Distant lush tree treeline behind West & South-West campus exit road (safely behind South wall)
   const backdropTrees: Array<[number, number, number]> = [
-    [-32, 26, 6.2],
-    [-34, 33, 6.5],
-    [-35, 42, 6.6],
-    [-26, 47.5, 6.2],
-    [-18, 48.0, 6.0],
-    [-10, 48.0, 6.0],
-    [4, 48.0, 6.2],
-    [22, 47.5, 6.0],
+    [-32, 26 + S, 6.2],
+    [-34, 33 + S, 6.5],
+    [-35, 42 + S, 6.6],
+    [-26, 47.5 + S, 6.2],
+    [-18, 48.0 + S, 6.0],
+    [-10, 48.0 + S, 6.0],
+    [4, 48.0 + S, 6.2],
+    [22, 47.5 + S, 6.0],
     [-26, 12, 6.2],
     [-32, 18, 6.0],
   ];
   backdropTrees.forEach(([tx, tz, tr], i) => {
-    const baseY = tz > 28 ? COURTYARD_UPPER_Y : 0;
+    const baseY = tz > 28 + S ? COURTYARD_UPPER_Y : 0;
     addFoliageCloud(lowQualityOptionalGroup, tx, baseY + 5.4, tz, tr, 3.8, tr, 4500 + i, 24);
   });
   flushFoliageBucket(lowQualityOptionalGroup, 'CourtyardBackdropCanopyInstanced', false);
@@ -2759,17 +2765,17 @@ export function buildLabCourtyard(
   // Keeps organic gnarled branching trunks while completely removing faceted low-poly leaf cones
   if (loadExternalModels && typeof window !== 'undefined') {
     const glbSlots: GlbTreeSlot[] = [
-      { key: 'common5', x: -9.8, y: 0.0, z: 15.0, scale: 2.5, rotY: 0.4, tintHex: 0x3b6e28 },
-      { key: 'common3', x: -4.2, y: 0.0, z: 15.6, scale: 2.75, rotY: 1.8, tintHex: 0x346424 },
-      { key: 'common5', x: 2.4, y: 0.0, z: 16.4, scale: 2.85, rotY: 3.1, tintHex: 0x2f5e21 },
-      { key: 'common1', x: 7.4, y: 0.0, z: 13.2, scale: 2.45, rotY: 0.9, tintHex: 0x3a6a29 },
-      { key: 'common5', x: 12.6, y: 0.2, z: 16.6, scale: 3.15, rotY: 2.2, tintHex: 0x2a541d },
-      { key: 'common3', x: -15.5, y: 0.0, z: 13.8, scale: 2.4, rotY: 4.5, tintHex: 0x3e732b },
+      { key: 'common5', x: -9.8, y: 0.0, z: 15.0 + S, scale: 2.5, rotY: 0.4, tintHex: 0x3b6e28 },
+      { key: 'common3', x: -4.2, y: 0.0, z: 15.6 + S, scale: 2.75, rotY: 1.8, tintHex: 0x346424 },
+      { key: 'common5', x: 2.4, y: 0.0, z: 16.4 + S, scale: 2.85, rotY: 3.1, tintHex: 0x2f5e21 },
+      { key: 'common1', x: 7.4, y: 0.0, z: 13.2 + S, scale: 2.45, rotY: 0.9, tintHex: 0x3a6a29 },
+      { key: 'common5', x: 12.6, y: 0.2, z: 16.6 + S, scale: 3.15, rotY: 2.2, tintHex: 0x2a541d },
+      { key: 'common3', x: -15.5, y: 0.0, z: 13.8 + S, scale: 2.4, rotY: 4.5, tintHex: 0x3e732b },
       {
         key: 'common3',
         x: 12.2,
         y: COURTYARD_UPPER_Y,
-        z: 28.4,
+        z: 28.4 + S,
         scale: 2.35,
         rotY: 1.1,
         tintHex: 0x366724,
@@ -2778,7 +2784,7 @@ export function buildLabCourtyard(
         key: 'common5',
         x: -27.0,
         y: COURTYARD_UPPER_Y,
-        z: 33.5,
+        z: 33.5 + S,
         scale: 3.0,
         rotY: 2.7,
         tintHex: 0x3a6f28,
@@ -3041,8 +3047,10 @@ export function buildLabCourtyard(
   const addCourtyardBike = (spec: CourtyardBikeSpec, idx: number) => {
     const bikeRoot = new THREE.Group();
     bikeRoot.name = `CourtyardBike-${idx}`;
-    const groundY = getCourtyardGroundY(spec.x, spec.z);
-    bikeRoot.position.set(spec.x, groundY + spec.y, spec.z);
+    // Bikes near Lab veranda, old terracotta building, and back-east wall stay anchored; South courtyard bikes shift by +S
+    const worldZ = spec.z > 14.6 ? spec.z + S : spec.z;
+    const groundY = getCourtyardGroundY(spec.x, worldZ);
+    bikeRoot.position.set(spec.x, groundY + spec.y, worldZ);
     bikeRoot.rotation.y = spec.rotY;
 
     // Soft ground ambient-occlusion contact shadow anchoring tires & kickstand
@@ -3250,11 +3258,11 @@ export function buildLabCourtyard(
       bodyHex: 0x1e222a,
       helmet: { placement: 'HANDLEBAR', colorHex: 0xf1f5f9 },
     },
-    // Photo 1: Foreground mossy concrete pad cluster (center-right)
+    // Photo 1: Foreground mossy concrete pad cluster parked right in front of the vertical South retaining wall
     {
       x: -2.9,
       y: 0.012,
-      z: 22.1,
+      z: 24.3,
       rotY: 2.62,
       steerAngle: -0.24,
       archetype: 'CLASSIC_SPORT',
@@ -3264,7 +3272,7 @@ export function buildLabCourtyard(
     {
       x: -1.3,
       y: 0.012,
-      z: 22.35,
+      z: 24.55,
       rotY: 2.74,
       steerAngle: -0.22,
       archetype: 'MAXI',
@@ -3274,7 +3282,7 @@ export function buildLabCourtyard(
     {
       x: 0.15,
       y: 0.012,
-      z: 22.45,
+      z: 24.65,
       rotY: 2.7,
       steerAngle: -0.26,
       archetype: 'MAXI',
@@ -3284,7 +3292,7 @@ export function buildLabCourtyard(
     {
       x: 1.45,
       y: 0.012,
-      z: 22.3,
+      z: 24.5,
       rotY: 2.85,
       steerAngle: -0.2,
       archetype: 'MATIC',
@@ -3338,11 +3346,11 @@ export function buildLabCourtyard(
       archetype: 'MATIC',
       bodyHex: 0x27272a,
     },
-    // Photo 2: Foreground at the flat foot of the South Tanjakan near the ringed palm trunks (incl. RX-King!)
+    // Photo 2: Foreground parked right in front of the vertical South retaining wall near the ringed palm trunks
     {
       x: 4.5,
       y: 0.01,
-      z: 22.0,
+      z: 24.5,
       rotY: 2.55,
       steerAngle: -0.22,
       archetype: 'MAXI',
@@ -3352,7 +3360,7 @@ export function buildLabCourtyard(
     {
       x: 5.85,
       y: 0.01,
-      z: 22.1,
+      z: 24.6,
       rotY: 2.6,
       steerAngle: -0.24,
       archetype: 'MATIC',
@@ -3362,7 +3370,7 @@ export function buildLabCourtyard(
     {
       x: 7.4,
       y: 0.01,
-      z: 22.2,
+      z: 24.7,
       rotY: -1.48,
       steerAngle: 0.22,
       archetype: 'CLASSIC_SPORT',
@@ -3671,6 +3679,7 @@ export function buildLabCourtyard(
   // Batch static opaque architectural/prop meshes and freeze static transforms to slash draw calls & CPU matrix work
   const dynamicCourtyardSubtrees: THREE.Object3D[] = [
     lowQualityOptionalGroup,
+    carLotGroup,
     bikesGroup,
     proceduralShadeFallback,
     skyDomeHandle.mesh,
@@ -3777,6 +3786,7 @@ export function buildLabCourtyard(
     driftingLeaves.dispose();
     betuahPortal.dispose();
     vehicleResources.dispose();
+    carManager.dispose();
     motorcycleManager.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());

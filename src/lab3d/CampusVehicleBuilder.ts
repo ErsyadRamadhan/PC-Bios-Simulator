@@ -290,6 +290,11 @@ export function buildCampusCar(
         : res.silverRimMat;
   const plateMat = res.getPlateMat(spec.plateCode, spec.archetype !== 'SEDAN_CLASSIC');
 
+  const fallbackGroup = new THREE.Group();
+  fallbackGroup.name = `ProceduralCarFallback-${spec.id}`;
+  car.add(fallbackGroup);
+  car.userData.fallbackGroup = fallbackGroup;
+
   const addPart = (
     w: number,
     h: number,
@@ -306,7 +311,7 @@ export function buildCampusCar(
     mesh.position.set(x, y, z);
     mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
-    car.add(mesh);
+    fallbackGroup.add(mesh);
     return mesh;
   };
 
@@ -397,7 +402,7 @@ export function buildCampusCar(
     // Side mirrors
     const mirror = new THREE.Mesh(res.mirrorGeo, bodyMat);
     mirror.position.set(sx * (width / 2 + 0.07), cabinBaseY + 0.12, cabinOffsetZ + cabinLen / 2 - 0.14);
-    car.add(mirror);
+    fallbackGroup.add(mirror);
   }
 
   // Front & rear Bandung D license plates
@@ -406,7 +411,7 @@ export function buildCampusCar(
   const rPlate = new THREE.Mesh(res.plateGeo, plateMat);
   rPlate.position.set(0, groundClearance + 0.32, rearZ - 0.02);
   rPlate.rotation.y = Math.PI;
-  car.add(fPlate, rPlate);
+  fallbackGroup.add(fPlate, rPlate);
 
   // 4 grounded wheels with rims & spokes (exact tire contact y = 0)
   const axleHalfZ = length * 0.31;
@@ -433,7 +438,7 @@ export function buildCampusCar(
           wg.add(sp);
         }
       }
-      car.add(wg);
+      fallbackGroup.add(wg);
     }
   }
 

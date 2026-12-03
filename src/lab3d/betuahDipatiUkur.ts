@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { BETUAH_BOUNDS, BETUAH_L1_HEIGHT, BETUAH_ORIGIN } from './betuahLayout';
 import { buildDipatiUkurUnikomExtension } from './dipatiUkurUnikomExtension';
+import { createOpenSourceCarManager } from './OpenSourceCarLoader';
 
 export interface BetuahDipatiUkurHandle {
   group: THREE.Group;
+  vehicleGroups: THREE.Object3D[];
   update: (timeSec: number) => void;
   dispose: () => void;
 }
@@ -55,8 +57,10 @@ function makeTexture(
  */
 export function buildBetuahDipatiUkurStreetscape(
   parent: THREE.Object3D,
-  interactables?: THREE.Object3D[]
+  interactables?: THREE.Object3D[],
+  options: { loadExternalModels?: boolean } = {}
 ): BetuahDipatiUkurHandle {
+  const carManager = createOpenSourceCarManager();
   const root = new THREE.Group();
   root.name = 'BetuahDipatiUkurStreetscape';
 
@@ -990,15 +994,18 @@ export function buildBetuahDipatiUkurStreetscape(
   vanGroup.name = 'BetuahDipatiUkurWhiteVan';
   vanGroup.position.set(24.6, ROAD_SURFACE_Y, 10.55);
   vanGroup.rotation.y = Math.PI / 2; // Facing East along Jl. Dipati Ukur
+  const vanFallback = new THREE.Group();
+  vanFallback.name = 'BetuahWhiteVanFallback';
+  vanGroup.add(vanFallback);
   const vanWhiteMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.32, metalness: 0.22 })
   );
-  addBox(vanGroup, 1.88, 1.68, 4.55, 0, 1.12, 0, vanWhiteMat);
-  addBox(vanGroup, 1.86, 0.72, 0.45, 0, 0.72, 2.38, vanWhiteMat);
-  addBox(vanGroup, 1.72, 0.62, 0.08, 0, 1.48, 2.3, darkGlassMat);
-  addBox(vanGroup, 1.92, 0.56, 3.1, 0, 1.46, -0.35, darkGlassMat);
-  addBox(vanGroup, 1.92, 0.22, 0.24, 0, 0.38, 2.52, darkIronMat);
-  addBox(vanGroup, 1.92, 0.22, 0.24, 0, 0.38, -2.28, darkIronMat);
+  addBox(vanFallback, 1.88, 1.68, 4.55, 0, 1.12, 0, vanWhiteMat);
+  addBox(vanFallback, 1.86, 0.72, 0.45, 0, 0.72, 2.38, vanWhiteMat);
+  addBox(vanFallback, 1.72, 0.62, 0.08, 0, 1.48, 2.3, darkGlassMat);
+  addBox(vanFallback, 1.92, 0.56, 3.1, 0, 1.46, -0.35, darkGlassMat);
+  addBox(vanFallback, 1.92, 0.22, 0.24, 0, 0.38, 2.52, darkIronMat);
+  addBox(vanFallback, 1.92, 0.22, 0.24, 0, 0.38, -2.28, darkIronMat);
   const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16));
   const rimGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.24, 12));
   for (const [wx, wz] of [
@@ -1010,12 +1017,23 @@ export function buildBetuahDipatiUkurStreetscape(
     const wMesh = new THREE.Mesh(wheelGeo, tireMat);
     wMesh.rotation.z = Math.PI / 2;
     wMesh.position.set(wx, 0.32, wz);
-    vanGroup.add(wMesh);
+    vanFallback.add(wMesh);
     const rMesh = new THREE.Mesh(rimGeo, chromeMat);
     rMesh.rotation.z = Math.PI / 2;
     rMesh.position.set(wx, 0.32, wz);
-    vanGroup.add(rMesh);
+    vanFallback.add(rMesh);
   }
+  carManager.registerSlot({
+    carRoot: vanGroup,
+    fallbackGroup: vanFallback,
+    variant: 'VAN',
+    bodyHex: 0xf1f5f9,
+    targetLength: 4.75,
+    widthFactor: 0.88,
+    heightFactor: 1.08,
+    rimStyle: 'SILVER_ALLOY',
+    castShadow: false,
+  });
   streetGroup.add(vanGroup);
 
   // Parked Grey SUV across the street (Photo 2 left side)
@@ -1023,12 +1041,15 @@ export function buildBetuahDipatiUkurStreetscape(
   suvGroup.name = 'BetuahDipatiUkurParkedSuv';
   suvGroup.position.set(27.2, ROAD_SURFACE_Y, 16.85);
   suvGroup.rotation.y = -Math.PI / 2;
+  const suvFallback = new THREE.Group();
+  suvFallback.name = 'BetuahParkedSuvFallback';
+  suvGroup.add(suvFallback);
   const suvGreyMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x525860, roughness: 0.3, metalness: 0.42 })
   );
-  addBox(suvGroup, 1.78, 0.78, 4.15, 0, 0.72, 0, suvGreyMat);
-  addBox(suvGroup, 1.62, 0.58, 2.25, 0, 1.38, -0.22, suvGreyMat);
-  addBox(suvGroup, 1.66, 0.46, 2.0, 0, 1.38, -0.22, darkGlassMat);
+  addBox(suvFallback, 1.78, 0.78, 4.15, 0, 0.72, 0, suvGreyMat);
+  addBox(suvFallback, 1.62, 0.58, 2.25, 0, 1.38, -0.22, suvGreyMat);
+  addBox(suvFallback, 1.66, 0.46, 2.0, 0, 1.38, -0.22, darkGlassMat);
   for (const [wx, wz] of [
     [-0.86, 1.32],
     [0.86, 1.32],
@@ -1038,8 +1059,17 @@ export function buildBetuahDipatiUkurStreetscape(
     const wMesh = new THREE.Mesh(wheelGeo, tireMat);
     wMesh.rotation.z = Math.PI / 2;
     wMesh.position.set(wx, 0.32, wz);
-    suvGroup.add(wMesh);
+    suvFallback.add(wMesh);
   }
+  carManager.registerSlot({
+    carRoot: suvGroup,
+    fallbackGroup: suvFallback,
+    variant: 'SUV',
+    bodyHex: 0x525860,
+    targetLength: 4.25,
+    rimStyle: 'SILVER_ALLOY',
+    castShadow: false,
+  });
   streetGroup.add(suvGroup);
 
   // Overhead Black Utility Wires crossing front of Betuah & Jl. Dipati Ukur (Photo 1 & 2)
@@ -1299,6 +1329,9 @@ export function buildBetuahDipatiUkurStreetscape(
   angkotGroup.position.set(37.65, ROAD_SURFACE_Y, 15.65);
   // Facing West (-X) along far lane of Jl. Dipati Ukur, matching Photo 3 orientation
   angkotGroup.rotation.y = -Math.PI / 2;
+  const angkotFallback = new THREE.Group();
+  angkotFallback.name = 'BetuahBandungAngkotFallback';
+  angkotGroup.add(angkotFallback);
 
   const angkotGreenMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x158a55, roughness: 0.34, metalness: 0.24 })
@@ -1332,28 +1365,28 @@ export function buildBetuahDipatiUkurStreetscape(
   ];
   const cabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.62, 1.48, 3.65)), cabinMats);
   cabin.position.set(0, 1.08, -0.15);
-  angkotGroup.add(cabin);
+  angkotFallback.add(cabin);
 
   // Sloped front nose hood & windshield
-  const hood = addBox(angkotGroup, 1.6, 0.72, 0.62, 0, 0.68, 1.92, angkotGreenMat);
+  const hood = addBox(angkotFallback, 1.6, 0.72, 0.62, 0, 0.68, 1.92, angkotGreenMat);
   hood.rotation.x = 0.12;
-  const windshield = addBox(angkotGroup, 1.46, 0.64, 0.08, 0, 1.38, 1.78, darkGlassMat);
+  const windshield = addBox(angkotFallback, 1.46, 0.64, 0.08, 0, 1.38, 1.78, darkGlassMat);
   windshield.rotation.x = -0.32;
   // Rear tailgate window
-  addBox(angkotGroup, 1.38, 0.62, 0.06, 0, 1.36, -1.99, darkGlassMat);
+  addBox(angkotFallback, 1.38, 0.62, 0.06, 0, 1.36, -1.99, darkGlassMat);
   // Roof rain gutter trim & front/rear bumpers
-  addBox(angkotGroup, 1.66, 0.05, 3.68, 0, 1.83, -0.15, darkIronMat);
-  addBox(angkotGroup, 1.66, 0.22, 0.2, 0, 0.36, 2.18, darkIronMat);
-  addBox(angkotGroup, 1.66, 0.22, 0.2, 0, 0.36, -2.02, darkIronMat);
+  addBox(angkotFallback, 1.66, 0.05, 3.68, 0, 1.83, -0.15, darkIronMat);
+  addBox(angkotFallback, 1.66, 0.22, 0.2, 0, 0.36, 2.18, darkIronMat);
+  addBox(angkotFallback, 1.66, 0.22, 0.2, 0, 0.36, -2.02, darkIronMat);
   // Headlights, taillights & yellow Bandung public-transport plates
   for (const sx of [-0.58, 0.58]) {
-    addBox(angkotGroup, 0.28, 0.16, 0.06, sx, 0.72, 2.22, headLightMat);
-    addBox(angkotGroup, 0.18, 0.34, 0.06, sx, 0.82, -1.99, tailLightMat);
+    addBox(angkotFallback, 0.28, 0.16, 0.06, sx, 0.72, 2.22, headLightMat);
+    addBox(angkotFallback, 0.18, 0.34, 0.06, sx, 0.82, -1.99, tailLightMat);
     // Side mirrors
-    addBox(angkotGroup, 0.12, 0.16, 0.06, sx * 1.48, 1.18, 1.62, darkIronMat);
+    addBox(angkotFallback, 0.12, 0.16, 0.06, sx * 1.48, 1.18, 1.62, darkIronMat);
   }
-  addBox(angkotGroup, 0.38, 0.14, 0.04, 0, 0.5, 2.24, plateYellowMat);
-  addBox(angkotGroup, 0.38, 0.14, 0.04, 0, 0.56, -2.01, plateYellowMat);
+  addBox(angkotFallback, 0.38, 0.14, 0.04, 0, 0.5, 2.24, plateYellowMat);
+  addBox(angkotFallback, 0.38, 0.14, 0.04, 0, 0.56, -2.01, plateYellowMat);
 
   // 4 Angkot wheels resting cleanly on asphalt (y = 0 in local space = ROAD_SURFACE_Y)
   const akWheelGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 16));
@@ -1367,25 +1400,41 @@ export function buildBetuahDipatiUkurStreetscape(
     const wheel = new THREE.Mesh(akWheelGeo, tireMat);
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(wx, 0.28, wz);
-    angkotGroup.add(wheel);
+    angkotFallback.add(wheel);
     const rim = new THREE.Mesh(akRimGeo, chromeMat);
     rim.rotation.z = Math.PI / 2;
     rim.position.set(wx, 0.28, wz);
-    angkotGroup.add(rim);
+    angkotFallback.add(rim);
   }
+  carManager.registerSlot({
+    carRoot: angkotGroup,
+    fallbackGroup: angkotFallback,
+    variant: 'VAN',
+    bodyHex: 0x158a55,
+    targetLength: 4.15,
+    widthFactor: 0.84,
+    heightFactor: 1.04,
+    rimStyle: 'SILVER_ALLOY',
+    castShadow: false,
+  });
   oppositeGroup.add(angkotGroup);
 
   root.add(oppositeGroup);
 
-  const unikomExtension = buildDipatiUkurUnikomExtension(root, interactables);
+  const unikomExtension = buildDipatiUkurUnikomExtension(root, interactables, carManager);
+  if (options.loadExternalModels !== false) {
+    carManager.startLoading();
+  }
   parent.add(root);
 
   return {
     group: root,
+    vehicleGroups: [vanGroup, suvGroup, angkotGroup, ...unikomExtension.vehicleGroups],
     update: (timeSec: number) => {
       unikomExtension.update(timeSec);
     },
     dispose: () => {
+      carManager.dispose();
       unikomExtension.dispose();
       parent.remove(root);
       for (const geo of geometries) geo.dispose();

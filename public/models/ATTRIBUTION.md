@@ -59,3 +59,21 @@ This directory contains ready-made open-source `.glb` / `.gltf` 3D models and an
 - **`motorcycle-street.glb`**
   - Source: [Motorcycle by Poly by Google on Poly Pizza (`4fa4f21a-c3b8-425f-8e57-9c202b1d6ba6`)](https://poly.pizza/m/4fa4f21a-c3b8-425f-8e57-9c202b1d6ba6)
   - License: Creative Commons Attribution (CC-BY)
+
+## Open-Source Cars, SUVs, Hatchbacks & Vans (`public/models/vehicles/`)
+
+- **`car-sedan.glb`**
+  - Source: [Car (NormalCar1) by Quaternius on Poly Pizza (`Cz6yDaUcM9`)](https://poly.pizza/m/Cz6yDaUcM9)
+  - License: CC0 1.0 Universal (Public Domain)
+
+- **`car-hatchback.glb`**
+  - Source: [Car (NormalCar2) by Quaternius on Poly Pizza (`unqqkULtRU`)](https://poly.pizza/m/unqqkULtRU)
+  - License: CC0 1.0 Universal (Public Domain)
+
+- **`car-suv.glb`**
+  - Source: [SUV by Quaternius on Poly Pizza (`xsMtZhBkxL`)](https://poly.pizza/m/xsMtZhBkxL)
+  - License: CC0 1.0 Universal (Public Domain)
+
+- **`car-van.glb`**
+  - Source: [Van by jeremy on Poly Pizza (`9hUUD2DWk1v`)](https://poly.pizza/m/9hUUD2DWk1v)
+  - License: Creative Commons Attribution (CC-BY)

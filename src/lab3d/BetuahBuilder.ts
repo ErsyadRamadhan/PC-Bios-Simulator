@@ -4091,7 +4091,9 @@ export function buildBetuahVenue(
   const exteriorHandle = buildBetuahExterior(group, {
     loadPhotoBackdrop: shouldLoadModels,
   });
-  const dipatiUkurHandle = buildBetuahDipatiUkurStreetscape(group, interactables);
+  const dipatiUkurHandle = buildBetuahDipatiUkurStreetscape(group, interactables, {
+    loadExternalModels: shouldLoadModels,
+  });
   const parkingHandle = buildBetuahMotorcycleParking(group);
   const menuPostersHandle = buildBetuahL1MenuPosters(group);
   const interiorPhotoDetailsHandle = buildBetuahInteriorPhotoDetails(group);
@@ -4720,6 +4722,7 @@ export function buildBetuahVenue(
     betuahSunLight.target,
     ...activeBulbLights,
     ...betuahFans.map((f) => f.rotor),
+    ...dipatiUkurHandle.vehicleGroups,
     ...modelSlotGroups,
   ];
   // Batch static opaque Betuah meshes in WebGL runtime (keeps jsdom structural node-count tests intact

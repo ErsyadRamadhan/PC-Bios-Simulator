@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { InteractablePart } from '../store/useLabStore';
+import type { OpenSourceCarManager } from './OpenSourceCarLoader';
 import { createRealisticPortal } from './RealisticPortalMesh';
 
 export interface DipatiUkurUnikomHandle {
   group: THREE.Group;
+  vehicleGroups: THREE.Object3D[];
   update: (timeSec: number) => void;
   dispose: () => void;
 }
@@ -55,7 +57,8 @@ function makeTex(
  */
 export function buildDipatiUkurUnikomExtension(
   parent: THREE.Object3D,
-  interactables?: THREE.Object3D[]
+  interactables?: THREE.Object3D[],
+  carManager?: OpenSourceCarManager
 ): DipatiUkurUnikomHandle {
   const root = new THREE.Group();
   root.name = 'BetuahDipatiUkurUnikomCorridor';
@@ -588,6 +591,9 @@ export function buildDipatiUkurUnikomExtension(
   angkot2.name = 'BetuahUnikomBandungAngkot';
   angkot2.position.set(100.2, ROAD_SURFACE_Y, 15.65);
   angkot2.rotation.y = -Math.PI / 2;
+  const angkot2Fallback = new THREE.Group();
+  angkot2Fallback.name = 'BetuahUnikomAngkotFallback';
+  angkot2.add(angkot2Fallback);
   const angkotGreenMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x158a55, roughness: 0.34, metalness: 0.24 })
   );
@@ -595,11 +601,11 @@ export function buildDipatiUkurUnikomExtension(
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.4 })
   );
   const tireMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.88 }));
-  addBox(angkot2, 1.62, 1.48, 3.65, 0, 1.08, -0.15, angkotGreenMat);
-  addBox(angkot2, 1.66, 0.24, 3.1, 0, 0.84, -0.15, angkotOrangeMat);
-  addBox(angkot2, 1.6, 0.72, 0.62, 0, 0.68, 1.92, angkotGreenMat);
-  addBox(angkot2, 1.46, 0.64, 0.08, 0, 1.38, 1.78, darkGlassMat);
-  addBox(angkot2, 1.65, 0.52, 2.75, 0, 1.42, -0.2, darkGlassMat);
+  addBox(angkot2Fallback, 1.62, 1.48, 3.65, 0, 1.08, -0.15, angkotGreenMat);
+  addBox(angkot2Fallback, 1.66, 0.24, 3.1, 0, 0.84, -0.15, angkotOrangeMat);
+  addBox(angkot2Fallback, 1.6, 0.72, 0.62, 0, 0.68, 1.92, angkotGreenMat);
+  addBox(angkot2Fallback, 1.46, 0.64, 0.08, 0, 1.38, 1.78, darkGlassMat);
+  addBox(angkot2Fallback, 1.65, 0.52, 2.75, 0, 1.42, -0.2, darkGlassMat);
   const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 14));
   for (const [wx, wz] of [
     [-0.78, 1.28],
@@ -610,8 +616,19 @@ export function buildDipatiUkurUnikomExtension(
     const wMesh = new THREE.Mesh(wheelGeo, tireMat);
     wMesh.rotation.z = Math.PI / 2;
     wMesh.position.set(wx, 0.28, wz);
-    angkot2.add(wMesh);
+    angkot2Fallback.add(wMesh);
   }
+  carManager?.registerSlot({
+    carRoot: angkot2,
+    fallbackGroup: angkot2Fallback,
+    variant: 'VAN',
+    bodyHex: 0x158a55,
+    targetLength: 4.15,
+    widthFactor: 0.84,
+    heightFactor: 1.04,
+    rimStyle: 'SILVER_ALLOY',
+    castShadow: false,
+  });
   corridorDetails.add(angkot2);
 
   root.add(corridorDetails);
@@ -851,6 +868,7 @@ export function buildDipatiUkurUnikomExtension(
 
   return {
     group: root,
+    vehicleGroups: [angkot2],
     update: (timeSec: number) => {
       unikomLobbyPortal.update(timeSec, 0.92);
     },

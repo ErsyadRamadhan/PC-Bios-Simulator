@@ -70,7 +70,8 @@ import { createSharedLabTextures } from './proceduralTextures';
 import { ProjectorBeamSampler } from './projectorBeamSampler';
 import { isPcMirrorMediaKey } from './youtubeUtils';
 import { buildLabRoom } from './RoomBuilder';
-import { RemoteAvatarManager } from './RemoteAvatarManager';
+import { RemoteAvatarManager, computeAvatarFloorY } from './RemoteAvatarManager';
+import { ThirdPersonCameraController } from './ThirdPersonCameraController';
 import {
   getRemoteBetuahSeatOccupant,
   getRemoteLecturerSeatOccupant,
@@ -518,7 +519,16 @@ export class LabSceneEngine {
   private heldBetuahFoodHandle: HeldBetuahFoodHandle | null = null;
   private heldBetuahOrderSlipHandle: HeldBetuahOrderSlipHandle | null = null;
   private firstPersonEmoteHands: FirstPersonEmoteHandsHandle | null = null;
+  private readonly tppCamera = new ThirdPersonCameraController();
+  private readonly tppAnchorScratch = new THREE.Vector3();
   private emoteCamOffsetY = 0;
+  private verticalVelocity = 0;
+  private jumpOffsetY = 0;
+  private isAirborne = false;
+  private localAvatarYaw: number = SPAWN_POSE.yaw;
+  private lastTppShowLocalAvatar = false;
+  private lastTppHideFpViewmodel = false;
+  private lastTppEffectiveDist = 0;
   private foodEatAnimUntilMs = 0;
   private hoveredBetuahTablePoint: { x: number; y: number; z: number } | null = null;
   private hoveredPlacedFoodId: string | null = null;
@@ -1244,6 +1254,33 @@ export class LabSceneEngine {
         this.dragLookActive = false;
         this.dragLookPointerId = null;
       }
+      if (labState.interactionMode === 'START' && prevMode !== 'START') {
+        this.playerPos.set(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z);
+        this.yaw = SPAWN_POSE.yaw;
+        this.pitch = SPAWN_POSE.pitch;
+        this.localAvatarYaw = SPAWN_POSE.yaw;
+        this.verticalVelocity = 0;
+        this.jumpOffsetY = 0;
+        this.isAirborne = false;
+        this.tppCamera.snap(
+          this.playerPos,
+          this.yaw,
+          this.pitch,
+          labState.cameraMode,
+          labState.tppDistance
+        );
+      } else if (labState.interactionMode === 'ROAMING' && prevMode === 'START') {
+        this.tppCamera.snap(
+          this.playerPos,
+          this.yaw,
+          this.pitch,
+          labState.cameraMode,
+          labState.tppDistance
+        );
+      } else if (labState.interactionMode === 'ROAMING' && prevMode === 'TRANSITIONING') {
+        // Ease smoothly out from focused eye pose back into TPP (or stay locked in FPS)
+        this.tppCamera.snap(this.playerPos, this.yaw, this.pitch, 'FPS', 0);
+      }
       if (labState.ceilingLightsOn !== prevCeilingLightsOn) {
         this.applyCeilingLights(labState.ceilingLightsOn);
       }
@@ -1646,6 +1683,12 @@ export class LabSceneEngine {
     this.playerPos.set(slot.approachPos.x, PLAYER_EYE_HEIGHT, slot.approachPos.z);
     this.yaw = 0;
     this.pitch = -0.22;
+    this.localAvatarYaw = this.yaw;
+    this.verticalVelocity = 0;
+    this.jumpOffsetY = 0;
+    this.isAirborne = false;
+    const lab = useLabStore.getState();
+    this.tppCamera.snap(this.playerPos, this.yaw, this.pitch, lab.cameraMode, lab.tppDistance);
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.savedRoomPose.pos.copy(this.playerPos);
@@ -1827,7 +1870,7 @@ export class LabSceneEngine {
     this.hideCss3dScreen();
     this.exitPointerLock();
 
-    this.savedRoomPose.pos.copy(this.camera.position);
+    this.savedRoomPose.pos.copy(this.playerPos);
     this.savedRoomPose.yaw = this.yaw;
     this.savedRoomPose.pitch = this.pitch;
 
@@ -1924,7 +1967,7 @@ export class LabSceneEngine {
     this.hideCss3dScreen();
     this.exitPointerLock();
 
-    this.savedRoomPose.pos.copy(this.camera.position);
+    this.savedRoomPose.pos.copy(this.playerPos);
     this.savedRoomPose.yaw = this.yaw;
     this.savedRoomPose.pitch = this.pitch;
 
@@ -2129,7 +2172,7 @@ export class LabSceneEngine {
     }
     this.exitPointerLock();
 
-    this.savedRoomPose.pos.copy(this.camera.position);
+    this.savedRoomPose.pos.copy(this.playerPos);
     this.savedRoomPose.yaw = this.yaw;
     this.savedRoomPose.pitch = this.pitch;
 
@@ -2874,9 +2917,14 @@ export class LabSceneEngine {
       return false;
     }
 
+    const clickReachBonus = this.lastTppEffectiveDist;
     if (this.workstations) {
-      this.raycaster.far = 3.2;
-      const wsHits = this.raycaster.intersectObjects(this.workstations.interactableMeshes, false);
+      this.raycaster.far = 3.2 + clickReachBonus;
+      const wsHits = this.raycaster
+        .intersectObjects(this.workstations.interactableMeshes, false)
+        .filter((h) =>
+          clickReachBonus > 0.05 ? h.point.distanceTo(this.playerPos) <= 3.4 : true
+        );
       const picked = pickActiveHit(wsHits);
       if (picked) {
         this.triggerHardwarePartAction(picked.data.pcId, picked.data.part);
@@ -2885,9 +2933,9 @@ export class LabSceneEngine {
     }
 
     if (this.roomHandle) {
-      this.raycaster.far = 5.5;
+      this.raycaster.far = 5.5 + clickReachBonus;
       const projHits = this.raycaster.intersectObjects(this.roomHandle.projectorInteractables, false);
-      this.raycaster.far = 4.6;
+      this.raycaster.far = 4.6 + clickReachBonus;
       const lightHits = this.raycaster.intersectObjects(this.roomHandle.lightSwitchInteractables, false);
       const labRoomTargets = this.courtyardHandle
         ? [...this.roomHandle.roomInteractables, ...this.courtyardHandle.interactables]
@@ -3377,8 +3425,6 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
     const inTextInput = isTypingInTextField(document.activeElement);
     if (
-      lab.interactionMode !== 'ROAMING' ||
-      !lab.heldAcRemote ||
       inTextInput ||
       lab.locatorOpen ||
       lab.hardwareModalOpen ||
@@ -3396,22 +3442,37 @@ export class LabSceneEngine {
       return;
     }
     if (Math.abs(e.deltaY) < 1) return;
-    e.preventDefault();
-    if (!lab.mainPowerOn) {
-      soundEngine.playDoorLocked();
+
+    // 1. Existing handheld AC remote temperature scroll takes priority when holding AC remote
+    if (lab.interactionMode === 'ROAMING' && lab.heldAcRemote) {
+      e.preventDefault();
+      if (!lab.mainPowerOn) {
+        soundEngine.playDoorLocked();
+        return;
+      }
+      const delta = e.deltaY < 0 ? 1 : -1;
+      const nextTemp = Math.min(28, Math.max(16, lab.acTemperature + delta));
+      if (!lab.acPoweredOn) {
+        lab.setAcPoweredOn(true);
+      }
+      if (nextTemp !== lab.acTemperature) {
+        lab.setAcTemperature(nextTemp);
+      }
+      soundEngine.playAcBeep();
+      this.triggerHeldAcRemotePulse();
+      broadcastCurrentRoomEnvironment();
       return;
     }
-    const delta = e.deltaY < 0 ? 1 : -1;
-    const nextTemp = Math.min(28, Math.max(16, lab.acTemperature + delta));
-    if (!lab.acPoweredOn) {
-      lab.setAcPoweredOn(true);
+
+    // 2. Third-Person Camera zoom in/out with mouse wheel
+    if (
+      lab.cameraMode === 'TPP' &&
+      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')
+    ) {
+      e.preventDefault();
+      const zoomDelta = e.deltaY > 0 ? 0.25 : -0.25;
+      lab.adjustTppDistance(zoomDelta);
     }
-    if (nextTemp !== lab.acTemperature) {
-      lab.setAcTemperature(nextTemp);
-    }
-    soundEngine.playAcBeep();
-    this.triggerHeldAcRemotePulse();
-    broadcastCurrentRoomEnvironment();
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -3436,6 +3497,19 @@ export class LabSceneEngine {
     const inTextInput = isTypingInTextField(document.activeElement);
 
     const code = e.code;
+    if (
+      code === 'KeyC' &&
+      !inTextInput &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')
+    ) {
+      e.preventDefault();
+      soundEngine.playKeyPress();
+      lab.toggleCameraMode();
+      return;
+    }
     if (
       code === 'KeyG' &&
       !inTextInput &&
@@ -3598,6 +3672,18 @@ export class LabSceneEngine {
     }
 
     if (lab.interactionMode !== 'ROAMING' || inTextInput) {
+      return;
+    }
+
+    if (code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (!this.isAirborne) {
+        if (lab.activeEmote === 'SIT_CHILL') {
+          lab.setActiveEmote(null);
+        }
+        this.verticalVelocity = 5.2;
+        this.isAirborne = true;
+      }
       return;
     }
 
@@ -3789,6 +3875,12 @@ export class LabSceneEngine {
       );
     this.yaw = targetPose.yaw;
     this.pitch = targetPose.pitch;
+    this.localAvatarYaw = targetPose.yaw;
+    this.verticalVelocity = 0;
+    this.jumpOffsetY = 0;
+    this.isAirborne = false;
+    const labSnap = useLabStore.getState();
+    this.tppCamera.snap(this.playerPos, this.yaw, this.pitch, labSnap.cameraMode, labSnap.tppDistance);
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.applyLocationVisibility(location);
@@ -3864,6 +3956,14 @@ export class LabSceneEngine {
       const dx = (-sinY * nf + cosY * ns) * speed * dtSec;
       const dz = (-cosY * nf - sinY * ns) * speed * dtSec;
 
+      // Smoothly orient visible TPP character along actual horizontal travel direction
+      if (Math.hypot(dx, dz) > 1e-5) {
+        const moveYaw = Math.atan2(-dx, -dz);
+        let diff = ((moveYaw - this.localAvatarYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        this.localAvatarYaw += diff * (1 - Math.exp(-13 * dtSec));
+      }
+
       if (activeLocation === 'BETUAH') {
         const resolved = resolveBetuahMovement(
           this.playerPos.x,
@@ -3912,7 +4012,22 @@ export class LabSceneEngine {
       }
     }
 
-    const activeEmoteNow = useLabStore.getState().activeEmote;
+    // Jump vertical arc physics (smooth gravity, zero impact on grounded slope tracking)
+    if (this.isAirborne) {
+      this.verticalVelocity -= 15.5 * dtSec;
+      this.jumpOffsetY += this.verticalVelocity * dtSec;
+      if (this.jumpOffsetY <= 0) {
+        this.jumpOffsetY = 0;
+        this.verticalVelocity = 0;
+        this.isAirborne = false;
+      }
+    }
+
+    const storeNow = useLabStore.getState();
+    const activeEmoteNow = storeNow.activeEmote;
+    if (storeNow.cameraMode === 'FPS') {
+      this.localAvatarYaw = this.yaw;
+    }
     const nowMs = performance.now();
     const nowSec = nowMs * 0.001;
     // Smooth dimensional portal emergence FOV kick easing back to responsive roaming FOV
@@ -3946,23 +4061,47 @@ export class LabSceneEngine {
       emoteCamY += Math.abs(Math.sin(nowSec * 7.2)) * 0.045;
       emoteCamRoll = Math.sin(nowSec * 3.6) * 0.026;
     }
-    this.camera.position.set(
+
+    this.tppAnchorScratch.set(
       this.playerPos.x,
-      this.playerPos.y + emoteCamY,
+      this.playerPos.y + this.jumpOffsetY + emoteCamY,
       this.playerPos.z
     );
-    if (emoteCamRoll !== 0) {
-      this.camera.rotation.set(this.pitch, this.yaw, emoteCamRoll, 'YXZ');
-    }
+    const camResult = this.tppCamera.update({
+      anchorPos: this.tppAnchorScratch,
+      yaw: this.yaw,
+      pitch: this.pitch,
+      roll: emoteCamRoll,
+      cameraMode: storeNow.cameraMode,
+      tppDistance: storeNow.tppDistance,
+      tppHeight: storeNow.tppHeight,
+      tppSmoothness: storeNow.tppSmoothness,
+      dtSec,
+      collision: {
+        location: storeNow.activeLocation,
+        playerInLabRoom: storeNow.playerInLabRoom,
+        glassDoorOpen: storeNow.glassDoorOpen,
+        courtyardWcDoorsOpen: storeNow.courtyardWcDoorsOpen,
+        betuahFloor: storeNow.betuahFloor,
+        betuahInClub: storeNow.betuahInClub,
+        betuahWcDoorOpen: storeNow.betuahWcDoorOpen,
+        betuahClubDoorOpen: storeNow.betuahClubDoorOpen,
+      },
+    });
+    this.camera.position.copy(camResult.position);
+    this.camera.rotation.set(camResult.pitch, camResult.yaw, camResult.roll, 'YXZ');
+    this.lastTppShowLocalAvatar = camResult.shouldShowLocalAvatar;
+    this.lastTppHideFpViewmodel = camResult.shouldHideFirstPersonViewmodel;
+    this.lastTppEffectiveDist = camResult.effectiveDistance;
 
-    const storeNow = useLabStore.getState();
+    const tppReachBonus = this.lastTppEffectiveDist;
     if (storeNow.activeLocation === 'BETUAH') {
       storeNow.setNearExitPortal(
         isNearBetuahEntrance(this.playerPos.x, this.playerPos.z, storeNow.betuahFloor)
       );
       if (this.betuahHandle) {
         this.raycaster.setFromCamera(this.screenCenter, this.camera);
-        this.raycaster.far = 5.5;
+        this.raycaster.far = 5.5 + tppReachBonus;
         const targets =
           this.placedFoodHitboxes.size > 0
             ? [...this.betuahHandle.interactables, ...this.placedFoodHitboxes.values()]
@@ -3971,12 +4110,14 @@ export class LabSceneEngine {
         const validHits = betuahHits.filter((h) => {
           const p = h.object.userData?.part as InteractablePart | undefined;
           if (!p || h.object.userData?.active === false) return false;
-          if (p === 'BETUAH_CHAIR' && h.distance > 3.2) return false;
-          if (p === 'BETUAH_TABLE' && (!storeNow.heldBetuahFood || h.distance > 3.2)) return false;
-          if (p === 'BETUAH_CASHIER' && h.distance > 3.8) return false;
-          if (p === 'BETUAH_ORDER_PAD' && h.distance > 3.8) return false;
-          if (p === 'BETUAH_FRIDGE' && h.distance > 3.5) return false;
-          if (p === 'BETUAH_PLACED_FOOD' && h.distance > 2.8) return false;
+          const reachDist =
+            tppReachBonus > 0.05 ? h.point.distanceTo(this.playerPos) : h.distance;
+          if (p === 'BETUAH_CHAIR' && reachDist > 3.2) return false;
+          if (p === 'BETUAH_TABLE' && (!storeNow.heldBetuahFood || reachDist > 3.2)) return false;
+          if (p === 'BETUAH_CASHIER' && reachDist > 3.8) return false;
+          if (p === 'BETUAH_ORDER_PAD' && reachDist > 3.8) return false;
+          if (p === 'BETUAH_FRIDGE' && reachDist > 3.5) return false;
+          if (p === 'BETUAH_PLACED_FOOD' && reachDist > 2.8) return false;
           return true;
         });
         if (validHits.length > 0) {
@@ -4044,11 +4185,15 @@ export class LabSceneEngine {
 
     storeNow.setNearExitPortal(isNearLabExitDoor(this.playerPos.x, this.playerPos.z));
 
-    // Raycast from crosshair for interactables
+    // Raycast from crosshair for interactables (reach-aware in TPP)
     if (this.workstations) {
       this.raycaster.setFromCamera(this.screenCenter, this.camera);
-      this.raycaster.far = 2.7;
-      const hits = this.raycaster.intersectObjects(this.workstations.interactableMeshes, false);
+      this.raycaster.far = 2.7 + tppReachBonus;
+      const hits = this.raycaster
+        .intersectObjects(this.workstations.interactableMeshes, false)
+        .filter((h) =>
+          tppReachBonus > 0.05 ? h.point.distanceTo(this.playerPos) <= 2.9 : true
+        );
       const picked = pickActiveHit(hits);
       if (picked) {
         const occupant = getRemoteWorkstationOccupant(picked.data.pcId);
@@ -4067,17 +4212,17 @@ export class LabSceneEngine {
       }
 
       if (this.roomHandle) {
-        this.raycaster.far = 5.5;
+        this.raycaster.far = 5.5 + tppReachBonus;
         const projHits = this.raycaster.intersectObjects(
           this.roomHandle.projectorInteractables,
           false
         );
-        this.raycaster.far = 4.2;
+        this.raycaster.far = 4.2 + tppReachBonus;
         const lightHits = this.raycaster.intersectObjects(
           this.roomHandle.lightSwitchInteractables,
           false
         );
-        this.raycaster.far = 4.6;
+        this.raycaster.far = 4.6 + tppReachBonus;
         const labRoomTargets = this.courtyardHandle
           ? [...this.roomHandle.roomInteractables, ...this.courtyardHandle.interactables]
           : this.roomHandle.roomInteractables;
@@ -4224,6 +4369,7 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
     const activeUiBlocked =
       this.isFlatFocusActive ||
+      this.lastTppHideFpViewmodel ||
       lab.interactionMode === 'START' ||
       lab.interactionMode === 'PAUSED';
 
@@ -4519,24 +4665,61 @@ export class LabSceneEngine {
         const nowSec = nowMs * 0.001;
         const danceRoll = lab.activeEmote === 'DANCE' ? Math.sin(nowSec * 3.6) * 0.024 : 0;
         const danceBob = lab.activeEmote === 'DANCE' ? Math.abs(Math.sin(nowSec * 7.2)) * 0.032 : 0;
-        if (lab.betuahSeatPose) {
-          this.camera.position.set(
-            lab.betuahSeatPose.x,
-            lab.betuahSeatPose.y + danceBob,
-            lab.betuahSeatPose.z
-          );
-        }
-        this.camera.rotation.set(this.pitch, this.yaw, danceRoll, 'YXZ');
+        const seatAnchorX = lab.betuahSeatPose?.x ?? this.playerPos.x;
+        const seatAnchorY = (lab.betuahSeatPose?.y ?? this.playerPos.y) + danceBob;
+        const seatAnchorZ = lab.betuahSeatPose?.z ?? this.playerPos.z;
+        this.tppAnchorScratch.set(seatAnchorX, seatAnchorY, seatAnchorZ);
+        const camResult = this.tppCamera.update({
+          anchorPos: this.tppAnchorScratch,
+          yaw: this.yaw,
+          pitch: this.pitch,
+          roll: danceRoll,
+          cameraMode: lab.cameraMode,
+          tppDistance: lab.tppDistance,
+          tppHeight: lab.tppHeight,
+          tppSmoothness: lab.tppSmoothness,
+          dtSec,
+          collision: {
+            location: lab.activeLocation,
+            playerInLabRoom: lab.playerInLabRoom,
+            glassDoorOpen: lab.glassDoorOpen,
+            courtyardWcDoorsOpen: lab.courtyardWcDoorsOpen,
+            betuahFloor: lab.betuahFloor,
+            betuahInClub: lab.betuahInClub,
+            betuahWcDoorOpen: lab.betuahWcDoorOpen,
+            betuahClubDoorOpen: lab.betuahClubDoorOpen,
+          },
+        });
+        this.camera.position.copy(camResult.position);
+        this.camera.rotation.set(camResult.pitch, camResult.yaw, camResult.roll, 'YXZ');
+        this.lastTppShowLocalAvatar = camResult.shouldShowLocalAvatar;
+        this.lastTppHideFpViewmodel = camResult.shouldHideFirstPersonViewmodel;
+        this.lastTppEffectiveDist = camResult.effectiveDistance;
       } else if (lab.interactionMode === 'WORKSTATION' && this.focusTransition) {
+        this.lastTppShowLocalAvatar = false;
+        this.lastTppHideFpViewmodel = false;
+        this.lastTppEffectiveDist = 0;
         this.updateFocusTransition(nowMs);
       } else if (lab.interactionMode === 'WORKSTATION' && lab.focusedWorkstationId && this.cssObject) {
+        this.lastTppShowLocalAvatar = false;
+        this.lastTppHideFpViewmodel = false;
+        this.lastTppEffectiveDist = 0;
         // Keep CSS3D aligned cleanly inside Acer monitor bezel
         this.showCss3dScreen(lab.focusedWorkstationId);
+      } else if (
+        lab.interactionMode === 'WHITEBOARD' ||
+        lab.interactionMode === 'LECTURER_SEAT' ||
+        lab.interactionMode === 'START'
+      ) {
+        this.lastTppShowLocalAvatar = false;
+        this.lastTppHideFpViewmodel = false;
+        this.lastTppEffectiveDist = 0;
       }
 
       this.updateHeldUsbPose(nowMs, lab.heldUsbPcId, lab.heldCabinetItem, lab.heldAcRemote);
       const showFpEmoteHands =
         !this.isFlatFocusActive &&
+        !this.lastTppHideFpViewmodel &&
         (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
         lab.heldUsbPcId === null &&
         lab.heldCabinetItem === null &&
@@ -4609,7 +4792,7 @@ export class LabSceneEngine {
               }
             : {
                 x: this.playerPos.x,
-                y: this.playerPos.y,
+                y: this.playerPos.y + this.jumpOffsetY,
                 z: this.playerPos.z,
               };
         const broadcastYaw =
@@ -4617,6 +4800,8 @@ export class LabSceneEngine {
             ? lab.betuahSeatPose.yaw
             : seatedAtLecturer
             ? Math.PI
+            : lab.cameraMode === 'TPP'
+            ? this.localAvatarYaw
             : this.yaw;
 
         multiplayerService.broadcastPlayerState({
@@ -4628,6 +4813,44 @@ export class LabSceneEngine {
               ? lab.focusedWorkstationId
               : null,
           emote: lab.activeEmote,
+        });
+
+        // Update local player 3D character for TPP (reuses preloaded RPM rig & calibrated emotes)
+        const mpLocal = useMultiplayerStore.getState();
+        const showLocalChar =
+          (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
+          this.lastTppShowLocalAvatar;
+        const localCharFloorY = seatedOnBetuah && lab.betuahSeatPose
+          ? computeAvatarFloorY(lab.betuahSeatPose.y, 'seated', null)
+          : this.playerPos.y - PLAYER_EYE_HEIGHT + this.jumpOffsetY;
+        this.remoteAvatars?.updateLocalAvatar({
+          playerId: mpLocal.playerId || 'local-player',
+          avatarColor: mpLocal.avatarColor || '#0B66E4',
+          visible: showLocalChar,
+          position: {
+            x: broadcastPos.x,
+            y: localCharFloorY,
+            z: broadcastPos.z,
+          },
+          yaw: broadcastYaw,
+          animationState: animation_state,
+          isAirborne: this.isAirborne && !seatedOnBetuah,
+          verticalVelocity: this.verticalVelocity,
+          emote: lab.activeEmote,
+          dtSec,
+        });
+      } else {
+        this.remoteAvatars?.updateLocalAvatar({
+          playerId: useMultiplayerStore.getState().playerId || 'local-player',
+          avatarColor: useMultiplayerStore.getState().avatarColor || '#0B66E4',
+          visible: false,
+          position: { x: this.playerPos.x, y: this.playerPos.y - PLAYER_EYE_HEIGHT, z: this.playerPos.z },
+          yaw: this.localAvatarYaw,
+          animationState: 'idle',
+          isAirborne: false,
+          verticalVelocity: 0,
+          emote: null,
+          dtSec,
         });
       }
       this.remoteAvatars?.update(dtSec, this.camera.position, this.getHiddenSeatedPcId());

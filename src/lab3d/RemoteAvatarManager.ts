@@ -38,6 +38,19 @@ export interface RemoteAvatarManagerOptions {
   autoLoadAssets?: boolean;
 }
 
+export interface LocalAvatarUpdateParams {
+  playerId: string;
+  avatarColor: string;
+  visible: boolean;
+  position: { x: number; y: number; z: number };
+  yaw: number;
+  animationState: AnimationState;
+  isAirborne: boolean;
+  verticalVelocity: number;
+  emote: PlayerEmoteId | null;
+  dtSec: number;
+}
+
 interface VariantAssetUrls {
   modelUrl: string;
   targetHeight: number;
@@ -616,6 +629,7 @@ function disposeObjectResources(root: THREE.Object3D): void {
 export class RemoteAvatarManager {
   private readonly parentGroup = new THREE.Group();
   private readonly avatars = new Map<string, AvatarEntry>();
+  private localAvatar: AvatarEntry | null = null;
   private readonly templates = new Map<AvatarVariant, PreparedAvatarTemplate>();
   private readonly loader = new GLTFLoader();
   private lastHiddenSeatedPcId: WorkstationId | null = null;
@@ -725,6 +739,9 @@ export class RemoteAvatarManager {
       if (entry.variant === variant && !entry.rigged) {
         this.attachRealisticModel(entry, prepared);
       }
+    }
+    if (this.localAvatar && this.localAvatar.variant === variant && !this.localAvatar.rigged) {
+      this.attachRealisticModel(this.localAvatar, prepared);
     }
   }
 
@@ -1212,6 +1229,64 @@ export class RemoteAvatarManager {
         entry.floorRingMat.opacity = 0.55;
       }
 
+      this.animateAvatarEntry(entry, clampedDt, alpha, false, 0);
+    }
+  }
+
+  /**
+   * Synchronizes and animates the local player's 3D character mesh for Third-Person Perspective (TPP),
+   * reusing the exact same preloaded RPM templates, animation clips, and calibrated emotes.
+   */
+  public updateLocalAvatar(params: LocalAvatarUpdateParams): void {
+    if (this.disposed) return;
+    const effectiveId = params.playerId || 'local-player';
+    if (this.localAvatar && this.localAvatar.playerId !== effectiveId) {
+      this.disposeEntry(this.localAvatar);
+      this.localAvatar = null;
+    }
+
+    if (!this.localAvatar) {
+      const entry = this.createAvatar(effectiveId, params.avatarColor || '#0B66E4');
+      entry.root.name = 'local-player-avatar';
+      entry.labelSprite.visible = false;
+      // Hide floor ring on the local player character so TPP looks clean and cinematic
+      entry.floorRingMat.visible = false;
+      entry.currentYaw = params.yaw;
+      entry.targetYaw = params.yaw;
+      entry.root.position.set(params.position.x, params.position.y, params.position.z);
+      entry.root.rotation.y = params.yaw;
+      this.localAvatar = entry;
+    }
+
+    const entry = this.localAvatar;
+    entry.root.visible = params.visible;
+    entry.targetPos.set(params.position.x, params.position.y, params.position.z);
+    entry.root.position.set(params.position.x, params.position.y, params.position.z);
+    entry.targetYaw = params.yaw;
+    entry.currentYaw = params.yaw;
+    entry.root.rotation.y = params.yaw;
+    entry.animationState = params.animationState;
+    entry.seatedPcId = null;
+
+    if (entry.emote !== params.emote) {
+      entry.emote = params.emote;
+      entry.emotePhase = 0;
+    }
+    entry.root.userData.activeEmote = entry.emote;
+
+    if (!params.visible) return;
+    const clampedDt = Math.min(params.dtSec, 0.1);
+    const alpha = 1 - Math.exp(-16 * clampedDt);
+    this.animateAvatarEntry(entry, clampedDt, alpha, params.isAirborne, params.verticalVelocity);
+  }
+
+  private animateAvatarEntry(
+    entry: AvatarEntry,
+    clampedDt: number,
+    alpha: number,
+    isAirborne: boolean,
+    verticalVelocity: number
+  ): void {
       const isSeated = entry.animationState === 'seated';
 
       const syncChatBubble = () => {
@@ -1481,12 +1556,45 @@ export class RemoteAvatarManager {
               aimBoneInModelSpace(model, bones.rightForeArm, 0.18, -0.35, 0.92, 0.4, 0.8, 0.4);
             }
           }
+        } else if (isAirborne && !isSeated) {
+          // Athletic mid-air jump pose (gentle knee tuck + balance arms, ascending vs landing pitch)
+          const { bones, model } = rigged;
+          const riseFactor = THREE.MathUtils.clamp(verticalVelocity / 5.2, -1, 1);
+          if (bones.spine) {
+            bones.spine.rotation.x = 0.08 - riseFactor * 0.06;
+          }
+          aimBoneInModelSpace(model, bones.leftUpLeg, 0.14, -0.78, 0.61, 0, 0.4, 0.9);
+          aimBoneInModelSpace(model, bones.leftLeg, 0.06, -0.82, -0.57, 0, 0.4, 0.9);
+          aimBoneInModelSpace(model, bones.rightUpLeg, -0.14, -0.86, 0.48, 0, 0.3, 0.95);
+          aimBoneInModelSpace(model, bones.rightLeg, -0.06, -0.9, -0.43, 0, 0.3, 0.95);
+          aimBoneInModelSpace(
+            model,
+            bones.leftArm,
+            0.55,
+            -0.55 + riseFactor * 0.32,
+            0.48,
+            -0.4,
+            0.4,
+            0.8
+          );
+          aimBoneInModelSpace(model, bones.leftForeArm, 0.15, 0.15 + riseFactor * 0.28, 0.92, -0.5, 0.5, 0.7);
+          aimBoneInModelSpace(
+            model,
+            bones.rightArm,
+            -0.55,
+            -0.55 + riseFactor * 0.32,
+            0.48,
+            0.4,
+            0.4,
+            0.8
+          );
+          aimBoneInModelSpace(model, bones.rightForeArm, -0.15, 0.15 + riseFactor * 0.28, 0.92, 0.5, 0.5, 0.7);
         }
-        continue;
+        return;
       }
 
       const fallback = entry.fallback;
-      if (!fallback) continue;
+      if (!fallback) return;
 
       const emote = entry.emote;
       if (emote) {
@@ -1554,6 +1662,14 @@ export class RemoteAvatarManager {
         fallback.rightLeg.rotation.x = 1.48;
         entry.bodyGroup.rotation.x = 0.12;
         entry.bodyGroup.rotation.z = Math.sin(t * 1.4) * 0.025;
+      } else if (isAirborne && !isSeated) {
+        fallback.leftArm.rotation.x = 0.75;
+        fallback.rightArm.rotation.x = 0.75;
+        fallback.leftArm.rotation.z = -0.38;
+        fallback.rightArm.rotation.z = 0.38;
+        fallback.leftLeg.rotation.x = 0.52;
+        fallback.rightLeg.rotation.x = 0.24;
+        entry.bodyGroup.rotation.x = -0.06;
       } else if (entry.animationState === 'walk' || entry.animationState === 'sprint') {
         const rate = entry.animationState === 'sprint' ? 14 : 9.5;
         const amp = entry.animationState === 'sprint' ? 0.52 : 0.34;
@@ -1588,7 +1704,6 @@ export class RemoteAvatarManager {
         entry.bodyGroup.rotation.x *= 1 - alpha;
         entry.bodyGroup.position.y += Math.sin(entry.animPhase) * 0.004;
       }
-    }
   }
 
   private disposeEntry(entry: AvatarEntry): void {
@@ -1622,6 +1737,10 @@ export class RemoteAvatarManager {
       this.disposeEntry(entry);
     }
     this.avatars.clear();
+    if (this.localAvatar) {
+      this.disposeEntry(this.localAvatar);
+      this.localAvatar = null;
+    }
     this.parentGroup.parent?.remove(this.parentGroup);
     this.headGeo.dispose();
     this.visorGeo.dispose();

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  Camera,
   ClipboardList,
   Clock,
   Cpu,
@@ -52,11 +53,18 @@ import {
   VoiceControlWidget,
 } from './VoiceControlWidget';
 import {
+  TPP_DISTANCE_MAX,
+  TPP_DISTANCE_MIN,
+  TPP_HEIGHT_MAX,
+  TPP_HEIGHT_MIN,
+  TPP_SMOOTHNESS_MAX,
+  TPP_SMOOTHNESS_MIN,
   WORKSTATION_IDS,
   getBetuahMenuItem,
   getWorkstationStateLabel,
   getWorkstationStore,
   useLabStore,
+  type CameraMode,
   type GraphicsQuality,
   type TouchControlsMode,
   type WorkstationId,
@@ -74,6 +82,11 @@ const TOUCH_MODE_OPTIONS: readonly { value: TouchControlsMode; label: string }[]
   { value: 'AUTO', label: 'Auto' },
   { value: 'ON', label: 'Aktif' },
   { value: 'OFF', label: 'Mati' },
+];
+
+const CAMERA_MODE_OPTIONS: readonly { value: CameraMode; label: string }[] = [
+  { value: 'FPS', label: 'FPS' },
+  { value: 'TPP', label: 'TPP' },
 ];
 
 function UnikomLabEmblem({ className = 'w-6 h-6' }: { className?: string }) {
@@ -304,6 +317,11 @@ export function LabHud({
   const unreadChatCount = useMultiplayerStore((s) => s.unreadChatCount);
   const voicePeers = useVoiceStore((s) => s.peerStates);
   const audioMuted = useLabStore((s) => s.audioMuted);
+  const cameraMode = useLabStore((s) => s.cameraMode);
+  const tppDistance = useLabStore((s) => s.tppDistance);
+  const tppHeight = useLabStore((s) => s.tppHeight);
+  const tppSmoothness = useLabStore((s) => s.tppSmoothness);
+  const toggleCameraMode = useLabStore((s) => s.toggleCameraMode);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
   const pauseLab = useLabStore((s) => s.pauseLab);
@@ -809,6 +827,27 @@ export function LabHud({
                   </Button>
                 </>
               ) : null}
+              <Button
+                variant={cameraMode === 'TPP' ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => {
+                  soundEngine.playKeyPress();
+                  toggleCameraMode();
+                }}
+                data-testid="toggle-camera-mode-btn"
+                aria-pressed={cameraMode === 'TPP'}
+                aria-label={`Ubah mode kamera (saat ini ${cameraMode})`}
+                className="min-h-[34px] sm:min-h-0"
+              >
+                <Camera
+                  className={`w-3.5 h-3.5 ${
+                    cameraMode === 'TPP' ? 'text-white' : 'text-[#0046A8]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{cameraMode}</span>
+                <Kbd className="hidden sm:inline-flex">C</Kbd>
+              </Button>
               <div className="relative">
                 <Button
                   variant={emoteMenuOpen || activeEmote !== null ? 'primary' : 'secondary'}
@@ -1237,6 +1276,12 @@ export function LabHud({
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1.5">
+                  <Kbd>Space</Kbd> Lompat
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Kbd>C</Kbd> {cameraMode === 'TPP' ? 'FPS' : 'TPP'}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
                   <Kbd>1-4</Kbd> Emote
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -1431,15 +1476,64 @@ export function LabHud({
             </div>
 
             <div className="p-4 sm:p-5 space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
-              <SliderField
-                label="Sensitivitas Kamera"
-                valueLabel={`${mouseSensitivity.toFixed(1)}x`}
-                min={0.2}
-                max={2.5}
-                step={0.1}
-                value={mouseSensitivity}
-                onChange={(v) => updateSettings({ mouseSensitivity: v })}
-              />
+              <div className="space-y-3 pb-3 border-b border-[#D6E4F7]">
+                <div className="app-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#0046A8]">
+                  Pengaturan Kamera (FPS / TPP)
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2"
+                  data-testid="settings-camera-mode"
+                >
+                  <span className="text-[12.5px] text-[#0B1D3A] font-medium">Mode Kamera</span>
+                  <SegmentedControl
+                    value={cameraMode}
+                    options={CAMERA_MODE_OPTIONS}
+                    onChange={(mode) => updateSettings({ cameraMode: mode })}
+                    ariaLabel="Mode Kamera"
+                  />
+                </div>
+
+                <SliderField
+                  label="Sensitivitas Kamera"
+                  valueLabel={`${mouseSensitivity.toFixed(1)}x`}
+                  min={0.2}
+                  max={2.5}
+                  step={0.1}
+                  value={mouseSensitivity}
+                  onChange={(v) => updateSettings({ mouseSensitivity: v })}
+                />
+
+                <SliderField
+                  label="Jarak Kamera TPP"
+                  valueLabel={`${tppDistance.toFixed(1)}m`}
+                  min={TPP_DISTANCE_MIN}
+                  max={TPP_DISTANCE_MAX}
+                  step={0.1}
+                  value={tppDistance}
+                  onChange={(v) => updateSettings({ tppDistance: v })}
+                />
+
+                <SliderField
+                  label="Tinggi Kamera TPP"
+                  valueLabel={`${tppHeight.toFixed(2)}m`}
+                  min={TPP_HEIGHT_MIN}
+                  max={TPP_HEIGHT_MAX}
+                  step={0.05}
+                  value={tppHeight}
+                  onChange={(v) => updateSettings({ tppHeight: v })}
+                />
+
+                <SliderField
+                  label="Kehalusan Kamera TPP"
+                  valueLabel={`${tppSmoothness.toFixed(1)}x`}
+                  min={TPP_SMOOTHNESS_MIN}
+                  max={TPP_SMOOTHNESS_MAX}
+                  step={0.1}
+                  value={tppSmoothness}
+                  onChange={(v) => updateSettings({ tppSmoothness: v })}
+                />
+              </div>
 
               <SliderField
                 label="Kecepatan Jalan"

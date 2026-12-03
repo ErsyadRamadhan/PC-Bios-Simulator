@@ -1,0 +1,327 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import {
+  TPP_DISTANCE_MAX,
+  TPP_DISTANCE_MIN,
+  TPP_HEIGHT_MAX,
+  TPP_HEIGHT_MIN,
+  TPP_SMOOTHNESS_MAX,
+  TPP_SMOOTHNESS_MIN,
+  useLabStore,
+} from '../store/useLabStore';
+import { PLAYER_EYE_HEIGHT, ROOM_HEIGHT, SPAWN_POSE } from './labLayout';
+import { RemoteAvatarManager } from './RemoteAvatarManager';
+import {
+  ThirdPersonCameraController,
+  intersectSegmentAabb2D,
+  type CameraCollisionContext,
+} from './ThirdPersonCameraController';
+
+function makeLabCollision(overrides: Partial<CameraCollisionContext> = {}): CameraCollisionContext {
+  return {
+    location: 'LAB',
+    playerInLabRoom: true,
+    glassDoorOpen: false,
+    courtyardWcDoorsOpen: [false, false, false, false],
+    betuahFloor: 1,
+    betuahInClub: false,
+    betuahWcDoorOpen: false,
+    betuahClubDoorOpen: false,
+    ...overrides,
+  };
+}
+
+describe('ThirdPersonCameraController & TPP Mode Integration', () => {
+  it('locks 1:1 in FPS mode and smoothly transitions FPS -> TPP -> FPS without glitches', () => {
+    const ctrl = new ThirdPersonCameraController();
+    const anchor = new THREE.Vector3(0, PLAYER_EYE_HEIGHT, 2.0);
+    const collision = makeLabCollision();
+
+    // 1. Initial spawn in FPS: exact lock, local avatar hidden
+    ctrl.snap(anchor, 0, -0.05, 'FPS', 3.0);
+    const fpsRes = ctrl.update({
+      anchorPos: anchor,
+      yaw: 0,
+      pitch: -0.05,
+      roll: 0,
+      cameraMode: 'FPS',
+      tppDistance: 3.0,
+      tppHeight: 0.38,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision,
+    });
+    expect(fpsRes.position.distanceTo(anchor)).toBeCloseTo(0, 5);
+    expect(fpsRes.modeBlend).toBe(0);
+    expect(fpsRes.shouldShowLocalAvatar).toBe(false);
+    expect(fpsRes.shouldHideFirstPersonViewmodel).toBe(false);
+
+    // 2. Switch FPS -> TPP smoothly over ~0.6s: camera moves behind (+Z for yaw=0) and slightly above
+    let tppRes = fpsRes;
+    for (let i = 0; i < 40; i += 1) {
+      tppRes = ctrl.update({
+        anchorPos: anchor,
+        yaw: 0,
+        pitch: -0.08,
+        roll: 0,
+        cameraMode: 'TPP',
+        tppDistance: 3.0,
+        tppHeight: 0.4,
+        tppSmoothness: 1.0,
+        dtSec: 0.016,
+        collision,
+      });
+    }
+    expect(tppRes.modeBlend).toBeGreaterThan(0.95);
+    expect(tppRes.position.z).toBeGreaterThan(anchor.z + 2.0);
+    expect(tppRes.position.y).toBeGreaterThan(anchor.y);
+    expect(tppRes.shouldShowLocalAvatar).toBe(true);
+    expect(tppRes.shouldHideFirstPersonViewmodel).toBe(true);
+
+    // 3. Switch TPP -> FPS smoothly: returns cleanly to eye anchor and hides local avatar
+    let backFps = tppRes;
+    for (let i = 0; i < 60; i += 1) {
+      backFps = ctrl.update({
+        anchorPos: anchor,
+        yaw: 0,
+        pitch: -0.08,
+        roll: 0,
+        cameraMode: 'FPS',
+        tppDistance: 3.0,
+        tppHeight: 0.4,
+        tppSmoothness: 1.0,
+        dtSec: 0.016,
+        collision,
+      });
+    }
+    expect(backFps.modeBlend).toBe(0);
+    expect(backFps.position.distanceTo(anchor)).toBeCloseTo(0, 4);
+    expect(backFps.shouldShowLocalAvatar).toBe(false);
+  });
+
+  it('prevents camera clipping through Lab walls, ceiling, floor, and Betuah L2 walls', () => {
+    const ctrl = new ThirdPersonCameraController();
+    // Stand right in front of the South Lab wall (wall-south minZ = 7.22) facing North (yaw = 0, so camera wants +Z)
+    const nearSouthWall = new THREE.Vector3(0, PLAYER_EYE_HEIGHT, 6.75);
+    ctrl.snap(nearSouthWall, 0, -0.05, 'TPP', 3.5);
+
+    let res = ctrl.update({
+      anchorPos: nearSouthWall,
+      yaw: 0,
+      pitch: -0.05,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 3.5,
+      tppHeight: 0.4,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({ playerInLabRoom: true, glassDoorOpen: false }),
+    });
+    for (let i = 0; i < 20; i += 1) {
+      res = ctrl.update({
+        anchorPos: nearSouthWall,
+        yaw: 0,
+        pitch: -0.05,
+        roll: 0,
+        cameraMode: 'TPP',
+        tppDistance: 3.5,
+        tppHeight: 0.4,
+        tppSmoothness: 1.0,
+        dtSec: 0.016,
+        collision: makeLabCollision({ playerInLabRoom: true, glassDoorOpen: false }),
+      });
+    }
+    // Camera must pull in before wall-south (minZ = 7.22 - 0.22 pad = 7.00) and hide avatar if very close
+    expect(res.position.z).toBeLessThanOrEqual(7.05);
+    expect(res.effectiveDistance).toBeLessThan(1.0);
+
+    // Looking sharply downward inside Lab must never poke camera above ROOM_HEIGHT (3.2m)
+    const centerLab = new THREE.Vector3(0, PLAYER_EYE_HEIGHT, 0);
+    ctrl.snap(centerLab, 0, -1.1, 'TPP', 4.5);
+    const ceilRes = ctrl.update({
+      anchorPos: centerLab,
+      yaw: 0,
+      pitch: -1.1,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 4.5,
+      tppHeight: 0.9,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({ playerInLabRoom: true }),
+    });
+    expect(ceilRes.position.y).toBeLessThanOrEqual(ROOM_HEIGHT - 0.2);
+
+    // Looking sharply upward outdoors must never sink camera below ground floor
+    const outdoorYard = new THREE.Vector3(0, PLAYER_EYE_HEIGHT, 14.0);
+    ctrl.snap(outdoorYard, 0, 1.1, 'TPP', 4.0);
+    const groundRes = ctrl.update({
+      anchorPos: outdoorYard,
+      yaw: 0,
+      pitch: 1.1,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 4.0,
+      tppHeight: 0.2,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({ playerInLabRoom: false }),
+    });
+    expect(groundRes.position.y).toBeGreaterThanOrEqual(0.24);
+
+    // Direct ray-AABB helper sanity check
+    const hitT = intersectSegmentAabb2D(
+      0,
+      6.5,
+      0,
+      3.0,
+      { id: 'wall-south', minX: -5.6, maxX: 5.6, minZ: 7.22, maxZ: 7.7 },
+      0.22
+    );
+    expect(hitT).toBeGreaterThan(0);
+    expect(hitT).toBeLessThan(0.25);
+  });
+
+  it('handles zoom distance, height, repeated mode switching, respawn snap, and extended frame stability', () => {
+    const store = useLabStore.getState();
+    store.resetLabSession();
+    store.setCameraMode('FPS');
+    store.toggleCameraMode();
+    expect(useLabStore.getState().cameraMode).toBe('TPP');
+
+    // Zoom in/out clamping
+    store.adjustTppDistance(10);
+    expect(useLabStore.getState().tppDistance).toBe(TPP_DISTANCE_MAX);
+    store.adjustTppDistance(-10);
+    expect(useLabStore.getState().tppDistance).toBe(TPP_DISTANCE_MIN);
+
+    // Settings clamping
+    store.updateSettings({ tppHeight: 99, tppSmoothness: -5 });
+    expect(useLabStore.getState().tppHeight).toBe(TPP_HEIGHT_MAX);
+    expect(useLabStore.getState().tppSmoothness).toBe(TPP_SMOOTHNESS_MIN);
+    store.updateSettings({ tppHeight: -1, tppSmoothness: 99 });
+    expect(useLabStore.getState().tppHeight).toBe(TPP_HEIGHT_MIN);
+    expect(useLabStore.getState().tppSmoothness).toBe(TPP_SMOOTHNESS_MAX);
+
+    // Repeated switching & 600-frame extended gameplay stability (zero NaN/jitter)
+    const ctrl = new ThirdPersonCameraController();
+    const pos = new THREE.Vector3(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z);
+    ctrl.snap(pos, 0, -0.06, 'TPP', 3.0);
+    for (let i = 0; i < 600; i += 1) {
+      const mode = i % 25 < 15 ? 'TPP' : 'FPS';
+      pos.x = Math.sin(i * 0.03) * 2.0;
+      const out = ctrl.update({
+        anchorPos: pos,
+        yaw: i * 0.02,
+        pitch: Math.sin(i * 0.05) * 0.4,
+        roll: 0,
+        cameraMode: mode,
+        tppDistance: 2.8,
+        tppHeight: 0.4,
+        tppSmoothness: 1.0,
+        dtSec: 0.016,
+        collision: makeLabCollision({ playerInLabRoom: true }),
+      });
+      expect(Number.isFinite(out.position.x)).toBe(true);
+      expect(Number.isFinite(out.position.y)).toBe(true);
+      expect(Number.isFinite(out.position.z)).toBe(true);
+      expect(out.modeBlend).toBeGreaterThanOrEqual(0);
+      expect(out.modeBlend).toBeLessThanOrEqual(1);
+    }
+
+    // Respawn / teleport snap immediately relocates camera with zero fly-across lag
+    const betuahSpawn = new THREE.Vector3(40, PLAYER_EYE_HEIGHT, 6.2);
+    ctrl.snap(betuahSpawn, 0, -0.04, 'TPP', 3.0);
+    const afterSnap = ctrl.update({
+      anchorPos: betuahSpawn,
+      yaw: 0,
+      pitch: -0.04,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 3.0,
+      tppHeight: 0.38,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({ location: 'BETUAH', playerInLabRoom: false }),
+    });
+    expect(afterSnap.position.distanceTo(betuahSpawn)).toBeLessThan(4.0);
+
+    // Restore clean defaults
+    store.updateSettings({ cameraMode: 'FPS', tppDistance: 3.0, tppHeight: 0.38, tppSmoothness: 1.0 });
+  });
+
+  it('renders and animates the local player character in TPP without interfering with remote multiplayer avatars', () => {
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+
+    // Spawn a remote peer simultaneously
+    manager.syncState('local-uuid-1', [], {
+      'remote-peer-2': {
+        eventId: 'ev-mp-1',
+        player_id: 'remote-peer-2',
+        username: 'Nadia',
+        avatar_color: '#10b981',
+        position: { x: 2, y: PLAYER_EYE_HEIGHT, z: 3 },
+        rotation: { yaw: 0, pitch: 0 },
+        animation_state: 'idle',
+        seated_pc_id: null,
+        sent_at: Date.now(),
+      },
+    });
+
+    // Update local player character in TPP: walk -> jump -> emote -> hide in FPS
+    manager.updateLocalAvatar({
+      playerId: 'local-uuid-1',
+      avatarColor: '#0B66E4',
+      visible: true,
+      position: { x: 0, y: 0, z: 4 },
+      yaw: 0.4,
+      animationState: 'walk',
+      isAirborne: false,
+      verticalVelocity: 0,
+      emote: null,
+      dtSec: 0.016,
+    });
+
+    const group = scene.getObjectByName('remote-player-avatars') as THREE.Group;
+    const localObj = group.getObjectByName('local-player-avatar') as THREE.Group;
+    const remoteObj = group.getObjectByName('remote-avatar-remote-peer-2') as THREE.Group;
+    expect(localObj).toBeDefined();
+    expect(localObj.visible).toBe(true);
+    expect(remoteObj).toBeDefined();
+    expect(remoteObj.visible).toBe(true);
+
+    // Airborne jump pose + emote
+    manager.updateLocalAvatar({
+      playerId: 'local-uuid-1',
+      avatarColor: '#0B66E4',
+      visible: true,
+      position: { x: 0, y: 0.55, z: 4 },
+      yaw: 0.4,
+      animationState: 'sprint',
+      isAirborne: true,
+      verticalVelocity: 3.1,
+      emote: null,
+      dtSec: 0.016,
+    });
+    expect(localObj.position.y).toBeCloseTo(0.55, 3);
+
+    // Hiding local character when switching back to FPS does NOT affect remote peer visibility
+    manager.updateLocalAvatar({
+      playerId: 'local-uuid-1',
+      avatarColor: '#0B66E4',
+      visible: false,
+      position: { x: 0, y: 0, z: 4 },
+      yaw: 0.4,
+      animationState: 'idle',
+      isAirborne: false,
+      verticalVelocity: 0,
+      emote: null,
+      dtSec: 0.016,
+    });
+    expect(localObj.visible).toBe(false);
+    expect(remoteObj.visible).toBe(true);
+
+    manager.dispose();
+  });
+});

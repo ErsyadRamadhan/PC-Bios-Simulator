@@ -287,6 +287,14 @@ export type InteractablePart =
   | 'BETUAH_PLACED_FOOD';
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
 export type TouchControlsMode = 'AUTO' | 'ON' | 'OFF';
+export type CameraMode = 'FPS' | 'TPP';
+
+export const TPP_DISTANCE_MIN = 1.6;
+export const TPP_DISTANCE_MAX = 5.5;
+export const TPP_HEIGHT_MIN = 0.05;
+export const TPP_HEIGHT_MAX = 1.1;
+export const TPP_SMOOTHNESS_MIN = 0.2;
+export const TPP_SMOOTHNESS_MAX = 2.0;
 
 export interface HoveredTarget {
   pcId: WorkstationId | null;
@@ -295,6 +303,10 @@ export interface HoveredTarget {
 }
 
 export interface LabSettings {
+  cameraMode: CameraMode;
+  tppDistance: number;
+  tppHeight: number;
+  tppSmoothness: number;
   mouseSensitivity: number;
   moveSpeed: number;
   graphicsQuality: GraphicsQuality;
@@ -557,6 +569,9 @@ export interface LabStoreActions {
   toggleChat: () => void;
   setActiveEmote: (emote: PlayerEmoteId | null) => void;
   toggleEmote: (emote: PlayerEmoteId) => void;
+  setCameraMode: (mode: CameraMode) => void;
+  toggleCameraMode: () => void;
+  adjustTppDistance: (delta: number) => void;
   updateSettings: (partial: Partial<LabSettings>) => void;
   resetLabSession: () => void;
 }
@@ -660,6 +675,10 @@ export const useLabStore = create<LabStore>()(
       chatOpen: false,
       activeEmote: null,
 
+      cameraMode: 'FPS',
+      tppDistance: 3.0,
+      tppHeight: 0.38,
+      tppSmoothness: 1.0,
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
       graphicsQuality: 'HIGH',
@@ -1815,11 +1834,44 @@ export const useLabStore = create<LabStore>()(
       toggleEmote: (emote) =>
         set((s) => ({ activeEmote: s.activeEmote === emote ? null : emote })),
 
+      setCameraMode: (mode) => set((s) => (s.cameraMode === mode ? s : { cameraMode: mode })),
+
+      toggleCameraMode: () =>
+        set((s) => ({ cameraMode: s.cameraMode === 'FPS' ? 'TPP' : 'FPS' })),
+
+      adjustTppDistance: (delta) =>
+        set((s) => {
+          const raw = s.tppDistance + delta;
+          const clamped = Math.round(Math.max(TPP_DISTANCE_MIN, Math.min(TPP_DISTANCE_MAX, raw)) * 100) / 100;
+          return clamped === s.tppDistance ? s : { tppDistance: clamped };
+        }),
+
       updateSettings: (partial) =>
         set((s) => {
           const nextPartial: Partial<LabSettings> = { ...partial };
           if (typeof nextPartial.voiceVolume === 'number' && Number.isFinite(nextPartial.voiceVolume)) {
             nextPartial.voiceVolume = Math.max(0, Math.min(1, nextPartial.voiceVolume));
+          }
+          if (typeof nextPartial.tppDistance === 'number' && Number.isFinite(nextPartial.tppDistance)) {
+            nextPartial.tppDistance = Math.max(
+              TPP_DISTANCE_MIN,
+              Math.min(TPP_DISTANCE_MAX, nextPartial.tppDistance)
+            );
+          }
+          if (typeof nextPartial.tppHeight === 'number' && Number.isFinite(nextPartial.tppHeight)) {
+            nextPartial.tppHeight = Math.max(
+              TPP_HEIGHT_MIN,
+              Math.min(TPP_HEIGHT_MAX, nextPartial.tppHeight)
+            );
+          }
+          if (
+            typeof nextPartial.tppSmoothness === 'number' &&
+            Number.isFinite(nextPartial.tppSmoothness)
+          ) {
+            nextPartial.tppSmoothness = Math.max(
+              TPP_SMOOTHNESS_MIN,
+              Math.min(TPP_SMOOTHNESS_MAX, nextPartial.tppSmoothness)
+            );
           }
           return { ...s, ...nextPartial };
         }),
@@ -1917,6 +1969,10 @@ export const useLabStore = create<LabStore>()(
       name: LAB_SETTINGS_STORAGE_KEY,
       version: 1,
       partialize: (s) => ({
+        cameraMode: s.cameraMode,
+        tppDistance: s.tppDistance,
+        tppHeight: s.tppHeight,
+        tppSmoothness: s.tppSmoothness,
         mouseSensitivity: s.mouseSensitivity,
         moveSpeed: s.moveSpeed,
         graphicsQuality: s.graphicsQuality,

@@ -1,0 +1,500 @@
+import * as THREE from 'three';
+import type { CameraMode } from '../store/useLabStore';
+import {
+  BETUAH_BOUNDS,
+  BETUAH_CLUB_BOUNDS,
+  BETUAH_L1_HEIGHT,
+  BETUAH_L2_BOUNDS,
+  BETUAH_L2_FLOOR_Y,
+  BETUAH_L2_HEIGHT,
+  type WorldLocation,
+} from './betuahLayout';
+import {
+  COURTYARD_WC_DOOR_COLLIDERS,
+  LAB_COLLIDERS,
+  LAB_COLLIDERS_DOOR_OPEN,
+  ROOM_HEIGHT,
+  getCourtyardGroundY,
+  type AabbCollider2D,
+} from './labLayout';
+
+export interface CameraCollisionContext {
+  location: WorldLocation;
+  playerInLabRoom: boolean;
+  glassDoorOpen: boolean;
+  courtyardWcDoorsOpen: readonly boolean[];
+  betuahFloor: 1 | 2;
+  betuahInClub: boolean;
+  betuahWcDoorOpen: boolean;
+  betuahClubDoorOpen: boolean;
+}
+
+export interface CameraUpdateInput {
+  anchorPos: THREE.Vector3;
+  yaw: number;
+  pitch: number;
+  roll: number;
+  cameraMode: CameraMode;
+  tppDistance: number;
+  tppHeight: number;
+  tppSmoothness: number;
+  dtSec: number;
+  collision: CameraCollisionContext;
+}
+
+export interface CameraUpdateResult {
+  position: THREE.Vector3;
+  yaw: number;
+  pitch: number;
+  roll: number;
+  modeBlend: number;
+  effectiveDistance: number;
+  shouldShowLocalAvatar: boolean;
+  shouldHideFirstPersonViewmodel: boolean;
+}
+
+const CAMERA_COLLISION_PADDING = 0.22;
+const CAMERA_GROUND_CLEARANCE = 0.24;
+const CAMERA_CEILING_CLEARANCE = 0.22;
+const SHOULDER_RIGHT_OFFSET = 0.26;
+const MIN_AVATAR_VISIBLE_DIST = 0.52;
+
+/**
+ * Colliders that represent low furniture (desks, chairs, low bikes, benches, wheel-stops)
+ * that an elevated third-person camera can safely see over without snapping inward.
+ */
+function isLowFurnitureCollider(id: string): boolean {
+  return (
+    id.startsWith('desk-') ||
+    id.startsWith('chair-') ||
+    id === 'lecturer-desk' ||
+    id.startsWith('tree-bench') ||
+    id === 'courtyard-concrete-bollard' ||
+    id === 'pos-satpam-bollards' ||
+    id.includes('bike') ||
+    id.includes('scooter') ||
+    id.startsWith('car-')
+  );
+}
+
+/**
+ * Exact 2D ray-segment vs padded AABB slab intersection.
+ * Returns smallest entry fraction t in [0, 1], or 1 if no hit.
+ * Returns 1 if the ray origin is already inside the box so camera never traps at t=0.
+ */
+export function intersectSegmentAabb2D(
+  ox: number,
+  oz: number,
+  dx: number,
+  dz: number,
+  box: AabbCollider2D,
+  pad: number
+): number {
+  const minX = box.minX - pad;
+  const maxX = box.maxX + pad;
+  const minZ = box.minZ - pad;
+  const maxZ = box.maxZ + pad;
+
+  // Skip if origin itself is inside the padded slab
+  if (ox >= minX && ox <= maxX && oz >= minZ && oz <= maxZ) {
+    return 1;
+  }
+
+  let tMin = 0;
+  let tMax = 1;
+
+  if (Math.abs(dx) < 1e-7) {
+    if (ox < minX || ox > maxX) return 1;
+  } else {
+    const inv = 1 / dx;
+    let t1 = (minX - ox) * inv;
+    let t2 = (maxX - ox) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return 1;
+  }
+
+  if (Math.abs(dz) < 1e-7) {
+    if (oz < minZ || oz > maxZ) return 1;
+  } else {
+    const inv = 1 / dz;
+    let t1 = (minZ - oz) * inv;
+    let t2 = (maxZ - oz) * inv;
+    if (t1 > t2) {
+      const tmp = t1;
+      t1 = t2;
+      t2 = tmp;
+    }
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return 1;
+  }
+
+  return tMin >= 0 && tMin <= 1 ? tMin : 1;
+}
+
+/**
+ * Clamps a 3D ray segment from pivot -> desired against an axis-aligned interior box
+ * (keeping the camera strictly inside rooms like Betuah L1/L2/Club).
+ */
+function clampSegmentInsideRoom(
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  minZ: number,
+  maxZ: number
+): number {
+  let t = 1;
+  if (dx < -1e-6 && ox > minX) t = Math.min(t, (minX - ox) / dx);
+  if (dx > 1e-6 && ox < maxX) t = Math.min(t, (maxX - ox) / dx);
+  if (dy < -1e-6 && oy > minY) t = Math.min(t, (minY - oy) / dy);
+  if (dy > 1e-6 && oy < maxY) t = Math.min(t, (maxY - oy) / dy);
+  if (dz < -1e-6 && oz > minZ) t = Math.min(t, (minZ - oz) / dz);
+  if (dz > 1e-6 && oz < maxZ) t = Math.min(t, (maxZ - oz) / dz);
+  return Math.max(0, Math.min(1, t));
+}
+
+function lerpAngle(current: number, target: number, alpha: number): number {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * alpha;
+}
+
+/**
+ * Production third-person camera rig integrated directly on top of the engine's single camera.
+ * Supports smooth FPS <-> TPP blending, damped follow/orbit, shoulder offset, zoom distance,
+ * height tuning, and fast wall/ceiling/floor collision pullback with zero per-frame allocations.
+ */
+export class ThirdPersonCameraController {
+  private readonly smoothedAnchor = new THREE.Vector3();
+  private readonly pivotPos = new THREE.Vector3();
+  private readonly desiredPos = new THREE.Vector3();
+  private readonly outPos = new THREE.Vector3();
+  private smoothedYaw = 0;
+  private smoothedPitch = 0;
+  private modeBlend = 0; // 0 = FPS, 1 = TPP
+  private currentDistance = 0;
+  private initialized = false;
+
+  /**
+   * Immediately snaps internal springs to a new spawn/teleport pose so there is no
+   * multi-meter camera fly-in artifact across teleports or respawns.
+   */
+  public snap(
+    anchorPos: THREE.Vector3,
+    yaw: number,
+    pitch: number,
+    cameraMode: CameraMode,
+    tppDistance: number
+  ): void {
+    this.smoothedAnchor.copy(anchorPos);
+    this.smoothedYaw = yaw;
+    this.smoothedPitch = pitch;
+    this.modeBlend = cameraMode === 'TPP' ? 1 : 0;
+    this.currentDistance = cameraMode === 'TPP' ? tppDistance : 0;
+    this.initialized = true;
+  }
+
+  public getModeBlend(): number {
+    return this.modeBlend;
+  }
+
+  public getEffectiveDistance(): number {
+    return this.currentDistance * this.modeBlend;
+  }
+
+  public update(input: CameraUpdateInput): CameraUpdateResult {
+    const dt = Math.min(0.05, Math.max(0.001, input.dtSec));
+    const targetBlend = input.cameraMode === 'TPP' ? 1 : 0;
+
+    if (!this.initialized) {
+      this.snap(input.anchorPos, input.yaw, input.pitch, input.cameraMode, input.tppDistance);
+    }
+
+    // Smooth mode switch transition (~0.24s)
+    const blendRate = 11.5;
+    const blendAlpha = 1 - Math.exp(-blendRate * dt);
+    this.modeBlend += (targetBlend - this.modeBlend) * blendAlpha;
+    if (Math.abs(targetBlend - this.modeBlend) < 0.002) {
+      this.modeBlend = targetBlend;
+    }
+
+    // Pure FPS fast-path: exact zero-latency lock to authoritative eye pose
+    if (this.modeBlend <= 0.001) {
+      this.smoothedAnchor.copy(input.anchorPos);
+      this.smoothedYaw = input.yaw;
+      this.smoothedPitch = input.pitch;
+      this.currentDistance = 0;
+      this.outPos.copy(input.anchorPos);
+      return {
+        position: this.outPos,
+        yaw: input.yaw,
+        pitch: input.pitch,
+        roll: input.roll,
+        modeBlend: 0,
+        effectiveDistance: 0,
+        shouldShowLocalAvatar: false,
+        shouldHideFirstPersonViewmodel: false,
+      };
+    }
+
+    // Damped follow & rotation scaled cleanly by tppSmoothness (0.2 = snappy, 2.0 = cinematic)
+    const smooth = Math.max(0.2, Math.min(2.0, input.tppSmoothness));
+    const followRate = 24 / (0.42 + 0.85 * smooth);
+    const rotRate = 32 / (0.35 + 0.72 * smooth);
+    const followAlpha = 1 - Math.exp(-followRate * dt);
+    const rotAlpha = 1 - Math.exp(-rotRate * dt);
+
+    this.smoothedAnchor.lerp(input.anchorPos, followAlpha);
+    this.smoothedYaw = lerpAngle(this.smoothedYaw, input.yaw, rotAlpha);
+    this.smoothedPitch = THREE.MathUtils.lerp(this.smoothedPitch, input.pitch, rotAlpha);
+
+    // Blend between exact FPS eye anchor (modeBlend=0) and damped TPP anchor (modeBlend=1)
+    const blend = this.modeBlend;
+    const effYaw = lerpAngle(input.yaw, this.smoothedYaw, blend);
+    const effPitch = THREE.MathUtils.lerp(input.pitch, this.smoothedPitch, blend);
+
+    // Shoulder-height pivot behind/beside head so center reticle has unobstructed forward sightline
+    const sinY = Math.sin(effYaw);
+    const cosY = Math.cos(effYaw);
+    const cosP = Math.cos(effPitch);
+    const sinP = Math.sin(effPitch);
+
+    // Camera right vector for YXZ Euler is (cosY, 0, -sinY)
+    const shoulderOffset = SHOULDER_RIGHT_OFFSET * blend;
+    this.pivotPos.set(
+      THREE.MathUtils.lerp(input.anchorPos.x, this.smoothedAnchor.x, blend) +
+        cosY * shoulderOffset * 0.45,
+      THREE.MathUtils.lerp(input.anchorPos.y, this.smoothedAnchor.y, blend) -
+        0.08 * blend +
+        input.tppHeight * 0.4 * blend,
+      THREE.MathUtils.lerp(input.anchorPos.z, this.smoothedAnchor.z, blend) -
+        sinY * shoulderOffset * 0.45
+    );
+
+    // Camera backward unit vector for Three.js YXZ (forward is (-sinY*cosP, sinP, -cosY*cosP))
+    const backX = sinY * cosP;
+    const backY = -sinP;
+    const backZ = cosY * cosP;
+
+    const targetDist = input.tppDistance * blend;
+    const lateralRightX = cosY * shoulderOffset * 0.55;
+    const lateralRightZ = -sinY * shoulderOffset * 0.55;
+
+    this.desiredPos.set(
+      this.pivotPos.x + backX * targetDist + lateralRightX,
+      this.pivotPos.y + backY * targetDist + input.tppHeight * 0.6 * blend,
+      this.pivotPos.z + backZ * targetDist + lateralRightZ
+    );
+
+    const safeFrac = this.computeCollisionFraction(
+      this.pivotPos.x,
+      this.pivotPos.y,
+      this.pivotPos.z,
+      this.desiredPos.x,
+      this.desiredPos.y,
+      this.desiredPos.z,
+      input.collision
+    );
+    const safeDist = targetDist * safeFrac;
+
+    // AAA spring response: instant pull-in on wall hit, smooth ease-out when clear
+    if (safeDist < this.currentDistance) {
+      const pullAlpha = 1 - Math.exp(-30 * dt);
+      this.currentDistance += (safeDist - this.currentDistance) * pullAlpha;
+    } else {
+      const recoverRate = 8.5 / (0.5 + 0.5 * smooth);
+      const recoverAlpha = 1 - Math.exp(-recoverRate * dt);
+      this.currentDistance += (safeDist - this.currentDistance) * recoverAlpha;
+    }
+    this.currentDistance = Math.max(0, Math.min(safeDist, this.currentDistance));
+
+    const appliedFrac = targetDist > 1e-4 ? this.currentDistance / targetDist : 0;
+    this.outPos.set(
+      this.pivotPos.x + (this.desiredPos.x - this.pivotPos.x) * appliedFrac,
+      this.pivotPos.y + (this.desiredPos.y - this.pivotPos.y) * appliedFrac,
+      this.pivotPos.z + (this.desiredPos.z - this.pivotPos.z) * appliedFrac
+    );
+
+    // Enforce ground & ceiling safety floor on final camera position
+    this.clampFinalVerticalBounds(this.outPos, input.collision);
+
+    const actualDist = this.outPos.distanceTo(input.anchorPos);
+    return {
+      position: this.outPos,
+      yaw: effYaw,
+      pitch: effPitch,
+      roll: input.roll,
+      modeBlend: blend,
+      effectiveDistance: actualDist,
+      shouldShowLocalAvatar: blend > 0.08 && actualDist >= MIN_AVATAR_VISIBLE_DIST,
+      shouldHideFirstPersonViewmodel: blend > 0.35,
+    };
+  }
+
+  private computeCollisionFraction(
+    ox: number,
+    oy: number,
+    oz: number,
+    tx: number,
+    ty: number,
+    tz: number,
+    ctx: CameraCollisionContext
+  ): number {
+    const dx = tx - ox;
+    const dy = ty - oy;
+    const dz = tz - oz;
+    let bestT = 1;
+
+    if (ctx.location === 'LAB') {
+      const baseColliders = ctx.glassDoorOpen ? LAB_COLLIDERS_DOOR_OPEN : LAB_COLLIDERS;
+      for (let i = 0; i < baseColliders.length; i += 1) {
+        const c = baseColliders[i];
+        if (isLowFurnitureCollider(c.id)) continue;
+        const hitT = intersectSegmentAabb2D(ox, oz, dx, dz, c, CAMERA_COLLISION_PADDING);
+        if (hitT < bestT) bestT = hitT;
+      }
+      // Also respect closed UNIKOM Courtyard WC doors
+      for (let i = 0; i < COURTYARD_WC_DOOR_COLLIDERS.length; i += 1) {
+        if (ctx.courtyardWcDoorsOpen[i]) continue;
+        const hitT = intersectSegmentAabb2D(
+          ox,
+          oz,
+          dx,
+          dz,
+          COURTYARD_WC_DOOR_COLLIDERS[i],
+          CAMERA_COLLISION_PADDING
+        );
+        if (hitT < bestT) bestT = hitT;
+      }
+
+      // Lab classroom ceiling clamp
+      if (ctx.playerInLabRoom && dy > 1e-6) {
+        const maxCeilY = ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
+        if (oy < maxCeilY && ty > maxCeilY) {
+          bestT = Math.min(bestT, (maxCeilY - oy) / dy);
+        }
+      }
+
+      // Ground/Tanjakan floor clearance sample along the ray
+      for (let s = 1; s <= 4; s += 1) {
+        const frac = (s / 4) * bestT;
+        const sx = ox + dx * frac;
+        const sy = oy + dy * frac;
+        const sz = oz + dz * frac;
+        const minGroundY = getCourtyardGroundY(sx, sz) + CAMERA_GROUND_CLEARANCE;
+        if (sy < minGroundY && dy < -1e-6) {
+          const groundT = Math.max(0, (minGroundY - oy) / dy);
+          if (groundT < bestT) bestT = groundT;
+        }
+      }
+    } else {
+      // Warmindo Betuah L1 / L2 / Underground Club interior envelopes
+      if (ctx.betuahInClub) {
+        bestT = Math.min(
+          bestT,
+          clampSegmentInsideRoom(
+            ox,
+            oy,
+            oz,
+            dx,
+            dy,
+            dz,
+            BETUAH_CLUB_BOUNDS.minX + CAMERA_COLLISION_PADDING,
+            BETUAH_CLUB_BOUNDS.maxX - CAMERA_COLLISION_PADDING,
+            CAMERA_GROUND_CLEARANCE,
+            BETUAH_CLUB_BOUNDS.ceilingY - CAMERA_CEILING_CLEARANCE,
+            BETUAH_CLUB_BOUNDS.minZ + CAMERA_COLLISION_PADDING,
+            BETUAH_CLUB_BOUNDS.maxZ - CAMERA_COLLISION_PADDING
+          )
+        );
+      } else if (ctx.betuahFloor === 2) {
+        bestT = Math.min(
+          bestT,
+          clampSegmentInsideRoom(
+            ox,
+            oy,
+            oz,
+            dx,
+            dy,
+            dz,
+            BETUAH_L2_BOUNDS.minX + CAMERA_COLLISION_PADDING,
+            BETUAH_L2_BOUNDS.maxX - CAMERA_COLLISION_PADDING,
+            BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE,
+            BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE,
+            BETUAH_L2_BOUNDS.minZ + CAMERA_COLLISION_PADDING,
+            BETUAH_L2_BOUNDS.maxZ - CAMERA_COLLISION_PADDING
+          )
+        );
+      } else {
+        // Betuah L1 + open front parking street (north/west/east interior walls when inside storefront)
+        const insideStorefront = oz <= BETUAH_BOUNDS.maxZ + 0.15;
+        if (insideStorefront) {
+          bestT = Math.min(
+            bestT,
+            clampSegmentInsideRoom(
+              ox,
+              oy,
+              oz,
+              dx,
+              dy,
+              dz,
+              BETUAH_BOUNDS.minX + CAMERA_COLLISION_PADDING,
+              BETUAH_BOUNDS.maxX - CAMERA_COLLISION_PADDING,
+              CAMERA_GROUND_CLEARANCE,
+              BETUAH_L1_HEIGHT - CAMERA_CEILING_CLEARANCE,
+              BETUAH_BOUNDS.minZ + CAMERA_COLLISION_PADDING,
+              BETUAH_BOUNDS.maxZ + 10.0 // Front storefront opens smoothly onto sidewalk/street!
+            )
+          );
+        } else {
+          // Outdoor Betuah sidewalk & Dipati Ukur street floor clamp
+          const minStreetY = (tz > 9.1 ? -0.14 : 0) + CAMERA_GROUND_CLEARANCE;
+          if (dy < -1e-6 && oy > minStreetY && ty < minStreetY) {
+            bestT = Math.min(bestT, (minStreetY - oy) / dy);
+          }
+        }
+      }
+    }
+
+    return Math.max(0, Math.min(1, bestT));
+  }
+
+  private clampFinalVerticalBounds(pos: THREE.Vector3, ctx: CameraCollisionContext): void {
+    if (ctx.location === 'LAB') {
+      const minY = getCourtyardGroundY(pos.x, pos.z) + CAMERA_GROUND_CLEARANCE;
+      if (pos.y < minY) pos.y = minY;
+      if (ctx.playerInLabRoom) {
+        const maxY = ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
+        if (pos.y > maxY) pos.y = maxY;
+      }
+    } else if (ctx.betuahInClub) {
+      const minY = CAMERA_GROUND_CLEARANCE;
+      const maxY = BETUAH_CLUB_BOUNDS.ceilingY - CAMERA_CEILING_CLEARANCE;
+      pos.y = Math.max(minY, Math.min(maxY, pos.y));
+    } else if (ctx.betuahFloor === 2) {
+      const minY = BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE;
+      const maxY = BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE;
+      pos.y = Math.max(minY, Math.min(maxY, pos.y));
+    } else {
+      const minY = (pos.z > 9.1 ? -0.14 : 0) + CAMERA_GROUND_CLEARANCE;
+      if (pos.y < minY) pos.y = minY;
+      if (pos.z <= BETUAH_BOUNDS.maxZ + 0.15) {
+        const maxY = BETUAH_L1_HEIGHT - CAMERA_CEILING_CLEARANCE;
+        if (pos.y > maxY) pos.y = maxY;
+      }
+    }
+  }
+}

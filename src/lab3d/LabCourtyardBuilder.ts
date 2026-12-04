@@ -883,8 +883,8 @@ export function buildLabCourtyard(
   // 3. ATMOSPHERIC SKY DOME & OUTDOOR DAYLIGHT RIG (CROSSFADED BY outdoorBlend)
   // =========================================================================
   const sunWorldDir = new THREE.Vector3(-20, 32, 36);
-  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 265);
-  skyDomeHandle.mesh.position.set(16, 6, 56);
+  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 290);
+  skyDomeHandle.mesh.position.set(-24, 6, 96);
   group.add(skyDomeHandle.mesh);
 
   const courtyardHemi = new THREE.HemisphereLight(0xbce0ff, 0x4f5c43, 0.06);
@@ -3865,21 +3865,25 @@ export function buildLabCourtyard(
   const livingWorld = buildCourtyardLivingWorld(loadExternalModels);
   group.add(livingWorld.group);
 
-  const assetsReady = Promise.all([
-    carLoadPromise,
-    bikeLoadPromise,
-    livingWorld.assetsReady,
-    ...treeLoadPromises,
-  ]).then(() => undefined);
-
   // Mount Walkable Map Expansions (L2 Pasca Sarjana Classroom + Hits Radio 103.9 FM Studio + Lorong Fotokopi & Kios Kopi)
   const expansions = buildCourtyardExpansions();
   group.add(expansions.staticGroup, expansions.dynamicGroup);
   interactables.push(...expansions.interactables);
 
   // Mount Real-Life Walkable Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM Corridor
-  const dagoToUnikom = buildDagoToUnikomStreetCorridor();
+  const dagoToUnikom = buildDagoToUnikomStreetCorridor({
+    loadExternalModels,
+    windTimeUniform,
+  });
   group.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup);
+
+  const assetsReady = Promise.all([
+    carLoadPromise,
+    bikeLoadPromise,
+    livingWorld.assetsReady,
+    dagoToUnikom.assetsReady,
+    ...treeLoadPromises,
+  ]).then(() => undefined);
 
   // Batch static opaque architectural/prop meshes and freeze static transforms to slash draw calls & CPU matrix work
   const dynamicCourtyardSubtrees: THREE.Object3D[] = [

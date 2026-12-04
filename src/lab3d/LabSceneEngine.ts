@@ -4076,10 +4076,10 @@ export class LabSceneEngine {
         },
         0
       );
-      this.camera.far = 215;
+      this.camera.far = 340;
       this.camera.updateProjectionMatrix();
       this.scene.background = new THREE.Color(0xc8ddef);
-      this.scene.fog = new THREE.FogExp2(0xd6e4f2, 0.0055);
+      this.scene.fog = new THREE.FogExp2(0xd6e4f2, 0.0028);
       this.webglRenderer?.setClearColor(0xc8ddef, 1);
       if (this.sceneEnvs) {
         this.scene.environment = this.sceneEnvs.indoorEnvMap;
@@ -5286,7 +5286,7 @@ export class LabSceneEngine {
           }
         }
         if (this.scene.fog instanceof THREE.FogExp2) {
-          this.scene.fog.density = THREE.MathUtils.lerp(0.0024, 0.0036, outdoorBlend);
+          this.scene.fog.density = THREE.MathUtils.lerp(0.002, 0.0028, outdoorBlend);
         }
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);

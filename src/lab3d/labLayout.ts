@@ -168,18 +168,13 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return COURTYARD_L2_FLOOR_Y;
   }
 
-  // Expanded Bandung real-life street corridor: Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM
+  // Expanded Bandung real-life straight street corridor: Kampus Dago UNIKOM -> Jl. Dipati Ukur -> Gedung UNIKOM (Miracle + Smart Building)
   if (x <= -29.6 || z >= 65.0) {
-    const onDagoSidewalk =
-      (x >= -46.8 && x <= -43.8 && z >= 6.0 && z <= 118.0) ||
-      (x >= -33.2 && x <= -29.8 && z >= 6.0 && z <= 102.0 && (z < 42.0 || z > 49.2));
-    const onDipatiSidewalkOrUnikomPlaza =
-      (x >= -30.0 && x <= 96.0 && z >= 102.0 && z <= 105.4) ||
-      (x >= -46.8 && x <= 96.0 && z >= 114.6 && z <= 118.0) ||
-      (x >= 49.5 && x <= 96.0 && z >= 95.0 && z <= 105.4);
-    return onDagoSidewalk || onDipatiSidewalkOrUnikomPlaza
-      ? COURTYARD_UPPER_Y + 0.08
-      : COURTYARD_UPPER_Y;
+    const onDipatiSidewalk =
+      (x >= -47.2 && x <= -43.7 && z >= 6.0 && z <= 206.0) ||
+      (x >= -33.3 && x <= -29.8 && z >= 6.0 && z <= 206.0 && (z < 42.0 || z > 49.2));
+    const onUnikomPlaza = x >= -54.0 && x <= -47.2 && z >= 116.0 && z <= 196.0;
+    return onDipatiSidewalk || onUnikomPlaza ? COURTYARD_UPPER_Y + 0.08 : COURTYARD_UPPER_Y;
   }
 
   // Raised concrete terrace along Kelas, central motorcycle aisle (starting after tanjakan top landing), breezeway & WC (+0.16m step)
@@ -410,17 +405,16 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Kampus Dago UNIKOM Main Gate Pillars flanking driveway onto Jl. Ir. H. Juanda (Dago)
   { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5, maxZ: 42.5 },
   { id: 'kampus-dago-gate-pillar-s', minX: -26.7, maxX: -25.7, minZ: 48.7, maxZ: 49.7 },
-  // Walkable Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM (Smart Building) perimeter & landmark colliders
-  { id: 'dago-street-west-bound', minX: -48.5, maxX: -46.85, minZ: 4.0, maxZ: 120.0 },
-  { id: 'dago-street-north-bound', minX: -48.5, maxX: -29.5, minZ: 4.0, maxZ: 6.0 },
-  { id: 'dago-street-east-north-of-gate', minX: -30.1, maxX: -28.5, minZ: 6.0, maxZ: 41.8 },
-  { id: 'dago-street-east-south-of-gate', minX: -30.1, maxX: -28.5, minZ: 49.4, maxZ: 102.0 },
-  { id: 'dipati-north-shops-bound', minX: -29.0, maxX: 49.5, minZ: 100.6, maxZ: 102.0 },
-  { id: 'unikom-smart-building-front', minX: 49.5, maxX: 96.5, minZ: 93.8, maxZ: 95.5 },
-  { id: 'unikom-monument-sign', minX: 53.8, maxX: 59.2, minZ: 102.1, maxZ: 103.1 },
-  { id: 'unikom-pos-satpam', minX: 79.0, maxX: 82.0, minZ: 100.9, maxZ: 103.5 },
-  { id: 'dipati-east-end-bound', minX: 95.8, maxX: 97.5, minZ: 93.8, maxZ: 120.0 },
-  { id: 'dipati-south-fence-bound', minX: -48.5, maxX: 97.5, minZ: 117.9, maxZ: 119.5 },
+  // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> Gedung UNIKOM Miracle + Smart Building (z=116..196)
+  { id: 'dipati-west-north-ruko', minX: -49.0, maxX: -47.2, minZ: 4.0, maxZ: 116.0 },
+  { id: 'unikom-smart-building-front', minX: -56.2, maxX: -54.0, minZ: 116.0, maxZ: 196.0 },
+  { id: 'dipati-west-south-bound', minX: -49.0, maxX: -47.2, minZ: 196.0, maxZ: 208.0 },
+  { id: 'unikom-monument-sign', minX: -49.2, maxX: -48.0, minZ: 144.8, maxZ: 151.2 },
+  { id: 'unikom-pos-satpam', minX: -51.1, maxX: -48.1, minZ: 185.1, maxZ: 187.9 },
+  { id: 'dipati-north-end-bound', minX: -56.5, maxX: -28.5, minZ: 4.0, maxZ: 6.0 },
+  { id: 'dipati-south-end-bound', minX: -56.5, maxX: -28.5, minZ: 205.5, maxZ: 208.0 },
+  { id: 'dipati-east-north-of-gate', minX: -29.8, maxX: -28.2, minZ: 6.0, maxZ: 41.8 },
+  { id: 'dipati-east-south-of-gate', minX: -29.8, maxX: -28.2, minZ: 49.4, maxZ: 206.0 },
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },

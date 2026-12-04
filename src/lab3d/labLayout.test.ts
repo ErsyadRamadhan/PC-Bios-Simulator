@@ -921,44 +921,44 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(useLabStore.getState().sceneLoadProgress.ready).toBe(true);
   });
 
-  it('connects Kampus Dago UNIKOM through Jl. Ir. H. Juanda & Simpang Dago along Jl. Dipati Ukur all the way to Gedung Baru UNIKOM (Smart Building)', () => {
-    // 1. Walk straight out of Lapang Parkir through the open Kampus Dago UNIKOM Main Gate onto Jl. Ir. H. Juanda (Dago)
+  it('connects Kampus Dago UNIKOM straight down real-life Jl. Dipati Ukur (~70m) to UNIKOM Gedung (Miracle & Smart Building) across the street', () => {
+    // 1. Walk straight out of Lapang Parkir through the open Kampus Dago UNIKOM Main Gate onto Jl. Dipati Ukur
     const exitKampusDagoGate = resolvePlayerMovement(-24.0, 45.6, -34.5, 45.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(exitKampusDagoGate).toEqual({ x: -34.5, z: 45.6 });
     expect(getCourtyardGroundY(-38.5, 45.6)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
     expect(getCourtyardGroundY(-31.6, 20.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    // 2. Walk South along Jl. Ir. H. Juanda to Simpang Dago intersection
-    const toSimpangDago = resolvePlayerMovement(-38.5, 45.6, -38.5, 110.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(toSimpangDago).toEqual({ x: -38.5, z: 110.0 });
+    // 2. Walk straight South down Jl. Dipati Ukur (~70m gap from Kampus Dago gate to UNIKOM Miracle, ~125m to Smart Building entrance)
+    const toUnikomMiracle = resolvePlayerMovement(-38.5, 45.6, -38.5, 134.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(toUnikomMiracle).toEqual({ x: -38.5, z: 134.0 });
 
-    // 3. Turn East along Jl. Dipati Ukur all the way to Gedung Baru UNIKOM (Smart Building, No. 112-116)
-    const alongDipatiUkur = resolvePlayerMovement(-38.5, 110.0, 68.0, 110.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(alongDipatiUkur).toEqual({ x: 68.0, z: 110.0 });
+    const toSmartBuildingRoad = resolvePlayerMovement(-38.5, 134.0, -38.5, 175.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(toSmartBuildingRoad).toEqual({ x: -38.5, z: 175.0 });
 
-    // 4. Step onto Gedung Baru UNIKOM Granite Forecourt Plaza & stop cleanly at lobby wall
-    const ontoUnikomPlaza = resolvePlayerMovement(68.0, 110.0, 68.0, 98.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ontoUnikomPlaza).toEqual({ x: 68.0, z: 98.5 });
-    expect(getCourtyardGroundY(68.0, 98.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    // 3. Cross Jl. Dipati Ukur onto UNIKOM Gedung Baru Granite Forecourt Plaza (opposite side of street from Kampus Dago!) & stop cleanly at building facade
+    const ontoUnikomPlaza = resolvePlayerMovement(-38.5, 175.0, -51.5, 175.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoUnikomPlaza).toEqual({ x: -51.5, z: 175.0 });
+    expect(getCourtyardGroundY(-51.5, 175.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const blockedSmartLobby = resolvePlayerMovement(68.0, 96.2, 68.0, 94.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedSmartLobby.z).toBe(96.2);
+    const blockedSmartLobby = resolvePlayerMovement(-53.2, 175.0, -55.0, 175.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSmartLobby.x).toBe(-53.2);
 
-    // 5. Verify all real-life Bandung street & Gedung Baru UNIKOM 3D landmarks exist in the scene
+    // 4. Verify all real-life satellite-matched Bandung street & UNIKOM Gedung 3D landmarks exist in the scene
     const scene = new THREE.Scene();
     const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
     expect(courtyard.group.getObjectByName('KampusDagoMainGate')).toBeDefined();
-    expect(courtyard.group.getObjectByName('SimpangDagoIntersection')).toBeDefined();
-    expect(courtyard.group.getObjectByName('McDonaldsSimpangDagoComplex')).toBeDefined();
-    expect(courtyard.group.getObjectByName('DagoButikApartmentTower')).toBeDefined();
-    expect(courtyard.group.getObjectByName('PasarSimpangDago')).toBeDefined();
+    expect(courtyard.group.getObjectByName('JlDipatiUkurStraightCorridor')).toBeDefined();
+    expect(courtyard.group.getObjectByName('DipatiUkurWestRukoRow')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikomNorthParkingGapLot')).toBeDefined();
     expect(courtyard.group.getObjectByName('BankBriMandiriDipatiUkur')).toBeDefined();
+    expect(courtyard.group.getObjectByName('DipatiUkurOppositeWhiteHall')).toBeDefined();
     expect(courtyard.group.getObjectByName('GedungBaruUnikomSmartBuilding')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomSmartBuildingTowerCore')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomMiracleWing')).toBeDefined();
+    expect(courtyard.group.getObjectByName('BandungStreetBotanicalCanopies')).toBeDefined();
     expect(courtyard.group.getObjectByName('DipatiUkurAnimatedTraffic')).toBeDefined();
 
-    // Advance animated traffic lights & Dipati Ukur traffic smoothly
+    // Advance animated Dipati Ukur traffic smoothly
     courtyard.update(0.05, 5000, 1, true);
     courtyard.dispose();
   });

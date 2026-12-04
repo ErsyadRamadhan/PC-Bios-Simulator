@@ -236,7 +236,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     addWheelPair(v, wheels, 0.82, 1.25);
     addWheelPair(v, wheels, 0.82, -1.18);
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 4, maxZ: 98 });
+    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 6, maxZ: 204 });
   };
 
   const buildTrafficCar = (
@@ -275,7 +275,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     addWheelPair(v, wheels, 0.85, 1.25);
     addWheelPair(v, wheels, 0.85, -1.25);
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 4, maxZ: 98 });
+    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 6, maxZ: 204 });
   };
 
   const buildTrafficMotor = (
@@ -322,7 +322,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
 
     v.add(frame, shield, bar, hl, tl, riderTorso, helmet, visor);
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 4, maxZ: 98 });
+    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 6, maxZ: 204 });
   };
 
   // Southbound lane (x = -36.65, dirZ = +1) & Northbound lane (x = -40.35, dirZ = -1)
@@ -501,32 +501,32 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.45,
   });
 
-  // 2C. 2 Realistic Walking Bandung Pedestrians along Jl. Ir. H. Juanda (Dago) & Jl. Dipati Ukur sidewalks!
+  // 2C. 2 Realistic Walking Bandung Pedestrians along straight Jl. Dipati Ukur sidewalks (Kampus Dago & UNIKOM Gedung)!
   registerNpc({
     name: 'NpcPedestrianDago',
     x: -31.5,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: 58.0,
+    z: 62.0,
     rotY: 0,
     variant: 'female',
     behavior: 'PATROL_WALK',
     outfitTopHex: 0xe2e8f0,
     outfitBottomHex: 0x1e3a5f,
     timeOffset: 0.4,
-    patrol: { axis: 'z', min: 52.0, max: 96.0, speed: 1.32, dir: 1 },
+    patrol: { axis: 'z', min: 52.0, max: 176.0, speed: 1.32, dir: 1 },
   });
   registerNpc({
     name: 'NpcPedestrianDipatiUkur',
-    x: 12.0,
+    x: -45.4,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: 103.6,
-    rotY: Math.PI / 2,
+    z: 132.0,
+    rotY: 0,
     variant: 'male',
     behavior: 'PATROL_WALK',
     outfitTopHex: 0x1d4ed8,
     outfitBottomHex: 0x18181b,
     timeOffset: 1.1,
-    patrol: { axis: 'x', min: -20.0, max: 62.0, speed: 1.42, dir: 1 },
+    patrol: { axis: 'z', min: 116.0, max: 190.0, speed: 1.42, dir: 1 },
   });
 
   // Load & mount realistic rigged ReadyPlayerMe/Mixamo human GLBs onto all NPC slots

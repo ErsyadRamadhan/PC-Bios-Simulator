@@ -551,6 +551,15 @@ export class LabSceneEngine {
   private verticalVelocity = 0;
   private jumpOffsetY = 0;
   private isAirborne = false;
+  private airVelX = 0;
+  private airVelZ = 0;
+  private lastGroundVelX = 0;
+  private lastGroundVelZ = 0;
+  private jumpPrepRemainingSec = 0;
+  private jumpBufferRemainingSec = 0;
+  private jumpLandingTimer = 0;
+  private jumpLandingStrength = 0;
+  private jumpAirSpeedNorm = 0;
   private localAvatarYaw: number = SPAWN_POSE.yaw;
   private lastTppShowLocalAvatar = false;
   private lastTppHideFpViewmodel = false;
@@ -1071,12 +1080,13 @@ export class LabSceneEngine {
   }
 
   private async runPreloadAndShaderWarmup(): Promise<void> {
+    const startedAt = performance.now();
     const store = useLabStore.getState();
     store.setSceneLoadProgress({
       ready: false,
-      percent: 25,
-      stage: 'Memuat Aset 3D Kampus',
-      detail: 'Menyiapkan kendaraan parkir, pepohonan, studio radio, dan ruang kelas L2...',
+      percent: 18,
+      stage: 'Memuat Dunia Bandung & UNIKOM',
+      detail: 'Memuat aset 3D kendaraan, NPC, dan bangunan',
     });
 
     const nextFrame = () =>
@@ -1091,26 +1101,26 @@ export class LabSceneEngine {
     await nextFrame();
     if (this.disposed) return;
 
-    // Wait for critical courtyard GLBs with a hard 5.2s timeout guard so slow/offline networks never hang
+    // Wait for critical courtyard GLBs (cars, bikes, trees, rigged NPCs) with a hard 5.5s timeout guard
     const assetsPromise = this.courtyardHandle?.assetsReady ?? Promise.resolve();
     await Promise.race([
       assetsPromise,
       new Promise<void>((resolve) => {
-        setTimeout(resolve, 5200);
+        setTimeout(resolve, 5500);
       }),
     ]);
     if (this.disposed) return;
 
     useLabStore.getState().setSceneLoadProgress({
       ready: false,
-      percent: 78,
+      percent: 68,
       stage: 'Pre-Compile Shader WebGL',
-      detail: 'Mengompilasi shader, material PBR, dan peta bayangan agar bebas lag saat bermain...',
+      detail: 'Mengompilasi material PBR & peta bayangan',
     });
     await nextFrame();
     if (this.disposed) return;
 
-    // Pre-compile all indoor + courtyard shaders & shadow maps upfront before player enters roaming
+    // Pre-compile all indoor + courtyard + Dago/Dipati Ukur shaders & shadow maps upfront before gameplay
     if (this.webglRenderer) {
       try {
         const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
@@ -1129,14 +1139,27 @@ export class LabSceneEngine {
       }
     }
 
-    await nextFrame();
+    if (this.disposed) return;
+    useLabStore.getState().setSceneLoadProgress({
+      ready: false,
+      percent: 92,
+      stage: 'Memasuki Kampus Dago UNIKOM',
+      detail: 'Sinkronisasi lingkungan & pencahayaan',
+    });
+
+    // Keep GTA V loading screen visible for a clean minimum ~1.8s cinematic transition without flashing
+    const elapsed = performance.now() - startedAt;
+    const minDisplayMs = 1800;
+    if (elapsed < minDisplayMs) {
+      await new Promise<void>((resolve) => setTimeout(resolve, minDisplayMs - elapsed));
+    }
     if (this.disposed) return;
 
     useLabStore.getState().setSceneLoadProgress({
       ready: true,
       percent: 100,
-      stage: 'Siap Masuk Lab',
-      detail: 'Semua shader & aset 3D telah dikompilasi',
+      stage: 'Siap Masuk Simulasi',
+      detail: 'Semua shader & aset 3D siap',
     });
   }
 
@@ -1406,6 +1429,12 @@ export class LabSceneEngine {
         this.verticalVelocity = 0;
         this.jumpOffsetY = 0;
         this.isAirborne = false;
+        this.airVelX = 0;
+        this.airVelZ = 0;
+        this.jumpPrepRemainingSec = 0;
+        this.jumpBufferRemainingSec = 0;
+        this.jumpLandingTimer = 0;
+        this.jumpLandingStrength = 0;
         this.tppCamera.snap(
           this.playerPos,
           this.yaw,
@@ -3866,12 +3895,17 @@ export class LabSceneEngine {
 
     if (code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      if (!this.isAirborne) {
+      if (!this.isAirborne && this.jumpPrepRemainingSec <= 0) {
         if (lab.activeEmote === 'SIT_CHILL') {
           lab.setActiveEmote(null);
         }
-        this.verticalVelocity = 5.2;
-        this.isAirborne = true;
+        // Brief 65ms athletic crouch anticipation before launching off the ground
+        this.jumpPrepRemainingSec = 0.065;
+        this.jumpLandingTimer = 0;
+        this.jumpLandingStrength = 0;
+      } else if (this.isAirborne) {
+        // Buffer jump press right before touchdown so consecutive hops feel crisp
+        this.jumpBufferRemainingSec = 0.13;
       }
       return;
     }
@@ -4142,6 +4176,8 @@ export class LabSceneEngine {
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
 
     const inputLen = Math.hypot(forward, strafe);
+    let wishVelX = 0;
+    let wishVelZ = 0;
     if (inputLen > 0.04) {
       if (useLabStore.getState().activeEmote === 'SIT_CHILL') {
         useLabStore.getState().setActiveEmote(null);
@@ -4156,16 +4192,33 @@ export class LabSceneEngine {
       const sinY = Math.sin(this.yaw);
       const cosY = Math.cos(this.yaw);
       // Forward vector in Three.js YXZ is (-sinY, 0, -cosY); Right vector is (cosY, 0, -sinY)
-      const dx = (-sinY * nf + cosY * ns) * speed * dtSec;
-      const dz = (-cosY * nf - sinY * ns) * speed * dtSec;
+      wishVelX = (-sinY * nf + cosY * ns) * speed;
+      wishVelZ = (-cosY * nf - sinY * ns) * speed;
+    }
 
+    if (!this.isAirborne) {
+      this.lastGroundVelX = wishVelX;
+      this.lastGroundVelZ = wishVelZ;
+    } else {
+      // Preserve real takeoff momentum in mid-air while allowing natural subtle air steering & drag
+      const steerRate = inputLen > 0.04 ? 2.8 : 0.85;
+      const blendAir = Math.min(1, dtSec * steerRate);
+      this.airVelX = THREE.MathUtils.lerp(this.airVelX, wishVelX, blendAir);
+      this.airVelZ = THREE.MathUtils.lerp(this.airVelZ, wishVelZ, blendAir);
+    }
+
+    const moveVelX = this.isAirborne ? this.airVelX : wishVelX;
+    const moveVelZ = this.isAirborne ? this.airVelZ : wishVelZ;
+    const dx = moveVelX * dtSec;
+    const dz = moveVelZ * dtSec;
+
+    if (Math.hypot(dx, dz) > 1e-5) {
       // Smoothly orient visible TPP character along actual horizontal travel direction
-      if (Math.hypot(dx, dz) > 1e-5) {
-        const moveYaw = Math.atan2(-dx, -dz);
-        let diff = ((moveYaw - this.localAvatarYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
-        if (diff < -Math.PI) diff += Math.PI * 2;
-        this.localAvatarYaw += diff * (1 - Math.exp(-13 * dtSec));
-      }
+      const moveYaw = Math.atan2(-dx, -dz);
+      let diff = ((moveYaw - this.localAvatarYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      const turnRate = this.isAirborne ? 5.5 : 13;
+      this.localAvatarYaw += diff * (1 - Math.exp(-turnRate * dtSec));
 
       if (activeLocation === 'BETUAH') {
         const resolved = resolveBetuahMovement(
@@ -4218,14 +4271,51 @@ export class LabSceneEngine {
       }
     }
 
-    // Jump vertical arc physics (smooth gravity, zero impact on grounded slope tracking)
-    if (this.isAirborne) {
-      this.verticalVelocity -= 15.5 * dtSec;
+    // Realistic human jump physics: brief crouch anticipation -> athletic launch -> asymmetric gravity -> damped landing cushion
+    if (this.jumpBufferRemainingSec > 0) {
+      this.jumpBufferRemainingSec = Math.max(0, this.jumpBufferRemainingSec - dtSec);
+    }
+    if (this.jumpLandingTimer > 0) {
+      this.jumpLandingTimer = Math.max(0, this.jumpLandingTimer - dtSec);
+      if (this.jumpLandingTimer === 0) {
+        this.jumpLandingStrength = 0;
+      }
+    }
+    if (!this.isAirborne && this.jumpPrepRemainingSec > 0) {
+      this.jumpPrepRemainingSec = Math.max(0, this.jumpPrepRemainingSec - dtSec);
+      if (this.jumpPrepRemainingSec === 0) {
+        const horizSpeed = Math.hypot(this.lastGroundVelX, this.lastGroundVelZ);
+        const runFactor = THREE.MathUtils.clamp(horizSpeed / 5.0, 0, 1);
+        this.verticalVelocity = 4.65 + runFactor * 0.45;
+        this.airVelX = this.lastGroundVelX * 1.05;
+        this.airVelZ = this.lastGroundVelZ * 1.05;
+        this.jumpAirSpeedNorm = runFactor;
+        this.isAirborne = true;
+      }
+    } else if (this.isAirborne) {
+      // Asymmetric gravity: snappy lift, brief natural apex hang-time, heavier grounded descent
+      const gravity =
+        Math.abs(this.verticalVelocity) <= 0.85
+          ? 12.6
+          : this.verticalVelocity > 0
+            ? 16.2
+            : 22.8;
+      this.verticalVelocity -= gravity * dtSec;
       this.jumpOffsetY += this.verticalVelocity * dtSec;
       if (this.jumpOffsetY <= 0) {
+        const impactNorm = THREE.MathUtils.clamp(Math.abs(this.verticalVelocity) / 6.2, 0.35, 1);
         this.jumpOffsetY = 0;
         this.verticalVelocity = 0;
         this.isAirborne = false;
+        this.airVelX = 0;
+        this.airVelZ = 0;
+        this.jumpAirSpeedNorm = 0;
+        this.jumpLandingStrength = impactNorm;
+        this.jumpLandingTimer = 0.24;
+        if (this.jumpBufferRemainingSec > 0) {
+          this.jumpBufferRemainingSec = 0;
+          this.jumpPrepRemainingSec = 0.06;
+        }
       }
     }
 
@@ -4268,9 +4358,19 @@ export class LabSceneEngine {
       emoteCamRoll = Math.sin(nowSec * 3.6) * 0.026;
     }
 
+    const jumpPrepFactor =
+      this.jumpPrepRemainingSec > 0
+        ? Math.sin(((0.065 - this.jumpPrepRemainingSec) / 0.065) * Math.PI)
+        : 0;
+    const jumpLandingFactor =
+      this.jumpLandingTimer > 0
+        ? Math.sin((this.jumpLandingTimer / 0.24) * Math.PI) * this.jumpLandingStrength
+        : 0;
+    const jumpBodyDipY = -(jumpPrepFactor * 0.065 + jumpLandingFactor * 0.13);
+
     this.tppAnchorScratch.set(
       this.playerPos.x,
-      this.playerPos.y + this.jumpOffsetY + emoteCamY,
+      this.playerPos.y + this.jumpOffsetY + emoteCamY + jumpBodyDipY,
       this.playerPos.z
     );
     const camResult = this.tppCamera.update({
@@ -5066,6 +5166,14 @@ export class LabSceneEngine {
         const localCharFloorY = seatedOnBetuah && lab.betuahSeatPose
           ? computeAvatarFloorY(lab.betuahSeatPose.y, 'seated', null)
           : this.playerPos.y - PLAYER_EYE_HEIGHT + this.jumpOffsetY;
+        const jumpPrepNow =
+          this.jumpPrepRemainingSec > 0
+            ? Math.sin(((0.065 - this.jumpPrepRemainingSec) / 0.065) * Math.PI)
+            : 0;
+        const jumpLandingNow =
+          this.jumpLandingTimer > 0
+            ? Math.sin((this.jumpLandingTimer / 0.24) * Math.PI) * this.jumpLandingStrength
+            : 0;
         this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
@@ -5079,6 +5187,9 @@ export class LabSceneEngine {
           animationState: animation_state,
           isAirborne: this.isAirborne && !seatedOnBetuah,
           verticalVelocity: this.verticalVelocity,
+          jumpPrep: seatedOnBetuah ? 0 : jumpPrepNow,
+          jumpLanding: seatedOnBetuah ? 0 : jumpLandingNow,
+          airSpeed: this.jumpAirSpeedNorm,
           emote: lab.activeEmote,
           dtSec,
         });

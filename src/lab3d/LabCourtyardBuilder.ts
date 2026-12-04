@@ -2388,12 +2388,12 @@ export function buildLabCourtyard(
     tMesh.receiveShadow = true;
     banyanGroup.add(tMesh);
   }
-  // Overarching boughs anchored inside the multi-trunk core and rising smoothly into canopy
+  // Overarching boughs anchored inside the multi-trunk core and staying strictly North of Kelas L2 (world Z < 32.8)
   const boughSpecs: Array<[number, number, number, number, number]> = [
-    [bx + 1.8, 5.1, bz + 1.2, 4.2, -0.28],
-    [bx + 2.2, 5.4, bz + 3.0, 4.8, -0.22],
-    [bx - 1.6, 5.0, bz + 0.9, 3.8, 0.26],
-    [bx + 0.6, 5.4, bz - 1.5, 3.6, -0.2],
+    [bx - 0.8, 5.1, bz - 0.6, 3.6, 0.24],
+    [bx - 2.0, 5.3, bz - 1.0, 3.8, 0.22],
+    [bx + 0.8, 5.0, bz - 1.2, 3.2, -0.24],
+    [bx + 0.2, 5.4, bz - 1.8, 3.4, -0.2],
   ];
   for (const [lx, ly, lz, len, rz] of boughSpecs) {
     const limb = new THREE.Mesh(
@@ -2544,9 +2544,9 @@ export function buildLabCourtyard(
     foliageBuckets.delete(parent);
   };
 
-  addFoliageCloud(banyanGroup, bx, 6.2, bz, 5.2, 2.3, 5.0, 2101, 34);
-  addFoliageCloud(banyanGroup, bx + 3.4, 5.7, bz + 4.4, 4.8, 1.9, 5.2, 2102, 28);
-  addFoliageCloud(banyanGroup, bx + 2.6, 5.5, bz + 8.5, 4.2, 1.7, 4.4, 2103, 24);
+  // Prune Banyan canopy strictly North of Kelas L2 (world Z < 33.0) so zero leaves clip into classroom windows or cover the signboard
+  addFoliageCloud(banyanGroup, bx - 0.6, 6.2, bz - 0.8, 3.6, 2.0, 2.8, 2101, 28);
+  addFoliageCloud(banyanGroup, bx - 2.6, 5.8, bz - 1.2, 3.4, 1.8, 2.6, 2102, 24);
   flushFoliageBucket(banyanGroup, 'CourtyardBanyanCanopyInstanced', true);
   southZoneGroup.add(banyanGroup);
 
@@ -2593,9 +2593,9 @@ export function buildLabCourtyard(
     trackGeo(new THREE.CylinderGeometry(0.24, 0.36, 4.8, 9)),
     banyanBarkMat
   );
-  atriumTrunk.position.set(31.0 + E, COURTYARD_UPPER_Y + 2.55, 24.9 + EWZ);
+  atriumTrunk.position.set(32.5 + E, COURTYARD_UPPER_Y + 2.55, 24.9 + EWZ);
   atriumTreeGroup.add(atriumTrunk);
-  addFoliageCloud(atriumTreeGroup, 31.0 + E, COURTYARD_UPPER_Y + 6.0, 24.9 + EWZ, 4.2, 2.2, 4.4, 3190, 28);
+  addFoliageCloud(atriumTreeGroup, 32.5 + E, COURTYARD_UPPER_Y + 6.0, 24.9 + EWZ, 3.3, 2.0, 3.4, 3190, 26);
   flushFoliageBucket(atriumTreeGroup, 'PascaSarjanaAtriumCanopyInstanced', false);
   shadeTreeGroup.add(atriumTreeGroup);
 
@@ -2903,7 +2903,7 @@ export function buildLabCourtyard(
       { key: 'common5', x: 4.6, y: 0.0, z: 14.8, scale: 2.65, rotY: 0.4, tintHex: 0x3b6e28 },
       { key: 'common3', x: 4.6, y: 0.0, z: 23.2, scale: 2.75, rotY: 1.8, tintHex: 0x346424 },
       { key: 'common5', x: -5.2, y: 0.0, z: 19.0, scale: 2.8, rotY: 3.1, tintHex: 0x2f5e21 },
-      { key: 'common5', x: 22.0, y: 0.2, z: 23.6 + S, scale: 3.15, rotY: 2.2, tintHex: 0x2a541d },
+      { key: 'common5', x: 21.6, y: 0.2, z: 22.0 + S, scale: 2.35, rotY: 2.2, tintHex: 0x2a541d },
       {
         key: 'common3',
         x: 11.4,
@@ -3861,13 +3861,16 @@ export function buildLabCourtyard(
   const bikeLoadPromise = loadExternalModels ? motorcycleManager.startLoading() : Promise.resolve();
   group.add(bikesGroup);
 
-  const assetsReady = Promise.all([carLoadPromise, bikeLoadPromise, ...treeLoadPromises]).then(
-    () => undefined
-  );
-
-  // Mount Living World (West street animated traffic + Pak Satpam + Kucing Kampus + Seated Students)
-  const livingWorld = buildCourtyardLivingWorld();
+  // Mount Living World (West street animated traffic + realistic rigged GLB human NPCs + Kucing Kampus)
+  const livingWorld = buildCourtyardLivingWorld(loadExternalModels);
   group.add(livingWorld.group);
+
+  const assetsReady = Promise.all([
+    carLoadPromise,
+    bikeLoadPromise,
+    livingWorld.assetsReady,
+    ...treeLoadPromises,
+  ]).then(() => undefined);
 
   // Mount Walkable Map Expansions (L2 Pasca Sarjana Classroom + Hits Radio 103.9 FM Studio + Lorong Fotokopi & Kios Kopi)
   const expansions = buildCourtyardExpansions();

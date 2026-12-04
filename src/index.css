@@ -553,13 +553,43 @@ body,
   animation: portal-warp-flash 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes gta-ken-burns-left {
+  0% {
+    transform: scale(1.03) translate3d(0%, 0%, 0);
+  }
+  100% {
+    transform: scale(1.12) translate3d(-2.2%, -1.0%, 0);
+  }
+}
+
+@keyframes gta-ken-burns-right {
+  0% {
+    transform: scale(1.03) translate3d(-1.6%, 0%, 0);
+  }
+  100% {
+    transform: scale(1.12) translate3d(1.4%, -1.2%, 0);
+  }
+}
+
+.gta-slide-ken-burns-a {
+  animation: gta-ken-burns-left 9s linear forwards;
+  will-change: transform;
+}
+
+.gta-slide-ken-burns-b {
+  animation: gta-ken-burns-right 9s linear forwards;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .focus-bar-enter,
   .normal-hud-enter,
   .modal-panel-enter,
   .drawer-panel-enter,
   .backdrop-fade-enter,
-  .portal-warp-flash {
+  .portal-warp-flash,
+  .gta-slide-ken-burns-a,
+  .gta-slide-ken-burns-b {
     animation: none;
   }
 }

@@ -554,6 +554,13 @@ export function buildLabCourtyard(
     '103.9 FM BANDUNG · KAMPUS UNIKOM',
     '#e2e8f0'
   );
+  const pascaSarjanaSignTex = makeSignTex(
+    '#0046a8',
+    '#ffffff',
+    'PASCA SARJANA UNIKOM',
+    'SEKRETARIAT LEGISLATIF · GEDUNG KELAS',
+    '#dbeafe'
+  );
 
   // =========================================================================
   // 2. SHARED PBR MATERIALS (WITH BUMP MAPS, CLEARCOAT GLASS & WIND FOLIAGE)
@@ -1129,10 +1136,16 @@ export function buildLabCourtyard(
   southHexLot.receiveShadow = true;
   group.add(southHexLot);
 
-  // Faded yellow painted parking aisle, car stall stripes & South PARKIR MOTOR / SPACE MOTOR lane divider (y = 1.202)
+  // Flush bright-concrete East PARKIR MOTOR strip (matches the distinct bright band along Kelas in satellite view)
+  const motorStripY = COURTYARD_UPPER_Y + 0.024;
+  addBox(southZoneGroup, 4.6, 0.014, 3.2, 18.1, motorStripY, 28.2, concreteMat, false, true);
+  addBox(southZoneGroup, 1.9, 0.014, 26.6, 16.3, motorStripY, 43.1, concreteMat, false, true);
+
+  // Parallel weathered parking bay lines across LAPANG PARKIR (6 North-South lanes matching satellite view) & South divider (y = 1.202)
   const upperLineY = COURTYARD_UPPER_Y + 0.022;
-  addBox(southZoneGroup, 0.12, 0.006, 11.2 + P, 4.8, upperLineY, 32.4 + P * 0.5, fadedYellowLineMat, false, true);
-  addBox(southZoneGroup, 0.12, 0.006, 11.2 + P, 1.8, upperLineY, 32.4 + P * 0.5, fadedYellowLineMat, false, true);
+  for (const lx of [-11.5, -7.8, -4.1, -0.4, 3.3, 7.0]) {
+    addBox(southZoneGroup, 0.12, 0.006, 21.6, lx, upperLineY, 38.0, fadedYellowLineMat, false, true);
+  }
   // Crisp painted divider separating South PARKIR MOTOR row from open SPACE MOTOR bay behind it
   addBox(southZoneGroup, 23.6, 0.006, 0.14, 3.2, upperLineY, 35.7 + P, fadedYellowLineMat, false, true);
   for (const sx of [-15.3, -18.2, -21.1, -24.0]) {
@@ -1330,6 +1343,28 @@ export function buildLabCourtyard(
     radioSign.position.set(-12.92, 3.92, hitsRadioCenterZ);
     hitsRadioGroup.add(radioSign);
   }
+  // Pitched terracotta clay-tile gable roof atop Gedung Hits Radio (matches satellite terracotta cluster beside white Pos Satpam roof)
+  const hitsRoofEast = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(4.6, 0.18, hitsRadioDepth + 0.6)),
+    terracottaRoofMat
+  );
+  hitsRoofEast.position.set(-14.75, 7.38, hitsRadioCenterZ);
+  hitsRoofEast.rotation.z = -0.34;
+  hitsRoofEast.castShadow = true;
+  hitsRoofEast.receiveShadow = true;
+  const hitsRoofWest = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(4.6, 0.18, hitsRadioDepth + 0.6)),
+    terracottaRoofMat
+  );
+  hitsRoofWest.position.set(-18.45, 7.38, hitsRadioCenterZ);
+  hitsRoofWest.rotation.z = 0.34;
+  hitsRoofWest.castShadow = true;
+  const hitsRoofRidge = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.36, 0.24, hitsRadioDepth + 0.68)),
+    terracottaRoofMat
+  );
+  hitsRoofRidge.position.set(-16.6, 8.12, hitsRadioCenterZ);
+  hitsRadioGroup.add(hitsRoofEast, hitsRoofWest, hitsRoofRidge);
   group.add(hitsRadioGroup);
 
   // =========================================================================
@@ -1352,13 +1387,13 @@ export function buildLabCourtyard(
   for (let gx = -31.0; gx <= -18.0; gx += 2.6) {
     addBox(skylineGroup, 0.22, 3.0, 7.9, gx, 23.8, -14.0, weatheredWhiteMat);
   }
-  // Slim steel telecom lattice mast rising behind Pos Satpam (grounded cleanly on concrete base)
-  addBox(skylineGroup, 0.72, 0.32, 0.72, -16.2, 0.16, 15.2, concreteMat, true, true);
+  // Slim steel telecom/radio broadcast lattice mast grounded cleanly on West edge outside Gedung Hits Radio
+  addBox(skylineGroup, 0.72, 0.32, 0.72, -20.8, 0.16, 15.2, concreteMat, true, true);
   const mastPole = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.11, 0.24, 17.5, 6)),
     silverAluMat
   );
-  mastPole.position.set(-16.2, 8.75, 15.2);
+  mastPole.position.set(-20.8, 8.75, 15.2);
   skylineGroup.add(mastPole);
   group.add(skylineGroup);
 
@@ -1777,9 +1812,18 @@ export function buildLabCourtyard(
   }
   // L2 solid upper wing projecting over the colonnade (x = 19.5 .. 27.2)
   addBox(unikomBldgGroup, 7.7, 3.72, 10.8, 23.35, 5.42, 17.0, weatheredWhiteMat, true, true);
-  // Signature UNIKOM blue horizontal bands on North Wing (L2 slab + roof trim)
+  // Signature UNIKOM blue horizontal bands on North Wing (L2 slab + roof trim) & crisp roof parapet
   addBox(unikomBldgGroup, 0.14, 0.56, 10.84, 19.48, 3.72, 17.0, unikomBlueMat);
   addBox(unikomBldgGroup, 0.18, 0.4, 10.88, 19.46, 7.12, 17.0, unikomBlueMat);
+  addBox(unikomBldgGroup, 7.82, 0.18, 10.92, 23.35, 7.36, 17.0, weatheredGrayWallMat, false, true);
+  if (pascaSarjanaSignTex) {
+    const pascaSign = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.06, 0.62, 4.4)),
+      trackMat(new THREE.MeshStandardMaterial({ map: pascaSarjanaSignTex, roughness: 0.34 }))
+    );
+    pascaSign.position.set(19.37, 3.72, 17.0);
+    unikomBldgGroup.add(pascaSign);
+  }
   // Translucent sky-blue polycarbonate canopy overhang above L2 windows (Photo 9 detail!)
   const l2PolyCanopy = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(1.45, 0.06, 9.8)),
@@ -1825,9 +1869,28 @@ export function buildLabCourtyard(
     addBox(unikomBldgGroup, 0.32, 3.35, 0.32, 20.98, 5.45, pz, weatheredWhiteMat, true, true);
   }
   addBox(unikomBldgGroup, 6.4, 0.42, 7.2, 23.8, 7.15, 26.0, weatheredWhiteMat, true, true);
-  // Sunlit back campus corridor visible through the open breezeway (Z: 24.8..29.4)
-  addBox(unikomBldgGroup, 0.3, 3.7, 9.6, 29.2, 1.9, 26.8, weatheredWhiteMat);
-  addBox(unikomBldgGroup, 8.2, 0.1, 4.8, 25.0, 0.14, 27.1, concreteMat, false, true);
+  // U-shaped Pasca Sarjana UNIKOM / Sekretariat Legislatif rear courtyard block (matches satellite red box + inner green atrium!)
+  const pascaWingGroup = new THREE.Group();
+  pascaWingGroup.name = 'PascaSarjanaCourtyardWing';
+  // North rear wing (Sekretariat Legislatif UNIKOM)
+  addBox(pascaWingGroup, 13.3, 7.2, 6.2, 33.85, 3.6, 14.7, weatheredWhiteMat, false, true);
+  addBox(pascaWingGroup, 13.5, 0.24, 6.4, 33.85, 7.32, 14.7, weatheredGrayWallMat, false, true);
+  // South rear wing
+  addBox(pascaWingGroup, 13.3, 7.2, 10.0, 33.85, 3.6, 37.0, weatheredWhiteMat, false, true);
+  addBox(pascaWingGroup, 13.5, 0.24, 10.2, 33.85, 7.32, 37.0, weatheredGrayWallMat, false, true);
+  // East closing wing facing West into the inner green atrium (visible through ground-floor breezeway!)
+  addBox(pascaWingGroup, 5.7, 7.2, 14.2, 37.65, 3.6, 24.9, weatheredWhiteMat, false, true);
+  addBox(pascaWingGroup, 5.9, 0.24, 14.4, 37.65, 7.32, 24.9, weatheredGrayWallMat, false, true);
+  for (const awz of [22.2, 27.6]) {
+    for (const awy of [1.88, 5.26]) {
+      addBox(pascaWingGroup, 0.06, 1.5, 2.3, 34.77, awy, awz, darkAluMat);
+      addBox(pascaWingGroup, 0.02, 1.36, 2.14, 34.725, awy, awz, darkWindowGlassMat);
+    }
+  }
+  // Open-air sunlit inner courtyard floor & mossy square tree planter visible through breezeway
+  addBox(pascaWingGroup, 12.8, 0.14, 14.6, 29.0, 0.12, 24.9, concreteMat, false, true);
+  addBox(pascaWingGroup, 3.0, 0.28, 3.0, 31.0, 0.28, 24.9, mossCurbMat, false, true);
+  unikomBldgGroup.add(pascaWingGroup);
   // Weathered orange traffic cone standing at the breezeway entrance (Photos 5 & 6)
   const makeTrafficCone = (parent: THREE.Object3D, cx: number, cy: number, cz: number) => {
     addBox(parent, 0.36, 0.05, 0.36, cx, cy + 0.025, cz, darkAluMat, true, true);
@@ -2513,13 +2576,26 @@ export function buildLabCourtyard(
       24
     );
   };
-  // Exact 3+1 denah shade trees matching the 3 LUAR LAB triangle benches & 1 LAPANG PARKIR tree below WC
+  // Exact 3+1 denah shade trees matching the 3 LUAR LAB triangle benches & 1 large LAPANG PARKIR tree below WC
   addShadeTree(4.6, 14.8 - S, 4.8, 4.2, 3101);
   addShadeTree(4.6, 23.2 - S, 5.0, 4.3, 3102);
   addShadeTree(-5.2, 19.0 - S, 5.1, 4.4, 3103);
-  addShadeTree(11.4, 45.4, 4.5, 3.9, 3106);
+  addShadeTree(11.4, 45.4, 5.0, 5.2, 3106);
   flushFoliageBucket(proceduralShadeFallback, 'CourtyardShadeFallbackCanopyInstanced', true);
   shadeTreeGroup.add(proceduralShadeFallback);
+
+  // Pasca Sarjana UNIKOM inner green courtyard atrium tree (visible through ground breezeway & satellite aerial view!)
+  const atriumTreeGroup = new THREE.Group();
+  atriumTreeGroup.name = 'PascaSarjanaAtriumTree';
+  const atriumTrunk = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.36, 4.8, 9)),
+    banyanBarkMat
+  );
+  atriumTrunk.position.set(31.0 + E, COURTYARD_UPPER_Y + 2.55, 24.9 + EWZ);
+  atriumTreeGroup.add(atriumTrunk);
+  addFoliageCloud(atriumTreeGroup, 31.0 + E, COURTYARD_UPPER_Y + 6.0, 24.9 + EWZ, 4.2, 2.2, 4.4, 3190, 28);
+  flushFoliageBucket(atriumTreeGroup, 'PascaSarjanaAtriumCanopyInstanced', false);
+  shadeTreeGroup.add(atriumTreeGroup);
 
   // Hero Massive Leaning Mossy-Bark Shade Tree along far West Upper Plaza edge (keeps LAPANG PARKIR center wide open!)
   const mossyHeroTree = new THREE.Group();
@@ -2552,7 +2628,7 @@ export function buildLabCourtyard(
   heroLimb2.rotation.z = -0.68;
   heroLimb2.castShadow = true;
   mossyHeroTree.add(heroLimb1, heroLimb2);
-  addFoliageCloud(mossyHeroTree, 0.3, 6.7, -0.2, 6.0, 2.4, 5.6, 3201, 36);
+  addFoliageCloud(mossyHeroTree, 0.3, 6.7, -0.2, 6.4, 2.6, 6.0, 3201, 38);
   flushFoliageBucket(mossyHeroTree, 'CourtyardMossyHeroCanopyInstanced', true);
   shadeTreeGroup.add(mossyHeroTree);
   southZoneGroup.add(shadeTreeGroup);
@@ -2572,6 +2648,36 @@ export function buildLabCourtyard(
   for (let wx = -26; wx <= 22; wx += 6) {
     addBox(southWallGroup, 0.14, 6.1, 0.08, wx, 5.75, 39.38, darkPlinthMat);
   }
+  // Red-brown terracotta pitched neighbor roofs peeking behind the tall South wall (matches Google Earth satellite top-center!)
+  const southRoofsGroup = new THREE.Group();
+  southRoofsGroup.name = 'SouthNeighborTerracottaRoofs';
+  const neighborRoofSpecs: Array<{ x: number; z: number; w: number; d: number; wallH: number }> = [
+    { x: -12.5, z: 45.2, w: 12.2, d: 8.6, wallH: 8.2 },
+    { x: 1.5, z: 46.0, w: 13.6, d: 9.4, wallH: 8.8 },
+    { x: 14.5, z: 44.8, w: 11.4, d: 8.2, wallH: 8.4 },
+  ];
+  for (const nr of neighborRoofSpecs) {
+    addBox(southRoofsGroup, nr.w, nr.wallH, nr.d, nr.x, nr.wallH * 0.5, nr.z, weatheredWhiteMat, false, false);
+    const slopeN = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(nr.w + 0.9, 0.22, nr.d * 0.62)),
+      terracottaRoofMat
+    );
+    slopeN.position.set(nr.x, nr.wallH + 1.15, nr.z - nr.d * 0.25);
+    slopeN.rotation.x = -0.42;
+    const slopeS = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(nr.w + 0.9, 0.22, nr.d * 0.62)),
+      terracottaRoofMat
+    );
+    slopeS.position.set(nr.x, nr.wallH + 1.15, nr.z + nr.d * 0.25);
+    slopeS.rotation.x = 0.42;
+    const ridge = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(nr.w + 1.0, 0.28, 0.38)),
+      terracottaRoofMat
+    );
+    ridge.position.set(nr.x, nr.wallH + 2.25, nr.z);
+    southRoofsGroup.add(slopeN, slopeS, ridge);
+  }
+  southWallGroup.add(southRoofsGroup);
   // Continuous yellow South PEMBATAS PARKIR turning 90° West from SE corner (15.35, 32.6 + P = 49.6) across PARKIR MOTOR!
   addRopeDividerSegment(southWallGroup, [
     [15.35, 32.6],
@@ -2756,13 +2862,33 @@ export function buildLabCourtyard(
   }
   southZoneGroup.add(carLotGroup);
 
-  // Distant campus driveway treeline backdrop (Gedung Hits Radio now encloses the West LUAR LAB edge!)
+  // Distant campus driveway treeline & Jl. Dipati Ukur street backdrop (matches Google Earth right edge!)
   const perimeterGroup = new THREE.Group();
   perimeterGroup.name = 'CourtyardPerimeterBackdrop';
-  // Distant lush tree treeline behind West & South-West campus exit road (safely behind South wall)
+
+  const westStreetGroup = new THREE.Group();
+  westStreetGroup.name = 'WestStreetBackdrop';
+  const streetY = COURTYARD_UPPER_Y - 0.02;
+  addBox(westStreetGroup, 7.6, 0.08, 76.0, -38.5, streetY, 34.0, darkPlinthMat, false, true);
+  // Dashed road center stripes along distant West public street
+  for (let sz = 2; sz <= 68; sz += 6.5) {
+    addBox(westStreetGroup, 0.16, 0.01, 2.6, -38.5, streetY + 0.048, sz, stairTileMat);
+  }
+  // Distant low-poly passing vehicle silhouettes on West road (white & orange cars matching satellite edge)
+  addBox(westStreetGroup, 1.75, 1.25, 3.8, -36.8, streetY + 0.68, 52.0, weatheredWhiteMat);
+  addBox(westStreetGroup, 1.55, 0.58, 2.0, -36.8, streetY + 1.48, 52.1, darkWindowGlassMat);
+  addBox(westStreetGroup, 1.8, 1.35, 4.1, -40.2, streetY + 0.72, 36.0, rustOrangeMat);
+  addBox(westStreetGroup, 1.6, 0.62, 2.2, -40.2, streetY + 1.58, 36.1, darkWindowGlassMat);
+  perimeterGroup.add(westStreetGroup);
+
+  // Distant lush tree treeline behind West street border & South wall
   const backdropTrees: Array<[number, number, number]> = [
-    [-32, 26 + S, 6.2],
-    [-34, 33 + S + P * 0.5, 6.5],
+    [-31.2, 22.0, 5.8],
+    [-32.0, 26 + S, 6.2],
+    [-31.5, 34.0, 6.0],
+    [-33.5, 33 + S + P * 0.5, 6.5],
+    [-31.0, 46.0, 6.2],
+    [-32.5, 56.0, 6.4],
     [-35, 42 + S + P, 6.6],
     [-26, 47.5 + S + P, 6.2],
     [-18, 48.0 + S + P, 6.0],
@@ -2792,9 +2918,18 @@ export function buildLabCourtyard(
         x: 11.4,
         y: COURTYARD_UPPER_Y,
         z: 45.4 + S,
-        scale: 2.45,
+        scale: 3.05,
         rotY: 1.1,
         tintHex: 0x366724,
+      },
+      {
+        key: 'common5',
+        x: -27.2,
+        y: COURTYARD_UPPER_Y,
+        z: 28.2 + S,
+        scale: 2.9,
+        rotY: 0.8,
+        tintHex: 0x356925,
       },
       {
         key: 'common5',

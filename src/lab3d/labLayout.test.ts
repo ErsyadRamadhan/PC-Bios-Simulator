@@ -637,6 +637,9 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     );
     expect(courtyard.group.getObjectByName('CourtyardTanjakanRamp')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomRestroomWing')).toBeDefined();
+    expect(courtyard.group.getObjectByName('PascaSarjanaCourtyardWing')).toBeDefined();
+    expect(courtyard.group.getObjectByName('SouthNeighborTerracottaRoofs')).toBeDefined();
+    expect(courtyard.group.getObjectByName('WestStreetBackdrop')).toBeDefined();
 
     // Verify continuous two-level courtyard elevation (Lower LUAR LAB = 0 -> South-climbing East Tanjakan -> Upper LAPANG PARKIR = 1.18m)
     expect(getCourtyardGroundY(-3.75, 8.6)).toBe(0);

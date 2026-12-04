@@ -5289,22 +5289,20 @@ export class LabSceneEngine {
             lab.interactionMode === 'PAUSED',
         });
         if (this.sceneEnvs) {
-          const isOutdoor = outdoorBlend >= 0.42;
-          const desiredEnv = isOutdoor ? this.sceneEnvs.outdoorEnvMap : this.sceneEnvs.indoorEnvMap;
-          if (this.scene.environment !== desiredEnv) {
-            this.scene.environment = desiredEnv;
+          // Keep the exact rich, high-contrast indoorEnvMap & LAB finish outdoors so crossing
+          // the Lab doorway preserves Image 1's crisp shadows & grounded colors with zero washout.
+          if (this.scene.environment !== this.sceneEnvs.indoorEnvMap) {
+            this.scene.environment = this.sceneEnvs.indoorEnvMap;
           }
           const indoorEnvInt = lab.mainPowerOn && lab.ceilingLightsOn ? 0.54 : 0.22;
-          this.scene.environmentIntensity = isOutdoor
-            ? 0.42 + 0.06 * outdoorBlend
-            : indoorEnvInt;
-          this.postProcess?.setMode(isOutdoor ? 'COURTYARD' : 'LAB');
+          this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.54, outdoorBlend);
+          this.postProcess?.setMode('LAB');
           if (this.webglRenderer) {
-            this.webglRenderer.toneMappingExposure = isOutdoor ? 0.94 : 1.03;
+            this.webglRenderer.toneMappingExposure = 1.03;
           }
         }
         if (this.scene.fog instanceof THREE.FogExp2) {
-          this.scene.fog.density = THREE.MathUtils.lerp(0.002, 0.0028, outdoorBlend);
+          this.scene.fog.density = 0.002;
         }
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);

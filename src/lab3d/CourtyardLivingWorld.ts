@@ -236,7 +236,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     addWheelPair(v, wheels, 0.82, 1.25);
     addWheelPair(v, wheels, 0.82, -1.18);
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 6, maxZ: 204 });
+    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: -116, maxZ: 82 });
   };
 
   const buildTrafficCar = (
@@ -275,7 +275,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     addWheelPair(v, wheels, 0.85, 1.25);
     addWheelPair(v, wheels, 0.85, -1.25);
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 6, maxZ: 204 });
+    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: -116, maxZ: 82 });
   };
 
   const buildTrafficMotor = (
@@ -322,19 +322,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
 
     v.add(frame, shield, bar, hl, tl, riderTorso, helmet, visor);
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 6, maxZ: 204 });
+    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: -116, maxZ: 82 });
   };
 
   // Southbound lane (x = -36.5, unified convoy speed 5.6 m/s) & Northbound lane (x = -40.5, unified 5.4 m/s)
   // Motorcycles travel cleanly along the unobstructed lane shoulders (x = -34.9 & -42.1)
-  buildBandungAngkot(-36.5, 16.0, 1, 5.6);
-  buildTrafficCar('WestTrafficSedanWhite', -36.5, 68.0, 1, 5.6, carWhiteMat);
-  buildTrafficMotor('WestTrafficMotorEastLane', -34.9, 58.0, 1, 6.9, carBlueMat);
+  buildBandungAngkot(-36.5, 22.0, 1, 5.6);
+  buildTrafficCar('WestTrafficSedanWhite', -36.5, -68.0, 1, 5.6, carWhiteMat);
+  buildTrafficMotor('WestTrafficMotorEastLane', -34.9, 10.0, 1, 6.9, carBlueMat);
 
-  buildBandungAngkot(-40.5, 72.0, -1, 5.4);
-  buildTrafficCar('WestTrafficHatchRed', -40.5, 34.0, -1, 5.4, carRedMat);
-  buildTrafficCar('WestTrafficSedanSilver', -40.5, 148.0, -1, 5.4, carSilverMat);
-  buildTrafficMotor('WestTrafficMotorWestLane', -42.1, 46.0, -1, 6.7, carRedMat);
+  buildBandungAngkot(-40.5, 64.0, -1, 5.4);
+  buildTrafficCar('WestTrafficHatchRed', -40.5, 18.0, -1, 5.4, carRedMat);
+  buildTrafficCar('WestTrafficSedanSilver', -40.5, -56.0, -1, 5.4, carSilverMat);
+  buildTrafficMotor('WestTrafficMotorWestLane', -42.1, -8.0, -1, 6.7, carRedMat);
 
   group.add(trafficGroup);
 
@@ -502,32 +502,32 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.45,
   });
 
-  // 2C. 2 Realistic Walking Bandung Pedestrians along clear unobstructed Jl. Dipati Ukur sidewalk lanes!
+  // 2C. 2 Realistic Walking Bandung Pedestrians along clear unobstructed Jl. Dipati Ukur sidewalk lanes (-Z UNIKOM corridor)!
   registerNpc({
     name: 'NpcPedestrianDago',
     x: -32.15,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: 62.0,
+    z: 12.0,
     rotY: 0,
     variant: 'female',
     behavior: 'PATROL_WALK',
     outfitTopHex: 0xe2e8f0,
     outfitBottomHex: 0x1e3a5f,
     timeOffset: 0.4,
-    patrol: { axis: 'z', min: 52.0, max: 176.0, speed: 1.32, dir: 1 },
+    patrol: { axis: 'z', min: -90.0, max: 38.0, speed: 1.32, dir: -1 },
   });
   registerNpc({
     name: 'NpcPedestrianDipatiUkur',
     x: -45.0,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: 132.0,
-    rotY: 0,
+    z: -56.0,
+    rotY: Math.PI,
     variant: 'male',
     behavior: 'PATROL_WALK',
     outfitTopHex: 0x1d4ed8,
     outfitBottomHex: 0x18181b,
     timeOffset: 1.1,
-    patrol: { axis: 'z', min: 116.0, max: 190.0, speed: 1.42, dir: 1 },
+    patrol: { axis: 'z', min: -102.0, max: -24.0, speed: 1.42, dir: -1 },
   });
 
   // Load & mount realistic rigged ReadyPlayerMe/Mixamo human GLBs onto all NPC slots

@@ -921,32 +921,32 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(useLabStore.getState().sceneLoadProgress.ready).toBe(true);
   });
 
-  it('connects Kampus Dago UNIKOM straight down real-life Jl. Dipati Ukur (~70m) to UNIKOM Gedung (Miracle & Smart Building) across the street', () => {
+  it('connects Kampus Dago UNIKOM straight RIGHT (-Z) down real-life Jl. Dipati Ukur (~72m) to UNIKOM Gedung (Miracle & Smart Building) across the street', () => {
     // 1. Walk straight out of Lapang Parkir through the open Kampus Dago UNIKOM Main Gate onto Jl. Dipati Ukur
     const exitKampusDagoGate = resolvePlayerMovement(-24.0, 45.6, -34.5, 45.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(exitKampusDagoGate).toEqual({ x: -34.5, z: 45.6 });
     expect(getCourtyardGroundY(-38.5, 45.6)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
     expect(getCourtyardGroundY(-31.6, 20.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    // 2. Walk straight South down Jl. Dipati Ukur (~70m gap from Kampus Dago gate to UNIKOM Miracle, ~125m to Smart Building entrance)
-    const toUnikomMiracle = resolvePlayerMovement(-38.5, 45.6, -38.5, 134.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(toUnikomMiracle).toEqual({ x: -38.5, z: 134.0 });
+    // 2. Turn RIGHT (-Z) and walk straight down Jl. Dipati Ukur (~72m to UNIKOM Miracle, ~130m to Smart Building entrance)
+    const toUnikomMiracle = resolvePlayerMovement(-38.5, 45.6, -38.5, -44.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(toUnikomMiracle).toEqual({ x: -38.5, z: -44.0 });
 
-    const toSmartBuildingRoad = resolvePlayerMovement(-38.5, 134.0, -38.5, 175.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(toSmartBuildingRoad).toEqual({ x: -38.5, z: 175.0 });
+    const toSmartBuildingRoad = resolvePlayerMovement(-38.5, -44.0, -38.5, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(toSmartBuildingRoad).toEqual({ x: -38.5, z: -85.0 });
 
-    // 3. Cross Jl. Dipati Ukur onto UNIKOM Gedung Baru Granite Forecourt Plaza (opposite side of street from Kampus Dago!) & stop cleanly at building facade
-    const ontoUnikomPlaza = resolvePlayerMovement(-38.5, 175.0, -51.5, 175.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ontoUnikomPlaza).toEqual({ x: -51.5, z: 175.0 });
-    expect(getCourtyardGroundY(-51.5, 175.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    // 3. Cross Jl. Dipati Ukur onto UNIKOM Gedung Baru Granite Forecourt Plaza (opposite side of street!) & stop cleanly at building facade
+    const ontoUnikomPlaza = resolvePlayerMovement(-38.5, -85.0, -51.5, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoUnikomPlaza).toEqual({ x: -51.5, z: -85.0 });
+    expect(getCourtyardGroundY(-51.5, -85.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const blockedSmartLobby = resolvePlayerMovement(-53.2, 175.0, -55.0, 175.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const blockedSmartLobby = resolvePlayerMovement(-53.2, -85.0, -55.0, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedSmartLobby.x).toBe(-53.2);
 
     // 3B. Verify roadside gerobak & UNIKOM plaza planter colliders block walking through props
-    const blockedGerobak = resolvePlayerMovement(-31.6, 124.0, -30.5, 124.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const blockedGerobak = resolvePlayerMovement(-31.6, -38.0, -30.5, -38.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedGerobak.x).toBe(-31.6);
-    const blockedPlanter = resolvePlayerMovement(-46.8, 125.0, -48.2, 125.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const blockedPlanter = resolvePlayerMovement(-46.8, -35.0, -48.2, -35.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedPlanter.x).toBe(-46.8);
 
     // 4. Verify all real-life satellite-matched Bandung street & UNIKOM Gedung 3D landmarks exist in the scene
@@ -964,7 +964,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('BandungStreetBotanicalCanopies')).toBeDefined();
     expect(courtyard.group.getObjectByName('DipatiUkurAnimatedTraffic')).toBeDefined();
 
-    // 5. Regression guard: NO mesh in DagoToUnikomStreetCorridor may intrude into Lab Room or Lower Courtyard (x > -25, z < 40)!
+    // 5. Regression guard: NO mesh in DagoToUnikomStreetCorridor may intrude into Lab Room (-8..+7.5) or Lower Courtyard (x > -24.5, z in -9..40)!
     courtyard.group.updateMatrixWorld(true);
     const streetCorridor = courtyard.group.getObjectByName('DagoToUnikomStreetCorridor');
     expect(streetCorridor).toBeDefined();
@@ -974,7 +974,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
       box.setFromObject(mesh);
-      if (box.max.x > -24.5 && box.min.z < 40.0) {
+      if (box.max.x > -24.5 && box.max.z > -9.0 && box.min.z < 40.0) {
         intrudingMeshes.push(mesh.name || 'unnamed');
       }
     });

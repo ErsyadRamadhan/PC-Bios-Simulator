@@ -698,17 +698,6 @@ export function buildLabCourtyard(
       envMapIntensity: 1.65,
     })
   );
-  const skylineGlassMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      ...(reflectiveWindowTex ? { map: reflectiveWindowTex } : {}),
-      color: 0x76c5d4,
-      roughness: 0.08,
-      metalness: 0.22,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 1.7,
-    })
-  );
   const palmBarkMat = trackMat(
     new THREE.MeshStandardMaterial({
       ...(palmBarkTex ? { map: palmBarkTex } : { color: 0x968c7b }),
@@ -855,6 +844,9 @@ export function buildLabCourtyard(
   const stairTileMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xe2ddd2, roughness: 0.72, metalness: 0.04 })
   );
+  const stairRiserMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xbac2cc, roughness: 0.8, metalness: 0.04 })
+  );
   const dryPalmMat = trackMat(
     new THREE.MeshLambertMaterial({ color: 0x8a724a })
   );
@@ -883,8 +875,8 @@ export function buildLabCourtyard(
   // 3. ATMOSPHERIC SKY DOME & OUTDOOR DAYLIGHT RIG (CROSSFADED BY outdoorBlend)
   // =========================================================================
   const sunWorldDir = new THREE.Vector3(-20, 32, 36);
-  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 290);
-  skyDomeHandle.mesh.position.set(-24, 6, 96);
+  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 310);
+  skyDomeHandle.mesh.position.set(-28, 6, -18);
   group.add(skyDomeHandle.mesh);
 
   const courtyardHemi = new THREE.HemisphereLight(0xbce0ff, 0x4f5c43, 0.06);
@@ -1377,25 +1369,10 @@ export function buildLabCourtyard(
   group.add(hitsRadioGroup);
 
   // =========================================================================
-  // 7. ZONE C: DISTANT MODERN UNIKOM MAIN CAMPUS TOWER SKYLINE (PHOTO 1 TOP-LEFT)
+  // 7. ZONE C: HITS RADIO TELECOM MAST (REAL UNIKOM TOWER RISES IN DagoToUnikomStreetBuilder AT -Z!)
   // =========================================================================
   const skylineGroup = new THREE.Group();
   skylineGroup.name = 'UnikomSkylineTower';
-  // 7-story crisp white architectural tower behind the trees on North-West horizon
-  addBox(skylineGroup, 17.5, 22.5, 11.0, -24.5, 11.2, -14.0, weatheredWhiteMat);
-  for (let floor = 0; floor < 6; floor += 1) {
-    const fy = 4.2 + floor * 3.0;
-    addBox(skylineGroup, 16.2, 1.65, 0.25, -24.5, fy, -8.45, skylineGlassMat);
-    // Vertical architectural mullions
-    for (let mx = -31.5; mx <= -17.5; mx += 2.8) {
-      addBox(skylineGroup, 0.32, 2.8, 0.36, mx, fy, -8.38, weatheredWhiteMat);
-    }
-  }
-  // Iconic turquoise-blue rooftop glass skylight pergola frame (Photo 1 upper-left)
-  addBox(skylineGroup, 14.5, 2.8, 7.6, -24.5, 23.8, -14.0, skylineGlassMat);
-  for (let gx = -31.0; gx <= -18.0; gx += 2.6) {
-    addBox(skylineGroup, 0.22, 3.0, 7.9, gx, 23.8, -14.0, weatheredWhiteMat);
-  }
   // Slim steel telecom/radio broadcast lattice mast grounded cleanly on West edge outside Gedung Hits Radio
   addBox(skylineGroup, 0.72, 0.32, 0.72, -20.8, 0.16, 15.2, concreteMat, true, true);
   const mastPole = new THREE.Mesh(
@@ -1806,35 +1783,30 @@ export function buildLabCourtyard(
   // 2) Central aisle & WC front terrace strip starting right past the 3.2m flat landing (worldX: 17.2..20.4, localZ: 14.8..42.0)
   addBox(unikomBldgGroup, 3.2, 0.16, 27.2, 18.8 - E, 0.08, 28.4, concreteMat, false, true);
 
-  // Short low white-and-UNIKOM-blue North wing wall bridging shifted TEMBOK (x = 20.6) cleanly to KELAS colonnade (leaves x = 15.8..20.4 OPEN for Tanjakan!)
-  addBox(unikomBldgGroup, 2.5, 0.92, 0.34, 21.7 - E, 0.46, 11.65, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 2.54, 0.36, 0.36, 21.7 - E, 0.2, 11.65, unikomBlueMat);
+  // Short low white-and-UNIKOM-blue North wing wall bridging shifted TEMBOK (x = 20.6) cleanly to flush L1/L2 wing (localX = 21.8)
+  addBox(unikomBldgGroup, 4.0, 0.92, 0.34, 19.85, 0.46, 11.65, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 4.04, 0.36, 0.36, 19.85, 0.2, 11.65, unikomBlueMat);
 
-  // NORTH WING (Z: 11.6 .. 22.4): Shaded ground-floor colonnade porch + L2 facade + blue polycarbonate canopy
-  // L1 recessed interior back wall behind colonnade (x = 21.8, Photo 11 left!)
+  // NORTH WING (Z: 11.6 .. 22.4): L1 & L2 flush-aligned UNIKOM wing (no freestanding pillars or L2 glass)
+  // L1 interior back wall aligned flush with L2 wall line (localX: 21.8..27.2)
   addBox(unikomBldgGroup, 5.4, 3.45, 10.8, 24.5, 1.88, 17.0, weatheredWhiteMat, true, true);
   addBox(unikomBldgGroup, 0.06, 0.56, 10.8, 21.77, 0.44, 17.0, unikomBlueMat);
-  // White colonnade columns supporting L2 overhang along x = 19.65 (Photo 11)
-  for (const cz of [12.0, 15.4, 18.8, 22.1]) {
-    addBox(unikomBldgGroup, 0.36, 3.45, 0.36, 19.65, 1.88, cz, weatheredWhiteMat, true, true);
-    addBox(unikomBldgGroup, 0.39, 0.56, 0.39, 19.65, 0.44, cz, unikomBlueMat);
-  }
   // L2 North Wing is now a hollow, sunlit, enterable Classroom / Sekretariat Legislatif UNIKOM
-  // built by buildCourtyardExpansions() directly at the exact footprint (localX: 19.5..27.2, localZ: 11.6..22.4)!
+  // built by buildCourtyardExpansions() directly at the exact flush footprint (localX: 21.8..27.2, localZ: 11.6..22.4)!
   if (pascaSarjanaSignTex) {
     const pascaSign = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(0.06, 0.62, 4.4)),
       trackMat(new THREE.MeshStandardMaterial({ map: pascaSarjanaSignTex, roughness: 0.34 }))
     );
-    pascaSign.position.set(19.37, 3.72, 17.0);
+    pascaSign.position.set(21.68, 3.72, 17.0);
     unikomBldgGroup.add(pascaSign);
   }
-  // Translucent sky-blue polycarbonate canopy overhang above L2 windows (Photo 9 detail!)
+  // Translucent sky-blue polycarbonate canopy overhang above L2 facade (Photo 9 detail!)
   const l2PolyCanopy = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(1.45, 0.06, 9.8)),
     polyBlueCanopyMat
   );
-  l2PolyCanopy.position.set(18.85, 6.26, 17.0);
+  l2PolyCanopy.position.set(21.15, 6.26, 17.0);
   l2PolyCanopy.rotation.z = 0.22;
   unikomBldgGroup.add(l2PolyCanopy);
 
@@ -1846,31 +1818,88 @@ export function buildLabCourtyard(
   }
 
   // CENTER STAIRCASE + OPEN-AIR SKYBRIDGE & WIDE GROUND BREEZEWAY (Z: 22.4 .. 29.5, Photos 6 & 11!)
-  // 15 cream-tiled concrete steps climbing East into the open-air L2 skybridge deck (z = 22.8..24.8)
+  // 15 cream-tiled concrete steps with contrasting risers & anti-slip nosing climbing East into open L2 stairwell (z = 22.92..24.78)
   const stairStepCount = 15;
+  const stairMinX = 18.8;
+  const stairMaxX = 21.55;
+  const stairBaseY = 0.16;
+  const stairTopY = 3.79;
+  const stepRun = (stairMaxX - stairMinX) / stairStepCount;
+  const stepRise = (stairTopY - stairBaseY) / stairStepCount;
   for (let i = 0; i < stairStepCount; i += 1) {
-    const t = i / stairStepCount;
-    const sx = 18.95 + t * 2.55;
-    const sy = 0.22 + t * 3.35;
-    addBox(unikomBldgGroup, 0.28, 0.22, 1.72, sx, sy, 23.85, stairTileMat, true, true);
+    const stepFrontX = stairMinX + i * stepRun;
+    const stepTopY = stairBaseY + (i + 1) * stepRise;
+    // Recessed concrete riser/body
+    addBox(
+      unikomBldgGroup,
+      stepRun + 0.04,
+      stepRise + 0.02,
+      1.72,
+      stepFrontX + stepRun * 0.5 + 0.02,
+      stepTopY - stepRise * 0.5 - 0.01,
+      23.85,
+      stairRiserMat,
+      true,
+      true
+    );
+    // Overhanging cream ceramic tread cap
+    addBox(
+      unikomBldgGroup,
+      stepRun + 0.055,
+      0.036,
+      1.72,
+      stepFrontX + stepRun * 0.5 + 0.005,
+      stepTopY - 0.018,
+      23.85,
+      stairTileMat,
+      true,
+      true
+    );
+    // Crisp dark-charcoal anti-slip nosing strip
+    addBox(
+      unikomBldgGroup,
+      0.032,
+      0.018,
+      1.72,
+      stepFrontX - 0.012,
+      stepTopY - 0.009,
+      23.85,
+      darkAluMat,
+      false,
+      true
+    );
   }
-  // Crisp UNIKOM-blue sloped concrete stair side parapets (Photos 6 & 11)
-  const stairStringerGeo = trackGeo(new THREE.BoxGeometry(4.25, 0.88, 0.14));
+  // Sloped underside structural soffit tucked cleanly beneath the risers
+  const stairSpanX = stairMaxX - stairMinX;
+  const stairSpanY = stairTopY - stairBaseY;
+  const stairSlopeAngle = Math.atan2(stairSpanY, stairSpanX);
+  const stairHyp = Math.hypot(stairSpanX, stairSpanY);
+  const stairSoffit = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(stairHyp - 0.16, 0.16, 1.74)),
+    concreteMat
+  );
+  stairSoffit.position.set(20.28, 1.84, 23.85);
+  stairSoffit.rotation.z = stairSlopeAngle;
+  stairSoffit.castShadow = true;
+  stairSoffit.receiveShadow = true;
+  unikomBldgGroup.add(stairSoffit);
+
+  // Crisp UNIKOM-blue sloped concrete stair side parapets & flush bottom/top posts (Photos 6 & 11)
+  const stairStringerGeo = trackGeo(new THREE.BoxGeometry(stairHyp - 0.18, 0.66, 0.14));
   for (const sz of [22.92, 24.78]) {
     const stringer = new THREE.Mesh(stairStringerGeo, unikomBlueMat);
-    stringer.position.set(20.22, 2.08, sz);
-    stringer.rotation.z = 0.92;
+    stringer.position.set(20.16, 2.26, sz);
+    stringer.rotation.z = stairSlopeAngle;
     stringer.castShadow = true;
+    stringer.receiveShadow = true;
     unikomBldgGroup.add(stringer);
+    addBox(unikomBldgGroup, 0.18, 0.8, 0.14, 18.82, 0.56, sz, unikomBlueMat, true, true);
+    addBox(unikomBldgGroup, 0.18, 0.84, 0.14, 21.56, 4.18, sz, unikomBlueMat, true, true);
   }
-  // Open-air L2 skybridge deck & blue parapet spanning over the wide ground breezeway (Z: 24.8..29.5)
-  addBox(unikomBldgGroup, 6.2, 0.34, 7.1, 23.8, 3.62, 26.0, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 0.18, 0.82, 4.9, 20.78, 4.18, 27.15, unikomBlueMat, true, true);
-  // Square white open-air L2 deck roof pillars & top lintel beam (inward at x = 20.98 -> zero z-fighting with blue parapet!)
-  for (const pz of [23.2, 26.2, 29.1]) {
-    addBox(unikomBldgGroup, 0.32, 3.35, 0.32, 20.98, 5.45, pz, weatheredWhiteMat, true, true);
-  }
-  addBox(unikomBldgGroup, 6.4, 0.42, 7.2, 23.8, 7.15, 26.0, weatheredWhiteMat, true, true);
+  // Split L2 skybridge deck slab cleanly around the open stairwell cutout (localX: 18.8..21.55, localZ: 22.92..24.78)
+  addBox(unikomBldgGroup, 6.2, 0.34, 4.7, 23.8, 3.62, 27.2, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 5.35, 0.34, 2.4, 24.225, 3.62, 23.65, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 0.18, 0.82, 4.7, 20.78, 4.18, 27.2, unikomBlueMat, true, true);
   // U-shaped Pasca Sarjana UNIKOM / Sekretariat Legislatif rear courtyard block (matches satellite red box + inner green atrium!)
   const pascaWingGroup = new THREE.Group();
   pascaWingGroup.name = 'PascaSarjanaCourtyardWing';
@@ -3943,12 +3972,12 @@ export function buildLabCourtyard(
       }
     }
 
-    // Keep outdoor lighting calm & balanced — matching the natural contrast seen when looking outside from inside the Lab
-    courtyardHemi.intensity = 0.05 + 0.17 * blend;
+    // Lock outdoor lighting to the exact rich contrast seen when looking out from inside the Lab (Image 1)
+    courtyardHemi.intensity = 0.05;
     courtyardSun.intensity = glassDoorOpen
-      ? 0.85 + 0.07 * blend
-      : 0.05 + 0.87 * blend;
-    courtyardSkyBounce.intensity = 0.02 + 0.05 * blend;
+      ? 0.85
+      : 0.05 + 0.8 * blend;
+    courtyardSkyBounce.intensity = 0.02;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));

@@ -143,16 +143,17 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   );
 
   // =========================================================================
-  // 1. L2 CLASSROOM / SEKRETARIAT LEGISLATIF UNIKOM (INSIDE NORTH WING L2)
-  // World coords: X = 19.5 + E .. 27.2 + E (22.1 .. 29.8),
+  // 1. L2 CLASSROOM / SEKRETARIAT LEGISLATIF UNIKOM (ALIGNED FLUSH WITH L1)
+  // World coords: X = 21.8 + E .. 27.2 + E (24.4 .. 29.8),
   //               Y = COURTYARD_L2_FLOOR_Y (4.97) .. 8.50,
   //               Z = 11.6 + S + EWZ .. 22.4 + S + EWZ (33.6 .. 44.4)
   // =========================================================================
   const kelasL2Group = new THREE.Group();
   kelasL2Group.name = 'KelasL2SekretariatLegislatif';
-  const kMinX = 19.5 + E; // 22.1
+  const kMinX = 21.8 + E; // 24.4
   const kMaxX = 27.2 + E; // 29.8
-  const kMidX = (kMinX + kMaxX) * 0.5; // 25.95
+  const kWidth = kMaxX - kMinX; // 5.4
+  const kMidX = (kMinX + kMaxX) * 0.5; // 27.1
   const kMinZ = 11.6 + S + EWZ; // 33.6
   const kMaxZ = 22.4 + S + EWZ; // 44.4
   const kMidZ = (kMinZ + kMaxZ) * 0.5; // 39.0
@@ -161,43 +162,27 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   const kWallMidY = kFloorY + kWallH * 0.5;
 
   // Floor slab (matches L2 skybridge height cleanly) + ceiling slab
-  addBox(kelasL2Group, 7.7, 0.34, 10.8, kMidX, kFloorY - 0.17, kMidZ, creamTileMat, false, true);
-  addBox(kelasL2Group, 7.82, 0.26, 10.92, kMidX, kFloorY + kWallH + 0.13, kMidZ, whiteWallMat, true, true);
+  addBox(kelasL2Group, kWidth, 0.34, 10.8, kMidX, kFloorY - 0.17, kMidZ, creamTileMat, false, true);
+  addBox(kelasL2Group, kWidth + 0.12, 0.26, 10.92, kMidX, kFloorY + kWallH + 0.13, kMidZ, whiteWallMat, true, true);
 
-  // Signature UNIKOM blue horizontal bands on West facade (L2 slab + roof trim)
+  // Signature UNIKOM blue horizontal bands on flush West facade (L2 slab + roof trim)
   addBox(kelasL2Group, 0.14, 0.56, 10.84, kMinX - 0.02, COURTYARD_UPPER_Y + 3.72, kMidZ, unikomBlueMat);
   addBox(kelasL2Group, 0.18, 0.4, 10.88, kMinX - 0.04, COURTYARD_UPPER_Y + 7.12, kMidZ, unikomBlueMat);
 
   // North solid front wall (whiteboard wall at z = kMinZ)
-  addBox(kelasL2Group, 7.7, kWallH, 0.22, kMidX, kWallMidY, kMinZ + 0.11, whiteWallMat, true, true);
-  // South entrance wall (z = kMaxZ) split around open doorway (worldX: 25.0..26.8) from L2 skybridge!
-  addBox(kelasL2Group, 2.9, kWallH, 0.22, kMinX + 1.45, kWallMidY, kMaxZ - 0.11, whiteWallMat, true, true);
-  addBox(kelasL2Group, 3.0, kWallH, 0.22, kMaxX - 1.5, kWallMidY, kMaxZ - 0.11, whiteWallMat, true, true);
-  addBox(kelasL2Group, 1.8, 1.02, 0.22, 25.9, kFloorY + kWallH - 0.51, kMaxZ - 0.11, whiteWallMat, true, true);
-  // Doorway aluminum frame + propped-open glass door leaf
-  addBox(kelasL2Group, 0.08, 2.36, 0.26, 25.02, kFloorY + 1.18, kMaxZ - 0.11, darkAluMat);
-  addBox(kelasL2Group, 0.08, 2.36, 0.26, 26.78, kFloorY + 1.18, kMaxZ - 0.11, darkAluMat);
-  addBox(kelasL2Group, 1.84, 0.08, 0.26, 25.9, kFloorY + 2.36, kMaxZ - 0.11, darkAluMat);
+  addBox(kelasL2Group, kWidth, kWallH, 0.22, kMidX, kWallMidY, kMinZ + 0.11, whiteWallMat, true, true);
+  // South entrance wall (z = kMaxZ) split around open doorway (worldX: 25.1..26.9, center 26.0) from L2 skybridge
+  addBox(kelasL2Group, 0.7, kWallH, 0.22, 24.75, kWallMidY, kMaxZ - 0.11, whiteWallMat, true, true);
+  addBox(kelasL2Group, 2.9, kWallH, 0.22, 28.35, kWallMidY, kMaxZ - 0.11, whiteWallMat, true, true);
+  addBox(kelasL2Group, 1.8, 1.02, 0.22, 26.0, kFloorY + kWallH - 0.51, kMaxZ - 0.11, whiteWallMat, true, true);
+  // Doorway aluminum frame
+  addBox(kelasL2Group, 0.08, 2.36, 0.26, 25.12, kFloorY + 1.18, kMaxZ - 0.11, darkAluMat);
+  addBox(kelasL2Group, 0.08, 2.36, 0.26, 26.88, kFloorY + 1.18, kMaxZ - 0.11, darkAluMat);
+  addBox(kelasL2Group, 1.84, 0.08, 0.26, 26.0, kFloorY + 2.36, kMaxZ - 0.11, darkAluMat);
 
-  // West wall (facing Lapang Parkir) with panoramic waist-to-ceiling windows
-  addBox(kelasL2Group, 0.2, 1.06, 10.8, kMinX + 0.1, kFloorY + 0.53, kMidZ, whiteWallMat, true, true);
-  addBox(kelasL2Group, 0.2, 0.86, 10.8, kMinX + 0.1, kFloorY + kWallH - 0.43, kMidZ, whiteWallMat, true, true);
-  for (const pz of [kMinZ + 0.15, kMinZ + 3.6, kMinZ + 7.2, kMaxZ - 0.15]) {
-    addBox(kelasL2Group, 0.22, 1.48, 0.34, kMinX + 0.1, kFloorY + 1.8, pz, whiteWallMat, true, true);
-  }
-  const westGlass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 1.46, 10.2)), clearGlassMat);
-  westGlass.position.set(kMinX + 0.1, kFloorY + 1.8, kMidZ);
-  kelasL2Group.add(westGlass);
-
-  // East wall (overlooking green Pasca Sarjana inner atrium) with panoramic windows
-  addBox(kelasL2Group, 0.2, 1.06, 10.8, kMaxX - 0.1, kFloorY + 0.53, kMidZ, whiteWallMat, true, true);
-  addBox(kelasL2Group, 0.2, 0.86, 10.8, kMaxX - 0.1, kFloorY + kWallH - 0.43, kMidZ, whiteWallMat, true, true);
-  for (const pz of [kMinZ + 0.15, kMinZ + 3.6, kMinZ + 7.2, kMaxZ - 0.15]) {
-    addBox(kelasL2Group, 0.22, 1.48, 0.34, kMaxX - 0.1, kFloorY + 1.8, pz, whiteWallMat, true, true);
-  }
-  const eastGlass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 1.46, 10.2)), clearGlassMat);
-  eastGlass.position.set(kMaxX - 0.1, kFloorY + 1.8, kMidZ);
-  kelasL2Group.add(eastGlass);
+  // Solid L2 West & East walls (no L2 glass walls to match real-life facade)
+  addBox(kelasL2Group, 0.2, kWallH, 10.8, kMinX + 0.1, kWallMidY, kMidZ, whiteWallMat, true, true);
+  addBox(kelasL2Group, 0.2, kWallH, 10.8, kMaxX - 0.1, kWallMidY, kMidZ, whiteWallMat, true, true);
 
   // L2 Skybridge rear safety parapet along East edge (x = 29.55, z = 44.4..51.4) & South edge (z = 51.45)
   addBox(kelasL2Group, 0.18, 0.92, 7.0, 29.52, kFloorY + 0.46, 47.95, unikomBlueMat, false, true);
@@ -224,7 +209,7 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
       trackGeo(new THREE.BoxGeometry(2.6, 0.56, 0.06)),
       trackMat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }))
     );
-    plaque.position.set(25.9, kFloorY + 2.86, kMaxZ + 0.04);
+    plaque.position.set(26.0, kFloorY + 2.86, kMaxZ + 0.04);
     kelasL2Group.add(plaque);
   }
 
@@ -257,42 +242,42 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
     ctx.fillText('UNIKOM BANDUNG', 546, 192);
     const wbTex = trackTex(makeCanvasTexture(canvas));
     const wbMesh = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(4.2, 1.42, 0.05)),
+      trackGeo(new THREE.BoxGeometry(3.1, 1.42, 0.05)),
       trackMat(new THREE.MeshStandardMaterial({ map: wbTex, roughness: 0.24, metalness: 0.05 }))
     );
-    wbMesh.position.set(kMidX, kFloorY + 1.66, kMinZ + 0.25);
+    wbMesh.position.set(kMidX - 0.55, kFloorY + 1.66, kMinZ + 0.25);
     kelasL2Group.add(wbMesh);
     // Marker tray
-    addBox(kelasL2Group, 4.24, 0.06, 0.12, kMidX, kFloorY + 0.93, kMinZ + 0.29, silverAluMat);
+    addBox(kelasL2Group, 3.14, 0.06, 0.12, kMidX - 0.55, kFloorY + 0.93, kMinZ + 0.29, silverAluMat);
   }
 
   // Ceiling-mounted Projector + glowing pull-down projection screen
   addBox(kelasL2Group, 0.08, 0.55, 0.08, kMidX, kFloorY + kWallH - 0.28, kMinZ + 3.4, silverAluMat);
   addBox(kelasL2Group, 0.44, 0.16, 0.36, kMidX, kFloorY + kWallH - 0.58, kMinZ + 3.4, whiteWallMat);
   addBox(kelasL2Group, 0.12, 0.1, 0.05, kMidX, kFloorY + kWallH - 0.58, kMinZ + 3.2, projectorGlowMat);
-  addBox(kelasL2Group, 1.72, 1.02, 0.04, kMidX + 2.35, kFloorY + 1.72, kMinZ + 0.26, projectorGlowMat);
-  addBox(kelasL2Group, 1.82, 0.08, 0.08, kMidX + 2.35, kFloorY + 2.26, kMinZ + 0.27, darkAluMat);
+  addBox(kelasL2Group, 1.15, 1.02, 0.04, kMidX + 1.75, kFloorY + 1.72, kMinZ + 0.26, projectorGlowMat);
+  addBox(kelasL2Group, 1.24, 0.08, 0.08, kMidX + 1.75, kFloorY + 2.26, kMinZ + 0.27, darkAluMat);
 
   // Ceiling LED troffer panels
   for (const lz of [kMinZ + 2.6, kMinZ + 6.2, kMinZ + 9.2]) {
-    addBox(kelasL2Group, 1.4, 0.05, 0.45, kMidX - 1.5, kFloorY + kWallH - 0.03, lz, ceilingLightMat);
-    addBox(kelasL2Group, 1.4, 0.05, 0.45, kMidX + 1.5, kFloorY + kWallH - 0.03, lz, ceilingLightMat);
+    addBox(kelasL2Group, 1.2, 0.05, 0.45, kMidX - 1.25, kFloorY + kWallH - 0.03, lz, ceilingLightMat);
+    addBox(kelasL2Group, 1.2, 0.05, 0.45, kMidX + 1.25, kFloorY + kWallH - 0.03, lz, ceilingLightMat);
   }
 
   // Lecturer / Podium Desk at front-left (facing South into room)
-  addBox(kelasL2Group, 1.6, 0.76, 0.72, kMidX - 1.9, kFloorY + 0.38, kMinZ + 1.55, deskWoodMat, true, true);
-  addBox(kelasL2Group, 0.44, 0.03, 0.3, kMidX - 1.9, kFloorY + 0.78, kMinZ + 1.55, darkAluMat);
-  addBox(kelasL2Group, 0.44, 0.28, 0.03, kMidX - 1.9, kFloorY + 0.91, kMinZ + 1.42, darkAluMat);
+  addBox(kelasL2Group, 1.3, 0.76, 0.72, kMidX - 1.35, kFloorY + 0.38, kMinZ + 1.55, deskWoodMat, true, true);
+  addBox(kelasL2Group, 0.44, 0.03, 0.3, kMidX - 1.35, kFloorY + 0.78, kMinZ + 1.55, darkAluMat);
+  addBox(kelasL2Group, 0.44, 0.28, 0.03, kMidX - 1.35, kFloorY + 0.91, kMinZ + 1.42, darkAluMat);
 
   // 6 Student Desks + Clickable Chairs (2 columns x 3 rows facing North whiteboard!)
-  const deskCols = [kMidX - 1.55, kMidX + 1.55];
+  const deskCols = [kMidX - 1.2, kMidX + 1.2];
   const deskRows = [kMinZ + 3.8, kMinZ + 6.0, kMinZ + 8.2];
   let seatIdx = 0;
   for (const rz of deskRows) {
     for (const cx of deskCols) {
       // Desk tabletop + steel legs
-      addBox(kelasL2Group, 1.5, 0.06, 0.64, cx, kFloorY + 0.74, rz, deskWoodMat, true, true);
-      for (const lx of [-0.66, 0.66]) {
+      addBox(kelasL2Group, 1.36, 0.06, 0.64, cx, kFloorY + 0.74, rz, deskWoodMat, true, true);
+      for (const lx of [-0.58, 0.58]) {
         addBox(kelasL2Group, 0.05, 0.72, 0.54, cx + lx, kFloorY + 0.36, rz, darkAluMat);
       }
       // Chair behind desk (facing -Z toward whiteboard) -> interactive seat!

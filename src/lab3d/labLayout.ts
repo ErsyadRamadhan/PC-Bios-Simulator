@@ -28,8 +28,8 @@ export const COURTYARD_L2_WALK_BOUNDS = {
   skybridgeMaxX: 26.85 + COURTYARD_EAST_BUILDING_OFFSET, // 29.45
   skybridgeMinZ: 22.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 44.40
   skybridgeMaxZ: 29.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 51.40
-  classroomMinX: 19.6 + COURTYARD_EAST_BUILDING_OFFSET, // 22.20
-  classroomMaxX: 27.1 + COURTYARD_EAST_BUILDING_OFFSET, // 29.70
+  classroomMinX: 21.8 + COURTYARD_EAST_BUILDING_OFFSET, // 24.40 (flush with L1 facade)
+  classroomMaxX: 27.2 + COURTYARD_EAST_BUILDING_OFFSET, // 29.80
   classroomMinZ: 11.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 33.70
   classroomMaxZ: 22.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 44.40
 } as const;
@@ -154,6 +154,16 @@ export function isOnCourtyardL2Footprint(x: number, z: number): boolean {
  * Pass optional currentGroundY to resolve multi-level blue staircase & Pasca Sarjana L2 skybridge/classroom.
  */
 export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): number {
+  // Expanded Bandung real-life straight street corridor: Kampus Dago UNIKOM -> RIGHT (-Z) down Jl. Dipati Ukur -> Gedung UNIKOM (Miracle + Smart Building)
+  // Checked before ROOM_DEPTH cutoff because Jl. Dipati Ukur extends North to z = -116 past the Lab North wall.
+  if (x <= -29.6) {
+    const onDipatiSidewalk =
+      (x >= -47.2 && x <= -43.7 && z >= -116.0 && z <= 82.0) ||
+      (x >= -33.3 && x <= -29.8 && z >= -116.0 && z <= 82.0 && (z < 42.0 || z > 49.2));
+    const onUnikomPlaza = x >= -54.0 && x <= -47.2 && z >= -106.0 && z <= -26.0;
+    return onDipatiSidewalk || onUnikomPlaza ? COURTYARD_UPPER_Y + 0.08 : COURTYARD_UPPER_Y;
+  }
+
   if (z <= ROOM_DEPTH / 2 + 0.2) return 0;
 
   // Climbable blue staircase (East KELAS wing): rises smoothly from terrace (1.34m) to L2 deck (4.97m)
@@ -166,15 +176,6 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   // L2 Pasca Sarjana Skybridge & Enterable Classroom (only active once player climbed above y = 3.0m)
   if (currentGroundY >= 3.0 && isOnCourtyardL2Footprint(x, z)) {
     return COURTYARD_L2_FLOOR_Y;
-  }
-
-  // Expanded Bandung real-life straight street corridor: Kampus Dago UNIKOM -> Jl. Dipati Ukur -> Gedung UNIKOM (Miracle + Smart Building)
-  if (x <= -29.6 || z >= 65.0) {
-    const onDipatiSidewalk =
-      (x >= -47.2 && x <= -43.7 && z >= 6.0 && z <= 206.0) ||
-      (x >= -33.3 && x <= -29.8 && z >= 6.0 && z <= 206.0 && (z < 42.0 || z > 49.2));
-    const onUnikomPlaza = x >= -54.0 && x <= -47.2 && z >= 116.0 && z <= 196.0;
-    return onDipatiSidewalk || onUnikomPlaza ? COURTYARD_UPPER_Y + 0.08 : COURTYARD_UPPER_Y;
   }
 
   // Raised concrete terrace along Kelas, central motorcycle aisle (starting after tanjakan top landing), breezeway & WC (+0.16m step)
@@ -405,31 +406,31 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Kampus Dago UNIKOM Main Gate Pillars flanking driveway onto Jl. Ir. H. Juanda (Dago)
   { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5, maxZ: 42.5 },
   { id: 'kampus-dago-gate-pillar-s', minX: -26.7, maxX: -25.7, minZ: 48.7, maxZ: 49.7 },
-  // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> Gedung UNIKOM Miracle + Smart Building (z=116..196)
-  { id: 'dipati-west-north-ruko', minX: -49.0, maxX: -47.2, minZ: 4.0, maxZ: 116.0 },
-  { id: 'unikom-smart-building-front', minX: -56.2, maxX: -54.0, minZ: 116.0, maxZ: 196.0 },
-  { id: 'dipati-west-south-bound', minX: -49.0, maxX: -47.2, minZ: 196.0, maxZ: 208.0 },
-  { id: 'unikom-monument-sign', minX: -49.2, maxX: -48.0, minZ: 144.8, maxZ: 151.2 },
-  { id: 'unikom-pos-satpam', minX: -51.1, maxX: -48.1, minZ: 185.1, maxZ: 187.9 },
-  { id: 'unikom-planter-north', minX: -49.0, maxX: -47.45, minZ: 116.0, maxZ: 134.0 },
-  { id: 'unikom-planter-south', minX: -49.0, maxX: -47.45, minZ: 181.0, maxZ: 195.0 },
-  { id: 'unikom-miracle-col-n', minX: -51.85, maxX: -51.15, minZ: 130.65, maxZ: 131.35 },
-  { id: 'unikom-miracle-col-s', minX: -51.85, maxX: -51.15, minZ: 140.65, maxZ: 141.35 },
-  { id: 'unikom-smart-col-n', minX: -50.05, maxX: -49.35, minZ: 169.05, maxZ: 169.75 },
-  { id: 'unikom-smart-col-s', minX: -50.05, maxX: -49.35, minZ: 180.25, maxZ: 180.95 },
-  { id: 'unikom-plaza-car-north', minX: -52.35, maxX: -50.45, minZ: 121.4, maxZ: 125.6 },
-  { id: 'unikom-plaza-car-south', minX: -52.35, maxX: -50.45, minZ: 189.2, maxZ: 193.8 },
-  { id: 'dipati-gerobak-batagor', minX: -31.05, maxX: -29.95, minZ: 122.9, maxZ: 125.1 },
-  { id: 'dipati-gerobak-es-campur', minX: -31.05, maxX: -29.95, minZ: 140.4, maxZ: 142.6 },
-  { id: 'dipati-north-end-bound', minX: -56.5, maxX: -28.5, minZ: 4.0, maxZ: 6.0 },
-  { id: 'dipati-south-end-bound', minX: -56.5, maxX: -28.5, minZ: 205.5, maxZ: 208.0 },
-  { id: 'dipati-east-north-of-gate', minX: -29.8, maxX: -28.2, minZ: 6.0, maxZ: 41.8 },
-  { id: 'dipati-east-south-of-gate', minX: -29.8, maxX: -28.2, minZ: 49.4, maxZ: 206.0 },
+  // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> RIGHT (-Z) to Gedung UNIKOM Miracle + Smart Building (z=-26..-106)
+  { id: 'dipati-west-south-ruko', minX: -49.0, maxX: -47.2, minZ: -26.0, maxZ: 82.0 },
+  { id: 'unikom-smart-building-front', minX: -56.2, maxX: -54.0, minZ: -106.0, maxZ: -26.0 },
+  { id: 'dipati-west-north-bound', minX: -49.0, maxX: -47.2, minZ: -116.0, maxZ: -106.0 },
+  { id: 'unikom-monument-sign', minX: -49.2, maxX: -48.0, minZ: -61.2, maxZ: -54.8 },
+  { id: 'unikom-pos-satpam', minX: -51.1, maxX: -48.1, minZ: -97.9, maxZ: -95.1 },
+  { id: 'unikom-planter-near', minX: -49.0, maxX: -47.45, minZ: -44.0, maxZ: -26.0 },
+  { id: 'unikom-planter-far', minX: -49.0, maxX: -47.45, minZ: -105.0, maxZ: -91.0 },
+  { id: 'unikom-miracle-col-n', minX: -51.85, maxX: -51.15, minZ: -41.35, maxZ: -40.65 },
+  { id: 'unikom-miracle-col-s', minX: -51.85, maxX: -51.15, minZ: -51.35, maxZ: -50.65 },
+  { id: 'unikom-smart-col-n', minX: -50.05, maxX: -49.35, minZ: -79.75, maxZ: -79.05 },
+  { id: 'unikom-smart-col-s', minX: -50.05, maxX: -49.35, minZ: -90.95, maxZ: -90.25 },
+  { id: 'unikom-plaza-car-near', minX: -52.35, maxX: -50.45, minZ: -35.6, maxZ: -31.4 },
+  { id: 'unikom-plaza-car-far', minX: -52.35, maxX: -50.45, minZ: -103.8, maxZ: -99.2 },
+  { id: 'dipati-gerobak-batagor', minX: -31.05, maxX: -29.95, minZ: -39.1, maxZ: -36.9 },
+  { id: 'dipati-gerobak-es-campur', minX: -31.05, maxX: -29.95, minZ: -57.1, maxZ: -54.9 },
+  { id: 'dipati-north-end-bound', minX: -56.5, maxX: -28.5, minZ: -118.0, maxZ: -115.5 },
+  { id: 'dipati-south-end-bound', minX: -56.5, maxX: -28.5, minZ: 81.5, maxZ: 84.0 },
+  { id: 'dipati-east-north-of-gate', minX: -29.8, maxX: -28.2, minZ: -116.0, maxZ: 41.8 },
+  { id: 'dipati-east-south-of-gate', minX: -29.8, maxX: -28.2, minZ: 49.4, maxZ: 82.0 },
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // Shifted UNIKOM North Wing (KELAS) L1 facade (stops at z = 22.6 so blue stairs at z = 22.9..24.8 are 100% climbable!)
-  { id: 'courtyard-east-building-north', minX: 17.9 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 11.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 22.65 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // Flush UNIKOM North Wing (KELAS) L1 facade (localX = 21.8 -> worldX = 24.4, stops at z = 22.6 so blue stairs are 100% climbable)
+  { id: 'courtyard-east-building-north', minX: 21.65 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 11.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 22.65 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
   // Blue staircase side parapets guiding player cleanly up the 15 steps into L2 skybridge
   { id: 'courtyard-blue-stair-parapet-n', minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 21.6 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 22.68 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 22.98 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
   { id: 'courtyard-blue-stair-parapet-s', minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 21.6 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 24.72 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 25.02 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
@@ -474,20 +475,20 @@ export const LAB_COURTYARD_L2_COLLIDERS: readonly AabbCollider2D[] = [
   // Skybridge East & South safety parapets
   { id: 'l2-skybridge-east-rail', minX: 29.42, maxX: 30.1, minZ: 44.2, maxZ: 51.8 },
   { id: 'l2-skybridge-south-rail', minX: 23.1, maxX: 30.1, minZ: 51.4, maxZ: 51.9 },
-  // L2 Classroom / Sekretariat Legislatif perimeter walls (open doorway x = 25.0..26.8 on South wall z = 44.4)
-  { id: 'l2-kelas-wall-north', minX: 21.9, maxX: 30.0, minZ: 33.4, maxZ: 33.86 },
-  { id: 'l2-kelas-wall-west', minX: 21.9, maxX: 22.34, minZ: 33.5, maxZ: 44.6 },
+  // L2 Classroom / Sekretariat Legislatif perimeter walls aligned flush with L1 (open doorway x = 25.1..26.9 on South wall z = 44.4)
+  { id: 'l2-kelas-wall-north', minX: 24.2, maxX: 30.0, minZ: 33.4, maxZ: 33.86 },
+  { id: 'l2-kelas-wall-west', minX: 24.2, maxX: 24.64, minZ: 33.5, maxZ: 44.6 },
   { id: 'l2-kelas-wall-east', minX: 29.56, maxX: 30.0, minZ: 33.5, maxZ: 44.6 },
-  { id: 'l2-kelas-wall-south-w', minX: 21.9, maxX: 25.02, minZ: 44.2, maxZ: 44.56 },
-  { id: 'l2-kelas-wall-south-e', minX: 26.78, maxX: 30.0, minZ: 44.2, maxZ: 44.56 },
-  // Lecturer podium & 6 classroom desks inside L2 room
-  { id: 'l2-kelas-podium', minX: 23.2, maxX: 24.9, minZ: 34.72, maxZ: 35.58 },
-  { id: 'l2-kelas-desk-0', minX: 23.62, maxX: 25.18, minZ: 37.04, maxZ: 37.76 },
-  { id: 'l2-kelas-desk-1', minX: 26.72, maxX: 28.28, minZ: 37.04, maxZ: 37.76 },
-  { id: 'l2-kelas-desk-2', minX: 23.62, maxX: 25.18, minZ: 39.24, maxZ: 39.96 },
-  { id: 'l2-kelas-desk-3', minX: 26.72, maxX: 28.28, minZ: 39.24, maxZ: 39.96 },
-  { id: 'l2-kelas-desk-4', minX: 23.62, maxX: 25.18, minZ: 41.44, maxZ: 42.16 },
-  { id: 'l2-kelas-desk-5', minX: 26.72, maxX: 28.28, minZ: 41.44, maxZ: 42.16 },
+  { id: 'l2-kelas-wall-south-w', minX: 24.2, maxX: 25.12, minZ: 44.2, maxZ: 44.56 },
+  { id: 'l2-kelas-wall-south-e', minX: 26.88, maxX: 30.0, minZ: 44.2, maxZ: 44.56 },
+  // Lecturer podium & 6 classroom desks inside flush L2 room (x = 24.4..29.8)
+  { id: 'l2-kelas-podium', minX: 25.05, maxX: 26.45, minZ: 34.72, maxZ: 35.58 },
+  { id: 'l2-kelas-desk-0', minX: 25.22, maxX: 26.58, minZ: 37.04, maxZ: 37.76 },
+  { id: 'l2-kelas-desk-1', minX: 27.62, maxX: 28.98, minZ: 37.04, maxZ: 37.76 },
+  { id: 'l2-kelas-desk-2', minX: 25.22, maxX: 26.58, minZ: 39.24, maxZ: 39.96 },
+  { id: 'l2-kelas-desk-3', minX: 27.62, maxX: 28.98, minZ: 39.24, maxZ: 39.96 },
+  { id: 'l2-kelas-desk-4', minX: 25.22, maxX: 26.58, minZ: 41.44, maxZ: 42.16 },
+  { id: 'l2-kelas-desk-5', minX: 27.62, maxX: 28.98, minZ: 41.44, maxZ: 42.16 },
 ];
 
 export const LAB_COLLIDERS: readonly AabbCollider2D[] = [

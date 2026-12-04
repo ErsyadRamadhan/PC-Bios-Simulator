@@ -16,6 +16,23 @@ export const COURTYARD_EAST_BUILDING_OFFSET = 2.6;
 export const COURTYARD_EAST_WING_Z_OFFSET = 15.0;
 export const COURTYARD_UPPER_Y = 1.18;
 export const COURTYARD_RESTROOM_TERRACE_Y = COURTYARD_UPPER_Y + 0.16;
+export const COURTYARD_L2_FLOOR_Y = COURTYARD_UPPER_Y + 3.79; // 4.97m (matches L2 skybridge & classroom floor top)
+export const COURTYARD_BLUE_STAIR_BOUNDS = {
+  minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, // 21.40 (bottom stair mouth on terrace)
+  maxX: 21.55 + COURTYARD_EAST_BUILDING_OFFSET, // 24.15 (top step onto L2 skybridge)
+  minZ: 22.9 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 44.90
+  maxZ: 24.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 46.80
+} as const;
+export const COURTYARD_L2_WALK_BOUNDS = {
+  skybridgeMinX: 20.85 + COURTYARD_EAST_BUILDING_OFFSET, // 23.45
+  skybridgeMaxX: 26.85 + COURTYARD_EAST_BUILDING_OFFSET, // 29.45
+  skybridgeMinZ: 22.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 44.40
+  skybridgeMaxZ: 29.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 51.40
+  classroomMinX: 19.6 + COURTYARD_EAST_BUILDING_OFFSET, // 22.20
+  classroomMaxX: 27.1 + COURTYARD_EAST_BUILDING_OFFSET, // 29.70
+  classroomMinZ: 11.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 33.70
+  classroomMaxZ: 22.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, // 44.40
+} as const;
 export const COURTYARD_EAST_RAMP_MIN_X = 15.8;
 export const COURTYARD_EAST_RAMP_MAX_X = 20.4;
 export const COURTYARD_EAST_RAMP_MIN_Z = 20.6 + COURTYARD_SOUTH_OFFSET;
@@ -104,10 +121,67 @@ export function isInsideLabRoom(x: number, z: number): boolean {
 }
 
 /**
- * Returns the continuous ground elevation Y at any world (x, z) coordinate inside the Lab or UNIKOM courtyard.
+ * Returns true if (x, z) lies inside the climbable blue staircase linking L1 terrace to L2 skybridge.
  */
-export function getCourtyardGroundY(x: number, z: number): number {
+export function isOnCourtyardBlueStairs(x: number, z: number): boolean {
+  return (
+    x >= COURTYARD_BLUE_STAIR_BOUNDS.minX - 0.15 &&
+    x <= COURTYARD_BLUE_STAIR_BOUNDS.maxX + 0.15 &&
+    z >= COURTYARD_BLUE_STAIR_BOUNDS.minZ - 0.08 &&
+    z <= COURTYARD_BLUE_STAIR_BOUNDS.maxZ + 0.08
+  );
+}
+
+/**
+ * Returns true if (x, z) lies on the L2 skybridge deck or inside the L2 Pasca Sarjana classroom.
+ */
+export function isOnCourtyardL2Footprint(x: number, z: number): boolean {
+  const onSkybridge =
+    x >= COURTYARD_L2_WALK_BOUNDS.skybridgeMinX - 0.1 &&
+    x <= COURTYARD_L2_WALK_BOUNDS.skybridgeMaxX + 0.1 &&
+    z >= COURTYARD_L2_WALK_BOUNDS.skybridgeMinZ - 0.1 &&
+    z <= COURTYARD_L2_WALK_BOUNDS.skybridgeMaxZ + 0.1;
+  const inClassroom =
+    x >= COURTYARD_L2_WALK_BOUNDS.classroomMinX - 0.1 &&
+    x <= COURTYARD_L2_WALK_BOUNDS.classroomMaxX + 0.1 &&
+    z >= COURTYARD_L2_WALK_BOUNDS.classroomMinZ - 0.1 &&
+    z <= COURTYARD_L2_WALK_BOUNDS.classroomMaxZ + 0.1;
+  return onSkybridge || inClassroom;
+}
+
+/**
+ * Returns the continuous ground elevation Y at any world (x, z) coordinate inside the Lab or UNIKOM courtyard.
+ * Pass optional currentGroundY to resolve multi-level blue staircase & Pasca Sarjana L2 skybridge/classroom.
+ */
+export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): number {
   if (z <= ROOM_DEPTH / 2 + 0.2) return 0;
+
+  // Climbable blue staircase (East KELAS wing): rises smoothly from terrace (1.34m) to L2 deck (4.97m)
+  if (isOnCourtyardBlueStairs(x, z)) {
+    const span = COURTYARD_BLUE_STAIR_BOUNDS.maxX - COURTYARD_BLUE_STAIR_BOUNDS.minX;
+    const t = Math.max(0, Math.min(1, (x - COURTYARD_BLUE_STAIR_BOUNDS.minX) / span));
+    return COURTYARD_RESTROOM_TERRACE_Y + t * (COURTYARD_L2_FLOOR_Y - COURTYARD_RESTROOM_TERRACE_Y);
+  }
+
+  // L2 Pasca Sarjana Skybridge & Enterable Classroom (only active once player climbed above y = 3.0m)
+  if (currentGroundY >= 3.0 && isOnCourtyardL2Footprint(x, z)) {
+    return COURTYARD_L2_FLOOR_Y;
+  }
+
+  // Expanded Bandung real-life street corridor: Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM
+  if (x <= -29.6 || z >= 65.0) {
+    const onDagoSidewalk =
+      (x >= -46.8 && x <= -43.8 && z >= 6.0 && z <= 118.0) ||
+      (x >= -33.2 && x <= -29.8 && z >= 6.0 && z <= 102.0 && (z < 42.0 || z > 49.2));
+    const onDipatiSidewalkOrUnikomPlaza =
+      (x >= -30.0 && x <= 96.0 && z >= 102.0 && z <= 105.4) ||
+      (x >= -46.8 && x <= 96.0 && z >= 114.6 && z <= 118.0) ||
+      (x >= 49.5 && x <= 96.0 && z >= 95.0 && z <= 105.4);
+    return onDagoSidewalk || onDipatiSidewalkOrUnikomPlaza
+      ? COURTYARD_UPPER_Y + 0.08
+      : COURTYARD_UPPER_Y;
+  }
+
   // Raised concrete terrace along Kelas, central motorcycle aisle (starting after tanjakan top landing), breezeway & WC (+0.16m step)
   if (
     (x >= 20.4 && z >= COURTYARD_SOUTH_RAMP_MAX_Z - 0.1) ||
@@ -266,12 +340,22 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Veranda edge parked scooters (Photo 1 right of Lab door)
   { id: 'veranda-bikes-1', minX: 0.1, maxX: 2.4, minZ: 9.5, maxZ: 10.75 },
   { id: 'veranda-bikes-2', minX: 4.1, maxX: 6.5, minZ: 9.5, maxZ: 10.75 },
-  // Old 1-story terracotta-roof campus building (shifted West to open 2.6m walkable LORONG beside LAB)
+  // Old 1-story terracotta-roof campus building (shifted West to open 2.6m walkable LORONG -> Fotokopi & Kios Kopi)
   { id: 'old-terracotta-building', minX: -23.2, maxX: -10.2, minZ: 4.0, maxZ: 11.8 },
-  { id: 'lorong-back-wall', minX: -10.3, maxX: -7.5, minZ: 3.6, maxZ: 4.5 },
+  // Open LORONG rear Fotokopi & Kios Kopi Kampus enclosure + counter + photocopier
+  { id: 'lorong-kios-north-wall', minX: -11.8, maxX: -7.5, minZ: -1.85, maxZ: -1.45 },
+  { id: 'lorong-kios-west-wall', minX: -11.8, maxX: -11.45, minZ: -1.6, maxZ: 4.2 },
+  { id: 'lorong-kios-counter', minX: -11.2, maxX: -7.8, minZ: -0.78, maxZ: 0.08 },
+  { id: 'lorong-kios-copier', minX: -10.95, maxX: -10.12, minZ: 0.36, maxZ: 1.14 },
   { id: 'old-building-bike', minX: -11.9, maxX: -10.2, minZ: 12.0, maxZ: 13.3 },
-  // Gedung Hits Radio along West edge of LUAR LAB (connecting Old Kelas cleanly to Pos Satpam)
-  { id: 'gedung-hits-radio', minX: -20.2, maxX: -13.0, minZ: 11.8, maxZ: 17.5 + COURTYARD_SOUTH_OFFSET },
+  // Enterable Gedung Hits Radio 103.9 FM Studio (hollow L1 perimeter walls with East doorway z = 17.4..19.0 + studio mixer desk)
+  { id: 'hits-radio-wall-west', minX: -20.3, maxX: -19.92, minZ: 11.8, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hits-radio-wall-north', minX: -20.2, maxX: -13.0, minZ: 11.8, maxZ: 12.26 },
+  { id: 'hits-radio-wall-south', minX: -20.2, maxX: -13.0, minZ: 17.24 + COURTYARD_SOUTH_OFFSET, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hits-radio-wall-east-north', minX: -13.65, maxX: -12.95, minZ: 11.8, maxZ: 17.4 },
+  { id: 'hits-radio-wall-east-south', minX: -13.65, maxX: -12.95, minZ: 19.0, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hits-radio-booth-partition', minX: -20.0, maxX: -14.65, minZ: 15.68, maxZ: 15.94 },
+  { id: 'hits-radio-console-desk', minX: -17.9, maxX: -16.3, minZ: 16.7, maxZ: 19.7 },
   // Pos Satpam white guard house + terracotta annex west of it (Photos 1 & 8)
   { id: 'pos-satpam-building', minX: -20.0, maxX: -13.0, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-terracotta-annex', minX: -31.0, maxX: -20.0, minZ: 15.0 + COURTYARD_SOUTH_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET },
@@ -320,13 +404,31 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'car-teal-atoz', minX: -11.45, maxX: -9.35, minZ: 34.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 38.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Continuous South yellow Pembatas Parkir + PARKIR MOTOR row (leaves open SPACE MOTOR bay behind it walkable!)
   { id: 'south-parking-divider-and-bikes', minX: -8.6, maxX: 14.6, minZ: 32.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 35.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  // Outer expanded perimeter walls + walkable Restroom Wing front corridor & 4 WC stalls
-  { id: 'courtyard-bound-west-carlot', minX: -25.5, maxX: -24.5, minZ: 23.5 + COURTYARD_SOUTH_OFFSET, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // Outer expanded perimeter walls — West car lot wall split around open Kampus Dago UNIKOM Main Gate (z = 42.0..49.2)
+  { id: 'courtyard-bound-west-carlot-north', minX: -25.5, maxX: -24.5, minZ: 23.5 + COURTYARD_SOUTH_OFFSET, maxZ: 42.0 },
+  { id: 'courtyard-bound-west-carlot-south', minX: -25.5, maxX: -24.5, minZ: 49.2, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // Kampus Dago UNIKOM Main Gate Pillars flanking driveway onto Jl. Ir. H. Juanda (Dago)
+  { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5, maxZ: 42.5 },
+  { id: 'kampus-dago-gate-pillar-s', minX: -26.7, maxX: -25.7, minZ: 48.7, maxZ: 49.7 },
+  // Walkable Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM (Smart Building) perimeter & landmark colliders
+  { id: 'dago-street-west-bound', minX: -48.5, maxX: -46.85, minZ: 4.0, maxZ: 120.0 },
+  { id: 'dago-street-north-bound', minX: -48.5, maxX: -29.5, minZ: 4.0, maxZ: 6.0 },
+  { id: 'dago-street-east-north-of-gate', minX: -30.1, maxX: -28.5, minZ: 6.0, maxZ: 41.8 },
+  { id: 'dago-street-east-south-of-gate', minX: -30.1, maxX: -28.5, minZ: 49.4, maxZ: 102.0 },
+  { id: 'dipati-north-shops-bound', minX: -29.0, maxX: 49.5, minZ: 100.6, maxZ: 102.0 },
+  { id: 'unikom-smart-building-front', minX: 49.5, maxX: 96.5, minZ: 93.8, maxZ: 95.5 },
+  { id: 'unikom-monument-sign', minX: 53.8, maxX: 59.2, minZ: 102.1, maxZ: 103.1 },
+  { id: 'unikom-pos-satpam', minX: 79.0, maxX: 82.0, minZ: 100.9, maxZ: 103.5 },
+  { id: 'dipati-east-end-bound', minX: 95.8, maxX: 97.5, minZ: 93.8, maxZ: 120.0 },
+  { id: 'dipati-south-fence-bound', minX: -48.5, maxX: 97.5, minZ: 117.9, maxZ: 119.5 },
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
-  // Shifted UNIKOM North Wing (KELAS) facade, blue stairs & rear terrace scooters
-  { id: 'courtyard-east-building-north', minX: 17.9 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 11.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 25.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // Shifted UNIKOM North Wing (KELAS) L1 facade (stops at z = 22.6 so blue stairs at z = 22.9..24.8 are 100% climbable!)
+  { id: 'courtyard-east-building-north', minX: 17.9 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 11.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 22.65 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // Blue staircase side parapets guiding player cleanly up the 15 steps into L2 skybridge
+  { id: 'courtyard-blue-stair-parapet-n', minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 21.6 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 22.68 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 22.98 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  { id: 'courtyard-blue-stair-parapet-s', minX: 18.8 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 21.6 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 24.72 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 25.02 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
   // Rear terrace scooter parked beside breezeway stairs
   { id: 'courtyard-east-breezeway-bike', minX: 17.9 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 19.8 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 25.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 26.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
   // Breezeway east building stop & Restroom Wing (WC) north end wall
@@ -357,6 +459,32 @@ export const COURTYARD_WC_DOOR_COLLIDERS: readonly AabbCollider2D[] = COURTYARD_
     maxZ: stall.doorZ + stall.doorHalfWidth,
   })
 );
+
+// Dedicated L2 Pasca Sarjana Skybridge & Enterable Classroom colliders (active when player groundY >= 3.0m)
+export const LAB_COURTYARD_L2_COLLIDERS: readonly AabbCollider2D[] = [
+  // Skybridge West blue parapet (leaves blue stairhead z = 44.9..46.8 open for descending to L1!)
+  { id: 'l2-skybridge-west-rail', minX: 23.1, maxX: 23.48, minZ: 46.82, maxZ: 51.8 },
+  // Blue stair side parapets at stairhead
+  { id: 'l2-stair-parapet-n', minX: 21.2, maxX: 24.0, minZ: 44.62, maxZ: 44.96 },
+  { id: 'l2-stair-parapet-s', minX: 21.2, maxX: 24.0, minZ: 46.76, maxZ: 47.06 },
+  // Skybridge East & South safety parapets
+  { id: 'l2-skybridge-east-rail', minX: 29.42, maxX: 30.1, minZ: 44.2, maxZ: 51.8 },
+  { id: 'l2-skybridge-south-rail', minX: 23.1, maxX: 30.1, minZ: 51.4, maxZ: 51.9 },
+  // L2 Classroom / Sekretariat Legislatif perimeter walls (open doorway x = 25.0..26.8 on South wall z = 44.4)
+  { id: 'l2-kelas-wall-north', minX: 21.9, maxX: 30.0, minZ: 33.4, maxZ: 33.86 },
+  { id: 'l2-kelas-wall-west', minX: 21.9, maxX: 22.34, minZ: 33.5, maxZ: 44.6 },
+  { id: 'l2-kelas-wall-east', minX: 29.56, maxX: 30.0, minZ: 33.5, maxZ: 44.6 },
+  { id: 'l2-kelas-wall-south-w', minX: 21.9, maxX: 25.02, minZ: 44.2, maxZ: 44.56 },
+  { id: 'l2-kelas-wall-south-e', minX: 26.78, maxX: 30.0, minZ: 44.2, maxZ: 44.56 },
+  // Lecturer podium & 6 classroom desks inside L2 room
+  { id: 'l2-kelas-podium', minX: 23.2, maxX: 24.9, minZ: 34.72, maxZ: 35.58 },
+  { id: 'l2-kelas-desk-0', minX: 23.62, maxX: 25.18, minZ: 37.04, maxZ: 37.76 },
+  { id: 'l2-kelas-desk-1', minX: 26.72, maxX: 28.28, minZ: 37.04, maxZ: 37.76 },
+  { id: 'l2-kelas-desk-2', minX: 23.62, maxX: 25.18, minZ: 39.24, maxZ: 39.96 },
+  { id: 'l2-kelas-desk-3', minX: 26.72, maxX: 28.28, minZ: 39.24, maxZ: 39.96 },
+  { id: 'l2-kelas-desk-4', minX: 23.62, maxX: 25.18, minZ: 41.44, maxZ: 42.16 },
+  { id: 'l2-kelas-desk-5', minX: 26.72, maxX: 28.28, minZ: 41.44, maxZ: 42.16 },
+];
 
 export const LAB_COLLIDERS: readonly AabbCollider2D[] = [
   // Room interior perimeter walls (10.4m x 14.8m classroom)
@@ -420,6 +548,7 @@ function intersectsAny(
 
 /**
  * Resolves 2D XZ player movement against AABB colliders with smooth wall/desk sliding.
+ * When currentGroundY >= 3.0m on the UNIKOM East wing, switches automatically to L2 skybridge & classroom colliders.
  */
 export function resolvePlayerMovement(
   currentX: number,
@@ -429,17 +558,18 @@ export function resolvePlayerMovement(
   radius: number = PLAYER_RADIUS,
   colliders: readonly AabbCollider2D[] = LAB_COLLIDERS,
   glassDoorOpen = false,
-  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false]
+  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+  currentGroundY = 0
 ): { x: number; z: number } {
-  const baseColliders =
-    glassDoorOpen && colliders === LAB_COLLIDERS ? LAB_COLLIDERS_DOOR_OPEN : colliders;
   const activeColliders =
-    colliders === LAB_COLLIDERS
-      ? [
-          ...baseColliders,
-          ...COURTYARD_WC_DOOR_COLLIDERS.filter((_, idx) => !courtyardWcDoorsOpen[idx]),
-        ]
-      : baseColliders;
+    colliders === LAB_COLLIDERS && currentGroundY >= 3.0
+      ? LAB_COURTYARD_L2_COLLIDERS
+      : colliders === LAB_COLLIDERS
+        ? [
+            ...(glassDoorOpen ? LAB_COLLIDERS_DOOR_OPEN : colliders),
+            ...COURTYARD_WC_DOOR_COLLIDERS.filter((_, idx) => !courtyardWcDoorsOpen[idx]),
+          ]
+        : colliders;
   let nextX = currentX;
   let nextZ = currentZ;
 

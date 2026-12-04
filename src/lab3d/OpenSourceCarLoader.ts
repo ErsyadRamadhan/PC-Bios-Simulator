@@ -123,7 +123,7 @@ export interface CarGlbSlot {
 
 export interface OpenSourceCarManager {
   registerSlot: (slot: CarGlbSlot) => void;
-  startLoading: () => void;
+  startLoading: () => Promise<void>;
   dispose: () => void;
 }
 
@@ -325,10 +325,10 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       slots.push(slot);
     },
     startLoading: () => {
-      if (started || disposed || slots.length === 0) return;
+      if (started || disposed || slots.length === 0) return Promise.resolve();
       const isJsdomEnv =
         typeof window !== 'undefined' && /jsdom/i.test(window.navigator?.userAgent ?? '');
-      if (isJsdomEnv) return;
+      if (isJsdomEnv) return Promise.resolve();
       started = true;
 
       const byKey = new Map<CarAssetKey, CarGlbSlot[]>();
@@ -340,34 +340,44 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       }
 
       const loader = new GLTFLoader();
+      const promises: Promise<void>[] = [];
       for (const [key, keySlots] of byKey.entries()) {
         const url = OPEN_SOURCE_CAR_URLS[key];
-        try {
-          loader.load(
-            url,
-            (gltf) => {
-              if (disposed) {
-                disposeSceneMeshes(gltf.scene);
-                return;
-              }
-              gltf.scene.traverse((obj) => {
-                if (obj instanceof THREE.Mesh && obj.geometry) {
-                  disposableGeometries.push(obj.geometry);
+        promises.push(
+          new Promise<void>((resolve) => {
+            try {
+              loader.load(
+                url,
+                (gltf) => {
+                  if (disposed) {
+                    disposeSceneMeshes(gltf.scene);
+                    resolve();
+                    return;
+                  }
+                  gltf.scene.traverse((obj) => {
+                    if (obj instanceof THREE.Mesh && obj.geometry) {
+                      disposableGeometries.push(obj.geometry);
+                    }
+                  });
+                  for (const slot of keySlots) {
+                    mountCarInstance(gltf.scene, slot);
+                  }
+                  resolve();
+                },
+                undefined,
+                () => {
+                  // Keep procedural fallback visible on offline/network error
+                  resolve();
                 }
-              });
-              for (const slot of keySlots) {
-                mountCarInstance(gltf.scene, slot);
-              }
-            },
-            undefined,
-            () => {
-              // Keep procedural fallback visible on offline/network error
+              );
+            } catch {
+              // Ignore loader errors in constrained environments
+              resolve();
             }
-          );
-        } catch {
-          // Ignore loader errors in constrained environments
-        }
+          })
+        );
       }
+      return Promise.all(promises).then(() => undefined);
     },
     dispose: () => {
       disposed = true;

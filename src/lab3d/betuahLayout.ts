@@ -472,6 +472,10 @@ export const BETUAH_L1_COLLIDERS: readonly AabbCollider2D[] = [
     minZ: BETUAH_STAIR_LOWER_BOUNDS.topZ,
     maxZ: BETUAH_STAIR_LOWER_BOUNDS.bottomZ,
   },
+  // Expanded Jl. Dipati Ukur sidewalk landmarks (Gerobak Batagor/Cilok, Gerobak Bubur Ayam, Angkot Ngetem)
+  { id: 'dipati-gerobak-batagor', minX: 45.45, maxX: 47.25, minZ: 6.85, maxZ: 7.88 },
+  { id: 'dipati-gerobak-bubur', minX: 54.75, maxX: 56.55, minZ: 6.85, maxZ: 7.88 },
+  { id: 'dipati-angkot-ngetem', minX: 50.45, maxX: 54.85, minZ: 9.58, maxZ: 11.38 },
 ];
 
 const BETUAH_L2_BASE_COLLIDERS: readonly AabbCollider2D[] = [

@@ -91,7 +91,7 @@ export interface MotorcycleGlbSlot {
 
 export interface OpenSourceMotorcycleManager {
   registerSlot: (slot: MotorcycleGlbSlot) => void;
-  startLoading: () => void;
+  startLoading: () => Promise<void>;
   dispose: () => void;
 }
 
@@ -209,9 +209,11 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
     );
   };
 
-  const startLoading = () => {
-    if (started || disposed || typeof window === 'undefined') return;
-    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) return;
+  const startLoading = (): Promise<void> => {
+    if (started || disposed || typeof window === 'undefined') return Promise.resolve();
+    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) {
+      return Promise.resolve();
+    }
     started = true;
 
     const slotsByAsset = new Map<BikeAssetKey, MotorcycleGlbSlot[]>();
@@ -223,107 +225,117 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
     }
 
     const loader = new GLTFLoader();
+    const promises: Promise<void>[] = [];
     for (const [assetKey, assetSlots] of slotsByAsset.entries()) {
       const url = OPEN_SOURCE_MOTORCYCLE_URLS[assetKey];
-      try {
-        loader.load(
-          url,
-          (gltf) => {
-            if (disposed) {
-              gltf.scene.traverse((obj) => {
-                if (obj instanceof THREE.Mesh) obj.geometry?.dispose();
-              });
-              return;
-            }
+      promises.push(
+        new Promise<void>((resolve) => {
+          try {
+            loader.load(
+              url,
+              (gltf) => {
+                if (disposed) {
+                  gltf.scene.traverse((obj) => {
+                    if (obj instanceof THREE.Mesh) obj.geometry?.dispose();
+                  });
+                  resolve();
+                  return;
+                }
 
-            // Track shared template geometries for clean disposal
-            gltf.scene.traverse((obj) => {
-              if (obj instanceof THREE.Mesh && obj.geometry) {
-                disposableGeometries.push(obj.geometry);
+                // Track shared template geometries for clean disposal
+                gltf.scene.traverse((obj) => {
+                  if (obj instanceof THREE.Mesh && obj.geometry) {
+                    disposableGeometries.push(obj.geometry);
+                  }
+                });
+
+                // Cache upgraded non-paint materials per template material so draw/material overhead stays minimal
+                const sharedAuxCache = new Map<THREE.Material, THREE.Material>();
+
+                for (const slot of assetSlots) {
+                  const profile = VARIANT_PROFILES[slot.variant];
+                  const holder = new THREE.Group();
+                  holder.name = `OpenSourceBikeModel-${slot.variant}`;
+
+                  const aligned = new THREE.Group();
+                  aligned.rotation.y = profile.alignYaw;
+                  const clone = gltf.scene.clone(true);
+
+                  const paintMat = !profile.texturedPbr ? getClearcoatPaintMat(slot.bodyHex) : null;
+                  const mapMat = (src: THREE.Material): THREE.Material => {
+                    if (!profile.texturedPbr && paintMat && profile.paintMaterialNames.includes(src.name)) {
+                      return paintMat;
+                    }
+                    if (profile.texturedPbr) {
+                      return upgradeAuxMaterial(src, true, slot.bodyHex);
+                    }
+                    let cached = sharedAuxCache.get(src);
+                    if (!cached) {
+                      cached = upgradeAuxMaterial(src, false, slot.bodyHex);
+                      sharedAuxCache.set(src, cached);
+                    }
+                    return cached;
+                  };
+
+                  clone.traverse((obj) => {
+                    if (!(obj instanceof THREE.Mesh)) return;
+                    if (Array.isArray(obj.material)) {
+                      obj.material = obj.material.map(mapMat);
+                    } else if (obj.material) {
+                      obj.material = mapMat(obj.material);
+                    }
+                    obj.castShadow = slot.castShadow !== false;
+                    obj.receiveShadow = true;
+                  });
+
+                  aligned.add(clone);
+                  aligned.updateMatrixWorld(true);
+
+                  // Measure aligned bounding box so tires rest flush at y = 0 and length matches real-world meters
+                  const box = new THREE.Box3().setFromObject(aligned);
+                  const size = new THREE.Vector3();
+                  const center = new THREE.Vector3();
+                  box.getSize(size);
+                  box.getCenter(center);
+
+                  const rawLen = Math.max(0.001, size.z);
+                  const uniformScale = profile.targetLength / rawLen;
+                  const sx = uniformScale * profile.widthFactor;
+                  const sy = uniformScale * profile.heightFactor;
+                  const sz = uniformScale;
+
+                  aligned.scale.set(sx, sy, sz);
+                  aligned.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
+
+                  holder.add(aligned);
+                  holder.rotation.z = slot.leanZ ?? 0.085;
+                  slot.bikeRoot.add(holder);
+                  // Detach procedural fallback subtree once the GLB mounts so Three.js skips traversing it
+                  slot.fallbackGroup.visible = false;
+                  slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
+                  // Freeze static parked bike transforms to avoid redundant per-frame matrix updates
+                  holder.updateMatrixWorld(true);
+                  holder.traverse((n) => {
+                    n.updateMatrix();
+                    n.matrixAutoUpdate = false;
+                  });
+                }
+                resolve();
+              },
+              undefined,
+              () => {
+                // Keep procedural fallback bike cleanly when GLB asset is unavailable
+                resolve();
               }
-            });
-
-            // Cache upgraded non-paint materials per template material so draw/material overhead stays minimal
-            const sharedAuxCache = new Map<THREE.Material, THREE.Material>();
-
-            for (const slot of assetSlots) {
-              const profile = VARIANT_PROFILES[slot.variant];
-              const holder = new THREE.Group();
-              holder.name = `OpenSourceBikeModel-${slot.variant}`;
-
-              const aligned = new THREE.Group();
-              aligned.rotation.y = profile.alignYaw;
-              const clone = gltf.scene.clone(true);
-
-              const paintMat = !profile.texturedPbr ? getClearcoatPaintMat(slot.bodyHex) : null;
-              const mapMat = (src: THREE.Material): THREE.Material => {
-                if (!profile.texturedPbr && paintMat && profile.paintMaterialNames.includes(src.name)) {
-                  return paintMat;
-                }
-                if (profile.texturedPbr) {
-                  return upgradeAuxMaterial(src, true, slot.bodyHex);
-                }
-                let cached = sharedAuxCache.get(src);
-                if (!cached) {
-                  cached = upgradeAuxMaterial(src, false, slot.bodyHex);
-                  sharedAuxCache.set(src, cached);
-                }
-                return cached;
-              };
-
-              clone.traverse((obj) => {
-                if (!(obj instanceof THREE.Mesh)) return;
-                if (Array.isArray(obj.material)) {
-                  obj.material = obj.material.map(mapMat);
-                } else if (obj.material) {
-                  obj.material = mapMat(obj.material);
-                }
-                obj.castShadow = slot.castShadow !== false;
-                obj.receiveShadow = true;
-              });
-
-              aligned.add(clone);
-              aligned.updateMatrixWorld(true);
-
-              // Measure aligned bounding box so tires rest flush at y = 0 and length matches real-world meters
-              const box = new THREE.Box3().setFromObject(aligned);
-              const size = new THREE.Vector3();
-              const center = new THREE.Vector3();
-              box.getSize(size);
-              box.getCenter(center);
-
-              const rawLen = Math.max(0.001, size.z);
-              const uniformScale = profile.targetLength / rawLen;
-              const sx = uniformScale * profile.widthFactor;
-              const sy = uniformScale * profile.heightFactor;
-              const sz = uniformScale;
-
-              aligned.scale.set(sx, sy, sz);
-              aligned.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
-
-              holder.add(aligned);
-              holder.rotation.z = slot.leanZ ?? 0.085;
-              slot.bikeRoot.add(holder);
-              // Detach procedural fallback subtree once the GLB mounts so Three.js skips traversing it
-              slot.fallbackGroup.visible = false;
-              slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
-              // Freeze static parked bike transforms to avoid redundant per-frame matrix updates
-              holder.updateMatrixWorld(true);
-              holder.traverse((n) => {
-                n.updateMatrix();
-                n.matrixAutoUpdate = false;
-              });
-            }
-          },
-          undefined,
-          () => {
-            // Keep procedural fallback bike cleanly when GLB asset is unavailable
+            );
+          } catch {
+            // Ignore loader failures in offline/test environments
+            resolve();
           }
-        );
-      } catch {
-        // Ignore loader failures in offline/test environments
-      }
+        })
+      );
     }
+    return Promise.all(promises).then(() => undefined);
   };
 
   return {

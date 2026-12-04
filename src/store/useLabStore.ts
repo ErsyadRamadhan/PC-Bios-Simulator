@@ -202,6 +202,20 @@ export interface SharedPartitionChallengeState {
   issuedAt: number;
 }
 
+export interface SceneLoadProgress {
+  ready: boolean;
+  percent: number;
+  stage: string;
+  detail: string;
+}
+
+export const DEFAULT_SCENE_LOAD_PROGRESS: SceneLoadProgress = {
+  ready: true,
+  percent: 100,
+  stage: 'Siap',
+  detail: 'Simulasi Laboratorium UNIKOM siap dijalankan',
+};
+
 export interface BetuahSeatPose {
   x: number;
   y: number;
@@ -273,6 +287,10 @@ export type InteractablePart =
   | 'COURTYARD_WC_DOOR_1'
   | 'COURTYARD_WC_DOOR_2'
   | 'COURTYARD_WC_DOOR_3'
+  | 'HITS_RADIO_CONSOLE'
+  | 'COURTYARD_KELAS_SEAT'
+  | 'COURTYARD_KIOS_PRINT'
+  | 'COURTYARD_KIOS_COFFEE'
   | 'BETUAH_EXIT_PORTAL'
   | 'BETUAH_WC_DOOR'
   | 'BETUAH_CLUB_DOOR'
@@ -405,6 +423,8 @@ export interface LabStoreState extends LabSettings {
   mobilePcKeyboardOpen: boolean;
   chatOpen: boolean;
   activeEmote: PlayerEmoteId | null;
+  sceneLoadProgress: SceneLoadProgress;
+  hitsRadioStation: number;
 }
 
 export interface LabStoreActions {
@@ -560,6 +580,10 @@ export interface LabStoreActions {
   eatPlacedBetuahFood: (placedId: string) => void;
   clearHeldBetuahFood: () => void;
   clearBetuahFoodToast: () => void;
+  showStatusToast: (message: string) => void;
+  setSceneLoadProgress: (progress: SceneLoadProgress) => void;
+  setHitsRadioStation: (station: number) => void;
+  cycleHitsRadioStation: () => number;
   placeHeldBetuahFood: (pose: { x: number; y: number; z: number; yaw: number }) => void;
   addPlacedBetuahFood: (entry: PlacedBetuahFoodItem) => void;
   pickupUsb: (pcId: WorkstationId) => void;
@@ -674,6 +698,8 @@ export const useLabStore = create<LabStore>()(
       mobilePcKeyboardOpen: true,
       chatOpen: false,
       activeEmote: null,
+      sceneLoadProgress: { ...DEFAULT_SCENE_LOAD_PROGRESS },
+      hitsRadioStation: 1,
 
       cameraMode: 'FPS',
       tppDistance: 3.0,
@@ -1774,6 +1800,21 @@ export const useLabStore = create<LabStore>()(
       clearHeldBetuahFood: () => set({ heldBetuahFood: null, betuahFoodBitesLeft: 0 }),
 
       clearBetuahFoodToast: () => set({ betuahFoodToast: null }),
+      showStatusToast: (message) =>
+        set((s) => ({
+          betuahFoodToast: {
+            text: message,
+            seq: (s.betuahFoodToast?.seq ?? 0) + 1,
+          },
+        })),
+      setSceneLoadProgress: (progress) => set({ sceneLoadProgress: progress }),
+      setHitsRadioStation: (station) =>
+        set({ hitsRadioStation: ((Math.floor(station) % 4) + 4) % 4 }),
+      cycleHitsRadioStation: () => {
+        const next = (get().hitsRadioStation + 1) % 4;
+        set({ hitsRadioStation: next });
+        return next;
+      },
 
       placeHeldBetuahFood: (pose) =>
         set((s) => {
@@ -1962,6 +2003,8 @@ export const useLabStore = create<LabStore>()(
           mobilePcKeyboardOpen: true,
           chatOpen: false,
           activeEmote: null,
+          sceneLoadProgress: { ...DEFAULT_SCENE_LOAD_PROGRESS },
+          hitsRadioStation: 1,
           touchControlsMode: 'AUTO',
         }),
     }),

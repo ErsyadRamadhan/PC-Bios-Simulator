@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { soundEngine } from '../audio/soundEngine';
 import {
+  HitsRadioAudioEngine,
+  computeHitsRadioProximity,
+  getHitsRadioStation,
+} from '../audio/hitsRadioAudio';
+import {
   getBetuahMenuItem,
   useLabStore,
   type BetuahFanId,
@@ -170,6 +175,10 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   COURTYARD_WC_DOOR_1: 3,
   COURTYARD_WC_DOOR_2: 3,
   COURTYARD_WC_DOOR_3: 3,
+  HITS_RADIO_CONSOLE: 2,
+  COURTYARD_KELAS_SEAT: 3,
+  COURTYARD_KIOS_PRINT: 2,
+  COURTYARD_KIOS_COFFEE: 2,
   BETUAH_EXIT_PORTAL: 3,
   BETUAH_WC_DOOR: 3,
   BETUAH_CLUB_DOOR: 3,
@@ -362,6 +371,22 @@ function buildRoomInteractableHint(
       return lab.courtyardWcDoorsOpen[3]
         ? '[Klik / E] Tutup Pintu WC Wanita 2'
         : '[Klik / E] Buka Pintu WC Wanita 2';
+    case 'HITS_RADIO_CONSOLE': {
+      const st = getHitsRadioStation(lab.hitsRadioStation);
+      return `[Klik / E] Mixer Hits Radio 103.9 FM (${st.name} → Ganti Siaran)`;
+    }
+    case 'COURTYARD_KELAS_SEAT': {
+      const occ = hoveredBetuahSeatPose
+        ? getRemoteBetuahSeatOccupant(hoveredBetuahSeatPose)
+        : null;
+      return occ
+        ? `Kursi sudah diduduki ${occ.username} (pilih kursi lain)`
+        : '[Klik / E] Duduk di Kursi Kelas L2 UNIKOM';
+    }
+    case 'COURTYARD_KIOS_PRINT':
+      return '[Klik / E] Fotokopi & Print Modul Praktikum BIOS';
+    case 'COURTYARD_KIOS_COFFEE':
+      return '[Klik / E] Pesan Kopi / Es Teh di Kios Lorong';
     case 'BETUAH_EXIT_PORTAL':
       return '[Klik / E / B] Kembali ke Lab UNIKOM';
     case 'BETUAH_WC_DOOR':
@@ -653,6 +678,7 @@ export class LabSceneEngine {
   private unsubMultiplayerStore: (() => void) | null = null;
   private unsubVoiceStore: (() => void) | null = null;
   private lastSpatialAudioUpdateAt = 0;
+  private hitsRadioAudio = new HitsRadioAudioEngine();
   private projectorBeamSampler = new ProjectorBeamSampler();
   private readonly tmpWbCenter = new THREE.Vector3(0, PROJECTOR_POS_Y, PROJECTOR_POS_Z);
   private readonly tmpBetuahTvCenter = new THREE.Vector3(
@@ -703,12 +729,12 @@ export class LabSceneEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xc8ddef);
-    this.scene.fog = new THREE.Fog(0xd4e2ee, 58, 195);
+    this.scene.fog = new THREE.Fog(0xd4e2ee, 95, 310);
 
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
     const initFov = computeResponsiveFov(ROAMING_FOV, w / h, 64);
-    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 215);
+    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 360);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -1030,12 +1056,88 @@ export class LabSceneEngine {
       this.roomHandle.applyQuality(useLabStore.getState().graphicsQuality);
       this.courtyardHandle.applyQuality(useLabStore.getState().graphicsQuality);
       this.applyCeilingLights(useLabStore.getState().ceilingLightsOn);
+
+      const isJsdomRuntime =
+        typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+      if (!isJsdomRuntime) {
+        void this.runPreloadAndShaderWarmup();
+      }
     } catch {
       // Fallback cleanly in constrained environments
       if (!this.screenMountEl.parentElement) {
         this.container.appendChild(this.screenMountEl);
       }
     }
+  }
+
+  private async runPreloadAndShaderWarmup(): Promise<void> {
+    const store = useLabStore.getState();
+    store.setSceneLoadProgress({
+      ready: false,
+      percent: 25,
+      stage: 'Memuat Aset 3D Kampus',
+      detail: 'Menyiapkan kendaraan parkir, pepohonan, studio radio, dan ruang kelas L2...',
+    });
+
+    const nextFrame = () =>
+      new Promise<void>((resolve) => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => resolve());
+        } else {
+          setTimeout(resolve, 16);
+        }
+      });
+
+    await nextFrame();
+    if (this.disposed) return;
+
+    // Wait for critical courtyard GLBs with a hard 5.2s timeout guard so slow/offline networks never hang
+    const assetsPromise = this.courtyardHandle?.assetsReady ?? Promise.resolve();
+    await Promise.race([
+      assetsPromise,
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 5200);
+      }),
+    ]);
+    if (this.disposed) return;
+
+    useLabStore.getState().setSceneLoadProgress({
+      ready: false,
+      percent: 78,
+      stage: 'Pre-Compile Shader WebGL',
+      detail: 'Mengompilasi shader, material PBR, dan peta bayangan agar bebas lag saat bermain...',
+    });
+    await nextFrame();
+    if (this.disposed) return;
+
+    // Pre-compile all indoor + courtyard shaders & shadow maps upfront before player enters roaming
+    if (this.webglRenderer) {
+      try {
+        const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
+        if (this.courtyardHandle) {
+          this.courtyardHandle.group.visible = true;
+        }
+        this.webglRenderer.compile(this.scene, this.camera);
+        this.webglRenderer.shadowMap.needsUpdate = true;
+        this.webglRenderer.render(this.scene, this.camera);
+        if (this.courtyardHandle) {
+          this.courtyardHandle.group.visible = prevCourtyardVis;
+        }
+        this.shadowDirty = true;
+      } catch {
+        // Ignore WebGL warmup errors on constrained GPUs
+      }
+    }
+
+    await nextFrame();
+    if (this.disposed) return;
+
+    useLabStore.getState().setSceneLoadProgress({
+      ready: true,
+      percent: 100,
+      stage: 'Siap Masuk Lab',
+      detail: 'Semua shader & aset 3D telah dikompilasi',
+    });
   }
 
   public setVirtualMove(strafe: number, forward: number, sprint = false): void {
@@ -2990,9 +3092,14 @@ export class LabSceneEngine {
       if (lightHits[0]) candidates.push({ dist: lightHits[0].distance, part: 'LIGHT_SWITCH' });
       if (projHits[0]) candidates.push({ dist: projHits[0].distance, part: 'PROJECTOR' });
       if (roomHits[0]) {
+        const roomPart = roomHits[0].object.userData.part as InteractablePart;
+        if (roomPart === 'COURTYARD_KELAS_SEAT') {
+          this.hoveredBetuahSeatPose =
+            (roomHits[0].object.userData.seatPose as BetuahSeatPose | undefined) ?? null;
+        }
         candidates.push({
           dist: roomHits[0].distance,
-          part: roomHits[0].object.userData.part as InteractablePart,
+          part: roomPart,
         });
       }
       candidates.sort((a, b) => a.dist - b.dist);
@@ -3224,6 +3331,45 @@ export class LabSceneEngine {
       soundEngine.playDoorAction(nextOpen);
       lab.setCourtyardWcDoorOpen(idx, nextOpen);
       broadcastCurrentRoomEnvironment();
+      return;
+    }
+    if (part === 'HITS_RADIO_CONSOLE') {
+      soundEngine.playAcBeep();
+      const nextStation = lab.cycleHitsRadioStation();
+      const spec = getHitsRadioStation(nextStation);
+      lab.showStatusToast(
+        nextStation === 0
+          ? 'Hits Radio 103.9 FM dimatikan (Standby Studio).'
+          : `ON AIR · ${spec.freqLabel}: ${spec.name} — ${spec.tagline}`
+      );
+      return;
+    }
+    if (part === 'COURTYARD_KELAS_SEAT') {
+      if (!this.hoveredBetuahSeatPose) return;
+      const occ = getRemoteBetuahSeatOccupant(this.hoveredBetuahSeatPose);
+      if (occ) {
+        soundEngine.playDoorLocked();
+        lab.notifySeatBlocked(`Kursi sudah diduduki ${occ.username}, silakan pilih kursi lain.`);
+        return;
+      }
+      soundEngine.playKeyPress();
+      lab.sitAtBetuahChair(this.hoveredBetuahSeatPose);
+      return;
+    }
+    if (part === 'COURTYARD_KIOS_PRINT') {
+      soundEngine.playAcBeep();
+      lab.showStatusToast('Fotokopi & Print Modul Praktikum BIOS UNIKOM selesai dicetak! (Rp 2.000)');
+      return;
+    }
+    if (part === 'COURTYARD_KIOS_COFFEE') {
+      soundEngine.playCashierOrder();
+      const drinkId: BetuahFoodItemId = Math.random() < 0.5 ? 'KOPI_BOTOL' : 'ES_TEH';
+      lab.orderBetuahFood(drinkId);
+      lab.showStatusToast(
+        drinkId === 'KOPI_BOTOL'
+          ? 'Kopi Susu Kios Lorong siap di tangan! Tekan [F] untuk minum.'
+          : 'Es Teh Manis Kios Lorong siap di tangan! Tekan [F] untuk minum.'
+      );
       return;
     }
     if (part === 'BETUAH_EXIT_PORTAL') {
@@ -4037,6 +4183,7 @@ export class LabSceneEngine {
         labActions.setBetuahFloor(resolved.floor);
         labActions.setBetuahInClub(Boolean(resolved.inClub));
       } else {
+        const currentGroundY = Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT);
         const resolved = resolvePlayerMovement(
           this.playerPos.x,
           this.playerPos.z,
@@ -4045,9 +4192,11 @@ export class LabSceneEngine {
           undefined,
           undefined,
           glassDoorOpen,
-          courtyardWcDoorsOpen
+          courtyardWcDoorsOpen,
+          currentGroundY
         );
-        const targetEyeY = getCourtyardGroundY(resolved.x, resolved.z) + PLAYER_EYE_HEIGHT;
+        const targetEyeY =
+          getCourtyardGroundY(resolved.x, resolved.z, currentGroundY) + PLAYER_EYE_HEIGHT;
         const smoothY = THREE.MathUtils.lerp(
           this.playerPos.y,
           targetEyeY,
@@ -4353,10 +4502,21 @@ export class LabSceneEngine {
         }
 
         if (winner?.kind === 'ROOM' && winner.part) {
+          if (winner.part === 'COURTYARD_KELAS_SEAT' && bestRoom) {
+            this.hoveredBetuahSeatPose =
+              (bestRoom.object.userData.seatPose as BetuahSeatPose | undefined) ?? null;
+          } else {
+            this.hoveredBetuahSeatPose = null;
+          }
           useLabStore.getState().setHoveredTarget({
             pcId: null,
             part: winner.part,
-            actionHint: buildRoomInteractableHint(winner.part),
+            actionHint: buildRoomInteractableHint(
+              winner.part,
+              null,
+              null,
+              this.hoveredBetuahSeatPose
+            ),
           });
           return;
         }
@@ -4982,8 +5142,23 @@ export class LabSceneEngine {
           nowMs,
           outdoorBlend,
           lab.glassDoorOpen,
-          lab.courtyardWcDoorsOpen
+          lab.courtyardWcDoorsOpen,
+          lab.hitsRadioStation
         );
+        this.hitsRadioAudio.update({
+          stationIndex: lab.hitsRadioStation,
+          proximity: computeHitsRadioProximity(
+            this.playerPos.x,
+            this.playerPos.z,
+            true,
+            lab.playerInLabRoom
+          ),
+          volume: lab.audioVolume,
+          muted:
+            lab.audioMuted ||
+            lab.interactionMode === 'START' ||
+            lab.interactionMode === 'PAUSED',
+        });
         if (this.sceneEnvs) {
           const isOutdoor = outdoorBlend >= 0.42;
           const desiredEnv = isOutdoor ? this.sceneEnvs.outdoorEnvMap : this.sceneEnvs.indoorEnvMap;
@@ -4992,15 +5167,15 @@ export class LabSceneEngine {
           }
           const indoorEnvInt = lab.mainPowerOn && lab.ceilingLightsOn ? 0.54 : 0.22;
           this.scene.environmentIntensity = isOutdoor
-            ? 0.58 + 0.16 * outdoorBlend
+            ? 0.42 + 0.06 * outdoorBlend
             : indoorEnvInt;
           this.postProcess?.setMode(isOutdoor ? 'COURTYARD' : 'LAB');
           if (this.webglRenderer) {
-            this.webglRenderer.toneMappingExposure = isOutdoor ? 1.0 : 1.03;
+            this.webglRenderer.toneMappingExposure = isOutdoor ? 0.94 : 1.03;
           }
         }
         if (this.scene.fog instanceof THREE.FogExp2) {
-          this.scene.fog.density = THREE.MathUtils.lerp(0.0024, 0.0068, outdoorBlend);
+          this.scene.fog.density = THREE.MathUtils.lerp(0.0024, 0.0036, outdoorBlend);
         }
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);
@@ -5043,6 +5218,14 @@ export class LabSceneEngine {
             this.lastShadowPlayerZ = this.playerPos.z;
           }
         }
+      }
+      if (lab.activeLocation !== 'LAB') {
+        this.hitsRadioAudio.update({
+          stationIndex: 0,
+          proximity: 0,
+          volume: 0,
+          muted: true,
+        });
       }
       if (lab.activeLocation === 'BETUAH' && !this.betuahHandle) {
         this.ensureBetuahBuilt();
@@ -5197,6 +5380,7 @@ export class LabSceneEngine {
 
   dispose(): void {
     this.disposed = true;
+    this.hitsRadioAudio.dispose();
     if (this.rafId !== null) {
       window.cancelAnimationFrame(this.rafId);
     }

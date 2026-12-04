@@ -45,6 +45,9 @@ import {
   type OpenSourceBikeVariant,
 } from './OpenSourceMotorcycleLoader';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
+import { buildCourtyardExpansions } from './CourtyardExpansions';
+import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 
 export interface LabCourtyardOptions {
   loadExternalModels?: boolean;
@@ -53,12 +56,14 @@ export interface LabCourtyardOptions {
 export interface LabCourtyardHandle {
   group: THREE.Group;
   interactables: THREE.Object3D[];
+  assetsReady: Promise<void>;
   update: (
     dtSec: number,
     nowMs: number,
     outdoorBlend: number,
     glassDoorOpen: boolean,
-    courtyardWcDoorsOpen?: readonly boolean[]
+    courtyardWcDoorsOpen?: readonly boolean[],
+    hitsRadioStation?: number
   ) => void;
   applyQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;
@@ -878,8 +883,8 @@ export function buildLabCourtyard(
   // 3. ATMOSPHERIC SKY DOME & OUTDOOR DAYLIGHT RIG (CROSSFADED BY outdoorBlend)
   // =========================================================================
   const sunWorldDir = new THREE.Vector3(-20, 32, 36);
-  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 148);
-  skyDomeHandle.mesh.position.set(-2, 6, 22);
+  const skyDomeHandle = createAtmosphericSkyDome(sunWorldDir, 265);
+  skyDomeHandle.mesh.position.set(16, 6, 56);
   group.add(skyDomeHandle.mesh);
 
   const courtyardHemi = new THREE.HemisphereLight(0xbce0ff, 0x4f5c43, 0.06);
@@ -1309,30 +1314,34 @@ export function buildLabCourtyard(
     addBox(oldBldgGroup, 1.35, 1.15, 0.08, ox, 1.85, 11.74, darkAluMat);
     addBox(oldBldgGroup, 1.2, 1.0, 0.04, ox, 1.85, 11.77, darkWindowGlassMat);
   }
-  // LORONG concrete floor strip & rear closing wall between LAB (-7.6) and Old Kelas (-10.2)
+  // LORONG concrete floor strip between LAB (-7.6) and Old Kelas (-10.2) — opens North into Fotokopi & Kios Kopi!
   addBox(oldBldgGroup, 2.75, 0.05, 7.8, -8.9, 0.025, 8.0, concreteMat, false, true);
-  addBox(oldBldgGroup, 2.8, 3.2, 0.32, -8.9, 1.6, 4.2, weatheredGrayWallMat, true, true);
   oldBldgGroup.add(roofSlopeFront, roofSlopeBack, ridgeCap);
   group.add(oldBldgGroup);
 
   // GEDUNG HITS RADIO along West edge of LUAR LAB (x: -20.2 .. -13.0, z: 12.0 .. 17.5 + S)
+  // Ground floor (y: 0..3.35) is hollowed into the enterable Broadcast Studio in CourtyardExpansions.ts;
+  // upper L2 story (y: 3.35..6.4) & pitched terracotta gable roof sit cleanly above.
   const hitsRadioGroup = new THREE.Group();
   hitsRadioGroup.name = 'GedungHitsRadio';
   const hitsRadioDepth = 17.5 + S - 12.0; // 12.5m flush from Old Kelas to Pos Satpam
   const hitsRadioCenterZ = 12.0 + hitsRadioDepth * 0.5;
-  addBox(hitsRadioGroup, 7.2, 6.4, hitsRadioDepth, -16.6, 3.2, hitsRadioCenterZ, weatheredWhiteMat, true, true);
-  addBox(hitsRadioGroup, 7.3, 0.55, hitsRadioDepth + 0.08, -16.6, 0.275, hitsRadioCenterZ, darkPlinthMat, false, true);
+  addBox(hitsRadioGroup, 7.2, 3.05, hitsRadioDepth, -16.6, 4.875, hitsRadioCenterZ, weatheredWhiteMat, true, true);
   addBox(hitsRadioGroup, 7.5, 0.32, hitsRadioDepth + 0.24, -16.5, 6.52, hitsRadioCenterZ, weatheredGrayWallMat, true, true);
   // Subtle modern radio-station horizontal accent band along East facade
   addBox(hitsRadioGroup, 0.1, 0.28, hitsRadioDepth + 0.04, -12.97, 3.35, hitsRadioCenterZ, unikomDeepBlueMat);
   addBox(hitsRadioGroup, 0.1, 0.12, hitsRadioDepth + 0.04, -12.96, 3.56, hitsRadioCenterZ, rustOrangeMat);
-  // 2-story dark aluminum studio windows facing East into LUAR LAB (staggered X -> zero z-fighting)
+  // L2 dark aluminum studio windows facing East into LUAR LAB (L1 has open doorway & acoustic studio interior)
   for (const wz of [14.2, 18.2, 22.0]) {
-    for (const wy of [1.75, 4.95]) {
-      addBox(hitsRadioGroup, 0.08, 1.48, 2.4, -12.98, wy, wz, darkAluMat);
-      addBox(hitsRadioGroup, 0.03, 1.32, 2.24, -12.925, wy, wz, darkWindowGlassMat);
-      addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -12.905, wy, wz, darkAluMat);
-    }
+    addBox(hitsRadioGroup, 0.08, 1.48, 2.4, -12.98, 4.95, wz, darkAluMat);
+    addBox(hitsRadioGroup, 0.03, 1.32, 2.24, -12.925, 4.95, wz, darkWindowGlassMat);
+    addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -12.905, 4.95, wz, darkAluMat);
+  }
+  // L1 flanking studio windows north & south of the East entrance doorway (z = 17.4..19.0)
+  for (const wz of [14.6, 21.8]) {
+    addBox(hitsRadioGroup, 0.08, 1.48, 2.3, -12.98, 1.75, wz, darkAluMat);
+    addBox(hitsRadioGroup, 0.03, 1.32, 2.14, -12.925, 1.75, wz, darkWindowGlassMat);
+    addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -12.905, 1.75, wz, darkAluMat);
   }
   // Crisp "GEDUNG HITS RADIO" campus signage plaque facing East into LUAR LAB
   if (hitsRadioSignTex) {
@@ -1810,12 +1819,8 @@ export function buildLabCourtyard(
     addBox(unikomBldgGroup, 0.36, 3.45, 0.36, 19.65, 1.88, cz, weatheredWhiteMat, true, true);
     addBox(unikomBldgGroup, 0.39, 0.56, 0.39, 19.65, 0.44, cz, unikomBlueMat);
   }
-  // L2 solid upper wing projecting over the colonnade (x = 19.5 .. 27.2)
-  addBox(unikomBldgGroup, 7.7, 3.72, 10.8, 23.35, 5.42, 17.0, weatheredWhiteMat, true, true);
-  // Signature UNIKOM blue horizontal bands on North Wing (L2 slab + roof trim) & crisp roof parapet
-  addBox(unikomBldgGroup, 0.14, 0.56, 10.84, 19.48, 3.72, 17.0, unikomBlueMat);
-  addBox(unikomBldgGroup, 0.18, 0.4, 10.88, 19.46, 7.12, 17.0, unikomBlueMat);
-  addBox(unikomBldgGroup, 7.82, 0.18, 10.92, 23.35, 7.36, 17.0, weatheredGrayWallMat, false, true);
+  // L2 North Wing is now a hollow, sunlit, enterable Classroom / Sekretariat Legislatif UNIKOM
+  // built by buildCourtyardExpansions() directly at the exact footprint (localX: 19.5..27.2, localZ: 11.6..22.4)!
   if (pascaSarjanaSignTex) {
     const pascaSign = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(0.06, 0.62, 4.4)),
@@ -1833,14 +1838,11 @@ export function buildLabCourtyard(
   l2PolyCanopy.rotation.z = 0.22;
   unikomBldgGroup.add(l2PolyCanopy);
 
-  // Dark-framed horizontal classroom windows (recessed inside L1 colonnade + flush on L2, staggered X -> zero z-fighting)
+  // Dark-framed horizontal classroom windows recessed inside L1 colonnade (L2 has real transparent glass windows)
   for (const wz of [13.5, 16.4, 19.6]) {
     addBox(unikomBldgGroup, 0.06, 1.5, 2.25, 21.77, 1.88, wz, darkAluMat);
     addBox(unikomBldgGroup, 0.02, 1.36, 2.1, 21.725, 1.88, wz, darkWindowGlassMat);
     addBox(unikomBldgGroup, 0.04, 1.38, 0.06, 21.705, 1.88, wz, darkAluMat);
-    addBox(unikomBldgGroup, 0.06, 1.5, 2.25, 19.47, 5.26, wz, darkAluMat);
-    addBox(unikomBldgGroup, 0.02, 1.36, 2.1, 19.425, 5.26, wz, darkWindowGlassMat);
-    addBox(unikomBldgGroup, 0.04, 1.38, 0.06, 19.405, 5.26, wz, darkAluMat);
   }
 
   // CENTER STAIRCASE + OPEN-AIR SKYBRIDGE & WIDE GROUND BREEZEWAY (Z: 22.4 .. 29.5, Photos 6 & 11!)
@@ -2857,9 +2859,7 @@ export function buildLabCourtyard(
       carLotGroup.add(carMesh);
     }
   }
-  if (loadExternalModels) {
-    carManager.startLoading();
-  }
+  const carLoadPromise = loadExternalModels ? carManager.startLoading() : Promise.resolve();
   southZoneGroup.add(carLotGroup);
 
   // Distant campus driveway treeline & Jl. Dipati Ukur street backdrop (matches Google Earth right edge!)
@@ -2868,28 +2868,16 @@ export function buildLabCourtyard(
 
   const westStreetGroup = new THREE.Group();
   westStreetGroup.name = 'WestStreetBackdrop';
-  const streetY = COURTYARD_UPPER_Y - 0.02;
-  addBox(westStreetGroup, 7.6, 0.08, 76.0, -38.5, streetY, 34.0, darkPlinthMat, false, true);
-  // Dashed road center stripes along distant West public street
-  for (let sz = 2; sz <= 68; sz += 6.5) {
-    addBox(westStreetGroup, 0.16, 0.01, 2.6, -38.5, streetY + 0.048, sz, stairTileMat);
-  }
-  // Distant low-poly passing vehicle silhouettes on West road (white & orange cars matching satellite edge)
-  addBox(westStreetGroup, 1.75, 1.25, 3.8, -36.8, streetY + 0.68, 52.0, weatheredWhiteMat);
-  addBox(westStreetGroup, 1.55, 0.58, 2.0, -36.8, streetY + 1.48, 52.1, darkWindowGlassMat);
-  addBox(westStreetGroup, 1.8, 1.35, 4.1, -40.2, streetY + 0.72, 36.0, rustOrangeMat);
-  addBox(westStreetGroup, 1.6, 0.62, 2.2, -40.2, streetY + 1.58, 36.1, darkWindowGlassMat);
+  // Real-life Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM road & buildings
+  // are built in full walkable 3D by DagoToUnikomStreetBuilder right along x = -38.5!
   perimeterGroup.add(westStreetGroup);
 
-  // Distant lush tree treeline behind West street border & South wall
+  // Distant lush tree treeline behind West street border & South wall (keeps Kampus Dago Main Gate z = 42..49 wide open!)
   const backdropTrees: Array<[number, number, number]> = [
     [-31.2, 22.0, 5.8],
     [-32.0, 26 + S, 6.2],
     [-31.5, 34.0, 6.0],
-    [-33.5, 33 + S + P * 0.5, 6.5],
-    [-31.0, 46.0, 6.2],
     [-32.5, 56.0, 6.4],
-    [-35, 42 + S + P, 6.6],
     [-26, 47.5 + S + P, 6.2],
     [-18, 48.0 + S + P, 6.0],
     [-10, 48.0 + S + P, 6.0],
@@ -2907,7 +2895,10 @@ export function buildLabCourtyard(
 
   // Optional async CC0 Quaternius GLB sculpted tree trunks + botanical alpha-cutout leaf canopies
   // Keeps organic gnarled branching trunks while completely removing faceted low-poly leaf cones
-  if (loadExternalModels && typeof window !== 'undefined') {
+  const treeLoadPromises: Promise<void>[] = [];
+  const isJsdomRuntime =
+    typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+  if (loadExternalModels && typeof window !== 'undefined' && !isJsdomRuntime) {
     const glbSlots: GlbTreeSlot[] = [
       { key: 'common5', x: 4.6, y: 0.0, z: 14.8, scale: 2.65, rotY: 0.4, tintHex: 0x3b6e28 },
       { key: 'common3', x: 4.6, y: 0.0, z: 23.2, scale: 2.75, rotY: 1.8, tintHex: 0x346424 },
@@ -2959,92 +2950,100 @@ export function buildLabCourtyard(
     const totalTreeKeys = slotsByKey.size;
     const loader = new GLTFLoader();
     for (const [key, slots] of slotsByKey.entries()) {
-      try {
-        loader.load(
-          TREE_MODEL_URLS[key],
-          (gltf) => {
-            if (disposed) {
-              gltf.scene.traverse((obj) => {
-                if (obj instanceof THREE.Mesh) obj.geometry?.dispose();
-              });
-              return;
-            }
-            // Quaternius CommonTree GLBs use "Wood" for trunks/limbs and "Green" / "DarkGreen" for faceted canopy blobs
-            const isLeafMaterial = (src: THREE.Material): boolean => {
-              const name = (src.name || '').toLowerCase();
-              if (/green|leaf|leaves|foliage|canopy|crown|bush/.test(name)) return true;
-              if (/wood|bark|trunk|brown|stem/.test(name)) return false;
-              const std = src as THREE.MeshStandardMaterial;
-              if (std.color && std.color.g > std.color.r) return true;
-              return false;
-            };
-
-            gltf.scene.traverse((obj) => {
-              if (!(obj instanceof THREE.Mesh)) return;
-              if (Array.isArray(obj.material)) {
-                const converted = obj.material.map((m) =>
-                  isLeafMaterial(m) ? hiddenLowPolyLeafMat : banyanBarkMat
-                );
-                obj.material = converted;
-                const allHidden = converted.every((m) => m === hiddenLowPolyLeafMat);
-                obj.visible = !allHidden;
-                obj.castShadow = !allHidden;
-                obj.receiveShadow = !allHidden;
-              } else if (obj.material) {
-                if (isLeafMaterial(obj.material)) {
-                  obj.visible = false;
-                  obj.castShadow = false;
-                  obj.receiveShadow = false;
-                } else {
-                  obj.material = banyanBarkMat;
-                  obj.castShadow = true;
-                  obj.receiveShadow = true;
+      treeLoadPromises.push(
+        new Promise<void>((resolve) => {
+          try {
+            loader.load(
+              TREE_MODEL_URLS[key],
+              (gltf) => {
+                if (disposed) {
+                  gltf.scene.traverse((obj) => {
+                    if (obj instanceof THREE.Mesh) obj.geometry?.dispose();
+                  });
+                  resolve();
+                  return;
                 }
+                // Quaternius CommonTree GLBs use "Wood" for trunks/limbs and "Green" / "DarkGreen" for faceted canopy blobs
+                const isLeafMaterial = (src: THREE.Material): boolean => {
+                  const name = (src.name || '').toLowerCase();
+                  if (/green|leaf|leaves|foliage|canopy|crown|bush/.test(name)) return true;
+                  if (/wood|bark|trunk|brown|stem/.test(name)) return false;
+                  const std = src as THREE.MeshStandardMaterial;
+                  if (std.color && std.color.g > std.color.r) return true;
+                  return false;
+                };
+
+                gltf.scene.traverse((obj) => {
+                  if (!(obj instanceof THREE.Mesh)) return;
+                  if (Array.isArray(obj.material)) {
+                    const converted = obj.material.map((m) =>
+                      isLeafMaterial(m) ? hiddenLowPolyLeafMat : banyanBarkMat
+                    );
+                    obj.material = converted;
+                    const allHidden = converted.every((m) => m === hiddenLowPolyLeafMat);
+                    obj.visible = !allHidden;
+                    obj.castShadow = !allHidden;
+                    obj.receiveShadow = !allHidden;
+                  } else if (obj.material) {
+                    if (isLeafMaterial(obj.material)) {
+                      obj.visible = false;
+                      obj.castShadow = false;
+                      obj.receiveShadow = false;
+                    } else {
+                      obj.material = banyanBarkMat;
+                      obj.castShadow = true;
+                      obj.receiveShadow = true;
+                    }
+                  }
+                });
+
+                slots.forEach((slot, sIdx) => {
+                  const clone = gltf.scene.clone(true);
+                  clone.position.set(slot.x, slot.y, slot.z);
+                  clone.rotation.y = slot.rotY;
+                  clone.scale.set(slot.scale, slot.scaleY ?? slot.scale, slot.scale);
+                  group.add(clone);
+                  freezeStaticTransforms(clone);
+
+                  // Crown each sculpted GLB trunk with dense multi-layered botanical alpha-cutout leaf cards
+                  const canopyY = slot.y + slot.scale * 2.15;
+                  const canopyR = slot.scale * 1.62;
+                  addFoliageCloud(
+                    glbCanopyGroup,
+                    slot.x,
+                    canopyY,
+                    slot.z,
+                    canopyR,
+                    slot.scale * 0.96,
+                    canopyR,
+                    6100 + loadedTreeKeys * 100 + sIdx * 17,
+                    42
+                  );
+                });
+                flushFoliageBucket(
+                  glbCanopyGroup,
+                  `CourtyardGlbCanopy-${key}`,
+                  true
+                );
+                loadedTreeKeys += 1;
+                if (loadedTreeKeys >= totalTreeKeys) {
+                  // Hide procedural fallback trunks/blobs once all sculpted GLB trunks + botanical canopies are active
+                  proceduralShadeFallback.visible = false;
+                }
+                resolve();
+              },
+              undefined,
+              () => {
+                // Keep procedural foliage cleanly when GLB asset is unavailable
+                resolve();
               }
-            });
-
-            slots.forEach((slot, sIdx) => {
-              const clone = gltf.scene.clone(true);
-              clone.position.set(slot.x, slot.y, slot.z);
-              clone.rotation.y = slot.rotY;
-              clone.scale.set(slot.scale, slot.scaleY ?? slot.scale, slot.scale);
-              group.add(clone);
-              freezeStaticTransforms(clone);
-
-              // Crown each sculpted GLB trunk with dense multi-layered botanical alpha-cutout leaf cards
-              const canopyY = slot.y + slot.scale * 2.15;
-              const canopyR = slot.scale * 1.62;
-              addFoliageCloud(
-                glbCanopyGroup,
-                slot.x,
-                canopyY,
-                slot.z,
-                canopyR,
-                slot.scale * 0.96,
-                canopyR,
-                6100 + loadedTreeKeys * 100 + sIdx * 17,
-                42
-              );
-            });
-            flushFoliageBucket(
-              glbCanopyGroup,
-              `CourtyardGlbCanopy-${key}`,
-              true
             );
-            loadedTreeKeys += 1;
-            if (loadedTreeKeys >= totalTreeKeys) {
-              // Hide procedural fallback trunks/blobs once all sculpted GLB trunks + botanical canopies are active
-              proceduralShadeFallback.visible = false;
-            }
-          },
-          undefined,
-          () => {
-            // Keep procedural foliage cleanly when GLB asset is unavailable
+          } catch {
+            // Ignore loader errors in headless/offline environments
+            resolve();
           }
-        );
-      } catch {
-        // Ignore loader errors in headless/offline environments
-      }
+        })
+      );
     }
   }
 
@@ -3859,10 +3858,25 @@ export function buildLabCourtyard(
   ];
 
   bikeSpecs.forEach((spec, idx) => addCourtyardBike(spec, idx));
-  if (loadExternalModels) {
-    motorcycleManager.startLoading();
-  }
+  const bikeLoadPromise = loadExternalModels ? motorcycleManager.startLoading() : Promise.resolve();
   group.add(bikesGroup);
+
+  const assetsReady = Promise.all([carLoadPromise, bikeLoadPromise, ...treeLoadPromises]).then(
+    () => undefined
+  );
+
+  // Mount Living World (West street animated traffic + Pak Satpam + Kucing Kampus + Seated Students)
+  const livingWorld = buildCourtyardLivingWorld();
+  group.add(livingWorld.group);
+
+  // Mount Walkable Map Expansions (L2 Pasca Sarjana Classroom + Hits Radio 103.9 FM Studio + Lorong Fotokopi & Kios Kopi)
+  const expansions = buildCourtyardExpansions();
+  group.add(expansions.staticGroup, expansions.dynamicGroup);
+  interactables.push(...expansions.interactables);
+
+  // Mount Real-Life Walkable Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM Corridor
+  const dagoToUnikom = buildDagoToUnikomStreetCorridor();
+  group.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup);
 
   // Batch static opaque architectural/prop meshes and freeze static transforms to slash draw calls & CPU matrix work
   const dynamicCourtyardSubtrees: THREE.Object3D[] = [
@@ -3873,6 +3887,9 @@ export function buildLabCourtyard(
     skyDomeHandle.mesh,
     driftingLeaves.mesh,
     betuahPortal.group,
+    livingWorld.group,
+    expansions.dynamicGroup,
+    dagoToUnikom.dynamicGroup,
     ...wcDoorPivots,
   ];
   const courtyardStaticBatch = batchStaticMeshes(group, {
@@ -3894,7 +3911,8 @@ export function buildLabCourtyard(
     nowMs: number,
     outdoorBlend: number,
     glassDoorOpen: boolean,
-    courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false]
+    courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+    hitsRadioStation = 0
   ) => {
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
     const timeSec = nowMs * 0.001;
@@ -3909,17 +3927,21 @@ export function buildLabCourtyard(
     if (outdoorVisible) {
       windTimeUniform.value = timeSec;
       skyDomeHandle.update(timeSec);
+      livingWorld.update(dtSec, timeSec, outdoorVisible);
+      expansions.update(timeSec, hitsRadioStation);
+      dagoToUnikom.update(dtSec, timeSec, outdoorVisible);
       if (blend >= 0.05) {
         driftingLeaves.update(dtSec, timeSec);
         betuahPortal.update(timeSec, 1.0);
       }
     }
 
-    courtyardHemi.intensity = 0.05 + 0.56 * blend;
+    // Keep outdoor lighting calm & balanced — matching the natural contrast seen when looking outside from inside the Lab
+    courtyardHemi.intensity = 0.05 + 0.17 * blend;
     courtyardSun.intensity = glassDoorOpen
-      ? 0.85 + 0.58 * blend
-      : 0.05 + 1.38 * blend;
-    courtyardSkyBounce.intensity = 0.02 + 0.22 * blend;
+      ? 0.85 + 0.07 * blend
+      : 0.05 + 0.87 * blend;
+    courtyardSkyBounce.intensity = 0.02 + 0.05 * blend;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));
@@ -3970,6 +3992,9 @@ export function buildLabCourtyard(
     disposed = true;
     scene.remove(group);
     courtyardStaticBatch.dispose();
+    livingWorld.dispose();
+    expansions.dispose();
+    dagoToUnikom.dispose();
     skyDomeHandle.dispose();
     driftingLeaves.dispose();
     betuahPortal.dispose();
@@ -3984,6 +4009,7 @@ export function buildLabCourtyard(
   return {
     group,
     interactables,
+    assetsReady,
     update,
     applyQuality,
     dispose,

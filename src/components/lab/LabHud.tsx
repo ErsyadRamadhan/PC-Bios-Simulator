@@ -299,6 +299,7 @@ export function LabHud({
   const placedBetuahFoods = useLabStore((s) => s.placedBetuahFoods);
   const betuahSeatPose = useLabStore((s) => s.betuahSeatPose);
   const betuahFoodToast = useLabStore((s) => s.betuahFoodToast);
+  const sceneLoadProgress = useLabStore((s) => s.sceneLoadProgress);
 
   const mouseSensitivity = useLabStore((s) => s.mouseSensitivity);
   const moveSpeed = useLabStore((s) => s.moveSpeed);
@@ -1157,10 +1158,18 @@ export function LabHud({
             {interactionMode === 'BETUAH_SEAT' ? (
               <div
                 data-testid="betuah-seat-hud"
-                className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white/95 border-2 border-[#991B1B] px-3 sm:px-3.5 py-1.5 text-[11.5px] font-medium text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter"
+                className={`pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white/95 border-2 px-3 sm:px-3.5 py-1.5 text-[11.5px] font-medium text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter ${
+                  activeLocation === 'LAB' ? 'border-[#0046A8]' : 'border-[#991B1B]'
+                }`}
               >
-                <span className="app-mono font-bold text-[#991B1B]">
-                  Mode Duduk · Lantai {betuahFloor}
+                <span
+                  className={`app-mono font-bold ${
+                    activeLocation === 'LAB' ? 'text-[#0046A8]' : 'text-[#991B1B]'
+                  }`}
+                >
+                  {activeLocation === 'LAB'
+                    ? 'Mode Duduk · Ruang Kelas L2 UNIKOM'
+                    : `Mode Duduk · Lantai ${betuahFloor}`}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   {showTouchControls ? (
@@ -1297,7 +1306,61 @@ export function LabHud({
       )}
 
       {/* 2. Start Entry Screen: UNIKOM Blue & White Simulation Launch Card */}
-      {interactionMode === 'START' && !locatorOpen && (
+      {!sceneLoadProgress.ready && (
+        <div
+          className="fixed inset-0 z-50 bg-[#07152D]/96 flex items-center justify-center p-4 app-ui"
+          data-testid="scene-loading-overlay"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="w-full max-w-[440px] rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] overflow-hidden">
+            <div className="bg-[#0046A8] px-5 py-4 text-white border-b-2 border-[#0B66E4] flex items-center gap-3.5">
+              <UnikomLabEmblem className="w-9 h-9 shrink-0" />
+              <div className="min-w-0">
+                <div className="app-display text-[18px] font-bold leading-tight">
+                  LAB-UNIKOM 3D
+                </div>
+                <div className="text-[11.5px] text-[#DBEAFE] font-medium">
+                  Menyiapkan Dunia Kampus &amp; Shader WebGL
+                </div>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-3.5">
+              <div className="flex items-center justify-between gap-2 text-[12px]">
+                <span className="font-semibold text-[#0B1D3A]">{sceneLoadProgress.stage}</span>
+                <span className="app-mono font-bold text-[#0046A8] tabular-nums">
+                  {Math.round(sceneLoadProgress.percent)}%
+                </span>
+              </div>
+
+              <div
+                className="w-full h-2.5 rounded-[2px] bg-[#E5EFFC] border border-[#BDD3F0] overflow-hidden"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(sceneLoadProgress.percent)}
+                aria-label="Progres pemuatan aset 3D dan kompilasi shader"
+              >
+                <div
+                  className="h-full bg-[#0046A8] transition-[width] duration-200 ease-out"
+                  style={{ width: `${Math.max(8, Math.min(100, sceneLoadProgress.percent))}%` }}
+                />
+              </div>
+
+              <p className="text-[11.5px] text-[#334E73] leading-relaxed">
+                {sceneLoadProgress.detail}
+              </p>
+
+              <div className="rounded-[2px] bg-[#F4F8FF] border border-[#D6E4F7] px-3 py-2 app-mono text-[10.5px] text-[#526C91]">
+                Pre-compile shader mencegah lag/stutter saat pertama kali keluar ke halaman kampus.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {interactionMode === 'START' && !locatorOpen && sceneLoadProgress.ready && (
         <div
           className="fixed inset-0 z-30 bg-gradient-to-tr from-[#06142C]/88 via-[#0A1D3D]/35 to-transparent flex items-center sm:items-end justify-center sm:justify-start p-3 sm:p-8 app-ui backdrop-fade-enter"
           style={{

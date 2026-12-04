@@ -1421,6 +1421,299 @@ export function buildBetuahDipatiUkurStreetscape(
 
   root.add(oppositeGroup);
 
+  // =========================================================================
+  // 6. EXPANDED JL. DIPATI UKUR SIDEWALK NEAR WARMINDO BETUAH
+  //    (Zebra Cross, Minimarket Mini, Gerobak Batagor/Cilok, Gerobak Bubur Ayam,
+  //     Angkot Ngetem & Sleeping Betuah Campus Cat)
+  // =========================================================================
+  const expandedSidewalkGroup = new THREE.Group();
+  expandedSidewalkGroup.name = 'BetuahDipatiUkurExpandedSidewalk';
+
+  // 6A. Crisp Zebra Cross spanning Jl. Dipati Ukur directly East of Betuah (x = 46.2 .. 49.0)
+  const zebraGroup = new THREE.Group();
+  zebraGroup.name = 'BetuahDipatiUkurZebraCross';
+  const zebraPaintMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72, metalness: 0.04 })
+  );
+  for (let zi = 0; zi < 7; zi += 1) {
+    const zz = 9.9 + zi * 1.18;
+    addBox(zebraGroup, 2.75, 0.014, 0.56, 47.6, ROAD_SURFACE_Y + 0.008, zz, zebraPaintMat);
+  }
+  // Stop lines approaching the zebra crossing
+  addBox(zebraGroup, 0.24, 0.014, 4.1, 45.45, ROAD_SURFACE_Y + 0.008, 11.4, zebraPaintMat);
+  addBox(zebraGroup, 0.24, 0.014, 4.1, 49.85, ROAD_SURFACE_Y + 0.008, 15.85, zebraPaintMat);
+  expandedSidewalkGroup.add(zebraGroup);
+
+  // 6B. Minimarket Mini ("DU-MART 24 JAM") on ground floor of East Ruko 1 (x = 50.8, z = 5.65)
+  const minimarketGroup = new THREE.Group();
+  minimarketGroup.name = 'BetuahMinimarketMini';
+  let minimarketSignTex: THREE.CanvasTexture | null = null;
+  const mmC = safeMakeCanvas(512, 128);
+  if (mmC) {
+    const { canvas, ctx } = mmC;
+    // Classic Indonesian minimarket red-blue-yellow tri-stripe fascia
+    ctx.fillStyle = '#0f2f76';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, 512, 22);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 22, 512, 14);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 110, 512, 18);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '900 42px Arial, sans-serif';
+    ctx.fillText('DU-MART', 210, 82);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.fillText('MINIMARKET 24 JAM', 385, 76);
+    minimarketSignTex = trackTex(makeTexture(canvas, 1, 1, true));
+  }
+  const minimarketFasciaMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: minimarketSignTex ?? undefined,
+      emissive: 0xffffff,
+      emissiveMap: minimarketSignTex ?? undefined,
+      emissiveIntensity: 0.28,
+      roughness: 0.36,
+    })
+  );
+  const minimarketInteriorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfefce8,
+      emissive: 0xfef3c7,
+      emissiveIntensity: 0.45,
+      roughness: 0.6,
+    })
+  );
+  const brightGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      roughness: 0.12,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.34,
+    })
+  );
+  // Illuminated fascia signboard mounted flush under ruko canopy
+  addBox(minimarketGroup, 6.2, 0.92, 0.18, 50.8, 2.92, 6.26, minimarketFasciaMat);
+  // Recessed brightly lit storefront interior backing + colorful stocked snack shelves
+  addBox(minimarketGroup, 5.8, 2.45, 0.1, 50.8, 1.24, 5.66, minimarketInteriorMat);
+  const shelfColors = [0xdc2626, 0x2563eb, 0x16a34a, 0xf59e0b];
+  for (let si = 0; si < 4; si += 1) {
+    const sx = 48.55 + si * 1.45;
+    addBox(minimarketGroup, 1.05, 1.75, 0.14, sx, 1.05, 5.74, whiteSteelMat);
+    for (let row = 0; row < 3; row += 1) {
+      addBox(
+        minimarketGroup,
+        0.92,
+        0.22,
+        0.1,
+        sx,
+        0.58 + row * 0.48,
+        5.82,
+        trackMat(new THREE.MeshStandardMaterial({ color: shelfColors[(si + row) % shelfColors.length], roughness: 0.5 }))
+      );
+    }
+  }
+  // Glass storefront panes + central sliding entrance door frame
+  addBox(minimarketGroup, 5.9, 2.45, 0.06, 50.8, 1.24, 5.94, brightGlassMat);
+  for (const fx of [47.85, 49.95, 51.65, 53.75]) {
+    addBox(minimarketGroup, 0.08, 2.48, 0.12, fx, 1.24, 5.95, darkIronMat);
+  }
+  // Red sidewalk trash bin & blue ATM/Promo standee outside DU-Mart
+  addBox(minimarketGroup, 0.42, 0.68, 0.42, 48.1, 0.34, 6.42, trackMat(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 })));
+  addBox(minimarketGroup, 0.56, 1.15, 0.12, 53.45, 0.58, 6.45, trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 })));
+  expandedSidewalkGroup.add(minimarketGroup);
+
+  // 6C. Helper for Authentic Bandung Street Food Gerobak (Batagor/Cilok & Bubur Ayam)
+  const gerobakWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 }));
+  const gerobakBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.58 }));
+  const gerobakYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.55 }));
+  const warmBulbMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde047, emissiveIntensity: 1.5 })
+  );
+  const stoolRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }));
+  const foodGoldMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.68 }));
+  const foodWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 }));
+
+  const buildBandungGerobak = (opts: {
+    name: string;
+    x: number;
+    z: number;
+    accentMat: THREE.Material;
+    title: string;
+    subtitle: string;
+    bannerBg: string;
+    bannerAccent: string;
+  }) => {
+    const g = new THREE.Group();
+    g.name = opts.name;
+    g.position.set(opts.x, 0, opts.z);
+
+    // Lower cart wooden box + painted front panel
+    addBox(g, 1.68, 0.86, 0.82, 0, 0.72, 0, gerobakWoodMat);
+    addBox(g, 1.7, 0.46, 0.84, 0, 0.62, 0, opts.accentMat);
+    // Upper corner posts + glass display vitrine on left half + stainless steamer pot (dandang) on right half
+    for (const [px, pz] of [
+      [-0.8, -0.38],
+      [0.8, -0.38],
+      [-0.8, 0.38],
+      [0.8, 0.38],
+    ] as const) {
+      addBox(g, 0.06, 1.15, 0.06, px, 1.66, pz, gerobakWoodMat);
+    }
+    addBox(g, 0.88, 0.66, 0.72, -0.34, 1.48, 0, brightGlassMat);
+    // Inside vitrine: batagor/cilok or shredded chicken/cakwe trays
+    addBox(g, 0.34, 0.14, 0.44, -0.5, 1.24, 0, foodGoldMat);
+    addBox(g, 0.32, 0.16, 0.42, -0.14, 1.25, 0, foodWhiteMat);
+    // Stainless steel dandang (steamer/cauldron pot) + lid
+    const dandang = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.22, 0.2, 0.36, 14)),
+      chromeMat
+    );
+    dandang.position.set(0.46, 1.32, 0);
+    g.add(dandang);
+    // Sloped tarp canopy roof + hanging warm lamp bulb
+    const canopy = addBox(g, 2.05, 0.07, 1.32, 0, 2.26, 0.06, opts.accentMat);
+    canopy.rotation.x = 0.14;
+    const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.065, 8, 8)), warmBulbMat);
+    bulb.position.set(0, 2.04, 0.25);
+    g.add(bulb);
+    // Two spoked cart wheels + front support leg
+    const cartWheelGeo = trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.07, 14));
+    for (const wx of [-0.62, 0.62]) {
+      const w = new THREE.Mesh(cartWheelGeo, tireMat);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(wx, 0.32, 0);
+      g.add(w);
+    }
+    addBox(g, 0.08, 0.36, 0.08, 0.76, 0.18, 0.3, gerobakWoodMat);
+    // Printed front gerobak banner
+    const bc = safeMakeCanvas(512, 128);
+    if (bc) {
+      const { canvas, ctx } = bc;
+      ctx.fillStyle = opts.bannerBg;
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = opts.bannerAccent;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(6, 6, 500, 116);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '900 36px Arial, sans-serif';
+      ctx.fillText(opts.title, 256, 60);
+      ctx.fillStyle = opts.bannerAccent;
+      ctx.font = 'bold 21px Arial, sans-serif';
+      ctx.fillText(opts.subtitle, 256, 100);
+      const bTex = trackTex(makeTexture(canvas, 1, 1, true));
+      const bPlane = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(1.78, 0.44)),
+        trackMat(new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.55, side: THREE.DoubleSide }))
+      );
+      bPlane.position.set(0, 2.02, 0.46);
+      g.add(bPlane);
+    }
+    // 2 plastic stools for customers waiting on the sidewalk
+    addBox(g, 0.32, 0.42, 0.32, -0.42, 0.21, 0.78, stoolRedMat);
+    addBox(g, 0.32, 0.42, 0.32, 0.42, 0.21, 0.78, stoolRedMat);
+    expandedSidewalkGroup.add(g);
+  };
+
+  buildBandungGerobak({
+    name: 'BetuahGerobakBatagor',
+    x: 46.35,
+    z: 7.35,
+    accentMat: gerobakBlueMat,
+    title: 'BATAGOR & CILOK',
+    subtitle: 'BUMBU KACANG KHAS BANDUNG',
+    bannerBg: '#0c4a6e',
+    bannerAccent: '#fde047',
+  });
+
+  buildBandungGerobak({
+    name: 'BetuahGerobakBubur',
+    x: 55.65,
+    z: 7.35,
+    accentMat: gerobakYellowMat,
+    title: 'BUBUR AYAM DU',
+    subtitle: 'CAKWE · SATE ATI · KERUPUK',
+    bannerBg: '#7c2d12',
+    bannerAccent: '#fef08a',
+  });
+
+  // 6D. Angkot Ngetem parked curbside on North lane near DU-Mart & Betuah (x = 52.6, z = 10.48)
+  const angkotNgetemGroup = new THREE.Group();
+  angkotNgetemGroup.name = 'BetuahAngkotNgetem';
+  angkotNgetemGroup.position.set(52.6, ROAD_SURFACE_Y, 10.48);
+  angkotNgetemGroup.rotation.y = Math.PI / 2; // Facing East (+X) curbside waiting for passengers
+  const ngetemBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.62, 1.48, 3.65)), cabinMats);
+  ngetemBody.position.set(0, 1.08, -0.15);
+  angkotNgetemGroup.add(ngetemBody);
+  const ngetemHood = addBox(angkotNgetemGroup, 1.6, 0.72, 0.62, 0, 0.68, 1.92, angkotGreenMat);
+  ngetemHood.rotation.x = 0.12;
+  const ngetemWindshield = addBox(angkotNgetemGroup, 1.46, 0.64, 0.08, 0, 1.38, 1.78, darkGlassMat);
+  ngetemWindshield.rotation.x = -0.32;
+  addBox(angkotNgetemGroup, 1.38, 0.62, 0.06, 0, 1.36, -1.99, darkGlassMat);
+  addBox(angkotNgetemGroup, 1.66, 0.22, 0.2, 0, 0.36, 2.18, darkIronMat);
+  addBox(angkotNgetemGroup, 1.66, 0.22, 0.2, 0, 0.36, -2.02, darkIronMat);
+  // Route placard on windshield ("ST. HALL - DIPATI UKUR")
+  addBox(angkotNgetemGroup, 0.68, 0.16, 0.04, 0.32, 1.18, 1.85, plateYellowMat);
+  const hazardMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.9 })
+  );
+  for (const sx of [-0.62, 0.62]) {
+    addBox(angkotNgetemGroup, 0.22, 0.14, 0.06, sx, 0.72, 2.22, hazardMat);
+    addBox(angkotNgetemGroup, 0.18, 0.24, 0.06, sx, 0.82, -1.99, hazardMat);
+  }
+  for (const [wx, wz] of [
+    [-0.78, 1.28],
+    [0.78, 1.28],
+    [-0.78, -1.24],
+    [0.78, -1.24],
+  ] as const) {
+    const wheel = new THREE.Mesh(akWheelGeo, tireMat);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(wx, 0.28, wz);
+    angkotNgetemGroup.add(wheel);
+    const rim = new THREE.Mesh(akRimGeo, chromeMat);
+    rim.rotation.z = Math.PI / 2;
+    rim.position.set(wx, 0.28, wz);
+    angkotNgetemGroup.add(rim);
+  }
+  expandedSidewalkGroup.add(angkotNgetemGroup);
+
+  // 6E. Cute Relaxed Campus Cat sleeping beside Warmindo Betuah porch (x = 35.65, z = 7.65)
+  const betuahCatGroup = new THREE.Group();
+  betuahCatGroup.name = 'NpcKucingBetuah';
+  betuahCatGroup.position.set(35.65, 0.01, 7.65);
+  betuahCatGroup.rotation.y = 0.45;
+  const betuahCatFurMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.88 }));
+  const betuahCatWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.88 }));
+  const betuahCatTorso = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.15, 10, 8)), betuahCatFurMat);
+  betuahCatTorso.scale.set(1.32, 0.72, 1.0);
+  betuahCatTorso.position.set(0, 0.1, 0);
+  const betuahCatBelly = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.1, 8, 8)), betuahCatWhiteMat);
+  betuahCatBelly.position.set(0.11, 0.09, 0.03);
+  const betuahCatHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.09, 10, 8)), betuahCatFurMat);
+  betuahCatHead.position.set(0.18, 0.13, 0.04);
+  const catEarGeo = trackGeo(new THREE.ConeGeometry(0.03, 0.06, 4));
+  for (const ez of [-0.048, 0.048]) {
+    const ear = new THREE.Mesh(catEarGeo, betuahCatFurMat);
+    ear.position.set(0.18, 0.21, 0.04 + ez);
+    betuahCatGroup.add(ear);
+  }
+  const betuahCatTail = new THREE.Group();
+  betuahCatTail.position.set(-0.18, 0.08, 0);
+  const tailSeg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.022, 0.025, 0.22, 8)), betuahCatWhiteMat);
+  tailSeg.rotation.z = Math.PI / 2;
+  tailSeg.position.set(-0.09, 0, 0.04);
+  betuahCatTail.add(tailSeg);
+  betuahCatGroup.add(betuahCatTorso, betuahCatBelly, betuahCatHead, betuahCatTail);
+  expandedSidewalkGroup.add(betuahCatGroup);
+
+  root.add(expandedSidewalkGroup);
+
   const unikomExtension = buildDipatiUkurUnikomExtension(root, interactables, carManager);
   if (options.loadExternalModels !== false) {
     carManager.startLoading();
@@ -1429,8 +1722,20 @@ export function buildBetuahDipatiUkurStreetscape(
 
   return {
     group: root,
-    vehicleGroups: [vanGroup, suvGroup, angkotGroup, ...unikomExtension.vehicleGroups],
+    vehicleGroups: [
+      vanGroup,
+      suvGroup,
+      angkotGroup,
+      angkotNgetemGroup,
+      betuahCatGroup,
+      ...unikomExtension.vehicleGroups,
+    ],
     update: (timeSec: number) => {
+      // Subtle amber hazard blink on parked Angkot Ngetem + gentle cat nap breathing
+      const blinkOn = Math.sin(timeSec * 5.2) > 0;
+      hazardMat.emissiveIntensity = blinkOn ? 1.55 : 0.12;
+      betuahCatTorso.scale.y = 0.72 * (1 + Math.sin(timeSec * 2.0) * 0.045);
+      betuahCatTail.rotation.y = Math.sin(timeSec * 1.35) * 0.22;
       unikomExtension.update(timeSec);
     },
     dispose: () => {

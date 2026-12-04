@@ -10,6 +10,8 @@ import {
   getStandbyPalette,
 } from './projectorBeamSampler';
 import { buildLabCourtyard } from './LabCourtyardBuilder';
+import { buildBetuahDipatiUkurStreetscape } from './betuahDipatiUkur';
+import { computeHitsRadioProximity, getHitsRadioStation } from '../audio/hitsRadioAudio';
 import { buildLabRoom } from './RoomBuilder';
 import {
   buildProjectorEmbedUrl,
@@ -22,6 +24,8 @@ import {
   CEILING_LAMP_POSITIONS,
   COURTYARD_EAST_BUILDING_OFFSET,
   COURTYARD_EAST_WING_Z_OFFSET,
+  COURTYARD_L2_FLOOR_Y,
+  COURTYARD_BLUE_STAIR_BOUNDS,
   COURTYARD_PARKING_EXTRA_DEPTH,
   COURTYARD_RESTROOM_TERRACE_Y,
   COURTYARD_SOUTH_OFFSET,
@@ -807,6 +811,155 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(useLabStore.getState().courtyardWcDoorsOpen).toEqual([true, true, false, false]);
     useLabStore.getState().resetLabSession();
 
+    courtyard.dispose();
+  });
+
+  it('supports climbable blue stairs into Pasca Sarjana L2 classroom, enterable Hits Radio 103.9 FM studio, open Lorong Fotokopi/Kios Kopi, living NPCs/traffic, and expanded Dipati Ukur sidewalk', () => {
+    // 1. Climbable blue stairs -> L2 skybridge -> L2 Classroom / Sekretariat Legislatif UNIKOM
+    const stairMidZ = (COURTYARD_BLUE_STAIR_BOUNDS.minZ + COURTYARD_BLUE_STAIR_BOUNDS.maxZ) * 0.5;
+    const stairBottomY = getCourtyardGroundY(COURTYARD_BLUE_STAIR_BOUNDS.minX, stairMidZ, 1.34);
+    const stairMidY = getCourtyardGroundY(
+      (COURTYARD_BLUE_STAIR_BOUNDS.minX + COURTYARD_BLUE_STAIR_BOUNDS.maxX) * 0.5,
+      stairMidZ,
+      1.34
+    );
+    const stairTopY = getCourtyardGroundY(COURTYARD_BLUE_STAIR_BOUNDS.maxX, stairMidZ, 3.2);
+    expect(stairBottomY).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 2);
+    expect(stairMidY).toBeGreaterThan(2.5);
+    expect(stairTopY).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+
+    // Walking onto L2 skybridge & through South doorway (x=25.9, z=44.4) into L2 classroom
+    const skybridgeY = getCourtyardGroundY(26.0, 47.5, COURTYARD_L2_FLOOR_Y);
+    expect(skybridgeY).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+    const enterL2Room = resolvePlayerMovement(
+      25.9,
+      45.2,
+      25.9,
+      43.2,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(enterL2Room).toEqual({ x: 25.9, z: 43.2 });
+    expect(getCourtyardGroundY(25.9, 41.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+
+    // L2 skybridge East parapet prevents falling off the upper deck
+    const blockedL2Rail = resolvePlayerMovement(
+      28.8,
+      48.0,
+      29.9,
+      48.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(blockedL2Rail.x).toBe(28.8);
+
+    // 2. Enterable Gedung Hits Radio 103.9 FM Studio through East doorway (z = 18.2)
+    const enterRadioStudio = resolvePlayerMovement(-12.2, 18.2, -14.5, 18.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(enterRadioStudio).toEqual({ x: -14.5, z: 18.2 });
+    expect(computeHitsRadioProximity(-16.0, 18.2, true, false)).toBe(1.0);
+    expect(computeHitsRadioProximity(0, 0, true, true)).toBe(0);
+    expect(getHitsRadioStation(1).freqLabel).toContain('103.9 FM');
+
+    // 3. Open LORONG -> Fotokopi & Kios Kopi Kampus (z = 4.2 is now open; counter at z = -0.35 blocks)
+    const walkToKios = resolvePlayerMovement(-8.9, 6.0, -8.9, 2.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(walkToKios).toEqual({ x: -8.9, z: 2.0 });
+    const blockedKiosCounter = resolvePlayerMovement(-8.9, 1.2, -8.9, -0.4, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedKiosCounter.z).toBe(1.2);
+
+    // 4. Verify 3D scene nodes & interactables for living world + all 3 courtyard expansions
+    const scene = new THREE.Scene();
+    const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
+    expect(courtyard.group.getObjectByName('WestStreetAnimatedTraffic')).toBeDefined();
+    expect(courtyard.group.getObjectByName('NpcPakSatpam')).toBeDefined();
+    expect(courtyard.group.getObjectByName('NpcKucingKampusBench')).toBeDefined();
+    expect(courtyard.group.getObjectByName('NpcMahasiswa1')).toBeDefined();
+    expect(courtyard.group.getObjectByName('KelasL2SekretariatLegislatif')).toBeDefined();
+    expect(courtyard.group.getObjectByName('HitsRadioStudioInterior')).toBeDefined();
+    expect(courtyard.group.getObjectByName('LorongFotokopiKiosKopi')).toBeDefined();
+    expect(courtyard.interactables.some((o) => o.userData?.part === 'HITS_RADIO_CONSOLE')).toBe(true);
+    expect(courtyard.interactables.some((o) => o.userData?.part === 'COURTYARD_KELAS_SEAT')).toBe(true);
+    expect(courtyard.interactables.some((o) => o.userData?.part === 'COURTYARD_KIOS_PRINT')).toBe(true);
+    expect(courtyard.interactables.some((o) => o.userData?.part === 'COURTYARD_KIOS_COFFEE')).toBe(true);
+
+    // Advance animated traffic & NPCs smoothly without throwing
+    courtyard.update(0.05, 1000, 1, true, [false, false, false, false], 2);
+    courtyard.dispose();
+
+    // 5. Verify expanded Jl. Dipati Ukur sidewalk near Warmindo Betuah
+    const betuahParent = new THREE.Group();
+    const betuahInteractables: THREE.Object3D[] = [];
+    const street = buildBetuahDipatiUkurStreetscape(betuahParent, betuahInteractables, {
+      loadExternalModels: false,
+    });
+    expect(street.group.getObjectByName('BetuahDipatiUkurZebraCross')).toBeDefined();
+    expect(street.group.getObjectByName('BetuahMinimarketMini')).toBeDefined();
+    expect(street.group.getObjectByName('BetuahGerobakBatagor')).toBeDefined();
+    expect(street.group.getObjectByName('BetuahGerobakBubur')).toBeDefined();
+    expect(street.group.getObjectByName('BetuahAngkotNgetem')).toBeDefined();
+    expect(street.group.getObjectByName('NpcKucingBetuah')).toBeDefined();
+    street.update(2.5);
+    street.dispose();
+
+    // 6. Store Hits Radio cycling & loading progress state
+    useLabStore.getState().resetLabSession();
+    const nextStation = useLabStore.getState().cycleHitsRadioStation();
+    expect(nextStation).toBe(2);
+    useLabStore.getState().setSceneLoadProgress({
+      ready: false,
+      percent: 78,
+      stage: 'Pre-Compile Shader WebGL',
+      detail: 'Test',
+    });
+    expect(useLabStore.getState().sceneLoadProgress.ready).toBe(false);
+    useLabStore.getState().resetLabSession();
+    expect(useLabStore.getState().sceneLoadProgress.ready).toBe(true);
+  });
+
+  it('connects Kampus Dago UNIKOM through Jl. Ir. H. Juanda & Simpang Dago along Jl. Dipati Ukur all the way to Gedung Baru UNIKOM (Smart Building)', () => {
+    // 1. Walk straight out of Lapang Parkir through the open Kampus Dago UNIKOM Main Gate onto Jl. Ir. H. Juanda (Dago)
+    const exitKampusDagoGate = resolvePlayerMovement(-24.0, 45.6, -34.5, 45.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(exitKampusDagoGate).toEqual({ x: -34.5, z: 45.6 });
+    expect(getCourtyardGroundY(-38.5, 45.6)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(-31.6, 20.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+
+    // 2. Walk South along Jl. Ir. H. Juanda to Simpang Dago intersection
+    const toSimpangDago = resolvePlayerMovement(-38.5, 45.6, -38.5, 110.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(toSimpangDago).toEqual({ x: -38.5, z: 110.0 });
+
+    // 3. Turn East along Jl. Dipati Ukur all the way to Gedung Baru UNIKOM (Smart Building, No. 112-116)
+    const alongDipatiUkur = resolvePlayerMovement(-38.5, 110.0, 68.0, 110.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(alongDipatiUkur).toEqual({ x: 68.0, z: 110.0 });
+
+    // 4. Step onto Gedung Baru UNIKOM Granite Forecourt Plaza & stop cleanly at lobby wall
+    const ontoUnikomPlaza = resolvePlayerMovement(68.0, 110.0, 68.0, 98.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoUnikomPlaza).toEqual({ x: 68.0, z: 98.5 });
+    expect(getCourtyardGroundY(68.0, 98.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+
+    const blockedSmartLobby = resolvePlayerMovement(68.0, 96.2, 68.0, 94.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSmartLobby.z).toBe(96.2);
+
+    // 5. Verify all real-life Bandung street & Gedung Baru UNIKOM 3D landmarks exist in the scene
+    const scene = new THREE.Scene();
+    const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
+    expect(courtyard.group.getObjectByName('KampusDagoMainGate')).toBeDefined();
+    expect(courtyard.group.getObjectByName('SimpangDagoIntersection')).toBeDefined();
+    expect(courtyard.group.getObjectByName('McDonaldsSimpangDagoComplex')).toBeDefined();
+    expect(courtyard.group.getObjectByName('DagoButikApartmentTower')).toBeDefined();
+    expect(courtyard.group.getObjectByName('PasarSimpangDago')).toBeDefined();
+    expect(courtyard.group.getObjectByName('BankBriMandiriDipatiUkur')).toBeDefined();
+    expect(courtyard.group.getObjectByName('GedungBaruUnikomSmartBuilding')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikomSmartBuildingTowerCore')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikomMiracleWing')).toBeDefined();
+    expect(courtyard.group.getObjectByName('DipatiUkurAnimatedTraffic')).toBeDefined();
+
+    // Advance animated traffic lights & Dipati Ukur traffic smoothly
+    courtyard.update(0.05, 5000, 1, true);
     courtyard.dispose();
   });
 });

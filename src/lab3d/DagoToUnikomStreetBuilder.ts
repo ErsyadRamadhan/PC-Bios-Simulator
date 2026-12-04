@@ -843,7 +843,7 @@ export function buildDagoToUnikomStreetCorridor(
     '#0b4da2',
     '#ffffff',
     'UNIKOM — KAMPUS DAGO',
-    'JL. DIPATI UKUR • GEDUNG UNIKOM 70m →',
+    'JL. DIPATI UKUR • ← GEDUNG UNIKOM 70m',
     '#ffffff',
     '#fde047',
     768,
@@ -870,13 +870,18 @@ export function buildDagoToUnikomStreetCorridor(
     '#14532d',
     '#ffffff',
     'JL. DIPATI UKUR',
-    'GEDUNG UNIKOM 70m →',
+    '← GEDUNG UNIKOM 70m',
     '#ffffff',
     '#fde047',
     512,
     144
   );
-  addBox(gateGroup, 0.08, 0.78, 2.1, -30.5, SW_Y + 3.45, 51.3, duCornerSignMat);
+  const duCornerBoard = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.08, 0.78, 2.1)),
+    [duCornerSignMat, duCornerSignMat, darkSlateMat, darkSlateMat, darkSlateMat, darkSlateMat]
+  );
+  duCornerBoard.position.set(-30.5, SW_Y + 3.45, 51.3);
+  gateGroup.add(duCornerBoard);
   staticGroup.add(gateGroup);
 
   // =========================================================================
@@ -889,8 +894,9 @@ export function buildDagoToUnikomStreetCorridor(
   // Main straight Jl. Dipati Ukur asphalt (10.4m wide, 208m long)
   addBox(roadGroup, 10.4, 0.16, 208.0, -38.5, Y - 0.08, 108.0, asphaltMat);
 
-  // Continuous earth/urban ground skirt beneath sidewalks & buildings
-  addBox(roadGroup, 150.0, 0.14, 224.0, -42.0, Y - 0.16, 110.0, plainConcreteMat);
+  // Split earth/urban ground skirt strictly OUTSIDE Lab & Lower Courtyard (never overlaps x > -29.8, z < 62.5!)
+  addBox(roadGroup, 75.2, 0.14, 220.0, -67.4, Y - 0.16, 110.0, plainConcreteMat);
+  addBox(roadGroup, 47.8, 0.14, 157.5, -5.9, Y - 0.16, 141.25, plainConcreteMat);
 
   // West sidewalk (UNIKOM Gedung side: x = -47.2 .. -43.7)
   addBox(roadGroup, 3.5, 0.16, 204.0, -45.45, SW_Y - 0.08, 107.0, sidewalkMat);
@@ -984,7 +990,12 @@ export function buildDagoToUnikomStreetCorridor(
     const zp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.055, 3.1, 8)), silverPoleMat);
     zp.position.set(zx, SW_Y + 1.55, zz);
     roadGroup.add(zp);
-    addBox(roadGroup, 1.45, 0.48, 0.06, zx, SW_Y + 2.95, zz, zonaSignMat);
+    const zBoard = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(1.45, 0.48, 0.06)),
+      [darkSlateMat, darkSlateMat, darkSlateMat, darkSlateMat, zonaSignMat, zonaSignMat]
+    );
+    zBoard.position.set(zx, SW_Y + 2.95, zz);
+    roadGroup.add(zBoard);
   }
 
   staticGroup.add(roadGroup);
@@ -1763,8 +1774,8 @@ export function buildDagoToUnikomStreetCorridor(
   const addRealisticBandungTree = (tx: number, tz: number, idx: number, large = false) => {
     const t = new THREE.Group();
     t.position.set(tx, SW_Y, tz);
-    addBox(t, 1.52, 0.22, 1.52, 0, 0.11, 0, curbMat);
-    addBox(t, 1.28, 0.2, 1.28, 0, 0.13, 0, soilMat);
+    addBox(t, 1.04, 0.2, 1.04, 0, 0.1, 0, curbMat);
+    addBox(t, 0.84, 0.18, 0.84, 0, 0.12, 0, soilMat);
     const th = (large ? 4.4 : 3.7) + (idx % 3) * 0.45;
     const trunk = new THREE.Mesh(trunkGeo, trunkMat);
     trunk.scale.set(large ? 1.15 : 0.95, th, large ? 1.15 : 0.95);
@@ -1820,15 +1831,15 @@ export function buildDagoToUnikomStreetCorridor(
     }
   };
 
-  // Continuous lush green Angsana tree corridor along East (Kampus Dago) side — matches satellite dark-green ribbon!
+  // Continuous lush green Angsana tree corridor tucked cleanly at East sidewalk edge (leaves wide walking lane & clear Kampus Dago gate!)
   const eastCorridorTrees: number[] = [
-    18, 30, 56, 66, 76, 86, 96, 106, 116, 128, 138, 148, 160, 170, 180, 190, 200,
+    18, 30, 61, 71, 81, 91, 101, 111, 120, 130, 149, 160, 170, 180, 190, 200,
   ];
-  eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-31.2, tz, i, true));
+  eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
-  // Lighter shade trees along West (UNIKOM) side (spaced outside UNIKOM drop-off sightlines)
-  const westSideTrees: number[] = [22, 42, 64, 84, 104, 122, 194];
-  westSideTrees.forEach((tz, i) => addRealisticBandungTree(-45.7, tz, 40 + i, false));
+  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves pedestrian walkway & UNIKOM facade clear!)
+  const westSideTrees: number[] = [22, 42, 64, 84, 104, 196];
+  westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
   canopyInst.name = 'BandungStreetBotanicalCanopies';
@@ -1904,15 +1915,22 @@ export function buildDagoToUnikomStreetCorridor(
     [-46.4, 202],
   ]);
 
-  // Indonesian Red-Circle No-Parking signs along Jl. Dipati Ukur
+  // Indonesian Red-Circle No-Parking signs along Jl. Dipati Ukur (upright readable faces!)
   const noParkMat = makeSignMat('#ffffff', '#dc2626', 'P', 'DILARANG PARKIR', '#dc2626', '#1e293b', 256, 256);
+  const noParkDiscGeo = trackGeo(new THREE.CircleGeometry(0.28, 20));
+  const noParkRimGeo = trackGeo(new THREE.CylinderGeometry(0.285, 0.285, 0.036, 20));
   const addNoParkSign = (sx: number, sz: number) => {
     const p = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.038, 2.35, 8)), silverPoleMat);
     p.position.set(sx, SW_Y + 1.18, sz);
-    const disc = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16)), noParkMat);
-    disc.rotation.x = Math.PI / 2;
-    disc.position.set(sx, SW_Y + 2.38, sz);
-    streetFurnGroup.add(p, disc);
+    const rim = new THREE.Mesh(noParkRimGeo, darkSlateMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(sx, SW_Y + 2.38, sz);
+    const faceFront = new THREE.Mesh(noParkDiscGeo, noParkMat);
+    faceFront.position.set(sx, SW_Y + 2.38, sz + 0.02);
+    const faceBack = new THREE.Mesh(noParkDiscGeo, noParkMat);
+    faceBack.rotation.y = Math.PI;
+    faceBack.position.set(sx, SW_Y + 2.38, sz - 0.02);
+    streetFurnGroup.add(p, rim, faceFront, faceBack);
   };
   addNoParkSign(-33.0, 72.0);
   addNoParkSign(-44.0, 134.0);
@@ -1934,12 +1952,14 @@ export function buildDagoToUnikomStreetCorridor(
     bodyHex: number;
     targetLength: number;
   }> = [
-    { x: -42.2, z: 30.0, rotY: Math.PI, variant: 'MPV', bodyHex: 0x475569, targetLength: 4.3 },
-    { x: -42.2, z: 62.0, rotY: Math.PI, variant: 'SUV', bodyHex: 0xd1d5db, targetLength: 4.4 },
-    { x: -51.5, z: 103.0, rotY: Math.PI / 2 + 0.1, variant: 'HATCHBACK', bodyHex: 0xeab308, targetLength: 3.8 },
-    { x: -51.5, z: 107.8, rotY: Math.PI / 2 - 0.05, variant: 'SEDAN', bodyHex: 0x1e293b, targetLength: 4.35 },
-    { x: -42.2, z: 122.0, rotY: Math.PI, variant: 'HATCHBACK', bodyHex: 0x0f766e, targetLength: 3.9 },
-    { x: -34.8, z: 136.0, rotY: 0, variant: 'SUV', bodyHex: 0x1e293b, targetLength: 4.4 },
+    // Parked cleanly inside the real-life UNIKOM North open lot (z = 99..112, x = -51..-58) — zero active lane obstruction!
+    { x: -51.4, z: 100.8, rotY: Math.PI / 2 + 0.06, variant: 'MPV', bodyHex: 0x475569, targetLength: 4.3 },
+    { x: -51.4, z: 104.5, rotY: Math.PI / 2 - 0.04, variant: 'HATCHBACK', bodyHex: 0xeab308, targetLength: 3.8 },
+    { x: -51.4, z: 108.4, rotY: Math.PI / 2 + 0.03, variant: 'SEDAN', bodyHex: 0x1e293b, targetLength: 4.35 },
+    { x: -57.2, z: 103.5, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0xd1d5db, targetLength: 4.4 },
+    // Parked neatly in UNIKOM front plaza drop-off bays (off-street, matched with player AABB colliders!)
+    { x: -51.4, z: 123.5, rotY: Math.PI, variant: 'HATCHBACK', bodyHex: 0x0f766e, targetLength: 3.9 },
+    { x: -51.4, z: 191.5, rotY: 0, variant: 'SUV', bodyHex: 0x1e293b, targetLength: 4.4 },
   ];
   for (const ps of parkedSpecs) {
     const carRoot = new THREE.Group();
@@ -2058,11 +2078,12 @@ export function buildDagoToUnikomStreetCorridor(
     dipatiVehicles.push({ root: v, wheels, dirZ, speed, minZ: 6, maxZ: 204 });
   };
 
-  // Southbound lane (x = -36.2, going +Z toward UNIKOM) & Northbound lane (x = -40.8, going -Z toward Dago)
-  addDipatiVehicle(-36.2, 118, 1, 6.2, true, 0x0d8a55);
-  addDipatiVehicle(-36.2, 174, 1, 7.6, false, 0xe2e8f0);
-  addDipatiVehicle(-40.8, 152, -1, 6.5, true, 0x0d8a55);
-  addDipatiVehicle(-40.8, 92, -1, 8.0, false, 0x1e293b);
+  // Unified convoy speeds matched with CourtyardLivingWorld so same-lane vehicles NEVER ghost through each other!
+  // Southbound lane (x = -36.5, speed 5.6 m/s) & Northbound lane (x = -40.5, speed 5.4 m/s)
+  addDipatiVehicle(-36.5, 118, 1, 5.6, true, 0x0d8a55);
+  addDipatiVehicle(-36.5, 168, 1, 5.6, false, 0xe2e8f0);
+  addDipatiVehicle(-40.5, 184, -1, 5.4, true, 0x0d8a55);
+  addDipatiVehicle(-40.5, 112, -1, 5.4, false, 0x1e293b);
   dynamicGroup.add(duTrafficGroup);
 
   // =========================================================================

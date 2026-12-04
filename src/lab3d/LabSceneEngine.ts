@@ -4237,17 +4237,23 @@ export class LabSceneEngine {
         labActions.setBetuahInClub(Boolean(resolved.inClub));
       } else {
         const currentGroundY = Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT);
+        const prevX = this.playerPos.x;
+        const prevZ = this.playerPos.z;
         const resolved = resolvePlayerMovement(
-          this.playerPos.x,
-          this.playerPos.z,
-          this.playerPos.x + dx,
-          this.playerPos.z + dz,
+          prevX,
+          prevZ,
+          prevX + dx,
+          prevZ + dz,
           undefined,
           undefined,
           glassDoorOpen,
           courtyardWcDoorsOpen,
           currentGroundY
         );
+        if (this.isAirborne) {
+          if (Math.abs(dx) > 1e-4 && Math.abs(resolved.x - prevX) < 1e-4) this.airVelX = 0;
+          if (Math.abs(dz) > 1e-4 && Math.abs(resolved.z - prevZ) < 1e-4) this.airVelZ = 0;
+        }
         const targetEyeY =
           getCourtyardGroundY(resolved.x, resolved.z, currentGroundY) + PLAYER_EYE_HEIGHT;
         const smoothY = THREE.MathUtils.lerp(
@@ -4268,6 +4274,18 @@ export class LabSceneEngine {
           useLabStore.getState().teleportToLocation('BETUAH');
           return;
         }
+      }
+    } else if (activeLocation !== 'BETUAH') {
+      // Keep smoothly settling vertical ground height on ramps, stairs & curbs even after keys are released
+      const currentGroundY = Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT);
+      const targetEyeY =
+        getCourtyardGroundY(this.playerPos.x, this.playerPos.z, currentGroundY) + PLAYER_EYE_HEIGHT;
+      if (Math.abs(this.playerPos.y - targetEyeY) > 0.001) {
+        this.playerPos.y = THREE.MathUtils.lerp(
+          this.playerPos.y,
+          targetEyeY,
+          Math.min(1, dtSec * 18)
+        );
       }
     }
 

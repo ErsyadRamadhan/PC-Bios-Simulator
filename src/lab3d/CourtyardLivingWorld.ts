@@ -325,15 +325,16 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: 6, maxZ: 204 });
   };
 
-  // Southbound lane (x = -36.65, dirZ = +1) & Northbound lane (x = -40.35, dirZ = -1)
-  buildBandungAngkot(-36.65, 10.0, 1, 5.2);
-  buildTrafficCar('WestTrafficSedanWhite', -36.65, 38.0, 1, 5.8, carWhiteMat);
-  buildTrafficMotor('WestTrafficMotorEastLane', -35.85, 58.0, 1, 7.1, carBlueMat);
+  // Southbound lane (x = -36.5, unified convoy speed 5.6 m/s) & Northbound lane (x = -40.5, unified 5.4 m/s)
+  // Motorcycles travel cleanly along the unobstructed lane shoulders (x = -34.9 & -42.1)
+  buildBandungAngkot(-36.5, 16.0, 1, 5.6);
+  buildTrafficCar('WestTrafficSedanWhite', -36.5, 68.0, 1, 5.6, carWhiteMat);
+  buildTrafficMotor('WestTrafficMotorEastLane', -34.9, 58.0, 1, 6.9, carBlueMat);
 
-  buildBandungAngkot(-40.35, 62.0, -1, 4.9);
-  buildTrafficCar('WestTrafficHatchRed', -40.35, 30.0, -1, 6.2, carRedMat);
-  buildTrafficCar('WestTrafficSedanSilver', -40.35, 14.0, -1, 5.6, carSilverMat);
-  buildTrafficMotor('WestTrafficMotorWestLane', -41.15, 46.0, -1, 6.8, carRedMat);
+  buildBandungAngkot(-40.5, 72.0, -1, 5.4);
+  buildTrafficCar('WestTrafficHatchRed', -40.5, 34.0, -1, 5.4, carRedMat);
+  buildTrafficCar('WestTrafficSedanSilver', -40.5, 148.0, -1, 5.4, carSilverMat);
+  buildTrafficMotor('WestTrafficMotorWestLane', -42.1, 46.0, -1, 6.7, carRedMat);
 
   group.add(trafficGroup);
 
@@ -387,20 +388,20 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       trackGeo(new THREE.CylinderGeometry(0.115, 0.105, 0.075, 16)),
       satpamNavyMat
     );
-    crown.position.set(0, 0.14, 0.0);
+    crown.position.set(0, 0.214, 0.0);
     const band = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.108, 0.108, 0.024, 16)),
       shoeMat
     );
-    band.position.set(0, 0.106, 0.0);
+    band.position.set(0, 0.18, 0.0);
     const visor = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.112, 0.112, 0.014, 16, 1, false, -Math.PI * 0.42, Math.PI * 0.84)),
       shoeMat
     );
-    visor.position.set(0, 0.102, 0.055);
+    visor.position.set(0, 0.174, 0.055);
     visor.rotation.x = 0.14;
     const emblem = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.018, 8, 8)), satpamGoldMat);
-    emblem.position.set(0, 0.145, 0.108);
+    emblem.position.set(0, 0.218, 0.108);
     cap.add(crown, band, visor, emblem);
     return cap;
   };
@@ -501,10 +502,10 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.45,
   });
 
-  // 2C. 2 Realistic Walking Bandung Pedestrians along straight Jl. Dipati Ukur sidewalks (Kampus Dago & UNIKOM Gedung)!
+  // 2C. 2 Realistic Walking Bandung Pedestrians along clear unobstructed Jl. Dipati Ukur sidewalk lanes!
   registerNpc({
     name: 'NpcPedestrianDago',
-    x: -31.5,
+    x: -32.15,
     y: COURTYARD_UPPER_Y + 0.08,
     z: 62.0,
     rotY: 0,
@@ -517,7 +518,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcPedestrianDipatiUkur',
-    x: -45.4,
+    x: -45.0,
     y: COURTYARD_UPPER_Y + 0.08,
     z: 132.0,
     rotY: 0,

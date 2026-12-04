@@ -660,7 +660,11 @@ export function LabHud({
                   <button
                     type="button"
                     data-testid="online-players-badge"
-                    onClick={() => setOnlineListOpen((v) => !v)}
+                    onClick={() => {
+                      const nextOpen = !onlineListOpen;
+                      if (nextOpen) setEmoteMenuOpen(false);
+                      setOnlineListOpen(nextOpen);
+                    }}
                     className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold text-[#0046A8] hover:text-[#0B66E4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] rounded-[2px] px-1 py-0.5 min-h-[28px]"
                   >
                     <span className={`size-2 rounded-full ${connLedClass}`} aria-hidden="true" />
@@ -856,7 +860,9 @@ export function LabHud({
                   size="sm"
                   onClick={() => {
                     soundEngine.playKeyPress();
-                    setEmoteMenuOpen((v) => !v);
+                    const nextOpen = !emoteMenuOpen;
+                    if (nextOpen) setOnlineListOpen(false);
+                    setEmoteMenuOpen(nextOpen);
                   }}
                   data-testid="toggle-emote-btn"
                   aria-expanded={emoteMenuOpen}
@@ -942,7 +948,12 @@ export function LabHud({
                   </div>
                 )}
               </div>
-              <VoiceControlWidget />
+              <VoiceControlWidget
+                onBeforeOpen={() => {
+                  setEmoteMenuOpen(false);
+                  setOnlineListOpen(false);
+                }}
+              />
               <Button
                 variant={chatOpen ? 'primary' : 'secondary'}
                 size="sm"

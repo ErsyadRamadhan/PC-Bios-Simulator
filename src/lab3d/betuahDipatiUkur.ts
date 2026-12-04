@@ -792,13 +792,18 @@ export function buildBetuahDipatiUkurStreetscape(
   logoDiscGroup.add(lampLens);
   facadeGroup.add(logoDiscGroup);
 
-  // Tall Vertical Yellow Indomie Menu Banner hanging on West front edge (Photo 1 left)
+  // Tall Vertical Yellow Indomie Menu Banner hanging on West front edge (Photo 1 left — two-sided non-mirrored!)
   const yellowBannerMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: frontYellowBannerTex ?? undefined,
       roughness: 0.65,
-      side: THREE.DoubleSide,
+    })
+  );
+  const yellowBannerBackMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      roughness: 0.72,
     })
   );
   const yellowBanner = new THREE.Mesh(
@@ -808,6 +813,13 @@ export function buildBetuahDipatiUkurStreetscape(
   yellowBanner.name = 'BetuahFrontYellowBanner';
   yellowBanner.position.set(BETUAH_BOUNDS.minX - 0.16, 2.32, BETUAH_BOUNDS.maxZ + 0.22);
   yellowBanner.rotation.y = 0.24;
+  const yellowBannerBack = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(1.18, 3.25)),
+    yellowBannerBackMat
+  );
+  yellowBannerBack.rotation.y = Math.PI;
+  yellowBannerBack.position.z = -0.008;
+  yellowBanner.add(yellowBannerBack);
   facadeGroup.add(yellowBanner);
 
   // White Metal Wastafel (Hand-Washing Sink) on front-left paving (Photo 1 bottom-left)

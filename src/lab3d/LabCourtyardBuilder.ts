@@ -2613,24 +2613,24 @@ export function buildLabCourtyard(
   heroTrunk.castShadow = true;
   heroTrunk.receiveShadow = true;
   mossyHeroTree.add(heroTrunk);
-  // Both primary limbs anchored directly inside the upper trunk crotch
+  // Both primary limbs anchored directly inside the upper trunk crotch (tapered organically to avoid blunt tips)
   const heroLimb1 = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.18, 0.32, 3.8, 8)),
+    trackGeo(new THREE.CylinderGeometry(0.06, 0.3, 3.6, 8)),
     banyanBarkMat
   );
-  heroLimb1.position.set(-0.65, 5.35, -0.5);
-  heroLimb1.rotation.z = 0.72;
+  heroLimb1.position.set(-0.45, 5.25, 0.1);
+  heroLimb1.rotation.z = 0.68;
   heroLimb1.rotation.y = 0.18;
   heroLimb1.castShadow = true;
   const heroLimb2 = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.16, 0.3, 3.8, 8)),
+    trackGeo(new THREE.CylinderGeometry(0.06, 0.28, 3.6, 8)),
     banyanBarkMat
   );
-  heroLimb2.position.set(1.65, 5.35, 0.05);
-  heroLimb2.rotation.z = -0.68;
+  heroLimb2.position.set(1.55, 5.25, 0.25);
+  heroLimb2.rotation.z = -0.65;
   heroLimb2.castShadow = true;
   mossyHeroTree.add(heroLimb1, heroLimb2);
-  addFoliageCloud(mossyHeroTree, 0.3, 6.7, -0.2, 6.4, 2.6, 6.0, 3201, 38);
+  addFoliageCloud(mossyHeroTree, 0.9, 6.85, 0.7, 5.6, 2.5, 5.4, 3201, 38);
   flushFoliageBucket(mossyHeroTree, 'CourtyardMossyHeroCanopyInstanced', true);
   shadeTreeGroup.add(mossyHeroTree);
   southZoneGroup.add(shadeTreeGroup);

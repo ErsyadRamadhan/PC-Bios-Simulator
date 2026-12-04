@@ -27,7 +27,11 @@ export const VOICE_SPATIAL_MODE_OPTIONS: readonly { value: VoiceSpatialMode; lab
   { value: 'GLOBAL', label: 'Global' },
 ];
 
-export function VoiceControlWidget() {
+export interface VoiceControlWidgetProps {
+  onBeforeOpen?: () => void;
+}
+
+export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {}) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pttHintVisible, setPttHintVisible] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -236,7 +240,9 @@ export function VoiceControlWidget() {
         onClick={() => {
           soundEngine.playKeyPress();
           voiceChatService.unlockAudioContext();
-          setSettingsOpen((prev) => !prev);
+          const nextOpen = !settingsOpen;
+          if (nextOpen) onBeforeOpen?.();
+          setSettingsOpen(nextOpen);
         }}
         data-testid="voice-settings-toggle-btn"
         aria-expanded={settingsOpen}

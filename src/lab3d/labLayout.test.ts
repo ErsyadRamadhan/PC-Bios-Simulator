@@ -943,6 +943,12 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedSmartLobby = resolvePlayerMovement(-53.2, 175.0, -55.0, 175.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedSmartLobby.x).toBe(-53.2);
 
+    // 3B. Verify roadside gerobak & UNIKOM plaza planter colliders block walking through props
+    const blockedGerobak = resolvePlayerMovement(-31.6, 124.0, -30.5, 124.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedGerobak.x).toBe(-31.6);
+    const blockedPlanter = resolvePlayerMovement(-46.8, 125.0, -48.2, 125.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedPlanter.x).toBe(-46.8);
+
     // 4. Verify all real-life satellite-matched Bandung street & UNIKOM Gedung 3D landmarks exist in the scene
     const scene = new THREE.Scene();
     const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
@@ -957,6 +963,22 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('UnikomMiracleWing')).toBeDefined();
     expect(courtyard.group.getObjectByName('BandungStreetBotanicalCanopies')).toBeDefined();
     expect(courtyard.group.getObjectByName('DipatiUkurAnimatedTraffic')).toBeDefined();
+
+    // 5. Regression guard: NO mesh in DagoToUnikomStreetCorridor may intrude into Lab Room or Lower Courtyard (x > -25, z < 40)!
+    courtyard.group.updateMatrixWorld(true);
+    const streetCorridor = courtyard.group.getObjectByName('DagoToUnikomStreetCorridor');
+    expect(streetCorridor).toBeDefined();
+    const intrudingMeshes: string[] = [];
+    const box = new THREE.Box3();
+    streetCorridor?.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      box.setFromObject(mesh);
+      if (box.max.x > -24.5 && box.min.z < 40.0) {
+        intrudingMeshes.push(mesh.name || 'unnamed');
+      }
+    });
+    expect(intrudingMeshes).toEqual([]);
 
     // Advance animated Dipati Ukur traffic smoothly
     courtyard.update(0.05, 5000, 1, true);

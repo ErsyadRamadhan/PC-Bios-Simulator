@@ -14,7 +14,7 @@ const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
     image: '/images/loading/gta-unikom-dipatiukur.jpg',
     locationTag: 'JL. DIPATI UKUR · KAMPUS UNIKOM BANDUNG',
     headline: 'KAMPUS DAGO KE GEDUNG BARU UNIKOM',
-    tip: 'Keluar lewat Gerbang Utama Barat di Lapang Parkir untuk menyusuri Jl. Ir. H. Juanda, Simpang Dago, hingga Gedung Baru UNIKOM Smart Building.',
+    tip: 'Keluar lewat Gerbang Utama Barat di Lapang Parkir menuju Jl. Dipati Ukur lurus 70m ke Gedung UNIKOM (Miracle & Smart Building 16 Lantai).',
     motionClass: 'gta-slide-ken-burns-a',
   },
   {

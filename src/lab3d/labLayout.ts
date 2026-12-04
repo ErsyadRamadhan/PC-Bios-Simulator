@@ -7,16 +7,18 @@ export const ROOM_HEIGHT = 3.2;
 export const PLAYER_EYE_HEIGHT = 1.66;
 export const PLAYER_RADIUS = 0.3;
 
-// Two-level UNIKOM campus outdoor elevation:
-// Lower courtyard (Lab, Pos Satpam, tree-ring benches, mossy pad) at y = 0,
-// connected by a sloped Tanjakan ramp up to the Upper Hex Plaza + UNIKOM 2-story blue buildings at y = 1.18m.
-// COURTYARD_SOUTH_OFFSET sets the spacious flat lower courtyard setback separating the Lab building from the Tanjakan.
+// Two-level UNIKOM campus outdoor elevation matching the top-down courtyard floor plan:
+// Lower LUAR LAB (Lab, Lorong, Old Kelas, Gedung Hits Radio, Pos Satpam, 3 triangle trees, Tembok East bike row, lower bike strip) at y = 0,
+// connected by the East Tanjakan ramp climbing South (+Z) along Tembok up to the Upper Lapang Parkir + Kelas + WC at y = 1.18m.
 export const COURTYARD_SOUTH_OFFSET = 7.0;
+export const COURTYARD_PARKING_EXTRA_DEPTH = 17.0;
+export const COURTYARD_EAST_BUILDING_OFFSET = 2.6;
+export const COURTYARD_EAST_WING_Z_OFFSET = 15.0;
 export const COURTYARD_UPPER_Y = 1.18;
 export const COURTYARD_RESTROOM_TERRACE_Y = COURTYARD_UPPER_Y + 0.16;
-export const COURTYARD_EAST_RAMP_MIN_X = 8.8;
-export const COURTYARD_EAST_RAMP_MAX_X = 13.2;
-export const COURTYARD_EAST_RAMP_MIN_Z = 18.4 + COURTYARD_SOUTH_OFFSET;
+export const COURTYARD_EAST_RAMP_MIN_X = 15.8;
+export const COURTYARD_EAST_RAMP_MAX_X = 20.4;
+export const COURTYARD_EAST_RAMP_MIN_Z = 20.6 + COURTYARD_SOUTH_OFFSET;
 export const COURTYARD_SOUTH_RAMP_MIN_Z = 23.4 + COURTYARD_SOUTH_OFFSET;
 export const COURTYARD_SOUTH_RAMP_MAX_Z = 26.6 + COURTYARD_SOUTH_OFFSET;
 export const COURTYARD_SATPAM_LANE_MAX_X = -9.6;
@@ -41,52 +43,52 @@ export const COURTYARD_WC_STALLS: readonly CourtyardWcStallSpec[] = [
     label: 'WC Pria 1',
     gender: 'MALE',
     toiletStyle: 'SIT',
-    doorX: 20.18,
-    doorZ: 30.85 + COURTYARD_SOUTH_OFFSET,
+    doorX: 20.18 + COURTYARD_EAST_BUILDING_OFFSET,
+    doorZ: 30.85 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
     doorHalfWidth: 0.45,
-    minZ: 30.22 + COURTYARD_SOUTH_OFFSET,
-    maxZ: 31.46 + COURTYARD_SOUTH_OFFSET,
-    interiorMinX: 20.22,
-    interiorMaxX: 22.85,
+    minZ: 30.22 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
+    maxZ: 31.46 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
+    interiorMinX: 20.22 + COURTYARD_EAST_BUILDING_OFFSET,
+    interiorMaxX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET,
   },
   {
     index: 1,
     label: 'WC Pria 2',
     gender: 'MALE',
     toiletStyle: 'SQUAT',
-    doorX: 20.18,
-    doorZ: 32.15 + COURTYARD_SOUTH_OFFSET,
+    doorX: 20.18 + COURTYARD_EAST_BUILDING_OFFSET,
+    doorZ: 32.15 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
     doorHalfWidth: 0.45,
-    minZ: 31.54 + COURTYARD_SOUTH_OFFSET,
-    maxZ: 33.16 + COURTYARD_SOUTH_OFFSET,
-    interiorMinX: 20.22,
-    interiorMaxX: 22.85,
+    minZ: 31.54 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
+    maxZ: 33.16 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
+    interiorMinX: 20.22 + COURTYARD_EAST_BUILDING_OFFSET,
+    interiorMaxX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET,
   },
   {
     index: 2,
     label: 'WC Wanita 1',
     gender: 'FEMALE',
     toiletStyle: 'SIT',
-    doorX: 20.18,
-    doorZ: 34.25 + COURTYARD_SOUTH_OFFSET,
+    doorX: 20.18 + COURTYARD_EAST_BUILDING_OFFSET,
+    doorZ: 34.25 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
     doorHalfWidth: 0.45,
-    minZ: 33.24 + COURTYARD_SOUTH_OFFSET,
-    maxZ: 34.86 + COURTYARD_SOUTH_OFFSET,
-    interiorMinX: 20.22,
-    interiorMaxX: 22.85,
+    minZ: 33.24 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
+    maxZ: 34.86 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
+    interiorMinX: 20.22 + COURTYARD_EAST_BUILDING_OFFSET,
+    interiorMaxX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET,
   },
   {
     index: 3,
     label: 'WC Wanita 2',
     gender: 'FEMALE',
     toiletStyle: 'SQUAT',
-    doorX: 20.18,
-    doorZ: 35.55 + COURTYARD_SOUTH_OFFSET,
+    doorX: 20.18 + COURTYARD_EAST_BUILDING_OFFSET,
+    doorZ: 35.55 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
     doorHalfWidth: 0.45,
-    minZ: 34.94 + COURTYARD_SOUTH_OFFSET,
-    maxZ: 36.18 + COURTYARD_SOUTH_OFFSET,
-    interiorMinX: 20.22,
-    interiorMaxX: 22.85,
+    minZ: 34.94 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
+    maxZ: 36.18 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET,
+    interiorMinX: 20.22 + COURTYARD_EAST_BUILDING_OFFSET,
+    interiorMaxX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET,
   },
 ];
 
@@ -106,33 +108,34 @@ export function isInsideLabRoom(x: number, z: number): boolean {
  */
 export function getCourtyardGroundY(x: number, z: number): number {
   if (z <= ROOM_DEPTH / 2 + 0.2) return 0;
-  // Upper South & South-West Hexagonal Plaza starts sharply behind the vertical 1.18m South retaining wall
-  if (z >= COURTYARD_SOUTH_RAMP_MAX_Z) {
-    if (x >= 17.2 && z >= 26.0 + COURTYARD_SOUTH_OFFSET) {
-      return COURTYARD_RESTROOM_TERRACE_Y;
-    }
-    return COURTYARD_UPPER_Y;
-  }
-  // North-East retaining ledge beside Banyan tree & UNIKOM North Wing
-  if (z < COURTYARD_EAST_RAMP_MIN_Z) {
-    return x >= COURTYARD_EAST_RAMP_MAX_X && z >= 13.4 + COURTYARD_SOUTH_OFFSET
-      ? COURTYARD_UPPER_Y
-      : 0;
-  }
-  // East Tanjakan sloped ramp (X: 8.8..13.2 climbs smoothly from y=0 up to Upper Plaza y=1.18m)
-  const tx = Math.max(
-    0,
-    Math.min(
-      1,
-      (x - COURTYARD_EAST_RAMP_MIN_X) /
-        (COURTYARD_EAST_RAMP_MAX_X - COURTYARD_EAST_RAMP_MIN_X)
-    )
-  );
-  // Concrete raised terrace in front of & inside the UNIKOM Restroom Wing (+0.16m step)
-  if (x >= 17.2 && z >= 26.0 + COURTYARD_SOUTH_OFFSET) {
+  // Raised concrete terrace along Kelas, central motorcycle aisle (starting after tanjakan top landing), breezeway & WC (+0.16m step)
+  if (
+    (x >= 20.4 && z >= COURTYARD_SOUTH_RAMP_MAX_Z - 0.1) ||
+    (x >= 17.2 && z >= COURTYARD_SOUTH_RAMP_MAX_Z + 3.2)
+  ) {
     return COURTYARD_RESTROOM_TERRACE_Y;
   }
-  return COURTYARD_UPPER_Y * tx;
+  // Upper Lapang Parkir + flat tanjakan top landing + East scooter strip + South Parkir Motor / Space Motor + West Car Lot
+  if (z >= COURTYARD_SOUTH_RAMP_MAX_Z) {
+    return COURTYARD_UPPER_Y;
+  }
+  // East Tanjakan sloped ramp along Tembok (X: 15.8..20.4 climbs smoothly South +Z from y=0 up to Upper Plaza y=1.18m)
+  if (
+    x >= COURTYARD_EAST_RAMP_MIN_X &&
+    x <= COURTYARD_EAST_RAMP_MAX_X + 0.15 &&
+    z >= COURTYARD_EAST_RAMP_MIN_Z
+  ) {
+    const tz = Math.max(
+      0,
+      Math.min(
+        1,
+        (z - COURTYARD_EAST_RAMP_MIN_Z) /
+          (COURTYARD_SOUTH_RAMP_MAX_Z - COURTYARD_EAST_RAMP_MIN_Z)
+      )
+    );
+    return COURTYARD_UPPER_Y * tz;
+  }
+  return 0;
 }
 
 export const SPAWN_POSE = {
@@ -187,7 +190,7 @@ export const LAB_COURTYARD_BOUNDS = {
   minX: -24.5,
   maxX: 15.2,
   minZ: ROOM_DEPTH / 2,
-  maxZ: 38.8 + COURTYARD_SOUTH_OFFSET,
+  maxZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH,
 } as const;
 
 export const POS_SATPAM_PORTAL_POSE = {
@@ -263,9 +266,12 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Veranda edge parked scooters (Photo 1 right of Lab door)
   { id: 'veranda-bikes-1', minX: 0.1, maxX: 2.4, minZ: 9.5, maxZ: 10.75 },
   { id: 'veranda-bikes-2', minX: 4.1, maxX: 6.5, minZ: 9.5, maxZ: 10.75 },
-  // Old 1-story terracotta-roof campus building (Photo 1 back-left)
-  { id: 'old-terracotta-building', minX: -21.0, maxX: -7.6, minZ: 4.0, maxZ: 11.8 },
-  { id: 'old-building-bike', minX: -8.9, maxX: -7.3, minZ: 12.0, maxZ: 13.3 },
+  // Old 1-story terracotta-roof campus building (shifted West to open 2.6m walkable LORONG beside LAB)
+  { id: 'old-terracotta-building', minX: -23.2, maxX: -10.2, minZ: 4.0, maxZ: 11.8 },
+  { id: 'lorong-back-wall', minX: -10.3, maxX: -7.5, minZ: 3.6, maxZ: 4.5 },
+  { id: 'old-building-bike', minX: -11.9, maxX: -10.2, minZ: 12.0, maxZ: 13.3 },
+  // Gedung Hits Radio along West edge of LUAR LAB (connecting Old Kelas cleanly to Pos Satpam)
+  { id: 'gedung-hits-radio', minX: -20.2, maxX: -13.0, minZ: 11.8, maxZ: 17.5 + COURTYARD_SOUTH_OFFSET },
   // Pos Satpam white guard house + terracotta annex west of it (Photos 1 & 8)
   { id: 'pos-satpam-building', minX: -20.0, maxX: -13.0, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-terracotta-annex', minX: -31.0, maxX: -20.0, minZ: 15.0 + COURTYARD_SOUTH_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET },
@@ -276,19 +282,20 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'satpam-portal-post-w', minX: -12.65, maxX: -12.22, minZ: 25.3 + COURTYARD_SOUTH_OFFSET, maxZ: 26.05 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-portal-post-e', minX: -10.58, maxX: -10.15, minZ: 25.3 + COURTYARD_SOUTH_OFFSET, maxZ: 26.05 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-portal-back', minX: -12.6, maxX: -10.2, minZ: 26.05 + COURTYARD_SOUTH_OFFSET, maxZ: 26.45 + COURTYARD_SOUTH_OFFSET },
-  // Tanjakan retaining walls separating Lower Courtyard (y=0) from Upper Hex Plaza / UNIKOM Terrace (y=1.18m)
-  { id: 'courtyard-retaining-ne', minX: 12.85, maxX: 13.55, minZ: 13.4 + COURTYARD_SOUTH_OFFSET, maxZ: 18.5 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-east-ramp-north-curb', minX: 8.8, maxX: 13.2, minZ: 18.1 + COURTYARD_SOUTH_OFFSET, maxZ: 18.55 + COURTYARD_SOUTH_OFFSET },
+  // Tanjakan West retaining curb & vertical 1.18m South retaining wall separating LUAR LAB from LAPANG PARKIR
+  { id: 'courtyard-tanjakan-west-curb', minX: 15.45, maxX: 15.82, minZ: COURTYARD_EAST_RAMP_MIN_Z, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z },
   { id: 'courtyard-retaining-satpam', minX: -25.5, maxX: -12.6, minZ: 25.6 + COURTYARD_SOUTH_OFFSET, maxZ: 26.75 + COURTYARD_SOUTH_OFFSET },
-  // Direct vertical 1.18m South retaining wall behind lower motorcycle row (connects Satpam portal to East Tanjakan)
-  { id: 'courtyard-retaining-south-drop', minX: -10.2, maxX: 8.85, minZ: COURTYARD_SOUTH_RAMP_MAX_Z - 0.35, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.15 },
-  // Back-east gray perimeter wall & 2-story annex behind trees (Photo 2 back-right, anchored near Lab)
-  { id: 'courtyard-back-east-wall', minX: 10.2, maxX: 20.4, minZ: 8.5, maxZ: 13.6 },
-  { id: 'photo2-back-bikes', minX: 8.1, maxX: 11.3, minZ: 13.8, maxZ: 15.1 },
-  // Central courtyard concrete tree-ring benches (Photo 1 & 2)
-  { id: 'tree-bench-west', minX: -10.85, maxX: -8.75, minZ: 13.95 + COURTYARD_SOUTH_OFFSET, maxZ: 16.05 + COURTYARD_SOUTH_OFFSET },
-  { id: 'tree-bench-center', minX: -5.25, maxX: -3.15, minZ: 14.55 + COURTYARD_SOUTH_OFFSET, maxZ: 16.65 + COURTYARD_SOUTH_OFFSET },
-  { id: 'tree-bench-east', minX: 1.1, maxX: 3.7, minZ: 15.25 + COURTYARD_SOUTH_OFFSET, maxZ: 17.55 + COURTYARD_SOUTH_OFFSET },
+  // Direct vertical 1.18m South retaining wall behind lower motorcycle row (extends across x = -10.2..15.82 right to Tanjakan West curb!)
+  { id: 'courtyard-retaining-south-drop', minX: -10.2, maxX: 15.82, minZ: COURTYARD_SOUTH_RAMP_MAX_Z - 0.35, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.15 },
+  // East TEMBOK perimeter wall running continuously from Lab East corner to top of Tanjakan (x = 20.6) + LUAR LAB East bike row
+  { id: 'courtyard-back-east-connector', minX: 10.2, maxX: 21.0, minZ: 7.2, maxZ: 8.1 },
+  { id: 'courtyard-tembok-east', minX: 20.45, maxX: 21.0, minZ: 7.4, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.25 },
+  { id: 'courtyard-kelas-north-wall', minX: 20.45, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: COURTYARD_SOUTH_RAMP_MAX_Z - 0.3, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.35 },
+  { id: 'luar-lab-east-bikes', minX: 18.2, maxX: 20.4, minZ: 10.8, maxZ: 19.8 },
+  // 3 LUAR LAB tree-ring concrete benches in the denah 2+1 triangle formation
+  { id: 'tree-bench-east', minX: 3.4, maxX: 5.8, minZ: 13.6, maxZ: 16.0 },
+  { id: 'tree-bench-center', minX: 3.4, maxX: 5.8, minZ: 22.0, maxZ: 24.4 },
+  { id: 'tree-bench-west', minX: -6.4, maxX: -4.0, minZ: 17.8, maxZ: 20.2 },
   // Weathered concrete bollard post (Photo 1 center-right)
   { id: 'courtyard-concrete-bollard', minX: -1.9, maxX: -1.3, minZ: 18.9 + COURTYARD_SOUTH_OFFSET, maxZ: 19.5 + COURTYARD_SOUTH_OFFSET },
   // Foreground mossy concrete slab motorcycle cluster parked cleanly in front of vertical South retaining wall
@@ -298,47 +305,47 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'courtyard-palm-2', minX: 8.45, maxX: 9.15, minZ: 22.85 + COURTYARD_SOUTH_OFFSET, maxZ: 23.55 + COURTYARD_SOUTH_OFFSET },
   // Photo 2 foreground scooters & classic naked/sport motorbike parked in front of vertical South retaining wall
   { id: 'photo2-foreground-bikes', minX: 4.0, maxX: 8.1, minZ: 23.8 + COURTYARD_SOUTH_OFFSET, maxZ: 25.9 + COURTYARD_SOUTH_OFFSET },
-  // Hero multi-trunk banyan/ficus tree planter curb (Photo 2 right / Photo 3 left)
-  { id: 'courtyard-banyan-planter', minX: 11.1, maxX: 14.2, minZ: 15.1 + COURTYARD_SOUTH_OFFSET, maxZ: 18.2 + COURTYARD_SOUTH_OFFSET },
-  // South-East concrete tree-ring bench #4 & hero leaning mossy shade tree + bench #5 (Photos 2, 3, 7, 10)
-  { id: 'tree-bench-se-1', minX: 11.15, maxX: 13.25, minZ: 27.35 + COURTYARD_SOUTH_OFFSET, maxZ: 29.45 + COURTYARD_SOUTH_OFFSET },
-  { id: 'hero-mossy-tree-and-bench', minX: 6.0, maxX: 11.1, minZ: 33.1 + COURTYARD_SOUTH_OFFSET, maxZ: 35.6 + COURTYARD_SOUTH_OFFSET },
+  // Hero multi-trunk banyan/ficus tree planter curb (outside shifted Tembok overhanging Tanjakan & Kelas)
+  { id: 'courtyard-banyan-planter', minX: 20.5, maxX: 23.5, minZ: 22.1 + COURTYARD_SOUTH_OFFSET, maxZ: 25.1 + COURTYARD_SOUTH_OFFSET },
+  // Single LAPANG PARKIR tree-ring bench directly below WC & yellow Pembatas Parkir + West-edge Hero Mossy Tree
+  { id: 'tree-bench-se-1', minX: 10.35, maxX: 12.45, minZ: 44.35 + COURTYARD_SOUTH_OFFSET, maxZ: 46.45 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hero-mossy-tree-and-bench', minX: -24.5, maxX: -20.8, minZ: 42.5 + COURTYARD_SOUTH_OFFSET, maxZ: 45.5 + COURTYARD_SOUTH_OFFSET },
   // South-West Car Parking Lot: North car row (Black Accord, Silver SUV, Black SUV)
   { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: 26.7 + COURTYARD_SOUTH_OFFSET, maxZ: 30.2 + COURTYARD_SOUTH_OFFSET },
   { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: 26.5 + COURTYARD_SOUTH_OFFSET, maxZ: 30.0 + COURTYARD_SOUTH_OFFSET },
   { id: 'car-black-suv', minX: -23.7, maxX: -21.4, minZ: 26.4 + COURTYARD_SOUTH_OFFSET, maxZ: 29.8 + COURTYARD_SOUTH_OFFSET },
   // South Car Row & Covered Shelter (Yellow Hatchback, Dark Gray MPV, Black SUV, Teal-Blue Atoz)
-  { id: 'car-yellow-hatchback', minX: -14.7, maxX: -12.5, minZ: 34.4 + COURTYARD_SOUTH_OFFSET, maxZ: 38.0 + COURTYARD_SOUTH_OFFSET },
-  { id: 'car-sw-shelter-row', minX: -25.0, maxX: -15.4, minZ: 34.6 + COURTYARD_SOUTH_OFFSET, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET },
-  { id: 'car-teal-atoz', minX: 2.55, maxX: 4.65, minZ: 34.7 + COURTYARD_SOUTH_OFFSET, maxZ: 38.2 + COURTYARD_SOUTH_OFFSET },
-  // South-wall scooter rows flanking the teal-blue city car
-  { id: 'south-scooters-west', minX: -4.8, maxX: 1.5, minZ: 37.0 + COURTYARD_SOUTH_OFFSET, maxZ: 39.2 + COURTYARD_SOUTH_OFFSET },
-  { id: 'south-scooters-east', minX: 6.2, maxX: 14.8, minZ: 37.0 + COURTYARD_SOUTH_OFFSET, maxZ: 39.2 + COURTYARD_SOUTH_OFFSET },
+  { id: 'car-yellow-hatchback', minX: -14.7, maxX: -12.5, minZ: 34.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 38.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  { id: 'car-sw-shelter-row', minX: -25.0, maxX: -15.4, minZ: 34.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  { id: 'car-teal-atoz', minX: -11.45, maxX: -9.35, minZ: 34.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 38.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // Continuous South yellow Pembatas Parkir + PARKIR MOTOR row (leaves open SPACE MOTOR bay behind it walkable!)
+  { id: 'south-parking-divider-and-bikes', minX: -8.6, maxX: 14.6, minZ: 32.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 35.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Outer expanded perimeter walls + walkable Restroom Wing front corridor & 4 WC stalls
-  { id: 'courtyard-bound-west-north', minX: -17.5, maxX: -16.5, minZ: 11.0, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-bound-west-carlot', minX: -25.5, maxX: -24.5, minZ: 23.5 + COURTYARD_SOUTH_OFFSET, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4, minZ: 38.8 + COURTYARD_SOUTH_OFFSET, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET },
-  // East side perimeter bridging back-east wall to shifted UNIKOM North Wing
-  { id: 'courtyard-bound-east-gap', minX: 15.2, maxX: 21.0, minZ: 13.4, maxZ: 13.8 + COURTYARD_SOUTH_OFFSET },
-  // North scooter row & rope divider (z: 13.6..26.0 + offset) — leaves breezeway open to walk to WC!
-  { id: 'courtyard-bound-east-parking', minX: 15.2, maxX: 21.0, minZ: 13.6 + COURTYARD_SOUTH_OFFSET, maxZ: 26.0 + COURTYARD_SOUTH_OFFSET },
-  // Breezeway east building stop & Restroom Wing north end wall
-  { id: 'courtyard-breezeway-east-stop', minX: 20.1, maxX: 27.4, minZ: 26.0 + COURTYARD_SOUTH_OFFSET, maxZ: 30.22 + COURTYARD_SOUTH_OFFSET },
-  // Restroom front parked scooter row — leaves 2.6m walkway x: 17.5..20.1 clear!
-  { id: 'courtyard-restroom-front-scooters', minX: 15.2, maxX: 17.45, minZ: 28.4 + COURTYARD_SOUTH_OFFSET, maxZ: 36.2 + COURTYARD_SOUTH_OFFSET },
-  // Restroom Wing back & south structural walls
-  { id: 'courtyard-wc-east-back', minX: 22.85, maxX: 27.4, minZ: 29.5 + COURTYARD_SOUTH_OFFSET, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-wc-south-end', minX: 20.1, maxX: 27.4, minZ: 36.18 + COURTYARD_SOUTH_OFFSET, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET },
-  // Front wall piers between the 4 WC doorways (x: 20.10..20.28)
-  { id: 'courtyard-wc-pier-0', minX: 20.1, maxX: 20.28, minZ: 30.2 + COURTYARD_SOUTH_OFFSET, maxZ: 30.4 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-wc-pier-1', minX: 20.1, maxX: 20.28, minZ: 31.3 + COURTYARD_SOUTH_OFFSET, maxZ: 31.7 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-wc-pier-2', minX: 20.1, maxX: 20.28, minZ: 32.6 + COURTYARD_SOUTH_OFFSET, maxZ: 33.8 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-wc-pier-3', minX: 20.1, maxX: 20.28, minZ: 34.7 + COURTYARD_SOUTH_OFFSET, maxZ: 35.1 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-wc-pier-4', minX: 20.1, maxX: 20.28, minZ: 36.0 + COURTYARD_SOUTH_OFFSET, maxZ: 36.25 + COURTYARD_SOUTH_OFFSET },
+  { id: 'courtyard-bound-west-carlot', minX: -25.5, maxX: -24.5, minZ: 23.5 + COURTYARD_SOUTH_OFFSET, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
+  { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // Shifted UNIKOM North Wing (KELAS) facade, blue stairs & rear terrace scooters
+  { id: 'courtyard-east-building-north', minX: 17.9 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 11.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 25.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // Rear terrace scooter parked beside breezeway stairs
+  { id: 'courtyard-east-breezeway-bike', minX: 17.9 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 19.8 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 25.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 26.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // Breezeway east building stop & Restroom Wing (WC) north end wall
+  { id: 'courtyard-breezeway-east-stop', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 26.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 30.22 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // Restroom front parked scooter row — leaves spacious walkway x: 17.45..22.7 clear & stops before SE L-corner!
+  { id: 'courtyard-restroom-front-scooters', minX: 15.2, maxX: 17.45, minZ: 28.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 34.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  // Restroom Wing back & south structural walls (extended cleanly to expanded South wall)
+  { id: 'courtyard-wc-east-back', minX: 22.85 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 29.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  { id: 'courtyard-wc-south-end', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 27.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 36.18 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // Front wall piers between the 4 WC doorways
+  { id: 'courtyard-wc-pier-0', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 30.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 30.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  { id: 'courtyard-wc-pier-1', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 31.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 31.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  { id: 'courtyard-wc-pier-2', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 32.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 33.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  { id: 'courtyard-wc-pier-3', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 34.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 35.1 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  { id: 'courtyard-wc-pier-4', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 20.28 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 36.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 36.25 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
   // Interior partition walls separating the 4 WC stalls
-  { id: 'courtyard-wc-div-01', minX: 20.1, maxX: 22.9, minZ: 31.46 + COURTYARD_SOUTH_OFFSET, maxZ: 31.54 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-wc-div-12', minX: 20.1, maxX: 22.9, minZ: 33.16 + COURTYARD_SOUTH_OFFSET, maxZ: 33.24 + COURTYARD_SOUTH_OFFSET },
-  { id: 'courtyard-wc-div-23', minX: 20.1, maxX: 22.9, minZ: 34.86 + COURTYARD_SOUTH_OFFSET, maxZ: 34.94 + COURTYARD_SOUTH_OFFSET },
+  { id: 'courtyard-wc-div-01', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 22.9 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 31.46 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 31.54 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  { id: 'courtyard-wc-div-12', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 22.9 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 33.16 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 33.24 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
+  { id: 'courtyard-wc-div-23', minX: 20.1 + COURTYARD_EAST_BUILDING_OFFSET, maxX: 22.9 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 34.86 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 34.94 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },
 ];
 
 export const COURTYARD_WC_DOOR_COLLIDERS: readonly AabbCollider2D[] = COURTYARD_WC_STALLS.map(

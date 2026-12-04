@@ -29,6 +29,7 @@ import {
 } from './labLayout';
 import {
   BETUAH_L2_FLOOR_Y,
+  BETUAH_L2_TV_Z,
   BETUAH_SPAWN_POSE,
   LAB_RETURN_POSE,
   type WorldLocation,
@@ -110,7 +111,7 @@ const BETUAH_TV_WORLD_WIDTH = 1.38;
 const BETUAH_TV_WORLD_HEIGHT = 0.78;
 const BETUAH_TV_POS_X = 45.082;
 const BETUAH_TV_POS_Y = BETUAH_L2_FLOOR_Y + 2.12;
-const BETUAH_TV_POS_Z = -15.35;
+const BETUAH_TV_POS_Z = BETUAH_L2_TV_Z;
 const ROAMING_FOV = 58;
 const OPERATOR_FOV = 48;
 const WHITEBOARD_FOV = 46;

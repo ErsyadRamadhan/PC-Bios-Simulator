@@ -27,6 +27,7 @@ export const BETUAH_SLAB_THICKNESS = 0.14;
 export const BETUAH_L2_FLOOR_Y = BETUAH_L1_HEIGHT + BETUAH_SLAB_THICKNESS; // 3.34
 export const BETUAH_L2_HEIGHT = 3.0;
 export const BETUAH_ROOF_Y = BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT; // 6.34
+export const BETUAH_L2_TV_Z = -14.93;
 
 // Lantai 1 footprint (front street-side dining room)
 export const BETUAH_BOUNDS = {

@@ -408,7 +408,7 @@ export function buildBetuahInteriorPhotoDetails(
       motif: 'COUPLE',
       x: 45.197,
       y: BETUAH_L2_FLOOR_Y + 2.02,
-      z: -14.08,
+      z: -13.7,
       rotY: -Math.PI / 2,
       wallAxis: 'X',
     },

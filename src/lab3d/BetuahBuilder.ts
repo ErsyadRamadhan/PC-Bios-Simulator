@@ -43,6 +43,7 @@ import {
   BETUAH_L2_CENTER_TABLES,
   BETUAH_L2_DISHWASH_BOUNDS,
   BETUAH_L2_DISHWASH_DIVIDER_BOUNDS,
+  BETUAH_L2_TV_Z,
   BETUAH_L2_FLOOR_Y,
   BETUAH_L2_HEIGHT,
   BETUAH_L2_LEFT_TABLES,
@@ -2699,15 +2700,15 @@ export function buildBetuahVenue(
   const wallTvGroup = new THREE.Group();
   wallTvGroup.name = 'BetuahL2WallTv';
   // Black steel VESA wall-mount plate bolted flush against East wall (x = 45.20) bridging cleanly to TV back (45.145)
-  addBox(wallTvGroup, 0.056, 0.36, 0.74, 45.172, BETUAH_L2_FLOOR_Y + 2.12, -15.35, darkMetalMat);
+  addBox(wallTvGroup, 0.056, 0.36, 0.74, 45.172, BETUAH_L2_FLOOR_Y + 2.12, BETUAH_L2_TV_Z, darkMetalMat);
   // Twin vertical black VESA steel mounting rails extending ~6cm above top edge of TV (exact Photo 6 detail!)
   for (const rz of [-0.32, 0.32]) {
-    addBox(wallTvGroup, 0.024, 0.96, 0.032, 45.154, BETUAH_L2_FLOOR_Y + 2.17, -15.35 + rz, darkCableMat);
+    addBox(wallTvGroup, 0.024, 0.96, 0.032, 45.154, BETUAH_L2_FLOOR_Y + 2.17, BETUAH_L2_TV_Z + rz, darkCableMat);
   }
   // Small white wall junction box above TV + vertical power conduit cable running up to ceiling
-  addBox(wallTvGroup, 0.024, 0.07, 0.07, 45.188, BETUAH_L2_FLOOR_Y + 2.76, -15.35, ceramicWhiteMat);
-  addBox(wallTvGroup, 0.012, 0.46, 0.012, 45.188, BETUAH_L2_FLOOR_Y + 2.77, -15.35, darkCableMat);
-  addBox(wallTvGroup, 0.06, 0.86, 1.48, 45.12, BETUAH_L2_FLOOR_Y + 2.12, -15.35, darkMetalMat);
+  addBox(wallTvGroup, 0.024, 0.07, 0.07, 45.188, BETUAH_L2_FLOOR_Y + 2.76, BETUAH_L2_TV_Z, ceramicWhiteMat);
+  addBox(wallTvGroup, 0.012, 0.46, 0.012, 45.188, BETUAH_L2_FLOOR_Y + 2.77, BETUAH_L2_TV_Z, darkCableMat);
+  addBox(wallTvGroup, 0.06, 0.86, 1.48, 45.12, BETUAH_L2_FLOOR_Y + 2.12, BETUAH_L2_TV_Z, darkMetalMat);
 
   const tvScreenMat = trackMat(
     new THREE.MeshBasicMaterial({
@@ -2716,7 +2717,7 @@ export function buildBetuahVenue(
   );
   const tvScreenMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.38, 0.78)), tvScreenMat);
   tvScreenMesh.name = 'BetuahL2WallTvScreen';
-  tvScreenMesh.position.set(45.084, BETUAH_L2_FLOOR_Y + 2.12, -15.35);
+  tvScreenMesh.position.set(45.084, BETUAH_L2_FLOOR_Y + 2.12, BETUAH_L2_TV_Z);
   tvScreenMesh.rotation.y = -Math.PI / 2;
   wallTvGroup.add(tvScreenMesh);
 
@@ -2732,14 +2733,14 @@ export function buildBetuahVenue(
     0.018,
     45.086,
     BETUAH_L2_FLOOR_Y + 1.71,
-    -14.66,
+    BETUAH_L2_TV_Z + 0.69,
     tvLedMat
   );
   tvLedMesh.name = 'BetuahL2WallTvLed';
 
   const tvHitbox = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.98, 1.6)), sharedHitboxMat);
   tvHitbox.name = 'BetuahL2WallTvHitbox';
-  tvHitbox.position.set(45.06, BETUAH_L2_FLOOR_Y + 2.12, -15.35);
+  tvHitbox.position.set(45.06, BETUAH_L2_FLOOR_Y + 2.12, BETUAH_L2_TV_Z);
   wallTvGroup.add(tvHitbox);
   registerInteractable(interactables, tvHitbox, 'BETUAH_TV');
   group.add(wallTvGroup);
@@ -4289,9 +4290,9 @@ export function buildBetuahVenue(
 
   // 6. TV hanging power cord down East wall
   addDroopingCable([
-    [45.1, BETUAH_L2_FLOOR_Y + 1.72, -15.35],
-    [45.06, BETUAH_L2_FLOOR_Y + 1.38, -15.28],
-    [45.1, BETUAH_L2_FLOOR_Y + 1.12, -15.18],
+    [45.1, BETUAH_L2_FLOOR_Y + 1.72, BETUAH_L2_TV_Z],
+    [45.06, BETUAH_L2_FLOOR_Y + 1.38, BETUAH_L2_TV_Z + 0.07],
+    [45.1, BETUAH_L2_FLOOR_Y + 1.12, BETUAH_L2_TV_Z + 0.17],
   ], 0.008);
   group.add(exposedWiringGroup);
 
@@ -4318,7 +4319,7 @@ export function buildBetuahVenue(
   // Clean wall outlet plates on East painted wall (South plate upgraded to interactive BetuahL2CeilingFanSwitch)
   for (const [sx, sy, sz, rotY] of [
     [45.11, BETUAH_L2_FLOOR_Y + 1.32, -12.02, -Math.PI / 2],
-    [45.11, BETUAH_L2_FLOOR_Y + 1.18, -15.16, -Math.PI / 2],
+    [45.11, BETUAH_L2_FLOOR_Y + 1.18, BETUAH_L2_TV_Z + 0.19, -Math.PI / 2],
   ]) {
     const plate = addBox(l2WeatheringGroup, 0.095, 0.095, 0.018, sx, sy, sz, ceramicWhiteMat);
     plate.rotation.y = rotY;

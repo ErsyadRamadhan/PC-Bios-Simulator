@@ -26,6 +26,11 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(handle.group.getObjectByName('UnikomSmartNorthTower')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartSouthCantileverSkybox')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartFrontGarden')).toBeDefined();
+    const lobbyDriveway = handle.group.getObjectByName('UnikomSmartLobbyDriveway');
+    expect(lobbyDriveway).toBeDefined();
+    expect(lobbyDriveway?.userData?.laneWidthMeters).toBeGreaterThanOrEqual(2.8);
+    expect(lobbyDriveway?.userData?.laneWidthMeters).toBeLessThanOrEqual(3.6);
+    expect(handle.group.getObjectByName('UnikomSmartLobbyDrivewaySurface')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartStoneLionStatue')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartEagleStatue')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartNorthBillboard')).toBeDefined();
@@ -65,14 +70,27 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(guardHeight).toBeGreaterThanOrEqual(1.7);
     expect(guardHeight).toBeLessThanOrEqual(1.85);
 
-    // Verify 1:1 scaled Gedung Miracle center tower (>= 26.5m), left UTV/BNI wing (>= 23.0m), 8 extra scooters, deep cobble plaza (>= 11m), and compact IN >>> totem (<= 2.45m)
+    // Verify 1:1 Photo 1-3 calibrated height ratio between Gedung Miracle (~22.4m crown / 19.6m wings / 16.9m far-right wing)
+    // and UNIKOM Smart Building (~37.8m canopy -> Miracle reaches ~59% of Smart Building height, never overly tall!)
     const centerTower = handle.group.getObjectByName('UnikomMiracleCenterTower')!;
     const towerBox = new THREE.Box3().setFromObject(centerTower);
-    expect(towerBox.max.y - (-0.14)).toBeGreaterThanOrEqual(26.5);
+    const miracleTowerHeight = towerBox.max.y - (-0.14);
+    expect(miracleTowerHeight).toBeGreaterThanOrEqual(21.5);
+    expect(miracleTowerHeight).toBeLessThanOrEqual(23.5);
+    expect(miracleTowerHeight / smartHeight).toBeGreaterThanOrEqual(0.54);
+    expect(miracleTowerHeight / smartHeight).toBeLessThanOrEqual(0.64);
 
     const leftWing = handle.group.getObjectByName('UnikomMiracleLeftWingBody')!;
     const leftWingBox = new THREE.Box3().setFromObject(leftWing);
-    expect(leftWingBox.max.y - (-0.14)).toBeGreaterThanOrEqual(23.0);
+    const miracleLeftWingHeight = leftWingBox.max.y - (-0.14);
+    expect(miracleLeftWingHeight).toBeGreaterThanOrEqual(18.8);
+    expect(miracleLeftWingHeight).toBeLessThanOrEqual(20.5);
+
+    const farRightWing = handle.group.getObjectByName('UnikomMiracleFarRightVerticalWing')!;
+    const farRightBox = new THREE.Box3().setFromObject(farRightWing);
+    const miracleFarRightHeight = farRightBox.max.y - (-0.14);
+    expect(miracleFarRightHeight).toBeGreaterThanOrEqual(16.0);
+    expect(miracleFarRightHeight).toBeLessThanOrEqual(17.6);
 
     expect(handle.miracleExtraBikeSlots.length).toBe(8);
 
@@ -83,6 +101,8 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const inTotem = handle.group.getObjectByName('UnikomMiracleInTotem')!;
     const totemBox = new THREE.Box3().setFromObject(inTotem);
     expect(totemBox.max.y - totemBox.min.y).toBeLessThanOrEqual(2.45);
+    // Image 2 spatial accuracy: "UNIKOM IN >>>" totem stands on the far-left (South) corner of the 6.72m ramp mouth, never on the right!
+    expect(totemBox.min.z).toBeGreaterThan(-59.5);
 
     // Verify dedicated real-poster planes & exact aspect ratios for UNIKOM North Billboard (3:2) and Miracle UTV Billboard (2.57:1)
     const smartPoster = handle.group.getObjectByName('UnikomSmartNorthBillboardPoster') as THREE.Mesh;
@@ -113,12 +133,24 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const basementTunnel = handle.group.getObjectByName('UnikomMiracleBasementTunnel');
     expect(basementTunnel).toBeDefined();
     const tunnelBox = new THREE.Box3().setFromObject(basementTunnel!);
-    expect(tunnelBox.min.y).toBeLessThan(-0.14 - 1.5);
+    expect(tunnelBox.min.y).toBeLessThan(-0.14 - 2.2);
+
+    const basementGarage = handle.group.getObjectByName('UnikomSmartBasementGarage');
+    expect(basementGarage).toBeDefined();
+    const garageBox = new THREE.Box3().setFromObject(basementGarage!);
+    expect(garageBox.min.y).toBeLessThan(-0.14 - 2.2);
+    expect(garageBox.max.x - garageBox.min.x).toBeGreaterThanOrEqual(14.0);
+    expect(garageBox.max.z - garageBox.min.z).toBeGreaterThanOrEqual(11.0);
 
     const piqieBanner = handle.group.getObjectByName('UnikomMiraclePiqieBanner');
     expect(piqieBanner).toBeDefined();
     const piqieBox = new THREE.Box3().setFromObject(piqieBanner!);
-    expect(piqieBox.min.y - (-0.14)).toBeGreaterThanOrEqual(2.2);
+    // Real-life Photos 1, 2, 5, 6: PIQIE recessed ~2.0m inside 2.3m alley, resting on basement lintel (+0.67m) & top aligned with Smart Building's 6.20m black-granite podium!
+    expect(piqieBox.min.y - (-0.14)).toBeGreaterThanOrEqual(0.5);
+    expect(piqieBox.min.y - (-0.14)).toBeLessThanOrEqual(0.9);
+    expect(piqieBox.max.y - (-0.14)).toBeGreaterThanOrEqual(5.75);
+    expect(piqieBox.max.y - (-0.14)).toBeLessThanOrEqual(6.25);
+    expect(piqieBox.max.x).toBeLessThan(-59.5);
 
     const piqiePoster = handle.group.getObjectByName('UnikomMiraclePiqiePoster') as THREE.Mesh;
     expect(piqiePoster).toBeDefined();

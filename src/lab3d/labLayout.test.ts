@@ -1102,18 +1102,57 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedIronGate = resolvePlayerMovement(-57.8, -60.25, -59.2, -60.25, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedIronGate.x).toBeGreaterThan(-58.55);
 
-    // Ramp #2 (z = -63.35): Grooved concrete driveway plunging down into shaded basement tunnel under PIQIE
-    const downBasementMid = resolvePlayerMovement(-46.2, -63.35, -53.1, -63.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(downBasementMid).toEqual({ x: -53.1, z: -63.35 });
-    expect(getCourtyardGroundY(-53.1, -63.35)).toBeLessThan(COURTYARD_UPPER_Y - 0.8);
+    // Ramp #2 (wide 6.72m street mouth z = -59.20..-65.92 funneling into -62.08..-65.55 portal):
+    const wideRampMouthSpan = resolvePlayerMovement(-49.2, -59.8, -49.2, -65.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(wideRampMouthSpan).toEqual({ x: -49.2, z: -65.1 });
+    expect(getCourtyardGroundY(-49.2, -60.0)).toBeLessThan(COURTYARD_UPPER_Y);
+    expect(getCourtyardGroundY(-49.2, -65.1)).toBeLessThan(COURTYARD_UPPER_Y);
 
-    const intoBasementTunnel = resolvePlayerMovement(-53.1, -63.35, -59.0, -63.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(intoBasementTunnel).toEqual({ x: -59.0, z: -63.35 });
-    expect(getCourtyardGroundY(-59.0, -63.35)).toBeLessThan(COURTYARD_UPPER_Y - 1.8);
+    const downBasementMid = resolvePlayerMovement(-46.2, -63.15, -53.7, -63.15, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(downBasementMid).toEqual({ x: -53.7, z: -63.15 });
+    expect(getCourtyardGroundY(-53.7, -63.15)).toBeLessThan(COURTYARD_UPPER_Y - 1.0);
 
-    // Deep tunnel end stops player cleanly
-    const blockedTunnelEnd = resolvePlayerMovement(-62.5, -63.35, -64.2, -63.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedTunnelEnd.x).toBeGreaterThan(-63.4);
+    const intoBasementPortal = resolvePlayerMovement(-53.7, -63.15, -60.5, -63.15, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(intoBasementPortal).toEqual({ x: -60.5, z: -63.15 });
+    const basementFloorY = getCourtyardGroundY(-60.5, -63.15);
+    expect(basementFloorY).toBeLessThan(COURTYARD_UPPER_Y - 2.2);
+
+    // Explore deep inside the underground basement garage under Smart Building using basement floor elevation
+    const insideBasementGarage = resolvePlayerMovement(
+      -60.5,
+      -63.15,
+      -66.0,
+      -70.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      basementFloorY
+    );
+    expect(insideBasementGarage).toEqual({ x: -66.0, z: -70.0 });
+    expect(getCourtyardGroundY(-66.0, -70.0, basementFloorY)).toBeCloseTo(basementFloorY, 3);
+
+    // Underground West concrete wall stops player cleanly
+    const blockedBasementWest = resolvePlayerMovement(
+      -74.5,
+      -69.0,
+      -75.8,
+      -69.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      basementFloorY
+    );
+    expect(blockedBasementWest.x).toBeGreaterThan(-75.2);
+
+    // 3F. Walk smoothly along the 1-car-wide S-curved UNIKOM Smart Building lobby driveway (South entry -> Porte-Cochere -> North exit)
+    const lobbySouthEntry = resolvePlayerMovement(-46.5, -66.9, -51.6, -67.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(lobbySouthEntry).toEqual({ x: -51.6, z: -67.35 });
+    const lobbyPorteDropoff = resolvePlayerMovement(-54.5, -75.0, -54.5, -91.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(lobbyPorteDropoff).toEqual({ x: -54.5, z: -91.6 });
+    const lobbyNorthExit = resolvePlayerMovement(-51.6, -116.5, -46.5, -117.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(lobbyNorthExit).toEqual({ x: -46.5, z: -117.0 });
 
     // 4. Verify all real-life satellite-matched Bandung street & UNIKOM Gedung 3D landmarks exist in the scene
     const scene = new THREE.Scene();

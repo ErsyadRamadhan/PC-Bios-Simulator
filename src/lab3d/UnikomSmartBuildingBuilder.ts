@@ -109,23 +109,21 @@ function createSmartCurtainWallTexture(
   drawCloudPuff(180, 590, 240, 110, 0.52);
   drawCloudPuff(850, 650, 240, 110, 0.48);
 
-  // Realistic soft rounded leafy Angsana treetop reflections across ONLY lowest ~1.5 floors (NO spiky zig-zag triangles!)
-  ctx.fillStyle = '#1b3f2c';
-  ctx.fillRect(0, 955, 1024, 69);
-  for (let i = 0; i < 48; i += 1) {
-    const cx = (i / 47) * 1024 + (rng() - 0.5) * 32;
-    const cy = 918 + Math.sin(i * 0.55) * 24 + (rng() - 0.5) * 26;
-    const r = 28 + rng() * 30;
-    ctx.fillStyle = i % 3 === 0 ? '#1b3f2c' : i % 3 === 1 ? '#29593b' : '#3b7348';
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 36; i += 1) {
-    const cx = rng() * 1024;
-    const cy = 948 + rng() * 68;
-    const r = 22 + rng() * 28;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(42, 92, 61, 0.72)' : 'rgba(26, 62, 42, 0.78)';
+  // Subtle translucent deep-teal canopy & street horizon reflection across lowest floor (clean architectural glass — no cartoonish solid green scallops!)
+  const lowRefl = ctx.createLinearGradient(0, 870, 0, 1024);
+  lowRefl.addColorStop(0.0, 'rgba(18, 52, 46, 0.0)');
+  lowRefl.addColorStop(0.45, 'rgba(16, 46, 42, 0.28)');
+  lowRefl.addColorStop(1.0, 'rgba(12, 34, 32, 0.56)');
+  ctx.fillStyle = lowRefl;
+  ctx.fillRect(0, 870, 1024, 154);
+  for (let i = 0; i < 24; i += 1) {
+    const cx = (i / 23) * 1024 + (rng() - 0.5) * 38;
+    const cy = 960 + (rng() - 0.5) * 32;
+    const r = 34 + rng() * 40;
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    g.addColorStop(0, 'rgba(20, 56, 42, 0.26)');
+    g.addColorStop(1, 'rgba(20, 56, 42, 0.0)');
+    ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
@@ -229,16 +227,32 @@ function createPolishedBlackGraniteTexture(): THREE.CanvasTexture | null {
   const { canvas, ctx } = c;
   const rng = createRng(2918);
 
-  ctx.fillStyle = '#14171c';
+  ctx.fillStyle = '#1d2229';
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 2400; i += 1) {
-    const shade = 26 + Math.floor(rng() * 44);
-    ctx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 4}, 0.24)`;
+  // Subtle panel-to-panel polished charcoal granite reflectance variation + sky sheen
+  for (let row = 0; row < 8; row += 1) {
+    for (let col = 0; col < 4; col += 1) {
+      const v = 25 + Math.floor(rng() * 14);
+      ctx.fillStyle = `rgb(${v}, ${v + 4}, ${v + 9})`;
+      ctx.fillRect(col * 128 + 2, row * 64 + 2, 124, 60);
+    }
+  }
+  const sheenGrad = ctx.createLinearGradient(0, 0, 512, 512);
+  sheenGrad.addColorStop(0.0, 'rgba(180, 206, 224, 0.14)');
+  sheenGrad.addColorStop(0.45, 'rgba(140, 165, 185, 0.04)');
+  sheenGrad.addColorStop(0.75, 'rgba(190, 215, 232, 0.12)');
+  sheenGrad.addColorStop(1.0, 'rgba(20, 26, 34, 0.06)');
+  ctx.fillStyle = sheenGrad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 2600; i += 1) {
+    const shade = 38 + Math.floor(rng() * 56);
+    ctx.fillStyle = `rgba(${shade}, ${shade + 4}, ${shade + 8}, 0.24)`;
     ctx.fillRect(rng() * 512, rng() * 512, 2, 2);
   }
 
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+  ctx.strokeStyle = 'rgba(6, 8, 12, 0.85)';
   ctx.lineWidth = 3;
   for (let y = 0; y <= 512; y += 64) {
     ctx.beginPath();
@@ -253,6 +267,62 @@ function createPolishedBlackGraniteTexture(): THREE.CanvasTexture | null {
     ctx.stroke();
   }
   return configureRepeatTex(canvas, 5, 1.8, true);
+}
+
+/**
+ * High-density dark-olive botanical micro-leaf texture for Bandung Beringin Korea cloud-pruned bonsai pads.
+ */
+function createFineBonsaiFoliageTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const rng = createRng(9311);
+  ctx.fillStyle = '#23441b';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2000; i += 1) {
+    const x = rng() * 256;
+    const y = rng() * 256;
+    const rx = 2.2 + rng() * 4.4;
+    const ry = 1.4 + rng() * 2.6;
+    const ang = rng() * Math.PI;
+    const t = rng();
+    ctx.fillStyle =
+      t < 0.34
+        ? 'rgba(18, 36, 14, 0.86)'
+        : t < 0.74
+          ? 'rgba(42, 78, 28, 0.82)'
+          : 'rgba(84, 124, 46, 0.76)';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  return configureRepeatTex(canvas, 2.4, 2.4, true);
+}
+
+/**
+ * Yellow & black diagonal hazard stripes for underground basement parking columns & boom barrier arm.
+ */
+function createBasementHazardTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#18181b';
+  for (let i = -256; i < 512; i += 64) {
+    ctx.beginPath();
+    ctx.moveTo(i, 256);
+    ctx.lineTo(i + 32, 256);
+    ctx.lineTo(i + 288, 0);
+    ctx.lineTo(i + 256, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  return configureRepeatTex(canvas, 1.0, 1.0, true);
 }
 
 /**
@@ -653,6 +723,109 @@ function createOutTotemTexture(): THREE.CanvasTexture | null {
 }
 
 /**
+ * Photo 2 & 3 exact curved 1-car-wide UNIKOM Smart Building lobby driveway paving texture:
+ * crisp pale cream-white granite edge bands framing transverse dark-charcoal granite paver blocks.
+ */
+function createCurvedLobbyDrivewayTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 512);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const rng = createRng(6781);
+
+  // Dark charcoal granite cobble bed
+  ctx.fillStyle = '#4a4f55';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Pale cream-white granite edge border strips (u = 0..0.095 and u = 0.905..1.0)
+  const borderW = 48;
+  ctx.fillStyle = '#ddd8ce';
+  ctx.fillRect(0, 0, borderW, 512);
+  ctx.fillRect(512 - borderW, 0, borderW, 512);
+  ctx.fillStyle = '#9ca1a6';
+  ctx.fillRect(borderW - 3, 0, 3, 512);
+  ctx.fillRect(512 - borderW, 0, 3, 512);
+
+  // Transverse granite cobblestone courses curving cleanly along ribbon V axis
+  const rows = 16;
+  const rowH = 512 / rows;
+  const innerX0 = borderW + 4;
+  const innerW = 512 - (borderW + 4) * 2;
+  const cols = 8;
+  const colW = innerW / cols;
+
+  for (let r = 0; r < rows; r += 1) {
+    const y = r * rowH;
+    const stagger = (r % 2) * (colW * 0.5);
+    for (let col = -1; col <= cols; col += 1) {
+      const px = innerX0 + col * colW + stagger;
+      const clippedX = Math.max(innerX0, px + 2);
+      const clippedRight = Math.min(innerX0 + innerW, px + colW - 2);
+      if (clippedRight <= clippedX) continue;
+      const shade = 74 + Math.floor(rng() * 28);
+      ctx.fillStyle = `rgb(${shade}, ${shade + 3}, ${shade + 6})`;
+      ctx.fillRect(clippedX, y + 2, clippedRight - clippedX, rowH - 4);
+    }
+    // Crisp light-grey horizontal joint between border curb stones
+    ctx.fillStyle = 'rgba(110, 114, 118, 0.35)';
+    ctx.fillRect(0, y, borderW, 2);
+    ctx.fillRect(512 - borderW, y, borderW, 2);
+  }
+
+  return configureRepeatTex(canvas, 1.0, 18.0, true);
+}
+
+/**
+ * Photo 2 & 3 circular pale-stone 8-petal floral compass medallion inset on the lobby driveway centerline.
+ */
+function createLobbyMedallionTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const cx = 128;
+  const cy = 128;
+
+  ctx.fillStyle = '#4e5359';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Outer pale cream stone ring
+  ctx.fillStyle = '#dfd9cd';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#60656b';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 110, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 8 dark-charcoal radial floral petals
+  ctx.fillStyle = '#575c62';
+  for (let i = 0; i < 8; i += 1) {
+    const ang = (i * Math.PI) / 4;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.ellipse(0, -56, 16, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Center cream hub dot
+  ctx.fillStyle = '#dfd9cd';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#575c62';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  return configureClampTex(canvas);
+}
+
+/**
  * Helper for Image 4 right-side adjacent Bandung kiosk/shop signboards.
  */
 function createSmallSignTexture(
@@ -850,6 +1023,10 @@ export function buildUnikomSmartBuilding(
   const towerStuccoTex = trackTex(createClassicalTowerStuccoTexture());
   const stoneWallTex = trackTex(createNaturalStoneWallTexture());
   const drivewayTex = trackTex(createGroovedDrivewayTexture());
+  const lobbyDrivewayTex = trackTex(createCurvedLobbyDrivewayTexture());
+  const lobbyMedallionTex = trackTex(createLobbyMedallionTexture());
+  const fineBonsaiTex = trackTex(createFineBonsaiFoliageTexture());
+  const basementHazardTex = trackTex(createBasementHazardTexture());
   const northBillboardTex = trackTex(createNorthUnikomBillboardTexture());
   const outTotemTex = trackTex(createOutTotemTexture());
 
@@ -1002,6 +1179,25 @@ export function buildUnikomSmartBuilding(
       metalness: 0.02,
     })
   );
+  const lobbyDrivewayMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: lobbyDrivewayTex ?? undefined,
+      roughness: 0.84,
+      metalness: 0.04,
+    })
+  );
+  const lobbyMedallionMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: lobbyMedallionTex ?? undefined,
+      roughness: 0.8,
+      metalness: 0.04,
+    })
+  );
+  const paleCurbMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd5d2c9, roughness: 0.78, metalness: 0.03 })
+  );
   const grassMat =
     options.grassMat ??
     trackMat(new THREE.MeshStandardMaterial({ color: 0x4b7f2c, roughness: 0.92 }));
@@ -1009,16 +1205,47 @@ export function buildUnikomSmartBuilding(
     new THREE.MeshStandardMaterial({ color: 0x5f9636, roughness: 0.9 })
   );
   const bonsaiDeepMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x294e1f, roughness: 0.84 })
+    new THREE.MeshStandardMaterial({ color: 0x6c9158, map: fineBonsaiTex ?? undefined, roughness: 0.88 })
   );
   const bonsaiDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3a6827, roughness: 0.82 })
+    new THREE.MeshStandardMaterial({ color: 0x86ab6a, map: fineBonsaiTex ?? undefined, roughness: 0.85 })
   );
   const bonsaiMidMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x4f8132, roughness: 0.78 })
+    new THREE.MeshStandardMaterial({ color: 0x9ec47c, map: fineBonsaiTex ?? undefined, roughness: 0.82 })
   );
   const bonsaiLightMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x689a40, roughness: 0.76 })
+    new THREE.MeshStandardMaterial({ color: 0xb6da8f, map: fineBonsaiTex ?? undefined, roughness: 0.8 })
+  );
+  const basementConcreteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.92, metalness: 0.04 })
+  );
+  const basementWallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x262a30, roughness: 0.94, metalness: 0.04 })
+  );
+  const basementCeilingMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 0.94 })
+  );
+  const basementHazardMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: basementHazardTex ?? undefined,
+      roughness: 0.55,
+      metalness: 0.08,
+    })
+  );
+  const basementLampMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      emissive: 0xbfdbfe,
+      emissiveIntensity: 1.25,
+      roughness: 0.25,
+    })
+  );
+  const basementPaintLineMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78 })
+  );
+  const basementYellowLineMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 })
   );
   const goldenVineMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x8ea83e, roughness: 0.78 })
@@ -1077,38 +1304,349 @@ export function buildUnikomSmartBuilding(
 
   // =========================================================================
   // 2. TRUE REAL-LIFE BROAD BUILDING SCALE CONSTANTS & FORECOURT APRON (x <= -47.2)
-  //    54.4m wide x 37.0m tall (W/H = 1.47:1) — exact 89 Jl. Dipati Ukur silhouette!
+  //    54.4m wide x 37.8m tall (W/H = 1.44:1) — towers ~1.69x over Miracle's 22.4m crown!
   // =========================================================================
   const smartCenterZ = -91.6;
   const eastFaceX = -58.2; // 11.0m grand setback from sidewalk (-47.2), flush with Miracle wing!
   const baseH = 6.2; // Double-height polished jet-black granite podium
   const upperFloors = 8;
-  const upperFloorH = 3.55; // Real-life horizontal story cadence (28.4m curtain wall)
-  const mainTowerTopY = baseH + upperFloors * upperFloorH; // 34.60m (+ sleek canopy -> 37.0m!)
+  const upperFloorH = 3.65; // Real-life horizontal story cadence (29.2m curtain wall)
+  const mainTowerTopY = baseH + upperFloors * upperFloorH; // 35.40m (+ sleek canopy -> 37.8m!)
 
-  // Ground forecourt & sweeping herringbone concrete entry/exit driveway slab (strictly x <= -47.2, South edge clean at z = -64.5!)
-  addBox(smartGroup, 14.8, 0.16, 58.5, -54.6, SW_Y - 0.08, -93.75, drivewayMat);
-  // Concrete + dark-stone retaining lip along z = -64.6 framing the North side of the descending basement ramp
-  addBox(smartGroup, 10.0, 2.3, 0.28, -53.2, SW_Y - 1.15, -64.6, rockMoundMat);
-  addBox(smartGroup, 10.1, 0.08, 0.34, -53.2, SW_Y - 0.04, -64.6, crispWhiteTrimMat);
-  // Dark granite drop-off roadway strip sweeping behind the continuous lawn under porte-cochere
-  addBox(smartGroup, 6.8, 0.04, 48.6, -54.8, SW_Y + 0.01, -90.8, rockMoundMat);
+  // Ground forecourt slab trimmed to z = -66.0 so the full 6.7m-wide basement ramp mouth (z = -59.2..-65.92) stays 100% open!
+  addBox(smartGroup, 14.8, 0.16, 57.0, -54.6, SW_Y - 0.08, -94.5, drivewayMat);
+
+  // Seamless North flare of the 6.7m-wide grooved concrete basement ramp (z = -64.92..-65.92 tapering to -65.55 under cantilever, Image 2!)
+  const northRampSteps = 20;
+  const nrPos: number[] = [];
+  const nrNorm: number[] = [];
+  const nrUvs: number[] = [];
+  const nrIdx: number[] = [];
+  for (let i = 0; i <= northRampSteps; i += 1) {
+    const t = i / northRampSteps;
+    const rx = -47.3 - t * 12.8;
+    const easeT = t < 0.12 ? (t / 0.12) * 0.06 : 0.06 + ((t - 0.12) / 0.88) * 0.94;
+    const ry = SW_Y + 0.01 - easeT * 2.66;
+    const zIn = -64.91;
+    const zOut = -65.92 + t * 0.37; // -65.92 at street mouth tapering cleanly to -65.55 under cantilever!
+    nrPos.push(rx, ry, zIn, rx, ry, zOut);
+    nrNorm.push(0, 0.98, 0, 0, 0.98, 0);
+    nrUvs.push(t * 3.2, 0, t * 3.2, 0.35);
+    if (i < northRampSteps) {
+      const b = i * 2;
+      nrIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    }
+  }
+  const northRampGeo = trackGeo(new THREE.BufferGeometry());
+  northRampGeo.setAttribute('position', new THREE.Float32BufferAttribute(nrPos, 3));
+  northRampGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nrNorm, 3));
+  northRampGeo.setAttribute('uv', new THREE.Float32BufferAttribute(nrUvs, 2));
+  northRampGeo.setIndex(nrIdx);
+  northRampGeo.computeVertexNormals();
+  const northRampMesh = new THREE.Mesh(northRampGeo, drivewayMat);
+  northRampMesh.receiveShadow = true;
+  smartGroup.add(northRampMesh);
+
+  // Image 2 exact right-hand sloped white-coped concrete retaining wing-wall (angles from -65.94 at street to -65.55 under cantilever!)
+  const northRetainWall = addBox(smartGroup, 10.6, 2.75, 0.26, -53.2, SW_Y - 1.25, -65.74, basementConcreteMat);
+  northRetainWall.rotation.y = -0.036;
+  const southWingCurb = addBox(smartGroup, 5.2, 0.42, 0.26, -51.0, SW_Y + 0.16, -65.84, rockMoundMat);
+  southWingCurb.rotation.z = -0.065;
+  southWingCurb.rotation.y = -0.036;
+  const southWingCap = addBox(smartGroup, 5.28, 0.08, 0.34, -51.0, SW_Y + 0.38, -65.84, crispWhiteTrimMat);
+  southWingCap.rotation.z = -0.065;
+  southWingCap.rotation.y = -0.036;
+  const innerWingCap = addBox(smartGroup, 4.8, 0.08, 0.32, -55.8, SW_Y + 0.22, -65.62, crispWhiteTrimMat);
+  innerWingCap.rotation.y = -0.036;
+  const hydrantPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.055, 0.065, 0.82, 10)),
+    redFlagMat
+  );
+  hydrantPole.position.set(-56.8, SW_Y + 0.44, -66.15);
+  const hydrantCap = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.065, 8, 6)),
+    redFlagMat
+  );
+  hydrantCap.position.set(-56.8, SW_Y + 0.86, -66.15);
+  smartGroup.add(hydrantPole, hydrantCap);
 
   // =========================================================================
-  // 3. POLISHED JET-BLACK GRANITE GROUND PODIUM (y = 0 .. 6.20m, 54.4m wide!)
+  // 2B. PHOTO-EXACT 1-CAR-WIDE (3.20m) S-CURVED GRANITE COBBLE LOBBY ACCESS DRIVEWAY
+  //     Sweeps smoothly from South street entry -> under cantilevered porte-cochere -> North exit beside Lion!
   // =========================================================================
+  const lobbyDrivewayGroup = new THREE.Group();
+  lobbyDrivewayGroup.name = 'UnikomSmartLobbyDriveway';
+  const lobbyLaneWidth = 3.2; // Exact 1-car-wide drop-off lane (Photos 1, 2, 3!)
+  lobbyDrivewayGroup.userData.laneWidthMeters = lobbyLaneWidth;
+
+  const drivewayCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(-48.2, SW_Y + 0.032, -66.85),
+      new THREE.Vector3(-51.2, SW_Y + 0.032, -67.25),
+      new THREE.Vector3(-53.6, SW_Y + 0.032, -69.4),
+      new THREE.Vector3(-54.5, SW_Y + 0.032, -74.0),
+      new THREE.Vector3(-54.5, SW_Y + 0.032, -79.2),
+      new THREE.Vector3(-54.5, SW_Y + 0.032, -91.6),
+      new THREE.Vector3(-54.5, SW_Y + 0.032, -104.0),
+      new THREE.Vector3(-54.5, SW_Y + 0.032, -109.4),
+      new THREE.Vector3(-53.6, SW_Y + 0.032, -114.3),
+      new THREE.Vector3(-51.2, SW_Y + 0.032, -116.7),
+      new THREE.Vector3(-48.2, SW_Y + 0.032, -117.2),
+    ],
+    false,
+    'catmullrom',
+    0.45
+  );
+
+  // Build smooth flat curved ribbon mesh + continuous raised pale-granite left/right curbs
+  const segCount = 88;
+  const curvePts = drivewayCurve.getSpacedPoints(segCount);
+  const roadPos: number[] = [];
+  const roadNorm: number[] = [];
+  const roadUvs: number[] = [];
+  const roadIdx: number[] = [];
+  const halfLane = lobbyLaneWidth * 0.5;
+  let arcDist = 0;
+
+  const rightVecs: THREE.Vector3[] = [];
+  for (let i = 0; i <= segCount; i += 1) {
+    const p = curvePts[i];
+    if (i > 0) arcDist += p.distanceTo(curvePts[i - 1]);
+    const pPrev = curvePts[Math.max(0, i - 1)];
+    const pNext = curvePts[Math.min(segCount, i + 1)];
+    const tang = new THREE.Vector3().subVectors(pNext, pPrev).setY(0).normalize();
+    // Perpendicular horizontal right vector
+    const right = new THREE.Vector3(-tang.z, 0, tang.x).normalize();
+    rightVecs.push(right);
+
+    const pL = p.clone().addScaledVector(right, -halfLane);
+    const pR = p.clone().addScaledVector(right, halfLane);
+    roadPos.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
+    roadNorm.push(0, 1, 0, 0, 1, 0);
+    const vCoord = arcDist / 3.2;
+    roadUvs.push(0, vCoord, 1, vCoord);
+
+    if (i < segCount) {
+      const base = i * 2;
+      roadIdx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+  const roadGeo = trackGeo(new THREE.BufferGeometry());
+  roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPos, 3));
+  roadGeo.setAttribute('normal', new THREE.Float32BufferAttribute(roadNorm, 3));
+  roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2));
+  roadGeo.setIndex(roadIdx);
+  const roadMesh = new THREE.Mesh(roadGeo, lobbyDrivewayMat);
+  roadMesh.name = 'UnikomSmartLobbyDrivewaySurface';
+  roadMesh.receiveShadow = true;
+  lobbyDrivewayGroup.add(roadMesh);
+
+  // Continuous raised pale-granite curved curbs hugging BOTH sides of the 1-car-wide driveway (Photos 1, 2, 3!)
+  const curbW = 0.2;
+  const curbH = 0.14;
+  for (const side of [-1, 1] as const) {
+    const cPos: number[] = [];
+    const cIdx: number[] = [];
+    for (let i = 0; i <= segCount; i += 1) {
+      const p = curvePts[i];
+      const r = rightVecs[i];
+      const innerOff = side * halfLane;
+      const outerOff = side * (halfLane + curbW);
+      const pIn = p.clone().addScaledVector(r, innerOff);
+      const pOut = p.clone().addScaledVector(r, outerOff);
+      // 4 vertices per cross section: inner-bot, inner-top, outer-top, outer-bot
+      cPos.push(
+        pIn.x,
+        SW_Y,
+        pIn.z,
+        pIn.x,
+        SW_Y + curbH,
+        pIn.z,
+        pOut.x,
+        SW_Y + curbH,
+        pOut.z,
+        pOut.x,
+        SW_Y,
+        pOut.z
+      );
+      if (i < segCount) {
+        const a = i * 4;
+        const b = (i + 1) * 4;
+        // Inner vertical face, top flat face, outer vertical face
+        if (side === 1) {
+          cIdx.push(a + 0, a + 1, b + 0, a + 1, b + 1, b + 0);
+          cIdx.push(a + 1, a + 2, b + 1, a + 2, b + 2, b + 1);
+          cIdx.push(a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
+        } else {
+          cIdx.push(a + 0, b + 0, a + 1, a + 1, b + 0, b + 1);
+          cIdx.push(a + 1, b + 1, a + 2, a + 2, b + 1, b + 2);
+          cIdx.push(a + 2, b + 2, a + 3, a + 3, b + 2, b + 3);
+        }
+      }
+    }
+    const cGeo = trackGeo(new THREE.BufferGeometry());
+    cGeo.setAttribute('position', new THREE.Float32BufferAttribute(cPos, 3));
+    cGeo.setIndex(cIdx);
+    cGeo.computeVertexNormals();
+    const curbMesh = new THREE.Mesh(cGeo, paleCurbMat);
+    curbMesh.castShadow = true;
+    curbMesh.receiveShadow = true;
+    lobbyDrivewayGroup.add(curbMesh);
+  }
+
+  // 4 Inset Circular Pale-Stone 8-Petal Floral Compass Medallions along the curved driveway centerline (Photos 1, 2, 3!)
+  const medallionGeo = trackGeo(new THREE.CircleGeometry(0.88, 24));
+  for (const [mx, mz] of [
+    [-51.6, -67.35],
+    [-54.35, -73.6],
+    [-54.35, -109.8],
+    [-51.6, -116.5],
+  ] as const) {
+    const med = new THREE.Mesh(medallionGeo, lobbyMedallionMat);
+    med.rotation.x = -Math.PI / 2;
+    med.position.set(mx, SW_Y + 0.044, mz);
+    med.receiveShadow = true;
+    lobbyDrivewayGroup.add(med);
+  }
+
+  // Raised dark-granite pedestrian lobby entry porch under porte-cochere between driveway West curb (-56.1) and glass doors (-58.2)
+  addBox(lobbyDrivewayGroup, 2.05, 0.14, 26.8, -57.15, SW_Y + 0.07, -91.6, rockMoundMat);
+  addBox(lobbyDrivewayGroup, 0.16, 0.15, 26.8, -56.18, SW_Y + 0.075, -91.6, paleCurbMat);
+  smartGroup.add(lobbyDrivewayGroup);
+
+  // =========================================================================
+  // 2C. FULL 3D UNDERGROUND BASEMENT PARKING GARAGE (`UnikomSmartBasementGarage`)
+  //     Directly underneath Smart Building's South wing (x = -60.0..-75.5, z = -64.4..-76.2, floor at SW_Y - 2.65m!)
+  //     Connected seamlessly to Miracle's wide descending vehicle ramp (z = -62.08..-64.85)!
+  // =========================================================================
+  const basementGarageGroup = new THREE.Group();
+  basementGarageGroup.name = 'UnikomSmartBasementGarage';
+  const bmFloorY = SW_Y - 2.65;
+  const bmCeilY = SW_Y + 0.36;
+  const bmWallMidY = (bmFloorY + bmCeilY) * 0.5;
+  const bmWallH = bmCeilY - bmFloorY;
+
+  // Poured dark-concrete basement garage floor slab & dim structural ceiling
+  addBox(basementGarageGroup, 15.6, 0.16, 12.0, -67.7, bmFloorY - 0.08, -70.4, basementConcreteMat);
+  addBox(basementGarageGroup, 15.6, 0.22, 12.0, -67.7, bmCeilY + 0.11, -70.4, basementCeilingMat);
+  // Concrete perimeter walls (East wall x = -60.0 from z = -65.6..-76.3 so z = -64.4..-65.6 stays OPEN to the wide 3.5m ramp portal!)
+  addBox(basementGarageGroup, 0.28, bmWallH, 10.7, -60.0, bmWallMidY, -70.95, basementWallMat);
+  addBox(basementGarageGroup, 0.28, bmWallH, 12.2, -75.5, bmWallMidY, -70.4, basementWallMat);
+  addBox(basementGarageGroup, 15.8, bmWallH, 0.28, -67.7, bmWallMidY, -76.3, basementWallMat);
+
+  // Structural concrete drop beams & 6 columns with yellow-and-black diagonal hazard corner guards
+  for (const bx of [-63.2, -68.0, -72.8]) {
+    addBox(basementGarageGroup, 0.42, 0.34, 11.8, bx, bmCeilY - 0.15, -70.4, basementWallMat);
+  }
+  for (const [cx, cz] of [
+    [-60.5, -64.8],
+    [-64.8, -64.8],
+    [-69.6, -64.8],
+    [-64.8, -70.4],
+    [-69.6, -70.4],
+    [-64.8, -75.6],
+  ] as const) {
+    addBox(basementGarageGroup, 0.52, bmWallH, 0.52, cx, bmWallMidY, cz, basementWallMat);
+    addBox(basementGarageGroup, 0.56, 1.05, 0.56, cx, bmFloorY + 0.62, cz, basementHazardMat);
+  }
+
+  // Painted white car parking bay stripes (6 full-size stalls along West wall + 2 along North wall) & yellow directional entry arrows!
+  for (const pz of [-65.2, -67.8, -70.4, -73.0, -75.6]) {
+    addBox(basementGarageGroup, 5.1, 0.014, 0.1, -72.6, bmFloorY + 0.01, pz, basementPaintLineMat);
+  }
+  addBox(basementGarageGroup, 0.1, 0.014, 10.6, -70.05, bmFloorY + 0.01, -70.4, basementPaintLineMat);
+  // Yellow painted driving lane center dashes & entry directional arrow
+  for (const az of [-64.5, -67.5, -70.5, -73.5]) {
+    addBox(basementGarageGroup, 0.12, 0.014, 1.4, -65.2, bmFloorY + 0.01, az, basementYellowLineMat);
+  }
+  addBox(basementGarageGroup, 1.8, 0.014, 0.18, -63.0, bmFloorY + 0.01, -63.8, basementYellowLineMat);
+
+  // Automatic yellow-black parking barrier boom gate (open at 45° for clear passage!) & compact ticket dispenser kiosk
+  addBox(basementGarageGroup, 0.38, 1.12, 0.34, -61.3, bmFloorY + 0.56, -64.75, unikomBlueMat);
+  addBox(basementGarageGroup, 0.24, 0.32, 0.06, -61.3, bmFloorY + 0.88, -64.56, basementLampMat);
+  const boomArm = addBox(basementGarageGroup, 0.08, 0.08, 2.35, -61.3, bmFloorY + 1.72, -63.72, basementHazardMat);
+  boomArm.rotation.x = -0.68;
+
+  // Illuminated interior basement sign ("PARKIR BASEMENT UNIKOM • MAKS 10 KM/JAM") mounted on North wall
+  const bmSignTex = trackTex(
+    createSmallSignTexture('#0f172a', '#facc15', 'PARKIR BASEMENT UNIKOM', 'MAKS 10 KM/JAM • TINGGI MAKS 2.2M', '#facc15', '#e2e8f0')
+  );
+  const bmSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: bmSignTex ?? undefined,
+      emissive: 0x334155,
+      emissiveIntensity: 0.4,
+      roughness: 0.4,
+    })
+  );
+  addBox(basementGarageGroup, 3.2, 0.82, 0.08, -67.5, bmFloorY + 2.35, -76.08, darkMetalMat);
+  const bmSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.08, 0.72)), bmSignMat);
+  bmSignFace.position.set(-67.5, bmFloorY + 2.35, -76.02);
+  basementGarageGroup.add(bmSignFace);
+
+  // Dim underground lighting: 6 cool-white glowing fluorescent ceiling strips + 1 subtle PointLight (dimmer than outdoor daylight!)
+  for (const [lx, lz] of [
+    [-62.6, -66.8],
+    [-67.6, -66.8],
+    [-72.4, -66.8],
+    [-62.6, -73.2],
+    [-67.6, -73.2],
+    [-72.4, -73.2],
+  ] as const) {
+    addBox(basementGarageGroup, 1.6, 0.06, 0.22, lx, bmCeilY - 0.06, lz, basementLampMat);
+  }
+  const bmLight = new THREE.PointLight(0xdbeafe, 2.4, 18, 2);
+  bmLight.position.set(-66.8, bmCeilY - 0.35, -69.6);
+  basementGarageGroup.add(bmLight);
+
+  // 2 neatly parked basement cars tucked inside deep West stalls (leaving wide 4.8m maneuvering aisle completely clear!)
+  const addBasementParkedCar = (cx: number, cz: number, colorHex: number) => {
+    const car = new THREE.Group();
+    car.position.set(cx, bmFloorY, cz);
+    const bodyMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.34, metalness: 0.38 })
+    );
+    addBox(car, 4.15, 0.62, 1.72, 0, 0.56, 0, bodyMat);
+    addBox(car, 2.05, 0.52, 1.5, -0.15, 1.1, 0, bodyMat);
+    addBox(car, 1.85, 0.42, 1.54, -0.15, 1.1, 0, sideTowerGlassMat);
+    for (const wx of [-1.25, 1.25]) {
+      for (const wz of [-0.82, 0.82]) {
+        const wheel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10)), darkMetalMat);
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set(wx, 0.31, wz);
+        car.add(wheel);
+      }
+    }
+    basementGarageGroup.add(car);
+  };
+  addBasementParkedCar(-72.4, -66.5, 0xcbd5e1);
+  addBasementParkedCar(-72.4, -71.7, 0x1e293b);
+
+  smartGroup.add(basementGarageGroup);
+
+  // =========================================================================
+  // 3. POLISHED JET-BLACK GRANITE GROUND PODIUM (y = 0.44 .. 6.20m, 54.4m wide!)
+  //    South-East corner (z = -64.4..-65.6) CANTILEVERS cleanly above SW_Y + 0.44m over the wide basement ramp (Image 2!)
+  // =========================================================================
+  const podiumUpperH = baseH - 0.44;
   addBox(
     smartGroup,
     22.0,
-    baseH,
+    podiumUpperH,
     54.4,
     eastFaceX - 11.0,
-    SW_Y + baseH * 0.5,
+    SW_Y + 0.44 + podiumUpperH * 0.5,
     smartCenterZ,
     blackGraniteMat,
     'UnikomSmartBuildingGraniteBase',
     true
   );
+  // Ground-level black-granite skirt along z = -65.6..-118.8 (leaves z = -64.4..-65.6 cantilevered open into basement!)
+  addBox(smartGroup, 22.0, 0.46, 53.2, eastFaceX - 11.0, SW_Y + 0.21, -92.2, blackGraniteMat, undefined, true);
+  // Crisp white concrete underside soffit on the cantilevered South corner + black vertical drainpipe (exact Image 2!)
+  addBox(smartGroup, 3.8, 0.12, 1.35, -59.9, SW_Y + 0.42, -64.95, crispWhiteTrimMat);
+  addBox(smartGroup, 0.1, 1.85, 0.1, -58.28, SW_Y - 0.55, -65.48, darkMetalMat);
   // Crisp white horizontal belt-course separating black granite podium from 8 upper stories
   addBox(smartGroup, 22.5, 0.54, 54.8, eastFaceX - 10.8, SW_Y + baseH + 0.27, smartCenterZ, crispWhiteTrimMat);
 
@@ -1117,6 +1655,16 @@ export function buildUnikomSmartBuilding(
     addBox(smartGroup, 0.22, 5.2, 1.15, eastFaceX + 0.04, SW_Y + 2.86, wz, emeraldLobbyGlassMat);
     addBox(smartGroup, 0.25, 0.09, 1.19, eastFaceX + 0.06, SW_Y + 3.65, wz, darkMetalMat);
   }
+  // Photo 5 & 6 exact South-facing black-granite return wall (z = -64.40) facing PIQIE & Ramp #2:
+  // 3 tall sea-green glass slits projecting 2.0m forward past recessed PIQIE + white lower fascia lip with campus warning plaques + drainage pipe!
+  for (const sx of [-58.95, -60.2, -61.45]) {
+    addBox(smartGroup, 0.92, 5.15, 0.18, sx, SW_Y + 2.95, -64.36, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.96, 0.08, 0.21, sx, SW_Y + 3.65, -64.35, darkMetalMat);
+  }
+  addBox(smartGroup, 3.6, 0.42, 0.16, -60.0, SW_Y + 0.36, -64.36, crispWhiteTrimMat);
+  addBox(smartGroup, 0.56, 0.28, 0.05, -58.85, SW_Y + 0.36, -64.26, unikomBlueMat);
+  addBox(smartGroup, 0.52, 0.28, 0.05, -59.58, SW_Y + 0.36, -64.26, redFlagMat);
+  addBox(smartGroup, 0.1, 1.65, 0.1, -58.28, SW_Y - 0.55, -64.32, darkMetalMat);
   // 3 Wide double-height sea-green glass bays under EACH broad flat glass wing
   for (const wz of [-72.6, -76.6, -80.6, -102.6, -106.6, -110.6]) {
     addBox(smartGroup, 0.22, 4.95, 2.95, eastFaceX + 0.04, SW_Y + 2.76, wz, emeraldLobbyGlassMat);
@@ -1472,10 +2020,22 @@ export function buildUnikomSmartBuilding(
     const g = new THREE.Group();
     g.position.set(x, y, z);
 
-    // Gnarled lower main trunk leaning slightly organically
+    // Gnarled multi-stem Beringin Korea lower trunk + tangled aerial roots (exact Image 4 Bandung bonsai silhouette!)
     const basePt = new THREE.Vector3(0, 0, 0);
-    const midPt = new THREE.Vector3((rng() - 0.5) * 0.22 * scale, 0.72 * scale, (rng() - 0.5) * 0.22 * scale);
-    connectSegment(g, basePt, midPt, 0.14 * scale, 0.24 * scale, trunkMat, 8);
+    const midPt = new THREE.Vector3((rng() - 0.5) * 0.2 * scale, 0.72 * scale, (rng() - 0.5) * 0.2 * scale);
+    connectSegment(g, basePt, midPt, 0.12 * scale, 0.2 * scale, trunkMat, 8);
+    for (let ar = 0; ar < 5; ar += 1) {
+      const ang = (ar / 5) * Math.PI * 2 + rng() * 0.5;
+      connectSegment(
+        g,
+        new THREE.Vector3(Math.cos(ang) * 0.22 * scale, 0, Math.sin(ang) * 0.22 * scale),
+        new THREE.Vector3(midPt.x + Math.cos(ang) * 0.08 * scale, 0.68 * scale, midPt.z + Math.sin(ang) * 0.08 * scale),
+        0.026 * scale,
+        0.042 * scale,
+        trunkMat,
+        5
+      );
+    }
 
     // 6-7 spreading twisted hardwood limbs topped with layered ruffled foliage clouds
     const branches: Array<[number, number, number, number]> = [
@@ -1655,23 +2215,45 @@ export function buildUnikomSmartBuilding(
     gardenGroup.add(u);
   };
 
-  // ONE CONTINUOUS CURVED GREEN LAWN ISLAND (z = -67.4 .. -114.6, spans 47.2m across widened facade!)
-  const lawnZMin = -114.6;
-  const lawnZMax = -67.4;
+  // ONE CONTINUOUS CURVED GREEN LAWN ISLAND (z = -70.0 .. -113.2, cleanly framed inside East side of 1-car S-curve driveway!)
+  const lawnZMin = -113.2;
+  const lawnZMax = -70.0;
   const lawnLen = lawnZMax - lawnZMin;
   const lawnZMid = (lawnZMin + lawnZMax) * 0.5;
-  // Curved granite lawn curb & continuous multi-tiered gently sloped lush grass mound
-  addBox(gardenGroup, 3.85, 0.2, lawnLen - 0.6, -49.4, SW_Y + 0.1, lawnZMid, rockMoundMat);
-  addBox(gardenGroup, 3.55, 0.3, lawnLen - 1.0, -49.45, SW_Y + 0.18, lawnZMid, grassMat);
-  addBox(gardenGroup, 2.55, 0.24, lawnLen - 2.6, -49.8, SW_Y + 0.36, lawnZMid, lawnBrightMat);
-  // Rounded curved North & South lawn tips tapering cleanly along driveway curves
-  for (const tipZ of [lawnZMin + 0.6, lawnZMax - 0.6]) {
-    const tipCurb = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.75, 1.85, 0.2, 16)), rockMoundMat);
-    tipCurb.position.set(-49.35, SW_Y + 0.1, tipZ);
-    const tipGrass = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.55, 1.72, 0.3, 16)), grassMat);
-    tipGrass.position.set(-49.35, SW_Y + 0.18, tipZ);
+  // Curved granite lawn curb & continuous multi-tiered gently sloped lush grass mound (strictly East of driveway x = -52.8!)
+  addBox(gardenGroup, 4.1, 0.2, lawnLen - 0.8, -49.75, SW_Y + 0.1, lawnZMid, paleCurbMat);
+  addBox(gardenGroup, 3.8, 0.32, lawnLen - 1.2, -49.75, SW_Y + 0.18, lawnZMid, grassMat);
+  addBox(gardenGroup, 2.75, 0.26, lawnLen - 2.8, -49.95, SW_Y + 0.36, lawnZMid, lawnBrightMat);
+  // Rounded curved North & South lawn tips tapering cleanly inside the 1-car driveway curves (Photos 1, 2, 3!)
+  for (const tipZ of [lawnZMin + 0.7, lawnZMax - 0.7]) {
+    const tipCurb = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.75, 1.88, 0.2, 16)), paleCurbMat);
+    tipCurb.position.set(-49.55, SW_Y + 0.1, tipZ);
+    const tipGrass = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.55, 1.72, 0.32, 16)), grassMat);
+    tipGrass.position.set(-49.55, SW_Y + 0.18, tipZ);
     gardenGroup.add(tipCurb, tipGrass);
   }
+
+  // TWO INNER (WEST) CURVED BONSAI GARDEN BEDS tucked against Smart Building's black-granite podium inside the S-curve bends (Photos 1, 2, 3!)
+  for (const [gzMin, gzMax] of [
+    [-77.4, -65.75],
+    [-117.6, -105.8],
+  ] as const) {
+    const gLen = gzMax - gzMin;
+    const gMid = (gzMin + gzMax) * 0.5;
+    addBox(gardenGroup, 2.25, 0.24, gLen, -57.05, SW_Y + 0.12, gMid, grassMat);
+    addBox(gardenGroup, 1.65, 0.2, gLen - 1.4, -57.3, SW_Y + 0.28, gMid, lawnBrightMat);
+    addBox(gardenGroup, 0.16, 0.18, gLen, -55.92, SW_Y + 0.09, gMid, paleCurbMat);
+  }
+  // 4 lush multi-trunk cloud-pruned Bandung bonsais lining South inner curved garden bed (Photos 1 & 2!)
+  addCloudBonsaiTree(-56.9, SW_Y + 0.32, -66.5, 1.05, 12, false);
+  addCloudBonsaiTree(-56.75, SW_Y + 0.32, -69.8, 0.96, 13, false);
+  addCloudBonsaiTree(-56.95, SW_Y + 0.32, -73.0, 1.08, 14, false);
+  addCloudBonsaiTree(-56.8, SW_Y + 0.32, -75.9, 0.94, 15, false);
+  // 4 lush multi-trunk cloud-pruned Bandung bonsais lining North inner curved garden bed right behind Golden Stone Lion (Photo 3!)
+  addCloudBonsaiTree(-56.8, SW_Y + 0.32, -107.4, 0.96, 16, false);
+  addCloudBonsaiTree(-56.95, SW_Y + 0.32, -110.5, 1.08, 17, false);
+  addCloudBonsaiTree(-56.75, SW_Y + 0.32, -113.6, 1.02, 18, false);
+  addCloudBonsaiTree(-56.9, SW_Y + 0.32, -116.4, 1.12, 19, false);
 
   // Continuous low stainless-steel post (h = 0.82m) + sagging metallic silver catenary chain fence
   const chainPts: THREE.Vector3[] = [];
@@ -1680,10 +2262,10 @@ export function buildUnikomSmartBuilding(
     const pz = lawnZMax - (i / frontPostCount) * (lawnZMax - (lawnZMin + 0.4));
     chainPts.push(new THREE.Vector3(-47.52, SW_Y + 0.78, pz));
   }
-  // Curved North driveway wraparound posts
-  chainPts.push(new THREE.Vector3(-48.35, SW_Y + 0.78, -115.4));
-  chainPts.push(new THREE.Vector3(-49.65, SW_Y + 0.78, -115.9));
-  chainPts.push(new THREE.Vector3(-50.85, SW_Y + 0.78, -115.5));
+  // Curved North driveway wraparound posts hugging lawn tip (never blocking 1-car exit curve at z = -116.7!)
+  chainPts.push(new THREE.Vector3(-48.35, SW_Y + 0.78, -113.8));
+  chainPts.push(new THREE.Vector3(-49.65, SW_Y + 0.78, -114.2));
+  chainPts.push(new THREE.Vector3(-50.85, SW_Y + 0.78, -113.8));
 
   for (let i = 0; i < chainPts.length; i += 1) {
     const pt = chainPts[i];
@@ -1712,20 +2294,20 @@ export function buildUnikomSmartBuilding(
   // 3 Ornate Black Dragon Pedestal Urns perched along the lawn curb
   addOrnateBlackUrn(-48.15, -72.8, 'FLOWERING');
   addOrnateBlackUrn(-48.15, -91.2, 'WEEPING');
-  addOrnateBlackUrn(-48.15, -113.6, 'BASIN');
+  addOrnateBlackUrn(-48.15, -112.4, 'BASIN');
 
-  // 11 Rich Multi-Branch Cloud-Pruned Bandung Bonsais framing the widened 54.4m facade (all deep/mid green!)
-  addCloudBonsaiTree(-49.35, SW_Y + 0.36, -68.8, 1.06, 1, false);
-  addCloudBonsaiTree(-49.65, SW_Y + 0.36, -73.6, 0.96, 2, false);
-  addCloudBonsaiTree(-49.25, SW_Y + 0.36, -78.4, 1.14, 3, false);
-  addCloudBonsaiTree(-49.6, SW_Y + 0.36, -83.2, 1.04, 4, false);
-  addCloudBonsaiTree(-49.35, SW_Y + 0.36, -87.4, 1.12, 5, false);
-  addCloudBonsaiTree(-49.3, SW_Y + 0.36, -93.2, 1.24, 6, false); // Hero tall center-right bonsai!
-  addCloudBonsaiTree(-49.65, SW_Y + 0.36, -97.6, 1.1, 7, false);
-  addCloudBonsaiTree(-49.4, SW_Y + 0.36, -101.8, 1.06, 8, false);
-  addCloudBonsaiTree(-49.55, SW_Y + 0.36, -106.0, 1.14, 9, false);
-  addCloudBonsaiTree(-49.7, SW_Y + 0.36, -110.2, 1.08, 10, false);
-  addCloudBonsaiTree(-50.0, SW_Y + 0.36, -113.8, 0.92, 11, false);
+  // 11 Rich Multi-Branch Cloud-Pruned Bandung Bonsais framing the widened 54.4m facade (strictly on z = -70.6..-112.4 lawn island!)
+  addCloudBonsaiTree(-49.55, SW_Y + 0.36, -71.0, 1.08, 1, false);
+  addCloudBonsaiTree(-49.75, SW_Y + 0.36, -75.0, 0.96, 2, false);
+  addCloudBonsaiTree(-49.4, SW_Y + 0.36, -79.2, 1.14, 3, false);
+  addCloudBonsaiTree(-49.7, SW_Y + 0.36, -83.4, 1.04, 4, false);
+  addCloudBonsaiTree(-49.45, SW_Y + 0.36, -87.6, 1.12, 5, false);
+  addCloudBonsaiTree(-49.4, SW_Y + 0.36, -93.0, 1.24, 6, false); // Hero tall center-right bonsai!
+  addCloudBonsaiTree(-49.75, SW_Y + 0.36, -97.4, 1.1, 7, false);
+  addCloudBonsaiTree(-49.5, SW_Y + 0.36, -101.6, 1.06, 8, false);
+  addCloudBonsaiTree(-49.65, SW_Y + 0.36, -105.6, 1.14, 9, false);
+  addCloudBonsaiTree(-49.8, SW_Y + 0.36, -109.2, 1.08, 10, false);
+  addCloudBonsaiTree(-49.85, SW_Y + 0.36, -112.2, 0.94, 11, false);
 
   // 2 White-blossoming Plumeria / Kamboja trees + 2 realistic subtle Bougainvillea mounds
   addKambojaTree(-49.55, SW_Y + 0.36, -107.8, 1.05);
@@ -1743,19 +2325,19 @@ export function buildUnikomSmartBuilding(
     h1: string;
     h2: string;
   }> = [
-    { z: -69.6, x: -51.05, rotY: Math.PI / 2 - 0.14, bg: '#dc2626', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
-    { z: -72.6, x: -51.1, rotY: Math.PI / 2 - 0.08, bg: '#eab308', acc: '#991b1b', h1: 'DIRGAHAYU', h2: 'SMART CAMPUS' },
-    { z: -75.6, x: -51.05, rotY: Math.PI / 2 - 0.04, bg: '#2563eb', acc: '#1d4ed8', h1: 'CONGRATULATIONS', h2: 'WISUDA UNIKOM' },
-    { z: -78.6, x: -51.0, rotY: Math.PI / 2 + 0.03, bg: '#dc2626', acc: '#7f1d1d', h1: 'SELAMAT & SUKSES', h2: 'AKREDITASI UNGGUL' },
-    { z: -81.8, x: -51.05, rotY: Math.PI / 2 - 0.04, bg: '#16a34a', acc: '#1e3a8a', h1: 'BRAVO UNIKOM', h2: 'KAMPUS JUARA' },
-    { z: -94.4, x: -51.05, rotY: Math.PI / 2 - 0.05, bg: '#eab308', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'DIES NATALIS' },
-    { z: -97.2, x: -51.1, rotY: Math.PI / 2 + 0.03, bg: '#2563eb', acc: '#0f766e', h1: 'BRAVO UNIKOM', h2: 'BANDUNG JUARA' },
-    { z: -100.0, x: -51.05, rotY: Math.PI / 2 - 0.04, bg: '#dc2626', acc: '#b91c1c', h1: 'SUKSES SELALU', h2: 'UNIKOM UNGGUL' },
-    { z: -102.8, x: -51.1, rotY: Math.PI / 2 + 0.06, bg: '#f59e0b', acc: '#7c2d12', h1: 'CONGRATULATIONS', h2: 'SMART BUILDING' },
-    { z: -105.6, x: -51.05, rotY: Math.PI / 2 + 0.06, bg: '#16a34a', acc: '#1e40af', h1: 'SELAMAT & SUKSES', h2: 'UNIVERSITAS KOMPUTER' },
-    { z: -108.6, x: -51.05, rotY: Math.PI / 2 + 0.08, bg: '#2563eb', acc: '#991b1b', h1: 'DIRGAHAYU', h2: 'UNIKOM BANDUNG' },
-    { z: -112.4, x: -51.0, rotY: Math.PI / 2 + 0.16, bg: '#dc2626', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
-    { z: -115.6, x: -51.5, rotY: Math.PI / 2 + 0.56, bg: '#f8fafc', acc: '#dc2626', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
+    { z: -71.4, x: -50.85, rotY: Math.PI / 2 - 0.14, bg: '#dc2626', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
+    { z: -73.8, x: -50.9, rotY: Math.PI / 2 - 0.08, bg: '#eab308', acc: '#991b1b', h1: 'DIRGAHAYU', h2: 'SMART CAMPUS' },
+    { z: -76.2, x: -50.85, rotY: Math.PI / 2 - 0.04, bg: '#2563eb', acc: '#1d4ed8', h1: 'CONGRATULATIONS', h2: 'WISUDA UNIKOM' },
+    { z: -78.8, x: -50.8, rotY: Math.PI / 2 + 0.03, bg: '#dc2626', acc: '#7f1d1d', h1: 'SELAMAT & SUKSES', h2: 'AKREDITASI UNGGUL' },
+    { z: -81.8, x: -50.85, rotY: Math.PI / 2 - 0.04, bg: '#16a34a', acc: '#1e3a8a', h1: 'BRAVO UNIKOM', h2: 'KAMPUS JUARA' },
+    { z: -94.4, x: -50.85, rotY: Math.PI / 2 - 0.05, bg: '#eab308', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'DIES NATALIS' },
+    { z: -97.2, x: -50.9, rotY: Math.PI / 2 + 0.03, bg: '#2563eb', acc: '#0f766e', h1: 'BRAVO UNIKOM', h2: 'BANDUNG JUARA' },
+    { z: -99.8, x: -50.85, rotY: Math.PI / 2 - 0.04, bg: '#dc2626', acc: '#b91c1c', h1: 'SUKSES SELALU', h2: 'UNIKOM UNGGUL' },
+    { z: -102.4, x: -50.9, rotY: Math.PI / 2 + 0.06, bg: '#f59e0b', acc: '#7c2d12', h1: 'CONGRATULATIONS', h2: 'SMART BUILDING' },
+    { z: -105.0, x: -50.85, rotY: Math.PI / 2 + 0.06, bg: '#16a34a', acc: '#1e40af', h1: 'SELAMAT & SUKSES', h2: 'UNIVERSITAS KOMPUTER' },
+    { z: -107.6, x: -50.85, rotY: Math.PI / 2 + 0.08, bg: '#2563eb', acc: '#991b1b', h1: 'DIRGAHAYU', h2: 'UNIKOM BANDUNG' },
+    { z: -110.0, x: -50.8, rotY: Math.PI / 2 + 0.14, bg: '#dc2626', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
+    { z: -112.0, x: -50.7, rotY: Math.PI / 2 + 0.24, bg: '#f8fafc', acc: '#dc2626', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
   ];
   for (const fb of flowerBoardSpecs) {
     const tex = trackTex(createFlowerBoardTexture(fb.bg, fb.acc, fb.h1, fb.h2));
@@ -1828,10 +2410,10 @@ export function buildUnikomSmartBuilding(
     gardenGroup.add(clothGroup);
   }
 
-  // Two orange traffic cones marking South approach & North curved upper walkway
+  // Two orange traffic cones centered inside South entry & North exit 1-car curved driveway mouths (exact Image 2 right of sloped wing-curb!)
   for (const [cx, cz] of [
-    [-49.2, -65.4],
-    [-49.2, -114.8],
+    [-49.8, -66.9],
+    [-50.4, -116.8],
   ] as const) {
     const cg = new THREE.Group();
     cg.position.set(cx, SW_Y + 0.01, cz);
@@ -1909,21 +2491,22 @@ export function buildUnikomSmartBuilding(
   }
   gardenGroup.add(eagleGroup);
 
-  // Sculpted Golden-Stone Guardian Lion Statue resting on rocky mound nestled against stone retaining wall
+  // Sculpted Golden-Stone Guardian Lion Statue perched on stacked-stone corner wall flanking North 1-car exit curve (Photo 3!)
   const lionGroup = new THREE.Group();
   lionGroup.name = 'UnikomSmartStoneLionStatue';
-  lionGroup.position.set(-50.6, SW_Y, -121.0);
+  lionGroup.position.set(-53.2, SW_Y, -118.4);
+  addBox(lionGroup, 3.6, 1.15, 0.85, -1.2, 0.575, 0, stoneWallMat, undefined, true);
   for (let i = 0; i < 4; i += 1) {
-    const rk = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.55, 0)), rockMoundMat);
-    rk.position.set((i - 1.5) * 0.35, 0.32, (i % 2) * 0.25);
-    rk.scale.set(1.2, 0.72, 1.0);
+    const rk = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.45, 0)), rockMoundMat);
+    rk.position.set((i - 1.5) * 0.32, 0.92, (i % 2) * 0.18);
+    rk.scale.set(1.15, 0.65, 0.95);
     lionGroup.add(rk);
   }
-  addBox(lionGroup, 0.64, 0.55, 0.92, 0, 0.85, 0, stoneLionMat, undefined, true);
-  const mane = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.36, 1)), stoneLionMat);
-  mane.position.set(0.24, 1.24, 0);
-  const lionHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.22, 10, 8)), stoneLionMat);
-  lionHead.position.set(0.42, 1.24, 0);
+  addBox(lionGroup, 0.66, 0.56, 0.94, 0, 1.38, 0, stoneLionMat, undefined, true);
+  const mane = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.38, 1)), stoneLionMat);
+  mane.position.set(0.26, 1.76, 0);
+  const lionHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.23, 10, 8)), stoneLionMat);
+  lionHead.position.set(0.44, 1.76, 0);
   lionGroup.add(mane, lionHead);
   gardenGroup.add(lionGroup);
 

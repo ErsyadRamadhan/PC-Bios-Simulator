@@ -462,6 +462,43 @@ function createBasementCheckeredTileTexture(): THREE.CanvasTexture | null {
 }
 
 /**
+ * High-density fine tropical micro-leaf botanical texture (eliminates smooth plastic spheres on shrubs & bonsais!).
+ */
+function createFineFoliageTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const rng = createRng(9183);
+
+  ctx.fillStyle = '#234a1e';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Layered dark shadow pockets & sunlit micro-leaves
+  for (let i = 0; i < 1800; i += 1) {
+    const x = rng() * 256;
+    const y = rng() * 256;
+    const rx = 2.5 + rng() * 5.0;
+    const ry = 1.6 + rng() * 3.0;
+    const ang = rng() * Math.PI;
+    const tone = rng();
+    ctx.fillStyle =
+      tone < 0.32
+        ? 'rgba(18, 42, 16, 0.85)'
+        : tone < 0.72
+          ? 'rgba(42, 86, 32, 0.82)'
+          : 'rgba(78, 128, 46, 0.78)';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  return configureRepeatTex(canvas, 2.2, 2.2, true);
+}
+
+/**
  * Dark charcoal-tinted architectural office window glass with sky reflection,
  * subtle dark tree-canopy shadow at bottom, and clean aluminum interior blinds hint.
  */
@@ -1240,6 +1277,7 @@ export function buildUnikomMiracleBuilding(
   const greenTileTex = trackTex(createGreenCeramicTileTexture());
   const miracleConcreteRampTex = trackTex(createMiracleConcreteRampTexture());
   const basementCheckeredTex = trackTex(createBasementCheckeredTileTexture());
+  const fineFoliageTex = trackTex(createFineFoliageTexture());
   const bniFasciaTex = trackTex(createBniStorefrontFasciaTexture());
   const bniAtmFasciaTex = trackTex(createBniAtmFasciaTexture());
   const bniAtmPylonTex = trackTex(createBniAtmPylonTexture());
@@ -1322,7 +1360,11 @@ export function buildUnikomMiracleBuilding(
     new THREE.MeshStandardMaterial({ color: 0x1a6838, roughness: 0.64, metalness: 0.06 })
   );
   const foliageMidMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b7f30, roughness: 0.8 })
+    new THREE.MeshStandardMaterial({
+      color: 0xa5cf88,
+      map: fineFoliageTex ?? undefined,
+      roughness: 0.86,
+    })
   );
   const greenTileMat = trackMat(
     new THREE.MeshPhysicalMaterial({
@@ -1504,10 +1546,18 @@ export function buildUnikomMiracleBuilding(
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42 })
   );
   const bonsaiDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2c6d2c, roughness: 0.82 })
+    new THREE.MeshStandardMaterial({
+      color: 0x7aa862,
+      map: fineFoliageTex ?? undefined,
+      roughness: 0.88,
+    })
   );
   const bonsaiLightMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x478c3a, roughness: 0.78 })
+    new THREE.MeshStandardMaterial({
+      color: 0xc2e29c,
+      map: fineFoliageTex ?? undefined,
+      roughness: 0.82,
+    })
   );
   const trunkMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x4e3c2d, roughness: 0.9 })
@@ -1649,8 +1699,8 @@ export function buildUnikomMiracleBuilding(
     if (isClerestory) {
       const step = baySpanZ * 0.29;
       const winW = Math.min(1.24, baySpanZ * 0.22);
-      const clH = 1.82;
-      const clCenterY = floorY + 1.62;
+      const clH = 1.52;
+      const clCenterY = floorY + 1.36;
       for (let i = 0; i < 3; i += 1) {
         const dz = (i - 1) * step;
         // Molded white outer frame + sill
@@ -1686,8 +1736,8 @@ export function buildUnikomMiracleBuilding(
       }
     } else {
       const winW = baySpanZ * 0.76;
-      const winH = 2.32;
-      const cy = floorY + 2.15;
+      const winH = 2.02;
+      const cy = floorY + 1.82;
       // Classical molded header cornice, side casings & projecting lower sill
       addBox(parent, 0.24, 0.18, winW + 0.52, frontX + 0.1, cy + winH * 0.5 + 0.16, centerZ, warmCorniceMat);
       addBox(parent, 0.2, 0.15, winW + 0.4, frontX + 0.09, cy - winH * 0.5 - 0.14, centerZ, warmCorniceMat);
@@ -1714,12 +1764,12 @@ export function buildUnikomMiracleBuilding(
   miracleGroup.add(forecourtGroup);
 
   // =========================================================================
-  // 3. ZONE A — SOUTH / LEFT 3-BAY WING (z = -26.2 .. -41.6, x = -57.8, h = 23.4m + 0.75m crown = 24.15m)
-  //    5 levels: 5.25m double-height Ground (BNI ATM + BNI Branch) + 4.50m Floors 2, 3, 4 + Floor 5 Clerestory
-  //    Signature 3D "UTV" letters (2.12m) + Giant "UTV" presenter billboard (9.4m x 3.25m)!
+  // 3. ZONE A — SOUTH / LEFT 3-BAY WING (z = -26.2 .. -41.6, x = -57.8, h = 19.2m + 0.45m crown = 19.65m)
+  //    True 1:1 Photo 3 height aligned with Smart Building's 4th arched window (~19.6m vs Smart 37.8m)!
+  //    5 levels: 4.6m Ground (BNI ATM + BNI Branch) + 3.6m Floors 2, 3, 4 + 3.3m Floor 5 Clerestory
   // =========================================================================
   const leftFrontX = -57.8;
-  const leftWingH = 23.4;
+  const leftWingH = 19.2;
   addBox(
     miracleGroup,
     14.6,
@@ -1732,28 +1782,28 @@ export function buildUnikomMiracleBuilding(
     'UnikomMiracleLeftWingBody',
     true
   );
-  // Heavy stepped neoclassical roof crown entablature (top 24.15m) + recessed zinc roof (rear >= -72.8!)
-  addBox(miracleGroup, 15.0, 0.4, 15.8, leftFrontX - 7.3, SW_Y + leftWingH + 0.2, -33.9, brightWhiteTrimMat);
-  addBox(miracleGroup, 15.4, 0.35, 16.0, leftFrontX - 7.2, SW_Y + leftWingH + 0.575, -33.9, warmCorniceMat);
-  addBox(miracleGroup, 13.4, 0.95, 14.0, leftFrontX - 7.9, SW_Y + leftWingH + 1.12, -33.9, zincRoofMat);
+  // Stepped neoclassical roof crown entablature (top 19.65m) + recessed zinc roof
+  addBox(miracleGroup, 15.0, 0.34, 15.8, leftFrontX - 7.3, SW_Y + leftWingH + 0.17, -33.9, brightWhiteTrimMat);
+  addBox(miracleGroup, 15.4, 0.28, 16.0, leftFrontX - 7.2, SW_Y + leftWingH + 0.46, -33.9, warmCorniceMat);
+  addBox(miracleGroup, 13.4, 0.72, 14.0, leftFrontX - 7.9, SW_Y + leftWingH + 0.88, -33.9, zincRoofMat);
 
-  // Horizontal stepped floor stringcourses across all 5 levels (5.25m ground + 4.50m upper floors!)
-  for (const cy of [5.25, 9.75, 14.25, 18.75, 22.8]) {
-    addBox(miracleGroup, 0.32, 0.3, 15.6, leftFrontX + 0.14, SW_Y + cy, -33.9, warmCorniceMat);
+  // Horizontal stepped floor stringcourses across all 5 levels (4.6m ground + 3.6m upper floors!)
+  for (const cy of [4.6, 8.2, 11.8, 15.4, 18.75]) {
+    addBox(miracleGroup, 0.32, 0.26, 15.6, leftFrontX + 0.14, SW_Y + cy, -33.9, warmCorniceMat);
   }
   // 4 full-height fluted classical pilasters separating the 3 window bays
   for (const pz of [-26.4, -31.4, -36.4, -41.4]) {
     addBox(miracleGroup, 0.32, leftWingH, 0.5, leftFrontX + 0.14, SW_Y + leftWingH * 0.5, pz, brightWhiteTrimMat);
-    addBox(miracleGroup, 0.4, 0.32, 0.62, leftFrontX + 0.16, SW_Y + 22.6, pz, warmCorniceMat);
+    addBox(miracleGroup, 0.4, 0.28, 0.62, leftFrontX + 0.16, SW_Y + 18.6, pz, warmCorniceMat);
   }
 
   // 3 window bays across Floors 2, 3, 4 & Floor 5 Clerestory (tilt vents on left bay like 95 Jl. Dipati Ukur!)
   const leftBayZs = [-28.9, -33.9, -38.9];
   leftBayZs.forEach((bz, idx) => {
-    addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 5.45, false);
-    addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 9.95, false);
-    addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 14.45, false);
-    addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 18.95, true, idx === 0);
+    addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 4.75, false);
+    addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 8.35, false);
+    addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 11.95, false);
+    addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 15.55, true, idx === 0);
   });
 
   // --- 3A. GROUND FLOOR: PROTRUDING BNI ATM KIOSK + 5.45m BNI PYLON + BNI UNIKOM BRANCH ---
@@ -1887,49 +1937,49 @@ export function buildUnikomMiracleBuilding(
   ];
   for (const l of utvLetters) {
     const geo = trackGeo(
-      new THREE.ExtrudeGeometry(createBlockLetterShape(l.ch, 1.76, 2.12), {
-        depth: 0.28,
+      new THREE.ExtrudeGeometry(createBlockLetterShape(l.ch, 1.56, 1.85), {
+        depth: 0.26,
         bevelEnabled: true,
-        bevelThickness: 0.036,
-        bevelSize: 0.028,
+        bevelThickness: 0.032,
+        bevelSize: 0.024,
         bevelSegments: 2,
       })
     );
-    geo.translate(0, 0, -0.14);
+    geo.translate(0, 0, -0.13);
     const mesh = new THREE.Mesh(geo, l.mat);
-    mesh.position.set(leftFrontX + 1.42, SW_Y + 5.34, l.z);
+    mesh.position.set(leftFrontX + 1.42, SW_Y + 4.72, l.z);
     mesh.rotation.y = Math.PI / 2;
     mesh.castShadow = true;
     utvGroup.add(mesh);
-    addBox(utvGroup, 0.36, 0.36, 0.08, leftFrontX + 1.22, SW_Y + 5.44, l.z, darkMetalMat);
+    addBox(utvGroup, 0.36, 0.32, 0.08, leftFrontX + 1.22, SW_Y + 4.82, l.z, darkMetalMat);
   }
 
   // Giant "UTV" presenter billboard spanning above the 3D UTV letters (9.24m x 3.60m, exact 2.567 aspect matching Image 3 & 4!)
-  addBox(utvGroup, 0.22, 3.74, 9.42, leftFrontX + 0.6, SW_Y + 9.75, -33.3, darkMetalMat, undefined, true);
+  addBox(utvGroup, 0.22, 3.74, 9.42, leftFrontX + 0.6, SW_Y + 8.55, -33.3, darkMetalMat, undefined, true);
   const utvBoardFace = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(9.24, 3.6)),
     utvBillboardMat
   );
   utvBoardFace.name = 'UnikomMiracleUtvBillboardPoster';
-  utvBoardFace.position.set(leftFrontX + 0.72, SW_Y + 9.75, -33.3);
+  utvBoardFace.position.set(leftFrontX + 0.72, SW_Y + 8.55, -33.3);
   utvBoardFace.rotation.y = Math.PI / 2;
   utvGroup.add(utvBoardFace);
   for (const lz of [-29.6, -32.0, -34.5, -37.0]) {
-    addBox(utvGroup, 0.62, 0.05, 0.05, leftFrontX + 0.92, SW_Y + 11.72, lz, darkMetalMat);
-    addBox(utvGroup, 0.16, 0.1, 0.22, leftFrontX + 1.22, SW_Y + 11.68, lz, darkMetalMat);
-    addBox(utvGroup, 0.5, 0.065, 0.065, leftFrontX + 0.26, SW_Y + 10.95, lz, darkMetalMat);
-    addBox(utvGroup, 0.5, 0.065, 0.065, leftFrontX + 0.26, SW_Y + 8.55, lz, darkMetalMat);
+    addBox(utvGroup, 0.62, 0.05, 0.05, leftFrontX + 0.92, SW_Y + 10.52, lz, darkMetalMat);
+    addBox(utvGroup, 0.16, 0.1, 0.22, leftFrontX + 1.22, SW_Y + 10.48, lz, darkMetalMat);
+    addBox(utvGroup, 0.5, 0.065, 0.065, leftFrontX + 0.26, SW_Y + 9.75, lz, darkMetalMat);
+    addBox(utvGroup, 0.5, 0.065, 0.065, leftFrontX + 0.26, SW_Y + 7.35, lz, darkMetalMat);
   }
   miracleGroup.add(utvGroup);
 
   // Large vibrant UNIKOM accreditation vertical wall banner on South return wall (5.2m x 8.4m, strictly max.z <= -25.8!)
-  addBox(miracleGroup, 5.2, 8.4, 0.12, -55.4, SW_Y + 9.6, -26.15, darkMetalMat);
+  addBox(miracleGroup, 5.2, 8.4, 0.12, -55.4, SW_Y + 8.4, -26.15, darkMetalMat);
   const southBannerFace = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(5.06, 8.26)),
     southBannerMat
   );
   southBannerFace.name = 'UnikomMiracleSouthBillboardPoster';
-  southBannerFace.position.set(-55.4, SW_Y + 9.6, -26.07);
+  southBannerFace.position.set(-55.4, SW_Y + 8.4, -26.07);
   miracleGroup.add(southBannerFace);
 
   let disposed = false;
@@ -2005,10 +2055,10 @@ export function buildUnikomMiracleBuilding(
   }
 
   // =========================================================================
-  // 4. ZONE B — CENTER-LEFT RECESSED BAY (z = -41.6 .. -46.0, x = -58.6, h = 21.6m)
+  // 4. ZONE B — CENTER-LEFT RECESSED BAY (z = -41.6 .. -46.0, x = -58.6, h = 19.2m)
   // =========================================================================
   const midFrontX = -58.6;
-  const midWingH = 21.6;
+  const midWingH = 19.2;
   addBox(
     miracleGroup,
     14.6,
@@ -2021,16 +2071,16 @@ export function buildUnikomMiracleBuilding(
     'UnikomMiracleMidLeftBay',
     true
   );
-  addBox(miracleGroup, 15.0, 0.44, 4.6, midFrontX - 7.2, SW_Y + midWingH + 0.22, -43.8, warmCorniceMat);
-  for (const cy of [5.25, 9.5, 13.75, 18.0, 21.1]) {
-    addBox(miracleGroup, 0.28, 0.26, 4.5, midFrontX + 0.12, SW_Y + cy, -43.8, warmCorniceMat);
+  addBox(miracleGroup, 15.0, 0.42, 4.6, midFrontX - 7.2, SW_Y + midWingH + 0.21, -43.8, warmCorniceMat);
+  for (const cy of [4.6, 8.2, 11.8, 15.4, 18.75]) {
+    addBox(miracleGroup, 0.28, 0.24, 4.5, midFrontX + 0.12, SW_Y + cy, -43.8, warmCorniceMat);
   }
-  // Ground dark lounge glass (4.15m tall) + Floors 2, 3, 4 horizontal windows + Floor 5 clerestory
-  addBox(miracleGroup, 0.18, 4.15, 3.6, midFrontX + 0.08, SW_Y + 2.1, -43.8, lobbyDarkGlassMat);
-  addMiracleWindowBay(miracleGroup, midFrontX, -43.8, 3.8, SW_Y + 5.4, false);
-  addMiracleWindowBay(miracleGroup, midFrontX, -43.8, 3.8, SW_Y + 9.65, false);
-  addMiracleWindowBay(miracleGroup, midFrontX, -43.8, 3.8, SW_Y + 13.9, false);
-  addMiracleWindowBay(miracleGroup, midFrontX, -43.8, 3.8, SW_Y + 18.0, true);
+  // Ground dark lounge glass (3.7m tall) + Floors 2, 3, 4 horizontal windows + Floor 5 clerestory
+  addBox(miracleGroup, 0.18, 3.7, 3.6, midFrontX + 0.08, SW_Y + 1.88, -43.8, lobbyDarkGlassMat);
+  addMiracleWindowBay(miracleGroup, midFrontX, -43.8, 3.8, SW_Y + 4.75, false);
+  addMiracleWindowBay(miracleGroup, midFrontX, -43.8, 3.8, SW_Y + 8.35, false);
+  addMiracleWindowBay(miracleGroup, midFrontX, -43.8, 3.8, SW_Y + 11.95, false);
+  addMiracleWindowBay(miracleGroup, midFrontX, -43.8, 3.8, SW_Y + 15.55, true);
 
   // Lush potted tropical palms tucked in inner corner beside Zone B
   const palmCluster = new THREE.Group();
@@ -2049,46 +2099,46 @@ export function buildUnikomMiracleBuilding(
 
   // =========================================================================
   // 5. ZONE C — PROJECTING CENTER "The MIRACLE" TOWER & 2-COLUMN PORTICO
-  //    (z = -46.0 .. -52.6, front face x = -57.0, height 26.4m + 0.85m crown = 27.25m — 1:1 scale!)
+  //    (z = -46.0 .. -52.6, front face x = -57.0, height 21.6m + 0.80m crown = 22.40m — exact 59% of 37.8m Smart Building!)
   // =========================================================================
   const towerFrontX = -57.0;
   const towerZ = -49.3;
-  const towerH = 26.4;
+  const towerH = 21.6;
   const towerGroup = new THREE.Group();
   towerGroup.name = 'UnikomMiracleCenterTower';
 
   // Main projecting tower shaft (rear at -72.4 >= -76.0!)
   addBox(towerGroup, 15.4, towerH, 6.6, towerFrontX - 7.7, SW_Y + towerH * 0.5, towerZ, whiteStuccoMat, undefined, true);
-  // Deep 3-tier neoclassical crown entablature & stepped cornice (top 27.25m!)
-  addBox(towerGroup, 15.7, 0.42, 7.0, towerFrontX - 7.65, SW_Y + towerH - 0.65, towerZ, brightWhiteTrimMat);
-  addBox(towerGroup, 16.0, 0.42, 7.3, towerFrontX - 7.6, SW_Y + towerH + 0.16, towerZ, warmCorniceMat);
-  addBox(towerGroup, 16.2, 0.46, 7.6, towerFrontX - 7.5, SW_Y + towerH + 0.62, towerZ, brightWhiteTrimMat);
-  addBox(towerGroup, 0.16, 1.55, 5.1, towerFrontX + 0.06, SW_Y + 24.6, towerZ, warmCorniceMat);
+  // 3-tier neoclassical crown entablature & stepped cornice (top 22.40m, aligned with Smart Building's 5th arched window!)
+  addBox(towerGroup, 15.7, 0.36, 7.0, towerFrontX - 7.65, SW_Y + towerH - 0.52, towerZ, brightWhiteTrimMat);
+  addBox(towerGroup, 16.0, 0.36, 7.3, towerFrontX - 7.6, SW_Y + towerH + 0.18, towerZ, warmCorniceMat);
+  addBox(towerGroup, 16.2, 0.42, 7.6, towerFrontX - 7.5, SW_Y + towerH + 0.59, towerZ, brightWhiteTrimMat);
+  addBox(towerGroup, 0.16, 1.35, 5.1, towerFrontX + 0.06, SW_Y + 20.1, towerZ, warmCorniceMat);
 
   // Horizontal rusticated stone bands wrapping all 3 projecting sides of tower
-  for (const cy of [6.4, 10.6, 14.8, 19.0, 23.2]) {
-    addBox(towerGroup, 2.35, 0.34, 6.86, towerFrontX - 1.0, SW_Y + cy, towerZ, warmCorniceMat);
+  for (const cy of [5.2, 8.8, 12.4, 16.0, 19.35]) {
+    addBox(towerGroup, 2.35, 0.3, 6.86, towerFrontX - 1.0, SW_Y + cy, towerZ, warmCorniceMat);
   }
   // Corner white pilasters flanking the center tower
   for (const cz of [towerZ - 3.12, towerZ + 3.12]) {
-    addBox(towerGroup, 0.34, towerH - 0.9, 0.5, towerFrontX + 0.14, SW_Y + (towerH - 0.9) * 0.5, cz, brightWhiteTrimMat);
+    addBox(towerGroup, 0.34, towerH - 0.8, 0.5, towerFrontX + 0.14, SW_Y + (towerH - 0.8) * 0.5, cz, brightWhiteTrimMat);
   }
 
-  // Signature Center Continuous Dark-Glass Vertical Spine (y = 6.4 .. 23.1)
-  addBox(towerGroup, 0.22, 16.7, 1.82, towerFrontX + 0.08, SW_Y + 14.75, towerZ, windowGlassMat);
-  for (const sy of [8.5, 10.6, 12.7, 14.8, 16.9, 19.0, 21.1]) {
-    addBox(towerGroup, 0.26, 0.09, 1.88, towerFrontX + 0.1, SW_Y + sy, towerZ, darkMetalMat);
+  // Signature Center Continuous Dark-Glass Vertical Spine (y = 5.2 .. 19.3)
+  addBox(towerGroup, 0.22, 14.1, 1.82, towerFrontX + 0.08, SW_Y + 12.25, towerZ, windowGlassMat);
+  for (const sy of [7.0, 8.8, 10.6, 12.4, 14.2, 16.0, 17.8]) {
+    addBox(towerGroup, 0.26, 0.08, 1.88, towerFrontX + 0.1, SW_Y + sy, towerZ, darkMetalMat);
   }
   for (const sz of [towerZ - 0.92, towerZ + 0.92]) {
-    addBox(towerGroup, 0.26, 16.8, 0.09, towerFrontX + 0.1, SW_Y + 14.75, sz, darkMetalMat);
+    addBox(towerGroup, 0.26, 14.2, 0.09, towerFrontX + 0.1, SW_Y + 12.25, sz, darkMetalMat);
   }
 
   // Segmented Floor-by-Floor Flanking Frosted Glass-Block Shafts
   const gbBands: Array<[number, number]> = [
-    [6.7, 3.55],
-    [10.9, 3.55],
-    [15.1, 3.55],
-    [19.3, 3.3],
+    [5.48, 2.98],
+    [9.08, 2.98],
+    [12.68, 2.98],
+    [16.28, 2.74],
   ];
   for (const gbz of [towerZ - 1.9, towerZ + 1.9]) {
     for (const [yBot, segH] of gbBands) {
@@ -2116,96 +2166,96 @@ export function buildUnikomMiracleBuilding(
   }
 
   // Ground-Floor 2-Column Classical Entrance Portico (x = -57.0 .. -52.4, z = -45.7 .. -52.9)
-  addBox(towerGroup, 4.6, 0.72, 7.2, towerFrontX + 2.3, SW_Y + 5.92, towerZ, brightWhiteTrimMat, undefined, true);
-  addBox(towerGroup, 4.82, 0.22, 7.42, towerFrontX + 2.35, SW_Y + 6.36, towerZ, warmCorniceMat);
-  // Warm recessed soffit ceiling glow under portico (clear headroom 5.54m!)
-  addBox(towerGroup, 2.7, 0.06, 5.4, towerFrontX + 2.1, SW_Y + 5.54, towerZ, warmLobbyGlowMat);
+  addBox(towerGroup, 4.6, 0.64, 7.2, towerFrontX + 2.3, SW_Y + 4.82, towerZ, brightWhiteTrimMat, undefined, true);
+  addBox(towerGroup, 4.82, 0.2, 7.42, towerFrontX + 2.35, SW_Y + 5.2, towerZ, warmCorniceMat);
+  // Warm recessed soffit ceiling glow under portico (clear headroom 4.48m!)
+  addBox(towerGroup, 2.7, 0.06, 5.4, towerFrontX + 2.1, SW_Y + 4.48, towerZ, warmLobbyGlowMat);
 
-  // 2 Stout Classical Round White Columns with square pedestals & molded capitals (x = -53.2, h = 4.9m!)
+  // 2 Stout Classical Round White Columns with square pedestals & molded capitals (x = -53.2, h = 3.92m!)
   for (const cz of [towerZ - 2.75, towerZ + 2.75]) {
-    addBox(towerGroup, 0.86, 0.48, 0.86, towerFrontX + 3.8, SW_Y + 0.24, cz, warmCorniceMat, undefined, true);
+    addBox(towerGroup, 0.86, 0.44, 0.86, towerFrontX + 3.8, SW_Y + 0.22, cz, warmCorniceMat, undefined, true);
     const col = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.32, 0.36, 4.9, 16)),
+      trackGeo(new THREE.CylinderGeometry(0.32, 0.36, 3.92, 16)),
       brightWhiteTrimMat
     );
-    col.position.set(towerFrontX + 3.8, SW_Y + 2.93, cz);
+    col.position.set(towerFrontX + 3.8, SW_Y + 2.4, cz);
     col.castShadow = true;
     towerGroup.add(col);
-    addBox(towerGroup, 0.84, 0.28, 0.84, towerFrontX + 3.8, SW_Y + 5.44, cz, warmCorniceMat);
+    addBox(towerGroup, 0.84, 0.26, 0.84, towerFrontX + 3.8, SW_Y + 4.42, cz, warmCorniceMat);
   }
   // Recessed deep glass lobby entrance + entry steps
-  addBox(towerGroup, 0.22, 5.15, 5.4, towerFrontX + 0.08, SW_Y + 2.6, towerZ, lobbyDarkGlassMat);
-  addBox(towerGroup, 0.14, 3.6, 0.08, towerFrontX + 0.18, SW_Y + 1.9, towerZ, silverAluMat);
+  addBox(towerGroup, 0.22, 4.35, 5.4, towerFrontX + 0.08, SW_Y + 2.2, towerZ, lobbyDarkGlassMat);
+  addBox(towerGroup, 0.14, 3.2, 0.08, towerFrontX + 0.18, SW_Y + 1.65, towerZ, silverAluMat);
   addBox(towerGroup, 0.9, 0.16, 5.0, towerFrontX + 0.45, SW_Y + 0.08, towerZ, warmCorniceMat);
 
-  // True 3D Extruded Royal-Blue "UNIK[Crest]M" Roof-of-Portico Letters (y = 6.48m, 1.44m tall!)
+  // True 3D Extruded Royal-Blue "UNIK[Crest]M" Roof-of-Portico Letters (y = 5.32m, 1.32m tall!)
   const unikomSignGroup = new THREE.Group();
   unikomSignGroup.name = 'UnikomMiraclePortico3DSign';
   const porticoLetterSpecs: Array<{ ch: string; z: number; w: number }> = [
-    { ch: 'U', z: towerZ + 2.78, w: 0.96 },
-    { ch: 'N', z: towerZ + 1.68, w: 0.96 },
-    { ch: 'I', z: towerZ + 0.84, w: 0.56 },
-    { ch: 'K', z: towerZ - 0.02, w: 0.96 },
-    { ch: 'M', z: towerZ - 2.52, w: 1.14 },
+    { ch: 'U', z: towerZ + 2.78, w: 0.9 },
+    { ch: 'N', z: towerZ + 1.68, w: 0.9 },
+    { ch: 'I', z: towerZ + 0.84, w: 0.52 },
+    { ch: 'K', z: towerZ - 0.02, w: 0.9 },
+    { ch: 'M', z: towerZ - 2.52, w: 1.06 },
   ];
   for (const pl of porticoLetterSpecs) {
     const geo = trackGeo(
-      new THREE.ExtrudeGeometry(createBlockLetterShape(pl.ch, pl.w, 1.44), {
-        depth: 0.24,
+      new THREE.ExtrudeGeometry(createBlockLetterShape(pl.ch, pl.w, 1.32), {
+        depth: 0.22,
         bevelEnabled: true,
-        bevelThickness: 0.028,
-        bevelSize: 0.024,
+        bevelThickness: 0.026,
+        bevelSize: 0.022,
         bevelSegments: 2,
       })
     );
-    geo.translate(0, 0, -0.12);
+    geo.translate(0, 0, -0.11);
     const lMesh = new THREE.Mesh(geo, unikomBlueMat);
-    lMesh.position.set(towerFrontX + 4.35, SW_Y + 6.48, pl.z);
+    lMesh.position.set(towerFrontX + 4.35, SW_Y + 5.32, pl.z);
     lMesh.rotation.y = Math.PI / 2;
     lMesh.castShadow = true;
     unikomSignGroup.add(lMesh);
   }
-  // 3D Circular UNIKOM Gold-and-Blue Crest Disc replacing 'O' (radius 0.72)
+  // 3D Circular UNIKOM Gold-and-Blue Crest Disc replacing 'O' (radius 0.66)
   const crestOuter = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.72, 0.72, 0.24, 20)),
+    trackGeo(new THREE.CylinderGeometry(0.66, 0.66, 0.22, 20)),
     unikomBlueMat
   );
   crestOuter.rotation.z = Math.PI / 2;
-  crestOuter.position.set(towerFrontX + 4.35, SW_Y + 7.2, towerZ - 1.2);
+  crestOuter.position.set(towerFrontX + 4.35, SW_Y + 5.98, towerZ - 1.2);
   const crestGold = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.55, 0.55, 0.27, 20)),
+    trackGeo(new THREE.CylinderGeometry(0.5, 0.5, 0.25, 20)),
     utvGoldMat
   );
   crestGold.rotation.z = Math.PI / 2;
-  crestGold.position.set(towerFrontX + 4.35, SW_Y + 7.2, towerZ - 1.2);
+  crestGold.position.set(towerFrontX + 4.35, SW_Y + 5.98, towerZ - 1.2);
   const crestInner = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.29, 16)),
+    trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.27, 16)),
     unikomBlueMat
   );
   crestInner.rotation.z = Math.PI / 2;
-  crestInner.position.set(towerFrontX + 4.35, SW_Y + 7.2, towerZ - 1.2);
+  crestInner.position.set(towerFrontX + 4.35, SW_Y + 5.98, towerZ - 1.2);
   unikomSignGroup.add(crestOuter, crestGold, crestInner);
   towerGroup.add(unikomSignGroup);
 
   // Subtle decorative greenery peeking over portico roof corner
   for (let i = 0; i < 4; i += 1) {
     const leaf = new THREE.Mesh(
-      trackGeo(new THREE.DodecahedronGeometry(0.3, 0)),
+      trackGeo(new THREE.DodecahedronGeometry(0.28, 0)),
       i % 2 === 0 ? bonsaiDarkMat : bonsaiLightMat
     );
-    leaf.position.set(towerFrontX + 2.8 + i * 0.28, SW_Y + 6.65 + (i % 2) * 0.14, towerZ + 2.85);
+    leaf.position.set(towerFrontX + 2.8 + i * 0.28, SW_Y + 5.48 + (i % 2) * 0.14, towerZ + 2.85);
     towerGroup.add(leaf);
   }
   miracleGroup.add(towerGroup);
 
   // =========================================================================
-  // 6. ZONE D — CENTER-RIGHT "NO SMOKING" BAY (z = -52.6 .. -58.8, x = -58.6, h = 21.6m)
-  //    + FAR-RIGHT VERTICAL WING (z = -58.8 .. -63.8, x = -58.8, h = 20.2m)
+  // 6. ZONE D — CENTER-RIGHT "NO SMOKING" BAY (z = -52.6 .. -58.8, x = -58.6, h = 19.2m)
+  //    + FAR-RIGHT VERTICAL WING (z = -58.8 .. -62.1, x = -58.8, h = 16.6m)
   // =========================================================================
   const rightBayGroup = new THREE.Group();
   rightBayGroup.name = 'UnikomMiracleRightWings';
 
-  // 6A. Center-Right Recessed Bay (z = -52.6 .. -58.8, front face x = -58.6, h = 21.6m)
+  // 6A. Center-Right Recessed Bay (z = -52.6 .. -58.8, front face x = -58.6, h = 19.2m)
   addBox(
     rightBayGroup,
     14.6,
@@ -2218,42 +2268,42 @@ export function buildUnikomMiracleBuilding(
     'UnikomMiracleMainBody',
     true
   );
-  addBox(rightBayGroup, 15.0, 0.44, 6.4, midFrontX - 7.2, SW_Y + midWingH + 0.22, -55.7, warmCorniceMat);
-  for (const cy of [5.25, 9.5, 13.75, 18.0, 21.1]) {
-    addBox(rightBayGroup, 0.28, 0.26, 6.3, midFrontX + 0.12, SW_Y + cy, -55.7, warmCorniceMat);
+  addBox(rightBayGroup, 15.0, 0.42, 6.4, midFrontX - 7.2, SW_Y + midWingH + 0.21, -55.7, warmCorniceMat);
+  for (const cy of [4.6, 8.2, 11.8, 15.4, 18.75]) {
+    addBox(rightBayGroup, 0.28, 0.24, 6.3, midFrontX + 0.12, SW_Y + cy, -55.7, warmCorniceMat);
   }
   // Floors 2, 3, 4 horizontal windows + Floor 5 clerestory
-  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7, 5.1, SW_Y + 5.4, false);
-  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7, 5.1, SW_Y + 9.65, false);
-  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7, 5.1, SW_Y + 13.9, false);
-  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7, 5.1, SW_Y + 18.0, true);
+  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7, 5.1, SW_Y + 4.75, false);
+  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7, 5.1, SW_Y + 8.35, false);
+  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7, 5.1, SW_Y + 11.95, false);
+  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7, 5.1, SW_Y + 15.55, true);
 
-  // Ground floor recessed dark lounge glass (3.88m tall!), low iron railing & 2.50m service door
-  addBox(rightBayGroup, 0.2, 3.88, 4.1, midFrontX + 0.08, SW_Y + 2.02, -55.0, lobbyDarkGlassMat);
-  addBox(rightBayGroup, 0.16, 2.62, 1.08, midFrontX + 0.1, SW_Y + 1.33, -57.95, brightWhiteTrimMat);
-  addBox(rightBayGroup, 0.18, 2.5, 0.98, midFrontX + 0.12, SW_Y + 1.31, -57.95, bronzeCladMat);
-  // Low dark-iron balcony/window railing in front of ground lounge glass (h = 0.88m)
-  addBox(rightBayGroup, 0.06, 0.06, 4.3, midFrontX + 0.44, SW_Y + 0.88, -55.0, darkMetalMat);
+  // Ground floor recessed dark lounge glass (3.55m tall!), low iron railing & 2.40m service door
+  addBox(rightBayGroup, 0.2, 3.55, 4.1, midFrontX + 0.08, SW_Y + 1.85, -55.0, lobbyDarkGlassMat);
+  addBox(rightBayGroup, 0.16, 2.5, 1.08, midFrontX + 0.1, SW_Y + 1.28, -57.95, brightWhiteTrimMat);
+  addBox(rightBayGroup, 0.18, 2.4, 0.98, midFrontX + 0.12, SW_Y + 1.26, -57.95, bronzeCladMat);
+  // Low dark-iron balcony/window railing in front of ground lounge glass (h = 0.86m)
+  addBox(rightBayGroup, 0.06, 0.06, 4.3, midFrontX + 0.44, SW_Y + 0.86, -55.0, darkMetalMat);
   for (let rz = -57.05; rz <= -52.95; rz += 0.34) {
-    addBox(rightBayGroup, 0.03, 0.84, 0.03, midFrontX + 0.44, SW_Y + 0.44, rz, darkMetalMat);
+    addBox(rightBayGroup, 0.03, 0.82, 0.03, midFrontX + 0.44, SW_Y + 0.43, rz, darkMetalMat);
   }
-  // Exact white-blue-red "UNIKOM UNGGUL / BEBAS ASAP ROKOK / NO SMOKING AREA !!!" banner at y = 4.58m!
-  addBox(rightBayGroup, 0.08, 1.15, 5.45, midFrontX + 0.28, SW_Y + 4.58, -55.7, brightWhiteTrimMat);
+  // Exact white-blue-red "UNIKOM UNGGUL / BEBAS ASAP ROKOK / NO SMOKING AREA !!!" banner at y = 4.12m!
+  addBox(rightBayGroup, 0.08, 1.08, 5.45, midFrontX + 0.28, SW_Y + 4.12, -55.7, brightWhiteTrimMat);
   const noSmokeFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(5.36, 1.08)),
+    trackGeo(new THREE.PlaneGeometry(5.36, 1.0)),
     noSmokingMat
   );
-  noSmokeFace.position.set(midFrontX + 0.34, SW_Y + 4.58, -55.7);
+  noSmokeFace.position.set(midFrontX + 0.34, SW_Y + 4.12, -55.7);
   noSmokeFace.rotation.y = Math.PI / 2;
   rightBayGroup.add(noSmokeFace);
   // Black exterior bundled conduit running along transom above No Smoking banner & down right corner
-  addBox(rightBayGroup, 0.07, 0.07, 6.2, midFrontX + 0.24, SW_Y + 5.22, -55.7, darkMetalMat);
-  addBox(rightBayGroup, 0.07, 5.16, 0.07, midFrontX + 0.24, SW_Y + 2.62, -58.75, darkMetalMat);
+  addBox(rightBayGroup, 0.07, 0.07, 6.2, midFrontX + 0.24, SW_Y + 4.72, -55.7, darkMetalMat);
+  addBox(rightBayGroup, 0.07, 4.66, 0.07, midFrontX + 0.24, SW_Y + 2.36, -58.75, darkMetalMat);
 
-  // 6B. Far-Right Vertical-Window Connector Wing (z = -58.8 .. -62.1, front x = -58.8, h = 20.2m)
-  // Upper facade starts cleanly at SW_Y + 1.15 right above the silver wrought-iron basement garage double gate!
+  // 6B. Far-Right Vertical-Window Connector Wing (z = -58.8 .. -62.1, front x = -58.8, h = 16.6m + 0.32m cornice = 16.92m)
+  // Exact Photo 3 height aligned with top of Smart Building's 3rd arched window!
   const farFrontX = -58.8;
-  const farH = 20.2;
+  const farH = 16.6;
   const farUpperH = farH - 1.15;
   addBox(
     rightBayGroup,
@@ -2270,27 +2320,34 @@ export function buildUnikomMiracleBuilding(
   // Crisp white structural side piers flanking the gated basement opening down to basement slab
   addBox(rightBayGroup, 1.2, 3.05, 0.24, farFrontX - 0.6, SW_Y - 0.35, -58.92, whiteStuccoMat, undefined, true);
   addBox(rightBayGroup, 1.2, 3.05, 0.24, farFrontX - 0.6, SW_Y - 0.35, -61.98, whiteStuccoMat, undefined, true);
-  addBox(rightBayGroup, 14.6, 0.36, 3.5, farFrontX - 7.0, SW_Y + farH + 0.18, -60.45, warmCorniceMat);
-  for (const cy of [1.25, 5.3, 9.65, 14.0, 18.25]) {
-    addBox(rightBayGroup, 0.22, 0.22, 3.4, farFrontX + 0.09, SW_Y + cy, -60.45, warmCorniceMat);
+  addBox(rightBayGroup, 14.6, 0.32, 3.5, farFrontX - 7.0, SW_Y + farH + 0.16, -60.45, warmCorniceMat);
+  for (const cy of [1.25, 4.65, 8.1, 11.55, 15.0]) {
+    addBox(rightBayGroup, 0.22, 0.2, 3.4, farFrontX + 0.09, SW_Y + cy, -60.45, warmCorniceMat);
   }
-  // Photo 2 exact cadence: 4 stacked tall vertical dark-tinted windows with crisp 2x2 aluminum mullions
-  for (const wy of [3.1, 7.45, 11.8, 16.15]) {
-    addBox(rightBayGroup, 0.14, 3.45, 1.62, farFrontX + 0.06, SW_Y + wy, -60.45, brightWhiteTrimMat);
-    addBox(rightBayGroup, 0.16, 3.3, 1.44, farFrontX + 0.1, SW_Y + wy, -60.45, windowGlassMat);
-    addBox(rightBayGroup, 0.18, 0.065, 1.46, farFrontX + 0.12, SW_Y + wy, -60.45, darkMetalMat);
-    addBox(rightBayGroup, 0.18, 3.32, 0.06, farFrontX + 0.12, SW_Y + wy, -60.45, darkMetalMat);
+  // Photo 2 & 3 exact cadence: 4 stacked tall vertical dark-tinted windows with crisp 2x2 aluminum mullions
+  for (const wy of [2.95, 6.4, 9.85, 13.3]) {
+    addBox(rightBayGroup, 0.14, 2.98, 1.62, farFrontX + 0.06, SW_Y + wy, -60.45, brightWhiteTrimMat);
+    addBox(rightBayGroup, 0.16, 2.84, 1.44, farFrontX + 0.1, SW_Y + wy, -60.45, windowGlassMat);
+    addBox(rightBayGroup, 0.18, 0.06, 1.46, farFrontX + 0.12, SW_Y + wy, -60.45, darkMetalMat);
+    addBox(rightBayGroup, 0.18, 2.86, 0.06, farFrontX + 0.12, SW_Y + wy, -60.45, darkMetalMat);
   }
-  // Photo 2 cantilevered dark-steel service AC catwalk balconies + safety railings on North return wall facing open sky alley!
-  for (const by of [5.3, 9.65]) {
-    addBox(rightBayGroup, 6.6, 0.1, 0.62, farFrontX - 4.1, SW_Y + by, -62.42, darkMetalMat);
-    addBox(rightBayGroup, 6.6, 0.045, 0.045, farFrontX - 4.1, SW_Y + by + 0.92, -62.71, darkMetalMat);
-    addBox(rightBayGroup, 6.6, 0.035, 0.035, farFrontX - 4.1, SW_Y + by + 0.48, -62.71, darkMetalMat);
-    for (let rx = farFrontX - 0.9; rx >= farFrontX - 7.3; rx -= 0.8) {
-      addBox(rightBayGroup, 0.035, 0.92, 0.035, rx, SW_Y + by + 0.46, -62.71, darkMetalMat);
+  // Photo 2 North return wall (z = -62.12) facing the open alley above PIQIE (strictly below 16.6m parapet!)
+  for (const sy of [7.35, 10.9, 14.2]) {
+    for (const sx of [farFrontX - 3.3, farFrontX - 7.8]) {
+      addBox(rightBayGroup, 2.4, 1.85, 0.14, sx, SW_Y + sy, -62.14, brightWhiteTrimMat);
+      addBox(rightBayGroup, 2.24, 1.72, 0.16, sx, SW_Y + sy, -62.16, windowGlassMat);
+      addBox(rightBayGroup, 0.06, 1.72, 0.18, sx, SW_Y + sy, -62.17, darkMetalMat);
     }
-    for (const ax of [farFrontX - 2.4, farFrontX - 5.1]) {
-      addBox(rightBayGroup, 0.72, 0.56, 0.34, ax, SW_Y + by + 0.34, -62.32, acUnitMat, undefined, true);
+  }
+  for (const by of [6.25, 9.8]) {
+    addBox(rightBayGroup, 9.2, 0.1, 0.58, farFrontX - 5.4, SW_Y + by, -62.39, darkMetalMat);
+    addBox(rightBayGroup, 9.2, 0.045, 0.045, farFrontX - 5.4, SW_Y + by + 0.88, -62.66, darkMetalMat);
+    addBox(rightBayGroup, 9.2, 0.035, 0.035, farFrontX - 5.4, SW_Y + by + 0.46, -62.66, darkMetalMat);
+    for (let rx = farFrontX - 1.1; rx >= farFrontX - 9.8; rx -= 1.05) {
+      addBox(rightBayGroup, 0.035, 0.88, 0.035, rx, SW_Y + by + 0.44, -62.66, darkMetalMat);
+    }
+    for (const ax of [farFrontX - 2.3, farFrontX - 5.2, farFrontX - 8.1]) {
+      addBox(rightBayGroup, 0.72, 0.52, 0.32, ax, SW_Y + by + 0.32, -62.3, acUnitMat, undefined, true);
     }
   }
   miracleGroup.add(rightBayGroup);
@@ -2345,9 +2402,11 @@ export function buildUnikomMiracleBuilding(
   );
 
   // 7B. Compact Realistic Curved-Top Blue-and-White "UNIKOM IN >>>" Totem Pylon (0.68m x 2.16m!)
+  //     Positioned on FAR LEFT (South-East) corner of the wide 6.7m basement ramp mouth (exact Image 2 green-checkmark reference!)
   const totemGroup = new THREE.Group();
   totemGroup.name = 'UnikomMiracleInTotem';
-  totemGroup.position.set(-48.3, SW_Y, -58.35);
+  totemGroup.position.set(-48.15, SW_Y, -58.95);
+  totemGroup.rotation.y = 0.22;
   addBox(totemGroup, 0.48, 0.36, 0.72, 0, 0.18, 0, andesiteMat, undefined, true);
   const totemShape = new THREE.Shape();
   totemShape.moveTo(-0.32, 0);
@@ -2392,29 +2451,42 @@ export function buildUnikomMiracleBuilding(
   //     Divider (z = -61.64..-62.28): Curved dark-andesite stacked-stone planter wall with purple/green Rhoeo plants + lush leafy tropical tree
   //     Ramp #2 (z = -62.25..-64.55): Grooved concrete ramp descending -2.25m under flush PIQIE banner into dark shaded basement tunnel + open sky alley!
 
-  // 7C-1. Glossy Emerald-Green Ceramic-Tiled Low Parapet Wall (South edge of Ramp #1, z = -58.55)
+  // 7C-1. Dark-Andesite Wall with Crisp Glossy Emerald-Green Ceramic Top Coping (South edge of Ramp #1, z = -58.55, Image 2!)
   const greenTileWallGroup = new THREE.Group();
   greenTileWallGroup.name = 'UnikomMiracleGreenTileWall';
-  // Sloped glossy green-tiled parapet body running from Miracle corner column (-58.5) to street end (-51.1)
-  const greenParapetTop = addBox(
+  // Dark stacked-andesite main parapet body + crisp 0.16m glossy green ceramic top cap (no thick green block!)
+  const andesiteParapetBody = addBox(
     greenTileWallGroup,
     7.45,
-    0.76,
-    0.54,
+    0.66,
+    0.52,
     -54.82,
-    SW_Y + 0.54,
+    SW_Y + 0.42,
+    -58.55,
+    andesiteMat,
+    undefined,
+    true
+  );
+  andesiteParapetBody.rotation.z = -0.045;
+  const greenParapetTop = addBox(
+    greenTileWallGroup,
+    7.52,
+    0.16,
+    0.56,
+    -54.82,
+    SW_Y + 0.82,
     -58.55,
     greenTileMat,
     undefined,
     true
   );
   greenParapetTop.rotation.z = -0.045;
-  // Crisp square green-tiled street end cap + weathered dark-andesite plinth base extending down into Ramp #1 pit
-  addBox(greenTileWallGroup, 0.58, 0.72, 0.56, -51.15, SW_Y + 0.36, -58.55, greenTileMat, undefined, true);
-  addBox(greenTileWallGroup, 7.65, 1.85, 0.56, -54.85, SW_Y - 0.88, -58.55, andesiteMat, undefined, true);
-  // Low weathered dark-stone plinth step pad at the East foot of the green-tiled wall (Photo 3!)
+  // Crisp green-tiled street end cap + dark-andesite lower plinth extending down into Ramp #1 pit
+  addBox(greenTileWallGroup, 0.56, 0.22, 0.56, -51.12, SW_Y + 0.58, -58.55, greenTileMat, undefined, true);
+  addBox(greenTileWallGroup, 7.65, 1.95, 0.54, -54.85, SW_Y - 0.85, -58.55, andesiteMat, undefined, true);
+  // Low weathered dark-stone plinth step pad at the East foot of the wall
   addBox(greenTileWallGroup, 0.88, 0.16, 0.72, -50.56, SW_Y + 0.04, -58.55, andesiteMat, undefined, true);
-  // Subtle round white column base perched atop West end of green-tiled wall (Photo 3 top-left!)
+  // Subtle round white column base perched atop West end of green-tiled wall
   const greenWallCol = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.18, 0.2, 4.1, 14)),
     whiteStuccoMat
@@ -2533,139 +2605,158 @@ export function buildUnikomMiracleBuilding(
   addBox(behindGateGroup, 0.22, 0.08, 1.8, -64.0, SW_Y + 0.98, -60.42, tunnelLightMat);
   landscapeGroup.add(behindGateGroup);
 
-  // 7C-3. Curved/Sloped Dark-Andesite Stacked-Stone Planter & Retaining Divider Wall
-  //       Separates Miracle's gated Ramp #1 (South) from PIQIE's grooved Ramp #2 (North)!
+  // 7C-3. Sweeping Concave 2-Tone Curved Retaining Wall & Planter (exact Image 2 green-checkmark geometry!)
+  //       Starts right behind the left IN >>> totem (-48.45, -59.15) and curves smoothly back to (-59.8, -62.08) —
+  //       ZERO wall sticking out in the middle of the ramp, opening a full 6.7m-wide ramp mouth at the street!
   const planterDividerGroup = new THREE.Group();
   planterDividerGroup.name = 'UnikomMiracleRampPlanterDivider';
-  // Lower poured light-grey concrete retaining wall facing Ramp #2 + vertical formwork seams
-  addBox(
-    planterDividerGroup,
-    8.6,
-    2.25,
-    0.6,
-    -53.9,
-    SW_Y - 1.18,
-    -61.96,
-    pouredConcreteWallMat,
-    undefined,
-    true
-  );
-  for (let fx = -50.2; fx >= -57.8; fx -= 1.1) {
-    addBox(planterDividerGroup, 0.04, 2.15, 0.04, fx, SW_Y - 1.18, -62.27, darkMetalMat);
-  }
-  // Upper dark-andesite stacked-stone planter body sloping smoothly down toward West gate/tree (Photo 3!)
-  const stonePlanterBody = addBox(
-    planterDividerGroup,
-    8.6,
-    1.15,
-    0.64,
-    -53.9,
-    SW_Y - 0.56,
-    -61.96,
-    andesiteMat,
-    undefined,
-    true
-  );
-  stonePlanterBody.rotation.z = 0.116;
-  const stonePlanterCoping = addBox(
-    planterDividerGroup,
-    8.72,
-    0.09,
-    0.72,
-    -53.9,
-    SW_Y + 0.04,
-    -61.96,
-    warmCorniceMat
-  );
-  stonePlanterCoping.rotation.z = 0.116;
-  const planterSoil = addBox(
-    planterDividerGroup,
-    8.3,
-    0.08,
-    0.44,
-    -53.9,
-    SW_Y + 0.02,
-    -61.96,
-    trunkMat
-  );
-  planterSoil.rotation.z = 0.116;
 
-  // Recessed silver-grey steel wire-mesh service gate inset on the North face (facing Ramp #2 / PIQIE)
-  addBox(planterDividerGroup, 1.02, 0.055, 0.08, -55.4, SW_Y - 0.28, -62.28, silverAluMat);
-  addBox(planterDividerGroup, 1.02, 0.055, 0.08, -55.4, SW_Y - 1.52, -62.28, silverAluMat);
-  addBox(planterDividerGroup, 0.055, 1.24, 0.08, -55.89, SW_Y - 0.9, -62.28, silverAluMat);
-  addBox(planterDividerGroup, 0.055, 1.24, 0.08, -54.91, SW_Y - 0.9, -62.28, silverAluMat);
-  for (let gx = -55.74; gx <= -55.06; gx += 0.17) {
-    addBox(planterDividerGroup, 0.022, 1.2, 0.045, gx, SW_Y - 0.9, -62.3, silverAluMat);
-  }
-  for (let gy = SW_Y - 1.38; gy <= SW_Y - 0.42; gy += 0.24) {
-    addBox(planterDividerGroup, 0.95, 0.02, 0.045, -55.4, gy, -62.3, silverAluMat);
+  const planterCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-48.45, SW_Y, -59.15),
+    new THREE.Vector3(-53.4, SW_Y, -60.95),
+    new THREE.Vector3(-59.8, SW_Y, -62.08)
+  );
+  const planterSegs = 16;
+  const pPts = planterCurve.getSpacedPoints(planterSegs);
+  for (let i = 0; i < planterSegs; i += 1) {
+    const p0 = pPts[i];
+    const p1 = pPts[i + 1];
+    const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const segLen = Math.hypot(dx, dz) + 0.08;
+    const yaw = -Math.atan2(dz, dx);
+    const tMid = (i + 0.5) / planterSegs;
+    // Rises smoothly from low curb beside IN totem (SW_Y + 0.16) to arched crest (SW_Y + 0.62) then tapers to SW_Y - 0.15 under bush!
+    const archCurve = Math.sin(Math.min(1, tMid * 1.25) * Math.PI);
+    const topY = SW_Y + 0.14 + archCurve * 0.52 - tMid * 0.28;
+    const lowerBotY = SW_Y - 2.65;
+    // Iconic Image 2 two-tone split: wedge of black stacked stone on upper band (starting at t >= 0.22), poured grey concrete below!
+    const hasStoneBand = i >= 3;
+    const stoneH = hasStoneBand ? 0.52 + archCurve * 0.34 : 0;
+    const stoneBotY = topY - stoneH;
+
+    const lowerH = Math.max(0.28, stoneBotY - lowerBotY);
+    const lowerSeg = addBox(
+      planterDividerGroup,
+      segLen,
+      lowerH,
+      0.38,
+      mid.x,
+      lowerBotY + lowerH * 0.5,
+      mid.z,
+      pouredConcreteWallMat,
+      undefined,
+      true
+    );
+    lowerSeg.rotation.y = yaw;
+
+    if (hasStoneBand) {
+      const stoneSeg = addBox(
+        planterDividerGroup,
+        segLen,
+        stoneH,
+        0.4,
+        mid.x,
+        stoneBotY + stoneH * 0.5,
+        mid.z,
+        andesiteMat,
+        undefined,
+        true
+      );
+      stoneSeg.rotation.y = yaw;
+    }
+
+    const copeSeg = addBox(
+      planterDividerGroup,
+      segLen + 0.04,
+      0.07,
+      0.46,
+      mid.x,
+      topY + 0.035,
+      mid.z,
+      warmCorniceMat
+    );
+    copeSeg.rotation.y = yaw;
+
+    // Round dark drainage weep holes along lower poured-concrete face (exact Image 2!)
+    if (i >= 2 && i <= 13 && i % 3 === 2) {
+      const weep = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 8)),
+        tunnelDarkMat
+      );
+      weep.rotation.x = Math.PI / 2;
+      weep.position.set(mid.x, SW_Y - 0.55 - tMid * 1.15, mid.z - 0.2);
+      planterDividerGroup.add(weep);
+    }
   }
 
-  // 18 spiky reddish-purple & deep-green tropical Rhoeo groundcover rosettes lining the stone planter bed (Photo 3!)
+  // 28 spiky reddish-purple & deep-green tropical Rhoeo rosettes cascading along the sloped curved crest (Image 2!)
   const rhoeoRng = createRng(8291);
-  const bladeGeo = trackGeo(new THREE.PlaneGeometry(0.11, 0.46));
-  for (let i = 0; i < 18; i += 1) {
-    const t = i / 17;
-    const rx = -50.1 - t * 5.5;
-    const ry = SW_Y + 0.45 - t * 0.72;
-    const rz = -61.96 + (rhoeoRng() - 0.5) * 0.26;
+  const bladeGeo = trackGeo(new THREE.PlaneGeometry(0.11, 0.42));
+  for (let i = 0; i < 28; i += 1) {
+    const t = 0.12 + (i / 27) * 0.72;
+    const pt = planterCurve.getPoint(t);
+    const archCurve = Math.sin(Math.min(1, t * 1.25) * Math.PI);
+    const ry = SW_Y + 0.18 + archCurve * 0.52 - t * 0.28;
     const rosette = new THREE.Group();
-    rosette.position.set(rx, ry, rz);
+    rosette.position.set(pt.x, ry, pt.z + 0.08 + (rhoeoRng() - 0.5) * 0.18);
     for (let b = 0; b < 5; b += 1) {
       const blade = new THREE.Mesh(
         bladeGeo,
         b % 2 === 0 ? rhoeoPurpleMat : rhoeoGreenMat
       );
       const ang = (b * Math.PI * 2) / 5 + rhoeoRng() * 0.5;
-      blade.position.set(Math.cos(ang) * 0.08, 0.16, Math.sin(ang) * 0.08);
+      blade.position.set(Math.cos(ang) * 0.08, 0.15, Math.sin(ang) * 0.08);
       blade.rotation.set(0.45 + rhoeoRng() * 0.3, ang, 0);
       rosette.add(blade);
     }
     planterDividerGroup.add(rosette);
   }
 
-  // Lush dense multi-branched organic tropical tree/shrub perched at West end overhanging iron gate & PIQIE (Photos 1-3!)
+  // Finely textured compact organic green bush tucked cleanly LEFT of PIQIE (never overlapping PIQIE banner face, Image 2!)
   const rampTreeGroup = new THREE.Group();
-  rampTreeGroup.position.set(-56.6, SW_Y - 0.35, -61.55);
+  rampTreeGroup.position.set(-57.4, SW_Y - 0.22, -61.18);
   const tBase = new THREE.Vector3(0, 0, 0);
-  const tFork = new THREE.Vector3(0.05, 0.78, 0.02);
-  connectSegment(rampTreeGroup, tBase, tFork, 0.095, 0.14, trunkMat, 8, true);
+  const tFork = new THREE.Vector3(0.03, 0.48, 0.02);
+  connectSegment(rampTreeGroup, tBase, tFork, 0.06, 0.095, trunkMat, 8, true);
   const rampBranchTips: Array<[number, number, number]> = [
-    [0.64, 1.52, 0.52],
-    [-0.58, 1.62, 0.42],
-    [0.24, 1.98, -0.46],
-    [-0.46, 1.44, -0.52],
-    [0.72, 1.32, -0.22],
-    [0.04, 2.24, 0.06],
-    [-0.22, 1.78, 0.64],
+    [0.44, 1.05, 0.36],
+    [-0.4, 1.12, 0.28],
+    [0.16, 1.32, -0.28],
+    [-0.32, 1.02, -0.3],
+    [0.48, 0.94, -0.14],
+    [0.04, 1.46, 0.04],
+    [-0.16, 1.2, 0.42],
+    [0.28, 1.24, 0.16],
+    [-0.24, 1.32, -0.1],
   ];
   for (const [bx, by, bz] of rampBranchTips) {
     connectSegment(
       rampTreeGroup,
       tFork,
       new THREE.Vector3(bx, by, bz),
-      0.034,
-      0.066,
+      0.02,
+      0.042,
       trunkMat,
-      7,
+      6,
       true
     );
   }
   const leafRng = createRng(8243);
   const leafMats = [bonsaiDarkMat, foliageMidMat, bonsaiLightMat];
-  const leafGeo = trackGeo(new THREE.IcosahedronGeometry(0.38, 1));
-  for (let i = 0; i < 32; i += 1) {
+  const leafGeo = trackGeo(new THREE.DodecahedronGeometry(0.17, 1));
+  for (let i = 0; i < 60; i += 1) {
     const tip = rampBranchTips[i % rampBranchTips.length];
     const puff = new THREE.Mesh(leafGeo, leafMats[i % leafMats.length]);
-    const ox = (leafRng() - 0.5) * 0.92;
-    const oy = (leafRng() - 0.35) * 0.66;
-    const oz = (leafRng() - 0.5) * 0.86;
+    const ox = (leafRng() - 0.5) * 0.58;
+    const oy = (leafRng() - 0.4) * 0.42;
+    const oz = (leafRng() - 0.5) * 0.52;
     puff.position.set(tip[0] + ox, tip[1] + oy, tip[2] + oz);
     puff.scale.set(
-      0.85 + leafRng() * 0.6,
-      0.66 + leafRng() * 0.44,
-      0.85 + leafRng() * 0.6
+      0.78 + leafRng() * 0.48,
+      0.54 + leafRng() * 0.32,
+      0.78 + leafRng() * 0.48
     );
     puff.rotation.set(leafRng() * Math.PI, leafRng() * Math.PI, leafRng() * Math.PI);
     puff.castShadow = true;
@@ -2674,85 +2765,89 @@ export function buildUnikomMiracleBuilding(
   }
   planterDividerGroup.add(rampTreeGroup);
 
-  // Small dark-green UNIKOM campus trash bin tucked beside Miracle's corner behind the tree
-  addBox(planterDividerGroup, 0.44, 0.64, 0.44, -58.1, SW_Y - 0.18, -61.82, trashBinGreenMat, undefined, true);
-  addBox(planterDividerGroup, 0.48, 0.08, 0.48, -58.1, SW_Y + 0.16, -61.82, darkMetalMat);
+  // Small dark-green UNIKOM campus trash bin tucked beside Miracle's gate corner
+  addBox(planterDividerGroup, 0.44, 0.64, 0.44, -58.1, SW_Y - 0.45, -61.2, trashBinGreenMat, undefined, true);
+  addBox(planterDividerGroup, 0.48, 0.08, 0.48, -58.1, SW_Y - 0.11, -61.2, darkMetalMat);
   landscapeGroup.add(planterDividerGroup);
 
-  // 7C-4. Ramp #2 — Descending Grooved Basement Parking Driveway Ramp + Dark Recessed Basement Tunnel + Open Sky Alley
-  //       (strictly min.z >= -65.0 and max.x <= -47.1!)
+  // 7C-4. Wide Sweeping Tapered 3D Grooved Concrete Vehicle Ramp (6.7m wide at street mouth -> 3.5m basement portal, Image 2!)
+  //       Miracle half covers zSouth(x)..-64.92 (strictly min.z >= -65.0, max.x <= -47.1!); Smart half seamlessly completes -64.92..-65.92!
   const basementTunnelGroup = new THREE.Group();
   basementTunnelGroup.name = 'UnikomMiracleBasementTunnel';
 
-  // Grooved concrete sloped driveway ramp plunging -2.25m from sidewalk (-47.2, SW_Y) down to tunnel floor (-59.0, SW_Y - 2.25)
-  const rampDeck = addBox(
-    basementTunnelGroup,
-    12.01,
-    0.18,
-    2.35,
-    -53.1,
-    SW_Y - 1.21,
-    -63.4,
-    rampConcreteMat
-  );
-  rampDeck.rotation.z = 0.1884;
+  const rampSteps = 20;
+  const rampPos: number[] = [];
+  const rampNorm: number[] = [];
+  const rampUvs: number[] = [];
+  const rampIdx: number[] = [];
+  for (let i = 0; i <= rampSteps; i += 1) {
+    const t = i / rampSteps;
+    const rx = -47.3 - t * 12.8; // -47.3 down to -60.1
+    // Smooth gradual S-eased vertical transition from SW_Y + 0.01 down to SW_Y - 2.65
+    const easeT = t < 0.12 ? (t / 0.12) * 0.06 : 0.06 + ((t - 0.12) / 0.88) * 0.94;
+    const ry = SW_Y + 0.01 - easeT * 2.66;
+    const curvePt = planterCurve.getPoint(Math.min(1, t * 1.04));
+    const zSouth = Math.min(-59.18, curvePt.z - 0.12);
+    const zNorth = -64.92; // Strictly >= -65.0 inside Miracle group!
 
-  // Deep recessed basement parking tunnel portal directly underneath PIQIE (x = -58.8..-68.2, z = -62.25..-64.55)
-  addBox(basementTunnelGroup, 9.4, 0.16, 2.4, -63.5, SW_Y - 2.33, -63.4, tunnelFloorMat);
-  addBox(basementTunnelGroup, 9.6, 4.65, 0.22, -63.5, SW_Y - 0.02, -62.25, tunnelDarkMat);
-  addBox(basementTunnelGroup, 9.6, 4.65, 0.24, -63.5, SW_Y - 0.02, -64.55, tunnelDarkMat);
-  addBox(basementTunnelGroup, 0.28, 4.75, 2.5, -68.2, SW_Y - 0.02, -63.4, tunnelDarkMat);
-  addBox(basementTunnelGroup, 9.8, 0.24, 2.5, -63.4, SW_Y + 2.24, -63.4, tunnelDarkMat);
+    rampPos.push(rx, ry, zSouth, rx, ry, zNorth);
+    rampNorm.push(0, 0.98, 0, 0, 0.98, 0);
+    rampUvs.push(t * 3.2, 0, t * 3.2, (zSouth - zNorth) / 3.2);
+    if (i < rampSteps) {
+      const b = i * 2;
+      rampIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    }
+  }
+  const wideRampGeo = trackGeo(new THREE.BufferGeometry());
+  wideRampGeo.setAttribute('position', new THREE.Float32BufferAttribute(rampPos, 3));
+  wideRampGeo.setAttribute('normal', new THREE.Float32BufferAttribute(rampNorm, 3));
+  wideRampGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rampUvs, 2));
+  wideRampGeo.setIndex(rampIdx);
+  wideRampGeo.computeVertexNormals();
+  const wideRampMesh = new THREE.Mesh(wideRampGeo, rampConcreteMat);
+  wideRampMesh.receiveShadow = true;
+  basementTunnelGroup.add(wideRampMesh);
 
-  // Overhead basement fluorescent ceiling light bars glowing inside the shaded tunnel
-  addBox(basementTunnelGroup, 0.24, 0.08, 1.5, -61.5, SW_Y + 2.1, -63.4, tunnelLightMat);
-  addBox(basementTunnelGroup, 0.24, 0.08, 1.5, -65.2, SW_Y + 2.1, -63.4, tunnelLightMat);
-  // Red/white diagonal hazard clearance lintel beam across basement tunnel mouth
-  addBox(basementTunnelGroup, 0.22, 0.24, 2.32, -58.75, SW_Y + 2.15, -63.4, hazardBeamMat);
+  // Deep concrete basement transition floor & South curved-inner dark-stone/concrete wall under PIQIE (Image 2!)
+  addBox(basementTunnelGroup, 15.2, 0.16, 2.84, -67.6, SW_Y - 2.73, -63.5, tunnelFloorMat);
+  addBox(basementTunnelGroup, 15.2, 3.2, 0.22, -67.6, SW_Y - 1.15, -62.08, tunnelDarkMat);
+  addBox(basementTunnelGroup, 0.28, 3.2, 2.88, -75.2, SW_Y - 1.15, -63.5, tunnelDarkMat);
+  addBox(basementTunnelGroup, 15.2, 0.22, 2.88, -67.6, SW_Y + 0.44, -63.5, tunnelDarkMat);
 
-  // Low recessed mezzanine bridge backing PIQIE (y = SW_Y + 2.20..8.60, leaving upper alley above 8.60m OPEN TO BLUE SKY!)
-  addBox(
-    basementTunnelGroup,
-    9.1,
-    6.4,
-    2.4,
-    -63.65,
-    SW_Y + 5.4,
-    -63.45,
-    whiteStuccoMat,
-    undefined,
-    true
-  );
-  addBox(basementTunnelGroup, 9.2, 0.2, 2.48, -63.65, SW_Y + 8.62, -63.45, warmCorniceMat);
-  // Recessed dark mezzanine transom window & compact outdoor AC condenser above PIQIE
-  addBox(basementTunnelGroup, 0.16, 0.88, 1.54, -59.06, SW_Y + 8.05, -63.45, brightWhiteTrimMat);
-  addBox(basementTunnelGroup, 0.18, 0.74, 1.4, -59.02, SW_Y + 8.05, -63.45, lobbyDarkGlassMat);
-  addBox(basementTunnelGroup, 0.36, 0.48, 0.68, -58.92, SW_Y + 8.92, -63.1, acUnitMat, undefined, true);
+  // White concrete basement portal lintel beam supporting PIQIE bottom (SW_Y + 0.34..0.67m, Image 2!)
+  addBox(basementTunnelGroup, 0.38, 0.34, 2.38, -60.22, SW_Y + 0.5, -63.32, brightWhiteTrimMat, undefined, true);
+  for (const lx of [-62.2, -66.4, -71.0]) {
+    addBox(basementTunnelGroup, 0.24, 0.07, 1.5, lx, SW_Y + 0.28, -63.4, tunnelLightMat);
+  }
+  addBox(basementTunnelGroup, 0.16, 0.16, 2.36, -60.08, SW_Y + 0.36, -63.32, hazardBeamMat);
   landscapeGroup.add(basementTunnelGroup);
 
-  // 7D. Iconic Tall Blue & Gold "PIQIE" Campus Banner mounted FLUSH on mezzanine face directly above tunnel portal!
-  //     Exact 394x1024 (0.3848 aspect -> 2.08m x 5.40m) real poster, bottom at SW_Y + 2.25m >= tunnel clearance, min.z = -64.53 >= -65.0!
+  // 7D. Iconic Tall Blue & Gold "PIQIE" Campus Banner RECESSED ~2.0m inside the 2.3m gap between Miracle & Smart Building!
+  //     Exact real-life Photos 1, 2, 5, 6 placement: x = -60.26 (2.0m behind Smart Building granite face x = -58.2),
+  //     y = SW_Y + 0.67..6.03m (top flush right below Smart Building's 6.20m black-granite podium belt-course,
+  //     bottom resting on basement tunnel lintel, 100% OPEN BLUE SKY ALLEY above y = 6.03m!),
+  //     exact 394x1024 (0.3848 aspect -> 2.04m x 5.30m) poster, strictly min.z = -64.33 >= -65.0!
   const piqieGroup = new THREE.Group();
   piqieGroup.name = 'UnikomMiraclePiqieBanner';
-  addBox(piqieGroup, 0.22, 5.48, 2.16, -59.0, SW_Y + 4.99, -63.45, unikomBlueMat, undefined, true);
+  addBox(piqieGroup, 0.18, 5.36, 2.1, -60.26, SW_Y + 3.35, -63.28, unikomBlueMat, undefined, true);
   const piqieFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.08, 5.4)),
+    trackGeo(new THREE.PlaneGeometry(2.04, 5.3)),
     piqieMat
   );
   piqieFace.name = 'UnikomMiraclePiqiePoster';
-  piqieFace.position.set(-58.88, SW_Y + 4.99, -63.45);
+  piqieFace.position.set(-60.16, SW_Y + 3.35, -63.28);
   piqieFace.rotation.y = Math.PI / 2;
   piqieGroup.add(piqieFace);
   landscapeGroup.add(piqieGroup);
 
-  // Slim rusty-brown square steel floodlight pole right in front of PIQIE's right edge (Photos 1 & 2!)
+  // Slim tan/rusty utility pole standing on the left curved planter crest (exact Image 2 spot, clear of PIQIE!)
   const lampPostGroup = new THREE.Group();
   lampPostGroup.name = 'UnikomMiraclePiqieLampPost';
-  addBox(lampPostGroup, 0.075, 4.6, 0.075, -55.2, SW_Y + 0.9, -64.1, rustyPoleMat, undefined, true);
-  const floodArm = addBox(lampPostGroup, 0.36, 0.05, 0.06, -55.02, SW_Y + 3.16, -64.1, rustyPoleMat);
-  floodArm.rotation.z = 0.25;
-  const floodHead = addBox(lampPostGroup, 0.26, 0.08, 0.36, -54.88, SW_Y + 3.22, -64.1, silverAluMat);
-  floodHead.rotation.z = -0.35;
+  addBox(lampPostGroup, 0.065, 4.4, 0.065, -53.2, SW_Y + 2.65, -60.65, rustyPoleMat, undefined, true);
+  const floodArm = addBox(lampPostGroup, 0.3, 0.045, 0.055, -53.05, SW_Y + 4.82, -60.65, rustyPoleMat);
+  floodArm.rotation.z = 0.22;
+  const floodHead = addBox(lampPostGroup, 0.22, 0.07, 0.3, -52.92, SW_Y + 4.88, -60.65, silverAluMat);
+  floodHead.rotation.z = -0.32;
   landscapeGroup.add(lampPostGroup);
 
   // Bright Orange Traffic Cones on the deep white-grid cobble plaza (95 Jl. Dipati Ukur exact spots!)
@@ -2986,8 +3081,8 @@ export function buildUnikomMiracleBuilding(
     peopleGroup.add(p);
   };
 
-  // UNIKOM PKD Security Guard grounded on flat cobble plaza beside IN >>> totem & green-tiled parapet wall
-  buildStandingPerson('MiraclePkdGuard', -48.1, -57.45, 0.22, pkdVestMat, darkMetalMat, {
+  // UNIKOM PKD Security Guard stationed cleanly at Miracle's main entrance portico plaza (out of basement ramp mouth!)
+  buildStandingPerson('MiraclePkdGuard', -53.8, -45.6, 0.15, pkdVestMat, darkMetalMat, {
     isPkdGuard: true,
   });
 

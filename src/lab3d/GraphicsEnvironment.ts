@@ -146,6 +146,7 @@ export function createAtmosphericSkyDome(
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
+    depthFunc: THREE.LessEqualDepth,
     fog: false,
     uniforms: {
       uSunDir: { value: sunNorm },
@@ -155,7 +156,9 @@ export function createAtmosphericSkyDome(
       varying vec3 vWorldDir;
       void main() {
         vWorldDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec3 viewDir = (viewMatrix * vec4(position, 0.0)).xyz;
+        vec4 clip = projectionMatrix * vec4(viewDir, 1.0);
+        gl_Position = vec4(clip.xy, clip.w * 0.9999, clip.w);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -246,6 +249,7 @@ export function createAtmosphericSkyDome(
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'CampusDaylightSkyDome';
   mesh.frustumCulled = false;
+  mesh.renderOrder = -10;
 
   return {
     mesh,

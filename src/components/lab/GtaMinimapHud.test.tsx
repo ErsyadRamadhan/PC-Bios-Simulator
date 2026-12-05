@@ -1,0 +1,112 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
+import { useLabStore } from '../../store';
+import {
+  GtaMinimapHud,
+  getMinimapZoneLabel,
+  worldToRadarLocal,
+} from './GtaMinimapHud';
+
+describe('GtaMinimapHud', () => {
+  beforeEach(() => {
+    useLabStore.getState().resetLabSession();
+    useMultiplayerStore.getState().resetSessionState();
+  });
+
+  it('projects world XZ offsets cleanly into heading-up radar coordinates', () => {
+    // Facing North (yaw = 0): World North (-Z) is +forward, World East (+X) is +right
+    const north0 = worldToRadarLocal(0, -10, 0, 0, 0);
+    expect(north0.right).toBeCloseTo(0, 5);
+    expect(north0.forward).toBeCloseTo(10, 5);
+
+    const east0 = worldToRadarLocal(10, 0, 0, 0, 0);
+    expect(east0.right).toBeCloseTo(10, 5);
+    expect(east0.forward).toBeCloseTo(0, 5);
+
+    // Facing West (yaw = +PI/2): West (-X) is straight ahead (+forward), North (-Z) is to the right
+    const west90 = worldToRadarLocal(-10, 0, 0, 0, Math.PI / 2);
+    expect(west90.right).toBeCloseTo(0, 5);
+    expect(west90.forward).toBeCloseTo(10, 5);
+
+    const north90 = worldToRadarLocal(0, -10, 0, 0, Math.PI / 2);
+    expect(north90.right).toBeCloseTo(10, 5);
+    expect(north90.forward).toBeCloseTo(0, 5);
+  });
+
+  it('detects dynamic UNIKOM, Unikommart, Hits Radio, Dipati Ukur, and Betuah zone labels', () => {
+    expect(getMinimapZoneLabel('LAB', 0, 1.66, 0, 1, false)).toBe('LAB KOMPUTER UNIKOM');
+    expect(getMinimapZoneLabel('LAB', -25, 2.84, -3.5, 1, false)).toBe('UNIKOMMART (ALFAMART)');
+    expect(getMinimapZoneLabel('LAB', -16.6, 1.66, 18.2, 1, false)).toBe('GEDUNG HITS RADIO 103.9');
+    expect(getMinimapZoneLabel('LAB', -38.5, 2.84, -20.0, 1, false)).toBe('JL. DIPATI UKUR');
+    expect(getMinimapZoneLabel('LAB', -51.5, 2.84, -85.0, 1, false)).toBe(
+      'GEDUNG UNIKOM · SMART BLDG'
+    );
+    expect(getMinimapZoneLabel('LAB', 0, 2.84, 42.0, 1, false)).toBe(
+      'LAPANG PARKIR · KAMPUS DAGO'
+    );
+    expect(getMinimapZoneLabel('LAB', 26.5, 6.63, 39.0, 1, false)).toBe(
+      'KELAS L2 · PASCA SARJANA'
+    );
+    expect(getMinimapZoneLabel('LAB', -9.2, 1.66, 1.5, 1, false)).toBe('FOTOKOPI & KIOS KOPI');
+
+    expect(getMinimapZoneLabel('BETUAH', 40, 1.66, 0, 1, false)).toBe('WARMINDO BETUAH · L1');
+    expect(getMinimapZoneLabel('BETUAH', 40, 5.0, -10, 2, true)).toBe('BETUAH NIGHT CLUB');
+    expect(getMinimapZoneLabel('BETUAH', 120, 1.66, 0, 1, false)).toBe('PLAZA GEDUNG UNIKOM');
+  });
+
+  it('renders in ROAMING mode, toggles zoom on click or KeyZ, and hides in WORKSTATION or chatOpen', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <GtaMinimapHud
+        getPlayerTelemetry={() => ({ x: -25.0, y: 2.84, z: -3.5, yaw: Math.PI / 2 })}
+      />
+    );
+
+    // Hidden while still on START welcome screen
+    expect(screen.queryByTestId('gta-minimap-hud')).not.toBeInTheDocument();
+
+    act(() => {
+      useLabStore.getState().startRoaming();
+    });
+
+    const hud = screen.getByTestId('gta-minimap-hud');
+    expect(hud).toHaveAttribute('data-expanded', 'false');
+    expect(screen.getByTestId('gta-minimap-zone')).toHaveTextContent('UNIKOMMART (ALFAMART)');
+
+    // Click toggles zoom/expand
+    await user.click(screen.getByRole('button', { name: /Perluas Minimap/i }));
+    expect(screen.getByTestId('gta-minimap-hud')).toHaveAttribute('data-expanded', 'true');
+
+    // KeyZ toggles back to compact
+    fireEvent.keyDown(window, { key: 'z', code: 'KeyZ' });
+    expect(screen.getByTestId('gta-minimap-hud')).toHaveAttribute('data-expanded', 'false');
+
+    // Does not toggle while typing in an input element
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    fireEvent.keyDown(input, { key: 'z', code: 'KeyZ' });
+    expect(screen.getByTestId('gta-minimap-hud')).toHaveAttribute('data-expanded', 'false');
+    input.remove();
+
+    // Hides when entering WORKSTATION mode
+    act(() => {
+      useLabStore.getState().focusWorkstation('PC-01');
+    });
+    expect(screen.queryByTestId('gta-minimap-hud')).not.toBeInTheDocument();
+
+    // Restores when returning to ROAMING, and hides again when opening Chat
+    act(() => {
+      useLabStore.getState().startRoaming();
+    });
+    expect(screen.getByTestId('gta-minimap-hud')).toBeInTheDocument();
+
+    act(() => {
+      useLabStore.getState().setChatOpen(true);
+    });
+    expect(screen.queryByTestId('gta-minimap-hud')).not.toBeInTheDocument();
+  });
+});

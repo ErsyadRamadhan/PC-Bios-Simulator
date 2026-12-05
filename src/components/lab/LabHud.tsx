@@ -1309,6 +1309,9 @@ export function LabHud({
                   <Kbd>T</Kbd> Chat
                 </span>
                 <span className="inline-flex items-center gap-1.5">
+                  <Kbd>Z</Kbd> Map
+                </span>
+                <span className="inline-flex items-center gap-1.5">
                   <Kbd>ESC</Kbd> Menu
                 </span>
               </div>
@@ -1763,7 +1766,7 @@ export function LabHud({
         (interactionMode === 'ROAMING' || (interactionMode === 'WORKSTATION' && !isFocusMode)) && (
           <div
             className={`fixed z-20 max-w-[calc(100vw-1.5rem)] app-ui modal-panel-enter rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden ${
-              showTouchControls ? 'top-14 left-3' : 'bottom-16 left-4'
+              showTouchControls ? 'top-14 left-3' : 'bottom-[184px] left-4'
             }`}
             data-testid="held-usb-indicator"
           >
@@ -1808,7 +1811,7 @@ export function LabHud({
         interactionMode === 'ROAMING' && (
           <div
             className={`fixed z-20 max-w-[calc(100vw-1.5rem)] app-ui modal-panel-enter rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden ${
-              showTouchControls ? 'top-14 left-3' : 'bottom-16 left-4'
+              showTouchControls ? 'top-14 left-3' : 'bottom-[184px] left-4'
             }`}
             data-testid="held-cabinet-item-indicator"
           >
@@ -1852,7 +1855,7 @@ export function LabHud({
         interactionMode === 'ROAMING' && (
           <div
             className={`fixed z-20 w-[316px] max-w-[calc(100vw-1.5rem)] app-ui modal-panel-enter rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden ${
-              showTouchControls ? 'top-14 left-3' : 'bottom-16 left-4'
+              showTouchControls ? 'top-14 left-3' : 'bottom-[184px] left-4'
             }`}
             data-testid="held-ac-remote-hud"
           >

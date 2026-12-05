@@ -743,7 +743,7 @@ export class LabSceneEngine {
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
     const initFov = computeResponsiveFov(ROAMING_FOV, w / h, 64);
-    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 360);
+    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 600);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -4036,7 +4036,7 @@ export class LabSceneEngine {
     if (inBetuah) {
       this.clubAmbienceActive = false;
       this.lastClubProximity = 0;
-      this.camera.far = 260;
+      this.camera.far = 420;
       this.camera.updateProjectionMatrix();
       this.scene.background = new THREE.Color(0xc8dced);
       this.scene.fog = new THREE.FogExp2(0xd4e2ee, 0.0046);
@@ -4076,7 +4076,7 @@ export class LabSceneEngine {
         },
         0
       );
-      this.camera.far = 340;
+      this.camera.far = 600;
       this.camera.updateProjectionMatrix();
       this.scene.background = new THREE.Color(0xc8ddef);
       this.scene.fog = new THREE.FogExp2(0xd6e4f2, 0.0028);
@@ -4384,7 +4384,11 @@ export class LabSceneEngine {
       this.jumpLandingTimer > 0
         ? Math.sin((this.jumpLandingTimer / 0.24) * Math.PI) * this.jumpLandingStrength
         : 0;
-    const jumpBodyDipY = -(jumpPrepFactor * 0.065 + jumpLandingFactor * 0.13);
+    const isMovingOnGround = Math.hypot(this.lastGroundVelX, this.lastGroundVelZ) > 0.5;
+    const jumpBodyDipY = -(
+      jumpPrepFactor * (isMovingOnGround ? 0.032 : 0.055) +
+      jumpLandingFactor * (isMovingOnGround ? 0.075 : 0.115)
+    );
 
     this.tppAnchorScratch.set(
       this.playerPos.x,
@@ -5503,6 +5507,15 @@ export class LabSceneEngine {
     };
 
     this.rafId = window.requestAnimationFrame(frame);
+  }
+
+  getPlayerMapTelemetry(): { x: number; y: number; z: number; yaw: number } {
+    return {
+      x: this.playerPos.x,
+      y: this.playerPos.y,
+      z: this.playerPos.z,
+      yaw: this.yaw,
+    };
   }
 
   dispose(): void {

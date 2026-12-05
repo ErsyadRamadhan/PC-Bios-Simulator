@@ -828,10 +828,10 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(stairMidY).toBeGreaterThan(2.5);
     expect(stairTopY).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
 
-    // Walking onto L2 skybridge & through South doorway (x=25.9, z=44.4) into L2 classroom
+    // Walking onto L2 skybridge & through South doorway into Left TERAS + KELAS 201 / KELAS 202
     const skybridgeY = getCourtyardGroundY(26.0, 47.5, COURTYARD_L2_FLOOR_Y);
     expect(skybridgeY).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
-    const enterL2Room = resolvePlayerMovement(
+    const enterLeftTeras = resolvePlayerMovement(
       25.9,
       45.2,
       25.9,
@@ -842,14 +842,107 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(enterL2Room).toEqual({ x: 25.9, z: 43.2 });
-    expect(getCourtyardGroundY(25.9, 41.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+    expect(enterLeftTeras).toEqual({ x: 25.9, z: 43.2 });
+    const enterKelas201 = resolvePlayerMovement(
+      27.2,
+      43.0,
+      27.2,
+      38.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(enterKelas201).toEqual({ x: 27.2, z: 38.0 });
+    expect(getCourtyardGroundY(27.2, 38.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
 
-    // L2 skybridge East parapet prevents falling off the upper deck
-    const blockedL2Rail = resolvePlayerMovement(
-      28.8,
+    const walkLeftTerasTo202 = resolvePlayerMovement(
+      27.2,
+      43.0,
+      33.0,
+      43.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(walkLeftTerasTo202).toEqual({ x: 33.0, z: 43.0 });
+    const enterKelas202 = resolvePlayerMovement(
+      33.0,
+      43.0,
+      33.0,
+      38.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(enterKelas202).toEqual({ x: 33.0, z: 38.0 });
+    expect(getCourtyardGroundY(33.0, 38.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+
+    // Walking South across Skybridge -> Right TERAS -> WC L2, KELAS 203, & KELAS 204
+    const enterRightTeras = resolvePlayerMovement(
+      25.9,
       48.0,
-      29.9,
+      27.0,
+      52.8,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(enterRightTeras).toEqual({ x: 27.0, z: 52.8 });
+    const enterL2Wc = resolvePlayerMovement(
+      27.0,
+      52.8,
+      27.0,
+      58.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(enterL2Wc).toEqual({ x: 27.0, z: 58.0 });
+    expect(getCourtyardGroundY(27.0, 58.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+
+    const enterKelas203 = resolvePlayerMovement(
+      33.65,
+      52.8,
+      33.65,
+      58.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(enterKelas203).toEqual({ x: 33.65, z: 58.0 });
+    expect(getCourtyardGroundY(33.65, 58.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+
+    const enterKelas204 = resolvePlayerMovement(
+      41.35,
+      52.8,
+      41.35,
+      58.0,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      COURTYARD_L2_FLOOR_Y
+    );
+    expect(enterKelas204).toEqual({ x: 41.35, z: 58.0 });
+    expect(getCourtyardGroundY(41.35, 58.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+
+    // L2 skybridge East parapet prevents falling off into inner atrium
+    const blockedL2Rail = resolvePlayerMovement(
+      26.8,
+      48.0,
+      27.9,
       48.0,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
@@ -857,7 +950,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(blockedL2Rail.x).toBe(28.8);
+    expect(blockedL2Rail.x).toBe(26.8);
 
     // 2. Enterable Gedung Hits Radio 103.9 FM Studio through East doorway (z = 18.2)
     const enterRadioStudio = resolvePlayerMovement(-12.2, 18.2, -14.5, 18.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -880,6 +973,13 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('NpcKucingKampusBench')).toBeDefined();
     expect(courtyard.group.getObjectByName('NpcMahasiswa1')).toBeDefined();
     expect(courtyard.group.getObjectByName('KelasL2SekretariatLegislatif')).toBeDefined();
+    expect(courtyard.group.getObjectByName('KelasL2LeftTeras')).toBeDefined();
+    expect(courtyard.group.getObjectByName('KelasL2RightTeras')).toBeDefined();
+    expect(courtyard.group.getObjectByName('KelasL2Room201')).toBeDefined();
+    expect(courtyard.group.getObjectByName('KelasL2Room202')).toBeDefined();
+    expect(courtyard.group.getObjectByName('KelasL2Wc')).toBeDefined();
+    expect(courtyard.group.getObjectByName('KelasL2Room203')).toBeDefined();
+    expect(courtyard.group.getObjectByName('KelasL2Room204')).toBeDefined();
     expect(courtyard.group.getObjectByName('HitsRadioStudioInterior')).toBeDefined();
     expect(courtyard.group.getObjectByName('LorongFotokopiKiosKopi')).toBeDefined();
     expect(courtyard.interactables.some((o) => o.userData?.part === 'HITS_RADIO_CONSOLE')).toBe(true);
@@ -949,6 +1049,17 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedPlanter = resolvePlayerMovement(-46.8, -35.0, -48.2, -35.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedPlanter.x).toBe(-46.8);
 
+    // 3C. Walk onto Unikommart (Alfamart) parking apron beside Gedung Hits Radio & verify building/SUV colliders
+    const ontoUnikommartApron = resolvePlayerMovement(-31.5, -3.5, -25.0, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoUnikommartApron).toEqual({ x: -25.0, z: -3.5 });
+    expect(getCourtyardGroundY(-25.0, -3.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+
+    const blockedUnikommartWall = resolvePlayerMovement(-24.2, -3.5, -22.5, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedUnikommartWall.x).toBeLessThan(-23.5);
+
+    const blockedUnikommartSuv = resolvePlayerMovement(-26.2, -0.5, -26.2, 1.45, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedUnikommartSuv.z).toBeLessThan(0.45);
+
     // 4. Verify all real-life satellite-matched Bandung street & UNIKOM Gedung 3D landmarks exist in the scene
     const scene = new THREE.Scene();
     const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
@@ -957,6 +1068,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('DipatiUkurWestRukoRow')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomNorthParkingGapLot')).toBeDefined();
     expect(courtyard.group.getObjectByName('BankBriMandiriDipatiUkur')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikommartAlfamart')).toBeDefined();
     expect(courtyard.group.getObjectByName('DipatiUkurOppositeWhiteHall')).toBeDefined();
     expect(courtyard.group.getObjectByName('GedungBaruUnikomSmartBuilding')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomSmartBuildingTowerCore')).toBeDefined();
@@ -964,7 +1076,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('BandungStreetBotanicalCanopies')).toBeDefined();
     expect(courtyard.group.getObjectByName('DipatiUkurAnimatedTraffic')).toBeDefined();
 
-    // 5. Regression guard: NO mesh in DagoToUnikomStreetCorridor may intrude into Lab Room (-8..+7.5) or Lower Courtyard (x > -24.5, z in -9..40)!
+    // 5. Regression guard: NO mesh in DagoToUnikomStreetCorridor may intrude into Lab Room, Lorong Kios, Lower Courtyard, or Upper Car Lot!
     courtyard.group.updateMatrixWorld(true);
     const streetCorridor = courtyard.group.getObjectByName('DagoToUnikomStreetCorridor');
     expect(streetCorridor).toBeDefined();
@@ -974,7 +1086,11 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
       box.setFromObject(mesh);
-      if (box.max.x > -24.5 && box.max.z > -9.0 && box.min.z < 40.0) {
+      const hitsLab = box.max.x > -8.0 && box.max.z > -8.0 && box.min.z < 8.0;
+      const hitsKios = box.max.x > -11.8 && box.max.z > -2.0 && box.min.z < 5.0;
+      const hitsLowerCourtyard = box.max.x > -13.0 && box.max.z > 7.5 && box.min.z < 32.0;
+      const hitsUpperCarLot = box.max.x > -24.5 && box.max.z > 31.0 && box.min.z < 40.0;
+      if (hitsLab || hitsKios || hitsLowerCourtyard || hitsUpperCarLot) {
         intrudingMeshes.push(mesh.name || 'unnamed');
       }
     });

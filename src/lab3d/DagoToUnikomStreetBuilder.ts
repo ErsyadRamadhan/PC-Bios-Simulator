@@ -6,6 +6,7 @@ import {
   createReflectiveWindowTexture,
 } from './CourtyardVisualAssets';
 import { createOpenSourceCarManager, type OpenSourceCarVariant } from './OpenSourceCarLoader';
+import { buildUnikommartAlfamart } from './UnikommartBuilder';
 
 export interface DagoToUnikomStreetHandle {
   staticGroup: THREE.Group;
@@ -934,7 +935,9 @@ export function buildDagoToUnikomStreetCorridor(
   };
   for (let bz = -110; bz <= 76; bz += 8.5) {
     if (bz >= 40 && bz <= 51) continue;
-    addBollard(-33.0, bz);
+    if (!(bz >= -11.2 && bz <= 2.8)) {
+      addBollard(-33.0, bz);
+    }
     if (bz > -28 || bz < -100) {
       addBollard(-44.0, bz);
     }
@@ -1571,8 +1574,16 @@ export function buildDagoToUnikomStreetCorridor(
   // Single low Bandung heritage tiled-roof house behind the South car-lot wall (z = 64..82)
   buildBandungHouse(eastBuildings, -19.5, 73.0, 12.8, 5.2, 16.0, creamFacadeMat, roofRedMat, 'west');
 
-  // Bandung tiled-roof heritage house strictly North of Lab (z = -30..-12)
-  buildBandungHouse(eastBuildings, -19.5, -21.0, 12.8, 5.2, 16.0, warmFacadeMat, roofBrownMat, 'west');
+  // Unikommart (Alfamart) real-life convenience store right beside Gedung Hits Radio & Old Campus (z = -11.5 .. +2.9)
+  const unikommart = buildUnikommartAlfamart({ y: SW_Y, anchorX: -23.0, anchorZ: -4.3 });
+  eastBuildings.add(unikommart.group);
+
+  // Low campus border wall & coping enclosing sidewalk drop beside OldTerracottaBuilding & GedungHitsRadio (z = +3.5 .. +22.5)
+  addBox(eastBuildings, 0.32, SW_Y + 1.35, 19.0, -29.3, (SW_Y + 1.35) * 0.5, 13.0, creamFacadeMat, undefined, true);
+  addBox(eastBuildings, 0.42, 0.1, 19.1, -29.3, SW_Y + 1.4, 13.0, plainConcreteMat);
+
+  // Bandung tiled-roof heritage house strictly North of Unikommart (z = -26.5 .. -15.1)
+  buildBandungHouse(eastBuildings, -19.5, -20.8, 12.8, 5.2, 11.4, warmFacadeMat, roofBrownMat, 'west');
 
   // Student cafes, bank & printing across from UNIKOM Miracle (z = -32 .. -68)
   const eastShops: BandungShophouseSpec[] = [
@@ -1796,7 +1807,7 @@ export function buildDagoToUnikomStreetCorridor(
 
   // Continuous lush green Angsana tree corridor tucked cleanly at East sidewalk edge (leaves wide walking lane & clear Kampus Dago gate!)
   const eastCorridorTrees: number[] = [
-    74, 62, 16, 4, -6, -16, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
+    74, 62, 16, 1.8, -15, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
@@ -1831,7 +1842,9 @@ export function buildDagoToUnikomStreetCorridor(
   };
   for (let lz = -112; lz <= 78; lz += 22) {
     if (lz >= 38 && lz <= 51) continue;
-    addStreetLamp(-32.8, lz, -1.9);
+    if (lz !== -2) {
+      addStreetLamp(-32.8, lz, -1.9);
+    }
     addStreetLamp(-44.2, lz + 10, 1.9);
   }
 
@@ -1948,6 +1961,14 @@ export function buildDagoToUnikomStreetCorridor(
       castShadow: false,
     });
   }
+  curbsideCarManager.registerSlot({
+    carRoot: unikommart.suvSlot.carRoot,
+    fallbackGroup: unikommart.suvSlot.fallbackGroup,
+    variant: 'SUV',
+    bodyHex: 0x111827,
+    targetLength: 4.55,
+    castShadow: false,
+  });
   const assetsReady = loadExternalModels ? curbsideCarManager.startLoading() : Promise.resolve();
   dynamicGroup.add(parkedCarsGroup);
 
@@ -2071,6 +2092,7 @@ export function buildDagoToUnikomStreetCorridor(
   };
 
   const dispose = () => {
+    unikommart.dispose();
     curbsideCarManager.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());

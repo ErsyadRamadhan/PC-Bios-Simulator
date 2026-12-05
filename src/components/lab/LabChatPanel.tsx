@@ -255,7 +255,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
         data-testid="chat-live-preview"
         aria-live="polite"
         className={`pointer-events-none fixed z-10 w-[min(320px,calc(100vw-1.5rem))] space-y-1 app-ui ${
-          showTouchControls ? 'top-14 left-2.5' : 'bottom-16 left-4'
+          showTouchControls ? 'top-14 left-2.5' : 'bottom-[184px] left-4'
         }`}
       >
         {recentMessages.map((msg) => (

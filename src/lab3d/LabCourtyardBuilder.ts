@@ -1320,14 +1320,20 @@ export function buildLabCourtyard(
   const hitsRadioCenterZ = 12.0 + hitsRadioDepth * 0.5;
   addBox(hitsRadioGroup, 7.2, 3.05, hitsRadioDepth, -16.6, 4.875, hitsRadioCenterZ, weatheredWhiteMat, true, true);
   addBox(hitsRadioGroup, 7.5, 0.32, hitsRadioDepth + 0.24, -16.5, 6.52, hitsRadioCenterZ, weatheredGrayWallMat, true, true);
-  // Subtle modern radio-station horizontal accent band along East facade
+  // Subtle modern radio-station horizontal accent band along East & West facades
   addBox(hitsRadioGroup, 0.1, 0.28, hitsRadioDepth + 0.04, -12.97, 3.35, hitsRadioCenterZ, unikomDeepBlueMat);
   addBox(hitsRadioGroup, 0.1, 0.12, hitsRadioDepth + 0.04, -12.96, 3.56, hitsRadioCenterZ, rustOrangeMat);
-  // L2 dark aluminum studio windows facing East into LUAR LAB (L1 has open doorway & acoustic studio interior)
+  addBox(hitsRadioGroup, 0.1, 0.28, hitsRadioDepth + 0.04, -20.23, 3.35, hitsRadioCenterZ, unikomDeepBlueMat);
+  addBox(hitsRadioGroup, 0.1, 0.12, hitsRadioDepth + 0.04, -20.24, 3.56, hitsRadioCenterZ, rustOrangeMat);
+  // L2 dark aluminum studio windows facing East into LUAR LAB & West toward Jl. Dipati Ukur
   for (const wz of [14.2, 18.2, 22.0]) {
     addBox(hitsRadioGroup, 0.08, 1.48, 2.4, -12.98, 4.95, wz, darkAluMat);
     addBox(hitsRadioGroup, 0.03, 1.32, 2.24, -12.925, 4.95, wz, darkWindowGlassMat);
     addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -12.905, 4.95, wz, darkAluMat);
+
+    addBox(hitsRadioGroup, 0.08, 1.48, 2.4, -20.22, 4.95, wz, darkAluMat);
+    addBox(hitsRadioGroup, 0.03, 1.32, 2.24, -20.275, 4.95, wz, darkWindowGlassMat);
+    addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -20.295, 4.95, wz, darkAluMat);
   }
   // L1 flanking studio windows north & south of the East entrance doorway (z = 17.4..19.0)
   for (const wz of [14.6, 21.8]) {
@@ -1335,14 +1341,23 @@ export function buildLabCourtyard(
     addBox(hitsRadioGroup, 0.03, 1.32, 2.14, -12.925, 1.75, wz, darkWindowGlassMat);
     addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -12.905, 1.75, wz, darkAluMat);
   }
-  // Crisp "GEDUNG HITS RADIO" campus signage plaque facing East into LUAR LAB
+  // Crisp "GEDUNG HITS RADIO" campus signage plaque facing East into LUAR LAB & West toward Jl. Dipati Ukur
   if (hitsRadioSignTex) {
+    const radioSignMat = trackMat(new THREE.MeshStandardMaterial({ map: hitsRadioSignTex, roughness: 0.34 }));
     const radioSign = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(0.06, 0.74, 3.1)),
-      trackMat(new THREE.MeshStandardMaterial({ map: hitsRadioSignTex, roughness: 0.34 }))
+      radioSignMat
     );
     radioSign.position.set(-12.92, 3.92, hitsRadioCenterZ);
     hitsRadioGroup.add(radioSign);
+
+    const radioSignWest = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.06, 0.74, 3.1)),
+      radioSignMat
+    );
+    radioSignWest.position.set(-20.28, 3.92, hitsRadioCenterZ);
+    radioSignWest.rotation.y = Math.PI;
+    hitsRadioGroup.add(radioSignWest);
   }
   // Pitched terracotta clay-tile gable roof atop Gedung Hits Radio (matches satellite terracotta cluster beside white Pos Satpam roof)
   const hitsRoofEast = new THREE.Mesh(
@@ -1897,30 +1912,30 @@ export function buildLabCourtyard(
     addBox(unikomBldgGroup, 0.18, 0.84, 0.14, 21.56, 4.18, sz, unikomBlueMat, true, true);
   }
   // Split L2 skybridge deck slab cleanly around the open stairwell cutout (localX: 18.8..21.55, localZ: 22.92..24.78)
-  addBox(unikomBldgGroup, 6.2, 0.34, 4.7, 23.8, 3.62, 27.2, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 5.35, 0.34, 2.4, 24.225, 3.62, 23.65, weatheredWhiteMat, true, true);
-  addBox(unikomBldgGroup, 0.18, 0.82, 4.7, 20.78, 4.18, 27.2, unikomBlueMat, true, true);
-  // U-shaped Pasca Sarjana UNIKOM / Sekretariat Legislatif rear courtyard block (matches satellite red box + inner green atrium!)
+  addBox(unikomBldgGroup, 4.15, 0.34, 4.7, 22.925, 3.62, 27.15, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 3.45, 0.34, 2.4, 23.275, 3.62, 23.6, weatheredWhiteMat, true, true);
+  addBox(unikomBldgGroup, 0.18, 0.86, 4.7, 20.88, 4.2, 27.15, unikomBlueMat, true, true);
+  // U-shaped Pasca Sarjana UNIKOM / Sekretariat Legislatif L1 footprint strictly under L2 Wings + open sunlit atrium
   const pascaWingGroup = new THREE.Group();
   pascaWingGroup.name = 'PascaSarjanaCourtyardWing';
-  // North rear wing (Sekretariat Legislatif UNIKOM)
-  addBox(pascaWingGroup, 13.3, 7.2, 6.2, 33.85, 3.6, 14.7, weatheredWhiteMat, false, true);
-  addBox(pascaWingGroup, 13.5, 0.24, 6.4, 33.85, 7.32, 14.7, weatheredGrayWallMat, false, true);
-  // South rear wing
-  addBox(pascaWingGroup, 13.3, 7.2, 10.0, 33.85, 3.6, 37.0, weatheredWhiteMat, false, true);
-  addBox(pascaWingGroup, 13.5, 0.24, 10.2, 33.85, 7.32, 37.0, weatheredGrayWallMat, false, true);
-  // East closing wing facing West into the inner green atrium (visible through ground-floor breezeway!)
-  addBox(pascaWingGroup, 5.7, 7.2, 14.2, 37.65, 3.6, 24.9, weatheredWhiteMat, false, true);
-  addBox(pascaWingGroup, 5.9, 0.24, 14.4, 37.65, 7.32, 24.9, weatheredGrayWallMat, false, true);
-  for (const awz of [22.2, 27.6]) {
-    for (const awy of [1.88, 5.26]) {
-      addBox(pascaWingGroup, 0.06, 1.5, 2.3, 34.77, awy, awz, darkAluMat);
-      addBox(pascaWingGroup, 0.02, 1.36, 2.14, 34.725, awy, awz, darkWindowGlassMat);
-    }
+  // L1 Left Rear Wing (localX: 27.2..33.4 -> worldX: 29.8..36.0, localZ: 11.6..22.4 -> worldZ: 33.6..44.4)
+  addBox(pascaWingGroup, 6.2, 3.62, 10.8, 30.3, 1.81, 17.0, weatheredWhiteMat, false, true);
+  addBox(pascaWingGroup, 6.3, 0.24, 10.9, 30.3, 3.62, 17.0, weatheredGrayWallMat, false, true);
+  for (const wx of [29.2, 31.8]) {
+    addBox(pascaWingGroup, 1.8, 1.48, 0.06, wx, 1.88, 22.42, darkAluMat);
+    addBox(pascaWingGroup, 1.65, 1.34, 0.02, wx, 1.88, 22.46, darkWindowGlassMat);
   }
-  // Open-air sunlit inner courtyard floor & mossy square tree planter visible through breezeway
-  addBox(pascaWingGroup, 12.8, 0.14, 14.6, 29.0, 0.12, 24.9, concreteMat, false, true);
-  addBox(pascaWingGroup, 3.0, 0.28, 3.0, 31.0, 0.28, 24.9, mossCurbMat, false, true);
+  // L1 Right Rear Wing (localX: 27.2..42.6 -> worldX: 29.8..45.2, localZ: 29.5..40.6 -> worldZ: 51.5..62.6)
+  addBox(pascaWingGroup, 15.4, 3.62, 11.1, 34.9, 1.81, 35.05, weatheredWhiteMat, false, true);
+  addBox(pascaWingGroup, 15.5, 0.24, 11.2, 34.9, 3.62, 35.05, weatheredGrayWallMat, false, true);
+  for (const wx of [30.2, 34.9, 39.6]) {
+    addBox(pascaWingGroup, 2.1, 1.48, 0.06, wx, 1.88, 29.48, darkAluMat);
+    addBox(pascaWingGroup, 1.95, 1.34, 0.02, wx, 1.88, 29.44, darkWindowGlassMat);
+  }
+  // Open-air sunlit inner courtyard floor, mossy square tree planter & slim East L1 garden perimeter wall
+  addBox(pascaWingGroup, 15.4, 0.14, 7.1, 34.9, 0.12, 25.95, concreteMat, false, true);
+  addBox(pascaWingGroup, 3.0, 0.28, 3.0, 32.0, 0.28, 26.0, mossCurbMat, false, true);
+  addBox(pascaWingGroup, 0.36, 3.0, 7.1, 42.42, 1.5, 25.95, weatheredWhiteMat, false, true);
   unikomBldgGroup.add(pascaWingGroup);
   // Weathered orange traffic cone standing at the breezeway entrance (Photos 5 & 6)
   const makeTrafficCone = (parent: THREE.Object3D, cx: number, cy: number, cz: number) => {
@@ -2049,9 +2064,9 @@ export function buildLabCourtyard(
     })
   );
 
-  // Structural shell preserving exact tall weathered white L2 wall while hollowing out all 4 ground-floor WC stalls
-  // 1) Upper L2 solid facade above WC ceiling (y: 2.78 .. 7.54)
-  addBox(restroomGroup, 7.0, 4.76, 9.7, 23.7, 5.16, 34.35, weatheredWhiteMat, true, true);
+  // Structural L1 shell capping above all 4 ground-floor WC stalls (leaves L2 Right TERAS & L2 WC open above y = 3.79)
+  // 1) L1 ceiling fascia band above WC doorways (y: 2.78 .. 3.62)
+  addBox(restroomGroup, 7.0, 0.84, 9.7, 23.7, 3.2, 34.35, weatheredWhiteMat, true, true);
   // 2) Solid East back core behind stalls (x: 22.88 .. 27.2, y: 0.16 .. 2.78)
   addBox(restroomGroup, 4.32, 2.62, 9.7, 25.04, 1.47, 34.35, weatheredWhiteMat, true, true);
   // 3) Solid North end block (z: 29.5 .. 30.22) & South end block reaching cleanly into South concrete wall (local z = 42.0 -> southZone 57.0)
@@ -2061,8 +2076,8 @@ export function buildLabCourtyard(
   addBox(restroomGroup, 0.08, 0.56, 0.74, 20.16, 0.44, 29.86, unikomBlueMat);
   addBox(restroomGroup, 2.68, 2.62, wcSouthEndLen, 21.54, 1.47, 36.18 + wcSouthEndLen * 0.5, weatheredWhiteMat, true, true);
   addBox(restroomGroup, 0.08, 0.56, wcSouthEndLen + 0.02, 20.16, 0.44, 36.18 + wcSouthEndLen * 0.5, unikomBlueMat);
-  // Extend East upper facade & roof trim cleanly over the extended South-East wall
-  addBox(restroomGroup, 7.0, 4.76, wcSouthBackExtra, 23.7, 5.16, 39.2 + wcSouthBackExtra * 0.5, weatheredWhiteMat, true, true);
+  // Extend L1 ceiling trim cleanly over the extended South-East wall
+  addBox(restroomGroup, 7.0, 0.84, wcSouthBackExtra, 23.7, 3.2, 39.2 + wcSouthBackExtra * 0.5, weatheredWhiteMat, true, true);
   addBox(restroomGroup, 4.32, 2.62, wcSouthBackExtra, 25.04, 1.47, 39.2 + wcSouthBackExtra * 0.5, weatheredWhiteMat, true, true);
 
   // 4) Front West wall lintel header above doorways (y: 2.46 .. 2.78) & 5 solid vertical piers between doors

@@ -8,6 +8,7 @@ import { BetuahOrderSlipModal } from './components/lab/BetuahOrderSlipModal';
 import { BetuahTvControlModal } from './components/lab/BetuahTvControlModal';
 import { BetuahTvScreenSurface } from './components/lab/BetuahTvScreenSurface';
 import { ClubDjModal } from './components/lab/ClubDjModal';
+import { GtaMinimapHud } from './components/lab/GtaMinimapHud';
 import { LabChatPanel } from './components/lab/LabChatPanel';
 import { LabHud } from './components/lab/LabHud';
 import {
@@ -763,6 +764,10 @@ export function App() {
   }, [interactionMode, mobileKeyboardHeightPx, operatorBarHeightPx]);
 
   const activePcId = focusedWorkstationId ?? 'PC-01';
+  const getPlayerMapTelemetry = useCallback(
+    () => engineRef.current?.getPlayerMapTelemetry() ?? null,
+    []
+  );
 
   return (
     <main className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root">
@@ -811,6 +816,7 @@ export function App() {
       <LecturerLaptopModal />
 
       <MobileTouchControls onMove={handleMobileMove} onInteract={handleMobileInteract} />
+      <GtaMinimapHud getPlayerTelemetry={getPlayerMapTelemetry} />
       <LabHud
         onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
         onEatBetuahFood={() => engineRef.current?.eatHeldBetuahFood()}

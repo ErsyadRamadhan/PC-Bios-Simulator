@@ -82,10 +82,14 @@ interface RiggedEmoteBones {
   hips: THREE.Object3D | null;
   spine: THREE.Object3D | null;
   spine1: THREE.Object3D | null;
+  spine2: THREE.Object3D | null;
+  neck: THREE.Object3D | null;
   head: THREE.Object3D | null;
+  leftShoulder: THREE.Object3D | null;
   leftArm: THREE.Object3D | null;
   leftForeArm: THREE.Object3D | null;
   leftHand: THREE.Object3D | null;
+  rightShoulder: THREE.Object3D | null;
   rightArm: THREE.Object3D | null;
   rightForeArm: THREE.Object3D | null;
   rightHand: THREE.Object3D | null;
@@ -852,10 +856,14 @@ export class RemoteAvatarManager {
       hips: model.getObjectByName('Hips') ?? null,
       spine: model.getObjectByName('Spine') ?? null,
       spine1: model.getObjectByName('Spine1') ?? null,
+      spine2: model.getObjectByName('Spine2') ?? null,
+      neck: model.getObjectByName('Neck') ?? null,
       head: model.getObjectByName('Head') ?? null,
+      leftShoulder: model.getObjectByName('LeftShoulder') ?? null,
       leftArm: model.getObjectByName('LeftArm') ?? null,
       leftForeArm: model.getObjectByName('LeftForeArm') ?? null,
       leftHand: model.getObjectByName('LeftHand') ?? null,
+      rightShoulder: model.getObjectByName('RightShoulder') ?? null,
       rightArm: model.getObjectByName('RightArm') ?? null,
       rightForeArm: model.getObjectByName('RightForeArm') ?? null,
       rightHand: model.getObjectByName('RightHand') ?? null,
@@ -1360,17 +1368,20 @@ export class RemoteAvatarManager {
           entry.targetPos.x - entry.root.position.x,
           entry.targetPos.z - entry.root.position.z
         );
-        const effectiveState: AnimationState =
-          entry.animationState === 'idle' && horizDist > 0.1
+        const airborneJumpActive = isAirborne && !isSeated && !emote;
+        const effectiveState: AnimationState = airborneJumpActive
+          ? 'idle'
+          : entry.animationState === 'idle' && horizDist > 0.1
             ? 'walk'
             : entry.animationState;
 
         if (rigged.activeState !== effectiveState) {
-          rigged.actions[rigged.activeState]?.fadeOut(0.22);
-          rigged.actions[effectiveState]?.reset().fadeIn(0.22).play();
+          const fadeDur = airborneJumpActive ? 0.08 : 0.16;
+          rigged.actions[rigged.activeState]?.fadeOut(fadeDur);
+          rigged.actions[effectiveState]?.reset().fadeIn(fadeDur).play();
           rigged.activeState = effectiveState;
         }
-        rigged.mixer.update(clampedDt);
+        rigged.mixer.update(airborneJumpActive ? clampedDt * 0.15 : clampedDt);
 
         // Apply calibrated model-space bone poses on top of the active clip for emotes
         // Model space: +X = avatar left, +Y = up, +Z = forward (works identically on male & female RPM rigs)
@@ -1586,10 +1597,10 @@ export class RemoteAvatarManager {
             }
           }
         } else if (!isSeated && (isAirborne || jumpPrep > 0.02 || jumpLanding > 0.02)) {
-          // Realistic 5-phase human athletic jump kinematics:
-          // Takeoff crouch anticipation -> Explosive ascent stride -> Apex tuck -> Descent reach -> Landing knee absorption
+          // Realistic 5-phase human athletic jump kinematics with zero mid-air sprint torso/hip wobble
           const { bones, model } = rigged;
-          model.updateMatrixWorld(true);
+          const isLocomoting =
+            entry.animationState === 'walk' || entry.animationState === 'sprint';
 
           if (isAirborne) {
             const rise = THREE.MathUtils.clamp(verticalVelocity / 5.0, -1, 1);
@@ -1599,17 +1610,30 @@ export class RemoteAvatarManager {
             const stride = THREE.MathUtils.clamp(airSpeed, 0, 1);
 
             if (bones.hips) {
-              // Subtle natural pelvic lift on apex tuck
-              bones.hips.position.y = rigged.restHipsY + apexT * 0.04;
+              // Anchor pelvis centered & zero out running sway/twist in mid-air
+              bones.hips.position.set(0, rigged.restHipsY + apexT * 0.04, 0);
+              bones.hips.rotation.set(0, 0, 0);
             }
             if (bones.spine) {
-              // Upright chest on launch -> slight athletic forward pitch preparing to land
-              bones.spine.rotation.x = 0.05 + fallT * 0.14 - ascendT * 0.08 + stride * 0.06;
-              bones.spine.updateMatrixWorld(true);
+              bones.spine.rotation.set(
+                0.06 + fallT * 0.12 - ascendT * 0.05 + stride * 0.05,
+                0,
+                0
+              );
+            }
+            if (bones.spine1) {
+              bones.spine1.rotation.set(0.03 + fallT * 0.06, 0, 0);
+            }
+            if (bones.spine2) {
+              bones.spine2.rotation.set(0, 0, 0);
+            }
+            if (bones.neck) {
+              bones.neck.rotation.set(0, 0, 0);
             }
             if (bones.head) {
-              bones.head.rotation.x = fallT * 0.12 - ascendT * 0.06;
+              bones.head.rotation.set(fallT * 0.08 - ascendT * 0.04, 0, 0);
             }
+            model.updateMatrixWorld(true);
 
             // Lead leg (Left): drives high forward on launch, tucks at apex, reaches forward-down for touchdown
             const lThighZ = 0.56 * ascendT + 0.52 * apexT + 0.28 * fallT + stride * 0.18;
@@ -1623,54 +1647,77 @@ export class RemoteAvatarManager {
             const rShinZ = -(0.28 * ascendT + 0.48 * apexT + 0.22 * fallT);
             const rShinY = -(0.92 * ascendT + 0.82 * apexT + 0.95 * fallT);
 
-            aimBoneInModelSpace(model, bones.leftUpLeg, 0.11, lThighY, lThighZ, 0, 0.35, 0.94, 0.92);
-            aimBoneInModelSpace(model, bones.leftLeg, 0.05, lShinY, lShinZ, 0, 0.35, 0.94, 0.92);
-            aimBoneInModelSpace(model, bones.rightUpLeg, -0.11, rThighY, rThighZ, 0, 0.3, 0.95, 0.92);
-            aimBoneInModelSpace(model, bones.rightLeg, -0.05, rShinY, rShinZ, 0, 0.3, 0.95, 0.92);
+            aimBoneInModelSpace(model, bones.leftUpLeg, 0.11, lThighY, lThighZ, 0, 0.35, 0.94, 1.0);
+            aimBoneInModelSpace(model, bones.leftLeg, 0.05, lShinY, lShinZ, 0, 0.35, 0.94, 1.0);
+            aimBoneInModelSpace(model, bones.rightUpLeg, -0.11, rThighY, rThighZ, 0, 0.3, 0.95, 1.0);
+            aimBoneInModelSpace(model, bones.rightLeg, -0.05, rShinY, rShinZ, 0, 0.3, 0.95, 1.0);
 
             // Dynamic balance arms: thrust up-forward on takeoff, open out at apex & falling to stabilize
             const armOut = 0.38 + apexT * 0.24 + fallT * 0.3;
             const armY = -0.22 * ascendT - 0.36 * apexT - 0.18 * fallT;
             const armFwd = 0.62 * ascendT + 0.44 * apexT + 0.38 * fallT;
-            aimBoneInModelSpace(model, bones.leftArm, armOut, armY, armFwd, -0.4, 0.45, 0.78, 0.88);
-            aimBoneInModelSpace(model, bones.leftForeArm, 0.12, 0.42 * ascendT + 0.28 * fallT, 0.86, -0.5, 0.5, 0.7, 0.88);
-            aimBoneInModelSpace(model, bones.rightArm, -armOut, armY, armFwd, 0.4, 0.45, 0.78, 0.88);
-            aimBoneInModelSpace(model, bones.rightForeArm, -0.12, 0.42 * ascendT + 0.28 * fallT, 0.86, 0.5, 0.5, 0.7, 0.88);
+            aimBoneInModelSpace(model, bones.leftArm, armOut, armY, armFwd, -0.4, 0.45, 0.78, 1.0);
+            aimBoneInModelSpace(model, bones.leftForeArm, 0.12, 0.42 * ascendT + 0.28 * fallT, 0.86, -0.5, 0.5, 0.7, 1.0);
+            aimBoneInModelSpace(model, bones.rightArm, -armOut, armY, armFwd, 0.4, 0.45, 0.78, 1.0);
+            aimBoneInModelSpace(model, bones.rightForeArm, -0.12, 0.42 * ascendT + 0.28 * fallT, 0.86, 0.5, 0.5, 0.7, 1.0);
           } else if (jumpPrep > 0.02) {
-            // Quick athletic crouch anticipation just before pushing off the ground
             const w = THREE.MathUtils.clamp(jumpPrep, 0, 1);
-            if (bones.hips) {
-              bones.hips.position.y = rigged.restHipsY - 0.1 * w;
+            if (isLocomoting) {
+              // Subtle mid-stride compression so push-off stays fluid without fighting running leg cycle
+              if (bones.hips) {
+                bones.hips.position.y = Math.min(bones.hips.position.y, rigged.restHipsY - 0.045 * w);
+              }
+              if (bones.spine) {
+                bones.spine.rotation.x += 0.08 * w;
+              }
+            } else {
+              // Crisp standing crouch anticipation just before pushing off the ground
+              model.updateMatrixWorld(true);
+              if (bones.hips) {
+                bones.hips.position.y = rigged.restHipsY - 0.1 * w;
+                bones.hips.rotation.z = 0;
+              }
+              if (bones.spine) {
+                bones.spine.rotation.x += 0.2 * w;
+                bones.spine.updateMatrixWorld(true);
+              }
+              aimBoneInModelSpace(model, bones.leftUpLeg, 0.1, -0.82, 0.56, 0, 0.35, 0.94, w * 0.85);
+              aimBoneInModelSpace(model, bones.leftLeg, 0.04, -0.84, -0.52, 0, 0.35, 0.94, w * 0.85);
+              aimBoneInModelSpace(model, bones.rightUpLeg, -0.1, -0.82, 0.56, 0, 0.35, 0.94, w * 0.85);
+              aimBoneInModelSpace(model, bones.rightLeg, -0.04, -0.84, -0.52, 0, 0.35, 0.94, w * 0.85);
+              aimBoneInModelSpace(model, bones.leftArm, 0.26, -0.78, -0.42, -0.4, 0.3, 0.85, w * 0.8);
+              aimBoneInModelSpace(model, bones.rightArm, -0.26, -0.78, -0.42, 0.4, 0.3, 0.85, w * 0.8);
             }
-            if (bones.spine) {
-              bones.spine.rotation.x += 0.2 * w;
-              bones.spine.updateMatrixWorld(true);
-            }
-            aimBoneInModelSpace(model, bones.leftUpLeg, 0.1, -0.82, 0.56, 0, 0.35, 0.94, w * 0.85);
-            aimBoneInModelSpace(model, bones.leftLeg, 0.04, -0.84, -0.52, 0, 0.35, 0.94, w * 0.85);
-            aimBoneInModelSpace(model, bones.rightUpLeg, -0.1, -0.82, 0.56, 0, 0.35, 0.94, w * 0.85);
-            aimBoneInModelSpace(model, bones.rightLeg, -0.04, -0.84, -0.52, 0, 0.35, 0.94, w * 0.85);
-            // Arms pull back ready to swing upward into the jump
-            aimBoneInModelSpace(model, bones.leftArm, 0.26, -0.78, -0.42, -0.4, 0.3, 0.85, w * 0.8);
-            aimBoneInModelSpace(model, bones.rightArm, -0.26, -0.78, -0.42, 0.4, 0.3, 0.85, w * 0.8);
           } else if (jumpLanding > 0.02) {
-            // Physical landing shock absorption: hips compress, knees bend to cushion impact, arms stabilize
             const w = THREE.MathUtils.clamp(jumpLanding, 0, 1);
-            if (bones.hips) {
-              bones.hips.position.y = rigged.restHipsY - 0.14 * w;
+            if (isLocomoting) {
+              // Damped running-stride landing cushion so touchdown blends smoothly back into sprint
+              if (bones.hips) {
+                bones.hips.position.y = Math.min(bones.hips.position.y, rigged.restHipsY - 0.075 * w);
+              }
+              if (bones.spine) {
+                bones.spine.rotation.x += 0.1 * w;
+              }
+            } else {
+              // Stationary two-foot landing shock absorption
+              model.updateMatrixWorld(true);
+              if (bones.hips) {
+                bones.hips.position.y = rigged.restHipsY - 0.14 * w;
+                bones.hips.rotation.z = 0;
+              }
+              if (bones.spine) {
+                bones.spine.rotation.x += 0.22 * w;
+                bones.spine.updateMatrixWorld(true);
+              }
+              aimBoneInModelSpace(model, bones.leftUpLeg, 0.12, -0.76, 0.64, 0, 0.35, 0.94, w * 0.9);
+              aimBoneInModelSpace(model, bones.leftLeg, 0.05, -0.78, -0.6, 0, 0.35, 0.94, w * 0.9);
+              aimBoneInModelSpace(model, bones.rightUpLeg, -0.12, -0.76, 0.64, 0, 0.35, 0.94, w * 0.9);
+              aimBoneInModelSpace(model, bones.rightLeg, -0.05, -0.78, -0.6, 0, 0.35, 0.94, w * 0.9);
+              aimBoneInModelSpace(model, bones.leftArm, 0.44, -0.62, 0.54, -0.4, 0.4, 0.82, w * 0.82);
+              aimBoneInModelSpace(model, bones.leftForeArm, 0.12, -0.15, 0.92, -0.4, 0.5, 0.75, w * 0.82);
+              aimBoneInModelSpace(model, bones.rightArm, -0.44, -0.62, 0.54, 0.4, 0.4, 0.82, w * 0.82);
+              aimBoneInModelSpace(model, bones.rightForeArm, -0.12, -0.15, 0.92, 0.4, 0.5, 0.75, w * 0.82);
             }
-            if (bones.spine) {
-              bones.spine.rotation.x += 0.22 * w;
-              bones.spine.updateMatrixWorld(true);
-            }
-            aimBoneInModelSpace(model, bones.leftUpLeg, 0.12, -0.76, 0.64, 0, 0.35, 0.94, w * 0.9);
-            aimBoneInModelSpace(model, bones.leftLeg, 0.05, -0.78, -0.6, 0, 0.35, 0.94, w * 0.9);
-            aimBoneInModelSpace(model, bones.rightUpLeg, -0.12, -0.76, 0.64, 0, 0.35, 0.94, w * 0.9);
-            aimBoneInModelSpace(model, bones.rightLeg, -0.05, -0.78, -0.6, 0, 0.35, 0.94, w * 0.9);
-            aimBoneInModelSpace(model, bones.leftArm, 0.44, -0.62, 0.54, -0.4, 0.4, 0.82, w * 0.82);
-            aimBoneInModelSpace(model, bones.leftForeArm, 0.12, -0.15, 0.92, -0.4, 0.5, 0.75, w * 0.82);
-            aimBoneInModelSpace(model, bones.rightArm, -0.44, -0.62, 0.54, 0.4, 0.4, 0.82, w * 0.82);
-            aimBoneInModelSpace(model, bones.rightForeArm, -0.12, -0.15, 0.92, 0.4, 0.5, 0.75, w * 0.82);
           }
         }
         return;

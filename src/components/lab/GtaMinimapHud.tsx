@@ -1,0 +1,673 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
+import { useMobileLayout } from '../../hooks/useMobileLayout';
+import type { WorldLocation } from '../../lab3d/betuahLayout';
+import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
+import { useLabStore } from '../../store';
+
+export interface PlayerMapTelemetry {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+export interface GtaMinimapHudProps {
+  getPlayerTelemetry: () => PlayerMapTelemetry | null;
+}
+
+interface RadarBlip {
+  x: number;
+  z: number;
+  label: string;
+  color: string;
+  shape: 'square' | 'diamond' | 'circle';
+  clampToEdge?: boolean;
+}
+
+/**
+ * Transforms world XZ coordinates into heading-up player-centric radar local axes
+ * aligned with Three.js forward `(-sin(yaw), -cos(yaw))`.
+ */
+export function worldToRadarLocal(
+  wx: number,
+  wz: number,
+  px: number,
+  pz: number,
+  yaw: number
+): { right: number; forward: number } {
+  const dx = wx - px;
+  const dz = wz - pz;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  return {
+    right: dx * cos - dz * sin,
+    forward: -dx * sin - dz * cos,
+  };
+}
+
+/**
+ * Returns the live GTA-style street/district/zone badge label for the player's
+ * current world coordinates across Kampus Dago UNIKOM, Jl. Dipati Ukur, and Warmindo Betuah.
+ */
+export function getMinimapZoneLabel(
+  location: WorldLocation,
+  x: number,
+  y: number,
+  z: number,
+  betuahFloor: number,
+  betuahInClub: boolean
+): string {
+  if (location === 'BETUAH') {
+    if (betuahInClub) return 'BETUAH NIGHT CLUB';
+    if (x >= 110) return 'PLAZA GEDUNG UNIKOM';
+    if (z >= 6.2) return 'JL. DIPATI UKUR';
+    return betuahFloor === 2 ? 'WARMINDO BETUAH · L2' : 'WARMINDO BETUAH · L1';
+  }
+
+  if (x >= -5.4 && x <= 5.4 && z >= -7.6 && z <= 7.6) {
+    return 'LAB KOMPUTER UNIKOM';
+  }
+  if (x >= -29.8 && x <= -13.2 && z >= -11.8 && z <= 3.4) {
+    return 'UNIKOMMART (ALFAMART)';
+  }
+  if (x <= -47.0 && z <= -25.0 && z >= -108.0) {
+    return 'GEDUNG UNIKOM · SMART BLDG';
+  }
+  if (x <= -29.6) {
+    return 'JL. DIPATI UKUR';
+  }
+  if (x >= -20.5 && x <= -12.8 && z >= 11.8 && z <= 24.6) {
+    return 'GEDUNG HITS RADIO 103.9';
+  }
+  if (y >= 4.2 && x >= 22.8) {
+    if (x >= 24.2 && x <= 29.9 && z >= 54.0 && z <= 62.8) {
+      return 'WC LANTAI 2 · KAMPUS DAGO';
+    }
+    return 'KELAS L2 · PASCA SARJANA';
+  }
+  if (z >= 33.4) {
+    return 'LAPANG PARKIR · KAMPUS DAGO';
+  }
+  if (x >= -11.8 && x <= -7.4 && z >= -1.8 && z <= 4.6) {
+    return 'FOTOKOPI & KIOS KOPI';
+  }
+  return 'LUAR LAB · KAMPUS DAGO';
+}
+
+const LAB_MAP_BLIPS: readonly RadarBlip[] = [
+  { x: 0, z: 0, label: 'PC', color: '#2563eb', shape: 'square', clampToEdge: true },
+  { x: -11.4, z: 32.8, label: 'B', color: '#9333ea', shape: 'diamond' },
+  { x: -16.6, z: 18.2, label: 'R', color: '#ea580c', shape: 'circle' },
+  { x: -20.5, z: -4.3, label: 'M', color: '#dc2626', shape: 'square' },
+  { x: -68.0, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', clampToEdge: true },
+];
+
+const BETUAH_MAP_BLIPS: readonly RadarBlip[] = [
+  { x: 40.0, z: 6.0, label: 'L', color: '#9333ea', shape: 'diamond', clampToEdge: true },
+  { x: 36.2, z: 1.0, label: '$', color: '#eab308', shape: 'circle' },
+  { x: 127.0, z: -2.0, label: 'U', color: '#1d4ed8', shape: 'square', clampToEdge: true },
+];
+
+function clampScreenPointToBox(
+  cx: number,
+  cy: number,
+  px: number,
+  py: number,
+  padX: number,
+  padY: number,
+  width: number,
+  height: number
+): { x: number; y: number; clamped: boolean } {
+  const minX = padX;
+  const maxX = width - padX;
+  const minY = padY;
+  const maxY = height - padY;
+
+  if (px >= minX && px <= maxX && py >= minY && py <= maxY) {
+    return { x: px, y: py, clamped: false };
+  }
+
+  const dx = px - cx;
+  const dy = py - cy;
+  const halfW = Math.max(1, cx - padX);
+  const halfH = Math.max(1, cy - padY);
+  const scaleT = Math.min(
+    Math.abs(dx) > 1e-4 ? halfW / Math.abs(dx) : Infinity,
+    Math.abs(dy) > 1e-4 ? halfH / Math.abs(dy) : Infinity
+  );
+  return {
+    x: cx + dx * scaleT,
+    y: cy + dy * scaleT,
+    clamped: true,
+  };
+}
+
+function drawWorldBuilding(
+  ctx: CanvasRenderingContext2D,
+  minX: number,
+  minZ: number,
+  maxX: number,
+  maxZ: number,
+  fill: string,
+  stroke = '#0b111b'
+) {
+  ctx.fillStyle = fill;
+  ctx.fillRect(minX, minZ, maxX - minX, maxZ - minZ);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 0.65;
+  ctx.strokeRect(minX, minZ, maxX - minX, maxZ - minZ);
+}
+
+function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
+  // Campus greenery & shade corridors
+  ctx.fillStyle = '#22352a';
+  ctx.fillRect(-31.8, -118, 3.2, 158);
+  ctx.fillRect(-31.8, 50, 3.2, 34);
+  ctx.fillRect(-25.2, 23, 5.2, 10);
+  ctx.fillRect(19.5, 40, 4.5, 16);
+
+  // Straight Jl. Dipati Ukur & campus walkable paved plazas
+  ctx.fillStyle = '#6b7685';
+  ctx.fillRect(-43.7, -120, 10.4, 206); // Jl. Dipati Ukur asphalt
+  ctx.fillRect(-33.3, 42.0, 9.0, 7.2); // Kampus Dago Gate driveway
+  ctx.fillRect(-25.0, 33.6, 49.0, 26.9); // Lapang Parkir Upper Plaza
+  ctx.fillRect(-13.0, 7.5, 33.6, 26.1); // LUAR LAB Courtyard
+  ctx.fillRect(15.8, 27.6, 4.6, 6.0); // Tanjakan slope
+  ctx.fillRect(-29.8, -11.6, 6.8, 14.8); // Unikommart front parking apron
+  ctx.fillRect(-54.0, -106.0, 6.8, 80.0); // UNIKOM Gedung front plaza
+
+  // Sidewalks
+  ctx.fillStyle = '#4c5766';
+  ctx.fillRect(-47.2, -118, 3.5, 202);
+  ctx.fillRect(-33.3, -118, 3.5, 159.8);
+  ctx.fillRect(-33.3, 49.2, 3.5, 34.8);
+
+  // School zone red tint & zebra crossings
+  ctx.fillStyle = 'rgba(185, 28, 28, 0.55)';
+  ctx.fillRect(-43.6, -69.0, 10.2, 6.8);
+
+  // Center lane markings on Jl. Dipati Ukur
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 0.28;
+  ctx.setLineDash([2.6, 2.8]);
+  ctx.beginPath();
+  ctx.moveTo(-38.5, -24);
+  ctx.lineTo(-38.5, 84);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Double yellow solid centerline in front of UNIKOM complex
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(-38.72, -110, 0.22, 84);
+  ctx.fillRect(-38.4, -110, 0.22, 84);
+
+  // Kampus Dago & UNIKOM buildings
+  drawWorldBuilding(ctx, -7.6, -7.6, 10.2, 7.55, '#1e40af', '#93c5fd'); // Lab Komputer UNIKOM
+  drawWorldBuilding(ctx, -11.6, -1.6, -7.6, 4.5, '#3b4a5e'); // Fotokopi & Kios Kopi
+  drawWorldBuilding(ctx, -23.2, 4.5, -10.2, 11.7, '#475569'); // Old Terracotta Building
+  drawWorldBuilding(ctx, -20.2, 12.0, -13.0, 24.5, '#9a3412', '#fdba74'); // Gedung Hits Radio
+  drawWorldBuilding(ctx, -30.6, 15.5, -13.0, 31.8, '#475569'); // Pos Satpam + Annex
+  drawWorldBuilding(ctx, -23.0, -11.5, -13.6, 2.9, '#b91c1c', '#fecaca'); // Unikommart (Alfamart)
+  // H-shaped East Kampus Dago Wings (Left TERAS + 2 Kelas, Center Skybridge, Right TERAS + WC + 2 Kelas)
+  drawWorldBuilding(ctx, 24.4, 33.6, 36.0, 44.4, '#3b4a5e', '#60a5fa'); // Left Wing (KELAS 201 & 202 + TERAS)
+  drawWorldBuilding(ctx, 23.45, 44.4, 27.6, 51.5, '#4c5766'); // Center Skybridge
+  drawWorldBuilding(ctx, 24.2, 51.5, 45.2, 62.6, '#3b4a5e', '#60a5fa'); // Right Wing (WC + KELAS 203 & 204 + TERAS)
+  drawWorldBuilding(ctx, 22.8, 51.5, 29.8, 62.6, '#475569'); // L1/L2 WC Block
+
+  // Jl. Dipati Ukur West Ruko Row & UNIKOM Open Lot
+  for (let rz = -7; rz <= 74; rz += 11) {
+    drawWorldBuilding(ctx, -58.8, rz - 4.8, -47.5, rz + 4.8, '#364152');
+  }
+  drawWorldBuilding(ctx, -75.0, -25.0, -64.0, -10.0, '#475569'); // White Shed Hall
+
+  // Jl. Dipati Ukur East heritage houses, cafes, bank & opposite white hall
+  drawWorldBuilding(ctx, -26.0, 65.0, -13.0, 81.0, '#364152');
+  drawWorldBuilding(ctx, -26.0, -26.5, -13.0, -15.0, '#364152');
+  drawWorldBuilding(ctx, -29.3, -66.0, -17.9, -28.5, '#364152');
+  drawWorldBuilding(ctx, -25.5, -102.0, -5.5, -70.0, '#475569');
+
+  // Massive Gedung UNIKOM Complex (Miracle + Smart Building)
+  drawWorldBuilding(ctx, -88.0, -63.0, -55.0, -26.0, '#273a5e', '#60a5fa'); // Miracle Wing
+  drawWorldBuilding(ctx, -92.0, -106.0, -55.0, -64.0, '#1d4ed8', '#93c5fd'); // Smart Building
+}
+
+function drawBetuahWorldLayer(ctx: CanvasRenderingContext2D) {
+  ctx.fillStyle = '#22352a';
+  ctx.fillRect(14, -24, 140, 26);
+
+  // Jl. Dipati Ukur (Betuah east-west streetscape) & UNIKOM Plaza
+  ctx.fillStyle = '#6b7685';
+  ctx.fillRect(16.0, 9.15, 130.5, 8.85);
+  ctx.fillRect(113.0, -12.0, 28.5, 18.0);
+
+  ctx.fillStyle = '#4c5766';
+  ctx.fillRect(16.0, 6.25, 130.5, 2.9);
+  ctx.fillRect(16.0, 18.0, 130.5, 2.2);
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 0.28;
+  ctx.setLineDash([2.6, 2.8]);
+  ctx.beginPath();
+  ctx.moveTo(16.0, 13.55);
+  ctx.lineTo(146.5, 13.55);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  drawWorldBuilding(ctx, 34.8, -6.0, 45.2, 6.0, '#991b1b', '#fca5a5'); // Warmindo Betuah L1
+  drawWorldBuilding(ctx, 34.8, -18.0, 45.2, -6.0, '#6b21a8', '#d8b4fe'); // Betuah L2 / Night Club
+  drawWorldBuilding(ctx, 24.0, -6.0, 34.0, 6.0, '#364152'); // Adjacent West Ruko
+  drawWorldBuilding(ctx, 46.0, -6.0, 58.0, 6.0, '#364152'); // Adjacent East Ruko
+  drawWorldBuilding(ctx, 118.0, -12.0, 138.0, -4.0, '#1d4ed8', '#93c5fd'); // UNIKOM Building Plaza
+}
+
+function drawRadarBlip(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  blip: RadarBlip,
+  clamped: boolean
+) {
+  const half = clamped ? 5.5 : 6.5;
+  ctx.save();
+  ctx.fillStyle = blip.color;
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.6;
+
+  if (blip.shape === 'diamond') {
+    ctx.beginPath();
+    ctx.moveTo(bx, by - half - 1.5);
+    ctx.lineTo(bx + half + 1.5, by);
+    ctx.lineTo(bx, by + half + 1.5);
+    ctx.lineTo(bx - half - 1.5, by);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (blip.shape === 'circle') {
+    ctx.beginPath();
+    ctx.arc(bx, by, half, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.fillRect(bx - half, by - half, half * 2, half * 2);
+    ctx.strokeRect(bx - half, by - half, half * 2, half * 2);
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 ${clamped ? 8 : 9}px "IBM Plex Sans", Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(blip.label, bx, by + 0.5);
+  ctx.restore();
+}
+
+export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
+  const { showTouchControls, isLandscapePhone } = useMobileLayout();
+  const interactionMode = useLabStore((s) => s.interactionMode);
+  const locatorOpen = useLabStore((s) => s.locatorOpen);
+  const chatOpen = useLabStore((s) => s.chatOpen);
+  const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
+  const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
+  const acModalOpen = useLabStore((s) => s.acModalOpen);
+  const serverCiscoModalOpen = useLabStore((s) => s.serverCiscoModalOpen);
+  const betuahCashierModalOpen = useLabStore((s) => s.betuahCashierModalOpen);
+  const betuahFridgeModalOpen = useLabStore((s) => s.betuahFridgeModalOpen);
+  const betuahOrderSlipModalOpen = useLabStore((s) => s.betuahOrderSlipModalOpen);
+  const betuahTvModalOpen = useLabStore((s) => s.betuahTvModalOpen);
+  const lecturerModal = useLabStore((s) => s.lecturerModal);
+
+  const activeLocation = useLabStore((s) => s.activeLocation);
+  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
+  const betuahFloor = useLabStore((s) => s.betuahFloor);
+  const betuahInClub = useLabStore((s) => s.betuahInClub);
+  const mpConn = useMultiplayerStore((s) => s.connectionState);
+
+  const [expanded, setExpanded] = useState(false);
+
+  const visible =
+    (interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
+    !locatorOpen &&
+    !chatOpen &&
+    !hardwareModalOpen &&
+    !projectorModalOpen &&
+    !acModalOpen &&
+    !serverCiscoModalOpen &&
+    !betuahCashierModalOpen &&
+    !betuahFridgeModalOpen &&
+    !betuahOrderSlipModalOpen &&
+    !betuahTvModalOpen &&
+    lecturerModal === null;
+
+  const initialZoneLabel = useMemo(() => {
+    const t = getPlayerTelemetry();
+    return getMinimapZoneLabel(
+      activeLocation,
+      t?.x ?? 0,
+      t?.y ?? 1.66,
+      t?.z ?? 0,
+      betuahFloor,
+      betuahInClub
+    );
+  }, [activeLocation, betuahFloor, betuahInClub, getPlayerTelemetry]);
+
+  const [zoneLabel, setZoneLabel] = useState<string>(initialZoneLabel);
+  const [elevatedBarActive, setElevatedBarActive] = useState(false);
+  const lastZoneLabelRef = useRef<string>(initialZoneLabel);
+  const lastElevatedRef = useRef<boolean>(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvas2dSupportedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    if (initialZoneLabel !== lastZoneLabelRef.current) {
+      lastZoneLabelRef.current = initialZoneLabel;
+      setZoneLabel(initialZoneLabel);
+    }
+  }, [initialZoneLabel]);
+
+  const toggleExpanded = useCallback(() => {
+    setExpanded((prev) => !prev);
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyZ' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      toggleExpanded();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggleExpanded, visible]);
+
+  const mapWidth = showTouchControls
+    ? expanded
+      ? 216
+      : isLandscapePhone
+        ? 120
+        : 136
+    : expanded
+      ? 320
+      : 216;
+  const mapHeight = showTouchControls
+    ? expanded
+      ? 136
+      : isLandscapePhone
+        ? 76
+        : 86
+    : expanded
+      ? 204
+      : 136;
+
+  useEffect(() => {
+    if (!visible) return;
+    let rafId = 0;
+
+    const renderRadarFrame = () => {
+      const canvas = canvasRef.current;
+      const telemetry = getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 };
+      const lab = useLabStore.getState();
+
+      const nextZone = getMinimapZoneLabel(
+        lab.activeLocation,
+        telemetry.x,
+        telemetry.y,
+        telemetry.z,
+        lab.betuahFloor,
+        lab.betuahInClub
+      );
+      if (nextZone !== lastZoneLabelRef.current) {
+        lastZoneLabelRef.current = nextZone;
+        setZoneLabel(nextZone);
+      }
+
+      const isElevated =
+        lab.activeLocation === 'BETUAH'
+          ? lab.betuahFloor >= 2 || telemetry.y >= 2.8
+          : telemetry.y >= 2.2 || telemetry.x <= -29.6;
+      if (isElevated !== lastElevatedRef.current) {
+        lastElevatedRef.current = isElevated;
+        setElevatedBarActive(isElevated);
+      }
+
+      if (canvas && canvas2dSupportedRef.current) {
+        let ctx: CanvasRenderingContext2D | null = null;
+        try {
+          ctx = canvas.getContext('2d');
+        } catch {
+          ctx = null;
+        }
+        if (!ctx) {
+          canvas2dSupportedRef.current = false;
+        }
+        if (ctx) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const targetW = Math.round(mapWidth * dpr);
+          const targetH = Math.round(mapHeight * dpr);
+          if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+          }
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = '#1b222c';
+          ctx.fillRect(0, 0, mapWidth, mapHeight);
+
+          const cx = mapWidth * 0.5;
+          const cy = mapHeight * 0.58;
+          const baseScale = showTouchControls ? (expanded ? 1.55 : 1.72) : expanded ? 1.38 : 2.45;
+
+          // Subtle radar vignette grid in world space (heading-up rotation)
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(telemetry.yaw);
+          ctx.scale(baseScale, baseScale);
+          ctx.translate(-telemetry.x, -telemetry.z);
+
+          if (lab.activeLocation === 'BETUAH') {
+            drawBetuahWorldLayer(ctx);
+          } else {
+            drawLabWorldLayer(ctx);
+          }
+          ctx.restore();
+
+          // Upright GTA landmark blips
+          const blips = lab.activeLocation === 'BETUAH' ? BETUAH_MAP_BLIPS : LAB_MAP_BLIPS;
+          for (const blip of blips) {
+            const loc = worldToRadarLocal(blip.x, blip.z, telemetry.x, telemetry.z, telemetry.yaw);
+            const rawX = cx + loc.right * baseScale;
+            const rawY = cy - loc.forward * baseScale;
+            const inBounds =
+              rawX >= 9 && rawX <= mapWidth - 9 && rawY >= 9 && rawY <= mapHeight - 9;
+            if (inBounds) {
+              drawRadarBlip(ctx, rawX, rawY, blip, false);
+            } else if (blip.clampToEdge) {
+              const clampedPos = clampScreenPointToBox(cx, cy, rawX, rawY, 10, 10, mapWidth, mapHeight);
+              drawRadarBlip(ctx, clampedPos.x, clampedPos.y, blip, true);
+            }
+          }
+
+          // GTA Online remote player dots in same world dimension
+          const mp = useMultiplayerStore.getState();
+          for (const p of mp.players) {
+            if (p.player_id === mp.playerId || p.connection_status !== 'online') continue;
+            const pos = mp.remoteStates[p.player_id]?.position ?? {
+              x: p.pos_x,
+              z: p.pos_z,
+            };
+            const peerInBetuah = pos.x >= 15.5 && pos.z <= 22.0;
+            const sameWorld = lab.activeLocation === 'BETUAH' ? peerInBetuah : !peerInBetuah;
+            if (!sameWorld) continue;
+            const local = worldToRadarLocal(pos.x, pos.z, telemetry.x, telemetry.z, telemetry.yaw);
+            const rx = cx + local.right * baseScale;
+            const ry = cy - local.forward * baseScale;
+            if (rx >= 4 && rx <= mapWidth - 4 && ry >= 4 && ry <= mapHeight - 4) {
+              ctx.beginPath();
+              ctx.arc(rx, ry, 4.2, 0, Math.PI * 2);
+              ctx.fillStyle = p.avatar_color || '#38bdf8';
+              ctx.fill();
+              ctx.lineWidth = 1.4;
+              ctx.strokeStyle = '#ffffff';
+              ctx.stroke();
+            }
+          }
+
+          // Center Player Vision Cone (pointing upward in heading-up radar)
+          const coneGrad = ctx.createLinearGradient(cx, cy, cx, cy - 36);
+          coneGrad.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+          coneGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = coneGrad;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx - 20, cy - 36);
+          ctx.lineTo(cx + 20, cy - 36);
+          ctx.closePath();
+          ctx.fill();
+
+          // Iconic GTA V Player Arrow Chevron at Radar Center
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.beginPath();
+          ctx.moveTo(0, -7.5);
+          ctx.lineTo(5.8, 6.2);
+          ctx.lineTo(0, 2.8);
+          ctx.lineTo(-5.8, 6.2);
+          ctx.closePath();
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#090d16';
+          ctx.stroke();
+          ctx.restore();
+
+          // Orbiting North ('N') Badge along rectangular inner rim
+          const northDirX = Math.sin(telemetry.yaw);
+          const northDirY = -Math.cos(telemetry.yaw);
+          const northPos = clampScreenPointToBox(
+            cx,
+            cy,
+            cx + northDirX * 500,
+            cy + northDirY * 500,
+            10,
+            10,
+            mapWidth,
+            mapHeight
+          );
+          ctx.beginPath();
+          ctx.arc(northPos.x, northPos.y, 7.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#090d16';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 9px "IBM Plex Sans", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('N', northPos.x, northPos.y + 0.5);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(renderRadarFrame);
+    };
+
+    renderRadarFrame();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [expanded, getPlayerTelemetry, isLandscapePhone, mapHeight, mapWidth, showTouchControls, visible]);
+
+  if (!visible) return null;
+
+  return (
+    <aside
+      data-testid="gta-minimap-hud"
+      data-expanded={expanded ? 'true' : 'false'}
+      aria-label="Radar Minimap"
+      className={`pointer-events-auto fixed z-15 app-ui select-none ${
+        showTouchControls
+          ? isLandscapePhone
+            ? 'left-2.5 bottom-[124px]'
+            : 'left-2.5 bottom-[142px]'
+          : 'left-4 bottom-4'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={toggleExpanded}
+        title={expanded ? 'Perkecil Minimap (Z)' : 'Perluas Minimap (Z)'}
+        aria-label={expanded ? 'Perkecil Minimap' : 'Perluas Minimap'}
+        className="group block text-left rounded-[3px] bg-[#090d16]/94 border-2 border-[#0f172a] shadow-[0_6px_18px_rgba(2,6,23,0.65)] ring-1 ring-white/15 overflow-hidden transition-transform duration-100 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]"
+      >
+        <div className="relative" style={{ width: mapWidth, height: mapHeight }}>
+          <canvas
+            ref={canvasRef}
+            width={mapWidth}
+            height={mapHeight}
+            className="block w-full h-full"
+          />
+
+          {/* Subtle GTA inner bevel scanlines / rim */}
+          <div className="pointer-events-none absolute inset-0 border border-white/10" />
+
+          {/* Top-right Zoom Hint Chip */}
+          <div className="pointer-events-none absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-[2px] bg-[#090d16]/85 border border-white/15 px-1.5 py-0.5 text-[9px] app-mono font-semibold text-[#cbd5e1] group-hover:text-white">
+            {expanded ? (
+              <Minimize2 className="w-2.5 h-2.5 text-[#38bdf8]" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="w-2.5 h-2.5 text-[#38bdf8]" aria-hidden="true" />
+            )}
+            <span>{showTouchControls ? (expanded ? '1x' : '2x') : 'Z'}</span>
+          </div>
+        </div>
+
+        {/* Classic GTA V Bottom Segmented Status Bars */}
+        <div
+          className="flex items-center gap-[2px] bg-[#05080f] px-[2px] py-[2px]"
+          style={{ width: mapWidth }}
+          aria-hidden="true"
+        >
+          <span
+            className={`h-[4px] flex-[2] rounded-[1px] ${
+              mainPowerOn ? 'bg-[#22c55e]' : 'bg-[#f59e0b] animate-pulse'
+            }`}
+            title={mainPowerOn ? 'Daya Kampus Aktif' : 'MCB Padam'}
+          />
+          <span
+            className={`h-[4px] flex-1 rounded-[1px] ${
+              mpConn === 'connected' ? 'bg-[#38bdf8]' : 'bg-[#475569]'
+            }`}
+            title={mpConn === 'connected' ? 'Online' : 'Lokal'}
+          />
+          <span
+            className={`h-[4px] flex-1 rounded-[1px] ${
+              elevatedBarActive ? 'bg-[#f59e0b]' : 'bg-[#94a3b8]'
+            }`}
+          />
+        </div>
+
+        {/* Dynamic GTA Street / Zone Strip */}
+        <div
+          className="flex items-center justify-between gap-1.5 bg-[#090d16] px-2 py-[3px] border-t border-white/10"
+          style={{ width: mapWidth }}
+        >
+          <span
+            data-testid="gta-minimap-zone"
+            className="app-mono text-[9.5px] font-bold tracking-wide text-[#e2e8f0] truncate"
+          >
+            {zoneLabel}
+          </span>
+        </div>
+      </button>
+    </aside>
+  );
+}

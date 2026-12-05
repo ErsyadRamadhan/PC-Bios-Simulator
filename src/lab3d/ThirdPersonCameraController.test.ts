@@ -324,4 +324,39 @@ describe('ThirdPersonCameraController & TPP Mode Integration', () => {
 
     manager.dispose();
   });
+
+  it('keeps local character pose steady without sprint wobble across multi-frame running jumps', () => {
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+
+    const bodyGroup = () => {
+      const group = scene.getObjectByName('remote-player-avatars') as THREE.Group;
+      const localObj = group.getObjectByName('local-player-avatar') as THREE.Group;
+      return localObj.children[0] as THREE.Group;
+    };
+
+    const sampleVelocities = [3.8, 2.2, 0.4, -1.5, -3.4];
+    for (let i = 0; i < sampleVelocities.length; i += 1) {
+      manager.updateLocalAvatar({
+        playerId: 'local-runner',
+        avatarColor: '#0B66E4',
+        visible: true,
+        position: { x: i * 0.08, y: 0.35 + i * 0.06, z: 4 },
+        yaw: 0.25,
+        animationState: 'sprint',
+        isAirborne: true,
+        verticalVelocity: sampleVelocities[i],
+        airSpeed: 1.0,
+        emote: null,
+        dtSec: 0.016,
+      });
+
+      const body = bodyGroup();
+      expect(body.rotation.z).toBeCloseTo(0, 5);
+      expect(body.rotation.y).toBeCloseTo(0, 5);
+      expect(body.rotation.x).toBeCloseTo(-0.06, 4);
+    }
+
+    manager.dispose();
+  });
 });

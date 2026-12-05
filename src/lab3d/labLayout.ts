@@ -477,7 +477,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-west-north-bound', minX: -49.0, maxX: -47.2, minZ: -134.0, maxZ: -122.8 },
   { id: 'unikom-monument-sign', minX: -48.55, maxX: -47.75, minZ: -59.95, maxZ: -59.15 },
   { id: 'unikom-miracle-green-wall', minX: -58.6, maxX: -51.0, minZ: -56.85, maxZ: -56.25 },
-  { id: 'unikom-miracle-basement-gate', minX: -59.2, maxX: -58.55, minZ: -59.8, maxZ: -56.8 },
+  { id: 'unikom-miracle-basement-gate', minX: -59.2, maxX: -58.55, minZ: -61.95, maxZ: -56.8 },
   { id: 'unikom-basement-planter-divider-mid', minX: -56.0, maxX: -53.2, minZ: -61.5, maxZ: -61.0 },
   { id: 'unikom-basement-planter-divider', minX: -59.8, maxX: -56.0, minZ: -62.12, maxZ: -61.6 },
   { id: 'unikom-basement-ramp-wall-n', minX: -60.2, maxX: -48.2, minZ: -66.05, maxZ: -65.55 },

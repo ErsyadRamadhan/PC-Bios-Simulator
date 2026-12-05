@@ -2614,10 +2614,9 @@ export function buildUnikomMiracleBuilding(
     'UnikomMiracleFarRightVerticalWing',
     true
   );
-  // Crisp white structural side piers flanking the widened Ramp #1 basement opening + Image 4 bush alcove (-59.8..-62.0)
+  // Crisp white structural side piers flanking the full-width Ramp #1 basement iron gate opening (-56.92 .. -61.98)
   addBox(rightBayGroup, 1.2, 3.05, 0.24, farFrontX - 0.6, SW_Y - 0.35, -56.92, whiteStuccoMat, undefined, true);
   addBox(rightBayGroup, 1.2, 3.05, 0.24, farFrontX - 0.6, SW_Y - 0.35, -61.98, whiteStuccoMat, undefined, true);
-  addBox(rightBayGroup, 0.4, 3.05, 2.2, farFrontX - 0.2, SW_Y - 0.35, -60.9, whiteStuccoMat, undefined, true);
   addBox(rightBayGroup, 14.6, 0.32, 5.5, farFrontX - 7.0, SW_Y + farH + 0.16, -59.45, warmCorniceMat);
   for (const cy of [1.25, 4.65, 8.1, 11.55, 15.0]) {
     addBox(rightBayGroup, 0.22, 0.2, 5.4, farFrontX + 0.09, SW_Y + cy, -59.45, warmCorniceMat);
@@ -3047,8 +3046,8 @@ export function buildUnikomMiracleBuilding(
   greenTileWallGroup.add(greenWallCol);
   landscapeGroup.add(greenTileWallGroup);
 
-  // 7C-2. Ramp #1 — Widened Miracle Gated Concrete Basement Driveway + Silver Wrought-Iron Double Gate + Basement Stairs
-  const gateCenterZ = -60.35 + MZ; // -58.35 (centered in 2.9m opening between -56.90 and -59.80!)
+  // 7C-2. Ramp #1 — Full-Width Miracle Gated Concrete Basement Driveway + Silver Wrought-Iron Double Gate + Basement Stairs
+  const gateCenterZ = -59.45; // Full 4.84m opening spanning -57.03 .. -61.87 (zero solid wall on right!)
   const ironGateGroup = new THREE.Group();
   ironGateGroup.name = 'UnikomMiracleBasementIronGate';
   const gateX = -58.75;
@@ -3056,7 +3055,7 @@ export function buildUnikomMiracleBuilding(
   const gateTopY = SW_Y + 0.75;
   const gateMidY = (gateBotY + gateTopY) * 0.5;
   const gateH = gateTopY - gateBotY;
-  const gateW = 2.9;
+  const gateW = 4.84;
 
   // Perimeter frame, center double-leaf meeting stiles, and horizontal rails
   addBox(ironGateGroup, 0.055, gateH, 0.06, gateX, gateMidY, gateCenterZ - gateW * 0.5, wroughtIronGateMat);
@@ -3067,8 +3066,8 @@ export function buildUnikomMiracleBuilding(
   addBox(ironGateGroup, 0.055, 0.06, gateW, gateX, gateMidY, gateCenterZ, wroughtIronGateMat);
   addBox(ironGateGroup, 0.055, 0.06, gateW, gateX, gateBotY + 0.04, gateCenterZ, wroughtIronGateMat);
 
-  // 22 closely spaced vertical silver-grey steel picket bars
-  const picketCount = 22;
+  // 36 closely spaced vertical silver-grey steel picket bars across full 4.84m gate width
+  const picketCount = 36;
   for (let i = 1; i < picketCount; i += 1) {
     const pz = gateCenterZ - gateW * 0.5 + (i * gateW) / picketCount;
     if (Math.abs(pz - gateCenterZ) < 0.05) continue;
@@ -3111,23 +3110,23 @@ export function buildUnikomMiracleBuilding(
   // Upper horizontal transom security grille right beneath the white concrete garage lintel (SW_Y + 0.78..1.12)
   addBox(ironGateGroup, 0.045, 0.04, gateW + 0.1, gateX, SW_Y + 0.95, gateCenterZ, wroughtIronGateMat);
   addBox(ironGateGroup, 0.045, 0.04, gateW + 0.1, gateX, SW_Y + 1.11, gateCenterZ, wroughtIronGateMat);
-  for (let i = 0; i <= 14; i += 1) {
-    const tz = gateCenterZ - gateW * 0.5 + (i * gateW) / 14;
+  for (let i = 0; i <= 24; i += 1) {
+    const tz = gateCenterZ - gateW * 0.5 + (i * gateW) / 24;
     addBox(ironGateGroup, 0.024, 0.34, 0.024, gateX, SW_Y + 0.95, tz, wroughtIronGateMat);
   }
   landscapeGroup.add(ironGateGroup);
 
-  // Visible Checkered Basement Landing & 10-Step Underground Basement Staircase behind the Iron Gate (Photo 3!)
+  // Visible Checkered Basement Landing & 10-Step Underground Basement Staircase behind the full-width Iron Gate
   const behindGateGroup = new THREE.Group();
   // Checkered ceramic-tiled upper landing right behind iron bars (x = -58.8..-61.6)
-  addBox(behindGateGroup, 2.8, 0.14, 3.25, -60.2, SW_Y - 1.82, gateCenterZ, basementCheckeredMat);
+  addBox(behindGateGroup, 2.8, 0.14, 5.0, -60.2, SW_Y - 1.82, gateCenterZ, basementCheckeredMat);
   // 10 descending concrete basement steps dropping deeper into the underground garage (x = -61.6..-65.2)
   for (let s = 0; s < 10; s += 1) {
     addBox(
       behindGateGroup,
       0.38,
       0.2,
-      3.2,
+      4.9,
       -61.78 - s * 0.36,
       SW_Y - 1.85 - s * 0.18,
       gateCenterZ,
@@ -3135,14 +3134,14 @@ export function buildUnikomMiracleBuilding(
     );
   }
   // Lower underground garage floor + shaded side/back walls + structural column + overhead glow bars
-  addBox(behindGateGroup, 3.0, 0.16, 3.3, -66.5, SW_Y - 3.62, gateCenterZ, tunnelFloorMat);
-  addBox(behindGateGroup, 9.4, 4.9, 0.22, -63.4, SW_Y - 1.2, gateCenterZ + 1.57, tunnelDarkMat);
-  addBox(behindGateGroup, 9.4, 4.9, 0.22, -63.4, SW_Y - 1.2, gateCenterZ - 1.63, tunnelDarkMat);
-  addBox(behindGateGroup, 0.28, 4.9, 3.4, -67.9, SW_Y - 1.2, gateCenterZ, tunnelDarkMat);
-  addBox(behindGateGroup, 9.4, 0.22, 3.4, -63.4, SW_Y + 1.12, gateCenterZ, tunnelDarkMat);
-  addBox(behindGateGroup, 0.42, 3.0, 0.42, -61.2, SW_Y - 0.35, gateCenterZ + 1.22, pouredConcreteWallMat);
-  addBox(behindGateGroup, 0.22, 0.08, 1.8, -60.2, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
-  addBox(behindGateGroup, 0.22, 0.08, 1.8, -64.0, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
+  addBox(behindGateGroup, 3.0, 0.16, 5.0, -66.5, SW_Y - 3.62, gateCenterZ, tunnelFloorMat);
+  addBox(behindGateGroup, 9.4, 4.9, 0.22, -63.4, SW_Y - 1.2, gateCenterZ + 2.45, tunnelDarkMat);
+  addBox(behindGateGroup, 9.4, 4.9, 0.22, -63.4, SW_Y - 1.2, gateCenterZ - 2.45, tunnelDarkMat);
+  addBox(behindGateGroup, 0.28, 4.9, 5.0, -67.9, SW_Y - 1.2, gateCenterZ, tunnelDarkMat);
+  addBox(behindGateGroup, 9.4, 0.22, 5.0, -63.4, SW_Y + 1.12, gateCenterZ, tunnelDarkMat);
+  addBox(behindGateGroup, 0.42, 3.0, 0.42, -61.2, SW_Y - 0.35, gateCenterZ + 2.0, pouredConcreteWallMat);
+  addBox(behindGateGroup, 0.22, 0.08, 3.2, -60.2, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
+  addBox(behindGateGroup, 0.22, 0.08, 3.2, -64.0, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
   landscapeGroup.add(behindGateGroup);
 
   // 7C-3. Sweeping Concave 2-Tone Curved Retaining Wall & Planter (exact Image 2 + Image 4 geometry!)

@@ -44,6 +44,12 @@ export interface TrafficAgent {
   roadMaxX?: number;
   /** Internal cooldown (sec) to avoid duplicate pass-by whoosh bursts */
   whooshCooldownSec?: number;
+  /** True for sporty/street Indonesian motorcycles equipped with loud free-flow knalpot brong exhaust */
+  hasKnalpotBrong?: boolean;
+  /** True while the vehicle is actively speeding ("ngebut") on an open clear stretch */
+  isSpeeding?: boolean;
+  /** Smoothed open-road throttle multiplier (1.0 normal .. 1.65+ open-road brong surge) */
+  speedBurstMultiplier?: number;
 }
 
 export interface TrafficPlayerInput {
@@ -75,6 +81,7 @@ export interface TrafficPassByEvent {
   dist: number;
   speedNorm: number;
   isMotorcycle: boolean;
+  hasKnalpotBrong?: boolean;
 }
 
 export interface NearestVehicleAudioSample {
@@ -84,6 +91,10 @@ export interface NearestVehicleAudioSample {
   approachNorm?: number;
   /** True when a fast motorcycle is actively revving through an overtake */
   isOvertaking?: boolean;
+  /** True when the vehicle is actively speeding on an open road */
+  isSpeeding?: boolean;
+  /** True when the motorcycle has an Indonesian knalpot brong exhaust */
+  hasKnalpotBrong?: boolean;
 }
 
 export interface TrafficFrameResult {
@@ -512,6 +523,40 @@ export function stepStreetTraffic(
       }
     }
 
+    // Smart open-road speeding ("ngebut kalo jalan sepi") with organic per-vehicle throttle variation
+    const playerForwardDist = player ? (player.z - az) * a.dirZ : Infinity;
+    const playerCloseAhead =
+      canInteractWithPlayer &&
+      Boolean(player) &&
+      playerForwardDist > 0 &&
+      playerForwardDist < 22 &&
+      Math.abs((player?.x ?? 0) - ax) < a.halfWidth + 2.2;
+    const openRoadThreshold = a.kind === 'MOTOR' ? 18 : 22;
+    const openRoadClear =
+      !blockedByPlayer &&
+      !blockedByTraffic &&
+      a.maneuver !== 'AVOID_PLAYER' &&
+      minAheadBumperGap > openRoadThreshold &&
+      !playerCloseAhead;
+    const personality = hashCooldownOffset(a.id);
+    const organicWave = Math.sin(a.vibPhase * 0.045 + personality * 6.28) * 0.06;
+    const desiredBurst = openRoadClear
+      ? (a.kind === 'MOTOR'
+          ? a.hasKnalpotBrong
+            ? 1.44 + personality * 0.22
+            : 1.24 + personality * 0.16
+          : a.kind === 'CAR'
+            ? 1.22 + personality * 0.18
+            : 1.12 + personality * 0.1) + organicWave
+      : 1.0;
+    const prevBurst = a.speedBurstMultiplier ?? 1.0;
+    a.speedBurstMultiplier =
+      prevBurst + (desiredBurst - prevBurst) * Math.min(1, clampedDt * (openRoadClear ? 1.4 : 3.2));
+    if (!blockedByPlayer && !blockedByTraffic && a.maneuver !== 'AVOID_PLAYER') {
+      targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * a.speedBurstMultiplier);
+    }
+    a.isSpeeding = openRoadClear && a.speedBurstMultiplier > 1.15;
+
     // Fast Indonesian motorcycle overtaking / lane-splitting past genuinely slower moving vehicles
     // (Respects lead vehicle's brake lights — never blindly overtakes a vehicle braking for a pedestrian!)
     if (
@@ -596,7 +641,17 @@ export function stepStreetTraffic(
 
     // 4. Smooth acceleration / emergency braking physics
     const isBraking = targetSpeed < a.currentSpeed - 0.15;
-    const rate = isBraking ? (blockedByPlayer ? 15.5 : 11.5) : a.maneuver === 'OVERTAKE' ? 5.2 : 3.8;
+    const rate = isBraking
+      ? blockedByPlayer
+        ? 15.5
+        : 11.5
+      : a.hasKnalpotBrong && a.isSpeeding
+        ? 6.8
+        : a.maneuver === 'OVERTAKE'
+          ? 5.2
+          : a.isSpeeding
+            ? 4.8
+            : 3.8;
     if (a.currentSpeed < targetSpeed) {
       a.currentSpeed = Math.min(targetSpeed, a.currentSpeed + rate * clampedDt);
     } else if (a.currentSpeed > targetSpeed) {
@@ -669,9 +724,11 @@ export function stepStreetTraffic(
       const targetPitch =
         isBraking || (blockedByPlayer && a.currentSpeed > 0.2)
           ? 0.046
-          : accelDelta > 0.6
-            ? -0.026
-            : 0;
+          : accelDelta > 1.2
+            ? -0.036
+            : accelDelta > 0.6
+              ? -0.026
+              : 0;
       a.pitchRad += (targetPitch - a.pitchRad) * Math.min(1, clampedDt * 10);
       a.pitchGroup.rotation.x = a.pitchRad;
 
@@ -703,7 +760,7 @@ export function stepStreetTraffic(
       const dxP = player.x - nextX;
       const dzP = player.z - nextZ;
       const dist = Math.hypot(dxP, dzP);
-      const speedNorm = THREE.MathUtils.clamp(a.currentSpeed / Math.max(1, a.cruiseSpeed), 0, 1.35);
+      const speedNorm = THREE.MathUtils.clamp(a.currentSpeed / Math.max(1, a.cruiseSpeed), 0, 1.65);
       // Radial approach velocity projected onto unit vector from vehicle to player (+1 = approaching, -1 = receding)
       const invDist = dist > 0.05 ? 1 / dist : 0;
       const radialVel = (latVel * dxP + a.dirZ * a.currentSpeed * dzP) * invDist;
@@ -721,19 +778,33 @@ export function stepStreetTraffic(
       ) {
         passBy = {
           dist,
-          speedNorm: THREE.MathUtils.clamp(a.currentSpeed / 8.5, 0.35, 1.2),
+          speedNorm: THREE.MathUtils.clamp(a.currentSpeed / 8.5, 0.35, 1.45),
           isMotorcycle: a.kind === 'MOTOR',
+          hasKnalpotBrong: Boolean(a.hasKnalpotBrong),
         };
         a.whooshCooldownSec = 2.6;
       }
 
       if (a.kind === 'MOTOR') {
-        if (!nearestMotor || dist < nearestMotor.dist) {
+        const effDist =
+          a.hasKnalpotBrong && (a.isSpeeding || a.maneuver === 'OVERTAKE') && dist < 34
+            ? dist * 0.65
+            : dist;
+        const bestEffDist =
+          nearestMotor &&
+          nearestMotor.hasKnalpotBrong &&
+          (nearestMotor.isSpeeding || nearestMotor.isOvertaking) &&
+          nearestMotor.dist < 34
+            ? nearestMotor.dist * 0.65
+            : nearestMotor?.dist ?? Infinity;
+        if (!nearestMotor || effDist < bestEffDist) {
           nearestMotor = {
             dist,
             speedNorm,
             approachNorm,
             isOvertaking: a.maneuver === 'OVERTAKE',
+            isSpeeding: Boolean(a.isSpeeding),
+            hasKnalpotBrong: Boolean(a.hasKnalpotBrong),
           };
         }
       } else if (!nearestCar || dist < nearestCar.dist) {
@@ -741,6 +812,7 @@ export function stepStreetTraffic(
           dist,
           speedNorm,
           approachNorm,
+          isSpeeding: Boolean(a.isSpeeding),
         };
       }
     }

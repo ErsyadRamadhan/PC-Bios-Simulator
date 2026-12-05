@@ -3,6 +3,8 @@ export interface NearestVehicleAudioInput {
   speedNorm: number;
   approachNorm?: number;
   isOvertaking?: boolean;
+  isSpeeding?: boolean;
+  hasKnalpotBrong?: boolean;
 }
 
 export interface TrafficAudioUpdateParams {
@@ -53,6 +55,15 @@ export class TrafficAudioEngine {
   private motorLfoGain: GainNode | null = null;
   private motorNoiseGain: GainNode | null = null;
   private motorNoiseSrc: AudioBufferSourceNode | null = null;
+
+  // Indonesian "knalpot brong" free-flow racing exhaust chain (raspy waveshaper + resonant bark)
+  private brongGain: GainNode | null = null;
+  private brongFilter: BiquadFilterNode | null = null;
+  private brongShaper: WaveShaperNode | null = null;
+  private brongOscA: OscillatorNode | null = null;
+  private brongOscB: OscillatorNode | null = null;
+  private brongCrackleLfo: OscillatorNode | null = null;
+  private brongCrackleGain: GainNode | null = null;
 
   // Living Bandung outdoor street environment ambience nodes
   private envMasterFilter: BiquadFilterNode | null = null;
@@ -234,6 +245,54 @@ export class TrafficAudioEngine {
         motorNoiseSrc.start();
 
         // -------------------------------------------------------------------
+        // 2B. INDONESIAN "KNALPOT BRONG" FREE-FLOW RACING EXHAUST CHAIN
+        // -------------------------------------------------------------------
+        const brongShaper = ctx.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let ci = 0; ci < 256; ci += 1) {
+          const x = (ci * 2) / 255 - 1;
+          curve[ci] = Math.tanh(x * 4.2 + (x > 0 ? 0.35 * x * x : -0.15 * x * x));
+        }
+        brongShaper.curve = curve;
+        brongShaper.oversample = '2x';
+
+        const brongFilter = ctx.createBiquadFilter();
+        brongFilter.type = 'bandpass';
+        brongFilter.frequency.value = 540;
+        brongFilter.Q.value = 3.1;
+
+        const brongGain = ctx.createGain();
+        brongGain.gain.value = 0;
+
+        const brongOscA = ctx.createOscillator();
+        brongOscA.type = 'sawtooth';
+        brongOscA.frequency.value = 112;
+        const brongOscB = ctx.createOscillator();
+        brongOscB.type = 'square';
+        brongOscB.frequency.value = 168;
+        const brongBMix = ctx.createGain();
+        brongBMix.gain.value = 0.42;
+
+        const brongCrackleLfo = ctx.createOscillator();
+        brongCrackleLfo.type = 'sawtooth';
+        brongCrackleLfo.frequency.value = 32;
+        const brongCrackleGain = ctx.createGain();
+        brongCrackleGain.gain.value = 22;
+        brongCrackleLfo.connect(brongCrackleGain);
+        brongCrackleGain.connect(brongOscA.frequency);
+
+        brongOscA.connect(brongShaper);
+        brongOscB.connect(brongBMix);
+        brongBMix.connect(brongShaper);
+        brongShaper.connect(brongFilter);
+        brongFilter.connect(brongGain);
+        brongGain.connect(masterGain);
+
+        brongOscA.start();
+        brongOscB.start();
+        brongCrackleLfo.start();
+
+        // -------------------------------------------------------------------
         // 3. LIVING BANDUNG STREET ENVIRONMENT SOUNDSCAPE (CITY WASH + WIND)
         // -------------------------------------------------------------------
         const envMasterFilter = ctx.createBiquadFilter();
@@ -302,6 +361,13 @@ export class TrafficAudioEngine {
         this.motorLfoGain = motorLfoGain;
         this.motorNoiseGain = motorNoiseGain;
         this.motorNoiseSrc = motorNoiseSrc;
+        this.brongGain = brongGain;
+        this.brongFilter = brongFilter;
+        this.brongShaper = brongShaper;
+        this.brongOscA = brongOscA;
+        this.brongOscB = brongOscB;
+        this.brongCrackleLfo = brongCrackleLfo;
+        this.brongCrackleGain = brongCrackleGain;
         this.envMasterFilter = envMasterFilter;
         this.envCityGain = envCityGain;
         this.envCitySrc = envCitySrc;
@@ -367,9 +433,26 @@ export class TrafficAudioEngine {
     if (!this.ctx || !this.envMasterFilter) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
-    const isHornEcho = this.nextRand() > 0.48;
+    const roll = this.nextRand();
 
-    if (isHornEcho) {
+    if (roll < 0.34) {
+      // Distant soft Indonesian "ting-ting-ting" tukang bakso / batagor ceramic bowl chime
+      const peak = 0.012 * streetFactor;
+      for (let n = 0; n < 3; n += 1) {
+        const start = now + n * 0.15;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2420 + n * 45, start);
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(peak, start + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+        osc.connect(g);
+        g.connect(this.envMasterFilter);
+        osc.start(start);
+        osc.stop(start + 0.15);
+      }
+    } else if (roll < 0.67) {
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.frequency.value = 460;
@@ -419,6 +502,10 @@ export class TrafficAudioEngine {
     const motorAtten = params.nearestMotor
       ? this.proximityAttenuation(params.nearestMotor.dist, 34)
       : 0;
+    const brongAtten =
+      params.nearestMotor && params.nearestMotor.hasKnalpotBrong
+        ? this.proximityAttenuation(params.nearestMotor.dist, 48)
+        : 0;
     const outdoorBlend = Math.max(0, Math.min(1, params.outdoorBlend ?? 0));
     const streetProximity = Math.max(0, Math.min(1, params.streetProximity ?? 0.65));
     const dtSec = Math.min(0.1, Math.max(0, params.dtSec ?? 0.016));
@@ -427,7 +514,7 @@ export class TrafficAudioEngine {
     const active =
       !params.muted &&
       params.volume > 0.01 &&
-      (carAtten > 0.005 || motorAtten > 0.005 || hasEnvAmbience);
+      (carAtten > 0.005 || motorAtten > 0.005 || brongAtten > 0.005 || hasEnvAmbience);
 
     if (!active) {
       if (this.ctx && this.masterGain) {
@@ -501,6 +588,41 @@ export class TrafficAudioEngine {
       );
     }
 
+    // 2B. Indonesian "knalpot brong" free-flow racing exhaust (louder, raspier, higher RPM when speeding)
+    if (
+      this.brongGain &&
+      this.brongFilter &&
+      this.brongOscA &&
+      this.brongOscB &&
+      this.brongCrackleLfo &&
+      this.brongCrackleGain
+    ) {
+      if (brongAtten > 0.004 && params.nearestMotor?.hasKnalpotBrong) {
+        const sp = params.nearestMotor.speedNorm ?? 0;
+        const speedingBoost =
+          params.nearestMotor.isSpeeding || params.nearestMotor.isOvertaking ? 1.36 : 1.05;
+        const doppler = 1 + (params.nearestMotor.approachNorm ?? 0) * 0.13;
+        const baseHz = (92 + sp * 74) * speedingBoost * doppler;
+
+        this.brongGain.gain.setTargetAtTime(
+          brongAtten * (0.045 + Math.min(1.5, sp) * 0.052) * (speedingBoost > 1.2 ? 1.3 : 1.0),
+          now,
+          0.06
+        );
+        this.brongFilter.frequency.setTargetAtTime(
+          Math.min(1400, (380 + sp * 420) * speedingBoost * doppler),
+          now,
+          0.06
+        );
+        this.brongOscA.frequency.setTargetAtTime(baseHz, now, 0.05);
+        this.brongOscB.frequency.setTargetAtTime(baseHz * 1.5, now, 0.05);
+        this.brongCrackleLfo.frequency.setTargetAtTime((24 + sp * 18) * speedingBoost, now, 0.07);
+        this.brongCrackleGain.gain.setTargetAtTime(14 + sp * 18 * speedingBoost, now, 0.07);
+      } else {
+        this.brongGain.gain.setTargetAtTime(0, now, 0.07);
+      }
+    }
+
     // 3. Living Bandung street environment ambience (city wash + tree wind + birds + accents)
     if (this.envMasterFilter && this.envCityGain && this.envWindGain) {
       const envCutoff = 260 + outdoorBlend * 2200;
@@ -535,10 +657,11 @@ export class TrafficAudioEngine {
     speedNorm: number,
     isMotorcycle: boolean,
     volume: number,
-    muted: boolean
+    muted: boolean,
+    hasKnalpotBrong = false
   ): void {
     if (muted || volume <= 0.01) return;
-    const atten = this.proximityAttenuation(dist, 11);
+    const atten = this.proximityAttenuation(dist, hasKnalpotBrong ? 15 : 11);
     if (atten <= 0.04) return;
     if (!this.ensureContext() || !this.ctx || !this.noiseBuffer) return;
 
@@ -565,6 +688,32 @@ export class TrafficAudioEngine {
     filter.connect(g);
     g.connect(ctx.destination);
     src.start(now, this.nextRand() * 1.5, 0.5);
+
+    // Punchy Doppler knalpot brong exhaust bark when a racing bike blasts past
+    if (hasKnalpotBrong && isMotorcycle && this.brongShaper) {
+      const barkOsc = ctx.createOscillator();
+      barkOsc.type = 'sawtooth';
+      barkOsc.frequency.setValueAtTime(195 * Math.min(1.4, 0.8 + speedNorm * 0.45), now);
+      barkOsc.frequency.exponentialRampToValueAtTime(86, now + 0.48);
+
+      const barkFilter = ctx.createBiquadFilter();
+      barkFilter.type = 'bandpass';
+      barkFilter.frequency.setValueAtTime(820, now);
+      barkFilter.frequency.exponentialRampToValueAtTime(320, now + 0.48);
+      barkFilter.Q.value = 2.8;
+
+      const barkGain = ctx.createGain();
+      const barkPeak = Math.min(0.15, 0.12 * atten * Math.min(1.4, speedNorm) * volume);
+      barkGain.gain.setValueAtTime(0.0001, now);
+      barkGain.gain.linearRampToValueAtTime(barkPeak, now + 0.08);
+      barkGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+
+      barkOsc.connect(barkFilter);
+      barkFilter.connect(barkGain);
+      barkGain.connect(ctx.destination);
+      barkOsc.start(now);
+      barkOsc.stop(now + 0.52);
+    }
   }
 
   public playHorn(
@@ -694,6 +843,9 @@ export class TrafficAudioEngine {
     stopSafe(this.motorOscB);
     stopSafe(this.motorLfo);
     stopSafe(this.motorNoiseSrc);
+    stopSafe(this.brongOscA);
+    stopSafe(this.brongOscB);
+    stopSafe(this.brongCrackleLfo);
     stopSafe(this.envCitySrc);
     stopSafe(this.envWindSrc);
     stopSafe(this.envWindLfo);
@@ -719,6 +871,13 @@ export class TrafficAudioEngine {
     this.motorLfoGain = null;
     this.motorNoiseGain = null;
     this.motorNoiseSrc = null;
+    this.brongGain = null;
+    this.brongFilter = null;
+    this.brongShaper = null;
+    this.brongOscA = null;
+    this.brongOscB = null;
+    this.brongCrackleLfo = null;
+    this.brongCrackleGain = null;
     this.envMasterFilter = null;
     this.envCityGain = null;
     this.envCitySrc = null;

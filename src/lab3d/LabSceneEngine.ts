@@ -4474,7 +4474,7 @@ export class LabSceneEngine {
     this.emoteCamOffsetY = THREE.MathUtils.lerp(
       this.emoteCamOffsetY,
       targetEmoteCamY,
-      Math.min(1, dtSec * 10)
+      Math.min(1, dtSec * 4.5)
     );
     let emoteCamY = this.emoteCamOffsetY;
     let emoteCamRoll = 0;
@@ -5457,7 +5457,8 @@ export class LabSceneEngine {
             trafficRes.passBy.speedNorm,
             trafficRes.passBy.isMotorcycle,
             lab.audioVolume,
-            trafficAudioMuted
+            trafficAudioMuted,
+            Boolean(trafficRes.passBy.hasKnalpotBrong)
           );
         }
         if (trafficRes && trafficRes.horns.length > 0) {

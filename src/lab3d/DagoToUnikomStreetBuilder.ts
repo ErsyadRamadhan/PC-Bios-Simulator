@@ -1817,8 +1817,9 @@ export function buildDagoToUnikomStreetCorridor(
     }
   }
 
-  // Overhead Bandung 9.0m concrete utility poles & multi-strand catenary wires tucked on East tree side (keeps UNIKOM West facade unobstructed!)
+  // Overhead Bandung 9.0m concrete utility poles & multi-strand catenary wires + fiber-optic coils & ODP boxes
   const utilPoleGeo = trackGeo(new THREE.CylinderGeometry(0.1, 0.16, 9.0, 8));
+  const fiberCoilGeo = trackGeo(new THREE.TorusGeometry(0.25, 0.025, 6, 14));
   const addCatenaryRun = (pts: Array<[number, number]>) => {
     for (let i = 0; i < pts.length; i += 1) {
       const [px, pz] = pts[i];
@@ -1827,6 +1828,12 @@ export function buildDagoToUnikomStreetCorridor(
       streetFurnGroup.add(up);
       addBox(streetFurnGroup, 1.05, 0.1, 0.1, px, SW_Y + 8.55, pz, darkSlateMat);
       addBox(streetFurnGroup, 0.8, 0.08, 0.08, px, SW_Y + 7.75, pz, darkSlateMat);
+      // Iconic Bandung rolled fiber-optic cable coil & white Telkom/ISP ODP splitter box strapped to utility pole
+      const coil = new THREE.Mesh(fiberCoilGeo, cableBlackMat);
+      coil.position.set(px - 0.14, SW_Y + 5.75, pz + 0.08);
+      coil.rotation.y = Math.PI / 2;
+      streetFurnGroup.add(coil);
+      addBox(streetFurnGroup, 0.2, 0.32, 0.16, px - 0.16, SW_Y + 4.15, pz, whiteMat);
 
       if (i < pts.length - 1) {
         const [nx, nz] = pts[i + 1];
@@ -1834,6 +1841,8 @@ export function buildDagoToUnikomStreetCorridor(
           [8.52, 0.68, -0.34],
           [8.52, 0.62, 0.34],
           [7.72, 0.82, 0.0],
+          [6.15, 0.95, -0.14],
+          [5.55, 1.05, 0.1],
         ] as const) {
           const curve = new THREE.QuadraticBezierCurve3(
             new THREE.Vector3(px + offX, SW_Y + yH, pz),
@@ -1881,6 +1890,204 @@ export function buildDagoToUnikomStreetCorridor(
   addNoParkSign(-31.92, 14.0);
   addNoParkSign(-45.1, -46.0);
   addNoParkSign(-31.92, -78.0);
+
+  // 9B. AUTHENTIC INDONESIAN JL. DIPATI UKUR / BANDUNG STREET LANDMARKS:
+  //     Green Street-Name Signs, RPPJ Directional Gantry, Halte Trans Metro Bandung (TMB),
+  //     Titik Jemput Ojol, Pemkot Bandung Organic/Anorganic Bins, Benches & Zebra Bollards!
+  const ojolGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42, metalness: 0.14 })
+  );
+  const binYellowMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.1 })
+  );
+  const halteGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x1e3a5f,
+      roughness: 0.15,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.55,
+    })
+  );
+
+  // 1) Plang Nama Jalan Hijau Khas Indonesia ("JL. DIPATI UKUR / KEC. COBLONG • BANDUNG")
+  const streetNameGroup = new THREE.Group();
+  streetNameGroup.name = 'DipatiUkurStreetNameSigns';
+  const streetNameMat = makeSignMat(
+    '#15803d',
+    '#ffffff',
+    'JL. DIPATI UKUR',
+    'KEC. COBLONG • BANDUNG',
+    '#ffffff',
+    '#dcfce7',
+    512,
+    176
+  );
+  for (const [sx, sz] of [
+    [-31.85, 36.5],
+    [-45.2, -62.5],
+  ] as const) {
+    const post = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.038, 2.65, 8)), silverPoleMat);
+    post.position.set(sx, SW_Y + 1.325, sz);
+    streetNameGroup.add(post);
+    addBox(streetNameGroup, 0.05, 0.36, 1.08, sx, SW_Y + 2.52, sz, darkSlateMat);
+    const f1 = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.04, 0.32)), streetNameMat);
+    f1.position.set(sx + 0.03, SW_Y + 2.52, sz);
+    f1.rotation.y = Math.PI / 2;
+    const f2 = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.04, 0.32)), streetNameMat);
+    f2.position.set(sx - 0.03, SW_Y + 2.52, sz);
+    f2.rotation.y = -Math.PI / 2;
+    streetNameGroup.add(f1, f2);
+  }
+  streetFurnGroup.add(streetNameGroup);
+
+  // 2) RPPJ (Rambu Penunjuk Arah Hijau Bandung) cantilevered safely at y = 5.55m above East lane
+  const rppjGroup = new THREE.Group();
+  rppjGroup.name = 'DipatiUkurBandungRppjSign';
+  const rppjX = -31.7;
+  const rppjZ = -18.5;
+  const rppjPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.14, 6.2, 10)), silverPoleMat);
+  rppjPole.position.set(rppjX, SW_Y + 3.1, rppjZ);
+  rppjGroup.add(rppjPole);
+  addBox(rppjGroup, 3.8, 0.16, 0.16, rppjX - 1.9, SW_Y + 5.55, rppjZ, silverPoleMat);
+  addBox(rppjGroup, 3.46, 1.2, 0.1, rppjX - 2.15, SW_Y + 5.55, rppjZ, darkSlateMat);
+  const rppjMat = makeSignMat(
+    '#15803d',
+    '#ffffff',
+    '↑ DAGO / ITB / UNPAD',
+    '← UNIKOM   |   ↓ GASIBU',
+    '#ffffff',
+    '#fef08a',
+    768,
+    256
+  );
+  const rppjFront = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.4, 1.14)), rppjMat);
+  rppjFront.position.set(rppjX - 2.15, SW_Y + 5.55, rppjZ + 0.06);
+  const rppjBack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.4, 1.14)), rppjMat);
+  rppjBack.position.set(rppjX - 2.15, SW_Y + 5.55, rppjZ - 0.06);
+  rppjBack.rotation.y = Math.PI;
+  rppjGroup.add(rppjFront, rppjBack);
+  streetFurnGroup.add(rppjGroup);
+
+  // 3) Halte Trans Metro Bandung (TMB) "HALTE UNIKOM" on East sidewalk opposite UNIKOM (x = -30.55, z = -72.0)
+  const halteGroup = new THREE.Group();
+  halteGroup.name = 'DipatiUkurHalteTmbUnikom';
+  const hx = -30.55;
+  const hz = -72.0;
+  addBox(halteGroup, 1.9, 0.08, 5.2, hx, SW_Y + 0.04, hz, plainConcreteMat);
+  addBox(halteGroup, 0.22, 0.02, 5.2, hx - 0.84, SW_Y + 0.09, hz, binYellowMat);
+  for (const [px, pz] of [
+    [hx + 0.72, hz - 2.35],
+    [hx + 0.72, hz + 2.35],
+    [hx - 0.65, hz - 2.35],
+    [hx - 0.65, hz + 2.35],
+  ] as const) {
+    const hp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.05, 2.65, 8)), silverPoleMat);
+    hp.position.set(px, SW_Y + 1.36, pz);
+    halteGroup.add(hp);
+  }
+  addBox(halteGroup, 2.1, 0.12, 5.4, hx, SW_Y + 2.68, hz, unikomBlueMat, undefined, true);
+  addBox(halteGroup, 2.16, 0.05, 5.46, hx, SW_Y + 2.76, hz, binYellowMat);
+  addBox(halteGroup, 0.06, 1.95, 4.6, hx + 0.72, SW_Y + 1.38, hz, halteGlassMat);
+  // Stainless steel commuter bench inside Halte TMB
+  addBox(halteGroup, 0.45, 0.06, 3.2, hx + 0.35, SW_Y + 0.48, hz, silverPoleMat);
+  for (const lz of [-1.2, 0, 1.2]) {
+    addBox(halteGroup, 0.36, 0.44, 0.06, hx + 0.35, SW_Y + 0.24, hz + lz, darkSlateMat);
+  }
+  const halteSignMat = makeSignMat(
+    '#0b4da2',
+    '#facc15',
+    'HALTE UNIKOM',
+    'TRANS METRO BANDUNG • KORIDOR DU',
+    '#ffffff',
+    '#fde047',
+    768,
+    160
+  );
+  const halteFasciaRoad = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.8, 0.46)), halteSignMat);
+  halteFasciaRoad.position.set(hx - 1.07, SW_Y + 2.52, hz);
+  halteFasciaRoad.rotation.y = -Math.PI / 2;
+  const halteFasciaBack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.8, 0.46)), halteSignMat);
+  halteFasciaBack.position.set(hx + 1.07, SW_Y + 2.52, hz);
+  halteFasciaBack.rotation.y = Math.PI / 2;
+  halteGroup.add(halteFasciaRoad, halteFasciaBack);
+  streetFurnGroup.add(halteGroup);
+
+  // 4) Titik Jemput Ojol, Tong Sampah Pemkot Bandung (Organik/Anorganik), Bangku Trotoar & Bollards
+  const indoVibesGroup = new THREE.Group();
+  indoVibesGroup.name = 'DipatiUkurIndonesianStreetVibes';
+
+  // Titik Jemput Ojol green sign + parked green ojol scooter on East sidewalk (-31.65, -30.5)
+  const ojolPost = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.028, 0.032, 2.35, 8)), silverPoleMat);
+  ojolPost.position.set(-31.65, SW_Y + 1.175, -30.5);
+  indoVibesGroup.add(ojolPost);
+  const ojolSignMat = makeSignMat(
+    '#16a34a',
+    '#ffffff',
+    'TITIK JEMPUT OJOL',
+    'GOJEK • GRAB • MAXIM',
+    '#ffffff',
+    '#dcfce7',
+    512,
+    160
+  );
+  addBox(indoVibesGroup, 0.05, 0.44, 0.96, -31.65, SW_Y + 2.25, -30.5, darkSlateMat);
+  const ojolFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.92, 0.4)), ojolSignMat);
+  ojolFace.position.set(-31.68, SW_Y + 2.25, -30.5);
+  ojolFace.rotation.y = -Math.PI / 2;
+  indoVibesGroup.add(ojolFace);
+
+  // Parked green-accented ojol scooter waiting at pickup zone
+  const ojolBike = new THREE.Group();
+  ojolBike.position.set(-30.9, SW_Y + 0.02, -31.4);
+  ojolBike.rotation.y = -0.25;
+  addBox(ojolBike, 0.34, 0.34, 0.78, 0, 0.56, -0.15, ojolGreenMat);
+  addBox(ojolBike, 0.36, 0.56, 0.28, 0, 0.64, 0.4, ojolGreenMat);
+  addBox(ojolBike, 0.54, 0.05, 0.1, 0, 0.96, 0.38, darkSlateMat);
+  addBox(ojolBike, 0.32, 0.26, 0.34, 0, 0.88, -0.46, ojolGreenMat); // green ojol delivery box
+  indoVibesGroup.add(ojolBike);
+
+  // Twin Pemkot Bandung organic (green) + anorganic (yellow) street trash bins
+  for (const [bx, bz] of [
+    [-31.65, -24.5],
+    [-45.25, -39.0],
+    [-31.65, -69.0],
+  ] as const) {
+    addBox(indoVibesGroup, 0.32, 0.52, 0.34, bx, SW_Y + 0.36, bz - 0.22, ojolGreenMat);
+    addBox(indoVibesGroup, 0.32, 0.52, 0.34, bx, SW_Y + 0.36, bz + 0.22, binYellowMat);
+    addBox(indoVibesGroup, 0.34, 0.08, 0.36, bx, SW_Y + 0.64, bz - 0.22, darkSlateMat);
+    addBox(indoVibesGroup, 0.34, 0.08, 0.36, bx, SW_Y + 0.64, bz + 0.22, darkSlateMat);
+    addBox(indoVibesGroup, 0.05, 0.72, 0.05, bx, SW_Y + 0.36, bz, darkSlateMat);
+  }
+
+  // Classic Bandung cast-iron & wood sidewalk benches
+  for (const [bx, bz] of [
+    [-30.65, -45.5],
+    [-30.65, -64.5],
+  ] as const) {
+    addBox(indoVibesGroup, 0.48, 0.06, 1.65, bx, SW_Y + 0.45, bz, roofBrownMat);
+    addBox(indoVibesGroup, 0.06, 0.42, 1.65, bx + 0.22, SW_Y + 0.68, bz, roofBrownMat);
+    for (const lz of [-0.68, 0.68]) {
+      addBox(indoVibesGroup, 0.46, 0.45, 0.06, bx, SW_Y + 0.225, bz + lz, darkSlateMat);
+    }
+  }
+
+  // Black-and-yellow Indonesian sidewalk safety bollards flanking zebra crossings
+  const bollardGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.06, 0.72, 8));
+  const bollardRingGeo = trackGeo(new THREE.CylinderGeometry(0.062, 0.062, 0.14, 8));
+  for (const [bx, bz] of [
+    [-31.95, 29.5],
+    [-31.95, 32.5],
+    [-45.15, -60.5],
+    [-45.15, -63.5],
+  ] as const) {
+    const bol = new THREE.Mesh(bollardGeo, darkSlateMat);
+    bol.position.set(bx, SW_Y + 0.36, bz);
+    const ring = new THREE.Mesh(bollardRingGeo, binYellowMat);
+    ring.position.set(bx, SW_Y + 0.56, bz);
+    indoVibesGroup.add(bol, ring);
+  }
+  streetFurnGroup.add(indoVibesGroup);
 
   // Distant North Jl. Dipati Ukur Horizon Vista (eliminates empty void past z = -120; overhead billboard + muted building silhouettes)
   const northHorizon = new THREE.Group();

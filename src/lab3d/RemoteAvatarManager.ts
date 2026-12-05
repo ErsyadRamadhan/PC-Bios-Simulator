@@ -218,6 +218,8 @@ interface AvatarEntry {
   animationState: AnimationState;
   seatedPcId: WorkstationId | null;
   emote: PlayerEmoteId | null;
+  renderedEmote: PlayerEmoteId | null;
+  emoteBlend: number;
   emotePhase: number;
   animPhase: number;
   isSpeaking: boolean;
@@ -707,6 +709,51 @@ function aimBoneInModelSpace(
   bone.updateMatrixWorld(true);
 }
 
+function getEmoteBlendRates(emote: PlayerEmoteId): { inRate: number; outRate: number } {
+  switch (emote) {
+    case 'SIT_CHILL':
+      return { inRate: 1.85, outRate: 2.0 };
+    case 'RAISE_HAND':
+      return { inRate: 2.65, outRate: 2.9 };
+    case 'WAVE':
+      return { inRate: 2.85, outRate: 3.0 };
+    case 'DANCE':
+      return { inRate: 2.4, outRate: 2.8 };
+  }
+}
+
+function stepEmoteTransition(
+  entry: AvatarEntry,
+  dtSec: number
+): { activeEmote: PlayerEmoteId | null; b: number; w: number } {
+  if (entry.emote && entry.renderedEmote === null) {
+    entry.renderedEmote = entry.emote;
+    entry.emotePhase = 0;
+    entry.emoteBlend = 0;
+  }
+
+  if (entry.renderedEmote !== null) {
+    const { inRate, outRate } = getEmoteBlendRates(entry.renderedEmote);
+    if (entry.emote === entry.renderedEmote) {
+      entry.emotePhase += dtSec;
+      entry.emoteBlend = Math.min(1, entry.emoteBlend + dtSec * inRate);
+    } else {
+      const outSpeed = entry.emote ? 4.5 : outRate;
+      entry.emotePhase += dtSec * 0.35;
+      entry.emoteBlend = Math.max(0, entry.emoteBlend - dtSec * outSpeed);
+      if (entry.emoteBlend <= 0.004) {
+        entry.emoteBlend = 0;
+        entry.renderedEmote = entry.emote;
+        entry.emotePhase = 0;
+      }
+    }
+  }
+
+  const b = THREE.MathUtils.clamp(entry.emoteBlend, 0, 1);
+  const w = b * b * (3 - 2 * b);
+  return { activeEmote: entry.renderedEmote, b, w };
+}
+
 function disposeObjectResources(root: THREE.Object3D): void {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -1032,6 +1079,8 @@ export class RemoteAvatarManager {
       animationState: 'idle',
       seatedPcId: null,
       emote: null,
+      renderedEmote: null,
+      emoteBlend: 0,
       emotePhase: 0,
       animPhase: 0,
       isSpeaking: false,
@@ -1268,7 +1317,6 @@ export class RemoteAvatarManager {
       entry.fallback?.torsoMat.color.set(color);
       if (entry.emote !== emote) {
         entry.emote = emote;
-        entry.emotePhase = 0;
       }
       entry.root.userData.activeEmote = emote;
       entry.root.userData.voiceSpeaking = isSpeaking;
@@ -1375,7 +1423,6 @@ export class RemoteAvatarManager {
 
     if (entry.emote !== params.emote) {
       entry.emote = params.emote;
-      entry.emotePhase = 0;
     }
     entry.root.userData.activeEmote = entry.emote;
 
@@ -1423,10 +1470,7 @@ export class RemoteAvatarManager {
 
       if (entry.rigged) {
         const rigged = entry.rigged;
-        const emote = entry.emote;
-        if (emote) {
-          entry.emotePhase += clampedDt;
-        }
+        const { activeEmote, b, w } = stepEmoteTransition(entry, clampedDt);
         const t = entry.emotePhase;
         const baseSeatY = isSeated && !entry.seatedPcId ? -0.11 : 0;
         const danceGroove = Math.sin(t * 7.2);
@@ -1706,28 +1750,28 @@ export class RemoteAvatarManager {
         entry.bodyGroup.position.y = baseSeatY;
         entry.bodyGroup.rotation.x = 0;
         entry.bodyGroup.rotation.z =
-          emote === 'DANCE'
-            ? danceHalf * 0.045
-            : emote === 'WAVE'
-              ? Math.sin(t * 4.25) * 0.028
+          activeEmote === 'DANCE'
+            ? danceHalf * 0.045 * w
+            : activeEmote === 'WAVE'
+              ? Math.sin(t * 4.25) * 0.028 * w
               : 0;
-        entry.bodyGroup.rotation.y = emote === 'DANCE' ? danceHalf * 0.14 : 0;
+        entry.bodyGroup.rotation.y = activeEmote === 'DANCE' ? danceHalf * 0.14 * w : 0;
 
         entry.labelSprite.position.y =
           isSeated
             ? entry.seatedPcId
               ? 1.54
               : 1.44
-            : emote === 'SIT_CHILL'
-              ? 1.18
-              : 1.98 + (emote === 'DANCE' ? danceBounce * 0.04 : 0);
+            : activeEmote === 'SIT_CHILL'
+              ? THREE.MathUtils.lerp(1.98, 1.18, w)
+              : 1.98 + (activeEmote === 'DANCE' ? danceBounce * 0.04 * w : 0);
         syncChatBubble();
 
         const horizDist = Math.hypot(
           entry.targetPos.x - entry.root.position.x,
           entry.targetPos.z - entry.root.position.z
         );
-        const airborneJumpActive = isAirborne && !isSeated && !emote;
+        const airborneJumpActive = isAirborne && !isSeated && !(activeEmote && w > 0.02);
         const effectiveState: AnimationState = airborneJumpActive
           ? 'idle'
           : entry.animationState === 'idle' && horizDist > 0.1
@@ -1742,32 +1786,50 @@ export class RemoteAvatarManager {
         }
         rigged.mixer.update(airborneJumpActive ? clampedDt * 0.15 : clampedDt);
 
-        // Apply calibrated model-space bone poses on top of the active clip for emotes
+        // Apply calibrated model-space bone poses on top of the active clip for emotes with smooth entry/exit process
         // Model space: +X = avatar left, +Y = up, +Z = forward (works identically on male & female RPM rigs)
-        if (emote) {
+        if (activeEmote && w > 0.002) {
           const { bones, model } = rigged;
           // Refresh world matrices ONCE after mixer update (instead of per-bone inside aimBoneInModelSpace)
           model.updateMatrixWorld(true);
-          if (emote === 'RAISE_HAND') {
-            const sway = Math.sin(t * 3.6) * 0.045;
-            if (bones.head) {
-              bones.head.rotation.x = -0.05;
-              bones.head.rotation.y = Math.sin(t * 2.0) * 0.12;
+          if (activeEmote === 'RAISE_HAND') {
+            const sway = Math.sin(t * 3.6) * 0.045 * w;
+            const liftArc = Math.sin(w * Math.PI) * 0.32;
+            if (bones.spine1) {
+              bones.spine1.rotation.x = THREE.MathUtils.lerp(bones.spine1.rotation.x, -0.04, w);
             }
-            aimBoneInModelSpace(model, bones.rightArm, -0.18 + sway * 0.4, 0.94, 0.28, 0, 0, 1);
-            aimBoneInModelSpace(model, bones.rightForeArm, -0.06 + sway, 0.97, 0.22, 0, 0, 1);
-            aimBoneInModelSpace(model, bones.rightHand, -0.04 + sway * 1.2, 0.98, 0.18, 0, 0, 1);
-          } else if (emote === 'WAVE') {
-            const waveSwing = Math.sin(t * 8.5);
+            if (bones.head) {
+              bones.head.rotation.x = THREE.MathUtils.lerp(bones.head.rotation.x, -0.05, w);
+              bones.head.rotation.y = THREE.MathUtils.lerp(
+                bones.head.rotation.y,
+                Math.sin(t * 2.0) * 0.12,
+                w
+              );
+            }
+            aimBoneInModelSpace(model, bones.rightArm, -0.18 + sway * 0.4, 0.94, 0.28 + liftArc * 0.5, 0, 0, 1, w);
+            aimBoneInModelSpace(model, bones.rightForeArm, -0.06 + sway, 0.97, 0.22 + liftArc, 0, 0, 1, w);
+            aimBoneInModelSpace(model, bones.rightHand, -0.04 + sway * 1.2, 0.98, 0.18 + liftArc * 0.6, 0, 0, 1, w);
+          } else if (activeEmote === 'WAVE') {
+            const wArm = THREE.MathUtils.smoothstep(b, 0, 0.72);
+            const wFore = THREE.MathUtils.smoothstep(b, 0.18, 1.0);
+            const waveSwing = Math.sin(t * 8.5) * wFore;
             if (bones.spine) {
-              bones.spine.rotation.z = 0.04 + Math.sin(t * 4.25) * 0.03;
+              bones.spine.rotation.z = THREE.MathUtils.lerp(
+                bones.spine.rotation.z,
+                0.04 + Math.sin(t * 4.25) * 0.03 * wFore,
+                w
+              );
               bones.spine.updateMatrixWorld(true);
             }
             if (bones.head) {
-              bones.head.rotation.z = -0.07 + Math.sin(t * 4.25) * 0.06;
-              bones.head.rotation.y = 0.06;
+              bones.head.rotation.z = THREE.MathUtils.lerp(
+                bones.head.rotation.z,
+                -0.07 + Math.sin(t * 4.25) * 0.06 * wFore,
+                w
+              );
+              bones.head.rotation.y = THREE.MathUtils.lerp(bones.head.rotation.y, 0.06, w);
             }
-            aimBoneInModelSpace(model, bones.rightArm, -0.78, 0.48, 0.38, 0, 0, 1);
+            aimBoneInModelSpace(model, bones.rightArm, -0.78, 0.48, 0.38, 0, 0, 1, wArm);
             aimBoneInModelSpace(
               model,
               bones.rightForeArm,
@@ -1776,7 +1838,8 @@ export class RemoteAvatarManager {
               0.3,
               0,
               0,
-              1
+              1,
+              wFore
             );
             aimBoneInModelSpace(
               model,
@@ -1786,14 +1849,19 @@ export class RemoteAvatarManager {
               0.26,
               0,
               0,
-              1
+              1,
+              wFore
             );
-          } else if (emote === 'DANCE') {
+          } else if (activeEmote === 'DANCE') {
             if (!isSeated && bones.hips) {
               // Subtle rhythmic knee-bend bounce keeping feet planted near floor
               const kneeDip = (1 - danceBounce) * 0.075;
-              bones.hips.position.y = rigged.restHipsY - kneeDip;
-              bones.hips.rotation.y = danceHalf * 0.18;
+              bones.hips.position.y = THREE.MathUtils.lerp(
+                bones.hips.position.y,
+                rigged.restHipsY - kneeDip,
+                w
+              );
+              bones.hips.rotation.y = THREE.MathUtils.lerp(bones.hips.rotation.y, danceHalf * 0.18, w);
               bones.hips.updateMatrixWorld(true);
               // Gently flex knees in sync with hip dip
               aimBoneInModelSpace(
@@ -1804,7 +1872,8 @@ export class RemoteAvatarManager {
                 0.22 * (1 - danceBounce) + 0.04,
                 0,
                 0.2,
-                1
+                1,
+                w
               );
               aimBoneInModelSpace(
                 model,
@@ -1814,7 +1883,8 @@ export class RemoteAvatarManager {
                 -0.24 * (1 - danceBounce),
                 0,
                 0.1,
-                1
+                1,
+                w
               );
               aimBoneInModelSpace(
                 model,
@@ -1824,7 +1894,8 @@ export class RemoteAvatarManager {
                 0.22 * (1 - danceBounce) + 0.04,
                 0,
                 0.2,
-                1
+                1,
+                w
               );
               aimBoneInModelSpace(
                 model,
@@ -1834,20 +1905,25 @@ export class RemoteAvatarManager {
                 -0.24 * (1 - danceBounce),
                 0,
                 0.1,
-                1
+                1,
+                w
               );
             }
             if (bones.spine) {
-              bones.spine.rotation.y = danceHalf * 0.22;
-              bones.spine.rotation.z = danceHalf * 0.08;
+              bones.spine.rotation.y = THREE.MathUtils.lerp(bones.spine.rotation.y, danceHalf * 0.22, w);
+              bones.spine.rotation.z = THREE.MathUtils.lerp(bones.spine.rotation.z, danceHalf * 0.08, w);
             }
             if (bones.spine1) {
-              bones.spine1.rotation.x = 0.06 + (1 - danceBounce) * 0.06;
+              bones.spine1.rotation.x = THREE.MathUtils.lerp(
+                bones.spine1.rotation.x,
+                0.06 + (1 - danceBounce) * 0.06,
+                w
+              );
             }
             bones.spine?.updateMatrixWorld(true);
             if (bones.head) {
-              bones.head.rotation.x = 0.09 * danceBounce;
-              bones.head.rotation.y = -danceHalf * 0.15;
+              bones.head.rotation.x = THREE.MathUtils.lerp(bones.head.rotation.x, 0.09 * danceBounce, w);
+              bones.head.rotation.y = THREE.MathUtils.lerp(bones.head.rotation.y, -danceHalf * 0.15, w);
             }
             // Rhythmic alternating arms bent cleanly in front of chest
             aimBoneInModelSpace(
@@ -1858,7 +1934,8 @@ export class RemoteAvatarManager {
               0.54,
               -0.5,
               0.5,
-              0.7
+              0.7,
+              w
             );
             aimBoneInModelSpace(
               model,
@@ -1868,7 +1945,8 @@ export class RemoteAvatarManager {
               0.72,
               -0.6,
               0.4,
-              0.6
+              0.6,
+              w
             );
             aimBoneInModelSpace(
               model,
@@ -1878,7 +1956,8 @@ export class RemoteAvatarManager {
               0.66,
               -0.6,
               0.5,
-              0.5
+              0.5,
+              w
             );
             aimBoneInModelSpace(
               model,
@@ -1888,7 +1967,8 @@ export class RemoteAvatarManager {
               0.54,
               0.5,
               0.5,
-              0.7
+              0.7,
+              w
             );
             aimBoneInModelSpace(
               model,
@@ -1898,7 +1978,8 @@ export class RemoteAvatarManager {
               0.72,
               0.6,
               0.4,
-              0.6
+              0.6,
+              w
             );
             aimBoneInModelSpace(
               model,
@@ -1908,51 +1989,83 @@ export class RemoteAvatarManager {
               0.66,
               0.6,
               0.5,
-              0.5
+              0.5,
+              w
             );
-          } else if (emote === 'SIT_CHILL') {
+          } else if (activeEmote === 'SIT_CHILL') {
             if (!isSeated) {
-              // Grounded relaxed floor sit (lesehan) — upright relaxed torso looking forward, clean splayed legs
+              // 2-stage grounded floor sit (lesehan) process: crouch balance arc -> smooth settle -> reverse stand-up
+              const crouchArc = Math.sin(w * Math.PI);
               if (bones.hips) {
-                bones.hips.position.y = 0.2;
-                bones.hips.rotation.set(0, 0, 0);
+                bones.hips.position.y = THREE.MathUtils.lerp(bones.hips.position.y, 0.2, w);
+                bones.hips.rotation.set(
+                  THREE.MathUtils.lerp(bones.hips.rotation.x, 0, w),
+                  THREE.MathUtils.lerp(bones.hips.rotation.y, 0, w),
+                  THREE.MathUtils.lerp(bones.hips.rotation.z, 0, w)
+                );
               }
               if (bones.spine) {
-                bones.spine.rotation.set(-0.04, 0, Math.sin(t * 1.4) * 0.02);
+                bones.spine.rotation.x = THREE.MathUtils.lerp(
+                  bones.spine.rotation.x,
+                  -0.04 + crouchArc * 0.28,
+                  Math.max(w, crouchArc * 0.6)
+                );
+                bones.spine.rotation.z = THREE.MathUtils.lerp(
+                  bones.spine.rotation.z,
+                  Math.sin(t * 1.4) * 0.02,
+                  w
+                );
               }
               if (bones.spine1) {
-                bones.spine1.rotation.set(-0.04, 0, 0);
+                bones.spine1.rotation.x = THREE.MathUtils.lerp(
+                  bones.spine1.rotation.x,
+                  -0.04 + crouchArc * 0.14,
+                  Math.max(w, crouchArc * 0.5)
+                );
               }
               bones.hips?.updateMatrixWorld(true);
               if (bones.head) {
-                bones.head.rotation.x = -0.14;
-                bones.head.rotation.y = Math.sin(t * 1.1) * 0.16;
+                bones.head.rotation.x = THREE.MathUtils.lerp(bones.head.rotation.x, -0.14, w);
+                bones.head.rotation.y = THREE.MathUtils.lerp(
+                  bones.head.rotation.y,
+                  Math.sin(t * 1.1) * 0.16,
+                  w
+                );
               }
-              aimBoneInModelSpace(model, bones.leftUpLeg, 0.44, -0.1, 0.89, 0.18, 0.97, 0.12);
-              aimBoneInModelSpace(model, bones.leftLeg, -0.32, -0.34, 0.88, 0.12, 0.94, 0.32);
-              aimBoneInModelSpace(model, bones.leftFoot, -0.22, -0.16, 0.96, 0, 1, 0);
-              aimBoneInModelSpace(model, bones.rightUpLeg, -0.44, -0.1, 0.89, -0.18, 0.97, 0.12);
-              aimBoneInModelSpace(model, bones.rightLeg, 0.32, -0.34, 0.88, -0.12, 0.94, 0.32);
-              aimBoneInModelSpace(model, bones.rightFoot, 0.22, -0.16, 0.96, 0, 1, 0);
-              // Arms resting naturally on thighs/knees
-              aimBoneInModelSpace(model, bones.leftArm, 0.32, -0.78, 0.54, -0.5, 0.3, 0.8);
-              aimBoneInModelSpace(model, bones.leftForeArm, -0.06, -0.42, 0.9, -0.4, 0.7, 0.5);
-              aimBoneInModelSpace(model, bones.rightArm, -0.32, -0.78, 0.54, 0.5, 0.3, 0.8);
-              aimBoneInModelSpace(model, bones.rightForeArm, 0.06, -0.42, 0.9, 0.4, 0.7, 0.5);
+              aimBoneInModelSpace(model, bones.leftUpLeg, 0.44, -0.1, 0.89, 0.18, 0.97, 0.12, w);
+              aimBoneInModelSpace(model, bones.leftLeg, -0.32, -0.34, 0.88, 0.12, 0.94, 0.32, w);
+              aimBoneInModelSpace(model, bones.leftFoot, -0.22, -0.16, 0.96, 0, 1, 0, w);
+              aimBoneInModelSpace(model, bones.rightUpLeg, -0.44, -0.1, 0.89, -0.18, 0.97, 0.12, w);
+              aimBoneInModelSpace(model, bones.rightLeg, 0.32, -0.34, 0.88, -0.12, 0.94, 0.32, w);
+              aimBoneInModelSpace(model, bones.rightFoot, 0.22, -0.16, 0.96, 0, 1, 0, w);
+              // Arms reach slightly forward for balance while lowering/standing, then rest naturally on thighs
+              const armFwdBalance = crouchArc * 0.22;
+              aimBoneInModelSpace(model, bones.leftArm, 0.32, -0.78, 0.54 + armFwdBalance, -0.5, 0.3, 0.8, w);
+              aimBoneInModelSpace(model, bones.leftForeArm, -0.06, -0.42, 0.9, -0.4, 0.7, 0.5, w);
+              aimBoneInModelSpace(model, bones.rightArm, -0.32, -0.78, 0.54 + armFwdBalance, 0.5, 0.3, 0.8, w);
+              aimBoneInModelSpace(model, bones.rightForeArm, 0.06, -0.42, 0.9, 0.4, 0.7, 0.5, w);
             } else {
               // Already seated on chair/stool: relaxed lean-back with hands resting on lap
               if (bones.spine) {
-                bones.spine.rotation.x = -0.12;
-                bones.spine.rotation.z = Math.sin(t * 1.4) * 0.025;
+                bones.spine.rotation.x = THREE.MathUtils.lerp(bones.spine.rotation.x, -0.12, w);
+                bones.spine.rotation.z = THREE.MathUtils.lerp(
+                  bones.spine.rotation.z,
+                  Math.sin(t * 1.4) * 0.025,
+                  w
+                );
                 bones.spine.updateMatrixWorld(true);
               }
               if (bones.head) {
-                bones.head.rotation.y = Math.sin(t * 1.2) * 0.16;
+                bones.head.rotation.y = THREE.MathUtils.lerp(
+                  bones.head.rotation.y,
+                  Math.sin(t * 1.2) * 0.16,
+                  w
+                );
               }
-              aimBoneInModelSpace(model, bones.leftArm, 0.28, -0.82, 0.48, -0.5, 0.2, 0.8);
-              aimBoneInModelSpace(model, bones.leftForeArm, -0.18, -0.35, 0.92, -0.4, 0.8, 0.4);
-              aimBoneInModelSpace(model, bones.rightArm, -0.28, -0.82, 0.48, 0.5, 0.2, 0.8);
-              aimBoneInModelSpace(model, bones.rightForeArm, 0.18, -0.35, 0.92, 0.4, 0.8, 0.4);
+              aimBoneInModelSpace(model, bones.leftArm, 0.28, -0.82, 0.48, -0.5, 0.2, 0.8, w);
+              aimBoneInModelSpace(model, bones.leftForeArm, -0.18, -0.35, 0.92, -0.4, 0.8, 0.4, w);
+              aimBoneInModelSpace(model, bones.rightArm, -0.28, -0.82, 0.48, 0.5, 0.2, 0.8, w);
+              aimBoneInModelSpace(model, bones.rightForeArm, 0.18, -0.35, 0.92, 0.4, 0.8, 0.4, w);
             }
           }
         } else if (!isSeated && (isAirborne || jumpPrep > 0.02 || jumpLanding > 0.02)) {
@@ -2085,14 +2198,15 @@ export class RemoteAvatarManager {
       const fallback = entry.fallback;
       if (!fallback) return;
 
-      const emote = entry.emote;
-      if (emote) {
-        entry.emotePhase += clampedDt;
-      }
+      const { activeEmote, w } = stepEmoteTransition(entry, clampedDt);
       const t = entry.emotePhase;
-      const targetBodyY = isSeated ? -0.26 : emote === 'SIT_CHILL' ? -0.5 : 0;
+      const targetBodyY = isSeated ? -0.26 : activeEmote === 'SIT_CHILL' ? -0.5 * w : 0;
       entry.bodyGroup.position.y += (targetBodyY - entry.bodyGroup.position.y) * alpha;
-      entry.labelSprite.position.y = isSeated ? 1.48 : emote === 'SIT_CHILL' ? 1.24 : 1.76;
+      entry.labelSprite.position.y = isSeated
+        ? 1.48
+        : activeEmote === 'SIT_CHILL'
+          ? THREE.MathUtils.lerp(1.76, 1.24, w)
+          : 1.76;
       syncChatBubble();
 
       fallback.leftArm.rotation.z *= 1 - alpha;
@@ -2153,9 +2267,9 @@ export class RemoteAvatarManager {
         fallback.rightArm.rotation.z = (0.82 + Math.abs(flailR) * 0.35) * sprawl;
         fallback.leftLeg.rotation.x = (0.46 + flailR * 0.4) * sprawl;
         fallback.rightLeg.rotation.x = (-0.24 + flailL * 0.4) * sprawl;
-      } else if (emote === 'RAISE_HAND') {
-        fallback.rightArm.rotation.x = 2.85 + Math.sin(t * 3.6) * 0.08;
-        fallback.rightArm.rotation.z = 0.14;
+      } else if (activeEmote === 'RAISE_HAND' && w > 0.002) {
+        fallback.rightArm.rotation.x = (2.85 + Math.sin(t * 3.6) * 0.08 * w) * w;
+        fallback.rightArm.rotation.z = 0.14 * w;
         fallback.leftArm.rotation.x *= 1 - alpha;
         if (isSeated) {
           fallback.leftLeg.rotation.x = 1.15;
@@ -2165,9 +2279,9 @@ export class RemoteAvatarManager {
           fallback.rightLeg.rotation.x *= 1 - alpha;
         }
         entry.bodyGroup.rotation.x *= 1 - alpha;
-      } else if (emote === 'WAVE') {
-        fallback.rightArm.rotation.x = 2.35;
-        fallback.rightArm.rotation.z = 0.42 + Math.sin(t * 8.5) * 0.42;
+      } else if (activeEmote === 'WAVE' && w > 0.002) {
+        fallback.rightArm.rotation.x = 2.35 * w;
+        fallback.rightArm.rotation.z = (0.42 + Math.sin(t * 8.5) * 0.42 * w) * w;
         fallback.leftArm.rotation.x *= 1 - alpha;
         if (isSeated) {
           fallback.leftLeg.rotation.x = 1.15;
@@ -2176,33 +2290,34 @@ export class RemoteAvatarManager {
           fallback.leftLeg.rotation.x *= 1 - alpha;
           fallback.rightLeg.rotation.x *= 1 - alpha;
         }
-        entry.bodyGroup.rotation.z = Math.sin(t * 4.25) * 0.05;
-      } else if (emote === 'DANCE') {
+        entry.bodyGroup.rotation.z = Math.sin(t * 4.25) * 0.05 * w;
+      } else if (activeEmote === 'DANCE' && w > 0.002) {
         const groove = Math.sin(t * 7.2);
         const halfGroove = Math.sin(t * 3.6);
-        fallback.leftArm.rotation.x = 1.35 + groove * 0.52;
-        fallback.rightArm.rotation.x = 1.35 - groove * 0.52;
-        fallback.leftArm.rotation.z = -0.32;
-        fallback.rightArm.rotation.z = 0.32;
+        fallback.leftArm.rotation.x = (1.35 + groove * 0.52) * w;
+        fallback.rightArm.rotation.x = (1.35 - groove * 0.52) * w;
+        fallback.leftArm.rotation.z = -0.32 * w;
+        fallback.rightArm.rotation.z = 0.32 * w;
         if (!isSeated) {
-          fallback.leftLeg.rotation.x = groove * 0.24;
-          fallback.rightLeg.rotation.x = -groove * 0.24;
+          fallback.leftLeg.rotation.x = groove * 0.24 * w;
+          fallback.rightLeg.rotation.x = -groove * 0.24 * w;
         } else {
           fallback.leftLeg.rotation.x = 1.15;
           fallback.rightLeg.rotation.x = 1.15;
         }
-        entry.bodyGroup.position.y += Math.abs(groove) * 0.055;
-        entry.bodyGroup.rotation.z = halfGroove * 0.08;
-        entry.bodyGroup.rotation.y = halfGroove * 0.14;
-      } else if (emote === 'SIT_CHILL') {
-        fallback.leftArm.rotation.x = 0.42;
-        fallback.rightArm.rotation.x = 0.42;
-        fallback.leftArm.rotation.z = -0.18;
-        fallback.rightArm.rotation.z = 0.18;
-        fallback.leftLeg.rotation.x = 1.48;
-        fallback.rightLeg.rotation.x = 1.48;
-        entry.bodyGroup.rotation.x = 0.12;
-        entry.bodyGroup.rotation.z = Math.sin(t * 1.4) * 0.025;
+        entry.bodyGroup.position.y += Math.abs(groove) * 0.055 * w;
+        entry.bodyGroup.rotation.z = halfGroove * 0.08 * w;
+        entry.bodyGroup.rotation.y = halfGroove * 0.14 * w;
+      } else if (activeEmote === 'SIT_CHILL' && w > 0.002) {
+        const crouchArc = Math.sin(w * Math.PI);
+        fallback.leftArm.rotation.x = (0.42 + crouchArc * 0.2) * w;
+        fallback.rightArm.rotation.x = (0.42 + crouchArc * 0.2) * w;
+        fallback.leftArm.rotation.z = -0.18 * w;
+        fallback.rightArm.rotation.z = 0.18 * w;
+        fallback.leftLeg.rotation.x = 1.48 * w;
+        fallback.rightLeg.rotation.x = 1.48 * w;
+        entry.bodyGroup.rotation.x = (0.12 + crouchArc * 0.16) * w;
+        entry.bodyGroup.rotation.z = Math.sin(t * 1.4) * 0.025 * w;
       } else if (isAirborne && !isSeated) {
         fallback.leftArm.rotation.x = 0.75;
         fallback.rightArm.rotation.x = 0.75;

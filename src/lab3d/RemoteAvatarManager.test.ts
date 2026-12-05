@@ -310,5 +310,47 @@ describe('RemoteAvatarManager realistic human avatars', () => {
     expect(fpHands.group.visible).toBe(false);
 
     fpHands.dispose();
+
+    // Verify progressive multi-frame sit-down & stand-up process (never snaps statically in 1 frame)
+    const progScene = new THREE.Scene();
+    const progMgr = new RemoteAvatarManager(progScene, { autoLoadAssets: false });
+    const progPeer = 'emote-prog-peer';
+    const syncEmote = (emote: 'SIT_CHILL' | null) =>
+      progMgr.syncState('self-prog-0', [], {
+        [progPeer]: {
+          eventId: `ev-prog-${emote ?? 'none'}`,
+          player_id: progPeer,
+          username: 'Nadia',
+          avatar_color: '#38bdf8',
+          position: { x: 0, y: 1.66, z: 3 },
+          rotation: { yaw: 0, pitch: 0 },
+          animation_state: 'idle',
+          seated_pc_id: null,
+          emote,
+          sent_at: Date.now(),
+        },
+      });
+
+    syncEmote('SIT_CHILL');
+    progMgr.update(0.05);
+    const progGroup = progScene.getObjectByName('remote-player-avatars') as THREE.Group;
+    const progAvatar = progGroup.getObjectByName(`remote-avatar-${progPeer}`) as THREE.Group;
+    const labelSprite = progAvatar.children.find((c) => c instanceof THREE.Sprite) as THREE.Sprite;
+    // After 1 short tick, nametag & body should be mid-transition (not snapped straight to 1.24)
+    expect(labelSprite.position.y).toBeLessThan(1.76);
+    expect(labelSprite.position.y).toBeGreaterThan(1.35);
+
+    // After ~0.7s, avatar finishes sitting down
+    for (let i = 0; i < 14; i += 1) progMgr.update(0.05);
+    expect(labelSprite.position.y).toBeCloseTo(1.24, 2);
+
+    // On exit (emote: null), avatar stands up smoothly over multiple frames
+    syncEmote(null);
+    progMgr.update(0.05);
+    expect(labelSprite.position.y).toBeGreaterThan(1.24);
+    expect(labelSprite.position.y).toBeLessThan(1.7);
+    for (let i = 0; i < 14; i += 1) progMgr.update(0.05);
+    expect(labelSprite.position.y).toBeCloseTo(1.76, 2);
+    progMgr.dispose();
   });
 });

@@ -248,6 +248,15 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(street.staticGroup.getObjectByName('WarungSpgMainBanner')).toBeDefined();
     expect(street.staticGroup.getObjectByName('WarungSpgCoffeeEateryL2')).toBeDefined();
 
+    // Authentic Indonesian Jl. Dipati Ukur / Bandung street landmarks strictly outside asphalt lanes
+    expect(street.staticGroup.getObjectByName('DipatiUkurStreetNameSigns')).toBeDefined();
+    expect(street.staticGroup.getObjectByName('DipatiUkurBandungRppjSign')).toBeDefined();
+    expect(street.staticGroup.getObjectByName('DipatiUkurIndonesianStreetVibes')).toBeDefined();
+    const halteTmb = street.staticGroup.getObjectByName('DipatiUkurHalteTmbUnikom');
+    expect(halteTmb).toBeDefined();
+    const halteBox = new THREE.Box3().setFromObject(halteTmb!);
+    expect(halteBox.min.x).toBeGreaterThanOrEqual(-32.2);
+
     // Ground height synchronization: deep shifted Miracle plaza, expanded Unikommart apron, shifted Warung Nasi SPG, and widened asphalt edges
     expect(getCourtyardGroundY(-55.5, -53.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
     expect(getCourtyardGroundY(-54.5, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);

@@ -255,12 +255,91 @@ describe('StreetTrafficSystem', () => {
     expect(roofRes.blocked).toBe(false);
     expect(roofRes.roofY).toBeCloseTo(1.54, 2);
   });
+
+  it('dynamically speeds up on empty open roads and revs knalpot brong motorcycles while slowing down in traffic', () => {
+    const brongMotor = makeTrafficAgent({
+      id: 'brong-sport-1',
+      kind: 'MOTOR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 8.5,
+      currentSpeed: 8.5,
+      halfWidth: 0.44,
+      halfLength: 0.98,
+      hasKnalpotBrong: true,
+    });
+    brongMotor.root.position.set(-36.5, 0, -40);
+
+    const openCar = makeTrafficAgent({
+      id: 'open-sedan-1',
+      kind: 'CAR',
+      laneX: -41.5,
+      dirZ: -1,
+      cruiseSpeed: 5.8,
+      currentSpeed: 5.8,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+    });
+    openCar.root.position.set(-41.5, 0, 40);
+
+    let lastRes = stepStreetTraffic([brongMotor, openCar], 0.05);
+    for (let step = 0; step < 50; step += 1) {
+      lastRes = stepStreetTraffic([brongMotor, openCar], 0.05, {
+        x: -33.0,
+        groundY: 0,
+        z: brongMotor.root.position.z + 10,
+        isRagdoll: false,
+      });
+    }
+
+    // Both vehicles accelerate dynamically above cruiseSpeed on an empty stretch
+    expect(brongMotor.isSpeeding).toBe(true);
+    expect(brongMotor.currentSpeed).toBeGreaterThan(brongMotor.cruiseSpeed * 1.25);
+    expect(openCar.isSpeeding).toBe(true);
+    expect(openCar.currentSpeed).toBeGreaterThan(openCar.cruiseSpeed * 1.12);
+    expect(lastRes.nearestMotor?.hasKnalpotBrong).toBe(true);
+    expect(lastRes.nearestMotor?.isSpeeding).toBe(true);
+
+    // Placing a slower car directly ahead (with overtake on cooldown) disables open-road speeding and slows the bike down
+    const slowLead = makeTrafficAgent({
+      id: 'slow-lead-1',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 4.5,
+      currentSpeed: 4.5,
+    });
+    slowLead.root.position.set(-36.5, 0, brongMotor.root.position.z + 8.5);
+    brongMotor.overtakeCooldownSec = 5;
+    const speedBeforeTraffic = brongMotor.currentSpeed;
+    for (let step = 0; step < 25; step += 1) {
+      stepStreetTraffic([brongMotor, slowLead], 0.05);
+    }
+    expect(brongMotor.isSpeeding).toBe(false);
+    expect(brongMotor.currentSpeed).toBeLessThan(speedBeforeTraffic - 1.5);
+  });
 });
 
 describe('TrafficAudioEngine', () => {
   it('updates engine hum, Bandung street environment ambience, Doppler, pass-by whoosh, horns/crashes, and disposes safely in jsdom', () => {
     const engine = new TrafficAudioEngine();
     expect(() => {
+      engine.update({
+        nearestCar: { dist: 8, speedNorm: 0.8, approachNorm: 0.6 },
+        nearestMotor: {
+          dist: 6,
+          speedNorm: 1.4,
+          approachNorm: 0.8,
+          isSpeeding: true,
+          hasKnalpotBrong: true,
+        },
+        volume: 0.8,
+        muted: false,
+        outdoorBlend: 1,
+        streetProximity: 1,
+        dtSec: 0.016,
+      });
+      engine.playPassByWhoosh(4, 1.3, true, 0.8, false, true);
       engine.update({
         nearestCar: { dist: 8, speedNorm: 0.8, approachNorm: 0.6 },
         nearestMotor: { dist: 10, speedNorm: 1.1, approachNorm: -0.4, isOvertaking: true },

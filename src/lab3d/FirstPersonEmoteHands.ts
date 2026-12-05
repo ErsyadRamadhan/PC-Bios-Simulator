@@ -153,11 +153,12 @@ export function createFirstPersonEmoteHands(): FirstPersonEmoteHandsHandle {
       if (lastActiveEmote !== emote) {
         lastActiveEmote = emote;
         emoteElapsed = 0;
+        blend = Math.min(blend, 0.35);
       }
       emoteElapsed += Math.min(0.05, Math.max(0.001, dtSec));
-      blend = Math.min(1, blend + dtSec * 7.5);
+      blend = Math.min(1, blend + dtSec * 3.2);
     } else {
-      blend = Math.max(0, blend - dtSec * 8.5);
+      blend = Math.max(0, blend - dtSec * 3.8);
     }
 
     if (blend <= 0.005 || !lastActiveEmote) {
@@ -166,38 +167,39 @@ export function createFirstPersonEmoteHands(): FirstPersonEmoteHandsHandle {
     }
 
     group.visible = true;
-    const ease = 1 - (1 - blend) * (1 - blend);
-    const dropY = (1 - ease) * 0.28;
+    const ease = blend * blend * (3 - 2 * blend);
+    const unfold = (1 - ease) * 0.35;
+    const dropY = (1 - ease) * 0.32;
     const t = emoteElapsed;
     const breath = Math.sin(nowMs * 0.0032) * 0.004;
 
     if (lastActiveEmote === 'RAISE_HAND') {
       right.armRoot.visible = true;
       left.armRoot.visible = false;
-      const sway = Math.sin(t * 3.6) * 0.012;
+      const sway = Math.sin(t * 3.6) * 0.012 * ease;
       // Framed cleanly on the right side so full raised palm & fingers are visible
-      right.armRoot.position.set(0.24 + sway * 0.4, -0.055 + breath - dropY, -0.48);
-      right.armRoot.rotation.set(0.16, -0.26, 0.06 + sway * 2.0);
-      right.wrist.rotation.set(-0.08, 0, Math.sin(t * 3.6) * 0.06);
+      right.armRoot.position.set(0.24 + sway * 0.4, -0.055 + breath - dropY, -0.48 - unfold * 0.12);
+      right.armRoot.rotation.set(0.16 + unfold, -0.26, 0.06 + sway * 2.0);
+      right.wrist.rotation.set(-0.08 - unfold * 0.4, 0, Math.sin(t * 3.6) * 0.06 * ease);
     } else if (lastActiveEmote === 'WAVE') {
       right.armRoot.visible = true;
       left.armRoot.visible = false;
-      const wave = Math.sin(t * 8.5);
-      right.armRoot.position.set(0.21 + wave * 0.032, -0.11 + breath - dropY, -0.49);
-      right.armRoot.rotation.set(0.14, -0.22, -0.1 - wave * 0.36);
-      right.wrist.rotation.set(0, 0, -wave * 0.28);
+      const wave = Math.sin(t * 8.5) * ease;
+      right.armRoot.position.set(0.21 + wave * 0.032, -0.11 + breath - dropY, -0.49 - unfold * 0.1);
+      right.armRoot.rotation.set(0.14 + unfold, -0.22, -0.1 - wave * 0.36);
+      right.wrist.rotation.set(-unfold * 0.3, 0, -wave * 0.28);
     } else if (lastActiveEmote === 'DANCE') {
       right.armRoot.visible = true;
       left.armRoot.visible = true;
-      const groove = Math.sin(t * 7.2);
-      const half = Math.sin(t * 3.6);
+      const groove = Math.sin(t * 7.2) * ease;
+      const half = Math.sin(t * 3.6) * ease;
       // Subtle lower-corner rhythmic groove hands
       right.armRoot.position.set(
         0.25 + half * 0.02,
         -0.23 - groove * 0.038 - dropY,
         -0.5 + groove * 0.016
       );
-      right.armRoot.rotation.set(0.42 - groove * 0.14, -0.34, 0.22 + half * 0.14);
+      right.armRoot.rotation.set(0.42 + unfold * 0.6 - groove * 0.14, -0.34, 0.22 + half * 0.14);
       right.wrist.rotation.set(0.14, 0, -groove * 0.12);
 
       left.armRoot.position.set(
@@ -205,7 +207,7 @@ export function createFirstPersonEmoteHands(): FirstPersonEmoteHandsHandle {
         -0.23 + groove * 0.038 - dropY,
         -0.5 - groove * 0.016
       );
-      left.armRoot.rotation.set(0.42 + groove * 0.14, 0.34, -0.22 + half * 0.14);
+      left.armRoot.rotation.set(0.42 + unfold * 0.6 + groove * 0.14, 0.34, -0.22 + half * 0.14);
       left.wrist.rotation.set(0.14, 0, groove * 0.12);
     }
   };

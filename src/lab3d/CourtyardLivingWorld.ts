@@ -560,7 +560,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     speed: number,
     bikeMat: THREE.Material,
     variant: OpenSourceBikeVariant,
-    bodyHex: number
+    bodyHex: number,
+    hasKnalpotBrong = false
   ) => {
     const v = new THREE.Group();
     v.name = name;
@@ -630,6 +631,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.25,
+      hasKnalpotBrong,
     };
 
     trafficBikeManager.registerSlot({
@@ -666,14 +668,14 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   // Northbound cars (-41.8) / bikes (-43.5) strictly West of asymmetric centerline (-39.20)!
   buildBandungAngkot('WestTrafficAngkotSouth', -36.8, 22.0, 1, 5.4);
   buildTrafficCar('WestTrafficSedanWhite', -36.8, -68.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
-  buildTrafficMotor('WestTrafficMotorFastSouth', -36.8, 4.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626);
+  buildTrafficMotor('WestTrafficMotorFastSouth', -36.8, 4.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626, true);
   buildTrafficMotor('WestTrafficMotorEastLane', -34.8, 14.0, 1, 7.6, carBlueMat, 'MATIC', 0x1d4ed8);
-  buildTrafficMotor('WestTrafficMotorEastSport', -34.8, -46.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b);
+  buildTrafficMotor('WestTrafficMotorEastSport', -34.8, -46.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b, true);
 
   buildBandungAngkot('WestTrafficAngkotNorth', -41.8, 64.0, -1, 5.3);
   buildTrafficCar('WestTrafficHatchRed', -41.8, 18.0, -1, 5.7, carRedMat, 'HATCHBACK', 0xdc2626);
   buildTrafficCar('WestTrafficSedanSilver', -41.8, -56.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
-  buildTrafficMotor('WestTrafficMotorFastNorth', -41.8, 36.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7);
+  buildTrafficMotor('WestTrafficMotorFastNorth', -41.8, 36.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7, true);
   buildTrafficMotor('WestTrafficMotorWestLane', -43.5, -8.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
   buildTrafficMotor('WestTrafficMotorWestStreet', -43.5, 48.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
 

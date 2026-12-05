@@ -912,12 +912,12 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     patrol: { axis: 'z', min: -26.0, max: 28.0, speed: 1.35, dir: -1 },
   });
 
-  // 2D. 8 Realistic Rigged GLB UNIKOM Students across the deep Gedung Miracle Cobble Plaza (Image 1 exact crowd!)
+  // 2D. 8 Realistic Rigged GLB UNIKOM Students across the deep Gedung Miracle Cobble Plaza (+2.0m left shift matched!)
   registerNpc({
     name: 'NpcMiracleStudent1',
     x: -56.1,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -54.6,
+    z: -52.6,
     rotY: Math.PI * 0.45,
     variant: 'female',
     behavior: 'STANDING_IDLE',
@@ -930,7 +930,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleStudent2',
     x: -55.4,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -56.8,
+    z: -54.8,
     rotY: Math.PI * 0.32,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -943,7 +943,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleStudent3',
     x: -52.8,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -53.8,
+    z: -51.8,
     rotY: Math.PI * 0.58,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -956,7 +956,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleStudent4',
     x: -53.2,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -56.6,
+    z: -54.6,
     rotY: Math.PI * 0.5,
     variant: 'female',
     behavior: 'PATROL_WALK',
@@ -964,13 +964,13 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     outfitBottomHex: 0x18181b,
     heightScale: 0.96,
     timeOffset: 1.4,
-    patrol: { axis: 'z', min: -57.8, max: -53.4, speed: 0.95, dir: 1 },
+    patrol: { axis: 'z', min: -55.8, max: -51.4, speed: 0.95, dir: 1 },
   });
   registerNpc({
     name: 'NpcMiracleStudent5',
     x: -51.2,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -54.8,
+    z: -52.8,
     rotY: Math.PI * 0.42,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -983,7 +983,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleStudent6',
     x: -48.6,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -54.2,
+    z: -52.2,
     rotY: Math.PI * 0.64,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -996,7 +996,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleStudent7',
     x: -48.2,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -56.0,
+    z: -54.0,
     rotY: Math.PI * 0.28,
     variant: 'female',
     behavior: 'STANDING_IDLE',
@@ -1009,7 +1009,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleStudent8',
     x: -47.4,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -57.2,
+    z: -55.2,
     rotY: Math.PI * 0.52,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1328,12 +1328,12 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.55,
   });
 
-  // 2H. 5 Rigged GLB Human Scale-Anchor NPCs at Gedung Miracle UTV & BNI (95 Jl. Dipati Ukur red boxes + BNI visitors!)
+  // 2H. 5 Rigged GLB Human Scale-Anchor NPCs at Gedung Miracle UTV & BNI (shifted +2.0m left with building!)
   registerNpc({
     name: 'NpcMiracleBniWalker',
     x: -52.6,
     y: unikommartSwY,
-    z: -33.4,
+    z: -31.4,
     rotY: Math.PI * 0.48,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1346,7 +1346,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleFrontWhiteGuy',
     x: -46.6,
     y: unikommartSwY,
-    z: -36.2,
+    z: -34.2,
     rotY: Math.PI * 0.25,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1359,7 +1359,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleFrontBeigeGuy',
     x: -46.4,
     y: unikommartSwY,
-    z: -40.2,
+    z: -38.2,
     rotY: Math.PI * 0.18,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1372,7 +1372,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleAtmGirl',
     x: -53.1,
     y: unikommartSwY,
-    z: -29.8,
+    z: -27.8,
     rotY: Math.PI * 0.85,
     variant: 'female',
     behavior: 'STANDING_IDLE',
@@ -1385,7 +1385,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMiracleBniDoorGirl',
     x: -55.8,
     y: unikommartSwY,
-    z: -32.0,
+    z: -30.0,
     rotY: Math.PI * 0.52,
     variant: 'female',
     behavior: 'STANDING_IDLE',
@@ -1395,12 +1395,12 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.15,
   });
 
-  // 2I. 3 Rigged GLB Human NPCs inside & outside Warung Nasi SPG (Jl. Dipatiukur No.116 right beside BNI!)
+  // 2I. 3 Rigged GLB Human NPCs inside & outside shifted Warung Nasi SPG!
   registerNpc({
     name: 'NpcWarungSpgCashier',
     x: -55.8,
     y: unikommartSwY,
-    z: -23.3,
+    z: -21.3,
     rotY: Math.PI * 0.45,
     variant: 'female',
     behavior: 'STANDING_IDLE',
@@ -1413,7 +1413,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcWarungSpgDiner',
     x: -55.2,
     y: unikommartSwY,
-    z: -21.3,
+    z: -19.3,
     rotY: -Math.PI * 0.5,
     variant: 'male',
     behavior: 'SEATED_BENCH',
@@ -1426,7 +1426,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcWarungSpgKioskBuyer',
     x: -47.1,
     y: unikommartSwY,
-    z: -20.9,
+    z: -18.9,
     rotY: -Math.PI * 0.65,
     variant: 'male',
     behavior: 'STANDING_IDLE',

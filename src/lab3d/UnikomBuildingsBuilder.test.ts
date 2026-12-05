@@ -13,6 +13,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(handle.miracleGroup.name).toBe('UnikomMiracleWing');
     expect(handle.smartBuildingGroup.name).toBe('GedungBaruUnikomSmartBuilding');
     expect(handle.group.getObjectByName('UnikomMiracleCenterTower')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomMiraclePorticoLogoCrest')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomMiracleLeftWingBody')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomMiracleMainBody')).toBeDefined();
 
@@ -42,9 +43,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(Number.isFinite(bounds.min.x)).toBe(true);
     expect(Number.isFinite(bounds.max.x)).toBe(true);
     expect(Number.isFinite(bounds.max.y)).toBe(true);
-    // Must stay strictly West of Jl. Dipati Ukur asphalt (x <= -46.8) and North of z = -25
+    // Must stay strictly West of Jl. Dipati Ukur asphalt (x <= -46.8) and North of z = -23.5
     expect(bounds.max.x).toBeLessThanOrEqual(-46.8);
-    expect(bounds.max.z).toBeLessThanOrEqual(-25.0);
+    expect(bounds.max.z).toBeLessThanOrEqual(-23.5);
 
     // Real-life broad horizontal UNIKOM Smart Building proportions (54.4m wide x 37.0m tall, W/H ~ 1.47 — never skinny!)
     const graniteBase = handle.group.getObjectByName('UnikomSmartBuildingGraniteBase')!;
@@ -101,8 +102,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const inTotem = handle.group.getObjectByName('UnikomMiracleInTotem')!;
     const totemBox = new THREE.Box3().setFromObject(inTotem);
     expect(totemBox.max.y - totemBox.min.y).toBeLessThanOrEqual(2.45);
-    // Image 2 spatial accuracy: "UNIKOM IN >>>" totem stands on the far-left (South) corner of the 6.72m ramp mouth, never on the right!
-    expect(totemBox.min.z).toBeGreaterThan(-59.5);
+    // Spatially stands between widened Ramp #1 (-56.55..-59.1) and wide Ramp #2 (-59.75..-65.92)
+    expect(totemBox.min.z).toBeGreaterThan(-60.3);
+    expect(totemBox.max.z).toBeLessThan(-58.5);
 
     // Verify dedicated real-poster planes & exact aspect ratios for UNIKOM North Billboard (3:2) and Miracle UTV Billboard (2.57:1)
     const smartPoster = handle.group.getObjectByName('UnikomSmartNorthBillboardPoster') as THREE.Mesh;
@@ -134,6 +136,10 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(basementTunnel).toBeDefined();
     const tunnelBox = new THREE.Box3().setFromObject(basementTunnel!);
     expect(tunnelBox.min.y).toBeLessThan(-0.14 - 2.2);
+    // Custom BufferGeometry ramp surface normals must face strictly upward (+Y) so FrontSide is never backface-culled
+    const customRampMesh = basementTunnel!.children[0] as THREE.Mesh;
+    const customRampNorms = customRampMesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
+    expect(customRampNorms.getY(0)).toBeGreaterThan(0.5);
 
     const basementGarage = handle.group.getObjectByName('UnikomSmartBasementGarage');
     expect(basementGarage).toBeDefined();
@@ -231,9 +237,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(street.staticGroup.getObjectByName('WarungSpgMainBanner')).toBeDefined();
     expect(street.staticGroup.getObjectByName('WarungSpgCoffeeEateryL2')).toBeDefined();
 
-    // Ground height synchronization: deep Miracle plaza, expanded Unikommart apron, Warung Nasi SPG, and widened asphalt edges
-    expect(getCourtyardGroundY(-55.5, -55.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
-    expect(getCourtyardGroundY(-54.5, -22.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+    // Ground height synchronization: deep shifted Miracle plaza, expanded Unikommart apron, shifted Warung Nasi SPG, and widened asphalt edges
+    expect(getCourtyardGroundY(-55.5, -53.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+    expect(getCourtyardGroundY(-54.5, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
     expect(getCourtyardGroundY(-26.0, 5.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
     expect(getCourtyardGroundY(-44.0, -50.0)).toBeCloseTo(COURTYARD_UPPER_Y, 4);
     expect(getCourtyardGroundY(-33.0, -50.0)).toBeCloseTo(COURTYARD_UPPER_Y, 4);
@@ -265,6 +271,16 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(spg.bikeSlots).toHaveLength(1);
     expect(spg.bikeSlots[0].variant).toBe('SCOOPY_RETRO');
     expect(spg.bikeSlots[0].bodyHex).toBe(0xf48fb1);
+
+    const spgPoster = spg.group.getObjectByName('WarungSpgMainBannerPoster') as THREE.Mesh;
+    expect(spgPoster).toBeDefined();
+    const spgPosterParams = (spgPoster.geometry as THREE.PlaneGeometry).parameters;
+    const spgPosterAspect = spgPosterParams.width / spgPosterParams.height;
+    expect(spgPosterAspect).toBeGreaterThanOrEqual(2.9);
+    expect(spgPosterAspect).toBeLessThanOrEqual(3.5);
+
+    expect(spg.group.getObjectByName('WarungSpgNasiTelorPoster')).toBeDefined();
+    expect(spg.group.getObjectByName('WarungSpgBottomMenuPoster')).toBeDefined();
 
     const bounds = new THREE.Box3().setFromObject(spg.group);
     const totalHeight = bounds.max.y - swY;

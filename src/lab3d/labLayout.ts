@@ -180,16 +180,16 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     ) {
       return COURTYARD_UPPER_Y + 0.08 - 2.65;
     }
-    // Curved 2-tone stone/concrete retaining wall centerline separating Ramp #1 (South) and wide 6.72m Ramp #2 (North)
+    // Curved 2-tone stone/concrete retaining wall centerline separating widened Ramp #1 (South) and wide Ramp #2 (North)
     const uDiv = Math.max(0, Math.min(1, (-48.45 - x) / 11.35));
     const zDivider =
-      (1 - uDiv) * (1 - uDiv) * -59.15 + 2 * (1 - uDiv) * uDiv * -60.95 + uDiv * uDiv * -62.08;
-    // Ramp #1: Walkable Miracle right-side descending concrete basement ramp to silver wrought-iron double gate (-1.75m)
-    if (x >= -59.0 && x <= -47.2 && z > zDivider && z <= -58.85) {
+      (1 - uDiv) * (1 - uDiv) * -59.75 + 2 * (1 - uDiv) * uDiv * -61.18 + uDiv * uDiv * -62.08;
+    // Ramp #1: Widened walkable Miracle right-side descending concrete basement ramp to silver wrought-iron double gate (-1.75m)
+    if (x >= -59.0 && x <= -47.2 && z > zDivider && z <= -56.8) {
       const t = Math.max(0, Math.min(1, (-47.2 - x) / 11.6));
       return COURTYARD_UPPER_Y + 0.08 - t * 1.75;
     }
-    // Ramp #2: Walkable 6.72m-wide curved grooved concrete basement vehicle ramp funneling (-59.20..-65.92 -> -62.08..-65.55) down -2.65m!
+    // Ramp #2: Walkable wide curved grooved concrete basement vehicle ramp funneling (-59.75..-65.92 -> -62.08..-65.55) down -2.65m!
     const zNorthRamp = -65.92 + Math.max(0, Math.min(1, (-47.3 - x) / 12.8)) * 0.37;
     if (x >= -60.2 && x <= -47.2 && z >= zNorthRamp && z <= zDivider) {
       const t = Math.max(0, Math.min(1, (-47.3 - x) / 12.8));
@@ -198,8 +198,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const onDipatiSidewalk =
       (x >= -47.2 && x <= -44.9 && z >= -134.0 && z <= 82.0) ||
       (x >= -32.1 && x <= -29.8 && z >= -134.0 && z <= 82.0 && (z < 42.0 || z > 49.2));
-    const onUnikomPlaza = x >= -58.5 && x <= -47.2 && z >= -123.0 && z <= -26.0;
-    const onWarungSpg = x >= -59.6 && x <= -47.2 && z >= -25.6 && z <= -20.2;
+    const onUnikomPlaza = x >= -58.5 && x <= -47.2 && z >= -123.0 && z <= -24.0;
+    const onWarungSpg = x >= -59.6 && x <= -47.2 && z >= -23.6 && z <= -18.2;
     return onDipatiSidewalk || onUnikomPlaza || onWarungSpg
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
@@ -458,37 +458,37 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Kampus Dago UNIKOM Main Gate Pillars flanking driveway onto Jl. Ir. H. Juanda (Dago)
   { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5, maxZ: 42.5 },
   { id: 'kampus-dago-gate-pillar-s', minX: -26.7, maxX: -25.7, minZ: 48.7, maxZ: 49.7 },
-  // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> RIGHT (-Z) to Gedung UNIKOM Miracle + Smart Building (z=-26..-106)
-  { id: 'dipati-west-south-ruko', minX: -49.0, maxX: -47.2, minZ: -20.1, maxZ: 82.0 },
-  // Walk-in 3-story Warung Nasi SPG (Jl. Dipatiukur No.116, right beside BNI ATM: open sliding glass doorway z = -22.66 .. -21.58!)
-  { id: 'warung-spg-north-wall', minX: -61.6, maxX: -47.2, minZ: -25.85, maxZ: -25.45 },
-  { id: 'warung-spg-south-wall', minX: -61.6, maxX: -47.3, minZ: -20.35, maxZ: -19.95 },
-  { id: 'warung-spg-rear-wall', minX: -61.6, maxX: -58.3, minZ: -25.6, maxZ: -20.2 },
-  { id: 'warung-spg-front-left-glass', minX: -51.85, maxX: -51.35, minZ: -21.58, maxZ: -20.2 },
-  { id: 'warung-spg-front-right-door', minX: -51.85, maxX: -51.35, minZ: -25.6, maxZ: -22.66 },
-  { id: 'warung-spg-scoopy', minX: -50.8, maxX: -49.5, minZ: -25.2, maxZ: -23.9 },
-  { id: 'warung-spg-etalase', minX: -55.0, maxX: -52.0, minZ: -24.1, maxZ: -23.05 },
-  { id: 'warung-spg-le-minerale-kiosk', minX: -49.6, maxX: -47.5, minZ: -20.1, maxZ: -18.2 },
+  // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> RIGHT (-Z) to Gedung UNIKOM Miracle + Smart Building
+  { id: 'dipati-west-south-ruko', minX: -49.0, maxX: -47.2, minZ: -18.1, maxZ: 82.0 },
+  // Walk-in 3-story Warung Nasi SPG (shifted +2.0m South/left: open sliding glass doorway z = -20.66 .. -19.58!)
+  { id: 'warung-spg-north-wall', minX: -61.6, maxX: -47.2, minZ: -23.85, maxZ: -23.45 },
+  { id: 'warung-spg-south-wall', minX: -61.6, maxX: -47.3, minZ: -18.35, maxZ: -17.95 },
+  { id: 'warung-spg-rear-wall', minX: -61.6, maxX: -58.3, minZ: -23.6, maxZ: -18.2 },
+  { id: 'warung-spg-front-left-glass', minX: -51.85, maxX: -51.35, minZ: -19.58, maxZ: -18.2 },
+  { id: 'warung-spg-front-right-door', minX: -51.85, maxX: -51.35, minZ: -23.6, maxZ: -20.66 },
+  { id: 'warung-spg-scoopy', minX: -50.8, maxX: -49.5, minZ: -23.2, maxZ: -21.9 },
+  { id: 'warung-spg-etalase', minX: -55.0, maxX: -52.0, minZ: -22.1, maxZ: -21.05 },
+  { id: 'warung-spg-le-minerale-kiosk', minX: -49.6, maxX: -47.5, minZ: -18.1, maxZ: -16.2 },
   { id: 'unikom-smart-building-front', minX: -58.6, maxX: -57.6, minZ: -119.0, maxZ: -65.6 },
   { id: 'unikom-smart-inner-garden-s', minX: -58.2, maxX: -56.0, minZ: -77.4, maxZ: -65.75 },
   { id: 'unikom-smart-inner-garden-n', minX: -58.2, maxX: -56.0, minZ: -117.6, maxZ: -105.8 },
-  { id: 'unikom-miracle-building-front', minX: -59.6, maxX: -57.4, minZ: -58.8, maxZ: -26.0 },
+  { id: 'unikom-miracle-building-front', minX: -59.6, maxX: -57.4, minZ: -56.8, maxZ: -24.0 },
   { id: 'dipati-west-north-bound', minX: -49.0, maxX: -47.2, minZ: -134.0, maxZ: -122.8 },
-  { id: 'unikom-monument-sign', minX: -48.55, maxX: -47.75, minZ: -59.35, maxZ: -58.55 },
-  { id: 'unikom-miracle-green-wall', minX: -58.6, maxX: -51.0, minZ: -58.85, maxZ: -58.25 },
-  { id: 'unikom-miracle-basement-gate', minX: -59.2, maxX: -58.55, minZ: -61.85, maxZ: -58.8 },
-  { id: 'unikom-basement-planter-divider-mid', minX: -56.0, maxX: -53.2, minZ: -61.35, maxZ: -60.9 },
-  { id: 'unikom-basement-planter-divider', minX: -59.8, maxX: -56.0, minZ: -62.12, maxZ: -61.55 },
+  { id: 'unikom-monument-sign', minX: -48.55, maxX: -47.75, minZ: -59.95, maxZ: -59.15 },
+  { id: 'unikom-miracle-green-wall', minX: -58.6, maxX: -51.0, minZ: -56.85, maxZ: -56.25 },
+  { id: 'unikom-miracle-basement-gate', minX: -59.2, maxX: -58.55, minZ: -59.8, maxZ: -56.8 },
+  { id: 'unikom-basement-planter-divider-mid', minX: -56.0, maxX: -53.2, minZ: -61.5, maxZ: -61.0 },
+  { id: 'unikom-basement-planter-divider', minX: -59.8, maxX: -56.0, minZ: -62.12, maxZ: -61.6 },
   { id: 'unikom-basement-ramp-wall-n', minX: -60.2, maxX: -48.2, minZ: -66.05, maxZ: -65.55 },
   { id: 'unikom-basement-tunnel-end', minX: -75.6, maxX: -74.8, minZ: -65.6, maxZ: -62.0 },
   { id: 'unikom-pos-satpam', minX: -51.1, maxX: -48.1, minZ: -111.9, maxZ: -109.1 },
-  { id: 'unikom-planter-near', minX: -49.0, maxX: -47.45, minZ: -44.0, maxZ: -26.0 },
+  { id: 'unikom-planter-near', minX: -49.0, maxX: -47.45, minZ: -42.0, maxZ: -24.0 },
   { id: 'unikom-planter-far', minX: -49.0, maxX: -47.45, minZ: -113.2, maxZ: -103.0 },
-  { id: 'unikom-miracle-col-n', minX: -53.6, maxX: -52.8, minZ: -46.9, maxZ: -46.2 },
-  { id: 'unikom-miracle-col-s', minX: -53.6, maxX: -52.8, minZ: -52.4, maxZ: -51.7 },
+  { id: 'unikom-miracle-col-n', minX: -53.6, maxX: -52.8, minZ: -44.9, maxZ: -44.2 },
+  { id: 'unikom-miracle-col-s', minX: -53.6, maxX: -52.8, minZ: -50.4, maxZ: -49.7 },
   { id: 'unikom-smart-col-n', minX: -55.2, maxX: -54.0, minZ: -85.9, maxZ: -84.5 },
   { id: 'unikom-smart-col-s', minX: -55.2, maxX: -54.0, minZ: -98.7, maxZ: -97.3 },
-  { id: 'unikom-plaza-car-near', minX: -56.6, maxX: -52.4, minZ: -43.0, maxZ: -35.6 },
+  { id: 'unikom-plaza-car-near', minX: -56.6, maxX: -52.4, minZ: -41.0, maxZ: -33.6 },
   { id: 'dipati-gerobak-batagor', minX: -31.05, maxX: -29.95, minZ: -39.1, maxZ: -36.9 },
   { id: 'dipati-gerobak-es-campur', minX: -31.05, maxX: -29.95, minZ: -57.1, maxZ: -54.9 },
   { id: 'dipati-gerobak-soto-circlek', minX: -31.05, maxX: -29.95, minZ: -89.6, maxZ: -87.4 },

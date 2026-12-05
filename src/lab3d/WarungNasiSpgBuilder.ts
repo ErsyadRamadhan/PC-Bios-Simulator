@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
+const WARUNG_SPG_POSTER_URL = '/textures/unikom/poster_warung_spg.jpg';
+const WARUNG_SPG_NASI_TELOR_URL = '/textures/unikom/poster_spg_nasi_telor.jpg';
+const WARUNG_SPG_MENU_BAWAH_URL = '/textures/unikom/poster_spg_menu_bawah.jpg';
+
 export interface WarungSpgOptions {
   groundY: number;
 }
@@ -346,40 +350,58 @@ function createCoffeeEateryBannerTexture(): THREE.CanvasTexture | null {
  * Photos 1 & 5: Tall vertical forest-green projecting GoFood blade billboard on left of L2.
  */
 function createGoFoodBladeSignTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(256, 512);
+  const c = makeCanvas(512, 320);
   if (!c) return null;
   const { canvas, ctx } = c;
 
-  ctx.fillStyle = '#235f39';
-  ctx.fillRect(0, 0, 256, 512);
-  ctx.strokeStyle = '#d1fae5';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(10, 10, 236, 492);
+  // Classic green projecting street signboard from reference photo ("WARUNG NASI / SPG")
+  ctx.fillStyle = '#257c3b';
+  ctx.fillRect(0, 0, 512, 320);
+  ctx.strokeStyle = '#18181b';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(6, 6, 500, 308);
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(16, 16, 480, 288);
 
-  ctx.fillStyle = '#f8fafc';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 32px Arial, sans-serif';
-  ctx.fillText('WARUNG NASI', 128, 118);
+  ctx.font = '900 44px Arial, sans-serif';
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 6;
+  ctx.strokeText('WARUNG NASI', 256, 76);
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillText('WARUNG NASI', 256, 76);
+
+  ctx.font = '900 124px "Segoe UI", Arial, sans-serif';
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 11;
+  ctx.strokeText('SPG', 256, 178);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillText('SPG', 256, 178);
+
   ctx.fillStyle = '#fef08a';
-  ctx.font = '900 36px Arial, sans-serif';
-  ctx.fillText('AYAM SPG', 128, 174);
-
-  // Curved white swoosh divider
-  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(34, 248);
-  ctx.quadraticCurveTo(128, 224, 222, 252);
-  ctx.stroke();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '600 20px Arial, sans-serif';
-  ctx.fillText('Tersedia di', 128, 314);
-  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('GoFood', 128, 372);
+  ctx.font = '700 17px Arial, sans-serif';
+  ctx.fillText('JL. DIPATIUKUR NO.116 • MENERIMA PESANAN', 256, 268);
 
   return configureClampTex(canvas);
+}
+
+/**
+ * Photo-exact black-and-white checkered ceramic tile porch step outside the right doorway.
+ */
+function createCheckeredTileTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const step = 42.66;
+  for (let r = 0; r < 6; r += 1) {
+    for (let col = 0; col < 6; col += 1) {
+      ctx.fillStyle = (r + col) % 2 === 0 ? '#e5e7eb' : '#1f2328';
+      ctx.fillRect(col * step, r * step, step + 0.5, step + 0.5);
+    }
+  }
+  return configureRepeatTex(canvas, 1, 1, true);
 }
 
 /**
@@ -686,6 +708,8 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   const { groundY: SW_Y } = options;
   const root = new THREE.Group();
   root.name = 'WarungNasiSpgNeighbor';
+  // Shift Warung Nasi SPG +2.0m South (+Z, to the left) together with Gedung Miracle so Ramp #1 opens cleanly
+  root.position.z = 2.0;
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -747,10 +771,25 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   const promoPosterTex = trackTex(createPromoPosterTexture());
 
   const limeGreenL2Mat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x42b857, roughness: 0.72, metalness: 0.03 })
+    new THREE.MeshStandardMaterial({ color: 0xdedad0, roughness: 0.78, metalness: 0.02 })
   );
   const doorFrameGreenMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x35a344, roughness: 0.68, metalness: 0.04 })
+    new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.74, metalness: 0.03 })
+  );
+  const l2TerracottaMullionMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xa44026, roughness: 0.64, metalness: 0.04 })
+  );
+  const checkeredPorchTex = trackTex(createCheckeredTileTexture());
+  const checkeredPorchMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: checkeredPorchTex ?? undefined,
+      roughness: 0.62,
+      metalness: 0.04,
+    })
+  );
+  const atticBrightGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xc5ced6, roughness: 0.28, metalness: 0.22 })
   );
   const dustyPinkL3Mat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb47a6f, roughness: 0.84, metalness: 0.02 })
@@ -812,6 +851,13 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
       roughness: 0.44,
     })
   );
+  const nasiTelorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      map: mainBannerTex ?? undefined,
+      roughness: 0.42,
+    })
+  );
   const gofoodHeaderMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -821,9 +867,9 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   );
   const coffeeBannerMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xffffff,
+      color: 0x5c5e5d,
       map: coffeeBannerTex ?? undefined,
-      roughness: 0.62,
+      roughness: 0.78,
     })
   );
   const gofoodBladeMat = trackMat(
@@ -1095,42 +1141,63 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   root.add(forecourtGroup);
 
   // =========================================================================
-  // 3. GROUND FLOOR FACADE (y = 0 .. 4.32m, x = -51.60)
-  //    Main green WARUNG NASI SPG banner + GoFood QR header + maroon folding gate
-  //    + 3-panel aluminum glass storefront with OPEN doorway + molded white wood door
+  // 3. GROUND FLOOR FACADE (y = 0 .. 4.64m, x = -51.60)
+  //    Top NASI TELOR 8000! + Middle Frestea WARUNG NASI SPG + Bottom 6-Dish Menu (Image 3 layout!)
   // =========================================================================
-  // Iconic Main Green "WARUNG NASI SPG" Horizontal Banner (y = 3.18 .. 4.30m)
+  // Middle Full-Width Main Green "WARUNG NASI SPG" Frestea Banner (y = 3.08 .. 4.64m)
   const mainBannerGroup = new THREE.Group();
   mainBannerGroup.name = 'WarungSpgMainBanner';
-  addBox(mainBannerGroup, 0.14, 1.12, 5.36, FRONT_X + 0.12, SW_Y + 3.74, CENTER_Z, darkCharcoalMat, undefined, true);
+  addBox(mainBannerGroup, 0.14, 1.58, 5.36, FRONT_X + 0.12, SW_Y + 3.86, CENTER_Z, darkCharcoalMat, undefined, true);
   const mainBannerPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(5.32, 1.08)),
+    trackGeo(new THREE.PlaneGeometry(5.2, 1.54)),
     mainBannerMat
   );
-  mainBannerPlane.position.set(FRONT_X + 0.2, SW_Y + 3.74, CENTER_Z);
+  mainBannerPlane.name = 'WarungSpgMainBannerPoster';
+  mainBannerPlane.position.set(FRONT_X + 0.2, SW_Y + 3.86, CENTER_Z);
   mainBannerPlane.rotation.y = Math.PI / 2;
   mainBannerGroup.add(mainBannerPlane);
   // Thin top rain drip hood over banner
-  addBox(mainBannerGroup, 0.26, 0.05, 5.42, FRONT_X + 0.16, SW_Y + 4.31, CENTER_Z, zincCanopyMat);
+  addBox(mainBannerGroup, 0.26, 0.05, 5.42, FRONT_X + 0.16, SW_Y + 4.66, CENTER_Z, zincCanopyMat);
   root.add(mainBannerGroup);
 
-  // Red-orange "Warung Nasi SPG, Dipatiukur / gofood" QR Transom Header (y = 2.26 .. 3.16m)
+  // Top Yellow "Dapur Nongkrong / NASI TELOR 8000! LANTAI 2" Banner (Image 1 -> 4.64m x 1.12m, y = 4.70 .. 5.82m)
+  const nasiTelorGroup = new THREE.Group();
+  nasiTelorGroup.name = 'WarungSpgNasiTelorBanner';
+  addBox(nasiTelorGroup, 0.12, 1.14, 4.72, FRONT_X + 0.11, SW_Y + 5.26, CENTER_Z, darkCharcoalMat, undefined, true);
+  const nasiTelorPlane = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(4.64, 1.12)),
+    nasiTelorMat
+  );
+  nasiTelorPlane.name = 'WarungSpgNasiTelorPoster';
+  nasiTelorPlane.position.set(FRONT_X + 0.18, SW_Y + 5.26, CENTER_Z);
+  nasiTelorPlane.rotation.y = Math.PI / 2;
+  nasiTelorGroup.add(nasiTelorPlane);
+  for (const lz of [CENTER_Z - 1.35, CENTER_Z + 1.35]) {
+    const spotArm = addBox(nasiTelorGroup, 0.52, 0.04, 0.04, FRONT_X + 0.36, SW_Y + 4.76, lz, darkCharcoalMat);
+    spotArm.rotation.z = -0.35;
+    addBox(nasiTelorGroup, 0.16, 0.1, 0.18, FRONT_X + 0.62, SW_Y + 4.9, lz, darkCharcoalMat);
+  }
+  root.add(nasiTelorGroup);
+
+  // Bottom Storefront "WARUNG NASI SPG + 6 Dish Cards" Menu Header (Image 2 -> 2.92m x 0.82m, y = 2.24 .. 3.06m)
   const gofoodHeaderGroup = new THREE.Group();
   gofoodHeaderGroup.name = 'WarungSpgGofoodHeader';
-  addBox(gofoodHeaderGroup, 0.12, 0.9, 2.94, FRONT_X + 0.04, SW_Y + 2.71, -22.12, darkCharcoalMat);
+  addBox(gofoodHeaderGroup, 0.12, 0.84, 2.94, FRONT_X + 0.04, SW_Y + 2.65, -22.12, darkCharcoalMat);
   const gofoodHeaderPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.92, 0.88)),
+    trackGeo(new THREE.PlaneGeometry(2.92, 0.82)),
     gofoodHeaderMat
   );
-  gofoodHeaderPlane.position.set(FRONT_X + 0.11, SW_Y + 2.71, -22.12);
+  gofoodHeaderPlane.name = 'WarungSpgBottomMenuPoster';
+  gofoodHeaderPlane.position.set(FRONT_X + 0.11, SW_Y + 2.65, -22.12);
   gofoodHeaderPlane.rotation.y = Math.PI / 2;
   gofoodHeaderGroup.add(gofoodHeaderPlane);
   root.add(gofoodHeaderGroup);
 
-  // Folded dark-maroon steel harmonica gate stacks flanking left & right of glass storefront
+  // Folded dark-maroon steel harmonica gate stacks + left dusty-pink concrete structural pier
+  addBox(root, 0.26, 3.08, 0.24, FRONT_X + 0.02, SW_Y + 1.54, -20.28, dustyPinkL3Mat, undefined, true);
   for (let i = 0; i < 6; i += 1) {
-    // Left jamb stack (z = -20.36 .. -20.66)
-    addBox(root, 0.16, 3.16, 0.038, FRONT_X + 0.1, SW_Y + 1.58, -20.36 - i * 0.056, maroonGateMat, undefined, true);
+    // Left jamb stack (z = -20.38 .. -20.68)
+    addBox(root, 0.16, 3.16, 0.038, FRONT_X + 0.1, SW_Y + 1.58, -20.38 - i * 0.056, maroonGateMat, undefined, true);
     // Right jamb stack (z = -23.58 .. -23.88)
     addBox(root, 0.16, 3.16, 0.038, FRONT_X + 0.1, SW_Y + 1.58, -23.58 - i * 0.056, maroonGateMat, undefined, true);
   }
@@ -1161,18 +1228,34 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   // Dark-grey rubber doormat flat on threshold of open center doorway
   addBox(root, 0.44, 0.015, 0.58, FRONT_X - 0.14, SW_Y + 0.018, -22.12, rubberMat);
 
-  // Right-Side Classic Cream-White Molded 6-Panel Indonesian Wooden Door (z = -23.98 .. -25.45)
+  // Right-Side Classic Recessed Entryway + Checkered Tile Porch Step + Hanging Banner (photo exact!)
   const whiteDoorGroup = new THREE.Group();
   whiteDoorGroup.name = 'WarungSpgWhiteWoodDoor';
-  // Bright green vertical masonry jamb trims flanking door
+  // Weathered off-white vertical jamb trims flanking right doorway
   addBox(whiteDoorGroup, 0.22, 3.16, 0.22, FRONT_X - 0.04, SW_Y + 1.58, -24.02, doorFrameGreenMat);
   addBox(whiteDoorGroup, 0.22, 3.16, 0.22, FRONT_X - 0.04, SW_Y + 1.58, -25.44, doorFrameGreenMat);
   addBox(whiteDoorGroup, 0.22, 0.34, 1.62, FRONT_X - 0.04, SW_Y + 3.0, -24.73, doorFrameGreenMat);
-  // Dark recessed wooden ventilation transom grille above door
-  addBox(whiteDoorGroup, 0.14, 0.56, 1.18, FRONT_X - 0.06, SW_Y + 2.54, -24.73, darkCharcoalMat);
-  addBox(whiteDoorGroup, 0.16, 0.05, 1.18, FRONT_X - 0.03, SW_Y + 2.24, -24.73, whiteWoodDoorMat);
-  // White door leaf + raised molded relief panels + steel slide bolt
-  addBox(whiteDoorGroup, 0.12, 2.16, 1.06, FRONT_X - 0.04, SW_Y + 1.12, -24.73, whiteWoodDoorMat, undefined, true);
+  // Checkered black-and-white ceramic tile step pad on porch in front of right doorway
+  addBox(whiteDoorGroup, 1.56, 0.06, 1.64, FRONT_X + 0.66, SW_Y + 0.03, -24.73, checkeredPorchMat);
+  // Dark recessed doorway passage + small hanging cream header cloth
+  addBox(whiteDoorGroup, 0.12, 2.75, 1.18, FRONT_X - 0.16, SW_Y + 1.4, -24.73, darkCharcoalMat);
+  addBox(whiteDoorGroup, 0.05, 0.42, 1.02, FRONT_X + 0.02, SW_Y + 2.48, -24.73, nasiTelorMat);
+  // Tarp-covered parked bike / stall cart tucked right beside doorway left jamb
+  addBox(whiteDoorGroup, 1.35, 1.15, 0.72, FRONT_X + 0.84, SW_Y + 0.62, -23.76, darkCharcoalMat, undefined, true);
+  // Second white-and-black commuter scooter silhouette parked next to Scoopy on forecourt
+  const secondBike = new THREE.Group();
+  secondBike.position.set(-49.65, SW_Y + 0.02, -24.35);
+  secondBike.rotation.y = -0.35;
+  addBox(secondBike, 0.36, 0.56, 0.32, 0, 0.62, 0.36, whiteWindowTrimMat, undefined, true);
+  addBox(secondBike, 0.38, 0.36, 0.78, 0, 0.54, -0.22, whiteWindowTrimMat, undefined, true);
+  addBox(secondBike, 0.32, 0.14, 0.58, 0, 0.76, -0.22, darkCharcoalMat);
+  for (const tz of [-0.5, 0.52]) {
+    const wt = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 10)), rubberMat);
+    wt.rotation.z = Math.PI / 2;
+    wt.position.set(0, 0.2, tz);
+    secondBike.add(wt);
+  }
+  whiteDoorGroup.add(secondBike);
   // 3 stacked raised molded door relief panels matching Photo 2
   for (const [py, ph] of [
     [1.82, 0.34],
@@ -1278,7 +1361,7 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   magicJar.position.set(-58.35, SW_Y + 1.13, -23.6);
   interiorGroup.add(magicJar);
   const interiorMenuPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.6, 0.68)),
+    trackGeo(new THREE.PlaneGeometry(2.6, 0.86)),
     mainBannerMat
   );
   interiorMenuPlane.position.set(-58.78, SW_Y + 2.22, -22.5);
@@ -1302,30 +1385,36 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   addBox(l2Group, 0.24, 3.45, 0.24, FRONT_X + 0.06, SW_Y + 6.04, -25.52, darkCharcoalMat);
   addBox(l2Group, 0.28, 0.44, WIDTH_Z + 0.08, FRONT_X + 0.06, SW_Y + 7.94, CENTER_Z, darkCharcoalMat);
 
-  // Large 3-Pane White Wooden-Frame Reflective Window (3.24m wide x 2.38m tall, centered z = -22.90)
-  addBox(l2Group, 0.16, 2.48, 3.38, FRONT_X + 0.08, SW_Y + 5.64, CENTER_Z, whiteWindowTrimMat);
+  // Large 3-Pane Terracotta-Wood Frame Reflective Window tucked cleanly above NASI TELOR banner (y = 5.86 .. 7.26m)
+  addBox(l2Group, 0.16, 1.46, 3.38, FRONT_X + 0.08, SW_Y + 6.56, CENTER_Z, darkCharcoalMat);
   const l2GlassPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(3.2, 2.32)),
+    trackGeo(new THREE.PlaneGeometry(3.2, 1.36)),
     reflectWindowMat
   );
-  l2GlassPlane.position.set(FRONT_X + 0.17, SW_Y + 5.64, CENTER_Z);
+  l2GlassPlane.position.set(FRONT_X + 0.17, SW_Y + 6.56, CENTER_Z);
   l2GlassPlane.rotation.y = Math.PI / 2;
   l2Group.add(l2GlassPlane);
-  // Crisp white vertical wooden mullions dividing into 3 equal window panes
+  // Crisp terracotta-red wooden mullions dividing into 3 equal window panes (photo accurate!)
   for (const mz of [CENTER_Z - 0.54, CENTER_Z + 0.54]) {
-    addBox(l2Group, 0.08, 2.38, 0.12, FRONT_X + 0.18, SW_Y + 5.64, mz, whiteWindowTrimMat);
+    addBox(l2Group, 0.09, 1.4, 0.12, FRONT_X + 0.18, SW_Y + 6.56, mz, l2TerracottaMullionMat);
   }
-  addBox(l2Group, 0.18, 0.09, 3.42, FRONT_X + 0.12, SW_Y + 4.44, CENTER_Z, whiteWindowTrimMat);
+  addBox(l2Group, 0.18, 0.09, 3.42, FRONT_X + 0.12, SW_Y + 5.84, CENTER_Z, l2TerracottaMullionMat);
 
-  // Weathered Dark "COFFEE [crest] EATERY" Banner across top of L2 3-pane window + gooseneck lamp (Photo 4!)
-  addBox(l2Group, 0.08, 0.74, 3.68, FRONT_X + 0.18, SW_Y + 7.06, CENTER_Z, darkCharcoalMat);
+  // Dark weathered "COFFEE EATERY" signboard awning over top of L2 window + vertical right white PVC rainwater pipe
+  addBox(l2Group, 0.14, 0.44, 3.16, FRONT_X + 0.2, SW_Y + 7.22, CENTER_Z, darkCharcoalMat);
   const coffeeBannerPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(3.64, 0.7)),
+    trackGeo(new THREE.PlaneGeometry(3.08, 0.38)),
     coffeeBannerMat
   );
-  coffeeBannerPlane.position.set(FRONT_X + 0.23, SW_Y + 7.06, CENTER_Z);
+  coffeeBannerPlane.position.set(FRONT_X + 0.28, SW_Y + 7.22, CENTER_Z);
   coffeeBannerPlane.rotation.y = Math.PI / 2;
   l2Group.add(coffeeBannerPlane);
+  const drainPipe = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.045, 0.045, 7.6, 8)),
+    whiteWindowTrimMat
+  );
+  drainPipe.position.set(FRONT_X + 0.22, SW_Y + 3.8, -25.46);
+  l2Group.add(drainPipe);
   // Left bent gooseneck spotlight shining onto COFFEE EATERY sign
   addBox(l2Group, 0.65, 0.04, 0.04, FRONT_X + 0.48, SW_Y + 7.26, -21.2, darkCharcoalMat);
   addBox(l2Group, 0.18, 0.14, 0.16, FRONT_X + 0.76, SW_Y + 7.12, -21.2, silverAluMat);
@@ -1348,21 +1437,18 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   roundSignGroup.add(discFaceA, discFaceB);
   l2Group.add(roundSignGroup);
 
-  // Left (+Z) Tall Angled Projecting Dark-Green GoFood Vertical Blade Billboard (Photos 1 & 5!)
+  // Left (+Z) Projecting Classic Green "WARUNG NASI SPG" Street Signboard (photo match!)
   const bladeGroup = new THREE.Group();
   bladeGroup.name = 'WarungSpgGoFoodBladeSign';
-  bladeGroup.position.set(FRONT_X + 1.05, SW_Y + 6.02, -20.22);
-  bladeGroup.rotation.y = 0.28;
-  addBox(bladeGroup, 1.85, 3.45, 0.16, 0, 0, 0, darkCharcoalMat, undefined, true);
-  const bladeFaceS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.78, 3.36)), gofoodBladeMat);
-  bladeFaceS.position.z = 0.088;
-  const bladeFaceN = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.78, 3.36)), gofoodBladeMat);
-  bladeFaceN.position.z = -0.088;
+  bladeGroup.position.set(FRONT_X + 1.05, SW_Y + 4.88, -20.22);
+  bladeGroup.rotation.y = 0.24;
+  addBox(bladeGroup, 2.08, 1.32, 0.12, 0, 0, 0, darkCharcoalMat, undefined, true);
+  const bladeFaceS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.0, 1.24)), gofoodBladeMat);
+  bladeFaceS.position.z = 0.068;
+  const bladeFaceN = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.0, 1.24)), gofoodBladeMat);
+  bladeFaceN.position.z = -0.068;
   bladeFaceN.rotation.y = Math.PI;
   bladeGroup.add(bladeFaceS, bladeFaceN);
-  // Angled top spotlight bracket above GoFood blade billboard
-  addBox(bladeGroup, 0.05, 0.05, 0.72, 0.35, 1.45, 0.4, darkCharcoalMat);
-  addBox(bladeGroup, 0.18, 0.12, 0.16, 0.35, 1.42, 0.76, silverAluMat);
   l2Group.add(bladeGroup);
 
   // Small round red hanging drink sign directly below the GoFood blade billboard (y = 3.25m, Photo 1!)
@@ -1403,9 +1489,10 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
 
   // Dusty-pink / faded terracotta plaster L3 upper room (y = 8.15 .. 10.65m)
   addBox(l3Group, DEPTH_X, 2.5, WIDTH_Z, BODY_CX, SW_Y + 9.4, CENTER_Z, dustyPinkL3Mat, undefined, true);
-  // Horizontal recessed 2-pane dark attic window (2.60m wide x 1.14m tall) + white center divider
+  // Horizontal recessed 2-pane asymmetric attic window (left frosted grey, right dark tinted)
   addBox(l3Group, 0.16, 1.22, 2.72, FRONT_X + 0.04, SW_Y + 9.48, CENTER_Z, whiteWindowTrimMat);
-  addBox(l3Group, 0.18, 1.12, 2.58, FRONT_X + 0.07, SW_Y + 9.48, CENTER_Z, darkAtticGlassMat);
+  addBox(l3Group, 0.18, 1.12, 1.25, FRONT_X + 0.07, SW_Y + 9.48, CENTER_Z + 0.66, atticBrightGlassMat);
+  addBox(l3Group, 0.18, 1.12, 1.25, FRONT_X + 0.07, SW_Y + 9.48, CENTER_Z - 0.66, darkAtticGlassMat);
   addBox(l3Group, 0.2, 1.16, 0.07, FRONT_X + 0.09, SW_Y + 9.48, CENTER_Z, whiteWindowTrimMat);
 
   // Wide overhanging dark-charcoal corrugated metal sloped roof (y = 10.65 .. 12.25m, projecting to x = -50.10!)
@@ -1489,7 +1576,81 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   }
   root.add(cableGroup);
 
+  let disposed = false;
+  const canLoadExternalPoster =
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '');
+  if (canLoadExternalPoster) {
+    const posterLoader = new THREE.TextureLoader();
+    posterLoader.load(
+      WARUNG_SPG_POSTER_URL,
+      (loadedTex) => {
+        if (disposed) {
+          loadedTex.dispose();
+          return;
+        }
+        loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+        loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.anisotropy = 8;
+        loadedTex.needsUpdate = true;
+        trackTex(loadedTex);
+        mainBannerMat.map = loadedTex;
+        mainBannerMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback texture on network error
+      }
+    );
+    posterLoader.load(
+      WARUNG_SPG_NASI_TELOR_URL,
+      (loadedTex) => {
+        if (disposed) {
+          loadedTex.dispose();
+          return;
+        }
+        loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+        loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.anisotropy = 8;
+        loadedTex.needsUpdate = true;
+        trackTex(loadedTex);
+        nasiTelorMat.color.setHex(0xffffff);
+        nasiTelorMat.map = loadedTex;
+        nasiTelorMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback texture on network error
+      }
+    );
+    posterLoader.load(
+      WARUNG_SPG_MENU_BAWAH_URL,
+      (loadedTex) => {
+        if (disposed) {
+          loadedTex.dispose();
+          return;
+        }
+        loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+        loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.anisotropy = 8;
+        loadedTex.needsUpdate = true;
+        trackTex(loadedTex);
+        gofoodHeaderMat.map = loadedTex;
+        gofoodHeaderMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback texture on network error
+      }
+    );
+  }
+
   const dispose = () => {
+    disposed = true;
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

@@ -813,9 +813,9 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 12.8, 0.16, 306.0, -38.5, Y - 0.08, -67.0, asphaltMat, 'JlDipatiUkurAsphaltDeck');
 
   // Split earth/urban ground skirts strictly OUTSIDE Lab (-8..+7.5), Lower Courtyard (z: 7.5..62.5, x > -25.5),
-  // AND open UNIKOM basement ramp & underground parking pit (x <= -47.2, z = -76.8..-58.7)!
+  // AND open UNIKOM basement ramps & underground parking pit (x <= -47.2, z = -76.8..-56.5)!
   addBox(roadGroup, 17.4, 0.14, 312.0, -38.5, Y - 0.16, -66.0, plainConcreteMat);
-  addBox(roadGroup, 57.8, 0.14, 148.7, -76.1, Y - 0.16, 15.65, plainConcreteMat);
+  addBox(roadGroup, 57.8, 0.14, 146.5, -76.1, Y - 0.16, 16.75, plainConcreteMat);
   addBox(roadGroup, 57.8, 0.14, 145.2, -76.1, Y - 0.16, -149.4, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 211.5, -5.9, Y - 0.16, -116.25, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 25.0, -5.9, Y - 0.16, 75.5, plainConcreteMat);
@@ -944,26 +944,26 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.03,
     })
   );
-  addBox(roadGroup, 2.24, 0.008, 32.6, -46.06, SW_Y + 0.018, -42.5, miracleSidewalkMat);
+  addBox(roadGroup, 2.24, 0.008, 32.6, -46.06, SW_Y + 0.018, -40.5, miracleSidewalkMat);
 
   // East sidewalk (Kampus Dago side: 2.30m wide x = -32.10..-29.80, split around gate z = 42.0..49.2)
   addBox(roadGroup, 2.3, 0.16, 260.0, -30.95, SW_Y - 0.08, -88.0, sidewalkMat);
   addBox(roadGroup, 2.3, 0.16, 34.8, -30.95, SW_Y - 0.08, 66.6, sidewalkMat);
 
-  // Authentic Bandung black-and-white painted curbs (kanstin hitam-putih), split cleanly with flush drop-curb across UNIKOM vehicle entrance (z = -68.0..-58.8)
-  addBox(roadGroup, 0.24, 0.18, 142.8, -44.9, SW_Y - 0.07, 12.6, curbMat);
+  // Authentic Bandung black-and-white painted curbs (kanstin hitam-putih), split cleanly with flush drop-curb across UNIKOM vehicle entrance (z = -68.0..-56.8)
+  addBox(roadGroup, 0.24, 0.18, 140.8, -44.9, SW_Y - 0.07, 13.6, curbMat);
   addBox(roadGroup, 0.24, 0.18, 150.0, -44.9, SW_Y - 0.07, -143.0, curbMat);
-  // Smooth sloped concrete driveway drop-curb transition ramp from asphalt (Y) onto UNIKOM entrance apron (SW_Y, z = -68.0..-58.8)
-  const dropCurbRamp = addBox(roadGroup, 0.56, 0.06, 9.2, -44.84, Y + 0.035, -63.4, exitRampMat);
+  // Smooth sloped concrete driveway drop-curb transition ramp from asphalt (Y) onto UNIKOM entrance apron (SW_Y, z = -68.0..-56.8)
+  const dropCurbRamp = addBox(roadGroup, 0.56, 0.06, 11.2, -44.84, Y + 0.035, -62.4, exitRampMat);
   dropCurbRamp.rotation.z = -0.14;
   addBox(roadGroup, 0.24, 0.18, 260.0, -32.1, SW_Y - 0.07, -88.0, curbMat);
   addBox(roadGroup, 0.24, 0.18, 34.8, -32.1, SW_Y - 0.07, 66.6, curbMat);
 
   // Yellow tactile guiding blocks along sidewalks (paused cleanly across Miracle cobble driveway, UNIKOM entrance apron & Smart Building medallion sidewalk!)
   addBox(roadGroup, 0.3, 0.014, 8.4, -46.05, SW_Y + 0.008, -126.8, tactileYellowMat);
-  // Seamless weathered grooved concrete entrance apron bridging Jl. Dipati Ukur into Miracle gate ramp, curved basement ramp & Smart Building lobby driveway (z = -68.0..-58.8)
-  addBox(roadGroup, 2.26, 0.012, 9.2, -46.06, SW_Y + 0.018, -63.4, exitRampMat);
-  addBox(roadGroup, 0.3, 0.014, 108.2, -46.05, SW_Y + 0.008, 27.9, tactileYellowMat);
+  // Seamless weathered grooved concrete entrance apron bridging Jl. Dipati Ukur into widened Miracle Ramp #1, curved Ramp #2 & Smart Building lobby driveway (z = -68.0..-56.8)
+  addBox(roadGroup, 2.26, 0.012, 11.2, -46.06, SW_Y + 0.018, -62.4, exitRampMat);
+  addBox(roadGroup, 0.3, 0.014, 106.2, -46.05, SW_Y + 0.008, 28.9, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 174.0, -30.95, SW_Y + 0.008, -47.0, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 32.0, -30.95, SW_Y + 0.008, 66.6, tactileYellowMat);
 
@@ -971,7 +971,7 @@ export function buildDagoToUnikomStreetCorridor(
   for (let gz = -130; gz <= 78; gz += 14) {
     if (gz >= 40 && gz <= 51) continue;
     addBox(roadGroup, 0.44, 0.02, 0.88, -32.38, Y + 0.012, gz, grateIronMat);
-    if (!(gz >= -70 && gz <= -56)) {
+    if (!(gz >= -70 && gz <= -54)) {
       addBox(roadGroup, 0.44, 0.02, 0.88, -44.62, Y + 0.012, gz, grateIronMat);
     }
   }
@@ -992,7 +992,7 @@ export function buildDagoToUnikomStreetCorridor(
     if (!(bz >= -17.2 && bz <= 14.4)) {
       addBollard(-31.92, bz);
     }
-    if (bz > -28 || bz < -123) {
+    if (bz > -20 || bz < -123) {
       addBollard(-45.08, bz);
     }
   }
@@ -1354,10 +1354,10 @@ export function buildDagoToUnikomStreetCorridor(
     }
   }
 
-  // Real-life open concrete/gravel lot South of Warung Nasi SPG (z = -18.4..-10.0)
+  // Real-life open concrete/gravel lot South of shifted Warung Nasi SPG (z = -16.2..-10.0)
   const openLotGroup = new THREE.Group();
   openLotGroup.name = 'UnikomNorthParkingGapLot';
-  addBox(openLotGroup, 16.0, 0.14, 8.4, -55.4, SW_Y - 0.06, -14.2, gravelLotMat);
+  addBox(openLotGroup, 16.0, 0.14, 6.2, -55.4, SW_Y - 0.06, -13.1, gravelLotMat);
   // Low concrete wall flanking South open lot entrance
   addBox(openLotGroup, 0.3, 1.2, 5.2, -47.4, SW_Y + 0.6, -11.5, plainConcreteMat);
   // Long white-roofed warehouse/hall sitting diagonally behind the lot
@@ -1937,13 +1937,13 @@ export function buildDagoToUnikomStreetCorridor(
     bodyHex: number;
     targetLength: number;
   }> = [
-    // Parked cleanly inside UNIKOM open lot South half (z = -18..-11, x = -51..-58) — clear of Warung Nasi SPG!
-    { x: -51.4, z: -13.5, rotY: Math.PI / 2 + 0.06, variant: 'MPV', bodyHex: 0x475569, targetLength: 4.3 },
-    { x: -51.4, z: -17.0, rotY: Math.PI / 2 - 0.04, variant: 'HATCHBACK', bodyHex: 0xeab308, targetLength: 3.8 },
-    { x: -56.8, z: -12.6, rotY: Math.PI / 2 + 0.03, variant: 'SEDAN', bodyHex: 0x1e293b, targetLength: 4.35 },
-    { x: -57.2, z: -16.5, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0xd1d5db, targetLength: 4.4 },
+    // Parked cleanly inside UNIKOM open lot South half (z = -15.5..-10.8, x = -51..-58) — clear of shifted Warung Nasi SPG!
+    { x: -51.4, z: -11.6, rotY: Math.PI / 2 + 0.06, variant: 'MPV', bodyHex: 0x475569, targetLength: 4.3 },
+    { x: -51.4, z: -14.6, rotY: Math.PI / 2 - 0.04, variant: 'HATCHBACK', bodyHex: 0xeab308, targetLength: 3.8 },
+    { x: -56.8, z: -11.4, rotY: Math.PI / 2 + 0.03, variant: 'SEDAN', bodyHex: 0x1e293b, targetLength: 4.35 },
+    { x: -57.2, z: -14.4, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0xd1d5db, targetLength: 4.4 },
     // Parked neatly in UNIKOM South open lot (keeps Smart Building 1-car S-curve lobby driveway 100% unobstructed like Street View!)
-    { x: -54.2, z: -14.8, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0x1e293b, targetLength: 4.4 },
+    { x: -54.2, z: -13.0, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0x1e293b, targetLength: 4.4 },
     // Photo 1: White compact MPV parked neatly on Circle K Dipati Ukur forecourt apron (strictly East of sidewalk!)
     { x: -27.2, z: -76.5, rotY: Math.PI / 2 - 0.14, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.15 },
     // Street-View reference: Black sedan parked neatly at East curb beside UNIKOM zebra crossing (clear of active Southbound lanes!)

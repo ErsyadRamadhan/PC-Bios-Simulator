@@ -1060,7 +1060,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     // 3B. Verify roadside gerobak & UNIKOM plaza planter colliders block walking through props
     const blockedGerobak = resolvePlayerMovement(-31.6, -38.0, -30.5, -38.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedGerobak.x).toBe(-31.6);
-    const blockedPlanter = resolvePlayerMovement(-46.8, -35.0, -48.2, -35.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const blockedPlanter = resolvePlayerMovement(-46.8, -33.0, -48.2, -33.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedPlanter.x).toBe(-46.8);
 
     // 3C. Walk onto Unikommart (Alfamart) parking apron beside Gedung Hits Radio & verify building/SUV colliders
@@ -1074,38 +1074,44 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedUnikommartSuv = resolvePlayerMovement(-26.2, -0.5, -26.2, 1.45, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedUnikommartSuv.z).toBeLessThan(0.45);
 
-    // 3D. Walk smoothly from Jl. Dipati Ukur West sidewalk into Warung Nasi SPG forecourt & through open sliding doorway into tiled interior
-    const ontoWarungSpgForecourt = resolvePlayerMovement(-46.2, -22.1, -49.5, -22.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ontoWarungSpgForecourt).toEqual({ x: -49.5, z: -22.1 });
-    expect(getCourtyardGroundY(-49.5, -22.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    // 3D. Walk smoothly from Jl. Dipati Ukur West sidewalk into shifted Warung Nasi SPG forecourt & through open sliding doorway into tiled interior
+    const ontoWarungSpgForecourt = resolvePlayerMovement(-46.2, -20.1, -49.5, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoWarungSpgForecourt).toEqual({ x: -49.5, z: -20.1 });
+    expect(getCourtyardGroundY(-49.5, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const insideWarungSpg = resolvePlayerMovement(-49.5, -22.1, -54.5, -22.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(insideWarungSpg).toEqual({ x: -54.5, z: -22.1 });
-    expect(getCourtyardGroundY(-54.5, -22.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    const insideWarungSpg = resolvePlayerMovement(-49.5, -20.1, -54.5, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(insideWarungSpg).toEqual({ x: -54.5, z: -20.1 });
+    expect(getCourtyardGroundY(-54.5, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
     // Verify cyan-circle north dividing wall & interior food display vitrine block cleanly
-    const blockedWarungNorthWall = resolvePlayerMovement(-49.5, -24.5, -49.5, -25.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedWarungNorthWall.z).toBe(-24.5);
-    const blockedWarungEtalase = resolvePlayerMovement(-53.5, -22.1, -53.5, -23.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedWarungEtalase.z).toBe(-22.1);
+    const blockedWarungNorthWall = resolvePlayerMovement(-49.5, -22.5, -49.5, -23.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedWarungNorthWall.z).toBe(-22.5);
+    const blockedWarungEtalase = resolvePlayerMovement(-53.5, -20.1, -53.5, -21.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedWarungEtalase.z).toBe(-20.1);
 
-    // 3E. Walk smoothly off Jl. Dipati Ukur sidewalk down BOTH descending basement ramps on Miracle's right side!
-    // Ramp #1 (z = -60.25): Miracle right-side weathered concrete driveway down to silver wrought-iron double gate
-    const miracleRampMid = resolvePlayerMovement(-46.2, -60.25, -53.0, -60.25, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(miracleRampMid).toEqual({ x: -53.0, z: -60.25 });
-    expect(getCourtyardGroundY(-53.0, -60.25)).toBeLessThan(COURTYARD_UPPER_Y - 0.65);
+    // 3E. Walk smoothly off Jl. Dipati Ukur sidewalk down BOTH widened descending basement ramps on Miracle's right side!
+    // Ramp #1 (z = -56.8..-59.75 wide mouth -> z = -58.35 gate): widened Miracle descending concrete basement ramp
+    const ramp1WideMouth = resolvePlayerMovement(-49.2, -57.2, -49.2, -59.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ramp1WideMouth).toEqual({ x: -49.2, z: -59.1 });
+    expect(getCourtyardGroundY(-49.2, -57.4)).toBeLessThan(COURTYARD_UPPER_Y + 0.05);
+    const ramp1MidSpan = resolvePlayerMovement(-51.5, -57.2, -51.5, -60.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ramp1MidSpan).toEqual({ x: -51.5, z: -60.2 });
 
-    const miracleRampGateFront = resolvePlayerMovement(-53.0, -60.25, -57.8, -60.25, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(miracleRampGateFront).toEqual({ x: -57.8, z: -60.25 });
-    expect(getCourtyardGroundY(-57.8, -60.25)).toBeLessThan(COURTYARD_UPPER_Y - 1.35);
+    const miracleRampMid = resolvePlayerMovement(-46.2, -58.35, -53.0, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(miracleRampMid).toEqual({ x: -53.0, z: -58.35 });
+    expect(getCourtyardGroundY(-53.0, -58.35)).toBeLessThan(COURTYARD_UPPER_Y - 0.65);
 
-    const blockedIronGate = resolvePlayerMovement(-57.8, -60.25, -59.2, -60.25, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const miracleRampGateFront = resolvePlayerMovement(-53.0, -58.35, -57.8, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(miracleRampGateFront).toEqual({ x: -57.8, z: -58.35 });
+    expect(getCourtyardGroundY(-57.8, -58.35)).toBeLessThan(COURTYARD_UPPER_Y - 1.35);
+
+    const blockedIronGate = resolvePlayerMovement(-57.8, -58.35, -59.2, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedIronGate.x).toBeGreaterThan(-58.55);
 
-    // Ramp #2 (wide 6.72m street mouth z = -59.20..-65.92 funneling into -62.08..-65.55 portal):
-    const wideRampMouthSpan = resolvePlayerMovement(-49.2, -59.8, -49.2, -65.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    // Ramp #2 (wide street mouth z = -59.80..-65.92 funneling into -62.08..-65.55 portal):
+    const wideRampMouthSpan = resolvePlayerMovement(-49.2, -60.3, -49.2, -65.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(wideRampMouthSpan).toEqual({ x: -49.2, z: -65.1 });
-    expect(getCourtyardGroundY(-49.2, -60.0)).toBeLessThan(COURTYARD_UPPER_Y);
+    expect(getCourtyardGroundY(-49.2, -60.3)).toBeLessThan(COURTYARD_UPPER_Y);
     expect(getCourtyardGroundY(-49.2, -65.1)).toBeLessThan(COURTYARD_UPPER_Y);
 
     const downBasementMid = resolvePlayerMovement(-46.2, -63.15, -53.7, -63.15, PLAYER_RADIUS, LAB_COLLIDERS, true);

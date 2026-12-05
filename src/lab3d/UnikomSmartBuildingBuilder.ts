@@ -1179,6 +1179,36 @@ export function buildUnikomSmartBuilding(
       metalness: 0.02,
     })
   );
+  const groovedFlareTex = (() => {
+    const c = makeCanvas(512, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createRng(6391);
+    ctx.fillStyle = '#aeb3b8';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 3600; i += 1) {
+      const gx = rng() * 512;
+      const gy = rng() * 512;
+      const v = 148 + Math.floor(rng() * 48);
+      ctx.fillStyle = `rgba(${v}, ${v + 1}, ${v + 2}, 0.24)`;
+      ctx.fillRect(gx, gy, 2 + rng() * 2, 2 + rng() * 2);
+    }
+    for (let x = 0; x < 512; x += 16) {
+      ctx.fillStyle = 'rgba(58, 62, 66, 0.36)';
+      ctx.fillRect(x, 0, 4, 512);
+      ctx.fillStyle = 'rgba(232, 236, 238, 0.28)';
+      ctx.fillRect(x + 4, 0, 2, 512);
+    }
+    return configureRepeatTex(canvas, 3.0, 1.2, true);
+  })();
+  const groovedFlareMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: groovedFlareTex ?? undefined,
+      roughness: 0.9,
+      metalness: 0.02,
+    })
+  );
   const lobbyDrivewayMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1331,10 +1361,11 @@ export function buildUnikomSmartBuilding(
     const zOut = -65.92 + t * 0.37; // -65.92 at street mouth tapering cleanly to -65.55 under cantilever!
     nrPos.push(rx, ry, zIn, rx, ry, zOut);
     nrNorm.push(0, 0.98, 0, 0, 0.98, 0);
-    nrUvs.push(t * 3.2, 0, t * 3.2, 0.35);
+    nrUvs.push(t * 1.6, (-59.5 - zIn) / 3.2, t * 1.6, (-59.5 - zOut) / 3.2);
     if (i < northRampSteps) {
       const b = i * 2;
-      nrIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      // Right-handed +Y upward normals (-Z x -X = +Y): FrontSide visible from above!
+      nrIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
   }
   const northRampGeo = trackGeo(new THREE.BufferGeometry());
@@ -1343,7 +1374,7 @@ export function buildUnikomSmartBuilding(
   northRampGeo.setAttribute('uv', new THREE.Float32BufferAttribute(nrUvs, 2));
   northRampGeo.setIndex(nrIdx);
   northRampGeo.computeVertexNormals();
-  const northRampMesh = new THREE.Mesh(northRampGeo, drivewayMat);
+  const northRampMesh = new THREE.Mesh(northRampGeo, groovedFlareMat);
   northRampMesh.receiveShadow = true;
   smartGroup.add(northRampMesh);
 

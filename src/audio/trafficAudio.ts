@@ -730,14 +730,100 @@ export class TrafficAudioEngine {
 
     const ctx = this.ctx;
     const now = ctx.currentTime;
-    const peakGain = Math.min(0.24, (isMotorcycle ? 0.12 : 0.18) * atten * volume);
+    const peakGain = Math.min(0.24, (isMotorcycle ? 0.14 : 0.18) * atten * volume);
+    const motoBaseFreq = 445 + Math.random() * 42;
 
     const scheduleBlast = (startOffset: number, dur: number) => {
       const start = now + startOffset;
+
+      if (isMotorcycle) {
+        // Authentic Indonesian steel-disc motorcycle horn ("TIN! / TIN-TIN!"):
+        // highpass -> metallic peaking formant -> smooth lowpass + 3 coherent harmonics + relay click
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(320, start);
+
+        const formant = ctx.createBiquadFilter();
+        formant.type = 'peaking';
+        formant.frequency.setValueAtTime(1850, start);
+        formant.Q.setValueAtTime(2.4, start);
+        formant.gain.setValueAtTime(7.5, start);
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(4200, start);
+        lp.Q.setValueAtTime(0.9, start);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(peakGain, start + 0.012);
+        gain.gain.setValueAtTime(peakGain * 0.92, start + Math.max(0.025, dur - 0.024));
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        hp.connect(formant);
+        formant.connect(lp);
+        lp.connect(gain);
+        gain.connect(ctx.destination);
+
+        const harmSpecs: Array<{
+          type: OscillatorType;
+          ratio: number;
+          weight: number;
+          attackDrop: boolean;
+        }> = [
+          { type: 'sawtooth', ratio: 1.0, weight: 0.62, attackDrop: true },
+          { type: 'triangle', ratio: 2.003, weight: 0.26, attackDrop: false },
+          { type: 'sawtooth', ratio: 3.01, weight: 0.14, attackDrop: false },
+        ];
+        for (const h of harmSpecs) {
+          const osc = ctx.createOscillator();
+          const hGain = ctx.createGain();
+          const targetF = motoBaseFreq * h.ratio;
+          osc.type = h.type;
+          if (h.attackDrop) {
+            osc.frequency.setValueAtTime(targetF * 1.045, start);
+            osc.frequency.exponentialRampToValueAtTime(targetF, start + 0.01);
+          } else {
+            osc.frequency.setValueAtTime(targetF, start);
+          }
+          hGain.gain.setValueAtTime(h.weight, start);
+          osc.connect(hGain);
+          hGain.connect(hp);
+          osc.start(start);
+          osc.stop(start + dur + 0.02);
+        }
+
+        // Subtle electromagnetic relay click transient at horn onset
+        if (this.noiseBuffer) {
+          const clickSrc = ctx.createBufferSource();
+          clickSrc.buffer = this.noiseBuffer;
+          const clickFilter = ctx.createBiquadFilter();
+          clickFilter.type = 'bandpass';
+          clickFilter.frequency.setValueAtTime(2600, start);
+          clickFilter.Q.setValueAtTime(2.0, start);
+          const clickGain = ctx.createGain();
+          clickGain.gain.setValueAtTime(peakGain * 0.32, start);
+          clickGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.01);
+          clickSrc.connect(clickFilter);
+          clickFilter.connect(clickGain);
+          clickGain.connect(ctx.destination);
+          clickSrc.start(start);
+          clickSrc.stop(start + 0.015);
+        }
+        return;
+      }
+
+      // Car / Angkot warm dual-tone Klakson Keong
       const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(isMotorcycle ? 760 : 540, start);
-      filter.Q.setValueAtTime(1.5, start);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(620, start);
+      filter.Q.setValueAtTime(1.1, start);
+
+      const formant = ctx.createBiquadFilter();
+      formant.type = 'peaking';
+      formant.frequency.setValueAtTime(1450, start);
+      formant.Q.setValueAtTime(1.6, start);
+      formant.gain.setValueAtTime(4.0, start);
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, start);
@@ -745,19 +831,29 @@ export class TrafficAudioEngine {
       gain.gain.setValueAtTime(peakGain * 0.9, start + Math.max(0.03, dur - 0.035));
       gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
 
-      filter.connect(gain);
+      filter.connect(formant);
+      formant.connect(gain);
       gain.connect(ctx.destination);
 
-      const freqs = isMotorcycle ? [685, 725] : [415, 523];
-      for (const f of freqs) {
+      for (const f of [405, 508]) {
         const osc = ctx.createOscillator();
-        osc.type = isMotorcycle ? 'square' : 'sawtooth';
+        osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(f, start);
         osc.connect(filter);
         osc.start(start);
         osc.stop(start + dur + 0.02);
       }
     };
+
+    if (isMotorcycle) {
+      if (urgent) {
+        scheduleBlast(0, 0.34);
+      } else {
+        scheduleBlast(0, 0.095);
+        scheduleBlast(0.145, 0.125);
+      }
+      return;
+    }
 
     if (urgent) {
       scheduleBlast(0, 0.42);

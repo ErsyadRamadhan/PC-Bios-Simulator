@@ -347,42 +347,87 @@ function createCoffeeEateryBannerTexture(): THREE.CanvasTexture | null {
 }
 
 /**
- * Photos 1 & 5: Tall vertical forest-green projecting GoFood blade billboard on left of L2.
+ * Photos 1 & 5: Classic green projecting street signboard ("WARUNG NASI SPG / JL. DIPATIUKUR NO. 116 WA : 0813 9436 8788").
  */
 function createGoFoodBladeSignTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(512, 320);
+  const c = makeCanvas(512, 300);
   if (!c) return null;
   const { canvas, ctx } = c;
 
-  // Classic green projecting street signboard from reference photo ("WARUNG NASI / SPG")
-  ctx.fillStyle = '#257c3b';
-  ctx.fillRect(0, 0, 512, 320);
+  // Leaf-green background with crisp dark perimeter frame matching reference photo
+  ctx.fillStyle = '#469843';
+  ctx.fillRect(0, 0, 512, 300);
   ctx.strokeStyle = '#18181b';
   ctx.lineWidth = 10;
-  ctx.strokeRect(6, 6, 500, 308);
-  ctx.strokeStyle = '#f8fafc';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(16, 16, 480, 288);
+  ctx.strokeRect(5, 5, 502, 290);
+  ctx.strokeStyle = '#1e3a1e';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(15, 15, 482, 270);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '900 44px Arial, sans-serif';
   ctx.strokeStyle = '#f8fafc';
-  ctx.lineWidth = 6;
-  ctx.strokeText('WARUNG NASI', 256, 76);
+  ctx.lineWidth = 5;
+  ctx.strokeText('WARUNG NASI', 256, 68);
   ctx.fillStyle = '#b91c1c';
-  ctx.fillText('WARUNG NASI', 256, 76);
+  ctx.fillText('WARUNG NASI', 256, 68);
 
   ctx.font = '900 124px "Segoe UI", Arial, sans-serif';
   ctx.strokeStyle = '#f8fafc';
-  ctx.lineWidth = 11;
-  ctx.strokeText('SPG', 256, 178);
+  ctx.lineWidth = 10;
+  ctx.strokeText('SPG', 256, 166);
   ctx.fillStyle = '#dc2626';
-  ctx.fillText('SPG', 256, 178);
+  ctx.fillText('SPG', 256, 166);
 
-  ctx.fillStyle = '#fef08a';
-  ctx.font = '700 17px Arial, sans-serif';
-  ctx.fillText('JL. DIPATIUKUR NO.116 • MENERIMA PESANAN', 256, 268);
+  ctx.font = '800 19px Arial, sans-serif';
+  ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+  ctx.lineWidth = 3;
+  ctx.strokeText('JL. DIPATIUKUR NO. 116 WA : 0813 9436 8788', 256, 252);
+  ctx.fillStyle = '#0f172a';
+  ctx.fillText('JL. DIPATIUKUR NO. 116 WA : 0813 9436 8788', 256, 252);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Red circular GoFood hanging lightbox sign underneath the green Warung Nasi SPG signboard.
+ */
+function createGoFoodRoundSignTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#991b1b';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(128, 128, 120, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 18px Arial, sans-serif';
+  ctx.fillText('TERSEDIA DI', 128, 44);
+
+  // White circular fork & spoon badge in center
+  ctx.beginPath();
+  ctx.arc(128, 114, 38, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(113, 94, 5, 40);
+  ctx.fillRect(109, 94, 13, 12);
+  ctx.fillRect(138, 110, 5, 24);
+  ctx.beginPath();
+  ctx.ellipse(140.5, 102, 7.5, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('gofood', 128, 192);
 
   return configureClampTex(canvas);
 }
@@ -615,6 +660,31 @@ function createWhiteCeramicTileTexture(): THREE.CanvasTexture | null {
 }
 
 /**
+ * Weathering crimson-red "Coca-Cola" roadside ice cooler box texture.
+ */
+function createCocaColaCoolerTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 128);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#a81c22';
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+  ctx.fillRect(0, 0, 256, 16);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(10, 18, 236, 100);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'italic 900 44px Georgia, serif';
+  ctx.fillText('Coca-Cola', 128, 66);
+
+  return configureClampTex(canvas);
+}
+
+/**
  * Photo 1 far-left: Bright sky-blue "Le Minerale" street umbrella valance texture.
  */
 function createLeMineraleValanceTexture(): THREE.CanvasTexture | null {
@@ -756,6 +826,7 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   const gofoodHeaderTex = trackTex(createGofoodHeaderTexture());
   const coffeeBannerTex = trackTex(createCoffeeEateryBannerTexture());
   const gofoodBladeTex = trackTex(createGoFoodBladeSignTexture());
+  const gofoodRoundTex = trackTex(createGoFoodRoundSignTexture());
   const roundCoffeeTex = trackTex(createRoundCoffeeSignTexture());
   const reflectWindowTex = trackTex(createReflectiveTreeWindowTexture());
   const patchedConcreteTex = createPatchedConcreteTexture();
@@ -766,6 +837,7 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   const cyanWallTex = trackTex(createCyanCircleWallTexture());
   const tileFloorTex = trackTex(createWhiteCeramicTileTexture());
   const leMineraleTex = trackTex(createLeMineraleValanceTexture());
+  const cocaColaTex = trackTex(createCocaColaCoolerTexture());
   const leftNoticeTex = trackTex(createDoorPaperNoticeTexture('BUKA', 'GESER PINTU'));
   const rightNoticeTex = trackTex(createDoorPaperNoticeTexture('MOHON MAAF', 'TUTUP KEMBALI'));
   const promoPosterTex = trackTex(createPromoPosterTexture());
@@ -879,6 +951,13 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
       roughness: 0.42,
     })
   );
+  const gofoodRoundMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: gofoodRoundTex ?? undefined,
+      roughness: 0.36,
+    })
+  );
   const roundCoffeeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -939,9 +1018,6 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   const woodBrownMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.84 })
   );
-  const stallGreenMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.76 })
-  );
   const leMineraleBlueMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x24a4df, roughness: 0.52 })
   );
@@ -952,6 +1028,28 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
       roughness: 0.48,
       side: THREE.DoubleSide,
     })
+  );
+  const cocaColaMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: cocaColaTex ?? undefined,
+      roughness: 0.44,
+      metalness: 0.08,
+    })
+  );
+  const etalaseBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3b93cc, roughness: 0.48, metalness: 0.18 })
+  );
+  const clearBottleMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xdbeafe,
+      transparent: true,
+      opacity: 0.62,
+      roughness: 0.12,
+    })
+  );
+  const bottleCapBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.35 })
   );
   const redSignMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.38, metalness: 0.18 })
@@ -970,14 +1068,6 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   );
   const foodSambalMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 })
-  );
-  const plasticBagMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xf1f5f9,
-      transparent: true,
-      opacity: 0.78,
-      roughness: 0.5,
-    })
   );
   const helmetBlackMat = trackMat(
     new THREE.MeshPhysicalMaterial({
@@ -1051,36 +1141,135 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
     addBox(forecourtGroup, 0.03, 1.08, 0.03, gx, SW_Y + 0.71, -20.26, rustyIronMat);
   }
 
-  // Photo 1 far-left: "Le Minerale" blue street umbrella beverage/snack kiosk (z = -18.30 .. -20.10)
+  // Photo 1 far-left: Realistic roadside beverage stall under domed "Le Minerale" parasol
+  // (Red Coca-Cola cooler box on wood stand, sky-blue 3-tier etalase rack on casters, water bottle packs, snacks, vendor stool)
   const kioskGroup = new THREE.Group();
   kioskGroup.name = 'WarungSpgLeMineraleKiosk';
-  // Dark-green wooden beverage stall counter + wooden display shelf
-  addBox(kioskGroup, 1.08, 1.06, 1.48, -48.62, SW_Y + 0.53, -19.22, stallGreenMat, undefined, true);
-  addBox(kioskGroup, 1.16, 0.07, 1.56, -48.62, SW_Y + 1.09, -19.22, woodBrownMat);
-  addBox(kioskGroup, 0.42, 0.56, 0.78, -48.32, SW_Y + 1.4, -19.52, woodBrownMat);
-  // Hanging translucent white plastic bags & snack packets along counter edge
-  for (const bz of [-19.65, -19.35, -18.95]) {
-    addBox(kioskGroup, 0.16, 0.34, 0.18, -48.04, SW_Y + 1.48, bz, plasticBagMat);
+
+  // 1. Red "Coca-Cola" ice cooler box on low dark wooden stand (x = -48.22, z = -18.68)
+  const coolerGroup = new THREE.Group();
+  coolerGroup.position.set(-48.22, SW_Y, -18.68);
+  for (const lx of [-0.21, 0.21]) {
+    for (const lz of [-0.29, 0.29]) {
+      addBox(coolerGroup, 0.05, 0.34, 0.05, lx, 0.17, lz, woodBrownMat, undefined, true);
+    }
   }
-  // Center pole + sky-blue pyramidal "Le Minerale" parasol umbrella (radius 0.92 -> strictly x <= -47.68!)
+  addBox(coolerGroup, 0.52, 0.045, 0.68, 0, 0.32, 0, woodBrownMat);
+  addBox(coolerGroup, 0.5, 0.44, 0.66, 0, 0.56, 0, redSignMat, undefined, true);
+  addBox(coolerGroup, 0.54, 0.06, 0.7, 0, 0.8, 0, redSignMat, undefined, true);
+  const cocaFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.6, 0.34)), cocaColaMat);
+  cocaFace.position.set(0.254, 0.56, 0);
+  cocaFace.rotation.y = Math.PI / 2;
+  coolerGroup.add(cocaFace);
+  kioskGroup.add(coolerGroup);
+
+  // 2. Sky-blue 3-tier aluminum/glass beverage etalase rack on 4 caster wheels (x = -48.20, z = -19.48)
+  const rackGroup = new THREE.Group();
+  rackGroup.position.set(-48.2, SW_Y, -19.48);
+  const casterGeo = trackGeo(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 8));
+  for (const cx of [-0.18, 0.18]) {
+    for (const cz of [-0.3, 0.3]) {
+      const wheel = new THREE.Mesh(casterGeo, darkCharcoalMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(cx, 0.035, cz);
+      rackGroup.add(wheel);
+      addBox(rackGroup, 0.045, 0.98, 0.045, cx, 0.56, cz, etalaseBlueMat, undefined, true);
+    }
+  }
+  // 4 shelf decks + slim translucent front & side glass panels
+  for (const sy of [0.1, 0.4, 0.72, 1.05]) {
+    addBox(rackGroup, 0.44, 0.04, 0.7, 0, sy, 0, etalaseBlueMat, undefined, sy > 1.0);
+  }
+  addBox(rackGroup, 0.015, 0.92, 0.64, 0.21, 0.56, 0, clearBottleMat);
+  for (const sz of [-0.34, 0.34]) {
+    addBox(rackGroup, 0.38, 0.92, 0.015, 0, 0.56, sz, clearBottleMat);
+  }
+
+  // Roof pack of 10 shrink-wrapped Le Minerale 600ml water bottles (2 rows x 5 columns)
+  const petBodyGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.034, 0.19, 8));
+  const petBandGeo = trackGeo(new THREE.CylinderGeometry(0.034, 0.034, 0.055, 8));
+  const petCapGeo = trackGeo(new THREE.CylinderGeometry(0.016, 0.018, 0.025, 8));
+  for (const bx of [-0.07, 0.07]) {
+    for (let bi = 0; bi < 5; bi += 1) {
+      const bz = -0.22 + bi * 0.11;
+      const bottle = new THREE.Mesh(petBodyGeo, clearBottleMat);
+      bottle.position.set(bx, 1.18, bz);
+      const band = new THREE.Mesh(petBandGeo, leMineraleBlueMat);
+      band.position.set(bx, 1.19, bz);
+      const cap = new THREE.Mesh(petCapGeo, bottleCapBlueMat);
+      cap.position.set(bx, 1.285, bz);
+      rackGroup.add(bottle, band, cap);
+    }
+  }
+
+  // Top interior shelf (y = 0.72 .. 0.96): colorful snack & sachet packets
+  const snackMats = [foodSambalMat, foodGoldMat, nasiTelorMat, foodGreenMat] as const;
+  for (let si = 0; si < 6; si += 1) {
+    const sz = -0.24 + si * 0.095;
+    addBox(rackGroup, 0.14, 0.16, 0.075, 0.06, 0.82, sz, snackMats[si % snackMats.length]);
+    addBox(rackGroup, 0.14, 0.14, 0.075, -0.09, 0.81, sz, snackMats[(si + 2) % snackMats.length]);
+  }
+
+  // Middle interior shelf (y = 0.40 .. 0.66): dense Teh Kotak / Ultra Milk beverage cartons
+  const cartonMats = [foodGreenMat, foodGoldMat, nasiTelorMat, leMineraleBlueMat] as const;
+  for (let ci = 0; ci < 7; ci += 1) {
+    const cz = -0.25 + ci * 0.082;
+    addBox(rackGroup, 0.11, 0.14, 0.065, 0.07, 0.49, cz, cartonMats[ci % cartonMats.length]);
+    addBox(rackGroup, 0.11, 0.15, 0.065, -0.07, 0.495, cz, cartonMats[(ci + 1) % cartonMats.length]);
+  }
+
+  // Bottom interior shelf (y = 0.10 .. 0.36): row of 7 clear mineral / glass beverage bottles
+  for (let bi = 0; bi < 7; bi += 1) {
+    const bz = -0.25 + bi * 0.082;
+    const bt = new THREE.Mesh(petBodyGeo, clearBottleMat);
+    bt.position.set(0.05, 0.215, bz);
+    const cp = new THREE.Mesh(petCapGeo, bottleCapBlueMat);
+    cp.position.set(0.05, 0.32, bz);
+    rackGroup.add(bt, cp);
+  }
+  kioskGroup.add(rackGroup);
+
+  // 3. Vendor's blue plastic stool ("kursi bakso biru") + small wooden bench behind cooler
+  const vendorStool = new THREE.Group();
+  vendorStool.position.set(-48.88, SW_Y, -19.86);
+  addBox(vendorStool, 0.32, 0.045, 0.32, 0, 0.44, 0, blueStoolMat, undefined, true);
+  for (const lx of [-0.12, 0.12]) {
+    for (const lz of [-0.12, 0.12]) {
+      addBox(vendorStool, 0.04, 0.43, 0.04, lx, 0.215, lz, blueStoolMat);
+    }
+  }
+  kioskGroup.add(vendorStool);
+
+  const woodBench = new THREE.Group();
+  woodBench.position.set(-49.02, SW_Y, -18.62);
+  addBox(woodBench, 0.34, 0.05, 0.88, 0, 0.42, 0, woodBrownMat, undefined, true);
+  for (const bz of [-0.36, 0.36]) {
+    addBox(woodBench, 0.28, 0.4, 0.05, 0, 0.2, bz, woodBrownMat);
+  }
+  kioskGroup.add(woodBench);
+
+  // 4. Realistic domed sky-blue "Le Minerale" beach parasol (x = -48.45, z = -19.18)
   const umbPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.028, 0.032, 2.55, 8)),
+    trackGeo(new THREE.CylinderGeometry(0.028, 0.032, 2.48, 8)),
     silverAluMat
   );
-  umbPole.position.set(-48.6, SW_Y + 1.28, -19.2);
+  umbPole.position.set(-48.45, SW_Y + 1.24, -19.18);
   kioskGroup.add(umbPole);
-  const umbCanopy = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(1.06, 0.52, 8)),
-    leMineraleBlueMat
+
+  const umbDomeGeo = trackGeo(
+    new THREE.SphereGeometry(1.06, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.42)
   );
-  umbCanopy.position.set(-48.6, SW_Y + 2.58, -19.2);
+  const umbCanopy = new THREE.Mesh(umbDomeGeo, leMineraleBlueMat);
+  umbCanopy.position.set(-48.45, SW_Y + 2.08, -19.18);
+  umbCanopy.scale.set(1, 0.52, 1);
   umbCanopy.castShadow = true;
   kioskGroup.add(umbCanopy);
+
   const umbValance = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.92, 0.92, 0.24, 8, 1, true)),
+    trackGeo(new THREE.CylinderGeometry(1.02, 1.04, 0.22, 8, 1, true)),
     leMineraleValanceMat
   );
-  umbValance.position.set(-48.6, SW_Y + 2.22, -19.2);
+  umbValance.position.set(-48.45, SW_Y + 2.1, -19.18);
   kioskGroup.add(umbValance);
   forecourtGroup.add(kioskGroup);
 
@@ -1423,28 +1612,60 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   roundSignGroup.add(discFaceA, discFaceB);
   l2Group.add(roundSignGroup);
 
-  // Left (+Z) Projecting Classic Green "WARUNG NASI SPG" Street Signboard (photo match!)
+  // Roadside Tall Steel Pole + Green "WARUNG NASI SPG" Projecting Signboard + Diagonal Brace + Red "gofood" Round Sign
   const bladeGroup = new THREE.Group();
   bladeGroup.name = 'WarungSpgGoFoodBladeSign';
-  bladeGroup.position.set(FRONT_X + 1.05, SW_Y + 4.88, -20.22);
-  bladeGroup.rotation.y = 0.24;
-  addBox(bladeGroup, 2.08, 1.32, 0.12, 0, 0, 0, darkCharcoalMat, undefined, true);
-  const bladeFaceS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.0, 1.24)), gofoodBladeMat);
-  bladeFaceS.position.z = 0.068;
-  const bladeFaceN = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.0, 1.24)), gofoodBladeMat);
-  bladeFaceN.position.z = -0.068;
+  const poleX = -48.25;
+  const poleZ = -20.32;
+  bladeGroup.position.set(poleX, SW_Y, poleZ);
+
+  const mainPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.052, 0.06, 5.45, 10)),
+    darkCharcoalMat
+  );
+  mainPole.position.set(0, 2.725, 0);
+  mainPole.castShadow = true;
+  bladeGroup.add(mainPole);
+
+  // Projecting green "WARUNG NASI SPG" signboard bolted onto the vertical pole (strictly x <= -47.2)
+  addBox(bladeGroup, 2.06, 1.18, 0.12, -0.96, 4.78, 0, darkCharcoalMat, undefined, true);
+  const bladeFaceS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.98, 1.1)), gofoodBladeMat);
+  bladeFaceS.position.set(-0.96, 4.78, 0.068);
+  const bladeFaceN = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.98, 1.1)), gofoodBladeMat);
+  bladeFaceN.position.set(-0.96, 4.78, -0.068);
   bladeFaceN.rotation.y = Math.PI;
   bladeGroup.add(bladeFaceS, bladeFaceN);
-  l2Group.add(bladeGroup);
 
-  // Small round red hanging drink sign directly below the GoFood blade billboard (y = 3.25m, Photo 1!)
+  // Diagonal steel support brace from pole up to signboard underside + top spotlight bracket
+  const diagBrace = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.99, 6)),
+    darkCharcoalMat
+  );
+  diagBrace.position.set(-0.325, 3.825, 0);
+  diagBrace.rotation.z = Math.atan2(0.65, 0.75);
+  bladeGroup.add(diagBrace);
+  addBox(bladeGroup, 0.04, 0.2, 0.04, -0.96, 5.44, 0, darkCharcoalMat);
+  addBox(bladeGroup, 0.34, 0.05, 0.22, -0.96, 5.53, 0, darkCharcoalMat);
+
+  // Double-sided circular red "gofood" lightbox hanging beneath the signboard
+  for (const ry of [3.08, 3.42]) {
+    addBox(bladeGroup, 0.44, 0.03, 0.03, -0.22, ry, 0, darkCharcoalMat);
+  }
   const redDisc = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.1, 18)),
+    trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 20)),
     redSignMat
   );
   redDisc.rotation.x = Math.PI / 2;
-  redDisc.position.set(FRONT_X + 0.42, SW_Y + 3.25, -20.22);
-  l2Group.add(redDisc);
+  redDisc.position.set(-0.48, 3.25, 0);
+  redDisc.castShadow = true;
+  const gofoodFaceGeo = trackGeo(new THREE.CircleGeometry(0.32, 20));
+  const gofoodFaceS = new THREE.Mesh(gofoodFaceGeo, gofoodRoundMat);
+  gofoodFaceS.position.set(-0.48, 3.25, 0.066);
+  const gofoodFaceN = new THREE.Mesh(gofoodFaceGeo, gofoodRoundMat);
+  gofoodFaceN.position.set(-0.48, 3.25, -0.066);
+  gofoodFaceN.rotation.y = Math.PI;
+  bladeGroup.add(redDisc, gofoodFaceS, gofoodFaceN);
+  l2Group.add(bladeGroup);
 
   root.add(l2Group);
 

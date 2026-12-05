@@ -2166,15 +2166,21 @@ export function buildUnikomMiracleBuilding(
   }
   miracleGroup.add(utvGroup);
 
-  // Large vibrant UNIKOM accreditation vertical wall banner on South return wall (5.2m x 8.4m)
-  addBox(miracleGroup, 5.2, 8.4, 0.12, -55.4, SW_Y + 8.4, -26.15 + MZ, darkMetalMat);
+  // Full UNIKOM accreditation billboard above the elongated BNI ATM canopy beside Warung Nasi SPG, facing North (-Z) toward Miracle courtyard
+  addBox(miracleGroup, 8.2, 5.7, 0.14, -53.65, SW_Y + 7.15, -24.22, darkMetalMat, undefined, true);
   const southBannerFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(5.06, 8.26)),
+    trackGeo(new THREE.PlaneGeometry(8.06, 5.56)),
     southBannerMat
   );
   southBannerFace.name = 'UnikomMiracleSouthBillboardPoster';
-  southBannerFace.position.set(-55.4, SW_Y + 8.4, -26.07 + MZ);
+  southBannerFace.position.set(-53.65, SW_Y + 7.15, -24.3);
+  southBannerFace.rotation.y = Math.PI;
   miracleGroup.add(southBannerFace);
+
+  // Angled top steel floodlight bracket overhanging the UNIKOM poster (matching 1:1 photo)
+  const posterLightArm = addBox(miracleGroup, 0.06, 0.06, 1.05, -55.6, SW_Y + 10.18, -24.72, darkMetalMat);
+  posterLightArm.rotation.x = -0.18;
+  addBox(miracleGroup, 0.24, 0.09, 0.16, -55.6, SW_Y + 10.08, -25.22, darkMetalMat);
 
   let disposed = false;
   const canLoadExternalPosters =
@@ -2211,8 +2217,6 @@ export function buildUnikomMiracleBuilding(
         }
         loadedTex.wrapS = THREE.ClampToEdgeWrapping;
         loadedTex.wrapT = THREE.ClampToEdgeWrapping;
-        loadedTex.repeat.set(0.51, 1.0);
-        loadedTex.offset.set(0.49, 0);
         loadedTex.colorSpace = THREE.SRGBColorSpace;
         loadedTex.anisotropy = 8;
         loadedTex.needsUpdate = true;

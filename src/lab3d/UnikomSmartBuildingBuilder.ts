@@ -1210,6 +1210,14 @@ export function buildUnikomSmartBuilding(
   const rockMoundMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x434644, roughness: 0.94 })
   );
+  const carvedStoneUrnMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x5c626b,
+      map: stoneWallTex ?? undefined,
+      roughness: 0.86,
+      metalness: 0.04,
+    })
+  );
   const coneOrangeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42 })
   );
@@ -1240,8 +1248,10 @@ export function buildUnikomSmartBuilding(
   const upperFloorH = 3.65; // Real-life horizontal story cadence (29.2m curtain wall)
   const mainTowerTopY = baseH + upperFloors * upperFloorH; // 35.40m (+ sleek canopy -> 37.8m!)
 
-  // Ground forecourt slab trimmed to z = -66.0 so the full 6.7m-wide basement ramp mouth (z = -59.2..-65.92) stays 100% open!
-  addBox(smartGroup, 14.8, 0.16, 57.0, -54.6, SW_Y - 0.08, -94.5, drivewayMat);
+  // Ground forecourt slab trimmed at z = -66.0 (South basement mouth) and z = -118.8 (North basement exit ramp!)
+  addBox(smartGroup, 14.8, 0.16, 52.8, -54.6, SW_Y - 0.08, -92.4, drivewayMat);
+  // Street-mouth grooved concrete exit apron bridging North basement ramp cleanly onto Jl. Dipati Ukur
+  addBox(smartGroup, 5.3, 0.16, 3.4, -49.85, SW_Y - 0.08, -120.5, groovedFlareMat);
 
   // Seamless North flare of the 6.7m-wide grooved concrete basement ramp (z = -64.92..-65.92 tapering to -65.55 under cantilever, Image 2!)
   const northRampSteps = 20;
@@ -2055,83 +2065,181 @@ export function buildUnikomSmartBuilding(
     gardenGroup.add(g);
   };
 
-  // Helper: Iconic black cast-iron/bronze Dragon Pedestal Urn ("Pot Naga Hitam", Photos 1-6!)
-  const addOrnateBlackUrn = (ux: number, uz: number, shrubStyle: 'WEEPING' | 'FLOWERING' | 'BASIN') => {
+  // Helper: Carved Dark Volcanic-Stone Twin-Lion Pedestal Bowl Urn ("Pot Batu Ukir Singa") with sprawling bougainvillea
+  const addOrnateBlackUrn = (ux: number, uz: number, seed = 1) => {
+    const rng = createRng(9400 + seed * 47);
     const u = new THREE.Group();
+    u.name = `UnikomSmartSidewalkStoneUrn_${seed}`;
     u.position.set(ux, SW_Y, uz);
 
-    // 4 sculpted curved dragon/claw pedestal feet
-    for (const [fx, fz] of [
-      [-0.36, -0.36],
-      [0.36, -0.36],
-      [-0.36, 0.36],
-      [0.36, 0.36],
-    ] as const) {
-      connectSegment(
-        u,
-        new THREE.Vector3(fx, 0, fz),
-        new THREE.Vector3(fx * 0.55, 0.46, fz * 0.55),
-        0.075,
-        0.105,
-        bronzeUrnMat,
-        7
+    // 1. Two-tier carved stone rectangular plinth resting flush on the sidewalk
+    addBox(u, 0.58, 0.1, 1.04, 0, 0.05, 0, carvedStoneUrnMat, undefined, true);
+    addBox(u, 0.5, 0.05, 0.94, 0, 0.125, 0, carvedStoneUrnMat, undefined, true);
+
+    // 2. Central carved pedestal column supporting the wide ribbed stone basin
+    const ped = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.18, 0.24, 0.34, 12)),
+      carvedStoneUrnMat
+    );
+    ped.position.y = 0.26;
+    ped.castShadow = true;
+    u.add(ped);
+
+    // 3. Twin carved guardian lions/dragons crouching on South (+Z) and North (-Z) flanks of the pedestal
+    for (const dir of [-1, 1] as const) {
+      const flank = new THREE.Group();
+      flank.position.set(0, 0.15, dir * 0.34);
+
+      const haunch = new THREE.Mesh(
+        trackGeo(new THREE.DodecahedronGeometry(0.15, 0)),
+        carvedStoneUrnMat
       );
+      haunch.position.set(0, 0.11, dir * 0.04);
+      haunch.scale.set(1.05, 1.15, 1.25);
+      haunch.castShadow = true;
+
+      const chest = new THREE.Mesh(
+        trackGeo(new THREE.DodecahedronGeometry(0.14, 1)),
+        carvedStoneUrnMat
+      );
+      chest.position.set(0.06, 0.27, -dir * 0.04);
+      chest.scale.set(0.95, 1.15, 1.0);
+      chest.castShadow = true;
+
+      const head = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(0.105, 8, 7)),
+        carvedStoneUrnMat
+      );
+      head.position.set(0.11, 0.38, dir * 0.01);
+
+      const frontLeg = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.042, 0.052, 0.2, 7)),
+        carvedStoneUrnMat
+      );
+      frontLeg.position.set(0.12, 0.1, dir * 0.08);
+      frontLeg.rotation.z = -0.35;
+
+      const paw = addBox(flank, 0.13, 0.065, 0.14, 0.15, 0.032, dir * 0.1, carvedStoneUrnMat);
+      paw.rotation.y = dir * 0.12;
+
+      flank.add(haunch, chest, head, frontLeg);
+      u.add(flank);
     }
-    addBox(u, 0.9, 0.1, 0.9, 0, 0.05, 0, bronzeUrnMat, undefined, true);
+
+    // 4. Wide ribbed stone planter bowl + decorative mid-rib ring + flared double rim + soil disc
     const bowl = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.56, 0.34, 0.52, 14)),
-      bronzeUrnMat
+      trackGeo(new THREE.CylinderGeometry(0.54, 0.28, 0.46, 16)),
+      carvedStoneUrnMat
     );
     bowl.position.y = 0.56;
     bowl.castShadow = true;
+    bowl.receiveShadow = true;
+
+    const midRib = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.45, 0.032, 6, 16)),
+      carvedStoneUrnMat
+    );
+    midRib.rotation.x = Math.PI / 2;
+    midRib.position.y = 0.54;
+
     const rim = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.56, 0.068, 7, 18)),
-      bronzeUrnMat
+      trackGeo(new THREE.TorusGeometry(0.55, 0.058, 8, 18)),
+      carvedStoneUrnMat
     );
     rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.82;
-    u.add(bowl, rim);
+    rim.position.y = 0.79;
+    rim.castShadow = true;
 
-    if (shrubStyle === 'WEEPING') {
-      // Photo 1 & 2 center hero urn: Lush arching green weeping ficus overflowing outward!
-      for (let i = 0; i < 11; i += 1) {
-        const ang = (i / 11) * Math.PI * 2;
-        const r = i < 3 ? 0.18 : 0.54;
-        const puff = new THREE.Mesh(
-          bonsaiPuffGeo,
-          i % 3 === 0 ? bonsaiLightMat : i % 2 === 0 ? bonsaiMidMat : bonsaiDarkMat
+    const innerLip = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.48, 0.028, 6, 16)),
+      carvedStoneUrnMat
+    );
+    innerLip.rotation.x = Math.PI / 2;
+    innerLip.position.y = 0.81;
+
+    const soilDisc = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.47, 0.45, 0.06, 14)),
+      rockMoundMat
+    );
+    soilDisc.position.y = 0.74;
+    u.add(bowl, midRib, rim, innerLip, soilDisc);
+
+    // 5. Sprawling arching bougainvillea/tropical stems + dense foliage + delicate coral blossoms (Photos 1 & 2!)
+    //    Keep East (+X) overhang <= +0.56m so urn stays cleanly west of Jl. Dipati Ukur asphalt (maxX <= -46.8).
+    const leafMats = [bonsaiDarkMat, bonsaiMidMat, bonsaiLightMat] as const;
+
+    // Dense central leafy crown rising out of bowl soil
+    for (let c = 0; c < 6; c += 1) {
+      const ang = (c / 6) * Math.PI * 2 + rng() * 0.4;
+      const crown = new THREE.Mesh(bonsaiPuffGeo, leafMats[c % 3]);
+      crown.position.set(
+        Math.cos(ang) * (0.14 + rng() * 0.16),
+        0.96 + rng() * 0.34,
+        Math.sin(ang) * (0.16 + rng() * 0.2)
+      );
+      crown.scale.set(0.62 + rng() * 0.25, 0.48 + rng() * 0.2, 0.62 + rng() * 0.25);
+      crown.castShadow = true;
+      u.add(crown);
+    }
+
+    const stemCount = 6 + (seed % 2);
+    for (let s = 0; s < stemCount; s += 1) {
+      const az = (s / stemCount) * Math.PI * 2 + (rng() - 0.5) * 0.32;
+      const dirX = Math.cos(az);
+      const dirZ = Math.sin(az);
+      const isLongArch = s === 0 || s === 3;
+      const baseReach = (isLongArch ? 1.05 + rng() * 0.28 : 0.75 + rng() * 0.26);
+      // Cap East (+X) branch spread so sidewalk urn foliage stays strictly inside maxX <= -46.8
+      const eastClampedX = dirX > 0 ? Math.min(dirX * baseReach, 0.36) : dirX * baseReach;
+      const spanZ = dirZ * baseReach;
+      const peakY = isLongArch ? 1.68 + rng() * 0.26 : 1.24 + rng() * 0.28;
+
+      const p0 = new THREE.Vector3(dirX * 0.08, 0.76, dirZ * 0.08);
+      const p1 = new THREE.Vector3(eastClampedX * 0.52, peakY, spanZ * 0.52);
+      const p2 = new THREE.Vector3(eastClampedX, peakY - (isLongArch ? 0.12 : 0.06), spanZ);
+
+      connectSegment(u, p0, p1, 0.022, 0.032, trunkMat, 5);
+      connectSegment(u, p1, p2, 0.014, 0.022, trunkMat, 5);
+
+      for (let k = 0; k < 4; k += 1) {
+        const kt = 0.28 + (k / 3) * 0.72;
+        const fx =
+          kt < 0.5
+            ? THREE.MathUtils.lerp(p0.x, p1.x, kt * 2)
+            : THREE.MathUtils.lerp(p1.x, p2.x, (kt - 0.5) * 2);
+        const fy =
+          kt < 0.5
+            ? THREE.MathUtils.lerp(p0.y, p1.y, kt * 2)
+            : THREE.MathUtils.lerp(p1.y, p2.y, (kt - 0.5) * 2);
+        const fz =
+          kt < 0.5
+            ? THREE.MathUtils.lerp(p0.z, p1.z, kt * 2)
+            : THREE.MathUtils.lerp(p1.z, p2.z, (kt - 0.5) * 2);
+
+        const tuft = new THREE.Mesh(bonsaiPuffGeo, leafMats[(s + k) % 3]);
+        tuft.position.set(
+          Math.min(0.36, fx + (rng() - 0.5) * 0.14),
+          fy + (rng() - 0.5) * 0.1,
+          fz + (rng() - 0.5) * 0.14
         );
-        puff.position.set(Math.cos(ang) * r, i < 3 ? 1.55 : 1.08 + (i % 3) * 0.24, Math.sin(ang) * r);
-        puff.scale.set(1.18, 0.72, 1.18);
-        u.add(puff);
-      }
-    } else if (shrubStyle === 'FLOWERING') {
-      // Photo 5/6 left urn: Overflowing lush greenery with subtle small coral flower accents
-      for (let i = 0; i < 9; i += 1) {
-        const ang = (i / 9) * Math.PI * 2;
-        const puff = new THREE.Mesh(
-          bonsaiPuffGeo,
-          i % 2 === 0 ? bonsaiDarkMat : bonsaiMidMat
-        );
-        puff.position.set(Math.cos(ang) * 0.42, 1.04 + (i % 3) * 0.18, Math.sin(ang) * 0.42);
-        puff.scale.set(0.88, 0.64, 0.88);
-        u.add(puff);
-        if (i % 2 === 0) {
+        const sc = 0.34 + rng() * 0.2;
+        tuft.scale.set(sc * 1.15, sc * 0.76, sc * 1.15);
+        tuft.castShadow = true;
+        u.add(tuft);
+
+        if ((s + k) % 2 === 1) {
           const bud = new THREE.Mesh(bonsaiPuffGeo, bougainvilleaMat);
-          bud.position.set(Math.cos(ang) * 0.48, 1.24 + (i % 3) * 0.16, Math.sin(ang) * 0.48);
-          bud.scale.setScalar(0.32);
+          bud.position.set(
+            Math.min(0.4, fx + (rng() - 0.5) * 0.12),
+            fy + 0.08,
+            fz + (rng() - 0.5) * 0.12
+          );
+          bud.scale.setScalar(0.16 + rng() * 0.08);
           u.add(bud);
         }
       }
-    } else {
-      // Photo 4 left urn: Sculpted carved dark-iron pedestal basin with subtle dark soil inside
-      const soilDisc = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 12)),
-        rockMoundMat
-      );
-      soilDisc.position.y = 0.76;
-      u.add(soilDisc);
     }
+
     gardenGroup.add(u);
   };
 
@@ -2211,10 +2319,12 @@ export function buildUnikomSmartBuilding(
     }
   }
 
-  // 3 Ornate Black Dragon Pedestal Urns perched along the lawn curb
-  addOrnateBlackUrn(-48.15, -72.8, 'FLOWERING');
-  addOrnateBlackUrn(-48.15, -91.2, 'WEEPING');
-  addOrnateBlackUrn(-48.15, -112.4, 'BASIN');
+  // 5 Carved Dark-Stone Lion/Dragon Pedestal Urns lined evenly along the Smart Building sidewalk chain fence
+  addOrnateBlackUrn(-47.42, -72.8, 1);
+  addOrnateBlackUrn(-47.42, -82.0, 2);
+  addOrnateBlackUrn(-47.42, -91.4, 3);
+  addOrnateBlackUrn(-47.42, -100.8, 4);
+  addOrnateBlackUrn(-47.42, -110.2, 5);
 
   // 11 Rich Multi-Branch Cloud-Pruned Bandung Bonsais framing the widened 54.4m facade (strictly on z = -70.6..-112.4 lawn island!)
   addCloudBonsaiTree(-49.55, SW_Y + 0.36, -71.0, 1.08, 1, false);
@@ -2405,6 +2515,58 @@ export function buildUnikomSmartBuilding(
   outFaceB.rotation.y = -Math.PI / 2;
   outTotemGroup.add(outFaceF, outFaceB);
   gardenGroup.add(outTotemGroup);
+
+  // North Basement Exit Ramp (z = -118.8..-122.0, x = -52.5..-68.0) rising straight up beside OUT >>> totem & Lion wall!
+  const northExitGroup = new THREE.Group();
+  northExitGroup.name = 'UnikomSmartNorthBasementExitRamp';
+
+  const neSteps = 18;
+  const nePos: number[] = [];
+  const neNorm: number[] = [];
+  const neUvs: number[] = [];
+  const neIdx: number[] = [];
+  for (let i = 0; i <= neSteps; i += 1) {
+    const t = i / neSteps;
+    const rx = -52.5 - t * 10.0; // -52.5 down to -62.5
+    const easeT = t < 0.12 ? (t / 0.12) * 0.06 : 0.06 + ((t - 0.12) / 0.88) * 0.94;
+    const ry = SW_Y + 0.008 - easeT * 2.658;
+    const zSouth = -118.8;
+    const zNorth = -122.0;
+    nePos.push(rx, ry, zSouth, rx, ry, zNorth);
+    neNorm.push(0, 0.98, 0, 0, 0.98, 0);
+    neUvs.push(t * 1.6, 0, t * 1.6, 1.0);
+    if (i < neSteps) {
+      const b = i * 2;
+      neIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
+  }
+  const northExitGeo = trackGeo(new THREE.BufferGeometry());
+  northExitGeo.setAttribute('position', new THREE.Float32BufferAttribute(nePos, 3));
+  northExitGeo.setAttribute('normal', new THREE.Float32BufferAttribute(neNorm, 3));
+  northExitGeo.setAttribute('uv', new THREE.Float32BufferAttribute(neUvs, 2));
+  northExitGeo.setIndex(neIdx);
+  northExitGeo.computeVertexNormals();
+  const northExitRampMesh = new THREE.Mesh(northExitGeo, groovedFlareMat);
+  northExitRampMesh.receiveShadow = true;
+  northExitGroup.add(northExitRampMesh);
+
+  // Side retaining walls descending smoothly beside Lion wall (-118.78) & Eagle stone wall (-122.08) + white corner pillar
+  addBox(northExitGroup, 10.2, 2.8, 0.24, -57.5, SW_Y - 1.38, -118.78, basementConcreteMat, undefined, true);
+  addBox(northExitGroup, 10.2, 2.8, 0.28, -57.5, SW_Y - 1.38, -122.08, stoneWallMat, undefined, true);
+  addBox(northExitGroup, 0.42, 3.25, 0.42, -58.35, SW_Y + 0.25, -119.05, crispWhiteTrimMat, undefined, true);
+
+  // Recessed North basement exit portal & underground tunnel (x = -62.5 .. -68.0)
+  const neFloorY = SW_Y - 2.65;
+  addBox(northExitGroup, 5.6, 0.16, 3.2, -65.25, neFloorY - 0.08, -120.4, basementConcreteMat, undefined, true);
+  addBox(northExitGroup, 5.6, 0.24, 3.4, -65.25, SW_Y + 0.25, -120.4, basementCeilingMat);
+  addBox(northExitGroup, 5.6, 3.05, 0.24, -65.25, neFloorY + 1.48, -118.78, basementWallMat);
+  addBox(northExitGroup, 5.6, 3.05, 0.24, -65.25, neFloorY + 1.48, -122.04, basementWallMat);
+  addBox(northExitGroup, 0.26, 3.05, 3.4, -68.0, neFloorY + 1.48, -120.4, basementWallMat);
+  addBox(northExitGroup, 0.24, 0.28, 3.2, -62.4, SW_Y + 0.18, -120.4, basementHazardMat);
+  for (const lx of [-64.0, -66.4]) {
+    addBox(northExitGroup, 1.35, 0.06, 0.22, lx, SW_Y + 0.09, -120.4, basementLampMat);
+  }
+  gardenGroup.add(northExitGroup);
 
   // Photos 2, 3, 4 right: Colossal North-Side "UNIKOM" Accreditation Billboard (exact 3:2 aspect matching Image 1 & 2!)
   const northBillboardGroup = new THREE.Group();

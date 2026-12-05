@@ -7,6 +7,7 @@ class SoundEngine {
   private fanGain: GainNode | null = null;
   private acNoiseSource: AudioBufferSourceNode | null = null;
   private acNoiseGain: GainNode | null = null;
+  private foleyNoiseBuffer: AudioBuffer | null = null;
 
   private getVolume(): number {
     const { audioMuted, audioVolume } = useLabStore.getState();
@@ -335,26 +336,143 @@ class SoundEngine {
     }
   }
 
+  private getFoleyNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.foleyNoiseBuffer && this.foleyNoiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.foleyNoiseBuffer;
+    }
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 0.6));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.foleyNoiseBuffer = buf;
+    return buf;
+  }
+
+  private playFilteredNoiseBurst(
+    ctx: AudioContext,
+    startTime: number,
+    duration: number,
+    filterType: BiquadFilterType,
+    freqStart: number,
+    freqEnd: number,
+    q: number,
+    peakGain: number
+  ): void {
+    if (peakGain <= 0.0001) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getFoleyNoiseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freqStart, startTime);
+    if (freqEnd !== freqStart) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), startTime + duration);
+    }
+    filter.Q.setValueAtTime(q, startTime);
+
+    const gain = ctx.createGain();
+    const attack = Math.min(0.015, duration * 0.25);
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(startTime);
+    src.stop(startTime + duration + 0.015);
+  }
+
   playDoorAction(opening: boolean): void {
     const ctx = this.ensureContext();
     const vol = this.getVolume();
     if (!ctx || vol <= 0) return;
 
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
 
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(opening ? 190 : 250, now);
-    osc.frequency.exponentialRampToValueAtTime(opening ? 95 : 70, now + 0.13);
+    if (opening) {
+      // 1. Crisp latch / handle release click
+      this.playFilteredNoiseBurst(ctx, now, 0.022, 'bandpass', 2400, 2100, 2.2, 0.11 * vol);
+      const springOsc = ctx.createOscillator();
+      const springGain = ctx.createGain();
+      springOsc.type = 'triangle';
+      springOsc.frequency.setValueAtTime(1420, now);
+      springOsc.frequency.exponentialRampToValueAtTime(960, now + 0.026);
+      springGain.gain.setValueAtTime(0.032 * vol, now);
+      springGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+      springOsc.connect(springGain);
+      springGain.connect(ctx.destination);
+      springOsc.start(now);
+      springOsc.stop(now + 0.032);
 
-    gain.gain.setValueAtTime(0.11 * vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      // 2. Smooth door swing whoosh + subtle wooden/aluminum frame resonance
+      const swingStart = now + 0.045;
+      const swingSrc = ctx.createBufferSource();
+      swingSrc.buffer = this.getFoleyNoiseBuffer(ctx);
+      const swingFilter = ctx.createBiquadFilter();
+      swingFilter.type = 'bandpass';
+      swingFilter.frequency.setValueAtTime(300, swingStart);
+      swingFilter.frequency.linearRampToValueAtTime(580, swingStart + 0.09);
+      swingFilter.frequency.exponentialRampToValueAtTime(260, swingStart + 0.22);
+      swingFilter.Q.setValueAtTime(1.2, swingStart);
+      const swingGain = ctx.createGain();
+      swingGain.gain.setValueAtTime(0.0001, swingStart);
+      swingGain.gain.linearRampToValueAtTime(0.055 * vol, swingStart + 0.06);
+      swingGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 0.22);
+      swingSrc.connect(swingFilter);
+      swingFilter.connect(swingGain);
+      swingGain.connect(ctx.destination);
+      swingSrc.start(swingStart);
+      swingSrc.stop(swingStart + 0.24);
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.15);
+      const bodyOsc = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      bodyOsc.type = 'sine';
+      bodyOsc.frequency.setValueAtTime(165, swingStart);
+      bodyOsc.frequency.exponentialRampToValueAtTime(125, swingStart + 0.11);
+      bodyGain.gain.setValueAtTime(0.025 * vol, swingStart);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, swingStart + 0.115);
+      bodyOsc.connect(bodyGain);
+      bodyGain.connect(ctx.destination);
+      bodyOsc.start(swingStart);
+      bodyOsc.stop(swingStart + 0.125);
+      return;
+    }
+
+    // Closing door: 1. Brief closing air sweep
+    this.playFilteredNoiseBurst(ctx, now, 0.085, 'bandpass', 460, 210, 1.1, 0.038 * vol);
+
+    // 2. Solid damped door frame thud
+    const thudAt = now + 0.075;
+    const thudOsc = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thudOsc.type = 'triangle';
+    thudOsc.frequency.setValueAtTime(112, thudAt);
+    thudOsc.frequency.exponentialRampToValueAtTime(42, thudAt + 0.105);
+    thudGain.gain.setValueAtTime(0.15 * vol, thudAt);
+    thudGain.gain.exponentialRampToValueAtTime(0.0001, thudAt + 0.11);
+    thudOsc.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thudOsc.start(thudAt);
+    thudOsc.stop(thudAt + 0.12);
+    this.playFilteredNoiseBurst(ctx, thudAt, 0.055, 'lowpass', 340, 220, 0.9, 0.095 * vol);
+
+    // 3. Crisp latch catch click
+    const latchAt = now + 0.092;
+    this.playFilteredNoiseBurst(ctx, latchAt, 0.018, 'bandpass', 2150, 1950, 2.5, 0.09 * vol);
+    const latchOsc = ctx.createOscillator();
+    const latchGain = ctx.createGain();
+    latchOsc.type = 'triangle';
+    latchOsc.frequency.setValueAtTime(1150, latchAt);
+    latchOsc.frequency.exponentialRampToValueAtTime(820, latchAt + 0.022);
+    latchGain.gain.setValueAtTime(0.028 * vol, latchAt);
+    latchGain.gain.exponentialRampToValueAtTime(0.0001, latchAt + 0.024);
+    latchOsc.connect(latchGain);
+    latchGain.connect(ctx.destination);
+    latchOsc.start(latchAt);
+    latchOsc.stop(latchAt + 0.028);
   }
 
   playDoorLocked(): void {
@@ -363,19 +481,22 @@ class SoundEngine {
     if (!ctx || vol <= 0) return;
 
     const now = ctx.currentTime;
-    [320, 250].forEach((freq, idx) => {
-      const start = now + idx * 0.055;
+    for (const offset of [0, 0.095]) {
+      const start = now + offset;
+      this.playFilteredNoiseBurst(ctx, start, 0.02, 'bandpass', 1750, 1600, 2.8, 0.09 * vol);
+
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.08 * vol, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.04);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(160, start);
+      osc.frequency.exponentialRampToValueAtTime(88, start + 0.042);
+      gain.gain.setValueAtTime(0.065 * vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.045);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.045);
-    });
+      osc.stop(start + 0.05);
+    }
   }
 
   playCabinetDoor(opening: boolean): void {
@@ -384,20 +505,25 @@ class SoundEngine {
     if (!ctx || vol <= 0) return;
 
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    if (opening) {
+      this.playFilteredNoiseBurst(ctx, now, 0.016, 'bandpass', 1900, 1750, 2.2, 0.075 * vol);
+      this.playFilteredNoiseBurst(ctx, now + 0.02, 0.095, 'bandpass', 520, 300, 1.1, 0.032 * vol);
+      return;
+    }
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(opening ? 160 : 120, now);
-    osc.frequency.exponentialRampToValueAtTime(65, now + 0.085);
+    const tapOsc = ctx.createOscillator();
+    const tapGain = ctx.createGain();
+    tapOsc.type = 'triangle';
+    tapOsc.frequency.setValueAtTime(175, now);
+    tapOsc.frequency.exponentialRampToValueAtTime(78, now + 0.055);
+    tapGain.gain.setValueAtTime(0.085 * vol, now);
+    tapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.058);
+    tapOsc.connect(tapGain);
+    tapGain.connect(ctx.destination);
+    tapOsc.start(now);
+    tapOsc.stop(now + 0.062);
 
-    gain.gain.setValueAtTime(0.11 * vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.095);
+    this.playFilteredNoiseBurst(ctx, now + 0.006, 0.015, 'bandpass', 2300, 2100, 2.4, 0.08 * vol);
   }
 
   playMcbBreaker(turningOn: boolean): void {
@@ -718,6 +844,7 @@ class SoundEngine {
       this.ctx.close().catch(() => {});
       this.ctx = null;
     }
+    this.foleyNoiseBuffer = null;
   }
 }
 

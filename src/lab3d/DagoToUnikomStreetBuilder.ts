@@ -1314,22 +1314,6 @@ export function buildDagoToUnikomStreetCorridor(
       line1: 'PELITA FOTO COPY',
       line2: 'CANON DIGITAL COPIER • ATK',
     },
-    {
-      x: -53.2,
-      z: 0.5,
-      w: 11.2,
-      h: 7.8,
-      d: 11.4,
-      facing: 'east',
-      facadeMat: sageFacadeMat,
-      roofMat: roofRedMat,
-      awningMat: orangeAccentMat,
-      shutterIdx: 3,
-      signBg: '#14532d',
-      signBorder: '#fef08a',
-      line1: 'KANTIN & WARUNG PADANG DU',
-      line2: 'SAMPING GEDUNG UNIKOM',
-    },
   ];
   westRukos.forEach((spec) => buildBandungShophouse(westBuildings, spec));
 
@@ -1354,25 +1338,129 @@ export function buildDagoToUnikomStreetCorridor(
     }
   }
 
-  // Real-life open concrete/gravel lot South of shifted Warung Nasi SPG (z = -16.2..-10.0)
+  // Real-life open concrete parking lot immediately South of Warung Nasi SPG (z = -18.0 .. +2.0) + Masjid Dago flank
   const openLotGroup = new THREE.Group();
   openLotGroup.name = 'UnikomNorthParkingGapLot';
-  addBox(openLotGroup, 16.0, 0.14, 6.2, -55.4, SW_Y - 0.06, -13.1, gravelLotMat);
-  // Low concrete wall flanking South open lot entrance
-  addBox(openLotGroup, 0.3, 1.2, 5.2, -47.4, SW_Y + 0.6, -11.5, plainConcreteMat);
-  // Long white-roofed warehouse/hall sitting diagonally behind the lot
+
+  // Wide weathered open concrete slab + rear low parapet curb
+  addBox(openLotGroup, 20.0, 0.14, 20.0, -57.3, SW_Y - 0.06, -8.0, gravelLotMat, undefined, true);
+  addBox(openLotGroup, 0.35, 0.72, 20.2, -67.2, SW_Y + 0.36, -8.0, plainConcreteMat, undefined, true);
+
+  // Open-view black iron vertical-bar street fence along Jl. Dipati Ukur leaving a wide central entrance (z = -13.8 .. -8.2)
+  const buildIronFenceSegment = (zStart: number, zEnd: number) => {
+    const len = Math.abs(zEnd - zStart);
+    const zMid = (zStart + zEnd) * 0.5;
+    addBox(openLotGroup, 0.16, 0.24, len, -47.35, SW_Y + 0.12, zMid, plainConcreteMat);
+    addBox(openLotGroup, 0.06, 0.04, len, -47.35, SW_Y + 1.56, zMid, darkSlateMat);
+    addBox(openLotGroup, 0.06, 0.04, len, -47.35, SW_Y + 0.32, zMid, darkSlateMat);
+    const barCount = Math.max(4, Math.floor(len / 0.22));
+    for (let i = 0; i <= barCount; i += 1) {
+      const bz = zStart + (i / barCount) * (zEnd - zStart);
+      const isPost = i === 0 || i === barCount || i % 7 === 0;
+      addBox(
+        openLotGroup,
+        isPost ? 0.065 : 0.025,
+        1.44,
+        isPost ? 0.065 : 0.025,
+        -47.35,
+        SW_Y + 0.96,
+        bz,
+        darkSlateMat
+      );
+    }
+  };
+  buildIronFenceSegment(-18.0, -13.8);
+  buildIronFenceSegment(-8.2, 2.0);
+  // Open hinged right-hand iron entrance gate leaf swung inward into the lot
+  const gateLeaf = addBox(openLotGroup, 2.4, 1.38, 0.05, -48.55, SW_Y + 0.92, -13.95, grateIronMat);
+  gateLeaf.rotation.y = 0.14;
+
+  // 4 small weathered square concrete planters lining outer sidewalk curb of South fence (Photo 2!)
+  for (const pz of [-6.8, -4.4, -2.0, 0.4]) {
+    addBox(openLotGroup, 0.52, 0.34, 0.52, -46.88, SW_Y + 0.17, pz, plainConcreteMat);
+    addBox(openLotGroup, 0.38, 0.08, 0.38, -46.88, SW_Y + 0.35, pz, soilMat);
+  }
+
+  // Iconic blue rectangular "STOP" bus-stop pole sign on sidewalk beside Warung Nasi SPG
+  const stopSignMat = makeSignMat('#1d4ed8', '#ffffff', 'STOP', 'BUS / ANGKOT', '#ffffff', '#e0f2fe', 256, 256);
+  const stopPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.036, 2.55, 8)), silverPoleMat);
+  stopPole.position.set(-47.22, SW_Y + 1.275, -17.35);
+  openLotGroup.add(stopPole);
+  addBox(openLotGroup, 0.05, 0.52, 0.46, -47.22, SW_Y + 2.32, -17.35, darkSlateMat);
+  const stopFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.42, 0.48)), stopSignMat);
+  stopFace.position.set(-47.185, SW_Y + 2.32, -17.35);
+  stopFace.rotation.y = Math.PI / 2;
+  openLotGroup.add(stopFace);
+
+  // Small white Pos Jaga / Karcis security booth in the rear-center of the open lot
+  const posGroup = new THREE.Group();
+  posGroup.position.set(-63.4, SW_Y, -6.2);
+  addBox(posGroup, 2.4, 2.35, 2.2, 0, 1.175, 0, whiteMat, undefined, true);
+  addBox(posGroup, 0.12, 0.78, 1.35, 1.21, 1.48, 0, glassShopMat);
+  const posRoof = addBox(posGroup, 2.85, 0.1, 2.6, 0.12, 2.52, 0, whiteRoofHallMat, undefined, true);
+  posRoof.rotation.z = -0.14;
+  openLotGroup.add(posGroup);
+
+  // Clustered black trash sacks tucked neatly in the rear-North corner beside Warung Nasi SPG rear brick wall
+  const trashSackGeo = trackGeo(new THREE.DodecahedronGeometry(0.32, 0));
+  for (const [tx, ty, tz, sc] of [
+    [-60.6, 0.28, -16.8, 1.1],
+    [-61.3, 0.34, -17.1, 1.25],
+    [-62.1, 0.3, -16.7, 1.15],
+    [-62.8, 0.26, -17.2, 1.05],
+    [-61.6, 0.64, -16.95, 0.95],
+  ] as const) {
+    const sack = new THREE.Mesh(trashSackGeo, cableBlackMat);
+    sack.position.set(tx, SW_Y + ty, tz);
+    sack.scale.set(sc * 1.15, sc * 0.85, sc);
+    openLotGroup.add(sack);
+  }
+
+  // Adjacent White Mosque ("Masjid") flanking South edge of the parking lot (z = +2.2 .. +7.0) with green-white dome!
+  const masjidGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.42, metalness: 0.14 })
+  );
+  const masjidGroup = new THREE.Group();
+  masjidGroup.name = 'MasjidDipatiUkurFlank';
+  masjidGroup.position.set(-55.6, SW_Y, 4.6);
+  addBox(masjidGroup, 14.8, 5.2, 4.6, 0, 2.6, 0, whiteMat, undefined, true);
+  addBox(masjidGroup, 15.2, 0.28, 4.9, 0, 5.28, 0, masjidGreenMat);
+  for (const wx of [-4.6, -2.0, 0.6, 3.2, 5.4]) {
+    addBox(masjidGroup, 0.82, 1.45, 0.08, wx, 3.65, -2.32, glassShopMat);
+  }
+  const domeDrum = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(2.1, 2.25, 0.9, 18)),
+    whiteMat
+  );
+  domeDrum.position.set(-1.2, 5.85, 0.2);
+  const domeCupola = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(2.15, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58)),
+    masjidGreenMat
+  );
+  domeCupola.position.set(-1.2, 6.2, 0.2);
+  domeCupola.scale.set(1, 1.12, 1);
+  domeCupola.castShadow = true;
+  const domeSpire = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(0.14, 1.1, 8)),
+    goldAccentMat
+  );
+  domeSpire.position.set(-1.2, 9.0, 0.2);
+  masjidGroup.add(domeDrum, domeCupola, domeSpire);
+  openLotGroup.add(masjidGroup);
+
+  // Long white-roofed hall sitting deep behind the open parking lot
   const whiteShed = new THREE.Group();
-  whiteShed.position.set(-70.0, SW_Y, -17.5);
-  whiteShed.rotation.y = -0.24;
-  addBox(whiteShed, 9.5, 5.6, 22.0, 0, 2.8, 0, creamFacadeMat, undefined, true);
+  whiteShed.position.set(-72.0, SW_Y, -10.5);
+  whiteShed.rotation.y = -0.18;
+  addBox(whiteShed, 7.5, 4.8, 18.0, 0, 2.4, 0, creamFacadeMat, undefined, true);
   const shedRoof = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.1, 6.8, 22.4, 4)),
+    trackGeo(new THREE.CylinderGeometry(0.1, 5.4, 18.4, 4)),
     whiteRoofHallMat
   );
   shedRoof.rotation.x = Math.PI / 2;
   shedRoof.rotation.z = Math.PI / 4;
   shedRoof.scale.set(1.0, 1, 0.32);
-  shedRoof.position.set(0, 6.4, 0);
+  shedRoof.position.set(0, 5.4, 0);
   whiteShed.add(shedRoof);
   openLotGroup.add(whiteShed);
   westBuildings.add(openLotGroup);
@@ -1769,7 +1857,7 @@ export function buildDagoToUnikomStreetCorridor(
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
   // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, widened Smart Building & North exit driveway clear!)
-  const westSideTrees: number[] = [70, 12, -14, -134, -148, -170];
+  const westSideTrees: number[] = [70, 12, -134, -148, -170];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
@@ -2144,13 +2232,8 @@ export function buildDagoToUnikomStreetCorridor(
     bodyHex: number;
     targetLength: number;
   }> = [
-    // Parked cleanly inside UNIKOM open lot South half (z = -15.5..-10.8, x = -51..-58) — clear of shifted Warung Nasi SPG!
-    { x: -51.4, z: -11.6, rotY: Math.PI / 2 + 0.06, variant: 'MPV', bodyHex: 0x475569, targetLength: 4.3 },
-    { x: -51.4, z: -14.6, rotY: Math.PI / 2 - 0.04, variant: 'HATCHBACK', bodyHex: 0xeab308, targetLength: 3.8 },
-    { x: -56.8, z: -11.4, rotY: Math.PI / 2 + 0.03, variant: 'SEDAN', bodyHex: 0x1e293b, targetLength: 4.35 },
-    { x: -57.2, z: -14.4, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0xd1d5db, targetLength: 4.4 },
-    // Parked neatly in UNIKOM South open lot (keeps Smart Building 1-car S-curve lobby driveway 100% unobstructed like Street View!)
-    { x: -54.2, z: -13.0, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0x1e293b, targetLength: 4.4 },
+    // Real-life single black MPV parked by North fence corner beside Warung Nasi SPG (keeping rest of open lot empty!)
+    { x: -50.2, z: -15.8, rotY: Math.PI / 2 - 0.08, variant: 'MPV', bodyHex: 0x181c22, targetLength: 4.35 },
     // Photo 1: White compact MPV parked neatly on Circle K Dipati Ukur forecourt apron (strictly East of sidewalk!)
     { x: -27.2, z: -76.5, rotY: Math.PI / 2 - 0.14, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.15 },
     // Street-View reference: Black sedan parked neatly at East curb beside UNIKOM zebra crossing (clear of active Southbound lanes!)

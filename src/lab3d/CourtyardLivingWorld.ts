@@ -1158,7 +1158,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   registerNpc({
     name: 'NpcUnikommartDoorStudent',
     x: -20.85,
-    y: unikommartSwY + 0.88,
+    y: unikommartSwY + 0.72,
     z: -4.85,
     rotY: -Math.PI * 0.5,
     variant: 'male',
@@ -1171,7 +1171,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   registerNpc({
     name: 'NpcUnikommartPorchSitter',
     x: -20.55,
-    y: unikommartSwY + 0.88,
+    y: unikommartSwY + 0.72,
     z: -1.95,
     rotY: -Math.PI * 0.5,
     variant: 'male',

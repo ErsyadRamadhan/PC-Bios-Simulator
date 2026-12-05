@@ -1340,26 +1340,26 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   group.add(curbPostGroup);
 
   // =========================================================================
-  // 2. GRAND 1:1 ELEVATED WHITE-TILED PORCH ("TERAS", y = 0.88m), 3 BROAD STEPS & PROPS
+  // 2. TRUE 1:1 ELEVATED WHITE-TILED PORCH ("TERAS", y = 0.72m), 3 BROAD STEPS & PROPS
   // =========================================================================
-  addBox(group, 1.65, 0.86, 17.0, -0.82, 0.43, -0.2, plinthWhiteMat, true, true);
-  addBox(group, 1.68, 0.04, 17.04, -0.82, 0.88, -0.2, porchTileMat, false, true);
+  addBox(group, 1.65, 0.7, 17.0, -0.82, 0.35, -0.2, plinthWhiteMat, true, true);
+  addBox(group, 1.68, 0.04, 17.04, -0.82, 0.72, -0.2, porchTileMat, false, true);
 
-  // Asymmetric 3 broad white-tiled steps (4 risers of 0.22m = 0.88m) across left & center bays only!
+  // Asymmetric 3 broad white-tiled steps (4 risers of 0.18m = 0.72m) across left & center bays only!
   // Right side (localZ > +1.8) stays a clean vertical white concrete ledge behind silver sedan
-  addBox(group, 0.38, 0.22, 10.2, -2.45, 0.11, -3.3, plinthWhiteMat, false, true);
-  addBox(group, 0.4, 0.025, 10.22, -2.45, 0.225, -3.3, porchTileMat, false, true);
-  addBox(group, 0.36, 0.44, 10.2, -2.1, 0.22, -3.3, plinthWhiteMat, false, true);
-  addBox(group, 0.38, 0.025, 10.22, -2.1, 0.445, -3.3, porchTileMat, false, true);
-  addBox(group, 0.34, 0.66, 10.2, -1.78, 0.33, -3.3, plinthWhiteMat, false, true);
-  addBox(group, 0.36, 0.025, 10.22, -1.78, 0.665, -3.3, porchTileMat, false, true);
+  addBox(group, 0.38, 0.18, 10.2, -2.45, 0.09, -3.3, plinthWhiteMat, false, true);
+  addBox(group, 0.4, 0.025, 10.22, -2.45, 0.185, -3.3, porchTileMat, false, true);
+  addBox(group, 0.36, 0.36, 10.2, -2.1, 0.18, -3.3, plinthWhiteMat, false, true);
+  addBox(group, 0.38, 0.025, 10.22, -2.1, 0.365, -3.3, porchTileMat, false, true);
+  addBox(group, 0.34, 0.54, 10.2, -1.78, 0.27, -3.3, plinthWhiteMat, false, true);
+  addBox(group, 0.36, 0.025, 10.22, -1.78, 0.545, -3.3, porchTileMat, false, true);
 
   // Red rubber welcome doormat at entrance doors
-  addBox(group, 0.76, 0.024, 2.05, -0.82, 0.91, -0.15, doormatRedMat, false, true);
+  addBox(group, 0.76, 0.024, 2.05, -0.82, 0.75, -0.15, doormatRedMat, false, true);
 
   // Iconic yellow plastic Alfamart/Unikommart outdoor trash bin on porch left of door
   const yellowBin = new THREE.Group();
-  yellowBin.position.set(-0.74, 0.9, -3.05);
+  yellowBin.position.set(-0.74, 0.74, -3.05);
   addBox(yellowBin, 0.4, 0.64, 0.38, 0, 0.32, 0, alfamartYellowMat, true);
   addBox(yellowBin, 0.44, 0.16, 0.42, 0, 0.7, 0, alfamartYellowMat, true);
   addBox(yellowBin, 0.04, 0.1, 0.28, -0.2, 0.68, 0, darkMetalMat);
@@ -1374,7 +1374,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
         0.3,
         0.38,
         -0.74,
-        1.05 + h * 0.305,
+        0.89 + h * 0.305,
         -7.8 + row * 0.42,
         alfamartYellowMat,
         true
@@ -1382,9 +1382,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     }
   }
 
-  // Right terrace: Metal folding cafe table + 2 plastic stools sitting flush on 0.88m porch
+  // Right terrace: Metal folding cafe table + 2 plastic stools sitting flush on 0.72m porch
   const terraceTable = new THREE.Group();
-  terraceTable.position.set(-0.78, 0.9, 4.75);
+  terraceTable.position.set(-0.78, 0.74, 4.75);
   addBox(terraceTable, 0.64, 0.038, 0.82, 0, 0.74, 0, darkMetalMat, true);
   for (const tx of [-0.27, 0.27]) {
     for (const tz of [-0.35, 0.35]) {
@@ -1406,45 +1406,45 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
 
   // =========================================================================
   // 3. MAIN STORE SHELL & LIT RECESSED 3D MINIMARKET INTERIOR
-  //    (True 1:1 Height: 3.72m clear glazing above 0.88m porch, 5.78m wall top!)
+  //    (True 1:1 Height: 2.70m clear glazing above 0.72m porch, 4.30m wall top!)
   // =========================================================================
-  addBox(group, 3.8, 5.78, 17.0, 5.45, 2.89, -0.2, whiteWallMat, true, true);
-  addBox(group, 3.6, 5.78, 0.3, 1.8, 2.89, -8.55, whiteWallMat, true, true);
-  addBox(group, 3.6, 5.78, 0.3, 1.8, 2.89, 8.15, whiteWallMat, true, true);
-  addBox(group, 0.18, 3.82, 16.4, 3.55, 2.78, -0.2, soffitWhiteMat, false, true);
-  addBox(group, 3.6, 0.06, 16.4, 1.8, 0.87, -0.2, interiorTileMat, false, true);
-  addBox(group, 3.6, 0.16, 16.4, 1.8, 4.64, -0.2, soffitWhiteMat, false, true);
+  addBox(group, 3.8, 4.3, 17.0, 5.45, 2.15, -0.2, whiteWallMat, true, true);
+  addBox(group, 3.6, 4.3, 0.3, 1.8, 2.15, -8.55, whiteWallMat, true, true);
+  addBox(group, 3.6, 4.3, 0.3, 1.8, 2.15, 8.15, whiteWallMat, true, true);
+  addBox(group, 0.18, 2.74, 16.4, 3.55, 2.09, -0.2, soffitWhiteMat, false, true);
+  addBox(group, 3.6, 0.06, 16.4, 1.8, 0.71, -0.2, interiorTileMat, false, true);
+  addBox(group, 3.6, 0.14, 16.4, 1.8, 3.46, -0.2, soffitWhiteMat, false, true);
 
   // Overhead bright LED fluorescent tube rows inside store
   for (const lz of [-6.0, -0.2, 5.4]) {
-    addBox(group, 0.24, 0.05, 4.0, 1.4, 4.54, lz, ledStripMat, false, false);
-    addBox(group, 0.24, 0.05, 4.0, 2.75, 4.54, lz, ledStripMat, false, false);
+    addBox(group, 0.24, 0.05, 4.0, 1.4, 3.36, lz, ledStripMat, false, false);
+    addBox(group, 0.24, 0.05, 4.0, 2.75, 3.36, lz, ledStripMat, false, false);
   }
 
   // Interior Checkout Cashier Counter ("Meja Kasir") + POS monitor visible through glass
-  addBox(group, 0.76, 1.04, 2.9, 1.75, 1.4, -3.5, soffitWhiteMat, false, true);
-  addBox(group, 0.08, 0.32, 2.92, 1.34, 1.76, -3.5, alfamartRedMat);
-  addBox(group, 0.26, 0.36, 0.42, 1.72, 2.1, -3.2, darkMetalMat);
-  addBox(group, 0.14, 0.46, 3.4, 3.42, 3.72, -3.5, alfamartRedMat);
+  addBox(group, 0.76, 1.04, 2.9, 1.75, 1.24, -3.5, soffitWhiteMat, false, true);
+  addBox(group, 0.08, 0.32, 2.92, 1.34, 1.6, -3.5, alfamartRedMat);
+  addBox(group, 0.26, 0.36, 0.42, 1.72, 1.94, -3.2, darkMetalMat);
+  addBox(group, 0.14, 0.42, 3.4, 3.42, 2.92, -3.5, alfamartRedMat);
 
-  // Stocked colorful gondola shelves (realistic 2.28m minimarket racks)
+  // Stocked colorful gondola shelves (realistic 1.95m minimarket racks)
   const shelfColors = [0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a, 0xf97316, 0xe11d48, 0x0ea5e9];
   const shelfRng = createRng(1945);
   for (const sx of [1.85, 3.05]) {
     for (const sz of [-6.6, 2.9, 5.0, 6.8]) {
-      addBox(group, 0.62, 2.28, 1.6, sx, 2.02, sz, creamColumnMat, false, true);
+      addBox(group, 0.62, 1.95, 1.6, sx, 1.7, sz, creamColumnMat, false, true);
       for (let tier = 0; tier < 4; tier += 1) {
-        const sy = 1.24 + tier * 0.46;
+        const sy = 1.04 + tier * 0.4;
         for (let b = 0; b < 3; b += 1) {
           const bHex = shelfColors[Math.floor(shelfRng() * shelfColors.length)];
           const packMat = trackMat(new THREE.MeshStandardMaterial({ color: bHex, roughness: 0.44 }));
-          addBox(group, 0.5, 0.28, 0.4, sx - 0.06, sy, sz - 0.48 + b * 0.48, packMat);
+          addBox(group, 0.5, 0.24, 0.4, sx - 0.06, sy, sz - 0.48 + b * 0.48, packMat);
         }
       }
     }
   }
 
-  // Illuminated glass-door beverage chillers along interior back wall (2.72m tall!)
+  // Illuminated glass-door beverage chillers along interior back wall (2.25m tall)
   const chillerGlowMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xe0f2fe,
@@ -1453,10 +1453,10 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       roughness: 0.18,
     })
   );
-  addBox(group, 0.64, 2.72, 3.8, 3.18, 2.26, -0.1, darkMetalMat);
-  addBox(group, 0.08, 2.34, 3.45, 2.84, 2.28, -0.1, chillerGlowMat);
+  addBox(group, 0.64, 2.25, 3.8, 3.18, 1.85, -0.1, darkMetalMat);
+  addBox(group, 0.08, 1.94, 3.45, 2.84, 1.87, -0.1, chillerGlowMat);
   for (const cz of [-1.0, -0.1, 0.8]) {
-    addBox(group, 0.1, 2.38, 0.05, 2.8, 2.28, cz, silverAluMat);
+    addBox(group, 0.1, 1.96, 0.05, 2.8, 1.87, cz, silverAluMat);
   }
 
   // Realistic stacks of royal-blue 19L Aqua water gallons right behind storefront glass
@@ -1465,7 +1465,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const gallonCapGeo = trackGeo(new THREE.CylinderGeometry(0.044, 0.048, 0.05, 8));
   const addGallonStack = (gx: number, gz: number, stackHeight: number) => {
     for (let h = 0; h < stackHeight; h += 1) {
-      const baseY = 1.11 + h * 0.47;
+      const baseY = 0.95 + h * 0.47;
       const body = new THREE.Mesh(gallonBodyGeo, gallonBlueMat);
       body.position.set(gx, baseY, gz);
       const neck = new THREE.Mesh(gallonNeckGeo, gallonBlueMat);
@@ -1483,127 +1483,127 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   }
 
   // =========================================================================
-  // 4. FLUTED CREAM COLUMNS, 3.72m TALL ALUMINUM GLAZING, HIGH TRANSOMS & 2.42m DOUBLE DOORS
+  // 4. FLUTED CREAM COLUMNS, 2.70m TALL ALUMINUM GLAZING, HIGH TRANSOMS & 2.12m DOUBLE DOORS
   // =========================================================================
   for (const pz of [-8.45, -2.95, 2.65, 8.05]) {
-    addBox(group, 0.6, 3.74, 0.62, -0.02, 2.75, pz, creamColumnMat, true, true);
-    for (const fz of [-0.18, 0, 0.18]) {
-      addBox(group, 0.05, 3.68, 0.08, -0.325, 2.75, pz + fz, creamFluteMat, false, true);
+    addBox(group, 0.56, 2.72, 0.58, -0.02, 2.08, pz, creamColumnMat, true, true);
+    for (const fz of [-0.16, 0, 0.16]) {
+      addBox(group, 0.05, 2.66, 0.075, -0.305, 2.08, pz + fz, creamFluteMat, false, true);
     }
   }
 
-  // Left glass bay (z = -8.15 .. -3.25) + high 1.30m transom + mullions + red mid stripe
-  addBox(group, 0.04, 3.68, 4.9, -0.04, 2.74, -5.7, glassPaneMat, false, false);
+  // Left glass bay (z = -8.15 .. -3.25) + 0.58m transom + mullions + red mid stripe
+  addBox(group, 0.04, 2.68, 4.9, -0.04, 2.07, -5.7, glassPaneMat, false, false);
   for (const mz of [-6.5, -4.9]) {
-    addBox(group, 0.06, 3.7, 0.065, -0.04, 2.74, mz, silverAluMat);
+    addBox(group, 0.06, 2.7, 0.06, -0.04, 2.07, mz, silverAluMat);
   }
-  addBox(group, 0.06, 0.07, 4.9, -0.04, 3.3, -5.7, silverAluMat);
-  addBox(group, 0.06, 0.12, 4.9, -0.055, 2.02, -5.7, alfamartRedMat);
+  addBox(group, 0.06, 0.065, 4.9, -0.04, 2.84, -5.7, silverAluMat);
+  addBox(group, 0.06, 0.1, 4.9, -0.055, 1.78, -5.7, alfamartRedMat);
 
   // Center bay sidelights (z = -2.65 .. -1.25 and z = +0.95 .. +2.35)
-  addBox(group, 0.04, 3.68, 1.4, -0.04, 2.74, -1.95, glassPaneMat, false, false);
-  addBox(group, 0.04, 3.68, 1.4, -0.04, 2.74, 1.65, glassPaneMat, false, false);
-  addBox(group, 0.06, 0.07, 1.4, -0.04, 3.3, -1.95, silverAluMat);
-  addBox(group, 0.06, 0.07, 1.4, -0.04, 3.3, 1.65, silverAluMat);
-  addBox(group, 0.06, 0.12, 1.4, -0.055, 2.02, -1.95, alfamartRedMat);
-  addBox(group, 0.06, 0.12, 1.4, -0.055, 2.02, 1.65, alfamartRedMat);
+  addBox(group, 0.04, 2.68, 1.4, -0.04, 2.07, -1.95, glassPaneMat, false, false);
+  addBox(group, 0.04, 2.68, 1.4, -0.04, 2.07, 1.65, glassPaneMat, false, false);
+  addBox(group, 0.06, 0.065, 1.4, -0.04, 2.84, -1.95, silverAluMat);
+  addBox(group, 0.06, 0.065, 1.4, -0.04, 2.84, 1.65, silverAluMat);
+  addBox(group, 0.06, 0.1, 1.4, -0.055, 1.78, -1.95, alfamartRedMat);
+  addBox(group, 0.06, 0.1, 1.4, -0.055, 1.78, 1.65, alfamartRedMat);
 
-  // Center double aluminum-framed glass entrance doors (2.20m wide x 2.42m door + 1.30m high transom!)
-  addBox(group, 0.08, 3.72, 0.07, -0.03, 2.74, -1.25, silverAluMat);
-  addBox(group, 0.08, 3.72, 0.07, -0.03, 2.74, 0.95, silverAluMat);
-  addBox(group, 0.08, 0.07, 2.26, -0.03, 4.59, -0.15, silverAluMat);
-  addBox(group, 0.075, 0.07, 2.22, -0.03, 3.3, -0.15, silverAluMat);
-  addBox(group, 0.04, 2.42, 2.14, -0.02, 2.09, -0.15, glassPaneMat, false, false);
-  addBox(group, 0.04, 1.28, 2.14, -0.02, 3.95, -0.15, glassPaneMat, false, false);
-  addBox(group, 0.075, 2.42, 0.055, -0.02, 2.09, -0.15, silverAluMat);
-  addBox(group, 0.08, 0.06, 1.98, -0.06, 1.98, -0.15, silverAluMat);
-  addBox(group, 0.06, 0.12, 2.12, -0.05, 2.02, -0.15, alfamartRedMat);
+  // Center double aluminum-framed glass entrance doors (2.20m wide x 2.12m door + 0.58m high transom!)
+  addBox(group, 0.08, 2.7, 0.07, -0.03, 2.07, -1.25, silverAluMat);
+  addBox(group, 0.08, 2.7, 0.07, -0.03, 2.07, 0.95, silverAluMat);
+  addBox(group, 0.08, 0.07, 2.26, -0.03, 3.41, -0.15, silverAluMat);
+  addBox(group, 0.075, 0.065, 2.22, -0.03, 2.84, -0.15, silverAluMat);
+  addBox(group, 0.04, 2.12, 2.14, -0.02, 1.78, -0.15, glassPaneMat, false, false);
+  addBox(group, 0.04, 0.56, 2.14, -0.02, 3.13, -0.15, glassPaneMat, false, false);
+  addBox(group, 0.075, 2.12, 0.055, -0.02, 1.78, -0.15, silverAluMat);
+  addBox(group, 0.08, 0.055, 1.98, -0.06, 1.74, -0.15, silverAluMat);
+  addBox(group, 0.06, 0.1, 2.12, -0.05, 1.78, -0.15, alfamartRedMat);
   const doorSticker = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.02, 0.66, 0.44)),
+    trackGeo(new THREE.BoxGeometry(0.02, 0.54, 0.38)),
     doorPosterMat
   );
-  doorSticker.position.set(-0.06, 2.58, -0.7);
+  doorSticker.position.set(-0.06, 2.12, -0.7);
   group.add(doorSticker);
 
-  // Right bay showcase windows (z = +2.95 .. +7.75) + high transom + mullions + colorful lower graphic footer
-  addBox(group, 0.04, 3.68, 4.8, -0.04, 2.74, 5.35, glassPaneMat, false, false);
+  // Right bay showcase windows (z = +2.95 .. +7.75) + transom + mullions + colorful lower graphic footer
+  addBox(group, 0.04, 2.68, 4.8, -0.04, 2.07, 5.35, glassPaneMat, false, false);
   for (const mz of [4.55, 6.15]) {
-    addBox(group, 0.06, 3.7, 0.065, -0.04, 2.74, mz, silverAluMat);
+    addBox(group, 0.06, 2.7, 0.06, -0.04, 2.07, mz, silverAluMat);
   }
-  addBox(group, 0.06, 0.07, 4.8, -0.04, 3.3, 5.35, silverAluMat);
-  addBox(group, 0.06, 0.12, 4.8, -0.055, 2.02, 5.35, alfamartRedMat);
+  addBox(group, 0.06, 0.065, 4.8, -0.04, 2.84, 5.35, silverAluMat);
+  addBox(group, 0.06, 0.1, 4.8, -0.055, 1.78, 5.35, alfamartRedMat);
   const rightFooterDecal = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(4.72, 0.56)),
+    trackGeo(new THREE.PlaneGeometry(4.72, 0.48)),
     windowFooterMat
   );
-  rightFooterDecal.position.set(-0.065, 1.24, 5.35);
+  rightFooterDecal.position.set(-0.065, 1.06, 5.35);
   rightFooterDecal.rotation.y = -Math.PI / 2;
   group.add(rightFooterDecal);
 
   // Upper horizontal aluminum storefront transom header & base kickplate
-  addBox(group, 0.08, 0.09, 16.5, -0.03, 4.59, -0.2, silverAluMat);
-  addBox(group, 0.08, 0.11, 16.5, -0.03, 0.94, -0.2, silverAluMat);
+  addBox(group, 0.08, 0.08, 16.5, -0.03, 3.41, -0.2, silverAluMat);
+  addBox(group, 0.08, 0.1, 16.5, -0.03, 0.78, -0.2, silverAluMat);
 
   // =========================================================================
-  // 5. GRAND 1:1 RED -> WHITE -> YELLOW FASCIA CANOPY (y = 4.60..5.78m),
-  //    SLEEK PROPORTIONATE LIGHTBOX & HANGING PROMO BANNERS
+  // 5. TRUE 1:1 RED -> WHITE -> YELLOW FASCIA CANOPY (y = 3.42..4.30m),
+  //    PROPORTIONATE LIGHTBOX & HANGING PROMO BANNERS
   // =========================================================================
-  addBox(group, 2.2, 0.06, 17.86, -1.075, 5.77, -0.2, darkMetalMat, false, false);
-  // Wide crimson red Alfamart fascia band (0.72m tall!)
-  addBox(group, 2.15, 0.72, 17.8, -1.075, 5.38, -0.2, alfamartRedMat, true, true);
+  addBox(group, 2.2, 0.05, 17.86, -1.075, 4.3, -0.2, darkMetalMat, false, false);
+  // Crimson red Alfamart fascia band (0.52m tall)
+  addBox(group, 2.15, 0.52, 17.8, -1.075, 4.02, -0.2, alfamartRedMat, true, true);
   // Subtle ACP panel vertical joint seams along fascia
   for (let sz = -8.2; sz <= 7.8; sz += 2.0) {
-    addBox(group, 0.015, 0.72, 0.02, -2.155, 5.38, sz, darkMetalMat, false, false);
+    addBox(group, 0.015, 0.52, 0.02, -2.155, 4.02, sz, darkMetalMat, false, false);
   }
   // Crisp warm-white middle fascia band
-  addBox(group, 2.14, 0.22, 17.78, -1.07, 4.91, -0.2, fasciaWhiteMat, false, true);
+  addBox(group, 2.14, 0.16, 17.78, -1.07, 3.68, -0.2, fasciaWhiteMat, false, true);
   // Signature golden-yellow bottom fascia stripe
-  addBox(group, 2.15, 0.18, 17.8, -1.075, 4.71, -0.2, alfamartYellowMat, true, false);
+  addBox(group, 2.15, 0.15, 17.8, -1.075, 3.525, -0.2, alfamartYellowMat, true, false);
   // White paneled canopy soffit + 5 recessed warm-white LED panels
-  addBox(group, 2.08, 0.04, 17.68, -1.04, 4.61, -0.2, soffitWhiteMat, false, false);
+  addBox(group, 2.08, 0.04, 17.68, -1.04, 3.44, -0.2, soffitWhiteMat, false, false);
   for (const lz of [-6.8, -3.4, -0.2, 3.0, 6.2]) {
-    addBox(group, 0.28, 0.025, 0.84, -1.08, 4.585, lz, ledStripMat, false, false);
+    addBox(group, 0.28, 0.025, 0.84, -1.08, 3.415, lz, ledStripMat, false, false);
   }
 
-  // Sleek proportionate rounded-corner "Unikommart" acrylic lightbox signboard (3.20m x 1.08m!)
+  // Sleek proportionate rounded-corner "Unikommart" acrylic lightbox signboard (2.65m x 0.86m!)
   const lightboxGeo = trackGeo(
-    new THREE.ExtrudeGeometry(createRoundedRectShape(3.2, 1.08, 0.14), {
-      depth: 0.24,
+    new THREE.ExtrudeGeometry(createRoundedRectShape(2.65, 0.86, 0.12), {
+      depth: 0.2,
       bevelEnabled: true,
-      bevelThickness: 0.028,
-      bevelSize: 0.026,
+      bevelThickness: 0.024,
+      bevelSize: 0.022,
       bevelSegments: 3,
     })
   );
-  lightboxGeo.translate(0, 0, -0.12);
+  lightboxGeo.translate(0, 0, -0.1);
   const lightboxBody = new THREE.Mesh(lightboxGeo, signHousingMat);
-  lightboxBody.position.set(-2.24, 5.24, -0.15);
+  lightboxBody.position.set(-2.22, 3.92, -0.15);
   lightboxBody.rotation.y = -Math.PI / 2;
   lightboxBody.castShadow = true;
   group.add(lightboxBody);
 
   const logoFront = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(3.08, 0.98)),
+    trackGeo(new THREE.PlaneGeometry(2.54, 0.78)),
     logoFaceMat
   );
-  logoFront.position.set(-2.4, 5.24, -0.15);
+  logoFront.position.set(-2.36, 3.92, -0.15);
   logoFront.rotation.y = -Math.PI / 2;
   group.add(logoFront);
 
   // Suspended twin hanging vinyl promo banners over left glass bay
-  addBox(group, 0.04, 1.18, 3.55, -1.55, 3.78, -5.65, soffitWhiteMat, true, false);
+  addBox(group, 0.04, 0.92, 3.25, -1.55, 2.86, -5.65, soffitWhiteMat, true, false);
   const bannerFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(3.46, 1.1)),
+    trackGeo(new THREE.PlaneGeometry(3.16, 0.84)),
     promoBannerMat
   );
-  bannerFace.position.set(-1.578, 3.78, -5.65);
+  bannerFace.position.set(-1.578, 2.86, -5.65);
   bannerFace.rotation.y = -Math.PI / 2;
   group.add(bannerFace);
-  for (const rz of [-7.0, -4.3]) {
+  for (const rz of [-6.9, -4.4]) {
     connectSegment(
       group,
-      new THREE.Vector3(-1.55, 4.37, rz),
-      new THREE.Vector3(-1.55, 4.6, rz),
+      new THREE.Vector3(-1.55, 3.32, rz),
+      new THREE.Vector3(-1.55, 3.44, rz),
       0.015,
       0.015,
       silverAluMat,
@@ -1611,8 +1611,8 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     );
     connectSegment(
       group,
-      new THREE.Vector3(-1.53, 4.35, rz),
-      new THREE.Vector3(-0.92, 4.6, rz),
+      new THREE.Vector3(-1.53, 3.3, rz),
+      new THREE.Vector3(-0.92, 3.44, rz),
       0.013,
       0.013,
       silverAluMat,
@@ -1621,55 +1621,55 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   }
 
   // =========================================================================
-  // 6. TOWERING STEEP HIPPED TERRACOTTA ROOF ("ATAP LIMASAN", ridge y = 10.45m!),
+  // 6. 1:1 STEEP HIPPED TERRACOTTA ROOF ("ATAP LIMASAN", ridge y = 7.05m),
   //    DENSE CREEPING IVY & WIDE 10.4m RIGHT FLOWERING WOODEN DINING PAVILION!
   // =========================================================================
   const roofGroup = new THREE.Group();
   roofGroup.name = 'UnikommartHippedRoof';
 
   // Upper wall infill supporting hipped roof eaves
-  addBox(roofGroup, 7.3, 0.9, 16.8, 3.65, 5.38, -0.2, whiteWallMat, true, true);
+  addBox(roofGroup, 7.3, 0.64, 16.8, 3.65, 4.02, -0.2, whiteWallMat, true, true);
   // Underside eave closure soffit
-  addBox(roofGroup, 8.15, 0.08, 17.7, 3.52, 5.76, -0.2, soffitWhiteMat, false, true);
+  addBox(roofGroup, 8.15, 0.08, 17.7, 3.52, 4.3, -0.2, soffitWhiteMat, false, true);
 
-  // Steep classic Bandung limasan hipped roof (localX: -0.55..+7.60 -> worldX <= -12.20, ridge y = 10.45m!)
-  const hipRoofGeo = trackGeo(createHippedRoofGeometry(-0.55, 7.6, -9.05, 8.65, 5.76, 10.45, 3.6));
+  // Classic Bandung limasan hipped roof (eaves y = 4.30m, ridge peak y = 7.05m!)
+  const hipRoofGeo = trackGeo(createHippedRoofGeometry(-0.55, 7.6, -9.05, 8.65, 4.3, 7.05, 3.6));
   const hipRoofMesh = new THREE.Mesh(hipRoofGeo, roofMat);
   hipRoofMesh.castShadow = true;
   hipRoofMesh.receiveShadow = true;
   roofGroup.add(hipRoofMesh);
 
   // Molded terracotta ridge caps ("bubungan genteng") along main crown & all 4 hip diagonals
-  const RN = new THREE.Vector3(3.525, 10.47, -3.8);
-  const RS = new THREE.Vector3(3.525, 10.47, 3.4);
-  const NW = new THREE.Vector3(-0.55, 5.78, -9.05);
-  const SW = new THREE.Vector3(-0.55, 5.78, 8.65);
-  const SE = new THREE.Vector3(7.6, 5.78, 8.65);
-  const NE = new THREE.Vector3(7.6, 5.78, -9.05);
-  connectSegment(roofGroup, RN, RS, 0.17, 0.17, darkRoofRidgeMat, 8, true);
-  connectSegment(roofGroup, RN, NW, 0.14, 0.15, darkRoofRidgeMat, 8, true);
-  connectSegment(roofGroup, RN, NE, 0.14, 0.15, darkRoofRidgeMat, 8, true);
-  connectSegment(roofGroup, RS, SW, 0.14, 0.15, darkRoofRidgeMat, 8, true);
-  connectSegment(roofGroup, RS, SE, 0.14, 0.15, darkRoofRidgeMat, 8, true);
+  const RN = new THREE.Vector3(3.525, 7.07, -3.8);
+  const RS = new THREE.Vector3(3.525, 7.07, 3.4);
+  const NW = new THREE.Vector3(-0.55, 4.32, -9.05);
+  const SW = new THREE.Vector3(-0.55, 4.32, 8.65);
+  const SE = new THREE.Vector3(7.6, 4.32, 8.65);
+  const NE = new THREE.Vector3(7.6, 4.32, -9.05);
+  connectSegment(roofGroup, RN, RS, 0.15, 0.15, darkRoofRidgeMat, 8, true);
+  connectSegment(roofGroup, RN, NW, 0.12, 0.13, darkRoofRidgeMat, 8, true);
+  connectSegment(roofGroup, RN, NE, 0.12, 0.13, darkRoofRidgeMat, 8, true);
+  connectSegment(roofGroup, RS, SW, 0.12, 0.13, darkRoofRidgeMat, 8, true);
+  connectSegment(roofGroup, RS, SE, 0.12, 0.13, darkRoofRidgeMat, 8, true);
 
   // Right-center white plastered South firewall parapet fin rising between red fascia & dining pavilion
-  addBox(roofGroup, 2.8, 1.35, 0.28, 0.8, 6.35, 8.35, whiteWallMat, true, true);
-  addBox(roofGroup, 2.88, 0.09, 0.34, 0.8, 7.04, 8.35, plinthWhiteMat);
+  addBox(roofGroup, 2.8, 0.95, 0.28, 0.8, 4.78, 8.35, whiteWallMat, true, true);
+  addBox(roofGroup, 2.88, 0.08, 0.34, 0.8, 5.28, 8.35, plinthWhiteMat);
 
   // Outdoor AC condenser unit tucked on right upper facade + copper piping
-  addBox(roofGroup, 0.34, 0.6, 0.86, 0.2, 6.0, 6.2, acUnitMat, true, false);
+  addBox(roofGroup, 0.34, 0.54, 0.82, 0.2, 4.55, 6.2, acUnitMat, true, false);
   const acFan = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 12)),
     darkMetalMat
   );
   acFan.rotation.z = Math.PI / 2;
-  acFan.position.set(0.02, 6.0, 6.02);
+  acFan.position.set(0.02, 4.55, 6.02);
   roofGroup.add(acFan);
-  addBox(roofGroup, 0.05, 0.5, 0.05, 0.18, 5.75, 6.68, soffitWhiteMat);
+  addBox(roofGroup, 0.05, 0.45, 0.05, 0.18, 4.32, 6.68, soffitWhiteMat);
 
   // Left rear: Lower adjacent terracotta annex roof peeking behind bamboo shelters
   const leftAnnexGeo = trackGeo(
-    createHippedRoofGeometry(1.8, 7.4, -11.9, -8.7, 4.95, 6.9, 0.3)
+    createHippedRoofGeometry(1.8, 7.4, -11.9, -8.7, 3.85, 5.45, 0.3)
   );
   const leftAnnexMesh = new THREE.Mesh(leftAnnexGeo, roofMat);
   leftAnnexMesh.castShadow = true;
@@ -1683,7 +1683,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   for (let i = 0; i < 78; i += 1) {
     const tSlope = 0.04 + vineRng() * 0.88;
     const xPos = THREE.MathUtils.lerp(-0.4, 3.5, tSlope);
-    const yPos = THREE.MathUtils.lerp(5.84, 10.35, tSlope) + 0.08;
+    const yPos = THREE.MathUtils.lerp(4.35, 6.95, tSlope) + 0.08;
     const zMinSlope = THREE.MathUtils.lerp(0.4, -0.5, tSlope);
     const zMaxSlope = THREE.MathUtils.lerp(8.55, 3.7, tSlope);
     const zPos = zMinSlope + vineRng() * (zMaxSlope - zMinSlope);
@@ -1695,7 +1695,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       0.38 + vineRng() * 0.26,
       1.15 + vineRng() * 1.05
     );
-    cl.rotation.set(vineRng() * 0.4, vineRng() * Math.PI, -0.62 + (vineRng() - 0.5) * 0.18);
+    cl.rotation.set(vineRng() * 0.4, vineRng() * Math.PI, -0.45 + (vineRng() - 0.5) * 0.18);
     roofGroup.add(cl);
   }
 
@@ -1708,16 +1708,16 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   addBox(pavilionGroup, 1.65, 0.28, 10.4, pavCenterX, 0.14, 13.5, plinthWhiteMat, true, true);
   addBox(pavilionGroup, 1.68, 0.03, 10.42, pavCenterX, 0.295, 13.5, porchTileMat, false, true);
   // Shaded dark wood back privacy screen (strictly West of OldTerracottaBuilding at worldX = -23.38)
-  addBox(pavilionGroup, 0.14, 4.15, 10.4, pavBackLocalX - 0.08, 2.08, 13.5, darkBaseMat, true, true);
+  addBox(pavilionGroup, 0.14, 3.15, 10.4, pavBackLocalX - 0.08, 1.58, 13.5, darkBaseMat, true, true);
   // Sturdy rustic timber posts & top pergola beams spanning 5 bays
   for (const pz of [8.5, 11.0, 13.5, 16.0, 18.5]) {
-    addBox(pavilionGroup, 0.14, 3.55, 0.14, pavBackLocalX - 1.65, 1.8, pz, woodPoleMat, true, true);
-    addBox(pavilionGroup, 0.13, 3.55, 0.13, pavBackLocalX - 0.16, 1.8, pz, woodPoleMat, true, true);
-    addBox(pavilionGroup, 1.9, 0.14, 0.13, pavCenterX, 3.55, pz, woodPoleMat);
+    addBox(pavilionGroup, 0.14, 2.65, 0.14, pavBackLocalX - 1.65, 1.35, pz, woodPoleMat, true, true);
+    addBox(pavilionGroup, 0.13, 2.65, 0.13, pavBackLocalX - 0.16, 1.35, pz, woodPoleMat, true, true);
+    addBox(pavilionGroup, 1.9, 0.14, 0.13, pavCenterX, 2.68, pz, woodPoleMat);
   }
-  addBox(pavilionGroup, 0.15, 0.16, 10.6, pavBackLocalX - 1.65, 3.55, 13.5, woodPoleMat);
+  addBox(pavilionGroup, 0.15, 0.16, 10.6, pavBackLocalX - 1.65, 2.68, 13.5, woodPoleMat);
   // Sloped corrugated/terracotta awning roof cantilevered cleanly above parked SUV hoods
-  const pavRoof = addBox(pavilionGroup, 2.55, 0.14, 10.6, pavBackLocalX - 1.25, 4.15, 13.5, roofMat, true, true);
+  const pavRoof = addBox(pavilionGroup, 2.55, 0.14, 10.6, pavBackLocalX - 1.25, 3.18, 13.5, roofMat, true, true);
   pavRoof.rotation.z = -0.34;
   // 4 Rustic slatted wooden long dining benches & counter tables inside pavilion
   for (const bz of [9.75, 12.25, 14.75, 17.25]) {
@@ -1738,8 +1738,8 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     const bx = pavBackLocalX - 2.45 + tX * 1.85;
     const bz = 8.0 + tZ * 10.55;
     // Higher vine crest near junction with main roof slope (localZ ~ 8.0) tapering gently across pavilion
-    const roofBridgeBoost = (1 - tZ) * 1.15 * tX;
-    const by = 3.35 + tX * 1.25 + roofBridgeBoost + (vineRng() - 0.4) * 0.48;
+    const roofBridgeBoost = (1 - tZ) * 0.65 * tX;
+    const by = 2.55 + tX * 0.75 + roofBridgeBoost + (vineRng() - 0.4) * 0.36;
     const leaf = new THREE.Mesh(vineClusterGeo, vineMats[Math.floor(vineRng() * vineMats.length)]);
     leaf.position.set(bx, by, bz);
     leaf.scale.set(0.82 + vineRng() * 0.68, 0.52 + vineRng() * 0.38, 0.88 + vineRng() * 0.62);
@@ -1754,7 +1754,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   group.add(roofGroup);
 
   // =========================================================================
-  // 7. ICONIC LEFT-SIDE CURVED-ROOF BAMBOO BENCH GAZEBOS (2.80m eave!) + 2.65m BRICK WALL + BANANA TREE
+  // 7. ICONIC LEFT-SIDE CURVED-ROOF BAMBOO BENCH GAZEBOS (2.15m eave!) + 2.15m BRICK WALL + BANANA TREE
   // =========================================================================
   const gazeboGroup = new THREE.Group();
   gazeboGroup.name = 'UnikommartBambooGazebos';
@@ -1764,21 +1764,21 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     const bay = new THREE.Group();
     bay.position.set(gx, 0.035, -10.1);
 
-    // 4 vertical varnished bamboo support posts (spacious 2.80m walk-under eave!)
+    // 4 vertical varnished bamboo support posts (human-scale 2.15m walk-under eave)
     for (const px of [-1.15, 1.15]) {
       for (const pz of [-0.74, 0.74]) {
         const post = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.044, 0.052, 2.8, 8)),
+          trackGeo(new THREE.CylinderGeometry(0.044, 0.052, 2.15, 8)),
           bambooMat
         );
-        post.position.set(px, 1.4, pz);
+        post.position.set(px, 1.075, pz);
         post.castShadow = true;
         bay.add(post);
       }
       connectSegment(
         bay,
-        new THREE.Vector3(px, 2.76, -0.74),
-        new THREE.Vector3(px, 2.76, 0.74),
+        new THREE.Vector3(px, 2.12, -0.74),
+        new THREE.Vector3(px, 2.12, 0.74),
         0.034,
         0.034,
         bambooMat,
@@ -1788,8 +1788,8 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     for (const pz of [-0.74, 0.74]) {
       connectSegment(
         bay,
-        new THREE.Vector3(-1.22, 2.76, pz),
-        new THREE.Vector3(1.22, 2.76, pz),
+        new THREE.Vector3(-1.22, 2.12, pz),
+        new THREE.Vector3(1.22, 2.12, pz),
         0.034,
         0.034,
         bambooMat,
@@ -1797,8 +1797,8 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       );
     }
 
-    // Curved barrel-vault translucent cream polycarbonate roof (crown at 3.55m!)
-    const vaultRadius = 1.06;
+    // Curved barrel-vault translucent cream polycarbonate roof (crown at ~2.77m)
+    const vaultRadius = 0.92;
     const vaultGeo = trackGeo(
       new THREE.CylinderGeometry(
         vaultRadius,
@@ -1813,7 +1813,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     );
     vaultGeo.rotateZ(Math.PI / 2);
     const vaultMesh = new THREE.Mesh(vaultGeo, polycarbCanopyMat);
-    vaultMesh.position.set(0, 2.49, 0);
+    vaultMesh.position.set(0, 1.85, 0);
     vaultMesh.castShadow = true;
     bay.add(vaultMesh);
 
@@ -1822,7 +1822,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     );
     for (const rx of [-1.15, 0, 1.15]) {
       const rib = new THREE.Mesh(ribGeo, bambooMat);
-      rib.position.set(rx, 2.49, 0);
+      rib.position.set(rx, 1.85, 0);
       rib.rotation.y = Math.PI / 2;
       rib.rotation.z = Math.PI * 0.08;
       bay.add(rib);
@@ -1898,20 +1898,20 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     gazeboGroup.add(bay);
   }
 
-  // Weathered white-plaster & exposed brick garden perimeter wall behind bamboo shelters (2.65m tall!)
+  // Weathered white-plaster & exposed brick garden perimeter wall behind bamboo shelters (2.15m tall)
   const brickWallW = Math.max(6.2, -swInnerLocalX - 0.6);
   const brickWallX = swInnerLocalX + 0.4 + brickWallW * 0.5;
-  addBox(gazeboGroup, brickWallW, 2.65, 0.22, brickWallX, 1.325, -11.4, brickWallMat, true, true);
-  addBox(gazeboGroup, brickWallW + 0.08, 0.1, 0.28, brickWallX, 2.7, -11.4, plinthWhiteMat);
+  addBox(gazeboGroup, brickWallW, 2.15, 0.22, brickWallX, 1.075, -11.4, brickWallMat, true, true);
+  addBox(gazeboGroup, brickWallW + 0.08, 0.09, 0.28, brickWallX, 2.19, -11.4, plinthWhiteMat);
 
-  // Tropical Banana Tree ("Pohon Pisang", 4.2m tall) rising behind the bamboo shelters
+  // Tropical Banana Tree ("Pohon Pisang", 3.4m tall) rising behind the bamboo shelters
   const bananaTree = new THREE.Group();
   bananaTree.position.set(Math.max(swInnerLocalX + 3.4, -6.2), 0.035, -12.0);
   const bStem = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.15, 0.22, 4.2, 8)),
+    trackGeo(new THREE.CylinderGeometry(0.14, 0.2, 3.4, 8)),
     bananaStemMat
   );
-  bStem.position.y = 2.1;
+  bStem.position.y = 1.7;
   bananaTree.add(bStem);
 
   const bBladeGeo = trackGeo(new THREE.PlaneGeometry(0.64, 2.1, 2, 4));
@@ -1927,7 +1927,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   for (let i = 0; i < 8; i += 1) {
     const yaw = (i / 8) * Math.PI * 2 + 0.35;
     const pivot = new THREE.Group();
-    pivot.position.set(0, 3.7 + (i % 3) * 0.22, 0);
+    pivot.position.set(0, 3.0 + (i % 3) * 0.2, 0);
     pivot.rotation.y = yaw;
     const blade = new THREE.Mesh(bBladeGeo, bananaLeafMat);
     blade.position.set(0, 0.76, 0.46);
@@ -1939,69 +1939,69 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   group.add(gazeboGroup);
 
   // =========================================================================
-  // 8. TOWERING RED-AND-YELLOW DOUBLE-SIDED STREET PYLON SIGN (6.75m tall!)
+  // 8. 1:1 RED-AND-YELLOW DOUBLE-SIDED STREET PYLON SIGN (4.95m tall!)
   // =========================================================================
   const pylonGroup = new THREE.Group();
   pylonGroup.name = 'UnikommartPylonSign';
   pylonGroup.position.set(swInnerLocalX + 0.65, 0.02, -10.9);
   pylonGroup.rotation.y = -0.22;
 
-  addBox(pylonGroup, 0.52, 0.44, 0.52, 0, 0.22, 1.1, graniteCubeMat, true, true);
+  addBox(pylonGroup, 0.48, 0.4, 0.48, 0, 0.2, 0.9, graniteCubeMat, true, true);
   const mastLower = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.088, 0.102, 2.25, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.08, 0.092, 1.75, 12)),
     alfamartYellowMat
   );
-  mastLower.position.set(0, 1.5, 1.1);
+  mastLower.position.set(0, 1.25, 0.9);
   mastLower.castShadow = true;
   const mastUpper = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.082, 0.088, 4.05, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.074, 0.08, 2.85, 12)),
     alfamartRedMat
   );
-  mastUpper.position.set(0, 4.62, 1.1);
+  mastUpper.position.set(0, 3.55, 0.9);
   mastUpper.castShadow = true;
   pylonGroup.add(mastLower, mastUpper);
 
   connectSegment(
     pylonGroup,
-    new THREE.Vector3(0, 6.38, 1.1),
-    new THREE.Vector3(0, 6.38, -1.02),
-    0.052,
-    0.052,
+    new THREE.Vector3(0, 4.78, 0.9),
+    new THREE.Vector3(0, 4.78, -0.84),
+    0.048,
+    0.048,
     alfamartRedMat,
     8
   );
   connectSegment(
     pylonGroup,
-    new THREE.Vector3(0, 3.92, 1.1),
-    new THREE.Vector3(0, 3.92, -1.02),
-    0.052,
-    0.052,
+    new THREE.Vector3(0, 2.82, 0.9),
+    new THREE.Vector3(0, 2.82, -0.84),
+    0.048,
+    0.048,
     alfamartRedMat,
     8
   );
 
   const pylonCabGeo = trackGeo(
-    new THREE.ExtrudeGeometry(createRoundedRectShape(2.18, 2.38, 0.22), {
-      depth: 0.28,
+    new THREE.ExtrudeGeometry(createRoundedRectShape(1.74, 1.92, 0.18), {
+      depth: 0.24,
       bevelEnabled: true,
-      bevelThickness: 0.036,
-      bevelSize: 0.034,
+      bevelThickness: 0.032,
+      bevelSize: 0.03,
       bevelSegments: 3,
     })
   );
-  pylonCabGeo.translate(0, 0, -0.14);
+  pylonCabGeo.translate(0, 0, -0.12);
   const pylonCab = new THREE.Mesh(pylonCabGeo, signHousingMat);
-  pylonCab.position.set(0, 5.15, -0.02);
+  pylonCab.position.set(0, 3.8, -0.02);
   pylonCab.rotation.y = -Math.PI / 2;
   pylonCab.castShadow = true;
   pylonGroup.add(pylonCab);
 
-  const pylonFaceGeo = trackGeo(new THREE.PlaneGeometry(2.04, 2.24));
+  const pylonFaceGeo = trackGeo(new THREE.PlaneGeometry(1.62, 1.8));
   const pylonFront = new THREE.Mesh(pylonFaceGeo, pylonFaceMat);
-  pylonFront.position.set(-0.18, 5.15, -0.02);
+  pylonFront.position.set(-0.155, 3.8, -0.02);
   pylonFront.rotation.y = -Math.PI / 2;
   const pylonBack = new THREE.Mesh(pylonFaceGeo, pylonFaceMat);
-  pylonBack.position.set(0.18, 5.15, -0.02);
+  pylonBack.position.set(0.155, 3.8, -0.02);
   pylonBack.rotation.y = Math.PI / 2;
   pylonGroup.add(pylonFront, pylonBack);
   group.add(pylonGroup);
@@ -2555,7 +2555,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // 11C. Terrace visitor placeholder (hidden in-game so rigged GLB NpcUnikommartPorchSitter renders!)
   const terraceVisitor = new THREE.Group();
   terraceVisitor.name = 'UnikommartTerraceVisitor';
-  terraceVisitor.position.set(-0.72, 1.36, 4.95);
+  terraceVisitor.position.set(-0.72, 1.2, 4.95);
   terraceVisitor.visible = false;
   connectSegment(
     terraceVisitor,
@@ -2590,7 +2590,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // 11D. Porch customer reference (exact 1.74m tall for scale tests; hidden in-game so rigged GLB NpcUnikommartDoorStudent renders!)
   const porchCustomer = new THREE.Group();
   porchCustomer.name = 'UnikommartPorchCustomer';
-  porchCustomer.position.set(-1.15, 0.88, -0.15);
+  porchCustomer.position.set(-1.15, 0.72, -0.15);
   porchCustomer.visible = false;
   connectSegment(
     porchCustomer,

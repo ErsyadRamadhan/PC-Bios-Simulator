@@ -197,8 +197,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const roofBounds = new THREE.Box3().setFromObject(
       mart.group.getObjectByName('UnikommartHippedRoof')!
     );
-    // Grand steep hipped terracotta roof rises >= 10.2m above sidewalk level (realistic 1:1 Street View height!)
-    expect(roofBounds.max.y - swY).toBeGreaterThanOrEqual(10.2);
+    // 1:1 hipped terracotta roof ridge rises ~7.05m above sidewalk level (realistic 1:1 Street View height)
+    expect(roofBounds.max.y - swY).toBeGreaterThanOrEqual(6.8);
+    expect(roofBounds.max.y - swY).toBeLessThanOrEqual(7.6);
     // Must stay strictly West of Kios/Lab intrusion guard (x <= -12.0)
     expect(roofBounds.max.x).toBeLessThanOrEqual(-12.0);
 

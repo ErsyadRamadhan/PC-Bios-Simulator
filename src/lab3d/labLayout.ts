@@ -195,6 +195,14 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       const t = Math.max(0, Math.min(1, (-47.3 - x) / 12.8));
       return COURTYARD_UPPER_Y + 0.08 - t * 2.65;
     }
+    // North Basement Exit Ramp & Portal beside UNIKOM OUT >>> totem (x = -52.5..-68.0, z = -118.8..-122.0)
+    if (x >= -62.5 && x <= -52.5 && z >= -122.0 && z <= -118.8) {
+      const tNorthExit = Math.max(0, Math.min(1, (-52.5 - x) / 10.0));
+      return COURTYARD_UPPER_Y + 0.08 - tNorthExit * 2.65;
+    }
+    if (x >= -68.0 && x < -62.5 && z >= -122.0 && z <= -118.8) {
+      return COURTYARD_UPPER_Y + 0.08 - 2.65;
+    }
     const onDipatiSidewalk =
       (x >= -47.2 && x <= -44.9 && z >= -134.0 && z <= 82.0) ||
       (x >= -32.1 && x <= -29.8 && z >= -134.0 && z <= 82.0 && (z < 42.0 || z > 49.2));
@@ -205,10 +213,11 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       : COURTYARD_UPPER_Y;
   }
 
-  // Unikommart (Alfamart) deep front parking apron + extended dining pavilion seamlessly flush with Jl. Dipati Ukur East sidewalk
+  // Unikommart (Alfamart) deep front parking apron + extended dining pavilion + open parking lot South of Warung Nasi SPG
   if (
     (x >= -29.8 && x <= -19.8 && z >= -16.8 && z <= 3.8) ||
-    (x >= -29.8 && x <= -23.3 && z >= 3.6 && z <= 14.2)
+    (x >= -29.8 && x <= -23.3 && z >= 3.6 && z <= 14.2) ||
+    (x >= -67.0 && x <= -47.2 && z >= -18.0 && z <= 2.0)
   ) {
     return COURTYARD_UPPER_Y + 0.08;
   }
@@ -459,7 +468,11 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5, maxZ: 42.5 },
   { id: 'kampus-dago-gate-pillar-s', minX: -26.7, maxX: -25.7, minZ: 48.7, maxZ: 49.7 },
   // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> RIGHT (-Z) to Gedung UNIKOM Miracle + Smart Building
-  { id: 'dipati-west-south-ruko', minX: -49.0, maxX: -47.2, minZ: -18.1, maxZ: 82.0 },
+  { id: 'dipati-west-parking-fence-n', minX: -47.6, maxX: -47.15, minZ: -18.1, maxZ: -13.8 },
+  { id: 'dipati-west-parking-fence-s', minX: -47.6, maxX: -47.15, minZ: -8.2, maxZ: 2.0 },
+  { id: 'unikom-spg-lot-rear', minX: -67.6, maxX: -67.0, minZ: -18.2, maxZ: 2.2 },
+  { id: 'unikom-spg-lot-south', minX: -67.4, maxX: -47.2, minZ: 1.9, maxZ: 2.4 },
+  { id: 'dipati-west-south-ruko', minX: -49.0, maxX: -47.2, minZ: 2.0, maxZ: 82.0 },
   // Walk-in 3-story Warung Nasi SPG (shifted +2.0m South/left: open sliding glass doorway z = -20.66 .. -19.58!)
   { id: 'warung-spg-north-wall', minX: -61.6, maxX: -47.2, minZ: -23.85, maxZ: -23.45 },
   { id: 'warung-spg-south-wall', minX: -61.6, maxX: -47.3, minZ: -18.35, maxZ: -17.95 },
@@ -482,6 +495,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-basement-planter-divider', minX: -59.8, maxX: -56.0, minZ: -62.12, maxZ: -61.6 },
   { id: 'unikom-basement-ramp-wall-n', minX: -60.2, maxX: -48.2, minZ: -66.05, maxZ: -65.55 },
   { id: 'unikom-basement-tunnel-end', minX: -75.6, maxX: -74.8, minZ: -65.6, maxZ: -62.0 },
+  { id: 'unikom-north-exit-tunnel-end', minX: -68.3, maxX: -67.7, minZ: -122.2, maxZ: -118.6 },
+  { id: 'unikom-north-exit-wall-n', minX: -68.0, maxX: -48.2, minZ: -122.8, maxZ: -122.1 },
   { id: 'unikom-pos-satpam', minX: -51.1, maxX: -48.1, minZ: -111.9, maxZ: -109.1 },
   { id: 'unikom-planter-near', minX: -49.0, maxX: -47.45, minZ: -42.0, maxZ: -24.0 },
   { id: 'unikom-planter-far', minX: -49.0, maxX: -47.45, minZ: -113.2, maxZ: -103.0 },

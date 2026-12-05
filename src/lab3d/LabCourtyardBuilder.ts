@@ -25,6 +25,8 @@ import {
   COURTYARD_EAST_RAMP_MIN_Z,
   COURTYARD_EAST_WING_Z_OFFSET,
   COURTYARD_PARKING_EXTRA_DEPTH,
+  COURTYARD_PARKING_LEDGE_SHIFT_Z,
+  COURTYARD_PARKING_LEDGE_Z,
   COURTYARD_SOUTH_OFFSET,
   COURTYARD_SOUTH_RAMP_MAX_Z,
   COURTYARD_UPPER_Y,
@@ -48,6 +50,13 @@ import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
+import {
+  resolvePlayerAgainstTraffic,
+  stepStreetTraffic,
+  type TrafficCollisionResult,
+  type TrafficFrameResult,
+  type TrafficPlayerInput,
+} from './StreetTrafficSystem';
 
 export interface LabCourtyardOptions {
   loadExternalModels?: boolean;
@@ -63,8 +72,15 @@ export interface LabCourtyardHandle {
     outdoorBlend: number,
     glassDoorOpen: boolean,
     courtyardWcDoorsOpen?: readonly boolean[],
-    hitsRadioStation?: number
-  ) => void;
+    hitsRadioStation?: number,
+    playerTrafficInput?: TrafficPlayerInput
+  ) => TrafficFrameResult | undefined;
+  resolveTrafficCollision: (
+    x: number,
+    z: number,
+    playerRadius: number,
+    playerGroundY: number
+  ) => TrafficCollisionResult;
   applyQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;
 }
@@ -238,6 +254,7 @@ export function buildLabCourtyard(
 
   const S = COURTYARD_SOUTH_OFFSET;
   const P = COURTYARD_PARKING_EXTRA_DEPTH;
+  const L = COURTYARD_PARKING_LEDGE_SHIFT_Z;
   const E = COURTYARD_EAST_BUILDING_OFFSET;
   const EWZ = COURTYARD_EAST_WING_Z_OFFSET;
   const southZoneGroup = new THREE.Group();
@@ -920,32 +937,45 @@ export function buildLabCourtyard(
   baseTerrain.receiveShadow = true;
   group.add(baseTerrain);
 
-  // Lower Courtyard rectangular paver field (y = 0: Lab, Lorong, Gedung Hits Radio, Pos Satpam, Tembok East parking)
+  // Lower Courtyard rectangular paver field (strictly outside Lab South wall z >= 7.44 -> reaches shifted South retaining wall)
+  const courtyardMinZ = ROOM_DEPTH / 2 + 0.04;
+  const courtyardMaxZ = COURTYARD_PARKING_LEDGE_Z + 0.6;
   const mainCourtyardFloor = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(41.8, 20.4 + S)),
+    trackGeo(new THREE.PlaneGeometry(41.8, courtyardMaxZ - courtyardMinZ)),
     courtyardPaverMat
   );
+  mainCourtyardFloor.name = 'MainCourtyardPaverFloor';
   mainCourtyardFloor.rotation.x = -Math.PI / 2;
-  mainCourtyardFloor.position.set(0.1, 0.0, 17.0 + S * 0.5);
+  mainCourtyardFloor.position.set(0.1, -0.002, (courtyardMinZ + courtyardMaxZ) * 0.5);
   mainCourtyardFloor.receiveShadow = true;
   group.add(mainCourtyardFloor);
 
-  // Photo 1 foreground mossy concrete slab on lower level (extends flush to base of vertical South retaining wall)
+  // Photo 1 foreground mossy concrete slab on lower level (extends flush to base of shifted vertical South retaining wall)
   const mossyConcretePad = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(14.0, 7.6)),
+    trackGeo(new THREE.PlaneGeometry(14.0, 7.6 + L)),
     mossyConcretePadMat
   );
   mossyConcretePad.rotation.x = -Math.PI / 2;
-  mossyConcretePad.position.set(-4.2, 0.012, 22.8 + S);
+  mossyConcretePad.position.set(-4.2, 0.012, 22.8 + S + L * 0.5);
   mossyConcretePad.receiveShadow = true;
   group.add(mossyConcretePad);
+
+  // Widened Image 3 lower walkway pad extending West beside Pos Satpam & Terracotta Annex up to shifted retaining wall
+  const satpamCorridorPad = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(17.0, 6.2)),
+    mossyConcretePadMat
+  );
+  satpamCorridorPad.rotation.x = -Math.PI / 2;
+  satpamCorridorPad.position.set(-17.8, 0.011, 27.2 + S);
+  satpamCorridorPad.receiveShadow = true;
+  group.add(satpamCorridorPad);
 
   // Photo 2 yellow double strip across central lower paving leading toward East Tanjakan
   addBox(group, 7.2, 0.006, 0.11, 5.2, 0.016, 19.6 + S, yellowPaintMat, false, true);
   addBox(group, 7.2, 0.006, 0.11, 5.2, 0.016, 19.85 + S, yellowPaintMat, false, true);
 
   // Upper Plateau Hexagonal Mossy Conblock Material (y = COURTYARD_UPPER_Y = 1.18m)
-  const southHexDepth = 13.6 + P;
+  const southHexDepth = 13.6 - L + P;
   const southHexRepeatY = 7.4 * (southHexDepth / 13.6);
   const southHexTex = hexConblockTex ? trackTex(hexConblockTex.clone()) : null;
   if (southHexTex) {
@@ -1079,12 +1109,12 @@ export function buildLabCourtyard(
   westWedgeCap.rotation.x = -rampPitch;
 
   // Continuous 90-degree vertical 1.18m Concrete Retaining Wall along the entire South drop-off
-  // (runs behind Pos Satpam, behind the lower motorcycle row, and meets the top of the Tanjakan West wedge cleanly at x=10.2)
+  // Shifted +L South to open a wide Image 3 lower corridor beside Pos Satpam & lower motorcycles!
   const southWallMinX = -28.6;
   const southWallMaxX = COURTYARD_EAST_RAMP_MIN_X + 0.05;
   const southWallLen = southWallMaxX - southWallMinX;
   const southWallCenterX = (southWallMinX + southWallMaxX) * 0.5;
-  const southWallZ = COURTYARD_SOUTH_RAMP_MAX_Z - 0.14;
+  const southWallZ = COURTYARD_PARKING_LEDGE_Z - 0.14;
   addBox(
     tanjakanGroup,
     southWallLen,
@@ -1121,17 +1151,66 @@ export function buildLabCourtyard(
     false,
     true
   );
+  // North-South concrete return wall closing the West drop-off of the East Tanjakan top landing (z = 33.6..37.2)
+  const returnWallZ = (COURTYARD_SOUTH_RAMP_MAX_Z + COURTYARD_PARKING_LEDGE_Z) * 0.5;
+  const returnWallX = COURTYARD_EAST_RAMP_MIN_X - 0.14;
+  addBox(
+    tanjakanGroup,
+    0.36,
+    COURTYARD_UPPER_Y,
+    L + 0.16,
+    returnWallX,
+    COURTYARD_UPPER_Y * 0.5,
+    returnWallZ,
+    weatheredGrayWallMat,
+    true,
+    true
+  );
+  addBox(
+    tanjakanGroup,
+    0.42,
+    0.14,
+    L + 0.22,
+    returnWallX,
+    COURTYARD_UPPER_Y + 0.02,
+    returnWallZ,
+    concreteMat,
+    true,
+    true
+  );
+  addBox(
+    tanjakanGroup,
+    0.38,
+    0.26,
+    L + 0.16,
+    returnWallX,
+    0.13,
+    returnWallZ,
+    darkPlinthMat,
+    false,
+    true
+  );
   group.add(tanjakanGroup);
 
-  // Expansive Upper LAPANG PARKIR Hexagonal Mossy Conblock Plaza (y = 1.18m, flush with top of Tanjakan & South wall)
+  // Expansive Upper LAPANG PARKIR Hexagonal Mossy Conblock Plaza (y = 1.18m, flush with shifted South retaining wall)
   const southHexLot = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(47.0 + E, southHexDepth)),
     southHexMat
   );
   southHexLot.rotation.x = -Math.PI / 2;
-  southHexLot.position.set(-5.1 + E * 0.5, COURTYARD_UPPER_Y + 0.015, 33.4 + S + P * 0.5);
+  southHexLot.position.set(-5.1 + E * 0.5, COURTYARD_UPPER_Y + 0.015, 33.4 + L * 0.5 + S + P * 0.5);
   southHexLot.receiveShadow = true;
   group.add(southHexLot);
+
+  // Seamless upper hex-paver patch across the East Tanjakan top landing (x = 15.8..20.4, z = 33.6..37.2)
+  const tanjakanLandingPad = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(4.8, L + 0.4)),
+    southHexMat
+  );
+  tanjakanLandingPad.rotation.x = -Math.PI / 2;
+  tanjakanLandingPad.position.set(18.1, COURTYARD_UPPER_Y + 0.015, COURTYARD_SOUTH_RAMP_MAX_Z + L * 0.5);
+  tanjakanLandingPad.receiveShadow = true;
+  group.add(tanjakanLandingPad);
 
   // Flush bright-concrete East PARKIR MOTOR strip (matches the distinct bright band along Kelas in satellite view)
   const motorStripY = COURTYARD_UPPER_Y + 0.024;
@@ -1141,12 +1220,12 @@ export function buildLabCourtyard(
   // Parallel weathered parking bay lines across LAPANG PARKIR (6 North-South lanes matching satellite view) & South divider (y = 1.202)
   const upperLineY = COURTYARD_UPPER_Y + 0.022;
   for (const lx of [-11.5, -7.8, -4.1, -0.4, 3.3, 7.0]) {
-    addBox(southZoneGroup, 0.12, 0.006, 21.6, lx, upperLineY, 38.0, fadedYellowLineMat, false, true);
+    addBox(southZoneGroup, 0.12, 0.006, 21.6 - L, lx, upperLineY, 38.0 + L * 0.5, fadedYellowLineMat, false, true);
   }
   // Crisp painted divider separating South PARKIR MOTOR row from open SPACE MOTOR bay behind it
   addBox(southZoneGroup, 23.6, 0.006, 0.14, 3.2, upperLineY, 35.7 + P, fadedYellowLineMat, false, true);
   for (const sx of [-15.3, -18.2, -21.1, -24.0]) {
-    addBox(southZoneGroup, 0.11, 0.006, 4.2, sx, upperLineY, 28.8, fadedYellowLineMat, false, true);
+    addBox(southZoneGroup, 0.11, 0.006, 4.2, sx, upperLineY, 28.8 + L, fadedYellowLineMat, false, true);
   }
   for (const sx of [-9.2, -12.2, -15.1, -18.0, -20.9]) {
     addBox(southZoneGroup, 0.11, 0.006, 4.2, sx, upperLineY, 36.2 + P, fadedYellowLineMat, false, true);
@@ -1157,9 +1236,9 @@ export function buildLabCourtyard(
     diagStripe.rotation.y = 0.55;
   }
 
-  // Yellow wheel-stops on Upper Car Lot
+  // Yellow wheel-stops on Upper Car Lot (shifted +L with North car row)
   for (const wx of [-16.8, -19.6, -22.5]) {
-    addBox(southZoneGroup, 1.35, 0.12, 0.22, wx, COURTYARD_UPPER_Y + 0.075, 26.85, yellowPaintMat, true, true);
+    addBox(southZoneGroup, 1.35, 0.12, 0.22, wx, COURTYARD_UPPER_Y + 0.075, 26.85 + L, yellowPaintMat, true, true);
   }
 
   // =========================================================================
@@ -1519,6 +1598,102 @@ export function buildLabCourtyard(
     cornerPalm.add(dryFrond);
   }
   satpamGroup.add(cornerPalm);
+
+  // Image 3 Real-Life Widened Corridor Landmarks:
+  // 1) Row of green & blue plastic campus waiting chairs along Terracotta Annex South veranda
+  const chairGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.52 }));
+  const chairBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.52 }));
+  const waitingBenchXs = [-26.2, -25.55, -24.9, -24.25, -23.1, -22.45, -21.8];
+  waitingBenchXs.forEach((cx, idx) => {
+    const cMat = idx === 1 || idx === 2 ? chairBlueMat : chairGreenMat;
+    addBox(satpamGroup, 0.48, 0.06, 0.44, cx, 0.45, 24.45, cMat, true, true);
+    addBox(satpamGroup, 0.48, 0.46, 0.06, cx, 0.68, 24.24, cMat, true, true);
+    addBox(satpamGroup, 0.05, 0.44, 0.36, cx, 0.22, 24.45, darkAluMat);
+  });
+  // Small blue utility bucket beside the corner pillar (Image 3 bottom-left detail!)
+  const bucket = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 10)),
+    chairBlueMat
+  );
+  bucket.position.set(-27.2, 0.17, 24.5);
+  satpamGroup.add(bucket);
+
+  // 2) Iconic White 2-Leg Metal Signboard: "UNIVERSITAS KOMPUTER INDONESIA — BEBAS NARKOBA" (Image 3 center!)
+  const narkobaSignGroup = new THREE.Group();
+  narkobaSignGroup.name = 'UnikomBebasNarkobaSign';
+  narkobaSignGroup.position.set(-24.4, 0, 27.2);
+  for (const lz of [-1.08, 1.08]) {
+    addBox(narkobaSignGroup, 0.075, 2.9, 0.075, 0, 1.45, lz, weatheredWhiteMat, true, true);
+  }
+  addBox(narkobaSignGroup, 0.09, 1.48, 2.28, 0, 2.2, 0, weatheredWhiteMat, true, true);
+
+  const narkobaTex = (() => {
+    const c = safeMakeCanvas(768, 480);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    ctx.fillStyle = '#ece9e1';
+    ctx.fillRect(0, 0, 768, 480);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 748, 460);
+    // Top-left blue UNIKOM crest & top-right circular emblem
+    ctx.fillStyle = '#0b4da2';
+    ctx.beginPath();
+    ctx.arc(92, 82, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(92, 82, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.arc(676, 82, 40, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(676, 82, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1f2937';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 42px sans-serif';
+    ctx.fillText('UNIVERSITAS KOMPUTER INDONESIA', 384, 185);
+    ctx.font = '800 36px sans-serif';
+    ctx.fillText('BERKOMITMEN MENCIPTAKAN LINGKUNGAN', 384, 255);
+    ctx.font = '900 54px sans-serif';
+    ctx.fillText('BEBAS', 278, 342);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillText('NARKOBA', 486, 342);
+    const tex = trackTex(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  const narkobaFaceMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: narkobaTex ?? undefined,
+      roughness: 0.62,
+    })
+  );
+  const narkobaFaceW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.18, 1.38)), narkobaFaceMat);
+  narkobaFaceW.position.set(-0.052, 2.2, 0);
+  narkobaFaceW.rotation.y = -Math.PI / 2;
+  const narkobaFaceE = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.18, 1.38)), narkobaFaceMat);
+  narkobaFaceE.position.set(0.052, 2.2, 0);
+  narkobaFaceE.rotation.y = Math.PI / 2;
+  narkobaSignGroup.add(narkobaFaceW, narkobaFaceE);
+  satpamGroup.add(narkobaSignGroup);
+
+  // 3) Shady tree trunk hugging the shifted South retaining edge behind the BEBAS NARKOBA sign (Image 3 right!)
+  const corrTree = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.32, 5.4, 10)),
+    palmBarkMat
+  );
+  corrTree.position.set(-21.8, 2.7, 29.1);
+  corrTree.castShadow = true;
+  satpamGroup.add(corrTree);
+
   southZoneGroup.add(satpamGroup);
 
   // RELOCATED BETUAH DIMENSIONAL PORTAL RIGHT BESIDE POS SATPAM
@@ -2769,12 +2944,12 @@ export function buildLabCourtyard(
   carLotGroup.name = 'CarParkingLot';
   const vehicleResources = createCampusVehicleResources();
   const carSpecs: CampusCarSpec[] = [
-    // North Car Row in front of Pos Satpam & Terracotta Annex (Photos 1 & 8)
+    // North Car Row in front of Pos Satpam & Terracotta Annex (shifted +L with retaining ledge)
     {
       id: 'black-accord',
       x: -16.8,
       y: 0.015,
-      z: 28.4,
+      z: 28.4 + L,
       rotY: 0.12,
       archetype: 'SEDAN_CLASSIC',
       bodyHex: 0x101318,
@@ -2786,7 +2961,7 @@ export function buildLabCourtyard(
       id: 'silver-brv',
       x: -19.6,
       y: 0.015,
-      z: 28.0,
+      z: 28.0 + L,
       rotY: 0.1,
       archetype: 'SUV',
       bodyHex: 0xc8ced6,
@@ -2798,7 +2973,7 @@ export function buildLabCourtyard(
       id: 'black-rush',
       x: -22.5,
       y: 0.015,
-      z: 27.8,
+      z: 27.8 + L,
       rotY: 0.08,
       archetype: 'SUV',
       bodyHex: 0x171a20,
@@ -2810,7 +2985,7 @@ export function buildLabCourtyard(
       id: 'white-mpv',
       x: -25.4,
       y: 0.015,
-      z: 27.6,
+      z: 27.6 + L,
       rotY: 0.06,
       archetype: 'MPV',
       bodyHex: 0xf1f5f9,
@@ -2916,12 +3091,10 @@ export function buildLabCourtyard(
   // are built in full walkable 3D by DagoToUnikomStreetBuilder right along x = -38.5!
   perimeterGroup.add(westStreetGroup);
 
-  // Distant lush tree treeline behind West street border & South wall (keeps Kampus Dago Main Gate z = 42..49 wide open!)
+  // Distant lush tree treeline behind West street border & South wall (keeps Kampus Dago front parking vista wide open!)
   const backdropTrees: Array<[number, number, number]> = [
     [-31.2, 22.0, 5.8],
-    [-32.0, 26 + S, 6.2],
-    [-31.5, 34.0, 6.0],
-    [-32.5, 56.0, 6.4],
+    [-32.5, 60.0, 6.0],
     [-26, 47.5 + S + P, 6.2],
     [-18, 48.0 + S + P, 6.0],
     [-10, 48.0 + S + P, 6.0],
@@ -3952,6 +4125,11 @@ export function buildLabCourtyard(
 
   scene.add(group);
 
+  const allTrafficAgents = [
+    ...livingWorld.trafficAgents,
+    ...dagoToUnikom.trafficAgents,
+  ];
+
   // =========================================================================
   // 13. UPDATE, QUALITY SCALING & CLEAN DISPOSAL
   // =========================================================================
@@ -3963,8 +4141,9 @@ export function buildLabCourtyard(
     outdoorBlend: number,
     glassDoorOpen: boolean,
     courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
-    hitsRadioStation = 0
-  ) => {
+    hitsRadioStation = 0,
+    playerTrafficInput?: TrafficPlayerInput
+  ): TrafficFrameResult | undefined => {
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
     const timeSec = nowMs * 0.001;
     const outdoorVisible = blend >= 0.05 || glassDoorOpen;
@@ -3975,12 +4154,14 @@ export function buildLabCourtyard(
       courtyardSun.castShadow = wantSunShadow;
     }
 
+    let trafficResult: TrafficFrameResult | undefined;
     if (outdoorVisible) {
       windTimeUniform.value = timeSec;
       skyDomeHandle.update(timeSec);
-      livingWorld.update(dtSec, timeSec, outdoorVisible);
+      livingWorld.update(dtSec, timeSec, outdoorVisible, false);
       expansions.update(timeSec, hitsRadioStation);
-      dagoToUnikom.update(dtSec, timeSec, outdoorVisible);
+      dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false);
+      trafficResult = stepStreetTraffic(allTrafficAgents, dtSec, playerTrafficInput);
       if (blend >= 0.05) {
         driftingLeaves.update(dtSec, timeSec);
         betuahPortal.update(timeSec, 1.0);
@@ -4007,6 +4188,7 @@ export function buildLabCourtyard(
         wcDoorPivots[i].rotation.y = targetAngle;
       }
     }
+    return trafficResult;
   };
 
   const applyQuality = (quality: GraphicsQuality) => {
@@ -4057,11 +4239,20 @@ export function buildLabCourtyard(
     textures.forEach((t) => t.dispose());
   };
 
+  const resolveTrafficCollision = (
+    x: number,
+    z: number,
+    playerRadius: number,
+    playerGroundY: number
+  ): TrafficCollisionResult =>
+    resolvePlayerAgainstTraffic(x, z, playerRadius, playerGroundY, allTrafficAgents);
+
   return {
     group,
     interactables,
     assetsReady,
     update,
+    resolveTrafficCollision,
     applyQuality,
     dispose,
   };

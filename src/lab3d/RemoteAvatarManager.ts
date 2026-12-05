@@ -38,6 +38,90 @@ export interface RemoteAvatarManagerOptions {
   autoLoadAssets?: boolean;
 }
 
+export interface RagdollStateParams {
+  active: boolean;
+  progress: number;
+  airborne: boolean;
+  spinAngle: number;
+  tumblePitch: number;
+  tumbleRoll?: number;
+  standUpBlend: number;
+  velX?: number;
+  velY?: number;
+  velZ?: number;
+  impactJolt?: number;
+  faceDown?: boolean;
+  seed?: number;
+}
+
+interface SpringChannel {
+  p: number;
+  v: number;
+}
+
+interface RagdollSpringState {
+  spinePitch: SpringChannel;
+  spineTwist: SpringChannel;
+  headPitch: SpringChannel;
+  headRoll: SpringChannel;
+  leftArmFlail: SpringChannel;
+  rightArmFlail: SpringChannel;
+  leftLegFlail: SpringChannel;
+  rightLegFlail: SpringChannel;
+  lastJolt: number;
+  activeTime: number;
+}
+
+function createRagdollSpringState(): RagdollSpringState {
+  return {
+    spinePitch: { p: 0, v: 0 },
+    spineTwist: { p: 0, v: 0 },
+    headPitch: { p: 0, v: 0 },
+    headRoll: { p: 0, v: 0 },
+    leftArmFlail: { p: 0, v: 0 },
+    rightArmFlail: { p: 0, v: 0 },
+    leftLegFlail: { p: 0, v: 0 },
+    rightLegFlail: { p: 0, v: 0 },
+    lastJolt: 0,
+    activeTime: 0,
+  };
+}
+
+function resetRagdollSpringState(s: RagdollSpringState): void {
+  s.spinePitch.p = 0;
+  s.spinePitch.v = 0;
+  s.spineTwist.p = 0;
+  s.spineTwist.v = 0;
+  s.headPitch.p = 0;
+  s.headPitch.v = 0;
+  s.headRoll.p = 0;
+  s.headRoll.v = 0;
+  s.leftArmFlail.p = 0;
+  s.leftArmFlail.v = 0;
+  s.rightArmFlail.p = 0;
+  s.rightArmFlail.v = 0;
+  s.leftLegFlail.p = 0;
+  s.leftLegFlail.v = 0;
+  s.rightLegFlail.p = 0;
+  s.rightLegFlail.v = 0;
+  s.lastJolt = 0;
+  s.activeTime = 0;
+}
+
+function stepSpring(
+  ch: SpringChannel,
+  target: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): number {
+  const h = Math.min(0.05, Math.max(0.001, dt));
+  const accel = (target - ch.p) * stiffness - ch.v * damping;
+  ch.v = THREE.MathUtils.clamp(ch.v + accel * h, -18, 18);
+  ch.p = THREE.MathUtils.clamp(ch.p + ch.v * h, -2.5, 2.5);
+  return ch.p;
+}
+
 export interface LocalAvatarUpdateParams {
   playerId: string;
   avatarColor: string;
@@ -50,6 +134,7 @@ export interface LocalAvatarUpdateParams {
   jumpPrep?: number;
   jumpLanding?: number;
   airSpeed?: number;
+  ragdoll?: RagdollStateParams | null;
   emote: PlayerEmoteId | null;
   dtSec: number;
 }
@@ -138,6 +223,7 @@ interface AvatarEntry {
   isSpeaking: boolean;
   baseColor: string;
   speakingPulsePhase: number;
+  ragdollSpring: RagdollSpringState;
 }
 
 const VARIANT_ASSETS: Record<AvatarVariant, VariantAssetUrls> = {
@@ -951,6 +1037,7 @@ export class RemoteAvatarManager {
       isSpeaking: false,
       baseColor: colorHex || '#f07b3f',
       speakingPulsePhase: 0,
+      ragdollSpring: createRagdollSpringState(),
     };
 
     const template = this.templates.get(variant);
@@ -1303,7 +1390,8 @@ export class RemoteAvatarManager {
       params.verticalVelocity,
       params.jumpPrep ?? 0,
       params.jumpLanding ?? 0,
-      params.airSpeed ?? 0
+      params.airSpeed ?? 0,
+      params.ragdoll ?? null
     );
   }
 
@@ -1315,7 +1403,8 @@ export class RemoteAvatarManager {
     verticalVelocity: number,
     jumpPrep = 0,
     jumpLanding = 0,
-    airSpeed = 0
+    airSpeed = 0,
+    ragdoll: RagdollStateParams | null = null
   ): void {
       const isSeated = entry.animationState === 'seated';
 
@@ -1343,6 +1432,276 @@ export class RemoteAvatarManager {
         const danceGroove = Math.sin(t * 7.2);
         const danceHalf = Math.sin(t * 3.6);
         const danceBounce = Math.abs(danceGroove);
+
+        const ragdollActive = Boolean(ragdoll?.active && !isSeated);
+        if (ragdollActive && ragdoll) {
+          const sp = entry.ragdollSpring;
+          sp.activeTime += clampedDt;
+          const standUp = THREE.MathUtils.clamp(ragdoll.standUpBlend, 0, 1);
+          const sprawl = 1 - standUp;
+          const seed = ragdoll.seed ?? 1.7;
+          const asym = Math.sin(seed * 2.13) >= 0 ? 1 : -1;
+          const velY = ragdoll.velY ?? 0;
+          const horizSpeed = Math.hypot(ragdoll.velX ?? 0, ragdoll.velZ ?? 0);
+          const jolt = ragdoll.impactJolt ?? 0;
+
+          // Inject crisp physical shock impulses into independent spring channels on hit & each asphalt bounce
+          if (jolt > sp.lastJolt + 0.14) {
+            const kick = jolt * 11.5;
+            sp.spinePitch.v += (ragdoll.airborne ? -0.8 : 0.9) * kick;
+            sp.spineTwist.v += asym * 0.75 * kick;
+            sp.headPitch.v += (ragdoll.airborne ? -1.1 : 1.2) * kick;
+            sp.headRoll.v += -asym * 0.95 * kick;
+            sp.leftArmFlail.v += (0.85 + 0.3 * Math.sin(seed)) * kick;
+            sp.rightArmFlail.v += -(0.85 + 0.3 * Math.cos(seed)) * kick;
+            sp.leftLegFlail.v += -asym * 0.7 * kick;
+            sp.rightLegFlail.v += asym * 0.65 * kick;
+          }
+          sp.lastJolt = jolt;
+
+          const airFlailWave = Math.sin(sp.activeTime * 9.5 + seed);
+          const airFlailCos = Math.cos(sp.activeTime * 8.2 + seed * 0.7);
+          const slideDrag = THREE.MathUtils.clamp(horizSpeed / 6.5, 0, 1);
+          const vertDrag = THREE.MathUtils.clamp(-velY / 6.0, -1, 1);
+
+          const spineP = stepSpring(
+            sp.spinePitch,
+            ragdoll.airborne ? -0.35 + vertDrag * 0.45 : 0.14 + slideDrag * 0.18,
+            ragdoll.airborne ? 24 : 30,
+            5.2,
+            clampedDt
+          );
+          const spineT = stepSpring(
+            sp.spineTwist,
+            ragdoll.airborne ? asym * 0.42 * airFlailWave : asym * 0.22 * (1 - standUp),
+            20,
+            4.8,
+            clampedDt
+          );
+          const headP = stepSpring(
+            sp.headPitch,
+            ragdoll.airborne ? -0.42 + vertDrag * 0.55 : -0.26 + slideDrag * 0.2,
+            26,
+            4.4,
+            clampedDt
+          );
+          const headR = stepSpring(
+            sp.headRoll,
+            ragdoll.airborne ? asym * 0.45 * airFlailCos : asym * 0.32,
+            22,
+            4.2,
+            clampedDt
+          );
+          const lArmF = stepSpring(
+            sp.leftArmFlail,
+            ragdoll.airborne ? 0.65 * airFlailWave + vertDrag * 0.5 : 0.35 * slideDrag,
+            18,
+            3.8,
+            clampedDt
+          );
+          const rArmF = stepSpring(
+            sp.rightArmFlail,
+            ragdoll.airborne ? -0.65 * airFlailCos + vertDrag * 0.5 : -0.32 * slideDrag,
+            18,
+            3.8,
+            clampedDt
+          );
+          const lLegF = stepSpring(
+            sp.leftLegFlail,
+            ragdoll.airborne ? 0.55 * airFlailCos - vertDrag * 0.35 : 0.18 * slideDrag,
+            20,
+            4.2,
+            clampedDt
+          );
+          const rLegF = stepSpring(
+            sp.rightLegFlail,
+            ragdoll.airborne ? -0.55 * airFlailWave - vertDrag * 0.35 : -0.2 * slideDrag,
+            20,
+            4.2,
+            clampedDt
+          );
+
+          // Multi-phase GTA get-up curve: early brace/roll -> mid push-up crouch -> upright stand
+          const braceT = THREE.MathUtils.clamp(standUp / 0.42, 0, 1);
+          const pushUpT = THREE.MathUtils.clamp((standUp - 0.35) / 0.45, 0, 1);
+          const finalStandT = THREE.MathUtils.clamp((standUp - 0.72) / 0.28, 0, 1);
+          const crouchPeak = Math.sin(pushUpT * Math.PI);
+
+          const liePitch = ragdoll.faceDown ? Math.PI * 0.47 : -Math.PI * 0.47;
+          const bodyPitch = ragdoll.airborne
+            ? ragdoll.tumblePitch
+            : THREE.MathUtils.lerp(
+                liePitch,
+                0.28 * crouchPeak * (1 - finalStandT),
+                THREE.MathUtils.smoothstep(standUp, 0.08, 0.92)
+              );
+          const bodyRoll = ragdoll.airborne
+            ? (ragdoll.tumbleRoll ?? 0.26 * asym)
+            : THREE.MathUtils.lerp(
+                (ragdoll.tumbleRoll ?? 0.14 * asym) * 0.55 + spineT * 0.16,
+                0,
+                standUp
+              );
+
+          entry.bodyGroup.position.y = ragdoll.airborne
+            ? 0.56
+            : THREE.MathUtils.lerp(0.15, 0, THREE.MathUtils.smoothstep(standUp, 0.18, 0.96)) -
+              crouchPeak * 0.12;
+          entry.bodyGroup.rotation.x = bodyPitch;
+          entry.bodyGroup.rotation.y = THREE.MathUtils.lerp(0, ragdoll.spinAngle, sprawl);
+          entry.bodyGroup.rotation.z = bodyRoll;
+
+          if (rigged.activeState !== 'idle') {
+            rigged.actions[rigged.activeState]?.fadeOut(0.06);
+            rigged.actions.idle?.reset().fadeIn(0.06).play();
+            rigged.activeState = 'idle';
+          }
+          // Pause mixer during active ragdoll sprawl so idle animation never stiffens limp limbs
+          if (standUp > 0.35) {
+            rigged.mixer.update(clampedDt * standUp * 0.65);
+          }
+
+          const { bones, model } = rigged;
+          const poseW = 1 - finalStandT * 0.85;
+          if (bones.hips) {
+            bones.hips.position.set(0, rigged.restHipsY - crouchPeak * 0.14, 0);
+            bones.hips.rotation.set(spineP * 0.22 * sprawl, spineT * 0.32 * sprawl, headR * 0.12 * sprawl);
+          }
+          if (bones.spine) {
+            bones.spine.rotation.set(
+              (spineP * 0.55 + crouchPeak * 0.35) * poseW,
+              spineT * 0.45 * sprawl,
+              spineT * 0.22 * sprawl
+            );
+          }
+          if (bones.spine1) {
+            bones.spine1.rotation.set(
+              (spineP * 0.38 + crouchPeak * 0.2) * poseW,
+              spineT * 0.35 * sprawl,
+              -headR * 0.16 * sprawl
+            );
+          }
+          if (bones.spine2) {
+            bones.spine2.rotation.set(spineP * 0.24 * sprawl, spineT * 0.25 * sprawl, 0);
+          }
+          if (bones.neck) {
+            bones.neck.rotation.set(headP * 0.4 * sprawl, headR * 0.3 * sprawl, headR * 0.25 * sprawl);
+          }
+          if (bones.head) {
+            bones.head.rotation.set(headP * 0.65 * sprawl, headR * 0.55 * sprawl, headR * 0.35 * sprawl);
+          }
+          if (bones.leftHand) {
+            bones.leftHand.rotation.set(0.35 * lArmF * sprawl, 0, 0.25 * sprawl);
+          }
+          if (bones.rightHand) {
+            bones.rightHand.rotation.set(0.35 * rArmF * sprawl, 0, -0.25 * sprawl);
+          }
+          if (bones.leftFoot) {
+            bones.leftFoot.rotation.set((0.45 + 0.25 * lLegF) * sprawl, 0, 0);
+          }
+          if (bones.rightFoot) {
+            bones.rightFoot.rotation.set((0.45 + 0.25 * rLegF) * sprawl, 0, 0);
+          }
+
+          model.updateMatrixWorld(true);
+          // Dynamic limb kinematics: flailing in air -> limp sprawl -> bracing/pushing up off pavement
+          const armBraceFwd = braceT * (1 - finalStandT) * 0.72;
+          const armBraceDown = -braceT * (1 - finalStandT) * 0.55;
+          const legCrouchFwd = (braceT * 0.48 + crouchPeak * 0.42) * (1 - finalStandT);
+
+          aimBoneInModelSpace(
+            model,
+            bones.leftUpLeg,
+            0.24 + 0.14 * lLegF,
+            -0.84 + 0.2 * lLegF,
+            0.3 + 0.42 * lLegF + legCrouchFwd,
+            0,
+            0.3,
+            0.95,
+            poseW
+          );
+          aimBoneInModelSpace(
+            model,
+            bones.leftLeg,
+            0.14 + 0.1 * lLegF,
+            -0.86,
+            -0.46 - 0.38 * Math.abs(lLegF) - legCrouchFwd * 0.85,
+            0,
+            0.3,
+            0.95,
+            poseW
+          );
+          aimBoneInModelSpace(
+            model,
+            bones.rightUpLeg,
+            -0.22 + 0.14 * rLegF,
+            -0.88 + 0.18 * rLegF,
+            -0.14 + 0.42 * rLegF + legCrouchFwd * 0.85,
+            0,
+            0.3,
+            0.95,
+            poseW
+          );
+          aimBoneInModelSpace(
+            model,
+            bones.rightLeg,
+            -0.14 + 0.1 * rLegF,
+            -0.9,
+            -0.38 - 0.35 * Math.abs(rLegF) - legCrouchFwd * 0.75,
+            0,
+            0.3,
+            0.95,
+            poseW
+          );
+          aimBoneInModelSpace(
+            model,
+            bones.leftArm,
+            0.84 - armBraceFwd * 0.45,
+            -0.08 + 0.58 * lArmF + armBraceDown,
+            0.34 + 0.48 * lArmF + armBraceFwd,
+            -0.3,
+            0.5,
+            0.8,
+            poseW
+          );
+          aimBoneInModelSpace(
+            model,
+            bones.leftForeArm,
+            0.62 - armBraceFwd * 0.3,
+            0.24 + 0.55 * lArmF + armBraceDown * 0.6,
+            0.6 + 0.4 * Math.abs(lArmF) + armBraceFwd * 0.4,
+            -0.4,
+            0.5,
+            0.7,
+            poseW
+          );
+          aimBoneInModelSpace(
+            model,
+            bones.rightArm,
+            -0.82 + armBraceFwd * 0.45,
+            -0.24 + 0.58 * rArmF + armBraceDown,
+            -0.22 + 0.48 * rArmF + armBraceFwd,
+            0.3,
+            0.5,
+            0.8,
+            poseW
+          );
+          aimBoneInModelSpace(
+            model,
+            bones.rightForeArm,
+            -0.58 + armBraceFwd * 0.3,
+            -0.08 + 0.55 * rArmF + armBraceDown * 0.6,
+            0.52 + 0.4 * Math.abs(rArmF) + armBraceFwd * 0.4,
+            0.4,
+            0.5,
+            0.7,
+            poseW
+          );
+          return;
+        }
+        if (entry.ragdollSpring.activeTime > 0) {
+          resetRagdollSpringState(entry.ragdollSpring);
+        }
 
         entry.bodyGroup.position.y = baseSeatY;
         entry.bodyGroup.rotation.x = 0;
@@ -1742,7 +2101,59 @@ export class RemoteAvatarManager {
       entry.bodyGroup.rotation.y *= 1 - alpha;
 
       // Fallback rig faces -Z, so +X rotation swings downward limbs forward (-Z) and up (+Y)
-      if (emote === 'RAISE_HAND') {
+      if (ragdoll?.active && !isSeated) {
+        const sp = entry.ragdollSpring;
+        sp.activeTime += clampedDt;
+        const standUp = THREE.MathUtils.clamp(ragdoll.standUpBlend, 0, 1);
+        const sprawl = 1 - standUp;
+        const seed = ragdoll.seed ?? 1.7;
+        const jolt = ragdoll.impactJolt ?? 0;
+        if (jolt > sp.lastJolt + 0.14) {
+          sp.leftArmFlail.v += jolt * 10;
+          sp.rightArmFlail.v -= jolt * 10;
+          sp.leftLegFlail.v += jolt * 7;
+          sp.rightLegFlail.v -= jolt * 7;
+        }
+        sp.lastJolt = jolt;
+        const flailL = stepSpring(
+          sp.leftArmFlail,
+          ragdoll.airborne ? Math.sin(sp.activeTime * 9.5 + seed) * 0.7 : 0.2,
+          18,
+          3.8,
+          clampedDt
+        );
+        const flailR = stepSpring(
+          sp.rightArmFlail,
+          ragdoll.airborne ? -Math.cos(sp.activeTime * 8.5 + seed) * 0.7 : -0.2,
+          18,
+          3.8,
+          clampedDt
+        );
+        const liePitch = ragdoll.faceDown ? Math.PI * 0.47 : -Math.PI * 0.47;
+
+        entry.bodyGroup.position.y = THREE.MathUtils.lerp(
+          0,
+          ragdoll.airborne ? 0.56 : 0.16,
+          sprawl
+        );
+        entry.bodyGroup.rotation.x = THREE.MathUtils.lerp(
+          0,
+          ragdoll.airborne ? ragdoll.tumblePitch : liePitch,
+          sprawl
+        );
+        entry.bodyGroup.rotation.y = THREE.MathUtils.lerp(0, ragdoll.spinAngle, sprawl);
+        entry.bodyGroup.rotation.z = THREE.MathUtils.lerp(
+          0,
+          ragdoll.tumbleRoll ?? (ragdoll.airborne ? 0.26 : 0.14),
+          sprawl
+        );
+        fallback.leftArm.rotation.x = (0.95 + flailL * 0.65) * sprawl;
+        fallback.rightArm.rotation.x = (-0.62 + flailR * 0.65) * sprawl;
+        fallback.leftArm.rotation.z = (-0.78 - Math.abs(flailL) * 0.35) * sprawl;
+        fallback.rightArm.rotation.z = (0.82 + Math.abs(flailR) * 0.35) * sprawl;
+        fallback.leftLeg.rotation.x = (0.46 + flailR * 0.4) * sprawl;
+        fallback.rightLeg.rotation.x = (-0.24 + flailL * 0.4) * sprawl;
+      } else if (emote === 'RAISE_HAND') {
         fallback.rightArm.rotation.x = 2.85 + Math.sin(t * 3.6) * 0.08;
         fallback.rightArm.rotation.z = 0.14;
         fallback.leftArm.rotation.x *= 1 - alpha;

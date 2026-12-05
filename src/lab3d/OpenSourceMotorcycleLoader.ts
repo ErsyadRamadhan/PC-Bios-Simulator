@@ -87,6 +87,10 @@ export interface MotorcycleGlbSlot {
   leanZ?: number;
   /** Whether the GLB bike should cast directional shadows */
   castShadow?: boolean;
+  /** Moving street traffic motorcycles ride upright with bright glowing headlights/taillights */
+  isTraffic?: boolean;
+  /** Optional callback invoked once the GLB mounts with local bounds and any dedicated taillight material */
+  onMounted?: (info: { bikeBounds: THREE.Box3; tailMat: THREE.MeshPhysicalMaterial | null }) => void;
 }
 
 export interface OpenSourceMotorcycleManager {
@@ -132,7 +136,8 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
   const upgradeAuxMaterial = (
     src: THREE.Material,
     texturedPbr: boolean,
-    bodyHex: number
+    bodyHex: number,
+    isTraffic = false
   ): THREE.Material => {
     const std = src as THREE.MeshStandardMaterial;
     const col = std.color ? std.color.clone() : new THREE.Color(0xcccccc);
@@ -199,7 +204,7 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
       new THREE.MeshPhysicalMaterial({
         color: col,
         emissive: isLamp ? col : new THREE.Color(0x000000),
-        emissiveIntensity: isLamp ? 0.18 : 0,
+        emissiveIntensity: isLamp ? (isTraffic ? 1.55 : 0.18) : 0,
         roughness: isLamp ? 0.14 : 0.36,
         metalness: isLamp ? 0.1 : 0.22,
         clearcoat: isLamp ? 1.0 : 0.3,
@@ -251,6 +256,7 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
 
                 // Cache upgraded non-paint materials per template material so draw/material overhead stays minimal
                 const sharedAuxCache = new Map<THREE.Material, THREE.Material>();
+                const sharedTrafficAuxCache = new Map<THREE.Material, THREE.Material>();
 
                 for (const slot of assetSlots) {
                   const profile = VARIANT_PROFILES[slot.variant];
@@ -262,17 +268,41 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
                   const clone = gltf.scene.clone(true);
 
                   const paintMat = !profile.texturedPbr ? getClearcoatPaintMat(slot.bodyHex) : null;
+                  let dedicatedTailMat: THREE.MeshPhysicalMaterial | null = null;
                   const mapMat = (src: THREE.Material): THREE.Material => {
                     if (!profile.texturedPbr && paintMat && profile.paintMaterialNames.includes(src.name)) {
                       return paintMat;
                     }
-                    if (profile.texturedPbr) {
-                      return upgradeAuxMaterial(src, true, slot.bodyHex);
+                    if (slot.isTraffic && slot.onMounted && !profile.texturedPbr) {
+                      const std = src as THREE.MeshStandardMaterial;
+                      if (std.color) {
+                        const hsl = { h: 0, s: 0, l: 0 };
+                        std.color.getHSL(hsl);
+                        if (hsl.s > 0.45 && (hsl.h < 0.06 || hsl.h > 0.92)) {
+                          if (!dedicatedTailMat) {
+                            dedicatedTailMat = trackMat(
+                              new THREE.MeshPhysicalMaterial({
+                                color: std.color.clone(),
+                                emissive: new THREE.Color(0xff1111),
+                                emissiveIntensity: 0.45,
+                                roughness: 0.14,
+                                metalness: 0.1,
+                                clearcoat: 1.0,
+                              })
+                            );
+                          }
+                          return dedicatedTailMat;
+                        }
+                      }
                     }
-                    let cached = sharedAuxCache.get(src);
+                    if (profile.texturedPbr) {
+                      return upgradeAuxMaterial(src, true, slot.bodyHex, Boolean(slot.isTraffic));
+                    }
+                    const cache = slot.isTraffic ? sharedTrafficAuxCache : sharedAuxCache;
+                    let cached = cache.get(src);
                     if (!cached) {
-                      cached = upgradeAuxMaterial(src, false, slot.bodyHex);
-                      sharedAuxCache.set(src, cached);
+                      cached = upgradeAuxMaterial(src, false, slot.bodyHex, Boolean(slot.isTraffic));
+                      cache.set(src, cached);
                     }
                     return cached;
                   };
@@ -308,7 +338,9 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
                   aligned.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
 
                   holder.add(aligned);
-                  holder.rotation.z = slot.leanZ ?? 0.085;
+                  holder.rotation.z = slot.leanZ ?? (slot.isTraffic ? 0 : 0.085);
+                  holder.updateMatrixWorld(true);
+                  const localBounds = slot.onMounted ? new THREE.Box3().setFromObject(holder) : null;
                   slot.bikeRoot.add(holder);
                   // Detach procedural fallback subtree once the GLB mounts so Three.js skips traversing it
                   slot.fallbackGroup.visible = false;
@@ -319,6 +351,9 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
                     n.updateMatrix();
                     n.matrixAutoUpdate = false;
                   });
+                  if (localBounds && slot.onMounted) {
+                    slot.onMounted({ bikeBounds: localBounds, tailMat: dedicatedTailMat });
+                  }
                 }
                 resolve();
               },

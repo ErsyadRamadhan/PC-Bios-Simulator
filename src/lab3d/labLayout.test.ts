@@ -27,6 +27,7 @@ import {
   COURTYARD_L2_FLOOR_Y,
   COURTYARD_BLUE_STAIR_BOUNDS,
   COURTYARD_PARKING_EXTRA_DEPTH,
+  COURTYARD_PARKING_LEDGE_SHIFT_Z,
   COURTYARD_RESTROOM_TERRACE_Y,
   COURTYARD_SOUTH_OFFSET,
   COURTYARD_UPPER_Y,
@@ -34,6 +35,7 @@ import {
   LAB_COLLIDERS,
   PLAYER_RADIUS,
   POS_SATPAM_PORTAL_POSE,
+  ROOM_DEPTH,
   SPAWN_POSE,
   WORKSTATION_SLOTS,
   getCourtyardGroundY,
@@ -516,6 +518,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
     const S = COURTYARD_SOUTH_OFFSET;
     const P = COURTYARD_PARKING_EXTRA_DEPTH;
+    const L = COURTYARD_PARKING_LEDGE_SHIFT_Z;
     const EWZ = COURTYARD_EAST_WING_Z_OFFSET;
 
     // Walkable LORONG alley between LAB (-7.6) and Old Kelas (-10.2)
@@ -545,9 +548,9 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const climbTanjakan = resolvePlayerMovement(18.0, 20.0 + S, 18.0, 27.5 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(climbTanjakan).toEqual({ x: 18.0, z: 27.5 + S });
 
-    // Open flat top landing lets player turn West onto LAPANG PARKIR AND go straight South into the KELAS central aisle
-    const turnOntoLapangParkir = resolvePlayerMovement(18.0, 28.4 + S, 12.0, 28.4 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(turnOntoLapangParkir).toEqual({ x: 12.0, z: 28.4 + S });
+    // Open flat top landing lets player turn West onto LAPANG PARKIR (past shifted ledge) AND go straight South into KELAS aisle
+    const turnOntoLapangParkir = resolvePlayerMovement(18.0, 28.4 + S + L, 12.0, 28.4 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(turnOntoLapangParkir).toEqual({ x: 12.0, z: 28.4 + S + L });
     const intoKelasAisle = resolvePlayerMovement(19.0, 28.4 + S, 19.0, 18.0 + S + EWZ, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(intoKelasAisle).toEqual({ x: 19.0, z: 18.0 + S + EWZ });
 
@@ -555,23 +558,27 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedRampCurb = resolvePlayerMovement(16.4, 23.5 + S, 15.2, 23.5 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedRampCurb.x).toBe(16.4);
 
-    // Old ramp zone (x = 12.5) is now closed by the continuous 90-degree vertical South retaining wall
-    const blockedOldRampZone = resolvePlayerMovement(12.5, 25.8 + S, 12.5, 26.5 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedOldRampZone.z).toBe(25.8 + S);
+    // Old ramp zone (x = 12.5) is closed by the shifted 90-degree vertical South retaining wall
+    const blockedOldRampZone = resolvePlayerMovement(12.5, 25.8 + S + L, 12.5, 26.8 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedOldRampZone.z).toBe(25.8 + S + L);
+
+    // Widened Pos Satpam / Image 3 lower corridor (z = 32..36.8) is flat and openly walkable!
+    const wideSatpamCorridor = resolvePlayerMovement(-13.0, 27.6 + S, -22.0, 27.6 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(wideSatpamCorridor).toEqual({ x: -22.0, z: 27.6 + S });
 
     // Walk smoothly into the expanded LAPANG PARKIR and South-West car parking lot
-    const southEastPlaza = resolvePlayerMovement(4.0, 27.4 + S, 4.0, 31.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(southEastPlaza).toEqual({ x: 4.0, z: 31.0 + S });
+    const southEastPlaza = resolvePlayerMovement(4.0, 27.4 + S + L, 4.0, 31.0 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(southEastPlaza).toEqual({ x: 4.0, z: 31.0 + S + L });
 
     // Vertical South retaining wall blocks walking straight through from lower motorcycle yard onto upper plaza
-    const blockedSouthStep = resolvePlayerMovement(0, 25.8 + S, 0, 26.5 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedSouthStep.z).toBe(25.8 + S);
+    const blockedSouthStep = resolvePlayerMovement(0, 25.8 + S + L, 0, 26.8 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSouthStep.z).toBe(25.8 + S + L);
 
-    const southWestCarLot = resolvePlayerMovement(-9.0, 32.0 + S, -14.0, 32.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(southWestCarLot).toEqual({ x: -14.0, z: 32.0 + S });
+    const southWestCarLot = resolvePlayerMovement(-9.0, 32.0 + S + L, -14.0, 32.0 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(southWestCarLot).toEqual({ x: -14.0, z: 32.0 + S + L });
 
-    const farWestCarLot = resolvePlayerMovement(-14.0, 32.0 + S, -22.0, 32.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(farWestCarLot).toEqual({ x: -22.0, z: 32.0 + S });
+    const farWestCarLot = resolvePlayerMovement(-14.0, 32.0 + S + L, -22.0, 32.0 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(farWestCarLot).toEqual({ x: -22.0, z: 32.0 + S + L });
 
     // Outdoor obstacles stay solid even if glassDoorOpen === false (player closed door behind them)
     const blockedSatpam = resolvePlayerMovement(-11.8, 21.0 + S, -14.2, 21.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
@@ -588,11 +595,11 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedEastDivider = resolvePlayerMovement(14.5, 18.0 + S + EWZ, 16.2, 18.0 + S + EWZ, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedEastDivider.x).toBe(14.5);
 
-    const blockedBlackAccord = resolvePlayerMovement(-16.8, 32.0 + S, -16.8, 28.4 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedBlackAccord.z).toBe(32.0 + S);
+    const blockedBlackAccord = resolvePlayerMovement(-16.8, 32.0 + S + L, -16.8, 28.4 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedBlackAccord.z).toBe(32.0 + S + L);
 
     // Expanded open LAPANG PARKIR allows walking freely across the central lot
-    const expandedParkingAisle = resolvePlayerMovement(0, 32.0 + S, 0, 44.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    const expandedParkingAisle = resolvePlayerMovement(0, 32.0 + S + L, 0, 44.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(expandedParkingAisle).toEqual({ x: 0, z: 44.0 + S });
 
     const blockedYellowHatch = resolvePlayerMovement(-13.6, 32.5 + S + P, -13.6, 36.2 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
@@ -622,8 +629,14 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
 
     expect(courtyard.group.getObjectByName('LabExteriorShell')).toBeDefined();
+    const mainPaver = courtyard.group.getObjectByName('MainCourtyardPaverFloor');
+    expect(mainPaver).toBeDefined();
+    courtyard.group.updateMatrixWorld(true);
+    const mainPaverBox = new THREE.Box3().setFromObject(mainPaver!);
+    expect(mainPaverBox.min.z).toBeGreaterThanOrEqual(ROOM_DEPTH / 2);
     expect(courtyard.group.getObjectByName('GedungHitsRadio')).toBeDefined();
     expect(courtyard.group.getObjectByName('PosSatpamBuilding')).toBeDefined();
+    expect(courtyard.group.getObjectByName('UnikomBebasNarkobaSign')).toBeDefined();
     expect(courtyard.group.getObjectByName('OldTerracottaBuilding')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomSkylineTower')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomTwoStoryBuilding')).toBeDefined();
@@ -649,15 +662,16 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(getCourtyardGroundY(-3.75, 8.6)).toBe(0);
     expect(getCourtyardGroundY(0, 18.0)).toBe(0); // Spacious flat setback in front of Lab
     expect(getCourtyardGroundY(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z)).toBe(0);
-    expect(getCourtyardGroundY(0, 25.0 + S)).toBe(0); // Flat lower motorcycle yard right in front of vertical South wall
-    expect(getCourtyardGroundY(0, 26.8 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Immediate 90-degree step up to Upper Plaza
-    expect(getCourtyardGroundY(12.5, 25.0 + S)).toBe(0); // Old ramp zone is now flat lower yard in front of vertical retaining wall
+    expect(getCourtyardGroundY(0, 29.0 + S)).toBe(0); // Widened lower corridor in front of shifted South wall
+    expect(getCourtyardGroundY(-16.0, 27.6 + S)).toBe(0); // Widened Pos Satpam / Image 3 walkway corridor
+    expect(getCourtyardGroundY(0, 26.8 + S + L)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Immediate 90-degree step up to Upper Plaza
+    expect(getCourtyardGroundY(12.5, 29.0 + S)).toBe(0); // Flat lower yard in front of shifted retaining wall
     expect(getCourtyardGroundY(18.0, 20.0 + S)).toBe(0); // Base of relocated East Tanjakan
     expect(getCourtyardGroundY(18.0, 23.6 + S)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2); // Midpoint of relocated East Tanjakan ramp
     expect(getCourtyardGroundY(18.0, 27.5 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Flat landing at top of Tanjakan
     expect(getCourtyardGroundY(19.0, 18.0 + S + EWZ)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3); // Raised terrace inside KELAS aisle
-    expect(getCourtyardGroundY(-14.0, 32.0 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
-    expect(getCourtyardGroundY(4.0, 31.0 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(-14.0, 32.0 + S + L)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(4.0, 31.0 + S + L)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
     expect(courtyard.group.getObjectByName('SouthTallConcreteWall')).toBeDefined();
     expect(courtyard.group.getObjectByName('CoveredParkingShelter')).toBeDefined();
     expect(courtyard.group.getObjectByName('CarParkingLot')).toBeDefined();

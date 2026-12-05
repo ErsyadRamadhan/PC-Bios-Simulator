@@ -1,0 +1,1233 @@
+import * as THREE from 'three';
+
+export interface KampusDagoFrontOptions {
+  y: number;
+  swY: number;
+  pavingMat?: THREE.Material;
+}
+
+export interface KampusDagoOppositeKiosksOptions {
+  swY: number;
+}
+
+export interface SimpleSceneHandle {
+  group: THREE.Group;
+  dispose: () => void;
+}
+
+function makeCanvasTexture(
+  textures: THREE.Texture[],
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, cw: number, ch: number) => void,
+  repeatX = 1,
+  repeatY = 1
+): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  draw(ctx, w, h);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.needsUpdate = true;
+  textures.push(tex);
+  return tex;
+}
+
+/**
+ * Photo 1: 1:1 Kampus Dago UNIKOM front parking entrance along Jl. Dipati Ukur
+ * (x = -30.8 .. -25.1, z = 34 .. 58).
+ * Wide-open paving-block parking vista framed by two mossy Bandung street trees
+ * with hanging staghorn ferns (tanduk rusa), leaning utility pole, heavy bundled
+ * black overhead cables, low rustic rope-post barrier, left green waiting chairs,
+ * and right corner shelter + scooter — zero fake solid blue arch blocking the view.
+ */
+export function buildKampusDagoFrontParking(
+  options: KampusDagoFrontOptions
+): SimpleSceneHandle {
+  const { y: Y, swY: SW_Y } = options;
+  const group = new THREE.Group();
+  group.name = 'KampusDagoMainGate';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    geometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    materials.push(m);
+    return m;
+  };
+
+  const addBox = (
+    parent: THREE.Object3D,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    mat: THREE.Material,
+    name?: string,
+    castShadow = false
+  ): THREE.Mesh => {
+    const m = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, d)), mat);
+    m.position.set(x, y, z);
+    if (name) m.name = name;
+    m.castShadow = castShadow;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  // Materials
+  const pavingMat =
+    options.pavingMat ??
+    trackMat(new THREE.MeshStandardMaterial({ color: 0xb7b2a4, roughness: 0.9 }));
+  const fadedLineMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.88 })
+  );
+  const mossyBarkMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x4b463d, roughness: 0.94 })
+  );
+  const mossPatchMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c7742, roughness: 0.92 })
+  );
+  const canopyDarkMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2f5f24, roughness: 0.85 })
+  );
+  const canopyMidMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x457c2f, roughness: 0.82 })
+  );
+  const canopyLightMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x679e41, roughness: 0.8 })
+  );
+  const fernShieldMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.9 })
+  );
+  const fernFrondMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x97be64,
+      roughness: 0.78,
+      side: THREE.DoubleSide,
+    })
+  );
+  const poleGalvMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45, metalness: 0.6 })
+  );
+  const cableBlackMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.72, metalness: 0.15 })
+  );
+  const ropeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xc2b294, roughness: 0.92 })
+  );
+  const rustPostMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.78, metalness: 0.35 })
+  );
+  const shelterWoodMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.86 })
+  );
+  const zincMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x78828f, roughness: 0.52, metalness: 0.45 })
+  );
+  const scooterRedMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.28 })
+  );
+  const darkSlateMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1f242c, roughness: 0.75 })
+  );
+
+  // 1. Open weathered paving-block driveway apron bridging Jl. Dipati Ukur into Kampus Dago lot
+  addBox(group, 4.7, 0.14, 20.0, -27.45, Y - 0.05, 47.5, pavingMat);
+  // Subtle faded double parking bay lines extending East across the open apron
+  for (const lz of [43.5, 46.8, 50.1]) {
+    addBox(group, 4.2, 0.008, 0.12, -27.4, Y + 0.025, lz, fadedLineMat);
+  }
+
+  // 2. Two towering hero mossy Bandung street trees with hanging 3D staghorn ferns (tanduk rusa)
+  const addStaghornFern = (
+    parent: THREE.Object3D,
+    fx: number,
+    fy: number,
+    fz: number,
+    rotY: number,
+    scale = 1.0
+  ) => {
+    const fern = new THREE.Group();
+    fern.name = 'StaghornFernCluster';
+    fern.position.set(fx, fy, fz);
+    fern.rotation.y = rotY;
+
+    const shield = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.24 * scale, 10, 8)),
+      fernShieldMat
+    );
+    shield.scale.set(0.6, 1.1, 1.0);
+    fern.add(shield);
+
+    for (let i = 0; i < 7; i += 1) {
+      const spread = (i - 3) * 0.22;
+      const frond = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.11 * scale, 0.82 * scale, 0.025 * scale)),
+        fernFrondMat
+      );
+      frond.position.set(
+        -0.12 * scale - Math.abs(spread) * 0.08 * scale,
+        -0.38 * scale,
+        spread * 0.32 * scale
+      );
+      frond.rotation.z = -0.26 - (i % 2) * 0.12;
+      frond.rotation.x = spread * 0.45;
+      fern.add(frond);
+    }
+    parent.add(fern);
+  };
+
+  const addHeroMossyStreetTree = (tx: number, tz: number, seed: number) => {
+    const tree = new THREE.Group();
+    tree.name = `KampusDagoHeroTree_${seed}`;
+    tree.position.set(tx, SW_Y, tz);
+
+    const trunk = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.32, 0.44, 6.2, 12)),
+      mossyBarkMat
+    );
+    trunk.position.y = 3.1;
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    tree.add(trunk);
+
+    // Organic lichen/moss bark patches
+    for (let m = 0; m < 4; m += 1) {
+      const patch = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.36, 0.41, 0.72, 10)),
+        mossPatchMat
+      );
+      patch.position.set((m % 2 === 0 ? -1 : 1) * 0.04, 1.1 + m * 1.15, (m % 3 - 1) * 0.03);
+      tree.add(patch);
+    }
+
+    // Forked main limbs arching high over the driveway & sidewalk
+    const limbs: [number, number, number, number, number][] = [
+      [-0.75, 5.6, -0.55, 0.55, 0.48],
+      [0.85, 5.9, 0.45, -0.52, -0.36],
+      [-0.4, 6.1, 0.9, 0.35, -0.58],
+      [0.5, 5.8, -0.85, -0.35, 0.54],
+    ];
+    for (const [bx, by, bz, rx, rz] of limbs) {
+      const br = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.11, 0.21, 3.2, 8)),
+        mossyBarkMat
+      );
+      br.position.set(bx, by, bz);
+      br.rotation.set(rx, 0, rz);
+      br.castShadow = true;
+      tree.add(br);
+    }
+
+    // Layered botanical crown kept strictly max.x <= -26.2 so zero UpperCarLot intrusion
+    const crownPuffs: [number, number, number, number, number][] = [
+      [0, 7.6, 0, 2.6, 0],
+      [-1.5, 6.9, -1.2, 2.0, 1],
+      [1.4, 7.1, 1.1, 1.9, 2],
+      [-1.3, 6.7, 1.5, 2.1, 1],
+      [1.3, 6.8, -1.4, 1.85, 0],
+      [0.1, 8.5, 0.2, 2.0, 2],
+    ];
+    for (const [cx, cy, cz, r, matIdx] of crownPuffs) {
+      const puff = new THREE.Mesh(
+        trackGeo(new THREE.DodecahedronGeometry(r, 1)),
+        matIdx === 0 ? canopyDarkMat : matIdx === 1 ? canopyMidMat : canopyLightMat
+      );
+      puff.scale.set(1.15, 0.68, 1.15);
+      puff.position.set(cx, cy, cz);
+      puff.castShadow = true;
+      tree.add(puff);
+    }
+
+    // Photo 1 iconic hanging staghorn ferns (tanduk rusa) mounted on street-facing (-X) mossy bark
+    addStaghornFern(tree, -0.38, 2.35, -0.18, 0.15, 1.08);
+    addStaghornFern(tree, -0.34, 2.72, 0.26, -0.25, 0.94);
+
+    group.add(tree);
+  };
+
+  addHeroMossyStreetTree(-29.5, 38.4, 1);
+  addHeroMossyStreetTree(-29.5, 52.2, 2);
+
+  // 3. Leaning galvanized street utility pole & heavy bundled black overhead utility cables (Photo 1)
+  const telkomPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.055, 0.08, 7.4, 10)),
+    poleGalvMat
+  );
+  telkomPole.position.set(-29.3, SW_Y + 3.65, 41.2);
+  telkomPole.rotation.x = -0.07; // characteristic slight lean matching Photo 1 left-center
+  group.add(telkomPole);
+
+  const cableSpecs: [number, number, number, number][] = [
+    [3.85, 0.24, 0.045, -29.45],
+    [3.92, 0.22, 0.04, -29.38],
+    [4.0, 0.28, 0.036, -29.52],
+    [4.45, 0.34, 0.022, -29.35],
+    [4.85, 0.3, 0.02, -29.42],
+    [5.18, 0.36, 0.018, -29.5],
+  ];
+  for (const [cy, sag, radius, cx] of cableSpecs) {
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(cx, SW_Y + cy, 33.5),
+      new THREE.Vector3(cx, SW_Y + cy - sag, 45.8),
+      new THREE.Vector3(cx, SW_Y + cy, 58.0)
+    );
+    const cable = new THREE.Mesh(
+      trackGeo(new THREE.TubeGeometry(curve, 16, radius, 6, false)),
+      cableBlackMat
+    );
+    group.add(cable);
+  }
+
+  // 4. Low rustic rope-and-post barrier along South half of parking frontage (z = 49.4..57.0)
+  //    Leaves North/center driveway (z = 42.0..49.2) completely wide open!
+  const ropePostZs = [49.4, 51.8, 54.4, 57.0];
+  for (let i = 0; i < ropePostZs.length; i += 1) {
+    const pz = ropePostZs[i];
+    const post = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.035, 0.042, 0.82, 8)),
+      rustPostMat
+    );
+    post.position.set(-29.3, Y + 0.41, pz);
+    group.add(post);
+
+    if (i < ropePostZs.length - 1) {
+      const nextZ = ropePostZs[i + 1];
+      const ropeCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-29.3, Y + 0.68, pz),
+        new THREE.Vector3(-29.3, Y + 0.56, (pz + nextZ) * 0.5),
+        new THREE.Vector3(-29.3, Y + 0.68, nextZ)
+      );
+      const rope = new THREE.Mesh(
+        trackGeo(new THREE.TubeGeometry(ropeCurve, 8, 0.015, 5, false)),
+        ropeMat
+      );
+      group.add(rope);
+    }
+  }
+
+  // 5. Right/South foreground corner rustic shelter overhang & parked red scooter (Photo 1 right)
+  addBox(group, 2.6, 0.14, 3.4, -26.4, Y + 2.65, 56.0, zincMat);
+  for (const [sx, sz] of [
+    [-27.5, 54.5],
+    [-27.5, 57.5],
+    [-25.3, 54.5],
+    [-25.3, 57.5],
+  ] as const) {
+    addBox(group, 0.12, 2.65, 0.12, sx, Y + 1.325, sz, shelterWoodMat);
+  }
+  // Parked red commuter scooter peeking on far right edge
+  const redScooter = new THREE.Group();
+  redScooter.position.set(-27.2, Y, 54.6);
+  redScooter.rotation.y = -0.35;
+  addBox(redScooter, 0.46, 0.42, 1.35, 0, 0.56, 0, scooterRedMat);
+  addBox(redScooter, 0.44, 0.5, 0.24, 0, 0.82, 0.52, scooterRedMat);
+  addBox(redScooter, 0.56, 0.06, 0.06, 0, 1.06, 0.48, darkSlateMat);
+  for (const wz of [0.52, -0.5]) {
+    const w = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.11, 10)), darkSlateMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(0, 0.24, wz);
+    redScooter.add(w);
+  }
+  group.add(redScooter);
+
+  // 7. Compact green Bandung street direction signpost tucked cleanly on North sidewalk edge
+  const duPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.048, 0.058, 3.6, 10)),
+    poleGalvMat
+  );
+  duPole.position.set(-30.5, SW_Y + 1.8, 35.6);
+  group.add(duPole);
+  const signTex = makeCanvasTexture(textures, 512, 144, (ctx, w, h) => {
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 38px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('JL. DIPATI UKUR', w * 0.5, h * 0.36);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '700 28px sans-serif';
+    ctx.fillText('GEDUNG UNIKOM 70m →', w * 0.5, h * 0.72);
+  });
+  const signMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: signTex ?? undefined,
+      roughness: 0.45,
+    })
+  );
+  const signBoard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.72, 1.95)), [
+    signMat,
+    signMat,
+    darkSlateMat,
+    darkSlateMat,
+    darkSlateMat,
+    darkSlateMat,
+  ]);
+  signBoard.position.set(-30.5, SW_Y + 3.25, 35.6);
+  group.add(signBoard);
+
+  return {
+    group,
+    dispose: () => {
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
+    },
+  };
+}
+
+/**
+ * Photos 2, 3, 4: 1:1 row of 5 iconic Bandung roadside kiosks directly across Jl. Dipati Ukur
+ * from Kampus Dago (x = -47.6 front face, extending West, z = 57.8 South down to z = 18.8 North):
+ * 1. FAMILY Photocopy + Canon + Grab Jastip + Gerobak Kaca Blue Tarp (z = 57.8..49.2)
+ * 2. Kios Hijau 2 Lantai + Tangga Putar Biru + Curved Canopy + Blue Gable Roof (z = 49.2..42.2)
+ * 3. METRO Digital P.Copy/Print/Laser 24 Jam + Etalase Kaca + Tangga Besi + GoFood (z = 42.2..34.0)
+ * 4. SAMBAL MANGGA CAK KOHAR + L2 Batako DISEWAKAN + AC + Pintu Harmonika (z = 34.0..26.2)
+ * 5. Canon imageRUNNER Digital Copier / Printing (z = 26.2..18.8)
+ */
+export function buildKampusDagoOppositeKiosks(
+  options: KampusDagoOppositeKiosksOptions
+): SimpleSceneHandle {
+  const { swY: SW_Y } = options;
+  const group = new THREE.Group();
+  group.name = 'KampusDagoOppositeKiosks';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    geometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    materials.push(m);
+    return m;
+  };
+
+  const addBox = (
+    parent: THREE.Object3D,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    mat: THREE.Material,
+    name?: string,
+    castShadow = false
+  ): THREE.Mesh => {
+    const m = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, d)), mat);
+    m.position.set(x, y, z);
+    if (name) m.name = name;
+    m.castShadow = castShadow;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  const addEastPlane = (
+    parent: THREE.Object3D,
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    z: number,
+    mat: THREE.Material,
+    name?: string
+  ): THREE.Mesh => {
+    const p = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, h)), mat);
+    p.position.set(x, y, z);
+    p.rotation.y = Math.PI / 2;
+    if (name) p.name = name;
+    parent.add(p);
+    return p;
+  };
+
+  // Shared procedural textures
+  const zincTex = makeCanvasTexture(
+    textures,
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#7c858f';
+      ctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 16) {
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(x, 0, 6, h);
+        ctx.fillStyle = 'rgba(20,25,30,0.22)';
+        ctx.fillRect(x + 8, 0, 5, h);
+      }
+      ctx.fillStyle = 'rgba(110, 74, 48, 0.14)';
+      ctx.fillRect(0, h * 0.65, w, h * 0.35);
+    },
+    3,
+    1
+  );
+
+  const batakoTex = makeCanvasTexture(
+    textures,
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#9ca3af';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#6b7280';
+      ctx.lineWidth = 3;
+      const rows = 8;
+      const rh = h / rows;
+      for (let r = 0; r < rows; r += 1) {
+        const y = r * rh;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+        const off = r % 2 === 0 ? 0 : 32;
+        for (let x = off; x < w; x += 64) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + rh);
+          ctx.stroke();
+        }
+      }
+    },
+    3,
+    2
+  );
+
+  const harmonikaTex = makeCanvasTexture(
+    textures,
+    256,
+    256,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 14) {
+        ctx.fillStyle = '#292524';
+        ctx.fillRect(x, 0, 8, h);
+        ctx.fillStyle = '#44403c';
+        ctx.fillRect(x + 8, 0, 2, h);
+      }
+    },
+    2,
+    1
+  );
+
+  // Shared materials
+  const weatheredPlasterMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcfd3d0, roughness: 0.9 })
+  );
+  const whiteWallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xedf1f4, roughness: 0.78 })
+  );
+  const limeGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x43a832, roughness: 0.68 })
+  );
+  const brightGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3f9e2f, roughness: 0.72 })
+  );
+  const blueGableMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1662b4, roughness: 0.56 })
+  );
+  const spiralBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2a78b8, roughness: 0.44, metalness: 0.45 })
+  );
+  const metroRedWallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x8f2e2b, roughness: 0.84 })
+  );
+  const darkWoodMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 })
+  );
+  const lightWoodMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xa67c52, roughness: 0.82 })
+  );
+  const darkInteriorMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.92 })
+  );
+  const warmInteriorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x3b352c,
+      emissive: 0x453520,
+      emissiveIntensity: 0.28,
+      roughness: 0.85,
+    })
+  );
+  const zincRoofMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: zincTex ?? undefined,
+      roughness: 0.58,
+      metalness: 0.42,
+    })
+  );
+  const batakoMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: batakoTex ?? undefined,
+      roughness: 0.94,
+    })
+  );
+  const harmonikaMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: harmonikaTex ?? undefined,
+      roughness: 0.54,
+      metalness: 0.52,
+    })
+  );
+  const steelDarkMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.52, metalness: 0.6 })
+  );
+  const whiteTileMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 })
+  );
+  const brownCanopyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x8a7254,
+      transparent: true,
+      opacity: 0.76,
+      roughness: 0.32,
+      side: THREE.DoubleSide,
+    })
+  );
+  const blueTarpMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1e88e5, roughness: 0.72, side: THREE.DoubleSide })
+  );
+  const glassCaseMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xcbe4f0,
+      transparent: true,
+      opacity: 0.46,
+      roughness: 0.12,
+      metalness: 0.1,
+    })
+  );
+  const redAccentMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: 0.62 })
+  );
+  const orangeRackMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd9532f, roughness: 0.55, metalness: 0.35 })
+  );
+  const goFoodRedMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.38 })
+  );
+  const cableBlackMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.75 })
+  );
+  const silverMetalMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.65 })
+  );
+
+  // Helper: compact parked commuter scooter tucked neatly in front of kiosks
+  const addParkedScooter = (
+    parent: THREE.Object3D,
+    x: number,
+    z: number,
+    rotY: number,
+    bodyHex: number
+  ) => {
+    const s = new THREE.Group();
+    s.position.set(x, SW_Y, z);
+    s.rotation.y = rotY;
+    const bMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.34, metalness: 0.25 })
+    );
+    addBox(s, 0.42, 0.38, 1.32, 0, 0.54, 0, bMat);
+    addBox(s, 0.44, 0.48, 0.24, 0, 0.8, 0.5, bMat);
+    addBox(s, 0.54, 0.05, 0.05, 0, 1.02, 0.46, steelDarkMat);
+    addBox(s, 0.34, 0.12, 0.56, 0, 0.76, -0.15, steelDarkMat);
+    for (const wz of [0.5, -0.48]) {
+      const w = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10)),
+        steelDarkMat
+      );
+      w.rotation.z = Math.PI / 2;
+      w.position.set(0, 0.22, wz);
+      s.add(w);
+    }
+    parent.add(s);
+  };
+
+  // Helper: glass display case (etalase kaca) stocked with colorful snack/stationery boxes
+  const addEtalaseKaca = (parent: THREE.Object3D, x: number, z: number, lenZ: number) => {
+    const e = new THREE.Group();
+    e.position.set(x, SW_Y, z);
+    addBox(e, 0.56, 0.96, lenZ, 0, 0.48, 0, glassCaseMat);
+    // Aluminum frame bars
+    addBox(e, 0.58, 0.04, lenZ + 0.02, 0, 0.96, 0, silverMetalMat);
+    addBox(e, 0.58, 0.06, lenZ + 0.02, 0, 0.03, 0, silverMetalMat);
+    addBox(e, 0.54, 0.03, lenZ - 0.04, 0, 0.48, 0, silverMetalMat);
+    // Colorful interior stationery/snack stock rows
+    const colors = [0xeab308, 0xef4444, 0x3b82f6, 0x22c55e, 0xf97316];
+    const count = Math.max(3, Math.floor(lenZ / 0.34));
+    for (let i = 0; i < count; i += 1) {
+      const iz = -lenZ * 0.4 + (i / Math.max(1, count - 1)) * lenZ * 0.8;
+      const itemMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.65 })
+      );
+      addBox(e, 0.32, 0.16, 0.22, 0, 0.62, iz, itemMat);
+      addBox(e, 0.34, 0.18, 0.24, 0, 0.22, iz, itemMat);
+    }
+    parent.add(e);
+  };
+
+  const frontX = -47.6;
+
+  // =========================================================================
+  // KIOS 1: FAMILY PHOTOCOPY + CANON + GRAB JASTIP + GEROBAK BLUE TARP (z = 57.8..49.2)
+  // =========================================================================
+  const familyGroup = new THREE.Group();
+  familyGroup.name = 'KiosFamilyPhotocopy';
+  const famZ = 53.5;
+  addBox(familyGroup, 10.2, 6.4, 8.6, frontX - 5.1, SW_Y + 3.2, famZ, weatheredPlasterMat, undefined, true);
+  // Open shop recess
+  addBox(familyGroup, 1.4, 2.75, 7.6, frontX - 0.65, SW_Y + 1.4, famZ, warmInteriorMat);
+  // Red shop columns & interior photocopy machines
+  for (const pz of [57.2, 54.4, 51.8, 49.6]) {
+    addBox(familyGroup, 0.24, 2.8, 0.24, frontX - 0.08, SW_Y + 1.4, pz, redAccentMat);
+  }
+  addBox(familyGroup, 0.72, 0.95, 1.1, frontX - 0.9, SW_Y + 0.48, 55.4, whiteWallMat);
+  addBox(familyGroup, 0.72, 0.95, 1.1, frontX - 0.9, SW_Y + 0.48, 52.8, whiteWallMat);
+  // Orange-red metal corner rack/stair on right edge (Photo 2!)
+  addBox(familyGroup, 0.32, 2.1, 1.4, frontX - 0.1, SW_Y + 1.25, 50.6, orangeRackMat);
+
+  // Wide overhanging sloped corrugated zinc roof
+  const famRoof = addBox(familyGroup, 12.2, 0.16, 8.9, frontX - 4.8, SW_Y + 6.55, famZ, zincRoofMat, undefined, true);
+  famRoof.rotation.z = -0.14;
+
+  // Giant faded red vinyl banner "FAMILY" (Photo 2)
+  const familyBannerTex = makeCanvasTexture(textures, 768, 384, (ctx, w, h) => {
+    ctx.fillStyle = '#b9382e';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(0, 0, w, 32);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 96px Georgia, serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('FAMILY', 56, 125);
+    ctx.font = '700 26px sans-serif';
+    ctx.fillText('Melayani :', 68, 178);
+    ctx.font = '600 22px sans-serif';
+    ctx.fillText('• Photo Copy   • Laminating', 52, 224);
+    ctx.fillText('• Jilid Hard   • Jilid Soft', 52, 260);
+    ctx.fillText('• Cetak Photo  • Jilid Ring Kawat', 52, 296);
+    ctx.fillText('• ATK, DLL', 52, 332);
+    ctx.fillText('Laminating', 470, 120);
+    ctx.fillText('Jilid Hard / Soft', 470, 165);
+    ctx.fillText('Cetak Photo', 470, 210);
+    ctx.fillText('Jilid Ring Kawat', 470, 255);
+    ctx.fillText('ATK, DLL', 470, 300);
+  });
+  const familyBannerMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: familyBannerTex ?? undefined, roughness: 0.72 })
+  );
+  addEastPlane(familyGroup, 7.6, 2.55, frontX + 0.35, SW_Y + 4.45, famZ, familyBannerMat);
+
+  // 3 white/red Canon lightboxes on left + yellow-green Grab Jastip sign on right (Photo 2)
+  const canonSmallTex = makeCanvasTexture(textures, 256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#e5e7eb';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#c62828';
+    ctx.font = '900 44px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Canon', w * 0.5, 52);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '700 18px sans-serif';
+    ctx.fillText('imageRUNNER', w * 0.5, 82);
+    ctx.fillText('DIGITAL COPIER', w * 0.5, 106);
+  });
+  const canonSmallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: canonSmallTex ?? undefined, roughness: 0.55 })
+  );
+  for (const cz of [56.6, 55.2, 53.8]) {
+    addBox(familyGroup, 0.16, 0.78, 1.24, frontX + 0.25, SW_Y + 2.68, cz, whiteWallMat);
+    addEastPlane(familyGroup, 1.2, 0.74, frontX + 0.34, SW_Y + 2.68, cz, canonSmallMat);
+  }
+  const jastipTex = makeCanvasTexture(textures, 384, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#d9f99d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, 140, w, 52);
+    ctx.fillStyle = '#14532d';
+    ctx.font = '700 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Family Photocopy 122', w * 0.5, 48);
+    ctx.font = '900 32px sans-serif';
+    ctx.fillText('Grab Jastip', w * 0.5, 102);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 22px sans-serif';
+    ctx.fillText('JASTIP KAMPUS DU', w * 0.5, 172);
+  });
+  const jastipMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: jastipTex ?? undefined, roughness: 0.45 })
+  );
+  addBox(familyGroup, 0.18, 1.15, 2.25, frontX + 0.28, SW_Y + 2.68, 51.3, whiteWallMat);
+  addEastPlane(familyGroup, 2.2, 1.1, frontX + 0.38, SW_Y + 2.68, 51.3, jastipMat);
+
+  // Iconic Photo 2 street food cart (Gerobak Kaca) topped with bright BLUE TARP & 2 stones!
+  const gerobak = new THREE.Group();
+  gerobak.name = 'GerobakKacaBlueTarp';
+  gerobak.position.set(frontX + 1.25, SW_Y, 51.4);
+  addBox(gerobak, 0.78, 0.72, 1.56, 0, 0.54, 0, weatheredPlasterMat, undefined, true);
+  addBox(gerobak, 0.74, 0.72, 1.5, 0, 1.26, 0, glassCaseMat);
+  // Corner frame uprights
+  for (const [gx, gz] of [
+    [-0.36, -0.74],
+    [0.36, -0.74],
+    [-0.36, 0.74],
+    [0.36, 0.74],
+  ] as const) {
+    addBox(gerobak, 0.05, 1.68, 0.05, gx, 0.9, gz, silverMetalMat);
+  }
+  // Blue tarp roof draped over top + 2 stone weights on top (Photo 2!)
+  const tarp = addBox(gerobak, 1.12, 0.05, 1.88, 0.02, 1.78, 0, blueTarpMat);
+  tarp.rotation.z = -0.1;
+  addBox(gerobak, 0.16, 0.1, 0.14, 0.14, 1.85, 0.46, weatheredPlasterMat);
+  addBox(gerobak, 0.14, 0.09, 0.16, -0.1, 1.86, -0.42, weatheredPlasterMat);
+  // Cart wheels
+  for (const wz of [-0.55, 0.55]) {
+    const cw = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.07, 10)),
+      steelDarkMat
+    );
+    cw.rotation.z = Math.PI / 2;
+    cw.position.set(0.32, 0.18, wz);
+    gerobak.add(cw);
+  }
+  familyGroup.add(gerobak);
+  addParkedScooter(familyGroup, frontX + 1.3, 55.2, 1.1, 0x1e293b);
+
+  group.add(familyGroup);
+
+  // =========================================================================
+  // KIOS 2: KIOS HIJAU 2 LANTAI + TANGGA PUTAR BIRU + ATAP PELANA BIRU (z = 49.2..42.2)
+  // =========================================================================
+  const hijauGroup = new THREE.Group();
+  hijauGroup.name = 'KiosHijauTanggaBiru';
+  const hijZ = 45.7;
+
+  // Ground floor vibrant lime-green concrete block + recessed open shopfront
+  addBox(hijauGroup, 9.8, 3.45, 7.0, frontX - 4.9, SW_Y + 1.725, hijZ, limeGreenMat, undefined, true);
+  addBox(hijauGroup, 1.6, 2.55, 4.4, frontX - 0.72, SW_Y + 1.32, hijZ - 0.15, warmInteriorMat);
+  // Blue metal folding door jambs & brown doorway curtain inside
+  for (const jz of [hijZ - 2.38, hijZ + 2.08]) {
+    addBox(hijauGroup, 0.24, 2.58, 0.26, frontX - 0.04, SW_Y + 1.34, jz, blueGableMat);
+  }
+  addBox(hijauGroup, 0.14, 2.25, 1.6, frontX - 0.85, SW_Y + 1.18, hijZ + 0.45, darkWoodMat);
+  addBox(hijauGroup, 0.42, 0.48, 0.42, frontX - 0.85, SW_Y + 0.24, hijZ - 0.95, lightWoodMat);
+  // White tiled entrance step + raised green concrete block on right (Photo 2!)
+  addBox(hijauGroup, 1.5, 0.12, 5.2, frontX + 0.65, SW_Y + 0.06, hijZ - 0.1, whiteTileMat);
+  addBox(hijauGroup, 1.55, 0.44, 0.92, frontX + 0.72, SW_Y + 0.22, 42.68, limeGreenMat);
+
+  // 2nd Floor white plaster room with dark-wood center panel door + 2 tall multi-pane windows
+  addBox(hijauGroup, 8.8, 3.05, 6.8, frontX - 5.4, SW_Y + 4.95, hijZ, whiteWallMat, undefined, true);
+  // Lime-green balcony parapet + blue metal railing
+  addBox(hijauGroup, 0.22, 0.55, 6.8, frontX - 0.12, SW_Y + 3.72, hijZ, limeGreenMat);
+  addBox(hijauGroup, 0.12, 0.88, 1.6, frontX - 0.12, SW_Y + 4.25, 42.7, spiralBlueMat);
+  addBox(hijauGroup, 0.12, 0.62, 1.4, frontX - 0.12, SW_Y + 4.1, 47.4, spiralBlueMat);
+  // Center wooden panel door + flanking tall wood-framed windows
+  addBox(hijauGroup, 0.16, 2.15, 1.05, frontX - 0.95, SW_Y + 4.68, hijZ, darkWoodMat);
+  for (const wz of [hijZ - 1.55, hijZ + 1.55]) {
+    addBox(hijauGroup, 0.14, 1.85, 0.95, frontX - 0.95, SW_Y + 4.82, wz, darkWoodMat);
+    addBox(hijauGroup, 0.17, 1.58, 0.72, frontX - 0.93, SW_Y + 4.82, wz, darkInteriorMat);
+  }
+
+  // Signature UNIKOM-blue painted gable roof pediment (atap pelana biru, Photo 2!)
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-3.65, 0);
+  gableShape.lineTo(0, 1.58);
+  gableShape.lineTo(3.65, 0);
+  gableShape.closePath();
+  const gableGeo = trackGeo(
+    new THREE.ExtrudeGeometry(gableShape, { depth: 9.8, bevelEnabled: false })
+  );
+  const gableMesh = new THREE.Mesh(gableGeo, whiteWallMat);
+  gableMesh.rotation.y = Math.PI / 2;
+  gableMesh.position.set(frontX - 10.0, SW_Y + 6.45, hijZ);
+  hijauGroup.add(gableMesh);
+  // Bold blue gable fascia trim beams & overhanging blue roof slopes
+  const roofSlopeL = addBox(hijauGroup, 10.6, 0.18, 4.15, frontX - 5.1, SW_Y + 7.22, hijZ + 1.88, blueGableMat, undefined, true);
+  roofSlopeL.rotation.x = 0.4;
+  const roofSlopeR = addBox(hijauGroup, 10.6, 0.18, 4.15, frontX - 5.1, SW_Y + 7.22, hijZ - 1.88, blueGableMat, undefined, true);
+  roofSlopeR.rotation.x = -0.4;
+  addBox(hijauGroup, 0.24, 0.28, 7.5, frontX + 0.18, SW_Y + 6.42, hijZ, blueGableMat);
+
+  // Curved arched brown translucent canopy awning on slender black steel posts (Photo 2!)
+  const canopySegs = 5;
+  const canopySpanZ = 6.9;
+  for (let i = 0; i < canopySegs; i += 1) {
+    const tm = (i + 0.5) / canopySegs;
+    const cz = hijZ - canopySpanZ * 0.5 + tm * canopySpanZ;
+    const archY = Math.sin(tm * Math.PI) * 0.62;
+    const seg = addBox(
+      hijauGroup,
+      2.35,
+      0.06,
+      canopySpanZ / canopySegs + 0.08,
+      frontX + 1.1,
+      SW_Y + 3.12 + archY,
+      cz,
+      brownCanopyMat
+    );
+    seg.rotation.x = (tm - 0.5) * 0.52;
+  }
+  for (const pz of [49.0, 42.4]) {
+    addBox(hijauGroup, 0.06, 3.12, 0.06, frontX + 2.15, SW_Y + 1.56, pz, steelDarkMat);
+  }
+
+  // Signature 3D Exterior Blue Metal Spiral Staircase (TanggaPutarBiruKios, Photo 2!)
+  const spiralStair = new THREE.Group();
+  spiralStair.name = 'TanggaPutarBiruKios';
+  spiralStair.position.set(frontX + 0.72, SW_Y, 48.15);
+  const centerPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.055, 0.065, 3.65, 10)),
+    spiralBlueMat
+  );
+  centerPole.position.y = 1.825;
+  spiralStair.add(centerPole);
+  for (let step = 0; step < 11; step += 1) {
+    const ang = (step / 11) * Math.PI * 2.15;
+    const sy = 0.24 + step * 0.3;
+    const tread = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.68, 0.045, 0.26)), spiralBlueMat);
+    tread.position.set(Math.cos(ang) * 0.36, sy, Math.sin(ang) * 0.36);
+    tread.rotation.y = -ang;
+    const baluster = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.85, 6)),
+      spiralBlueMat
+    );
+    baluster.position.set(Math.cos(ang) * 0.66, sy + 0.42, Math.sin(ang) * 0.66);
+    spiralStair.add(tread, baluster);
+  }
+  hijauGroup.add(spiralStair);
+  addParkedScooter(hijauGroup, frontX + 1.25, 45.8, -0.25, 0x111827);
+
+  group.add(hijauGroup);
+
+  // =========================================================================
+  // KIOS 3: METRO DIGITAL P.COPY / PRINT / LASER 24 JAM (z = 42.2..34.0, Photos 3 & 4)
+  // =========================================================================
+  const metroGroup = new THREE.Group();
+  metroGroup.name = 'KiosMetroPrinting';
+  const metZ = 38.1;
+
+  // Ground floor + dark red/terracotta 2nd floor with green-framed windows
+  addBox(metroGroup, 9.8, 3.45, 8.2, frontX - 4.9, SW_Y + 1.725, metZ, weatheredPlasterMat, undefined, true);
+  addBox(metroGroup, 9.6, 3.1, 8.2, frontX - 5.0, SW_Y + 4.95, metZ, metroRedWallMat, undefined, true);
+  const metroRoof = addBox(metroGroup, 11.4, 0.16, 8.4, frontX - 4.6, SW_Y + 6.6, metZ, zincRoofMat, undefined, true);
+  metroRoof.rotation.z = -0.12;
+  // L2 green-framed windows & wooden balcony railing (Photo 3!)
+  for (const wz of [40.4, 38.6, 36.8]) {
+    addBox(metroGroup, 0.12, 1.35, 1.25, frontX - 0.15, SW_Y + 4.95, wz, brightGreenMat);
+    addBox(metroGroup, 0.16, 1.12, 1.02, frontX - 0.13, SW_Y + 4.95, wz, darkInteriorMat);
+  }
+  addBox(metroGroup, 0.1, 0.1, 7.6, frontX + 0.02, SW_Y + 4.25, metZ, lightWoodMat);
+
+  // Deep open shop interior + yellow/red "METRO CIPTA PRINTING" header
+  addBox(metroGroup, 1.6, 2.75, 6.4, frontX - 0.72, SW_Y + 1.4, metZ + 0.5, darkInteriorMat);
+  const metroIntTex = makeCanvasTexture(textures, 512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#7f1d1d';
+    ctx.font = '900 44px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('METRO CIPTA PRINTING', w * 0.5, 58);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '700 24px sans-serif';
+    ctx.fillText('FOTOCOPY • PRINT LASER • JILID • ATK', w * 0.5, 102);
+  });
+  const metroIntMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: metroIntTex ?? undefined, roughness: 0.5 })
+  );
+  addEastPlane(metroGroup, 4.4, 0.82, frontX + 0.04, SW_Y + 2.86, metZ + 0.2, metroIntMat);
+
+  // Giant Navy-Blue & White Banner "METRO" with curled white corner flaps (Photos 3 & 4!)
+  const metroBannerTex = makeCanvasTexture(textures, 768, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#1e2b58';
+    ctx.fillRect(0, 0, w, h);
+    // White folded/curled tarp corners on left & right matching Photos 3 & 4
+    ctx.fillStyle = '#e5e7eb';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(118, 0);
+    ctx.lineTo(0, 155);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(w, 0);
+    ctx.lineTo(w - 115, 0);
+    ctx.lineTo(w, 165);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ef4444';
+    ctx.font = '900 54px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('METRO', w * 0.45, 62);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 20px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('• Print Warna / Laser', 130, 118);
+    ctx.fillText('• Print Skripsi / Tugas', 130, 152);
+    ctx.fillText('• Cetak Foto / Poster', 130, 186);
+    ctx.fillText('• Jilid Hard Cover', 405, 118);
+    ctx.fillText('• Jilid Soft / Ring Kawat', 405, 152);
+    ctx.fillText('• Laminating / Scan', 405, 186);
+  });
+  const metroBannerMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: metroBannerTex ?? undefined, roughness: 0.62 })
+  );
+  addBox(metroGroup, 2.25, 0.1, 7.8, frontX + 1.1, SW_Y + 3.42, metZ + 0.1, zincRoofMat);
+  addEastPlane(metroGroup, 7.6, 1.72, frontX + 2.24, SW_Y + 4.18, metZ + 0.1, metroBannerMat);
+  for (const pz of [41.9, 34.4]) {
+    addBox(metroGroup, 0.06, 3.45, 0.06, frontX + 2.15, SW_Y + 1.725, pz, steelDarkMat);
+  }
+
+  // Left weathered white/red "Canon imageRUNNER ADVANCE" lightbox (Photo 3!)
+  const canonAdvTex = makeCanvasTexture(textures, 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#e7e5e4';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = '900 56px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Canon', w * 0.5, 92);
+    ctx.fillStyle = '#1f2937';
+    ctx.font = '700 28px sans-serif';
+    ctx.fillText('imageRUNNER', w * 0.5, 150);
+    ctx.font = '800 32px sans-serif';
+    ctx.fillText('ADVANCE', w * 0.5, 196);
+  });
+  const canonAdvMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: canonAdvTex ?? undefined, roughness: 0.52 })
+  );
+  addBox(metroGroup, 0.18, 1.18, 1.52, frontX + 1.05, SW_Y + 2.65, 41.2, weatheredPlasterMat);
+  addEastPlane(metroGroup, 1.48, 1.14, frontX + 1.16, SW_Y + 2.65, 41.2, canonAdvMat);
+
+  // 3 Glass display counters (etalase kaca) along front porch (Photos 3 & 4!)
+  addEtalaseKaca(metroGroup, frontX + 0.52, 40.9, 1.45);
+  addEtalaseKaca(metroGroup, frontX + 0.52, 39.2, 1.55);
+  addEtalaseKaca(metroGroup, frontX + 0.52, 37.3, 1.55);
+
+  // Tall black/blue standing signboard: METRO DIGITAL P.COPY PRINT LASER 24 JAM (Photos 3 & 4)
+  const metroStandTex = makeCanvasTexture(textures, 256, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = '#ef4444';
+    ctx.font = '900 46px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('METRO', w * 0.5, 72);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 34px sans-serif';
+    ctx.fillText('DIGITAL', w * 0.5, 152);
+    ctx.fillText('P.COPY', w * 0.5, 212);
+    ctx.fillText('PRINT', w * 0.5, 272);
+    ctx.fillText('LASER', w * 0.5, 332);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(46, 378, 164, 96);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 40px sans-serif';
+    ctx.fillText('24 JAM', w * 0.5, 440);
+  });
+  const metroStandMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: metroStandTex ?? undefined, roughness: 0.48 })
+  );
+  addBox(metroGroup, 0.14, 2.15, 0.96, frontX + 1.65, SW_Y + 1.55, 35.2, steelDarkMat);
+  addEastPlane(metroGroup, 0.92, 2.1, frontX + 1.74, SW_Y + 1.55, 35.2, metroStandMat);
+
+  // Steep dark-grey metal straight staircase in right gap (z = 34.4) + circular red GoFood sign!
+  const stairGroup = new THREE.Group();
+  stairGroup.position.set(frontX + 0.35, SW_Y, 34.35);
+  for (let s = 0; s < 10; s += 1) {
+    addBox(stairGroup, 0.24, 0.045, 0.78, 0.78 - s * 0.15, 0.28 + s * 0.31, 0, steelDarkMat);
+  }
+  const rail = addBox(stairGroup, 3.6, 0.05, 0.05, 0.1, 2.35, 0.4, steelDarkMat);
+  rail.rotation.z = -1.08;
+  metroGroup.add(stairGroup);
+
+  const goFoodDisc = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 18)),
+    goFoodRedMat
+  );
+  goFoodDisc.rotation.x = Math.PI / 2;
+  goFoodDisc.position.set(frontX + 2.05, SW_Y + 2.35, 34.05);
+  metroGroup.add(goFoodDisc);
+
+  addParkedScooter(metroGroup, frontX + 1.45, 36.4, 0.55, 0x1d4ed8);
+  addParkedScooter(metroGroup, frontX + 1.55, 37.6, 0.45, 0x1f2937);
+
+  group.add(metroGroup);
+
+  // =========================================================================
+  // KIOS 4: SAMBAL MANGGA CAK KOHAR + L2 BATAKO DISEWAKAN + HARMONIKA (z = 34.0..26.2)
+  // =========================================================================
+  const koharGroup = new THREE.Group();
+  koharGroup.name = 'KiosSambalManggaCakKohar';
+  const kohZ = 30.1;
+
+  // Ground floor lime-green piers + dark folding steel harmonika shutter gate (Photo 4!)
+  addBox(koharGroup, 9.6, 3.35, 7.8, frontX - 4.8, SW_Y + 1.675, kohZ, brightGreenMat, undefined, true);
+  addBox(koharGroup, 0.25, 2.65, 5.4, frontX + 0.02, SW_Y + 1.35, kohZ, harmonikaMat);
+  addBox(koharGroup, 1.2, 0.1, 6.2, frontX + 0.55, SW_Y + 0.05, kohZ, whiteTileMat);
+
+  // Yellow & red fascia strip "SAMBAL MANGGA CAK KOHAR CABANG UNPAD" above gate
+  const koharSubTex = makeCanvasTexture(textures, 512, 96, (ctx, w, h) => {
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = '900 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SAMBAL MANGGA CAK KOHAR CABANG UNPAD', w * 0.5, h * 0.52);
+  });
+  const koharSubMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: koharSubTex ?? undefined, roughness: 0.55 })
+  );
+  addEastPlane(koharGroup, 6.2, 0.52, frontX + 0.14, SW_Y + 2.95, kohZ, koharSubMat);
+
+  // 2nd Floor unfinished raw grey exposed concrete-block (batako) wall + DISEWAKAN + AC unit (Photo 4!)
+  addBox(koharGroup, 9.4, 3.05, 7.6, frontX - 4.9, SW_Y + 4.85, kohZ, batakoMat, undefined, true);
+  const koharRoof = addBox(koharGroup, 11.4, 0.16, 7.9, frontX - 4.6, SW_Y + 6.45, kohZ, zincRoofMat, undefined, true);
+  koharRoof.rotation.z = -0.1;
+  // Dark shuttered L2 window + white balcony pipes + AC outdoor condenser
+  addBox(koharGroup, 0.18, 1.2, 1.4, frontX - 0.16, SW_Y + 4.9, kohZ + 1.6, darkInteriorMat);
+  addBox(koharGroup, 0.36, 0.56, 0.78, frontX + 0.08, SW_Y + 5.15, kohZ - 2.1, whiteWallMat);
+  addBox(koharGroup, 0.38, 0.38, 0.38, frontX + 0.1, SW_Y + 5.15, kohZ - 1.98, steelDarkMat);
+  for (const pz of [33.4, 26.8]) {
+    addBox(koharGroup, 0.08, 3.0, 0.08, frontX + 0.55, SW_Y + 4.9, pz, whiteWallMat);
+  }
+  const disewakanTex = makeCanvasTexture(textures, 256, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('DISEWAKAN', w * 0.5, 62);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '700 22px sans-serif';
+    ctx.fillText('HUBUNGI KAMI', w * 0.5, 116);
+  });
+  const disewakanMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: disewakanTex ?? undefined, roughness: 0.65 })
+  );
+  addEastPlane(koharGroup, 1.55, 0.95, frontX - 0.12, SW_Y + 5.0, kohZ, disewakanMat);
+
+  // Huge Cream-White Banner: "SAMBAL MANGGA CAK KOHAR" (Photos 3 & 4!)
+  const koharBannerTex = makeCanvasTexture(textures, 768, 288, (ctx, w, h) => {
+    ctx.fillStyle = '#f5f2e6';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.fillStyle = '#9ca3af';
+    ctx.font = '900 44px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('"SAMBAL MANGGA CAK KOHAR"', w * 0.5, 68);
+    ctx.fillStyle = '#1e5a78';
+    ctx.font = '800 34px sans-serif';
+    ctx.fillText('Bebek Goreng   •   Ayam Goreng', w * 0.5, 134);
+    ctx.fillText('Pecel Lele  •  Soto Ayam  •  Soto Kikil', w * 0.5, 186);
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 22px sans-serif';
+    ctx.fillText('Jl. Dipati Ukur No. 122 A Bandung 40132', w * 0.5, 246);
+  });
+  const koharBannerMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: koharBannerTex ?? undefined, roughness: 0.68 })
+  );
+  addBox(koharGroup, 2.0, 0.1, 7.6, frontX + 0.95, SW_Y + 3.28, kohZ, zincRoofMat);
+  addEastPlane(koharGroup, 7.45, 2.05, frontX + 1.98, SW_Y + 4.3, kohZ, koharBannerMat);
+
+  // High projecting vertical green-bordered corner signboard on left edge (Photo 4!)
+  addBox(koharGroup, 0.95, 2.4, 0.14, frontX + 2.05, SW_Y + 5.45, 33.85, brightGreenMat);
+
+  group.add(koharGroup);
+
+  // =========================================================================
+  // KIOS 5: CANON IMAGERUNNER DIGITAL COPIER / PRINTING (z = 26.2..18.8, Photo 4 right)
+  // =========================================================================
+  const canonGroup = new THREE.Group();
+  canonGroup.name = 'KiosCanonDigitalCopier';
+  const canZ = 22.5;
+
+  addBox(canonGroup, 9.6, 5.8, 7.4, frontX - 4.8, SW_Y + 2.9, canZ, weatheredPlasterMat, undefined, true);
+  addBox(canonGroup, 1.4, 2.65, 5.6, frontX - 0.65, SW_Y + 1.35, canZ, darkInteriorMat);
+  // Green framing piers + red fascia strip "DIGITAL PRINTING & COPY"
+  for (const pz of [25.8, 19.2]) {
+    addBox(canonGroup, 0.28, 2.95, 0.42, frontX + 0.04, SW_Y + 1.48, pz, brightGreenMat);
+  }
+  addBox(canonGroup, 0.18, 0.45, 6.8, frontX + 0.14, SW_Y + 2.75, canZ, redAccentMat);
+  addBox(canonGroup, 1.95, 0.1, 7.2, frontX + 0.95, SW_Y + 3.05, canZ, zincRoofMat);
+
+  // Double stacked Canon imageRUNNER DIGITAL COPIER lightboxes on right edge (Photo 4 far right!)
+  const canonLargeTex = makeCanvasTexture(textures, 512, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#dc2626';
+    ctx.font = '900 84px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Canon', w * 0.5, 96);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = '800 36px sans-serif';
+    ctx.fillText('imageRUNNER', w * 0.5, 158);
+    ctx.fillText('DIGITAL COPIER', w * 0.5, 208);
+  });
+  const canonLargeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: canonLargeTex ?? undefined, roughness: 0.45 })
+  );
+  for (const cy of [SW_Y + 4.85, SW_Y + 3.55]) {
+    addBox(canonGroup, 0.2, 1.18, 2.75, frontX + 1.85, cy, 20.4, whiteWallMat);
+    addEastPlane(canonGroup, 2.68, 1.12, frontX + 1.97, cy, 20.4, canonLargeMat);
+  }
+  addParkedScooter(canonGroup, frontX + 1.45, 24.4, 0.72, 0x0f172a);
+  addParkedScooter(canonGroup, frontX + 1.5, 21.8, 0.6, 0x334155);
+
+  group.add(canonGroup);
+
+  // Continuous Bandung black overhead utility wire bundle running along all 5 kiosk eaves
+  for (const [wy, sag] of [
+    [5.25, 0.26],
+    [4.85, 0.3],
+    [4.45, 0.22],
+  ] as const) {
+    const wireCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(frontX + 2.0, SW_Y + wy, 57.8),
+      new THREE.Vector3(frontX + 2.0, SW_Y + wy - sag, 38.3),
+      new THREE.Vector3(frontX + 2.0, SW_Y + wy, 18.8)
+    );
+    const wire = new THREE.Mesh(
+      trackGeo(new THREE.TubeGeometry(wireCurve, 18, 0.02, 5, false)),
+      cableBlackMat
+    );
+    group.add(wire);
+  }
+
+  return {
+    group,
+    dispose: () => {
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
+    },
+  };
+}

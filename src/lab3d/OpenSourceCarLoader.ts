@@ -119,6 +119,12 @@ export interface CarGlbSlot {
   heightFactor?: number;
   rimStyle?: 'WHITE_ALLOY' | 'SILVER_ALLOY' | 'BLACK_STEEL';
   castShadow?: boolean;
+  /** Moving street traffic vehicles receive bright LED headlights/taillights */
+  isTraffic?: boolean;
+  /** Optional callback receiving axle-centered wheel pivots extracted from the GLB */
+  onWheelsReady?: (wheels: THREE.Object3D[]) => void;
+  /** Optional callback receiving dedicated per-car GLB taillight material for dynamic braking glow */
+  onTaillightMaterialReady?: (mat: THREE.MeshPhysicalMaterial) => void;
 }
 
 export interface OpenSourceCarManager {
@@ -197,6 +203,28 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     })
   );
 
+  const trafficHeadlightMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      emissive: 0xfff6d6,
+      emissiveIntensity: 2.35,
+      roughness: 0.08,
+      metalness: 0.1,
+      clearcoat: 1.0,
+    })
+  );
+
+  const trafficTaillightMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xdc2626,
+      emissive: 0xef4444,
+      emissiveIntensity: 0.95,
+      roughness: 0.12,
+      metalness: 0.15,
+      clearcoat: 0.95,
+    })
+  );
+
   const darkTrimMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x181b20,
@@ -264,12 +292,27 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     const rimNames = new Set(profile.rimMaterialNames);
     const darkNames = new Set(profile.darkTrimMaterialNames);
 
+    const activeHeadlightMat = slot.isTraffic ? trafficHeadlightMat : headlightMat;
+    const perCarTailMat =
+      slot.isTraffic && slot.onTaillightMaterialReady
+        ? trackMat(
+            new THREE.MeshPhysicalMaterial({
+              color: 0xdc2626,
+              emissive: 0xff1111,
+              emissiveIntensity: 0.45,
+              roughness: 0.12,
+              metalness: 0.15,
+              clearcoat: 0.95,
+            })
+          )
+        : null;
+    const activeTaillightMat = perCarTailMat ?? (slot.isTraffic ? trafficTaillightMat : taillightMat);
     const remapMaterial = (orig: THREE.Material): THREE.Material => {
       const name = orig.name || '';
       if (paintNames.has(name)) return paintMat;
       if (glassNames.has(name)) return glassMat;
-      if (headNames.has(name)) return headlightMat;
-      if (tailNames.has(name)) return taillightMat;
+      if (headNames.has(name)) return activeHeadlightMat;
+      if (tailNames.has(name)) return activeTaillightMat;
       if (rimNames.has(name)) return rimMat;
       if (darkNames.has(name)) return darkTrimMat;
       return orig;
@@ -313,11 +356,54 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       instance.position.set(-center.x, -scaledBox.min.y, -center.z);
     }
 
+    // Extract axle-centered wheel pivots for moving traffic GLBs before freezing static bodywork
+    const wheelPivots: THREE.Object3D[] = [];
+    const dynamicWheelNodes = new Set<THREE.Object3D>();
+    if (slot.onWheelsReady) {
+      holder.updateMatrixWorld(true);
+      const wheelMeshes: THREE.Mesh[] = [];
+      instance.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && /wheel/i.test(obj.name || '')) {
+          wheelMeshes.push(obj);
+        }
+      });
+      for (const wm of wheelMeshes) {
+        const wBox = new THREE.Box3().setFromObject(wm);
+        const wCenter = new THREE.Vector3();
+        wBox.getCenter(wCenter);
+        if (!Number.isFinite(wCenter.x) || !Number.isFinite(wCenter.y) || !Number.isFinite(wCenter.z)) {
+          continue;
+        }
+        const pivot = new THREE.Group();
+        pivot.name = `${wm.name}_Pivot`;
+        pivot.position.copy(wCenter);
+        holder.add(pivot);
+        holder.updateMatrixWorld(true);
+        pivot.attach(wm);
+        wheelPivots.push(pivot);
+        dynamicWheelNodes.add(pivot);
+        wm.traverse((child) => dynamicWheelNodes.add(child));
+      }
+    }
+
     // Detach procedural fallback from scene graph so it emits 0 draw calls
     slot.fallbackGroup.visible = false;
     slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
     slot.carRoot.add(holder);
-    freezeStaticTransforms(holder);
+    if (wheelPivots.length > 0) {
+      holder.updateMatrixWorld(true);
+      holder.traverse((n) => {
+        if (n === holder || dynamicWheelNodes.has(n)) return;
+        n.updateMatrix();
+        n.matrixAutoUpdate = false;
+      });
+      slot.onWheelsReady?.(wheelPivots);
+    } else {
+      freezeStaticTransforms(holder);
+    }
+    if (perCarTailMat) {
+      slot.onTaillightMaterialReady?.(perCarTailMat);
+    }
   };
 
   return {

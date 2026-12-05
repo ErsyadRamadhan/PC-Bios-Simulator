@@ -2,6 +2,15 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { COURTYARD_SOUTH_OFFSET, COURTYARD_UPPER_Y } from './labLayout';
+import { createOpenSourceCarManager, type OpenSourceCarVariant } from './OpenSourceCarLoader';
+import {
+  createOpenSourceMotorcycleManager,
+  type OpenSourceBikeVariant,
+} from './OpenSourceMotorcycleLoader';
+import {
+  stepStreetTraffic,
+  type TrafficAgent,
+} from './StreetTrafficSystem';
 import {
   createSeatedTypingClip,
   sanitizeRpmClip,
@@ -10,18 +19,15 @@ import {
 
 export interface LivingWorldHandle {
   group: THREE.Group;
+  trafficAgents: TrafficAgent[];
   assetsReady: Promise<void>;
-  update: (dtSec: number, timeSec: number, outdoorVisible: boolean) => void;
+  update: (
+    dtSec: number,
+    timeSec: number,
+    outdoorVisible: boolean,
+    stepOwnTraffic?: boolean
+  ) => void;
   dispose: () => void;
-}
-
-interface TrafficVehicleEntry {
-  root: THREE.Group;
-  wheels: THREE.Mesh[];
-  speed: number;
-  dirZ: 1 | -1;
-  minZ: number;
-  maxZ: number;
 }
 
 interface CampusCatAnim {
@@ -172,18 +178,171 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   const catNoseMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.6 }));
 
   // =========================================================================
-  // 1. ANIMATED WEST STREET TRAFFIC (JL. IR. H. JUANDA / DAGO)
+  // 1. ANIMATED WEST STREET TRAFFIC (JL. DIPATI UKUR — GLB CARS & MOTORCYCLES)
   // =========================================================================
   const trafficGroup = new THREE.Group();
   trafficGroup.name = 'WestStreetAnimatedTraffic';
   const streetSurfaceY = COURTYARD_UPPER_Y + 0.02;
-  const trafficEntries: TrafficVehicleEntry[] = [];
+  const trafficAgents: TrafficAgent[] = [];
+  const trafficCarManager = createOpenSourceCarManager();
+  const trafficBikeManager = createOpenSourceMotorcycleManager();
+
+  const brakeGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xff2222,
+      emissive: 0xff1111,
+      emissiveIntensity: 3.1,
+      roughness: 0.18,
+    })
+  );
+  const riderHairMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.86 }));
+  const riderJeansMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.82 }));
+  const riderGloveMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.72 }));
+  const riderBackpackMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 }));
+  const riderVisorMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x0f172a,
+      roughness: 0.12,
+      metalness: 0.35,
+      clearcoat: 1.0,
+      side: THREE.DoubleSide,
+    })
+  );
+  const riderJacketPalette = [0x16a34a, 0x2563eb, 0x9f1239, 0x334155].map((hex) =>
+    trackMat(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.68 }))
+  );
+  const riderHelmetPalette = [0xf8fafc, 0x0f766e, 0xdc2626, 0x1e293b].map((hex) =>
+    trackMat(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.24, metalness: 0.25 }))
+  );
 
   const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12));
   const rimGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10));
   const bikeWheelGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.11, 10));
-  const riderTorsoGeo = trackGeo(new THREE.CapsuleGeometry(0.16, 0.34, 6, 10));
-  const riderHelmetGeo = trackGeo(new THREE.SphereGeometry(0.155, 12, 10));
+  const riderUpperArmGeo = trackGeo(new THREE.CapsuleGeometry(0.048, 0.22, 4, 8));
+  const riderForeArmGeo = trackGeo(new THREE.CapsuleGeometry(0.042, 0.22, 4, 8));
+  const riderHandGeo = trackGeo(new THREE.SphereGeometry(0.046, 8, 8));
+  const riderJointGeo = trackGeo(new THREE.SphereGeometry(0.052, 8, 8));
+  const riderShoeGeo = trackGeo(new THREE.BoxGeometry(0.095, 0.08, 0.22));
+  const riderHelmetGeo = trackGeo(new THREE.SphereGeometry(0.15, 14, 12));
+  const riderVisorGeo = trackGeo(
+    new THREE.CylinderGeometry(0.156, 0.156, 0.072, 14, 1, true, -Math.PI * 0.36, Math.PI * 0.72)
+  );
+  const riderUpAxis = new THREE.Vector3(0, 1, 0);
+
+  const connectLimb = (
+    parent: THREE.Object3D,
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    rTop: number,
+    rBot: number,
+    mat: THREE.Material
+  ) => {
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    if (len < 1e-4) return;
+    const mesh = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(rTop, rBot, len, 8)),
+      mat
+    );
+    mesh.position.addVectors(a, b).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(riderUpAxis, dir.normalize());
+    parent.add(mesh);
+  };
+
+  const buildRealisticMotorcycleRider = (
+    variant: OpenSourceBikeVariant,
+    jacketIdx: number,
+    helmetIdx: number,
+    hasBackpack: boolean
+  ): THREE.Group => {
+    const rider = new THREE.Group();
+    rider.name = 'MotorcycleRiderRig';
+    const jacketMat = riderJacketPalette[jacketIdx % riderJacketPalette.length];
+    const helmetMat = riderHelmetPalette[helmetIdx % riderHelmetPalette.length];
+
+    const isScooter = variant === 'MATIC' || variant === 'SCOOPY_RETRO' || variant === 'MAXI';
+    const seatY = isScooter ? 0.64 : 0.74;
+    const seatZ = isScooter ? -0.2 : -0.22;
+    const gripX = isScooter ? 0.25 : 0.26;
+    const gripY = isScooter ? 0.88 : 0.9;
+    const gripZ = isScooter ? 0.25 : 0.28;
+    const footX = isScooter ? 0.14 : 0.17;
+    const footY = isScooter ? 0.27 : 0.34;
+    const footZ = isScooter ? 0.08 : -0.04;
+
+    const pelvisPos = new THREE.Vector3(0, seatY + 0.08, seatZ);
+    const chestPos = new THREE.Vector3(0, seatY + 0.48, seatZ + (isScooter ? 0.07 : 0.14));
+    const neckPos = new THREE.Vector3(0, seatY + 0.6, seatZ + (isScooter ? 0.09 : 0.17));
+    const headPos = new THREE.Vector3(0, seatY + 0.73, seatZ + (isScooter ? 0.11 : 0.19));
+
+    // Connected pelvis -> torso -> neck -> helmet + curved flush visor
+    const pelvis = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.145, 10, 8)), riderJeansMat);
+    pelvis.scale.set(1.15, 0.85, 1.0);
+    pelvis.position.copy(pelvisPos);
+    rider.add(pelvis);
+    connectLimb(rider, pelvisPos, chestPos, 0.15, 0.13, jacketMat);
+    const chestCap = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.15, 10, 8)), jacketMat);
+    chestCap.scale.set(1.22, 0.78, 0.85);
+    chestCap.position.copy(chestPos);
+    rider.add(chestCap);
+    connectLimb(rider, chestPos, neckPos, 0.055, 0.065, skinMat);
+
+    const helmet = new THREE.Mesh(riderHelmetGeo, helmetMat);
+    helmet.position.copy(headPos);
+    const visor = new THREE.Mesh(riderVisorGeo, riderVisorMat);
+    visor.position.set(headPos.x, headPos.y - 0.01, headPos.z);
+    rider.add(helmet, visor);
+
+    if (hasBackpack) {
+      const pack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.26, 0.32, 0.13)), riderBackpackMat);
+      pack.position.set(0, seatY + 0.34, seatZ - 0.14);
+      pack.rotation.x = isScooter ? 0.18 : 0.32;
+      rider.add(pack);
+    }
+
+    // Connected point-to-point Left & Right Arms (shoulder -> elbow -> hand gripping handlebar)
+    // and Legs (hip -> knee -> ankle -> sneaker resting on footboard/footpeg)
+    for (const side of [-1, 1] as const) {
+      const shoulderPos = new THREE.Vector3(side * 0.18, chestPos.y - 0.02, chestPos.z - 0.01);
+      const handPos = new THREE.Vector3(side * gripX, gripY, gripZ);
+      const elbowPos = new THREE.Vector3(
+        side * (gripX + 0.02),
+        (shoulderPos.y + handPos.y) * 0.5 - 0.09,
+        (shoulderPos.z + handPos.z) * 0.5 - 0.02
+      );
+
+      const shJoint = new THREE.Mesh(riderJointGeo, jacketMat);
+      shJoint.position.copy(shoulderPos);
+      const elJoint = new THREE.Mesh(riderJointGeo, jacketMat);
+      elJoint.scale.setScalar(0.84);
+      elJoint.position.copy(elbowPos);
+      const hand = new THREE.Mesh(riderHandGeo, riderGloveMat);
+      hand.name = side < 0 ? 'RiderLeftHand' : 'RiderRightHand';
+      hand.position.copy(handPos);
+      connectLimb(rider, shoulderPos, elbowPos, 0.048, 0.044, jacketMat);
+      connectLimb(rider, elbowPos, handPos, 0.042, 0.036, jacketMat);
+      rider.add(shJoint, elJoint, hand);
+
+      const hipPos = new THREE.Vector3(side * 0.11, pelvisPos.y - 0.03, pelvisPos.z + 0.02);
+      const anklePos = new THREE.Vector3(side * footX, footY + 0.04, footZ);
+      const kneePos = new THREE.Vector3(
+        side * (footX + 0.04),
+        isScooter ? seatY - 0.04 : seatY - 0.06,
+        isScooter ? seatZ + 0.3 : seatZ + 0.28
+      );
+
+      const knJoint = new THREE.Mesh(riderJointGeo, riderJeansMat);
+      knJoint.scale.setScalar(1.1);
+      knJoint.position.copy(kneePos);
+      const shoe = new THREE.Mesh(riderShoeGeo, shoeMat);
+      shoe.position.set(anklePos.x, footY, anklePos.z + 0.05);
+      connectLimb(rider, hipPos, kneePos, 0.064, 0.056, riderJeansMat);
+      connectLimb(rider, kneePos, anklePos, 0.054, 0.044, riderJeansMat);
+      rider.add(knJoint, shoe);
+    }
+
+    return rider;
+  };
 
   const addWheelPair = (
     parent: THREE.Group,
@@ -203,13 +362,16 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     }
   };
 
-  const buildBandungAngkot = (x: number, z: number, dirZ: 1 | -1, speed: number) => {
+  const buildBandungAngkot = (id: string, x: number, z: number, dirZ: 1 | -1, speed: number) => {
     const v = new THREE.Group();
-    v.name = 'WestTrafficAngkot';
+    v.name = id;
     v.position.set(x, streetSurfaceY, z);
     v.rotation.y = dirZ === 1 ? 0 : Math.PI;
-    const wheels: THREE.Mesh[] = [];
+    const pitchGroup = new THREE.Group();
+    v.add(pitchGroup);
 
+    const fallbackGroup = new THREE.Group();
+    const wheels: THREE.Mesh[] = [];
     const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.66, 1.44, 3.6)), angkotGreenMat);
     body.position.set(0, 1.06, -0.1);
     const nose = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.62, 0.72, 0.52)), angkotGreenMat);
@@ -229,14 +391,65 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       hl.position.set(lx, 0.66, 2.15);
       const tl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.16, 0.06)), taillightMat);
       tl.position.set(lx, 0.72, -1.92);
-      v.add(hl, tl);
+      fallbackGroup.add(hl, tl);
     }
 
-    v.add(body, nose, stripeL, stripeR, windshield, sideGlass);
-    addWheelPair(v, wheels, 0.82, 1.25);
-    addWheelPair(v, wheels, 0.82, -1.18);
+    fallbackGroup.add(body, nose, stripeL, stripeR, windshield, sideGlass);
+    addWheelPair(fallbackGroup, wheels, 0.82, 1.25);
+    addWheelPair(fallbackGroup, wheels, 0.82, -1.18);
+    pitchGroup.add(fallbackGroup);
+
+    const brakeLights: THREE.Object3D[] = [];
+    for (const lx of [-0.56, 0.56]) {
+      const bl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.14, 0.06)), brakeGlowMat);
+      bl.position.set(lx, 0.72, -1.94);
+      bl.visible = false;
+      fallbackGroup.add(bl);
+      brakeLights.push(bl);
+    }
+
+    const agent: TrafficAgent = {
+      id,
+      kind: 'ANGKOT',
+      root: v,
+      pitchGroup,
+      brakeLights,
+      wheels,
+      laneX: x,
+      dirZ,
+      minZ: -116,
+      maxZ: 82,
+      cruiseSpeed: speed,
+      currentSpeed: speed,
+      halfWidth: 0.9,
+      halfLength: 2.15,
+      hornCooldownSec: 0,
+      blockedTimeSec: 0,
+      pitchRad: 0,
+      vibPhase: Math.abs(z) * 0.2,
+    };
+
+    trafficCarManager.registerSlot({
+      carRoot: pitchGroup,
+      fallbackGroup,
+      variant: 'VAN',
+      bodyHex: 0x0e8b56,
+      targetLength: 4.15,
+      castShadow: false,
+      isTraffic: true,
+      onWheelsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.wheels = pivots;
+        }
+      },
+      onTaillightMaterialReady: (mat) => {
+        agent.brakeMaterial = mat;
+        agent.brakeLights = [];
+      },
+    });
+
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: -116, maxZ: 82 });
+    trafficAgents.push(agent);
   };
 
   const buildTrafficCar = (
@@ -245,14 +458,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     z: number,
     dirZ: 1 | -1,
     speed: number,
-    bodyMat: THREE.Material
+    bodyMat: THREE.Material,
+    variant: OpenSourceCarVariant,
+    bodyHex: number
   ) => {
     const v = new THREE.Group();
     v.name = name;
     v.position.set(x, streetSurfaceY, z);
     v.rotation.y = dirZ === 1 ? 0 : Math.PI;
-    const wheels: THREE.Mesh[] = [];
+    const pitchGroup = new THREE.Group();
+    v.add(pitchGroup);
 
+    const fallbackGroup = new THREE.Group();
+    const wheels: THREE.Mesh[] = [];
     const lower = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.74, 0.66, 4.05)), bodyMat);
     lower.position.set(0, 0.62, 0);
     const cabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.52, 0.56, 2.15)), bodyMat);
@@ -268,14 +486,65 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       hl.position.set(lx, 0.68, 2.04);
       const tl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 0.14, 0.06)), taillightMat);
       tl.position.set(lx, 0.68, -2.04);
-      v.add(hl, tl);
+      fallbackGroup.add(hl, tl);
     }
 
-    v.add(lower, cabin, glass, frontGlass);
-    addWheelPair(v, wheels, 0.85, 1.25);
-    addWheelPair(v, wheels, 0.85, -1.25);
+    fallbackGroup.add(lower, cabin, glass, frontGlass);
+    addWheelPair(fallbackGroup, wheels, 0.85, 1.25);
+    addWheelPair(fallbackGroup, wheels, 0.85, -1.25);
+    pitchGroup.add(fallbackGroup);
+
+    const brakeLights: THREE.Object3D[] = [];
+    for (const lx of [-0.58, 0.58]) {
+      const bl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 0.14, 0.06)), brakeGlowMat);
+      bl.position.set(lx, 0.68, -2.06);
+      bl.visible = false;
+      fallbackGroup.add(bl);
+      brakeLights.push(bl);
+    }
+
+    const agent: TrafficAgent = {
+      id: name,
+      kind: 'CAR',
+      root: v,
+      pitchGroup,
+      brakeLights,
+      wheels,
+      laneX: x,
+      dirZ,
+      minZ: -116,
+      maxZ: 82,
+      cruiseSpeed: speed,
+      currentSpeed: speed,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+      hornCooldownSec: 0,
+      blockedTimeSec: 0,
+      pitchRad: 0,
+      vibPhase: Math.abs(z) * 0.17,
+    };
+
+    trafficCarManager.registerSlot({
+      carRoot: pitchGroup,
+      fallbackGroup,
+      variant,
+      bodyHex,
+      targetLength: 4.25,
+      castShadow: false,
+      isTraffic: true,
+      onWheelsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.wheels = pivots;
+        }
+      },
+      onTaillightMaterialReady: (mat) => {
+        agent.brakeMaterial = mat;
+        agent.brakeLights = [];
+      },
+    });
+
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: -116, maxZ: 82 });
+    trafficAgents.push(agent);
   };
 
   const buildTrafficMotor = (
@@ -284,14 +553,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     z: number,
     dirZ: 1 | -1,
     speed: number,
-    bikeMat: THREE.Material
+    bikeMat: THREE.Material,
+    variant: OpenSourceBikeVariant,
+    bodyHex: number
   ) => {
     const v = new THREE.Group();
     v.name = name;
     v.position.set(x, streetSurfaceY, z);
     v.rotation.y = dirZ === 1 ? 0 : Math.PI;
-    const wheels: THREE.Mesh[] = [];
+    const pitchGroup = new THREE.Group();
+    v.add(pitchGroup);
 
+    const fallbackGroup = new THREE.Group();
+    const wheels: THREE.Mesh[] = [];
     const frame = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.34, 0.44, 1.48)), bikeMat);
     frame.position.set(0, 0.58, 0);
     const shield = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.42, 0.54, 0.24)), bikeMat);
@@ -302,39 +576,96 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     hl.position.set(0, 0.94, 0.72);
     const tl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 0.1, 0.06)), taillightMat);
     tl.position.set(0, 0.72, -0.76);
-
-    // Rounded sculpted motorcycle rider silhouette (capsule torso + spherical helmet + dark visor)
-    const riderTorso = new THREE.Mesh(riderTorsoGeo, darkMetalMat);
-    riderTorso.position.set(0, 1.15, -0.06);
-    riderTorso.rotation.x = 0.28;
-    const helmet = new THREE.Mesh(riderHelmetGeo, carWhiteMat);
-    helmet.position.set(0, 1.54, 0.04);
-    const visor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.07, 0.08)), glassMat);
-    visor.position.set(0, 1.53, 0.16);
-
+    fallbackGroup.add(frame, shield, bar, hl, tl);
     for (const wz of [0.6, -0.58]) {
       const w = new THREE.Mesh(bikeWheelGeo, tireMat);
       w.rotation.z = Math.PI / 2;
       w.position.set(0, 0.24, wz);
-      v.add(w);
+      fallbackGroup.add(w);
       wheels.push(w);
     }
+    pitchGroup.add(fallbackGroup);
 
-    v.add(frame, shield, bar, hl, tl, riderTorso, helmet, visor);
+    // Connected point-to-point motorcycle rider sitting flush on saddle with hands gripping handlebars
+    const riderIdx = Math.abs(Math.round(z)) % 4;
+    const riderRig = buildRealisticMotorcycleRider(
+      variant,
+      riderIdx,
+      riderIdx + 1,
+      riderIdx % 2 === 0
+    );
+    pitchGroup.add(riderRig);
+
+    const brakeTail = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.16, 0.1, 0.05)),
+      brakeGlowMat
+    );
+    brakeTail.position.set(0, 0.72, -0.78);
+    brakeTail.visible = false;
+    fallbackGroup.add(brakeTail);
+
+    const agent: TrafficAgent = {
+      id: name,
+      kind: 'MOTOR',
+      root: v,
+      pitchGroup,
+      brakeLights: [brakeTail],
+      wheels,
+      laneX: x,
+      dirZ,
+      minZ: -116,
+      maxZ: 82,
+      cruiseSpeed: speed,
+      currentSpeed: speed,
+      halfWidth: 0.44,
+      halfLength: 0.98,
+      hornCooldownSec: 0,
+      blockedTimeSec: 0,
+      pitchRad: 0,
+      vibPhase: Math.abs(z) * 0.25,
+    };
+
+    trafficBikeManager.registerSlot({
+      bikeRoot: pitchGroup,
+      fallbackGroup,
+      variant,
+      bodyHex,
+      leanZ: 0,
+      isTraffic: true,
+      castShadow: false,
+      onMounted: ({ bikeBounds, tailMat }) => {
+        if (tailMat) {
+          agent.brakeMaterial = tailMat;
+          agent.brakeLights = [];
+        } else {
+          // Tiny flush rear brake jewel directly on actual GLB fender (zero floating gap)
+          const flushBrake = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(0.11, 0.055, 0.025)),
+            brakeGlowMat
+          );
+          flushBrake.position.set(0, bikeBounds.max.y * 0.54, bikeBounds.min.z + 0.03);
+          flushBrake.visible = false;
+          pitchGroup.add(flushBrake);
+          agent.brakeLights = [flushBrake];
+        }
+      },
+    });
+
     trafficGroup.add(v);
-    trafficEntries.push({ root: v, wheels, speed, dirZ, minZ: -116, maxZ: 82 });
+    trafficAgents.push(agent);
   };
 
-  // Southbound lane (x = -36.5, unified convoy speed 5.6 m/s) & Northbound lane (x = -40.5, unified 5.4 m/s)
-  // Motorcycles travel cleanly along the unobstructed lane shoulders (x = -34.9 & -42.1)
-  buildBandungAngkot(-36.5, 22.0, 1, 5.6);
-  buildTrafficCar('WestTrafficSedanWhite', -36.5, -68.0, 1, 5.6, carWhiteMat);
-  buildTrafficMotor('WestTrafficMotorEastLane', -34.9, 10.0, 1, 6.9, carBlueMat);
+  // Southbound lane (x = -36.5) & Northbound lane (x = -40.5) + motorcycle shoulders (-34.9 & -42.1)
+  buildBandungAngkot('WestTrafficAngkotSouth', -36.5, 22.0, 1, 5.8);
+  buildTrafficCar('WestTrafficSedanWhite', -36.5, -68.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
+  buildTrafficMotor('WestTrafficMotorEastLane', -34.9, 10.0, 1, 7.2, carBlueMat, 'MATIC', 0x1d4ed8);
+  buildTrafficMotor('WestTrafficMotorEastSport', -34.9, -46.0, 1, 7.5, carRedMat, 'SPORT', 0xb91c1c);
 
-  buildBandungAngkot(-40.5, 64.0, -1, 5.4);
-  buildTrafficCar('WestTrafficHatchRed', -40.5, 18.0, -1, 5.4, carRedMat);
-  buildTrafficCar('WestTrafficSedanSilver', -40.5, -56.0, -1, 5.4, carSilverMat);
-  buildTrafficMotor('WestTrafficMotorWestLane', -42.1, -8.0, -1, 6.7, carRedMat);
+  buildBandungAngkot('WestTrafficAngkotNorth', -40.5, 64.0, -1, 5.6);
+  buildTrafficCar('WestTrafficHatchRed', -40.5, 18.0, -1, 5.6, carRedMat, 'HATCHBACK', 0xdc2626);
+  buildTrafficCar('WestTrafficSedanSilver', -40.5, -56.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
+  buildTrafficMotor('WestTrafficMotorWestLane', -42.1, -8.0, -1, 7.0, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
+  buildTrafficMotor('WestTrafficMotorWestStreet', -42.1, 48.0, -1, 7.3, carBlueMat, 'STREET', 0x0f172a);
 
   group.add(trafficGroup);
 
@@ -357,27 +688,37 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     const torso = new THREE.Mesh(fbTorsoGeo, topMat);
     torso.position.set(0, yBase + (seated ? 0.34 : 0.98), 0);
     torso.castShadow = true;
+    const neck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.05, 0.058, 0.09, 8)), skinMat);
+    neck.position.set(0, yBase + (seated ? 0.6 : 1.24), 0);
     const head = new THREE.Mesh(fbHeadGeo, skinMat);
     head.position.set(0, yBase + (seated ? 0.72 : 1.38), 0);
     head.castShadow = true;
+    const hair = new THREE.Mesh(fbHeadGeo, riderHairMat);
+    hair.scale.set(1.04, 0.75, 1.04);
+    hair.position.set(0, yBase + (seated ? 0.77 : 1.43), -0.02);
 
     for (const sx of [-0.09, 0.09]) {
       const leg = new THREE.Mesh(fbLimbGeo, botMat);
       if (seated) {
         leg.position.set(sx, 0.25, 0.22);
       } else {
-        leg.position.set(sx, 0.36, 0);
+        leg.position.set(sx, 0.38, 0);
       }
-      fb.add(leg);
+      const shoe = new THREE.Mesh(riderShoeGeo, shoeMat);
+      shoe.position.set(sx, 0.05, seated ? 0.26 : 0.04);
+      fb.add(leg, shoe);
     }
     for (const sx of [-0.21, 0.21]) {
-      const arm = new THREE.Mesh(fbLimbGeo, topMat);
-      arm.scale.set(0.82, 0.85, 0.82);
-      arm.position.set(sx, yBase + (seated ? 0.36 : 0.96), seated ? 0.08 : 0);
-      if (seated) arm.rotation.x = -0.55;
-      fb.add(arm);
+      const upperArm = new THREE.Mesh(riderUpperArmGeo, topMat);
+      upperArm.position.set(sx, yBase + (seated ? 0.42 : 1.06), seated ? 0.04 : 0);
+      const foreArm = new THREE.Mesh(riderForeArmGeo, skinMat);
+      foreArm.position.set(sx, yBase + (seated ? 0.28 : 0.82), seated ? 0.16 : 0.04);
+      if (seated) foreArm.rotation.x = -0.85;
+      const hand = new THREE.Mesh(riderHandGeo, skinMat);
+      hand.position.set(sx, yBase + (seated ? 0.24 : 0.68), seated ? 0.26 : 0.06);
+      fb.add(upperArm, foreArm, hand);
     }
-    fb.add(torso, head);
+    fb.add(torso, neck, head, hair);
     return fb;
   };
 
@@ -529,6 +870,32 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.1,
     patrol: { axis: 'z', min: -102.0, max: -24.0, speed: 1.42, dir: -1 },
   });
+  registerNpc({
+    name: 'NpcPedestrianUnikomPlaza',
+    x: -45.6,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -72.0,
+    rotY: 0,
+    variant: 'female',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0x0f766e,
+    outfitBottomHex: 0x1e293b,
+    timeOffset: 0.65,
+    patrol: { axis: 'z', min: -100.0, max: -30.0, speed: 1.28, dir: 1 },
+  });
+  registerNpc({
+    name: 'NpcPedestrianUnikommart',
+    x: -31.85,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -8.0,
+    rotY: Math.PI,
+    variant: 'male',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0x7c2d12,
+    outfitBottomHex: 0x1e293b,
+    timeOffset: 1.75,
+    patrol: { axis: 'z', min: -26.0, max: 28.0, speed: 1.35, dir: -1 },
+  });
 
   // Load & mount realistic rigged ReadyPlayerMe/Mixamo human GLBs onto all NPC slots
   const mountRealisticNpc = (slot: RealisticNpcSlot, tpl: PreparedNpcTemplate) => {
@@ -667,6 +1034,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
           return Promise.allSettled([
             loadVariantNpcTemplate(loader, 'male'),
             loadVariantNpcTemplate(loader, 'female'),
+            trafficCarManager.startLoading(),
+            trafficBikeManager.startLoading(),
           ]).then(() => undefined);
         })()
       : Promise.resolve();
@@ -737,23 +1106,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
 
   buildSleepingCat('NpcKucingKampusBench', -4.22, 0.48, 18.85, 0.65, catOrangeMat, catCreamMat, 0.0);
 
-  const update = (dtSec: number, timeSec: number, outdoorVisible: boolean) => {
+  const update = (
+    dtSec: number,
+    timeSec: number,
+    outdoorVisible: boolean,
+    stepOwnTraffic = true
+  ) => {
     if (!outdoorVisible) return;
 
     const clampedDt = Math.min(0.1, Math.max(0, dtSec));
 
-    // 1) Advance Jl. Ir. H. Juanda (Dago) West street traffic
-    for (let i = 0; i < trafficEntries.length; i += 1) {
-      const entry = trafficEntries[i];
-      let nextZ = entry.root.position.z + entry.dirZ * entry.speed * clampedDt;
-      if (entry.dirZ === 1 && nextZ > entry.maxZ) nextZ = entry.minZ;
-      else if (entry.dirZ === -1 && nextZ < entry.minZ) nextZ = entry.maxZ;
-      entry.root.position.z = nextZ;
-
-      const wheelSpin = entry.speed * clampedDt * 3.1;
-      for (let w = 0; w < entry.wheels.length; w += 1) {
-        entry.wheels[w].rotation.x += wheelSpin;
-      }
+    // 1) Advance Jl. Dipati Ukur street traffic when running standalone
+    if (stepOwnTraffic) {
+      stepStreetTraffic(trafficAgents, clampedDt);
     }
 
     // 2) Update all realistic rigged human NPC skeletal animations & pedestrian patrols
@@ -802,6 +1167,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
 
   const dispose = () => {
     disposed = true;
+    trafficCarManager.dispose();
+    trafficBikeManager.dispose();
     for (const slot of npcSlots) {
       slot.mixer?.stopAllAction();
       if (slot.riggedModel) {
@@ -815,5 +1182,5 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     materials.forEach((m) => m.dispose());
   };
 
-  return { group, assetsReady, update, dispose };
+  return { group, trafficAgents, assetsReady, update, dispose };
 }

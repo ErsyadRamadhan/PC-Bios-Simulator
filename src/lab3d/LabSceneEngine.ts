@@ -6,6 +6,8 @@ import {
   computeHitsRadioProximity,
   getHitsRadioStation,
 } from '../audio/hitsRadioAudio';
+import { TrafficAudioEngine } from '../audio/trafficAudio';
+import type { TrafficHitEvent } from './StreetTrafficSystem';
 import {
   getBetuahMenuItem,
   useLabStore,
@@ -25,6 +27,7 @@ import {
   LECTURER_SEAT_POSE,
   MONITOR_SCREEN_HEIGHT,
   PLAYER_EYE_HEIGHT,
+  PLAYER_RADIUS,
   ROOM_DEPTH,
   SPAWN_POSE,
   getCourtyardGroundY,
@@ -560,6 +563,21 @@ export class LabSceneEngine {
   private jumpLandingTimer = 0;
   private jumpLandingStrength = 0;
   private jumpAirSpeedNorm = 0;
+  private ragdollTimerSec = 0;
+  private ragdollTotalSec = 2.85;
+  private ragdollVelX = 0;
+  private ragdollVelZ = 0;
+  private ragdollSpinAngle = 0;
+  private ragdollSpinRate = 0;
+  private ragdollTumblePitch = -0.35;
+  private ragdollPitchRate = -4.8;
+  private ragdollTumbleRoll = 0;
+  private ragdollRollRate = 0;
+  private ragdollBounceCount = 0;
+  private ragdollImpactJolt = 0;
+  private ragdollFaceDown = false;
+  private ragdollSeed = 1.7;
+  private ragdollFovKick = 0;
   private localAvatarYaw: number = SPAWN_POSE.yaw;
   private lastTppShowLocalAvatar = false;
   private lastTppHideFpViewmodel = false;
@@ -688,6 +706,7 @@ export class LabSceneEngine {
   private unsubVoiceStore: (() => void) | null = null;
   private lastSpatialAudioUpdateAt = 0;
   private hitsRadioAudio = new HitsRadioAudioEngine();
+  private trafficAudio = new TrafficAudioEngine();
   private projectorBeamSampler = new ProjectorBeamSampler();
   private readonly tmpWbCenter = new THREE.Vector3(0, PROJECTOR_POS_Y, PROJECTOR_POS_Z);
   private readonly tmpBetuahTvCenter = new THREE.Vector3(
@@ -1435,6 +1454,7 @@ export class LabSceneEngine {
         this.jumpBufferRemainingSec = 0;
         this.jumpLandingTimer = 0;
         this.jumpLandingStrength = 0;
+        this.resetRagdollState();
         this.tppCamera.snap(
           this.playerPos,
           this.yaw,
@@ -1860,6 +1880,7 @@ export class LabSceneEngine {
     this.verticalVelocity = 0;
     this.jumpOffsetY = 0;
     this.isAirborne = false;
+    this.resetRagdollState();
     const lab = useLabStore.getState();
     this.tppCamera.snap(this.playerPos, this.yaw, this.pitch, lab.cameraMode, lab.tppDistance);
     this.camera.position.copy(this.playerPos);
@@ -3895,6 +3916,7 @@ export class LabSceneEngine {
 
     if (code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
+      if (this.ragdollTimerSec > 0) return;
       if (!this.isAirborne && this.jumpPrepRemainingSec <= 0) {
         if (lab.activeEmote === 'SIT_CHILL') {
           lab.setActiveEmote(null);
@@ -3903,6 +3925,7 @@ export class LabSceneEngine {
         this.jumpPrepRemainingSec = 0.065;
         this.jumpLandingTimer = 0;
         this.jumpLandingStrength = 0;
+        this.resetRagdollState();
       } else if (this.isAirborne) {
         // Buffer jump press right before touchdown so consecutive hops feel crisp
         this.jumpBufferRemainingSec = 0.13;
@@ -4116,6 +4139,7 @@ export class LabSceneEngine {
     this.verticalVelocity = 0;
     this.jumpOffsetY = 0;
     this.isAirborne = false;
+    this.resetRagdollState();
     const labSnap = useLabStore.getState();
     this.tppCamera.snap(this.playerPos, this.yaw, this.pitch, labSnap.cameraMode, labSnap.tppDistance);
     this.camera.position.copy(this.playerPos);
@@ -4168,6 +4192,27 @@ export class LabSceneEngine {
 
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
 
+    const isRagdollActive = this.ragdollTimerSec > 0;
+    if (isRagdollActive) {
+      this.ragdollTimerSec = Math.max(0, this.ragdollTimerSec - dtSec);
+      this.ragdollImpactJolt = Math.max(0, this.ragdollImpactJolt - dtSec * 3.6);
+      const damp =
+        this.jumpOffsetY <= 0.02
+          ? Math.exp(-4.9 * dtSec)
+          : Math.exp(-0.55 * dtSec);
+      this.ragdollVelX *= damp;
+      this.ragdollVelZ *= damp;
+      if (this.isAirborne) {
+        this.ragdollSpinAngle += this.ragdollSpinRate * dtSec;
+        this.ragdollTumblePitch += this.ragdollPitchRate * dtSec;
+        this.ragdollTumbleRoll += this.ragdollRollRate * dtSec;
+      } else {
+        this.ragdollSpinRate *= Math.exp(-6.5 * dtSec);
+        this.ragdollSpinAngle += this.ragdollSpinRate * dtSec * 0.35;
+        this.ragdollTumbleRoll *= Math.exp(-3.5 * dtSec);
+      }
+    }
+
     let forward = this.virtualForward;
     let strafe = this.virtualStrafe;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
@@ -4175,7 +4220,7 @@ export class LabSceneEngine {
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) strafe += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
 
-    const inputLen = Math.hypot(forward, strafe);
+    const inputLen = isRagdollActive ? 0 : Math.hypot(forward, strafe);
     let wishVelX = 0;
     let wishVelZ = 0;
     if (inputLen > 0.04) {
@@ -4196,7 +4241,10 @@ export class LabSceneEngine {
       wishVelZ = (-cosY * nf - sinY * ns) * speed;
     }
 
-    if (!this.isAirborne) {
+    if (isRagdollActive) {
+      this.airVelX = this.ragdollVelX;
+      this.airVelZ = this.ragdollVelZ;
+    } else if (!this.isAirborne) {
       this.lastGroundVelX = wishVelX;
       this.lastGroundVelZ = wishVelZ;
     } else {
@@ -4207,18 +4255,20 @@ export class LabSceneEngine {
       this.airVelZ = THREE.MathUtils.lerp(this.airVelZ, wishVelZ, blendAir);
     }
 
-    const moveVelX = this.isAirborne ? this.airVelX : wishVelX;
-    const moveVelZ = this.isAirborne ? this.airVelZ : wishVelZ;
+    const moveVelX = isRagdollActive ? this.ragdollVelX : this.isAirborne ? this.airVelX : wishVelX;
+    const moveVelZ = isRagdollActive ? this.ragdollVelZ : this.isAirborne ? this.airVelZ : wishVelZ;
     const dx = moveVelX * dtSec;
     const dz = moveVelZ * dtSec;
 
     if (Math.hypot(dx, dz) > 1e-5) {
-      // Smoothly orient visible TPP character along actual horizontal travel direction
-      const moveYaw = Math.atan2(-dx, -dz);
-      let diff = ((moveYaw - this.localAvatarYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
-      if (diff < -Math.PI) diff += Math.PI * 2;
-      const turnRate = this.isAirborne ? 5.5 : 13;
-      this.localAvatarYaw += diff * (1 - Math.exp(-turnRate * dtSec));
+      if (!isRagdollActive) {
+        // Smoothly orient visible TPP character along actual horizontal travel direction
+        const moveYaw = Math.atan2(-dx, -dz);
+        let diff = ((moveYaw - this.localAvatarYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        const turnRate = this.isAirborne ? 5.5 : 13;
+        this.localAvatarYaw += diff * (1 - Math.exp(-turnRate * dtSec));
+      }
 
       if (activeLocation === 'BETUAH') {
         const resolved = resolveBetuahMovement(
@@ -4239,7 +4289,7 @@ export class LabSceneEngine {
         const currentGroundY = Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT);
         const prevX = this.playerPos.x;
         const prevZ = this.playerPos.z;
-        const resolved = resolvePlayerMovement(
+        const resolvedStatic = resolvePlayerMovement(
           prevX,
           prevZ,
           prevX + dx,
@@ -4250,12 +4300,28 @@ export class LabSceneEngine {
           courtyardWcDoorsOpen,
           currentGroundY
         );
+        const trafficHitRes = this.courtyardHandle?.resolveTrafficCollision(
+          resolvedStatic.x,
+          resolvedStatic.z,
+          PLAYER_RADIUS,
+          currentGroundY + this.jumpOffsetY
+        );
+        const resolved = trafficHitRes
+          ? { x: trafficHitRes.x, z: trafficHitRes.z }
+          : resolvedStatic;
         if (this.isAirborne) {
           if (Math.abs(dx) > 1e-4 && Math.abs(resolved.x - prevX) < 1e-4) this.airVelX = 0;
           if (Math.abs(dz) > 1e-4 && Math.abs(resolved.z - prevZ) < 1e-4) this.airVelZ = 0;
         }
-        const targetEyeY =
-          getCourtyardGroundY(resolved.x, resolved.z, currentGroundY) + PLAYER_EYE_HEIGHT;
+        if (isRagdollActive && trafficHitRes?.blocked) {
+          this.ragdollVelX *= -0.25;
+          this.ragdollVelZ *= -0.25;
+        }
+        let groundFloorY = getCourtyardGroundY(resolved.x, resolved.z, currentGroundY);
+        if (trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
+          groundFloorY = Math.max(groundFloorY, trafficHitRes.roofY);
+        }
+        const targetEyeY = groundFloorY + PLAYER_EYE_HEIGHT;
         const smoothY = THREE.MathUtils.lerp(
           this.playerPos.y,
           targetEyeY,
@@ -4276,10 +4342,23 @@ export class LabSceneEngine {
         }
       }
     } else if (activeLocation !== 'BETUAH') {
-      // Keep smoothly settling vertical ground height on ramps, stairs & curbs even after keys are released
+      // Keep smoothly settling vertical ground height & solid traffic push-out even when standing still
       const currentGroundY = Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT);
-      const targetEyeY =
-        getCourtyardGroundY(this.playerPos.x, this.playerPos.z, currentGroundY) + PLAYER_EYE_HEIGHT;
+      const trafficHitRes = this.courtyardHandle?.resolveTrafficCollision(
+        this.playerPos.x,
+        this.playerPos.z,
+        PLAYER_RADIUS,
+        currentGroundY + this.jumpOffsetY
+      );
+      if (trafficHitRes?.blocked) {
+        this.playerPos.x = trafficHitRes.x;
+        this.playerPos.z = trafficHitRes.z;
+      }
+      let groundFloorY = getCourtyardGroundY(this.playerPos.x, this.playerPos.z, currentGroundY);
+      if (trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
+        groundFloorY = Math.max(groundFloorY, trafficHitRes.roofY);
+      }
+      const targetEyeY = groundFloorY + PLAYER_EYE_HEIGHT;
       if (Math.abs(this.playerPos.y - targetEyeY) > 0.001) {
         this.playerPos.y = THREE.MathUtils.lerp(
           this.playerPos.y,
@@ -4321,18 +4400,39 @@ export class LabSceneEngine {
       this.verticalVelocity -= gravity * dtSec;
       this.jumpOffsetY += this.verticalVelocity * dtSec;
       if (this.jumpOffsetY <= 0) {
-        const impactNorm = THREE.MathUtils.clamp(Math.abs(this.verticalVelocity) / 6.2, 0.35, 1);
-        this.jumpOffsetY = 0;
-        this.verticalVelocity = 0;
-        this.isAirborne = false;
-        this.airVelX = 0;
-        this.airVelZ = 0;
-        this.jumpAirSpeedNorm = 0;
-        this.jumpLandingStrength = impactNorm;
-        this.jumpLandingTimer = 0.24;
-        if (this.jumpBufferRemainingSec > 0) {
-          this.jumpBufferRemainingSec = 0;
-          this.jumpPrepRemainingSec = 0.06;
+        if (isRagdollActive && this.ragdollBounceCount === 0 && this.verticalVelocity < -2.4) {
+          // Primary GTA-style asphalt slam bounce with shock jolt & tumble transfer
+          this.jumpOffsetY = 0.04;
+          this.verticalVelocity = 2.45;
+          this.ragdollBounceCount = 1;
+          this.ragdollImpactJolt = 0.85;
+          this.ragdollVelX *= 0.76;
+          this.ragdollVelZ *= 0.76;
+          this.ragdollPitchRate *= -0.55;
+          this.ragdollRollRate *= -0.7;
+        } else if (isRagdollActive && this.ragdollBounceCount === 1 && this.verticalVelocity < -1.6) {
+          // Secondary smaller asphalt skid hop
+          this.jumpOffsetY = 0.025;
+          this.verticalVelocity = 1.15;
+          this.ragdollBounceCount = 2;
+          this.ragdollImpactJolt = 0.45;
+          this.ragdollVelX *= 0.68;
+          this.ragdollVelZ *= 0.68;
+          this.ragdollPitchRate *= 0.35;
+        } else {
+          const impactNorm = THREE.MathUtils.clamp(Math.abs(this.verticalVelocity) / 6.2, 0.35, 1);
+          this.jumpOffsetY = 0;
+          this.verticalVelocity = 0;
+          this.isAirborne = false;
+          this.airVelX = 0;
+          this.airVelZ = 0;
+          this.jumpAirSpeedNorm = 0;
+          this.jumpLandingStrength = isRagdollActive ? 0 : impactNorm;
+          this.jumpLandingTimer = isRagdollActive ? 0 : 0.24;
+          if (!isRagdollActive && this.jumpBufferRemainingSec > 0) {
+            this.jumpBufferRemainingSec = 0;
+            this.jumpPrepRemainingSec = 0.06;
+          }
         }
       }
     }
@@ -4345,8 +4445,8 @@ export class LabSceneEngine {
     const nowMs = performance.now();
     const nowSec = nowMs * 0.001;
     // Smooth dimensional portal emergence FOV kick easing back to responsive roaming FOV
+    const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
     if (this.portalWarpKickUntilMs > 0) {
-      const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
       const remainMs = this.portalWarpKickUntilMs - nowMs;
       if (remainMs > 0) {
         const t = remainMs / 480;
@@ -4361,6 +4461,13 @@ export class LabSceneEngine {
           this.camera.fov = baseRoamingFov;
           this.camera.updateProjectionMatrix();
         }
+      }
+    } else if (this.ragdollFovKick > 0.01) {
+      this.ragdollFovKick = Math.max(0, this.ragdollFovKick - dtSec * 12);
+      const kickFov = baseRoamingFov + this.ragdollFovKick;
+      if (Math.abs(this.camera.fov - kickFov) > 0.02) {
+        this.camera.fov = kickFov;
+        this.camera.updateProjectionMatrix();
       }
     }
     const targetEmoteCamY = activeEmoteNow === 'SIT_CHILL' ? -0.72 : 0;
@@ -4390,19 +4497,35 @@ export class LabSceneEngine {
       jumpLandingFactor * (isMovingOnGround ? 0.075 : 0.115)
     );
 
+    const ragdollElapsed = this.ragdollTotalSec - this.ragdollTimerSec;
+    const ragdollStandUp = isRagdollActive
+      ? THREE.MathUtils.clamp((ragdollElapsed - 1.95) / 0.9, 0, 1)
+      : 1;
+    const useRagdollCrashCam = isRagdollActive && ragdollStandUp < 0.88;
+    const ragdollCamY = isRagdollActive
+      ? (useRagdollCrashCam ? -0.46 : -0.25) * (1 - ragdollStandUp)
+      : 0;
+    const ragdollCamRoll = isRagdollActive
+      ? (Math.sin(ragdollElapsed * 5.2) * 0.09 +
+          Math.sin(ragdollElapsed * 26) * this.ragdollImpactJolt * 0.08) *
+        (1 - ragdollStandUp)
+      : 0;
+
     this.tppAnchorScratch.set(
       this.playerPos.x,
-      this.playerPos.y + this.jumpOffsetY + emoteCamY + jumpBodyDipY,
+      this.playerPos.y + this.jumpOffsetY + emoteCamY + jumpBodyDipY + ragdollCamY,
       this.playerPos.z
     );
     const camResult = this.tppCamera.update({
       anchorPos: this.tppAnchorScratch,
       yaw: this.yaw,
       pitch: this.pitch,
-      roll: emoteCamRoll,
-      cameraMode: storeNow.cameraMode,
-      tppDistance: storeNow.tppDistance,
-      tppHeight: storeNow.tppHeight,
+      roll: emoteCamRoll + ragdollCamRoll,
+      cameraMode: useRagdollCrashCam ? 'TPP' : storeNow.cameraMode,
+      tppDistance: useRagdollCrashCam
+        ? Math.max(storeNow.tppDistance, 3.25)
+        : storeNow.tppDistance,
+      tppHeight: useRagdollCrashCam ? 0.55 : storeNow.tppHeight,
       tppSmoothness: storeNow.tppSmoothness,
       dtSec,
       collision: {
@@ -5196,6 +5319,11 @@ export class LabSceneEngine {
           this.jumpLandingTimer > 0
             ? Math.sin((this.jumpLandingTimer / 0.24) * Math.PI) * this.jumpLandingStrength
             : 0;
+        const ragdollActiveNow = this.ragdollTimerSec > 0;
+        const ragdollElapsedNow = this.ragdollTotalSec - this.ragdollTimerSec;
+        const ragdollStandUpNow = ragdollActiveNow
+          ? THREE.MathUtils.clamp((ragdollElapsedNow - 1.95) / 0.9, 0, 1)
+          : 1;
         this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
@@ -5212,6 +5340,23 @@ export class LabSceneEngine {
           jumpPrep: seatedOnBetuah ? 0 : jumpPrepNow,
           jumpLanding: seatedOnBetuah ? 0 : jumpLandingNow,
           airSpeed: this.jumpAirSpeedNorm,
+          ragdoll: ragdollActiveNow
+            ? {
+                active: true,
+                progress: ragdollElapsedNow / this.ragdollTotalSec,
+                airborne: this.isAirborne,
+                spinAngle: this.ragdollSpinAngle,
+                tumblePitch: this.ragdollTumblePitch,
+                tumbleRoll: this.ragdollTumbleRoll,
+                standUpBlend: ragdollStandUpNow,
+                velX: this.ragdollVelX,
+                velY: this.verticalVelocity,
+                velZ: this.ragdollVelZ,
+                impactJolt: this.ragdollImpactJolt,
+                faceDown: this.ragdollFaceDown,
+                seed: this.ragdollSeed,
+              }
+            : null,
           emote: lab.activeEmote,
           dtSec,
         });
@@ -5270,14 +5415,47 @@ export class LabSceneEngine {
           nowMs
         );
         const outdoorBlend = THREE.MathUtils.clamp((this.playerPos.z - 6.8) / 1.4, 0, 1);
-        this.courtyardHandle?.update(
+        const trafficRes = this.courtyardHandle?.update(
           dtSec,
           nowMs,
           outdoorBlend,
           lab.glassDoorOpen,
           lab.courtyardWcDoorsOpen,
-          lab.hitsRadioStation
+          lab.hitsRadioStation,
+          {
+            x: this.playerPos.x,
+            groundY: Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT),
+            z: this.playerPos.z,
+            isRagdoll: this.ragdollTimerSec > 0,
+          }
         );
+        const trafficAudioMuted =
+          lab.audioMuted ||
+          lab.interactionMode === 'START' ||
+          lab.interactionMode === 'PAUSED' ||
+          (outdoorBlend < 0.05 && !lab.glassDoorOpen);
+        this.trafficAudio.update({
+          nearestCar: trafficRes?.nearestCar ?? null,
+          nearestMotor: trafficRes?.nearestMotor ?? null,
+          volume: lab.audioVolume,
+          muted: trafficAudioMuted,
+        });
+        if (trafficRes && trafficRes.horns.length > 0) {
+          for (const horn of trafficRes.horns) {
+            const d = Math.hypot(this.playerPos.x - horn.x, this.playerPos.z - horn.z);
+            this.trafficAudio.playHorn(
+              d,
+              horn.isMotorcycle,
+              horn.urgent,
+              lab.audioVolume,
+              trafficAudioMuted
+            );
+          }
+        }
+        if (trafficRes?.hit && this.ragdollTimerSec <= 0) {
+          this.trafficAudio.playImpactCrash(lab.audioVolume, trafficAudioMuted);
+          this.triggerVehicleRagdoll(trafficRes.hit);
+        }
         this.hitsRadioAudio.update({
           stationIndex: lab.hitsRadioStation,
           proximity: computeHitsRadioProximity(
@@ -5354,6 +5532,12 @@ export class LabSceneEngine {
         this.hitsRadioAudio.update({
           stationIndex: 0,
           proximity: 0,
+          volume: 0,
+          muted: true,
+        });
+        this.trafficAudio.update({
+          nearestCar: null,
+          nearestMotor: null,
           volume: 0,
           muted: true,
         });
@@ -5518,9 +5702,71 @@ export class LabSceneEngine {
     };
   }
 
+  private resetRagdollState(): void {
+    this.ragdollTimerSec = 0;
+    this.ragdollVelX = 0;
+    this.ragdollVelZ = 0;
+    this.ragdollSpinAngle = 0;
+    this.ragdollSpinRate = 0;
+    this.ragdollTumblePitch = -0.35;
+    this.ragdollPitchRate = -4.8;
+    this.ragdollTumbleRoll = 0;
+    this.ragdollRollRate = 0;
+    this.ragdollBounceCount = 0;
+    this.ragdollImpactJolt = 0;
+    this.ragdollFaceDown = false;
+    this.ragdollFovKick = 0;
+  }
+
+  private triggerVehicleRagdoll(hit: TrafficHitEvent): void {
+    const lab = useLabStore.getState();
+    if (lab.activeEmote !== null) {
+      lab.setActiveEmote(null);
+    }
+    // Eject cleanly outside vehicle bumper/fender before launching so character never clips inside car
+    const safeEject = resolvePlayerMovement(
+      this.playerPos.x,
+      this.playerPos.z,
+      hit.pushOutX,
+      hit.pushOutZ,
+      undefined,
+      undefined,
+      lab.glassDoorOpen,
+      lab.courtyardWcDoorsOpen,
+      Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT)
+    );
+    this.playerPos.x = safeEject.x;
+    this.playerPos.z = safeEject.z;
+
+    this.ragdollTotalSec = 2.85;
+    this.ragdollTimerSec = 2.85;
+    this.ragdollVelX = hit.impactVelX;
+    this.ragdollVelZ = hit.impactVelZ;
+    this.ragdollSpinAngle = 0;
+    this.ragdollSpinRate =
+      (hit.impactVelX >= 0 ? 1 : -1) * (4.2 + Math.min(3.0, hit.speed * 0.25));
+    this.ragdollTumblePitch = -0.35;
+    this.ragdollPitchRate = -(5.2 + Math.min(3.5, hit.speed * 0.3));
+    this.ragdollTumbleRoll = 0;
+    this.ragdollRollRate = (hit.impactVelX >= 0 ? -1 : 1) * 3.6;
+    this.ragdollBounceCount = 0;
+    this.ragdollImpactJolt = 1.0;
+    this.ragdollSeed = ((Math.abs(hit.vehicleZ * 13.7 + hit.speed * 7.3)) % 100) + 1;
+    this.ragdollFaceDown = Math.floor(this.ragdollSeed) % 2 === 0;
+    this.ragdollFovKick = 9.5;
+    this.jumpPrepRemainingSec = 0;
+    this.jumpBufferRemainingSec = 0;
+    this.jumpLandingTimer = 0;
+    this.isAirborne = true;
+    this.jumpOffsetY = Math.max(this.jumpOffsetY, 0.12);
+    this.verticalVelocity = 5.8 + Math.min(2.8, hit.speed * 0.36);
+    this.localAvatarYaw = Math.atan2(-hit.impactVelX, -hit.impactVelZ);
+  }
+
   dispose(): void {
     this.disposed = true;
     this.hitsRadioAudio.dispose();
+    this.trafficAudio.dispose();
     if (this.rafId !== null) {
       window.cancelAnimationFrame(this.rafId);
     }

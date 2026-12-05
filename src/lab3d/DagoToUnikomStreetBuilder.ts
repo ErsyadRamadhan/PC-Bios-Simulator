@@ -6,28 +6,32 @@ import {
   createReflectiveWindowTexture,
 } from './CourtyardVisualAssets';
 import { createOpenSourceCarManager, type OpenSourceCarVariant } from './OpenSourceCarLoader';
+import { createOpenSourceMotorcycleManager } from './OpenSourceMotorcycleLoader';
+import { stepStreetTraffic, type TrafficAgent } from './StreetTrafficSystem';
 import { buildUnikommartAlfamart } from './UnikommartBuilder';
+import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
+import {
+  buildKampusDagoFrontParking,
+  buildKampusDagoOppositeKiosks,
+} from './KampusDagoFrontAndKiosksBuilder';
 
 export interface DagoToUnikomStreetHandle {
   staticGroup: THREE.Group;
   dynamicGroup: THREE.Group;
+  trafficAgents: TrafficAgent[];
   assetsReady: Promise<void>;
-  update: (dtSec: number, timeSec: number, active: boolean) => void;
+  update: (
+    dtSec: number,
+    timeSec: number,
+    active: boolean,
+    stepOwnTraffic?: boolean
+  ) => void;
   dispose: () => void;
 }
 
 export interface DagoToUnikomStreetOptions {
   loadExternalModels?: boolean;
   windTimeUniform?: { value: number };
-}
-
-interface DipatiVehicle {
-  root: THREE.Group;
-  wheels: THREE.Mesh[];
-  dirZ: 1 | -1;
-  speed: number;
-  minZ: number;
-  maxZ: number;
 }
 
 function createRng(seed: number): () => number {
@@ -518,7 +522,6 @@ export function buildDagoToUnikomStreetCorridor(
   const plasterCreamTex = trackTex(createPlasterFacadeTexture('#ede5d6', 701));
   const plasterWarmTex = trackTex(createPlasterFacadeTexture('#e2ccb0', 702));
   const plasterSageTex = trackTex(createPlasterFacadeTexture('#d7e1d4', 703));
-  const plasterTerracottaTex = trackTex(createPlasterFacadeTexture('#d9b69a', 704));
   const plasterWhiteTex = trackTex(createPlasterFacadeTexture('#eef1f5', 705));
 
   const roofTileRedTex = trackTex(createTerracottaTileTexture('#9b4528', 811));
@@ -635,14 +638,6 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.03,
     })
   );
-  const terraFacadeMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: plasterTerracottaTex ?? undefined,
-      roughness: 0.82,
-      metalness: 0.03,
-    })
-  );
   const darkSlateMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x242c38, roughness: 0.62, metalness: 0.24 })
   );
@@ -676,36 +671,11 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.04,
     })
   );
-  const zincRoofMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8e99a6, roughness: 0.56, metalness: 0.42 })
-  );
   const whiteRoofHallMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.52, metalness: 0.16 })
   );
   const unikomBlueMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x0b4da2, roughness: 0.38, metalness: 0.22 })
-  );
-  const unikomDeepBlueMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x072c64, roughness: 0.42, metalness: 0.26 })
-  );
-  const unikomSilverRoofMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xc2cbd6, roughness: 0.48, metalness: 0.34 })
-  );
-  const unikomGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x3b78b8,
-      map: reflWindowTex ?? undefined,
-      roughness: 0.14,
-      metalness: 0.56,
-    })
-  );
-  const unikomAtriumGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x5ca4b8,
-      map: reflWindowTex ?? undefined,
-      roughness: 0.12,
-      metalness: 0.44,
-    })
   );
   const glassShopMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -820,70 +790,15 @@ export function buildDagoToUnikomStreetCorridor(
   };
 
   // =========================================================================
-  // 2. KAMPUS DAGO UNIKOM MAIN GATE (x = -25..-30, z = 42.0..49.2)
+  // 2. KAMPUS DAGO FRONT PARKING ENTRANCE (Photo 1: mossy staghorn-fern trees,
+  //    bundled overhead cables, low rope barrier, open paving-block vista)
   // =========================================================================
-  const gateGroup = new THREE.Group();
-  gateGroup.name = 'KampusDagoMainGate';
-
-  // Asphalt driveway linking Lapang Parkir to Jl. Dipati Ukur
-  addBox(gateGroup, 8.8, 0.06, 7.6, -29.2, Y + 0.01, 45.6, asphaltMat);
-  // Subtle speed bump at campus exit
-  addBox(gateGroup, 0.55, 0.07, 6.8, -26.8, Y + 0.045, 45.6, yellowLineMat);
-  addBox(gateGroup, 0.25, 0.072, 6.8, -26.8, Y + 0.046, 45.6, darkSlateMat);
-
-  for (const pz of [42.0, 49.2]) {
-    addBox(gateGroup, 1.05, 0.55, 1.05, -26.2, Y + 0.275, pz, darkSlateMat);
-    addBox(gateGroup, 0.88, 3.6, 0.88, -26.2, Y + 2.35, pz, whiteMat, undefined, true);
-    addBox(gateGroup, 0.94, 0.65, 0.94, -26.2, Y + 3.55, pz, unikomBlueMat);
-    addBox(gateGroup, 1.06, 0.16, 1.06, -26.2, Y + 4.22, pz, unikomDeepBlueMat);
-  }
-  addBox(gateGroup, 0.72, 1.15, 8.2, -26.2, Y + 4.65, 45.6, unikomBlueMat, undefined, true);
-  addBox(gateGroup, 0.82, 0.14, 8.38, -26.2, Y + 5.26, 45.6, whiteMat);
-
-  const gateSignMat = makeSignMat(
-    '#0b4da2',
-    '#ffffff',
-    'UNIKOM — KAMPUS DAGO',
-    'JL. DIPATI UKUR • GEDUNG UNIKOM 70m →',
-    '#ffffff',
-    '#fde047',
-    768,
-    176
-  );
-  const gateSignW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.2, 0.96)), gateSignMat);
-  gateSignW.position.set(-26.58, Y + 4.66, 45.6);
-  gateSignW.rotation.y = -Math.PI / 2;
-  gateGroup.add(gateSignW);
-
-  const gateSignE = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.2, 0.96)), gateSignMat);
-  gateSignE.position.set(-25.82, Y + 4.66, 45.6);
-  gateSignE.rotation.y = Math.PI / 2;
-  gateGroup.add(gateSignE);
-
-  // Green Bandung street direction signpost on Right/North corner of Kampus Dago gate (pointing RIGHT toward -Z UNIKOM!)
-  const duCornerPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.055, 0.065, 3.8, 10)),
-    silverPoleMat
-  );
-  duCornerPole.position.set(-30.5, SW_Y + 1.9, 40.6);
-  gateGroup.add(duCornerPole);
-  const duCornerSignMat = makeSignMat(
-    '#14532d',
-    '#ffffff',
-    'JL. DIPATI UKUR',
-    'GEDUNG UNIKOM 70m →',
-    '#ffffff',
-    '#fde047',
-    512,
-    144
-  );
-  const duCornerBoard = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.08, 0.78, 2.1)),
-    [duCornerSignMat, duCornerSignMat, darkSlateMat, darkSlateMat, darkSlateMat, darkSlateMat]
-  );
-  duCornerBoard.position.set(-30.5, SW_Y + 3.45, 40.6);
-  gateGroup.add(duCornerBoard);
-  staticGroup.add(gateGroup);
+  const kampusDagoFront = buildKampusDagoFrontParking({
+    y: Y,
+    swY: SW_Y,
+    pavingMat: plazaTileMat,
+  });
+  staticGroup.add(kampusDagoFront.group);
 
   // =========================================================================
   // 3. STRAIGHT JL. DIPATI UKUR ROADWAY, SIDEWALKS, KANSTIN & ZEBRA CROSSINGS
@@ -1187,10 +1102,10 @@ export function buildDagoToUnikomStreetCorridor(
     },
     {
       x: -53.0,
-      z: 63.0,
+      z: 63.4,
       w: 10.8,
       h: 6.2,
-      d: 10.4,
+      d: 9.8,
       facing: 'east',
       facadeMat: warmFacadeMat,
       roofMat: roofDarkMat,
@@ -1202,75 +1117,11 @@ export function buildDagoToUnikomStreetCorridor(
       line2: 'PRASMANAN MAHASISWA DU',
     },
     {
-      x: -53.2,
-      z: 52.0,
-      w: 11.2,
-      h: 7.2,
-      d: 10.2,
-      facing: 'east',
-      facadeMat: sageFacadeMat,
-      roofMat: roofBrownMat,
-      awningMat: tealAccentMat,
-      shutterIdx: 2,
-      signBg: '#065f46',
-      signBorder: '#a7f3d0',
-      line1: 'DU-MART & KIOS PULSA',
-      line2: 'MINIMARKET • ATM • KOPI',
-    },
-    {
-      x: -53.4,
-      z: 41.0,
-      w: 11.6,
-      h: 8.2,
-      d: 10.6,
-      facing: 'east',
-      facadeMat: creamFacadeMat,
-      roofMat: roofRedMat,
-      awningMat: orangeAccentMat,
-      shutterIdx: 3,
-      signBg: '#7c2d12',
-      signBorder: '#fdba74',
-      line1: 'KEDAI KOPI & WARMINDO DU',
-      line2: 'SEBERANG KAMPUS DAGO UNIKOM',
-    },
-    {
       x: -53.0,
-      z: 30.0,
-      w: 10.8,
-      h: 6.8,
-      d: 10.8,
-      facing: 'east',
-      facadeMat: terraFacadeMat,
-      roofMat: roofDarkMat,
-      awningMat: unikomBlueMat,
-      shutterIdx: 0,
-      signBg: '#0f172a',
-      signBorder: '#38bdf8',
-      line1: 'SERVICE LAPTOP & HP',
-      line2: 'AKSESORIS • INSTALL OS',
-    },
-    {
-      x: -53.2,
-      z: 19.0,
-      w: 11.2,
-      h: 7.8,
-      d: 10.4,
-      facing: 'east',
-      facadeMat: warmFacadeMat,
-      roofMat: zincRoofMat,
-      awningMat: redAccentMat,
-      shutterIdx: 1,
-      signBg: '#b91c1c',
-      signBorder: '#ffffff',
-      line1: 'BAKSO MALANG & MIE AYAM',
-      line2: 'JL. DIPATI UKUR BANDUNG',
-    },
-    {
-      x: -53.0,
-      z: 8.0,
+      z: 12.6,
       w: 10.8,
       h: 6.6,
-      d: 10.4,
+      d: 10.8,
       facing: 'east',
       facadeMat: creamFacadeMat,
       roofMat: roofBrownMat,
@@ -1283,10 +1134,10 @@ export function buildDagoToUnikomStreetCorridor(
     },
     {
       x: -53.2,
-      z: -3.0,
+      z: 0.5,
       w: 11.2,
       h: 7.0,
-      d: 9.6,
+      d: 11.4,
       facing: 'east',
       facadeMat: sageFacadeMat,
       roofMat: roofRedMat,
@@ -1299,6 +1150,10 @@ export function buildDagoToUnikomStreetCorridor(
     },
   ];
   westRukos.forEach((spec) => buildBandungShophouse(westBuildings, spec));
+
+  // 1:1 Photo-matched row of 5 iconic kiosks directly across Jl. Dipati Ukur from Kampus Dago (z = 57.8..18.8)
+  const oppositeKiosks = buildKampusDagoOppositeKiosks({ swY: SW_Y });
+  westBuildings.add(oppositeKiosks.group);
 
   // Dense background Bandung residential terracotta-roofed houses behind the West ruko row
   const bgRng = createRng(9412);
@@ -1345,223 +1200,14 @@ export function buildDagoToUnikomStreetCorridor(
 
   // =========================================================================
   // 6. MASSIVE UNIKOM GEDUNG COMPLEX ON RIGHT/WEST SIDE OF JL. DIPATI UKUR
-  //    (z = -26 .. -106, x = -47.2 .. -94 — ~72m RIGHT FROM KAMPUS DAGO GATE,
-  //    rising behind Gedung Hits Radio just like Image 2!)
+  //    (z = -26 .. -106, x = -47.2 .. -94 — 1:1 photo-matched Miracle + Smart Building)
   // =========================================================================
-  const unikomMainGroup = new THREE.Group();
-  unikomMainGroup.name = 'GedungBaruUnikomSmartBuilding';
-
-  // Wide elevated granite campus plaza along entire 80m UNIKOM street frontage
-  addBox(unikomMainGroup, 14.0, 0.16, 82.0, -54.0, SW_Y - 0.08, -66.0, plazaTileMat);
-  // Subtle perimeter campus planter & blue-white curb
-  addBox(unikomMainGroup, 1.4, 0.44, 18.0, -48.2, SW_Y + 0.22, -35.0, whiteMat);
-  addBox(unikomMainGroup, 1.1, 0.48, 17.6, -48.2, SW_Y + 0.25, -35.0, grassMat);
-  addBox(unikomMainGroup, 1.4, 0.44, 14.0, -48.2, SW_Y + 0.22, -98.0, whiteMat);
-  addBox(unikomMainGroup, 1.1, 0.48, 13.6, -48.2, SW_Y + 0.25, -98.0, grassMat);
-
-  // -------------------------------------------------------------------------
-  // 6A. NEAR BLOCK (z = -26 .. -63): UNIKOM GEDUNG UTAMA / MIRACLE BUILDING
-  // -------------------------------------------------------------------------
-  const miracleGroup = new THREE.Group();
-  miracleGroup.name = 'UnikomMiracleWing';
-
-  addBox(miracleGroup, 14.0, 22.5, 34.0, -63.0, SW_Y + 11.25, -44.5, whiteMat, undefined, true);
-  addBox(miracleGroup, 16.0, 26.5, 36.0, -82.0, SW_Y + 13.25, -45.5, whiteMat, undefined, true);
-  addBox(miracleGroup, 9.0, 20.5, 12.0, -72.0, SW_Y + 10.25, -38.0, unikomBlueMat);
-  addBox(miracleGroup, 14.6, 0.65, 34.6, -63.0, SW_Y + 22.8, -44.5, unikomSilverRoofMat);
-  addBox(miracleGroup, 16.6, 0.75, 36.6, -82.0, SW_Y + 26.8, -45.5, unikomSilverRoofMat);
-  for (let i = 0; i < 3; i += 1) {
-    addBox(miracleGroup, 4.4, 2.2, 5.2, -82.0, SW_Y + 28.2, -34.0 - i * 11.0, unikomSilverRoofMat);
-  }
-
-  for (let floor = 0; floor < 6; floor += 1) {
-    const fy = SW_Y + 2.4 + floor * 3.45;
-    addBox(miracleGroup, 0.22, 1.95, 31.2, -55.92, fy, -44.5, unikomGlassMat);
-    addBox(miracleGroup, 0.42, 0.36, 33.4, -55.82, fy + 1.15, -44.5, whiteMat);
-  }
-  for (const mz of [-28.2, -39.0, -50.0, -60.8]) {
-    addBox(miracleGroup, 0.6, 22.6, 1.25, -55.75, SW_Y + 11.3, mz, unikomBlueMat);
-  }
-  const miracleSignMat = makeSignMat(
-    '#0b4da2',
-    '#ffffff',
-    'UNIKOM — KAMPUS I (MIRACLE)',
-    'JL. DIPATI UKUR NO. 112 - 114',
-    '#ffffff',
-    '#fde047',
-    768,
-    160
-  );
-  const miracleSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(16.0, 2.3)), miracleSignMat);
-  miracleSign.position.set(-55.4, SW_Y + 21.1, -44.5);
-  miracleSign.rotation.y = Math.PI / 2;
-  miracleGroup.add(miracleSign);
-
-  addBox(miracleGroup, 4.8, 0.35, 11.0, -53.6, SW_Y + 4.2, -46.0, unikomBlueMat);
-  for (const pz of [-41.0, -51.0]) {
-    addBox(miracleGroup, 0.55, 4.2, 0.55, -51.5, SW_Y + 2.1, pz, whiteMat);
-  }
-  unikomMainGroup.add(miracleGroup);
-
-  // -------------------------------------------------------------------------
-  // 6B. FAR BLOCK (z = -64 .. -106): UNIKOM GEDUNG BARU (SMART BUILDING 16 LANTAI)
-  // -------------------------------------------------------------------------
-  const towerH = 54.0;
-  const towerCenterZ = -85.0;
-
-  addBox(
-    unikomMainGroup,
-    24.0,
-    towerH,
-    36.0,
-    -77.0,
-    SW_Y + towerH * 0.5,
-    towerCenterZ,
-    unikomGlassMat,
-    'UnikomSmartBuildingTowerCore',
-    true
-  );
-
-  for (let floor = 1; floor <= 16; floor += 1) {
-    const fy = SW_Y + floor * 3.32;
-    addBox(unikomMainGroup, 24.55, 0.36, 36.55, -77.0, fy, towerCenterZ, whiteMat);
-  }
-
-  for (const tz of [-67.5, -102.5]) {
-    addBox(unikomMainGroup, 25.0, towerH + 1.2, 1.8, -77.0, SW_Y + towerH * 0.5 + 0.6, tz, whiteMat);
-    addBox(unikomMainGroup, 25.2, towerH + 0.6, 0.9, -77.0, SW_Y + towerH * 0.5 + 0.3, tz, unikomBlueMat);
-  }
-  for (let mz = -99; mz <= -71; mz += 4.6) {
-    addBox(unikomMainGroup, 0.45, towerH, 0.42, -64.85, SW_Y + towerH * 0.5, mz, whiteMat);
-  }
-
-  addBox(unikomMainGroup, 25.2, 1.6, 37.2, -77.0, SW_Y + towerH + 0.8, towerCenterZ, unikomDeepBlueMat);
-  addBox(unikomMainGroup, 16.0, 3.8, 22.0, -79.0, SW_Y + towerH + 3.4, towerCenterZ, unikomSilverRoofMat);
-  addBox(unikomMainGroup, 16.6, 0.7, 22.6, -79.0, SW_Y + towerH + 5.4, towerCenterZ, unikomBlueMat);
-
-  const skySignMat = makeSignMat(
-    '#072c64',
-    '#60a5fa',
-    'UNIKOM',
-    'UNIVERSITAS KOMPUTER INDONESIA • SMART BUILDING',
-    '#ffffff',
-    '#fde047',
-    1024,
-    240,
-    0.26
-  );
-  const skySignEast = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(24.0, 4.8)), skySignMat);
-  skySignEast.position.set(-64.3, SW_Y + towerH - 2.6, towerCenterZ);
-  skySignEast.rotation.y = Math.PI / 2;
-  unikomMainGroup.add(skySignEast);
-
-  // South-facing (+Z) tower crown sign visible from inside Kampus Dago courtyard (Image 2) & along Jl. Dipati Ukur!
-  const skySignSouth = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(18.0, 4.2)), skySignMat);
-  skySignSouth.position.set(-75.5, SW_Y + towerH - 2.4, -66.4);
-  skySignSouth.rotation.y = 0;
-  unikomMainGroup.add(skySignSouth);
-
-  // SIGNATURE CURVED GLASS-RIBBED FRONT ATRIUM WING (x = -54..-65, z = -102..-68)
-  const atriumSegments = 9;
-  const atriumSpanZ = 34.0;
-  const atriumStartZ = -102.0;
-  const atriumH = 15.8;
-  for (let i = 0; i < atriumSegments; i += 1) {
-    const t0 = i / atriumSegments;
-    const t1 = (i + 1) / atriumSegments;
-    const tm = (t0 + t1) * 0.5;
-    const segZ = atriumStartZ + tm * atriumSpanZ;
-    const segLen = atriumSpanZ / atriumSegments + 0.12;
-    const bowX = Math.sin(tm * Math.PI) * 3.1;
-    const frontX = -57.2 + bowX;
-
-    addBox(unikomMainGroup, 0.35, atriumH, segLen, frontX, SW_Y + atriumH * 0.5, segZ, unikomAtriumGlassMat);
-    addBox(unikomMainGroup, 1.25, atriumH + 0.6, 0.34, frontX + 0.3, SW_Y + atriumH * 0.5 + 0.2, segZ - segLen * 0.48, whiteMat);
-    const depthToTower = -frontX - 64.5;
-    addBox(
-      unikomMainGroup,
-      Math.abs(depthToTower) + 1.2,
-      0.38,
-      segLen,
-      (frontX - 64.5) * 0.5,
-      SW_Y + atriumH + 0.1,
-      segZ,
-      unikomAtriumGlassMat
-    );
-    addBox(
-      unikomMainGroup,
-      Math.abs(depthToTower) + 1.5,
-      0.52,
-      0.28,
-      (frontX - 64.5) * 0.5,
-      SW_Y + atriumH + 0.22,
-      segZ - segLen * 0.48,
-      whiteMat
-    );
-  }
-  for (let ay = 3.6; ay <= 14.4; ay += 3.6) {
-    addBox(unikomMainGroup, 0.55, 0.24, 33.4, -55.4, SW_Y + ay, -85.0, whiteMat);
-  }
-
-  addBox(unikomMainGroup, 5.8, 0.42, 12.6, -52.2, SW_Y + 4.45, -85.0, unikomDeepBlueMat, undefined, true);
-  addBox(unikomMainGroup, 5.95, 0.14, 12.8, -52.2, SW_Y + 4.72, -85.0, whiteMat);
-  for (const cz of [-79.4, -90.6]) {
-    addBox(unikomMainGroup, 0.55, 4.45, 0.55, -49.7, SW_Y + 2.22, cz, whiteMat);
-  }
-  const lobbySignMat = makeSignMat(
-    '#0b4da2',
-    '#ffffff',
-    'UNIKOM SMART BUILDING',
-    'UNIVERSITAS KOMPUTER INDONESIA • JL. DIPATI UKUR 116',
-    '#ffffff',
-    '#fde047',
-    768,
-    144
-  );
-  const lobbySign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(10.8, 1.15)), lobbySignMat);
-  lobbySign.position.set(-49.28, SW_Y + 4.5, -85.0);
-  lobbySign.rotation.y = Math.PI / 2;
-  unikomMainGroup.add(lobbySign);
-
-  // Iconic Granite Streetfront Monument Sign at UNIKOM Front Plaza (z = -58, x = -48.6)
-  addBox(unikomMainGroup, 0.9, 0.42, 6.2, -48.6, SW_Y + 0.21, -58.0, darkSlateMat);
-  addBox(unikomMainGroup, 0.62, 1.85, 5.6, -48.6, SW_Y + 1.32, -58.0, whiteMat, 'UnikomMonumentSign', true);
-  const monSignMat = makeSignMat(
-    '#0b4da2',
-    '#fde047',
-    'UNIKOM',
-    'UNIVERSITAS KOMPUTER INDONESIA • DIPATI UKUR',
-    '#ffffff',
-    '#fde047',
-    768,
-    220
-  );
-  const monFaceE = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.1, 1.48)), monSignMat);
-  monFaceE.position.set(-48.27, SW_Y + 1.34, -58.0);
-  monFaceE.rotation.y = Math.PI / 2;
-  unikomMainGroup.add(monFaceE);
-
-  // Pos Satpam UNIKOM at far plaza edge (z = -96.5, x = -49.6)
-  addBox(unikomMainGroup, 2.8, 2.75, 2.6, -49.6, SW_Y + 1.375, -96.5, whiteMat, undefined, true);
-  addBox(unikomMainGroup, 3.2, 0.24, 3.0, -49.6, SW_Y + 2.86, -96.5, unikomBlueMat);
-  addBox(unikomMainGroup, 0.14, 1.05, 1.75, -48.18, SW_Y + 1.68, -96.5, glassShopMat);
-
-  // 3 Campus Flagpoles (Merah Putih + UNIKOM Blue)
-  const poleGeo = trackGeo(new THREE.CylinderGeometry(0.04, 0.06, 8.6, 8));
-  for (let i = 0; i < 3; i += 1) {
-    const fz = -72.5 - i * 2.1;
-    const pole = new THREE.Mesh(poleGeo, silverPoleMat);
-    pole.position.set(-49.2, SW_Y + 4.3, fz);
-    unikomMainGroup.add(pole);
-    if (i === 1) {
-      addBox(unikomMainGroup, 0.04, 0.36, 1.15, -49.2, SW_Y + 8.32, fz - 0.58, redAccentMat);
-      addBox(unikomMainGroup, 0.04, 0.36, 1.15, -49.2, SW_Y + 7.96, fz - 0.58, whiteMat);
-    } else {
-      addBox(unikomMainGroup, 0.04, 0.68, 1.1, -49.2, SW_Y + 8.12, fz - 0.55, unikomBlueMat);
-    }
-  }
-
-  staticGroup.add(unikomMainGroup);
+  const unikomBuildings = buildUnikomCampusBuildings({
+    groundY: SW_Y,
+    plazaTileMat,
+    grassMat,
+  });
+  staticGroup.add(unikomBuildings.group);
 
   // =========================================================================
   // 7. EAST SIDE ALONG KAMPUS DAGO CORRIDOR (z = +73 South & z = -12..-104 North, x > -29.8)
@@ -1807,12 +1453,12 @@ export function buildDagoToUnikomStreetCorridor(
 
   // Continuous lush green Angsana tree corridor tucked cleanly at East sidewalk edge (leaves wide walking lane & clear Kampus Dago gate!)
   const eastCorridorTrees: number[] = [
-    74, 62, 16, 1.8, -15, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
+    74, 62, 16, 1.8, -8.5, -15, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
-  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves pedestrian walkway & UNIKOM facade clear!)
-  const westSideTrees: number[] = [70, 50, 28, 6, -14, -108];
+  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks z=18..58 & UNIKOM facade clear!)
+  const westSideTrees: number[] = [70, 12, -14, -108];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
@@ -1933,8 +1579,7 @@ export function buildDagoToUnikomStreetCorridor(
     { x: -51.4, z: -17.2, rotY: Math.PI / 2 - 0.04, variant: 'HATCHBACK', bodyHex: 0xeab308, targetLength: 3.8 },
     { x: -51.4, z: -21.0, rotY: Math.PI / 2 + 0.03, variant: 'SEDAN', bodyHex: 0x1e293b, targetLength: 4.35 },
     { x: -57.2, z: -16.5, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0xd1d5db, targetLength: 4.4 },
-    // Parked neatly in UNIKOM front plaza drop-off bays (off-street, matched with player AABB colliders!)
-    { x: -51.4, z: -33.5, rotY: Math.PI, variant: 'HATCHBACK', bodyHex: 0x0f766e, targetLength: 3.9 },
+    // Parked neatly in UNIKOM Smart Building front plaza drop-off bay (Miracle cars registered via miracleCarSlots!)
     { x: -51.4, z: -101.5, rotY: 0, variant: 'SUV', bodyHex: 0x1e293b, targetLength: 4.4 },
   ];
   for (const ps of parkedSpecs) {
@@ -1964,21 +1609,43 @@ export function buildDagoToUnikomStreetCorridor(
   curbsideCarManager.registerSlot({
     carRoot: unikommart.suvSlot.carRoot,
     fallbackGroup: unikommart.suvSlot.fallbackGroup,
-    variant: 'SUV',
-    bodyHex: 0x111827,
-    targetLength: 4.55,
+    variant: 'HATCHBACK',
+    bodyHex: 0xd4d8de,
+    targetLength: 4.05,
     castShadow: false,
   });
-  const assetsReady = loadExternalModels ? curbsideCarManager.startLoading() : Promise.resolve();
+  for (const mCar of unikomBuildings.miracleCarSlots) {
+    curbsideCarManager.registerSlot({
+      carRoot: mCar.carRoot,
+      fallbackGroup: mCar.fallbackGroup,
+      variant: mCar.variant,
+      bodyHex: mCar.bodyHex,
+      targetLength: mCar.targetLength,
+      castShadow: false,
+    });
+  }
+  const curbsideBikeManager = createOpenSourceMotorcycleManager();
+  for (const bSlot of [...unikommart.bikeSlots, ...unikomBuildings.miracleBikeSlots]) {
+    curbsideBikeManager.registerSlot({
+      bikeRoot: bSlot.bikeRoot,
+      fallbackGroup: bSlot.fallbackGroup,
+      variant: bSlot.variant,
+      bodyHex: bSlot.bodyHex,
+      leanZ: bSlot.leanZ,
+      castShadow: false,
+    });
+  }
+  const assetsReadyPromiseNeeded = true;
+  void assetsReadyPromiseNeeded;
   dynamicGroup.add(parkedCarsGroup);
 
   // =========================================================================
-  // 11. ANIMATED JL. DIPATI UKUR TRAFFIC (BANDUNG ANGKOT & CARS)
+  // 11. ANIMATED JL. DIPATI UKUR TRAFFIC (REALISTIC GLB ANGKOT & CARS)
   //     Flows continuously straight along Jl. Dipati Ukur past Kampus Dago & UNIKOM!
   // =========================================================================
   const duTrafficGroup = new THREE.Group();
   duTrafficGroup.name = 'DipatiUkurAnimatedTraffic';
-  const dipatiVehicles: DipatiVehicle[] = [];
+  const trafficAgents: TrafficAgent[] = [];
   const duTireGeo = trackGeo(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12));
   const duRimGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10));
   const duTireMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.9 }));
@@ -1999,18 +1666,28 @@ export function buildDagoToUnikomStreetCorridor(
   const duTaillightMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xef4444, emissiveIntensity: 0.85 })
   );
+  const duBrakeGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff1111, emissiveIntensity: 3.1, roughness: 0.18 })
+  );
 
   const addDipatiVehicle = (
+    id: string,
     x: number,
     z: number,
     dirZ: 1 | -1,
     speed: number,
     isAngkot: boolean,
-    colorHex: number
+    colorHex: number,
+    variant: OpenSourceCarVariant
   ) => {
     const v = new THREE.Group();
+    v.name = id;
     v.position.set(x, Y + 0.02, z);
     v.rotation.y = dirZ === 1 ? 0 : Math.PI;
+    const pitchGroup = new THREE.Group();
+    v.add(pitchGroup);
+
+    const fallbackGroup = new THREE.Group();
     const wheels: THREE.Mesh[] = [];
 
     if (isAngkot) {
@@ -2024,26 +1701,26 @@ export function buildDagoToUnikomStreetCorridor(
       ];
       const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.66, 1.44, 3.65)), boxMats);
       body.position.set(0, 1.06, -0.08);
-      v.add(body);
-      addBox(v, 1.62, 0.72, 0.54, 0, 0.68, 1.92, duAngkotBodyMat);
-      addBox(v, 1.66, 0.16, 0.14, 0, 0.44, 2.2, darkSlateMat);
-      addBox(v, 0.44, 0.14, 0.05, 0, 0.44, 2.28, duPlateYellowMat);
-      addBox(v, 1.48, 0.58, 0.08, 0, 1.38, 1.74, glassShopMat).rotation.x = -0.22;
+      fallbackGroup.add(body);
+      addBox(fallbackGroup, 1.62, 0.72, 0.54, 0, 0.68, 1.92, duAngkotBodyMat);
+      addBox(fallbackGroup, 1.66, 0.16, 0.14, 0, 0.44, 2.2, darkSlateMat);
+      addBox(fallbackGroup, 0.44, 0.14, 0.05, 0, 0.44, 2.28, duPlateYellowMat);
+      addBox(fallbackGroup, 1.48, 0.58, 0.08, 0, 1.38, 1.74, glassShopMat).rotation.x = -0.22;
       for (const lx of [-0.56, 0.56]) {
-        addBox(v, 0.24, 0.14, 0.06, lx, 0.66, 2.2, duHeadlightMat);
-        addBox(v, 0.22, 0.16, 0.06, lx, 0.72, -1.92, duTaillightMat);
+        addBox(fallbackGroup, 0.24, 0.14, 0.06, lx, 0.66, 2.2, duHeadlightMat);
+        addBox(fallbackGroup, 0.22, 0.16, 0.06, lx, 0.72, -1.92, duTaillightMat);
       }
     } else {
       const bodyMat = trackMat(
         new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.34, metalness: 0.32 })
       );
-      addBox(v, 1.78, 0.64, 4.18, 0, 0.6, 0, bodyMat);
-      addBox(v, 1.56, 0.56, 2.15, 0, 1.18, -0.18, bodyMat);
-      addBox(v, 1.6, 0.44, 1.9, 0, 1.18, -0.18, glassShopMat);
-      addBox(v, 1.76, 0.16, 0.14, 0, 0.38, 2.1, darkSlateMat);
+      addBox(fallbackGroup, 1.78, 0.64, 4.18, 0, 0.6, 0, bodyMat);
+      addBox(fallbackGroup, 1.56, 0.56, 2.15, 0, 1.18, -0.18, bodyMat);
+      addBox(fallbackGroup, 1.6, 0.44, 1.9, 0, 1.18, -0.18, glassShopMat);
+      addBox(fallbackGroup, 1.76, 0.16, 0.14, 0, 0.38, 2.1, darkSlateMat);
       for (const lx of [-0.62, 0.62]) {
-        addBox(v, 0.28, 0.13, 0.06, lx, 0.64, 2.11, duHeadlightMat);
-        addBox(v, 0.28, 0.14, 0.06, lx, 0.68, -2.11, duTaillightMat);
+        addBox(fallbackGroup, 0.28, 0.13, 0.06, lx, 0.64, 2.11, duHeadlightMat);
+        addBox(fallbackGroup, 0.28, 0.14, 0.06, lx, 0.68, -2.11, duTaillightMat);
       }
     }
 
@@ -2054,46 +1731,96 @@ export function buildDagoToUnikomStreetCorridor(
         w.position.set(wx, 0.3, wz);
         const rim = new THREE.Mesh(duRimGeo, duRimMat);
         w.add(rim);
-        v.add(w);
+        fallbackGroup.add(w);
         wheels.push(w);
       }
     }
+    pitchGroup.add(fallbackGroup);
+
+    const brakeLights: THREE.Object3D[] = [];
+    for (const lx of [-0.6, 0.6]) {
+      const bl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 0.14, 0.06)), duBrakeGlowMat);
+      bl.position.set(lx, 0.68, isAngkot ? -1.94 : -2.12);
+      bl.visible = false;
+      fallbackGroup.add(bl);
+      brakeLights.push(bl);
+    }
+
+    const agent: TrafficAgent = {
+      id,
+      kind: isAngkot ? 'ANGKOT' : 'CAR',
+      root: v,
+      pitchGroup,
+      brakeLights,
+      wheels,
+      laneX: x,
+      dirZ,
+      minZ: -116,
+      maxZ: 82,
+      cruiseSpeed: speed,
+      currentSpeed: speed,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+      hornCooldownSec: 0,
+      blockedTimeSec: 0,
+      pitchRad: 0,
+      vibPhase: Math.abs(z) * 0.19,
+    };
+
+    curbsideCarManager.registerSlot({
+      carRoot: pitchGroup,
+      fallbackGroup,
+      variant,
+      bodyHex: colorHex,
+      targetLength: isAngkot ? 4.15 : 4.3,
+      castShadow: false,
+      isTraffic: true,
+      onWheelsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.wheels = pivots;
+        }
+      },
+      onTaillightMaterialReady: (mat) => {
+        agent.brakeMaterial = mat;
+        agent.brakeLights = [];
+      },
+    });
+
     duTrafficGroup.add(v);
-    dipatiVehicles.push({ root: v, wheels, dirZ, speed, minZ: -116, maxZ: 82 });
+    trafficAgents.push(agent);
   };
 
-  // Unified convoy speeds matched with CourtyardLivingWorld so same-lane vehicles NEVER ghost through each other!
-  // Southbound lane (x = -36.5, speed 5.6 m/s) & Northbound lane (x = -40.5, speed 5.4 m/s)
-  addDipatiVehicle(-36.5, -24, 1, 5.6, true, 0x0d8a55);
-  addDipatiVehicle(-36.5, 66, 1, 5.6, false, 0xe2e8f0);
-  addDipatiVehicle(-40.5, -96, -1, 5.4, true, 0x0d8a55);
-  addDipatiVehicle(-40.5, -20, -1, 5.4, false, 0x1e293b);
+  addDipatiVehicle('DuTrafficAngkotSouth', -36.5, -24, 1, 5.8, true, 0x0d8a55, 'VAN');
+  addDipatiVehicle('DuTrafficSedanSouth', -36.5, 66, 1, 5.8, false, 0xe2e8f0, 'SEDAN');
+  addDipatiVehicle('DuTrafficAngkotNorth', -40.5, -96, -1, 5.6, true, 0x0d8a55, 'VAN');
+  addDipatiVehicle('DuTrafficSuvNorth', -40.5, -20, -1, 5.6, false, 0x1e293b, 'SUV');
   dynamicGroup.add(duTrafficGroup);
+
+  const assetsReady = loadExternalModels
+    ? Promise.all([
+        curbsideCarManager.startLoading(),
+        curbsideBikeManager.startLoading(),
+      ]).then(() => undefined)
+    : Promise.resolve();
 
   // =========================================================================
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
-  const update = (dtSec: number, _timeSec: number, active: boolean) => {
+  const update = (dtSec: number, _timeSec: number, active: boolean, stepOwnTraffic = true) => {
     if (!active) return;
     const clampedDt = Math.min(dtSec, 0.05);
-
-    for (const v of dipatiVehicles) {
-      v.root.position.z += v.dirZ * v.speed * clampedDt;
-      if (v.dirZ === 1 && v.root.position.z > v.maxZ) {
-        v.root.position.z = v.minZ;
-      } else if (v.dirZ === -1 && v.root.position.z < v.minZ) {
-        v.root.position.z = v.maxZ;
-      }
-      const spin = (v.speed * clampedDt) / 0.3;
-      for (const w of v.wheels) {
-        w.rotation.x += spin;
-      }
+    if (stepOwnTraffic) {
+      stepStreetTraffic(trafficAgents, clampedDt);
     }
   };
 
   const dispose = () => {
+    kampusDagoFront.dispose();
+    oppositeKiosks.dispose();
+    unikomBuildings.dispose();
     unikommart.dispose();
     curbsideCarManager.dispose();
+    curbsideBikeManager.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
@@ -2102,6 +1829,7 @@ export function buildDagoToUnikomStreetCorridor(
   return {
     staticGroup,
     dynamicGroup,
+    trafficAgents,
     assetsReady,
     update,
     dispose,

@@ -42,6 +42,9 @@ export const COURTYARD_EAST_RAMP_MAX_X = 20.4;
 export const COURTYARD_EAST_RAMP_MIN_Z = 20.6 + COURTYARD_SOUTH_OFFSET;
 export const COURTYARD_SOUTH_RAMP_MIN_Z = 23.4 + COURTYARD_SOUTH_OFFSET;
 export const COURTYARD_SOUTH_RAMP_MAX_Z = 26.6 + COURTYARD_SOUTH_OFFSET;
+export const COURTYARD_PARKING_LEDGE_SHIFT_Z = 3.6;
+export const COURTYARD_PARKING_LEDGE_Z =
+  COURTYARD_SOUTH_RAMP_MAX_Z + COURTYARD_PARKING_LEDGE_SHIFT_Z; // 37.2m (widens lower Pos Satpam / Image 2-3 corridor by +3.6m!)
 export const COURTYARD_SATPAM_LANE_MAX_X = -9.6;
 
 export interface CourtyardWcStallSpec {
@@ -200,8 +203,11 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   ) {
     return COURTYARD_RESTROOM_TERRACE_Y;
   }
-  // Upper Lapang Parkir + flat tanjakan top landing + East scooter strip + South Parkir Motor / Space Motor + West Car Lot
-  if (z >= COURTYARD_SOUTH_RAMP_MAX_Z) {
+  // Upper Lapang Parkir (z >= 37.2) + flat East Tanjakan top landing (x >= 15.8, z >= 33.6)
+  if (
+    z >= COURTYARD_PARKING_LEDGE_Z ||
+    (x >= COURTYARD_EAST_RAMP_MIN_X && z >= COURTYARD_SOUTH_RAMP_MAX_Z)
+  ) {
     return COURTYARD_UPPER_Y;
   }
   // East Tanjakan sloped ramp along Tembok (X: 15.8..20.4 climbs smoothly South +Z from y=0 up to Upper Plaza y=1.18m)
@@ -378,10 +384,10 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'satpam-portal-post-e', minX: -10.58, maxX: -10.15, minZ: 25.3 + COURTYARD_SOUTH_OFFSET, maxZ: 26.05 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-portal-back', minX: -12.6, maxX: -10.2, minZ: 26.05 + COURTYARD_SOUTH_OFFSET, maxZ: 26.45 + COURTYARD_SOUTH_OFFSET },
   // Tanjakan West retaining curb & vertical 1.18m South retaining wall separating LUAR LAB from LAPANG PARKIR
-  { id: 'courtyard-tanjakan-west-curb', minX: 15.45, maxX: 15.82, minZ: COURTYARD_EAST_RAMP_MIN_Z, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z },
-  { id: 'courtyard-retaining-satpam', minX: -25.5, maxX: -12.6, minZ: 25.6 + COURTYARD_SOUTH_OFFSET, maxZ: 26.75 + COURTYARD_SOUTH_OFFSET },
-  // Direct vertical 1.18m South retaining wall behind lower motorcycle row (extends across x = -10.2..15.82 right to Tanjakan West curb!)
-  { id: 'courtyard-retaining-south-drop', minX: -10.2, maxX: 15.82, minZ: COURTYARD_SOUTH_RAMP_MAX_Z - 0.35, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.15 },
+  { id: 'courtyard-tanjakan-west-curb', minX: 15.45, maxX: 15.82, minZ: COURTYARD_EAST_RAMP_MIN_Z, maxZ: COURTYARD_PARKING_LEDGE_Z },
+  { id: 'courtyard-retaining-satpam', minX: -25.5, maxX: -12.6, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15 },
+  // Direct vertical 1.18m South retaining wall behind lower motorcycle row (extends across x = -12.6..15.82 right to Tanjakan West curb!)
+  { id: 'courtyard-retaining-south-drop', minX: -12.6, maxX: 15.82, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15 },
   // East TEMBOK perimeter wall running continuously from Lab East corner to top of Tanjakan (x = 20.6) + LUAR LAB East bike row
   { id: 'courtyard-back-east-connector', minX: 10.2, maxX: 21.0, minZ: 7.2, maxZ: 8.1 },
   { id: 'courtyard-tembok-east', minX: 20.45, maxX: 21.0, minZ: 7.4, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.25 },
@@ -406,9 +412,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'tree-bench-se-1', minX: 10.35, maxX: 12.45, minZ: 44.35 + COURTYARD_SOUTH_OFFSET, maxZ: 46.45 + COURTYARD_SOUTH_OFFSET },
   { id: 'hero-mossy-tree-and-bench', minX: -24.5, maxX: -20.8, minZ: 42.5 + COURTYARD_SOUTH_OFFSET, maxZ: 45.5 + COURTYARD_SOUTH_OFFSET },
   // South-West Car Parking Lot: North car row (Black Accord, Silver SUV, Black SUV)
-  { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: 26.7 + COURTYARD_SOUTH_OFFSET, maxZ: 30.2 + COURTYARD_SOUTH_OFFSET },
-  { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: 26.5 + COURTYARD_SOUTH_OFFSET, maxZ: 30.0 + COURTYARD_SOUTH_OFFSET },
-  { id: 'car-black-suv', minX: -23.7, maxX: -21.4, minZ: 26.4 + COURTYARD_SOUTH_OFFSET, maxZ: 29.8 + COURTYARD_SOUTH_OFFSET },
+  { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: 26.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z, maxZ: 30.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z },
+  { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: 26.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z, maxZ: 30.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z },
+  { id: 'car-black-suv', minX: -23.7, maxX: -21.4, minZ: 26.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z, maxZ: 29.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z },
   // South Car Row & Covered Shelter (Yellow Hatchback, Dark Gray MPV, Black SUV, Teal-Blue Atoz)
   { id: 'car-yellow-hatchback', minX: -14.7, maxX: -12.5, minZ: 34.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 38.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   { id: 'car-sw-shelter-row', minX: -25.0, maxX: -15.4, minZ: 34.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
@@ -416,7 +422,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Continuous South yellow Pembatas Parkir + PARKIR MOTOR row (leaves open SPACE MOTOR bay behind it walkable!)
   { id: 'south-parking-divider-and-bikes', minX: -8.6, maxX: 14.6, minZ: 32.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 35.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Outer expanded perimeter walls — West car lot wall split around open Kampus Dago UNIKOM Main Gate (z = 42.0..49.2)
-  { id: 'courtyard-bound-west-carlot-north', minX: -25.5, maxX: -24.5, minZ: 23.5 + COURTYARD_SOUTH_OFFSET, maxZ: 42.0 },
+  { id: 'courtyard-bound-west-carlot-north', minX: -25.5, maxX: -24.5, minZ: COURTYARD_PARKING_LEDGE_Z, maxZ: 42.0 },
   { id: 'courtyard-bound-west-carlot-south', minX: -25.5, maxX: -24.5, minZ: 49.2, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Kampus Dago UNIKOM Main Gate Pillars flanking driveway onto Jl. Ir. H. Juanda (Dago)
   { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5, maxZ: 42.5 },

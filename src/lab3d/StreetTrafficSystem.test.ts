@@ -1,0 +1,322 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import {
+  resolvePlayerAgainstTraffic,
+  stepStreetTraffic,
+  type TrafficAgent,
+} from './StreetTrafficSystem';
+import { TrafficAudioEngine } from '../audio/trafficAudio';
+import { RemoteAvatarManager } from './RemoteAvatarManager';
+import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
+import { buildUnikommartAlfamart } from './UnikommartBuilder';
+import { buildUnikomMiracleBuilding } from './UnikomMiracleBuilder';
+
+function makeTrafficAgent(overrides: Partial<TrafficAgent> = {}): TrafficAgent {
+  const root = new THREE.Group();
+  const pitchGroup = new THREE.Group();
+  root.add(pitchGroup);
+
+  const brakeLight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.2, 0.1, 0.05),
+    new THREE.MeshBasicMaterial({ color: 0xff0000 })
+  );
+  brakeLight.visible = false;
+  pitchGroup.add(brakeLight);
+
+  const wheel = new THREE.Group();
+  pitchGroup.add(wheel);
+
+  const agent: TrafficAgent = {
+    id: 'car-1',
+    kind: 'CAR',
+    root,
+    pitchGroup,
+    brakeLights: [brakeLight],
+    wheels: [wheel],
+    laneX: -36.5,
+    dirZ: 1,
+    minZ: -120,
+    maxZ: 120,
+    cruiseSpeed: 10,
+    currentSpeed: 10,
+    halfWidth: 1.0,
+    halfLength: 2.2,
+    hornCooldownSec: 0,
+    blockedTimeSec: 0,
+    pitchRad: 0,
+    vibPhase: 0,
+    ...overrides,
+  };
+  return agent;
+}
+
+describe('StreetTrafficSystem', () => {
+  it('brakes for a blocking player, lights brake lights & native GLB brakeMaterial, emits horn, and stops trailing convoy vehicle cleanly', () => {
+    const brakeMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0xdc2626,
+      emissive: 0xff1111,
+      emissiveIntensity: 0.45,
+    });
+    const lead = makeTrafficAgent({ id: 'lead-car', currentSpeed: 9, cruiseSpeed: 9, brakeMaterial });
+    lead.root.position.set(-36.5, 0, -8);
+
+    const trailing = makeTrafficAgent({
+      id: 'trail-motor',
+      kind: 'MOTOR',
+      currentSpeed: 9,
+      cruiseSpeed: 9,
+      halfLength: 1.1,
+    });
+    trailing.root.position.set(-36.5, 0, -18);
+
+    const agents = [lead, trailing];
+
+    let sawHorn = false;
+    for (let i = 0; i < 45; i++) {
+      const res = stepStreetTraffic(agents, 1 / 30, {
+        x: -36.5,
+        groundY: 0,
+        z: 1,
+        isRagdoll: false,
+      });
+      if (res.horns.length > 0) {
+        sawHorn = true;
+      }
+    }
+
+    expect(lead.currentSpeed).toBeLessThan(1.5);
+    expect(lead.brakeLights?.[0].visible).toBe(true);
+    expect(brakeMaterial.emissiveIntensity).toBeGreaterThan(3.0);
+    expect(sawHorn).toBe(true);
+    expect(trailing.currentSpeed).toBeLessThan(3.0);
+    expect(trailing.root.position.z).toBeLessThan(
+      lead.root.position.z - (lead.halfLength + trailing.halfLength)
+    );
+    expect(lead.wheels![0].rotation.x).toBeGreaterThan(0);
+
+    // Clear road ahead restores cruising taillight intensity
+    stepStreetTraffic([lead], 1 / 30);
+    expect(brakeMaterial.emissiveIntensity).toBeCloseTo(0.45, 2);
+  });
+
+  it('prevents wrap-around teleport overlap when another vehicle occupies the lane wrap destination', () => {
+    const blocker = makeTrafficAgent({ id: 'blocker', currentSpeed: 0, cruiseSpeed: 0 });
+    blocker.root.position.set(-36.5, 0, -120);
+
+    const wrapping = makeTrafficAgent({ id: 'wrapping', currentSpeed: 10, cruiseSpeed: 10 });
+    wrapping.root.position.set(-36.5, 0, 119.9);
+
+    stepStreetTraffic([blocker, wrapping], 0.05);
+    // Wrapping car must hold at boundary instead of teleporting inside blocker at z=-120
+    expect(wrapping.root.position.z).toBeGreaterThan(100);
+    expect(wrapping.currentSpeed).toBe(0);
+  });
+
+  it('emits a TrafficHitEvent with exterior pushOut coordinates and urgent horn at >= 2.2 m/s', () => {
+    const car = makeTrafficAgent({ id: 'speed-car', currentSpeed: 9, cruiseSpeed: 9 });
+    car.root.position.set(-36.5, 0, 0);
+
+    const res = stepStreetTraffic([car], 1 / 60, {
+      x: -36.5,
+      groundY: 0,
+      z: 1.4,
+      isRagdoll: false,
+    });
+
+    expect(res.hit).not.toBeNull();
+    expect(res.hit!.impactVelZ).toBeGreaterThan(0);
+    expect(res.hit!.speed).toBeGreaterThanOrEqual(2.2);
+    expect(res.hit!.pushOutZ).toBeGreaterThan(car.halfLength);
+    expect(res.horns.some((h) => h.urgent)).toBe(true);
+  });
+
+  it('resolves solid player collision against stopped and moving vehicles and supports roof standing', () => {
+    const car = makeTrafficAgent({ id: 'solid-car', currentSpeed: 0 });
+    car.root.position.set(-36.5, 0, 10);
+
+    // Side intrusion push-out
+    const sideRes = resolvePlayerAgainstTraffic(-35.6, 10, 0.34, 0, [car]);
+    expect(sideRes.blocked).toBe(true);
+    expect(sideRes.x).toBeGreaterThanOrEqual(-36.5 + car.halfWidth + 0.34);
+
+    // Front bumper intrusion push-out
+    const frontRes = resolvePlayerAgainstTraffic(-36.5, 12.1, 0.34, 0, [car]);
+    expect(frontRes.blocked).toBe(true);
+    expect(frontRes.z).toBeGreaterThanOrEqual(10 + car.halfLength + 0.34);
+
+    // Jumping on top of car roof -> returns roofY and does not block horizontally
+    const roofRes = resolvePlayerAgainstTraffic(-36.5, 10, 0.34, 1.5, [car]);
+    expect(roofRes.blocked).toBe(false);
+    expect(roofRes.roofY).toBeCloseTo(1.54, 2);
+  });
+});
+
+describe('TrafficAudioEngine', () => {
+  it('updates engine hum, plays horns/crashes, and disposes safely in jsdom', () => {
+    const engine = new TrafficAudioEngine();
+    expect(() => {
+      engine.update({
+        nearestCar: { dist: 8, speedNorm: 0.8 },
+        nearestMotor: { dist: 12, speedNorm: 0.9 },
+        volume: 0.7,
+        muted: false,
+      });
+      engine.playHorn(6, false, false, 0.7, false);
+      engine.playHorn(4, true, true, 0.7, false);
+      engine.playImpactCrash(0.7, false);
+      engine.dispose();
+    }).not.toThrow();
+  });
+});
+
+describe('RemoteAvatarManager fluid multi-bone spring ragdoll', () => {
+  it('reacts dynamically to airborne flail + impactJolt and recovers upright as standUpBlend reaches 1', () => {
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+
+    // 1. Airborne tumble with impact jolt
+    manager.updateLocalAvatar({
+      playerId: 'local-player',
+      avatarColor: '#38bdf8',
+      visible: true,
+      position: { x: 0, y: 2.3, z: 0 },
+      yaw: 0,
+      animationState: 'idle',
+      isAirborne: true,
+      verticalVelocity: 4.5,
+      emote: null,
+      dtSec: 0.016,
+      ragdoll: {
+        active: true,
+        progress: 0.1,
+        airborne: true,
+        spinAngle: 0.9,
+        tumblePitch: -1.1,
+        tumbleRoll: 0.45,
+        standUpBlend: 0,
+        velX: 2.5,
+        velY: 4.5,
+        velZ: 9.0,
+        impactJolt: 1.0,
+        faceDown: false,
+        seed: 2.3,
+      },
+    });
+
+    const avatarGroup = scene
+      .getObjectByName('remote-player-avatars')
+      ?.getObjectByName('local-player-avatar');
+    expect(avatarGroup).toBeDefined();
+    const bodyGroup = avatarGroup?.children[0];
+    expect(bodyGroup).toBeDefined();
+    expect(bodyGroup!.rotation.x).toBeCloseTo(-1.1, 2);
+
+    // 2. Ground sprawl supine
+    manager.updateLocalAvatar({
+      playerId: 'local-player',
+      avatarColor: '#38bdf8',
+      visible: true,
+      position: { x: 0, y: 1.65, z: 4 },
+      yaw: 0,
+      animationState: 'idle',
+      isAirborne: false,
+      verticalVelocity: 0,
+      emote: null,
+      dtSec: 0.016,
+      ragdoll: {
+        active: true,
+        progress: 0.45,
+        airborne: false,
+        spinAngle: 0.4,
+        tumblePitch: 0.2,
+        standUpBlend: 0,
+        faceDown: false,
+      },
+    });
+    expect(bodyGroup!.rotation.x).toBeCloseTo(-Math.PI * 0.47, 2);
+
+    // 3. Recovery upright at standUpBlend = 1
+    manager.updateLocalAvatar({
+      playerId: 'local-player',
+      avatarColor: '#38bdf8',
+      visible: true,
+      position: { x: 0, y: 1.65, z: 4 },
+      yaw: 0,
+      animationState: 'idle',
+      isAirborne: false,
+      verticalVelocity: 0,
+      emote: null,
+      dtSec: 0.016,
+      ragdoll: {
+        active: true,
+        progress: 0.99,
+        airborne: false,
+        spinAngle: 0.4,
+        tumblePitch: 0,
+        standUpBlend: 1,
+      },
+    });
+    expect(bodyGroup!.rotation.x).toBeCloseTo(0, 2);
+    manager.dispose();
+  });
+});
+
+describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
+  it('equips motorcycle riders and Unikommart staff with articulated hands and arms', () => {
+    const living = buildCourtyardLivingWorld(false);
+    const riderRig = living.group.getObjectByName('MotorcycleRiderRig');
+    expect(riderRig).toBeDefined();
+    expect(riderRig?.getObjectByName('RiderLeftHand')).toBeDefined();
+    expect(riderRig?.getObjectByName('RiderRightHand')).toBeDefined();
+    living.dispose();
+
+    const mart = buildUnikommartAlfamart({ y: -0.14, anchorX: -23, anchorZ: -4.3 });
+    const staff = mart.group.getObjectByName('UnikommartStaffProp');
+    expect(staff).toBeDefined();
+    expect(staff?.getObjectByName('StaffLeftHand')).toBeDefined();
+    expect(staff?.getObjectByName('StaffRightHand')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartHippedRoof')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartPylonSign')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartBambooGazebos')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartSidewalkPlanters')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartStaghornFerns')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartSeatedAttendant')).toBeDefined();
+    expect(mart.bikeSlots).toHaveLength(3);
+    for (const slot of mart.bikeSlots) {
+      expect(slot.bikeRoot).toBeDefined();
+      expect(slot.fallbackGroup).toBeDefined();
+    }
+    mart.group.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(mart.group);
+    expect(bounds.max.x).toBeLessThanOrEqual(-12.0);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-33.3);
+    mart.dispose();
+  });
+
+  it('builds photorealistic 1:1 Gedung Miracle UNIKOM with 3D UTV/UNIKOM letters, BNI, PIQIE, IN totem, and GLB vehicle slots within street bounds', () => {
+    const miracle = buildUnikomMiracleBuilding({ groundY: 1.26 });
+    expect(miracle.group.name).toBe('UnikomMiracleWing');
+    expect(miracle.group.getObjectByName('UnikomMiracleCobblePlaza')).toBeDefined();
+    expect(miracle.group.getObjectByName('UnikomMiracleBniBranch')).toBeDefined();
+    expect(miracle.group.getObjectByName('MiracleBniAtmPylon')).toBeDefined();
+    expect(miracle.group.getObjectByName('UnikomMiracleUtvSignage')).toBeDefined();
+    expect(miracle.group.getObjectByName('UnikomMiracleCenterTower')).toBeDefined();
+    expect(miracle.group.getObjectByName('UnikomMiraclePortico3DSign')).toBeDefined();
+    expect(miracle.group.getObjectByName('UnikomMiracleFarRightVerticalWing')).toBeDefined();
+    expect(miracle.group.getObjectByName('UnikomMiracleInTotem')).toBeDefined();
+    expect(miracle.group.getObjectByName('UnikomMiraclePiqieBanner')).toBeDefined();
+    expect(miracle.group.getObjectByName('MiraclePkdGuard')).toBeDefined();
+    expect(miracle.carSlots).toHaveLength(4);
+    expect(miracle.bikeSlots).toHaveLength(5);
+
+    miracle.group.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(miracle.group);
+    expect(Number.isFinite(bounds.min.x)).toBe(true);
+    expect(Number.isFinite(bounds.max.x)).toBe(true);
+    expect(bounds.max.x).toBeLessThanOrEqual(-47.1);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-76.0);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-65.0);
+    expect(bounds.max.z).toBeLessThanOrEqual(-25.8);
+    miracle.dispose();
+  });
+});

@@ -812,8 +812,11 @@ export function buildDagoToUnikomStreetCorridor(
   // Main straight Jl. Dipati Ukur asphalt (1:1 human-calibrated 12.80m wide: x = -44.90..-32.10, z = -220..+86)
   addBox(roadGroup, 12.8, 0.16, 306.0, -38.5, Y - 0.08, -67.0, asphaltMat, 'JlDipatiUkurAsphaltDeck');
 
-  // Split earth/urban ground skirts strictly OUTSIDE Lab (-8..+7.5) & Lower Courtyard (z: 7.5..62.5, x > -25.5)
-  addBox(roadGroup, 75.2, 0.14, 312.0, -67.4, Y - 0.16, -66.0, plainConcreteMat);
+  // Split earth/urban ground skirts strictly OUTSIDE Lab (-8..+7.5), Lower Courtyard (z: 7.5..62.5, x > -25.5),
+  // AND open UNIKOM dual basement ramp pit (x <= -47.2, z = -64.5..-58.7) so descending driveways are never buried!
+  addBox(roadGroup, 17.4, 0.14, 312.0, -38.5, Y - 0.16, -66.0, plainConcreteMat);
+  addBox(roadGroup, 57.8, 0.14, 148.7, -76.1, Y - 0.16, 15.65, plainConcreteMat);
+  addBox(roadGroup, 57.8, 0.14, 157.5, -76.1, Y - 0.16, -143.25, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 211.5, -5.9, Y - 0.16, -116.25, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 25.0, -5.9, Y - 0.16, 75.5, plainConcreteMat);
 
@@ -856,7 +859,7 @@ export function buildDagoToUnikomStreetCorridor(
     ctx.beginPath();
     ctx.arc(128, 142, 22, 0, Math.PI * 2);
     ctx.stroke();
-    return trackTex(configureTex(canvas, 1, 12, true));
+    return trackTex(configureTex(canvas, 1, 16, true));
   })();
   const unikomMedallionMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -866,8 +869,8 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.03,
     })
   );
-  addBox(roadGroup, 2.18, 0.008, 37.2, -46.08, SW_Y + 0.018, -82.6, unikomMedallionMat);
-  // Seamless herringbone grooved concrete ramp apron across Image 4 North EXIT driveway (z = -101.2..-108.4)
+  addBox(roadGroup, 2.18, 0.008, 51.2, -46.08, SW_Y + 0.018, -89.6, unikomMedallionMat);
+  // Seamless herringbone grooved concrete ramp apron across Image 4 North EXIT driveway (z = -115.2..-122.6)
   const exitRampTex = (() => {
     const res = makeCanvas(256, 256);
     if (!res) return null;
@@ -893,7 +896,7 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.02,
     })
   );
-  addBox(roadGroup, 2.26, 0.01, 7.2, -46.06, SW_Y + 0.018, -104.8, exitRampMat);
+  addBox(roadGroup, 2.26, 0.01, 7.4, -46.06, SW_Y + 0.018, -118.9, exitRampMat);
 
   // Seamless dark-andesite + white-grid cobble driveway apron right across UNIKOM Miracle frontage (Image 1!)
   const miracleSidewalkTex = (() => {
@@ -941,7 +944,7 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.03,
     })
   );
-  addBox(roadGroup, 2.24, 0.008, 33.0, -46.06, SW_Y + 0.018, -42.7, miracleSidewalkMat);
+  addBox(roadGroup, 2.24, 0.008, 32.6, -46.06, SW_Y + 0.018, -42.5, miracleSidewalkMat);
 
   // East sidewalk (Kampus Dago side: 2.30m wide x = -32.10..-29.80, split around gate z = 42.0..49.2)
   addBox(roadGroup, 2.3, 0.16, 260.0, -30.95, SW_Y - 0.08, -88.0, sidewalkMat);
@@ -952,15 +955,16 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 0.24, 0.18, 260.0, -32.1, SW_Y - 0.07, -88.0, curbMat);
   addBox(roadGroup, 0.24, 0.18, 34.8, -32.1, SW_Y - 0.07, 66.6, curbMat);
 
-  // Yellow tactile guiding blocks along sidewalks (paused cleanly across Miracle cobble driveway & Smart Building medallion sidewalk!)
-  addBox(roadGroup, 0.3, 0.014, 7.4, -46.05, SW_Y + 0.008, -112.3, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 4.8, -46.05, SW_Y + 0.008, -61.6, tactileYellowMat);
+  // Yellow tactile guiding blocks along sidewalks (paused cleanly across Miracle cobble driveway, basement ramp apron & Smart Building medallion sidewalk!)
+  addBox(roadGroup, 0.3, 0.014, 8.4, -46.05, SW_Y + 0.008, -126.8, tactileYellowMat);
+  // Grooved concrete driveway apron seamlessly bridging sidewalk across BOTH descending UNIKOM basement ramps (z = -64.5..-58.8)
+  addBox(roadGroup, 2.26, 0.01, 5.7, -46.06, SW_Y + 0.018, -61.65, exitRampMat);
   addBox(roadGroup, 0.3, 0.014, 108.2, -46.05, SW_Y + 0.008, 27.9, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 156.0, -30.95, SW_Y + 0.008, -38.0, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 174.0, -30.95, SW_Y + 0.008, -47.0, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 32.0, -30.95, SW_Y + 0.008, 66.6, tactileYellowMat);
 
   // Roadside steel drainage grates (selokan Bandung) every 14m
-  for (let gz = -112; gz <= 78; gz += 14) {
+  for (let gz = -130; gz <= 78; gz += 14) {
     if (gz >= 40 && gz <= 51) continue;
     addBox(roadGroup, 0.44, 0.02, 0.88, -32.38, Y + 0.012, gz, grateIronMat);
     addBox(roadGroup, 0.44, 0.02, 0.88, -44.62, Y + 0.012, gz, grateIronMat);
@@ -976,13 +980,13 @@ export function buildDagoToUnikomStreetCorridor(
     cap.position.set(bx, SW_Y + 0.7, bz);
     roadGroup.add(post, cap);
   };
-  for (let bz = -110; bz <= 76; bz += 8.5) {
+  for (let bz = -130; bz <= 76; bz += 8.5) {
     if (bz >= 40 && bz <= 51) continue;
     // Leave Unikommart expanded 1:1 frontage + wide right dining pavilion completely open (z = -17.2 .. +14.4)
     if (!(bz >= -17.2 && bz <= 14.4)) {
       addBollard(-31.92, bz);
     }
-    if (bz > -28 || bz < -110) {
+    if (bz > -28 || bz < -123) {
       addBollard(-45.08, bz);
     }
   }
@@ -1069,7 +1073,7 @@ export function buildDagoToUnikomStreetCorridor(
   );
   for (const [zx, zz] of [
     [-31.78, -58.5],
-    [-45.22, -62.2],
+    [-45.22, -68.8],
   ] as const) {
     const zp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.04, 3.35, 8)), silverPoleMat);
     zp.position.set(zx, SW_Y + 1.675, zz);
@@ -1758,8 +1762,8 @@ export function buildDagoToUnikomStreetCorridor(
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
-  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building & North exit driveway clear!)
-  const westSideTrees: number[] = [70, 12, -14, -120, -126, -148, -170];
+  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, widened Smart Building & North exit driveway clear!)
+  const westSideTrees: number[] = [70, 12, -14, -134, -148, -170];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
@@ -1797,12 +1801,12 @@ export function buildDagoToUnikomStreetCorridor(
     addBox(streetFurnGroup, 0.64, 0.12, 0.3, lx + armDx, SW_Y + 8.72, lz, darkSlateMat);
     addBox(streetFurnGroup, 0.48, 0.05, 0.22, lx + armDx, SW_Y + 8.65, lz, lampGlowMat);
   };
-  for (let lz = -112; lz <= 78; lz += 22) {
+  for (let lz = -130; lz <= 78; lz += 22) {
     if (lz >= 38 && lz <= 51) continue;
     if (lz !== -2) {
       addStreetLamp(-31.82, lz, -2.35);
     }
-    if (!(lz + 10 >= -109 && lz + 10 <= -64)) {
+    if (!(lz + 10 >= -123 && lz + 10 <= -64)) {
       addStreetLamp(-45.18, lz + 10, 2.35);
     }
   }
@@ -1840,7 +1844,8 @@ export function buildDagoToUnikomStreetCorridor(
     }
   };
   addCatenaryRun([
-    [-30.55, -114],
+    [-30.55, -132],
+    [-30.55, -110],
     [-30.55, -88],
     [-30.55, -60],
     [-30.55, -32],
@@ -1893,11 +1898,11 @@ export function buildDagoToUnikomStreetCorridor(
   const hbFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.1, 2.48)), horizonBillboardMat);
   hbFace.position.set(-38.5, SW_Y + 7.95, -151.85);
   northHorizon.add(hbFace);
-  // Muted low-rise urban building silhouettes flanking North Dipati Ukur extension (strictly z <= -124)
+  // Muted low-rise urban building silhouettes flanking North Dipati Ukur extension (strictly clear of shifted neighbor ruko z = -123.5..-131.5)
   const northBlocks: Array<[number, number, number, number, number, THREE.Material, THREE.Material]> = [
-    [-55.8, -132, 13.0, 10.4, 18.0, creamFacadeMat, roofDarkMat],
-    [-56.2, -156, 13.5, 11.8, 20.0, whiteMat, roofBrownMat],
-    [-55.6, -182, 12.8, 9.2, 22.0, warmFacadeMat, roofRedMat],
+    [-55.8, -142, 13.0, 10.4, 16.0, creamFacadeMat, roofDarkMat],
+    [-56.2, -162, 13.5, 11.8, 18.0, whiteMat, roofBrownMat],
+    [-55.6, -184, 12.8, 9.2, 20.0, warmFacadeMat, roofRedMat],
     [-56.0, -206, 13.2, 10.6, 18.0, sageFacadeMat, roofDarkMat],
     [-20.5, -130, 13.0, 9.8, 18.0, warmFacadeMat, roofRedMat],
     [-20.2, -154, 13.4, 10.8, 20.0, creamFacadeMat, roofBrownMat],
@@ -2133,7 +2138,7 @@ export function buildDagoToUnikomStreetCorridor(
       wheels,
       laneX: x,
       dirZ,
-      minZ: -116,
+      minZ: -134,
       maxZ: 82,
       roadMinX: -44.45,
       roadMaxX: -34.05,

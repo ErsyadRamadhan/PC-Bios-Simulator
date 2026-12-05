@@ -71,7 +71,7 @@ export function getMinimapZoneLabel(
   if (x >= -29.8 && x <= -13.2 && z >= -11.8 && z <= 3.4) {
     return 'UNIKOMMART (ALFAMART)';
   }
-  if (x <= -47.0 && z <= -25.0 && z >= -108.0) {
+  if (x <= -47.0 && z <= -25.0 && z >= -122.0) {
     return 'GEDUNG UNIKOM · SMART BLDG';
   }
   if (x <= -29.6) {
@@ -169,25 +169,25 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
 
   // Straight Jl. Dipati Ukur (12.8m wide) & campus walkable paved plazas
   ctx.fillStyle = '#6b7685';
-  ctx.fillRect(-44.9, -120, 12.8, 206); // Jl. Dipati Ukur asphalt
+  ctx.fillRect(-44.9, -138, 12.8, 224); // Jl. Dipati Ukur asphalt
   ctx.fillRect(-32.1, 42.0, 7.8, 7.2); // Kampus Dago Gate driveway
   ctx.fillRect(-25.0, 33.6, 49.0, 26.9); // Lapang Parkir Upper Plaza
   ctx.fillRect(-13.0, 7.5, 33.6, 26.1); // LUAR LAB Courtyard
   ctx.fillRect(15.8, 27.6, 4.6, 6.0); // Tanjakan slope
   ctx.fillRect(-29.8, -16.8, 10.0, 20.6); // Unikommart deep front parking apron
   ctx.fillRect(-29.8, 3.6, 6.6, 10.6); // Unikommart right dining pavilion parking apron
-  ctx.fillRect(-58.0, -106.0, 10.8, 80.0); // UNIKOM Gedung front plaza
+  ctx.fillRect(-58.0, -120.0, 10.8, 94.0); // UNIKOM Gedung front plaza
   ctx.fillRect(-51.6, -25.6, 4.4, 5.4); // Warung Nasi SPG concrete forecourt apron
 
   // Sidewalks (2.30m wide)
   ctx.fillStyle = '#4c5766';
-  ctx.fillRect(-47.2, -118, 2.3, 202);
-  ctx.fillRect(-32.1, -118, 2.3, 159.8);
+  ctx.fillRect(-47.2, -136, 2.3, 220);
+  ctx.fillRect(-32.1, -136, 2.3, 177.8);
   ctx.fillRect(-32.1, 49.2, 2.3, 34.8);
 
   // East sage-green bicycle lane
   ctx.fillStyle = 'rgba(78, 124, 96, 0.72)';
-  ctx.fillRect(-34.1, -118, 1.65, 159.5);
+  ctx.fillRect(-34.1, -136, 1.65, 177.5);
   ctx.fillRect(-34.1, 50.0, 1.65, 32.0);
 
   // Clean white zebra crossing stripes in front of UNIKOM Smart Building (z = -65.5)
@@ -201,7 +201,7 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   ctx.lineWidth = 0.26;
   ctx.setLineDash([2.8, 3.8]);
   ctx.beginPath();
-  ctx.moveTo(-39.2, -116);
+  ctx.moveTo(-39.2, -134);
   ctx.lineTo(-39.2, -68.5);
   ctx.moveTo(-39.2, -62.5);
   ctx.lineTo(-39.2, 84);
@@ -237,7 +237,7 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   // Massive Gedung UNIKOM Complex (Miracle + Smart Building) & Warung Nasi SPG beside BNI
   drawWorldBuilding(ctx, -61.6, -25.6, -51.6, -20.2, '#15803d', '#86efac'); // Warung Nasi SPG
   drawWorldBuilding(ctx, -88.0, -63.0, -55.0, -26.0, '#273a5e', '#60a5fa'); // Miracle Wing
-  drawWorldBuilding(ctx, -92.0, -106.0, -55.0, -64.0, '#1d4ed8', '#93c5fd'); // Smart Building
+  drawWorldBuilding(ctx, -92.0, -119.0, -55.0, -64.0, '#1d4ed8', '#93c5fd'); // Smart Building (54.4m broad!)
 }
 
 function drawBetuahWorldLayer(ctx: CanvasRenderingContext2D) {

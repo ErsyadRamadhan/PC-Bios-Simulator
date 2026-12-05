@@ -170,10 +170,20 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   // Expanded Bandung real-life straight street corridor: Kampus Dago UNIKOM -> RIGHT (-Z) down Jl. Dipati Ukur -> Gedung UNIKOM (Miracle + Smart Building)
   // Checked before ROOM_DEPTH cutoff because Jl. Dipati Ukur extends North to z = -116 past the Lab North wall.
   if (x <= -29.6) {
+    // Ramp #1: Walkable Miracle right-side descending concrete basement ramp to silver wrought-iron double gate (-1.75m)
+    if (x >= -59.0 && x <= -47.2 && z >= -61.65 && z <= -58.85) {
+      const t = Math.max(0, Math.min(1, (-47.2 - x) / 11.6));
+      return COURTYARD_UPPER_Y + 0.08 - t * 1.75;
+    }
+    // Ramp #2: Walkable grooved concrete basement parking driveway & shaded tunnel beneath PIQIE (-2.25m)
+    if (x >= -64.0 && x <= -47.2 && z >= -64.45 && z <= -62.25) {
+      const t = Math.max(0, Math.min(1, (-47.2 - x) / 11.8));
+      return COURTYARD_UPPER_Y + 0.08 - t * 2.25;
+    }
     const onDipatiSidewalk =
-      (x >= -47.2 && x <= -44.9 && z >= -116.0 && z <= 82.0) ||
-      (x >= -32.1 && x <= -29.8 && z >= -116.0 && z <= 82.0 && (z < 42.0 || z > 49.2));
-    const onUnikomPlaza = x >= -58.5 && x <= -47.2 && z >= -109.0 && z <= -26.0;
+      (x >= -47.2 && x <= -44.9 && z >= -134.0 && z <= 82.0) ||
+      (x >= -32.1 && x <= -29.8 && z >= -134.0 && z <= 82.0 && (z < 42.0 || z > 49.2));
+    const onUnikomPlaza = x >= -58.5 && x <= -47.2 && z >= -123.0 && z <= -26.0;
     const onWarungSpg = x >= -59.6 && x <= -47.2 && z >= -25.6 && z <= -20.2;
     return onDipatiSidewalk || onUnikomPlaza || onWarungSpg
       ? COURTYARD_UPPER_Y + 0.08
@@ -444,26 +454,31 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'warung-spg-scoopy', minX: -50.8, maxX: -49.5, minZ: -25.2, maxZ: -23.9 },
   { id: 'warung-spg-etalase', minX: -55.0, maxX: -52.0, minZ: -24.1, maxZ: -23.05 },
   { id: 'warung-spg-le-minerale-kiosk', minX: -49.6, maxX: -47.5, minZ: -20.1, maxZ: -18.2 },
-  { id: 'unikom-smart-building-front', minX: -58.6, maxX: -54.0, minZ: -105.0, maxZ: -64.0 },
-  { id: 'unikom-miracle-building-front', minX: -59.6, maxX: -57.4, minZ: -64.0, maxZ: -26.0 },
-  { id: 'dipati-west-north-bound', minX: -49.0, maxX: -47.2, minZ: -116.0, maxZ: -108.8 },
-  { id: 'unikom-monument-sign', minX: -49.2, maxX: -48.0, minZ: -61.2, maxZ: -54.8 },
-  { id: 'unikom-pos-satpam', minX: -51.1, maxX: -48.1, minZ: -97.9, maxZ: -95.1 },
+  { id: 'unikom-smart-building-front', minX: -58.6, maxX: -54.0, minZ: -119.0, maxZ: -64.5 },
+  { id: 'unikom-miracle-building-front', minX: -59.6, maxX: -57.4, minZ: -58.8, maxZ: -26.0 },
+  { id: 'dipati-west-north-bound', minX: -49.0, maxX: -47.2, minZ: -134.0, maxZ: -122.8 },
+  { id: 'unikom-monument-sign', minX: -48.7, maxX: -47.9, minZ: -58.75, maxZ: -57.95 },
+  { id: 'unikom-miracle-green-wall', minX: -58.6, maxX: -51.0, minZ: -58.85, maxZ: -58.25 },
+  { id: 'unikom-miracle-basement-gate', minX: -59.2, maxX: -58.55, minZ: -61.85, maxZ: -58.8 },
+  { id: 'unikom-basement-planter-divider', minX: -58.5, maxX: -49.5, minZ: -62.28, maxZ: -61.62 },
+  { id: 'unikom-basement-ramp-wall-n', minX: -64.5, maxX: -48.2, minZ: -64.75, maxZ: -64.35 },
+  { id: 'unikom-basement-tunnel-end', minX: -65.0, maxX: -63.4, minZ: -64.5, maxZ: -62.2 },
+  { id: 'unikom-pos-satpam', minX: -51.1, maxX: -48.1, minZ: -111.9, maxZ: -109.1 },
   { id: 'unikom-planter-near', minX: -49.0, maxX: -47.45, minZ: -44.0, maxZ: -26.0 },
-  { id: 'unikom-planter-far', minX: -49.0, maxX: -47.45, minZ: -105.0, maxZ: -91.0 },
+  { id: 'unikom-planter-far', minX: -49.0, maxX: -47.45, minZ: -115.0, maxZ: -103.0 },
   { id: 'unikom-miracle-col-n', minX: -53.6, maxX: -52.8, minZ: -46.9, maxZ: -46.2 },
   { id: 'unikom-miracle-col-s', minX: -53.6, maxX: -52.8, minZ: -52.4, maxZ: -51.7 },
-  { id: 'unikom-smart-col-n', minX: -55.2, maxX: -54.0, minZ: -79.5, maxZ: -78.1 },
-  { id: 'unikom-smart-col-s', minX: -55.2, maxX: -54.0, minZ: -91.1, maxZ: -89.7 },
+  { id: 'unikom-smart-col-n', minX: -55.2, maxX: -54.0, minZ: -85.9, maxZ: -84.5 },
+  { id: 'unikom-smart-col-s', minX: -55.2, maxX: -54.0, minZ: -98.7, maxZ: -97.3 },
   { id: 'unikom-plaza-car-near', minX: -56.6, maxX: -52.4, minZ: -43.0, maxZ: -35.6 },
   { id: 'unikom-plaza-car-far', minX: -55.0, maxX: -53.0, minZ: -74.3, maxZ: -69.7 },
   { id: 'dipati-gerobak-batagor', minX: -31.05, maxX: -29.95, minZ: -39.1, maxZ: -36.9 },
   { id: 'dipati-gerobak-es-campur', minX: -31.05, maxX: -29.95, minZ: -57.1, maxZ: -54.9 },
   { id: 'dipati-gerobak-soto-circlek', minX: -31.05, maxX: -29.95, minZ: -89.6, maxZ: -87.4 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95, maxX: -32.15, minZ: -62.4, maxZ: -58.0 },
-  { id: 'dipati-north-end-bound', minX: -56.5, maxX: -28.5, minZ: -118.0, maxZ: -115.5 },
+  { id: 'dipati-north-end-bound', minX: -56.5, maxX: -28.5, minZ: -136.0, maxZ: -133.5 },
   { id: 'dipati-south-end-bound', minX: -56.5, maxX: -28.5, minZ: 81.5, maxZ: 84.0 },
-  { id: 'dipati-east-north-of-unikommart', minX: -29.8, maxX: -28.2, minZ: -116.0, maxZ: -16.9 },
+  { id: 'dipati-east-north-of-unikommart', minX: -29.8, maxX: -28.2, minZ: -134.0, maxZ: -16.9 },
   { id: 'dipati-east-between-unikommart-and-gate', minX: -29.8, maxX: -28.2, minZ: 14.3, maxZ: 41.8 },
   { id: 'unikommart-building-body', minX: -20.5, maxX: -12.2, minZ: -13.5, maxZ: 3.7 },
   { id: 'unikommart-dining-pavilion', minX: -25.1, maxX: -23.2, minZ: 3.6, maxZ: 14.1 },

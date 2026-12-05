@@ -418,7 +418,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       wheels,
       laneX: x,
       dirZ,
-      minZ: -116,
+      minZ: -134,
       maxZ: 82,
       roadMinX: -44.45,
       roadMaxX: -34.05,
@@ -515,7 +515,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       wheels,
       laneX: x,
       dirZ,
-      minZ: -116,
+      minZ: -134,
       maxZ: 82,
       roadMinX: -44.45,
       roadMaxX: -34.05,
@@ -618,7 +618,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       wheels,
       laneX: x,
       dirZ,
-      minZ: -116,
+      minZ: -134,
       maxZ: 82,
       roadMinX: -44.45,
       roadMaxX: -34.05,
@@ -883,7 +883,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     outfitTopHex: 0x1d4ed8,
     outfitBottomHex: 0x18181b,
     timeOffset: 1.1,
-    patrol: { axis: 'z', min: -102.0, max: -24.0, speed: 1.42, dir: -1 },
+    patrol: { axis: 'z', min: -120.0, max: -24.0, speed: 1.42, dir: -1 },
   });
   registerNpc({
     name: 'NpcPedestrianUnikomPlaza',
@@ -896,7 +896,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     outfitTopHex: 0x0f766e,
     outfitBottomHex: 0x1e293b,
     timeOffset: 0.65,
-    patrol: { axis: 'z', min: -100.0, max: -30.0, speed: 1.28, dir: 1 },
+    patrol: { axis: 'z', min: -120.0, max: -30.0, speed: 1.28, dir: 1 },
   });
   registerNpc({
     name: 'NpcPedestrianUnikommart',
@@ -1181,12 +1181,12 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
 
   // 2G. 11 Animated Rigged GLB Human Scale-Anchor Students at UNIKOM Smart Building (Photos 1, 2, 4 & 5/6 red boxes!)
-  // 7 Sidewalk group students walking/hanging out along the Smart Building medallion sidewalk (exact Photo 5/6!)
+  // 7 Sidewalk group students walking/hanging out along the widened Smart Building medallion sidewalk
   registerNpc({
     name: 'NpcSmartWalkStudent1',
     x: -46.25,
     y: unikommartSwY,
-    z: -77.6,
+    z: -84.0,
     rotY: Math.PI * 0.15,
     variant: 'female',
     behavior: 'STANDING_IDLE',
@@ -1199,7 +1199,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcSmartWalkStudent2',
     x: -45.85,
     y: unikommartSwY,
-    z: -78.4,
+    z: -84.9,
     rotY: Math.PI * 0.28,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1212,7 +1212,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcSmartWalkStudent3',
     x: -46.45,
     y: unikommartSwY,
-    z: -78.9,
+    z: -85.5,
     rotY: Math.PI * 0.22,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1225,7 +1225,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcSmartWalkStudent4',
     x: -45.65,
     y: unikommartSwY,
-    z: -80.1,
+    z: -86.8,
     rotY: Math.PI * 0.12,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1238,7 +1238,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcSmartWalkStudent5',
     x: -46.3,
     y: unikommartSwY,
-    z: -81.0,
+    z: -87.7,
     rotY: Math.PI * 0.35,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1251,7 +1251,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcSmartWalkStudent6',
     x: -45.85,
     y: unikommartSwY,
-    z: -81.8,
+    z: -88.6,
     rotY: Math.PI * 0.25,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1264,7 +1264,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcSmartWalkStudent7',
     x: -46.15,
     y: unikommartSwY,
-    z: -82.5,
+    z: -89.4,
     rotY: Math.PI * 0.3,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1273,12 +1273,12 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     heightScale: 0.99,
     timeOffset: 1.65,
   });
-  // 2 Lobby entrance visitors standing inside silver automatic sliding glass doors (exact Photo 1 & 2 scale anchor!)
+  // 2 Lobby entrance visitors standing inside silver automatic sliding glass doors (centered at smartCenterZ = -91.6!)
   registerNpc({
     name: 'NpcSmartLobbyStudent1',
     x: -57.2,
     y: unikommartSwY,
-    z: -84.2,
+    z: -91.2,
     rotY: Math.PI * 0.5,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1291,7 +1291,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcSmartLobbyStudent2',
     x: -57.1,
     y: unikommartSwY,
-    z: -85.0,
+    z: -92.0,
     rotY: Math.PI * 0.42,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1300,12 +1300,12 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     heightScale: 0.99,
     timeOffset: 1.2,
   });
-  // 2 Students hanging out beside North "OUT >>>" exit totem & stone retaining wall (exact Photo 4 right-center!)
+  // 2 Students hanging out beside shifted North "OUT >>>" exit totem & stone retaining wall
   registerNpc({
     name: 'NpcSmartOutTotemStudent1',
     x: -47.9,
     y: unikommartSwY,
-    z: -108.9,
+    z: -122.9,
     rotY: Math.PI * 0.45,
     variant: 'male',
     behavior: 'STANDING_IDLE',
@@ -1318,7 +1318,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcSmartOutTotemStudent2',
     x: -47.6,
     y: unikommartSwY,
-    z: -109.8,
+    z: -123.8,
     rotY: Math.PI * 0.48,
     variant: 'female',
     behavior: 'SEATED_BENCH',

@@ -40,8 +40,17 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     // Must stay strictly West of Jl. Dipati Ukur asphalt (x <= -46.8) and North of z = -25
     expect(bounds.max.x).toBeLessThanOrEqual(-46.8);
     expect(bounds.max.z).toBeLessThanOrEqual(-25.0);
-    // True 1:1 Smart Building 8-story tower + 3-tier rooftop aqua-teal glass canopy rises >= 44.5m above groundY!
-    expect(bounds.max.y - (-0.14)).toBeGreaterThanOrEqual(44.5);
+
+    // Real-life broad horizontal UNIKOM Smart Building proportions (54.4m wide x 37.0m tall, W/H ~ 1.47 — never skinny!)
+    const graniteBase = handle.group.getObjectByName('UnikomSmartBuildingGraniteBase')!;
+    const graniteBox = new THREE.Box3().setFromObject(graniteBase);
+    const smartWidth = graniteBox.max.z - graniteBox.min.z;
+    const smartBox = new THREE.Box3().setFromObject(handle.smartBuildingGroup);
+    const smartHeight = smartBox.max.y - (-0.14);
+    expect(smartWidth).toBeGreaterThanOrEqual(52.0);
+    expect(smartHeight).toBeGreaterThanOrEqual(35.5);
+    expect(smartHeight).toBeLessThanOrEqual(39.5);
+    expect(smartWidth / smartHeight).toBeGreaterThanOrEqual(1.35);
 
     // Eagle statue must perch elevated on top of the North natural-stone retaining wall (> groundY + 3.0m)
     const eagleStatue = handle.group.getObjectByName('UnikomSmartEagleStatue')!;
@@ -74,6 +83,42 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const inTotem = handle.group.getObjectByName('UnikomMiracleInTotem')!;
     const totemBox = new THREE.Box3().setFromObject(inTotem);
     expect(totemBox.max.y - totemBox.min.y).toBeLessThanOrEqual(2.45);
+
+    // Verify dedicated real-poster planes & exact aspect ratios for UNIKOM North Billboard (3:2) and Miracle UTV Billboard (2.57:1)
+    const smartPoster = handle.group.getObjectByName('UnikomSmartNorthBillboardPoster') as THREE.Mesh;
+    expect(smartPoster).toBeDefined();
+    const smartPosterParams = (smartPoster.geometry as THREE.PlaneGeometry).parameters;
+    const smartPosterAspect = smartPosterParams.width / smartPosterParams.height;
+    expect(smartPosterAspect).toBeGreaterThanOrEqual(1.45);
+    expect(smartPosterAspect).toBeLessThanOrEqual(1.55);
+
+    const utvPoster = handle.group.getObjectByName('UnikomMiracleUtvBillboardPoster') as THREE.Mesh;
+    expect(utvPoster).toBeDefined();
+    const utvPosterParams = (utvPoster.geometry as THREE.PlaneGeometry).parameters;
+    const utvPosterAspect = utvPosterParams.width / utvPosterParams.height;
+    expect(utvPosterAspect).toBeGreaterThanOrEqual(2.5);
+    expect(utvPosterAspect).toBeLessThanOrEqual(2.65);
+
+    expect(handle.group.getObjectByName('UnikomMiracleSouthBillboardPoster')).toBeDefined();
+
+    // Verify 1:1 dual descending basement ramps: glossy green-tiled parapet, silver iron-bar double gate, curved stone planter divider, basement tunnel & flush PIQIE banner
+    expect(handle.group.getObjectByName('UnikomMiracleGreenTileWall')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomMiracleRampPlanterDivider')).toBeDefined();
+
+    const ironGate = handle.group.getObjectByName('UnikomMiracleBasementIronGate');
+    expect(ironGate).toBeDefined();
+    const gateBox = new THREE.Box3().setFromObject(ironGate!);
+    expect(gateBox.min.y).toBeLessThan(-0.14 - 1.2);
+
+    const basementTunnel = handle.group.getObjectByName('UnikomMiracleBasementTunnel');
+    expect(basementTunnel).toBeDefined();
+    const tunnelBox = new THREE.Box3().setFromObject(basementTunnel!);
+    expect(tunnelBox.min.y).toBeLessThan(-0.14 - 1.5);
+
+    const piqieBanner = handle.group.getObjectByName('UnikomMiraclePiqieBanner');
+    expect(piqieBanner).toBeDefined();
+    const piqieBox = new THREE.Box3().setFromObject(piqieBanner!);
+    expect(piqieBox.min.y - (-0.14)).toBeGreaterThanOrEqual(2.2);
 
     expect(() => handle.dispose()).not.toThrow();
   });

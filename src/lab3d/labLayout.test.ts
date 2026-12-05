@@ -1089,6 +1089,32 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedWarungEtalase = resolvePlayerMovement(-53.5, -22.1, -53.5, -23.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedWarungEtalase.z).toBe(-22.1);
 
+    // 3E. Walk smoothly off Jl. Dipati Ukur sidewalk down BOTH descending basement ramps on Miracle's right side!
+    // Ramp #1 (z = -60.25): Miracle right-side weathered concrete driveway down to silver wrought-iron double gate
+    const miracleRampMid = resolvePlayerMovement(-46.2, -60.25, -53.0, -60.25, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(miracleRampMid).toEqual({ x: -53.0, z: -60.25 });
+    expect(getCourtyardGroundY(-53.0, -60.25)).toBeLessThan(COURTYARD_UPPER_Y - 0.65);
+
+    const miracleRampGateFront = resolvePlayerMovement(-53.0, -60.25, -57.8, -60.25, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(miracleRampGateFront).toEqual({ x: -57.8, z: -60.25 });
+    expect(getCourtyardGroundY(-57.8, -60.25)).toBeLessThan(COURTYARD_UPPER_Y - 1.35);
+
+    const blockedIronGate = resolvePlayerMovement(-57.8, -60.25, -59.2, -60.25, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedIronGate.x).toBeGreaterThan(-58.55);
+
+    // Ramp #2 (z = -63.35): Grooved concrete driveway plunging down into shaded basement tunnel under PIQIE
+    const downBasementMid = resolvePlayerMovement(-46.2, -63.35, -53.1, -63.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(downBasementMid).toEqual({ x: -53.1, z: -63.35 });
+    expect(getCourtyardGroundY(-53.1, -63.35)).toBeLessThan(COURTYARD_UPPER_Y - 0.8);
+
+    const intoBasementTunnel = resolvePlayerMovement(-53.1, -63.35, -59.0, -63.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(intoBasementTunnel).toEqual({ x: -59.0, z: -63.35 });
+    expect(getCourtyardGroundY(-59.0, -63.35)).toBeLessThan(COURTYARD_UPPER_Y - 1.8);
+
+    // Deep tunnel end stops player cleanly
+    const blockedTunnelEnd = resolvePlayerMovement(-62.5, -63.35, -64.2, -63.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedTunnelEnd.x).toBeGreaterThan(-63.4);
+
     // 4. Verify all real-life satellite-matched Bandung street & UNIKOM Gedung 3D landmarks exist in the scene
     const scene = new THREE.Scene();
     const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });

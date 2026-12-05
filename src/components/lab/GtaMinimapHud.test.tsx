@@ -109,4 +109,45 @@ describe('GtaMinimapHud', () => {
     });
     expect(screen.queryByTestId('gta-minimap-hud')).not.toBeInTheDocument();
   });
+
+  it('opens GTA-style full map modal with Legend via KeyM, highlights selected legend items, and closes via Escape/KeyM', async () => {
+    const user = userEvent.setup();
+    useLabStore.setState({
+      interactionMode: 'ROAMING',
+      activeLocation: 'LAB',
+      locatorOpen: false,
+      chatOpen: false,
+    });
+
+    render(
+      <GtaMinimapHud getPlayerTelemetry={() => ({ x: -38.5, y: 1.66, z: -42.0, yaw: 0 })} />
+    );
+
+    expect(screen.queryByTestId('gta-full-map-modal')).not.toBeInTheDocument();
+
+    // Press KeyM to open full GTA Map + Legend
+    fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
+    expect(screen.getByTestId('gta-full-map-modal')).toBeInTheDocument();
+    const legend = screen.getByTestId('gta-map-legend');
+    expect(legend).toHaveTextContent('Lab Komputer UNIKOM');
+    expect(legend).toHaveTextContent('UNIKOM Smart Building');
+    expect(legend).toHaveTextContent('Gedung Miracle & BNI');
+    expect(legend).toHaveTextContent('Halte TMB UNIKOM');
+    expect(legend).toHaveTextContent('Titik Jemput Ojol');
+
+    // Click a legend item to focus & highlight it
+    const halteBtn = screen.getByRole('button', { name: /Halte TMB UNIKOM/i });
+    await user.click(halteBtn);
+    expect(halteBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Press Escape to close cleanly
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    expect(screen.queryByTestId('gta-full-map-modal')).not.toBeInTheDocument();
+
+    // Open via M button on minimap and close via KeyM
+    await user.click(screen.getByTestId('gta-minimap-open-map-btn'));
+    expect(screen.getByTestId('gta-full-map-modal')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
+    expect(screen.queryByTestId('gta-full-map-modal')).not.toBeInTheDocument();
+  });
 });

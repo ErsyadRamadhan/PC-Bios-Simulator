@@ -361,51 +361,6 @@ function createPorteFasciaTexture(): THREE.CanvasTexture | null {
 }
 
 /**
- * Warm polished reddish-brown Emperador marble cladding for the grand porte-cochere
- * recessed entrance piers & lintel beam (Photos 1, 2, 3, 5).
- */
-function createBrownMarbleTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(256, 256);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-  const rng = createRng(5209);
-
-  ctx.fillStyle = '#5c412d';
-  ctx.fillRect(0, 0, 256, 256);
-
-  for (let i = 0; i < 180; i += 1) {
-    const tone = rng() > 0.5 ? 'rgba(134, 98, 66, 0.22)' : 'rgba(54, 34, 20, 0.24)';
-    ctx.fillStyle = tone;
-    ctx.beginPath();
-    ctx.ellipse(rng() * 256, rng() * 256, 8 + rng() * 26, 3 + rng() * 9, rng() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(218, 188, 146, 0.24)';
-  ctx.lineWidth = 1.5;
-  for (let v = 0; v < 9; v += 1) {
-    let vx = rng() * 256;
-    let vy = 0;
-    ctx.beginPath();
-    ctx.moveTo(vx, vy);
-    for (let s = 0; s < 8; s += 1) {
-      vx += (rng() - 0.5) * 32;
-      vy += 32;
-      ctx.lineTo(vx, vy);
-    }
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(32, 20, 12, 0.42)';
-  ctx.lineWidth = 2;
-  for (let y = 0; y <= 256; y += 64) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(256, y);
-    ctx.stroke();
-  }
-  return configureRepeatTex(canvas, 1.5, 2.8, true);
-}
-
-/**
  * High-density coffered waffle-grid illuminated soffit ceiling under the grand bowed
  * porte-cochere canopy (crystal clear in Photos 1, 2, 3!).
  */
@@ -515,54 +470,6 @@ function createGroovedDrivewayTexture(): THREE.CanvasTexture | null {
     ctx.fillRect(rng() * 256, rng() * 256, 2, 2);
   }
   return configureRepeatTex(canvas, 3.2, 2.6, true);
-}
-
-/**
- * Iconic Indonesian congratulatory flower board ("Papan Karangan Bunga", Photos 1-6!).
- */
-function createFlowerBoardTexture(
-  bgHex: string,
-  accentHex: string,
-  headline: string,
-  subline: string
-): THREE.CanvasTexture | null {
-  const c = makeCanvas(256, 160);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-
-  ctx.fillStyle = bgHex;
-  ctx.fillRect(0, 0, 256, 160);
-
-  const petalCols = ['#facc15', '#ef4444', '#ffffff', '#f97316', '#ec4899'];
-  for (let x = 8; x <= 248; x += 13) {
-    ctx.fillStyle = petalCols[(x / 13) % petalCols.length | 0];
-    ctx.beginPath();
-    ctx.arc(x, 12, 8.5, 0, Math.PI * 2);
-    ctx.arc(x, 148, 8.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let y = 20; y <= 140; y += 13) {
-    ctx.fillStyle = petalCols[(y / 13) % petalCols.length | 0];
-    ctx.beginPath();
-    ctx.arc(10, y, 8.5, 0, Math.PI * 2);
-    ctx.arc(246, y, 8.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = accentHex;
-  ctx.fillRect(24, 26, 208, 108);
-
-  ctx.fillStyle = '#fef08a';
-  ctx.font = '900 22px Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(headline, 128, 62);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 17px Arial, sans-serif';
-  ctx.fillText(subline, 128, 102);
-
-  return configureClampTex(canvas);
 }
 
 /**
@@ -1018,7 +925,6 @@ export function buildUnikomSmartBuilding(
   const lobbyGlassTex = trackTex(createLobbyEmeraldGlassTexture());
   const blackGraniteTex = trackTex(createPolishedBlackGraniteTexture());
   const porteFasciaTex = trackTex(createPorteFasciaTexture());
-  const brownMarbleTex = trackTex(createBrownMarbleTexture());
   const cofferedSoffitTex = trackTex(createCofferedSoffitTexture());
   const towerStuccoTex = trackTex(createClassicalTowerStuccoTexture());
   const stoneWallTex = trackTex(createNaturalStoneWallTexture());
@@ -1055,15 +961,6 @@ export function buildUnikomSmartBuilding(
       metalness: 0.28,
       clearcoat: 0.85,
       clearcoatRoughness: 0.12,
-    })
-  );
-  const brownMarbleMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      map: brownMarbleTex ?? undefined,
-      roughness: 0.22,
-      metalness: 0.18,
-      clearcoat: 0.72,
     })
   );
   const drumCurtainWallMat = trackMat(
@@ -1412,9 +1309,9 @@ export function buildUnikomSmartBuilding(
 
   const drivewayCurve = new THREE.CatmullRomCurve3(
     [
-      new THREE.Vector3(-48.2, SW_Y + 0.032, -66.85),
-      new THREE.Vector3(-51.2, SW_Y + 0.032, -67.25),
-      new THREE.Vector3(-53.6, SW_Y + 0.032, -69.4),
+      new THREE.Vector3(-48.2, SW_Y + 0.032, -68.05),
+      new THREE.Vector3(-51.2, SW_Y + 0.032, -68.35),
+      new THREE.Vector3(-53.6, SW_Y + 0.032, -70.15),
       new THREE.Vector3(-54.5, SW_Y + 0.032, -74.0),
       new THREE.Vector3(-54.5, SW_Y + 0.032, -79.2),
       new THREE.Vector3(-54.5, SW_Y + 0.032, -91.6),
@@ -1528,7 +1425,7 @@ export function buildUnikomSmartBuilding(
   // 4 Inset Circular Pale-Stone 8-Petal Floral Compass Medallions along the curved driveway centerline (Photos 1, 2, 3!)
   const medallionGeo = trackGeo(new THREE.CircleGeometry(0.88, 24));
   for (const [mx, mz] of [
-    [-51.6, -67.35],
+    [-51.6, -68.45],
     [-54.35, -73.6],
     [-54.35, -109.8],
     [-51.6, -116.5],
@@ -1781,14 +1678,6 @@ export function buildUnikomSmartBuilding(
   const cofferCeiling = new THREE.Mesh(cofferGeo, cofferedSoffitMat);
   cofferCeiling.position.set(eastFaceX - 0.05, SW_Y + 4.98, smartCenterZ);
   porteGroup.add(cofferCeiling);
-
-  // Twin Wide Recessed Warm Brown Emperador Marble Portal Piers flanking the lobby mouth (z = -85.2 & -98.0)
-  for (const cz of [-85.2, -98.0]) {
-    addBox(porteGroup, 1.25, 5.06, 1.45, -54.6, SW_Y + 2.53, cz, brownMarbleMat, undefined, true);
-    addBox(porteGroup, 1.38, 0.24, 1.58, -54.6, SW_Y + 0.12, cz, blackGraniteMat);
-  }
-  // Wide brown marble portal lintel beam tying the twin piers across the lobby mouth
-  addBox(porteGroup, 1.15, 0.62, 14.0, -55.0, SW_Y + 4.72, smartCenterZ, brownMarbleMat);
   smartGroup.add(porteGroup);
 
   // =========================================================================
@@ -2346,66 +2235,6 @@ export function buildUnikomSmartBuilding(
   addBougainvilleaMound(-50.0, SW_Y + 0.36, -75.8, 1.02, 1);
   addBougainvilleaMound(-50.1, SW_Y + 0.36, -109.6, 1.12, 2);
 
-  // 13 Tightly Lined Festive Indonesian Congratulatory Flower Boards ("Karangan Bunga")
-  const flowerBoardSpecs: Array<{
-    z: number;
-    x: number;
-    rotY: number;
-    bg: string;
-    acc: string;
-    h1: string;
-    h2: string;
-  }> = [
-    { z: -71.4, x: -50.85, rotY: Math.PI / 2 - 0.14, bg: '#dc2626', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
-    { z: -73.8, x: -50.9, rotY: Math.PI / 2 - 0.08, bg: '#eab308', acc: '#991b1b', h1: 'DIRGAHAYU', h2: 'SMART CAMPUS' },
-    { z: -76.2, x: -50.85, rotY: Math.PI / 2 - 0.04, bg: '#2563eb', acc: '#1d4ed8', h1: 'CONGRATULATIONS', h2: 'WISUDA UNIKOM' },
-    { z: -78.8, x: -50.8, rotY: Math.PI / 2 + 0.03, bg: '#dc2626', acc: '#7f1d1d', h1: 'SELAMAT & SUKSES', h2: 'AKREDITASI UNGGUL' },
-    { z: -81.8, x: -50.85, rotY: Math.PI / 2 - 0.04, bg: '#16a34a', acc: '#1e3a8a', h1: 'BRAVO UNIKOM', h2: 'KAMPUS JUARA' },
-    { z: -94.4, x: -50.85, rotY: Math.PI / 2 - 0.05, bg: '#eab308', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'DIES NATALIS' },
-    { z: -97.2, x: -50.9, rotY: Math.PI / 2 + 0.03, bg: '#2563eb', acc: '#0f766e', h1: 'BRAVO UNIKOM', h2: 'BANDUNG JUARA' },
-    { z: -99.8, x: -50.85, rotY: Math.PI / 2 - 0.04, bg: '#dc2626', acc: '#b91c1c', h1: 'SUKSES SELALU', h2: 'UNIKOM UNGGUL' },
-    { z: -102.4, x: -50.9, rotY: Math.PI / 2 + 0.06, bg: '#f59e0b', acc: '#7c2d12', h1: 'CONGRATULATIONS', h2: 'SMART BUILDING' },
-    { z: -105.0, x: -50.85, rotY: Math.PI / 2 + 0.06, bg: '#16a34a', acc: '#1e40af', h1: 'SELAMAT & SUKSES', h2: 'UNIVERSITAS KOMPUTER' },
-    { z: -107.6, x: -50.85, rotY: Math.PI / 2 + 0.08, bg: '#2563eb', acc: '#991b1b', h1: 'DIRGAHAYU', h2: 'UNIKOM BANDUNG' },
-    { z: -110.0, x: -50.8, rotY: Math.PI / 2 + 0.14, bg: '#dc2626', acc: '#1e3a8a', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
-    { z: -112.0, x: -50.7, rotY: Math.PI / 2 + 0.24, bg: '#f8fafc', acc: '#dc2626', h1: 'SELAMAT & SUKSES', h2: 'UNIKOM BANDUNG' },
-  ];
-  for (const fb of flowerBoardSpecs) {
-    const tex = trackTex(createFlowerBoardTexture(fb.bg, fb.acc, fb.h1, fb.h2));
-    const mat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.55 })
-    );
-    const boardGroup = new THREE.Group();
-    boardGroup.position.set(fb.x, SW_Y + 0.34, fb.z);
-    boardGroup.rotation.y = fb.rotY;
-    for (const lx of [-0.74, 0.74]) {
-      connectSegment(
-        boardGroup,
-        new THREE.Vector3(lx, 0, 0.14),
-        new THREE.Vector3(lx, 1.48, -0.05),
-        0.024,
-        0.026,
-        bambooEaselMat,
-        6
-      );
-      connectSegment(
-        boardGroup,
-        new THREE.Vector3(lx, 0, -0.46),
-        new THREE.Vector3(lx, 1.4, -0.08),
-        0.022,
-        0.024,
-        bambooEaselMat,
-        6
-      );
-    }
-    const panel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.86, 1.18, 0.06)), mat);
-    panel.position.set(0, 1.1, 0);
-    panel.rotation.x = -0.14;
-    panel.castShadow = true;
-    boardGroup.add(panel);
-    gardenGroup.add(boardGroup);
-  }
-
   // Twin 11.2m Tapered Stainless Flagpoles with SLEEK VERTICALLY DRAPED HANGING FLAGS (exact Image 1!)
   const flagSpecs: Array<{ z: number; isIndonesia: boolean }> = [
     { z: -88.2, isIndonesia: true },
@@ -2545,6 +2374,7 @@ export function buildUnikomSmartBuilding(
   const outTotemGroup = new THREE.Group();
   outTotemGroup.name = 'UnikomMonumentSign';
   outTotemGroup.position.set(-48.0, SW_Y, -121.6);
+  outTotemGroup.rotation.y = Math.PI / 2;
   addBox(outTotemGroup, 0.66, 0.65, 1.02, 0, 0.325, 0, rockMoundMat, undefined, true);
   const outShape = new THREE.Shape();
   outShape.moveTo(-0.46, 0);
@@ -2634,6 +2464,7 @@ export function buildUnikomSmartBuilding(
   // Photo 4 far-right: Adjacent White 4-Story Concrete Neighbor Ruko + Warung Nasi + Bakso + Harapan Barbershop + Gerobak!
   const neighborGroup = new THREE.Group();
   neighborGroup.name = 'UnikomSmartNorthNeighborBlock';
+  neighborGroup.position.z = -3.2;
   // Concrete street apron strictly West of sidewalk (-49.8 .. -47.2)
   addBox(neighborGroup, 2.6, 0.12, 8.0, -48.5, SW_Y - 0.06, -127.5, warmStoneMat);
   // 4-story white concrete-frame commercial building (h = 14.6m, x = -62.6..-49.8, z = -131.5..-123.5)

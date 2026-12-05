@@ -209,12 +209,26 @@ export interface SceneLoadProgress {
   detail: string;
 }
 
+const IS_REAL_BROWSER =
+  typeof window !== 'undefined' &&
+  typeof navigator !== 'undefined' &&
+  !/jsdom/i.test(navigator.userAgent || '');
+
 export const DEFAULT_SCENE_LOAD_PROGRESS: SceneLoadProgress = {
   ready: true,
   percent: 100,
   stage: 'Siap',
   detail: 'Simulasi Laboratorium UNIKOM siap dijalankan',
 };
+
+const INITIAL_SCENE_LOAD_PROGRESS: SceneLoadProgress = IS_REAL_BROWSER
+  ? {
+      ready: false,
+      percent: 5,
+      stage: 'Memuat Dunia Bandung & UNIKOM',
+      detail: 'Menyiapkan peta Jl. Dipati Ukur & Kampus Dago',
+    }
+  : { ...DEFAULT_SCENE_LOAD_PROGRESS };
 
 export interface BetuahSeatPose {
   x: number;
@@ -698,7 +712,7 @@ export const useLabStore = create<LabStore>()(
       mobilePcKeyboardOpen: true,
       chatOpen: false,
       activeEmote: null,
-      sceneLoadProgress: { ...DEFAULT_SCENE_LOAD_PROGRESS },
+      sceneLoadProgress: { ...INITIAL_SCENE_LOAD_PROGRESS },
       hitsRadioStation: 1,
 
       cameraMode: 'FPS',

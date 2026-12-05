@@ -1099,15 +1099,6 @@ export class LabSceneEngine {
   }
 
   private async runPreloadAndShaderWarmup(): Promise<void> {
-    const startedAt = performance.now();
-    const store = useLabStore.getState();
-    store.setSceneLoadProgress({
-      ready: false,
-      percent: 18,
-      stage: 'Memuat Dunia Bandung & UNIKOM',
-      detail: 'Memuat aset 3D kendaraan, NPC, dan bangunan',
-    });
-
     const nextFrame = () =>
       new Promise<void>((resolve) => {
         if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
@@ -1120,7 +1111,7 @@ export class LabSceneEngine {
     await nextFrame();
     if (this.disposed) return;
 
-    // Wait for critical courtyard GLBs (cars, bikes, trees, rigged NPCs) with a hard 5.5s timeout guard
+    // Wait for critical courtyard GLBs (cars, bikes, trees, rigged NPCs) in the background with a 5.5s guard
     const assetsPromise = this.courtyardHandle?.assetsReady ?? Promise.resolve();
     await Promise.race([
       assetsPromise,
@@ -1130,16 +1121,10 @@ export class LabSceneEngine {
     ]);
     if (this.disposed) return;
 
-    useLabStore.getState().setSceneLoadProgress({
-      ready: false,
-      percent: 68,
-      stage: 'Pre-Compile Shader WebGL',
-      detail: 'Mengompilasi material PBR & peta bayangan',
-    });
     await nextFrame();
     if (this.disposed) return;
 
-    // Pre-compile all indoor + courtyard + Dago/Dipati Ukur shaders & shadow maps upfront before gameplay
+    // Pre-compile all indoor + courtyard + Dago/Dipati Ukur shaders & shadow maps upfront in the background
     if (this.webglRenderer) {
       try {
         const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
@@ -1157,29 +1142,6 @@ export class LabSceneEngine {
         // Ignore WebGL warmup errors on constrained GPUs
       }
     }
-
-    if (this.disposed) return;
-    useLabStore.getState().setSceneLoadProgress({
-      ready: false,
-      percent: 92,
-      stage: 'Memasuki Kampus Dago UNIKOM',
-      detail: 'Sinkronisasi lingkungan & pencahayaan',
-    });
-
-    // Keep GTA V loading screen visible for a clean minimum ~1.8s cinematic transition without flashing
-    const elapsed = performance.now() - startedAt;
-    const minDisplayMs = 1800;
-    if (elapsed < minDisplayMs) {
-      await new Promise<void>((resolve) => setTimeout(resolve, minDisplayMs - elapsed));
-    }
-    if (this.disposed) return;
-
-    useLabStore.getState().setSceneLoadProgress({
-      ready: true,
-      percent: 100,
-      stage: 'Siap Masuk Simulasi',
-      detail: 'Semua shader & aset 3D siap',
-    });
   }
 
   public setVirtualMove(strafe: number, forward: number, sprint = false): void {

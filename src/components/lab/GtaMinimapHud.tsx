@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Crosshair, Map as MapIcon, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import type { WorldLocation } from '../../lab3d/betuahLayout';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
@@ -24,6 +24,31 @@ interface RadarBlip {
   shape: 'square' | 'diamond' | 'circle';
   clampToEdge?: boolean;
 }
+
+interface MapLegendItem extends RadarBlip {
+  id: string;
+  title: string;
+  subtitle: string;
+}
+
+const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
+  { id: 'lab-pc', x: 0, z: 0, label: 'PC', color: '#2563eb', shape: 'square', title: 'Lab Komputer UNIKOM', subtitle: 'Ruang praktikum BIOS & Windows 10' },
+  { id: 'smart-bldg', x: -68.0, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', title: 'UNIKOM Smart Building', subtitle: 'Gedung Baru UNIKOM Jl. Dipati Ukur' },
+  { id: 'miracle-bni', x: -60.0, z: -40.0, label: 'M', color: '#4f46e5', shape: 'square', title: 'Gedung Miracle & BNI', subtitle: 'Bank BNI UNIKOM, ATM 24 Jam & UTV' },
+  { id: 'warung-spg', x: -54.0, z: -21.0, label: 'S', color: '#15803d', shape: 'square', title: 'Warung Nasi SPG', subtitle: 'Kuliner & Nasi Telor Lantai 2' },
+  { id: 'unikommart', x: -20.5, z: -4.3, label: 'A', color: '#dc2626', shape: 'square', title: 'Unikommart (Alfamart)', subtitle: 'Minimarket & Gazebo Nongkrong' },
+  { id: 'halte-tmb', x: -30.5, z: -72.0, label: 'H', color: '#0891b2', shape: 'circle', title: 'Halte TMB UNIKOM', subtitle: 'Trans Metro Bandung Koridor DU' },
+  { id: 'ojol-zone', x: -31.2, z: -30.5, label: 'G', color: '#16a34a', shape: 'circle', title: 'Titik Jemput Ojol', subtitle: 'Pangkalan Gojek / Grab / Maxim' },
+  { id: 'hits-radio', x: -16.6, z: 18.2, label: 'R', color: '#ea580c', shape: 'circle', title: 'Gedung Hits Radio 103.9', subtitle: 'Studio Radio Bandung' },
+  { id: 'betuah-portal', x: -11.4, z: 32.8, label: 'B', color: '#9333ea', shape: 'diamond', title: 'Portal Warmindo Betuah', subtitle: 'Teleport ke Warmindo Betuah & Club' },
+  { id: 'kampus-kelas', x: 29.0, z: 48.0, label: 'K', color: '#64748b', shape: 'square', title: 'Kelas & WC Kampus Dago', subtitle: 'Ruang Kelas L2 & Toilet' },
+];
+
+const BETUAH_LEGEND_ITEMS: readonly MapLegendItem[] = [
+  { id: 'lab-portal', x: 40.0, z: 6.0, label: 'L', color: '#9333ea', shape: 'diamond', title: 'Portal Kembali ke Lab', subtitle: 'Kembali ke Kampus Dago UNIKOM' },
+  { id: 'betuah-kasir', x: 36.2, z: 1.0, label: '$', color: '#eab308', shape: 'circle', title: 'Kasir Warmindo Betuah', subtitle: 'Pesan Indomie, Es Teh & Kopi' },
+  { id: 'betuah-unikom', x: 127.0, z: -2.0, label: 'U', color: '#1d4ed8', shape: 'square', title: 'Plaza Gedung UNIKOM', subtitle: 'Area seberang Warmindo Betuah' },
+];
 
 /**
  * Transforms world XZ coordinates into heading-up player-centric radar local axes
@@ -238,6 +263,7 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   drawWorldBuilding(ctx, -61.6, -25.6, -51.6, -20.2, '#15803d', '#86efac'); // Warung Nasi SPG
   drawWorldBuilding(ctx, -88.0, -63.0, -55.0, -26.0, '#273a5e', '#60a5fa'); // Miracle Wing
   drawWorldBuilding(ctx, -92.0, -119.0, -55.0, -64.0, '#1d4ed8', '#93c5fd'); // Smart Building (54.4m broad!)
+  drawWorldBuilding(ctx, -31.5, -74.6, -29.6, -69.4, '#0b4da2', '#facc15'); // Halte TMB UNIKOM
 }
 
 function drawBetuahWorldLayer(ctx: CanvasRenderingContext2D) {
@@ -328,9 +354,20 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const betuahFloor = useLabStore((s) => s.betuahFloor);
   const betuahInClub = useLabStore((s) => s.betuahInClub);
+  const betuahTvPoweredOn = useLabStore((s) => s.betuahTvPoweredOn);
   const mpConn = useMultiplayerStore((s) => s.connectionState);
 
   const [expanded, setExpanded] = useState(false);
+  const [fullMapOpen, setFullMapOpen] = useState(false);
+  const [mapZoom, setMapZoom] = useState(1.15);
+  const [mapCenter, setMapCenter] = useState<{ x: number; z: number }>({ x: -35, z: -20 });
+  const [selectedLegendId, setSelectedLegendId] = useState<string | null>(null);
+  const fullMapCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
+    active: false,
+    lastX: 0,
+    lastY: 0,
+  });
 
   const visible =
     (interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
@@ -376,10 +413,43 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     setExpanded((prev) => !prev);
   }, []);
 
+  const openFullMap = useCallback(() => {
+    const t = getPlayerTelemetry();
+    if (t) {
+      setMapCenter({ x: t.x, z: t.z });
+    }
+    setSelectedLegendId(null);
+    setFullMapOpen(true);
+    if (typeof document !== 'undefined' && document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+  }, [getPlayerTelemetry]);
+
+  const toggleFullMap = useCallback(() => {
+    setFullMapOpen((prev) => {
+      if (!prev) {
+        const t = getPlayerTelemetry();
+        if (t) setMapCenter({ x: t.x, z: t.z });
+        setSelectedLegendId(null);
+        if (typeof document !== 'undefined' && document.pointerLockElement) {
+          document.exitPointerLock?.();
+        }
+        return true;
+      }
+      return false;
+    });
+  }, [getPlayerTelemetry]);
+
+  useEffect(() => {
+    if (!visible && fullMapOpen) {
+      setFullMapOpen(false);
+    }
+  }, [fullMapOpen, visible]);
+
   useEffect(() => {
     if (!visible) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyZ' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -390,12 +460,208 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
       ) {
         return;
       }
-      e.preventDefault();
-      toggleExpanded();
+      if (e.code === 'Escape' && fullMapOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        setFullMapOpen(false);
+        return;
+      }
+      if (e.code === 'KeyM') {
+        if (interactionMode === 'BETUAH_SEAT' && betuahTvPoweredOn && !fullMapOpen) return;
+        e.preventDefault();
+        e.stopPropagation();
+        toggleFullMap();
+        return;
+      }
+      if (e.code === 'KeyZ' && !fullMapOpen) {
+        e.preventDefault();
+        toggleExpanded();
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleExpanded, visible]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [betuahTvPoweredOn, fullMapOpen, interactionMode, toggleExpanded, toggleFullMap, visible]);
+
+  // Render interactive North-Up GTA V Full Map Canvas when fullMapOpen is active
+  useEffect(() => {
+    if (!visible || !fullMapOpen) return;
+    let rafId = 0;
+    const legendItems = activeLocation === 'BETUAH' ? BETUAH_LEGEND_ITEMS : LAB_LEGEND_ITEMS;
+
+    const renderFullMap = () => {
+      const canvas = fullMapCanvasRef.current;
+      if (canvas && canvas2dSupportedRef.current) {
+        let ctx: CanvasRenderingContext2D | null = null;
+        try {
+          ctx = canvas.getContext('2d');
+        } catch {
+          canvas2dSupportedRef.current = false;
+        }
+        if (ctx) {
+          const w = canvas.width;
+          const h = canvas.height;
+          const cx = w * 0.5;
+          const cy = h * 0.5;
+          const basePpm = activeLocation === 'BETUAH' ? 4.8 : 3.2;
+          const ppm = basePpm * mapZoom;
+          const telemetry = getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 };
+
+          ctx.fillStyle = '#0d1522';
+          ctx.fillRect(0, 0, w, h);
+
+          // Subtle GTA coordinate grid
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+          ctx.lineWidth = 1;
+          const gridStepPx = Math.max(24, 20 * ppm);
+          const offX = ((cx - mapCenter.x * ppm) % gridStepPx + gridStepPx) % gridStepPx;
+          const offY = ((cy - mapCenter.z * ppm) % gridStepPx + gridStepPx) % gridStepPx;
+          ctx.beginPath();
+          for (let gx = offX; gx < w; gx += gridStepPx) {
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, h);
+          }
+          for (let gy = offY; gy < h; gy += gridStepPx) {
+            ctx.moveTo(0, gy);
+            ctx.lineTo(w, gy);
+          }
+          ctx.stroke();
+
+          // World geometry layer (North-Up: +X right, +Z down)
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(ppm, ppm);
+          ctx.translate(-mapCenter.x, -mapCenter.z);
+          if (activeLocation === 'BETUAH') {
+            drawBetuahWorldLayer(ctx);
+          } else {
+            drawLabWorldLayer(ctx);
+          }
+          ctx.restore();
+
+          // Crisp GTA district & street text labels
+          const toScreen = (wx: number, wz: number) => ({
+            sx: cx + (wx - mapCenter.x) * ppm,
+            sy: cy + (wz - mapCenter.z) * ppm,
+          });
+          if (activeLocation === 'LAB') {
+            ctx.save();
+            ctx.font = '800 11px "IBM Plex Sans", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const duPos = toScreen(-38.5, -45);
+            ctx.save();
+            ctx.translate(duPos.sx, duPos.sy);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
+            ctx.fillText('JL. DIPATI UKUR', 0, 0);
+            ctx.restore();
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+            ctx.font = '700 10px "IBM Plex Sans", Arial, sans-serif';
+            const labels: Array<[number, number, string]> = [
+              [-71, -92, 'SMART BUILDING'],
+              [-71, -44, 'GEDUNG MIRACLE'],
+              [0, 18, 'KAMPUS DAGO'],
+            ];
+            for (const [lx, lz, text] of labels) {
+              const p = toScreen(lx, lz);
+              ctx.fillText(text, p.sx, p.sy);
+            }
+            ctx.restore();
+          }
+
+          // Remote multiplayer player dots
+          const mp = useMultiplayerStore.getState();
+          for (const remote of Object.values(mp.remoteStates)) {
+            if (remote.player_id === mp.playerId) continue;
+            const rp = toScreen(remote.position.x, remote.position.z);
+            ctx.beginPath();
+            ctx.arc(rp.sx, rp.sy, 5, 0, Math.PI * 2);
+            ctx.fillStyle = remote.avatar_color || '#38bdf8';
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = '#090d16';
+            ctx.stroke();
+          }
+
+          // Landmark blips + pulsing gold target ring on selected legend item
+          const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.007);
+          for (const item of legendItems) {
+            const p = toScreen(item.x, item.z);
+            if (selectedLegendId === item.id) {
+              ctx.beginPath();
+              ctx.arc(p.sx, p.sy, 14 + pulse * 5, 0, Math.PI * 2);
+              ctx.strokeStyle = `rgba(250, 204, 21, ${0.55 + pulse * 0.45})`;
+              ctx.lineWidth = 2.4;
+              ctx.stroke();
+            }
+            ctx.save();
+            ctx.translate(p.sx, p.sy);
+            ctx.fillStyle = item.color;
+            ctx.strokeStyle = '#090d16';
+            ctx.lineWidth = 1.8;
+            if (item.shape === 'square') {
+              ctx.fillRect(-8, -8, 16, 16);
+              ctx.strokeRect(-8, -8, 16, 16);
+            } else if (item.shape === 'diamond') {
+              ctx.rotate(Math.PI / 4);
+              ctx.fillRect(-7, -7, 14, 14);
+              ctx.strokeRect(-7, -7, 14, 14);
+              ctx.rotate(-Math.PI / 4);
+            } else {
+              ctx.beginPath();
+              ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 9.5px "IBM Plex Sans", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(item.label, 0, 0.5);
+            ctx.restore();
+          }
+
+          // Player live directional arrow (North-Up heading)
+          const pp = toScreen(telemetry.x, telemetry.z);
+          ctx.save();
+          ctx.translate(pp.sx, pp.sy);
+          ctx.rotate(-telemetry.yaw);
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(7, 7);
+          ctx.lineTo(0, 3.5);
+          ctx.lineTo(-7, 7);
+          ctx.closePath();
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#090d16';
+          ctx.stroke();
+          ctx.restore();
+
+          // Fixed North Compass badge
+          ctx.beginPath();
+          ctx.arc(w - 24, 24, 13, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(9, 13, 22, 0.9)';
+          ctx.fill();
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 11px "IBM Plex Sans", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('N', w - 24, 24.5);
+        }
+      }
+      rafId = window.requestAnimationFrame(renderFullMap);
+    };
+
+    renderFullMap();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [activeLocation, fullMapOpen, getPlayerTelemetry, mapCenter.x, mapCenter.z, mapZoom, selectedLegendId, visible]);
 
   const mapWidth = showTouchControls
     ? expanded
@@ -596,7 +862,11 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
 
   if (!visible) return null;
 
+  const legendItems = activeLocation === 'BETUAH' ? BETUAH_LEGEND_ITEMS : LAB_LEGEND_ITEMS;
+  const liveTelemetry = fullMapOpen ? (getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 }) : null;
+
   return (
+    <>
     <aside
       data-testid="gta-minimap-hud"
       data-expanded={expanded ? 'true' : 'false'}
@@ -609,6 +879,18 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           : 'left-4 bottom-4'
       }`}
     >
+      <div className="relative">
+      <button
+        type="button"
+        onClick={openFullMap}
+        data-testid="gta-minimap-open-map-btn"
+        title="Buka Peta & Legend (M)"
+        aria-label="Buka Peta & Legend"
+        className="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded-[2px] bg-[#090d16]/88 hover:bg-[#1e293b] border border-white/20 px-1.5 py-0.5 text-[9px] app-mono font-bold text-[#e2e8f0] hover:text-white transition-colors"
+      >
+        <MapIcon className="w-2.5 h-2.5 text-[#facc15]" aria-hidden="true" />
+        <span>M</span>
+      </button>
       <button
         type="button"
         onClick={toggleExpanded}
@@ -676,6 +958,201 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           </span>
         </div>
       </button>
+      </div>
     </aside>
+
+    {fullMapOpen && (
+      <div
+        data-testid="gta-full-map-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Peta GTA Kampus UNIKOM & Jl. Dipati Ukur"
+        className="pointer-events-auto fixed inset-0 z-40 app-ui select-none bg-[#05080f]/92 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center"
+      >
+        <div className="w-full max-w-5xl h-[86vh] max-h-[680px] flex flex-col rounded-[4px] bg-[#090d16] border-2 border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.8)] overflow-hidden">
+          {/* GTA V Top Header Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#05080f] border-b border-white/15">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[#facc15] font-extrabold tracking-widest text-xs uppercase">
+                <MapIcon className="w-4 h-4" aria-hidden="true" />
+                <span>{activeLocation === 'BETUAH' ? 'MAP · WARMINDO BETUAH' : 'MAP · JL. DIPATI UKUR & UNIKOM'}</span>
+              </div>
+              <span className="hidden sm:inline-block h-3.5 w-[1px] bg-white/15" />
+              <span className="app-mono text-[11px] font-semibold text-[#38bdf8] truncate">
+                {zoneLabel}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMapZoom((z) => Math.max(0.6, +(z - 0.25).toFixed(2)))}
+                aria-label="Perkecil Peta"
+                className="p-1.5 rounded-[2px] bg-[#111827] hover:bg-[#1f2937] border border-white/15 text-[#cbd5e1] hover:text-white"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <span className="app-mono text-[11px] text-[#94a3b8] w-11 text-center">
+                {Math.round(mapZoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setMapZoom((z) => Math.min(2.8, +(z + 0.25).toFixed(2)))}
+                aria-label="Perbesar Peta"
+                className="p-1.5 rounded-[2px] bg-[#111827] hover:bg-[#1f2937] border border-white/15 text-[#cbd5e1] hover:text-white"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const t = getPlayerTelemetry();
+                  if (t) setMapCenter({ x: t.x, z: t.z });
+                  setMapZoom(1.15);
+                  setSelectedLegendId(null);
+                }}
+                title="Fokus ke Posisi Pemain"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#111827] hover:bg-[#1f2937] border border-white/15 text-[10px] app-mono font-semibold text-[#e2e8f0]"
+              >
+                <Crosshair className="w-3 h-3 text-[#38bdf8]" />
+                <span>FOKUS</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFullMapOpen(false)}
+                aria-label="Tutup Peta"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] bg-[#dc2626]/90 hover:bg-[#ef4444] text-[10px] app-mono font-bold text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>M / ESC</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Main Split: Interactive Vector Map + GTA Legend Sidebar */}
+          <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+            <div
+              className="relative flex-1 min-h-[260px] bg-[#0d1522] overflow-hidden cursor-grab active:cursor-grabbing"
+              onMouseDown={(e) => {
+                dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
+              }}
+              onMouseMove={(e) => {
+                if (!dragRef.current.active) return;
+                const dx = e.clientX - dragRef.current.lastX;
+                const dy = e.clientY - dragRef.current.lastY;
+                dragRef.current.lastX = e.clientX;
+                dragRef.current.lastY = e.clientY;
+                const ppm = (activeLocation === 'BETUAH' ? 4.8 : 3.2) * mapZoom;
+                setMapCenter((c) => ({ x: c.x - dx / ppm, z: c.z - dy / ppm }));
+              }}
+              onMouseUp={() => {
+                dragRef.current.active = false;
+              }}
+              onMouseLeave={() => {
+                dragRef.current.active = false;
+              }}
+              onWheel={(e) => {
+                e.preventDefault();
+                setMapZoom((z) =>
+                  Math.max(0.6, Math.min(2.8, +(z + (e.deltaY < 0 ? 0.18 : -0.18)).toFixed(2)))
+                );
+              }}
+            >
+              <canvas
+                ref={fullMapCanvasRef}
+                width={760}
+                height={560}
+                className="block w-full h-full object-cover"
+              />
+              <div className="pointer-events-none absolute bottom-2.5 left-3 px-2 py-1 rounded-[2px] bg-[#05080f]/85 border border-white/10 text-[10px] app-mono text-[#94a3b8]">
+                Drag untuk geser · Scroll untuk zoom · Klik Legend untuk sorot lokasi
+              </div>
+            </div>
+
+            {/* GTA V Legend Panel */}
+            <div
+              data-testid="gta-map-legend"
+              className="w-full md:w-72 shrink-0 bg-[#070b14] border-t md:border-t-0 md:border-l border-white/15 flex flex-col min-h-0 max-h-[42%] md:max-h-none"
+            >
+              <div className="px-3.5 py-2 bg-[#0b1120] border-b border-white/10 flex items-center justify-between">
+                <span className="text-[11px] font-extrabold tracking-[0.18em] text-[#facc15] uppercase">
+                  LEGEND
+                </span>
+                <span className="app-mono text-[10px] text-[#64748b]">
+                  {legendItems.length} LOKASI
+                </span>
+              </div>
+
+              {/* Player & Online Key */}
+              <div className="px-3.5 py-2 border-b border-white/10 flex items-center justify-between text-[10px] app-mono text-[#cbd5e1] bg-[#090f1d]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2.5 h-2.5 bg-white [clip-path:polygon(50%_0%,100%_100%,50%_75%,0%_100%)]" />
+                  Posisi Kamu
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#38bdf8] border border-black" />
+                  Pemain Lain
+                </span>
+              </div>
+
+              <div className="flex-1 overflow-y-auto divide-y divide-white/5">
+                {legendItems.map((item) => {
+                  const isSelected = selectedLegendId === item.id;
+                  const distM = liveTelemetry
+                    ? Math.round(Math.hypot(item.x - liveTelemetry.x, item.z - liveTelemetry.z))
+                    : null;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setSelectedLegendId(item.id);
+                        setMapCenter({ x: item.x, z: item.z });
+                        setMapZoom((z) => Math.max(z, 1.4));
+                      }}
+                      className={`w-full text-left px-3.5 py-2 flex items-center gap-2.5 transition-colors ${
+                        isSelected
+                          ? 'bg-[#1e293b] border-l-2 border-[#facc15]'
+                          : 'hover:bg-[#111827] border-l-2 border-transparent'
+                      }`}
+                    >
+                      <span
+                        className={`w-5 h-5 shrink-0 inline-flex items-center justify-center text-[9px] font-extrabold text-white border border-black/70 ${
+                          item.shape === 'circle'
+                            ? 'rounded-full'
+                            : item.shape === 'diamond'
+                              ? 'rotate-45 rounded-[2px]'
+                              : 'rounded-[2px]'
+                        }`}
+                        style={{ backgroundColor: item.color }}
+                      >
+                        <span className={item.shape === 'diamond' ? '-rotate-45' : ''}>
+                          {item.label}
+                        </span>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-bold text-[#f1f5f9] truncate">
+                          {item.title}
+                        </div>
+                        <div className="text-[9.5px] text-[#94a3b8] truncate">
+                          {item.subtitle}
+                        </div>
+                      </div>
+                      {distM !== null && (
+                        <span className="app-mono text-[10px] font-semibold text-[#38bdf8] shrink-0">
+                          {distM}m
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

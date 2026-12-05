@@ -1900,115 +1900,137 @@ export function buildUnikomMiracleBuilding(
   addBox(bniGroup, 0.34, 0.44, 0.14, -56.55, SW_Y + 2.22, -24.18, darkMetalMat);
   addBox(bniGroup, 0.9, 0.04, 0.04, -56.1, SW_Y + 2.02, -24.19, darkMetalMat);
 
-  // Foreground rectangular white-plaster planter box ("bak pot putih") with recessed soil, rim curbs, drain nub & green Pandan foliage
-  addBox(bniGroup, 2.15, 0.46, 0.68, -54.35, SW_Y + 0.23, -24.54, brightWhiteTrimMat, undefined, true);
-  addBox(bniGroup, 2.02, 0.04, 0.54, -54.35, SW_Y + 0.46, -24.54, trunkMat);
-  addBox(bniGroup, 2.15, 0.06, 0.06, -54.35, SW_Y + 0.48, -24.23, brightWhiteTrimMat);
-  addBox(bniGroup, 2.15, 0.06, 0.06, -54.35, SW_Y + 0.48, -24.85, brightWhiteTrimMat);
-  addBox(bniGroup, 0.06, 0.06, 0.56, -53.305, SW_Y + 0.48, -24.54, brightWhiteTrimMat);
-  addBox(bniGroup, 0.06, 0.06, 0.56, -55.395, SW_Y + 0.48, -24.54, brightWhiteTrimMat);
+  // Foreground rectangular white-plaster planter box ("bak pot putih") extended along +X (x = -55.4 .. -49.6)
+  addBox(bniGroup, 5.8, 0.46, 0.68, -52.5, SW_Y + 0.23, -24.54, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 5.66, 0.04, 0.54, -52.5, SW_Y + 0.46, -24.54, trunkMat);
+  addBox(bniGroup, 5.8, 0.06, 0.06, -52.5, SW_Y + 0.48, -24.23, brightWhiteTrimMat);
+  addBox(bniGroup, 5.8, 0.06, 0.06, -52.5, SW_Y + 0.48, -24.85, brightWhiteTrimMat);
+  addBox(bniGroup, 0.06, 0.06, 0.56, -49.63, SW_Y + 0.48, -24.54, brightWhiteTrimMat);
+  addBox(bniGroup, 0.06, 0.06, 0.56, -55.37, SW_Y + 0.48, -24.54, brightWhiteTrimMat);
   addBox(bniGroup, 0.08, 0.08, 0.08, -55.02, SW_Y + 0.3, -24.18, zincRoofMat);
   const atmPlanterBladeGeo = trackGeo(new THREE.PlaneGeometry(0.12, 0.46));
-  for (let i = 0; i < 18; i += 1) {
-    const t = i / 17;
+  for (let i = 0; i < 36; i += 1) {
+    const t = i / 35;
     const tuft = new THREE.Mesh(atmPlanterBladeGeo, rhoeoGreenMat);
-    tuft.position.set(-55.2 + t * 1.75, SW_Y + 0.64 + (i % 3) * 0.04, -24.54 + ((i % 2) - 0.5) * 0.22);
+    tuft.position.set(-55.2 + t * 5.4, SW_Y + 0.64 + (i % 3) * 0.04, -24.54 + ((i % 2) - 0.5) * 0.22);
     tuft.rotation.set(0.32 - (i % 3) * 0.18, (i * 1.37) % Math.PI, ((i % 2) - 0.5) * 0.38);
     bniGroup.add(tuft);
   }
 
-  // Wide 4.90m horizontal BNI ATM glass building (z = -24.85 .. -29.75, x = -57.8 .. -53.85, ceiling y = 2.94m)
-  addBox(bniGroup, 4.2, 0.08, 5.1, -55.7, SW_Y + 0.04, -27.3, warmCorniceMat, undefined, true);
+  // Elongated 8.25m horizontal BNI ATM glass building extending +X toward Jl. Dipati Ukur (x = -57.8 .. -49.55, z = -24.85 .. -29.75)
+  addBox(bniGroup, 8.45, 0.08, 5.1, -53.65, SW_Y + 0.04, -27.3, warmCorniceMat, undefined, true);
   addBox(bniGroup, 0.18, 2.92, 4.92, -57.62, SW_Y + 1.46, -27.3, bniWoodWarmMat, undefined, true);
-  addBox(bniGroup, 3.95, 0.08, 4.9, -55.82, SW_Y + 2.9, -27.3, brightWhiteTrimMat);
-  addBox(bniGroup, 0.34, 0.05, 4.1, -55.0, SW_Y + 2.84, -27.3, warmLobbyGlowMat);
-  // North/right structural white return wall + darkened side walkway corridor between ATM & BNI Branch (z = -29.75 .. -30.75)
-  addBox(bniGroup, 3.78, 2.94, 0.28, -55.9, SW_Y + 1.47, -29.62, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 8.25, 0.08, 4.9, -53.675, SW_Y + 2.9, -27.3, brightWhiteTrimMat);
+  addBox(bniGroup, 7.2, 0.05, 4.1, -53.5, SW_Y + 2.84, -27.3, warmLobbyGlowMat);
+
+  // North courtyard-facing storefront gallery (z = -29.62): piers, upper spandrel, knee wall & 3 wide amber glass bays
+  for (const px of [-57.6, -55.1, -52.3, -49.7]) {
+    addBox(bniGroup, 0.32, 2.44, 0.28, px, SW_Y + 1.3, -29.62, brightWhiteTrimMat, undefined, true);
+  }
+  addBox(bniGroup, 8.1, 0.42, 0.28, -53.675, SW_Y + 2.73, -29.62, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 8.1, 0.36, 0.28, -53.675, SW_Y + 0.26, -29.62, brightWhiteTrimMat, undefined, true);
+  for (const [bx, bw] of [
+    [-56.35, 2.18],
+    [-53.7, 2.48],
+    [-51.0, 2.28],
+  ] as const) {
+    addBox(bniGroup, bw, 2.12, 0.05, bx, SW_Y + 1.48, -29.62, bniAmberGlassMat);
+    for (let si = 0; si < 8; si += 1) {
+      addBox(bniGroup, bw - 0.08, 0.042, 0.065, bx, SW_Y + 0.56 + si * 0.11, -29.62, bniFrostedStripeMat);
+    }
+  }
+  // Darkened side walkway corridor between ATM & BNI Branch (z = -29.75 .. -30.75)
   addBox(bniGroup, 0.16, 2.92, 1.1, -57.68, SW_Y + 1.46, -30.25, tunnelDarkMat);
   addBox(bniGroup, 0.08, 2.24, 0.88, -57.58, SW_Y + 1.12, -30.25, brightWhiteTrimMat);
   addBox(bniGroup, 0.1, 2.14, 0.78, -57.55, SW_Y + 1.12, -30.25, lobbyDarkGlassMat);
 
-  // Three illuminated internal BNI ATM booths visibly glowing behind the warm amber-copper storefront glass
-  for (const az of [-25.55, -26.35, -28.65]) {
-    addBox(bniGroup, 0.54, 2.15, 0.58, -55.25, SW_Y + 1.15, az, silverAluMat);
-    addBox(bniGroup, 0.56, 0.5, 0.6, -55.25, SW_Y + 2.22, az, bniAtmKioskBlueGlowMat);
-    addBox(bniGroup, 0.06, 0.34, 0.38, -54.96, SW_Y + 1.35, az, lobbyDarkGlassMat);
+  // Five illuminated internal BNI ATM booths visibly glowing behind the warm amber-copper storefront glass
+  for (const [ax, az] of [
+    [-55.25, -25.55],
+    [-55.25, -26.35],
+    [-55.25, -28.65],
+    [-51.1, -25.65],
+    [-51.1, -26.85],
+  ] as const) {
+    addBox(bniGroup, 0.54, 2.15, 0.58, ax, SW_Y + 1.15, az, silverAluMat);
+    addBox(bniGroup, 0.56, 0.5, 0.6, ax, SW_Y + 2.22, az, bniAtmKioskBlueGlowMat);
+    addBox(bniGroup, 0.06, 0.34, 0.38, ax + 0.29, SW_Y + 1.35, az, lobbyDarkGlassMat);
   }
 
-  // Architectural white stucco facade piers (left corner, thick center divider, right corner) & upper spandrel band (x = -53.85)
-  addBox(bniGroup, 0.32, 2.44, 0.3, -53.85, SW_Y + 1.3, -25.0, brightWhiteTrimMat, undefined, true);
-  addBox(bniGroup, 0.32, 2.44, 0.34, -53.85, SW_Y + 1.3, -27.92, brightWhiteTrimMat, undefined, true);
-  addBox(bniGroup, 0.32, 2.44, 0.3, -53.85, SW_Y + 1.3, -29.6, brightWhiteTrimMat, undefined, true);
-  addBox(bniGroup, 0.32, 0.42, 4.9, -53.85, SW_Y + 2.73, -27.3, brightWhiteTrimMat, undefined, true);
-  addBox(bniGroup, 0.07, 2.46, 0.06, -53.85, SW_Y + 1.31, -26.45, silverAluMat);
+  // Architectural white stucco facade piers & upper spandrel band on East front storefront (x = -49.55)
+  addBox(bniGroup, 0.32, 2.44, 0.3, -49.55, SW_Y + 1.3, -25.0, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 0.32, 2.44, 0.34, -49.55, SW_Y + 1.3, -27.92, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 0.32, 2.44, 0.3, -49.55, SW_Y + 1.3, -29.6, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 0.32, 0.42, 4.9, -49.55, SW_Y + 2.73, -27.3, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 0.07, 2.46, 0.06, -49.55, SW_Y + 1.31, -26.45, silverAluMat);
 
-  // South side return amber-tinted glass window overlooking concrete planter (z = -24.87, x = -55.45 .. -53.95)
-  addBox(bniGroup, 1.5, 1.82, 0.05, -54.7, SW_Y + 1.62, -24.87, bniAmberGlassMat);
-  addBox(bniGroup, 1.56, 0.7, 0.16, -54.7, SW_Y + 0.36, -24.87, brightWhiteTrimMat);
+  // South side return amber-tinted glass window overlooking extended concrete planter (z = -24.87, x = -55.3 .. -49.9)
+  addBox(bniGroup, 5.4, 1.82, 0.05, -52.6, SW_Y + 1.62, -24.87, bniAmberGlassMat);
+  addBox(bniGroup, 5.46, 0.7, 0.16, -52.6, SW_Y + 0.36, -24.87, brightWhiteTrimMat);
 
-  // East front wide amber-orange translucent glass bays (Left frosted window, Center glass door + BNI 24 sticker, Right fixed window)
-  addBox(bniGroup, 0.05, 2.46, 1.3, -53.85, SW_Y + 1.31, -25.8, bniAmberGlassMat);
+  // East front wide amber-orange translucent glass bays at x = -49.55 (Left frosted window, Center glass door + BNI 24 sticker, Right fixed window)
+  addBox(bniGroup, 0.05, 2.46, 1.3, -49.55, SW_Y + 1.31, -25.8, bniAmberGlassMat);
   for (let si = 0; si < 13; si += 1) {
-    addBox(bniGroup, 0.065, 0.045, 1.24, -53.84, SW_Y + 0.48 + si * 0.11, -25.8, bniFrostedStripeMat);
+    addBox(bniGroup, 0.065, 0.045, 1.24, -49.54, SW_Y + 0.48 + si * 0.11, -25.8, bniFrostedStripeMat);
   }
-  addBox(bniGroup, 0.05, 2.46, 1.3, -53.85, SW_Y + 1.31, -27.1, bniAmberGlassMat);
+  addBox(bniGroup, 0.05, 2.46, 1.3, -49.55, SW_Y + 1.31, -27.1, bniAmberGlassMat);
   // Stainless vertical door pull handle & eye-level "BNI ATM 24 Jam" door decal plaque on glass door
-  addBox(bniGroup, 0.04, 0.64, 0.035, -53.78, SW_Y + 1.22, -26.62, silverAluMat);
+  addBox(bniGroup, 0.04, 0.64, 0.035, -49.48, SW_Y + 1.22, -26.62, silverAluMat);
   const doorDecal = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.36, 0.94)), bniAtmPylonMat);
-  doorDecal.position.set(-53.8, SW_Y + 1.64, -27.35);
+  doorDecal.position.set(-49.5, SW_Y + 1.64, -27.35);
   doorDecal.rotation.y = Math.PI / 2;
   bniGroup.add(doorDecal);
   // Wide right fixed amber glass window (z = -28.09 .. -29.45) with subtle lower frosted louver stripes
-  addBox(bniGroup, 0.05, 2.46, 1.36, -53.85, SW_Y + 1.31, -28.77, bniAmberGlassMat);
+  addBox(bniGroup, 0.05, 2.46, 1.36, -49.55, SW_Y + 1.31, -28.77, bniAmberGlassMat);
   for (let si = 0; si < 6; si += 1) {
-    addBox(bniGroup, 0.065, 0.045, 1.3, -53.84, SW_Y + 0.48 + si * 0.11, -28.77, bniFrostedStripeMat);
+    addBox(bniGroup, 0.065, 0.045, 1.3, -49.54, SW_Y + 0.48 + si * 0.11, -28.77, bniFrostedStripeMat);
   }
 
-  // Sleek thin cantilevered rain soffit directly under fascia + LONG 6.02m BNI ATM canopy box (y = 3.02 .. 3.96m) & 2-step cornice
-  addBox(bniGroup, 4.95, 0.09, 6.3, -55.325, SW_Y + 2.97, -27.28, zincRoofMat, undefined, true);
-  addBox(bniGroup, 0.05, 0.094, 6.32, -52.825, SW_Y + 2.97, -27.28, darkMetalMat);
-  addBox(bniGroup, 4.7, 0.94, 6.02, -55.45, SW_Y + 3.49, atmZ, brightWhiteTrimMat, undefined, true);
-  addBox(bniGroup, 4.86, 0.12, 6.18, -55.45, SW_Y + 4.02, atmZ, brightWhiteTrimMat);
-  addBox(bniGroup, 5.02, 0.12, 6.32, -55.45, SW_Y + 4.14, atmZ, warmCorniceMat);
+  // Sleek thin cantilevered rain soffit directly under fascia + ELONGATED 8.8m BNI ATM canopy box (y = 3.02 .. 3.96m) & 2-step cornice
+  addBox(bniGroup, 9.05, 0.09, 6.3, -53.325, SW_Y + 2.97, -27.28, zincRoofMat, undefined, true);
+  addBox(bniGroup, 0.05, 0.094, 6.32, -48.8, SW_Y + 2.97, -27.28, darkMetalMat);
+  addBox(bniGroup, 8.8, 0.94, 6.02, -53.45, SW_Y + 3.49, atmZ, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 8.96, 0.12, 6.18, -53.45, SW_Y + 4.02, atmZ, brightWhiteTrimMat);
+  addBox(bniGroup, 9.12, 0.12, 6.32, -53.45, SW_Y + 4.14, atmZ, warmCorniceMat);
   const bniAtmFaceEast = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(5.96, 0.92)),
     bniAtmFasciaMat
   );
   bniAtmFaceEast.name = 'MiracleBniAtmFasciaEast';
-  bniAtmFaceEast.position.set(-53.08, SW_Y + 3.49, atmZ);
+  bniAtmFaceEast.position.set(-49.03, SW_Y + 3.49, atmZ);
   bniAtmFaceEast.rotation.y = Math.PI / 2;
   const bniAtmFaceSouth = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(4.64, 0.92)),
+    trackGeo(new THREE.PlaneGeometry(8.72, 0.92)),
     bniAtmFasciaMat
   );
   bniAtmFaceSouth.name = 'MiracleBniAtmFasciaSouth';
-  bniAtmFaceSouth.position.set(-55.44, SW_Y + 3.49, -24.18);
+  bniAtmFaceSouth.position.set(-53.45, SW_Y + 3.49, -24.18);
   const bniAtmFaceNorth = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(4.64, 0.92)),
+    trackGeo(new THREE.PlaneGeometry(8.72, 0.92)),
     bniAtmFasciaMat
   );
   bniAtmFaceNorth.name = 'MiracleBniAtmFasciaNorth';
-  bniAtmFaceNorth.position.set(-55.44, SW_Y + 3.49, -30.24);
+  bniAtmFaceNorth.position.set(-53.45, SW_Y + 3.49, -30.24);
   bniAtmFaceNorth.rotation.y = Math.PI;
   bniGroup.add(bniAtmFaceEast, bniAtmFaceSouth, bniAtmFaceNorth);
 
-  // Small white VSAT satellite dish perched on BNI ATM roof corner (-54.6, SW_Y + 4.42, -25.6)
+  // Small white VSAT satellite dish perched on elongated BNI ATM roof corner (-50.6, SW_Y + 4.42, -25.6)
   const dishMount = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.035, 0.045, 0.44, 8)),
     silverAluMat
   );
-  dishMount.position.set(-54.6, SW_Y + 4.42, -25.6);
+  dishMount.position.set(-50.6, SW_Y + 4.42, -25.6);
   const dishBowl = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.42)),
     brightWhiteTrimMat
   );
-  dishBowl.position.set(-54.52, SW_Y + 4.68, -25.6);
+  dishBowl.position.set(-50.52, SW_Y + 4.68, -25.6);
   dishBowl.rotation.set(0.32, 0.25, -1.08);
   const dishLnb = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.32, 6)),
     darkMetalMat
   );
-  dishLnb.position.set(-54.35, SW_Y + 4.82, -25.54);
+  dishLnb.position.set(-50.35, SW_Y + 4.82, -25.54);
   dishLnb.rotation.z = -0.78;
   bniGroup.add(dishMount, dishBowl, dishLnb);
 
@@ -3495,7 +3517,7 @@ export function buildUnikomMiracleBuilding(
   createCarSlot(-54.8, -40.6 + MZ, -Math.PI / 2, 'MPV', 0x242830, 4.4);
   createCarSlot(-54.8, -42.8 + MZ, -Math.PI / 2, 'SUV', 0x11151b, 4.5);
   createCarSlot(-55.4, -44.8 + MZ, -Math.PI * 0.62, 'HATCHBACK', 0xdc2626, 3.7);
-  createCarSlot(-49.25, -45.4 + MZ, 0.14, 'HATCHBACK', 0x545a63, 3.95);
+  createCarSlot(-49.55, -43.4 + MZ, 0.14, 'HATCHBACK', 0x545a63, 3.95);
 
   const createBikeSlot = (
     x: number,

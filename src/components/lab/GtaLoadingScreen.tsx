@@ -33,6 +33,76 @@ const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
   },
 ] as const;
 
+export const INTRO_LOADING_DURATION_MS = 5000;
+
+export function getFixedLoadingStage(
+  elapsedMs: number,
+  durationMs: number = INTRO_LOADING_DURATION_MS
+): SceneLoadProgress {
+  const safeDuration = Math.max(1, durationMs);
+  if (elapsedMs >= safeDuration) {
+    return {
+      ready: true,
+      percent: 100,
+      stage: 'Siap Masuk Simulasi',
+      detail: 'Selamat datang di Lab UNIKOM Bandung',
+    };
+  }
+  const ratio = Math.max(0, Math.min(1, elapsedMs / safeDuration));
+  const percent = Math.max(5, Math.min(99, Math.floor(ratio * 100)));
+  if (percent < 25) {
+    return {
+      ready: false,
+      percent,
+      stage: 'Memuat Dunia Bandung & UNIKOM',
+      detail: 'Menyiapkan peta Jl. Dipati Ukur & Kampus Dago',
+    };
+  }
+  if (percent < 55) {
+    return {
+      ready: false,
+      percent,
+      stage: 'Menyiapkan Aset 3D & Lalu Lintas',
+      detail: 'Memuat kendaraan, NPC, dan gedung UNIKOM',
+    };
+  }
+  if (percent < 83) {
+    return {
+      ready: false,
+      percent,
+      stage: 'Mengkalibrasi Lab Komputer & BIOS',
+      detail: 'Sinkronisasi workstation PC-01 s/d PC-16',
+    };
+  }
+  return {
+    ready: false,
+    percent,
+    stage: 'Memasuki Kampus Dago UNIKOM',
+    detail: 'Menyiapkan audio kota & pencahayaan 3D',
+  };
+}
+
+export function startFixedIntroLoadingTimer(
+  onProgress: (progress: SceneLoadProgress) => void,
+  durationMs: number = INTRO_LOADING_DURATION_MS
+): () => void {
+  const startedAt = Date.now();
+  onProgress(getFixedLoadingStage(0, durationMs));
+
+  const intervalId = window.setInterval(() => {
+    const elapsed = Date.now() - startedAt;
+    const next = getFixedLoadingStage(elapsed, durationMs);
+    onProgress(next);
+    if (next.ready) {
+      window.clearInterval(intervalId);
+    }
+  }, 50);
+
+  return () => {
+    window.clearInterval(intervalId);
+  };
+}
+
 export interface GtaLoadingScreenProps {
   progress: SceneLoadProgress;
 }
@@ -66,7 +136,7 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
     if (!mounted) return;
     const id = window.setInterval(() => {
       setSlideIndex((prev) => (prev + 1) % GTA_LOADING_SLIDES.length);
-    }, 4400);
+    }, 2400);
     return () => window.clearInterval(id);
   }, [mounted]);
 

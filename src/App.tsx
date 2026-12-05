@@ -8,6 +8,7 @@ import { BetuahOrderSlipModal } from './components/lab/BetuahOrderSlipModal';
 import { BetuahTvControlModal } from './components/lab/BetuahTvControlModal';
 import { BetuahTvScreenSurface } from './components/lab/BetuahTvScreenSurface';
 import { ClubDjModal } from './components/lab/ClubDjModal';
+import { startFixedIntroLoadingTimer } from './components/lab/GtaLoadingScreen';
 import { GtaMinimapHud } from './components/lab/GtaMinimapHud';
 import { LabChatPanel } from './components/lab/LabChatPanel';
 import { LabHud } from './components/lab/LabHud';
@@ -115,6 +116,16 @@ export function App() {
   const setBetuahTvModalOpen = useLabStore((s) => s.setBetuahTvModalOpen);
   const setLecturerModal = useLabStore((s) => s.setLecturerModal);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
+
+  // Deliberate fixed 5-second GTA loading screen on initial web entry (decoupled from actual WebGL load time)
+  useEffect(() => {
+    const isJsdomRuntime =
+      typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (isJsdomRuntime) return;
+    return startFixedIntroLoadingTimer((progress) => {
+      useLabStore.getState().setSceneLoadProgress(progress);
+    });
+  }, []);
 
   // Initialize 3D Computer Laboratory WebGL + CSS3D Scene
   useEffect(() => {

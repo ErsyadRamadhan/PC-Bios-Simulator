@@ -1242,20 +1242,6 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   addBox(whiteDoorGroup, 0.05, 0.42, 1.02, FRONT_X + 0.02, SW_Y + 2.48, -24.73, nasiTelorMat);
   // Tarp-covered parked bike / stall cart tucked right beside doorway left jamb
   addBox(whiteDoorGroup, 1.35, 1.15, 0.72, FRONT_X + 0.84, SW_Y + 0.62, -23.76, darkCharcoalMat, undefined, true);
-  // Second white-and-black commuter scooter silhouette parked next to Scoopy on forecourt
-  const secondBike = new THREE.Group();
-  secondBike.position.set(-49.65, SW_Y + 0.02, -24.35);
-  secondBike.rotation.y = -0.35;
-  addBox(secondBike, 0.36, 0.56, 0.32, 0, 0.62, 0.36, whiteWindowTrimMat, undefined, true);
-  addBox(secondBike, 0.38, 0.36, 0.78, 0, 0.54, -0.22, whiteWindowTrimMat, undefined, true);
-  addBox(secondBike, 0.32, 0.14, 0.58, 0, 0.76, -0.22, darkCharcoalMat);
-  for (const tz of [-0.5, 0.52]) {
-    const wt = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 10)), rubberMat);
-    wt.rotation.z = Math.PI / 2;
-    wt.position.set(0, 0.2, tz);
-    secondBike.add(wt);
-  }
-  whiteDoorGroup.add(secondBike);
   // 3 stacked raised molded door relief panels matching Photo 2
   for (const [py, ph] of [
     [1.82, 0.34],

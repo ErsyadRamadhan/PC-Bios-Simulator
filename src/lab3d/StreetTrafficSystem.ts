@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 
 export type TrafficVehicleKind = 'CAR' | 'ANGKOT' | 'MOTOR';
+export type TrafficManeuverState = 'CRUISE' | 'AVOID_PLAYER' | 'OVERTAKE';
+
+export const DEFAULT_ROAD_MIN_X = -43.0;
+export const DEFAULT_ROAD_MAX_X = -34.0;
+const ROAD_CENTER_X = -38.5;
 
 export interface TrafficAgent {
   id: string;
@@ -22,6 +27,23 @@ export interface TrafficAgent {
   blockedTimeSec: number;
   pitchRad: number;
   vibPhase: number;
+  /** Dynamic target lateral lane X during player avoidance or motorcycle overtaking */
+  targetLaneX?: number;
+  /** Smoothed lateral steering velocity (m/s) for heading yaw & body roll/lean */
+  lateralVelX?: number;
+  /** Smoothed body roll / motorcycle lean angle (radians) */
+  rollRad?: number;
+  /** Active AI maneuver mode */
+  maneuver?: TrafficManeuverState;
+  /** Remaining hold time (sec) before attempting to merge back into home lane */
+  maneuverHoldSec?: number;
+  /** Cooldown (sec) between consecutive overtake maneuvers */
+  overtakeCooldownSec?: number;
+  /** Optional drivable asphalt bounds (defaults to Jl. Dipati Ukur [-43.0, -34.0]) */
+  roadMinX?: number;
+  roadMaxX?: number;
+  /** Internal cooldown (sec) to avoid duplicate pass-by whoosh bursts */
+  whooshCooldownSec?: number;
 }
 
 export interface TrafficPlayerInput {
@@ -49,11 +71,27 @@ export interface TrafficHitEvent {
   pushOutZ: number;
 }
 
+export interface TrafficPassByEvent {
+  dist: number;
+  speedNorm: number;
+  isMotorcycle: boolean;
+}
+
+export interface NearestVehicleAudioSample {
+  dist: number;
+  speedNorm: number;
+  /** Normalized radial approach speed (-1 receding .. +1 approaching) for Doppler pitch */
+  approachNorm?: number;
+  /** True when a fast motorcycle is actively revving through an overtake */
+  isOvertaking?: boolean;
+}
+
 export interface TrafficFrameResult {
   horns: TrafficHornEvent[];
   hit: TrafficHitEvent | null;
-  nearestCar: { dist: number; speedNorm: number } | null;
-  nearestMotor: { dist: number; speedNorm: number } | null;
+  nearestCar: NearestVehicleAudioSample | null;
+  nearestMotor: NearestVehicleAudioSample | null;
+  passBy: TrafficPassByEvent | null;
 }
 
 export interface TrafficCollisionResult {
@@ -70,6 +108,73 @@ function hashCooldownOffset(id: string): number {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0) / 0xffffffff;
+}
+
+/**
+ * Checks whether a candidate lateral position `candidateX` is safely inside road
+ * curbs and free of same-direction, oncoming, or player collisions over the
+ * requested longitudinal window `[ -checkBackZ, +checkFrontZ ]` along `self.dirZ`.
+ */
+function isLaneCorridorClear(
+  agents: readonly TrafficAgent[],
+  selfIndex: number,
+  candidateX: number,
+  checkBackZ: number,
+  checkFrontZ: number,
+  player?: TrafficPlayerInput,
+  requireClearOfPlayer = false
+): boolean {
+  const self = agents[selfIndex];
+  const minRoadX = (self.roadMinX ?? DEFAULT_ROAD_MIN_X) + self.halfWidth;
+  const maxRoadX = (self.roadMaxX ?? DEFAULT_ROAD_MAX_X) - self.halfWidth;
+  if (candidateX < minRoadX || candidateX > maxRoadX) {
+    return false;
+  }
+
+  const az = self.root.position.z;
+  const loopLen = Math.max(20, self.maxZ - self.minZ);
+
+  if (requireClearOfPlayer && player && !player.isRagdoll && player.groundY < 1.55) {
+    const pForward = (player.z - az) * self.dirZ;
+    if (
+      pForward > -(self.halfLength + 1.5) &&
+      pForward < checkFrontZ &&
+      Math.abs(player.x - candidateX) < self.halfWidth + 0.72
+    ) {
+      return false;
+    }
+  }
+
+  for (let j = 0; j < agents.length; j += 1) {
+    if (j === selfIndex) continue;
+    const other = agents[j];
+    const otherX = other.root.position.x;
+    const otherTargetX = other.targetLaneX ?? other.laneX;
+    const minLatClear = self.halfWidth + other.halfWidth + 0.36;
+
+    // Check against both other's current X and where other is actively steering
+    const overlapsLat =
+      Math.abs(otherX - candidateX) < minLatClear ||
+      Math.abs(otherTargetX - candidateX) < minLatClear;
+    if (!overlapsLat) continue;
+
+    let forwardDelta = (other.root.position.z - az) * self.dirZ;
+    // Wrap signed delta to [-loopLen/2, +loopLen/2]
+    if (forwardDelta > loopLen * 0.5) forwardDelta -= loopLen;
+    if (forwardDelta < -loopLen * 0.5) forwardDelta += loopLen;
+
+    const backMargin = checkBackZ + other.halfLength;
+    const frontMargin =
+      other.dirZ === self.dirZ
+        ? checkFrontZ + other.halfLength
+        : checkFrontZ + other.halfLength + Math.max(8.5, other.currentSpeed * 1.7);
+
+    if (forwardDelta > -backMargin && forwardDelta < frontMargin) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -144,9 +249,13 @@ export function resolvePlayerAgainstTraffic(
 }
 
 /**
- * Steps all Jl. Dipati Ukur vehicles with solid car-following spacing, player-blocking
- * emergency braking, realistic suspension pitch, wheel spin, brake-light illumination,
- * horn triggers, and high-speed GTA-style vehicle-vs-player impact detection.
+ * Steps all Jl. Dipati Ukur vehicles with realistic Bandung street AI:
+ * - Solid car-following spacing & emergency braking + klakson for blocking players
+ * - Adaptive left/right swerve around players who keep blocking the lane
+ * - Fast motorcycle lane-splitting / overtaking past slower cars & angkots
+ * - Realistic steering yaw, motorcycle banking lean, suspension dive, wheel spin & brake glow
+ * - Grounded, physically calibrated vehicle-vs-player ragdoll knockdowns
+ * - Spatial Doppler & pass-by whoosh telemetry for street soundscape
  */
 export function stepStreetTraffic(
   agents: readonly TrafficAgent[],
@@ -156,8 +265,9 @@ export function stepStreetTraffic(
   const clampedDt = Math.min(0.08, Math.max(0, dtSec));
   const horns: TrafficHornEvent[] = [];
   let hit: TrafficHitEvent | null = null;
-  let nearestCar: { dist: number; speedNorm: number } | null = null;
-  let nearestMotor: { dist: number; speedNorm: number } | null = null;
+  let nearestCar: NearestVehicleAudioSample | null = null;
+  let nearestMotor: NearestVehicleAudioSample | null = null;
+  let passBy: TrafficPassByEvent | null = null;
 
   const canInteractWithPlayer = Boolean(player && !player.isRagdoll && player.groundY < 1.55);
 
@@ -166,6 +276,17 @@ export function stepStreetTraffic(
     if (a.hornCooldownSec > 0) {
       a.hornCooldownSec = Math.max(0, a.hornCooldownSec - clampedDt);
     }
+    if ((a.overtakeCooldownSec ?? 0) > 0) {
+      a.overtakeCooldownSec = Math.max(0, (a.overtakeCooldownSec ?? 0) - clampedDt);
+    }
+    if ((a.maneuverHoldSec ?? 0) > 0) {
+      a.maneuverHoldSec = Math.max(0, (a.maneuverHoldSec ?? 0) - clampedDt);
+    }
+    if ((a.whooshCooldownSec ?? 0) > 0) {
+      a.whooshCooldownSec = Math.max(0, (a.whooshCooldownSec ?? 0) - clampedDt);
+    }
+    if (a.targetLaneX === undefined) a.targetLaneX = a.laneX;
+    if (a.maneuver === undefined) a.maneuver = 'CRUISE';
 
     let targetSpeed = a.cruiseSpeed;
     let blockedByPlayer = false;
@@ -179,39 +300,50 @@ export function stepStreetTraffic(
       const lateralDist = Math.abs(player.x - ax);
       const forwardDist = (player.z - az) * a.dirZ;
       const inHitHull =
-        lateralDist < a.halfWidth + 0.42 &&
-        Math.abs(player.z - az) < a.halfLength + 0.42;
+        lateralDist < a.halfWidth + 0.4 &&
+        Math.abs(player.z - az) < a.halfLength + 0.4;
 
       // Physical hit check when vehicle carries momentum into the player
       if (!hit && a.currentSpeed >= 2.2 && inHitHull) {
         const speed = a.currentSpeed;
+        const isCar = a.kind !== 'MOTOR';
         const sideDelta = player.x - ax;
         const sideSign = Math.abs(sideDelta) > 0.06 ? Math.sign(sideDelta) : a.dirZ;
-        const forwardThrow = THREE.MathUtils.clamp(speed * 1.62, 7.8, 14.5) * a.dirZ;
+
+        // Grounded realistic street-impact velocities (~2.2m - 4.8m tumble instead of 18m cannonball)
+        const forwardThrow =
+          (isCar
+            ? THREE.MathUtils.clamp(speed * 0.68, 2.4, 5.6)
+            : THREE.MathUtils.clamp(speed * 0.52, 1.9, 4.2)) * a.dirZ;
         const lateralThrow =
-          sideSign * THREE.MathUtils.clamp(2.1 + speed * 0.34, 2.1, 4.4);
+          sideSign *
+          (isCar
+            ? THREE.MathUtils.clamp(0.95 + speed * 0.16, 1.0, 2.1)
+            : THREE.MathUtils.clamp(0.85 + speed * 0.14, 0.9, 1.8));
 
         // Eject player cleanly outside front bumper / side fender so body never clips inside car
-        const pushOutZ = az + a.dirZ * (a.halfLength + 0.56);
+        const pushOutZ = az + a.dirZ * (a.halfLength + 0.54);
         const pushOutX =
           lateralDist > a.halfWidth * 0.65
-            ? ax + sideSign * (a.halfWidth + 0.52)
-            : player.x + sideSign * 0.22;
+            ? ax + sideSign * (a.halfWidth + 0.48)
+            : player.x + sideSign * 0.18;
 
         hit = {
           impactVelX: lateralThrow,
           impactVelZ: forwardThrow,
           speed,
-          isCar: a.kind !== 'MOTOR',
+          isCar,
           vehicleX: ax,
           vehicleZ: az,
           pushOutX,
           pushOutZ,
         };
 
-        a.currentSpeed *= 0.22;
+        a.currentSpeed *= 0.2;
         targetSpeed = 0;
         blockedByPlayer = true;
+        a.maneuver = 'CRUISE';
+        a.targetLaneX = a.laneX;
         if (a.hornCooldownSec <= 0.4) {
           horns.push({
             x: ax,
@@ -221,38 +353,122 @@ export function stepStreetTraffic(
           });
           a.hornCooldownSec = 2.0;
         }
-      } else if (
-        inHitHull ||
-        (lateralDist < a.halfWidth + 0.65 &&
-          forwardDist > a.halfLength * 0.4 &&
-          forwardDist < 8.8 + a.currentSpeed * 0.78)
-      ) {
-        // Player is blocking the lane ahead or touching bumper -> hard brake & honk
-        blockedByPlayer = true;
-        targetSpeed = 0;
-        if (inHitHull) {
-          a.currentSpeed = 0;
-        }
-        a.blockedTimeSec += clampedDt;
-        if (a.hornCooldownSec <= 0) {
-          horns.push({
-            x: ax,
-            z: az,
-            isMotorcycle: a.kind === 'MOTOR',
-            urgent: a.currentSpeed > 2.0,
-          });
-          a.hornCooldownSec = 1.65 + hashCooldownOffset(a.id) * 1.35;
+      } else {
+        const playerInForwardCone =
+          lateralDist < a.halfWidth + 0.62 &&
+          forwardDist > a.halfLength * 0.35 &&
+          forwardDist < 8.6 + a.currentSpeed * 0.72;
+
+        if (inHitHull || playerInForwardCone) {
+          blockedByPlayer = true;
+          a.blockedTimeSec += clampedDt;
+
+          // Patience threshold before steering around a stubbornly blocking player:
+          // Motorcycles react faster (~1.05s); cars/angkots wait & honk first (~1.95s)
+          const swervePatienceSec = a.kind === 'MOTOR' ? 1.05 : 1.95;
+
+          if (
+            !inHitHull &&
+            a.maneuver !== 'AVOID_PLAYER' &&
+            a.blockedTimeSec >= swervePatienceSec &&
+            forwardDist > a.halfLength + 0.65
+          ) {
+            const passOffset = a.halfWidth + (a.kind === 'MOTOR' ? 0.88 : 1.02);
+            const candRight = player.x + passOffset;
+            const candLeft = player.x - passOffset;
+            // Prefer staying on own side of Jl. Dipati Ukur centerline (-38.5), else whichever has more road room
+            const ownSideSign = a.laneX >= ROAD_CENTER_X ? 1 : -1;
+            const scoreCandidate = (cx: number): number => {
+              const onOwnSide = (cx - ROAD_CENTER_X) * ownSideSign >= 0 ? 0 : 3.2;
+              return onOwnSide + Math.abs(cx - ax);
+            };
+            const orderedCands =
+              scoreCandidate(candRight) <= scoreCandidate(candLeft)
+                ? [candRight, candLeft]
+                : [candLeft, candRight];
+
+            for (const candX of orderedCands) {
+              if (
+                isLaneCorridorClear(
+                  agents,
+                  i,
+                  candX,
+                  a.halfLength + 1.8,
+                  a.halfLength + 9.0,
+                  player,
+                  true
+                )
+              ) {
+                a.maneuver = 'AVOID_PLAYER';
+                a.targetLaneX = candX;
+                a.maneuverHoldSec = 1.65;
+                if (a.hornCooldownSec <= 0.2) {
+                  horns.push({
+                    x: ax,
+                    z: az,
+                    isMotorcycle: a.kind === 'MOTOR',
+                    urgent: false,
+                  });
+                  a.hornCooldownSec = 1.8;
+                }
+                break;
+              }
+            }
+          }
+
+          // While still in front of player (not yet laterally clear), brake cleanly & honk
+          if (a.maneuver === 'AVOID_PLAYER' && !inHitHull && forwardDist > a.halfLength + 1.1) {
+            // Creep slowly while actively steering sideways around the player
+            targetSpeed = Math.min(targetSpeed, a.kind === 'MOTOR' ? 2.4 : 1.5);
+          } else {
+            targetSpeed = 0;
+            if (inHitHull) {
+              a.currentSpeed = 0;
+            }
+          }
+
+          if (a.hornCooldownSec <= 0) {
+            horns.push({
+              x: ax,
+              z: az,
+              isMotorcycle: a.kind === 'MOTOR',
+              urgent: a.currentSpeed > 2.0,
+            });
+            a.hornCooldownSec = 1.65 + hashCooldownOffset(a.id) * 1.35;
+          }
         }
       }
     }
 
     if (!blockedByPlayer) {
-      a.blockedTimeSec = Math.max(0, a.blockedTimeSec - clampedDt * 2);
+      a.blockedTimeSec = Math.max(0, a.blockedTimeSec - clampedDt * 1.6);
     }
 
-    // 2. Solid convoy / car-following spacing against vehicles ahead in same lane
+    // While passing beside the player in AVOID_PLAYER mode, keep cautious realistic passing speed
+    if (a.maneuver === 'AVOID_PLAYER') {
+      targetSpeed = Math.min(targetSpeed, a.kind === 'MOTOR' ? 5.6 : 4.1);
+      const passedPlayer =
+        !canInteractWithPlayer ||
+        !player ||
+        (player.z - az) * a.dirZ < -(a.halfLength + 1.8) ||
+        Math.hypot(player.x - ax, player.z - az) > 12.0;
+
+      if (
+        passedPlayer &&
+        (a.maneuverHoldSec ?? 0) <= 0 &&
+        isLaneCorridorClear(agents, i, a.laneX, a.halfLength + 2.2, a.halfLength + 6.5, player, true)
+      ) {
+        a.maneuver = 'CRUISE';
+        a.targetLaneX = a.laneX;
+      }
+    }
+
+    // 2. Solid convoy / car-following spacing + Fast Motorcycle Overtaking ("motor nyalip")
     const loopLen = Math.max(20, a.maxZ - a.minZ);
     let minAheadBumperGap = Infinity;
+    let leadBlockingVehicle: TrafficAgent | null = null;
+    let leadBumperGap = Infinity;
+
     for (let j = 0; j < agents.length; j += 1) {
       if (i === j) continue;
       const b = agents[j];
@@ -267,10 +483,15 @@ export function stepStreetTraffic(
       }
       const safeFollowGap = 3.6 + a.currentSpeed * 0.58;
 
+      if (bumperGap > 0.2 && bumperGap < 14.5 && bumperGap < leadBumperGap) {
+        leadBumperGap = bumperGap;
+        leadBlockingVehicle = b;
+      }
+
       if (bumperGap > -1.0 && bumperGap < safeFollowGap) {
         blockedByTraffic = true;
         const capSpeed =
-          bumperGap < 2.2 ? 0 : Math.min(a.cruiseSpeed, Math.max(0, b.currentSpeed * 0.9));
+          bumperGap < 2.2 ? 0 : Math.min(a.cruiseSpeed, Math.max(0, b.currentSpeed * 0.92));
         targetSpeed = Math.min(targetSpeed, capSpeed);
 
         if (
@@ -291,9 +512,91 @@ export function stepStreetTraffic(
       }
     }
 
-    // 3. Smooth acceleration / emergency braking physics
+    // Fast Indonesian motorcycle overtaking / lane-splitting past genuinely slower moving vehicles
+    // (Respects lead vehicle's brake lights — never blindly overtakes a vehicle braking for a pedestrian!)
+    if (
+      a.kind === 'MOTOR' &&
+      !blockedByPlayer &&
+      a.maneuver === 'CRUISE' &&
+      (a.overtakeCooldownSec ?? 0) <= 0 &&
+      leadBlockingVehicle &&
+      leadBumperGap > 1.6 &&
+      leadBumperGap < 13.8 &&
+      a.cruiseSpeed >= 6.6 &&
+      leadBlockingVehicle.blockedTimeSec === 0 &&
+      leadBlockingVehicle.currentSpeed >= 2.0 &&
+      leadBlockingVehicle.cruiseSpeed < a.cruiseSpeed - 0.55 &&
+      leadBlockingVehicle.currentSpeed < a.cruiseSpeed - 0.55
+    ) {
+      const b = leadBlockingVehicle;
+      // Classic Bandung motorcycle overtake: prefer center-line split first, then outer curbside shoulder
+      const innerSign = a.dirZ === 1 ? -1 : 1;
+      const passInner = b.root.position.x + innerSign * (b.halfWidth + a.halfWidth + 0.66);
+      const passOuter = b.root.position.x - innerSign * (b.halfWidth + a.halfWidth + 0.62);
+
+      for (const candX of [passInner, passOuter]) {
+        if (
+          isLaneCorridorClear(
+            agents,
+            i,
+            candX,
+            a.halfLength + 2.4,
+            b.halfLength + 11.5,
+            player,
+            true
+          )
+        ) {
+          a.maneuver = 'OVERTAKE';
+          a.targetLaneX = candX;
+          a.maneuverHoldSec = 2.0;
+          break;
+        }
+      }
+    }
+
+    if (a.maneuver === 'OVERTAKE') {
+      // Sporty overtake throttle surge while clear ahead
+      if (!blockedByPlayer && !blockedByTraffic) {
+        targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * 1.24);
+      }
+      // Once hold window completes & home lane is clear, merge smoothly back into home lane
+      if (
+        (a.maneuverHoldSec ?? 0) <= 0 &&
+        isLaneCorridorClear(agents, i, a.laneX, a.halfLength + 2.6, a.halfLength + 6.5, player, true)
+      ) {
+        a.maneuver = 'CRUISE';
+        a.targetLaneX = a.laneX;
+        a.overtakeCooldownSec = 3.2;
+      }
+    }
+
+    // 3. Smooth lateral steering (X) + heading yaw + realistic motorcycle banking / car roll
+    const desiredX = a.targetLaneX ?? a.laneX;
+    const latErr = desiredX - ax;
+    const maxLatSpeed =
+      a.kind === 'MOTOR'
+        ? a.maneuver === 'OVERTAKE'
+          ? 3.8
+          : 3.1
+        : 2.25;
+    const canSteerNow =
+      a.currentSpeed > 0.35 || a.maneuver === 'AVOID_PLAYER' || a.maneuver === 'OVERTAKE';
+    let nextX = ax;
+    if (canSteerNow && Math.abs(latErr) > 0.004) {
+      const desiredLatVel = THREE.MathUtils.clamp(latErr * 3.4, -maxLatSpeed, maxLatSpeed);
+      const prevLatVel = a.lateralVelX ?? 0;
+      const smoothLatVel = prevLatVel + (desiredLatVel - prevLatVel) * Math.min(1, clampedDt * 8.5);
+      const stepX = smoothLatVel * clampedDt;
+      nextX = Math.abs(stepX) >= Math.abs(latErr) ? desiredX : ax + stepX;
+      a.lateralVelX = clampedDt > 1e-5 ? (nextX - ax) / clampedDt : 0;
+    } else {
+      a.lateralVelX = (a.lateralVelX ?? 0) * Math.exp(-10 * clampedDt);
+    }
+    a.root.position.x = nextX;
+
+    // 4. Smooth acceleration / emergency braking physics
     const isBraking = targetSpeed < a.currentSpeed - 0.15;
-    const rate = isBraking ? (blockedByPlayer ? 15.5 : 11.5) : 3.6;
+    const rate = isBraking ? (blockedByPlayer ? 15.5 : 11.5) : a.maneuver === 'OVERTAKE' ? 5.2 : 3.8;
     if (a.currentSpeed < targetSpeed) {
       a.currentSpeed = Math.min(targetSpeed, a.currentSpeed + rate * clampedDt);
     } else if (a.currentSpeed > targetSpeed) {
@@ -320,7 +623,7 @@ export function stepStreetTraffic(
         if (i === j) continue;
         const b = agents[j];
         if (b.dirZ !== a.dirZ) continue;
-        if (Math.abs(b.root.position.x - ax) > a.halfWidth + b.halfWidth + 0.35) continue;
+        if (Math.abs(b.root.position.x - a.laneX) > a.halfWidth + b.halfWidth + 0.35) continue;
         if (Math.abs(b.root.position.z - wrapDest) < a.halfLength + b.halfLength + 3.0) {
           destOccupied = true;
           break;
@@ -332,9 +635,23 @@ export function stepStreetTraffic(
         stepDist = 0;
       } else {
         nextZ = wrapDest;
+        a.root.position.x = a.laneX;
+        a.targetLaneX = a.laneX;
+        a.maneuver = 'CRUISE';
+        a.lateralVelX = 0;
       }
     }
     a.root.position.z = nextZ;
+
+    // Orient heading yaw cleanly along actual velocity vector (for both dirZ = +1 and -1)
+    const baseYaw = a.dirZ === 1 ? 0 : Math.PI;
+    const latVel = a.lateralVelX ?? 0;
+    const steerYaw = THREE.MathUtils.clamp(
+      Math.atan2(latVel, Math.max(2.2, a.currentSpeed)) * a.dirZ,
+      -0.34,
+      0.34
+    );
+    a.root.rotation.y = baseYaw + steerYaw;
 
     // Spin wheels proportionally to real rolled distance
     if (a.wheels && a.wheels.length > 0 && stepDist > 1e-5) {
@@ -345,18 +662,27 @@ export function stepStreetTraffic(
       }
     }
 
-    // Suspension pitch dive on braking + engine idle/drive micro-vibration
-    a.vibPhase += clampedDt * (a.currentSpeed < 0.5 ? 28 : 42);
+    // Suspension pitch dive + realistic motorcycle banking lean / car body roll + idle micro-vibration
+    a.vibPhase += clampedDt * (a.currentSpeed < 0.5 ? 28 : 44);
     if (a.pitchGroup) {
       const accelDelta = targetSpeed - a.currentSpeed;
       const targetPitch =
         isBraking || (blockedByPlayer && a.currentSpeed > 0.2)
           ? 0.046
           : accelDelta > 0.6
-            ? -0.024
+            ? -0.026
             : 0;
       a.pitchRad += (targetPitch - a.pitchRad) * Math.min(1, clampedDt * 10);
       a.pitchGroup.rotation.x = a.pitchRad;
+
+      const targetRoll =
+        a.kind === 'MOTOR'
+          ? THREE.MathUtils.clamp(-latVel * a.dirZ * 0.095, -0.26, 0.26)
+          : THREE.MathUtils.clamp(latVel * a.dirZ * 0.022, -0.055, 0.055);
+      const prevRoll = a.rollRad ?? 0;
+      a.rollRad = prevRoll + (targetRoll - prevRoll) * Math.min(1, clampedDt * 9);
+      a.pitchGroup.rotation.z = a.rollRad;
+
       a.pitchGroup.position.y =
         Math.sin(a.vibPhase) * (a.currentSpeed < 0.4 ? 0.004 : 0.0024);
     }
@@ -372,19 +698,53 @@ export function stepStreetTraffic(
       a.brakeMaterial.emissiveIntensity = brakeLit ? 3.8 : 0.45;
     }
 
-    // 4. Track closest car/angkot & closest motorcycle for spatial engine sound
+    // 5. Track closest car/angkot & closest motorcycle with Doppler approach speed + pass-by whoosh
     if (player) {
-      const dist = Math.hypot(player.x - ax, player.z - nextZ);
-      const speedNorm = THREE.MathUtils.clamp(a.currentSpeed / Math.max(1, a.cruiseSpeed), 0, 1);
+      const dxP = player.x - nextX;
+      const dzP = player.z - nextZ;
+      const dist = Math.hypot(dxP, dzP);
+      const speedNorm = THREE.MathUtils.clamp(a.currentSpeed / Math.max(1, a.cruiseSpeed), 0, 1.35);
+      // Radial approach velocity projected onto unit vector from vehicle to player (+1 = approaching, -1 = receding)
+      const invDist = dist > 0.05 ? 1 / dist : 0;
+      const radialVel = (latVel * dxP + a.dirZ * a.currentSpeed * dzP) * invDist;
+      const approachNorm = THREE.MathUtils.clamp(radialVel / 10, -1, 1);
+
+      // Detect close high-speed pass-by crossing the player's Z plane for realistic wind/tire whoosh
+      const prevSignedZ = az - player.z;
+      const nextSignedZ = nextZ - player.z;
+      if (
+        !passBy &&
+        a.currentSpeed >= 4.2 &&
+        dist < 9.5 &&
+        (a.whooshCooldownSec ?? 0) <= 0 &&
+        prevSignedZ * nextSignedZ <= 0
+      ) {
+        passBy = {
+          dist,
+          speedNorm: THREE.MathUtils.clamp(a.currentSpeed / 8.5, 0.35, 1.2),
+          isMotorcycle: a.kind === 'MOTOR',
+        };
+        a.whooshCooldownSec = 2.6;
+      }
+
       if (a.kind === 'MOTOR') {
         if (!nearestMotor || dist < nearestMotor.dist) {
-          nearestMotor = { dist, speedNorm };
+          nearestMotor = {
+            dist,
+            speedNorm,
+            approachNorm,
+            isOvertaking: a.maneuver === 'OVERTAKE',
+          };
         }
       } else if (!nearestCar || dist < nearestCar.dist) {
-        nearestCar = { dist, speedNorm };
+        nearestCar = {
+          dist,
+          speedNorm,
+          approachNorm,
+        };
       }
     }
   }
 
-  return { horns, hit, nearestCar, nearestMotor };
+  return { horns, hit, nearestCar, nearestMotor, passBy };
 }

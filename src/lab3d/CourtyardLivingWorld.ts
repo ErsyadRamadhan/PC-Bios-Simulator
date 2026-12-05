@@ -656,16 +656,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   };
 
   // Southbound lane (x = -36.5) & Northbound lane (x = -40.5) + motorcycle shoulders (-34.9 & -42.1)
-  buildBandungAngkot('WestTrafficAngkotSouth', -36.5, 22.0, 1, 5.8);
+  // Includes faster lane-splitting commuter motorcycles right inside car lanes so realistic overtaking happens naturally!
+  buildBandungAngkot('WestTrafficAngkotSouth', -36.5, 22.0, 1, 5.4);
   buildTrafficCar('WestTrafficSedanWhite', -36.5, -68.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
-  buildTrafficMotor('WestTrafficMotorEastLane', -34.9, 10.0, 1, 7.2, carBlueMat, 'MATIC', 0x1d4ed8);
-  buildTrafficMotor('WestTrafficMotorEastSport', -34.9, -46.0, 1, 7.5, carRedMat, 'SPORT', 0xb91c1c);
+  buildTrafficMotor('WestTrafficMotorFastSouth', -36.5, 4.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626);
+  buildTrafficMotor('WestTrafficMotorEastLane', -34.9, 14.0, 1, 7.6, carBlueMat, 'MATIC', 0x1d4ed8);
+  buildTrafficMotor('WestTrafficMotorEastSport', -34.9, -46.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b);
 
-  buildBandungAngkot('WestTrafficAngkotNorth', -40.5, 64.0, -1, 5.6);
-  buildTrafficCar('WestTrafficHatchRed', -40.5, 18.0, -1, 5.6, carRedMat, 'HATCHBACK', 0xdc2626);
+  buildBandungAngkot('WestTrafficAngkotNorth', -40.5, 64.0, -1, 5.3);
+  buildTrafficCar('WestTrafficHatchRed', -40.5, 18.0, -1, 5.7, carRedMat, 'HATCHBACK', 0xdc2626);
   buildTrafficCar('WestTrafficSedanSilver', -40.5, -56.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
-  buildTrafficMotor('WestTrafficMotorWestLane', -42.1, -8.0, -1, 7.0, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
-  buildTrafficMotor('WestTrafficMotorWestStreet', -42.1, 48.0, -1, 7.3, carBlueMat, 'STREET', 0x0f172a);
+  buildTrafficMotor('WestTrafficMotorFastNorth', -40.5, 36.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7);
+  buildTrafficMotor('WestTrafficMotorWestLane', -42.1, -8.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
+  buildTrafficMotor('WestTrafficMotorWestStreet', -42.1, 48.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
 
   group.add(trafficGroup);
 

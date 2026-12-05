@@ -1,27 +1,102 @@
+export interface NearestVehicleAudioInput {
+  dist: number;
+  speedNorm: number;
+  approachNorm?: number;
+  isOvertaking?: boolean;
+}
+
 export interface TrafficAudioUpdateParams {
-  nearestCar: { dist: number; speedNorm: number } | null;
-  nearestMotor: { dist: number; speedNorm: number } | null;
+  nearestCar: NearestVehicleAudioInput | null;
+  nearestMotor: NearestVehicleAudioInput | null;
   volume: number;
   muted: boolean;
+  /** 0 = inside closed Lab, 1 = fully outdoors (controls Bandung street ambience & indoor muffling) */
+  outdoorBlend?: number;
+  /** 0 = courtyard back, 1 = right alongside Jl. Dipati Ukur asphalt */
+  streetProximity?: number;
+  /** Elapsed frame delta (seconds) for organic bird chirps & distant city accents */
+  dtSec?: number;
 }
 
 /**
- * Spatial Web Audio synthesizer for Jl. Dipati Ukur street life:
- * - Continuous car/angkot diesel-petrol rumble + road hum scaled by proximity & speed
- * - Continuous motorcycle putt-putt exhaust hum scaled by proximity & speed
- * - Dual-tone Indonesian car/angkot horns ("TIN-TIN!" / "TIIIIN!") & crisp motorcycle horns
- * - Punchy GTA-style vehicle impact thud
+ * Spatial Web Audio synthesizer for authentic Jl. Dipati Ukur (Bandung) street life:
+ * - Multi-harmonic 4-cylinder car/angkot engine rumble + tire-on-asphalt road wash + Doppler shift
+ * - Throaty Indonesian motorcycle exhaust with RPM-coupled chug LFO + overtaking throttle surge
+ * - High-speed close pass-by air/tire whoosh bursts
+ * - Living Bandung outdoor environment soundscape: distant city traffic bed, tropical
+ *   Angsana tree breeze, natural street birdsong chirps, occasional muted distant street accents,
+ *   and smooth indoor/outdoor acoustic muffling
+ * - Dual-tone Klakson Keong car/angkot horns, crisp motorcycle horns, and layered impact crash
  */
 export class TrafficAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+
+  // Car / Angkot engine + asphalt tire noise nodes
   private carGain: GainNode | null = null;
-  private carOscA: OscillatorNode | null = null;
-  private carOscB: OscillatorNode | null = null;
+  private carFilter: BiquadFilterNode | null = null;
+  private carOscSub: OscillatorNode | null = null;
+  private carOscMid: OscillatorNode | null = null;
+  private carOscHarm: OscillatorNode | null = null;
+  private carFlutterLfo: OscillatorNode | null = null;
+  private carTireGain: GainNode | null = null;
+  private carTireFilter: BiquadFilterNode | null = null;
+  private carTireSrc: AudioBufferSourceNode | null = null;
+
+  // Motorcycle exhaust + chug LFO + exhaust fizz nodes
   private motorGain: GainNode | null = null;
-  private motorOsc: OscillatorNode | null = null;
+  private motorFilter: BiquadFilterNode | null = null;
+  private motorOscA: OscillatorNode | null = null;
+  private motorOscB: OscillatorNode | null = null;
+  private motorLfo: OscillatorNode | null = null;
   private motorLfoGain: GainNode | null = null;
+  private motorNoiseGain: GainNode | null = null;
+  private motorNoiseSrc: AudioBufferSourceNode | null = null;
+
+  // Living Bandung outdoor street environment ambience nodes
+  private envMasterFilter: BiquadFilterNode | null = null;
+  private envCityGain: GainNode | null = null;
+  private envCitySrc: AudioBufferSourceNode | null = null;
+  private envWindGain: GainNode | null = null;
+  private envWindSrc: AudioBufferSourceNode | null = null;
+  private envWindLfo: OscillatorNode | null = null;
+
+  private birdCooldownSec = 3.2;
+  private distantAccentCooldownSec = 9.5;
+  private rngSeed = 7129;
   private disposed = false;
+
+  private nextRand(): number {
+    this.rngSeed = (this.rngSeed * 1664525 + 1013904223) >>> 0;
+    return this.rngSeed / 0xffffffff;
+  }
+
+  private createPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    const length = ctx.sampleRate * 3;
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    // Paul Kellet's warm pink-noise filter (natural urban & wind spectrum)
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    let b3 = 0;
+    let b4 = 0;
+    let b5 = 0;
+    let b6 = 0;
+    for (let i = 0; i < length; i += 1) {
+      const white = this.nextRand() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.075;
+      b6 = white * 0.115926;
+    }
+    return buffer;
+  }
 
   private ensureContext(): boolean {
     if (this.disposed || typeof window === 'undefined') return false;
@@ -40,62 +115,199 @@ export class TrafficAudioEngine {
         masterGain.gain.value = 0;
         masterGain.connect(ctx.destination);
 
-        // Car / Angkot engine low-pass rumble (dual detuned oscillators)
+        const noiseBuffer = this.createPinkNoiseBuffer(ctx);
+
+        // -------------------------------------------------------------------
+        // 1. MULTI-HARMONIC CAR / ANGKOT ENGINE + ASPHALT TIRE ROLL NOISE
+        // -------------------------------------------------------------------
         const carFilter = ctx.createBiquadFilter();
         carFilter.type = 'lowpass';
-        carFilter.frequency.value = 185;
-        carFilter.Q.value = 1.6;
+        carFilter.frequency.value = 195;
+        carFilter.Q.value = 1.4;
         const carGain = ctx.createGain();
         carGain.gain.value = 0;
 
-        const carOscA = ctx.createOscillator();
-        carOscA.type = 'sawtooth';
-        carOscA.frequency.value = 52;
-        const carOscB = ctx.createOscillator();
-        carOscB.type = 'triangle';
-        carOscB.frequency.value = 78;
+        const carOscSub = ctx.createOscillator();
+        carOscSub.type = 'triangle';
+        carOscSub.frequency.value = 42;
+        const carOscMid = ctx.createOscillator();
+        carOscMid.type = 'sawtooth';
+        carOscMid.frequency.value = 84;
+        const carOscHarm = ctx.createOscillator();
+        carOscHarm.type = 'sawtooth';
+        carOscHarm.frequency.value = 126;
 
-        carOscA.connect(carFilter);
-        carOscB.connect(carFilter);
+        const carSubMix = ctx.createGain();
+        carSubMix.gain.value = 0.65;
+        const carMidMix = ctx.createGain();
+        carMidMix.gain.value = 0.42;
+        const carHarmMix = ctx.createGain();
+        carHarmMix.gain.value = 0.18;
+
+        // Subtle 4-cylinder firing pulse modulation on filter cutoff
+        const carFlutterLfo = ctx.createOscillator();
+        carFlutterLfo.type = 'sine';
+        carFlutterLfo.frequency.value = 14;
+        const carFlutterDepth = ctx.createGain();
+        carFlutterDepth.gain.value = 26;
+        carFlutterLfo.connect(carFlutterDepth);
+        carFlutterDepth.connect(carFilter.frequency);
+
+        carOscSub.connect(carSubMix);
+        carOscMid.connect(carMidMix);
+        carOscHarm.connect(carHarmMix);
+        carSubMix.connect(carFilter);
+        carMidMix.connect(carFilter);
+        carHarmMix.connect(carFilter);
         carFilter.connect(carGain);
         carGain.connect(masterGain);
-        carOscA.start();
-        carOscB.start();
 
-        // Motorcycle scooter/bebek rhythmic exhaust drone
+        const carTireSrc = ctx.createBufferSource();
+        carTireSrc.buffer = noiseBuffer;
+        carTireSrc.loop = true;
+        const carTireFilter = ctx.createBiquadFilter();
+        carTireFilter.type = 'bandpass';
+        carTireFilter.frequency.value = 540;
+        carTireFilter.Q.value = 0.9;
+        const carTireGain = ctx.createGain();
+        carTireGain.gain.value = 0;
+        carTireSrc.connect(carTireFilter);
+        carTireFilter.connect(carTireGain);
+        carTireGain.connect(masterGain);
+
+        carOscSub.start();
+        carOscMid.start();
+        carOscHarm.start();
+        carFlutterLfo.start();
+        carTireSrc.start();
+
+        // -------------------------------------------------------------------
+        // 2. THROATY INDONESIAN MOTORCYCLE EXHAUST + OVERTAKE REV SURGE
+        // -------------------------------------------------------------------
         const motorFilter = ctx.createBiquadFilter();
         motorFilter.type = 'bandpass';
-        motorFilter.frequency.value = 260;
-        motorFilter.Q.value = 1.4;
+        motorFilter.frequency.value = 280;
+        motorFilter.Q.value = 1.65;
         const motorGain = ctx.createGain();
         motorGain.gain.value = 0;
 
-        const motorOsc = ctx.createOscillator();
-        motorOsc.type = 'sawtooth';
-        motorOsc.frequency.value = 86;
+        const motorOscA = ctx.createOscillator();
+        motorOscA.type = 'sawtooth';
+        motorOscA.frequency.value = 76;
+        const motorOscB = ctx.createOscillator();
+        motorOscB.type = 'square';
+        motorOscB.frequency.value = 152;
+        const motorBMix = ctx.createGain();
+        motorBMix.gain.value = 0.24;
 
         const motorLfo = ctx.createOscillator();
         motorLfo.type = 'sine';
-        motorLfo.frequency.value = 16;
+        motorLfo.frequency.value = 18;
         const motorLfoGain = ctx.createGain();
-        motorLfoGain.gain.value = 12;
+        motorLfoGain.gain.value = 11;
         motorLfo.connect(motorLfoGain);
-        motorLfoGain.connect(motorOsc.frequency);
+        motorLfoGain.connect(motorOscA.frequency);
 
-        motorOsc.connect(motorFilter);
+        motorOscA.connect(motorFilter);
+        motorOscB.connect(motorBMix);
+        motorBMix.connect(motorFilter);
         motorFilter.connect(motorGain);
         motorGain.connect(masterGain);
-        motorOsc.start();
+
+        // Exhaust air/raspy noise layer for realistic scooter/sport muffler texture
+        const motorNoiseSrc = ctx.createBufferSource();
+        motorNoiseSrc.buffer = noiseBuffer;
+        motorNoiseSrc.loop = true;
+        const motorNoiseFilter = ctx.createBiquadFilter();
+        motorNoiseFilter.type = 'bandpass';
+        motorNoiseFilter.frequency.value = 920;
+        motorNoiseFilter.Q.value = 1.3;
+        const motorNoiseGain = ctx.createGain();
+        motorNoiseGain.gain.value = 0;
+        motorNoiseSrc.connect(motorNoiseFilter);
+        motorNoiseFilter.connect(motorNoiseGain);
+        motorNoiseGain.connect(masterGain);
+
+        motorOscA.start();
+        motorOscB.start();
         motorLfo.start();
+        motorNoiseSrc.start();
+
+        // -------------------------------------------------------------------
+        // 3. LIVING BANDUNG STREET ENVIRONMENT SOUNDSCAPE (CITY WASH + WIND)
+        // -------------------------------------------------------------------
+        const envMasterFilter = ctx.createBiquadFilter();
+        envMasterFilter.type = 'lowpass';
+        envMasterFilter.frequency.value = 1800;
+        envMasterFilter.Q.value = 0.7;
+        envMasterFilter.connect(masterGain);
+
+        // Distant Jl. Dipati Ukur / Dago urban traffic murmur bed
+        const envCitySrc = ctx.createBufferSource();
+        envCitySrc.buffer = noiseBuffer;
+        envCitySrc.loop = true;
+        const envCityFilter = ctx.createBiquadFilter();
+        envCityFilter.type = 'lowpass';
+        envCityFilter.frequency.value = 210;
+        envCityFilter.Q.value = 0.8;
+        const envCityGain = ctx.createGain();
+        envCityGain.gain.value = 0;
+        envCitySrc.connect(envCityFilter);
+        envCityFilter.connect(envCityGain);
+        envCityGain.connect(envMasterFilter);
+
+        // Gentle Bandung tropical breeze rustling Angsana tree canopies
+        const envWindSrc = ctx.createBufferSource();
+        envWindSrc.buffer = noiseBuffer;
+        envWindSrc.loop = true;
+        const envWindFilter = ctx.createBiquadFilter();
+        envWindFilter.type = 'bandpass';
+        envWindFilter.frequency.value = 820;
+        envWindFilter.Q.value = 1.25;
+        const envWindGain = ctx.createGain();
+        envWindGain.gain.value = 0;
+        const envWindLfo = ctx.createOscillator();
+        envWindLfo.type = 'sine';
+        envWindLfo.frequency.value = 0.14;
+        const envWindLfoDepth = ctx.createGain();
+        envWindLfoDepth.gain.value = 240;
+        envWindLfo.connect(envWindLfoDepth);
+        envWindLfoDepth.connect(envWindFilter.frequency);
+
+        envWindSrc.connect(envWindFilter);
+        envWindFilter.connect(envWindGain);
+        envWindGain.connect(envMasterFilter);
+
+        envCitySrc.start();
+        envWindSrc.start();
+        envWindLfo.start();
 
         this.ctx = ctx;
         this.masterGain = masterGain;
+        this.noiseBuffer = noiseBuffer;
         this.carGain = carGain;
-        this.carOscA = carOscA;
-        this.carOscB = carOscB;
+        this.carFilter = carFilter;
+        this.carOscSub = carOscSub;
+        this.carOscMid = carOscMid;
+        this.carOscHarm = carOscHarm;
+        this.carFlutterLfo = carFlutterLfo;
+        this.carTireGain = carTireGain;
+        this.carTireFilter = carTireFilter;
+        this.carTireSrc = carTireSrc;
         this.motorGain = motorGain;
-        this.motorOsc = motorOsc;
+        this.motorFilter = motorFilter;
+        this.motorOscA = motorOscA;
+        this.motorOscB = motorOscB;
+        this.motorLfo = motorLfo;
         this.motorLfoGain = motorLfoGain;
+        this.motorNoiseGain = motorNoiseGain;
+        this.motorNoiseSrc = motorNoiseSrc;
+        this.envMasterFilter = envMasterFilter;
+        this.envCityGain = envCityGain;
+        this.envCitySrc = envCitySrc;
+        this.envWindGain = envWindGain;
+        this.envWindSrc = envWindSrc;
+        this.envWindLfo = envWindLfo;
       } catch {
         return false;
       }
@@ -107,18 +319,115 @@ export class TrafficAudioEngine {
     return true;
   }
 
-  private proximityAttenuation(dist: number, maxDist = 34): number {
+  private proximityAttenuation(dist: number, maxDist = 36): number {
     if (dist >= maxDist) return 0;
     const t = 1 - Math.max(0, dist) / maxDist;
     return t * t;
   }
 
+  /**
+   * Schedules a delicate procedural Bandung tropical bird chirp (kutilang / gereja)
+   * into the outdoor ambience bus so trees along Jl. Dipati Ukur feel alive.
+   */
+  private triggerBandungBirdChirp(outdoorFactor: number): void {
+    if (!this.ctx || !this.envMasterFilter) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const notes = 2 + Math.floor(this.nextRand() * 2);
+    const baseFreq = 2650 + this.nextRand() * 1150;
+    const peak = 0.011 * outdoorFactor;
+
+    for (let n = 0; n < notes; n += 1) {
+      const start = now + n * (0.11 + this.nextRand() * 0.06);
+      const dur = 0.065 + this.nextRand() * 0.04;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      const f0 = baseFreq * (0.94 + this.nextRand() * 0.18);
+      const f1 = f0 * (this.nextRand() > 0.45 ? 1.24 : 0.82);
+      osc.frequency.setValueAtTime(f0, start);
+      osc.frequency.exponentialRampToValueAtTime(f1, start + dur);
+
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(peak, start + dur * 0.28);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+      osc.connect(g);
+      g.connect(this.envMasterFilter);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+  }
+
+  /**
+   * Schedules a subtle distant Bandung city life accent (far-off soft horn echo
+   * or faint distant motorcycle rev) so the street corridor breathes organically.
+   */
+  private triggerDistantCityAccent(streetFactor: number): void {
+    if (!this.ctx || !this.envMasterFilter) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const isHornEcho = this.nextRand() > 0.48;
+
+    if (isHornEcho) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 460;
+      filter.Q.value = 2.0;
+      const g = ctx.createGain();
+      const peak = 0.014 * streetFactor;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      filter.connect(g);
+      g.connect(this.envMasterFilter);
+
+      for (const f of [410, 515]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now);
+        osc.connect(filter);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+    } else {
+      // Distant faint motorcycle throttle sweep down Dago
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(78, now);
+      osc.frequency.exponentialRampToValueAtTime(142, now + 0.55);
+      osc.frequency.exponentialRampToValueAtTime(92, now + 1.15);
+      filter.type = 'bandpass';
+      filter.frequency.value = 280;
+      filter.Q.value = 1.8;
+      const peak = 0.016 * streetFactor;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+      osc.connect(filter);
+      filter.connect(g);
+      g.connect(this.envMasterFilter);
+      osc.start(now);
+      osc.stop(now + 1.24);
+    }
+  }
+
   public update(params: TrafficAudioUpdateParams): void {
-    const carAtten = params.nearestCar ? this.proximityAttenuation(params.nearestCar.dist, 36) : 0;
+    const carAtten = params.nearestCar ? this.proximityAttenuation(params.nearestCar.dist, 38) : 0;
     const motorAtten = params.nearestMotor
-      ? this.proximityAttenuation(params.nearestMotor.dist, 30)
+      ? this.proximityAttenuation(params.nearestMotor.dist, 34)
       : 0;
-    const active = !params.muted && params.volume > 0.01 && (carAtten > 0.005 || motorAtten > 0.005);
+    const outdoorBlend = Math.max(0, Math.min(1, params.outdoorBlend ?? 0));
+    const streetProximity = Math.max(0, Math.min(1, params.streetProximity ?? 0.65));
+    const dtSec = Math.min(0.1, Math.max(0, params.dtSec ?? 0.016));
+
+    const hasEnvAmbience = outdoorBlend > 0.04;
+    const active =
+      !params.muted &&
+      params.volume > 0.01 &&
+      (carAtten > 0.005 || motorAtten > 0.005 || hasEnvAmbience);
 
     if (!active) {
       if (this.ctx && this.masterGain) {
@@ -133,22 +442,138 @@ export class TrafficAudioEngine {
     const vol = Math.max(0, Math.min(1, params.volume));
     this.masterGain.gain.setTargetAtTime(vol, now, 0.08);
 
-    if (this.carGain && this.carOscA && this.carOscB) {
+    // 1. Car / Angkot multi-harmonic engine + tire-on-asphalt noise + Doppler
+    if (
+      this.carGain &&
+      this.carFilter &&
+      this.carOscSub &&
+      this.carOscMid &&
+      this.carOscHarm &&
+      this.carFlutterLfo &&
+      this.carTireGain &&
+      this.carTireFilter
+    ) {
       const sp = params.nearestCar?.speedNorm ?? 0;
-      this.carGain.gain.setTargetAtTime(carAtten * (0.045 + sp * 0.055), now, 0.09);
-      this.carOscA.frequency.setTargetAtTime(48 + sp * 38, now, 0.09);
-      this.carOscB.frequency.setTargetAtTime(72 + sp * 56, now, 0.09);
+      const doppler = 1 + (params.nearestCar?.approachNorm ?? 0) * 0.085;
+      const baseHz = (38 + sp * 34) * doppler;
+
+      this.carGain.gain.setTargetAtTime(carAtten * (0.048 + sp * 0.052), now, 0.08);
+      this.carFilter.frequency.setTargetAtTime(145 + sp * 240, now, 0.09);
+      this.carOscSub.frequency.setTargetAtTime(baseHz, now, 0.07);
+      this.carOscMid.frequency.setTargetAtTime(baseHz * 2.0, now, 0.07);
+      this.carOscHarm.frequency.setTargetAtTime(baseHz * 3.02, now, 0.07);
+      this.carFlutterLfo.frequency.setTargetAtTime(11 + sp * 13, now, 0.1);
+
+      // Asphalt tire rolling noise rises smoothly with speed
+      this.carTireGain.gain.setTargetAtTime(carAtten * Math.min(1, sp) * 0.068, now, 0.09);
+      this.carTireFilter.frequency.setTargetAtTime((420 + sp * 420) * doppler, now, 0.09);
     }
 
-    if (this.motorGain && this.motorOsc && this.motorLfoGain) {
+    // 2. Throaty Indonesian motorcycle exhaust + overtaking throttle rev + Doppler
+    if (
+      this.motorGain &&
+      this.motorFilter &&
+      this.motorOscA &&
+      this.motorOscB &&
+      this.motorLfo &&
+      this.motorLfoGain &&
+      this.motorNoiseGain
+    ) {
       const sp = params.nearestMotor?.speedNorm ?? 0;
-      this.motorGain.gain.setTargetAtTime(motorAtten * (0.032 + sp * 0.042), now, 0.09);
-      this.motorOsc.frequency.setTargetAtTime(80 + sp * 68, now, 0.09);
-      this.motorLfoGain.gain.setTargetAtTime(8 + sp * 12, now, 0.09);
+      const revBoost = params.nearestMotor?.isOvertaking ? 1.22 : 1.0;
+      const doppler = 1 + (params.nearestMotor?.approachNorm ?? 0) * 0.095;
+      const baseHz = (68 + sp * 58) * revBoost * doppler;
+
+      this.motorGain.gain.setTargetAtTime(
+        motorAtten * (0.036 + sp * 0.044) * (params.nearestMotor?.isOvertaking ? 1.25 : 1.0),
+        now,
+        0.07
+      );
+      this.motorFilter.frequency.setTargetAtTime((220 + sp * 290) * revBoost, now, 0.08);
+      this.motorOscA.frequency.setTargetAtTime(baseHz, now, 0.06);
+      this.motorOscB.frequency.setTargetAtTime(baseHz * 2.0, now, 0.06);
+      this.motorLfo.frequency.setTargetAtTime((14 + sp * 16) * revBoost, now, 0.08);
+      this.motorLfoGain.gain.setTargetAtTime(7 + sp * 11 * revBoost, now, 0.08);
+      this.motorNoiseGain.gain.setTargetAtTime(
+        motorAtten * (0.012 + sp * 0.036) * revBoost,
+        now,
+        0.08
+      );
+    }
+
+    // 3. Living Bandung street environment ambience (city wash + tree wind + birds + accents)
+    if (this.envMasterFilter && this.envCityGain && this.envWindGain) {
+      const envCutoff = 260 + outdoorBlend * 2200;
+      this.envMasterFilter.frequency.setTargetAtTime(envCutoff, now, 0.16);
+      const cityLevel = outdoorBlend * (0.032 + streetProximity * 0.048);
+      const windLevel = outdoorBlend * (0.024 + (1 - streetProximity * 0.35) * 0.022);
+      this.envCityGain.gain.setTargetAtTime(cityLevel, now, 0.16);
+      this.envWindGain.gain.setTargetAtTime(windLevel, now, 0.18);
+
+      if (outdoorBlend > 0.25) {
+        this.birdCooldownSec -= dtSec;
+        if (this.birdCooldownSec <= 0) {
+          this.triggerBandungBirdChirp(outdoorBlend);
+          this.birdCooldownSec = 4.6 + this.nextRand() * 5.4;
+        }
+
+        this.distantAccentCooldownSec -= dtSec;
+        if (this.distantAccentCooldownSec <= 0) {
+          this.triggerDistantCityAccent(outdoorBlend * (0.45 + streetProximity * 0.55));
+          this.distantAccentCooldownSec = 11.5 + this.nextRand() * 10.5;
+        }
+      }
     }
   }
 
-  public playHorn(dist: number, isMotorcycle: boolean, urgent: boolean, volume: number, muted: boolean): void {
+  /**
+   * Synthesizes a realistic aerodynamic & tire air-whoosh burst when a fast car or
+   * motorcycle sweeps right past the player on Jl. Dipati Ukur.
+   */
+  public playPassByWhoosh(
+    dist: number,
+    speedNorm: number,
+    isMotorcycle: boolean,
+    volume: number,
+    muted: boolean
+  ): void {
+    if (muted || volume <= 0.01) return;
+    const atten = this.proximityAttenuation(dist, 11);
+    if (atten <= 0.04) return;
+    if (!this.ensureContext() || !this.ctx || !this.noiseBuffer) return;
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    const fStart = (isMotorcycle ? 760 : 580) * (0.85 + speedNorm * 0.35);
+    const fEnd = isMotorcycle ? 260 : 185;
+    filter.frequency.setValueAtTime(fStart, now);
+    filter.frequency.exponentialRampToValueAtTime(fEnd, now + 0.44);
+    filter.Q.value = 1.1;
+
+    const g = ctx.createGain();
+    const peak = Math.min(0.18, (isMotorcycle ? 0.11 : 0.16) * atten * speedNorm * volume);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
+
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    src.start(now, this.nextRand() * 1.5, 0.5);
+  }
+
+  public playHorn(
+    dist: number,
+    isMotorcycle: boolean,
+    urgent: boolean,
+    volume: number,
+    muted: boolean
+  ): void {
     if (muted || volume <= 0.01) return;
     const atten = this.proximityAttenuation(dist, 44);
     if (atten <= 0.01) return;
@@ -174,7 +599,7 @@ export class TrafficAudioEngine {
       filter.connect(gain);
       gain.connect(ctx.destination);
 
-      const freqs = isMotorcycle ? [685, 718] : [415, 523];
+      const freqs = isMotorcycle ? [685, 725] : [415, 523];
       for (const f of freqs) {
         const osc = ctx.createOscillator();
         osc.type = isMotorcycle ? 'square' : 'sawtooth';
@@ -199,36 +624,106 @@ export class TrafficAudioEngine {
 
     const ctx = this.ctx;
     const now = ctx.currentTime;
+
+    // 1. Heavy low-end bumper impact thud
     const thudOsc = ctx.createOscillator();
     const thudGain = ctx.createGain();
     thudOsc.type = 'triangle';
-    thudOsc.frequency.setValueAtTime(125, now);
-    thudOsc.frequency.exponentialRampToValueAtTime(34, now + 0.24);
+    thudOsc.frequency.setValueAtTime(120, now);
+    thudOsc.frequency.exponentialRampToValueAtTime(32, now + 0.24);
     thudGain.gain.setValueAtTime(0.32 * volume, now);
     thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
     thudOsc.connect(thudGain);
     thudGain.connect(ctx.destination);
     thudOsc.start(now);
     thudOsc.stop(now + 0.28);
+
+    // 2. Brief emergency tire brake screech chirp
+    const screechOsc = ctx.createOscillator();
+    const screechFilter = ctx.createBiquadFilter();
+    const screechGain = ctx.createGain();
+    screechOsc.type = 'sawtooth';
+    screechOsc.frequency.setValueAtTime(1480, now + 0.02);
+    screechOsc.frequency.exponentialRampToValueAtTime(980, now + 0.28);
+    screechFilter.type = 'bandpass';
+    screechFilter.frequency.value = 1280;
+    screechFilter.Q.value = 5.5;
+    screechGain.gain.setValueAtTime(0.0001, now + 0.02);
+    screechGain.gain.linearRampToValueAtTime(0.065 * volume, now + 0.05);
+    screechGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    screechOsc.connect(screechFilter);
+    screechFilter.connect(screechGain);
+    screechGain.connect(ctx.destination);
+    screechOsc.start(now + 0.02);
+    screechOsc.stop(now + 0.32);
+
+    // 3. Short asphalt clothing/skid scrape burst
+    if (this.noiseBuffer) {
+      const skidSrc = ctx.createBufferSource();
+      skidSrc.buffer = this.noiseBuffer;
+      const skidFilter = ctx.createBiquadFilter();
+      skidFilter.type = 'bandpass';
+      skidFilter.frequency.value = 780;
+      skidFilter.Q.value = 0.9;
+      const skidGain = ctx.createGain();
+      skidGain.gain.setValueAtTime(0.0001, now + 0.14);
+      skidGain.gain.linearRampToValueAtTime(0.1 * volume, now + 0.2);
+      skidGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+      skidSrc.connect(skidFilter);
+      skidFilter.connect(skidGain);
+      skidGain.connect(ctx.destination);
+      skidSrc.start(now + 0.14, 0.2, 0.42);
+    }
   }
 
   public dispose(): void {
     this.disposed = true;
-    try {
-      this.carOscA?.stop();
-      this.carOscB?.stop();
-      this.motorOsc?.stop();
-    } catch {
-      // ignore already stopped
-    }
+    const stopSafe = (node: { stop: () => void } | null) => {
+      try {
+        node?.stop();
+      } catch {
+        // ignore already stopped
+      }
+    };
+    stopSafe(this.carOscSub);
+    stopSafe(this.carOscMid);
+    stopSafe(this.carOscHarm);
+    stopSafe(this.carFlutterLfo);
+    stopSafe(this.carTireSrc);
+    stopSafe(this.motorOscA);
+    stopSafe(this.motorOscB);
+    stopSafe(this.motorLfo);
+    stopSafe(this.motorNoiseSrc);
+    stopSafe(this.envCitySrc);
+    stopSafe(this.envWindSrc);
+    stopSafe(this.envWindLfo);
+
     this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.masterGain = null;
+    this.noiseBuffer = null;
     this.carGain = null;
-    this.carOscA = null;
-    this.carOscB = null;
+    this.carFilter = null;
+    this.carOscSub = null;
+    this.carOscMid = null;
+    this.carOscHarm = null;
+    this.carFlutterLfo = null;
+    this.carTireGain = null;
+    this.carTireFilter = null;
+    this.carTireSrc = null;
     this.motorGain = null;
-    this.motorOsc = null;
+    this.motorFilter = null;
+    this.motorOscA = null;
+    this.motorOscB = null;
+    this.motorLfo = null;
     this.motorLfoGain = null;
+    this.motorNoiseGain = null;
+    this.motorNoiseSrc = null;
+    this.envMasterFilter = null;
+    this.envCityGain = null;
+    this.envCitySrc = null;
+    this.envWindGain = null;
+    this.envWindSrc = null;
+    this.envWindLfo = null;
   }
 }

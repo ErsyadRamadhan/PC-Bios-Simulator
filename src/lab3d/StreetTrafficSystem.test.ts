@@ -125,9 +125,115 @@ describe('StreetTrafficSystem', () => {
 
     expect(res.hit).not.toBeNull();
     expect(res.hit!.impactVelZ).toBeGreaterThan(0);
+    expect(res.hit!.impactVelZ).toBeLessThanOrEqual(5.6);
+    expect(Math.abs(res.hit!.impactVelX)).toBeLessThanOrEqual(2.1);
     expect(res.hit!.speed).toBeGreaterThanOrEqual(2.2);
     expect(res.hit!.pushOutZ).toBeGreaterThan(car.halfLength);
     expect(res.horns.some((h) => h.urgent)).toBe(true);
+
+    // Motorcycle hit produces an even gentler realistic knockdown
+    const motor = makeTrafficAgent({
+      id: 'speed-motor',
+      kind: 'MOTOR',
+      currentSpeed: 9,
+      cruiseSpeed: 9,
+      halfWidth: 0.44,
+      halfLength: 0.98,
+    });
+    motor.root.position.set(-36.5, 0, 0);
+    const mRes = stepStreetTraffic([motor], 1 / 60, {
+      x: -36.5,
+      groundY: 0,
+      z: 0.8,
+      isRagdoll: false,
+    });
+    expect(mRes.hit).not.toBeNull();
+    expect(mRes.hit!.isCar).toBe(false);
+    expect(mRes.hit!.impactVelZ).toBeLessThanOrEqual(4.2);
+  });
+
+  it('swerves left or right around a persistently blocking player within road curbs and merges back to lane', () => {
+    const car = makeTrafficAgent({
+      id: 'patient-car',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 5.8,
+      currentSpeed: 5.8,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+    });
+    car.root.position.set(-36.5, 0, -10);
+
+    let enteredAvoid = false;
+    let maxLateralDeviation = 0;
+    const player = { x: -36.5, groundY: 0, z: 0, isRagdoll: false };
+
+    for (let step = 0; step < 320; step += 1) {
+      stepStreetTraffic([car], 1 / 30, player);
+      if (car.maneuver === 'AVOID_PLAYER') {
+        enteredAvoid = true;
+      }
+      maxLateralDeviation = Math.max(maxLateralDeviation, Math.abs(car.root.position.x - car.laneX));
+      // Must never drive onto West or East sidewalk curbs
+      expect(car.root.position.x - car.halfWidth).toBeGreaterThanOrEqual(-43.05);
+      expect(car.root.position.x + car.halfWidth).toBeLessThanOrEqual(-33.95);
+    }
+
+    expect(enteredAvoid).toBe(true);
+    expect(maxLateralDeviation).toBeGreaterThan(1.2);
+    // Vehicle cleanly passed the blocking player and returned close to its home lane
+    expect(car.root.position.z).toBeGreaterThan(player.z + car.halfLength + 2.0);
+    expect(Math.abs(car.root.position.x - car.laneX)).toBeLessThan(0.4);
+  });
+
+  it('allows fast motorcycles to overtake slower vehicles ahead with banking lean and merge back cleanly', () => {
+    const slowAngkot = makeTrafficAgent({
+      id: 'slow-angkot',
+      kind: 'ANGKOT',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 4.8,
+      currentSpeed: 4.8,
+      halfWidth: 0.9,
+      halfLength: 2.15,
+    });
+    slowAngkot.root.position.set(-36.5, 0, 12);
+
+    const fastMotor = makeTrafficAgent({
+      id: 'fast-motor',
+      kind: 'MOTOR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 8.8,
+      currentSpeed: 8.8,
+      halfWidth: 0.44,
+      halfLength: 0.98,
+    });
+    fastMotor.root.position.set(-36.5, 0, 1);
+
+    let sawOvertake = false;
+    let maxLean = 0;
+    let maxLateralShift = 0;
+
+    for (let step = 0; step < 240; step += 1) {
+      stepStreetTraffic([slowAngkot, fastMotor], 1 / 30);
+      if (fastMotor.maneuver === 'OVERTAKE') {
+        sawOvertake = true;
+      }
+      maxLean = Math.max(maxLean, Math.abs(fastMotor.rollRad ?? 0));
+      maxLateralShift = Math.max(
+        maxLateralShift,
+        Math.abs(fastMotor.root.position.x - fastMotor.laneX)
+      );
+    }
+
+    expect(sawOvertake).toBe(true);
+    expect(maxLateralShift).toBeGreaterThan(1.2);
+    expect(maxLean).toBeGreaterThan(0.05);
+    // Motorcycle cleanly overtook and pulled ahead of the slower angkot
+    expect(fastMotor.root.position.z).toBeGreaterThan(slowAngkot.root.position.z + 2.5);
+    expect(Math.abs(fastMotor.root.position.x - fastMotor.laneX)).toBeLessThan(0.4);
   });
 
   it('resolves solid player collision against stopped and moving vehicles and supports roof standing', () => {
@@ -152,15 +258,20 @@ describe('StreetTrafficSystem', () => {
 });
 
 describe('TrafficAudioEngine', () => {
-  it('updates engine hum, plays horns/crashes, and disposes safely in jsdom', () => {
+  it('updates engine hum, Bandung street environment ambience, Doppler, pass-by whoosh, horns/crashes, and disposes safely in jsdom', () => {
     const engine = new TrafficAudioEngine();
     expect(() => {
       engine.update({
-        nearestCar: { dist: 8, speedNorm: 0.8 },
-        nearestMotor: { dist: 12, speedNorm: 0.9 },
+        nearestCar: { dist: 8, speedNorm: 0.8, approachNorm: 0.6 },
+        nearestMotor: { dist: 10, speedNorm: 1.1, approachNorm: -0.4, isOvertaking: true },
         volume: 0.7,
         muted: false,
+        outdoorBlend: 1.0,
+        streetProximity: 0.9,
+        dtSec: 0.016,
       });
+      engine.playPassByWhoosh(4.5, 0.95, true, 0.7, false);
+      engine.playPassByWhoosh(5.2, 0.8, false, 0.7, false);
       engine.playHorn(6, false, false, 0.7, false);
       engine.playHorn(4, true, true, 0.7, false);
       engine.playImpactCrash(0.7, false);

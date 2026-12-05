@@ -4198,8 +4198,8 @@ export class LabSceneEngine {
       this.ragdollImpactJolt = Math.max(0, this.ragdollImpactJolt - dtSec * 3.6);
       const damp =
         this.jumpOffsetY <= 0.02
-          ? Math.exp(-4.9 * dtSec)
-          : Math.exp(-0.55 * dtSec);
+          ? Math.exp(-7.4 * dtSec)
+          : Math.exp(-1.15 * dtSec);
       this.ragdollVelX *= damp;
       this.ragdollVelZ *= damp;
       if (this.isAirborne) {
@@ -4400,25 +4400,25 @@ export class LabSceneEngine {
       this.verticalVelocity -= gravity * dtSec;
       this.jumpOffsetY += this.verticalVelocity * dtSec;
       if (this.jumpOffsetY <= 0) {
-        if (isRagdollActive && this.ragdollBounceCount === 0 && this.verticalVelocity < -2.4) {
-          // Primary GTA-style asphalt slam bounce with shock jolt & tumble transfer
-          this.jumpOffsetY = 0.04;
-          this.verticalVelocity = 2.45;
-          this.ragdollBounceCount = 1;
-          this.ragdollImpactJolt = 0.85;
-          this.ragdollVelX *= 0.76;
-          this.ragdollVelZ *= 0.76;
-          this.ragdollPitchRate *= -0.55;
-          this.ragdollRollRate *= -0.7;
-        } else if (isRagdollActive && this.ragdollBounceCount === 1 && this.verticalVelocity < -1.6) {
-          // Secondary smaller asphalt skid hop
-          this.jumpOffsetY = 0.025;
+        if (isRagdollActive && this.ragdollBounceCount === 0 && this.verticalVelocity < -2.1) {
+          // Grounded primary asphalt impact bounce with heavy energy absorption
+          this.jumpOffsetY = 0.03;
           this.verticalVelocity = 1.15;
+          this.ragdollBounceCount = 1;
+          this.ragdollImpactJolt = 0.78;
+          this.ragdollVelX *= 0.56;
+          this.ragdollVelZ *= 0.56;
+          this.ragdollPitchRate *= -0.45;
+          this.ragdollRollRate *= -0.6;
+        } else if (isRagdollActive && this.ragdollBounceCount === 1 && this.verticalVelocity < -1.1) {
+          // Small realistic settle hop before sliding to a halt
+          this.jumpOffsetY = 0.015;
+          this.verticalVelocity = 0.45;
           this.ragdollBounceCount = 2;
-          this.ragdollImpactJolt = 0.45;
-          this.ragdollVelX *= 0.68;
-          this.ragdollVelZ *= 0.68;
-          this.ragdollPitchRate *= 0.35;
+          this.ragdollImpactJolt = 0.35;
+          this.ragdollVelX *= 0.48;
+          this.ragdollVelZ *= 0.48;
+          this.ragdollPitchRate *= 0.3;
         } else {
           const impactNorm = THREE.MathUtils.clamp(Math.abs(this.verticalVelocity) / 6.2, 0.35, 1);
           this.jumpOffsetY = 0;
@@ -5434,12 +5434,32 @@ export class LabSceneEngine {
           lab.interactionMode === 'START' ||
           lab.interactionMode === 'PAUSED' ||
           (outdoorBlend < 0.05 && !lab.glassDoorOpen);
+        const streetProximity = THREE.MathUtils.clamp(
+          1 - Math.abs(this.playerPos.x - -38.5) / 48,
+          0.22,
+          1.0
+        );
+        const effectiveOutdoorAudio = lab.glassDoorOpen
+          ? Math.max(outdoorBlend, 0.24)
+          : outdoorBlend;
         this.trafficAudio.update({
           nearestCar: trafficRes?.nearestCar ?? null,
           nearestMotor: trafficRes?.nearestMotor ?? null,
           volume: lab.audioVolume,
           muted: trafficAudioMuted,
+          outdoorBlend: effectiveOutdoorAudio,
+          streetProximity,
+          dtSec,
         });
+        if (trafficRes?.passBy) {
+          this.trafficAudio.playPassByWhoosh(
+            trafficRes.passBy.dist,
+            trafficRes.passBy.speedNorm,
+            trafficRes.passBy.isMotorcycle,
+            lab.audioVolume,
+            trafficAudioMuted
+          );
+        }
         if (trafficRes && trafficRes.horns.length > 0) {
           for (const horn of trafficRes.horns) {
             const d = Math.hypot(this.playerPos.x - horn.x, this.playerPos.z - horn.z);
@@ -5738,28 +5758,31 @@ export class LabSceneEngine {
     this.playerPos.x = safeEject.x;
     this.playerPos.z = safeEject.z;
 
-    this.ragdollTotalSec = 2.85;
-    this.ragdollTimerSec = 2.85;
+    this.ragdollTotalSec = hit.isCar ? 2.45 : 2.15;
+    this.ragdollTimerSec = this.ragdollTotalSec;
     this.ragdollVelX = hit.impactVelX;
     this.ragdollVelZ = hit.impactVelZ;
     this.ragdollSpinAngle = 0;
     this.ragdollSpinRate =
-      (hit.impactVelX >= 0 ? 1 : -1) * (4.2 + Math.min(3.0, hit.speed * 0.25));
-    this.ragdollTumblePitch = -0.35;
-    this.ragdollPitchRate = -(5.2 + Math.min(3.5, hit.speed * 0.3));
+      (hit.impactVelX >= 0 ? 1 : -1) * (2.6 + Math.min(1.8, hit.speed * 0.18));
+    this.ragdollTumblePitch = -0.3;
+    this.ragdollPitchRate = -(3.2 + Math.min(2.0, hit.speed * 0.22));
     this.ragdollTumbleRoll = 0;
-    this.ragdollRollRate = (hit.impactVelX >= 0 ? -1 : 1) * 3.6;
+    this.ragdollRollRate = (hit.impactVelX >= 0 ? -1 : 1) * 2.4;
     this.ragdollBounceCount = 0;
-    this.ragdollImpactJolt = 1.0;
+    this.ragdollImpactJolt = 0.92;
     this.ragdollSeed = ((Math.abs(hit.vehicleZ * 13.7 + hit.speed * 7.3)) % 100) + 1;
     this.ragdollFaceDown = Math.floor(this.ragdollSeed) % 2 === 0;
-    this.ragdollFovKick = 9.5;
+    this.ragdollFovKick = hit.isCar ? 6.2 : 4.2;
     this.jumpPrepRemainingSec = 0;
     this.jumpBufferRemainingSec = 0;
     this.jumpLandingTimer = 0;
     this.isAirborne = true;
-    this.jumpOffsetY = Math.max(this.jumpOffsetY, 0.12);
-    this.verticalVelocity = 5.8 + Math.min(2.8, hit.speed * 0.36);
+    this.jumpOffsetY = Math.max(this.jumpOffsetY, 0.08);
+    // Grounded realistic hood-pop / knockdown arc (~0.25m - 0.42m apex, ~2.2m - 4.8m total travel)
+    this.verticalVelocity = hit.isCar
+      ? 2.45 + Math.min(1.15, hit.speed * 0.14)
+      : 1.85 + Math.min(0.85, hit.speed * 0.1);
     this.localAvatarYaw = Math.atan2(-hit.impactVelX, -hit.impactVelZ);
   }
 

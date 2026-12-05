@@ -817,6 +817,54 @@ export function buildDagoToUnikomStreetCorridor(
 
   // West sidewalk (UNIKOM Gedung side: x = -47.2 .. -43.7, z = -118 .. +84)
   addBox(roadGroup, 3.5, 0.16, 202.0, -45.45, SW_Y - 0.08, -17.0, sidewalkMat);
+  // Iconic UNIKOM Smart Building Medallion Sidewalk overlay (Photos 2 & 5: grey bays + double white bands + circular medallions)
+  const unikomMedallionTex = (() => {
+    const res = makeCanvas(256, 256);
+    if (!res) return null;
+    const { canvas, ctx } = res;
+    ctx.fillStyle = '#9aa0a6';
+    ctx.fillRect(0, 0, 256, 256);
+    // Subtle tile seam grid
+    ctx.strokeStyle = 'rgba(64, 68, 72, 0.32)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i <= 256; i += 32) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 256);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(256, i);
+      ctx.stroke();
+    }
+    // Crisp double white transverse granite divider stripes
+    ctx.fillStyle = '#e8eaed';
+    ctx.fillRect(0, 0, 256, 12);
+    ctx.fillRect(0, 20, 256, 10);
+    // Centered ornamental circular carved stone medallion
+    ctx.fillStyle = '#d5cfc2';
+    ctx.beginPath();
+    ctx.arc(128, 142, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7e7970';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = '#9c968a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(128, 142, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    return trackTex(configureTex(canvas, 1, 12, true));
+  })();
+  const unikomMedallionMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: unikomMedallionTex ?? undefined,
+      roughness: 0.84,
+      metalness: 0.03,
+    })
+  );
+  addBox(roadGroup, 3.2, 0.008, 41.2, -45.55, SW_Y + 0.018, -85.1, unikomMedallionMat);
   // East sidewalk (Kampus Dago side: x = -33.3 .. -29.8, split around gate z = 42.0..49.2)
   addBox(roadGroup, 3.5, 0.16, 160.0, -31.55, SW_Y - 0.08, -38.0, sidewalkMat);
   addBox(roadGroup, 3.5, 0.16, 34.8, -31.55, SW_Y - 0.08, 66.6, sidewalkMat);

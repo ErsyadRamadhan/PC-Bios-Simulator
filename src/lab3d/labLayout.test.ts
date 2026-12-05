@@ -1068,11 +1068,26 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(ontoUnikommartApron).toEqual({ x: -25.0, z: -3.5 });
     expect(getCourtyardGroundY(-25.0, -3.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const blockedUnikommartWall = resolvePlayerMovement(-24.2, -3.5, -22.5, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedUnikommartWall.x).toBeLessThan(-23.5);
+    const blockedUnikommartWall = resolvePlayerMovement(-21.2, -3.5, -19.5, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedUnikommartWall.x).toBeLessThan(-20.5);
 
     const blockedUnikommartSuv = resolvePlayerMovement(-26.2, -0.5, -26.2, 1.45, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedUnikommartSuv.z).toBeLessThan(0.45);
+
+    // 3D. Walk smoothly from Jl. Dipati Ukur West sidewalk into Warung Nasi SPG forecourt & through open sliding doorway into tiled interior
+    const ontoWarungSpgForecourt = resolvePlayerMovement(-46.2, -22.1, -49.5, -22.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoWarungSpgForecourt).toEqual({ x: -49.5, z: -22.1 });
+    expect(getCourtyardGroundY(-49.5, -22.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+
+    const insideWarungSpg = resolvePlayerMovement(-49.5, -22.1, -54.5, -22.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(insideWarungSpg).toEqual({ x: -54.5, z: -22.1 });
+    expect(getCourtyardGroundY(-54.5, -22.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+
+    // Verify cyan-circle north dividing wall & interior food display vitrine block cleanly
+    const blockedWarungNorthWall = resolvePlayerMovement(-49.5, -24.5, -49.5, -25.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedWarungNorthWall.z).toBe(-24.5);
+    const blockedWarungEtalase = resolvePlayerMovement(-53.5, -22.1, -53.5, -23.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedWarungEtalase.z).toBe(-22.1);
 
     // 4. Verify all real-life satellite-matched Bandung street & UNIKOM Gedung 3D landmarks exist in the scene
     const scene = new THREE.Scene();

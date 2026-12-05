@@ -229,7 +229,7 @@ interface AvatarEntry {
 const VARIANT_ASSETS: Record<AvatarVariant, VariantAssetUrls> = {
   male: {
     modelUrl: '/models/avatars/technician-male.glb',
-    targetHeight: 1.76,
+    targetHeight: 1.7,
     clips: {
       idle: '/models/animations/M_Standing_Idle_001.glb',
       walk: '/models/animations/M_Walk_001.glb',
@@ -239,7 +239,7 @@ const VARIANT_ASSETS: Record<AvatarVariant, VariantAssetUrls> = {
   },
   female: {
     modelUrl: '/models/avatars/technician-female.glb',
-    targetHeight: 1.66,
+    targetHeight: 1.6,
     clips: {
       idle: '/models/animations/F_Standing_Idle_Variations_001.glb',
       walk: '/models/animations/F_Walk_002.glb',

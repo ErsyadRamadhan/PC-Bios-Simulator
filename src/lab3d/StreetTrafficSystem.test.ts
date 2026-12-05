@@ -417,7 +417,7 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     expect(miracle.group.getObjectByName('UnikomMiracleInTotem')).toBeDefined();
     expect(miracle.group.getObjectByName('UnikomMiraclePiqieBanner')).toBeDefined();
     expect(miracle.group.getObjectByName('MiraclePkdGuard')).toBeDefined();
-    expect(miracle.carSlots).toHaveLength(4);
+    expect(miracle.carSlots).toHaveLength(5);
     expect(miracle.bikeSlots).toHaveLength(5);
 
     miracle.group.updateMatrixWorld(true);

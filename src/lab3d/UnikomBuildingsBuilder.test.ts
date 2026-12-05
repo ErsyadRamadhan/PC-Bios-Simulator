@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
+import { buildUnikommartAlfamart } from './UnikommartBuilder';
+import { buildWarungNasiSpg } from './WarungNasiSpgBuilder';
+import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
+import { COURTYARD_UPPER_Y, getCourtyardGroundY } from './labLayout';
 
 describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
   it('builds 1:1 Gedung Miracle and Gedung Baru Smart Building landmarks on the West side of Jl. Dipati Ukur', () => {
@@ -25,6 +29,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(handle.group.getObjectByName('UnikomSmartStoneLionStatue')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartEagleStatue')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartNorthBillboard')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomSmartNorthNeighborBlock')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomMonumentSign')).toBeDefined();
 
     handle.group.updateMatrixWorld(true);
@@ -35,9 +40,156 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     // Must stay strictly West of Jl. Dipati Ukur asphalt (x <= -46.8) and North of z = -25
     expect(bounds.max.x).toBeLessThanOrEqual(-46.8);
     expect(bounds.max.z).toBeLessThanOrEqual(-25.0);
-    // Smart Building curved rooftop glass pavilion rises over 38m tall
-    expect(bounds.max.y).toBeGreaterThan(38.0);
+    // True 1:1 Smart Building 8-story tower + 3-tier rooftop aqua-teal glass canopy rises >= 44.5m above groundY!
+    expect(bounds.max.y - (-0.14)).toBeGreaterThanOrEqual(44.5);
+
+    // Eagle statue must perch elevated on top of the North natural-stone retaining wall (> groundY + 3.0m)
+    const eagleStatue = handle.group.getObjectByName('UnikomSmartEagleStatue')!;
+    const eagleBox = new THREE.Box3().setFromObject(eagleStatue);
+    expect(eagleBox.min.y - (-0.14)).toBeGreaterThan(3.0);
+
+    // Verify Miracle standing PKD guard matches realistic 1.70-1.80m human scale
+    const pkdGuard = handle.group.getObjectByName('MiraclePkdGuard');
+    expect(pkdGuard).toBeDefined();
+    const guardBox = new THREE.Box3().setFromObject(pkdGuard!);
+    const guardHeight = guardBox.max.y - guardBox.min.y;
+    expect(guardHeight).toBeGreaterThanOrEqual(1.7);
+    expect(guardHeight).toBeLessThanOrEqual(1.85);
+
+    // Verify 1:1 scaled Gedung Miracle center tower (>= 26.5m), left UTV/BNI wing (>= 23.0m), 8 extra scooters, deep cobble plaza (>= 11m), and compact IN >>> totem (<= 2.45m)
+    const centerTower = handle.group.getObjectByName('UnikomMiracleCenterTower')!;
+    const towerBox = new THREE.Box3().setFromObject(centerTower);
+    expect(towerBox.max.y - (-0.14)).toBeGreaterThanOrEqual(26.5);
+
+    const leftWing = handle.group.getObjectByName('UnikomMiracleLeftWingBody')!;
+    const leftWingBox = new THREE.Box3().setFromObject(leftWing);
+    expect(leftWingBox.max.y - (-0.14)).toBeGreaterThanOrEqual(23.0);
+
+    expect(handle.miracleExtraBikeSlots.length).toBe(8);
+
+    const cobblePlaza = handle.group.getObjectByName('UnikomMiracleCobblePlaza')!;
+    const plazaBox = new THREE.Box3().setFromObject(cobblePlaza);
+    expect(plazaBox.max.x - plazaBox.min.x).toBeGreaterThanOrEqual(11.0);
+
+    const inTotem = handle.group.getObjectByName('UnikomMiracleInTotem')!;
+    const totemBox = new THREE.Box3().setFromObject(inTotem);
+    expect(totemBox.max.y - totemBox.min.y).toBeLessThanOrEqual(2.45);
 
     expect(() => handle.dispose()).not.toThrow();
+  });
+
+  it('scales Unikommart to realistic 1:1 human-to-building proportions with deep 10m apron, Foton box truck, wide dining pavilion, 4 GLB cars, and zero Kios intrusion', () => {
+    const swY = 1.26;
+    const mart = buildUnikommartAlfamart({ y: swY, anchorX: -19.8, anchorZ: -4.7 });
+    mart.group.updateMatrixWorld(true);
+
+    expect(mart.group.getObjectByName('UnikommartHippedRoof')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartDiningPavilion')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartBoxTruck')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartParkedSuv')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartParkedXpander')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartParkedAvanza')).toBeDefined();
+    expect(mart.group.getObjectByName('UnikommartParkedWhiteSuv')).toBeDefined();
+    expect(mart.extraCarSlots.length).toBe(3);
+    expect(mart.bikeSlots.length).toBe(3);
+
+    const roofBounds = new THREE.Box3().setFromObject(
+      mart.group.getObjectByName('UnikommartHippedRoof')!
+    );
+    // Grand steep hipped terracotta roof rises >= 10.2m above sidewalk level (realistic 1:1 Street View height!)
+    expect(roofBounds.max.y - swY).toBeGreaterThanOrEqual(10.2);
+    // Must stay strictly West of Kios/Lab intrusion guard (x <= -12.0)
+    expect(roofBounds.max.x).toBeLessThanOrEqual(-12.0);
+
+    const pavilionBounds = new THREE.Box3().setFromObject(
+      mart.group.getObjectByName('UnikommartDiningPavilion')!
+    );
+    expect(pavilionBounds.max.z - pavilionBounds.min.z).toBeGreaterThanOrEqual(10.0);
+    expect(pavilionBounds.max.z).toBeLessThanOrEqual(14.5);
+    expect(pavilionBounds.max.x).toBeLessThanOrEqual(-23.0);
+
+    // Standing customer on Unikommart porch matches realistic 1.70-1.80m human scale
+    const porchCustomer = mart.group.getObjectByName('UnikommartPorchCustomer');
+    expect(porchCustomer).toBeDefined();
+    const custBox = new THREE.Box3().setFromObject(porchCustomer!);
+    const custHeight = custBox.max.y - custBox.min.y;
+    expect(custHeight).toBeGreaterThanOrEqual(1.7);
+    expect(custHeight).toBeLessThanOrEqual(1.82);
+
+    // Unikommart sidewalk props must stay strictly on the trimmed 2.30m East sidewalk (x >= -32.2)
+    const martBounds = new THREE.Box3().setFromObject(mart.group);
+    expect(martBounds.min.x).toBeGreaterThanOrEqual(-32.2);
+
+    expect(() => mart.dispose()).not.toThrow();
+  });
+
+  it('calibrates Jl. Dipati Ukur asphalt to 1:1 human scale (12.80m wide), North horizon vista, dynamic GLB vehicle subtrees, and synchronized ground heights', () => {
+    const street = buildDagoToUnikomStreetCorridor({ loadExternalModels: false });
+    street.staticGroup.updateMatrixWorld(true);
+
+    // Every parked GLB car/bike slot inside staticGroup must be excluded from static mesh batching
+    expect(street.dynamicSubtrees.length).toBeGreaterThanOrEqual(10);
+
+    const asphaltDeck = street.staticGroup.getObjectByName('JlDipatiUkurAsphaltDeck');
+    expect(asphaltDeck).toBeDefined();
+    const asphaltBox = new THREE.Box3().setFromObject(asphaltDeck!);
+    const roadWidth = asphaltBox.max.x - asphaltBox.min.x;
+    expect(roadWidth).toBeGreaterThanOrEqual(12.6);
+    expect(roadWidth).toBeLessThanOrEqual(13.2);
+
+    const horizon = street.staticGroup.getObjectByName('DipatiUkurNorthHorizonVista');
+    expect(horizon).toBeDefined();
+    const horizonBox = new THREE.Box3().setFromObject(horizon!);
+    expect(horizonBox.max.z).toBeLessThanOrEqual(-120.0);
+
+    // 95 Jl. Dipati Ukur far-left neighbor: 3-story enterable Warung Nasi SPG building
+    expect(street.staticGroup.getObjectByName('WarungNasiSpgNeighbor')).toBeDefined();
+    expect(street.staticGroup.getObjectByName('WarungSpgMainBanner')).toBeDefined();
+    expect(street.staticGroup.getObjectByName('WarungSpgCoffeeEateryL2')).toBeDefined();
+
+    // Ground height synchronization: deep Miracle plaza, expanded Unikommart apron, Warung Nasi SPG, and widened asphalt edges
+    expect(getCourtyardGroundY(-55.5, -55.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+    expect(getCourtyardGroundY(-54.5, -22.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+    expect(getCourtyardGroundY(-26.0, 5.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+    expect(getCourtyardGroundY(-44.0, -50.0)).toBeCloseTo(COURTYARD_UPPER_Y, 4);
+    expect(getCourtyardGroundY(-33.0, -50.0)).toBeCloseTo(COURTYARD_UPPER_Y, 4);
+
+    expect(() => street.dispose()).not.toThrow();
+  });
+
+  it('builds 100% photo-matched 3-story enterable Warung Nasi SPG beside BNI with all 11 landmarks, pink Scoopy slot, and strict street bounds', () => {
+    const swY = 1.26;
+    const spg = buildWarungNasiSpg({ groundY: swY });
+    spg.group.updateMatrixWorld(true);
+
+    expect(spg.group.name).toBe('WarungNasiSpgNeighbor');
+    for (const partName of [
+      'WarungSpgMainBanner',
+      'WarungSpgGofoodHeader',
+      'WarungSpgCoffeeEateryL2',
+      'WarungSpgAtticL3',
+      'WarungSpgWhiteWoodDoor',
+      'WarungSpgInteriorDining',
+      'WarungSpgCyanCircleWall',
+      'WarungSpgLeMineraleKiosk',
+      'WarungSpgGoFoodBladeSign',
+      'WarungSpgScoopySlot',
+    ]) {
+      expect(spg.group.getObjectByName(partName)).toBeDefined();
+    }
+
+    expect(spg.bikeSlots).toHaveLength(1);
+    expect(spg.bikeSlots[0].variant).toBe('SCOOPY_RETRO');
+    expect(spg.bikeSlots[0].bodyHex).toBe(0xf48fb1);
+
+    const bounds = new THREE.Box3().setFromObject(spg.group);
+    const totalHeight = bounds.max.y - swY;
+    expect(totalHeight).toBeGreaterThanOrEqual(11.5);
+    expect(totalHeight).toBeLessThanOrEqual(13.5);
+    // Must stay strictly West of West sidewalk (-47.0) and strictly South of UNIKOM Miracle (-26.0)
+    expect(bounds.max.x).toBeLessThanOrEqual(-47.0);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-26.0);
+
+    expect(() => spg.dispose()).not.toThrow();
   });
 });

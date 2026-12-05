@@ -171,14 +171,20 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   // Checked before ROOM_DEPTH cutoff because Jl. Dipati Ukur extends North to z = -116 past the Lab North wall.
   if (x <= -29.6) {
     const onDipatiSidewalk =
-      (x >= -47.2 && x <= -43.7 && z >= -116.0 && z <= 82.0) ||
-      (x >= -33.3 && x <= -29.8 && z >= -116.0 && z <= 82.0 && (z < 42.0 || z > 49.2));
-    const onUnikomPlaza = x >= -54.0 && x <= -47.2 && z >= -106.0 && z <= -26.0;
-    return onDipatiSidewalk || onUnikomPlaza ? COURTYARD_UPPER_Y + 0.08 : COURTYARD_UPPER_Y;
+      (x >= -47.2 && x <= -44.9 && z >= -116.0 && z <= 82.0) ||
+      (x >= -32.1 && x <= -29.8 && z >= -116.0 && z <= 82.0 && (z < 42.0 || z > 49.2));
+    const onUnikomPlaza = x >= -58.5 && x <= -47.2 && z >= -109.0 && z <= -26.0;
+    const onWarungSpg = x >= -59.6 && x <= -47.2 && z >= -25.6 && z <= -20.2;
+    return onDipatiSidewalk || onUnikomPlaza || onWarungSpg
+      ? COURTYARD_UPPER_Y + 0.08
+      : COURTYARD_UPPER_Y;
   }
 
-  // Unikommart (Alfamart) front parking apron seamlessly flush with Jl. Dipati Ukur East sidewalk
-  if (x >= -29.8 && x <= -23.3 && z >= -11.8 && z <= 3.4) {
+  // Unikommart (Alfamart) deep front parking apron + extended dining pavilion seamlessly flush with Jl. Dipati Ukur East sidewalk
+  if (
+    (x >= -29.8 && x <= -19.8 && z >= -16.8 && z <= 3.8) ||
+    (x >= -29.8 && x <= -23.3 && z >= 3.6 && z <= 14.2)
+  ) {
     return COURTYARD_UPPER_Y + 0.08;
   }
 
@@ -428,30 +434,47 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5, maxZ: 42.5 },
   { id: 'kampus-dago-gate-pillar-s', minX: -26.7, maxX: -25.7, minZ: 48.7, maxZ: 49.7 },
   // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> RIGHT (-Z) to Gedung UNIKOM Miracle + Smart Building (z=-26..-106)
-  { id: 'dipati-west-south-ruko', minX: -49.0, maxX: -47.2, minZ: -26.0, maxZ: 82.0 },
-  { id: 'unikom-smart-building-front', minX: -56.2, maxX: -54.0, minZ: -106.0, maxZ: -26.0 },
-  { id: 'dipati-west-north-bound', minX: -49.0, maxX: -47.2, minZ: -116.0, maxZ: -106.0 },
+  { id: 'dipati-west-south-ruko', minX: -49.0, maxX: -47.2, minZ: -20.1, maxZ: 82.0 },
+  // Walk-in 3-story Warung Nasi SPG (Jl. Dipatiukur No.116, right beside BNI ATM: open sliding glass doorway z = -22.66 .. -21.58!)
+  { id: 'warung-spg-north-wall', minX: -61.6, maxX: -47.2, minZ: -25.85, maxZ: -25.45 },
+  { id: 'warung-spg-south-wall', minX: -61.6, maxX: -47.3, minZ: -20.35, maxZ: -19.95 },
+  { id: 'warung-spg-rear-wall', minX: -61.6, maxX: -58.3, minZ: -25.6, maxZ: -20.2 },
+  { id: 'warung-spg-front-left-glass', minX: -51.85, maxX: -51.35, minZ: -21.58, maxZ: -20.2 },
+  { id: 'warung-spg-front-right-door', minX: -51.85, maxX: -51.35, minZ: -25.6, maxZ: -22.66 },
+  { id: 'warung-spg-scoopy', minX: -50.8, maxX: -49.5, minZ: -25.2, maxZ: -23.9 },
+  { id: 'warung-spg-etalase', minX: -55.0, maxX: -52.0, minZ: -24.1, maxZ: -23.05 },
+  { id: 'warung-spg-le-minerale-kiosk', minX: -49.6, maxX: -47.5, minZ: -20.1, maxZ: -18.2 },
+  { id: 'unikom-smart-building-front', minX: -58.6, maxX: -54.0, minZ: -105.0, maxZ: -64.0 },
+  { id: 'unikom-miracle-building-front', minX: -59.6, maxX: -57.4, minZ: -64.0, maxZ: -26.0 },
+  { id: 'dipati-west-north-bound', minX: -49.0, maxX: -47.2, minZ: -116.0, maxZ: -108.8 },
   { id: 'unikom-monument-sign', minX: -49.2, maxX: -48.0, minZ: -61.2, maxZ: -54.8 },
   { id: 'unikom-pos-satpam', minX: -51.1, maxX: -48.1, minZ: -97.9, maxZ: -95.1 },
   { id: 'unikom-planter-near', minX: -49.0, maxX: -47.45, minZ: -44.0, maxZ: -26.0 },
   { id: 'unikom-planter-far', minX: -49.0, maxX: -47.45, minZ: -105.0, maxZ: -91.0 },
-  { id: 'unikom-miracle-col-n', minX: -51.85, maxX: -51.15, minZ: -41.35, maxZ: -40.65 },
-  { id: 'unikom-miracle-col-s', minX: -51.85, maxX: -51.15, minZ: -51.35, maxZ: -50.65 },
-  { id: 'unikom-smart-col-n', minX: -50.05, maxX: -49.35, minZ: -79.75, maxZ: -79.05 },
-  { id: 'unikom-smart-col-s', minX: -50.05, maxX: -49.35, minZ: -90.95, maxZ: -90.25 },
-  { id: 'unikom-plaza-car-near', minX: -52.35, maxX: -50.45, minZ: -35.6, maxZ: -31.4 },
-  { id: 'unikom-plaza-car-far', minX: -52.35, maxX: -50.45, minZ: -103.8, maxZ: -99.2 },
+  { id: 'unikom-miracle-col-n', minX: -53.6, maxX: -52.8, minZ: -46.9, maxZ: -46.2 },
+  { id: 'unikom-miracle-col-s', minX: -53.6, maxX: -52.8, minZ: -52.4, maxZ: -51.7 },
+  { id: 'unikom-smart-col-n', minX: -55.2, maxX: -54.0, minZ: -79.5, maxZ: -78.1 },
+  { id: 'unikom-smart-col-s', minX: -55.2, maxX: -54.0, minZ: -91.1, maxZ: -89.7 },
+  { id: 'unikom-plaza-car-near', minX: -56.6, maxX: -52.4, minZ: -43.0, maxZ: -35.6 },
+  { id: 'unikom-plaza-car-far', minX: -55.0, maxX: -53.0, minZ: -74.3, maxZ: -69.7 },
   { id: 'dipati-gerobak-batagor', minX: -31.05, maxX: -29.95, minZ: -39.1, maxZ: -36.9 },
   { id: 'dipati-gerobak-es-campur', minX: -31.05, maxX: -29.95, minZ: -57.1, maxZ: -54.9 },
+  { id: 'dipati-gerobak-soto-circlek', minX: -31.05, maxX: -29.95, minZ: -89.6, maxZ: -87.4 },
+  { id: 'dipati-parked-sedan-zebra', minX: -33.95, maxX: -32.15, minZ: -62.4, maxZ: -58.0 },
   { id: 'dipati-north-end-bound', minX: -56.5, maxX: -28.5, minZ: -118.0, maxZ: -115.5 },
   { id: 'dipati-south-end-bound', minX: -56.5, maxX: -28.5, minZ: 81.5, maxZ: 84.0 },
-  { id: 'dipati-east-north-of-unikommart', minX: -29.8, maxX: -28.2, minZ: -116.0, maxZ: -11.6 },
-  { id: 'dipati-east-between-unikommart-and-gate', minX: -29.8, maxX: -28.2, minZ: 3.2, maxZ: 41.8 },
-  { id: 'unikommart-building-body', minX: -23.5, maxX: -13.2, minZ: -11.6, maxZ: 3.2 },
-  { id: 'unikommart-apron-north-bound', minX: -29.8, maxX: -23.4, minZ: -12.0, maxZ: -11.5 },
-  { id: 'unikommart-apron-south-bound', minX: -29.8, maxX: -23.4, minZ: 3.1, maxZ: 3.6 },
-  { id: 'unikommart-parked-suv', minX: -28.4, maxX: -24.0, minZ: 0.4, maxZ: 2.5 },
-  { id: 'unikommart-parked-scooters', minX: -26.3, maxX: -24.2, minZ: -9.0, maxZ: -5.2 },
+  { id: 'dipati-east-north-of-unikommart', minX: -29.8, maxX: -28.2, minZ: -116.0, maxZ: -16.9 },
+  { id: 'dipati-east-between-unikommart-and-gate', minX: -29.8, maxX: -28.2, minZ: 14.3, maxZ: 41.8 },
+  { id: 'unikommart-building-body', minX: -20.5, maxX: -12.2, minZ: -13.5, maxZ: 3.7 },
+  { id: 'unikommart-dining-pavilion', minX: -25.1, maxX: -23.2, minZ: 3.6, maxZ: 14.1 },
+  { id: 'unikommart-apron-north-bound', minX: -29.8, maxX: -20.2, minZ: -17.1, maxZ: -16.6 },
+  { id: 'unikommart-apron-south-bound', minX: -29.8, maxX: -23.2, minZ: 14.0, maxZ: 14.5 },
+  { id: 'unikommart-box-truck', minX: -27.0, maxX: -21.8, minZ: -7.9, maxZ: -5.7 },
+  { id: 'unikommart-parked-suv', minX: -26.6, maxX: -22.0, minZ: 0.1, maxZ: 2.0 },
+  { id: 'unikommart-parked-xpander', minX: -29.2, maxX: -24.6, minZ: 4.5, maxZ: 6.7 },
+  { id: 'unikommart-parked-avanza', minX: -29.1, maxX: -24.7, minZ: 7.7, maxZ: 9.9 },
+  { id: 'unikommart-parked-whitesuv', minX: -29.0, maxX: -24.8, minZ: 10.9, maxZ: 13.1 },
+  { id: 'unikommart-parked-scooters', minX: -27.4, maxX: -22.8, minZ: -13.8, maxZ: -10.8 },
   { id: 'dipati-east-south-of-gate', minX: -29.8, maxX: -28.2, minZ: 49.4, maxZ: 82.0 },
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)

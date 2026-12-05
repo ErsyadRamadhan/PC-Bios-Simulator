@@ -1,0 +1,1503 @@
+import * as THREE from 'three';
+import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+
+export interface WarungSpgOptions {
+  groundY: number;
+}
+
+export interface WarungSpgBikeSlot {
+  bikeRoot: THREE.Group;
+  fallbackGroup: THREE.Group;
+  variant: OpenSourceBikeVariant;
+  bodyHex: number;
+  leanZ?: number;
+}
+
+export interface WarungSpgHandle {
+  group: THREE.Group;
+  bikeSlots: WarungSpgBikeSlot[];
+  dispose: () => void;
+}
+
+function makeCanvas(w: number, h: number): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+} | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  return { canvas, ctx };
+}
+
+function createRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+}
+
+function configureClampTex(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function configureRepeatTex(
+  canvas: HTMLCanvasElement,
+  repeatX: number,
+  repeatY: number,
+  isColor = true
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/**
+ * Photo 3 exact match: Iconic bright-green "WARUNG NASI SPG" horizontal storefront banner
+ * with red white-outlined headline, yellow black-outlined menu lines, Jl. Dipatiukur No.116 address,
+ * and 4 yellow-bordered rounded Sundanese food photo cards (2 left, 2 right).
+ */
+function createMainSpgBannerTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(1024, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  // Kelly-green sun-weathered vinyl backdrop
+  const bg = ctx.createLinearGradient(0, 0, 0, 256);
+  bg.addColorStop(0, '#36b247');
+  bg.addColorStop(0.5, '#2ea43d');
+  bg.addColorStop(1, '#258c34');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 256);
+
+  // Subtle weathered crease lines & edge grime
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  ctx.fillRect(0, 0, 1024, 8);
+  ctx.fillRect(0, 246, 1024, 10);
+
+  // Outer crisp yellow frame border
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(8, 8, 1008, 240);
+
+  // Helper to paint stylized realistic Sundanese food dish cards
+  const drawDishCard = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    plateBg: string,
+    dishColors: [string, string, string]
+  ) => {
+    drawRoundedRect(ctx, x, y, w, h, 10);
+    ctx.fillStyle = plateBg;
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // White ceramic plate / banana-leaf base
+    ctx.fillStyle = '#f3f4f6';
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.5, y + h * 0.54, w * 0.41, h * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main dish mound (ayam serundeng / ayam bakar / sambal / sayur)
+    ctx.fillStyle = dishColors[0];
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.48, y + h * 0.52, w * 0.28, h * 0.24, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = dishColors[1];
+    ctx.beginPath();
+    ctx.ellipse(x + w * 0.58, y + h * 0.44, w * 0.16, h * 0.14, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = dishColors[2];
+    ctx.beginPath();
+    ctx.arc(x + w * 0.32, y + h * 0.62, 10, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  // 2 stacked dish cards far left, 2 stacked dish cards far right
+  drawDishCard(20, 92, 92, 66, '#d6cfc2', ['#b45309', '#f59e0b', '#dc2626']);
+  drawDishCard(20, 166, 92, 66, '#d97706', ['#7c2d12', '#c2410c', '#15803d']);
+  drawDishCard(912, 92, 92, 66, '#e5e7eb', ['#b91c1c', '#f97316', '#fde047']);
+  drawDishCard(912, 166, 92, 66, '#cbd5e1', ['#14532d', '#3f6212', '#d97706']);
+
+  // Top bold red "WARUNG NASI SPG" with thick crisp white outline
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 76px "Impact", "Arial Black", sans-serif';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#ffffff';
+  ctx.strokeText('WARUNG NASI SPG', 512, 60);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillText('WARUNG NASI SPG', 512, 60);
+
+  // Line 2: NASI AYAM GORENG SERUNDENG
+  ctx.font = '900 37px "Impact", "Arial Black", sans-serif';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#142615';
+  ctx.strokeText('NASI AYAM GORENG SERUNDENG', 512, 134);
+  ctx.fillStyle = '#fde047';
+  ctx.fillText('NASI AYAM GORENG SERUNDENG', 512, 134);
+
+  // Line 3: AYAM BAKAR JOGJA DAN NASI RAMES
+  ctx.font = '900 35px "Impact", "Arial Black", sans-serif';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#142615';
+  ctx.strokeText('AYAM BAKAR JOGJA DAN NASI RAMES', 512, 184);
+  ctx.fillStyle = '#fde047';
+  ctx.fillText('AYAM BAKAR JOGJA DAN NASI RAMES', 512, 184);
+
+  // Bottom small yellow address strip
+  ctx.font = '800 17px Arial, sans-serif';
+  ctx.fillStyle = '#fef08a';
+  ctx.fillText('JL. DIPATIUKUR NO.116 HP. 0812-2353-1910  MENERIMA PESANAN', 512, 224);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photo 2 exact match: Sweeping red-coral + golden-orange GoFood transom sign
+ * ("Warung Nasi SPG, Dipatiukur / dapat dipesan di gofood" + right QR code & "Scan me!").
+ */
+function createGofoodHeaderTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 192);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  // Warm golden-orange right background
+  ctx.fillStyle = '#e4983f';
+  ctx.fillRect(0, 0, 512, 192);
+
+  // Sweeping GoFood coral-red left curved panel + dark maroon arc border
+  ctx.fillStyle = '#8b2f24';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(366, 0);
+  ctx.quadraticCurveTo(432, 96, 396, 192);
+  ctx.lineTo(0, 192);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#c9412e';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(352, 0);
+  ctx.quadraticCurveTo(418, 96, 382, 192);
+  ctx.lineTo(0, 192);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp white left typography
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 28px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Warung Nasi SPG,', 26, 40);
+  ctx.fillText('Dipatiukur', 26, 74);
+
+  ctx.fillStyle = '#fde68a';
+  ctx.font = '600 15px Arial, sans-serif';
+  ctx.fillText('dapat dipesan di', 26, 108);
+
+  // Circular white GoFood fork-knife icon + bold "gofood" wordmark
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(46, 142, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c9412e';
+  ctx.fillRect(40, 132, 3.5, 20);
+  ctx.fillRect(48, 132, 4.5, 20);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 32px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('gofood', 72, 144);
+
+  // Right white square QR code box
+  drawRoundedRect(ctx, 412, 16, 82, 82, 6);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  const qrRng = createRng(7741);
+  const cell = 6;
+  ctx.fillStyle = '#111827';
+  for (let r = 0; r < 11; r += 1) {
+    for (let col = 0; col < 11; col += 1) {
+      const inFinder =
+        (r < 3 && col < 3) || (r < 3 && col >= 8) || (r >= 8 && col < 3);
+      if (inFinder || qrRng() > 0.46) {
+        ctx.fillRect(420 + col * cell, 24 + r * cell, cell - 1, cell - 1);
+      }
+    }
+  }
+
+  // Yellow "Scan me!" pill & green Gojek badge at bottom right
+  drawRoundedRect(ctx, 414, 108, 78, 22, 10);
+  ctx.fillStyle = '#fef08a';
+  ctx.fill();
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '800 12px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Scan me!', 453, 120);
+
+  drawRoundedRect(ctx, 422, 148, 64, 30, 8);
+  ctx.fillStyle = '#15803d';
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 12px Arial, sans-serif';
+  ctx.fillText('gojek', 454, 164);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photo 4 exact match: Weathered dark forest-charcoal "COFFEE [crest] EATERY" banner over L2 window.
+ */
+function createCoffeeEateryBannerTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(768, 192);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  const grad = ctx.createLinearGradient(0, 0, 768, 192);
+  grad.addColorStop(0, '#1e2a24');
+  grad.addColorStop(0.5, '#252f2a');
+  grad.addColorStop(1, '#19231e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 768, 192);
+
+  // Subtle tropical foliage print silhouette on left/right edges
+  ctx.fillStyle = 'rgba(94, 138, 106, 0.22)';
+  for (let i = 0; i < 12; i += 1) {
+    ctx.beginPath();
+    ctx.ellipse(28 + (i % 3) * 28, 30 + i * 14, 34, 10, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(740 - (i % 3) * 28, 30 + i * 14, 34, 10, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Center circular vintage wreath crest medallion
+  ctx.strokeStyle = '#d6d3c8';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(384, 92, 54, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(214, 211, 200, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(384, 92, 46, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#e5e2d9';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'italic 700 22px Georgia, serif';
+  ctx.fillText('Senja', 384, 86);
+  ctx.font = '700 13px Arial, sans-serif';
+  ctx.fillText('★ ★', 384, 112);
+
+  // Flanking serif typography: COFFEE  [crest]  EATERY
+  ctx.fillStyle = '#e7e5dd';
+  ctx.font = '600 54px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('COFFEE', 306, 94);
+  ctx.textAlign = 'left';
+  ctx.fillText('EATERY', 462, 94);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photos 1 & 5: Tall vertical forest-green projecting GoFood blade billboard on left of L2.
+ */
+function createGoFoodBladeSignTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 512);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#235f39';
+  ctx.fillRect(0, 0, 256, 512);
+  ctx.strokeStyle = '#d1fae5';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, 236, 492);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 32px Arial, sans-serif';
+  ctx.fillText('WARUNG NASI', 128, 118);
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '900 36px Arial, sans-serif';
+  ctx.fillText('AYAM SPG', 128, 174);
+
+  // Curved white swoosh divider
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(34, 248);
+  ctx.quadraticCurveTo(128, 224, 222, 252);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '600 20px Arial, sans-serif';
+  ctx.fillText('Tersedia di', 128, 314);
+  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('GoFood', 128, 372);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photos 4 & 5: Round black projecting vintage coffee blade sign on right edge of L2.
+ */
+function createRoundCoffeeSignTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#181c1a';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#d4d4c8';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(128, 128, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#e7e5dd';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'italic 700 40px Georgia, serif';
+  ctx.fillText('Senja', 128, 112);
+  ctx.font = '700 18px Arial, sans-serif';
+  ctx.fillText('COFFEE & EATERY', 128, 158);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photo 4 exact match: Bright overcast sky + branching Bandung tree reflection on L2 3-pane window glass.
+ */
+function createReflectiveTreeWindowTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 384);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  const sky = ctx.createLinearGradient(0, 0, 0, 384);
+  sky.addColorStop(0, '#96a5ae');
+  sky.addColorStop(0.55, '#b8c3c8');
+  sky.addColorStop(1, '#586268');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 512, 384);
+
+  // Reflected dark branching Bandung tree limbs + leafy clusters
+  ctx.strokeStyle = 'rgba(26, 36, 31, 0.78)';
+  ctx.lineCap = 'round';
+  const branches: Array<[number, number, number, number, number]> = [
+    [130, 384, 155, 190, 14],
+    [155, 190, 72, 70, 8],
+    [155, 190, 236, 82, 9],
+    [350, 384, 330, 175, 13],
+    [330, 175, 255, 58, 7],
+    [330, 175, 445, 74, 8],
+  ];
+  for (const [x1, y1, x2, y2, lw] of branches) {
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  const rng = createRng(4112);
+  for (let i = 0; i < 65; i += 1) {
+    ctx.fillStyle =
+      i % 2 === 0 ? 'rgba(32, 46, 38, 0.62)' : 'rgba(54, 72, 58, 0.44)';
+    ctx.beginPath();
+    ctx.arc(rng() * 512, rng() * 240, 12 + rng() * 26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Reflected dark horizontal street wires
+  ctx.strokeStyle = 'rgba(20, 24, 28, 0.45)';
+  ctx.lineWidth = 2;
+  for (const wy of [210, 248, 286]) {
+    ctx.beginPath();
+    ctx.moveTo(0, wy);
+    ctx.quadraticCurveTo(256, wy + 16, 512, wy - 6);
+    ctx.stroke();
+  }
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photos 1 & 5: Weathered grey concrete forecourt floor with lighter pale-grey rectangular cement repair patches.
+ */
+function createPatchedConcreteTexture(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
+  const diff = makeCanvas(512, 512);
+  const bump = makeCanvas(512, 512);
+  if (!diff || !bump) return null;
+  const { ctx } = diff;
+  const { ctx: bctx } = bump;
+  const rng = createRng(6291);
+
+  ctx.fillStyle = '#6c6862';
+  ctx.fillRect(0, 0, 512, 512);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, 512, 512);
+
+  // Mottled pavement aggregate & tire staining
+  for (let i = 0; i < 900; i += 1) {
+    const x = rng() * 512;
+    const y = rng() * 512;
+    const r = 2 + rng() * 14;
+    const v = 90 + Math.floor(rng() * 44);
+    ctx.fillStyle = `rgba(${v},${v - 2},${v - 5},0.16)`;
+    ctx.fillRect(x, y, r, r);
+    const bv = 100 + Math.floor(rng() * 60);
+    bctx.fillStyle = `rgba(${bv},${bv},${bv},0.22)`;
+    bctx.fillRect(x, y, r * 0.6, r * 0.6);
+  }
+
+  // Characteristic lighter rectangular cement repair patches right in front of the entrance
+  const patches: Array<[number, number, number, number]> = [
+    [130, 175, 118, 92],
+    [235, 198, 128, 76],
+    [188, 278, 96, 58],
+  ];
+  for (const [px, py, pw, ph] of patches) {
+    ctx.fillStyle = 'rgba(182, 178, 168, 0.72)';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(72, 68, 62, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(px, py, pw, ph);
+  }
+
+  return {
+    map: configureClampTex(diff.canvas),
+    bumpMap: configureRepeatTex(bump.canvas, 2, 2, false),
+  };
+}
+
+/**
+ * Photos 1 & 5: Right weathered white dividing wall featuring 2 painted turquoise/cyan circles + black diagonal bar.
+ */
+function createCyanCircleWallTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const rng = createRng(8842);
+
+  // Dirty weathered Bandung cream-white plaster
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#dad6cb');
+  g.addColorStop(0.7, '#c7c1b2');
+  g.addColorStop(1, '#7f7868');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Rain streaks & mildew near bottom
+  for (let i = 0; i < 120; i += 1) {
+    ctx.fillStyle = `rgba(74, 68, 56, ${0.06 + rng() * 0.14})`;
+    ctx.fillRect(rng() * 512, 140 + rng() * 116, 4 + rng() * 14, 16 + rng() * 60);
+  }
+
+  // 2 iconic turquoise/cyan painted circles
+  ctx.fillStyle = '#4cb8b5';
+  ctx.beginPath();
+  ctx.arc(218, 134, 42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(326, 172, 46, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dark charcoal diagonal stripe slashing downward across the circles
+  ctx.strokeStyle = '#1c2321';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(182, 86);
+  ctx.lineTo(395, 224);
+  ctx.stroke();
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photo 2: Glossy off-white 40x40cm ceramic tile grid for the walk-in interior floor.
+ */
+function createWhiteCeramicTileTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 512);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#e5e7eb';
+  ctx.fillRect(0, 0, 512, 512);
+  const step = 64;
+  for (let y = 0; y < 512; y += step) {
+    for (let x = 0; x < 512; x += step) {
+      const shade = ((x / step + y / step) % 2 === 0 ? 236 : 229);
+      ctx.fillStyle = `rgb(${shade},${shade + 1},${shade + 2})`;
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+    }
+  }
+  ctx.strokeStyle = '#9ca3af';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 512; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 512);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(512, i);
+    ctx.stroke();
+  }
+  return configureRepeatTex(canvas, 3, 2, true);
+}
+
+/**
+ * Photo 1 far-left: Bright sky-blue "Le Minerale" street umbrella valance texture.
+ */
+function createLeMineraleValanceTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 128);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#24a4df';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(0, 96);
+  ctx.quadraticCurveTo(256, 72, 512, 100);
+  ctx.lineTo(512, 128);
+  ctx.lineTo(0, 128);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'italic 900 44px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Le Minerale', 256, 52);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photo 2: Small white printed notice papers taped at eye level onto the glass storefront panes.
+ */
+function createDoorPaperNoticeTexture(title: string, sub: string): THREE.CanvasTexture | null {
+  const c = makeCanvas(192, 160);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 192, 160);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, 180, 148);
+  ctx.fillStyle = '#111827';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 22px Arial, sans-serif';
+  ctx.fillText(title, 96, 56);
+  ctx.font = '600 15px Arial, sans-serif';
+  ctx.fillText(sub, 96, 102);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Photo 1 right front pillar: Small colorful vertical promo/campaign poster.
+ */
+function createPromoPosterTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(192, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(0, 0, 192, 256);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(0, 0, 192, 56);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 200, 192, 56);
+  // Stylized portrait silhouette
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.arc(96, 114, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e5b893';
+  ctx.beginPath();
+  ctx.arc(96, 122, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1e3a8a';
+  ctx.fillRect(58, 148, 76, 52);
+
+  ctx.fillStyle = '#111827';
+  ctx.font = '900 26px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('BANDUNG', 96, 232);
+
+  return configureClampTex(canvas);
+}
+
+/**
+ * Builds the 100% photo-faithful, 3-story, enterable **Warung Nasi SPG** (`Jl. Dipatiukur No. 116`)
+ * immediately South (`+Z`) of BNI ATM / Gedung Miracle UNIKOM along Jl. Dipati Ukur.
+ */
+export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
+  const { groundY: SW_Y } = options;
+  const root = new THREE.Group();
+  root.name = 'WarungNasiSpgNeighbor';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    geometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    materials.push(m);
+    return m;
+  };
+  const trackTex = <T extends THREE.Texture | null | undefined>(t: T): T => {
+    if (t) textures.push(t);
+    return t;
+  };
+
+  const addBox = (
+    parent: THREE.Object3D,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    mat: THREE.Material,
+    name?: string,
+    castShadow = false
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, d)), mat);
+    mesh.position.set(x, y, z);
+    if (name) mesh.name = name;
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // =========================================================================
+  // 1. PROCEDURAL TEXTURES & AUTHENTIC BANDUNG MATERIALS
+  // =========================================================================
+  const mainBannerTex = trackTex(createMainSpgBannerTexture());
+  const gofoodHeaderTex = trackTex(createGofoodHeaderTexture());
+  const coffeeBannerTex = trackTex(createCoffeeEateryBannerTexture());
+  const gofoodBladeTex = trackTex(createGoFoodBladeSignTexture());
+  const roundCoffeeTex = trackTex(createRoundCoffeeSignTexture());
+  const reflectWindowTex = trackTex(createReflectiveTreeWindowTexture());
+  const patchedConcreteTex = createPatchedConcreteTexture();
+  if (patchedConcreteTex) {
+    trackTex(patchedConcreteTex.map);
+    trackTex(patchedConcreteTex.bumpMap);
+  }
+  const cyanWallTex = trackTex(createCyanCircleWallTexture());
+  const tileFloorTex = trackTex(createWhiteCeramicTileTexture());
+  const leMineraleTex = trackTex(createLeMineraleValanceTexture());
+  const leftNoticeTex = trackTex(createDoorPaperNoticeTexture('BUKA', 'GESER PINTU'));
+  const rightNoticeTex = trackTex(createDoorPaperNoticeTexture('MOHON MAAF', 'TUTUP KEMBALI'));
+  const promoPosterTex = trackTex(createPromoPosterTexture());
+
+  const limeGreenL2Mat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x42b857, roughness: 0.72, metalness: 0.03 })
+  );
+  const doorFrameGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x35a344, roughness: 0.68, metalness: 0.04 })
+  );
+  const dustyPinkL3Mat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb47a6f, roughness: 0.84, metalness: 0.02 })
+  );
+  const darkCharcoalMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x202427, roughness: 0.78, metalness: 0.22 })
+  );
+  const corrugatedRoofMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2b2829, roughness: 0.72, metalness: 0.42 })
+  );
+  const zincCanopyMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x8d9296, roughness: 0.62, metalness: 0.48 })
+  );
+  const maroonGateMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x7a292d, roughness: 0.64, metalness: 0.36 })
+  );
+  const silverAluMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.28, metalness: 0.74 })
+  );
+  const whiteWoodDoorMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd9d8d0, roughness: 0.76, metalness: 0.03 })
+  );
+  const whiteWindowTrimMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe7e9e4, roughness: 0.66, metalness: 0.04 })
+  );
+  const styrofoamMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xeeece6, roughness: 0.88, metalness: 0.0 })
+  );
+  const weatheredConcreteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x87837a, roughness: 0.92, metalness: 0.02 })
+  );
+  const weatheredCreamMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd5d0c3, roughness: 0.88, metalness: 0.02 })
+  );
+  const rustyIronMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x4b352c, roughness: 0.82, metalness: 0.45 })
+  );
+  const patchedFloorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: patchedConcreteTex?.map ?? undefined,
+      bumpMap: patchedConcreteTex?.bumpMap ?? undefined,
+      bumpScale: 0.025,
+      roughness: 0.9,
+      metalness: 0.02,
+    })
+  );
+  const cyanWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: cyanWallTex ?? undefined,
+      roughness: 0.88,
+    })
+  );
+  const mainBannerMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: mainBannerTex ?? undefined,
+      roughness: 0.44,
+    })
+  );
+  const gofoodHeaderMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: gofoodHeaderTex ?? undefined,
+      roughness: 0.36,
+    })
+  );
+  const coffeeBannerMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: coffeeBannerTex ?? undefined,
+      roughness: 0.62,
+    })
+  );
+  const gofoodBladeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: gofoodBladeTex ?? undefined,
+      roughness: 0.42,
+    })
+  );
+  const roundCoffeeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: roundCoffeeTex ?? undefined,
+      roughness: 0.36,
+    })
+  );
+  const reflectWindowMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: reflectWindowTex ?? undefined,
+      roughness: 0.08,
+      metalness: 0.35,
+      clearcoat: 0.9,
+    })
+  );
+  const clearStoreGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xdbeafe,
+      transparent: true,
+      opacity: 0.36,
+      roughness: 0.08,
+      metalness: 0.15,
+      clearcoat: 0.85,
+    })
+  );
+  const darkAtticGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x111518, roughness: 0.2, metalness: 0.35 })
+  );
+  const tileFloorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: tileFloorTex ?? undefined,
+      roughness: 0.24,
+      metalness: 0.06,
+    })
+  );
+  const interiorGreenWallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcbe8c5, roughness: 0.8 })
+  );
+  const interiorCreamWallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf1f0e8, roughness: 0.82 })
+  );
+  const ledGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff8e7,
+      emissiveIntensity: 1.5,
+      roughness: 0.2,
+    })
+  );
+  const royalBlueClothMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.56, metalness: 0.05 })
+  );
+  const blueStoolMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.42, metalness: 0.08 })
+  );
+  const woodBrownMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.84 })
+  );
+  const stallGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.76 })
+  );
+  const leMineraleBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x24a4df, roughness: 0.52 })
+  );
+  const leMineraleValanceMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: leMineraleTex ?? undefined,
+      roughness: 0.48,
+      side: THREE.DoubleSide,
+    })
+  );
+  const redSignMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.38, metalness: 0.18 })
+  );
+  const rubberMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.92 })
+  );
+  const foodGoldMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 })
+  );
+  const foodBakarMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.6 })
+  );
+  const foodGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.72 })
+  );
+  const foodSambalMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 })
+  );
+  const plasticBagMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      transparent: true,
+      opacity: 0.78,
+      roughness: 0.5,
+    })
+  );
+  const helmetBlackMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x14161a,
+      roughness: 0.16,
+      metalness: 0.24,
+      clearcoat: 0.9,
+    })
+  );
+  const leftNoticeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: leftNoticeTex ?? undefined, roughness: 0.7 })
+  );
+  const rightNoticeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: rightNoticeTex ?? undefined, roughness: 0.7 })
+  );
+  const promoPosterMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: promoPosterTex ?? undefined, roughness: 0.65 })
+  );
+
+  // Structural layout anchors
+  const FRONT_X = -51.6;
+  const CENTER_Z = -22.9;
+  const WIDTH_Z = 5.4; // z = -20.20 .. -25.60
+  const DEPTH_X = 10.0; // x = -51.60 .. -61.60
+  const BODY_CX = FRONT_X - DEPTH_X * 0.5; // -56.60
+
+  // =========================================================================
+  // 2. FORECOURT YARD, CYAN-CIRCLE WALL, LE MINERALE KIOSK & PINK SCOOPY
+  // =========================================================================
+  const forecourtGroup = new THREE.Group();
+  forecourtGroup.name = 'WarungSpgForecourt';
+
+  // Patched concrete forecourt slab (x = -51.6 .. -47.2, z = -25.6 .. -20.2)
+  addBox(forecourtGroup, 4.4, 0.12, WIDTH_Z, -49.4, SW_Y - 0.055, CENTER_Z, patchedFloorMat);
+
+  // Right weathered white dividing wall with 2 cyan circles & diagonal bar (Photos 1 & 5)
+  const cyanWallGroup = new THREE.Group();
+  cyanWallGroup.name = 'WarungSpgCyanCircleWall';
+  // Stepped wall profile: taller near facade (2.45m), lower toward sidewalk (1.82m)
+  addBox(cyanWallGroup, 2.2, 2.45, 0.24, -50.5, SW_Y + 1.225, -25.65, weatheredCreamMat, undefined, true);
+  addBox(cyanWallGroup, 2.15, 1.82, 0.24, -48.32, SW_Y + 0.91, -25.65, weatheredCreamMat, undefined, true);
+  // Textured inner (+Z) face with exact 2 cyan circles & black diagonal bar
+  const cyanFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.28, 1.8)), cyanWallMat);
+  cyanFace.position.set(-49.42, SW_Y + 0.92, -25.52);
+  cyanWallGroup.add(cyanFace);
+  // Small colorful vertical promo poster on front-east pillar face
+  const posterFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.42, 0.62)), promoPosterMat);
+  posterFace.position.set(-47.23, SW_Y + 1.38, -25.65);
+  posterFace.rotation.y = Math.PI / 2;
+  cyanWallGroup.add(posterFace);
+  // Hinged rusty dark-iron vertical-bar gate leaf resting open against right wall
+  addBox(cyanWallGroup, 1.12, 0.05, 0.05, -47.82, SW_Y + 1.32, -25.46, rustyIronMat);
+  addBox(cyanWallGroup, 1.12, 0.05, 0.05, -47.82, SW_Y + 0.22, -25.46, rustyIronMat);
+  for (let gx = -48.32; gx <= -47.32; gx += 0.16) {
+    addBox(cyanWallGroup, 0.03, 1.14, 0.03, gx, SW_Y + 0.77, -25.46, rustyIronMat);
+  }
+  // Utility meter hood box tucked behind right wall
+  addBox(cyanWallGroup, 0.68, 0.56, 0.18, -50.8, SW_Y + 2.52, -25.64, zincCanopyMat);
+  forecourtGroup.add(cyanWallGroup);
+
+  // Left weathered mossy gate pillar + white flyers + open rusty iron gate leaf
+  addBox(forecourtGroup, 0.42, 1.72, 0.42, -47.5, SW_Y + 0.86, -20.22, weatheredConcreteMat, undefined, true);
+  addBox(forecourtGroup, 0.48, 0.1, 0.48, -47.5, SW_Y + 1.75, -20.22, weatheredCreamMat);
+  // Pasted white paper flyers on mossy pillar
+  addBox(forecourtGroup, 0.02, 0.26, 0.22, -47.28, SW_Y + 1.36, -20.22, styrofoamMat);
+  addBox(forecourtGroup, 0.02, 0.22, 0.18, -47.28, SW_Y + 0.96, -20.18, styrofoamMat);
+  // Folded rusty iron gate leaf along left forecourt edge
+  addBox(forecourtGroup, 1.08, 0.05, 0.05, -48.35, SW_Y + 1.24, -20.26, rustyIronMat);
+  addBox(forecourtGroup, 1.08, 0.05, 0.05, -48.35, SW_Y + 0.18, -20.26, rustyIronMat);
+  for (let gx = -48.85; gx <= -47.85; gx += 0.16) {
+    addBox(forecourtGroup, 0.03, 1.08, 0.03, gx, SW_Y + 0.71, -20.26, rustyIronMat);
+  }
+
+  // Photo 1 far-left: "Le Minerale" blue street umbrella beverage/snack kiosk (z = -18.30 .. -20.10)
+  const kioskGroup = new THREE.Group();
+  kioskGroup.name = 'WarungSpgLeMineraleKiosk';
+  // Dark-green wooden beverage stall counter + wooden display shelf
+  addBox(kioskGroup, 1.08, 1.06, 1.48, -48.62, SW_Y + 0.53, -19.22, stallGreenMat, undefined, true);
+  addBox(kioskGroup, 1.16, 0.07, 1.56, -48.62, SW_Y + 1.09, -19.22, woodBrownMat);
+  addBox(kioskGroup, 0.42, 0.56, 0.78, -48.32, SW_Y + 1.4, -19.52, woodBrownMat);
+  // Hanging translucent white plastic bags & snack packets along counter edge
+  for (const bz of [-19.65, -19.35, -18.95]) {
+    addBox(kioskGroup, 0.16, 0.34, 0.18, -48.04, SW_Y + 1.48, bz, plasticBagMat);
+  }
+  // Center pole + sky-blue pyramidal "Le Minerale" parasol umbrella (radius 0.92 -> strictly x <= -47.68!)
+  const umbPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.028, 0.032, 2.55, 8)),
+    silverAluMat
+  );
+  umbPole.position.set(-48.6, SW_Y + 1.28, -19.2);
+  kioskGroup.add(umbPole);
+  const umbCanopy = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(1.06, 0.52, 8)),
+    leMineraleBlueMat
+  );
+  umbCanopy.position.set(-48.6, SW_Y + 2.58, -19.2);
+  umbCanopy.castShadow = true;
+  kioskGroup.add(umbCanopy);
+  const umbValance = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.92, 0.92, 0.24, 8, 1, true)),
+    leMineraleValanceMat
+  );
+  umbValance.position.set(-48.6, SW_Y + 2.22, -19.2);
+  kioskGroup.add(umbValance);
+  forecourtGroup.add(kioskGroup);
+
+  // 2 stacked white styrofoam food boxes right beside the white wooden door + glossy black helmet resting on top
+  addBox(forecourtGroup, 0.42, 0.34, 0.38, -51.3, SW_Y + 0.17, -23.95, styrofoamMat, undefined, true);
+  addBox(forecourtGroup, 0.42, 0.34, 0.38, -51.3, SW_Y + 0.51, -23.95, styrofoamMat, undefined, true);
+  const helmetShell = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.14, 12, 10)),
+    helmetBlackMat
+  );
+  helmetShell.scale.set(1.08, 0.92, 1.0);
+  helmetShell.position.set(-51.3, SW_Y + 0.8, -23.95);
+  helmetShell.castShadow = true;
+  forecourtGroup.add(helmetShell);
+
+  // Parked pastel-pink & cream Honda Scoopy GLB slot (Photo 2 exact diagonal pose in front of white door!)
+  const bikeSlots: WarungSpgBikeSlot[] = [];
+  const scoopyRoot = new THREE.Group();
+  scoopyRoot.name = 'WarungSpgScoopySlot';
+  scoopyRoot.position.set(-50.15, SW_Y + 0.02, -24.55);
+  scoopyRoot.rotation.y = -0.9;
+
+  const scoopyFallback = new THREE.Group();
+  const pinkPaintMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xf48fb1,
+      roughness: 0.26,
+      metalness: 0.22,
+      clearcoat: 0.78,
+    })
+  );
+  for (const tz of [-0.52, 0.54]) {
+    const tire = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.21, 0.21, 0.1, 10)),
+      rubberMat
+    );
+    tire.rotation.z = Math.PI / 2;
+    tire.position.set(0, 0.21, tz);
+    scoopyFallback.add(tire);
+  }
+  addBox(scoopyFallback, 0.38, 0.36, 0.76, 0, 0.54, -0.24, pinkPaintMat, undefined, true);
+  addBox(scoopyFallback, 0.34, 0.14, 0.58, 0, 0.76, -0.22, darkCharcoalMat);
+  addBox(scoopyFallback, 0.38, 0.58, 0.32, 0, 0.64, 0.38, pinkPaintMat, undefined, true);
+  addBox(scoopyFallback, 0.32, 0.48, 0.14, 0, 0.6, 0.24, styrofoamMat);
+  addBox(scoopyFallback, 0.54, 0.05, 0.12, 0, 0.98, 0.36, silverAluMat);
+  addBox(scoopyFallback, 0.16, 0.12, 0.06, 0, 0.64, -0.64, redSignMat);
+  scoopyFallback.rotation.z = 0.08;
+  scoopyRoot.add(scoopyFallback);
+  forecourtGroup.add(scoopyRoot);
+  bikeSlots.push({
+    bikeRoot: scoopyRoot,
+    fallbackGroup: scoopyFallback,
+    variant: 'SCOOPY_RETRO',
+    bodyHex: 0xf48fb1,
+    leanZ: 0.08,
+  });
+
+  root.add(forecourtGroup);
+
+  // =========================================================================
+  // 3. GROUND FLOOR FACADE (y = 0 .. 4.32m, x = -51.60)
+  //    Main green WARUNG NASI SPG banner + GoFood QR header + maroon folding gate
+  //    + 3-panel aluminum glass storefront with OPEN doorway + molded white wood door
+  // =========================================================================
+  // Iconic Main Green "WARUNG NASI SPG" Horizontal Banner (y = 3.18 .. 4.30m)
+  const mainBannerGroup = new THREE.Group();
+  mainBannerGroup.name = 'WarungSpgMainBanner';
+  addBox(mainBannerGroup, 0.14, 1.12, 5.36, FRONT_X + 0.12, SW_Y + 3.74, CENTER_Z, darkCharcoalMat, undefined, true);
+  const mainBannerPlane = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(5.32, 1.08)),
+    mainBannerMat
+  );
+  mainBannerPlane.position.set(FRONT_X + 0.2, SW_Y + 3.74, CENTER_Z);
+  mainBannerPlane.rotation.y = Math.PI / 2;
+  mainBannerGroup.add(mainBannerPlane);
+  // Thin top rain drip hood over banner
+  addBox(mainBannerGroup, 0.26, 0.05, 5.42, FRONT_X + 0.16, SW_Y + 4.31, CENTER_Z, zincCanopyMat);
+  root.add(mainBannerGroup);
+
+  // Red-orange "Warung Nasi SPG, Dipatiukur / gofood" QR Transom Header (y = 2.26 .. 3.16m)
+  const gofoodHeaderGroup = new THREE.Group();
+  gofoodHeaderGroup.name = 'WarungSpgGofoodHeader';
+  addBox(gofoodHeaderGroup, 0.12, 0.9, 2.94, FRONT_X + 0.04, SW_Y + 2.71, -22.12, darkCharcoalMat);
+  const gofoodHeaderPlane = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.92, 0.88)),
+    gofoodHeaderMat
+  );
+  gofoodHeaderPlane.position.set(FRONT_X + 0.11, SW_Y + 2.71, -22.12);
+  gofoodHeaderPlane.rotation.y = Math.PI / 2;
+  gofoodHeaderGroup.add(gofoodHeaderPlane);
+  root.add(gofoodHeaderGroup);
+
+  // Folded dark-maroon steel harmonica gate stacks flanking left & right of glass storefront
+  for (let i = 0; i < 6; i += 1) {
+    // Left jamb stack (z = -20.36 .. -20.66)
+    addBox(root, 0.16, 3.16, 0.038, FRONT_X + 0.1, SW_Y + 1.58, -20.36 - i * 0.056, maroonGateMat, undefined, true);
+    // Right jamb stack (z = -23.58 .. -23.88)
+    addBox(root, 0.16, 3.16, 0.038, FRONT_X + 0.1, SW_Y + 1.58, -23.58 - i * 0.056, maroonGateMat, undefined, true);
+  }
+  // Vertical pull-handle bars on inner edges of folded maroon gate
+  addBox(root, 0.08, 0.32, 0.05, FRONT_X + 0.2, SW_Y + 1.15, -20.66, darkCharcoalMat);
+  addBox(root, 0.08, 0.32, 0.05, FRONT_X + 0.2, SW_Y + 1.15, -23.58, darkCharcoalMat);
+
+  // 3-Panel Silver Aluminum Glass Storefront (z = -20.66 .. -23.58, OPEN center doorway z = -21.58 .. -22.66!)
+  // Top & bottom aluminum tracks
+  addBox(root, 0.1, 0.06, 2.92, FRONT_X + 0.02, SW_Y + 2.24, -22.12, silverAluMat);
+  addBox(root, 0.1, 0.05, 0.92, FRONT_X + 0.02, SW_Y + 0.025, -21.12, silverAluMat);
+  addBox(root, 0.1, 0.05, 0.92, FRONT_X + 0.02, SW_Y + 0.025, -23.12, silverAluMat);
+  // 4 vertical silver aluminum jambs / mullions framing left fixed glass, center OPEN doorway, right fixed glass
+  for (const mz of [-20.68, -21.58, -22.66, -23.56]) {
+    addBox(root, 0.1, 2.26, 0.055, FRONT_X + 0.02, SW_Y + 1.13, mz, silverAluMat);
+  }
+  // Left & Right fixed clear glass panels (opacity 0.36 so white tiles, etalase & blue tables show clearly!)
+  addBox(root, 0.03, 2.18, 0.86, FRONT_X + 0.02, SW_Y + 1.13, -21.13, clearStoreGlassMat);
+  addBox(root, 0.03, 2.18, 0.86, FRONT_X + 0.02, SW_Y + 1.13, -23.11, clearStoreGlassMat);
+  // Small white taped paper notices at eye level on left & right glass panels (Photo 2!)
+  const leftPaper = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.32, 0.26)), leftNoticeMat);
+  leftPaper.position.set(FRONT_X + 0.045, SW_Y + 1.38, -21.13);
+  leftPaper.rotation.y = Math.PI / 2;
+  const rightPaper = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.34, 0.28)), rightNoticeMat);
+  rightPaper.position.set(FRONT_X + 0.045, SW_Y + 1.32, -23.11);
+  rightPaper.rotation.y = Math.PI / 2;
+  root.add(leftPaper, rightPaper);
+  // Dark-grey rubber doormat flat on threshold of open center doorway
+  addBox(root, 0.44, 0.015, 0.58, FRONT_X - 0.14, SW_Y + 0.018, -22.12, rubberMat);
+
+  // Right-Side Classic Cream-White Molded 6-Panel Indonesian Wooden Door (z = -23.98 .. -25.45)
+  const whiteDoorGroup = new THREE.Group();
+  whiteDoorGroup.name = 'WarungSpgWhiteWoodDoor';
+  // Bright green vertical masonry jamb trims flanking door
+  addBox(whiteDoorGroup, 0.22, 3.16, 0.22, FRONT_X - 0.04, SW_Y + 1.58, -24.02, doorFrameGreenMat);
+  addBox(whiteDoorGroup, 0.22, 3.16, 0.22, FRONT_X - 0.04, SW_Y + 1.58, -25.44, doorFrameGreenMat);
+  addBox(whiteDoorGroup, 0.22, 0.34, 1.62, FRONT_X - 0.04, SW_Y + 3.0, -24.73, doorFrameGreenMat);
+  // Dark recessed wooden ventilation transom grille above door
+  addBox(whiteDoorGroup, 0.14, 0.56, 1.18, FRONT_X - 0.06, SW_Y + 2.54, -24.73, darkCharcoalMat);
+  addBox(whiteDoorGroup, 0.16, 0.05, 1.18, FRONT_X - 0.03, SW_Y + 2.24, -24.73, whiteWoodDoorMat);
+  // White door leaf + raised molded relief panels + steel slide bolt
+  addBox(whiteDoorGroup, 0.12, 2.16, 1.06, FRONT_X - 0.04, SW_Y + 1.12, -24.73, whiteWoodDoorMat, undefined, true);
+  // 3 stacked raised molded door relief panels matching Photo 2
+  for (const [py, ph] of [
+    [1.82, 0.34],
+    [1.36, 0.42],
+    [0.58, 0.68],
+  ] as const) {
+    addBox(whiteDoorGroup, 0.035, ph, 0.72, FRONT_X + 0.035, SW_Y + py, -24.73, weatheredCreamMat);
+    addBox(whiteDoorGroup, 0.05, ph - 0.1, 0.56, FRONT_X + 0.045, SW_Y + py, -24.73, whiteWoodDoorMat);
+  }
+  // Horizontal steel slide bolt + keyhole
+  addBox(whiteDoorGroup, 0.05, 0.04, 0.22, FRONT_X + 0.05, SW_Y + 1.02, -24.34, silverAluMat);
+  // Black-and-white checkered ceramic doorstep tiles at door base
+  for (let i = 0; i < 4; i += 1) {
+    addBox(
+      whiteDoorGroup,
+      0.32,
+      0.06,
+      0.26,
+      FRONT_X + 0.14,
+      SW_Y + 0.03,
+      -24.34 - i * 0.26,
+      i % 2 === 0 ? darkCharcoalMat : whiteWindowTrimMat
+    );
+  }
+  root.add(whiteDoorGroup);
+
+  // =========================================================================
+  // 4. WALK-IN GROUND-FLOOR INTERIOR DINING HALL (x = -51.6 .. -59.2, z = -20.4 .. -25.4)
+  // =========================================================================
+  const interiorGroup = new THREE.Group();
+  interiorGroup.name = 'WarungSpgInteriorDining';
+
+  // Glossy white 40x40cm ceramic tile floor + interior ceiling + 2 glowing LED tube lamps
+  addBox(interiorGroup, 7.8, 0.08, 5.2, -55.4, SW_Y - 0.02, CENTER_Z, tileFloorMat);
+  addBox(interiorGroup, 8.0, 0.14, 5.2, -55.5, SW_Y + 3.16, CENTER_Z, interiorCreamWallMat);
+  for (const lx of [-53.8, -56.6]) {
+    addBox(interiorGroup, 1.25, 0.05, 0.1, lx, SW_Y + 3.06, -22.15, ledGlowMat);
+  }
+
+  // Hollow L1 exterior/interior side walls (South z = -20.25, North z = -25.55) + solid rear kitchen block
+  addBox(interiorGroup, DEPTH_X, 4.32, 0.22, BODY_CX, SW_Y + 2.16, -20.3, interiorGreenWallMat, undefined, true);
+  addBox(interiorGroup, DEPTH_X, 4.32, 0.22, BODY_CX, SW_Y + 2.16, -25.5, interiorGreenWallMat, undefined, true);
+  addBox(interiorGroup, 2.8, 4.32, WIDTH_Z, -60.2, SW_Y + 2.16, CENTER_Z, interiorCreamWallMat, undefined, true);
+  // Interior pale cream upper wall band
+  addBox(interiorGroup, 7.4, 1.5, 0.04, -55.3, SW_Y + 2.35, -20.42, interiorCreamWallMat);
+  addBox(interiorGroup, 7.4, 1.5, 0.04, -55.3, SW_Y + 2.35, -25.38, interiorCreamWallMat);
+
+  // Angled Glass-and-Aluminum Sundanese Food Display Vitrine ("Etalase", right side visible through right glass pane!)
+  addBox(interiorGroup, 2.55, 0.86, 0.72, -53.5, SW_Y + 0.43, -23.55, interiorCreamWallMat, undefined, true);
+  addBox(interiorGroup, 2.58, 0.05, 0.76, -53.5, SW_Y + 0.88, -23.55, silverAluMat);
+  // Glass vitrine enclosure + aluminum corner posts
+  addBox(interiorGroup, 2.5, 0.86, 0.66, -53.5, SW_Y + 1.32, -23.55, clearStoreGlassMat);
+  for (const ex of [-52.26, -53.5, -54.74]) {
+    addBox(interiorGroup, 0.045, 0.9, 0.045, ex, SW_Y + 1.32, -23.22, silverAluMat);
+    addBox(interiorGroup, 0.045, 0.9, 0.045, ex, SW_Y + 1.32, -23.88, silverAluMat);
+  }
+  addBox(interiorGroup, 2.54, 0.04, 0.7, -53.5, SW_Y + 1.76, -23.55, silverAluMat);
+  // 2 tiers of 6 stainless-steel food trays packed with Ayam Serundeng, Ayam Bakar, Sayur & Sambal
+  const foodMats = [foodGoldMat, foodBakarMat, foodGoldMat, foodGreenMat, foodSambalMat, foodBakarMat];
+  for (let i = 0; i < 6; i += 1) {
+    const fx = -52.52 - (i % 3) * 0.72;
+    const fy = i < 3 ? SW_Y + 0.96 : SW_Y + 1.36;
+    addBox(interiorGroup, 0.56, 0.06, 0.44, fx, fy, -23.55, silverAluMat);
+    addBox(interiorGroup, 0.48, 0.11, 0.36, fx, fy + 0.06, -23.55, foodMats[i]);
+  }
+
+  // 4 Authentic Dining Tables draped in vibrant royal-blue tablecloths + 8 royal-blue plastic stools (Photo 2!)
+  const tableSpecs: Array<[number, number]> = [
+    [-53.6, -21.25],
+    [-55.4, -21.25],
+    [-57.2, -21.25],
+    [-56.8, -23.35],
+  ];
+  for (const [tx, tz] of tableSpecs) {
+    // Table legs & royal-blue draped oilcloth top
+    addBox(interiorGroup, 1.18, 0.16, 0.76, tx, SW_Y + 0.7, tz, royalBlueClothMat, undefined, true);
+    for (const lx of [-0.52, 0.52]) {
+      for (const lz of [-0.32, 0.32]) {
+        addBox(interiorGroup, 0.06, 0.68, 0.06, tx + lx, SW_Y + 0.34, tz + lz, woodBrownMat);
+      }
+    }
+    // Red plastic tissue box + kecap/sambal bottle on table
+    addBox(interiorGroup, 0.16, 0.09, 0.11, tx + 0.22, SW_Y + 0.82, tz, redSignMat);
+    const bottle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.025, 0.028, 0.16, 8)), foodSambalMat);
+    bottle.position.set(tx - 0.18, SW_Y + 0.86, tz + 0.06);
+    interiorGroup.add(bottle);
+
+    // 2 royal-blue plastic stools ("kursi bakso biru") tucked at table
+    for (const sz of [-0.48, 0.48]) {
+      addBox(interiorGroup, 0.3, 0.05, 0.3, tx, SW_Y + 0.46, tz + sz, blueStoolMat);
+      for (const sx of [-0.11, 0.11]) {
+        addBox(interiorGroup, 0.04, 0.45, 0.04, tx + sx, SW_Y + 0.225, tz + sz, blueStoolMat);
+      }
+    }
+  }
+
+  // Rear Serving Counter, Stainless Rice Warmer ("Magic Jar") & Interior Menu Banner
+  addBox(interiorGroup, 0.82, 0.92, 3.8, -58.35, SW_Y + 0.46, -22.9, interiorCreamWallMat, undefined, true);
+  const magicJar = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.25, 0.42, 12)),
+    silverAluMat
+  );
+  magicJar.position.set(-58.35, SW_Y + 1.13, -23.6);
+  interiorGroup.add(magicJar);
+  const interiorMenuPlane = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.6, 0.68)),
+    mainBannerMat
+  );
+  interiorMenuPlane.position.set(-58.78, SW_Y + 2.22, -22.5);
+  interiorMenuPlane.rotation.y = Math.PI / 2;
+  interiorGroup.add(interiorMenuPlane);
+
+  root.add(interiorGroup);
+
+  // =========================================================================
+  // 5. FLOOR 2: LIME-GREEN "COFFEE EATERY" FACADE + 3-PANE WINDOW + BLADE SIGNS (y = 4.32 .. 7.72m)
+  // =========================================================================
+  const l2Group = new THREE.Group();
+  l2Group.name = 'WarungSpgCoffeeEateryL2';
+
+  // Main L2 building shell (rear solid masonry + vibrant kelly-lime-green East facade!)
+  addBox(l2Group, DEPTH_X, 3.4, WIDTH_Z, BODY_CX, SW_Y + 6.02, CENTER_Z, weatheredCreamMat, undefined, true);
+  addBox(l2Group, 0.14, 3.38, WIDTH_Z - 0.1, FRONT_X + 0.02, SW_Y + 6.02, CENTER_Z, limeGreenL2Mat);
+
+  // Dark charcoal vertical structural edge columns & heavy top header beam (Photos 1 & 4)
+  addBox(l2Group, 0.24, 3.45, 0.24, FRONT_X + 0.06, SW_Y + 6.04, -20.28, darkCharcoalMat);
+  addBox(l2Group, 0.24, 3.45, 0.24, FRONT_X + 0.06, SW_Y + 6.04, -25.52, darkCharcoalMat);
+  addBox(l2Group, 0.28, 0.44, WIDTH_Z + 0.08, FRONT_X + 0.06, SW_Y + 7.94, CENTER_Z, darkCharcoalMat);
+
+  // Large 3-Pane White Wooden-Frame Reflective Window (3.24m wide x 2.38m tall, centered z = -22.90)
+  addBox(l2Group, 0.16, 2.48, 3.38, FRONT_X + 0.08, SW_Y + 5.64, CENTER_Z, whiteWindowTrimMat);
+  const l2GlassPlane = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(3.2, 2.32)),
+    reflectWindowMat
+  );
+  l2GlassPlane.position.set(FRONT_X + 0.17, SW_Y + 5.64, CENTER_Z);
+  l2GlassPlane.rotation.y = Math.PI / 2;
+  l2Group.add(l2GlassPlane);
+  // Crisp white vertical wooden mullions dividing into 3 equal window panes
+  for (const mz of [CENTER_Z - 0.54, CENTER_Z + 0.54]) {
+    addBox(l2Group, 0.08, 2.38, 0.12, FRONT_X + 0.18, SW_Y + 5.64, mz, whiteWindowTrimMat);
+  }
+  addBox(l2Group, 0.18, 0.09, 3.42, FRONT_X + 0.12, SW_Y + 4.44, CENTER_Z, whiteWindowTrimMat);
+
+  // Weathered Dark "COFFEE [crest] EATERY" Banner across top of L2 3-pane window + gooseneck lamp (Photo 4!)
+  addBox(l2Group, 0.08, 0.74, 3.68, FRONT_X + 0.18, SW_Y + 7.06, CENTER_Z, darkCharcoalMat);
+  const coffeeBannerPlane = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(3.64, 0.7)),
+    coffeeBannerMat
+  );
+  coffeeBannerPlane.position.set(FRONT_X + 0.23, SW_Y + 7.06, CENTER_Z);
+  coffeeBannerPlane.rotation.y = Math.PI / 2;
+  l2Group.add(coffeeBannerPlane);
+  // Left bent gooseneck spotlight shining onto COFFEE EATERY sign
+  addBox(l2Group, 0.65, 0.04, 0.04, FRONT_X + 0.48, SW_Y + 7.26, -21.2, darkCharcoalMat);
+  addBox(l2Group, 0.18, 0.14, 0.16, FRONT_X + 0.76, SW_Y + 7.12, -21.2, silverAluMat);
+
+  // Right (-Z) Round Black Projecting Hanging Coffee Sign + Bracket + Bulb (Photos 4 & 5!)
+  const roundSignGroup = new THREE.Group();
+  roundSignGroup.position.set(FRONT_X + 0.45, SW_Y + 6.52, -25.66);
+  addBox(roundSignGroup, 0.62, 0.04, 0.04, -0.24, 0.44, 0, darkCharcoalMat);
+  const discBody = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 20)),
+    darkCharcoalMat
+  );
+  discBody.rotation.x = Math.PI / 2;
+  roundSignGroup.add(discBody);
+  const discFaceA = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.38, 20)), roundCoffeeMat);
+  discFaceA.position.z = 0.055;
+  const discFaceB = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.38, 20)), roundCoffeeMat);
+  discFaceB.position.z = -0.055;
+  discFaceB.rotation.y = Math.PI;
+  roundSignGroup.add(discFaceA, discFaceB);
+  l2Group.add(roundSignGroup);
+
+  // Left (+Z) Tall Angled Projecting Dark-Green GoFood Vertical Blade Billboard (Photos 1 & 5!)
+  const bladeGroup = new THREE.Group();
+  bladeGroup.name = 'WarungSpgGoFoodBladeSign';
+  bladeGroup.position.set(FRONT_X + 1.05, SW_Y + 6.02, -20.22);
+  bladeGroup.rotation.y = 0.28;
+  addBox(bladeGroup, 1.85, 3.45, 0.16, 0, 0, 0, darkCharcoalMat, undefined, true);
+  const bladeFaceS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.78, 3.36)), gofoodBladeMat);
+  bladeFaceS.position.z = 0.088;
+  const bladeFaceN = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.78, 3.36)), gofoodBladeMat);
+  bladeFaceN.position.z = -0.088;
+  bladeFaceN.rotation.y = Math.PI;
+  bladeGroup.add(bladeFaceS, bladeFaceN);
+  // Angled top spotlight bracket above GoFood blade billboard
+  addBox(bladeGroup, 0.05, 0.05, 0.72, 0.35, 1.45, 0.4, darkCharcoalMat);
+  addBox(bladeGroup, 0.18, 0.12, 0.16, 0.35, 1.42, 0.76, silverAluMat);
+  l2Group.add(bladeGroup);
+
+  // Small round red hanging drink sign directly below the GoFood blade billboard (y = 3.25m, Photo 1!)
+  const redDisc = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.1, 18)),
+    redSignMat
+  );
+  redDisc.rotation.x = Math.PI / 2;
+  redDisc.position.set(FRONT_X + 0.42, SW_Y + 3.25, -20.22);
+  l2Group.add(redDisc);
+
+  root.add(l2Group);
+
+  // =========================================================================
+  // 6. FLOOR 3: CORRUGATED MID CANOPY + DUSTY-PINK ATTIC + DARK CORRUGATED ROOF (y = 7.72 .. 12.25m)
+  // =========================================================================
+  const l3Group = new THREE.Group();
+  l3Group.name = 'WarungSpgAtticL3';
+
+  // Mid-level projecting weathered zinc rain canopy (y = 7.82m) + steel underside brackets
+  const midCanopy = addBox(
+    l3Group,
+    1.38,
+    0.07,
+    5.42,
+    FRONT_X + 0.68,
+    SW_Y + 7.88,
+    CENTER_Z,
+    zincCanopyMat,
+    undefined,
+    true
+  );
+  midCanopy.rotation.z = -0.14;
+  for (const bz of [-25.1, -23.65, -22.15, -20.7]) {
+    const strut = addBox(l3Group, 1.25, 0.045, 0.045, FRONT_X + 0.6, SW_Y + 7.7, bz, darkCharcoalMat);
+    strut.rotation.z = 0.24;
+  }
+
+  // Dusty-pink / faded terracotta plaster L3 upper room (y = 8.15 .. 10.65m)
+  addBox(l3Group, DEPTH_X, 2.5, WIDTH_Z, BODY_CX, SW_Y + 9.4, CENTER_Z, dustyPinkL3Mat, undefined, true);
+  // Horizontal recessed 2-pane dark attic window (2.60m wide x 1.14m tall) + white center divider
+  addBox(l3Group, 0.16, 1.22, 2.72, FRONT_X + 0.04, SW_Y + 9.48, CENTER_Z, whiteWindowTrimMat);
+  addBox(l3Group, 0.18, 1.12, 2.58, FRONT_X + 0.07, SW_Y + 9.48, CENTER_Z, darkAtticGlassMat);
+  addBox(l3Group, 0.2, 1.16, 0.07, FRONT_X + 0.09, SW_Y + 9.48, CENTER_Z, whiteWindowTrimMat);
+
+  // Wide overhanging dark-charcoal corrugated metal sloped roof (y = 10.65 .. 12.25m, projecting to x = -50.10!)
+  const roofPitch = addBox(
+    l3Group,
+    DEPTH_X + 1.65,
+    0.16,
+    5.64,
+    BODY_CX + 0.72,
+    SW_Y + 11.42,
+    CENTER_Z,
+    corrugatedRoofMat,
+    undefined,
+    true
+  );
+  roofPitch.rotation.z = -0.11;
+  // Front vertical corrugated metal roof valence fascia & mottled dark underside soffit
+  addBox(l3Group, 0.12, 0.72, 5.64, FRONT_X + 1.48, SW_Y + 11.12, CENTER_Z, corrugatedRoofMat, undefined, true);
+  // Corrugated metal ribs along the front roof overhang
+  for (let rz = -25.6; rz <= -20.2; rz += 0.34) {
+    addBox(l3Group, 0.15, 0.74, 0.04, FRONT_X + 1.5, SW_Y + 11.12, rz, darkCharcoalMat);
+  }
+  addBox(l3Group, 1.5, 0.1, 5.4, FRONT_X + 0.72, SW_Y + 10.68, CENTER_Z, weatheredConcreteMat);
+  // Rear roof ridge massing cleanly bringing total height to ~12.25m
+  addBox(l3Group, DEPTH_X - 0.6, 0.85, 5.42, BODY_CX - 0.3, SW_Y + 11.82, CENTER_Z, corrugatedRoofMat);
+
+  root.add(l3Group);
+
+  // =========================================================================
+  // 7. BANDUNG UTILITY POLE & TANGLED OVERHEAD BLACK CABLE BUNDLE (Photos 1, 3, 4, 5)
+  // =========================================================================
+  const cableGroup = new THREE.Group();
+  cableGroup.name = 'WarungSpgBandungWires';
+
+  // Dark weathered roadside utility pole at left forecourt corner (strictly x <= -47.45!)
+  const pole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.085, 0.11, 10.2, 8)),
+    darkCharcoalMat
+  );
+  pole.position.set(-47.55, SW_Y + 5.1, -19.75);
+  pole.castShadow = true;
+  cableGroup.add(pole);
+
+  // Coiled black fiber-optic cable loops hanging on the pole (Photo 1 left!)
+  for (const cy of [4.85, 5.32]) {
+    const coil = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.24, 0.032, 7, 14)),
+      darkCharcoalMat
+    );
+    coil.position.set(-47.54, SW_Y + cy, -19.92);
+    coil.rotation.y = Math.PI / 2;
+    cableGroup.add(coil);
+  }
+
+  // 7 sagging catenary black overhead wire strands sweeping across Warung Nasi SPG facade toward UNIKOM Miracle
+  const wireSpecs: Array<{
+    start: [number, number, number];
+    mid: [number, number, number];
+    end: [number, number, number];
+    radius: number;
+  }> = [
+    { start: [-47.55, 8.35, -19.75], mid: [-49.2, 7.82, -22.9], end: [-50.6, 8.2, -25.92], radius: 0.022 },
+    { start: [-47.55, 7.95, -19.75], mid: [-49.1, 7.42, -22.9], end: [-50.5, 7.75, -25.92], radius: 0.02 },
+    { start: [-47.55, 7.55, -19.75], mid: [-49.3, 7.05, -22.9], end: [-50.7, 7.38, -25.92], radius: 0.018 },
+    { start: [-47.55, 6.25, -19.75], mid: [-49.4, 5.72, -22.9], end: [-50.8, 6.08, -25.92], radius: 0.017 },
+    { start: [-47.55, 4.95, -19.75], mid: [-49.5, 4.48, -22.9], end: [-50.9, 4.78, -25.92], radius: 0.016 },
+    { start: [-47.55, 4.48, -19.75], mid: [-49.6, 4.02, -22.9], end: [-50.9, 4.35, -25.92], radius: 0.015 },
+    { start: [-47.55, 4.18, -19.75], mid: [-49.4, 3.85, -22.9], end: [-50.8, 4.05, -25.92], radius: 0.014 },
+  ];
+  for (const w of wireSpecs) {
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(w.start[0], SW_Y + w.start[1], w.start[2]),
+      new THREE.Vector3(w.mid[0], SW_Y + w.mid[1], w.mid[2]),
+      new THREE.Vector3(w.end[0], SW_Y + w.end[1], w.end[2])
+    );
+    const tube = new THREE.Mesh(
+      trackGeo(new THREE.TubeGeometry(curve, 14, w.radius, 5, false)),
+      darkCharcoalMat
+    );
+    cableGroup.add(tube);
+  }
+  root.add(cableGroup);
+
+  const dispose = () => {
+    geometries.forEach((g) => g.dispose());
+    materials.forEach((m) => m.dispose());
+    textures.forEach((t) => t.dispose());
+  };
+
+  return {
+    group: root,
+    bikeSlots,
+    dispose,
+  };
+}

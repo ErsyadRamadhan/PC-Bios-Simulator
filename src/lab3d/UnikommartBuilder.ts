@@ -15,12 +15,21 @@ export interface UnikommartBikeSlot {
   leanZ?: number;
 }
 
+export interface UnikommartCarSlot {
+  carRoot: THREE.Group;
+  fallbackGroup: THREE.Group;
+  variant: 'SUV' | 'MPV' | 'HATCHBACK';
+  bodyHex: number;
+  targetLength: number;
+}
+
 export interface UnikommartHandle {
   group: THREE.Group;
   suvSlot: {
     carRoot: THREE.Group;
     fallbackGroup: THREE.Group;
   };
+  extraCarSlots: UnikommartCarSlot[];
   bikeSlots: UnikommartBikeSlot[];
   dispose: () => void;
 }
@@ -854,7 +863,12 @@ function createHippedRoofGeometry(
  * Gedung Hits Radio along Jl. Dipati Ukur, matching the 3 Bandung Street View reference photos.
  */
 export function buildUnikommartAlfamart(options: UnikommartOptions = {}): UnikommartHandle {
-  const { y = 1.26, anchorX = -23.0, anchorZ = -4.3 } = options;
+  const { y = 1.26, anchorX = -19.8, anchorZ = -4.7 } = options;
+
+  // Adaptive world-edge offsets so both live deep-lot anchorX (-19.8) and legacy test anchorX (-23)
+  // snap flush to Jl. Dipati Ukur East sidewalk (-29.8) and stay strictly West of OldTerracottaBuilding (-23.2)
+  const swInnerLocalX = -29.8 - anchorX;
+  const pavBackLocalX = -23.3 - anchorX;
 
   const group = new THREE.Group();
   group.name = 'UnikommartAlfamart';
@@ -1231,144 +1245,159 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   );
 
   // =========================================================================
-  // 1. FOUNDATION SKIRT, HEXAGONAL PAVING APRON, TERRAZZO SIDEWALK & PROPS
+  // 1. FOUNDATION SKIRT, DEEP 10m HEXAGONAL PARKING APRON, TERRAZZO SIDEWALK & PROPS
+  //    (True 1:1 Scale: 17.0m main store + 10.4m right flowering dining pavilion + 10.0m deep lot!)
   // =========================================================================
-  addBox(group, 10.6, 1.32, 14.5, 4.1, -0.64, 0, darkBaseMat, false, true);
-  addBox(group, 5.7, 1.3, 14.8, -4.05, -0.65, 0.1, darkBaseMat, false, true);
+  addBox(group, 7.65, 1.32, 17.2, 3.62, -0.66, -0.2, darkBaseMat, false, true);
 
-  // Hexagonal paving block apron (localX = -6.8 .. -1.2, localZ = -7.3 .. +7.5, top = 0.035)
-  addBox(group, 5.65, 0.04, 14.8, -4.0, 0.015, 0.1, apronMat, false, true);
+  const mainApronW = Math.max(4.0, -swInnerLocalX + 0.1);
+  const mainApronCenterX = swInnerLocalX + mainApronW * 0.5;
+  addBox(group, mainApronW, 1.3, 20.6, mainApronCenterX, -0.65, -1.8, darkBaseMat, false, true);
+  // Deep main hexagonal paving apron spanning store + left bamboo shelters (worldZ = -16.8 .. +3.8)
+  addBox(group, mainApronW, 0.04, 20.6, mainApronCenterX, 0.015, -1.8, apronMat, false, true);
 
-  // Bandung striped terrazzo sidewalk overlay across Unikommart frontage (top = 0.020, zero z-fighting)
-  addBox(group, 3.24, 0.006, 15.8, -8.48, 0.017, -0.5, terrazzoMat, false, true);
+  const rightApronW = Math.max(2.5, pavBackLocalX - swInnerLocalX + 0.1);
+  const rightApronCenterX = swInnerLocalX + rightApronW * 0.5;
+  addBox(group, rightApronW, 1.3, 10.6, rightApronCenterX, -0.65, 13.6, darkBaseMat, false, true);
+  // Right 3-car parking apron in front of 10.4m yellow-flowering dining pavilion (worldZ = +3.6 .. +14.2)
+  addBox(group, rightApronW, 0.04, 10.6, rightApronCenterX, 0.015, 13.6, apronMat, false, true);
 
-  // 3 faded yellow parking bay lines & 2 short yellow metal wheel-stop bollards
-  for (const lz of [-5.2, -1.2, 2.8]) {
-    addBox(group, 4.0, 0.01, 0.1, -3.6, 0.038, lz, paintLineYellowMat, false, true);
+  // Bandung striped terrazzo sidewalk overlay across full 32m Unikommart frontage (worldX = -32.08..-29.82)
+  addBox(group, 2.26, 0.006, 32.0, swInnerLocalX - 1.15, 0.017, 3.4, terrazzoMat, false, true);
+
+  // Faded yellow parking bay lines across main apron + right 3-car bay
+  const mainBayX = Math.min(-3.8, swInnerLocalX + 5.2);
+  for (const lz of [-5.6, -0.2, 3.8, 7.6]) {
+    addBox(group, 4.6, 0.01, 0.11, mainBayX, 0.038, lz, paintLineYellowMat, false, true);
+  }
+  for (const lz of [8.7, 11.9, 15.1, 18.3]) {
+    addBox(group, 4.4, 0.01, 0.11, swInnerLocalX + 3.0, 0.038, lz, paintLineYellowMat, false, true);
   }
   for (const [bx, bz] of [
-    [-2.9, -2.2],
-    [-4.35, -4.5],
+    [Math.min(-3.1, swInnerLocalX + 6.0), -4.2],
+    [Math.min(-5.2, swInnerLocalX + 4.0), -7.0],
   ] as const) {
     const post = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.045, 0.052, 0.56, 10)),
+      trackGeo(new THREE.CylinderGeometry(0.046, 0.054, 0.62, 10)),
       alfamartYellowMat
     );
-    post.position.set(bx, 0.31, bz);
+    post.position.set(bx, 0.34, bz);
     post.castShadow = true;
     group.add(post);
   }
 
-  // Photo 1: Bright orange traffic cone with reflective white collar
+  // Bright orange traffic cone with reflective white collar on center-right open driveway
+  const propDriveX = Math.min(-3.8, swInnerLocalX + 4.4);
   const coneGroup = new THREE.Group();
-  coneGroup.position.set(-4.35, 0.035, 2.35);
-  addBox(coneGroup, 0.34, 0.04, 0.34, 0, 0.02, 0, blackPlasticMat, true);
+  coneGroup.position.set(propDriveX, 0.035, 2.8);
+  addBox(coneGroup, 0.36, 0.04, 0.36, 0, 0.02, 0, blackPlasticMat, true);
   const coneBody = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(0.135, 0.62, 14)),
+    trackGeo(new THREE.ConeGeometry(0.14, 0.66, 14)),
     coneOrangeMat
   );
-  coneBody.position.y = 0.34;
+  coneBody.position.y = 0.36;
   coneBody.castShadow = true;
   const coneCollar = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.058, 0.088, 0.13, 14)),
+    trackGeo(new THREE.CylinderGeometry(0.06, 0.092, 0.14, 14)),
     soffitWhiteMat
   );
-  coneCollar.position.y = 0.42;
+  coneCollar.position.y = 0.44;
   coneGroup.add(coneBody, coneCollar);
   group.add(coneGroup);
 
-  // Photo 1: Blue weighted parking divider post beside silver hatchback
+  // Blue weighted parking divider post beside silver sedan
   const bluePostGroup = new THREE.Group();
-  bluePostGroup.position.set(-4.2, 0.035, 3.55);
+  bluePostGroup.position.set(propDriveX, 0.035, 4.1);
   const bpBase = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.14, 0.16, 0.06, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.15, 0.17, 0.06, 12)),
     bluePostMat
   );
   bpBase.position.y = 0.03;
   const bpShaft = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.024, 0.028, 0.88, 10)),
+    trackGeo(new THREE.CylinderGeometry(0.026, 0.03, 0.92, 10)),
     bluePostMat
   );
-  bpShaft.position.y = 0.48;
-  const bpCap = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.048, 10, 8)), blackPlasticMat);
-  bpCap.position.y = 0.94;
+  bpShaft.position.y = 0.5;
+  const bpCap = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.05, 10, 8)), blackPlasticMat);
+  bpCap.position.y = 0.98;
   bluePostGroup.add(bpBase, bpShaft, bpCap);
   group.add(bluePostGroup);
 
-  // Photo 1 lower-left: Curbside rusty concrete-base metal parking post (localX = -10.02 -> worldX = -33.02)
+  // Curbside rusty concrete-base metal parking post (worldX = -31.92)
   const curbPostGroup = new THREE.Group();
-  curbPostGroup.position.set(-10.02, 0.02, -6.3);
+  curbPostGroup.position.set(swInnerLocalX - 2.12, 0.02, -8.5);
   const cpBase = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.095, 0.11, 0.24, 10)),
+    trackGeo(new THREE.CylinderGeometry(0.1, 0.115, 0.25, 10)),
     graniteCubeMat
   );
-  cpBase.position.y = 0.12;
+  cpBase.position.y = 0.125;
   const cpPipe = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.024, 0.026, 0.68, 8)),
+    trackGeo(new THREE.CylinderGeometry(0.025, 0.028, 0.72, 8)),
     poleRustMat
   );
-  cpPipe.position.y = 0.48;
+  cpPipe.position.y = 0.5;
   curbPostGroup.add(cpBase, cpPipe);
   group.add(curbPostGroup);
 
   // =========================================================================
-  // 2. ELEVATED WHITE-TILED PORCH ("TERAS"), ASYMMETRIC STEPS & PORCH PROPS
+  // 2. GRAND 1:1 ELEVATED WHITE-TILED PORCH ("TERAS", y = 0.88m), 3 BROAD STEPS & PROPS
   // =========================================================================
-  addBox(group, 1.32, 0.62, 14.4, -0.55, 0.31, 0, plinthWhiteMat, true, true);
-  addBox(group, 1.36, 0.04, 14.44, -0.55, 0.63, 0, porchTileMat, false, true);
+  addBox(group, 1.65, 0.86, 17.0, -0.82, 0.43, -0.2, plinthWhiteMat, true, true);
+  addBox(group, 1.68, 0.04, 17.04, -0.82, 0.88, -0.2, porchTileMat, false, true);
 
-  // Asymmetric 2-step white-tiled stairs spanning left & center bays only (Photo 1 & 2 match!)
-  // Right side (localZ > +0.75) stays a clean vertical white concrete ledge in front of the silver hatchback
-  addBox(group, 0.44, 0.21, 7.35, -1.48, 0.105, -2.925, plinthWhiteMat, false, true);
-  addBox(group, 0.46, 0.025, 7.37, -1.48, 0.22, -2.925, porchTileMat, false, true);
-  addBox(group, 0.34, 0.42, 7.35, -1.28, 0.21, -2.925, plinthWhiteMat, false, true);
-  addBox(group, 0.36, 0.025, 7.37, -1.28, 0.43, -2.925, porchTileMat, false, true);
+  // Asymmetric 3 broad white-tiled steps (4 risers of 0.22m = 0.88m) across left & center bays only!
+  // Right side (localZ > +1.8) stays a clean vertical white concrete ledge behind silver sedan
+  addBox(group, 0.38, 0.22, 10.2, -2.45, 0.11, -3.3, plinthWhiteMat, false, true);
+  addBox(group, 0.4, 0.025, 10.22, -2.45, 0.225, -3.3, porchTileMat, false, true);
+  addBox(group, 0.36, 0.44, 10.2, -2.1, 0.22, -3.3, plinthWhiteMat, false, true);
+  addBox(group, 0.38, 0.025, 10.22, -2.1, 0.445, -3.3, porchTileMat, false, true);
+  addBox(group, 0.34, 0.66, 10.2, -1.78, 0.33, -3.3, plinthWhiteMat, false, true);
+  addBox(group, 0.36, 0.025, 10.22, -1.78, 0.665, -3.3, porchTileMat, false, true);
 
   // Red rubber welcome doormat at entrance doors
-  addBox(group, 0.62, 0.024, 1.56, -0.68, 0.66, -0.25, doormatRedMat, false, true);
+  addBox(group, 0.76, 0.024, 2.05, -0.82, 0.91, -0.15, doormatRedMat, false, true);
 
-  // Photo 3: Iconic yellow plastic Alfamart/Unikommart outdoor trash bin on porch left of door
+  // Iconic yellow plastic Alfamart/Unikommart outdoor trash bin on porch left of door
   const yellowBin = new THREE.Group();
-  yellowBin.position.set(-0.56, 0.65, -2.15);
-  addBox(yellowBin, 0.36, 0.56, 0.34, 0, 0.28, 0, alfamartYellowMat, true);
-  addBox(yellowBin, 0.39, 0.14, 0.37, 0, 0.62, 0, alfamartYellowMat, true);
-  addBox(yellowBin, 0.04, 0.1, 0.24, -0.18, 0.6, 0, darkMetalMat);
+  yellowBin.position.set(-0.74, 0.9, -3.05);
+  addBox(yellowBin, 0.4, 0.64, 0.38, 0, 0.32, 0, alfamartYellowMat, true);
+  addBox(yellowBin, 0.44, 0.16, 0.42, 0, 0.7, 0, alfamartYellowMat, true);
+  addBox(yellowBin, 0.04, 0.1, 0.28, -0.2, 0.68, 0, darkMetalMat);
   group.add(yellowBin);
 
-  // Photo 2 far-left: Stacked yellow beverage crates tucked at North porch corner
+  // Stacked yellow beverage crates tucked at North porch corner (exact Image 1 left porch!)
   for (let row = 0; row < 2; row += 1) {
     for (let h = 0; h < 3; h += 1) {
       addBox(
         group,
+        0.42,
+        0.3,
         0.38,
-        0.26,
-        0.34,
-        -0.55,
-        0.78 + h * 0.265,
-        -6.35 + row * 0.38,
+        -0.74,
+        1.05 + h * 0.305,
+        -7.8 + row * 0.42,
         alfamartYellowMat,
         true
       );
     }
   }
 
-  // Photo 1 right terrace: Metal folding cafe table + 2 plastic stools
+  // Right terrace: Metal folding cafe table + 2 plastic stools sitting flush on 0.88m porch
   const terraceTable = new THREE.Group();
-  terraceTable.position.set(-0.62, 0.65, 3.85);
-  addBox(terraceTable, 0.58, 0.035, 0.72, 0, 0.72, 0, darkMetalMat, true);
-  for (const tx of [-0.24, 0.24]) {
-    for (const tz of [-0.3, 0.3]) {
-      addBox(terraceTable, 0.03, 0.72, 0.03, tx, 0.36, tz, darkMetalMat);
+  terraceTable.position.set(-0.78, 0.9, 4.75);
+  addBox(terraceTable, 0.64, 0.038, 0.82, 0, 0.74, 0, darkMetalMat, true);
+  for (const tx of [-0.27, 0.27]) {
+    for (const tz of [-0.35, 0.35]) {
+      addBox(terraceTable, 0.032, 0.74, 0.032, tx, 0.37, tz, darkMetalMat);
     }
   }
-  // Two plastic veranda stools
-  for (const sz of [0.68, -0.62]) {
+  for (const sz of [0.74, -0.68]) {
     const stool = new THREE.Group();
     stool.position.set(0.02, 0, sz);
-    addBox(stool, 0.3, 0.04, 0.3, 0, 0.44, 0, alfamartRedMat, true);
-    for (const lx of [-0.11, 0.11]) {
-      for (const lz of [-0.11, 0.11]) {
-        addBox(stool, 0.03, 0.44, 0.03, lx, 0.22, lz, darkMetalMat);
+    addBox(stool, 0.32, 0.042, 0.32, 0, 0.46, 0, alfamartRedMat, true);
+    for (const lx of [-0.12, 0.12]) {
+      for (const lz of [-0.12, 0.12]) {
+        addBox(stool, 0.03, 0.46, 0.03, lx, 0.23, lz, darkMetalMat);
       }
     }
     terraceTable.add(stool);
@@ -1377,44 +1406,45 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
 
   // =========================================================================
   // 3. MAIN STORE SHELL & LIT RECESSED 3D MINIMARKET INTERIOR
+  //    (True 1:1 Height: 3.72m clear glazing above 0.88m porch, 5.78m wall top!)
   // =========================================================================
-  addBox(group, 5.6, 3.82, 14.4, 6.6, 1.91, 0, whiteWallMat, true, true);
-  addBox(group, 3.8, 3.82, 0.26, 1.9, 1.91, -7.07, whiteWallMat, true, true);
-  addBox(group, 3.8, 3.82, 0.26, 1.9, 1.91, 7.07, whiteWallMat, true, true);
-  addBox(group, 0.18, 2.65, 14.0, 3.85, 1.92, 0, soffitWhiteMat, false, true);
-  addBox(group, 3.9, 0.06, 14.0, 1.95, 0.62, 0, interiorTileMat, false, true);
-  addBox(group, 3.9, 0.16, 14.0, 1.95, 3.16, 0, soffitWhiteMat, false, true);
+  addBox(group, 3.8, 5.78, 17.0, 5.45, 2.89, -0.2, whiteWallMat, true, true);
+  addBox(group, 3.6, 5.78, 0.3, 1.8, 2.89, -8.55, whiteWallMat, true, true);
+  addBox(group, 3.6, 5.78, 0.3, 1.8, 2.89, 8.15, whiteWallMat, true, true);
+  addBox(group, 0.18, 3.82, 16.4, 3.55, 2.78, -0.2, soffitWhiteMat, false, true);
+  addBox(group, 3.6, 0.06, 16.4, 1.8, 0.87, -0.2, interiorTileMat, false, true);
+  addBox(group, 3.6, 0.16, 16.4, 1.8, 4.64, -0.2, soffitWhiteMat, false, true);
 
   // Overhead bright LED fluorescent tube rows inside store
-  for (const lz of [-4.6, -0.25, 4.4]) {
-    addBox(group, 0.24, 0.05, 3.2, 1.75, 3.05, lz, ledStripMat, false, false);
-    addBox(group, 0.24, 0.05, 3.2, 3.05, 3.05, lz, ledStripMat, false, false);
+  for (const lz of [-6.0, -0.2, 5.4]) {
+    addBox(group, 0.24, 0.05, 4.0, 1.4, 4.54, lz, ledStripMat, false, false);
+    addBox(group, 0.24, 0.05, 4.0, 2.75, 4.54, lz, ledStripMat, false, false);
   }
 
   // Interior Checkout Cashier Counter ("Meja Kasir") + POS monitor visible through glass
-  addBox(group, 0.72, 0.96, 2.4, 1.95, 1.12, -2.9, soffitWhiteMat, false, true);
-  addBox(group, 0.08, 0.28, 2.42, 1.56, 1.44, -2.9, alfamartRedMat);
-  addBox(group, 0.24, 0.34, 0.38, 1.92, 1.78, -2.6, darkMetalMat); // POS terminal
-  addBox(group, 0.14, 0.38, 2.8, 3.72, 2.75, -2.9, alfamartRedMat); // Rear cashier header strip
+  addBox(group, 0.76, 1.04, 2.9, 1.75, 1.4, -3.5, soffitWhiteMat, false, true);
+  addBox(group, 0.08, 0.32, 2.92, 1.34, 1.76, -3.5, alfamartRedMat);
+  addBox(group, 0.26, 0.36, 0.42, 1.72, 2.1, -3.2, darkMetalMat);
+  addBox(group, 0.14, 0.46, 3.4, 3.42, 3.72, -3.5, alfamartRedMat);
 
-  // Stocked colorful gondola shelves
+  // Stocked colorful gondola shelves (realistic 2.28m minimarket racks)
   const shelfColors = [0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a, 0xf97316, 0xe11d48, 0x0ea5e9];
   const shelfRng = createRng(1945);
-  for (const sx of [2.15, 3.42]) {
-    for (const sz of [-5.2, 2.6, 4.5, 6.0]) {
-      addBox(group, 0.62, 1.74, 1.4, sx, 1.51, sz, creamColumnMat, false, true);
+  for (const sx of [1.85, 3.05]) {
+    for (const sz of [-6.6, 2.9, 5.0, 6.8]) {
+      addBox(group, 0.62, 2.28, 1.6, sx, 2.02, sz, creamColumnMat, false, true);
       for (let tier = 0; tier < 4; tier += 1) {
-        const sy = 0.94 + tier * 0.36;
+        const sy = 1.24 + tier * 0.46;
         for (let b = 0; b < 3; b += 1) {
           const bHex = shelfColors[Math.floor(shelfRng() * shelfColors.length)];
           const packMat = trackMat(new THREE.MeshStandardMaterial({ color: bHex, roughness: 0.44 }));
-          addBox(group, 0.5, 0.22, 0.36, sx - 0.06, sy, sz - 0.42 + b * 0.42, packMat);
+          addBox(group, 0.5, 0.28, 0.4, sx - 0.06, sy, sz - 0.48 + b * 0.48, packMat);
         }
       }
     }
   }
 
-  // Illuminated glass-door beverage chillers along interior back wall
+  // Illuminated glass-door beverage chillers along interior back wall (2.72m tall!)
   const chillerGlowMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xe0f2fe,
@@ -1423,19 +1453,19 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       roughness: 0.18,
     })
   );
-  addBox(group, 0.65, 2.1, 3.1, 3.42, 1.68, 0.1, darkMetalMat);
-  addBox(group, 0.08, 1.78, 2.82, 3.08, 1.72, 0.1, chillerGlowMat);
-  for (const cz of [-0.6, 0.1, 0.8]) {
-    addBox(group, 0.1, 1.82, 0.05, 3.04, 1.72, cz, silverAluMat);
+  addBox(group, 0.64, 2.72, 3.8, 3.18, 2.26, -0.1, darkMetalMat);
+  addBox(group, 0.08, 2.34, 3.45, 2.84, 2.28, -0.1, chillerGlowMat);
+  for (const cz of [-1.0, -0.1, 0.8]) {
+    addBox(group, 0.1, 2.38, 0.05, 2.8, 2.28, cz, silverAluMat);
   }
 
-  // Realistic stacks of royal-blue 19L Aqua water gallons right behind storefront glass (Photos 1 & 3!)
+  // Realistic stacks of royal-blue 19L Aqua water gallons right behind storefront glass
   const gallonBodyGeo = trackGeo(new THREE.CylinderGeometry(0.15, 0.155, 0.42, 12));
   const gallonNeckGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.12, 0.07, 10));
   const gallonCapGeo = trackGeo(new THREE.CylinderGeometry(0.044, 0.048, 0.05, 8));
   const addGallonStack = (gx: number, gz: number, stackHeight: number) => {
     for (let h = 0; h < stackHeight; h += 1) {
-      const baseY = 0.85 + h * 0.47;
+      const baseY = 1.11 + h * 0.47;
       const body = new THREE.Mesh(gallonBodyGeo, gallonBlueMat);
       body.position.set(gx, baseY, gz);
       const neck = new THREE.Mesh(gallonNeckGeo, gallonBlueMat);
@@ -1445,306 +1475,335 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       group.add(body, neck, cap);
     }
   };
-  // Dense blue gallon stacks left of door + right window lower display
-  for (const gz of [-6.35, -5.92, -5.48, -5.04, -4.6, -2.02, -1.58, 1.48, 1.92, 2.68, 3.12, 3.56]) {
-    addGallonStack(0.36, gz, gz < -4.2 || gz < -1.4 ? 3 : 2);
+  for (const gz of [-7.8, -7.36, -6.92, -6.48, -6.04, -5.6, -2.35, -1.91, 1.5, 1.94, 3.2, 3.64, 4.08]) {
+    addGallonStack(0.36, gz, gz < -5.2 || gz < -1.6 ? 3 : 2);
   }
-  for (const gz of [-6.12, -5.68, -5.24, -1.8]) {
+  for (const gz of [-7.58, -7.14, -6.7, -6.26, -2.13]) {
     addGallonStack(0.74, gz, 2);
   }
 
   // =========================================================================
-  // 4. FLUTED CREAM COLUMNS, ALUMINUM GLAZING, TRANSOMS & DOUBLE GLASS DOORS
+  // 4. FLUTED CREAM COLUMNS, 3.72m TALL ALUMINUM GLAZING, HIGH TRANSOMS & 2.42m DOUBLE DOORS
   // =========================================================================
-  for (const pz of [-7.0, -2.55, 2.05, 7.0]) {
-    addBox(group, 0.44, 2.5, 0.46, -0.02, 1.88, pz, creamColumnMat, true, true);
-    // Vertical architectural flute relief strips on street-facing face (Photo 1!)
-    for (const fz of [-0.14, 0, 0.14]) {
-      addBox(group, 0.04, 2.46, 0.06, -0.245, 1.88, pz + fz, creamFluteMat, false, true);
+  for (const pz of [-8.45, -2.95, 2.65, 8.05]) {
+    addBox(group, 0.6, 3.74, 0.62, -0.02, 2.75, pz, creamColumnMat, true, true);
+    for (const fz of [-0.18, 0, 0.18]) {
+      addBox(group, 0.05, 3.68, 0.08, -0.325, 2.75, pz + fz, creamFluteMat, false, true);
     }
   }
 
-  // Left glass bay (z = -6.78 .. -2.77) + transom + mullions + red mid stripe
-  addBox(group, 0.04, 2.38, 4.02, -0.04, 1.86, -4.775, glassPaneMat, false, false);
-  for (const mz of [-5.45, -4.1]) {
-    addBox(group, 0.06, 2.4, 0.055, -0.04, 1.86, mz, silverAluMat);
+  // Left glass bay (z = -8.15 .. -3.25) + high 1.30m transom + mullions + red mid stripe
+  addBox(group, 0.04, 3.68, 4.9, -0.04, 2.74, -5.7, glassPaneMat, false, false);
+  for (const mz of [-6.5, -4.9]) {
+    addBox(group, 0.06, 3.7, 0.065, -0.04, 2.74, mz, silverAluMat);
   }
-  addBox(group, 0.06, 0.06, 4.02, -0.04, 2.66, -4.775, silverAluMat);
-  addBox(group, 0.06, 0.11, 4.02, -0.055, 1.56, -4.775, alfamartRedMat);
+  addBox(group, 0.06, 0.07, 4.9, -0.04, 3.3, -5.7, silverAluMat);
+  addBox(group, 0.06, 0.12, 4.9, -0.055, 2.02, -5.7, alfamartRedMat);
 
-  // Center bay sidelights (z = -2.33 .. -1.15 and z = +0.65 .. +1.83)
-  addBox(group, 0.04, 2.38, 1.18, -0.04, 1.86, -1.74, glassPaneMat, false, false);
-  addBox(group, 0.04, 2.38, 1.18, -0.04, 1.86, 1.24, glassPaneMat, false, false);
-  addBox(group, 0.06, 0.06, 1.18, -0.04, 2.66, -1.74, silverAluMat);
-  addBox(group, 0.06, 0.06, 1.18, -0.04, 2.66, 1.24, silverAluMat);
-  addBox(group, 0.06, 0.11, 1.18, -0.055, 1.56, -1.74, alfamartRedMat);
-  addBox(group, 0.06, 0.11, 1.18, -0.055, 1.56, 1.24, alfamartRedMat);
+  // Center bay sidelights (z = -2.65 .. -1.25 and z = +0.95 .. +2.35)
+  addBox(group, 0.04, 3.68, 1.4, -0.04, 2.74, -1.95, glassPaneMat, false, false);
+  addBox(group, 0.04, 3.68, 1.4, -0.04, 2.74, 1.65, glassPaneMat, false, false);
+  addBox(group, 0.06, 0.07, 1.4, -0.04, 3.3, -1.95, silverAluMat);
+  addBox(group, 0.06, 0.07, 1.4, -0.04, 3.3, 1.65, silverAluMat);
+  addBox(group, 0.06, 0.12, 1.4, -0.055, 2.02, -1.95, alfamartRedMat);
+  addBox(group, 0.06, 0.12, 1.4, -0.055, 2.02, 1.65, alfamartRedMat);
 
-  // Center double aluminum-framed glass entrance doors (z = -1.12 .. +0.62)
-  addBox(group, 0.08, 2.44, 0.06, -0.03, 1.86, -1.12, silverAluMat);
-  addBox(group, 0.08, 2.44, 0.06, -0.03, 1.86, 0.62, silverAluMat);
-  addBox(group, 0.08, 0.06, 1.8, -0.03, 3.06, -0.25, silverAluMat);
-  addBox(group, 0.07, 0.06, 1.76, -0.03, 2.66, -0.25, silverAluMat);
-  addBox(group, 0.04, 2.28, 1.68, -0.02, 1.82, -0.25, glassPaneMat, false, false);
-  addBox(group, 0.07, 2.28, 0.05, -0.02, 1.82, -0.25, silverAluMat);
-  addBox(group, 0.08, 0.055, 1.56, -0.06, 1.62, -0.25, silverAluMat);
-  addBox(group, 0.06, 0.11, 1.66, -0.05, 1.56, -0.25, alfamartRedMat);
-  // Door promo decal on left door leaf
+  // Center double aluminum-framed glass entrance doors (2.20m wide x 2.42m door + 1.30m high transom!)
+  addBox(group, 0.08, 3.72, 0.07, -0.03, 2.74, -1.25, silverAluMat);
+  addBox(group, 0.08, 3.72, 0.07, -0.03, 2.74, 0.95, silverAluMat);
+  addBox(group, 0.08, 0.07, 2.26, -0.03, 4.59, -0.15, silverAluMat);
+  addBox(group, 0.075, 0.07, 2.22, -0.03, 3.3, -0.15, silverAluMat);
+  addBox(group, 0.04, 2.42, 2.14, -0.02, 2.09, -0.15, glassPaneMat, false, false);
+  addBox(group, 0.04, 1.28, 2.14, -0.02, 3.95, -0.15, glassPaneMat, false, false);
+  addBox(group, 0.075, 2.42, 0.055, -0.02, 2.09, -0.15, silverAluMat);
+  addBox(group, 0.08, 0.06, 1.98, -0.06, 1.98, -0.15, silverAluMat);
+  addBox(group, 0.06, 0.12, 2.12, -0.05, 2.02, -0.15, alfamartRedMat);
   const doorSticker = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.02, 0.56, 0.36)),
+    trackGeo(new THREE.BoxGeometry(0.02, 0.66, 0.44)),
     doorPosterMat
   );
-  doorSticker.position.set(-0.06, 2.15, -0.68);
+  doorSticker.position.set(-0.06, 2.58, -0.7);
   group.add(doorSticker);
 
-  // Right bay showcase windows (z = +2.27 .. +6.78) + transom + mullions + colorful lower graphic footer
-  addBox(group, 0.04, 2.38, 4.52, -0.04, 1.86, 4.525, glassPaneMat, false, false);
-  for (const mz of [3.75, 5.25]) {
-    addBox(group, 0.06, 2.4, 0.055, -0.04, 1.86, mz, silverAluMat);
+  // Right bay showcase windows (z = +2.95 .. +7.75) + high transom + mullions + colorful lower graphic footer
+  addBox(group, 0.04, 3.68, 4.8, -0.04, 2.74, 5.35, glassPaneMat, false, false);
+  for (const mz of [4.55, 6.15]) {
+    addBox(group, 0.06, 3.7, 0.065, -0.04, 2.74, mz, silverAluMat);
   }
-  addBox(group, 0.06, 0.06, 4.52, -0.04, 2.66, 4.525, silverAluMat);
-  addBox(group, 0.06, 0.11, 4.52, -0.055, 1.56, 4.525, alfamartRedMat);
+  addBox(group, 0.06, 0.07, 4.8, -0.04, 3.3, 5.35, silverAluMat);
+  addBox(group, 0.06, 0.12, 4.8, -0.055, 2.02, 5.35, alfamartRedMat);
   const rightFooterDecal = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(4.46, 0.44)),
+    trackGeo(new THREE.PlaneGeometry(4.72, 0.56)),
     windowFooterMat
   );
-  rightFooterDecal.position.set(-0.065, 0.96, 4.525);
+  rightFooterDecal.position.set(-0.065, 1.24, 5.35);
   rightFooterDecal.rotation.y = -Math.PI / 2;
   group.add(rightFooterDecal);
 
   // Upper horizontal aluminum storefront transom header & base kickplate
-  addBox(group, 0.08, 0.08, 13.7, -0.03, 3.05, 0, silverAluMat);
-  addBox(group, 0.08, 0.1, 13.7, -0.03, 0.69, 0, silverAluMat);
+  addBox(group, 0.08, 0.09, 16.5, -0.03, 4.59, -0.2, silverAluMat);
+  addBox(group, 0.08, 0.11, 16.5, -0.03, 0.94, -0.2, silverAluMat);
 
   // =========================================================================
-  // 5. EXACT RED -> WHITE -> YELLOW FASCIA CANOPY, ROUNDED LIGHTBOX & BANNERS
+  // 5. GRAND 1:1 RED -> WHITE -> YELLOW FASCIA CANOPY (y = 4.60..5.78m),
+  //    SLEEK PROPORTIONATE LIGHTBOX & HANGING PROMO BANNERS
   // =========================================================================
-  // Top dark metal flashing drip edge
-  addBox(group, 1.66, 0.05, 14.66, -0.63, 3.79, 0, darkMetalMat, false, false);
-  // Wide crimson red Alfamart fascia band
-  addBox(group, 1.62, 0.44, 14.62, -0.63, 3.55, 0, alfamartRedMat, true, true);
+  addBox(group, 2.2, 0.06, 17.86, -1.075, 5.77, -0.2, darkMetalMat, false, false);
+  // Wide crimson red Alfamart fascia band (0.72m tall!)
+  addBox(group, 2.15, 0.72, 17.8, -1.075, 5.38, -0.2, alfamartRedMat, true, true);
   // Subtle ACP panel vertical joint seams along fascia
-  for (let sz = -6.0; sz <= 6.0; sz += 2.0) {
-    addBox(group, 0.015, 0.44, 0.02, -1.445, 3.55, sz, darkMetalMat, false, false);
+  for (let sz = -8.2; sz <= 7.8; sz += 2.0) {
+    addBox(group, 0.015, 0.72, 0.02, -2.155, 5.38, sz, darkMetalMat, false, false);
   }
   // Crisp warm-white middle fascia band
-  addBox(group, 1.61, 0.13, 14.6, -0.625, 3.27, 0, fasciaWhiteMat, false, true);
-  // Signature golden-yellow bottom fascia stripe (exact order matching Photos 1-3!)
-  addBox(group, 1.62, 0.1, 14.62, -0.63, 3.16, 0, alfamartYellowMat, true, false);
-  // White paneled canopy soffit + 4 recessed warm-white LED panels
-  addBox(group, 1.54, 0.04, 14.54, -0.62, 3.09, 0, soffitWhiteMat, false, false);
-  for (const lz of [-5.2, -2.0, 1.6, 5.0]) {
-    addBox(group, 0.24, 0.025, 0.68, -0.72, 3.065, lz, ledStripMat, false, false);
+  addBox(group, 2.14, 0.22, 17.78, -1.07, 4.91, -0.2, fasciaWhiteMat, false, true);
+  // Signature golden-yellow bottom fascia stripe
+  addBox(group, 2.15, 0.18, 17.8, -1.075, 4.71, -0.2, alfamartYellowMat, true, false);
+  // White paneled canopy soffit + 5 recessed warm-white LED panels
+  addBox(group, 2.08, 0.04, 17.68, -1.04, 4.61, -0.2, soffitWhiteMat, false, false);
+  for (const lz of [-6.8, -3.4, -0.2, 3.0, 6.2]) {
+    addBox(group, 0.28, 0.025, 0.84, -1.08, 4.585, lz, ledStripMat, false, false);
   }
 
-  // Protruding rounded-corner "Unikommart" acrylic lightbox signboard (centered over entrance)
+  // Sleek proportionate rounded-corner "Unikommart" acrylic lightbox signboard (3.20m x 1.08m!)
   const lightboxGeo = trackGeo(
-    new THREE.ExtrudeGeometry(createRoundedRectShape(2.92, 1.04, 0.14), {
-      depth: 0.22,
+    new THREE.ExtrudeGeometry(createRoundedRectShape(3.2, 1.08, 0.14), {
+      depth: 0.24,
       bevelEnabled: true,
       bevelThickness: 0.028,
       bevelSize: 0.026,
       bevelSegments: 3,
     })
   );
-  lightboxGeo.translate(0, 0, -0.11);
+  lightboxGeo.translate(0, 0, -0.12);
   const lightboxBody = new THREE.Mesh(lightboxGeo, signHousingMat);
-  lightboxBody.position.set(-1.52, 3.48, -0.25);
+  lightboxBody.position.set(-2.24, 5.24, -0.15);
   lightboxBody.rotation.y = -Math.PI / 2;
   lightboxBody.castShadow = true;
   group.add(lightboxBody);
 
   const logoFront = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.8, 0.94)),
+    trackGeo(new THREE.PlaneGeometry(3.08, 0.98)),
     logoFaceMat
   );
-  logoFront.position.set(-1.662, 3.48, -0.25);
+  logoFront.position.set(-2.4, 5.24, -0.15);
   logoFront.rotation.y = -Math.PI / 2;
   group.add(logoFront);
 
-  // Suspended twin hanging vinyl promo banners over left glass bay (Photos 1 & 3!)
-  addBox(group, 0.04, 1.02, 2.86, -1.16, 2.46, -4.55, soffitWhiteMat, true, false);
+  // Suspended twin hanging vinyl promo banners over left glass bay
+  addBox(group, 0.04, 1.18, 3.55, -1.55, 3.78, -5.65, soffitWhiteMat, true, false);
   const bannerFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.78, 0.96)),
+    trackGeo(new THREE.PlaneGeometry(3.46, 1.1)),
     promoBannerMat
   );
-  bannerFace.position.set(-1.188, 2.46, -4.55);
+  bannerFace.position.set(-1.578, 3.78, -5.65);
   bannerFace.rotation.y = -Math.PI / 2;
   group.add(bannerFace);
-  for (const rz of [-5.65, -3.45]) {
+  for (const rz of [-7.0, -4.3]) {
     connectSegment(
       group,
-      new THREE.Vector3(-1.16, 2.97, rz),
-      new THREE.Vector3(-1.16, 3.08, rz),
-      0.014,
-      0.014,
+      new THREE.Vector3(-1.55, 4.37, rz),
+      new THREE.Vector3(-1.55, 4.6, rz),
+      0.015,
+      0.015,
       silverAluMat,
       6
     );
     connectSegment(
       group,
-      new THREE.Vector3(-1.14, 2.95, rz),
-      new THREE.Vector3(-0.62, 3.08, rz),
-      0.012,
-      0.012,
+      new THREE.Vector3(-1.53, 4.35, rz),
+      new THREE.Vector3(-0.92, 4.6, rz),
+      0.013,
+      0.013,
       silverAluMat,
       6
     );
   }
 
   // =========================================================================
-  // 6. TRUE HIPPED TERRACOTTA ROOF ("ATAP LIMASAN"), CREEPING IVY & RIGHT ARBOR
+  // 6. TOWERING STEEP HIPPED TERRACOTTA ROOF ("ATAP LIMASAN", ridge y = 10.45m!),
+  //    DENSE CREEPING IVY & WIDE 10.4m RIGHT FLOWERING WOODEN DINING PAVILION!
   // =========================================================================
   const roofGroup = new THREE.Group();
   roofGroup.name = 'UnikommartHippedRoof';
 
   // Upper wall infill supporting hipped roof eaves
-  addBox(roofGroup, 9.2, 0.72, 13.9, 4.6, 3.82, 0, whiteWallMat, true, true);
+  addBox(roofGroup, 7.3, 0.9, 16.8, 3.65, 5.38, -0.2, whiteWallMat, true, true);
   // Underside eave closure soffit
-  addBox(roofGroup, 9.6, 0.08, 14.8, 4.5, 3.8, 0, soffitWhiteMat, false, true);
+  addBox(roofGroup, 8.15, 0.08, 17.7, 3.52, 5.76, -0.2, soffitWhiteMat, false, true);
 
-  // True trapezoidal hipped roof (localX: -0.35..+9.35, localZ: -7.45..+7.45, ridge Z: -3.35..+3.35)
-  const hipRoofGeo = trackGeo(createHippedRoofGeometry(-0.35, 9.35, -7.45, 7.45, 3.8, 6.35, 3.35));
+  // Steep classic Bandung limasan hipped roof (localX: -0.55..+7.60 -> worldX <= -12.20, ridge y = 10.45m!)
+  const hipRoofGeo = trackGeo(createHippedRoofGeometry(-0.55, 7.6, -9.05, 8.65, 5.76, 10.45, 3.6));
   const hipRoofMesh = new THREE.Mesh(hipRoofGeo, roofMat);
   hipRoofMesh.castShadow = true;
   hipRoofMesh.receiveShadow = true;
   roofGroup.add(hipRoofMesh);
 
   // Molded terracotta ridge caps ("bubungan genteng") along main crown & all 4 hip diagonals
-  const RN = new THREE.Vector3(4.5, 6.36, -3.35);
-  const RS = new THREE.Vector3(4.5, 6.36, 3.35);
-  const NW = new THREE.Vector3(-0.35, 3.82, -7.45);
-  const SW = new THREE.Vector3(-0.35, 3.82, 7.45);
-  const SE = new THREE.Vector3(9.35, 3.82, 7.45);
-  const NE = new THREE.Vector3(9.35, 3.82, -7.45);
-  connectSegment(roofGroup, RN, RS, 0.14, 0.14, darkRoofRidgeMat, 8, true);
-  connectSegment(roofGroup, RN, NW, 0.11, 0.12, darkRoofRidgeMat, 8, true);
-  connectSegment(roofGroup, RN, NE, 0.11, 0.12, darkRoofRidgeMat, 8, true);
-  connectSegment(roofGroup, RS, SW, 0.11, 0.12, darkRoofRidgeMat, 8, true);
-  connectSegment(roofGroup, RS, SE, 0.11, 0.12, darkRoofRidgeMat, 8, true);
+  const RN = new THREE.Vector3(3.525, 10.47, -3.8);
+  const RS = new THREE.Vector3(3.525, 10.47, 3.4);
+  const NW = new THREE.Vector3(-0.55, 5.78, -9.05);
+  const SW = new THREE.Vector3(-0.55, 5.78, 8.65);
+  const SE = new THREE.Vector3(7.6, 5.78, 8.65);
+  const NE = new THREE.Vector3(7.6, 5.78, -9.05);
+  connectSegment(roofGroup, RN, RS, 0.17, 0.17, darkRoofRidgeMat, 8, true);
+  connectSegment(roofGroup, RN, NW, 0.14, 0.15, darkRoofRidgeMat, 8, true);
+  connectSegment(roofGroup, RN, NE, 0.14, 0.15, darkRoofRidgeMat, 8, true);
+  connectSegment(roofGroup, RS, SW, 0.14, 0.15, darkRoofRidgeMat, 8, true);
+  connectSegment(roofGroup, RS, SE, 0.14, 0.15, darkRoofRidgeMat, 8, true);
 
-  // Photo 3 right edge: White plastered South firewall parapet fin rising above red fascia
-  addBox(roofGroup, 2.7, 1.05, 0.24, 1.4, 4.32, 7.18, whiteWallMat, true, true);
-  addBox(roofGroup, 2.78, 0.08, 0.3, 1.4, 4.86, 7.18, plinthWhiteMat);
+  // Right-center white plastered South firewall parapet fin rising between red fascia & dining pavilion
+  addBox(roofGroup, 2.8, 1.35, 0.28, 0.8, 6.35, 8.35, whiteWallMat, true, true);
+  addBox(roofGroup, 2.88, 0.09, 0.34, 0.8, 7.04, 8.35, plinthWhiteMat);
 
   // Outdoor AC condenser unit tucked on right upper facade + copper piping
-  addBox(roofGroup, 0.3, 0.54, 0.78, 0.18, 4.02, 5.2, acUnitMat, true, false);
+  addBox(roofGroup, 0.34, 0.6, 0.86, 0.2, 6.0, 6.2, acUnitMat, true, false);
   const acFan = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 12)),
     darkMetalMat
   );
   acFan.rotation.z = Math.PI / 2;
-  acFan.position.set(0.02, 4.02, 5.04);
+  acFan.position.set(0.02, 6.0, 6.02);
   roofGroup.add(acFan);
-  addBox(roofGroup, 0.05, 0.42, 0.05, 0.15, 3.8, 5.62, soffitWhiteMat);
+  addBox(roofGroup, 0.05, 0.5, 0.05, 0.18, 5.75, 6.68, soffitWhiteMat);
 
-  // Photo 1 & 2 left rear: Lower adjacent terracotta annex roof peeking behind bamboo shelters
+  // Left rear: Lower adjacent terracotta annex roof peeking behind bamboo shelters
   const leftAnnexGeo = trackGeo(
-    createHippedRoofGeometry(2.5, 7.8, -9.35, -7.35, 3.35, 4.45, 0.2)
+    createHippedRoofGeometry(1.8, 7.4, -11.9, -8.7, 4.95, 6.9, 0.3)
   );
   const leftAnnexMesh = new THREE.Mesh(leftAnnexGeo, roofMat);
   leftAnnexMesh.castShadow = true;
   leftAnnexMesh.receiveShadow = true;
   roofGroup.add(leftAnnexMesh);
 
-  // Photo 1 & 3: Dense 3D creeping green roof ivy blanket cascading across the South/right slope!
+  // Dense 3D creeping green roof ivy blanket cascading across the entire South/right slope (exact Image 1!)
   const vineRng = createRng(3099);
   const vineMats = [vineDarkMat, vineMidMat, vineBrightMat];
-  const vineClusterGeo = trackGeo(new THREE.DodecahedronGeometry(0.32, 0));
-  for (let i = 0; i < 48; i += 1) {
-    const tSlope = 0.04 + vineRng() * 0.88; // 0 = eave, 1 = ridge
-    const xPos = THREE.MathUtils.lerp(-0.22, 4.35, tSlope);
-    const yPos = THREE.MathUtils.lerp(3.88, 6.28, tSlope) + 0.08;
-    const zMinSlope = THREE.MathUtils.lerp(1.4, 0.8, tSlope);
-    const zMaxSlope = THREE.MathUtils.lerp(7.35, 3.4, tSlope);
+  const vineClusterGeo = trackGeo(new THREE.DodecahedronGeometry(0.42, 0));
+  for (let i = 0; i < 78; i += 1) {
+    const tSlope = 0.04 + vineRng() * 0.88;
+    const xPos = THREE.MathUtils.lerp(-0.4, 3.5, tSlope);
+    const yPos = THREE.MathUtils.lerp(5.84, 10.35, tSlope) + 0.08;
+    const zMinSlope = THREE.MathUtils.lerp(0.4, -0.5, tSlope);
+    const zMaxSlope = THREE.MathUtils.lerp(8.55, 3.7, tSlope);
     const zPos = zMinSlope + vineRng() * (zMaxSlope - zMinSlope);
 
     const cl = new THREE.Mesh(vineClusterGeo, vineMats[Math.floor(vineRng() * vineMats.length)]);
     cl.position.set(xPos, yPos, zPos);
     cl.scale.set(
-      0.95 + vineRng() * 0.85,
-      0.34 + vineRng() * 0.22,
-      1.0 + vineRng() * 0.95
+      1.1 + vineRng() * 0.95,
+      0.38 + vineRng() * 0.26,
+      1.15 + vineRng() * 1.05
     );
-    cl.rotation.set(vineRng() * 0.4, vineRng() * Math.PI, -0.46 + (vineRng() - 0.5) * 0.18);
+    cl.rotation.set(vineRng() * 0.4, vineRng() * Math.PI, -0.62 + (vineRng() - 0.5) * 0.18);
     roofGroup.add(cl);
   }
 
-  // Photo 1 far-right: Flowering vine-draped wooden pergola/arbor hugging South edge (localZ <= 7.62)
-  addBox(roofGroup, 0.09, 3.1, 0.09, -0.82, 1.55, 7.52, woodPoleMat, true);
-  addBox(roofGroup, 0.09, 3.1, 0.09, 0.72, 1.55, 7.52, woodPoleMat, true);
-  addBox(roofGroup, 1.85, 0.1, 0.34, -0.05, 3.12, 7.42, woodPoleMat);
-  const blossomGeo = trackGeo(new THREE.SphereGeometry(0.045, 6, 5));
-  for (let i = 0; i < 16; i += 1) {
-    const bx = -1.1 + vineRng() * 2.1;
-    const by = 2.78 + vineRng() * 0.62;
-    const bz = 7.22 + vineRng() * 0.34;
-    const leaf = new THREE.Mesh(vineClusterGeo, vineMats[Math.floor(vineRng() * vineMats.length)]);
-    leaf.position.set(bx, by, bz);
-    leaf.scale.set(0.65 + vineRng() * 0.45, 0.45 + vineRng() * 0.35, 0.52);
-    roofGroup.add(leaf);
-    if (i % 2 === 0) {
-      const fl = new THREE.Mesh(blossomGeo, yellowBlossomMat);
-      fl.position.set(bx - 0.1, by - 0.06, bz - 0.06);
-      roofGroup.add(fl);
+  // IMAGE 1 RIGHT HERO FEATURE: Wide 10.4m Covered Wooden Dining / Warung Pavilion
+  // Draped in Lush Yellow-Flowering Tropical Vines (worldZ = +3.6 .. +14.0, strictly West of OldTerracottaBuilding -23.2!)
+  const pavilionGroup = new THREE.Group();
+  pavilionGroup.name = 'UnikommartDiningPavilion';
+  const pavCenterX = pavBackLocalX - 0.88;
+  // Raised concrete/terracotta dining terrace slab (1.65m deep x 10.4m wide)
+  addBox(pavilionGroup, 1.65, 0.28, 10.4, pavCenterX, 0.14, 13.5, plinthWhiteMat, true, true);
+  addBox(pavilionGroup, 1.68, 0.03, 10.42, pavCenterX, 0.295, 13.5, porchTileMat, false, true);
+  // Shaded dark wood back privacy screen (strictly West of OldTerracottaBuilding at worldX = -23.38)
+  addBox(pavilionGroup, 0.14, 4.15, 10.4, pavBackLocalX - 0.08, 2.08, 13.5, darkBaseMat, true, true);
+  // Sturdy rustic timber posts & top pergola beams spanning 5 bays
+  for (const pz of [8.5, 11.0, 13.5, 16.0, 18.5]) {
+    addBox(pavilionGroup, 0.14, 3.55, 0.14, pavBackLocalX - 1.65, 1.8, pz, woodPoleMat, true, true);
+    addBox(pavilionGroup, 0.13, 3.55, 0.13, pavBackLocalX - 0.16, 1.8, pz, woodPoleMat, true, true);
+    addBox(pavilionGroup, 1.9, 0.14, 0.13, pavCenterX, 3.55, pz, woodPoleMat);
+  }
+  addBox(pavilionGroup, 0.15, 0.16, 10.6, pavBackLocalX - 1.65, 3.55, 13.5, woodPoleMat);
+  // Sloped corrugated/terracotta awning roof cantilevered cleanly above parked SUV hoods
+  const pavRoof = addBox(pavilionGroup, 2.55, 0.14, 10.6, pavBackLocalX - 1.25, 4.15, 13.5, roofMat, true, true);
+  pavRoof.rotation.z = -0.34;
+  // 4 Rustic slatted wooden long dining benches & counter tables inside pavilion
+  for (const bz of [9.75, 12.25, 14.75, 17.25]) {
+    addBox(pavilionGroup, 0.42, 0.06, 1.85, pavBackLocalX - 0.55, 0.74, bz, bambooMat, true);
+    addBox(pavilionGroup, 0.42, 0.06, 1.85, pavBackLocalX - 1.28, 0.74, bz, bambooMat, true);
+    addBox(pavilionGroup, 0.48, 0.055, 1.85, pavBackLocalX - 0.92, 1.04, bz, bambooLightMat, true);
+    for (const lz of [-0.74, 0.74]) {
+      addBox(pavilionGroup, 0.05, 0.44, 0.05, pavBackLocalX - 0.55, 0.52, bz + lz, woodPoleMat);
+      addBox(pavilionGroup, 0.05, 0.44, 0.05, pavBackLocalX - 1.28, 0.52, bz + lz, woodPoleMat);
+      addBox(pavilionGroup, 0.05, 0.74, 0.05, pavBackLocalX - 0.92, 0.67, bz + lz, woodPoleMat);
     }
   }
+  // Massive lush overhanging green tropical vine canopy bursting with yellow blossoms (96 clusters bridging into roof ivy!)
+  const blossomGeo = trackGeo(new THREE.SphereGeometry(0.068, 6, 5));
+  for (let i = 0; i < 96; i += 1) {
+    const tX = vineRng();
+    const tZ = vineRng();
+    const bx = pavBackLocalX - 2.45 + tX * 1.85;
+    const bz = 8.0 + tZ * 10.55;
+    // Higher vine crest near junction with main roof slope (localZ ~ 8.0) tapering gently across pavilion
+    const roofBridgeBoost = (1 - tZ) * 1.15 * tX;
+    const by = 3.35 + tX * 1.25 + roofBridgeBoost + (vineRng() - 0.4) * 0.48;
+    const leaf = new THREE.Mesh(vineClusterGeo, vineMats[Math.floor(vineRng() * vineMats.length)]);
+    leaf.position.set(bx, by, bz);
+    leaf.scale.set(0.82 + vineRng() * 0.68, 0.52 + vineRng() * 0.38, 0.88 + vineRng() * 0.62);
+    pavilionGroup.add(leaf);
+    if (i % 2 === 0) {
+      const fl = new THREE.Mesh(blossomGeo, yellowBlossomMat);
+      fl.position.set(bx - 0.14, by - 0.08, bz + (vineRng() - 0.5) * 0.24);
+      pavilionGroup.add(fl);
+    }
+  }
+  roofGroup.add(pavilionGroup);
   group.add(roofGroup);
 
   // =========================================================================
-  // 7. ICONIC LEFT-SIDE CURVED-ROOF BAMBOO BENCH GAZEBOS + BRICK WALL + BANANA TREE
+  // 7. ICONIC LEFT-SIDE CURVED-ROOF BAMBOO BENCH GAZEBOS (2.80m eave!) + 2.65m BRICK WALL + BANANA TREE
   // =========================================================================
   const gazeboGroup = new THREE.Group();
   gazeboGroup.name = 'UnikommartBambooGazebos';
 
-  // Two consecutive curved barrel-vault polycarbonate shelters with rustic bamboo benches (Photo 1 left!)
-  const gazeboCentersX = [-4.65, -2.55];
+  const gazeboCentersX = [Math.max(swInnerLocalX + 2.6, -7.2), Math.max(swInnerLocalX + 5.2, -4.4)];
   for (const gx of gazeboCentersX) {
     const bay = new THREE.Group();
-    bay.position.set(gx, 0.035, -6.58);
+    bay.position.set(gx, 0.035, -10.1);
 
-    // 4 vertical varnished bamboo support posts
-    for (const px of [-0.92, 0.92]) {
-      for (const pz of [-0.62, 0.62]) {
+    // 4 vertical varnished bamboo support posts (spacious 2.80m walk-under eave!)
+    for (const px of [-1.15, 1.15]) {
+      for (const pz of [-0.74, 0.74]) {
         const post = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.036, 0.044, 2.08, 8)),
+          trackGeo(new THREE.CylinderGeometry(0.044, 0.052, 2.8, 8)),
           bambooMat
         );
-        post.position.set(px, 1.04, pz);
+        post.position.set(px, 1.4, pz);
         post.castShadow = true;
         bay.add(post);
       }
-      // Side top tie beam
       connectSegment(
         bay,
-        new THREE.Vector3(px, 2.04, -0.62),
-        new THREE.Vector3(px, 2.04, 0.62),
-        0.028,
-        0.028,
+        new THREE.Vector3(px, 2.76, -0.74),
+        new THREE.Vector3(px, 2.76, 0.74),
+        0.034,
+        0.034,
         bambooMat,
         6
       );
     }
-    // Front & back top eaves rails
-    for (const pz of [-0.62, 0.62]) {
+    for (const pz of [-0.74, 0.74]) {
       connectSegment(
         bay,
-        new THREE.Vector3(-0.98, 2.04, pz),
-        new THREE.Vector3(0.98, 2.04, pz),
-        0.028,
-        0.028,
+        new THREE.Vector3(-1.22, 2.76, pz),
+        new THREE.Vector3(1.22, 2.76, pz),
+        0.034,
+        0.034,
         bambooMat,
         6
       );
     }
 
-    // Curved barrel-vault translucent cream polycarbonate roof
-    const vaultRadius = 0.86;
+    // Curved barrel-vault translucent cream polycarbonate roof (crown at 3.55m!)
+    const vaultRadius = 1.06;
     const vaultGeo = trackGeo(
       new THREE.CylinderGeometry(
         vaultRadius,
         vaultRadius,
-        2.06,
+        2.54,
         14,
         1,
         true,
@@ -1754,17 +1813,16 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     );
     vaultGeo.rotateZ(Math.PI / 2);
     const vaultMesh = new THREE.Mesh(vaultGeo, polycarbCanopyMat);
-    vaultMesh.position.set(0, 1.88, 0);
+    vaultMesh.position.set(0, 2.49, 0);
     vaultMesh.castShadow = true;
     bay.add(vaultMesh);
 
-    // 3 arched dark-bamboo ribs bracing the curved polycarbonate canopy
     const ribGeo = trackGeo(
-      new THREE.TorusGeometry(vaultRadius - 0.015, 0.022, 6, 14, Math.PI * 0.84)
+      new THREE.TorusGeometry(vaultRadius - 0.015, 0.026, 6, 14, Math.PI * 0.84)
     );
-    for (const rx of [-0.92, 0, 0.92]) {
+    for (const rx of [-1.15, 0, 1.15]) {
       const rib = new THREE.Mesh(ribGeo, bambooMat);
-      rib.position.set(rx, 1.88, 0);
+      rib.position.set(rx, 2.49, 0);
       rib.rotation.y = Math.PI / 2;
       rib.rotation.z = Math.PI * 0.08;
       bay.add(rib);
@@ -1772,12 +1830,11 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
 
     // Rustic varnished slatted bamboo long bench underneath each shelter
     const bench = new THREE.Group();
-    bench.position.set(0, 0, -0.14);
-    // 4 bamboo legs + diagonal X-brace struts
-    for (const bx of [-0.74, 0.74]) {
-      for (const bz of [-0.26, 0.26]) {
+    bench.position.set(0, 0, -0.15);
+    for (const bx of [-0.9, 0.9]) {
+      for (const bz of [-0.28, 0.28]) {
         const leg = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.026, 0.03, 0.48, 7)),
+          trackGeo(new THREE.CylinderGeometry(0.028, 0.032, 0.48, 7)),
           bambooMat
         );
         leg.position.set(bx, 0.24, bz);
@@ -1785,57 +1842,54 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       }
       connectSegment(
         bench,
-        new THREE.Vector3(bx, 0.48, -0.26),
-        new THREE.Vector3(bx, 0.94, -0.36),
-        0.024,
+        new THREE.Vector3(bx, 0.48, -0.28),
+        new THREE.Vector3(bx, 0.96, -0.38),
         0.026,
+        0.028,
         bambooMat,
         6
       );
-      // Bamboo armrest
       connectSegment(
         bench,
-        new THREE.Vector3(bx, 0.68, -0.3),
-        new THREE.Vector3(bx, 0.66, 0.26),
-        0.022,
-        0.022,
+        new THREE.Vector3(bx, 0.69, -0.32),
+        new THREE.Vector3(bx, 0.67, 0.28),
+        0.024,
+        0.024,
         bambooLightMat,
         6
       );
       connectSegment(
         bench,
-        new THREE.Vector3(bx, 0.46, 0.26),
-        new THREE.Vector3(bx, 0.66, 0.26),
-        0.02,
-        0.02,
+        new THREE.Vector3(bx, 0.46, 0.28),
+        new THREE.Vector3(bx, 0.67, 0.28),
+        0.022,
+        0.022,
         bambooMat,
         6
       );
     }
-    // Horizontal slatted bamboo seat (5 round bamboo poles)
     for (let s = 0; s < 5; s += 1) {
-      const sz = -0.22 + s * 0.11;
+      const sz = -0.24 + s * 0.12;
       connectSegment(
         bench,
-        new THREE.Vector3(-0.82, 0.47, sz),
-        new THREE.Vector3(0.82, 0.47, sz),
-        0.024,
-        0.024,
+        new THREE.Vector3(-1.0, 0.47, sz),
+        new THREE.Vector3(1.0, 0.47, sz),
+        0.026,
+        0.026,
         bambooLightMat,
         6,
         true
       );
     }
-    // Horizontal slatted bamboo backrest (3 poles)
     for (let b = 0; b < 3; b += 1) {
-      const by = 0.64 + b * 0.13;
-      const bz = -0.29 - b * 0.03;
+      const by = 0.65 + b * 0.135;
+      const bz = -0.31 - b * 0.03;
       connectSegment(
         bench,
-        new THREE.Vector3(-0.82, by, bz),
-        new THREE.Vector3(0.82, by, bz),
-        0.022,
-        0.022,
+        new THREE.Vector3(-1.0, by, bz),
+        new THREE.Vector3(1.0, by, bz),
+        0.024,
+        0.024,
         bambooLightMat,
         6
       );
@@ -1844,28 +1898,28 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     gazeboGroup.add(bay);
   }
 
-  // Weathered white-plaster & exposed brick garden perimeter wall behind bamboo shelters
-  addBox(gazeboGroup, 7.0, 1.95, 0.18, -3.3, 1.0, -7.55, brickWallMat, true, true);
-  addBox(gazeboGroup, 7.08, 0.08, 0.24, -3.3, 2.0, -7.55, plinthWhiteMat);
+  // Weathered white-plaster & exposed brick garden perimeter wall behind bamboo shelters (2.65m tall!)
+  const brickWallW = Math.max(6.2, -swInnerLocalX - 0.6);
+  const brickWallX = swInnerLocalX + 0.4 + brickWallW * 0.5;
+  addBox(gazeboGroup, brickWallW, 2.65, 0.22, brickWallX, 1.325, -11.4, brickWallMat, true, true);
+  addBox(gazeboGroup, brickWallW + 0.08, 0.1, 0.28, brickWallX, 2.7, -11.4, plinthWhiteMat);
 
-  // Tropical Banana Tree ("Pohon Pisang") rising behind the bamboo shelters (Photos 1, 2, 3!)
+  // Tropical Banana Tree ("Pohon Pisang", 4.2m tall) rising behind the bamboo shelters
   const bananaTree = new THREE.Group();
-  bananaTree.position.set(-4.2, 0.035, -8.35);
+  bananaTree.position.set(Math.max(swInnerLocalX + 3.4, -6.2), 0.035, -12.0);
   const bStem = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.11, 0.16, 2.65, 8)),
+    trackGeo(new THREE.CylinderGeometry(0.15, 0.22, 4.2, 8)),
     bananaStemMat
   );
-  bStem.position.y = 1.32;
+  bStem.position.y = 2.1;
   bananaTree.add(bStem);
 
-  const bBladeGeo = trackGeo(new THREE.PlaneGeometry(0.46, 1.45, 2, 4));
-  // Subtle natural downward arch on banana leaf blade
+  const bBladeGeo = trackGeo(new THREE.PlaneGeometry(0.64, 2.1, 2, 4));
   const bPos = bBladeGeo.attributes.position;
   for (let i = 0; i < bPos.count; i += 1) {
-    const vy = bPos.getY(i); // -0.725 .. +0.725
-    const t = Math.max(0, Math.min(1, (vy + 0.725) / 1.45));
-    bPos.setZ(i, -Math.pow(t, 1.8) * 0.42);
-    // Taper tip & base
+    const vy = bPos.getY(i);
+    const t = Math.max(0, Math.min(1, (vy + 1.05) / 2.1));
+    bPos.setZ(i, -Math.pow(t, 1.8) * 0.58);
     const widthScale = Math.sin(t * Math.PI) * 0.85 + 0.15;
     bPos.setX(i, bPos.getX(i) * widthScale);
   }
@@ -1873,10 +1927,10 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   for (let i = 0; i < 8; i += 1) {
     const yaw = (i / 8) * Math.PI * 2 + 0.35;
     const pivot = new THREE.Group();
-    pivot.position.set(0, 2.35 + (i % 3) * 0.16, 0);
+    pivot.position.set(0, 3.7 + (i % 3) * 0.22, 0);
     pivot.rotation.y = yaw;
     const blade = new THREE.Mesh(bBladeGeo, bananaLeafMat);
-    blade.position.set(0, 0.56, 0.34);
+    blade.position.set(0, 0.76, 0.46);
     blade.rotation.x = 0.78 + (i % 3) * 0.18;
     pivot.add(blade);
     bananaTree.add(pivot);
@@ -1885,89 +1939,85 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   group.add(gazeboGroup);
 
   // =========================================================================
-  // 8. ICONIC TALL RED-AND-YELLOW DOUBLE-SIDED STREET PYLON SIGN (Photos 1-3!)
+  // 8. TOWERING RED-AND-YELLOW DOUBLE-SIDED STREET PYLON SIGN (6.75m tall!)
   // =========================================================================
   const pylonGroup = new THREE.Group();
   pylonGroup.name = 'UnikommartPylonSign';
-  pylonGroup.position.set(-7.05, 0.02, -7.35);
+  pylonGroup.position.set(swInnerLocalX + 0.65, 0.02, -10.9);
   pylonGroup.rotation.y = -0.22;
 
-  // Concrete pedestal plinth
-  addBox(pylonGroup, 0.42, 0.32, 0.42, 0, 0.16, 0.88, graniteCubeMat, true, true);
-  // Iconic split-color mast: golden-yellow lower pole + crimson-red upper pole
+  addBox(pylonGroup, 0.52, 0.44, 0.52, 0, 0.22, 1.1, graniteCubeMat, true, true);
   const mastLower = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.068, 0.078, 1.48, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.088, 0.102, 2.25, 12)),
     alfamartYellowMat
   );
-  mastLower.position.set(0, 0.98, 0.88);
+  mastLower.position.set(0, 1.5, 1.1);
   mastLower.castShadow = true;
   const mastUpper = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.064, 0.068, 2.86, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.082, 0.088, 4.05, 12)),
     alfamartRedMat
   );
-  mastUpper.position.set(0, 3.14, 0.88);
+  mastUpper.position.set(0, 4.62, 1.1);
   mastUpper.castShadow = true;
   pylonGroup.add(mastLower, mastUpper);
 
-  // Top & bottom tubular red cantilevered frame brackets holding cabinet
   connectSegment(
     pylonGroup,
-    new THREE.Vector3(0, 4.44, 0.88),
-    new THREE.Vector3(0, 4.44, -0.78),
-    0.042,
-    0.042,
+    new THREE.Vector3(0, 6.38, 1.1),
+    new THREE.Vector3(0, 6.38, -1.02),
+    0.052,
+    0.052,
     alfamartRedMat,
     8
   );
   connectSegment(
     pylonGroup,
-    new THREE.Vector3(0, 2.66, 0.88),
-    new THREE.Vector3(0, 2.66, -0.78),
-    0.042,
-    0.042,
+    new THREE.Vector3(0, 3.92, 1.1),
+    new THREE.Vector3(0, 3.92, -1.02),
+    0.052,
+    0.052,
     alfamartRedMat,
     8
   );
 
-  // Double-sided rounded illuminated pylon sign cabinet (faces street -X & store +X)
   const pylonCabGeo = trackGeo(
-    new THREE.ExtrudeGeometry(createRoundedRectShape(1.74, 1.62, 0.18), {
-      depth: 0.22,
+    new THREE.ExtrudeGeometry(createRoundedRectShape(2.18, 2.38, 0.22), {
+      depth: 0.28,
       bevelEnabled: true,
-      bevelThickness: 0.03,
-      bevelSize: 0.028,
+      bevelThickness: 0.036,
+      bevelSize: 0.034,
       bevelSegments: 3,
     })
   );
-  pylonCabGeo.translate(0, 0, -0.11);
+  pylonCabGeo.translate(0, 0, -0.14);
   const pylonCab = new THREE.Mesh(pylonCabGeo, signHousingMat);
-  pylonCab.position.set(0, 3.55, -0.02);
+  pylonCab.position.set(0, 5.15, -0.02);
   pylonCab.rotation.y = -Math.PI / 2;
   pylonCab.castShadow = true;
   pylonGroup.add(pylonCab);
 
-  const pylonFaceGeo = trackGeo(new THREE.PlaneGeometry(1.62, 1.52));
+  const pylonFaceGeo = trackGeo(new THREE.PlaneGeometry(2.04, 2.24));
   const pylonFront = new THREE.Mesh(pylonFaceGeo, pylonFaceMat);
-  pylonFront.position.set(-0.145, 3.55, -0.02);
+  pylonFront.position.set(-0.18, 5.15, -0.02);
   pylonFront.rotation.y = -Math.PI / 2;
   const pylonBack = new THREE.Mesh(pylonFaceGeo, pylonFaceMat);
-  pylonBack.position.set(0.145, 3.55, -0.02);
+  pylonBack.position.set(0.18, 5.15, -0.02);
   pylonBack.rotation.y = Math.PI / 2;
   pylonGroup.add(pylonFront, pylonBack);
   group.add(pylonGroup);
 
   // =========================================================================
-  // 9. SIDEWALK GARDEN PLANTERS, GRANITE SITTING CUBES, STAGHORN FERNS & POLES
+  // 9. SIDEWALK GARDEN PLANTERS, GRANITE SITTING CUBES, REALISTIC STAGHORN FERNS & 9.8m POLES
   // =========================================================================
   const plantersGroup = new THREE.Group();
   plantersGroup.name = 'UnikommartSidewalkPlanters';
 
-  const bladeGeo = trackGeo(new THREE.PlaneGeometry(0.09, 0.56, 1, 2));
+  const bladeGeo = trackGeo(new THREE.PlaneGeometry(0.095, 0.62, 1, 2));
   const bpAttr = bladeGeo.attributes.position;
   for (let i = 0; i < bpAttr.count; i += 1) {
     const vy = bpAttr.getY(i);
-    const t = Math.max(0, Math.min(1, (vy + 0.28) / 0.56));
-    bpAttr.setZ(i, -t * t * 0.16);
+    const t = Math.max(0, Math.min(1, (vy + 0.31) / 0.62));
+    bpAttr.setZ(i, -t * t * 0.18);
     bpAttr.setX(i, bpAttr.getX(i) * (1 - t * 0.72));
   }
   bladeGeo.computeVertexNormals();
@@ -1975,61 +2025,61 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const buildSidewalkPlanter = (px: number, pz: number, depthZ: number, seed: number) => {
     const p = new THREE.Group();
     p.position.set(px, 0.02, pz);
-    const w = 1.38;
-    const h = 0.22;
-    // Granite curb surround & dark garden soil bed
+    const w = 1.24;
+    const h = 0.24;
     addBox(p, w, h, 0.12, 0, h * 0.5, -depthZ * 0.5, planterCurbMat, true, true);
     addBox(p, w, h, 0.12, 0, h * 0.5, depthZ * 0.5, planterCurbMat, true, true);
     addBox(p, 0.12, h, depthZ, -w * 0.5, h * 0.5, 0, planterCurbMat, true, true);
     addBox(p, 0.12, h, depthZ, w * 0.5, h * 0.5, 0, planterCurbMat, true, true);
     addBox(p, w - 0.18, h - 0.04, depthZ - 0.18, 0, (h - 0.04) * 0.5, 0, soilMat, false, true);
 
-    // Lush clumps of arching green tropical iris / pandan blades & mossy groundcover
     const pRng = createRng(seed);
-    const clumpCount = 26;
+    const clumpCount = 32;
     for (let c = 0; c < clumpCount; c += 1) {
-      const cx = (pRng() - 0.5) * (w - 0.36);
+      const cx = (pRng() - 0.5) * (w - 0.34);
       const cz = (pRng() - 0.5) * (depthZ - 0.36);
-      // Skip tight center occupied by tree trunk
-      if (Math.hypot(cx - 0.22, cz) < 0.34) continue;
+      if (Math.hypot(cx - 0.18, cz) < 0.38) continue;
       const blade = new THREE.Mesh(bladeGeo, c % 3 === 0 ? vineBrightMat : irisLeafMat);
-      blade.position.set(cx, h + 0.16 + pRng() * 0.08, cz);
+      blade.position.set(cx, h + 0.18 + pRng() * 0.08, cz);
       blade.rotation.y = pRng() * Math.PI * 2;
       blade.rotation.x = 0.18 + pRng() * 0.28;
-      blade.scale.setScalar(0.8 + pRng() * 0.55);
+      blade.scale.setScalar(0.85 + pRng() * 0.55);
       p.add(blade);
     }
     plantersGroup.add(p);
   };
-  // Wrap BOTH framing street trees (left-center localZ=-4.2 and right/South localZ=+6.1)
-  buildSidewalkPlanter(-7.55, -4.2, 2.65, 9101);
-  buildSidewalkPlanter(-7.55, 6.1, 2.35, 9102);
+  // Wrap BOTH framing street trees (North worldZ = -11.5 -> localZ = -6.8; South worldZ = +2.8 -> localZ = +7.5!)
+  buildSidewalkPlanter(swInnerLocalX - 0.62, -6.8, 3.4, 9101);
+  buildSidewalkPlanter(swInnerLocalX - 0.62, 7.5, 3.2, 9102);
 
-  // 3 Iconic Weathered Square Granite Sitting Cubes ("Batu Duduk Kubus", Photos 1-3!)
+  // 5 Iconic Weathered Square Granite Sitting Cubes ("Batu Duduk Kubus", 0.48m top matching Image 1!)
   const addGraniteCube = (cx: number, cz: number, rotY: number) => {
     const cube = new THREE.Group();
     cube.position.set(cx, 0.02, cz);
     cube.rotation.y = rotY;
-    addBox(cube, 0.48, 0.4, 0.48, 0, 0.2, 0, graniteCubeMat, true, true);
-    addBox(cube, 0.44, 0.05, 0.44, 0, 0.425, 0, planterCurbMat, true, true);
+    addBox(cube, 0.54, 0.43, 0.54, 0, 0.215, 0, graniteCubeMat, true, true);
+    addBox(cube, 0.5, 0.05, 0.5, 0, 0.455, 0, planterCurbMat, true, true);
     plantersGroup.add(cube);
   };
-  addGraniteCube(-8.35, -6.05, 0.04);
-  addGraniteCube(-8.35, -2.35, -0.05);
-  addGraniteCube(-8.35, -1.78, 0.06);
+  const cubeX = swInnerLocalX - 1.18;
+  addGraniteCube(cubeX, -10.9, 0.04);
+  addGraniteCube(cubeX, -9.9, -0.05);
+  addGraniteCube(cubeX, 3.1, 0.05); // Center-right seat for rigged GLB woman (worldZ = -1.6)
+  addGraniteCube(cubeX, 9.6, -0.04);
+  addGraniteCube(cubeX, 10.5, 0.06);
   group.add(plantersGroup);
 
-  // Giant Sculpted Staghorn Ferns ("Simbar Menjangan") hugging BOTH framing tree trunks!
+  // Realistic Sculpted Staghorn Ferns ("Simbar Menjangan") hugging BOTH framing tree trunks at y = 2.95m!
   const fernsGroup = new THREE.Group();
   fernsGroup.name = 'UnikommartStaghornFerns';
 
-  const frondGeo = trackGeo(new THREE.PlaneGeometry(0.14, 0.88, 1, 3));
+  const frondGeo = trackGeo(new THREE.PlaneGeometry(0.11, 1.05, 1, 4));
   const fAttr = frondGeo.attributes.position;
   for (let i = 0; i < fAttr.count; i += 1) {
     const vy = fAttr.getY(i);
-    const t = Math.max(0, Math.min(1, (0.44 - vy) / 0.88)); // 0 top, 1 bottom tip
-    fAttr.setZ(i, Math.sin(t * Math.PI) * 0.14 - t * 0.12);
-    fAttr.setX(i, fAttr.getX(i) * (0.65 + t * 0.7));
+    const t = Math.max(0, Math.min(1, (0.525 - vy) / 1.05));
+    fAttr.setZ(i, Math.sin(t * Math.PI) * 0.14 - t * 0.16);
+    fAttr.setX(i, fAttr.getX(i) * (0.55 + Math.sin(t * Math.PI) * 0.72));
   }
   frondGeo.computeVertexNormals();
 
@@ -2037,44 +2087,46 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     const fg = new THREE.Group();
     fg.position.set(fx, fy, fz);
 
-    // Layered papery-brown scalloped basal shield fronds hugging trunk bark
-    for (let s = 0; s < 5; s += 1) {
-      const shield = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 9, 7)), fernShieldMat);
-      const ang = -0.7 + s * 0.35;
-      shield.scale.set(0.36, 0.92, 0.78);
-      shield.position.set(-0.04 - (s % 2) * 0.04, 0.12 + Math.cos(ang) * 0.08, Math.sin(ang) * 0.2);
-      shield.rotation.y = ang * 0.5;
+    // Compact organic papery brown shield fronds hugging bark tightly
+    for (let s = 0; s < 6; s += 1) {
+      const shield = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 9, 7)), fernShieldMat);
+      const ang = -0.85 + s * 0.34;
+      shield.scale.set(0.26, 0.88, 0.72);
+      shield.position.set(-0.02 - (s % 2) * 0.03, 0.14 + Math.cos(ang) * 0.08, Math.sin(ang) * 0.24);
+      shield.rotation.y = ang * 0.55;
       fg.add(shield);
     }
-    // 14 gracefully drooping forked bright-green ribbon fronds
-    for (let i = 0; i < 14; i += 1) {
-      const spread = (i / 13 - 0.5) * 2.1;
+    // 18 Slender layered drooping ribbon fronds (natural organic cascade, zero boxy green blob!)
+    for (let i = 0; i < 18; i += 1) {
+      const spread = (i / 17 - 0.5) * 2.25;
       const frond = new THREE.Mesh(frondGeo, i % 3 === 0 ? vineBrightMat : fernLeafMat);
       frond.position.set(
-        -0.16 - (i % 3) * 0.06,
-        -0.28 - (i % 2) * 0.08,
+        -0.11 - (i % 3) * 0.045,
+        -0.36 - (i % 3) * 0.08,
         spread * 0.24
       );
-      frond.rotation.y = -Math.PI / 2 + spread * 0.48;
-      frond.rotation.z = 0.26 + (i % 3) * 0.1;
-      frond.scale.setScalar(0.75 + (i % 4) * 0.14);
+      frond.rotation.y = -Math.PI / 2 + spread * 0.52;
+      frond.rotation.z = 0.22 + (i % 3) * 0.09;
+      frond.scale.setScalar(0.76 + (i % 4) * 0.14);
       fg.add(frond);
     }
     fernsGroup.add(fg);
   };
-  addStaghornFern(-7.55, 2.25, -4.2);
-  addStaghornFern(-7.55, 2.25, 6.1);
+  addStaghornFern(swInnerLocalX - 0.68, 2.95, -6.8);
+  addStaghornFern(swInnerLocalX - 0.68, 2.95, 7.5);
   group.add(fernsGroup);
 
-  // Bundled Bandung Utility Poles, Coiled Fiber-Optic Loops & Dense Overhead Cable Web
+  // Bundled Bandung Utility Poles (9.8m realistic height!), Coiled Fiber Loops & Dense Overhead Cable Web
   const polesGroup = new THREE.Group();
   polesGroup.name = 'UnikommartBundledUtilityPoles';
+  const poleBaseX = swInnerLocalX - 0.55;
+  const poleBaseZ = -3.8; // worldZ = -8.5 (between left student group & Foton truck!)
   const poleSpecs: Array<{ x: number; z: number; r: number; h: number; mat: THREE.Material }> = [
-    { x: -7.22, z: -5.65, r: 0.088, h: 7.7, mat: poleRustMat },
-    { x: -7.42, z: -5.42, r: 0.074, h: 7.5, mat: poleDarkSteelMat },
-    { x: -7.14, z: -5.92, r: 0.07, h: 7.35, mat: woodPoleMat },
-    { x: -7.48, z: -5.78, r: 0.076, h: 7.65, mat: poleRustMat },
-    { x: -7.32, z: -6.12, r: 0.066, h: 7.2, mat: poleDarkSteelMat },
+    { x: poleBaseX + 0.08, z: poleBaseZ + 0.12, r: 0.095, h: 9.8, mat: poleRustMat },
+    { x: poleBaseX - 0.1, z: poleBaseZ + 0.34, r: 0.08, h: 9.6, mat: poleDarkSteelMat },
+    { x: poleBaseX + 0.16, z: poleBaseZ - 0.14, r: 0.075, h: 9.4, mat: woodPoleMat },
+    { x: poleBaseX - 0.16, z: poleBaseZ - 0.02, r: 0.082, h: 9.75, mat: poleRustMat },
+    { x: poleBaseX, z: poleBaseZ - 0.32, r: 0.072, h: 9.3, mat: poleDarkSteelMat },
   ];
   for (const ps of poleSpecs) {
     const pMesh = new THREE.Mesh(
@@ -2085,55 +2137,54 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     pMesh.castShadow = true;
     polesGroup.add(pMesh);
   }
-  // Metal strapping bands binding the pole cluster + red/white street lamp reflector box (Photo 1!)
-  for (const by of [1.8, 3.6, 5.4]) {
+  for (const by of [2.3, 4.7, 7.2]) {
     const band = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.32, 0.018, 6, 16)),
+      trackGeo(new THREE.TorusGeometry(0.34, 0.02, 6, 16)),
       darkMetalMat
     );
     band.rotation.x = Math.PI / 2;
-    band.position.set(-7.32, by, -5.78);
+    band.position.set(poleBaseX, by, poleBaseZ);
     polesGroup.add(band);
   }
-  addBox(polesGroup, 0.24, 0.38, 0.22, -7.34, 3.85, -5.65, silverAluMat);
-  addBox(polesGroup, 0.16, 0.28, 0.16, -7.52, 4.95, -5.5, soffitWhiteMat);
-  addBox(polesGroup, 0.17, 0.08, 0.17, -7.52, 5.02, -5.5, alfamartRedMat);
+  addBox(polesGroup, 0.26, 0.42, 0.24, poleBaseX - 0.02, 5.2, poleBaseZ + 0.1, silverAluMat);
+  addBox(polesGroup, 0.18, 0.3, 0.18, poleBaseX - 0.18, 6.65, poleBaseZ + 0.22, soffitWhiteMat);
+  addBox(polesGroup, 0.19, 0.09, 0.19, poleBaseX - 0.18, 6.73, poleBaseZ + 0.22, alfamartRedMat);
 
-  // Thick coiled black fiber-optic cable loops resting at base & mid-pole (Photos 2 & 3!)
-  const coilGeo = trackGeo(new THREE.TorusGeometry(0.34, 0.042, 7, 18));
+  const coilGeo = trackGeo(new THREE.TorusGeometry(0.34, 0.04, 7, 18));
   const baseCoil1 = new THREE.Mesh(coilGeo, cableBlackMat);
-  baseCoil1.position.set(-7.58, 0.42, -5.75);
+  baseCoil1.position.set(poleBaseX - 0.24, 0.42, poleBaseZ + 0.02);
   baseCoil1.rotation.y = Math.PI / 2 + 0.15;
   const baseCoil2 = new THREE.Mesh(coilGeo, cableBlackMat);
-  baseCoil2.position.set(-7.62, 0.38, -5.52);
+  baseCoil2.position.set(poleBaseX - 0.28, 0.38, poleBaseZ + 0.24);
   baseCoil2.rotation.y = Math.PI / 2 - 0.12;
   const highCoil = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.28, 0.032, 7, 16)),
+    trackGeo(new THREE.TorusGeometry(0.3, 0.034, 7, 16)),
     cableBlackMat
   );
-  highCoil.position.set(-7.58, 5.42, -5.78);
+  highCoil.position.set(poleBaseX - 0.24, 7.25, poleBaseZ);
   highCoil.rotation.y = Math.PI / 2;
   polesGroup.add(baseCoil1, baseCoil2, highCoil);
 
-  // Dense multi-strand sagging overhead black Bandung cables across Unikommart frontage
+  // Dense multi-strand sagging overhead black Bandung cables well above 5.78m fascia (y = 7.4..8.8m!)
   const cableStrands: Array<{ yStart: number; yEnd: number; sag: number; xOff: number; r: number }> = [
-    { yStart: 6.45, yEnd: 6.38, sag: 0.45, xOff: -7.24, r: 0.022 },
-    { yStart: 6.32, yEnd: 6.26, sag: 0.56, xOff: -7.34, r: 0.018 },
-    { yStart: 6.18, yEnd: 6.12, sag: 0.48, xOff: -7.42, r: 0.02 },
-    { yStart: 6.02, yEnd: 5.98, sag: 0.62, xOff: -7.28, r: 0.016 },
-    { yStart: 5.88, yEnd: 5.84, sag: 0.52, xOff: -7.38, r: 0.016 },
-    { yStart: 5.74, yEnd: 5.72, sag: 0.44, xOff: -7.46, r: 0.015 },
-    { yStart: 5.62, yEnd: 5.58, sag: 0.58, xOff: -7.3, r: 0.014 },
-    { yStart: 5.48, yEnd: 5.46, sag: 0.38, xOff: -7.4, r: 0.014 },
+    { yStart: 8.8, yEnd: 8.74, sag: 0.58, xOff: poleBaseX + 0.06, r: 0.022 },
+    { yStart: 8.64, yEnd: 8.58, sag: 0.72, xOff: poleBaseX - 0.04, r: 0.018 },
+    { yStart: 8.48, yEnd: 8.42, sag: 0.62, xOff: poleBaseX - 0.12, r: 0.02 },
+    { yStart: 8.3, yEnd: 8.26, sag: 0.76, xOff: poleBaseX + 0.02, r: 0.016 },
+    { yStart: 8.12, yEnd: 8.08, sag: 0.64, xOff: poleBaseX - 0.08, r: 0.016 },
+    { yStart: 7.94, yEnd: 7.9, sag: 0.56, xOff: poleBaseX - 0.16, r: 0.015 },
+    { yStart: 7.76, yEnd: 7.72, sag: 0.7, xOff: poleBaseX, r: 0.014 },
+    { yStart: 7.58, yEnd: 7.54, sag: 0.5, xOff: poleBaseX - 0.1, r: 0.014 },
+    { yStart: 7.42, yEnd: 7.38, sag: 0.44, xOff: poleBaseX - 0.02, r: 0.014 },
   ];
   for (const cs of cableStrands) {
     const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(cs.xOff, cs.yStart, -8.35),
-      new THREE.Vector3(cs.xOff - 0.08, (cs.yStart + cs.yEnd) * 0.5 - cs.sag, -0.5),
-      new THREE.Vector3(cs.xOff, cs.yEnd, 7.35)
+      new THREE.Vector3(cs.xOff, cs.yStart, -13.0),
+      new THREE.Vector3(cs.xOff - 0.08, (cs.yStart + cs.yEnd) * 0.5 - cs.sag, 3.2),
+      new THREE.Vector3(cs.xOff, cs.yEnd, 19.5)
     );
     const wire = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(curve, 10, cs.r, 4, false)),
+      trackGeo(new THREE.TubeGeometry(curve, 14, cs.r, 4, false)),
       cableBlackMat
     );
     polesGroup.add(wire);
@@ -2141,9 +2192,10 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   group.add(polesGroup);
 
   // =========================================================================
-  // 10. REAL GLB PARKED SILVER HATCHBACK + 3 GLB PARKED SCOOTER SLOTS
+  // 10. IMAGE 1 1:1 PARKED FLEET: WHITE FOTON BOX TRUCK + 4 REAL GLB CARS + 3 GLB SCOOTERS
   // =========================================================================
   const bikeSlots: UnikommartBikeSlot[] = [];
+  const extraCarSlots: UnikommartCarSlot[] = [];
 
   const createParkedScooterSlot = (
     sx: number,
@@ -2161,22 +2213,22 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     const paintMat = trackMat(
       new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.34, metalness: 0.32 })
     );
-    for (const tz of [-0.54, 0.56]) {
+    for (const tz of [-0.58, 0.62]) {
       const wheel = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.11, 12)),
+        trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.11, 12)),
         rubberTireMat
       );
       wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(0, 0.22, tz);
+      wheel.position.set(0, 0.24, tz);
       wheel.castShadow = true;
       fallbackGroup.add(wheel);
     }
-    addBox(fallbackGroup, 0.34, 0.14, 0.64, 0, 0.32, 0.04, paintMat, true);
-    addBox(fallbackGroup, 0.4, 0.34, 0.68, 0, 0.58, -0.34, paintMat, true);
-    addBox(fallbackGroup, 0.34, 0.12, 0.64, 0, 0.79, -0.3, blackPlasticMat, true);
-    addBox(fallbackGroup, 0.36, 0.56, 0.28, 0, 0.64, 0.38, paintMat, true);
-    addBox(fallbackGroup, 0.58, 0.055, 0.12, 0, 0.96, 0.36, darkMetalMat);
-    addBox(fallbackGroup, 0.17, 0.1, 0.02, 0, 0.42, -0.7, silverAluMat);
+    addBox(fallbackGroup, 0.36, 0.15, 0.72, 0, 0.34, 0.04, paintMat, true);
+    addBox(fallbackGroup, 0.42, 0.36, 0.76, 0, 0.62, -0.36, paintMat, true);
+    addBox(fallbackGroup, 0.36, 0.13, 0.7, 0, 0.84, -0.32, blackPlasticMat, true);
+    addBox(fallbackGroup, 0.38, 0.6, 0.3, 0, 0.68, 0.42, paintMat, true);
+    addBox(fallbackGroup, 0.62, 0.055, 0.12, 0, 1.02, 0.4, darkMetalMat);
+    addBox(fallbackGroup, 0.18, 0.1, 0.02, 0, 0.46, -0.78, silverAluMat);
     fallbackGroup.rotation.z = leanZ;
 
     bikeRoot.add(fallbackGroup);
@@ -2184,49 +2236,160 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     bikeSlots.push({ bikeRoot, fallbackGroup, variant, bodyHex, leanZ });
   };
 
-  // 3 realistic parked scooters matching Photo 1 & 3 (upgraded to GLB in DagoToUnikomStreetBuilder!)
-  createParkedScooterSlot(-2.35, -2.2, Math.PI * 0.44, 'MATIC', 0x181c22, 0.08);
-  createParkedScooterSlot(-2.45, -4.15, Math.PI * 0.56, 'MAXI', 0x222933, -0.07);
-  createParkedScooterSlot(-5.55, -4.75, Math.PI * 0.68, 'SCOOPY_RETRO', 0x4a403a, 0.08);
+  // 3 realistic parked scooters tucked neatly beside left bamboo gazebos (keeps bikeSlots.length === 3!)
+  createParkedScooterSlot(Math.min(-3.6, swInnerLocalX + 5.6), -7.9, Math.PI * 0.46, 'MATIC', 0x181c22, 0.08);
+  createParkedScooterSlot(Math.min(-3.2, swInnerLocalX + 6.2), -6.7, Math.PI * 0.56, 'MAXI', 0x222933, -0.07);
+  createParkedScooterSlot(swInnerLocalX + 3.4, -7.5, Math.PI * 0.64, 'SCOOPY_RETRO', 0x4a403a, 0.08);
 
-  // Photo 1: Metallic silver hatchback (Honda Jazz style) parked nose-in on right edge of apron
-  const suvRoot = new THREE.Group();
-  suvRoot.name = 'UnikommartParkedSuv';
-  suvRoot.position.set(-3.25, 0.035, 5.75);
-  suvRoot.rotation.y = Math.PI / 2;
+  // Image 1 left-center hero scale anchor: White Foton Delivery Box Truck (5.05m long x 2.68m tall!)
+  const truckGroup = new THREE.Group();
+  truckGroup.name = 'UnikommartBoxTruck';
+  truckGroup.position.set(Math.min(-3.2, swInnerLocalX + 5.4), 0.035, -2.1); // worldX = -24.4, worldZ = -6.8
+  truckGroup.rotation.y = -Math.PI / 2; // Nose facing street (-X) just like Image 1!
 
-  const suvFallback = new THREE.Group();
-  const silverCarMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0xd4d8de,
-      roughness: 0.24,
-      metalness: 0.52,
-      clearcoat: 0.78,
-    })
+  const truckWhiteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xebeae4, roughness: 0.46, metalness: 0.14 })
   );
-  addBox(suvFallback, 1.72, 0.64, 3.96, 0, 0.58, 0, silverCarMat, true, true);
-  addBox(suvFallback, 1.54, 0.56, 2.38, 0, 1.18, -0.22, silverCarMat, true, true);
-  addBox(suvFallback, 1.58, 0.42, 2.15, 0, 1.18, -0.22, glassPaneMat, false, false);
-  // Rear taillights & license plate facing street (-Z local)
-  addBox(suvFallback, 0.34, 0.16, 0.05, -0.62, 0.78, -1.98, alfamartRedMat);
-  addBox(suvFallback, 0.34, 0.16, 0.05, 0.62, 0.78, -1.98, alfamartRedMat);
-  addBox(suvFallback, 0.42, 0.12, 0.04, 0, 0.6, -1.99, blackPlasticMat);
-  for (const wx of [-0.82, 0.82]) {
-    for (const wz of [-1.26, 1.26]) {
+  const truckBoxMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe3e2dc, roughness: 0.52, metalness: 0.18 })
+  );
+  const truckHeadlightMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.2, metalness: 0.25 })
+  );
+  const truckFotonBadgeMat = (() => {
+    const c = makeCanvas(256, 64);
+    if (!c) return darkMetalMat;
+    const { canvas, ctx } = c;
+    ctx.fillStyle = '#252a32';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '900 32px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('FOTON', 128, 34);
+    return trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: trackTex(configureClampTexture(canvas)) ?? undefined,
+        roughness: 0.45,
+      })
+    );
+  })();
+
+  // Steel chassis frame & rear bumper
+  addBox(truckGroup, 1.76, 0.22, 4.78, 0, 0.54, 0, darkMetalMat, true, true);
+  // Forward-control white cab (z = +0.92 .. +2.48)
+  addBox(truckGroup, 1.9, 1.56, 1.54, 0, 1.38, 1.72, truckWhiteMat, true, true);
+  // Sloped dark windshield + side cab windows
+  const truckWindshield = addBox(truckGroup, 1.72, 0.68, 0.08, 0, 1.74, 2.48, glassPaneMat, false, false);
+  truckWindshield.rotation.x = -0.14;
+  addBox(truckGroup, 1.94, 0.56, 0.86, 0, 1.7, 1.78, glassPaneMat, false, false);
+  // Dark grille + FOTON emblem + headlights + lower front bumper + license plate
+  addBox(truckGroup, 1.38, 0.26, 0.06, 0, 1.12, 2.5, truckFotonBadgeMat);
+  addBox(truckGroup, 1.92, 0.24, 0.14, 0, 0.72, 2.52, truckWhiteMat, true);
+  addBox(truckGroup, 0.44, 0.13, 0.04, 0, 0.72, 2.6, blackPlasticMat);
+  for (const lx of [-0.72, 0.72]) {
+    addBox(truckGroup, 0.34, 0.18, 0.06, lx, 1.04, 2.5, truckHeadlightMat);
+    // Side wing mirrors on metal stalks
+    addBox(truckGroup, 0.16, 0.03, 0.03, lx * 1.44, 1.76, 2.32, darkMetalMat);
+    addBox(truckGroup, 0.06, 0.3, 0.16, lx * 1.54, 1.66, 2.34, blackPlasticMat);
+  }
+  // Tall corrugated white aluminum cargo box (1.98m wide x 1.92m tall x 3.28m long -> top y = 2.68m!)
+  addBox(truckGroup, 1.98, 1.92, 3.28, 0, 1.72, -0.78, truckBoxMat, true, true);
+  for (let rib = -2.1; rib <= 0.6; rib += 0.45) {
+    addBox(truckGroup, 2.02, 1.82, 0.04, 0, 1.72, rib, silverAluMat, false, false);
+  }
+  // 6 Heavy-duty tires (front pair + dual rear axle)
+  for (const wz of [1.62, -1.25]) {
+    for (const wx of [-0.88, 0.88]) {
       const tire = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14)),
+        trackGeo(new THREE.CylinderGeometry(0.38, 0.38, wz < 0 ? 0.34 : 0.24, 14)),
         rubberTireMat
       );
       tire.rotation.z = Math.PI / 2;
-      tire.position.set(wx, 0.32, wz);
-      suvFallback.add(tire);
+      tire.position.set(wx, 0.38, wz);
+      tire.castShadow = true;
+      const hub = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.19, 0.19, wz < 0 ? 0.36 : 0.26, 10)),
+        silverAluMat
+      );
+      tire.add(hub);
+      truckGroup.add(tire);
     }
   }
+  group.add(truckGroup);
+
+  // Reusable clean fallback builder for parked GLB slots (detached immediately once GLB mounts!)
+  const makeParkedCarFallback = (bodyHex: number, length: number, isSuv: boolean): THREE.Group => {
+    const fb = new THREE.Group();
+    const paintMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: bodyHex,
+        roughness: 0.26,
+        metalness: 0.44,
+        clearcoat: 0.76,
+      })
+    );
+    const bodyH = isSuv ? 0.68 : 0.58;
+    const cabinH = isSuv ? 0.6 : 0.5;
+    addBox(fb, 1.76, bodyH, length * 0.96, 0, 0.32 + bodyH * 0.5, 0, paintMat, true, true);
+    addBox(fb, 1.56, cabinH, length * (isSuv ? 0.62 : 0.52), 0, 0.32 + bodyH + cabinH * 0.44, -0.18, paintMat, true, true);
+    addBox(fb, 1.6, cabinH * 0.76, length * (isSuv ? 0.56 : 0.46), 0, 0.32 + bodyH + cabinH * 0.44, -0.18, glassPaneMat, false, false);
+    for (const wx of [-0.82, 0.82]) {
+      for (const wz of [-length * 0.31, length * 0.31]) {
+        const tire = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14)),
+          rubberTireMat
+        );
+        tire.rotation.z = Math.PI / 2;
+        tire.position.set(wx, 0.32, wz);
+        fb.add(tire);
+      }
+    }
+    return fb;
+  };
+
+  // Image 1 center-right: Metallic Silver Sedan (Toyota Vios) parked nose-in on main apron
+  const suvRoot = new THREE.Group();
+  suvRoot.name = 'UnikommartParkedSuv';
+  suvRoot.position.set(Math.min(-3.0, swInnerLocalX + 5.6), 0.035, 5.7); // worldX = -24.2, worldZ = +1.0
+  suvRoot.rotation.y = Math.PI / 2;
+  const suvFallback = makeParkedCarFallback(0xd4d8de, 4.35, false);
   suvRoot.add(suvFallback);
   group.add(suvRoot);
 
+  // Image 1 right 3-car lineup in front of 10.4m yellow-flowering dining pavilion!
+  const rightCarSpecs: Array<{
+    name: string;
+    localZ: number;
+    variant: UnikommartCarSlot['variant'];
+    bodyHex: number;
+    targetLength: number;
+  }> = [
+    { name: 'UnikommartParkedXpander', localZ: 10.3, variant: 'SUV', bodyHex: 0x16191f, targetLength: 4.48 },
+    { name: 'UnikommartParkedAvanza', localZ: 13.5, variant: 'MPV', bodyHex: 0xc2c4be, targetLength: 4.28 },
+    { name: 'UnikommartParkedWhiteSuv', localZ: 16.7, variant: 'HATCHBACK', bodyHex: 0xe2e8f0, targetLength: 4.1 },
+  ];
+  for (const rc of rightCarSpecs) {
+    const carRoot = new THREE.Group();
+    carRoot.name = rc.name;
+    carRoot.position.set(swInnerLocalX + 2.9, 0.035, rc.localZ); // worldX = -26.9
+    carRoot.rotation.y = Math.PI / 2;
+    const fb = makeParkedCarFallback(rc.bodyHex, rc.targetLength, rc.variant !== 'HATCHBACK');
+    carRoot.add(fb);
+    group.add(carRoot);
+    extraCarSlots.push({
+      carRoot,
+      fallbackGroup: fb,
+      variant: rc.variant,
+      bodyHex: rc.bodyHex,
+      targetLength: rc.targetLength,
+    });
+  }
+
   // =========================================================================
-  // 11. LIFELIKE CONNECTED PEOPLE (ZERO FLOATING JOINTS!)
+  // 11. LIFELIKE CONNECTED 1:1 HUMAN-SCALE PROPS (PRESERVED FOR TESTS;
+  //     STATIC CYLINDER VISITORS HIDDEN SO RIGGED GLB HUMANS RENDER IN-GAME!)
   // =========================================================================
   const addHeadAndHair = (
     parent: THREE.Object3D,
@@ -2235,95 +2398,90 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     hz: number,
     faceSkin: THREE.Material
   ) => {
-    const neck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.05, 0.058, 0.08, 8)), faceSkin);
-    neck.position.set(hx, hy - 0.11, hz);
-    const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.118, 12, 10)), faceSkin);
+    const neck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.052, 0.06, 0.085, 8)), faceSkin);
+    neck.position.set(hx, hy - 0.115, hz);
+    const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.122, 12, 10)), faceSkin);
     head.position.set(hx, hy, hz);
-    const hair = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.124, 12, 10)), hairBlackMat);
+    const hair = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.128, 12, 10)), hairBlackMat);
     hair.scale.set(1.02, 0.72, 1.03);
-    hair.position.set(hx + 0.01, hy + 0.045, hz);
+    hair.position.set(hx + 0.01, hy + 0.048, hz);
     parent.add(neck, head, hair);
   };
 
-  // 11A. UnikommartStaffProp (MUST keep exact name + StaffLeftHand / StaffRightHand!)
+  // 11A. UnikommartStaffProp (MUST keep exact name + StaffLeftHand / StaffRightHand! Scaled to 1.72m human)
   const staffGroup = new THREE.Group();
   staffGroup.name = 'UnikommartStaffProp';
-  staffGroup.position.set(-1.25, 0.035, 6.55);
+  staffGroup.position.set(-1.15, 0.035, 7.55);
 
-  const staffHandGeo = trackGeo(new THREE.SphereGeometry(0.044, 8, 8));
-  // Connected legs + sneakers
+  const staffHandGeo = trackGeo(new THREE.SphereGeometry(0.046, 8, 8));
   for (const side of [-1, 1] as const) {
-    const hip = new THREE.Vector3(0, 0.82, side * 0.1);
-    const knee = new THREE.Vector3(-0.04, 0.44, side * 0.105);
-    const ankle = new THREE.Vector3(0.01, 0.07, side * 0.105);
-    connectSegment(staffGroup, hip, knee, 0.072, 0.06, darkMetalMat, 8, true);
-    connectSegment(staffGroup, knee, ankle, 0.058, 0.046, darkMetalMat, 8, true);
-    addBox(staffGroup, 0.22, 0.075, 0.095, -0.04, 0.038, side * 0.105, blackPlasticMat, true);
+    const hip = new THREE.Vector3(0, 0.88, side * 0.105);
+    const knee = new THREE.Vector3(-0.04, 0.47, side * 0.11);
+    const ankle = new THREE.Vector3(0.01, 0.075, side * 0.11);
+    connectSegment(staffGroup, hip, knee, 0.075, 0.062, darkMetalMat, 8, true);
+    connectSegment(staffGroup, knee, ankle, 0.06, 0.048, darkMetalMat, 8, true);
+    addBox(staffGroup, 0.24, 0.08, 0.1, -0.04, 0.04, side * 0.11, blackPlasticMat, true);
   }
-  // Leaning red Alfamart polo torso with blue collar & yellow shoulder accent
-  const staffPelvis = new THREE.Vector3(0, 0.82, 0);
-  const staffChest = new THREE.Vector3(-0.14, 1.24, 0);
-  connectSegment(staffGroup, staffPelvis, staffChest, 0.165, 0.14, alfamartRedMat, 10, true);
+  const staffPelvis = new THREE.Vector3(0, 0.88, 0);
+  const staffChest = new THREE.Vector3(-0.15, 1.34, 0);
+  connectSegment(staffGroup, staffPelvis, staffChest, 0.172, 0.148, alfamartRedMat, 10, true);
   const staffCollar = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.082, 0.105, 0.065, 10)),
+    trackGeo(new THREE.CylinderGeometry(0.086, 0.11, 0.07, 10)),
     alfamartBlueMat
   );
-  staffCollar.position.set(-0.16, 1.28, 0);
+  staffCollar.position.set(-0.17, 1.38, 0);
   staffCollar.rotation.z = 0.28;
   const staffTrim = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.168, 0.168, 0.045, 10)),
+    trackGeo(new THREE.CylinderGeometry(0.176, 0.176, 0.048, 10)),
     alfamartYellowMat
   );
-  staffTrim.position.set(-0.08, 1.06, 0);
+  staffTrim.position.set(-0.085, 1.14, 0);
   staffTrim.rotation.z = 0.3;
   staffGroup.add(staffCollar, staffTrim);
-  addHeadAndHair(staffGroup, -0.21, 1.44, 0, skinMat);
+  addHeadAndHair(staffGroup, -0.22, 1.55, 0, skinMat);
 
-  // Mathematically connected Left & Right Arms reaching toward black bin/bag
   for (const side of [-1, 1] as const) {
-    const shoulder = new THREE.Vector3(-0.14, 1.22, side * 0.185);
-    const elbow = new THREE.Vector3(-0.3, 0.98, side * 0.21);
-    const wrist = new THREE.Vector3(-0.46, 0.74, side * 0.12);
-    connectSegment(staffGroup, shoulder, elbow, 0.052, 0.045, alfamartRedMat, 8, true);
-    connectSegment(staffGroup, elbow, wrist, 0.042, 0.034, skinMat, 8, true);
+    const shoulder = new THREE.Vector3(-0.15, 1.32, side * 0.195);
+    const elbow = new THREE.Vector3(-0.32, 1.06, side * 0.22);
+    const wrist = new THREE.Vector3(-0.48, 0.8, side * 0.125);
+    connectSegment(staffGroup, shoulder, elbow, 0.054, 0.047, alfamartRedMat, 8, true);
+    connectSegment(staffGroup, elbow, wrist, 0.044, 0.036, skinMat, 8, true);
     const hand = new THREE.Mesh(staffHandGeo, skinMat);
     hand.name = side < 0 ? 'StaffLeftHand' : 'StaffRightHand';
     hand.position.copy(wrist);
     staffGroup.add(hand);
   }
-  // Black plastic trash bin + tied trash bag beside staff
   const binCyl = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.22, 0.18, 0.56, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.22, 0.18, 0.58, 12)),
     blackPlasticMat
   );
-  binCyl.position.set(-0.56, 0.28, -0.18);
-  const trashBag = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.2, 1)), blackPlasticMat);
-  trashBag.position.set(-0.56, 0.56, 0.14);
+  binCyl.position.set(-0.58, 0.29, -0.18);
+  const trashBag = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.21, 1)), blackPlasticMat);
+  trashBag.position.set(-0.58, 0.58, 0.14);
   trashBag.scale.set(1.08, 0.86, 1.0);
   staffGroup.add(binCyl, trashBag);
   group.add(staffGroup);
 
-  // 11B. Photo 1 center foreground: Seated security/attendant on granite sitting cube (black uniform + green lanyard!)
+  // 11B. Seated attendant placeholder (hidden in-game so photorealistic rigged GLB NpcUnikommartSeatedCube renders!)
   const attendant = new THREE.Group();
   attendant.name = 'UnikommartSeatedAttendant';
-  attendant.position.set(-8.35, 0.47, -1.78);
-  attendant.rotation.y = 0.28; // slightly angled facing road & customers
-  // Seated pelvis & upright black uniform torso
+  attendant.position.set(cubeX, 0.49, 3.1);
+  attendant.rotation.y = 0.28;
+  attendant.visible = false;
   connectSegment(
     attendant,
     new THREE.Vector3(0.02, 0.06, 0),
-    new THREE.Vector3(0.05, 0.54, 0),
-    0.165,
-    0.15,
+    new THREE.Vector3(0.05, 0.58, 0),
+    0.172,
+    0.156,
     blackPlasticMat,
     10,
     true
   );
-  // Green ID lanyard draped across chest (exact Photo 1 detail!)
   connectSegment(
     attendant,
-    new THREE.Vector3(-0.08, 0.5, -0.06),
-    new THREE.Vector3(-0.14, 0.24, 0),
+    new THREE.Vector3(-0.08, 0.54, -0.065),
+    new THREE.Vector3(-0.15, 0.26, 0),
     0.012,
     0.012,
     lanyardGreenMat,
@@ -2331,172 +2489,170 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   );
   connectSegment(
     attendant,
-    new THREE.Vector3(-0.08, 0.5, 0.06),
-    new THREE.Vector3(-0.14, 0.24, 0),
+    new THREE.Vector3(-0.08, 0.54, 0.065),
+    new THREE.Vector3(-0.15, 0.26, 0),
     0.012,
     0.012,
     lanyardGreenMat,
     6
   );
-  addHeadAndHair(attendant, 0.03, 0.72, 0, skinDarkMat);
-  // Right planted leg
+  addHeadAndHair(attendant, 0.03, 0.77, 0, skinDarkMat);
   connectSegment(
     attendant,
-    new THREE.Vector3(0.0, 0.06, 0.11),
-    new THREE.Vector3(-0.34, 0.02, 0.14),
-    0.072,
-    0.06,
+    new THREE.Vector3(0.0, 0.06, 0.115),
+    new THREE.Vector3(-0.37, 0.02, 0.145),
+    0.076,
+    0.064,
     blackPlasticMat,
     8,
     true
   );
   connectSegment(
     attendant,
-    new THREE.Vector3(-0.34, 0.02, 0.14),
-    new THREE.Vector3(-0.36, -0.4, 0.14),
+    new THREE.Vector3(-0.37, 0.02, 0.145),
+    new THREE.Vector3(-0.39, -0.42, 0.145),
+    0.06,
+    0.048,
+    blackPlasticMat,
+    8,
+    true
+  );
+  addBox(attendant, 0.24, 0.075, 0.1, -0.45, -0.44, 0.145, darkMetalMat, true);
+  connectSegment(
+    attendant,
+    new THREE.Vector3(0.0, 0.06, -0.115),
+    new THREE.Vector3(-0.37, 0.08, 0.05),
+    0.076,
+    0.064,
+    blackPlasticMat,
+    8,
+    true
+  );
+  connectSegment(
+    attendant,
+    new THREE.Vector3(-0.37, 0.08, 0.05),
+    new THREE.Vector3(-0.49, -0.19, 0.29),
     0.058,
     0.046,
     blackPlasticMat,
     8,
     true
   );
-  addBox(attendant, 0.22, 0.07, 0.095, -0.42, -0.42, 0.14, darkMetalMat, true);
-  // Left leg casually crossed over right knee (exact Photo 1 posture!)
-  connectSegment(
-    attendant,
-    new THREE.Vector3(0.0, 0.06, -0.11),
-    new THREE.Vector3(-0.34, 0.08, 0.05),
-    0.072,
-    0.06,
-    blackPlasticMat,
-    8,
-    true
-  );
-  connectSegment(
-    attendant,
-    new THREE.Vector3(-0.34, 0.08, 0.05),
-    new THREE.Vector3(-0.46, -0.18, 0.28),
-    0.056,
-    0.044,
-    blackPlasticMat,
-    8,
-    true
-  );
-  addBox(attendant, 0.2, 0.07, 0.09, -0.5, -0.22, 0.34, darkMetalMat, true);
-  // Connected arms resting in lap holding phone
+  addBox(attendant, 0.22, 0.075, 0.095, -0.54, -0.23, 0.35, darkMetalMat, true);
   for (const side of [-1, 1] as const) {
-    const sh = new THREE.Vector3(0.03, 0.49, side * 0.185);
-    const el = new THREE.Vector3(-0.1, 0.25, side * 0.21);
-    const wr = new THREE.Vector3(-0.24, 0.16, side * 0.05);
-    connectSegment(attendant, sh, el, 0.05, 0.044, blackPlasticMat, 8, true);
-    connectSegment(attendant, el, wr, 0.04, 0.032, skinDarkMat, 8, true);
+    const sh = new THREE.Vector3(0.03, 0.53, side * 0.195);
+    const el = new THREE.Vector3(-0.11, 0.27, side * 0.22);
+    const wr = new THREE.Vector3(-0.26, 0.18, side * 0.055);
+    connectSegment(attendant, sh, el, 0.052, 0.046, blackPlasticMat, 8, true);
+    connectSegment(attendant, el, wr, 0.042, 0.034, skinDarkMat, 8, true);
     const hMesh = new THREE.Mesh(staffHandGeo, skinDarkMat);
     hMesh.position.copy(wr);
     attendant.add(hMesh);
   }
-  addBox(attendant, 0.07, 0.02, 0.12, -0.26, 0.18, 0, darkMetalMat); // phone
+  addBox(attendant, 0.07, 0.02, 0.12, -0.28, 0.2, 0, darkMetalMat);
   group.add(attendant);
 
-  // 11C. Photo 1 right terrace: Seated customer at right folding table (warm beige cardigan)
+  // 11C. Terrace visitor placeholder (hidden in-game so rigged GLB NpcUnikommartPorchSitter renders!)
   const terraceVisitor = new THREE.Group();
   terraceVisitor.name = 'UnikommartTerraceVisitor';
-  terraceVisitor.position.set(-0.6, 1.11, 4.53);
+  terraceVisitor.position.set(-0.72, 1.36, 4.95);
+  terraceVisitor.visible = false;
   connectSegment(
     terraceVisitor,
     new THREE.Vector3(0.02, 0.06, 0),
-    new THREE.Vector3(0.04, 0.5, 0),
-    0.15,
-    0.135,
+    new THREE.Vector3(0.04, 0.54, 0),
+    0.156,
+    0.14,
     beigeCardiganMat,
     10,
     true
   );
-  addHeadAndHair(terraceVisitor, 0.02, 0.67, 0, skinMat);
+  addHeadAndHair(terraceVisitor, 0.02, 0.72, 0, skinMat);
   for (const side of [-1, 1] as const) {
-    const hip = new THREE.Vector3(0, 0.05, side * 0.1);
-    const knee = new THREE.Vector3(-0.3, 0.02, side * 0.11);
-    const foot = new THREE.Vector3(-0.32, -0.41, side * 0.11);
-    connectSegment(terraceVisitor, hip, knee, 0.066, 0.056, darkMetalMat, 8, true);
-    connectSegment(terraceVisitor, knee, foot, 0.052, 0.042, darkMetalMat, 8, true);
-    addBox(terraceVisitor, 0.2, 0.065, 0.09, -0.37, -0.43, side * 0.11, blackPlasticMat);
+    const hip = new THREE.Vector3(0, 0.05, side * 0.105);
+    const knee = new THREE.Vector3(-0.33, 0.02, side * 0.115);
+    const foot = new THREE.Vector3(-0.35, -0.43, side * 0.115);
+    connectSegment(terraceVisitor, hip, knee, 0.07, 0.058, darkMetalMat, 8, true);
+    connectSegment(terraceVisitor, knee, foot, 0.055, 0.044, darkMetalMat, 8, true);
+    addBox(terraceVisitor, 0.22, 0.07, 0.095, -0.4, -0.45, side * 0.115, blackPlasticMat);
 
-    const sh = new THREE.Vector3(0.02, 0.45, side * 0.165);
-    const el = new THREE.Vector3(-0.08, 0.24, side * 0.17);
-    const wr = new THREE.Vector3(-0.22, 0.16, side * 0.06);
-    connectSegment(terraceVisitor, sh, el, 0.046, 0.04, beigeCardiganMat, 8);
-    connectSegment(terraceVisitor, el, wr, 0.036, 0.03, skinMat, 8);
+    const sh = new THREE.Vector3(0.02, 0.48, side * 0.175);
+    const el = new THREE.Vector3(-0.09, 0.26, side * 0.18);
+    const wr = new THREE.Vector3(-0.24, 0.18, side * 0.065);
+    connectSegment(terraceVisitor, sh, el, 0.048, 0.042, beigeCardiganMat, 8);
+    connectSegment(terraceVisitor, el, wr, 0.038, 0.032, skinMat, 8);
     const hm = new THREE.Mesh(staffHandGeo, skinMat);
     hm.position.copy(wr);
     terraceVisitor.add(hm);
   }
   group.add(terraceVisitor);
 
-  // 11D. Photo 1 center-right: Student customer in white t-shirt & blue jeans stepping onto porch
+  // 11D. Porch customer reference (exact 1.74m tall for scale tests; hidden in-game so rigged GLB NpcUnikommartDoorStudent renders!)
   const porchCustomer = new THREE.Group();
   porchCustomer.name = 'UnikommartPorchCustomer';
-  porchCustomer.position.set(-0.98, 0.65, 1.15);
+  porchCustomer.position.set(-1.15, 0.88, -0.15);
+  porchCustomer.visible = false;
   connectSegment(
     porchCustomer,
-    new THREE.Vector3(0, 0.84, 0),
-    new THREE.Vector3(0.06, 1.32, 0),
-    0.16,
-    0.145,
+    new THREE.Vector3(0, 0.9, 0),
+    new THREE.Vector3(0.06, 1.43, 0),
+    0.168,
+    0.15,
     whiteShirtMat,
     10,
     true
   );
-  addHeadAndHair(porchCustomer, 0.06, 1.5, 0, skinMat);
-  // Mid-stride jeans legs
+  addHeadAndHair(porchCustomer, 0.06, 1.62, 0, skinMat);
   connectSegment(
     porchCustomer,
-    new THREE.Vector3(0, 0.84, -0.1),
-    new THREE.Vector3(0.12, 0.45, -0.1),
-    0.072,
+    new THREE.Vector3(0, 0.9, -0.105),
+    new THREE.Vector3(0.13, 0.48, -0.105),
+    0.076,
+    0.064,
+    denimJeansMat,
+    8,
+    true
+  );
+  connectSegment(
+    porchCustomer,
+    new THREE.Vector3(0.13, 0.48, -0.105),
+    new THREE.Vector3(0.17, 0.065, -0.105),
     0.06,
+    0.048,
     denimJeansMat,
     8,
     true
   );
-  connectSegment(
-    porchCustomer,
-    new THREE.Vector3(0.12, 0.45, -0.1),
-    new THREE.Vector3(0.16, 0.06, -0.1),
-    0.056,
-    0.046,
-    denimJeansMat,
-    8,
-    true
-  );
-  addBox(porchCustomer, 0.22, 0.07, 0.095, 0.2, 0.035, -0.1, darkMetalMat, true);
+  addBox(porchCustomer, 0.24, 0.075, 0.1, 0.21, 0.038, -0.105, darkMetalMat, true);
 
   connectSegment(
     porchCustomer,
-    new THREE.Vector3(0, 0.84, 0.1),
-    new THREE.Vector3(-0.1, 0.44, 0.1),
-    0.072,
-    0.06,
+    new THREE.Vector3(0, 0.9, 0.105),
+    new THREE.Vector3(-0.11, 0.47, 0.105),
+    0.076,
+    0.064,
     denimJeansMat,
     8,
     true
   );
   connectSegment(
     porchCustomer,
-    new THREE.Vector3(-0.1, 0.44, 0.1),
-    new THREE.Vector3(-0.14, 0.06, 0.1),
-    0.056,
-    0.046,
+    new THREE.Vector3(-0.11, 0.47, 0.105),
+    new THREE.Vector3(-0.15, 0.065, 0.105),
+    0.06,
+    0.048,
     denimJeansMat,
     8,
     true
   );
-  addBox(porchCustomer, 0.22, 0.07, 0.095, -0.1, 0.035, 0.1, darkMetalMat, true);
+  addBox(porchCustomer, 0.24, 0.075, 0.1, -0.11, 0.038, 0.105, darkMetalMat, true);
 
   for (const side of [-1, 1] as const) {
-    const sh = new THREE.Vector3(0.04, 1.28, side * 0.185);
-    const el = new THREE.Vector3(0.04 - side * 0.07, 1.0, side * 0.21);
-    const wr = new THREE.Vector3(0.04 - side * 0.11, 0.74, side * 0.2);
-    connectSegment(porchCustomer, sh, el, 0.05, 0.042, whiteShirtMat, 8);
-    connectSegment(porchCustomer, el, wr, 0.038, 0.032, skinMat, 8);
+    const sh = new THREE.Vector3(0.04, 1.38, side * 0.195);
+    const el = new THREE.Vector3(0.04 - side * 0.075, 1.08, side * 0.22);
+    const wr = new THREE.Vector3(0.04 - side * 0.12, 0.8, side * 0.21);
+    connectSegment(porchCustomer, sh, el, 0.052, 0.044, whiteShirtMat, 8);
+    connectSegment(porchCustomer, el, wr, 0.04, 0.034, skinMat, 8);
     const hm = new THREE.Mesh(staffHandGeo, skinMat);
     hm.position.copy(wr);
     porchCustomer.add(hm);
@@ -2515,6 +2671,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       carRoot: suvRoot,
       fallbackGroup: suvFallback,
     },
+    extraCarSlots,
     bikeSlots,
     dispose,
   };

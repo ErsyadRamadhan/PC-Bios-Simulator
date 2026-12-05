@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
 export interface KampusDagoFrontOptions {
   y: number;
@@ -10,8 +11,17 @@ export interface KampusDagoOppositeKiosksOptions {
   swY: number;
 }
 
+export interface KioskBikeSlot {
+  bikeRoot: THREE.Group;
+  fallbackGroup: THREE.Group;
+  variant: OpenSourceBikeVariant;
+  bodyHex: number;
+  leanZ?: number;
+}
+
 export interface SimpleSceneHandle {
   group: THREE.Group;
+  bikeSlots?: KioskBikeSlot[];
   dispose: () => void;
 }
 
@@ -146,8 +156,8 @@ export function buildKampusDagoFrontParking(
     new THREE.MeshStandardMaterial({ color: 0x1f242c, roughness: 0.75 })
   );
 
-  // 1. Open weathered paving-block driveway apron bridging Jl. Dipati Ukur into Kampus Dago lot
-  addBox(group, 4.7, 0.14, 20.0, -27.45, Y - 0.05, 47.5, pavingMat);
+  // 1. Open weathered paving-block driveway apron bridging widened Jl. Dipati Ukur (-32.10) into Kampus Dago lot (-25.10)
+  addBox(group, 7.0, 0.14, 20.0, -28.6, Y - 0.05, 47.5, pavingMat);
   // Subtle faded double parking bay lines extending East across the open apron
   for (const lz of [43.5, 46.8, 50.1]) {
     addBox(group, 4.2, 0.008, 0.12, -27.4, Y + 0.025, lz, fadedLineMat);
@@ -197,11 +207,12 @@ export function buildKampusDagoFrontParking(
     tree.name = `KampusDagoHeroTree_${seed}`;
     tree.position.set(tx, SW_Y, tz);
 
+    // Towering realistic Bandung Angsana trunk (7.2m tall, 0.48m base radius matching Photos 1 & 3!)
     const trunk = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.32, 0.44, 6.2, 12)),
+      trackGeo(new THREE.CylinderGeometry(0.36, 0.5, 7.2, 12)),
       mossyBarkMat
     );
-    trunk.position.y = 3.1;
+    trunk.position.y = 3.6;
     trunk.castShadow = true;
     trunk.receiveShadow = true;
     tree.add(trunk);
@@ -209,23 +220,23 @@ export function buildKampusDagoFrontParking(
     // Organic lichen/moss bark patches
     for (let m = 0; m < 4; m += 1) {
       const patch = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.36, 0.41, 0.72, 10)),
+        trackGeo(new THREE.CylinderGeometry(0.4, 0.46, 0.84, 10)),
         mossPatchMat
       );
-      patch.position.set((m % 2 === 0 ? -1 : 1) * 0.04, 1.1 + m * 1.15, (m % 3 - 1) * 0.03);
+      patch.position.set((m % 2 === 0 ? -1 : 1) * 0.04, 1.3 + m * 1.35, (m % 3 - 1) * 0.03);
       tree.add(patch);
     }
 
-    // Forked main limbs arching high over the driveway & sidewalk
+    // Forked main limbs arching high over the driveway & sidewalk (reaching ~11m)
     const limbs: [number, number, number, number, number][] = [
-      [-0.75, 5.6, -0.55, 0.55, 0.48],
-      [0.85, 5.9, 0.45, -0.52, -0.36],
-      [-0.4, 6.1, 0.9, 0.35, -0.58],
-      [0.5, 5.8, -0.85, -0.35, 0.54],
+      [-0.95, 6.9, -0.65, 0.55, 0.48],
+      [0.85, 7.2, 0.55, -0.52, -0.34],
+      [-0.5, 7.4, 1.05, 0.35, -0.56],
+      [0.55, 7.0, -0.95, -0.35, 0.5],
     ];
     for (const [bx, by, bz, rx, rz] of limbs) {
       const br = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.11, 0.21, 3.2, 8)),
+        trackGeo(new THREE.CylinderGeometry(0.13, 0.24, 4.0, 8)),
         mossyBarkMat
       );
       br.position.set(bx, by, bz);
@@ -234,14 +245,14 @@ export function buildKampusDagoFrontParking(
       tree.add(br);
     }
 
-    // Layered botanical crown kept strictly max.x <= -26.2 so zero UpperCarLot intrusion
+    // High towering botanical crown kept strictly max.x <= -25.4 so zero UpperCarLot intrusion (max x <= -24.6!)
     const crownPuffs: [number, number, number, number, number][] = [
-      [0, 7.6, 0, 2.6, 0],
-      [-1.5, 6.9, -1.2, 2.0, 1],
-      [1.4, 7.1, 1.1, 1.9, 2],
-      [-1.3, 6.7, 1.5, 2.1, 1],
-      [1.3, 6.8, -1.4, 1.85, 0],
-      [0.1, 8.5, 0.2, 2.0, 2],
+      [0, 9.8, 0, 3.0, 0],
+      [-1.7, 9.0, -1.4, 2.35, 1],
+      [1.2, 9.3, 1.2, 2.15, 2],
+      [-1.5, 8.8, 1.7, 2.4, 1],
+      [1.15, 9.0, -1.5, 2.1, 0],
+      [0.0, 11.2, 0.2, 2.35, 2],
     ];
     for (const [cx, cy, cz, r, matIdx] of crownPuffs) {
       const puff = new THREE.Mesh(
@@ -255,8 +266,8 @@ export function buildKampusDagoFrontParking(
     }
 
     // Photo 1 iconic hanging staghorn ferns (tanduk rusa) mounted on street-facing (-X) mossy bark
-    addStaghornFern(tree, -0.38, 2.35, -0.18, 0.15, 1.08);
-    addStaghornFern(tree, -0.34, 2.72, 0.26, -0.25, 0.94);
+    addStaghornFern(tree, -0.44, 2.55, -0.2, 0.15, 1.16);
+    addStaghornFern(tree, -0.4, 2.95, 0.28, -0.25, 1.0);
 
     group.add(tree);
   };
@@ -331,20 +342,30 @@ export function buildKampusDagoFrontParking(
   ] as const) {
     addBox(group, 0.12, 2.65, 0.12, sx, Y + 1.325, sz, shelterWoodMat);
   }
-  // Parked red commuter scooter peeking on far right edge
+  // Parked red commuter scooter peeking on far right edge (1:1 GLB slot with 1.72m fallback!)
+  const frontBikeSlots: KioskBikeSlot[] = [];
   const redScooter = new THREE.Group();
   redScooter.position.set(-27.2, Y, 54.6);
   redScooter.rotation.y = -0.35;
-  addBox(redScooter, 0.46, 0.42, 1.35, 0, 0.56, 0, scooterRedMat);
-  addBox(redScooter, 0.44, 0.5, 0.24, 0, 0.82, 0.52, scooterRedMat);
-  addBox(redScooter, 0.56, 0.06, 0.06, 0, 1.06, 0.48, darkSlateMat);
-  for (const wz of [0.52, -0.5]) {
-    const w = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.11, 10)), darkSlateMat);
+  const redScooterFallback = new THREE.Group();
+  addBox(redScooterFallback, 0.42, 0.4, 1.72, 0, 0.56, 0, scooterRedMat);
+  addBox(redScooterFallback, 0.46, 0.58, 0.28, 0, 0.86, 0.62, scooterRedMat);
+  addBox(redScooterFallback, 0.64, 0.06, 0.08, 0, 1.12, 0.58, darkSlateMat);
+  for (const wz of [0.64, -0.62]) {
+    const w = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.25, 0.25, 0.11, 10)), darkSlateMat);
     w.rotation.z = Math.PI / 2;
-    w.position.set(0, 0.24, wz);
-    redScooter.add(w);
+    w.position.set(0, 0.25, wz);
+    redScooterFallback.add(w);
   }
+  redScooter.add(redScooterFallback);
   group.add(redScooter);
+  frontBikeSlots.push({
+    bikeRoot: redScooter,
+    fallbackGroup: redScooterFallback,
+    variant: 'MATIC',
+    bodyHex: 0xdc2626,
+    leanZ: 0.07,
+  });
 
   // 7. Compact green Bandung street direction signpost tucked cleanly on North sidewalk edge
   const duPole = new THREE.Mesh(
@@ -388,6 +409,7 @@ export function buildKampusDagoFrontParking(
 
   return {
     group,
+    bikeSlots: frontBikeSlots,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
@@ -638,34 +660,45 @@ export function buildKampusDagoOppositeKiosks(
     new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.65 })
   );
 
-  // Helper: compact parked commuter scooter tucked neatly in front of kiosks
+  // Helper: realistic 1:1 GLB commuter scooter slot tucked neatly in front of kiosks (stays x <= -44.2!)
+  const kioskBikeSlots: KioskBikeSlot[] = [];
   const addParkedScooter = (
     parent: THREE.Object3D,
     x: number,
     z: number,
     rotY: number,
-    bodyHex: number
+    bodyHex: number,
+    variant: OpenSourceBikeVariant = 'MATIC'
   ) => {
     const s = new THREE.Group();
     s.position.set(x, SW_Y, z);
     s.rotation.y = rotY;
+    const fb = new THREE.Group();
     const bMat = trackMat(
       new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.34, metalness: 0.25 })
     );
-    addBox(s, 0.42, 0.38, 1.32, 0, 0.54, 0, bMat);
-    addBox(s, 0.44, 0.48, 0.24, 0, 0.8, 0.5, bMat);
-    addBox(s, 0.54, 0.05, 0.05, 0, 1.02, 0.46, steelDarkMat);
-    addBox(s, 0.34, 0.12, 0.56, 0, 0.76, -0.15, steelDarkMat);
-    for (const wz of [0.5, -0.48]) {
+    addBox(fb, 0.4, 0.4, 1.72, 0, 0.56, 0, bMat);
+    addBox(fb, 0.44, 0.56, 0.28, 0, 0.86, 0.62, bMat);
+    addBox(fb, 0.62, 0.055, 0.07, 0, 1.1, 0.56, steelDarkMat);
+    addBox(fb, 0.36, 0.13, 0.68, 0, 0.82, -0.22, steelDarkMat);
+    for (const wz of [0.62, -0.6]) {
       const w = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10)),
+        trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.11, 10)),
         steelDarkMat
       );
       w.rotation.z = Math.PI / 2;
-      w.position.set(0, 0.22, wz);
-      s.add(w);
+      w.position.set(0, 0.24, wz);
+      fb.add(w);
     }
+    s.add(fb);
     parent.add(s);
+    kioskBikeSlots.push({
+      bikeRoot: s,
+      fallbackGroup: fb,
+      variant,
+      bodyHex,
+      leanZ: 0.07,
+    });
   };
 
   // Helper: glass display case (etalase kaca) stocked with colorful snack/stationery boxes
@@ -815,7 +848,7 @@ export function buildKampusDagoOppositeKiosks(
     gerobak.add(cw);
   }
   familyGroup.add(gerobak);
-  addParkedScooter(familyGroup, frontX + 1.3, 55.2, 1.1, 0x1e293b);
+  addParkedScooter(familyGroup, frontX + 1.3, 55.2, 1.1, 0x1e293b, 'SCOOPY_RETRO');
 
   group.add(familyGroup);
 
@@ -1074,8 +1107,8 @@ export function buildKampusDagoOppositeKiosks(
   goFoodDisc.position.set(frontX + 2.05, SW_Y + 2.35, 34.05);
   metroGroup.add(goFoodDisc);
 
-  addParkedScooter(metroGroup, frontX + 1.45, 36.4, 0.55, 0x1d4ed8);
-  addParkedScooter(metroGroup, frontX + 1.55, 37.6, 0.45, 0x1f2937);
+  addParkedScooter(metroGroup, frontX + 1.45, 36.4, 0.55, 0x1d4ed8, 'MATIC');
+  addParkedScooter(metroGroup, frontX + 1.55, 37.6, 0.45, 0x1f2937, 'MAXI');
 
   group.add(metroGroup);
 
@@ -1199,8 +1232,8 @@ export function buildKampusDagoOppositeKiosks(
     addBox(canonGroup, 0.2, 1.18, 2.75, frontX + 1.85, cy, 20.4, whiteWallMat);
     addEastPlane(canonGroup, 2.68, 1.12, frontX + 1.97, cy, 20.4, canonLargeMat);
   }
-  addParkedScooter(canonGroup, frontX + 1.45, 24.4, 0.72, 0x0f172a);
-  addParkedScooter(canonGroup, frontX + 1.5, 21.8, 0.6, 0x334155);
+  addParkedScooter(canonGroup, frontX + 1.45, 24.4, 0.72, 0x0f172a, 'SCOOPY_RETRO');
+  addParkedScooter(canonGroup, frontX + 1.5, 21.8, 0.6, 0x334155, 'MATIC');
 
   group.add(canonGroup);
 
@@ -1224,6 +1257,7 @@ export function buildKampusDagoOppositeKiosks(
 
   return {
     group,
+    bikeSlots: kioskBikeSlots,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

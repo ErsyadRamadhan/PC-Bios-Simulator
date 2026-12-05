@@ -702,8 +702,8 @@ export const useLabStore = create<LabStore>()(
       hitsRadioStation: 1,
 
       cameraMode: 'FPS',
-      tppDistance: 3.0,
-      tppHeight: 0.38,
+      tppDistance: 3.75,
+      tppHeight: 0.56,
       tppSmoothness: 1.0,
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,

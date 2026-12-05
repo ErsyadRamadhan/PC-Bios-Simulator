@@ -4114,6 +4114,7 @@ export function buildLabCourtyard(
     livingWorld.group,
     expansions.dynamicGroup,
     dagoToUnikom.dynamicGroup,
+    ...dagoToUnikom.dynamicSubtrees,
     ...wcDoorPivots,
   ];
   const courtyardStaticBatch = batchStaticMeshes(group, {

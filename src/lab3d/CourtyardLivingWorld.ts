@@ -56,6 +56,7 @@ interface RealisticNpcSlot {
   outfitTopHex?: number;
   outfitBottomHex?: number;
   addSatpamCap?: boolean;
+  heightScale?: number;
   timeOffset: number;
   patrol?: NpcPatrolSpec;
   mixer: THREE.AnimationMixer | null;
@@ -80,13 +81,13 @@ const NPC_VARIANT_URLS: Record<
     model: '/models/avatars/technician-male.glb',
     idle: '/models/animations/M_Standing_Idle_001.glb',
     walk: '/models/animations/M_Walk_001.glb',
-    targetHeight: 1.75,
+    targetHeight: 1.7,
   },
   female: {
     model: '/models/avatars/technician-female.glb',
     idle: '/models/animations/F_Standing_Idle_Variations_001.glb',
     walk: '/models/animations/F_Walk_002.glb',
-    targetHeight: 1.65,
+    targetHeight: 1.6,
   },
 };
 
@@ -419,6 +420,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       dirZ,
       minZ: -116,
       maxZ: 82,
+      roadMinX: -44.45,
+      roadMaxX: -34.05,
       cruiseSpeed: speed,
       currentSpeed: speed,
       halfWidth: 0.9,
@@ -514,6 +517,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       dirZ,
       minZ: -116,
       maxZ: 82,
+      roadMinX: -44.45,
+      roadMaxX: -34.05,
       cruiseSpeed: speed,
       currentSpeed: speed,
       halfWidth: 0.92,
@@ -615,6 +620,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       dirZ,
       minZ: -116,
       maxZ: 82,
+      roadMinX: -44.45,
+      roadMaxX: -34.05,
       cruiseSpeed: speed,
       currentSpeed: speed,
       halfWidth: 0.44,
@@ -655,20 +662,20 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     trafficAgents.push(agent);
   };
 
-  // Southbound lane (x = -36.5) & Northbound lane (x = -40.5) + motorcycle shoulders (-34.9 & -42.1)
-  // Includes faster lane-splitting commuter motorcycles right inside car lanes so realistic overtaking happens naturally!
-  buildBandungAngkot('WestTrafficAngkotSouth', -36.5, 22.0, 1, 5.4);
-  buildTrafficCar('WestTrafficSedanWhite', -36.5, -68.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
-  buildTrafficMotor('WestTrafficMotorFastSouth', -36.5, 4.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626);
-  buildTrafficMotor('WestTrafficMotorEastLane', -34.9, 14.0, 1, 7.6, carBlueMat, 'MATIC', 0x1d4ed8);
-  buildTrafficMotor('WestTrafficMotorEastSport', -34.9, -46.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b);
+  // Widened 12.8m Jl. Dipati Ukur lanes: Southbound cars (-36.8) / bikes (-34.8) clear of East 1.65m bike lane (-34.10..-32.45),
+  // Northbound cars (-41.8) / bikes (-43.5) strictly West of asymmetric centerline (-39.20)!
+  buildBandungAngkot('WestTrafficAngkotSouth', -36.8, 22.0, 1, 5.4);
+  buildTrafficCar('WestTrafficSedanWhite', -36.8, -68.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
+  buildTrafficMotor('WestTrafficMotorFastSouth', -36.8, 4.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626);
+  buildTrafficMotor('WestTrafficMotorEastLane', -34.8, 14.0, 1, 7.6, carBlueMat, 'MATIC', 0x1d4ed8);
+  buildTrafficMotor('WestTrafficMotorEastSport', -34.8, -46.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b);
 
-  buildBandungAngkot('WestTrafficAngkotNorth', -40.5, 64.0, -1, 5.3);
-  buildTrafficCar('WestTrafficHatchRed', -40.5, 18.0, -1, 5.7, carRedMat, 'HATCHBACK', 0xdc2626);
-  buildTrafficCar('WestTrafficSedanSilver', -40.5, -56.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
-  buildTrafficMotor('WestTrafficMotorFastNorth', -40.5, 36.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7);
-  buildTrafficMotor('WestTrafficMotorWestLane', -42.1, -8.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
-  buildTrafficMotor('WestTrafficMotorWestStreet', -42.1, 48.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
+  buildBandungAngkot('WestTrafficAngkotNorth', -41.8, 64.0, -1, 5.3);
+  buildTrafficCar('WestTrafficHatchRed', -41.8, 18.0, -1, 5.7, carRedMat, 'HATCHBACK', 0xdc2626);
+  buildTrafficCar('WestTrafficSedanSilver', -41.8, -56.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
+  buildTrafficMotor('WestTrafficMotorFastNorth', -41.8, 36.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7);
+  buildTrafficMotor('WestTrafficMotorWestLane', -43.5, -8.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
+  buildTrafficMotor('WestTrafficMotorWestStreet', -43.5, 48.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
 
   group.add(trafficGroup);
 
@@ -761,6 +768,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     outfitTopHex?: number;
     outfitBottomHex?: number;
     addSatpamCap?: boolean;
+    heightScale?: number;
     timeOffset: number;
     patrol?: NpcPatrolSpec;
   }) => {
@@ -774,6 +782,9 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       spec.outfitBottomHex ?? 0x1e293b,
       spec.behavior === 'SEATED_BENCH'
     );
+    if (spec.heightScale && spec.heightScale !== 1) {
+      fallback.scale.setScalar(spec.heightScale);
+    }
     root.add(fallback);
     group.add(root);
 
@@ -786,6 +797,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       outfitTopHex: spec.outfitTopHex,
       outfitBottomHex: spec.outfitBottomHex,
       addSatpamCap: spec.addSatpamCap,
+      heightScale: spec.heightScale,
       timeOffset: spec.timeOffset,
       patrol: spec.patrol,
       mixer: null,
@@ -846,10 +858,10 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.45,
   });
 
-  // 2C. 2 Realistic Walking Bandung Pedestrians along clear unobstructed Jl. Dipati Ukur sidewalk lanes (-Z UNIKOM corridor)!
+  // 2C. Realistic Walking Bandung Pedestrians centered cleanly on 2.30m Jl. Dipati Ukur sidewalks!
   registerNpc({
     name: 'NpcPedestrianDago',
-    x: -32.15,
+    x: -31.65,
     y: COURTYARD_UPPER_Y + 0.08,
     z: 12.0,
     rotY: 0,
@@ -862,7 +874,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcPedestrianDipatiUkur',
-    x: -45.0,
+    x: -46.05,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -56.0,
     rotY: Math.PI,
@@ -875,7 +887,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcPedestrianUnikomPlaza',
-    x: -45.6,
+    x: -46.25,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -72.0,
     rotY: 0,
@@ -888,7 +900,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcPedestrianUnikommart',
-    x: -31.85,
+    x: -31.65,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -8.0,
     rotY: Math.PI,
@@ -898,6 +910,530 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     outfitBottomHex: 0x1e293b,
     timeOffset: 1.75,
     patrol: { axis: 'z', min: -26.0, max: 28.0, speed: 1.35, dir: -1 },
+  });
+
+  // 2D. 8 Realistic Rigged GLB UNIKOM Students across the deep Gedung Miracle Cobble Plaza (Image 1 exact crowd!)
+  registerNpc({
+    name: 'NpcMiracleStudent1',
+    x: -56.1,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -54.6,
+    rotY: Math.PI * 0.45,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xf1f5f9,
+    outfitBottomHex: 0x1f2937,
+    heightScale: 0.98,
+    timeOffset: 0.25,
+  });
+  registerNpc({
+    name: 'NpcMiracleStudent2',
+    x: -55.4,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -56.8,
+    rotY: Math.PI * 0.32,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1e293b,
+    outfitBottomHex: 0x334155,
+    heightScale: 1.0,
+    timeOffset: 1.1,
+  });
+  registerNpc({
+    name: 'NpcMiracleStudent3',
+    x: -52.8,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -53.8,
+    rotY: Math.PI * 0.58,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xd6d3d1,
+    outfitBottomHex: 0x4b5563,
+    heightScale: 1.02,
+    timeOffset: 0.65,
+  });
+  registerNpc({
+    name: 'NpcMiracleStudent4',
+    x: -53.2,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -56.6,
+    rotY: Math.PI * 0.5,
+    variant: 'female',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0xe5e7eb,
+    outfitBottomHex: 0x18181b,
+    heightScale: 0.96,
+    timeOffset: 1.4,
+    patrol: { axis: 'z', min: -57.8, max: -53.4, speed: 0.95, dir: 1 },
+  });
+  registerNpc({
+    name: 'NpcMiracleStudent5',
+    x: -51.2,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -54.8,
+    rotY: Math.PI * 0.42,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x8f2424,
+    outfitBottomHex: 0x3b5984,
+    heightScale: 1.01,
+    timeOffset: 0.9,
+  });
+  registerNpc({
+    name: 'NpcMiracleStudent6',
+    x: -48.6,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -54.2,
+    rotY: Math.PI * 0.64,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x2b5d8a,
+    outfitBottomHex: 0x9ca3af,
+    heightScale: 0.99,
+    timeOffset: 0.45,
+  });
+  registerNpc({
+    name: 'NpcMiracleStudent7',
+    x: -48.2,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -56.0,
+    rotY: Math.PI * 0.28,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1f2937,
+    outfitBottomHex: 0x475569,
+    heightScale: 0.97,
+    timeOffset: 1.85,
+  });
+  registerNpc({
+    name: 'NpcMiracleStudent8',
+    x: -47.4,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -57.2,
+    rotY: Math.PI * 0.52,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x7f1d1d,
+    outfitBottomHex: 0x3b82f6,
+    heightScale: 1.03,
+    timeOffset: 2.2,
+  });
+
+  // 2E. 5 Rigged GLB Human Scale-Anchor Students framing the UNIKOM Smart Building 14-stripe Zebra Crossing (Street View match!)
+  registerNpc({
+    name: 'NpcZebraCrossStudent',
+    x: -44.1,
+    y: COURTYARD_UPPER_Y,
+    z: -65.4,
+    rotY: Math.PI * 0.45,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x4a3428,
+    outfitBottomHex: 0x18181b,
+    heightScale: 1.0,
+    timeOffset: 0.35,
+  });
+  registerNpc({
+    name: 'NpcSmartSidewalkGirl1',
+    x: -46.05,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -68.4,
+    rotY: Math.PI,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xe7e5e4,
+    outfitBottomHex: 0x27272a,
+    heightScale: 0.98,
+    timeOffset: 0.95,
+  });
+  registerNpc({
+    name: 'NpcSmartSidewalkGirl2',
+    x: -46.45,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -69.1,
+    rotY: Math.PI * 0.95,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x57534e,
+    outfitBottomHex: 0x1c1917,
+    heightScale: 0.97,
+    timeOffset: 1.5,
+  });
+  registerNpc({
+    name: 'NpcZebraEastStudent1',
+    x: -31.25,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -61.8,
+    rotY: -Math.PI * 0.35,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x2b4c7e,
+    outfitBottomHex: 0x18181b,
+    heightScale: 1.01,
+    timeOffset: 0.6,
+  });
+  registerNpc({
+    name: 'NpcZebraEastStudent2',
+    x: -31.45,
+    y: COURTYARD_UPPER_Y + 0.08,
+    z: -60.5,
+    rotY: -Math.PI * 0.55,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1e4d3a,
+    outfitBottomHex: 0x18181b,
+    heightScale: 0.98,
+    timeOffset: 1.25,
+  });
+
+  // 2F. 7 Rigged GLB Human Scale-Anchor Students & Visitors at Unikommart (exact Street View red boxes!)
+  const unikommartSwY = COURTYARD_UPPER_Y + 0.08;
+  registerNpc({
+    name: 'NpcUnikommartPylonGirl',
+    x: -30.55,
+    y: unikommartSwY,
+    z: -12.8,
+    rotY: -Math.PI * 0.45,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xe5e7eb,
+    outfitBottomHex: 0x18181b,
+    heightScale: 0.98,
+    timeOffset: 0.3,
+  });
+  registerNpc({
+    name: 'NpcUnikommartGroup1',
+    x: -28.9,
+    y: unikommartSwY,
+    z: -10.3,
+    rotY: -Math.PI * 0.42,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1c1917,
+    outfitBottomHex: 0x18181b,
+    heightScale: 0.97,
+    timeOffset: 0.85,
+  });
+  registerNpc({
+    name: 'NpcUnikommartGroup2',
+    x: -28.5,
+    y: unikommartSwY,
+    z: -8.8,
+    rotY: -Math.PI * 0.55,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x18181b,
+    outfitBottomHex: 0x27272a,
+    heightScale: 1.0,
+    timeOffset: 1.4,
+  });
+  registerNpc({
+    name: 'NpcUnikommartGroup3',
+    x: -27.7,
+    y: unikommartSwY,
+    z: -8.1,
+    rotY: -Math.PI * 0.62,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x4b5563,
+    outfitBottomHex: 0x18181b,
+    heightScale: 1.01,
+    timeOffset: 1.95,
+  });
+  registerNpc({
+    name: 'NpcUnikommartSeatedCube',
+    x: -30.98,
+    y: unikommartSwY,
+    z: -1.6,
+    rotY: -Math.PI * 0.5,
+    variant: 'female',
+    behavior: 'SEATED_BENCH',
+    outfitTopHex: 0x334155,
+    outfitBottomHex: 0x1e293b,
+    heightScale: 0.98,
+    timeOffset: 0.55,
+  });
+  registerNpc({
+    name: 'NpcUnikommartDoorStudent',
+    x: -20.85,
+    y: unikommartSwY + 0.88,
+    z: -4.85,
+    rotY: -Math.PI * 0.5,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x18181b,
+    outfitBottomHex: 0x1f2937,
+    heightScale: 0.99,
+    timeOffset: 1.15,
+  });
+  registerNpc({
+    name: 'NpcUnikommartPorchSitter',
+    x: -20.55,
+    y: unikommartSwY + 0.88,
+    z: -1.95,
+    rotY: -Math.PI * 0.5,
+    variant: 'male',
+    behavior: 'SEATED_BENCH',
+    outfitTopHex: 0xe2e8f0,
+    outfitBottomHex: 0x1e293b,
+    heightScale: 1.0,
+    timeOffset: 1.75,
+  });
+
+  // 2G. 11 Animated Rigged GLB Human Scale-Anchor Students at UNIKOM Smart Building (Photos 1, 2, 4 & 5/6 red boxes!)
+  // 7 Sidewalk group students walking/hanging out along the Smart Building medallion sidewalk (exact Photo 5/6!)
+  registerNpc({
+    name: 'NpcSmartWalkStudent1',
+    x: -46.25,
+    y: unikommartSwY,
+    z: -77.6,
+    rotY: Math.PI * 0.15,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x18181b,
+    outfitBottomHex: 0x18181b,
+    heightScale: 0.98,
+    timeOffset: 0.2,
+  });
+  registerNpc({
+    name: 'NpcSmartWalkStudent2',
+    x: -45.85,
+    y: unikommartSwY,
+    z: -78.4,
+    rotY: Math.PI * 0.28,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xf1f5f9,
+    outfitBottomHex: 0x18181b,
+    heightScale: 1.01,
+    timeOffset: 0.75,
+  });
+  registerNpc({
+    name: 'NpcSmartWalkStudent3',
+    x: -46.45,
+    y: unikommartSwY,
+    z: -78.9,
+    rotY: Math.PI * 0.22,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1c1917,
+    outfitBottomHex: 0x334155,
+    heightScale: 0.99,
+    timeOffset: 1.3,
+  });
+  registerNpc({
+    name: 'NpcSmartWalkStudent4',
+    x: -45.65,
+    y: unikommartSwY,
+    z: -80.1,
+    rotY: Math.PI * 0.12,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x273142,
+    outfitBottomHex: 0x18181b,
+    heightScale: 1.0,
+    timeOffset: 1.85,
+  });
+  registerNpc({
+    name: 'NpcSmartWalkStudent5',
+    x: -46.3,
+    y: unikommartSwY,
+    z: -81.0,
+    rotY: Math.PI * 0.35,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x4d4b3a,
+    outfitBottomHex: 0x1f2937,
+    heightScale: 1.02,
+    timeOffset: 0.5,
+  });
+  registerNpc({
+    name: 'NpcSmartWalkStudent6',
+    x: -45.85,
+    y: unikommartSwY,
+    z: -81.8,
+    rotY: Math.PI * 0.25,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1e2d4a,
+    outfitBottomHex: 0x18181b,
+    heightScale: 1.0,
+    timeOffset: 1.1,
+  });
+  registerNpc({
+    name: 'NpcSmartWalkStudent7',
+    x: -46.15,
+    y: unikommartSwY,
+    z: -82.5,
+    rotY: Math.PI * 0.3,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x6b6052,
+    outfitBottomHex: 0x27272a,
+    heightScale: 0.99,
+    timeOffset: 1.65,
+  });
+  // 2 Lobby entrance visitors standing inside silver automatic sliding glass doors (exact Photo 1 & 2 scale anchor!)
+  registerNpc({
+    name: 'NpcSmartLobbyStudent1',
+    x: -57.2,
+    y: unikommartSwY,
+    z: -84.2,
+    rotY: Math.PI * 0.5,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xe2e8f0,
+    outfitBottomHex: 0x475569,
+    heightScale: 1.0,
+    timeOffset: 0.4,
+  });
+  registerNpc({
+    name: 'NpcSmartLobbyStudent2',
+    x: -57.1,
+    y: unikommartSwY,
+    z: -85.0,
+    rotY: Math.PI * 0.42,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xd6d3d1,
+    outfitBottomHex: 0x1e293b,
+    heightScale: 0.99,
+    timeOffset: 1.2,
+  });
+  // 2 Students hanging out beside North "OUT >>>" exit totem & stone retaining wall (exact Photo 4 right-center!)
+  registerNpc({
+    name: 'NpcSmartOutTotemStudent1',
+    x: -47.9,
+    y: unikommartSwY,
+    z: -108.9,
+    rotY: Math.PI * 0.45,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xf1f5f9,
+    outfitBottomHex: 0x18181b,
+    heightScale: 1.0,
+    timeOffset: 0.9,
+  });
+  registerNpc({
+    name: 'NpcSmartOutTotemStudent2',
+    x: -47.6,
+    y: unikommartSwY,
+    z: -109.8,
+    rotY: Math.PI * 0.48,
+    variant: 'female',
+    behavior: 'SEATED_BENCH',
+    outfitTopHex: 0xd6cfc4,
+    outfitBottomHex: 0x64748b,
+    heightScale: 0.97,
+    timeOffset: 1.55,
+  });
+
+  // 2H. 5 Rigged GLB Human Scale-Anchor NPCs at Gedung Miracle UTV & BNI (95 Jl. Dipati Ukur red boxes + BNI visitors!)
+  registerNpc({
+    name: 'NpcMiracleBniWalker',
+    x: -52.6,
+    y: unikommartSwY,
+    z: -33.4,
+    rotY: Math.PI * 0.48,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x93b4d8,
+    outfitBottomHex: 0x9c8b70,
+    heightScale: 1.0,
+    timeOffset: 0.35,
+  });
+  registerNpc({
+    name: 'NpcMiracleFrontWhiteGuy',
+    x: -46.6,
+    y: unikommartSwY,
+    z: -36.2,
+    rotY: Math.PI * 0.25,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xf1f5f9,
+    outfitBottomHex: 0x4b5563,
+    heightScale: 1.01,
+    timeOffset: 0.85,
+  });
+  registerNpc({
+    name: 'NpcMiracleFrontBeigeGuy',
+    x: -46.4,
+    y: unikommartSwY,
+    z: -40.2,
+    rotY: Math.PI * 0.18,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xb8a890,
+    outfitBottomHex: 0x3b3830,
+    heightScale: 1.0,
+    timeOffset: 1.4,
+  });
+  registerNpc({
+    name: 'NpcMiracleAtmGirl',
+    x: -53.1,
+    y: unikommartSwY,
+    z: -29.8,
+    rotY: Math.PI * 0.85,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1e293b,
+    outfitBottomHex: 0x18181b,
+    heightScale: 0.97,
+    timeOffset: 0.6,
+  });
+  registerNpc({
+    name: 'NpcMiracleBniDoorGirl',
+    x: -55.8,
+    y: unikommartSwY,
+    z: -32.0,
+    rotY: Math.PI * 0.52,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xe5e7eb,
+    outfitBottomHex: 0x18181b,
+    heightScale: 0.98,
+    timeOffset: 1.15,
+  });
+
+  // 2I. 3 Rigged GLB Human NPCs inside & outside Warung Nasi SPG (Jl. Dipatiukur No.116 right beside BNI!)
+  registerNpc({
+    name: 'NpcWarungSpgCashier',
+    x: -55.8,
+    y: unikommartSwY,
+    z: -23.3,
+    rotY: Math.PI * 0.45,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x166534,
+    outfitBottomHex: 0x1f2937,
+    heightScale: 0.97,
+    timeOffset: 0.5,
+  });
+  registerNpc({
+    name: 'NpcWarungSpgDiner',
+    x: -55.2,
+    y: unikommartSwY,
+    z: -21.3,
+    rotY: -Math.PI * 0.5,
+    variant: 'male',
+    behavior: 'SEATED_BENCH',
+    outfitTopHex: 0x334155,
+    outfitBottomHex: 0x18181b,
+    heightScale: 1.0,
+    timeOffset: 1.05,
+  });
+  registerNpc({
+    name: 'NpcWarungSpgKioskBuyer',
+    x: -47.1,
+    y: unikommartSwY,
+    z: -20.9,
+    rotY: -Math.PI * 0.65,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x7f1d1d,
+    outfitBottomHex: 0x1e293b,
+    heightScale: 1.0,
+    timeOffset: 1.55,
   });
 
   // Load & mount realistic rigged ReadyPlayerMe/Mixamo human GLBs onto all NPC slots
@@ -951,8 +1487,9 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
 
     const holder = new THREE.Group();
     holder.name = `${slot.name}RiggedGLB`;
-    cloned.scale.setScalar(tpl.scale);
-    cloned.position.set(0, tpl.groundOffsetY, 0);
+    const hScale = slot.heightScale ?? 1;
+    cloned.scale.setScalar(tpl.scale * hScale);
+    cloned.position.set(0, tpl.groundOffsetY * hScale, 0);
     holder.add(cloned);
 
     const mixer = new THREE.AnimationMixer(cloned);

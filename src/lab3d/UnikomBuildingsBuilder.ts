@@ -18,6 +18,7 @@ export interface UnikomBuildingsHandle {
   smartBuildingGroup: THREE.Group;
   miracleCarSlots: MiracleCarSlot[];
   miracleBikeSlots: MiracleBikeSlot[];
+  miracleExtraBikeSlots: MiracleBikeSlot[];
   dispose: () => void;
 }
 
@@ -51,6 +52,7 @@ export function buildUnikomCampusBuildings(
     smartBuildingGroup: smartHandle.group,
     miracleCarSlots: miracleHandle.carSlots,
     miracleBikeSlots: miracleHandle.bikeSlots,
+    miracleExtraBikeSlots: miracleHandle.extraBikeSlots,
     dispose: () => {
       miracleHandle.dispose();
       smartHandle.dispose();

@@ -120,6 +120,13 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const piqieBox = new THREE.Box3().setFromObject(piqieBanner!);
     expect(piqieBox.min.y - (-0.14)).toBeGreaterThanOrEqual(2.2);
 
+    const piqiePoster = handle.group.getObjectByName('UnikomMiraclePiqiePoster') as THREE.Mesh;
+    expect(piqiePoster).toBeDefined();
+    const piqiePosterParams = (piqiePoster.geometry as THREE.PlaneGeometry).parameters;
+    const piqiePosterAspect = piqiePosterParams.width / piqiePosterParams.height;
+    expect(piqiePosterAspect).toBeGreaterThanOrEqual(0.37);
+    expect(piqiePosterAspect).toBeLessThanOrEqual(0.4);
+
     expect(() => handle.dispose()).not.toThrow();
   });
 

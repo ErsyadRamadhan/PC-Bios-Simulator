@@ -4,6 +4,7 @@ import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
 const MIRACLE_UTV_POSTER_URL = '/textures/unikom/poster_utv_billboard.jpg';
 const MIRACLE_SOUTH_UNIKOM_POSTER_URL = '/textures/unikom/poster_unikom_billboard.jpg';
+const MIRACLE_PIQIE_POSTER_URL = '/textures/unikom/poster_piqie_banner.jpg';
 
 export interface UnikomMiracleOptions {
   groundY: number;
@@ -1980,6 +1981,27 @@ export function buildUnikomMiracleBuilding(
         // Keep procedural fallback texture on network error
       }
     );
+    posterLoader.load(
+      MIRACLE_PIQIE_POSTER_URL,
+      (loadedTex) => {
+        if (disposed) {
+          loadedTex.dispose();
+          return;
+        }
+        loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+        loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.anisotropy = 8;
+        loadedTex.needsUpdate = true;
+        trackTex(loadedTex);
+        piqieMat.map = loadedTex;
+        piqieMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback texture on network error
+      }
+    );
   }
 
   // =========================================================================
@@ -2709,15 +2731,16 @@ export function buildUnikomMiracleBuilding(
   landscapeGroup.add(basementTunnelGroup);
 
   // 7D. Iconic Tall Blue & Gold "PIQIE" Campus Banner mounted FLUSH on mezzanine face directly above tunnel portal!
-  //     (bottom at SW_Y + 2.25m >= tunnel clearance, strictly min.z = -64.57 >= -65.0!)
+  //     Exact 394x1024 (0.3848 aspect -> 2.08m x 5.40m) real poster, bottom at SW_Y + 2.25m >= tunnel clearance, min.z = -64.53 >= -65.0!
   const piqieGroup = new THREE.Group();
   piqieGroup.name = 'UnikomMiraclePiqieBanner';
-  addBox(piqieGroup, 0.22, 5.2, 2.24, -59.0, SW_Y + 4.85, -63.45, unikomBlueMat, undefined, true);
+  addBox(piqieGroup, 0.22, 5.48, 2.16, -59.0, SW_Y + 4.99, -63.45, unikomBlueMat, undefined, true);
   const piqieFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.16, 5.12)),
+    trackGeo(new THREE.PlaneGeometry(2.08, 5.4)),
     piqieMat
   );
-  piqieFace.position.set(-58.88, SW_Y + 4.85, -63.45);
+  piqieFace.name = 'UnikomMiraclePiqiePoster';
+  piqieFace.position.set(-58.88, SW_Y + 4.99, -63.45);
   piqieFace.rotation.y = Math.PI / 2;
   piqieGroup.add(piqieFace);
   landscapeGroup.add(piqieGroup);

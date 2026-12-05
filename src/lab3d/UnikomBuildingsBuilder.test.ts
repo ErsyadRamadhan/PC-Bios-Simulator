@@ -165,6 +165,17 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(piqiePosterAspect).toBeGreaterThanOrEqual(0.37);
     expect(piqiePosterAspect).toBeLessThanOrEqual(0.4);
 
+    // Verify animated Merah Putih waving flag: hoist pinned, fly edge billows across timeSec updates
+    const flagGroup = handle.group.getObjectByName('UnikomMiracleMerahPutihFlag');
+    expect(flagGroup).toBeDefined();
+    const redStripe = handle.group.getObjectByName('MiracleFlagRedStripe') as THREE.Mesh;
+    const flagPos = redStripe.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const hoistZ0 = flagPos.getZ(0);
+    const tipZ0 = flagPos.getZ(flagPos.count - 1);
+    handle.update(0.75);
+    expect(flagPos.getZ(0)).toBeCloseTo(hoistZ0, 4);
+    expect(Math.abs(flagPos.getZ(flagPos.count - 1) - tipZ0)).toBeGreaterThan(0.02);
+
     expect(() => handle.dispose()).not.toThrow();
   });
 

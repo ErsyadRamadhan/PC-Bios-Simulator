@@ -19,6 +19,7 @@ export interface UnikomBuildingsHandle {
   miracleCarSlots: MiracleCarSlot[];
   miracleBikeSlots: MiracleBikeSlot[];
   miracleExtraBikeSlots: MiracleBikeSlot[];
+  update: (timeSec: number) => void;
   dispose: () => void;
 }
 
@@ -53,6 +54,9 @@ export function buildUnikomCampusBuildings(
     miracleCarSlots: miracleHandle.carSlots,
     miracleBikeSlots: miracleHandle.bikeSlots,
     miracleExtraBikeSlots: miracleHandle.extraBikeSlots,
+    update: (timeSec: number) => {
+      miracleHandle.update(timeSec);
+    },
     dispose: () => {
       miracleHandle.dispose();
       smartHandle.dispose();

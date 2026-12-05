@@ -2198,9 +2198,11 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
-  const update = (dtSec: number, _timeSec: number, active: boolean, stepOwnTraffic = true) => {
+  const update = (dtSec: number, timeSec: number, active: boolean, stepOwnTraffic = true) => {
     if (!active) return;
     const clampedDt = Math.min(dtSec, 0.05);
+    const safeTimeSec = typeof timeSec === 'number' && Number.isFinite(timeSec) ? timeSec : 0;
+    unikomBuildings.update(safeTimeSec);
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
     }

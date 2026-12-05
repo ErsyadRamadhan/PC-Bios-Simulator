@@ -7,6 +7,9 @@ const MIRACLE_SOUTH_UNIKOM_POSTER_URL = '/textures/unikom/poster_unikom_billboar
 const MIRACLE_PIQIE_POSTER_URL = '/textures/unikom/poster_piqie_banner.jpg';
 const MIRACLE_UNIKOM_CREST_URL = '/textures/unikom/logo_unikom_crest.png';
 const MIRACLE_NO_SMOKING_POSTER_URL = '/textures/unikom/poster_no_smoking.jpg';
+const MIRACLE_BNI_FASCIA_URL = '/textures/unikom/poster_bni_unikom.png';
+const MIRACLE_BNI_ATM_PYLON_URL = '/textures/unikom/poster_bni_atm_pylon.jpg';
+const MIRACLE_BNI_ATM_FASCIA_URL = '/textures/unikom/poster_bni_atm_fascia.png';
 
 export interface UnikomMiracleOptions {
   groundY: number;
@@ -34,6 +37,7 @@ export interface UnikomMiracleHandle {
   carSlots: MiracleCarSlot[];
   bikeSlots: MiracleBikeSlot[];
   extraBikeSlots: MiracleBikeSlot[];
+  update: (timeSec: number) => void;
   dispose: () => void;
 }
 
@@ -1478,6 +1482,35 @@ export function buildUnikomMiracleBuilding(
       roughness: 0.55,
     })
   );
+  const bniAmberGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xc96b1f,
+      emissive: 0x451a03,
+      emissiveIntensity: 0.16,
+      roughness: 0.12,
+      metalness: 0.18,
+      clearcoat: 0.85,
+      transparent: true,
+      opacity: 0.72,
+    })
+  );
+  const bniFrostedStripeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xe5e7eb,
+      transparent: true,
+      opacity: 0.58,
+      roughness: 0.5,
+      metalness: 0.05,
+    })
+  );
+  const bniAtmKioskBlueGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x1d4ed8,
+      emissive: 0x2563eb,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+    })
+  );
   const warmLobbyGlowMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xfff0c8,
@@ -1857,91 +1890,170 @@ export function buildUnikomMiracleBuilding(
     addMiracleWindowBay(miracleGroup, leftFrontX, bz, 4.45, SW_Y + 15.55, true, idx === 0);
   });
 
-  // --- 3A. GROUND FLOOR: PROTRUDING BNI ATM KIOSK + 5.45m BNI PYLON + BNI UNIKOM BRANCH ---
+  // --- 3A. GROUND FLOOR: 1:1 PHOTO-MATCHED BNI ATM GLASS KIOSK + SIDEWALK ACP PYLON + BNI UNIKOM BRANCH ---
   const bniGroup = new THREE.Group();
   bniGroup.name = 'UnikomMiracleBniBranch';
 
-  // Far-left BNI ATM glass kiosk projecting forward (z = -24.4 .. -27.6, x = -57.8 .. -53.2)
-  addBox(bniGroup, 4.6, 4.25, 3.2, -55.5, SW_Y + 2.125, -28.0 + MZ, brightWhiteTrimMat, undefined, true);
-  // Recessed glass front + warm wood-clad ATM interior glow + glass door frame
-  addBox(bniGroup, 0.12, 3.32, 2.74, -53.22, SW_Y + 1.72, -28.0 + MZ, lobbyDarkGlassMat);
-  addBox(bniGroup, 0.15, 2.85, 2.3, -53.46, SW_Y + 1.62, -28.0 + MZ, bniWoodWarmMat);
-  addBox(bniGroup, 0.14, 2.5, 0.06, -53.16, SW_Y + 1.28, -28.0 + MZ, silverAluMat);
-  addBox(bniGroup, 0.14, 0.06, 2.74, -53.16, SW_Y + 2.54, -28.0 + MZ, silverAluMat);
-  // BNI ATM cantilevered fascia wrapping East (+X) and North (-Z) faces
-  addBox(bniGroup, 5.0, 0.88, 3.45, -55.3, SW_Y + 4.52, -28.0 + MZ, brightWhiteTrimMat, undefined, true);
+  // Left (South) white return wall behind planter + electric kWh meter box & conduit pipes (z = -24.26 .. -25.05)
+  const atmZ = -28.45 + MZ; // -26.45
+  addBox(bniGroup, 2.45, 2.96, 0.8, -56.58, SW_Y + 1.48, -24.66, whiteStuccoMat, undefined, true);
+  addBox(bniGroup, 0.34, 0.44, 0.14, -56.55, SW_Y + 2.22, -24.22, darkMetalMat);
+  addBox(bniGroup, 0.9, 0.04, 0.04, -56.1, SW_Y + 2.02, -24.23, darkMetalMat);
+
+  // Foreground rectangular white-plaster planter box ("bak pot putih") with dark soil, drain nub & green Pandan foliage
+  addBox(bniGroup, 2.22, 0.48, 0.82, -54.26, SW_Y + 0.24, -24.68, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 2.06, 0.06, 0.66, -54.26, SW_Y + 0.47, -24.68, trunkMat);
+  addBox(bniGroup, 0.08, 0.08, 0.08, -55.02, SW_Y + 0.3, -24.25, zincRoofMat);
+  const atmPlanterBladeGeo = trackGeo(new THREE.PlaneGeometry(0.12, 0.46));
+  for (let i = 0; i < 18; i += 1) {
+    const t = i / 17;
+    const tuft = new THREE.Mesh(atmPlanterBladeGeo, rhoeoGreenMat);
+    tuft.position.set(-55.12 + t * 1.72, SW_Y + 0.64 + (i % 3) * 0.04, -24.68 + ((i % 2) - 0.5) * 0.26);
+    tuft.rotation.set(0.32 - (i % 3) * 0.18, (i * 1.37) % Math.PI, ((i % 2) - 0.5) * 0.38);
+    bniGroup.add(tuft);
+  }
+
+  // Open-interior BNI ATM glass vestibule (x = -55.55 .. -53.28, z = -25.00 .. -27.82, ceiling y = 2.95m)
+  addBox(bniGroup, 2.55, 0.08, 3.05, -54.35, SW_Y + 0.04, atmZ, warmCorniceMat, undefined, true);
+  addBox(bniGroup, 0.18, 2.92, 2.86, -55.46, SW_Y + 1.46, atmZ, bniWoodWarmMat, undefined, true);
+  addBox(bniGroup, 2.25, 0.08, 2.84, -54.4, SW_Y + 2.92, atmZ, brightWhiteTrimMat);
+  addBox(bniGroup, 0.3, 0.05, 2.1, -54.2, SW_Y + 2.86, atmZ, warmLobbyGlowMat);
+  // North side structural return pier + darkened side walkway corridor between ATM & BNI Branch (z = -27.8 .. -29.1)
+  addBox(bniGroup, 2.35, 2.94, 0.22, -54.38, SW_Y + 1.47, -27.84, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 0.16, 2.92, 1.45, -57.68, SW_Y + 1.46, -28.55, tunnelDarkMat);
+  addBox(bniGroup, 0.08, 2.24, 0.92, -57.58, SW_Y + 1.12, -28.55, brightWhiteTrimMat);
+  addBox(bniGroup, 0.1, 2.14, 0.82, -57.55, SW_Y + 1.12, -28.55, lobbyDarkGlassMat);
+
+  // Two illuminated internal BNI ATM booths visibly glowing behind the warm amber-copper storefront glass
+  for (const az of [-25.52, -26.32]) {
+    addBox(bniGroup, 0.54, 2.22, 0.6, -54.55, SW_Y + 1.19, az, silverAluMat);
+    addBox(bniGroup, 0.56, 0.52, 0.62, -54.55, SW_Y + 2.28, az, bniAtmKioskBlueGlowMat);
+    addBox(bniGroup, 0.06, 0.34, 0.38, -54.26, SW_Y + 1.38, az, lobbyDarkGlassMat);
+  }
+
+  // Structural corner columns & transom header framing the 3-bay amber-tinted glass facade (x = -53.28)
+  for (const pz of [-25.0, -26.06, -27.06, -27.82]) {
+    addBox(bniGroup, 0.09, 2.88, 0.09, -53.28, SW_Y + 1.5, pz, brightWhiteTrimMat, undefined, true);
+  }
+  addBox(bniGroup, 0.1, 0.1, 2.88, -53.28, SW_Y + 2.89, atmZ, brightWhiteTrimMat);
+  addBox(bniGroup, 0.08, 0.06, 1.02, -53.28, SW_Y + 2.42, -26.56, silverAluMat);
+
+  // South return amber-tinted glass window overlooking concrete planter (z = -24.98, x = -55.34 .. -53.30)
+  addBox(bniGroup, 2.02, 2.18, 0.05, -54.32, SW_Y + 1.76, -24.98, bniAmberGlassMat);
+  addBox(bniGroup, 2.08, 0.72, 0.16, -54.32, SW_Y + 0.36, -24.98, brightWhiteTrimMat);
+
+  // East front 3-bay amber-orange translucent glass (Left frosted louver window, Center glass door + BNI 24 sticker, Right glass bay)
+  addBox(bniGroup, 0.05, 2.82, 1.04, -53.28, SW_Y + 1.49, -25.53, bniAmberGlassMat);
+  for (let si = 0; si < 11; si += 1) {
+    addBox(bniGroup, 0.065, 0.045, 0.98, -53.27, SW_Y + 0.68 + si * 0.11, -25.53, bniFrostedStripeMat);
+  }
+  addBox(bniGroup, 0.05, 2.82, 0.98, -53.28, SW_Y + 1.49, -26.56, bniAmberGlassMat);
+  // Stainless vertical door pull handle & eye-level "BNI ATM 24 Jam" door decal plaque on glass door
+  addBox(bniGroup, 0.04, 0.64, 0.035, -53.2, SW_Y + 1.24, -26.44, silverAluMat);
+  const doorDecal = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.28, 0.82)), bniAtmPylonMat);
+  doorDecal.position.set(-53.24, SW_Y + 1.62, -26.78);
+  doorDecal.rotation.y = Math.PI / 2;
+  bniGroup.add(doorDecal);
+  // Right fixed amber glass panel (z = -27.06 .. -27.82)
+  addBox(bniGroup, 0.05, 2.82, 0.74, -53.28, SW_Y + 1.49, -27.44, bniAmberGlassMat);
+
+  // Overhanging BNI ATM canopy box (y = 2.94 .. 3.74m) + 2-step classic white roof cornice (y = 3.74 .. 3.98m)
+  addBox(bniGroup, 5.35, 0.8, 4.42, -55.125, SW_Y + 3.34, atmZ, brightWhiteTrimMat, undefined, true);
+  addBox(bniGroup, 5.5, 0.12, 4.58, -55.125, SW_Y + 3.8, atmZ, brightWhiteTrimMat);
+  addBox(bniGroup, 5.66, 0.12, 4.74, -55.125, SW_Y + 3.92, atmZ, warmCorniceMat);
   const bniAtmFaceEast = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(3.38, 0.84)),
+    trackGeo(new THREE.PlaneGeometry(4.36, 0.78)),
     bniAtmFasciaMat
   );
-  bniAtmFaceEast.position.set(-52.78, SW_Y + 4.52, -28.0 + MZ);
+  bniAtmFaceEast.name = 'MiracleBniAtmFasciaEast';
+  bniAtmFaceEast.position.set(-52.43, SW_Y + 3.34, atmZ);
   bniAtmFaceEast.rotation.y = Math.PI / 2;
-  const bniAtmFaceNorth = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(4.92, 0.84)),
+  const bniAtmFaceSouth = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(3.2, 0.78)),
     bniAtmFasciaMat
   );
-  bniAtmFaceNorth.position.set(-55.3, SW_Y + 4.52, -29.74 + MZ);
+  bniAtmFaceSouth.name = 'MiracleBniAtmFasciaSouth';
+  bniAtmFaceSouth.position.set(-54.05, SW_Y + 3.34, -24.22);
+  const bniAtmFaceNorth = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(3.2, 0.78)),
+    bniAtmFasciaMat
+  );
+  bniAtmFaceNorth.name = 'MiracleBniAtmFasciaNorth';
+  bniAtmFaceNorth.position.set(-54.05, SW_Y + 3.34, -28.68);
   bniAtmFaceNorth.rotation.y = Math.PI;
-  bniGroup.add(bniAtmFaceEast, bniAtmFaceNorth);
-  // Thin steel rain awning overhanging BNI ATM entrance
-  addBox(bniGroup, 1.65, 0.08, 3.65, -52.45, SW_Y + 3.85, -28.0 + MZ, silverAluMat);
-  // Small white VSAT satellite dish perched on BNI ATM roof corner (-53.8, SW_Y + 5.15, -27.3)
+  bniGroup.add(bniAtmFaceEast, bniAtmFaceSouth, bniAtmFaceNorth);
+
+  // Small white VSAT satellite dish perched on BNI ATM roof corner (-54.4, SW_Y + 4.2, -25.1)
   const dishMount = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.035, 0.045, 0.44, 8)),
     silverAluMat
   );
-  dishMount.position.set(-53.8, SW_Y + 5.15, -29.3 + MZ);
+  dishMount.position.set(-54.4, SW_Y + 4.18, -25.1);
   const dishBowl = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.34, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.42)),
+    trackGeo(new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.42)),
     brightWhiteTrimMat
   );
-  dishBowl.position.set(-53.72, SW_Y + 5.42, -29.3 + MZ);
+  dishBowl.position.set(-54.32, SW_Y + 4.44, -25.1);
   dishBowl.rotation.set(0.32, 0.25, -1.08);
   const dishLnb = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6)),
+    trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.32, 6)),
     darkMetalMat
   );
-  dishLnb.position.set(-53.55, SW_Y + 5.56, -29.24 + MZ);
+  dishLnb.position.set(-54.15, SW_Y + 4.58, -25.04);
   dishLnb.rotation.z = -0.78;
   bniGroup.add(dishMount, dishBowl, dishLnb);
 
-  // Far-left tall 5.45m twin-post vertical sidewalk "BNI ATM" street pylon sign
+  // Sidewalk Standing "BNI ATM 24 Jam" ACP Pylon Sign (double rusted legs + silver ACP segmented shaft + orange spine lightbox)
   const bniPylon = new THREE.Group();
   bniPylon.name = 'MiracleBniAtmPylon';
-  bniPylon.position.set(-48.25, SW_Y, -27.2 + MZ);
-  for (const pz of [-0.22, 0.22]) {
-    const post = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.062, 0.068, 5.45, 10)),
-      silverAluMat
+  bniPylon.position.set(-48.35, SW_Y, -24.9);
+  for (const lx of [-0.22, 0.22]) {
+    const leg = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.048, 0.052, 0.36, 10)),
+      rustyPoleMat
     );
-    post.position.set(0, 2.725, pz);
-    post.castShadow = true;
-    bniPylon.add(post);
+    leg.position.set(lx, 0.18, 0);
+    leg.castShadow = true;
+    bniPylon.add(leg);
   }
-  addBox(bniPylon, 0.26, 2.85, 0.78, 0.06, 3.92, 0, brightWhiteTrimMat, undefined, true);
+  // Silver-grey ACP lower column (y = 0.34 .. 3.12m) with dark horizontal panel seams + mirror center channel
+  addBox(bniPylon, 0.86, 2.78, 0.24, 0, 1.73, 0, silverAluMat, undefined, true);
+  for (const sy of [0.95, 1.55, 2.15, 2.75]) {
+    addBox(bniPylon, 0.87, 0.018, 0.25, 0, sy, 0, darkMetalMat);
+  }
+  addBox(bniPylon, 0.014, 2.78, 0.075, 0.435, 1.73, 0, brightWhiteTrimMat);
+  addBox(bniPylon, 0.014, 2.78, 0.075, -0.435, 1.73, 0, brightWhiteTrimMat);
+
+  // Upper illuminated "BNI / ATM 24 Jam" lightbox (y = 3.12 .. 5.58m) oriented North-South along Jl. Dipati Ukur
+  addBox(bniPylon, 0.88, 2.48, 0.28, 0, 4.35, 0, brightWhiteTrimMat, undefined, true);
+  addBox(bniPylon, 0.036, 2.44, 0.1, 0.445, 4.35, 0, bniOrangeMat);
+  addBox(bniPylon, 0.036, 2.44, 0.1, -0.445, 4.35, 0, bniOrangeMat);
   const bniPylonFront = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(0.74, 2.76)),
+    trackGeo(new THREE.PlaneGeometry(0.82, 2.44)),
     bniAtmPylonMat
   );
-  bniPylonFront.position.set(0.2, 3.92, 0);
-  bniPylonFront.rotation.y = Math.PI / 2;
+  bniPylonFront.name = 'MiracleBniAtmPylonPoster';
+  bniPylonFront.position.set(0, 4.35, 0.145);
   const bniPylonBack = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(0.74, 2.76)),
+    trackGeo(new THREE.PlaneGeometry(0.82, 2.44)),
     bniAtmPylonMat
   );
-  bniPylonBack.position.set(-0.08, 3.92, 0);
-  bniPylonBack.rotation.y = -Math.PI / 2;
+  bniPylonBack.name = 'MiracleBniAtmPylonPosterBack';
+  bniPylonBack.position.set(0, 4.35, -0.145);
+  bniPylonBack.rotation.y = Math.PI;
   bniPylon.add(bniPylonFront, bniPylonBack);
   bniGroup.add(bniPylon);
 
   // Main Ground Floor Cantilevered Canopy spanning BNI Branch & Right Bay (z = -27.7 .. -39.6)
   addBox(bniGroup, 2.15, 0.95, 11.9, leftFrontX + 1.05, SW_Y + 4.78, -35.65 + MZ, warmCorniceMat, undefined, true);
-  // Exact BNI White-and-Orange Storefront Fascia (z = -27.9 .. -34.2)
+  // Exact BNI White-and-Orange Storefront Fascia (5.66:1 exact photo aspect: 6.0m x 1.06m)
+  addBox(bniGroup, 0.1, 1.08, 6.04, leftFrontX + 2.09, SW_Y + 4.82, -33.05 + MZ, brightWhiteTrimMat);
   const bniMainFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(6.3, 0.94)),
+    trackGeo(new THREE.PlaneGeometry(6.0, 1.06)),
     bniFasciaMat
   );
-  bniMainFace.position.set(leftFrontX + 2.14, SW_Y + 4.78, -33.05 + MZ);
+  bniMainFace.name = 'UnikomMiracleBniPoster';
+  bniMainFace.position.set(leftFrontX + 2.16, SW_Y + 4.82, -33.05 + MZ);
   bniMainFace.rotation.y = Math.PI / 2;
   bniGroup.add(bniMainFace);
 
@@ -2139,6 +2251,69 @@ export function buildUnikomMiracleBuilding(
         trackTex(loadedTex);
         noSmokingMat.map = loadedTex;
         noSmokingMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback texture on network error
+      }
+    );
+    posterLoader.load(
+      MIRACLE_BNI_FASCIA_URL,
+      (loadedTex) => {
+        if (disposed) {
+          loadedTex.dispose();
+          return;
+        }
+        loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+        loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.anisotropy = 8;
+        loadedTex.needsUpdate = true;
+        trackTex(loadedTex);
+        bniFasciaMat.map = loadedTex;
+        bniFasciaMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback texture on network error
+      }
+    );
+    posterLoader.load(
+      MIRACLE_BNI_ATM_PYLON_URL,
+      (loadedTex) => {
+        if (disposed) {
+          loadedTex.dispose();
+          return;
+        }
+        loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+        loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.anisotropy = 8;
+        loadedTex.needsUpdate = true;
+        trackTex(loadedTex);
+        bniAtmPylonMat.map = loadedTex;
+        bniAtmPylonMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback texture on network error
+      }
+    );
+    posterLoader.load(
+      MIRACLE_BNI_ATM_FASCIA_URL,
+      (loadedTex) => {
+        if (disposed) {
+          loadedTex.dispose();
+          return;
+        }
+        loadedTex.wrapS = THREE.ClampToEdgeWrapping;
+        loadedTex.wrapT = THREE.ClampToEdgeWrapping;
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.anisotropy = 8;
+        loadedTex.needsUpdate = true;
+        trackTex(loadedTex);
+        bniAtmFasciaMat.map = loadedTex;
+        bniAtmFasciaMat.needsUpdate = true;
       },
       undefined,
       () => {
@@ -2655,32 +2830,92 @@ export function buildUnikomMiracleBuilding(
   poleFinial.position.set(poleX, SW_Y + 11.22, poleZ);
   landscapeGroup.add(poleFinial);
 
-  // Undulating multi-segment double-sided Merah Putih cloth flag billowing realistically in the breeze!
-  const buildWaveStrip = (yTop: number, yBot: number, mat: THREE.Material) => {
-    const segU = 10;
-    const fPos: number[] = [];
-    const fIdx: number[] = [];
-    for (let u = 0; u <= segU; u += 1) {
-      const t = u / segU;
-      const px = poleX - t * 1.48;
-      const pz = poleZ - t * 0.24 + Math.sin(t * Math.PI * 2.1) * 0.11 * t;
-      const drop = t * t * 0.08;
-      fPos.push(px, yTop - drop, pz, px, yBot - drop, pz);
-      if (u < segU) {
-        const b = u * 2;
-        fIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+  // Real-time animated undulating Merah Putih cloth flag billowing in the wind (update(timeSec))
+  const flagGroup = new THREE.Group();
+  flagGroup.name = 'UnikomMiracleMerahPutihFlag';
+  const flagSegU = 14;
+  const flagSegV = 4;
+  const flagLen = 1.56;
+  const flagTopY = SW_Y + 11.12;
+  const flagMidY = SW_Y + 10.6;
+  const flagBotY = SW_Y + 10.08;
+  // Wind blows diagonally West-Northwest across portico glass so 3:2 silhouette reads clearly from Jl. Dipati Ukur
+  const windAngle = Math.atan2(-0.56, -0.84);
+  const windDirX = Math.cos(windAngle);
+  const windDirZ = Math.sin(windAngle);
+  const windPerpX = -windDirZ;
+  const windPerpZ = windDirX;
+
+  const createFlagStripe = (name: string, mat: THREE.Material) => {
+    const vertCount = (flagSegU + 1) * (flagSegV + 1);
+    const posArr = new Float32Array(vertCount * 3);
+    const indices: number[] = [];
+    for (let u = 0; u < flagSegU; u += 1) {
+      for (let v = 0; v < flagSegV; v += 1) {
+        const a = u * (flagSegV + 1) + v;
+        const b = a + 1;
+        const c = (u + 1) * (flagSegV + 1) + v;
+        const d = c + 1;
+        indices.push(a, b, c, b, d, c);
       }
     }
-    const fGeo = trackGeo(new THREE.BufferGeometry());
-    fGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
-    fGeo.setIndex(fIdx);
-    fGeo.computeVertexNormals();
-    const fMesh = new THREE.Mesh(fGeo, mat);
-    fMesh.castShadow = true;
-    landscapeGroup.add(fMesh);
+    const geo = trackGeo(new THREE.BufferGeometry());
+    const posAttr = new THREE.BufferAttribute(posArr, 3);
+    posAttr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', posAttr);
+    geo.setIndex(indices);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = name;
+    mesh.castShadow = true;
+    flagGroup.add(mesh);
+    return { geo, posAttr };
   };
-  buildWaveStrip(SW_Y + 11.12, SW_Y + 10.64, redFlagMat);
-  buildWaveStrip(SW_Y + 10.64, SW_Y + 10.16, flagWhiteMat);
+
+  const redStripe = createFlagStripe('MiracleFlagRedStripe', redFlagMat);
+  const whiteStripe = createFlagStripe('MiracleFlagWhiteStripe', flagWhiteMat);
+
+  const updateFlagWave = (timeSec: number) => {
+    const updateStripe = (
+      stripe: { geo: THREE.BufferGeometry; posAttr: THREE.BufferAttribute },
+      yStart: number,
+      yEnd: number,
+      vOffsetRatio: number
+    ) => {
+      const arr = stripe.posAttr.array as Float32Array;
+      let ptr = 0;
+      for (let iu = 0; iu <= flagSegU; iu += 1) {
+        const u = iu / flagSegU;
+        const env = Math.pow(u, 1.15);
+        const radial = u * flagLen * (1 - 0.055 * env);
+        for (let iv = 0; iv <= flagSegV; iv += 1) {
+          const vLocal = iv / flagSegV;
+          const vTotal = vOffsetRatio + vLocal * 0.5;
+          const yBase = yStart + (yEnd - yStart) * vLocal;
+          const primaryWave = Math.sin(u * 6.4 - timeSec * 4.8 + vTotal * 0.85) * 0.145;
+          const flutter = Math.sin(u * 12.0 - timeSec * 8.2 - vTotal * 1.2) * 0.055 * u;
+          const gustSway = Math.sin(timeSec * 1.45 + u * 1.5) * 0.11;
+          const lateral = (primaryWave + flutter + gustSway) * env;
+          const vertWave =
+            -u * u * 0.05 +
+            Math.sin(u * 7.2 - timeSec * 5.2 + vTotal * 0.6) * 0.048 * env +
+            Math.sin(timeSec * 2.2) * 0.025 * u;
+
+          arr[ptr] = poleX + windDirX * radial + windPerpX * lateral;
+          arr[ptr + 1] = yBase + vertWave;
+          arr[ptr + 2] = poleZ + windDirZ * radial + windPerpZ * lateral;
+          ptr += 3;
+        }
+      }
+      stripe.posAttr.needsUpdate = true;
+      stripe.geo.computeVertexNormals();
+    };
+
+    updateStripe(redStripe, flagTopY, flagMidY, 0);
+    updateStripe(whiteStripe, flagMidY, flagBotY, 0.5);
+  };
+
+  updateFlagWave(0);
+  landscapeGroup.add(flagGroup);
 
   // Slim white stainless-steel pedestrian chain bollards lining plaza edge (h = 0.72m)
   for (const bz of [-52.8 + MZ, -54.2 + MZ, -55.6 + MZ, -56.4 + MZ]) {
@@ -2702,11 +2937,17 @@ export function buildUnikomMiracleBuilding(
   );
 
   // 7B. Compact Realistic Curved-Top Blue-and-White "UNIKOM IN <<<" Totem Pylon (0.68m x 2.16m!)
-  //     Rotated ~90deg (-Math.PI/2 + 0.14) so face overlooks Jl. Dipati Ukur South approach & "<<<" points inward (-X) down the ramp (Image 2!)
+  //     Aligned coaxially with the start tangent of planterCurve (P0: -48.45,-59.75 -> P1: -53.6,-61.18)
+  //     so its pedestal & sign sit flush and parallel ("sejajar") with the divider wall while "<<<" points inward down the ramp.
+  const planterTanX = -53.6 - -48.45;
+  const planterTanZ = -61.18 - -59.75;
+  const planterTanLen = Math.hypot(planterTanX, planterTanZ);
+  const planterDirX = planterTanX / planterTanLen;
+  const planterDirZ = planterTanZ / planterTanLen;
   const totemGroup = new THREE.Group();
   totemGroup.name = 'UnikomMiracleInTotem';
-  totemGroup.position.set(-48.15, SW_Y, -59.55);
-  totemGroup.rotation.y = -Math.PI / 2 + 0.14;
+  totemGroup.position.set(-48.45 - 0.38 * planterDirX, SW_Y, -59.75 - 0.38 * planterDirZ);
+  totemGroup.rotation.y = Math.atan2(planterDirX, planterDirZ);
   addBox(totemGroup, 0.5, 0.44, 0.74, 0, 0.22, 0, pouredConcreteWallMat, undefined, true);
   addBox(totemGroup, 0.56, 0.08, 0.8, 0, 0.46, 0, warmCorniceMat);
   const totemShape = new THREE.Shape();
@@ -3138,27 +3379,24 @@ export function buildUnikomMiracleBuilding(
   addBox(basementTunnelGroup, 15.2, 0.22, 2.88, -67.6, SW_Y + 0.44, -63.5, tunnelDarkMat);
 
   // White concrete basement portal lintel beam supporting PIQIE bottom (SW_Y + 0.34..0.67m, Image 2!)
-  addBox(basementTunnelGroup, 0.38, 0.34, 2.38, -60.22, SW_Y + 0.5, -63.32, brightWhiteTrimMat, undefined, true);
+  addBox(basementTunnelGroup, 0.38, 0.34, 2.28, -60.22, SW_Y + 0.5, -63.18, brightWhiteTrimMat, undefined, true);
   for (const lx of [-62.2, -66.4, -71.0]) {
     addBox(basementTunnelGroup, 0.24, 0.07, 1.5, lx, SW_Y + 0.28, -63.4, tunnelLightMat);
   }
-  addBox(basementTunnelGroup, 0.16, 0.16, 2.36, -60.08, SW_Y + 0.36, -63.32, hazardBeamMat);
+  addBox(basementTunnelGroup, 0.16, 0.16, 2.26, -60.08, SW_Y + 0.36, -63.18, hazardBeamMat);
   landscapeGroup.add(basementTunnelGroup);
 
-  // 7D. Iconic Tall Blue & Gold "PIQIE" Campus Banner RECESSED ~2.0m inside the 2.3m gap between Miracle & Smart Building!
-  //     Exact real-life Photos 1, 2, 5, 6 placement: x = -60.26 (2.0m behind Smart Building granite face x = -58.2),
-  //     y = SW_Y + 0.67..6.03m (top flush right below Smart Building's 6.20m black-granite podium belt-course,
-  //     bottom resting on basement tunnel lintel, 100% OPEN BLUE SKY ALLEY above y = 6.03m!),
-  //     exact 394x1024 (0.3848 aspect -> 2.04m x 5.30m) poster, strictly min.z = -64.33 >= -65.0!
+  // 7D. Iconic Tall Blue & Gold "PIQIE" Campus Banner RECESSED ~2.0m inside the 2.16m gap between Miracle (z = -62.10) & Smart Building (z = -64.26)!
+  //     Centered at z = -63.18 with full 2.18m width so left and right edges sit completely flush against both building walls (zero dark gap on left!).
   const piqieGroup = new THREE.Group();
   piqieGroup.name = 'UnikomMiraclePiqieBanner';
-  addBox(piqieGroup, 0.18, 5.36, 2.1, -60.26, SW_Y + 3.35, -63.28, unikomBlueMat, undefined, true);
+  addBox(piqieGroup, 0.18, 5.5, 2.2, -60.26, SW_Y + 3.42, -63.18, unikomBlueMat, undefined, true);
   const piqieFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.04, 5.3)),
+    trackGeo(new THREE.PlaneGeometry(2.14, 5.46)),
     piqieMat
   );
   piqieFace.name = 'UnikomMiraclePiqiePoster';
-  piqieFace.position.set(-60.16, SW_Y + 3.35, -63.28);
+  piqieFace.position.set(-60.16, SW_Y + 3.42, -63.18);
   piqieFace.rotation.y = Math.PI / 2;
   piqieGroup.add(piqieFace);
   landscapeGroup.add(piqieGroup);
@@ -3175,8 +3413,8 @@ export function buildUnikomMiracleBuilding(
 
   // Bright Orange Traffic Cones on the deep white-grid cobble plaza (95 Jl. Dipati Ukur exact spots!)
   for (const [cx, cz] of [
-    [-48.0, -28.0 + MZ],
-    [-48.6, -34.2 + MZ],
+    [-47.95, -26.6 + MZ],
+    [-49.8, -30.2 + MZ],
     [-48.5, -47.3 + MZ],
   ] as const) {
     const cg = new THREE.Group();
@@ -3286,16 +3524,16 @@ export function buildUnikomMiracleBuilding(
     targetList.push({ bikeRoot, fallbackGroup, variant, bodyHex, leanZ });
   };
 
-  // Inner row: 5 core student scooters tucked cleanly near BNI ATM (bikeSlots.length === 5!)
-  createBikeSlot(-52.2, -27.4 + MZ, -Math.PI * 0.42, 'MATIC', 0x181c22, 0.07, bikeSlots);
-  createBikeSlot(-52.25, -28.3 + MZ, -Math.PI * 0.48, 'SCOOPY_RETRO', 0xe5e0d5, -0.07, bikeSlots);
-  createBikeSlot(-52.15, -29.2 + MZ, -Math.PI * 0.44, 'MATIC', 0x1d4ed8, 0.07, bikeSlots);
-  createBikeSlot(-52.3, -30.1 + MZ, -Math.PI * 0.52, 'MAXI', 0x14532d, -0.06, bikeSlots);
-  createBikeSlot(-52.2, -31.0 + MZ, -Math.PI * 0.46, 'MATIC', 0x26292f, 0.07, bikeSlots);
+  // Inner row: 5 core student scooters tucked cleanly to the right of the BNI ATM doorway (z = -28.2 .. -31.8, bikeSlots.length === 5!)
+  createBikeSlot(-52.2, -30.2 + MZ, -Math.PI * 0.42, 'MATIC', 0x181c22, 0.07, bikeSlots);
+  createBikeSlot(-52.25, -31.0 + MZ, -Math.PI * 0.48, 'SCOOPY_RETRO', 0xe5e0d5, -0.07, bikeSlots);
+  createBikeSlot(-52.15, -31.8 + MZ, -Math.PI * 0.44, 'MATIC', 0x1d4ed8, 0.07, bikeSlots);
+  createBikeSlot(-52.3, -32.6 + MZ, -Math.PI * 0.52, 'MAXI', 0x14532d, -0.06, bikeSlots);
+  createBikeSlot(-52.2, -33.4 + MZ, -Math.PI * 0.46, 'MATIC', 0x26292f, 0.07, bikeSlots);
 
-  // Outer diagonal row: 8 foreground student scooters beside BNI ATM pylon (strictly max.x <= -47.4, max.z <= -24.2!)
-  createBikeSlot(-50.25, -27.2 + MZ, -Math.PI * 0.38, 'MATIC', 0x0f172a, 0.07, extraBikeSlots);
-  createBikeSlot(-50.45, -28.2 + MZ, -Math.PI * 0.44, 'SCOOPY_RETRO', 0xd6d3d1, -0.06, extraBikeSlots);
+  // Outer diagonal row: 8 foreground student scooters in front of BNI branch bay (clear of ATM glass door & pylon!)
+  createBikeSlot(-50.25, -29.2 + MZ, -Math.PI * 0.38, 'MATIC', 0x0f172a, 0.07, extraBikeSlots);
+  createBikeSlot(-50.45, -30.0 + MZ, -Math.PI * 0.44, 'SCOOPY_RETRO', 0xd6d3d1, -0.06, extraBikeSlots);
   createBikeSlot(-50.65, -29.2 + MZ, -Math.PI * 0.42, 'MATIC', 0x0284c7, 0.07, extraBikeSlots);
   createBikeSlot(-50.85, -30.2 + MZ, -Math.PI * 0.46, 'SCOOPY_RETRO', 0xfafaf9, -0.07, extraBikeSlots);
   createBikeSlot(-51.1, -31.1 + MZ, -Math.PI * 0.48, 'MATIC', 0x1e293b, 0.06, extraBikeSlots);
@@ -3418,11 +3656,17 @@ export function buildUnikomMiracleBuilding(
     textures.forEach((t) => t.dispose());
   };
 
+  const update = (timeSec: number) => {
+    if (disposed) return;
+    updateFlagWave(timeSec);
+  };
+
   return {
     group: miracleGroup,
     carSlots,
     bikeSlots,
     extraBikeSlots,
+    update,
     dispose,
   };
 }

@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
 import { buildUnikommartAlfamart } from './UnikommartBuilder';
 import { buildWarungNasiSpg } from './WarungNasiSpgBuilder';
+import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
+import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
+import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { COURTYARD_UPPER_Y, getCourtyardGroundY } from './labLayout';
 
@@ -312,5 +315,93 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(bounds.min.z).toBeGreaterThanOrEqual(-26.0);
 
     expect(() => spg.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 Masjid Baiturrahman (Jl. Dipatiukur No. 120) South of the open parking lot without obstructing Jl. Dipati Ukur sidewalk', () => {
+    const swY = COURTYARD_UPPER_Y + 0.12;
+    const mosque = buildMasjidBaiturrahman({ groundY: swY });
+    mosque.group.updateMatrixWorld(true);
+
+    const requiredNames = [
+      'MasjidBaiturrahman',
+      'MasjidBaiturrahmanNameplate',
+      'MasjidBaiturrahmanMashrabiyaGates',
+      'MasjidBaiturrahmanSignboard',
+      'MasjidBaiturrahmanBalconyRailing',
+      'MasjidBaiturrahmanToaHorn',
+      'MasjidBaiturrahmanMainDome',
+      'MasjidBaiturrahmanTwinMinarets',
+    ];
+    for (const partName of requiredNames) {
+      expect(mosque.group.getObjectByName(partName)).toBeDefined();
+    }
+
+    const bounds = new THREE.Box3().setFromObject(mosque.group);
+    const totalHeight = bounds.max.y - swY;
+    expect(totalHeight).toBeGreaterThanOrEqual(11.5);
+    expect(totalHeight).toBeLessThanOrEqual(13.5);
+    // Must stay strictly West of West sidewalk (-47.0) and fit tightly between open lot (z=+2.0) and Pelita Foto Copy (z>=+9.1)
+    expect(bounds.max.x).toBeLessThanOrEqual(-47.0);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(2.0);
+    expect(bounds.max.z).toBeLessThanOrEqual(9.1);
+
+    expect(() => mosque.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 Hits Unikom Radio 103.9 FM streetfront annex South of Unikommart with billboard, blue veranda, and strict bounds', () => {
+    const swY = COURTYARD_UPPER_Y + 0.12;
+    const hits = buildHitsUnikomRadioBuilding({ groundY: swY });
+    hits.group.updateMatrixWorld(true);
+
+    const requiredNames = [
+      'HitsUnikomRadioBuilding',
+      'HitsRadioBillboard',
+      'HitsRadioBrickWall',
+      'HitsRadioBlueVeranda',
+      'HitsRadioAsbestosRoof',
+      'HitsRadioParkingApron',
+    ];
+    for (const partName of requiredNames) {
+      expect(hits.group.getObjectByName(partName)).toBeDefined();
+    }
+
+    const bounds = new THREE.Box3().setFromObject(hits.group);
+    const totalHeight = bounds.max.y - swY;
+    expect(totalHeight).toBeGreaterThanOrEqual(4.0);
+    expect(totalHeight).toBeLessThanOrEqual(5.2);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9);
+    expect(bounds.max.x).toBeLessThanOrEqual(-20.2);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(13.9);
+    expect(bounds.max.z).toBeLessThanOrEqual(23.0);
+
+    expect(() => hits.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 colonial HITS UNIKOM RADIO 103.9 FM main station connecting South into Kampus Dago', () => {
+    const swY = COURTYARD_UPPER_Y + 0.12;
+    const station = buildHitsUnikomRadioMainStation({ groundY: swY });
+    station.group.updateMatrixWorld(true);
+
+    const requiredNames = [
+      'HitsUnikomRadioMainStation',
+      'HitsRadioMainCourtyard',
+      'HitsRadioMainColonialVeranda',
+      'HitsRadioMainRoofAndSign',
+      'HitsRadioMainStreetProps',
+    ];
+    for (const partName of requiredNames) {
+      expect(station.group.getObjectByName(partName)).toBeDefined();
+    }
+
+    const bounds = new THREE.Box3().setFromObject(station.group);
+    const totalHeight = bounds.max.y - swY;
+    expect(totalHeight).toBeGreaterThanOrEqual(4.8);
+    expect(totalHeight).toBeLessThanOrEqual(6.2);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9);
+    expect(bounds.max.x).toBeLessThanOrEqual(-19.9);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(22.7);
+    expect(bounds.max.z).toBeLessThanOrEqual(33.9);
+
+    expect(() => station.dispose()).not.toThrow();
   });
 });

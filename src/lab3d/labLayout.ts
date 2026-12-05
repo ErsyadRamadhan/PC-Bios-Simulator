@@ -213,10 +213,11 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       : COURTYARD_UPPER_Y;
   }
 
-  // Unikommart (Alfamart) deep front parking apron + extended dining pavilion + open parking lot South of Warung Nasi SPG
+  // Unikommart (Alfamart) deep front parking apron + extended dining pavilion + Hits Unikom Radio parking aprons + open parking lot South of Warung Nasi SPG
   if (
     (x >= -29.8 && x <= -19.8 && z >= -16.8 && z <= 3.8) ||
     (x >= -29.8 && x <= -23.3 && z >= 3.6 && z <= 14.2) ||
+    (x >= -29.8 && x <= -24.0 && z >= 14.0 && z <= 34.0) ||
     (x >= -67.0 && x <= -47.2 && z >= -18.0 && z <= 2.0)
   ) {
     return COURTYARD_UPPER_Y + 0.08;
@@ -415,7 +416,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'hits-radio-console-desk', minX: -17.9, maxX: -16.3, minZ: 16.7, maxZ: 19.7 },
   // Pos Satpam white guard house + terracotta annex west of it (Photos 1 & 8)
   { id: 'pos-satpam-building', minX: -20.0, maxX: -13.0, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
-  { id: 'satpam-terracotta-annex', minX: -31.0, maxX: -20.0, minZ: 15.0 + COURTYARD_SOUTH_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET },
+  { id: 'satpam-terracotta-annex', minX: -25.4, maxX: -20.0, minZ: 22.8, maxZ: 30.9 },
   { id: 'satpam-corner-palm', minX: -21.55, maxX: -20.85, minZ: 23.25 + COURTYARD_SOUTH_OFFSET, maxZ: 23.95 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-bollards', minX: -14.2, maxX: -13.2, minZ: 15.2 + COURTYARD_SOUTH_OFFSET, maxZ: 16.7 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-bike', minX: -10.55, maxX: -9.35, minZ: 19.7 + COURTYARD_SOUTH_OFFSET, maxZ: 21.15 + COURTYARD_SOUTH_OFFSET },

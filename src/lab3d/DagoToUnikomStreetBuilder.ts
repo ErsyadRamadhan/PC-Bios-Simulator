@@ -11,6 +11,9 @@ import { stepStreetTraffic, type TrafficAgent } from './StreetTrafficSystem';
 import { buildUnikommartAlfamart } from './UnikommartBuilder';
 import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
 import { buildWarungNasiSpg } from './WarungNasiSpgBuilder';
+import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
+import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
+import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import {
   buildKampusDagoFrontParking,
   buildKampusDagoOppositeKiosks,
@@ -988,8 +991,8 @@ export function buildDagoToUnikomStreetCorridor(
   };
   for (let bz = -130; bz <= 76; bz += 8.5) {
     if (bz >= 40 && bz <= 51) continue;
-    // Leave Unikommart expanded 1:1 frontage + wide right dining pavilion completely open (z = -17.2 .. +14.4)
-    if (!(bz >= -17.2 && bz <= 14.4)) {
+    // Leave Unikommart expanded 1:1 frontage + right dining pavilion + Hits Unikom Radio parking courtyards completely open (z = -17.2 .. +34.0)
+    if (!(bz >= -17.2 && bz <= 34.0)) {
       addBollard(-31.92, bz);
     }
     if (bz > -20 || bz < -123) {
@@ -1300,10 +1303,10 @@ export function buildDagoToUnikomStreetCorridor(
     },
     {
       x: -53.0,
-      z: 12.6,
+      z: 13.8,
       w: 10.8,
       h: 7.6,
-      d: 10.8,
+      d: 9.2,
       facing: 'east',
       facadeMat: creamFacadeMat,
       roofMat: roofBrownMat,
@@ -1416,38 +1419,6 @@ export function buildDagoToUnikomStreetCorridor(
     openLotGroup.add(sack);
   }
 
-  // Adjacent White Mosque ("Masjid") flanking South edge of the parking lot (z = +2.2 .. +7.0) with green-white dome!
-  const masjidGreenMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.42, metalness: 0.14 })
-  );
-  const masjidGroup = new THREE.Group();
-  masjidGroup.name = 'MasjidDipatiUkurFlank';
-  masjidGroup.position.set(-55.6, SW_Y, 4.6);
-  addBox(masjidGroup, 14.8, 5.2, 4.6, 0, 2.6, 0, whiteMat, undefined, true);
-  addBox(masjidGroup, 15.2, 0.28, 4.9, 0, 5.28, 0, masjidGreenMat);
-  for (const wx of [-4.6, -2.0, 0.6, 3.2, 5.4]) {
-    addBox(masjidGroup, 0.82, 1.45, 0.08, wx, 3.65, -2.32, glassShopMat);
-  }
-  const domeDrum = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(2.1, 2.25, 0.9, 18)),
-    whiteMat
-  );
-  domeDrum.position.set(-1.2, 5.85, 0.2);
-  const domeCupola = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(2.15, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58)),
-    masjidGreenMat
-  );
-  domeCupola.position.set(-1.2, 6.2, 0.2);
-  domeCupola.scale.set(1, 1.12, 1);
-  domeCupola.castShadow = true;
-  const domeSpire = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(0.14, 1.1, 8)),
-    goldAccentMat
-  );
-  domeSpire.position.set(-1.2, 9.0, 0.2);
-  masjidGroup.add(domeDrum, domeCupola, domeSpire);
-  openLotGroup.add(masjidGroup);
-
   // Long white-roofed hall sitting deep behind the open parking lot
   const whiteShed = new THREE.Group();
   whiteShed.position.set(-72.0, SW_Y, -10.5);
@@ -1464,6 +1435,10 @@ export function buildDagoToUnikomStreetCorridor(
   whiteShed.add(shedRoof);
   openLotGroup.add(whiteShed);
   westBuildings.add(openLotGroup);
+
+  // Photo-matched 3D "MASJID BAITURRAHMAN" (Jl. Dipatiukur No.120) flanking South edge of the open parking lot
+  const masjidBaiturrahman = buildMasjidBaiturrahman({ groundY: SW_Y });
+  westBuildings.add(masjidBaiturrahman.group);
 
   // 100% Photo-matched 3-story enterable "WARUNG NASI SPG" (Jl. Dipatiukur No.116) right beside BNI ATM / UNIKOM Miracle!
   const warungSpg = buildWarungNasiSpg({ groundY: SW_Y });
@@ -1497,9 +1472,13 @@ export function buildDagoToUnikomStreetCorridor(
   const unikommart = buildUnikommartAlfamart({ y: SW_Y, anchorX: -19.8, anchorZ: -4.7 });
   eastBuildings.add(unikommart.group);
 
-  // Low campus border wall & coping enclosing sidewalk drop beside GedungHitsRadio (starts cleanly at z = +14.2 after Unikommart pavilion!)
-  addBox(eastBuildings, 0.32, SW_Y + 1.35, 8.3, -29.3, (SW_Y + 1.35) * 0.5, 18.35, creamFacadeMat, undefined, true);
-  addBox(eastBuildings, 0.42, 0.1, 8.4, -29.3, SW_Y + 1.4, 18.35, plainConcreteMat);
+  // Photo-matched Hits Unikom Radio 103.9 FM streetfront annex, blue veranda, exposed brick parapet, and concrete parking apron (z = +14.0 .. +22.8)
+  const hitsRadioAnnex = buildHitsUnikomRadioBuilding({ groundY: SW_Y });
+  eastBuildings.add(hitsRadioAnnex.group);
+
+  // Photo-matched colonial HITS UNIKOM RADIO 103.9 FM main station & paving courtyard connecting into Kampus Dago (z = +22.8 .. +33.8)
+  const hitsRadioMain = buildHitsUnikomRadioMainStation({ groundY: SW_Y });
+  eastBuildings.add(hitsRadioMain.group);
 
   // Bandung tiled-roof heritage house strictly North of Unikommart (z = -28.3 .. -20.1, clear of banana tree & brick wall!)
   buildBandungHouse(eastBuildings, -19.5, -24.2, 12.8, 5.4, 8.2, warmFacadeMat, roofBrownMat, 'west');
@@ -1851,7 +1830,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Continuous lush green towering Angsana tree corridor tucked cleanly at East sidewalk edge
   // (z = +2.8 and -11.5 land dead-center inside Unikommart's two sidewalk planters & staghorn ferns 1:1!)
   const eastCorridorTrees: number[] = [
-    74, 62, 16.8, 2.8, -11.5, -20.0, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
+    74, 62, 26.8, 2.8, -11.5, -20.0, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
     -124, -138, -154, -172, -190,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
@@ -2502,6 +2481,9 @@ export function buildDagoToUnikomStreetCorridor(
     kampusDagoFront.dispose();
     oppositeKiosks.dispose();
     unikomBuildings.dispose();
+    masjidBaiturrahman.dispose();
+    hitsRadioAnnex.dispose();
+    hitsRadioMain.dispose();
     warungSpg.dispose();
     unikommart.dispose();
     curbsideCarManager.dispose();

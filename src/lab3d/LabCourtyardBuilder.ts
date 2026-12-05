@@ -1527,35 +1527,6 @@ export function buildLabCourtyard(
   }
   addBox(satpamGroup, 0.03, 0.03, 0.88, -13.7, 0.72, 15.92, cableMat);
 
-  // Connected Terracotta-Roof Annex West of Pos Satpam + Blue Rooftop Water Tank (Photos 1 & 8)
-  addBox(satpamGroup, 10.6, 3.15, 8.2, -25.3, 1.575, 19.6, weatheredWhiteMat, true, true);
-  addBox(satpamGroup, 10.7, 0.45, 8.3, -25.3, 0.225, 19.6, darkPlinthMat, false, true);
-  const annexRoofFront = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(11.4, 0.18, 5.1)),
-    terracottaRoofMat
-  );
-  annexRoofFront.position.set(-25.3, 3.92, 22.05);
-  annexRoofFront.rotation.x = 0.38;
-  annexRoofFront.castShadow = true;
-  annexRoofFront.receiveShadow = true;
-  const annexRoofBack = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(11.4, 0.18, 5.1)),
-    terracottaRoofMat
-  );
-  annexRoofBack.position.set(-25.3, 3.92, 17.15);
-  annexRoofBack.rotation.x = -0.38;
-  const annexRidge = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(11.45, 0.24, 0.34)),
-    terracottaRoofMat
-  );
-  annexRidge.position.set(-25.3, 4.78, 19.6);
-  satpamGroup.add(annexRoofFront, annexRoofBack, annexRidge);
-  // Recessed South windows & outdoor AC unit on terracotta annex (staggered Z -> zero z-fighting)
-  for (const ax of [-22.4, -26.2]) {
-    addBox(satpamGroup, 1.95, 1.28, 0.06, ax, 1.72, 23.72, silverAluMat);
-    addBox(satpamGroup, 1.8, 1.14, 0.02, ax, 1.72, 23.765, satpamWindowGlassMat);
-  }
-  addBox(satpamGroup, 0.72, 0.48, 0.28, -24.2, 2.74, 23.88, weatheredWhiteMat, true, false);
   // Iconic blue rooftop water tank (toren biru) visible behind Pos Satpam flat roof (Photo 8)
   const waterTank = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.68, 0.72, 1.48, 16)),

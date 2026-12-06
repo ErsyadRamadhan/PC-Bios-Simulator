@@ -592,7 +592,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(farWestCarLot).toEqual({ x: -22.0, z: 32.0 + S + L + R });
 
     // Outdoor obstacles stay solid even if glassDoorOpen === false (player closed door behind them)
-    const blockedSatpam = resolvePlayerMovement(-11.8, 21.0 + S, -14.2, 21.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    const blockedSatpam = resolvePlayerMovement(-11.8, 21.0 + S, -13.15, 21.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedSatpam.x).toBe(-11.8);
 
     // 3 LUAR LAB tree-ring benches in 2+1 triangle formation
@@ -978,9 +978,13 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     );
     expect(blockedL2Rail.x).toBe(26.8);
 
-    // 2. Enterable Gedung Hits Radio 103.9 FM Studio through East doorway (z = 18.2)
+    // 2. Enterable Gedung Hits Radio 103.9 FM Studio through East doorway (z = 18.2), seamlessly connected South into Pos Satpam room
     const enterRadioStudio = resolvePlayerMovement(-12.2, 18.2, -14.5, 18.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(enterRadioStudio).toEqual({ x: -14.5, z: 18.2 });
+    const intoUnifiedSatpam = resolvePlayerMovement(-16.0, 22.0, -16.0, 27.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(intoUnifiedSatpam).toEqual({ x: -16.0, z: 27.5 });
+    const blockedSatpamSouthWall = resolvePlayerMovement(-16.0, 30.8, -16.0, 32.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSatpamSouthWall.z).toBe(30.8);
     expect(computeHitsRadioProximity(-16.0, 18.2, true, false)).toBe(1.0);
     expect(computeHitsRadioProximity(0, 0, true, true)).toBe(0);
     expect(getHitsRadioStation(1).freqLabel).toContain('103.9 FM');
@@ -1007,6 +1011,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('KelasL2Room203')).toBeDefined();
     expect(courtyard.group.getObjectByName('KelasL2Room204')).toBeDefined();
     expect(courtyard.group.getObjectByName('HitsRadioStudioInterior')).toBeDefined();
+    expect(courtyard.group.getObjectByName('PosSatpamUnifiedInterior')).toBeDefined();
     expect(courtyard.group.getObjectByName('LorongFotokopiKiosKopi')).toBeDefined();
     expect(courtyard.interactables.some((o) => o.userData?.part === 'HITS_RADIO_CONSOLE')).toBe(true);
     expect(courtyard.interactables.some((o) => o.userData?.part === 'COURTYARD_KELAS_SEAT')).toBe(true);

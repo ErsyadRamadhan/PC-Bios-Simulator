@@ -685,22 +685,22 @@ export function buildMasjidBaiturrahman(
   const frontFeatureGroup = new THREE.Group();
   frontFeatureGroup.name = 'MasjidBaiturrahmanNameplate';
 
-  // White plaster framed center monument wall (z = 3.45 .. 6.45, x = -47.58)
-  addBox(frontFeatureGroup, 0.26, 2.32, 3.04, -47.58, 1.16, 4.96, brightWhiteMat, undefined, true);
+  // White plaster framed left-side monument wall (z = 5.58 .. 8.62, x = -47.58)
+  addBox(frontFeatureGroup, 0.26, 2.32, 3.04, -47.58, 1.16, 7.1, brightWhiteMat, undefined, true);
   // Top white coping cap
-  addBox(frontFeatureGroup, 0.32, 0.12, 3.12, -47.58, 2.36, 4.96, whiteWallMat);
+  addBox(frontFeatureGroup, 0.32, 0.12, 3.12, -47.58, 2.36, 7.1, whiteWallMat);
   // Grey-green ceramic dado along bottom of wall (y = 0 .. 0.44)
-  addBox(frontFeatureGroup, 0.28, 0.44, 2.98, -47.55, 0.22, 4.96, greenDadoMat);
+  addBox(frontFeatureGroup, 0.28, 0.44, 2.98, -47.55, 0.22, 7.1, greenDadoMat);
   // Polished black granite plaque with engraved gold text facing East (+X)
   const plaque = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(0.06, 1.54, 2.58)),
     nameplateMat
   );
-  plaque.position.set(-47.43, 1.32, 4.96);
+  plaque.position.set(-47.43, 1.32, 7.1);
   frontFeatureGroup.add(plaque);
 
   // 3 small potted ornamental green plants lined neatly along base of nameplate
-  for (const pz of [4.25, 4.96, 5.72]) {
+  for (const pz of [6.39, 7.1, 7.86]) {
     const pot = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.11, 0.08, 0.18, 10)),
       potMat
@@ -720,14 +720,14 @@ export function buildMasjidBaiturrahman(
   const gatesGroup = new THREE.Group();
   gatesGroup.name = 'MasjidBaiturrahmanMashrabiyaGates';
 
-  // Square white gate pillars flanking both South gates & North gate
+  // Square white gate pillars flanking left wall (5.58..8.62), center gates (3.44..5.58) & North gate (2.28..3.44)
   addBox(gatesGroup, 0.26, 2.38, 0.26, -47.56, 1.19, 8.62, brightWhiteMat);
-  addBox(gatesGroup, 0.26, 2.38, 0.26, -47.56, 1.19, 6.48, brightWhiteMat);
+  addBox(gatesGroup, 0.26, 2.38, 0.26, -47.56, 1.19, 5.58, brightWhiteMat);
   addBox(gatesGroup, 0.26, 2.38, 0.26, -47.56, 1.19, 3.44, brightWhiteMat);
   addBox(gatesGroup, 0.22, 2.38, 0.22, -47.56, 1.19, 2.28, darkMetalMat);
 
-  // Twin closed Mashrabiya panels on South side (z = 6.56 .. 7.56 and 7.58 .. 8.58)
-  for (const gz of [7.06, 8.08]) {
+  // Twin closed Mashrabiya panels in center bay (z = 3.44 .. 5.58)
+  for (const gz of [3.98, 5.02]) {
     const panel = new THREE.Mesh(
       trackGeo(new THREE.PlaneGeometry(0.96, 2.02)),
       gatePanelMat

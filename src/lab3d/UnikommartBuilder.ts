@@ -1254,9 +1254,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
 
   const mainApronW = Math.max(4.0, -swInnerLocalX + 0.1);
   const mainApronCenterX = swInnerLocalX + mainApronW * 0.5;
-  addBox(group, mainApronW, 1.3, 20.6, mainApronCenterX, -0.65, -1.8, darkBaseMat, false, true);
-  // Deep main hexagonal paving apron spanning store + left bamboo shelters (worldZ = -16.8 .. +3.8)
-  addBox(group, mainApronW, 0.04, 20.6, mainApronCenterX, 0.015, -1.8, apronMat, false, true);
+  addBox(group, mainApronW, 1.3, 18.0, mainApronCenterX, -0.65, -0.5, darkBaseMat, false, true);
+  // Deep main hexagonal paving apron spanning store + left bamboo shelters (worldZ = -14.2 .. +3.8)
+  addBox(group, mainApronW, 0.04, 18.0, mainApronCenterX, 0.015, -0.5, apronMat, false, true);
 
   const rightApronW = Math.max(2.5, pavBackLocalX - swInnerLocalX + 0.1);
   const rightApronCenterX = swInnerLocalX + rightApronW * 0.5;
@@ -1764,7 +1764,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const gazeboCentersX = [Math.max(swInnerLocalX + 2.6, -7.2), Math.max(swInnerLocalX + 5.2, -4.4)];
   for (const gx of gazeboCentersX) {
     const bay = new THREE.Group();
-    bay.position.set(gx, 0.035, -10.1);
+    bay.position.set(gx, 0.035, -7.85);
 
     // 4 vertical varnished bamboo support posts (human-scale 2.15m walk-under eave)
     for (const px of [-1.15, 1.15]) {
@@ -1903,12 +1903,12 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // Weathered white-plaster & exposed brick garden perimeter wall behind bamboo shelters (2.15m tall)
   const brickWallW = Math.max(6.2, -swInnerLocalX - 0.6);
   const brickWallX = swInnerLocalX + 0.4 + brickWallW * 0.5;
-  addBox(gazeboGroup, brickWallW, 2.15, 0.22, brickWallX, 1.075, -11.4, brickWallMat, true, true);
-  addBox(gazeboGroup, brickWallW + 0.08, 0.09, 0.28, brickWallX, 2.19, -11.4, plinthWhiteMat);
+  addBox(gazeboGroup, brickWallW, 2.15, 0.22, brickWallX, 1.075, -8.85, brickWallMat, true, true);
+  addBox(gazeboGroup, brickWallW + 0.08, 0.09, 0.28, brickWallX, 2.19, -8.85, plinthWhiteMat);
 
   // Tropical Banana Tree ("Pohon Pisang", 3.4m tall) rising behind the bamboo shelters
   const bananaTree = new THREE.Group();
-  bananaTree.position.set(Math.max(swInnerLocalX + 3.4, -6.2), 0.035, -12.0);
+  bananaTree.position.set(Math.max(swInnerLocalX + 3.4, -6.2), 0.035, -9.45);
   const bStem = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.14, 0.2, 3.4, 8)),
     bananaStemMat
@@ -1945,7 +1945,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // =========================================================================
   const pylonGroup = new THREE.Group();
   pylonGroup.name = 'UnikommartPylonSign';
-  pylonGroup.position.set(swInnerLocalX + 0.65, 0.02, -10.9);
+  pylonGroup.position.set(swInnerLocalX + 0.65, 0.02, -8.65);
   pylonGroup.rotation.y = -0.22;
 
   addBox(pylonGroup, 0.48, 0.4, 0.48, 0, 0.2, 0.9, graniteCubeMat, true, true);
@@ -2162,7 +2162,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   );
   const masukGroup = new THREE.Group();
   masukGroup.name = 'UnikommartMasukBarrierSign';
-  masukGroup.position.set(swInnerLocalX - 0.25, 0.02, -9.5);
+  masukGroup.position.set(swInnerLocalX - 0.25, 0.02, -7.55);
   for (const lz of [-0.52, 0.52]) {
     addBox(masukGroup, 0.34, 0.06, 0.06, 0, 0.03, lz, darkMetalMat, true);
     addBox(masukGroup, 0.05, 0.8, 0.05, 0, 0.4, lz, darkMetalMat, true);
@@ -2344,9 +2344,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   };
 
   // 3 realistic parked scooters tucked neatly beside left bamboo gazebos (keeps bikeSlots.length === 3!)
-  createParkedScooterSlot(Math.min(-3.6, apronBaseRefLocalX + 5.6), -7.9, Math.PI * 0.46, 'MATIC', 0x181c22, 0.08);
-  createParkedScooterSlot(Math.min(-3.2, apronBaseRefLocalX + 6.2), -6.7, Math.PI * 0.56, 'MAXI', 0x222933, -0.07);
-  createParkedScooterSlot(apronBaseRefLocalX + 3.4, -7.5, Math.PI * 0.64, 'SCOOPY_RETRO', 0x4a403a, 0.08);
+  createParkedScooterSlot(Math.min(-3.6, apronBaseRefLocalX + 5.6), -5.7, Math.PI * 0.46, 'MATIC', 0x181c22, 0.08);
+  createParkedScooterSlot(Math.min(-3.2, apronBaseRefLocalX + 6.2), -4.5, Math.PI * 0.56, 'MAXI', 0x222933, -0.07);
+  createParkedScooterSlot(apronBaseRefLocalX + 3.4, -5.3, Math.PI * 0.64, 'SCOOPY_RETRO', 0x4a403a, 0.08);
 
   // Image 1 left-center hero scale anchor: White Foton Delivery Box Truck (5.05m long x 2.68m tall!)
   const truckGroup = new THREE.Group();

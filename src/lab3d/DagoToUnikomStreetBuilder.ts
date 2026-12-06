@@ -15,6 +15,7 @@ import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
 import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
+import { createDamagedMiracleApronTexture } from './UnikomMiracleBuilder';
 import {
   buildKampusDagoFrontParking,
   buildKampusDagoOppositeKiosks,
@@ -950,6 +951,102 @@ export function buildDagoToUnikomStreetCorridor(
     })
   );
   addBox(roadGroup, 2.24, 0.008, 32.6, -46.06, SW_Y + 0.018, -40.5, miracleSidewalkMat);
+
+  // Roadside damaged/cracked concrete repair strip flush along Jl. Dipati Ukur West curb beside Gedung Miracle
+  const miracleRoadsideDamaged = new THREE.Group();
+  miracleRoadsideDamaged.name = 'MiracleRoadsideDamagedApron';
+  const miracleDamagedTex = createDamagedMiracleApronTexture();
+  if (miracleDamagedTex) {
+    trackTex(miracleDamagedTex.map);
+    trackTex(miracleDamagedTex.bumpMap);
+  }
+  const miracleDamagedMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: miracleDamagedTex?.map ?? undefined,
+      bumpMap: miracleDamagedTex?.bumpMap ?? undefined,
+      bumpScale: 0.045,
+      transparent: true,
+      roughness: 0.94,
+      metalness: 0.02,
+      depthWrite: false,
+    })
+  );
+  const miracleDamagedOverlay = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(1.25, 32.5)),
+    miracleDamagedMat
+  );
+  miracleDamagedOverlay.rotation.x = -Math.PI / 2;
+  miracleDamagedOverlay.position.set(-45.55, SW_Y + 0.025, -40.5);
+  miracleDamagedOverlay.receiveShadow = true;
+  miracleRoadsideDamaged.add(miracleDamagedOverlay);
+
+  const miracleSpallDirtMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c5042, roughness: 0.96, metalness: 0.0 })
+  );
+  const miracleRepairCementMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xa6a39a, roughness: 0.94, metalness: 0.02 })
+  );
+  const miracleSpallSpecs: Array<[number, number, number, number, number, boolean]> = [
+    [-45.28, -26.8, 0.62, 1.35, 0.18, true],
+    [-45.68, -29.6, 0.72, 1.65, -0.14, false],
+    [-45.4, -33.2, 0.58, 1.25, 0.24, false],
+    [-45.88, -36.5, 0.68, 1.45, -0.1, true],
+    [-45.32, -39.8, 0.7, 1.75, 0.12, true],
+    [-45.75, -43.2, 0.62, 1.3, -0.22, false],
+    [-45.38, -46.8, 0.68, 1.55, 0.08, true],
+    [-45.72, -50.2, 0.72, 1.95, -0.08, true],
+    [-45.28, -52.8, 0.64, 1.65, 0.16, false],
+    [-45.58, -55.4, 0.64, 1.45, -0.12, false],
+  ];
+  const miracleRubbleGeo = trackGeo(new THREE.DodecahedronGeometry(0.05, 0));
+  miracleSpallSpecs.forEach(([sx, sz, sw, sd, rotY, isCementPatch], idx) => {
+    const patch = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(sw, 0.02, sd)),
+      isCementPatch ? miracleRepairCementMat : miracleSpallDirtMat
+    );
+    patch.position.set(sx, SW_Y + (isCementPatch ? 0.03 : 0.027), sz);
+    patch.rotation.y = rotY;
+    patch.receiveShadow = true;
+    miracleRoadsideDamaged.add(patch);
+
+    for (let r = 0; r < 2; r += 1) {
+      const crumb = new THREE.Mesh(
+        miracleRubbleGeo,
+        r === 0 ? miracleSpallDirtMat : miracleRepairCementMat
+      );
+      crumb.position.set(
+        sx + (idx % 2 === 0 ? 0.12 : -0.12) + r * 0.08,
+        SW_Y + 0.038,
+        sz + (r === 0 ? -0.24 : 0.26)
+      );
+      crumb.scale.set(1.2, 0.42, 0.9);
+      crumb.rotation.y = idx * 0.7 + r;
+      miracleRoadsideDamaged.add(crumb);
+    }
+  });
+  for (const [cx, cz] of [
+    [-45.55, -26.6],
+    [-45.55, -47.3],
+  ] as const) {
+    const cg = new THREE.Group();
+    cg.position.set(cx, SW_Y + 0.02, cz);
+    addBox(cg, 0.34, 0.04, 0.34, 0, 0.02, 0, darkSlateMat, undefined, true);
+    const cone = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(0.135, 0.64, 14)),
+      orangeAccentMat
+    );
+    cone.position.y = 0.34;
+    cone.castShadow = true;
+    const collar = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.058, 0.088, 0.13, 14)),
+      whiteMat
+    );
+    collar.position.y = 0.42;
+    cg.add(cone, collar);
+    miracleRoadsideDamaged.add(cg);
+  }
+  roadGroup.add(miracleRoadsideDamaged);
 
   // East sidewalk (Kampus Dago side: 2.30m wide x = -32.10..-29.80, split around shifted gate)
   const KZ = KAMPUS_DAGO_FRONT_SHIFT_Z;

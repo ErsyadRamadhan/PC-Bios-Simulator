@@ -231,7 +231,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
 
   // Unikommart (Alfamart) deep front parking apron + extended dining pavilion + Inkubator + HITS UNIKOM + Kampus Dago apron + open parking lot South of Warung Nasi SPG
   if (
-    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -19.8 && z >= -16.8 && z <= 3.8) ||
+    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -19.8 && z >= -14.2 && z <= 3.8) ||
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -23.3 && z >= 3.6 && z <= 14.2) ||
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -21.9 && z >= 14.0 && z <= 22.8) ||
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -21.2 && z >= 22.8 && z <= 27.2) ||
@@ -431,13 +431,17 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Enterable Gedung Hits Radio 103.9 FM Studio (hollow L1 perimeter walls with East doorway z = 17.4..19.0 + studio mixer desk)
   { id: 'hits-radio-wall-west', minX: -20.3, maxX: -19.92, minZ: 11.8, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
   { id: 'hits-radio-wall-north', minX: -20.2, maxX: -13.0, minZ: 11.8, maxZ: 12.26 },
-  { id: 'hits-radio-wall-south', minX: -20.2, maxX: -13.0, minZ: 17.24 + COURTYARD_SOUTH_OFFSET, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hits-radio-wall-south-west', minX: -20.2, maxX: -16.8, minZ: 17.24 + COURTYARD_SOUTH_OFFSET, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hits-radio-wall-south-east', minX: -15.2, maxX: -13.0, minZ: 17.24 + COURTYARD_SOUTH_OFFSET, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
   { id: 'hits-radio-wall-east-north', minX: -13.65, maxX: -12.95, minZ: 11.8, maxZ: 17.4 },
   { id: 'hits-radio-wall-east-south', minX: -13.65, maxX: -12.95, minZ: 19.0, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
   { id: 'hits-radio-booth-partition', minX: -20.0, maxX: -14.65, minZ: 15.68, maxZ: 15.94 },
   { id: 'hits-radio-console-desk', minX: -17.9, maxX: -16.3, minZ: 16.7, maxZ: 19.7 },
-  // Pos Satpam white guard house + terracotta annex west of it (Photos 1 & 8)
-  { id: 'pos-satpam-building', minX: -20.0, maxX: -13.0, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
+  // Unified hollow Pos Satpam guard room behind Hits Radio + terracotta annex west of it
+  { id: 'pos-satpam-wall-west', minX: -20.0, maxX: -19.72, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
+  { id: 'pos-satpam-wall-east', minX: -13.28, maxX: -13.0, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
+  { id: 'pos-satpam-wall-south', minX: -20.0, maxX: -13.0, minZ: 24.52 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
+  { id: 'pos-satpam-desk', minX: -15.7, maxX: -13.5, minZ: 22.15 + COURTYARD_SOUTH_OFFSET, maxZ: 23.05 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-terracotta-annex', minX: -21.3, maxX: -20.0, minZ: 22.8, maxZ: 27.2 },
   { id: 'hits-radio-main-building', minX: -22.85, maxX: -20.0, minZ: 27.15, maxZ: 36.9 },
   { id: 'hits-radio-rear-retaining-wall', minX: -20.3, maxX: -19.85, minZ: 31.8, maxZ: 36.9 },
@@ -539,18 +543,18 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
   { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -136.0, maxZ: -133.5 },
   { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -134.0, maxZ: -16.9 },
+  { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -134.0, maxZ: -14.3 },
   { id: 'hits-radio-annex-building', minX: -22.05, maxX: -20.2, minZ: 14.0, maxZ: 22.75 },
   { id: 'hits-radio-annex-cars', minX: -26.1, maxX: -21.95, minZ: 14.7, maxZ: 22.0 },
   { id: 'kampus-dago-mound-sign', minX: -28.6, maxX: -25.2, minZ: 37.3 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.3 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'unikommart-building-body', minX: -20.5, maxX: -12.2, minZ: -13.5, maxZ: 3.7 },
   { id: 'unikommart-dining-pavilion', minX: -25.1, maxX: -23.2, minZ: 3.6, maxZ: 14.1 },
-  { id: 'unikommart-apron-north-bound', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -20.2, minZ: -17.1, maxZ: -16.6 },
+  { id: 'unikommart-apron-north-bound', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -20.2, minZ: -14.5, maxZ: -14.0 },
   { id: 'unikommart-parked-suv', minX: -26.6, maxX: -22.0, minZ: 0.1, maxZ: 2.0 },
   { id: 'unikommart-parked-xpander', minX: -29.2, maxX: -24.6, minZ: 4.5, maxZ: 6.7 },
   { id: 'unikommart-parked-avanza', minX: -29.1, maxX: -24.7, minZ: 7.7, maxZ: 9.9 },
   { id: 'unikommart-parked-whitesuv', minX: -29.0, maxX: -24.8, minZ: 10.9, maxZ: 13.1 },
-  { id: 'unikommart-parked-scooters', minX: -27.4, maxX: -22.8, minZ: -13.8, maxZ: -10.8 },
+  { id: 'unikommart-parked-scooters', minX: -27.4, maxX: -22.8, minZ: -11.6, maxZ: -8.6 },
   { id: 'dipati-east-south-of-gate', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: 49.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)

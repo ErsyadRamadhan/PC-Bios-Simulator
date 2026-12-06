@@ -217,7 +217,7 @@ function createMiracleCobbleGridTexture(): {
  * Weathered, cracked concrete curb apron & spalled gravel repair belt along the
  * Jl. Dipati Ukur street approach into Gedung Miracle (matches Photos 1-4).
  */
-function createDamagedMiracleApronTexture(): {
+export function createDamagedMiracleApronTexture(): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
 } | null {
@@ -1374,11 +1374,6 @@ export function buildUnikomMiracleBuilding(
     trackTex(cobbleGridTex.map);
     trackTex(cobbleGridTex.bumpMap);
   }
-  const damagedApronTex = createDamagedMiracleApronTexture();
-  if (damagedApronTex) {
-    trackTex(damagedApronTex.map);
-    trackTex(damagedApronTex.bumpMap);
-  }
   const whitePlasterTex = createWeatheredWhitePlasterTexture();
   if (whitePlasterTex) {
     trackTex(whitePlasterTex.map);
@@ -1959,73 +1954,9 @@ export function buildUnikomMiracleBuilding(
   forecourtGroup.name = 'UnikomMiracleCobblePlaza';
   addBox(forecourtGroup, 11.8, 0.14, 32.7, -53.1, SW_Y - 0.06, -42.45 + MZ, cobbleGridMat);
 
-  // Weathered, cracked concrete curb approach + irregular damaged patches matching Photos 1-4 (`agak rusak2`)
+  // Damaged roadside curb strip is placed cleanly on Jl. Dipati Ukur edge in DagoToUnikomStreetBuilder
   const damagedApronGroup = new THREE.Group();
   damagedApronGroup.name = 'UnikomMiracleDamagedApron';
-  const damagedApronMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: damagedApronTex?.map ?? undefined,
-      bumpMap: damagedApronTex?.bumpMap ?? undefined,
-      bumpScale: 0.045,
-      transparent: true,
-      roughness: 0.94,
-      metalness: 0.02,
-      depthWrite: false,
-    })
-  );
-  const apronOverlay = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.75, 32.5)),
-    damagedApronMat
-  );
-  apronOverlay.rotation.x = -Math.PI / 2;
-  apronOverlay.position.set(-48.08, SW_Y + 0.014, -42.45 + MZ);
-  apronOverlay.receiveShadow = true;
-  damagedApronGroup.add(apronOverlay);
-
-  // 10 micro-relief cracked cement slabs, exposed dirt/gravel spalls, and broken rubble along approach shoulder
-  const spallDirtMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c5042, roughness: 0.96, metalness: 0.0 })
-  );
-  const repairCementMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xa6a39a, roughness: 0.94, metalness: 0.02 })
-  );
-  const spallSpecs: Array<[number, number, number, number, number, boolean]> = [
-    [-47.62, -26.8, 0.72, 1.35, 0.18, true],
-    [-48.05, -29.6, 0.85, 1.65, -0.14, false],
-    [-47.75, -33.2, 0.65, 1.25, 0.24, false],
-    [-48.35, -36.5, 0.78, 1.45, -0.1, true],
-    [-47.65, -39.8, 0.82, 1.75, 0.12, true],
-    [-48.18, -43.2, 0.68, 1.3, -0.22, false],
-    [-47.72, -46.8, 0.78, 1.55, 0.08, true],
-    [-48.1, -50.2, 0.85, 1.95, -0.08, true],
-    [-47.6, -52.8, 0.74, 1.65, 0.16, false],
-    [-47.95, -55.4, 0.72, 1.45, -0.12, false],
-  ];
-  const rubbleGeo = trackGeo(new THREE.DodecahedronGeometry(0.055, 0));
-  spallSpecs.forEach(([sx, sz, sw, sd, rotY, isCementPatch], idx) => {
-    const patch = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(sw, 0.02, sd)),
-      isCementPatch ? repairCementMat : spallDirtMat
-    );
-    patch.position.set(sx, SW_Y + (isCementPatch ? 0.014 : 0.009), sz);
-    patch.rotation.y = rotY;
-    patch.receiveShadow = true;
-    damagedApronGroup.add(patch);
-
-    // 2 small broken concrete/stone rubble crumbs on spall edge
-    for (let r = 0; r < 2; r += 1) {
-      const crumb = new THREE.Mesh(rubbleGeo, r === 0 ? andesiteMat : repairCementMat);
-      crumb.position.set(
-        sx + (idx % 2 === 0 ? 0.14 : -0.14) + r * 0.09,
-        SW_Y + 0.022,
-        sz + (r === 0 ? -0.25 : 0.28)
-      );
-      crumb.scale.set(1.2, 0.42, 0.9);
-      crumb.rotation.y = idx * 0.7 + r;
-      damagedApronGroup.add(crumb);
-    }
-  });
   forecourtGroup.add(damagedApronGroup);
 
   // North stainless chain-link barrier & grey stone threshold curb flanking Ramp #1 driveway (Photo 4!)
@@ -3725,11 +3656,7 @@ export function buildUnikomMiracleBuilding(
   landscapeGroup.add(lampPostGroup);
 
   // Bright Orange Traffic Cones on the deep white-grid cobble plaza (95 Jl. Dipati Ukur exact spots!)
-  for (const [cx, cz] of [
-    [-47.95, -26.6 + MZ],
-    [-49.8, -30.2 + MZ],
-    [-48.5, -47.3 + MZ],
-  ] as const) {
+  for (const [cx, cz] of [[-49.8, -30.2 + MZ]] as const) {
     const cg = new THREE.Group();
     cg.position.set(cx, SW_Y + 0.01, cz);
     addBox(cg, 0.34, 0.04, 0.34, 0, 0.02, 0, darkMetalMat, undefined, true);

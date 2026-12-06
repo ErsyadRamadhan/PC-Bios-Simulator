@@ -214,7 +214,7 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   ); // Lapang Parkir Upper Plaza
   ctx.fillRect(-13.0, 7.5, 33.6, 26.1 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z); // LUAR LAB Courtyard
   ctx.fillRect(15.8, 27.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 4.6, 6.0); // Tanjakan slope
-  ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, -16.8, 10.0 - DIPATI_UKUR_SHIFT_X, 20.6); // Unikommart deep front parking apron
+  ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, -14.2, 10.0 - DIPATI_UKUR_SHIFT_X, 18.0); // Unikommart deep front parking apron
   ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, 3.6, 6.6 - DIPATI_UKUR_SHIFT_X, 10.6); // Unikommart right dining pavilion parking apron
   ctx.fillRect(-58.0 + DIPATI_UKUR_SHIFT_X, -120.0, 10.8, 94.0); // UNIKOM Gedung front plaza
   ctx.fillRect(-51.6 + DIPATI_UKUR_SHIFT_X, -25.6, 4.4, 5.4); // Warung Nasi SPG concrete forecourt apron

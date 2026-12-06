@@ -472,10 +472,16 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   addBox(radioStatic, 7.2, 0.08, rDepth, rMidX, 0.04, rMidZ, studioWoodMat, false, true);
   addBox(radioStatic, 7.2, 0.14, rDepth, rMidX, rH - 0.07, rMidZ, acousticFoamMat, false, true);
 
-  // Hollow perimeter walls (West, North, South, and East split around open doorway z = 17.4..19.0)
+  // Hollow perimeter walls (West, North, East split around exterior doorway z = 17.4..19.0,
+  // and South shared wall split around 1.6m connecting doorway x = -16.8..-15.2 into Pos Satpam)
   addBox(radioStatic, 0.24, rH, rDepth, rMinX + 0.12, rH * 0.5, rMidZ, whiteWallMat, true, true);
   addBox(radioStatic, 7.2, rH, 0.24, rMidX, rH * 0.5, rMinZ + 0.12, whiteWallMat, true, true);
-  addBox(radioStatic, 7.2, rH, 0.24, rMidX, rH * 0.5, rMaxZ - 0.12, whiteWallMat, true, true);
+  addBox(radioStatic, 3.4, rH, 0.24, -18.5, rH * 0.5, rMaxZ - 0.12, whiteWallMat, true, true);
+  addBox(radioStatic, 2.2, rH, 0.24, -14.1, rH * 0.5, rMaxZ - 0.12, whiteWallMat, true, true);
+  addBox(radioStatic, 1.6, 0.95, 0.24, -16.0, rH - 0.475, rMaxZ - 0.12, whiteWallMat, true, true);
+  addBox(radioStatic, 0.08, 2.4, 0.28, -16.78, 1.2, rMaxZ - 0.12, darkAluMat);
+  addBox(radioStatic, 0.08, 2.4, 0.28, -15.22, 1.2, rMaxZ - 0.12, darkAluMat);
+  addBox(radioStatic, 1.64, 0.08, 0.28, -16.0, 2.4, rMaxZ - 0.12, darkAluMat);
   // East wall north of doorway (z = 12.0 .. 17.4) & south of doorway (z = 19.0 .. 24.5) + header
   addBox(radioStatic, 0.24, rH, 5.4, rMaxX - 0.12, rH * 0.5, 14.7, whiteWallMat, true, true);
   addBox(radioStatic, 0.24, rH, 5.5, rMaxX - 0.12, rH * 0.5, 21.75, whiteWallMat, true, true);
@@ -633,6 +639,27 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   }
 
   staticGroup.add(radioStatic);
+
+  // 2B. UNIFIED POS SATPAM SECURITY ROOM BEHIND HITS RADIO (X = -19.72..-13.28, Z = 24.5..31.52)
+  const satpamInterior = new THREE.Group();
+  satpamInterior.name = 'PosSatpamUnifiedInterior';
+  addBox(satpamInterior, 6.44, 0.08, 7.02, -16.5, 0.04, 28.01, creamTileMat, false, true);
+  addBox(satpamInterior, 6.44, 0.12, 7.02, -16.5, 3.19, 28.01, whiteWallMat, false, true);
+  addBox(satpamInterior, 1.4, 0.05, 0.36, -16.5, 3.11, 28.0, ceilingLightMat);
+  // Security Guard Desk & Monitor Console (East-South corner, leaves central walkway wide open!)
+  addBox(satpamInterior, 2.2, 0.76, 0.85, -14.6, 0.38, 29.6, studioConsoleMat, true, true);
+  addBox(satpamInterior, 2.28, 0.06, 0.92, -14.6, 0.79, 29.6, deskWoodMat, true, true);
+  // Dual CCTV Monitors facing North/West + Guard Office Chair
+  for (const mx of [-15.05, -14.15]) {
+    addBox(satpamInterior, 0.62, 0.38, 0.05, mx, 1.06, 29.75, darkAluMat, true);
+    addBox(satpamInterior, 0.56, 0.32, 0.02, mx, 1.06, 29.72, projectorGlowMat);
+  }
+  addBox(satpamInterior, 0.52, 0.44, 0.48, -14.6, 0.44, 30.35, studioConsoleMat, true);
+  addBox(satpamInterior, 0.52, 0.52, 0.08, -14.6, 0.88, 30.56, acousticAccentMat, true);
+  // Wall Key Cabinet & Schedule Board on West Wall
+  addBox(satpamInterior, 0.14, 0.82, 0.65, -19.65, 1.55, 27.6, silverAluMat, true);
+  addBox(satpamInterior, 0.06, 0.95, 1.8, -19.69, 1.62, 29.4, whiteWallMat);
+  staticGroup.add(satpamInterior);
 
   // =========================================================================
   // 3. OPEN LORONG -> FOTOKOPIAN & KIOS KOPI KAMPUS UNIKOM

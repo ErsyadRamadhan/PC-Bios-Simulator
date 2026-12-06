@@ -1527,11 +1527,37 @@ export function buildLabCourtyard(
   // =========================================================================
   const satpamGroup = new THREE.Group();
   satpamGroup.name = 'PosSatpamBuilding';
-  // Main crisp white boxy guard house (X: -20.0 .. -13.0, Z: 17.5 .. 24.8)
-  addBox(satpamGroup, 7.0, 3.25, 7.3, -16.5, 1.62, 21.15, weatheredWhiteMat, true, true);
-  // Thick overhanging flat concrete slab roof canopy (signature Photo 1 detail)
+  // Hollow walk-in Pos Satpam security room seamlessly connected to Hits Radio studio (X: -20.0..-13.0, local Z: 17.5..24.8 -> world Z: 24.5..31.8)
+  addBox(satpamGroup, 0.28, 3.25, 7.3, -19.86, 1.625, 21.15, weatheredWhiteMat, true, true);
+  addBox(satpamGroup, 0.28, 3.25, 7.3, -13.14, 1.625, 21.15, weatheredWhiteMat, true, true);
+  addBox(satpamGroup, 7.0, 3.25, 0.28, -16.5, 1.625, 24.66, weatheredWhiteMat, true, true);
+  // Thick overhanging flat concrete slab roof canopy + matching UNIKOM blue/orange trim unifying with Gedung Hits Radio
   addBox(satpamGroup, 8.2, 0.56, 8.3, -16.2, 3.52, 21.15, weatheredWhiteMat, true, true);
   addBox(satpamGroup, 8.28, 0.08, 8.38, -16.2, 3.82, 21.15, weatheredGrayWallMat, false, true);
+  addBox(satpamGroup, 0.08, 0.2, 7.34, -12.97, 3.16, 21.15, unikomDeepBlueMat);
+  addBox(satpamGroup, 0.08, 0.09, 7.34, -12.96, 3.3, 21.15, rustOrangeMat);
+  // Continuous pitched terracotta gable roof linking Pos Satpam with Gedung Hits Radio complex
+  const satpamRoofEast = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(4.4, 0.18, 7.6)),
+    terracottaRoofMat
+  );
+  satpamRoofEast.position.set(-14.75, 4.55, 21.2);
+  satpamRoofEast.rotation.z = -0.34;
+  satpamRoofEast.castShadow = true;
+  satpamRoofEast.receiveShadow = true;
+  const satpamRoofWest = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(4.4, 0.18, 7.6)),
+    terracottaRoofMat
+  );
+  satpamRoofWest.position.set(-18.45, 4.55, 21.2);
+  satpamRoofWest.rotation.z = 0.34;
+  satpamRoofWest.castShadow = true;
+  const satpamRoofRidge = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.34, 0.24, 7.66)),
+    terracottaRoofMat
+  );
+  satpamRoofRidge.position.set(-16.6, 5.26, 21.2);
+  satpamGroup.add(satpamRoofEast, satpamRoofWest, satpamRoofRidge);
 
   // Silver-aluminum framed sliding windows on East wall (staggered X depths -> zero z-fighting)
   addBox(satpamGroup, 0.06, 1.72, 2.86, -12.97, 1.68, 20.0, silverAluMat);
@@ -1577,7 +1603,7 @@ export function buildLabCourtyard(
     trackGeo(new THREE.CylinderGeometry(0.68, 0.72, 1.48, 16)),
     waterTankBlueMat
   );
-  waterTank.position.set(-19.2, 4.58, 21.8);
+  waterTank.position.set(-12.85, 4.58, 24.2);
   waterTank.castShadow = true;
   satpamGroup.add(waterTank);
   // Tall palm with drooping dried brown lower fronds at terracotta annex corner (Photos 1 & 8)

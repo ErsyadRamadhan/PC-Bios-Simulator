@@ -56,6 +56,7 @@ export function buildUnikomCampusBuildings(
     miracleExtraBikeSlots: miracleHandle.extraBikeSlots,
     update: (timeSec: number) => {
       miracleHandle.update(timeSec);
+      smartHandle.update(timeSec);
     },
     dispose: () => {
       miracleHandle.dispose();

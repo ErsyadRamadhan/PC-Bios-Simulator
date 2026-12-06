@@ -14,6 +14,7 @@ import { buildWarungNasiSpg } from './WarungNasiSpgBuilder';
 import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
 import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
+import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import {
   buildKampusDagoFrontParking,
   buildKampusDagoOppositeKiosks,
@@ -1552,132 +1553,11 @@ export function buildDagoToUnikomStreetCorridor(
   ];
   eastShops.forEach((spec) => buildBandungShophouse(eastBuildings, spec));
 
-  // Photos 1 & 8 Authentic 1:1 Opposite Smart Building Block (z = -104 .. -69):
-  // Circle K Dipati Ukur + tall K pylon + bold Blue Diagonal Commercial Building + Red "YOGYA" Billboard + Gerobak + White Hall!
-  // Keeps exact name 'DipatiUkurOppositeWhiteHall' for labLayout.test.ts!
-  const whiteHall = new THREE.Group();
-  whiteHall.name = 'DipatiUkurOppositeWhiteHall';
-  whiteHall.position.set(-16.5, SW_Y, -86.0);
-
-  // Paved concrete/stone commercial forecourt apron (localX = -13.0 .. +12.5 -> worldX = -29.5 .. -4.0)
-  addBox(whiteHall, 25.4, 0.08, 35.0, -0.2, 0.04, 0, plazaTileMat);
-
-  // 7A. Circle K Dipati Ukur Convenience Store (1:1 4.9m shell height!)
-  const ckGroup = new THREE.Group();
-  ckGroup.name = 'DipatiUkurCircleK';
-  ckGroup.position.set(-3.8, 0, 8.5);
-  addBox(ckGroup, 9.2, 4.9, 11.4, 0, 2.45, 0, whiteMat, undefined, true);
-  // Glass minimarket storefront + entrance doors (3.35m tall!)
-  addBox(ckGroup, 0.14, 3.35, 9.6, -4.58, 1.72, 0, glassShopMat);
-  for (const mz of [-3.2, -1.0, 1.0, 3.2]) {
-    addBox(ckGroup, 0.18, 3.4, 0.09, -4.6, 1.72, mz, darkSlateMat);
-  }
-  // Signature Circle K red-orange-white awning fascia
-  addBox(ckGroup, 1.65, 0.56, 11.8, -5.25, 4.22, 0, redAccentMat, undefined, true);
-  addBox(ckGroup, 1.68, 0.14, 11.82, -5.25, 3.86, 0, orangeAccentMat);
-  addBox(ckGroup, 1.64, 0.12, 11.8, -5.25, 3.72, 0, whiteMat);
-  const ckSignMat = makeSignMat(
-    '#c8102e',
-    '#ffffff',
-    'CIRCLE K',
-    'DIPATI UKUR • 24 JAM',
-    '#ffffff',
-    '#fde047',
-    512,
-    144,
-    0.18
-  );
-  const ckFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.2, 0.56)), ckSignMat);
-  ckFace.position.set(-6.1, 4.22, 0);
-  ckFace.rotation.y = -Math.PI / 2;
-  ckGroup.add(ckFace);
-  // Tall red Circle K street pylon sign (h = 6.2m matching Photo 1!)
-  const ckPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.1, 6.1, 10)), silverPoleMat);
-  ckPole.position.set(-8.6, 3.05, 5.2);
-  ckGroup.add(ckPole);
-  const ckPylonMat = makeSignMat('#c8102e', '#facc15', 'K', 'CIRCLE K', '#ffffff', '#fde047', 256, 256, 0.22);
-  addBox(ckGroup, 0.22, 1.45, 1.45, -8.6, 5.55, 5.2, redAccentMat, undefined, true);
-  for (const [dx, ry] of [
-    [-0.12, -Math.PI / 2],
-    [0.12, Math.PI / 2],
-  ] as const) {
-    const pf = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.36, 1.36)), ckPylonMat);
-    pf.position.set(-8.6 + dx, 5.55, 5.2);
-    pf.rotation.y = ry;
-    ckGroup.add(pf);
-  }
-  whiteHall.add(ckGroup);
-
-  // 7B. Photo 1 Bold Blue Diagonal-Facade Commercial Building North of Circle K (10.2m tall!)
-  const blueBldg = new THREE.Group();
-  blueBldg.name = 'DipatiUkurBlueCommercialBuilding';
-  blueBldg.position.set(-1.5, 0, -7.0);
-  addBox(blueBldg, 12.6, 10.2, 16.4, 0, 5.1, 0, whiteMat, undefined, true);
-  // Iconic bold royal-blue diagonal architectural facade cladding (exact Photo 1 left!)
-  const blueFaceMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1644a8, roughness: 0.42, metalness: 0.18 })
-  );
-  addBox(blueBldg, 0.48, 10.2, 9.2, -6.38, 5.1, 3.2, blueFaceMat, undefined, true);
-  // Angled blue architectural rib
-  const diagFin = addBox(blueBldg, 1.15, 10.6, 0.52, -6.65, 5.1, 0.2, blueFaceMat, undefined, true);
-  diagFin.rotation.x = 0.28;
-  // Ground floor dark commercial storefront + upper strip windows
-  addBox(blueBldg, 0.18, 3.85, 14.8, -6.36, 2.0, 0, glassShopMat);
-  for (const wz of [-5.8, -2.6, 0.8, 4.2]) {
-    addBox(blueBldg, 0.18, 2.35, 2.4, -6.36, 6.75, wz, glassShopMat);
-  }
-  // Golden-yellow emblem oval on blue facade (Photo 1!)
-  const emblem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.95, 0.95, 0.14, 16)), yellowLineMat);
-  emblem.rotation.z = Math.PI / 2;
-  emblem.scale.set(0.62, 1, 1.35);
-  emblem.position.set(-6.68, 5.9, 3.4);
-  blueBldg.add(emblem);
-  whiteHall.add(blueBldg);
-
-  // 7C. Photo 8 Iconic Red "Selalu ada YOGYA di antara kita" Street Billboard on East sidewalk edge
-  const yogyaGroup = new THREE.Group();
-  yogyaGroup.name = 'DipatiUkurYogyaBillboard';
-  yogyaGroup.position.set(-12.6, 0, 6.2); // worldX = -29.1, worldZ = -79.8
-  for (const pz of [-1.15, 1.15]) {
-    const leg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.085, 0.1, 5.05, 8)), darkSlateMat);
-    leg.position.set(0, 2.525, pz);
-    yogyaGroup.add(leg);
-  }
-  addBox(yogyaGroup, 0.18, 2.35, 3.15, 0, 3.95, 0, whiteMat, undefined, true);
-  const yogyaMat = makeSignMat(
-    '#c8322b',
-    '#ffffff',
-    'YOGYA',
-    'Selalu ada di antara kita',
-    '#ffffff',
-    '#fde68a',
-    512,
-    384,
-    0.12
-  );
-  for (const [dx, ry] of [
-    [-0.1, -Math.PI / 2],
-    [0.1, Math.PI / 2],
-  ] as const) {
-    const yf = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.04, 2.24)), yogyaMat);
-    yf.position.set(dx, 3.95, 0);
-    yf.rotation.y = ry;
-    yogyaGroup.add(yf);
-  }
-  whiteHall.add(yogyaGroup);
-
-  // 7D. Rear White Hipped-Roof Hall framing skyline behind Circle K & Blue Building
-  addBox(whiteHall, 12.0, 8.2, 26.0, 6.8, 4.1, 0, whiteMat, undefined, true);
-  const hallRoof = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(16.5, 4.8, 4)),
-    whiteRoofHallMat
-  );
-  hallRoof.rotation.y = Math.PI / 4;
-  hallRoof.scale.set(0.68, 1, 1.18);
-  hallRoof.position.set(6.8, 10.5, 0);
-  hallRoof.castShadow = true;
-  whiteHall.add(hallRoof);
-  eastBuildings.add(whiteHall);
+  // 1:1 Photo-matched Opposite Smart Building Commercial Block (Jl. Dipati Ukur No. 89-93, z = -104.2 .. -67.2):
+  // Bhinneka Shuttle Blue Diagonal Building + Circle K & K-Korner Pylon + CAFE & BILLIARD / Fórklik 3-Story Glass Pavilion + Gerobaks!
+  // Keeps exact root name 'DipatiUkurOppositeWhiteHall' for labLayout.test.ts!
+  const oppositeSmartBlock = buildDipatiUkurOppositeSmartBlock({ groundY: SW_Y });
+  eastBuildings.add(oppositeSmartBlock.group);
 
   // Rear Bandung terracotta-roofed houses strictly North of Lab (z = -66 .. -18)
   for (let hz = -66; hz <= -18; hz += 16) {
@@ -2484,6 +2364,7 @@ export function buildDagoToUnikomStreetCorridor(
     masjidBaiturrahman.dispose();
     hitsRadioAnnex.dispose();
     hitsRadioMain.dispose();
+    oppositeSmartBlock.dispose();
     warungSpg.dispose();
     unikommart.dispose();
     curbsideCarManager.dispose();

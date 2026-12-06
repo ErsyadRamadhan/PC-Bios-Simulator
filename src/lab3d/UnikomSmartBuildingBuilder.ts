@@ -9,6 +9,7 @@ export interface UnikomSmartBuildingOptions {
 
 export interface UnikomSmartBuildingHandle {
   group: THREE.Group;
+  update: (timeSec: number) => void;
   dispose: () => void;
 }
 
@@ -1268,7 +1269,13 @@ export function buildUnikomSmartBuilding(
     const zOut = -65.92 + t * 0.37; // -65.92 at street mouth tapering cleanly to -65.55 under cantilever!
     nrPos.push(rx, ry, zIn, rx, ry, zOut);
     nrNorm.push(0, 0.98, 0, 0, 0.98, 0);
-    nrUvs.push(t * 1.6, (-59.5 - zIn) / 3.2, t * 1.6, (-59.5 - zOut) / 3.2);
+    const fanShift = Math.max(0, (t - 0.3) / 0.7) * 0.42;
+    nrUvs.push(
+      t * 1.6 - fanShift * 0.35,
+      (-59.5 - zIn) / 3.2,
+      t * 1.6 - fanShift * 0.75,
+      (-59.5 - zOut) / 3.2
+    );
     if (i < northRampSteps) {
       const b = i * 2;
       // Right-handed +Y upward normals (-Z x -X = +Y): FrontSide visible from above!
@@ -1284,6 +1291,100 @@ export function buildUnikomSmartBuilding(
   const northRampMesh = new THREE.Mesh(northRampGeo, groovedFlareMat);
   northRampMesh.receiveShadow = true;
   smartGroup.add(northRampMesh);
+
+  // Smooth Continuation of Curved Two-Tone Retaining Wall hugging East-North inner basement wall
+  const smartCurveContGroup = new THREE.Group();
+  smartCurveContGroup.name = 'UnikomSmartBasementCurveContinuation';
+  const contCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-60.05, SW_Y, -65.55),
+    new THREE.Vector3(-60.15, SW_Y, -66.9),
+    new THREE.Vector3(-60.15, SW_Y, -68.2)
+  );
+  const contSegs = 6;
+  const contPts = contCurve.getSpacedPoints(contSegs);
+  for (let i = 0; i < contSegs; i += 1) {
+    const p0 = contPts[i];
+    const p1 = contPts[i + 1];
+    const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const segLen = Math.hypot(dx, dz) + 0.08;
+    const yaw = -Math.atan2(dz, dx);
+
+    const lowerSeg = addBox(
+      smartCurveContGroup,
+      segLen,
+      1.37,
+      0.36,
+      mid.x,
+      SW_Y - 2.035,
+      mid.z,
+      basementConcreteMat,
+      undefined,
+      true
+    );
+    lowerSeg.rotation.y = yaw;
+
+    const stoneSeg = addBox(
+      smartCurveContGroup,
+      segLen,
+      1.6,
+      0.38,
+      mid.x,
+      SW_Y - 0.55,
+      mid.z,
+      rockMoundMat,
+      undefined,
+      true
+    );
+    stoneSeg.rotation.y = yaw;
+
+    if (i === 1 || i === 4) {
+      const lightBox = new THREE.Group();
+      lightBox.position.set(mid.x, SW_Y - 1.85, mid.z);
+      lightBox.rotation.y = yaw;
+      addBox(lightBox, 0.16, 0.1, 0.05, 0, 0, -0.19, darkMetalMat);
+      addBox(lightBox, 0.11, 0.05, 0.02, 0, 0, -0.215, basementLampMat);
+      smartCurveContGroup.add(lightBox);
+    }
+  }
+  // Curved inner right-hand concrete guide curb turning North around cantilevered corner
+  const innerCurb = addBox(
+    smartCurveContGroup,
+    0.26,
+    0.65,
+    1.7,
+    -59.68,
+    SW_Y - 2.35,
+    -66.38,
+    basementConcreteMat
+  );
+  innerCurb.rotation.y = -0.09;
+  smartGroup.add(smartCurveContGroup);
+
+  // Thick Black PVC L-Shaped Drainage Elbow Pipe mounted at inner right cantilevered corner (Photos 1, 2, 3!)
+  const drainPipeGroup = new THREE.Group();
+  drainPipeGroup.name = 'UnikomSmartBasementDrainPipe';
+  drainPipeGroup.position.set(-59.2, SW_Y, -65.45);
+  const pipeVert = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 1.55, 10)),
+    darkMetalMat
+  );
+  pipeVert.position.set(0, -0.38, 0);
+  const pipeElbow = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.18, 0.085, 8, 12, Math.PI / 2)),
+    darkMetalMat
+  );
+  pipeElbow.rotation.y = Math.PI / 2;
+  pipeElbow.position.set(-0.18, -1.15, 0);
+  const pipeStub = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 0.36, 10)),
+    darkMetalMat
+  );
+  pipeStub.rotation.z = Math.PI / 2;
+  pipeStub.position.set(-0.36, -1.33, 0);
+  drainPipeGroup.add(pipeVert, pipeElbow, pipeStub);
+  smartGroup.add(drainPipeGroup);
 
   // Image 2 exact right-hand sloped white-coped concrete retaining wing-wall (angles from -65.94 at street to -65.55 under cantilever!)
   const northRetainWall = addBox(smartGroup, 10.6, 2.75, 0.26, -53.2, SW_Y - 1.25, -65.74, basementConcreteMat);
@@ -2345,40 +2446,163 @@ export function buildUnikomSmartBuilding(
   addBougainvilleaMound(-50.0, SW_Y + 0.36, -75.8, 1.02, 1);
   addBougainvilleaMound(-50.1, SW_Y + 0.36, -109.6, 1.12, 2);
 
-  // Twin 11.2m Tapered Stainless Flagpoles with SLEEK VERTICALLY DRAPED HANGING FLAGS (exact Image 1!)
-  const flagSpecs: Array<{ z: number; isIndonesia: boolean }> = [
-    { z: -88.2, isIndonesia: true },
-    { z: -89.5, isIndonesia: false },
+  // Twin 11.2m Tapered Stainless Flagpoles with REAL-TIME WAVING FLAGS (Merah Putih + UNIKOM Gold!)
+  const flagPoleX = -48.2;
+  const flagSpecs: Array<{ z: number; isIndonesia: boolean; phaseOffset: number }> = [
+    { z: -88.2, isIndonesia: true, phaseOffset: 0 },
+    { z: -89.5, isIndonesia: false, phaseOffset: 0.85 },
   ];
+  const flagSegU = 14;
+  const flagSegV = 4;
+  const flagLen = 1.62;
+  const flagTopY = SW_Y + 11.08;
+  const flagMidY = SW_Y + 10.54;
+  const flagBotY = SW_Y + 10.0;
+  // Wind blows diagonally West-Northwest (-X, -Z) over the Smart Building garden (never onto the sidewalk!)
+  const windAngle = Math.atan2(-0.52, -0.85);
+  const windDirX = Math.cos(windAngle);
+  const windDirZ = Math.sin(windAngle);
+  const windPerpX = -windDirZ;
+  const windPerpZ = windDirX;
+
+  interface SmartFlagMeshSpec {
+    poleZ: number;
+    yStart: number;
+    yEnd: number;
+    vOffsetRatio: number;
+    phaseOffset: number;
+    geo: THREE.BufferGeometry;
+    posAttr: THREE.BufferAttribute;
+  }
+  const animatedFlagMeshes: SmartFlagMeshSpec[] = [];
+
+  const createWaveClothMesh = (
+    parent: THREE.Object3D,
+    name: string,
+    mat: THREE.Material,
+    poleZ: number,
+    yStart: number,
+    yEnd: number,
+    vOffsetRatio: number,
+    phaseOffset: number
+  ) => {
+    const vertCount = (flagSegU + 1) * (flagSegV + 1);
+    const posArr = new Float32Array(vertCount * 3);
+    const indices: number[] = [];
+    for (let u = 0; u < flagSegU; u += 1) {
+      for (let v = 0; v < flagSegV; v += 1) {
+        const a = u * (flagSegV + 1) + v;
+        const b = a + 1;
+        const c = (u + 1) * (flagSegV + 1) + v;
+        const d = c + 1;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    const geo = trackGeo(new THREE.BufferGeometry());
+    const posAttr = new THREE.BufferAttribute(posArr, 3);
+    posAttr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', posAttr);
+    geo.setIndex(indices);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = name;
+    mesh.castShadow = true;
+    parent.add(mesh);
+    animatedFlagMeshes.push({ poleZ, yStart, yEnd, vOffsetRatio, phaseOffset, geo, posAttr });
+  };
+
   for (const fs of flagSpecs) {
-    addBox(gardenGroup, 0.24, 0.92, 0.24, -48.2, SW_Y + 0.46, fs.z, rockMoundMat, undefined, true);
+    // Ground base block + twin stainless support collar sleeves flanking pole (exact Street View photo!)
+    addBox(gardenGroup, 0.24, 0.92, 0.24, flagPoleX, SW_Y + 0.46, fs.z, rockMoundMat, undefined, true);
+    for (const dzCollar of [-0.14, 0.14]) {
+      const collarPost = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.032, 0.034, 1.05, 8)),
+        silverAluMat
+      );
+      collarPost.position.set(flagPoleX, SW_Y + 0.525, fs.z + dzCollar);
+      gardenGroup.add(collarPost);
+    }
+
     const pole = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.036, 0.06, 11.2, 10)),
       silverAluMat
     );
-    pole.position.set(-48.2, SW_Y + 5.6, fs.z);
+    pole.position.set(flagPoleX, SW_Y + 5.6, fs.z);
     pole.castShadow = true;
     const finial = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.075, 8, 8)), unikomGoldFlagMat);
-    finial.position.set(-48.2, SW_Y + 11.25, fs.z);
+    finial.position.set(flagPoleX, SW_Y + 11.25, fs.z);
     gardenGroup.add(pole, finial);
 
-    // Gracefully furled vertical cloth banners hugging the pole downward (NO sideways diamond squares!)
     const clothGroup = new THREE.Group();
-    clothGroup.position.set(-48.2, SW_Y + 10.9, fs.z);
-    clothGroup.rotation.x = 0.06;
+    clothGroup.name = fs.isIndonesia ? 'UnikomSmartIndonesiaFlag' : 'UnikomSmartCampusFlag';
     if (fs.isIndonesia) {
-      const redCloth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 1.05, 0.26)), redFlagMat);
-      redCloth.position.set(0, -0.52, -0.16);
-      const whiteCloth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 1.05, 0.26)), whiteFlagMat);
-      whiteCloth.position.set(0.02, -1.52, -0.2);
-      clothGroup.add(redCloth, whiteCloth);
+      createWaveClothMesh(
+        clothGroup,
+        'SmartFlagRedStripe',
+        redFlagMat,
+        fs.z,
+        flagMidY,
+        flagTopY,
+        0.5,
+        fs.phaseOffset
+      );
+      createWaveClothMesh(
+        clothGroup,
+        'SmartFlagWhiteStripe',
+        whiteFlagMat,
+        fs.z,
+        flagBotY,
+        flagMidY,
+        0.0,
+        fs.phaseOffset
+      );
     } else {
-      const goldCloth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 2.05, 0.28)), unikomGoldFlagMat);
-      goldCloth.position.set(0, -1.02, -0.18);
-      clothGroup.add(goldCloth);
+      createWaveClothMesh(
+        clothGroup,
+        'SmartFlagUnikomGold',
+        unikomGoldFlagMat,
+        fs.z,
+        flagBotY,
+        flagTopY,
+        0.0,
+        fs.phaseOffset
+      );
     }
     gardenGroup.add(clothGroup);
   }
+
+  const updateSmartFlags = (timeSec: number) => {
+    for (const fm of animatedFlagMeshes) {
+      const arr = fm.posAttr.array as Float32Array;
+      const tPhase = timeSec + fm.phaseOffset;
+      let ptr = 0;
+      for (let iu = 0; iu <= flagSegU; iu += 1) {
+        const u = iu / flagSegU;
+        const env = Math.pow(u, 1.15);
+        const radial = u * flagLen * (1 - 0.055 * env);
+        for (let iv = 0; iv <= flagSegV; iv += 1) {
+          const vLocal = iv / flagSegV;
+          const vTotal = fm.vOffsetRatio + vLocal * 0.5;
+          const yBase = fm.yStart + (fm.yEnd - fm.yStart) * vLocal;
+          const primaryWave = Math.sin(u * 6.4 - tPhase * 4.8 + vTotal * 0.85) * 0.145;
+          const flutter = Math.sin(u * 12.0 - tPhase * 8.2 - vTotal * 1.2) * 0.055 * u;
+          const gustSway = Math.sin(tPhase * 1.45 + u * 1.5) * 0.11;
+          const lateral = (primaryWave + flutter + gustSway) * env;
+          const vertWave =
+            -u * u * 0.05 +
+            Math.sin(u * 7.2 - tPhase * 5.2 + vTotal * 0.6) * 0.048 * env +
+            Math.sin(tPhase * 2.2) * 0.025 * u;
+
+          arr[ptr] = flagPoleX + windDirX * radial + windPerpX * lateral;
+          arr[ptr + 1] = yBase + vertWave;
+          arr[ptr + 2] = fm.poleZ + windDirZ * radial + windPerpZ * lateral;
+          ptr += 3;
+        }
+      }
+      fm.posAttr.needsUpdate = true;
+      fm.geo.computeVertexNormals();
+    }
+  };
+  updateSmartFlags(0);
 
   // Two orange traffic cones centered inside South entry & North exit 1-car curved driveway mouths (exact Image 2 right of sloped wing-curb!)
   for (const [cx, cz] of [
@@ -2717,6 +2941,7 @@ export function buildUnikomSmartBuilding(
 
   return {
     group: smartGroup,
+    update: updateSmartFlags,
     dispose,
   };
 }

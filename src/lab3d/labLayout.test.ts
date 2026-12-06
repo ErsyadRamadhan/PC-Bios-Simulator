@@ -1200,4 +1200,34 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     courtyard.update(0.05, 5000, 1, true);
     courtyard.dispose();
   });
+
+  it('audits all corridor buildings & obstacles for zero invisible walls and solid anti-walkthrough colliders', () => {
+    // 1. Open Hits Unikom Radio parking aprons are completely walkable at street elevation (no stale invisible wall!)
+    const walkToAnnexApron = resolvePlayerMovement(-30.5, 18.0, -26.5, 18.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(walkToAnnexApron).toEqual({ x: -26.5, z: 18.0 });
+    expect(getCourtyardGroundY(-26.5, 18.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+
+    const walkToMainApron = resolvePlayerMovement(-26.5, 18.0, -27.0, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(walkToMainApron).toEqual({ x: -27.0, z: 28.0 });
+    expect(getCourtyardGroundY(-27.0, 28.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+
+    // 2. Solid walls stop players cleanly without walking through visible buildings or barriers
+    const blockedHitsAnnex = resolvePlayerMovement(-26.5, 18.0, -23.0, 18.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedHitsAnnex.x).toBeLessThanOrEqual(-24.45);
+
+    const blockedHitsMain = resolvePlayerMovement(-27.0, 28.0, -24.0, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedHitsMain.x).toBeLessThanOrEqual(-25.4);
+
+    const blockedMasjid = resolvePlayerMovement(-46.0, 5.5, -48.5, 5.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedMasjid.x).toBeGreaterThanOrEqual(-47.2);
+
+    const blockedOppositeSmart = resolvePlayerMovement(-31.0, -83.5, -28.5, -83.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedOppositeSmart.x).toBeLessThanOrEqual(-29.8);
+
+    const blockedMiraclePlanter = resolvePlayerMovement(-48.5, -47.5, -50.5, -47.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedMiraclePlanter.x).toBeGreaterThanOrEqual(-49.45);
+
+    const blockedMiracleChain = resolvePlayerMovement(-48.0, -54.0, -48.95, -54.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedMiracleChain.x).toBeGreaterThanOrEqual(-48.65);
+  });
 });

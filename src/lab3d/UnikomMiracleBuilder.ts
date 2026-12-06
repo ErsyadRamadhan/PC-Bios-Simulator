@@ -153,21 +153,29 @@ function createMiracleCobbleGridTexture(): {
           const py = y0 + r * sh + 3 + jy * 0.35;
           const pw = sw - 6;
           const ph = sh - 6;
-          const shade = 78 + Math.floor(rng() * 44);
-          const warm = Math.floor(rng() * 10) - 3;
-          ctx.fillStyle = `rgb(${shade + warm}, ${shade + Math.floor(warm * 0.7)}, ${shade + 2})`;
-          ctx.fillRect(px, py, pw, ph);
+          // Realistic worn spots: ~9% of cobbles chipped/missing exposing dark brown soil & mortar bed
+          if (rng() < 0.09) {
+            ctx.fillStyle = rng() > 0.4 ? '#5a4e42' : '#4a4640';
+            ctx.fillRect(px - 1, py - 1, pw + 2, ph + 2);
+            bctx.fillStyle = '#222222';
+            bctx.fillRect(px, py, pw, ph);
+          } else {
+            const shade = 74 + Math.floor(rng() * 44);
+            const warm = Math.floor(rng() * 10) - 3;
+            ctx.fillStyle = `rgb(${shade + warm}, ${shade + Math.floor(warm * 0.7)}, ${shade + 2})`;
+            ctx.fillRect(px, py, pw, ph);
 
-          const bVal = 155 + Math.floor(rng() * 65);
-          bctx.fillStyle = `rgb(${bVal}, ${bVal}, ${bVal})`;
-          bctx.fillRect(px, py, pw, ph);
+            const bVal = 155 + Math.floor(rng() * 65);
+            bctx.fillStyle = `rgb(${bVal}, ${bVal}, ${bVal})`;
+            bctx.fillRect(px, py, pw, ph);
+          }
         }
       }
     }
   }
 
   // Crisp weathered white concrete grid bands separating cobble squares
-  ctx.fillStyle = '#e5e7ea';
+  ctx.fillStyle = '#d8dbdf';
   bctx.fillStyle = '#c8c8c8';
   for (const pos of [0, 256]) {
     ctx.fillRect(0, pos - band * 0.5, 512, band);
@@ -179,16 +187,118 @@ function createMiracleCobbleGridTexture(): {
   ctx.fillRect(0, 512 - band * 0.5, 512, band * 0.5);
   ctx.fillRect(512 - band * 0.5, 0, band * 0.5, 512);
 
-  // Weathered dust, tire scuffs & subtle stone grain across grid
-  for (let i = 0; i < 1400; i += 1) {
-    const v = 90 + Math.floor(rng() * 90);
-    ctx.fillStyle = `rgba(${v}, ${v - 2}, ${v - 5}, 0.14)`;
+  // Fine dark fracture cracks & broken grid chunks along the white concrete bands (Photos 1-4!)
+  for (let i = 0; i < 42; i += 1) {
+    const horizontal = i % 2 === 0;
+    const bandPos = i % 4 < 2 ? 0 : 256;
+    const runPos = rng() * 512;
+    const cx = horizontal ? runPos : bandPos + (rng() - 0.5) * 14;
+    const cy = horizontal ? bandPos + (rng() - 0.5) * 14 : runPos;
+    ctx.fillStyle = rng() > 0.35 ? 'rgba(62, 56, 48, 0.72)' : 'rgba(130, 126, 118, 0.85)';
+    ctx.fillRect(cx - 5, cy - 5, 10 + rng() * 14, 7 + rng() * 10);
+    bctx.fillStyle = '#404040';
+    bctx.fillRect(cx - 5, cy - 5, 10, 7);
+  }
+
+  // Weathered dust, sandy grit speckles & tire scuffs across grid
+  for (let i = 0; i < 1600; i += 1) {
+    const v = 86 + Math.floor(rng() * 90);
+    ctx.fillStyle = `rgba(${v}, ${v - 4}, ${v - 8}, 0.16)`;
     ctx.fillRect(rng() * 512, rng() * 512, 2 + rng() * 4, 2 + rng() * 3);
   }
 
   return {
     map: configureRepeatTex(diff.canvas, 4.5, 13.0, true),
     bumpMap: configureRepeatTex(bump.canvas, 4.5, 13.0, false),
+  };
+}
+
+/**
+ * Weathered, cracked concrete curb apron & spalled gravel repair belt along the
+ * Jl. Dipati Ukur street approach into Gedung Miracle (matches Photos 1-4).
+ */
+function createDamagedMiracleApronTexture(): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} | null {
+  const diff = makeCanvas(256, 1024);
+  const bump = makeCanvas(256, 1024);
+  if (!diff || !bump) return null;
+
+  const { ctx } = diff;
+  const { ctx: bctx } = bump;
+  const rng = createRng(9382);
+
+  ctx.clearRect(0, 0, 256, 1024);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, 256, 1024);
+
+  // Feathered West transition -> solid weathered grey-brown concrete shoulder along East curb (+X -> u=1)
+  const shoulderGrad = ctx.createLinearGradient(0, 0, 256, 0);
+  shoulderGrad.addColorStop(0.0, 'rgba(148, 144, 136, 0.0)');
+  shoulderGrad.addColorStop(0.28, 'rgba(148, 144, 136, 0.55)');
+  shoulderGrad.addColorStop(0.58, 'rgba(166, 162, 152, 0.94)');
+  shoulderGrad.addColorStop(1.0, 'rgba(138, 134, 126, 0.98)');
+  ctx.fillStyle = shoulderGrad;
+  ctx.fillRect(0, 0, 256, 1024);
+
+  // Uneven pale-grey & dark-grey cement repair patches (`tambalan semen`, Photo 4!)
+  for (let i = 0; i < 24; i += 1) {
+    const px = 65 + rng() * 155;
+    const py = rng() * 980;
+    const pw = 34 + rng() * 56;
+    const ph = 40 + rng() * 95;
+    ctx.fillStyle = rng() > 0.45 ? 'rgba(176, 174, 166, 0.85)' : 'rgba(116, 114, 108, 0.8)';
+    ctx.beginPath();
+    ctx.ellipse(px, py, pw * 0.5, ph * 0.5, (rng() - 0.5) * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    bctx.fillStyle = '#b4b4b4';
+    bctx.fillRect(px - pw * 0.4, py - ph * 0.4, pw * 0.8, ph * 0.8);
+  }
+
+  // Chipped spalls exposing brown packed dirt & coarse grey aggregate pebbles
+  for (let i = 0; i < 55; i += 1) {
+    const sx = 54 + rng() * 182;
+    const sy = rng() * 1010;
+    const sw = 12 + rng() * 34;
+    const sh = 14 + rng() * 44;
+    ctx.fillStyle = rng() > 0.4 ? 'rgba(94, 82, 68, 0.88)' : 'rgba(72, 66, 58, 0.9)';
+    ctx.fillRect(sx, sy, sw, sh);
+    bctx.fillStyle = '#262626';
+    bctx.fillRect(sx, sy, sw, sh);
+
+    // Tiny pale crushed-stone aggregate chips inside spall
+    for (let k = 0; k < 5; k += 1) {
+      ctx.fillStyle = 'rgba(168, 164, 158, 0.85)';
+      ctx.fillRect(sx + rng() * sw, sy + rng() * sh, 3, 3);
+    }
+  }
+
+  // Jagged alligator fracture cracks running along curb seam
+  ctx.strokeStyle = 'rgba(42, 38, 34, 0.82)';
+  bctx.strokeStyle = '#181818';
+  for (let c = 0; c < 36; c += 1) {
+    let x = 75 + rng() * 165;
+    let y = rng() * 1000;
+    ctx.lineWidth = 1.6 + rng() * 1.8;
+    bctx.lineWidth = 2.4;
+    ctx.beginPath();
+    bctx.beginPath();
+    ctx.moveTo(x, y);
+    bctx.moveTo(x, y);
+    for (let s = 0; s < 5; s += 1) {
+      x += (rng() - 0.5) * 26;
+      y += 10 + rng() * 24;
+      ctx.lineTo(x, y);
+      bctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    bctx.stroke();
+  }
+
+  return {
+    map: configureRepeatTex(diff.canvas, 1, 6, true),
+    bumpMap: configureRepeatTex(bump.canvas, 1, 6, false),
   };
 }
 
@@ -1264,6 +1374,11 @@ export function buildUnikomMiracleBuilding(
     trackTex(cobbleGridTex.map);
     trackTex(cobbleGridTex.bumpMap);
   }
+  const damagedApronTex = createDamagedMiracleApronTexture();
+  if (damagedApronTex) {
+    trackTex(damagedApronTex.map);
+    trackTex(damagedApronTex.bumpMap);
+  }
   const whitePlasterTex = createWeatheredWhitePlasterTexture();
   if (whitePlasterTex) {
     trackTex(whitePlasterTex.map);
@@ -1843,8 +1958,105 @@ export function buildUnikomMiracleBuilding(
   const forecourtGroup = new THREE.Group();
   forecourtGroup.name = 'UnikomMiracleCobblePlaza';
   addBox(forecourtGroup, 11.8, 0.14, 32.7, -53.1, SW_Y - 0.06, -42.45 + MZ, cobbleGridMat);
-  // Subtle edge granite border strip meeting West sidewalk cobble apron cleanly at x = -47.2
-  addBox(forecourtGroup, 0.18, 0.15, 32.7, -47.29, SW_Y - 0.055, -42.45 + MZ, warmCorniceMat);
+
+  // Weathered, cracked concrete curb approach + irregular damaged patches matching Photos 1-4 (`agak rusak2`)
+  const damagedApronGroup = new THREE.Group();
+  damagedApronGroup.name = 'UnikomMiracleDamagedApron';
+  const damagedApronMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: damagedApronTex?.map ?? undefined,
+      bumpMap: damagedApronTex?.bumpMap ?? undefined,
+      bumpScale: 0.045,
+      transparent: true,
+      roughness: 0.94,
+      metalness: 0.02,
+      depthWrite: false,
+    })
+  );
+  const apronOverlay = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(1.75, 32.5)),
+    damagedApronMat
+  );
+  apronOverlay.rotation.x = -Math.PI / 2;
+  apronOverlay.position.set(-48.08, SW_Y + 0.014, -42.45 + MZ);
+  apronOverlay.receiveShadow = true;
+  damagedApronGroup.add(apronOverlay);
+
+  // 10 micro-relief cracked cement slabs, exposed dirt/gravel spalls, and broken rubble along approach shoulder
+  const spallDirtMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c5042, roughness: 0.96, metalness: 0.0 })
+  );
+  const repairCementMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xa6a39a, roughness: 0.94, metalness: 0.02 })
+  );
+  const spallSpecs: Array<[number, number, number, number, number, boolean]> = [
+    [-47.62, -26.8, 0.72, 1.35, 0.18, true],
+    [-48.05, -29.6, 0.85, 1.65, -0.14, false],
+    [-47.75, -33.2, 0.65, 1.25, 0.24, false],
+    [-48.35, -36.5, 0.78, 1.45, -0.1, true],
+    [-47.65, -39.8, 0.82, 1.75, 0.12, true],
+    [-48.18, -43.2, 0.68, 1.3, -0.22, false],
+    [-47.72, -46.8, 0.78, 1.55, 0.08, true],
+    [-48.1, -50.2, 0.85, 1.95, -0.08, true],
+    [-47.6, -52.8, 0.74, 1.65, 0.16, false],
+    [-47.95, -55.4, 0.72, 1.45, -0.12, false],
+  ];
+  const rubbleGeo = trackGeo(new THREE.DodecahedronGeometry(0.055, 0));
+  spallSpecs.forEach(([sx, sz, sw, sd, rotY, isCementPatch], idx) => {
+    const patch = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(sw, 0.02, sd)),
+      isCementPatch ? repairCementMat : spallDirtMat
+    );
+    patch.position.set(sx, SW_Y + (isCementPatch ? 0.014 : 0.009), sz);
+    patch.rotation.y = rotY;
+    patch.receiveShadow = true;
+    damagedApronGroup.add(patch);
+
+    // 2 small broken concrete/stone rubble crumbs on spall edge
+    for (let r = 0; r < 2; r += 1) {
+      const crumb = new THREE.Mesh(rubbleGeo, r === 0 ? andesiteMat : repairCementMat);
+      crumb.position.set(
+        sx + (idx % 2 === 0 ? 0.14 : -0.14) + r * 0.09,
+        SW_Y + 0.022,
+        sz + (r === 0 ? -0.25 : 0.28)
+      );
+      crumb.scale.set(1.2, 0.42, 0.9);
+      crumb.rotation.y = idx * 0.7 + r;
+      damagedApronGroup.add(crumb);
+    }
+  });
+  forecourtGroup.add(damagedApronGroup);
+
+  // North stainless chain-link barrier & grey stone threshold curb flanking Ramp #1 driveway (Photo 4!)
+  const northChainGroup = new THREE.Group();
+  northChainGroup.name = 'UnikomMiracleNorthChainBarrier';
+  addBox(northChainGroup, 0.24, 0.05, 4.6, -48.2, SW_Y + 0.025, -54.1, andesiteMat);
+  const chainPostZs = [-52.2, -54.3, -56.3];
+  for (const cpz of chainPostZs) {
+    const post = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.026, 0.028, 0.78, 8)),
+      silverAluMat
+    );
+    post.position.set(-48.85, SW_Y + 0.39, cpz);
+    post.castShadow = true;
+    northChainGroup.add(post);
+  }
+  for (let i = 0; i < chainPostZs.length - 1; i += 1) {
+    const z0 = chainPostZs[i];
+    const z1 = chainPostZs[i + 1];
+    const chainCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-48.85, SW_Y + 0.72, z0),
+      new THREE.Vector3(-48.85, SW_Y + 0.56, (z0 + z1) * 0.5),
+      new THREE.Vector3(-48.85, SW_Y + 0.72, z1)
+    );
+    const chainMesh = new THREE.Mesh(
+      trackGeo(new THREE.TubeGeometry(chainCurve, 10, 0.012, 6, false)),
+      silverAluMat
+    );
+    northChainGroup.add(chainMesh);
+  }
+  forecourtGroup.add(northChainGroup);
   miracleGroup.add(forecourtGroup);
 
   // =========================================================================
@@ -2841,13 +3053,14 @@ export function buildUnikomMiracleBuilding(
   addBox(landscapeGroup, 0.36, 0.56, 0.36, -53.0, SW_Y + 0.28, gardenCenterZ + 3.5, coneOrangeMat, undefined, true);
   addBox(landscapeGroup, 0.36, 0.56, 0.36, -53.0, SW_Y + 0.28, gardenCenterZ + 3.05, unikomBlueMat, undefined, true);
 
-  // Front-Curb Stainless Steel Flagpole with Triple-Sleeve Base & Waving Merah Putih Cloth Flag (Image 1!)
-  const poleX = -49.5;
-  const poleZ = gardenCenterZ - 0.68;
+  // Front-Curb Stainless Steel Flagpole centered plumb in front of portico/bonsai planter (exact Photo!)
+  const poleX = -49.55;
+  const poleZ = gardenCenterZ;
   const flagPole = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.032, 0.05, 11.2, 10)),
     silverAluMat
   );
+  flagPole.name = 'UnikomMiracleFlagPole';
   flagPole.position.set(poleX, SW_Y + 5.6, poleZ);
   flagPole.castShadow = true;
   landscapeGroup.add(flagPole);
@@ -2873,8 +3086,8 @@ export function buildUnikomMiracleBuilding(
   const flagTopY = SW_Y + 11.12;
   const flagMidY = SW_Y + 10.6;
   const flagBotY = SW_Y + 10.08;
-  // Wind blows diagonally West-Northwest across portico glass so 3:2 silhouette reads clearly from Jl. Dipati Ukur
-  const windAngle = Math.atan2(-0.56, -0.84);
+  // Wind blows broadside along the facade (+Z/-X) matching the photo so Merah Putih silhouette reads cleanly from Jl. Dipati Ukur
+  const windAngle = Math.atan2(0.88, -0.47);
   const windDirX = Math.cos(windAngle);
   const windDirZ = Math.sin(windAngle);
   const windPerpX = -windDirZ;
@@ -3389,7 +3602,14 @@ export function buildUnikomMiracleBuilding(
 
     rampPos.push(rx, ry, zSouth, rx, ry, zNorth);
     rampNorm.push(0, 0.98, 0, 0, 0.98, 0);
-    rampUvs.push(t * 1.6, (-59.5 - zSouth) / 3.2, t * 1.6, (-59.5 - zNorth) / 3.2);
+    // Radial right-turn UV fan (`t > 0.30`) so concrete traction grooves sweep rightward into basement turn!
+    const fanShift = Math.max(0, (t - 0.3) / 0.7) * 0.42;
+    rampUvs.push(
+      t * 1.6 + fanShift,
+      (-59.5 - zSouth) / 3.2,
+      t * 1.6 - fanShift * 0.35,
+      (-59.5 - zNorth) / 3.2
+    );
     if (i < rampSteps) {
       const b = i * 2;
       // Right-handed +Y upward normals (-Z x -X = +Y): FrontSide visible from above!
@@ -3406,9 +3626,68 @@ export function buildUnikomMiracleBuilding(
   wideRampMesh.receiveShadow = true;
   basementTunnelGroup.add(wideRampMesh);
 
-  // Deep concrete basement transition floor & South curved-inner dark-stone/concrete wall under PIQIE (Image 2!)
+  // Sweeping Concave Right-Turn Two-Tone Retaining Wall under PIQIE & EXCELLENCE (curved right/North into basement!)
+  const rightTurnCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-59.8, SW_Y, -62.08),
+    new THREE.Vector3(-61.8, SW_Y, -62.22),
+    new THREE.Vector3(-63.4, SW_Y, -62.85)
+  );
+  const rightCurveGroup = new THREE.Group();
+  rightCurveGroup.name = 'UnikomBasementRightCurveWall';
+  const curveSegs = 12;
+  const curvePts = rightTurnCurve.getSpacedPoints(curveSegs);
+  for (let i = 0; i < curveSegs; i += 1) {
+    const p0 = curvePts[i];
+    const p1 = curvePts[i + 1];
+    const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+    const dx = p1.x - p0.x;
+    const dz = p1.z - p0.z;
+    const segLen = Math.hypot(dx, dz) + 0.08;
+    const yaw = -Math.atan2(dz, dx);
+
+    const lowerConc = addBox(
+      rightCurveGroup,
+      segLen,
+      1.37,
+      0.36,
+      mid.x,
+      SW_Y - 2.035,
+      mid.z,
+      pouredConcreteWallMat,
+      undefined,
+      true
+    );
+    lowerConc.rotation.y = yaw;
+
+    const upperStone = addBox(
+      rightCurveGroup,
+      segLen,
+      1.6,
+      0.38,
+      mid.x,
+      SW_Y - 0.55,
+      mid.z,
+      andesiteMat,
+      undefined,
+      true
+    );
+    upperStone.rotation.y = yaw;
+
+    // Inset rectangular dark housing + warm step light along inner curved concrete face (Photos 2 & 3!)
+    if (i === 2 || i === 5 || i === 8 || i === 11) {
+      const lightHost = new THREE.Group();
+      lightHost.position.set(mid.x, SW_Y - 1.85, mid.z);
+      lightHost.rotation.y = yaw;
+      addBox(lightHost, 0.16, 0.1, 0.05, 0, 0, -0.19, darkMetalMat);
+      addBox(lightHost, 0.11, 0.05, 0.02, 0, 0, -0.215, tunnelLightMat);
+      rightCurveGroup.add(lightHost);
+    }
+  }
+  basementTunnelGroup.add(rightCurveGroup);
+
+  // Deep concrete basement transition floor & rear South wall behind the right-turn curve
   addBox(basementTunnelGroup, 15.2, 0.16, 2.84, -67.6, SW_Y - 2.73, -63.5, tunnelFloorMat);
-  addBox(basementTunnelGroup, 15.2, 3.2, 0.22, -67.6, SW_Y - 1.15, -62.08, tunnelDarkMat);
+  addBox(basementTunnelGroup, 11.8, 3.2, 0.22, -69.3, SW_Y - 1.15, -62.08, tunnelDarkMat);
   addBox(basementTunnelGroup, 0.28, 3.2, 2.88, -75.2, SW_Y - 1.15, -63.5, tunnelDarkMat);
   addBox(basementTunnelGroup, 15.2, 0.22, 2.88, -67.6, SW_Y + 0.44, -63.5, tunnelDarkMat);
 

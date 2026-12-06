@@ -6,6 +6,7 @@ import { buildWarungNasiSpg } from './WarungNasiSpgBuilder';
 import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
 import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
+import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { COURTYARD_UPPER_Y, getCourtyardGroundY } from './labLayout';
 
@@ -101,6 +102,8 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const cobblePlaza = handle.group.getObjectByName('UnikomMiracleCobblePlaza')!;
     const plazaBox = new THREE.Box3().setFromObject(cobblePlaza);
     expect(plazaBox.max.x - plazaBox.min.x).toBeGreaterThanOrEqual(11.0);
+    expect(handle.group.getObjectByName('UnikomMiracleDamagedApron')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomMiracleNorthChainBarrier')).toBeDefined();
 
     const inTotem = handle.group.getObjectByName('UnikomMiracleInTotem')!;
     const totemBox = new THREE.Box3().setFromObject(inTotem);
@@ -146,6 +149,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
 
     const basementGarage = handle.group.getObjectByName('UnikomSmartBasementGarage');
     expect(basementGarage).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomBasementRightCurveWall')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomSmartBasementCurveContinuation')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomSmartBasementDrainPipe')).toBeDefined();
     const garageBox = new THREE.Box3().setFromObject(basementGarage!);
     expect(garageBox.min.y).toBeLessThan(-0.14 - 2.2);
     expect(garageBox.max.x - garageBox.min.x).toBeGreaterThanOrEqual(14.0);
@@ -178,6 +184,25 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     handle.update(0.75);
     expect(flagPos.getZ(0)).toBeCloseTo(hoistZ0, 4);
     expect(Math.abs(flagPos.getZ(flagPos.count - 1) - tipZ0)).toBeGreaterThan(0.02);
+
+    // Verify twin animated garden flags in front of Smart Building (Indonesia Merah Putih + UNIKOM Gold)
+    const smartIndoFlag = handle.group.getObjectByName('UnikomSmartIndonesiaFlag');
+    const smartCampusFlag = handle.group.getObjectByName('UnikomSmartCampusFlag');
+    expect(smartIndoFlag).toBeDefined();
+    expect(smartCampusFlag).toBeDefined();
+    const smartRedStripe = handle.group.getObjectByName('SmartFlagRedStripe') as THREE.Mesh;
+    const smartGoldFlag = handle.group.getObjectByName('SmartFlagUnikomGold') as THREE.Mesh;
+    const smartRedPos = smartRedStripe.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const smartGoldPos = smartGoldFlag.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const smartRedHoistZ0 = smartRedPos.getZ(0);
+    const smartRedTipZ0 = smartRedPos.getZ(smartRedPos.count - 1);
+    const smartGoldHoistZ0 = smartGoldPos.getZ(0);
+    const smartGoldTipZ0 = smartGoldPos.getZ(smartGoldPos.count - 1);
+    handle.update(1.4);
+    expect(smartRedPos.getZ(0)).toBeCloseTo(smartRedHoistZ0, 4);
+    expect(Math.abs(smartRedPos.getZ(smartRedPos.count - 1) - smartRedTipZ0)).toBeGreaterThan(0.02);
+    expect(smartGoldPos.getZ(0)).toBeCloseTo(smartGoldHoistZ0, 4);
+    expect(Math.abs(smartGoldPos.getZ(smartGoldPos.count - 1) - smartGoldTipZ0)).toBeGreaterThan(0.02);
 
     expect(() => handle.dispose()).not.toThrow();
   });
@@ -403,5 +428,34 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(bounds.max.z).toBeLessThanOrEqual(33.9);
 
     expect(() => station.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 Jl. Dipati Ukur No. 89-93 opposite Smart Building block with Bhinneka Shuttle, Circle K, Fórklik Glass Pavilion, and Gerobaks', () => {
+    const swY = COURTYARD_UPPER_Y + 0.12;
+    const block = buildDipatiUkurOppositeSmartBlock({ groundY: swY });
+    block.group.updateMatrixWorld(true);
+
+    expect(block.group.name).toBe('DipatiUkurOppositeWhiteHall');
+    const requiredNames = [
+      'DipatiUkurOppositeWhiteHall',
+      'DipatiUkurBlueCommercialBuilding',
+      'DipatiUkurCircleK',
+      'DipatiUkurForklikGlassBuilding',
+      'DipatiUkurSmartOppositeGerobaks',
+    ];
+    for (const partName of requiredNames) {
+      expect(block.group.getObjectByName(partName)).toBeDefined();
+    }
+
+    const bounds = new THREE.Box3().setFromObject(block.group);
+    const totalHeight = bounds.max.y - swY;
+    expect(totalHeight).toBeGreaterThanOrEqual(10.5);
+    expect(totalHeight).toBeLessThanOrEqual(12.8);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-29.85);
+    expect(bounds.max.x).toBeLessThanOrEqual(-7.0);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-104.5);
+    expect(bounds.max.z).toBeLessThanOrEqual(-67.0);
+
+    expect(() => block.dispose()).not.toThrow();
   });
 });

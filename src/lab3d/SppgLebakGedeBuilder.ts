@@ -394,16 +394,19 @@ function createWeatheredPlasterTexture(
 /**
  * Builds the photorealistic 1:1 **Badan Gizi Nasional — Satuan Pelayanan Pemenuhan Gizi
  * (SPPG Lebak Gede, Jl. Dipatiukur No. 93A)** 2-story building on the East side of
- * Jl. Dipati Ukur (`z = -65.4 .. -53.2`), directly across from UNIKOM Miracle's
- * "BEBAS ASAP ROKOK / NO SMOKING" bay.
+ * Jl. Dipati Ukur (`z = -59.0 .. -46.8`, centered at `z = -52.9`), directly aligned 1:1
+ * across from UNIKOM Miracle's "BEBAS ASAP ROKOK / NO SMOKING" poster (`z = -52.9`).
  */
 export function buildSppgLebakGedeBuilding(
   options: SppgLebakGedeOptions
 ): SppgLebakGedeHandle {
   const { groundY } = options;
+  // Local geometry is centered at z = -59.3; shift +6.4m South so world center lands at z = -52.9
+  // (exact 1:1 alignment with UnikomMiracleNoSmokingPoster at -55.7 + MZ(2.8) = -52.9).
+  const SPPG_SHIFT_Z = 6.4;
   const group = new THREE.Group();
   group.name = 'SppgLebakGedeBuilding';
-  group.position.set(DIPATI_UKUR_SHIFT_X, groundY, 0);
+  group.position.set(DIPATI_UKUR_SHIFT_X, groundY, SPPG_SHIFT_Z);
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];

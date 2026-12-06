@@ -78,6 +78,16 @@ This directory contains ready-made open-source `.glb` / `.gltf` 3D models and an
   - Source: [Van by jeremy on Poly Pizza (`9hUUD2DWk1v`)](https://poly.pizza/m/9hUUD2DWk1v)
   - License: Creative Commons Attribution (CC-BY)
 
+## UNIKOM Smart Building Landmarks (`public/models/unikom/`)
+
+- **`lion-statue.glb`**
+  - Source: [Lion by Poly by Google on Poly Pizza (`34e4de3e-50ac-400e-adab-a13a0825ee1a`)](https://poly.pizza/m/34e4de3e-50ac-400e-adab-a13a0825ee1a)
+  - License: Creative Commons Attribution (CC-BY)
+
+- **`eagle-statue.glb`**
+  - Source: [Eagle by Poly by Google on Poly Pizza (`903c859a-1f1a-45dd-a6bc-55b505244597`)](https://poly.pizza/m/903c859a-1f1a-45dd-a6bc-55b505244597)
+  - License: Creative Commons Attribution (CC-BY)
+
 ## Unikommart Minimarket Interior (`public/models/unikommart/`)
 
 ### Kenney Furniture Kit & Food Kit (CC0 1.0 Public Domain)

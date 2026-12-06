@@ -16,6 +16,7 @@ import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildSppgLebakGedeBuilding } from './SppgLebakGedeBuilder';
+import { buildDipatiUkurHeritageHouses } from './DipatiUkurHeritageHousesBuilder';
 import { buildRicheeseFactoryBuilding } from './RicheeseFactoryBuilder';
 import { createDamagedMiracleApronTexture } from './UnikomMiracleBuilder';
 import {
@@ -708,9 +709,6 @@ export function buildDagoToUnikomStreetCorridor(
         metalness: 0.46,
       })
     )
-  );
-  const redAccentMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.48, metalness: 0.12 })
   );
   const tealAccentMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.52, metalness: 0.12 })
@@ -1622,49 +1620,20 @@ export function buildDagoToUnikomStreetCorridor(
   const hitsRadioMain = buildHitsUnikomRadioMainStation({ groundY: SW_Y });
   eastBuildings.add(hitsRadioMain.group);
 
-  // Bandung tiled-roof heritage house strictly North of Unikommart (z = -28.3 .. -20.1, clear of banana tree & brick wall!)
-  buildBandungHouse(eastBuildings, -19.5 + DIPATI_UKUR_SHIFT_X, -24.2, 12.8, 5.4, 8.2, warmFacadeMat, roofBrownMat, 'west');
+  // 1:1 Hyper-detailed Bandung colonial heritage houses, spear-top silver iron fences,
+  // "DIJUAL" sliding gate, parked Kijang SUV, Viar cargo trike, graffiti wall & dual gerobaks
+  // stretching continuously from SPPG Lebak Gede (z = -46.8) straight to Unikommart (z = -14.3)!
+  const heritageHouses = buildDipatiUkurHeritageHouses({ groundY: SW_Y });
+  eastBuildings.add(heritageHouses.group);
 
-  // Authentic Photo 2 dark wrought-iron street fence ("pagar besi") along East property edge opposite UNIKOM Miracle (z = -28.5 .. -53.0, ends cleanly at SPPG Lebak Gede!)
-  const eastFenceGroup = new THREE.Group();
-  eastFenceGroup.name = 'DipatiUkurEastIronFence';
-  eastFenceGroup.position.x = DIPATI_UKUR_SHIFT_X;
-  addBox(eastFenceGroup, 0.28, 0.48, 24.6, -29.48, SW_Y + 0.24, -40.75, plainConcreteMat);
-  addBox(eastFenceGroup, 0.08, 0.06, 24.6, -29.48, SW_Y + 1.98, -40.75, darkSlateMat);
-  addBox(eastFenceGroup, 0.08, 0.06, 24.6, -29.48, SW_Y + 0.66, -40.75, darkSlateMat);
-  for (let fz = -52.8; fz <= -28.5; fz += 4.8) {
-    addBox(eastFenceGroup, 0.36, 2.15, 0.36, -29.48, SW_Y + 1.075, fz, whiteMat, undefined, true);
-    addBox(eastFenceGroup, 0.44, 0.1, 0.44, -29.48, SW_Y + 2.18, fz, plainConcreteMat);
-  }
-  for (let bz = -52.6; bz <= -29.0; bz += 0.6) {
-    addBox(eastFenceGroup, 0.035, 1.5, 0.035, -29.48, SW_Y + 1.24, bz, darkSlateMat);
-  }
-  eastBuildings.add(eastFenceGroup);
-
-  // Student cafes & bank across from UNIKOM Miracle (z = -32 .. -52, tucked cleanly behind iron fence!)
+  // Bank & ATM Center shophouse neatly tucked North of SPPG Lebak Gede between Fórklik (-67.2) and SPPG (-59.0)
   const eastShops: BandungShophouseSpec[] = [
     {
       x: -22.2 + DIPATI_UKUR_SHIFT_X,
-      z: -34.0,
+      z: -63.1,
       w: 11.4,
-      h: 8.2,
-      d: 10.5,
-      facing: 'west',
-      facadeMat: creamFacadeMat,
-      roofMat: roofRedMat,
-      awningMat: orangeAccentMat,
-      shutterIdx: 0,
-      signBg: '#7c2d12',
-      signBorder: '#fde047',
-      line1: 'KAFE & KOPI DIPATI UKUR',
-      line2: 'WIFI KENCANG • NONGKRONG',
-    },
-    {
-      x: -22.2 + DIPATI_UKUR_SHIFT_X,
-      z: -46.0,
-      w: 11.4,
-      h: 8.8,
-      d: 12.0,
+      h: 8.6,
+      d: 7.4,
       facing: 'west',
       facadeMat: sageFacadeMat,
       roofMat: roofDarkMat,
@@ -1716,7 +1685,6 @@ export function buildDagoToUnikomStreetCorridor(
     g.add(sp);
     eastBuildings.add(g);
   };
-  addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -38.0, 'BATAGOR & CILOK', redAccentMat);
   addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -56.0, 'ES CAMPUR & BUBUR', tealAccentMat);
   addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -88.5, 'SOTO AYAM & ES KELAPA', unikomBlueMat);
 
@@ -1788,11 +1756,13 @@ export function buildDagoToUnikomStreetCorridor(
     t.add(trunk);
 
     const branchCount = large ? 4 : 3;
+    const branchRadial = large ? 0.62 : 0.48;
+    const branchYOff = large ? 0.68 : 0.48;
     for (let b = 0; b < branchCount; b += 1) {
       const ang = (b / branchCount) * Math.PI * 2 + idx * 0.9;
       const br = new THREE.Mesh(branchGeo, trunkMat);
       br.scale.set(large ? 1.25 : 1.0, large ? 3.75 : 2.7, large ? 1.25 : 1.0);
-      br.position.set(Math.cos(ang) * 1.15, th + 0.85, Math.sin(ang) * 1.15);
+      br.position.set(Math.cos(ang) * branchRadial, th + branchYOff, Math.sin(ang) * branchRadial);
       br.rotation.z = -Math.cos(ang) * 0.58;
       br.rotation.x = Math.sin(ang) * 0.58;
       t.add(br);
@@ -1842,13 +1812,13 @@ export function buildDagoToUnikomStreetCorridor(
   // Continuous lush green towering Angsana tree corridor tucked cleanly at East sidewalk edge
   // (z = +2.8 and -11.5 land dead-center inside Unikommart's two sidewalk planters & staghorn ferns 1:1!)
   const eastCorridorTrees: number[] = [
-    74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -20.0, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
+    74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.4, -74, -84, -94, -104, -112,
     -124, -138, -154, -172, -190,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
-  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, widened Smart Building & North exit driveway clear!)
-  const westSideTrees: number[] = [70, 12, -134, -148, -170];
+  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building, Harald Barbershop & inDrive gantry sign completely clear!)
+  const westSideTrees: number[] = [70, 12, -141.5, -148, -170];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
@@ -2172,10 +2142,10 @@ export function buildDagoToUnikomStreetCorridor(
   // Distant North Jl. Dipati Ukur Horizon Vista (eliminates empty void past z = -120; overhead billboard + muted building silhouettes)
   const northHorizon = new THREE.Group();
   northHorizon.name = 'DipatiUkurNorthHorizonVista';
-  // 1:1 Overhead Bando / Gantry Billboard spanning Jl. Dipati Ukur right North of Harald Barbershop (z = -134.6 — Photos 1, 4, 5!)
+  // 1:1 Overhead Bando / Gantry Billboard spanning Jl. Dipati Ukur right North of Harald Barbershop (z = -136.0 — shifted -1.4m North with Harald!)
   const inDriveGantry = new THREE.Group();
   inDriveGantry.name = 'DipatiUkurInDriveOverheadBillboard';
-  const gantryZ = -134.6;
+  const gantryZ = -136.0;
   const gantryAcpMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xc4cbd4, roughness: 0.36, metalness: 0.38 })
   );
@@ -2923,6 +2893,7 @@ export function buildDagoToUnikomStreetCorridor(
     hitsRadioMain.dispose();
     oppositeSmartBlock.dispose();
     sppgLebakGede.dispose();
+    heritageHouses.dispose();
     richeeseFactory.dispose();
     warungSpg.dispose();
     unikommart.dispose();

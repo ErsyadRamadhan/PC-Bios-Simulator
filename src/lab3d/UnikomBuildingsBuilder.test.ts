@@ -51,8 +51,8 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(Number.isFinite(bounds.min.x)).toBe(true);
     expect(Number.isFinite(bounds.max.x)).toBe(true);
     expect(Number.isFinite(bounds.max.y)).toBe(true);
-    // Must stay strictly West of Jl. Dipati Ukur asphalt (x <= -46.8) and North of z = -22.6 (shifted +0.8m South with Miracle for widened basement ramp)
-    expect(bounds.max.x).toBeLessThanOrEqual(-46.8);
+    // Must stay strictly West of Jl. Dipati Ukur asphalt (-44.90), allowing sidewalk urn rims up to -46.2, and North of z = -22.6
+    expect(bounds.max.x).toBeLessThanOrEqual(-46.2);
     expect(bounds.max.z).toBeLessThanOrEqual(-22.6);
 
     // Real-life broad horizontal UNIKOM Smart Building proportions (54.4m wide x 37.0m tall, W/H ~ 1.47 — never skinny!)
@@ -261,7 +261,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
       const urn = handle.group.getObjectByName(`UnikomSmartSidewalkStoneUrn_${idx + 1}`);
       expect(urn).toBeDefined();
       const urnBox = new THREE.Box3().setFromObject(urn!);
-      expect(urnBox.max.x).toBeLessThanOrEqual(-46.8);
+      expect(urnBox.max.x).toBeLessThanOrEqual(-46.2);
       expect(Math.abs((urnBox.min.z + urnBox.max.z) * 0.5 - uz)).toBeLessThan(0.6);
     });
     const chainPosts: THREE.Mesh[] = [];
@@ -533,7 +533,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(() => station.dispose()).not.toThrow();
   });
 
-  it('builds 1:1 Jl. Dipati Ukur No. 89-93 opposite Smart Building block with Bhinneka Shuttle, Circle K, Fórklik Glass Pavilion, and Gerobaks', () => {
+  it('builds 1:1 Jl. Dipati Ukur No. 89-93 opposite Smart Building block with Bhinneka Shuttle, Circle K, 4-Story Forklik Glass Building, and Gerobaks', () => {
     const swY = COURTYARD_UPPER_Y + 0.12;
     const block = buildDipatiUkurOppositeSmartBlock({ groundY: swY });
     block.group.updateMatrixWorld(true);
@@ -552,8 +552,8 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
 
     const bounds = new THREE.Box3().setFromObject(block.group);
     const totalHeight = bounds.max.y - swY;
-    expect(totalHeight).toBeGreaterThanOrEqual(10.5);
-    expect(totalHeight).toBeLessThanOrEqual(12.8);
+    expect(totalHeight).toBeGreaterThanOrEqual(18.5);
+    expect(totalHeight).toBeLessThanOrEqual(20.2);
     expect(bounds.min.x).toBeGreaterThanOrEqual(-29.85);
     expect(bounds.max.x).toBeLessThanOrEqual(-7.0);
     expect(bounds.min.z).toBeGreaterThanOrEqual(-104.5);

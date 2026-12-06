@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+const CIRCLE_K_FASCIA_URL = '/textures/unikom/circlek_fascia_banner.jpg';
+const CIRCLE_K_PYLON_K_URL = '/textures/unikom/circlek_pylon_k.webp';
+const CIRCLE_K_KORNER_URL = '/textures/unikom/circlek_korner_sign.jpg';
+
 export interface OppositeSmartBlockBuildOptions {
   groundY: number;
 }
@@ -368,11 +372,343 @@ function createTravelokaTotemTexture(
 }
 
 /**
+ * Photo 5 exact bottom-left vertical black-and-yellow "MASUK" entry sign on South planter post.
+ */
+function createMasukSignTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(128, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, 0, 128, 256);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(6, 6, 116, 244);
+
+  ctx.fillStyle = '#facc15';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
+  ['M', 'A', 'S', 'U', 'K'].forEach((ch, idx) => {
+    ctx.fillText(ch, 64, 38 + idx * 32);
+  });
+  // Right-pointing entry arrow at bottom
+  ctx.beginPath();
+  ctx.moveTo(30, 214);
+  ctx.lineTo(76, 214);
+  ctx.lineTo(76, 200);
+  ctx.lineTo(104, 222);
+  ctx.lineTo(76, 244);
+  ctx.lineTo(76, 230);
+  ctx.lineTo(30, 230);
+  ctx.closePath();
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Photo 5 exact undercroft rear white lobby wall circular black "B" crest logo.
+ */
+function createLobbyEmblemTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(128, 128, 102, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(128, 128, 86, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#111827';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 112px Georgia, serif';
+  ctx.fillText('B', 128, 134);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Photo 1 & 2 exact warm terracotta running-bond exposed brick piers flanking Circle K's glass entrance.
+ */
+function createTerracottaBrickWallTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 512);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.fillStyle = '#a86538';
+  ctx.fillRect(0, 0, 256, 512);
+
+  const rows = 24;
+  const cols = 4;
+  const rowH = 512 / rows;
+  const colW = 256 / cols;
+
+  for (let r = 0; r < rows; r += 1) {
+    const offset = r % 2 === 0 ? 0 : colW * 0.5;
+    for (let c = -1; c <= cols; c += 1) {
+      const bx = c * colW + offset;
+      const by = r * rowH;
+      const hash = ((r * 31 + c * 17) & 15) / 15;
+      const red = Math.round(166 + hash * 34);
+      const grn = Math.round(92 + hash * 24);
+      const blu = Math.round(48 + hash * 16);
+      ctx.fillStyle = `rgb(${red},${grn},${blu})`;
+      ctx.fillRect(bx + 2, by + 2, colW - 4, rowH - 4);
+      // Warm top highlight edge
+      ctx.fillStyle = 'rgba(255, 224, 185, 0.14)';
+      ctx.fillRect(bx + 2, by + 2, colW - 4, 2);
+    }
+  }
+
+  // Subtle recessed mortar horizontal lines
+  ctx.fillStyle = 'rgba(72, 42, 24, 0.42)';
+  for (let r = 0; r <= rows; r += 1) {
+    ctx.fillRect(0, r * rowH, 256, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1.5, 1.8);
+  return trackTex(tex);
+}
+
+/**
+ * Photo 1 & 2 exact dark-red & gold vertical "COMBO Hemat" standing poster on Circle K terrace.
+ */
+function createCircleKComboPosterTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 512);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#9a6835');
+  grad.addColorStop(0.32, '#7f1d1d');
+  grad.addColorStop(0.54, '#ca8a04');
+  grad.addColorStop(0.85, '#7f1d1d');
+  grad.addColorStop(1, '#450a0a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 512);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('CIRCLE K  •  PROMO', 128, 30);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('COMBO', 128, 80);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'italic bold 22px Georgia, serif';
+  ctx.fillText('Hemat', 128, 108);
+
+  // Upper combo graphic: iced cup + snack bun
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(66, 136, 48, 72);
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(62, 130, 56, 12);
+  ctx.fillStyle = '#d97706';
+  ctx.beginPath();
+  ctx.arc(164, 184, 34, 0, Math.PI * 2);
+  ctx.fill();
+  // Price badge 1
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(54, 198, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 18px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('20K', 54, 204);
+
+  // Lower combo graphic: iced drink + rice bowl
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(58, 302, 46, 74);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(166, 360, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath();
+  ctx.arc(166, 360, 28, 0, Math.PI * 2);
+  ctx.fill();
+  // Price badge 2
+  ctx.fillStyle = '#ea580c';
+  ctx.beginPath();
+  ctx.arc(52, 376, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 18px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('27K', 52, 382);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Photo 2 & 3 exact yellow-bordered "ES KOPI SUSU" iced coffee poster on Circle K's white North wall.
+ */
+function createCircleKKopiSusuPosterTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 448);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(0, 0, 256, 448);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(6, 6, 244, 436);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#14532d';
+  ctx.beginPath();
+  ctx.arc(128, 44, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 26px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('ES KOPI SUSU', 128, 92);
+
+  // Tall iced coffee cup graphic
+  ctx.fillStyle = '#78350f';
+  ctx.beginPath();
+  ctx.moveTo(76, 134);
+  ctx.lineTo(180, 134);
+  ctx.lineTo(164, 344);
+  ctx.lineTo(92, 344);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(88, 134, 80, 28);
+  ctx.fillStyle = '#166534';
+  ctx.fillRect(92, 214, 72, 58);
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '900 18px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('K-COFFEE', 128, 250);
+
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(42, 370, 172, 42);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 22px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('ONLY 15K!', 128, 398);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Photo 2 & 3 exact white curved-top vertical snack/beverage menu standee on North-West terrace corner.
+ */
+function createCircleKMenuStandTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 512);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 256, 512);
+  ctx.fillStyle = '#ea580c';
+  ctx.fillRect(10, 14, 236, 62);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('HOT SNACKS', 128, 54);
+
+  // 3 rows of warm food menu thumbnails
+  for (let r = 0; r < 3; r += 1) {
+    const ry = 104 + r * 110;
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(20, ry, 96, 86);
+    ctx.fillStyle = '#fed7aa';
+    ctx.fillRect(138, ry, 96, 86);
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.arc(68, ry + 42, 24, 0, Math.PI * 2);
+    ctx.arc(186, ry + 42, 24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#c8102e';
+  ctx.fillRect(10, 444, 236, 54);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 24px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('CIRCLE K FRESH', 128, 478);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Photo 1 exact Indonesian "DILARANG PARKIR" red circle with diagonal slash over bold black P.
+ */
+function createCircleKNoParkingTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.beginPath();
+  ctx.arc(128, 128, 120, 0, Math.PI * 2);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+
+  ctx.lineWidth = 26;
+  ctx.strokeStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(128, 128, 106, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#111827';
+  ctx.font = '900 144px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('P', 132, 136);
+
+  ctx.beginPath();
+  ctx.moveTo(52, 52);
+  ctx.lineTo(204, 204);
+  ctx.lineWidth = 22;
+  ctx.strokeStyle = '#dc2626';
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
  * Builds the 1:1 photo-matched commercial block directly across Jl. Dipati Ukur
  * from **UNIKOM Smart Building** (`z = -104.2 .. -67.2`, `x = -29.75 .. -7.5`):
  * - **Bhinneka Shuttle Blue Diagonal Building + White Shuttle Van** (`DipatiUkurBlueCommercialBuilding`)
  * - **Circle K Dipati Ukur & K-Korner Street Pylon** (`DipatiUkurCircleK`)
- * - **CAFE & BILLIARD / Fórklik 3-Story Glass Pavilion on White Pilotis** (`DipatiUkurForklikGlassBuilding`)
+ * - **Forklik 4-Story Glass & Steel Building on White Columns (~19.25m, matching Miracle!)** (`DipatiUkurForklikGlassBuilding`)
  * - **Street-Food & Coffee Gerobaks** (`DipatiUkurSmartOppositeGerobaks`)
  */
 export function buildDipatiUkurOppositeSmartBlock(
@@ -382,6 +718,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const textures: THREE.Texture[] = [];
+  let blockDisposed = false;
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
     geometries.push(g);
@@ -497,7 +834,7 @@ export function buildDipatiUkurOppositeSmartBlock(
     new THREE.MeshStandardMaterial({
       color: ckFasciaTex ? 0xffffff : 0xc8102e,
       map: ckFasciaTex ?? undefined,
-      roughness: 0.35,
+      roughness: 0.34,
     })
   );
 
@@ -513,11 +850,125 @@ export function buildDipatiUkurOppositeSmartBlock(
   const kornerTex = createCircleKPylonTexture(trackTex, 'KORNER');
   const kornerMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: kornerTex ? 0xffffff : 0x14332a,
+      color: kornerTex ? 0xffffff : 0x4b5d33,
       map: kornerTex ?? undefined,
       roughness: 0.36,
     })
   );
+
+  const ckBrickTex = createTerracottaBrickWallTexture(trackTex);
+  const ckBrickMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: ckBrickTex ? 0xffffff : 0xb5693a,
+      map: ckBrickTex ?? undefined,
+      roughness: 0.86,
+      metalness: 0.02,
+    })
+  );
+  const ckComboPosterTex = createCircleKComboPosterTexture(trackTex);
+  const ckComboPosterMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: ckComboPosterTex ? 0xffffff : 0x7f1d1d,
+      map: ckComboPosterTex ?? undefined,
+      roughness: 0.36,
+      side: THREE.DoubleSide,
+    })
+  );
+  const ckKopiPosterTex = createCircleKKopiSusuPosterTexture(trackTex);
+  const ckKopiPosterMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: ckKopiPosterTex ? 0xffffff : 0xeab308,
+      map: ckKopiPosterTex ?? undefined,
+      roughness: 0.38,
+    })
+  );
+  const ckMenuStandTex = createCircleKMenuStandTexture(trackTex);
+  const ckMenuStandMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: ckMenuStandTex ? 0xffffff : 0xf8fafc,
+      map: ckMenuStandTex ?? undefined,
+      roughness: 0.38,
+      side: THREE.DoubleSide,
+    })
+  );
+  const ckNoParkTex = createCircleKNoParkingTexture(trackTex);
+  const ckNoParkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: ckNoParkTex ?? undefined,
+      transparent: true,
+      alphaTest: 0.25,
+      roughness: 0.36,
+      side: THREE.DoubleSide,
+    })
+  );
+  const ckStoreGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x1a2832,
+      roughness: 0.12,
+      metalness: 0.26,
+      clearcoat: 0.85,
+      transparent: true,
+      opacity: 0.38,
+      side: THREE.DoubleSide,
+    })
+  );
+  const ckInteriorFloorMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 })
+  );
+  const ckChillerBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.65,
+      roughness: 0.28,
+    })
+  );
+  const ckSoffitLightMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfffbeb,
+      emissive: 0xfef08a,
+      emissiveIntensity: 1.5,
+      roughness: 0.2,
+    })
+  );
+  const ckCorrugatedEaveMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcbd2d9, roughness: 0.62, metalness: 0.28 })
+  );
+  const ckKornerBoxMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x4b5d33, roughness: 0.45, metalness: 0.12 })
+  );
+
+  // Load the 3 official user-provided Circle K signage textures in browser runtime (jsdom-safe!)
+  const canLoadExternalCircleK =
+    typeof window !== 'undefined' && !/jsdom/i.test(window.navigator?.userAgent ?? '');
+  if (canLoadExternalCircleK) {
+    const ckLoader = new THREE.TextureLoader();
+    const bindOfficialTex = (url: string, targetMat: THREE.MeshStandardMaterial) => {
+      ckLoader.load(
+        url,
+        (loadedTex) => {
+          if (blockDisposed) {
+            loadedTex.dispose();
+            return;
+          }
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          loadedTex.needsUpdate = true;
+          textures.push(loadedTex);
+          targetMat.color.setHex(0xffffff);
+          targetMat.map = loadedTex;
+          targetMat.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          // Keep procedural fallback if offline/missing
+        }
+      );
+    };
+    bindOfficialTex(CIRCLE_K_FASCIA_URL, ckFasciaMat);
+    bindOfficialTex(CIRCLE_K_PYLON_K_URL, ckLogoMat);
+    bindOfficialTex(CIRCLE_K_KORNER_URL, kornerMat);
+  }
 
   const outRedSignTex = createOutRedSignTexture(trackTex);
   const outRedSignMat = trackMat(
@@ -582,9 +1033,6 @@ export function buildDipatiUkurOppositeSmartBlock(
   const forklikCarMaroonMat = trackMat(
     new THREE.MeshPhysicalMaterial({ color: 0x3b1218, roughness: 0.22, metalness: 0.45, clearcoat: 0.85 })
   );
-  const forklikCarNavyMat = trackMat(
-    new THREE.MeshPhysicalMaterial({ color: 0x162032, roughness: 0.22, metalness: 0.45, clearcoat: 0.85 })
-  );
   const forklikCarWhiteMat = trackMat(
     new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.2, metalness: 0.3, clearcoat: 0.85 })
   );
@@ -593,6 +1041,39 @@ export function buildDipatiUkurOppositeSmartBlock(
   );
   const forklikAgaveMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x365b25, roughness: 0.72, side: THREE.DoubleSide })
+  );
+  const forklikCarBlackMat = trackMat(
+    new THREE.MeshPhysicalMaterial({ color: 0x0f1218, roughness: 0.18, metalness: 0.52, clearcoat: 0.92 })
+  );
+  const warmUplightMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfde68a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.45,
+      roughness: 0.25,
+    })
+  );
+  const corrugatedFenceMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x9aa2aa, roughness: 0.56, metalness: 0.42 })
+  );
+  const masukSignTex = createMasukSignTexture(trackTex);
+  const masukSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: masukSignTex ? 0xffffff : 0x111827,
+      map: masukSignTex ?? undefined,
+      roughness: 0.42,
+      side: THREE.DoubleSide,
+    })
+  );
+  const lobbyEmblemTex = createLobbyEmblemTexture(trackTex);
+  const lobbyEmblemMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: lobbyEmblemTex ?? undefined,
+      transparent: true,
+      alphaTest: 0.25,
+      roughness: 0.4,
+    })
   );
 
   const travelokaTex = createTravelokaTotemTexture(trackTex);
@@ -712,85 +1193,229 @@ export function buildDipatiUkurOppositeSmartBlock(
   group.add(blueBldg);
 
   // =========================================================================
-  // 2. CIRCLE K DIPATI UKUR & K-KORNER STREET PYLON (z = -87.0 .. -80.2)
+  // 2. 1:1 PHOTO-MATCHED CIRCLE K DIPATI UKUR & OFFICIAL K + KÖRNER PYLON
+  //    (z = -87.0 .. -80.2, x = -29.4 .. -20.8 — uses official Circle K assets!)
   // =========================================================================
   const ckGroup = new THREE.Group();
   ckGroup.name = 'DipatiUkurCircleK';
 
-  // Concrete apron around Circle K (x = -28.8 .. -20.8, z = -87.0 .. -80.2)
-  addBox(ckGroup, 8.0, 0.08, 6.8, -24.8, 0.04, -83.6, forecourtMat);
-  // Sloped grey plaster ramp / retaining divider South of Circle K (z = -80.2 .. -77.6)
+  // Concrete forecourt apron around Circle K + South plaster divider meeting Forklik
+  addBox(ckGroup, 8.2, 0.08, 6.8, -24.9, 0.04, -83.6, forecourtMat);
   addBox(ckGroup, 10.6, 1.85, 0.32, -21.8, 0.925, -80.2, concretePlasterMat, undefined, true);
 
-  // Main Circle K Convenience Kiosk (x = -27.2 .. -21.0, z = -86.6 .. -80.6, y = 0 .. 4.4)
-  addBox(ckGroup, 6.2, 4.4, 6.0, -24.1, 2.2, -83.6, brightWhiteMat, undefined, true);
-  // Warm vertical teak wood-slat cladding across front West storefront (x = -27.22)
-  addBox(ckGroup, 0.08, 3.65, 5.9, -27.22, 1.825, -83.6, warmTeakWoodMat);
-  // North entrance glass facade facing Bhinneka driveway + lit interior window bay on West
-  addBox(ckGroup, 3.4, 2.75, 0.08, -24.6, 1.5, -86.62, darkWindowMat);
-  addBox(ckGroup, 0.1, 2.25, 2.4, -27.26, 1.85, -82.8, darkWindowMat);
+  // Main Circle K Storefront Shell (hollow translucent front & North glass corner revealing lit interior!)
+  // Solid rear (+X), South (+Z), ceiling slab, and bright tiled interior floor
+  addBox(ckGroup, 0.28, 4.42, 6.0, -21.14, 2.21, -83.6, brightWhiteMat, undefined, true); // East back wall
+  addBox(ckGroup, 6.2, 4.42, 0.28, -24.1, 2.21, -80.74, brightWhiteMat, undefined, true); // South wall
+  addBox(ckGroup, 6.2, 0.28, 6.0, -24.1, 4.28, -83.6, brightWhiteMat, undefined, true); // Roof slab
+  addBox(ckGroup, 5.9, 0.22, 5.7, -24.1, 0.14, -83.6, ckInteriorFloorMat, undefined, true); // Interior tile floor
 
-  // Covered Outdoor Wooden Seating Terrace (x = -28.2 .. -27.0, z = -85.6 .. -81.0)
-  addBox(ckGroup, 1.25, 0.24, 4.6, -27.82, 0.12, -83.3, brightWhiteMat);
-  addBox(ckGroup, 0.08, 0.92, 4.5, -28.4, 0.58, -83.3, darkWoodMat);
-  addBox(ckGroup, 0.55, 0.08, 4.2, -28.05, 0.96, -83.3, warmTeakWoodMat);
-  // Lush green hedge planter bushes bordering terrace sidewalk edge (x = -28.7)
-  for (const bz of [-85.2, -84.0, -82.8, -81.6]) {
-    const bush = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.46, 0)), shrubGreenMat);
-    bush.position.set(-28.72, 0.42, bz);
-    bush.scale.set(0.95, 1.15, 1.15);
-    ckGroup.add(bush);
+  // North wall white corner pier + rear warm timber slat strip (exact Photo 2 & 3 left!)
+  addBox(ckGroup, 1.35, 3.65, 0.28, -26.52, 1.825, -86.46, brightWhiteMat, undefined, true);
+  addBox(ckGroup, 1.15, 3.65, 0.28, -21.65, 1.825, -86.46, warmTeakWoodMat, undefined, true);
+  addBox(ckGroup, 3.65, 0.72, 0.28, -24.05, 0.36, -86.46, brightWhiteMat); // Low sill under North glass
+  addBox(ckGroup, 3.65, 0.56, 0.28, -24.05, 3.38, -86.46, brightWhiteMat); // Transom above North glass
+
+  // West front exposed warm terracotta brick piers flanking the glass entrance (exact Photo 1 & 2!)
+  addBox(ckGroup, 0.32, 3.62, 1.82, -27.08, 1.81, -85.64, ckBrickMat, undefined, true); // Left/North brick pier
+  addBox(ckGroup, 0.32, 3.62, 1.48, -27.08, 1.81, -81.36, ckBrickMat, undefined, true); // Right/South brick pier
+  addBox(ckGroup, 0.32, 0.52, 2.74, -27.08, 3.36, -83.42, ckBrickMat); // Brick header lintel above glass
+  // Photo 1 right brick pier details: electrical meter box + small drink poster
+  addBox(ckGroup, 0.16, 0.34, 0.24, -27.3, 2.75, -81.65, darkConcreteMat);
+  const sideDrinkPoster = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 0.64)), ckMenuStandMat);
+  sideDrinkPoster.position.set(-27.25, 2.28, -81.02);
+  sideDrinkPoster.rotation.y = -Math.PI / 2;
+  ckGroup.add(sideDrinkPoster);
+
+  // Lit Convenience Store Interior visible right through the West & North black-framed glass!
+  for (const lz of [-85.0, -82.4]) {
+    addBox(ckGroup, 3.8, 0.06, 0.22, -24.2, 3.45, lz, forklikCeilingLightMat); // Bright fluorescent ceiling tubes
+  }
+  // Illuminated blue/red beverage chiller coolers along East back wall + stocked middle snack gondola
+  addBox(ckGroup, 0.68, 2.25, 3.8, -21.75, 1.35, -83.4, darkSteelMat);
+  for (let c = 0; c < 4; c += 1) {
+    const cz = -84.8 + c * 0.92;
+    addBox(ckGroup, 0.08, 1.82, 0.78, -22.12, 1.42, cz, c % 2 === 0 ? ckChillerBlueMat : brightWhiteMat);
+  }
+  addBox(ckGroup, 0.72, 1.55, 2.5, -24.4, 1.0, -83.4, darkSteelMat);
+  for (const sy of [0.65, 1.05, 1.42]) {
+    addBox(ckGroup, 0.76, 0.16, 2.38, -24.4, sy, -83.4, sy === 1.05 ? vanOrangeMat : circleKRedMat);
   }
 
-  // Signature Circle K Overhanging Red-Orange-White Fascia Canopy (y = 3.65 .. 4.35)
-  addBox(ckGroup, 1.65, 0.72, 6.4, -27.6, 3.98, -83.6, circleKRedMat, undefined, true);
-  addBox(ckGroup, 1.66, 0.1, 6.42, -27.6, 3.58, -83.6, brightWhiteMat);
-  // Signage planes on both West (-X) and North (-Z) fascia
+  // Black Aluminum Multi-Pane Storefront Glass (West front & North side) + Red Safety Stripe + Door Handle
+  addBox(ckGroup, 0.06, 2.86, 2.74, -27.14, 1.72, -83.42, ckStoreGlassMat);
+  addBox(ckGroup, 0.08, 0.09, 2.72, -27.18, 1.32, -83.42, circleKRedMat); // Iconic red glass safety band!
+  for (const mz of [-84.74, -83.85, -82.96, -82.08]) {
+    addBox(ckGroup, 0.1, 2.9, 0.08, -27.15, 1.72, mz, darkSteelMat);
+  }
+  for (const my of [0.34, 2.52, 3.12]) {
+    addBox(ckGroup, 0.1, 0.08, 2.78, -27.15, my, -83.42, darkSteelMat);
+  }
+  addBox(ckGroup, 0.06, 0.42, 0.04, -27.22, 1.45, -83.95, galvPoleMat); // Vertical silver door pull handle
+  // Slim white vertical rainwater downspout pipe right beside front glass (exact Photo 1 & 2!)
+  const ckPipe = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.045, 3.05, 8)), brightWhiteMat);
+  ckPipe.position.set(-27.32, 1.98, -84.28);
+  ckGroup.add(ckPipe);
+
+  // North multi-pane black-framed glass window bay + red stripe (exact Photo 2 & 3 left!)
+  addBox(ckGroup, 3.65, 2.36, 0.06, -24.05, 1.9, -86.48, ckStoreGlassMat);
+  addBox(ckGroup, 3.6, 0.09, 0.08, -24.05, 1.32, -86.52, circleKRedMat);
+  for (const mx of [-25.82, -24.64, -23.46, -22.28]) {
+    addBox(ckGroup, 0.08, 2.42, 0.1, mx, 1.9, -86.48, darkSteelMat);
+  }
+  for (const my of [0.74, 2.62, 3.08]) {
+    addBox(ckGroup, 3.68, 0.08, 0.1, -24.05, my, -86.48, darkSteelMat);
+  }
+
+  // Yellow-bordered "ES KOPI SUSU" wall poster mounted cleanly on white North corner wall (exact Photo 2 & 3!)
+  addBox(ckGroup, 0.84, 1.44, 0.04, -26.52, 2.02, -86.62, brightWhiteMat);
+  const kopiWallPoster = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.78, 1.38)), ckKopiPosterMat);
+  kopiWallPoster.position.set(-26.52, 2.02, -86.65);
+  kopiWallPoster.rotation.y = Math.PI;
+  ckGroup.add(kopiWallPoster);
+
+  // Corrugated Overhanging Terrace Eave Canopy + 4 Warm Recessed Downlights (exact Photo 1 & 2!)
+  const ckEave = addBox(ckGroup, 1.56, 0.08, 6.28, -27.85, 3.48, -83.6, ckCorrugatedEaveMat, undefined, true);
+  ckEave.rotation.z = 0.08;
+  addBox(ckGroup, 1.48, 0.08, 6.22, -27.82, 3.42, -83.6, brightWhiteMat);
+  for (const lz of [-85.6, -84.2, -82.8, -81.4]) {
+    addBox(ckGroup, 0.18, 0.03, 0.18, -27.78, 3.37, lz, ckSoffitLightMat);
+  }
+
+  // OFFICIAL 3-PANEL CIRCLE K RED-WHITE-ORANGE FASCIA BANNER (loaded from circlek_fascia_banner.jpg!)
+  addBox(ckGroup, 1.72, 0.94, 6.38, -27.68, 4.04, -83.6, brightWhiteMat, undefined, true);
+  addBox(ckGroup, 6.18, 0.94, 0.24, -24.1, 4.04, -86.58, brightWhiteMat, undefined, true);
   const ckFrontSign = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(5.6, 0.7)),
+    trackGeo(new THREE.PlaneGeometry(6.28, 0.88)),
     ckFasciaMat
   );
   ckFrontSign.rotation.y = -Math.PI / 2;
-  ckFrontSign.position.set(-28.44, 3.98, -83.6);
+  ckFrontSign.position.set(-28.56, 4.04, -83.6);
   ckGroup.add(ckFrontSign);
 
   const ckNorthSign = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(4.2, 0.7)),
+    trackGeo(new THREE.PlaneGeometry(6.1, 0.88)),
     ckFasciaMat
   );
   ckNorthSign.rotation.y = Math.PI;
-  ckNorthSign.position.set(-24.6, 3.98, -86.68);
+  ckNorthSign.position.set(-24.85, 4.04, -86.72);
   ckGroup.add(ckNorthSign);
 
-  // Tall Iconic Circle K "K" + "KORNER" Street Pylon (x = -27.4, z = -86.2, height = 8.4m)
+  // Elevated Two-Tone Concrete Outdoor Terrace (black lower splash band + white upper band, exact Photo 2 & 3!)
+  addBox(ckGroup, 1.44, 0.34, 5.45, -27.82, 0.17, -83.52, darkSteelMat, undefined, true);
+  addBox(ckGroup, 1.44, 0.28, 5.45, -27.82, 0.48, -83.52, brightWhiteMat, undefined, true);
+  // White end pier on South terrace edge (Photo 1 far right!)
+  addBox(ckGroup, 0.44, 1.42, 0.42, -28.32, 0.71, -80.92, brightWhiteMat, undefined, true);
+
+  // Dark-Brown Wooden 4-Bay Terrace Guardrail + Warm Wood Bar Counter + Bar Stools (exact Photo 1 & 2!)
+  addBox(ckGroup, 0.08, 0.82, 4.92, -28.48, 1.03, -83.58, darkWoodMat, undefined, true);
+  addBox(ckGroup, 0.42, 0.07, 4.92, -28.28, 1.46, -83.58, warmTeakWoodMat);
+  for (let pz = -86.0; pz <= -81.1; pz += 1.22) {
+    addBox(ckGroup, 0.09, 0.9, 0.07, -28.48, 1.05, pz, darkSteelMat);
+  }
+  for (const sz of [-85.2, -83.9, -82.6, -81.5]) {
+    addBox(ckGroup, 0.34, 0.05, 0.34, -27.78, 1.12, sz, warmTeakWoodMat);
+    addBox(ckGroup, 0.06, 0.5, 0.06, -27.78, 0.86, sz, darkSteelMat);
+  }
+
+  // Photo 1 & 2 Standing "COMBO Hemat" Black-Framed Poster Display on Terrace (z = -85.15)
+  addBox(ckGroup, 0.08, 1.62, 0.78, -28.54, 1.44, -85.15, darkSteelMat, undefined, true);
+  const comboFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.7, 1.52)), ckComboPosterMat);
+  comboFace.position.set(-28.59, 1.44, -85.15);
+  comboFace.rotation.y = -Math.PI / 2;
+  ckGroup.add(comboFace);
+
+  // Photo 2 & 3 White Curved-Top Vertical Menu Standee on North-West Terrace Corner (z = -86.18)
+  addBox(ckGroup, 0.08, 1.52, 0.58, -28.54, 1.38, -86.18, brightWhiteMat, undefined, true);
+  const menuStandFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.52, 1.42)), ckMenuStandMat);
+  menuStandFace.position.set(-28.59, 1.38, -86.18);
+  menuStandFace.rotation.y = -Math.PI / 2;
+  ckGroup.add(menuStandFace);
+
+  // Lush green hedge bushes along South-West terrace front edge (Photo 1 & 2!)
+  for (const [bx, bz, sc] of [
+    [-28.76, -82.5, 0.44],
+    [-28.78, -81.8, 0.52],
+    [-28.72, -81.1, 0.48],
+  ] as const) {
+    const bush = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(sc, 1)), shrubGreenMat);
+    bush.position.set(bx, 0.42, bz);
+    bush.scale.set(0.92, 1.1, 1.15);
+    ckGroup.add(bush);
+  }
+
+  // 2 Parked Matic Scooters tucked beside Circle K North-West terrace (exact Photo 2 & 3 — ZERO people!)
+  for (const [sx, sz, rotY, scMat] of [
+    [-28.98, -84.6, -0.42, forklikCarBlackMat],
+    [-27.8, -86.82, 1.35, brightWhiteMat],
+  ] as const) {
+    const sc = new THREE.Group();
+    sc.position.set(sx, 0.04, sz);
+    sc.rotation.y = rotY;
+    addBox(sc, 0.46, 0.54, 1.42, 0, 0.48, 0, scMat, undefined, true);
+    addBox(sc, 0.42, 0.28, 0.36, 0, 0.84, -0.45, scMat);
+    addBox(sc, 0.58, 0.05, 0.06, 0, 0.96, -0.42, darkSteelMat);
+    for (const wz of [-0.52, 0.52]) {
+      const tw = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10)), tireMat);
+      tw.rotation.z = Math.PI / 2;
+      tw.position.set(0, 0.22, wz);
+      sc.add(tw);
+    }
+    ckGroup.add(sc);
+  }
+
+  // OFFICIAL DOUBLE-SIDED CIRCLE K "K" + "KÖRNER" STREET PYLON (loaded from circlek_pylon_k.webp & circlek_korner_sign.jpg!)
+  const pylonX = -27.55;
+  const pylonZ = -85.85;
   const kPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 8.4, 10)),
+    trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 8.45, 10)),
     darkSteelMat
   );
-  kPole.position.set(-27.4, 4.2, -86.2);
+  kPole.position.set(pylonX, 4.225, pylonZ);
   ckGroup.add(kPole);
-  addBox(ckGroup, 0.34, 1.65, 1.65, -27.4, 7.4, -86.2, ckLogoMat, undefined, true);
-  addBox(ckGroup, 0.3, 0.76, 1.56, -27.4, 6.0, -86.2, kornerMat, undefined, true);
+  // Horizontal steel mounting brackets matching Photo 3 pylon pole
+  for (const by of [5.65, 6.25, 6.85, 7.95]) {
+    addBox(ckGroup, 0.16, 0.08, 0.95, pylonX, by, pylonZ, darkSteelMat);
+  }
+  // Upper Square Illuminated "K" Lightbox (y = 7.45, official circlek_pylon_k.webp on BOTH sides!)
+  addBox(ckGroup, 0.32, 1.62, 1.58, pylonX, 7.45, pylonZ, brightWhiteMat, undefined, true);
+  const kFaceWest = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.52, 1.56)), ckLogoMat);
+  kFaceWest.position.set(pylonX - 0.168, 7.45, pylonZ);
+  kFaceWest.rotation.y = -Math.PI / 2;
+  const kFaceEast = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.52, 1.56)), ckLogoMat);
+  kFaceEast.position.set(pylonX + 0.168, 7.45, pylonZ);
+  kFaceEast.rotation.y = Math.PI / 2;
+  ckGroup.add(kFaceWest, kFaceEast);
 
-  // Galvanized pole with Red "No Parking (P)" circular road sign near terrace
+  // Lower Olive-Green "KÖRNER — SIMPLY GREAT TASTE" Signbox (y = 5.95, official circlek_korner_sign.jpg on BOTH sides!)
+  addBox(ckGroup, 0.28, 0.66, 1.6, pylonX, 5.95, pylonZ, ckKornerBoxMat, undefined, true);
+  const kornerFaceWest = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.54, 0.62)), kornerMat);
+  kornerFaceWest.position.set(pylonX - 0.148, 5.95, pylonZ);
+  kornerFaceWest.rotation.y = -Math.PI / 2;
+  const kornerFaceEast = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.54, 0.62)), kornerMat);
+  kornerFaceEast.position.set(pylonX + 0.148, 5.95, pylonZ);
+  kornerFaceEast.rotation.y = Math.PI / 2;
+  ckGroup.add(kornerFaceWest, kornerFaceEast);
+
+  // Photo 1 exact galvanized pole with readable "DILARANG PARKIR (P dicoret merah)" circular road sign near terrace
   const noParkPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.035, 0.04, 3.2, 8)),
+    trackGeo(new THREE.CylinderGeometry(0.038, 0.044, 3.35, 8)),
     galvPoleMat
   );
-  noParkPole.position.set(-29.1, 1.6, -82.2);
-  const noParkDisc = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16)),
-    circleKRedMat
+  noParkPole.position.set(-29.1, 1.675, -82.2);
+  const noParkSign = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(0.64, 0.64)),
+    ckNoParkMat
   );
-  noParkDisc.rotation.z = Math.PI / 2;
-  noParkDisc.position.set(-29.1, 2.95, -82.2);
-  ckGroup.add(noParkPole, noParkDisc);
+  noParkSign.rotation.y = -Math.PI / 2;
+  noParkSign.position.set(-29.15, 2.95, -82.2);
+  ckGroup.add(noParkPole, noParkSign);
 
   group.add(ckGroup);
 
   // =========================================================================
-  // 3. 1:1 PHOTO-MATCHED "Forklik" 3-STORY GLASS PAVILION ON ROUND PILOTIS
-  //    (z = -78.2 .. -67.2, x = -29.6 .. -8.2, height ~11.65 m — ZERO PEOPLE!)
+  // 3. 1:1 PHOTO-MATCHED "Forklik" 4-STORY GLASS & STEEL TOWER ON WHITE COLUMNS
+  //    (z = -78.2 .. -67.2, x = -29.6 .. -8.2, height ~19.25 m matching Gedung Miracle!)
   // =========================================================================
   const forklikGroup = new THREE.Group();
   forklikGroup.name = 'DipatiUkurForklikGlassBuilding';
@@ -798,37 +1423,68 @@ export function buildDipatiUkurOppositeSmartBlock(
   // Weathered cobblestone driveway (left exit ramp + open undercroft garage + right entry driveway)
   addBox(forklikGroup, 21.4, 0.08, 11.0, -18.9, 0.04, -72.7, cobbleDriveMat);
 
-  // Smooth round white concrete pilotis columns supporting cantilevered glass L2/L3 pavilion
-  const pilotisGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.26, 3.65, 16));
-  for (const px of [-22.1, -17.6, -13.1, -8.6]) {
+  // FLOOR 1 (y = 0 .. 4.26m): Crisp square white columns with chamfered plinth bases (exact Photo 4 & 5!)
+  for (const px of [-22.1, -18.5, -14.9, -11.3, -8.6]) {
     for (const pz of [-77.1, -72.8, -68.9]) {
-      const col = new THREE.Mesh(pilotisGeo, brightWhiteMat);
-      col.position.set(px, 1.825, pz);
-      col.castShadow = true;
-      col.receiveShadow = true;
-      forklikGroup.add(col);
+      addBox(forklikGroup, 0.4, 3.92, 0.4, px, 1.96, pz, brightWhiteMat, undefined, true);
+      addBox(forklikGroup, 0.54, 0.14, 0.54, px, 0.11, pz, brightWhiteMat);
+      addBox(forklikGroup, 0.48, 0.12, 0.48, px, 3.86, pz, brightWhiteMat);
     }
   }
-  // Exposed dark steel girder ceiling slab (y = 3.62..3.94) + warm undercroft parking downlights
-  addBox(forklikGroup, 14.2, 0.34, 9.8, -15.4, 3.78, -73.0, darkSteelMat, undefined, true);
-  for (const lx of [-21.2, -17.5, -13.8]) {
+  // Exposed dark steel girder ceiling slab & overhanging soffit (y = 3.92 .. 4.26m) + exposed beams + linear undercroft lights
+  addBox(forklikGroup, 14.5, 0.34, 10.05, -15.45, 4.09, -73.0, darkSteelMat, undefined, true);
+  for (const bx of [-22.1, -18.5, -14.9, -11.3]) {
+    addBox(forklikGroup, 0.18, 0.22, 9.8, bx, 3.88, -73.0, darkSteelMat);
+  }
+  for (const lx of [-21.1, -17.6, -14.1]) {
     for (const lz of [-75.4, -71.0]) {
-      addBox(forklikGroup, 0.28, 0.03, 0.28, lx, 3.6, lz, forklikCeilingLightMat);
+      addBox(forklikGroup, 1.65, 0.05, 0.16, lx, 3.9, lz, forklikCeilingLightMat);
     }
   }
 
-  // 3 Sculpted Parked Cars inside open stilt parking bay (dark maroon hatchback, dark navy SUV, white MPV on right — Photo 1!)
+  // Photo 5 exact recessed white ground-floor lobby reception wall with circular black "B" crest logo!
+  addBox(forklikGroup, 0.28, 3.92, 4.4, -15.55, 1.96, -72.6, brightWhiteMat, undefined, true);
+  addBox(forklikGroup, 0.4, 0.12, 4.44, -15.62, 3.82, -72.6, darkSteelMat);
+  const lobbyEmblem = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.15, 1.15)), lobbyEmblemMat);
+  lobbyEmblem.position.set(-15.72, 2.52, -72.6);
+  lobbyEmblem.rotation.y = -Math.PI / 2;
+  forklikGroup.add(lobbyEmblem);
+
+  // Corrugated silver-grey metal privacy fence along right/South inner driveway (Photo 1 & 3 right!)
+  addBox(forklikGroup, 6.2, 2.55, 0.14, -13.6, 1.275, -67.82, corrugatedFenceMat, undefined, true);
+  for (let fx = -16.5; fx <= -10.5; fx += 1.5) {
+    addBox(forklikGroup, 0.08, 2.6, 0.18, fx, 1.3, -67.82, darkSteelMat);
+  }
+
+  // Row of 7 warm golden wall-washer uplights glowing along North exit concrete wall (Photo 1, 2, 3 left!)
+  for (let u = 0; u < 7; u += 1) {
+    const ux = -24.5 + u * 0.56;
+    addBox(forklikGroup, 0.14, 0.08, 0.12, ux, 0.12, -77.45, darkSteelMat);
+    addBox(forklikGroup, 0.22, 0.52, 0.04, ux, 0.42, -77.5, warmUplightMat);
+  }
+
+  // 3 Sculpted Parked Cars inside open stilt parking bay (Photo 1, 4, 5: maroon hatchback, luxury black Alphard MPV, white MPV!)
   const fTireGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 14));
-  const addForklikCar = (cx: number, cz: number, rotY: number, bodyMat: THREE.Material, len: number) => {
+  const addForklikCar = (
+    cx: number,
+    cz: number,
+    rotY: number,
+    bodyMat: THREE.Material,
+    len: number,
+    tallMpv = false
+  ) => {
     const car = new THREE.Group();
     car.position.set(cx, 0.08, cz);
     car.rotation.y = rotY;
-    addBox(car, 1.72, 0.62, len, 0, 0.58, 0, bodyMat, undefined, true);
-    addBox(car, 1.48, 0.56, len * 0.56, 0, 1.12, -0.15, bodyMat, undefined, true);
-    addBox(car, 1.52, 0.44, len * 0.5, 0, 1.12, -0.15, darkWindowMat);
-    addBox(car, 1.64, 0.14, 0.06, 0, 0.68, len * 0.5, brightWhiteMat);
-    addBox(car, 1.64, 0.14, 0.06, 0, 0.68, -len * 0.5, circleKRedMat);
-    for (const wx of [-0.78, 0.78]) {
+    const lowerH = tallMpv ? 0.78 : 0.62;
+    const cabinH = tallMpv ? 0.72 : 0.56;
+    const cabinLen = tallMpv ? len * 0.74 : len * 0.56;
+    addBox(car, 1.78, lowerH, len, 0, 0.28 + lowerH * 0.5, 0, bodyMat, undefined, true);
+    addBox(car, 1.62, cabinH, cabinLen, 0, 0.28 + lowerH + cabinH * 0.44, tallMpv ? -0.06 : -0.15, bodyMat, undefined, true);
+    addBox(car, 1.66, cabinH * 0.74, cabinLen * 0.9, 0, 0.28 + lowerH + cabinH * 0.44, tallMpv ? -0.06 : -0.15, darkWindowMat);
+    addBox(car, 1.66, 0.22, 0.06, 0, 0.68, len * 0.5, tallMpv ? galvPoleMat : brightWhiteMat);
+    addBox(car, 1.66, 0.16, 0.06, 0, 0.72, -len * 0.5, circleKRedMat);
+    for (const wx of [-0.8, 0.8]) {
       for (const wz of [-len * 0.31, len * 0.31]) {
         const t = new THREE.Mesh(fTireGeo, tireMat);
         t.rotation.z = Math.PI / 2;
@@ -838,9 +1494,9 @@ export function buildDipatiUkurOppositeSmartBlock(
     }
     forklikGroup.add(car);
   };
-  addForklikCar(-20.4, -74.5, Math.PI / 2 + 0.06, forklikCarMaroonMat, 4.05);
-  addForklikCar(-19.2, -72.4, Math.PI / 2 - 0.04, forklikCarNavyMat, 4.25);
-  addForklikCar(-17.8, -69.9, Math.PI / 2 + 0.03, forklikCarWhiteMat, 4.35);
+  addForklikCar(-20.4, -74.8, Math.PI / 2 + 0.05, forklikCarMaroonMat, 4.05, false);
+  addForklikCar(-19.6, -72.2, Math.PI / 2 - 0.03, forklikCarBlackMat, 4.75, true);
+  addForklikCar(-16.8, -69.8, Math.PI / 2 + 0.02, forklikCarWhiteMat, 4.35, true);
 
   // 2 Parked matic scooters tucked beside right garage wall
   for (const [sx, sz] of [
@@ -851,60 +1507,99 @@ export function buildDipatiUkurOppositeSmartBlock(
     addBox(forklikGroup, 0.54, 0.06, 0.08, sx, 0.96, sz - 0.48, galvPoleMat);
   }
 
-  // L2 & L3 TRULY TRANSLUCENT ARCHITECTURAL GLASS PAVILION (visible interior floors, columns, desks & bright fluorescent tube lights!)
-  // Interior L2 & L3 floor slabs, back concrete wall, interior structural columns & seating/office tables
-  addBox(forklikGroup, 13.8, 0.24, 9.4, -15.4, 3.96, -73.0, forklikInteriorWallMat);
-  addBox(forklikGroup, 13.8, 0.26, 9.4, -15.4, 7.62, -73.0, forklikInteriorWallMat);
-  addBox(forklikGroup, 14.0, 0.24, 9.6, -15.4, 11.42, -73.0, darkSteelMat, undefined, true);
-  // Concrete rear & North structural shear walls (matching grey concrete side wing on Photo 1 & 2 left!)
-  addBox(forklikGroup, 0.32, 7.5, 9.6, -8.55, 7.7, -73.0, forklikInteriorWallMat);
-  addBox(forklikGroup, 13.8, 7.5, 0.32, -15.4, 7.7, -77.65, forklikPlanterMat);
-  for (const ix of [-20.4, -15.4, -10.8]) {
-    addBox(forklikGroup, 0.36, 7.4, 0.36, ix, 7.68, -73.0, brightWhiteMat);
+  // FLOORS 2, 3 & 4 (y = 4.26 .. 19.25m — EXACT 4-STORY HEIGHT MATCHING GEDUNG MIRACLE ~19.2m!)
+  // Interior L2 (4.26), L3 (8.80), L4 (13.35) floor slabs & cantilevered roof crown (18.95..19.25)
+  addBox(forklikGroup, 13.9, 0.26, 9.5, -15.4, 4.39, -73.0, forklikInteriorWallMat);
+  addBox(forklikGroup, 13.9, 0.28, 9.5, -15.4, 8.8, -73.0, forklikInteriorWallMat);
+  addBox(forklikGroup, 13.9, 0.28, 9.5, -15.4, 13.35, -73.0, forklikInteriorWallMat);
+  // Roof deck + overhanging dark-steel canopy + crisp white top parapet crown (maxY = 19.25m!)
+  addBox(forklikGroup, 14.3, 0.3, 9.85, -15.4, 18.82, -73.0, darkSteelMat, undefined, true);
+  addBox(forklikGroup, 14.45, 0.28, 9.95, -15.4, 19.11, -73.0, brightWhiteMat, undefined, true);
+
+  // Full-height structural concrete shear walls on Rear (-8.55) & North (-77.65) rising to y = 19.1m (Photo 3 & 4!)
+  addBox(forklikGroup, 0.34, 19.05, 9.65, -8.55, 9.525, -73.0, forklikInteriorWallMat);
+  addBox(forklikGroup, 13.9, 19.05, 0.34, -15.4, 9.525, -77.65, forklikPlanterMat);
+
+  // Continuous interior white structural columns rising cleanly through L2, L3, L4 (Photo 4 & 5!)
+  for (const ix of [-20.5, -15.4, -10.8]) {
+    for (const iz of [-75.6, -70.4]) {
+      addBox(forklikGroup, 0.38, 14.4, 0.38, ix, 11.55, iz, brightWhiteMat);
+    }
   }
-  // Subtle interior cafe/workspace tables inside L2 & L3
-  for (const fy of [4.1, 7.76]) {
+
+  // Interior cafe/office tables across L2, L3, L4 + Photo 5 white potted indoor plants lined along L2 front glass sill!
+  for (const fy of [4.52, 8.94, 13.49]) {
     for (const tz of [-75.2, -72.8, -70.4]) {
       addBox(forklikGroup, 1.15, 0.06, 1.35, -19.2, fy + 0.72, tz, darkWoodMat);
       addBox(forklikGroup, 0.12, 0.72, 0.12, -19.2, fy + 0.36, tz, darkSteelMat);
     }
   }
-  // Iconic bright white linear fluorescent ceiling tube lights shining vividly through glass L2 & L3 (Photo 1 & 2!)
-  for (const ly of [7.38, 11.16]) {
+  for (let pz = -76.5; pz <= -69.5; pz += 1.4) {
+    addBox(forklikGroup, 0.26, 0.28, 0.26, -21.95, 4.66, pz, brightWhiteMat);
+    const leaf = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.24, 0)), shrubGreenMat);
+    leaf.position.set(-21.95, 5.02, pz);
+    forklikGroup.add(leaf);
+  }
+
+  // Iconic bright white linear fluorescent ceiling tubes shining vividly through glass L2, L3 & L4 (Photo 3 & 4!)
+  for (const ly of [8.54, 13.08, 17.65]) {
     for (const [lx, lz, rotY] of [
       [-20.6, -75.0, 0.18],
       [-20.6, -71.2, -0.18],
       [-17.2, -74.6, 0.0],
       [-17.2, -71.0, 0.0],
     ] as const) {
-      const tube = addBox(forklikGroup, 2.2, 0.09, 0.26, lx, ly, lz, forklikCeilingLightMat);
+      const tube = addBox(forklikGroup, 2.3, 0.1, 0.26, lx, ly, lz, forklikCeilingLightMat);
       tube.rotation.y = rotY;
     }
   }
 
-  // Translucent dark-tinted glass curtain wall wrapping West (-X) & South (+Z) facades
-  addBox(forklikGroup, 0.08, 7.42, 9.5, -22.36, 7.7, -73.0, forklikGlassMat);
-  addBox(forklikGroup, 13.9, 7.42, 0.08, -15.4, 7.7, -68.26, forklikGlassMat);
-  // Crisp exterior dark aluminum curtain-wall horizontal spandrels & vertical mullions
-  for (const my of [3.98, 5.8, 7.62, 9.52, 11.44]) {
-    addBox(forklikGroup, 0.16, 0.14, 9.65, -22.4, my, -73.0, darkSteelMat);
-    addBox(forklikGroup, 14.05, 0.14, 0.16, -15.4, my, -68.22, darkSteelMat);
-  }
-  for (let mz = -77.6; mz <= -68.3; mz += 1.55) {
-    addBox(forklikGroup, 0.14, 7.5, 0.08, -22.4, 7.7, mz, darkSteelMat);
-  }
-  for (let mx = -22.2; mx <= -8.6; mx += 2.25) {
-    addBox(forklikGroup, 0.08, 7.5, 0.14, mx, 7.7, -68.22, darkSteelMat);
-  }
-  // Signature slim vertical exterior steel louver fins along the South-West glass corner (Photo 1 & 2 right edge!)
-  for (let fl = 0; fl < 5; fl += 1) {
-    addBox(forklikGroup, 0.05, 7.6, 0.05, -22.52, 7.7, -69.5 + fl * 0.34, darkSteelMat);
+  // Translucent dark-tinted glass curtain wall wrapping West (-X) & South (+Z) facades across L2, L3 & L4 (y = 4.26..17.95)
+  addBox(forklikGroup, 0.08, 13.7, 9.5, -22.36, 11.1, -73.0, forklikGlassMat);
+  addBox(forklikGroup, 13.9, 13.7, 0.08, -15.4, 11.1, -68.26, forklikGlassMat);
+
+  // Photo 4 exact upper L4 bright-white concrete clerestory spandrel band & recessed dark penthouse windows (y = 17.45..18.7)
+  addBox(forklikGroup, 0.26, 0.42, 9.68, -22.32, 17.65, -73.0, brightWhiteMat);
+  addBox(forklikGroup, 14.0, 0.42, 0.26, -15.4, 17.65, -68.24, brightWhiteMat);
+  addBox(forklikGroup, 0.22, 0.92, 9.6, -22.15, 18.28, -73.0, darkWindowMat);
+  for (let pz = -77.4; pz <= -68.4; pz += 1.8) {
+    addBox(forklikGroup, 0.28, 1.0, 0.34, -22.32, 18.28, pz, brightWhiteMat);
   }
 
-  // Left (North) concrete exit ramp retaining wall & short left-only black steel fence with red "OUT" sign (Photo 1 left!)
+  // Crisp exterior dark-steel curtain-wall horizontal floor spandrels, balcony ledges & safety handrails (Photo 3, 4, 5!)
+  for (const my of [4.26, 6.55, 8.8, 11.08, 13.35, 15.65, 17.45, 18.82]) {
+    addBox(forklikGroup, 0.2, 0.16, 9.7, -22.42, my, -73.0, darkSteelMat);
+    addBox(forklikGroup, 14.12, 0.16, 0.2, -15.4, my, -68.22, darkSteelMat);
+  }
+  // Photo 5 sleek dark exterior balcony guardrail on L2 & L3 front edge
+  for (const railY of [5.32, 9.86, 14.42]) {
+    addBox(forklikGroup, 0.05, 0.05, 9.68, -22.5, railY, -73.0, darkSteelMat);
+    addBox(forklikGroup, 14.1, 0.05, 0.05, -15.4, railY, -68.18, darkSteelMat);
+  }
+  // Full-height vertical aluminum mullions wrapping West & South curtain walls (y = 4.26..18.82)
+  for (let mz = -77.6; mz <= -68.3; mz += 1.55) {
+    addBox(forklikGroup, 0.14, 14.6, 0.08, -22.42, 11.55, mz, darkSteelMat);
+  }
+  for (let mx = -22.2; mx <= -8.6; mx += 2.25) {
+    addBox(forklikGroup, 0.08, 14.6, 0.14, mx, 11.55, -68.22, darkSteelMat);
+  }
+  // Signature slim vertical exterior steel louver fins wrapping South-West corner & South edge across all 3 upper glass floors (Photo 3, 4, 5!)
+  for (let fl = 0; fl < 6; fl += 1) {
+    addBox(forklikGroup, 0.05, 14.6, 0.05, -22.56, 11.55, -69.85 + fl * 0.34, darkSteelMat);
+  }
+  for (let sl = 0; sl < 5; sl += 1) {
+    addBox(forklikGroup, 0.05, 14.6, 0.05, -22.3 + sl * 0.45, 11.55, -68.12, darkSteelMat);
+  }
+
+  // Left (North) concrete exit ramp retaining wall, folded iron gate, street electrical box & short black steel fence with red "OUT" sign (Photo 1 & 4!)
   addBox(forklikGroup, 6.2, 2.35, 0.26, -26.1, 1.175, -78.05, forklikPlanterMat, undefined, true);
-  // Short dark iron fence ONLY on left/North side beside exit driveway (z = -76.5 .. -74.6, leaves yellow Forklik unobstructed!)
+  // Folded dark iron exit gate leaf resting flat against North wall + street-side electrical cabinet (Photo 1 far left!)
+  addBox(forklikGroup, 1.85, 1.95, 0.06, -27.95, 1.02, -77.88, darkSteelMat);
+  addBox(forklikGroup, 0.42, 1.48, 0.36, -29.22, 0.74, -77.96, darkConcreteMat, undefined, true);
+  addBox(forklikGroup, 0.32, 0.92, 0.04, -29.22, 0.88, -77.77, galvPoleMat);
+  // Short dark iron welded-mesh fence ONLY on left/North side beside exit driveway (z = -76.5 .. -74.6, leaves yellow Forklik unobstructed!)
   addBox(forklikGroup, 0.06, 0.06, 1.95, -27.9, 2.02, -75.55, darkSteelMat);
+  addBox(forklikGroup, 0.06, 0.06, 1.95, -27.9, 1.48, -75.55, darkSteelMat);
   addBox(forklikGroup, 0.06, 0.06, 1.95, -27.9, 0.92, -75.55, darkSteelMat);
   for (let fz = -76.48; fz <= -74.6; fz += 0.22) {
     addBox(forklikGroup, 0.032, 1.12, 0.032, -27.9, 1.48, fz, darkSteelMat);
@@ -914,10 +1609,17 @@ export function buildDipatiUkurOppositeSmartBlock(
   outSign.rotation.y = -Math.PI / 2;
   forklikGroup.add(outSign);
 
-  // Low Smooth Grey Concrete Front Planter Wall (x = -27.9, z = -76.5 .. -69.6, h = 0.88m — Photo 1 foreground!)
+  // Low Smooth Grey Concrete Front Planter Wall (x = -27.9, z = -76.5 .. -69.6, h = 0.88m — Photo 1 & 2 foreground!)
   addBox(forklikGroup, 0.72, 0.86, 6.95, -27.9, 0.43, -73.02, forklikPlanterMat, undefined, true);
   addBox(forklikGroup, 0.78, 0.06, 7.02, -27.9, 0.88, -73.02, brightWhiteMat);
   addBox(forklikGroup, 0.56, 0.08, 6.75, -27.9, 0.87, -73.02, forklikSoilMat);
+
+  // Photo 5 exact vertical black-and-yellow "MASUK ->" sign on South planter entry post (z = -69.56!)
+  addBox(forklikGroup, 0.06, 1.35, 0.06, -27.9, 0.68, -69.54, darkSteelMat);
+  const masukFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.26, 0.52)), masukSignMat);
+  masukFace.position.set(-27.96, 1.04, -69.54);
+  masukFace.rotation.y = -Math.PI / 2;
+  forklikGroup.add(masukFace);
 
   // Ornamental tropical plants (spiky agave tufts & slim potted fan palm) growing cleanly inside the planter behind Forklik letters
   const agaveBladeGeo = trackGeo(new THREE.PlaneGeometry(0.11, 0.65));
@@ -931,7 +1633,7 @@ export function buildDipatiUkurOppositeSmartBlock(
       forklikGroup.add(blade);
     }
   }
-  // Slender ornamental center palm rising behind the Forklik emblem (Photo 1 center)
+  // Slender ornamental center palm rising behind the Forklik emblem (Photo 1 & 3 center)
   const centerPalmTrunk = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.055, 0.08, 2.3, 8)),
     darkWoodMat
@@ -959,13 +1661,29 @@ export function buildDipatiUkurOppositeSmartBlock(
   forklikSign.position.set(-27.94, 1.66, -72.55);
   forklikGroup.add(forklikSign);
 
-  // Two clean grey concrete sidewalk seating cubes in front of planter (ZERO people — "TIDAK USH ADA ORANG"!)
+  // Two clean grey concrete sidewalk seating cubes + parked NMAX-style scooter on right (Photo 1 foreground — ZERO people!)
   for (const [cx, cz] of [
     [-28.68, -73.3],
     [-28.68, -72.0],
   ] as const) {
     addBox(forklikGroup, 0.46, 0.46, 0.46, cx, 0.23, cz, darkConcreteMat, undefined, true);
   }
+  // Parked dark-grey/silver maxi-scooter (NMAX-style) angled near South seating cube (exact Photo 1 right!)
+  const nmaxGroup = new THREE.Group();
+  nmaxGroup.position.set(-28.75, 0.04, -70.65);
+  nmaxGroup.rotation.y = -0.35;
+  addBox(nmaxGroup, 0.56, 0.58, 1.72, 0, 0.54, 0, forklikCarBlackMat, undefined, true);
+  addBox(nmaxGroup, 0.48, 0.32, 0.55, 0, 0.92, -0.52, galvPoleMat); // Front cowl & silver trim
+  addBox(nmaxGroup, 0.42, 0.28, 0.06, 0, 1.18, -0.58, darkWindowMat); // Windscreen
+  addBox(nmaxGroup, 0.66, 0.05, 0.06, 0, 1.04, -0.44, darkSteelMat); // Handlebars
+  addBox(nmaxGroup, 0.28, 0.24, 0.28, 0, 0.95, 0.46, brightWhiteMat); // White helmet resting on seat!
+  for (const wz of [-0.62, 0.62]) {
+    const sw = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 12)), tireMat);
+    sw.rotation.z = Math.PI / 2;
+    sw.position.set(0, 0.24, wz);
+    nmaxGroup.add(sw);
+  }
+  forklikGroup.add(nmaxGroup);
 
   // Right (South) Entry Driveway flanked by White Flat-Roofed Clinic/Notaris Corner + 2-Tier Institutional Signboard + Red Awning (Photo 1 right!)
   addBox(forklikGroup, 3.2, 3.05, 1.6, -26.0, 1.525, -67.95, brightWhiteMat, undefined, true);
@@ -1050,6 +1768,7 @@ export function buildDipatiUkurOppositeSmartBlock(
   group.add(gerobaksGroup);
 
   const dispose = () => {
+    blockDisposed = true;
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

@@ -221,15 +221,15 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const onDipatiSidewalk =
       (x >= -47.2 + DIPATI_UKUR_SHIFT_X &&
         x <= -44.9 + DIPATI_UKUR_SHIFT_X &&
-        z >= -134.0 &&
+        z >= -135.4 &&
         z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z) ||
       (x >= -32.1 + DIPATI_UKUR_SHIFT_X &&
         x <= -29.8 + DIPATI_UKUR_SHIFT_X &&
-        z >= -134.0 &&
+        z >= -135.4 &&
         z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z &&
         (z < 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z || z > 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z));
     const onUnikomPlaza =
-      x >= -58.5 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -134.0 && z <= -23.2;
+      x >= -58.5 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -135.4 && z <= -23.2;
     const onWarungSpg =
       x >= -59.6 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -23.35 && z <= -17.95;
     return onDipatiSidewalk || onUnikomPlaza || onWarungSpg
@@ -548,8 +548,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-north-alley-back', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -59.2 + DIPATI_UKUR_SHIFT_X, minZ: -127.6, maxZ: -124.2 },
   { id: 'unikom-north-harald-building', minX: -62.4 + DIPATI_UKUR_SHIFT_X, maxX: -49.7 + DIPATI_UKUR_SHIFT_X, minZ: -136.6, maxZ: -127.4 },
   { id: 'unikom-north-cuanki-cart', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.6 + DIPATI_UKUR_SHIFT_X, minZ: -129.0, maxZ: -126.4 },
-  { id: 'dipati-indrive-gantry-pillar-w', minX: -47.7 + DIPATI_UKUR_SHIFT_X, maxX: -46.0 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -133.8 },
-  { id: 'dipati-indrive-gantry-pillar-e', minX: -31.0 + DIPATI_UKUR_SHIFT_X, maxX: -29.3 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -133.8 },
+  { id: 'dipati-indrive-gantry-pillar-w', minX: -47.7 + DIPATI_UKUR_SHIFT_X, maxX: -46.0 + DIPATI_UKUR_SHIFT_X, minZ: -136.8, maxZ: -135.2 },
+  { id: 'dipati-indrive-gantry-pillar-e', minX: -31.0 + DIPATI_UKUR_SHIFT_X, maxX: -29.3 + DIPATI_UKUR_SHIFT_X, minZ: -136.8, maxZ: -135.2 },
   { id: 'unikom-monument-sign', minX: -48.55 + DIPATI_UKUR_SHIFT_X, maxX: -47.75 + DIPATI_UKUR_SHIFT_X, minZ: -59.95, maxZ: -59.15 },
   { id: 'unikom-miracle-green-wall', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -51.0 + DIPATI_UKUR_SHIFT_X, minZ: -56.05, maxZ: -55.45 },
   { id: 'unikom-miracle-basement-gate', minX: -60.6 + DIPATI_UKUR_SHIFT_X, maxX: -59.95 + DIPATI_UKUR_SHIFT_X, minZ: -61.15, maxZ: -56.0 },
@@ -561,12 +561,12 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-north-exit-wall-n', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -124.2, maxZ: -123.5 },
   { id: 'unikom-pos-satpam', minX: -51.1 + DIPATI_UKUR_SHIFT_X, maxX: -48.1 + DIPATI_UKUR_SHIFT_X, minZ: -111.9, maxZ: -109.1 },
   { id: 'unikom-planter-far', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.45 + DIPATI_UKUR_SHIFT_X, minZ: -113.2, maxZ: -103.0 },
-  // 5 Carved Dark-Stone Sidewalk Lion-Base Urns along Smart Building chain fence (solid so players cannot walk through pots)
-  { id: 'unikom-smart-sidewalk-urn-1', minX: -48.03 + DIPATI_UKUR_SHIFT_X, maxX: -46.81 + DIPATI_UKUR_SHIFT_X, minZ: -73.4, maxZ: -72.2 },
-  { id: 'unikom-smart-sidewalk-urn-2', minX: -48.03 + DIPATI_UKUR_SHIFT_X, maxX: -46.81 + DIPATI_UKUR_SHIFT_X, minZ: -82.6, maxZ: -81.4 },
-  { id: 'unikom-smart-sidewalk-urn-3', minX: -48.03 + DIPATI_UKUR_SHIFT_X, maxX: -46.81 + DIPATI_UKUR_SHIFT_X, minZ: -92.0, maxZ: -90.8 },
-  { id: 'unikom-smart-sidewalk-urn-4', minX: -48.03 + DIPATI_UKUR_SHIFT_X, maxX: -46.81 + DIPATI_UKUR_SHIFT_X, minZ: -101.4, maxZ: -100.2 },
-  { id: 'unikom-smart-sidewalk-urn-5', minX: -48.03 + DIPATI_UKUR_SHIFT_X, maxX: -46.81 + DIPATI_UKUR_SHIFT_X, minZ: -110.8, maxZ: -109.6 },
+  // 5 Carved Dark-Stone Sidewalk Lion-Base Urns positioned forward on sidewalk edge clear of lawn curb & chain fence
+  { id: 'unikom-smart-sidewalk-urn-1', minX: -47.49 + DIPATI_UKUR_SHIFT_X, maxX: -46.27 + DIPATI_UKUR_SHIFT_X, minZ: -73.4, maxZ: -72.2 },
+  { id: 'unikom-smart-sidewalk-urn-2', minX: -47.49 + DIPATI_UKUR_SHIFT_X, maxX: -46.27 + DIPATI_UKUR_SHIFT_X, minZ: -82.6, maxZ: -81.4 },
+  { id: 'unikom-smart-sidewalk-urn-3', minX: -47.49 + DIPATI_UKUR_SHIFT_X, maxX: -46.27 + DIPATI_UKUR_SHIFT_X, minZ: -92.0, maxZ: -90.8 },
+  { id: 'unikom-smart-sidewalk-urn-4', minX: -47.49 + DIPATI_UKUR_SHIFT_X, maxX: -46.27 + DIPATI_UKUR_SHIFT_X, minZ: -101.4, maxZ: -100.2 },
+  { id: 'unikom-smart-sidewalk-urn-5', minX: -47.49 + DIPATI_UKUR_SHIFT_X, maxX: -46.27 + DIPATI_UKUR_SHIFT_X, minZ: -110.8, maxZ: -109.6 },
   { id: 'unikom-miracle-col-n', minX: -53.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -44.1, maxZ: -43.4 },
   { id: 'unikom-miracle-col-s', minX: -53.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -49.6, maxZ: -48.9 },
   { id: 'unikom-smart-col-n', minX: -55.2 + DIPATI_UKUR_SHIFT_X, maxX: -54.0 + DIPATI_UKUR_SHIFT_X, minZ: -85.9, maxZ: -84.5 },
@@ -578,9 +578,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-gerobak-es-campur', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -57.1, maxZ: -54.9 },
   { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -89.6, maxZ: -87.4 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
-  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -136.0, maxZ: -133.5 },
+  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -137.4, maxZ: -134.9 },
   { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -134.0, maxZ: -14.3 },
+  { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -14.3 },
   { id: 'hits-radio-annex-building-north', minX: -23.38, maxX: -21.55, minZ: 10.35, maxZ: 13.6 },
   { id: 'hits-radio-annex-building', minX: -23.38, maxX: -20.2, minZ: 13.6, maxZ: 19.15 },
   { id: 'hits-radio-annex-car-north', minX: -27.45, maxX: -23.22, minZ: 12.0, maxZ: 13.8 },

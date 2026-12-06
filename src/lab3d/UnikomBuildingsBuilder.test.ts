@@ -220,8 +220,8 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(piqiePoster).toBeDefined();
     const piqiePosterParams = (piqiePoster.geometry as THREE.PlaneGeometry).parameters;
     const piqiePosterAspect = piqiePosterParams.width / piqiePosterParams.height;
-    expect(piqiePosterAspect).toBeGreaterThanOrEqual(0.37);
-    expect(piqiePosterAspect).toBeLessThanOrEqual(0.4);
+    expect(piqiePosterAspect).toBeGreaterThanOrEqual(0.48);
+    expect(piqiePosterAspect).toBeLessThanOrEqual(0.56);
 
     // Verify animated Merah Putih waving flag: hoist pinned, fly edge billows across timeSec updates
     const flagGroup = handle.group.getObjectByName('UnikomMiracleMerahPutihFlag');

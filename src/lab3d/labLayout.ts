@@ -223,7 +223,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const onUnikomPlaza =
       x >= -58.5 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -134.0 && z <= -23.2;
     const onWarungSpg =
-      x >= -59.6 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -22.8 && z <= -17.4;
+      x >= -59.6 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -23.35 && z <= -17.95;
     return onDipatiSidewalk || onUnikomPlaza || onWarungSpg
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
@@ -517,25 +517,25 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'kampus-dago-barrier-south', minX: -32.58, maxX: -32.32, minZ: 49.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 57.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'kampus-dago-gate-shelter-and-scooters', minX: -28.45, maxX: -25.2, minZ: 53.3 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 57.55 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> RIGHT (-Z) to Gedung UNIKOM Miracle + Smart Building
-  { id: 'dipati-west-parking-fence-n', minX: -47.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.15 + DIPATI_UKUR_SHIFT_X, minZ: -17.3, maxZ: -13.8 },
+  { id: 'dipati-west-parking-fence-n', minX: -47.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.15 + DIPATI_UKUR_SHIFT_X, minZ: -17.85, maxZ: -13.8 },
   { id: 'dipati-west-parking-fence-s', minX: -47.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.15 + DIPATI_UKUR_SHIFT_X, minZ: -8.2, maxZ: 2.0 },
-  { id: 'unikom-spg-lot-rear', minX: -67.6 + DIPATI_UKUR_SHIFT_X, maxX: -67.0 + DIPATI_UKUR_SHIFT_X, minZ: -17.4, maxZ: 2.2 },
+  { id: 'unikom-spg-lot-rear', minX: -67.6 + DIPATI_UKUR_SHIFT_X, maxX: -67.0 + DIPATI_UKUR_SHIFT_X, minZ: -17.95, maxZ: 2.2 },
   { id: 'unikom-spg-lot-south', minX: -67.4 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: 1.9, maxZ: 2.4 },
   { id: 'dipati-west-south-ruko', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: 2.0, maxZ: 82.0 },
-  // Walk-in 3-story Warung Nasi SPG (shifted +2.8m South/left with Gedung Miracle: open sliding glass doorway z = -19.86 .. -18.78!)
-  { id: 'warung-spg-north-wall', minX: -61.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -23.05, maxZ: -22.65 },
-  { id: 'warung-spg-south-wall', minX: -61.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.3 + DIPATI_UKUR_SHIFT_X, minZ: -17.55, maxZ: -17.15 },
-  { id: 'warung-spg-rear-wall', minX: -61.6 + DIPATI_UKUR_SHIFT_X, maxX: -58.3 + DIPATI_UKUR_SHIFT_X, minZ: -22.8, maxZ: -17.4 },
-  { id: 'warung-spg-front-left-glass', minX: -51.85 + DIPATI_UKUR_SHIFT_X, maxX: -51.35 + DIPATI_UKUR_SHIFT_X, minZ: -18.78, maxZ: -17.4 },
-  { id: 'warung-spg-front-right-door', minX: -51.85 + DIPATI_UKUR_SHIFT_X, maxX: -51.35 + DIPATI_UKUR_SHIFT_X, minZ: -22.8, maxZ: -19.86 },
-  { id: 'warung-spg-scoopy', minX: -50.8 + DIPATI_UKUR_SHIFT_X, maxX: -49.5 + DIPATI_UKUR_SHIFT_X, minZ: -22.4, maxZ: -21.1 },
-  { id: 'warung-spg-etalase', minX: -55.0 + DIPATI_UKUR_SHIFT_X, maxX: -52.0 + DIPATI_UKUR_SHIFT_X, minZ: -21.3, maxZ: -20.25 },
-  { id: 'warung-spg-le-minerale-kiosk', minX: -47.3 + DIPATI_UKUR_SHIFT_X, maxX: -46.0 + DIPATI_UKUR_SHIFT_X, minZ: -17.3, maxZ: -15.4 },
+  // Walk-in 3-story Warung Nasi SPG flush against Gedung Miracle (-23.30): open sliding glass doorway z = -20.41 .. -19.33!
+  { id: 'warung-spg-north-wall', minX: -61.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -23.6, maxZ: -23.2 },
+  { id: 'warung-spg-south-wall', minX: -61.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.3 + DIPATI_UKUR_SHIFT_X, minZ: -18.1, maxZ: -17.7 },
+  { id: 'warung-spg-rear-wall', minX: -61.6 + DIPATI_UKUR_SHIFT_X, maxX: -58.3 + DIPATI_UKUR_SHIFT_X, minZ: -23.35, maxZ: -17.95 },
+  { id: 'warung-spg-front-left-glass', minX: -51.85 + DIPATI_UKUR_SHIFT_X, maxX: -51.35 + DIPATI_UKUR_SHIFT_X, minZ: -19.33, maxZ: -17.95 },
+  { id: 'warung-spg-front-right-door', minX: -51.85 + DIPATI_UKUR_SHIFT_X, maxX: -51.35 + DIPATI_UKUR_SHIFT_X, minZ: -23.35, maxZ: -20.41 },
+  { id: 'warung-spg-scoopy', minX: -50.8 + DIPATI_UKUR_SHIFT_X, maxX: -49.5 + DIPATI_UKUR_SHIFT_X, minZ: -22.95, maxZ: -21.65 },
+  { id: 'warung-spg-etalase', minX: -55.0 + DIPATI_UKUR_SHIFT_X, maxX: -52.0 + DIPATI_UKUR_SHIFT_X, minZ: -21.85, maxZ: -20.8 },
+  { id: 'warung-spg-le-minerale-kiosk', minX: -47.3 + DIPATI_UKUR_SHIFT_X, maxX: -46.0 + DIPATI_UKUR_SHIFT_X, minZ: -17.85, maxZ: -15.95 },
   { id: 'unikom-smart-building-front', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.6 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: -66.45 },
   { id: 'unikom-smart-inner-garden-s', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -77.4, maxZ: -66.55 },
   { id: 'unikom-smart-inner-garden-n', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -117.6, maxZ: -105.8 },
   { id: 'unikom-miracle-building-front', minX: -59.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.4 + DIPATI_UKUR_SHIFT_X, minZ: -56.0, maxZ: -23.2 },
-  { id: 'unikom-miracle-bni-atm-kiosk', minX: -57.8 + DIPATI_UKUR_SHIFT_X, maxX: -49.35 + DIPATI_UKUR_SHIFT_X, minZ: -29.0, maxZ: -23.35 },
+  { id: 'unikom-miracle-bni-atm-kiosk', minX: -57.8 + DIPATI_UKUR_SHIFT_X, maxX: -52.2 + DIPATI_UKUR_SHIFT_X, minZ: -27.3, maxZ: -23.35 },
   // North of UNIKOM Smart Building: walkable Gang Kecil (z = -125.1..-123.1), 3-story Harald Barbershop & Eatery, Cuanki cart & inDrive gantry pillars
   { id: 'unikom-north-alley-back', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -59.2 + DIPATI_UKUR_SHIFT_X, minZ: -126.2, maxZ: -122.8 },
   { id: 'unikom-north-harald-building', minX: -62.4 + DIPATI_UKUR_SHIFT_X, maxX: -49.7 + DIPATI_UKUR_SHIFT_X, minZ: -135.2, maxZ: -126.0 },

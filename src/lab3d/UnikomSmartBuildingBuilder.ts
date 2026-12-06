@@ -1401,8 +1401,8 @@ export function buildUnikomSmartBuilding(
     const rx = -47.15 - t * 17.65; // Matches Miracle half seamlessly (-47.15..-64.80, ZERO floor seam!)
     const slopeT = Math.min(1, t / 0.72);
     const easeT = slopeT < 0.12 ? (slopeT / 0.12) * 0.06 : 0.06 + ((slopeT - 0.12) / 0.88) * 0.94;
-    const ry = SW_Y + 0.015 - easeT * 2.665;
-    const zIn = -64.91;
+    const ry = SW_Y + 0.015 - easeT * 2.64; // Cleanly 2.5cm above garage floor (-2.65) -> zero floor z-fighting!
+    const zIn = -64.92; // Exact edge-to-edge meet with Miracle zNorth (-64.92) -> zero coplanar overlap!
     const zOut = -66.55 + slopeT * 0.35; // -66.55 at street mouth -> -66.20 through wide tunnel throat!
     nrPos.push(rx, ry, zIn, rx, ry, zOut);
     nrNorm.push(0, 0.98, 0, 0, 0.98, 0);
@@ -1506,27 +1506,27 @@ export function buildUnikomSmartBuilding(
   pipeStub.position.set(-59.54, SW_Y - 1.34, -66.15);
   drainPipeGroup.add(pipeVert, pipeElbow, pipeStub);
 
-  // Bold lush overhanging white-blossoming shrub tumbling clearly forward over the cantilevered corner right above the black pipe (Image 2!)
+  // Lush overhanging white-blossoming shrub positioned STRICTLY OUTSIDE Smart Building East wall (x >= -58.20) so ZERO leaves clip through granite/glass!
   const overhangRng = createRng(7419);
-  const leafGeo = trackGeo(new THREE.DodecahedronGeometry(0.28, 1));
-  const bloomGeo = trackGeo(new THREE.DodecahedronGeometry(0.16, 0));
-  for (let i = 0; i < 46; i += 1) {
-    const bx = -57.75 - overhangRng() * 1.75;
-    const by = SW_Y + 0.32 + overhangRng() * 2.15;
-    const bz = -64.35 - overhangRng() * 1.9;
+  const leafGeo = trackGeo(new THREE.DodecahedronGeometry(0.18, 1));
+  const bloomGeo = trackGeo(new THREE.DodecahedronGeometry(0.095, 0));
+  for (let i = 0; i < 42; i += 1) {
+    const bx = -57.92 + overhangRng() * 0.68; // -57.92..-57.24 (always cleanly in front of eastFaceX = -58.20!)
+    const by = SW_Y + 0.42 + overhangRng() * 1.95;
+    const bz = -64.65 - overhangRng() * 1.55;
     const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? bonsaiDeepMat : bonsaiDarkMat);
-    const ls = 0.78 + overhangRng() * 0.9;
+    const ls = 0.72 + overhangRng() * 0.6;
     leaf.scale.set(ls, ls * 0.9, ls);
     leaf.position.set(bx, by, bz);
     drainPipeGroup.add(leaf);
     if (i % 4 !== 0) {
       const bloom = new THREE.Mesh(bloomGeo, kambojaWhiteMat);
-      const bs = 0.8 + overhangRng() * 0.75;
+      const bs = 0.78 + overhangRng() * 0.55;
       bloom.scale.set(bs, bs * 0.85, bs);
       bloom.position.set(
-        bx + 0.12 + (overhangRng() - 0.3) * 0.24,
-        by + (overhangRng() - 0.5) * 0.26,
-        bz + (overhangRng() - 0.4) * 0.26
+        bx + 0.1 + (overhangRng() - 0.3) * 0.16,
+        by + (overhangRng() - 0.5) * 0.18,
+        bz + (overhangRng() - 0.4) * 0.18
       );
       drainPipeGroup.add(bloom);
     }
@@ -1903,8 +1903,8 @@ export function buildUnikomSmartBuilding(
   );
   // Ground-level black-granite skirt along z = -66.45..-118.8 (leaves z = -64.4..-66.45 cantilevered open for the widened basement ramp!)
   addBox(smartGroup, 22.0, 0.46, 52.35, eastFaceX - 11.0, SW_Y + 0.21, -92.625, blackGraniteMat, undefined, true);
-  // Crisp matte white concrete underside soffit covering the widened cantilevered South corner
-  addBox(smartGroup, 3.8, 0.14, 2.08, -59.9, SW_Y + 0.42, -65.42, crispWhiteTrimMat);
+  // Crisp matte white concrete underside soffit covering the widened cantilevered South corner (strictly z = -64.47..-66.43, zero overlap with Miracle ceiling!)
+  addBox(smartGroup, 3.8, 0.14, 1.96, -59.9, SW_Y + 0.42, -65.45, crispWhiteTrimMat);
   // Crisp white horizontal belt-course separating black granite podium from 8 upper stories
   addBox(smartGroup, 22.5, 0.54, 54.8, eastFaceX - 10.8, SW_Y + baseH + 0.27, smartCenterZ, crispWhiteTrimMat);
 

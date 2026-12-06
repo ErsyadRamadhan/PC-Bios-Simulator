@@ -310,6 +310,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const horizon = street.staticGroup.getObjectByName('DipatiUkurNorthHorizonVista');
     expect(horizon).toBeDefined();
     expect(street.staticGroup.getObjectByName('DipatiUkurInDriveOverheadBillboard')).toBeDefined();
+    expect(street.staticGroup.getObjectByName('DipatiUkurRicheeseFactory')).toBeDefined();
     const horizonBox = new THREE.Box3().setFromObject(horizon!);
     expect(horizonBox.max.z).toBeLessThanOrEqual(-120.0);
 

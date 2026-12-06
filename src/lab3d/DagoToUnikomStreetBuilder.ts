@@ -16,11 +16,17 @@ import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildSppgLebakGedeBuilding } from './SppgLebakGedeBuilder';
+import { buildRicheeseFactoryBuilding } from './RicheeseFactoryBuilder';
 import { createDamagedMiracleApronTexture } from './UnikomMiracleBuilder';
 import {
   buildKampusDagoFrontParking,
   buildKampusDagoOppositeKiosks,
 } from './KampusDagoFrontAndKiosksBuilder';
+
+const INDRIVE_BILLBOARD_POSTER_URL = '/textures/unikom/poster_indrive_billboard.jpg';
+const BANDO_BACK_POSTER_URL = '/textures/unikom/poster_bando_back.jpg';
+const HARALD_BARBERSHOP_POSTER_URL = '/textures/unikom/poster_harald_barbershop.jpg';
+const HARALD_QUOTE_POSTER_URL = '/textures/unikom/poster_harald_quote.jpg';
 
 export interface DagoToUnikomStreetHandle {
   staticGroup: THREE.Group;
@@ -2172,9 +2178,6 @@ export function buildDagoToUnikomStreetCorridor(
   const gantryPostBaseMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.88, metalness: 0.08 })
   );
-  const inDriveLimeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xb4dc19, roughness: 0.38, metalness: 0.08 })
-  );
   const redTentMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xc8232c, roughness: 0.72, side: THREE.DoubleSide })
   );
@@ -2185,16 +2188,16 @@ export function buildDagoToUnikomStreetCorridor(
   // Twin Silver-Grey ACP Gantry Columns (West sidewalk x = -46.85, East sidewalk x = -30.15)
   for (const px of [-46.85, -30.15]) {
     addBox(inDriveGantry, 1.56, 3.2, 1.36, px, SW_Y + 1.6, gantryZ, gantryPostBaseMat, undefined, true);
-    addBox(inDriveGantry, 1.62, 7.55, 1.42, px, SW_Y + 6.95, gantryZ, gantryAcpMat, undefined, true);
+    addBox(inDriveGantry, 1.62, 8.15, 1.42, px, SW_Y + 7.25, gantryZ, gantryAcpMat, undefined, true);
     for (const sy of [3.3, 5.1, 6.9, 8.7, 10.5]) {
       addBox(inDriveGantry, 1.66, 0.04, 1.46, px, SW_Y + sy, gantryZ, darkSlateMat);
     }
   }
-  // Upper silver-grey ACP bridge spanning across Jl. Dipati Ukur
-  addBox(inDriveGantry, 18.4, 4.95, 1.12, -38.5, SW_Y + 8.2, gantryZ, gantryAcpMat, undefined, true);
+  // Upper silver-grey ACP bridge spanning across Jl. Dipati Ukur (matched to 2:1 real inDrive poster!)
+  addBox(inDriveGantry, 18.4, 5.65, 1.12, -38.5, SW_Y + 8.35, gantryZ, gantryAcpMat, undefined, true);
   // Subtle dark steel side bracing truss on East edge
-  addBox(inDriveGantry, 0.16, 4.7, 1.24, -31.15, SW_Y + 8.2, gantryZ, darkSlateMat);
-  addBox(inDriveGantry, 1.35, 0.14, 1.24, -30.45, SW_Y + 9.45, gantryZ, darkSlateMat);
+  addBox(inDriveGantry, 0.16, 5.4, 1.24, -31.15, SW_Y + 8.35, gantryZ, darkSlateMat);
+  addBox(inDriveGantry, 1.35, 0.14, 1.24, -30.45, SW_Y + 9.75, gantryZ, darkSlateMat);
   addBox(inDriveGantry, 1.35, 0.14, 1.24, -30.45, SW_Y + 6.95, gantryZ, darkSlateMat);
 
   // Main giant overhead billboard artwork: "SETUJU HARGANYA / inDrive ADIL RASANYA" (1024x512 procedural canvas)
@@ -2314,53 +2317,34 @@ export function buildDagoToUnikomStreetCorridor(
       roughness: 0.42,
     })
   );
-  // Main billboard frame + South-facing display plane
-  addBox(inDriveGantry, 12.45, 4.68, 0.22, -37.95, SW_Y + 8.18, gantryZ + 0.56, darkSlateMat, undefined, true);
-  const inDriveFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(12.2, 4.45)), inDriveFaceMat);
-  inDriveFace.position.set(-37.95, SW_Y + 8.18, gantryZ + 0.69);
+  // Main billboard frame + South-facing display plane (2:1 real poster_indrive_billboard.jpg!)
+  addBox(inDriveGantry, 12.1, 5.65, 0.22, -38.1, SW_Y + 8.35, gantryZ + 0.56, darkSlateMat, undefined, true);
+  const inDriveFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.8, 5.4)), inDriveFaceMat);
+  inDriveFace.position.set(-38.1, SW_Y + 8.35, gantryZ + 0.69);
   inDriveGantry.add(inDriveFace);
 
-  // Protruding 3D lime-green origami arrow cutout jutting below & right of main billboard (Photos 4 & 5!)
-  const inDriveArrowTex = (() => {
-    const res = makeCanvas(512, 256);
-    if (!res) return null;
-    const { canvas, ctx } = res;
-    ctx.fillStyle = '#b4dc19';
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.fillStyle = '#111827';
-    ctx.font = '900 94px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('inDrive', 238, 122);
-    ctx.font = '800 40px system-ui, sans-serif';
-    ctx.fillText('ADIL RASANYA', 238, 178);
-    return trackTex(configureTex(canvas, 1, 1, false));
-  })();
-  const inDriveArrowMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: inDriveArrowTex ?? undefined,
-      roughness: 0.38,
-    })
+  // Opposite North-facing (-Z) back side of overhead bando billboard (2:1 real poster_bando_back.jpg!)
+  const bandoBackFallbackMat = makeSignMat(
+    '#162d66',
+    '#3b82f6',
+    '25TH DEMOKRAT',
+    'BERSAMA RAKYAT',
+    '#ffffff',
+    '#93c5fd',
+    512,
+    256
   );
-  // Diagonal jagged lime backing plates + forward branded cutout panel
-  for (const [ax, ay, rot] of [
-    [-35.4, 5.75, 0.52],
-    [-33.6, 5.8, 0.52],
-    [-31.9, 6.25, -0.78],
-  ] as const) {
-    const fin = addBox(inDriveGantry, 1.85, 1.65, 0.14, ax, SW_Y + ay, gantryZ + 0.72, inDriveLimeMat);
-    fin.rotation.z = rot;
-  }
-  addBox(inDriveGantry, 4.65, 2.05, 0.14, -33.65, SW_Y + 6.45, gantryZ + 0.76, inDriveLimeMat, undefined, true);
-  const arrowFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.5, 1.92)), inDriveArrowMat);
-  arrowFace.position.set(-33.65, SW_Y + 6.45, gantryZ + 0.85);
-  inDriveGantry.add(arrowFace);
+  addBox(inDriveGantry, 12.1, 5.65, 0.22, -38.1, SW_Y + 8.35, gantryZ - 0.56, darkSlateMat, undefined, true);
+  const bandoBackFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.8, 5.4)), bandoBackFallbackMat);
+  bandoBackFace.position.set(-38.1, SW_Y + 8.35, gantryZ - 0.69);
+  bandoBackFace.rotation.y = Math.PI;
+  inDriveGantry.add(bandoBackFace);
 
   // 3 angled black billboard floodlight arms across top of gantry
-  for (const fx of [-42.2, -37.95, -33.7]) {
-    const arm = addBox(inDriveGantry, 0.08, 0.08, 1.35, fx, SW_Y + 10.85, gantryZ + 1.05, darkSlateMat);
+  for (const fx of [-42.2, -38.1, -34.0]) {
+    const arm = addBox(inDriveGantry, 0.08, 0.08, 1.35, fx, SW_Y + 11.45, gantryZ + 1.05, darkSlateMat);
     arm.rotation.x = 0.25;
-    addBox(inDriveGantry, 0.42, 0.14, 0.26, fx, SW_Y + 10.68, gantryZ + 1.68, darkSlateMat);
+    addBox(inDriveGantry, 0.42, 0.14, 0.26, fx, SW_Y + 11.28, gantryZ + 1.68, darkSlateMat);
   }
 
   // West Gantry Pillar Mounted Signs (facing South toward UNIKOM — Photos 1, 4, 5!)
@@ -2426,6 +2410,76 @@ export function buildDagoToUnikomStreetCorridor(
   const haraldPillarFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.44, 1.82)), haraldPillarMat);
   haraldPillarFace.position.set(-46.85, SW_Y + 4.82, gantryZ + 0.93);
   inDriveGantry.add(haraldPillarFace);
+
+  // Back (North-facing -Z) side of West-pillar quote board & Harald Barbershop sign (Image 2 right!)
+  const haraldBackQuoteTex = (() => {
+    const res = makeCanvas(512, 256);
+    if (!res) return null;
+    const { canvas, ctx } = res;
+    ctx.fillStyle = '#244b82';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 240);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'italic 700 26px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('"Pacarmu belum ada? Mungkin rambutmu', 256, 102);
+    ctx.fillText('yang salah, sini kita benerin dulu!"', 256, 146);
+    ctx.fillStyle = '#bfdbfe';
+    ctx.font = '700 18px system-ui, sans-serif';
+    ctx.fillText('www.haraldbarbershop.com', 256, 212);
+    return trackTex(configureTex(canvas, 1, 1, false));
+  })();
+  const haraldBackQuoteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: haraldBackQuoteTex ?? undefined, roughness: 0.44 })
+  );
+  addBox(inDriveGantry, 2.55, 1.25, 0.16, -46.85, SW_Y + 6.55, gantryZ - 0.82, darkSlateMat, undefined, true);
+  const backQuoteFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.45, 1.16)), haraldBackQuoteMat);
+  backQuoteFace.position.set(-46.85, SW_Y + 6.55, gantryZ - 0.92);
+  backQuoteFace.rotation.y = Math.PI;
+  inDriveGantry.add(backQuoteFace);
+
+  addBox(inDriveGantry, 2.55, 1.92, 0.18, -46.85, SW_Y + 4.82, gantryZ - 0.82, darkSlateMat, undefined, true);
+  const haraldPillarBackFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.44, 1.82)), haraldPillarMat);
+  haraldPillarBackFace.position.set(-46.85, SW_Y + 4.82, gantryZ - 0.93);
+  haraldPillarBackFace.rotation.y = Math.PI;
+  inDriveGantry.add(haraldPillarBackFace);
+
+  // Load real high-res poster textures for inDrive front, back bando billboard & Harald Barbershop pillar sign
+  let streetDisposed = false;
+  const canLoadStreetPosters =
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '');
+  if (canLoadStreetPosters) {
+    const streetPosterLoader = new THREE.TextureLoader();
+    const bindStreetPoster = (url: string, targetMat: THREE.MeshStandardMaterial) => {
+      streetPosterLoader.load(
+        url,
+        (loadedTex) => {
+          if (streetDisposed) {
+            loadedTex.dispose();
+            return;
+          }
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          loadedTex.anisotropy = 8;
+          loadedTex.needsUpdate = true;
+          trackTex(loadedTex);
+          targetMat.map = loadedTex;
+          targetMat.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          // Keep procedural fallback texture on network error
+        }
+      );
+    };
+    bindStreetPoster(INDRIVE_BILLBOARD_POSTER_URL, inDriveFaceMat);
+    bindStreetPoster(BANDO_BACK_POSTER_URL, bandoBackFallbackMat);
+    bindStreetPoster(HARALD_BARBERSHOP_POSTER_URL, haraldPillarMat);
+    bindStreetPoster(HARALD_QUOTE_POSTER_URL, haraldQuoteMat);
+  }
 
   // 3) Classic red-white-blue striped cylindrical barber pole on East edge of Harald sign
   const barberPoleTex = (() => {
@@ -2536,13 +2590,16 @@ export function buildDagoToUnikomStreetCorridor(
   const hbFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.1, 2.48)), horizonBillboardMat);
   hbFace.position.set(-38.5, SW_Y + 7.95, -151.85);
   northHorizon.add(hbFace);
-  // Muted low-rise urban building silhouettes flanking North Dipati Ukur extension (strictly clear of Harald building z = -126.1..-134.9)
+  // 1:1 Realistic 2-Story Richeese Factory Jl. Dipati Ukur directly across from Harald Barbershop (z = -121.5..-139.0)
+  const richeeseFactory = buildRicheeseFactoryBuilding({ groundY: SW_Y });
+  northHorizon.add(richeeseFactory.group);
+
+  // Muted low-rise urban building silhouettes flanking North Dipati Ukur extension (strictly clear of Harald & Richeese Factory)
   const northBlocks: Array<[number, number, number, number, number, THREE.Material, THREE.Material]> = [
     [-55.8, -146, 13.0, 10.4, 16.0, creamFacadeMat, roofDarkMat],
     [-56.2, -166, 13.5, 11.8, 18.0, whiteMat, roofBrownMat],
     [-55.6, -188, 12.8, 9.2, 20.0, warmFacadeMat, roofRedMat],
     [-56.0, -210, 13.2, 10.6, 18.0, sageFacadeMat, roofDarkMat],
-    [-20.5, -130, 13.0, 9.8, 18.0, warmFacadeMat, roofRedMat],
     [-20.2, -154, 13.4, 10.8, 20.0, creamFacadeMat, roofBrownMat],
     [-20.6, -180, 12.8, 8.8, 20.0, whiteMat, roofDarkMat],
     [-20.4, -204, 13.0, 9.6, 18.0, sageFacadeMat, roofRedMat],
@@ -2635,12 +2692,24 @@ export function buildDagoToUnikomStreetCorridor(
       castShadow: false,
     });
   }
+  for (const rCar of richeeseFactory.carSlots) {
+    dynamicSubtrees.push(rCar.carRoot);
+    curbsideCarManager.registerSlot({
+      carRoot: rCar.carRoot,
+      fallbackGroup: rCar.fallbackGroup,
+      variant: rCar.variant,
+      bodyHex: rCar.bodyHex,
+      targetLength: rCar.targetLength,
+      castShadow: false,
+    });
+  }
   const curbsideBikeManager = createOpenSourceMotorcycleManager();
   for (const bSlot of [
     ...unikommart.bikeSlots,
     ...unikomBuildings.miracleBikeSlots,
     ...unikomBuildings.miracleExtraBikeSlots,
     ...warungSpg.bikeSlots,
+    ...richeeseFactory.bikeSlots,
     ...(kampusDagoFront.bikeSlots ?? []),
     ...(oppositeKiosks.bikeSlots ?? []),
   ]) {
@@ -2841,6 +2910,7 @@ export function buildDagoToUnikomStreetCorridor(
   };
 
   const dispose = () => {
+    streetDisposed = true;
     kampusDagoFront.dispose();
     oppositeKiosks.dispose();
     unikomBuildings.dispose();
@@ -2849,6 +2919,7 @@ export function buildDagoToUnikomStreetCorridor(
     hitsRadioMain.dispose();
     oppositeSmartBlock.dispose();
     sppgLebakGede.dispose();
+    richeeseFactory.dispose();
     warungSpg.dispose();
     unikommart.dispose();
     curbsideCarManager.dispose();

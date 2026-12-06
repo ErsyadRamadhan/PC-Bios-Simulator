@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 
+const ANEKA_DIMSUM_MENU_POSTER_URL = '/textures/unikom/poster_aneka_dimsum_menu.jpg';
+const PAKET_KENYANG_POSTER_URL = '/textures/unikom/poster_paket_kenyang.jpg';
+const CUANKI_FRONT_POSTER_URL = '/textures/unikom/poster_cuanki_front.jpg';
+const CUANKI_SIDE_POSTER_URL = '/textures/unikom/poster_cuanki_side.jpg';
+const BEBEK_REMPAH_POSTER_URL = '/textures/unikom/poster_bebek_rempah_kalio.jpg';
+
 export interface UnikomNorthNeighborOptions {
   groundY: number;
 }
@@ -372,6 +378,182 @@ function createCakueSignTexture(): THREE.CanvasTexture | null {
   return configureTexture(canvas);
 }
 
+function createWeatheredAlleyConcreteTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(512, 256);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  // Base aged Bandung street concrete plaster
+  ctx.fillStyle = '#97948c';
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Subtle vertical rainwater streaks & grime
+  for (let x = 0; x < 512; x += 14) {
+    const alpha = 0.05 + ((x * 37) % 10) * 0.012;
+    ctx.fillStyle = `rgba(42, 44, 38, ${alpha.toFixed(3)})`;
+    ctx.fillRect(x, 0, 6 + (x % 5), 140 + ((x * 19) % 116));
+  }
+  // Damp mossy lower splash zone
+  const damp = ctx.createLinearGradient(0, 165, 0, 256);
+  damp.addColorStop(0, 'rgba(54, 62, 46, 0)');
+  damp.addColorStop(1, 'rgba(42, 50, 36, 0.55)');
+  ctx.fillStyle = damp;
+  ctx.fillRect(0, 165, 512, 91);
+
+  // Subtle street tags / faded stencil graffiti on lower concrete wall (Photos 1 & 2)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(24, 24, 27, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.font = 'italic 900 28px Georgia, serif';
+  ctx.fillStyle = 'rgba(30, 30, 34, 0.48)';
+  ctx.fillText('DU-100', 44, 152);
+  ctx.fillStyle = 'rgba(202, 138, 4, 0.35)';
+  ctx.fillText('BDG', 210, 178);
+  ctx.fillStyle = 'rgba(24, 24, 27, 0.45)';
+  ctx.fillText('KRN', 355, 148);
+  ctx.restore();
+
+  return configureTexture(canvas);
+}
+
+function createSpesialSambalBannerTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(512, 384);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  // Vibrant deep red background with yellow trim (Photo 3 right banner!)
+  ctx.fillStyle = '#c81e1e';
+  ctx.fillRect(0, 0, 512, 384);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(5, 5, 502, 374);
+
+  // Top 3 plated dishes: IGA BAKAR KALIO | CUMI BAKAR | UDANG CRISPY
+  const dishes = [
+    { cx: 90, title: 'IGA BAKAR KALIO', fill: '#7c2d12' },
+    { cx: 256, title: 'CUMI BAKAR', fill: '#9a3412' },
+    { cx: 422, title: 'UDANG CRISPY', fill: '#d97706' },
+  ];
+  for (const d of dishes) {
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(d.cx - 72, 20, 144, 118);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(d.cx, 78, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(d.cx - 14, 78, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = d.fill;
+    ctx.beginPath();
+    ctx.arc(d.cx + 16, 76, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#16a34a';
+    ctx.beginPath();
+    ctx.arc(d.cx + 4, 102, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Red-gold ribbon label
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(d.cx - 72, 134, 144, 24);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(d.title, d.cx, 151);
+  }
+
+  // "SPESIAL SAMBAL" heading
+  ctx.fillStyle = '#fde047';
+  ctx.font = '900 32px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SPESIAL SAMBAL', 256, 204);
+
+  // 2-column sambal menu list
+  const leftSambals = ['• SAMBAL MERAH', '• SAMBAL IJO', '• KAREDOK LEUNCA', '• SAMBAL TOMAT'];
+  const rightSambals = ['• SAMBAL TERASI', '• SAMBAL GURIH', '• SAMBAL TEMPE'];
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 22px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  leftSambals.forEach((s, i) => {
+    ctx.fillText(s, 30, 246 + i * 32);
+  });
+  rightSambals.forEach((s, i) => {
+    ctx.fillText(s, 274, 246 + i * 32);
+  });
+
+  return configureTexture(canvas);
+}
+
+function createAcCondenserFrontTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(256, 192);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  ctx.fillStyle = '#e7e5e0';
+  ctx.fillRect(0, 0, 256, 192);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 248, 184);
+
+  // Circular dark fan grille (left 2/3)
+  ctx.fillStyle = '#27272a';
+  ctx.beginPath();
+  ctx.arc(96, 98, 66, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#d4d4d8';
+  ctx.lineWidth = 3;
+  for (let r = 18; r <= 62; r += 11) {
+    ctx.beginPath();
+    ctx.arc(96, 98, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Horizontal grille louvers across fan
+  ctx.strokeStyle = '#52525b';
+  ctx.lineWidth = 2;
+  for (let y = 38; y <= 158; y += 12) {
+    ctx.beginPath();
+    ctx.moveTo(32, y);
+    ctx.lineTo(160, y);
+    ctx.stroke();
+  }
+
+  // Right-side brand badge & service panel seam
+  ctx.strokeStyle = '#a1a1aa';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(176, 12);
+  ctx.lineTo(176, 180);
+  ctx.stroke();
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(194, 34, 42, 12);
+  ctx.fillStyle = '#9ca3af';
+  for (let y = 96; y <= 156; y += 10) {
+    ctx.fillRect(190, y, 48, 4);
+  }
+
+  return configureTexture(canvas);
+}
+
+function createOpenSignTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(256, 96);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  ctx.fillStyle = '#18181b';
+  ctx.fillRect(0, 0, 256, 96);
+  ctx.strokeStyle = '#52525b';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 248, 88);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 38px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('O P E N', 128, 50);
+
+  return configureTexture(canvas);
+}
+
 export function buildUnikomNorthNeighborBlock(
   options: UnikomNorthNeighborOptions
 ): UnikomNorthNeighborHandle {
@@ -418,7 +600,51 @@ export function buildUnikomNorthNeighborBlock(
   // Materials
   const concreteFloorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xa8a59e, roughness: 0.92 }));
   const alleyConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8f8d87, roughness: 0.94 }));
-  const weatheredWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9b9890, roughness: 0.92 }));
+  const weatheredAlleyTex = trackTex(createWeatheredAlleyConcreteTexture());
+  const weatheredWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: weatheredAlleyTex ?? undefined,
+      roughness: 0.94,
+    })
+  );
+  const polycarbCanopyMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x334155,
+      roughness: 0.22,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.44,
+    })
+  );
+  const smokedMeshMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x18181b,
+      roughness: 0.55,
+      metalness: 0.18,
+      transparent: true,
+      opacity: 0.52,
+    })
+  );
+  const darkFoliageMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x264621, roughness: 0.88 }));
+  const lightAluShutterMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.42, metalness: 0.52 })
+  );
+  const acBodyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6e4df, roughness: 0.58 }));
+  const acFrontMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createAcCondenserFrontTexture()) ?? undefined,
+      roughness: 0.48,
+    })
+  );
+  const spesialSambalMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createSpesialSambalBannerTexture()) ?? undefined,
+      roughness: 0.46,
+    })
+  );
   const whiteStuccoMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xedece8, roughness: 0.78 }));
   const crispWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.62 }));
   const beigeTileWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd6d1c6, roughness: 0.74 }));
@@ -465,7 +691,36 @@ export function buildUnikomNorthNeighborBlock(
       roughness: 0.25,
     })
   );
-  const interiorWarmWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8 }));
+  const haraldPierMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x35373b, roughness: 0.82 }));
+  const haraldDarkInteriorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.85 }));
+  const haraldSlateFloorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2a2d32, roughness: 0.78 }));
+  const haraldGlossyGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x0b0f17,
+      roughness: 0.08,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.56,
+    })
+  );
+  const haraldHaloGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xf8fafc,
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+    })
+  );
+  const chromeHandleMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.16, metalness: 0.92 })
+  );
+  const openSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createOpenSignTexture()) ?? undefined,
+      roughness: 0.42,
+    })
+  );
 
   // Signage materials
   const haraldFacadeTex = trackTex(createHaraldMainFacadeTexture());
@@ -506,10 +761,18 @@ export function buildUnikomNorthNeighborBlock(
       roughness: 0.48,
     })
   );
+  const cuankiFallbackTex = trackTex(createCuankiHeaderTexture());
   const cuankiHeaderMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: trackTex(createCuankiHeaderTexture()) ?? undefined,
+      map: cuankiFallbackTex ?? undefined,
+      roughness: 0.48,
+    })
+  );
+  const cuankiSideMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: cuankiFallbackTex ?? undefined,
       roughness: 0.48,
     })
   );
@@ -531,10 +794,32 @@ export function buildUnikomNorthNeighborBlock(
   // Subtle dark drainage gutter curbs on both edges of alley
   addBox(alleyGroup, 13.6, 0.06, 0.14, -54.5, SW_Y + 0.02, -123.28, darkCharcoalMat);
   addBox(alleyGroup, 13.6, 0.06, 0.14, -54.5, SW_Y + 0.02, -125.98, darkCharcoalMat);
-  // Weathered concrete South retaining/boundary wall hugging UNIKOM's North edge
+  // Weathered concrete South retaining/boundary wall hugging UNIKOM's North edge (with subtle street weathering/graffiti)
   addBox(alleyGroup, 13.6, 2.75, 0.22, -54.6, SW_Y + 1.375, -123.26, weatheredWallMat, true);
-  // Alley mouth concrete gate pillar + electricity meter box
-  addBox(alleyGroup, 0.36, 2.65, 0.36, -48.35, SW_Y + 1.325, -123.48, weatheredWallMat, true);
+  // Concrete gateway portal archway framing the gang mouth (Photos 1 & 2: twin square columns + top lintel beam)
+  addBox(alleyGroup, 0.34, 3.05, 0.34, -48.35, SW_Y + 1.525, -123.44, weatheredWallMat, true);
+  addBox(alleyGroup, 0.34, 3.05, 0.34, -48.35, SW_Y + 1.525, -125.92, weatheredWallMat, true);
+  addBox(alleyGroup, 0.32, 0.28, 2.86, -48.35, SW_Y + 2.98, -124.68, weatheredWallMat, true);
+  // 4-pin steel electrical insulator wire rack jutting from top of concrete gang portal (Photo 2!)
+  addBox(alleyGroup, 0.06, 0.95, 0.06, -48.24, SW_Y + 3.45, -123.48, darkMetalMat);
+  addBox(alleyGroup, 0.14, 0.05, 0.62, -48.2, SW_Y + 3.85, -123.62, darkMetalMat);
+  for (let pin = 0; pin < 4; pin += 1) {
+    const ins = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 6)), crispWhiteMat);
+    ins.position.set(-48.14, SW_Y + 3.92, -123.38 - pin * 0.15);
+    alleyGroup.add(ins);
+  }
+  // Trailing leafy vine clusters cascading along the UNIKOM stone wall edge beside the gang portal
+  const vineGeo = trackGeo(new THREE.DodecahedronGeometry(0.24, 0));
+  for (const [vx, vy, vz, sc] of [
+    [-48.6, 2.82, -123.25, 1.05],
+    [-49.15, 2.68, -123.28, 0.9],
+    [-48.38, 2.98, -123.26, 0.78],
+  ] as const) {
+    const vine = new THREE.Mesh(vineGeo, darkFoliageMat);
+    vine.position.set(vx, SW_Y + vy, vz);
+    vine.scale.set(sc * 1.2, sc * 0.85, sc * 0.75);
+    alleyGroup.add(vine);
+  }
   addBox(alleyGroup, 0.24, 0.42, 0.3, -49.6, SW_Y + 1.65, -123.45, darkMetalMat);
   // Back alley wall & iron gate (~10m inside gang toward Warung Nasi Kurnia Babeh)
   addBox(alleyGroup, 0.28, 3.1, 2.95, -59.7, SW_Y + 1.55, -124.62, weatheredWallMat, true);
@@ -619,6 +904,28 @@ export function buildUnikomNorthNeighborBlock(
     }
   }
 
+  // External black steel rooftop maintenance ladder ("tangga monyet") along South-East corner (Photo 1!)
+  for (const lz of [-126.18, -126.52]) {
+    addBox(group, 0.04, 8.1, 0.04, -49.58, SW_Y + 9.85, lz, darkMetalMat);
+  }
+  for (let ly = 6.0; ly <= 13.7; ly += 0.42) {
+    addBox(group, 0.03, 0.03, 0.34, -49.58, SW_Y + ly, -126.35, darkMetalMat);
+  }
+  // North-East Floor 3 overhanging dark-steel canopy truss (Photo 1 top-right!)
+  addBox(group, 1.35, 0.06, 1.75, -49.12, SW_Y + 11.48, -133.9, darkMetalMat);
+  for (const tz of [-133.1, -133.9, -134.7]) {
+    const brace = addBox(group, 1.1, 0.04, 0.04, -49.25, SW_Y + 11.15, tz, darkMetalMat);
+    brace.rotation.z = 0.42;
+  }
+  // 2 compact split-AC outdoor condensers mounted under Floor 3 balcony ceiling soffit (Photo 1)
+  for (const acz of [-128.4, -131.6]) {
+    addBox(group, 0.32, 0.52, 0.72, -51.1, SW_Y + 10.65, acz, acBodyMat);
+    const acf = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.48)), acFrontMat);
+    acf.position.set(-50.93, SW_Y + 10.65, acz);
+    acf.rotation.y = Math.PI / 2;
+    group.add(acf);
+  }
+
   // =========================================================================
   // 3. LEFT BAY: 2-STORY EATERY + ORANGE STEEL STAIRCASE (z = -126.15..-129.55)
   // =========================================================================
@@ -631,23 +938,45 @@ export function buildUnikomNorthNeighborBlock(
     addBox(eateryGroup, 0.16, 0.02, 2.72, -51.22, SW_Y + sy, -128.05, darkCharcoalMat);
   }
 
-  // Vibrant red/yellow "PAKET KENYANG" banner above ground shutter
-  addBox(eateryGroup, 0.08, 0.92, 2.86, -49.7, SW_Y + 2.74, -128.05, darkMetalMat);
-  const paketFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.78, 0.84)), paketKenyangMat);
-  paketFace.position.set(-49.64, SW_Y + 2.74, -128.05);
+  // Crisp white structural steel corner post dividing ground-floor PAKET KENYANG & SPESIAL SAMBAL bays (Photo 3!)
+  addBox(eateryGroup, 0.12, 3.22, 0.12, -49.5, SW_Y + 1.61, -128.3, crispWhiteMat, true);
+
+  // Vibrant red/yellow "PAKET KENYANG" banner above orange stair / left bay (Photo 3 left)
+  addBox(eateryGroup, 0.08, 0.68, 1.98, -49.68, SW_Y + 2.74, -127.24, darkMetalMat);
+  const paketFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.92, 0.62)), paketKenyangMat);
+  paketFace.position.set(-49.62, SW_Y + 2.74, -127.24);
   paketFace.rotation.y = Math.PI / 2;
   eateryGroup.add(paketFace);
 
+  // Second red/yellow banner: "IGA BAKAR KALIO / CUMI BAKAR / UDANG CRISPY — SPESIAL SAMBAL" (Photo 3 right!)
+  addBox(eateryGroup, 0.08, 0.94, 1.18, -49.68, SW_Y + 2.58, -128.94, darkMetalMat);
+  const sambalFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.12, 0.88)), spesialSambalMat);
+  sambalFace.position.set(-49.62, SW_Y + 2.58, -128.94);
+  sambalFace.rotation.y = Math.PI / 2;
+  eateryGroup.add(sambalFace);
+
   // 2nd-floor projecting steel mezzanine dining deck (y = 3.2..5.55m)
   addBox(eateryGroup, 2.15, 0.16, 3.35, -50.45, SW_Y + 3.24, -127.88, darkMetalMat);
+  // Ribbed silver-grey aluminum rolling shutter behind mezzanine dining deck (Photo 3 center!)
+  addBox(eateryGroup, 0.12, 2.35, 3.1, -51.28, SW_Y + 4.48, -127.88, lightAluShutterMat);
+  for (let sy = 3.45; sy <= 5.55; sy += 0.18) {
+    addBox(eateryGroup, 0.14, 0.02, 3.08, -51.25, SW_Y + sy, -127.88, darkCharcoalMat);
+  }
   // Steel front corner columns supporting mezzanine canopy
   for (const cz of [-126.32, -129.44]) {
     addBox(eateryGroup, 0.1, 2.6, 0.1, -49.45, SW_Y + 4.5, cz, darkMetalMat);
   }
-  // Mezzanine front steel railing
+  // Mezzanine front steel railing + smoked translucent mesh infill panels + 2 angled LED floodlights (Photo 3!)
   addBox(eateryGroup, 0.05, 0.05, 3.12, -49.45, SW_Y + 4.22, -127.88, darkMetalMat);
-  for (let rz = -129.32; rz <= -126.44; rz += 0.24) {
-    addBox(eateryGroup, 0.025, 0.92, 0.025, -49.45, SW_Y + 3.74, rz, darkMetalMat);
+  addBox(eateryGroup, 0.03, 0.86, 3.04, -49.46, SW_Y + 3.74, -127.88, smokedMeshMat);
+  for (let rz = -129.32; rz <= -126.44; rz += 0.58) {
+    addBox(eateryGroup, 0.04, 0.92, 0.04, -49.45, SW_Y + 3.74, rz, darkMetalMat);
+  }
+  for (const lz of [-127.15, -128.7]) {
+    const lampArm = addBox(eateryGroup, 0.24, 0.04, 0.04, -49.35, SW_Y + 4.28, lz, darkMetalMat);
+    lampArm.rotation.z = 0.35;
+    addBox(eateryGroup, 0.08, 0.14, 0.22, -49.25, SW_Y + 4.35, lz, darkMetalMat);
+    addBox(eateryGroup, 0.04, 0.1, 0.18, -49.28, SW_Y + 4.35, lz, warmGlowMat);
   }
   // Warm interior mezzanine dining tables, stools & warm lamp
   for (const tz of [-127.2, -128.55]) {
@@ -657,21 +986,33 @@ export function buildUnikomNorthNeighborBlock(
   }
   addBox(eateryGroup, 0.22, 0.06, 1.8, -50.4, SW_Y + 5.45, -127.88, warmGlowMat);
 
-  // Corrugated steel roof overhang + wide "ANEKA DIMSUM | NASI GORENG | CEMILAN" header board
-  addBox(eateryGroup, 2.35, 0.1, 3.55, -50.38, SW_Y + 5.82, -127.88, darkMetalMat, true);
-  addBox(eateryGroup, 0.1, 1.02, 3.36, -49.42, SW_Y + 5.26, -127.88, darkMetalMat);
-  const dimsumFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.26, 0.94)), dimsumBannerMat);
-  dimsumFace.position.set(-49.36, SW_Y + 5.26, -127.88);
+  // Translucent smoked polycarbonate canopy roof + dark steel purlin rafters + wide "ANEKA DIMSUM" header (Photo 3!)
+  addBox(eateryGroup, 2.38, 0.06, 3.58, -50.36, SW_Y + 5.84, -127.88, polycarbCanopyMat);
+  addBox(eateryGroup, 0.1, 0.12, 3.6, -49.22, SW_Y + 5.8, -127.88, darkMetalMat, true);
+  for (let pz = -129.55; pz <= -126.2; pz += 0.83) {
+    addBox(eateryGroup, 2.36, 0.07, 0.06, -50.36, SW_Y + 5.77, pz, darkMetalMat);
+  }
+  addBox(eateryGroup, 0.1, 1.26, 3.36, -49.42, SW_Y + 5.18, -127.88, darkMetalMat);
+  const dimsumFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.26, 1.18)), dimsumBannerMat);
+  dimsumFace.position.set(-49.36, SW_Y + 5.18, -127.88);
   dimsumFace.rotation.y = Math.PI / 2;
   eateryGroup.add(dimsumFace);
 
-  // Terracotta-orange exterior steel staircase climbing up South edge (z = -126.42) to mezzanine
+  // Terracotta-orange exterior steel staircase + vertical-bar metal security gate enclosing lower landing (Photo 3!)
   const stairSteps = 10;
   for (let i = 0; i < stairSteps; i += 1) {
     const t = i / (stairSteps - 1);
     const sx = THREE.MathUtils.lerp(-48.72, -50.42, t);
     const sy = SW_Y + 0.2 + t * 2.96;
     addBox(eateryGroup, 0.26, 0.06, 0.72, sx, sy, -126.52, orangeSteelMat, true);
+  }
+  // Vertical-bar terracotta-orange steel security gate at foot of staircase (z = -126.18..-126.92, x = -48.72)
+  addBox(eateryGroup, 0.06, 2.2, 0.06, -48.72, SW_Y + 1.1, -126.18, orangeSteelMat);
+  addBox(eateryGroup, 0.06, 2.2, 0.06, -48.72, SW_Y + 1.1, -126.9, orangeSteelMat);
+  addBox(eateryGroup, 0.06, 0.06, 0.76, -48.72, SW_Y + 2.18, -126.54, orangeSteelMat);
+  addBox(eateryGroup, 0.06, 0.06, 0.76, -48.72, SW_Y + 1.08, -126.54, orangeSteelMat);
+  for (let gz = -126.82; gz <= -126.26; gz += 0.11) {
+    addBox(eateryGroup, 0.025, 2.12, 0.025, -48.72, SW_Y + 1.1, gz, orangeSteelMat);
   }
   // Sloped orange steel stair stringers & balustrade frame
   const stairDx = -50.42 - -48.72;
@@ -705,32 +1046,121 @@ export function buildUnikomNorthNeighborBlock(
 
   // Crisp matte-white upper facade cladding with glowing royal-blue H + HARALD lettering
   addBox(haraldGroup, 0.28, 3.85, 5.05, -49.7, SW_Y + 5.45, -132.18, crispWhiteMat, true);
+  // Dark leafy vertical-garden accent strip on South edge beside mezzanine (Photo 2 center!)
+  addBox(haraldGroup, 0.14, 2.25, 0.56, -49.52, SW_Y + 4.7, -129.88, darkFoliageMat);
   const haraldFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.92, 3.72)), haraldFacadeMat);
   haraldFace.position.set(-49.54, SW_Y + 5.45, -132.18);
   haraldFace.rotation.y = Math.PI / 2;
   haraldGroup.add(haraldFace);
-
-  // Ground-floor recessed glass barbershop interior (y = 0..3.52m)
-  addBox(haraldGroup, 3.2, 3.52, 4.9, -51.45, SW_Y + 1.76, -132.18, interiorWarmWallMat);
-  // Bright barbershop ceiling strip lights
-  for (const lz of [-130.8, -132.2, -133.6]) {
-    addBox(haraldGroup, 1.8, 0.05, 0.22, -51.1, SW_Y + 3.42, lz, warmGlowMat);
+  // 2 angled black LED floodlight projectors below HARALD fascia (Photo 3 right!)
+  for (const lz of [-130.7, -133.6]) {
+    const arm = addBox(haraldGroup, 0.42, 0.04, 0.04, -49.36, SW_Y + 3.68, lz, darkMetalMat);
+    arm.rotation.z = 0.25;
+    addBox(haraldGroup, 0.1, 0.14, 0.22, -49.18, SW_Y + 3.75, lz, darkMetalMat);
   }
-  // Wall mirrors & 3 dark barber chairs inside
-  for (const cz of [-130.65, -132.15, -133.65]) {
-    addBox(haraldGroup, 0.06, 1.45, 0.85, -52.85, SW_Y + 1.65, cz, mirrorMat);
-    addBox(haraldGroup, 0.56, 0.14, 0.56, -51.75, SW_Y + 0.55, cz, darkCharcoalMat);
-    addBox(haraldGroup, 0.14, 0.65, 0.52, -51.5, SW_Y + 0.92, cz, darkCharcoalMat);
+
+  // Twin stacked white split-AC outdoor condenser units on steel wall brackets on South recess wall (far-left of pintu harald!)
+  for (const acY of [1.32, 2.22]) {
+    addBox(haraldGroup, 0.42, 0.62, 0.58, -49.95, SW_Y + acY, -129.86, acBodyMat, true);
+    const acFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.54, 0.56)), acFrontMat);
+    acFace.position.set(-49.73, SW_Y + acY, -129.86);
+    acFace.rotation.y = Math.PI / 2;
+    haraldGroup.add(acFace);
+    for (const bz of [-129.66, -130.06]) {
+      addBox(haraldGroup, 0.46, 0.04, 0.04, -49.95, SW_Y + acY - 0.33, bz, darkMetalMat);
+    }
+  }
+  // Vertical insulated copper AC refrigerant pipe running down recess corner
+  addBox(haraldGroup, 0.06, 2.6, 0.06, -50.16, SW_Y + 1.4, -129.58, darkCharcoalMat);
+
+  // Dark slate-tiled front porch & ceiling soffit
+  addBox(haraldGroup, 1.05, 0.06, 4.95, -49.92, SW_Y + 0.03, -132.22, haraldSlateFloorMat);
+  addBox(haraldGroup, 0.82, 0.16, 4.98, -49.95, SW_Y + 3.52, -132.22, haraldPierMat);
+
+  // Deep moody charcoal-black luxury barbershop interior (x = -50.25 .. -53.2)
+  addBox(haraldGroup, 3.0, 3.5, 4.9, -51.75, SW_Y + 1.75, -132.22, haraldDarkInteriorMat);
+  // 4 signature glowing white circular halo/ring pendant ceiling lamps + mini globe bulbs visible through dark glass
+  const haloRingGeo = trackGeo(new THREE.TorusGeometry(0.18, 0.018, 8, 20));
+  const haloStemGeo = trackGeo(new THREE.CylinderGeometry(0.012, 0.012, 0.58, 6));
+  const haloBulbGeo = trackGeo(new THREE.SphereGeometry(0.048, 8, 6));
+  for (const hz of [-130.95, -132.45, -133.15, -134.15]) {
+    const ring = new THREE.Mesh(haloRingGeo, haraldHaloGlowMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(-50.85, SW_Y + 2.86, hz);
+    const stem = new THREE.Mesh(haloStemGeo, darkMetalMat);
+    stem.position.set(-50.85, SW_Y + 3.18, hz);
+    const bulb = new THREE.Mesh(haloBulbGeo, haraldHaloGlowMat);
+    bulb.position.set(-51.1, SW_Y + 2.52, hz);
+    haraldGroup.add(ring, stem, bulb);
+  }
+  // Dark mirrors & 3 black leather barber chairs inside
+  for (const cz of [-130.9, -132.35, -133.9]) {
+    addBox(haraldGroup, 0.06, 1.45, 0.82, -52.95, SW_Y + 1.65, cz, mirrorMat);
+    addBox(haraldGroup, 0.56, 0.14, 0.56, -51.85, SW_Y + 0.55, cz, darkCharcoalMat);
+    addBox(haraldGroup, 0.14, 0.65, 0.52, -51.6, SW_Y + 0.92, cz, darkCharcoalMat);
     const base = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.28, 0.45, 10)), silverAcpMat);
-    base.position.set(-51.75, SW_Y + 0.24, cz);
+    base.position.set(-51.85, SW_Y + 0.24, cz);
     haraldGroup.add(base);
   }
-  // Translucent dark-framed storefront glass & mullions
-  addBox(haraldGroup, 0.08, 3.48, 4.85, -49.82, SW_Y + 1.74, -132.18, glassPaneMat);
-  for (const mz of [-134.55, -133.1, -131.25, -129.8]) {
-    addBox(haraldGroup, 0.1, 3.52, 0.08, -49.8, SW_Y + 1.76, mz, darkMetalMat);
+
+  // Recessed glossy dark-tinted frameless glass storefront (x = -50.22) + center swing door
+  addBox(haraldGroup, 0.06, 3.46, 4.82, -50.22, SW_Y + 1.74, -132.22, haraldGlossyGlassMat);
+  // Subtle frameless door perimeter seam lines around center swing door (z = -132.22..-133.24)
+  addBox(haraldGroup, 0.08, 2.38, 0.025, -50.2, SW_Y + 1.2, -132.24, darkMetalMat);
+  addBox(haraldGroup, 0.08, 2.38, 0.025, -50.2, SW_Y + 1.2, -133.22, darkMetalMat);
+  addBox(haraldGroup, 0.08, 0.025, 1.0, -50.2, SW_Y + 2.39, -132.73, darkMetalMat);
+  // Brushed-chrome vertical tubular C-pull handle on center frameless glass door
+  const pullBar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.58, 10)), chromeHandleMat);
+  pullBar.position.set(-50.11, SW_Y + 1.12, -133.08);
+  haraldGroup.add(pullBar);
+  for (const hy of [0.88, 1.36]) {
+    addBox(haraldGroup, 0.12, 0.028, 0.028, -50.17, SW_Y + hy, -133.08, chromeHandleMat);
   }
-  addBox(haraldGroup, 0.12, 0.14, 4.92, -49.78, SW_Y + 3.52, -132.18, darkMetalMat);
+  // Small hanging "OPEN" plaque inside center glass door
+  addBox(haraldGroup, 0.03, 0.14, 0.34, -50.17, SW_Y + 1.9, -132.54, darkCharcoalMat);
+  const openFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.32, 0.12)), openSignMat);
+  openFace.position.set(-50.15, SW_Y + 1.9, -132.54);
+  openFace.rotation.y = Math.PI / 2;
+  haraldGroup.add(openFace);
+
+  // 3 wide matte charcoal-grey concrete storefront piers in front of recessed glass (z = -130.42, -132.00, -133.46)
+  for (const [pz, hasSconce] of [
+    [-130.42, false],
+    [-132.0, true],
+    [-133.46, true],
+  ] as const) {
+    addBox(haraldGroup, 0.46, 3.52, 0.44, -49.88, SW_Y + 1.76, pz, haraldPierMat, true);
+    if (hasSconce) {
+      addBox(haraldGroup, 0.08, 0.11, 0.18, -49.62, SW_Y + 1.98, pz, darkCharcoalMat);
+      addBox(haraldGroup, 0.06, 0.02, 0.14, -49.62, SW_Y + 2.04, pz, warmGlowMat);
+      addBox(haraldGroup, 0.06, 0.02, 0.14, -49.62, SW_Y + 1.92, pz, warmGlowMat);
+    }
+  }
+
+  // Outdoor black metal cafe side tables & slim waiting chairs on dark slate porch (ZERO people, clear of scooters!)
+  const cafeTableTopGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.025, 14));
+  const cafeTableLegGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.022, 0.48, 8));
+  for (const tz of [-131.22, -134.16]) {
+    const top = new THREE.Mesh(cafeTableTopGeo, darkCharcoalMat);
+    top.position.set(-49.68, SW_Y + 0.52, tz);
+    const leg = new THREE.Mesh(cafeTableLegGeo, darkMetalMat);
+    leg.position.set(-49.68, SW_Y + 0.28, tz);
+    haraldGroup.add(top, leg);
+    // Pair of slim black metal waiting chairs flanking each small round side table
+    for (const side of [-1, 1] as const) {
+      const chZ = tz + side * 0.34;
+      addBox(haraldGroup, 0.38, 0.03, 0.36, -49.76, SW_Y + 0.46, chZ, darkCharcoalMat);
+      addBox(haraldGroup, 0.03, 0.4, 0.34, -49.93, SW_Y + 0.67, chZ, darkCharcoalMat);
+      for (const [lx, lz] of [
+        [-49.92, chZ - 0.15],
+        [-49.6, chZ - 0.15],
+        [-49.92, chZ + 0.15],
+        [-49.6, chZ + 0.15],
+      ] as const) {
+        addBox(haraldGroup, 0.022, 0.44, 0.022, lx, SW_Y + 0.24, lz, darkMetalMat);
+      }
+    }
+  }
   group.add(haraldGroup);
 
   // =========================================================================
@@ -755,12 +1185,26 @@ export function buildUnikomNorthNeighborBlock(
   ] as const) {
     addBox(cuankiCart, 0.05, 0.74, 0.05, cx, 1.4, cz, crispWhiteMat);
   }
-  // "CUANKI CUAIN" cream/orange header fascia
+  // "CUANKI CUAIN" front/back long header fascia + "CUANKI CUAN" South/North side header fascias
   addBox(cuankiCart, 0.82, 0.3, 1.62, 0, 1.88, 0, crispWhiteMat);
-  const cuankiFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.56, 0.26)), cuankiHeaderMat);
-  cuankiFace.position.set(0.42, 1.88, 0);
-  cuankiFace.rotation.y = Math.PI / 2;
-  cuankiCart.add(cuankiFace);
+  for (const [fx, ry] of [
+    [0.42, Math.PI / 2],
+    [-0.42, -Math.PI / 2],
+  ] as const) {
+    const cuankiFrontFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.58, 0.28)), cuankiHeaderMat);
+    cuankiFrontFace.position.set(fx, 1.88, 0);
+    cuankiFrontFace.rotation.y = ry;
+    cuankiCart.add(cuankiFrontFace);
+  }
+  for (const [fz, ry] of [
+    [0.82, 0],
+    [-0.82, Math.PI],
+  ] as const) {
+    const cuankiSideFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.8, 0.26)), cuankiSideMat);
+    cuankiSideFace.position.set(0, 1.88, fz);
+    cuankiSideFace.rotation.y = ry;
+    cuankiCart.add(cuankiSideFace);
+  }
   // Spoked bicycle wheels on East & West sides
   const wheelRingGeo = trackGeo(new THREE.TorusGeometry(0.32, 0.03, 6, 16));
   for (const wx of [-0.42, 0.42]) {
@@ -787,17 +1231,17 @@ export function buildUnikomNorthNeighborBlock(
   cakueRoof.rotation.z = -0.1;
   group.add(cakueCart);
 
-  // 5C. Royal-blue steel pole + double-sided "BEBEK REMPAH KALIO — JOHEN" projecting sign (maxX <= -47.2)
+  // 5C. Royal-blue steel pole + double-sided "BEBEK REMPAH KALIO — JOHEN" projecting sign (4:3 real poster, maxX <= -47.2)
   const bebekPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.065, 4.9, 8)), royalBluePoleMat);
   bebekPole.position.set(-47.95, SW_Y + 2.45, -125.55);
   group.add(bebekPole);
-  addBox(group, 1.48, 0.96, 0.12, -48.05, SW_Y + 4.25, -125.55, darkMetalMat, true);
+  addBox(group, 1.48, 1.12, 0.12, -48.05, SW_Y + 4.3, -125.55, darkMetalMat, true);
   for (const [dz, ry] of [
     [0.068, 0],
     [-0.068, Math.PI],
   ] as const) {
-    const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.4, 0.88)), bebekSignMat);
-    face.position.set(-48.05, SW_Y + 4.25, -125.55 + dz);
+    const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.4, 1.04)), bebekSignMat);
+    face.position.set(-48.05, SW_Y + 4.3, -125.55 + dz);
     face.rotation.y = ry;
     group.add(face);
   }
@@ -839,7 +1283,43 @@ export function buildUnikomNorthNeighborBlock(
     group.add(bike);
   });
 
+  let disposed = false;
+  const canLoadExternalPoster =
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '');
+  if (canLoadExternalPoster) {
+    const posterLoader = new THREE.TextureLoader();
+    const bindPoster = (url: string, targetMat: THREE.MeshStandardMaterial) => {
+      posterLoader.load(
+        url,
+        (loadedTex) => {
+          if (disposed) {
+            loadedTex.dispose();
+            return;
+          }
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          loadedTex.anisotropy = 8;
+          loadedTex.needsUpdate = true;
+          trackTex(loadedTex);
+          targetMat.map = loadedTex;
+          targetMat.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          // Keep procedural fallback texture on network error
+        }
+      );
+    };
+    bindPoster(ANEKA_DIMSUM_MENU_POSTER_URL, dimsumBannerMat);
+    bindPoster(PAKET_KENYANG_POSTER_URL, paketKenyangMat);
+    bindPoster(CUANKI_FRONT_POSTER_URL, cuankiHeaderMat);
+    bindPoster(CUANKI_SIDE_POSTER_URL, cuankiSideMat);
+    bindPoster(BEBEK_REMPAH_POSTER_URL, bebekSignMat);
+  }
+
   const dispose = () => {
+    disposed = true;
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

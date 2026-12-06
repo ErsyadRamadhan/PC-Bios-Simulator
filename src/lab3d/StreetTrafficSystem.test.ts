@@ -377,6 +377,55 @@ describe('StreetTrafficSystem', () => {
     expect(car.root.position.z).toBeCloseTo(startZ, 4);
     expect(car.brakeLights?.[0].visible).toBe(true);
   });
+
+  it('triggers ragdoll collisions when fast cars or motorcycles reach a standing player across frames', () => {
+    const car = makeTrafficAgent({ id: 'fast-hit-car', currentSpeed: 9.0, cruiseSpeed: 9.0 });
+    car.root.position.set(-36.5, 0, -4.0);
+
+    let carHit: ReturnType<typeof stepStreetTraffic>['hit'] = null;
+    for (let step = 0; step < 60 && !carHit; step += 1) {
+      const res = stepStreetTraffic([car], 1 / 60, {
+        x: -36.5,
+        groundY: 0,
+        z: 0,
+        isRagdoll: false,
+      });
+      if (res.hit) {
+        carHit = res.hit;
+      }
+    }
+    expect(carHit).not.toBeNull();
+    expect(carHit!.isCar).toBe(true);
+    expect(carHit!.speed).toBeGreaterThanOrEqual(2.2);
+    expect(car.currentSpeed).toBe(0);
+
+    const motor = makeTrafficAgent({
+      id: 'fast-hit-motor',
+      kind: 'MOTOR',
+      halfWidth: 0.42,
+      halfLength: 1.0,
+      currentSpeed: 9.5,
+      cruiseSpeed: 9.5,
+    });
+    motor.root.position.set(-36.5, 0, -3.0);
+
+    let motorHit: ReturnType<typeof stepStreetTraffic>['hit'] = null;
+    for (let step = 0; step < 60 && !motorHit; step += 1) {
+      const res = stepStreetTraffic([motor], 1 / 60, {
+        x: -36.5,
+        groundY: 0,
+        z: 0,
+        isRagdoll: false,
+      });
+      if (res.hit) {
+        motorHit = res.hit;
+      }
+    }
+    expect(motorHit).not.toBeNull();
+    expect(motorHit!.isCar).toBe(false);
+    expect(motorHit!.speed).toBeGreaterThanOrEqual(2.2);
+    expect(motor.currentSpeed).toBe(0);
+  });
 });
 
 describe('TrafficAudioEngine', () => {

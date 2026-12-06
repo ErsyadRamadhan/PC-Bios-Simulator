@@ -327,6 +327,8 @@ export function stepStreetTraffic(
         lateralDist < a.halfWidth + 0.95 &&
         forwardDist > -(a.halfLength + 0.5) &&
         forwardDist < 12.0 + a.currentSpeed * 0.85;
+      const shouldHardStopContact =
+        inContactZone && (!canTriggerNewHit || a.currentSpeed < 2.2);
 
       // Physical hit check when vehicle carries momentum into a standing player
       if (canTriggerNewHit && !hit && a.currentSpeed >= 2.2 && inHitHull) {
@@ -380,10 +382,10 @@ export function stepStreetTraffic(
           });
           a.hornCooldownSec = 2.0;
         }
-      } else if (inContactZone || ragdollAheadCone) {
+      } else if (shouldHardStopContact || ragdollAheadCone) {
         blockedByPlayer = true;
         targetSpeed = 0;
-        if (inContactZone) {
+        if (shouldHardStopContact) {
           a.currentSpeed = 0;
           a.lateralVelX = 0;
           if (Math.sign((a.targetLaneX ?? ax) - ax) === Math.sign(player.x - ax)) {
@@ -472,7 +474,7 @@ export function stepStreetTraffic(
             targetSpeed = Math.min(targetSpeed, a.kind === 'MOTOR' ? 2.4 : 1.5);
           } else {
             targetSpeed = 0;
-            if (inContactZone || inHitHull) {
+            if (inHitHull) {
               a.currentSpeed = 0;
             }
           }

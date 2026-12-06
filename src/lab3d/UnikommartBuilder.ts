@@ -431,6 +431,207 @@ function createWeatheredBrickWallTexture(): THREE.CanvasTexture | null {
 }
 
 /**
+ * Dark natural Bandung stacked stone ("batu alam") masonry for the waist-high
+ * Tempat HIMA wall directly behind the yellow-flowering pergola benches.
+ */
+function createBatuAlamTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const rng = createRng(7741);
+
+  ctx.fillStyle = '#1b1d20';
+  ctx.fillRect(0, 0, 512, 256);
+
+  const rowHeights = [34, 42, 30, 44, 36, 38, 32];
+  let y = 0;
+  for (let r = 0; r < rowHeights.length; r += 1) {
+    const rh = rowHeights[r];
+    let x = -(r % 2) * 26;
+    while (x < 512) {
+      const rw = 46 + Math.floor(rng() * 54);
+      const base = 44 + Math.floor(rng() * 32);
+      const warm = Math.floor(rng() * 10);
+      ctx.fillStyle = `rgb(${base + warm}, ${base + Math.floor(warm * 0.6)}, ${base - 2})`;
+      ctx.fillRect(x + 2, y + 2, rw - 4, rh - 4);
+      // Subtle top highlight & bottom cleft shadow for natural split-stone relief
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(x + 2, y + 2, rw - 4, 3);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillRect(x + 2, y + rh - 5, rw - 4, 3);
+      x += rw;
+    }
+    y += rh;
+  }
+
+  return configureRepeatTexture(canvas, 4.5, 1, true);
+}
+
+/**
+ * Weathered grey corrugated asbestos ("asbes gelombang") roof texture matching Tempat HIMA.
+ */
+function createCorrugatedAsbestosPavilionTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const rng = createRng(7789);
+
+  ctx.fillStyle = '#8b9094';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let x = 0; x < 256; x += 12) {
+    const grad = ctx.createLinearGradient(x, 0, x + 12, 0);
+    grad.addColorStop(0, '#62686d');
+    grad.addColorStop(0.45, '#b2b7bb');
+    grad.addColorStop(0.55, '#a8aeb2');
+    grad.addColorStop(1, '#585e63');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, 0, 12, 256);
+  }
+  for (let i = 0; i < 650; i += 1) {
+    const shade = 70 + Math.floor(rng() * 85);
+    ctx.fillStyle = `rgba(${shade}, ${shade + 4}, ${shade - 4}, 0.16)`;
+    ctx.fillRect(rng() * 256, rng() * 256, 6 + rng() * 14, 2 + rng() * 8);
+  }
+
+  return configureRepeatTexture(canvas, 1.5, 6.0, true);
+}
+
+/**
+ * Small white-with-red-border campus notice sticker mounted on Tempat HIMA glass windows.
+ */
+function createHimaNoticeSignTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 128);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = '#b91c1c';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 240, 112);
+
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillRect(16, 16, 224, 32);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('PERHATIAN', 128, 33);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('AREA TEMPAT HIMA', 128, 72);
+  ctx.font = '600 14px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('JAGA KEBERSIHAN', 128, 98);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Reflective architectural dark-tinted glass for Tempat HIMA windows behind the wooden pergola.
+ */
+function createHimaPergolaGlassTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  const base = ctx.createLinearGradient(0, 0, 0, 256);
+  base.addColorStop(0, '#1d364d');
+  base.addColorStop(0.5, '#132635');
+  base.addColorStop(1, '#0c1821');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle interior room glow
+  const glow = ctx.createRadialGradient(128, 170, 12, 128, 170, 96);
+  glow.addColorStop(0, 'rgba(254, 215, 170, 0.15)');
+  glow.addColorStop(1, 'rgba(254, 215, 170, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 48, 256, 208);
+
+  // Diagonal Bandung sky & canopy reflection bands
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(0, 52);
+  ctx.lineTo(132, 0);
+  ctx.lineTo(174, 0);
+  ctx.lineTo(0, 96);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.12)';
+  ctx.beginPath();
+  ctx.moveTo(76, 256);
+  ctx.lineTo(256, 86);
+  ctx.lineTo(256, 128);
+  ctx.lineTo(120, 256);
+  ctx.closePath();
+  ctx.fill();
+
+  return configureRepeatTexture(canvas, 5, 1, true);
+}
+
+/**
+ * Soft alpha-tested hanging Allamanda vine & bright yellow flower drape card for the pergola eave.
+ */
+function createTropicalLeafBlossomCardTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const rng = createRng(8821);
+
+  ctx.clearRect(0, 0, 512, 256);
+
+  // Overlapping organic drooping tropical leaves (dense near top eave, irregular feathered tips below)
+  const leafPalette = ['#244f1c', '#2f6523', '#3d7a2b', '#4d8f34', '#5fa13c'];
+  for (let i = 0; i < 240; i++) {
+    const lx = 14 + rng() * 484;
+    const tY = rng() * rng(); // clustered toward top edge
+    const ly = 12 + tY * 214;
+    const rx = 12 + rng() * 16;
+    const ry = 6 + rng() * 8;
+    const angle = (rng() - 0.5) * 1.4;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(angle);
+    ctx.fillStyle = leafPalette[Math.floor(rng() * leafPalette.length)];
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Prominent 5-petal bright yellow Allamanda blossoms scattered organically across the vine curtain
+  for (let f = 0; f < 34; f++) {
+    const fx = 24 + rng() * 464;
+    const fy = 22 + rng() * 170;
+    const pr = 5.5 + rng() * 4;
+    ctx.save();
+    ctx.translate(fx, fy);
+    for (let p = 0; p < 5; p++) {
+      const a = (p / 5) * Math.PI * 2;
+      ctx.fillStyle = p % 2 === 0 ? '#fde047' : '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * pr * 0.72, Math.sin(a) * pr * 0.72, pr * 0.62, pr * 0.44, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.arc(0, 0, pr * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
  * Alfamart-style Unikommart lightbox signboard texture: crimson-red outer frame,
  * yellow lower accent lip, crisp white rounded pill card, bold royal-blue "Unikom"
  * + italic crimson "mart", and twin red/yellow curved underline swoops.
@@ -760,27 +961,294 @@ function createDoorPosterTexture(): THREE.CanvasTexture | null {
 }
 
 /**
- * Interior white ceramic floor tiles visible behind storefront glazing.
+ * Glossy 60x60cm cream-white ceramic floor tiles for realistic lit minimarket interior.
  */
 function createInteriorTileTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(256, 256);
+  const c = makeCanvas(512, 512);
   if (!c) return null;
   const { canvas, ctx } = c;
-  ctx.fillStyle = '#f1f5f9';
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const rng = createRng(9911);
+  const step = 128;
+  for (let row = 0; row < 4; row += 1) {
+    for (let col = 0; col < 4; col += 1) {
+      const shade = 243 + Math.floor(rng() * 8);
+      ctx.fillStyle = `rgb(${shade}, ${shade + 1}, ${Math.min(255, shade + 4)})`;
+      ctx.fillRect(col * step + 2, row * step + 2, step - 4, step - 4);
+      // Soft corner polish sheen
+      const sheen = ctx.createLinearGradient(
+        col * step,
+        row * step,
+        col * step + step,
+        row * step + step
+      );
+      sheen.addColorStop(0, 'rgba(255,255,255,0.22)');
+      sheen.addColorStop(0.55, 'rgba(255,255,255,0)');
+      sheen.addColorStop(1, 'rgba(148,163,184,0.08)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(col * step + 2, row * step + 2, step - 4, step - 4);
+    }
+  }
+
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 3;
-  for (let i = 0; i <= 256; i += 64) {
+  for (let i = 0; i <= 512; i += step) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
-    ctx.lineTo(i, 256);
+    ctx.lineTo(i, 512);
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(0, i);
-    ctx.lineTo(256, i);
+    ctx.lineTo(512, i);
     ctx.stroke();
   }
-  return configureRepeatTexture(canvas, 3, 5, true);
+  return configureRepeatTexture(canvas, 6, 13, true);
+}
+
+/**
+ * High-detail 4-tier Indonesian minimarket gondola shelf texture with foil pouches, cartons,
+ * white metal shelf lips, and red/yellow price tags.
+ */
+function createShelfProductsTexture(
+  category: 'SNACK' | 'NOODLE' | 'DRINK' | 'CARE'
+): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 512);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const palettes: Record<'SNACK' | 'NOODLE' | 'DRINK' | 'CARE', string[]> = {
+    SNACK: ['#dc2626', '#f59e0b', '#2563eb', '#16a34a', '#ea580c', '#db2777'],
+    NOODLE: ['#dc2626', '#eab308', '#15803d', '#f97316', '#ffffff', '#b91c1c'],
+    DRINK: ['#0284c7', '#16a34a', '#7c2d12', '#f59e0b', '#1d4ed8', '#ec4899'],
+    CARE: ['#0d9488', '#3b82f6', '#ec4899', '#8b5cf6', '#f8fafc', '#06b6d4'],
+  };
+  const labels: Record<'SNACK' | 'NOODLE' | 'DRINK' | 'CARE', string[]> = {
+    SNACK: ['CHIPS', 'WAFER', 'ORE', 'TATO', 'KACANG', 'CRISPY'],
+    NOODLE: ['GORENG', 'SOTO', 'CUP', 'PEDAS', 'KARI', 'AYAM'],
+    DRINK: ['TEH', 'MILK', 'KOPI', 'JUS', 'ISOTON', 'SODA'],
+    CARE: ['SHAMP', 'SABUN', 'PASTA', 'LOTION', 'FRESH', 'CLEAN'],
+  };
+  const prices = ['4.500', '8.000', '12.500', '6.200', '9.900', 'PROMO'];
+  const rng = createRng(
+    category === 'SNACK' ? 101 : category === 'NOODLE' ? 202 : category === 'DRINK' ? 303 : 404
+  );
+
+  for (let tier = 0; tier < 4; tier += 1) {
+    const shelfBottom = 114 + tier * 124;
+    const shelfTop = shelfBottom - 102;
+    // Recessed shadow bay
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, shelfTop, 512, 96);
+
+    let x = 8;
+    while (x < 486) {
+      const pw = category === 'DRINK' ? 24 + Math.floor(rng() * 14) : 34 + Math.floor(rng() * 20);
+      const ph = 58 + Math.floor(rng() * 28);
+      const color = palettes[category][Math.floor(rng() * palettes[category].length)];
+      const label = labels[category][Math.floor(rng() * labels[category].length)];
+      const py = shelfBottom - 16 - ph;
+
+      // Product package
+      ctx.fillStyle = color;
+      ctx.fillRect(x, py, pw - 4, ph);
+      // Specular pouch highlight & branded stripe
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fillRect(x + 2, py + 3, 5, ph - 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 3, py + Math.floor(ph * 0.25), pw - 10, 14);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 9px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label.slice(0, 5), x + (pw - 4) * 0.5, py + Math.floor(ph * 0.25) + 10);
+      x += pw;
+    }
+
+    // White steel shelf lip & red/yellow Alfamart-style price tag rail
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, shelfBottom - 16, 512, 16);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, shelfBottom - 11, 512, 9);
+    for (let tx = 14; tx < 490; tx += 74) {
+      ctx.fillStyle = tx % 148 === 14 ? '#facc15' : '#ffffff';
+      ctx.fillRect(tx, shelfBottom - 12, 42, 10);
+      ctx.fillStyle = '#111827';
+      ctx.font = 'bold 8px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(prices[(tx + tier) % prices.length], tx + 21, shelfBottom - 4);
+    }
+  }
+  return configureRepeatTexture(canvas, 1, 1, true);
+}
+
+/**
+ * Backlit 6-shelf glass-door minimarket beverage cooler ("KULKAS") texture.
+ */
+function createFridgeDisplayTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 512);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const bg = ctx.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, '#e0f2fe');
+  bg.addColorStop(0.5, '#bae6fd');
+  bg.addColorStop(1, '#7dd3fc');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 512);
+
+  const bottleRows = [
+    ['#38bdf8', '#0ea5e9', '#0284c7'],
+    ['#dc2626', '#16a34a', '#2563eb'],
+    ['#f59e0b', '#78350f', '#ea580c'],
+    ['#22c55e', '#10b981', '#84cc16'],
+    ['#e11d48', '#f43f5e', '#fb7185'],
+    ['#1d4ed8', '#ffffff', '#60a5fa'],
+  ];
+  const rng = createRng(7741);
+
+  for (let row = 0; row < 6; row += 1) {
+    const rackY = 74 + row * 74;
+    const colors = bottleRows[row];
+    for (let bx = 14; bx < 492; bx += 22) {
+      const col = colors[Math.floor(rng() * colors.length)];
+      const bh = 44 + Math.floor(rng() * 10);
+      const by = rackY - bh - 3;
+      // Bottle silhouette + neck + bright cap + label band
+      ctx.fillStyle = col;
+      ctx.fillRect(bx, by + 9, 16, bh - 9);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(bx + 5, by + 2, 6, 7);
+      ctx.fillStyle = col;
+      ctx.fillRect(bx + 4, by, 8, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillRect(bx + 2, by + Math.floor(bh * 0.44), 12, 10);
+    }
+    // Wire shelf rail
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(6, rackY - 3, 500, 5);
+  }
+
+  // Subtle vertical glass condensation & store light reflection streak
+  const gloss = ctx.createLinearGradient(0, 0, 512, 512);
+  gloss.addColorStop(0.18, 'rgba(255,255,255,0.28)');
+  gloss.addColorStop(0.28, 'rgba(255,255,255,0.03)');
+  gloss.addColorStop(0.68, 'rgba(255,255,255,0.18)');
+  gloss.addColorStop(0.8, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gloss;
+  ctx.fillRect(0, 0, 512, 512);
+  return configureRepeatTexture(canvas, 1, 1, true);
+}
+
+/**
+ * Top-down frosted glass ice-cream & frozen dessert chest freezer ("chiler").
+ */
+function createIceCreamFreezerTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  ctx.fillStyle = '#dbeafe';
+  ctx.fillRect(0, 0, 512, 256);
+
+  const tubColors = ['#ec4899', '#f59e0b', '#78350f', '#22c55e', '#dc2626', '#3b82f6'];
+  const rng = createRng(5150);
+  // Wire divider baskets inside freezer
+  for (let col = 0; col < 4; col += 1) {
+    const x0 = 12 + col * 124;
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(x0, 12, 114, 232);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x0, 12, 114, 232);
+    for (let r = 0; r < 3; r += 1) {
+      for (let ic = 0; ic < 2; ic += 1) {
+        const colHex = tubColors[Math.floor(rng() * tubColors.length)];
+        ctx.fillStyle = colHex;
+        ctx.fillRect(x0 + 10 + ic * 50, 22 + r * 72, 44, 58);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x0 + 14 + ic * 50, 34 + r * 72, 36, 16);
+      }
+    }
+  }
+  // Frosted center sliding seam + glass glare
+  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  ctx.fillRect(0, 0, 512, 256);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(252, 0, 8, 256);
+  return configureRepeatTexture(canvas, 1, 1, true);
+}
+
+/**
+ * Glowing cashier POS touchscreen + itemized Rp receipt & QRIS checkout screen.
+ */
+function createPosScreenTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 192);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 256, 192);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(0, 0, 256, 26);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 12px Arial, sans-serif';
+  ctx.fillText('UNIKOMMART POS • KASIR 01', 10, 17);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(10, 34, 146, 146);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '11px monospace';
+  ctx.fillText('1x TEH BOTOL   4.500', 16, 54);
+  ctx.fillText('2x MIE CUP    11.000', 16, 74);
+  ctx.fillText('1x ROTI KEJU   8.500', 16, 94);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('TOTAL: Rp 24.000', 16, 134);
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(16, 146, 134, 24);
+  ctx.fillStyle = '#052e16';
+  ctx.font = 'bold 12px Arial, sans-serif';
+  ctx.fillText('BAYAR / QRIS [OK]', 26, 162);
+
+  // Mini QRIS keypad card on right side
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(166, 34, 80, 146);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 11px Arial, sans-serif';
+  ctx.fillText('QRIS PAY', 182, 52);
+  for (let y = 62; y < 126; y += 8) {
+    for (let x = 178; x < 234; x += 8) {
+      if (((x + y) / 8) % 2 === 0 || (x === 178 && y === 62)) {
+        ctx.fillRect(x, y, 6, 6);
+      }
+    }
+  }
+  return configureRepeatTexture(canvas, 1, 1, true);
+}
+
+/**
+ * Crisp hanging interior category/aisle header signboard.
+ */
+function createUnikommartInteriorSignTexture(
+  title: string,
+  subtitle: string,
+  bgHex: string
+): THREE.CanvasTexture | null {
+  const c = makeCanvas(512, 160);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 140, 512, 20);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 42px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(title, 256, 76);
+  ctx.fillStyle = '#fef08a';
+  ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(subtitle, 256, 118);
+  return configureRepeatTexture(canvas, 1, 1, true);
 }
 
 /**
@@ -960,6 +1428,25 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const windowFooterTex = trackTex(createStoreWindowFooterTexture());
   const doorPosterTex = trackTex(createDoorPosterTexture());
   const interiorTileTex = trackTex(createInteriorTileTexture());
+  const snackShelfTex = trackTex(createShelfProductsTexture('SNACK'));
+  const noodleShelfTex = trackTex(createShelfProductsTexture('NOODLE'));
+  const drinkShelfTex = trackTex(createShelfProductsTexture('DRINK'));
+  const careShelfTex = trackTex(createShelfProductsTexture('CARE'));
+  const fridgeDisplayTex = trackTex(createFridgeDisplayTexture());
+  const iceCreamFreezerTex = trackTex(createIceCreamFreezerTexture());
+  const posScreenTex = trackTex(createPosScreenTexture());
+  const kasirSignTex = trackTex(
+    createUnikommartInteriorSignTexture('KASIR • CHECKOUT', 'BAYAR TUNAI & QRIS', '#b91c1c')
+  );
+  const minumanSignTex = trackTex(
+    createUnikommartInteriorSignTexture('MINUMAN DINGIN', 'AIR MINERAL • KOPI • TEH', '#0369a1')
+  );
+  const snackSignTex = trackTex(
+    createUnikommartInteriorSignTexture('SNACK & MIE INSTAN', 'HEMAT SETIAP HARI', '#b91c1c')
+  );
+  const chillerSignTex = trackTex(
+    createUnikommartInteriorSignTexture('ES KRIM & CHILLER', 'PROMO SPESIAL', '#1d4ed8')
+  );
 
   const whiteWallMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xf1eee8, roughness: 0.84, metalness: 0.02 })
@@ -1127,9 +1614,79 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: interiorTileTex ?? undefined,
-      roughness: 0.52,
-      metalness: 0.05,
+      roughness: 0.28,
+      metalness: 0.08,
     })
+  );
+  const snackShelfMat = trackMat(
+    new THREE.MeshStandardMaterial({ map: snackShelfTex ?? undefined, roughness: 0.42 })
+  );
+  const noodleShelfMat = trackMat(
+    new THREE.MeshStandardMaterial({ map: noodleShelfTex ?? undefined, roughness: 0.42 })
+  );
+  const drinkShelfMat = trackMat(
+    new THREE.MeshStandardMaterial({ map: drinkShelfTex ?? undefined, roughness: 0.42 })
+  );
+  const careShelfMat = trackMat(
+    new THREE.MeshStandardMaterial({ map: careShelfTex ?? undefined, roughness: 0.42 })
+  );
+  const fridgeDisplayMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: fridgeDisplayTex ?? undefined,
+      emissive: 0xbae6fd,
+      emissiveMap: fridgeDisplayTex ?? undefined,
+      emissiveIntensity: 0.55,
+      roughness: 0.16,
+      metalness: 0.12,
+    })
+  );
+  const iceCreamFreezerMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: iceCreamFreezerTex ?? undefined,
+      emissive: 0xe0f2fe,
+      emissiveIntensity: 0.25,
+      roughness: 0.18,
+      metalness: 0.1,
+    })
+  );
+  const posScreenMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: posScreenTex ?? undefined,
+      emissive: 0xffffff,
+      emissiveMap: posScreenTex ?? undefined,
+      emissiveIntensity: 0.65,
+      roughness: 0.2,
+    })
+  );
+  const kasirSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: kasirSignTex ?? undefined,
+      emissive: 0x7f1d1d,
+      emissiveIntensity: 0.25,
+      roughness: 0.3,
+    })
+  );
+  const minumanSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: minumanSignTex ?? undefined,
+      emissive: 0x0c4a6e,
+      emissiveIntensity: 0.25,
+      roughness: 0.3,
+    })
+  );
+  const snackSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: snackSignTex ?? undefined,
+      emissive: 0x7f1d1d,
+      emissiveIntensity: 0.22,
+      roughness: 0.3,
+    })
+  );
+  const chillerSignMat = trackMat(
+    new THREE.MeshStandardMaterial({ map: chillerSignTex ?? undefined, roughness: 0.32 })
   );
   const doormatRedMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.94 })
@@ -1199,7 +1756,55 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     new THREE.MeshStandardMaterial({ color: 0x6ba23a, roughness: 0.76 })
   );
   const yellowBlossomMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.6 })
+    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.52 })
+  );
+  const batuAlamTex = trackTex(createBatuAlamTexture());
+  const batuAlamMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: batuAlamTex ? 0xffffff : 0x374151,
+      map: batuAlamTex ?? undefined,
+      roughness: 0.92,
+      metalness: 0.04,
+    })
+  );
+  const himaRoyalBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38, metalness: 0.36 })
+  );
+  const himaPergolaGlassTex = trackTex(createHimaPergolaGlassTexture());
+  const himaDarkGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: himaPergolaGlassTex ? 0xffffff : 0x152736,
+      map: himaPergolaGlassTex ?? undefined,
+      roughness: 0.12,
+      metalness: 0.66,
+    })
+  );
+  const vineCardTex = trackTex(createTropicalLeafBlossomCardTexture());
+  const vineCardMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: vineCardTex ?? undefined,
+      alphaTest: 0.35,
+      roughness: 0.78,
+      side: THREE.DoubleSide,
+    })
+  );
+  const asbestosPavTex = trackTex(createCorrugatedAsbestosPavilionTexture());
+  const asbestosPavMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: asbestosPavTex ? 0xffffff : 0x9ca3af,
+      map: asbestosPavTex ?? undefined,
+      roughness: 0.84,
+      metalness: 0.08,
+    })
+  );
+  const himaNoticeTex = trackTex(createHimaNoticeSignTexture());
+  const noticeSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: himaNoticeTex ?? undefined,
+      roughness: 0.4,
+    })
   );
   const bananaStemMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x5c7c32, roughness: 0.85 })
@@ -1260,19 +1865,19 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
 
   const rightApronW = Math.max(2.5, pavBackLocalX - swInnerLocalX + 0.1);
   const rightApronCenterX = swInnerLocalX + rightApronW * 0.5;
-  addBox(group, rightApronW, 1.3, 10.6, rightApronCenterX, -0.65, 13.6, darkBaseMat, false, true);
-  // Right 3-car parking apron in front of 10.4m yellow-flowering dining pavilion (worldZ = +3.6 .. +14.2)
-  addBox(group, rightApronW, 0.04, 10.6, rightApronCenterX, 0.015, 13.6, apronMat, false, true);
+  addBox(group, rightApronW, 1.3, 7.0, rightApronCenterX, -0.65, 11.8, darkBaseMat, false, true);
+  // Right 2-car parking apron in front of shortened 6.8m yellow-flowering Tempat HIMA pergola (worldZ = +3.6 .. +10.6)
+  addBox(group, rightApronW, 0.04, 7.0, rightApronCenterX, 0.015, 11.8, apronMat, false, true);
 
   // Bandung striped terrazzo sidewalk overlay across full 32m Unikommart frontage (worldX = -35.08..-32.82)
   addBox(group, 2.26, 0.006, 32.0, swInnerLocalX - 1.15, 0.017, 3.4, terrazzoMat, false, true);
 
-  // Faded yellow parking bay lines across main apron + right 3-car bay (anchored near store/dining pavilion)
+  // Faded yellow parking bay lines across main apron + right 2-car bay (anchored near store/pergola)
   const mainBayX = Math.min(-3.8, apronBaseRefLocalX + 5.2);
   for (const lz of [-5.6, -0.2, 3.8, 7.6]) {
     addBox(group, 4.6, 0.01, 0.11, mainBayX, 0.038, lz, paintLineYellowMat, false, true);
   }
-  for (const lz of [8.7, 11.9, 15.1, 18.3]) {
+  for (const lz of [8.7, 11.9, 15.1]) {
     addBox(group, 4.4, 0.01, 0.11, apronBaseRefLocalX + 3.0, 0.038, lz, paintLineYellowMat, false, true);
   }
   for (const [bx, bz] of [
@@ -1407,61 +2012,204 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   group.add(terraceTable);
 
   // =========================================================================
-  // 3. MAIN STORE SHELL & LIT RECESSED 3D MINIMARKET INTERIOR
-  //    (True 1:1 Height: 2.70m clear glazing above 0.72m porch, 4.30m wall top!)
+  // 3. MAIN STORE SHELL & SPACIOUS 8.0m DEEP WALK-IN INTERIOR WITH REALISTIC PBR ASSETS
   // =========================================================================
-  addBox(group, 3.8, 4.3, 17.0, 5.45, 2.15, -0.2, whiteWallMat, true, true);
-  addBox(group, 3.6, 4.3, 0.3, 1.8, 2.15, -8.55, whiteWallMat, true, true);
-  addBox(group, 3.6, 4.3, 0.3, 1.8, 2.15, 8.15, whiteWallMat, true, true);
-  addBox(group, 0.18, 2.74, 16.4, 3.55, 2.09, -0.2, soffitWhiteMat, false, true);
-  addBox(group, 3.6, 0.06, 16.4, 1.8, 0.71, -0.2, interiorTileMat, false, true);
-  addBox(group, 3.6, 0.14, 16.4, 1.8, 3.46, -0.2, soffitWhiteMat, false, true);
+  // Exterior back wall at localX = 7.32 (worldX = -12.36), glossy floor, airy 3.58m ceiling & accent stripe
+  addBox(group, 0.24, 4.3, 17.0, 7.32, 2.15, -0.2, whiteWallMat, true, true);
+  addBox(group, 7.45, 4.3, 0.3, 3.725, 2.15, -8.55, whiteWallMat, true, true);
+  addBox(group, 7.45, 4.3, 0.3, 3.725, 2.15, 8.15, whiteWallMat, true, true);
+  addBox(group, 0.14, 2.86, 16.4, 7.18, 2.15, -0.2, soffitWhiteMat, false, true);
+  addBox(group, 7.15, 0.06, 16.4, 3.575, 0.71, -0.2, interiorTileMat, false, true);
+  addBox(group, 7.15, 0.14, 16.4, 3.575, 3.58, -0.2, soffitWhiteMat, false, true);
 
-  // Overhead bright LED fluorescent tube rows inside store
-  for (const lz of [-6.0, -0.2, 5.4]) {
-    addBox(group, 0.24, 0.05, 4.0, 1.4, 3.36, lz, ledStripMat, false, false);
-    addBox(group, 0.24, 0.05, 4.0, 2.75, 3.36, lz, ledStripMat, false, false);
-  }
+  // Signature interior Alfamart red + yellow horizontal wall accent stripe around North/Back/South walls
+  addBox(group, 7.15, 0.22, 0.04, 3.575, 3.28, -8.38, alfamartRedMat);
+  addBox(group, 7.15, 0.1, 0.04, 3.575, 3.12, -8.38, alfamartYellowMat);
+  addBox(group, 7.15, 0.22, 0.04, 3.575, 3.28, 7.98, alfamartRedMat);
+  addBox(group, 7.15, 0.1, 0.04, 3.575, 3.12, 7.98, alfamartYellowMat);
+  addBox(group, 0.04, 0.22, 16.36, 7.09, 3.28, -0.2, alfamartRedMat);
+  addBox(group, 0.04, 0.1, 16.36, 7.09, 3.12, -0.2, alfamartYellowMat);
 
-  // Interior Checkout Cashier Counter ("Meja Kasir") + POS monitor visible through glass
-  addBox(group, 0.76, 1.04, 2.9, 1.75, 1.24, -3.5, soffitWhiteMat, false, true);
-  addBox(group, 0.08, 0.32, 2.92, 1.34, 1.6, -3.5, alfamartRedMat);
-  addBox(group, 0.26, 0.36, 0.42, 1.72, 1.94, -3.2, darkMetalMat);
-  addBox(group, 0.14, 0.42, 3.4, 3.42, 2.92, -3.5, alfamartRedMat);
-
-  // Stocked colorful gondola shelves (realistic 1.95m minimarket racks)
-  const shelfColors = [0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a, 0xf97316, 0xe11d48, 0x0ea5e9];
-  const shelfRng = createRng(1945);
-  for (const sx of [1.85, 3.05]) {
-    for (const sz of [-6.6, 2.9, 5.0, 6.8]) {
-      addBox(group, 0.62, 1.95, 1.6, sx, 1.7, sz, creamColumnMat, false, true);
-      for (let tier = 0; tier < 4; tier += 1) {
-        const sy = 1.04 + tier * 0.4;
-        for (let b = 0; b < 3; b += 1) {
-          const bHex = shelfColors[Math.floor(shelfRng() * shelfColors.length)];
-          const packMat = trackMat(new THREE.MeshStandardMaterial({ color: bHex, roughness: 0.44 }));
-          addBox(group, 0.5, 0.24, 0.4, sx - 0.06, sy, sz - 0.48 + b * 0.48, packMat);
-        }
-      }
+  // Overhead bright LED fluorescent tube rows inside store (3 roomy bays deep)
+  for (const lx of [1.4, 3.65, 5.9]) {
+    for (const lz of [-6.0, -0.2, 5.4]) {
+      addBox(group, 0.26, 0.05, 4.2, lx, 3.48, lz, ledStripMat, false, false);
     }
   }
 
-  // Illuminated glass-door beverage chillers along interior back wall (2.25m tall)
-  const chillerGlowMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xe0f2fe,
-      emissive: 0x7dd3fc,
-      emissiveIntensity: 0.62,
-      roughness: 0.18,
-    })
+  // 1) "kasir" (front-left slim 0.70m red/white/yellow checkout counter + POS touchscreen + scanner + candy rack)
+  addBox(group, 2.1, 0.98, 0.7, 1.45, 1.21, -6.9, soffitWhiteMat, false, true);
+  addBox(group, 2.12, 0.24, 0.74, 1.45, 1.56, -6.9, alfamartRedMat);
+  addBox(group, 2.12, 0.08, 0.74, 1.45, 1.4, -6.9, alfamartYellowMat);
+  // Customer-facing impulse snack/candy mini-tier + monitor/scanner/receipt printer on counter top
+  addBox(group, 1.65, 0.52, 0.14, 1.45, 1.0, -6.48, snackShelfMat);
+  addBox(group, 0.08, 0.34, 0.44, 1.05, 1.94, -6.88, darkMetalMat);
+  const posMonitor = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(0.4, 0.28)),
+    posScreenMat
   );
-  addBox(group, 0.64, 2.25, 3.8, 3.18, 1.85, -0.1, darkMetalMat);
-  addBox(group, 0.08, 1.94, 3.45, 2.84, 1.87, -0.1, chillerGlowMat);
-  for (const cz of [-1.0, -0.1, 0.8]) {
-    addBox(group, 0.1, 1.96, 0.05, 2.8, 1.87, cz, silverAluMat);
+  posMonitor.position.set(1.0, 1.94, -6.88);
+  posMonitor.rotation.y = -Math.PI / 2;
+  group.add(posMonitor);
+  addBox(group, 0.22, 0.16, 0.26, 1.5, 1.78, -6.78, darkMetalMat); // cash drawer / scanner base
+  addBox(group, 0.18, 0.24, 0.06, 1.95, 1.82, -6.72, soffitWhiteMat); // QRIS standee
+  // Overhead hanging "KASIR • CHECKOUT" signboard
+  addBox(group, 1.8, 0.48, 0.08, 1.45, 3.04, -6.9, darkMetalMat);
+  const kasirBannerFront = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(1.74, 0.44)),
+    kasirSignMat
+  );
+  kasirBannerFront.position.set(1.45, 3.04, -6.855);
+  group.add(kasirBannerFront);
+  const kasirBannerBack = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(1.74, 0.44)),
+    kasirSignMat
+  );
+  kasirBannerBack.position.set(1.45, 3.04, -6.945);
+  kasirBannerBack.rotation.y = Math.PI;
+  group.add(kasirBannerBack);
+  for (const rz of [-6.9]) {
+    addBox(group, 0.03, 0.3, 0.03, 0.75, 3.4, rz, silverAluMat);
+    addBox(group, 0.03, 0.3, 0.03, 2.15, 3.4, rz, silverAluMat);
   }
 
-  // Realistic stacks of royal-blue 19L Aqua water gallons right behind storefront glass
+  // 2) "chiler" (low branded glass-top ice-cream & frozen dessert chest freezer beside entrance)
+  addBox(group, 0.55, 0.88, 2.6, 0.525, 1.16, -3.6, soffitWhiteMat, false, true);
+  addBox(group, 0.58, 0.28, 2.62, 0.525, 1.44, -3.6, silverAluMat);
+  const chillerFrontFace = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.4, 0.56)),
+    chillerSignMat
+  );
+  chillerFrontFace.position.set(0.81, 1.12, -3.6);
+  chillerFrontFace.rotation.y = Math.PI / 2;
+  group.add(chillerFrontFace);
+  const chillerGlassTop = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.44, 0.46)),
+    iceCreamFreezerMat
+  );
+  chillerGlassTop.position.set(0.525, 1.605, -3.6);
+  chillerGlassTop.rotation.x = -Math.PI / 2;
+  chillerGlassTop.rotation.z = Math.PI / 2;
+  group.add(chillerGlassTop);
+
+  // 3) Realistic steel minimarket gondola racks with PBR product facings, shelf rails & end-cap toppers
+  const shelfTexByKind = {
+    SNACK: snackShelfMat,
+    NOODLE: noodleShelfMat,
+    DRINK: drinkShelfMat,
+    CARE: careShelfMat,
+  } as const;
+  const topBoxColors = [0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a, 0xea580c];
+  const shelfRng = createRng(1945);
+
+  const addRealisticGondolaX = (
+    cx: number,
+    w: number,
+    cz: number,
+    d: number,
+    kind: keyof typeof shelfTexByKind
+  ) => {
+    // Steel center spine + base kickplate + white end frames + red crown trim
+    addBox(group, w, 1.88, 0.08, cx, 1.66, cz, soffitWhiteMat, false, true);
+    addBox(group, w + 0.04, 0.16, d + 0.04, cx, 0.8, cz, darkMetalMat);
+    addBox(group, 0.06, 1.92, d + 0.04, cx - w * 0.5, 1.68, cz, silverAluMat);
+    addBox(group, 0.06, 1.92, d + 0.04, cx + w * 0.5, 1.68, cz, silverAluMat);
+    addBox(group, w + 0.06, 0.1, d + 0.06, cx, 2.65, cz, alfamartRedMat);
+
+    // Textured 4-tier shelf product facings on both +Z and -Z sides
+    const texMat = shelfTexByKind[kind];
+    for (const faceZ of [cz - d * 0.5 + 0.01, cz + d * 0.5 - 0.01]) {
+      const sideSign = faceZ > cz ? 1 : -1;
+      addBox(group, w - 0.08, 1.72, 0.02, cx, 1.74, faceZ, texMat);
+      for (const sy of [1.1, 1.54, 1.98, 2.42]) {
+        addBox(group, w - 0.04, 0.035, 0.08, cx, sy, faceZ + sideSign * 0.02, alfamartRedMat);
+      }
+    }
+    // 3D top-shelf stock cartons for silhouette depth
+    const cols = Math.max(3, Math.floor(w / 0.62));
+    for (let c = 0; c < cols; c += 1) {
+      const bx = cx - w * 0.42 + (c / Math.max(1, cols - 1)) * (w * 0.84);
+      const colHex = topBoxColors[Math.floor(shelfRng() * topBoxColors.length)];
+      const boxMat = trackMat(new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.45 }));
+      addBox(group, 0.34, 0.2, Math.max(0.24, d - 0.16), bx, 2.8, cz, boxMat);
+    }
+  };
+
+  const addRealisticGondolaZ = (
+    cx: number,
+    w: number,
+    cz: number,
+    d: number,
+    kind: keyof typeof shelfTexByKind,
+    showEastFace: boolean
+  ) => {
+    addBox(group, 0.08, 1.88, d, cx, 1.66, cz, soffitWhiteMat, false, true);
+    addBox(group, w + 0.04, 0.16, d + 0.04, cx, 0.8, cz, darkMetalMat);
+    addBox(group, w + 0.04, 1.92, 0.06, cx, 1.68, cz - d * 0.5, silverAluMat);
+    addBox(group, w + 0.04, 1.92, 0.06, cx, 1.68, cz + d * 0.5, silverAluMat);
+    addBox(group, w + 0.06, 0.1, d + 0.06, cx, 2.65, cz, alfamartRedMat);
+
+    const texMat = shelfTexByKind[kind];
+    const faces = showEastFace ? [-1, 1] : [-1];
+    for (const sideSign of faces) {
+      const faceX = cx + sideSign * (w * 0.5 - 0.01);
+      addBox(group, 0.02, 1.72, d - 0.08, faceX, 1.74, cz, texMat);
+      for (const sy of [1.1, 1.54, 1.98, 2.42]) {
+        addBox(group, 0.08, 0.035, d - 0.04, faceX + sideSign * 0.02, sy, cz, alfamartRedMat);
+      }
+    }
+  };
+
+  // Bottom-right front "rak" along South showcase + parallel mid-right slim "rak" (wide 1.37m aisle between)
+  addRealisticGondolaZ(0.38, 0.4, 5.2, 5.2, 'SNACK', true);
+  addRealisticGondolaZ(2.14, 0.38, 5.25, 5.1, 'DRINK', true);
+
+  // 4) "KULKAS" (tall backlit 4-door glass beverage chiller bank with chrome handles & header sign)
+  addBox(group, 0.8, 2.35, 5.0, 4.15, 1.9, 5.35, darkMetalMat, false, true);
+  // Bottom compressor grille louver skirt
+  addBox(group, 0.84, 0.32, 4.96, 4.13, 0.88, 5.35, darkBaseMat);
+  // 4 separate backlit textured glass doors + vertical chrome frames & door handles facing West (-X)
+  for (let d = 0; d < 4; d += 1) {
+    const dz = 3.55 + d * 1.2;
+    addBox(group, 0.04, 1.82, 1.12, 3.73, 2.0, dz, fridgeDisplayMat);
+    addBox(group, 0.06, 1.86, 0.06, 3.71, 2.0, dz - 0.57, silverAluMat);
+    addBox(group, 0.05, 0.46, 0.035, 3.68, 1.92, dz + 0.42, silverAluMat); // chrome vertical handle
+  }
+  addBox(group, 0.06, 1.86, 0.06, 3.71, 2.0, 7.82, silverAluMat);
+  // Backlit "MINUMAN DINGIN" cooler header
+  addBox(group, 0.84, 0.34, 5.02, 4.13, 3.06, 5.35, bluePostMat);
+  const kulkasHeader = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(4.8, 0.3)),
+    minumanSignMat
+  );
+  kulkasHeader.position.set(3.69, 3.06, 5.35);
+  kulkasHeader.rotation.y = -Math.PI / 2;
+  group.add(kulkasHeader);
+
+  // 5) 4 Spacious Back-Half Gondola "rak" aisles (1.26m rear cross-aisle + 2.25m..3.50m side aisles!)
+  addRealisticGondolaX(4.775, 2.35, -8.1, 0.5, 'CARE');
+  addRealisticGondolaX(4.725, 2.25, -4.05, 0.6, 'NOODLE');
+  addRealisticGondolaX(4.725, 2.25, -0.25, 0.6, 'SNACK');
+  addRealisticGondolaX(4.725, 2.25, 2.56, 0.52, 'DRINK');
+
+  // Crisp hanging "SNACK & MIE INSTAN" aisle category banner over center gondolas
+  addBox(group, 0.08, 0.44, 2.4, 4.725, 3.1, -2.15, darkMetalMat);
+  const aisleSignFront = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.34, 0.4)),
+    snackSignMat
+  );
+  aisleSignFront.position.set(4.675, 3.1, -2.15);
+  aisleSignFront.rotation.y = -Math.PI / 2;
+  group.add(aisleSignFront);
+  const aisleSignBack = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(2.34, 0.4)),
+    snackSignMat
+  );
+  aisleSignBack.position.set(4.775, 3.1, -2.15);
+  aisleSignBack.rotation.y = Math.PI / 2;
+  group.add(aisleSignBack);
+
+  // Neat stack of royal-blue 19L Aqua gallons tucked at far-left front corner clear of kasir & aisles
   const gallonBodyGeo = trackGeo(new THREE.CylinderGeometry(0.15, 0.155, 0.42, 12));
   const gallonNeckGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.12, 0.07, 10));
   const gallonCapGeo = trackGeo(new THREE.CylinderGeometry(0.044, 0.048, 0.05, 8));
@@ -1477,11 +2225,8 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       group.add(body, neck, cap);
     }
   };
-  for (const gz of [-7.8, -7.36, -6.92, -6.48, -6.04, -5.6, -2.35, -1.91, 1.5, 1.94, 3.2, 3.64, 4.08]) {
-    addGallonStack(0.36, gz, gz < -5.2 || gz < -1.6 ? 3 : 2);
-  }
-  for (const gz of [-7.58, -7.14, -6.7, -6.26, -2.13]) {
-    addGallonStack(0.74, gz, 2);
+  for (const gz of [-8.05, -7.6]) {
+    addGallonStack(0.45, gz, 3);
   }
 
   // =========================================================================
@@ -1510,22 +2255,36 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   addBox(group, 0.06, 0.1, 1.4, -0.055, 1.78, -1.95, alfamartRedMat);
   addBox(group, 0.06, 0.1, 1.4, -0.055, 1.78, 1.65, alfamartRedMat);
 
-  // Center double aluminum-framed glass entrance doors (2.20m wide x 2.12m door + 0.58m high transom!)
+  // Center double aluminum-framed glass entrance doors (2.20m wide x 2.12m door, swung open inward into store!)
   addBox(group, 0.08, 2.7, 0.07, -0.03, 2.07, -1.25, silverAluMat);
   addBox(group, 0.08, 2.7, 0.07, -0.03, 2.07, 0.95, silverAluMat);
   addBox(group, 0.08, 0.07, 2.26, -0.03, 3.41, -0.15, silverAluMat);
   addBox(group, 0.075, 0.065, 2.22, -0.03, 2.84, -0.15, silverAluMat);
-  addBox(group, 0.04, 2.12, 2.14, -0.02, 1.78, -0.15, glassPaneMat, false, false);
   addBox(group, 0.04, 0.56, 2.14, -0.02, 3.13, -0.15, glassPaneMat, false, false);
-  addBox(group, 0.075, 2.12, 0.055, -0.02, 1.78, -0.15, silverAluMat);
-  addBox(group, 0.08, 0.055, 1.98, -0.06, 1.74, -0.15, silverAluMat);
-  addBox(group, 0.06, 0.1, 2.12, -0.05, 1.78, -0.15, alfamartRedMat);
-  const doorSticker = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.02, 0.54, 0.38)),
-    doorPosterMat
-  );
-  doorSticker.position.set(-0.06, 2.12, -0.7);
-  group.add(doorSticker);
+
+  const buildOpenDoorLeaf = (hingeZ: number, zSign: 1 | -1, swingAngle: number, includeSticker: boolean) => {
+    const leafPivot = new THREE.Group();
+    leafPivot.position.set(-0.02, 1.78, hingeZ);
+    leafPivot.rotation.y = swingAngle;
+    const leafW = 1.04;
+    const leafMidZ = zSign * (leafW * 0.5);
+    addBox(leafPivot, 0.04, 2.12, leafW, 0, 0, leafMidZ, glassPaneMat, false, false);
+    addBox(leafPivot, 0.06, 2.12, 0.05, 0, 0, zSign * 0.025, silverAluMat);
+    addBox(leafPivot, 0.06, 2.12, 0.05, 0, 0, zSign * (leafW - 0.025), silverAluMat);
+    addBox(leafPivot, 0.06, 0.1, leafW, -0.015, 0, leafMidZ, alfamartRedMat);
+    addBox(leafPivot, 0.08, 0.055, leafW * 0.85, -0.035, -0.04, leafMidZ, silverAluMat);
+    if (includeSticker) {
+      const doorSticker = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.02, 0.54, 0.38)),
+        doorPosterMat
+      );
+      doorSticker.position.set(-0.025, 0.34, leafMidZ);
+      leafPivot.add(doorSticker);
+    }
+    group.add(leafPivot);
+  };
+  buildOpenDoorLeaf(-1.25, 1, Math.PI * 0.43, true);
+  buildOpenDoorLeaf(0.95, -1, -Math.PI * 0.43, false);
 
   // Right bay showcase windows (z = +2.95 .. +7.75) + transom + mullions + colorful lower graphic footer
   addBox(group, 0.04, 2.68, 4.8, -0.04, 2.07, 5.35, glassPaneMat, false, false);
@@ -1630,7 +2389,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   roofGroup.name = 'UnikommartHippedRoof';
 
   // Upper wall infill supporting hipped roof eaves
-  addBox(roofGroup, 7.3, 0.64, 16.8, 3.65, 4.02, -0.2, whiteWallMat, true, true);
+  addBox(roofGroup, 7.45, 0.64, 16.8, 3.725, 4.02, -0.2, whiteWallMat, true, true);
   // Underside eave closure soffit
   addBox(roofGroup, 8.15, 0.08, 17.7, 3.52, 4.3, -0.2, soffitWhiteMat, false, true);
 
@@ -1701,55 +2460,113 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     roofGroup.add(cl);
   }
 
-  // IMAGE 1 RIGHT HERO FEATURE: Wide 10.4m Covered Wooden Dining / Warung Pavilion
-  // Draped in Lush Yellow-Flowering Tropical Vines (worldZ = +3.6 .. +14.0, strictly West of OldTerracottaBuilding -23.2!)
+  // IMAGE 1/3/4 HERO FEATURE: Compact 6.8m Wooden Vine Pergola Fronting Tempat HIMA
+  // Draped in Lush Yellow-Flowering Allamanda Vines (worldZ = +3.6 .. +10.4, localZ = 8.3 .. 15.1, strictly West of -23.0!)
+  // Back wall IS Tempat HIMA (batu alam lower masonry + royal-blue-framed dark glass windows) connecting seamlessly into HitsUnikomRadioBuilding!
   const pavilionGroup = new THREE.Group();
   pavilionGroup.name = 'UnikommartDiningPavilion';
   const pavCenterX = pavBackLocalX - 0.88;
-  // Raised concrete/terracotta dining terrace slab (1.65m deep x 10.4m wide)
-  addBox(pavilionGroup, 1.65, 0.28, 10.4, pavCenterX, 0.14, 13.5, plinthWhiteMat, true, true);
-  addBox(pavilionGroup, 1.68, 0.03, 10.42, pavCenterX, 0.295, 13.5, porchTileMat, false, true);
-  // Shaded dark wood back privacy screen (strictly West of OldTerracottaBuilding at worldX = -23.38)
-  addBox(pavilionGroup, 0.14, 3.15, 10.4, pavBackLocalX - 0.08, 1.58, 13.5, darkBaseMat, true, true);
-  // Sturdy rustic timber posts & top pergola beams spanning 5 bays
-  for (const pz of [8.5, 11.0, 13.5, 16.0, 18.5]) {
-    addBox(pavilionGroup, 0.14, 2.65, 0.14, pavBackLocalX - 1.65, 1.35, pz, woodPoleMat, true, true);
-    addBox(pavilionGroup, 0.13, 2.65, 0.13, pavBackLocalX - 0.16, 1.35, pz, woodPoleMat, true, true);
-    addBox(pavilionGroup, 1.9, 0.14, 0.13, pavCenterX, 2.68, pz, woodPoleMat);
+  // Raised weathered concrete terrace slab (1.65m deep x 6.8m wide)
+  addBox(pavilionGroup, 1.65, 0.28, 6.8, pavCenterX, 0.14, 11.7, plinthWhiteMat, true, true);
+  addBox(pavilionGroup, 1.68, 0.03, 6.82, pavCenterX, 0.295, 11.7, porchTileMat, false, true);
+
+  // Tempat HIMA front facade directly behind pergola (all strictly <= pavBackLocalX = world -23.3):
+  // 1) Waist-high natural dark stacked stone ("batu alam") lower wall + royal-blue bottom & mid trim ledges
+  addBox(pavilionGroup, 0.16, 0.92, 6.8, pavBackLocalX - 0.08, 0.74, 11.7, batuAlamMat, true, true);
+  addBox(pavilionGroup, 0.19, 0.08, 6.82, pavBackLocalX - 0.095, 0.32, 11.7, himaRoyalBlueMat);
+  addBox(pavilionGroup, 0.19, 0.08, 6.82, pavBackLocalX - 0.095, 1.21, 11.7, himaRoyalBlueMat);
+  // 2) Continuous dark-tinted glass windows with royal-blue mullions & continuous royal-blue upper fascia beam
+  addBox(pavilionGroup, 0.12, 1.56, 6.72, pavBackLocalX - 0.08, 2.0, 11.7, himaDarkGlassMat);
+  for (const mz of [8.4, 9.8, 11.4, 13.0, 14.6, 15.05]) {
+    addBox(pavilionGroup, 0.16, 1.62, 0.09, pavBackLocalX - 0.1, 2.02, mz, himaRoyalBlueMat, true, true);
   }
-  addBox(pavilionGroup, 0.15, 0.16, 10.6, pavBackLocalX - 1.65, 2.68, 13.5, woodPoleMat);
-  // Sloped corrugated/terracotta awning roof cantilevered cleanly above parked SUV hoods
-  const pavRoof = addBox(pavilionGroup, 2.55, 0.14, 10.6, pavBackLocalX - 1.25, 3.18, 13.5, roofMat, true, true);
-  pavRoof.rotation.z = -0.34;
-  // 4 Rustic slatted wooden long dining benches & counter tables inside pavilion
-  for (const bz of [9.75, 12.25, 14.75, 17.25]) {
-    addBox(pavilionGroup, 0.42, 0.06, 1.85, pavBackLocalX - 0.55, 0.74, bz, bambooMat, true);
-    addBox(pavilionGroup, 0.42, 0.06, 1.85, pavBackLocalX - 1.28, 0.74, bz, bambooMat, true);
-    addBox(pavilionGroup, 0.48, 0.055, 1.85, pavBackLocalX - 0.92, 1.04, bz, bambooLightMat, true);
-    for (const lz of [-0.74, 0.74]) {
-      addBox(pavilionGroup, 0.05, 0.44, 0.05, pavBackLocalX - 0.55, 0.52, bz + lz, woodPoleMat);
-      addBox(pavilionGroup, 0.05, 0.44, 0.05, pavBackLocalX - 1.28, 0.52, bz + lz, woodPoleMat);
-      addBox(pavilionGroup, 0.05, 0.74, 0.05, pavBackLocalX - 0.92, 0.67, bz + lz, woodPoleMat);
+  addBox(pavilionGroup, 0.18, 0.34, 6.85, pavBackLocalX - 0.09, 2.94, 11.7, himaRoyalBlueMat, true, true);
+  // 3) 3 small white-with-red-border notice plaques mounted on the glass panes (matching Images 3 & 4)
+  for (const nz of [10.6, 12.2, 13.8]) {
+    addBox(pavilionGroup, 0.02, 0.16, 0.34, pavBackLocalX - 0.15, 2.05, nz, noticeSignMat);
+  }
+  // 4) Far-left recessed glass doorway + crisp white concrete entry step adjacent to Unikommart (Image 3 left)
+  addBox(pavilionGroup, 0.16, 2.38, 1.16, pavBackLocalX - 0.1, 1.5, 8.95, darkBaseMat);
+  addBox(pavilionGroup, 0.12, 2.22, 0.98, pavBackLocalX - 0.12, 1.5, 8.95, himaDarkGlassMat);
+  addBox(pavilionGroup, 0.55, 0.24, 1.2, pavBackLocalX - 0.36, 0.12, 8.95, plinthWhiteMat, false, true);
+
+  // Sturdy rustic timber posts & top pergola beams spanning 3 realistic bays
+  for (const pz of [8.5, 10.6, 12.8, 15.0]) {
+    addBox(pavilionGroup, 0.14, 2.65, 0.14, pavBackLocalX - 1.65, 1.35, pz, woodPoleMat, true, true);
+    addBox(pavilionGroup, 0.13, 2.65, 0.13, pavBackLocalX - 0.2, 1.35, pz, woodPoleMat, true, true);
+    addBox(pavilionGroup, 1.75, 0.14, 0.13, pavCenterX - 0.04, 2.68, pz, woodPoleMat);
+  }
+  addBox(pavilionGroup, 0.15, 0.16, 7.0, pavBackLocalX - 1.65, 2.68, 11.7, woodPoleMat);
+  // Sloped grey corrugated asbestos roof flowing seamlessly into Tempat HIMA (HitsUnikomRadioBuilding)
+  const pavRoof = addBox(pavilionGroup, 2.45, 0.12, 7.0, pavBackLocalX - 1.25, 3.16, 11.7, asbestosPavMat, true, true);
+  pavRoof.rotation.z = 0.2;
+
+  // 2 long rustic slatted wooden benches + 1 small wooden center side-table backed against the batu alam wall (Images 3 & 4)
+  for (const bz of [10.25, 13.35]) {
+    // Bench slatted seat facing West (-X) toward parked cars
+    addBox(pavilionGroup, 0.46, 0.055, 2.45, pavBackLocalX - 0.55, 0.72, bz, bambooMat, true, true);
+    // Horizontal slatted wooden backrest bars against the stone wall
+    for (const ry of [1.02, 1.15, 1.28]) {
+      addBox(pavilionGroup, 0.045, 0.06, 2.45, pavBackLocalX - 0.26, ry, bz, bambooLightMat, true);
+    }
+    // Rustic timber support legs & backrest uprights (left, center, right)
+    for (const lz of [-1.05, 0, 1.05]) {
+      addBox(pavilionGroup, 0.06, 0.44, 0.06, pavBackLocalX - 0.74, 0.5, bz + lz, woodPoleMat);
+      addBox(pavilionGroup, 0.06, 1.04, 0.06, pavBackLocalX - 0.28, 0.8, bz + lz, woodPoleMat);
+      addBox(pavilionGroup, 0.48, 0.05, 0.05, pavBackLocalX - 0.52, 0.46, bz + lz, woodPoleMat);
     }
   }
-  // Massive lush overhanging green tropical vine canopy bursting with yellow blossoms (96 clusters bridging into roof ivy!)
-  const blossomGeo = trackGeo(new THREE.SphereGeometry(0.068, 6, 5));
-  for (let i = 0; i < 96; i += 1) {
+  // Small wooden center side-table between the two benches
+  addBox(pavilionGroup, 0.45, 0.06, 0.52, pavBackLocalX - 0.55, 0.74, 11.8, bambooLightMat, true);
+  for (const [tx, tz] of [
+    [-0.18, -0.2],
+    [0.18, -0.2],
+    [-0.18, 0.2],
+    [0.18, 0.2],
+  ] as const) {
+    addBox(pavilionGroup, 0.05, 0.44, 0.05, pavBackLocalX - 0.55 + tx, 0.52, 11.8 + tz, woodPoleMat);
+  }
+
+  // Smooth organic overhanging Allamanda vine canopy (high-subdivision Icosahedron clusters + alpha-tested hanging flower curtains!)
+  const smoothFoliageGeo = trackGeo(new THREE.IcosahedronGeometry(0.28, 1));
+  const blossomGeo = trackGeo(new THREE.IcosahedronGeometry(0.088, 1));
+  for (let i = 0; i < 88; i += 1) {
     const tX = vineRng();
     const tZ = vineRng();
-    const bx = pavBackLocalX - 2.45 + tX * 1.85;
-    const bz = 8.0 + tZ * 10.55;
-    // Higher vine crest near junction with main roof slope (localZ ~ 8.0) tapering gently across pavilion
-    const roofBridgeBoost = (1 - tZ) * 0.65 * tX;
-    const by = 2.55 + tX * 0.75 + roofBridgeBoost + (vineRng() - 0.4) * 0.36;
-    const leaf = new THREE.Mesh(vineClusterGeo, vineMats[Math.floor(vineRng() * vineMats.length)]);
+    const isFrontDrop = i >= 66;
+    const bx = isFrontDrop
+      ? pavBackLocalX - 1.82 + tX * 0.38
+      : pavBackLocalX - 2.3 + tX * 1.8;
+    const bz = 8.45 + tZ * 6.35;
+    // Higher vine crest near junction with main roof slope tapering gently across pergola
+    const roofBridgeBoost = isFrontDrop ? 0 : (1 - tZ) * 0.52 * tX;
+    const by = isFrontDrop
+      ? 2.32 + vineRng() * 0.44
+      : 2.6 + tX * 0.68 + roofBridgeBoost + (vineRng() - 0.4) * 0.3;
+    const leaf = new THREE.Mesh(smoothFoliageGeo, vineMats[Math.floor(vineRng() * vineMats.length)]);
     leaf.position.set(bx, by, bz);
-    leaf.scale.set(0.82 + vineRng() * 0.68, 0.52 + vineRng() * 0.38, 0.88 + vineRng() * 0.62);
+    leaf.scale.set(0.95 + vineRng() * 0.55, 0.58 + vineRng() * 0.34, 0.98 + vineRng() * 0.52);
+    leaf.rotation.set(vineRng() * 0.5, vineRng() * Math.PI, vineRng() * 0.5);
     pavilionGroup.add(leaf);
-    if (i % 2 === 0) {
+    if (i % 5 !== 0) {
       const fl = new THREE.Mesh(blossomGeo, yellowBlossomMat);
-      fl.position.set(bx - 0.14, by - 0.08, bz + (vineRng() - 0.5) * 0.24);
+      fl.position.set(bx - 0.15, by - 0.06 + (vineRng() - 0.5) * 0.14, bz + (vineRng() - 0.5) * 0.22);
       pavilionGroup.add(fl);
+    }
+  }
+  // Layered soft alpha-tested hanging Allamanda vine & yellow blossom curtains along the front eave (eliminates blocky silhouette!)
+  if (vineCardTex) {
+    const drapeGeo = trackGeo(new THREE.PlaneGeometry(3.15, 0.92));
+    for (const [dx, dy, dz] of [
+      [pavBackLocalX - 1.76, 2.46, 10.1],
+      [pavBackLocalX - 1.76, 2.46, 13.3],
+      [pavBackLocalX - 1.56, 2.52, 10.2],
+      [pavBackLocalX - 1.56, 2.52, 13.2],
+    ] as const) {
+      const drape = new THREE.Mesh(drapeGeo, vineCardMat);
+      drape.position.set(dx, dy, dz);
+      drape.rotation.y = -Math.PI / 2;
+      pavilionGroup.add(drape);
     }
   }
   roofGroup.add(pavilionGroup);
@@ -1809,7 +2626,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
         14,
         1,
         true,
-        -Math.PI * 0.42,
+        Math.PI * 0.08,
         Math.PI * 0.84
       )
     );
@@ -2467,22 +3284,23 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   suvRoot.add(suvFallback);
   group.add(suvRoot);
 
-  // Image 1 right 3-car lineup in front of 10.4m yellow-flowering dining pavilion!
+  // Image 1 right 2-car lineup in front of shortened 6.8m yellow-flowering pergola + 3rd hatchback parked on main apron
   const rightCarSpecs: Array<{
     name: string;
+    localX: number;
     localZ: number;
     variant: UnikommartCarSlot['variant'];
     bodyHex: number;
     targetLength: number;
   }> = [
-    { name: 'UnikommartParkedXpander', localZ: 10.3, variant: 'SUV', bodyHex: 0x16191f, targetLength: 4.48 },
-    { name: 'UnikommartParkedAvanza', localZ: 13.5, variant: 'MPV', bodyHex: 0xc2c4be, targetLength: 4.28 },
-    { name: 'UnikommartParkedWhiteSuv', localZ: 16.7, variant: 'HATCHBACK', bodyHex: 0xe2e8f0, targetLength: 4.1 },
+    { name: 'UnikommartParkedXpander', localX: apronBaseRefLocalX + 2.9, localZ: 10.3, variant: 'SUV', bodyHex: 0x16191f, targetLength: 4.48 },
+    { name: 'UnikommartParkedAvanza', localX: apronBaseRefLocalX + 2.9, localZ: 13.5, variant: 'MPV', bodyHex: 0xc2c4be, targetLength: 4.28 },
+    { name: 'UnikommartParkedWhiteSuv', localX: Math.min(-3.0, apronBaseRefLocalX + 5.6), localZ: 1.6, variant: 'HATCHBACK', bodyHex: 0xe2e8f0, targetLength: 4.1 },
   ];
   for (const rc of rightCarSpecs) {
     const carRoot = new THREE.Group();
     carRoot.name = rc.name;
-    carRoot.position.set(apronBaseRefLocalX + 2.9, 0.035, rc.localZ); // worldX = -26.9
+    carRoot.position.set(rc.localX, 0.035, rc.localZ);
     carRoot.rotation.y = Math.PI / 2;
     const fb = makeParkedCarFallback(rc.bodyHex, rc.targetLength, rc.variant !== 'HATCHBACK');
     carRoot.add(fb);

@@ -92,10 +92,15 @@ function createTerracottaTileRoofTexture(
   if (!created) return null;
   const { canvas, ctx } = created;
 
-  ctx.fillStyle = '#8b4528';
+  ctx.fillStyle = '#7e3b22';
   ctx.fillRect(0, 0, 512, 512);
 
-  const tileShades = ['#9a4e2e', '#7f3c22', '#a85a38', '#6e341e', '#8d482a'];
+  const tileBasePalette = [
+    ['#b85d38', '#964728', '#682e18'],
+    ['#a9522f', '#893e22', '#5e2915'],
+    ['#c06640', '#9f4e2d', '#70321b'],
+    ['#9d4b2a', '#7c371d', '#542412'],
+  ];
   const rows = 14;
   const cols = 12;
   const rowH = 512 / rows;
@@ -105,24 +110,220 @@ function createTerracottaTileRoofTexture(
     for (let c = 0; c < cols; c++) {
       const tx = c * colW;
       const ty = r * rowH;
-      ctx.fillStyle = tileShades[(r * 7 + c * 3) % tileShades.length];
-      ctx.fillRect(tx + 2, ty + 2, colW - 4, rowH - 3);
-      ctx.fillStyle = 'rgba(20, 12, 8, 0.34)';
-      ctx.fillRect(tx, ty + rowH - 5, colW, 5);
+      const pal = tileBasePalette[(r * 5 + c * 3) % tileBasePalette.length];
+      // Curved Indonesian "genteng" S-profile cylindrical light-to-shadow gradient
+      const waveGrad = ctx.createLinearGradient(tx, ty, tx + colW, ty);
+      waveGrad.addColorStop(0.0, pal[2]);
+      waveGrad.addColorStop(0.32, pal[0]);
+      waveGrad.addColorStop(0.68, pal[1]);
+      waveGrad.addColorStop(1.0, pal[2]);
+      ctx.fillStyle = waveGrad;
+      ctx.fillRect(tx + 0.5, ty + 1, colW - 1, rowH - 2);
+
+      // Crisp specular highlight ridge along curved tile crown
+      ctx.fillStyle = 'rgba(255, 224, 198, 0.14)';
+      ctx.fillRect(tx + colW * 0.24, ty + 2, colW * 0.18, rowH - 6);
+
+      // Soft bottom overlap lip shadow under each tile course
+      const lipGrad = ctx.createLinearGradient(0, ty + rowH - 8, 0, ty + rowH);
+      lipGrad.addColorStop(0, 'rgba(24, 10, 5, 0)');
+      lipGrad.addColorStop(1, 'rgba(20, 8, 4, 0.56)');
+      ctx.fillStyle = lipGrad;
+      ctx.fillRect(tx, ty + rowH - 8, colW, 8);
     }
   }
 
-  for (let i = 0; i < 240; i++) {
+  // Subtle tropical patina & fine dust speckling
+  for (let i = 0; i < 360; i++) {
     const px = (i * 199) % 512;
     const py = (i * 283) % 512;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(30, 41, 20, 0.14)' : 'rgba(255, 220, 190, 0.06)';
-    ctx.fillRect(px, py, 6, 4);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(38, 48, 28, 0.14)' : 'rgba(255, 232, 210, 0.05)';
+    ctx.fillRect(px, py, 3 + (i % 5), 2 + (i % 4));
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return trackTex(tex);
+}
+
+function createColonialPlasterTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(512, 512);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.fillStyle = '#f1f0eb';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle vertical tropical rain-wash streaks under roof eaves
+  const topWash = ctx.createLinearGradient(0, 0, 0, 140);
+  topWash.addColorStop(0, 'rgba(110, 114, 106, 0.16)');
+  topWash.addColorStop(1, 'rgba(110, 114, 106, 0)');
+  ctx.fillStyle = topWash;
+  ctx.fillRect(0, 0, 512, 140);
+
+  for (let i = 0; i < 42; i++) {
+    const sx = (i * 47 + 13) % 512;
+    const sh = 40 + (i * 29) % 150;
+    const sg = ctx.createLinearGradient(0, 0, 0, sh);
+    sg.addColorStop(0, 'rgba(100, 105, 98, 0.11)');
+    sg.addColorStop(1, 'rgba(100, 105, 98, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(sx, 0, 5 + (i % 7), sh);
+  }
+
+  // Fine stucco sand grain
+  for (let i = 0; i < 1600; i++) {
+    const gx = (i * 173 + 7) % 512;
+    const gy = (i * 251 + 19) % 512;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(90, 92, 86, 0.055)' : 'rgba(255, 255, 255, 0.09)';
+    ctx.fillRect(gx, gy, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  tex.anisotropy = 4;
+  return trackTex(tex);
+}
+
+function createPlinthDadoTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(512, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.fillStyle = '#c5ccd4';
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Subtle horizontal & vertical dado stone-tile joints
+  ctx.strokeStyle = 'rgba(71, 85, 105, 0.24)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x <= 512; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 256);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= 256; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+
+  // Ground-line moisture darkening along bottom edge
+  const damp = ctx.createLinearGradient(0, 175, 0, 256);
+  damp.addColorStop(0, 'rgba(45, 55, 48, 0)');
+  damp.addColorStop(1, 'rgba(45, 55, 48, 0.34)');
+  ctx.fillStyle = damp;
+  ctx.fillRect(0, 175, 512, 81);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 1);
+  tex.anisotropy = 4;
+  return trackTex(tex);
+}
+
+function createVerandaTileTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(512, 512);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.fillStyle = '#d8dee4';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const step = 64;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const shade = 216 + ((r * 3 + c * 5) % 10);
+      ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 4})`;
+      ctx.fillRect(c * step + 2, r * step + 2, step - 4, step - 4);
+    }
+  }
+  ctx.strokeStyle = 'rgba(100, 116, 139, 0.32)';
+  ctx.lineWidth = 2;
+  for (let p = 0; p <= 512; p += step) {
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, 512);
+    ctx.moveTo(0, p);
+    ctx.lineTo(512, p);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 5);
+  tex.anisotropy = 4;
+  return trackTex(tex);
+}
+
+function createReflectiveWindowTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  // Deep architectural tinted glass base with subtle sky-to-interior depth gradient
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, 256);
+  baseGrad.addColorStop(0.0, '#1e3a52');
+  baseGrad.addColorStop(0.42, '#162a3a');
+  baseGrad.addColorStop(1.0, '#0d1922');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle horizontal interior studio venetian blinds silhouette
+  ctx.fillStyle = 'rgba(255, 240, 214, 0.05)';
+  for (let y = 16; y < 170; y += 14) {
+    ctx.fillRect(10, y, 236, 4);
+  }
+  // Faint warm interior lamp glow in lower-center behind glass
+  const glow = ctx.createRadialGradient(128, 172, 10, 128, 172, 95);
+  glow.addColorStop(0, 'rgba(254, 215, 170, 0.16)');
+  glow.addColorStop(1, 'rgba(254, 215, 170, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 60, 256, 196);
+
+  // Crisp diagonal Bandung sky & tree canopy reflection streaks across glass
+  ctx.save();
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(0, 56);
+  ctx.lineTo(132, 0);
+  ctx.lineTo(176, 0);
+  ctx.lineTo(0, 96);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.12)';
+  ctx.beginPath();
+  ctx.moveTo(70, 256);
+  ctx.lineTo(256, 82);
+  ctx.lineTo(256, 124);
+  ctx.lineTo(116, 256);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return trackTex(tex);
 }
 
@@ -364,33 +565,58 @@ export function buildHitsUnikomRadioMainStation(
   group.name = 'HitsUnikomRadioMainStation';
   group.position.set(0, groundY, 0);
 
-  // Calibrated Bandung heritage materials
+  // Calibrated Bandung heritage PBR materials with realistic procedural textures
+  const plasterTex = createColonialPlasterTexture(trackTex);
   const colonialWhiteMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.78, metalness: 0.04 })
+    new THREE.MeshStandardMaterial({
+      color: plasterTex ? 0xffffff : 0xf4f5f6,
+      map: plasterTex ?? undefined,
+      roughness: 0.82,
+      metalness: 0.03,
+    })
   );
   const brightWhiteMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68, metalness: 0.05 })
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.68, metalness: 0.05 })
   );
+  const plinthDadoTex = createPlinthDadoTexture(trackTex);
   const plinthDadoMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 })
+    new THREE.MeshStandardMaterial({
+      color: plinthDadoTex ? 0xffffff : 0xcbd5e1,
+      map: plinthDadoTex ?? undefined,
+      roughness: 0.74,
+    })
   );
+  const verandaTileTex = createVerandaTileTexture(trackTex);
   const porchFloorMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xdbe0e5, roughness: 0.58 })
+    new THREE.MeshStandardMaterial({
+      color: verandaTileTex ? 0xffffff : 0xdbe0e5,
+      map: verandaTileTex ?? undefined,
+      roughness: 0.56,
+    })
   );
   const foundationSkirtMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.92 })
   );
   const darkMetalMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.65 })
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.46, metalness: 0.68 })
   );
   const galvanizedSteelMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.44, metalness: 0.58 })
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.36, metalness: 0.72 })
+  );
+  const rearFlatDeckMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.62, metalness: 0.28 })
   );
   const woodBoxMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x7c5332, roughness: 0.84 })
   );
+  const windowGlassTex = createReflectiveWindowTexture(trackTex);
   const studioGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x111c24, roughness: 0.14, metalness: 0.74 })
+    new THREE.MeshStandardMaterial({
+      color: windowGlassTex ? 0xffffff : 0x1a3040,
+      map: windowGlassTex ?? undefined,
+      roughness: 0.12,
+      metalness: 0.65,
+    })
   );
   const darkRidgeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x6b3a24, roughness: 0.84 })
@@ -409,6 +635,36 @@ export function buildHitsUnikomRadioMainStation(
   );
   const chairGreenMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.52 })
+  );
+  const exposedBrickMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x7c4a38, roughness: 0.9 })
+  );
+  const brioWhiteMat = trackMat(
+    new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.18, metalness: 0.28, clearcoat: 0.88, clearcoatRoughness: 0.12 })
+  );
+  const carGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({ color: 0x142636, roughness: 0.08, metalness: 0.35, clearcoat: 0.95 })
+  );
+  const chromeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.92 })
+  );
+  const headlightMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfefce8, emissive: 0xfef9c3, emissiveIntensity: 0.35, roughness: 0.15 })
+  );
+  const taillightMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.25, roughness: 0.22 })
+  );
+  const porchDownlightMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfef3c7, emissiveIntensity: 0.85, roughness: 0.25 })
+  );
+  const terracottaPotMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x9a4b32, roughness: 0.86 })
+  );
+  const plantLeafMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2d6a2e, roughness: 0.72, side: THREE.DoubleSide })
+  );
+  const tireRubberMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92 })
   );
 
   const cobbleTex = createCobbleCourtyardTexture(trackTex);
@@ -461,120 +717,205 @@ export function buildHitsUnikomRadioMainStation(
   );
 
   // =========================================================================
-  // 1. DEEP 1:1 CONBLOCK PARKING FORECOURT + FOUNDATION SKIRT (z = +22.8 .. +37.0)
+  // 1. DEEP 1:1 CONBLOCK PARKING FORECOURT + FOUNDATION SKIRT (z = +19.2 .. +37.0)
   // =========================================================================
   const courtyardGroup = new THREE.Group();
   courtyardGroup.name = 'HitsRadioMainCourtyard';
 
   const swInnerX = -29.8 + DIPATI_UKUR_SHIFT_X;
 
-  // Left-wing deep bay (x = -32.80 .. -21.25, z = 22.80 .. 27.15 -> 11.55m deep)
-  addBox(courtyardGroup, -21.25 - swInnerX, 0.06, 4.35, (swInnerX - 21.25) * 0.5, 0.03, 24.975, cobbleMat);
-  // Main porch forecourt (x = -32.80 .. -22.80, z = 27.15 .. 37.00 -> 10.00m deep)
-  addBox(courtyardGroup, -22.8 - swInnerX, 0.06, 9.85, (swInnerX - 22.8) * 0.5, 0.03, 32.075, cobbleMat);
+  // Left-wing DEEPLY RECESSED cobblestone parking alcove ("menjorok ke dalam": x = swInnerX .. -16.80, z = 19.20 .. 25.15)
+  addBox(courtyardGroup, -16.8 - swInnerX, 0.06, 5.95, (swInnerX - 16.8) * 0.5, 0.03, 22.175, cobbleMat);
+  // Main porch forecourt (x = -32.80 .. -22.80, z = 25.15 .. 37.00 -> widened +2.0m North)
+  addBox(courtyardGroup, -22.8 - swInnerX, 0.06, 11.85, (swInnerX - 22.8) * 0.5, 0.03, 31.075, cobbleMat);
 
   // Faded yellow nose-in parking bay lines (4.8m long x 2.5m wide bays matching Image 2)
   for (const [lx, lz, w] of [
-    [-23.6, 23.4, 4.4],
-    [-23.6, 25.9, 4.4],
-    [-24.4, 28.4, 2.9],
+    [-23.6, 20.2, 4.4],
+    [-23.6, 22.8, 4.4],
+    [-24.4, 25.8, 2.9],
   ] as const) {
     addBox(courtyardGroup, w, 0.008, 0.09, lx, 0.064, lz, parkingLineMat);
   }
 
-  // Solid lower stone foundation skirt sealing smoothly to y = -1.32
+  // Solid lower stone foundation skirt sealing smoothly to y = -1.32 under main forecourt & recessed alcove
   addBox(
     courtyardGroup,
     9.77 - DIPATI_UKUR_SHIFT_X,
     1.32,
-    14.1,
+    17.7,
     -24.865 + DIPATI_UKUR_SHIFT_X * 0.5,
     -0.66,
-    29.85,
+    28.05,
     foundationSkirtMat
   );
+  addBox(courtyardGroup, 3.2, 1.32, 5.95, -18.4, -0.66, 22.175, foundationSkirtMat);
 
   group.add(courtyardGroup);
 
   // =========================================================================
-  // 2. L-SHAPED COLONIAL STATION HOUSE & 3-COLUMN SYMMETRIC COVERED PORCH
-  //    (x = -22.80 .. -20.00, z = +22.85 .. +36.85)
+  // 2. L-SHAPED COLONIAL STATION HOUSE WITH DEEPLY RECESSED LEFT WING ("MENJOROK KE DALAM")
   // =========================================================================
   const verandaGroup = new THREE.Group();
   verandaGroup.name = 'HitsRadioMainColonialVeranda';
 
-  // Recessed Left (North) Wing (x = -21.25 .. -20.00, z = 22.85 .. 27.15, height = 3.25m)
-  addBox(verandaGroup, 1.25, 3.25, 4.3, -20.625, 1.625, 25.0, colonialWhiteMat, undefined, true);
-  addBox(verandaGroup, 1.29, 0.62, 4.32, -20.635, 0.31, 25.0, plinthDadoMat);
-
-  // Left wing threshold + human-scale doorway (0.95m x 2.10m at z = 23.85) + 2-pane window
-  addBox(verandaGroup, 0.44, 0.1, 3.8, -21.46, 0.05, 25.05, porchFloorMat);
-  addBox(verandaGroup, 0.08, 2.16, 1.04, -21.26, 1.13, 23.85, darkMetalMat);
-  addBox(verandaGroup, 0.1, 2.02, 0.9, -21.27, 1.13, 23.85, studioGlassMat);
-  // Blue-and-white UNIKOM info board beside door (z = 25.05)
-  addBox(verandaGroup, 0.05, 0.72, 0.95, -21.28, 1.56, 25.05, blueBoardMat);
-  // Left wing 2-pane window (z = 26.25)
-  addBox(verandaGroup, 0.08, 1.24, 1.12, -21.26, 1.58, 26.25, darkMetalMat);
-  addBox(verandaGroup, 0.1, 1.1, 0.98, -21.27, 1.58, 26.25, studioGlassMat);
-  addBox(verandaGroup, 0.11, 1.12, 0.04, -21.275, 1.58, 26.25, brightWhiteMat);
-
-  // Main Colonial Station Wing (x = -21.15 .. -20.00, z = 27.15 .. 36.85, height = 3.45m)
-  addBox(verandaGroup, 1.15, 3.45, 9.7, -20.575, 1.725, 32.0, colonialWhiteMat, undefined, true);
-  addBox(verandaGroup, 1.19, 0.65, 9.72, -20.585, 0.325, 32.0, plinthDadoMat);
-
-  // Covered White Front Porch (x = -22.80 .. -21.15, z = 27.15 .. 35.15 -> 8.00m wide x 1.65m deep)
-  addBox(verandaGroup, 1.68, 0.18, 8.0, -21.98, 0.09, 31.15, porchFloorMat);
-  addBox(verandaGroup, 0.3, 0.09, 8.0, -22.96, 0.045, 31.15, plinthDadoMat);
-
-  // Clean flat white fascia beam & soffit (y = 3.04 .. 3.32m, NO bunting)
-  addBox(verandaGroup, 1.72, 0.28, 8.08, -22.0, 3.18, 31.15, brightWhiteMat, undefined, true);
-
-  // THREE 1:1 Classic White Round Columns (0.28m shaft dia, 0.40m base, 0.38m capital, 2.86m clear height)
-  // Positioned at z = 27.35 (Left), z = 31.15 (Center), and z = 34.95 (Right) -> symmetric 3.80m bays
-  for (const cz of [27.35, 31.15, 34.95]) {
-    const colBase = addBox(verandaGroup, 0.4, 0.16, 0.4, -22.62, 0.26, cz, brightWhiteMat);
-    colBase.castShadow = true;
-    const shaft = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.125, 0.14, 2.54, 14)),
-      colonialWhiteMat
-    );
-    shaft.position.set(-22.62, 1.61, cz);
-    shaft.castShadow = true;
-    verandaGroup.add(shaft);
-    addBox(verandaGroup, 0.38, 0.16, 0.38, -22.62, 2.96, cz, brightWhiteMat);
+  // Deeply Recessed Left (North) Wing Facade at x = -16.80 (z = 19.20 .. 25.15, 5.95m wide!)
+  // Slim 0.24m facade wall + grounded skirt strictly at x = -16.80 so walk-in Pos Satpam / Studio behind x > -16.65 stays clear
+  addBox(verandaGroup, 0.24, 3.25, 5.95, -16.8, 1.625, 22.175, colonialWhiteMat, undefined, true);
+  addBox(verandaGroup, 0.28, 0.62, 5.97, -16.81, 0.31, 22.175, plinthDadoMat);
+  if (groundY > 0.05) {
+    addBox(verandaGroup, 0.24, groundY, 5.95, -16.8, -groundY * 0.5, 22.175, colonialWhiteMat, undefined, true);
   }
 
-  // Human-Scale Facade Openings along x = -21.15:
-  // Bay 1 (z = 29.35): wide 3-pane grey-framed window (1.85m x 1.32m, sill y = 0.96m)
-  addBox(verandaGroup, 0.08, 1.36, 1.88, -21.15, 1.62, 29.35, darkMetalMat);
-  addBox(verandaGroup, 0.1, 1.24, 1.74, -21.16, 1.62, 29.35, studioGlassMat);
-  for (const mz of [28.78, 29.92]) {
+  // Recessed Left Wing threshold, 2-pane window (z = 20.6), UNIKOM blue info board (z = 22.2) & doorway (z = 23.85)
+  addBox(verandaGroup, 0.44, 0.1, 5.75, -17.06, 0.05, 22.175, porchFloorMat);
+  addBox(verandaGroup, 0.08, 1.24, 1.28, -16.92, 1.62, 20.6, darkMetalMat);
+  addBox(verandaGroup, 0.1, 1.1, 1.14, -16.93, 1.62, 20.6, studioGlassMat);
+  addBox(verandaGroup, 0.11, 1.12, 0.04, -16.935, 1.62, 20.6, brightWhiteMat);
+  addBox(verandaGroup, 0.05, 0.86, 1.15, -16.95, 1.62, 22.2, blueBoardMat);
+  addBox(verandaGroup, 0.08, 2.16, 1.06, -16.92, 1.13, 23.85, darkMetalMat);
+  addBox(verandaGroup, 0.1, 2.02, 0.92, -16.93, 1.13, 23.85, studioGlassMat);
+
+  // Continuing exposed-brick North boundary wall of the recessed alcove (z = 19.28, x = -20.25 .. -16.80)
+  addBox(verandaGroup, 3.45, 2.65, 0.22, -18.525, 1.325, 19.28, exposedBrickMat, undefined, true);
+  addBox(verandaGroup, 3.5, 0.08, 0.26, -18.525, 2.68, 19.28, brightWhiteMat);
+
+  // Protruding Main Colonial Station Wing (widened +2.0m North: x = -21.15 .. -16.80, z = 25.15 .. 36.85, 11.70m wide!)
+  addBox(verandaGroup, 4.35, 3.45, 11.7, -18.975, 1.725, 31.0, colonialWhiteMat, undefined, true);
+  addBox(verandaGroup, 4.39, 0.65, 11.72, -18.985, 0.325, 31.0, plinthDadoMat);
+  if (groundY > 0.05) {
+    // Grounded courtyard foundation skirt reaching world y = 0 so South/East rear never floats
+    addBox(verandaGroup, 4.35, groundY, 11.7, -18.975, -groundY * 0.5, 31.0, colonialWhiteMat, undefined, true);
+    addBox(verandaGroup, 4.39, 0.55, 11.72, -18.985, -groundY + 0.275, 31.0, plinthDadoMat);
+  }
+  // 2 Colonial windows along the exposed protruding North side wall (z = 25.13) facing into recessed alcove
+  for (const nwx of [-19.85, -18.05]) {
+    addBox(verandaGroup, 1.08, 1.3, 0.08, nwx, 1.64, 25.13, darkMetalMat);
+    addBox(verandaGroup, 0.94, 1.16, 0.1, nwx, 1.64, 25.12, studioGlassMat);
+    addBox(verandaGroup, 0.04, 1.18, 0.11, nwx, 1.64, 25.115, brightWhiteMat);
+  }
+  // Courtyard 2-pane windows on thickened East wall (x = -16.79) and South wall (z = 36.86)
+  addBox(verandaGroup, 0.08, 1.32, 1.14, -16.79, 1.62, 34.3, darkMetalMat);
+  addBox(verandaGroup, 0.1, 1.18, 1.0, -16.78, 1.62, 34.3, studioGlassMat);
+  addBox(verandaGroup, 0.11, 1.2, 0.04, -16.775, 1.62, 34.3, brightWhiteMat);
+  addBox(verandaGroup, 1.14, 1.32, 0.08, -18.4, 1.62, 36.86, darkMetalMat);
+  addBox(verandaGroup, 1.0, 1.18, 0.1, -18.4, 1.62, 36.87, studioGlassMat);
+  addBox(verandaGroup, 0.04, 1.2, 0.11, -18.4, 1.62, 36.875, brightWhiteMat);
+
+  // Boxy Rear Upper Building strictly above PosSatpamBuilding flat slab (x = -16.80 .. -13.05, z = 19.25 .. 31.80)
+  const rearBoxMinY = Math.max(2.36, 3.8 - groundY);
+  const rearBoxH = Math.max(0.55, 3.45 - rearBoxMinY);
+  addBox(
+    verandaGroup,
+    3.75,
+    rearBoxH,
+    12.55,
+    -14.925,
+    rearBoxMinY + rearBoxH * 0.5,
+    25.525,
+    colonialWhiteMat,
+    undefined,
+    true
+  );
+  addBox(verandaGroup, 3.8, 0.14, 12.75, -14.925, 3.42, 25.525, brightWhiteMat);
+
+  // Covered White Front Porch (widened +2.0m left: x = -22.80 .. -21.15, z = 25.15 .. 35.15 -> 10.00m wide x 1.65m deep!)
+  addBox(verandaGroup, 1.68, 0.18, 10.0, -21.98, 0.09, 30.15, porchFloorMat);
+  addBox(verandaGroup, 0.3, 0.09, 10.0, -22.96, 0.045, 30.15, plinthDadoMat);
+
+  // Clean flat white fascia beam, upper cornice molding & warm recessed porch downlights
+  addBox(verandaGroup, 1.72, 0.28, 10.08, -22.0, 3.18, 30.15, brightWhiteMat, undefined, true);
+  addBox(verandaGroup, 1.8, 0.06, 10.16, -22.02, 3.33, 30.15, brightWhiteMat);
+  const downlightGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 14));
+  for (const lz of [27.75, 31.15, 33.55]) {
+    const dl = new THREE.Mesh(downlightGeo, porchDownlightMat);
+    dl.position.set(-21.95, 3.03, lz);
+    verandaGroup.add(dl);
+  }
+
+  // THREE 1:1 Smooth Molded Colonial Round Columns (24-segment tapered shaft, stepped plinth, torus necking & capital)
+  const colShaftGeo = trackGeo(new THREE.CylinderGeometry(0.125, 0.148, 2.52, 24));
+  const colRingGeo = trackGeo(new THREE.TorusGeometry(0.145, 0.026, 8, 20));
+  for (const cz of [25.35, 30.15, 34.95]) {
+    addBox(verandaGroup, 0.44, 0.1, 0.44, -22.62, 0.23, cz, plinthDadoMat, undefined, true);
+    addBox(verandaGroup, 0.36, 0.1, 0.36, -22.62, 0.33, cz, brightWhiteMat, undefined, true);
+    const baseRing = new THREE.Mesh(colRingGeo, brightWhiteMat);
+    baseRing.rotation.x = Math.PI / 2;
+    baseRing.position.set(-22.62, 0.4, cz);
+    verandaGroup.add(baseRing);
+
+    const shaft = new THREE.Mesh(colShaftGeo, colonialWhiteMat);
+    shaft.position.set(-22.62, 1.66, cz);
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    verandaGroup.add(shaft);
+
+    const neckRing = new THREE.Mesh(colRingGeo, brightWhiteMat);
+    neckRing.rotation.x = Math.PI / 2;
+    neckRing.position.set(-22.62, 2.86, cz);
+    verandaGroup.add(neckRing);
+    addBox(verandaGroup, 0.36, 0.08, 0.36, -22.62, 2.93, cz, brightWhiteMat);
+    addBox(verandaGroup, 0.44, 0.08, 0.44, -22.62, 3.01, cz, brightWhiteMat);
+  }
+
+  // Human-Scale Facade Openings along x = -21.15 with protruding concrete window sills & lintel moldings:
+  // Bay 1 (z = 27.75): wide 3-pane grey-framed window (2.20m x 1.36m, sill y = 0.96m)
+  addBox(verandaGroup, 0.08, 1.36, 2.2, -21.15, 1.62, 27.75, darkMetalMat);
+  addBox(verandaGroup, 0.1, 1.24, 2.06, -21.16, 1.62, 27.75, studioGlassMat);
+  addBox(verandaGroup, 0.16, 0.08, 2.34, -21.2, 0.91, 27.75, brightWhiteMat);
+  addBox(verandaGroup, 0.14, 0.08, 2.32, -21.19, 2.34, 27.75, brightWhiteMat);
+  for (const mz of [27.05, 28.45]) {
     addBox(verandaGroup, 0.11, 1.26, 0.04, -21.165, 1.62, mz, brightWhiteMat);
   }
 
-  // Center-Right Entrance (z = 31.95): double dark-aluminum glass entrance doors (1.24m x 2.15m)
-  addBox(verandaGroup, 0.08, 2.22, 1.28, -21.15, 1.29, 31.95, darkMetalMat);
-  addBox(verandaGroup, 0.1, 2.1, 1.14, -21.16, 1.27, 31.95, studioGlassMat);
-  addBox(verandaGroup, 0.11, 2.12, 0.045, -21.165, 1.27, 31.95, darkMetalMat);
-  // Standing white/blue promo board beside entrance doors (z = 32.75)
-  addBox(verandaGroup, 0.05, 1.42, 0.54, -21.45, 0.9, 32.75, blueBoardMat, undefined, true);
+  // Center-Right Entrance (z = 31.15): double dark-aluminum glass entrance doors + chrome handles + transom
+  addBox(verandaGroup, 0.08, 2.22, 1.28, -21.15, 1.29, 31.15, darkMetalMat);
+  addBox(verandaGroup, 0.1, 2.1, 1.14, -21.16, 1.27, 31.15, studioGlassMat);
+  addBox(verandaGroup, 0.11, 2.12, 0.045, -21.165, 1.27, 31.15, darkMetalMat);
+  addBox(verandaGroup, 0.14, 0.08, 1.42, -21.19, 2.44, 31.15, brightWhiteMat);
+  for (const hz of [31.04, 31.26]) {
+    addBox(verandaGroup, 0.04, 0.34, 0.025, -21.23, 1.12, hz, chromeMat);
+  }
+  // Standing white/blue promo board beside entrance doors (z = 32.05)
+  addBox(verandaGroup, 0.05, 1.42, 0.54, -21.45, 0.9, 32.05, blueBoardMat, undefined, true);
 
-  // Bay 2 (z = 33.85): wide dark-tinted studio viewing window (1.68m x 1.44m, sill y = 0.96m)
-  addBox(verandaGroup, 0.08, 1.48, 1.7, -21.15, 1.68, 33.85, darkMetalMat);
-  addBox(verandaGroup, 0.1, 1.36, 1.56, -21.16, 1.68, 33.85, studioGlassMat);
-  // Low wooden parcel/bench box tucked below right studio window (Image 2)
-  addBox(verandaGroup, 0.48, 0.48, 0.82, -21.48, 0.42, 34.15, woodBoxMat, undefined, true);
+  // Bay 2 (z = 33.55): wide dark-tinted studio viewing window (1.85m x 1.48m, sill y = 0.96m)
+  addBox(verandaGroup, 0.08, 1.48, 1.85, -21.15, 1.68, 33.55, darkMetalMat);
+  addBox(verandaGroup, 0.1, 1.36, 1.71, -21.16, 1.68, 33.55, studioGlassMat);
+  addBox(verandaGroup, 0.16, 0.08, 1.98, -21.2, 0.91, 33.55, brightWhiteMat);
+  addBox(verandaGroup, 0.14, 0.08, 1.96, -21.19, 2.46, 33.55, brightWhiteMat);
+  // Low wooden parcel/bench box tucked below right studio window
+  addBox(verandaGroup, 0.48, 0.48, 0.82, -21.48, 0.42, 33.85, woodBoxMat, undefined, true);
 
-  // Right Exposed Wall outside Column 3 (z = 35.15 .. 36.85): 2-pane window + notice plaque
+  // Right Exposed Wall outside Column 3 (z = 35.15 .. 36.85): 2-pane window + sill + notice plaque
   addBox(verandaGroup, 0.08, 1.32, 0.98, -21.15, 1.6, 35.95, darkMetalMat);
   addBox(verandaGroup, 0.1, 1.18, 0.84, -21.16, 1.6, 35.95, studioGlassMat);
   addBox(verandaGroup, 0.11, 1.2, 0.04, -21.165, 1.6, 35.95, darkMetalMat);
+  addBox(verandaGroup, 0.14, 0.07, 1.08, -21.19, 0.91, 35.95, brightWhiteMat);
   addBox(verandaGroup, 0.05, 0.52, 0.42, -21.18, 1.65, 35.35, orangeBoardMat);
+
+  // Two terracotta potted tropical plants flanking the colonial porch entrance steps
+  const potGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 14));
+  const frondGeo = trackGeo(new THREE.PlaneGeometry(0.14, 0.52));
+  for (const pz of [25.55, 34.8]) {
+    const pot = new THREE.Mesh(potGeo, terracottaPotMat);
+    pot.position.set(-22.92, 0.24, pz);
+    pot.castShadow = true;
+    verandaGroup.add(pot);
+    for (let f = 0; f < 6; f++) {
+      const ang = (f / 6) * Math.PI * 2;
+      const frond = new THREE.Mesh(frondGeo, plantLeafMat);
+      frond.position.set(-22.92 + Math.cos(ang) * 0.12, 0.58, pz + Math.sin(ang) * 0.12);
+      frond.rotation.y = -ang;
+      frond.rotation.z = 0.42;
+      verandaGroup.add(frond);
+    }
+  }
 
   // Hidden exact 1.70m Human Scale Reference at porch entrance for Stage 3 metric checks
   const humanRef = new THREE.Group();
   humanRef.name = 'HitsRadioHumanScaleRef';
-  humanRef.position.set(-22.0, 0.18, 31.95);
+  humanRef.position.set(-22.0, 0.18, 31.15);
   humanRef.visible = false;
   addBox(humanRef, 0.42, 1.7, 0.28, 0, 0.85, 0, colonialWhiteMat);
   verandaGroup.add(humanRef);
@@ -587,53 +928,57 @@ export function buildHitsUnikomRadioMainStation(
   const roofAndSignGroup = new THREE.Group();
   roofAndSignGroup.name = 'HitsRadioMainRoofAndSign';
 
-  // Left wing hipped terracotta roof (x = -21.55 .. -20.02, z = 22.80 .. 27.30, y = 3.25 .. 4.55)
-  const wingRoofGeo = trackGeo(createHippedRoofGeometry(-21.55, -20.02, 22.8, 27.3, 3.25, 4.55, 1.4));
+  // Recessed Left Wing hipped terracotta roof ("menjorok ke dalam": x = -17.25 .. -13.05, z = 19.15 .. 25.35)
+  const wingRoofGeo = trackGeo(createHippedRoofGeometry(-17.25, -13.05, 19.15, 25.35, 3.25, 4.75, 1.35));
   const wingRoofMesh = new THREE.Mesh(wingRoofGeo, terracottaRoofMat);
   wingRoofMesh.castShadow = true;
   wingRoofMesh.receiveShadow = true;
   roofAndSignGroup.add(wingRoofMesh);
   connectSegment(
     roofAndSignGroup,
-    new THREE.Vector3(-20.785, 4.57, 23.65),
-    new THREE.Vector3(-20.785, 4.57, 26.45),
+    new THREE.Vector3(-15.15, 4.77, 20.1),
+    new THREE.Vector3(-15.15, 4.77, 24.4),
     0.1,
     0.1,
     darkRidgeMat
   );
 
-  // Main station hipped terracotta roof (x = -21.65 .. -20.02, z = 27.05 .. 36.90, y = 3.45 .. 5.45)
-  const mainRoofGeo = trackGeo(createHippedRoofGeometry(-21.65, -20.02, 27.05, 36.9, 3.45, 5.45, 3.4));
+  // Main station hipped terracotta roof (widened +2.0m North: x = -21.65 .. -16.55, z = 25.05 .. 36.90, y = 3.45 .. 5.45)
+  const mainRoofGeo = trackGeo(createHippedRoofGeometry(-21.65, -16.55, 25.05, 36.9, 3.45, 5.45, 3.1));
   const mainRoofMesh = new THREE.Mesh(mainRoofGeo, terracottaRoofMat);
   mainRoofMesh.castShadow = true;
   mainRoofMesh.receiveShadow = true;
   roofAndSignGroup.add(mainRoofMesh);
   // Subtle white attic soffit connecting porch roof beam (y = 3.32) seamlessly up into main roof eave (3.45)
-  addBox(roofAndSignGroup, 0.45, 0.16, 8.0, -21.38, 3.38, 31.15, brightWhiteMat);
+  addBox(roofAndSignGroup, 0.45, 0.16, 10.0, -21.38, 3.38, 30.15, brightWhiteMat);
 
   // Molded clay ridge caps (`bubungan genteng`) along main crown & 4 hip diagonals
-  const RN = new THREE.Vector3(-20.835, 5.47, 28.575);
-  const RS = new THREE.Vector3(-20.835, 5.47, 35.375);
-  const NW = new THREE.Vector3(-21.65, 3.47, 27.05);
+  const RN = new THREE.Vector3(-19.1, 5.47, 26.875);
+  const RS = new THREE.Vector3(-19.1, 5.47, 35.075);
+  const NW = new THREE.Vector3(-21.65, 3.47, 25.05);
   const SW = new THREE.Vector3(-21.65, 3.47, 36.9);
-  const SE = new THREE.Vector3(-20.14, 3.63, 36.75);
-  const NE = new THREE.Vector3(-20.14, 3.63, 27.2);
+  const SE = new THREE.Vector3(-16.65, 3.49, 36.75);
+  const NE = new THREE.Vector3(-16.65, 3.49, 25.2);
   connectSegment(roofAndSignGroup, RN, RS, 0.13, 0.13, darkRidgeMat);
   connectSegment(roofAndSignGroup, RN, NW, 0.1, 0.11, darkRidgeMat);
   connectSegment(roofAndSignGroup, RN, NE, 0.1, 0.11, darkRidgeMat);
   connectSegment(roofAndSignGroup, RS, SW, 0.1, 0.11, darkRidgeMat);
   connectSegment(roofAndSignGroup, RS, SE, 0.1, 0.11, darkRidgeMat);
 
-  // Prominent 5.8m x 1.32m Rooftop "HITS UNIKOM RADIO 103.9 FM" Channel-Letter Sign
+  // Satellite-accurate flat light-grey concrete/zinc rear roof deck on Pink HITS Radio (x = -16.85 .. -13.05, z = 25.2..31.85)
+  addBox(roofAndSignGroup, 3.8, 0.24, 6.65, -14.95, 3.55, 28.525, rearFlatDeckMat, undefined, true);
+  addBox(roofAndSignGroup, 3.88, 0.14, 6.72, -14.95, 3.72, 28.525, brightWhiteMat);
+
+  // Prominent 6.8m x 1.38m Rooftop "HITS UNIKOM RADIO 103.9 FM" Channel-Letter Sign
   const signPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(5.8, 1.32)),
+    trackGeo(new THREE.PlaneGeometry(6.8, 1.38)),
     roofSignMat
   );
   signPlane.rotation.y = -Math.PI / 2;
-  signPlane.position.set(-22.58, 3.92, 31.15);
+  signPlane.position.set(-22.58, 3.92, 30.15);
   roofAndSignGroup.add(signPlane);
   // Slim rear dark steel struts anchoring channel-letter frame into terracotta roof
-  for (const sz of [29.0, 31.15, 33.3]) {
+  for (const sz of [27.6, 30.15, 32.7]) {
     addBox(roofAndSignGroup, 0.85, 0.05, 0.05, -22.15, 3.65, sz, darkMetalMat);
   }
 
@@ -647,7 +992,7 @@ export function buildHitsUnikomRadioMainStation(
 
   // Orange safety traffic cones (left of Column 1 + courtyard foreground, Images 1-3)
   for (const [cx, cz] of [
-    [-22.9, 26.6],
+    [-22.9, 24.6],
     [-26.4 + DIPATI_UKUR_SHIFT_X, 29.2],
   ] as const) {
     const cone = new THREE.Group();
@@ -668,14 +1013,145 @@ export function buildHitsUnikomRadioMainStation(
     propsGroup.add(cone);
   }
 
-  // Blue plastic utility barrel on left porch edge (Image 1)
+  // Blue plastic utility barrel tucked on recessed corner (Image 4)
   const barrel = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.24, 0.22, 0.72, 12)),
     blueBarrelMat
   );
-  barrel.position.set(-22.5, 0.42, 25.8);
+  barrel.position.set(-22.5, 0.42, 25.45);
   barrel.castShadow = true;
   propsGroup.add(barrel);
+
+  // Sculpted realistic white Honda Brio hatchback parked inside the widened recessed alcove (x = -19.8, z = 21.6)
+  const brio = new THREE.Group();
+  brio.position.set(-19.8, 0.06, 21.6);
+  const brioShape = new THREE.Shape();
+  brioShape.moveTo(-1.76, 0.28);
+  brioShape.lineTo(-1.74, 0.64);
+  brioShape.quadraticCurveTo(-1.62, 0.78, -0.96, 0.84); // sloped hood
+  brioShape.lineTo(-0.42, 1.34); // raked windshield
+  brioShape.quadraticCurveTo(0.28, 1.4, 1.12, 1.32); // smooth hatchback roofline
+  brioShape.lineTo(1.62, 0.84); // sloped rear hatch
+  brioShape.lineTo(1.74, 0.68);
+  brioShape.lineTo(1.72, 0.28);
+  brioShape.closePath();
+  const brioBodyGeo = trackGeo(
+    new THREE.ExtrudeGeometry(brioShape, {
+      depth: 1.46,
+      bevelEnabled: true,
+      bevelThickness: 0.06,
+      bevelSize: 0.05,
+      bevelSegments: 3,
+    })
+  );
+  brioBodyGeo.translate(0, 0, -0.73);
+  const brioMesh = new THREE.Mesh(brioBodyGeo, brioWhiteMat);
+  brioMesh.castShadow = true;
+  brioMesh.receiveShadow = true;
+  brio.add(brioMesh);
+
+  // Recessed tinted wrap-around cabin glass (raked front windshield, side glass & rear hatch glass)
+  const brioGlassShape = new THREE.Shape();
+  brioGlassShape.moveTo(-0.88, 0.85);
+  brioGlassShape.lineTo(-0.38, 1.29);
+  brioGlassShape.lineTo(1.06, 1.26);
+  brioGlassShape.lineTo(1.48, 0.85);
+  brioGlassShape.closePath();
+  const brioGlassGeo = trackGeo(
+    new THREE.ExtrudeGeometry(brioGlassShape, {
+      depth: 1.34,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.02,
+      bevelSegments: 2,
+    })
+  );
+  brioGlassGeo.translate(0, 0, -0.67);
+  brio.add(new THREE.Mesh(brioGlassGeo, carGlassMat));
+  // Front/rear bumpers, chrome grille, LED headlights, taillights, side mirrors & Indonesian license plates
+  addBox(brio, 0.12, 0.16, 0.78, -1.78, 0.44, 0, darkMetalMat);
+  addBox(brio, 0.06, 0.04, 0.74, -1.81, 0.56, 0, chromeMat);
+  addBox(brio, 0.04, 0.1, 0.34, -1.82, 0.34, 0, darkMetalMat);
+  addBox(brio, 0.04, 0.1, 0.34, 1.78, 0.4, 0, darkMetalMat);
+  for (const lz of [-0.54, 0.54]) {
+    addBox(brio, 0.08, 0.12, 0.28, -1.76, 0.6, lz, headlightMat);
+    addBox(brio, 0.08, 0.16, 0.26, 1.74, 0.64, lz, taillightMat);
+  }
+  for (const mz of [-0.82, 0.82]) {
+    addBox(brio, 0.14, 0.09, 0.16, -0.58, 0.9, mz, brioWhiteMat);
+  }
+  const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.27, 0.27, 0.2, 20));
+  const rimGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.215, 16));
+  const hubGeo = trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 0.225, 10));
+  for (const wx of [-1.1, 1.08]) {
+    for (const wz of [-0.71, 0.71]) {
+      const w = new THREE.Mesh(wheelGeo, tireRubberMat);
+      w.rotation.x = Math.PI / 2;
+      w.position.set(wx, 0.27, wz);
+      w.add(new THREE.Mesh(rimGeo, chromeMat), new THREE.Mesh(hubGeo, darkMetalMat));
+      brio.add(w);
+    }
+  }
+  propsGroup.add(brio);
+
+  // 2 sculpted Indonesian matic scooters tucked into the inner recessed corner (z = 24.4 / 24.5)
+  const scTireGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.21, 0.11, 16));
+  const scRimGeo = trackGeo(new THREE.CylinderGeometry(0.12, 0.12, 0.12, 12));
+  const scHeadGeo = trackGeo(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 12));
+  const scMirrorGeo = trackGeo(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 10));
+  for (const [sx, sz, sHex] of [
+    [-17.5, 24.4, 0x1e293b],
+    [-18.3, 24.5, 0x991b1b],
+  ] as const) {
+    const sc = new THREE.Group();
+    sc.position.set(sx, 0.06, sz);
+    const scMat = trackMat(
+      new THREE.MeshPhysicalMaterial({ color: sHex, roughness: 0.26, metalness: 0.32, clearcoat: 0.78 })
+    );
+    // Front & rear smooth tires with silver rims
+    for (const wz of [-0.52, 0.48]) {
+      const tire = new THREE.Mesh(scTireGeo, tireRubberMat);
+      tire.rotation.z = Math.PI / 2;
+      tire.position.set(0, 0.21, wz);
+      tire.add(new THREE.Mesh(scRimGeo, chromeMat));
+      sc.add(tire);
+    }
+    // Lower deck floorboard + rear body fairing + contoured seat
+    addBox(sc, 0.34, 0.1, 0.62, 0, 0.24, -0.02, darkMetalMat);
+    addBox(sc, 0.36, 0.36, 0.68, 0, 0.46, 0.28, scMat, undefined, true);
+    addBox(sc, 0.28, 0.1, 0.62, 0, 0.68, 0.24, tireRubberMat, undefined, true);
+    // Curved front leg shield + front fender + steering column + handlebars + mirrors + headlight
+    const shield = addBox(sc, 0.34, 0.54, 0.14, 0, 0.56, -0.42, scMat, undefined, true);
+    shield.rotation.x = 0.22;
+    addBox(sc, 0.16, 0.08, 0.28, 0, 0.38, -0.54, scMat);
+    addBox(sc, 0.22, 0.14, 0.18, 0, 0.9, -0.44, scMat);
+    addBox(sc, 0.56, 0.04, 0.04, 0, 0.92, -0.44, darkMetalMat);
+    const hl = new THREE.Mesh(scHeadGeo, headlightMat);
+    hl.rotation.x = Math.PI / 2;
+    hl.position.set(0, 0.89, -0.54);
+    sc.add(hl);
+    addBox(sc, 0.16, 0.08, 0.04, 0, 0.62, 0.63, taillightMat);
+    // Chrome exhaust muffler on right side + side mirrors
+    const exhaust = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.042, 0.052, 0.48, 10)), chromeMat);
+    exhaust.rotation.x = Math.PI / 2 + 0.12;
+    exhaust.position.set(0.2, 0.28, 0.34);
+    sc.add(exhaust);
+    for (const mx of [-0.24, 0.24]) {
+      addBox(sc, 0.018, 0.12, 0.018, mx, 1.0, -0.44, chromeMat);
+      const mir = new THREE.Mesh(scMirrorGeo, darkMetalMat);
+      mir.rotation.x = Math.PI / 2;
+      mir.position.set(mx * 1.12, 1.07, -0.44);
+      sc.add(mir);
+    }
+    propsGroup.add(sc);
+  }
+
+  // Black-and-orange "SMOKING AREA" sidewalk totem sign (exact Image 4 foreground detail!)
+  const smokingTotem = new THREE.Group();
+  smokingTotem.position.set(-28.4 + DIPATI_UKUR_SHIFT_X, 0.06, 29.8);
+  addBox(smokingTotem, 0.16, 1.35, 0.24, 0, 0.675, 0, darkMetalMat, undefined, true);
+  addBox(smokingTotem, 0.17, 0.48, 0.25, 0, 1.12, 0, coneOrangeMat);
+  propsGroup.add(smokingTotem);
 
   // Row of 4 green plastic campus waiting chairs along South wall (Image 1 behind Tree #1)
   for (const cx of [-22.4, -21.8, -21.2, -20.6]) {

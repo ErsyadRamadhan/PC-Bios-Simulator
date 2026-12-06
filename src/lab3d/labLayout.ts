@@ -229,13 +229,22 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       : COURTYARD_UPPER_Y;
   }
 
+  // Walk-in Unikommart (Alfamart) 3-step entrance stairs, elevated tiled porch & minimarket floor
+  if (x >= -22.5 && x < -21.45 && z >= -13.1 && z <= -2.9) {
+    const t = Math.max(0, Math.min(1, (x - -22.5) / 1.05));
+    return COURTYARD_UPPER_Y + 0.08 + t * 0.72;
+  }
+  if (x >= -21.45 && x <= -12.65 && z >= -13.4 && z <= 3.6) {
+    return COURTYARD_UPPER_Y + 0.80;
+  }
+
   // Unikommart (Alfamart) deep front parking apron + extended dining pavilion + Inkubator + HITS UNIKOM + Kampus Dago apron + open parking lot South of Warung Nasi SPG
   if (
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -19.8 && z >= -14.2 && z <= 3.8) ||
-    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -23.3 && z >= 3.6 && z <= 14.2) ||
-    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -21.9 && z >= 14.0 && z <= 22.8) ||
-    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -21.2 && z >= 22.8 && z <= 27.2) ||
-    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -22.8 && z >= 27.2 && z <= 37.0) ||
+    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -23.3 && z >= 3.6 && z <= 10.6) ||
+    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -23.2 && z >= 10.3 && z <= 19.2) ||
+    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -16.8 && z >= 19.1 && z <= 25.2) ||
+    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -22.8 && z >= 25.1 && z <= 37.0) ||
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X &&
       x <= -25.0 &&
       z >= 37.0 &&
@@ -420,32 +429,34 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Veranda edge parked scooters (Photo 1 right of Lab door)
   { id: 'veranda-bikes-1', minX: 0.1, maxX: 2.4, minZ: 9.5, maxZ: 10.75 },
   { id: 'veranda-bikes-2', minX: 4.1, maxX: 6.5, minZ: 9.5, maxZ: 10.75 },
-  // Old 1-story terracotta-roof campus building (shifted West to open 2.6m walkable LORONG -> Fotokopi & Kios Kopi)
-  { id: 'old-terracotta-building', minX: -23.2, maxX: -10.2, minZ: 4.0, maxZ: 11.8 },
+  // Light Blue "Tempat HIMA UNIKOM" building flush South of Unikommart (z = 3.8..11.2, opens South onto Lorong HIMA)
+  { id: 'old-terracotta-building', minX: -23.2, maxX: -10.2, minZ: 3.8, maxZ: 11.2 },
   // Open LORONG rear Fotokopi & Kios Kopi Kampus enclosure + counter + photocopier
   { id: 'lorong-kios-north-wall', minX: -11.8, maxX: -7.5, minZ: -1.85, maxZ: -1.45 },
   { id: 'lorong-kios-west-wall', minX: -11.8, maxX: -11.45, minZ: -1.6, maxZ: 4.2 },
   { id: 'lorong-kios-counter', minX: -11.2, maxX: -7.8, minZ: -0.78, maxZ: 0.08 },
   { id: 'lorong-kios-copier', minX: -10.95, maxX: -10.12, minZ: 0.36, maxZ: 1.14 },
-  { id: 'old-building-bike', minX: -11.9, maxX: -10.2, minZ: 12.0, maxZ: 13.3 },
-  // Enterable Gedung Hits Radio 103.9 FM Studio (hollow L1 perimeter walls with East doorway z = 17.4..19.0 + studio mixer desk)
-  { id: 'hits-radio-wall-west', minX: -20.3, maxX: -19.92, minZ: 11.8, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
-  { id: 'hits-radio-wall-north', minX: -20.2, maxX: -13.0, minZ: 11.8, maxZ: 12.26 },
-  { id: 'hits-radio-wall-south-west', minX: -20.2, maxX: -16.8, minZ: 17.24 + COURTYARD_SOUTH_OFFSET, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
+  { id: 'old-building-bike', minX: -11.9, maxX: -10.2, minZ: 14.0, maxZ: 15.3 },
+  // Enterable Gedung Hits Radio 103.9 FM Studio (L-shaped West wall clears widened recessed alcove x = -22.8..-16.8, z = 19.1..25.2!)
+  { id: 'hits-radio-wall-west', minX: -20.3, maxX: -19.92, minZ: 13.5, maxZ: 19.2 },
+  { id: 'hits-radio-alcove-north-brick', minX: -20.3, maxX: -16.7, minZ: 19.05, maxZ: 19.35 },
+  { id: 'hits-radio-wall-west-se', minX: -17.0, maxX: -16.72, minZ: 19.2, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hits-radio-wall-north', minX: -20.2, maxX: -13.0, minZ: 13.5, maxZ: 13.86 },
   { id: 'hits-radio-wall-south-east', minX: -15.2, maxX: -13.0, minZ: 17.24 + COURTYARD_SOUTH_OFFSET, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
-  { id: 'hits-radio-wall-east-north', minX: -13.65, maxX: -12.95, minZ: 11.8, maxZ: 17.4 },
+  { id: 'hits-radio-wall-east-north', minX: -13.65, maxX: -12.95, minZ: 13.5, maxZ: 17.4 },
   { id: 'hits-radio-wall-east-south', minX: -13.65, maxX: -12.95, minZ: 19.0, maxZ: 17.6 + COURTYARD_SOUTH_OFFSET },
   { id: 'hits-radio-booth-partition', minX: -20.0, maxX: -14.65, minZ: 15.68, maxZ: 15.94 },
-  { id: 'hits-radio-console-desk', minX: -17.9, maxX: -16.3, minZ: 16.7, maxZ: 19.7 },
-  // Unified hollow Pos Satpam guard room behind Hits Radio + terracotta annex west of it
-  { id: 'pos-satpam-wall-west', minX: -20.0, maxX: -19.72, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hits-radio-console-desk', minX: -17.6, maxX: -16.0, minZ: 16.2, maxZ: 18.8 },
+  // Compact hollow East-corner Pos Satpam guard room + deeply recessed HITS Radio Left Wing facade & parked Brio
+  { id: 'pos-satpam-wall-west', minX: -17.0, maxX: -16.72, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-wall-east', minX: -13.28, maxX: -13.0, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
-  { id: 'pos-satpam-wall-south', minX: -20.0, maxX: -13.0, minZ: 24.52 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
+  { id: 'pos-satpam-wall-south', minX: -17.0, maxX: -13.0, minZ: 24.52 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-desk', minX: -15.7, maxX: -13.5, minZ: 22.15 + COURTYARD_SOUTH_OFFSET, maxZ: 23.05 + COURTYARD_SOUTH_OFFSET },
-  { id: 'satpam-terracotta-annex', minX: -21.3, maxX: -20.0, minZ: 22.8, maxZ: 27.2 },
-  { id: 'hits-radio-main-building', minX: -22.85, maxX: -20.0, minZ: 27.15, maxZ: 36.9 },
-  { id: 'hits-radio-rear-retaining-wall', minX: -20.3, maxX: -19.85, minZ: 31.8, maxZ: 36.9 },
-  { id: 'satpam-corner-palm', minX: -19.85, maxX: -19.15, minZ: 24.65 + COURTYARD_SOUTH_OFFSET, maxZ: 25.35 + COURTYARD_SOUTH_OFFSET },
+  { id: 'satpam-terracotta-annex', minX: -17.05, maxX: -16.65, minZ: 19.1, maxZ: 25.2 },
+  { id: 'hits-radio-alcove-brio', minX: -21.4, maxX: -18.2, minZ: 20.8, maxZ: 22.4 },
+  { id: 'hits-radio-main-building', minX: -22.85, maxX: -16.8, minZ: 25.15, maxZ: 36.9 },
+  { id: 'hits-radio-rear-retaining-wall', minX: -20.3, maxX: -16.8, minZ: 31.8, maxZ: 36.9 },
+  { id: 'satpam-corner-palm', minX: -16.6, maxX: -15.9, minZ: 24.95 + COURTYARD_SOUTH_OFFSET, maxZ: 25.65 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-bollards', minX: -14.2, maxX: -13.2, minZ: 15.2 + COURTYARD_SOUTH_OFFSET, maxZ: 16.7 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-bike', minX: -10.55, maxX: -9.35, minZ: 19.7 + COURTYARD_SOUTH_OFFSET, maxZ: 21.15 + COURTYARD_SOUTH_OFFSET },
   // Pos Satpam Betuah Portal frame posts & compact rear stop (leaves South & East wide open to car lot!)
@@ -511,7 +522,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'warung-spg-front-right-door', minX: -51.85 + DIPATI_UKUR_SHIFT_X, maxX: -51.35 + DIPATI_UKUR_SHIFT_X, minZ: -23.6, maxZ: -20.66 },
   { id: 'warung-spg-scoopy', minX: -50.8 + DIPATI_UKUR_SHIFT_X, maxX: -49.5 + DIPATI_UKUR_SHIFT_X, minZ: -23.2, maxZ: -21.9 },
   { id: 'warung-spg-etalase', minX: -55.0 + DIPATI_UKUR_SHIFT_X, maxX: -52.0 + DIPATI_UKUR_SHIFT_X, minZ: -22.1, maxZ: -21.05 },
-  { id: 'warung-spg-le-minerale-kiosk', minX: -49.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.5 + DIPATI_UKUR_SHIFT_X, minZ: -18.1, maxZ: -16.2 },
+  { id: 'warung-spg-le-minerale-kiosk', minX: -47.3 + DIPATI_UKUR_SHIFT_X, maxX: -46.0 + DIPATI_UKUR_SHIFT_X, minZ: -18.1, maxZ: -16.2 },
   { id: 'unikom-smart-building-front', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.6 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: -65.6 },
   { id: 'unikom-smart-inner-garden-s', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -77.4, maxZ: -65.75 },
   { id: 'unikom-smart-inner-garden-n', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -117.6, maxZ: -105.8 },
@@ -528,7 +539,6 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-north-exit-tunnel-end', minX: -68.3 + DIPATI_UKUR_SHIFT_X, maxX: -67.7 + DIPATI_UKUR_SHIFT_X, minZ: -122.2, maxZ: -118.6 },
   { id: 'unikom-north-exit-wall-n', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -122.8, maxZ: -122.1 },
   { id: 'unikom-pos-satpam', minX: -51.1 + DIPATI_UKUR_SHIFT_X, maxX: -48.1 + DIPATI_UKUR_SHIFT_X, minZ: -111.9, maxZ: -109.1 },
-  { id: 'unikom-planter-near', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.45 + DIPATI_UKUR_SHIFT_X, minZ: -42.0, maxZ: -24.0 },
   { id: 'unikom-planter-far', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.45 + DIPATI_UKUR_SHIFT_X, minZ: -113.2, maxZ: -103.0 },
   { id: 'unikom-miracle-col-n', minX: -53.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -44.9, maxZ: -44.2 },
   { id: 'unikom-miracle-col-s', minX: -53.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -50.4, maxZ: -49.7 },
@@ -544,10 +554,26 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -136.0, maxZ: -133.5 },
   { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -134.0, maxZ: -14.3 },
-  { id: 'hits-radio-annex-building', minX: -22.05, maxX: -20.2, minZ: 14.0, maxZ: 22.75 },
-  { id: 'hits-radio-annex-cars', minX: -26.1, maxX: -21.95, minZ: 14.7, maxZ: 22.0 },
+  { id: 'hits-radio-annex-building-north', minX: -23.38, maxX: -21.55, minZ: 10.35, maxZ: 13.6 },
+  { id: 'hits-radio-annex-building', minX: -23.38, maxX: -20.2, minZ: 13.6, maxZ: 19.15 },
+  { id: 'hits-radio-annex-car-north', minX: -27.45, maxX: -23.22, minZ: 12.0, maxZ: 13.8 },
+  { id: 'hits-radio-annex-car-south', minX: -27.45, maxX: -23.22, minZ: 16.6, maxZ: 18.4 },
   { id: 'kampus-dago-mound-sign', minX: -28.6, maxX: -25.2, minZ: 37.3 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.3 + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  { id: 'unikommart-building-body', minX: -20.5, maxX: -12.2, minZ: -13.5, maxZ: 3.7 },
+  // Hollow walk-in Unikommart (Alfamart) storefront (open double glass doorway z = -5.95..-3.75) + roomy denah unikomart fixtures
+  { id: 'unikommart-wall-front-north', minX: -20.22, maxX: -19.65, minZ: -13.4, maxZ: -5.95 },
+  { id: 'unikommart-wall-front-south', minX: -20.22, maxX: -19.65, minZ: -3.75, maxZ: 3.6 },
+  { id: 'unikommart-wall-back', minX: -12.7, maxX: -12.2, minZ: -13.5, maxZ: 3.7 },
+  { id: 'unikommart-wall-north', minX: -20.22, maxX: -12.2, minZ: -13.5, maxZ: -13.1 },
+  { id: 'unikommart-wall-south', minX: -20.22, maxX: -12.2, minZ: 3.3, maxZ: 3.7 },
+  { id: 'unikommart-kasir', minX: -19.4, maxX: -17.3, minZ: -11.95, maxZ: -11.25 },
+  { id: 'unikommart-chiller-front', minX: -19.55, maxX: -19.0, minZ: -9.6, maxZ: -7.0 },
+  { id: 'unikommart-rak-front-south', minX: -19.62, maxX: -19.22, minZ: -2.1, maxZ: 3.1 },
+  { id: 'unikommart-rak-mid-south', minX: -17.85, maxX: -17.47, minZ: -2.0, maxZ: 3.1 },
+  { id: 'unikommart-kulkas', minX: -16.05, maxX: -15.25, minZ: -1.85, maxZ: 3.15 },
+  { id: 'unikommart-rak-gondola-1', minX: -16.2, maxX: -13.85, minZ: -13.05, maxZ: -12.55 },
+  { id: 'unikommart-rak-gondola-2', minX: -16.2, maxX: -13.95, minZ: -9.05, maxZ: -8.45 },
+  { id: 'unikommart-rak-gondola-3', minX: -16.2, maxX: -13.95, minZ: -5.25, maxZ: -4.65 },
+  { id: 'unikommart-rak-gondola-4', minX: -16.2, maxX: -13.95, minZ: -2.4, maxZ: -1.88 },
   { id: 'unikommart-dining-pavilion', minX: -25.1, maxX: -23.2, minZ: 3.6, maxZ: 14.1 },
   { id: 'unikommart-apron-north-bound', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -20.2, minZ: -14.5, maxZ: -14.0 },
   { id: 'unikommart-parked-suv', minX: -26.6, maxX: -22.0, minZ: 0.1, maxZ: 2.0 },

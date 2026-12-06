@@ -1145,6 +1145,8 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   // (Red Coca-Cola cooler box on wood stand, sky-blue 3-tier etalase rack on casters, water bottle packs, snacks, vendor stool)
   const kioskGroup = new THREE.Group();
   kioskGroup.name = 'WarungSpgLeMineraleKiosk';
+  // Position roadside beverage stall cleanly in front (East/sidewalk side) of the x = -47.35 black iron fence
+  kioskGroup.position.x = 1.85;
 
   // 1. Red "Coca-Cola" ice cooler box on low dark wooden stand (x = -48.22, z = -18.68)
   const coolerGroup = new THREE.Group();

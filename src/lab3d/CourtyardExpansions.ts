@@ -438,18 +438,16 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
 
   // =========================================================================
   // 2. ENTERABLE INTERIOR: GEDUNG HITS RADIO 103.9 FM BROADCAST STUDIO
-  // Ground floor of GedungHitsRadio: X = -20.2 .. -13.0, Z = 12.0 .. 17.5 + S (24.5), Y = 0 .. 3.35
+  // Ground floor of GedungHitsRadio: X = -20.2 .. -13.0, Z = 13.6 .. 17.5 + S (24.5), Y = 0 .. 3.35
   // Open East entrance doorway at x = -13.0, z = 17.4 .. 19.0
   // =========================================================================
   const radioStatic = new THREE.Group();
   radioStatic.name = 'HitsRadioStudioInterior';
   const rMinX = -20.2;
   const rMaxX = -13.0;
-  const rMinZ = 12.0;
+  const rMinZ = 13.6;
   const rMaxZ = 17.5 + S; // 24.5
   const rMidX = (rMinX + rMaxX) * 0.5; // -16.6
-  const rMidZ = (rMinZ + rMaxZ) * 0.5; // 18.25
-  const rDepth = rMaxZ - rMinZ; // 12.5
   const rH = 3.35;
 
   const studioWoodMat = trackMat(
@@ -468,22 +466,28 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42, metalness: 0.1 })
   );
 
-  // Warm wood floor & studio ceiling
-  addBox(radioStatic, 7.2, 0.08, rDepth, rMidX, 0.04, rMidZ, studioWoodMat, false, true);
-  addBox(radioStatic, 7.2, 0.14, rDepth, rMidX, rH - 0.07, rMidZ, acousticFoamMat, false, true);
+  // Warm wood floor & studio ceiling (L-shaped: main studio z = 13.6..19.1 + South-East vestibule x = -16.8..-13.0, z = 19.1..24.5)
+  const rMainEndZ = 19.1;
+  const rMainDepth = rMainEndZ - rMinZ; // 5.5
+  const rMainMidZ = (rMinZ + rMainEndZ) * 0.5; // 16.35
+  addBox(radioStatic, 7.2, 0.08, rMainDepth, rMidX, 0.04, rMainMidZ, studioWoodMat, false, true);
+  addBox(radioStatic, 7.2, 0.14, rMainDepth, rMidX, rH - 0.07, rMainMidZ, acousticFoamMat, false, true);
+  addBox(radioStatic, 3.8, 0.08, rMaxZ - rMainEndZ, -14.9, 0.04, (rMainEndZ + rMaxZ) * 0.5, studioWoodMat, false, true);
+  addBox(radioStatic, 3.8, 0.14, rMaxZ - rMainEndZ, -14.9, rH - 0.07, (rMainEndZ + rMaxZ) * 0.5, acousticFoamMat, false, true);
 
-  // Hollow perimeter walls (West, North, East split around exterior doorway z = 17.4..19.0,
-  // and South shared wall split around 1.6m connecting doorway x = -16.8..-15.2 into Pos Satpam)
-  addBox(radioStatic, 0.24, rH, rDepth, rMinX + 0.12, rH * 0.5, rMidZ, whiteWallMat, true, true);
+  // Hollow perimeter walls (L-shaped West wall clears recessed alcove x = -20.2..-16.8, z = 22.7..24.5;
+  // South shared wall at z = 24.5 has 1.6m connecting doorway x = -16.8..-15.2 into compact Pos Satpam)
+  addBox(radioStatic, 0.24, rH, rMainDepth, rMinX + 0.12, rH * 0.5, rMainMidZ, whiteWallMat, true, true);
+  addBox(radioStatic, 3.4, rH, 0.24, -18.5, rH * 0.5, rMainEndZ - 0.12, whiteWallMat, true, true);
+  addBox(radioStatic, 0.24, rH, rMaxZ - rMainEndZ, -16.68, rH * 0.5, (rMainEndZ + rMaxZ) * 0.5, whiteWallMat, true, true);
   addBox(radioStatic, 7.2, rH, 0.24, rMidX, rH * 0.5, rMinZ + 0.12, whiteWallMat, true, true);
-  addBox(radioStatic, 3.4, rH, 0.24, -18.5, rH * 0.5, rMaxZ - 0.12, whiteWallMat, true, true);
   addBox(radioStatic, 2.2, rH, 0.24, -14.1, rH * 0.5, rMaxZ - 0.12, whiteWallMat, true, true);
   addBox(radioStatic, 1.6, 0.95, 0.24, -16.0, rH - 0.475, rMaxZ - 0.12, whiteWallMat, true, true);
   addBox(radioStatic, 0.08, 2.4, 0.28, -16.78, 1.2, rMaxZ - 0.12, darkAluMat);
   addBox(radioStatic, 0.08, 2.4, 0.28, -15.22, 1.2, rMaxZ - 0.12, darkAluMat);
   addBox(radioStatic, 1.64, 0.08, 0.28, -16.0, 2.4, rMaxZ - 0.12, darkAluMat);
-  // East wall north of doorway (z = 12.0 .. 17.4) & south of doorway (z = 19.0 .. 24.5) + header
-  addBox(radioStatic, 0.24, rH, 5.4, rMaxX - 0.12, rH * 0.5, 14.7, whiteWallMat, true, true);
+  // East wall north of doorway (z = 13.6 .. 17.4) & south of doorway (z = 19.0 .. 24.5) + header
+  addBox(radioStatic, 0.24, rH, 17.4 - rMinZ, rMaxX - 0.12, rH * 0.5, (rMinZ + 17.4) * 0.5, whiteWallMat, true, true);
   addBox(radioStatic, 0.24, rH, 5.5, rMaxX - 0.12, rH * 0.5, 21.75, whiteWallMat, true, true);
   addBox(radioStatic, 0.24, 0.95, 1.6, rMaxX - 0.12, rH - 0.475, 18.2, whiteWallMat, true, true);
   // Sleek dark-aluminum doorway frame + glass door propped open inward
@@ -492,8 +496,8 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   addBox(radioStatic, 0.28, 0.08, 1.64, rMaxX - 0.12, 2.4, 18.2, darkAluMat);
   addBox(radioStatic, 0.96, 2.26, 0.05, rMaxX - 0.62, 1.15, 17.48, clearGlassMat);
 
-  // Acoustic foam treatment panels lining West, North, and South studio walls
-  for (let pz = rMinZ + 1.2; pz <= rMaxZ - 1.2; pz += 1.6) {
+  // Acoustic foam treatment panels lining West (North block z <= 21.5) and North studio walls
+  for (let pz = rMinZ + 1.2; pz <= rMainEndZ - 1.2; pz += 1.6) {
     addBox(radioStatic, 0.08, 2.1, 1.25, rMinX + 0.28, 1.65, pz, pz % 3.2 < 1.6 ? acousticFoamMat : acousticAccentMat);
   }
   for (let px = rMinX + 1.2; px <= rMaxX - 1.2; px += 1.5) {
@@ -513,11 +517,11 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   addBox(radioStatic, 1.4, 0.05, 0.35, rMidX, rH - 0.16, 18.2, ceilingLightMat);
   addBox(radioStatic, 1.2, 0.05, 0.35, rMidX - 0.4, rH - 0.16, 14.0, ceilingLightMat);
 
-  // Broadcast Desk + Audio Mixer Console (center of studio: x = -17.1, z = 18.2)
-  const deskX = -17.1;
-  const deskZ = 18.2;
-  addBox(radioStatic, 1.45, 0.78, 2.9, deskX, 0.39, deskZ, studioConsoleMat, true, true);
-  addBox(radioStatic, 1.52, 0.06, 3.0, deskX, 0.8, deskZ, deskWoodMat, true, true);
+  // Broadcast Desk + Audio Mixer Console (tucked cleanly inside z <= 18.8: x = -16.8, z = 17.5)
+  const deskX = -16.8;
+  const deskZ = 17.5;
+  addBox(radioStatic, 1.45, 0.78, 2.4, deskX, 0.39, deskZ, studioConsoleMat, true, true);
+  addBox(radioStatic, 1.52, 0.06, 2.5, deskX, 0.8, deskZ, deskWoodMat, true, true);
 
   // Interactive Broadcast Mixer Console (clickable / E-interactable -> switch 103.9 FM radio channel!)
   const mixerMesh = addBox(radioStatic, 0.68, 0.14, 1.25, deskX + 0.18, 0.89, deskZ, studioConsoleMat, true, true);
@@ -533,7 +537,7 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   }
 
   // Dual Studio Monitor Speakers + Dual Articulated Broadcast Boom Microphones
-  for (const sz of [deskZ - 1.15, deskZ + 1.15]) {
+  for (const sz of [deskZ - 0.95, deskZ + 0.95]) {
     addBox(radioStatic, 0.34, 0.44, 0.32, deskX - 0.38, 1.05, sz, darkAluMat, true, true);
     const woofer = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 12)), radioOrangeMat);
     woofer.rotation.z = Math.PI / 2;
@@ -572,7 +576,7 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
     ctx.fillText('BANDUNG CAMPUS BROADCAST STUDIO', 256, 134);
     const tex = trackTex(makeCanvasTexture(canvas));
     const banner = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.05, 1.05, 3.0)),
+      trackGeo(new THREE.BoxGeometry(0.05, 1.05, 2.4)),
       trackMat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }))
     );
     banner.position.set(rMinX + 0.34, 1.85, deskZ);
@@ -640,12 +644,12 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
 
   staticGroup.add(radioStatic);
 
-  // 2B. UNIFIED POS SATPAM SECURITY ROOM BEHIND HITS RADIO (X = -19.72..-13.28, Z = 24.5..31.52)
+  // 2B. UNIFIED COMPACT POS SATPAM SECURITY ROOM BEHIND HITS RADIO (X = -16.62..-13.18, Z = 24.5..31.52)
   const satpamInterior = new THREE.Group();
   satpamInterior.name = 'PosSatpamUnifiedInterior';
-  addBox(satpamInterior, 6.44, 0.08, 7.02, -16.5, 0.04, 28.01, creamTileMat, false, true);
-  addBox(satpamInterior, 6.44, 0.12, 7.02, -16.5, 3.19, 28.01, whiteWallMat, false, true);
-  addBox(satpamInterior, 1.4, 0.05, 0.36, -16.5, 3.11, 28.0, ceilingLightMat);
+  addBox(satpamInterior, 3.44, 0.08, 7.02, -14.9, 0.04, 28.01, creamTileMat, false, true);
+  addBox(satpamInterior, 3.44, 0.12, 7.02, -14.9, 3.19, 28.01, whiteWallMat, false, true);
+  addBox(satpamInterior, 1.4, 0.05, 0.36, -14.9, 3.11, 28.0, ceilingLightMat);
   // Security Guard Desk & Monitor Console (East-South corner, leaves central walkway wide open!)
   addBox(satpamInterior, 2.2, 0.76, 0.85, -14.6, 0.38, 29.6, studioConsoleMat, true, true);
   addBox(satpamInterior, 2.28, 0.06, 0.92, -14.6, 0.79, 29.6, deskWoodMat, true, true);
@@ -656,9 +660,9 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   }
   addBox(satpamInterior, 0.52, 0.44, 0.48, -14.6, 0.44, 30.35, studioConsoleMat, true);
   addBox(satpamInterior, 0.52, 0.52, 0.08, -14.6, 0.88, 30.56, acousticAccentMat, true);
-  // Wall Key Cabinet & Schedule Board on West Wall
-  addBox(satpamInterior, 0.14, 0.82, 0.65, -19.65, 1.55, 27.6, silverAluMat, true);
-  addBox(satpamInterior, 0.06, 0.95, 1.8, -19.69, 1.62, 29.4, whiteWallMat);
+  // Wall Key Cabinet & Schedule Board on new West Wall (x = -16.58)
+  addBox(satpamInterior, 0.14, 0.82, 0.65, -16.58, 1.55, 27.6, silverAluMat, true);
+  addBox(satpamInterior, 0.06, 0.95, 1.8, -16.62, 1.62, 29.4, whiteWallMat);
   staticGroup.add(satpamInterior);
 
   // =========================================================================

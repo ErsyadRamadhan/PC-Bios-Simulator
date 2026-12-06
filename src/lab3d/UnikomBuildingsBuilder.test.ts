@@ -234,8 +234,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const pavilionBounds = new THREE.Box3().setFromObject(
       mart.group.getObjectByName('UnikommartDiningPavilion')!
     );
-    expect(pavilionBounds.max.z - pavilionBounds.min.z).toBeGreaterThanOrEqual(10.0);
-    expect(pavilionBounds.max.z).toBeLessThanOrEqual(14.5);
+    expect(pavilionBounds.max.z - pavilionBounds.min.z).toBeGreaterThanOrEqual(6.4);
+    expect(pavilionBounds.max.z - pavilionBounds.min.z).toBeLessThanOrEqual(7.8);
+    expect(pavilionBounds.max.z).toBeLessThanOrEqual(11.0);
     expect(pavilionBounds.max.x).toBeLessThanOrEqual(-23.0);
 
     // Standing customer on Unikommart porch matches realistic 1.70-1.80m human scale
@@ -336,8 +337,8 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const totalHeight = bounds.max.y - swY;
     expect(totalHeight).toBeGreaterThanOrEqual(11.5);
     expect(totalHeight).toBeLessThanOrEqual(13.5);
-    // Must stay strictly West of West sidewalk (-47.0) and strictly South of UNIKOM Miracle (-26.0)
-    expect(bounds.max.x).toBeLessThanOrEqual(-47.0);
+    // Building & roadside Le Minerale stall stay strictly West of road curb (-45.0) and South of UNIKOM Miracle (-26.0)
+    expect(bounds.max.x).toBeLessThanOrEqual(-45.4);
     expect(bounds.min.z).toBeGreaterThanOrEqual(-26.0);
 
     expect(() => spg.dispose()).not.toThrow();
@@ -397,8 +398,8 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(totalHeight).toBeLessThanOrEqual(5.2);
     expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9 + DIPATI_UKUR_SHIFT_X);
     expect(bounds.max.x).toBeLessThanOrEqual(-20.2);
-    expect(bounds.min.z).toBeGreaterThanOrEqual(13.9);
-    expect(bounds.max.z).toBeLessThanOrEqual(23.0);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(10.2);
+    expect(bounds.max.z).toBeLessThanOrEqual(19.4);
 
     expect(() => hits.dispose()).not.toThrow();
   });
@@ -424,10 +425,11 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(totalHeight).toBeGreaterThanOrEqual(4.8);
     expect(totalHeight).toBeLessThanOrEqual(6.2);
     expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9 + DIPATI_UKUR_SHIFT_X);
-    expect(bounds.max.x).toBeLessThanOrEqual(-19.9);
-    expect(bounds.min.z).toBeGreaterThanOrEqual(22.7);
+    expect(bounds.max.x).toBeGreaterThanOrEqual(-13.25);
+    expect(bounds.max.x).toBeLessThanOrEqual(-12.95);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(19.0);
     expect(bounds.max.z).toBeLessThanOrEqual(37.2);
-    expect(bounds.max.z - bounds.min.z).toBeGreaterThanOrEqual(14.0);
+    expect(bounds.max.z - bounds.min.z).toBeGreaterThanOrEqual(17.2);
 
     // Stage 3 human-scale validation against 1.70m porch reference model
     const humanRef = station.group.getObjectByName('HitsRadioHumanScaleRef');

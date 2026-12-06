@@ -587,6 +587,20 @@ export function buildLabCourtyard(
     'SEKRETARIAT LEGISLATIF · GEDUNG KELAS',
     '#dbeafe'
   );
+  const tempatHimaSignTex = makeSignTex(
+    '#0284c7',
+    '#ffffff',
+    'TEMPAT HIMA UNIKOM',
+    'SEKRETARIAT HIMPUNAN MAHASISWA · IF · SI',
+    '#e0f2fe'
+  );
+  const lorongHimaSignTex = makeSignTex(
+    '#1e3a8a',
+    '#ffffff',
+    '← LORONG TEMPAT HIMA',
+    'HIMA & HITS RADIO · KELAS LAB →',
+    '#fde047'
+  );
 
   // =========================================================================
   // 2. SHARED PBR MATERIALS (WITH BUMP MAPS, CLEARCOAT GLASS & WIND FOLIAGE)
@@ -1395,72 +1409,153 @@ export function buildLabCourtyard(
   group.add(labShellGroup);
 
   // =========================================================================
-  // 6. ZONE B: OLD 1-STORY TERRACOTTA-ROOF CAMPUS BUILDING (KELAS), LORONG & GEDUNG HITS RADIO
+  // 6. ZONE B: TEMPAT HIMA UNIKOM (OLD TERRACOTTA BUILDING), LORONG HIMA & GEDUNG HITS RADIO
   // =========================================================================
   const oldBldgGroup = new THREE.Group();
   oldBldgGroup.name = 'OldTerracottaBuilding';
-  // Shifted -2.6m West (x: -23.2 .. -10.2) to open a 2.6m walkable LORONG between LAB and Old Kelas
-  addBox(oldBldgGroup, 13.0, 3.45, 7.2, -16.7, 1.72, 8.1, weatheredWhiteMat, true, true);
-  addBox(oldBldgGroup, 13.1, 0.65, 7.3, -16.7, 0.32, 8.1, darkPlinthMat, false, true);
-  // Sloped terracotta clay tile roof (genteng merah-oranye)
-  const roofSlopeFront = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(13.8, 0.18, 4.4)),
-    terracottaRoofMat
+  const himaCorrugatedRoofMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x868e96, roughness: 0.78, metalness: 0.22 })
   );
-  roofSlopeFront.position.set(-16.7, 4.18, 10.15);
-  roofSlopeFront.rotation.x = 0.42;
+  // Satellite-accurate Light Blue "Tempat HIMA" block flush South of Unikommart (x: -23.2 .. -10.2, z: 3.8 .. 11.2)
+  addBox(oldBldgGroup, 13.0, 3.45, 7.4, -16.7, 1.72, 7.5, weatheredWhiteMat, true, true);
+  addBox(oldBldgGroup, 13.1, 0.65, 7.5, -16.7, 0.32, 7.5, darkPlinthMat, false, true);
+  // Grey corrugated/asbes double-pitched roof + West terracotta trim edge adjoining Unikommart
+  const roofSlopeFront = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(13.4, 0.16, 4.35)),
+    himaCorrugatedRoofMat
+  );
+  roofSlopeFront.position.set(-16.7, 4.05, 9.55);
+  roofSlopeFront.rotation.x = 0.36;
   roofSlopeFront.castShadow = true;
   roofSlopeFront.receiveShadow = true;
   const roofSlopeBack = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(13.8, 0.18, 4.4)),
-    terracottaRoofMat
+    trackGeo(new THREE.BoxGeometry(13.4, 0.16, 4.35)),
+    himaCorrugatedRoofMat
   );
-  roofSlopeBack.position.set(-16.7, 4.18, 6.05);
-  roofSlopeBack.rotation.x = -0.42;
+  roofSlopeBack.position.set(-16.7, 4.05, 5.45);
+  roofSlopeBack.rotation.x = -0.36;
   roofSlopeBack.castShadow = true;
-  // Ridge cap beam
   const ridgeCap = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(13.85, 0.24, 0.34)),
-    terracottaRoofMat
+    trackGeo(new THREE.BoxGeometry(13.5, 0.2, 0.32)),
+    darkAluMat
   );
-  ridgeCap.position.set(-16.7, 5.08, 8.1);
-  // Dark shaded recessed porch + windows along South wall (z = 11.72)
-  addBox(oldBldgGroup, 5.4, 2.8, 0.12, -19.4, 1.4, 11.72, darkAluMat);
-  for (const ox of [-14.4, -12.2]) {
-    addBox(oldBldgGroup, 1.35, 1.15, 0.08, ox, 1.85, 11.74, darkAluMat);
-    addBox(oldBldgGroup, 1.2, 1.0, 0.04, ox, 1.85, 11.77, darkWindowGlassMat);
+  ridgeCap.position.set(-16.7, 4.82, 7.5);
+  // Subtle terracotta trim hip edge where Tempat HIMA meets Unikommart West side
+  const himaWestTrim = addBox(oldBldgGroup, 0.75, 0.16, 7.6, -22.9, 3.85, 7.5, terracottaRoofMat, true, true);
+  himaWestTrim.rotation.z = 0.28;
+
+  // Tempat HIMA entrance doorway, windows, student bench & noticeboards facing Lorong HIMA (z = 11.22)
+  const himaSubGroup = new THREE.Group();
+  himaSubGroup.name = 'TempatHimaUnikom';
+  addBox(himaSubGroup, 1.35, 2.25, 0.1, -18.2, 1.15, 11.22, darkAluMat);
+  addBox(himaSubGroup, 1.18, 2.08, 0.04, -18.2, 1.15, 11.25, darkWindowGlassMat);
+  addBox(himaSubGroup, 0.05, 2.1, 0.06, -18.2, 1.15, 11.27, silverAluMat);
+  for (const ox of [-14.8, -12.0]) {
+    addBox(himaSubGroup, 1.45, 1.18, 0.08, ox, 1.82, 11.22, darkAluMat);
+    addBox(himaSubGroup, 1.3, 1.02, 0.04, ox, 1.82, 11.25, darkWindowGlassMat);
   }
-  // LORONG concrete floor strip between LAB (-7.6) and Old Kelas (-10.2) — opens North into Fotokopi & Kios Kopi!
-  addBox(oldBldgGroup, 2.75, 0.05, 7.8, -8.9, 0.025, 8.0, concreteMat, false, true);
+  addBox(himaSubGroup, 1.8, 0.06, 0.42, -16.1, 0.48, 11.42, weatheredBenchMat, true, true);
+  addBox(himaSubGroup, 1.7, 0.46, 0.36, -16.1, 0.23, 11.42, darkAluMat);
+  if (tempatHimaSignTex) {
+    const himaSouthBoard = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(2.8, 0.78, 0.06)),
+      trackMat(new THREE.MeshStandardMaterial({ map: tempatHimaSignTex, roughness: 0.32 }))
+    );
+    himaSouthBoard.position.set(-16.1, 2.55, 11.25);
+    const himaEastBoard = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.06, 0.78, 2.9)),
+      trackMat(new THREE.MeshStandardMaterial({ map: tempatHimaSignTex, roughness: 0.32 }))
+    );
+    himaEastBoard.position.set(-10.15, 2.55, 7.5);
+    himaSubGroup.add(himaSouthBoard, himaEastBoard);
+  }
+  oldBldgGroup.add(himaSubGroup);
+
+  // LORONG concrete floor strip between LAB (-7.6) and Tempat HIMA (-10.2) — opens into Fotokopi, Kios Kopi & Lorong HIMA!
+  addBox(oldBldgGroup, 2.75, 0.05, 8.2, -8.9, 0.025, 7.8, concreteMat, false, true);
   oldBldgGroup.add(roofSlopeFront, roofSlopeBack, ridgeCap);
   group.add(oldBldgGroup);
 
-  // GEDUNG HITS RADIO along West edge of LUAR LAB (x: -20.2 .. -13.0, z: 12.0 .. 17.5 + S)
-  // Ground floor (y: 0..3.35) is hollowed into the enterable Broadcast Studio in CourtyardExpansions.ts;
-  // upper L2 story (y: 3.35..6.4) & pitched terracotta gable roof sit cleanly above.
+  // Satellite-accurate Dark Blue "Lorong Menuju Tempat HIMA" (z = 11.2 .. 13.6, x = -22.6 .. -8.9)
+  // Connects East Lab Lorong cleanly straight West along Tempat HIMA & North edge of Gedung Hits Radio!
+  const lorongHimaGroup = new THREE.Group();
+  lorongHimaGroup.name = 'LorongHimaCoveredCorridor';
+  addBox(lorongHimaGroup, 13.7, 0.05, 2.4, -15.75, 0.025, 12.4, concreteMat, false, true);
+  const lhSlopeN = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(13.1, 0.14, 1.5)),
+    terracottaRoofMat
+  );
+  lhSlopeN.position.set(-15.65, 3.64, 11.75);
+  lhSlopeN.rotation.x = -0.38;
+  lhSlopeN.castShadow = true;
+  lhSlopeN.receiveShadow = true;
+  const lhSlopeS = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(13.1, 0.14, 1.5)),
+    terracottaRoofMat
+  );
+  lhSlopeS.position.set(-15.65, 3.64, 13.05);
+  lhSlopeS.rotation.x = 0.38;
+  lhSlopeS.castShadow = true;
+  const lhRidge = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(13.15, 0.18, 0.24)),
+    terracottaRoofMat
+  );
+  lhRidge.position.set(-15.65, 3.92, 12.4);
+  lorongHimaGroup.add(lhSlopeN, lhSlopeS, lhRidge);
+  for (const px of [-20.2, -17.2, -14.2, -11.2]) {
+    addBox(lorongHimaGroup, 0.18, 3.35, 0.18, px, 1.675, 11.32, weatheredWhiteMat, true, true);
+    addBox(lorongHimaGroup, 0.18, 3.35, 0.18, px, 1.675, 13.48, weatheredWhiteMat, true, true);
+  }
+  const lorongLedMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfefce8, emissive: 0xfff3c4, emissiveIntensity: 0.72, roughness: 0.3 })
+  );
+  for (const lx of [-18.7, -15.7, -12.7, -9.8]) {
+    addBox(lorongHimaGroup, 1.1, 0.05, 0.22, lx, 3.12, 12.4, lorongLedMat, false, false);
+  }
+  if (lorongHimaSignTex) {
+    const lhSign = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.06, 0.56, 2.05)),
+      trackMat(new THREE.MeshStandardMaterial({ map: lorongHimaSignTex, roughness: 0.3 }))
+    );
+    lhSign.position.set(-9.6, 2.74, 12.4);
+    lorongHimaGroup.add(lhSign);
+  }
+  group.add(lorongHimaGroup);
+
+  // GEDUNG HITS RADIO L-shaped North-East Broadcast Wing (keeps x = -20.2..-16.8, z = 19.1..25.15 100% open for widened recessed alcove!)
   const hitsRadioGroup = new THREE.Group();
   hitsRadioGroup.name = 'GedungHitsRadio';
-  const hitsRadioDepth = 17.5 + S - 12.0; // 12.5m flush from Old Kelas to Pos Satpam
-  const hitsRadioCenterZ = 12.0 + hitsRadioDepth * 0.5;
-  addBox(hitsRadioGroup, 7.2, 3.05, hitsRadioDepth, -16.6, 4.875, hitsRadioCenterZ, weatheredWhiteMat, true, true);
-  addBox(hitsRadioGroup, 7.5, 0.32, hitsRadioDepth + 0.24, -16.5, 6.52, hitsRadioCenterZ, weatheredGrayWallMat, true, true);
-  // Subtle modern radio-station horizontal accent band along East & West facades
-  addBox(hitsRadioGroup, 0.1, 0.28, hitsRadioDepth + 0.04, -12.97, 3.35, hitsRadioCenterZ, unikomDeepBlueMat);
-  addBox(hitsRadioGroup, 0.1, 0.12, hitsRadioDepth + 0.04, -12.96, 3.56, hitsRadioCenterZ, rustOrangeMat);
-  addBox(hitsRadioGroup, 0.1, 0.28, hitsRadioDepth + 0.04, -20.23, 3.35, hitsRadioCenterZ, unikomDeepBlueMat);
-  addBox(hitsRadioGroup, 0.1, 0.12, hitsRadioDepth + 0.04, -20.24, 3.56, hitsRadioCenterZ, rustOrangeMat);
-  // L2 dark aluminum studio windows facing East into LUAR LAB & West toward Jl. Dipati Ukur
-  for (const wz of [14.2, 18.2, 22.0]) {
-    addBox(hitsRadioGroup, 0.08, 1.48, 2.4, -12.98, 4.95, wz, darkAluMat);
-    addBox(hitsRadioGroup, 0.03, 1.32, 2.24, -12.925, 4.95, wz, darkWindowGlassMat);
+  const hitsNorthEndZ = 19.1;
+  const hitsMainDepth = hitsNorthEndZ - 13.6; // 5.5m main studio wing flush North of exposed brick alcove wall
+  const hitsMainCenterZ = 13.6 + hitsMainDepth * 0.5; // 16.35
+  const hitsFullDepth = 17.5 + S - 13.6; // 10.9m along East spine
+  const hitsFullCenterZ = 13.6 + hitsFullDepth * 0.5; // 19.05
+  // Main L2 North block (x = -20.2 .. -13.0, z = 13.6 .. 19.1)
+  addBox(hitsRadioGroup, 7.2, 3.05, hitsMainDepth, -16.6, 4.875, hitsMainCenterZ, weatheredWhiteMat, true, true);
+  addBox(hitsRadioGroup, 7.5, 0.32, hitsMainDepth + 0.24, -16.5, 6.52, hitsMainCenterZ, weatheredGrayWallMat, true, true);
+  // South-East connecting spine above doorway into Pos Satpam (x = -16.8 .. -13.0, z = 19.1 .. 24.5)
+  const hitsSpineDepth = 17.5 + S - hitsNorthEndZ; // 5.4m
+  const hitsSpineCenterZ = hitsNorthEndZ + hitsSpineDepth * 0.5; // 21.8
+  addBox(hitsRadioGroup, 3.8, 3.05, hitsSpineDepth, -14.9, 4.875, hitsSpineCenterZ, weatheredWhiteMat, true, true);
+  addBox(hitsRadioGroup, 4.0, 0.32, hitsSpineDepth + 0.1, -14.85, 6.52, hitsSpineCenterZ, weatheredGrayWallMat, true, true);
+  // Subtle modern radio-station horizontal accent band along East (full) & West (North block) facades
+  addBox(hitsRadioGroup, 0.1, 0.28, hitsFullDepth + 0.04, -12.97, 3.35, hitsFullCenterZ, unikomDeepBlueMat);
+  addBox(hitsRadioGroup, 0.1, 0.12, hitsFullDepth + 0.04, -12.96, 3.56, hitsFullCenterZ, rustOrangeMat);
+  addBox(hitsRadioGroup, 0.1, 0.28, hitsMainDepth + 0.04, -20.23, 3.35, hitsMainCenterZ, unikomDeepBlueMat);
+  addBox(hitsRadioGroup, 0.1, 0.12, hitsMainDepth + 0.04, -20.24, 3.56, hitsMainCenterZ, rustOrangeMat);
+  // L2 dark aluminum studio windows facing East into LUAR LAB (full spine) & West toward Jl. Dipati Ukur (North block z <= 19.1)
+  for (const wz of [15.2, 18.2, 21.1]) {
+    addBox(hitsRadioGroup, 0.08, 1.48, 2.2, -12.98, 4.95, wz, darkAluMat);
+    addBox(hitsRadioGroup, 0.03, 1.32, 2.04, -12.925, 4.95, wz, darkWindowGlassMat);
     addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -12.905, 4.95, wz, darkAluMat);
-
-    addBox(hitsRadioGroup, 0.08, 1.48, 2.4, -20.22, 4.95, wz, darkAluMat);
-    addBox(hitsRadioGroup, 0.03, 1.32, 2.24, -20.275, 4.95, wz, darkWindowGlassMat);
+  }
+  for (const wz of [15.2, 17.6]) {
+    addBox(hitsRadioGroup, 0.08, 1.48, 1.9, -20.22, 4.95, wz, darkAluMat);
+    addBox(hitsRadioGroup, 0.03, 1.32, 1.74, -20.275, 4.95, wz, darkWindowGlassMat);
     addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -20.295, 4.95, wz, darkAluMat);
   }
   // L1 flanking studio windows north & south of the East entrance doorway (z = 17.4..19.0)
-  for (const wz of [14.6, 21.8]) {
+  for (const wz of [15.5, 21.8]) {
     addBox(hitsRadioGroup, 0.08, 1.48, 2.3, -12.98, 1.75, wz, darkAluMat);
     addBox(hitsRadioGroup, 0.03, 1.32, 2.14, -12.925, 1.75, wz, darkWindowGlassMat);
     addBox(hitsRadioGroup, 0.05, 1.34, 0.06, -12.905, 1.75, wz, darkAluMat);
@@ -1472,38 +1567,38 @@ export function buildLabCourtyard(
       trackGeo(new THREE.BoxGeometry(0.06, 0.74, 3.1)),
       radioSignMat
     );
-    radioSign.position.set(-12.92, 3.92, hitsRadioCenterZ);
+    radioSign.position.set(-12.92, 3.92, hitsFullCenterZ);
     hitsRadioGroup.add(radioSign);
 
     const radioSignWest = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(0.06, 0.74, 3.1)),
       radioSignMat
     );
-    radioSignWest.position.set(-20.28, 3.92, hitsRadioCenterZ);
+    radioSignWest.position.set(-20.28, 3.92, hitsMainCenterZ);
     radioSignWest.rotation.y = Math.PI;
     hitsRadioGroup.add(radioSignWest);
   }
-  // Pitched terracotta clay-tile gable roof atop Gedung Hits Radio (matches satellite terracotta cluster beside white Pos Satpam roof)
+  // Pitched terracotta clay-tile gable roof atop Gedung Hits Radio North block (z = 13.6 .. 22.7)
   const hitsRoofEast = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(4.6, 0.18, hitsRadioDepth + 0.6)),
+    trackGeo(new THREE.BoxGeometry(4.6, 0.18, hitsMainDepth + 0.5)),
     terracottaRoofMat
   );
-  hitsRoofEast.position.set(-14.75, 7.38, hitsRadioCenterZ);
+  hitsRoofEast.position.set(-14.75, 7.38, hitsMainCenterZ);
   hitsRoofEast.rotation.z = -0.34;
   hitsRoofEast.castShadow = true;
   hitsRoofEast.receiveShadow = true;
   const hitsRoofWest = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(4.6, 0.18, hitsRadioDepth + 0.6)),
+    trackGeo(new THREE.BoxGeometry(4.6, 0.18, hitsMainDepth + 0.5)),
     terracottaRoofMat
   );
-  hitsRoofWest.position.set(-18.45, 7.38, hitsRadioCenterZ);
+  hitsRoofWest.position.set(-18.45, 7.38, hitsMainCenterZ);
   hitsRoofWest.rotation.z = 0.34;
   hitsRoofWest.castShadow = true;
   const hitsRoofRidge = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.36, 0.24, hitsRadioDepth + 0.68)),
+    trackGeo(new THREE.BoxGeometry(0.36, 0.24, hitsMainDepth + 0.56)),
     terracottaRoofMat
   );
-  hitsRoofRidge.position.set(-16.6, 8.12, hitsRadioCenterZ);
+  hitsRoofRidge.position.set(-16.6, 8.12, hitsMainCenterZ);
   hitsRadioGroup.add(hitsRoofEast, hitsRoofWest, hitsRoofRidge);
   group.add(hitsRadioGroup);
 
@@ -1527,37 +1622,20 @@ export function buildLabCourtyard(
   // =========================================================================
   const satpamGroup = new THREE.Group();
   satpamGroup.name = 'PosSatpamBuilding';
-  // Hollow walk-in Pos Satpam security room seamlessly connected to Hits Radio studio (X: -20.0..-13.0, local Z: 17.5..24.8 -> world Z: 24.5..31.8)
-  addBox(satpamGroup, 0.28, 3.25, 7.3, -19.86, 1.625, 21.15, weatheredWhiteMat, true, true);
+  // Hollow walk-in compact East-corner Pos Satpam security room (X: -16.8..-13.0, local Z: 17.5..24.8 -> world Z: 24.5..31.8)
+  // West wall tucked strictly East of -16.80 so it never peeks through the recessed HITS Radio white facade!
+  addBox(satpamGroup, 0.24, 3.25, 7.3, -16.66, 1.625, 21.15, weatheredWhiteMat, true, true);
   addBox(satpamGroup, 0.28, 3.25, 7.3, -13.14, 1.625, 21.15, weatheredWhiteMat, true, true);
-  addBox(satpamGroup, 7.0, 3.25, 0.28, -16.5, 1.625, 24.66, weatheredWhiteMat, true, true);
-  // Thick overhanging flat concrete slab roof canopy + matching UNIKOM blue/orange trim unifying with Gedung Hits Radio
-  addBox(satpamGroup, 8.2, 0.56, 8.3, -16.2, 3.52, 21.15, weatheredWhiteMat, true, true);
-  addBox(satpamGroup, 8.28, 0.08, 8.38, -16.2, 3.82, 21.15, weatheredGrayWallMat, false, true);
-  addBox(satpamGroup, 0.08, 0.2, 7.34, -12.97, 3.16, 21.15, unikomDeepBlueMat);
-  addBox(satpamGroup, 0.08, 0.09, 7.34, -12.96, 3.3, 21.15, rustOrangeMat);
-  // Continuous pitched terracotta gable roof linking Pos Satpam with Gedung Hits Radio complex
-  const satpamRoofEast = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(4.4, 0.18, 7.6)),
-    terracottaRoofMat
-  );
-  satpamRoofEast.position.set(-14.75, 4.55, 21.2);
-  satpamRoofEast.rotation.z = -0.34;
-  satpamRoofEast.castShadow = true;
-  satpamRoofEast.receiveShadow = true;
-  const satpamRoofWest = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(4.4, 0.18, 7.6)),
-    terracottaRoofMat
-  );
-  satpamRoofWest.position.set(-18.45, 4.55, 21.2);
-  satpamRoofWest.rotation.z = 0.34;
-  satpamRoofWest.castShadow = true;
-  const satpamRoofRidge = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(0.34, 0.24, 7.66)),
-    terracottaRoofMat
-  );
-  satpamRoofRidge.position.set(-16.6, 5.26, 21.2);
-  satpamGroup.add(satpamRoofEast, satpamRoofWest, satpamRoofRidge);
+  addBox(satpamGroup, 3.8, 3.25, 0.28, -14.9, 1.625, 24.66, weatheredWhiteMat, true, true);
+  // Flush white ceiling cap over North vestibule + distinct compact overhanging grey concrete Security roof slab
+  addBox(satpamGroup, 3.8, 0.24, 2.7, -14.9, 3.38, 18.85, weatheredWhiteMat, true, true);
+  // Compact overhanging grey concrete Security roof slab at East-South corner (x: -16.95..-12.45, local z: 19.95..25.05 -> world z: 27.2..31.8)
+  addBox(satpamGroup, 4.5, 0.52, 5.1, -14.7, 3.52, 22.5, weatheredGrayWallMat, true, true);
+  addBox(satpamGroup, 4.58, 0.08, 5.18, -14.7, 3.82, 22.5, concreteMat, false, true);
+  addBox(satpamGroup, 0.08, 0.2, 4.64, -12.97, 3.16, 22.5, unikomDeepBlueMat);
+  addBox(satpamGroup, 0.08, 0.09, 4.64, -12.96, 3.3, 22.5, rustOrangeMat);
+  addBox(satpamGroup, 3.9, 0.2, 0.08, -14.9, 3.16, 24.82, unikomDeepBlueMat);
+  addBox(satpamGroup, 3.9, 0.09, 0.08, -14.9, 3.3, 24.83, rustOrangeMat);
 
   // Silver-aluminum framed sliding windows on East wall (staggered X depths -> zero z-fighting)
   addBox(satpamGroup, 0.06, 1.72, 2.86, -12.97, 1.68, 20.0, silverAluMat);
@@ -1579,7 +1657,7 @@ export function buildLabCourtyard(
       trackGeo(new THREE.BoxGeometry(0.05, 0.42, 1.65)),
       trackMat(new THREE.MeshStandardMaterial({ map: posSatpamSignTex, roughness: 0.35 }))
     );
-    plaque.position.set(-12.08, 3.52, 21.15);
+    plaque.position.set(-12.42, 3.52, 22.5);
     satpamGroup.add(plaque);
   }
 
@@ -1603,12 +1681,12 @@ export function buildLabCourtyard(
     trackGeo(new THREE.CylinderGeometry(0.68, 0.72, 1.48, 16)),
     waterTankBlueMat
   );
-  waterTank.position.set(-12.85, 4.58, 24.2);
+  waterTank.position.set(-14.6, 4.54, 22.5);
   waterTank.castShadow = true;
   satpamGroup.add(waterTank);
-  // Tall palm with drooping dried brown lower fronds at terracotta annex corner (Photos 1 & 8)
+  // Tall palm with drooping dried brown lower fronds at terracotta annex corner (clear of thickened HITS UNIKOM East wall)
   const cornerPalm = new THREE.Group();
-  cornerPalm.position.set(-19.5, 0, 25.0);
+  cornerPalm.position.set(-16.25, 0, 25.3);
   const cpTrunk = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.18, 0.26, 6.2, 10)),
     palmBarkMat
@@ -1645,7 +1723,7 @@ export function buildLabCourtyard(
   // 1) Row of green & blue plastic campus waiting chairs along Terracotta Annex South veranda
   const chairGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.52 }));
   const chairBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.52 }));
-  const waitingBenchXs = [-19.4, -18.75, -18.1, -17.45, -16.3, -15.65, -15.0];
+  const waitingBenchXs = [-16.2, -15.6, -15.0];
   waitingBenchXs.forEach((cx, idx) => {
     const cMat = idx === 1 || idx === 2 ? chairBlueMat : chairGreenMat;
     addBox(satpamGroup, 0.48, 0.06, 0.44, cx, 0.45, 24.45, cMat, true, true);
@@ -1657,13 +1735,13 @@ export function buildLabCourtyard(
     trackGeo(new THREE.CylinderGeometry(0.16, 0.12, 0.34, 10)),
     chairBlueMat
   );
-  bucket.position.set(-19.8, 0.17, 24.5);
+  bucket.position.set(-16.5, 0.17, 24.5);
   satpamGroup.add(bucket);
 
   // 2) Iconic White 2-Leg Metal Signboard: "UNIVERSITAS KOMPUTER INDONESIA — BEBAS NARKOBA" (Image 3 center!)
   const narkobaSignGroup = new THREE.Group();
   narkobaSignGroup.name = 'UnikomBebasNarkobaSign';
-  narkobaSignGroup.position.set(-19.3, 0, 27.2);
+  narkobaSignGroup.position.set(-16.15, 0, 27.5);
   for (const lz of [-1.08, 1.08]) {
     addBox(narkobaSignGroup, 0.075, 2.9, 0.075, 0, 1.45, lz, weatheredWhiteMat, true, true);
   }
@@ -3745,11 +3823,11 @@ export function buildLabCourtyard(
       bodyHex: 0x334155,
       optional: true,
     },
-    // Shaded near old terracotta KELAS building (clear of LORONG entrance)
+    // Shaded beside Gedung Hits Radio wall (clear of Lorong HIMA corridor z = 11.2..13.6)
     {
       x: -11.0,
       y: 0.01,
-      z: 12.6,
+      z: 14.6,
       rotY: -1.35,
       steerAngle: -0.26,
       archetype: 'MATIC',

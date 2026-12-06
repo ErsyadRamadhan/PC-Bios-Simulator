@@ -896,27 +896,29 @@ export function buildLabCourtyard(
   skyDomeHandle.mesh.position.set(-28, 6, -18);
   group.add(skyDomeHandle.mesh);
 
-  const courtyardHemi = new THREE.HemisphereLight(0xbce0ff, 0x4f5c43, 0.06);
+  const courtyardHemi = new THREE.HemisphereLight(0xb8dcff, 0x5d5446, 0.06);
   courtyardHemi.name = 'CourtyardDaylightHemi';
   group.add(courtyardHemi);
 
-  const courtyardSun = new THREE.DirectionalLight(0xfff1d6, 0.14);
+  const courtyardSun = new THREE.DirectionalLight(0xfff2db, 0.14);
   courtyardSun.name = 'CourtyardDaylightSun';
   courtyardSun.position.set(-20, 36, 36 + S * 0.6 + P * 0.55);
   courtyardSun.target.position.set(-2, 0, 23 + S * 0.6 + P * 0.55);
   courtyardSun.castShadow = true;
   courtyardSun.shadow.mapSize.set(2048, 2048);
   courtyardSun.shadow.camera.near = 4;
-  courtyardSun.shadow.camera.far = 130;
-  courtyardSun.shadow.camera.left = -40;
-  courtyardSun.shadow.camera.right = 34 + E;
-  courtyardSun.shadow.camera.top = 48;
-  courtyardSun.shadow.camera.bottom = -48;
+  courtyardSun.shadow.camera.far = 120;
+  courtyardSun.shadow.camera.left = -34;
+  courtyardSun.shadow.camera.right = 34;
+  courtyardSun.shadow.camera.top = 34;
+  courtyardSun.shadow.camera.bottom = -34;
   courtyardSun.shadow.bias = -0.00035;
-  courtyardSun.shadow.normalBias = 0.022;
+  courtyardSun.shadow.normalBias = 0.02;
   courtyardSun.shadow.radius = 2.6;
   group.add(courtyardSun);
   group.add(courtyardSun.target);
+  let lastSnappedSunX = Number.NaN;
+  let lastSnappedSunZ = Number.NaN;
 
   // Cool sky bounce fill from opposite azimuth so shadowed walls/vehicles have realistic depth
   const courtyardSkyBounce = new THREE.DirectionalLight(0xbdd9f8, 0.02);
@@ -4125,6 +4127,19 @@ export function buildLabCourtyard(
     if (courtyardSun.castShadow !== wantSunShadow) {
       courtyardSun.castShadow = wantSunShadow;
     }
+    if (wantSunShadow && playerTrafficInput) {
+      // Snap shadow camera center to a 4m grid around player so Jl. Dipati Ukur & Kampus Dago get crisp zero-shimmer shadows with 0 extra draw calls
+      const snapX = Math.round(playerTrafficInput.x / 4) * 4;
+      const snapZ = Math.round(playerTrafficInput.z / 4) * 4;
+      if (snapX !== lastSnappedSunX || snapZ !== lastSnappedSunZ) {
+        lastSnappedSunX = snapX;
+        lastSnappedSunZ = snapZ;
+        courtyardSun.target.position.set(snapX, 0, snapZ);
+        courtyardSun.position.set(snapX - 18, 36, snapZ + 14);
+        courtyardSun.target.updateMatrixWorld();
+        courtyardSun.shadow.camera.updateProjectionMatrix();
+      }
+    }
 
     let trafficResult: TrafficFrameResult | undefined;
     if (outdoorVisible) {
@@ -4140,12 +4155,10 @@ export function buildLabCourtyard(
       }
     }
 
-    // Lock outdoor lighting to the exact rich contrast seen when looking out from inside the Lab (Image 1)
-    courtyardHemi.intensity = 0.05;
-    courtyardSun.intensity = glassDoorOpen
-      ? 0.85
-      : 0.05 + 0.8 * blend;
-    courtyardSkyBounce.intensity = 0.02;
+    // Calibrated 3-point tropical daylight rig smoothly crossfaded with outdoorBlend (0 extra GPU draw calls!)
+    courtyardHemi.intensity = 0.06 + 0.36 * blend;
+    courtyardSun.intensity = glassDoorOpen ? 0.85 + 0.55 * blend : 0.06 + 1.34 * blend;
+    courtyardSkyBounce.intensity = 0.02 + 0.24 * blend;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));
@@ -4164,6 +4177,7 @@ export function buildLabCourtyard(
   };
 
   const applyQuality = (quality: GraphicsQuality) => {
+    skyDomeHandle.setQuality(quality);
     if (quality === 'LOW') {
       qualityAllowsShadows = false;
       courtyardSun.castShadow = false;
@@ -4172,6 +4186,7 @@ export function buildLabCourtyard(
     } else if (quality === 'MEDIUM') {
       qualityAllowsShadows = true;
       courtyardSun.castShadow = true;
+      courtyardSun.shadow.radius = 2.0;
       lowQualityOptionalGroup.visible = true;
       driftingLeaves.setVisible(true);
       if (courtyardSun.shadow.mapSize.width !== 1024) {
@@ -4182,6 +4197,7 @@ export function buildLabCourtyard(
     } else {
       qualityAllowsShadows = true;
       courtyardSun.castShadow = true;
+      courtyardSun.shadow.radius = 2.6;
       lowQualityOptionalGroup.visible = true;
       driftingLeaves.setVisible(true);
       const targetShadowSize = quality === 'ULTRA' ? 4096 : 2048;

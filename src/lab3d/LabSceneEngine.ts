@@ -5454,20 +5454,26 @@ export class LabSceneEngine {
             lab.interactionMode === 'PAUSED',
         });
         if (this.sceneEnvs) {
-          // Keep the exact rich, high-contrast indoorEnvMap & LAB finish outdoors so crossing
-          // the Lab doorway preserves Image 1's crisp shadows & grounded colors with zero washout.
-          if (this.scene.environment !== this.sceneEnvs.indoorEnvMap) {
-            this.scene.environment = this.sceneEnvs.indoorEnvMap;
+          // Crossfade between studio lab reflections and Bandung tropical daylight HDR reflections
+          const targetEnvMap =
+            outdoorBlend >= 0.35 ? this.sceneEnvs.outdoorEnvMap : this.sceneEnvs.indoorEnvMap;
+          if (this.scene.environment !== targetEnvMap) {
+            this.scene.environment = targetEnvMap;
           }
           const indoorEnvInt = lab.mainPowerOn && lab.ceilingLightsOn ? 0.54 : 0.22;
-          this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.54, outdoorBlend);
-          this.postProcess?.setMode('LAB');
+          this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.78, outdoorBlend);
+          this.postProcess?.setMode(outdoorBlend >= 0.35 ? 'COURTYARD' : 'LAB');
           if (this.webglRenderer) {
-            this.webglRenderer.toneMappingExposure = 1.03;
+            this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.04, 1.02, outdoorBlend);
           }
         }
         if (this.scene.fog instanceof THREE.FogExp2) {
-          this.scene.fog.density = 0.002;
+          this.scene.fog.color.setRGB(
+            THREE.MathUtils.lerp(0xd6 / 255, 0xcf / 255, outdoorBlend),
+            THREE.MathUtils.lerp(0xe4 / 255, 0xe0 / 255, outdoorBlend),
+            THREE.MathUtils.lerp(0xf2 / 255, 0xf0 / 255, outdoorBlend)
+          );
+          this.scene.fog.density = THREE.MathUtils.lerp(0.0018, 0.0025, outdoorBlend);
         }
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);
@@ -5501,6 +5507,13 @@ export class LabSceneEngine {
             (this.lastTppShowLocalAvatar && (playerMoved || this.isAirborne || lab.activeEmote !== null)) ||
             hasRemoteAvatars;
 
+          const sunSnapCrossed =
+            outdoorBlend >= 0.05 &&
+            (Math.round(this.playerPos.x / 4) !== Math.round(this.lastShadowPlayerX / 4) ||
+              Math.round(this.playerPos.z / 4) !== Math.round(this.lastShadowPlayerZ / 4));
+          if (sunSnapCrossed) {
+            this.shadowDirty = true;
+          }
           if (this.shadowDirty || (dynamicShadowMoving && nowMs - this.lastShadowUpdateMs >= 66)) {
             this.webglRenderer.shadowMap.needsUpdate = true;
             this.shadowDirty = false;

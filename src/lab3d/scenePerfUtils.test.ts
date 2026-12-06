@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import { createAtmosphericSkyDome } from './GraphicsEnvironment';
 
 describe('scenePerfUtils', () => {
   it('merges static unnamed opaque meshes sharing material and shadow flags while preserving exclusions', () => {
@@ -81,5 +82,18 @@ describe('scenePerfUtils', () => {
     expect(container.matrixAutoUpdate).toBe(true);
     expect(dynamicPivot.matrixAutoUpdate).toBe(true);
     expect(dynamicChild.matrixAutoUpdate).toBe(true);
+  });
+
+  it('scales atmospheric sky dome cloud shader cost across LOW and HIGH graphics quality cleanly', () => {
+    const sky = createAtmosphericSkyDome(new THREE.Vector3(-20, 32, 36));
+    expect(sky.material.uniforms.uCloudDetail.value).toBe(1.0);
+
+    sky.setQuality('LOW');
+    expect(sky.material.uniforms.uCloudDetail.value).toBe(0.0);
+
+    sky.setQuality('HIGH');
+    expect(sky.material.uniforms.uCloudDetail.value).toBe(1.0);
+
+    expect(() => sky.dispose()).not.toThrow();
   });
 });

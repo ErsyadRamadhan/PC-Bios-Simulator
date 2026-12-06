@@ -54,10 +54,10 @@ export function createSceneEnvironmentMaps(
           varying vec3 vDir;
           void main() {
             float y = vDir.y;
-            vec3 zenith = vec3(0.24, 0.56, 0.96) * 1.45;
-            vec3 horizon = vec3(0.84, 0.91, 0.98) * 1.35;
-            vec3 foliage = vec3(0.16, 0.25, 0.13) * 0.85;
-            vec3 ground = vec3(0.28, 0.29, 0.24) * 0.72;
+            vec3 zenith = vec3(0.20, 0.52, 0.94) * 1.48;
+            vec3 horizon = vec3(0.92, 0.90, 0.84) * 1.32;
+            vec3 foliage = vec3(0.18, 0.27, 0.14) * 0.9;
+            vec3 ground = vec3(0.32, 0.30, 0.25) * 0.78;
             vec3 col;
             if (y >= 0.0) {
               col = mix(horizon, zenith, pow(clamp(y, 0.0, 1.0), 0.55));
@@ -129,6 +129,7 @@ export function createSceneEnvironmentMaps(
 export interface AtmosphericSkyHandle {
   mesh: THREE.Mesh;
   material: THREE.ShaderMaterial;
+  setQuality: (quality: 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA') => void;
   update: (timeSec: number) => void;
   dispose: () => void;
 }
@@ -151,6 +152,7 @@ export function createAtmosphericSkyDome(
     uniforms: {
       uSunDir: { value: sunNorm },
       uTime: { value: 0 },
+      uCloudDetail: { value: 1.0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -164,6 +166,7 @@ export function createAtmosphericSkyDome(
     fragmentShader: /* glsl */ `
       uniform vec3 uSunDir;
       uniform float uTime;
+      uniform float uCloudDetail;
       varying vec3 vWorldDir;
 
       float hash21(vec2 p) {
@@ -219,12 +222,14 @@ export function createAtmosphericSkyDome(
         sky += vec3(1.0, 0.94, 0.82) * (mieWide * 0.35 + mieTight);
         sky += vec3(1.0, 0.98, 0.90) * sunDisc * 2.4;
 
-        // Soft drifting tropical cumulus clouds above the horizon
+        // Soft drifting tropical cumulus clouds above the horizon (single-pass on LOW for fast fillrate)
         if (hPos > 0.02) {
           vec2 cloudUv = dir.xz / (hPos + 0.22) * 1.15;
           vec2 drift = vec2(uTime * 0.0085, uTime * 0.0042);
           float c1 = fbm(cloudUv + drift);
-          float c2 = fbm(cloudUv * 2.1 - drift * 1.4 + vec2(4.2, 8.7));
+          float c2 = uCloudDetail > 0.5
+            ? fbm(cloudUv * 2.1 - drift * 1.4 + vec2(4.2, 8.7))
+            : c1 * 0.85;
           float cloudDensity = smoothstep(0.46, 0.78, c1 * 0.72 + c2 * 0.28);
           float horizonFade = smoothstep(0.02, 0.20, hPos) * (1.0 - smoothstep(0.72, 0.98, hPos) * 0.35);
           cloudDensity *= horizonFade * 0.78;
@@ -254,6 +259,9 @@ export function createAtmosphericSkyDome(
   return {
     mesh,
     material,
+    setQuality: (quality) => {
+      material.uniforms.uCloudDetail.value = quality === 'LOW' ? 0.0 : 1.0;
+    },
     update: (timeSec: number) => {
       material.uniforms.uTime.value = timeSec;
     },

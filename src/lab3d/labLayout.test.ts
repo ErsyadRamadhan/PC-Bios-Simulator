@@ -1097,34 +1097,34 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedPlanter = resolvePlayerMovement(-46.8 + sx, -108.0, -48.2 + sx, -108.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedPlanter.x).toBe(-46.8 + sx);
 
-    // 3C. Walk onto Unikommart (Alfamart) parking apron beside Gedung Hits Radio & verify 3m deeper setback + building/SUV colliders
-    const ontoUnikommartApron = resolvePlayerMovement(-31.5 + sx, -3.5, -25.0, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ontoUnikommartApron).toEqual({ x: -25.0, z: -3.5 });
-    expect(getCourtyardGroundY(-32.0, -3.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
-    expect(getCourtyardGroundY(-25.0, -3.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    // 3C. Walk onto Unikommart (Alfamart) parking apron aligned flush beside Tempat HIMA & verify building/SUV colliders
+    const ontoUnikommartApron = resolvePlayerMovement(-31.5 + sx, -4.85, -28.0, -4.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoUnikommartApron).toEqual({ x: -28.0, z: -4.85 });
+    expect(getCourtyardGroundY(-32.0, -4.85)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(getCourtyardGroundY(-28.0, -4.85)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const blockedUnikommartWall = resolvePlayerMovement(-21.2, -3.5, -19.5, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedUnikommartWall.x).toBeLessThan(-20.5);
+    const blockedUnikommartWall = resolvePlayerMovement(-24.6, -2.5, -22.9, -2.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedUnikommartWall.x).toBeLessThan(-23.9);
 
     // Climb Unikommart front steps onto elevated tiled porch & walk inside through open double glass doors
-    const ontoUnikommartPorch = resolvePlayerMovement(-22.6, -4.85, -20.8, -4.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ontoUnikommartPorch).toEqual({ x: -20.8, z: -4.85 });
-    expect(getCourtyardGroundY(-20.8, -4.85)).toBeCloseTo(COURTYARD_UPPER_Y + 0.8, 3);
+    const ontoUnikommartPorch = resolvePlayerMovement(-26.0, -4.85, -24.2, -4.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoUnikommartPorch).toEqual({ x: -24.2, z: -4.85 });
+    expect(getCourtyardGroundY(-24.2, -4.85)).toBeCloseTo(COURTYARD_UPPER_Y + 0.8, 3);
 
-    const insideUnikommart = resolvePlayerMovement(-20.8, -4.85, -18.5, -4.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(insideUnikommart).toEqual({ x: -18.5, z: -4.85 });
-    expect(getCourtyardGroundY(-18.5, -4.85)).toBeCloseTo(COURTYARD_UPPER_Y + 0.8, 3);
+    const insideUnikommart = resolvePlayerMovement(-24.2, -4.85, -21.9, -4.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(insideUnikommart).toEqual({ x: -21.9, z: -4.85 });
+    expect(getCourtyardGroundY(-21.9, -4.85)).toBeCloseTo(COURTYARD_UPPER_Y + 0.8, 3);
 
-    const blockedUnikommartRack3 = resolvePlayerMovement(-18.5, -4.85, -15.5, -4.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedUnikommartRack3.x).toBeLessThan(-16.2);
+    const blockedUnikommartRack3 = resolvePlayerMovement(-21.9, -4.85, -18.9, -4.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedUnikommartRack3.x).toBeLessThan(-19.6);
 
-    const deepUnikommartAisle = resolvePlayerMovement(-18.5, -6.5, -13.3, -6.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(deepUnikommartAisle).toEqual({ x: -13.3, z: -6.5 });
-    expect(getCourtyardGroundY(-13.3, -6.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.8, 3);
+    const deepUnikommartAisle = resolvePlayerMovement(-21.9, -6.5, -16.7, -6.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(deepUnikommartAisle).toEqual({ x: -16.7, z: -6.5 });
+    expect(getCourtyardGroundY(-16.7, -6.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.8, 3);
 
-    const rearCrossAisle = resolvePlayerMovement(-13.3, -6.5, -13.3, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(rearCrossAisle).toEqual({ x: -13.3, z: -3.5 });
-    expect(getCourtyardGroundY(-13.3, -3.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.8, 3);
+    const rearCrossAisle = resolvePlayerMovement(-16.7, -6.5, -16.7, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(rearCrossAisle).toEqual({ x: -16.7, z: -3.5 });
+    expect(getCourtyardGroundY(-16.7, -3.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.8, 3);
 
     const blockedUnikommartSuv = resolvePlayerMovement(-26.2, -0.5, -26.2, 1.45, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedUnikommartSuv.z).toBeLessThan(0.45);

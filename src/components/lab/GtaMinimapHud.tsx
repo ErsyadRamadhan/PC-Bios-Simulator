@@ -41,7 +41,7 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
   { id: 'smart-bldg', x: -68.0 + DIPATI_UKUR_SHIFT_X, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', title: 'UNIKOM Smart Building', subtitle: 'Gedung Baru UNIKOM Jl. Dipati Ukur' },
   { id: 'miracle-bni', x: -60.0 + DIPATI_UKUR_SHIFT_X, z: -40.0, label: 'M', color: '#4f46e5', shape: 'square', title: 'Gedung Miracle & BNI', subtitle: 'Bank BNI UNIKOM, ATM 24 Jam & UTV' },
   { id: 'warung-spg', x: -54.0 + DIPATI_UKUR_SHIFT_X, z: -21.0, label: 'S', color: '#15803d', shape: 'square', title: 'Warung Nasi SPG', subtitle: 'Kuliner & Nasi Telor Lantai 2' },
-  { id: 'unikommart', x: -20.5, z: -4.3, label: 'A', color: '#dc2626', shape: 'square', title: 'Unikommart (Alfamart)', subtitle: 'Minimarket & Gazebo Nongkrong' },
+  { id: 'unikommart', x: -23.9, z: -4.3, label: 'A', color: '#dc2626', shape: 'square', title: 'Unikommart (Alfamart)', subtitle: 'Minimarket & Gazebo Nongkrong' },
   { id: 'tempat-hima', x: -16.7, z: 7.5, label: 'HM', color: '#0284c7', shape: 'square', title: 'Tempat HIMA UNIKOM', subtitle: 'Sekretariat Himpunan Mahasiswa' },
   { id: 'halte-tmb', x: -30.5 + DIPATI_UKUR_SHIFT_X, z: -72.0, label: 'H', color: '#0891b2', shape: 'circle', title: 'Halte TMB UNIKOM', subtitle: 'Trans Metro Bandung Koridor DU' },
   { id: 'ojol-zone', x: -31.2 + DIPATI_UKUR_SHIFT_X, z: -30.5, label: 'G', color: '#16a34a', shape: 'circle', title: 'Titik Jemput Ojol', subtitle: 'Pangkalan Gojek / Grab / Maxim' },
@@ -215,7 +215,7 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   ); // Lapang Parkir Upper Plaza
   ctx.fillRect(-13.0, 7.5, 33.6, 26.1 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z); // LUAR LAB Courtyard
   ctx.fillRect(15.8, 27.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 4.6, 6.0); // Tanjakan slope
-  ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, -14.2, 10.0 - DIPATI_UKUR_SHIFT_X, 18.0); // Unikommart deep front parking apron
+  ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, -14.2, 6.6 - DIPATI_UKUR_SHIFT_X, 18.0); // Unikommart front parking apron
   ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, 3.6, 6.6 - DIPATI_UKUR_SHIFT_X, 7.0); // Shortened Tempat HIMA pergola parking apron
   ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, 19.2, 13.0 - DIPATI_UKUR_SHIFT_X, 6.0); // Widened recessed HITS Radio cobblestone alcove ("menjorok ke dalam")
   ctx.fillRect(-58.0 + DIPATI_UKUR_SHIFT_X, -120.0, 10.8, 94.0); // UNIKOM Gedung front plaza
@@ -260,7 +260,7 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   drawWorldBuilding(ctx, -16.8, 19.1, -13.0, 25.2, '#be185d', '#f9a8d4'); // HITS Radio Widened Recessed Left Wing (Pink, menjorok ke dalam!)
   drawWorldBuilding(ctx, -22.8, 25.2, -16.8, 36.8, '#be185d', '#f9a8d4'); // HITS Radio Widened Protruding Colonial Main Station (Pink)
   drawWorldBuilding(ctx, -16.8, 25.2, -13.0, 31.8, '#15803d', '#86efac'); // Security / Pos Satpam Pojok Timur (Hijau Muda)
-  drawWorldBuilding(ctx, -19.8, -13.4, -12.4, 3.6, '#b91c1c', '#fecaca'); // Unikommart (Alfamart)
+  drawWorldBuilding(ctx, -23.2, -13.4, -15.8, 3.6, '#b91c1c', '#fecaca'); // Unikommart (Alfamart)
   drawWorldBuilding(ctx, -25.0, 3.6, -23.3, 10.4, '#3b4a3e', '#65a30d'); // Shortened Tempat HIMA Vine Pergola
   // H-shaped East Kampus Dago Wings (Left TERAS + 2 Kelas, Center Skybridge, Right TERAS + WC + 2 Kelas)
   drawWorldBuilding(ctx, 24.4, 33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 36.0, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#3b4a5e', '#60a5fa'); // Left Wing (KELAS 201 & 202 + TERAS)

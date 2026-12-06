@@ -229,12 +229,12 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       : COURTYARD_UPPER_Y;
   }
 
-  // Walk-in Unikommart (Alfamart) 3-step entrance stairs, elevated tiled porch & minimarket floor
-  if (x >= -22.5 && x < -21.45 && z >= -13.1 && z <= -2.9) {
-    const t = Math.max(0, Math.min(1, (x - -22.5) / 1.05));
+  // Walk-in Unikommart (Alfamart) 3-step entrance stairs, elevated tiled porch & minimarket floor (aligned at x = -23.2)
+  if (x >= -25.9 && x < -24.85 && z >= -13.1 && z <= -2.9) {
+    const t = Math.max(0, Math.min(1, (x - -25.9) / 1.05));
     return COURTYARD_UPPER_Y + 0.08 + t * 0.72;
   }
-  if (x >= -21.45 && x <= -12.65 && z >= -13.4 && z <= 3.6) {
+  if (x >= -24.85 && x <= -16.05 && z >= -13.4 && z <= 3.6) {
     return COURTYARD_UPPER_Y + 0.80;
   }
 
@@ -559,28 +559,28 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'hits-radio-annex-car-north', minX: -27.45, maxX: -23.22, minZ: 12.0, maxZ: 13.8 },
   { id: 'hits-radio-annex-car-south', minX: -27.45, maxX: -23.22, minZ: 16.6, maxZ: 18.4 },
   { id: 'kampus-dago-mound-sign', minX: -28.6, maxX: -25.2, minZ: 37.3 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.3 + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  // Hollow walk-in Unikommart (Alfamart) storefront (open double glass doorway z = -5.95..-3.75) + roomy denah unikomart fixtures
-  { id: 'unikommart-wall-front-north', minX: -20.22, maxX: -19.65, minZ: -13.4, maxZ: -5.95 },
-  { id: 'unikommart-wall-front-south', minX: -20.22, maxX: -19.65, minZ: -3.75, maxZ: 3.6 },
-  { id: 'unikommart-wall-back', minX: -12.7, maxX: -12.2, minZ: -13.5, maxZ: 3.7 },
-  { id: 'unikommart-wall-north', minX: -20.22, maxX: -12.2, minZ: -13.5, maxZ: -13.1 },
-  { id: 'unikommart-wall-south', minX: -20.22, maxX: -12.2, minZ: 3.3, maxZ: 3.7 },
-  { id: 'unikommart-kasir', minX: -19.4, maxX: -17.3, minZ: -11.95, maxZ: -11.25 },
-  { id: 'unikommart-chiller-front', minX: -19.55, maxX: -19.0, minZ: -9.6, maxZ: -7.0 },
-  { id: 'unikommart-rak-front-south', minX: -19.62, maxX: -19.22, minZ: -2.1, maxZ: 3.1 },
-  { id: 'unikommart-rak-mid-south', minX: -17.85, maxX: -17.47, minZ: -2.0, maxZ: 3.1 },
-  { id: 'unikommart-kulkas', minX: -16.05, maxX: -15.25, minZ: -1.85, maxZ: 3.15 },
-  { id: 'unikommart-rak-gondola-1', minX: -16.2, maxX: -13.85, minZ: -13.05, maxZ: -12.55 },
-  { id: 'unikommart-rak-gondola-2', minX: -16.2, maxX: -13.95, minZ: -9.05, maxZ: -8.45 },
-  { id: 'unikommart-rak-gondola-3', minX: -16.2, maxX: -13.95, minZ: -5.25, maxZ: -4.65 },
-  { id: 'unikommart-rak-gondola-4', minX: -16.2, maxX: -13.95, minZ: -2.4, maxZ: -1.88 },
-  { id: 'unikommart-dining-pavilion', minX: -25.1, maxX: -23.2, minZ: 3.6, maxZ: 14.1 },
-  { id: 'unikommart-apron-north-bound', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -20.2, minZ: -14.5, maxZ: -14.0 },
-  { id: 'unikommart-parked-suv', minX: -26.6, maxX: -22.0, minZ: 0.1, maxZ: 2.0 },
+  // Hollow walk-in Unikommart (Alfamart) storefront (aligned at x = -23.2; open double glass doorway z = -5.95..-3.75) + roomy denah unikomart fixtures
+  { id: 'unikommart-wall-front-north', minX: -23.62, maxX: -23.05, minZ: -13.4, maxZ: -5.95 },
+  { id: 'unikommart-wall-front-south', minX: -23.62, maxX: -23.05, minZ: -3.75, maxZ: 3.6 },
+  { id: 'unikommart-wall-back', minX: -16.1, maxX: -15.6, minZ: -13.5, maxZ: 3.7 },
+  { id: 'unikommart-wall-north', minX: -23.62, maxX: -15.6, minZ: -13.5, maxZ: -13.1 },
+  { id: 'unikommart-wall-south', minX: -23.62, maxX: -15.6, minZ: 3.3, maxZ: 3.7 },
+  { id: 'unikommart-kasir', minX: -22.8, maxX: -20.7, minZ: -11.95, maxZ: -11.25 },
+  { id: 'unikommart-chiller-front', minX: -22.95, maxX: -22.4, minZ: -9.6, maxZ: -7.0 },
+  { id: 'unikommart-rak-front-south', minX: -23.02, maxX: -22.62, minZ: -2.1, maxZ: 3.1 },
+  { id: 'unikommart-rak-mid-south', minX: -21.25, maxX: -20.87, minZ: -2.0, maxZ: 3.1 },
+  { id: 'unikommart-kulkas', minX: -19.45, maxX: -18.65, minZ: -1.85, maxZ: 3.15 },
+  { id: 'unikommart-rak-gondola-1', minX: -19.6, maxX: -17.25, minZ: -13.05, maxZ: -12.55 },
+  { id: 'unikommart-rak-gondola-2', minX: -19.6, maxX: -17.35, minZ: -9.05, maxZ: -8.45 },
+  { id: 'unikommart-rak-gondola-3', minX: -19.6, maxX: -17.35, minZ: -5.25, maxZ: -4.65 },
+  { id: 'unikommart-rak-gondola-4', minX: -19.6, maxX: -17.35, minZ: -2.4, maxZ: -1.88 },
+  { id: 'unikommart-dining-pavilion', minX: -25.1, maxX: -23.2, minZ: 3.6, maxZ: 10.5 },
+  { id: 'unikommart-apron-north-bound', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -23.6, minZ: -14.5, maxZ: -14.0 },
+  { id: 'unikommart-parked-suv', minX: -29.6, maxX: -25.2, minZ: 0.1, maxZ: 2.0 },
   { id: 'unikommart-parked-xpander', minX: -29.2, maxX: -24.6, minZ: 4.5, maxZ: 6.7 },
   { id: 'unikommart-parked-avanza', minX: -29.1, maxX: -24.7, minZ: 7.7, maxZ: 9.9 },
-  { id: 'unikommart-parked-whitesuv', minX: -29.0, maxX: -24.8, minZ: 10.9, maxZ: 13.1 },
-  { id: 'unikommart-parked-scooters', minX: -27.4, maxX: -22.8, minZ: -11.6, maxZ: -8.6 },
+  { id: 'unikommart-parked-whitesuv', minX: -30.4, maxX: -26.2, minZ: -4.0, maxZ: -2.1 },
+  { id: 'unikommart-parked-scooters', minX: -29.4, maxX: -26.4, minZ: -11.6, maxZ: -8.6 },
   { id: 'dipati-east-south-of-gate', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: 49.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)

@@ -209,7 +209,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
 
   it('scales Unikommart to realistic 1:1 human-to-building proportions with deep 10m apron, Foton box truck, wide dining pavilion, 4 GLB cars, and zero Kios intrusion', () => {
     const swY = 1.26;
-    const mart = buildUnikommartAlfamart({ y: swY, anchorX: -19.8, anchorZ: -4.7 });
+    const mart = buildUnikommartAlfamart({ y: swY, anchorX: -23.2, anchorZ: -4.7 });
     mart.group.updateMatrixWorld(true);
 
     expect(mart.group.getObjectByName('UnikommartHippedRoof')).toBeDefined();

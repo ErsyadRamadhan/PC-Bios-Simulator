@@ -1599,8 +1599,8 @@ export function buildDagoToUnikomStreetCorridor(
   // Single low Bandung heritage tiled-roof house behind the South car-lot wall
   buildBandungHouse(eastBuildings, -19.5 + DIPATI_UKUR_SHIFT_X, 73.0 + KZ, 12.8, 5.2, 16.0, creamFacadeMat, roofRedMat, 'west');
 
-  // Unikommart (Alfamart) real-life 1:1 deep-lot convenience store + 10.4m right yellow-flowering dining pavilion (z = -17.0 .. +14.2)
-  const unikommart = buildUnikommartAlfamart({ y: SW_Y, anchorX: -19.8, anchorZ: -4.7 });
+  // Unikommart (Alfamart) real-life 1:1 deep-lot convenience store + 6.8m Tempat HIMA vine pergola (aligned flush at x = -23.2!)
+  const unikommart = buildUnikommartAlfamart({ y: SW_Y, anchorX: -23.2, anchorZ: -4.7 });
   eastBuildings.add(unikommart.group);
 
   // Photo-matched Hits Unikom Radio 103.9 FM streetfront annex, blue veranda, exposed brick parapet, and concrete parking apron (z = +14.0 .. +22.8)

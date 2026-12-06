@@ -1332,7 +1332,7 @@ function createHippedRoofGeometry(
  * Gedung Hits Radio along Jl. Dipati Ukur, matching the 3 Bandung Street View reference photos.
  */
 export function buildUnikommartAlfamart(options: UnikommartOptions = {}): UnikommartHandle {
-  const { y = 1.26, anchorX = -19.8, anchorZ = -4.7 } = options;
+  const { y = 1.26, anchorX = -23.2, anchorZ = -4.7 } = options;
 
   // Adaptive world-edge offsets so both live deep-lot anchorX (-19.8) and legacy test anchorX (-23)
   // snap flush to Jl. Dipati Ukur East sidewalk (-29.8 + DIPATI_UKUR_SHIFT_X = -32.8) while parked vehicles stay back near store/dining pavilion
@@ -1872,17 +1872,17 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // Bandung striped terrazzo sidewalk overlay across full 32m Unikommart frontage (worldX = -35.08..-32.82)
   addBox(group, 2.26, 0.006, 32.0, swInnerLocalX - 1.15, 0.017, 3.4, terrazzoMat, false, true);
 
-  // Faded yellow parking bay lines across main apron + right 2-car bay (anchored near store/pergola)
-  const mainBayX = Math.min(-3.8, apronBaseRefLocalX + 5.2);
+  // Faded yellow parking bay lines across main apron + right 2-car bay (anchored cleanly in front of steps/terrace)
+  const mainBayX = Math.min(-4.8, apronBaseRefLocalX + 1.8);
   for (const lz of [-5.6, -0.2, 3.8, 7.6]) {
-    addBox(group, 4.6, 0.01, 0.11, mainBayX, 0.038, lz, paintLineYellowMat, false, true);
+    addBox(group, 4.4, 0.01, 0.11, mainBayX, 0.038, lz, paintLineYellowMat, false, true);
   }
   for (const lz of [8.7, 11.9, 15.1]) {
     addBox(group, 4.4, 0.01, 0.11, apronBaseRefLocalX + 3.0, 0.038, lz, paintLineYellowMat, false, true);
   }
   for (const [bx, bz] of [
-    [Math.min(-3.1, apronBaseRefLocalX + 6.0), -4.2],
-    [Math.min(-5.2, apronBaseRefLocalX + 4.0), -7.0],
+    [Math.min(-3.2, apronBaseRefLocalX + 3.4), -4.2],
+    [Math.min(-4.9, apronBaseRefLocalX + 1.7), -7.0],
   ] as const) {
     const post = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.046, 0.054, 0.62, 10)),
@@ -1894,7 +1894,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   }
 
   // Bright orange traffic cone with reflective white collar on center-right open driveway
-  const propDriveX = Math.min(-3.8, apronBaseRefLocalX + 4.4);
+  const propDriveX = Math.min(-3.6, apronBaseRefLocalX + 3.0);
   const coneGroup = new THREE.Group();
   coneGroup.position.set(propDriveX, 0.035, 2.8);
   addBox(coneGroup, 0.36, 0.04, 0.36, 0, 0.02, 0, blackPlasticMat, true);
@@ -2578,7 +2578,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const gazeboGroup = new THREE.Group();
   gazeboGroup.name = 'UnikommartBambooGazebos';
 
-  const gazeboCentersX = [Math.max(swInnerLocalX + 2.6, -7.2), Math.max(swInnerLocalX + 5.2, -4.4)];
+  const gazeboCentersX = [Math.min(-7.2, swInnerLocalX + 2.4), Math.min(-4.7, swInnerLocalX + 4.9)];
   for (const gx of gazeboCentersX) {
     const bay = new THREE.Group();
     bay.position.set(gx, 0.035, -7.85);
@@ -3161,14 +3161,14 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   };
 
   // 3 realistic parked scooters tucked neatly beside left bamboo gazebos (keeps bikeSlots.length === 3!)
-  createParkedScooterSlot(Math.min(-3.6, apronBaseRefLocalX + 5.6), -5.7, Math.PI * 0.46, 'MATIC', 0x181c22, 0.08);
-  createParkedScooterSlot(Math.min(-3.2, apronBaseRefLocalX + 6.2), -4.5, Math.PI * 0.56, 'MAXI', 0x222933, -0.07);
-  createParkedScooterSlot(apronBaseRefLocalX + 3.4, -5.3, Math.PI * 0.64, 'SCOOPY_RETRO', 0x4a403a, 0.08);
+  createParkedScooterSlot(Math.min(-4.4, apronBaseRefLocalX + 2.2), -5.7, Math.PI * 0.46, 'MATIC', 0x181c22, 0.08);
+  createParkedScooterSlot(Math.min(-4.1, apronBaseRefLocalX + 2.5), -4.5, Math.PI * 0.56, 'MAXI', 0x222933, -0.07);
+  createParkedScooterSlot(Math.min(-5.1, apronBaseRefLocalX + 1.5), -5.3, Math.PI * 0.64, 'SCOOPY_RETRO', 0x4a403a, 0.08);
 
   // Image 1 left-center hero scale anchor: White Foton Delivery Box Truck (5.05m long x 2.68m tall!)
   const truckGroup = new THREE.Group();
   truckGroup.name = 'UnikommartBoxTruck';
-  truckGroup.position.set(Math.min(-3.2, apronBaseRefLocalX + 5.4), 0.035, -2.1); // worldX = -24.4, worldZ = -6.8
+  truckGroup.position.set(Math.min(-4.8, apronBaseRefLocalX + 1.8), 0.035, -2.1); // worldX = -24.4, worldZ = -6.8
   truckGroup.rotation.y = -Math.PI / 2; // Nose facing street (-X) just like Image 1!
   // Hide bulky box truck for unobstructed Image 3 & 4 street view sightline while preserving named group for scale tests
   truckGroup.visible = false;
@@ -3278,7 +3278,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // Image 1 center-right: Metallic Silver Sedan (Toyota Vios) parked nose-in on main apron
   const suvRoot = new THREE.Group();
   suvRoot.name = 'UnikommartParkedSuv';
-  suvRoot.position.set(Math.min(-3.0, apronBaseRefLocalX + 5.6), 0.035, 5.7); // worldX = -24.2, worldZ = +1.0
+  suvRoot.position.set(Math.min(-4.2, apronBaseRefLocalX + 2.4), 0.035, 5.7); // worldX = -27.4, worldZ = +1.0
   suvRoot.rotation.y = Math.PI / 2;
   const suvFallback = makeParkedCarFallback(0xd4d8de, 4.35, false);
   suvRoot.add(suvFallback);
@@ -3295,7 +3295,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   }> = [
     { name: 'UnikommartParkedXpander', localX: apronBaseRefLocalX + 2.9, localZ: 10.3, variant: 'SUV', bodyHex: 0x16191f, targetLength: 4.48 },
     { name: 'UnikommartParkedAvanza', localX: apronBaseRefLocalX + 2.9, localZ: 13.5, variant: 'MPV', bodyHex: 0xc2c4be, targetLength: 4.28 },
-    { name: 'UnikommartParkedWhiteSuv', localX: Math.min(-3.0, apronBaseRefLocalX + 5.6), localZ: 1.6, variant: 'HATCHBACK', bodyHex: 0xe2e8f0, targetLength: 4.1 },
+    { name: 'UnikommartParkedWhiteSuv', localX: Math.min(-5.1, apronBaseRefLocalX + 1.5), localZ: 1.6, variant: 'HATCHBACK', bodyHex: 0xe2e8f0, targetLength: 4.1 },
   ];
   for (const rc of rightCarSpecs) {
     const carRoot = new THREE.Group();

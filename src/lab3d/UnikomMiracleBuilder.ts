@@ -1932,8 +1932,8 @@ export function buildUnikomMiracleBuilding(
   // North stainless chain-link barrier & grey stone threshold curb flanking Ramp #1 driveway (Photo 4!)
   const northChainGroup = new THREE.Group();
   northChainGroup.name = 'UnikomMiracleNorthChainBarrier';
-  addBox(northChainGroup, 0.24, 0.05, 4.6, -48.2, SW_Y + 0.025, -54.1, andesiteMat);
-  const chainPostZs = [-52.2, -54.3, -56.3];
+  addBox(northChainGroup, 0.24, 0.05, 3.8, -48.2, SW_Y + 0.025, -53.8, andesiteMat);
+  const chainPostZs = [-52.2, -53.9, -55.55];
   for (const cpz of chainPostZs) {
     const post = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.026, 0.028, 0.78, 8)),
@@ -2647,15 +2647,15 @@ export function buildUnikomMiracleBuilding(
   miracleGroup.add(towerGroup);
 
   // =========================================================================
-  // 6. ZONE D — CENTER-RIGHT "NO SMOKING" BAY (z = -50.6 .. -56.8, x = -58.6, h = 19.2m)
-  //    + FAR-RIGHT VERTICAL WING (z = -56.8 .. -62.1, x = -58.8, h = 16.6m)
+  // 6. ZONE D — CENTER-RIGHT "NO SMOKING" BAY (already uses +MZ -> world z = -49.80 .. -56.00)
+  //    + FAR-RIGHT VERTICAL WING (shifted +0.8m -> world z = -56.00 .. -61.30, 0.00m flush seam!)
   // =========================================================================
-  const rightBayGroup = new THREE.Group();
-  rightBayGroup.name = 'UnikomMiracleRightWings';
+  const centerRightBayGroup = new THREE.Group();
+  centerRightBayGroup.name = 'UnikomMiracleCenterRightBay';
 
-  // 6A. Center-Right Recessed Bay (z = -50.6 .. -56.8, front face x = -58.6, h = 19.2m)
+  // 6A. Center-Right Recessed Bay (already shifted via +MZ to world z = -49.80 .. -56.00, front face x = -58.6, h = 19.2m)
   addBox(
-    rightBayGroup,
+    centerRightBayGroup,
     14.6,
     midWingH,
     6.2,
@@ -2666,27 +2666,27 @@ export function buildUnikomMiracleBuilding(
     'UnikomMiracleMainBody',
     true
   );
-  addBox(rightBayGroup, 15.0, 0.42, 6.4, midFrontX - 7.2, SW_Y + midWingH + 0.21, -55.7 + MZ, warmCorniceMat);
+  addBox(centerRightBayGroup, 15.0, 0.42, 6.4, midFrontX - 7.2, SW_Y + midWingH + 0.21, -55.7 + MZ, warmCorniceMat);
   for (const cy of [4.6, 8.2, 11.8, 15.4, 18.75]) {
-    addBox(rightBayGroup, 0.28, 0.24, 6.3, midFrontX + 0.12, SW_Y + cy, -55.7 + MZ, warmCorniceMat);
+    addBox(centerRightBayGroup, 0.28, 0.24, 6.3, midFrontX + 0.12, SW_Y + cy, -55.7 + MZ, warmCorniceMat);
   }
   // Floors 2, 3, 4 horizontal windows + Floor 5 clerestory
-  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7 + MZ, 5.1, SW_Y + 4.75, false);
-  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7 + MZ, 5.1, SW_Y + 8.35, false);
-  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7 + MZ, 5.1, SW_Y + 11.95, false);
-  addMiracleWindowBay(rightBayGroup, midFrontX, -55.7 + MZ, 5.1, SW_Y + 15.55, true);
+  addMiracleWindowBay(centerRightBayGroup, midFrontX, -55.7 + MZ, 5.1, SW_Y + 4.75, false);
+  addMiracleWindowBay(centerRightBayGroup, midFrontX, -55.7 + MZ, 5.1, SW_Y + 8.35, false);
+  addMiracleWindowBay(centerRightBayGroup, midFrontX, -55.7 + MZ, 5.1, SW_Y + 11.95, false);
+  addMiracleWindowBay(centerRightBayGroup, midFrontX, -55.7 + MZ, 5.1, SW_Y + 15.55, true);
 
   // Ground floor recessed dark lounge glass (3.55m tall!), low iron railing & 2.40m service door
-  addBox(rightBayGroup, 0.2, 3.55, 4.1, midFrontX + 0.08, SW_Y + 1.85, -55.0 + MZ, lobbyDarkGlassMat);
-  addBox(rightBayGroup, 0.16, 2.5, 1.08, midFrontX + 0.1, SW_Y + 1.28, -57.95 + MZ, brightWhiteTrimMat);
-  addBox(rightBayGroup, 0.18, 2.4, 0.98, midFrontX + 0.12, SW_Y + 1.26, -57.95 + MZ, bronzeCladMat);
+  addBox(centerRightBayGroup, 0.2, 3.55, 4.1, midFrontX + 0.08, SW_Y + 1.85, -55.0 + MZ, lobbyDarkGlassMat);
+  addBox(centerRightBayGroup, 0.16, 2.5, 1.08, midFrontX + 0.1, SW_Y + 1.28, -57.95 + MZ, brightWhiteTrimMat);
+  addBox(centerRightBayGroup, 0.18, 2.4, 0.98, midFrontX + 0.12, SW_Y + 1.26, -57.95 + MZ, bronzeCladMat);
   // Low dark-iron balcony/window railing in front of ground lounge glass (h = 0.86m)
-  addBox(rightBayGroup, 0.06, 0.06, 4.3, midFrontX + 0.44, SW_Y + 0.86, -55.0 + MZ, darkMetalMat);
+  addBox(centerRightBayGroup, 0.06, 0.06, 4.3, midFrontX + 0.44, SW_Y + 0.86, -55.0 + MZ, darkMetalMat);
   for (let rz = -57.05 + MZ; rz <= -52.95 + MZ; rz += 0.34) {
-    addBox(rightBayGroup, 0.03, 0.82, 0.03, midFrontX + 0.44, SW_Y + 0.43, rz, darkMetalMat);
+    addBox(centerRightBayGroup, 0.03, 0.82, 0.03, midFrontX + 0.44, SW_Y + 0.43, rz, darkMetalMat);
   }
   // Exact real-life "UNIKOM UNGGUL / BEBAS ASAP ROKOK / NO SMOKING AREA !!!" banner at y = 4.06m (4.57:1 exact aspect)!
-  addBox(rightBayGroup, 0.08, 1.24, 5.44, midFrontX + 0.28, SW_Y + 4.06, -55.7 + MZ, brightWhiteTrimMat);
+  addBox(centerRightBayGroup, 0.08, 1.24, 5.44, midFrontX + 0.28, SW_Y + 4.06, -55.7 + MZ, brightWhiteTrimMat);
   const noSmokeFace = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(5.36, 1.17)),
     noSmokingMat
@@ -2694,15 +2694,19 @@ export function buildUnikomMiracleBuilding(
   noSmokeFace.name = 'UnikomMiracleNoSmokingPoster';
   noSmokeFace.position.set(midFrontX + 0.34, SW_Y + 4.06, -55.7 + MZ);
   noSmokeFace.rotation.y = Math.PI / 2;
-  rightBayGroup.add(noSmokeFace);
+  centerRightBayGroup.add(noSmokeFace);
   // Black exterior bundled conduit running along transom above No Smoking banner & down right corner
-  addBox(rightBayGroup, 0.07, 0.07, 6.2, midFrontX + 0.24, SW_Y + 4.72, -55.7 + MZ, darkMetalMat);
-  addBox(rightBayGroup, 0.07, 4.66, 0.07, midFrontX + 0.24, SW_Y + 2.36, -58.75 + MZ, darkMetalMat);
+  addBox(centerRightBayGroup, 0.07, 0.07, 6.2, midFrontX + 0.24, SW_Y + 4.72, -55.7 + MZ, darkMetalMat);
+  addBox(centerRightBayGroup, 0.07, 4.66, 0.07, midFrontX + 0.24, SW_Y + 2.36, -58.75 + MZ, darkMetalMat);
+  miracleGroup.add(centerRightBayGroup);
+
+  const rightBayGroup = new THREE.Group();
+  rightBayGroup.name = 'UnikomMiracleRightWings';
 
   // 6B. Far-Right Vertical-Window Connector Wing (z = -56.8 .. -62.1, front x = -58.8, h = 16.6m + 0.32m cornice = 16.92m)
   //     Left half (-56.8..-59.9) houses the 4 vertical windows right above widened Ramp #1 & Silver Iron Gate;
   //     Right half (-59.9..-62.1) matches Image 4's ribbed white stucco bay directly meeting PIQIE!
-  const farFrontX = -58.8;
+  const farFrontX = -60.2; // Recessed 1.6m inward behind NO SMOKING bay (midFrontX = -58.6), flush in depth with PIQIE (-60.26) — exact Image 1!
   const farH = 16.6;
   const farUpperH = farH - 1.15;
   addBox(
@@ -3106,10 +3110,10 @@ export function buildUnikomMiracleBuilding(
   //     Divider (z = -61.64..-62.28): Curved dark-andesite stacked-stone planter wall with purple/green Rhoeo plants + lush leafy tropical tree
   //     Ramp #2 (z = -62.25..-64.55): Grooved concrete ramp descending -2.25m under flush PIQIE banner into dark shaded basement tunnel + open sky alley!
 
-  // 7C-1. Dark-Andesite Wall with Crisp Glossy Emerald-Green Ceramic Top Coping (South edge of Ramp #1, z = -56.55)
+  // 7C-1. Dark-Andesite Wall with Crisp Glossy Emerald-Green Ceramic Top Coping (South edge of Ramp #1, z = -55.85)
   const greenTileWallGroup = new THREE.Group();
   greenTileWallGroup.name = 'UnikomMiracleGreenTileWall';
-  const greenWallZ = -58.55 + MZ; // -56.55
+  const greenWallZ = -55.85;
   // Dark stacked-andesite main parapet body + crisp 0.16m glossy green ceramic top cap (no thick green block!)
   const andesiteParapetBody = addBox(
     greenTileWallGroup,
@@ -3147,16 +3151,15 @@ export function buildUnikomMiracleBuilding(
     trackGeo(new THREE.CylinderGeometry(0.18, 0.2, 4.1, 14)),
     whiteStuccoMat
   );
-  greenWallCol.position.set(-58.38, SW_Y + 3.05, greenWallZ);
+  greenWallCol.position.set(-58.38, SW_Y + 3.05, -55.92);
   greenTileWallGroup.add(greenWallCol);
-  greenTileWallGroup.position.z = 0.8;
   landscapeGroup.add(greenTileWallGroup);
 
   // 7C-2. Ramp #1 — Full-Width Miracle Gated Concrete Basement Driveway + Silver Wrought-Iron Double Gate + Basement Stairs
   const gateCenterZ = -59.45; // Full 4.84m opening spanning -57.03 .. -61.87 (zero solid wall on right!)
   const ironGateGroup = new THREE.Group();
   ironGateGroup.name = 'UnikomMiracleBasementIronGate';
-  const gateX = -58.75;
+  const gateX = -60.15;
   const gateBotY = SW_Y - 1.75;
   const gateTopY = SW_Y + 0.75;
   const gateMidY = (gateBotY + gateTopY) * 0.5;
@@ -3249,7 +3252,7 @@ export function buildUnikomMiracleBuilding(
   addBox(behindGateGroup, 0.42, 3.0, 0.42, -61.2, SW_Y - 0.35, gateCenterZ + 2.0, pouredConcreteWallMat);
   addBox(behindGateGroup, 0.22, 0.08, 3.2, -60.2, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
   addBox(behindGateGroup, 0.22, 0.08, 3.2, -64.0, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
-  behindGateGroup.position.z = 0.8;
+  behindGateGroup.position.set(-1.4, 0, 0.8);
   landscapeGroup.add(behindGateGroup);
 
   // 7C-3. Sweeping Concave 2-Tone Curved Retaining Wall & Planter (exact Image 2 + Image 4 geometry!)
@@ -3272,10 +3275,10 @@ export function buildUnikomMiracleBuilding(
   const r1Idx: number[] = [];
   for (let i = 0; i <= ramp1Steps; i += 1) {
     const t = i / ramp1Steps;
-    const rx = -47.2 - t * 11.55; // -47.2 down to -58.75
+    const rx = -47.2 - t * 12.95; // -47.2 down to recessed iron gate (-60.15)
     const ry = SW_Y + 0.005 - t * 1.755;
     const curvePt = planterCurve.getPoint(Math.min(1, t * 0.95));
-    const zSouth = greenWallZ + 0.85; // Tucked right under shifted green wall plinth (-55.70)
+    const zSouth = greenWallZ; // Tucked cleanly right under green-tile wall lower andesite plinth (-55.85)
     const zNorth = curvePt.z;
     r1Pos.push(rx, ry, zSouth, rx, ry, zNorth);
     r1Norm.push(0, 0.98, 0, 0, 0.98, 0);

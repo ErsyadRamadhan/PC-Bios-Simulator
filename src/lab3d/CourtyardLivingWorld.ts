@@ -970,7 +970,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     outfitBottomHex: 0x18181b,
     heightScale: 0.96,
     timeOffset: 1.4,
-    patrol: { axis: 'z', min: -55.8, max: -51.4, speed: 0.95, dir: 1 },
+    patrol: { axis: 'z', min: -55.0, max: -51.4, speed: 0.95, dir: 1 },
   });
   registerNpc({
     name: 'NpcMiracleStudent5',

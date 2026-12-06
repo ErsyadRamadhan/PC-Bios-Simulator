@@ -191,9 +191,9 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const uDiv = Math.max(0, Math.min(1, (-47.6 - sx) / 11.9));
     const zDivider =
       (1 - uDiv) * (1 - uDiv) * -59.6 + 2 * (1 - uDiv) * uDiv * -60.55 + uDiv * uDiv * -61.45;
-    // Ramp #1: Widened walkable Miracle right-side descending concrete basement ramp to silver wrought-iron double gate (-1.75m)
-    if (sx >= -59.0 && sx <= -47.2 && z > zDivider && z <= -56.0) {
-      const t = Math.max(0, Math.min(1, (-47.2 - sx) / 11.6));
+    // Ramp #1: Widened walkable Miracle right-side descending concrete basement ramp to recessed silver wrought-iron double gate (-1.75m)
+    if (sx >= -60.4 && sx <= -47.2 && z > zDivider && z <= -56.0) {
+      const t = Math.max(0, Math.min(1, (-47.2 - sx) / 12.95));
       return COURTYARD_UPPER_Y + 0.08 - t * 1.75;
     }
     // Ramp #2: Walkable wide curved grooved concrete basement vehicle ramp funneling (-59.60..-66.55 -> -61.45..-66.20) down -2.65m!
@@ -202,13 +202,19 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       const t = Math.max(0, Math.min(1, (-47.15 - sx) / 12.7));
       return COURTYARD_UPPER_Y + 0.08 - t * 2.65;
     }
-    // North Basement Exit Ramp & Portal beside UNIKOM OUT >>> totem (x = -52.5..-68.0, z = -118.8..-122.0 shifted by DIPATI_UKUR_SHIFT_X)
-    if (sx >= -62.5 && sx <= -52.5 && z >= -122.0 && z <= -118.8) {
-      const tNorthExit = Math.max(0, Math.min(1, (-52.5 - sx) / 10.0));
-      return COURTYARD_UPPER_Y + 0.08 - tNorthExit * 2.65;
-    }
-    if (sx >= -68.0 && sx < -62.5 && z >= -122.0 && z <= -118.8) {
-      return COURTYARD_UPPER_Y + 0.08 - 2.65;
+    // North Basement OUT Ramp (compact 4.50m->3.90m matching Ramp IN, underground descent curving LEFT/+Z beneath Smart Building!)
+    if (sx >= -68.0 && sx <= -47.2) {
+      const tOut = Math.max(0, Math.min(1, (-47.15 - sx) / 20.85));
+      const curveT = Math.max(0, Math.min(1, (tOut - 0.4) / 0.6));
+      const curveEase = curveT * curveT * (3 - 2 * curveT);
+      const zOutSouth = -116.25 + curveEase * 3.25;
+      const zOutNorth = -120.75 + curveEase * 3.85;
+      if (z >= zOutNorth && z <= zOutSouth) {
+        if (sx >= -48.2) return COURTYARD_UPPER_Y + 0.08;
+        const rampSlopeT = Math.max(0, Math.min(1, (-48.2 - sx) / 9.8));
+        const smoothSlope = rampSlopeT * rampSlopeT * (3 - 2 * rampSlopeT);
+        return COURTYARD_UPPER_Y + 0.08 - smoothSlope * 2.625;
+      }
     }
     const onDipatiSidewalk =
       (x >= -47.2 + DIPATI_UKUR_SHIFT_X &&
@@ -544,7 +550,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-indrive-gantry-pillar-e', minX: -31.0 + DIPATI_UKUR_SHIFT_X, maxX: -29.3 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -133.8 },
   { id: 'unikom-monument-sign', minX: -48.55 + DIPATI_UKUR_SHIFT_X, maxX: -47.75 + DIPATI_UKUR_SHIFT_X, minZ: -59.95, maxZ: -59.15 },
   { id: 'unikom-miracle-green-wall', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -51.0 + DIPATI_UKUR_SHIFT_X, minZ: -56.05, maxZ: -55.45 },
-  { id: 'unikom-miracle-basement-gate', minX: -59.2 + DIPATI_UKUR_SHIFT_X, maxX: -58.55 + DIPATI_UKUR_SHIFT_X, minZ: -61.15, maxZ: -56.0 },
+  { id: 'unikom-miracle-basement-gate', minX: -60.6 + DIPATI_UKUR_SHIFT_X, maxX: -59.95 + DIPATI_UKUR_SHIFT_X, minZ: -61.15, maxZ: -56.0 },
   { id: 'unikom-basement-planter-divider-mid', minX: -56.0 + DIPATI_UKUR_SHIFT_X, maxX: -53.2 + DIPATI_UKUR_SHIFT_X, minZ: -60.75, maxZ: -60.25 },
   { id: 'unikom-basement-planter-divider', minX: -59.8 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -61.55, maxZ: -61.05 },
   { id: 'unikom-basement-ramp-wall-n', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -49.2 + DIPATI_UKUR_SHIFT_X, minZ: -66.55, maxZ: -66.2 },

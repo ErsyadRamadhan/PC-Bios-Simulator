@@ -1169,8 +1169,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(miracleRampGateFront).toEqual({ x: -57.8 + sx, z: -58.35 });
     expect(getCourtyardGroundY(-57.8 + sx, -58.35)).toBeLessThan(COURTYARD_UPPER_Y - 1.35);
 
-    const blockedIronGate = resolvePlayerMovement(-57.8 + sx, -58.35, -59.2 + sx, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedIronGate.x).toBeGreaterThan(-58.55 + sx);
+    const blockedIronGate = resolvePlayerMovement(-59.2 + sx, -58.35, -60.6 + sx, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedIronGate.x).toBeGreaterThan(-59.95 + sx);
 
     // Ramp #2 (wide street mouth z = -59.80..-65.92 funneling into -62.08..-65.55 portal):
     const wideRampMouthSpan = resolvePlayerMovement(-49.2 + sx, -60.3, -49.2 + sx, -65.1, PLAYER_RADIUS, LAB_COLLIDERS, true);

@@ -1108,14 +1108,6 @@ export function buildUnikomSmartBuilding(
     }
     return configureRepeatTex(canvas, 3.2, 1.2, true);
   })();
-  const groovedFlareMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: groovedFlareTex ?? undefined,
-      roughness: 0.92,
-      metalness: 0.02,
-    })
-  );
   const southRampFlareMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1123,6 +1115,85 @@ export function buildUnikomSmartBuilding(
       roughness: 0.92,
       metalness: 0.02,
       vertexColors: true,
+    })
+  );
+  // Dedicated warm-tan chevron-grooved concrete texture with smooth pillar apron & baked undercroft shadow gradient (NO vertexColors -> immune to static mesh batching!)
+  const northExitChevronTex = (() => {
+    const c = makeCanvas(1024, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    const rng = createRng(9127);
+    ctx.fillStyle = '#a0988b';
+    ctx.fillRect(0, 0, 1024, 512);
+    // Warm sand-tan weathered concrete aggregate mottling
+    for (let i = 0; i < 6800; i += 1) {
+      const gx = rng() * 1024;
+      const gy = rng() * 512;
+      const v = 132 + Math.floor(rng() * 44);
+      ctx.fillStyle = `rgba(${v + 8}, ${v + 2}, ${v - 8}, 0.22)`;
+      ctx.fillRect(gx, gy, 2 + rng() * 3, 2 + rng() * 3);
+    }
+    // Crisp narrower dark V-shaped chevron grooves on foreground street apron (x = -180..400, Photos 2–5!)
+    ctx.lineCap = 'butt';
+    for (let x = -180; x < 400; x += 32) {
+      ctx.strokeStyle = 'rgba(38, 38, 36, 0.62)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 140, 256);
+      ctx.lineTo(x, 512);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(205, 198, 186, 0.28)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + 3.5, 0);
+      ctx.lineTo(x + 143.5, 256);
+      ctx.lineTo(x + 3.5, 512);
+      ctx.stroke();
+    }
+    // Smooth brushed warm concrete transition in front of Lion rockwork & square pillar (x = 400..540)
+    const brushGrad = ctx.createLinearGradient(370, 0, 445, 0);
+    brushGrad.addColorStop(0, 'rgba(160, 152, 139, 0)');
+    brushGrad.addColorStop(1, 'rgba(156, 148, 136, 0.92)');
+    ctx.fillStyle = brushGrad;
+    ctx.fillRect(370, 0, 75, 512);
+    ctx.fillStyle = 'rgba(156, 148, 136, 0.92)';
+    ctx.fillRect(445, 0, 95, 512);
+    // Fine brushed concrete grain across transition zone
+    for (let i = 0; i < 1600; i += 1) {
+      const gx = 390 + rng() * 170;
+      const gy = rng() * 512;
+      const v = 128 + Math.floor(rng() * 40);
+      ctx.fillStyle = `rgba(${v + 6}, ${v + 1}, ${v - 7}, 0.2)`;
+      ctx.fillRect(gx, gy, 2 + rng() * 4, 1.5 + rng() * 2);
+    }
+    // Subtle transverse traction grooves deeper down inside the sloped undercroft (x = 560..1024)
+    for (let x = 560; x < 1024; x += 26) {
+      ctx.fillStyle = 'rgba(28, 30, 34, 0.28)';
+      ctx.fillRect(x, 0, 3, 512);
+    }
+    // Rich deep undercroft shadow darkening gradient entering the lowered underground portal (x = 420..820)
+    const shadeGrad = ctx.createLinearGradient(420, 0, 820, 0);
+    shadeGrad.addColorStop(0, 'rgba(8, 10, 14, 0)');
+    shadeGrad.addColorStop(0.45, 'rgba(8, 10, 14, 0.54)');
+    shadeGrad.addColorStop(1, 'rgba(8, 10, 14, 0.88)');
+    ctx.fillStyle = shadeGrad;
+    ctx.fillRect(420, 0, 604, 512);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return trackTex(tex);
+  })();
+  const northExitChevronMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: northExitChevronTex ?? undefined,
+      roughness: 0.9,
+      metalness: 0.02,
     })
   );
   const lobbyDrivewayMat = trackMat(
@@ -1281,15 +1352,13 @@ export function buildUnikomSmartBuilding(
   // =========================================================================
   const smartCenterZ = -91.6;
   const eastFaceX = -58.2; // 11.0m grand setback from sidewalk (-47.2), flush with Miracle wing!
-  const baseH = 6.2; // Double-height polished jet-black granite podium
+  const baseH = 8.1; // Tall double-height polished jet-black granite podium aligned with Miracle Lantai 3 base (Photos 1 & 4!)
   const upperFloors = 8;
-  const upperFloorH = 3.65; // Real-life horizontal story cadence (29.2m curtain wall)
-  const mainTowerTopY = baseH + upperFloors * upperFloorH; // 35.40m (+ sleek canopy -> 37.8m!)
+  const upperFloorH = 3.45; // Matches Miracle's 3.45m story cadence so lowest Smart Building upper floor aligns 1:1 with Miracle Lantai 3!
+  const mainTowerTopY = baseH + upperFloors * upperFloorH; // 35.70m (+ sleek canopy -> ~38.1m!)
 
-  // Ground forecourt slab trimmed at z = -66.55 (widened South basement ramp mouth) and z = -118.8 (North basement exit ramp!)
-  addBox(smartGroup, 14.8, 0.16, 52.25, -54.6, SW_Y - 0.08, -92.675, drivewayMat);
-  // Street-mouth grooved concrete exit apron bridging North basement ramp cleanly onto Jl. Dipati Ukur
-  addBox(smartGroup, 5.3, 0.16, 3.4, -49.85, SW_Y - 0.08, -120.5, groovedFlareMat);
+  // Ground forecourt slab trimmed at z = -66.55 (South IN), z = -115.6 (North OUT), and x = -58.2 (strictly in front of Smart Building East face so it never slices underground left-curve pocket!)
+  addBox(smartGroup, 11.0, 0.16, 49.05, -52.7, SW_Y - 0.08, -91.075, drivewayMat);
 
   // Smooth continuous 3D ribbon builder for curved & angled 2-tone retaining walls (ZERO stair-step notches!)
   const buildSmoothSmartWallRibbon = (
@@ -1430,6 +1499,7 @@ export function buildUnikomSmartBuilding(
   northRampGeo.setIndex(nrIdx);
   northRampGeo.computeVertexNormals();
   const northRampMesh = new THREE.Mesh(northRampGeo, southRampFlareMat);
+  northRampMesh.name = 'UnikomSmartSouthBasementRampDeck';
   northRampMesh.receiveShadow = true;
   smartGroup.add(northRampMesh);
 
@@ -1647,10 +1717,10 @@ export function buildUnikomSmartBuilding(
       new THREE.Vector3(-54.5, SW_Y + 0.032, -79.2),
       new THREE.Vector3(-54.5, SW_Y + 0.032, -91.6),
       new THREE.Vector3(-54.5, SW_Y + 0.032, -104.0),
-      new THREE.Vector3(-54.5, SW_Y + 0.032, -109.4),
-      new THREE.Vector3(-53.6, SW_Y + 0.032, -114.3),
-      new THREE.Vector3(-51.2, SW_Y + 0.032, -116.7),
-      new THREE.Vector3(-48.2, SW_Y + 0.032, -117.2),
+      new THREE.Vector3(-54.5, SW_Y + 0.032, -108.4),
+      new THREE.Vector3(-53.4, SW_Y + 0.032, -112.0),
+      new THREE.Vector3(-51.0, SW_Y + 0.032, -113.6),
+      new THREE.Vector3(-48.2, SW_Y + 0.032, -114.0),
     ],
     false,
     'catmullrom',
@@ -1759,7 +1829,7 @@ export function buildUnikomSmartBuilding(
     [-51.6, -68.45],
     [-54.35, -73.6],
     [-54.35, -109.8],
-    [-51.6, -116.5],
+    [-51.2, -113.5],
   ] as const) {
     const med = new THREE.Mesh(medallionGeo, lobbyMedallionMat);
     med.rotation.x = -Math.PI / 2;
@@ -1885,8 +1955,9 @@ export function buildUnikomSmartBuilding(
   smartGroup.add(basementGarageGroup);
 
   // =========================================================================
-  // 3. POLISHED JET-BLACK GRANITE GROUND PODIUM (y = 0.44 .. 6.20m, 54.4m wide!)
-  //    South-East corner (z = -64.4..-65.6) CANTILEVERS cleanly above SW_Y + 0.44m over the wide basement ramp (Image 2!)
+  // 3. POLISHED JET-BLACK GRANITE GROUND PODIUM (54.4m continuous & level: z = -64.4 .. -118.8, y = SW_Y + 0.44 .. SW_Y + 8.10!)
+  //    BOTH South corner (z = -64.4..-66.45, IN ramp) AND North corner (z = -115.6..-118.8, OUT ramp)
+  //    cantilever symmetrically at SW_Y + 0.44m over the underground descending basement ramps (ZERO step-up notch!)
   // =========================================================================
   const podiumUpperH = baseH - 0.44;
   addBox(
@@ -1901,38 +1972,43 @@ export function buildUnikomSmartBuilding(
     'UnikomSmartBuildingGraniteBase',
     true
   );
-  // Ground-level black-granite skirt along z = -66.45..-118.8 (leaves z = -64.4..-66.45 cantilevered open for the widened basement ramp!)
-  addBox(smartGroup, 22.0, 0.46, 52.35, eastFaceX - 11.0, SW_Y + 0.21, -92.625, blackGraniteMat, undefined, true);
+  // Ground-level black-granite skirt along z = -66.45..-115.6 (leaves both South IN & North OUT ramp portals cleanly cantilevered open!)
+  addBox(smartGroup, 22.0, 0.46, 49.15, eastFaceX - 11.0, SW_Y + 0.21, -91.025, blackGraniteMat, undefined, true);
   // Crisp matte white concrete underside soffit covering the widened cantilevered South corner (strictly z = -64.47..-66.43, zero overlap with Miracle ceiling!)
   addBox(smartGroup, 3.8, 0.14, 1.96, -59.9, SW_Y + 0.42, -65.45, crispWhiteTrimMat);
+  // Level crisp matte white underside soffit & sleek projecting transfer beam stub under North corner (beam bottom SW_Y + 0.21 -> 2.835m clearance above basement floor!)
+  addBox(smartGroup, 8.2, 0.14, 3.22, eastFaceX - 3.95, SW_Y + 0.42, -117.2, crispWhiteTrimMat, undefined, true);
+  addBox(smartGroup, 0.42, 0.14, 3.22, -58.55, SW_Y + 0.28, -117.2, crispWhiteTrimMat);
   // Crisp white horizontal belt-course separating black granite podium from 8 upper stories
   addBox(smartGroup, 22.5, 0.54, 54.8, eastFaceX - 10.8, SW_Y + baseH + 0.27, smartCenterZ, crispWhiteTrimMat);
 
-  // 3 Tall narrow sea-green glass slits under EACH white side tower
+  // 3 Tall narrow full-height sea-green glass slits under EACH white side tower (level & symmetric South + North!)
   for (const wz of [-65.6, -67.3, -69.0, -114.2, -115.9, -117.6]) {
-    addBox(smartGroup, 0.22, 5.2, 1.15, eastFaceX + 0.04, SW_Y + 2.86, wz, emeraldLobbyGlassMat);
-    addBox(smartGroup, 0.25, 0.09, 1.19, eastFaceX + 0.06, SW_Y + 3.65, wz, darkMetalMat);
+    addBox(smartGroup, 0.22, 6.85, 1.15, eastFaceX + 0.04, SW_Y + 3.85, wz, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.25, 0.09, 1.19, eastFaceX + 0.06, SW_Y + 4.85, wz, darkMetalMat);
+  }
+  // 2 Full-height sea-green glass slits wrapping onto the North-facing granite return wall facing the Eagle cliff (z = -118.84)
+  for (const nx of [-59.2, -60.6]) {
+    addBox(smartGroup, 0.88, 6.8, 0.14, nx, SW_Y + 3.92, -118.84, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.92, 0.08, 0.17, nx, SW_Y + 4.85, -118.85, darkMetalMat);
   }
   // Photo 5 & 6 exact South-facing black-granite return wall (z = -64.40) facing PIQIE & Ramp #2:
-  // 3 tall sea-green glass slits projecting 2.0m forward past recessed PIQIE (clean edge — no floating lip or red/blue plaques!)
+  // 3 tall sea-green glass slits projecting 2.0m forward past recessed PIQIE (scaled cleanly to 8.1m granite podium!)
   for (const sx of [-58.95, -60.2, -61.45]) {
-    addBox(smartGroup, 0.92, 5.15, 0.18, sx, SW_Y + 2.95, -64.36, emeraldLobbyGlassMat);
-    addBox(smartGroup, 0.96, 0.08, 0.21, sx, SW_Y + 3.65, -64.35, darkMetalMat);
+    addBox(smartGroup, 0.92, 6.8, 0.18, sx, SW_Y + 3.92, -64.36, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.96, 0.08, 0.21, sx, SW_Y + 4.85, -64.35, darkMetalMat);
   }
   // 3 Wide double-height sea-green glass bays under EACH broad flat glass wing
   for (const wz of [-72.6, -76.6, -80.6, -102.6, -106.6, -110.6]) {
-    addBox(smartGroup, 0.22, 4.95, 2.95, eastFaceX + 0.04, SW_Y + 2.76, wz, emeraldLobbyGlassMat);
-    addBox(smartGroup, 0.25, 0.09, 3.0, eastFaceX + 0.06, SW_Y + 3.55, wz, darkMetalMat);
+    addBox(smartGroup, 0.22, 6.55, 2.95, eastFaceX + 0.04, SW_Y + 3.7, wz, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.25, 0.09, 3.0, eastFaceX + 0.06, SW_Y + 4.65, wz, darkMetalMat);
   }
-  // Photo 4 center-left: Dark recessed basement vehicle ramp / staff tunnel under far North tower corner
-  addBox(smartGroup, 0.32, 3.45, 2.2, eastFaceX + 0.06, SW_Y + 1.725, -118.2, darkLobbyInteriorMat);
-  addBox(smartGroup, 0.36, 3.3, 0.38, eastFaceX + 0.09, SW_Y + 1.65, -117.85, crispWhiteTrimMat);
 
   // Wide recessed main lobby glazing + warm illuminated reception backdrop + silver automatic sliding doors
-  addBox(smartGroup, 0.28, 4.95, 14.8, eastFaceX + 0.04, SW_Y + 2.48, smartCenterZ, darkLobbyInteriorMat);
-  addBox(smartGroup, 0.24, 4.72, 14.4, eastFaceX + 0.08, SW_Y + 2.38, smartCenterZ, emeraldLobbyGlassMat);
+  addBox(smartGroup, 0.28, 6.5, 14.8, eastFaceX + 0.04, SW_Y + 3.25, smartCenterZ, darkLobbyInteriorMat);
+  addBox(smartGroup, 0.24, 6.25, 14.4, eastFaceX + 0.08, SW_Y + 3.15, smartCenterZ, emeraldLobbyGlassMat);
   // Warm glowing reception ceiling panels visible behind glass doors
-  addBox(smartGroup, 0.18, 0.34, 11.8, eastFaceX + 0.14, SW_Y + 4.42, smartCenterZ, lobbyWarmGlowMat);
+  addBox(smartGroup, 0.18, 0.34, 11.8, eastFaceX + 0.14, SW_Y + 5.95, smartCenterZ, lobbyWarmGlowMat);
   // Silver aluminum automatic double sliding glass entrance doors (h = 2.65m, w = 5.8m)
   addBox(smartGroup, 0.16, 2.78, 5.8, eastFaceX + 0.16, SW_Y + 1.39, smartCenterZ, silverAluMat);
   addBox(smartGroup, 0.2, 2.6, 5.45, eastFaceX + 0.18, SW_Y + 1.32, smartCenterZ, darkLobbyInteriorMat);
@@ -2568,8 +2644,8 @@ export function buildUnikomSmartBuilding(
     gardenGroup.add(u);
   };
 
-  // ONE CONTINUOUS CURVED GREEN LAWN ISLAND (z = -70.0 .. -113.2, cleanly framed inside East side of 1-car S-curve driveway!)
-  const lawnZMin = -113.2;
+  // ONE CONTINUOUS CURVED GREEN LAWN ISLAND (z = -70.0 .. -111.8, cleanly framed inside East side of 1-car S-curve driveway!)
+  const lawnZMin = -111.8;
   const lawnZMax = -70.0;
   const lawnLen = lawnZMax - lawnZMin;
   const lawnZMid = (lawnZMin + lawnZMax) * 0.5;
@@ -2589,7 +2665,7 @@ export function buildUnikomSmartBuilding(
   // TWO INNER (WEST) CURVED BONSAI GARDEN BEDS tucked against Smart Building's black-granite podium inside the S-curve bends (Photos 1, 2, 3!)
   for (const [gzMin, gzMax] of [
     [-77.4, -65.75],
-    [-117.6, -105.8],
+    [-115.6, -105.8],
   ] as const) {
     const gLen = gzMax - gzMin;
     const gMid = (gzMin + gzMax) * 0.5;
@@ -2606,7 +2682,7 @@ export function buildUnikomSmartBuilding(
   addCloudBonsaiTree(-56.8, SW_Y + 0.32, -107.4, 0.96, 16, false);
   addCloudBonsaiTree(-56.95, SW_Y + 0.32, -110.5, 1.08, 17, false);
   addCloudBonsaiTree(-56.75, SW_Y + 0.32, -113.6, 1.02, 18, false);
-  addCloudBonsaiTree(-56.9, SW_Y + 0.32, -116.4, 1.12, 19, false);
+  addCloudBonsaiTree(-56.9, SW_Y + 0.32, -115.0, 1.12, 19, false);
 
   // Segmented low stainless-steel post (h = 0.82m) + sagging metallic silver catenary chain fence
   // Chains terminate cleanly at the South/North outer rim lugs of each carved stone urn (never passing through pots!)
@@ -2674,12 +2750,12 @@ export function buildUnikomSmartBuilding(
     new THREE.Vector3(CHAIN_X, CHAIN_Y, northCornerZ)
   );
 
-  // Curved North driveway wraparound posts hugging lawn tip (never blocking 1-car exit curve at z = -116.7!)
+  // Curved North driveway wraparound posts hugging lawn tip (cleanly South of 1-car exit curve at z = -114.0!)
   const wrapPts = [
     new THREE.Vector3(CHAIN_X, CHAIN_Y, northCornerZ),
-    new THREE.Vector3(-48.35, CHAIN_Y, -113.8),
-    new THREE.Vector3(-49.65, CHAIN_Y, -114.2),
-    new THREE.Vector3(-50.85, CHAIN_Y, -113.8),
+    new THREE.Vector3(-48.35, CHAIN_Y, -112.1),
+    new THREE.Vector3(-49.65, CHAIN_Y, -112.3),
+    new THREE.Vector3(-50.85, CHAIN_Y, -112.0),
   ];
   for (let i = 1; i < wrapPts.length; i += 1) {
     addChainPost(wrapPts[i].x, wrapPts[i].z);
@@ -2871,7 +2947,7 @@ export function buildUnikomSmartBuilding(
   // Two orange traffic cones centered inside South entry & North exit 1-car curved driveway mouths (exact Image 2 right of sloped wing-curb!)
   for (const [cx, cz] of [
     [-49.8, -66.9],
-    [-50.4, -116.8],
+    [-50.4, -114.2],
   ] as const) {
     const cg = new THREE.Group();
     cg.position.set(cx, SW_Y + 0.01, cz);
@@ -2894,8 +2970,47 @@ export function buildUnikomSmartBuilding(
   // =========================================================================
   // Rough stacked natural-stone retaining wall along North edge of curved EXIT driveway (z = -122.6)
   addBox(gardenGroup, 12.4, 3.15, 0.95, -54.4, SW_Y + 1.575, -122.6, stoneWallMat, undefined, true);
-  // Lower stepped stone curb border curving out toward OUT totem
-  addBox(gardenGroup, 6.4, 0.85, 0.55, -51.4, SW_Y + 0.425, -121.9, stoneWallMat);
+  // Curved low sculpted natural-stone planter curb sweeping organically along narrowed North OUT edge (z = -120.75) from blue OUT totem back to the grey wire-mesh gate!
+  const outCurbCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-48.4, SW_Y, -121.05),
+    new THREE.Vector3(-53.0, SW_Y, -120.65),
+    new THREE.Vector3(-57.3, SW_Y, -120.85)
+  );
+  const outCurbMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(
+      outCurbCurve,
+      16,
+      0.24,
+      () => SW_Y - 2.7,
+      (t) => SW_Y + 0.56 - t * 0.14,
+      4.5,
+      1.0
+    ),
+    stoneWallMat
+  );
+  outCurbMesh.castShadow = true;
+  outCurbMesh.receiveShadow = true;
+  gardenGroup.add(outCurbMesh);
+  // Low dense green & reddish-burgundy tropical plants crowning the curved stone planter bed
+  const outPlanterRng = createRng(8247);
+  for (let i = 0; i < 24; i += 1) {
+    const t = (i + 0.5) / 24;
+    const pt = outCurbCurve.getPoint(t);
+    const topY = SW_Y + 0.56 - t * 0.14;
+    const plantMat =
+      i % 4 === 0 ? bougainvilleaMat : i % 2 === 0 ? bonsaiMidMat : bonsaiDarkMat;
+    const bush = new THREE.Mesh(bonsaiPuffGeo, plantMat);
+    bush.position.set(
+      pt.x + (outPlanterRng() - 0.5) * 0.25,
+      topY + 0.14 + outPlanterRng() * 0.14,
+      pt.z - 0.18 - outPlanterRng() * 0.34
+    );
+    const sx = 0.55 + outPlanterRng() * 0.38;
+    const sy = 0.42 + outPlanterRng() * 0.28;
+    const sz = 0.52 + outPlanterRng() * 0.34;
+    bush.scale.set(sx, sy, sz);
+    gardenGroup.add(bush);
+  }
   // Dense cascading golden-green & olive tropical jungle vines draping over the natural-stone wall!
   const wallVineRng = createRng(8211);
   for (let i = 0; i < 36; i += 1) {
@@ -2949,11 +3064,12 @@ export function buildUnikomSmartBuilding(
   }
   gardenGroup.add(eagleGroup);
 
-  // Sculpted Golden-Stone Guardian Lion Statue perched on stacked-stone corner wall flanking North 1-car exit curve (Photo 3!)
+  // Sculpted Golden-Stone Guardian Lion Statue perched on deep grounded stacked-stone retaining wall flanking South edge of descending North OUT ramp!
   const lionGroup = new THREE.Group();
   lionGroup.name = 'UnikomSmartStoneLionStatue';
-  lionGroup.position.set(-53.2, SW_Y, -118.4);
-  addBox(lionGroup, 3.6, 1.15, 0.85, -1.2, 0.575, 0, stoneWallMat, undefined, true);
+  lionGroup.position.set(-53.4, SW_Y, -115.85);
+  // Extends solidly down to SW_Y - 2.45 so it acts as a grounded retaining wall along the descending OUT ramp (never floating!)
+  addBox(lionGroup, 2.6, 3.6, 0.78, -0.7, -0.65, 0, stoneWallMat, undefined, true);
   for (let i = 0; i < 4; i += 1) {
     const rk = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.45, 0)), rockMoundMat);
     rk.position.set((i - 1.5) * 0.32, 0.92, (i % 2) * 0.18);
@@ -2971,7 +3087,7 @@ export function buildUnikomSmartBuilding(
   // Photo 4 right-center: Curved-Top Blue-and-White "UNIKOM OUT >>>" Exit Totem Pylon (named UnikomMonumentSign!)
   const outTotemGroup = new THREE.Group();
   outTotemGroup.name = 'UnikomMonumentSign';
-  outTotemGroup.position.set(-48.0, SW_Y, -121.6);
+  outTotemGroup.position.set(-48.0, SW_Y, -120.85);
   outTotemGroup.rotation.y = Math.PI / 2;
   addBox(outTotemGroup, 0.66, 0.65, 1.02, 0, 0.325, 0, rockMoundMat, undefined, true);
   const outShape = new THREE.Shape();
@@ -3004,25 +3120,31 @@ export function buildUnikomSmartBuilding(
   outTotemGroup.add(outFaceF, outFaceB);
   gardenGroup.add(outTotemGroup);
 
-  // North Basement Exit Ramp (z = -118.8..-122.0, x = -52.5..-68.0) rising straight up beside OUT >>> totem & Lion wall!
+  // Wide Seamless North Basement OUT Ramp ("lorong ke atas": warm-tan chevron foreground apron + smooth pillar zone + concrete ramp sloping down into dark undercroft, Photos 2–5!)
   const northExitGroup = new THREE.Group();
   northExitGroup.name = 'UnikomSmartNorthBasementExitRamp';
 
-  const neSteps = 18;
+  const neSteps = 32;
   const nePos: number[] = [];
   const neNorm: number[] = [];
   const neUvs: number[] = [];
   const neIdx: number[] = [];
   for (let i = 0; i <= neSteps; i += 1) {
     const t = i / neSteps;
-    const rx = -52.5 - t * 10.0; // -52.5 down to -62.5
-    const easeT = t < 0.12 ? (t / 0.12) * 0.06 : 0.06 + ((t - 0.12) / 0.88) * 0.94;
-    const ry = SW_Y + 0.008 - easeT * 2.658;
-    const zSouth = -118.8;
-    const zNorth = -122.0;
+    const rx = -47.15 - t * 20.85; // Flush at Jl. Dipati Ukur (-47.15) deep into dark basement undercroft (-68.0)!
+    // Foreground chevron apron transitions smoothly into descent right past the sidewalk (t = 0.05..0.52, x = -48.20..-58.00),
+    // reaching full basement depth SW_Y - 2.625 right at the canopy entry (x = -58.00) -> 2.67m-2.835m vertical clearance under canopy/beam!
+    const rampSlopeT = Math.max(0, Math.min(1, (t - 0.05) / 0.47));
+    const smoothSlope = rampSlopeT * rampSlopeT * (3 - 2 * rampSlopeT);
+    const ry = SW_Y + 0.025 - smoothSlope * 2.65;
+    const curveT = Math.max(0, Math.min(1, (t - 0.4) / 0.6));
+    const curveEase = curveT * curveT * (3 - 2 * curveT);
+    const zSouth = -116.25 + curveEase * 3.25; // Compact 4.50m street mouth matching Ramp IN, curving smoothly LEFT (+Z) to -113.00!
+    const zNorth = -120.75 + curveEase * 3.85; // Compact 4.50m -> 4.41m at pillar -> 3.90m curved tunnel (-116.90)!
     nePos.push(rx, ry, zSouth, rx, ry, zNorth);
     neNorm.push(0, 0.98, 0, 0, 0.98, 0);
-    neUvs.push(t * 1.6, 0, t * 1.6, 1.0);
+    // Clean 0..1 UVs matching the 1024x512 warm-chevron-to-dark-undercroft canvas texture
+    neUvs.push(t, 0, t, 1);
     if (i < neSteps) {
       const b = i * 2;
       neIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
@@ -3034,122 +3156,146 @@ export function buildUnikomSmartBuilding(
   northExitGeo.setAttribute('uv', new THREE.Float32BufferAttribute(neUvs, 2));
   northExitGeo.setIndex(neIdx);
   northExitGeo.computeVertexNormals();
-  const northExitRampMesh = new THREE.Mesh(northExitGeo, groovedFlareMat);
+  const northExitRampMesh = new THREE.Mesh(northExitGeo, northExitChevronMat);
+  northExitRampMesh.name = 'UnikomSmartNorthExitRampDeck';
   northExitRampMesh.receiveShadow = true;
   northExitGroup.add(northExitRampMesh);
 
-  // Side retaining walls descending smoothly beside Lion wall (-118.78) & Eagle stone wall (-122.08)
-  addBox(northExitGroup, 10.2, 2.8, 0.24, -57.5, SW_Y - 1.38, -118.78, basementConcreteMat, undefined, true);
-  addBox(northExitGroup, 10.2, 2.8, 0.28, -57.5, SW_Y - 1.38, -122.08, stoneWallMat, undefined, true);
-
-  // Cantilevered Jet-Black Granite & Tall Narrow Glass Podium Corner overhanging the North Basement Exit (Photos 1, 2, 3!)
-  // Connects flush with UnikomSmartBuildingGraniteBase (z = -118.8) out to z = -121.35, y = SW_Y + 2.78 .. 6.20m
-  addBox(northExitGroup, 7.4, 3.42, 2.6, -60.1, SW_Y + 4.49, -120.05, blackGraniteMat, undefined, true);
-  // Crisp white top granite cornice cap matching Smart Building podium crown
-  addBox(northExitGroup, 7.55, 0.26, 2.74, -60.1, SW_Y + 6.28, -120.05, crispWhiteTrimMat);
-  // 3 tall narrow reflective glass window slits on East (+X) face & 3 on North (-Z) face (Photos 2 & 3 trademark!)
-  for (const gz of [-119.22, -120.05, -120.88]) {
-    addBox(northExitGroup, 0.08, 2.88, 0.44, -56.37, SW_Y + 4.52, gz, sideTowerGlassMat);
-  }
-  for (const gx of [-57.4, -58.55, -59.7]) {
-    addBox(northExitGroup, 0.56, 2.88, 0.08, gx, SW_Y + 4.52, -121.37, sideTowerGlassMat);
-  }
-  // Thick crisp white concrete cantilever slab fascia & 2 projecting transfer beams beneath black-granite corner (Photo 1!)
-  addBox(northExitGroup, 7.65, 0.28, 2.85, -60.05, SW_Y + 2.66, -120.05, crispWhiteTrimMat, undefined, true);
-  addBox(northExitGroup, 0.44, 0.24, 2.85, -57.2, SW_Y + 2.42, -120.05, crispWhiteTrimMat);
-  addBox(northExitGroup, 0.44, 0.24, 2.85, -60.2, SW_Y + 2.42, -120.05, crispWhiteTrimMat);
-  // 3 compact black CCTV security cameras mounted under the white cantilever fascia edge (Photo 1!)
+  // 2 compact black CCTV security cameras tucked under the level SW_Y + 0.42 North tower white soffit
   for (const [cx, cz, ry] of [
-    [-56.42, -119.05, 0.2],
-    [-57.5, -121.42, -1.2],
-    [-59.1, -121.42, -1.4],
+    [-58.15, -117.2, 0.2],
+    [-59.2, -118.86, -1.3],
   ] as const) {
-    const camMount = addBox(northExitGroup, 0.05, 0.14, 0.05, cx, SW_Y + 2.44, cz, darkMetalMat);
+    const camMount = addBox(northExitGroup, 0.05, 0.12, 0.05, cx, SW_Y + 0.3, cz, darkMetalMat);
     camMount.rotation.y = ry;
-    const camBody = addBox(northExitGroup, 0.18, 0.08, 0.08, cx + 0.05, SW_Y + 2.36, cz, darkMetalMat);
+    const camBody = addBox(northExitGroup, 0.18, 0.08, 0.08, cx + 0.05, SW_Y + 0.24, cz, darkMetalMat);
     camBody.rotation.y = ry;
     camBody.rotation.z = -0.25;
   }
 
-  // 2 Massive Two-Tone Structural Concrete Support Columns (lower mid-grey + upper off-white — Photo 1!)
-  // Column 1: Front-center square pier (x = -57.2, z = -119.35)
-  addBox(northExitGroup, 0.82, 1.18, 0.82, -57.2, SW_Y + 0.35, -119.35, basementConcreteMat, undefined, true);
-  addBox(northExitGroup, 0.82, 1.56, 0.82, -57.2, SW_Y + 1.72, -119.35, crispWhiteTrimMat, undefined, true);
-  addBox(northExitGroup, 0.06, 0.92, 0.06, -56.78, SW_Y + 0.42, -119.77, basementHazardMat);
-  addBox(northExitGroup, 0.06, 0.92, 0.06, -57.62, SW_Y + 0.42, -119.77, basementHazardMat);
-  // Column 2: Rear-North thick pier beside Eagle stone wall (x = -60.2, z = -121.35)
-  addBox(northExitGroup, 0.84, 1.35, 0.84, -60.2, SW_Y + 0.2, -121.35, basementConcreteMat, undefined, true);
-  addBox(northExitGroup, 0.84, 1.62, 0.84, -60.2, SW_Y + 1.68, -121.35, crispWhiteTrimMat, undefined, true);
-  // Small blue/white parking directional plaque on Column 2 inner face
-  addBox(northExitGroup, 0.06, 0.42, 0.3, -59.76, SW_Y + 1.25, -121.35, unikomBlueMat);
+  // Front Prominent Square Two-Tone Structural Concrete Pillar standing inside the lowered basement portal (exact center position x=-58.55, z=-117.65, touching soffit at SW_Y + 0.42 with ZERO gap!)
+  addBox(northExitGroup, 0.78, 1.35, 0.78, -58.55, SW_Y - 1.975, -117.65, rampRetainConcreteMat, undefined, true);
+  addBox(northExitGroup, 0.78, 1.72, 0.78, -58.55, SW_Y - 0.44, -117.65, innerColumnWhiteMat, undefined, true);
+  // 2nd Rear Square Off-White Structural Concrete Pillar supporting rear North corner of cantilevered podium (exact reference photo!)
+  addBox(northExitGroup, 0.76, 3.07, 0.76, -62.6, SW_Y - 1.115, -118.55, innerColumnWhiteMat, undefined, true);
+  // Grounded vertical retaining foundation beneath North edge of inner grass bed so grass/curb never floats above the descending ramp
+  addBox(northExitGroup, 2.3, 2.75, 0.24, -57.05, SW_Y - 1.35, -115.62, rampRetainConcreteMat);
 
-  // Tall Open Undercroft Basement Exit Interior & Two-Tone Interior Ramp Walls (x = -56.5 .. -68.0)
-  const neFloorY = SW_Y - 2.65;
-  // Two-tone interior South wall under the overhang (lower grey wainscot + upper off-white plaster)
-  addBox(northExitGroup, 7.6, 1.15, 0.24, -60.2, SW_Y - 0.15, -118.78, basementConcreteMat);
-  addBox(northExitGroup, 7.6, 1.85, 0.24, -60.2, SW_Y + 1.35, -118.78, crispWhiteTrimMat);
-  // Bright cool-white fluorescent ceiling tube lights inside the open undercroft
-  for (const lx of [-58.8, -61.6]) {
-    addBox(northExitGroup, 1.45, 0.06, 0.22, lx, SW_Y + 2.48, -120.35, basementLampMat);
+  // Iconic Grey Steel Wire-Mesh Security Gate ("pagar besi kawat abu-abu") mounted beside the narrowed right retaining wall & open rocky Eagle cliff
+  const exitGateGroup = new THREE.Group();
+  exitGateGroup.name = 'UnikomSmartNorthExitWireGate';
+  exitGateGroup.position.set(-58.5, SW_Y - 0.45, -120.85);
+  exitGateGroup.rotation.y = 0.28;
+  const gateW = 2.2;
+  const gateH = 1.95;
+  // Tubular steel perimeter frame + center crossbars
+  addBox(exitGateGroup, gateW, 0.075, 0.075, 0, gateH * 0.5, 0, silverAluMat, undefined, true);
+  addBox(exitGateGroup, gateW, 0.075, 0.075, 0, -gateH * 0.5, 0, silverAluMat, undefined, true);
+  addBox(exitGateGroup, gateW, 0.06, 0.06, 0, 0, 0, silverAluMat);
+  addBox(exitGateGroup, 0.075, gateH, 0.075, -gateW * 0.5, 0, 0, silverAluMat, undefined, true);
+  addBox(exitGateGroup, 0.075, gateH, 0.075, gateW * 0.5, 0, 0, silverAluMat, undefined, true);
+  addBox(exitGateGroup, 0.06, gateH, 0.06, 0, 0, 0, silverAluMat);
+  // Grey wire-mesh vertical & horizontal lattice bars
+  for (let gx = -gateW * 0.5 + 0.14; gx < gateW * 0.5 - 0.08; gx += 0.14) {
+    if (Math.abs(gx) < 0.05) continue;
+    addBox(exitGateGroup, 0.016, gateH - 0.08, 0.016, gx, 0, 0, rampRetainConcreteMat);
   }
+  for (let gy = -gateH * 0.5 + 0.14; gy < gateH * 0.5 - 0.08; gy += 0.14) {
+    if (Math.abs(gy) < 0.05) continue;
+    addBox(exitGateGroup, gateW - 0.08, 0.016, 0.016, 0, gy, 0, rampRetainConcreteMat);
+  }
+  // Sturdy steel hinge post anchored into rocky North retaining wall
+  addBox(exitGateGroup, 0.11, gateH + 0.55, 0.11, gateW * 0.5 + 0.05, -0.22, 0, rampRetainConcreteMat);
+  northExitGroup.add(exitGateGroup);
 
-  // Sleek Glossy Black MPV Emerging Up the Basement Exit Ramp (exact Photo 1 focal detail!)
-  const exitMpvGroup = new THREE.Group();
-  exitMpvGroup.position.set(-61.55, SW_Y - 2.38, -120.35);
-  exitMpvGroup.rotation.z = 0.24; // Pitched naturally up along exit ramp facing East (+X)
-  const mpvPaintMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.22, metalness: 0.58 })
+  // Underground Dark Shadowed Basement Undercroft STRICTLY UNDERNEATH Smart Building (x = -58.2..-68.0, z = -112.2..-118.8, y = SW_Y - 2.68 .. SW_Y + 0.40)
+  // ZERO above-ground black box sticking out North past z = -118.8 — keeps z = -118.8..-122.4 100% OPEN TO BLUE SKY!
+  addBox(northExitGroup, 9.8, 0.14, 6.6, -63.1, SW_Y + 0.34, -115.5, basementCeilingMat);
+  addBox(northExitGroup, 0.28, 3.1, 6.64, -68.0, SW_Y - 1.13, -115.5, basementWallMat);
+  // Subtle recessed interior ceiling light far back inside left-curved underground undercroft
+  addBox(northExitGroup, 1.2, 0.05, 0.2, -65.5, SW_Y + 0.22, -115.2, basementLampMat);
+
+  // Smooth Curved Inner (Left/South) Pale Off-White Concrete Guide Wall & Upper Dark Wall sweeping LEFT (+Z) behind Lion rockwork & pillar (exact photo!)
+  const southInnerCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-53.4, SW_Y, -116.25),
+    new THREE.Vector3(-59.5, SW_Y, -115.4),
+    new THREE.Vector3(-68.0, SW_Y, -113.0)
   );
-  const mpvTireMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.88 }));
-  const mpvLampMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xfffbeb,
-      emissive: 0xfef3c7,
-      emissiveIntensity: 1.6,
-      roughness: 0.2,
-    })
+  const southInnerGuideMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(
+      southInnerCurve,
+      18,
+      0.2,
+      () => SW_Y - 2.7,
+      () => SW_Y - 0.95,
+      4.5,
+      1.2
+    ),
+    innerColumnWhiteMat
   );
-  // Sculpted lower body, sloped hood, cabin roof, tinted windshield & chrome grille
-  addBox(exitMpvGroup, 4.25, 0.64, 1.74, 0, 0.58, 0, mpvPaintMat, undefined, true);
-  const mpvHood = addBox(exitMpvGroup, 1.15, 0.24, 1.66, 1.52, 0.84, 0, mpvPaintMat);
-  mpvHood.rotation.z = -0.16;
-  addBox(exitMpvGroup, 2.35, 0.64, 1.54, -0.32, 1.18, 0, mpvPaintMat, undefined, true);
-  const mpvWindshield = addBox(exitMpvGroup, 0.14, 0.68, 1.48, 0.92, 1.14, 0, sideTowerGlassMat);
-  mpvWindshield.rotation.z = 0.52;
-  addBox(exitMpvGroup, 2.15, 0.44, 1.58, -0.34, 1.18, 0, sideTowerGlassMat);
-  addBox(exitMpvGroup, 0.08, 0.28, 0.96, 2.13, 0.62, 0, silverAluMat);
-  for (const lz of [-0.62, 0.62]) {
-    addBox(exitMpvGroup, 0.08, 0.18, 0.34, 2.13, 0.68, lz, mpvLampMat);
-  }
-  const mpvWheelGeo = trackGeo(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16));
-  const mpvRimGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.24, 12));
-  for (const wx of [-1.28, 1.28]) {
-    for (const wz of [-0.82, 0.82]) {
-      const tire = new THREE.Mesh(mpvWheelGeo, mpvTireMat);
-      tire.rotation.x = Math.PI / 2;
-      tire.position.set(wx, 0.32, wz);
-      const rim = new THREE.Mesh(mpvRimGeo, silverAluMat);
-      rim.rotation.x = Math.PI / 2;
-      rim.position.set(wx, 0.32, wz);
-      exitMpvGroup.add(tire, rim);
-    }
-  }
-  northExitGroup.add(exitMpvGroup);
+  southInnerGuideMesh.receiveShadow = true;
+  northExitGroup.add(southInnerGuideMesh);
+  // Upper dark curved wall strictly underneath the Smart Building (x <= -58.2)
+  const southInnerUpperCurve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-58.2, SW_Y, -115.75),
+    new THREE.Vector3(-63.0, SW_Y, -114.6),
+    new THREE.Vector3(-68.0, SW_Y, -113.0)
+  );
+  const southInnerUpperMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(
+      southInnerUpperCurve,
+      14,
+      0.2,
+      () => SW_Y - 0.95,
+      () => SW_Y + 0.42,
+      3.5,
+      1.0
+    ),
+    basementWallMat
+  );
+  northExitGroup.add(southInnerUpperMesh);
 
-  // Recessed deep North basement underground tunnel (x = -62.5 .. -68.0)
-  addBox(northExitGroup, 5.6, 0.16, 3.2, -65.25, neFloorY - 0.08, -120.4, basementConcreteMat, undefined, true);
-  addBox(northExitGroup, 4.4, 0.24, 3.4, -65.85, SW_Y + 0.55, -120.4, basementCeilingMat);
-  addBox(northExitGroup, 5.6, 3.25, 0.24, -65.25, neFloorY + 1.58, -118.78, basementWallMat);
-  addBox(northExitGroup, 5.6, 3.25, 0.24, -65.25, neFloorY + 1.58, -122.04, basementWallMat);
-  addBox(northExitGroup, 0.26, 3.25, 3.4, -68.0, neFloorY + 1.58, -120.4, basementWallMat);
-  addBox(northExitGroup, 0.24, 0.28, 3.2, -63.7, SW_Y + 0.45, -120.4, basementHazardMat);
-  for (const lx of [-64.6, -66.8]) {
-    addBox(northExitGroup, 1.35, 0.06, 0.22, lx, SW_Y + 0.38, -120.4, basementLampMat);
-  }
+  // Strictly BELOW-GROUND Curved Outer (North/Right) 2-Tone Retaining Wall following narrowed zNorth LEFT into the basement (NEVER rising above ground!)
+  const northPitRetainCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-49.5, SW_Y, -120.75),
+    new THREE.Vector3(-58.6, SW_Y, -120.17),
+    new THREE.Vector3(-68.0, SW_Y, -116.9),
+  ]);
+  const northPitRetainMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(
+      northPitRetainCurve,
+      18,
+      0.22,
+      () => SW_Y - 2.7,
+      () => SW_Y + 0.02,
+      5.0,
+      1.2
+    ),
+    rampRetainConcreteMat
+  );
+  northPitRetainMesh.receiveShadow = true;
+  const northPitCopingMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(
+      northPitRetainCurve,
+      18,
+      0.24,
+      () => SW_Y - 0.14,
+      () => SW_Y + 0.05,
+      5.0,
+      0.6
+    ),
+    darkStackedStoneMat
+  );
+  northPitCopingMesh.receiveShadow = true;
+  northExitGroup.add(northPitRetainMesh, northPitCopingMesh);
+  // Grounded stone planter-bed fill slab behind the narrowed right curb so zero void exists between ramp edge (-120.75) and Eagle cliff wall (-122.65)
+  addBox(northExitGroup, 20.8, 0.24, 1.9, -57.6, SW_Y - 0.1, -121.7, rockMoundMat);
+  // Grounded dark rock backing strictly below/behind wire-mesh gate along Eagle cliff base
+  addBox(northExitGroup, 7.2, 2.7, 0.45, -60.2, SW_Y - 1.33, -122.35, stoneWallMat);
 
   // Orange-and-white reflective traffic cone standing beside Golden Stone Lion on curved lobby exit (Photos 2 & 3!)
   const trafficCone = new THREE.Group();
-  trafficCone.position.set(-51.75, SW_Y, -116.55);
+  trafficCone.position.set(-52.4, SW_Y, -115.8);
   addBox(trafficCone, 0.34, 0.05, 0.34, 0, 0.025, 0, darkMetalMat);
   const coneMesh = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.14, 0.66, 16)), coneOrangeMat);
   coneMesh.position.y = 0.36;

@@ -175,40 +175,66 @@ function createCircleKPylonTexture(
   return trackTex(tex);
 }
 
-function createCafeBilliardSignTexture(
+function createOutRedSignTexture(
   trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
 ): THREE.CanvasTexture | null {
-  const created = makeCanvas(512, 256);
+  const created = makeCanvas(128, 128);
   if (!created) return null;
   const { canvas, ctx } = created;
-
-  ctx.clearRect(0, 0, 512, 256);
-
-  // Dark shield plate with golden emblem ring
-  ctx.fillStyle = '#18181b';
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = '#dc2626';
   ctx.beginPath();
-  ctx.roundRect(24, 20, 464, 216, 28);
+  ctx.arc(64, 64, 58, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = '#eab308';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 6;
   ctx.stroke();
-
-  // Crossed cue ball motif
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  ctx.arc(256, 62, 24, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#18181b';
-  ctx.font = 'bold 22px Arial, sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 40px "Segoe UI", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('8', 256, 63);
+  ctx.fillText('OUT', 64, 66);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
 
+function createNotarisClinicSignTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 256, 256);
+  // Top panel border + text (Notaris / PPAT)
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 10, 240, 108);
+  ctx.fillStyle = '#14532d';
+  ctx.fillRect(14, 16, 228, 22);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 50px "Arial Black", "Segoe UI", sans-serif';
-  ctx.fillText('CAFE &', 256, 124);
-  ctx.fillStyle = '#fde047';
-  ctx.fillText('BILLIARD', 256, 184);
+  ctx.font = 'bold 14px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('KANTOR NOTARIS & PPAT', 128, 32);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 15px Arial, sans-serif';
+  ctx.fillText('JL. DIPATI UKUR NO. 91', 128, 68);
+  ctx.font = '13px Arial, sans-serif';
+  ctx.fillText('BANDUNG • JAWA BARAT', 128, 94);
+
+  // Bottom panel border + text (Praktek Dokter / Klinik)
+  ctx.strokeRect(8, 134, 240, 112);
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(14, 140, 228, 22);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 14px Arial, sans-serif';
+  ctx.fillText('PRAKTEK DOKTER UMUM', 128, 156);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 14px Arial, sans-serif';
+  ctx.fillText('BUKA SENIN - SABTU', 128, 194);
+  ctx.font = '13px Arial, sans-serif';
+  ctx.fillText('08.00 - 20.00 WIB', 128, 220);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -224,98 +250,54 @@ function createForklikSignTexture(
 
   ctx.clearRect(0, 0, 1024, 256);
 
-  // Vibrant yellow badge / forklift emblem on left (Photo 3 & 4!)
-  ctx.fillStyle = '#eab308';
-  ctx.beginPath();
-  ctx.roundRect(28, 28, 176, 196, 26);
-  ctx.fill();
-  ctx.strokeStyle = '#18181b';
-  ctx.lineWidth = 10;
-  ctx.stroke();
-
-  // Simplified forklift/mug glyph inside left yellow badge
-  ctx.fillStyle = '#18181b';
-  ctx.fillRect(68, 72, 74, 86);
-  ctx.fillRect(142, 92, 26, 48);
-  ctx.fillStyle = '#eab308';
-  ctx.fillRect(82, 86, 46, 36);
-
-  // Giant bold dark-outlined yellow "Fórklik" lettering mounted across fence bars
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 178px "Segoe UI", Arial, sans-serif';
-  ctx.lineWidth = 18;
-  ctx.strokeStyle = '#18181b';
-  ctx.strokeText('Fórklik', 238, 134);
+  // Photo 1 exact large bright-yellow circular emblem with dark-charcoal megaphone/cursor cutout + two tiny yellow pixel squares
+  const cx = 132;
+  const cy = 128;
+  const r = 98;
   ctx.fillStyle = '#facc15';
-  ctx.fillText('Fórklik', 238, 134);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return trackTex(tex);
-}
-
-function createCurtainWallGlassTexture(
-  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
-  const created = makeCanvas(512, 512);
-  if (!created) return null;
-  const { canvas, ctx } = created;
-
-  // Deep reflective dark green-blue glass base
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#0f2027');
-  grad.addColorStop(0.45, '#192d36');
-  grad.addColorStop(1, '#0b161c');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 512);
-
-  // Subtle warm interior ceiling pendant lights glowing inside L2/L3 café & billiard floor
-  for (let row = 0; row < 2; row++) {
-    const baseY = row * 256 + 44;
-    for (let lx = 52; lx < 480; lx += 108) {
-      const glow = ctx.createRadialGradient(lx, baseY, 4, lx, baseY, 42);
-      glow.addColorStop(0, 'rgba(253, 224, 71, 0.34)');
-      glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(lx - 42, baseY - 42, 84, 84);
-    }
-  }
-
-  // Diagonal foliage/sky reflection sheen
-  ctx.fillStyle = 'rgba(186, 230, 253, 0.08)';
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(290, 0);
-  ctx.lineTo(90, 512);
-  ctx.lineTo(0, 512);
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dark charcoal 3D geometric fork/megaphone cutout inside the yellow circle
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.moveTo(cx - 40, cy - 18);
+  ctx.lineTo(cx + 46, cy - 58);
+  ctx.lineTo(cx + 46, cy + 32);
+  ctx.lineTo(cx - 40, cy + 8);
+  ctx.closePath();
+  ctx.fill();
+  // Diagonal handle/stand stem downward-left
+  ctx.fillRect(cx - 26, cy + 4, 24, 58);
+  // Subtle light bevel edge inside cutout
+  ctx.fillStyle = '#64748b';
+  ctx.beginPath();
+  ctx.moveTo(cx + 46, cy - 58);
+  ctx.lineTo(cx + 58, cy - 46);
+  ctx.lineTo(cx + 58, cy + 40);
+  ctx.lineTo(cx + 46, cy + 32);
   ctx.closePath();
   ctx.fill();
 
-  // Crisp black aluminum curtain-wall mullions (4 cols x 4 rows)
-  ctx.strokeStyle = '#0f172a';
+  // Two crisp tiny glowing yellow pixel squares on the right rim of the circular emblem
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(cx + 68, cy - 28, 24, 22);
+  ctx.fillRect(cx + 62, cy + 4, 22, 22);
+
+  // Clean bold modern geometric sans-serif "Forklik" lettering (no accent on 'o', bright glowing yellow!)
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 182px "Segoe UI", Arial, sans-serif';
   ctx.lineWidth = 10;
-  for (let x = 0; x <= 512; x += 128) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, 512);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= 512; y += 128) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(512, y);
-    ctx.stroke();
-  }
-  // Heavier horizontal spandrel floor beam at center
-  ctx.fillStyle = '#090d12';
-  ctx.fillRect(0, 240, 512, 26);
+  ctx.strokeStyle = 'rgba(24, 24, 27, 0.72)';
+  ctx.strokeText('Forklik', 268, 138);
+  ctx.fillStyle = '#fde047';
+  ctx.fillText('Forklik', 268, 138);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.repeat.set(2, 1);
+  tex.anisotropy = 4;
   return trackTex(tex);
 }
 
@@ -537,14 +519,23 @@ export function buildDipatiUkurOppositeSmartBlock(
     })
   );
 
-  const cafeBilliardTex = createCafeBilliardSignTexture(trackTex);
-  const cafeBilliardMat = trackMat(
+  const outRedSignTex = createOutRedSignTexture(trackTex);
+  const outRedSignMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: cafeBilliardTex ?? undefined,
-      alphaTest: 0.3,
+      map: outRedSignTex ?? undefined,
+      alphaTest: 0.35,
       side: THREE.DoubleSide,
-      roughness: 0.3,
+      roughness: 0.34,
+    })
+  );
+
+  const notarisSignTex = createNotarisClinicSignTexture(trackTex);
+  const notarisSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: notarisSignTex ?? undefined,
+      roughness: 0.42,
     })
   );
 
@@ -553,20 +544,55 @@ export function buildDipatiUkurOppositeSmartBlock(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: forklikTex ?? undefined,
+      emissive: 0xfacc15,
+      emissiveMap: forklikTex ?? undefined,
+      emissiveIntensity: 0.32,
       alphaTest: 0.35,
       side: THREE.DoubleSide,
-      roughness: 0.36,
+      roughness: 0.3,
     })
   );
 
-  const curtainGlassTex = createCurtainWallGlassTexture(trackTex);
-  const curtainGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: curtainGlassTex ? 0xffffff : 0x192d36,
-      map: curtainGlassTex ?? undefined,
-      roughness: 0.16,
-      metalness: 0.72,
+  const forklikGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x1c3139,
+      roughness: 0.12,
+      metalness: 0.32,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.08,
+      transparent: true,
+      opacity: 0.44,
+      side: THREE.DoubleSide,
     })
+  );
+  const forklikCeilingLightMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xf0f9ff,
+      emissiveIntensity: 1.9,
+      roughness: 0.18,
+    })
+  );
+  const forklikPlanterMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x7b8188, roughness: 0.88, metalness: 0.02 })
+  );
+  const forklikInteriorWallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd4d9dd, roughness: 0.85, metalness: 0.02 })
+  );
+  const forklikCarMaroonMat = trackMat(
+    new THREE.MeshPhysicalMaterial({ color: 0x3b1218, roughness: 0.22, metalness: 0.45, clearcoat: 0.85 })
+  );
+  const forklikCarNavyMat = trackMat(
+    new THREE.MeshPhysicalMaterial({ color: 0x162032, roughness: 0.22, metalness: 0.45, clearcoat: 0.85 })
+  );
+  const forklikCarWhiteMat = trackMat(
+    new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.2, metalness: 0.3, clearcoat: 0.85 })
+  );
+  const forklikSoilMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2d241c, roughness: 0.96 })
+  );
+  const forklikAgaveMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x365b25, roughness: 0.72, side: THREE.DoubleSide })
   );
 
   const travelokaTex = createTravelokaTotemTexture(trackTex);
@@ -763,84 +789,207 @@ export function buildDipatiUkurOppositeSmartBlock(
   group.add(ckGroup);
 
   // =========================================================================
-  // 3. CAFE & BILLIARD / FÓRKLIK 3-STORY GLASS PAVILION ON WHITE PILOTIS
-  //    (z = -78.2 .. -67.4, x = -29.6 .. -8.2, height ~11.65 m)
+  // 3. 1:1 PHOTO-MATCHED "Forklik" 3-STORY GLASS PAVILION ON ROUND PILOTIS
+  //    (z = -78.2 .. -67.2, x = -29.6 .. -8.2, height ~11.65 m — ZERO PEOPLE!)
   // =========================================================================
   const forklikGroup = new THREE.Group();
   forklikGroup.name = 'DipatiUkurForklikGlassBuilding';
 
-  // Weathered cobblestone open driveway & stilt undercroft parking bay
-  addBox(forklikGroup, 21.4, 0.08, 10.8, -18.9, 0.04, -72.8, cobbleDriveMat);
+  // Weathered cobblestone driveway (left exit ramp + open undercroft garage + right entry driveway)
+  addBox(forklikGroup, 21.4, 0.08, 11.0, -18.9, 0.04, -72.7, cobbleDriveMat);
 
-  // Ground-floor Structural White Pilotis Columns (2 rows x 4 columns, y = 0 .. 3.65m)
+  // Smooth round white concrete pilotis columns supporting cantilevered glass L2/L3 pavilion
+  const pilotisGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.26, 3.65, 16));
   for (const px of [-22.1, -17.6, -13.1, -8.6]) {
-    for (const pz of [-77.3, -68.7]) {
-      addBox(forklikGroup, 0.48, 3.65, 0.48, px, 1.825, pz, brightWhiteMat, undefined, true);
+    for (const pz of [-77.1, -72.8, -68.9]) {
+      const col = new THREE.Mesh(pilotisGeo, brightWhiteMat);
+      col.position.set(px, 1.825, pz);
+      col.castShadow = true;
+      col.receiveShadow = true;
+      forklikGroup.add(col);
     }
   }
-  // Recessed dark SUV silhouette parked inside open pilotis stilt garage
-  addBox(forklikGroup, 4.3, 1.45, 1.85, -16.5, 0.92, -73.0, darkSteelMat, undefined, true);
-  addBox(forklikGroup, 2.3, 0.65, 1.72, -16.3, 1.82, -73.0, darkWindowMat);
-
-  // Exposed horizontal cantilever steel girder slab supporting L2 & L3 Glass Box (y = 3.60 .. 3.95)
-  addBox(forklikGroup, 14.1, 0.36, 9.7, -15.4, 3.78, -73.0, darkSteelMat, undefined, true);
-
-  // L2 & L3 Full-Height Dark Curtain-Wall Glass Box (x = -22.4 .. -8.4, z = -77.8 .. -68.2, y = 3.95 .. 11.45)
-  addBox(forklikGroup, 14.0, 7.5, 9.6, -15.4, 7.7, -73.0, curtainGlassMat, undefined, true);
-  // Crisp Top Steel Roof Parapet Trim Crown (y = 11.45 .. 11.65)
-  addBox(forklikGroup, 14.2, 0.22, 9.8, -15.4, 11.55, -73.0, darkSteelMat, undefined, true);
-
-  // Prominent "CAFE & BILLIARD" Black-and-Gold Marquee Sign on Pole at (-25.6, 0, -78.0)
-  const billiardPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.08, 0.1, 4.9, 10)),
-    darkSteelMat
-  );
-  billiardPole.position.set(-25.6, 2.45, -78.0);
-  forklikGroup.add(billiardPole);
-  const billiardSign = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.3, 1.15)),
-    cafeBilliardMat
-  );
-  billiardSign.rotation.y = -Math.PI / 2;
-  billiardSign.position.set(-25.68, 4.6, -78.0);
-  forklikGroup.add(billiardSign);
-
-  // Dark Wrought-Iron Street Fence + Retaining Wall + Giant Yellow "Fórklik" Sign (x = -27.5, z = -77.0 .. -69.8)
-  addBox(forklikGroup, 0.34, 0.56, 7.2, -27.5, 0.28, -73.4, darkConcreteMat, undefined, true);
-  addBox(forklikGroup, 0.06, 0.06, 7.2, -27.5, 2.35, -73.4, darkSteelMat);
-  addBox(forklikGroup, 0.06, 0.06, 7.2, -27.5, 0.65, -73.4, darkSteelMat);
-  for (let fz = -76.8; fz <= -70.0; fz += 0.45) {
-    addBox(forklikGroup, 0.04, 1.75, 0.04, -27.5, 1.48, fz, darkSteelMat);
+  // Exposed dark steel girder ceiling slab (y = 3.62..3.94) + warm undercroft parking downlights
+  addBox(forklikGroup, 14.2, 0.34, 9.8, -15.4, 3.78, -73.0, darkSteelMat, undefined, true);
+  for (const lx of [-21.2, -17.5, -13.8]) {
+    for (const lz of [-75.4, -71.0]) {
+      addBox(forklikGroup, 0.28, 0.03, 0.28, lx, 3.6, lz, forklikCeilingLightMat);
+    }
   }
-  // Tropical palm/dracaena bushes behind iron fence
-  for (const bz of [-76.0, -73.6, -71.2]) {
-    const shrub = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.55, 0)), shrubGreenMat);
-    shrub.position.set(-26.85, 0.85, bz);
-    shrub.scale.set(0.95, 1.55, 0.95);
-    forklikGroup.add(shrub);
+
+  // 3 Sculpted Parked Cars inside open stilt parking bay (dark maroon hatchback, dark navy SUV, white MPV on right — Photo 1!)
+  const fTireGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 14));
+  const addForklikCar = (cx: number, cz: number, rotY: number, bodyMat: THREE.Material, len: number) => {
+    const car = new THREE.Group();
+    car.position.set(cx, 0.08, cz);
+    car.rotation.y = rotY;
+    addBox(car, 1.72, 0.62, len, 0, 0.58, 0, bodyMat, undefined, true);
+    addBox(car, 1.48, 0.56, len * 0.56, 0, 1.12, -0.15, bodyMat, undefined, true);
+    addBox(car, 1.52, 0.44, len * 0.5, 0, 1.12, -0.15, darkWindowMat);
+    addBox(car, 1.64, 0.14, 0.06, 0, 0.68, len * 0.5, brightWhiteMat);
+    addBox(car, 1.64, 0.14, 0.06, 0, 0.68, -len * 0.5, circleKRedMat);
+    for (const wx of [-0.78, 0.78]) {
+      for (const wz of [-len * 0.31, len * 0.31]) {
+        const t = new THREE.Mesh(fTireGeo, tireMat);
+        t.rotation.z = Math.PI / 2;
+        t.position.set(wx, 0.28, wz);
+        car.add(t);
+      }
+    }
+    forklikGroup.add(car);
+  };
+  addForklikCar(-20.4, -74.5, Math.PI / 2 + 0.06, forklikCarMaroonMat, 4.05);
+  addForklikCar(-19.2, -72.4, Math.PI / 2 - 0.04, forklikCarNavyMat, 4.25);
+  addForklikCar(-17.8, -69.9, Math.PI / 2 + 0.03, forklikCarWhiteMat, 4.35);
+
+  // 2 Parked matic scooters tucked beside right garage wall
+  for (const [sx, sz] of [
+    [-19.8, -70.6],
+    [-20.6, -70.4],
+  ] as const) {
+    addBox(forklikGroup, 0.42, 0.58, 1.45, sx, 0.46, sz, darkSteelMat);
+    addBox(forklikGroup, 0.54, 0.06, 0.08, sx, 0.96, sz - 0.48, galvPoleMat);
   }
-  // Large bold yellow "Fórklik" banner mounted prominently on West face of iron fence
-  const forklikBanner = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(5.6, 1.45)),
+
+  // L2 & L3 TRULY TRANSLUCENT ARCHITECTURAL GLASS PAVILION (visible interior floors, columns, desks & bright fluorescent tube lights!)
+  // Interior L2 & L3 floor slabs, back concrete wall, interior structural columns & seating/office tables
+  addBox(forklikGroup, 13.8, 0.24, 9.4, -15.4, 3.96, -73.0, forklikInteriorWallMat);
+  addBox(forklikGroup, 13.8, 0.26, 9.4, -15.4, 7.62, -73.0, forklikInteriorWallMat);
+  addBox(forklikGroup, 14.0, 0.24, 9.6, -15.4, 11.42, -73.0, darkSteelMat, undefined, true);
+  // Concrete rear & North structural shear walls (matching grey concrete side wing on Photo 1 & 2 left!)
+  addBox(forklikGroup, 0.32, 7.5, 9.6, -8.55, 7.7, -73.0, forklikInteriorWallMat);
+  addBox(forklikGroup, 13.8, 7.5, 0.32, -15.4, 7.7, -77.65, forklikPlanterMat);
+  for (const ix of [-20.4, -15.4, -10.8]) {
+    addBox(forklikGroup, 0.36, 7.4, 0.36, ix, 7.68, -73.0, brightWhiteMat);
+  }
+  // Subtle interior cafe/workspace tables inside L2 & L3
+  for (const fy of [4.1, 7.76]) {
+    for (const tz of [-75.2, -72.8, -70.4]) {
+      addBox(forklikGroup, 1.15, 0.06, 1.35, -19.2, fy + 0.72, tz, darkWoodMat);
+      addBox(forklikGroup, 0.12, 0.72, 0.12, -19.2, fy + 0.36, tz, darkSteelMat);
+    }
+  }
+  // Iconic bright white linear fluorescent ceiling tube lights shining vividly through glass L2 & L3 (Photo 1 & 2!)
+  for (const ly of [7.38, 11.16]) {
+    for (const [lx, lz, rotY] of [
+      [-20.6, -75.0, 0.18],
+      [-20.6, -71.2, -0.18],
+      [-17.2, -74.6, 0.0],
+      [-17.2, -71.0, 0.0],
+    ] as const) {
+      const tube = addBox(forklikGroup, 2.2, 0.09, 0.26, lx, ly, lz, forklikCeilingLightMat);
+      tube.rotation.y = rotY;
+    }
+  }
+
+  // Translucent dark-tinted glass curtain wall wrapping West (-X) & South (+Z) facades
+  addBox(forklikGroup, 0.08, 7.42, 9.5, -22.36, 7.7, -73.0, forklikGlassMat);
+  addBox(forklikGroup, 13.9, 7.42, 0.08, -15.4, 7.7, -68.26, forklikGlassMat);
+  // Crisp exterior dark aluminum curtain-wall horizontal spandrels & vertical mullions
+  for (const my of [3.98, 5.8, 7.62, 9.52, 11.44]) {
+    addBox(forklikGroup, 0.16, 0.14, 9.65, -22.4, my, -73.0, darkSteelMat);
+    addBox(forklikGroup, 14.05, 0.14, 0.16, -15.4, my, -68.22, darkSteelMat);
+  }
+  for (let mz = -77.6; mz <= -68.3; mz += 1.55) {
+    addBox(forklikGroup, 0.14, 7.5, 0.08, -22.4, 7.7, mz, darkSteelMat);
+  }
+  for (let mx = -22.2; mx <= -8.6; mx += 2.25) {
+    addBox(forklikGroup, 0.08, 7.5, 0.14, mx, 7.7, -68.22, darkSteelMat);
+  }
+  // Signature slim vertical exterior steel louver fins along the South-West glass corner (Photo 1 & 2 right edge!)
+  for (let fl = 0; fl < 5; fl += 1) {
+    addBox(forklikGroup, 0.05, 7.6, 0.05, -22.52, 7.7, -69.5 + fl * 0.34, darkSteelMat);
+  }
+
+  // Left (North) concrete exit ramp retaining wall & short left-only black steel fence with red "OUT" sign (Photo 1 left!)
+  addBox(forklikGroup, 6.2, 2.35, 0.26, -26.1, 1.175, -78.05, forklikPlanterMat, undefined, true);
+  // Short dark iron fence ONLY on left/North side beside exit driveway (z = -76.5 .. -74.6, leaves yellow Forklik unobstructed!)
+  addBox(forklikGroup, 0.06, 0.06, 1.95, -27.9, 2.02, -75.55, darkSteelMat);
+  addBox(forklikGroup, 0.06, 0.06, 1.95, -27.9, 0.92, -75.55, darkSteelMat);
+  for (let fz = -76.48; fz <= -74.6; fz += 0.22) {
+    addBox(forklikGroup, 0.032, 1.12, 0.032, -27.9, 1.48, fz, darkSteelMat);
+  }
+  const outSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.42, 0.42)), outRedSignMat);
+  outSign.position.set(-28.02, 1.58, -76.56);
+  outSign.rotation.y = -Math.PI / 2;
+  forklikGroup.add(outSign);
+
+  // Low Smooth Grey Concrete Front Planter Wall (x = -27.9, z = -76.5 .. -69.6, h = 0.88m — Photo 1 foreground!)
+  addBox(forklikGroup, 0.72, 0.86, 6.95, -27.9, 0.43, -73.02, forklikPlanterMat, undefined, true);
+  addBox(forklikGroup, 0.78, 0.06, 7.02, -27.9, 0.88, -73.02, brightWhiteMat);
+  addBox(forklikGroup, 0.56, 0.08, 6.75, -27.9, 0.87, -73.02, forklikSoilMat);
+
+  // Ornamental tropical plants (spiky agave tufts & slim potted fan palm) growing cleanly inside the planter behind Forklik letters
+  const agaveBladeGeo = trackGeo(new THREE.PlaneGeometry(0.11, 0.65));
+  for (const pz of [-75.6, -74.1, -72.8, -71.5, -70.2]) {
+    for (let b = 0; b < 6; b += 1) {
+      const ang = (b / 6) * Math.PI * 2;
+      const blade = new THREE.Mesh(agaveBladeGeo, b % 2 === 0 ? forklikAgaveMat : shrubGreenMat);
+      blade.position.set(-27.76 + Math.cos(ang) * 0.12, 1.15, pz + Math.sin(ang) * 0.12);
+      blade.rotation.y = -ang;
+      blade.rotation.z = 0.42;
+      forklikGroup.add(blade);
+    }
+  }
+  // Slender ornamental center palm rising behind the Forklik emblem (Photo 1 center)
+  const centerPalmTrunk = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.055, 0.08, 2.3, 8)),
+    darkWoodMat
+  );
+  centerPalmTrunk.position.set(-26.8, 1.15, -72.9);
+  forklikGroup.add(centerPalmTrunk);
+  for (let f = 0; f < 6; f += 1) {
+    const ang = (f / 6) * Math.PI * 2;
+    const frond = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.03, 1.15)), shrubGreenMat);
+    frond.position.set(-26.8 + Math.sin(ang) * 0.48, 2.28, -72.9 + Math.cos(ang) * 0.48);
+    frond.rotation.y = ang;
+    frond.rotation.x = 0.35;
+    forklikGroup.add(frond);
+  }
+
+  // Freestanding Bright Illuminated Yellow "Forklik" + Circular Emblem Sign rising cleanly on slim dark steel legs above planter!
+  for (const lz of [-74.7, -73.4, -71.8, -70.4]) {
+    addBox(forklikGroup, 0.045, 0.45, 0.045, -27.85, 1.06, lz, darkSteelMat);
+  }
+  const forklikSign = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(5.35, 1.35)),
     forklikMat
   );
-  forklikBanner.rotation.y = -Math.PI / 2;
-  forklikBanner.position.set(-27.58, 1.5, -73.4);
-  forklikGroup.add(forklikBanner);
+  forklikSign.rotation.y = -Math.PI / 2;
+  forklikSign.position.set(-27.94, 1.66, -72.55);
+  forklikGroup.add(forklikSign);
 
-  // Student hangout terrace in front of fence with 4 grey concrete seating cubes (z = -75.0 .. -71.5)
+  // Two clean grey concrete sidewalk seating cubes in front of planter (ZERO people — "TIDAK USH ADA ORANG"!)
   for (const [cx, cz] of [
-    [-28.9, -74.3],
-    [-28.9, -72.8],
-    [-28.1, -74.0],
-    [-28.1, -72.4],
+    [-28.68, -73.3],
+    [-28.68, -72.0],
   ] as const) {
     addBox(forklikGroup, 0.46, 0.46, 0.46, cx, 0.23, cz, darkConcreteMat, undefined, true);
   }
 
-  // South Corner "NOTARIS" White Signboard on Concrete Gate Pillar (x = -27.6, z = -67.8)
-  addBox(forklikGroup, 0.55, 2.35, 0.55, -27.6, 1.175, -67.8, concretePlasterMat, undefined, true);
-  addBox(forklikGroup, 0.08, 0.72, 1.25, -27.6, 1.75, -68.3, brightWhiteMat);
+  // Right (South) Entry Driveway flanked by White Flat-Roofed Clinic/Notaris Corner + 2-Tier Institutional Signboard + Red Awning (Photo 1 right!)
+  addBox(forklikGroup, 3.2, 3.05, 1.6, -26.0, 1.525, -67.95, brightWhiteMat, undefined, true);
+  addBox(forklikGroup, 3.6, 0.28, 1.85, -26.15, 3.16, -67.95, brightWhiteMat, undefined, true);
+  // Two dark poles + crisp 2-tier institutional signboard facing West
+  for (const sz of [-68.45, -67.45]) {
+    addBox(forklikGroup, 0.05, 3.15, 0.05, -27.85, 1.575, sz, darkSteelMat);
+  }
+  addBox(forklikGroup, 0.06, 1.48, 1.24, -27.88, 2.55, -67.95, darkSteelMat);
+  const notarisFace = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(1.18, 1.42)),
+    notarisSignMat
+  );
+  notarisFace.position.set(-27.92, 2.55, -67.95);
+  notarisFace.rotation.y = -Math.PI / 2;
+  forklikGroup.add(notarisFace);
+  // Red market/parking canopy tent tucked behind the white corner wall (Photo 1 far-right detail!)
+  const redCanopy = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(1.05, 0.54, 4)),
+    circleKRedMat
+  );
+  redCanopy.position.set(-24.8, 2.65, -68.8);
+  redCanopy.rotation.y = Math.PI / 4;
+  forklikGroup.add(redCanopy);
 
   group.add(forklikGroup);
 
@@ -895,8 +1044,8 @@ export function buildDipatiUkurOppositeSmartBlock(
   addStreetCart(-29.15, -100.2, brewMat, royalBlueMat, false);
   addStreetCart(-29.15, -97.8, kpapsMat, circleKRedMat, false);
 
-  // South turquoise/white "LET'S BREW Rp 8.000" coffee trike cart beside Fórklik (x = -29.1, z = -69.3)
-  addStreetCart(-29.1, -69.3, brewMat, brightWhiteMat, false);
+  // Small street-side coffee trike cart tucked on North edge beside Forklik (clear of yellow Forklik sign & right entry driveway!)
+  addStreetCart(-29.1, -75.6, brewMat, brightWhiteMat, false);
 
   group.add(gerobaksGroup);
 

@@ -77,3 +77,11 @@ This directory contains ready-made open-source `.glb` / `.gltf` 3D models and an
 - **`car-van.glb`**
   - Source: [Van by jeremy on Poly Pizza (`9hUUD2DWk1v`)](https://poly.pizza/m/9hUUD2DWk1v)
   - License: Creative Commons Attribution (CC-BY)
+
+## Unikommart Minimarket Interior (`public/models/unikommart/`)
+
+### Kenney Furniture Kit & Food Kit (CC0 1.0 Public Domain)
+- Furniture Files: `computerScreen.glb`, `computerKeyboard.glb`, `computerMouse.glb`, `kitchenCoffeeMachine.glb`, `kitchenMicrowave.glb`, `televisionModern.glb`, `speaker.glb`, `cardboardBoxClosed.glb`, `cardboardBoxOpen.glb`
+- Food & Beverage Files: `soda.glb`, `carton.glb`, `cup.glb`, `chinese.glb`, `chocolate.glb`, `cookie.glb`, `bread.glb`, `donut.glb`, `croissant.glb`, `popsicle.glb`
+- Source: [`shorepine/kenney`](https://github.com/shorepine/kenney/tree/main/3d) (`3d/furniture/` & `3d/food/`)
+- License: CC0 1.0 Universal (Kenney.nl)

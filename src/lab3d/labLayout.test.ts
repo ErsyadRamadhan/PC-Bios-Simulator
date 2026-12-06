@@ -1096,6 +1096,15 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     // Smart Building North planter (unikom-planter-far at z = -113.2..-103.0) still blocks walking through
     const blockedPlanter = resolvePlayerMovement(-46.8 + sx, -108.0, -48.2 + sx, -108.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedPlanter.x).toBe(-46.8 + sx);
+    // Smart Building sidewalk lion-base urns (unikom-smart-sidewalk-urn-1..5) block walking through from medallion sidewalk
+    const blockedSidewalkUrn = resolvePlayerMovement(-46.2 + sx, -91.4, -47.8 + sx, -91.4, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSidewalkUrn.x).toBeGreaterThanOrEqual(-46.81 + sx);
+    // Walk into Gang Kecil North of UNIKOM Smart Building (z = -124.2) & stop cleanly at Harald Barbershop front wall (z = -131.0)
+    const intoNorthAlley = resolvePlayerMovement(-46.5 + sx, -124.2, -53.0 + sx, -124.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(intoNorthAlley).toEqual({ x: -53.0 + sx, z: -124.2 });
+    expect(getCourtyardGroundY(-53.0 + sx, -124.2)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    const blockedHaraldBuilding = resolvePlayerMovement(-48.5 + sx, -131.0, -52.0 + sx, -131.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedHaraldBuilding.x).toBeGreaterThanOrEqual(-49.7 + sx);
 
     // 3C. Walk onto Unikommart (Alfamart) parking apron aligned flush beside Tempat HIMA & verify building/SUV colliders
     const ontoUnikommartApron = resolvePlayerMovement(-31.5 + sx, -4.85, -28.0, -4.85, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -1223,6 +1232,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('DipatiUkurWestRukoRow')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomNorthParkingGapLot')).toBeDefined();
     expect(courtyard.group.getObjectByName('BankBriMandiriDipatiUkur')).toBeDefined();
+    expect(courtyard.group.getObjectByName('SppgLebakGedeBuilding')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikommartAlfamart')).toBeDefined();
     expect(courtyard.group.getObjectByName('DipatiUkurOppositeWhiteHall')).toBeDefined();
     expect(courtyard.group.getObjectByName('GedungBaruUnikomSmartBuilding')).toBeDefined();
@@ -1295,5 +1305,21 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
     const blockedMiracleChain = resolvePlayerMovement(-48.0 + sx, -54.0, -48.95 + sx, -54.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedMiracleChain.x).toBeGreaterThanOrEqual(-48.65 + sx);
+
+    // 3. Audited collider fixes: stale Kampus Dago pillars removed, new courtyard/street props solid, studio East doorway wall non-bloated
+    const openKampusGateSouthSide = resolvePlayerMovement(-24.8, 51.0, -27.2, 51.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(openKampusGateSouthSide).toEqual({ x: -27.2, z: 51.0 });
+
+    const blockedKampusGateScooters = resolvePlayerMovement(-27.2, 54.0, -27.2, 56.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedKampusGateScooters.z).toBeLessThan(55.3);
+
+    const blockedUnikommartGazebos = resolvePlayerMovement(-28.5, -11.0, -28.5, -12.4, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedUnikommartGazebos.z).toBe(-11.0);
+
+    const blockedHitsAlcoveScooters = resolvePlayerMovement(-18.0, 23.2, -18.0, 24.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedHitsAlcoveScooters.z).toBeLessThan(23.85);
+
+    const blockedNarkobaSign = resolvePlayerMovement(-15.2, 33.43, -16.2, 33.43, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedNarkobaSign.x).toBe(-15.2);
   });
 });

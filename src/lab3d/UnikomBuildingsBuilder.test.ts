@@ -40,6 +40,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(handle.group.getObjectByName('UnikomSmartEagleStatue')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartNorthBillboard')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartNorthNeighborBlock')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomNorthSmallAlley')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomNorthEateryBay')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomNorthHaraldBarbershop')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomMonumentSign')).toBeDefined();
 
     handle.group.updateMatrixWorld(true);
@@ -204,6 +207,42 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(smartGoldPos.getZ(0)).toBeCloseTo(smartGoldHoistZ0, 4);
     expect(Math.abs(smartGoldPos.getZ(smartGoldPos.count - 1) - smartGoldTipZ0)).toBeGreaterThan(0.02);
 
+    // Verify 5 Smart Building sidewalk urns & segmented chain fence never clip through each other
+    const chainFence = handle.group.getObjectByName('UnikomSmartFrontChainFence');
+    expect(chainFence).toBeDefined();
+    const urnZs = [-72.8, -82.0, -91.4, -100.8, -110.2];
+    urnZs.forEach((uz, idx) => {
+      const urn = handle.group.getObjectByName(`UnikomSmartSidewalkStoneUrn_${idx + 1}`);
+      expect(urn).toBeDefined();
+      const urnBox = new THREE.Box3().setFromObject(urn!);
+      expect(urnBox.max.x).toBeLessThanOrEqual(-46.8);
+      expect(Math.abs((urnBox.min.z + urnBox.max.z) * 0.5 - uz)).toBeLessThan(0.6);
+    });
+    const chainPosts: THREE.Mesh[] = [];
+    const chainSpans: THREE.Mesh[] = [];
+    chainFence!.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        if (child.userData.isChainPost) chainPosts.push(child);
+        if (child.userData.isChainSpan) chainSpans.push(child);
+      }
+    });
+    expect(chainPosts.length).toBeGreaterThanOrEqual(10);
+    expect(chainSpans.length).toBeGreaterThanOrEqual(14);
+    for (const post of chainPosts) {
+      const postWorld = new THREE.Vector3();
+      post.getWorldPosition(postWorld);
+      for (const uz of urnZs) {
+        expect(Math.abs(postWorld.z - uz)).toBeGreaterThanOrEqual(0.8);
+      }
+    }
+    for (const span of chainSpans) {
+      const spanBox = new THREE.Box3().setFromObject(span);
+      for (const uz of urnZs) {
+        const overlapsUrnInterior = spanBox.min.z < uz + 0.52 && spanBox.max.z > uz - 0.52;
+        expect(overlapsUrnInterior).toBe(false);
+      }
+    }
+
     expect(() => handle.dispose()).not.toThrow();
   });
 
@@ -270,6 +309,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
 
     const horizon = street.staticGroup.getObjectByName('DipatiUkurNorthHorizonVista');
     expect(horizon).toBeDefined();
+    expect(street.staticGroup.getObjectByName('DipatiUkurInDriveOverheadBillboard')).toBeDefined();
     const horizonBox = new THREE.Box3().setFromObject(horizon!);
     expect(horizonBox.max.z).toBeLessThanOrEqual(-120.0);
 

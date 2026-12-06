@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+import {
+  createUnikommartInteriorAssetLoader,
+  type UnikommartAssetKey,
+  type UnikommartPropPlacement,
+} from './UnikommartInteriorAssets';
 
 export interface UnikommartOptions {
   y?: number;
@@ -26,6 +31,8 @@ export interface UnikommartCarSlot {
 
 export interface UnikommartHandle {
   group: THREE.Group;
+  interiorAssetsGroup: THREE.Group;
+  startLoadingInteriorAssets: () => Promise<void>;
   suvSlot: {
     carRoot: THREE.Group;
     fallbackGroup: THREE.Group;
@@ -2044,6 +2051,12 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     }
   }
 
+  // Dedicated container for asynchronously loaded CC0 open-source 3D interior GLB assets
+  const interiorAssetsGroup = new THREE.Group();
+  interiorAssetsGroup.name = 'UnikommartInteriorGlbAssets';
+  group.add(interiorAssetsGroup);
+  const interiorPlacements: UnikommartPropPlacement[] = [];
+
   // 1) "kasir" (front-left slim 0.70m red/white/yellow checkout counter + POS touchscreen + scanner + candy rack)
   addBox(group, 2.1, 0.98, 0.7, 1.45, 1.21, -6.9, soffitWhiteMat, false, true);
   addBox(group, 2.12, 0.24, 0.74, 1.45, 1.56, -6.9, alfamartRedMat);
@@ -2060,6 +2073,24 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   group.add(posMonitor);
   addBox(group, 0.22, 0.16, 0.26, 1.5, 1.78, -6.78, darkMetalMat); // cash drawer / scanner base
   addBox(group, 0.18, 0.24, 0.06, 1.95, 1.82, -6.72, soffitWhiteMat); // QRIS standee
+  // Slim rear service counter along North wall behind Kasir for ready-to-eat microwave & Bean Spot coffee bar
+  addBox(group, 1.35, 0.92, 0.44, 2.05, 1.18, -8.14, soffitWhiteMat, false, true);
+  addBox(group, 1.38, 0.05, 0.46, 2.05, 1.64, -8.14, silverAluMat, false, true);
+  // Open-source CC0 GLB checkout & store equipment (POS terminal, Bean Spot coffee machine, microwave, promo TV, speakers, restock cartons)
+  interiorPlacements.push(
+    { asset: 'computerScreen', x: 1.08, y: 1.7, z: -6.92, targetHeight: 0.36, rotY: Math.PI / 2 },
+    { asset: 'computerKeyboard', x: 1.34, y: 1.7, z: -6.92, targetHeight: 0.04, rotY: Math.PI / 2 },
+    { asset: 'computerMouse', x: 1.34, y: 1.7, z: -6.68, targetHeight: 0.035, rotY: Math.PI / 2 },
+    { asset: 'coffeeMachine', x: 2.18, y: 1.7, z: -6.96, targetHeight: 0.42, rotY: 0 },
+    { asset: 'cup', x: 1.86, y: 1.7, z: -7.02, targetHeight: 0.13, rotY: 0.2, tintHex: 0xfef3c7 },
+    { asset: 'cup', x: 1.74, y: 1.7, z: -7.06, targetHeight: 0.13, rotY: -0.3, tintHex: 0xdbeafe },
+    { asset: 'microwave', x: 2.05, y: 1.665, z: -8.12, targetHeight: 0.34, rotY: 0 },
+    { asset: 'tvScreen', x: 1.45, y: 2.28, z: -8.32, targetHeight: 0.72, rotY: 0 },
+    { asset: 'speaker', x: 6.85, y: 3.12, z: -8.15, targetHeight: 0.34, rotY: -Math.PI * 0.75 },
+    { asset: 'speaker', x: 6.85, y: 3.12, z: 7.75, targetHeight: 0.34, rotY: -Math.PI * 0.25 },
+    { asset: 'boxClosed', x: 0.96, y: 0.74, z: -8.02, targetHeight: 0.38, rotY: 0.12 },
+    { asset: 'boxOpen', x: 0.96, y: 1.12, z: -8.02, targetHeight: 0.38, rotY: -0.08 }
+  );
   // Overhead hanging "KASIR • CHECKOUT" signboard
   addBox(group, 1.8, 0.48, 0.08, 1.45, 3.04, -6.9, darkMetalMat);
   const kasirBannerFront = new THREE.Mesh(
@@ -2080,9 +2111,24 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     addBox(group, 0.03, 0.3, 0.03, 2.15, 3.4, rz, silverAluMat);
   }
 
-  // 2) "chiler" (low branded glass-top ice-cream & frozen dessert chest freezer beside entrance)
+  // 2) "chiler" (low branded glass-top ice-cream & frozen dessert chest freezer beside entrance with visible 3D popsicles)
   addBox(group, 0.55, 0.88, 2.6, 0.525, 1.16, -3.6, soffitWhiteMat, false, true);
   addBox(group, 0.58, 0.28, 2.62, 0.525, 1.44, -3.6, silverAluMat);
+  // Subtle recessed inner frost display bed with 6 colorful CC0 3D popsicles under translucent glass sliding lid
+  addBox(group, 0.46, 0.03, 2.44, 0.525, 1.56, -3.6, iceCreamFreezerMat);
+  const popsicleTints = [0xfef08a, 0xfca5a5, 0x93c5fd, 0x86efac, 0xfdba74, 0xf9a8d4];
+  for (let pi = 0; pi < 6; pi += 1) {
+    interiorPlacements.push({
+      asset: 'popsicle',
+      x: 0.525 + (pi % 2 === 0 ? -0.05 : 0.05),
+      y: 1.58,
+      z: -4.65 + pi * 0.42,
+      targetHeight: 0.14,
+      rotX: Math.PI / 2,
+      rotZ: (pi % 2 === 0 ? 1 : -1) * 0.25,
+      tintHex: popsicleTints[pi],
+    });
+  }
   const chillerFrontFace = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(2.4, 0.56)),
     chillerSignMat
@@ -2092,21 +2138,37 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   group.add(chillerFrontFace);
   const chillerGlassTop = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(2.44, 0.46)),
-    iceCreamFreezerMat
+    glassPaneMat
   );
-  chillerGlassTop.position.set(0.525, 1.605, -3.6);
+  chillerGlassTop.position.set(0.525, 1.625, -3.6);
   chillerGlassTop.rotation.x = -Math.PI / 2;
   chillerGlassTop.rotation.z = Math.PI / 2;
   group.add(chillerGlassTop);
 
-  // 3) Realistic steel minimarket gondola racks with PBR product facings, shelf rails & end-cap toppers
+  // Stack of 4 Indonesian minimarket shopping baskets tucked neatly beside entrance sidelight (clear of doorway)
+  for (let bi = 0; bi < 4; bi += 1) {
+    const by = 0.8 + bi * 0.11;
+    const bMat = bi % 2 === 0 ? alfamartRedMat : bluePostMat;
+    addBox(group, 0.34, 0.12, 0.46, 0.36, by, -1.75, bMat, false, true);
+    addBox(group, 0.28, 0.04, 0.38, 0.36, by + 0.06, -1.75, darkBaseMat);
+  }
+  addBox(group, 0.025, 0.22, 0.46, 0.21, 1.24, -1.75, silverAluMat);
+  addBox(group, 0.025, 0.22, 0.46, 0.51, 1.24, -1.75, silverAluMat);
+
+  // 3) Realistic steel minimarket gondola racks with physical 3D shelf decks, price strips & CC0 3D GLB merchandise
   const shelfTexByKind = {
     SNACK: snackShelfMat,
     NOODLE: noodleShelfMat,
     DRINK: drinkShelfMat,
     CARE: careShelfMat,
   } as const;
-  const topBoxColors = [0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a, 0xea580c];
+  const shelfProductsByKind: Record<keyof typeof shelfTexByKind, readonly UnikommartAssetKey[]> = {
+    SNACK: ['chocolate', 'cookie', 'donut', 'croissant', 'bread'],
+    NOODLE: ['noodleBox', 'cup', 'bread', 'cookie'],
+    DRINK: ['soda', 'carton', 'cup'],
+    CARE: ['carton', 'boxClosed', 'soda', 'cup'],
+  };
+  const productTints = [0xffffff, 0xfef3c7, 0xdbeafe, 0xfecaca, 0xdcfce7, 0xfde68a];
   const shelfRng = createRng(1945);
 
   const addRealisticGondolaX = (
@@ -2123,22 +2185,50 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     addBox(group, 0.06, 1.92, d + 0.04, cx + w * 0.5, 1.68, cz, silverAluMat);
     addBox(group, w + 0.06, 0.1, d + 0.06, cx, 2.65, cz, alfamartRedMat);
 
-    // Textured 4-tier shelf product facings on both +Z and -Z sides
+    // Physical 3D steel shelf decks + textured backing + price-tag rails + 3D CC0 GLB products on both sides
     const texMat = shelfTexByKind[kind];
+    const pool = shelfProductsByKind[kind];
+    const shelfYs = [1.1, 1.54, 1.98, 2.42];
+    for (const sy of shelfYs) {
+      addBox(group, w - 0.04, 0.028, d + 0.06, cx, sy - 0.014, cz, soffitWhiteMat, false, true);
+    }
     for (const faceZ of [cz - d * 0.5 + 0.01, cz + d * 0.5 - 0.01]) {
       const sideSign = faceZ > cz ? 1 : -1;
-      addBox(group, w - 0.08, 1.72, 0.02, cx, 1.74, faceZ, texMat);
-      for (const sy of [1.1, 1.54, 1.98, 2.42]) {
-        addBox(group, w - 0.04, 0.035, 0.08, cx, sy, faceZ + sideSign * 0.02, alfamartRedMat);
+      addBox(group, w - 0.08, 1.72, 0.02, cx, 1.74, cz + sideSign * 0.06, texMat);
+      for (let ti = 0; ti < shelfYs.length; ti += 1) {
+        const sy = shelfYs[ti];
+        addBox(group, w - 0.04, 0.036, 0.04, cx, sy, faceZ + sideSign * 0.02, alfamartRedMat);
+        addBox(group, w - 0.08, 0.018, 0.045, cx, sy + 0.002, faceZ + sideSign * 0.022, soffitWhiteMat);
+        // Populate 4 real 3D GLB product items per shelf tier resting strictly inside the shelf deck
+        const slots = 4;
+        for (let si = 0; si < slots; si += 1) {
+          const px = cx - w * 0.36 + (si / (slots - 1)) * (w * 0.72);
+          const asset = pool[(ti * 3 + si + (sideSign > 0 ? 1 : 0)) % pool.length];
+          const targetH = asset === 'soda' || asset === 'carton' ? 0.22 : asset === 'noodleBox' ? 0.2 : 0.15;
+          interiorPlacements.push({
+            asset,
+            x: px,
+            y: sy + 0.004,
+            z: cz + sideSign * Math.max(0.11, d * 0.32),
+            targetHeight: targetH,
+            rotY: sideSign > 0 ? 0 : Math.PI,
+            tintHex: productTints[Math.floor(shelfRng() * productTints.length)],
+          });
+        }
       }
     }
-    // 3D top-shelf stock cartons for silhouette depth
-    const cols = Math.max(3, Math.floor(w / 0.62));
+    // Real 3D CC0 restock cardboard boxes neatly lined atop the gondola crown (y = 2.70)
+    const cols = Math.max(3, Math.floor(w / 0.65));
     for (let c = 0; c < cols; c += 1) {
-      const bx = cx - w * 0.42 + (c / Math.max(1, cols - 1)) * (w * 0.84);
-      const colHex = topBoxColors[Math.floor(shelfRng() * topBoxColors.length)];
-      const boxMat = trackMat(new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.45 }));
-      addBox(group, 0.34, 0.2, Math.max(0.24, d - 0.16), bx, 2.8, cz, boxMat);
+      const bx = cx - w * 0.36 + (c / Math.max(1, cols - 1)) * (w * 0.72);
+      interiorPlacements.push({
+        asset: c % 2 === 0 ? 'boxClosed' : 'boxOpen',
+        x: bx,
+        y: 2.7,
+        z: cz,
+        targetHeight: 0.28 + (c % 2) * 0.05,
+        rotY: (shelfRng() - 0.5) * 0.24,
+      });
     }
   };
 
@@ -2157,13 +2247,47 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     addBox(group, w + 0.06, 0.1, d + 0.06, cx, 2.65, cz, alfamartRedMat);
 
     const texMat = shelfTexByKind[kind];
+    const pool = shelfProductsByKind[kind];
+    const shelfYs = [1.1, 1.54, 1.98, 2.42];
+    for (const sy of shelfYs) {
+      addBox(group, w + 0.06, 0.028, d - 0.04, cx, sy - 0.014, cz, soffitWhiteMat, false, true);
+    }
     const faces = showEastFace ? [-1, 1] : [-1];
     for (const sideSign of faces) {
       const faceX = cx + sideSign * (w * 0.5 - 0.01);
-      addBox(group, 0.02, 1.72, d - 0.08, faceX, 1.74, cz, texMat);
-      for (const sy of [1.1, 1.54, 1.98, 2.42]) {
-        addBox(group, 0.08, 0.035, d - 0.04, faceX + sideSign * 0.02, sy, cz, alfamartRedMat);
+      addBox(group, 0.02, 1.72, d - 0.08, cx + sideSign * 0.055, 1.74, cz, texMat);
+      for (let ti = 0; ti < shelfYs.length; ti += 1) {
+        const sy = shelfYs[ti];
+        addBox(group, 0.04, 0.036, d - 0.04, faceX + sideSign * 0.02, sy, cz, alfamartRedMat);
+        addBox(group, 0.045, 0.018, d - 0.08, faceX + sideSign * 0.022, sy + 0.002, cz, soffitWhiteMat);
+        const slots = 6;
+        for (let si = 0; si < slots; si += 1) {
+          const pz = cz - d * 0.42 + (si / (slots - 1)) * (d * 0.84);
+          const asset = pool[(ti * 2 + si + (sideSign > 0 ? 1 : 0)) % pool.length];
+          const targetH = asset === 'soda' || asset === 'carton' ? 0.22 : 0.15;
+          interiorPlacements.push({
+            asset,
+            x: cx + sideSign * Math.max(0.1, w * 0.3),
+            y: sy + 0.004,
+            z: pz,
+            targetHeight: targetH,
+            rotY: sideSign > 0 ? Math.PI / 2 : -Math.PI / 2,
+            tintHex: productTints[Math.floor(shelfRng() * productTints.length)],
+          });
+        }
       }
+    }
+    // Restock cardboard boxes on top of Z-axis gondolas (y = 2.70)
+    for (let bi = 0; bi < 4; bi += 1) {
+      const bz = cz - d * 0.34 + (bi / 3) * (d * 0.68);
+      interiorPlacements.push({
+        asset: bi % 2 === 0 ? 'boxClosed' : 'boxOpen',
+        x: cx,
+        y: 2.7,
+        z: bz,
+        targetHeight: 0.28 + (bi % 2) * 0.04,
+        rotY: Math.PI / 2 + (shelfRng() - 0.5) * 0.2,
+      });
     }
   };
 
@@ -3611,7 +3735,13 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   }
   group.add(porchCustomer);
 
+  const interiorAssetLoader = createUnikommartInteriorAssetLoader(
+    interiorAssetsGroup,
+    interiorPlacements
+  );
+
   const dispose = () => {
+    interiorAssetLoader.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
@@ -3619,6 +3749,8 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
 
   return {
     group,
+    interiorAssetsGroup,
+    startLoadingInteriorAssets: interiorAssetLoader.startLoading,
     suvSlot: {
       carRoot: suvRoot,
       fallbackGroup: suvFallback,

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildUnikomNorthNeighborBlock } from './UnikomNorthNeighborBuilder';
 
 const UNIKOM_NORTH_BILLBOARD_POSTER_URL = '/textures/unikom/poster_unikom_billboard.jpg';
 
@@ -1190,9 +1191,6 @@ export function buildUnikomSmartBuilding(
   const trunkMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x4b3a2b, roughness: 0.9 })
   );
-  const bambooEaselMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8f6b43, roughness: 0.84 })
-  );
   const redFlagMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.64, side: THREE.DoubleSide })
   );
@@ -2173,9 +2171,9 @@ export function buildUnikomSmartBuilding(
     u.name = `UnikomSmartSidewalkStoneUrn_${seed}`;
     u.position.set(ux, SW_Y, uz);
 
-    // 1. Two-tier carved stone rectangular plinth resting flush on the sidewalk
-    addBox(u, 0.58, 0.1, 1.04, 0, 0.05, 0, carvedStoneUrnMat, undefined, true);
-    addBox(u, 0.5, 0.05, 0.94, 0, 0.125, 0, carvedStoneUrnMat, undefined, true);
+    // 1. Two-tier carved stone rectangular plinth resting flush on the sidewalk (clears lawn curb at x = -47.70)
+    addBox(u, 0.54, 0.1, 1.04, 0, 0.05, 0, carvedStoneUrnMat, undefined, true);
+    addBox(u, 0.46, 0.05, 0.94, 0, 0.125, 0, carvedStoneUrnMat, undefined, true);
 
     // 2. Central carved pedestal column supporting the wide ribbed stone basin
     const ped = new THREE.Mesh(
@@ -2264,6 +2262,15 @@ export function buildUnikomSmartBuilding(
     );
     soilDisc.position.y = 0.74;
     u.add(bowl, midRib, rim, innerLip, soilDisc);
+
+    // 4B. Cast-iron chain-attachment rim lugs mounted flush on South (+Z) and North (-Z) outer rim edges
+    const rimLugGeo = trackGeo(new THREE.TorusGeometry(0.032, 0.01, 6, 10));
+    for (const side of [-1, 1] as const) {
+      const lug = new THREE.Mesh(rimLugGeo, carvedStoneUrnMat);
+      lug.rotation.y = Math.PI / 2;
+      lug.position.set(-0.1, 0.78, side * 0.575);
+      u.add(lug);
+    }
 
     // 5. Sprawling arching bougainvillea/tropical stems + dense foliage + delicate coral blossoms (Photos 1 & 2!)
     //    Keep East (+X) overhang <= +0.56m so urn stays cleanly west of Jl. Dipati Ukur asphalt (maxX <= -46.8).
@@ -2384,48 +2391,88 @@ export function buildUnikomSmartBuilding(
   addCloudBonsaiTree(-56.75, SW_Y + 0.32, -113.6, 1.02, 18, false);
   addCloudBonsaiTree(-56.9, SW_Y + 0.32, -116.4, 1.12, 19, false);
 
-  // Continuous low stainless-steel post (h = 0.82m) + sagging metallic silver catenary chain fence
-  const chainPts: THREE.Vector3[] = [];
-  const frontPostCount = 18;
-  for (let i = 0; i <= frontPostCount; i += 1) {
-    const pz = lawnZMax - (i / frontPostCount) * (lawnZMax - (lawnZMin + 0.4));
-    chainPts.push(new THREE.Vector3(-47.52, SW_Y + 0.78, pz));
-  }
-  // Curved North driveway wraparound posts hugging lawn tip (never blocking 1-car exit curve at z = -116.7!)
-  chainPts.push(new THREE.Vector3(-48.35, SW_Y + 0.78, -113.8));
-  chainPts.push(new THREE.Vector3(-49.65, SW_Y + 0.78, -114.2));
-  chainPts.push(new THREE.Vector3(-50.85, SW_Y + 0.78, -113.8));
+  // Segmented low stainless-steel post (h = 0.82m) + sagging metallic silver catenary chain fence
+  // Chains terminate cleanly at the South/North outer rim lugs of each carved stone urn (never passing through pots!)
+  const urnZs = [-72.8, -82.0, -91.4, -100.8, -110.2] as const;
+  const CHAIN_X = -47.52;
+  const CHAIN_Y = SW_Y + 0.78;
+  const URN_RIM_ATTACH_DZ = 0.575;
 
-  for (let i = 0; i < chainPts.length; i += 1) {
-    const pt = chainPts[i];
-    const post = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.024, 0.028, 0.82, 8)),
+  const chainFenceGroup = new THREE.Group();
+  chainFenceGroup.name = 'UnikomSmartFrontChainFence';
+  gardenGroup.add(chainFenceGroup);
+
+  const chainPostGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.028, 0.82, 8));
+  const chainFinialGeo = trackGeo(new THREE.SphereGeometry(0.036, 7, 6));
+  const addChainPost = (px: number, pz: number) => {
+    const post = new THREE.Mesh(chainPostGeo, silverAluMat);
+    post.position.set(px, SW_Y + 0.41, pz);
+    post.userData.isChainPost = true;
+    const finial = new THREE.Mesh(chainFinialGeo, silverAluMat);
+    finial.position.set(px, SW_Y + 0.83, pz);
+    chainFenceGroup.add(post, finial);
+  };
+  const addChainSpan = (pA: THREE.Vector3, pB: THREE.Vector3) => {
+    const pMid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+    pMid.y -= Math.min(0.18, pA.distanceTo(pB) * 0.075);
+    const chainCurve = new THREE.QuadraticBezierCurve3(pA, pMid, pB);
+    const chainMesh = new THREE.Mesh(
+      trackGeo(new THREE.TubeGeometry(chainCurve, 8, 0.012, 4, false)),
       silverAluMat
     );
-    post.position.set(pt.x, SW_Y + 0.41, pt.z);
-    const finial = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.036, 7, 6)), silverAluMat);
-    finial.position.set(pt.x, SW_Y + 0.83, pt.z);
-    gardenGroup.add(post, finial);
+    chainMesh.userData.isChainSpan = true;
+    chainFenceGroup.add(chainMesh);
+  };
 
-    if (i < chainPts.length - 1) {
-      const pNext = chainPts[i + 1];
-      const pMid = new THREE.Vector3().addVectors(pt, pNext).multiplyScalar(0.5);
-      pMid.y -= 0.18;
-      const chainCurve = new THREE.QuadraticBezierCurve3(pt, pMid, pNext);
-      const chainMesh = new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(chainCurve, 8, 0.012, 4, false)),
-        silverAluMat
-      );
-      gardenGroup.add(chainMesh);
+  // Segment 0: South corner post (z = -70.0) -> Urn 1 South rim lug
+  addChainPost(CHAIN_X, lawnZMax);
+  addChainSpan(
+    new THREE.Vector3(CHAIN_X, CHAIN_Y, lawnZMax),
+    new THREE.Vector3(CHAIN_X, CHAIN_Y, urnZs[0] + URN_RIM_ATTACH_DZ)
+  );
+
+  // Segments 1..4: Between each adjacent pair of urns (3 equal catenary spans with 2 intermediate posts)
+  for (let k = 0; k < urnZs.length - 1; k += 1) {
+    const zStart = urnZs[k] - URN_RIM_ATTACH_DZ;
+    const zEnd = urnZs[k + 1] + URN_RIM_ATTACH_DZ;
+    const subSpans = 3;
+    const pts: THREE.Vector3[] = [];
+    for (let s = 0; s <= subSpans; s += 1) {
+      const zPt = THREE.MathUtils.lerp(zStart, zEnd, s / subSpans);
+      if (s > 0 && s < subSpans) {
+        addChainPost(CHAIN_X, zPt);
+      }
+      pts.push(new THREE.Vector3(CHAIN_X, CHAIN_Y, zPt));
+    }
+    for (let s = 0; s < subSpans; s += 1) {
+      addChainSpan(pts[s], pts[s + 1]);
     }
   }
 
-  // 5 Carved Dark-Stone Lion/Dragon Pedestal Urns lined evenly along the Smart Building sidewalk chain fence
-  addOrnateBlackUrn(-47.42, -72.8, 1);
-  addOrnateBlackUrn(-47.42, -82.0, 2);
-  addOrnateBlackUrn(-47.42, -91.4, 3);
-  addOrnateBlackUrn(-47.42, -100.8, 4);
-  addOrnateBlackUrn(-47.42, -110.2, 5);
+  // Segment 5: Urn 5 North rim lug -> North corner post (z = -112.8)
+  const northCornerZ = lawnZMin + 0.4;
+  addChainPost(CHAIN_X, northCornerZ);
+  addChainSpan(
+    new THREE.Vector3(CHAIN_X, CHAIN_Y, urnZs[urnZs.length - 1] - URN_RIM_ATTACH_DZ),
+    new THREE.Vector3(CHAIN_X, CHAIN_Y, northCornerZ)
+  );
+
+  // Curved North driveway wraparound posts hugging lawn tip (never blocking 1-car exit curve at z = -116.7!)
+  const wrapPts = [
+    new THREE.Vector3(CHAIN_X, CHAIN_Y, northCornerZ),
+    new THREE.Vector3(-48.35, CHAIN_Y, -113.8),
+    new THREE.Vector3(-49.65, CHAIN_Y, -114.2),
+    new THREE.Vector3(-50.85, CHAIN_Y, -113.8),
+  ];
+  for (let i = 1; i < wrapPts.length; i += 1) {
+    addChainPost(wrapPts[i].x, wrapPts[i].z);
+    addChainSpan(wrapPts[i - 1], wrapPts[i]);
+  }
+
+  // 5 Carved Dark-Stone Lion/Dragon Pedestal Urns lined evenly as inline anchors along the Smart Building sidewalk chain fence
+  urnZs.forEach((uz, idx) => {
+    addOrnateBlackUrn(-47.42, uz, idx + 1);
+  });
 
   // 11 Rich Multi-Branch Cloud-Pruned Bandung Bonsais framing the widened 54.4m facade (strictly on z = -70.6..-112.4 lawn island!)
   addCloudBonsaiTree(-49.55, SW_Y + 0.36, -71.0, 1.08, 1, false);
@@ -2847,93 +2894,14 @@ export function buildUnikomSmartBuilding(
     );
   }
 
-  // Photo 4 far-right: Adjacent White 4-Story Concrete Neighbor Ruko + Warung Nasi + Bakso + Harapan Barbershop + Gerobak!
-  const neighborGroup = new THREE.Group();
-  neighborGroup.name = 'UnikomSmartNorthNeighborBlock';
-  neighborGroup.position.z = -3.2;
-  // Concrete street apron strictly West of sidewalk (-49.8 .. -47.2)
-  addBox(neighborGroup, 2.6, 0.12, 8.0, -48.5, SW_Y - 0.06, -127.5, warmStoneMat);
-  // 4-story white concrete-frame commercial building (h = 14.6m, x = -62.6..-49.8, z = -131.5..-123.5)
-  addBox(neighborGroup, 12.8, 14.6, 8.0, -56.2, SW_Y + 7.3, -127.5, whiteStuccoMat, undefined, true);
-  // Recessed open gallery corridors & dark balcony steel rails across floors 2-4
-  for (const fy of [4.2, 7.6, 11.0]) {
-    addBox(neighborGroup, 0.36, 2.4, 7.2, -49.75, SW_Y + fy + 1.15, -127.5, darkLobbyInteriorMat);
-    addBox(neighborGroup, 0.24, 0.34, 7.8, -49.68, SW_Y + fy, -127.5, crispWhiteTrimMat);
-    addBox(neighborGroup, 0.08, 0.95, 7.2, -49.58, SW_Y + fy + 0.52, -127.5, darkMetalMat);
-  }
-  for (const pz of [-123.8, -127.5, -131.2]) {
-    addBox(neighborGroup, 0.45, 14.6, 0.45, -49.68, SW_Y + 7.3, pz, crispWhiteTrimMat);
-  }
-  // Red/yellow "WARUNG NASI" signboard tucked right behind OUT totem
-  const warungMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: trackTex(createSmallSignTexture('#c81e1e', '#facc15', 'WARUNG NASI', 'MASAKAN SUNDA • PRASMANAN')) ?? undefined,
-      roughness: 0.48,
-    })
-  );
-  addBox(neighborGroup, 0.08, 1.05, 2.15, -49.55, SW_Y + 2.35, -124.6, darkMetalMat);
-  const warungFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.05, 0.96)), warungMat);
-  warungFace.position.set(-49.49, SW_Y + 2.35, -124.6);
-  warungFace.rotation.y = Math.PI / 2;
-  neighborGroup.add(warungFace);
-
-  // Cream/red projecting "BAKSO & MIE AYAM" street sign mounted on royal-blue steel pole
-  const baksoMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: trackTex(createSmallSignTexture('#f8fafc', '#dc2626', 'BAKSO & MIE AYAM', 'KHAS SOLO • CEKER', '#991b1b', '#1e293b')) ?? undefined,
-      roughness: 0.44,
-    })
-  );
-  const baksoPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.065, 4.9, 8)), unikomBlueMat);
-  baksoPole.position.set(-48.4, SW_Y + 2.45, -125.8);
-  neighborGroup.add(baksoPole);
-  addBox(neighborGroup, 2.05, 1.02, 0.1, -48.45, SW_Y + 4.25, -125.8, darkMetalMat);
-  for (const [dz, ry] of [
-    [0.06, 0],
-    [-0.06, Math.PI],
-  ] as const) {
-    const bf = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.96, 0.94)), baksoMat);
-    bf.position.set(-48.45, SW_Y + 4.25, -125.8 + dz);
-    bf.rotation.y = ry;
-    neighborGroup.add(bf);
-  }
-
-  // Blue "HARAPAN BARBERSHOP" awning fascia signboard
-  const barberMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: trackTex(createSmallSignTexture('#1d4ed8', '#ffffff', 'HARAPAN', 'BARBERSHOP • DIPATI UKUR', '#ffffff', '#e0f2fe')) ?? undefined,
-      roughness: 0.46,
-    })
-  );
-  addBox(neighborGroup, 0.14, 1.35, 3.2, -49.15, SW_Y + 3.45, -129.2, unikomBlueMat);
-  const barberFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.1, 1.26)), barberMat);
-  barberFace.position.set(-49.06, SW_Y + 3.45, -129.2);
-  barberFace.rotation.y = Math.PI / 2;
-  neighborGroup.add(barberFace);
-
-  // Weathered wood-and-glass street-food gerobak cart parked on the right apron
-  const cartGroup = new THREE.Group();
-  cartGroup.position.set(-48.4, SW_Y, -127.2);
-  addBox(cartGroup, 0.88, 0.92, 1.88, 0, 0.72, 0, bambooEaselMat, undefined, true);
-  addBox(cartGroup, 0.84, 0.68, 1.28, 0, 1.5, 0.18, sideTowerGlassMat);
-  addBox(cartGroup, 1.22, 0.1, 2.25, 0, 2.02, 0, warmStoneMat);
-  const cartWheelGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 12));
-  for (const wz of [-0.62, 0.62]) {
-    const wh = new THREE.Mesh(cartWheelGeo, darkMetalMat);
-    wh.rotation.z = Math.PI / 2;
-    wh.position.set(0.46, 0.28, wz);
-    cartGroup.add(wh);
-  }
-  neighborGroup.add(cartGroup);
-
-  gardenGroup.add(neighborGroup);
+  // 1:1 North neighbor block past UNIKOM Smart Building exit: Gang Kecil + 3-Story Harald Barbershop / Eatery + Cuanki/Cakue Carts
+  const northNeighbor = buildUnikomNorthNeighborBlock({ groundY: SW_Y });
+  gardenGroup.add(northNeighbor.group);
   smartGroup.add(gardenGroup);
 
   const dispose = () => {
     disposed = true;
+    northNeighbor.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

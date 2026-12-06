@@ -73,7 +73,17 @@ function isLowFurnitureCollider(id: string): boolean {
     id === 'pos-satpam-bollards' ||
     id.includes('bike') ||
     id.includes('scooter') ||
-    id.startsWith('car-')
+    id.startsWith('car-') ||
+    id.startsWith('unikommart-parked-') ||
+    id === 'hits-radio-alcove-brio' ||
+    id.startsWith('hits-radio-annex-car-') ||
+    id.startsWith('unikommart-porch-') ||
+    id === 'unikommart-terrace-cafe-furniture' ||
+    id.startsWith('unikommart-sidewalk-planter-') ||
+    id.startsWith('kampus-dago-hero-planter-') ||
+    id.startsWith('kampus-dago-barrier-') ||
+    id === 'hits-radio-sidewalk-rope-barrier' ||
+    id.startsWith('unikom-smart-sidewalk-urn-')
   );
 }
 

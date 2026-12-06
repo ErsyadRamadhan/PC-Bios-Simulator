@@ -28,10 +28,12 @@ import {
   COURTYARD_BLUE_STAIR_BOUNDS,
   COURTYARD_PARKING_EXTRA_DEPTH,
   COURTYARD_PARKING_LEDGE_SHIFT_Z,
+  COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
   COURTYARD_RESTROOM_TERRACE_Y,
   COURTYARD_SOUTH_OFFSET,
   COURTYARD_UPPER_Y,
   COURTYARD_WC_STALLS,
+  DIPATI_UKUR_SHIFT_X,
   LAB_COLLIDERS,
   PLAYER_RADIUS,
   POS_SATPAM_PORTAL_POSE,
@@ -519,6 +521,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const S = COURTYARD_SOUTH_OFFSET;
     const P = COURTYARD_PARKING_EXTRA_DEPTH;
     const L = COURTYARD_PARKING_LEDGE_SHIFT_Z;
+    const R = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
     const EWZ = COURTYARD_EAST_WING_Z_OFFSET;
 
     // Walkable LORONG alley between LAB (-7.6) and Old Kelas (-10.2)
@@ -545,40 +548,43 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(nearSatpamPortal).toEqual({ x: POS_SATPAM_PORTAL_POSE.x, z: POS_SATPAM_PORTAL_POSE.z });
 
     // Walk straight South (+Z) up the relocated East Tanjakan ramp (x = 15.8..20.4) onto the flat top landing
-    const climbTanjakan = resolvePlayerMovement(18.0, 20.0 + S, 18.0, 27.5 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(climbTanjakan).toEqual({ x: 18.0, z: 27.5 + S });
+    const climbTanjakan = resolvePlayerMovement(18.0, 20.0 + S + R, 18.0, 27.5 + S + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(climbTanjakan).toEqual({ x: 18.0, z: 27.5 + S + R });
 
     // Open flat top landing lets player turn West onto LAPANG PARKIR (past shifted ledge) AND go straight South into KELAS aisle
-    const turnOntoLapangParkir = resolvePlayerMovement(18.0, 28.4 + S + L, 12.0, 28.4 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(turnOntoLapangParkir).toEqual({ x: 12.0, z: 28.4 + S + L });
-    const intoKelasAisle = resolvePlayerMovement(19.0, 28.4 + S, 19.0, 18.0 + S + EWZ, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const turnOntoLapangParkir = resolvePlayerMovement(18.0, 28.4 + S + L + R, 12.0, 28.4 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(turnOntoLapangParkir).toEqual({ x: 12.0, z: 28.4 + S + L + R });
+    const intoKelasAisle = resolvePlayerMovement(19.0, 28.4 + S + R, 19.0, 18.0 + S + EWZ, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(intoKelasAisle).toEqual({ x: 19.0, z: 18.0 + S + EWZ });
 
     // West curb of Tanjakan blocks sideways drop-off onto lower parkir motor strip
-    const blockedRampCurb = resolvePlayerMovement(16.4, 23.5 + S, 15.2, 23.5 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const blockedRampCurb = resolvePlayerMovement(16.4, 23.5 + S + R, 15.2, 23.5 + S + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedRampCurb.x).toBe(16.4);
 
     // Old ramp zone (x = 12.5) is closed by the shifted 90-degree vertical South retaining wall
-    const blockedOldRampZone = resolvePlayerMovement(12.5, 25.8 + S + L, 12.5, 26.8 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedOldRampZone.z).toBe(25.8 + S + L);
+    const blockedOldRampZone = resolvePlayerMovement(12.5, 25.8 + S + L + R, 12.5, 26.8 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedOldRampZone.z).toBe(25.8 + S + L + R);
 
-    // Widened Pos Satpam / Image 3 lower corridor (z = 32..36.8) is flat and openly walkable!
-    const wideSatpamCorridor = resolvePlayerMovement(-13.0, 27.6 + S, -22.0, 27.6 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(wideSatpamCorridor).toEqual({ x: -22.0, z: 27.6 + S });
+    // Widened Pos Satpam / Image 3 lower corridor AND ~1m walkable gap behind HITS UNIKOM (z = 36.9..38.05) before South retaining wall
+    const wideSatpamCorridor = resolvePlayerMovement(-13.0, 27.6 + S, -19.4, 27.6 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(wideSatpamCorridor).toEqual({ x: -19.4, z: 27.6 + S });
+    const afterHitsGapWalk = resolvePlayerMovement(-18.5, 37.5, -24.2, 37.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(afterHitsGapWalk).toEqual({ x: -24.2, z: 37.5 });
+    expect(getCourtyardGroundY(-24.2, 37.5)).toBe(0);
 
     // Walk smoothly into the expanded LAPANG PARKIR and South-West car parking lot
-    const southEastPlaza = resolvePlayerMovement(4.0, 27.4 + S + L, 4.0, 31.0 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(southEastPlaza).toEqual({ x: 4.0, z: 31.0 + S + L });
+    const southEastPlaza = resolvePlayerMovement(4.0, 27.4 + S + L + R, 4.0, 31.0 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(southEastPlaza).toEqual({ x: 4.0, z: 31.0 + S + L + R });
 
     // Vertical South retaining wall blocks walking straight through from lower motorcycle yard onto upper plaza
-    const blockedSouthStep = resolvePlayerMovement(0, 25.8 + S + L, 0, 26.8 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedSouthStep.z).toBe(25.8 + S + L);
+    const blockedSouthStep = resolvePlayerMovement(0, 25.8 + S + L + R, 0, 26.8 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSouthStep.z).toBe(25.8 + S + L + R);
 
-    const southWestCarLot = resolvePlayerMovement(-9.0, 32.0 + S + L, -14.0, 32.0 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(southWestCarLot).toEqual({ x: -14.0, z: 32.0 + S + L });
+    const southWestCarLot = resolvePlayerMovement(-9.0, 32.0 + S + L + R, -14.0, 32.0 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(southWestCarLot).toEqual({ x: -14.0, z: 32.0 + S + L + R });
 
-    const farWestCarLot = resolvePlayerMovement(-14.0, 32.0 + S + L, -22.0, 32.0 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(farWestCarLot).toEqual({ x: -22.0, z: 32.0 + S + L });
+    const farWestCarLot = resolvePlayerMovement(-14.0, 32.0 + S + L + R, -22.0, 32.0 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(farWestCarLot).toEqual({ x: -22.0, z: 32.0 + S + L + R });
 
     // Outdoor obstacles stay solid even if glassDoorOpen === false (player closed door behind them)
     const blockedSatpam = resolvePlayerMovement(-11.8, 21.0 + S, -14.2, 21.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
@@ -595,12 +601,12 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedEastDivider = resolvePlayerMovement(14.5, 18.0 + S + EWZ, 16.2, 18.0 + S + EWZ, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedEastDivider.x).toBe(14.5);
 
-    const blockedBlackAccord = resolvePlayerMovement(-16.8, 32.0 + S + L, -16.8, 28.4 + S + L, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedBlackAccord.z).toBe(32.0 + S + L);
+    const blockedBlackAccord = resolvePlayerMovement(-16.8, 32.0 + S + L + R, -16.8, 28.4 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedBlackAccord.z).toBe(32.0 + S + L + R);
 
     // Expanded open LAPANG PARKIR allows walking freely across the central lot
-    const expandedParkingAisle = resolvePlayerMovement(0, 32.0 + S + L, 0, 44.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(expandedParkingAisle).toEqual({ x: 0, z: 44.0 + S });
+    const expandedParkingAisle = resolvePlayerMovement(0, 32.0 + S + L + R, 0, 44.0 + S + R, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(expandedParkingAisle).toEqual({ x: 0, z: 44.0 + S + R });
 
     const blockedYellowHatch = resolvePlayerMovement(-13.6, 32.5 + S + P, -13.6, 36.2 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedYellowHatch.z).toBe(32.5 + S + P);
@@ -618,8 +624,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedMossyHero = resolvePlayerMovement(-22.5, 41.5 + S, -22.5, 44.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedMossyHero.z).toBe(41.5 + S);
 
-    const blockedSeBench = resolvePlayerMovement(11.4, 43.2 + S, 11.4, 45.4 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedSeBench.z).toBe(43.2 + S);
+    const blockedSeBench = resolvePlayerMovement(11.4, 43.2 + S + R, 11.4, 45.4 + S + R, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedSeBench.z).toBe(43.2 + S + R);
 
     const blockedSouthWall = resolvePlayerMovement(0, 37.8 + S + P, 0, 39.2 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedSouthWall.z).toBe(37.8 + S + P);
@@ -662,16 +668,16 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(getCourtyardGroundY(-3.75, 8.6)).toBe(0);
     expect(getCourtyardGroundY(0, 18.0)).toBe(0); // Spacious flat setback in front of Lab
     expect(getCourtyardGroundY(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z)).toBe(0);
-    expect(getCourtyardGroundY(0, 29.0 + S)).toBe(0); // Widened lower corridor in front of shifted South wall
+    expect(getCourtyardGroundY(0, 29.0 + S + R)).toBe(0); // Widened lower corridor in front of shifted South wall
     expect(getCourtyardGroundY(-16.0, 27.6 + S)).toBe(0); // Widened Pos Satpam / Image 3 walkway corridor
-    expect(getCourtyardGroundY(0, 26.8 + S + L)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Immediate 90-degree step up to Upper Plaza
-    expect(getCourtyardGroundY(12.5, 29.0 + S)).toBe(0); // Flat lower yard in front of shifted retaining wall
-    expect(getCourtyardGroundY(18.0, 20.0 + S)).toBe(0); // Base of relocated East Tanjakan
-    expect(getCourtyardGroundY(18.0, 23.6 + S)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2); // Midpoint of relocated East Tanjakan ramp
-    expect(getCourtyardGroundY(18.0, 27.5 + S)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Flat landing at top of Tanjakan
+    expect(getCourtyardGroundY(0, 26.8 + S + L + R)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Immediate 90-degree step up to Upper Plaza
+    expect(getCourtyardGroundY(12.5, 29.0 + S + R)).toBe(0); // Flat lower yard in front of shifted retaining wall
+    expect(getCourtyardGroundY(18.0, 20.0 + S + R)).toBe(0); // Base of relocated East Tanjakan
+    expect(getCourtyardGroundY(18.0, 23.6 + S + R)).toBeCloseTo(COURTYARD_UPPER_Y * 0.5, 2); // Midpoint of relocated East Tanjakan ramp
+    expect(getCourtyardGroundY(18.0, 27.5 + S + R)).toBeCloseTo(COURTYARD_UPPER_Y, 3); // Flat landing at top of Tanjakan
     expect(getCourtyardGroundY(19.0, 18.0 + S + EWZ)).toBeCloseTo(COURTYARD_RESTROOM_TERRACE_Y, 3); // Raised terrace inside KELAS aisle
-    expect(getCourtyardGroundY(-14.0, 32.0 + S + L)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
-    expect(getCourtyardGroundY(4.0, 31.0 + S + L)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(-14.0, 32.0 + S + L + R)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(4.0, 31.0 + S + L + R)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
     expect(courtyard.group.getObjectByName('SouthTallConcreteWall')).toBeDefined();
     expect(courtyard.group.getObjectByName('CoveredParkingShelter')).toBeDefined();
     expect(courtyard.group.getObjectByName('CarParkingLot')).toBeDefined();
@@ -829,6 +835,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
   });
 
   it('supports climbable blue stairs into Pasca Sarjana L2 classroom, enterable Hits Radio 103.9 FM studio, open Lorong Fotokopi/Kios Kopi, living NPCs/traffic, and expanded Dipati Ukur sidewalk', () => {
+    const R = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
     // 1. Climbable blue stairs -> L2 skybridge -> L2 Classroom / Sekretariat Legislatif UNIKOM
     const stairMidZ = (COURTYARD_BLUE_STAIR_BOUNDS.minZ + COURTYARD_BLUE_STAIR_BOUNDS.maxZ) * 0.5;
     const stairBottomY = getCourtyardGroundY(COURTYARD_BLUE_STAIR_BOUNDS.minX, stairMidZ, 1.34);
@@ -843,121 +850,121 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(stairTopY).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
 
     // Walking onto L2 skybridge & through South doorway into Left TERAS + KELAS 201 / KELAS 202
-    const skybridgeY = getCourtyardGroundY(26.0, 47.5, COURTYARD_L2_FLOOR_Y);
+    const skybridgeY = getCourtyardGroundY(26.0, 47.5 + R, COURTYARD_L2_FLOOR_Y);
     expect(skybridgeY).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
     const enterLeftTeras = resolvePlayerMovement(
       25.9,
-      45.2,
+      45.2 + R,
       25.9,
-      43.2,
+      43.2 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(enterLeftTeras).toEqual({ x: 25.9, z: 43.2 });
+    expect(enterLeftTeras).toEqual({ x: 25.9, z: 43.2 + R });
     const enterKelas201 = resolvePlayerMovement(
       27.2,
-      43.0,
+      43.0 + R,
       27.2,
-      38.0,
+      38.0 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(enterKelas201).toEqual({ x: 27.2, z: 38.0 });
-    expect(getCourtyardGroundY(27.2, 38.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+    expect(enterKelas201).toEqual({ x: 27.2, z: 38.0 + R });
+    expect(getCourtyardGroundY(27.2, 38.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
 
     const walkLeftTerasTo202 = resolvePlayerMovement(
       27.2,
-      43.0,
+      43.0 + R,
       33.0,
-      43.0,
+      43.0 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(walkLeftTerasTo202).toEqual({ x: 33.0, z: 43.0 });
+    expect(walkLeftTerasTo202).toEqual({ x: 33.0, z: 43.0 + R });
     const enterKelas202 = resolvePlayerMovement(
       33.0,
-      43.0,
+      43.0 + R,
       33.0,
-      38.0,
+      38.0 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(enterKelas202).toEqual({ x: 33.0, z: 38.0 });
-    expect(getCourtyardGroundY(33.0, 38.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+    expect(enterKelas202).toEqual({ x: 33.0, z: 38.0 + R });
+    expect(getCourtyardGroundY(33.0, 38.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
 
     // Walking South across Skybridge -> Right TERAS -> WC L2, KELAS 203, & KELAS 204
     const enterRightTeras = resolvePlayerMovement(
       25.9,
-      48.0,
+      48.0 + R,
       27.0,
-      52.8,
+      52.8 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(enterRightTeras).toEqual({ x: 27.0, z: 52.8 });
+    expect(enterRightTeras).toEqual({ x: 27.0, z: 52.8 + R });
     const enterL2Wc = resolvePlayerMovement(
       27.0,
-      52.8,
+      52.8 + R,
       27.0,
-      58.0,
+      58.0 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(enterL2Wc).toEqual({ x: 27.0, z: 58.0 });
-    expect(getCourtyardGroundY(27.0, 58.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+    expect(enterL2Wc).toEqual({ x: 27.0, z: 58.0 + R });
+    expect(getCourtyardGroundY(27.0, 58.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
 
     const enterKelas203 = resolvePlayerMovement(
       33.65,
-      52.8,
+      52.8 + R,
       33.65,
-      58.0,
+      58.0 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(enterKelas203).toEqual({ x: 33.65, z: 58.0 });
-    expect(getCourtyardGroundY(33.65, 58.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+    expect(enterKelas203).toEqual({ x: 33.65, z: 58.0 + R });
+    expect(getCourtyardGroundY(33.65, 58.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
 
     const enterKelas204 = resolvePlayerMovement(
       41.35,
-      52.8,
+      52.8 + R,
       41.35,
-      58.0,
+      58.0 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
       [false, false, false, false],
       COURTYARD_L2_FLOOR_Y
     );
-    expect(enterKelas204).toEqual({ x: 41.35, z: 58.0 });
-    expect(getCourtyardGroundY(41.35, 58.0, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
+    expect(enterKelas204).toEqual({ x: 41.35, z: 58.0 + R });
+    expect(getCourtyardGroundY(41.35, 58.0 + R, COURTYARD_L2_FLOOR_Y)).toBeCloseTo(COURTYARD_L2_FLOOR_Y, 2);
 
     // L2 skybridge East parapet prevents falling off into inner atrium
     const blockedL2Rail = resolvePlayerMovement(
       26.8,
-      48.0,
+      48.0 + R,
       27.9,
-      48.0,
+      48.0 + R,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
       true,
@@ -1036,36 +1043,38 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
   });
 
   it('connects Kampus Dago UNIKOM straight RIGHT (-Z) down real-life Jl. Dipati Ukur (~72m) to UNIKOM Gedung (Miracle & Smart Building) across the street', () => {
+    const sx = DIPATI_UKUR_SHIFT_X;
     // 1. Walk straight out of Lapang Parkir through the open Kampus Dago UNIKOM Main Gate onto Jl. Dipati Ukur
-    const exitKampusDagoGate = resolvePlayerMovement(-24.0, 45.6, -34.5, 45.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(exitKampusDagoGate).toEqual({ x: -34.5, z: 45.6 });
-    expect(getCourtyardGroundY(-38.5, 45.6)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
-    expect(getCourtyardGroundY(-31.6, 20.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    const exitKampusDagoGate = resolvePlayerMovement(-24.0, 45.6, -34.5 + sx, 45.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(exitKampusDagoGate).toEqual({ x: -34.5 + sx, z: 45.6 });
+    expect(getCourtyardGroundY(-38.5 + sx, 45.6)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    expect(getCourtyardGroundY(-31.6 + sx, 20.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
     // 2. Turn RIGHT (-Z) and walk straight down Jl. Dipati Ukur (~72m to UNIKOM Miracle, ~130m to Smart Building entrance)
-    const toUnikomMiracle = resolvePlayerMovement(-38.5, 45.6, -38.5, -44.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(toUnikomMiracle).toEqual({ x: -38.5, z: -44.0 });
+    const toUnikomMiracle = resolvePlayerMovement(-38.5 + sx, 45.6, -38.5 + sx, -44.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(toUnikomMiracle).toEqual({ x: -38.5 + sx, z: -44.0 });
 
-    const toSmartBuildingRoad = resolvePlayerMovement(-38.5, -44.0, -38.5, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(toSmartBuildingRoad).toEqual({ x: -38.5, z: -85.0 });
+    const toSmartBuildingRoad = resolvePlayerMovement(-38.5 + sx, -44.0, -38.5 + sx, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(toSmartBuildingRoad).toEqual({ x: -38.5 + sx, z: -85.0 });
 
     // 3. Cross Jl. Dipati Ukur onto UNIKOM Gedung Baru Granite Forecourt Plaza (opposite side of street!) & stop cleanly at building facade
-    const ontoUnikomPlaza = resolvePlayerMovement(-38.5, -85.0, -51.5, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ontoUnikomPlaza).toEqual({ x: -51.5, z: -85.0 });
-    expect(getCourtyardGroundY(-51.5, -85.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    const ontoUnikomPlaza = resolvePlayerMovement(-38.5 + sx, -85.0, -51.5 + sx, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoUnikomPlaza).toEqual({ x: -51.5 + sx, z: -85.0 });
+    expect(getCourtyardGroundY(-51.5 + sx, -85.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const blockedSmartLobby = resolvePlayerMovement(-53.2, -85.0, -55.0, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedSmartLobby.x).toBe(-53.2);
+    const blockedSmartLobby = resolvePlayerMovement(-53.2 + sx, -85.0, -55.0 + sx, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSmartLobby.x).toBe(-53.2 + sx);
 
     // 3B. Verify roadside gerobak & UNIKOM plaza planter colliders block walking through props
-    const blockedGerobak = resolvePlayerMovement(-31.6, -38.0, -30.5, -38.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedGerobak.x).toBe(-31.6);
-    const blockedPlanter = resolvePlayerMovement(-46.8, -33.0, -48.2, -33.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedPlanter.x).toBe(-46.8);
+    const blockedGerobak = resolvePlayerMovement(-31.6 + sx, -38.0, -30.5 + sx, -38.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedGerobak.x).toBe(-31.6 + sx);
+    const blockedPlanter = resolvePlayerMovement(-46.8 + sx, -33.0, -48.2 + sx, -33.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedPlanter.x).toBe(-46.8 + sx);
 
-    // 3C. Walk onto Unikommart (Alfamart) parking apron beside Gedung Hits Radio & verify building/SUV colliders
-    const ontoUnikommartApron = resolvePlayerMovement(-31.5, -3.5, -25.0, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    // 3C. Walk onto Unikommart (Alfamart) parking apron beside Gedung Hits Radio & verify 3m deeper setback + building/SUV colliders
+    const ontoUnikommartApron = resolvePlayerMovement(-31.5 + sx, -3.5, -25.0, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(ontoUnikommartApron).toEqual({ x: -25.0, z: -3.5 });
+    expect(getCourtyardGroundY(-32.0, -3.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
     expect(getCourtyardGroundY(-25.0, -3.5)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
     const blockedUnikommartWall = resolvePlayerMovement(-21.2, -3.5, -19.5, -3.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -1075,59 +1084,59 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(blockedUnikommartSuv.z).toBeLessThan(0.45);
 
     // 3D. Walk smoothly from Jl. Dipati Ukur West sidewalk into shifted Warung Nasi SPG forecourt & through open sliding doorway into tiled interior
-    const ontoWarungSpgForecourt = resolvePlayerMovement(-46.2, -20.1, -49.5, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ontoWarungSpgForecourt).toEqual({ x: -49.5, z: -20.1 });
-    expect(getCourtyardGroundY(-49.5, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    const ontoWarungSpgForecourt = resolvePlayerMovement(-46.2 + sx, -20.1, -49.5 + sx, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoWarungSpgForecourt).toEqual({ x: -49.5 + sx, z: -20.1 });
+    expect(getCourtyardGroundY(-49.5 + sx, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const insideWarungSpg = resolvePlayerMovement(-49.5, -20.1, -54.5, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(insideWarungSpg).toEqual({ x: -54.5, z: -20.1 });
-    expect(getCourtyardGroundY(-54.5, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    const insideWarungSpg = resolvePlayerMovement(-49.5 + sx, -20.1, -54.5 + sx, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(insideWarungSpg).toEqual({ x: -54.5 + sx, z: -20.1 });
+    expect(getCourtyardGroundY(-54.5 + sx, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
     // Verify cyan-circle north dividing wall & interior food display vitrine block cleanly
-    const blockedWarungNorthWall = resolvePlayerMovement(-49.5, -22.5, -49.5, -23.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const blockedWarungNorthWall = resolvePlayerMovement(-49.5 + sx, -22.5, -49.5 + sx, -23.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedWarungNorthWall.z).toBe(-22.5);
-    const blockedWarungEtalase = resolvePlayerMovement(-53.5, -20.1, -53.5, -21.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const blockedWarungEtalase = resolvePlayerMovement(-53.5 + sx, -20.1, -53.5 + sx, -21.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedWarungEtalase.z).toBe(-20.1);
 
     // 3E. Walk smoothly off Jl. Dipati Ukur sidewalk down BOTH widened descending basement ramps on Miracle's right side!
     // Ramp #1 (z = -56.8..-59.75 wide mouth -> z = -58.35 gate): widened Miracle descending concrete basement ramp
-    const ramp1WideMouth = resolvePlayerMovement(-49.2, -57.2, -49.2, -59.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ramp1WideMouth).toEqual({ x: -49.2, z: -59.1 });
-    expect(getCourtyardGroundY(-49.2, -57.4)).toBeLessThan(COURTYARD_UPPER_Y + 0.05);
-    const ramp1MidSpan = resolvePlayerMovement(-51.5, -57.2, -51.5, -60.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ramp1MidSpan).toEqual({ x: -51.5, z: -60.2 });
+    const ramp1WideMouth = resolvePlayerMovement(-49.2 + sx, -57.2, -49.2 + sx, -59.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ramp1WideMouth).toEqual({ x: -49.2 + sx, z: -59.1 });
+    expect(getCourtyardGroundY(-49.2 + sx, -57.4)).toBeLessThan(COURTYARD_UPPER_Y + 0.05);
+    const ramp1MidSpan = resolvePlayerMovement(-51.5 + sx, -57.2, -51.5 + sx, -60.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ramp1MidSpan).toEqual({ x: -51.5 + sx, z: -60.2 });
 
-    const miracleRampMid = resolvePlayerMovement(-46.2, -58.35, -53.0, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(miracleRampMid).toEqual({ x: -53.0, z: -58.35 });
-    expect(getCourtyardGroundY(-53.0, -58.35)).toBeLessThan(COURTYARD_UPPER_Y - 0.65);
+    const miracleRampMid = resolvePlayerMovement(-46.2 + sx, -58.35, -53.0 + sx, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(miracleRampMid).toEqual({ x: -53.0 + sx, z: -58.35 });
+    expect(getCourtyardGroundY(-53.0 + sx, -58.35)).toBeLessThan(COURTYARD_UPPER_Y - 0.65);
 
-    const miracleRampGateFront = resolvePlayerMovement(-53.0, -58.35, -57.8, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(miracleRampGateFront).toEqual({ x: -57.8, z: -58.35 });
-    expect(getCourtyardGroundY(-57.8, -58.35)).toBeLessThan(COURTYARD_UPPER_Y - 1.35);
+    const miracleRampGateFront = resolvePlayerMovement(-53.0 + sx, -58.35, -57.8 + sx, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(miracleRampGateFront).toEqual({ x: -57.8 + sx, z: -58.35 });
+    expect(getCourtyardGroundY(-57.8 + sx, -58.35)).toBeLessThan(COURTYARD_UPPER_Y - 1.35);
 
-    const blockedIronGate = resolvePlayerMovement(-57.8, -58.35, -59.2, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedIronGate.x).toBeGreaterThan(-58.55);
+    const blockedIronGate = resolvePlayerMovement(-57.8 + sx, -58.35, -59.2 + sx, -58.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedIronGate.x).toBeGreaterThan(-58.55 + sx);
 
     // Ramp #2 (wide street mouth z = -59.80..-65.92 funneling into -62.08..-65.55 portal):
-    const wideRampMouthSpan = resolvePlayerMovement(-49.2, -60.3, -49.2, -65.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(wideRampMouthSpan).toEqual({ x: -49.2, z: -65.1 });
-    expect(getCourtyardGroundY(-49.2, -60.3)).toBeLessThan(COURTYARD_UPPER_Y);
-    expect(getCourtyardGroundY(-49.2, -65.1)).toBeLessThan(COURTYARD_UPPER_Y);
+    const wideRampMouthSpan = resolvePlayerMovement(-49.2 + sx, -60.3, -49.2 + sx, -65.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(wideRampMouthSpan).toEqual({ x: -49.2 + sx, z: -65.1 });
+    expect(getCourtyardGroundY(-49.2 + sx, -60.3)).toBeLessThan(COURTYARD_UPPER_Y);
+    expect(getCourtyardGroundY(-49.2 + sx, -65.1)).toBeLessThan(COURTYARD_UPPER_Y);
 
-    const downBasementMid = resolvePlayerMovement(-46.2, -63.15, -53.7, -63.15, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(downBasementMid).toEqual({ x: -53.7, z: -63.15 });
-    expect(getCourtyardGroundY(-53.7, -63.15)).toBeLessThan(COURTYARD_UPPER_Y - 1.0);
+    const downBasementMid = resolvePlayerMovement(-46.2 + sx, -63.15, -53.7 + sx, -63.15, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(downBasementMid).toEqual({ x: -53.7 + sx, z: -63.15 });
+    expect(getCourtyardGroundY(-53.7 + sx, -63.15)).toBeLessThan(COURTYARD_UPPER_Y - 1.0);
 
-    const intoBasementPortal = resolvePlayerMovement(-53.7, -63.15, -60.5, -63.15, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(intoBasementPortal).toEqual({ x: -60.5, z: -63.15 });
-    const basementFloorY = getCourtyardGroundY(-60.5, -63.15);
+    const intoBasementPortal = resolvePlayerMovement(-53.7 + sx, -63.15, -60.5 + sx, -63.15, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(intoBasementPortal).toEqual({ x: -60.5 + sx, z: -63.15 });
+    const basementFloorY = getCourtyardGroundY(-60.5 + sx, -63.15);
     expect(basementFloorY).toBeLessThan(COURTYARD_UPPER_Y - 2.2);
 
     // Explore deep inside the underground basement garage under Smart Building using basement floor elevation
     const insideBasementGarage = resolvePlayerMovement(
-      -60.5,
+      -60.5 + sx,
       -63.15,
-      -66.0,
+      -66.0 + sx,
       -70.0,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
@@ -1135,14 +1144,14 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       [false, false, false, false],
       basementFloorY
     );
-    expect(insideBasementGarage).toEqual({ x: -66.0, z: -70.0 });
-    expect(getCourtyardGroundY(-66.0, -70.0, basementFloorY)).toBeCloseTo(basementFloorY, 3);
+    expect(insideBasementGarage).toEqual({ x: -66.0 + sx, z: -70.0 });
+    expect(getCourtyardGroundY(-66.0 + sx, -70.0, basementFloorY)).toBeCloseTo(basementFloorY, 3);
 
     // Underground West concrete wall stops player cleanly
     const blockedBasementWest = resolvePlayerMovement(
-      -74.5,
+      -74.5 + sx,
       -69.0,
-      -75.8,
+      -75.8 + sx,
       -69.0,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
@@ -1150,15 +1159,15 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       [false, false, false, false],
       basementFloorY
     );
-    expect(blockedBasementWest.x).toBeGreaterThan(-75.2);
+    expect(blockedBasementWest.x).toBeGreaterThan(-75.2 + sx);
 
     // 3F. Walk smoothly along the 1-car-wide S-curved UNIKOM Smart Building lobby driveway (South entry -> Porte-Cochere -> North exit)
-    const lobbySouthEntry = resolvePlayerMovement(-46.5, -66.9, -51.6, -67.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(lobbySouthEntry).toEqual({ x: -51.6, z: -67.35 });
-    const lobbyPorteDropoff = resolvePlayerMovement(-54.5, -75.0, -54.5, -91.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(lobbyPorteDropoff).toEqual({ x: -54.5, z: -91.6 });
-    const lobbyNorthExit = resolvePlayerMovement(-51.6, -116.5, -46.5, -117.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(lobbyNorthExit).toEqual({ x: -46.5, z: -117.0 });
+    const lobbySouthEntry = resolvePlayerMovement(-46.5 + sx, -66.9, -51.6 + sx, -67.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(lobbySouthEntry).toEqual({ x: -51.6 + sx, z: -67.35 });
+    const lobbyPorteDropoff = resolvePlayerMovement(-54.5 + sx, -75.0, -54.5 + sx, -91.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(lobbyPorteDropoff).toEqual({ x: -54.5 + sx, z: -91.6 });
+    const lobbyNorthExit = resolvePlayerMovement(-51.6 + sx, -116.5, -46.5 + sx, -117.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(lobbyNorthExit).toEqual({ x: -46.5 + sx, z: -117.0 });
 
     // 4. Verify all real-life satellite-matched Bandung street & UNIKOM Gedung 3D landmarks exist in the scene
     const scene = new THREE.Scene();
@@ -1189,7 +1198,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       const hitsLab = box.max.x > -8.0 && box.max.z > -8.0 && box.min.z < 8.0;
       const hitsKios = box.max.x > -11.8 && box.max.z > -2.0 && box.min.z < 5.0;
       const hitsLowerCourtyard = box.max.x > -13.0 && box.max.z > 7.5 && box.min.z < 32.0;
-      const hitsUpperCarLot = box.max.x > -24.5 && box.max.z > 31.0 && box.min.z < 40.0;
+      const hitsUpperCarLot = box.max.x > -24.5 && box.max.z > 37.1 && box.min.z < 40.0;
       if (hitsLab || hitsKios || hitsLowerCourtyard || hitsUpperCarLot) {
         intrudingMeshes.push(mesh.name || 'unnamed');
       }
@@ -1202,32 +1211,35 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
   });
 
   it('audits all corridor buildings & obstacles for zero invisible walls and solid anti-walkthrough colliders', () => {
-    // 1. Open Hits Unikom Radio parking aprons are completely walkable at street elevation (no stale invisible wall!)
-    const walkToAnnexApron = resolvePlayerMovement(-30.5, 18.0, -26.5, 18.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const sx = DIPATI_UKUR_SHIFT_X;
+    // 1. Open Hits Unikom Radio parking aprons are completely walkable at street elevation including the +3m setback (no stale invisible wall!)
+    const walkToAnnexApron = resolvePlayerMovement(-30.5 + sx, 18.0, -26.5, 18.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(walkToAnnexApron).toEqual({ x: -26.5, z: 18.0 });
+    expect(getCourtyardGroundY(-31.5, 18.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
     expect(getCourtyardGroundY(-26.5, 18.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
 
     const walkToMainApron = resolvePlayerMovement(-26.5, 18.0, -27.0, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(walkToMainApron).toEqual({ x: -27.0, z: 28.0 });
+    expect(getCourtyardGroundY(-31.5, 28.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
     expect(getCourtyardGroundY(-27.0, 28.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
 
     // 2. Solid walls stop players cleanly without walking through visible buildings or barriers
     const blockedHitsAnnex = resolvePlayerMovement(-26.5, 18.0, -23.0, 18.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedHitsAnnex.x).toBeLessThanOrEqual(-24.45);
 
-    const blockedHitsMain = resolvePlayerMovement(-27.0, 28.0, -24.0, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedHitsMain.x).toBeLessThanOrEqual(-25.4);
+    const blockedHitsMain = resolvePlayerMovement(-27.0, 28.0, -21.5, 28.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedHitsMain.x).toBeLessThanOrEqual(-22.85);
 
-    const blockedMasjid = resolvePlayerMovement(-46.0, 5.5, -48.5, 5.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedMasjid.x).toBeGreaterThanOrEqual(-47.2);
+    const blockedMasjid = resolvePlayerMovement(-46.0 + sx, 5.5, -48.5 + sx, 5.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedMasjid.x).toBeGreaterThanOrEqual(-47.2 + sx);
 
-    const blockedOppositeSmart = resolvePlayerMovement(-31.0, -83.5, -28.5, -83.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedOppositeSmart.x).toBeLessThanOrEqual(-29.8);
+    const blockedOppositeSmart = resolvePlayerMovement(-31.0 + sx, -83.5, -28.5 + sx, -83.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedOppositeSmart.x).toBeLessThanOrEqual(-29.8 + sx);
 
-    const blockedMiraclePlanter = resolvePlayerMovement(-48.5, -47.5, -50.5, -47.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedMiraclePlanter.x).toBeGreaterThanOrEqual(-49.45);
+    const blockedMiraclePlanter = resolvePlayerMovement(-48.5 + sx, -47.5, -50.5 + sx, -47.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedMiraclePlanter.x).toBeGreaterThanOrEqual(-49.45 + sx);
 
-    const blockedMiracleChain = resolvePlayerMovement(-48.0, -54.0, -48.95, -54.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedMiracleChain.x).toBeGreaterThanOrEqual(-48.65);
+    const blockedMiracleChain = resolvePlayerMovement(-48.0 + sx, -54.0, -48.95 + sx, -54.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedMiracleChain.x).toBeGreaterThanOrEqual(-48.65 + sx);
   });
 });

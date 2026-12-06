@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { COURTYARD_SOUTH_OFFSET, COURTYARD_UPPER_Y } from './labLayout';
+import {
+  COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
+  COURTYARD_SOUTH_OFFSET,
+  COURTYARD_UPPER_Y,
+  DIPATI_UKUR_SHIFT_X,
+} from './labLayout';
 import { createOpenSourceCarManager, type OpenSourceCarVariant } from './OpenSourceCarLoader';
 import {
   createOpenSourceMotorcycleManager,
@@ -420,8 +425,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       dirZ,
       minZ: -134,
       maxZ: 82,
-      roadMinX: -44.45,
-      roadMaxX: -34.05,
+      roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
+      roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
       currentSpeed: speed,
       halfWidth: 0.9,
@@ -517,8 +522,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       dirZ,
       minZ: -134,
       maxZ: 82,
-      roadMinX: -44.45,
-      roadMaxX: -34.05,
+      roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
+      roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
       currentSpeed: speed,
       halfWidth: 0.92,
@@ -621,8 +626,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       dirZ,
       minZ: -134,
       maxZ: 82,
-      roadMinX: -44.45,
-      roadMaxX: -34.05,
+      roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
+      roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
       currentSpeed: speed,
       halfWidth: 0.44,
@@ -664,20 +669,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     trafficAgents.push(agent);
   };
 
-  // Widened 12.8m Jl. Dipati Ukur lanes: Southbound cars (-36.8) / bikes (-34.8) clear of East 1.65m bike lane (-34.10..-32.45),
-  // Northbound cars (-41.8) / bikes (-43.5) strictly West of asymmetric centerline (-39.20)!
-  buildBandungAngkot('WestTrafficAngkotSouth', -36.8, 22.0, 1, 5.4);
-  buildTrafficCar('WestTrafficSedanWhite', -36.8, -68.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
-  buildTrafficMotor('WestTrafficMotorFastSouth', -36.8, 4.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626, true);
-  buildTrafficMotor('WestTrafficMotorEastLane', -34.8, 14.0, 1, 7.6, carBlueMat, 'MATIC', 0x1d4ed8);
-  buildTrafficMotor('WestTrafficMotorEastSport', -34.8, -46.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b, true);
+  // Widened 12.8m Jl. Dipati Ukur lanes shifted by DIPATI_UKUR_SHIFT_X (-3.0m)
+  buildBandungAngkot('WestTrafficAngkotSouth', -36.8 + DIPATI_UKUR_SHIFT_X, 22.0, 1, 5.4);
+  buildTrafficCar('WestTrafficSedanWhite', -36.8 + DIPATI_UKUR_SHIFT_X, -68.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
+  buildTrafficMotor('WestTrafficMotorFastSouth', -36.8 + DIPATI_UKUR_SHIFT_X, 4.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626, true);
+  buildTrafficMotor('WestTrafficMotorEastLane', -34.8 + DIPATI_UKUR_SHIFT_X, 14.0, 1, 7.6, carBlueMat, 'MATIC', 0x1d4ed8);
+  buildTrafficMotor('WestTrafficMotorEastSport', -34.8 + DIPATI_UKUR_SHIFT_X, -46.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b, true);
 
-  buildBandungAngkot('WestTrafficAngkotNorth', -41.8, 64.0, -1, 5.3);
-  buildTrafficCar('WestTrafficHatchRed', -41.8, 18.0, -1, 5.7, carRedMat, 'HATCHBACK', 0xdc2626);
-  buildTrafficCar('WestTrafficSedanSilver', -41.8, -56.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
-  buildTrafficMotor('WestTrafficMotorFastNorth', -41.8, 36.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7, true);
-  buildTrafficMotor('WestTrafficMotorWestLane', -43.5, -8.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
-  buildTrafficMotor('WestTrafficMotorWestStreet', -43.5, 48.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
+  buildBandungAngkot('WestTrafficAngkotNorth', -41.8 + DIPATI_UKUR_SHIFT_X, 64.0, -1, 5.3);
+  buildTrafficCar('WestTrafficHatchRed', -41.8 + DIPATI_UKUR_SHIFT_X, 18.0, -1, 5.7, carRedMat, 'HATCHBACK', 0xdc2626);
+  buildTrafficCar('WestTrafficSedanSilver', -41.8 + DIPATI_UKUR_SHIFT_X, -56.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
+  buildTrafficMotor('WestTrafficMotorFastNorth', -41.8 + DIPATI_UKUR_SHIFT_X, 36.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7, true);
+  buildTrafficMotor('WestTrafficMotorWestLane', -43.5 + DIPATI_UKUR_SHIFT_X, -8.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
+  buildTrafficMotor('WestTrafficMotorWestStreet', -43.5 + DIPATI_UKUR_SHIFT_X, 48.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
 
   group.add(trafficGroup);
 
@@ -851,7 +855,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMahasiswa3',
     x: 10.4,
     y: COURTYARD_UPPER_Y,
-    z: 45.4 + S,
+    z: 45.4 + S + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
     rotY: -Math.PI / 2,
     variant: 'female',
     behavior: 'SEATED_BENCH',
@@ -863,7 +867,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   // 2C. Realistic Walking Bandung Pedestrians centered cleanly on 2.30m Jl. Dipati Ukur sidewalks!
   registerNpc({
     name: 'NpcPedestrianDago',
-    x: -31.65,
+    x: -31.65 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: 12.0,
     rotY: 0,
@@ -876,7 +880,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcPedestrianDipatiUkur',
-    x: -46.05,
+    x: -46.05 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -56.0,
     rotY: Math.PI,
@@ -889,7 +893,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcPedestrianUnikomPlaza',
-    x: -46.25,
+    x: -46.25 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -72.0,
     rotY: 0,
@@ -902,7 +906,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcPedestrianUnikommart',
-    x: -31.65,
+    x: -31.65 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -8.0,
     rotY: Math.PI,
@@ -914,10 +918,10 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     patrol: { axis: 'z', min: -26.0, max: 28.0, speed: 1.35, dir: -1 },
   });
 
-  // 2D. 8 Realistic Rigged GLB UNIKOM Students across the deep Gedung Miracle Cobble Plaza (+2.0m left shift matched!)
+  // 2D. 8 Realistic Rigged GLB UNIKOM Students across the deep Gedung Miracle Cobble Plaza
   registerNpc({
     name: 'NpcMiracleStudent1',
-    x: -56.1,
+    x: -56.1 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -52.6,
     rotY: Math.PI * 0.45,
@@ -930,7 +934,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleStudent2',
-    x: -55.4,
+    x: -55.4 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -54.8,
     rotY: Math.PI * 0.32,
@@ -943,7 +947,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleStudent3',
-    x: -52.8,
+    x: -52.8 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -51.8,
     rotY: Math.PI * 0.58,
@@ -956,7 +960,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleStudent4',
-    x: -53.2,
+    x: -53.2 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -54.6,
     rotY: Math.PI * 0.5,
@@ -970,7 +974,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleStudent5',
-    x: -51.2,
+    x: -51.2 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -52.8,
     rotY: Math.PI * 0.42,
@@ -983,7 +987,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleStudent6',
-    x: -48.6,
+    x: -48.6 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -52.2,
     rotY: Math.PI * 0.64,
@@ -996,7 +1000,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleStudent7',
-    x: -48.2,
+    x: -48.2 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -54.0,
     rotY: Math.PI * 0.28,
@@ -1009,7 +1013,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleStudent8',
-    x: -47.4,
+    x: -47.4 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -55.2,
     rotY: Math.PI * 0.52,
@@ -1024,7 +1028,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   // 2E. 5 Rigged GLB Human Scale-Anchor Students framing the UNIKOM Smart Building 14-stripe Zebra Crossing (Street View match!)
   registerNpc({
     name: 'NpcZebraCrossStudent',
-    x: -44.1,
+    x: -44.1 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y,
     z: -65.4,
     rotY: Math.PI * 0.45,
@@ -1037,7 +1041,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartSidewalkGirl1',
-    x: -46.05,
+    x: -46.05 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -68.4,
     rotY: Math.PI,
@@ -1050,7 +1054,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartSidewalkGirl2',
-    x: -46.45,
+    x: -46.45 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -69.1,
     rotY: Math.PI * 0.95,
@@ -1063,7 +1067,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcZebraEastStudent1',
-    x: -31.25,
+    x: -31.25 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -61.8,
     rotY: -Math.PI * 0.35,
@@ -1076,7 +1080,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcZebraEastStudent2',
-    x: -31.45,
+    x: -31.45 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
     z: -60.5,
     rotY: -Math.PI * 0.55,
@@ -1092,7 +1096,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   const unikommartSwY = COURTYARD_UPPER_Y + 0.08;
   registerNpc({
     name: 'NpcUnikommartPylonGirl',
-    x: -30.55,
+    x: -30.55 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -12.8,
     rotY: -Math.PI * 0.45,
@@ -1105,7 +1109,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcUnikommartGroup1',
-    x: -28.9,
+    x: -28.9 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -10.3,
     rotY: -Math.PI * 0.42,
@@ -1118,7 +1122,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcUnikommartGroup2',
-    x: -28.5,
+    x: -28.5 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -8.8,
     rotY: -Math.PI * 0.55,
@@ -1131,7 +1135,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcUnikommartGroup3',
-    x: -27.7,
+    x: -27.7 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -8.1,
     rotY: -Math.PI * 0.62,
@@ -1144,7 +1148,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcUnikommartSeatedCube',
-    x: -30.98,
+    x: -30.98 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -1.6,
     rotY: -Math.PI * 0.5,
@@ -1186,7 +1190,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   // 7 Sidewalk group students walking/hanging out along the widened Smart Building medallion sidewalk
   registerNpc({
     name: 'NpcSmartWalkStudent1',
-    x: -46.25,
+    x: -46.25 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -84.0,
     rotY: Math.PI * 0.15,
@@ -1199,7 +1203,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartWalkStudent2',
-    x: -45.85,
+    x: -45.85 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -84.9,
     rotY: Math.PI * 0.28,
@@ -1212,7 +1216,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartWalkStudent3',
-    x: -46.45,
+    x: -46.45 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -85.5,
     rotY: Math.PI * 0.22,
@@ -1225,7 +1229,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartWalkStudent4',
-    x: -45.65,
+    x: -45.65 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -86.8,
     rotY: Math.PI * 0.12,
@@ -1238,7 +1242,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartWalkStudent5',
-    x: -46.3,
+    x: -46.3 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -87.7,
     rotY: Math.PI * 0.35,
@@ -1251,7 +1255,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartWalkStudent6',
-    x: -45.85,
+    x: -45.85 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -88.6,
     rotY: Math.PI * 0.25,
@@ -1264,7 +1268,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartWalkStudent7',
-    x: -46.15,
+    x: -46.15 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -89.4,
     rotY: Math.PI * 0.3,
@@ -1278,7 +1282,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   // 2 Lobby entrance visitors standing inside silver automatic sliding glass doors (centered at smartCenterZ = -91.6!)
   registerNpc({
     name: 'NpcSmartLobbyStudent1',
-    x: -57.2,
+    x: -57.2 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -91.2,
     rotY: Math.PI * 0.5,
@@ -1291,7 +1295,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartLobbyStudent2',
-    x: -57.1,
+    x: -57.1 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -92.0,
     rotY: Math.PI * 0.42,
@@ -1305,7 +1309,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   // 2 Students hanging out beside shifted North "OUT >>>" exit totem & stone retaining wall
   registerNpc({
     name: 'NpcSmartOutTotemStudent1',
-    x: -47.9,
+    x: -47.9 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -122.9,
     rotY: Math.PI * 0.45,
@@ -1318,7 +1322,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartOutTotemStudent2',
-    x: -47.6,
+    x: -47.6 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -123.8,
     rotY: Math.PI * 0.48,
@@ -1330,10 +1334,10 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.55,
   });
 
-  // 2H. 5 Rigged GLB Human Scale-Anchor NPCs at Gedung Miracle UTV & BNI (shifted +2.0m left with building!)
+  // 2H. 5 Rigged GLB Human Scale-Anchor NPCs at Gedung Miracle UTV & BNI
   registerNpc({
     name: 'NpcMiracleBniWalker',
-    x: -52.6,
+    x: -52.6 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -31.4,
     rotY: Math.PI * 0.48,
@@ -1346,7 +1350,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleFrontWhiteGuy',
-    x: -46.6,
+    x: -46.6 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -34.2,
     rotY: Math.PI * 0.25,
@@ -1359,7 +1363,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleFrontBeigeGuy',
-    x: -46.4,
+    x: -46.4 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -38.2,
     rotY: Math.PI * 0.18,
@@ -1372,7 +1376,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleAtmGirl',
-    x: -53.1,
+    x: -53.1 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -27.8,
     rotY: Math.PI * 0.85,
@@ -1385,7 +1389,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcMiracleBniDoorGirl',
-    x: -55.8,
+    x: -55.8 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -30.0,
     rotY: Math.PI * 0.52,
@@ -1400,7 +1404,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   // 2I. 3 Rigged GLB Human NPCs inside & outside shifted Warung Nasi SPG!
   registerNpc({
     name: 'NpcWarungSpgCashier',
-    x: -55.8,
+    x: -55.8 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -21.3,
     rotY: Math.PI * 0.45,
@@ -1413,7 +1417,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcWarungSpgDiner',
-    x: -55.2,
+    x: -55.2 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -19.3,
     rotY: -Math.PI * 0.5,
@@ -1426,7 +1430,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcWarungSpgKioskBuyer',
-    x: -47.1,
+    x: -47.1 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
     z: -18.9,
     rotY: -Math.PI * 0.65,

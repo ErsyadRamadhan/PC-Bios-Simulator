@@ -5,7 +5,6 @@ export type TrafficManeuverState = 'CRUISE' | 'AVOID_PLAYER' | 'OVERTAKE';
 
 export const DEFAULT_ROAD_MIN_X = -43.0;
 export const DEFAULT_ROAD_MAX_X = -34.0;
-const ROAD_CENTER_X = -38.5;
 
 export interface TrafficAgent {
   id: string;
@@ -387,10 +386,12 @@ export function stepStreetTraffic(
             const passOffset = a.halfWidth + (a.kind === 'MOTOR' ? 0.88 : 1.02);
             const candRight = player.x + passOffset;
             const candLeft = player.x - passOffset;
-            // Prefer staying on own side of Jl. Dipati Ukur centerline (-38.5), else whichever has more road room
-            const ownSideSign = a.laneX >= ROAD_CENTER_X ? 1 : -1;
+            // Prefer staying on own side of road centerline, else whichever has more road room
+            const roadCenterX =
+              ((a.roadMinX ?? DEFAULT_ROAD_MIN_X) + (a.roadMaxX ?? DEFAULT_ROAD_MAX_X)) * 0.5;
+            const ownSideSign = a.laneX >= roadCenterX ? 1 : -1;
             const scoreCandidate = (cx: number): number => {
-              const onOwnSide = (cx - ROAD_CENTER_X) * ownSideSign >= 0 ? 0 : 3.2;
+              const onOwnSide = (cx - roadCenterX) * ownSideSign >= 0 ? 0 : 3.2;
               return onOwnSide + Math.abs(cx - ax);
             };
             const orderedCands =

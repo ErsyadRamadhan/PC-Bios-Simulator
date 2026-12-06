@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COURTYARD_UPPER_Y } from './labLayout';
+import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X } from './labLayout';
 import {
   attachFoliageWindSway,
   createBotanicalLeafClusterTexture,
@@ -812,6 +812,7 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   const roadGroup = new THREE.Group();
   roadGroup.name = 'JlDipatiUkurStraightCorridor';
+  roadGroup.position.x = DIPATI_UKUR_SHIFT_X;
 
   // Main straight Jl. Dipati Ukur asphalt (1:1 human-calibrated 12.80m wide: x = -44.90..-32.10, z = -220..+86)
   addBox(roadGroup, 12.8, 0.16, 306.0, -38.5, Y - 0.08, -67.0, asphaltMat, 'JlDipatiUkurAsphaltDeck');
@@ -954,6 +955,35 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 2.3, 0.16, 260.0, -30.95, SW_Y - 0.08, -88.0, sidewalkMat);
   addBox(roadGroup, 2.3, 0.16, 34.8, -30.95, SW_Y - 0.08, 66.6, sidewalkMat);
 
+  // Continuous Bandung striped grey/terracotta sidewalk overlay along East corridor (z = +14.20 .. +58.40)
+  const eastTerrazzoTex = (() => {
+    const res = makeCanvas(256, 256);
+    if (!res) return null;
+    const { canvas, ctx } = res;
+    const bands = ['#9fa5ab', '#b6bcc2', '#9a7e7b', '#b5babf', '#858c94', '#c2c6ca', '#9c827e', '#aab0b7'];
+    const bh = 256 / bands.length;
+    for (let b = 0; b < bands.length; b += 1) {
+      ctx.fillStyle = bands[b];
+      ctx.fillRect(0, b * bh, 256, bh);
+      ctx.strokeStyle = 'rgba(42, 46, 52, 0.32)';
+      ctx.lineWidth = 2;
+      for (let sx = 0; sx < 256; sx += 64) {
+        ctx.strokeRect(sx + 1, b * bh + 1, 62, bh - 2);
+      }
+    }
+    return trackTex(configureTex(canvas, 1, 5.2, true));
+  })();
+  const eastTerrazzoMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: eastTerrazzoTex ?? undefined,
+      roughness: 0.82,
+      metalness: 0.03,
+    })
+  );
+  addBox(roadGroup, 2.26, 0.006, 27.8, -30.95, SW_Y + 0.017, 28.1, eastTerrazzoMat);
+  addBox(roadGroup, 2.26, 0.006, 9.2, -30.95, SW_Y + 0.017, 53.8, eastTerrazzoMat);
+
   // Authentic Bandung black-and-white painted curbs (kanstin hitam-putih), split cleanly with flush drop-curb across UNIKOM vehicle entrance (z = -68.0..-56.8)
   addBox(roadGroup, 0.24, 0.18, 140.8, -44.9, SW_Y - 0.07, 13.6, curbMat);
   addBox(roadGroup, 0.24, 0.18, 150.0, -44.9, SW_Y - 0.07, -143.0, curbMat);
@@ -992,8 +1022,8 @@ export function buildDagoToUnikomStreetCorridor(
   };
   for (let bz = -130; bz <= 76; bz += 8.5) {
     if (bz >= 40 && bz <= 51) continue;
-    // Leave Unikommart expanded 1:1 frontage + right dining pavilion + Hits Unikom Radio parking courtyards completely open (z = -17.2 .. +34.0)
-    if (!(bz >= -17.2 && bz <= 34.0)) {
+    // Leave Unikommart expanded 1:1 frontage + Inkubator + HITS UNIKOM + Kampus Dago lot open (z = -17.2 .. +58.0)
+    if (!(bz >= -17.2 && bz <= 58.0)) {
       addBollard(-31.92, bz);
     }
     if (bz > -20 || bz < -123) {
@@ -1268,6 +1298,7 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   const westBuildings = new THREE.Group();
   westBuildings.name = 'DipatiUkurWestRukoRow';
+  westBuildings.position.x = DIPATI_UKUR_SHIFT_X;
 
   const westRukos: BandungShophouseSpec[] = [
     {
@@ -1456,6 +1487,7 @@ export function buildDagoToUnikomStreetCorridor(
     plazaTileMat,
     grassMat,
   });
+  unikomBuildings.group.position.x = DIPATI_UKUR_SHIFT_X;
   staticGroup.add(unikomBuildings.group);
 
   // =========================================================================
@@ -1467,7 +1499,7 @@ export function buildDagoToUnikomStreetCorridor(
   eastBuildings.name = 'DipatiUkurEastKampusSide';
 
   // Single low Bandung heritage tiled-roof house behind the South car-lot wall (z = 64..82)
-  buildBandungHouse(eastBuildings, -19.5, 73.0, 12.8, 5.2, 16.0, creamFacadeMat, roofRedMat, 'west');
+  buildBandungHouse(eastBuildings, -19.5 + DIPATI_UKUR_SHIFT_X, 73.0, 12.8, 5.2, 16.0, creamFacadeMat, roofRedMat, 'west');
 
   // Unikommart (Alfamart) real-life 1:1 deep-lot convenience store + 10.4m right yellow-flowering dining pavilion (z = -17.0 .. +14.2)
   const unikommart = buildUnikommartAlfamart({ y: SW_Y, anchorX: -19.8, anchorZ: -4.7 });
@@ -1482,11 +1514,12 @@ export function buildDagoToUnikomStreetCorridor(
   eastBuildings.add(hitsRadioMain.group);
 
   // Bandung tiled-roof heritage house strictly North of Unikommart (z = -28.3 .. -20.1, clear of banana tree & brick wall!)
-  buildBandungHouse(eastBuildings, -19.5, -24.2, 12.8, 5.4, 8.2, warmFacadeMat, roofBrownMat, 'west');
+  buildBandungHouse(eastBuildings, -19.5 + DIPATI_UKUR_SHIFT_X, -24.2, 12.8, 5.4, 8.2, warmFacadeMat, roofBrownMat, 'west');
 
   // Authentic Photo 2 dark wrought-iron street fence ("pagar besi") along East property edge opposite UNIKOM Miracle (z = -28 .. -68)
   const eastFenceGroup = new THREE.Group();
   eastFenceGroup.name = 'DipatiUkurEastIronFence';
+  eastFenceGroup.position.x = DIPATI_UKUR_SHIFT_X;
   addBox(eastFenceGroup, 0.28, 0.48, 39.2, -29.48, SW_Y + 0.24, -48.0, plainConcreteMat);
   addBox(eastFenceGroup, 0.08, 0.06, 39.2, -29.48, SW_Y + 1.98, -48.0, darkSlateMat);
   addBox(eastFenceGroup, 0.08, 0.06, 39.2, -29.48, SW_Y + 0.66, -48.0, darkSlateMat);
@@ -1502,7 +1535,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Student cafes, bank & printing across from UNIKOM Miracle (z = -32 .. -68, tucked cleanly behind iron fence!)
   const eastShops: BandungShophouseSpec[] = [
     {
-      x: -22.2,
+      x: -22.2 + DIPATI_UKUR_SHIFT_X,
       z: -34.0,
       w: 11.4,
       h: 8.2,
@@ -1518,7 +1551,7 @@ export function buildDagoToUnikomStreetCorridor(
       line2: 'WIFI KENCANG • NONGKRONG',
     },
     {
-      x: -22.2,
+      x: -22.2 + DIPATI_UKUR_SHIFT_X,
       z: -46.0,
       w: 11.4,
       h: 8.8,
@@ -1535,7 +1568,7 @@ export function buildDagoToUnikomStreetCorridor(
       name: 'BankBriMandiriDipatiUkur',
     },
     {
-      x: -22.2,
+      x: -22.2 + DIPATI_UKUR_SHIFT_X,
       z: -60.0,
       w: 11.4,
       h: 7.8,
@@ -1557,6 +1590,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Bhinneka Shuttle Blue Diagonal Building + Circle K & K-Korner Pylon + CAFE & BILLIARD / Fórklik 3-Story Glass Pavilion + Gerobaks!
   // Keeps exact root name 'DipatiUkurOppositeWhiteHall' for labLayout.test.ts!
   const oppositeSmartBlock = buildDipatiUkurOppositeSmartBlock({ groundY: SW_Y });
+  oppositeSmartBlock.group.position.x = DIPATI_UKUR_SHIFT_X;
   eastBuildings.add(oppositeSmartBlock.group);
 
   // Rear Bandung terracotta-roofed houses strictly North of Lab (z = -66 .. -18)
@@ -1585,9 +1619,9 @@ export function buildDagoToUnikomStreetCorridor(
     g.add(sp);
     eastBuildings.add(g);
   };
-  addBandungGerobak(-30.5, -38.0, 'BATAGOR & CILOK', redAccentMat);
-  addBandungGerobak(-30.5, -56.0, 'ES CAMPUR & BUBUR', tealAccentMat);
-  addBandungGerobak(-30.5, -88.5, 'SOTO AYAM & ES KELAPA', unikomBlueMat);
+  addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -38.0, 'BATAGOR & CILOK', redAccentMat);
+  addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -56.0, 'ES CAMPUR & BUBUR', tealAccentMat);
+  addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -88.5, 'SOTO AYAM & ES KELAPA', unikomBlueMat);
 
   staticGroup.add(eastBuildings);
 
@@ -1598,6 +1632,7 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   const streetFurnGroup = new THREE.Group();
   streetFurnGroup.name = 'DipatiUkurBandungStreetFurniture';
+  streetFurnGroup.position.x = DIPATI_UKUR_SHIFT_X;
 
   const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.2, 0.34, 1, 9));
   const branchGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.16, 1, 7));
@@ -1710,7 +1745,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Continuous lush green towering Angsana tree corridor tucked cleanly at East sidewalk edge
   // (z = +2.8 and -11.5 land dead-center inside Unikommart's two sidewalk planters & staghorn ferns 1:1!)
   const eastCorridorTrees: number[] = [
-    74, 62, 26.8, 2.8, -11.5, -20.0, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
+    74, 62, 32.6, 15.8, 2.8, -11.5, -20.0, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
     -124, -138, -154, -172, -190,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
@@ -1721,6 +1756,7 @@ export function buildDagoToUnikomStreetCorridor(
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
   canopyInst.name = 'BandungStreetBotanicalCanopies';
+  canopyInst.position.x = DIPATI_UKUR_SHIFT_X;
   const tmpColor = new THREE.Color();
   for (let i = 0; i < leafInstances.length; i += 1) {
     canopyInst.setMatrixAt(i, leafInstances[i].matrix);
@@ -2082,6 +2118,7 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   const parkedCarsGroup = new THREE.Group();
   parkedCarsGroup.name = 'DipatiUkurParkedCars';
+  parkedCarsGroup.position.x = DIPATI_UKUR_SHIFT_X;
   const curbsideCarManager = createOpenSourceCarManager();
   const parkedSpecs: Array<{
     x: number;
@@ -2295,8 +2332,8 @@ export function buildDagoToUnikomStreetCorridor(
       dirZ,
       minZ: -134,
       maxZ: 82,
-      roadMinX: -44.45,
-      roadMaxX: -34.05,
+      roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
+      roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
       currentSpeed: speed,
       halfWidth: 0.92,
@@ -2330,11 +2367,11 @@ export function buildDagoToUnikomStreetCorridor(
     trafficAgents.push(agent);
   };
 
-  addDipatiVehicle('DuTrafficAngkotSouth', -36.8, -24, 1, 5.8, true, 0x0d8a55, 'VAN');
-  addDipatiVehicle('DuTrafficHiAceRedSouth', -36.8, -82, 1, 5.6, false, 0xb91c1c, 'VAN', 4.65);
-  addDipatiVehicle('DuTrafficSedanSouth', -36.8, 66, 1, 5.8, false, 0xe2e8f0, 'SEDAN');
-  addDipatiVehicle('DuTrafficAngkotNorth', -41.8, -96, -1, 5.6, true, 0x0d8a55, 'VAN');
-  addDipatiVehicle('DuTrafficSuvNorth', -41.8, -20, -1, 5.6, false, 0x1e293b, 'SUV');
+  addDipatiVehicle('DuTrafficAngkotSouth', -36.8 + DIPATI_UKUR_SHIFT_X, -24, 1, 5.8, true, 0x0d8a55, 'VAN');
+  addDipatiVehicle('DuTrafficHiAceRedSouth', -36.8 + DIPATI_UKUR_SHIFT_X, -82, 1, 5.6, false, 0xb91c1c, 'VAN', 4.65);
+  addDipatiVehicle('DuTrafficSedanSouth', -36.8 + DIPATI_UKUR_SHIFT_X, 66, 1, 5.8, false, 0xe2e8f0, 'SEDAN');
+  addDipatiVehicle('DuTrafficAngkotNorth', -41.8 + DIPATI_UKUR_SHIFT_X, -96, -1, 5.6, true, 0x0d8a55, 'VAN');
+  addDipatiVehicle('DuTrafficSuvNorth', -41.8 + DIPATI_UKUR_SHIFT_X, -20, -1, 5.6, false, 0x1e293b, 'SUV');
   dynamicGroup.add(duTrafficGroup);
 
   const assetsReady = loadExternalModels

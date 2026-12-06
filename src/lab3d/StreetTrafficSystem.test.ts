@@ -10,6 +10,7 @@ import { RemoteAvatarManager } from './RemoteAvatarManager';
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import { buildUnikommartAlfamart } from './UnikommartBuilder';
 import { buildUnikomMiracleBuilding } from './UnikomMiracleBuilder';
+import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 
 function makeTrafficAgent(overrides: Partial<TrafficAgent> = {}): TrafficAgent {
   const root = new THREE.Group();
@@ -479,7 +480,7 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     mart.group.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(mart.group);
     expect(bounds.max.x).toBeLessThanOrEqual(-12.0);
-    expect(bounds.min.x).toBeGreaterThanOrEqual(-33.3);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-33.3 + DIPATI_UKUR_SHIFT_X);
     mart.dispose();
   });
 

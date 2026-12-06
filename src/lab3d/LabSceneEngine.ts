@@ -24,6 +24,7 @@ import {
   type WorkstationId,
 } from '../store/workstationRegistry';
 import {
+  DIPATI_UKUR_SHIFT_X,
   LECTURER_SEAT_POSE,
   MONITOR_SCREEN_HEIGHT,
   PLAYER_EYE_HEIGHT,
@@ -5397,7 +5398,7 @@ export class LabSceneEngine {
           lab.interactionMode === 'PAUSED' ||
           (outdoorBlend < 0.05 && !lab.glassDoorOpen);
         const streetProximity = THREE.MathUtils.clamp(
-          1 - Math.abs(this.playerPos.x - -38.5) / 48,
+          1 - Math.abs(this.playerPos.x - (-38.5 + DIPATI_UKUR_SHIFT_X)) / 48,
           0.22,
           1.0
         );

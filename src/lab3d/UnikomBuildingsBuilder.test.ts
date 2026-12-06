@@ -8,7 +8,7 @@ import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
-import { COURTYARD_UPPER_Y, getCourtyardGroundY } from './labLayout';
+import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, getCourtyardGroundY } from './labLayout';
 
 describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
   it('builds 1:1 Gedung Miracle and Gedung Baru Smart Building landmarks on the West side of Jl. Dipati Ukur', () => {
@@ -246,9 +246,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(custHeight).toBeGreaterThanOrEqual(1.7);
     expect(custHeight).toBeLessThanOrEqual(1.82);
 
-    // Unikommart sidewalk props must stay strictly on the trimmed 2.30m East sidewalk (x >= -32.2)
+    // Unikommart sidewalk props must stay strictly on the trimmed 2.30m East sidewalk (x >= -32.2 + DIPATI_UKUR_SHIFT_X)
     const martBounds = new THREE.Box3().setFromObject(mart.group);
-    expect(martBounds.min.x).toBeGreaterThanOrEqual(-32.2);
+    expect(martBounds.min.x).toBeGreaterThanOrEqual(-32.2 + DIPATI_UKUR_SHIFT_X);
 
     expect(() => mart.dispose()).not.toThrow();
   });
@@ -284,14 +284,15 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const halteTmb = street.staticGroup.getObjectByName('DipatiUkurHalteTmbUnikom');
     expect(halteTmb).toBeDefined();
     const halteBox = new THREE.Box3().setFromObject(halteTmb!);
-    expect(halteBox.min.x).toBeGreaterThanOrEqual(-32.2);
+    expect(halteBox.min.x).toBeGreaterThanOrEqual(-32.2 + DIPATI_UKUR_SHIFT_X);
 
     // Ground height synchronization: deep shifted Miracle plaza, expanded Unikommart apron, shifted Warung Nasi SPG, and widened asphalt edges
-    expect(getCourtyardGroundY(-55.5, -53.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
-    expect(getCourtyardGroundY(-54.5, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+    expect(getCourtyardGroundY(-55.5 + DIPATI_UKUR_SHIFT_X, -53.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+    expect(getCourtyardGroundY(-54.5 + DIPATI_UKUR_SHIFT_X, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
     expect(getCourtyardGroundY(-26.0, 5.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
-    expect(getCourtyardGroundY(-44.0, -50.0)).toBeCloseTo(COURTYARD_UPPER_Y, 4);
-    expect(getCourtyardGroundY(-33.0, -50.0)).toBeCloseTo(COURTYARD_UPPER_Y, 4);
+    expect(getCourtyardGroundY(-32.0, 5.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);
+    expect(getCourtyardGroundY(-44.0 + DIPATI_UKUR_SHIFT_X, -50.0)).toBeCloseTo(COURTYARD_UPPER_Y, 4);
+    expect(getCourtyardGroundY(-33.0 + DIPATI_UKUR_SHIFT_X, -50.0)).toBeCloseTo(COURTYARD_UPPER_Y, 4);
 
     expect(() => street.dispose()).not.toThrow();
   });
@@ -394,7 +395,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const totalHeight = bounds.max.y - swY;
     expect(totalHeight).toBeGreaterThanOrEqual(4.0);
     expect(totalHeight).toBeLessThanOrEqual(5.2);
-    expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9 + DIPATI_UKUR_SHIFT_X);
     expect(bounds.max.x).toBeLessThanOrEqual(-20.2);
     expect(bounds.min.z).toBeGreaterThanOrEqual(13.9);
     expect(bounds.max.z).toBeLessThanOrEqual(23.0);
@@ -422,10 +423,23 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const totalHeight = bounds.max.y - swY;
     expect(totalHeight).toBeGreaterThanOrEqual(4.8);
     expect(totalHeight).toBeLessThanOrEqual(6.2);
-    expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-29.9 + DIPATI_UKUR_SHIFT_X);
     expect(bounds.max.x).toBeLessThanOrEqual(-19.9);
     expect(bounds.min.z).toBeGreaterThanOrEqual(22.7);
-    expect(bounds.max.z).toBeLessThanOrEqual(33.9);
+    expect(bounds.max.z).toBeLessThanOrEqual(37.2);
+    expect(bounds.max.z - bounds.min.z).toBeGreaterThanOrEqual(14.0);
+
+    // Stage 3 human-scale validation against 1.70m porch reference model
+    const humanRef = station.group.getObjectByName('HitsRadioHumanScaleRef');
+    expect(humanRef).toBeDefined();
+    const humanBox = new THREE.Box3().setFromObject(humanRef!);
+    const humanH = humanBox.max.y - humanBox.min.y;
+    expect(humanH).toBeGreaterThanOrEqual(1.68);
+    expect(humanH).toBeLessThanOrEqual(1.72);
+    const verandaBounds = new THREE.Box3().setFromObject(
+      station.group.getObjectByName('HitsRadioMainColonialVeranda')!
+    );
+    expect(verandaBounds.max.y - swY).toBeGreaterThanOrEqual(3.2);
 
     expect(() => station.dispose()).not.toThrow();
   });

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
 export interface KampusDagoFrontOptions {
@@ -149,18 +150,19 @@ export function buildKampusDagoFrontParking(
   const zincMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x78828f, roughness: 0.52, metalness: 0.45 })
   );
-  const scooterRedMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.28 })
-  );
   const darkSlateMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1f242c, roughness: 0.75 })
   );
 
-  // 1. Open weathered paving-block driveway apron bridging widened Jl. Dipati Ukur (-32.10) into Kampus Dago lot (-25.10)
-  addBox(group, 7.0, 0.14, 20.0, -28.6, Y - 0.05, 47.5, pavingMat);
+  // 1. Open weathered paving-block driveway apron bridging Jl. Dipati Ukur (-32.80) into Kampus Dago lot (-25.10)
+  const apronWestX = -29.8 + DIPATI_UKUR_SHIFT_X;
+  const apronEastX = -25.1;
+  const apronW = apronEastX - apronWestX;
+  const apronCenterX = (apronWestX + apronEastX) * 0.5;
+  addBox(group, apronW, 0.14, 20.5, apronCenterX, Y - 0.05, 47.25, pavingMat);
   // Subtle faded double parking bay lines extending East across the open apron
   for (const lz of [43.5, 46.8, 50.1]) {
-    addBox(group, 4.2, 0.008, 0.12, -27.4, Y + 0.025, lz, fadedLineMat);
+    addBox(group, 6.2, 0.008, 0.12, -28.9, Y + 0.025, lz, fadedLineMat);
   }
 
   // 2. Two towering hero mossy Bandung street trees with hanging 3D staghorn ferns (tanduk rusa)
@@ -265,6 +267,21 @@ export function buildKampusDagoFrontParking(
       tree.add(puff);
     }
 
+    // Sidewalk concrete tree planter curb bed + lush yellow-green groundcover (Image 1)
+    addBox(tree, 1.28, 0.24, 3.1, 0, 0.12, 0, rustPostMat);
+    addBox(tree, 1.1, 0.26, 2.92, 0, 0.13, 0, mossPatchMat);
+    for (let g = 0; g < 10; g += 1) {
+      const gx = ((g % 2) * 2 - 1) * 0.34;
+      const gz = (Math.floor(g / 2) - 2) * 0.56;
+      const tuft = new THREE.Mesh(
+        trackGeo(new THREE.DodecahedronGeometry(0.18, 0)),
+        g % 2 === 0 ? canopyLightMat : canopyMidMat
+      );
+      tuft.scale.set(1.2, 0.65, 1.2);
+      tuft.position.set(gx, 0.28, gz);
+      tree.add(tuft);
+    }
+
     // Photo 1 iconic hanging staghorn ferns (tanduk rusa) mounted on street-facing (-X) mossy bark
     addStaghornFern(tree, -0.44, 2.55, -0.2, 0.15, 1.16);
     addStaghornFern(tree, -0.4, 2.95, 0.28, -0.25, 1.0);
@@ -272,107 +289,202 @@ export function buildKampusDagoFrontParking(
     group.add(tree);
   };
 
-  addHeroMossyStreetTree(-29.5, 38.4, 1);
-  addHeroMossyStreetTree(-29.5, 52.2, 2);
+  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 37.8, 1);
+  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 47.6, 2);
+  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 56.8, 3);
 
-  // 3. Leaning galvanized street utility pole & heavy bundled black overhead utility cables (Photo 1)
-  const telkomPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.055, 0.08, 7.4, 10)),
+  // Two pairs of square grey concrete sidewalk cube bollards (0.48m cubes matching Image 1 foreground)
+  for (const cz of [34.3, 35.1, 42.5, 43.4]) {
+    addBox(
+      group,
+      0.48,
+      0.46,
+      0.48,
+      -30.95 + DIPATI_UKUR_SHIFT_X,
+      SW_Y + 0.23,
+      cz,
+      rustPostMat,
+      undefined,
+      true
+    );
+  }
+
+  // Image 1 & 2 grassy earth berm + white 2-leg UNIVERSITAS KOMPUTER INDONESIA signboard (z = 37.3 .. 40.2)
+  addBox(group, 3.4, 0.36, 2.9, -26.9, Y + 0.14, 38.75, mossPatchMat, undefined, true);
+  const campusSignTex = makeCanvasTexture(textures, 512, 320, (ctx, w, h) => {
+    ctx.fillStyle = '#ece9e1';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(16, 16, w - 32, 68);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 22px sans-serif';
+    ctx.fillText('UNIVERSITAS KOMPUTER INDONESIA', w * 0.5, 50);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '900 32px sans-serif';
+    ctx.fillText('KAMPUS DAGO', w * 0.5, 148);
+    ctx.fillStyle = '#dc2626';
+    ctx.font = '800 24px sans-serif';
+    ctx.fillText('KAWASAN BEBAS NARKOBA', w * 0.5, 206);
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 18px sans-serif';
+    ctx.fillText('JL. DIPATI UKUR BANDUNG', w * 0.5, 266);
+  });
+  const campusSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: campusSignTex ?? undefined,
+      roughness: 0.55,
+    })
+  );
+  for (const lz of [38.45, 39.95]) {
+    addBox(group, 0.07, 2.45, 0.07, -25.8, Y + 1.225, lz, poleGalvMat, undefined, true);
+  }
+  addBox(group, 0.08, 1.18, 1.95, -25.8, Y + 1.82, 39.2, canopyLightMat, undefined, true);
+  const campusSignFace = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(1.88, 1.12)),
+    campusSignMat
+  );
+  campusSignFace.rotation.y = -Math.PI / 2;
+  campusSignFace.position.set(-25.85, Y + 1.82, 39.2);
+  group.add(campusSignFace);
+
+  // Orange safety traffic cone near campus signboard (Image 2 right)
+  const signConeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42 }));
+  const signCone = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(0.13, 0.58, 12)),
+    signConeMat
+  );
+  signCone.position.set(-27.2, Y + 0.31, 39.0);
+  signCone.castShadow = true;
+  group.add(signCone);
+
+  // 3. Utility poles & heavy bundled black overhead utility cables (z = 19.5 .. 58.0)
+  const galvPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.06, 0.085, 7.6, 10)),
     poleGalvMat
   );
-  telkomPole.position.set(-29.3, SW_Y + 3.65, 41.2);
-  telkomPole.rotation.x = -0.07; // characteristic slight lean matching Photo 1 left-center
-  group.add(telkomPole);
+  galvPole.position.set(-30.1 + DIPATI_UKUR_SHIFT_X, SW_Y + 3.8, 36.0);
+  group.add(galvPole);
+
+  const darkTelecomPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.085, 0.115, 8.8, 10)),
+    darkSlateMat
+  );
+  darkTelecomPole.position.set(-29.9 + DIPATI_UKUR_SHIFT_X, SW_Y + 4.4, 33.1);
+  group.add(darkTelecomPole);
 
   const cableSpecs: [number, number, number, number][] = [
-    [3.85, 0.24, 0.045, -29.45],
-    [3.92, 0.22, 0.04, -29.38],
-    [4.0, 0.28, 0.036, -29.52],
-    [4.45, 0.34, 0.022, -29.35],
-    [4.85, 0.3, 0.02, -29.42],
-    [5.18, 0.36, 0.018, -29.5],
+    [4.8, 0.36, 0.048, -29.95 + DIPATI_UKUR_SHIFT_X],
+    [4.95, 0.32, 0.042, -29.88 + DIPATI_UKUR_SHIFT_X],
+    [5.1, 0.38, 0.036, -30.02 + DIPATI_UKUR_SHIFT_X],
+    [5.45, 0.42, 0.024, -29.85 + DIPATI_UKUR_SHIFT_X],
+    [5.85, 0.38, 0.02, -29.92 + DIPATI_UKUR_SHIFT_X],
+    [6.18, 0.44, 0.018, -30.0 + DIPATI_UKUR_SHIFT_X],
   ];
   for (const [cy, sag, radius, cx] of cableSpecs) {
     const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(cx, SW_Y + cy, 33.5),
-      new THREE.Vector3(cx, SW_Y + cy - sag, 45.8),
+      new THREE.Vector3(cx, SW_Y + cy, 19.5),
+      new THREE.Vector3(cx, SW_Y + cy - sag, 38.8),
       new THREE.Vector3(cx, SW_Y + cy, 58.0)
     );
     const cable = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(curve, 16, radius, 6, false)),
+      trackGeo(new THREE.TubeGeometry(curve, 20, radius, 6, false)),
       cableBlackMat
     );
     group.add(cable);
   }
 
-  // 4. Low rustic rope-and-post barrier along South half of parking frontage (z = 49.4..57.0)
-  //    Leaves North/center driveway (z = 42.0..49.2) completely wide open!
-  const ropePostZs = [49.4, 51.8, 54.4, 57.0];
-  for (let i = 0; i < ropePostZs.length; i += 1) {
-    const pz = ropePostZs[i];
-    const post = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.035, 0.042, 0.82, 8)),
-      rustPostMat
-    );
-    post.position.set(-29.3, Y + 0.41, pz);
-    group.add(post);
+  // 4. Low rustic rope-and-post barrier (North segment z=37.4..41.5 + South segment z=49.4..57.0)
+  //    Leaves wide vehicle entry driveway (z = 41.5..49.4) completely open!
+  const addRopeSegmentGroup = (zs: readonly number[]) => {
+    const barrierX = -29.45 + DIPATI_UKUR_SHIFT_X;
+    for (let i = 0; i < zs.length; i += 1) {
+      const pz = zs[i];
+      const post = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.035, 0.042, 0.82, 8)),
+        rustPostMat
+      );
+      post.position.set(barrierX, Y + 0.41, pz);
+      group.add(post);
 
-    if (i < ropePostZs.length - 1) {
-      const nextZ = ropePostZs[i + 1];
-      const ropeCurve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(-29.3, Y + 0.68, pz),
-        new THREE.Vector3(-29.3, Y + 0.56, (pz + nextZ) * 0.5),
-        new THREE.Vector3(-29.3, Y + 0.68, nextZ)
-      );
-      const rope = new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(ropeCurve, 8, 0.015, 5, false)),
-        ropeMat
-      );
-      group.add(rope);
+      if (i < zs.length - 1) {
+        const nextZ = zs[i + 1];
+        const ropeCurve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(barrierX, Y + 0.68, pz),
+          new THREE.Vector3(barrierX, Y + 0.56, (pz + nextZ) * 0.5),
+          new THREE.Vector3(barrierX, Y + 0.68, nextZ)
+        );
+        group.add(
+          new THREE.Mesh(
+            trackGeo(new THREE.TubeGeometry(ropeCurve, 8, 0.015, 5, false)),
+            ropeMat
+          )
+        );
+      }
     }
-  }
+  };
+  addRopeSegmentGroup([37.4, 39.5, 41.5]);
+  addRopeSegmentGroup([49.4, 51.8, 54.4, 57.0]);
 
-  // 5. Right/South foreground corner rustic shelter overhang & parked red scooter (Photo 1 right)
-  addBox(group, 2.6, 0.14, 3.4, -26.4, Y + 2.65, 56.0, zincMat);
+  // 5. Right/South corner rustic gatehouse shelter, orange barrier box & 3 commuter scooters (Image 1 right)
+  addBox(group, 2.6, 0.14, 3.8, -26.4, Y + 2.65, 55.6, zincMat);
   for (const [sx, sz] of [
-    [-27.5, 54.5],
-    [-27.5, 57.5],
-    [-25.3, 54.5],
-    [-25.3, 57.5],
+    [-27.5, 53.8],
+    [-27.5, 57.4],
+    [-25.3, 53.8],
+    [-25.3, 57.4],
   ] as const) {
     addBox(group, 0.12, 2.65, 0.12, sx, Y + 1.325, sz, shelterWoodMat);
   }
-  // Parked red commuter scooter peeking on far right edge (1:1 GLB slot with 1.72m fallback!)
-  const frontBikeSlots: KioskBikeSlot[] = [];
-  const redScooter = new THREE.Group();
-  redScooter.position.set(-27.2, Y, 54.6);
-  redScooter.rotation.y = -0.35;
-  const redScooterFallback = new THREE.Group();
-  addBox(redScooterFallback, 0.42, 0.4, 1.72, 0, 0.56, 0, scooterRedMat);
-  addBox(redScooterFallback, 0.46, 0.58, 0.28, 0, 0.86, 0.62, scooterRedMat);
-  addBox(redScooterFallback, 0.64, 0.06, 0.08, 0, 1.12, 0.58, darkSlateMat);
-  for (const wz of [0.64, -0.62]) {
-    const w = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.25, 0.25, 0.11, 10)), darkSlateMat);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(0, 0.25, wz);
-    redScooterFallback.add(w);
-  }
-  redScooter.add(redScooterFallback);
-  group.add(redScooter);
-  frontBikeSlots.push({
-    bikeRoot: redScooter,
-    fallbackGroup: redScooterFallback,
-    variant: 'MATIC',
-    bodyHex: 0xdc2626,
-    leanZ: 0.07,
-  });
+  // Orange automated parking ticket/barrier box ("palang parkir oranye", x = -28.2, z = 53.6)
+  addBox(group, 0.42, 1.08, 0.42, -28.2, Y + 0.54, 53.6, signConeMat, undefined, true);
+  addBox(group, 0.08, 0.08, 2.1, -28.2, Y + 0.92, 52.35, fadedLineMat, undefined, true);
 
-  // 7. Compact green Bandung street direction signpost tucked cleanly on North sidewalk edge
+  // 3 Parked commuter scooters matching Image 1 right foreground (1:1 GLB slots!)
+  const frontBikeSlots: KioskBikeSlot[] = [];
+  const addScooterSlot = (sx: number, sz: number, rotY: number, hex: number, lean: number) => {
+    const sGroup = new THREE.Group();
+    sGroup.position.set(sx, Y, sz);
+    sGroup.rotation.y = rotY;
+    const fb = new THREE.Group();
+    const paintMat = trackMat(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.34 }));
+    addBox(fb, 0.42, 0.4, 1.72, 0, 0.56, 0, paintMat);
+    addBox(fb, 0.46, 0.58, 0.28, 0, 0.86, 0.62, paintMat);
+    addBox(fb, 0.64, 0.06, 0.08, 0, 1.12, 0.58, darkSlateMat);
+    for (const wz of [0.64, -0.62]) {
+      const w = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.25, 0.25, 0.11, 10)),
+        darkSlateMat
+      );
+      w.rotation.z = Math.PI / 2;
+      w.position.set(0, 0.25, wz);
+      fb.add(w);
+    }
+    sGroup.add(fb);
+    group.add(sGroup);
+    frontBikeSlots.push({
+      bikeRoot: sGroup,
+      fallbackGroup: fb,
+      variant: 'MATIC',
+      bodyHex: hex,
+      leanZ: lean,
+    });
+  };
+  addScooterSlot(-27.2, 54.6, -0.35, 0xdc2626, 0.07);
+  addScooterSlot(-27.6, 55.6, -0.28, 0x1e293b, -0.06);
+  addScooterSlot(-27.0, 56.6, -0.42, 0x1d4ed8, 0.07);
+
+  // 7. Compact green Bandung street direction signpost tucked cleanly on North gate edge
   const duPole = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.048, 0.058, 3.6, 10)),
     poleGalvMat
   );
-  duPole.position.set(-30.5, SW_Y + 1.8, 35.6);
+  duPole.position.set(-30.5 + DIPATI_UKUR_SHIFT_X, SW_Y + 1.8, 41.6);
   group.add(duPole);
   const signTex = makeCanvasTexture(textures, 512, 144, (ctx, w, h) => {
     ctx.fillStyle = '#14532d';
@@ -404,7 +516,7 @@ export function buildKampusDagoFrontParking(
     darkSlateMat,
     darkSlateMat,
   ]);
-  signBoard.position.set(-30.5, SW_Y + 3.25, 35.6);
+  signBoard.position.set(-30.5 + DIPATI_UKUR_SHIFT_X, SW_Y + 3.25, 41.6);
   group.add(signBoard);
 
   return {

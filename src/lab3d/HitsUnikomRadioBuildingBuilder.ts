@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-
-const HITS_RADIO_BILLBOARD_URL = '/textures/unikom/poster_hits_unikom_radio.jpg';
+import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 
 export interface HitsUnikomRadioBuildOptions {
   groundY: number;
@@ -76,7 +75,7 @@ function createCorrugatedAsbestosTexture(
   ctx.fillStyle = '#9ca3af';
   ctx.fillRect(0, 0, 512, 256);
 
-  // Corrugated vertical ribs (`asbes gelombang`)
+  // Corrugated ribs (`asbes gelombang`)
   for (let x = 0; x < 512; x += 12) {
     ctx.fillStyle = '#737a84';
     ctx.fillRect(x, 0, 5, 256);
@@ -84,7 +83,7 @@ function createCorrugatedAsbestosTexture(
     ctx.fillRect(x + 5, 0, 4, 256);
   }
 
-  // Horizontal lap seams & light tropical rain-stain variation
+  // Horizontal lap seams & tropical rain-stain variation
   ctx.fillStyle = 'rgba(51, 65, 85, 0.16)';
   ctx.fillRect(0, 124, 512, 8);
   for (let i = 0; i < 180; i++) {
@@ -109,10 +108,10 @@ function createConcreteApronTexture(
   if (!created) return null;
   const { canvas, ctx } = created;
 
-  ctx.fillStyle = '#bdb8ab';
+  ctx.fillStyle = '#c4bfb2';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Concrete aggregate speckle & tropical leaf-shadow weathering
+  // Aggregate speckle & tire wear shading
   for (let i = 0; i < 650; i++) {
     const px = (i * 179) % 512;
     const py = (i * 271) % 512;
@@ -120,7 +119,7 @@ function createConcreteApronTexture(
     ctx.fillRect(px, py, 2 + (i % 4), 2 + (i % 3));
   }
 
-  // Slab expansion joints
+  // Concrete expansion slab joints
   ctx.strokeStyle = 'rgba(71, 85, 105, 0.28)';
   ctx.lineWidth = 3;
   for (const pos of [128, 256, 384]) {
@@ -136,68 +135,93 @@ function createConcreteApronTexture(
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
+  tex.repeat.set(3, 3);
   return trackTex(tex);
 }
 
-function createHitsRadioBillboardFallbackTexture(
+function createInkubatorBillboardTexture(
   trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
 ): THREE.CanvasTexture | null {
-  const created = makeCanvas(1024, 624);
+  const created = makeCanvas(1024, 588);
   if (!created) return null;
   const { canvas, ctx } = created;
 
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, 1024, 624);
+  // Sky-blue & crisp white gradient matching Images 3 & 4 Inkubator Bisnis Teknologi UNIKOM billboard
+  const bgGrad = ctx.createLinearGradient(0, 0, 1024, 588);
+  bgGrad.addColorStop(0, '#0284c7');
+  bgGrad.addColorStop(0.55, '#38bdf8');
+  bgGrad.addColorStop(1, '#e0f2fe');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1024, 588);
 
-  // Pop-art grid panels mimicking the real Hits Unikom Radio 103.9 FM billboard
-  const panels = [
-    { x: 14, y: 14, w: 300, h: 185, bg: '#fbbf24', label: 'NIDDY AMBAR' },
-    { x: 324, y: 14, w: 330, h: 185, bg: '#f472b6', label: 'CALYSTA AYU' },
-    { x: 664, y: 14, w: 346, h: 185, bg: '#e2e8f0', label: 'GITA ANDRIANI' },
-    { x: 14, y: 209, w: 300, h: 196, bg: '#84cc16', label: 'GALIH GIE' },
-    { x: 324, y: 209, w: 330, h: 196, bg: '#f8fafc', label: 'HITS UNIKOM' },
-    { x: 664, y: 209, w: 346, h: 196, bg: '#dc2626', label: 'ALE AULIA' },
-    { x: 14, y: 415, w: 230, h: 170, bg: '#fde68a', label: 'SAFIRA PUTRI' },
-    { x: 254, y: 415, w: 480, h: 170, bg: '#bef264', label: 'AYU & MIKE' },
-    { x: 744, y: 415, w: 266, h: 170, bg: '#fca5a5', label: 'G PARERA' },
+  // Clean white border frame
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, 1004, 568);
+
+  // Diagonal light geometric header shapes
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(660, 0);
+  ctx.lineTo(560, 148);
+  ctx.lineTo(0, 148);
+  ctx.closePath();
+  ctx.fill();
+
+  // Header text on white card
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#0f4fa8';
+  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('INKUBATOR', 36, 48);
+  ctx.fillStyle = '#0369a1';
+  ctx.font = '800 32px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('BISNIS TEKNOLOGI', 36, 98);
+
+  // Top-right UNIKOM circular crest
+  ctx.fillStyle = '#1d4ed8';
+  ctx.beginPath();
+  ctx.arc(926, 74, 46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 20px Arial, sans-serif';
+  ctx.fillText('UNIKOM', 926, 74);
+
+  // Photo showcase collage panels matching Image 3 & 4
+  const photoPanels = [
+    { x: 34, y: 174, w: 300, h: 320, bg: '#1e3a8a', accent: '#60a5fa', label: 'STARTUP TECH' },
+    { x: 356, y: 174, w: 312, h: 320, bg: '#0c4a6e', accent: '#38bdf8', label: 'STUDIO & RISET' },
+    { x: 690, y: 174, w: 300, h: 320, bg: '#1e293b', accent: '#facc15', label: 'KOLABORASI' },
   ];
-
-  for (const p of panels) {
+  for (const p of photoPanels) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(p.x - 4, p.y - 4, p.w + 8, p.h + 8);
     ctx.fillStyle = p.bg;
     ctx.fillRect(p.x, p.y, p.w, p.h);
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(p.x, p.y, p.w, p.h);
+    // Stylized silhouette figure inside photo frame
+    ctx.fillStyle = p.accent;
+    ctx.beginPath();
+    ctx.arc(p.x + p.w * 0.5, p.y + 105, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(p.x + p.w * 0.25, p.y + 160, p.w * 0.5, 110);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(p.x, p.y + p.h - 46, p.w, 46);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 22px Arial, sans-serif';
+    ctx.fillText(p.label, p.x + p.w * 0.5, p.y + p.h - 22);
   }
 
-  // Central bold "Hits Unikom RADIO 103.9 FM" badge
-  ctx.fillStyle = '#ef4444';
-  ctx.beginPath();
-  ctx.ellipse(489, 307, 148, 76, -0.05, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 6;
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  // Bottom dark blue institution strip
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 524, 1024, 64);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 42px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('Hits Unikom', 489, 286);
-
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(388, 326, 202, 34);
-  ctx.fillStyle = '#facc15';
-  ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('RADIO 103.9 FM', 489, 344);
-
-  // Bottom dark social ticker bar
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 590, 1024, 34);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('@HITSUNIKOMRADIO   •   WWW.HITSUNIKOMRADIO.COM', 512, 608);
+  ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('UNIVERSITAS KOMPUTER INDONESIA · JL. DIPATI UKUR 101 BANDUNG', 512, 556);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -205,9 +229,10 @@ function createHitsRadioBillboardFallbackTexture(
 }
 
 /**
- * Builds the photo-matched **Hits Unikom Radio 103.9 FM** streetfront annex,
- * shaded blue veranda, exposed brick parapet wall, and concrete parking apron
- * located immediately South of Unikommart (`z = +14.0 .. +22.8`, `x = -29.8 .. -20.35`).
+ * Builds the 1:1 photo-matched **Inkubator Bisnis Teknologi UNIKOM / Blue-Veranda Annex**
+ * sandwiched cleanly between Unikommart Dining Pavilion (`z = +14.0`) and HITS UNIKOM (`z = +22.8`),
+ * featuring a deep 7.85m concrete 3-car parking apron, royal-blue veranda fascia, exposed brick parapet,
+ * large sky-blue billboard, and 3 nose-in parked passenger cars matching Images 2, 3, and 4.
  */
 export function buildHitsUnikomRadioBuilding(
   options: HitsUnikomRadioBuildOptions
@@ -216,7 +241,6 @@ export function buildHitsUnikomRadioBuilding(
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const textures: THREE.Texture[] = [];
-  let disposed = false;
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
     geometries.push(g);
@@ -256,7 +280,7 @@ export function buildHitsUnikomRadioBuilding(
   group.name = 'HitsUnikomRadioBuilding';
   group.position.set(0, groundY, 0);
 
-  // Calibrated materials matching Street View photos
+  // Calibrated Street View materials
   const creamWallMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xe6e1d5, roughness: 0.85, metalness: 0.03 })
   );
@@ -271,6 +295,9 @@ export function buildHitsUnikomRadioBuilding(
   );
   const darkSteelMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.65 })
+  );
+  const foundationSkirtMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.92 })
   );
   const studioGlassMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x162430, roughness: 0.14, metalness: 0.72 })
@@ -287,8 +314,17 @@ export function buildHitsUnikomRadioBuilding(
   const foliageMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x2f5f24, roughness: 0.88 })
   );
-  const coneOrangeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 })
+  const paintLineMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdcd8cc, roughness: 0.88 })
+  );
+  const rubberTireMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 })
+  );
+  const silverRimMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd4d8de, roughness: 0.28, metalness: 0.72 })
+  );
+  const headlightMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.2, metalness: 0.2 })
   );
 
   const brickTex = createExposedBrickTexture(trackTex);
@@ -313,154 +349,184 @@ export function buildHitsUnikomRadioBuilding(
   const apronTex = createConcreteApronTexture(trackTex);
   const concreteApronMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: apronTex ? 0xffffff : 0xbdb8ab,
+      color: apronTex ? 0xffffff : 0xc4bfb2,
       map: apronTex ?? undefined,
       roughness: 0.88,
     })
   );
 
-  const billboardFallbackTex = createHitsRadioBillboardFallbackTexture(trackTex);
+  const billboardTex = createInkubatorBillboardTexture(trackTex);
   const billboardMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: billboardFallbackTex ?? undefined,
-      roughness: 0.36,
-      metalness: 0.08,
+      map: billboardTex ?? undefined,
+      roughness: 0.34,
+      metalness: 0.06,
     })
   );
 
-  // Load real Street View billboard photo outside jsdom test runs
-  const canLoadExternalBillboard =
-    typeof window !== 'undefined' &&
-    typeof navigator !== 'undefined' &&
-    !/jsdom/i.test(navigator.userAgent || '');
-  if (canLoadExternalBillboard) {
-    const loader = new THREE.TextureLoader();
-    loader.load(
-      HITS_RADIO_BILLBOARD_URL,
-      (loadedTex) => {
-        if (disposed) {
-          loadedTex.dispose();
-          return;
-        }
-        loadedTex.wrapS = THREE.ClampToEdgeWrapping;
-        loadedTex.wrapT = THREE.ClampToEdgeWrapping;
-        loadedTex.colorSpace = THREE.SRGBColorSpace;
-        loadedTex.anisotropy = 8;
-        loadedTex.needsUpdate = true;
-        textures.push(loadedTex);
-        billboardMat.map = loadedTex;
-        billboardMat.needsUpdate = true;
-      },
-      undefined,
-      () => {
-        // Keep generated canvas fallback if texture fails to load
-      }
-    );
-  }
-
   // =========================================================================
-  // 1. WEATHERED CONCRETE PARKING APRON + SOUTH RETAINING CURB + SAFETY CONE
-  //    (x = -29.80 .. -24.10, z = +14.0 .. +22.75)
+  // 1. DEEP 10.85m LIGHT-GREY CONCRETE APRON, SLOPED CURB & 3 PARKED CARS
+  //    (x = -32.80 .. -21.95, z = +14.02 .. +22.77)
   // =========================================================================
   const apronGroup = new THREE.Group();
   apronGroup.name = 'HitsRadioParkingApron';
 
-  addBox(apronGroup, 5.7, 0.06, 8.7, -26.95, 0.03, 18.35, concreteApronMat);
-  // Subtle oil-stained / concrete wheel apron strips matching street view bays
-  addBox(apronGroup, 4.4, 0.015, 0.1, -26.8, 0.065, 16.5, brightWhiteMat);
-  addBox(apronGroup, 4.4, 0.015, 0.1, -26.8, 0.065, 19.6, brightWhiteMat);
+  const apronWestX = -29.8 + DIPATI_UKUR_SHIFT_X;
+  const apronEastX = -21.95;
+  const apronW = apronEastX - apronWestX;
+  const apronCenterX = (apronWestX + apronEastX) * 0.5;
 
-  // Stepped low stone & concrete retaining curb dividing parking lot from higher driveway South
-  addBox(apronGroup, 2.8, 0.22, 0.24, -28.2, 0.11, 22.63, curbStoneMat, undefined, true);
-  addBox(apronGroup, 2.78, 0.55, 0.26, -25.44, 0.275, 22.63, curbStoneMat, undefined, true);
-  // Low border coping lip
-  addBox(apronGroup, 5.58, 0.06, 0.3, -26.82, 0.56, 22.63, brightWhiteMat);
+  // Concrete apron deck flush to sidewalk edge x = -32.80
+  addBox(apronGroup, apronW, 0.06, 8.75, apronCenterX, 0.03, 18.395, concreteApronMat);
+  // Solid lower stone foundation skirt dropping smoothly to y = -1.32 (closes courtyard step gap!)
+  addBox(
+    apronGroup,
+    9.45 - DIPATI_UKUR_SHIFT_X,
+    1.32,
+    8.75,
+    -25.05 + DIPATI_UKUR_SHIFT_X * 0.5,
+    -0.66,
+    18.395,
+    foundationSkirtMat
+  );
 
-  // Orange traffic safety cone on South-West corner of apron
-  const coneGroup = new THREE.Group();
-  coneGroup.position.set(-28.35, 0.04, 22.15);
-  addBox(coneGroup, 0.32, 0.04, 0.32, 0, 0.02, 0, darkSteelMat);
-  const coneBody = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(0.11, 0.54, 12)),
-    coneOrangeMat
-  );
-  coneBody.position.y = 0.29;
-  coneBody.castShadow = true;
-  const coneStripe = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.064, 0.082, 0.11, 12)),
-    brightWhiteMat
-  );
-  coneStripe.position.y = 0.32;
-  coneGroup.add(coneBody, coneStripe);
-  apronGroup.add(coneGroup);
+  // Subtle cream-white parking bay lines (2.5m-2.7m wide bays matching Image 3 & 4)
+  for (const lz of [14.3, 17.0, 19.75, 22.4]) {
+    addBox(apronGroup, 3.7, 0.012, 0.09, -23.95, 0.064, lz, paintLineMat);
+  }
+
+  // Sloped concrete transition curb separating apron from HITS UNIKOM cobblestone on right (z = 22.68)
+  addBox(apronGroup, apronW - 0.1, 0.18, 0.24, apronCenterX, 0.09, 22.68, curbStoneMat, undefined, true);
+  addBox(apronGroup, apronW - 0.1, 0.04, 0.28, apronCenterX, 0.19, 22.68, brightWhiteMat);
+
+  // 3 realistic 1:1 nose-in parked passenger cars (4.20m long x 1.74m wide, nose facing West -X!)
+  // Centered at x = -24.02 -> spanning x = -26.12 .. -21.92 (leaves x = -32.80 .. -26.12 open driveway)
+  const addParkedCar = (cz: number, bodyHex: number, isSuv: boolean) => {
+    const car = new THREE.Group();
+    car.position.set(-24.02, 0.06, cz);
+    const paintMat = trackMat(
+      new THREE.MeshPhysicalMaterial({
+        color: bodyHex,
+        roughness: 0.26,
+        metalness: 0.45,
+        clearcoat: 0.72,
+      })
+    );
+    const bodyH = isSuv ? 0.64 : 0.56;
+    const cabinH = isSuv ? 0.58 : 0.48;
+    // Main chassis body (4.20m along X, 1.74m along Z)
+    addBox(car, 4.16, bodyH, 1.74, 0, 0.3 + bodyH * 0.5, 0, paintMat, undefined, true);
+    // Upper greenhouse cabin (1.56m wide)
+    addBox(
+      car,
+      isSuv ? 2.55 : 2.15,
+      cabinH,
+      1.54,
+      0.22,
+      0.3 + bodyH + cabinH * 0.46,
+      0,
+      paintMat,
+      undefined,
+      true
+    );
+    // Tinted glass wrap
+    addBox(
+      car,
+      isSuv ? 2.3 : 1.92,
+      cabinH * 0.76,
+      1.58,
+      0.2,
+      0.3 + bodyH + cabinH * 0.46,
+      0,
+      studioGlassMat
+    );
+    // Front grille, bumper & headlights facing -X (Jl. Dipati Ukur)
+    addBox(car, 0.05, 0.2, 0.88, -2.09, 0.48, 0, darkSteelMat);
+    for (const hz of [-0.66, 0.66]) {
+      addBox(car, 0.05, 0.14, 0.3, -2.09, 0.56, hz, headlightMat);
+    }
+    // 4 wheels with silver alloy rims
+    const tireGeo = trackGeo(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12));
+    const rimGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10));
+    for (const wx of [-1.28, 1.28]) {
+      for (const wz of [-0.82, 0.82]) {
+        const tire = new THREE.Mesh(tireGeo, rubberTireMat);
+        tire.rotation.x = Math.PI / 2;
+        tire.position.set(wx, 0.3, wz);
+        const rim = new THREE.Mesh(rimGeo, silverRimMat);
+        tire.add(rim);
+        car.add(tire);
+      }
+    }
+    apronGroup.add(car);
+  };
+  addParkedCar(15.6, 0xcad0d8, false); // Left silver hatchback
+  addParkedCar(18.4, 0xf1f5f9, true); // Center crisp white SUV
+  addParkedCar(21.15, 0xc2c8d0, false); // Right silver hatchback
 
   group.add(apronGroup);
 
   // =========================================================================
   // 2. ENCLOSED 1-STORY ANNEX & SHADED ROYAL-BLUE VERANDA
-  //    (x = -24.15 .. -20.35, z = +14.05 .. +22.55)
+  //    (x = -21.95 .. -20.35, z = +14.05 .. +22.65)
   // =========================================================================
   const verandaGroup = new THREE.Group();
   verandaGroup.name = 'HitsRadioBlueVeranda';
 
-  // Main enclosed warm-cream masonry body (x = -22.90 .. -20.35)
-  addBox(verandaGroup, 2.55, 3.45, 8.5, -21.625, 1.725, 18.3, creamWallMat, undefined, true);
-  // Dark floor shadow interior depth recess
-  addBox(verandaGroup, 0.1, 2.6, 8.2, -22.91, 1.5, 18.3, darkSteelMat);
+  // Enclosed warm-cream masonry body (x = -21.15 .. -20.35)
+  addBox(verandaGroup, 0.8, 3.35, 8.6, -20.75, 1.675, 18.35, creamWallMat, undefined, true);
+  addBox(verandaGroup, 0.1, 2.55, 8.3, -21.16, 1.48, 18.35, darkSteelMat);
 
-  // Raised shaded concrete porch floor (x = -24.10 .. -22.90, y = 0.24)
-  addBox(verandaGroup, 1.24, 0.24, 8.5, -23.5, 0.12, 18.3, porchFloorMat);
-  // Green outdoor doormat in front of studio entry door
-  addBox(verandaGroup, 0.72, 0.03, 1.25, -23.5, 0.255, 15.85, doormatGreenMat);
+  // Raised shaded concrete porch floor (x = -21.95 .. -21.15, y = 0 .. 0.24)
+  addBox(verandaGroup, 0.84, 0.24, 8.6, -21.55, 0.12, 18.35, porchFloorMat);
+  // Green outdoor doormat in front of recessed studio entrance door
+  addBox(verandaGroup, 0.62, 0.03, 1.15, -21.55, 0.255, 15.85, doormatGreenMat);
 
-  // Continuous bright Royal-Blue Steel Fascia Beam along front veranda eave (y = 2.86 .. 3.22)
-  addBox(verandaGroup, 0.14, 0.36, 8.52, -24.15, 3.04, 18.3, royalBlueMat, undefined, true);
-  // White underside porch soffit behind fascia
-  addBox(verandaGroup, 1.28, 0.08, 8.46, -23.5, 3.16, 18.3, brightWhiteMat);
+  // Continuous Royal-Blue Steel Fascia Beam along front veranda eave (y = 2.86 .. 3.22)
+  addBox(verandaGroup, 0.14, 0.36, 8.62, -21.95, 3.04, 18.35, royalBlueMat, undefined, true);
+  // Crisp white underside porch soffit behind fascia
+  addBox(verandaGroup, 0.84, 0.08, 8.56, -21.55, 3.16, 18.35, brightWhiteMat);
 
-  // Three royal-blue square steel veranda columns along x = -24.12
-  for (const pz of [14.2, 17.45, 22.4]) {
-    addBox(verandaGroup, 0.12, 3.04, 0.12, -24.12, 1.52, pz, royalBlueMat, undefined, true);
+  // Three royal-blue square steel veranda columns along x = -21.92
+  for (const pz of [14.25, 18.0, 22.45]) {
+    addBox(verandaGroup, 0.12, 3.04, 0.12, -21.92, 1.52, pz, royalBlueMat, undefined, true);
   }
 
-  // Recessed studio entrance door + multi-pane colonial windows on North/Left open veranda bay (z = 14.2 .. 17.4)
-  addBox(verandaGroup, 0.08, 2.24, 0.98, -22.88, 1.36, 15.85, darkWoodMat);
-  for (const wz of [14.85, 16.75]) {
-    addBox(verandaGroup, 0.08, 1.38, 0.86, -22.89, 1.62, wz, brightWhiteMat);
-    addBox(verandaGroup, 0.1, 1.18, 0.68, -22.88, 1.62, wz, studioGlassMat);
-    // Colonial white window muntins
-    addBox(verandaGroup, 0.11, 1.2, 0.04, -22.87, 1.62, wz, brightWhiteMat);
-    addBox(verandaGroup, 0.11, 0.04, 0.7, -22.87, 1.62, wz, brightWhiteMat);
+  // Human-scale 0.92m x 2.10m recessed entrance door + colonial windows (z = 14.25 .. 17.8)
+  addBox(verandaGroup, 0.08, 2.1, 0.92, -21.13, 1.29, 15.85, darkWoodMat);
+  for (const wz of [14.85, 16.95]) {
+    addBox(verandaGroup, 0.08, 1.38, 0.86, -21.14, 1.62, wz, brightWhiteMat);
+    addBox(verandaGroup, 0.1, 1.18, 0.68, -21.13, 1.62, wz, studioGlassMat);
+    addBox(verandaGroup, 0.11, 1.2, 0.04, -21.12, 1.62, wz, brightWhiteMat);
+    addBox(verandaGroup, 0.11, 0.04, 0.7, -21.12, 1.62, wz, brightWhiteMat);
   }
 
-  // Dark aluminum-framed studio glass windows on South/Right bay behind brick parapet (z = 18.2 .. 22.0)
-  for (const swz of [18.75, 20.1, 21.45]) {
-    addBox(verandaGroup, 0.08, 1.48, 1.15, -22.89, 1.72, swz, darkSteelMat);
-    addBox(verandaGroup, 0.1, 1.32, 1.0, -22.88, 1.72, swz, studioGlassMat);
+  // Dark aluminum-framed studio glass windows on right bay behind brick parapet (z = 18.4 .. 22.2)
+  for (const swz of [19.0, 20.4, 21.8]) {
+    addBox(verandaGroup, 0.08, 1.48, 1.12, -21.14, 1.72, swz, darkSteelMat);
+    addBox(verandaGroup, 0.1, 1.32, 0.96, -21.13, 1.72, swz, studioGlassMat);
   }
 
   group.add(verandaGroup);
 
   // =========================================================================
   // 3. LOW EXPOSED RED-BROWN BRICK PARAPET WALL + POTTED PLANTS
-  //    (x = -24.22, z = +17.55 .. +22.55, y = 0 .. 1.01)
+  //    (x = -22.02, z = +18.00 .. +22.55, y = 0 .. 1.01)
   // =========================================================================
   const brickWallGroup = new THREE.Group();
   brickWallGroup.name = 'HitsRadioBrickWall';
 
-  addBox(brickWallGroup, 0.24, 0.95, 5.0, -24.22, 0.475, 20.05, brickWallMat, undefined, true);
-  // Clean overhanging white concrete coping ledge atop brick wall
-  addBox(brickWallGroup, 0.32, 0.08, 5.1, -24.22, 0.98, 20.05, brightWhiteMat, undefined, true);
+  addBox(brickWallGroup, 0.24, 0.95, 4.55, -22.02, 0.475, 20.275, brickWallMat, undefined, true);
+  addBox(brickWallGroup, 0.32, 0.08, 4.65, -22.02, 0.98, 20.275, brightWhiteMat, undefined, true);
 
-  // Small ornamental green bushes/planters tucked inside brick wall edge
   for (const [px, pz, scale] of [
-    [-23.68, 18.1, 0.85],
-    [-23.62, 20.6, 0.95],
-    [-23.65, 21.9, 0.75],
+    [-21.65, 18.5, 0.8],
+    [-21.62, 20.4, 0.9],
+    [-21.65, 22.0, 0.75],
   ] as const) {
     const bush = new THREE.Mesh(
-      trackGeo(new THREE.DodecahedronGeometry(0.28, 0)),
+      trackGeo(new THREE.DodecahedronGeometry(0.26, 0)),
       foliageMat
     );
     bush.position.set(px, 0.46, pz);
@@ -471,44 +537,41 @@ export function buildHitsUnikomRadioBuilding(
   group.add(brickWallGroup);
 
   // =========================================================================
-  // 4. LARGE "HITS UNIKOM RADIO 103.9 FM" BILLBOARD ON ROYAL-BLUE STEEL POSTS
-  //    (x = -24.39, z = +17.75 .. +22.20, y = 1.68 .. 4.40)
+  // 4. LARGE SKY-BLUE "INKUBATOR BISNIS TEKNOLOGI UNIKOM" BILLBOARD
+  //    (x = -22.08, z = +18.0 .. +22.5, y = 1.84 .. 4.40)
   // =========================================================================
   const billboardGroup = new THREE.Group();
   billboardGroup.name = 'HitsRadioBillboard';
 
-  // Two royal-blue square steel support legs grounded at apron edge (x = -24.34)
-  for (const pz of [18.65, 21.3]) {
-    addBox(billboardGroup, 0.1, 4.35, 0.1, -24.34, 2.175, pz, royalBlueMat, undefined, true);
+  for (const pz of [18.9, 21.5]) {
+    addBox(billboardGroup, 0.1, 4.35, 0.1, -22.04, 2.175, pz, royalBlueMat, undefined, true);
   }
 
-  // Dark-steel billboard cabinet backing frame (width 4.49m, height 2.76m)
-  addBox(billboardGroup, 0.08, 2.76, 4.49, -24.34, 3.04, 19.975, darkSteelMat, undefined, true);
+  addBox(billboardGroup, 0.08, 2.56, 4.46, -22.04, 3.12, 20.25, darkSteelMat, undefined, true);
 
-  // Front billboard artwork plane facing West (-X) toward Jl. Dipati Ukur
   const billboardFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(4.45, 2.72)),
+    trackGeo(new THREE.PlaneGeometry(4.42, 2.52)),
     billboardMat
   );
   billboardFace.rotation.y = -Math.PI / 2;
-  billboardFace.position.set(-24.39, 3.04, 19.975);
+  billboardFace.position.set(-22.09, 3.12, 20.25);
   billboardGroup.add(billboardFace);
 
   group.add(billboardGroup);
 
   // =========================================================================
   // 5. LOW-PITCHED WEATHERED GREY CORRUGATED ASBESTOS ROOF
-  //    (x = -24.35 .. -20.35, z = +14.0 .. +22.60)
+  //    (x = -22.10 .. -20.30, z = +14.00 .. +22.65)
   // =========================================================================
   const roofGroup = new THREE.Group();
   roofGroup.name = 'HitsRadioAsbestosRoof';
 
   const roofSlope = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(4.14, 0.08, 8.6)),
+    trackGeo(new THREE.BoxGeometry(1.85, 0.08, 8.65)),
     asbestosRoofMat
   );
-  roofSlope.position.set(-22.35, 3.72, 18.3);
-  roofSlope.rotation.z = -0.257;
+  roofSlope.position.set(-21.2, 3.65, 18.325);
+  roofSlope.rotation.z = -0.25;
   roofSlope.castShadow = true;
   roofSlope.receiveShadow = true;
   roofGroup.add(roofSlope);
@@ -516,7 +579,6 @@ export function buildHitsUnikomRadioBuilding(
   group.add(roofGroup);
 
   const dispose = () => {
-    disposed = true;
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Crosshair, Map as MapIcon, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import type { WorldLocation } from '../../lab3d/betuahLayout';
+import {
+  COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
+  DIPATI_UKUR_SHIFT_X,
+} from '../../lab3d/labLayout';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
 
@@ -33,12 +37,12 @@ interface MapLegendItem extends RadarBlip {
 
 const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
   { id: 'lab-pc', x: 0, z: 0, label: 'PC', color: '#2563eb', shape: 'square', title: 'Lab Komputer UNIKOM', subtitle: 'Ruang praktikum BIOS & Windows 10' },
-  { id: 'smart-bldg', x: -68.0, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', title: 'UNIKOM Smart Building', subtitle: 'Gedung Baru UNIKOM Jl. Dipati Ukur' },
-  { id: 'miracle-bni', x: -60.0, z: -40.0, label: 'M', color: '#4f46e5', shape: 'square', title: 'Gedung Miracle & BNI', subtitle: 'Bank BNI UNIKOM, ATM 24 Jam & UTV' },
-  { id: 'warung-spg', x: -54.0, z: -21.0, label: 'S', color: '#15803d', shape: 'square', title: 'Warung Nasi SPG', subtitle: 'Kuliner & Nasi Telor Lantai 2' },
+  { id: 'smart-bldg', x: -68.0 + DIPATI_UKUR_SHIFT_X, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', title: 'UNIKOM Smart Building', subtitle: 'Gedung Baru UNIKOM Jl. Dipati Ukur' },
+  { id: 'miracle-bni', x: -60.0 + DIPATI_UKUR_SHIFT_X, z: -40.0, label: 'M', color: '#4f46e5', shape: 'square', title: 'Gedung Miracle & BNI', subtitle: 'Bank BNI UNIKOM, ATM 24 Jam & UTV' },
+  { id: 'warung-spg', x: -54.0 + DIPATI_UKUR_SHIFT_X, z: -21.0, label: 'S', color: '#15803d', shape: 'square', title: 'Warung Nasi SPG', subtitle: 'Kuliner & Nasi Telor Lantai 2' },
   { id: 'unikommart', x: -20.5, z: -4.3, label: 'A', color: '#dc2626', shape: 'square', title: 'Unikommart (Alfamart)', subtitle: 'Minimarket & Gazebo Nongkrong' },
-  { id: 'halte-tmb', x: -30.5, z: -72.0, label: 'H', color: '#0891b2', shape: 'circle', title: 'Halte TMB UNIKOM', subtitle: 'Trans Metro Bandung Koridor DU' },
-  { id: 'ojol-zone', x: -31.2, z: -30.5, label: 'G', color: '#16a34a', shape: 'circle', title: 'Titik Jemput Ojol', subtitle: 'Pangkalan Gojek / Grab / Maxim' },
+  { id: 'halte-tmb', x: -30.5 + DIPATI_UKUR_SHIFT_X, z: -72.0, label: 'H', color: '#0891b2', shape: 'circle', title: 'Halte TMB UNIKOM', subtitle: 'Trans Metro Bandung Koridor DU' },
+  { id: 'ojol-zone', x: -31.2 + DIPATI_UKUR_SHIFT_X, z: -30.5, label: 'G', color: '#16a34a', shape: 'circle', title: 'Titik Jemput Ojol', subtitle: 'Pangkalan Gojek / Grab / Maxim' },
   { id: 'hits-radio', x: -16.6, z: 18.2, label: 'R', color: '#ea580c', shape: 'circle', title: 'Gedung Hits Radio 103.9', subtitle: 'Studio Radio Bandung' },
   { id: 'betuah-portal', x: -11.4, z: 32.8, label: 'B', color: '#9333ea', shape: 'diamond', title: 'Portal Warmindo Betuah', subtitle: 'Teleport ke Warmindo Betuah & Club' },
   { id: 'kampus-kelas', x: 29.0, z: 48.0, label: 'K', color: '#64748b', shape: 'square', title: 'Kelas & WC Kampus Dago', subtitle: 'Ruang Kelas L2 & Toilet' },
@@ -93,25 +97,30 @@ export function getMinimapZoneLabel(
   if (x >= -5.4 && x <= 5.4 && z >= -7.6 && z <= 7.6) {
     return 'LAB KOMPUTER UNIKOM';
   }
-  if (x >= -29.8 && x <= -13.2 && z >= -11.8 && z <= 3.4) {
+  if (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -13.2 && z >= -11.8 && z <= 3.4) {
     return 'UNIKOMMART (ALFAMART)';
   }
-  if (x <= -47.0 && z <= -25.0 && z >= -122.0) {
+  if (x <= -47.0 + DIPATI_UKUR_SHIFT_X && z <= -25.0 && z >= -122.0) {
     return 'GEDUNG UNIKOM · SMART BLDG';
   }
-  if (x <= -29.6) {
+  if (x <= -29.6 + DIPATI_UKUR_SHIFT_X) {
     return 'JL. DIPATI UKUR';
   }
   if (x >= -20.5 && x <= -12.8 && z >= 11.8 && z <= 24.6) {
     return 'GEDUNG HITS RADIO 103.9';
   }
   if (y >= 4.2 && x >= 22.8) {
-    if (x >= 24.2 && x <= 29.9 && z >= 54.0 && z <= 62.8) {
+    if (
+      x >= 24.2 &&
+      x <= 29.9 &&
+      z >= 54.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z &&
+      z <= 62.8 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z
+    ) {
       return 'WC LANTAI 2 · KAMPUS DAGO';
     }
     return 'KELAS L2 · PASCA SARJANA';
   }
-  if (z >= 33.4) {
+  if (z >= 33.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z) {
     return 'LAPANG PARKIR · KAMPUS DAGO';
   }
   if (x >= -11.8 && x <= -7.4 && z >= -1.8 && z <= 4.6) {
@@ -125,7 +134,7 @@ const LAB_MAP_BLIPS: readonly RadarBlip[] = [
   { x: -11.4, z: 32.8, label: 'B', color: '#9333ea', shape: 'diamond' },
   { x: -16.6, z: 18.2, label: 'R', color: '#ea580c', shape: 'circle' },
   { x: -20.5, z: -4.3, label: 'M', color: '#dc2626', shape: 'square' },
-  { x: -68.0, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', clampToEdge: true },
+  { x: -68.0 + DIPATI_UKUR_SHIFT_X, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', clampToEdge: true },
 ];
 
 const BETUAH_MAP_BLIPS: readonly RadarBlip[] = [
@@ -187,49 +196,54 @@ function drawWorldBuilding(
 function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   // Campus greenery & shade corridors
   ctx.fillStyle = '#22352a';
-  ctx.fillRect(-31.8, -118, 3.2, 158);
-  ctx.fillRect(-31.8, 50, 3.2, 34);
+  ctx.fillRect(-31.8 + DIPATI_UKUR_SHIFT_X, -118, 3.2, 158);
+  ctx.fillRect(-31.8 + DIPATI_UKUR_SHIFT_X, 50, 3.2, 34);
   ctx.fillRect(-25.2, 23, 5.2, 10);
   ctx.fillRect(19.5, 40, 4.5, 16);
 
   // Straight Jl. Dipati Ukur (12.8m wide) & campus walkable paved plazas
   ctx.fillStyle = '#6b7685';
-  ctx.fillRect(-44.9, -138, 12.8, 224); // Jl. Dipati Ukur asphalt
-  ctx.fillRect(-32.1, 42.0, 7.8, 7.2); // Kampus Dago Gate driveway
-  ctx.fillRect(-25.0, 33.6, 49.0, 26.9); // Lapang Parkir Upper Plaza
-  ctx.fillRect(-13.0, 7.5, 33.6, 26.1); // LUAR LAB Courtyard
-  ctx.fillRect(15.8, 27.6, 4.6, 6.0); // Tanjakan slope
-  ctx.fillRect(-29.8, -16.8, 10.0, 20.6); // Unikommart deep front parking apron
-  ctx.fillRect(-29.8, 3.6, 6.6, 10.6); // Unikommart right dining pavilion parking apron
-  ctx.fillRect(-58.0, -120.0, 10.8, 94.0); // UNIKOM Gedung front plaza
-  ctx.fillRect(-51.6, -25.6, 4.4, 5.4); // Warung Nasi SPG concrete forecourt apron
+  ctx.fillRect(-44.9 + DIPATI_UKUR_SHIFT_X, -138, 12.8, 224); // Jl. Dipati Ukur asphalt
+  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, 42.0, 7.8 - DIPATI_UKUR_SHIFT_X, 7.2); // Kampus Dago Gate driveway
+  ctx.fillRect(
+    -25.0,
+    33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
+    49.0,
+    26.9 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z
+  ); // Lapang Parkir Upper Plaza
+  ctx.fillRect(-13.0, 7.5, 33.6, 26.1 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z); // LUAR LAB Courtyard
+  ctx.fillRect(15.8, 27.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 4.6, 6.0); // Tanjakan slope
+  ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, -16.8, 10.0 - DIPATI_UKUR_SHIFT_X, 20.6); // Unikommart deep front parking apron
+  ctx.fillRect(-29.8 + DIPATI_UKUR_SHIFT_X, 3.6, 6.6 - DIPATI_UKUR_SHIFT_X, 10.6); // Unikommart right dining pavilion parking apron
+  ctx.fillRect(-58.0 + DIPATI_UKUR_SHIFT_X, -120.0, 10.8, 94.0); // UNIKOM Gedung front plaza
+  ctx.fillRect(-51.6 + DIPATI_UKUR_SHIFT_X, -25.6, 4.4, 5.4); // Warung Nasi SPG concrete forecourt apron
 
   // Sidewalks (2.30m wide)
   ctx.fillStyle = '#4c5766';
-  ctx.fillRect(-47.2, -136, 2.3, 220);
-  ctx.fillRect(-32.1, -136, 2.3, 177.8);
-  ctx.fillRect(-32.1, 49.2, 2.3, 34.8);
+  ctx.fillRect(-47.2 + DIPATI_UKUR_SHIFT_X, -136, 2.3, 220);
+  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, -136, 2.3, 177.8);
+  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, 49.2, 2.3, 34.8);
 
   // East sage-green bicycle lane
   ctx.fillStyle = 'rgba(78, 124, 96, 0.72)';
-  ctx.fillRect(-34.1, -136, 1.65, 177.5);
-  ctx.fillRect(-34.1, 50.0, 1.65, 32.0);
+  ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, -136, 1.65, 177.5);
+  ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, 50.0, 1.65, 32.0);
 
   // Clean white zebra crossing stripes in front of UNIKOM Smart Building (z = -65.5)
   ctx.fillStyle = 'rgba(241, 245, 249, 0.82)';
   for (let i = 0; i < 12; i += 1) {
-    ctx.fillRect(-44.3 + i * 1.0, -67.7, 0.48, 4.4);
+    ctx.fillRect(-44.3 + DIPATI_UKUR_SHIFT_X + i * 1.0, -67.7, 0.48, 4.4);
   }
 
-  // Asymmetric dashed white centerline on Jl. Dipati Ukur (x = -39.2)
+  // Asymmetric dashed white centerline on Jl. Dipati Ukur
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 0.26;
   ctx.setLineDash([2.8, 3.8]);
   ctx.beginPath();
-  ctx.moveTo(-39.2, -134);
-  ctx.lineTo(-39.2, -68.5);
-  ctx.moveTo(-39.2, -62.5);
-  ctx.lineTo(-39.2, 84);
+  ctx.moveTo(-39.2 + DIPATI_UKUR_SHIFT_X, -134);
+  ctx.lineTo(-39.2 + DIPATI_UKUR_SHIFT_X, -68.5);
+  ctx.moveTo(-39.2 + DIPATI_UKUR_SHIFT_X, -62.5);
+  ctx.lineTo(-39.2 + DIPATI_UKUR_SHIFT_X, 84);
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -238,32 +252,32 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   drawWorldBuilding(ctx, -11.6, -1.6, -7.6, 4.5, '#3b4a5e'); // Fotokopi & Kios Kopi
   drawWorldBuilding(ctx, -23.2, 4.5, -10.2, 11.7, '#475569'); // Old Terracotta Building
   drawWorldBuilding(ctx, -20.2, 12.0, -13.0, 24.5, '#9a3412', '#fdba74'); // Gedung Hits Radio
-  drawWorldBuilding(ctx, -30.6, 15.5, -13.0, 31.8, '#475569'); // Pos Satpam + Annex
+  drawWorldBuilding(ctx, -22.8, 15.5, -13.0, 36.8, '#475569'); // Pos Satpam + Colonial Station
   drawWorldBuilding(ctx, -19.8, -13.4, -12.4, 3.6, '#b91c1c', '#fecaca'); // Unikommart (Alfamart)
   drawWorldBuilding(ctx, -25.0, 3.6, -23.3, 14.0, '#3b4a3e', '#65a30d'); // Unikommart Dining Pavilion
   // H-shaped East Kampus Dago Wings (Left TERAS + 2 Kelas, Center Skybridge, Right TERAS + WC + 2 Kelas)
-  drawWorldBuilding(ctx, 24.4, 33.6, 36.0, 44.4, '#3b4a5e', '#60a5fa'); // Left Wing (KELAS 201 & 202 + TERAS)
-  drawWorldBuilding(ctx, 23.45, 44.4, 27.6, 51.5, '#4c5766'); // Center Skybridge
-  drawWorldBuilding(ctx, 24.2, 51.5, 45.2, 62.6, '#3b4a5e', '#60a5fa'); // Right Wing (WC + KELAS 203 & 204 + TERAS)
-  drawWorldBuilding(ctx, 22.8, 51.5, 29.8, 62.6, '#475569'); // L1/L2 WC Block
+  drawWorldBuilding(ctx, 24.4, 33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 36.0, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#3b4a5e', '#60a5fa'); // Left Wing (KELAS 201 & 202 + TERAS)
+  drawWorldBuilding(ctx, 23.45, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 27.6, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#4c5766'); // Center Skybridge
+  drawWorldBuilding(ctx, 24.2, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 45.2, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#3b4a5e', '#60a5fa'); // Right Wing (WC + KELAS 203 & 204 + TERAS)
+  drawWorldBuilding(ctx, 22.8, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 29.8, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#475569'); // L1/L2 WC Block
 
   // Jl. Dipati Ukur West Ruko Row & UNIKOM Open Lot
   for (let rz = -7; rz <= 74; rz += 11) {
-    drawWorldBuilding(ctx, -58.8, rz - 4.8, -47.5, rz + 4.8, '#364152');
+    drawWorldBuilding(ctx, -58.8 + DIPATI_UKUR_SHIFT_X, rz - 4.8, -47.5 + DIPATI_UKUR_SHIFT_X, rz + 4.8, '#364152');
   }
-  drawWorldBuilding(ctx, -75.0, -25.0, -64.0, -10.0, '#475569'); // White Shed Hall
+  drawWorldBuilding(ctx, -75.0 + DIPATI_UKUR_SHIFT_X, -25.0, -64.0 + DIPATI_UKUR_SHIFT_X, -10.0, '#475569'); // White Shed Hall
 
   // Jl. Dipati Ukur East heritage houses, cafes, bank & opposite white hall
-  drawWorldBuilding(ctx, -26.0, 65.0, -13.0, 81.0, '#364152');
-  drawWorldBuilding(ctx, -26.0, -26.5, -13.0, -15.0, '#364152');
-  drawWorldBuilding(ctx, -29.3, -66.0, -17.9, -28.5, '#364152');
-  drawWorldBuilding(ctx, -25.5, -102.0, -5.5, -70.0, '#475569');
+  drawWorldBuilding(ctx, -26.0 + DIPATI_UKUR_SHIFT_X, 65.0, -13.0 + DIPATI_UKUR_SHIFT_X, 81.0, '#364152');
+  drawWorldBuilding(ctx, -26.0 + DIPATI_UKUR_SHIFT_X, -26.5, -13.0 + DIPATI_UKUR_SHIFT_X, -15.0, '#364152');
+  drawWorldBuilding(ctx, -29.3 + DIPATI_UKUR_SHIFT_X, -66.0, -17.9 + DIPATI_UKUR_SHIFT_X, -28.5, '#364152');
+  drawWorldBuilding(ctx, -25.5 + DIPATI_UKUR_SHIFT_X, -102.0, -5.5 + DIPATI_UKUR_SHIFT_X, -70.0, '#475569');
 
   // Massive Gedung UNIKOM Complex (Miracle + Smart Building) & Warung Nasi SPG beside BNI
-  drawWorldBuilding(ctx, -61.6, -25.6, -51.6, -20.2, '#15803d', '#86efac'); // Warung Nasi SPG
-  drawWorldBuilding(ctx, -88.0, -63.0, -55.0, -26.0, '#273a5e', '#60a5fa'); // Miracle Wing
-  drawWorldBuilding(ctx, -92.0, -119.0, -55.0, -64.0, '#1d4ed8', '#93c5fd'); // Smart Building (54.4m broad!)
-  drawWorldBuilding(ctx, -31.5, -74.6, -29.6, -69.4, '#0b4da2', '#facc15'); // Halte TMB UNIKOM
+  drawWorldBuilding(ctx, -61.6 + DIPATI_UKUR_SHIFT_X, -25.6, -51.6 + DIPATI_UKUR_SHIFT_X, -20.2, '#15803d', '#86efac'); // Warung Nasi SPG
+  drawWorldBuilding(ctx, -88.0 + DIPATI_UKUR_SHIFT_X, -63.0, -55.0 + DIPATI_UKUR_SHIFT_X, -26.0, '#273a5e', '#60a5fa'); // Miracle Wing
+  drawWorldBuilding(ctx, -92.0 + DIPATI_UKUR_SHIFT_X, -119.0, -55.0 + DIPATI_UKUR_SHIFT_X, -64.0, '#1d4ed8', '#93c5fd'); // Smart Building (54.4m broad!)
+  drawWorldBuilding(ctx, -31.5 + DIPATI_UKUR_SHIFT_X, -74.6, -29.6 + DIPATI_UKUR_SHIFT_X, -69.4, '#0b4da2', '#facc15'); // Halte TMB UNIKOM
 }
 
 function drawBetuahWorldLayer(ctx: CanvasRenderingContext2D) {
@@ -548,7 +562,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             ctx.font = '800 11px "IBM Plex Sans", Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            const duPos = toScreen(-38.5, -45);
+            const duPos = toScreen(-38.5 + DIPATI_UKUR_SHIFT_X, -45);
             ctx.save();
             ctx.translate(duPos.sx, duPos.sy);
             ctx.rotate(-Math.PI / 2);
@@ -558,8 +572,8 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
             ctx.font = '700 10px "IBM Plex Sans", Arial, sans-serif';
             const labels: Array<[number, number, string]> = [
-              [-71, -92, 'SMART BUILDING'],
-              [-71, -44, 'GEDUNG MIRACLE'],
+              [-71 + DIPATI_UKUR_SHIFT_X, -92, 'SMART BUILDING'],
+              [-71 + DIPATI_UKUR_SHIFT_X, -44, 'GEDUNG MIRACLE'],
               [0, 18, 'KAMPUS DAGO'],
             ];
             for (const [lx, lz, text] of labels) {
@@ -707,7 +721,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
       const isElevated =
         lab.activeLocation === 'BETUAH'
           ? lab.betuahFloor >= 2 || telemetry.y >= 2.8
-          : telemetry.y >= 2.2 || telemetry.x <= -29.6;
+          : telemetry.y >= 2.2 || telemetry.x <= -29.6 + DIPATI_UKUR_SHIFT_X;
       if (isElevated !== lastElevatedRef.current) {
         lastElevatedRef.current = isElevated;
         setElevatedBarActive(isElevated);

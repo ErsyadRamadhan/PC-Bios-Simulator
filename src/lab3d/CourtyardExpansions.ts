@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   COURTYARD_L2_FLOOR_Y,
+  COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
   COURTYARD_SOUTH_OFFSET,
   COURTYARD_UPPER_Y,
 } from './labLayout';
@@ -146,6 +147,7 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
   // =========================================================================
   const kelasL2Group = new THREE.Group();
   kelasL2Group.name = 'KelasL2SekretariatLegislatif';
+  kelasL2Group.position.z = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
   const kFloorY = COURTYARD_L2_FLOOR_Y; // 4.97
   const kWallH = 3.38;
   const kWallMidY = kFloorY + kWallH * 0.5;
@@ -288,7 +290,7 @@ export function buildCourtyardExpansions(): CourtyardExpansionHandle {
         const seatPose = {
           x: cx,
           y: kFloorY + 1.24,
-          z: chairZ,
+          z: chairZ + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
           yaw: dir === 1 ? 0 : Math.PI,
           floor: 2 as const,
         };

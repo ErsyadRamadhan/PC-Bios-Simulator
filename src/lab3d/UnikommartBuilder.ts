@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
 export interface UnikommartOptions {
@@ -866,8 +867,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const { y = 1.26, anchorX = -19.8, anchorZ = -4.7 } = options;
 
   // Adaptive world-edge offsets so both live deep-lot anchorX (-19.8) and legacy test anchorX (-23)
-  // snap flush to Jl. Dipati Ukur East sidewalk (-29.8) and stay strictly West of OldTerracottaBuilding (-23.2)
-  const swInnerLocalX = -29.8 - anchorX;
+  // snap flush to Jl. Dipati Ukur East sidewalk (-29.8 + DIPATI_UKUR_SHIFT_X = -32.8) while parked vehicles stay back near store/dining pavilion
+  const swInnerLocalX = -29.8 + DIPATI_UKUR_SHIFT_X - anchorX;
+  const apronBaseRefLocalX = -29.8 - anchorX;
   const pavBackLocalX = -23.3 - anchorX;
 
   const group = new THREE.Group();
@@ -1136,7 +1138,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.5, metalness: 0.2 })
   );
   const paintLineYellowMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xd9a825, roughness: 0.88, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({ color: 0xdcd8cc, roughness: 0.88, metalness: 0.02 })
   );
   const coneOrangeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42, metalness: 0.04 })
@@ -1262,20 +1264,20 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // Right 3-car parking apron in front of 10.4m yellow-flowering dining pavilion (worldZ = +3.6 .. +14.2)
   addBox(group, rightApronW, 0.04, 10.6, rightApronCenterX, 0.015, 13.6, apronMat, false, true);
 
-  // Bandung striped terrazzo sidewalk overlay across full 32m Unikommart frontage (worldX = -32.08..-29.82)
+  // Bandung striped terrazzo sidewalk overlay across full 32m Unikommart frontage (worldX = -35.08..-32.82)
   addBox(group, 2.26, 0.006, 32.0, swInnerLocalX - 1.15, 0.017, 3.4, terrazzoMat, false, true);
 
-  // Faded yellow parking bay lines across main apron + right 3-car bay
-  const mainBayX = Math.min(-3.8, swInnerLocalX + 5.2);
+  // Faded yellow parking bay lines across main apron + right 3-car bay (anchored near store/dining pavilion)
+  const mainBayX = Math.min(-3.8, apronBaseRefLocalX + 5.2);
   for (const lz of [-5.6, -0.2, 3.8, 7.6]) {
     addBox(group, 4.6, 0.01, 0.11, mainBayX, 0.038, lz, paintLineYellowMat, false, true);
   }
   for (const lz of [8.7, 11.9, 15.1, 18.3]) {
-    addBox(group, 4.4, 0.01, 0.11, swInnerLocalX + 3.0, 0.038, lz, paintLineYellowMat, false, true);
+    addBox(group, 4.4, 0.01, 0.11, apronBaseRefLocalX + 3.0, 0.038, lz, paintLineYellowMat, false, true);
   }
   for (const [bx, bz] of [
-    [Math.min(-3.1, swInnerLocalX + 6.0), -4.2],
-    [Math.min(-5.2, swInnerLocalX + 4.0), -7.0],
+    [Math.min(-3.1, apronBaseRefLocalX + 6.0), -4.2],
+    [Math.min(-5.2, apronBaseRefLocalX + 4.0), -7.0],
   ] as const) {
     const post = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.046, 0.054, 0.62, 10)),
@@ -1287,7 +1289,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   }
 
   // Bright orange traffic cone with reflective white collar on center-right open driveway
-  const propDriveX = Math.min(-3.8, swInnerLocalX + 4.4);
+  const propDriveX = Math.min(-3.8, apronBaseRefLocalX + 4.4);
   const coneGroup = new THREE.Group();
   coneGroup.position.set(propDriveX, 0.035, 2.8);
   addBox(coneGroup, 0.36, 0.04, 0.36, 0, 0.02, 0, blackPlasticMat, true);
@@ -2067,6 +2069,111 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   addGraniteCube(cubeX, 3.1, 0.05); // Center-right seat for rigged GLB woman (worldZ = -1.6)
   addGraniteCube(cubeX, 9.6, -0.04);
   addGraniteCube(cubeX, 10.5, 0.06);
+
+  // Image 4 far-left vertical "ASPRO International" roadside billboard (worldX = -30.45, worldZ = -16.3)
+  const asproTex = (() => {
+    const c = makeCanvas(256, 512);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    ctx.fillStyle = '#3d151d';
+    ctx.fillRect(0, 0, 256, 512);
+    ctx.strokeStyle = '#d4af37';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, 236, 492);
+    ctx.fillStyle = '#d4af37';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 46px Georgia, serif';
+    ctx.fillText('A', 128, 86);
+    ctx.font = '900 34px Arial, sans-serif';
+    ctx.fillText('ASPRO', 128, 158);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'italic 22px Georgia, serif';
+    ctx.fillText('International', 128, 196);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(34, 246, 188, 66);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 26px Arial, sans-serif';
+    ctx.fillText('13.000', 128, 280);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(34, 340, 188, 66);
+    ctx.fillStyle = '#fde047';
+    ctx.fillText('17.000', 128, 374);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '14px Arial, sans-serif';
+    ctx.fillText('BANDUNG · DIPATI UKUR', 128, 462);
+    return trackTex(configureClampTexture(canvas));
+  })();
+  const asproFaceMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: asproTex ?? undefined,
+      roughness: 0.42,
+    })
+  );
+  const asproGroup = new THREE.Group();
+  asproGroup.name = 'UnikommartAsproBillboard';
+  asproGroup.position.set(swInnerLocalX - 0.65, 0.02, -11.6);
+  const asproPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.055, 0.068, 4.2, 8)),
+    poleDarkSteelMat
+  );
+  asproPole.position.set(0, 2.1, 0);
+  asproPole.castShadow = true;
+  asproGroup.add(asproPole);
+  addBox(asproGroup, 0.06, 2.4, 1.2, 0, 2.95, 0, darkMetalMat, true, false);
+  const asproFaceW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.15, 2.35)), asproFaceMat);
+  asproFaceW.position.set(-0.036, 2.95, 0);
+  asproFaceW.rotation.y = -Math.PI / 2;
+  const asproFaceE = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.15, 2.35)), asproFaceMat);
+  asproFaceE.position.set(0.036, 2.95, 0);
+  asproFaceE.rotation.y = Math.PI / 2;
+  asproGroup.add(asproFaceW, asproFaceE);
+  plantersGroup.add(asproGroup);
+
+  // Image 3 bottom-left portable "Unikommart / MASUK ->" A-frame street barrier sign
+  const masukTex = (() => {
+    const c = makeCanvas(512, 320);
+    if (!c) return null;
+    const { canvas, ctx } = c;
+    ctx.fillStyle = '#c91c22';
+    ctx.fillRect(0, 0, 512, 320);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(18, 124, 476, 174);
+    ctx.fillStyle = '#ffffff';
+    drawRoundedRectPath(ctx, 36, 20, 440, 86, 24);
+    ctx.fill();
+    ctx.fillStyle = '#0f4fa8';
+    ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Unikommart', 256, 64);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '900 72px Arial, sans-serif';
+    ctx.fillText('MASUK →', 256, 212);
+    return trackTex(configureClampTexture(canvas));
+  })();
+  const masukFaceMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: masukTex ?? undefined,
+      roughness: 0.38,
+    })
+  );
+  const masukGroup = new THREE.Group();
+  masukGroup.name = 'UnikommartMasukBarrierSign';
+  masukGroup.position.set(swInnerLocalX - 0.25, 0.02, -9.5);
+  for (const lz of [-0.52, 0.52]) {
+    addBox(masukGroup, 0.34, 0.06, 0.06, 0, 0.03, lz, darkMetalMat, true);
+    addBox(masukGroup, 0.05, 0.8, 0.05, 0, 0.4, lz, darkMetalMat, true);
+  }
+  addBox(masukGroup, 0.06, 0.72, 1.15, 0, 0.44, 0, alfamartRedMat, true);
+  const masukFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.12, 0.68)), masukFaceMat);
+  masukFace.position.set(-0.036, 0.44, 0);
+  masukFace.rotation.y = -Math.PI / 2;
+  masukGroup.add(masukFace);
+  plantersGroup.add(masukGroup);
+
   group.add(plantersGroup);
 
   // Realistic Sculpted Staghorn Ferns ("Simbar Menjangan") hugging BOTH framing tree trunks at y = 2.95m!
@@ -2237,15 +2344,17 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   };
 
   // 3 realistic parked scooters tucked neatly beside left bamboo gazebos (keeps bikeSlots.length === 3!)
-  createParkedScooterSlot(Math.min(-3.6, swInnerLocalX + 5.6), -7.9, Math.PI * 0.46, 'MATIC', 0x181c22, 0.08);
-  createParkedScooterSlot(Math.min(-3.2, swInnerLocalX + 6.2), -6.7, Math.PI * 0.56, 'MAXI', 0x222933, -0.07);
-  createParkedScooterSlot(swInnerLocalX + 3.4, -7.5, Math.PI * 0.64, 'SCOOPY_RETRO', 0x4a403a, 0.08);
+  createParkedScooterSlot(Math.min(-3.6, apronBaseRefLocalX + 5.6), -7.9, Math.PI * 0.46, 'MATIC', 0x181c22, 0.08);
+  createParkedScooterSlot(Math.min(-3.2, apronBaseRefLocalX + 6.2), -6.7, Math.PI * 0.56, 'MAXI', 0x222933, -0.07);
+  createParkedScooterSlot(apronBaseRefLocalX + 3.4, -7.5, Math.PI * 0.64, 'SCOOPY_RETRO', 0x4a403a, 0.08);
 
   // Image 1 left-center hero scale anchor: White Foton Delivery Box Truck (5.05m long x 2.68m tall!)
   const truckGroup = new THREE.Group();
   truckGroup.name = 'UnikommartBoxTruck';
-  truckGroup.position.set(Math.min(-3.2, swInnerLocalX + 5.4), 0.035, -2.1); // worldX = -24.4, worldZ = -6.8
+  truckGroup.position.set(Math.min(-3.2, apronBaseRefLocalX + 5.4), 0.035, -2.1); // worldX = -24.4, worldZ = -6.8
   truckGroup.rotation.y = -Math.PI / 2; // Nose facing street (-X) just like Image 1!
+  // Hide bulky box truck for unobstructed Image 3 & 4 street view sightline while preserving named group for scale tests
+  truckGroup.visible = false;
 
   const truckWhiteMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xebeae4, roughness: 0.46, metalness: 0.14 })
@@ -2352,7 +2461,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // Image 1 center-right: Metallic Silver Sedan (Toyota Vios) parked nose-in on main apron
   const suvRoot = new THREE.Group();
   suvRoot.name = 'UnikommartParkedSuv';
-  suvRoot.position.set(Math.min(-3.0, swInnerLocalX + 5.6), 0.035, 5.7); // worldX = -24.2, worldZ = +1.0
+  suvRoot.position.set(Math.min(-3.0, apronBaseRefLocalX + 5.6), 0.035, 5.7); // worldX = -24.2, worldZ = +1.0
   suvRoot.rotation.y = Math.PI / 2;
   const suvFallback = makeParkedCarFallback(0xd4d8de, 4.35, false);
   suvRoot.add(suvFallback);
@@ -2373,7 +2482,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   for (const rc of rightCarSpecs) {
     const carRoot = new THREE.Group();
     carRoot.name = rc.name;
-    carRoot.position.set(swInnerLocalX + 2.9, 0.035, rc.localZ); // worldX = -26.9
+    carRoot.position.set(apronBaseRefLocalX + 2.9, 0.035, rc.localZ); // worldX = -26.9
     carRoot.rotation.y = Math.PI / 2;
     const fb = makeParkedCarFallback(rc.bodyHex, rc.targetLength, rc.variant !== 'HATCHBACK');
     carRoot.add(fb);

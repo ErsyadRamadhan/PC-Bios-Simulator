@@ -2596,8 +2596,8 @@ export function buildDagoToUnikomStreetCorridor(
 
   // Muted low-rise urban building silhouettes flanking North Dipati Ukur extension (strictly clear of Harald & Richeese Factory)
   const northBlocks: Array<[number, number, number, number, number, THREE.Material, THREE.Material]> = [
-    [-55.8, -146, 13.0, 10.4, 16.0, creamFacadeMat, roofDarkMat],
-    [-56.2, -166, 13.5, 11.8, 18.0, whiteMat, roofBrownMat],
+    [-55.8, -148, 13.0, 10.4, 16.0, creamFacadeMat, roofDarkMat],
+    [-56.2, -168, 13.5, 11.8, 18.0, whiteMat, roofBrownMat],
     [-55.6, -188, 12.8, 9.2, 20.0, warmFacadeMat, roofRedMat],
     [-56.0, -210, 13.2, 10.6, 18.0, sageFacadeMat, roofDarkMat],
     [-20.2, -154, 13.4, 10.8, 20.0, creamFacadeMat, roofBrownMat],

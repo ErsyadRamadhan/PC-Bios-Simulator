@@ -43,6 +43,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(handle.group.getObjectByName('UnikomNorthSmallAlley')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomNorthEateryBay')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomNorthHaraldBarbershop')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomNorthKostNspTower')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomMonumentSign')).toBeDefined();
 
     handle.group.updateMatrixWorld(true);

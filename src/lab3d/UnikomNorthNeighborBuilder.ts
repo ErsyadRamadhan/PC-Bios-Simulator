@@ -616,6 +616,103 @@ function createDilarangParkirPlaqueTexture(): THREE.CanvasTexture | null {
   return configureTexture(canvas);
 }
 
+function createKostNspSignTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(512, 384);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  // Transparent background so the black vertical steel security bars show cleanly behind the signage!
+  ctx.clearRect(0, 0, 512, 384);
+
+  // Bold crisp white "KOST PREMIUM" header with dark drop shadow
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 46px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(10, 12, 16, 0.88)';
+  ctx.fillText('KOST PREMIUM', 260, 74);
+  ctx.strokeStyle = '#111827';
+  ctx.lineWidth = 6;
+  ctx.strokeText('KOST PREMIUM', 256, 70);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText('KOST PREMIUM', 256, 70);
+
+  // Giant bold crimson-red stylized "NSP" monogram logo (Photos 1, 2, 4, 5!)
+  ctx.font = 'italic 900 132px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(12, 10, 10, 0.82)';
+  ctx.fillText('NSP', 262, 174);
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.lineWidth = 8;
+  ctx.strokeText('NSP', 256, 168);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillText('NSP', 256, 168);
+
+  // Two crisp rounded white horizontal pill badges below: TLP & WA
+  const pills = [
+    { y: 258, text: 'TLP (022) 2500482' },
+    { y: 318, text: 'WA 081221006554' },
+  ];
+  for (const p of pills) {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath();
+    ctx.roundRect(62, p.y - 24, 388, 48, 22);
+    ctx.fill();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 30px system-ui, sans-serif';
+    ctx.fillText(p.text, 256, p.y + 2);
+  }
+
+  return configureTexture(canvas);
+}
+
+function createRealmePosterTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(256, 384);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  // Light cool-grey studio background
+  ctx.fillStyle = '#e5e7eb';
+  ctx.fillRect(0, 0, 256, 384);
+  // Signature realme yellow top bar
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 0, 256, 56);
+  ctx.fillStyle = '#111827';
+  ctx.font = '900 36px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('realme', 128, 40);
+
+  // Stylized dark-green jacket portrait silhouette holding phone (Photos 1, 2, 4!)
+  ctx.fillStyle = '#1f2937';
+  ctx.beginPath();
+  ctx.arc(134, 152, 42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f3d2b3';
+  ctx.beginPath();
+  ctx.arc(134, 158, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1e3a2f';
+  ctx.beginPath();
+  ctx.roundRect(52, 200, 164, 122, 28);
+  ctx.fill();
+  // Smartphone held up in center
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(102, 212, 42, 74);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(102, 212, 42, 74);
+
+  // Bottom model caption strip
+  ctx.fillStyle = '#d1d5db';
+  ctx.fillRect(0, 326, 256, 58);
+  ctx.fillStyle = '#1f2937';
+  ctx.font = '800 22px system-ui, sans-serif';
+  ctx.fillText('realme 11 Pro', 128, 362);
+
+  return configureTexture(canvas);
+}
+
 export function buildUnikomNorthNeighborBlock(
   options: UnikomNorthNeighborOptions
 ): UnikomNorthNeighborHandle {
@@ -1424,6 +1521,139 @@ export function buildUnikomNorthNeighborBlock(
     addBox(bike, 0.06, 0.06, 0.64, 0.46, 1.02, 0, darkMetalMat);
     group.add(bike);
   });
+
+  // =========================================================================
+  // 6. "KOST PREMIUM NSP" 3-STORY BLACK STEEL SWITCHBACK STAIRCASE TOWER + NORTH GANG ARCHWAY
+  //    Directly North of Harald Barbershop (z = -134.9..-139.2, strictly maxX <= -46.8 — Photos 1-5!)
+  // =========================================================================
+  const nspGroup = new THREE.Group();
+  nspGroup.name = 'UnikomNorthKostNspTower';
+
+  const kostNspSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createKostNspSignTexture()) ?? undefined,
+      transparent: true,
+      alphaTest: 0.08,
+      emissive: 0xef4444,
+      emissiveIntensity: 0.14,
+      roughness: 0.36,
+    })
+  );
+  const realmePosterMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createRealmePosterTexture()) ?? undefined,
+      roughness: 0.54,
+    })
+  );
+  const redTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.52 }));
+
+  // Concrete apron beneath Kost NSP tower & North gang entrance (x = -49.8..-47.2, z = -134.9..-139.2)
+  addBox(nspGroup, 2.6, 0.12, 4.35, -48.5, SW_Y - 0.06, -137.08, concreteFloorMat);
+  // Concrete back building extension wall behind NSP staircase tower (x = -54.5..-49.8, z = -134.9..-137.45)
+  addBox(nspGroup, 4.7, 14.1, 2.55, -52.15, SW_Y + 7.05, -136.18, whiteStuccoMat, true);
+  addBox(nspGroup, 4.8, 2.45, 2.6, -52.1, SW_Y + 12.92, -136.18, silverAcpMat, true);
+
+  // Yellow/white "realme" smartphone poster mounted right beside Harald's North edge & NSP staircase (Photos 1, 2, 4!)
+  addBox(nspGroup, 0.08, 1.88, 1.28, -49.72, SW_Y + 4.95, -135.42, darkMetalMat);
+  const realmeFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.22, 1.82)), realmePosterMat);
+  realmeFace.position.set(-49.66, SW_Y + 4.95, -135.42);
+  realmeFace.rotation.y = Math.PI / 2;
+  nspGroup.add(realmeFace);
+
+  // 3-Story Matte-Black Steel Switchback Staircase (x = -49.75..-48.18, z = -134.95..-137.42)
+  // 4 full-height matte-black corner structural H-columns of the stair shaft
+  for (const [cx, cz] of [
+    [-48.18, -134.98],
+    [-48.18, -137.38],
+    [-49.68, -134.98],
+    [-49.68, -137.38],
+  ] as const) {
+    addBox(nspGroup, 0.09, 12.0, 0.09, cx, SW_Y + 6.0, cz, darkCharcoalMat, true);
+  }
+  // Alternating zig-zag stepped flights across 3 stories (open stairs visible from below, stepped jagged outer stringers!)
+  for (let level = 0; level < 3; level += 1) {
+    const baseY = SW_Y + level * 3.45;
+    const goNorth = level % 2 === 0;
+    const stepsPerFlight = 9;
+    for (let s = 0; s < stepsPerFlight; s += 1) {
+      const t = s / (stepsPerFlight - 1);
+      const sz = goNorth
+        ? THREE.MathUtils.lerp(-135.2, -137.1, t)
+        : THREE.MathUtils.lerp(-137.1, -135.2, t);
+      const sy = baseY + 0.32 + t * 2.95;
+      addBox(nspGroup, 1.44, 0.06, 0.24, -48.92, sy, sz, darkCharcoalMat, true);
+      // Stepped outer jagged steel stringer profile on East face (Photo 3 & 4 trademark!)
+      addBox(nspGroup, 0.08, 0.34, 0.26, -48.2, sy - 0.14, sz, darkMetalMat);
+    }
+    // Horizontal intermediate floor landing slab & fascia channel
+    addBox(nspGroup, 1.58, 0.14, 2.48, -48.92, baseY + 3.38, -136.18, darkMetalMat, true);
+  }
+
+  // Full-height vertical matte-black iron security bar cage enclosing East, North & South faces (y = 2.35..11.8m)
+  for (const ty of [2.4, 4.15, 5.95, 7.75, 9.55, 11.75]) {
+    addBox(nspGroup, 0.05, 0.06, 2.44, -48.16, SW_Y + ty, -136.18, darkCharcoalMat);
+    addBox(nspGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -137.4, darkCharcoalMat);
+    addBox(nspGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -134.96, darkCharcoalMat);
+  }
+  // Vertical iron cage bars on East face (open below y = 2.35m for stair entry)
+  for (let bz = -137.32; bz <= -135.04; bz += 0.18) {
+    addBox(nspGroup, 0.024, 9.4, 0.024, -48.16, SW_Y + 7.08, bz, darkCharcoalMat);
+  }
+  // Vertical iron cage bars on North & South faces
+  for (let bx = -49.58; bx <= -48.26; bx += 0.22) {
+    addBox(nspGroup, 0.024, 9.4, 0.024, bx, SW_Y + 7.08, -137.4, darkCharcoalMat);
+    addBox(nspGroup, 0.024, 9.4, 0.024, bx, SW_Y + 7.08, -134.96, darkCharcoalMat);
+  }
+
+  // 2 Stacked White AC Outdoor Condensers tucked inside the Floor 2 steel cage (Photo 4!)
+  for (const acY of [5.35, 6.22]) {
+    addBox(nspGroup, 0.36, 0.56, 0.72, -49.32, SW_Y + acY, -136.98, acBodyMat);
+    const nspAcFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.52)), acFrontMat);
+    nspAcFace.position.set(-49.13, SW_Y + acY, -136.98);
+    nspAcFace.rotation.y = Math.PI / 2;
+    nspGroup.add(nspAcFace);
+  }
+
+  // Empty rectangular cantilevered steel roof truss frame jutting from top of NSP staircase (Photos 1, 2, 5!)
+  addBox(nspGroup, 1.95, 0.06, 2.55, -48.95, SW_Y + 12.15, -136.18, darkMetalMat);
+  for (const fz of [-137.42, -136.18, -134.94]) {
+    addBox(nspGroup, 1.95, 0.07, 0.07, -48.95, SW_Y + 12.18, fz, darkCharcoalMat);
+  }
+  for (const fx of [-49.9, -48.95, -48.02]) {
+    addBox(nspGroup, 0.07, 0.07, 2.55, fx, SW_Y + 12.18, -136.18, darkCharcoalMat);
+  }
+
+  // Bold "KOST PREMIUM / NSP / TLP (022) 2500482 / WA 081221006554" mounted on Floor 2 East steel cage!
+  const nspSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.18, 1.64)), kostNspSignMat);
+  nspSignFace.position.set(-48.08, SW_Y + 5.15, -136.18);
+  nspSignFace.rotation.y = Math.PI / 2;
+  nspGroup.add(nspSignFace);
+
+  // Stepped White Tubular Steel Gang Archway ("Gapura Gang Utara") directly North of NSP staircase base (z = -137.45..-139.25)
+  addBox(nspGroup, 10.2, 0.12, 1.85, -53.2, SW_Y - 0.06, -138.35, alleyConcreteMat);
+  addBox(nspGroup, 9.5, 2.6, 0.18, -53.4, SW_Y + 1.3, -137.48, weatheredWallMat);
+  // Twin vertical white steel archway posts + stepped horizontal top profile
+  addBox(nspGroup, 0.07, 2.55, 0.07, -48.22, SW_Y + 1.275, -137.55, crispWhiteMat);
+  addBox(nspGroup, 0.07, 2.55, 0.07, -48.22, SW_Y + 1.275, -139.15, crispWhiteMat);
+  addBox(nspGroup, 0.07, 0.07, 1.66, -48.22, SW_Y + 2.55, -138.35, crispWhiteMat);
+  addBox(nspGroup, 0.07, 0.24, 0.07, -48.22, SW_Y + 2.67, -137.92, crispWhiteMat);
+  addBox(nspGroup, 0.07, 0.24, 0.07, -48.22, SW_Y + 2.67, -138.78, crispWhiteMat);
+  addBox(nspGroup, 0.07, 0.07, 0.92, -48.22, SW_Y + 2.79, -138.35, crispWhiteMat);
+  // Red-framed decorative center box with red-and-white fringe on archway crown (Photos 1, 2, 3!)
+  addBox(nspGroup, 0.12, 0.72, 0.56, -48.22, SW_Y + 2.98, -138.35, darkCharcoalMat);
+  addBox(nspGroup, 0.14, 0.08, 0.62, -48.22, SW_Y + 3.34, -138.35, redTrimMat);
+  addBox(nspGroup, 0.14, 0.08, 0.62, -48.22, SW_Y + 2.62, -138.35, redTrimMat);
+  addBox(nspGroup, 0.14, 0.76, 0.07, -48.22, SW_Y + 2.98, -138.07, redTrimMat);
+  addBox(nspGroup, 0.14, 0.76, 0.07, -48.22, SW_Y + 2.98, -138.63, redTrimMat);
+  addBox(nspGroup, 0.15, 0.18, 0.5, -48.22, SW_Y + 3.22, -138.35, crispWhiteMat);
+  // Small red-white independence pennant beside North archway post (Photo 2 far right)
+  addBox(nspGroup, 0.04, 1.9, 0.04, -48.18, SW_Y + 1.65, -139.22, crispWhiteMat);
+  addBox(nspGroup, 0.03, 0.24, 0.36, -48.18, SW_Y + 2.48, -139.38, redTrimMat);
+  addBox(nspGroup, 0.03, 0.24, 0.36, -48.18, SW_Y + 2.24, -139.38, crispWhiteMat);
+
+  group.add(nspGroup);
 
   let disposed = false;
   const canLoadExternalPoster =

@@ -732,12 +732,11 @@ export function buildHitsUnikomRadioBuilding(
   verandaGroup.name = 'HitsRadioBlueVeranda';
 
   // Enclosed warm-cream masonry body:
-  // - North section (localZ 13.95..17.20 -> worldZ 10.35..13.60) kept slim (x = -22.45..-21.60) so Lorong HIMA stays open!
+  // - North section starts at localZ = 14.80 (worldZ = 11.20) right where OldTerracottaBuilding ends, kept slim (x = -22.45..-21.60) so Lorong HIMA stays open!
   // - South section (localZ 17.20..22.65 -> worldZ 13.60..19.05) runs full depth (x = -22.45..-20.30) flush to GedungHitsRadio
-  addBox(verandaGroup, 0.85, 3.35, 3.25, -22.025, 1.675, 15.575, creamWallMat, undefined, true);
+  addBox(verandaGroup, 0.85, 3.35, 2.4, -22.025, 1.675, 16.0, creamWallMat, undefined, true);
   addBox(verandaGroup, 2.15, 3.35, 5.45, -21.375, 1.675, 19.925, creamWallMat, undefined, true);
-  // Solid North return connector wall at localZ = 14.04 (worldZ = 10.44) sealing junction with UnikommartDiningPavilion (zero gap!)
-  addBox(verandaGroup, 1.75, 3.35, 0.18, -22.475, 1.675, 14.04, creamWallMat, undefined, true);
+  // Solid North return fascia trim at localZ = 14.04 (worldZ = 10.44) sealing junction with UnikommartDiningPavilion without clipping OldTerracottaBuilding
   addBox(verandaGroup, 0.85, 0.36, 0.14, -22.85, 3.04, 14.04, royalBlueMat, undefined, true);
   // Warm cream plastered veranda rear wall + pale plinth dado (no flat black void!)
   addBox(verandaGroup, 0.08, 0.52, 8.5, -22.45, 0.48, 18.3, curbStoneMat);
@@ -822,10 +821,10 @@ export function buildHitsUnikomRadioBuilding(
   // Returning weathered exposed-brick South boundary wall separating Tempat HIMA from recessed HITS Radio alcove (Image 4 far-left)
   addBox(brickWallGroup, 3.07, 2.45, 0.24, -21.785, 1.225, 22.62, brickWallMat, undefined, true);
   addBox(brickWallGroup, 3.1, 0.08, 0.3, -21.79, 2.48, 22.62, brightWhiteMat);
-  // Orange safety traffic cone perched on concrete curb corner (exact Image 3 right-center detail)
+  // Orange safety traffic cone perched flush on top of concrete curb corner (curb top = y 0.21, cone height 0.54)
   const curbConeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 }));
   const curbCone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.12, 0.54, 10)), curbConeMat);
-  curbCone.position.set(-26.5, 0.34, 22.5);
+  curbCone.position.set(-26.5, 0.48, 22.66);
   curbCone.castShadow = true;
   brickWallGroup.add(curbCone);
 
@@ -853,7 +852,9 @@ export function buildHitsUnikomRadioBuilding(
   billboardGroup.name = 'HitsRadioBillboard';
 
   for (const pz of [18.9, 21.5]) {
-    addBox(billboardGroup, 0.1, 4.35, 0.1, -23.24, 2.175, pz, royalBlueMat, undefined, true);
+    addBox(billboardGroup, 0.1, 4.16, 0.1, -23.1, 2.32, pz, royalBlueMat, undefined, true);
+    addBox(billboardGroup, 0.28, 0.08, 0.08, -23.22, 2.35, pz, royalBlueMat);
+    addBox(billboardGroup, 0.28, 0.08, 0.08, -23.22, 3.85, pz, royalBlueMat);
   }
 
   addBox(billboardGroup, 0.08, 2.56, 4.46, -23.34, 3.12, 20.25, darkSteelMat, undefined, true);
@@ -879,20 +880,30 @@ export function buildHitsUnikomRadioBuilding(
 
   // =========================================================================
   // 5. LOW-PITCHED WEATHERED GREY CORRUGATED ASBESTOS ROOF
-  //    (x = -23.40 .. -20.30, z = +13.95 .. +22.65 — continuous with pergola roof!)
+  //    (porch overhang covers z = 10.35..19.05 at x = -23.40..-22.40; rear section covers z = 11.20..19.05 so zero overlap with OldTerracotta roof!)
   // =========================================================================
   const roofGroup = new THREE.Group();
   roofGroup.name = 'HitsRadioAsbestosRoof';
 
-  const roofSlope = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(3.1, 0.08, 8.7)),
+  const porchRoofSlope = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.08, 0.08, 8.7)),
     asbestosRoofMat
   );
-  roofSlope.position.set(-21.85, 3.62, 18.3);
-  roofSlope.rotation.z = 0.14;
-  roofSlope.castShadow = true;
-  roofSlope.receiveShadow = true;
-  roofGroup.add(roofSlope);
+  porchRoofSlope.position.set(-22.86, 3.48, 18.3);
+  porchRoofSlope.rotation.z = 0.14;
+  porchRoofSlope.castShadow = true;
+  porchRoofSlope.receiveShadow = true;
+  const rearRoofSlope = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(2.1, 0.08, 7.85)),
+    asbestosRoofMat
+  );
+  rearRoofSlope.position.set(-21.35, 3.69, 18.725);
+  rearRoofSlope.rotation.z = 0.14;
+  rearRoofSlope.castShadow = true;
+  rearRoofSlope.receiveShadow = true;
+  // Clean royal-blue eave listplank fascia lip along front edge of corrugated veranda roof
+  addBox(roofGroup, 0.06, 0.09, 8.72, -23.38, 3.38, 18.3, royalBlueMat);
+  roofGroup.add(porchRoofSlope, rearRoofSlope);
 
   group.add(roofGroup);
 

@@ -85,15 +85,19 @@ function createHitsUnikomRoofSignTexture(
   return trackTex(tex);
 }
 
-function createTerracottaTileRoofTexture(
+function createTerracottaTileRoofTextures(
   trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
+): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } | null {
   const created = makeCanvas(512, 512);
-  if (!created) return null;
+  const createdBump = makeCanvas(512, 512);
+  if (!created || !createdBump) return null;
   const { canvas, ctx } = created;
+  const { canvas: bCanvas, ctx: bctx } = createdBump;
 
   ctx.fillStyle = '#7e3b22';
   ctx.fillRect(0, 0, 512, 512);
+  bctx.fillStyle = '#707070';
+  bctx.fillRect(0, 0, 512, 512);
 
   const tileBasePalette = [
     ['#b85d38', '#964728', '#682e18'],
@@ -102,7 +106,7 @@ function createTerracottaTileRoofTexture(
     ['#9d4b2a', '#7c371d', '#542412'],
   ];
   const rows = 14;
-  const cols = 12;
+  const cols = 14;
   const rowH = 512 / rows;
   const colW = 512 / cols;
 
@@ -120,7 +124,6 @@ function createTerracottaTileRoofTexture(
       ctx.fillStyle = waveGrad;
       ctx.fillRect(tx + 0.5, ty + 1, colW - 1, rowH - 2);
 
-      // Crisp specular highlight ridge along curved tile crown
       ctx.fillStyle = 'rgba(255, 224, 198, 0.14)';
       ctx.fillRect(tx + colW * 0.24, ty + 2, colW * 0.18, rowH - 6);
 
@@ -130,10 +133,20 @@ function createTerracottaTileRoofTexture(
       lipGrad.addColorStop(1, 'rgba(20, 8, 4, 0.56)');
       ctx.fillStyle = lipGrad;
       ctx.fillRect(tx, ty + rowH - 8, colW, 8);
+
+      // Matching bump relief for crisp curved barrel tiles & overlap lips
+      const bGrad = bctx.createLinearGradient(tx, ty, tx + colW, ty);
+      bGrad.addColorStop(0.0, '#2e2e2e');
+      bGrad.addColorStop(0.34, '#e0e0e0');
+      bGrad.addColorStop(0.72, '#787878');
+      bGrad.addColorStop(1.0, '#262626');
+      bctx.fillStyle = bGrad;
+      bctx.fillRect(tx, ty, colW, rowH);
+      bctx.fillStyle = '#1b1b1b';
+      bctx.fillRect(tx, ty + rowH - 6, colW, 6);
     }
   }
 
-  // Subtle tropical patina & fine dust speckling
   for (let i = 0; i < 360; i++) {
     const px = (i * 199) % 512;
     const py = (i * 283) % 512;
@@ -141,12 +154,18 @@ function createTerracottaTileRoofTexture(
     ctx.fillRect(px, py, 3 + (i % 5), 2 + (i % 4));
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  return trackTex(tex);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+
+  const bumpMap = new THREE.CanvasTexture(bCanvas);
+  bumpMap.colorSpace = THREE.NoColorSpace;
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.anisotropy = 4;
+  return { map: trackTex(map), bumpMap: trackTex(bumpMap) };
 }
 
 function createColonialPlasterTexture(
@@ -458,29 +477,35 @@ function createHippedRoofGeometry(
     uvs.push(uva[0], uva[1], uvb[0], uvb[1], uvc[0], uvc[1]);
   };
 
+  const slopeXRun = Math.max(0.1, (xMax - xMin) * 0.5);
+  const slopeYRun = Math.max(0.1, yTop - yBase);
+  const slopeZRun = Math.max(0.1, (zMax - zMin) * 0.5 - ridgeHalfZ);
+  const xSlantScale = Math.hypot(slopeXRun, slopeYRun) / slopeYRun;
+  const zSlantScale = Math.hypot(slopeZRun, slopeYRun) / slopeYRun;
+
   const uvWest = (p: [number, number, number]): [number, number] => [
     (p[2] - zMin) / 2.2,
-    (p[1] - yBase) / 1.4,
+    ((p[1] - yBase) * xSlantScale) / 1.85,
   ];
   pushTri(NW, SW, RS, uvWest);
   pushTri(NW, RS, RN, uvWest);
 
   const uvEast = (p: [number, number, number]): [number, number] => [
     (zMax - p[2]) / 2.2,
-    (p[1] - yBase) / 1.4,
+    ((p[1] - yBase) * xSlantScale) / 1.85,
   ];
   pushTri(SE, NE, RN, uvEast);
   pushTri(SE, RN, RS, uvEast);
 
   const uvNorth = (p: [number, number, number]): [number, number] => [
     (xMax - p[0]) / 2.2,
-    (p[1] - yBase) / 1.4,
+    ((p[1] - yBase) * zSlantScale) / 1.85,
   ];
   pushTri(NE, NW, RN, uvNorth);
 
   const uvSouth = (p: [number, number, number]): [number, number] => [
     (p[0] - xMin) / 2.2,
-    (p[1] - yBase) / 1.4,
+    ((p[1] - yBase) * zSlantScale) / 1.85,
   ];
   pushTri(SW, SE, RS, uvSouth);
 
@@ -619,7 +644,7 @@ export function buildHitsUnikomRadioMainStation(
     })
   );
   const darkRidgeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6b3a24, roughness: 0.84 })
+    new THREE.MeshStandardMaterial({ color: 0x7a3b22, roughness: 0.76, metalness: 0.06 })
   );
   const ropeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xd6cbb5, roughness: 0.9 })
@@ -676,13 +701,16 @@ export function buildHitsUnikomRadioMainStation(
     })
   );
 
-  const terracottaTex = createTerracottaTileRoofTexture(trackTex);
+  const terracottaTex = createTerracottaTileRoofTextures(trackTex);
   const terracottaRoofMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: terracottaTex ? 0xffffff : 0x8b4528,
-      map: terracottaTex ?? undefined,
+      map: terracottaTex?.map ?? undefined,
+      bumpMap: terracottaTex?.bumpMap ?? undefined,
+      bumpScale: 0.046,
       roughness: 0.78,
-      metalness: 0.06,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
     })
   );
 
@@ -802,22 +830,22 @@ export function buildHitsUnikomRadioMainStation(
   addBox(verandaGroup, 1.0, 1.18, 0.1, -18.4, 1.62, 36.87, studioGlassMat);
   addBox(verandaGroup, 0.04, 1.2, 0.11, -18.4, 1.62, 36.875, brightWhiteMat);
 
-  // Boxy Rear Upper Building strictly above PosSatpamBuilding flat slab (x = -16.80 .. -13.05, z = 19.25 .. 31.80)
+  // Boxy Rear Upper Volume strictly over PosSatpam North vestibule (x = -16.80..-13.05, z = 25.02..26.90 -> zero overlap with Left Wing roof!)
   const rearBoxMinY = Math.max(2.36, 3.8 - groundY);
   const rearBoxH = Math.max(0.55, 3.45 - rearBoxMinY);
   addBox(
     verandaGroup,
     3.75,
     rearBoxH,
-    12.55,
+    1.88,
     -14.925,
     rearBoxMinY + rearBoxH * 0.5,
-    25.525,
+    25.96,
     colonialWhiteMat,
     undefined,
     true
   );
-  addBox(verandaGroup, 3.8, 0.14, 12.75, -14.925, 3.42, 25.525, brightWhiteMat);
+  addBox(verandaGroup, 3.8, 0.14, 1.94, -14.925, 3.42, 25.96, brightWhiteMat);
 
   // Covered White Front Porch (widened +2.0m left: x = -22.80 .. -21.15, z = 25.15 .. 35.15 -> 10.00m wide x 1.65m deep!)
   addBox(verandaGroup, 1.68, 0.18, 10.0, -21.98, 0.09, 30.15, porchFloorMat);
@@ -928,46 +956,62 @@ export function buildHitsUnikomRadioMainStation(
   const roofAndSignGroup = new THREE.Group();
   roofAndSignGroup.name = 'HitsRadioMainRoofAndSign';
 
-  // Recessed Left Wing hipped terracotta roof ("menjorok ke dalam": x = -17.25 .. -13.05, z = 19.15 .. 25.35)
-  const wingRoofGeo = trackGeo(createHippedRoofGeometry(-17.25, -13.05, 19.15, 25.35, 3.25, 4.75, 1.35));
+  // Recessed Left Wing FULL-DEPTH colonial hipped terracotta roof ("menjorok ke dalam": x = -17.35 .. -13.05, z = 19.15 .. 25.00)
+  // Full 4.30m depth now possible because GedungHitsRadio L2 stops cleanly at z = 19.1!
+  const wingRoofGeo = trackGeo(createHippedRoofGeometry(-17.35, -13.05, 19.15, 25.0, 3.25, 4.65, 1.45));
   const wingRoofMesh = new THREE.Mesh(wingRoofGeo, terracottaRoofMat);
   wingRoofMesh.castShadow = true;
   wingRoofMesh.receiveShadow = true;
   roofAndSignGroup.add(wingRoofMesh);
-  connectSegment(
-    roofAndSignGroup,
-    new THREE.Vector3(-15.15, 4.77, 20.1),
-    new THREE.Vector3(-15.15, 4.77, 24.4),
-    0.1,
-    0.1,
-    darkRidgeMat
-  );
+  // Crisp white eave soffit & dark timber listplank fascia along Recessed Left Wing eaves
+  addBox(roofAndSignGroup, 4.32, 0.08, 5.88, -15.2, 3.24, 22.075, brightWhiteMat);
+  addBox(roofAndSignGroup, 0.07, 0.11, 5.88, -17.35, 3.22, 22.075, woodBoxMat);
+  addBox(roofAndSignGroup, 0.07, 0.11, 5.88, -13.05, 3.22, 22.075, woodBoxMat);
+  addBox(roofAndSignGroup, 4.34, 0.11, 0.07, -15.2, 3.22, 19.15, woodBoxMat);
+  addBox(roofAndSignGroup, 4.34, 0.11, 0.07, -15.2, 3.22, 25.0, woodBoxMat);
+  // 5 Molded terracotta ridge & diagonal hip caps on Left Wing roof
+  const WRN = new THREE.Vector3(-15.2, 4.67, 20.625);
+  const WRS = new THREE.Vector3(-15.2, 4.67, 23.525);
+  const WNW = new THREE.Vector3(-17.35, 3.27, 19.15);
+  const WSW = new THREE.Vector3(-17.35, 3.27, 25.0);
+  const WSE = new THREE.Vector3(-13.05, 3.27, 25.0);
+  const WNE = new THREE.Vector3(-13.05, 3.27, 19.15);
+  connectSegment(roofAndSignGroup, WRN, WRS, 0.11, 0.11, darkRidgeMat);
+  connectSegment(roofAndSignGroup, WRN, WNW, 0.09, 0.1, darkRidgeMat);
+  connectSegment(roofAndSignGroup, WRN, WNE, 0.09, 0.1, darkRidgeMat);
+  connectSegment(roofAndSignGroup, WRS, WSW, 0.09, 0.1, darkRidgeMat);
+  connectSegment(roofAndSignGroup, WRS, WSE, 0.09, 0.1, darkRidgeMat);
 
-  // Main station hipped terracotta roof (widened +2.0m North: x = -21.65 .. -16.55, z = 25.05 .. 36.90, y = 3.45 .. 5.45)
-  const mainRoofGeo = trackGeo(createHippedRoofGeometry(-21.65, -16.55, 25.05, 36.9, 3.45, 5.45, 3.1));
+  // Main station hipped terracotta roof (x = -21.65 .. -16.72, z = 25.05 .. 36.90, y = 3.45 .. 5.45)
+  const mainRoofGeo = trackGeo(createHippedRoofGeometry(-21.65, -16.72, 25.05, 36.9, 3.45, 5.45, 3.1));
   const mainRoofMesh = new THREE.Mesh(mainRoofGeo, terracottaRoofMat);
   mainRoofMesh.castShadow = true;
   mainRoofMesh.receiveShadow = true;
   roofAndSignGroup.add(mainRoofMesh);
+  // Crisp perimeter dark-wood listplank fascia & white eave soffit sealing Main Station roof edges
+  addBox(roofAndSignGroup, 0.07, 0.12, 11.88, -21.65, 3.41, 30.975, woodBoxMat);
+  addBox(roofAndSignGroup, 0.07, 0.12, 11.88, -16.72, 3.41, 30.975, woodBoxMat);
+  addBox(roofAndSignGroup, 4.96, 0.12, 0.07, -19.185, 3.41, 25.05, woodBoxMat);
+  addBox(roofAndSignGroup, 4.96, 0.12, 0.07, -19.185, 3.41, 36.9, woodBoxMat);
   // Subtle white attic soffit connecting porch roof beam (y = 3.32) seamlessly up into main roof eave (3.45)
   addBox(roofAndSignGroup, 0.45, 0.16, 10.0, -21.38, 3.38, 30.15, brightWhiteMat);
 
   // Molded clay ridge caps (`bubungan genteng`) along main crown & 4 hip diagonals
-  const RN = new THREE.Vector3(-19.1, 5.47, 26.875);
-  const RS = new THREE.Vector3(-19.1, 5.47, 35.075);
+  const RN = new THREE.Vector3(-19.185, 5.47, 27.875);
+  const RS = new THREE.Vector3(-19.185, 5.47, 34.075);
   const NW = new THREE.Vector3(-21.65, 3.47, 25.05);
   const SW = new THREE.Vector3(-21.65, 3.47, 36.9);
-  const SE = new THREE.Vector3(-16.65, 3.49, 36.75);
-  const NE = new THREE.Vector3(-16.65, 3.49, 25.2);
+  const SE = new THREE.Vector3(-16.72, 3.47, 36.9);
+  const NE = new THREE.Vector3(-16.72, 3.47, 25.05);
   connectSegment(roofAndSignGroup, RN, RS, 0.13, 0.13, darkRidgeMat);
   connectSegment(roofAndSignGroup, RN, NW, 0.1, 0.11, darkRidgeMat);
   connectSegment(roofAndSignGroup, RN, NE, 0.1, 0.11, darkRidgeMat);
   connectSegment(roofAndSignGroup, RS, SW, 0.1, 0.11, darkRidgeMat);
   connectSegment(roofAndSignGroup, RS, SE, 0.1, 0.11, darkRidgeMat);
 
-  // Satellite-accurate flat light-grey concrete/zinc rear roof deck on Pink HITS Radio (x = -16.85 .. -13.05, z = 25.2..31.85)
-  addBox(roofAndSignGroup, 3.8, 0.24, 6.65, -14.95, 3.55, 28.525, rearFlatDeckMat, undefined, true);
-  addBox(roofAndSignGroup, 3.88, 0.14, 6.72, -14.95, 3.72, 28.525, brightWhiteMat);
+  // Satellite-accurate flat light-grey concrete/zinc rear roof deck strictly North of PosSatpam slab & South of Left Wing roof (z = 25.02 .. 26.90)
+  addBox(roofAndSignGroup, 3.76, 0.24, 1.88, -14.93, 3.55, 25.96, rearFlatDeckMat, undefined, true);
+  addBox(roofAndSignGroup, 3.84, 0.14, 1.94, -14.93, 3.72, 25.96, brightWhiteMat);
 
   // Prominent 6.8m x 1.38m Rooftop "HITS UNIKOM RADIO 103.9 FM" Channel-Letter Sign
   const signPlane = new THREE.Mesh(
@@ -1013,12 +1057,12 @@ export function buildHitsUnikomRadioMainStation(
     propsGroup.add(cone);
   }
 
-  // Blue plastic utility barrel tucked on recessed corner (Image 4)
+  // Blue plastic utility barrel tucked on recessed corner (strictly outside porch Column 1 at z = 25.35)
   const barrel = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.24, 0.22, 0.72, 12)),
     blueBarrelMat
   );
-  barrel.position.set(-22.5, 0.42, 25.45);
+  barrel.position.set(-22.45, 0.42, 24.45);
   barrel.castShadow = true;
   propsGroup.add(barrel);
 

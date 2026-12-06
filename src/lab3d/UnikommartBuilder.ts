@@ -1290,10 +1290,16 @@ function createHippedRoofGeometry(
     uvs.push(uva[0], uva[1], uvb[0], uvb[1], uvc[0], uvc[1]);
   };
 
-  // West slope (facing Jl. Dipati Ukur, -X / +Y outward)
+  const slopeXRun = Math.max(0.1, (xMax - xMin) * 0.5);
+  const slopeYRun = Math.max(0.1, yTop - yBase);
+  const slopeZRun = Math.max(0.1, (zMax - zMin) * 0.5 - ridgeHalfZ);
+  const xSlantScale = Math.hypot(slopeXRun, slopeYRun) / slopeYRun;
+  const zSlantScale = Math.hypot(slopeZRun, slopeYRun) / slopeYRun;
+
+  // West slope (facing Jl. Dipati Ukur, -X / +Y outward) — UV v scaled by true slant length
   const uvWest = (p: [number, number, number]): [number, number] => [
     (p[2] - zMin) / 2.2,
-    (p[1] - yBase) / 1.4,
+    ((p[1] - yBase) * xSlantScale) / 1.85,
   ];
   pushTri(NW, SW, RS, uvWest);
   pushTri(NW, RS, RN, uvWest);
@@ -1301,7 +1307,7 @@ function createHippedRoofGeometry(
   // East slope (rear, +X / +Y outward)
   const uvEast = (p: [number, number, number]): [number, number] => [
     (zMax - p[2]) / 2.2,
-    (p[1] - yBase) / 1.4,
+    ((p[1] - yBase) * xSlantScale) / 1.85,
   ];
   pushTri(SE, NE, RN, uvEast);
   pushTri(SE, RN, RS, uvEast);
@@ -1309,14 +1315,14 @@ function createHippedRoofGeometry(
   // North hip triangle (-Z / +Y outward)
   const uvNorth = (p: [number, number, number]): [number, number] => [
     (xMax - p[0]) / 2.2,
-    (p[1] - yBase) / 1.4,
+    ((p[1] - yBase) * zSlantScale) / 1.85,
   ];
   pushTri(NE, NW, RN, uvNorth);
 
   // South hip triangle (+Z / +Y outward)
   const uvSouth = (p: [number, number, number]): [number, number] => [
     (p[0] - xMin) / 2.2,
-    (p[1] - yBase) / 1.4,
+    ((p[1] - yBase) * zSlantScale) / 1.85,
   ];
   pushTri(SW, SE, RS, uvSouth);
 
@@ -1503,12 +1509,13 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       map: gentengTex?.map ?? undefined,
       bumpMap: gentengTex?.bumpMap ?? undefined,
       bumpScale: 0.055,
-      roughness: 0.88,
-      metalness: 0.03,
+      roughness: 0.84,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
     })
   );
   const darkRoofRidgeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x76432c, roughness: 0.88, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({ color: 0x733a22, roughness: 0.78, metalness: 0.06 })
   );
   const alfamartRedMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xc91c22, roughness: 0.34, metalness: 0.14 })
@@ -2014,7 +2021,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   // =========================================================================
   // 3. MAIN STORE SHELL & SPACIOUS 8.0m DEEP WALK-IN INTERIOR WITH REALISTIC PBR ASSETS
   // =========================================================================
-  // Exterior back wall at localX = 7.32 (worldX = -12.36), glossy floor, airy 3.58m ceiling & accent stripe
+  // Exterior back & side walls (South wall ends cleanly at localZ = 8.30 = worldZ +3.60, flush with pergola!)
   addBox(group, 0.24, 4.3, 17.0, 7.32, 2.15, -0.2, whiteWallMat, true, true);
   addBox(group, 7.45, 4.3, 0.3, 3.725, 2.15, -8.55, whiteWallMat, true, true);
   addBox(group, 7.45, 4.3, 0.3, 3.725, 2.15, 8.15, whiteWallMat, true, true);
@@ -2307,21 +2314,21 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
 
   // =========================================================================
   // 5. TRUE 1:1 RED -> WHITE -> YELLOW FASCIA CANOPY (y = 3.42..4.30m),
-  //    PROPORTIONATE LIGHTBOX & HANGING PROMO BANNERS
+  //    trimmed cleanly at South edge (localZ = +8.28 = worldZ +3.58) so zero overlap into pergola!
   // =========================================================================
-  addBox(group, 2.2, 0.05, 17.86, -1.075, 4.3, -0.2, darkMetalMat, false, false);
+  addBox(group, 2.2, 0.05, 17.4, -1.075, 4.3, -0.42, darkMetalMat, false, false);
   // Crimson red Alfamart fascia band (0.52m tall)
-  addBox(group, 2.15, 0.52, 17.8, -1.075, 4.02, -0.2, alfamartRedMat, true, true);
+  addBox(group, 2.15, 0.52, 17.36, -1.075, 4.02, -0.42, alfamartRedMat, true, true);
   // Subtle ACP panel vertical joint seams along fascia
   for (let sz = -8.2; sz <= 7.8; sz += 2.0) {
     addBox(group, 0.015, 0.52, 0.02, -2.155, 4.02, sz, darkMetalMat, false, false);
   }
   // Crisp warm-white middle fascia band
-  addBox(group, 2.14, 0.16, 17.78, -1.07, 3.68, -0.2, fasciaWhiteMat, false, true);
+  addBox(group, 2.14, 0.16, 17.34, -1.07, 3.68, -0.42, fasciaWhiteMat, false, true);
   // Signature golden-yellow bottom fascia stripe
-  addBox(group, 2.15, 0.15, 17.8, -1.075, 3.525, -0.2, alfamartYellowMat, true, false);
+  addBox(group, 2.15, 0.15, 17.36, -1.075, 3.525, -0.42, alfamartYellowMat, true, false);
   // White paneled canopy soffit + 5 recessed warm-white LED panels
-  addBox(group, 2.08, 0.04, 17.68, -1.04, 3.44, -0.2, soffitWhiteMat, false, false);
+  addBox(group, 2.08, 0.04, 17.24, -1.04, 3.44, -0.42, soffitWhiteMat, false, false);
   for (const lz of [-6.8, -3.4, -0.2, 3.0, 6.2]) {
     addBox(group, 0.28, 0.025, 0.84, -1.08, 3.415, lz, ledStripMat, false, false);
   }
@@ -2388,24 +2395,30 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const roofGroup = new THREE.Group();
   roofGroup.name = 'UnikommartHippedRoof';
 
-  // Upper wall infill supporting hipped roof eaves
+  // Upper wall infill supporting hipped roof eaves (trimmed flush at localZ = 8.28 = worldZ +3.58)
   addBox(roofGroup, 7.45, 0.64, 16.8, 3.725, 4.02, -0.2, whiteWallMat, true, true);
   // Underside eave closure soffit
-  addBox(roofGroup, 8.15, 0.08, 17.7, 3.52, 4.3, -0.2, soffitWhiteMat, false, true);
+  addBox(roofGroup, 8.15, 0.08, 17.34, 3.52, 4.3, -0.39, soffitWhiteMat, false, true);
 
-  // Classic Bandung limasan hipped roof (eaves y = 4.30m, ridge peak y = 7.05m!)
-  const hipRoofGeo = trackGeo(createHippedRoofGeometry(-0.55, 7.6, -9.05, 8.65, 4.3, 7.05, 3.6));
+  // Classic Bandung limasan hipped roof (eaves y = 4.30m, ridge peak y = 7.05m, flush South at localZ = +8.28!)
+  const hipRoofGeo = trackGeo(createHippedRoofGeometry(-0.55, 7.6, -9.05, 8.28, 4.3, 7.05, 3.4));
   const hipRoofMesh = new THREE.Mesh(hipRoofGeo, roofMat);
   hipRoofMesh.castShadow = true;
   hipRoofMesh.receiveShadow = true;
   roofGroup.add(hipRoofMesh);
 
+  // Solid wooden listplank fascia rim around all 4 hipped eaves (eliminates paper-thin roof edge!)
+  addBox(roofGroup, 0.07, 0.11, 17.38, -0.55, 4.26, -0.385, woodPoleMat);
+  addBox(roofGroup, 0.07, 0.11, 17.38, 7.6, 4.26, -0.385, woodPoleMat);
+  addBox(roofGroup, 8.2, 0.11, 0.07, 3.525, 4.26, -9.05, woodPoleMat);
+  addBox(roofGroup, 8.2, 0.11, 0.07, 3.525, 4.26, 8.28, woodPoleMat);
+
   // Molded terracotta ridge caps ("bubungan genteng") along main crown & all 4 hip diagonals
-  const RN = new THREE.Vector3(3.525, 7.07, -3.8);
-  const RS = new THREE.Vector3(3.525, 7.07, 3.4);
+  const RN = new THREE.Vector3(3.525, 7.07, -3.785);
+  const RS = new THREE.Vector3(3.525, 7.07, 3.015);
   const NW = new THREE.Vector3(-0.55, 4.32, -9.05);
-  const SW = new THREE.Vector3(-0.55, 4.32, 8.65);
-  const SE = new THREE.Vector3(7.6, 4.32, 8.65);
+  const SW = new THREE.Vector3(-0.55, 4.32, 8.28);
+  const SE = new THREE.Vector3(7.6, 4.32, 8.28);
   const NE = new THREE.Vector3(7.6, 4.32, -9.05);
   connectSegment(roofGroup, RN, RS, 0.15, 0.15, darkRoofRidgeMat, 8, true);
   connectSegment(roofGroup, RN, NW, 0.12, 0.13, darkRoofRidgeMat, 8, true);
@@ -2413,9 +2426,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   connectSegment(roofGroup, RS, SW, 0.12, 0.13, darkRoofRidgeMat, 8, true);
   connectSegment(roofGroup, RS, SE, 0.12, 0.13, darkRoofRidgeMat, 8, true);
 
-  // Right-center white plastered South firewall parapet fin rising between red fascia & dining pavilion
-  addBox(roofGroup, 2.8, 0.95, 0.28, 0.8, 4.78, 8.35, whiteWallMat, true, true);
-  addBox(roofGroup, 2.88, 0.08, 0.34, 0.8, 5.28, 8.35, plinthWhiteMat);
+  // Right-center white plastered South firewall parapet fin seated cleanly atop Unikommart South wall (z = 8.14)
+  addBox(roofGroup, 2.8, 0.95, 0.24, 0.8, 4.78, 8.14, whiteWallMat, true, true);
+  addBox(roofGroup, 2.88, 0.08, 0.3, 0.8, 5.28, 8.14, plinthWhiteMat);
 
   // Outdoor AC condenser unit tucked on right upper facade + copper piping
   addBox(roofGroup, 0.34, 0.54, 0.82, 0.2, 4.55, 6.2, acUnitMat, true, false);
@@ -2428,7 +2441,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   roofGroup.add(acFan);
   addBox(roofGroup, 0.05, 0.45, 0.05, 0.18, 4.32, 6.68, soffitWhiteMat);
 
-  // Left rear: Lower adjacent terracotta annex roof peeking behind bamboo shelters
+  // Left rear: Lower adjacent terracotta annex roof peeking behind bamboo shelters (+ listplank & ridge cap)
   const leftAnnexGeo = trackGeo(
     createHippedRoofGeometry(1.8, 7.4, -11.9, -8.7, 3.85, 5.45, 0.3)
   );
@@ -2436,6 +2449,18 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   leftAnnexMesh.castShadow = true;
   leftAnnexMesh.receiveShadow = true;
   roofGroup.add(leftAnnexMesh);
+  connectSegment(
+    roofGroup,
+    new THREE.Vector3(4.6, 5.46, -10.6),
+    new THREE.Vector3(4.6, 5.46, -10.0),
+    0.12,
+    0.12,
+    darkRoofRidgeMat,
+    8,
+    true
+  );
+  addBox(roofGroup, 0.06, 0.1, 3.24, 1.8, 3.81, -10.3, woodPoleMat);
+  addBox(roofGroup, 5.64, 0.1, 0.06, 4.6, 3.81, -11.9, woodPoleMat);
 
   // Dense 3D creeping green roof ivy blanket cascading across the entire South/right slope (exact Image 1!)
   const vineRng = createRng(3099);
@@ -2446,7 +2471,7 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     const xPos = THREE.MathUtils.lerp(-0.4, 3.5, tSlope);
     const yPos = THREE.MathUtils.lerp(4.35, 6.95, tSlope) + 0.08;
     const zMinSlope = THREE.MathUtils.lerp(0.4, -0.5, tSlope);
-    const zMaxSlope = THREE.MathUtils.lerp(8.55, 3.7, tSlope);
+    const zMaxSlope = THREE.MathUtils.lerp(8.15, 3.5, tSlope);
     const zPos = zMinSlope + vineRng() * (zMaxSlope - zMinSlope);
 
     const cl = new THREE.Mesh(vineClusterGeo, vineMats[Math.floor(vineRng() * vineMats.length)]);
@@ -2466,39 +2491,39 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const pavilionGroup = new THREE.Group();
   pavilionGroup.name = 'UnikommartDiningPavilion';
   const pavCenterX = pavBackLocalX - 0.88;
-  // Raised weathered concrete terrace slab (1.65m deep x 6.8m wide)
-  addBox(pavilionGroup, 1.65, 0.28, 6.8, pavCenterX, 0.14, 11.7, plinthWhiteMat, true, true);
-  addBox(pavilionGroup, 1.68, 0.03, 6.82, pavCenterX, 0.295, 11.7, porchTileMat, false, true);
+  // Raised weathered concrete terrace slab (starts flush South of Unikommart at localZ = 8.32 -> worldZ +3.62)
+  addBox(pavilionGroup, 1.65, 0.28, 6.76, pavCenterX, 0.14, 11.7, plinthWhiteMat, true, true);
+  addBox(pavilionGroup, 1.68, 0.03, 6.78, pavCenterX, 0.295, 11.7, porchTileMat, false, true);
 
   // Tempat HIMA front facade directly behind pergola (all strictly <= pavBackLocalX = world -23.3):
   // 1) Waist-high natural dark stacked stone ("batu alam") lower wall + royal-blue bottom & mid trim ledges
-  addBox(pavilionGroup, 0.16, 0.92, 6.8, pavBackLocalX - 0.08, 0.74, 11.7, batuAlamMat, true, true);
-  addBox(pavilionGroup, 0.19, 0.08, 6.82, pavBackLocalX - 0.095, 0.32, 11.7, himaRoyalBlueMat);
-  addBox(pavilionGroup, 0.19, 0.08, 6.82, pavBackLocalX - 0.095, 1.21, 11.7, himaRoyalBlueMat);
+  addBox(pavilionGroup, 0.16, 0.92, 6.76, pavBackLocalX - 0.08, 0.74, 11.7, batuAlamMat, true, true);
+  addBox(pavilionGroup, 0.19, 0.08, 6.78, pavBackLocalX - 0.095, 0.32, 11.7, himaRoyalBlueMat);
+  addBox(pavilionGroup, 0.19, 0.08, 6.78, pavBackLocalX - 0.095, 1.21, 11.7, himaRoyalBlueMat);
   // 2) Continuous dark-tinted glass windows with royal-blue mullions & continuous royal-blue upper fascia beam
-  addBox(pavilionGroup, 0.12, 1.56, 6.72, pavBackLocalX - 0.08, 2.0, 11.7, himaDarkGlassMat);
-  for (const mz of [8.4, 9.8, 11.4, 13.0, 14.6, 15.05]) {
+  addBox(pavilionGroup, 0.12, 1.56, 6.68, pavBackLocalX - 0.08, 2.0, 11.7, himaDarkGlassMat);
+  for (const mz of [8.42, 9.8, 11.4, 13.0, 14.6, 15.02]) {
     addBox(pavilionGroup, 0.16, 1.62, 0.09, pavBackLocalX - 0.1, 2.02, mz, himaRoyalBlueMat, true, true);
   }
-  addBox(pavilionGroup, 0.18, 0.34, 6.85, pavBackLocalX - 0.09, 2.94, 11.7, himaRoyalBlueMat, true, true);
+  addBox(pavilionGroup, 0.18, 0.34, 6.78, pavBackLocalX - 0.09, 2.94, 11.7, himaRoyalBlueMat, true, true);
   // 3) 3 small white-with-red-border notice plaques mounted on the glass panes (matching Images 3 & 4)
   for (const nz of [10.6, 12.2, 13.8]) {
     addBox(pavilionGroup, 0.02, 0.16, 0.34, pavBackLocalX - 0.15, 2.05, nz, noticeSignMat);
   }
   // 4) Far-left recessed glass doorway + crisp white concrete entry step adjacent to Unikommart (Image 3 left)
-  addBox(pavilionGroup, 0.16, 2.38, 1.16, pavBackLocalX - 0.1, 1.5, 8.95, darkBaseMat);
-  addBox(pavilionGroup, 0.12, 2.22, 0.98, pavBackLocalX - 0.12, 1.5, 8.95, himaDarkGlassMat);
-  addBox(pavilionGroup, 0.55, 0.24, 1.2, pavBackLocalX - 0.36, 0.12, 8.95, plinthWhiteMat, false, true);
+  addBox(pavilionGroup, 0.16, 2.38, 1.16, pavBackLocalX - 0.1, 1.5, 8.98, darkBaseMat);
+  addBox(pavilionGroup, 0.12, 2.22, 0.98, pavBackLocalX - 0.12, 1.5, 8.98, himaDarkGlassMat);
+  addBox(pavilionGroup, 0.55, 0.24, 1.2, pavBackLocalX - 0.36, 0.12, 8.98, plinthWhiteMat, false, true);
 
   // Sturdy rustic timber posts & top pergola beams spanning 3 realistic bays
-  for (const pz of [8.5, 10.6, 12.8, 15.0]) {
+  for (const pz of [8.5, 10.6, 12.8, 14.95]) {
     addBox(pavilionGroup, 0.14, 2.65, 0.14, pavBackLocalX - 1.65, 1.35, pz, woodPoleMat, true, true);
     addBox(pavilionGroup, 0.13, 2.65, 0.13, pavBackLocalX - 0.2, 1.35, pz, woodPoleMat, true, true);
     addBox(pavilionGroup, 1.75, 0.14, 0.13, pavCenterX - 0.04, 2.68, pz, woodPoleMat);
   }
-  addBox(pavilionGroup, 0.15, 0.16, 7.0, pavBackLocalX - 1.65, 2.68, 11.7, woodPoleMat);
-  // Sloped grey corrugated asbestos roof flowing seamlessly into Tempat HIMA (HitsUnikomRadioBuilding)
-  const pavRoof = addBox(pavilionGroup, 2.45, 0.12, 7.0, pavBackLocalX - 1.25, 3.16, 11.7, asbestosPavMat, true, true);
+  addBox(pavilionGroup, 0.15, 0.16, 6.78, pavBackLocalX - 1.65, 2.68, 11.7, woodPoleMat);
+  // Sloped grey corrugated asbestos roof flowing seamlessly into Tempat HIMA without touching Unikommart fascia!
+  const pavRoof = addBox(pavilionGroup, 2.45, 0.12, 6.8, pavBackLocalX - 1.25, 3.16, 11.72, asbestosPavMat, true, true);
   pavRoof.rotation.z = 0.2;
 
   // 2 long rustic slatted wooden benches + 1 small wooden center side-table backed against the batu alam wall (Images 3 & 4)

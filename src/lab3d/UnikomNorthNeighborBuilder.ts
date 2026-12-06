@@ -554,6 +554,68 @@ function createOpenSignTexture(): THREE.CanvasTexture | null {
   return configureTexture(canvas);
 }
 
+function createAlleySunburstMuralTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(256, 256);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  // Dark weathered volcanic stone backing
+  ctx.fillStyle = '#36393d';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Colorful blue / cyan / orange sunburst floral street mural on lower stone cheek (exact gang photo!)
+  const cx = 128;
+  const cy = 148;
+  for (let i = 0; i < 12; i += 1) {
+    const ang = (i / 12) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#f97316';
+    ctx.beginPath();
+    ctx.ellipse(0, -64, 18, 36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = '#0284c7';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  return configureTexture(canvas);
+}
+
+function createDilarangParkirPlaqueTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(256, 160);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  ctx.fillStyle = '#d6d4ce';
+  ctx.fillRect(0, 0, 256, 160);
+  ctx.strokeStyle = '#52525b';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(6, 6, 244, 148);
+  ctx.fillStyle = '#1f2937';
+  ctx.font = '900 26px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('DILARANG PARKIR', 128, 68);
+  ctx.fillStyle = '#991b1b';
+  ctx.font = '800 18px system-ui, sans-serif';
+  ctx.fillText('AKSES GANG WARGA', 128, 114);
+
+  return configureTexture(canvas);
+}
+
 export function buildUnikomNorthNeighborBlock(
   options: UnikomNorthNeighborOptions
 ): UnikomNorthNeighborHandle {
@@ -721,6 +783,26 @@ export function buildUnikomNorthNeighborBlock(
       roughness: 0.42,
     })
   );
+  const darkGreenSteelMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2d3e2e, roughness: 0.56, metalness: 0.42 })
+  );
+  const darkVolcanicStoneMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.94 })
+  );
+  const alleySunburstMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createAlleySunburstMuralTexture()) ?? undefined,
+      roughness: 0.88,
+    })
+  );
+  const dilarangParkirMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createDilarangParkirPlaqueTexture()) ?? undefined,
+      roughness: 0.72,
+    })
+  );
 
   // Signage materials
   const haraldFacadeTex = trackTex(createHaraldMainFacadeTexture());
@@ -785,53 +867,113 @@ export function buildUnikomNorthNeighborBlock(
   );
 
   // =========================================================================
-  // 1. GANG KECIL BESIDE UNIKOM SMART BUILDING (z = -123.15 .. -126.10)
+  // 1. GANG KECIL BESIDE UNIKOM SMART BUILDING (z = -123.15 .. -126.10, wide open mouth at z = -123.40..-125.00!)
   // =========================================================================
   const alleyGroup = new THREE.Group();
   alleyGroup.name = 'UnikomNorthSmallAlley';
   // Continuous concrete paved alley lane going West (-X) into gang
   addBox(alleyGroup, 14.8, 0.12, 2.95, -54.6, SW_Y - 0.06, -124.62, alleyConcreteMat);
-  // Subtle dark drainage gutter curbs on both edges of alley
+  // Subtle dark drainage gutter curbs on both edges of open alley lane
   addBox(alleyGroup, 13.6, 0.06, 0.14, -54.5, SW_Y + 0.02, -123.28, darkCharcoalMat);
-  addBox(alleyGroup, 13.6, 0.06, 0.14, -54.5, SW_Y + 0.02, -125.98, darkCharcoalMat);
-  // Weathered concrete South retaining/boundary wall hugging UNIKOM's North edge (with subtle street weathering/graffiti)
-  addBox(alleyGroup, 13.6, 2.75, 0.22, -54.6, SW_Y + 1.375, -123.26, weatheredWallMat, true);
-  // Concrete gateway portal archway framing the gang mouth (Photos 1 & 2: twin square columns + top lintel beam)
-  addBox(alleyGroup, 0.34, 3.05, 0.34, -48.35, SW_Y + 1.525, -123.44, weatheredWallMat, true);
-  addBox(alleyGroup, 0.34, 3.05, 0.34, -48.35, SW_Y + 1.525, -125.92, weatheredWallMat, true);
-  addBox(alleyGroup, 0.32, 0.28, 2.86, -48.35, SW_Y + 2.98, -124.68, weatheredWallMat, true);
-  // 4-pin steel electrical insulator wire rack jutting from top of concrete gang portal (Photo 2!)
-  addBox(alleyGroup, 0.06, 0.95, 0.06, -48.24, SW_Y + 3.45, -123.48, darkMetalMat);
-  addBox(alleyGroup, 0.14, 0.05, 0.62, -48.2, SW_Y + 3.85, -123.62, darkMetalMat);
+  addBox(alleyGroup, 13.6, 0.06, 0.14, -54.5, SW_Y + 0.02, -125.18, darkCharcoalMat);
+
+  // Tall weathered corrugated-concrete South alley wall (h = 4.2m, z = -123.28) + dark-green vertical I-beam steel posts
+  addBox(alleyGroup, 12.6, 4.2, 0.2, -54.8, SW_Y + 2.1, -123.28, weatheredWallMat, true);
+  for (let wx = -49.0; wx >= -58.6; wx -= 1.6) {
+    addBox(alleyGroup, 0.08, 4.22, 0.24, wx, SW_Y + 2.1, -123.3, darkGreenSteelMat);
+  }
+  // Small white "DILARANG PARKIR" notice plaque mounted on left/South alley wall facing North into gang
+  const parkirFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.62, 0.38)), dilarangParkirMat);
+  parkirFace.position.set(-52.2, SW_Y + 2.05, -123.4);
+  parkirFace.rotation.y = Math.PI;
+  alleyGroup.add(parkirFace);
+
+  // Front-left sculpted dark volcanic stone retaining planter beside UNIKOM blue OUT totem + colorful sunburst mural
+  addBox(alleyGroup, 0.92, 0.96, 0.42, -48.02, SW_Y + 0.48, -123.34, darkVolcanicStoneMat, true);
+  addBox(alleyGroup, 0.44, 2.85, 0.34, -48.36, SW_Y + 1.425, -123.32, darkVolcanicStoneMat, true);
+  const muralFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.72)), alleySunburstMat);
+  muralFace.position.set(-48.02, SW_Y + 0.5, -123.56);
+  muralFace.rotation.y = Math.PI;
+  alleyGroup.add(muralFace);
+
+  // Tall narrow white-painted concrete portal archway framing the wide-open gang mouth (z = -123.42..-125.15)
+  addBox(alleyGroup, 0.26, 3.28, 0.26, -48.5, SW_Y + 1.64, -123.44, crispWhiteMat, true);
+  addBox(alleyGroup, 0.26, 3.28, 0.26, -48.5, SW_Y + 1.64, -125.16, crispWhiteMat, true);
+  addBox(alleyGroup, 0.28, 0.24, 2.02, -48.5, SW_Y + 3.22, -124.3, crispWhiteMat, true);
+  // Overhead dark-green steel billboard support truss beams crossing cleanly above the gang (y = 3.45..4.35m)
+  for (let tx = -48.6; tx >= -55.8; tx -= 1.8) {
+    addBox(alleyGroup, 0.1, 0.12, 2.2, tx, SW_Y + 3.55, -124.25, darkGreenSteelMat);
+    addBox(alleyGroup, 0.08, 0.08, 2.2, tx, SW_Y + 4.18, -124.25, darkGreenSteelMat);
+  }
+  for (const tz of [-123.42, -125.12]) {
+    addBox(alleyGroup, 7.6, 0.12, 0.1, -52.2, SW_Y + 3.55, tz, darkGreenSteelMat);
+    addBox(alleyGroup, 7.6, 0.1, 0.08, -52.2, SW_Y + 4.18, tz, darkGreenSteelMat);
+  }
+
+  // Right/North pillar vertical white PVC plumbing/drain pipes + low edge curb (exact gang photo right side!)
+  const pvcPipeGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 2.75, 8));
+  for (const px of [-48.68, -48.88]) {
+    const pipe = new THREE.Mesh(pvcPipeGeo, crispWhiteMat);
+    pipe.position.set(px, SW_Y + 1.38, -125.12);
+    alleyGroup.add(pipe);
+  }
+  addBox(alleyGroup, 0.26, 0.92, 0.28, -48.35, SW_Y + 0.46, -125.22, weatheredWallMat, true);
+
+  // 4-pin steel electrical insulator wire rack jutting from top of right concrete pillar
+  addBox(alleyGroup, 0.06, 0.95, 0.06, -48.24, SW_Y + 3.45, -125.18, darkMetalMat);
+  addBox(alleyGroup, 0.14, 0.05, 0.62, -48.2, SW_Y + 3.85, -125.32, darkMetalMat);
   for (let pin = 0; pin < 4; pin += 1) {
     const ins = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 6)), crispWhiteMat);
-    ins.position.set(-48.14, SW_Y + 3.92, -123.38 - pin * 0.15);
+    ins.position.set(-48.14, SW_Y + 3.92, -125.08 - pin * 0.15);
     alleyGroup.add(ins);
   }
   // Trailing leafy vine clusters cascading along the UNIKOM stone wall edge beside the gang portal
   const vineGeo = trackGeo(new THREE.DodecahedronGeometry(0.24, 0));
   for (const [vx, vy, vz, sc] of [
-    [-48.6, 2.82, -123.25, 1.05],
-    [-49.15, 2.68, -123.28, 0.9],
-    [-48.38, 2.98, -123.26, 0.78],
+    [-48.4, 2.92, -123.25, 1.05],
+    [-48.95, 2.74, -123.28, 0.9],
+    [-48.12, 1.15, -123.32, 0.72],
   ] as const) {
     const vine = new THREE.Mesh(vineGeo, darkFoliageMat);
     vine.position.set(vx, SW_Y + vy, vz);
     vine.scale.set(sc * 1.2, sc * 0.85, sc * 0.75);
     alleyGroup.add(vine);
   }
-  addBox(alleyGroup, 0.24, 0.42, 0.3, -49.6, SW_Y + 1.65, -123.45, darkMetalMat);
-  // Back alley wall & iron gate (~10m inside gang toward Warung Nasi Kurnia Babeh)
-  addBox(alleyGroup, 0.28, 3.1, 2.95, -59.7, SW_Y + 1.55, -124.62, weatheredWallMat, true);
-  addBox(alleyGroup, 0.1, 2.25, 1.5, -59.52, SW_Y + 1.125, -124.62, darkMetalMat);
+
+  // 2 dark matte scooters parked snugly along the left/South alley wall (leaving z = -124.05..-124.95 wide open!)
+  const alleyWheelGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.21, 0.09, 10));
+  for (const [sx, syaw] of [
+    [-50.55, 0.18],
+    [-52.35, 0.12],
+  ] as const) {
+    const scoot = new THREE.Group();
+    scoot.position.set(sx, SW_Y, -123.66);
+    scoot.rotation.y = syaw;
+    for (const wx of [-0.48, 0.48]) {
+      const wh = new THREE.Mesh(alleyWheelGeo, darkCharcoalMat);
+      wh.rotation.x = Math.PI / 2;
+      wh.position.set(wx, 0.21, 0);
+      scoot.add(wh);
+    }
+    addBox(scoot, 1.12, 0.34, 0.34, 0, 0.5, 0, darkCharcoalMat, true);
+    addBox(scoot, 0.56, 0.1, 0.3, -0.14, 0.7, 0, darkMetalMat);
+    addBox(scoot, 0.12, 0.44, 0.24, 0.42, 0.82, 0, darkCharcoalMat);
+    addBox(scoot, 0.05, 0.05, 0.58, 0.44, 0.98, 0, darkMetalMat);
+    alleyGroup.add(scoot);
+  }
+
+  // Back alley pale-grey wall & iron door with dark handle (~10m inside gang)
+  addBox(alleyGroup, 0.28, 3.85, 2.95, -59.5, SW_Y + 1.925, -124.62, weatheredWallMat, true);
+  addBox(alleyGroup, 0.08, 2.35, 1.12, -59.32, SW_Y + 1.175, -124.42, lightAluShutterMat);
+  addBox(alleyGroup, 0.06, 0.05, 0.24, -59.26, SW_Y + 1.15, -124.08, darkCharcoalMat);
   // Overhead alley utility lamp mounted along gang wall
   addBox(alleyGroup, 0.08, 0.08, 0.72, -53.2, SW_Y + 3.25, -123.62, darkMetalMat);
   addBox(alleyGroup, 0.28, 0.09, 0.28, -53.2, SW_Y + 3.18, -123.96, warmGlowMat);
 
-  // Red/white "WARUNG NASI KURNIA BABEH (Since 1998) <- 10M" wall signboard at alley mouth
-  addBox(alleyGroup, 0.08, 1.18, 1.48, -48.22, SW_Y + 1.98, -123.95, darkMetalMat);
-  const kurniaFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.4, 1.1)), kurniaSignMat);
-  kurniaFace.position.set(-48.17, SW_Y + 1.98, -123.95);
+  // Red/white "WARUNG NASI KURNIA BABEH (Since 1998) <- 10M" signboard mounted on RIGHT/North side pillar (never blocking gang mouth!)
+  addBox(alleyGroup, 0.08, 1.18, 1.18, -48.22, SW_Y + 1.98, -125.58, darkMetalMat);
+  const kurniaFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.1, 1.1)), kurniaSignMat);
+  kurniaFace.position.set(-48.17, SW_Y + 1.98, -125.58);
   kurniaFace.rotation.y = Math.PI / 2;
   alleyGroup.add(kurniaFace);
   group.add(alleyGroup);
@@ -1166,10 +1308,10 @@ export function buildUnikomNorthNeighborBlock(
   // =========================================================================
   // 5. STREET-FRONT CARTS, BEBEK REMPAH KALIO POLE & PARKED SCOOTERS (maxX <= -46.8)
   // =========================================================================
-  // 5A. "CUANKI CUAIN" street-food cart (x = -48.35, z = -126.15) + corrugated zinc awning
+  // 5A. "CUANKI CUAIN" street-food cart (x = -48.35, z = -126.75 — clear of open gang mouth!) + corrugated zinc awning
   const cuankiCart = new THREE.Group();
   cuankiCart.name = 'UnikomNorthCuankiCart';
-  cuankiCart.position.set(-48.35, SW_Y, -126.15);
+  cuankiCart.position.set(-48.35, SW_Y, -126.75);
   // Wooden cart lower body
   addBox(cuankiCart, 0.78, 0.78, 1.56, 0, 0.62, 0, woodLightMat, true);
   addBox(cuankiCart, 0.8, 0.08, 1.58, 0, 1.02, 0, woodWarmMat);
@@ -1218,16 +1360,16 @@ export function buildUnikomNorthNeighborBlock(
   cuankiRoof.rotation.z = -0.14;
   group.add(cuankiCart);
 
-  // 5B. "CAKUE / CILOK" smaller cart right beside Cuanki cart at gang mouth (x = -48.35, z = -124.25)
+  // 5B. "CAKUE / CILOK" smaller cart tucked beside Cuanki cart North of open gang mouth (z = -125.48, leaving z = -123.4..-125.0 wide open!)
   const cakueCart = new THREE.Group();
-  cakueCart.position.set(-48.35, SW_Y, -124.25);
-  addBox(cakueCart, 0.72, 0.74, 1.18, 0, 0.58, 0, woodWarmMat, true);
-  addBox(cakueCart, 0.68, 0.66, 1.12, 0, 1.28, 0, glassPaneMat);
-  const cakueFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.06, 0.6)), cakueSignMat);
+  cakueCart.position.set(-48.35, SW_Y, -125.48);
+  addBox(cakueCart, 0.72, 0.74, 0.94, 0, 0.58, 0, woodWarmMat, true);
+  addBox(cakueCart, 0.68, 0.66, 0.88, 0, 1.28, 0, glassPaneMat);
+  const cakueFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.84, 0.6)), cakueSignMat);
   cakueFace.position.set(0.35, 1.28, 0);
   cakueFace.rotation.y = Math.PI / 2;
   cakueCart.add(cakueFace);
-  const cakueRoof = addBox(cakueCart, 0.92, 0.06, 1.34, 0.02, 1.72, 0, zincRoofMat);
+  const cakueRoof = addBox(cakueCart, 0.92, 0.06, 1.06, 0.02, 1.72, 0, zincRoofMat);
   cakueRoof.rotation.z = -0.1;
   group.add(cakueCart);
 

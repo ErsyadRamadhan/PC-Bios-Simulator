@@ -539,7 +539,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // North of UNIKOM Smart Building: walkable Gang Kecil (z = -125.1..-123.1), 3-story Harald Barbershop & Eatery, Cuanki cart & inDrive gantry pillars
   { id: 'unikom-north-alley-back', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -59.2 + DIPATI_UKUR_SHIFT_X, minZ: -126.2, maxZ: -122.8 },
   { id: 'unikom-north-harald-building', minX: -62.4 + DIPATI_UKUR_SHIFT_X, maxX: -49.7 + DIPATI_UKUR_SHIFT_X, minZ: -135.2, maxZ: -126.0 },
-  { id: 'unikom-north-cuanki-cart', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.6 + DIPATI_UKUR_SHIFT_X, minZ: -127.0, maxZ: -125.1 },
+  { id: 'unikom-north-cuanki-cart', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.6 + DIPATI_UKUR_SHIFT_X, minZ: -127.6, maxZ: -125.0 },
   { id: 'dipati-indrive-gantry-pillar-w', minX: -47.7 + DIPATI_UKUR_SHIFT_X, maxX: -46.0 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -133.8 },
   { id: 'dipati-indrive-gantry-pillar-e', minX: -31.0 + DIPATI_UKUR_SHIFT_X, maxX: -29.3 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -133.8 },
   { id: 'unikom-monument-sign', minX: -48.55 + DIPATI_UKUR_SHIFT_X, maxX: -47.75 + DIPATI_UKUR_SHIFT_X, minZ: -59.95, maxZ: -59.15 },

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 
+const SPPG_MAIN_SIGNBOARD_URL = '/textures/unikom/sppg_main_signboard.jpg';
+const SPPG_MAKAN_BERGIZI_BANNER_URL = '/textures/unikom/sppg_makan_bergizi_banner.jpg';
+
 export interface SppgLebakGedeOptions {
   groundY: number;
 }
@@ -411,6 +414,7 @@ export function buildSppgLebakGedeBuilding(
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const textures: THREE.Texture[] = [];
+  let disposed = false;
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
     geometries.push(g);
@@ -540,6 +544,36 @@ export function buildSppgLebakGedeBuilding(
       side: THREE.DoubleSide,
     })
   );
+
+  // Load official user-provided SPPG signboard & gate banner assets in browser runtime (jsdom-safe!)
+  const canLoadExternalSppg =
+    typeof window !== 'undefined' && !/jsdom/i.test(window.navigator?.userAgent ?? '');
+  if (canLoadExternalSppg) {
+    const sppgLoader = new THREE.TextureLoader();
+    const bindOfficialSppgTex = (url: string, targetMat: THREE.MeshStandardMaterial) => {
+      sppgLoader.load(
+        url,
+        (loadedTex) => {
+          if (disposed) {
+            loadedTex.dispose();
+            return;
+          }
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          loadedTex.needsUpdate = true;
+          textures.push(loadedTex);
+          targetMat.color.setHex(0xffffff);
+          targetMat.map = loadedTex;
+          targetMat.needsUpdate = true;
+        },
+        undefined,
+        () => {
+          // Keep procedural fallback if offline/missing
+        }
+      );
+    };
+    bindOfficialSppgTex(SPPG_MAIN_SIGNBOARD_URL, mainSignMat);
+    bindOfficialSppgTex(SPPG_MAKAN_BERGIZI_BANNER_URL, bannerMat);
+  }
   const plaqueMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -597,15 +631,15 @@ export function buildSppgLebakGedeBuilding(
 
   // Hanging "Makan Bergizi Hak Anak Indonesia" campaign banner on center-left gate panel
   const bannerPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.06, 1.48)),
+    trackGeo(new THREE.PlaneGeometry(0.94, 1.58)),
     bannerMat
   );
   bannerPlane.position.set(-29.58, 1.52, -59.75);
   bannerPlane.rotation.y = -Math.PI / 2;
   gateGroup.add(bannerPlane);
   // Subtle banner top/bottom dowel rods
-  addBox(gateGroup, 0.03, 0.03, 1.12, -29.56, 2.26, -59.75, darkSteelMat);
-  addBox(gateGroup, 0.03, 0.03, 1.12, -29.56, 0.78, -59.75, darkSteelMat);
+  addBox(gateGroup, 0.03, 0.03, 1.0, -29.56, 2.31, -59.75, darkSteelMat);
+  addBox(gateGroup, 0.03, 0.03, 1.0, -29.56, 0.73, -59.75, darkSteelMat);
   group.add(gateGroup);
 
   // =========================================================================
@@ -781,6 +815,7 @@ export function buildSppgLebakGedeBuilding(
   }
 
   const dispose = () => {
+    disposed = true;
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

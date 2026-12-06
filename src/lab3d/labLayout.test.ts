@@ -1231,7 +1231,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('JlDipatiUkurStraightCorridor')).toBeDefined();
     expect(courtyard.group.getObjectByName('DipatiUkurWestRukoRow')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikomNorthParkingGapLot')).toBeDefined();
-    expect(courtyard.group.getObjectByName('BankBriMandiriDipatiUkur')).toBeDefined();
+    expect(courtyard.group.getObjectByName('BankBriMandiriDipatiUkur')).toBeUndefined();
+    expect(courtyard.group.getObjectByName('DipatiUkurHeritageHousesRow')).toBeDefined();
     expect(courtyard.group.getObjectByName('SppgLebakGedeBuilding')).toBeDefined();
     expect(courtyard.group.getObjectByName('UnikommartAlfamart')).toBeDefined();
     expect(courtyard.group.getObjectByName('DipatiUkurOppositeWhiteHall')).toBeDefined();

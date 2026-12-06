@@ -1091,8 +1091,8 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   const FRONT_X = -51.6;
   const CENTER_Z = -22.9;
   const WIDTH_Z = 5.4; // z = -20.20 .. -25.60
-  const DEPTH_X = 10.0; // x = -51.60 .. -61.60
-  const BODY_CX = FRONT_X - DEPTH_X * 0.5; // -56.60
+  const DEPTH_X = 12.2; // x = -51.60 .. -63.80 (full 12m walk-in dining + buffet + kitchen!)
+  const BODY_CX = FRONT_X - DEPTH_X * 0.5; // -57.70
 
   // =========================================================================
   // 2. FORECOURT YARD, CYAN-CIRCLE WALL, LE MINERALE KIOSK & PINK SCOOPY
@@ -1460,90 +1460,183 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   root.add(whiteDoorGroup);
 
   // =========================================================================
-  // 4. WALK-IN GROUND-FLOOR INTERIOR DINING HALL (x = -51.6 .. -59.2, z = -20.4 .. -25.4)
+  // 4. WALK-IN GROUND-FLOOR INTERIOR DINING HALL (1:1 FLOORPLAN MATCH!)
+  //    x = -51.6 (pintu masuk) .. -63.6 (dapur), z = -20.42 (LEFT) .. -25.38 (RIGHT)
   // =========================================================================
   const interiorGroup = new THREE.Group();
   interiorGroup.name = 'WarungSpgInteriorDining';
 
-  // Glossy white 40x40cm ceramic tile floor + interior ceiling + 2 glowing LED tube lamps
-  addBox(interiorGroup, 7.8, 0.08, 5.2, -55.4, SW_Y - 0.02, CENTER_Z, tileFloorMat);
-  addBox(interiorGroup, 8.0, 0.14, 5.2, -55.5, SW_Y + 3.16, CENTER_Z, interiorCreamWallMat);
-  for (const lx of [-53.8, -56.6]) {
-    addBox(interiorGroup, 1.25, 0.05, 0.1, lx, SW_Y + 3.06, -22.15, ledGlowMat);
+  // Glossy white 40x40cm ceramic tile floor + interior ceiling + 4 glowing LED tube lamps
+  addBox(interiorGroup, 12.0, 0.08, 5.2, -57.6, SW_Y - 0.02, CENTER_Z, tileFloorMat);
+  addBox(interiorGroup, 12.2, 0.14, 5.2, -57.7, SW_Y + 3.16, CENTER_Z, interiorCreamWallMat);
+  for (const lx of [-53.2, -56.0, -58.8, -61.8]) {
+    addBox(interiorGroup, 1.3, 0.05, 0.1, lx, SW_Y + 3.06, -22.35, ledGlowMat);
   }
 
-  // Hollow L1 exterior/interior side walls (South z = -20.25, North z = -25.55) + solid rear kitchen block
+  // Hollow L1 exterior/interior side walls (South/LEFT z = -20.30, North/RIGHT z = -25.50) + rear closing wall (x = -63.7)
   addBox(interiorGroup, DEPTH_X, 4.32, 0.22, BODY_CX, SW_Y + 2.16, -20.3, interiorGreenWallMat, undefined, true);
   addBox(interiorGroup, DEPTH_X, 4.32, 0.22, BODY_CX, SW_Y + 2.16, -25.5, interiorGreenWallMat, undefined, true);
-  addBox(interiorGroup, 2.8, 4.32, WIDTH_Z, -60.2, SW_Y + 2.16, CENTER_Z, interiorCreamWallMat, undefined, true);
-  // Interior pale cream upper wall band
-  addBox(interiorGroup, 7.4, 1.5, 0.04, -55.3, SW_Y + 2.35, -20.42, interiorCreamWallMat);
-  addBox(interiorGroup, 7.4, 1.5, 0.04, -55.3, SW_Y + 2.35, -25.38, interiorCreamWallMat);
+  addBox(interiorGroup, 0.28, 4.32, WIDTH_Z, -63.68, SW_Y + 2.16, CENTER_Z, interiorCreamWallMat, undefined, true);
+  // Interior pale cream upper wall bands along LEFT & RIGHT walls
+  addBox(interiorGroup, 11.8, 1.5, 0.04, -57.55, SW_Y + 2.35, -20.42, interiorCreamWallMat);
+  addBox(interiorGroup, 11.8, 1.5, 0.04, -57.55, SW_Y + 2.35, -25.38, interiorCreamWallMat);
 
-  // Angled Glass-and-Aluminum Sundanese Food Display Vitrine ("Etalase", right side visible through right glass pane!)
-  addBox(interiorGroup, 2.55, 0.86, 0.72, -53.5, SW_Y + 0.43, -23.55, interiorCreamWallMat, undefined, true);
-  addBox(interiorGroup, 2.58, 0.05, 0.76, -53.5, SW_Y + 0.88, -23.55, silverAluMat);
-  // Glass vitrine enclosure + aluminum corner posts
-  addBox(interiorGroup, 2.5, 0.86, 0.66, -53.5, SW_Y + 1.32, -23.55, clearStoreGlassMat);
-  for (const ex of [-52.26, -53.5, -54.74]) {
-    addBox(interiorGroup, 0.045, 0.9, 0.045, ex, SW_Y + 1.32, -23.22, silverAluMat);
-    addBox(interiorGroup, 0.045, 0.9, 0.045, ex, SW_Y + 1.32, -23.88, silverAluMat);
-  }
-  addBox(interiorGroup, 2.54, 0.04, 0.7, -53.5, SW_Y + 1.76, -23.55, silverAluMat);
-  // 2 tiers of 6 stainless-steel food trays packed with Ayam Serundeng, Ayam Bakar, Sayur & Sambal
-  const foodMats = [foodGoldMat, foodBakarMat, foodGoldMat, foodGreenMat, foodSambalMat, foodBakarMat];
-  for (let i = 0; i < 6; i += 1) {
-    const fx = -52.52 - (i % 3) * 0.72;
-    const fy = i < 3 ? SW_Y + 0.96 : SW_Y + 1.36;
-    addBox(interiorGroup, 0.56, 0.06, 0.44, fx, fy, -23.55, silverAluMat);
-    addBox(interiorGroup, 0.48, 0.11, 0.36, fx, fy + 0.06, -23.55, foodMats[i]);
-  }
+  // 1) WASTAFEL (Front-Left wall directly inside pintu masuk: x = -52.35, z = -20.66)
+  const wastafelGroup = new THREE.Group();
+  wastafelGroup.name = 'WarungSpgWastafel';
+  addBox(wastafelGroup, 0.68, 0.18, 0.46, -52.35, SW_Y + 0.82, -20.66, whiteWindowTrimMat, undefined, true);
+  addBox(wastafelGroup, 0.52, 0.06, 0.34, -52.35, SW_Y + 0.9, -20.66, clearStoreGlassMat); // Recessed basin bowl
+  addBox(wastafelGroup, 0.08, 0.78, 0.08, -52.35, SW_Y + 0.4, -20.62, silverAluMat); // Drain pipe pedestal
+  addBox(wastafelGroup, 0.04, 0.22, 0.04, -52.35, SW_Y + 1.0, -20.48, silverAluMat); // Chrome faucet stem
+  addBox(wastafelGroup, 0.04, 0.04, 0.14, -52.35, SW_Y + 1.1, -20.54, silverAluMat); // Faucet spout
+  addBox(wastafelGroup, 0.62, 0.74, 0.04, -52.35, SW_Y + 1.54, -20.45, clearStoreGlassMat); // Wall mirror
+  addBox(wastafelGroup, 0.66, 0.78, 0.02, -52.35, SW_Y + 1.54, -20.43, silverAluMat); // Mirror frame
+  addBox(wastafelGroup, 0.08, 0.16, 0.08, -52.05, SW_Y + 1.02, -20.54, foodGreenMat); // Green hand-soap bottle
+  interiorGroup.add(wastafelGroup);
 
-  // 4 Authentic Dining Tables draped in vibrant royal-blue tablecloths + 8 royal-blue plastic stools (Photo 2!)
-  const tableSpecs: Array<[number, number]> = [
-    [-53.6, -21.25],
-    [-55.4, -21.25],
-    [-57.2, -21.25],
-    [-56.8, -23.35],
-  ];
-  for (const [tx, tz] of tableSpecs) {
-    // Table legs & royal-blue draped oilcloth top
-    addBox(interiorGroup, 1.18, 0.16, 0.76, tx, SW_Y + 0.7, tz, royalBlueClothMat, undefined, true);
-    for (const lx of [-0.52, 0.52]) {
-      for (const lz of [-0.32, 0.32]) {
+  // 2) EMPTY TEMBOK (Solid front-right enclosed partition room behind right door: x = -51.65..-56.55, z = -23.50..-25.38)
+  const emptyTembokGroup = new THREE.Group();
+  emptyTembokGroup.name = 'WarungSpgEmptyTembok';
+  addBox(emptyTembokGroup, 4.9, 1.55, 1.88, -54.1, SW_Y + 0.775, -24.44, interiorGreenWallMat, undefined, true);
+  addBox(emptyTembokGroup, 4.9, 1.61, 1.88, -54.1, SW_Y + 2.355, -24.44, interiorCreamWallMat, undefined, true);
+  interiorGroup.add(emptyTembokGroup);
+
+  // Helper to build authentic Warung Nasi SPG royal-blue plastic stools ("kursi bakso biru")
+  const addBlueStool = (sx: number, sz: number) => {
+    addBox(interiorGroup, 0.3, 0.05, 0.3, sx, SW_Y + 0.46, sz, blueStoolMat);
+    for (const lx of [-0.11, 0.11]) {
+      for (const lz of [-0.11, 0.11]) {
+        addBox(interiorGroup, 0.04, 0.45, 0.04, sx + lx, SW_Y + 0.225, sz + lz, blueStoolMat);
+      }
+    }
+  };
+
+  // Helper for rectangular 4-seater dining tables ("meja+kursi 4": 0.76m X by 1.28m Z + 4 blue stools)
+  const addFourSeaterTable = (tx: number, tz: number) => {
+    addBox(interiorGroup, 0.76, 0.16, 1.28, tx, SW_Y + 0.7, tz, royalBlueClothMat, undefined, true);
+    for (const lx of [-0.32, 0.32]) {
+      for (const lz of [-0.56, 0.56]) {
         addBox(interiorGroup, 0.06, 0.68, 0.06, tx + lx, SW_Y + 0.34, tz + lz, woodBrownMat);
       }
     }
-    // Red plastic tissue box + kecap/sambal bottle on table
-    addBox(interiorGroup, 0.16, 0.09, 0.11, tx + 0.22, SW_Y + 0.82, tz, redSignMat);
+    // Red plastic tissue box + sambal/kecap bottle on center of table
+    addBox(interiorGroup, 0.12, 0.09, 0.17, tx, SW_Y + 0.82, tz + 0.16, redSignMat);
     const bottle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.025, 0.028, 0.16, 8)), foodSambalMat);
-    bottle.position.set(tx - 0.18, SW_Y + 0.86, tz + 0.06);
+    bottle.position.set(tx + 0.05, SW_Y + 0.86, tz - 0.14);
     interiorGroup.add(bottle);
-
-    // 2 royal-blue plastic stools ("kursi bakso biru") tucked at table
-    for (const sz of [-0.48, 0.48]) {
-      addBox(interiorGroup, 0.3, 0.05, 0.3, tx, SW_Y + 0.46, tz + sz, blueStoolMat);
-      for (const sx of [-0.11, 0.11]) {
-        addBox(interiorGroup, 0.04, 0.45, 0.04, tx + sx, SW_Y + 0.225, tz + sz, blueStoolMat);
+    // 4 royal-blue stools (2 facing +X, 2 facing -X)
+    for (const dx of [-0.5, 0.5]) {
+      for (const dz of [-0.34, 0.34]) {
+        addBlueStool(tx + dx, tz + dz);
       }
     }
+  };
+
+  // Helper for compact square 2-seater dining tables ("meja kursi 2": 0.72m x 0.72m + 2 blue stools)
+  const addTwoSeaterTable = (tx: number, tz: number) => {
+    addBox(interiorGroup, 0.72, 0.16, 0.72, tx, SW_Y + 0.7, tz, royalBlueClothMat, undefined, true);
+    for (const lx of [-0.3, 0.3]) {
+      for (const lz of [-0.3, 0.3]) {
+        addBox(interiorGroup, 0.055, 0.68, 0.055, tx + lx, SW_Y + 0.34, tz + lz, woodBrownMat);
+      }
+    }
+    addBox(interiorGroup, 0.12, 0.08, 0.15, tx, SW_Y + 0.82, tz, redSignMat);
+    for (const dx of [-0.48, 0.48]) {
+      addBlueStool(tx + dx, tz);
+    }
+  };
+
+  // 3) 2x MEJA KURSI 2 flush against the left (+Z) wall of empty tembok (z = -23.12)
+  addTwoSeaterTable(-52.95, -23.12);
+  addTwoSeaterTable(-54.75, -23.12);
+
+  // 4) 4x MEJA+KURSI 4 along the LEFT (South) wall (z = -21.12)
+  for (const tx of [-54.05, -56.05, -57.85, -59.65]) {
+    addFourSeaterTable(tx, -21.12);
   }
 
-  // Rear Serving Counter, Stainless Rice Warmer ("Magic Jar") & Interior Menu Banner
-  addBox(interiorGroup, 0.82, 0.92, 3.8, -58.35, SW_Y + 0.46, -22.9, interiorCreamWallMat, undefined, true);
+  // 5) 2x MEJA+KURSI 4 along the REAR-RIGHT (North) wall behind empty tembok (z = -24.65)
+  for (const tx of [-57.85, -59.65]) {
+    addFourSeaterTable(tx, -24.65);
+  }
+
+  // 6) KASIR (Rear-Right beside buffet serving counter: x = -61.35, z = -24.75)
+  const kasirGroup = new THREE.Group();
+  kasirGroup.name = 'WarungSpgKasir';
+  addBox(kasirGroup, 1.15, 0.92, 0.66, -61.35, SW_Y + 0.46, -24.75, woodBrownMat, undefined, true);
+  addBox(kasirGroup, 1.18, 0.05, 0.7, -61.35, SW_Y + 0.94, -24.75, interiorCreamWallMat);
+  // Compact POS cash register + small display & white acrylic QRIS stand
+  addBox(kasirGroup, 0.34, 0.14, 0.32, -61.35, SW_Y + 1.04, -24.72, darkCharcoalMat);
+  addBox(kasirGroup, 0.04, 0.24, 0.26, -61.5, SW_Y + 1.22, -24.72, darkCharcoalMat);
+  addBox(kasirGroup, 0.04, 0.18, 0.12, -60.92, SW_Y + 1.06, -24.55, whiteWindowTrimMat);
+  addBlueStool(-62.25, -24.75);
+  interiorGroup.add(kasirGroup);
+
+  // 7) MEJA AMBIL NASI AYAM DLL (Long Sundanese glass food vitrine & buffet counter across back: x = -61.55, z = -20.50 .. -23.95)
+  const buffetGroup = new THREE.Group();
+  buffetGroup.name = 'WarungSpgBuffetCounter';
+  const buffetZ = -22.225;
+  const buffetLenZ = 3.45;
+  addBox(buffetGroup, 0.76, 0.88, buffetLenZ, -61.55, SW_Y + 0.44, buffetZ, interiorCreamWallMat, undefined, true);
+  addBox(buffetGroup, 0.8, 0.05, buffetLenZ + 0.04, -61.55, SW_Y + 0.9, buffetZ, silverAluMat);
+  // Clear aluminum-framed glass vitrine enclosure (y = 0.90 .. 1.74)
+  addBox(buffetGroup, 0.68, 0.84, buffetLenZ - 0.08, -61.55, SW_Y + 1.34, buffetZ, clearStoreGlassMat);
+  for (const ez of [-20.56, -21.66, -22.78, -23.88]) {
+    addBox(buffetGroup, 0.045, 0.88, 0.045, -61.21, SW_Y + 1.34, ez, silverAluMat);
+    addBox(buffetGroup, 0.045, 0.88, 0.045, -61.89, SW_Y + 1.34, ez, silverAluMat);
+  }
+  addBox(buffetGroup, 0.72, 0.04, buffetLenZ - 0.04, -61.55, SW_Y + 1.78, buffetZ, silverAluMat);
+  // 2 tiers of 8 stainless-steel Sundanese food trays (Ayam Serundeng, Ayam Bakar, Telor, Sayur, Sambal)
+  const foodMats = [foodGoldMat, foodBakarMat, foodGoldMat, foodGreenMat, foodSambalMat, foodBakarMat, foodGoldMat, foodGreenMat];
+  for (let i = 0; i < 8; i += 1) {
+    const fz = -20.88 - (i % 4) * 0.78;
+    const fy = i < 4 ? SW_Y + 0.97 : SW_Y + 1.37;
+    addBox(buffetGroup, 0.44, 0.06, 0.56, -61.55, fy, fz, silverAluMat);
+    addBox(buffetGroup, 0.36, 0.11, 0.48, -61.55, fy + 0.06, fz, foodMats[i]);
+  }
+  // Large stainless rice warmer ("Magic Jar") + stack of white serving plates on right end of buffet top
   const magicJar = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.24, 0.25, 0.42, 12)),
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.25, 0.44, 12)),
     silverAluMat
   );
-  magicJar.position.set(-58.35, SW_Y + 1.13, -23.6);
-  interiorGroup.add(magicJar);
+  magicJar.position.set(-61.55, SW_Y + 2.02, -23.58);
+  buffetGroup.add(magicJar);
+  const plateStack = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.14, 0.13, 0.22, 12)),
+    whiteWindowTrimMat
+  );
+  plateStack.position.set(-61.55, SW_Y + 1.91, -20.85);
+  buffetGroup.add(plateStack);
+  interiorGroup.add(buffetGroup);
+
+  // 8) DAPUR (Kitchen behind serving counter: x = -62.05..-63.55, z = -20.42..-23.95 + vertical divider at z = -24.02!)
+  const dapurGroup = new THREE.Group();
+  dapurGroup.name = 'WarungSpgDapur';
+  // Right-side vertical partition wall separating Dapur from Kasir/rear-right passage (exact floorplan line!)
+  addBox(dapurGroup, 1.85, 3.16, 0.14, -62.72, SW_Y + 1.58, -24.02, interiorCreamWallMat, undefined, true);
+  // Commercial stainless prep & cooking stove bench along rear wall (x = -63.15)
+  addBox(dapurGroup, 0.72, 0.88, 3.3, -63.15, SW_Y + 0.44, -22.22, silverAluMat, undefined, true);
+  // 2-burner gas stove & dark frying woks
+  for (const wz of [-21.45, -22.35]) {
+    addBox(dapurGroup, 0.52, 0.08, 0.56, -63.15, SW_Y + 0.92, wz, darkCharcoalMat);
+    const wok = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.14, 0.12, 12)), darkCharcoalMat);
+    wok.position.set(-63.15, SW_Y + 1.0, wz);
+    dapurGroup.add(wok);
+  }
+  // Overhead stainless kitchen exhaust hood + rear menu board
+  addBox(dapurGroup, 0.84, 0.52, 2.2, -63.1, SW_Y + 2.48, -21.9, silverAluMat);
+  // Blue drinking water gallon dispenser tucked on right kitchen corner
+  const gallon = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 0.42, 10)), blueStoolMat);
+  gallon.position.set(-63.12, SW_Y + 1.1, -23.45);
+  dapurGroup.add(gallon);
   const interiorMenuPlane = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(2.6, 0.86)),
     mainBannerMat
   );
-  interiorMenuPlane.position.set(-58.78, SW_Y + 2.22, -22.5);
+  interiorMenuPlane.position.set(-63.5, SW_Y + 2.15, -22.2);
   interiorMenuPlane.rotation.y = Math.PI / 2;
-  interiorGroup.add(interiorMenuPlane);
+  dapurGroup.add(interiorMenuPlane);
+  interiorGroup.add(dapurGroup);
 
   root.add(interiorGroup);
 

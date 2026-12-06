@@ -369,10 +369,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(street.staticGroup.getObjectByName('DipatiUkurStreetNameSigns')).toBeDefined();
     expect(street.staticGroup.getObjectByName('DipatiUkurBandungRppjSign')).toBeDefined();
     expect(street.staticGroup.getObjectByName('DipatiUkurIndonesianStreetVibes')).toBeDefined();
-    const halteTmb = street.staticGroup.getObjectByName('DipatiUkurHalteTmbUnikom');
-    expect(halteTmb).toBeDefined();
-    const halteBox = new THREE.Box3().setFromObject(halteTmb!);
-    expect(halteBox.min.x).toBeGreaterThanOrEqual(-32.2 + DIPATI_UKUR_SHIFT_X);
+    expect(street.staticGroup.getObjectByName('DipatiUkurHalteTmbUnikom')).toBeUndefined();
 
     // Ground height synchronization: deep shifted Miracle plaza, expanded Unikommart apron, shifted Warung Nasi SPG, and widened asphalt edges
     expect(getCourtyardGroundY(-55.5 + DIPATI_UKUR_SHIFT_X, -53.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 4);

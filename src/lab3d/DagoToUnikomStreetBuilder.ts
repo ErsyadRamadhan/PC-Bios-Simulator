@@ -1057,10 +1057,36 @@ export function buildDagoToUnikomStreetCorridor(
   }
   roadGroup.add(miracleRoadsideDamaged);
 
-  // East sidewalk (Kampus Dago side: 2.30m wide x = -32.10..-29.80, split around shifted gate)
+  // East sidewalk (Kampus Dago side: 2.30m wide x = -32.10..-29.80, split around Jl. Raden Patah z = -117.8..-108.2 and shifted gate)
   const KZ = KAMPUS_DAGO_FRONT_SHIFT_Z;
-  addBox(roadGroup, 2.3, 0.16, 260.0 + KZ, -30.95, SW_Y - 0.08, -88.0 + KZ * 0.5, sidewalkMat);
+  addBox(roadGroup, 2.3, 0.16, 100.2, -30.95, SW_Y - 0.08, -167.9, sidewalkMat);
+  addBox(roadGroup, 2.3, 0.16, 150.2 + KZ, -30.95, SW_Y - 0.08, -33.1 + KZ * 0.5, sidewalkMat);
   addBox(roadGroup, 2.3, 0.16, 34.8, -30.95, SW_Y - 0.08, 66.6 + KZ, sidewalkMat);
+
+  // Jl. Raden Patah straight East-branching T-junction roadway directly opposite UNIKOM Smart Building North OUT ramp (z = -117.8..-108.2)
+  const radenPatahRoad = new THREE.Group();
+  radenPatahRoad.name = 'DipatiUkurJlRadenPatahRoad';
+  const rpAsphalt = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(9.6, 0.16, 54.2)),
+    asphaltMat
+  );
+  rpAsphalt.rotation.y = Math.PI / 2;
+  rpAsphalt.position.set(-5.1, Y - 0.08, -113.0);
+  rpAsphalt.receiveShadow = true;
+  radenPatahRoad.add(rpAsphalt);
+  // Subtle white dashed centerline along Jl. Raden Patah (x = -26 .. +18)
+  for (let rpx = -26.0; rpx <= 18.0; rpx += 6.2) {
+    addBox(radenPatahRoad, 2.6, 0.008, 0.11, rpx, Y + 0.006, -113.0, whiteLineMat);
+  }
+  // Flanking North (z = -119.5..-117.8) & South (z = -108.2..-106.5) sidewalks & Bandung curbs along Jl. Raden Patah (x = -29.8..+22.0)
+  addBox(radenPatahRoad, 51.8, 0.16, 1.7, -3.9, SW_Y - 0.08, -118.65, sidewalkMat);
+  addBox(radenPatahRoad, 51.8, 0.16, 1.7, -3.9, SW_Y - 0.08, -107.35, sidewalkMat);
+  addBox(radenPatahRoad, 51.8, 0.18, 0.24, -3.9, SW_Y - 0.07, -117.8, curbMat);
+  addBox(radenPatahRoad, 51.8, 0.18, 0.24, -3.9, SW_Y - 0.07, -108.2, curbMat);
+  // Corner apron strips connecting East sidewalk corners smoothly into Richeese South wall & Jackal North edge
+  addBox(radenPatahRoad, 22.0, 0.12, 2.1, -18.8, SW_Y - 0.06, -120.55, sidewalkMat);
+  addBox(radenPatahRoad, 22.0, 0.12, 2.6, -18.8, SW_Y - 0.06, -105.2, sidewalkMat);
+  roadGroup.add(radenPatahRoad);
 
   // Continuous Bandung striped grey/terracotta sidewalk overlay along East corridor (z = +14.20 .. +58.40)
   const eastTerrazzoTex = (() => {
@@ -1097,21 +1123,25 @@ export function buildDagoToUnikomStreetCorridor(
   // Smooth sloped concrete driveway drop-curb transition ramp from asphalt (Y) onto UNIKOM entrance apron (SW_Y, z = -68.0..-56.8)
   const dropCurbRamp = addBox(roadGroup, 0.56, 0.06, 11.2, -44.84, Y + 0.035, -62.4, exitRampMat);
   dropCurbRamp.rotation.z = -0.14;
-  addBox(roadGroup, 0.24, 0.18, 260.0 + KZ, -32.1, SW_Y - 0.07, -88.0 + KZ * 0.5, curbMat);
+  addBox(roadGroup, 0.24, 0.18, 100.2, -32.1, SW_Y - 0.07, -167.9, curbMat);
+  addBox(roadGroup, 0.24, 0.18, 150.2 + KZ, -32.1, SW_Y - 0.07, -33.1 + KZ * 0.5, curbMat);
   addBox(roadGroup, 0.24, 0.18, 34.8, -32.1, SW_Y - 0.07, 66.6 + KZ, curbMat);
 
-  // Yellow tactile guiding blocks along sidewalks (paused cleanly across Miracle cobble driveway, UNIKOM entrance apron & Smart Building medallion sidewalk!)
+  // Yellow tactile guiding blocks along sidewalks (paused cleanly across Miracle cobble driveway, UNIKOM entrance apron, Jl. Raden Patah & Smart Building medallion sidewalk!)
   addBox(roadGroup, 0.3, 0.014, 8.4, -46.05, SW_Y + 0.008, -126.8, tactileYellowMat);
   // Seamless weathered grooved concrete entrance apron bridging Jl. Dipati Ukur into widened Miracle Ramp #1, curved Ramp #2 & Smart Building lobby driveway (z = -68.0..-56.8)
   addBox(roadGroup, 2.26, 0.012, 11.2, -46.06, SW_Y + 0.018, -62.4, exitRampMat);
   addBox(roadGroup, 0.3, 0.014, 106.2, -46.05, SW_Y + 0.008, 28.9, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 174.0 + KZ, -30.95, SW_Y + 0.008, -47.0 + KZ * 0.5, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 15.8, -30.95, SW_Y + 0.008, -126.1, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 148.0 + KZ, -30.95, SW_Y + 0.008, -34.0 + KZ * 0.5, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 32.0, -30.95, SW_Y + 0.008, 66.6 + KZ, tactileYellowMat);
 
-  // Roadside steel drainage grates (selokan Bandung) every 14m — skip UNIKOM entrance drop-curb zone so no grate blocks ramp mouth!
+  // Roadside steel drainage grates (selokan Bandung) every 14m — skip UNIKOM entrance drop-curb & Jl. Raden Patah junction mouth!
   for (let gz = -130; gz <= 78; gz += 14) {
     if (gz >= 40 + KZ && gz <= 51 + KZ) continue;
-    addBox(roadGroup, 0.44, 0.02, 0.88, -32.38, Y + 0.012, gz, grateIronMat);
+    if (!(gz >= -118.5 && gz <= -107.5)) {
+      addBox(roadGroup, 0.44, 0.02, 0.88, -32.38, Y + 0.012, gz, grateIronMat);
+    }
     if (!(gz >= -70 && gz <= -54)) {
       addBox(roadGroup, 0.44, 0.02, 0.88, -44.62, Y + 0.012, gz, grateIronMat);
     }
@@ -1129,8 +1159,8 @@ export function buildDagoToUnikomStreetCorridor(
   };
   for (let bz = -130; bz <= 76; bz += 8.5) {
     if (bz >= 40 + KZ && bz <= 51 + KZ) continue;
-    // Leave Unikommart expanded 1:1 frontage + Inkubator + HITS UNIKOM + Kampus Dago lot open (z = -17.2 .. +58.0 + KZ)
-    if (!(bz >= -17.2 && bz <= 58.0 + KZ)) {
+    // Leave Unikommart expanded 1:1 frontage + Inkubator + HITS UNIKOM + Kampus Dago lot & Jl. Raden Patah mouth open
+    if (!(bz >= -17.2 && bz <= 58.0 + KZ) && !(bz >= -118.5 && bz <= -107.5)) {
       addBollard(-31.92, bz);
     }
     if (bz > -20 || bz < -123) {
@@ -1185,13 +1215,15 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.02,
     })
   );
-  // Green bike lane running along East curbside of Jl. Dipati Ukur (split cleanly around shifted Kampus Dago gate)
-  addBox(roadGroup, 1.65, 0.007, 250.0 + KZ, -33.28, Y + 0.005, -83.5 + KZ * 0.5, bikeLaneMat);
+  // Green bike lane running along East curbside of Jl. Dipati Ukur (split cleanly around Jl. Raden Patah junction & shifted Kampus Dago gate)
+  addBox(roadGroup, 1.65, 0.007, 90.7, -33.28, Y + 0.005, -163.15, bikeLaneMat);
+  addBox(roadGroup, 1.65, 0.007, 149.7 + KZ, -33.28, Y + 0.005, -33.35 + KZ * 0.5, bikeLaneMat);
   addBox(roadGroup, 1.65, 0.007, 32.0, -33.28, Y + 0.005, 66.0 + KZ, bikeLaneMat);
 
-  // Crisp 10cm edge lines & authentic asymmetric Bandung dashed white centerline at x = -39.20
+  // Crisp 10cm edge lines & authentic asymmetric Bandung dashed white centerline at x = -39.20 (East edge line paused cleanly at Jl. Raden Patah mouth)
   addBox(roadGroup, 0.1, 0.008, 300.0, -44.52, Y + 0.006, -67.0, whiteLineMat);
-  addBox(roadGroup, 0.1, 0.008, 300.0, -32.36, Y + 0.006, -67.0, whiteLineMat);
+  addBox(roadGroup, 0.1, 0.008, 99.2, -32.36, Y + 0.006, -167.4, whiteLineMat);
+  addBox(roadGroup, 0.1, 0.008, 191.2, -32.36, Y + 0.006, -12.6, whiteLineMat);
   for (let dz = -208; dz <= 78; dz += 6.6) {
     if ((dz >= -75.8 && dz <= -69.8) || (dz >= 35.8 && dz <= 40.2)) continue;
     addBox(roadGroup, 0.11, 0.008, 2.8, -39.2, Y + 0.006, dz, whiteLineMat);
@@ -1626,28 +1658,6 @@ export function buildDagoToUnikomStreetCorridor(
   const heritageHouses = buildDipatiUkurHeritageHouses({ groundY: SW_Y });
   eastBuildings.add(heritageHouses.group);
 
-  // Bank & ATM Center shophouse neatly tucked North of SPPG Lebak Gede between Fórklik (-67.2) and SPPG (-59.0)
-  const eastShops: BandungShophouseSpec[] = [
-    {
-      x: -22.2 + DIPATI_UKUR_SHIFT_X,
-      z: -63.1,
-      w: 11.4,
-      h: 8.6,
-      d: 7.4,
-      facing: 'west',
-      facadeMat: sageFacadeMat,
-      roofMat: roofDarkMat,
-      awningMat: unikomBlueMat,
-      shutterIdx: 1,
-      signBg: '#0b4da2',
-      signBorder: '#ffffff',
-      line1: 'BANK & ATM CENTER DU',
-      line2: 'SEBERANG UNIKOM MIRACLE',
-      name: 'BankBriMandiriDipatiUkur',
-    },
-  ];
-  eastShops.forEach((spec) => buildBandungShophouse(eastBuildings, spec));
-
   // 1:1 Photo-matched "BADAN GIZI NASIONAL — SPPG LEBAK GEDE" (Jl. Dipatiukur No. 93A) directly across from UNIKOM Miracle "NO SMOKING" bay!
   const sppgLebakGede = buildSppgLebakGedeBuilding({ groundY: SW_Y });
   eastBuildings.add(sppgLebakGede.group);
@@ -1742,7 +1752,13 @@ export function buildDagoToUnikomStreetCorridor(
   const leafInstances: Array<{ matrix: THREE.Matrix4; colorHex: number }> = [];
   const dummyObj = new THREE.Object3D();
 
-  const addRealisticBandungTree = (tx: number, tz: number, idx: number, large = false) => {
+  const addRealisticBandungTree = (
+    tx: number,
+    tz: number,
+    idx: number,
+    large = false,
+    clampEast = true
+  ) => {
     const t = new THREE.Group();
     t.position.set(tx, SW_Y, tz);
     addBox(t, 1.14, 0.22, 1.14, 0, 0.11, 0, curbMat);
@@ -1778,8 +1794,9 @@ export function buildDagoToUnikomStreetCorridor(
       const r = Math.pow(rng(), 0.5) * crownRadius;
       const dy = (rng() - 0.5) * (large ? 4.8 : 2.6);
       // Arch lush canopies gracefully over Jl. Dipati Ukur (-X) while staying strictly West of Upper Car Lot (max.x <= -24.5!)
-      const archBiasX = large && tx > -32 ? -1.45 : 0;
-      const leafX = Math.min(tx + archBiasX + Math.cos(theta) * r, -26.85);
+      const archBiasX = clampEast && large && tx > -32 ? -1.45 : 0;
+      const rawLeafX = tx + archBiasX + Math.cos(theta) * r;
+      const leafX = clampEast ? Math.min(rawLeafX, -26.85) : rawLeafX;
       dummyObj.position.set(
         leafX,
         crownY + dy,
@@ -1810,12 +1827,40 @@ export function buildDagoToUnikomStreetCorridor(
   };
 
   // Continuous lush green towering Angsana tree corridor tucked cleanly at East sidewalk edge
-  // (z = +2.8 and -11.5 land dead-center inside Unikommart's two sidewalk planters & staghorn ferns 1:1!)
+  // (z = +2.8 and -11.5 land dead-center inside Unikommart's two sidewalk planters & staghorn ferns 1:1; -106.6 & -119.4 frame Jl. Raden Patah corners!)
   const eastCorridorTrees: number[] = [
-    74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.4, -74, -84, -94, -104, -112,
-    -124, -138, -154, -172, -190,
+    74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.4, -74, -84, -94, -104, -106.6,
+    -119.4, -124, -138, -154, -172, -190,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
+
+  // Shaded Bandung Angsana tree tunnel lining both sidewalks of Jl. Raden Patah (x = -22..+18, plus 2 distant horizon trees)
+  const radenPatahTreeXs = [-22, -12, -2, 8, 18];
+  radenPatahTreeXs.forEach((tx, i) => {
+    addRealisticBandungTree(tx, -119.3, 70 + i * 2, true, false);
+    addRealisticBandungTree(tx, -106.7, 71 + i * 2, true, false);
+  });
+  addRealisticBandungTree(22.5, -117.5, 86, false, false);
+  addRealisticBandungTree(22.5, -108.5, 87, false, false);
+  // Potted curbside botanical foliage clusters along South inner curb of Jl. Raden Patah (Photo 2 right!)
+  const rpBushRng = createRng(8821);
+  for (let bx = -20.0; bx <= -10.0; bx += 1.45) {
+    for (let c = 0; c < 4; c += 1) {
+      dummyObj.position.set(
+        bx + (rpBushRng() - 0.5) * 0.55,
+        SW_Y + 0.52 + rpBushRng() * 0.45,
+        -106.95 + (rpBushRng() - 0.5) * 0.4
+      );
+      dummyObj.rotation.set((rpBushRng() - 0.5) * 0.4, rpBushRng() * Math.PI * 2, (rpBushRng() - 0.5) * 0.4);
+      const sc = 0.62 + rpBushRng() * 0.34;
+      dummyObj.scale.set(sc, sc * 0.85, sc);
+      dummyObj.updateMatrix();
+      leafInstances.push({
+        matrix: dummyObj.matrix.clone(),
+        colorHex: c % 2 === 0 ? 0x4f842e : 0x629e3a,
+      });
+    }
+  }
 
   // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building, Harald Barbershop & inDrive gantry sign completely clear!)
   const westSideTrees: number[] = [70, 12, -141.5, -148, -170];
@@ -1859,8 +1904,10 @@ export function buildDagoToUnikomStreetCorridor(
   };
   for (let lz = -130; lz <= 78; lz += 22) {
     if (lz >= 38 + KZ && lz <= 51 + KZ) continue;
-    if (lz !== -2) {
+    if (lz !== -2 && lz !== -108) {
       addStreetLamp(-31.82, lz, -2.35);
+    } else if (lz === -108) {
+      addStreetLamp(-31.82, -106.8, -2.35);
     }
     if (!(lz + 10 >= -123 && lz + 10 <= -64)) {
       addStreetLamp(-45.18, lz + 10, 2.35);
@@ -1910,7 +1957,8 @@ export function buildDagoToUnikomStreetCorridor(
   };
   addCatenaryRun([
     [-30.55, -132],
-    [-30.55, -110],
+    [-30.55, -119.2],
+    [-30.55, -106.8],
     [-30.55, -88],
     [-30.55, -60],
     [-30.55, -32],
@@ -1942,22 +1990,13 @@ export function buildDagoToUnikomStreetCorridor(
   addNoParkSign(-31.92, -78.0);
 
   // 9B. AUTHENTIC INDONESIAN JL. DIPATI UKUR / BANDUNG STREET LANDMARKS:
-  //     Green Street-Name Signs, RPPJ Directional Gantry, Halte Trans Metro Bandung (TMB),
+  //     Green Street-Name Signs, RPPJ Directional Gantry,
   //     Titik Jemput Ojol, Pemkot Bandung Organic/Anorganic Bins, Benches & Zebra Bollards!
   const ojolGreenMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42, metalness: 0.14 })
   );
   const binYellowMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.1 })
-  );
-  const halteGlassMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: 0x1e3a5f,
-      roughness: 0.15,
-      metalness: 0.25,
-      transparent: true,
-      opacity: 0.55,
-    })
   );
 
   // 1) Plang Nama Jalan Hijau Khas Indonesia ("JL. DIPATI UKUR / KEC. COBLONG • BANDUNG")
@@ -2019,51 +2058,7 @@ export function buildDagoToUnikomStreetCorridor(
   rppjGroup.add(rppjFront, rppjBack);
   streetFurnGroup.add(rppjGroup);
 
-  // 3) Halte Trans Metro Bandung (TMB) "HALTE UNIKOM" on East sidewalk opposite UNIKOM (x = -30.55, z = -72.0)
-  const halteGroup = new THREE.Group();
-  halteGroup.name = 'DipatiUkurHalteTmbUnikom';
-  const hx = -30.55;
-  const hz = -72.0;
-  addBox(halteGroup, 1.9, 0.08, 5.2, hx, SW_Y + 0.04, hz, plainConcreteMat);
-  addBox(halteGroup, 0.22, 0.02, 5.2, hx - 0.84, SW_Y + 0.09, hz, binYellowMat);
-  for (const [px, pz] of [
-    [hx + 0.72, hz - 2.35],
-    [hx + 0.72, hz + 2.35],
-    [hx - 0.65, hz - 2.35],
-    [hx - 0.65, hz + 2.35],
-  ] as const) {
-    const hp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.05, 2.65, 8)), silverPoleMat);
-    hp.position.set(px, SW_Y + 1.36, pz);
-    halteGroup.add(hp);
-  }
-  addBox(halteGroup, 2.1, 0.12, 5.4, hx, SW_Y + 2.68, hz, unikomBlueMat, undefined, true);
-  addBox(halteGroup, 2.16, 0.05, 5.46, hx, SW_Y + 2.76, hz, binYellowMat);
-  addBox(halteGroup, 0.06, 1.95, 4.6, hx + 0.72, SW_Y + 1.38, hz, halteGlassMat);
-  // Stainless steel commuter bench inside Halte TMB
-  addBox(halteGroup, 0.45, 0.06, 3.2, hx + 0.35, SW_Y + 0.48, hz, silverPoleMat);
-  for (const lz of [-1.2, 0, 1.2]) {
-    addBox(halteGroup, 0.36, 0.44, 0.06, hx + 0.35, SW_Y + 0.24, hz + lz, darkSlateMat);
-  }
-  const halteSignMat = makeSignMat(
-    '#0b4da2',
-    '#facc15',
-    'HALTE UNIKOM',
-    'TRANS METRO BANDUNG • KORIDOR DU',
-    '#ffffff',
-    '#fde047',
-    768,
-    160
-  );
-  const halteFasciaRoad = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.8, 0.46)), halteSignMat);
-  halteFasciaRoad.position.set(hx - 1.07, SW_Y + 2.52, hz);
-  halteFasciaRoad.rotation.y = -Math.PI / 2;
-  const halteFasciaBack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.8, 0.46)), halteSignMat);
-  halteFasciaBack.position.set(hx + 1.07, SW_Y + 2.52, hz);
-  halteFasciaBack.rotation.y = Math.PI / 2;
-  halteGroup.add(halteFasciaRoad, halteFasciaBack);
-  streetFurnGroup.add(halteGroup);
-
-  // 4) Titik Jemput Ojol, Tong Sampah Pemkot Bandung (Organik/Anorganik), Bangku Trotoar & Bollards
+  // 3) Titik Jemput Ojol, Tong Sampah Pemkot Bandung (Organik/Anorganik), Bangku Trotoar & Bollards
   const indoVibesGroup = new THREE.Group();
   indoVibesGroup.name = 'DipatiUkurIndonesianStreetVibes';
 
@@ -2584,6 +2579,229 @@ export function buildDagoToUnikomStreetCorridor(
   }
   streetFurnGroup.add(northHorizon);
 
+  // =========================================================================
+  // 9D. JL. RADEN PATAH EAST-BRANCHING SIDE STREET (OPPOSITE UNIKOM OUT RAMP)
+  //     Green street-name sign, raised yellow-black portal barrier gate,
+  //     DIMSUM RAOS & NASI KUNING carts, flanking Bandung architecture & horizon!
+  // =========================================================================
+  const radenPatahGroup = new THREE.Group();
+  radenPatahGroup.name = 'DipatiUkurJlRadenPatahBranch';
+
+  // 1) Green Indonesian Street-Name Sign ("JL. RADEN PATAH / KEC. COBLONG • BANDUNG") on North-West corner
+  const rpSignPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.032, 0.038, 2.7, 8)),
+    silverPoleMat
+  );
+  rpSignPole.position.set(-30.4, SW_Y + 1.35, -118.6);
+  radenPatahGroup.add(rpSignPole);
+  const rpSignMat = makeSignMat(
+    '#15803d',
+    '#ffffff',
+    'JL. RADEN PATAH',
+    'KEC. COBLONG • BANDUNG',
+    '#ffffff',
+    '#dcfce7',
+    512,
+    176
+  );
+  addBox(radenPatahGroup, 1.12, 0.36, 0.05, -30.4, SW_Y + 2.55, -118.6, darkSlateMat);
+  const rpSignFront = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.08, 0.32)), rpSignMat);
+  rpSignFront.position.set(-30.4, SW_Y + 2.55, -118.57);
+  const rpSignBack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.08, 0.32)), rpSignMat);
+  rpSignBack.position.set(-30.4, SW_Y + 2.55, -118.63);
+  rpSignBack.rotation.y = Math.PI;
+  radenPatahGroup.add(rpSignFront, rpSignBack);
+
+  // 2) Iconic Raised Yellow-and-Black Striped Portal Barrier Gate ("Portal Jalan", Photo 2!)
+  const rpPortalGroup = new THREE.Group();
+  rpPortalGroup.name = 'JlRadenPatahPortalBarrier';
+  const portalBlackMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.52, metalness: 0.45 })
+  );
+  // North curb steel hinge stanchion & counterbalance housing
+  addBox(rpPortalGroup, 0.36, 1.28, 0.36, -23.5, SW_Y + 0.64, -118.0, darkSlateMat, undefined, true);
+  addBox(rpPortalGroup, 0.46, 0.22, 0.46, -23.5, SW_Y + 0.11, -118.0, plainConcreteMat);
+  // South curb steel receiver fork post
+  addBox(rpPortalGroup, 0.2, 1.18, 0.2, -23.5, SW_Y + 0.59, -108.0, darkSlateMat, undefined, true);
+  addBox(rpPortalGroup, 0.26, 0.22, 0.32, -23.5, SW_Y + 1.18, -108.0, binYellowMat);
+  // 9.2m alternating yellow-and-black striped tubular boom arm raised upward at ~39 deg across the road
+  const portalPivot = new THREE.Group();
+  portalPivot.position.set(-23.5, SW_Y + 1.02, -118.0);
+  portalPivot.rotation.x = -0.68; // rises UP (+Y) and SOUTH (+Z) cleanly above pedestrian & vehicle headroom!
+  const boomSegGeo = trackGeo(new THREE.CylinderGeometry(0.052, 0.052, 0.46, 10));
+  boomSegGeo.rotateX(Math.PI / 2);
+  for (let s = 0; s < 20; s += 1) {
+    const seg = new THREE.Mesh(boomSegGeo, s % 2 === 0 ? binYellowMat : portalBlackMat);
+    seg.position.set(0, 0, 0.23 + s * 0.46);
+    portalPivot.add(seg);
+  }
+  // Rear counterbalance stub behind hinge
+  const counterStub = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.075, 0.075, 0.95, 10)).rotateX(Math.PI / 2),
+    portalBlackMat
+  );
+  counterStub.position.set(0, 0, -0.45);
+  portalPivot.add(counterStub);
+  rpPortalGroup.add(portalPivot);
+  radenPatahGroup.add(rpPortalGroup);
+
+  // 3) Roadside Food Carts (Photos 1 & 2, ZERO people)
+  const dimsumGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.62, metalness: 0.08 })
+  );
+  const nasiBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.52, metalness: 0.14 })
+  );
+  const cartWheelGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 12));
+
+  // 3A. North corner: Dark-green & gold "DIMSUM RAOS" cart + folding prep table (Photo 2 left)
+  const dimsumCart = new THREE.Group();
+  dimsumCart.position.set(-27.2, SW_Y, -118.55);
+  addBox(dimsumCart, 1.85, 0.96, 0.86, 0, 0.68, 0, dimsumGreenMat, undefined, true);
+  addBox(dimsumCart, 1.38, 0.68, 0.78, -0.1, 1.5, 0, glassShopMat);
+  addBox(dimsumCart, 2.15, 0.14, 1.18, 0, 2.02, 0, dimsumGreenMat, undefined, true);
+  for (const wx of [-0.62, 0.62]) {
+    const wh = new THREE.Mesh(cartWheelGeo, darkSlateMat);
+    wh.rotation.x = Math.PI / 2;
+    wh.position.set(wx, 0.24, 0.44);
+    dimsumCart.add(wh);
+  }
+  const dimsumFasciaMat = makeSignMat(
+    '#14532d',
+    '#f59e0b',
+    'DIMSUM RAOS',
+    'DIMSUM MENTAI • KHAS BANDUNG',
+    '#fbbf24',
+    '#fef3c7',
+    384,
+    128
+  );
+  const dimsumFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.72, 0.54)), dimsumFasciaMat);
+  dimsumFace.position.set(0, 0.72, 0.44);
+  dimsumCart.add(dimsumFace);
+  const dimsumSide = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.76, 0.52)), dimsumFasciaMat);
+  dimsumSide.position.set(-0.935, 0.72, 0);
+  dimsumSide.rotation.y = -Math.PI / 2;
+  dimsumCart.add(dimsumSide);
+  // Folding stainless prep table next to Dimsum Raos (Photo 2 far left)
+  addBox(dimsumCart, 1.15, 0.05, 0.62, -1.68, 0.76, -0.04, whiteMat);
+  for (const [lx, lz] of [
+    [-2.2, -0.28],
+    [-1.16, -0.28],
+    [-2.2, 0.2],
+    [-1.16, 0.2],
+  ] as const) {
+    addBox(dimsumCart, 0.04, 0.76, 0.04, lx, 0.38, lz, silverPoleMat);
+  }
+  radenPatahGroup.add(dimsumCart);
+
+  // 3B. South corner: Bright-blue "NASI KUNING AYAM GORENG" cart (Photo 2 right)
+  const nasiCart = new THREE.Group();
+  nasiCart.position.set(-25.8, SW_Y, -107.2);
+  addBox(nasiCart, 1.78, 0.94, 0.88, 0, 0.68, 0, nasiBlueMat, undefined, true);
+  addBox(nasiCart, 1.32, 0.66, 0.8, 0, 1.48, 0, glassShopMat);
+  addBox(nasiCart, 2.08, 0.14, 1.24, 0, 1.98, 0, blueUmbrellaMat, undefined, true);
+  for (const wx of [-0.58, 0.58]) {
+    const wh = new THREE.Mesh(cartWheelGeo, darkSlateMat);
+    wh.rotation.x = Math.PI / 2;
+    wh.position.set(wx, 0.24, -0.45);
+    nasiCart.add(wh);
+  }
+  const nasiSignMat = makeSignMat(
+    '#1d4ed8',
+    '#93c5fd',
+    'NASI KUNING',
+    'AYAM GORENG • LONTONG SAYUR',
+    '#ffffff',
+    '#fde047',
+    384,
+    128
+  );
+  const nasiFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.66, 0.56)), nasiSignMat);
+  nasiFace.position.set(0, 0.74, -0.45);
+  nasiFace.rotation.y = Math.PI;
+  nasiCart.add(nasiFace);
+  radenPatahGroup.add(nasiCart);
+
+  // 3C. South-West mouth corner: Warm wood & cream "TELOR GULUNG" cart (Photo 1 left)
+  const telorCart = new THREE.Group();
+  telorCart.position.set(-29.1, SW_Y, -107.35);
+  addBox(telorCart, 1.45, 0.92, 0.82, 0, 0.66, 0, woodMat, undefined, true);
+  addBox(telorCart, 1.15, 0.62, 0.72, 0, 1.44, 0, glassShopMat);
+  addBox(telorCart, 1.72, 0.12, 1.08, 0, 1.9, 0, blueUmbrellaMat, undefined, true);
+  const telorSignMat = makeSignMat(
+    '#fef3c7',
+    '#b45309',
+    'TELOR GULUNG',
+    'SOSIS • SEMPOL • BANDUNG',
+    '#9a3412',
+    '#1f2937',
+    384,
+    112
+  );
+  const telorFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.36, 0.44)), telorSignMat);
+  telorFace.position.set(0, 0.74, -0.42);
+  telorFace.rotation.y = Math.PI;
+  telorCart.add(telorFace);
+  radenPatahGroup.add(telorCart);
+
+  // 4) Potted curb planter boxes along South inner curb (Photo 2 right, matching botanical leaf clusters above!)
+  for (let px = -20.0; px <= -10.0; px += 1.45) {
+    addBox(radenPatahGroup, 0.42, 0.36, 0.42, px, SW_Y + 0.18, -106.95, binYellowMat);
+    addBox(radenPatahGroup, 0.44, 0.08, 0.44, px, SW_Y + 0.36, -106.95, darkSlateMat);
+  }
+
+  // 5) Flanking Bandung Buildings & East Horizon Backdrop (ZERO overlap with Richeese max.x = -12.6 or Jackal max.x = -7.2; ZERO sky void!)
+  const rpConcreteNorthMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c636b, roughness: 0.82, metalness: 0.06 })
+  );
+  // 5A. North side modern dark-grey grooved concrete commercial facade (Photo 2 left, x = -11.0 .. +18.5, z = -126.4)
+  addBox(radenPatahGroup, 29.5, 11.4, 12.0, 3.75, SW_Y + 5.7, -126.4, rpConcreteNorthMat, undefined, true);
+  addBox(radenPatahGroup, 29.8, 0.55, 12.3, 3.75, SW_Y + 11.65, -126.4, roofDarkMat);
+  for (let wx = -8.5; wx <= 15.5; wx += 4.8) {
+    // Vertical architectural concrete piers + dark smoked-glass ribbon windows
+    addBox(radenPatahGroup, 0.46, 11.2, 0.36, wx - 2.2, SW_Y + 5.6, -120.32, plainConcreteMat);
+    addBox(radenPatahGroup, 3.4, 2.35, 0.14, wx, SW_Y + 2.4, -120.36, glassShopMat);
+    addBox(radenPatahGroup, 3.4, 2.2, 0.14, wx, SW_Y + 6.1, -120.36, glassShopMat);
+    addBox(radenPatahGroup, 3.4, 2.0, 0.14, wx, SW_Y + 9.4, -120.36, glassShopMat);
+  }
+
+  // 5B. South side: Low white-stucco guard/kiosk wall along Jackal Holidays North edge (Photo 2 right, x = -20.5..-7.2)
+  addBox(radenPatahGroup, 13.3, 2.85, 0.42, -13.85, SW_Y + 1.425, -105.6, creamFacadeMat, undefined, true);
+  addBox(radenPatahGroup, 13.6, 0.24, 0.85, -13.85, SW_Y + 2.95, -105.75, darkSlateMat);
+  addBox(radenPatahGroup, 1.8, 1.5, 0.12, -15.5, SW_Y + 1.55, -105.82, glassShopMat);
+
+  // 5C. South side tall white/cream multi-story commercial building behind Jackal Holidays (Photo 2 right, x = -5.5..+18.5, z = -99.8)
+  addBox(radenPatahGroup, 24.0, 13.2, 12.0, 6.5, SW_Y + 6.6, -99.8, whiteMat, undefined, true);
+  addBox(radenPatahGroup, 24.4, 0.65, 12.4, 6.5, SW_Y + 13.5, -99.8, roofDarkMat);
+  for (let sy = 3.2; sy <= 10.6; sy += 3.5) {
+    addBox(radenPatahGroup, 24.2, 0.24, 0.34, 6.5, SW_Y + sy - 1.4, -105.78, plainConcreteMat);
+    for (let sx = -3.0; sx <= 15.5; sx += 3.7) {
+      addBox(radenPatahGroup, 2.5, 1.65, 0.12, sx, SW_Y + sy, -105.82, glassShopMat);
+    }
+  }
+
+  // 5D. Distant East horizon backdrop house & terracotta roof at x = +25.5 so looking down Jl. Raden Patah has ZERO sky void!
+  const rpHorizonHouse = new THREE.Group();
+  rpHorizonHouse.position.set(25.5, SW_Y, -113.0);
+  addBox(rpHorizonHouse, 7.2, 6.8, 18.0, 0, 3.4, 0, warmFacadeMat, undefined, true);
+  addBox(rpHorizonHouse, 0.16, 2.2, 3.2, -3.65, 2.2, -4.2, glassShopMat);
+  addBox(rpHorizonHouse, 0.16, 2.2, 3.2, -3.65, 2.2, 4.2, glassShopMat);
+  addBox(rpHorizonHouse, 0.16, 1.8, 3.2, -3.65, 5.2, -4.2, glassShopMat);
+  addBox(rpHorizonHouse, 0.16, 1.8, 3.2, -3.65, 5.2, 4.2, glassShopMat);
+  const rpHorizonRoof = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.15, 5.6, 18.6, 4)),
+    roofRedMat
+  );
+  rpHorizonRoof.rotation.x = Math.PI / 2;
+  rpHorizonRoof.rotation.z = Math.PI / 4;
+  rpHorizonRoof.scale.set(1.0, 1, 0.42);
+  rpHorizonRoof.position.set(0, 7.65, 0);
+  rpHorizonHouse.add(rpHorizonRoof);
+  radenPatahGroup.add(rpHorizonHouse);
+
+  streetFurnGroup.add(radenPatahGroup);
+
   staticGroup.add(streetFurnGroup);
 
   // =========================================================================
@@ -2607,6 +2825,8 @@ export function buildDagoToUnikomStreetCorridor(
     { x: -27.2, z: -76.5, rotY: Math.PI / 2 - 0.14, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.15 },
     // Street-View reference: Black sedan parked neatly at East curb beside UNIKOM zebra crossing (clear of active Southbound lanes!)
     { x: -33.05, z: -60.2, rotY: 0, variant: 'SEDAN', bodyHex: 0x16191f, targetLength: 4.35 },
+    // Photo 1 right: Dark-charcoal SUV parked neatly along North-West mouth edge of Jl. Raden Patah
+    { x: -27.8, z: -116.2, rotY: -Math.PI / 2 - 0.14, variant: 'SUV', bodyHex: 0x262a31, targetLength: 4.45 },
   ];
   for (const ps of parkedSpecs) {
     const carRoot = new THREE.Group();
@@ -2678,6 +2898,40 @@ export function buildDagoToUnikomStreetCorridor(
     });
   }
   const curbsideBikeManager = createOpenSourceMotorcycleManager();
+  // Parked Bandung scooters lining Jl. Raden Patah South & North curbs (Photos 1 & 2, ZERO people)
+  const radenPatahBikeSpecs: Array<{
+    x: number;
+    z: number;
+    rotY: number;
+    variant: 'MATIC' | 'MAXI' | 'SCOOPY_RETRO';
+    bodyHex: number;
+  }> = [
+    { x: -28.2, z: -108.7, rotY: -Math.PI * 0.32, variant: 'MATIC', bodyHex: 0x1f2937 },
+    { x: -26.5, z: -108.8, rotY: -Math.PI * 0.28, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b },
+    { x: -24.8, z: -108.7, rotY: -Math.PI * 0.35, variant: 'MAXI', bodyHex: 0x334155 },
+    { x: -28.6, z: -117.1, rotY: Math.PI * 0.68, variant: 'MATIC', bodyHex: 0x111827 },
+  ];
+  for (const bs of radenPatahBikeSpecs) {
+    const bikeRoot = new THREE.Group();
+    bikeRoot.position.set(bs.x, Y + 0.02, bs.z);
+    bikeRoot.rotation.y = bs.rotY;
+    const fallbackGroup = new THREE.Group();
+    const bPaint = trackMat(
+      new THREE.MeshStandardMaterial({ color: bs.bodyHex, roughness: 0.4, metalness: 0.24 })
+    );
+    addBox(fallbackGroup, 0.42, 0.52, 1.55, 0, 0.56, 0, bPaint);
+    addBox(fallbackGroup, 0.54, 0.08, 0.12, 0, 1.02, 0.46, darkSlateMat);
+    bikeRoot.add(fallbackGroup);
+    parkedCarsGroup.add(bikeRoot);
+    curbsideBikeManager.registerSlot({
+      bikeRoot,
+      fallbackGroup,
+      variant: bs.variant,
+      bodyHex: bs.bodyHex,
+      leanZ: 0.08,
+      castShadow: false,
+    });
+  }
   for (const bSlot of [
     ...unikommart.bikeSlots,
     ...unikomBuildings.miracleBikeSlots,

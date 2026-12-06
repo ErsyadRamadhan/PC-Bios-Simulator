@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
+import { createBotanicalLeafClusterTexture } from './CourtyardVisualAssets';
 
 export interface DipatiUkurHeritageHousesOptions {
   groundY: number;
@@ -534,6 +535,127 @@ function createElectionPosterTexture(
 }
 
 /**
+ * Alpha-cutout feathered tropical palm & banana frond blade texture with central midrib and leaflets.
+ */
+function createTropicalFrondTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 512);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.clearRect(0, 0, 256, 512);
+  // Central stem midrib
+  ctx.strokeStyle = '#3f6e28';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(128, 504);
+  ctx.lineTo(128, 22);
+  ctx.stroke();
+
+  // Feathered pinnate leaflets radiating outward along the frond
+  const pairs = 18;
+  for (let i = 0; i < pairs; i += 1) {
+    const t = i / (pairs - 1);
+    const y = 472 - t * 432;
+    const span = Math.sin(Math.pow(t, 0.72) * Math.PI) * 108 + 14;
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = i % 3 === 0 ? '#5c8f38' : i % 2 === 0 ? '#42732a' : '#2d5720';
+      ctx.beginPath();
+      ctx.moveTo(128, y + 4);
+      ctx.quadraticCurveTo(128 + side * span * 0.55, y - 16, 128 + side * span, y - 30);
+      ctx.quadraticCurveTo(128 + side * span * 0.5, y - 4, 128, y - 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Alpha-cutout drooping forked antler fronds for epiphytic Bandung Staghorn Ferns ("tanduk rusa").
+ */
+function createStaghornFernTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 512);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+
+  ctx.clearRect(0, 0, 256, 512);
+  const drawAntler = (x0: number, y0: number, x1: number, y1: number, w: number, color: string) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 24, x1, y1);
+    ctx.stroke();
+  };
+
+  // Main drooping stalk splitting into twin forked antler lobes
+  drawAntler(128, 22, 118, 225, 34, '#6d9b44');
+  drawAntler(118, 210, 68, 368, 26, '#5a8736');
+  drawAntler(118, 210, 178, 354, 26, '#77a84c');
+  drawAntler(68, 360, 34, 474, 18, '#6a9641');
+  drawAntler(68, 360, 102, 486, 18, '#4e782e');
+  drawAntler(178, 348, 148, 478, 18, '#5f8d3a');
+  drawAntler(178, 348, 218, 466, 18, '#7eb052');
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Builds a 3-plane crossed botanical leaf-cluster card geometry (identical to high-detail Angsana
+ * street tree canopies — ZERO low-poly dodecahedron spheres or cone spikes!).
+ */
+function createCrossedLeafCardGeometry(): THREE.BufferGeometry {
+  const p1 = new THREE.PlaneGeometry(1, 1);
+  const p2 = new THREE.PlaneGeometry(1, 1);
+  p2.rotateY(Math.PI * 0.5);
+  const p3 = new THREE.PlaneGeometry(1, 1);
+  p3.rotateX(Math.PI * 0.42);
+  p3.rotateY(Math.PI * 0.25);
+
+  const merged = new THREE.BufferGeometry();
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let offset = 0;
+
+  for (const part of [p1, p2, p3]) {
+    const pos = part.attributes.position;
+    const norm = part.attributes.normal;
+    const uv = part.attributes.uv;
+    for (let i = 0; i < pos.count; i += 1) {
+      positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+      normals.push(norm.getX(i), norm.getY(i), norm.getZ(i));
+      uvs.push(uv.getX(i), uv.getY(i));
+    }
+    const idx = part.index;
+    if (idx) {
+      for (let i = 0; i < idx.count; i += 1) {
+        indices.push(idx.getX(i) + offset);
+      }
+    }
+    offset += pos.count;
+    part.dispose();
+  }
+
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  merged.setIndex(indices);
+  return merged;
+}
+
+/**
  * Builds the hyper-detailed 1:1 **Jl. Dipati Ukur East-side Bandung Heritage Houses Row**
  * stretching continuously from **SPPG Lebak Gede** (`z = -46.8`) to **Unikommart** (`z = -14.3`),
  * matching the 3 real-life Street View photos:
@@ -718,24 +840,41 @@ export function buildDipatiUkurHeritageHouses(
     new THREE.MeshStandardMaterial({ color: 0x121418, roughness: 0.76, metalness: 0.12 })
   );
 
-  // Tropical Bandung botanical foliage palette (deep shade green, fresh leaf green, banana lime, red-gold croton)
-  const leafDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x1f4722, roughness: 0.88 })
+  // High-detail alpha-cutout botanical foliage textures & materials (ZERO low-poly dodecahedron blobs!)
+  const rawLeafClusterTex = createBotanicalLeafClusterTexture();
+  const botanicalLeafTex = rawLeafClusterTex ? trackTex(rawLeafClusterTex) : null;
+  const botanicalLeafMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: botanicalLeafTex ?? undefined,
+      alphaTest: 0.42,
+      side: THREE.DoubleSide,
+      roughness: 0.86,
+      metalness: 0.02,
+    })
   );
-  const leafMidMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x35692c, roughness: 0.84 })
+  const tropicalFrondTex = createTropicalFrondTexture(trackTex);
+  const tropicalFrondMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: tropicalFrondTex ?? undefined,
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+      roughness: 0.84,
+    })
   );
-  const leafBrightMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x578c34, roughness: 0.82 })
+  const staghornTex = createStaghornFernTexture(trackTex);
+  const staghornMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: staghornTex ?? undefined,
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+      roughness: 0.84,
+    })
   );
-  const leafFernMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6a9942, roughness: 0.84, side: THREE.DoubleSide })
-  );
-  const crotonRedMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8f2d1b, roughness: 0.82 })
-  );
-  const crotonGoldMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xb8761c, roughness: 0.8 })
+  const bananaStemMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3b692b, roughness: 0.88 })
   );
   const barkMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x4b3b2e, roughness: 0.94 })
@@ -1098,115 +1237,110 @@ export function buildDipatiUkurHeritageHouses(
     const pot = new THREE.Mesh(potGeo, roofRidgeMat);
     pot.position.set(-28.95, 0.74, pz);
     housesGroup.add(pot);
-    const bush = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.24, 0)), leafMidMat);
-    bush.position.set(-28.95, 1.04, pz);
-    housesGroup.add(bush);
   }
 
   group.add(housesGroup);
 
   // =========================================================================
-  // 4. LUSH MULTI-LAYERED TROPICAL GARDENS, RED-GOLD CROTONS, PALMS & STAGHORN FERNS
-  //    Using InstancedMeshes for rich jungle foliage density at minimal draw-call cost!
+  // 4. LUSH ALPHA-CUTOUT BOTANICAL TROPICAL GARDENS, CROTONS, PALMS & FERNS
+  //    Single unified InstancedMesh of 3-plane botanical leaf cards (ZERO low-poly balls!)
   // =========================================================================
   const gardenGroup = new THREE.Group();
   gardenGroup.name = 'DipatiUkurHeritageTropicalGardens';
   const rng = makeRng(8102);
 
-  const darkShrubMats: THREE.Matrix4[] = [];
-  const midShrubMats: THREE.Matrix4[] = [];
-  const brightShrubMats: THREE.Matrix4[] = [];
-  const crotonRedMats: THREE.Matrix4[] = [];
-  const crotonGoldMats: THREE.Matrix4[] = [];
-
-  const pushBlob = (
-    bucket: THREE.Matrix4[],
+  const leafCards: Array<{ matrix: THREE.Matrix4; colorHex: number }> = [];
+  const pushLeafCard = (
     x: number,
     y: number,
     z: number,
-    sx: number,
-    sy: number,
-    sz: number
+    scale: number,
+    colorHex: number,
+    scaleYMult = 1.0
   ) => {
     dummy.position.set(x, y, z);
-    dummy.rotation.set(rng() * 3, rng() * 3, rng() * 3);
-    dummy.scale.set(sx, sy, sz);
+    dummy.rotation.set(
+      (rng() - 0.5) * 0.55,
+      rng() * Math.PI * 2,
+      (rng() - 0.5) * 0.55
+    );
+    dummy.scale.set(scale, scale * scaleYMult, scale);
     dummy.updateMatrix();
-    bucket.push(dummy.matrix.clone());
+    leafCards.push({ matrix: dummy.matrix.clone(), colorHex });
   };
 
-  // Continuous overgrown garden greenery behind fence across Zones A, B, and especially Zone C (Photo 3!)
-  for (let gz = -46.2; gz <= -14.8; gz += 0.78) {
-    // Skip driveway clear openings slightly
+  const greenPalette = [0x1f4720, 0x2c5c26, 0x3e7531, 0x528d3a, 0x6ba645] as const;
+  const crotonPalette = [0x8f2d1b, 0xb0421c, 0xc7811e, 0x6b1e14, 0x4b6e26] as const;
+
+  // Photo 1 potted plants inside fence: delicate miniature botanical leaf clusters instead of balls!
+  for (const pz of [-43.3, -42.6, -41.9, -41.1, -40.2]) {
+    for (let c = 0; c < 3; c += 1) {
+      pushLeafCard(
+        -28.95 + (rng() - 0.5) * 0.16,
+        1.04 + rng() * 0.24,
+        pz + (rng() - 0.5) * 0.16,
+        0.44 + rng() * 0.2,
+        greenPalette[2 + (c % 3)],
+        0.95
+      );
+    }
+  }
+
+  // Continuous overgrown tropical garden foliage behind fence across Zones A, B & Zone C (Photo 3!)
+  for (let gz = -46.2; gz <= -14.8; gz += 0.68) {
     const isDriveway = (gz > -37.5 && gz < -36.0) || (gz > -33.3 && gz < -31.5) || (gz > -26.3 && gz < -25.1);
     if (isDriveway) continue;
 
     const isZoneC = gz > -24.8; // Photo 3 ultra-lush overflowing jungle behind graffiti wall!
-    const layerCount = isZoneC ? 5 : 3;
-    for (let k = 0; k < layerCount; k += 1) {
-      const bx = -28.95 + rng() * (isZoneC ? 4.2 : 3.4);
-      const by = (isZoneC ? 1.05 : 0.75) + rng() * (isZoneC ? 2.65 : 2.1);
-      const bz = gz + (rng() - 0.5) * 0.7;
-      const sc = (isZoneC ? 0.62 : 0.5) + rng() * 0.58;
-      const pick = rng();
-      const target =
-        pick < 0.38 ? darkShrubMats : pick < 0.74 ? midShrubMats : brightShrubMats;
-      pushBlob(target, bx, by, bz, sc * 1.15, sc * 0.92, sc * 1.12);
+    const cardCount = isZoneC ? 9 : 6;
+    for (let k = 0; k < cardCount; k += 1) {
+      const bx = -28.95 + rng() * (isZoneC ? 4.3 : 3.5);
+      const by = (isZoneC ? 1.0 : 0.72) + rng() * (isZoneC ? 2.85 : 2.35);
+      const bz = gz + (rng() - 0.5) * 0.75;
+      const sc = (isZoneC ? 1.05 : 0.88) + rng() * 0.78;
+      // Deeper shade green lower down, sunlit fresh green higher up
+      const heightIdx = Math.min(4, Math.floor(((by - 0.7) / 2.8) * 4) + (rng() > 0.5 ? 1 : 0));
+      pushLeafCard(bx, by, bz, sc, greenPalette[Math.max(0, heightIdx)], 0.9 + rng() * 0.24);
     }
-    // Branches poking slightly over Zone C welded-mesh fence (authentic Photo 3 silhouette!)
-    if (isZoneC && rng() > 0.34) {
-      pushBlob(
-        rng() > 0.5 ? midShrubMats : brightShrubMats,
-        -29.35 + (rng() - 0.5) * 0.25,
-        2.35 + rng() * 0.75,
-        gz,
-        0.52 + rng() * 0.35,
-        0.46 + rng() * 0.3,
-        0.58 + rng() * 0.38
-      );
+    // Branches overflowing gracefully over Zone C welded-mesh fence (exact Photo 3 silhouette!)
+    if (isZoneC && rng() > 0.28) {
+      for (let o = 0; o < 2; o += 1) {
+        pushLeafCard(
+          -29.36 + (rng() - 0.5) * 0.24,
+          2.38 + rng() * 0.78,
+          gz + (rng() - 0.5) * 0.4,
+          0.86 + rng() * 0.5,
+          greenPalette[2 + Math.floor(rng() * 3)],
+          0.88
+        );
+      }
     }
   }
 
-  // Signature Photo 1 right & Photo 2 center-right vibrant red-orange-gold Croton ("puring") shrubs!
+  // Signature Photo 1 right & Photo 2 center-right vibrant red-orange-gold Croton ("puring") botanical shrubs!
   for (const [cx, cz, height] of [
     [-27.8, -36.0, 2.75], // Photo 1 right red-gold foliage accent
     [-27.6, -28.5, 3.15], // Photo 2 center-right tall red-gold croton beside DIJUAL gate
   ] as const) {
-    for (let c = 0; c < 14; c += 1) {
+    for (let c = 0; c < 26; c += 1) {
       const a = rng() * Math.PI * 2;
-      const r = rng() * 0.95;
-      const y = 1.2 + rng() * (height - 1.0);
-      const s = 0.38 + rng() * 0.36;
-      pushBlob(
-        c % 2 === 0 ? crotonRedMats : crotonGoldMats,
+      const r = Math.pow(rng(), 0.6) * 0.95;
+      const y = 1.15 + rng() * (height - 0.9);
+      const sc = 0.72 + rng() * 0.55;
+      pushLeafCard(
         cx + Math.cos(a) * r,
         y,
         cz + Math.sin(a) * r,
-        s,
-        s * 1.15,
-        s
+        sc,
+        crotonPalette[c % crotonPalette.length],
+        1.08
       );
     }
   }
 
-  const shrubGeo = trackGeo(new THREE.DodecahedronGeometry(0.85, 1));
-  const addShrubInst = (mats: THREE.Matrix4[], mat: THREE.Material) => {
-    if (mats.length === 0) return;
-    const inst = new THREE.InstancedMesh(shrubGeo, mat, mats.length);
-    for (let i = 0; i < mats.length; i += 1) inst.setMatrixAt(i, mats[i]);
-    inst.instanceMatrix.needsUpdate = true;
-    inst.receiveShadow = true;
-    gardenGroup.add(inst);
-  };
-  addShrubInst(darkShrubMats, leafDarkMat);
-  addShrubInst(midShrubMats, leafMidMat);
-  addShrubInst(brightShrubMats, leafBrightMat);
-  addShrubInst(crotonRedMats, crotonRedMat);
-  addShrubInst(crotonGoldMats, crotonGoldMat);
-
-  // Tall slender tropical palms ("palem raja / botol") rising above Photo 2 & Photo 3 rooflines
+  // Tall slender tropical palms ("palem raja / botol") with alpha-cutout feathered fronds!
   const palmTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.18, 6.8, 7));
-  const palmFrondGeo = trackGeo(new THREE.PlaneGeometry(0.45, 2.35));
+  const palmFrondGeo = trackGeo(new THREE.PlaneGeometry(0.95, 2.45));
   for (const [px, pz, hScale] of [
     [-26.2, -27.2, 1.0],
     [-25.4, -26.2, 1.12],
@@ -1218,31 +1352,31 @@ export function buildDipatiUkurHeritageHouses(
     pt.position.set(px, 3.4 * hScale, pz);
     gardenGroup.add(pt);
     const crownY = 6.7 * hScale;
-    for (let f = 0; f < 7; f += 1) {
-      const ang = (f / 7) * Math.PI * 2;
-      const frond = new THREE.Mesh(palmFrondGeo, f % 2 === 0 ? leafFernMat : leafBrightMat);
-      frond.position.set(px + Math.cos(ang) * 0.9, crownY + 0.15, pz + Math.sin(ang) * 0.9);
+    for (let f = 0; f < 8; f += 1) {
+      const ang = (f / 8) * Math.PI * 2;
+      const frond = new THREE.Mesh(palmFrondGeo, tropicalFrondMat);
+      frond.position.set(px + Math.cos(ang) * 0.95, crownY + 0.12, pz + Math.sin(ang) * 0.95);
       frond.rotation.order = 'YXZ';
       frond.rotation.y = -ang + Math.PI * 0.5;
-      frond.rotation.x = 1.05;
+      frond.rotation.x = 1.08;
       gardenGroup.add(frond);
     }
   }
 
-  // Broad-leaf Banana ("pohon pisang") accents behind Photo 1 & Photo 2 fences
-  const bananaLeafGeo = trackGeo(new THREE.PlaneGeometry(0.48, 1.65));
+  // Broad-leaf Banana ("pohon pisang") accents with feathered botanical fronds behind Photo 1 & 2 fences
+  const bananaLeafGeo = trackGeo(new THREE.PlaneGeometry(0.82, 1.78));
   for (const [bx, bz] of [
     [-28.2, -43.0],
     [-27.9, -34.1],
     [-28.1, -18.2],
   ] as const) {
-    const stem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.14, 2.2, 6)), leafMidMat);
+    const stem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.14, 2.2, 6)), bananaStemMat);
     stem.position.set(bx, 1.1, bz);
     gardenGroup.add(stem);
-    for (let b = 0; b < 5; b += 1) {
-      const ang = (b / 5) * Math.PI * 2;
-      const bl = new THREE.Mesh(bananaLeafGeo, leafFernMat);
-      bl.position.set(bx + Math.cos(ang) * 0.65, 2.3, bz + Math.sin(ang) * 0.65);
+    for (let b = 0; b < 6; b += 1) {
+      const ang = (b / 6) * Math.PI * 2;
+      const bl = new THREE.Mesh(bananaLeafGeo, tropicalFrondMat);
+      bl.position.set(bx + Math.cos(ang) * 0.68, 2.3, bz + Math.sin(ang) * 0.68);
       bl.rotation.order = 'YXZ';
       bl.rotation.y = -ang + Math.PI * 0.5;
       bl.rotation.x = 0.88;
@@ -1258,20 +1392,24 @@ export function buildDipatiUkurHeritageHouses(
   const propsGroup = new THREE.Group();
   propsGroup.name = 'DipatiUkurHeritageSidewalkProps';
 
-  // Raised grey concrete curb tree planters matching Photo 1, Photo 2, Photo 3
+  // Raised grey concrete curb tree planters with lush miniature botanical groundcover (ZERO cone spikes!)
+  const groundcoverPalette = [0x4b8034, 0x699e44, 0x82b35c, 0x376627] as const;
   const addSidewalkPlanter = (px: number, pz: number, w: number, d: number) => {
     addBox(propsGroup, w, 0.18, d, px, 0.09, pz, pillarConcreteMat, false, true);
     addBox(propsGroup, w - 0.24, 0.16, d - 0.24, px, 0.12, pz, soilDarkMat);
-    // Ornamental green iris/spider-plant tufts around roots
-    for (let t = 0; t < 8; t += 1) {
-      const a = (t / 8) * Math.PI * 2;
-      const tuft = new THREE.Mesh(
-        trackGeo(new THREE.ConeGeometry(0.16, 0.42, 5)),
-        t % 2 === 0 ? leafBrightMat : leafMidMat
+    // Soft clustered organic tropical groundcover leaf cards around planter roots
+    for (let t = 0; t < 12; t += 1) {
+      const a = (t / 12) * Math.PI * 2 + (rng() - 0.5) * 0.3;
+      const rx = w * (0.2 + rng() * 0.22);
+      const rz = d * (0.2 + rng() * 0.24);
+      pushLeafCard(
+        px + Math.cos(a) * rx,
+        0.34 + rng() * 0.16,
+        pz + Math.sin(a) * rz,
+        0.42 + rng() * 0.22,
+        groundcoverPalette[t % groundcoverPalette.length],
+        0.78
       );
-      tuft.position.set(px + Math.cos(a) * (w * 0.34), 0.34, pz + Math.sin(a) * (d * 0.34));
-      tuft.rotation.z = (rng() - 0.5) * 0.45;
-      propsGroup.add(tuft);
     }
   };
 
@@ -1280,40 +1418,71 @@ export function buildDipatiUkurHeritageHouses(
   addSidewalkPlanter(-30.25, -22.4, 1.45, 2.15);
   addSidewalkPlanter(-30.25, -17.0, 1.55, 2.35);
 
-  // Photo 1 raised sidewalk planter box with slender young branching tree (z = -40.8)
+  // Photo 1 raised sidewalk planter box with slender branching young sapling tree (z = -40.8 — ZERO dodecahedron balls!)
   addSidewalkPlanter(-30.85, -40.8, 1.28, 2.2);
-  const saplingTrunk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.07, 1.55, 6)), barkMat);
-  saplingTrunk.position.set(-30.85, 0.9, -40.8);
-  saplingTrunk.rotation.z = -0.08;
+  const saplingTrunk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.068, 1.65, 7)), barkMat);
+  saplingTrunk.position.set(-30.85, 0.92, -40.8);
+  saplingTrunk.rotation.z = -0.06;
   propsGroup.add(saplingTrunk);
-  for (const [dx, dy, dz, sc] of [
-    [-0.18, 2.25, -0.42, 0.65],
-    [0.14, 2.55, 0.36, 0.72],
-    [-0.12, 2.85, 0.05, 0.76],
-    [0.08, 2.05, -0.15, 0.58],
+  // 3 slender forked sapling branches sprouting naturally from top of trunk
+  const saplingBranchGeo = trackGeo(new THREE.CylinderGeometry(0.02, 0.036, 1.15, 6));
+  for (const [ang, tilt] of [
+    [0.4, 0.45],
+    [2.5, 0.48],
+    [4.6, 0.42],
   ] as const) {
-    const crown = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(sc, 1)), leafMidMat);
-    crown.position.set(-30.85 + dx, dy, -40.8 + dz);
-    propsGroup.add(crown);
+    const br = new THREE.Mesh(saplingBranchGeo, barkMat);
+    br.position.set(-30.85 + Math.cos(ang) * 0.22, 1.98, -40.8 + Math.sin(ang) * 0.22);
+    br.rotation.set(Math.sin(ang) * tilt, 0, -Math.cos(ang) * tilt);
+    propsGroup.add(br);
+  }
+  // 26 delicate crossed botanical leaf cards forming an airy natural sapling canopy!
+  for (let s = 0; s < 26; s += 1) {
+    const a = rng() * Math.PI * 2;
+    const r = Math.pow(rng(), 0.55) * 0.88;
+    const dy = (rng() - 0.5) * 1.18;
+    pushLeafCard(
+      -30.85 + Math.cos(a) * r,
+      2.55 + dy,
+      -40.8 + Math.sin(a) * r * 1.15,
+      0.66 + rng() * 0.48,
+      greenPalette[1 + Math.floor(rng() * 4)],
+      0.92
+    );
   }
 
-  // Epiphytic Staghorn Ferns ("tanduk rusa / simbar menjangan") strapped to Angsana trunks!
+  // Build ONE unified InstancedMesh for all garden, croton, potted, planter & sapling botanical leaf cards!
+  const crossedLeafGeo = trackGeo(createCrossedLeafCardGeometry());
+  const foliageInst = new THREE.InstancedMesh(crossedLeafGeo, botanicalLeafMat, leafCards.length);
+  foliageInst.name = 'DipatiUkurHeritageBotanicalFoliage';
+  const instColor = new THREE.Color();
+  for (let i = 0; i < leafCards.length; i += 1) {
+    foliageInst.setMatrixAt(i, leafCards[i].matrix);
+    instColor.setHex(leafCards[i].colorHex);
+    foliageInst.setColorAt(i, instColor);
+  }
+  foliageInst.instanceMatrix.needsUpdate = true;
+  if (foliageInst.instanceColor) foliageInst.instanceColor.needsUpdate = true;
+  foliageInst.receiveShadow = true;
+  gardenGroup.add(foliageInst);
+
+  // Epiphytic Staghorn Ferns ("tanduk rusa / simbar menjangan") with alpha-cutout forked antler fronds!
   // Matches Photo 1 (-46.4), Photo 2 (-29.2), and Photo 3 (-22.4 & -17.0)!
-  const fernBladeGeo = trackGeo(new THREE.PlaneGeometry(0.24, 0.78));
+  const fernBladeGeo = trackGeo(new THREE.PlaneGeometry(0.46, 0.92));
   for (const tz of [-46.4, -29.2, -22.4, -17.0]) {
     const fernAnchor = new THREE.Group();
     fernAnchor.position.set(-30.25, 2.35, tz);
     // Brown fibrous basal shield frond hugging bark
-    const shield = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.26, 7, 6)), barkMat);
-    shield.position.set(-0.24, 0, 0);
-    shield.scale.set(0.65, 1.15, 1.1);
+    const shield = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 7, 6)), barkMat);
+    shield.position.set(-0.24, 0.05, 0);
+    shield.scale.set(0.6, 1.1, 1.05);
     fernAnchor.add(shield);
-    // Drooping forked light-green antler fronds
-    for (let f = 0; f < 6; f += 1) {
-      const blade = new THREE.Mesh(fernBladeGeo, leafFernMat);
-      const ang = (f - 2.5) * 0.34;
-      blade.position.set(-0.34, -0.24, Math.sin(ang) * 0.28);
-      blade.rotation.set(0.28, ang, -0.35);
+    // Drooping alpha-cutout forked antler fronds
+    for (let f = 0; f < 5; f += 1) {
+      const blade = new THREE.Mesh(fernBladeGeo, staghornMat);
+      const ang = (f - 2.0) * 0.42;
+      blade.position.set(-0.36, -0.26, Math.sin(ang) * 0.28);
+      blade.rotation.set(0.22, ang, -0.32);
       fernAnchor.add(blade);
     }
     propsGroup.add(fernAnchor);

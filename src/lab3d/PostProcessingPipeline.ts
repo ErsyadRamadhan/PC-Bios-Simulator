@@ -153,26 +153,26 @@ export function createPostProcessingPipeline(
         bloomPass.strength = isUltra ? 0.19 : 0.14;
         bloomPass.radius = 0.42;
         finishPass.uniforms.uVignetteStrength.value = isUltra ? 0.14 : 0.11;
-        finishPass.uniforms.uVibrance.value = 0.16;
-        finishPass.uniforms.uContrast.value = 1.05;
-        finishPass.uniforms.uWarmth.value = 0.018;
+        finishPass.uniforms.uVibrance.value = 0.24;
+        finishPass.uniforms.uContrast.value = 1.08;
+        finishPass.uniforms.uWarmth.value = 0.022;
       } else if (currentMode === 'BETUAH') {
         bloomPass.threshold = 1.65;
         bloomPass.strength = isUltra ? 0.19 : 0.14;
         bloomPass.radius = 0.42;
         finishPass.uniforms.uVignetteStrength.value = 0.13;
-        finishPass.uniforms.uVibrance.value = 0.14;
-        finishPass.uniforms.uContrast.value = 1.04;
-        finishPass.uniforms.uWarmth.value = 0.016;
+        finishPass.uniforms.uVibrance.value = 0.22;
+        finishPass.uniforms.uContrast.value = 1.07;
+        finishPass.uniforms.uWarmth.value = 0.018;
       } else {
         // LAB interior: crisp readable monitors, subtle ceiling LED bloom
         bloomPass.threshold = 1.45;
         bloomPass.strength = isUltra ? 0.18 : 0.13;
         bloomPass.radius = 0.38;
         finishPass.uniforms.uVignetteStrength.value = 0.09;
-        finishPass.uniforms.uVibrance.value = 0.09;
-        finishPass.uniforms.uContrast.value = 1.03;
-        finishPass.uniforms.uWarmth.value = 0.006;
+        finishPass.uniforms.uVibrance.value = 0.2;
+        finishPass.uniforms.uContrast.value = 1.07;
+        finishPass.uniforms.uWarmth.value = 0.014;
       }
 
       finishPass.uniforms.uSharpenAmount.value = isUltra ? 0.18 : isHigh ? 0.13 : isMed ? 0.08 : 0;

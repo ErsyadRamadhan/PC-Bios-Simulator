@@ -319,6 +319,64 @@ describe('StreetTrafficSystem', () => {
     expect(brongMotor.isSpeeding).toBe(false);
     expect(brongMotor.currentSpeed).toBeLessThan(speedBeforeTraffic - 1.5);
   });
+
+  it('emergency-stops on hit and holds stopped during ragdoll without dragging or repeat-knockdown, and stops trailing traffic', () => {
+    const car = makeTrafficAgent({ id: 'stop-car', currentSpeed: 8.5, cruiseSpeed: 8.5 });
+    car.root.position.set(-36.5, 0, 0);
+
+    const trailing = makeTrafficAgent({
+      id: 'stop-trail-car',
+      currentSpeed: 8.5,
+      cruiseSpeed: 8.5,
+    });
+    trailing.root.position.set(-36.5, 0, -14);
+
+    // 1. Impact triggers hit and immediately halts the hitting car
+    const impactRes = stepStreetTraffic([car, trailing], 1 / 60, {
+      x: -36.5,
+      groundY: 0,
+      z: 1.5,
+      isRagdoll: false,
+    });
+    expect(impactRes.hit).not.toBeNull();
+    expect(car.currentSpeed).toBe(0);
+    expect(car.brakeLights?.[0].visible).toBe(true);
+    const stoppedZ = car.root.position.z;
+
+    // 2. While player lies ragdolled in front, hitting car stays stopped and trailing car brakes cleanly
+    for (let step = 0; step < 60; step += 1) {
+      const followRes = stepStreetTraffic([car, trailing], 1 / 30, {
+        x: -36.5,
+        groundY: 0,
+        z: 3.1,
+        isRagdoll: true,
+      });
+      expect(followRes.hit).toBeNull();
+      expect(car.currentSpeed).toBe(0);
+      expect(car.root.position.z).toBeCloseTo(stoppedZ, 4);
+    }
+    expect(trailing.currentSpeed).toBeLessThan(1.5);
+    expect(trailing.root.position.z).toBeLessThan(car.root.position.z - car.halfLength - trailing.halfLength);
+  });
+
+  it('hard-stops on close contact instead of shoving or dragging a standing player', () => {
+    const car = makeTrafficAgent({ id: 'contact-stop-car', currentSpeed: 1.8, cruiseSpeed: 8.0 });
+    car.root.position.set(-36.5, 0, 0);
+    const startZ = car.root.position.z;
+
+    for (let step = 0; step < 30; step += 1) {
+      const res = stepStreetTraffic([car], 1 / 30, {
+        x: -36.5,
+        groundY: 0,
+        z: 3.0, // inside halfLength (2.2) + 1.35 contact zone
+        isRagdoll: false,
+      });
+      expect(res.hit).toBeNull();
+      expect(car.currentSpeed).toBe(0);
+    }
+    expect(car.root.position.z).toBeCloseTo(startZ, 4);
+    expect(car.brakeLights?.[0].visible).toBe(true);
+  });
 });
 
 describe('TrafficAudioEngine', () => {
@@ -448,6 +506,136 @@ describe('RemoteAvatarManager fluid multi-bone spring ragdoll', () => {
       },
     });
     expect(bodyGroup!.rotation.x).toBeCloseTo(0, 2);
+    manager.dispose();
+  });
+
+  it('clamps airborne/sprawl/standup ragdoll strictly above groundY and progresses smoothly through crouch push-up', () => {
+    const scene = new THREE.Scene();
+    const manager = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    const groundY = 1.18;
+
+    const getBodyBoxMinY = () => {
+      const avatarGroup = scene
+        .getObjectByName('remote-player-avatars')
+        ?.getObjectByName('local-player-avatar');
+      const bodyGroup = avatarGroup?.children[0];
+      expect(bodyGroup).toBeDefined();
+      avatarGroup!.updateMatrixWorld(true);
+      return {
+        bodyGroup: bodyGroup!,
+        minY: new THREE.Box3().setFromObject(bodyGroup!).min.y,
+      };
+    };
+
+    // 1. Steep airborne tumble stays above asphalt groundY
+    manager.updateLocalAvatar({
+      playerId: 'local-player',
+      avatarColor: '#38bdf8',
+      visible: true,
+      position: { x: 0, y: groundY + 0.35, z: 2 },
+      yaw: 0,
+      animationState: 'idle',
+      isAirborne: true,
+      verticalVelocity: -2.0,
+      emote: null,
+      dtSec: 0.016,
+      ragdoll: {
+        active: true,
+        progress: 0.2,
+        airborne: true,
+        spinAngle: 0.6,
+        tumblePitch: -1.4,
+        tumbleRoll: 0.3,
+        standUpBlend: 0,
+        groundY,
+      },
+    });
+    expect(getBodyBoxMinY().minY).toBeGreaterThanOrEqual(groundY);
+
+    // 2. Both face-up and face-down ground sprawls stay >= groundY
+    for (const faceDown of [false, true]) {
+      manager.updateLocalAvatar({
+        playerId: 'local-player',
+        avatarColor: '#38bdf8',
+        visible: true,
+        position: { x: 0, y: groundY, z: 4 },
+        yaw: 0,
+        animationState: 'idle',
+        isAirborne: false,
+        verticalVelocity: 0,
+        emote: null,
+        dtSec: 0.016,
+        ragdoll: {
+          active: true,
+          progress: 0.45,
+          airborne: false,
+          spinAngle: 0.4,
+          tumblePitch: 0,
+          standUpBlend: 0,
+          faceDown,
+          groundY,
+        },
+      });
+      expect(getBodyBoxMinY().minY).toBeGreaterThanOrEqual(groundY);
+    }
+
+    // 3. Multi-stage stand-up progression (non-static) + ground clearance at 0.25, 0.5, 0.75
+    const midPitches: number[] = [];
+    for (const standUpBlend of [0.25, 0.45, 0.5, 0.75]) {
+      manager.updateLocalAvatar({
+        playerId: 'local-player',
+        avatarColor: '#38bdf8',
+        visible: true,
+        position: { x: 0, y: groundY, z: 4 },
+        yaw: 0,
+        animationState: 'idle',
+        isAirborne: false,
+        verticalVelocity: 0,
+        emote: null,
+        dtSec: 0.016,
+        ragdoll: {
+          active: true,
+          progress: 0.6 + standUpBlend * 0.35,
+          airborne: false,
+          spinAngle: 0.4,
+          tumblePitch: 0,
+          standUpBlend,
+          faceDown: false,
+          groundY,
+        },
+      });
+      const res = getBodyBoxMinY();
+      expect(res.minY).toBeGreaterThanOrEqual(groundY);
+      midPitches.push(res.bodyGroup.rotation.x);
+    }
+    // Mid stand-up at 0.45 should be actively transitioning (neither flat sprawl nor upright 0)
+    expect(midPitches[1]).toBeGreaterThan(-Math.PI * 0.44);
+    expect(Math.abs(midPitches[1])).toBeGreaterThan(0.05);
+
+    // 4. Finishes smoothly upright at standUpBlend = 1
+    manager.updateLocalAvatar({
+      playerId: 'local-player',
+      avatarColor: '#38bdf8',
+      visible: true,
+      position: { x: 0, y: groundY, z: 4 },
+      yaw: 0,
+      animationState: 'idle',
+      isAirborne: false,
+      verticalVelocity: 0,
+      emote: null,
+      dtSec: 0.016,
+      ragdoll: {
+        active: true,
+        progress: 1,
+        airborne: false,
+        spinAngle: 0,
+        tumblePitch: 0,
+        standUpBlend: 1,
+        faceDown: false,
+        groundY,
+      },
+    });
+    expect(getBodyBoxMinY().bodyGroup.rotation.x).toBeCloseTo(0, 2);
     manager.dispose();
   });
 });

@@ -564,8 +564,10 @@ export class LabSceneEngine {
   private jumpLandingTimer = 0;
   private jumpLandingStrength = 0;
   private jumpAirSpeedNorm = 0;
+  private static readonly RAGDOLL_STANDUP_DURATION_SEC = 1.25;
   private ragdollTimerSec = 0;
-  private ragdollTotalSec = 2.85;
+  private ragdollTotalSec = 3.05;
+  private ragdollRecoveryGraceSec = 0;
   private ragdollVelX = 0;
   private ragdollVelZ = 0;
   private ragdollSpinAngle = 0;
@@ -856,7 +858,7 @@ export class LabSceneEngine {
       renderer.shadowMap.needsUpdate = true;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.06;
+      renderer.toneMappingExposure = 0.98;
       renderer.domElement.style.position = 'absolute';
       renderer.domElement.style.inset = '0';
       renderer.domElement.style.zIndex = '2';
@@ -4065,18 +4067,18 @@ export class LabSceneEngine {
       this.camera.far = 600;
       this.camera.updateProjectionMatrix();
       this.scene.background = new THREE.Color(0xc8ddef);
-      this.scene.fog = new THREE.FogExp2(0xd6e4f2, 0.0028);
+      this.scene.fog = new THREE.FogExp2(0xc8def4, 0.0015);
       this.webglRenderer?.setClearColor(0xc8ddef, 1);
       if (this.sceneEnvs) {
         this.scene.environment = this.sceneEnvs.indoorEnvMap;
-        this.scene.environmentIntensity = 0.62;
+        this.scene.environmentIntensity = 0.54;
       }
       this.postProcess?.setMode('LAB');
       if (this.webglRenderer) {
         this.webglRenderer.shadowMap.autoUpdate = false;
         this.webglRenderer.shadowMap.needsUpdate = true;
         this.shadowDirty = true;
-        this.webglRenderer.toneMappingExposure = 1.06;
+        this.webglRenderer.toneMappingExposure = 0.98;
       }
     }
   }
@@ -4155,9 +4157,16 @@ export class LabSceneEngine {
 
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
 
+    if (this.ragdollRecoveryGraceSec > 0) {
+      this.ragdollRecoveryGraceSec = Math.max(0, this.ragdollRecoveryGraceSec - dtSec);
+    }
+
     const isRagdollActive = this.ragdollTimerSec > 0;
     if (isRagdollActive) {
       this.ragdollTimerSec = Math.max(0, this.ragdollTimerSec - dtSec);
+      if (this.ragdollTimerSec === 0) {
+        this.ragdollRecoveryGraceSec = 1.35;
+      }
       this.ragdollImpactJolt = Math.max(0, this.ragdollImpactJolt - dtSec * 3.6);
       const damp =
         this.jumpOffsetY <= 0.02
@@ -4167,11 +4176,22 @@ export class LabSceneEngine {
       this.ragdollVelZ *= damp;
       if (this.isAirborne) {
         this.ragdollSpinAngle += this.ragdollSpinRate * dtSec;
-        this.ragdollTumblePitch += this.ragdollPitchRate * dtSec;
+        this.ragdollTumblePitch = THREE.MathUtils.clamp(
+          this.ragdollTumblePitch + this.ragdollPitchRate * dtSec,
+          -Math.PI * 0.56,
+          Math.PI * 0.56
+        );
         this.ragdollTumbleRoll += this.ragdollRollRate * dtSec;
       } else {
         this.ragdollSpinRate *= Math.exp(-6.5 * dtSec);
         this.ragdollSpinAngle += this.ragdollSpinRate * dtSec * 0.35;
+        this.ragdollPitchRate *= Math.exp(-6.5 * dtSec);
+        const liePitchTarget = this.ragdollFaceDown ? Math.PI * 0.47 : -Math.PI * 0.47;
+        this.ragdollTumblePitch = THREE.MathUtils.lerp(
+          this.ragdollTumblePitch,
+          liePitchTarget,
+          Math.min(1, dtSec * 8)
+        );
         this.ragdollTumbleRoll *= Math.exp(-3.5 * dtSec);
       }
     }
@@ -4461,9 +4481,7 @@ export class LabSceneEngine {
     );
 
     const ragdollElapsed = this.ragdollTotalSec - this.ragdollTimerSec;
-    const ragdollStandUp = isRagdollActive
-      ? THREE.MathUtils.clamp((ragdollElapsed - 1.95) / 0.9, 0, 1)
-      : 1;
+    const ragdollStandUp = isRagdollActive ? this.getRagdollStandUpBlend() : 1;
     const useRagdollCrashCam = isRagdollActive && ragdollStandUp < 0.88;
     const ragdollCamY = isRagdollActive
       ? (useRagdollCrashCam ? -0.46 : -0.25) * (1 - ragdollStandUp)
@@ -5284,9 +5302,7 @@ export class LabSceneEngine {
             : 0;
         const ragdollActiveNow = this.ragdollTimerSec > 0;
         const ragdollElapsedNow = this.ragdollTotalSec - this.ragdollTimerSec;
-        const ragdollStandUpNow = ragdollActiveNow
-          ? THREE.MathUtils.clamp((ragdollElapsedNow - 1.95) / 0.9, 0, 1)
-          : 1;
+        const ragdollStandUpNow = ragdollActiveNow ? this.getRagdollStandUpBlend() : 1;
         this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
@@ -5318,6 +5334,7 @@ export class LabSceneEngine {
                 impactJolt: this.ragdollImpactJolt,
                 faceDown: this.ragdollFaceDown,
                 seed: this.ragdollSeed,
+                groundY: this.playerPos.y - PLAYER_EYE_HEIGHT,
               }
             : null,
           emote: lab.activeEmote,
@@ -5377,7 +5394,10 @@ export class LabSceneEngine {
           dtSec,
           nowMs
         );
-        const outdoorBlend = THREE.MathUtils.clamp((this.playerPos.z - 6.8) / 1.4, 0, 1);
+        const outdoorBlend =
+          Math.abs(this.playerPos.x) > 5.4
+            ? 1
+            : THREE.MathUtils.clamp((this.playerPos.z - 6.8) / 1.4, 0, 1);
         const trafficRes = this.courtyardHandle?.update(
           dtSec,
           nowMs,
@@ -5436,7 +5456,7 @@ export class LabSceneEngine {
             );
           }
         }
-        if (trafficRes?.hit && this.ragdollTimerSec <= 0) {
+        if (trafficRes?.hit && this.ragdollTimerSec <= 0 && this.ragdollRecoveryGraceSec <= 0) {
           this.trafficAudio.playImpactCrash(lab.audioVolume, trafficAudioMuted);
           this.triggerVehicleRagdoll(trafficRes.hit);
         }
@@ -5462,19 +5482,19 @@ export class LabSceneEngine {
             this.scene.environment = targetEnvMap;
           }
           const indoorEnvInt = lab.mainPowerOn && lab.ceilingLightsOn ? 0.54 : 0.22;
-          this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.78, outdoorBlend);
+          this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.52, outdoorBlend);
           this.postProcess?.setMode(outdoorBlend >= 0.35 ? 'COURTYARD' : 'LAB');
           if (this.webglRenderer) {
-            this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.04, 1.02, outdoorBlend);
+            this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(0.98, 0.97, outdoorBlend);
           }
         }
         if (this.scene.fog instanceof THREE.FogExp2) {
           this.scene.fog.color.setRGB(
-            THREE.MathUtils.lerp(0xd6 / 255, 0xcf / 255, outdoorBlend),
-            THREE.MathUtils.lerp(0xe4 / 255, 0xe0 / 255, outdoorBlend),
-            THREE.MathUtils.lerp(0xf2 / 255, 0xf0 / 255, outdoorBlend)
+            THREE.MathUtils.lerp(0xc8 / 255, 0xc4 / 255, outdoorBlend),
+            THREE.MathUtils.lerp(0xde / 255, 0xdc / 255, outdoorBlend),
+            0xf4 / 255
           );
-          this.scene.fog.density = THREE.MathUtils.lerp(0.0018, 0.0025, outdoorBlend);
+          this.scene.fog.density = THREE.MathUtils.lerp(0.0012, 0.0015, outdoorBlend);
         }
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);
@@ -5699,8 +5719,23 @@ export class LabSceneEngine {
     };
   }
 
+  private getRagdollStandUpBlend(): number {
+    if (this.ragdollTimerSec <= 0) return 1;
+    const elapsed = this.ragdollTotalSec - this.ragdollTimerSec;
+    const standUpStart = Math.max(
+      0.6,
+      this.ragdollTotalSec - LabSceneEngine.RAGDOLL_STANDUP_DURATION_SEC
+    );
+    return THREE.MathUtils.clamp(
+      (elapsed - standUpStart) / LabSceneEngine.RAGDOLL_STANDUP_DURATION_SEC,
+      0,
+      1
+    );
+  }
+
   private resetRagdollState(): void {
     this.ragdollTimerSec = 0;
+    this.ragdollRecoveryGraceSec = 0;
     this.ragdollVelX = 0;
     this.ragdollVelZ = 0;
     this.ragdollSpinAngle = 0;
@@ -5735,7 +5770,7 @@ export class LabSceneEngine {
     this.playerPos.x = safeEject.x;
     this.playerPos.z = safeEject.z;
 
-    this.ragdollTotalSec = hit.isCar ? 2.45 : 2.15;
+    this.ragdollTotalSec = hit.isCar ? 3.05 : 2.65;
     this.ragdollTimerSec = this.ragdollTotalSec;
     this.ragdollVelX = hit.impactVelX;
     this.ragdollVelZ = hit.impactVelZ;

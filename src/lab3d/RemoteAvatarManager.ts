@@ -38,6 +38,9 @@ export interface RemoteAvatarManagerOptions {
   autoLoadAssets?: boolean;
 }
 
+const _ragdollJointPos = new THREE.Vector3();
+const _ragdollClampBox = new THREE.Box3();
+
 export interface RagdollStateParams {
   active: boolean;
   progress: number;
@@ -52,6 +55,7 @@ export interface RagdollStateParams {
   impactJolt?: number;
   faceDown?: boolean;
   seed?: number;
+  groundY?: number;
 }
 
 interface SpringChannel {
@@ -1565,32 +1569,38 @@ export class RemoteAvatarManager {
             clampedDt
           );
 
-          // Multi-phase GTA get-up curve: early brace/roll -> mid push-up crouch -> upright stand
-          const braceT = THREE.MathUtils.clamp(standUp / 0.42, 0, 1);
-          const pushUpT = THREE.MathUtils.clamp((standUp - 0.35) / 0.45, 0, 1);
-          const finalStandT = THREE.MathUtils.clamp((standUp - 0.72) / 0.28, 0, 1);
-          const crouchPeak = Math.sin(pushUpT * Math.PI);
+          // Multi-phase GTA get-up choreography: early roll/brace -> arm push-up -> staggered crouch rise -> upright idle blend
+          const rollT = THREE.MathUtils.smoothstep(standUp, 0.0, 0.30);
+          const pushT = THREE.MathUtils.smoothstep(standUp, 0.25, 0.62);
+          const riseT = THREE.MathUtils.smoothstep(standUp, 0.56, 0.90);
+          const crouchPeak = Math.sin(
+            THREE.MathUtils.clamp((standUp - 0.18) / 0.72, 0, 1) * Math.PI
+          );
+          const poseW = 1 - THREE.MathUtils.smoothstep(standUp, 0.72, 1.0);
 
           const liePitch = ragdoll.faceDown ? Math.PI * 0.47 : -Math.PI * 0.47;
           const bodyPitch = ragdoll.airborne
             ? ragdoll.tumblePitch
             : THREE.MathUtils.lerp(
                 liePitch,
-                0.28 * crouchPeak * (1 - finalStandT),
-                THREE.MathUtils.smoothstep(standUp, 0.08, 0.92)
+                0.46 * crouchPeak * (1 - riseT),
+                THREE.MathUtils.smoothstep(standUp, 0.06, 0.78)
               );
+          const sideRollArc =
+            !ragdoll.airborne && !ragdoll.faceDown
+              ? asym * 0.55 * Math.sin(rollT * Math.PI) * (1 - pushT * 0.7)
+              : 0;
           const bodyRoll = ragdoll.airborne
             ? (ragdoll.tumbleRoll ?? 0.26 * asym)
             : THREE.MathUtils.lerp(
                 (ragdoll.tumbleRoll ?? 0.14 * asym) * 0.55 + spineT * 0.16,
                 0,
                 standUp
-              );
+              ) + sideRollArc;
 
           entry.bodyGroup.position.y = ragdoll.airborne
-            ? 0.56
-            : THREE.MathUtils.lerp(0.15, 0, THREE.MathUtils.smoothstep(standUp, 0.18, 0.96)) -
-              crouchPeak * 0.12;
+            ? 0.52
+            : THREE.MathUtils.lerp(0.22, 0, THREE.MathUtils.smoothstep(standUp, 0.25, 0.96));
           entry.bodyGroup.rotation.x = bodyPitch;
           entry.bodyGroup.rotation.y = THREE.MathUtils.lerp(0, ragdoll.spinAngle, sprawl);
           entry.bodyGroup.rotation.z = bodyRoll;
@@ -1600,27 +1610,30 @@ export class RemoteAvatarManager {
             rigged.actions.idle?.reset().fadeIn(0.06).play();
             rigged.activeState = 'idle';
           }
-          // Pause mixer during active ragdoll sprawl so idle animation never stiffens limp limbs
+          // Pause mixer during sprawl so idle doesn't stiffen limbs, then blend breathing smoothly during rise
           if (standUp > 0.35) {
-            rigged.mixer.update(clampedDt * standUp * 0.65);
+            rigged.mixer.update(clampedDt * THREE.MathUtils.smoothstep(standUp, 0.40, 0.95));
           }
 
           const { bones, model } = rigged;
-          const poseW = 1 - finalStandT * 0.85;
           if (bones.hips) {
-            bones.hips.position.set(0, rigged.restHipsY - crouchPeak * 0.14, 0);
+            bones.hips.position.set(
+              0,
+              rigged.restHipsY - crouchPeak * 0.26 * (1 - riseT * 0.65),
+              0
+            );
             bones.hips.rotation.set(spineP * 0.22 * sprawl, spineT * 0.32 * sprawl, headR * 0.12 * sprawl);
           }
           if (bones.spine) {
             bones.spine.rotation.set(
-              (spineP * 0.55 + crouchPeak * 0.35) * poseW,
+              (spineP * 0.55 + crouchPeak * 0.38) * poseW,
               spineT * 0.45 * sprawl,
               spineT * 0.22 * sprawl
             );
           }
           if (bones.spine1) {
             bones.spine1.rotation.set(
-              (spineP * 0.38 + crouchPeak * 0.2) * poseW,
+              (spineP * 0.38 + crouchPeak * 0.22) * poseW,
               spineT * 0.35 * sprawl,
               -headR * 0.16 * sprawl
             );
@@ -1648,17 +1661,20 @@ export class RemoteAvatarManager {
           }
 
           model.updateMatrixWorld(true);
-          // Dynamic limb kinematics: flailing in air -> limp sprawl -> bracing/pushing up off pavement
-          const armBraceFwd = braceT * (1 - finalStandT) * 0.72;
-          const armBraceDown = -braceT * (1 - finalStandT) * 0.55;
-          const legCrouchFwd = (braceT * 0.48 + crouchPeak * 0.42) * (1 - finalStandT);
+          // faceDown-aware dynamic limb kinematics: splayed above asphalt during sprawl -> arm push-up & staggered knee tuck -> upright
+          const upZ = ragdoll.faceDown ? -1 : 1;
+          const braceWeight = THREE.MathUtils.clamp(rollT * 0.75 + pushT * 0.9, 0, 1) * (1 - riseT * 0.85);
+          const armBraceFwd = braceWeight * 0.82;
+          const armBraceDown = -braceWeight * 0.52;
+          const legCrouchFwd = crouchPeak * 0.68 * (1 - riseT * 0.75);
+          const legUpZ = THREE.MathUtils.lerp(upZ * 0.22, 0.42, braceWeight);
 
           aimBoneInModelSpace(
             model,
             bones.leftUpLeg,
-            0.24 + 0.14 * lLegF,
-            -0.84 + 0.2 * lLegF,
-            0.3 + 0.42 * lLegF + legCrouchFwd,
+            0.22 + 0.14 * lLegF * (1 - braceWeight * 0.6),
+            -0.88 + 0.16 * lLegF * (1 - riseT),
+            legUpZ + 0.32 * lLegF * (1 - braceWeight * 0.6) + legCrouchFwd * 1.05,
             0,
             0.3,
             0.95,
@@ -1667,9 +1683,9 @@ export class RemoteAvatarManager {
           aimBoneInModelSpace(
             model,
             bones.leftLeg,
-            0.14 + 0.1 * lLegF,
-            -0.86,
-            -0.46 - 0.38 * Math.abs(lLegF) - legCrouchFwd * 0.85,
+            0.12 + 0.1 * lLegF * (1 - braceWeight * 0.6),
+            -0.88,
+            upZ * 0.12 - 0.32 * Math.abs(lLegF) * (1 - braceWeight * 0.6) - legCrouchFwd * 0.95,
             0,
             0.3,
             0.95,
@@ -1678,9 +1694,9 @@ export class RemoteAvatarManager {
           aimBoneInModelSpace(
             model,
             bones.rightUpLeg,
-            -0.22 + 0.14 * rLegF,
-            -0.88 + 0.18 * rLegF,
-            -0.14 + 0.42 * rLegF + legCrouchFwd * 0.85,
+            -0.2 + 0.14 * rLegF * (1 - braceWeight * 0.6),
+            -0.9 + 0.14 * rLegF * (1 - riseT),
+            legUpZ * 0.85 + 0.32 * rLegF * (1 - braceWeight * 0.6) + legCrouchFwd * 0.72,
             0,
             0.3,
             0.95,
@@ -1689,9 +1705,9 @@ export class RemoteAvatarManager {
           aimBoneInModelSpace(
             model,
             bones.rightLeg,
-            -0.14 + 0.1 * rLegF,
-            -0.9,
-            -0.38 - 0.35 * Math.abs(rLegF) - legCrouchFwd * 0.75,
+            -0.12 + 0.1 * rLegF * (1 - braceWeight * 0.6),
+            -0.92,
+            upZ * 0.12 - 0.28 * Math.abs(rLegF) * (1 - braceWeight * 0.6) - legCrouchFwd * 0.8,
             0,
             0.3,
             0.95,
@@ -1701,8 +1717,8 @@ export class RemoteAvatarManager {
             model,
             bones.leftArm,
             0.84 - armBraceFwd * 0.45,
-            -0.08 + 0.58 * lArmF + armBraceDown,
-            0.34 + 0.48 * lArmF + armBraceFwd,
+            -0.06 + 0.42 * lArmF * (1 - braceWeight * 0.5) + armBraceDown,
+            upZ * 0.24 * (1 - braceWeight) + 0.4 * lArmF * (1 - braceWeight * 0.5) + armBraceFwd,
             -0.3,
             0.5,
             0.8,
@@ -1711,9 +1727,9 @@ export class RemoteAvatarManager {
           aimBoneInModelSpace(
             model,
             bones.leftForeArm,
-            0.62 - armBraceFwd * 0.3,
-            0.24 + 0.55 * lArmF + armBraceDown * 0.6,
-            0.6 + 0.4 * Math.abs(lArmF) + armBraceFwd * 0.4,
+            0.6 - armBraceFwd * 0.3,
+            0.22 + 0.4 * lArmF * (1 - braceWeight * 0.5) + armBraceDown * 0.55,
+            upZ * 0.28 * (1 - braceWeight) + 0.32 * Math.abs(lArmF) * (1 - braceWeight * 0.5) + armBraceFwd * 0.45,
             -0.4,
             0.5,
             0.7,
@@ -1723,8 +1739,8 @@ export class RemoteAvatarManager {
             model,
             bones.rightArm,
             -0.82 + armBraceFwd * 0.45,
-            -0.24 + 0.58 * rArmF + armBraceDown,
-            -0.22 + 0.48 * rArmF + armBraceFwd,
+            -0.12 + 0.42 * rArmF * (1 - braceWeight * 0.5) + armBraceDown,
+            upZ * 0.24 * (1 - braceWeight) + 0.4 * rArmF * (1 - braceWeight * 0.5) + armBraceFwd,
             0.3,
             0.5,
             0.8,
@@ -1733,14 +1749,52 @@ export class RemoteAvatarManager {
           aimBoneInModelSpace(
             model,
             bones.rightForeArm,
-            -0.58 + armBraceFwd * 0.3,
-            -0.08 + 0.55 * rArmF + armBraceDown * 0.6,
-            0.52 + 0.4 * Math.abs(rArmF) + armBraceFwd * 0.4,
+            -0.56 + armBraceFwd * 0.3,
+            0.14 + 0.4 * rArmF * (1 - braceWeight * 0.5) + armBraceDown * 0.55,
+            upZ * 0.28 * (1 - braceWeight) + 0.32 * Math.abs(rArmF) * (1 - braceWeight * 0.5) + armBraceFwd * 0.45,
             0.4,
             0.5,
             0.7,
             poseW
           );
+
+          // Real-time anatomical ground-plane clearance clamp: prevents head, spine, arms, hands, knees, or feet clipping road/ground
+          entry.root.updateMatrixWorld(true);
+          const boneSpecs: ReadonlyArray<[THREE.Object3D | null | undefined, number]> = [
+            [bones.hips, 0.14],
+            [bones.spine, 0.13],
+            [bones.spine1, 0.13],
+            [bones.spine2, 0.14],
+            [bones.neck, 0.09],
+            [bones.head, 0.14],
+            [bones.leftArm, 0.08],
+            [bones.rightArm, 0.08],
+            [bones.leftForeArm, 0.065],
+            [bones.rightForeArm, 0.065],
+            [bones.leftHand, 0.06],
+            [bones.rightHand, 0.06],
+            [bones.leftUpLeg, 0.095],
+            [bones.rightUpLeg, 0.095],
+            [bones.leftLeg, 0.075],
+            [bones.rightLeg, 0.075],
+            [bones.leftFoot, 0.075],
+            [bones.rightFoot, 0.075],
+          ];
+          let minClearanceY = Infinity;
+          for (let bi = 0; bi < boneSpecs.length; bi += 1) {
+            const [bone, radius] = boneSpecs[bi];
+            if (!bone) continue;
+            bone.getWorldPosition(_ragdollJointPos);
+            const clearanceY = _ragdollJointPos.y - radius;
+            if (clearanceY < minClearanceY) {
+              minClearanceY = clearanceY;
+            }
+          }
+          const floorY = (ragdoll.groundY ?? entry.root.position.y) + 0.015;
+          if (Number.isFinite(minClearanceY) && minClearanceY < floorY) {
+            entry.bodyGroup.position.y += floorY - minClearanceY;
+            entry.bodyGroup.updateMatrixWorld(true);
+          }
           return;
         }
         if (entry.ragdollSpring.activeTime > 0) {
@@ -2244,29 +2298,52 @@ export class RemoteAvatarManager {
           clampedDt
         );
         const liePitch = ragdoll.faceDown ? Math.PI * 0.47 : -Math.PI * 0.47;
+        const asym = Math.sin(seed * 2.13) >= 0 ? 1 : -1;
+        const rollT = THREE.MathUtils.smoothstep(standUp, 0.0, 0.30);
+        const pushT = THREE.MathUtils.smoothstep(standUp, 0.25, 0.62);
+        const riseT = THREE.MathUtils.smoothstep(standUp, 0.56, 0.90);
+        const crouchPeak = Math.sin(
+          THREE.MathUtils.clamp((standUp - 0.18) / 0.72, 0, 1) * Math.PI
+        );
+        const braceW = (rollT * 0.7 + pushT * 0.9) * (1 - riseT * 0.85);
+        const limbW = 1 - THREE.MathUtils.smoothstep(standUp, 0.72, 1.0);
 
-        entry.bodyGroup.position.y = THREE.MathUtils.lerp(
-          0,
-          ragdoll.airborne ? 0.56 : 0.16,
-          sprawl
-        );
-        entry.bodyGroup.rotation.x = THREE.MathUtils.lerp(
-          0,
-          ragdoll.airborne ? ragdoll.tumblePitch : liePitch,
-          sprawl
-        );
+        entry.bodyGroup.position.y = ragdoll.airborne
+          ? 0.56
+          : THREE.MathUtils.lerp(0.2, 0, THREE.MathUtils.smoothstep(standUp, 0.25, 0.96));
+        entry.bodyGroup.rotation.x = ragdoll.airborne
+          ? ragdoll.tumblePitch
+          : THREE.MathUtils.lerp(
+              liePitch,
+              0.42 * crouchPeak * (1 - riseT),
+              THREE.MathUtils.smoothstep(standUp, 0.06, 0.78)
+            );
         entry.bodyGroup.rotation.y = THREE.MathUtils.lerp(0, ragdoll.spinAngle, sprawl);
-        entry.bodyGroup.rotation.z = THREE.MathUtils.lerp(
-          0,
-          ragdoll.tumbleRoll ?? (ragdoll.airborne ? 0.26 : 0.14),
-          sprawl
-        );
-        fallback.leftArm.rotation.x = (0.95 + flailL * 0.65) * sprawl;
-        fallback.rightArm.rotation.x = (-0.62 + flailR * 0.65) * sprawl;
-        fallback.leftArm.rotation.z = (-0.78 - Math.abs(flailL) * 0.35) * sprawl;
-        fallback.rightArm.rotation.z = (0.82 + Math.abs(flailR) * 0.35) * sprawl;
-        fallback.leftLeg.rotation.x = (0.46 + flailR * 0.4) * sprawl;
-        fallback.rightLeg.rotation.x = (-0.24 + flailL * 0.4) * sprawl;
+        entry.bodyGroup.rotation.z =
+          THREE.MathUtils.lerp(
+            0,
+            ragdoll.tumbleRoll ?? (ragdoll.airborne ? 0.26 : 0.14),
+            sprawl
+          ) + (!ragdoll.airborne && !ragdoll.faceDown ? asym * 0.42 * Math.sin(rollT * Math.PI) * (1 - pushT * 0.7) : 0);
+
+        fallback.leftArm.rotation.x = ((0.95 + flailL * 0.65) * sprawl + 1.05 * braceW) * limbW;
+        fallback.rightArm.rotation.x = ((-0.62 + flailR * 0.65) * sprawl + 1.05 * braceW) * limbW;
+        fallback.leftArm.rotation.z = (-0.78 - Math.abs(flailL) * 0.35) * sprawl * (1 - braceW * 0.55);
+        fallback.rightArm.rotation.z = (0.82 + Math.abs(flailR) * 0.35) * sprawl * (1 - braceW * 0.55);
+        fallback.leftLeg.rotation.x = ((0.46 + flailR * 0.4) * sprawl + 0.68 * crouchPeak) * limbW;
+        fallback.rightLeg.rotation.x = ((-0.24 + flailL * 0.4) * sprawl + 0.42 * crouchPeak) * limbW;
+
+        entry.root.updateMatrixWorld(true);
+        _ragdollClampBox.setFromObject(entry.bodyGroup);
+        const floorY = (ragdoll.groundY ?? entry.root.position.y) + 0.01;
+        if (
+          Number.isFinite(_ragdollClampBox.min.y) &&
+          _ragdollClampBox.min.y < floorY &&
+          (standUp < 0.99 || _ragdollClampBox.min.y < floorY - 0.01)
+        ) {
+          entry.bodyGroup.position.y += floorY - _ragdollClampBox.min.y;
+          entry.bodyGroup.updateMatrixWorld(true);
+        }
       } else if (activeEmote === 'RAISE_HAND' && w > 0.002) {
         fallback.rightArm.rotation.x = (2.85 + Math.sin(t * 3.6) * 0.08 * w) * w;
         fallback.rightArm.rotation.z = 0.14 * w;

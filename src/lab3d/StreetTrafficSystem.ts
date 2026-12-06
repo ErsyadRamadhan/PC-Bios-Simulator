@@ -43,6 +43,8 @@ export interface TrafficAgent {
   roadMaxX?: number;
   /** Internal cooldown (sec) to avoid duplicate pass-by whoosh bursts */
   whooshCooldownSec?: number;
+  /** Remaining emergency full-stop hold (sec) immediately after contacting/hitting player */
+  postHitStopSec?: number;
   /** True for sporty/street Indonesian motorcycles equipped with loud free-flow knalpot brong exhaust */
   hasKnalpotBrong?: boolean;
   /** True while the vehicle is actively speeding ("ngebut") on an open clear stretch */
@@ -144,7 +146,7 @@ function isLaneCorridorClear(
   const az = self.root.position.z;
   const loopLen = Math.max(20, self.maxZ - self.minZ);
 
-  if (requireClearOfPlayer && player && !player.isRagdoll && player.groundY < 1.55) {
+  if (requireClearOfPlayer && player && player.groundY < 1.55) {
     const pForward = (player.z - az) * self.dirZ;
     if (
       pForward > -(self.halfLength + 1.5) &&
@@ -279,7 +281,8 @@ export function stepStreetTraffic(
   let nearestMotor: NearestVehicleAudioSample | null = null;
   let passBy: TrafficPassByEvent | null = null;
 
-  const canInteractWithPlayer = Boolean(player && !player.isRagdoll && player.groundY < 1.55);
+  const playerOnRoad = Boolean(player && player.groundY < 1.55);
+  const canTriggerNewHit = Boolean(playerOnRoad && player && !player.isRagdoll);
 
   for (let i = 0; i < agents.length; i += 1) {
     const a = agents[i];
@@ -295,6 +298,9 @@ export function stepStreetTraffic(
     if ((a.whooshCooldownSec ?? 0) > 0) {
       a.whooshCooldownSec = Math.max(0, (a.whooshCooldownSec ?? 0) - clampedDt);
     }
+    if ((a.postHitStopSec ?? 0) > 0) {
+      a.postHitStopSec = Math.max(0, (a.postHitStopSec ?? 0) - clampedDt);
+    }
     if (a.targetLaneX === undefined) a.targetLaneX = a.laneX;
     if (a.maneuver === undefined) a.maneuver = 'CRUISE';
 
@@ -305,16 +311,25 @@ export function stepStreetTraffic(
     const az = a.root.position.z;
     const ax = a.root.position.x;
 
-    // 1. Check if player is standing in front of or colliding with this vehicle
-    if (canInteractWithPlayer && player) {
+    // 1. Check if player (standing or ragdolled) is in front of or in contact with this vehicle
+    if (playerOnRoad && player) {
       const lateralDist = Math.abs(player.x - ax);
       const forwardDist = (player.z - az) * a.dirZ;
       const inHitHull =
         lateralDist < a.halfWidth + 0.4 &&
         Math.abs(player.z - az) < a.halfLength + 0.4;
+      const inContactZone =
+        lateralDist < a.halfWidth + 0.62 &&
+        forwardDist > -(a.halfLength + 0.45) &&
+        forwardDist < a.halfLength + 1.35;
+      const ragdollAheadCone =
+        player.isRagdoll &&
+        lateralDist < a.halfWidth + 0.95 &&
+        forwardDist > -(a.halfLength + 0.5) &&
+        forwardDist < 12.0 + a.currentSpeed * 0.85;
 
-      // Physical hit check when vehicle carries momentum into the player
-      if (!hit && a.currentSpeed >= 2.2 && inHitHull) {
+      // Physical hit check when vehicle carries momentum into a standing player
+      if (canTriggerNewHit && !hit && a.currentSpeed >= 2.2 && inHitHull) {
         const speed = a.currentSpeed;
         const isCar = a.kind !== 'MOTOR';
         const sideDelta = player.x - ax;
@@ -349,8 +364,10 @@ export function stepStreetTraffic(
           pushOutZ,
         };
 
-        a.currentSpeed *= 0.2;
+        a.currentSpeed = 0;
         targetSpeed = 0;
+        a.postHitStopSec = 2.6;
+        a.lateralVelX = 0;
         blockedByPlayer = true;
         a.maneuver = 'CRUISE';
         a.targetLaneX = a.laneX;
@@ -363,7 +380,23 @@ export function stepStreetTraffic(
           });
           a.hornCooldownSec = 2.0;
         }
-      } else {
+      } else if (inContactZone || ragdollAheadCone) {
+        blockedByPlayer = true;
+        targetSpeed = 0;
+        if (inContactZone) {
+          a.currentSpeed = 0;
+          a.lateralVelX = 0;
+          if (Math.sign((a.targetLaneX ?? ax) - ax) === Math.sign(player.x - ax)) {
+            a.targetLaneX = ax;
+          }
+        }
+        if (player.isRagdoll) {
+          if (a.maneuver === 'AVOID_PLAYER') {
+            a.maneuver = 'CRUISE';
+            a.targetLaneX = ax;
+          }
+        }
+      } else if (canTriggerNewHit) {
         const playerInForwardCone =
           lateralDist < a.halfWidth + 0.62 &&
           forwardDist > a.halfLength * 0.35 &&
@@ -429,12 +462,17 @@ export function stepStreetTraffic(
           }
 
           // While still in front of player (not yet laterally clear), brake cleanly & honk
-          if (a.maneuver === 'AVOID_PLAYER' && !inHitHull && forwardDist > a.halfLength + 1.1) {
+          if (
+            a.maneuver === 'AVOID_PLAYER' &&
+            !inContactZone &&
+            !inHitHull &&
+            forwardDist > a.halfLength + 1.4
+          ) {
             // Creep slowly while actively steering sideways around the player
             targetSpeed = Math.min(targetSpeed, a.kind === 'MOTOR' ? 2.4 : 1.5);
           } else {
             targetSpeed = 0;
-            if (inHitHull) {
+            if (inContactZone || inHitHull) {
               a.currentSpeed = 0;
             }
           }
@@ -452,6 +490,12 @@ export function stepStreetTraffic(
       }
     }
 
+    if ((a.postHitStopSec ?? 0) > 0) {
+      targetSpeed = 0;
+      a.currentSpeed = 0;
+      blockedByPlayer = true;
+    }
+
     if (!blockedByPlayer) {
       a.blockedTimeSec = Math.max(0, a.blockedTimeSec - clampedDt * 1.6);
     }
@@ -460,7 +504,7 @@ export function stepStreetTraffic(
     if (a.maneuver === 'AVOID_PLAYER') {
       targetSpeed = Math.min(targetSpeed, a.kind === 'MOTOR' ? 5.6 : 4.1);
       const passedPlayer =
-        !canInteractWithPlayer ||
+        !playerOnRoad ||
         !player ||
         (player.z - az) * a.dirZ < -(a.halfLength + 1.8) ||
         Math.hypot(player.x - ax, player.z - az) > 12.0;
@@ -527,7 +571,7 @@ export function stepStreetTraffic(
     // Smart open-road speeding ("ngebut kalo jalan sepi") with organic per-vehicle throttle variation
     const playerForwardDist = player ? (player.z - az) * a.dirZ : Infinity;
     const playerCloseAhead =
-      canInteractWithPlayer &&
+      playerOnRoad &&
       Boolean(player) &&
       playerForwardDist > 0 &&
       playerForwardDist < 22 &&
@@ -746,7 +790,10 @@ export function stepStreetTraffic(
     }
 
     // Illuminate brake taillights when braking or held stopped
-    const brakeLit = isBraking || ((blockedByPlayer || blockedByTraffic) && a.currentSpeed < 0.45);
+    const brakeLit =
+      isBraking ||
+      ((blockedByPlayer || blockedByTraffic || (a.postHitStopSec ?? 0) > 0) &&
+        a.currentSpeed < 0.45);
     if (a.brakeLights) {
       for (let bl = 0; bl < a.brakeLights.length; bl += 1) {
         a.brakeLights[bl].visible = brakeLit;

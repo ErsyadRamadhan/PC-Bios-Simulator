@@ -4199,9 +4199,9 @@ export function buildLabCourtyard(
     }
 
     // Calibrated 3-point tropical daylight rig smoothly crossfaded with outdoorBlend (0 extra GPU draw calls!)
-    courtyardHemi.intensity = 0.06 + 0.36 * blend;
-    courtyardSun.intensity = glassDoorOpen ? 0.85 + 0.55 * blend : 0.06 + 1.34 * blend;
-    courtyardSkyBounce.intensity = 0.02 + 0.24 * blend;
+    courtyardHemi.intensity = 0.06 + 0.14 * blend;
+    courtyardSun.intensity = glassDoorOpen ? 0.72 + 0.28 * blend : 0.06 + 0.94 * blend;
+    courtyardSkyBounce.intensity = 0.02 + 0.08 * blend;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));

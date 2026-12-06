@@ -221,16 +221,16 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const onDipatiSidewalk =
       (x >= -47.2 + DIPATI_UKUR_SHIFT_X &&
         x <= -44.9 + DIPATI_UKUR_SHIFT_X &&
-        z >= -135.4 &&
+        z >= -142.0 &&
         z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z) ||
       (x >= -32.1 + DIPATI_UKUR_SHIFT_X &&
         x <= -29.8 + DIPATI_UKUR_SHIFT_X &&
-        z >= -135.4 &&
+        z >= -142.0 &&
         z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z &&
-        (z < -117.8 || z > -108.2) &&
+        (z < -123.7 || z > -114.7) &&
         (z < 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z || z > 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z));
     const onUnikomPlaza =
-      x >= -58.5 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -135.4 && z <= -23.2;
+      x >= -58.5 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -142.0 && z <= -23.2;
     const onWarungSpg =
       x >= -63.6 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -23.35 && z <= -17.95;
     return onDipatiSidewalk || onUnikomPlaza || onWarungSpg
@@ -238,14 +238,23 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       : COURTYARD_UPPER_Y;
   }
 
-  // Jl. Raden Patah East-branching side street & flanking sidewalks directly across from UNIKOM North OUT ramp
+  // Narrowed Forklik side alley floor (z = -63.8 .. -59.0) & spacious Forklik South IN cobble driveway (z = -71.8 .. -65.2)
   if (
     x > -29.6 + DIPATI_UKUR_SHIFT_X &&
     x <= -11.5 + DIPATI_UKUR_SHIFT_X &&
-    z >= -119.5 &&
-    z <= -106.5
+    ((z >= -63.8 && z <= -59.0) || (z >= -71.8 && z <= -65.2))
   ) {
-    return z < -117.8 || z > -108.2 ? COURTYARD_UPPER_Y + 0.08 : COURTYARD_UPPER_Y;
+    return COURTYARD_UPPER_Y + 0.08;
+  }
+
+  // Jl. Raden Patah East-branching side street & flanking sidewalks SEJAJAR 1:1 with UNIKOM North OUT ramp (center z = -119.2)
+  if (
+    x > -29.6 + DIPATI_UKUR_SHIFT_X &&
+    x <= -11.5 + DIPATI_UKUR_SHIFT_X &&
+    z >= -125.4 &&
+    z <= -113.0
+  ) {
+    return z < -123.7 || z > -114.7 ? COURTYARD_UPPER_Y + 0.08 : COURTYARD_UPPER_Y;
   }
 
   // Walk-in Unikommart (Alfamart) 3-step entrance stairs, elevated tiled porch & minimarket floor (aligned at x = -23.2)
@@ -587,17 +596,30 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-plaza-car-near', minX: -56.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.4 + DIPATI_UKUR_SHIFT_X, minZ: -40.9, maxZ: -34.7 },
   { id: 'dipati-gerobak-batagor', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -39.1, maxZ: -36.9 },
   { id: 'dipati-gerobak-es-campur', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -57.1, maxZ: -54.9 },
-  { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -89.6, maxZ: -87.4 },
+  { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -99.1, maxZ: -96.9 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
-  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -137.4, maxZ: -134.9 },
+  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -144.0, maxZ: -141.5 },
   { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -108.0, maxZ: -14.3 },
-  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -118.0 },
-  // Walkable Jl. Raden Patah East branch bounds (z = -118.0 .. -108.0, x = -29.8 .. -12.2 + DIPATI_UKUR_SHIFT_X)
-  { id: 'raden-patah-north-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -119.8, maxZ: -118.0 },
-  { id: 'raden-patah-south-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -108.0, maxZ: -106.2 },
-  { id: 'raden-patah-east-stop', minX: -12.2 + DIPATI_UKUR_SHIFT_X, maxX: -11.4 + DIPATI_UKUR_SHIFT_X, minZ: -119.5, maxZ: -106.5 },
-  { id: 'raden-patah-parked-suv', minX: -29.9 + DIPATI_UKUR_SHIFT_X, maxX: -25.7 + DIPATI_UKUR_SHIFT_X, minZ: -117.2, maxZ: -115.2 },
+  { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -59.0, maxZ: -14.3 },
+  // Narrowed Forklik side alley (z = -63.8 .. -59.0): walls, kupat tahu cart, orange stall, parked white hatchback, dead-end wall
+  { id: 'forklik-alley-north-wall', minX: -29.5 + DIPATI_UKUR_SHIFT_X, maxX: -13.9 + DIPATI_UKUR_SHIFT_X, minZ: -64.0, maxZ: -63.6 },
+  { id: 'forklik-alley-south-wall', minX: -29.5 + DIPATI_UKUR_SHIFT_X, maxX: -13.9 + DIPATI_UKUR_SHIFT_X, minZ: -59.2, maxZ: -58.8 },
+  { id: 'forklik-alley-east-wall', minX: -14.4 + DIPATI_UKUR_SHIFT_X, maxX: -13.9 + DIPATI_UKUR_SHIFT_X, minZ: -64.0, maxZ: -58.8 },
+  { id: 'forklik-alley-kupat-cart', minX: -26.0 + DIPATI_UKUR_SHIFT_X, maxX: -24.4 + DIPATI_UKUR_SHIFT_X, minZ: -60.55, maxZ: -59.55 },
+  { id: 'forklik-alley-orange-stall', minX: -22.0 + DIPATI_UKUR_SHIFT_X, maxX: -20.4 + DIPATI_UKUR_SHIFT_X, minZ: -60.3, maxZ: -59.35 },
+  { id: 'forklik-alley-white-hatchback', minX: -22.4 + DIPATI_UKUR_SHIFT_X, maxX: -18.4 + DIPATI_UKUR_SHIFT_X, minZ: -63.3, maxZ: -61.8 },
+  // Forklik South Notaris/Guard corner (-65.4 .. -63.8) + walkable 6.4m wide Forklik South IN driveway (-71.8 .. -65.4) + Forklik/CircleK/Jackal front (-114.7 .. -71.8)
+  { id: 'dipati-east-forklik-notaris-corner', minX: -29.2 + DIPATI_UKUR_SHIFT_X, maxX: -21.0 + DIPATI_UKUR_SHIFT_X, minZ: -65.4, maxZ: -63.8 },
+  { id: 'forklik-driveway-north-col-line', minX: -23.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -72.4, maxZ: -71.8 },
+  { id: 'forklik-driveway-south-wall', minX: -21.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -64.3, maxZ: -63.8 },
+  { id: 'forklik-driveway-east-stop', minX: -12.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.6 + DIPATI_UKUR_SHIFT_X, minZ: -72.2, maxZ: -64.0 },
+  { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -71.8 },
+  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -142.0, maxZ: -123.7 },
+  // Walkable Jl. Raden Patah East branch bounds SEJAJAR 1:1 with UNIKOM North OUT ramp (z = -123.7 .. -114.7, center -119.2)
+  { id: 'raden-patah-north-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -125.6, maxZ: -123.7 },
+  { id: 'raden-patah-south-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -112.8 },
+  { id: 'raden-patah-east-stop', minX: -12.2 + DIPATI_UKUR_SHIFT_X, maxX: -11.4 + DIPATI_UKUR_SHIFT_X, minZ: -125.4, maxZ: -113.0 },
+  { id: 'raden-patah-parked-suv', minX: -29.9 + DIPATI_UKUR_SHIFT_X, maxX: -25.7 + DIPATI_UKUR_SHIFT_X, minZ: -123.4, maxZ: -121.4 },
   { id: 'hits-radio-annex-building-north', minX: -23.38, maxX: -21.55, minZ: 10.35, maxZ: 13.6 },
   { id: 'hits-radio-annex-building', minX: -23.38, maxX: -20.2, minZ: 13.6, maxZ: 19.15 },
   { id: 'hits-radio-annex-car-north', minX: -27.45, maxX: -23.22, minZ: 12.0, maxZ: 13.8 },

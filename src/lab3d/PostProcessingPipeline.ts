@@ -12,11 +12,12 @@ const CinematicFinishShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     uResolution: { value: new THREE.Vector2(1280, 720) },
-    uVignetteStrength: { value: 0.16 },
-    uVibrance: { value: 0.12 },
-    uContrast: { value: 1.03 },
+    uVignetteStrength: { value: 0.12 },
+    uSaturation: { value: 1.2 },
+    uVibrance: { value: 0.28 },
+    uContrast: { value: 1.08 },
     uSharpenAmount: { value: 0.14 },
-    uWarmth: { value: 0.018 },
+    uWarmth: { value: 0.022 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -29,6 +30,7 @@ const CinematicFinishShader = {
     uniform sampler2D tDiffuse;
     uniform vec2 uResolution;
     uniform float uVignetteStrength;
+    uniform float uSaturation;
     uniform float uVibrance;
     uniform float uContrast;
     uniform float uSharpenAmount;
@@ -53,17 +55,17 @@ const CinematicFinishShader = {
         col += detail * uSharpenAmount;
       }
 
-      // Filmic subtle contrast S-curve around mid-gray
+      // Filmic subtle contrast S-curve around mid-gray (eliminates milky washed-out haze)
       col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
 
-      // Natural vibrance (boosts muted colors more than already saturated colors)
+      // Rich global saturation + selective vibrance (vivid reds, yellows, foliage greens & tropical sky)
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
       float maxC = max(col.r, max(col.g, col.b));
       float minC = min(col.r, min(col.g, col.b));
       float sat = maxC - minC;
-      col = mix(vec3(luma), col, 1.0 + uVibrance * (1.0 - sat));
+      col = mix(vec3(luma), col, uSaturation + uVibrance * (1.0 - sat));
 
-      // Gentle warm highlights / crisp cool shadows split-tone
+      // Gentle warm sunlit highlights / crisp cool shadows split-tone
       float hiWeight = smoothstep(0.45, 0.95, luma);
       float shWeight = 1.0 - smoothstep(0.05, 0.5, luma);
       col += vec3(uWarmth, uWarmth * 0.45, -uWarmth * 0.4) * hiWeight;
@@ -143,36 +145,40 @@ export function createPostProcessingPipeline(
         bloomPass.threshold = 0.8;
         bloomPass.strength = isUltra ? 0.48 : 0.38;
         bloomPass.radius = 0.62;
-        finishPass.uniforms.uVignetteStrength.value = 0.28;
-        finishPass.uniforms.uVibrance.value = 0.18;
-        finishPass.uniforms.uContrast.value = 1.05;
+        finishPass.uniforms.uVignetteStrength.value = 0.24;
+        finishPass.uniforms.uSaturation.value = 1.28;
+        finishPass.uniforms.uVibrance.value = 0.28;
+        finishPass.uniforms.uContrast.value = 1.09;
         finishPass.uniforms.uWarmth.value = -0.01;
       } else if (currentMode === 'COURTYARD') {
-        // High HDR threshold so sunlit white stucco walls & benches never blow out into glare
+        // High HDR threshold so sunlit white stucco walls & benches stay crisp while colors pop vibrantly
         bloomPass.threshold = 1.75;
         bloomPass.strength = isUltra ? 0.19 : 0.14;
         bloomPass.radius = 0.42;
-        finishPass.uniforms.uVignetteStrength.value = isUltra ? 0.14 : 0.11;
-        finishPass.uniforms.uVibrance.value = 0.24;
-        finishPass.uniforms.uContrast.value = 1.08;
-        finishPass.uniforms.uWarmth.value = 0.022;
+        finishPass.uniforms.uVignetteStrength.value = isUltra ? 0.11 : 0.09;
+        finishPass.uniforms.uSaturation.value = 1.24;
+        finishPass.uniforms.uVibrance.value = 0.34;
+        finishPass.uniforms.uContrast.value = 1.11;
+        finishPass.uniforms.uWarmth.value = 0.026;
       } else if (currentMode === 'BETUAH') {
         bloomPass.threshold = 1.65;
         bloomPass.strength = isUltra ? 0.19 : 0.14;
         bloomPass.radius = 0.42;
-        finishPass.uniforms.uVignetteStrength.value = 0.13;
-        finishPass.uniforms.uVibrance.value = 0.22;
-        finishPass.uniforms.uContrast.value = 1.07;
-        finishPass.uniforms.uWarmth.value = 0.018;
+        finishPass.uniforms.uVignetteStrength.value = 0.1;
+        finishPass.uniforms.uSaturation.value = 1.22;
+        finishPass.uniforms.uVibrance.value = 0.3;
+        finishPass.uniforms.uContrast.value = 1.1;
+        finishPass.uniforms.uWarmth.value = 0.022;
       } else {
-        // LAB interior: crisp readable monitors, subtle ceiling LED bloom
+        // LAB interior: crisp readable monitors, rich color depth without pale haze
         bloomPass.threshold = 1.45;
         bloomPass.strength = isUltra ? 0.18 : 0.13;
         bloomPass.radius = 0.38;
-        finishPass.uniforms.uVignetteStrength.value = 0.09;
-        finishPass.uniforms.uVibrance.value = 0.2;
+        finishPass.uniforms.uVignetteStrength.value = 0.08;
+        finishPass.uniforms.uSaturation.value = 1.15;
+        finishPass.uniforms.uVibrance.value = 0.24;
         finishPass.uniforms.uContrast.value = 1.07;
-        finishPass.uniforms.uWarmth.value = 0.014;
+        finishPass.uniforms.uWarmth.value = 0.015;
       }
 
       finishPass.uniforms.uSharpenAmount.value = isUltra ? 0.18 : isHigh ? 0.13 : isMed ? 0.08 : 0;
@@ -193,6 +199,13 @@ export function createPostProcessingPipeline(
     syncTuning();
     setSize(width, height, renderer.getPixelRatio());
 
+    let cssFallbackApplied = false;
+    const setCssFallback = (active: boolean) => {
+      if (cssFallbackApplied === active) return;
+      cssFallbackApplied = active;
+      renderer.domElement.style.filter = active ? 'saturate(1.22) contrast(1.06)' : '';
+    };
+
     return {
       isActive: () => enabled,
       setSize,
@@ -207,12 +220,15 @@ export function createPostProcessingPipeline(
       },
       render: (bypassForCutout: boolean) => {
         if (!enabled || bypassForCutout) {
+          setCssFallback(true);
           renderer.render(scene, camera);
           return;
         }
+        setCssFallback(false);
         composer.render();
       },
       dispose: () => {
+        setCssFallback(false);
         bloomPass.dispose();
         outputPass.dispose();
         finishPass.dispose();

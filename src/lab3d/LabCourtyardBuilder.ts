@@ -914,11 +914,11 @@ export function buildLabCourtyard(
   skyDomeHandle.mesh.position.set(-28, 6, -18);
   group.add(skyDomeHandle.mesh);
 
-  const courtyardHemi = new THREE.HemisphereLight(0xb8dcff, 0x5d5446, 0.06);
+  const courtyardHemi = new THREE.HemisphereLight(0x84c6ff, 0x6b583f, 0.08);
   courtyardHemi.name = 'CourtyardDaylightHemi';
   group.add(courtyardHemi);
 
-  const courtyardSun = new THREE.DirectionalLight(0xfff2db, 0.14);
+  const courtyardSun = new THREE.DirectionalLight(0xffe9c2, 0.18);
   courtyardSun.name = 'CourtyardDaylightSun';
   courtyardSun.position.set(-20, 36, 36 + S * 0.6 + P * 0.55);
   courtyardSun.target.position.set(-2, 0, 23 + S * 0.6 + P * 0.55);
@@ -938,8 +938,8 @@ export function buildLabCourtyard(
   let lastSnappedSunX = Number.NaN;
   let lastSnappedSunZ = Number.NaN;
 
-  // Cool sky bounce fill from opposite azimuth so shadowed walls/vehicles have realistic depth
-  const courtyardSkyBounce = new THREE.DirectionalLight(0xbdd9f8, 0.02);
+  // Crisp azure sky bounce fill from opposite azimuth so shadowed walls/vehicles have rich color depth
+  const courtyardSkyBounce = new THREE.DirectionalLight(0x8cc2f8, 0.03);
   courtyardSkyBounce.name = 'CourtyardSkyBounceFill';
   courtyardSkyBounce.position.set(22, 16, -16);
   courtyardSkyBounce.castShadow = false;
@@ -4357,10 +4357,10 @@ export function buildLabCourtyard(
       }
     }
 
-    // Calibrated 3-point tropical daylight rig smoothly crossfaded with outdoorBlend (0 extra GPU draw calls!)
-    courtyardHemi.intensity = 0.06 + 0.14 * blend;
-    courtyardSun.intensity = glassDoorOpen ? 0.72 + 0.28 * blend : 0.06 + 0.94 * blend;
-    courtyardSkyBounce.intensity = 0.02 + 0.08 * blend;
+    // Calibrated 3-point vibrant tropical daylight rig smoothly crossfaded with outdoorBlend (0 extra GPU draw calls!)
+    courtyardHemi.intensity = 0.08 + 0.28 * blend;
+    courtyardSun.intensity = glassDoorOpen ? 0.84 + 0.56 * blend : 0.08 + 1.32 * blend;
+    courtyardSkyBounce.intensity = 0.03 + 0.13 * blend;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));

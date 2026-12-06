@@ -356,9 +356,33 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const horizon = street.staticGroup.getObjectByName('DipatiUkurNorthHorizonVista');
     expect(horizon).toBeDefined();
     expect(street.staticGroup.getObjectByName('DipatiUkurInDriveOverheadBillboard')).toBeDefined();
-    expect(street.staticGroup.getObjectByName('DipatiUkurRicheeseFactory')).toBeDefined();
+    const richeeseObj = street.staticGroup.getObjectByName('DipatiUkurRicheeseFactory');
+    expect(richeeseObj).toBeDefined();
+    const richeeseBox = new THREE.Box3().setFromObject(richeeseObj!);
+    const richeeseCenterZ = (richeeseBox.min.z + richeeseBox.max.z) * 0.5;
+    // Shifted Richeese Factory aligns 1:1 across Jl. Dipati Ukur with Harald Barbershop (~z = -133.6)
+    expect(richeeseCenterZ).toBeGreaterThanOrEqual(-136.0);
+    expect(richeeseCenterZ).toBeLessThanOrEqual(-132.5);
     const horizonBox = new THREE.Box3().setFromObject(horizon!);
-    expect(horizonBox.max.z).toBeLessThanOrEqual(-120.0);
+    expect(horizonBox.max.z).toBeLessThanOrEqual(-124.0);
+
+    // 1:1 alignment: Jl. Raden Patah dead-center sejajar with UNIKOM North OUT ramp (z = -122.15..-116.25, center -119.2)
+    const radenPatahRoad = street.staticGroup.getObjectByName('DipatiUkurJlRadenPatahRoad');
+    expect(radenPatahRoad).toBeDefined();
+    const rpBox = new THREE.Box3().setFromObject(radenPatahRoad!);
+    const rpCenterZ = (rpBox.min.z + rpBox.max.z) * 0.5;
+    expect(rpCenterZ).toBeGreaterThanOrEqual(-120.0);
+    expect(rpCenterZ).toBeLessThanOrEqual(-118.4);
+
+    // Compact Forklik side alley (~4.8m wide) & spacious 25.6m Forklik frontage
+    const sideAlley = street.staticGroup.getObjectByName('DipatiUkurForklikSideAlley');
+    expect(sideAlley).toBeDefined();
+    const alleyBox = new THREE.Box3().setFromObject(sideAlley!);
+    expect(alleyBox.max.z - alleyBox.min.z).toBeLessThanOrEqual(5.6);
+    const forklikObj = street.staticGroup.getObjectByName('DipatiUkurForklikGlassBuilding');
+    expect(forklikObj).toBeDefined();
+    const forklikBox = new THREE.Box3().setFromObject(forklikObj!);
+    expect(forklikBox.max.z - forklikBox.min.z).toBeGreaterThanOrEqual(24.5);
 
     // 95 Jl. Dipati Ukur far-left neighbor: 3-story enterable Warung Nasi SPG building
     expect(street.staticGroup.getObjectByName('WarungNasiSpgNeighbor')).toBeDefined();
@@ -553,8 +577,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(totalHeight).toBeLessThanOrEqual(20.2);
     expect(bounds.min.x).toBeGreaterThanOrEqual(-29.85);
     expect(bounds.max.x).toBeLessThanOrEqual(-7.0);
-    expect(bounds.min.z).toBeGreaterThanOrEqual(-104.5);
-    expect(bounds.max.z).toBeLessThanOrEqual(-67.0);
+    // Expanded 25.6m spacious Forklik (-89.4..-63.8) + -9.2m North-shifted Circle K (-96.2..-89.4) & Jackal Holidays (-113.0..-89.7)
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-113.6);
+    expect(bounds.max.z).toBeLessThanOrEqual(-63.4);
 
     expect(() => block.dispose()).not.toThrow();
   });

@@ -760,7 +760,7 @@ export class LabSceneEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xc8ddef);
-    this.scene.fog = new THREE.Fog(0xd4e2ee, 95, 310);
+    this.scene.fog = new THREE.Fog(0x9ad0fa, 115, 360);
 
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
@@ -843,7 +843,7 @@ export class LabSceneEngine {
           ? 1.75
           : 1.5
         : 2;
-      renderer.setClearColor(0xc8dcf0, 1);
+      renderer.setClearColor(0x8cc8f8, 1);
       renderer.setPixelRatio(
         initQuality === 'LOW'
           ? 1
@@ -857,8 +857,8 @@ export class LabSceneEngine {
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.98;
+      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMappingExposure = 1.04;
       renderer.domElement.style.position = 'absolute';
       renderer.domElement.style.inset = '0';
       renderer.domElement.style.zIndex = '2';
@@ -1503,12 +1503,12 @@ export class LabSceneEngine {
     if (useLabStore.getState().activeLocation === 'BETUAH') {
       return;
     }
-    const bgHex = 0xc8ddef;
+    const bgHex = 0x8cc8f8;
     if (this.scene.background instanceof THREE.Color) {
       this.scene.background.setHex(bgHex);
     }
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.setHex(0xd4e2ee);
+      this.scene.fog.color.setHex(0x9ad0fa);
     }
     this.webglRenderer?.setClearColor(bgHex, 1);
   }
@@ -4026,9 +4026,9 @@ export class LabSceneEngine {
       this.lastClubProximity = 0;
       this.camera.far = 420;
       this.camera.updateProjectionMatrix();
-      this.scene.background = new THREE.Color(0xc8dced);
-      this.scene.fog = new THREE.FogExp2(0xd4e2ee, 0.0046);
-      this.webglRenderer?.setClearColor(0xc8dced, 1);
+      this.scene.background = new THREE.Color(0x8cc8f8);
+      this.scene.fog = new THREE.FogExp2(0x9ad0fa, 0.0022);
+      this.webglRenderer?.setClearColor(0x8cc8f8, 1);
       if (this.sceneEnvs) {
         this.scene.environment = this.sceneEnvs.outdoorEnvMap;
         this.scene.environmentIntensity = 0.96;
@@ -4042,7 +4042,7 @@ export class LabSceneEngine {
       }
       if (this.webglRenderer) {
         this.webglRenderer.shadowMap.autoUpdate = false;
-        this.webglRenderer.toneMappingExposure = 1.05;
+        this.webglRenderer.toneMappingExposure = 1.08;
       }
     } else {
       if (this.betuahTvCssObject) {
@@ -4066,9 +4066,9 @@ export class LabSceneEngine {
       );
       this.camera.far = 600;
       this.camera.updateProjectionMatrix();
-      this.scene.background = new THREE.Color(0xc8ddef);
-      this.scene.fog = new THREE.FogExp2(0xc8def4, 0.0015);
-      this.webglRenderer?.setClearColor(0xc8ddef, 1);
+      this.scene.background = new THREE.Color(0x8cc8f8);
+      this.scene.fog = new THREE.FogExp2(0x9ad0fa, 0.00082);
+      this.webglRenderer?.setClearColor(0x8cc8f8, 1);
       if (this.sceneEnvs) {
         this.scene.environment = this.sceneEnvs.indoorEnvMap;
         this.scene.environmentIntensity = 0.54;
@@ -4078,7 +4078,7 @@ export class LabSceneEngine {
         this.webglRenderer.shadowMap.autoUpdate = false;
         this.webglRenderer.shadowMap.needsUpdate = true;
         this.shadowDirty = true;
-        this.webglRenderer.toneMappingExposure = 0.98;
+        this.webglRenderer.toneMappingExposure = 1.04;
       }
     }
   }
@@ -5485,16 +5485,16 @@ export class LabSceneEngine {
           this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.52, outdoorBlend);
           this.postProcess?.setMode(outdoorBlend >= 0.35 ? 'COURTYARD' : 'LAB');
           if (this.webglRenderer) {
-            this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(0.98, 0.97, outdoorBlend);
+            this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.03, 1.06, outdoorBlend);
           }
         }
         if (this.scene.fog instanceof THREE.FogExp2) {
           this.scene.fog.color.setRGB(
-            THREE.MathUtils.lerp(0xc8 / 255, 0xc4 / 255, outdoorBlend),
-            THREE.MathUtils.lerp(0xde / 255, 0xdc / 255, outdoorBlend),
-            0xf4 / 255
+            THREE.MathUtils.lerp(0xa4 / 255, 0x94 / 255, outdoorBlend),
+            THREE.MathUtils.lerp(0xd2 / 255, 0xcc / 255, outdoorBlend),
+            THREE.MathUtils.lerp(0xf8 / 255, 0xfc / 255, outdoorBlend)
           );
-          this.scene.fog.density = THREE.MathUtils.lerp(0.0012, 0.0015, outdoorBlend);
+          this.scene.fog.density = THREE.MathUtils.lerp(0.00072, 0.00084, outdoorBlend);
         }
         this.syncWorkstations(nowMs);
         this.syncProjectorOverlay(nowMs);

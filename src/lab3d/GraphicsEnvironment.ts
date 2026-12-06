@@ -54,10 +54,10 @@ export function createSceneEnvironmentMaps(
           varying vec3 vDir;
           void main() {
             float y = vDir.y;
-            vec3 zenith = vec3(0.20, 0.52, 0.94) * 1.48;
-            vec3 horizon = vec3(0.92, 0.90, 0.84) * 1.32;
-            vec3 foliage = vec3(0.18, 0.27, 0.14) * 0.9;
-            vec3 ground = vec3(0.32, 0.30, 0.25) * 0.78;
+            vec3 zenith = vec3(0.08, 0.42, 0.96) * 1.62;
+            vec3 horizon = vec3(0.84, 0.91, 0.98) * 1.32;
+            vec3 foliage = vec3(0.16, 0.36, 0.14) * 1.05;
+            vec3 ground = vec3(0.34, 0.30, 0.23) * 0.82;
             vec3 col;
             if (y >= 0.0) {
               col = mix(horizon, zenith, pow(clamp(y, 0.0, 1.0), 0.55));
@@ -203,24 +203,24 @@ export function createAtmosphericSkyDome(
         float h = clamp(dir.y, -0.25, 1.0);
         float hPos = max(h, 0.0);
 
-        // Tropical Bandung daylight Rayleigh gradient
-        vec3 zenithCol = vec3(0.20, 0.50, 0.88);
-        vec3 midSkyCol = vec3(0.49, 0.74, 0.95);
-        vec3 horizonCol = vec3(0.84, 0.90, 0.95);
-        vec3 warmMistCol = vec3(0.95, 0.92, 0.86);
-        vec3 lowerGroundCol = vec3(0.55, 0.59, 0.53);
+        // Vibrant clear tropical Bandung daylight Rayleigh gradient
+        vec3 zenithCol = vec3(0.08, 0.36, 0.86);
+        vec3 midSkyCol = vec3(0.26, 0.62, 0.96);
+        vec3 horizonCol = vec3(0.72, 0.87, 0.98);
+        vec3 warmMistCol = vec3(0.98, 0.92, 0.80);
+        vec3 lowerGroundCol = vec3(0.45, 0.56, 0.44);
 
-        vec3 sky = mix(horizonCol, midSkyCol, smoothstep(0.0, 0.34, hPos));
-        sky = mix(sky, zenithCol, smoothstep(0.24, 0.92, hPos));
+        vec3 sky = mix(horizonCol, midSkyCol, smoothstep(0.0, 0.30, hPos));
+        sky = mix(sky, zenithCol, smoothstep(0.22, 0.88, hPos));
 
         // Subtle warm Mie scattering around the sun + horizon band
         float sunCos = max(dot(dir, uSunDir), 0.0);
         float mieWide = pow(sunCos, 5.0) * 0.24;
         float mieTight = pow(sunCos, 42.0) * 0.45;
         float sunDisc = smoothstep(0.9986, 0.9995, sunCos);
-        sky = mix(sky, warmMistCol, pow(1.0 - hPos, 5.0) * 0.35 + mieWide * 0.45);
-        sky += vec3(1.0, 0.94, 0.82) * (mieWide * 0.35 + mieTight);
-        sky += vec3(1.0, 0.98, 0.90) * sunDisc * 2.4;
+        sky = mix(sky, warmMistCol, pow(1.0 - hPos, 5.5) * 0.24 + mieWide * 0.38);
+        sky += vec3(1.0, 0.93, 0.78) * (mieWide * 0.34 + mieTight);
+        sky += vec3(1.0, 0.98, 0.88) * sunDisc * 2.4;
 
         // Soft drifting tropical cumulus clouds above the horizon (single-pass on LOW for fast fillrate)
         if (hPos > 0.02) {
@@ -234,9 +234,9 @@ export function createAtmosphericSkyDome(
           float horizonFade = smoothstep(0.02, 0.20, hPos) * (1.0 - smoothstep(0.72, 0.98, hPos) * 0.35);
           cloudDensity *= horizonFade * 0.78;
 
-          // Silver lining toward the sun, cool shaded undersides
-          vec3 cloudBright = mix(vec3(0.98, 0.99, 1.0), vec3(1.0, 0.96, 0.89), pow(sunCos, 3.0) * 0.65);
-          vec3 cloudShade = vec3(0.73, 0.80, 0.88);
+          // Silver lining toward the sun, richer cool-blue shaded undersides
+          vec3 cloudBright = mix(vec3(0.99, 1.0, 1.0), vec3(1.0, 0.96, 0.86), pow(sunCos, 3.0) * 0.65);
+          vec3 cloudShade = vec3(0.62, 0.74, 0.88);
           vec3 cloudCol = mix(cloudShade, cloudBright, smoothstep(0.35, 0.82, c2 + pow(sunCos, 4.0) * 0.35));
           sky = mix(sky, cloudCol, cloudDensity);
         }

@@ -51,9 +51,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(Number.isFinite(bounds.min.x)).toBe(true);
     expect(Number.isFinite(bounds.max.x)).toBe(true);
     expect(Number.isFinite(bounds.max.y)).toBe(true);
-    // Must stay strictly West of Jl. Dipati Ukur asphalt (x <= -46.8) and North of z = -23.5
+    // Must stay strictly West of Jl. Dipati Ukur asphalt (x <= -46.8) and North of z = -22.6 (shifted +0.8m South with Miracle for widened basement ramp)
     expect(bounds.max.x).toBeLessThanOrEqual(-46.8);
-    expect(bounds.max.z).toBeLessThanOrEqual(-23.5);
+    expect(bounds.max.z).toBeLessThanOrEqual(-22.6);
 
     // Real-life broad horizontal UNIKOM Smart Building proportions (54.4m wide x 37.0m tall, W/H ~ 1.47 — never skinny!)
     const graniteBase = handle.group.getObjectByName('UnikomSmartBuildingGraniteBase')!;
@@ -153,13 +153,58 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
 
     const basementGarage = handle.group.getObjectByName('UnikomSmartBasementGarage');
     expect(basementGarage).toBeDefined();
-    expect(handle.group.getObjectByName('UnikomBasementRightCurveWall')).toBeDefined();
-    expect(handle.group.getObjectByName('UnikomSmartBasementCurveContinuation')).toBeDefined();
+    const rightCurveWall = handle.group.getObjectByName('UnikomBasementRightCurveWall');
+    const curveContinuation = handle.group.getObjectByName('UnikomSmartBasementCurveContinuation');
+    expect(rightCurveWall).toBeDefined();
+    expect(curveContinuation).toBeDefined();
     expect(handle.group.getObjectByName('UnikomSmartBasementDrainPipe')).toBeDefined();
     const garageBox = new THREE.Box3().setFromObject(basementGarage!);
     expect(garageBox.min.y).toBeLessThan(-0.14 - 2.2);
     expect(garageBox.max.x - garageBox.min.x).toBeGreaterThanOrEqual(14.0);
     expect(garageBox.max.z - garageBox.min.z).toBeGreaterThanOrEqual(11.0);
+
+    // 3D Raycast sightline & continuity audit from Jl. Dipati Ukur street mouth:
+    // Sweeping 90° right-turn curved wall must completely seal straight-ahead sightlines so zero rays hit any above-floor garage structure (columns, boom gate, kiosk, cars, lights) straight through!
+    const curveBox = new THREE.Box3().setFromObject(rightCurveWall!);
+    const contBox = new THREE.Box3().setFromObject(curveContinuation!);
+    expect(curveBox.min.z).toBeLessThanOrEqual(-64.6);
+    expect(contBox.min.z).toBeLessThanOrEqual(-68.0);
+    expect(contBox.max.z).toBeGreaterThanOrEqual(-65.0);
+
+    handle.group.updateMatrixWorld(true);
+    const streetOrigin = new THREE.Vector3(-44.0, -0.14 + 1.55, -63.2);
+    const raycaster = new THREE.Raycaster();
+    let garageAboveFloorHits = 0;
+    let curveWallHits = 0;
+    let curveContHits = 0;
+    const hasNamedAncestor = (obj: THREE.Object3D | null, targetName: string): boolean => {
+      let cur = obj;
+      while (cur) {
+        if (cur.name === targetName) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+    for (let iz = 0; iz <= 24; iz += 1) {
+      const tz = -61.6 - (iz / 24) * 4.2; // -61.6..-65.8 across widened 4.62m portal mouth
+      for (let iy = 0; iy <= 10; iy += 1) {
+        const ty = -0.14 - 2.1 + (iy / 10) * 2.35; // -0.14-2.1 .. -0.14+0.25 under white lintel
+        const dir = new THREE.Vector3(-60.2, ty, tz).sub(streetOrigin).normalize();
+        raycaster.set(streetOrigin, dir);
+        const hits = raycaster.intersectObject(handle.group, true);
+        if (hits.length === 0) continue;
+        const firstObj = hits[0].object;
+        // Floor slab sits at SW_Y - 2.65 (-2.79); any above-floor hit means a sightline leak into columns/boom/kiosk/cars!
+        if (hasNamedAncestor(firstObj, 'UnikomSmartBasementGarage') && hits[0].point.y > -0.14 - 2.6) {
+          garageAboveFloorHits += 1;
+        }
+        if (hasNamedAncestor(firstObj, 'UnikomBasementRightCurveWall')) curveWallHits += 1;
+        if (hasNamedAncestor(firstObj, 'UnikomSmartBasementCurveContinuation')) curveContHits += 1;
+      }
+    }
+    expect(garageAboveFloorHits).toBe(0);
+    expect(curveWallHits).toBeGreaterThan(20);
+    expect(curveContHits).toBeGreaterThan(0);
 
     const piqieBanner = handle.group.getObjectByName('UnikomMiraclePiqieBanner');
     expect(piqieBanner).toBeDefined();

@@ -778,8 +778,8 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   const { groundY: SW_Y } = options;
   const root = new THREE.Group();
   root.name = 'WarungNasiSpgNeighbor';
-  // Shift Warung Nasi SPG +2.0m South (+Z, to the left) together with Gedung Miracle so Ramp #1 opens cleanly
-  root.position.z = 2.0;
+  // Shift Warung Nasi SPG +2.8m South (+Z, to the left) together with Gedung Miracle so the widened basement ramp & Ramp #1 open cleanly
+  root.position.z = 2.8;
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];

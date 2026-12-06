@@ -454,10 +454,10 @@ function createGroovedDrivewayTexture(): THREE.CanvasTexture | null {
   const { canvas, ctx } = c;
   const rng = createRng(3314);
 
-  ctx.fillStyle = '#b9b6ae';
+  ctx.fillStyle = '#928c84';
   ctx.fillRect(0, 0, 256, 256);
 
-  ctx.strokeStyle = 'rgba(60, 62, 58, 0.42)';
+  ctx.strokeStyle = 'rgba(42, 44, 42, 0.5)';
   ctx.lineWidth = 3.2;
   for (let i = -256; i < 512; i += 20) {
     ctx.beginPath();
@@ -467,8 +467,8 @@ function createGroovedDrivewayTexture(): THREE.CanvasTexture | null {
     ctx.stroke();
   }
   for (let i = 0; i < 900; i += 1) {
-    const v = 140 + Math.floor(rng() * 58);
-    ctx.fillStyle = `rgba(${v}, ${v - 2}, ${v - 6}, 0.18)`;
+    const v = 110 + Math.floor(rng() * 48);
+    ctx.fillStyle = `rgba(${v + 2}, ${v}, ${v - 4}, 0.22)`;
     ctx.fillRect(rng() * 256, rng() * 256, 2, 2);
   }
   return configureRepeatTex(canvas, 3.2, 2.6, true);
@@ -1083,29 +1083,46 @@ export function buildUnikomSmartBuilding(
     if (!c) return null;
     const { canvas, ctx } = c;
     const rng = createRng(6391);
-    ctx.fillStyle = '#aeb3b8';
+    ctx.fillStyle = '#756f67';
     ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 3600; i += 1) {
+    for (let i = 0; i < 4800; i += 1) {
       const gx = rng() * 512;
       const gy = rng() * 512;
-      const v = 148 + Math.floor(rng() * 48);
-      ctx.fillStyle = `rgba(${v}, ${v + 1}, ${v + 2}, 0.24)`;
-      ctx.fillRect(gx, gy, 2 + rng() * 2, 2 + rng() * 2);
+      const v = 92 + Math.floor(rng() * 44);
+      ctx.fillStyle = `rgba(${v + 4}, ${v}, ${v - 5}, 0.28)`;
+      ctx.fillRect(gx, gy, 2 + rng() * 2.5, 2 + rng() * 2.5);
     }
-    for (let x = 0; x < 512; x += 16) {
-      ctx.fillStyle = 'rgba(58, 62, 66, 0.36)';
-      ctx.fillRect(x, 0, 4, 512);
-      ctx.fillStyle = 'rgba(232, 236, 238, 0.28)';
-      ctx.fillRect(x + 4, 0, 2, 512);
+    for (const ty of [148, 364]) {
+      const grad = ctx.createLinearGradient(0, ty - 62, 0, ty + 62);
+      grad.addColorStop(0, 'rgba(34, 36, 38, 0)');
+      grad.addColorStop(0.5, 'rgba(34, 36, 38, 0.28)');
+      grad.addColorStop(1, 'rgba(34, 36, 38, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, ty - 62, 512, 124);
     }
-    return configureRepeatTex(canvas, 3.0, 1.2, true);
+    for (let x = 0; x < 512; x += 28) {
+      ctx.fillStyle = 'rgba(28, 30, 32, 0.58)';
+      ctx.fillRect(x, 0, 6, 512);
+      ctx.fillStyle = 'rgba(154, 148, 138, 0.24)';
+      ctx.fillRect(x + 6, 0, 2.5, 512);
+    }
+    return configureRepeatTex(canvas, 3.2, 1.2, true);
   })();
   const groovedFlareMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: groovedFlareTex ?? undefined,
-      roughness: 0.9,
+      roughness: 0.92,
       metalness: 0.02,
+    })
+  );
+  const southRampFlareMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: groovedFlareTex ?? undefined,
+      roughness: 0.92,
+      metalness: 0.02,
+      vertexColors: true,
     })
   );
   const lobbyDrivewayMat = trackMat(
@@ -1147,6 +1164,28 @@ export function buildUnikomSmartBuilding(
   );
   const basementConcreteMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.92, metalness: 0.04 })
+  );
+  const rampRetainConcreteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x9fa5ab, roughness: 0.91, metalness: 0.02 })
+  );
+  const darkStackedStoneMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x35383b,
+      map: stoneWallTex ?? undefined,
+      roughness: 0.94,
+      metalness: 0.03,
+    })
+  );
+  const pebbleWashApronMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x979a94,
+      map: stoneWallTex ?? undefined,
+      roughness: 0.9,
+      metalness: 0.02,
+    })
+  );
+  const innerColumnWhiteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdce0e3, roughness: 0.78, metalness: 0.02 })
   );
   const basementWallMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x262a30, roughness: 0.94, metalness: 0.04 })
@@ -1247,32 +1286,135 @@ export function buildUnikomSmartBuilding(
   const upperFloorH = 3.65; // Real-life horizontal story cadence (29.2m curtain wall)
   const mainTowerTopY = baseH + upperFloors * upperFloorH; // 35.40m (+ sleek canopy -> 37.8m!)
 
-  // Ground forecourt slab trimmed at z = -66.0 (South basement mouth) and z = -118.8 (North basement exit ramp!)
-  addBox(smartGroup, 14.8, 0.16, 52.8, -54.6, SW_Y - 0.08, -92.4, drivewayMat);
+  // Ground forecourt slab trimmed at z = -66.55 (widened South basement ramp mouth) and z = -118.8 (North basement exit ramp!)
+  addBox(smartGroup, 14.8, 0.16, 52.25, -54.6, SW_Y - 0.08, -92.675, drivewayMat);
   // Street-mouth grooved concrete exit apron bridging North basement ramp cleanly onto Jl. Dipati Ukur
   addBox(smartGroup, 5.3, 0.16, 3.4, -49.85, SW_Y - 0.08, -120.5, groovedFlareMat);
 
-  // Seamless North flare of the 6.7m-wide grooved concrete basement ramp (z = -64.92..-65.92 tapering to -65.55 under cantilever, Image 2!)
-  const northRampSteps = 20;
+  // Smooth continuous 3D ribbon builder for curved & angled 2-tone retaining walls (ZERO stair-step notches!)
+  const buildSmoothSmartWallRibbon = (
+    curve: THREE.Curve<THREE.Vector3>,
+    segs: number,
+    halfThick: number,
+    yBotFn: (t: number) => number,
+    yTopFn: (t: number) => number,
+    uScale: number,
+    vScale: number
+  ): THREE.BufferGeometry => {
+    const pos: number[] = [];
+    const uvs: number[] = [];
+    const idx: number[] = [];
+    const pts = curve.getSpacedPoints(segs);
+    const northBot: number[] = [];
+    const northTop: number[] = [];
+    const southBot: number[] = [];
+    const southTop: number[] = [];
+    const pushV = (x: number, y: number, z: number, u: number, v: number): number => {
+      const id = pos.length / 3;
+      pos.push(x, y, z);
+      uvs.push(u, v);
+      return id;
+    };
+    const pushQuad = (a: number, b: number, c: number, d: number) => {
+      idx.push(a, b, c, a, c, d);
+    };
+    for (let i = 0; i <= segs; i += 1) {
+      const t = i / segs;
+      const p = pts[i];
+      const pPrev = pts[Math.max(0, i - 1)];
+      const pNext = pts[Math.min(segs, i + 1)];
+      const tx = pNext.x - pPrev.x;
+      const tz = pNext.z - pPrev.z;
+      const len = Math.hypot(tx, tz) || 1;
+      const nx = -tz / len;
+      const nz = tx / len;
+      const yb = yBotFn(t);
+      const yt = Math.max(yb + 0.01, yTopFn(t));
+      northBot.push(p.x + nx * halfThick, yb, p.z + nz * halfThick);
+      northTop.push(p.x + nx * halfThick, yt, p.z + nz * halfThick);
+      southBot.push(p.x - nx * halfThick, yb, p.z - nz * halfThick);
+      southTop.push(p.x - nx * halfThick, yt, p.z - nz * halfThick);
+    }
+    for (let i = 0; i < segs; i += 1) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const k0 = i * 3;
+      const k1 = (i + 1) * 3;
+      const a = pushV(northBot[k0], northBot[k0 + 1], northBot[k0 + 2], t0 * uScale, (northBot[k0 + 1] - SW_Y) / vScale);
+      const b = pushV(northBot[k1], northBot[k1 + 1], northBot[k1 + 2], t1 * uScale, (northBot[k1 + 1] - SW_Y) / vScale);
+      const c = pushV(northTop[k1], northTop[k1 + 1], northTop[k1 + 2], t1 * uScale, (northTop[k1 + 1] - SW_Y) / vScale);
+      const d = pushV(northTop[k0], northTop[k0 + 1], northTop[k0 + 2], t0 * uScale, (northTop[k0 + 1] - SW_Y) / vScale);
+      pushQuad(a, b, c, d);
+    }
+    for (let i = 0; i < segs; i += 1) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const k0 = i * 3;
+      const k1 = (i + 1) * 3;
+      const a = pushV(southBot[k0], southBot[k0 + 1], southBot[k0 + 2], t0 * uScale, (southBot[k0 + 1] - SW_Y) / vScale);
+      const b = pushV(southTop[k0], southTop[k0 + 1], southTop[k0 + 2], t0 * uScale, (southTop[k0 + 1] - SW_Y) / vScale);
+      const c = pushV(southTop[k1], southTop[k1 + 1], southTop[k1 + 2], t1 * uScale, (southTop[k1 + 1] - SW_Y) / vScale);
+      const d = pushV(southBot[k1], southBot[k1 + 1], southBot[k1 + 2], t1 * uScale, (southBot[k1 + 1] - SW_Y) / vScale);
+      pushQuad(a, b, c, d);
+    }
+    for (let i = 0; i < segs; i += 1) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const k0 = i * 3;
+      const k1 = (i + 1) * 3;
+      const a = pushV(southTop[k0], southTop[k0 + 1], southTop[k0 + 2], t0 * uScale, 0);
+      const b = pushV(northTop[k0], northTop[k0 + 1], northTop[k0 + 2], t0 * uScale, 0.25);
+      const c = pushV(northTop[k1], northTop[k1 + 1], northTop[k1 + 2], t1 * uScale, 0.25);
+      const d = pushV(southTop[k1], southTop[k1 + 1], southTop[k1 + 2], t1 * uScale, 0);
+      pushQuad(a, b, c, d);
+    }
+    {
+      const a = pushV(southBot[0], southBot[1], southBot[2], 0, 0);
+      const b = pushV(northBot[0], northBot[1], northBot[2], 0.25, 0);
+      const c = pushV(northTop[0], northTop[1], northTop[2], 0.25, 1);
+      const d = pushV(southTop[0], southTop[1], southTop[2], 0, 1);
+      pushQuad(a, b, c, d);
+      const k = segs * 3;
+      const e = pushV(southBot[k], southBot[k + 1], southBot[k + 2], 0, 0);
+      const f = pushV(southTop[k], southTop[k + 1], southTop[k + 2], 0, 1);
+      const g = pushV(northTop[k], northTop[k + 1], northTop[k + 2], 0.25, 1);
+      const h = pushV(northBot[k], northBot[k + 1], northBot[k + 2], 0.25, 0);
+      pushQuad(e, f, g, h);
+    }
+    const geo = trackGeo(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  // Seamless North flare of the widened grooved concrete basement ramp (z = -64.91..-66.55 tapering gently to -66.20 under cantilever, extending through curve to -64.80!)
+  const northRampSteps = 26;
   const nrPos: number[] = [];
   const nrNorm: number[] = [];
   const nrUvs: number[] = [];
+  const nrCols: number[] = [];
   const nrIdx: number[] = [];
   for (let i = 0; i <= northRampSteps; i += 1) {
     const t = i / northRampSteps;
-    const rx = -47.3 - t * 12.8;
-    const easeT = t < 0.12 ? (t / 0.12) * 0.06 : 0.06 + ((t - 0.12) / 0.88) * 0.94;
-    const ry = SW_Y + 0.01 - easeT * 2.66;
+    const rx = -47.15 - t * 17.65; // Matches Miracle half seamlessly (-47.15..-64.80, ZERO floor seam!)
+    const slopeT = Math.min(1, t / 0.72);
+    const easeT = slopeT < 0.12 ? (slopeT / 0.12) * 0.06 : 0.06 + ((slopeT - 0.12) / 0.88) * 0.94;
+    const ry = SW_Y + 0.015 - easeT * 2.665;
     const zIn = -64.91;
-    const zOut = -65.92 + t * 0.37; // -65.92 at street mouth tapering cleanly to -65.55 under cantilever!
+    const zOut = -66.55 + slopeT * 0.35; // -66.55 at street mouth -> -66.20 through wide tunnel throat!
     nrPos.push(rx, ry, zIn, rx, ry, zOut);
     nrNorm.push(0, 0.98, 0, 0, 0.98, 0);
-    const fanShift = Math.max(0, (t - 0.3) / 0.7) * 0.42;
+    const shadowT = Math.max(0, Math.min(1, (t - 0.54) / 0.38));
+    const shade = 1.0 - shadowT * 0.74;
+    nrCols.push(shade, shade, shade * 1.02, shade, shade, shade * 1.02);
+    const fanShift = Math.max(0, (t - 0.22) / 0.78) * 0.65;
     nrUvs.push(
-      t * 1.6 - fanShift * 0.35,
-      (-59.5 - zIn) / 3.2,
-      t * 1.6 - fanShift * 0.75,
-      (-59.5 - zOut) / 3.2
+      t * 1.85 - fanShift * 0.4,
+      (-59.4 - zIn) / 3.4,
+      t * 1.85 - fanShift * 0.85,
+      (-59.4 - zOut) / 3.4
     );
     if (i < northRampSteps) {
       const b = i * 2;
@@ -1284,67 +1426,46 @@ export function buildUnikomSmartBuilding(
   northRampGeo.setAttribute('position', new THREE.Float32BufferAttribute(nrPos, 3));
   northRampGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nrNorm, 3));
   northRampGeo.setAttribute('uv', new THREE.Float32BufferAttribute(nrUvs, 2));
+  northRampGeo.setAttribute('color', new THREE.Float32BufferAttribute(nrCols, 3));
   northRampGeo.setIndex(nrIdx);
   northRampGeo.computeVertexNormals();
-  const northRampMesh = new THREE.Mesh(northRampGeo, groovedFlareMat);
+  const northRampMesh = new THREE.Mesh(northRampGeo, southRampFlareMat);
   northRampMesh.receiveShadow = true;
   smartGroup.add(northRampMesh);
 
-  // Smooth Continuation of Curved Two-Tone Retaining Wall hugging East-North inner basement wall
+  // Seamless Continuation of Miracle's Wide Sweeping Concave Two-Tone Curved Wall turning 90° RIGHT (North) into shadowed basement throat!
   const smartCurveContGroup = new THREE.Group();
   smartCurveContGroup.name = 'UnikomSmartBasementCurveContinuation';
   const contCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-60.05, SW_Y, -65.55),
-    new THREE.Vector3(-60.15, SW_Y, -66.9),
-    new THREE.Vector3(-60.15, SW_Y, -68.2)
+    new THREE.Vector3(-65.0, SW_Y, -64.82),
+    new THREE.Vector3(-65.7, SW_Y, -66.8),
+    new THREE.Vector3(-65.9, SW_Y, -69.2)
   );
-  const contSegs = 6;
-  const contPts = contCurve.getSpacedPoints(contSegs);
-  for (let i = 0; i < contSegs; i += 1) {
-    const p0 = contPts[i];
-    const p1 = contPts[i + 1];
+  const contLowerMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(contCurve, 12, 0.19, () => SW_Y - 2.68, () => SW_Y - 1.25, 2.4, 2.0),
+    rampRetainConcreteMat
+  );
+  contLowerMesh.castShadow = true;
+  contLowerMesh.receiveShadow = true;
+  const contUpperMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(contCurve, 12, 0.2, () => SW_Y - 1.25, () => SW_Y + 0.4, 2.8, 1.4),
+    darkStackedStoneMat
+  );
+  contUpperMesh.castShadow = true;
+  contUpperMesh.receiveShadow = true;
+  smartCurveContGroup.add(contLowerMesh, contUpperMesh);
+
+  const contPts = contCurve.getSpacedPoints(12);
+  for (const idxBox of [3, 8]) {
+    const p0 = contPts[idxBox];
+    const p1 = contPts[idxBox + 1];
     const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
-    const dx = p1.x - p0.x;
-    const dz = p1.z - p0.z;
-    const segLen = Math.hypot(dx, dz) + 0.08;
-    const yaw = -Math.atan2(dz, dx);
-
-    const lowerSeg = addBox(
-      smartCurveContGroup,
-      segLen,
-      1.37,
-      0.36,
-      mid.x,
-      SW_Y - 2.035,
-      mid.z,
-      basementConcreteMat,
-      undefined,
-      true
-    );
-    lowerSeg.rotation.y = yaw;
-
-    const stoneSeg = addBox(
-      smartCurveContGroup,
-      segLen,
-      1.6,
-      0.38,
-      mid.x,
-      SW_Y - 0.55,
-      mid.z,
-      rockMoundMat,
-      undefined,
-      true
-    );
-    stoneSeg.rotation.y = yaw;
-
-    if (i === 1 || i === 4) {
-      const lightBox = new THREE.Group();
-      lightBox.position.set(mid.x, SW_Y - 1.85, mid.z);
-      lightBox.rotation.y = yaw;
-      addBox(lightBox, 0.16, 0.1, 0.05, 0, 0, -0.19, darkMetalMat);
-      addBox(lightBox, 0.11, 0.05, 0.02, 0, 0, -0.215, basementLampMat);
-      smartCurveContGroup.add(lightBox);
-    }
+    const yaw = -Math.atan2(p1.z - p0.z, p1.x - p0.x);
+    const lightBox = new THREE.Group();
+    lightBox.position.set(mid.x, SW_Y - 1.72, mid.z);
+    lightBox.rotation.y = yaw;
+    addBox(lightBox, 0.15, 0.1, 0.06, 0, 0, -0.2, darkMetalMat);
+    smartCurveContGroup.add(lightBox);
   }
   // Curved inner right-hand concrete guide curb turning North around cantilevered corner
   const innerCurb = addBox(
@@ -1354,58 +1475,159 @@ export function buildUnikomSmartBuilding(
     1.7,
     -59.68,
     SW_Y - 2.35,
-    -66.38,
-    basementConcreteMat
+    -67.15,
+    rampRetainConcreteMat
   );
   innerCurb.rotation.y = -0.09;
   smartGroup.add(smartCurveContGroup);
 
-  // Thick Black PVC L-Shaped Drainage Elbow Pipe mounted at inner right cantilevered corner (Photos 1, 2, 3!)
+  // Sturdy matte-white inner concrete corner column + clearly visible Thick Black PVC L-Shaped Drainage Pipe + Bold Cascading White-Flowering Shrub (Image 2!)
   const drainPipeGroup = new THREE.Group();
   drainPipeGroup.name = 'UnikomSmartBasementDrainPipe';
-  drainPipeGroup.position.set(-59.2, SW_Y, -65.45);
+  // Sturdy matte off-white inner concrete corner column flush at right edge of wide 4.62m tunnel throat
+  addBox(drainPipeGroup, 0.64, 2.98, 0.64, -59.55, SW_Y - 1.17, -66.35, innerColumnWhiteMat, undefined, true);
+  // Thick matte black PVC L-shaped drainage elbow clearly visible hugging the front/inner corner of the white column
   const pipeVert = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 1.55, 10)),
+    trackGeo(new THREE.CylinderGeometry(0.105, 0.105, 1.56, 12)),
     darkMetalMat
   );
-  pipeVert.position.set(0, -0.38, 0);
+  pipeVert.position.set(-59.16, SW_Y - 0.36, -66.15);
   const pipeElbow = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.18, 0.085, 8, 12, Math.PI / 2)),
+    trackGeo(new THREE.TorusGeometry(0.2, 0.105, 8, 12, Math.PI / 2)),
     darkMetalMat
   );
   pipeElbow.rotation.y = Math.PI / 2;
-  pipeElbow.position.set(-0.18, -1.15, 0);
+  pipeElbow.position.set(-59.36, SW_Y - 1.14, -66.15);
   const pipeStub = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 0.36, 10)),
+    trackGeo(new THREE.CylinderGeometry(0.105, 0.105, 0.36, 12)),
     darkMetalMat
   );
   pipeStub.rotation.z = Math.PI / 2;
-  pipeStub.position.set(-0.36, -1.33, 0);
+  pipeStub.position.set(-59.54, SW_Y - 1.34, -66.15);
   drainPipeGroup.add(pipeVert, pipeElbow, pipeStub);
+
+  // Bold lush overhanging white-blossoming shrub tumbling clearly forward over the cantilevered corner right above the black pipe (Image 2!)
+  const overhangRng = createRng(7419);
+  const leafGeo = trackGeo(new THREE.DodecahedronGeometry(0.28, 1));
+  const bloomGeo = trackGeo(new THREE.DodecahedronGeometry(0.16, 0));
+  for (let i = 0; i < 46; i += 1) {
+    const bx = -57.75 - overhangRng() * 1.75;
+    const by = SW_Y + 0.32 + overhangRng() * 2.15;
+    const bz = -64.35 - overhangRng() * 1.9;
+    const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? bonsaiDeepMat : bonsaiDarkMat);
+    const ls = 0.78 + overhangRng() * 0.9;
+    leaf.scale.set(ls, ls * 0.9, ls);
+    leaf.position.set(bx, by, bz);
+    drainPipeGroup.add(leaf);
+    if (i % 4 !== 0) {
+      const bloom = new THREE.Mesh(bloomGeo, kambojaWhiteMat);
+      const bs = 0.8 + overhangRng() * 0.75;
+      bloom.scale.set(bs, bs * 0.85, bs);
+      bloom.position.set(
+        bx + 0.12 + (overhangRng() - 0.3) * 0.24,
+        by + (overhangRng() - 0.5) * 0.26,
+        bz + (overhangRng() - 0.4) * 0.26
+      );
+      drainPipeGroup.add(bloom);
+    }
+  }
   smartGroup.add(drainPipeGroup);
 
-  // Image 2 exact right-hand sloped white-coped concrete retaining wing-wall (angles from -65.94 at street to -65.55 under cantilever!)
-  const northRetainWall = addBox(smartGroup, 10.6, 2.75, 0.26, -53.2, SW_Y - 1.25, -65.74, basementConcreteMat);
-  northRetainWall.rotation.y = -0.036;
-  const southWingCurb = addBox(smartGroup, 5.2, 0.42, 0.26, -51.0, SW_Y + 0.16, -65.84, rockMoundMat);
-  southWingCurb.rotation.z = -0.065;
-  southWingCurb.rotation.y = -0.036;
-  const southWingCap = addBox(smartGroup, 5.28, 0.08, 0.34, -51.0, SW_Y + 0.38, -65.84, crispWhiteTrimMat);
-  southWingCap.rotation.z = -0.065;
-  southWingCap.rotation.y = -0.036;
-  const innerWingCap = addBox(smartGroup, 4.8, 0.08, 0.32, -55.8, SW_Y + 0.22, -65.62, crispWhiteTrimMat);
-  innerWingCap.rotation.y = -0.036;
-  const hydrantPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.055, 0.065, 0.82, 10)),
-    redFlagMat
+  // Smooth Continuous Non-Jagged Two-Tone Right-Hand Retaining Wall (lower matte light-grey concrete + upper rough dark-charcoal stacked stone, ZERO stair-steps!)
+  const rightWallCurve = new THREE.LineCurve3(
+    new THREE.Vector3(-48.6, SW_Y, -66.55),
+    new THREE.Vector3(-59.4, SW_Y, -66.2)
   );
-  hydrantPole.position.set(-56.8, SW_Y + 0.44, -66.15);
-  const hydrantCap = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.065, 8, 6)),
-    redFlagMat
+  const rightTopY = (t: number): number => SW_Y + 0.04 + t * 0.38;
+  const rightSplitY = (t: number): number => {
+    const topY = rightTopY(t);
+    const smoothT = t * t * (3 - 2 * t);
+    const stoneH = 0.08 + smoothT * 1.56;
+    return topY - stoneH;
+  };
+  const rightLowerMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(rightWallCurve, 18, 0.17, () => SW_Y - 2.68, rightSplitY, 3.6, 2.0),
+    rampRetainConcreteMat
   );
-  hydrantCap.position.set(-56.8, SW_Y + 0.86, -66.15);
-  smartGroup.add(hydrantPole, hydrantCap);
+  rightLowerMesh.castShadow = true;
+  rightLowerMesh.receiveShadow = true;
+  const rightUpperMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(rightWallCurve, 18, 0.18, rightSplitY, rightTopY, 4.0, 1.4),
+    darkStackedStoneMat
+  );
+  rightUpperMesh.castShadow = true;
+  rightUpperMesh.receiveShadow = true;
+  const rightRimMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(rightWallCurve, 18, 0.19, rightTopY, (t) => rightTopY(t) + 0.055, 3.6, 0.5),
+    pebbleWashApronMat
+  );
+  smartGroup.add(rightLowerMesh, rightUpperMesh, rightRimMesh);
+
+  // Small circular dark drainage weep holes on smooth lower matte grey concrete right wall
+  for (const wt of [0.28, 0.68]) {
+    const pt = rightWallCurve.getPoint(wt);
+    const rWeep = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 8)),
+      darkMetalMat
+    );
+    rWeep.rotation.x = Math.PI / 2;
+    rWeep.position.set(pt.x, SW_Y - 1.05 - wt * 0.85, pt.z + 0.18);
+    smartGroup.add(rWeep);
+  }
+
+  // Short vertical matte-grey concrete buttress pier projecting cleanly from the right retaining wall (exact Images 1, 2, 3 detail!)
+  const rightButtress = addBox(
+    smartGroup,
+    0.34,
+    1.35,
+    0.26,
+    -54.2,
+    SW_Y - 0.65,
+    -66.22,
+    rampRetainConcreteMat,
+    undefined,
+    true
+  );
+  rightButtress.rotation.y = -0.032;
+
+  // Triangular sloped pebble-wash concrete wing apron bridging the right retaining wall mouth smoothly onto the street/lobby entry (proper outward +Y/+Z winding!)
+  const wingGeo = trackGeo(new THREE.BufferGeometry());
+  const wingVerts = new Float32Array([
+    // Top sloped triangular/trapezoidal face (+Y upward normal)
+    -47.25, SW_Y + 0.02, -66.55,
+    -52.6, SW_Y + 0.16, -67.35,
+    -52.6, SW_Y + 0.18, -66.4,
+    -47.25, SW_Y + 0.02, -66.55,
+    -48.2, SW_Y + 0.03, -67.35,
+    -52.6, SW_Y + 0.16, -67.35,
+    // Front ramp-facing sloped wedge side (+Z outward toward ramp)
+    -47.25, SW_Y + 0.02, -66.55,
+    -52.6, SW_Y + 0.18, -66.4,
+    -52.6, SW_Y - 0.88, -66.4,
+  ]);
+  wingGeo.setAttribute('position', new THREE.BufferAttribute(wingVerts, 3));
+  wingGeo.computeVertexNormals();
+  const rightWingApron = new THREE.Mesh(wingGeo, pebbleWashApronMat);
+  rightWingApron.receiveShadow = true;
+  smartGroup.add(rightWingApron);
+
+  // Orange-and-white safety traffic cone on the right paved lobby entrance (exact Images 2 & 3 foreground right!)
+  const lobbyCone = new THREE.Group();
+  lobbyCone.position.set(-49.6, SW_Y + 0.032, -67.35);
+  addBox(lobbyCone, 0.36, 0.04, 0.36, 0, 0.02, 0, darkMetalMat);
+  const coneBody = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(0.14, 0.62, 12)),
+    coneOrangeMat
+  );
+  coneBody.position.y = 0.35;
+  coneBody.castShadow = true;
+  const coneStripe = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.072, 0.098, 0.15, 12)),
+    crispWhiteTrimMat
+  );
+  coneStripe.position.y = 0.39;
+  lobbyCone.add(coneBody, coneStripe);
+  smartGroup.add(lobbyCone);
 
   // =========================================================================
   // 2B. PHOTO-EXACT 1-CAR-WIDE (3.20m) S-CURVED GRANITE COBBLE LOBBY ACCESS DRIVEWAY
@@ -1566,8 +1788,8 @@ export function buildUnikomSmartBuilding(
   // Poured dark-concrete basement garage floor slab & dim structural ceiling
   addBox(basementGarageGroup, 15.6, 0.16, 12.0, -67.7, bmFloorY - 0.08, -70.4, basementConcreteMat);
   addBox(basementGarageGroup, 15.6, 0.22, 12.0, -67.7, bmCeilY + 0.11, -70.4, basementCeilingMat);
-  // Concrete perimeter walls (East wall x = -60.0 from z = -65.6..-76.3 so z = -64.4..-65.6 stays OPEN to the wide 3.5m ramp portal!)
-  addBox(basementGarageGroup, 0.28, bmWallH, 10.7, -60.0, bmWallMidY, -70.95, basementWallMat);
+  // Concrete perimeter walls (East wall x = -60.0 from z = -66.45..-76.3 so z = -64.4..-66.45 stays OPEN for the widened 4.62m ramp portal!)
+  addBox(basementGarageGroup, 0.28, bmWallH, 9.85, -60.0, bmWallMidY, -71.375, basementWallMat);
   addBox(basementGarageGroup, 0.28, bmWallH, 12.2, -75.5, bmWallMidY, -70.4, basementWallMat);
   addBox(basementGarageGroup, 15.8, bmWallH, 0.28, -67.7, bmWallMidY, -76.3, basementWallMat);
 
@@ -1576,11 +1798,11 @@ export function buildUnikomSmartBuilding(
     addBox(basementGarageGroup, 0.42, 0.34, 11.8, bx, bmCeilY - 0.15, -70.4, basementWallMat);
   }
   for (const [cx, cz] of [
-    [-60.5, -64.8],
-    [-64.8, -64.8],
-    [-69.6, -64.8],
-    [-64.8, -70.4],
-    [-69.6, -70.4],
+    [-60.5, -68.4],
+    [-64.8, -68.4],
+    [-69.6, -68.4],
+    [-64.8, -71.6],
+    [-69.6, -71.6],
     [-64.8, -75.6],
   ] as const) {
     addBox(basementGarageGroup, 0.52, bmWallH, 0.52, cx, bmWallMidY, cz, basementWallMat);
@@ -1588,21 +1810,21 @@ export function buildUnikomSmartBuilding(
   }
 
   // Painted white car parking bay stripes (6 full-size stalls along West wall + 2 along North wall) & yellow directional entry arrows!
-  for (const pz of [-65.2, -67.8, -70.4, -73.0, -75.6]) {
+  for (const pz of [-68.2, -70.6, -73.0, -75.4]) {
     addBox(basementGarageGroup, 5.1, 0.014, 0.1, -72.6, bmFloorY + 0.01, pz, basementPaintLineMat);
   }
-  addBox(basementGarageGroup, 0.1, 0.014, 10.6, -70.05, bmFloorY + 0.01, -70.4, basementPaintLineMat);
-  // Yellow painted driving lane center dashes & entry directional arrow
-  for (const az of [-64.5, -67.5, -70.5, -73.5]) {
+  addBox(basementGarageGroup, 0.1, 0.014, 7.6, -70.05, bmFloorY + 0.01, -71.8, basementPaintLineMat);
+  // Yellow painted driving lane center dashes (recessed around the right-hand curve!)
+  for (const az of [-68.4, -70.8, -73.2, -75.2]) {
     addBox(basementGarageGroup, 0.12, 0.014, 1.4, -65.2, bmFloorY + 0.01, az, basementYellowLineMat);
   }
-  addBox(basementGarageGroup, 1.8, 0.014, 0.18, -63.0, bmFloorY + 0.01, -63.8, basementYellowLineMat);
+  addBox(basementGarageGroup, 0.18, 0.014, 1.8, -62.8, bmFloorY + 0.01, -68.6, basementYellowLineMat);
 
-  // Automatic yellow-black parking barrier boom gate (open at 45° for clear passage!) & compact ticket dispenser kiosk
-  addBox(basementGarageGroup, 0.38, 1.12, 0.34, -61.3, bmFloorY + 0.56, -64.75, unikomBlueMat);
-  addBox(basementGarageGroup, 0.24, 0.32, 0.06, -61.3, bmFloorY + 0.88, -64.56, basementLampMat);
-  const boomArm = addBox(basementGarageGroup, 0.08, 0.08, 2.35, -61.3, bmFloorY + 1.72, -63.72, basementHazardMat);
-  boomArm.rotation.x = -0.68;
+  // Automatic yellow-black parking barrier boom gate & compact ticket dispenser kiosk positioned past the 90° right turn (hidden from street view!)
+  addBox(basementGarageGroup, 0.34, 1.12, 0.38, -61.3, bmFloorY + 0.56, -68.5, unikomBlueMat);
+  addBox(basementGarageGroup, 0.06, 0.32, 0.24, -61.49, bmFloorY + 0.88, -68.5, basementLampMat);
+  const boomArm = addBox(basementGarageGroup, 2.35, 0.08, 0.08, -62.55, bmFloorY + 1.72, -68.5, basementHazardMat);
+  boomArm.rotation.z = 0.68;
 
   // Illuminated interior basement sign ("PARKIR BASEMENT UNIKOM • MAKS 10 KM/JAM") mounted on North wall
   const bmSignTex = trackTex(
@@ -1622,19 +1844,19 @@ export function buildUnikomSmartBuilding(
   bmSignFace.position.set(-67.5, bmFloorY + 2.35, -76.02);
   basementGarageGroup.add(bmSignFace);
 
-  // Dim underground lighting: 6 cool-white glowing fluorescent ceiling strips + 1 subtle PointLight (dimmer than outdoor daylight!)
+  // Dim underground lighting: 6 cool-white glowing fluorescent ceiling strips + 1 subtle PointLight recessed past the right turn!
   for (const [lx, lz] of [
-    [-62.6, -66.8],
-    [-67.6, -66.8],
-    [-72.4, -66.8],
-    [-62.6, -73.2],
-    [-67.6, -73.2],
-    [-72.4, -73.2],
+    [-62.6, -69.2],
+    [-67.6, -69.2],
+    [-72.4, -69.2],
+    [-62.6, -73.6],
+    [-67.6, -73.6],
+    [-72.4, -73.6],
   ] as const) {
     addBox(basementGarageGroup, 1.6, 0.06, 0.22, lx, bmCeilY - 0.06, lz, basementLampMat);
   }
-  const bmLight = new THREE.PointLight(0xdbeafe, 2.4, 18, 2);
-  bmLight.position.set(-66.8, bmCeilY - 0.35, -69.6);
+  const bmLight = new THREE.PointLight(0xdbeafe, 1.5, 16, 2);
+  bmLight.position.set(-67.2, bmCeilY - 0.35, -71.2);
   basementGarageGroup.add(bmLight);
 
   // 2 neatly parked basement cars tucked inside deep West stalls (leaving wide 4.8m maneuvering aisle completely clear!)
@@ -1679,11 +1901,10 @@ export function buildUnikomSmartBuilding(
     'UnikomSmartBuildingGraniteBase',
     true
   );
-  // Ground-level black-granite skirt along z = -65.6..-118.8 (leaves z = -64.4..-65.6 cantilevered open into basement!)
-  addBox(smartGroup, 22.0, 0.46, 53.2, eastFaceX - 11.0, SW_Y + 0.21, -92.2, blackGraniteMat, undefined, true);
-  // Crisp white concrete underside soffit on the cantilevered South corner + black vertical drainpipe (exact Image 2!)
-  addBox(smartGroup, 3.8, 0.12, 1.35, -59.9, SW_Y + 0.42, -64.95, crispWhiteTrimMat);
-  addBox(smartGroup, 0.1, 1.85, 0.1, -58.28, SW_Y - 0.55, -65.48, darkMetalMat);
+  // Ground-level black-granite skirt along z = -66.45..-118.8 (leaves z = -64.4..-66.45 cantilevered open for the widened basement ramp!)
+  addBox(smartGroup, 22.0, 0.46, 52.35, eastFaceX - 11.0, SW_Y + 0.21, -92.625, blackGraniteMat, undefined, true);
+  // Crisp matte white concrete underside soffit covering the widened cantilevered South corner
+  addBox(smartGroup, 3.8, 0.14, 2.08, -59.9, SW_Y + 0.42, -65.42, crispWhiteTrimMat);
   // Crisp white horizontal belt-course separating black granite podium from 8 upper stories
   addBox(smartGroup, 22.5, 0.54, 54.8, eastFaceX - 10.8, SW_Y + baseH + 0.27, smartCenterZ, crispWhiteTrimMat);
 
@@ -1693,15 +1914,11 @@ export function buildUnikomSmartBuilding(
     addBox(smartGroup, 0.25, 0.09, 1.19, eastFaceX + 0.06, SW_Y + 3.65, wz, darkMetalMat);
   }
   // Photo 5 & 6 exact South-facing black-granite return wall (z = -64.40) facing PIQIE & Ramp #2:
-  // 3 tall sea-green glass slits projecting 2.0m forward past recessed PIQIE + white lower fascia lip with campus warning plaques + drainage pipe!
+  // 3 tall sea-green glass slits projecting 2.0m forward past recessed PIQIE (clean edge — no floating lip or red/blue plaques!)
   for (const sx of [-58.95, -60.2, -61.45]) {
     addBox(smartGroup, 0.92, 5.15, 0.18, sx, SW_Y + 2.95, -64.36, emeraldLobbyGlassMat);
     addBox(smartGroup, 0.96, 0.08, 0.21, sx, SW_Y + 3.65, -64.35, darkMetalMat);
   }
-  addBox(smartGroup, 3.6, 0.42, 0.16, -60.0, SW_Y + 0.36, -64.36, crispWhiteTrimMat);
-  addBox(smartGroup, 0.56, 0.28, 0.05, -58.85, SW_Y + 0.36, -64.26, unikomBlueMat);
-  addBox(smartGroup, 0.52, 0.28, 0.05, -59.58, SW_Y + 0.36, -64.26, redFlagMat);
-  addBox(smartGroup, 0.1, 1.65, 0.1, -58.28, SW_Y - 0.55, -64.32, darkMetalMat);
   // 3 Wide double-height sea-green glass bays under EACH broad flat glass wing
   for (const wz of [-72.6, -76.6, -80.6, -102.6, -106.6, -110.6]) {
     addBox(smartGroup, 0.22, 4.95, 2.95, eastFaceX + 0.04, SW_Y + 2.76, wz, emeraldLobbyGlassMat);

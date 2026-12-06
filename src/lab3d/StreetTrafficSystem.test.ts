@@ -744,7 +744,7 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     expect(bounds.max.x).toBeLessThanOrEqual(-47.1);
     expect(bounds.min.x).toBeGreaterThanOrEqual(-76.0);
     expect(bounds.min.z).toBeGreaterThanOrEqual(-65.0);
-    expect(bounds.max.z).toBeLessThanOrEqual(-23.8);
+    expect(bounds.max.z).toBeLessThanOrEqual(-22.8);
     miracle.dispose();
   });
 });

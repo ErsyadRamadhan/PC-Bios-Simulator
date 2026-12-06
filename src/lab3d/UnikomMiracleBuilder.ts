@@ -380,69 +380,47 @@ function createGroovedBasementRampTexture(): {
   const { ctx: bctx } = bump;
   const rng = createRng(6391);
 
-  ctx.fillStyle = '#aeb3b8';
+  ctx.fillStyle = '#756f67';
   ctx.fillRect(0, 0, 512, 512);
-  bctx.fillStyle = '#929292';
+  bctx.fillStyle = '#888888';
   bctx.fillRect(0, 0, 512, 512);
 
-  // Subtle concrete aggregate mottling
-  for (let i = 0; i < 4200; i += 1) {
+  // Weathered concrete aggregate mottling & subtle dirt patches
+  for (let i = 0; i < 4800; i += 1) {
     const x = rng() * 512;
     const y = rng() * 512;
-    const g = 148 + Math.floor(rng() * 48);
-    ctx.fillStyle = `rgba(${g}, ${g + 1}, ${g + 2}, 0.24)`;
-    ctx.fillRect(x, y, 2 + rng() * 2, 2 + rng() * 2);
+    const g = 92 + Math.floor(rng() * 44);
+    ctx.fillStyle = `rgba(${g + 4}, ${g}, ${g - 5}, 0.28)`;
+    ctx.fillRect(x, y, 2 + rng() * 2.5, 2 + rng() * 2.5);
   }
 
   // Twin subtle darkened car/scooter tire tracks running down the ramp (along U / X)
   for (const ty of [148, 364]) {
-    const grad = ctx.createLinearGradient(0, ty - 54, 0, ty + 54);
-    grad.addColorStop(0, 'rgba(62, 66, 70, 0)');
-    grad.addColorStop(0.5, 'rgba(62, 66, 70, 0.22)');
-    grad.addColorStop(1, 'rgba(62, 66, 70, 0)');
+    const grad = ctx.createLinearGradient(0, ty - 62, 0, ty + 62);
+    grad.addColorStop(0, 'rgba(34, 36, 38, 0)');
+    grad.addColorStop(0.5, 'rgba(34, 36, 38, 0.28)');
+    grad.addColorStop(1, 'rgba(34, 36, 38, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, ty - 54, 512, 108);
+    ctx.fillRect(0, ty - 62, 512, 124);
   }
 
-  // Crisp transverse anti-slip concrete grooves perpendicular to ramp slope (along V / Z)
-  for (let x = 0; x < 512; x += 16) {
-    ctx.fillStyle = 'rgba(58, 62, 66, 0.36)';
-    ctx.fillRect(x, 0, 4, 512);
-    ctx.fillStyle = 'rgba(232, 236, 238, 0.28)';
-    ctx.fillRect(x + 4, 0, 2, 512);
+  // Bolder, wider-spaced transverse anti-slip concrete grooves (matches real-life Photo 2 groove cadence!)
+  for (let x = 0; x < 512; x += 28) {
+    ctx.fillStyle = 'rgba(28, 30, 32, 0.58)';
+    ctx.fillRect(x, 0, 6, 512);
+    ctx.fillStyle = 'rgba(154, 148, 138, 0.24)';
+    ctx.fillRect(x + 6, 0, 2.5, 512);
 
-    bctx.fillStyle = '#383838';
-    bctx.fillRect(x, 0, 4, 512);
-    bctx.fillStyle = '#d4d4d4';
-    bctx.fillRect(x + 4, 0, 3, 512);
+    bctx.fillStyle = '#242424';
+    bctx.fillRect(x, 0, 6, 512);
+    bctx.fillStyle = '#d8d8d8';
+    bctx.fillRect(x + 6, 0, 3, 512);
   }
 
   return {
-    map: configureRepeatTex(diff.canvas, 3.0, 1.2, true),
-    bumpMap: configureRepeatTex(bump.canvas, 3.0, 1.2, false),
+    map: configureRepeatTex(diff.canvas, 3.2, 1.2, true),
+    bumpMap: configureRepeatTex(bump.canvas, 3.2, 1.2, false),
   };
-}
-
-/**
- * Red & white diagonal hazard clearance stripe texture for basement portal lintel beam.
- */
-function createHazardClearanceStripeTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(512, 64);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, 512, 64);
-  ctx.fillStyle = '#dc2626';
-  for (let x = -64; x < 576; x += 64) {
-    ctx.beginPath();
-    ctx.moveTo(x, 64);
-    ctx.lineTo(x + 32, 64);
-    ctx.lineTo(x + 64, 0);
-    ctx.lineTo(x + 32, 0);
-    ctx.closePath();
-    ctx.fill();
-  }
-  return configureRepeatTex(canvas, 2.0, 1.0, true);
 }
 
 /**
@@ -1387,7 +1365,6 @@ export function buildUnikomMiracleBuilding(
     trackTex(groovedRampTex.map);
     trackTex(groovedRampTex.bumpMap);
   }
-  const hazardStripeTex = trackTex(createHazardClearanceStripeTexture());
   const greenTileTex = trackTex(createGreenCeramicTileTexture());
   const miracleConcreteRampTex = trackTex(createMiracleConcreteRampTexture());
   const basementCheckeredTex = trackTex(createBasementCheckeredTileTexture());
@@ -1440,9 +1417,10 @@ export function buildUnikomMiracleBuilding(
       color: 0xffffff,
       map: groovedRampTex?.map ?? undefined,
       bumpMap: groovedRampTex?.bumpMap ?? undefined,
-      bumpScale: 0.028,
-      roughness: 0.9,
+      bumpScale: 0.032,
+      roughness: 0.92,
       metalness: 0.02,
+      vertexColors: true,
     })
   );
   const pouredConcreteWallMat = trackMat(
@@ -1465,14 +1443,6 @@ export function buildUnikomMiracleBuilding(
       emissive: 0xdbeafe,
       emissiveIntensity: 1.35,
       roughness: 0.25,
-    })
-  );
-  const hazardBeamMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: hazardStripeTex ?? undefined,
-      roughness: 0.45,
-      metalness: 0.08,
     })
   );
   const trashBinGreenMat = trackMat(
@@ -1945,7 +1915,7 @@ export function buildUnikomMiracleBuilding(
   };
 
   // +2.0m Southward (+Z / Left) world shift for Gedung Miracle wings so Ramp #1 opens cleanly (~2.7m wide) beside Green Tile Wall
-  const MZ = 2.0;
+  const MZ = 2.8;
 
   // =========================================================================
   // 2. DEEP ICONIC COBBLE-AND-WHITE-GRID FORECOURT PLAZA (x = -59.0 .. -47.2, z = -24.1 .. -56.8)
@@ -2038,7 +2008,7 @@ export function buildUnikomMiracleBuilding(
   bniGroup.name = 'UnikomMiracleBniBranch';
 
   // Left (South) white return wall behind planter + electric kWh meter box & conduit pipes (z = -24.20 .. -24.88)
-  const atmZ = -27.21;
+  const atmZ = -26.41;
   addBox(bniGroup, 2.4, 2.96, 0.68, -56.6, SW_Y + 1.48, -24.54, whiteStuccoMat, undefined, true);
   addBox(bniGroup, 0.34, 0.44, 0.14, -56.55, SW_Y + 2.22, -24.18, darkMetalMat);
   addBox(bniGroup, 0.9, 0.04, 0.04, -56.1, SW_Y + 2.02, -24.19, darkMetalMat);
@@ -2820,6 +2790,7 @@ export function buildUnikomMiracleBuilding(
       addBox(rightBayGroup, 0.72, 0.52, 0.32, ax, SW_Y + by + 0.32, -62.3, acUnitMat, undefined, true);
     }
   }
+  rightBayGroup.position.z = 0.8;
   miracleGroup.add(rightBayGroup);
 
   // =========================================================================
@@ -3214,6 +3185,7 @@ export function buildUnikomMiracleBuilding(
   );
   greenWallCol.position.set(-58.38, SW_Y + 3.05, greenWallZ);
   greenTileWallGroup.add(greenWallCol);
+  greenTileWallGroup.position.z = 0.8;
   landscapeGroup.add(greenTileWallGroup);
 
   // 7C-2. Ramp #1 — Full-Width Miracle Gated Concrete Basement Driveway + Silver Wrought-Iron Double Gate + Basement Stairs
@@ -3284,6 +3256,7 @@ export function buildUnikomMiracleBuilding(
     const tz = gateCenterZ - gateW * 0.5 + (i * gateW) / 24;
     addBox(ironGateGroup, 0.024, 0.34, 0.024, gateX, SW_Y + 0.95, tz, wroughtIronGateMat);
   }
+  ironGateGroup.position.z = 0.8;
   landscapeGroup.add(ironGateGroup);
 
   // Visible Checkered Basement Landing & 10-Step Underground Basement Staircase behind the full-width Iron Gate
@@ -3312,6 +3285,7 @@ export function buildUnikomMiracleBuilding(
   addBox(behindGateGroup, 0.42, 3.0, 0.42, -61.2, SW_Y - 0.35, gateCenterZ + 2.0, pouredConcreteWallMat);
   addBox(behindGateGroup, 0.22, 0.08, 3.2, -60.2, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
   addBox(behindGateGroup, 0.22, 0.08, 3.2, -64.0, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
+  behindGateGroup.position.z = 0.8;
   landscapeGroup.add(behindGateGroup);
 
   // 7C-3. Sweeping Concave 2-Tone Curved Retaining Wall & Planter (exact Image 2 + Image 4 geometry!)
@@ -3321,9 +3295,9 @@ export function buildUnikomMiracleBuilding(
   planterDividerGroup.name = 'UnikomMiracleRampPlanterDivider';
 
   const planterCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-48.45, SW_Y, -59.75),
-    new THREE.Vector3(-53.6, SW_Y, -61.18),
-    new THREE.Vector3(-59.8, SW_Y, -62.08)
+    new THREE.Vector3(-47.6, SW_Y, -59.6),
+    new THREE.Vector3(-53.5, SW_Y, -60.55),
+    new THREE.Vector3(-59.5, SW_Y, -61.45)
   );
 
   // Seamless custom 3D concrete deck for widened Ramp #1 fitting flush between greenTileWall (-56.55) and curved planterCurve (-59.75..-62.08)!
@@ -3337,7 +3311,7 @@ export function buildUnikomMiracleBuilding(
     const rx = -47.2 - t * 11.55; // -47.2 down to -58.75
     const ry = SW_Y + 0.005 - t * 1.755;
     const curvePt = planterCurve.getPoint(Math.min(1, t * 0.95));
-    const zSouth = greenWallZ + 0.05; // Tucked right under green wall plinth (-56.50)
+    const zSouth = greenWallZ + 0.85; // Tucked right under shifted green wall plinth (-55.70)
     const zNorth = curvePt.z;
     r1Pos.push(rx, ry, zSouth, rx, ry, zNorth);
     r1Norm.push(0, 0.98, 0, 0, 0.98, 0);
@@ -3357,99 +3331,169 @@ export function buildUnikomMiracleBuilding(
   const miracleConcreteRampDeck = new THREE.Mesh(ramp1Geo, miracleConcreteRampMat);
   miracleConcreteRampDeck.receiveShadow = true;
   landscapeGroup.add(miracleConcreteRampDeck);
-  const planterSegs = 16;
-  const pPts = planterCurve.getSpacedPoints(planterSegs);
-  for (let i = 0; i < planterSegs; i += 1) {
-    const p0 = pPts[i];
-    const p1 = pPts[i + 1];
-    const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
-    const dx = p1.x - p0.x;
-    const dz = p1.z - p0.z;
-    const segLen = Math.hypot(dx, dz) + 0.08;
-    const yaw = -Math.atan2(dz, dx);
-    const tMid = (i + 0.5) / planterSegs;
-    // Rises smoothly from low curb beside IN totem (SW_Y + 0.16) to arched crest (SW_Y + 0.62) then tapers to SW_Y - 0.15 under bush!
-    const archCurve = Math.sin(Math.min(1, tMid * 1.25) * Math.PI);
-    const topY = SW_Y + 0.14 + archCurve * 0.52 - tMid * 0.28;
-    const lowerBotY = SW_Y - 2.65;
-    // Iconic Image 2 two-tone split: wedge of black stacked stone on upper band (starting at t >= 0.22), poured grey concrete below!
-    const hasStoneBand = i >= 3;
-    const stoneH = hasStoneBand ? 0.52 + archCurve * 0.34 : 0;
-    const stoneBotY = topY - stoneH;
-
-    const lowerH = Math.max(0.28, stoneBotY - lowerBotY);
-    const lowerSeg = addBox(
-      planterDividerGroup,
-      segLen,
-      lowerH,
-      0.38,
-      mid.x,
-      lowerBotY + lowerH * 0.5,
-      mid.z,
-      pouredConcreteWallMat,
-      undefined,
-      true
-    );
-    lowerSeg.rotation.y = yaw;
-
-    if (hasStoneBand) {
-      const stoneSeg = addBox(
-        planterDividerGroup,
-        segLen,
-        stoneH,
-        0.4,
-        mid.x,
-        stoneBotY + stoneH * 0.5,
-        mid.z,
-        andesiteMat,
-        undefined,
-        true
-      );
-      stoneSeg.rotation.y = yaw;
+  // Smooth continuous 3D ribbon builder for curved 2-tone retaining wall (ZERO stair-step notches!)
+  const buildSmoothWallRibbon = (
+    curve: THREE.Curve<THREE.Vector3>,
+    segs: number,
+    halfThick: number,
+    yBotFn: (t: number) => number,
+    yTopFn: (t: number) => number,
+    uScale: number,
+    vScale: number
+  ): THREE.BufferGeometry => {
+    const pos: number[] = [];
+    const uvs: number[] = [];
+    const idx: number[] = [];
+    const pts = curve.getSpacedPoints(segs);
+    const northBot: number[] = [];
+    const northTop: number[] = [];
+    const southBot: number[] = [];
+    const southTop: number[] = [];
+    const pushV = (x: number, y: number, z: number, u: number, v: number): number => {
+      const id = pos.length / 3;
+      pos.push(x, y, z);
+      uvs.push(u, v);
+      return id;
+    };
+    const pushQuad = (a: number, b: number, c: number, d: number) => {
+      idx.push(a, b, c, a, c, d);
+    };
+    for (let i = 0; i <= segs; i += 1) {
+      const t = i / segs;
+      const p = pts[i];
+      const pPrev = pts[Math.max(0, i - 1)];
+      const pNext = pts[Math.min(segs, i + 1)];
+      const tx = pNext.x - pPrev.x;
+      const tz = pNext.z - pPrev.z;
+      const len = Math.hypot(tx, tz) || 1;
+      // Outward North (-Z) normal for a -X-running curve
+      const nx = -tz / len;
+      const nz = tx / len;
+      const yb = yBotFn(t);
+      const yt = Math.max(yb + 0.01, yTopFn(t));
+      northBot.push(p.x + nx * halfThick, yb, p.z + nz * halfThick);
+      northTop.push(p.x + nx * halfThick, yt, p.z + nz * halfThick);
+      southBot.push(p.x - nx * halfThick, yb, p.z - nz * halfThick);
+      southTop.push(p.x - nx * halfThick, yt, p.z - nz * halfThick);
     }
-
-    const copeSeg = addBox(
-      planterDividerGroup,
-      segLen + 0.04,
-      0.07,
-      0.46,
-      mid.x,
-      topY + 0.035,
-      mid.z,
-      warmCorniceMat
-    );
-    copeSeg.rotation.y = yaw;
-
-    // Round dark drainage weep holes along lower poured-concrete face (exact Image 2!)
-    if (i >= 2 && i <= 13 && i % 3 === 2) {
-      const weep = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 8)),
-        tunnelDarkMat
-      );
-      weep.rotation.x = Math.PI / 2;
-      weep.position.set(mid.x, SW_Y - 0.55 - tMid * 1.15, mid.z - 0.2);
-      planterDividerGroup.add(weep);
+    // North (ramp-facing) face
+    for (let i = 0; i < segs; i += 1) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const k0 = i * 3;
+      const k1 = (i + 1) * 3;
+      const a = pushV(northBot[k0], northBot[k0 + 1], northBot[k0 + 2], t0 * uScale, (northBot[k0 + 1] - SW_Y) / vScale);
+      const b = pushV(northBot[k1], northBot[k1 + 1], northBot[k1 + 2], t1 * uScale, (northBot[k1 + 1] - SW_Y) / vScale);
+      const c = pushV(northTop[k1], northTop[k1 + 1], northTop[k1 + 2], t1 * uScale, (northTop[k1 + 1] - SW_Y) / vScale);
+      const d = pushV(northTop[k0], northTop[k0 + 1], northTop[k0 + 2], t0 * uScale, (northTop[k0 + 1] - SW_Y) / vScale);
+      pushQuad(a, b, c, d);
     }
+    // South (back) face
+    for (let i = 0; i < segs; i += 1) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const k0 = i * 3;
+      const k1 = (i + 1) * 3;
+      const a = pushV(southBot[k0], southBot[k0 + 1], southBot[k0 + 2], t0 * uScale, (southBot[k0 + 1] - SW_Y) / vScale);
+      const b = pushV(southTop[k0], southTop[k0 + 1], southTop[k0 + 2], t0 * uScale, (southTop[k0 + 1] - SW_Y) / vScale);
+      const c = pushV(southTop[k1], southTop[k1 + 1], southTop[k1 + 2], t1 * uScale, (southTop[k1 + 1] - SW_Y) / vScale);
+      const d = pushV(southBot[k1], southBot[k1 + 1], southBot[k1 + 2], t1 * uScale, (southBot[k1 + 1] - SW_Y) / vScale);
+      pushQuad(a, b, c, d);
+    }
+    // Top face
+    for (let i = 0; i < segs; i += 1) {
+      const t0 = i / segs;
+      const t1 = (i + 1) / segs;
+      const k0 = i * 3;
+      const k1 = (i + 1) * 3;
+      const a = pushV(southTop[k0], southTop[k0 + 1], southTop[k0 + 2], t0 * uScale, 0);
+      const b = pushV(northTop[k0], northTop[k0 + 1], northTop[k0 + 2], t0 * uScale, 0.25);
+      const c = pushV(northTop[k1], northTop[k1 + 1], northTop[k1 + 2], t1 * uScale, 0.25);
+      const d = pushV(southTop[k1], southTop[k1 + 1], southTop[k1 + 2], t1 * uScale, 0);
+      pushQuad(a, b, c, d);
+    }
+    // Front East cap (i = 0) & Back West cap (i = segs)
+    {
+      const a = pushV(southBot[0], southBot[1], southBot[2], 0, 0);
+      const b = pushV(northBot[0], northBot[1], northBot[2], 0.25, 0);
+      const c = pushV(northTop[0], northTop[1], northTop[2], 0.25, 1);
+      const d = pushV(southTop[0], southTop[1], southTop[2], 0, 1);
+      pushQuad(a, b, c, d);
+      const k = segs * 3;
+      const e = pushV(southBot[k], southBot[k + 1], southBot[k + 2], 0, 0);
+      const f = pushV(southTop[k], southTop[k + 1], southTop[k + 2], 0, 1);
+      const g = pushV(northTop[k], northTop[k + 1], northTop[k + 2], 0.25, 1);
+      const h = pushV(northBot[k], northBot[k + 1], northBot[k + 2], 0.25, 0);
+      pushQuad(e, f, g, h);
+    }
+    const geo = trackGeo(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  const planterTopY = (t: number): number => {
+    const riseT = Math.min(1, t / 0.44);
+    const smoothRise = riseT * riseT * (3 - 2 * riseT);
+    return SW_Y + 0.12 + smoothRise * 0.28;
+  };
+  const planterSplitY = (t: number): number => {
+    const topY = planterTopY(t);
+    if (t <= 0.16) return topY;
+    const stoneT = Math.min(1, (t - 0.16) / 0.42);
+    const smoothStone = stoneT * stoneT * (3 - 2 * stoneT);
+    // Smooth continuous diagonal stone wedge dipping into level tunnel concrete seam (SW_Y - 1.25)
+    const stoneH = 0.02 + smoothStone * 1.63;
+    return topY - stoneH;
+  };
+
+  const leftLowerMesh = new THREE.Mesh(
+    buildSmoothWallRibbon(planterCurve, 24, 0.19, () => SW_Y - 2.68, planterSplitY, 4.0, 2.0),
+    pouredConcreteWallMat
+  );
+  leftLowerMesh.castShadow = true;
+  leftLowerMesh.receiveShadow = true;
+  planterDividerGroup.add(leftLowerMesh);
+
+  const leftUpperStoneMesh = new THREE.Mesh(
+    buildSmoothWallRibbon(planterCurve, 24, 0.2, planterSplitY, planterTopY, 4.5, 1.4),
+    andesiteMat
+  );
+  leftUpperStoneMesh.castShadow = true;
+  leftUpperStoneMesh.receiveShadow = true;
+  planterDividerGroup.add(leftUpperStoneMesh);
+
+  // Round dark drainage weep holes along smooth lower poured-concrete face (exact Image 2!)
+  for (const wt of [0.16, 0.34, 0.52, 0.72, 0.88]) {
+    const pt = planterCurve.getPoint(wt);
+    const weep = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 8)),
+      tunnelDarkMat
+    );
+    weep.rotation.x = Math.PI / 2;
+    weep.position.set(pt.x, SW_Y - 0.52 - wt * 1.12, pt.z - 0.2);
+    planterDividerGroup.add(weep);
   }
 
-  // 28 spiky reddish-purple & deep-green tropical Rhoeo rosettes cascading along the sloped curved crest (Image 2!)
+  // Low dense tropical Rhoeo groundcover cascading neatly along the sloped curved left planter crest (Image 2!)
   const rhoeoRng = createRng(8291);
-  const bladeGeo = trackGeo(new THREE.PlaneGeometry(0.11, 0.42));
-  for (let i = 0; i < 28; i += 1) {
-    const t = 0.12 + (i / 27) * 0.72;
+  const bladeGeo = trackGeo(new THREE.PlaneGeometry(0.072, 0.23));
+  for (let i = 0; i < 42; i += 1) {
+    const t = 0.1 + (i / 41) * 0.78;
     const pt = planterCurve.getPoint(t);
-    const archCurve = Math.sin(Math.min(1, t * 1.25) * Math.PI);
-    const ry = SW_Y + 0.18 + archCurve * 0.52 - t * 0.28;
+    const ry = planterTopY(t) + 0.01;
     const rosette = new THREE.Group();
-    rosette.position.set(pt.x, ry, pt.z + 0.08 + (rhoeoRng() - 0.5) * 0.18);
+    rosette.position.set(pt.x, ry, pt.z + 0.08 + (rhoeoRng() - 0.5) * 0.16);
     for (let b = 0; b < 5; b += 1) {
       const blade = new THREE.Mesh(
         bladeGeo,
-        b % 2 === 0 ? rhoeoPurpleMat : rhoeoGreenMat
+        b % 3 === 0 ? rhoeoPurpleMat : rhoeoGreenMat
       );
       const ang = (b * Math.PI * 2) / 5 + rhoeoRng() * 0.5;
-      blade.position.set(Math.cos(ang) * 0.08, 0.15, Math.sin(ang) * 0.08);
-      blade.rotation.set(0.45 + rhoeoRng() * 0.3, ang, 0);
+      blade.position.set(Math.cos(ang) * 0.055, 0.085, Math.sin(ang) * 0.055);
+      blade.rotation.set(0.62 + rhoeoRng() * 0.32, ang, 0);
       rosette.add(blade);
     }
     planterDividerGroup.add(rosette);
@@ -3457,7 +3501,7 @@ export function buildUnikomMiracleBuilding(
 
   // Finely textured compact organic green bush tucked cleanly LEFT of PIQIE (never overlapping PIQIE banner face, Image 2!)
   const rampTreeGroup = new THREE.Group();
-  rampTreeGroup.position.set(-57.4, SW_Y - 0.22, -61.18);
+  rampTreeGroup.position.set(-57.4, SW_Y - 0.22, -60.63);
   const tBase = new THREE.Vector3(0, 0, 0);
   const tFork = new THREE.Vector3(0.03, 0.48, 0.02);
   connectSegment(rampTreeGroup, tBase, tFork, 0.06, 0.095, trunkMat, 8, true);
@@ -3516,30 +3560,36 @@ export function buildUnikomMiracleBuilding(
   const basementTunnelGroup = new THREE.Group();
   basementTunnelGroup.name = 'UnikomMiracleBasementTunnel';
 
-  const rampSteps = 20;
+  const rampSteps = 26;
   const rampPos: number[] = [];
   const rampNorm: number[] = [];
   const rampUvs: number[] = [];
+  const rampCols: number[] = [];
   const rampIdx: number[] = [];
   for (let i = 0; i <= rampSteps; i += 1) {
     const t = i / rampSteps;
-    const rx = -47.3 - t * 12.8; // -47.3 down to -60.1
-    // Smooth gradual S-eased vertical transition from SW_Y + 0.01 down to SW_Y - 2.65
-    const easeT = t < 0.12 ? (t / 0.12) * 0.06 : 0.06 + ((t - 0.12) / 0.88) * 0.94;
-    const ry = SW_Y + 0.01 - easeT * 2.66;
-    const curvePt = planterCurve.getPoint(Math.min(1, t * 1.04));
-    const zSouth = Math.min(-59.78, curvePt.z - 0.12);
+    const rx = -47.15 - t * 17.65; // Flush at street edge (-47.15) seamlessly through curve to -64.80 (ZERO floor seam!)
+    // Descends smoothly from SW_Y + 0.015 down to SW_Y - 2.65 by t = 0.72 (x = -59.85), then stays level into curve!
+    const slopeT = Math.min(1, t / 0.72);
+    const easeT = slopeT < 0.12 ? (slopeT / 0.12) * 0.06 : 0.06 + ((slopeT - 0.12) / 0.88) * 0.94;
+    const ry = SW_Y + 0.015 - easeT * 2.665;
+    const curvePt = planterCurve.getPoint(Math.min(1, slopeT * 1.02));
+    const zSouth = Math.min(-59.58, curvePt.z - 0.12);
     const zNorth = -64.92; // Strictly >= -65.0 inside Miracle group!
 
     rampPos.push(rx, ry, zSouth, rx, ry, zNorth);
     rampNorm.push(0, 0.98, 0, 0, 0.98, 0);
-    // Radial right-turn UV fan (`t > 0.30`) so concrete traction grooves sweep rightward into basement turn!
-    const fanShift = Math.max(0, (t - 0.3) / 0.7) * 0.42;
+    // Natural shadow darkening into the curved underground tunnel mouth (matches Image 2!)
+    const shadowT = Math.max(0, Math.min(1, (t - 0.54) / 0.38));
+    const shade = 1.0 - shadowT * 0.74;
+    rampCols.push(shade, shade, shade * 1.02, shade, shade, shade * 1.02);
+    // Radial right-turn UV fan so concrete traction grooves sweep rightward into basement turn!
+    const fanShift = Math.max(0, (t - 0.22) / 0.78) * 0.65;
     rampUvs.push(
-      t * 1.6 + fanShift,
-      (-59.5 - zSouth) / 3.2,
-      t * 1.6 - fanShift * 0.35,
-      (-59.5 - zNorth) / 3.2
+      t * 1.85 + fanShift,
+      (-59.4 - zSouth) / 3.4,
+      t * 1.85 - fanShift * 0.4,
+      (-59.4 - zNorth) / 3.4
     );
     if (i < rampSteps) {
       const b = i * 2;
@@ -3551,68 +3601,47 @@ export function buildUnikomMiracleBuilding(
   wideRampGeo.setAttribute('position', new THREE.Float32BufferAttribute(rampPos, 3));
   wideRampGeo.setAttribute('normal', new THREE.Float32BufferAttribute(rampNorm, 3));
   wideRampGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rampUvs, 2));
+  wideRampGeo.setAttribute('color', new THREE.Float32BufferAttribute(rampCols, 3));
   wideRampGeo.setIndex(rampIdx);
   wideRampGeo.computeVertexNormals();
   const wideRampMesh = new THREE.Mesh(wideRampGeo, rampConcreteMat);
   wideRampMesh.receiveShadow = true;
   basementTunnelGroup.add(wideRampMesh);
 
-  // Sweeping Concave Right-Turn Two-Tone Retaining Wall under PIQIE & EXCELLENCE (curved right/North into basement!)
+  // Wide Sweeping Concave Right-Turn Two-Tone Retaining Wall under PIQIE & EXCELLENCE (smooth continuous ribbon, ZERO stair-steps!):
+  // Sweeps wide from (-59.4, -61.45) across to (-65.0, -64.82) so the tunnel mouth is wide & low while sealing the straight-ahead sightline!
   const rightTurnCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-59.8, SW_Y, -62.08),
-    new THREE.Vector3(-61.8, SW_Y, -62.22),
-    new THREE.Vector3(-63.4, SW_Y, -62.85)
+    new THREE.Vector3(-59.4, SW_Y, -61.45),
+    new THREE.Vector3(-63.2, SW_Y, -62.05),
+    new THREE.Vector3(-65.0, SW_Y, -64.82)
   );
   const rightCurveGroup = new THREE.Group();
   rightCurveGroup.name = 'UnikomBasementRightCurveWall';
-  const curveSegs = 12;
-  const curvePts = rightTurnCurve.getSpacedPoints(curveSegs);
-  for (let i = 0; i < curveSegs; i += 1) {
-    const p0 = curvePts[i];
-    const p1 = curvePts[i + 1];
+  const curveLowerMesh = new THREE.Mesh(
+    buildSmoothWallRibbon(rightTurnCurve, 18, 0.19, () => SW_Y - 2.68, () => SW_Y - 1.25, 3.0, 2.0),
+    pouredConcreteWallMat
+  );
+  curveLowerMesh.castShadow = true;
+  curveLowerMesh.receiveShadow = true;
+  const curveUpperMesh = new THREE.Mesh(
+    buildSmoothWallRibbon(rightTurnCurve, 18, 0.2, () => SW_Y - 1.25, () => SW_Y + 0.4, 3.6, 1.4),
+    andesiteMat
+  );
+  curveUpperMesh.castShadow = true;
+  curveUpperMesh.receiveShadow = true;
+  rightCurveGroup.add(curveLowerMesh, curveUpperMesh);
+
+  const curvePts = rightTurnCurve.getSpacedPoints(18);
+  for (const idxLight of [3, 7, 11, 15]) {
+    const p0 = curvePts[idxLight];
+    const p1 = curvePts[idxLight + 1];
     const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
-    const dx = p1.x - p0.x;
-    const dz = p1.z - p0.z;
-    const segLen = Math.hypot(dx, dz) + 0.08;
-    const yaw = -Math.atan2(dz, dx);
-
-    const lowerConc = addBox(
-      rightCurveGroup,
-      segLen,
-      1.37,
-      0.36,
-      mid.x,
-      SW_Y - 2.035,
-      mid.z,
-      pouredConcreteWallMat,
-      undefined,
-      true
-    );
-    lowerConc.rotation.y = yaw;
-
-    const upperStone = addBox(
-      rightCurveGroup,
-      segLen,
-      1.6,
-      0.38,
-      mid.x,
-      SW_Y - 0.55,
-      mid.z,
-      andesiteMat,
-      undefined,
-      true
-    );
-    upperStone.rotation.y = yaw;
-
-    // Inset rectangular dark housing + warm step light along inner curved concrete face (Photos 2 & 3!)
-    if (i === 2 || i === 5 || i === 8 || i === 11) {
-      const lightHost = new THREE.Group();
-      lightHost.position.set(mid.x, SW_Y - 1.85, mid.z);
-      lightHost.rotation.y = yaw;
-      addBox(lightHost, 0.16, 0.1, 0.05, 0, 0, -0.19, darkMetalMat);
-      addBox(lightHost, 0.11, 0.05, 0.02, 0, 0, -0.215, tunnelLightMat);
-      rightCurveGroup.add(lightHost);
-    }
+    const yaw = -Math.atan2(p1.z - p0.z, p1.x - p0.x);
+    const lightHost = new THREE.Group();
+    lightHost.position.set(mid.x, SW_Y - 1.72, mid.z);
+    lightHost.rotation.y = yaw;
+    addBox(lightHost, 0.15, 0.1, 0.06, 0, 0, -0.2, darkMetalMat);
+    rightCurveGroup.add(lightHost);
   }
   basementTunnelGroup.add(rightCurveGroup);
 
@@ -3622,13 +3651,16 @@ export function buildUnikomMiracleBuilding(
   addBox(basementTunnelGroup, 0.28, 3.2, 2.88, -75.2, SW_Y - 1.15, -63.5, tunnelDarkMat);
   addBox(basementTunnelGroup, 15.2, 0.22, 2.88, -67.6, SW_Y + 0.44, -63.5, tunnelDarkMat);
 
-  // White concrete basement portal lintel beam supporting PIQIE bottom (SW_Y + 0.34..0.67m, Image 2!)
-  addBox(basementTunnelGroup, 0.38, 0.34, 2.28, -60.22, SW_Y + 0.5, -63.18, brightWhiteTrimMat, undefined, true);
-  for (const lx of [-62.2, -66.4, -71.0]) {
+  // Clean matte white concrete basement portal lintel beam spanning full widened alley between shifted Miracle (-61.30) & Smart Building (-64.40)
+  addBox(basementTunnelGroup, 0.44, 0.34, 3.16, -60.22, SW_Y + 0.5, -62.85, brightWhiteTrimMat, undefined, true);
+  // Deeply recessed interior tunnel ceiling lights (past the curve so the tunnel mouth stays realistically shadowed!)
+  for (const lx of [-65.5, -69.8]) {
     addBox(basementTunnelGroup, 0.24, 0.07, 1.5, lx, SW_Y + 0.28, -63.4, tunnelLightMat);
   }
-  addBox(basementTunnelGroup, 0.16, 0.16, 2.26, -60.08, SW_Y + 0.36, -63.18, hazardBeamMat);
   landscapeGroup.add(basementTunnelGroup);
+
+  // Clean recessed white plaster filler wall bridging shifted Miracle North edge (-61.30) flush to PIQIE left edge (-62.08)
+  addBox(miracleGroup, 0.2, 5.5, 0.82, -60.35, SW_Y + 3.42, -61.69, whiteStuccoMat, undefined, true);
 
   // 7D. Iconic Tall Blue & Gold "PIQIE" Campus Banner RECESSED ~2.0m inside the 2.16m gap between Miracle (z = -62.10) & Smart Building (z = -64.26)!
   //     Centered at z = -63.18 with full 2.18m width so left and right edges sit completely flush against both building walls (zero dark gap on left!).

@@ -1139,19 +1139,19 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(blockedUnikommartSuv.z).toBeLessThan(0.45);
 
     // 3D. Walk smoothly from Jl. Dipati Ukur West sidewalk into shifted Warung Nasi SPG forecourt & through open sliding doorway into tiled interior
-    const ontoWarungSpgForecourt = resolvePlayerMovement(-46.2 + sx, -20.1, -49.5 + sx, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(ontoWarungSpgForecourt).toEqual({ x: -49.5 + sx, z: -20.1 });
-    expect(getCourtyardGroundY(-49.5 + sx, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    const ontoWarungSpgForecourt = resolvePlayerMovement(-46.2 + sx, -19.3, -49.5 + sx, -19.3, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(ontoWarungSpgForecourt).toEqual({ x: -49.5 + sx, z: -19.3 });
+    expect(getCourtyardGroundY(-49.5 + sx, -19.3)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const insideWarungSpg = resolvePlayerMovement(-49.5 + sx, -20.1, -54.5 + sx, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(insideWarungSpg).toEqual({ x: -54.5 + sx, z: -20.1 });
-    expect(getCourtyardGroundY(-54.5 + sx, -20.1)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    const insideWarungSpg = resolvePlayerMovement(-49.5 + sx, -19.3, -54.5 + sx, -19.3, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(insideWarungSpg).toEqual({ x: -54.5 + sx, z: -19.3 });
+    expect(getCourtyardGroundY(-54.5 + sx, -19.3)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
     // Verify cyan-circle north dividing wall & interior food display vitrine block cleanly
-    const blockedWarungNorthWall = resolvePlayerMovement(-49.5 + sx, -22.5, -49.5 + sx, -23.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedWarungNorthWall.z).toBe(-22.5);
-    const blockedWarungEtalase = resolvePlayerMovement(-53.5 + sx, -20.1, -53.5 + sx, -21.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedWarungEtalase.z).toBe(-20.1);
+    const blockedWarungNorthWall = resolvePlayerMovement(-49.5 + sx, -21.7, -49.5 + sx, -22.8, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedWarungNorthWall.z).toBe(-21.7);
+    const blockedWarungEtalase = resolvePlayerMovement(-53.5 + sx, -19.3, -53.5 + sx, -20.7, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedWarungEtalase.z).toBe(-19.3);
 
     // 3E. Walk smoothly off Jl. Dipati Ukur sidewalk down BOTH widened descending basement ramps on Miracle's right side!
     // Ramp #1 (z = -56.8..-59.75 wide mouth -> z = -58.35 gate): widened Miracle descending concrete basement ramp

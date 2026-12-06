@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
 import { buildUnikomNorthNeighborBlock } from './UnikomNorthNeighborBuilder';
 
 const UNIKOM_NORTH_BILLBOARD_POSTER_URL = '/textures/unikom/poster_unikom_billboard.jpg';
@@ -1230,18 +1235,13 @@ export function buildUnikomSmartBuilding(
   const lawnBrightMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x5f9636, roughness: 0.9 })
   );
-  const bonsaiDeepMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6c9158, map: fineBonsaiTex ?? undefined, roughness: 0.88 })
-  );
-  const bonsaiDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x86ab6a, map: fineBonsaiTex ?? undefined, roughness: 0.85 })
-  );
-  const bonsaiMidMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x9ec47c, map: fineBonsaiTex ?? undefined, roughness: 0.82 })
-  );
-  const bonsaiLightMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xb6da8f, map: fineBonsaiTex ?? undefined, roughness: 0.8 })
-  );
+  const smartBotanicalLeafTex = createBotanicalLeafClusterTexture();
+  if (smartBotanicalLeafTex) trackTex(smartBotanicalLeafTex);
+  void fineBonsaiTex;
+  const bonsaiDeepMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0x6c9158, 0.86));
+  const bonsaiDarkMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0x86ab6a, 0.84));
+  const bonsaiMidMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0x9ec47c, 0.82));
+  const bonsaiLightMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0xb6da8f, 0.8));
   const basementConcreteMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.92, metalness: 0.04 })
   );
@@ -1393,13 +1393,13 @@ export function buildUnikomSmartBuilding(
       metalness: 0.02,
     })
   );
-  // Muted natural Bandung foliage palette for cliff vines, ferns & planter beds (zero cartoon neon/salmon balls!)
-  const cliffLeafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2c4223, roughness: 0.9 }));
-  const cliffLeafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x465c2e, roughness: 0.88 }));
-  const cliffLeafSageMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6e7c3e, roughness: 0.86 }));
-  const cliffDryFernMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7a6845, roughness: 0.92 }));
-  const cliffBurgundyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6e262c, roughness: 0.88 }));
-  const cliffLeafGeo = trackGeo(new THREE.IcosahedronGeometry(0.18, 1));
+  // Natural Bandung botanical foliage palette for cliff vines, ferns & planter beds (alpha-cutout cards — zero low-poly balls!)
+  const cliffLeafDarkMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0x5c8048, 0.88));
+  const cliffLeafMidMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0x7ca056, 0.86));
+  const cliffLeafSageMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0x9eb268, 0.84));
+  const cliffDryFernMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0xb29c6e, 0.9));
+  const cliffBurgundyMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0xa84852, 0.86));
+  const cliffLeafGeo = trackGeo(createCrossedBotanicalCardGeometry(0.42));
   const cliffBoulderGeo = trackGeo(new THREE.DodecahedronGeometry(0.48, 1));
   const carvedStoneUrnMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -1660,8 +1660,10 @@ export function buildUnikomSmartBuilding(
 
   // Lush overhanging white-blossoming shrub positioned STRICTLY OUTSIDE Smart Building East wall (x >= -58.20) so ZERO leaves clip through granite/glass!
   const overhangRng = createRng(7419);
-  const leafGeo = trackGeo(new THREE.DodecahedronGeometry(0.18, 1));
-  const bloomGeo = trackGeo(new THREE.DodecahedronGeometry(0.095, 0));
+  const leafGeo = trackGeo(createCrossedBotanicalCardGeometry(0.42));
+  const bloomGeo = trackGeo(createCrossedBotanicalCardGeometry(0.22));
+  const kambojaBloomMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0xfefce8, 0.72));
+  void kambojaWhiteMat;
   for (let i = 0; i < 42; i += 1) {
     const bx = -57.92 + overhangRng() * 0.68; // -57.92..-57.24 (always cleanly in front of eastFaceX = -58.20!)
     const by = SW_Y + 0.42 + overhangRng() * 1.95;
@@ -1669,12 +1671,14 @@ export function buildUnikomSmartBuilding(
     const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? bonsaiDeepMat : bonsaiDarkMat);
     const ls = 0.72 + overhangRng() * 0.6;
     leaf.scale.set(ls, ls * 0.9, ls);
+    leaf.rotation.y = overhangRng() * Math.PI * 2;
     leaf.position.set(bx, by, bz);
     drainPipeGroup.add(leaf);
     if (i % 4 !== 0) {
-      const bloom = new THREE.Mesh(bloomGeo, kambojaWhiteMat);
+      const bloom = new THREE.Mesh(bloomGeo, kambojaBloomMat);
       const bs = 0.78 + overhangRng() * 0.55;
       bloom.scale.set(bs, bs * 0.85, bs);
+      bloom.rotation.y = overhangRng() * Math.PI * 2;
       bloom.position.set(
         bx + 0.1 + (overhangRng() - 0.3) * 0.16,
         by + (overhangRng() - 0.5) * 0.18,
@@ -2088,10 +2092,10 @@ export function buildUnikomSmartBuilding(
   }
 
   // Wide recessed main lobby glazing + warm illuminated reception backdrop + silver automatic sliding doors
-  addBox(smartGroup, 0.28, 6.5, 14.8, eastFaceX + 0.04, SW_Y + 3.25, smartCenterZ, darkLobbyInteriorMat);
-  addBox(smartGroup, 0.24, 6.25, 14.4, eastFaceX + 0.08, SW_Y + 3.15, smartCenterZ, emeraldLobbyGlassMat);
+  addBox(smartGroup, 0.28, 6.65, 14.8, eastFaceX + 0.04, SW_Y + 3.325, smartCenterZ, darkLobbyInteriorMat);
+  addBox(smartGroup, 0.24, 6.45, 14.4, eastFaceX + 0.08, SW_Y + 3.25, smartCenterZ, emeraldLobbyGlassMat);
   // Warm glowing reception ceiling panels visible behind glass doors
-  addBox(smartGroup, 0.18, 0.34, 11.8, eastFaceX + 0.14, SW_Y + 5.95, smartCenterZ, lobbyWarmGlowMat);
+  addBox(smartGroup, 0.18, 0.34, 11.8, eastFaceX + 0.14, SW_Y + 6.1, smartCenterZ, lobbyWarmGlowMat);
   // Silver aluminum automatic double sliding glass entrance doors (h = 2.65m, w = 5.8m)
   addBox(smartGroup, 0.16, 2.78, 5.8, eastFaceX + 0.16, SW_Y + 1.39, smartCenterZ, silverAluMat);
   addBox(smartGroup, 0.2, 2.6, 5.45, eastFaceX + 0.18, SW_Y + 1.32, smartCenterZ, darkLobbyInteriorMat);
@@ -2129,12 +2133,12 @@ export function buildUnikomSmartBuilding(
   porteSlabGeo.rotateX(-Math.PI / 2);
   porteSlabGeo.rotateY(-Math.PI / 2);
   const porteSlab = new THREE.Mesh(porteSlabGeo, porteFasciaMat);
-  porteSlab.position.set(eastFaceX - 0.05, SW_Y + 5.08, smartCenterZ);
+  porteSlab.position.set(eastFaceX - 0.05, SW_Y + 6.53, smartCenterZ);
   porteSlab.castShadow = true;
   porteSlab.receiveShadow = true;
   porteGroup.add(porteSlab);
 
-  // Crisp stepped upper coping & lower cornice lip tracing the cantilevered bow
+  // Crisp stepped upper coping & lower cornice lip tracing the cantilevered bow (aligned just beneath white belt-course SW_Y + 8.10!)
   const porteLipGeo = trackGeo(
     new THREE.ExtrudeGeometry(porteShape, {
       depth: 0.14,
@@ -2147,12 +2151,12 @@ export function buildUnikomSmartBuilding(
   porteLipGeo.rotateX(-Math.PI / 2);
   porteLipGeo.rotateY(-Math.PI / 2);
   const porteTopLip = new THREE.Mesh(porteLipGeo, crispWhiteTrimMat);
-  porteTopLip.position.set(eastFaceX - 0.05, SW_Y + 6.04, smartCenterZ);
+  porteTopLip.position.set(eastFaceX - 0.05, SW_Y + 7.49, smartCenterZ);
   const porteBotLip = new THREE.Mesh(porteLipGeo, warmStoneMat);
-  porteBotLip.position.set(eastFaceX - 0.05, SW_Y + 4.96, smartCenterZ);
+  porteBotLip.position.set(eastFaceX - 0.05, SW_Y + 6.41, smartCenterZ);
   porteGroup.add(porteTopLip, porteBotLip);
 
-  // Bright backlit high-density Coffered Waffle-Grid Ceiling underside (y = 4.98m)
+  // Bright backlit high-density Coffered Waffle-Grid Ceiling underside (cleanly below porteBotLip bevel so soffit is visible!)
   const cofferGeo = trackGeo(new THREE.ShapeGeometry(porteShape, 28));
   const cUv = cofferGeo.attributes.uv;
   for (let i = 0; i < cUv.count; i += 1) {
@@ -2161,7 +2165,7 @@ export function buildUnikomSmartBuilding(
   cofferGeo.rotateX(Math.PI / 2);
   cofferGeo.rotateY(Math.PI / 2);
   const cofferCeiling = new THREE.Mesh(cofferGeo, cofferedSoffitMat);
-  cofferCeiling.position.set(eastFaceX - 0.05, SW_Y + 4.98, smartCenterZ);
+  cofferCeiling.position.set(eastFaceX - 0.05, SW_Y + 6.375, smartCenterZ);
   porteGroup.add(cofferCeiling);
   smartGroup.add(porteGroup);
 
@@ -2409,8 +2413,8 @@ export function buildUnikomSmartBuilding(
   gardenGroup.name = 'UnikomSmartFrontGarden';
 
   // Helper: Organic multi-branch gnarled cloud-pruned Bandung bonsai topiary (2.6..3.8m tall!)
-  // Replaces smooth stacked sphere pancakes with twisted trunks + ruffled multi-puff cloud clusters!
-  const bonsaiPuffGeo = trackGeo(new THREE.DodecahedronGeometry(0.36, 1));
+  // Uses alpha-cutout 3-plane crossed botanical leaf clusters (zero low-poly dodecahedron blobs!)
+  const bonsaiPuffGeo = trackGeo(createCrossedBotanicalCardGeometry(0.7));
   const bonsaiLeafMats = [bonsaiDeepMat, bonsaiDarkMat, bonsaiMidMat, bonsaiLightMat];
 
   const addCloudBonsaiTree = (
@@ -3054,88 +3058,119 @@ export function buildUnikomSmartBuilding(
   //    ELEVATED SPREAD-WINGED EAGLE, "OUT >>>" TOTEM, COLOSSAL BILLBOARD
   //    & ADJACENT 4-STORY NEIGHBOR RUKO + KIOSKS + GEROBAK (shifted -14m North!)
   // =========================================================================
-  // Sculpted 4m-Tall Organic Volcanic Stone Cliff Wall along North edge of EXIT driveway (z = -124.0, x = -48.2..-64.2, grounded down to SW_Y - 2.70!)
-  addBox(gardenGroup, 16.0, 6.5, 1.15, -56.2, SW_Y + 0.55, -124.0, cliffRockMat, undefined, true);
-  // Rear West Volcanic Stone Cliff Return Wall bridging cleanly from Eagle cliff (z = -124.5) to Smart Building North granite edge (z = -118.7) — ZERO sky/void gap!
-  addBox(gardenGroup, 1.4, 3.95, 5.8, -63.4, SW_Y + 1.825, -121.6, cliffRockMat, undefined, true);
-  // Below-ground rear cliff foundation (x = -67.5) sealing deep void cleanly behind curved underground OUT ramp without obstructing the ramp lane!
+  // Continuous Smooth Curved 4m-Tall Organic Volcanic Stone Cliff Wall wrapping gracefully from street front (-48.2, -124.0) around the North OUT ramp bend to Smart Building North edge (-63.4, -118.6) — ZERO boxy 90° corners!
+  const upperCliffCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-48.2, SW_Y, -124.0),
+    new THREE.Vector3(-54.2, SW_Y, -123.95),
+    new THREE.Vector3(-58.8, SW_Y, -123.55),
+    new THREE.Vector3(-61.8, SW_Y, -122.35),
+    new THREE.Vector3(-63.2, SW_Y, -120.5),
+    new THREE.Vector3(-63.4, SW_Y, -118.6),
+  ]);
+  const upperCliffWallMesh = new THREE.Mesh(
+    buildSmoothSmartWallRibbon(
+      upperCliffCurve,
+      32,
+      0.58,
+      () => SW_Y - 2.75,
+      (t) => SW_Y + 3.82 - Math.sin(t * Math.PI) * 0.16,
+      7.2,
+      2.4
+    ),
+    cliffRockMat
+  );
+  upperCliffWallMesh.castShadow = true;
+  upperCliffWallMesh.receiveShadow = true;
+  gardenGroup.add(upperCliffWallMesh);
+
+  // Below-ground curved rear cliff foundation (x = -67.5) sealing deep underground pocket behind curved OUT ramp without obstructing the ramp lane!
   addBox(gardenGroup, 1.4, 2.8, 5.8, -67.5, SW_Y - 1.35, -121.6, cliffRockMat, undefined, true);
 
-  // Organic layered sculpted volcanic rock outcrops & strata across North cliff & rear West return wall (replaces boxy columns!)
+  // Embedded organic volcanic rock outcrops hugging the curved cliff face directly (grounded inside curve — ZERO floating oval pebbles!)
   const cliffSculptRng = createRng(8341);
-  for (let i = 0; i < 38; i += 1) {
-    const rx = -48.8 - cliffSculptRng() * 14.4;
-    const ry = SW_Y + 0.1 + cliffSculptRng() * 3.45;
-    const rz = -123.38 + (cliffSculptRng() - 0.5) * 0.48;
+  for (let i = 0; i < 36; i += 1) {
+    const t = 0.04 + (i / 35) * 0.92;
+    const pt = upperCliffCurve.getPoint(t);
+    const tang = upperCliffCurve.getTangent(t);
+    // Inward normal pointing toward ramp (+Z / +X)
+    const nx = tang.z;
+    const nz = -tang.x;
+    const ry = SW_Y - 0.15 + cliffSculptRng() * 3.55;
     const rock = new THREE.Mesh(cliffBoulderGeo, cliffRockMat);
-    rock.position.set(rx, ry, rz);
-    rock.rotation.set(cliffSculptRng() * 0.4, cliffSculptRng() * Math.PI, cliffSculptRng() * 0.35);
-    rock.scale.set(1.6 + cliffSculptRng() * 2.2, 0.72 + cliffSculptRng() * 0.95, 0.75 + cliffSculptRng() * 0.65);
+    const embedOffset = 0.34 + cliffSculptRng() * 0.24;
+    rock.position.set(pt.x + nx * embedOffset, ry, pt.z + nz * embedOffset);
+    rock.rotation.set(
+      (cliffSculptRng() - 0.5) * 0.35,
+      Math.atan2(nx, nz) + (cliffSculptRng() - 0.5) * 0.4,
+      (cliffSculptRng() - 0.5) * 0.3
+    );
+    rock.scale.set(1.25 + cliffSculptRng() * 1.45, 0.72 + cliffSculptRng() * 0.85, 0.62 + cliffSculptRng() * 0.45);
     rock.castShadow = true;
     rock.receiveShadow = true;
     gardenGroup.add(rock);
   }
-  for (let i = 0; i < 16; i += 1) {
-    const rz = -119.1 - cliffSculptRng() * 4.8;
-    const ry = SW_Y + 0.25 + cliffSculptRng() * 3.35;
-    const rock = new THREE.Mesh(cliffBoulderGeo, cliffRockMat);
-    rock.position.set(-62.65 + (cliffSculptRng() - 0.5) * 0.35, ry, rz);
-    rock.rotation.set(cliffSculptRng() * 0.35, cliffSculptRng() * Math.PI, cliffSculptRng() * 0.35);
-    rock.scale.set(0.85 + cliffSculptRng() * 0.65, 0.8 + cliffSculptRng() * 0.9, 1.4 + cliffSculptRng() * 1.6);
-    rock.receiveShadow = true;
-    gardenGroup.add(rock);
-  }
 
-  // Organic sculpted rocky ledge pockets embedded into left-center cliff face overflowing with fine muted olive/forest ferns (exact Image 2!)
+  // Organic sculpted rocky ledge pockets embedded into the curved cliff face overflowing with alpha-cutout botanical ferns!
   const cliffFoliageMats = [cliffLeafDarkMat, cliffLeafMidMat, cliffLeafSageMat, cliffDryFernMat];
-  const cliffPlanterLedges: readonly [number, number, number, number][] = [
-    [-60.2, SW_Y + 1.18, -123.02, 0.72],
-    [-59.2, SW_Y + 0.72, -122.92, 0.82],
-    [-58.0, SW_Y + 1.48, -122.96, 0.95],
-    [-57.0, SW_Y + 0.85, -122.88, 0.92],
-    [-56.2, SW_Y + 2.08, -123.02, 0.88],
-    [-57.4, SW_Y + 2.55, -123.06, 0.78],
+  const cliffPlanterTs: readonly [number, number, number][] = [
+    [0.18, SW_Y + 0.85, 0.88],
+    [0.32, SW_Y + 1.45, 0.92],
+    [0.44, SW_Y + 2.15, 0.84],
+    [0.54, SW_Y + 0.95, 0.82],
+    [0.64, SW_Y + 1.55, 0.78],
+    [0.76, SW_Y + 1.15, 0.74],
   ];
   const pocketShrubRng = createRng(8291);
-  for (let pIdx = 0; pIdx < cliffPlanterLedges.length; pIdx += 1) {
-    const [px, py, pz, pr] = cliffPlanterLedges[pIdx];
+  for (let pIdx = 0; pIdx < cliffPlanterTs.length; pIdx += 1) {
+    const [ct, py, pr] = cliffPlanterTs[pIdx];
+    const pt = upperCliffCurve.getPoint(ct);
+    const tang = upperCliffCurve.getTangent(ct);
+    const nx = tang.z;
+    const nz = -tang.x;
+    const px = pt.x + nx * 0.56;
+    const pz = pt.z + nz * 0.56;
     const rockShelf = new THREE.Mesh(cliffBoulderGeo, cliffRockMat);
     rockShelf.position.set(px, py - 0.08, pz);
-    rockShelf.rotation.set(0.12, pIdx * 0.7, 0.08);
-    rockShelf.scale.set(pr * 1.45, 0.48, pr * 1.05);
+    rockShelf.rotation.set(0.1, Math.atan2(nx, nz), 0.08);
+    rockShelf.scale.set(pr * 1.35, 0.48, pr * 0.95);
     rockShelf.castShadow = true;
     rockShelf.receiveShadow = true;
     gardenGroup.add(rockShelf);
-    // Dense cluster of 10 small varied organic foliage puffs per rocky ledge (no giant cartoon balls!)
     for (let s = 0; s < 10; s += 1) {
       const mat = cliffFoliageMats[(pIdx + s) % (pIdx === 4 ? 4 : 3)];
       const leaf = new THREE.Mesh(cliffLeafGeo, mat);
       leaf.position.set(
-        px + (pocketShrubRng() - 0.5) * pr * 1.15,
-        py + 0.14 + pocketShrubRng() * 0.42,
-        pz + 0.06 + (pocketShrubRng() - 0.5) * 0.36
+        px + (pocketShrubRng() - 0.5) * pr * 1.05,
+        py + 0.16 + pocketShrubRng() * 0.38,
+        pz + (pocketShrubRng() - 0.5) * pr * 0.65
       );
+      leaf.rotation.y = pocketShrubRng() * Math.PI * 2;
       leaf.scale.set(
-        0.72 + pocketShrubRng() * 0.78,
-        0.58 + pocketShrubRng() * 0.62,
-        0.7 + pocketShrubRng() * 0.72
+        0.72 + pocketShrubRng() * 0.72,
+        0.58 + pocketShrubRng() * 0.58,
+        0.7 + pocketShrubRng() * 0.68
       );
       gardenGroup.add(leaf);
     }
   }
 
-  // Delicate feathery cascading olive-green & sunlit sage tree/vine canopy arching naturally across right-center cliff top (x = -48.5..-57.2, exact Image 2!)
+  // Delicate feathery cascading botanical vine canopy arching naturally along the curved cliff crest!
   const wallVineRng = createRng(8211);
   for (let b = 0; b < 5; b += 1) {
-    const bx = -49.6 - b * 1.65;
-    const branch = addBox(gardenGroup, 0.09, 1.55, 0.09, bx, SW_Y + 3.55, -123.2, trunkMat);
+    const bt = 0.08 + b * 0.14;
+    const bPt = upperCliffCurve.getPoint(bt);
+    const branch = addBox(gardenGroup, 0.09, 1.55, 0.09, bPt.x, SW_Y + 3.55, bPt.z + 0.25, trunkMat);
     branch.rotation.x = 0.48 + (b % 2) * 0.16;
     branch.rotation.z = (b - 2) * 0.14;
   }
-  for (let i = 0; i < 88; i += 1) {
-    const vx = -48.5 - wallVineRng() * 8.6;
-    const vy = SW_Y + 2.55 + (wallVineRng() - 0.18) * 1.95;
-    const vz = -123.25 + (wallVineRng() - 0.35) * 1.05;
+  for (let i = 0; i < 96; i += 1) {
+    const ct = 0.02 + wallVineRng() * 0.95;
+    const pt = upperCliffCurve.getPoint(ct);
+    const tang = upperCliffCurve.getTangent(ct);
+    const nx = tang.z;
+    const nz = -tang.x;
+    const off = 0.2 + wallVineRng() * 0.65;
+    const vy = SW_Y + 2.75 + (wallVineRng() - 0.15) * 1.65;
     const mat =
       i % 7 === 0
         ? cliffDryFernMat
@@ -3145,18 +3180,10 @@ export function buildUnikomSmartBuilding(
             ? cliffLeafMidMat
             : cliffLeafDarkMat;
     const vPuff = new THREE.Mesh(cliffLeafGeo, mat);
-    vPuff.position.set(vx, vy, vz);
-    vPuff.scale.set(0.85 + wallVineRng() * 1.25, 0.62 + wallVineRng() * 0.85, 0.8 + wallVineRng() * 1.1);
+    vPuff.position.set(pt.x + nx * off, vy, pt.z + nz * off);
+    vPuff.rotation.y = wallVineRng() * Math.PI * 2;
+    vPuff.scale.set(0.85 + wallVineRng() * 1.15, 0.62 + wallVineRng() * 0.8, 0.8 + wallVineRng() * 1.05);
     gardenGroup.add(vPuff);
-  }
-  // Subtle natural foliage along top crest of rear West cliff return wall
-  const rearCliffRng = createRng(8317);
-  for (let i = 0; i < 22; i += 1) {
-    const pz = -119.0 - (i / 21) * 5.0;
-    const puff = new THREE.Mesh(cliffLeafGeo, cliffFoliageMats[i % 3]);
-    puff.position.set(-63.0 + (rearCliffRng() - 0.5) * 0.7, SW_Y + 3.65 + rearCliffRng() * 0.65, pz);
-    puff.scale.set(0.85 + rearCliffRng() * 0.9, 0.65 + rearCliffRng() * 0.65, 0.85 + rearCliffRng() * 0.9);
-    gardenGroup.add(puff);
   }
 
   // Hero Landmark: Sculpted Spread-Winged Eagle Statue perched on left-center cliff crest directly above wire-mesh gate!
@@ -3336,11 +3363,11 @@ export function buildUnikomSmartBuilding(
   addBox(northExitGroup, 0.78, 1.72, 0.78, -58.55, SW_Y - 0.44, -117.65, innerColumnWhiteMat, undefined, true);
   // 2nd Rear Square Off-White Structural Concrete Pillar supporting rear North corner of cantilevered podium (exact reference photo!)
   addBox(northExitGroup, 0.76, 3.07, 0.76, -62.6, SW_Y - 1.115, -118.55, innerColumnWhiteMat, undefined, true);
-  // Iconic Grey Steel Wire-Mesh Security Gate ("pagar besi kawat abu-abu") seated cleanly at back-left corner of rocky cliff directly beneath the Eagle statue!
+  // Iconic Grey Steel Wire-Mesh Security Gate ("pagar besi kawat abu-abu") aligned smoothly along the curved stone retaining curb!
   const exitGateGroup = new THREE.Group();
   exitGateGroup.name = 'UnikomSmartNorthExitWireGate';
-  exitGateGroup.position.set(-59.5, SW_Y - 1.35, -122.15);
-  exitGateGroup.rotation.y = 0.22;
+  exitGateGroup.position.set(-59.5, SW_Y - 0.65, -121.55);
+  exitGateGroup.rotation.y = 0.34;
   const gateW = 2.35;
   const gateH = 2.15;
   // Tubular steel perimeter frame + center crossbars
@@ -3432,58 +3459,47 @@ export function buildUnikomSmartBuilding(
   );
   northExitGroup.add(southInnerUpperMesh);
 
-  // ONE Unified Organic Curved Volcanic Natural-Stone Planter Curb stopping cleanly at the wire-mesh gate hinge post (-58.3) so the entire wire-mesh gate is 100% visible!
-  const northPitRetainCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-48.4, SW_Y, -122.25),
-    new THREE.Vector3(-53.4, SW_Y, -122.05),
-    new THREE.Vector3(-58.3, SW_Y, -122.15)
-  );
-  const northPitRetainMesh = new THREE.Mesh(
+  // ONE Continuous Sweeping Curved Volcanic Natural-Stone Retaining Wall (ZERO sharp boxy step next to wire-mesh gate!)
+  const northFullRetainCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-48.2, SW_Y, -122.25),
+    new THREE.Vector3(-53.2, SW_Y, -122.1),
+    new THREE.Vector3(-58.2, SW_Y, -121.85),
+    new THREE.Vector3(-62.5, SW_Y, -120.55),
+    new THREE.Vector3(-67.8, SW_Y, -118.7),
+  ]);
+  const northRetainTopY = (t: number): number => {
+    // Smooth organic curved downward slope from SW_Y + 0.56 (street mouth) into SW_Y - 1.35 beneath the wire-mesh gate
+    const u = Math.max(0, Math.min(1, t / 0.56));
+    const ease = u * u * (3 - 2 * u);
+    return SW_Y + 0.56 - ease * 1.91;
+  };
+  const northFullRetainMesh = new THREE.Mesh(
     buildSmoothSmartWallRibbon(
-      northPitRetainCurve,
-      18,
+      northFullRetainCurve,
+      32,
       0.28,
       () => SW_Y - 2.75,
-      (t) => SW_Y + 0.56 - t * 0.72,
-      4.5,
+      northRetainTopY,
+      7.2,
       1.4
     ),
     cliffRockMat
   );
-  northPitRetainMesh.castShadow = true;
-  northPitRetainMesh.receiveShadow = true;
-  northExitGroup.add(northPitRetainMesh);
-  // Lower underground stone retaining base behind/below the wire-mesh gate sill (yTop = SW_Y - 1.35, never obscuring the wire gate!)
-  const northGateUnderCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-58.3, SW_Y, -122.15),
-    new THREE.Vector3(-63.0, SW_Y, -120.5),
-    new THREE.Vector3(-68.0, SW_Y, -118.7)
-  );
-  const northGateUnderMesh = new THREE.Mesh(
-    buildSmoothSmartWallRibbon(
-      northGateUnderCurve,
-      14,
-      0.26,
-      () => SW_Y - 2.75,
-      () => SW_Y - 1.35,
-      3.5,
-      1.0
-    ),
-    cliffRockMat
-  );
-  northGateUnderMesh.receiveShadow = true;
-  northExitGroup.add(northGateUnderMesh);
-  // Organic natural coping boulders & delicate muted green/burgundy tropical ferns crowning the curved stone planter bed (t = 0.04..0.94)
+  northFullRetainMesh.castShadow = true;
+  northFullRetainMesh.receiveShadow = true;
+  northExitGroup.add(northFullRetainMesh);
+
+  // Organic natural coping boulders & botanical tropical ferns crowning the curved stone planter curb (t = 0.03..0.52)
   const outPlanterRng = createRng(8247);
   for (let i = 0; i < 34; i += 1) {
-    const t = 0.04 + (i / 33) * 0.9;
-    const pt = northPitRetainCurve.getPoint(t);
-    const topY = SW_Y + 0.56 - t * 0.72;
+    const t = 0.03 + (i / 33) * 0.49;
+    const pt = northFullRetainCurve.getPoint(t);
+    const topY = northRetainTopY(t);
     if (i % 3 === 0) {
       const boulder = new THREE.Mesh(cliffBoulderGeo, cliffRockMat);
-      boulder.position.set(pt.x, topY - 0.04, pt.z - 0.06);
+      boulder.position.set(pt.x, topY - 0.05, pt.z - 0.08);
       boulder.rotation.set(0.2, i * 0.8, 0.15);
-      boulder.scale.set(0.65 + outPlanterRng() * 0.35, 0.34 + outPlanterRng() * 0.22, 0.55 + outPlanterRng() * 0.28);
+      boulder.scale.set(0.62 + outPlanterRng() * 0.32, 0.32 + outPlanterRng() * 0.2, 0.52 + outPlanterRng() * 0.26);
       northExitGroup.add(boulder);
     }
     const plantMat =
@@ -3499,34 +3515,35 @@ export function buildUnikomSmartBuilding(
     const bush = new THREE.Mesh(cliffLeafGeo, plantMat);
     bush.position.set(
       pt.x + (outPlanterRng() - 0.5) * 0.28,
-      topY + 0.12 + outPlanterRng() * 0.22,
+      topY + 0.14 + outPlanterRng() * 0.22,
       pt.z - 0.34 - outPlanterRng() * 0.48
     );
+    bush.rotation.y = outPlanterRng() * Math.PI * 2;
     bush.scale.set(0.65 + outPlanterRng() * 0.65, 0.52 + outPlanterRng() * 0.48, 0.65 + outPlanterRng() * 0.58);
     northExitGroup.add(bush);
   }
-  // Deep grounded volcanic rock/soil planter fill bed flush behind exterior curved stone curb (x = -48.2..-58.6, z = -122.05..-124.05, ZERO trench gap!)
-  addBox(northExitGroup, 10.4, 2.8, 2.0, -53.4, SW_Y - 1.28, -123.05, cliffRockMat);
 
-  // Curved volcanic stone cap strictly behind (-Z North side of) northGateUnderCurve (x = -58.3..-68.0, z = curve.. -124.5) sealing the pocket with ZERO pale void & ZERO ramp intrusion!
-  const pocketCapY = SW_Y - 1.35;
-  const pocketBackZ = -124.5;
-  const pocketSegs = 14;
+  // Continuous Curved Volcanic Stone Cap sealing the entire sloped terrace pocket between northFullRetainCurve & upperCliffCurve (ZERO boxy corner shelves or gaps!)
+  const pocketSegs = 28;
   const pocketPos: number[] = [];
   const pocketNorm: number[] = [];
   const pocketUv: number[] = [];
   for (let i = 0; i < pocketSegs; i += 1) {
-    const p0 = northGateUnderCurve.getPoint(i / pocketSegs);
-    const p1 = northGateUnderCurve.getPoint((i + 1) / pocketSegs);
+    const t0 = i / pocketSegs;
+    const t1 = (i + 1) / pocketSegs;
+    const f0 = northFullRetainCurve.getPoint(t0);
+    const f1 = northFullRetainCurve.getPoint(t1);
+    const b0 = upperCliffCurve.getPoint(Math.min(1, t0 * 1.05));
+    const b1 = upperCliffCurve.getPoint(Math.min(1, t1 * 1.05));
+    const y0 = northRetainTopY(t0) - 0.04;
+    const y1 = northRetainTopY(t1) - 0.04;
     const verts: Array<[number, number, number]> = [
-      // Triangle 1 (A -> B -> C): CCW viewed from +Y -> true +Y normal
-      [p0.x, pocketCapY, p0.z],
-      [p0.x, pocketCapY, pocketBackZ],
-      [p1.x, pocketCapY, pocketBackZ],
-      // Triangle 2 (A -> C -> D): CCW viewed from +Y -> true +Y normal
-      [p0.x, pocketCapY, p0.z],
-      [p1.x, pocketCapY, pocketBackZ],
-      [p1.x, pocketCapY, p1.z],
+      [f0.x, y0, f0.z],
+      [b0.x, y0, b0.z],
+      [b1.x, y1, b1.z],
+      [f0.x, y0, f0.z],
+      [b1.x, y1, b1.z],
+      [f1.x, y1, f1.z],
     ];
     for (const [vx, vy, vz] of verts) {
       pocketPos.push(vx, vy, vz);
@@ -3542,13 +3559,12 @@ export function buildUnikomSmartBuilding(
   northGatePocketCapMesh.receiveShadow = true;
   northExitGroup.add(northGatePocketCapMesh);
 
-  // Solid volcanic rock fill block strictly North of z = -122.15 (behind wire-mesh gate, x = -58.2..-68.0) + natural rock outcrops blending into the cliff
-  addBox(northExitGroup, 9.8, 1.45, 2.35, -63.1, SW_Y - 2.08, -123.32, cliffRockMat);
+  // Embedded natural volcanic rock accents grounding the curved lower shelf behind the wire-mesh gate
   for (const [bx, by, bz, sx, sy, sz, ry] of [
-    [-61.2, SW_Y - 1.32, -122.4, 0.95, 0.36, 0.78, 0.4],
-    [-62.5, SW_Y - 1.28, -121.9, 1.05, 0.42, 0.85, 1.1],
-    [-60.3, SW_Y - 1.32, -123.3, 0.88, 0.38, 0.82, 2.0],
-    [-62.2, SW_Y - 1.26, -123.2, 1.15, 0.46, 0.92, 2.7],
+    [-60.8, SW_Y - 1.38, -122.0, 0.95, 0.34, 0.78, 0.4],
+    [-62.0, SW_Y - 1.34, -121.3, 1.05, 0.38, 0.85, 1.1],
+    [-59.8, SW_Y - 1.36, -122.6, 0.88, 0.34, 0.82, 2.0],
+    [-61.8, SW_Y - 1.32, -122.2, 1.12, 0.42, 0.9, 2.7],
   ] as const) {
     const shelfRock = new THREE.Mesh(cliffBoulderGeo, cliffRockMat);
     shelfRock.position.set(bx, by, bz);

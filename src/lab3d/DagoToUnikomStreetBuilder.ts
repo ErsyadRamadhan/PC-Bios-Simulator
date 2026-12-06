@@ -1997,7 +1997,7 @@ export function buildDagoToUnikomStreetCorridor(
   // (1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, & Jl. Raden Patah corners -113.4 & -125.0!)
   const eastCorridorTrees: number[] = [
     74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -64.2, -73.8, -84.8, -92.6, -102.5,
-    -113.4, -125.0, -138.0, -154, -172, -190,
+    -113.4, -125.0, -145.0, -158, -174, -190,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
@@ -2030,7 +2030,7 @@ export function buildDagoToUnikomStreetCorridor(
   }
 
   // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building, Harald Barbershop & inDrive gantry sign completely clear!)
-  const westSideTrees: number[] = [70, 12, -141.5, -148, -170];
+  const westSideTrees: number[] = [70, 12, -145.0, -158, -172];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
@@ -2072,7 +2072,8 @@ export function buildDagoToUnikomStreetCorridor(
   for (let lz = -130; lz <= 78; lz += 22) {
     if (lz >= 38 + KZ && lz <= 51 + KZ) continue;
     if (lz !== -2 && !(lz >= -124.5 && lz <= -114.0)) {
-      addStreetLamp(-31.82, lz, -2.35);
+      const eastLampZ = lz === -130 ? -127.0 : lz;
+      addStreetLamp(-31.82, eastLampZ, -2.35);
     }
     if (!(lz + 10 >= -123 && lz + 10 <= -64)) {
       addStreetLamp(-45.18, lz + 10, 2.35);
@@ -2122,8 +2123,7 @@ export function buildDagoToUnikomStreetCorridor(
     }
   };
   addCatenaryRun([
-    [-30.55, -138],
-    [-30.55, -125.2],
+    [-30.55, -124.4],
     [-30.55, -113.4],
     [-30.55, -89.5],
     [-30.55, -60],
@@ -2664,10 +2664,10 @@ export function buildDagoToUnikomStreetCorridor(
   laptopFace.rotation.y = Math.PI / 2;
   inDriveGantry.add(laptopFace);
 
-  // 5) East Sidewalk Street-Food Red Tent & Lumpia Basah / Es Teh Jumbo Carts under East Pillar (Photo 4 right!)
-  // Strictly on East sidewalk (x = -31.8 .. -29.8, z = -132.4 .. -129.6, clear of asphalt lanes & maxZ <= -120)
+  // 5) East Sidewalk Street-Food Red Tent & Lumpia Basah / Es Teh Jumbo Carts south of East Pillar (Photo 4 right!)
+  // Strictly on East sidewalk (x = -31.6 .. -29.6, z = -134.0 .. -128.6, clear of gantry pillar -135.29, streetlamp -127.0 & utility pole -124.4)
   const eastTentGroup = new THREE.Group();
-  eastTentGroup.position.set(-30.65, SW_Y, -132.2);
+  eastTentGroup.position.set(-30.55, SW_Y, -133.0);
   for (const [tx, tz] of [
     [-0.95, -0.95],
     [0.95, -0.95],
@@ -2686,22 +2686,22 @@ export function buildDagoToUnikomStreetCorridor(
   eastTentGroup.add(serbaFace);
   inDriveGantry.add(eastTentGroup);
 
-  // Blue "LUMPIA BASAH" cart + "ES TEH JUMBO" stall right South of red tent
+  // Blue "LUMPIA BASAH" cart + "ES TEH JUMBO" stall cleanly spaced South of red tent
   const lumpiaMat = makeSignMat('#1d4ed8', '#facc15', 'LUMPIA BASAH', 'KHAS BANDUNG • PEDAS', '#fde047', '#ffffff', 256, 128);
-  addBox(inDriveGantry, 0.82, 1.35, 1.25, -30.95, SW_Y + 0.72, -130.65, blueUmbrellaMat, undefined, true);
+  addBox(inDriveGantry, 0.82, 1.35, 1.25, -30.75, SW_Y + 0.72, -130.8, blueUmbrellaMat, undefined, true);
   const lumpiaFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.76, 0.62)), lumpiaMat);
-  lumpiaFace.position.set(-30.95, SW_Y + 1.02, -130.0);
+  lumpiaFace.position.set(-30.75, SW_Y + 1.02, -130.15);
   inDriveGantry.add(lumpiaFace);
 
   const esTehMat = makeSignMat('#fef08a', '#0284c7', 'Es Teh JUMBO', 'SEGAR • 3.000', '#0369a1', '#b91c1c', 256, 128);
-  addBox(inDriveGantry, 0.78, 1.05, 1.1, -30.15, SW_Y + 0.56, -129.8, blueUmbrellaMat, undefined, true);
+  addBox(inDriveGantry, 0.78, 1.05, 1.1, -30.15, SW_Y + 0.56, -129.2, blueUmbrellaMat, undefined, true);
   const esTehFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.74, 0.54)), esTehMat);
-  esTehFace.position.set(-30.15, SW_Y + 0.68, -129.22);
+  esTehFace.position.set(-30.15, SW_Y + 0.68, -128.62);
   inDriveGantry.add(esTehFace);
   const esTehUmb = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.88, 0.36, 8)), blueUmbrellaMat);
-  esTehUmb.position.set(-30.15, SW_Y + 2.22, -129.8);
+  esTehUmb.position.set(-30.15, SW_Y + 2.22, -129.2);
   inDriveGantry.add(esTehUmb);
-  addBox(inDriveGantry, 0.05, 2.15, 0.05, -30.15, SW_Y + 1.1, -129.8, darkSlateMat);
+  addBox(inDriveGantry, 0.05, 2.15, 0.05, -30.15, SW_Y + 1.1, -129.2, darkSlateMat);
 
   northHorizon.add(inDriveGantry);
 

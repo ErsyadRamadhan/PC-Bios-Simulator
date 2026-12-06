@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
 import { BETUAH_BOUNDS, BETUAH_L1_HEIGHT, BETUAH_ORIGIN } from './betuahLayout';
 import { buildDipatiUkurUnikomExtension } from './dipatiUkurUnikomExtension';
 import { createOpenSourceCarManager } from './OpenSourceCarLoader';
@@ -682,15 +687,11 @@ export function buildBetuahDipatiUkurStreetscape(
   const trunkMat = trackMat(
     new THREE.MeshLambertMaterial({ color: 0x423226 })
   );
-  const leafDarkMat = trackMat(
-    new THREE.MeshLambertMaterial({ color: 0x234f24 })
-  );
-  const leafMidMat = trackMat(
-    new THREE.MeshLambertMaterial({ color: 0x2f6b2e })
-  );
-  const leafLightMat = trackMat(
-    new THREE.MeshLambertMaterial({ color: 0x458536 })
-  );
+  const betuahDuLeafTex = createBotanicalLeafClusterTexture();
+  if (betuahDuLeafTex) trackTex(betuahDuLeafTex);
+  const leafDarkMat = trackMat(createBotanicalFoliageMaterial(betuahDuLeafTex, 0x5c8c48, 0.86));
+  const leafMidMat = trackMat(createBotanicalFoliageMaterial(betuahDuLeafTex, 0x7cb256, 0.82));
+  const leafLightMat = trackMat(createBotanicalFoliageMaterial(betuahDuLeafTex, 0x9ed268, 0.8));
 
   // =========================================================================
   // 3. PHOTO 1: WARMINDO BETUAH CORRUGATED STOREFRONT FASCIA & CIRCULAR LOGO
@@ -1202,7 +1203,7 @@ export function buildBetuahDipatiUkurStreetscape(
   const streetTreeXs = [19.4, 25.2, 31.2, 36.2, 41.6, 47.4, 53.6, 60.5];
   const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.34, 1, 8));
   const branchGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.16, 1, 6));
-  const crownGeo = trackGeo(new THREE.DodecahedronGeometry(1, 1));
+  const crownGeo = trackGeo(createCrossedBotanicalCardGeometry(2.15));
   const leafPalette = [leafDarkMat, leafMidMat, leafLightMat];
   const soilMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x3b2f24 }));
 

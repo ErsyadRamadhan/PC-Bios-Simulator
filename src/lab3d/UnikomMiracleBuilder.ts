@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+  createPalmFrondTexture,
+} from './CourtyardVisualAssets';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -1697,18 +1703,21 @@ export function buildUnikomMiracleBuilding(
   const coneOrangeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.42 })
   );
-  const bonsaiDarkMat = trackMat(
+  const miracleBotanicalLeafTex = createBotanicalLeafClusterTexture();
+  if (miracleBotanicalLeafTex) trackTex(miracleBotanicalLeafTex);
+  const miraclePalmFrondTex = createPalmFrondTexture();
+  if (miraclePalmFrondTex) trackTex(miraclePalmFrondTex);
+  void fineFoliageTex;
+  const bonsaiDarkMat = trackMat(createBotanicalFoliageMaterial(miracleBotanicalLeafTex, 0x7aa862, 0.86));
+  const bonsaiLightMat = trackMat(createBotanicalFoliageMaterial(miracleBotanicalLeafTex, 0xc2e29c, 0.82));
+  const botanicalMidLeafMat = trackMat(createBotanicalFoliageMaterial(miracleBotanicalLeafTex, 0x92bf74, 0.84));
+  const miraclePalmFrondMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x7aa862,
-      map: fineFoliageTex ?? undefined,
-      roughness: 0.88,
-    })
-  );
-  const bonsaiLightMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xc2e29c,
-      map: fineFoliageTex ?? undefined,
-      roughness: 0.82,
+      color: 0xaad47f,
+      map: miraclePalmFrondTex ?? undefined,
+      alphaTest: miraclePalmFrondTex ? 0.35 : 0,
+      side: THREE.DoubleSide,
+      roughness: 0.78,
     })
   );
   const trunkMat = trackMat(
@@ -1821,7 +1830,7 @@ export function buildUnikomMiracleBuilding(
 
     for (const b of branchDefs) {
       connectSegment(g, b.from, b.tip, 0.032 * scale, 0.062 * scale, trunkMat, 6, true);
-      // Ruffled cloud-pad composed of overlapping organic dodecahedron puffs
+      // Organic botanical leaf-cluster cloud-pad (zero low-poly dodecahedrons!)
       const puffOffsets: Array<[number, number, number, number]> = [
         [0, 0.04, 0, 1.0],
         [0.42, -0.02, 0.24, 0.68],
@@ -1830,15 +1839,16 @@ export function buildUnikomMiracleBuilding(
       ];
       for (const [ox, oy, oz, rm] of puffOffsets) {
         const puff = new THREE.Mesh(
-          trackGeo(new THREE.DodecahedronGeometry(b.rPad * rm, 1)),
+          trackGeo(createCrossedBotanicalCardGeometry(b.rPad * rm * 1.92)),
           b.mat
         );
-        puff.scale.set(1.24, 0.42, 1.2);
+        puff.scale.set(1.2, 0.48, 1.18);
         puff.position.set(
           b.tip.x + ox * b.rPad,
           b.tip.y + oy * b.rPad,
           b.tip.z + oz * b.rPad
         );
+        puff.rotation.y = (ox + oz) * 3.1;
         puff.castShadow = true;
         puff.receiveShadow = true;
         g.add(puff);
@@ -2635,13 +2645,15 @@ export function buildUnikomMiracleBuilding(
   unikomSignGroup.add(crestGroup);
   towerGroup.add(unikomSignGroup);
 
-  // Subtle decorative greenery peeking over portico roof corner
+  // Subtle decorative botanical greenery peeking over portico roof corner
+  const porticoLeafGeo = trackGeo(createCrossedBotanicalCardGeometry(0.62));
   for (let i = 0; i < 4; i += 1) {
     const leaf = new THREE.Mesh(
-      trackGeo(new THREE.DodecahedronGeometry(0.28, 0)),
+      porticoLeafGeo,
       i % 2 === 0 ? bonsaiDarkMat : bonsaiLightMat
     );
     leaf.position.set(towerFrontX + 2.8 + i * 0.28, SW_Y + 5.48 + (i % 2) * 0.14, towerZ + 2.85);
+    leaf.rotation.y = i * 0.9;
     towerGroup.add(leaf);
   }
   miracleGroup.add(towerGroup);
@@ -2909,12 +2921,12 @@ export function buildUnikomMiracleBuilding(
   connectSegment(palmTree, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.08, 2.2, -0.04), 0.085, 0.115, trunkMat, 8, true);
   connectSegment(palmTree, new THREE.Vector3(0.08, 2.2, -0.04), new THREE.Vector3(0.14, 4.1, -0.08), 0.062, 0.085, trunkMat, 8, true);
   connectSegment(palmTree, new THREE.Vector3(0.14, 4.1, -0.08), new THREE.Vector3(0.16, 4.65, -0.1), 0.055, 0.065, foliageMidMat, 8);
+  const palmFrondCardGeo = trackGeo(new THREE.PlaneGeometry(0.74, 1.88));
   for (let f = 0; f < 9; f += 1) {
     const fAng = (f * Math.PI * 2) / 9;
-    const frond = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.32, 1.85, 5)), f % 2 === 0 ? bonsaiDarkMat : foliageMidMat);
-    frond.position.set(0.16 + Math.cos(fAng) * 0.65, 4.58 + (f % 3) * 0.15, -0.1 + Math.sin(fAng) * 0.65);
-    frond.rotation.set(Math.sin(fAng) * 0.85, 0, -Math.cos(fAng) * 0.85);
-    frond.scale.set(0.95, 1.0, 0.35);
+    const frond = new THREE.Mesh(palmFrondCardGeo, miraclePalmFrondMat);
+    frond.position.set(0.16 + Math.cos(fAng) * 0.72, 4.62 + (f % 3) * 0.14, -0.1 + Math.sin(fAng) * 0.72);
+    frond.rotation.set(Math.sin(fAng) * 0.85, -fAng, -Math.cos(fAng) * 0.85);
     palmTree.add(frond);
   }
   landscapeGroup.add(palmTree);
@@ -3496,8 +3508,8 @@ export function buildUnikomMiracleBuilding(
     );
   }
   const leafRng = createRng(8243);
-  const leafMats = [bonsaiDarkMat, foliageMidMat, bonsaiLightMat];
-  const leafGeo = trackGeo(new THREE.DodecahedronGeometry(0.17, 1));
+  const leafMats = [bonsaiDarkMat, botanicalMidLeafMat, bonsaiLightMat];
+  const leafGeo = trackGeo(createCrossedBotanicalCardGeometry(0.4));
   for (let i = 0; i < 60; i += 1) {
     const tip = rampBranchTips[i % rampBranchTips.length];
     const puff = new THREE.Mesh(leafGeo, leafMats[i % leafMats.length]);

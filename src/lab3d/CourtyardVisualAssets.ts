@@ -394,3 +394,65 @@ export function createDriftingLeavesSystem(count = 72): DriftingLeavesHandle {
     },
   };
 }
+
+/**
+ * Reusable 3-plane crossed botanical leaf-cluster card geometry (replaces all low-poly
+ * Dodecahedron/Icosahedron/Sphere foliage blobs with realistic alpha-cutout botanical leaves).
+ */
+export function createCrossedBotanicalCardGeometry(size = 1.0): THREE.BufferGeometry {
+  const p1 = new THREE.PlaneGeometry(size, size);
+  const p2 = new THREE.PlaneGeometry(size, size);
+  p2.rotateY(Math.PI * 0.5);
+  const p3 = new THREE.PlaneGeometry(size, size);
+  p3.rotateX(Math.PI * 0.42);
+  p3.rotateY(Math.PI * 0.25);
+
+  const merged = new THREE.BufferGeometry();
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let vOff = 0;
+
+  for (const part of [p1, p2, p3]) {
+    const pos = part.attributes.position;
+    const norm = part.attributes.normal;
+    const uv = part.attributes.uv;
+    for (let i = 0; i < pos.count; i += 1) {
+      positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+      normals.push(norm.getX(i), norm.getY(i), norm.getZ(i));
+      uvs.push(uv.getX(i), uv.getY(i));
+    }
+    if (part.index) {
+      for (let i = 0; i < part.index.count; i += 1) {
+        indices.push(part.index.getX(i) + vOff);
+      }
+    }
+    vOff += pos.count;
+    part.dispose();
+  }
+
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  merged.setIndex(indices);
+  return merged;
+}
+
+/**
+ * Creates a tinted alpha-cutout botanical foliage material backed by createBotanicalLeafClusterTexture.
+ */
+export function createBotanicalFoliageMaterial(
+  leafTex: THREE.Texture | null,
+  color = 0xffffff,
+  roughness = 0.84
+): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    map: leafTex ?? undefined,
+    alphaTest: leafTex ? 0.42 : 0,
+    side: THREE.DoubleSide,
+    roughness,
+    metalness: 0.02,
+  });
+}

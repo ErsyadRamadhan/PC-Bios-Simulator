@@ -60,23 +60,23 @@ This directory contains ready-made open-source `.glb` / `.gltf` 3D models and an
   - Source: [Motorcycle by Poly by Google on Poly Pizza (`4fa4f21a-c3b8-425f-8e57-9c202b1d6ba6`)](https://poly.pizza/m/4fa4f21a-c3b8-425f-8e57-9c202b1d6ba6)
   - License: Creative Commons Attribution (CC-BY)
 
-## Open-Source Cars, SUVs, Hatchbacks & Vans (`public/models/vehicles/`)
+## Open-Source Real-Brand Cars, SUVs, Hatchbacks & MPVs (`public/models/vehicles/`)
 
-- **`car-sedan.glb`**
-  - Source: [Car (NormalCar1) by Quaternius on Poly Pizza (`Cz6yDaUcM9`)](https://poly.pizza/m/Cz6yDaUcM9)
-  - License: CC0 1.0 Universal (Public Domain)
+- **`car-sedan.glb` (BMW M3 E30)**
+  - Source: [BMW M3 E30 by Martin Trafas (TinoD2), optimized via `ahnuchen/auto-atlas`](https://github.com/ahnuchen/auto-atlas) (Meshopt + WebP 512px)
+  - License: Creative Commons Attribution 4.0 (CC BY 4.0)
 
-- **`car-hatchback.glb`**
-  - Source: [Car (NormalCar2) by Quaternius on Poly Pizza (`unqqkULtRU`)](https://poly.pizza/m/unqqkULtRU)
-  - License: CC0 1.0 Universal (Public Domain)
+- **`car-hatchback.glb` (2024 Hyundai Ioniq 5 N)**
+  - Source: [`ashwin8332/CarHub` (`static/2024_hyundai_ioniq_5_n.glb`)](https://github.com/ashwin8332/CarHub) (simplified & Meshopt + WebP 512px)
+  - License: MIT Repository / Third-Party Community 3D Asset
 
-- **`car-suv.glb`**
-  - Source: [SUV by Quaternius on Poly Pizza (`xsMtZhBkxL`)](https://poly.pizza/m/xsMtZhBkxL)
-  - License: CC0 1.0 Universal (Public Domain)
+- **`car-suv.glb` (2009 Audi Q7 V12 TDI)**
+  - Source: [`jeanpx/glb-cars` (`2009_audi_q7_v12_tdi.glb`)](https://github.com/jeanpx/glb-cars) (Meshopt + WebP 512px)
+  - License: Open-Source Community 3D Asset
 
-- **`car-van.glb`**
-  - Source: [Van by jeremy on Poly Pizza (`9hUUD2DWk1v`)](https://poly.pizza/m/9hUUD2DWk1v)
-  - License: Creative Commons Attribution (CC-BY)
+- **`car-van.glb` (Suzuki XL6 / XL7 MPV)**
+  - Source: [`ashwin8332/CarHub` (`static/maruti_suzuki_xl6.glb`)](https://github.com/ashwin8332/CarHub) (ground plane stripped, simplified & Meshopt + WebP 512px)
+  - License: MIT Repository / Third-Party Community 3D Asset
 
 ## UNIKOM Smart Building Landmarks (`public/models/unikom/`)
 

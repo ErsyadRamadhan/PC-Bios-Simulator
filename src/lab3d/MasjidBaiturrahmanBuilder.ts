@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
 
 export interface MasjidBaiturrahmanBuildOptions {
   groundY: number;
@@ -548,9 +553,9 @@ export function buildMasjidBaiturrahman(
       metalness: 0.68,
     })
   );
-  const leafPlantMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 })
-  );
+  const masjidLeafTex = createBotanicalLeafClusterTexture();
+  if (masjidLeafTex) trackTex(masjidLeafTex);
+  const leafPlantMat = trackMat(createBotanicalFoliageMaterial(masjidLeafTex, 0x5ea256, 0.84));
   const potMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.82 })
   );
@@ -699,19 +704,17 @@ export function buildMasjidBaiturrahman(
   plaque.position.set(-47.43, 1.32, 7.1);
   frontFeatureGroup.add(plaque);
 
-  // 3 small potted ornamental green plants lined neatly along base of nameplate
+  // 3 small potted ornamental green botanical plants lined neatly along base of nameplate
+  const masjidPlantGeo = trackGeo(createCrossedBotanicalCardGeometry(0.28));
   for (const pz of [6.39, 7.1, 7.86]) {
     const pot = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.11, 0.08, 0.18, 10)),
       potMat
     );
-    pot.position.set(-47.27, 0.09, pz);
-    const shrub = new THREE.Mesh(
-      trackGeo(new THREE.DodecahedronGeometry(0.14, 0)),
-      leafPlantMat
-    );
-    shrub.position.set(-47.27, 0.24, pz);
-    shrub.scale.set(1.0, 1.15, 1.0);
+    pot.position.set(-47.3, 0.09, pz);
+    const shrub = new THREE.Mesh(masjidPlantGeo, leafPlantMat);
+    shrub.position.set(-47.3, 0.27, pz);
+    shrub.rotation.y = pz * 1.3;
     frontFeatureGroup.add(pot, shrub);
   }
   group.add(frontFeatureGroup);

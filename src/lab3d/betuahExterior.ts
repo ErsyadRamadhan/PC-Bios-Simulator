@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
+import {
   BETUAH_BOUNDS,
   BETUAH_DEPTH,
   BETUAH_L2_BOUNDS,
@@ -435,10 +440,12 @@ export function buildBetuahExterior(
   const tankOrangeMat = trackMat(new THREE.MeshLambertMaterial({ color: 0xd97706 }));
   const tankBlueMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }));
   const treeTrunkMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x45301f }));
+  const betuahExtLeafTex = createBotanicalLeafClusterTexture();
+  if (betuahExtLeafTex) trackTex(betuahExtLeafTex);
   const foliageMats = [
-    trackMat(new THREE.MeshLambertMaterial({ color: 0x336e32 })),
-    trackMat(new THREE.MeshLambertMaterial({ color: 0x42823d })),
-    trackMat(new THREE.MeshLambertMaterial({ color: 0x285928 })),
+    trackMat(createBotanicalFoliageMaterial(betuahExtLeafTex, 0x6ea454, 0.84)),
+    trackMat(createBotanicalFoliageMaterial(betuahExtLeafTex, 0x8cc262, 0.82)),
+    trackMat(createBotanicalFoliageMaterial(betuahExtLeafTex, 0x528242, 0.86)),
   ];
   const laundryMats = [
     trackMat(new THREE.MeshLambertMaterial({ color: 0xdc2626, side: THREE.DoubleSide })),
@@ -846,7 +853,7 @@ export function buildBetuahExterior(
   const treesAndCablesGroup = new THREE.Group();
   treesAndCablesGroup.name = 'BetuahKampungTreesAndCables';
 
-  const canopyGeo = trackGeo(new THREE.SphereGeometry(1.0, 10, 8));
+  const canopyGeo = trackGeo(createCrossedBotanicalCardGeometry(2.15));
   const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.3, 1.0, 6));
 
   interface TreeModelSlot {

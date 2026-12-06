@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
 import type { InteractablePart } from '../store/useLabStore';
 import type { OpenSourceCarManager } from './OpenSourceCarLoader';
 import { createRealisticPortal } from './RealisticPortalMesh';
@@ -160,10 +165,12 @@ export function buildDipatiUkurUnikomExtension(
   );
   const trunkMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x423226 }));
   const soilMat = trackMat(new THREE.MeshLambertMaterial({ color: 0x3b2f24 }));
+  const extBotanicalLeafTex = createBotanicalLeafClusterTexture();
+  if (extBotanicalLeafTex) trackTex(extBotanicalLeafTex);
   const leafPalette = [
-    trackMat(new THREE.MeshLambertMaterial({ color: 0x234f24 })),
-    trackMat(new THREE.MeshLambertMaterial({ color: 0x2f6b2e })),
-    trackMat(new THREE.MeshLambertMaterial({ color: 0x458536 })),
+    trackMat(createBotanicalFoliageMaterial(extBotanicalLeafTex, 0x5c8c48, 0.86)),
+    trackMat(createBotanicalFoliageMaterial(extBotanicalLeafTex, 0x7cb256, 0.82)),
+    trackMat(createBotanicalFoliageMaterial(extBotanicalLeafTex, 0x9ed268, 0.8)),
   ];
 
   // =========================================================================
@@ -519,9 +526,9 @@ export function buildDipatiUkurUnikomExtension(
     }
   }
 
-  // Towering Shady Angsana Street Trees along South Sidewalk up to Kampus UNIKOM
+  // Towering Shady Angsana Street Trees along South Sidewalk up to Kampus UNIKOM (alpha-cutout botanical cards!)
   const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.34, 1, 8));
-  const crownGeo = trackGeo(new THREE.DodecahedronGeometry(1, 1));
+  const crownGeo = trackGeo(createCrossedBotanicalCardGeometry(2.15));
   const extTreeXs = [67.5, 76.5, 85.5, 94.5, 103.5, 112.5, 121.5, 130.5, 139.5, 148.5];
   extTreeXs.forEach((tx, idx) => {
     const tz = 19.35 + (idx % 2) * 0.3;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { freezeStaticTransforms } from './scenePerfUtils';
 
 export type OpenSourceCarVariant = 'SEDAN' | 'SUV' | 'MPV' | 'HATCHBACK' | 'VAN';
@@ -38,70 +39,75 @@ export interface CarAssetProfile {
 }
 
 export const CAR_VARIANT_PROFILES: Record<OpenSourceCarVariant, CarAssetProfile> = {
+  // BMW M3 E30 (CC BY 4.0, Martin Trafas / ahnuchen/auto-atlas) — faces +Z, 1:1 meters
   SEDAN: {
     key: 'sedan',
     alignYaw: 0,
-    defaultLength: 4.35,
-    widthFactor: 0.96,
-    heightFactor: 1.08,
-    paintMaterialNames: ['Blue'],
-    glassMaterialNames: ['Windows'],
-    headlightMaterialNames: ['Headlights'],
-    taillightMaterialNames: ['TailLights'],
-    rimMaterialNames: ['Grey'],
-    darkTrimMaterialNames: ['Black'],
+    defaultLength: 4.36,
+    widthFactor: 1.0,
+    heightFactor: 1.0,
+    paintMaterialNames: ['BMW_E30_M3_PAINT'],
+    glassMaterialNames: ['PaletteMaterial002'],
+    headlightMaterialNames: [],
+    taillightMaterialNames: ['BMW_E30_M3_TAILLIGHT_REFLECTOR'],
+    rimMaterialNames: [],
+    darkTrimMaterialNames: [],
   },
+  // 2024 Hyundai Ioniq 5 N (MIT repo ashwin8332/CarHub) — faces +Z
   HATCHBACK: {
     key: 'hatchback',
     alignYaw: 0,
-    defaultLength: 3.55,
-    widthFactor: 0.96,
-    heightFactor: 1.16,
-    paintMaterialNames: ['LightBlue'],
-    glassMaterialNames: ['Windows'],
-    headlightMaterialNames: ['Headlights'],
-    taillightMaterialNames: ['TailLights'],
-    rimMaterialNames: ['Grey', 'Material.007'],
-    darkTrimMaterialNames: ['Black'],
+    defaultLength: 4.15,
+    widthFactor: 0.98,
+    heightFactor: 1.05,
+    paintMaterialNames: ['hHyundai_Ioniq5NRewardRecycled_2023Paint_Material1'],
+    glassMaterialNames: ['hHyundai_Ioniq5NRewardRecycled_2023Window_Material1'],
+    headlightMaterialNames: [],
+    taillightMaterialNames: ['red_glass'],
+    rimMaterialNames: [],
+    darkTrimMaterialNames: [],
   },
+  // 2009 Audi Q7 V12 TDI (jeanpx/glb-cars) — faces +Z, real Audi grille & 4 rotating wheel nodes
   SUV: {
     key: 'suv',
     alignYaw: 0,
-    defaultLength: 4.28,
-    widthFactor: 0.88,
-    heightFactor: 1.18,
-    paintMaterialNames: ['White'],
-    glassMaterialNames: ['Windows'],
-    headlightMaterialNames: ['Headlights'],
-    taillightMaterialNames: ['TailLights'],
-    rimMaterialNames: ['Grey'],
-    darkTrimMaterialNames: ['Black'],
+    defaultLength: 4.65,
+    widthFactor: 0.96,
+    heightFactor: 1.08,
+    paintMaterialNames: ['material'],
+    glassMaterialNames: ['vidrionegro', 'vidiro', 'vidrio2'],
+    headlightMaterialNames: [],
+    taillightMaterialNames: [],
+    rimMaterialNames: [],
+    darkTrimMaterialNames: [],
   },
+  // Suzuki XL6 / XL7 (MIT repo ashwin8332/CarHub) — faces -Z (alignYaw = PI), Indonesia's real 3-row MPV
   MPV: {
-    key: 'suv',
-    alignYaw: 0,
-    defaultLength: 4.36,
-    widthFactor: 0.86,
-    heightFactor: 1.16,
-    paintMaterialNames: ['White'],
-    glassMaterialNames: ['Windows'],
-    headlightMaterialNames: ['Headlights'],
-    taillightMaterialNames: ['TailLights'],
-    rimMaterialNames: ['Grey'],
-    darkTrimMaterialNames: ['Black'],
+    key: 'van',
+    alignYaw: Math.PI,
+    defaultLength: 4.45,
+    widthFactor: 0.96,
+    heightFactor: 1.02,
+    paintMaterialNames: ['primary'],
+    glassMaterialNames: ['glass', 'glass.001'],
+    headlightMaterialNames: [],
+    taillightMaterialNames: ['right_rear_light', 'left_rear_light', 'glass.002'],
+    rimMaterialNames: [],
+    darkTrimMaterialNames: [],
   },
+  // Suzuki XL6 / XL7 tall MPV/minivan silhouette for Angkot / HiAce / minivan slots
   VAN: {
     key: 'van',
-    alignYaw: -Math.PI / 2,
-    defaultLength: 4.35,
-    widthFactor: 0.86,
-    heightFactor: 1.06,
-    paintMaterialNames: ['FFFFFF'],
-    glassMaterialNames: ['455A64'],
-    headlightMaterialNames: ['FF9800'],
-    taillightMaterialNames: ['F44336'],
-    rimMaterialNames: ['78909C'],
-    darkTrimMaterialNames: ['1A1A1A', '795548'],
+    alignYaw: Math.PI,
+    defaultLength: 4.55,
+    widthFactor: 0.96,
+    heightFactor: 1.12,
+    paintMaterialNames: ['primary'],
+    glassMaterialNames: ['glass', 'glass.001'],
+    headlightMaterialNames: [],
+    taillightMaterialNames: ['right_rear_light', 'left_rear_light', 'glass.002'],
+    rimMaterialNames: [],
+    darkTrimMaterialNames: [],
   },
 };
 
@@ -369,6 +375,12 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       });
       for (const wm of wheelMeshes) {
         const wBox = new THREE.Box3().setFromObject(wm);
+        const wSize = new THREE.Vector3();
+        wBox.getSize(wSize);
+        // Guard against full-body trim meshes whose material/node name incidentally contains "wheel"
+        if (wSize.x > 1.15 || wSize.y > 1.15 || wSize.z > 1.15) {
+          continue;
+        }
         const wCenter = new THREE.Vector3();
         wBox.getCenter(wCenter);
         if (!Number.isFinite(wCenter.x) || !Number.isFinite(wCenter.y) || !Number.isFinite(wCenter.z)) {
@@ -426,6 +438,7 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       }
 
       const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
       const promises: Promise<void>[] = [];
       for (const [key, keySlots] of byKey.entries()) {
         const url = OPEN_SOURCE_CAR_URLS[key];

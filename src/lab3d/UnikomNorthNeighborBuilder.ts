@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
 
 const ANEKA_DIMSUM_MENU_POSTER_URL = '/textures/unikom/poster_aneka_dimsum_menu.jpg';
 const PAKET_KENYANG_POSTER_URL = '/textures/unikom/poster_paket_kenyang.jpg';
@@ -785,7 +790,9 @@ export function buildUnikomNorthNeighborBlock(
       opacity: 0.52,
     })
   );
-  const darkFoliageMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x264621, roughness: 0.88 }));
+  const nnBotanicalLeafTex = createBotanicalLeafClusterTexture();
+  if (nnBotanicalLeafTex) trackTex(nnBotanicalLeafTex);
+  const darkFoliageMat = trackMat(createBotanicalFoliageMaterial(nnBotanicalLeafTex, 0x628c50, 0.86));
   const lightAluShutterMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.42, metalness: 0.52 })
   );
@@ -1024,8 +1031,8 @@ export function buildUnikomNorthNeighborBlock(
     ins.position.set(-48.14, SW_Y + 3.92, -125.08 - pin * 0.15);
     alleyGroup.add(ins);
   }
-  // Trailing leafy vine clusters cascading along the UNIKOM stone wall edge beside the gang portal
-  const vineGeo = trackGeo(new THREE.DodecahedronGeometry(0.24, 0));
+  // Trailing leafy botanical vine clusters cascading along the UNIKOM stone wall edge beside the gang portal
+  const vineGeo = trackGeo(createCrossedBotanicalCardGeometry(0.56));
   for (const [vx, vy, vz, sc] of [
     [-48.4, 2.92, -123.25, 1.05],
     [-48.95, 2.74, -123.28, 0.9],
@@ -1034,6 +1041,7 @@ export function buildUnikomNorthNeighborBlock(
     const vine = new THREE.Mesh(vineGeo, darkFoliageMat);
     vine.position.set(vx, SW_Y + vy, vz);
     vine.scale.set(sc * 1.2, sc * 0.85, sc * 0.75);
+    vine.rotation.y = vy * 1.4;
     alleyGroup.add(vine);
   }
 

@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
 import { DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -114,15 +119,11 @@ export function buildKampusDagoFrontParking(
   const mossPatchMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x5c7742, roughness: 0.92 })
   );
-  const canopyDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2f5f24, roughness: 0.85 })
-  );
-  const canopyMidMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x457c2f, roughness: 0.82 })
-  );
-  const canopyLightMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x679e41, roughness: 0.8 })
-  );
+  const kdBotanicalLeafTex = createBotanicalLeafClusterTexture();
+  if (kdBotanicalLeafTex) textures.push(kdBotanicalLeafTex);
+  const canopyDarkMat = trackMat(createBotanicalFoliageMaterial(kdBotanicalLeafTex, 0x5c8c48, 0.85));
+  const canopyMidMat = trackMat(createBotanicalFoliageMaterial(kdBotanicalLeafTex, 0x7cb256, 0.82));
+  const canopyLightMat = trackMat(createBotanicalFoliageMaterial(kdBotanicalLeafTex, 0x9ed268, 0.8));
   const fernShieldMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x7c5a3c, roughness: 0.9 })
   );
@@ -248,38 +249,48 @@ export function buildKampusDagoFrontParking(
       tree.add(br);
     }
 
-    // High towering botanical crown kept strictly max.x <= -25.4 so zero UpperCarLot intrusion (max x <= -24.6!)
+    // High towering alpha-cutout botanical crown kept strictly max.x <= -25.4 so zero UpperCarLot intrusion (zero low-poly dodecahedrons!)
+    const kdCrownCardGeo = trackGeo(createCrossedBotanicalCardGeometry(2.8));
     const crownPuffs: [number, number, number, number, number][] = [
-      [0, 9.8, 0, 3.0, 0],
-      [-1.7, 9.0, -1.4, 2.35, 1],
-      [1.2, 9.3, 1.2, 2.15, 2],
-      [-1.5, 8.8, 1.7, 2.4, 1],
-      [1.15, 9.0, -1.5, 2.1, 0],
-      [0.0, 11.2, 0.2, 2.35, 2],
+      [0, 9.8, 0, 1.55, 0],
+      [-1.7, 9.0, -1.4, 1.3, 1],
+      [0.95, 9.3, 1.2, 1.15, 2],
+      [-1.5, 8.8, 1.7, 1.32, 1],
+      [0.9, 9.0, -1.5, 1.12, 0],
+      [0.0, 11.1, 0.2, 1.28, 2],
+      [-0.85, 10.4, -0.75, 1.2, 1],
+      [0.55, 10.3, 0.85, 1.1, 2],
+      [-2.1, 9.7, 0.15, 1.18, 0],
+      [0.2, 8.7, -2.0, 1.15, 1],
+      [-0.3, 8.9, 2.0, 1.18, 2],
+      [-0.95, 10.6, 1.15, 1.12, 1],
     ];
-    for (const [cx, cy, cz, r, matIdx] of crownPuffs) {
+    crownPuffs.forEach(([cx, cy, cz, sc, matIdx], ci) => {
       const puff = new THREE.Mesh(
-        trackGeo(new THREE.DodecahedronGeometry(r, 1)),
+        kdCrownCardGeo,
         matIdx === 0 ? canopyDarkMat : matIdx === 1 ? canopyMidMat : canopyLightMat
       );
-      puff.scale.set(1.15, 0.68, 1.15);
+      puff.scale.set(sc * 1.12, sc * 0.78, sc * 1.12);
       puff.position.set(cx, cy, cz);
+      puff.rotation.set(((ci % 3) - 1) * 0.22, ci * 1.15 + seed * 0.7, ((ci % 5) - 2) * 0.14);
       puff.castShadow = true;
       tree.add(puff);
-    }
+    });
 
-    // Sidewalk concrete tree planter curb bed + lush yellow-green groundcover (Image 1)
+    // Sidewalk concrete tree planter curb bed + lush botanical groundcover (Image 1 — zero low-poly tufts!)
     addBox(tree, 1.28, 0.24, 3.1, 0, 0.12, 0, rustPostMat);
     addBox(tree, 1.1, 0.26, 2.92, 0, 0.13, 0, mossPatchMat);
+    const kdTuftGeo = trackGeo(createCrossedBotanicalCardGeometry(0.42));
     for (let g = 0; g < 10; g += 1) {
       const gx = ((g % 2) * 2 - 1) * 0.34;
       const gz = (Math.floor(g / 2) - 2) * 0.56;
       const tuft = new THREE.Mesh(
-        trackGeo(new THREE.DodecahedronGeometry(0.18, 0)),
+        kdTuftGeo,
         g % 2 === 0 ? canopyLightMat : canopyMidMat
       );
-      tuft.scale.set(1.2, 0.65, 1.2);
-      tuft.position.set(gx, 0.28, gz);
+      tuft.scale.set(1.15, 0.72, 1.15);
+      tuft.position.set(gx, 0.32, gz);
+      tuft.rotation.y = g * 0.85;
       tree.add(tuft);
     }
 

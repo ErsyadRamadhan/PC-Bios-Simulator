@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 
 export interface HitsUnikomRadioBuildOptions {
@@ -513,9 +518,9 @@ export function buildHitsUnikomRadioBuilding(
   const curbStoneMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x878379, roughness: 0.92 })
   );
-  const foliageMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2f5f24, roughness: 0.84 })
-  );
+  const hrBotanicalLeafTex = createBotanicalLeafClusterTexture();
+  if (hrBotanicalLeafTex) trackTex(hrBotanicalLeafTex);
+  const foliageMat = trackMat(createBotanicalFoliageMaterial(hrBotanicalLeafTex, 0x6ea454, 0.84));
   const paintLineMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdcd8cc, roughness: 0.88 })
   );
@@ -828,17 +833,16 @@ export function buildHitsUnikomRadioBuilding(
   curbCone.castShadow = true;
   brickWallGroup.add(curbCone);
 
+  const hrBushGeo = trackGeo(createCrossedBotanicalCardGeometry(0.6));
   for (const [px, pz, scale] of [
     [-22.95, 18.5, 0.8],
     [-22.92, 20.4, 0.9],
     [-22.95, 22.0, 0.75],
   ] as const) {
-    const bush = new THREE.Mesh(
-      trackGeo(new THREE.DodecahedronGeometry(0.26, 0)),
-      foliageMat
-    );
+    const bush = new THREE.Mesh(hrBushGeo, foliageMat);
     bush.position.set(px, 0.46, pz);
-    bush.scale.set(scale, scale * 1.3, scale);
+    bush.scale.set(scale, scale * 1.15, scale);
+    bush.rotation.y = pz * 1.1;
     brickWallGroup.add(bush);
   }
 

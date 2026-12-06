@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  createBotanicalFoliageMaterial,
+  createBotanicalLeafClusterTexture,
+  createCrossedBotanicalCardGeometry,
+} from './CourtyardVisualAssets';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 import {
@@ -1760,18 +1765,12 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   const soilMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x3b2f24, roughness: 0.98 })
   );
-  const vineDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2f5e24, roughness: 0.84 })
-  );
-  const vineMidMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x4b812d, roughness: 0.8 })
-  );
-  const vineBrightMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x6ba23a, roughness: 0.76 })
-  );
-  const yellowBlossomMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.52 })
-  );
+  const martBotanicalLeafTex = createBotanicalLeafClusterTexture();
+  if (martBotanicalLeafTex) trackTex(martBotanicalLeafTex);
+  const vineDarkMat = trackMat(createBotanicalFoliageMaterial(martBotanicalLeafTex, 0x5c8c48, 0.84));
+  const vineMidMat = trackMat(createBotanicalFoliageMaterial(martBotanicalLeafTex, 0x7cb256, 0.8));
+  const vineBrightMat = trackMat(createBotanicalFoliageMaterial(martBotanicalLeafTex, 0x9cd268, 0.76));
+  const yellowBlossomMat = trackMat(createBotanicalFoliageMaterial(martBotanicalLeafTex, 0xfde047, 0.56));
   const batuAlamTex = trackTex(createBatuAlamTexture());
   const batuAlamMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -2586,10 +2585,10 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   addBox(roofGroup, 0.06, 0.1, 3.24, 1.8, 3.81, -10.3, woodPoleMat);
   addBox(roofGroup, 5.64, 0.1, 0.06, 4.6, 3.81, -11.9, woodPoleMat);
 
-  // Dense 3D creeping green roof ivy blanket cascading across the entire South/right slope (exact Image 1!)
+  // Dense 3D creeping green roof ivy blanket cascading across the entire South/right slope (alpha-cutout botanical leaf cards!)
   const vineRng = createRng(3099);
   const vineMats = [vineDarkMat, vineMidMat, vineBrightMat];
-  const vineClusterGeo = trackGeo(new THREE.DodecahedronGeometry(0.42, 0));
+  const vineClusterGeo = trackGeo(createCrossedBotanicalCardGeometry(0.92));
   for (let i = 0; i < 78; i += 1) {
     const tSlope = 0.04 + vineRng() * 0.88;
     const xPos = THREE.MathUtils.lerp(-0.4, 3.5, tSlope);
@@ -2676,9 +2675,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
     addBox(pavilionGroup, 0.05, 0.44, 0.05, pavBackLocalX - 0.55 + tx, 0.52, 11.8 + tz, woodPoleMat);
   }
 
-  // Smooth organic overhanging Allamanda vine canopy (high-subdivision Icosahedron clusters + alpha-tested hanging flower curtains!)
-  const smoothFoliageGeo = trackGeo(new THREE.IcosahedronGeometry(0.28, 1));
-  const blossomGeo = trackGeo(new THREE.IcosahedronGeometry(0.088, 1));
+  // Organic overhanging Allamanda vine canopy (alpha-cutout crossed botanical leaf & blossom cards — zero low-poly icosahedrons!)
+  const smoothFoliageGeo = trackGeo(createCrossedBotanicalCardGeometry(0.64));
+  const blossomGeo = trackGeo(createCrossedBotanicalCardGeometry(0.22));
   for (let i = 0; i < 88; i += 1) {
     const tX = vineRng();
     const tZ = vineRng();

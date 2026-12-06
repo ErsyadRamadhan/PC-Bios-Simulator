@@ -202,13 +202,15 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       const t = Math.max(0, Math.min(1, (-47.15 - sx) / 12.7));
       return COURTYARD_UPPER_Y + 0.08 - t * 2.65;
     }
-    // North Basement OUT Ramp (compact 4.50m->3.90m matching Ramp IN, underground descent curving LEFT/+Z beneath Smart Building!)
+    // North Basement OUT Ramp (widened right side -122.15 with generous pillar clearance, underground descent curving LEFT/+Z beneath Smart Building!)
     if (sx >= -68.0 && sx <= -47.2) {
       const tOut = Math.max(0, Math.min(1, (-47.15 - sx) / 20.85));
       const curveT = Math.max(0, Math.min(1, (tOut - 0.4) / 0.6));
       const curveEase = curveT * curveT * (3 - 2 * curveT);
+      const curveNorthT = Math.max(0, Math.min(1, (tOut - 0.52) / 0.48));
+      const curveNorthEase = curveNorthT * curveNorthT * (3 - 2 * curveNorthT);
       const zOutSouth = -116.25 + curveEase * 3.25;
-      const zOutNorth = -120.75 + curveEase * 3.85;
+      const zOutNorth = -122.15 + curveNorthEase * 3.45;
       if (z >= zOutNorth && z <= zOutSouth) {
         if (sx >= -48.2) return COURTYARD_UPPER_Y + 0.08;
         const rampSlopeT = Math.max(0, Math.min(1, (-48.2 - sx) / 9.8));
@@ -542,10 +544,10 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-smart-inner-garden-n', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -117.6, maxZ: -105.8 },
   { id: 'unikom-miracle-building-front', minX: -59.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.4 + DIPATI_UKUR_SHIFT_X, minZ: -56.0, maxZ: -23.2 },
   { id: 'unikom-miracle-bni-atm-kiosk', minX: -57.8 + DIPATI_UKUR_SHIFT_X, maxX: -52.2 + DIPATI_UKUR_SHIFT_X, minZ: -27.3, maxZ: -23.35 },
-  // North of UNIKOM Smart Building: walkable Gang Kecil (z = -125.1..-123.1), 3-story Harald Barbershop & Eatery, Cuanki cart & inDrive gantry pillars
-  { id: 'unikom-north-alley-back', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -59.2 + DIPATI_UKUR_SHIFT_X, minZ: -126.2, maxZ: -122.8 },
-  { id: 'unikom-north-harald-building', minX: -62.4 + DIPATI_UKUR_SHIFT_X, maxX: -49.7 + DIPATI_UKUR_SHIFT_X, minZ: -135.2, maxZ: -126.0 },
-  { id: 'unikom-north-cuanki-cart', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.6 + DIPATI_UKUR_SHIFT_X, minZ: -127.6, maxZ: -125.0 },
+  // North of UNIKOM Smart Building (shifted -1.4m North): walkable Gang Kecil (z = -126.5..-124.5), 3-story Harald Barbershop & Eatery, Cuanki cart & inDrive gantry pillars
+  { id: 'unikom-north-alley-back', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -59.2 + DIPATI_UKUR_SHIFT_X, minZ: -127.6, maxZ: -124.2 },
+  { id: 'unikom-north-harald-building', minX: -62.4 + DIPATI_UKUR_SHIFT_X, maxX: -49.7 + DIPATI_UKUR_SHIFT_X, minZ: -136.6, maxZ: -127.4 },
+  { id: 'unikom-north-cuanki-cart', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.6 + DIPATI_UKUR_SHIFT_X, minZ: -129.0, maxZ: -126.4 },
   { id: 'dipati-indrive-gantry-pillar-w', minX: -47.7 + DIPATI_UKUR_SHIFT_X, maxX: -46.0 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -133.8 },
   { id: 'dipati-indrive-gantry-pillar-e', minX: -31.0 + DIPATI_UKUR_SHIFT_X, maxX: -29.3 + DIPATI_UKUR_SHIFT_X, minZ: -135.4, maxZ: -133.8 },
   { id: 'unikom-monument-sign', minX: -48.55 + DIPATI_UKUR_SHIFT_X, maxX: -47.75 + DIPATI_UKUR_SHIFT_X, minZ: -59.95, maxZ: -59.15 },
@@ -556,7 +558,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-basement-ramp-wall-n', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -49.2 + DIPATI_UKUR_SHIFT_X, minZ: -66.55, maxZ: -66.2 },
   { id: 'unikom-basement-tunnel-end', minX: -75.6 + DIPATI_UKUR_SHIFT_X, maxX: -74.8 + DIPATI_UKUR_SHIFT_X, minZ: -65.6, maxZ: -62.0 },
   { id: 'unikom-north-exit-tunnel-end', minX: -68.3 + DIPATI_UKUR_SHIFT_X, maxX: -67.7 + DIPATI_UKUR_SHIFT_X, minZ: -122.2, maxZ: -118.6 },
-  { id: 'unikom-north-exit-wall-n', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -122.8, maxZ: -122.1 },
+  { id: 'unikom-north-exit-wall-n', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -124.2, maxZ: -123.5 },
   { id: 'unikom-pos-satpam', minX: -51.1 + DIPATI_UKUR_SHIFT_X, maxX: -48.1 + DIPATI_UKUR_SHIFT_X, minZ: -111.9, maxZ: -109.1 },
   { id: 'unikom-planter-far', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.45 + DIPATI_UKUR_SHIFT_X, minZ: -113.2, maxZ: -103.0 },
   // 5 Carved Dark-Stone Sidewalk Lion-Base Urns along Smart Building chain fence (solid so players cannot walk through pots)

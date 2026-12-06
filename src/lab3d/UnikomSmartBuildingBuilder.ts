@@ -1357,8 +1357,8 @@ export function buildUnikomSmartBuilding(
   const upperFloorH = 3.45; // Matches Miracle's 3.45m story cadence so lowest Smart Building upper floor aligns 1:1 with Miracle Lantai 3!
   const mainTowerTopY = baseH + upperFloors * upperFloorH; // 35.70m (+ sleek canopy -> ~38.1m!)
 
-  // Ground forecourt slab trimmed at z = -66.55 (South IN), z = -115.6 (North OUT), and x = -58.2 (strictly in front of Smart Building East face so it never slices underground left-curve pocket!)
-  addBox(smartGroup, 11.0, 0.16, 49.05, -52.7, SW_Y - 0.08, -91.075, drivewayMat);
+  // Ground forecourt slab trimmed at z = -66.55 (South IN), z = -116.25 (flush against North OUT ramp South edge!), and x = -58.2 (strictly in front of Smart Building East face!)
+  addBox(smartGroup, 11.0, 0.16, 49.7, -52.7, SW_Y - 0.08, -91.4, drivewayMat);
 
   // Smooth continuous 3D ribbon builder for curved & angled 2-tone retaining walls (ZERO stair-step notches!)
   const buildSmoothSmartWallRibbon = (
@@ -2968,69 +2968,77 @@ export function buildUnikomSmartBuilding(
   //    ELEVATED SPREAD-WINGED EAGLE, "OUT >>>" TOTEM, COLOSSAL BILLBOARD
   //    & ADJACENT 4-STORY NEIGHBOR RUKO + KIOSKS + GEROBAK (shifted -14m North!)
   // =========================================================================
-  // Rough stacked natural-stone retaining wall along North edge of curved EXIT driveway (z = -122.6)
-  addBox(gardenGroup, 12.4, 3.15, 0.95, -54.4, SW_Y + 1.575, -122.6, stoneWallMat, undefined, true);
-  // Curved low sculpted natural-stone planter curb sweeping organically along narrowed North OUT edge (z = -120.75) from blue OUT totem back to the grey wire-mesh gate!
-  const outCurbCurve = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-48.4, SW_Y, -121.05),
-    new THREE.Vector3(-53.0, SW_Y, -120.65),
-    new THREE.Vector3(-57.3, SW_Y, -120.85)
-  );
-  const outCurbMesh = new THREE.Mesh(
-    buildSmoothSmartWallRibbon(
-      outCurbCurve,
-      16,
-      0.24,
-      () => SW_Y - 2.7,
-      (t) => SW_Y + 0.56 - t * 0.14,
-      4.5,
-      1.0
-    ),
-    stoneWallMat
-  );
-  outCurbMesh.castShadow = true;
-  outCurbMesh.receiveShadow = true;
-  gardenGroup.add(outCurbMesh);
-  // Low dense green & reddish-burgundy tropical plants crowning the curved stone planter bed
-  const outPlanterRng = createRng(8247);
-  for (let i = 0; i < 24; i += 1) {
-    const t = (i + 0.5) / 24;
-    const pt = outCurbCurve.getPoint(t);
-    const topY = SW_Y + 0.56 - t * 0.14;
-    const plantMat =
-      i % 4 === 0 ? bougainvilleaMat : i % 2 === 0 ? bonsaiMidMat : bonsaiDarkMat;
-    const bush = new THREE.Mesh(bonsaiPuffGeo, plantMat);
-    bush.position.set(
-      pt.x + (outPlanterRng() - 0.5) * 0.25,
-      topY + 0.14 + outPlanterRng() * 0.14,
-      pt.z - 0.18 - outPlanterRng() * 0.34
-    );
-    const sx = 0.55 + outPlanterRng() * 0.38;
-    const sy = 0.42 + outPlanterRng() * 0.28;
-    const sz = 0.52 + outPlanterRng() * 0.34;
-    bush.scale.set(sx, sy, sz);
-    gardenGroup.add(bush);
+  // Sculpted 4m-Tall Rough Stacked Natural-Stone Volcanic Cliff Wall along North edge of EXIT driveway (z = -124.0, grounded down to SW_Y - 2.70!)
+  addBox(gardenGroup, 13.6, 6.5, 1.15, -55.0, SW_Y + 0.55, -124.0, stoneWallMat, undefined, true);
+  // Protruding rough rocky cliff buttresses & 5 terraced semi-circular stone pocket planters on left-center cliff face (exact reference photo!)
+  const cliffButtresses: readonly [number, number, number, number, number, number][] = [
+    [-50.4, SW_Y + 1.4, -123.38, 1.8, 2.8, 0.55],
+    [-53.2, SW_Y + 1.65, -123.32, 2.2, 3.2, 0.65],
+    [-56.2, SW_Y + 1.8, -123.25, 2.4, 3.4, 0.72],
+    [-58.4, SW_Y + 1.9, -123.2, 2.6, 3.55, 0.85],
+    [-60.2, SW_Y + 1.5, -123.35, 1.9, 2.9, 0.65],
+    [-57.5, SW_Y + 0.9, -122.95, 1.4, 1.6, 0.55],
+  ];
+  for (const [bx, by, bz, bw, bh, bd] of cliffButtresses) {
+    addBox(gardenGroup, bw, bh, bd, bx, by, bz, rockMoundMat, undefined, true);
   }
-  // Dense cascading golden-green & olive tropical jungle vines draping over the natural-stone wall!
+  const cliffPlanterPockets: readonly [number, number, number, number][] = [
+    [-59.8, SW_Y + 1.15, -123.05, 0.58],
+    [-59.0, SW_Y + 0.75, -122.95, 0.64],
+    [-57.8, SW_Y + 1.45, -123.0, 0.72],
+    [-56.8, SW_Y + 0.85, -122.92, 0.76],
+    [-56.0, SW_Y + 2.1, -123.08, 0.68],
+  ];
+  const pocketShrubRng = createRng(8291);
+  for (let pIdx = 0; pIdx < cliffPlanterPockets.length; pIdx += 1) {
+    const [px, py, pz, pr] = cliffPlanterPockets[pIdx];
+    const pocketBowl = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(pr, pr * 0.72, 0.44, 10)),
+      stoneWallMat
+    );
+    pocketBowl.position.set(px, py, pz);
+    pocketBowl.castShadow = true;
+    pocketBowl.receiveShadow = true;
+    gardenGroup.add(pocketBowl);
+    for (let s = 0; s < 3; s += 1) {
+      const shrub = new THREE.Mesh(
+        bonsaiPuffGeo,
+        (pIdx + s) % 3 === 0 ? goldenVineMat : (pIdx + s) % 2 === 0 ? bonsaiMidMat : bonsaiDarkMat
+      );
+      shrub.position.set(
+        px + (pocketShrubRng() - 0.5) * pr * 0.8,
+        py + 0.32 + pocketShrubRng() * 0.22,
+        pz + 0.08 + (pocketShrubRng() - 0.5) * 0.25
+      );
+      shrub.scale.set(0.65 + pocketShrubRng() * 0.45, 0.55 + pocketShrubRng() * 0.35, 0.65 + pocketShrubRng() * 0.4);
+      gardenGroup.add(shrub);
+    }
+  }
+  // Dense cascading olive-green & sunlit yellow-green tree/vine canopy draping heavily over right-center cliff top (x = -48.5..-56.8, leaving Eagle open on left!)
   const wallVineRng = createRng(8211);
-  for (let i = 0; i < 36; i += 1) {
-    const vx = -48.5 - wallVineRng() * 11.4;
-    const vy = SW_Y + 2.55 + (wallVineRng() - 0.3) * 1.15;
-    const vz = -122.15 + (wallVineRng() - 0.5) * 0.75;
+  for (let i = 0; i < 48; i += 1) {
+    const vx = -48.5 - wallVineRng() * 8.3;
+    const vy = SW_Y + 2.85 + (wallVineRng() - 0.22) * 1.65;
+    const vz = -123.35 + (wallVineRng() - 0.45) * 0.85;
     const vPuff = new THREE.Mesh(
       bonsaiPuffGeo,
       i % 3 === 0 ? goldenVineMat : i % 2 === 0 ? bonsaiMidMat : bonsaiDarkMat
     );
     vPuff.position.set(vx, vy, vz);
-    vPuff.scale.set(0.85 + wallVineRng() * 0.7, 0.65 + wallVineRng() * 0.55, 0.8 + wallVineRng() * 0.6);
+    vPuff.scale.set(0.95 + wallVineRng() * 0.85, 0.72 + wallVineRng() * 0.62, 0.88 + wallVineRng() * 0.68);
     gardenGroup.add(vPuff);
   }
 
-  // Photos 3 & 4 hero landmark: Sculpted Dark-Bronze Spread-Winged Eagle Statue perched HIGH on top of stone wall!
+  // Hero Landmark: Sculpted Dark-Slate Spread-Winged Eagle Statue perched on left-center cliff crest directly above the grey wire-mesh gate (exact reference photo!)
   const eagleGroup = new THREE.Group();
   eagleGroup.name = 'UnikomSmartEagleStatue';
-  eagleGroup.position.set(-54.8, SW_Y + 3.2, -122.3);
-  addBox(eagleGroup, 1.1, 0.42, 1.1, 0, 0.21, 0, rockMoundMat, undefined, true);
+  eagleGroup.position.set(-58.2, SW_Y + 3.55, -123.35);
+  eagleGroup.rotation.y = -0.28;
+  addBox(eagleGroup, 1.18, 0.44, 1.18, 0, 0.22, 0, rockMoundMat, undefined, true);
+  // Golden-ochre gripping talons perched on rocky ledge
+  for (const tz of [-0.18, 0.18]) {
+    addBox(eagleGroup, 0.24, 0.14, 0.16, 0.24, 0.48, tz, unikomGoldFlagMat);
+  }
   const eBody = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.28, 0.78, 6, 10)), bronzeUrnMat);
   eBody.position.set(0.12, 0.95, 0);
   eBody.rotation.z = -0.35;
@@ -3087,7 +3095,7 @@ export function buildUnikomSmartBuilding(
   // Photo 4 right-center: Curved-Top Blue-and-White "UNIKOM OUT >>>" Exit Totem Pylon (named UnikomMonumentSign!)
   const outTotemGroup = new THREE.Group();
   outTotemGroup.name = 'UnikomMonumentSign';
-  outTotemGroup.position.set(-48.0, SW_Y, -120.85);
+  outTotemGroup.position.set(-48.0, SW_Y, -122.25);
   outTotemGroup.rotation.y = Math.PI / 2;
   addBox(outTotemGroup, 0.66, 0.65, 1.02, 0, 0.325, 0, rockMoundMat, undefined, true);
   const outShape = new THREE.Shape();
@@ -3139,8 +3147,10 @@ export function buildUnikomSmartBuilding(
     const ry = SW_Y + 0.025 - smoothSlope * 2.65;
     const curveT = Math.max(0, Math.min(1, (t - 0.4) / 0.6));
     const curveEase = curveT * curveT * (3 - 2 * curveT);
-    const zSouth = -116.25 + curveEase * 3.25; // Compact 4.50m street mouth matching Ramp IN, curving smoothly LEFT (+Z) to -113.00!
-    const zNorth = -120.75 + curveEase * 3.85; // Compact 4.50m -> 4.41m at pillar -> 3.90m curved tunnel (-116.90)!
+    const curveNorthT = Math.max(0, Math.min(1, (t - 0.52) / 0.48));
+    const curveNorthEase = curveNorthT * curveNorthT * (3 - 2 * curveNorthT);
+    const zSouth = -116.25 + curveEase * 3.25; // Flush against Lion & lobby driveway (-116.25), curving smoothly LEFT (+Z) to -113.00!
+    const zNorth = -122.15 + curveNorthEase * 3.45; // Generous space right of BOTH pillars (-122.15 -> -120.63 at rear pillar -> -118.70 deep tunnel)!
     nePos.push(rx, ry, zSouth, rx, ry, zNorth);
     neNorm.push(0, 0.98, 0, 0, 0.98, 0);
     // Clean 0..1 UVs matching the 1024x512 warm-chevron-to-dark-undercroft canvas texture
@@ -3181,13 +3191,15 @@ export function buildUnikomSmartBuilding(
   // Grounded vertical retaining foundation beneath North edge of inner grass bed so grass/curb never floats above the descending ramp
   addBox(northExitGroup, 2.3, 2.75, 0.24, -57.05, SW_Y - 1.35, -115.62, rampRetainConcreteMat);
 
-  // Iconic Grey Steel Wire-Mesh Security Gate ("pagar besi kawat abu-abu") mounted beside the narrowed right retaining wall & open rocky Eagle cliff
+  // Grounded left retaining skirt sealing the vertical drop along z = -116.25 between lobby driveway curb & Lion rockwork (zero open pit gap!)
+  addBox(northExitGroup, 5.2, 2.75, 0.22, -50.8, SW_Y - 1.35, -116.22, rampRetainConcreteMat);
+  // Iconic Grey Steel Wire-Mesh Security Gate ("pagar besi kawat abu-abu") seated cleanly at back-left corner of rocky cliff directly beneath the Eagle statue!
   const exitGateGroup = new THREE.Group();
   exitGateGroup.name = 'UnikomSmartNorthExitWireGate';
-  exitGateGroup.position.set(-58.5, SW_Y - 0.45, -120.85);
-  exitGateGroup.rotation.y = 0.28;
-  const gateW = 2.2;
-  const gateH = 1.95;
+  exitGateGroup.position.set(-59.5, SW_Y - 1.35, -122.15);
+  exitGateGroup.rotation.y = 0.22;
+  const gateW = 2.35;
+  const gateH = 2.15;
   // Tubular steel perimeter frame + center crossbars
   addBox(exitGateGroup, gateW, 0.075, 0.075, 0, gateH * 0.5, 0, silverAluMat, undefined, true);
   addBox(exitGateGroup, gateW, 0.075, 0.075, 0, -gateH * 0.5, 0, silverAluMat, undefined, true);
@@ -3255,43 +3267,57 @@ export function buildUnikomSmartBuilding(
   );
   northExitGroup.add(southInnerUpperMesh);
 
-  // Strictly BELOW-GROUND Curved Outer (North/Right) 2-Tone Retaining Wall following narrowed zNorth LEFT into the basement (NEVER rising above ground!)
+  // ONE Unified Organic Curved Rough Natural-Stone Retaining & Planter Curb Wall sweeping from the blue OUT totem down to the grey wire-mesh gate (exact reference photo!)
   const northPitRetainCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-49.5, SW_Y, -120.75),
-    new THREE.Vector3(-58.6, SW_Y, -120.17),
-    new THREE.Vector3(-68.0, SW_Y, -116.9),
+    new THREE.Vector3(-48.4, SW_Y, -122.25),
+    new THREE.Vector3(-53.4, SW_Y, -122.05),
+    new THREE.Vector3(-58.6, SW_Y, -122.1),
+    new THREE.Vector3(-63.0, SW_Y, -120.5),
+    new THREE.Vector3(-68.0, SW_Y, -118.7),
   ]);
   const northPitRetainMesh = new THREE.Mesh(
     buildSmoothSmartWallRibbon(
       northPitRetainCurve,
-      18,
-      0.22,
-      () => SW_Y - 2.7,
-      () => SW_Y + 0.02,
-      5.0,
-      1.2
+      22,
+      0.26,
+      () => SW_Y - 2.75,
+      (t) => SW_Y + 0.58 - t * 1.45,
+      6.0,
+      1.4
     ),
-    rampRetainConcreteMat
+    stoneWallMat
   );
+  northPitRetainMesh.castShadow = true;
   northPitRetainMesh.receiveShadow = true;
-  const northPitCopingMesh = new THREE.Mesh(
-    buildSmoothSmartWallRibbon(
-      northPitRetainCurve,
-      18,
-      0.24,
-      () => SW_Y - 0.14,
-      () => SW_Y + 0.05,
-      5.0,
-      0.6
-    ),
-    darkStackedStoneMat
-  );
-  northPitCopingMesh.receiveShadow = true;
-  northExitGroup.add(northPitRetainMesh, northPitCopingMesh);
-  // Grounded stone planter-bed fill slab behind the narrowed right curb so zero void exists between ramp edge (-120.75) and Eagle cliff wall (-122.65)
-  addBox(northExitGroup, 20.8, 0.24, 1.9, -57.6, SW_Y - 0.1, -121.7, rockMoundMat);
+  northExitGroup.add(northPitRetainMesh);
+  // Rough natural boulders & low green/reddish-burgundy tropical plants crowning the curved rough-stone planter bed (t = 0.04..0.48)
+  const outPlanterRng = createRng(8247);
+  const boulderGeo = trackGeo(new THREE.DodecahedronGeometry(0.28, 0));
+  for (let i = 0; i < 24; i += 1) {
+    const t = 0.04 + (i / 23) * 0.44;
+    const pt = northPitRetainCurve.getPoint(t);
+    const topY = SW_Y + 0.58 - t * 1.45;
+    if (i % 2 === 0) {
+      const boulder = new THREE.Mesh(boulderGeo, rockMoundMat);
+      boulder.position.set(pt.x, topY + 0.02, pt.z - 0.05);
+      boulder.scale.set(1.1 + outPlanterRng() * 0.5, 0.55 + outPlanterRng() * 0.35, 0.9 + outPlanterRng() * 0.4);
+      northExitGroup.add(boulder);
+    }
+    const plantMat =
+      i % 4 === 0 ? bougainvilleaMat : i % 2 === 0 ? bonsaiMidMat : bonsaiDarkMat;
+    const bush = new THREE.Mesh(bonsaiPuffGeo, plantMat);
+    bush.position.set(
+      pt.x + (outPlanterRng() - 0.5) * 0.25,
+      topY + 0.18 + outPlanterRng() * 0.16,
+      pt.z - 0.3 - outPlanterRng() * 0.42
+    );
+    bush.scale.set(0.58 + outPlanterRng() * 0.42, 0.44 + outPlanterRng() * 0.32, 0.55 + outPlanterRng() * 0.38);
+    northExitGroup.add(bush);
+  }
+  // Grounded stone planter-bed fill slab behind the curved natural-stone curb so zero void exists between ramp edge (-122.15) and Eagle cliff wall (-124.05)
+  addBox(northExitGroup, 20.8, 0.24, 1.9, -57.6, SW_Y - 0.1, -123.1, rockMoundMat);
   // Grounded dark rock backing strictly below/behind wire-mesh gate along Eagle cliff base
-  addBox(northExitGroup, 7.2, 2.7, 0.45, -60.2, SW_Y - 1.33, -122.35, stoneWallMat);
+  addBox(northExitGroup, 7.2, 2.7, 0.45, -60.2, SW_Y - 1.33, -123.75, stoneWallMat);
 
   // Orange-and-white reflective traffic cone standing beside Golden Stone Lion on curved lobby exit (Photos 2 & 3!)
   const trafficCone = new THREE.Group();
@@ -3309,7 +3335,7 @@ export function buildUnikomSmartBuilding(
   // Photos 2, 3, 4 right: Colossal North-Side "UNIKOM" Accreditation Billboard (exact 3:2 aspect matching Image 1 & 2!)
   const northBillboardGroup = new THREE.Group();
   northBillboardGroup.name = 'UnikomSmartNorthBillboard';
-  northBillboardGroup.position.set(-55.4, SW_Y + 9.4, -123.1);
+  northBillboardGroup.position.set(-55.4, SW_Y + 9.4, -124.5);
   northBillboardGroup.rotation.y = 0.14;
   addBox(northBillboardGroup, 14.1, 9.5, 0.24, 0, 0, 0, steelTrussMat, undefined, true);
   const nbFace = new THREE.Mesh(
@@ -3361,8 +3387,9 @@ export function buildUnikomSmartBuilding(
     );
   }
 
-  // 1:1 North neighbor block past UNIKOM Smart Building exit: Gang Kecil + 3-Story Harald Barbershop / Eatery + Cuanki/Cakue Carts
+  // 1:1 North neighbor block past UNIKOM Smart Building exit: Gang Kecil + 3-Story Harald Barbershop / Eatery + Cuanki/Cakue Carts (shifted -1.4m North for extra OUT ramp breathing room!)
   const northNeighbor = buildUnikomNorthNeighborBlock({ groundY: SW_Y });
+  northNeighbor.group.position.z = -1.4;
   gardenGroup.add(northNeighbor.group);
   smartGroup.add(gardenGroup);
 

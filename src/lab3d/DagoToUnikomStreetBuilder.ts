@@ -826,14 +826,14 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 12.8, 0.16, 306.0, -38.5, Y - 0.08, -67.0, asphaltMat, 'JlDipatiUkurAsphaltDeck');
 
   // Split earth/urban ground skirts strictly OUTSIDE Lab (-8..+7.5), Lower Courtyard (z: 7.5..62.5, x > -25.5),
-  // South UNIKOM basement IN pit (x <= -47.2, z = -76.8..-56.0), AND North UNIKOM basement OUT pit + left-curve pocket (z = -112.0..-123.2)!
+  // South UNIKOM basement IN pit (x <= -47.2, z = -76.8..-56.0), AND North UNIKOM basement OUT pit + left-curve pocket (z = -112.0..-124.6)!
   addBox(roadGroup, 17.4, 0.14, 312.0, -38.5, Y - 0.16, -66.0, plainConcreteMat);
   addBox(roadGroup, 57.8, 0.14, 146.0, -76.1, Y - 0.16, 17.0, plainConcreteMat);
   addBox(roadGroup, 57.8, 0.14, 35.2, -76.1, Y - 0.16, -94.4, plainConcreteMat);
   addBox(roadGroup, 10.8, 0.14, 3.5, -52.6, Y - 0.16, -113.75, plainConcreteMat);
   addBox(roadGroup, 36.0, 0.14, 3.5, -87.0, Y - 0.16, -113.75, plainConcreteMat);
-  addBox(roadGroup, 57.8, 0.14, 98.8, -76.1, Y - 0.16, -172.6, plainConcreteMat);
-  addBox(roadGroup, 36.0, 0.14, 7.7, -87.0, Y - 0.16, -119.35, plainConcreteMat);
+  addBox(roadGroup, 57.8, 0.14, 97.4, -76.1, Y - 0.16, -173.3, plainConcreteMat);
+  addBox(roadGroup, 36.0, 0.14, 9.1, -87.0, Y - 0.16, -120.05, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 211.5, -5.9, Y - 0.16, -116.25, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 25.0, -5.9, Y - 0.16, 75.5, plainConcreteMat);
 

@@ -1099,10 +1099,10 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     // Smart Building sidewalk lion-base urns (unikom-smart-sidewalk-urn-1..5) block walking through from medallion sidewalk
     const blockedSidewalkUrn = resolvePlayerMovement(-46.2 + sx, -91.4, -47.8 + sx, -91.4, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedSidewalkUrn.x).toBeGreaterThanOrEqual(-46.81 + sx);
-    // Walk into Gang Kecil North of UNIKOM Smart Building (z = -124.2) & stop cleanly at Harald Barbershop front wall (z = -131.0)
-    const intoNorthAlley = resolvePlayerMovement(-46.5 + sx, -124.2, -53.0 + sx, -124.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(intoNorthAlley).toEqual({ x: -53.0 + sx, z: -124.2 });
-    expect(getCourtyardGroundY(-53.0 + sx, -124.2)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    // Walk into Gang Kecil North of UNIKOM Smart Building (z = -125.6 after -1.4m North shift) & stop cleanly at Harald Barbershop front wall (z = -131.0)
+    const intoNorthAlley = resolvePlayerMovement(-46.5 + sx, -125.6, -53.0 + sx, -125.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(intoNorthAlley).toEqual({ x: -53.0 + sx, z: -125.6 });
+    expect(getCourtyardGroundY(-53.0 + sx, -125.6)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
     const blockedHaraldBuilding = resolvePlayerMovement(-48.5 + sx, -131.0, -52.0 + sx, -131.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedHaraldBuilding.x).toBeGreaterThanOrEqual(-49.7 + sx);
 

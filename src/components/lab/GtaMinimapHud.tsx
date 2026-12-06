@@ -5,6 +5,7 @@ import type { WorldLocation } from '../../lab3d/betuahLayout';
 import {
   COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
   DIPATI_UKUR_SHIFT_X,
+  KAMPUS_DAGO_FRONT_SHIFT_Z,
 } from '../../lab3d/labLayout';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
@@ -197,14 +198,14 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   // Campus greenery & shade corridors
   ctx.fillStyle = '#22352a';
   ctx.fillRect(-31.8 + DIPATI_UKUR_SHIFT_X, -118, 3.2, 158);
-  ctx.fillRect(-31.8 + DIPATI_UKUR_SHIFT_X, 50, 3.2, 34);
+  ctx.fillRect(-31.8 + DIPATI_UKUR_SHIFT_X, 50 + KAMPUS_DAGO_FRONT_SHIFT_Z, 3.2, 34);
   ctx.fillRect(-25.2, 23, 5.2, 10);
   ctx.fillRect(19.5, 40, 4.5, 16);
 
   // Straight Jl. Dipati Ukur (12.8m wide) & campus walkable paved plazas
   ctx.fillStyle = '#6b7685';
   ctx.fillRect(-44.9 + DIPATI_UKUR_SHIFT_X, -138, 12.8, 224); // Jl. Dipati Ukur asphalt
-  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, 42.0, 7.8 - DIPATI_UKUR_SHIFT_X, 7.2); // Kampus Dago Gate driveway
+  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, 7.8 - DIPATI_UKUR_SHIFT_X, 7.2); // Kampus Dago Gate driveway
   ctx.fillRect(
     -25.0,
     33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
@@ -221,13 +222,13 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   // Sidewalks (2.30m wide)
   ctx.fillStyle = '#4c5766';
   ctx.fillRect(-47.2 + DIPATI_UKUR_SHIFT_X, -136, 2.3, 220);
-  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, -136, 2.3, 177.8);
-  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, 49.2, 2.3, 34.8);
+  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, -136, 2.3, 177.8 + KAMPUS_DAGO_FRONT_SHIFT_Z);
+  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z, 2.3, 34.8);
 
   // East sage-green bicycle lane
   ctx.fillStyle = 'rgba(78, 124, 96, 0.72)';
-  ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, -136, 1.65, 177.5);
-  ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, 50.0, 1.65, 32.0);
+  ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, -136, 1.65, 177.5 + KAMPUS_DAGO_FRONT_SHIFT_Z);
+  ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, 50.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, 1.65, 32.0);
 
   // Clean white zebra crossing stripes in front of UNIKOM Smart Building (z = -65.5)
   ctx.fillStyle = 'rgba(241, 245, 249, 0.82)';
@@ -268,7 +269,7 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   drawWorldBuilding(ctx, -75.0 + DIPATI_UKUR_SHIFT_X, -25.0, -64.0 + DIPATI_UKUR_SHIFT_X, -10.0, '#475569'); // White Shed Hall
 
   // Jl. Dipati Ukur East heritage houses, cafes, bank & opposite white hall
-  drawWorldBuilding(ctx, -26.0 + DIPATI_UKUR_SHIFT_X, 65.0, -13.0 + DIPATI_UKUR_SHIFT_X, 81.0, '#364152');
+  drawWorldBuilding(ctx, -26.0 + DIPATI_UKUR_SHIFT_X, 65.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, -13.0 + DIPATI_UKUR_SHIFT_X, 81.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, '#364152');
   drawWorldBuilding(ctx, -26.0 + DIPATI_UKUR_SHIFT_X, -26.5, -13.0 + DIPATI_UKUR_SHIFT_X, -15.0, '#364152');
   drawWorldBuilding(ctx, -29.3 + DIPATI_UKUR_SHIFT_X, -66.0, -17.9 + DIPATI_UKUR_SHIFT_X, -28.5, '#364152');
   drawWorldBuilding(ctx, -25.5 + DIPATI_UKUR_SHIFT_X, -102.0, -5.5 + DIPATI_UKUR_SHIFT_X, -70.0, '#475569');

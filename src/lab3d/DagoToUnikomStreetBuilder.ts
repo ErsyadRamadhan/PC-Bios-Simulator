@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X } from './labLayout';
+import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
 import {
   attachFoliageWindSway,
   createBotanicalLeafClusterTexture,
@@ -951,9 +951,10 @@ export function buildDagoToUnikomStreetCorridor(
   );
   addBox(roadGroup, 2.24, 0.008, 32.6, -46.06, SW_Y + 0.018, -40.5, miracleSidewalkMat);
 
-  // East sidewalk (Kampus Dago side: 2.30m wide x = -32.10..-29.80, split around gate z = 42.0..49.2)
-  addBox(roadGroup, 2.3, 0.16, 260.0, -30.95, SW_Y - 0.08, -88.0, sidewalkMat);
-  addBox(roadGroup, 2.3, 0.16, 34.8, -30.95, SW_Y - 0.08, 66.6, sidewalkMat);
+  // East sidewalk (Kampus Dago side: 2.30m wide x = -32.10..-29.80, split around shifted gate)
+  const KZ = KAMPUS_DAGO_FRONT_SHIFT_Z;
+  addBox(roadGroup, 2.3, 0.16, 260.0 + KZ, -30.95, SW_Y - 0.08, -88.0 + KZ * 0.5, sidewalkMat);
+  addBox(roadGroup, 2.3, 0.16, 34.8, -30.95, SW_Y - 0.08, 66.6 + KZ, sidewalkMat);
 
   // Continuous Bandung striped grey/terracotta sidewalk overlay along East corridor (z = +14.20 .. +58.40)
   const eastTerrazzoTex = (() => {
@@ -981,8 +982,8 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.03,
     })
   );
-  addBox(roadGroup, 2.26, 0.006, 27.8, -30.95, SW_Y + 0.017, 28.1, eastTerrazzoMat);
-  addBox(roadGroup, 2.26, 0.006, 9.2, -30.95, SW_Y + 0.017, 53.8, eastTerrazzoMat);
+  addBox(roadGroup, 2.26, 0.006, 27.8 + KZ, -30.95, SW_Y + 0.017, 28.1 + KZ * 0.5, eastTerrazzoMat);
+  addBox(roadGroup, 2.26, 0.006, 9.2, -30.95, SW_Y + 0.017, 53.8 + KZ, eastTerrazzoMat);
 
   // Authentic Bandung black-and-white painted curbs (kanstin hitam-putih), split cleanly with flush drop-curb across UNIKOM vehicle entrance (z = -68.0..-56.8)
   addBox(roadGroup, 0.24, 0.18, 140.8, -44.9, SW_Y - 0.07, 13.6, curbMat);
@@ -990,20 +991,20 @@ export function buildDagoToUnikomStreetCorridor(
   // Smooth sloped concrete driveway drop-curb transition ramp from asphalt (Y) onto UNIKOM entrance apron (SW_Y, z = -68.0..-56.8)
   const dropCurbRamp = addBox(roadGroup, 0.56, 0.06, 11.2, -44.84, Y + 0.035, -62.4, exitRampMat);
   dropCurbRamp.rotation.z = -0.14;
-  addBox(roadGroup, 0.24, 0.18, 260.0, -32.1, SW_Y - 0.07, -88.0, curbMat);
-  addBox(roadGroup, 0.24, 0.18, 34.8, -32.1, SW_Y - 0.07, 66.6, curbMat);
+  addBox(roadGroup, 0.24, 0.18, 260.0 + KZ, -32.1, SW_Y - 0.07, -88.0 + KZ * 0.5, curbMat);
+  addBox(roadGroup, 0.24, 0.18, 34.8, -32.1, SW_Y - 0.07, 66.6 + KZ, curbMat);
 
   // Yellow tactile guiding blocks along sidewalks (paused cleanly across Miracle cobble driveway, UNIKOM entrance apron & Smart Building medallion sidewalk!)
   addBox(roadGroup, 0.3, 0.014, 8.4, -46.05, SW_Y + 0.008, -126.8, tactileYellowMat);
   // Seamless weathered grooved concrete entrance apron bridging Jl. Dipati Ukur into widened Miracle Ramp #1, curved Ramp #2 & Smart Building lobby driveway (z = -68.0..-56.8)
   addBox(roadGroup, 2.26, 0.012, 11.2, -46.06, SW_Y + 0.018, -62.4, exitRampMat);
   addBox(roadGroup, 0.3, 0.014, 106.2, -46.05, SW_Y + 0.008, 28.9, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 174.0, -30.95, SW_Y + 0.008, -47.0, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 32.0, -30.95, SW_Y + 0.008, 66.6, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 174.0 + KZ, -30.95, SW_Y + 0.008, -47.0 + KZ * 0.5, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 32.0, -30.95, SW_Y + 0.008, 66.6 + KZ, tactileYellowMat);
 
   // Roadside steel drainage grates (selokan Bandung) every 14m — skip UNIKOM entrance drop-curb zone so no grate blocks ramp mouth!
   for (let gz = -130; gz <= 78; gz += 14) {
-    if (gz >= 40 && gz <= 51) continue;
+    if (gz >= 40 + KZ && gz <= 51 + KZ) continue;
     addBox(roadGroup, 0.44, 0.02, 0.88, -32.38, Y + 0.012, gz, grateIronMat);
     if (!(gz >= -70 && gz <= -54)) {
       addBox(roadGroup, 0.44, 0.02, 0.88, -44.62, Y + 0.012, gz, grateIronMat);
@@ -1021,9 +1022,9 @@ export function buildDagoToUnikomStreetCorridor(
     roadGroup.add(post, cap);
   };
   for (let bz = -130; bz <= 76; bz += 8.5) {
-    if (bz >= 40 && bz <= 51) continue;
-    // Leave Unikommart expanded 1:1 frontage + Inkubator + HITS UNIKOM + Kampus Dago lot open (z = -17.2 .. +58.0)
-    if (!(bz >= -17.2 && bz <= 58.0)) {
+    if (bz >= 40 + KZ && bz <= 51 + KZ) continue;
+    // Leave Unikommart expanded 1:1 frontage + Inkubator + HITS UNIKOM + Kampus Dago lot open (z = -17.2 .. +58.0 + KZ)
+    if (!(bz >= -17.2 && bz <= 58.0 + KZ)) {
       addBollard(-31.92, bz);
     }
     if (bz > -20 || bz < -123) {
@@ -1078,9 +1079,9 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.02,
     })
   );
-  // Green bike lane running along East curbside of Jl. Dipati Ukur (split cleanly around Kampus Dago gate z=41.5..50)
-  addBox(roadGroup, 1.65, 0.007, 250.0, -33.28, Y + 0.005, -83.5, bikeLaneMat);
-  addBox(roadGroup, 1.65, 0.007, 32.0, -33.28, Y + 0.005, 66.0, bikeLaneMat);
+  // Green bike lane running along East curbside of Jl. Dipati Ukur (split cleanly around shifted Kampus Dago gate)
+  addBox(roadGroup, 1.65, 0.007, 250.0 + KZ, -33.28, Y + 0.005, -83.5 + KZ * 0.5, bikeLaneMat);
+  addBox(roadGroup, 1.65, 0.007, 32.0, -33.28, Y + 0.005, 66.0 + KZ, bikeLaneMat);
 
   // Crisp 10cm edge lines & authentic asymmetric Bandung dashed white centerline at x = -39.20
   addBox(roadGroup, 0.1, 0.008, 300.0, -44.52, Y + 0.006, -67.0, whiteLineMat);
@@ -1498,8 +1499,8 @@ export function buildDagoToUnikomStreetCorridor(
   const eastBuildings = new THREE.Group();
   eastBuildings.name = 'DipatiUkurEastKampusSide';
 
-  // Single low Bandung heritage tiled-roof house behind the South car-lot wall (z = 64..82)
-  buildBandungHouse(eastBuildings, -19.5 + DIPATI_UKUR_SHIFT_X, 73.0, 12.8, 5.2, 16.0, creamFacadeMat, roofRedMat, 'west');
+  // Single low Bandung heritage tiled-roof house behind the South car-lot wall
+  buildBandungHouse(eastBuildings, -19.5 + DIPATI_UKUR_SHIFT_X, 73.0 + KZ, 12.8, 5.2, 16.0, creamFacadeMat, roofRedMat, 'west');
 
   // Unikommart (Alfamart) real-life 1:1 deep-lot convenience store + 10.4m right yellow-flowering dining pavilion (z = -17.0 .. +14.2)
   const unikommart = buildUnikommartAlfamart({ y: SW_Y, anchorX: -19.8, anchorZ: -4.7 });
@@ -1745,7 +1746,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Continuous lush green towering Angsana tree corridor tucked cleanly at East sidewalk edge
   // (z = +2.8 and -11.5 land dead-center inside Unikommart's two sidewalk planters & staghorn ferns 1:1!)
   const eastCorridorTrees: number[] = [
-    74, 62, 32.6, 15.8, 2.8, -11.5, -20.0, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
+    74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -20.0, -26, -34, -44, -52, -64, -74, -84, -94, -104, -112,
     -124, -138, -154, -172, -190,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
@@ -1791,7 +1792,7 @@ export function buildDagoToUnikomStreetCorridor(
     addBox(streetFurnGroup, 0.48, 0.05, 0.22, lx + armDx, SW_Y + 8.65, lz, lampGlowMat);
   };
   for (let lz = -130; lz <= 78; lz += 22) {
-    if (lz >= 38 && lz <= 51) continue;
+    if (lz >= 38 + KZ && lz <= 51 + KZ) continue;
     if (lz !== -2) {
       addStreetLamp(-31.82, lz, -2.35);
     }

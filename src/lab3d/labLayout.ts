@@ -11,7 +11,8 @@ export const PLAYER_RADIUS = 0.3;
 // Lower LUAR LAB (Lab, Lorong, Old Kelas, Gedung Hits Radio, Pos Satpam, 3 triangle trees, Tembok East bike row, lower bike strip) at y = 0,
 // connected by the East Tanjakan ramp climbing South (+Z) along Tembok up to the Upper Lapang Parkir + Kelas + WC at y = 1.18m.
 export const COURTYARD_SOUTH_OFFSET = 7.0;
-export const COURTYARD_RAMP_AND_CLASS_SHIFT_Z = 1.2;
+export const COURTYARD_RAMP_AND_CLASS_SHIFT_Z = 3.2;
+export const KAMPUS_DAGO_FRONT_SHIFT_Z = 2.0;
 export const DIPATI_UKUR_SHIFT_X = -3.0;
 export const COURTYARD_PARKING_EXTRA_DEPTH = 17.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
 export const COURTYARD_EAST_BUILDING_OFFSET = 2.6;
@@ -49,7 +50,7 @@ export const COURTYARD_SOUTH_RAMP_MAX_Z =
   26.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
 export const COURTYARD_PARKING_LEDGE_SHIFT_Z = 3.6;
 export const COURTYARD_PARKING_LEDGE_Z =
-  COURTYARD_SOUTH_RAMP_MAX_Z + COURTYARD_PARKING_LEDGE_SHIFT_Z; // 38.4m (leaves ~1.1m walkway gap after HITS UNIKOM)
+  COURTYARD_SOUTH_RAMP_MAX_Z + COURTYARD_PARKING_LEDGE_SHIFT_Z; // 40.4m (leaves ~3.1m clear walkway gap after HITS UNIKOM)
 export const COURTYARD_SATPAM_LANE_MAX_X = -9.6;
 
 export interface CourtyardWcStallSpec {
@@ -210,12 +211,15 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       return COURTYARD_UPPER_Y + 0.08 - 2.65;
     }
     const onDipatiSidewalk =
-      (x >= -47.2 + DIPATI_UKUR_SHIFT_X && x <= -44.9 + DIPATI_UKUR_SHIFT_X && z >= -134.0 && z <= 82.0) ||
+      (x >= -47.2 + DIPATI_UKUR_SHIFT_X &&
+        x <= -44.9 + DIPATI_UKUR_SHIFT_X &&
+        z >= -134.0 &&
+        z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z) ||
       (x >= -32.1 + DIPATI_UKUR_SHIFT_X &&
         x <= -29.8 + DIPATI_UKUR_SHIFT_X &&
         z >= -134.0 &&
-        z <= 82.0 &&
-        (z < 42.0 || z > 49.2));
+        z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z &&
+        (z < 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z || z > 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z));
     const onUnikomPlaza =
       x >= -58.5 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -123.0 && z <= -24.0;
     const onWarungSpg =
@@ -232,7 +236,10 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -21.9 && z >= 14.0 && z <= 22.8) ||
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -21.2 && z >= 22.8 && z <= 27.2) ||
     (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -22.8 && z >= 27.2 && z <= 37.0) ||
-    (x >= -29.8 + DIPATI_UKUR_SHIFT_X && x <= -25.0 && z >= 37.0 && z <= 57.5) ||
+    (x >= -29.8 + DIPATI_UKUR_SHIFT_X &&
+      x <= -25.0 &&
+      z >= 37.0 &&
+      z <= 57.5 + KAMPUS_DAGO_FRONT_SHIFT_Z) ||
     (x >= -67.0 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -18.0 && z <= 2.0)
   ) {
     return COURTYARD_UPPER_Y + 0.08;
@@ -469,7 +476,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'courtyard-banyan-planter', minX: 20.5, maxX: 23.5, minZ: 22.1 + COURTYARD_SOUTH_OFFSET, maxZ: 25.1 + COURTYARD_SOUTH_OFFSET },
   // Single LAPANG PARKIR tree-ring bench directly below WC & yellow Pembatas Parkir + West-edge Hero Mossy Tree
   { id: 'tree-bench-se-1', minX: 10.35, maxX: 12.45, minZ: 44.35 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 46.45 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  { id: 'hero-mossy-tree-and-bench', minX: -24.5, maxX: -20.8, minZ: 42.5 + COURTYARD_SOUTH_OFFSET, maxZ: 45.5 + COURTYARD_SOUTH_OFFSET },
+  { id: 'hero-mossy-tree-and-bench', minX: -24.5, maxX: -20.8, minZ: 42.5 + COURTYARD_SOUTH_OFFSET + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 45.5 + COURTYARD_SOUTH_OFFSET + KAMPUS_DAGO_FRONT_SHIFT_Z },
   // South-West Car Parking Lot: North car row (Black Accord, Silver SUV, Black SUV)
   { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: 26.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: 26.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
@@ -480,12 +487,12 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'car-teal-atoz', minX: -11.45, maxX: -9.35, minZ: 34.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 38.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Continuous South yellow Pembatas Parkir + PARKIR MOTOR row (leaves open SPACE MOTOR bay behind it walkable!)
   { id: 'south-parking-divider-and-bikes', minX: -8.6, maxX: 14.6, minZ: 32.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 35.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  // Outer expanded perimeter walls — West car lot wall split around open Kampus Dago UNIKOM Main Gate (z = 42.0..49.2)
-  { id: 'courtyard-bound-west-carlot-north', minX: -25.5, maxX: -24.5, minZ: COURTYARD_PARKING_LEDGE_Z, maxZ: 42.0 },
-  { id: 'courtyard-bound-west-carlot-south', minX: -25.5, maxX: -24.5, minZ: 49.2, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // Outer expanded perimeter walls — West car lot wall split around open Kampus Dago UNIKOM Main Gate
+  { id: 'courtyard-bound-west-carlot-north', minX: -25.5, maxX: -24.5, minZ: COURTYARD_PARKING_LEDGE_Z, maxZ: 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
+  { id: 'courtyard-bound-west-carlot-south', minX: -25.5, maxX: -24.5, minZ: 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Kampus Dago UNIKOM Main Gate Pillars flanking driveway onto Jl. Ir. H. Juanda (Dago)
-  { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5, maxZ: 42.5 },
-  { id: 'kampus-dago-gate-pillar-s', minX: -26.7, maxX: -25.7, minZ: 48.7, maxZ: 49.7 },
+  { id: 'kampus-dago-gate-pillar-n', minX: -26.7, maxX: -25.7, minZ: 41.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 42.5 + KAMPUS_DAGO_FRONT_SHIFT_Z },
+  { id: 'kampus-dago-gate-pillar-s', minX: -26.7, maxX: -25.7, minZ: 48.7 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 49.7 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   // Walkable real-life straight Jl. Dipati Ukur corridor: Kampus Dago UNIKOM (z=45.6) -> RIGHT (-Z) to Gedung UNIKOM Miracle + Smart Building
   { id: 'dipati-west-parking-fence-n', minX: -47.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.15 + DIPATI_UKUR_SHIFT_X, minZ: -18.1, maxZ: -13.8 },
   { id: 'dipati-west-parking-fence-s', minX: -47.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.15 + DIPATI_UKUR_SHIFT_X, minZ: -8.2, maxZ: 2.0 },
@@ -531,11 +538,11 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -89.6, maxZ: -87.4 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
   { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -136.0, maxZ: -133.5 },
-  { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5, maxZ: 84.0 },
+  { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -134.0, maxZ: -16.9 },
   { id: 'hits-radio-annex-building', minX: -22.05, maxX: -20.2, minZ: 14.0, maxZ: 22.75 },
   { id: 'hits-radio-annex-cars', minX: -26.1, maxX: -21.95, minZ: 14.7, maxZ: 22.0 },
-  { id: 'kampus-dago-mound-sign', minX: -28.6, maxX: -25.2, minZ: 37.3, maxZ: 40.3 },
+  { id: 'kampus-dago-mound-sign', minX: -28.6, maxX: -25.2, minZ: 37.3 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.3 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'unikommart-building-body', minX: -20.5, maxX: -12.2, minZ: -13.5, maxZ: 3.7 },
   { id: 'unikommart-dining-pavilion', minX: -25.1, maxX: -23.2, minZ: 3.6, maxZ: 14.1 },
   { id: 'unikommart-apron-north-bound', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -20.2, minZ: -17.1, maxZ: -16.6 },
@@ -544,7 +551,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikommart-parked-avanza', minX: -29.1, maxX: -24.7, minZ: 7.7, maxZ: 9.9 },
   { id: 'unikommart-parked-whitesuv', minX: -29.0, maxX: -24.8, minZ: 10.9, maxZ: 13.1 },
   { id: 'unikommart-parked-scooters', minX: -27.4, maxX: -22.8, minZ: -13.8, maxZ: -10.8 },
-  { id: 'dipati-east-south-of-gate', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: 49.4, maxZ: 82.0 },
+  { id: 'dipati-east-south-of-gate', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: 49.4 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'courtyard-bound-south-wall', minX: -26.0, maxX: 23.4 + COURTYARD_EAST_BUILDING_OFFSET, minZ: 38.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 40.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // East KELAS front scooter row & rope divider (starts at worldZ = 37.0 leaving 3.4m flat mouth from tanjakan onto LAPANG PARKIR!)
   { id: 'courtyard-east-front-scooters', minX: 15.2, maxX: 17.45, minZ: 15.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET, maxZ: 24.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_EAST_WING_Z_OFFSET },

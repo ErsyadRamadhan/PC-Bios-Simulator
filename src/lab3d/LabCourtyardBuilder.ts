@@ -33,6 +33,7 @@ import {
   COURTYARD_UPPER_Y,
   COURTYARD_WC_STALLS,
   GLASS_DOOR_BOUNDS,
+  KAMPUS_DAGO_FRONT_SHIFT_Z,
   POS_SATPAM_PORTAL_POSE,
   ROOM_DEPTH,
   ROOM_HEIGHT,
@@ -259,6 +260,7 @@ export function buildLabCourtyard(
   const R = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
   const E = COURTYARD_EAST_BUILDING_OFFSET;
   const EWZ = COURTYARD_EAST_WING_Z_OFFSET;
+  const KZ = KAMPUS_DAGO_FRONT_SHIFT_Z;
   const southZoneGroup = new THREE.Group();
   southZoneGroup.name = 'CourtyardSouthZone';
   southZoneGroup.position.z = S;
@@ -1848,7 +1850,7 @@ export function buildLabCourtyard(
     0.72,
     -21.8,
     COURTYARD_UPPER_Y + 0.48,
-    44.0,
+    44.0 + KZ,
     weatheredBenchMat,
     true,
     true
@@ -1860,7 +1862,7 @@ export function buildLabCourtyard(
     0.62,
     -22.55,
     COURTYARD_UPPER_Y + 0.22,
-    44.0,
+    44.0 + KZ,
     concreteMat,
     true,
     true
@@ -1872,7 +1874,7 @@ export function buildLabCourtyard(
     0.62,
     -21.05,
     COURTYARD_UPPER_Y + 0.22,
-    44.0,
+    44.0 + KZ,
     concreteMat,
     true,
     true
@@ -1884,7 +1886,7 @@ export function buildLabCourtyard(
     0.24,
     -20.5,
     COURTYARD_UPPER_Y + 0.28,
-    43.2,
+    43.2 + KZ,
     weatheredBenchMat,
     true,
     true
@@ -2835,7 +2837,7 @@ export function buildLabCourtyard(
   // Hero Massive Leaning Mossy-Bark Shade Tree along far West Upper Plaza edge (keeps LAPANG PARKIR center wide open!)
   const mossyHeroTree = new THREE.Group();
   mossyHeroTree.name = 'CourtyardHeroMossyTree';
-  mossyHeroTree.position.set(-22.8, COURTYARD_UPPER_Y, 43.8);
+  mossyHeroTree.position.set(-22.8, COURTYARD_UPPER_Y, 43.8 + KZ);
   const heroTrunk = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.42, 0.56, 4.9, 10)),
     banyanBarkMat
@@ -3148,7 +3150,7 @@ export function buildLabCourtyard(
         key: 'common5',
         x: -26.4,
         y: COURTYARD_UPPER_Y,
-        z: 31.6 + S,
+        z: 31.6 + S + KZ,
         scale: 2.9,
         rotY: 0.8,
         tintHex: 0x356925,
@@ -3157,7 +3159,7 @@ export function buildLabCourtyard(
         key: 'common5',
         x: -26.8,
         y: COURTYARD_UPPER_Y,
-        z: 46.0 + S,
+        z: 46.0 + S + KZ,
         scale: 3.0,
         rotY: 2.7,
         tintHex: 0x3a6f28,

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DIPATI_UKUR_SHIFT_X } from './labLayout';
+import { DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
 export interface KampusDagoFrontOptions {
@@ -63,6 +63,7 @@ export function buildKampusDagoFrontParking(
   options: KampusDagoFrontOptions
 ): SimpleSceneHandle {
   const { y: Y, swY: SW_Y } = options;
+  const kz = KAMPUS_DAGO_FRONT_SHIFT_Z;
   const group = new THREE.Group();
   group.name = 'KampusDagoMainGate';
 
@@ -159,9 +160,9 @@ export function buildKampusDagoFrontParking(
   const apronEastX = -25.1;
   const apronW = apronEastX - apronWestX;
   const apronCenterX = (apronWestX + apronEastX) * 0.5;
-  addBox(group, apronW, 0.14, 20.5, apronCenterX, Y - 0.05, 47.25, pavingMat);
+  addBox(group, apronW, 0.14, 20.5 + kz, apronCenterX, Y - 0.05, 47.25 + kz * 0.5, pavingMat);
   // Subtle faded double parking bay lines extending East across the open apron
-  for (const lz of [43.5, 46.8, 50.1]) {
+  for (const lz of [43.5 + kz, 46.8 + kz, 50.1 + kz]) {
     addBox(group, 6.2, 0.008, 0.12, -28.9, Y + 0.025, lz, fadedLineMat);
   }
 
@@ -289,12 +290,12 @@ export function buildKampusDagoFrontParking(
     group.add(tree);
   };
 
-  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 37.8, 1);
-  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 47.6, 2);
-  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 56.8, 3);
+  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 37.8 + kz, 1);
+  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 47.6 + kz, 2);
+  addHeroMossyStreetTree(-30.45 + DIPATI_UKUR_SHIFT_X, 56.8 + kz, 3);
 
   // Two pairs of square grey concrete sidewalk cube bollards (0.48m cubes matching Image 1 foreground)
-  for (const cz of [34.3, 35.1, 42.5, 43.4]) {
+  for (const cz of [34.3, 35.1, 42.5 + kz, 43.4 + kz]) {
     addBox(
       group,
       0.48,
@@ -309,8 +310,8 @@ export function buildKampusDagoFrontParking(
     );
   }
 
-  // Image 1 & 2 grassy earth berm + white 2-leg UNIVERSITAS KOMPUTER INDONESIA signboard (z = 37.3 .. 40.2)
-  addBox(group, 3.4, 0.36, 2.9, -26.9, Y + 0.14, 38.75, mossPatchMat, undefined, true);
+  // Image 1 & 2 grassy earth berm + white 2-leg UNIVERSITAS KOMPUTER INDONESIA signboard
+  addBox(group, 3.4, 0.36, 2.9, -26.9, Y + 0.14, 38.75 + kz, mossPatchMat, undefined, true);
   const campusSignTex = makeCanvasTexture(textures, 512, 320, (ctx, w, h) => {
     ctx.fillStyle = '#ece9e1';
     ctx.fillRect(0, 0, w, h);
@@ -341,16 +342,16 @@ export function buildKampusDagoFrontParking(
       roughness: 0.55,
     })
   );
-  for (const lz of [38.45, 39.95]) {
+  for (const lz of [38.45 + kz, 39.95 + kz]) {
     addBox(group, 0.07, 2.45, 0.07, -25.8, Y + 1.225, lz, poleGalvMat, undefined, true);
   }
-  addBox(group, 0.08, 1.18, 1.95, -25.8, Y + 1.82, 39.2, canopyLightMat, undefined, true);
+  addBox(group, 0.08, 1.18, 1.95, -25.8, Y + 1.82, 39.2 + kz, canopyLightMat, undefined, true);
   const campusSignFace = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(1.88, 1.12)),
     campusSignMat
   );
   campusSignFace.rotation.y = -Math.PI / 2;
-  campusSignFace.position.set(-25.85, Y + 1.82, 39.2);
+  campusSignFace.position.set(-25.85, Y + 1.82, 39.2 + kz);
   group.add(campusSignFace);
 
   // Orange safety traffic cone near campus signboard (Image 2 right)
@@ -359,7 +360,7 @@ export function buildKampusDagoFrontParking(
     trackGeo(new THREE.ConeGeometry(0.13, 0.58, 12)),
     signConeMat
   );
-  signCone.position.set(-27.2, Y + 0.31, 39.0);
+  signCone.position.set(-27.2, Y + 0.31, 39.0 + kz);
   signCone.castShadow = true;
   group.add(signCone);
 
@@ -390,7 +391,7 @@ export function buildKampusDagoFrontParking(
     const curve = new THREE.QuadraticBezierCurve3(
       new THREE.Vector3(cx, SW_Y + cy, 19.5),
       new THREE.Vector3(cx, SW_Y + cy - sag, 38.8),
-      new THREE.Vector3(cx, SW_Y + cy, 58.0)
+      new THREE.Vector3(cx, SW_Y + cy, 58.0 + kz)
     );
     const cable = new THREE.Mesh(
       trackGeo(new THREE.TubeGeometry(curve, 20, radius, 6, false)),
@@ -428,22 +429,22 @@ export function buildKampusDagoFrontParking(
       }
     }
   };
-  addRopeSegmentGroup([37.4, 39.5, 41.5]);
-  addRopeSegmentGroup([49.4, 51.8, 54.4, 57.0]);
+  addRopeSegmentGroup([37.4 + kz, 39.5 + kz, 41.5 + kz]);
+  addRopeSegmentGroup([49.4 + kz, 51.8 + kz, 54.4 + kz, 57.0 + kz]);
 
   // 5. Right/South corner rustic gatehouse shelter, orange barrier box & 3 commuter scooters (Image 1 right)
-  addBox(group, 2.6, 0.14, 3.8, -26.4, Y + 2.65, 55.6, zincMat);
+  addBox(group, 2.6, 0.14, 3.8, -26.4, Y + 2.65, 55.6 + kz, zincMat);
   for (const [sx, sz] of [
-    [-27.5, 53.8],
-    [-27.5, 57.4],
-    [-25.3, 53.8],
-    [-25.3, 57.4],
+    [-27.5, 53.8 + kz],
+    [-27.5, 57.4 + kz],
+    [-25.3, 53.8 + kz],
+    [-25.3, 57.4 + kz],
   ] as const) {
     addBox(group, 0.12, 2.65, 0.12, sx, Y + 1.325, sz, shelterWoodMat);
   }
-  // Orange automated parking ticket/barrier box ("palang parkir oranye", x = -28.2, z = 53.6)
-  addBox(group, 0.42, 1.08, 0.42, -28.2, Y + 0.54, 53.6, signConeMat, undefined, true);
-  addBox(group, 0.08, 0.08, 2.1, -28.2, Y + 0.92, 52.35, fadedLineMat, undefined, true);
+  // Orange automated parking ticket/barrier box ("palang parkir oranye", x = -28.2, z = 53.6 + kz)
+  addBox(group, 0.42, 1.08, 0.42, -28.2, Y + 0.54, 53.6 + kz, signConeMat, undefined, true);
+  addBox(group, 0.08, 0.08, 2.1, -28.2, Y + 0.92, 52.35 + kz, fadedLineMat, undefined, true);
 
   // 3 Parked commuter scooters matching Image 1 right foreground (1:1 GLB slots!)
   const frontBikeSlots: KioskBikeSlot[] = [];
@@ -475,16 +476,16 @@ export function buildKampusDagoFrontParking(
       leanZ: lean,
     });
   };
-  addScooterSlot(-27.2, 54.6, -0.35, 0xdc2626, 0.07);
-  addScooterSlot(-27.6, 55.6, -0.28, 0x1e293b, -0.06);
-  addScooterSlot(-27.0, 56.6, -0.42, 0x1d4ed8, 0.07);
+  addScooterSlot(-27.2, 54.6 + kz, -0.35, 0xdc2626, 0.07);
+  addScooterSlot(-27.6, 55.6 + kz, -0.28, 0x1e293b, -0.06);
+  addScooterSlot(-27.0, 56.6 + kz, -0.42, 0x1d4ed8, 0.07);
 
   // 7. Compact green Bandung street direction signpost tucked cleanly on North gate edge
   const duPole = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.048, 0.058, 3.6, 10)),
     poleGalvMat
   );
-  duPole.position.set(-30.5 + DIPATI_UKUR_SHIFT_X, SW_Y + 1.8, 41.6);
+  duPole.position.set(-30.5 + DIPATI_UKUR_SHIFT_X, SW_Y + 1.8, 41.6 + kz);
   group.add(duPole);
   const signTex = makeCanvasTexture(textures, 512, 144, (ctx, w, h) => {
     ctx.fillStyle = '#14532d';
@@ -516,7 +517,7 @@ export function buildKampusDagoFrontParking(
     darkSlateMat,
     darkSlateMat,
   ]);
-  signBoard.position.set(-30.5 + DIPATI_UKUR_SHIFT_X, SW_Y + 3.25, 41.6);
+  signBoard.position.set(-30.5 + DIPATI_UKUR_SHIFT_X, SW_Y + 3.25, 41.6 + kz);
   group.add(signBoard);
 
   return {

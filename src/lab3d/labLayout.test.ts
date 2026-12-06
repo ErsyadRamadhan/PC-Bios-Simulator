@@ -34,6 +34,7 @@ import {
   COURTYARD_UPPER_Y,
   COURTYARD_WC_STALLS,
   DIPATI_UKUR_SHIFT_X,
+  KAMPUS_DAGO_FRONT_SHIFT_Z,
   LAB_COLLIDERS,
   PLAYER_RADIUS,
   POS_SATPAM_PORTAL_POSE,
@@ -523,6 +524,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const L = COURTYARD_PARKING_LEDGE_SHIFT_Z;
     const R = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
     const EWZ = COURTYARD_EAST_WING_Z_OFFSET;
+    const KZ = KAMPUS_DAGO_FRONT_SHIFT_Z;
 
     // Walkable LORONG alley between LAB (-7.6) and Old Kelas (-10.2)
     const lorongWalk = resolvePlayerMovement(-8.9, 11.0, -8.9, 6.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -565,12 +567,15 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedOldRampZone = resolvePlayerMovement(12.5, 25.8 + S + L + R, 12.5, 26.8 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedOldRampZone.z).toBe(25.8 + S + L + R);
 
-    // Widened Pos Satpam / Image 3 lower corridor AND ~1m walkable gap behind HITS UNIKOM (z = 36.9..38.05) before South retaining wall
+    // Widened Pos Satpam / Image 3 lower corridor AND ~3.1m walkable gap behind HITS UNIKOM (z = 36.9..40.05) before South retaining wall
     const wideSatpamCorridor = resolvePlayerMovement(-13.0, 27.6 + S, -19.4, 27.6 + S, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(wideSatpamCorridor).toEqual({ x: -19.4, z: 27.6 + S });
     const afterHitsGapWalk = resolvePlayerMovement(-18.5, 37.5, -24.2, 37.5, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(afterHitsGapWalk).toEqual({ x: -24.2, z: 37.5 });
     expect(getCourtyardGroundY(-24.2, 37.5)).toBe(0);
+    const afterHitsGapWideWalk = resolvePlayerMovement(-18.5, 39.2, -24.2, 39.2, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(afterHitsGapWideWalk).toEqual({ x: -24.2, z: 39.2 });
+    expect(getCourtyardGroundY(-24.2, 39.2)).toBe(0);
 
     // Walk smoothly into the expanded LAPANG PARKIR and South-West car parking lot
     const southEastPlaza = resolvePlayerMovement(4.0, 27.4 + S + L + R, 4.0, 31.0 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -621,8 +626,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const spaceMotorWalk = resolvePlayerMovement(0, 37.2 + S + P, 8.0, 37.2 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(spaceMotorWalk).toEqual({ x: 8.0, z: 37.2 + S + P });
 
-    const blockedMossyHero = resolvePlayerMovement(-22.5, 41.5 + S, -22.5, 44.0 + S, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedMossyHero.z).toBe(41.5 + S);
+    const blockedMossyHero = resolvePlayerMovement(-22.5, 41.5 + S + KZ, -22.5, 44.0 + S + KZ, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedMossyHero.z).toBe(41.5 + S + KZ);
 
     const blockedSeBench = resolvePlayerMovement(11.4, 43.2 + S + R, 11.4, 45.4 + S + R, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedSeBench.z).toBe(43.2 + S + R);
@@ -1044,14 +1049,15 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
   it('connects Kampus Dago UNIKOM straight RIGHT (-Z) down real-life Jl. Dipati Ukur (~72m) to UNIKOM Gedung (Miracle & Smart Building) across the street', () => {
     const sx = DIPATI_UKUR_SHIFT_X;
+    const kz = KAMPUS_DAGO_FRONT_SHIFT_Z;
     // 1. Walk straight out of Lapang Parkir through the open Kampus Dago UNIKOM Main Gate onto Jl. Dipati Ukur
-    const exitKampusDagoGate = resolvePlayerMovement(-24.0, 45.6, -34.5 + sx, 45.6, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(exitKampusDagoGate).toEqual({ x: -34.5 + sx, z: 45.6 });
-    expect(getCourtyardGroundY(-38.5 + sx, 45.6)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+    const exitKampusDagoGate = resolvePlayerMovement(-24.0, 45.6 + kz, -34.5 + sx, 45.6 + kz, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(exitKampusDagoGate).toEqual({ x: -34.5 + sx, z: 45.6 + kz });
+    expect(getCourtyardGroundY(-38.5 + sx, 45.6 + kz)).toBeCloseTo(COURTYARD_UPPER_Y, 3);
     expect(getCourtyardGroundY(-31.6 + sx, 20.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
     // 2. Turn RIGHT (-Z) and walk straight down Jl. Dipati Ukur (~72m to UNIKOM Miracle, ~130m to Smart Building entrance)
-    const toUnikomMiracle = resolvePlayerMovement(-38.5 + sx, 45.6, -38.5 + sx, -44.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    const toUnikomMiracle = resolvePlayerMovement(-38.5 + sx, 45.6 + kz, -38.5 + sx, -44.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(toUnikomMiracle).toEqual({ x: -38.5 + sx, z: -44.0 });
 
     const toSmartBuildingRoad = resolvePlayerMovement(-38.5 + sx, -44.0, -38.5 + sx, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);

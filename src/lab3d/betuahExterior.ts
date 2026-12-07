@@ -29,6 +29,7 @@ export type BetuahExteriorTreeKey = keyof typeof BETUAH_EXTERIOR_TREE_MODELS;
 
 export interface BetuahExteriorOptions {
   loadPhotoBackdrop?: boolean;
+  embeddedInMainWorld?: boolean;
 }
 
 export interface BetuahExteriorHandle {
@@ -476,17 +477,24 @@ export function buildBetuahExterior(
   const terrainGroup = new THREE.Group();
   terrainGroup.name = 'BetuahHillsideTerrain';
 
-  // Continuous 290m x 220m hillside ground slab below all alleys, Dipati Ukur corridor & UNIKOM (zero void!)
+  // Continuous hillside ground slab below alleys (kept strictly West behind Betuah when embedded in main world!)
+  const embedded = Boolean(options.embeddedInMainWorld);
   const groundSlab = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(290, 220)),
+    trackGeo(embedded ? new THREE.PlaneGeometry(80, 62) : new THREE.PlaneGeometry(290, 220)),
     alleyGroundMat
   );
   groundSlab.rotation.x = -Math.PI / 2;
-  groundSlab.position.set(BETUAH_ORIGIN.x + 42, TERRAIN_Y, -4);
+  groundSlab.position.set(
+    embedded ? BETUAH_ORIGIN.x : BETUAH_ORIGIN.x + 42,
+    TERRAIN_Y,
+    embedded ? -30 : -4
+  );
   terrainGroup.add(groundSlab);
 
-  // Curb edge right outside Betuah L1 entrance porch extending all the way to Kampus UNIKOM
-  addBox(terrainGroup, 160, 0.16, 0.24, BETUAH_ORIGIN.x + 44, -0.06, 9.12, cementMat);
+  // Curb edge right outside Betuah L1 entrance porch extending all the way to Kampus UNIKOM (standalone only)
+  if (!embedded) {
+    addBox(terrainGroup, 160, 0.16, 0.24, BETUAH_ORIGIN.x + 44, -0.06, 9.12, cementMat);
+  }
 
   // Deep weathered-concrete foundation skirts stopping strictly below floor slabs (ZERO z-fighting!)
   const l1SkirtTop = -0.2;
@@ -842,6 +850,7 @@ export function buildBetuahExterior(
   ];
 
   for (const spec of houseSpecs) {
+    if (embedded && spec.z > 2.5) continue;
     addKampungHouse(spec);
   }
 
@@ -937,6 +946,7 @@ export function buildBetuahExterior(
     [45.8, 20.2, 6.6, 2.3, 519, 'common1'],
   ];
   for (const [tx, tz, cy, r, seed, key] of treePlacements) {
+    if (embedded && tz > 4.0) continue;
     addTropicalTree(tx, tz, cy, r, seed, key);
   }
 
@@ -953,6 +963,7 @@ export function buildBetuahExterior(
   ];
   const poleGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.13, 1.0, 8));
   for (const [px, topY, pz] of poleTops) {
+    if (embedded && pz > 4.0) continue;
     const ph = topY - FOUNDATION_BOTTOM_Y;
     const pole = new THREE.Mesh(poleGeo, darkIronMat);
     pole.scale.set(1, ph, 1);
@@ -1054,10 +1065,12 @@ export function buildBetuahExterior(
   skyDome.renderOrder = -3;
   skyPanoramaGroup.add(skyDome);
 
-  root.add(skyPanoramaGroup);
+  if (!embedded) {
+    root.add(skyPanoramaGroup);
+  }
   parent.add(root);
 
-  if (options.loadPhotoBackdrop !== false) {
+  if (!embedded && options.loadPhotoBackdrop !== false) {
     try {
       const loader = new THREE.TextureLoader();
       loader.load(

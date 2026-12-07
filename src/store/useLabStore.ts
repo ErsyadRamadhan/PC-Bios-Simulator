@@ -541,6 +541,7 @@ export interface LabStoreActions {
   setHardwareModalOpen: (open: boolean) => void;
   requestApproachWorkstation: (pcId: WorkstationId) => void;
   teleportToLocation: (target: WorldLocation) => void;
+  setActiveLocationZone: (zone: WorldLocation) => void;
   setPlayerInLabRoom: (inRoom: boolean) => void;
   setNearExitPortal: (near: boolean) => void;
   setBetuahFloor: (floor: 1 | 2) => void;
@@ -1314,6 +1315,17 @@ export const useLabStore = create<LabStore>()(
           projectorModalOpen: false,
           hoveredTarget: null,
         })),
+
+      setActiveLocationZone: (zone) =>
+        set((s) => {
+          if (s.activeLocation === zone) return s;
+          return {
+            activeLocation: zone,
+            ...(zone === 'LAB'
+              ? { betuahFloor: 1 as const, betuahInClub: false, betuahDjModalOpen: false }
+              : { playerInLabRoom: false, locatorOpen: false }),
+          };
+        }),
 
       setPlayerInLabRoom: (inRoom) =>
         set((s) => {

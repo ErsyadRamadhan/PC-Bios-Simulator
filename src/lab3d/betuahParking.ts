@@ -65,7 +65,11 @@ function toTex(
   return tex;
 }
 
-export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahParkingHandle {
+export function buildBetuahMotorcycleParking(
+  parent: THREE.Object3D,
+  options: { embeddedInMainWorld?: boolean } = {}
+): BetuahParkingHandle {
+  const embeddedRoadOffsetY = options.embeddedInMainWorld ? 0.06 : 0;
   const root = new THREE.Group();
   root.name = 'BetuahL1MotorcycleParking';
 
@@ -705,7 +709,11 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
   ];
 
   for (const [idx, spec] of placements.entries()) {
-    addMotorcycle(spec, idx);
+    const adjustedSpec =
+      embeddedRoadOffsetY !== 0 && (spec.z > 9.12 || spec.y < -0.05)
+        ? { ...spec, y: spec.y + embeddedRoadOffsetY }
+        : spec;
+    addMotorcycle(adjustedSpec, idx);
   }
   motorcycleManager.startLoading();
 
@@ -760,7 +768,7 @@ export function buildBetuahMotorcycleParking(parent: THREE.Object3D): BetuahPark
     const line = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.06, 1.95)), whiteLineMat);
     line.rotation.x = -Math.PI / 2;
     line.rotation.z = ax < BETUAH_ORIGIN.x ? -0.68 : 0.68;
-    line.position.set(ax, -0.132, 10.38);
+    line.position.set(ax, -0.132 + embeddedRoadOffsetY, 10.38);
     root.add(line);
   }
 

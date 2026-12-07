@@ -221,19 +221,21 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const onDipatiSidewalk =
       (x >= -47.2 + DIPATI_UKUR_SHIFT_X &&
         x <= -44.9 + DIPATI_UKUR_SHIFT_X &&
-        z >= -142.0 &&
+        z >= -272.0 &&
         z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z) ||
       (x >= -32.1 + DIPATI_UKUR_SHIFT_X &&
         x <= -29.8 + DIPATI_UKUR_SHIFT_X &&
-        z >= -142.0 &&
+        z >= -272.0 &&
         z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z &&
         (z < -123.7 || z > -114.7) &&
         (z < 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z || z > 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z));
     const onUnikomPlaza =
       x >= -58.5 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -142.0 && z <= -23.2;
+    const onBetuahApron =
+      x >= -48.5 + DIPATI_UKUR_SHIFT_X && x <= -44.9 + DIPATI_UKUR_SHIFT_X && z >= -267.0 && z <= -251.5;
     const onWarungSpg =
       x >= -63.6 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -23.35 && z <= -17.95;
-    return onDipatiSidewalk || onUnikomPlaza || onWarungSpg
+    return onDipatiSidewalk || onUnikomPlaza || onBetuahApron || onWarungSpg
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
   }
@@ -600,7 +602,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-gerobak-es-campur', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -57.1, maxZ: -54.9 },
   { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -99.1, maxZ: -96.9 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
-  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -144.0, maxZ: -141.5 },
+  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -268.5 },
   { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -59.0, maxZ: -14.3 },
   // Narrowed Forklik side alley (z = -63.8 .. -59.0): walls, kupat tahu cart, orange stall, parked white hatchback, dead-end wall
@@ -616,7 +618,13 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'forklik-driveway-south-wall', minX: -21.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -64.3, maxZ: -63.8 },
   { id: 'forklik-driveway-east-stop', minX: -12.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.6 + DIPATI_UKUR_SHIFT_X, minZ: -72.2, maxZ: -64.0 },
   { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -71.8 },
-  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -142.0, maxZ: -123.7 },
+  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -270.0, maxZ: -123.7 },
+  // West shophouses split cleanly around real 3D Warmindo Betuah open frontage (-265.6..-252.4)
+  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -136.6 },
+  { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -264.4 },
+  // Parked scooter clusters flanking the open 2.4m central walkway between the 2 orange cones into Warmindo Betuah (-260.2..-257.8)
+  { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -257.8, maxZ: -253.2 },
+  { id: 'betuah-apron-scooters-north', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -267.4, maxZ: -260.2 },
   // Walkable Jl. Raden Patah East branch bounds SEJAJAR 1:1 with UNIKOM North OUT ramp (z = -123.7 .. -114.7, center -119.2)
   { id: 'raden-patah-north-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -125.6, maxZ: -123.7 },
   { id: 'raden-patah-south-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -112.8 },

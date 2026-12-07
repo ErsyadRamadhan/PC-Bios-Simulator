@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import { freezeStaticTransforms } from './scenePerfUtils';
 
 export type OpenSourceCarVariant = 'SEDAN' | 'SUV' | 'MPV' | 'HATCHBACK' | 'VAN';
 
@@ -166,11 +166,31 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
 
   const contactShadowGeo = trackGeo(new THREE.PlaneGeometry(1, 1));
   contactShadowGeo.rotateX(-Math.PI / 2);
+  const contactShadowTex = (() => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const grad = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(8, 12, 18, 0.56)');
+    grad.addColorStop(0.58, 'rgba(8, 12, 18, 0.32)');
+    grad.addColorStop(0.84, 'rgba(8, 12, 18, 0.08)');
+    grad.addColorStop(1, 'rgba(8, 12, 18, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    disposableTextures.add(tex);
+    return tex;
+  })();
   const contactShadowMat = trackMat(
     new THREE.MeshBasicMaterial({
-      color: 0x090d14,
+      color: 0xffffff,
+      map: contactShadowTex ?? undefined,
       transparent: true,
-      opacity: 0.42,
+      opacity: contactShadowTex ? 1.0 : 0,
       depthWrite: false,
     })
   );
@@ -364,6 +384,16 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       }
     });
 
+    // Straighten BMW M3 E30 front wheels, brake discs, calipers & logos from -28.7° showroom pose to 0° dead-straight
+    if (slot.variant === 'SEDAN') {
+      const bmwFrontWheelPattern = /^(BMW_E30_M3_(RIM|TIRE)|Brake_disc|Brembo_Calipers|Logo_Plane)/i;
+      instance.traverse((obj) => {
+        if (bmwFrontWheelPattern.test(obj.name || '') && Math.abs(obj.rotation.y) > 0.01) {
+          obj.rotation.y = 0;
+        }
+      });
+    }
+
     // Align raw GLB forward axis to +Z, then compute bounding box for exact real-world scaling & ground snap
     const holder = new THREE.Group();
     holder.name = `OpenSourceCarGLB-${slot.variant}`;
@@ -390,12 +420,13 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       scaledBox.getCenter(center);
       // Center X/Z at origin and ground tire bottoms cleanly at local y = 0
       instance.position.set(-center.x, -scaledBox.min.y, -center.z);
+      holder.updateMatrixWorld(true);
     }
 
-    // Add 1 ultra-cheap 2-triangle soft dark ground contact shadow under the chassis
+    // Add 1 ultra-cheap 2-triangle soft radial-feathered ground contact shadow under the chassis
     const shadowQuad = new THREE.Mesh(contactShadowGeo, contactShadowMat);
     shadowQuad.name = 'CarContactShadow';
-    shadowQuad.scale.set(scaledSize.x * 0.92, 1, scaledSize.z * 0.94);
+    shadowQuad.scale.set(scaledSize.x * 1.12, 1, scaledSize.z * 1.08);
     shadowQuad.position.set(0, 0.015, 0);
     shadowQuad.castShadow = false;
     shadowQuad.receiveShadow = false;
@@ -462,22 +493,8 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       }
     }
 
-    // Clear leaf mesh names on static non-wheel sub-meshes so batchStaticMeshes merges all same-material car body parts into single draw calls!
-    instance.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && obj.children.length === 0 && !dynamicWheelNodes.has(obj)) {
-        obj.name = '';
-      }
-    });
-    const carBatch = batchStaticMeshes(holder, {
-      excludeSubtrees: wheelPivots,
-      excludeObjects: [shadowQuad],
-      batchNamePrefix: 'CarBodyBatch',
-    });
-    for (const mg of carBatch.mergedGeometries) {
-      disposableGeometries.add(mg);
-    }
-
     // Detach procedural fallback from scene graph so it emits 0 draw calls
+    // Note: Keep native GLB node hierarchy intact (never merge mirrored negative-determinant car panels)
     slot.fallbackGroup.visible = false;
     slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
     slot.carRoot.add(holder);

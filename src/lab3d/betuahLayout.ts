@@ -1,4 +1,6 @@
 import {
+  COURTYARD_UPPER_Y,
+  DIPATI_UKUR_SHIFT_X,
   PLAYER_EYE_HEIGHT,
   PLAYER_RADIUS,
   POS_SATPAM_PORTAL_POSE,
@@ -19,6 +21,46 @@ export const BETUAH_ORIGIN = {
   x: 40,
   z: 0,
 } as const;
+
+// Rigid 90°-rotated world mount placing real 3D Warmindo Betuah directly on the West side of
+// Jl. Dipati Ukur at z = -259.0 (140m straight North of UNIKOM Smart Building exit z = -119.0).
+export const BETUAH_WORLD_ANCHOR = {
+  x: -54.02 + DIPATI_UKUR_SHIFT_X,
+  y: COURTYARD_UPPER_Y + 0.08,
+  z: -259.0,
+} as const;
+export const BETUAH_WORLD_ROT_Y = Math.PI / 2;
+
+export function betuahToWorld(
+  bx: number,
+  by: number,
+  bz: number
+): { x: number; y: number; z: number } {
+  return {
+    x: BETUAH_WORLD_ANCHOR.x + bz,
+    y: BETUAH_WORLD_ANCHOR.y + by,
+    z: BETUAH_WORLD_ANCHOR.z - (bx - BETUAH_ORIGIN.x),
+  };
+}
+
+export function worldToBetuah(
+  wx: number,
+  wy: number,
+  wz: number
+): { x: number; y: number; z: number } {
+  return {
+    x: BETUAH_ORIGIN.x - (wz - BETUAH_WORLD_ANCHOR.z),
+    y: wy - BETUAH_WORLD_ANCHOR.y,
+    z: wx - BETUAH_WORLD_ANCHOR.x,
+  };
+}
+
+export function isInsideSeamlessBetuahZone(wx: number, wz: number): boolean {
+  const b = worldToBetuah(wx, BETUAH_WORLD_ANCHOR.y, wz);
+  const inMainBuilding = b.x >= 34.4 && b.x <= 45.6 && b.z >= -18.5 && b.z <= 6.2;
+  const inEastAnnex = b.x >= 45.0 && b.x <= 50.6 && b.z >= -12.4 && b.z <= -5.0;
+  return inMainBuilding || inEastAnnex;
+}
 
 export const BETUAH_WIDTH = 10.4;
 export const BETUAH_DEPTH = 12.0;

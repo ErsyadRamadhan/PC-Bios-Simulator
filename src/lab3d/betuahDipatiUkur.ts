@@ -63,8 +63,9 @@ function makeTexture(
 export function buildBetuahDipatiUkurStreetscape(
   parent: THREE.Object3D,
   interactables?: THREE.Object3D[],
-  options: { loadExternalModels?: boolean } = {}
+  options: { loadExternalModels?: boolean; embeddedInMainWorld?: boolean } = {}
 ): BetuahDipatiUkurHandle {
+  const embedded = Boolean(options.embeddedInMainWorld);
   const carManager = createOpenSourceCarManager();
   const root = new THREE.Group();
   root.name = 'BetuahDipatiUkurStreetscape';
@@ -875,10 +876,41 @@ export function buildBetuahDipatiUkurStreetscape(
   conblockPlane.position.set(BETUAH_ORIGIN.x, 0.004, 7.52);
   facadeGroup.add(conblockPlane);
 
+  // Tall Roadside "WARMINDO BETUAH" Standing Signboard (Photo 2 right foreground)
+  const roadsideSignGroup = new THREE.Group();
+  roadsideSignGroup.name = 'BetuahRoadsideSignboard';
+  roadsideSignGroup.position.set(embedded ? 33.25 : 32.95, 0, embedded ? 8.35 : 8.65);
+  // Steel frame legs anchored to sidewalk
+  for (const lz of [-0.52, 0.52]) {
+    addBox(roadsideSignGroup, 0.08, 4.18, 0.08, 0, 2.09, lz, darkIronMat);
+  }
+  addBox(roadsideSignGroup, 0.14, 2.46, 1.38, 0, 2.98, 0, darkIronMat);
+  const roadsideSignMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: roadsideSignTex ?? undefined,
+      roughness: 0.42,
+    })
+  );
+  // Double-sided panel facing East & West along Jl. Dipati Ukur
+  for (const [ox, ry] of [
+    [0.078, Math.PI / 2],
+    [-0.078, -Math.PI / 2],
+  ] as const) {
+    const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.32, 2.38)), roadsideSignMat);
+    face.position.set(ox, 2.98, 0);
+    face.rotation.y = ry;
+    roadsideSignGroup.add(face);
+  }
+  if (embedded) {
+    facadeGroup.add(roadsideSignGroup);
+  }
+
   root.add(facadeGroup);
 
   // =========================================================================
   // 4. PHOTO 2: JL. DIPATI UKUR 2-LANE ROAD, ROADSIDE SIGNBOARD, KIOS & RUKO
+  //    (Skipped when embedded directly inside the main Jl. Dipati Ukur world!)
   // =========================================================================
   const streetGroup = new THREE.Group();
   streetGroup.name = 'BetuahDipatiUkurRoad';
@@ -909,33 +941,9 @@ export function buildBetuahDipatiUkurStreetscape(
   addBox(streetGroup, roadW, swH, 2.6, roadCenterX, ROAD_BASE_Y + swH / 2, 19.5, sidewalkTileMat);
   addBox(streetGroup, roadW, 0.18, 0.22, roadCenterX, -0.05, 18.22, concreteCurbMat);
 
-  // Tall Roadside "WARMINDO BETUAH" Standing Signboard (Photo 2 right foreground)
-  const roadsideSignGroup = new THREE.Group();
-  roadsideSignGroup.name = 'BetuahRoadsideSignboard';
-  roadsideSignGroup.position.set(32.95, 0, 8.65);
-  // Steel frame legs anchored to sidewalk
-  for (const lz of [-0.52, 0.52]) {
-    addBox(roadsideSignGroup, 0.08, 4.18, 0.08, 0, 2.09, lz, darkIronMat);
+  if (!embedded) {
+    streetGroup.add(roadsideSignGroup);
   }
-  addBox(roadsideSignGroup, 0.14, 2.46, 1.38, 0, 2.98, 0, darkIronMat);
-  const roadsideSignMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: roadsideSignTex ?? undefined,
-      roughness: 0.42,
-    })
-  );
-  // Double-sided panel facing East & West along Jl. Dipati Ukur
-  for (const [ox, ry] of [
-    [0.078, Math.PI / 2],
-    [-0.078, -Math.PI / 2],
-  ] as const) {
-    const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.32, 2.38)), roadsideSignMat);
-    face.position.set(ox, 2.98, 0);
-    face.rotation.y = ry;
-    roadsideSignGroup.add(face);
-  }
-  streetGroup.add(roadsideSignGroup);
 
   // Neighboring Roadside Warung Rokok / Kios "KIOS JUARA" (Photo 2 right foreground)
   const kiosGroup = new THREE.Group();
@@ -1119,7 +1127,9 @@ export function buildBetuahDipatiUkurStreetscape(
     }
   }
 
-  root.add(streetGroup);
+  if (!embedded) {
+    root.add(streetGroup);
+  }
 
   // =========================================================================
   // 5. PHOTO 3: DEPAN BETUAH - WHITE FENCE, TREES, NO-PARKING SIGNS & ANGKOT
@@ -1432,7 +1442,9 @@ export function buildBetuahDipatiUkurStreetscape(
   });
   oppositeGroup.add(angkotGroup);
 
-  root.add(oppositeGroup);
+  if (!embedded) {
+    root.add(oppositeGroup);
+  }
 
   // =========================================================================
   // 6. EXPANDED JL. DIPATI UKUR SIDEWALK NEAR WARMINDO BETUAH
@@ -1455,7 +1467,9 @@ export function buildBetuahDipatiUkurStreetscape(
   // Stop lines approaching the zebra crossing
   addBox(zebraGroup, 0.24, 0.014, 4.1, 45.45, ROAD_SURFACE_Y + 0.008, 11.4, zebraPaintMat);
   addBox(zebraGroup, 0.24, 0.014, 4.1, 49.85, ROAD_SURFACE_Y + 0.008, 15.85, zebraPaintMat);
-  expandedSidewalkGroup.add(zebraGroup);
+  if (!embedded) {
+    expandedSidewalkGroup.add(zebraGroup);
+  }
 
   // 6B. Minimarket Mini ("DU-MART 24 JAM") on ground floor of East Ruko 1 (x = 50.8, z = 5.65)
   const minimarketGroup = new THREE.Group();
@@ -1538,7 +1552,9 @@ export function buildBetuahDipatiUkurStreetscape(
   // Red sidewalk trash bin & blue ATM/Promo standee outside DU-Mart
   addBox(minimarketGroup, 0.42, 0.68, 0.42, 48.1, 0.34, 6.42, trackMat(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 })));
   addBox(minimarketGroup, 0.56, 1.15, 0.12, 53.45, 0.58, 6.45, trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 })));
-  expandedSidewalkGroup.add(minimarketGroup);
+  if (!embedded) {
+    expandedSidewalkGroup.add(minimarketGroup);
+  }
 
   // 6C. Helper for Authentic Bandung Street Food Gerobak (Batagor/Cilok & Bubur Ayam)
   const gerobakWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 }));
@@ -1644,16 +1660,18 @@ export function buildBetuahDipatiUkurStreetscape(
     bannerAccent: '#fde047',
   });
 
-  buildBandungGerobak({
-    name: 'BetuahGerobakBubur',
-    x: 55.65,
-    z: 7.35,
-    accentMat: gerobakYellowMat,
-    title: 'BUBUR AYAM DU',
-    subtitle: 'CAKWE · SATE ATI · KERUPUK',
-    bannerBg: '#7c2d12',
-    bannerAccent: '#fef08a',
-  });
+  if (!embedded) {
+    buildBandungGerobak({
+      name: 'BetuahGerobakBubur',
+      x: 55.65,
+      z: 7.35,
+      accentMat: gerobakYellowMat,
+      title: 'BUBUR AYAM DU',
+      subtitle: 'CAKWE · SATE ATI · KERUPUK',
+      bannerBg: '#7c2d12',
+      bannerAccent: '#fef08a',
+    });
+  }
 
   // 6D. Angkot Ngetem parked curbside on North lane near DU-Mart & Betuah (x = 52.6, z = 10.48)
   const angkotNgetemGroup = new THREE.Group();
@@ -1694,7 +1712,9 @@ export function buildBetuahDipatiUkurStreetscape(
     rim.position.set(wx, 0.28, wz);
     angkotNgetemGroup.add(rim);
   }
-  expandedSidewalkGroup.add(angkotNgetemGroup);
+  if (!embedded) {
+    expandedSidewalkGroup.add(angkotNgetemGroup);
+  }
 
   // 6E. Cute Relaxed Campus Cat sleeping beside Warmindo Betuah porch (x = 35.65, z = 7.65)
   const betuahCatGroup = new THREE.Group();
@@ -1727,33 +1747,37 @@ export function buildBetuahDipatiUkurStreetscape(
 
   root.add(expandedSidewalkGroup);
 
-  const unikomExtension = buildDipatiUkurUnikomExtension(root, interactables, carManager);
-  if (options.loadExternalModels !== false) {
+  const unikomExtension = embedded
+    ? null
+    : buildDipatiUkurUnikomExtension(root, interactables, carManager);
+  if (!embedded && options.loadExternalModels !== false) {
     carManager.startLoading();
   }
   parent.add(root);
 
   return {
     group: root,
-    vehicleGroups: [
-      vanGroup,
-      suvGroup,
-      angkotGroup,
-      angkotNgetemGroup,
-      betuahCatGroup,
-      ...unikomExtension.vehicleGroups,
-    ],
+    vehicleGroups: embedded
+      ? [betuahCatGroup]
+      : [
+          vanGroup,
+          suvGroup,
+          angkotGroup,
+          angkotNgetemGroup,
+          betuahCatGroup,
+          ...(unikomExtension?.vehicleGroups ?? []),
+        ],
     update: (timeSec: number) => {
       // Subtle amber hazard blink on parked Angkot Ngetem + gentle cat nap breathing
       const blinkOn = Math.sin(timeSec * 5.2) > 0;
       hazardMat.emissiveIntensity = blinkOn ? 1.55 : 0.12;
       betuahCatTorso.scale.y = 0.72 * (1 + Math.sin(timeSec * 2.0) * 0.045);
       betuahCatTail.rotation.y = Math.sin(timeSec * 1.35) * 0.22;
-      unikomExtension.update(timeSec);
+      unikomExtension?.update(timeSec);
     },
     dispose: () => {
       carManager.dispose();
-      unikomExtension.dispose();
+      unikomExtension?.dispose();
       parent.remove(root);
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();

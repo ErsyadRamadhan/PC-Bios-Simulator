@@ -95,6 +95,9 @@ export function getMinimapZoneLabel(
     if (z >= 6.2) return 'JL. DIPATI UKUR';
     return betuahFloor === 2 ? 'WARMINDO BETUAH · L2' : 'WARMINDO BETUAH · L1';
   }
+  if (x <= -45.0 + DIPATI_UKUR_SHIFT_X && z >= -267.0 && z <= -252.0) {
+    return 'WARMINDO BETUAH · L1';
+  }
 
   if (x >= -5.4 && x <= 5.4 && z >= -7.6 && z <= 7.6) {
     return 'LAB KOMPUTER UNIKOM';
@@ -137,6 +140,7 @@ const LAB_MAP_BLIPS: readonly RadarBlip[] = [
   { x: -16.6, z: 18.2, label: 'R', color: '#ea580c', shape: 'circle' },
   { x: -20.5, z: -4.3, label: 'M', color: '#dc2626', shape: 'square' },
   { x: -68.0 + DIPATI_UKUR_SHIFT_X, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', clampToEdge: true },
+  { x: -52.0 + DIPATI_UKUR_SHIFT_X, z: -259.0, label: 'W', color: '#dc2626', shape: 'circle', clampToEdge: true },
 ];
 
 const BETUAH_MAP_BLIPS: readonly RadarBlip[] = [
@@ -203,9 +207,9 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   ctx.fillRect(-25.2, 23, 5.2, 10);
   ctx.fillRect(19.5, 40, 4.5, 16);
 
-  // Straight Jl. Dipati Ukur (12.8m wide) & campus walkable paved plazas
+  // Straight Jl. Dipati Ukur (12.8m wide, extended 140m North to Warmindo Betuah at z = -259!) & campus walkable paved plazas
   ctx.fillStyle = '#6b7685';
-  ctx.fillRect(-44.9 + DIPATI_UKUR_SHIFT_X, -138, 12.8, 224); // Jl. Dipati Ukur asphalt
+  ctx.fillRect(-44.9 + DIPATI_UKUR_SHIFT_X, -282, 12.8, 368); // Jl. Dipati Ukur asphalt
   ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, 7.8 - DIPATI_UKUR_SHIFT_X, 7.2); // Kampus Dago Gate driveway
   ctx.fillRect(
     -25.0,
@@ -223,13 +227,13 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
 
   // Sidewalks (2.30m wide)
   ctx.fillStyle = '#4c5766';
-  ctx.fillRect(-47.2 + DIPATI_UKUR_SHIFT_X, -136, 2.3, 220);
-  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, -136, 2.3, 177.8 + KAMPUS_DAGO_FRONT_SHIFT_Z);
+  ctx.fillRect(-47.2 + DIPATI_UKUR_SHIFT_X, -282, 2.3, 366);
+  ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, -282, 2.3, 323.8 + KAMPUS_DAGO_FRONT_SHIFT_Z);
   ctx.fillRect(-32.1 + DIPATI_UKUR_SHIFT_X, 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z, 2.3, 34.8);
 
   // East sage-green bicycle lane
   ctx.fillStyle = 'rgba(78, 124, 96, 0.72)';
-  ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, -136, 1.65, 177.5 + KAMPUS_DAGO_FRONT_SHIFT_Z);
+  ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, -280, 1.65, 321.5 + KAMPUS_DAGO_FRONT_SHIFT_Z);
   ctx.fillRect(-34.1 + DIPATI_UKUR_SHIFT_X, 50.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, 1.65, 32.0);
 
   // Clean white zebra crossing stripes in front of UNIKOM Smart Building (z = -65.5)
@@ -243,7 +247,7 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   ctx.lineWidth = 0.26;
   ctx.setLineDash([2.8, 3.8]);
   ctx.beginPath();
-  ctx.moveTo(-39.2 + DIPATI_UKUR_SHIFT_X, -134);
+  ctx.moveTo(-39.2 + DIPATI_UKUR_SHIFT_X, -278);
   ctx.lineTo(-39.2 + DIPATI_UKUR_SHIFT_X, -68.5);
   ctx.moveTo(-39.2 + DIPATI_UKUR_SHIFT_X, -62.5);
   ctx.lineTo(-39.2 + DIPATI_UKUR_SHIFT_X, 84);
@@ -285,6 +289,10 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   drawWorldBuilding(ctx, -88.0 + DIPATI_UKUR_SHIFT_X, -63.0, -55.0 + DIPATI_UKUR_SHIFT_X, -26.0, '#273a5e', '#60a5fa'); // Miracle Wing
   drawWorldBuilding(ctx, -92.0 + DIPATI_UKUR_SHIFT_X, -119.0, -55.0 + DIPATI_UKUR_SHIFT_X, -64.0, '#1d4ed8', '#93c5fd'); // Smart Building (54.4m broad!)
   drawWorldBuilding(ctx, -31.5 + DIPATI_UKUR_SHIFT_X, -74.6, -29.6 + DIPATI_UKUR_SHIFT_X, -69.4, '#0b4da2', '#facc15'); // Halte TMB UNIKOM
+  // 140m North Jl. Dipati Ukur landmarks & real seamless 3D Warmindo Betuah (z = -259.0)
+  drawWorldBuilding(ctx, -29.6 + DIPATI_UKUR_SHIFT_X, -198.0, -16.6 + DIPATI_UKUR_SHIFT_X, -182.0, '#0d9488', '#99f6e4'); // The RaraySae Beauty Care
+  drawWorldBuilding(ctx, -29.8 + DIPATI_UKUR_SHIFT_X, -264.0, -17.0 + DIPATI_UKUR_SHIFT_X, -246.0, '#b91c1c', '#fde047'); // Warmindo Dipati Ukur 24 Jam
+  drawWorldBuilding(ctx, -72.0 + DIPATI_UKUR_SHIFT_X, -264.2, -48.0 + DIPATI_UKUR_SHIFT_X, -253.8, '#c43734', '#facc15'); // Real 3D Warmindo Betuah (L1 + L2)
 }
 
 function drawBetuahWorldLayer(ctx: CanvasRenderingContext2D) {
@@ -547,16 +555,13 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           }
           ctx.stroke();
 
-          // World geometry layer (North-Up: +X right, +Z down)
+          // Unified world geometry layer (North-Up: +X right, +Z down — includes Lab, UNIKOM, Jl. Dipati Ukur & Warmindo Betuah!)
           ctx.save();
           ctx.translate(cx, cy);
           ctx.scale(ppm, ppm);
           ctx.translate(-mapCenter.x, -mapCenter.z);
-          if (activeLocation === 'BETUAH') {
-            drawBetuahWorldLayer(ctx);
-          } else {
-            drawLabWorldLayer(ctx);
-          }
+          drawLabWorldLayer(ctx);
+          void drawBetuahWorldLayer;
           ctx.restore();
 
           // Crisp GTA district & street text labels
@@ -564,7 +569,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             sx: cx + (wx - mapCenter.x) * ppm,
             sy: cy + (wz - mapCenter.z) * ppm,
           });
-          if (activeLocation === 'LAB') {
+          {
             ctx.save();
             ctx.font = '800 11px "IBM Plex Sans", Arial, sans-serif';
             ctx.textAlign = 'center';
@@ -581,6 +586,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             const labels: Array<[number, number, string]> = [
               [-71 + DIPATI_UKUR_SHIFT_X, -92, 'SMART BUILDING'],
               [-71 + DIPATI_UKUR_SHIFT_X, -44, 'GEDUNG MIRACLE'],
+              [-60 + DIPATI_UKUR_SHIFT_X, -259, 'WARMINDO BETUAH'],
               [0, 18, 'KAMPUS DAGO'],
             ];
             for (const [lx, lz, text] of labels) {
@@ -768,15 +774,12 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           ctx.scale(baseScale, baseScale);
           ctx.translate(-telemetry.x, -telemetry.z);
 
-          if (lab.activeLocation === 'BETUAH') {
-            drawBetuahWorldLayer(ctx);
-          } else {
-            drawLabWorldLayer(ctx);
-          }
+          drawLabWorldLayer(ctx);
           ctx.restore();
 
-          // Upright GTA landmark blips
-          const blips = lab.activeLocation === 'BETUAH' ? BETUAH_MAP_BLIPS : LAB_MAP_BLIPS;
+          // Upright GTA landmark blips (unified world)
+          void BETUAH_MAP_BLIPS;
+          const blips = LAB_MAP_BLIPS;
           for (const blip of blips) {
             const loc = worldToRadarLocal(blip.x, blip.z, telemetry.x, telemetry.z, telemetry.yaw);
             const rawX = cx + loc.right * baseScale;

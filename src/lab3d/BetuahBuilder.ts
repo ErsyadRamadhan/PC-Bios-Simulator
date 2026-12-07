@@ -93,6 +93,7 @@ export type BetuahModelKey = keyof typeof BETUAH_OPEN_SOURCE_MODELS;
 
 export interface BetuahBuildOptions {
   autoLoadAssets?: boolean;
+  embeddedInMainWorld?: boolean;
 }
 
 export interface BetuahUpdateState {
@@ -1699,69 +1700,72 @@ export function buildBetuahVenue(
   group.add(balconyGroup);
 
   // =========================================================================
-  // 2. ENTRANCE PORTAL HITBOX (clean doorway with no overhead text signboards)
+  // 2. ENTRANCE PORTAL HITBOX (only in standalone dimension; omitted when embedded directly on Jl. Dipati Ukur!)
   // =========================================================================
-  // Interactive Betuah -> Lab exit portal hitbox at Pintu Masuk L1
-  const betuahExitPortalHitbox = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(2.2, 2.3, 0.5)),
-    sharedHitboxMat
-  );
-  betuahExitPortalHitbox.name = 'BetuahExitPortalHitbox';
-  betuahExitPortalHitbox.position.set(
-    BETUAH_ENTRANCE_BOUNDS.x,
-    1.15,
-    BETUAH_ENTRANCE_BOUNDS.z
-  );
-  group.add(betuahExitPortalHitbox);
-  registerInteractable(interactables, betuahExitPortalHitbox, 'BETUAH_EXIT_PORTAL');
-
-  // Subtle floor-level optical threshold shimmer at Betuah L1 entrance (flat on ground, zero overhead clutter)
   const entranceShimmerUniforms = {
     uTime: { value: 0 },
   };
-  const entranceShimmerMat = trackMat(
-    new THREE.ShaderMaterial({
-      uniforms: entranceShimmerUniforms,
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying vec2 vUv;
-        void main() {
-          vec2 p = (vUv - 0.5) * 2.0;
-          float r = length(vec2(p.x * 0.92, p.y * 1.35));
-          float ring = exp(-pow((r - (0.68 + 0.04 * sin(uTime * 2.6))) / 0.14, 2.0));
-          float wave = 0.5 + 0.5 * sin(r * 16.0 - uTime * 3.4);
-          float edge = 1.0 - smoothstep(0.75, 1.0, r);
-          float alpha = (ring * 0.42 + wave * 0.16 * edge) * edge;
-          if (alpha <= 0.004) discard;
-          vec3 col = mix(vec3(0.05, 0.45, 0.95), vec3(0.55, 0.88, 1.0), ring);
-          gl_FragColor = vec4(col, alpha * 0.65);
-        }
-      `,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-  );
-  const entranceShimmerMesh = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.15, 0.95)),
-    entranceShimmerMat
-  );
-  entranceShimmerMesh.name = 'BetuahEntrancePortalShimmer';
-  entranceShimmerMesh.rotation.x = -Math.PI / 2;
-  entranceShimmerMesh.position.set(
-    BETUAH_ENTRANCE_BOUNDS.x,
-    0.015,
-    BETUAH_ENTRANCE_BOUNDS.z
-  );
-  group.add(entranceShimmerMesh);
+  let entranceShimmerMesh: THREE.Mesh | null = null;
+  if (!options.embeddedInMainWorld) {
+    // Interactive Betuah -> Lab exit portal hitbox at Pintu Masuk L1
+    const betuahExitPortalHitbox = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(2.2, 2.3, 0.5)),
+      sharedHitboxMat
+    );
+    betuahExitPortalHitbox.name = 'BetuahExitPortalHitbox';
+    betuahExitPortalHitbox.position.set(
+      BETUAH_ENTRANCE_BOUNDS.x,
+      1.15,
+      BETUAH_ENTRANCE_BOUNDS.z
+    );
+    group.add(betuahExitPortalHitbox);
+    registerInteractable(interactables, betuahExitPortalHitbox, 'BETUAH_EXIT_PORTAL');
+
+    // Subtle floor-level optical threshold shimmer at Betuah L1 entrance (flat on ground, zero overhead clutter)
+    const entranceShimmerMat = trackMat(
+      new THREE.ShaderMaterial({
+        uniforms: entranceShimmerUniforms,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(vec2(p.x * 0.92, p.y * 1.35));
+            float ring = exp(-pow((r - (0.68 + 0.04 * sin(uTime * 2.6))) / 0.14, 2.0));
+            float wave = 0.5 + 0.5 * sin(r * 16.0 - uTime * 3.4);
+            float edge = 1.0 - smoothstep(0.75, 1.0, r);
+            float alpha = (ring * 0.42 + wave * 0.16 * edge) * edge;
+            if (alpha <= 0.004) discard;
+            vec3 col = mix(vec3(0.05, 0.45, 0.95), vec3(0.55, 0.88, 1.0), ring);
+            gl_FragColor = vec4(col, alpha * 0.65);
+          }
+        `,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    entranceShimmerMesh = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(2.15, 0.95)),
+      entranceShimmerMat
+    );
+    entranceShimmerMesh.name = 'BetuahEntrancePortalShimmer';
+    entranceShimmerMesh.rotation.x = -Math.PI / 2;
+    entranceShimmerMesh.position.set(
+      BETUAH_ENTRANCE_BOUNDS.x,
+      0.015,
+      BETUAH_ENTRANCE_BOUNDS.z
+    );
+    group.add(entranceShimmerMesh);
+  }
 
   // =========================================================================
   // 3. LANTAI 1 FURNITURE (IMAGE 1)
@@ -4091,11 +4095,15 @@ export function buildBetuahVenue(
   // Grounded, dense, looping Bandung hillside kampung exterior + real-photo panorama sky
   const exteriorHandle = buildBetuahExterior(group, {
     loadPhotoBackdrop: shouldLoadModels,
+    embeddedInMainWorld: options.embeddedInMainWorld,
   });
   const dipatiUkurHandle = buildBetuahDipatiUkurStreetscape(group, interactables, {
     loadExternalModels: shouldLoadModels,
+    embeddedInMainWorld: options.embeddedInMainWorld,
   });
-  const parkingHandle = buildBetuahMotorcycleParking(group);
+  const parkingHandle = buildBetuahMotorcycleParking(group, {
+    embeddedInMainWorld: options.embeddedInMainWorld,
+  });
   const menuPostersHandle = buildBetuahL1MenuPosters(group);
   const interiorPhotoDetailsHandle = buildBetuahInteriorPhotoDetails(group);
   addPlasticBaksoStool(
@@ -4716,7 +4724,7 @@ export function buildBetuahVenue(
     clubDoorPivot,
     parkingHandle.group,
     kitchenCooks.group,
-    entranceShimmerMesh,
+    ...(entranceShimmerMesh ? [entranceShimmerMesh] : []),
     tvScreenMesh,
     betuahDaylight,
     betuahSunLight,

@@ -4269,6 +4269,7 @@ export function buildLabCourtyard(
     loadExternalModels,
     windTimeUniform,
   });
+  interactables.push(...dagoToUnikom.interactables);
   const dagoZoneGroup = new THREE.Group();
   dagoZoneGroup.name = 'DagoStreetCullZone';
   dagoZoneGroup.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup);

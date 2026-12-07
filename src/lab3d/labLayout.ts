@@ -259,6 +259,16 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return z < -123.7 || z > -114.7 ? COURTYARD_UPPER_Y + 0.08 : COURTYARD_UPPER_Y;
   }
 
+  // Spacious walkable Richeese Factory Jl. Dipati Ukur paving forecourt & open South driveway (world z = -145.2 .. -125.2)
+  if (
+    x > -29.8 + DIPATI_UKUR_SHIFT_X &&
+    x <= -15.4 + DIPATI_UKUR_SHIFT_X &&
+    z >= -145.4 &&
+    z <= -125.0
+  ) {
+    return COURTYARD_UPPER_Y + 0.08;
+  }
+
   // Walk-in Unikommart (Alfamart) 3-step entrance stairs, elevated tiled porch & minimarket floor (aligned at x = -23.2)
   if (x >= -25.9 && x < -24.85 && z >= -13.1 && z <= -2.9) {
     const t = Math.max(0, Math.min(1, (x - -25.9) / 1.05));
@@ -619,11 +629,16 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'forklik-driveway-south-wall', minX: -21.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -64.3, maxZ: -63.8 },
   { id: 'forklik-driveway-east-stop', minX: -12.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.6 + DIPATI_UKUR_SHIFT_X, minZ: -72.2, maxZ: -64.0 },
   { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -71.8 },
-  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -270.0, maxZ: -123.7 },
+  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -270.0, maxZ: -145.2 },
+  // Walkable spacious Richeese Factory paving forecourt & open South driveway (world z = -145.2 .. -125.2)
+  { id: 'richeese-factory-building-front', minX: -19.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.0, maxZ: -127.7 },
+  { id: 'richeese-factory-north-wall', minX: -26.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.5, maxZ: -144.9 },
+  { id: 'richeese-factory-south-driveway-back', minX: -16.2 + DIPATI_UKUR_SHIFT_X, maxX: -15.3 + DIPATI_UKUR_SHIFT_X, minZ: -127.8, maxZ: -125.0 },
+  { id: 'richeese-factory-parked-cars', minX: -26.6 + DIPATI_UKUR_SHIFT_X, maxX: -22.0 + DIPATI_UKUR_SHIFT_X, minZ: -144.4, maxZ: -136.7 },
   // West shophouses split cleanly around real 3D Warmindo Betuah open frontage (-265.6..-252.4)
-  { id: 'dipati-west-nsp-stairs', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -138.9, maxZ: -136.6 },
-  { id: 'dipati-west-nsp-gang-back', minX: -56.4 + DIPATI_UKUR_SHIFT_X, maxX: -55.4 + DIPATI_UKUR_SHIFT_X, minZ: -140.9, maxZ: -138.6 },
-  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -140.65 },
+  { id: 'dipati-west-nsp-stairs', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -140.05, maxZ: -136.6 },
+  { id: 'dipati-west-nsp-gang-back', minX: -56.4 + DIPATI_UKUR_SHIFT_X, maxX: -55.4 + DIPATI_UKUR_SHIFT_X, minZ: -141.9, maxZ: -139.8 },
+  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -141.65 },
   { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -264.4 },
   // Parked scooter clusters flanking the open 2.4m central walkway between the 2 orange cones into Warmindo Betuah (-260.2..-257.8)
   { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -257.8, maxZ: -253.2 },

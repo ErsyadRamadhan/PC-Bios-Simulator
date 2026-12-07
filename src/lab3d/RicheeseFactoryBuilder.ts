@@ -81,7 +81,7 @@ function createPavingBlockTexture(): THREE.CanvasTexture | null {
       ctx.strokeRect(bx + 0.5, by + 0.5, blockW - 1, blockH - 1);
     }
   }
-  return configureTexture(canvas, 3, 8, true);
+  return configureTexture(canvas, 4, 9, true);
 }
 
 function createGreyAcpPanelTexture(): THREE.CanvasTexture | null {
@@ -514,9 +514,11 @@ export function buildRicheeseFactoryBuilding(
   );
   const redAccentMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.56 }));
   const tableWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9a6434, roughness: 0.72 }));
-  const soilMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2f24, roughness: 0.96 }));
-  const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1f4d27, roughness: 0.72, side: THREE.DoubleSide }));
-  const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2f6e33, roughness: 0.68, side: THREE.DoubleSide }));
+  const brickRearWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8f5b43, roughness: 0.9 }));
+  const greenBinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.58 }));
+  const safetyOrangeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42 }));
+  const whiteReflectMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
+  const standeeBlackMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.42, metalness: 0.25 }));
 
   const wordmarkMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -565,45 +567,53 @@ export function buildRicheeseFactoryBuilding(
   );
 
   // =========================================================================
-  // 1. DEEP INTERLOCKING PAVING-BLOCK PARKING LOT (x = -29.8..-22.0, z = -139.0..-121.5)
+  // 1. SPACIOUS INTERLOCKING PAVING-BLOCK PARKING LOT & SOUTH DRIVEWAY
+  //    Main forecourt: x = -29.8..-19.2, local z = -141.0..-121.0 (world z = -145.2..-125.2, center -135.2)
+  //    Open South driveway: x = -19.2..-11.4, local z = -123.6..-121.0 (world z = -127.8..-125.2)
   // =========================================================================
-  addBox(group, 7.8, 0.12, 17.5, -25.9, SW_Y - 0.06, -130.25, pavingMat);
-  // Subtle perimeter garden/boundary wall on South & North edges
-  addBox(group, 11.4, 2.35, 0.24, -18.2, SW_Y + 1.175, -121.65, concreteCurbMat, true);
-  addBox(group, 11.4, 2.35, 0.24, -18.2, SW_Y + 1.175, -138.85, concreteCurbMat, true);
+  addBox(group, 10.6, 0.12, 20.0, -24.5, SW_Y - 0.06, -131.0, pavingMat);
+  addBox(group, 7.8, 0.12, 2.6, -15.3, SW_Y - 0.06, -122.3, pavingMat);
+  // North boundary wall (leaves front sidewalk edge -29.8..-26.5 completely open)
+  addBox(group, 15.1, 2.2, 0.24, -18.95, SW_Y + 1.1, -140.95, concreteCurbMat, true);
+  // Subtle low South curb bordering Jl. Raden Patah North sidewalk (NO tall blocking wall!)
+  addBox(group, 18.4, 0.14, 0.22, -20.6, SW_Y + 0.07, -121.05, concreteCurbMat);
+  // Sunlit weathered brick rear yard wall + green municipal wheeled trash bin at far-right South driveway
+  addBox(group, 0.28, 2.6, 2.6, -11.55, SW_Y + 1.3, -122.3, brickRearWallMat, true);
+  addBox(group, 0.56, 0.86, 0.62, -12.35, SW_Y + 0.45, -122.15, greenBinMat, true);
+  addBox(group, 0.6, 0.08, 0.66, -12.35, SW_Y + 0.91, -122.15, darkFasciaMat);
 
   // =========================================================================
-  // 2. MAIN 2-STORY STRUCTURAL SHELL & ROOF PARAPET (x = -23.4..-12.6, z = -138.4..-122.4)
+  // 2. RECESSED 2-STORY STRUCTURAL SHELL & ROOF PARAPET (x = -19.65..-11.4, local z = -140.6..-123.6)
   // =========================================================================
-  // Deep rear building body (x = -20.8..-12.6, h = 8.35m)
-  addBox(group, 8.2, 8.35, 16.0, -16.7, SW_Y + 4.175, -130.4, darkInteriorMat, true);
-  // Dark roof slab & parapet coping (y = 7.85..8.45m)
-  addBox(group, 11.1, 0.62, 16.2, -18.0, SW_Y + 8.14, -130.4, darkFasciaMat, true);
+  // Deep rear building body (x = -17.0..-11.4, h = 8.45m — 0.4m clear of rpConcreteNorthMat at x = -11.0!)
+  addBox(group, 5.6, 8.45, 17.0, -14.2, SW_Y + 4.225, -132.1, darkInteriorMat, true);
+  // Dark roof slab & parapet coping (y = 7.97..8.55m)
+  addBox(group, 8.35, 0.58, 17.2, -15.525, SW_Y + 8.26, -132.1, darkFasciaMat, true);
   // L2 concrete floor slab spanning full building width
-  addBox(group, 10.9, 0.34, 15.9, -18.0, SW_Y + 3.92, -130.4, darkFasciaMat);
+  addBox(group, 8.1, 0.34, 16.8, -15.45, SW_Y + 4.02, -132.1, darkFasciaMat);
 
   // =========================================================================
-  // 3. LEFT / NORTH GREY ACP WING: CHEF MEDALLION, ENTRANCE & L2 BALCONY (z = -138.4..-129.4)
+  // 3. LEFT / NORTH GREY ACP WING: CHEF MEDALLION, WIDE ENTRANCE & L2 BALCONY (local z = -140.6..-130.0)
   // =========================================================================
-  // 3A. Left Grey ACP Tower Pier (z = -138.4..-135.4, 3.0m wide, x = -23.45..-21.0)
-  addBox(group, 2.5, 8.35, 3.05, -22.2, SW_Y + 4.175, -136.88, greyAcpMat, true);
+  // 3A. Left Grey ACP Tower Pier (local z = -140.6..-137.4, 3.2m wide, x = -19.65..-17.0)
+  addBox(group, 2.65, 8.45, 3.2, -18.325, SW_Y + 4.225, -139.0, greyAcpMat, true);
 
-  // Smooth 48-segment 3D Circular Gold-Rimmed Richeese Chef Mascot Medallion (y = SW_Y + 5.95m — Photos 2 & 3!)
+  // Smooth 48-segment 3D Circular Gold-Rimmed Richeese Chef Mascot Medallion (y = SW_Y + 6.1m)
   const chefGroup = new THREE.Group();
-  chefGroup.position.set(-23.52, SW_Y + 5.95, -136.88);
+  chefGroup.position.set(-19.72, SW_Y + 6.1, -139.0);
   const chefDrum = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(1.18, 1.18, 0.16, 48)),
+    trackGeo(new THREE.CylinderGeometry(1.22, 1.22, 0.16, 48)),
     goldBezelMat
   );
   chefDrum.rotation.z = Math.PI / 2;
   const chefBezel = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(1.18, 0.085, 16, 48)),
+    trackGeo(new THREE.TorusGeometry(1.22, 0.085, 16, 48)),
     goldBezelMat
   );
   chefBezel.rotation.y = Math.PI / 2;
   chefBezel.position.x = -0.05;
   const chefDisc = new THREE.Mesh(
-    trackGeo(new THREE.CircleGeometry(1.12, 48)),
+    trackGeo(new THREE.CircleGeometry(1.16, 48)),
     chefMedallionMat
   );
   chefDisc.rotation.y = -Math.PI / 2;
@@ -611,191 +621,153 @@ export function buildRicheeseFactoryBuilding(
   chefGroup.add(chefDrum, chefBezel, chefDisc);
   group.add(chefGroup);
 
-  // Ground-floor "ICE CREAM" showcase window + green/white checkered tile wainscot (Photo 2 & 3 left!)
-  addBox(group, 0.14, 1.62, 1.66, -23.46, SW_Y + 2.15, -136.88, darkFasciaMat);
+  // Ground-floor "ICE CREAM" showcase window + green/white checkered tile wainscot
+  addBox(group, 0.14, 1.62, 1.66, -19.66, SW_Y + 2.15, -139.0, darkFasciaMat);
   const iceWinFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.52, 1.48)), iceCreamWinMat);
-  iceWinFace.position.set(-23.54, SW_Y + 2.15, -136.88);
+  iceWinFace.position.set(-19.74, SW_Y + 2.15, -139.0);
   iceWinFace.rotation.y = -Math.PI / 2;
   group.add(iceWinFace);
-  const tileFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.75, 1.05)), greenTileMat);
-  tileFace.position.set(-23.47, SW_Y + 0.56, -136.88);
+  const tileFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.85, 1.05)), greenTileMat);
+  tileFace.position.set(-19.7, SW_Y + 0.56, -139.0);
   tileFace.rotation.y = -Math.PI / 2;
   group.add(tileFace);
 
-  // 3B. Center-Left Recessed Entrance Porch + 3 Wide Concrete Steps (z = -135.35..-131.05)
+  // 3B. Wide Recessed Entrance Porch + 3 Wide Concrete Steps (local z = -137.4..-132.0, 5.4m wide)
   for (let step = 0; step < 3; step += 1) {
     addBox(
       group,
       0.38,
       0.12,
-      4.32,
-      -23.62 + step * 0.34,
+      5.36,
+      -19.85 + step * 0.34,
       SW_Y + 0.06 + step * 0.12,
-      -133.2,
+      -134.7,
       concreteStepMat
     );
   }
-  addBox(group, 2.35, 0.36, 4.32, -21.75, SW_Y + 0.18, -133.2, concreteStepMat);
-  // Recessed entrance glass double-door storefront (x = -21.05)
-  addBox(group, 0.08, 3.28, 4.24, -21.05, SW_Y + 2.0, -133.2, glassCurtainMat);
-  for (const mz of [-135.25, -134.15, -133.2, -132.25, -131.15]) {
-    addBox(group, 0.1, 3.3, 0.08, -21.06, SW_Y + 2.0, mz, darkFasciaMat);
+  addBox(group, 2.0, 0.36, 5.36, -17.95, SW_Y + 0.18, -134.7, concreteStepMat);
+  // Recessed entrance glass double-door storefront (x = -17.15)
+  addBox(group, 0.08, 3.38, 5.3, -17.15, SW_Y + 2.05, -134.7, glassCurtainMat);
+  for (const mz of [-137.3, -136.0, -134.7, -133.4, -132.1]) {
+    addBox(group, 0.1, 3.4, 0.08, -17.16, SW_Y + 2.05, mz, darkFasciaMat);
   }
   // Brushed chrome double-door push/pull handles
-  for (const hz of [-133.36, -133.04]) {
+  for (const hz of [-134.86, -134.54]) {
     const handle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 0.62, 12)), chromeMat);
-    handle.position.set(-21.14, SW_Y + 1.48, hz);
+    handle.position.set(-17.24, SW_Y + 1.48, hz);
     group.add(handle);
   }
-  // Glowing red/yellow Richeese counter menu boards visible inside glass entrance!
-  const menuFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.6, 1.05)), interiorMenuMat);
-  menuFace.position.set(-19.2, SW_Y + 2.55, -133.2);
+  // Glowing red/yellow Richeese counter menu boards visible inside glass entrance
+  const menuFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.2, 1.08)), interiorMenuMat);
+  menuFace.position.set(-15.4, SW_Y + 2.58, -134.7);
   menuFace.rotation.y = -Math.PI / 2;
   group.add(menuFace);
   // Warm porch ceiling downlights + outdoor cafe table & stainless trash bin
-  for (const lz of [-134.3, -133.2, -132.1]) {
+  for (const lz of [-136.1, -134.7, -133.3]) {
     const dl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 16)), warmGlowMat);
-    dl.position.set(-22.15, SW_Y + 3.74, lz);
+    dl.position.set(-18.35, SW_Y + 3.84, lz);
     group.add(dl);
   }
   const binMesh = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.16, 0.72, 18)), chromeMat);
-  binMesh.position.set(-21.45, SW_Y + 0.72, -131.65);
+  binMesh.position.set(-17.6, SW_Y + 0.72, -132.65);
   group.add(binMesh);
-  addBox(group, 0.72, 0.05, 0.72, -22.25, SW_Y + 1.08, -134.55, tableWoodMat);
-  addBox(group, 0.06, 0.7, 0.06, -22.25, SW_Y + 0.71, -134.55, darkFasciaMat);
+  addBox(group, 0.72, 0.05, 0.72, -18.35, SW_Y + 1.08, -136.45, tableWoodMat);
+  addBox(group, 0.06, 0.7, 0.06, -18.35, SW_Y + 0.71, -136.45, darkFasciaMat);
 
-  // 3C. Floor 2 Open Covered Balcony Terrace (z = -135.35..-131.05, y = SW_Y + 4.1..7.8m — Photos 2 & 3!)
-  addBox(group, 2.35, 0.22, 4.3, -21.85, SW_Y + 4.02, -133.2, concreteStepMat);
-  // Smooth cylindrical steel top handrail + smoked glass railing infill
-  const l2Rail = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 4.3, 16)), darkFasciaMat);
+  // 3C. Floor 2 Open Covered Balcony Terrace (local z = -137.4..-132.0, y = SW_Y + 4.18..7.95m)
+  addBox(group, 2.3, 0.22, 5.36, -18.1, SW_Y + 4.12, -134.7, concreteStepMat);
+  const l2Rail = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 5.36, 16)), darkFasciaMat);
   l2Rail.rotation.x = Math.PI / 2;
-  l2Rail.position.set(-22.92, SW_Y + 5.15, -133.2);
+  l2Rail.position.set(-19.15, SW_Y + 5.25, -134.7);
   group.add(l2Rail);
-  addBox(group, 0.04, 0.94, 4.24, -22.92, SW_Y + 4.62, -133.2, smokedGlassRailMat);
-  for (const rz of [-135.15, -133.85, -132.55, -131.25]) {
-    addBox(group, 0.05, 1.06, 0.05, -22.92, SW_Y + 4.64, rz, darkFasciaMat);
+  addBox(group, 0.04, 0.94, 5.28, -19.15, SW_Y + 4.72, -134.7, smokedGlassRailMat);
+  for (const rz of [-137.2, -135.95, -134.7, -133.45, -132.2]) {
+    addBox(group, 0.05, 1.06, 0.05, -19.15, SW_Y + 4.74, rz, darkFasciaMat);
   }
   // L2 balcony dining tables, chairs & warm recessed ceiling lights visible from street
-  for (const tz of [-134.2, -132.2]) {
-    addBox(group, 0.78, 0.05, 0.78, -21.95, SW_Y + 4.86, tz, tableWoodMat);
-    addBox(group, 0.06, 0.72, 0.06, -21.95, SW_Y + 4.48, tz, darkFasciaMat);
+  for (const tz of [-136.0, -133.4]) {
+    addBox(group, 0.78, 0.05, 0.78, -18.15, SW_Y + 4.96, tz, tableWoodMat);
+    addBox(group, 0.06, 0.72, 0.06, -18.15, SW_Y + 4.58, tz, darkFasciaMat);
     for (const side of [-1, 1] as const) {
-      addBox(group, 0.36, 0.44, 0.36, -21.95, SW_Y + 4.35, tz + side * 0.56, darkFasciaMat);
+      addBox(group, 0.36, 0.44, 0.36, -18.15, SW_Y + 4.45, tz + side * 0.56, darkFasciaMat);
     }
     const l2Lamp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16)), warmGlowMat);
-    l2Lamp.position.set(-21.95, SW_Y + 7.72, tz);
+    l2Lamp.position.set(-18.15, SW_Y + 7.82, tz);
     group.add(l2Lamp);
   }
-  // Upper dark fascia header spanning over L2 balcony
-  addBox(group, 2.55, 0.85, 4.36, -22.15, SW_Y + 7.92, -133.2, greyAcpMat, true);
+  // Upper grey ACP fascia header spanning over L2 balcony
+  addBox(group, 2.65, 0.82, 5.42, -18.325, SW_Y + 8.05, -134.7, greyAcpMat, true);
 
-  // 3D. Center Structural Grey ACP Pier separating Left & Right wings (z = -131.05..-129.35, h = 8.35m)
-  addBox(group, 2.55, 8.35, 1.72, -22.2, SW_Y + 4.175, -130.2, greyAcpMat, true);
+  // 3D. Center Structural Grey ACP Pier separating Left & Right wings (local z = -132.0..-130.0, 2.0m wide)
+  addBox(group, 2.65, 8.45, 2.0, -18.325, SW_Y + 4.225, -131.0, greyAcpMat, true);
 
   // =========================================================================
-  // 4. RIGHT / SOUTH WOOD-SLAT WING: "Richeese Factory" + CURVED PLANTER & SLANTED MULLIONS (z = -129.35..-122.4)
+  // 4. RIGHT / SOUTH WOOD-SLAT WING: "Richeese Factory" + WIDE-OPEN RECESSED VERANDA (local z = -130.0..-123.6)
   // =========================================================================
-  // 4A. Upper Warm Horizontal Wood-Slat Cladding Box wrapping South-West corner (y = SW_Y + 4.02..7.86m)
-  addBox(group, 4.6, 3.84, 6.95, -21.15, SW_Y + 5.94, -125.88, woodSlatMat, true);
-  // Crisp matte-black horizontal cornice band below wood cladding (y = SW_Y + 3.74..4.04m)
-  addBox(group, 4.75, 0.3, 7.1, -21.18, SW_Y + 3.88, -125.88, darkFasciaMat, true);
+  // 4A. Upper Warm Horizontal Wood-Slat Cladding Box (y = SW_Y + 4.08..8.02m, 6.4m wide)
+  addBox(group, 4.25, 3.94, 6.4, -17.52, SW_Y + 6.05, -126.8, woodSlatMat, true);
+  // Crisp matte-black horizontal cornice band below wood cladding (y = SW_Y + 3.80..4.08m)
+  addBox(group, 4.35, 0.28, 6.5, -17.55, SW_Y + 3.94, -126.8, darkFasciaMat, true);
   // Warm soffit downlights tucked beneath black overhang
-  for (const lz of [-128.4, -126.7, -125.0, -123.3]) {
+  for (const lz of [-129.0, -127.5, -126.0, -124.5]) {
     const dl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 16)), warmGlowMat);
-    dl.position.set(-23.02, SW_Y + 3.71, lz);
+    dl.position.set(-19.15, SW_Y + 3.78, lz);
     group.add(dl);
   }
 
-  // Prominent Illuminated "Richeese Factory" Sign on West-facing wood cladding (facing Harald Barbershop!)
-  const wordmarkFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.65, 2.2)), wordmarkMat);
-  wordmarkFace.position.set(-23.48, SW_Y + 6.08, -126.05);
+  // Prominent Illuminated "Richeese Factory" Sign on West-facing wood cladding
+  const wordmarkFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.8, 2.35)), wordmarkMat);
+  wordmarkFace.position.set(-19.7, SW_Y + 6.18, -126.85);
   wordmarkFace.rotation.y = -Math.PI / 2;
   group.add(wordmarkFace);
 
-  // 4B. Ground-Floor Signature Curved Dining Hall with Slanted Black Steel Mullions (Photo 1!)
-  // Warm interior dining hall visible behind glossy glass
-  addBox(group, 3.6, 3.72, 6.4, -20.6, SW_Y + 1.86, -125.88, warmWallMat);
-  addBox(group, 0.1, 1.5, 4.2, -18.9, SW_Y + 2.15, -125.88, redAccentMat);
-  for (const tz of [-127.8, -126.0, -124.2]) {
-    addBox(group, 0.85, 0.05, 0.85, -21.35, SW_Y + 0.78, tz, tableWoodMat);
-    addBox(group, 0.06, 0.74, 0.06, -21.35, SW_Y + 0.38, tz, darkFasciaMat);
+  // 4B. Ground-Floor WIDE-OPEN Deep Recessed Veranda / Porch (NO bulky curved planter or slanted mullions!)
+  // Warm interior dining hall visible behind recessed glass curtain wall at x = -16.8
+  addBox(group, 3.2, 3.78, 6.1, -15.1, SW_Y + 1.89, -126.8, warmWallMat);
+  addBox(group, 0.1, 1.5, 4.2, -13.6, SW_Y + 2.15, -126.8, redAccentMat);
+  for (const tz of [-128.4, -126.8, -125.2]) {
+    addBox(group, 0.85, 0.05, 0.85, -15.2, SW_Y + 0.78, tz, tableWoodMat);
+    addBox(group, 0.06, 0.74, 0.06, -15.2, SW_Y + 0.38, tz, darkFasciaMat);
     const pendant = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.18, 0.22, 18)), darkFasciaMat);
-    pendant.position.set(-21.35, SW_Y + 2.95, tz);
+    pendant.position.set(-15.2, SW_Y + 2.95, tz);
     const pGlow = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.08, 12, 10)), warmGlowMat);
-    pGlow.position.set(-21.35, SW_Y + 2.82, tz);
+    pGlow.position.set(-15.2, SW_Y + 2.82, tz);
     group.add(pendant, pGlow);
   }
 
-  // Glossy dark-tinted glass curtain wall recessed cleanly behind slanted mullions
-  addBox(group, 0.08, 3.45, 5.85, -22.58, SW_Y + 1.98, -125.85, glassCurtainMat);
-  addBox(group, 2.4, 3.45, 0.08, -21.38, SW_Y + 1.98, -122.92, glassCurtainMat);
+  // Glossy dark-tinted glass dining-hall wall recessed cleanly at x = -16.8 (2.85m deep open shadowed veranda!)
+  addBox(group, 0.08, 3.48, 6.0, -16.8, SW_Y + 2.02, -126.85, glassCurtainMat);
+  for (const mz of [-129.8, -128.3, -126.85, -125.4, -123.9]) {
+    addBox(group, 0.1, 3.5, 0.08, -16.82, SW_Y + 2.02, mz, darkFasciaMat);
+  }
+  addBox(group, 2.6, 3.48, 0.08, -15.5, SW_Y + 2.02, -123.85, glassCurtainMat);
 
-  // 4 Signature Slanted / Tilted Black Steel Structural Mullions ("mullion miring" — Photo 1!)
-  const slantSpecs: Array<[number, number, number]> = [
-    [-22.96, -128.45, -0.09],
-    [-23.1, -126.95, 0.08],
-    [-23.1, -125.15, -0.08],
-    [-22.92, -123.45, 0.09],
-  ];
-  for (const [mx, mz, tiltX] of slantSpecs) {
-    const mullion = addBox(group, 0.14, 3.76, 0.16, mx, SW_Y + 1.9, mz, darkFasciaMat, true);
-    mullion.rotation.x = tiltX;
+  // 3 Slim matte-black square steel porch columns supporting the front overhang (airy & unobstructed!)
+  for (const cz of [-128.4, -125.6, -123.85]) {
+    addBox(group, 0.14, 3.82, 0.14, -19.25, SW_Y + 1.91, cz, darkFasciaMat, true);
   }
 
-  // Smooth 36-segment Curved Grey Concrete Planter Curb wrapping front dining alcove (Photo 1!)
-  const planterCurvePts = [
-    new THREE.Vector3(-22.85, SW_Y, -129.15),
-    new THREE.Vector3(-23.22, SW_Y, -127.6),
-    new THREE.Vector3(-23.36, SW_Y, -125.85),
-    new THREE.Vector3(-23.22, SW_Y, -124.1),
-    new THREE.Vector3(-22.72, SW_Y, -122.72),
-    new THREE.Vector3(-21.4, SW_Y, -122.58),
-  ];
-  const planterCurve = new THREE.CatmullRomCurve3(planterCurvePts);
-  const curbSegs = 28;
-  const curbSamples = planterCurve.getSpacedPoints(curbSegs);
-  for (let i = 0; i < curbSegs; i += 1) {
-    const p0 = curbSamples[i];
-    const p1 = curbSamples[i + 1];
-    const dx = p1.x - p0.x;
-    const dz = p1.z - p0.z;
-    const len = Math.hypot(dx, dz) + 0.03;
-    const midX = (p0.x + p1.x) * 0.5;
-    const midZ = (p0.z + p1.z) * 0.5;
-    const seg = addBox(group, 0.34, 0.42, len, midX, SW_Y + 0.21, midZ, concreteCurbMat, true);
-    seg.rotation.y = Math.atan2(dx, dz);
-  }
-  // Soil bed inside curved planter + sleek multi-blade ornamental tropical spear-leaves (NO low-poly blobs!)
-  addBox(group, 0.68, 0.34, 6.2, -22.85, SW_Y + 0.19, -125.88, soilMat);
-  const bladeGeo = trackGeo(new THREE.ConeGeometry(0.045, 0.68, 5));
-  for (let b = 0; b < 34; b += 1) {
-    const t = b / 33;
-    const pt = planterCurve.getPoint(t);
-    const tuftCenterX = pt.x + 0.22;
-    const tuftCenterZ = pt.z;
-    for (let k = 0; k < 4; k += 1) {
-      const ang = (k / 4) * Math.PI * 2 + b * 0.7;
-      const blade = new THREE.Mesh(bladeGeo, (b + k) % 2 === 0 ? leafDarkMat : leafMidMat);
-      blade.position.set(
-        tuftCenterX + Math.cos(ang) * 0.07,
-        SW_Y + 0.56 + ((b + k) % 3) * 0.06,
-        tuftCenterZ + Math.sin(ang) * 0.07
-      );
-      blade.rotation.z = Math.cos(ang) * 0.26;
-      blade.rotation.x = Math.sin(ang) * 0.26;
-      blade.scale.set(0.9, 0.8 + ((b * 7 + k) % 5) * 0.1, 0.45);
-      group.add(blade);
-    }
-  }
-
-  // 4C. South Corner Grey ACP Pier & Side L2 Balcony (Photo 1 far-right!)
-  addBox(group, 1.35, 8.35, 1.25, -18.5, SW_Y + 4.175, -122.4, greyAcpMat, true);
-  addBox(group, 1.25, 8.35, 1.1, -14.2, SW_Y + 4.175, -122.4, greyAcpMat, true);
-  addBox(group, 3.1, 0.06, 0.06, -16.35, SW_Y + 5.15, -122.45, darkFasciaMat);
-  addBox(group, 3.05, 0.9, 0.04, -16.35, SW_Y + 4.65, -122.45, smokedGlassRailMat);
+  // Low raised concrete waiting bench / porch step along the recessed veranda wall (customers sit here in Photos 1 & 3!)
+  addBox(group, 0.85, 0.38, 5.9, -17.22, SW_Y + 0.19, -126.85, concreteStepMat, true);
 
   // =========================================================================
-  // 5. REALISTIC GLB VEHICLE SLOTS ON PAVING PARKING LOT (ZERO LOW-POLY BOX CARS!)
+  // 4C. PHOTO-EXACT FORECOURT PROPS (Black directional parking standee + orange traffic cone)
+  // =========================================================================
+  // Sleek matte-black vertical directional parking standee near left forecourt edge (Photos 1 & 2)
+  addBox(group, 0.12, 1.15, 0.42, -28.65, SW_Y + 0.575, -137.45, standeeBlackMat, true);
+  addBox(group, 0.14, 0.24, 0.28, -28.65, SW_Y + 0.94, -137.45, redAccentMat);
+  addBox(group, 0.14, 0.06, 0.24, -28.65, SW_Y + 0.32, -137.45, whiteReflectMat);
+
+  // Bright orange safety cone with white reflective collar near center grey ACP pier (Photos 1 & 2)
+  addBox(group, 0.34, 0.04, 0.34, -21.2, SW_Y + 0.02, -132.25, safetyOrangeMat);
+  const coneBody = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.13, 0.68, 16)), safetyOrangeMat);
+  coneBody.position.set(-21.2, SW_Y + 0.38, -132.25);
+  const coneBand = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.082, 0.12, 16)), whiteReflectMat);
+  coneBand.position.set(-21.2, SW_Y + 0.46, -132.25);
+  group.add(coneBody, coneBand);
+
+  // =========================================================================
+  // 5. REALISTIC GLB VEHICLE SLOTS ON SPACIOUS PAVING PARKING LOT (ZERO LOW-POLY BOX CARS!)
   // =========================================================================
   const carSlots: RicheeseCarSlot[] = [];
   const carSpecs: Array<{
@@ -806,10 +778,10 @@ export function buildRicheeseFactoryBuilding(
     bodyHex: number;
     targetLength: number;
   }> = [
-    // Photo 3 exact lineup: White MPV + Red compact hatchback + Dark charcoal minivan parked nose-in!
-    { x: -26.75, z: -136.75, rotY: Math.PI / 2 - 0.04, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.35 },
-    { x: -26.85, z: -134.1, rotY: Math.PI / 2 + 0.03, variant: 'HATCHBACK', bodyHex: 0xb91c1c, targetLength: 3.95 },
-    { x: -26.7, z: -131.35, rotY: Math.PI / 2 - 0.05, variant: 'VAN', bodyHex: 0x26292e, targetLength: 4.4 },
+    // Photos 1 & 2 lineup on left/North half with generous breathing room front & back!
+    { x: -24.4, z: -139.2, rotY: Math.PI / 2 - 0.04, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.35 },
+    { x: -24.5, z: -136.4, rotY: Math.PI / 2 + 0.03, variant: 'HATCHBACK', bodyHex: 0xb91c1c, targetLength: 3.95 },
+    { x: -24.3, z: -133.5, rotY: Math.PI / 2 - 0.05, variant: 'VAN', bodyHex: 0x26292e, targetLength: 4.4 },
   ];
   for (const cs of carSpecs) {
     const carRoot = new THREE.Group();
@@ -839,11 +811,12 @@ export function buildRicheeseFactoryBuilding(
     bodyHex: number;
     leanZ: number;
   }> = [
-    // Photo 1 exact scooters parked neatly along the curved planter & South corner
-    { x: -24.75, z: -128.45, rotY: -Math.PI / 2 + 0.32, variant: 'MATIC', bodyHex: 0x18181b, leanZ: 0.08 },
-    { x: -24.85, z: -123.45, rotY: -Math.PI / 2 - 0.15, variant: 'MAXI', bodyHex: 0x1e293b, leanZ: -0.07 },
-    { x: -24.25, z: -122.85, rotY: -Math.PI / 2 - 0.08, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b, leanZ: 0.08 },
-    { x: -22.25, z: -122.15, rotY: Math.PI / 2 + 0.12, variant: 'STREET', bodyHex: 0x1d4ed8, leanZ: -0.08 },
+    // Photos 1–3 scooters neatly grouped by center pier, veranda step, and open South driveway (central apron wide open!)
+    { x: -21.85, z: -131.35, rotY: -Math.PI / 2 + 0.25, variant: 'MATIC', bodyHex: 0x18181b, leanZ: 0.08 },
+    { x: -21.65, z: -129.35, rotY: -Math.PI / 2 + 0.12, variant: 'MAXI', bodyHex: 0x1e293b, leanZ: -0.07 },
+    { x: -21.65, z: -128.35, rotY: -Math.PI / 2 - 0.08, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b, leanZ: 0.08 },
+    { x: -19.8, z: -123.15, rotY: -Math.PI / 2 - 0.14, variant: 'MATIC', bodyHex: 0x111827, leanZ: -0.07 },
+    { x: -18.5, z: -122.45, rotY: Math.PI / 2 + 0.12, variant: 'STREET', bodyHex: 0x1d4ed8, leanZ: 0.08 },
   ];
   for (const bs of bikeSpecs) {
     const bikeRoot = new THREE.Group();

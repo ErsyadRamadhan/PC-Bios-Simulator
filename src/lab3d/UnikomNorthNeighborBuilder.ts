@@ -1840,20 +1840,23 @@ export function buildUnikomNorthNeighborBlock(
   );
   const redTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.52 }));
 
-  // Concrete apron beneath Kost NSP tower & North gang entrance (x = -49.8..-47.2, z = -134.9..-139.2)
-  addBox(nspGroup, 2.6, 0.12, 4.35, -48.5, SW_Y - 0.06, -137.08, concreteFloorMat);
-  // Concrete back building extension wall behind NSP staircase tower (x = -54.5..-49.8, z = -134.9..-137.45)
-  addBox(nspGroup, 4.7, 14.1, 2.55, -52.15, SW_Y + 7.05, -136.18, whiteStuccoMat, true);
-  addBox(nspGroup, 4.8, 2.45, 2.6, -52.1, SW_Y + 12.92, -136.18, silverAcpMat, true);
+  // Concrete apron beneath Realme open bay, Kost NSP tower & North gang entrance (x = -49.8..-47.2, z = -134.9..-140.4)
+  addBox(nspGroup, 2.6, 0.12, 5.55, -48.5, SW_Y - 0.06, -137.65, concreteFloorMat);
+  // Concrete back building extension wall behind Realme bay & NSP staircase tower (x = -54.5..-49.8, z = -134.9..-138.7)
+  addBox(nspGroup, 4.7, 14.1, 3.8, -52.15, SW_Y + 7.05, -136.8, whiteStuccoMat, true);
+  addBox(nspGroup, 4.8, 2.45, 3.85, -52.1, SW_Y + 12.92, -136.8, silverAcpMat, true);
 
-  // Yellow/white "realme" smartphone poster mounted right beside Harald's North edge & NSP staircase (Photos 1, 2, 4!)
-  addBox(nspGroup, 0.08, 1.88, 1.28, -49.72, SW_Y + 4.95, -135.42, darkMetalMat);
+  // Open 1.40m bay between Harald Barbershop (-134.85) & NSP staircase (-136.26): visible yellow/white "realme 11 Pro" poster + glass shopfront below (Photos 1, 2, 3!)
+  addBox(nspGroup, 0.14, 3.15, 1.32, -49.74, SW_Y + 1.58, -135.56, darkCharcoalMat);
+  addBox(nspGroup, 0.08, 1.88, 1.28, -49.72, SW_Y + 4.95, -135.56, darkMetalMat);
   const realmeFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.22, 1.82)), realmePosterMat);
-  realmeFace.position.set(-49.66, SW_Y + 4.95, -135.42);
+  realmeFace.position.set(-49.66, SW_Y + 4.95, -135.56);
   realmeFace.rotation.y = Math.PI / 2;
   nspGroup.add(realmeFace);
 
-  // 3-Story Matte-Black Steel Switchback Staircase (x = -49.75..-48.18, z = -134.95..-137.42)
+  // 3-Story Matte-Black Steel Switchback Staircase shifted -1.28m North (local z = -136.26..-138.66) so the realme poster & messy utility pole sit cleanly between Harald & NSP!
+  const nspStairSubGroup = new THREE.Group();
+  nspStairSubGroup.position.z = -1.28;
   // 4 full-height matte-black corner structural H-columns of the stair shaft
   for (const [cx, cz] of [
     [-48.18, -134.98],
@@ -1861,7 +1864,7 @@ export function buildUnikomNorthNeighborBlock(
     [-49.68, -134.98],
     [-49.68, -137.38],
   ] as const) {
-    addBox(nspGroup, 0.09, 12.0, 0.09, cx, SW_Y + 6.0, cz, darkCharcoalMat, true);
+    addBox(nspStairSubGroup, 0.09, 12.0, 0.09, cx, SW_Y + 6.0, cz, darkCharcoalMat, true);
   }
   // Alternating zig-zag stepped flights across 3 stories (open stairs visible from below, stepped jagged outer stringers!)
   for (let level = 0; level < 3; level += 1) {
@@ -1874,58 +1877,59 @@ export function buildUnikomNorthNeighborBlock(
         ? THREE.MathUtils.lerp(-135.2, -137.1, t)
         : THREE.MathUtils.lerp(-137.1, -135.2, t);
       const sy = baseY + 0.32 + t * 2.95;
-      addBox(nspGroup, 1.44, 0.06, 0.24, -48.92, sy, sz, darkCharcoalMat, true);
+      addBox(nspStairSubGroup, 1.44, 0.06, 0.24, -48.92, sy, sz, darkCharcoalMat, true);
       // Stepped outer jagged steel stringer profile on East face (Photo 3 & 4 trademark!)
-      addBox(nspGroup, 0.08, 0.34, 0.26, -48.2, sy - 0.14, sz, darkMetalMat);
+      addBox(nspStairSubGroup, 0.08, 0.34, 0.26, -48.2, sy - 0.14, sz, darkMetalMat);
     }
     // Horizontal intermediate floor landing slab & fascia channel
-    addBox(nspGroup, 1.58, 0.14, 2.48, -48.92, baseY + 3.38, -136.18, darkMetalMat, true);
+    addBox(nspStairSubGroup, 1.58, 0.14, 2.48, -48.92, baseY + 3.38, -136.18, darkMetalMat, true);
   }
 
   // Full-height vertical matte-black iron security bar cage enclosing East, North & South faces (y = 2.35..11.8m)
   for (const ty of [2.4, 4.15, 5.95, 7.75, 9.55, 11.75]) {
-    addBox(nspGroup, 0.05, 0.06, 2.44, -48.16, SW_Y + ty, -136.18, darkCharcoalMat);
-    addBox(nspGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -137.4, darkCharcoalMat);
-    addBox(nspGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -134.96, darkCharcoalMat);
+    addBox(nspStairSubGroup, 0.05, 0.06, 2.44, -48.16, SW_Y + ty, -136.18, darkCharcoalMat);
+    addBox(nspStairSubGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -137.4, darkCharcoalMat);
+    addBox(nspStairSubGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -134.96, darkCharcoalMat);
   }
   // Vertical iron cage bars on East face (open below y = 2.35m for stair entry)
   for (let bz = -137.32; bz <= -135.04; bz += 0.18) {
-    addBox(nspGroup, 0.024, 9.4, 0.024, -48.16, SW_Y + 7.08, bz, darkCharcoalMat);
+    addBox(nspStairSubGroup, 0.024, 9.4, 0.024, -48.16, SW_Y + 7.08, bz, darkCharcoalMat);
   }
   // Vertical iron cage bars on North & South faces
   for (let bx = -49.58; bx <= -48.26; bx += 0.22) {
-    addBox(nspGroup, 0.024, 9.4, 0.024, bx, SW_Y + 7.08, -137.4, darkCharcoalMat);
-    addBox(nspGroup, 0.024, 9.4, 0.024, bx, SW_Y + 7.08, -134.96, darkCharcoalMat);
+    addBox(nspStairSubGroup, 0.024, 9.4, 0.024, bx, SW_Y + 7.08, -137.4, darkCharcoalMat);
+    addBox(nspStairSubGroup, 0.024, 9.4, 0.024, bx, SW_Y + 7.08, -134.96, darkCharcoalMat);
   }
 
   // 2 Stacked White AC Outdoor Condensers tucked inside the Floor 2 steel cage (Photo 4!)
   for (const acY of [5.35, 6.22]) {
-    addBox(nspGroup, 0.36, 0.56, 0.72, -49.32, SW_Y + acY, -136.98, acBodyMat);
+    addBox(nspStairSubGroup, 0.36, 0.56, 0.72, -49.32, SW_Y + acY, -136.98, acBodyMat);
     const nspAcFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.52)), acFrontMat);
     nspAcFace.position.set(-49.13, SW_Y + acY, -136.98);
     nspAcFace.rotation.y = Math.PI / 2;
-    nspGroup.add(nspAcFace);
+    nspStairSubGroup.add(nspAcFace);
   }
 
   // Empty rectangular cantilevered steel roof truss frame jutting from top of NSP staircase (Photos 1, 2, 5!)
-  addBox(nspGroup, 1.95, 0.06, 2.55, -48.95, SW_Y + 12.15, -136.18, darkMetalMat);
+  addBox(nspStairSubGroup, 1.95, 0.06, 2.55, -48.95, SW_Y + 12.15, -136.18, darkMetalMat);
   for (const fz of [-137.42, -136.18, -134.94]) {
-    addBox(nspGroup, 1.95, 0.07, 0.07, -48.95, SW_Y + 12.18, fz, darkCharcoalMat);
+    addBox(nspStairSubGroup, 1.95, 0.07, 0.07, -48.95, SW_Y + 12.18, fz, darkCharcoalMat);
   }
   for (const fx of [-49.9, -48.95, -48.02]) {
-    addBox(nspGroup, 0.07, 0.07, 2.55, fx, SW_Y + 12.18, -136.18, darkCharcoalMat);
+    addBox(nspStairSubGroup, 0.07, 0.07, 2.55, fx, SW_Y + 12.18, -136.18, darkCharcoalMat);
   }
 
   // Bold "KOST PREMIUM / NSP / TLP (022) 2500482 / WA 081221006554" mounted on Floor 2 East steel cage!
   const nspSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.18, 1.64)), kostNspSignMat);
   nspSignFace.position.set(-48.08, SW_Y + 5.15, -136.18);
   nspSignFace.rotation.y = Math.PI / 2;
-  nspGroup.add(nspSignFace);
+  nspStairSubGroup.add(nspSignFace);
+  nspGroup.add(nspStairSubGroup);
 
-  // 1:1 Photo-exact Narrow Kampung Gang ("Gapura Gang Utara") directly North of KOST PREMIUM NSP (local z = -137.48 .. -139.22)
-  // Plus adjacent weathered cyan-grey 2-story neighbor house sealing the gap seamlessly to world z = -146.0!
+  // 1:1 Photo-exact Narrow Kampung Gang ("Gapura Gang Utara") directly North of KOST PREMIUM NSP (shifted -1.18m North with NSP staircase!)
   const nspGangGroup = new THREE.Group();
   nspGangGroup.name = 'NspNorthSmallGang';
+  nspGangGroup.position.z = -1.18;
 
   const nspFringeMat = trackMat(
     new THREE.MeshStandardMaterial({

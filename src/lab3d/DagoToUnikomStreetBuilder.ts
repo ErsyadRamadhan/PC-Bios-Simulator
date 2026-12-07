@@ -3791,7 +3791,7 @@ export function buildDagoToUnikomStreetCorridor(
   // (1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, Jl. Raden Patah corners & 140m North Betuah corridor!)
   const eastCorridorTrees: number[] = [
     74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
-    -113.4, -125.0, -145.0, -158, -179, -202, -218, -234, -268,
+    -113.4, -125.0, -143.6, -158, -179, -202, -218, -234, -268,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
@@ -3886,9 +3886,10 @@ export function buildDagoToUnikomStreetCorridor(
   const addCatenaryRun = (pts: Array<[number, number]>) => {
     for (let i = 0; i < pts.length; i += 1) {
       const [px, pz] = pts[i];
-      // Replace generic concrete pole at Forklik South edge (z = -63.85) with the photo-exact 3-pole leaning dark-steel cluster
+      // Replace generic concrete pole at Forklik South edge (z = -63.85) & Harald-NSP gap (z = -137.15) with photo-exact clusters
       const isForklikCluster = Math.abs(px - -30.55) < 0.05 && Math.abs(pz - -63.85) < 0.05;
-      if (!isForklikCluster) {
+      const isHaraldNspCluster = Math.abs(px - -46.35) < 0.05 && Math.abs(pz - -137.15) < 0.05;
+      if (!isForklikCluster && !isHaraldNspCluster) {
         const up = new THREE.Mesh(utilPoleGeo, plainConcreteMat);
         up.position.set(px, SW_Y + 4.5, pz);
         streetFurnGroup.add(up);
@@ -4060,6 +4061,7 @@ export function buildDagoToUnikomStreetCorridor(
     [-46.35, -196.0],
     [-46.35, -170.0],
     [-46.35, -146.0],
+    [-46.35, -137.15],
     [-46.35, -124.5],
     [-46.35, -114.2],
     [-46.35, -68.5],
@@ -4070,6 +4072,112 @@ export function buildDagoToUnikomStreetCorridor(
     [-46.35, 58.0],
     [-46.35, 82.0],
   ]);
+
+  // 1:1 Photo-exact Messy Bandung Utility Pole Cluster + Rusted Junction Box + Tangled Overhead Cable Web
+  // squeezed right between Harald Barbershop's blue gantry pillar (-136.0) & KOST PREMIUM NSP staircase (-137.65)!
+  const haraldNspPoleCluster = new THREE.Group();
+  haraldNspPoleCluster.name = 'HaraldNspMessyUtilityPole';
+  const rustyJunctionBoxMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x4a382c, roughness: 0.86, metalness: 0.34 })
+  );
+  const rustyPipeBracketMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3f2d22, roughness: 0.84, metalness: 0.42 })
+  );
+  const floodlightBodyMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x262a30, roughness: 0.55, metalness: 0.45 })
+  );
+
+  // Main weathered concrete/steel utility pole (-46.35, -137.15) + black/white curb-paint bands at base
+  const mainNspPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.095, 0.125, 9.2, 10)),
+    plainConcreteMat
+  );
+  mainNspPole.position.set(-46.35, SW_Y + 4.6, -137.15);
+  haraldNspPoleCluster.add(mainNspPole);
+  for (let sb = 0; sb < 4; sb += 1) {
+    const band = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.126, 0.128, 0.24, 10)),
+      sb % 2 === 0 ? darkSlateMat : whiteMat
+    );
+    band.position.set(-46.35, SW_Y + 0.18 + sb * 0.24, -137.15);
+    haraldNspPoleCluster.add(band);
+  }
+  // 2 leaning dark-rusted Telkom/ISP auxiliary steel poles bundled tightly alongside the main pole (Photos 1, 2, 3!)
+  const auxPole1 = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.052, 0.068, 8.6, 8)),
+    clusterPoleRustMat
+  );
+  auxPole1.position.set(-46.52, SW_Y + 4.3, -136.94);
+  auxPole1.rotation.set(0.045, 0, -0.035);
+  const auxPole2 = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.046, 0.058, 8.2, 8)),
+    clusterPoleDarkMat
+  );
+  auxPole2.position.set(-46.22, SW_Y + 4.1, -137.02);
+  auxPole2.rotation.set(-0.035, 0, 0.03);
+  haraldNspPoleCluster.add(auxPole1, auxPole2);
+
+  // Large rusted dark-brown rectangular metal electrical junction box ("panel box listrik karatan", Photos 1, 2, 3!)
+  addBox(haraldNspPoleCluster, 0.42, 0.58, 0.36, -46.52, SW_Y + 3.25, -137.18, rustyJunctionBoxMat, undefined, true);
+  addBox(haraldNspPoleCluster, 0.44, 0.04, 0.38, -46.52, SW_Y + 3.55, -137.18, darkSlateMat);
+  // 2 angled dark-grey LED billboard floodlights on long thin black steel arms aimed at Harald & Realme/NSP (Photos 2 & 3!)
+  for (const [fx, fy, fz, rotY] of [
+    [-46.2, 4.28, -136.85, 0.45],
+    [-46.72, 4.12, -137.38, -0.55],
+  ] as const) {
+    addBox(haraldNspPoleCluster, 0.03, 0.03, 0.72, fx, SW_Y + fy, fz, darkSlateMat);
+    const flHead = addBox(haraldNspPoleCluster, 0.24, 0.16, 0.12, fx, SW_Y + fy + 0.04, fz + (rotY > 0 ? 0.36 : -0.36), floodlightBodyMat);
+    flHead.rotation.set(0.28, rotY, 0);
+  }
+  // Upper crossarms + 3 thick messy coiled black fiber-optic cable loops bunched at pole top (y = 6.1..7.3m, Photos 1, 2, 3!)
+  addBox(haraldNspPoleCluster, 1.05, 0.09, 0.09, -46.35, SW_Y + 8.55, -137.15, darkSlateMat);
+  addBox(haraldNspPoleCluster, 0.82, 0.08, 0.08, -46.35, SW_Y + 7.75, -137.15, darkSlateMat);
+  const messyCoilGeo = trackGeo(new THREE.TorusGeometry(0.32, 0.042, 7, 14));
+  for (const [cx, cy, cz, rx, ry, rz] of [
+    [-46.46, 6.25, -137.12, 0.25, Math.PI / 2, 0.32],
+    [-46.28, 6.72, -137.2, -0.18, Math.PI / 2 + 0.25, -0.22],
+    [-46.42, 7.18, -137.05, 0.35, Math.PI / 2 - 0.18, 0.4],
+  ] as const) {
+    const mc = new THREE.Mesh(messyCoilGeo, cableBlackMat);
+    mc.position.set(cx, SW_Y + cy, cz);
+    mc.rotation.set(rx, ry, rz);
+    haraldNspPoleCluster.add(mc);
+  }
+  // 14 crisscrossing tangled black drop wires & overhead bundles sweeping across Realme poster, into NSP steel cage & Harald pillar (Photos 1, 2, 3!)
+  const tangledWebSpecs: ReadonlyArray<readonly [number, number, number, number, number, number, number]> = [
+    [-46.35, 7.45, -137.15, -48.3, 7.15, -138.2, 0.28],
+    [-46.35, 7.15, -137.15, -48.35, 6.65, -138.8, 0.36],
+    [-46.35, 6.85, -137.15, -48.25, 6.35, -139.6, 0.42],
+    [-46.35, 6.55, -137.15, -48.4, 5.95, -138.4, 0.34],
+    [-46.35, 6.25, -137.15, -48.25, 5.65, -139.2, 0.45],
+    [-46.35, 5.95, -137.15, -48.3, 5.35, -137.9, 0.25],
+    [-46.35, 5.65, -137.15, -49.5, 5.45, -137.0, 0.22],
+    [-46.35, 7.25, -137.15, -46.85, 6.95, -136.05, 0.18],
+    [-46.35, 6.65, -137.15, -46.85, 5.85, -136.15, 0.26],
+    [-46.35, 6.05, -137.15, -46.85, 4.95, -136.2, 0.32],
+    [-46.35, 7.65, -137.15, -48.35, 7.85, -139.8, 0.3],
+    [-46.45, 6.45, -137.0, -48.25, 6.1, -140.2, 0.38],
+    [-46.45, 5.8, -137.0, -48.25, 4.85, -138.6, 0.4],
+    [-46.35, 5.4, -137.15, -46.52, 3.55, -137.18, 0.12],
+  ];
+  for (const [x0, y0, z0, x1, y1, z1, sag] of tangledWebSpecs) {
+    const c = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(x0, SW_Y + y0, z0),
+      new THREE.Vector3((x0 + x1) * 0.5, SW_Y + (y0 + y1) * 0.5 - sag, (z0 + z1) * 0.5),
+      new THREE.Vector3(x1, SW_Y + y1, z1)
+    );
+    const tube = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(c, 8, 0.015, 4, false)), cableBlackMat);
+    haraldNspPoleCluster.add(tube);
+  }
+  // 2 horizontal rusted steel pipe brackets + weathered paper flyers on Harald's lower West gantry pillar (Photos 1 & 3!)
+  for (const by of [1.95, 2.85]) {
+    addBox(haraldNspPoleCluster, 0.07, 0.07, 0.92, -46.42, SW_Y + by, -136.45, rustyPipeBracketMat);
+  }
+  addBox(haraldNspPoleCluster, 0.32, 0.42, 0.02, -46.85, SW_Y + 2.35, -136.7, whiteMat);
+  addBox(haraldNspPoleCluster, 0.46, 0.62, 0.02, -46.85, SW_Y + 1.48, -136.7, clusterPosterMat);
+  addBox(haraldNspPoleCluster, 0.85, 0.82, 0.02, -46.85, SW_Y + 0.55, -136.7, darkSlateMat);
+
+  streetFurnGroup.add(haraldNspPoleCluster);
   // Cross-street overhead tie-wires at both ends (z = -270 & +82) so no cable run dead-ends abruptly at the horizon
   for (const tz of [-270.0, 82.0]) {
     for (const [yH, sag] of [
@@ -4307,9 +4415,6 @@ export function buildDagoToUnikomStreetCorridor(
   );
   const gantryPostBaseMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.88, metalness: 0.08 })
-  );
-  const redTentMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xc8232c, roughness: 0.72, side: THREE.DoubleSide })
   );
   const blueUmbrellaMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.68, side: THREE.DoubleSide })
@@ -4609,6 +4714,7 @@ export function buildDagoToUnikomStreetCorridor(
     bindStreetPoster(BANDO_BACK_POSTER_URL, bandoBackFallbackMat);
     bindStreetPoster(HARALD_BARBERSHOP_POSTER_URL, haraldPillarMat);
     bindStreetPoster(HARALD_QUOTE_POSTER_URL, haraldQuoteMat);
+    bindStreetPoster(HARALD_QUOTE_POSTER_URL, haraldBackQuoteMat);
   }
 
   // 3) Classic red-white-blue striped cylindrical barber pole on East edge of Harald sign
@@ -4641,45 +4747,6 @@ export function buildDagoToUnikomStreetCorridor(
     cap.position.set(-45.45, SW_Y + cy, gantryZ + 0.86);
     inDriveGantry.add(cap);
   }
-
-  // 5) East Sidewalk Street-Food Red Tent & Lumpia Basah / Es Teh Jumbo Carts south of East Pillar (Photo 4 right!)
-  // Strictly on East sidewalk (x = -31.6 .. -29.6, z = -134.0 .. -128.6, clear of gantry pillar -135.29, streetlamp -127.0 & utility pole -124.4)
-  const eastTentGroup = new THREE.Group();
-  eastTentGroup.position.set(-30.55, SW_Y, -133.0);
-  for (const [tx, tz] of [
-    [-0.95, -0.95],
-    [0.95, -0.95],
-    [-0.95, 0.95],
-    [0.95, 0.95],
-  ] as const) {
-    addBox(eastTentGroup, 0.055, 2.25, 0.055, tx, 1.125, tz, darkSlateMat);
-  }
-  const tentRoof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.48, 0.72, 4)), redTentMat);
-  tentRoof.rotation.y = Math.PI / 4;
-  tentRoof.position.y = 2.58;
-  eastTentGroup.add(tentRoof);
-  const serbaMat = makeSignMat('#b91c1c', '#facc15', 'SERBA 5.000 - 10.000', 'MAKANAN & MINUMAN', '#ffffff', '#fde047', 384, 96);
-  const serbaFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.96, 0.36)), serbaMat);
-  serbaFace.position.set(0, 2.08, 1.0);
-  eastTentGroup.add(serbaFace);
-  inDriveGantry.add(eastTentGroup);
-
-  // Blue "LUMPIA BASAH" cart + "ES TEH JUMBO" stall cleanly spaced South of red tent
-  const lumpiaMat = makeSignMat('#1d4ed8', '#facc15', 'LUMPIA BASAH', 'KHAS BANDUNG • PEDAS', '#fde047', '#ffffff', 256, 128);
-  addBox(inDriveGantry, 0.82, 1.35, 1.25, -30.75, SW_Y + 0.72, -130.8, blueUmbrellaMat, undefined, true);
-  const lumpiaFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.76, 0.62)), lumpiaMat);
-  lumpiaFace.position.set(-30.75, SW_Y + 1.02, -130.15);
-  inDriveGantry.add(lumpiaFace);
-
-  const esTehMat = makeSignMat('#fef08a', '#0284c7', 'Es Teh JUMBO', 'SEGAR • 3.000', '#0369a1', '#b91c1c', 256, 128);
-  addBox(inDriveGantry, 0.78, 1.05, 1.1, -30.15, SW_Y + 0.56, -129.2, blueUmbrellaMat, undefined, true);
-  const esTehFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.74, 0.54)), esTehMat);
-  esTehFace.position.set(-30.15, SW_Y + 0.68, -128.62);
-  inDriveGantry.add(esTehFace);
-  const esTehUmb = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.88, 0.36, 8)), blueUmbrellaMat);
-  esTehUmb.position.set(-30.15, SW_Y + 2.22, -129.2);
-  inDriveGantry.add(esTehUmb);
-  addBox(inDriveGantry, 0.05, 2.15, 0.05, -30.15, SW_Y + 1.1, -129.2, darkSlateMat);
 
   northHorizon.add(inDriveGantry);
 
@@ -4921,8 +4988,8 @@ export function buildDagoToUnikomStreetCorridor(
   addBandungShophouse('EAST', -275.0, 14.0, 9.8, sageFacadeMat, roofDarkMat, darkSlateMat, rollingDoorMats[1]);
 
   // --- WEST SIDE (x = -47.2 .. -60.5, facing East — SAME side as UNIKOM & Harald Barbershop!) ---
-  // 1) Bandung shophouses, cafes, print shops & kosts from z = -146 .. -248
-  addBandungShophouse('WEST', -153.0, 14.0, 9.6, creamFacadeMat, roofDarkMat, unikomBlueMat, rollingDoorMats[0], {
+  // 1) Bandung shophouses, cafes, print shops & kosts from z = -147.2 .. -248 (flush North of shifted Warkop Suka Rasa!)
+  addBandungShophouse('WEST', -153.6, 12.8, 9.6, creamFacadeMat, roofDarkMat, unikomBlueMat, rollingDoorMats[0], {
     bg: '#0f172a',
     border: '#f59e0b',
     title: 'KEDAI KOPI & SPACE MAHASISWA',
@@ -5324,12 +5391,15 @@ export function buildDagoToUnikomStreetCorridor(
     // 2 dark matte scooters parked snugly along the left corrugated wall of Gang Kecil North of UNIKOM OUT totem (Photos 1 & 2)
     { x: -50.25, y: SW_Y + 0.02, z: -125.08, rotY: -Math.PI * 0.5 + 0.22, variant: 'MATIC', bodyHex: 0x111827 },
     { x: -51.95, y: SW_Y + 0.02, z: -125.05, rotY: -Math.PI * 0.5 + 0.18, variant: 'MAXI', bodyHex: 0x18181b },
+    // 2 scooters parked under the messy utility pole / NSP staircase base (Photo 1 bottom)
+    { x: -47.45, y: SW_Y + 0.02, z: -137.35, rotY: -Math.PI * 0.5 + 0.25, variant: 'MATIC', bodyHex: 0x991b1b },
+    { x: -47.45, y: SW_Y + 0.02, z: -138.35, rotY: -Math.PI * 0.5 - 0.12, variant: 'SCOOPY_RETRO', bodyHex: 0x18181b },
     // 5 parked Bandung scooters lined up nose-in along the front curb of Warkop Suka Rasa (Photos 2 & 3)
-    { x: -47.48, y: SW_Y + 0.02, z: -141.75, rotY: -Math.PI * 0.5 + 0.14, variant: 'MATIC', bodyHex: 0x18181b },
-    { x: -47.48, y: SW_Y + 0.02, z: -142.55, rotY: -Math.PI * 0.5 - 0.08, variant: 'MAXI', bodyHex: 0x1e293b },
-    { x: -47.48, y: SW_Y + 0.02, z: -143.35, rotY: -Math.PI * 0.5 + 0.1, variant: 'MATIC', bodyHex: 0x1d4ed8 },
-    { x: -47.48, y: SW_Y + 0.02, z: -144.15, rotY: -Math.PI * 0.5 - 0.12, variant: 'SCOOPY_RETRO', bodyHex: 0x334155 },
-    { x: -47.48, y: SW_Y + 0.02, z: -144.95, rotY: -Math.PI * 0.5 + 0.06, variant: 'MATIC', bodyHex: 0x111827 },
+    { x: -47.48, y: SW_Y + 0.02, z: -142.35, rotY: -Math.PI * 0.5 + 0.14, variant: 'MATIC', bodyHex: 0x18181b },
+    { x: -47.48, y: SW_Y + 0.02, z: -143.15, rotY: -Math.PI * 0.5 - 0.08, variant: 'MAXI', bodyHex: 0x1e293b },
+    { x: -47.48, y: SW_Y + 0.02, z: -143.95, rotY: -Math.PI * 0.5 + 0.1, variant: 'MATIC', bodyHex: 0x1d4ed8 },
+    { x: -47.48, y: SW_Y + 0.02, z: -144.75, rotY: -Math.PI * 0.5 - 0.12, variant: 'SCOOPY_RETRO', bodyHex: 0x334155 },
+    { x: -47.48, y: SW_Y + 0.02, z: -145.55, rotY: -Math.PI * 0.5 + 0.06, variant: 'MATIC', bodyHex: 0x111827 },
   ];
   const radenPatahBikesGroup = new THREE.Group();
   radenPatahBikesGroup.name = 'DipatiUkurCurbsideBikesBatchGroup';
@@ -5555,7 +5625,7 @@ export function buildDagoToUnikomStreetCorridor(
     { group: heritageHouses.group, minZ: -48, maxZ: -13, name: 'HeritageHouses' },
     { group: sppgLebakGede.group, minZ: -61, maxZ: -45, name: 'SppgLebakGede' },
     { group: oppositeSmartBlock.group, minZ: -115, maxZ: -59, name: 'OppositeSmartBlock' },
-    { group: richeeseFactory.group, minZ: -141, maxZ: -122, name: 'RicheeseFactory' },
+    { group: richeeseFactory.group, minZ: -146, maxZ: -124, name: 'RicheeseFactory' },
     { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
   ];
   const culledBuildingGroups: THREE.Object3D[] = culledBuildingZones.map((z) => z.group);

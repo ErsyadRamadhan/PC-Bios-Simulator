@@ -1702,6 +1702,326 @@ export function buildDagoToUnikomStreetCorridor(
   addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -56.0, 'ES CAMPUR & BUBUR', tealAccentMat);
   addBandungGerobak(-30.5 + DIPATI_UKUR_SHIFT_X, -98.0, 'SOTO AYAM & ES KELAPA', unikomBlueMat);
 
+  // =========================================================================
+  // 2 PHOTO-EXACT BANDUNG GEROBAKS DIRECTLY ACROSS FROM WARUNG NASI SPG (East sidewalk z = -25..-19):
+  //   1) "SATE SOTO AYAM SURAMADU — CAK MAMMAT" (z = -20.1, blue/silver tarp + wraparound banner + grill)
+  //   2) "HOKIEE BASO TAHU IKAN BATAGOR" (z = -24.1, wood/aluminum cart + glass lettering + kerupuk + white recycled tarp)
+  // =========================================================================
+  const addSpokedCartWheel = (parent: THREE.Group, wx: number, wy: number, wz: number, radius: number) => {
+    const wheelGrp = new THREE.Group();
+    wheelGrp.position.set(wx, wy, wz);
+    const tire = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(radius, 0.024, 8, 20)), darkSlateMat);
+    tire.rotation.y = Math.PI / 2;
+    const rim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(radius - 0.028, 0.012, 6, 20)), silverPoleMat);
+    rim.rotation.y = Math.PI / 2;
+    const hub = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.06, 10)), silverPoleMat);
+    hub.rotation.z = Math.PI / 2;
+    wheelGrp.add(tire, rim, hub);
+    const spokeGeo = trackGeo(new THREE.CylinderGeometry(0.005, 0.005, (radius - 0.03) * 2, 4));
+    for (let s = 0; s < 6; s += 1) {
+      const spk = new THREE.Mesh(spokeGeo, silverPoleMat);
+      spk.rotation.x = (s * Math.PI) / 6;
+      wheelGrp.add(spk);
+    }
+    parent.add(wheelGrp);
+  };
+
+  // --- GEROBAK 1: SATE SOTO AYAM SURAMADU — CAK MAMMAT (x = -31.15, z = -20.1) ---
+  const cakMammatGroup = new THREE.Group();
+  cakMammatGroup.name = 'DipatiUkurGerobakCakMammat';
+  cakMammatGroup.position.set(-31.15 + DIPATI_UKUR_SHIFT_X, SW_Y, -20.1);
+
+  const cakWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9c5530, roughness: 0.78 }));
+  const cakBlueTarpMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.62, side: THREE.DoubleSide }));
+  const cakSilverTarpMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.56, metalness: 0.18, side: THREE.DoubleSide }));
+  const cakGreenStoolMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b8c58, roughness: 0.65 }));
+  const cakBucketBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.52 }));
+
+  const cakBannerTex = (() => {
+    const res = makeCanvas(768, 384);
+    if (!res) return null;
+    const { canvas, ctx } = res;
+    const bg = ctx.createLinearGradient(0, 0, 768, 0);
+    bg.addColorStop(0, '#d9d44a');
+    bg.addColorStop(0.24, '#e9ec92');
+    bg.addColorStop(0.45, '#f6f7f2');
+    bg.addColorStop(1, '#eef2ee');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 768, 384);
+    ctx.fillStyle = '#e6eee4';
+    ctx.fillRect(0, 326, 768, 58);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 324, 768, 4);
+
+    // Bold red-with-white-outline header "SATE SOTO AYAM SURAMADU"
+    ctx.textAlign = 'center';
+    ctx.font = '900 44px system-ui, sans-serif';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#ffffff';
+    ctx.strokeText('SATE SOTO AYAM SURAMADU', 384, 74);
+    ctx.fillStyle = '#c81e1e';
+    ctx.fillText('SATE SOTO AYAM SURAMADU', 384, 74);
+
+    // Green subheader "CAK MAMMAT"
+    ctx.font = '900 36px Georgia, serif';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.strokeText('CAK MAMMAT', 330, 128);
+    ctx.fillStyle = '#2f6f3e';
+    ctx.fillText('CAK MAMMAT', 330, 128);
+
+    // Left menu items
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#18181b';
+    ctx.font = '900 22px system-ui, sans-serif';
+    ctx.fillText('• SATE AYAM • ASIN PEDAS', 24, 178);
+    ctx.fillText('• SATE SAPI', 24, 212);
+
+    // Right menu items
+    ctx.fillText('• SATE KAMBING', 515, 178);
+    ctx.fillText('• SOTO AYAM', 515, 212);
+
+    // Center soft red "TERIMA PESANAN" badge & WA number
+    ctx.save();
+    ctx.translate(390, 212);
+    ctx.rotate(-0.18);
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 62, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.fillText('TERIMA', 0, -2);
+    ctx.fillText('PESANAN', 0, 13);
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#166534';
+    ctx.font = '800 22px system-ui, sans-serif';
+    ctx.fillText('WA: 0818 638 500', 310, 272);
+
+    // Stylized Sate & Soto food plates
+    for (const [px, py, c1, c2] of [
+      [115, 286, '#92400e', '#dc2626'],
+      [565, 286, '#78350f', '#b45309'],
+      [685, 286, '#facc15', '#15803d'],
+    ] as const) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(px, py, 44, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 32, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath();
+      ctx.arc(px - 8, py - 2, 7, 0, Math.PI * 2);
+      ctx.arc(px + 9, py + 2, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Delivery app badges strip
+    for (const [bx, label, col] of [
+      [190, 'gofood', '#dc2626'],
+      [300, 'ShopeeFood', '#ea580c'],
+      [420, 'GrabFood', '#16a34a'],
+    ] as const) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx - 42, 336, 84, 34);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx - 42, 336, 84, 34);
+      ctx.fillStyle = col;
+      ctx.font = '800 13px system-ui, sans-serif';
+      ctx.fillText(label, bx, 358);
+    }
+    return trackTex(configureTex(canvas, 1, 1, false));
+  })();
+  const cakBannerMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: cakBannerTex ?? undefined, roughness: 0.62, side: THREE.DoubleSide })
+  );
+
+  // Wooden gerobak cabinet body & white lower panels
+  addBox(cakMammatGroup, 0.82, 0.56, 1.78, 0.04, 0.64, 0, cakWoodMat, undefined, true);
+  addBox(cakMammatGroup, 0.84, 0.42, 1.66, 0.04, 0.64, 0, whiteMat);
+  addBox(cakMammatGroup, 0.78, 0.62, 1.68, 0.04, 1.24, 0, glassShopMat);
+  // 4 Corner wooden posts supporting the pitched blue/silver tarp
+  for (const [px, pz, ph] of [
+    [-0.36, -0.88, 1.78],
+    [-0.36, 0.88, 1.78],
+    [0.44, -0.88, 2.08],
+    [0.44, 0.88, 2.08],
+  ] as const) {
+    addBox(cakMammatGroup, 0.05, ph, 0.05, px, ph * 0.5 + 0.32, pz, cakWoodMat);
+  }
+  // Wraparound front (-X) & South cheek (+Z) "SATE SOTO AYAM SURAMADU CAK MAMMAT" spanduk banner
+  const cakFrontBanner = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.9, 1.02)), cakBannerMat);
+  cakFrontBanner.position.set(-0.4, 1.18, 0);
+  cakFrontBanner.rotation.y = -Math.PI / 2;
+  cakMammatGroup.add(cakFrontBanner);
+  const cakSideBanner = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.86, 1.02)), cakBannerMat);
+  cakSideBanner.position.set(0.03, 1.18, 0.92);
+  cakMammatGroup.add(cakSideBanner);
+
+  // Two-tone sloped Blue (front) & Silver-Grey (rear) plastic tarp roof pitched toward Jl. Dipati Ukur
+  const cakFrontTarp = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.02, 2.25)), cakBlueTarpMat);
+  cakFrontTarp.position.set(-0.24, 1.84, 0);
+  cakFrontTarp.rotation.order = 'ZYX';
+  cakFrontTarp.rotation.x = -Math.PI / 2;
+  cakFrontTarp.rotation.y = 0.24;
+  cakMammatGroup.add(cakFrontTarp);
+  const cakBackTarp = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.95, 2.22)), cakSilverTarpMat);
+  cakBackTarp.position.set(0.56, 2.1, 0);
+  cakBackTarp.rotation.order = 'ZYX';
+  cakBackTarp.rotation.x = -Math.PI / 2;
+  cakBackTarp.rotation.y = 0.34;
+  cakMammatGroup.add(cakBackTarp);
+
+  // Spoked bicycle wheels + small caster wheel + green plastic stool & bucket underneath + charcoal sate grill rack
+  addSpokedCartWheel(cakMammatGroup, -0.4, 0.34, -0.35, 0.34);
+  addSpokedCartWheel(cakMammatGroup, 0.48, 0.34, -0.35, 0.34);
+  const cakCaster = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 12)), darkSlateMat);
+  cakCaster.rotation.z = Math.PI / 2;
+  cakCaster.position.set(-0.34, 0.1, 0.68);
+  cakMammatGroup.add(cakCaster);
+  addBox(cakMammatGroup, 0.28, 0.42, 0.28, -0.22, 0.21, 0.98, cakGreenStoolMat);
+  const cakBucket = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.11, 0.26, 10)), cakBucketBlueMat);
+  cakBucket.position.set(-0.1, 0.13, 0.32);
+  cakMammatGroup.add(cakBucket);
+  // Metal charcoal sate grill rack on North (-Z) side of cart
+  addBox(cakMammatGroup, 0.28, 0.12, 0.62, -0.1, 0.72, -1.22, darkSlateMat);
+  for (const [gx, gz] of [
+    [-0.22, -0.94],
+    [0.02, -0.94],
+    [-0.22, -1.5],
+    [0.02, -1.5],
+  ] as const) {
+    addBox(cakMammatGroup, 0.03, 0.72, 0.03, gx, 0.36, gz, darkSlateMat);
+  }
+  eastBuildings.add(cakMammatGroup);
+
+  // --- GEROBAK 2: HOKIEE BASO TAHU IKAN BATAGOR (x = -31.15, z = -24.1) ---
+  const hokieeGroup = new THREE.Group();
+  hokieeGroup.name = 'DipatiUkurGerobakHokieeBatagor';
+  hokieeGroup.position.set(-31.15 + DIPATI_UKUR_SHIFT_X, SW_Y, -24.1);
+
+  const hokieeWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x855233, roughness: 0.76 }));
+  const hokieeAluMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb9bfc6, roughness: 0.36, metalness: 0.52 }));
+  const hokieeKerupukMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6d3a7, roughness: 0.85 }));
+
+  const hokieeGlassTex = (() => {
+    const res = makeCanvas(512, 384);
+    if (!res) return null;
+    const { canvas, ctx } = res;
+    ctx.fillStyle = '#2d2621';
+    ctx.fillRect(0, 0, 512, 384);
+    // Stainless dandang steamer & sauce bottles visible behind glass
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(280, 170, 175, 195);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(272, 160, 190, 20);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(92, 225, 42, 130);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(146, 240, 38, 115);
+
+    // Bold hand-painted red-with-white-outline glass lettering "HOKIEE / BASO TAHU / IKAN / BATAGOR"
+    ctx.textAlign = 'center';
+    const drawGlassText = (txt: string, y: number, sz: number) => {
+      ctx.font = `900 ${sz}px system-ui, sans-serif`;
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#f8fafc';
+      ctx.strokeText(txt, 256, y);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillText(txt, 256, y);
+    };
+    drawGlassText('HOKIEE', 92, 82);
+    drawGlassText('BASO TAHU', 178, 72);
+    drawGlassText('IKAN', 254, 66);
+    drawGlassText('BATAGOR', 338, 74);
+    return trackTex(configureTex(canvas, 1, 1, false));
+  })();
+  const hokieeGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: hokieeGlassTex ?? undefined, roughness: 0.18, metalness: 0.12 })
+  );
+
+  const hokieeRecycledTarpTex = (() => {
+    const res = makeCanvas(512, 512);
+    if (!res) return null;
+    const { canvas, ctx } = res;
+    ctx.fillStyle = '#e5e8ec';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 26px system-ui, sans-serif';
+    ctx.save();
+    ctx.translate(256, 256);
+    ctx.rotate(0.45);
+    ctx.textAlign = 'center';
+    ctx.fillText('KAJIAN • BANDUNG', 0, -48);
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('Jl. Wastukencana • Bandung', 0, 12);
+    ctx.fillText('09.00 - 11.30 WIB', 0, 62);
+    ctx.restore();
+    return trackTex(configureTex(canvas, 1, 1, false));
+  })();
+  const hokieeTarpMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: hokieeRecycledTarpTex ?? undefined, roughness: 0.64, side: THREE.DoubleSide })
+  );
+
+  // Lower wooden frame + 3 brushed-aluminum silver panels (z = -0.84..+0.84)
+  addBox(hokieeGroup, 0.78, 0.68, 1.68, 0.04, 0.68, 0, hokieeWoodMat, undefined, true);
+  for (const pz of [-0.52, 0.0, 0.52]) {
+    addBox(hokieeGroup, 0.04, 0.56, 0.44, -0.36, 0.68, pz, hokieeAluMat);
+  }
+  // Upper wooden showcase frame (y = 1.02..1.72)
+  addBox(hokieeGroup, 0.76, 0.72, 1.66, 0.04, 1.38, 0, hokieeWoodMat, undefined, true);
+  // Left glass bay (+Z): golden stacked kerupuk/pangsit showcase
+  addBox(hokieeGroup, 0.52, 0.42, 0.64, -0.02, 1.32, 0.42, hokieeKerupukMat);
+  addBox(hokieeGroup, 0.04, 0.62, 0.72, -0.35, 1.38, 0.42, glassShopMat);
+  // Right glass bay (-Z): hand-painted "HOKIEE BASO TAHU IKAN BATAGOR" showcase
+  const hokieeSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.76, 0.62)), hokieeGlassMat);
+  hokieeSignFace.position.set(-0.36, 1.38, -0.4);
+  hokieeSignFace.rotation.y = -Math.PI / 2;
+  hokieeGroup.add(hokieeSignFace);
+  // North cheek (-Z) painted menu face
+  const hokieeNorthFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.62)), hokieeGlassMat);
+  hokieeNorthFace.position.set(0.04, 1.38, -0.85);
+  hokieeNorthFace.rotation.y = Math.PI;
+  hokieeGroup.add(hokieeNorthFace);
+
+  // Sloped white recycled-banner roof pitched toward Jl. Dipati Ukur
+  const hokieeRoof = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.55, 2.05)), hokieeTarpMat);
+  hokieeRoof.position.set(0.06, 1.92, 0);
+  hokieeRoof.rotation.order = 'ZYX';
+  hokieeRoof.rotation.x = -Math.PI / 2;
+  hokieeRoof.rotation.y = 0.28;
+  hokieeGroup.add(hokieeRoof);
+
+  // Large spoked bicycle wheels + small caster wheel + leaning broom + white-rimmed blue water bucket on sidewalk
+  addSpokedCartWheel(hokieeGroup, -0.39, 0.35, -0.22, 0.35);
+  addSpokedCartWheel(hokieeGroup, 0.46, 0.35, -0.22, 0.35);
+  const hokieeCaster = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 12)), darkSlateMat);
+  hokieeCaster.rotation.z = Math.PI / 2;
+  hokieeCaster.position.set(-0.32, 0.1, 0.62);
+  hokieeGroup.add(hokieeCaster);
+  const broomStick = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 1.05, 6)), hokieeWoodMat);
+  broomStick.position.set(0.22, 0.52, 0.94);
+  broomStick.rotation.x = -0.22;
+  hokieeGroup.add(broomStick);
+  const bucketBody = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.15, 0.12, 0.28, 12)), cakBucketBlueMat);
+  bucketBody.position.set(0.55, 0.14, -1.25);
+  const bucketRim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.155, 0.05, 12)), whiteMat);
+  bucketRim.position.set(0.55, 0.27, -1.25);
+  hokieeGroup.add(bucketBody, bucketRim);
+
+  eastBuildings.add(hokieeGroup);
+
   // Compact realistic side alley ("gang kecil") right beside Forklik / Notaris corner (narrowed to 4.8m: z = -63.8 .. -59.0):
   // torn-poster concrete gate pillar, graffiti wall, "Iga & Gepuk" sign, blue-tarp KUPAT TAHU cart, red parasol, white hatchback.
   const alleyGroup = new THREE.Group();
@@ -2152,8 +2472,88 @@ export function buildDagoToUnikomStreetCorridor(
     streetFurnGroup.add(p, rim, faceFront, faceBack);
   };
   addNoParkSign(-31.92, 14.0);
-  addNoParkSign(-45.1, -46.0);
   addNoParkSign(-31.92, -92.6);
+
+  // Tall cantilevered galvanized-steel ladder-truss "DILARANG PARKIR" (P-slash) overhead sign in front of UNIKOM Miracle (z = -46.0)
+  const miracleNoParkTex = (() => {
+    const res = makeCanvas(512, 512);
+    if (!res) return null;
+    const { canvas, ctx } = res;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 512, 512);
+    // Bold black sans-serif "P" centered inside red circle
+    ctx.fillStyle = '#111827';
+    ctx.font = '900 260px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('P', 260, 268);
+    // Bold red Permenhub outer ring
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 54;
+    ctx.beginPath();
+    ctx.arc(256, 256, 218, 0, Math.PI * 2);
+    ctx.stroke();
+    // Bold red diagonal slash from top-left to bottom-right across the P
+    ctx.lineWidth = 42;
+    ctx.beginPath();
+    ctx.moveTo(104, 104);
+    ctx.lineTo(408, 408);
+    ctx.stroke();
+    return trackTex(configureTex(canvas, 1, 1, false));
+  })();
+  const miracleNoParkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: miracleNoParkTex ?? undefined,
+      roughness: 0.32,
+      metalness: 0.08,
+    })
+  );
+
+  const miracleNoParkGantry = new THREE.Group();
+  miracleNoParkGantry.name = 'DipatiUkurMiracleNoParkGantry';
+  miracleNoParkGantry.position.set(-45.25, SW_Y, -46.0);
+  addBox(miracleNoParkGantry, 0.36, 0.24, 0.36, 0, 0.12, 0, plainConcreteMat);
+  const miracleMast = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.068, 0.082, 5.75, 12)),
+    silverPoleMat
+  );
+  miracleMast.position.set(0, 2.875, 0);
+  miracleNoParkGantry.add(miracleMast);
+
+  // Cantilevered horizontal ladder-truss arm extending +2.35m East over Jl. Dipati Ukur
+  const ladderTubeGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 2.38, 10));
+  const collarGeo = trackGeo(new THREE.CylinderGeometry(0.095, 0.095, 0.09, 10));
+  for (const ty of [5.42, 4.9]) {
+    const tube = new THREE.Mesh(ladderTubeGeo, silverPoleMat);
+    tube.rotation.z = Math.PI / 2;
+    tube.position.set(1.18, ty, 0);
+    const collar = new THREE.Mesh(collarGeo, darkSlateMat);
+    collar.position.set(0, ty, 0);
+    miracleNoParkGantry.add(tube, collar);
+  }
+  const rungGeo = trackGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.52, 8));
+  for (const rx of [0.55, 1.05, 1.55, 2.05]) {
+    const rung = new THREE.Mesh(rungGeo, silverPoleMat);
+    rung.position.set(rx, 5.16, 0);
+    miracleNoParkGantry.add(rung);
+  }
+
+  // Large double-sided circular P-slash sign mounted at the tip of the cantilevered ladder arm
+  const bigRim = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.43, 0.43, 0.036, 28)),
+    silverPoleMat
+  );
+  bigRim.rotation.x = Math.PI / 2;
+  bigRim.position.set(2.46, 5.16, 0);
+  const bigDiscGeo = trackGeo(new THREE.CircleGeometry(0.42, 28));
+  const bigFront = new THREE.Mesh(bigDiscGeo, miracleNoParkMat);
+  bigFront.position.set(2.46, 5.16, 0.021);
+  const bigBack = new THREE.Mesh(bigDiscGeo, miracleNoParkMat);
+  bigBack.rotation.y = Math.PI;
+  bigBack.position.set(2.46, 5.16, -0.021);
+  miracleNoParkGantry.add(bigRim, bigFront, bigBack);
+  streetFurnGroup.add(miracleNoParkGantry);
 
   // 9B. AUTHENTIC INDONESIAN JL. DIPATI UKUR / BANDUNG STREET LANDMARKS:
   //     Green Street-Name Signs, RPPJ Directional Gantry,
@@ -2200,7 +2600,7 @@ export function buildDagoToUnikomStreetCorridor(
   const rppjGroup = new THREE.Group();
   rppjGroup.name = 'DipatiUkurBandungRppjSign';
   const rppjX = -31.7;
-  const rppjZ = -18.5;
+  const rppjZ = -15.6;
   const rppjPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.14, 6.2, 10)), silverPoleMat);
   rppjPole.position.set(rppjX, SW_Y + 3.1, rppjZ);
   rppjGroup.add(rppjPole);
@@ -2260,7 +2660,7 @@ export function buildDagoToUnikomStreetCorridor(
 
   // Twin Pemkot Bandung organic (green) + anorganic (yellow) street trash bins (clear of Forklik wide IN driveway!)
   for (const [bx, bz] of [
-    [-31.65, -24.5],
+    [-31.65, -27.2],
     [-45.25, -39.0],
     [-31.65, -83.5],
   ] as const) {

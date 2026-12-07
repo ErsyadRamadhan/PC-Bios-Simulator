@@ -3238,33 +3238,78 @@ export function buildUnikomMiracleBuilding(
   ironGateGroup.position.z = 0.8;
   landscapeGroup.add(ironGateGroup);
 
-  // Visible Checkered Basement Landing & 10-Step Underground Basement Staircase behind the full-width Iron Gate
+  // Bright White-Walled Campus Corridor ("Lorong Tembok Putih") visible behind the locked Silver Iron Gate
   const behindGateGroup = new THREE.Group();
-  // Checkered ceramic-tiled upper landing right behind iron bars (x = -58.8..-61.6)
-  addBox(behindGateGroup, 2.8, 0.14, 5.0, -60.2, SW_Y - 1.82, gateCenterZ, basementCheckeredMat);
-  // 10 descending concrete basement steps dropping deeper into the underground garage (x = -61.6..-65.2)
-  for (let s = 0; s < 10; s += 1) {
-    addBox(
-      behindGateGroup,
-      0.38,
-      0.2,
-      4.9,
-      -61.78 - s * 0.36,
-      SW_Y - 1.85 - s * 0.18,
-      gateCenterZ,
-      s % 2 === 0 ? pouredConcreteWallMat : tunnelFloorMat
-    );
+  behindGateGroup.name = 'UnikomMiracleWhiteCorridorBehindGate';
+  const corridorWhiteWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf4f6f8,
+      map: whitePlasterTex?.map ?? undefined,
+      roughness: 0.76,
+      metalness: 0.02,
+      emissive: 0xdce4ee,
+      emissiveIntensity: 0.28,
+    })
+  );
+  const corridorWhiteCeilMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.72,
+      metalness: 0.02,
+      emissive: 0xe5ecf5,
+      emissiveIntensity: 0.34,
+    })
+  );
+  const corridorBaseboardMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.52,
+      metalness: 0.04,
+      emissive: 0x94a3b8,
+      emissiveIntensity: 0.14,
+    })
+  );
+  const corridorDoorWoodMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x7c5a43,
+      roughness: 0.62,
+      metalness: 0.04,
+      emissive: 0x3b281c,
+      emissiveIntensity: 0.18,
+    })
+  );
+
+  // Continuous square-tiled checkered ceramic corridor floor running 13.4m straight inward behind locked gate (x = -60.1..-73.5)
+  for (let seg = 0; seg < 5; seg += 1) {
+    addBox(behindGateGroup, 2.7, 0.14, 5.0, -61.45 - seg * 2.7, SW_Y - 1.82, gateCenterZ, basementCheckeredMat);
   }
-  // Lower underground garage floor + shaded side/back walls + structural column + overhead glow bars
-  addBox(behindGateGroup, 3.0, 0.16, 5.0, -66.5, SW_Y - 3.62, gateCenterZ, tunnelFloorMat);
-  addBox(behindGateGroup, 9.4, 4.9, 0.22, -63.4, SW_Y - 1.2, gateCenterZ + 2.45, tunnelDarkMat);
-  addBox(behindGateGroup, 9.4, 4.9, 0.22, -63.4, SW_Y - 1.2, gateCenterZ - 2.45, tunnelDarkMat);
-  addBox(behindGateGroup, 0.28, 4.9, 5.0, -67.9, SW_Y - 1.2, gateCenterZ, tunnelDarkMat);
-  addBox(behindGateGroup, 9.4, 0.22, 5.0, -63.4, SW_Y + 1.12, gateCenterZ, tunnelDarkMat);
-  addBox(behindGateGroup, 0.42, 3.0, 0.42, -61.2, SW_Y - 0.35, gateCenterZ + 2.0, pouredConcreteWallMat);
-  addBox(behindGateGroup, 0.22, 0.08, 3.2, -60.2, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
-  addBox(behindGateGroup, 0.22, 0.08, 3.2, -64.0, SW_Y + 0.98, gateCenterZ, tunnelLightMat);
-  behindGateGroup.position.set(-1.4, 0, 0.8);
+  // Crisp bright white painted side walls, far end wall & white concrete ceiling (strictly inside Miracle wing x = -60.1..-73.6, z = gateCenterZ ± 2.5)
+  const corrLen = 13.5;
+  const corrMidX = -60.15 - corrLen * 0.5; // -66.9
+  const corrH = 2.95;
+  const corrMidY = SW_Y - 1.75 + corrH * 0.5; // SW_Y - 0.275
+  addBox(behindGateGroup, corrLen, corrH, 0.18, corrMidX, corrMidY, gateCenterZ + 2.48, corridorWhiteWallMat);
+  addBox(behindGateGroup, corrLen, corrH, 0.18, corrMidX, corrMidY, gateCenterZ - 2.48, corridorWhiteWallMat);
+  addBox(behindGateGroup, 0.22, corrH, 5.04, -73.6, corrMidY, gateCenterZ, corridorWhiteWallMat);
+  addBox(behindGateGroup, corrLen, 0.14, 5.04, corrMidX, SW_Y + 1.12, gateCenterZ, corridorWhiteCeilMat);
+
+  // Subtle grey ceramic baseboards ("plint") + white architectural wall pilasters along both hallway sides
+  for (const side of [-1, 1] as const) {
+    addBox(behindGateGroup, corrLen - 0.1, 0.14, 0.05, corrMidX, SW_Y - 1.68, gateCenterZ + side * 2.38, corridorBaseboardMat);
+    for (const px of [-62.6, -66.2, -69.8]) {
+      addBox(behindGateGroup, 0.34, corrH - 0.06, 0.22, px, corrMidY, gateCenterZ + side * 2.34, corridorWhiteCeilMat);
+    }
+  }
+  // 3 Clean glowing cool-white LED ceiling strip lamps illuminating the white corridor
+  for (const lx of [-62.2, -66.2, -70.2]) {
+    addBox(behindGateGroup, 0.22, 0.06, 2.2, lx, SW_Y + 1.03, gateCenterZ, tunnelLightMat);
+  }
+  // Subtle framed campus hallway double door at the far end of the white corridor (x = -73.45)
+  addBox(behindGateGroup, 0.1, 2.26, 1.88, -73.46, SW_Y - 0.62, gateCenterZ, corridorBaseboardMat);
+  addBox(behindGateGroup, 0.12, 2.16, 1.72, -73.44, SW_Y - 0.67, gateCenterZ, corridorDoorWoodMat);
+  addBox(behindGateGroup, 0.14, 2.16, 0.04, -73.42, SW_Y - 0.67, gateCenterZ, corridorBaseboardMat);
+
+  behindGateGroup.position.set(0, 0, 0.8);
   landscapeGroup.add(behindGateGroup);
 
   // 7C-3. Sweeping Concave 2-Tone Curved Retaining Wall & Planter (exact Image 2 + Image 4 geometry!)

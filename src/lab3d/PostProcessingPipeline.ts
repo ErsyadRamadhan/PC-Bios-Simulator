@@ -107,7 +107,7 @@ export function createPostProcessingPipeline(
     const isWebGL2 = renderer.capabilities.isWebGL2;
     const renderTarget = new THREE.WebGLRenderTarget(Math.max(1, width), Math.max(1, height), {
       type: isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      samples: isWebGL2 ? 4 : 0,
+      samples: isWebGL2 ? 2 : 0,
       depthBuffer: true,
     });
 

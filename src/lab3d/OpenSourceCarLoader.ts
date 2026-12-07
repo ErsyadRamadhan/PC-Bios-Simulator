@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { freezeStaticTransforms } from './scenePerfUtils';
+import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 
 export type OpenSourceCarVariant = 'SEDAN' | 'SUV' | 'MPV' | 'HATCHBACK' | 'VAN';
 
@@ -91,7 +91,7 @@ export const CAR_VARIANT_PROFILES: Record<OpenSourceCarVariant, CarAssetProfile>
     paintMaterialNames: ['primary'],
     glassMaterialNames: ['glass', 'glass.001'],
     headlightMaterialNames: [],
-    taillightMaterialNames: ['right_rear_light', 'left_rear_light', 'glass.002'],
+    taillightMaterialNames: ['glass.002'],
     rimMaterialNames: [],
     darkTrimMaterialNames: [],
   },
@@ -105,7 +105,7 @@ export const CAR_VARIANT_PROFILES: Record<OpenSourceCarVariant, CarAssetProfile>
     paintMaterialNames: ['primary'],
     glassMaterialNames: ['glass', 'glass.001'],
     headlightMaterialNames: [],
-    taillightMaterialNames: ['right_rear_light', 'left_rear_light', 'glass.002'],
+    taillightMaterialNames: ['glass.002'],
     rimMaterialNames: [],
     darkTrimMaterialNames: [],
   },
@@ -130,7 +130,7 @@ export interface CarGlbSlot {
   /** Optional callback receiving axle-centered wheel pivots extracted from the GLB */
   onWheelsReady?: (wheels: THREE.Object3D[]) => void;
   /** Optional callback receiving dedicated per-car GLB taillight material for dynamic braking glow */
-  onTaillightMaterialReady?: (mat: THREE.MeshPhysicalMaterial) => void;
+  onTaillightMaterialReady?: (mat: THREE.MeshStandardMaterial) => void;
 }
 
 export interface OpenSourceCarManager {
@@ -147,28 +147,64 @@ export interface OpenSourceCarManager {
  */
 export function createOpenSourceCarManager(): OpenSourceCarManager {
   const slots: CarGlbSlot[] = [];
-  const disposableMaterials: THREE.Material[] = [];
-  const disposableGeometries: THREE.BufferGeometry[] = [];
-  const paintMatCache = new Map<number, THREE.MeshPhysicalMaterial>();
+  const disposableMaterials = new Set<THREE.Material>();
+  const disposableTextures = new Set<THREE.Texture>();
+  const disposableGeometries = new Set<THREE.BufferGeometry>();
+  const paintMatCache = new Map<number, THREE.MeshStandardMaterial>();
   let started = false;
   let disposed = false;
 
   const trackMat = <T extends THREE.Material>(m: T): T => {
-    disposableMaterials.push(m);
+    disposableMaterials.add(m);
     return m;
   };
 
-  const getClearcoatPaintMat = (hex: number): THREE.MeshPhysicalMaterial => {
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    disposableGeometries.add(g);
+    return g;
+  };
+
+  const contactShadowGeo = trackGeo(new THREE.PlaneGeometry(1, 1));
+  contactShadowGeo.rotateX(-Math.PI / 2);
+  const contactShadowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0x090d14,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    })
+  );
+
+  const trackOriginalMaterialAndTextures = (mat: THREE.Material) => {
+    disposableMaterials.add(mat);
+    const std = mat as THREE.MeshStandardMaterial;
+    const texKeys = [
+      'map',
+      'normalMap',
+      'roughnessMap',
+      'metalnessMap',
+      'emissiveMap',
+      'aoMap',
+      'alphaMap',
+      'bumpMap',
+    ] as const;
+    for (const k of texKeys) {
+      const tex = std[k];
+      if (tex instanceof THREE.Texture) {
+        disposableTextures.add(tex);
+      }
+    }
+  };
+
+  const getClearcoatPaintMat = (hex: number): THREE.MeshStandardMaterial => {
     const cached = paintMatCache.get(hex);
     if (cached) return cached;
     const mat = trackMat(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: hex,
-        roughness: 0.22,
-        metalness: 0.42,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        envMapIntensity: 1.45,
+        roughness: 0.2,
+        metalness: 0.48,
+        envMapIntensity: 1.4,
       })
     );
     paintMatCache.set(hex, mat);
@@ -176,58 +212,51 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
   };
 
   const glassMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0x162430,
-      roughness: 0.06,
-      metalness: 0.16,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      reflectivity: 0.96,
-      envMapIntensity: 1.75,
+      roughness: 0.08,
+      metalness: 0.25,
+      envMapIntensity: 1.65,
     })
   );
 
   const headlightMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0xf8fafc,
       emissive: 0xfff8e1,
       emissiveIntensity: 0.35,
-      roughness: 0.08,
-      metalness: 0.1,
-      clearcoat: 1.0,
+      roughness: 0.1,
+      metalness: 0.12,
     })
   );
 
   const taillightMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0xb91c1c,
       emissive: 0x7f1d1d,
       emissiveIntensity: 0.25,
-      roughness: 0.14,
+      roughness: 0.16,
       metalness: 0.15,
-      clearcoat: 0.95,
     })
   );
 
   const trafficHeadlightMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0xfff6d6,
       emissiveIntensity: 2.35,
-      roughness: 0.08,
-      metalness: 0.1,
-      clearcoat: 1.0,
+      roughness: 0.1,
+      metalness: 0.12,
     })
   );
 
   const trafficTaillightMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0xdc2626,
       emissive: 0xef4444,
       emissiveIntensity: 0.95,
-      roughness: 0.12,
+      roughness: 0.14,
       metalness: 0.15,
-      clearcoat: 0.95,
     })
   );
 
@@ -302,13 +331,12 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     const perCarTailMat =
       slot.isTraffic && slot.onTaillightMaterialReady
         ? trackMat(
-            new THREE.MeshPhysicalMaterial({
+            new THREE.MeshStandardMaterial({
               color: 0xdc2626,
               emissive: 0xff1111,
               emissiveIntensity: 0.45,
-              roughness: 0.12,
+              roughness: 0.14,
               metalness: 0.15,
-              clearcoat: 0.95,
             })
           )
         : null;
@@ -324,10 +352,10 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       return orig;
     };
 
-    const castShadow = slot.castShadow !== false;
+    // Disable expensive per-triangle shadow-map rasterization on detailed GLB cars (use 2-tri ground contact shadow instead!)
     instance.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
-      obj.castShadow = castShadow;
+      obj.castShadow = false;
       obj.receiveShadow = true;
       if (Array.isArray(obj.material)) {
         obj.material = obj.material.map(remapMaterial);
@@ -347,6 +375,7 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     const rawSize = new THREE.Vector3();
     rawBox.getSize(rawSize);
 
+    const scaledSize = new THREE.Vector3(1.85, 1.5, slot.targetLength ?? profile.defaultLength);
     if (rawSize.z > 1e-4 && rawSize.y > 1e-4 && rawSize.x > 1e-4) {
       const targetLen = slot.targetLength ?? profile.defaultLength;
       const baseScale = targetLen / rawSize.z;
@@ -356,46 +385,96 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       holder.updateMatrixWorld(true);
 
       const scaledBox = new THREE.Box3().setFromObject(instance);
+      scaledBox.getSize(scaledSize);
       const center = new THREE.Vector3();
       scaledBox.getCenter(center);
       // Center X/Z at origin and ground tire bottoms cleanly at local y = 0
       instance.position.set(-center.x, -scaledBox.min.y, -center.z);
     }
 
+    // Add 1 ultra-cheap 2-triangle soft dark ground contact shadow under the chassis
+    const shadowQuad = new THREE.Mesh(contactShadowGeo, contactShadowMat);
+    shadowQuad.name = 'CarContactShadow';
+    shadowQuad.scale.set(scaledSize.x * 0.92, 1, scaledSize.z * 0.94);
+    shadowQuad.position.set(0, 0.015, 0);
+    shadowQuad.castShadow = false;
+    shadowQuad.receiveShadow = false;
+    holder.add(shadowQuad);
+
     // Extract axle-centered wheel pivots for moving traffic GLBs before freezing static bodywork
     const wheelPivots: THREE.Object3D[] = [];
     const dynamicWheelNodes = new Set<THREE.Object3D>();
     if (slot.onWheelsReady) {
       holder.updateMatrixWorld(true);
-      const wheelMeshes: THREE.Mesh[] = [];
-      instance.traverse((obj) => {
-        if (obj instanceof THREE.Mesh && /wheel/i.test(obj.name || '')) {
-          wheelMeshes.push(obj);
+      const wheelTargets: THREE.Object3D[] = [];
+      const wheelGroupPattern = /^(Q7wheel\d+|wheel_rf\d*|BMW_E30_M3_(RIM|TIRE).*)$/i;
+      const bodyTrimExcludePattern = /(xl6_ext|xl6_int|console|dash|seat|door|boot|bumper|body|chassis|mirror|caliper|disc|dummy)/i;
+      const collectWheelTargets = (node: THREE.Object3D) => {
+        const name = node.name || '';
+        if (name && !bodyTrimExcludePattern.test(name)) {
+          if (wheelGroupPattern.test(name)) {
+            wheelTargets.push(node);
+            return; // Keep entire wheel assembly (tire + rim + spokes) as one rigid rotating unit
+          }
+          if (node instanceof THREE.Mesh && /wheel/i.test(name)) {
+            wheelTargets.push(node);
+            return;
+          }
         }
-      });
-      for (const wm of wheelMeshes) {
-        const wBox = new THREE.Box3().setFromObject(wm);
+        for (const child of node.children) {
+          collectWheelTargets(child);
+        }
+      };
+      collectWheelTargets(instance);
+
+      for (const wt of wheelTargets) {
+        const wBox = new THREE.Box3().setFromObject(wt);
         const wSize = new THREE.Vector3();
         wBox.getSize(wSize);
-        // Guard against full-body trim meshes whose material/node name incidentally contains "wheel"
-        if (wSize.x > 1.15 || wSize.y > 1.15 || wSize.z > 1.15) {
-          continue;
-        }
+        const maxDim = Math.max(wSize.x, wSize.y, wSize.z);
         const wCenter = new THREE.Vector3();
         wBox.getCenter(wCenter);
-        if (!Number.isFinite(wCenter.x) || !Number.isFinite(wCenter.y) || !Number.isFinite(wCenter.z)) {
+        // Only accept true wheel-sized assemblies positioned on left/right axles at axle height
+        if (
+          !Number.isFinite(wCenter.x) ||
+          !Number.isFinite(wCenter.y) ||
+          !Number.isFinite(wCenter.z) ||
+          maxDim < 0.35 ||
+          maxDim > 0.98 ||
+          wCenter.y > 0.62 ||
+          Math.abs(wCenter.x) < 0.35
+        ) {
           continue;
         }
-        const pivot = new THREE.Group();
-        pivot.name = `${wm.name}_Pivot`;
-        pivot.position.copy(wCenter);
-        holder.add(pivot);
-        holder.updateMatrixWorld(true);
-        pivot.attach(wm);
-        wheelPivots.push(pivot);
-        dynamicWheelNodes.add(pivot);
-        wm.traverse((child) => dynamicWheelNodes.add(child));
+        // Merge concentric wheel parts (e.g. separate RIM + TIRE sibling nodes) onto the same axle pivot
+        let pivot = wheelPivots.find((p) => p.position.distanceTo(wCenter) < 0.16);
+        if (!pivot) {
+          pivot = new THREE.Group();
+          pivot.name = `${wt.name}_Pivot`;
+          pivot.position.copy(wCenter);
+          holder.add(pivot);
+          holder.updateMatrixWorld(true);
+          wheelPivots.push(pivot);
+          dynamicWheelNodes.add(pivot);
+        }
+        pivot.attach(wt);
+        wt.traverse((child) => dynamicWheelNodes.add(child));
       }
+    }
+
+    // Clear leaf mesh names on static non-wheel sub-meshes so batchStaticMeshes merges all same-material car body parts into single draw calls!
+    instance.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.children.length === 0 && !dynamicWheelNodes.has(obj)) {
+        obj.name = '';
+      }
+    });
+    const carBatch = batchStaticMeshes(holder, {
+      excludeSubtrees: wheelPivots,
+      excludeObjects: [shadowQuad],
+      batchNamePrefix: 'CarBodyBatch',
+    });
+    for (const mg of carBatch.mergedGeometries) {
+      disposableGeometries.add(mg);
     }
 
     // Detach procedural fallback from scene graph so it emits 0 draw calls
@@ -454,8 +533,14 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
                     return;
                   }
                   gltf.scene.traverse((obj) => {
-                    if (obj instanceof THREE.Mesh && obj.geometry) {
-                      disposableGeometries.push(obj.geometry);
+                    if (obj instanceof THREE.Mesh) {
+                      if (obj.geometry) {
+                        disposableGeometries.add(obj.geometry);
+                      }
+                      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                      for (const m of mats) {
+                        if (m) trackOriginalMaterialAndTextures(m);
+                      }
                     }
                   });
                   for (const slot of keySlots) {
@@ -481,7 +566,12 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     dispose: () => {
       disposed = true;
       for (const g of disposableGeometries) g.dispose();
+      for (const t of disposableTextures) t.dispose();
       for (const m of disposableMaterials) m.dispose();
+      disposableGeometries.clear();
+      disposableTextures.clear();
+      disposableMaterials.clear();
+      paintMatCache.clear();
     },
   };
 }

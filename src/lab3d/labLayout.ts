@@ -594,6 +594,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-miracle-bonsai-planter', minX: -52.25 + DIPATI_UKUR_SHIFT_X, maxX: -49.45 + DIPATI_UKUR_SHIFT_X, minZ: -49.85, maxZ: -43.5 },
   { id: 'unikom-miracle-north-chain', minX: -49.05 + DIPATI_UKUR_SHIFT_X, maxX: -48.65 + DIPATI_UKUR_SHIFT_X, minZ: -55.6, maxZ: -51.3 },
   { id: 'unikom-plaza-car-near', minX: -56.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.4 + DIPATI_UKUR_SHIFT_X, minZ: -40.9, maxZ: -34.7 },
+  { id: 'dipati-gerobak-cak-mammat', minX: -31.65 + DIPATI_UKUR_SHIFT_X, maxX: -30.55 + DIPATI_UKUR_SHIFT_X, minZ: -21.5, maxZ: -19.0 },
+  { id: 'dipati-gerobak-hokiee-batagor', minX: -31.65 + DIPATI_UKUR_SHIFT_X, maxX: -30.55 + DIPATI_UKUR_SHIFT_X, minZ: -25.1, maxZ: -23.1 },
   { id: 'dipati-gerobak-batagor', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -39.1, maxZ: -36.9 },
   { id: 'dipati-gerobak-es-campur', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -57.1, maxZ: -54.9 },
   { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -99.1, maxZ: -96.9 },

@@ -4263,11 +4263,16 @@ export function buildLabCourtyard(
   interactables.push(...expansions.interactables);
 
   // Mount Real-Life Walkable Jl. Ir. H. Juanda (Dago) -> Simpang Dago -> Jl. Dipati Ukur -> Gedung Baru UNIKOM Corridor
+  // Wrapped in a dedicated toggleable cull zone so static batched meshes live outside 'DagoToUnikomStreetCorridor' AABB audit
+  // yet still cull 100% cleanly whenever the player is indoors with the Lab door closed.
   const dagoToUnikom = buildDagoToUnikomStreetCorridor({
     loadExternalModels,
     windTimeUniform,
   });
-  group.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup);
+  const dagoZoneGroup = new THREE.Group();
+  dagoZoneGroup.name = 'DagoStreetCullZone';
+  dagoZoneGroup.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup);
+  group.add(dagoZoneGroup);
 
   const assetsReady = Promise.all([
     carLoadPromise,
@@ -4277,7 +4282,16 @@ export function buildLabCourtyard(
     ...treeLoadPromises,
   ]).then(() => undefined);
 
-  // Batch static opaque architectural/prop meshes and freeze static transforms to slash draw calls & CPU matrix work
+  // Batch each toggleable outdoor zone separately so zone visibility culling hides 100% of its static batched meshes!
+  const expansionsStaticBatch = batchStaticMeshes(expansions.staticGroup, {
+    excludeObjects: interactables,
+    batchNamePrefix: 'ExpansionsStaticBatch',
+  });
+  const dagoStaticBatch = batchStaticMeshes(dagoZoneGroup, {
+    excludeSubtrees: [dagoToUnikom.dynamicGroup, ...dagoToUnikom.dynamicSubtrees],
+    excludeObjects: interactables,
+    batchNamePrefix: 'DagoStreetStaticBatch',
+  });
   const dynamicCourtyardSubtrees: THREE.Object3D[] = [
     lowQualityOptionalGroup,
     carLotGroup,
@@ -4287,7 +4301,10 @@ export function buildLabCourtyard(
     driftingLeaves.mesh,
     betuahPortal.group,
     livingWorld.group,
+    expansions.staticGroup,
     expansions.dynamicGroup,
+    dagoZoneGroup,
+    dagoToUnikom.staticGroup,
     dagoToUnikom.dynamicGroup,
     ...dagoToUnikom.dynamicSubtrees,
     ...wcDoorPivots,
@@ -4297,6 +4314,8 @@ export function buildLabCourtyard(
     excludeObjects: interactables,
     batchNamePrefix: 'CourtyardStaticBatch',
   });
+  freezeStaticTransforms(expansions.staticGroup, []);
+  freezeStaticTransforms(dagoZoneGroup, [dagoToUnikom.dynamicGroup, ...dagoToUnikom.dynamicSubtrees]);
   freezeStaticTransforms(group, dynamicCourtyardSubtrees);
 
   scene.add(group);
@@ -4310,6 +4329,7 @@ export function buildLabCourtyard(
   // 13. UPDATE, QUALITY SCALING & CLEAN DISPOSAL
   // =========================================================================
   let qualityAllowsShadows = true;
+  let farNorthCulledKampus = false;
 
   const update = (
     dtSec: number,
@@ -4323,6 +4343,28 @@ export function buildLabCourtyard(
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
     const timeSec = nowMs * 0.001;
     const outdoorVisible = blend >= 0.05 || glassDoorOpen;
+
+    // Zone-based outdoor culling:
+    // 1) Skip far Jl. Dipati Ukur & UNIKOM buildings (including all DagoStreetStaticBatch meshes) when strictly indoors with Lab door closed
+    if (dagoZoneGroup.visible !== outdoorVisible) {
+      dagoZoneGroup.visible = outdoorVisible;
+    }
+    // 2) Skip occluded Kampus Dago inner courtyard vehicles & expansions when player is far North on Jl. Dipati Ukur
+    if (playerTrafficInput) {
+      if (!farNorthCulledKampus && playerTrafficInput.x < -27.5 && playerTrafficInput.z < -26.0) {
+        farNorthCulledKampus = true;
+        carLotGroup.visible = false;
+        bikesGroup.visible = false;
+        expansions.staticGroup.visible = false;
+        expansions.dynamicGroup.visible = false;
+      } else if (farNorthCulledKampus && (playerTrafficInput.z > -22.0 || playerTrafficInput.x > -25.5)) {
+        farNorthCulledKampus = false;
+        carLotGroup.visible = true;
+        bikesGroup.visible = true;
+        expansions.staticGroup.visible = true;
+        expansions.dynamicGroup.visible = true;
+      }
+    }
 
     // Gate outdoor sun shadow rasterization when player is fully indoors behind a closed door
     const wantSunShadow = qualityAllowsShadows && blend >= 0.05;
@@ -4415,6 +4457,8 @@ export function buildLabCourtyard(
     disposed = true;
     scene.remove(group);
     courtyardStaticBatch.dispose();
+    expansionsStaticBatch.dispose();
+    dagoStaticBatch.dispose();
     livingWorld.dispose();
     expansions.dispose();
     dagoToUnikom.dispose();

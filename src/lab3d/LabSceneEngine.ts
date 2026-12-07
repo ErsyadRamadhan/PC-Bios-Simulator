@@ -520,6 +520,7 @@ export class LabSceneEngine {
   private betuahHandle: BetuahHandle | null = null;
   private clubAmbienceActive = false;
   private lastClubProximity = 0;
+  private isOutsideKampusDago = false;
   private lastCiscoPortsRef: readonly { id: string; adminUp: boolean }[] | null = null;
   private cachedCiscoPortUpMap: Record<string, boolean> = {};
 
@@ -4008,15 +4009,18 @@ export class LabSceneEngine {
     const inBetuah = location === 'BETUAH';
     if (inBetuah) {
       this.ensureBetuahBuilt();
+    } else if (this.playerPos.x > -24.5 && this.playerPos.z > -2.0) {
+      this.isOutsideKampusDago = false;
     }
+    const showLabInterior = !inBetuah && !this.isOutsideKampusDago;
     if (this.roomHandle) {
-      this.roomHandle.group.visible = !inBetuah;
+      this.roomHandle.group.visible = showLabInterior;
     }
     if (this.courtyardHandle) {
       this.courtyardHandle.group.visible = !inBetuah;
     }
     if (this.workstations) {
-      this.workstations.group.visible = !inBetuah;
+      this.workstations.group.visible = showLabInterior;
     }
     if (this.betuahHandle) {
       this.betuahHandle.group.visible = inBetuah;
@@ -5374,26 +5378,41 @@ export class LabSceneEngine {
         }
       }
       if (lab.activeLocation === 'LAB') {
-        this.roomHandle?.updateRealtimeClock();
-        this.roomHandle?.updateRoomState(
-          {
-            mainPowerOn: lab.mainPowerOn,
-            ceilingLightsOn: lab.ceilingLightsOn,
-            acPoweredOn: lab.acPoweredOn,
-            acTemperature: lab.acTemperature,
-            acSwingOn: lab.acSwingOn,
-            glassDoorOpen: lab.glassDoorOpen,
-            glassDoorLocked: lab.glassDoorLocked,
-            serverRackDoorOpen: lab.serverRackDoorOpen,
-            labNetworkOnline: lab.labNetworkOnline,
-            ciscoPortUpMap: this.getCiscoPortUpMap(lab.ciscoSwitchConfig.ports),
-            cabinetDoorOpen: lab.cabinetDoorOpen,
-            cabinetItemsTaken: lab.cabinetItemsTaken,
-            heldAcRemote: lab.heldAcRemote,
-          },
-          dtSec,
-          nowMs
-        );
+        // Cull entire interior Lab room & 36 workstations once player has exited Kampus Dago onto Jl. Dipati Ukur (with hysteresis)
+        if (!this.isOutsideKampusDago && (this.playerPos.x < -26.5 || this.playerPos.z < -4.0)) {
+          this.isOutsideKampusDago = true;
+          if (this.roomHandle) this.roomHandle.group.visible = false;
+          if (this.workstations) this.workstations.group.visible = false;
+          if (this.projectorCssObject) this.projectorCssObject.visible = false;
+          if (this.projectorCutoutMesh) this.projectorCutoutMesh.visible = false;
+        } else if (this.isOutsideKampusDago && this.playerPos.x > -24.5 && this.playerPos.z > -2.0) {
+          this.isOutsideKampusDago = false;
+          if (this.roomHandle) this.roomHandle.group.visible = true;
+          if (this.workstations) this.workstations.group.visible = true;
+        }
+        const showLabInterior = !this.isOutsideKampusDago;
+        if (showLabInterior) {
+          this.roomHandle?.updateRealtimeClock();
+          this.roomHandle?.updateRoomState(
+            {
+              mainPowerOn: lab.mainPowerOn,
+              ceilingLightsOn: lab.ceilingLightsOn,
+              acPoweredOn: lab.acPoweredOn,
+              acTemperature: lab.acTemperature,
+              acSwingOn: lab.acSwingOn,
+              glassDoorOpen: lab.glassDoorOpen,
+              glassDoorLocked: lab.glassDoorLocked,
+              serverRackDoorOpen: lab.serverRackDoorOpen,
+              labNetworkOnline: lab.labNetworkOnline,
+              ciscoPortUpMap: this.getCiscoPortUpMap(lab.ciscoSwitchConfig.ports),
+              cabinetDoorOpen: lab.cabinetDoorOpen,
+              cabinetItemsTaken: lab.cabinetItemsTaken,
+              heldAcRemote: lab.heldAcRemote,
+            },
+            dtSec,
+            nowMs
+          );
+        }
         const outdoorBlend =
           Math.abs(this.playerPos.x) > 5.4
             ? 1
@@ -5496,9 +5515,11 @@ export class LabSceneEngine {
           );
           this.scene.fog.density = THREE.MathUtils.lerp(0.00072, 0.00084, outdoorBlend);
         }
-        this.syncWorkstations(nowMs);
-        this.syncProjectorOverlay(nowMs);
-        this.roomHandle?.whiteboard.flushTexture();
+        if (showLabInterior) {
+          this.syncWorkstations(nowMs);
+          this.syncProjectorOverlay(nowMs);
+          this.roomHandle?.whiteboard.flushTexture();
+        }
 
         // Smart shadow-map scheduling: re-rasterize shadows on state/door/light changes,
         // async GLB arrival milestones, or throttled ~15Hz while TPP avatar/remote avatars move (0Hz when stationary).

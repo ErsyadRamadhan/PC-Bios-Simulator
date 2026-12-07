@@ -844,7 +844,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     name: 'NpcMahasiswa2',
     x: 4.6,
     y: 0.0,
-    z: 24.32,
+    z: 27.32,
     rotY: 0,
     variant: 'female',
     behavior: 'SEATED_BENCH',

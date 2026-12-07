@@ -3946,7 +3946,7 @@ export function buildDagoToUnikomStreetCorridor(
   }
 
   // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building, Harald Barbershop, inDrive gantry & real 3D Warmindo Betuah [-250..-270] completely clear!)
-  const westSideTrees: number[] = [70, 12, -145.0, -158, -172, -192, -210, -228, -247.5, -272.0];
+  const westSideTrees: number[] = [70, -158, -172, -192, -210, -228, -247.5, -272.0];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
@@ -3985,21 +3985,18 @@ export function buildDagoToUnikomStreetCorridor(
     addBox(streetFurnGroup, 0.64, 0.12, 0.3, lx + armDx, SW_Y + 8.72, lz, darkSlateMat);
     addBox(streetFurnGroup, 0.48, 0.05, 0.22, lx + armDx, SW_Y + 8.65, lz, lampGlowMat);
   };
+  // Roadside PJU streetlamps line ONLY the opposite East sidewalk (x = -31.82); UNIKOM West sidewalk has no PJU streetlamps
   for (let lz = -130; lz <= 78; lz += 22) {
     if (lz >= 38 + KZ && lz <= 51 + KZ) continue;
     if (lz !== -2 && !(lz >= -124.5 && lz <= -114.0)) {
       const eastLampZ = lz === -130 ? -127.0 : lz === -20 ? -16.5 : lz;
       addStreetLamp(-31.82, eastLampZ, -2.35);
     }
-    if (!(lz + 10 >= -123 && lz + 10 <= -64)) {
-      addStreetLamp(-45.18, lz + 10, 2.35);
-    }
   }
   addStreetLamp(-31.82, -113.5, -2.35);
-  // North 140m Dipati Ukur extension streetlights (keeping Rumah Makan Betuah doorway at -259.0 unobstructed)
+  // North 140m Dipati Ukur extension streetlights (East sidewalk only; Rumah Makan Betuah doorway at -259.0 unobstructed)
   for (const nlz of [-152, -174, -196, -218, -240, -264]) {
     addStreetLamp(-31.82, nlz, -2.35);
-    addStreetLamp(-45.18, nlz - 2, 2.35);
   }
 
   // Overhead Bandung 9.0m concrete utility poles & multi-strand catenary wires + fiber-optic coils & ODP boxes
@@ -4175,7 +4172,8 @@ export function buildDagoToUnikomStreetCorridor(
     forklikPoleCluster.add(sh);
   }
   streetFurnGroup.add(forklikPoleCluster);
-  // Continuous West-side utility pole & overhead power/fiber line spanning the full corridor (flanking Warmindo Betuah & Smart Building cleanly)
+  // West-side utility poles & overhead power/fiber line: stops cleanly at Harald (-137.15) with ZERO poles/cables
+  // along Gedung UNIKOM's sidewalk (-137 .. -25), then resumes again from Warung Nasi SPG (-24.5) going South.
   addCatenaryRun([
     [-46.35, -270.0],
     [-46.35, -248.0],
@@ -4184,10 +4182,8 @@ export function buildDagoToUnikomStreetCorridor(
     [-46.35, -170.0],
     [-46.35, -146.0],
     [-46.35, -137.15],
-    [-46.35, -124.5],
-    [-46.35, -114.2],
-    [-46.35, -68.5],
-    [-46.35, -45.5],
+  ]);
+  addCatenaryRun([
     [-46.35, -24.5],
     [-46.35, 4.0],
     [-46.35, 32.0],
@@ -4892,24 +4888,6 @@ export function buildDagoToUnikomStreetCorridor(
   northHorizon.add(inDriveGantry);
 
   // Distant North Jl. Dipati Ukur Horizon Vista past Halte TMB (z = -182 — keeps Richeese & Indomaret forecourts 100% unobstructed!)
-  for (const gx of [-46.15, -30.85]) {
-    addBox(northHorizon, 0.42, 8.2, 0.42, gx, SW_Y + 4.1, -182.0, darkSlateMat);
-  }
-  addBox(northHorizon, 15.8, 0.46, 0.48, -38.5, SW_Y + 6.45, -182.0, darkSlateMat);
-  const horizonBillboardMat = makeSignMat(
-    '#0e7490',
-    '#38bdf8',
-    'JL. DIPATI UKUR • BANDUNG',
-    'KAWASAN PENDIDIKAN UNIKOM • UNPAD • ITB',
-    '#ffffff',
-    '#bef264',
-    512,
-    144
-  );
-  addBox(northHorizon, 11.4, 2.7, 0.24, -38.5, SW_Y + 7.95, -182.0, darkSlateMat);
-  const hbFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.1, 2.48)), horizonBillboardMat);
-  hbFace.position.set(-38.5, SW_Y + 7.95, -181.85);
-  northHorizon.add(hbFace);
   // 1:1 Realistic 2-Story Richeese Factory Jl. Dipati Ukur shifted -4.2m North (z = -143.2..-125.7, center -134.45) DEAD-FRONT SEJAJAR with Harald Barbershop (-136.3..-131.0)!
   const richeeseFactory = buildRicheeseFactoryBuilding({ groundY: SW_Y });
   richeeseFactory.group.position.z = -4.2;

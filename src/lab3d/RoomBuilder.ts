@@ -5,6 +5,7 @@ import {
   AISLE_X,
   CEILING_LAMP_POSITIONS,
   GLASS_DOOR_BOUNDS,
+  LAB_FLOOR_Y,
   ROOM_DEPTH,
   ROOM_HEIGHT,
   ROOM_WIDTH,
@@ -270,6 +271,7 @@ export function buildLabRoom(
 ): LabRoomHandle {
   const group = new THREE.Group();
   group.name = 'LabRoom';
+  group.position.y = LAB_FLOOR_Y;
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];

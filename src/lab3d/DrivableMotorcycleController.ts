@@ -14,6 +14,8 @@ export interface RiderSeatOffsets {
   torsoForwardPitch: number;
   /** Lateral thigh straddle spread in model space */
   legSpreadX: number;
+  /** Exact 3D right handlebar grip center in bike-root space (+X right, +Y up from ground, -Z forward); left mirrors -x */
+  handlebarGrip: { x: number; y: number; z: number };
 }
 
 const RIDER_SEAT_OFFSETS: Record<OpenSourceBikeVariant, RiderSeatOffsets> = {
@@ -23,6 +25,7 @@ const RIDER_SEAT_OFFSETS: Record<OpenSourceBikeVariant, RiderSeatOffsets> = {
     eyeHeight: 1.38,
     torsoForwardPitch: 0.15,
     legSpreadX: 0.18,
+    handlebarGrip: { x: 0.22, y: 0.78, z: -0.24 },
   },
   SCOOPY_RETRO: {
     saddleOffsetY: 0.13,
@@ -30,6 +33,7 @@ const RIDER_SEAT_OFFSETS: Record<OpenSourceBikeVariant, RiderSeatOffsets> = {
     eyeHeight: 1.38,
     torsoForwardPitch: 0.14,
     legSpreadX: 0.18,
+    handlebarGrip: { x: 0.29, y: 0.86, z: -0.18 },
   },
   MAXI: {
     saddleOffsetY: 0.15,
@@ -37,6 +41,7 @@ const RIDER_SEAT_OFFSETS: Record<OpenSourceBikeVariant, RiderSeatOffsets> = {
     eyeHeight: 1.42,
     torsoForwardPitch: 0.16,
     legSpreadX: 0.2,
+    handlebarGrip: { x: 0.24, y: 0.83, z: -0.26 },
   },
   SPORT: {
     saddleOffsetY: 0.08,
@@ -44,6 +49,7 @@ const RIDER_SEAT_OFFSETS: Record<OpenSourceBikeVariant, RiderSeatOffsets> = {
     eyeHeight: 1.34,
     torsoForwardPitch: 0.3,
     legSpreadX: 0.25,
+    handlebarGrip: { x: 0.26, y: 0.8, z: -0.28 },
   },
   STREET: {
     saddleOffsetY: 0.02,
@@ -51,8 +57,58 @@ const RIDER_SEAT_OFFSETS: Record<OpenSourceBikeVariant, RiderSeatOffsets> = {
     eyeHeight: 1.3,
     torsoForwardPitch: 0.2,
     legSpreadX: 0.26,
+    handlebarGrip: { x: 0.3, y: 0.9, z: -0.22 },
   },
 };
+
+const _ikToTarget = new THREE.Vector3();
+const _ikFwd = new THREE.Vector3();
+const _ikBend = new THREE.Vector3();
+
+/**
+ * Exact zero-allocation analytical 2-bone arm IK solver (Law of Cosines).
+ * Writes the exact 3D elbow joint position into `outElbow` so |outElbow - shoulder| = upperLen
+ * and |target - outElbow| = foreLen (whenever target is within arm reach), bending naturally toward `poleDir`.
+ */
+export function computeTwoBoneIkElbow(
+  shoulder: THREE.Vector3,
+  target: THREE.Vector3,
+  upperLen: number,
+  foreLen: number,
+  poleDir: THREE.Vector3,
+  outElbow: THREE.Vector3
+): THREE.Vector3 {
+  const L1 = Math.max(0.01, upperLen);
+  const L2 = Math.max(0.01, foreLen);
+  _ikToTarget.subVectors(target, shoulder);
+  const rawDist = _ikToTarget.length();
+  if (rawDist < 1e-5) {
+    _ikFwd.set(0, 0, 1);
+  } else {
+    _ikFwd.copy(_ikToTarget).multiplyScalar(1 / rawDist);
+  }
+
+  const minReach = Math.abs(L1 - L2) + 0.01;
+  const maxReach = (L1 + L2) * 0.996;
+  const d = THREE.MathUtils.clamp(rawDist, minReach, maxReach);
+  const cosAngle = THREE.MathUtils.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+  const sinAngle = Math.sqrt(Math.max(0, 1 - cosAngle * cosAngle));
+
+  // Orthogonalize poleDir against _ikFwd (Gram-Schmidt)
+  const poleDot = poleDir.dot(_ikFwd);
+  _ikBend.copy(poleDir).addScaledVector(_ikFwd, -poleDot);
+  if (_ikBend.lengthSq() < 1e-6) {
+    _ikBend.set(0, -1, 0);
+    _ikBend.addScaledVector(_ikFwd, -_ikBend.dot(_ikFwd));
+  }
+  _ikBend.normalize();
+
+  outElbow
+    .copy(shoulder)
+    .addScaledVector(_ikFwd, L1 * cosAngle)
+    .addScaledVector(_ikBend, L1 * sinAngle);
+  return outElbow;
+}
 
 export function getRiderSeatOffsets(variant: OpenSourceBikeVariant): RiderSeatOffsets {
   return RIDER_SEAT_OFFSETS[variant] ?? RIDER_SEAT_OFFSETS.MATIC;

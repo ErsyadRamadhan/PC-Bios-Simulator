@@ -253,74 +253,6 @@ function createNoParkingSignTexture(
 }
 
 /**
- * Photo 2 far-right vertical purple-magenta roadside standing banner ("16 STICKS / CAMEL / Rp 22.000").
- */
-function createCamelPurplePosterTexture(
-  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
-  const created = makeCanvas(256, 512);
-  if (!created) return null;
-  const { canvas, ctx } = created;
-
-  const grad = ctx.createLinearGradient(0, 0, 256, 512);
-  grad.addColorStop(0, '#581c87');
-  grad.addColorStop(0.5, '#7e22ce');
-  grad.addColorStop(1, '#3b0764');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 512);
-
-  // Subtle magenta light flare
-  const glow = ctx.createRadialGradient(132, 240, 12, 132, 240, 140);
-  glow.addColorStop(0, 'rgba(232, 121, 249, 0.55)');
-  glow.addColorStop(1, 'rgba(88, 28, 135, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 256, 512);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fde047';
-  ctx.font = '900 64px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('16', 112, 86);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('STICKS', 112, 118);
-
-  // Tilted dark-purple pack graphic
-  ctx.save();
-  ctx.translate(132, 256);
-  ctx.rotate(-0.14);
-  ctx.fillStyle = '#2e1065';
-  ctx.fillRect(-62, -74, 124, 148);
-  ctx.strokeStyle = '#c084fc';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(-62, -74, 124, 148);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '900 28px Georgia, serif';
-  ctx.fillText('CAMEL', 0, -10);
-  ctx.fillStyle = '#d8b4fe';
-  ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('PURPLE OPTION', 0, 22);
-  ctx.restore();
-
-  // Yellow price strip at bottom
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(14, 386, 228, 50);
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '900 32px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('Rp 22.000', 128, 422);
-
-  // Dark health warning footer
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 448, 256, 64);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 13px Arial, sans-serif';
-  ctx.fillText('PERINGATAN: MEROKOK MEMBUNUHMU', 128, 484);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return trackTex(tex);
-}
-
-/**
  * Dried fallen Angsana leaf-litter roof awning texture for the small open-gate warung beside SPPG.
  */
 function createLeafLitterAwningTexture(
@@ -794,7 +726,6 @@ export function buildDipatiUkurHeritageHouses(
   const graffitiWallTex = createWeatheredMossyWallTexture(trackTex, true);
   const dijualTex = createDijualSignTexture(trackTex);
   const noParkTex = createNoParkingSignTexture(trackTex);
-  const camelPosterTex = createCamelPurplePosterTexture(trackTex);
 
   // Shared PBR materials
   const roofTileMat = trackMat(
@@ -944,15 +875,6 @@ export function buildDipatiUkurHeritageHouses(
       side: THREE.DoubleSide,
     })
   );
-  const camelPosterMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: camelPosterTex ?? undefined,
-      roughness: 0.44,
-      side: THREE.DoubleSide,
-    })
-  );
-
   // =========================================================================
   // 1. CONTINUOUS GROUND COMPOUND SLAB & FOUNDATION SKIRT (z = -46.8 .. -14.3)
   // =========================================================================
@@ -1775,20 +1697,6 @@ export function buildDipatiUkurHeritageHouses(
   npDisc.position.set(-31.48, 2.78, -38.85);
   npDisc.rotation.y = -Math.PI / 2;
   propsGroup.add(npDisc);
-
-  // =========================================================================
-  // 7. PHOTO 2 VERTICAL PURPLE CAMEL POSTER & PHOTO 3 DUAL AUTHENTIC GEROBAKS
-  // =========================================================================
-  // Photo 2 far-right vertical purple Camel poster (z = -25.15)
-  const camelStand = new THREE.Group();
-  camelStand.position.set(-31.22, 0, -25.15);
-  addBox(camelStand, 0.05, 2.95, 0.05, 0.04, 1.475, 0, darkTimberMat);
-  addBox(camelStand, 0.05, 1.96, 0.94, 0, 1.94, 0, darkSteelMat, true);
-  const camelFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.9, 1.9)), camelPosterMat);
-  camelFace.position.set(-0.035, 1.94, 0);
-  camelFace.rotation.y = -Math.PI / 2;
-  camelStand.add(camelFace);
-  propsGroup.add(camelStand);
 
   // Weathered brown steel utility pole (z = -14.7, strictly North of Unikommart -14.2!)
   const rightSignGroup = new THREE.Group();

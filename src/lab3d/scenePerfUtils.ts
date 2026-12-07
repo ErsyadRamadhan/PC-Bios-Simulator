@@ -113,6 +113,22 @@ function normalizeGeometryForMerge(
     if (norm) norm.needsUpdate = true;
     if (uv) uv.needsUpdate = true;
   }
+  // Sanitize degenerate zero or non-finite vertex normals so PBR normalize(vNormal) never emits NaN
+  const finalNormal = working.getAttribute('normal');
+  if (finalNormal) {
+    let fixedAny = false;
+    for (let i = 0; i < finalNormal.count; i += 1) {
+      const nx = finalNormal.getX(i);
+      const ny = finalNormal.getY(i);
+      const nz = finalNormal.getZ(i);
+      const lenSq = nx * nx + ny * ny + nz * nz;
+      if (!Number.isFinite(lenSq) || lenSq < 1e-8) {
+        finalNormal.setXYZ(i, 0, 1, 0);
+        fixedAny = true;
+      }
+    }
+    if (fixedAny) finalNormal.needsUpdate = true;
+  }
   // Reset morph attributes if any
   working.morphAttributes = {};
   return working;

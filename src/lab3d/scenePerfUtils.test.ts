@@ -96,4 +96,38 @@ describe('scenePerfUtils', () => {
 
     expect(() => sky.dispose()).not.toThrow();
   });
+
+  it('sanitizes degenerate zero and NaN vertex normals during static batching so PBR shaders never emit NaN', () => {
+    const root = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    for (let i = 0; i < 2; i += 1) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+      );
+      geo.setAttribute(
+        'normal',
+        new THREE.Float32BufferAttribute([0, 0, 0, Number.NaN, 0, 0, 0, 0, 1], 3)
+      );
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.x = i * 2;
+      root.add(mesh);
+    }
+
+    const res = batchStaticMeshes(root, { batchNamePrefix: 'SanitizeNormBatch' });
+    expect(res.batchCount).toBe(1);
+    const mergedNormal = res.mergedGeometries[0].getAttribute('normal');
+    for (let i = 0; i < mergedNormal.count; i += 1) {
+      const nx = mergedNormal.getX(i);
+      const ny = mergedNormal.getY(i);
+      const nz = mergedNormal.getZ(i);
+      const lenSq = nx * nx + ny * ny + nz * nz;
+      expect(Number.isFinite(lenSq)).toBe(true);
+      expect(lenSq).toBeGreaterThan(0.5);
+    }
+
+    res.dispose();
+    mat.dispose();
+  });
 });

@@ -467,46 +467,6 @@ export function buildKampusDagoFrontParking(
   addScooterSlot(-27.6, 55.6 + kz, -0.28, 0x1e293b, -0.06);
   addScooterSlot(-27.0, 56.6 + kz, -0.42, 0x1d4ed8, 0.07);
 
-  // 7. Compact green Bandung street direction signpost tucked cleanly on North gate edge
-  const duPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.048, 0.058, 3.6, 10)),
-    poleGalvMat
-  );
-  duPole.position.set(-30.5 + DIPATI_UKUR_SHIFT_X, SW_Y + 1.8, 41.6 + kz);
-  group.add(duPole);
-  const signTex = makeCanvasTexture(textures, 512, 144, (ctx, w, h) => {
-    ctx.fillStyle = '#14532d';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 38px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('JL. DIPATI UKUR', w * 0.5, h * 0.36);
-    ctx.fillStyle = '#fde047';
-    ctx.font = '700 28px sans-serif';
-    ctx.fillText('GEDUNG UNIKOM 70m →', w * 0.5, h * 0.72);
-  });
-  const signMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: signTex ?? undefined,
-      roughness: 0.45,
-    })
-  );
-  const signBoard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.72, 1.95)), [
-    signMat,
-    signMat,
-    darkSlateMat,
-    darkSlateMat,
-    darkSlateMat,
-    darkSlateMat,
-  ]);
-  signBoard.position.set(-30.5 + DIPATI_UKUR_SHIFT_X, SW_Y + 3.25, 41.6 + kz);
-  group.add(signBoard);
-
   return {
     group,
     bikeSlots: frontBikeSlots,

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { getWorkstationSlot, PLAYER_EYE_HEIGHT } from './labLayout';
+import { getWorkstationSlot, LAB_FLOOR_Y, PLAYER_EYE_HEIGHT } from './labLayout';
 import type { WorkstationId } from '../store/workstationRegistry';
 import {
   createDrivableMotorcycleVisual,
   type DrivableMotorcycleVisualHandle,
 } from './OpenSourceMotorcycleLoader';
-import { getRiderSeatOffsets } from './DrivableMotorcycleController';
+import { computeTwoBoneIkElbow, getRiderSeatOffsets } from './DrivableMotorcycleController';
 import {
   getPlayerEmoteSpec,
   isValidPlayerEmote,
@@ -35,8 +35,9 @@ export function computeAvatarFloorY(
 ): number {
   const eyeOffset = anim === 'seated' && !seatedPcId ? BETUAH_SEATED_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
   const raw = posY - eyeOffset;
+  if (raw >= LAB_FLOOR_Y - 0.08 && raw <= LAB_FLOOR_Y + 0.14) return LAB_FLOOR_Y; // Sunken Lab / Lecturer chair (-0.50m)
   if (raw < -0.05) return raw; // Jl. Dipati Ukur asphalt street (-0.14)
-  if (raw < 0.25) return 0; // Lab / L1 floor (snaps Lecturer chair 1.24 - 1.18 = 0.06 cleanly to 0)
+  if (raw < 0.25) return 0; // Lower courtyard / L1 floor
   return raw;
 }
 
@@ -733,6 +734,67 @@ function aimBoneInModelSpace(
   bone.updateMatrixWorld(true);
 }
 
+const _ikGrip = new THREE.Vector3();
+const _ikShoulder = new THREE.Vector3();
+const _ikElbow = new THREE.Vector3();
+const _ikWrist = new THREE.Vector3();
+const _ikDesiredElbow = new THREE.Vector3();
+const _ikPole = new THREE.Vector3();
+const _ikUpperDir = new THREE.Vector3();
+const _ikForeDir = new THREE.Vector3();
+const _ikZAxis = new THREE.Vector3(0, 0, 1);
+
+function solveArmToGripInModelSpace(
+  model: THREE.Object3D,
+  upperArm: THREE.Object3D | null,
+  foreArm: THREE.Object3D | null,
+  hand: THREE.Object3D | null,
+  targetModelPos: THREE.Vector3,
+  sideSign: 1 | -1
+): void {
+  if (!upperArm || !foreArm || !hand) return;
+  upperArm.getWorldPosition(_ikShoulder);
+  model.worldToLocal(_ikShoulder);
+  foreArm.getWorldPosition(_ikElbow);
+  model.worldToLocal(_ikElbow);
+  hand.getWorldPosition(_ikWrist);
+  model.worldToLocal(_ikWrist);
+
+  const upperLen = _ikShoulder.distanceTo(_ikElbow);
+  const foreLen = _ikElbow.distanceTo(_ikWrist);
+  if (upperLen < 0.05 || foreLen < 0.05) return;
+
+  _ikPole.set(sideSign * 0.45, -0.88, -0.18);
+  computeTwoBoneIkElbow(_ikShoulder, targetModelPos, upperLen, foreLen, _ikPole, _ikDesiredElbow);
+
+  _ikUpperDir.subVectors(_ikDesiredElbow, _ikShoulder);
+  aimBoneInModelSpace(
+    model,
+    upperArm,
+    _ikUpperDir.x,
+    _ikUpperDir.y,
+    _ikUpperDir.z,
+    0,
+    -0.85,
+    0.5,
+    1
+  );
+
+  _ikForeDir.subVectors(targetModelPos, _ikDesiredElbow);
+  aimBoneInModelSpace(
+    model,
+    foreArm,
+    _ikForeDir.x,
+    _ikForeDir.y,
+    _ikForeDir.z,
+    0,
+    -0.95,
+    0.25,
+    1
+  );
+  hand.rotation.set(0.32, 0, 0);
+}
+
 function getEmoteBlendRates(emote: PlayerEmoteId): { inRate: number; outRate: number } {
   switch (emote) {
     case 'SIT_CHILL':
@@ -1400,7 +1462,7 @@ export class RemoteAvatarManager {
         }
         const slot = getWorkstationSlot(seatedPcId);
         // Center seated technician on StudentLabStool directly facing the keyboard and Acer monitor
-        entry.targetPos.set(slot.x - 0.12, 0, slot.z + 0.56);
+        entry.targetPos.set(slot.x - 0.12, LAB_FLOOR_Y, slot.z + 0.56);
         entry.targetYaw = 0;
       } else if (live) {
         const remoteBike = live.bike ?? null;
@@ -1422,7 +1484,7 @@ export class RemoteAvatarManager {
             entry.bikeVisualSig = bikeSig;
             entry.root.add(entry.bikeVisual.root);
           }
-          const groundY = Math.max(0, live.position.y - PLAYER_EYE_HEIGHT);
+          const groundY = Math.max(LAB_FLOOR_Y, live.position.y - PLAYER_EYE_HEIGHT);
           entry.targetPos.set(live.position.x, groundY, live.position.z);
           entry.targetYaw = live.rotation.yaw;
         } else {
@@ -1611,25 +1673,27 @@ export class RemoteAvatarManager {
           if (bones.head) {
             bones.head.rotation.set(-seatOffsets.torsoForwardPitch * 0.7, steer * 0.22, -bikeRide.leanZ * 0.35);
           }
-          model.updateMatrixWorld(true);
+          entry.root.updateMatrixWorld(true);
 
           const spread = seatOffsets.legSpreadX;
-          const steerPush = steer * 0.08;
           aimBoneInModelSpace(model, bones.leftUpLeg, spread, -0.3, 0.9, 0, 0.35, 0.92, 1);
           aimBoneInModelSpace(model, bones.leftLeg, 0.1, -0.95, -0.22, 0, 0.35, 0.92, 1);
           aimBoneInModelSpace(model, bones.rightUpLeg, -spread, -0.3, 0.9, 0, 0.35, 0.92, 1);
           aimBoneInModelSpace(model, bones.rightLeg, -0.1, -0.95, -0.22, 0, 0.35, 0.92, 1);
 
-          aimBoneInModelSpace(model, bones.leftArm, 0.3, -0.76, 0.56 - steerPush, 0, -0.85, 0.5, 1);
-          aimBoneInModelSpace(model, bones.leftForeArm, 0.06, -0.34, 0.94 - steerPush, 0, -0.95, 0.25, 1);
-          aimBoneInModelSpace(model, bones.rightArm, -0.3, -0.76, 0.56 + steerPush, 0, -0.85, 0.5, 1);
-          aimBoneInModelSpace(model, bones.rightForeArm, -0.06, -0.34, 0.94 + steerPush, 0, -0.95, 0.25, 1);
-          if (bones.leftHand) {
-            bones.leftHand.rotation.set(0.28, 0, 0);
-          }
-          if (bones.rightHand) {
-            bones.rightHand.rotation.set(0.28, 0, 0);
-          }
+          const grip = seatOffsets.handlebarGrip;
+          const steerShiftZ = steer * 0.055;
+          // Left grip in bike-root space (-X is left, -Z is forward) -> transform into avatar model space
+          _ikGrip.set(-grip.x, grip.y, grip.z + steerShiftZ).applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+          entry.root.localToWorld(_ikGrip);
+          model.worldToLocal(_ikGrip);
+          solveArmToGripInModelSpace(model, bones.leftArm, bones.leftForeArm, bones.leftHand, _ikGrip, 1);
+
+          // Right grip in bike-root space (+X is right, -Z is forward)
+          _ikGrip.set(grip.x, grip.y, grip.z - steerShiftZ).applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+          entry.root.localToWorld(_ikGrip);
+          model.worldToLocal(_ikGrip);
+          solveArmToGripInModelSpace(model, bones.rightArm, bones.rightForeArm, bones.rightHand, _ikGrip, -1);
           return;
         }
 

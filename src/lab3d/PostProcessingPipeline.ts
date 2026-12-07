@@ -37,17 +37,25 @@ const CinematicFinishShader = {
     uniform float uWarmth;
     varying vec2 vUv;
 
+    vec3 safeRgb(vec3 c) {
+      return vec3(
+        (c.r >= 0.0 && c.r <= 4.0) ? c.r : 0.0,
+        (c.g >= 0.0 && c.g <= 4.0) ? c.g : 0.0,
+        (c.b >= 0.0 && c.b <= 4.0) ? c.b : 0.0
+      );
+    }
+
     void main() {
       vec4 base = texture2D(tDiffuse, vUv);
-      vec3 col = base.rgb;
+      vec3 col = safeRgb(base.rgb);
 
       // Subtle contrast-adaptive micro-sharpen for crisp foliage, masonry & UI text clarity
       if (uSharpenAmount > 0.001) {
         vec2 texel = 1.0 / max(uResolution, vec2(1.0));
-        vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb;
-        vec3 s = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
-        vec3 e = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb;
-        vec3 w = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
+        vec3 n = safeRgb(texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb);
+        vec3 s = safeRgb(texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb);
+        vec3 e = safeRgb(texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb);
+        vec3 w = safeRgb(texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb);
         vec3 blur = (n + s + e + w) * 0.25;
         vec3 detail = col - blur;
         // Clamp detail to avoid haloing on high-contrast edges
@@ -121,6 +129,40 @@ export function createPostProcessingPipeline(
       0.52, // radius
       0.92 // high threshold: only bright sun/sky/LEDs/portal glow
     );
+    // Guard UnrealBloomPass against HalfFloat NaN/Infinity pixels that would otherwise
+    // flood the 5-level Gaussian pyramid and flash the entire screen dark-navy on HIGH/ULTRA.
+    const bloomInternals = bloomPass as unknown as {
+      materialHighPassFilter?: THREE.ShaderMaterial;
+      blendMaterial?: THREE.ShaderMaterial;
+    };
+    if (bloomInternals.materialHighPassFilter?.fragmentShader) {
+      bloomInternals.materialHighPassFilter.fragmentShader =
+        bloomInternals.materialHighPassFilter.fragmentShader.replace(
+          'vec4 texel = texture2D( tDiffuse, vUv );',
+          `vec4 texel = texture2D( tDiffuse, vUv );
+          texel.r = (texel.r >= 0.0 && texel.r <= 12.0) ? texel.r : 0.0;
+          texel.g = (texel.g >= 0.0 && texel.g <= 12.0) ? texel.g : 0.0;
+          texel.b = (texel.b >= 0.0 && texel.b <= 12.0) ? texel.b : 0.0;
+          texel.a = (texel.a >= 0.0 && texel.a <= 1.0) ? texel.a : 1.0;`
+        );
+      bloomInternals.materialHighPassFilter.needsUpdate = true;
+    }
+    if (bloomInternals.blendMaterial) {
+      bloomInternals.blendMaterial.fragmentShader = /* glsl */ `
+        uniform float opacity;
+        uniform sampler2D tDiffuse;
+        varying vec2 vUv;
+        void main() {
+          vec4 texel = texture2D( tDiffuse, vUv );
+          texel.r = (texel.r >= 0.0 && texel.r <= 6.0) ? texel.r : 0.0;
+          texel.g = (texel.g >= 0.0 && texel.g <= 6.0) ? texel.g : 0.0;
+          texel.b = (texel.b >= 0.0 && texel.b <= 6.0) ? texel.b : 0.0;
+          texel.a = (texel.a >= 0.0 && texel.a <= 1.0) ? texel.a : 1.0;
+          gl_FragColor = opacity * texel;
+        }
+      `;
+      bloomInternals.blendMaterial.needsUpdate = true;
+    }
     const outputPass = new OutputPass();
     const finishPass = new ShaderPass(CinematicFinishShader);
 

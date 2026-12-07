@@ -36,6 +36,8 @@ import {
   DIPATI_UKUR_SHIFT_X,
   KAMPUS_DAGO_FRONT_SHIFT_Z,
   LAB_COLLIDERS,
+  LAB_FLOOR_Y,
+  LAB_VERANDA_STAIR_BOUNDS,
   PLAYER_RADIUS,
   POS_SATPAM_PORTAL_POSE,
   ROOM_DEPTH,
@@ -607,8 +609,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     // 3 LUAR LAB tree-ring benches in 2+1 triangle formation
     const blockedEastNorthTree = resolvePlayerMovement(4.6, 12.8, 4.6, 14.8, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedEastNorthTree.z).toBe(12.8);
-    const blockedEastSouthTree = resolvePlayerMovement(4.6, 21.2, 4.6, 23.2, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedEastSouthTree.z).toBe(21.2);
+    const blockedEastSouthTree = resolvePlayerMovement(4.6, 24.2, 4.6, 26.2, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedEastSouthTree.z).toBe(24.2);
     const blockedWestTree = resolvePlayerMovement(-5.2, 17.0, -5.2, 19.0, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedWestTree.z).toBe(17.0);
 
@@ -622,13 +624,16 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const expandedParkingAisle = resolvePlayerMovement(0, 32.0 + S + L + R, 0, 44.0 + S + R, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(expandedParkingAisle).toEqual({ x: 0, z: 44.0 + S + R });
 
-    const blockedYellowHatch = resolvePlayerMovement(-13.6, 32.5 + S + P, -13.6, 36.2 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedYellowHatch.z).toBe(32.5 + S + P);
+    const blockedGrayMpv = resolvePlayerMovement(-5.95, 26.8 + S + P, -5.95, 29.75 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedGrayMpv.z).toBe(26.8 + S + P);
 
-    const blockedTealAtoz = resolvePlayerMovement(-10.4, 33.0 + S + P, -10.4, 36.4 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
-    expect(blockedTealAtoz.z).toBe(33.0 + S + P);
+    const blockedYellowHatch = resolvePlayerMovement(-2.25, 27.0 + S + P, -2.25, 29.9 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedYellowHatch.z).toBe(27.0 + S + P);
 
-    const blockedSouthDivider = resolvePlayerMovement(2.0, 31.8 + S + P, 2.0, 33.6 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    const blockedTealAtoz = resolvePlayerMovement(1.45, 27.6 + S + P, 1.45, 30.25 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
+    expect(blockedTealAtoz.z).toBe(27.6 + S + P);
+
+    const blockedSouthDivider = resolvePlayerMovement(5.0, 31.8 + S + P, 5.0, 33.6 + S + P, PLAYER_RADIUS, LAB_COLLIDERS, false);
     expect(blockedSouthDivider.z).toBe(31.8 + S + P);
 
     // Open SPACE MOTOR bay behind South PARKIR MOTOR row is walkable right up to the South concrete wall
@@ -680,8 +685,20 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(courtyard.group.getObjectByName('SouthNeighborTerracottaRoofs')).toBeDefined();
     expect(courtyard.group.getObjectByName('WestStreetBackdrop')).toBeDefined();
 
-    // Verify continuous two-level courtyard elevation (Lower LUAR LAB = 0 -> South-climbing East Tanjakan -> Upper LAPANG PARKIR = 1.18m)
-    expect(getCourtyardGroundY(-3.75, 8.6)).toBe(0);
+    // Verify continuous elevation: sunken Lab & veranda (-0.50m) -> West-left corner stairs -> Lower LUAR LAB (0m) -> East Tanjakan -> Upper LAPANG PARKIR (1.18m)
+    expect(getCourtyardGroundY(0, 0)).toBe(LAB_FLOOR_Y);
+    expect(getCourtyardGroundY(-3.75, 8.6)).toBe(LAB_FLOOR_Y);
+    const verandaStairMidX = (LAB_VERANDA_STAIR_BOUNDS.minX + LAB_VERANDA_STAIR_BOUNDS.maxX) * 0.5;
+    expect(getCourtyardGroundY(verandaStairMidX, LAB_VERANDA_STAIR_BOUNDS.minZ)).toBeCloseTo(LAB_FLOOR_Y, 3);
+    expect(
+      getCourtyardGroundY(
+        verandaStairMidX,
+        (LAB_VERANDA_STAIR_BOUNDS.minZ + LAB_VERANDA_STAIR_BOUNDS.maxZ) * 0.5
+      )
+    ).toBeCloseTo(LAB_FLOOR_Y * 0.5, 3);
+    expect(getCourtyardGroundY(verandaStairMidX, LAB_VERANDA_STAIR_BOUNDS.maxZ)).toBeCloseTo(0, 3);
+    expect(getCourtyardGroundY(0, 10.2)).toBe(LAB_FLOOR_Y);
+    expect(getCourtyardGroundY(0, 11.2)).toBe(0);
     expect(getCourtyardGroundY(0, 18.0)).toBe(0); // Spacious flat setback in front of Lab
     expect(getCourtyardGroundY(POS_SATPAM_PORTAL_POSE.x, POS_SATPAM_PORTAL_POSE.z)).toBe(0);
     expect(getCourtyardGroundY(0, 29.0 + S + R)).toBe(0); // Widened lower corridor in front of shifted South wall

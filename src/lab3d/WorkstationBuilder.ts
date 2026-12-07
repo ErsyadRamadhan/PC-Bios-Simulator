@@ -10,6 +10,7 @@ import {
   DESK_DEPTH,
   DESK_TOP_Y,
   DESK_WIDTH,
+  LAB_FLOOR_Y,
   WORKSTATION_SLOTS,
 } from './labLayout';
 import type { MonitorTextureManager } from './MonitorTextureManager';
@@ -209,6 +210,7 @@ export function buildAllWorkstations(
 ): WorkstationFieldHandle {
   const fieldGroup = new THREE.Group();
   fieldGroup.name = 'WorkstationGrid';
+  fieldGroup.position.y = LAB_FLOOR_Y;
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];

@@ -25,6 +25,7 @@ import {
 } from '../store/workstationRegistry';
 import {
   DIPATI_UKUR_SHIFT_X,
+  LAB_FLOOR_Y,
   LECTURER_SEAT_POSE,
   MONITOR_SCREEN_HEIGHT,
   PARKED_BIKE_COLLIDER_IDS,
@@ -152,7 +153,7 @@ const PROJECTOR_WORLD_HEIGHT = 1.28;
 const PROJECTOR_WORLD_WIDTH =
   (PROJECTOR_CSS_WIDTH / PROJECTOR_CSS_HEIGHT) * PROJECTOR_WORLD_HEIGHT; // ~2.2756m
 const PROJECTOR_CSS_PPM = PROJECTOR_CSS_HEIGHT / PROJECTOR_WORLD_HEIGHT; // 351.5625 px/m for scale(1,1,1) CSS3D
-const PROJECTOR_POS_Y = 1.78;
+const PROJECTOR_POS_Y = LAB_FLOOR_Y + 1.78;
 const PROJECTOR_POS_Z = -ROOM_DEPTH / 2 + 0.048;
 const BETUAH_TV_WORLD_WIDTH = 1.38;
 const BETUAH_TV_WORLD_HEIGHT = 0.78;
@@ -710,11 +711,11 @@ export class LabSceneEngine {
   private disposed = false;
 
   // Player state in roaming mode
-  private playerPos = new THREE.Vector3(SPAWN_POSE.x, PLAYER_EYE_HEIGHT, SPAWN_POSE.z);
+  private playerPos = new THREE.Vector3(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z);
   private yaw: number = SPAWN_POSE.yaw;
   private pitch: number = SPAWN_POSE.pitch;
   private savedRoomPose: { pos: THREE.Vector3; yaw: number; pitch: number } = {
-    pos: new THREE.Vector3(SPAWN_POSE.x, PLAYER_EYE_HEIGHT, SPAWN_POSE.z),
+    pos: new THREE.Vector3(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z),
     yaw: SPAWN_POSE.yaw,
     pitch: SPAWN_POSE.pitch,
   };
@@ -2135,7 +2136,7 @@ export class LabSceneEngine {
       this.dismountMotorcycle();
     }
     const slot = getWorkstationSlot(pcId);
-    this.playerPos.set(slot.approachPos.x, PLAYER_EYE_HEIGHT, slot.approachPos.z);
+    this.playerPos.set(slot.approachPos.x, slot.approachPos.y, slot.approachPos.z);
     this.yaw = 0;
     this.pitch = -0.22;
     this.localAvatarYaw = this.yaw;
@@ -2331,10 +2332,10 @@ export class LabSceneEngine {
     this.savedRoomPose.pitch = this.pitch;
 
     const wbFov = computeResponsiveFov(WHITEBOARD_FOV, this.camera.aspect, 64);
-    const toPos = new THREE.Vector3(0, 1.78, -ROOM_DEPTH / 2 + 2.65);
+    const toPos = new THREE.Vector3(0, PROJECTOR_POS_Y, -ROOM_DEPTH / 2 + 2.65);
     const lookMatrix = new THREE.Matrix4().lookAt(
       toPos,
-      new THREE.Vector3(0, 1.78, -ROOM_DEPTH / 2 + 0.042),
+      new THREE.Vector3(0, PROJECTOR_POS_Y, -ROOM_DEPTH / 2 + 0.042),
       new THREE.Vector3(0, 1, 0)
     );
     const toQuat = new THREE.Quaternion().setFromRotationMatrix(lookMatrix);
@@ -4814,7 +4815,7 @@ export class LabSceneEngine {
           labActions.setActiveLocationZone('BETUAH');
         }
       } else {
-        const currentGroundY = Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT);
+        const currentGroundY = Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT);
         const prevX = this.playerPos.x;
         const prevZ = this.playerPos.z;
         const resolvedStatic = resolvePlayerMovement(
@@ -4884,7 +4885,7 @@ export class LabSceneEngine {
       }
     } else if (!isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z)) {
       // Keep smoothly settling vertical ground height & solid traffic push-out even when standing still
-      const currentGroundY = Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT);
+      const currentGroundY = Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT);
       const trafficHitRes = this.courtyardHandle?.resolveTrafficCollision(
         this.playerPos.x,
         this.playerPos.z,
@@ -6507,7 +6508,7 @@ export class LabSceneEngine {
           lab.hitsRadioStation,
           {
             x: this.playerPos.x,
-            groundY: Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT),
+            groundY: Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT),
             z: this.playerPos.z,
             isRagdoll: this.ragdollTimerSec > 0,
           }
@@ -6971,7 +6972,7 @@ export class LabSceneEngine {
       undefined,
       lab.glassDoorOpen,
       lab.courtyardWcDoorsOpen,
-      Math.max(0, this.playerPos.y - PLAYER_EYE_HEIGHT)
+      Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT)
     );
     this.playerPos.x = safeEject.x;
     this.playerPos.z = safeEject.z;

@@ -1515,18 +1515,32 @@ export function buildDipatiUkurOppositeSmartBlock(
 
   // Projecting Royal-Blue L1 Canopy Fascia (y = 4.15 .. 4.58m) + Dark Charcoal Corrugated Mezzanine Band (y = 4.58 .. 6.45m, Photos 1, 3, 5!)
   addBox(blueBldg, 13.6, 0.44, 23.6, -13.9, 4.36, -92.15, royalBlueMat, undefined, true);
-  addBox(blueBldg, 0.34, 1.88, 15.8, -20.52, 5.52, -95.6, darkSteelMat, undefined, true);
+  addBox(blueBldg, 0.34, 1.88, 11.1, -20.52, 5.52, -97.95, darkSteelMat, undefined, true);
 
   // Iconic Sweeping Royal-Blue ACP Facade Zone & Diagonal Ribbon Wing (exact Photos 1, 2, 3, 5!)
   // Bold projecting royal-blue roof eaves cornice wrapping entire massive roofline (y = 12.85 .. 13.6m)
   addBox(blueBldg, 13.75, 0.76, 23.75, -13.92, 13.22, -92.15, royalBlueMat, undefined, true);
   // Wide royal-blue central ACP block (z = -99.8 .. -92.4, y = 6.45 .. 12.85)
   addBox(blueBldg, 0.38, 6.4, 7.4, -20.54, 9.65, -96.1, royalBlueMat, undefined, true);
-  // Signature sweeping diagonal royal-blue cladding panel angling down-South toward Circle K!
-  const blueDiagSlab = addBox(blueBldg, 0.44, 8.8, 4.6, -20.6, 8.75, -90.6, royalBlueMat, undefined, true);
-  blueDiagSlab.rotation.x = 0.36;
-  // Crisp horizontal blue lower trim band running South above Circle K
-  addBox(blueBldg, 0.34, 0.56, 9.8, -20.52, 4.82, -85.4, royalBlueMat, undefined, true);
+  // Signature sweeping diagonal royal-blue ACP cladding wing angling down-South toward Circle K (flush trapezoid, no roof/canopy overhang!)
+  const diagWingShape = new THREE.Shape();
+  diagWingShape.moveTo(-92.4, 4.58);
+  diagWingShape.lineTo(-87.0, 4.58);
+  diagWingShape.lineTo(-90.0, 12.85);
+  diagWingShape.lineTo(-92.4, 12.85);
+  diagWingShape.closePath();
+  const diagWingGeo = trackGeo(
+    new THREE.ExtrudeGeometry(diagWingShape, { depth: 0.38, bevelEnabled: false })
+  );
+  diagWingGeo.clearGroups();
+  const blueDiagWing = new THREE.Mesh(diagWingGeo, royalBlueMat);
+  blueDiagWing.rotation.y = -Math.PI / 2;
+  blueDiagWing.position.set(-20.35, 0, 0);
+  blueDiagWing.castShadow = true;
+  blueDiagWing.receiveShadow = true;
+  blueBldg.add(blueDiagWing);
+  // Crisp horizontal blue lower trim band running South above Circle K (abuts diagonal wing cleanly at z = -87.0, zero z-fighting!)
+  addBox(blueBldg, 0.38, 0.56, 6.5, -20.54, 4.86, -83.75, royalBlueMat, undefined, true);
 
   // Continuous Horizontal L3 Aluminum Strip Windows across BOTH North wing & South wing directly above Circle K (Photo 1 & 2!)
   for (const [wz, wd] of [
@@ -1553,7 +1567,7 @@ export function buildDipatiUkurOppositeSmartBlock(
     jackalEmblemMat
   );
   emblemFace.rotation.y = -Math.PI / 2;
-  emblemFace.position.set(-20.86, 7.2, -89.8);
+  emblemFace.position.set(-20.77, 7.2, -90.4);
   blueBldg.add(emblemFace);
 
   // Large Pale-White 4-Sided Rectangular Hipped Roof matching Satellite Photo 4 (x = -20.5 .. -7.2, z = -103.8 .. -80.5, y = 13.6 .. 15.8m)

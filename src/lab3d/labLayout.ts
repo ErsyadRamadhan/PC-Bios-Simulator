@@ -18,6 +18,21 @@ export const COURTYARD_PARKING_EXTRA_DEPTH = 17.0 + COURTYARD_RAMP_AND_CLASS_SHI
 export const COURTYARD_EAST_BUILDING_OFFSET = 2.6;
 export const COURTYARD_EAST_WING_Z_OFFSET = 15.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
 export const COURTYARD_UPPER_Y = 1.18;
+/** Lab room & front veranda floor sits 500mm (0.50m) lower than the outer lower courtyard (y = 0). */
+export const LAB_FLOOR_Y = -0.5;
+export const LAB_VERANDA_BOUNDS = {
+  minX: -7.6,
+  maxX: 10.2,
+  minZ: ROOM_DEPTH / 2,
+  maxZ: 10.6,
+} as const;
+/** 3-step concrete staircase at the West-left corner (facing Lab from courtyard) climbing 500mm (-0.50m -> 0.0m). */
+export const LAB_VERANDA_STAIR_BOUNDS = {
+  minX: -6.55,
+  maxX: -4.55,
+  minZ: 9.64,
+  maxZ: 10.6,
+} as const;
 export const COURTYARD_RESTROOM_TERRACE_Y = COURTYARD_UPPER_Y + 0.16;
 export const COURTYARD_L2_FLOOR_Y = COURTYARD_UPPER_Y + 3.79; // 4.97m (matches L2 skybridge & classroom floor top)
 export const COURTYARD_BLUE_STAIR_BOUNDS = {
@@ -294,7 +309,30 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return COURTYARD_UPPER_Y + 0.08;
   }
 
-  if (z <= ROOM_DEPTH / 2 + 0.2) return 0;
+  if (z <= ROOM_DEPTH / 2 + 0.2) {
+    return x >= LAB_VERANDA_BOUNDS.minX && x <= LAB_VERANDA_BOUNDS.maxX ? LAB_FLOOR_Y : 0;
+  }
+
+  // 3-step concrete staircase at the West-left corner of the Lab veranda climbing 500mm (-0.50m -> 0.0m)
+  if (
+    x >= LAB_VERANDA_STAIR_BOUNDS.minX &&
+    x <= LAB_VERANDA_STAIR_BOUNDS.maxX &&
+    z >= LAB_VERANDA_STAIR_BOUNDS.minZ &&
+    z <= LAB_VERANDA_STAIR_BOUNDS.maxZ
+  ) {
+    const span = LAB_VERANDA_STAIR_BOUNDS.maxZ - LAB_VERANDA_STAIR_BOUNDS.minZ;
+    const t = Math.max(0, Math.min(1, (z - LAB_VERANDA_STAIR_BOUNDS.minZ) / span));
+    return LAB_FLOOR_Y * (1 - t);
+  }
+
+  // Sunken Lab front veranda (selasar teras Lab, -0.50m below lower courtyard)
+  if (
+    x >= LAB_VERANDA_BOUNDS.minX &&
+    x <= LAB_VERANDA_BOUNDS.maxX &&
+    z <= LAB_VERANDA_BOUNDS.maxZ
+  ) {
+    return LAB_FLOOR_Y;
+  }
 
   // Climbable blue staircase (East KELAS wing): rises smoothly from terrace (1.34m) to L2 deck (4.97m)
   if (isOnCourtyardBlueStairs(x, z)) {
@@ -343,7 +381,7 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
 
 export const SPAWN_POSE = {
   x: 0,
-  y: PLAYER_EYE_HEIGHT,
+  y: LAB_FLOOR_Y + PLAYER_EYE_HEIGHT,
   z: 5.9,
   yaw: 0,
   pitch: -0.06,
@@ -405,8 +443,8 @@ export const POS_SATPAM_PORTAL_POSE = {
 } as const;
 
 export const LECTURER_SEAT_POSE = {
-  pos: { x: 3.7, y: 1.24, z: -6.78 },
-  lookAt: { x: 0.4, y: 1.08, z: 1.2 },
+  pos: { x: 3.7, y: LAB_FLOOR_Y + 1.24, z: -6.78 },
+  lookAt: { x: 0.4, y: LAB_FLOOR_Y + 1.08, z: 1.2 },
 } as const;
 
 export const WORKSTATION_SLOTS: readonly WorkstationSlot[] = WORKSTATION_IDS.map((pcId, index) => {
@@ -423,22 +461,22 @@ export const WORKSTATION_SLOTS: readonly WorkstationSlot[] = WORKSTATION_IDS.map
     z,
     monitorWorldPos: {
       x: x + MONITOR_LOCAL_POS.x,
-      y: MONITOR_LOCAL_POS.y,
+      y: LAB_FLOOR_Y + MONITOR_LOCAL_POS.y,
       z: z + MONITOR_LOCAL_POS.z,
     },
     operatorCamPos: {
       x: x - 0.09,
-      y: 1.015,
+      y: LAB_FLOOR_Y + 1.015,
       z: z + 0.52,
     },
     operatorLookAt: {
       x: x - 0.1,
-      y: 0.915,
+      y: LAB_FLOOR_Y + 0.915,
       z: z - 0.1,
     },
     approachPos: {
       x: x - 0.1,
-      y: PLAYER_EYE_HEIGHT,
+      y: LAB_FLOOR_Y + PLAYER_EYE_HEIGHT,
       z: z + 1.15,
     },
   };
@@ -461,14 +499,14 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'lab-ext-west-bay', minX: -7.6, maxX: -5.2, minZ: -7.6, maxZ: 7.55 },
   { id: 'lab-ext-east-bay', minX: 5.2, maxX: 10.2, minZ: -7.6, maxZ: 7.55 },
   { id: 'lab-ext-north-shell', minX: -7.6, maxX: 10.2, minZ: -8.0, maxZ: -7.45 },
-  // Veranda concrete pillars along z = 9.25 (clear wide opening in front of doorway x = -3.75)
-  { id: 'veranda-pillar-1', minX: -7.0, maxX: -6.6, minZ: 9.05, maxZ: 9.45 },
-  { id: 'veranda-pillar-2', minX: -1.8, maxX: -1.4, minZ: 9.05, maxZ: 9.45 },
-  { id: 'veranda-pillar-3', minX: 2.8, maxX: 3.2, minZ: 9.05, maxZ: 9.45 },
-  { id: 'veranda-pillar-4', minX: 7.2, maxX: 7.6, minZ: 9.05, maxZ: 9.45 },
-  // Veranda edge parked scooters (Photo 1 right of Lab door)
-  { id: 'veranda-bikes-1', minX: 0.1, maxX: 2.4, minZ: 9.5, maxZ: 10.75 },
-  { id: 'veranda-bikes-2', minX: 4.1, maxX: 6.5, minZ: 9.5, maxZ: 10.75 },
+  // Veranda concrete pillars along z = 10.25 (clear wide opening in front of doorway x = -3.75)
+  { id: 'veranda-pillar-1', minX: -7.0, maxX: -6.6, minZ: 10.05, maxZ: 10.45 },
+  { id: 'veranda-pillar-2', minX: -1.8, maxX: -1.4, minZ: 10.05, maxZ: 10.45 },
+  { id: 'veranda-pillar-3', minX: 2.8, maxX: 3.2, minZ: 10.05, maxZ: 10.45 },
+  { id: 'veranda-pillar-4', minX: 7.2, maxX: 7.6, minZ: 10.05, maxZ: 10.45 },
+  // Veranda edge parked scooters (Photo 1 right of Lab door, set back cleanly on y=0 courtyard pavers outside z=10.6 step)
+  { id: 'veranda-bikes-1', minX: 0.1, maxX: 2.4, minZ: 11.0, maxZ: 12.3 },
+  { id: 'veranda-bikes-2', minX: 4.1, maxX: 6.5, minZ: 11.0, maxZ: 12.3 },
   // Light Blue "Tempat HIMA UNIKOM" building flush South of Unikommart (z = 3.8..11.2, opens South onto Lorong HIMA)
   { id: 'old-terracotta-building', minX: -23.2, maxX: -10.2, minZ: 3.8, maxZ: 11.2 },
   // Open LORONG rear Fotokopi & Kios Kopi Kampus enclosure + counter + photocopier
@@ -520,7 +558,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'luar-lab-east-bikes', minX: 18.2, maxX: 20.4, minZ: 10.8, maxZ: 19.8 },
   // 3 LUAR LAB tree-ring concrete benches in the denah 2+1 triangle formation
   { id: 'tree-bench-east', minX: 3.4, maxX: 5.8, minZ: 13.6, maxZ: 16.0 },
-  { id: 'tree-bench-center', minX: 3.4, maxX: 5.8, minZ: 22.0, maxZ: 24.4 },
+  { id: 'tree-bench-center', minX: 3.4, maxX: 5.8, minZ: 25.0, maxZ: 27.4 },
   { id: 'tree-bench-west', minX: -6.4, maxX: -4.0, minZ: 17.8, maxZ: 20.2 },
   // Weathered concrete bollard post (Photo 1 center-right)
   { id: 'courtyard-concrete-bollard', minX: -1.9, maxX: -1.3, minZ: 18.9 + COURTYARD_SOUTH_OFFSET, maxZ: 19.5 + COURTYARD_SOUTH_OFFSET },
@@ -540,10 +578,11 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: 26.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: 26.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'car-black-suv', minX: -23.7, maxX: -21.4, minZ: 26.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 29.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
-  // South Car Row & Covered Shelter (Yellow Hatchback, Dark Gray MPV, Black SUV, Teal-Blue Atoz)
-  { id: 'car-yellow-hatchback', minX: -14.7, maxX: -12.5, minZ: 34.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 38.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  { id: 'car-sw-shelter-row', minX: -25.0, maxX: -15.4, minZ: 34.6 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 39.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  { id: 'car-teal-atoz', minX: -11.45, maxX: -9.35, minZ: 34.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 38.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // South Car Row (Covered Shelter SUV + 3 cars parked directly in front of South yellow Pembatas Parkir)
+  { id: 'car-sw-shelter-row', minX: -21.55, maxX: -19.25, minZ: 34.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 39.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  { id: 'car-gray-mpv', minX: -6.95, maxX: -4.95, minZ: 27.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 32.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  { id: 'car-yellow-hatchback', minX: -3.25, maxX: -1.25, minZ: 27.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 32.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  { id: 'car-teal-atoz', minX: 0.55, maxX: 2.35, minZ: 28.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 32.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Continuous South yellow Pembatas Parkir + PARKIR MOTOR row (leaves open SPACE MOTOR bay behind it walkable!)
   { id: 'south-parking-divider-and-bikes', minX: -8.6, maxX: 15.45, minZ: 32.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 35.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Outer expanded perimeter walls — West car lot wall split around open Kampus Dago UNIKOM Main Gate

@@ -1309,12 +1309,6 @@ export function buildUnikomSmartBuilding(
   const bougainvilleaMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xde6f58, roughness: 0.72 })
   );
-  const kambojaWhiteMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf7f5e8, roughness: 0.65 })
-  );
-  const kambojaBarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8c877c, roughness: 0.88 })
-  );
   const trunkMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x4b3a2b, roughness: 0.9 })
   );
@@ -1726,7 +1720,6 @@ export function buildUnikomSmartBuilding(
   const leafGeo = trackGeo(createCrossedBotanicalCardGeometry(0.42));
   const bloomGeo = trackGeo(createCrossedBotanicalCardGeometry(0.22));
   const kambojaBloomMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0xfefce8, 0.72));
-  void kambojaWhiteMat;
   for (let i = 0; i < 42; i += 1) {
     const bx = -57.92 + overhangRng() * 0.68; // -57.92..-57.24 (always cleanly in front of eastFaceX = -58.20!)
     const by = SW_Y + 0.42 + overhangRng() * 1.95;
@@ -2551,33 +2544,6 @@ export function buildUnikomSmartBuilding(
     gardenGroup.add(g);
   };
 
-  // Helper: Slender forked white-blossoming Plumeria / Kamboja tree (Photos 2, 3, 4!)
-  const addKambojaTree = (x: number, y: number, z: number, scale = 1.0) => {
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    const fork = new THREE.Vector3(0, 1.35 * scale, 0);
-    connectSegment(g, new THREE.Vector3(0, 0, 0), fork, 0.08 * scale, 0.13 * scale, kambojaBarkMat, 7);
-    const tips: Array<[number, number, number]> = [
-      [-0.65, 2.55, -0.45],
-      [0.58, 2.75, 0.42],
-      [-0.25, 2.95, 0.62],
-      [0.35, 2.65, -0.58],
-      [0.0, 3.15, 0.05],
-    ];
-    for (let i = 0; i < tips.length; i += 1) {
-      const tip = new THREE.Vector3(tips[i][0] * scale, tips[i][1] * scale, tips[i][2] * scale);
-      connectSegment(g, fork, tip, 0.04 * scale, 0.07 * scale, kambojaBarkMat, 6);
-      for (let f = 0; f < 4; f += 1) {
-        const ang = (f / 4) * Math.PI * 2;
-        const puff = new THREE.Mesh(bonsaiPuffGeo, f % 2 === 0 ? kambojaWhiteMat : bonsaiMidMat);
-        puff.position.set(tip.x + Math.cos(ang) * 0.26 * scale, tip.y + 0.1 * scale, tip.z + Math.sin(ang) * 0.26 * scale);
-        puff.scale.set(0.72 * scale, 0.52 * scale, 0.72 * scale);
-        g.add(puff);
-      }
-    }
-    gardenGroup.add(g);
-  };
-
   // Helper: Realistic leafy shrub mound with delicate small coral Bougainvillea blossom specks (NO giant orange ovals!)
   const addBougainvilleaMound = (x: number, y: number, z: number, scale = 1.0, seed = 1) => {
     const rng = createRng(7100 + seed * 31);
@@ -2937,9 +2903,7 @@ export function buildUnikomSmartBuilding(
   addCloudBonsaiTree(-49.8, SW_Y + 0.36, -109.2, 1.08, 10, false);
   addCloudBonsaiTree(-49.85, SW_Y + 0.36, -112.2, 0.94, 11, false);
 
-  // 2 White-blossoming Plumeria / Kamboja trees + 2 realistic subtle Bougainvillea mounds
-  addKambojaTree(-49.55, SW_Y + 0.36, -107.8, 1.05);
-  addKambojaTree(-49.4, SW_Y + 0.36, -112.8, 0.96);
+  // 2 realistic subtle Bougainvillea mounds
   addBougainvilleaMound(-50.0, SW_Y + 0.36, -75.8, 1.02, 1);
   addBougainvilleaMound(-50.1, SW_Y + 0.36, -109.6, 1.12, 2);
 

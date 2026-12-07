@@ -382,7 +382,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
 
   // Continuous rear structural shell + L2 slab + roof parapet behind recessed bays (x = -59.5 .. -53.8)
   addBox(rukoStrip1Group, 5.8, 8.2, 44.8, -56.6, SW_Y + 4.1, -169.6, whiteWallMat);
-  addBox(rukoStrip1Group, 11.8, 0.34, 44.8, -53.6, SW_Y + 3.85, -169.6, darkConcreteMat);
+  addBox(rukoStrip1Group, 11.2, 0.34, 44.8, -53.9, SW_Y + 3.85, -169.6, darkConcreteMat);
   addBox(rukoStrip1Group, 12.0, 0.48, 45.0, -53.6, SW_Y + 8.34, -169.6, darkSteelMat);
   // Concrete forecourt apron connecting flush to West sidewalk (-47.2)
   addBox(rukoStrip1Group, 6.8, 0.12, 44.8, -50.6, SW_Y - 0.06, -169.6, concreteFloorMat);

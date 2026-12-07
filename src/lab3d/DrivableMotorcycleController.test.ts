@@ -5,6 +5,7 @@ import {
   MOTORCYCLE_NORMAL_TOP_SPEED,
   MOTORCYCLE_REVERSE_MAX_SPEED,
   computeDismountOffset,
+  computeTwoBoneIkElbow,
   computeWorldYawFromBikeRoot,
   createInitialMotorcyclePhysics,
   getRiderSeatOffsets,
@@ -150,7 +151,20 @@ describe('DrivableMotorcycleController', () => {
 
     const sportOffsets = getRiderSeatOffsets('SPORT');
     const maticOffsets = getRiderSeatOffsets('MATIC');
+    const streetOffsets = getRiderSeatOffsets('STREET');
+    const scoopyOffsets = getRiderSeatOffsets('SCOOPY_RETRO');
     expect(sportOffsets.torsoForwardPitch).toBeGreaterThan(maticOffsets.torsoForwardPitch);
+    expect(streetOffsets.handlebarGrip.y).toBeGreaterThan(maticOffsets.handlebarGrip.y);
+    expect(scoopyOffsets.handlebarGrip.x).toBeGreaterThan(maticOffsets.handlebarGrip.x);
+
+    // Exact 2-bone IK preserves bone lengths & bends elbow downward toward poleDir
+    const shoulder = new THREE.Vector3(0.16, 1.0, 0);
+    const target = new THREE.Vector3(0.29, 0.86, 0.36);
+    const pole = new THREE.Vector3(0.45, -0.88, -0.18);
+    const elbow = computeTwoBoneIkElbow(shoulder, target, 0.26, 0.24, pole, new THREE.Vector3());
+    expect(elbow.distanceTo(shoulder)).toBeCloseTo(0.26, 4);
+    expect(elbow.distanceTo(target)).toBeCloseTo(0.24, 4);
+    expect(elbow.y).toBeLessThan(shoulder.y);
   });
 
   it('registers non-traffic parked motorcycles in global registry, skips traffic bikes, and cleans up on dispose', () => {

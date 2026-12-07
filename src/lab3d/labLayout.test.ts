@@ -1088,8 +1088,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(blockedSmartLobby.x).toBe(-53.2 + sx);
 
     // 3B. Verify roadside gerobak & UNIKOM plaza planter colliders block walking through props
-    const blockedGerobak = resolvePlayerMovement(-31.6 + sx, -38.0, -30.5 + sx, -38.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedGerobak.x).toBe(-31.6 + sx);
+    const blockedGerobak = resolvePlayerMovement(-32.2 + sx, -20.1, -31.0 + sx, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedGerobak.x).toBeLessThan(-31.65 + sx);
     // Gedung Miracle open cobble paving (z = -42..-24) must have zero invisible wall between sidewalk & parked scooters/car
     const openMiraclePaving = resolvePlayerMovement(-46.8 + sx, -33.0, -49.5 + sx, -33.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(openMiraclePaving).toEqual({ x: -49.5 + sx, z: -33.0 });

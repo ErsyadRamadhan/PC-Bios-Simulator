@@ -771,6 +771,166 @@ function createPromoPosterTexture(): THREE.CanvasTexture | null {
 }
 
 /**
+ * 1:1 photo-matched weathered South side wall of Warung Nasi SPG facing the open parking lot:
+ * exposed terracotta brickwork upper story, diagonal plaster-scar roof ridge, peeling grey cement
+ * patches on the right, and cracked pale-grey lower plaster covered in Bandung street graffiti.
+ */
+function createSpgSouthWallTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(1024, 640);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+
+  // 1. Base exposed weathered Bandung red-brown brickwork across entire wall
+  ctx.fillStyle = '#6c493b';
+  ctx.fillRect(0, 0, 1024, 640);
+
+  let seed = 9143;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0xffffffff;
+  };
+
+  const brickH = 11;
+  const brickW = 28;
+  for (let row = 0; row < 40; row += 1) {
+    const y = row * brickH;
+    const offX = (row % 2) * (brickW * 0.5);
+    for (let col = -1; col < 38; col += 1) {
+      const x = col * brickW + offX;
+      const v = rand();
+      const r = Math.floor(116 + v * 36);
+      const g = Math.floor(72 + v * 26);
+      const b = Math.floor(54 + v * 22);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x + 1, y + 1, brickW - 2, brickH - 2);
+    }
+  }
+
+  // Subtle horizontal concrete tie-beams & damp vertical rain streaks on upper brick
+  ctx.fillStyle = 'rgba(130, 128, 122, 0.42)';
+  ctx.fillRect(0, 126, 1024, 14);
+  ctx.fillRect(0, 268, 1024, 16);
+  for (let i = 0; i < 65; i += 1) {
+    const sx = rand() * 1024;
+    const sy = rand() * 260;
+    const sw = 8 + rand() * 26;
+    const sh = 70 + rand() * 220;
+    const grad = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+    grad.addColorStop(0, 'rgba(32, 26, 22, 0.28)');
+    grad.addColorStop(1, 'rgba(32, 26, 22, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(sx, sy, sw, sh);
+  }
+
+  // 2. Large weathered peeling grey cement plaster patch on upper-right edge (exact Image 1!)
+  ctx.fillStyle = '#9b9c96';
+  ctx.beginPath();
+  ctx.moveTo(860, 12);
+  ctx.lineTo(1024, 0);
+  ctx.lineTo(1024, 430);
+  ctx.lineTo(845, 425);
+  ctx.lineTo(868, 320);
+  ctx.lineTo(830, 240);
+  ctx.lineTo(875, 160);
+  ctx.lineTo(842, 82);
+  ctx.closePath();
+  ctx.fill();
+
+  // Peeling weathered grey plaster across middle-left & diagonal former-roofline ridge
+  ctx.fillStyle = '#8f918c';
+  ctx.beginPath();
+  ctx.moveTo(0, 355);
+  ctx.lineTo(190, 305);
+  ctx.lineTo(390, 215);
+  ctx.lineTo(545, 295);
+  ctx.lineTo(685, 245);
+  ctx.lineTo(790, 340);
+  ctx.lineTo(1024, 340);
+  ctx.lineTo(1024, 640);
+  ctx.lineTo(0, 640);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cracked pale-grey plastered lower wall band (y = 395 .. 640)
+  ctx.fillStyle = '#b4b6b0';
+  ctx.fillRect(0, 405, 1024, 235);
+  ctx.fillStyle = '#6c6e68';
+  ctx.fillRect(0, 400, 1024, 10);
+
+  // Peeling mortar patches & exposed raw brick scars showing through lower plaster
+  for (let i = 0; i < 42; i += 1) {
+    const px = rand() * 1024;
+    const py = 260 + rand() * 360;
+    const pw = 18 + rand() * 68;
+    const ph = 14 + rand() * 54;
+    ctx.fillStyle = rand() > 0.45 ? 'rgba(92, 88, 80, 0.34)' : 'rgba(205, 206, 200, 0.32)';
+    ctx.fillRect(px, py, pw, ph);
+  }
+  // Dark damp splash & grime along ground base
+  const baseGrad = ctx.createLinearGradient(0, 560, 0, 640);
+  baseGrad.addColorStop(0, 'rgba(35, 34, 30, 0)');
+  baseGrad.addColorStop(1, 'rgba(28, 28, 25, 0.55)');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 560, 1024, 80);
+
+  // 3. Authentic Bandung black-and-white street graffiti throw-ups & tags across lower plaster (Image 1!)
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  const drawBubbleThrowup = (txt: string, x: number, y: number, size: number, tilt: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.font = `900 ${size}px "Arial Black", Impact, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Black outer shadow
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#18181b';
+    ctx.strokeText(txt, 5, 5);
+    // Chunky pale-white fill
+    ctx.fillStyle = '#d4d6d1';
+    ctx.fillText(txt, 0, 0);
+    // Crisp dark outline
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#111317';
+    ctx.strokeText(txt, 0, 0);
+    ctx.restore();
+  };
+
+  drawBubbleThrowup('BO', 470, 530, 118, -0.05);
+  drawBubbleThrowup('DK', 690, 535, 122, 0.04);
+  drawBubbleThrowup('SM', 845, 540, 106, -0.03);
+  drawBubbleThrowup('GU', 210, 510, 74, 0.06);
+
+  // Upper tags ("WERN.", scribbles, smiling doodle character — exact Image 1 vibe!)
+  ctx.fillStyle = '#18181b';
+  ctx.font = 'italic 900 32px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('WERN.', 525, 444);
+  ctx.font = 'italic 800 28px Georgia, serif';
+  ctx.fillText('vinhsow', 765, 456);
+  ctx.fillText('SEKE', 908, 478);
+
+  // Cute round smiley character doodle above 'DK'
+  ctx.strokeStyle = '#18181b';
+  ctx.lineWidth = 4;
+  ctx.fillStyle = '#d4d6d1';
+  ctx.beginPath();
+  ctx.arc(732, 466, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#18181b';
+  ctx.beginPath();
+  ctx.arc(725, 461, 3, 0, Math.PI * 2);
+  ctx.arc(739, 461, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(732, 468, 10, 0.15, Math.PI - 0.15);
+  ctx.stroke();
+
+  return configureClampTex(canvas);
+}
+
+/**
  * Builds the 100% photo-faithful, 3-story, enterable **Warung Nasi SPG** (`Jl. Dipatiukur No. 116`)
  * immediately South (`+Z`) of BNI ATM / Gedung Miracle UNIKOM along Jl. Dipati Ukur.
  */
@@ -1763,6 +1923,169 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
   l2Group.add(bladeGroup);
 
   root.add(l2Group);
+
+  // =========================================================================
+  // 5B. 1:1 PHOTO-MATCHED WEATHERED SOUTH SIDE WALL (FACING OPEN PARKING LOT)
+  //     Exposed red-brown brickwork, peeling grey plaster, street graffiti,
+  //     4 recessed windows with corrugated zinc rain awnings & glass-block vents,
+  //     3D white AC outdoor condenser, leaning wooden board & wall vine shrub!
+  // =========================================================================
+  const southWallGroup = new THREE.Group();
+  southWallGroup.name = 'WarungSpgSouthWeatheredWall';
+
+  const southWallTex = trackTex(createSpgSouthWallTexture());
+  const southWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: southWallTex ? 0xffffff : 0x8b6755,
+      map: southWallTex ?? undefined,
+      roughness: 0.9,
+      metalness: 0.03,
+    })
+  );
+  const zincAwningMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.68, metalness: 0.42 })
+  );
+  const glassBlockMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.35, metalness: 0.25 })
+  );
+  const deepCavityMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.92 })
+  );
+  const warmRoomHintMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xb45309,
+      emissive: 0x92400e,
+      emissiveIntensity: 0.45,
+      roughness: 0.5,
+    })
+  );
+  const wallVineMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.88 })
+  );
+
+  // Full-span weathered brick + peeling plaster + street graffiti mural panel flush on South facade (z = -20.17)
+  const southFaceZ = -20.17;
+  const southMural = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(DEPTH_X, 7.72)),
+    southWallMat
+  );
+  southMural.position.set(BODY_CX, SW_Y + 3.86, southFaceZ);
+  southMural.receiveShadow = true;
+  southWallGroup.add(southMural);
+
+  // Helper for recessed dark 3D windows + optional sloped corrugated zinc rain awning & glass-block vent
+  const addSouthWindow = (
+    wx: number,
+    wy: number,
+    w: number,
+    h: number,
+    opts: { awning?: boolean; glassBlock?: boolean; warmLamp?: boolean } = {}
+  ) => {
+    addBox(southWallGroup, w + 0.14, h + 0.14, 0.09, wx, SW_Y + wy, southFaceZ + 0.02, darkCharcoalMat);
+    addBox(southWallGroup, w, h, 0.06, wx, SW_Y + wy, southFaceZ + 0.04, deepCavityMat);
+    if (opts.warmLamp) {
+      addBox(southWallGroup, 0.28, 0.42, 0.04, wx - 0.12, SW_Y + wy - 0.24, southFaceZ + 0.055, warmRoomHintMat);
+    }
+    if (opts.awning) {
+      const awning = addBox(
+        southWallGroup,
+        w + 0.36,
+        0.045,
+        0.48,
+        wx,
+        SW_Y + wy + h * 0.5 + 0.14,
+        southFaceZ + 0.24,
+        zincAwningMat
+      );
+      awning.rotation.x = 0.28;
+    }
+    if (opts.glassBlock) {
+      addBox(
+        southWallGroup,
+        Math.min(w * 0.82, 1.05),
+        0.34,
+        0.07,
+        wx,
+        SW_Y + wy + h * 0.5 + 0.44,
+        southFaceZ + 0.025,
+        glassBlockMat
+      );
+    }
+  };
+
+  // 4 photo-accurate recessed South-wall windows matching Image 1
+  addSouthWindow(-60.8, 6.28, 0.92, 1.05, {});
+  addSouthWindow(-58.4, 4.18, 0.96, 1.08, { awning: true, glassBlock: true });
+  addSouthWindow(-56.1, 4.42, 0.98, 1.12, { awning: true });
+  addSouthWindow(-53.45, 4.55, 2.02, 1.32, { glassBlock: true, warmLamp: true });
+  // Additional upper-left glass-block ventilation louvers
+  addBox(southWallGroup, 0.72, 0.34, 0.07, -60.15, SW_Y + 4.95, southFaceZ + 0.025, glassBlockMat);
+  addBox(southWallGroup, 0.64, 0.46, 0.07, -62.1, SW_Y + 6.05, southFaceZ + 0.025, glassBlockMat);
+
+  // 3D White AC Outdoor Condenser Unit mounted on steel L-brackets (left-middle wall)
+  const acX = -61.15;
+  const acY = SW_Y + 4.62;
+  addBox(southWallGroup, 0.68, 0.48, 0.28, acX, acY, southFaceZ + 0.16, whiteWindowTrimMat, undefined, true);
+  const acFan = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 14)),
+    deepCavityMat
+  );
+  acFan.rotation.x = Math.PI / 2;
+  acFan.position.set(acX - 0.1, acY, southFaceZ + 0.3);
+  southWallGroup.add(acFan);
+  for (const bx of [-0.24, 0.24]) {
+    addBox(southWallGroup, 0.04, 0.04, 0.3, acX + bx, acY - 0.26, southFaceZ + 0.15, darkCharcoalMat);
+  }
+
+  // Leaning white wooden board / frame with diagonal battens against lower graffiti wall (exact Image 1!)
+  const battenWoodMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.85 })
+  );
+  const leaningBoard = new THREE.Group();
+  leaningBoard.position.set(-59.35, SW_Y + 0.52, southFaceZ + 0.18);
+  leaningBoard.rotation.x = -0.15;
+  addBox(leaningBoard, 1.18, 0.94, 0.045, 0, 0, 0, whiteWindowTrimMat, undefined, true);
+  addBox(leaningBoard, 1.22, 0.05, 0.06, 0, 0.47, 0.01, battenWoodMat);
+  addBox(leaningBoard, 1.22, 0.05, 0.06, 0, -0.47, 0.01, battenWoodMat);
+  for (const lx of [-0.58, -0.18, 0.18, 0.58]) {
+    addBox(leaningBoard, 0.045, 0.98, 0.06, lx, 0, 0.01, battenWoodMat);
+  }
+  southWallGroup.add(leaningBoard);
+
+  // Draped white electrical conduit/cables hugging lower-mid plaster wall horizontally
+  for (const [y0, yMid, y1, x0, x1] of [
+    [3.15, 2.78, 3.02, -63.6, -57.2],
+    [2.72, 2.95, 2.58, -59.5, -52.2],
+    [5.2, 4.15, 4.75, -63.6, -61.2],
+  ] as const) {
+    const conduitCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(x0, SW_Y + y0, southFaceZ + 0.04),
+      new THREE.Vector3((x0 + x1) * 0.5, SW_Y + yMid, southFaceZ + 0.08),
+      new THREE.Vector3(x1, SW_Y + y1, southFaceZ + 0.04)
+    );
+    southWallGroup.add(
+      new THREE.Mesh(
+        trackGeo(new THREE.TubeGeometry(conduitCurve, 12, 0.018, 4, false)),
+        whiteWindowTrimMat
+      )
+    );
+  }
+
+  // Wall-clinging green vine shrub beside the left AC condenser
+  const vineGeo = trackGeo(new THREE.DodecahedronGeometry(0.32, 0));
+  for (const [vx, vy, sc] of [
+    [-62.15, 4.75, 1.15],
+    [-62.45, 4.35, 1.05],
+    [-61.95, 4.25, 0.9],
+    [-62.3, 3.9, 0.85],
+  ] as const) {
+    const vCluster = new THREE.Mesh(vineGeo, wallVineMat);
+    vCluster.position.set(vx, SW_Y + vy, southFaceZ + 0.16);
+    vCluster.scale.set(sc * 1.1, sc * 1.25, sc * 0.55);
+    southWallGroup.add(vCluster);
+  }
+
+  root.add(southWallGroup);
 
   // =========================================================================
   // 6. FLOOR 3: CORRUGATED MID CANOPY + DUSTY-PINK ATTIC + DARK CORRUGATED ROOF (y = 7.72 .. 12.25m)

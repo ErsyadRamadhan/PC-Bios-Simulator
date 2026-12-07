@@ -558,7 +558,7 @@ function createCafeBilliardSignTexture(
 }
 
 /**
- * Photos 1, 3, 4, 5 exact golden-yellow vertical "IN" sign with white circle mounted on South end of Forklik's mesh fence.
+ * Photo-exact black vertical "MASUK ->" sign with golden-yellow lettering & arrow mounted on South end of Forklik's mesh fence.
  */
 function createYellowInSignTexture(
   trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
@@ -567,23 +567,31 @@ function createYellowInSignTexture(
   if (!created) return null;
   const { canvas, ctx } = created;
 
-  ctx.fillStyle = '#eab308';
+  ctx.fillStyle = '#181a1f';
   ctx.fillRect(0, 0, 128, 256);
-  ctx.strokeStyle = '#fef08a';
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#eab308';
+  ctx.lineWidth = 5;
   ctx.strokeRect(4, 4, 120, 248);
 
-  // White circle badge with crisp grey/black "IN" lettering
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.arc(64, 128, 42, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#64748b';
+  // Vertical stacked golden-yellow "M A S U K" lettering + right-pointing arrow
+  ctx.fillStyle = '#facc15';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 36px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('IN', 64, 130);
+  ctx.font = '900 32px "Segoe UI", Arial, sans-serif';
+  const letters = ['M', 'A', 'S', 'U', 'K'];
+  letters.forEach((ch, idx) => {
+    ctx.fillText(ch, 64, 34 + idx * 32);
+  });
+
+  // Bold right arrow pointing toward Forklik South driveway (+Z)
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(28, 206, 44, 14);
+  ctx.beginPath();
+  ctx.moveTo(70, 190);
+  ctx.lineTo(106, 213);
+  ctx.lineTo(70, 236);
+  ctx.closePath();
+  ctx.fill();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -2289,11 +2297,12 @@ export function buildDipatiUkurOppositeSmartBlock(
   forklikSign.position.set(-27.82, 1.58, -76.9);
   forklikGroup.add(forklikSign);
 
-  // FOREGROUND SIDEWALK: 3 Concrete Seating Cubes (Photo 3 left-center), 2 Raised Botanical Tree Planters & Wide 6.4m Striped Driveway Apron!
+  // FOREGROUND SIDEWALK: 4 Weathered Concrete Seating Cubes clustered right in front of the yellow "Forklik" emblem (Photo 2!)
   for (const [cx, cz] of [
-    [-28.72, -83.1],
-    [-28.72, -82.0],
-    [-28.28, -82.55],
+    [-28.88, -78.1],
+    [-28.88, -77.15],
+    [-28.36, -77.95],
+    [-28.36, -76.95],
   ] as const) {
     addBox(forklikGroup, 0.46, 0.46, 0.46, cx, 0.23, cz, darkConcreteMat, undefined, true);
   }
@@ -2427,9 +2436,6 @@ export function buildDipatiUkurOppositeSmartBlock(
   addStreetCart(-29.15, -111.7, sempolMat, darkWoodMat, true);
   addStreetCart(-29.15, -109.4, brewMat, royalBlueMat, false);
   addStreetCart(-29.15, -107.0, kpapsMat, circleKRedMat, false);
-
-  // Small street-side coffee trike cart tucked on North edge beside Forklik (clear of yellow Forklik sign & wide South IN driveway!)
-  addStreetCart(-29.1, -86.6, brewMat, brightWhiteMat, false);
 
   group.add(gerobaksGroup);
 

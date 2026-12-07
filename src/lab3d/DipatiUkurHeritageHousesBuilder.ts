@@ -321,40 +321,6 @@ function createCamelPurplePosterTexture(
 }
 
 /**
- * Photo 1 far-left bright orange sidewalk snack display cart ("CIRENG / CILOK BANDUNG").
- */
-function createOrangeSnackCartTexture(
-  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
-  const created = makeCanvas(256, 256);
-  if (!created) return null;
-  const { canvas, ctx } = created;
-
-  ctx.fillStyle = '#ea580c';
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = '#fed7aa';
-  ctx.fillRect(18, 22, 220, 146);
-  ctx.strokeStyle = '#9a3412';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(18, 22, 220, 146);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#9a3412';
-  ctx.font = '900 38px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('CIRENG', 128, 76);
-  ctx.fillStyle = '#c2410c';
-  ctx.font = '900 34px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('ISI AYAM', 128, 122);
-  ctx.fillStyle = '#fff7ed';
-  ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('RP 2.500 / PCS', 128, 218);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return trackTex(tex);
-}
-
-/**
  * Photo 3 far-right vertical white roadside campaign/community board beside utility pole.
  */
 function createElectionPosterTexture(
@@ -599,7 +565,6 @@ export function buildDipatiUkurHeritageHouses(
   const dijualTex = createDijualSignTexture(trackTex);
   const noParkTex = createNoParkingSignTexture(trackTex);
   const camelPosterTex = createCamelPurplePosterTexture(trackTex);
-  const orangeCartTex = createOrangeSnackCartTexture(trackTex);
   const electionPosterTex = createElectionPosterTexture(trackTex);
 
   // Shared PBR materials
@@ -675,14 +640,6 @@ export function buildDipatiUkurHeritageHouses(
   const whitePaintMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xebeff2, roughness: 0.72, metalness: 0.04 })
   );
-  const tarpCanvasMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xd8d7ce,
-      roughness: 0.86,
-      metalness: 0.02,
-      side: THREE.DoubleSide,
-    })
-  );
   const drumBlueMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.08 })
   );
@@ -697,9 +654,6 @@ export function buildDipatiUkurHeritageHouses(
   );
   const yellowBannerMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 })
-  );
-  const orangeMetalMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.48, metalness: 0.16 })
   );
 
   // High-detail alpha-cutout botanical foliage textures & materials (ZERO low-poly dodecahedron blobs!)
@@ -767,13 +721,6 @@ export function buildDipatiUkurHeritageHouses(
       map: camelPosterTex ?? undefined,
       roughness: 0.44,
       side: THREE.DoubleSide,
-    })
-  );
-  const orangeCartMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: orangeCartTex ?? undefined,
-      roughness: 0.44,
     })
   );
   const electionPosterMat = trackMat(
@@ -1362,77 +1309,6 @@ export function buildDipatiUkurHeritageHouses(
   npDisc.position.set(-31.48, 2.78, -38.85);
   npDisc.rotation.y = -Math.PI / 2;
   propsGroup.add(npDisc);
-
-  // Photo 1 far-left bright orange sidewalk snack cart ("CIRENG ISI AYAM", z = -45.5)
-  const orangeCart = new THREE.Group();
-  orangeCart.position.set(-31.12, 0, -45.55);
-  addBox(orangeCart, 0.68, 0.92, 0.92, 0, 0.54, 0, orangeMetalMat, true, true);
-  addBox(orangeCart, 0.62, 0.56, 0.86, 0, 1.24, 0, windowGlassMat);
-  addBox(orangeCart, 0.72, 0.07, 0.96, 0, 1.54, 0, orangeMetalMat);
-  const ocFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.84, 0.84)), orangeCartMat);
-  ocFace.position.set(-0.35, 0.56, 0);
-  ocFace.rotation.y = -Math.PI / 2;
-  orangeCart.add(ocFace);
-  propsGroup.add(orangeCart);
-
-  // =========================================================================
-  // 6. PHOTO 1 HYPER-DETAILED 3-WHEELED CARGO MOTORCYCLE (VIAR / TOSSA) AT z = -37.9
-  //    Aligned cleanly inside existing dipati-gerobak-batagor collider (z = -39.1 .. -36.9)!
-  // =========================================================================
-  const trikeGroup = new THREE.Group();
-  trikeGroup.name = 'DipatiUkurCargoTrikeViar';
-  trikeGroup.position.set(-30.68, 0, -37.9);
-
-  // Rear cargo bed steel chassis & wooden slat side walls (z = -0.92 .. +0.35)
-  addBox(trikeGroup, 1.12, 0.12, 1.56, 0, 0.52, -0.32, darkSteelMat, true, true);
-  addBox(trikeGroup, 1.12, 0.52, 0.06, 0, 0.82, -1.08, darkTimberMat, true); // Rear tailgate
-  addBox(trikeGroup, 1.12, 0.52, 0.06, 0, 0.82, 0.44, darkTimberMat, true); // Front bulkhead
-  addBox(trikeGroup, 0.06, 0.52, 1.56, -0.54, 0.82, -0.32, darkTimberMat, true);
-  addBox(trikeGroup, 0.06, 0.52, 1.56, 0.54, 0.82, -0.32, darkTimberMat, true);
-
-  // Upper tubular steel cargo cage posts + draped off-white weathered canvas/plastic tarp!
-  for (const [cx, cz] of [
-    [-0.54, -1.06],
-    [0.54, -1.06],
-    [-0.54, -0.32],
-    [0.54, -0.32],
-    [-0.54, 0.42],
-    [0.54, 0.42],
-  ] as const) {
-    addBox(trikeGroup, 0.04, 0.92, 0.04, cx, 1.48, cz, darkSteelMat);
-  }
-  addBox(trikeGroup, 1.14, 0.06, 1.58, 0, 1.94, -0.32, tarpCanvasMat, true);
-  addBox(trikeGroup, 0.04, 0.72, 1.54, -0.56, 1.58, -0.32, tarpCanvasMat);
-  addBox(trikeGroup, 0.04, 0.72, 1.54, 0.56, 1.58, -0.32, tarpCanvasMat);
-  addBox(trikeGroup, 1.12, 0.68, 0.04, 0, 1.58, -1.09, tarpCanvasMat);
-
-  // Motorcycle front half: saddle, white fuel tank, engine block, fork, headlight, handlebars
-  addBox(trikeGroup, 0.34, 0.14, 0.54, 0, 0.82, 0.72, tireRubberMat); // Saddle
-  addBox(trikeGroup, 0.34, 0.24, 0.42, 0, 0.96, 1.02, whitePaintMat, true); // White tank
-  addBox(trikeGroup, 0.3, 0.32, 0.36, 0, 0.56, 0.88, darkSteelMat); // Engine block
-  const frontFork = addBox(trikeGroup, 0.14, 0.76, 0.08, 0, 0.78, 1.24, chromeMat);
-  frontFork.rotation.x = -0.32;
-  addBox(trikeGroup, 0.66, 0.04, 0.04, 0, 1.14, 1.12, darkSteelMat); // Handlebars
-  addBox(trikeGroup, 0.18, 0.16, 0.12, 0, 1.02, 1.32, chromeMat); // Headlight
-
-  // 3 Rubber wheels (twin rear cargo wheels + single front motorcycle wheel)
-  const trikeWheelGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 12));
-  const trikeRimGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 10));
-  for (const [wx, wz] of [
-    [-0.56, -0.38],
-    [0.56, -0.38],
-    [0, 1.34],
-  ] as const) {
-    const tire = new THREE.Mesh(trikeWheelGeo, tireRubberMat);
-    tire.rotation.z = Math.PI / 2;
-    tire.position.set(wx, 0.28, wz);
-    trikeGroup.add(tire);
-    const rim = new THREE.Mesh(trikeRimGeo, silverPoleMat);
-    rim.rotation.z = Math.PI / 2;
-    rim.position.set(wx, 0.28, wz);
-    trikeGroup.add(rim);
-  }
-  propsGroup.add(trikeGroup);
 
   // =========================================================================
   // 7. PHOTO 2 VERTICAL PURPLE CAMEL POSTER & PHOTO 3 DUAL AUTHENTIC GEROBAKS

@@ -14,6 +14,15 @@ import type { WorkstationId } from '../store/workstationRegistry';
 
 export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard';
 
+export type BikeVariantId = 'MATIC' | 'MAXI' | 'SCOOPY_RETRO' | 'SPORT' | 'STREET';
+
+export interface RemoteBikeRideState {
+  variant: BikeVariantId;
+  bodyHex: number;
+  leanZ: number;
+  speed: number;
+}
+
 export type PlayerEmoteId = 'RAISE_HAND' | 'WAVE' | 'DANCE' | 'SIT_CHILL';
 
 export interface PlayerEmoteSpec {
@@ -252,6 +261,7 @@ export interface PlayerStateBroadcastPayload {
   animation_state: AnimationState;
   seated_pc_id: WorkstationId | null;
   emote?: PlayerEmoteId | null;
+  bike?: RemoteBikeRideState | null;
   sent_at: number;
 }
 

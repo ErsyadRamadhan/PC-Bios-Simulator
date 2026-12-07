@@ -4,9 +4,15 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { getWorkstationSlot, PLAYER_EYE_HEIGHT } from './labLayout';
 import type { WorkstationId } from '../store/workstationRegistry';
 import {
+  createDrivableMotorcycleVisual,
+  type DrivableMotorcycleVisualHandle,
+} from './OpenSourceMotorcycleLoader';
+import { getRiderSeatOffsets } from './DrivableMotorcycleController';
+import {
   getPlayerEmoteSpec,
   isValidPlayerEmote,
   type AnimationState,
+  type BikeVariantId,
   type GlobalPlayerRecord,
   type PlayerEmoteId,
   type PlayerStateBroadcastPayload,
@@ -126,6 +132,15 @@ function stepSpring(
   return ch.p;
 }
 
+export interface AvatarBikeRideParams {
+  variant: BikeVariantId;
+  bodyHex: number;
+  leanZ: number;
+  steer: number;
+  speed: number;
+  attachVisual?: boolean;
+}
+
 export interface LocalAvatarUpdateParams {
   playerId: string;
   avatarColor: string;
@@ -139,6 +154,7 @@ export interface LocalAvatarUpdateParams {
   jumpLanding?: number;
   airSpeed?: number;
   ragdoll?: RagdollStateParams | null;
+  bikeRide?: AvatarBikeRideParams | null;
   emote: PlayerEmoteId | null;
   dtSec: number;
 }
@@ -206,8 +222,12 @@ interface AvatarEntry {
   root: THREE.Group;
   bodyGroup: THREE.Group;
   floorRingMat: THREE.MeshBasicMaterial;
+  contactShadowMesh: THREE.Mesh;
   fallback: FallbackRig | null;
   rigged: RiggedAvatarInstance | null;
+  bikeRide: AvatarBikeRideParams | null;
+  bikeVisual: DrivableMotorcycleVisualHandle | null;
+  bikeVisualSig: string;
   labelSprite: THREE.Sprite;
   labelCanvas: HTMLCanvasElement;
   labelTexture: THREE.CanvasTexture;
@@ -1103,8 +1123,12 @@ export class RemoteAvatarManager {
       root,
       bodyGroup,
       floorRingMat,
+      contactShadowMesh: contactShadow,
       fallback: null,
       rigged: null,
+      bikeRide: null,
+      bikeVisual: null,
+      bikeVisualSig: '',
       labelSprite,
       labelCanvas,
       labelTexture,
@@ -1368,15 +1392,57 @@ export class RemoteAvatarManager {
       );
 
       if (seatedPcId) {
+        entry.bikeRide = null;
+        if (entry.bikeVisual) {
+          entry.bikeVisual.dispose();
+          entry.bikeVisual = null;
+          entry.bikeVisualSig = '';
+        }
         const slot = getWorkstationSlot(seatedPcId);
         // Center seated technician on StudentLabStool directly facing the keyboard and Acer monitor
         entry.targetPos.set(slot.x - 0.12, 0, slot.z + 0.56);
         entry.targetYaw = 0;
       } else if (live) {
-        const liveFloorY = computeAvatarFloorY(live.position.y, anim, null);
-        entry.targetPos.set(live.position.x, liveFloorY, live.position.z);
-        entry.targetYaw = live.rotation.yaw;
+        const remoteBike = live.bike ?? null;
+        if (remoteBike) {
+          entry.bikeRide = {
+            variant: remoteBike.variant,
+            bodyHex: remoteBike.bodyHex,
+            leanZ: remoteBike.leanZ,
+            steer: THREE.MathUtils.clamp(remoteBike.leanZ / 0.34, -1, 1),
+            speed: remoteBike.speed,
+            attachVisual: true,
+          };
+          const bikeSig = `${remoteBike.variant}|${remoteBike.bodyHex}`;
+          if (!entry.bikeVisual || entry.bikeVisualSig !== bikeSig) {
+            entry.bikeVisual?.dispose();
+            entry.bikeVisual = createDrivableMotorcycleVisual(remoteBike.variant, remoteBike.bodyHex, {
+              active: true,
+            });
+            entry.bikeVisualSig = bikeSig;
+            entry.root.add(entry.bikeVisual.root);
+          }
+          const groundY = Math.max(0, live.position.y - PLAYER_EYE_HEIGHT);
+          entry.targetPos.set(live.position.x, groundY, live.position.z);
+          entry.targetYaw = live.rotation.yaw;
+        } else {
+          entry.bikeRide = null;
+          if (entry.bikeVisual) {
+            entry.bikeVisual.dispose();
+            entry.bikeVisual = null;
+            entry.bikeVisualSig = '';
+          }
+          const liveFloorY = computeAvatarFloorY(live.position.y, anim, null);
+          entry.targetPos.set(live.position.x, liveFloorY, live.position.z);
+          entry.targetYaw = live.rotation.yaw;
+        }
       } else if (record) {
+        entry.bikeRide = null;
+        if (entry.bikeVisual) {
+          entry.bikeVisual.dispose();
+          entry.bikeVisual = null;
+          entry.bikeVisualSig = '';
+        }
         const recFloorY = computeAvatarFloorY(record.pos_y ?? PLAYER_EYE_HEIGHT, anim, null);
         entry.targetPos.set(record.pos_x, recFloorY, record.pos_z);
         entry.targetYaw = record.rot_yaw;
@@ -1460,6 +1526,7 @@ export class RemoteAvatarManager {
     entry.root.rotation.y = params.yaw;
     entry.animationState = params.animationState;
     entry.seatedPcId = null;
+    entry.bikeRide = params.bikeRide ?? null;
 
     if (entry.emote !== params.emote) {
       entry.emote = params.emote;
@@ -1494,6 +1561,12 @@ export class RemoteAvatarManager {
     ragdoll: RagdollStateParams | null = null
   ): void {
       const isSeated = entry.animationState === 'seated';
+      const bikeRide = entry.bikeRide;
+      entry.contactShadowMesh.visible = !bikeRide;
+      if (bikeRide && entry.bikeVisual) {
+        entry.bikeVisual.setLean(bikeRide.leanZ);
+        entry.bikeVisual.setBraking(bikeRide.speed < -0.1);
+      }
 
       const syncChatBubble = () => {
         if (!entry.chatSprite) return;
@@ -1507,6 +1580,73 @@ export class RemoteAvatarManager {
         const mat = entry.chatSprite.material as THREE.SpriteMaterial;
         mat.opacity = remaining < 700 ? Math.max(0, remaining / 700) : 1;
       };
+
+      if (bikeRide) {
+        const seatOffsets = getRiderSeatOffsets(bikeRide.variant);
+        const steer = THREE.MathUtils.clamp(bikeRide.steer, -1, 1);
+        entry.bodyGroup.position.set(0, seatOffsets.saddleOffsetY, seatOffsets.saddleBackZ);
+        entry.bodyGroup.rotation.set(0, 0, bikeRide.leanZ);
+        entry.labelSprite.position.y = 2.04;
+        syncChatBubble();
+
+        if (entry.rigged) {
+          const rigged = entry.rigged;
+          if (rigged.activeState !== 'idle') {
+            rigged.actions[rigged.activeState]?.fadeOut(0.1);
+            rigged.actions.idle?.reset().fadeIn(0.1).play();
+            rigged.activeState = 'idle';
+          }
+          rigged.mixer.update(clampedDt * 0.45);
+          const { bones, model } = rigged;
+          if (bones.hips) {
+            bones.hips.position.y = rigged.restHipsY - 0.34;
+            bones.hips.rotation.set(0.08, 0, 0);
+          }
+          if (bones.spine) {
+            bones.spine.rotation.set(seatOffsets.torsoForwardPitch * 0.65, 0, 0);
+          }
+          if (bones.spine1) {
+            bones.spine1.rotation.set(seatOffsets.torsoForwardPitch * 0.45, 0, 0);
+          }
+          if (bones.head) {
+            bones.head.rotation.set(-seatOffsets.torsoForwardPitch * 0.7, steer * 0.22, -bikeRide.leanZ * 0.35);
+          }
+          model.updateMatrixWorld(true);
+
+          const spread = seatOffsets.legSpreadX;
+          const steerPush = steer * 0.08;
+          aimBoneInModelSpace(model, bones.leftUpLeg, spread, -0.3, 0.9, 0, 0.35, 0.92, 1);
+          aimBoneInModelSpace(model, bones.leftLeg, 0.1, -0.95, -0.22, 0, 0.35, 0.92, 1);
+          aimBoneInModelSpace(model, bones.rightUpLeg, -spread, -0.3, 0.9, 0, 0.35, 0.92, 1);
+          aimBoneInModelSpace(model, bones.rightLeg, -0.1, -0.95, -0.22, 0, 0.35, 0.92, 1);
+
+          aimBoneInModelSpace(model, bones.leftArm, 0.3, -0.76, 0.56 - steerPush, 0, -0.85, 0.5, 1);
+          aimBoneInModelSpace(model, bones.leftForeArm, 0.06, -0.34, 0.94 - steerPush, 0, -0.95, 0.25, 1);
+          aimBoneInModelSpace(model, bones.rightArm, -0.3, -0.76, 0.56 + steerPush, 0, -0.85, 0.5, 1);
+          aimBoneInModelSpace(model, bones.rightForeArm, -0.06, -0.34, 0.94 + steerPush, 0, -0.95, 0.25, 1);
+          if (bones.leftHand) {
+            bones.leftHand.rotation.set(0.28, 0, 0);
+          }
+          if (bones.rightHand) {
+            bones.rightHand.rotation.set(0.28, 0, 0);
+          }
+          return;
+        }
+
+        const fallback = entry.fallback;
+        if (fallback) {
+          fallback.leftArm.rotation.set(-0.92, 0, -0.18);
+          fallback.rightArm.rotation.set(-0.92, 0, 0.18);
+          fallback.leftLeg.rotation.set(-0.88, 0, 0.16);
+          fallback.rightLeg.rotation.set(-0.88, 0, -0.16);
+          entry.bodyGroup.rotation.x = seatOffsets.torsoForwardPitch * 0.6;
+        }
+        return;
+      }
+
+      if (entry.bodyGroup.position.z !== 0) {
+        entry.bodyGroup.position.z = 0;
+      }
 
       if (entry.rigged) {
         const rigged = entry.rigged;
@@ -2477,6 +2617,11 @@ export class RemoteAvatarManager {
 
   private disposeEntry(entry: AvatarEntry): void {
     this.parentGroup.remove(entry.root);
+    if (entry.bikeVisual) {
+      entry.bikeVisual.dispose();
+      entry.bikeVisual = null;
+      entry.bikeVisualSig = '';
+    }
     if (entry.rigged) {
       entry.rigged.mixer.stopAllAction();
       entry.rigged.mixer.uncacheRoot(entry.rigged.model);

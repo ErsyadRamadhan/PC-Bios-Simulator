@@ -18,6 +18,7 @@ import type {
   PlayerRotation,
   PlayerStateBroadcastPayload,
   PresenceMeta,
+  RemoteBikeRideState,
   RemoteWorkstationStatePayload,
   ChatReplyReference,
   SharedChatMessage,
@@ -104,6 +105,7 @@ class MultiplayerService {
   private latestAnimation: AnimationState = 'idle';
   private latestSeatedPcId: WorkstationId | null = null;
   private latestEmote: PlayerEmoteId | null = null;
+  private latestBike: RemoteBikeRideState | null = null;
 
   public setHandlers(handlers: MultiplayerHandlers): void {
     this.handlers = handlers;
@@ -262,6 +264,7 @@ class MultiplayerService {
     this.recentChatHistory = [];
     this.chatSendTimestamps = [];
     this.latestEmote = null;
+    this.latestBike = null;
     this.serverClockOffsetMs = 0;
     store.resetSessionState();
     this.isDisconnecting = false;
@@ -575,6 +578,7 @@ class MultiplayerService {
       animation_state: this.latestAnimation,
       seated_pc_id: this.latestSeatedPcId,
       emote: this.latestEmote,
+      bike: this.latestBike,
       sent_at: Date.now(),
     };
 
@@ -1092,6 +1096,7 @@ class MultiplayerService {
     animation_state: AnimationState;
     seated_pc_id: WorkstationId | null;
     emote?: PlayerEmoteId | null;
+    bike?: RemoteBikeRideState | null;
   }): void {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
@@ -1099,6 +1104,9 @@ class MultiplayerService {
     this.latestSeatedPcId = input.seated_pc_id;
     if (input.emote !== undefined) {
       this.latestEmote = input.emote;
+    }
+    if (input.bike !== undefined) {
+      this.latestBike = input.bike;
     }
     this.lastBroadcastKey = '';
     this.lastStateBroadcastAt = performance.now();
@@ -1111,6 +1119,7 @@ class MultiplayerService {
     animation_state: AnimationState;
     seated_pc_id: WorkstationId | null;
     emote?: PlayerEmoteId | null;
+    bike?: RemoteBikeRideState | null;
   }): void {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
@@ -1118,6 +1127,9 @@ class MultiplayerService {
     this.latestSeatedPcId = input.seated_pc_id;
     if (input.emote !== undefined) {
       this.latestEmote = input.emote;
+    }
+    if (input.bike !== undefined) {
+      this.latestBike = input.bike;
     }
 
     const channel = this.channel;
@@ -1127,7 +1139,9 @@ class MultiplayerService {
     const now = performance.now();
     if (now - this.lastStateBroadcastAt < 60) return;
 
-    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}`;
+    const b = this.latestBike;
+    const bikeSig = b ? `${b.variant}:${b.bodyHex}:${b.leanZ.toFixed(2)}` : '';
+    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}|${bikeSig}`;
     if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 4000) {
       return;
     }

@@ -796,6 +796,33 @@ export const LAB_COLLIDERS_DOOR_OPEN: readonly AabbCollider2D[] = [
   { id: 'wall-south-right', minX: GLASS_DOOR_BOUNDS.x + GLASS_DOOR_BOUNDS.halfWidth, maxX: 5.6, minZ: 7.22, maxZ: 7.7 },
 ];
 
+export const PARKED_BIKE_COLLIDER_IDS: ReadonlySet<string> = new Set([
+  'veranda-bikes-1',
+  'veranda-bikes-2',
+  'old-building-bike',
+  'hits-radio-alcove-scooters',
+  'pos-satpam-bike',
+  'luar-lab-east-bikes',
+  'foreground-pad-bikes',
+  'photo2-foreground-bikes',
+  'south-parking-divider-and-bikes',
+  'kampus-dago-gate-shelter-and-scooters',
+  'betuah-apron-scooters-south',
+  'betuah-apron-scooters-north',
+  'unikommart-parked-scooters',
+  'courtyard-east-front-scooters',
+  'courtyard-east-breezeway-bike',
+  'courtyard-restroom-front-scooters',
+]);
+
+function colliderPenetration(x: number, z: number, radius: number, c: AabbCollider2D): number {
+  const ox = Math.min(x + radius - c.minX, c.maxX - (x - radius));
+  if (ox <= 0) return 0;
+  const oz = Math.min(z + radius - c.minZ, c.maxZ - (z - radius));
+  if (oz <= 0) return 0;
+  return Math.min(ox, oz);
+}
+
 function intersectsAny(
   x: number,
   z: number,
@@ -814,6 +841,50 @@ function intersectsAny(
     }
   }
   return false;
+}
+
+function canMoveWithOverlapEscape(
+  curX: number,
+  curZ: number,
+  candX: number,
+  candZ: number,
+  radius: number,
+  colliders: readonly AabbCollider2D[]
+): boolean {
+  for (let i = 0; i < colliders.length; i += 1) {
+    const c = colliders[i];
+    const candPen = colliderPenetration(candX, candZ, radius, c);
+    if (candPen <= 0) continue;
+    const curPen = colliderPenetration(curX, curZ, radius, c);
+    if (curPen <= 0) return false;
+    // Already overlapping this collider: allow moving strictly closer to exiting it
+    if (candPen >= curPen - 1e-6) return false;
+  }
+  return true;
+}
+
+function getActiveCollidersForGround(
+  colliders: readonly AabbCollider2D[],
+  glassDoorOpen: boolean,
+  courtyardWcDoorsOpen: readonly boolean[],
+  currentGroundY: number,
+  ignoreColliderIds?: ReadonlySet<string>
+): readonly AabbCollider2D[] {
+  const base =
+    colliders === LAB_COLLIDERS && currentGroundY >= 3.0
+      ? LAB_COURTYARD_L2_COLLIDERS
+      : colliders === LAB_COLLIDERS && currentGroundY < COURTYARD_UPPER_Y - 1.5
+        ? LAB_BASEMENT_COLLIDERS
+        : colliders === LAB_COLLIDERS
+          ? [
+              ...(glassDoorOpen ? LAB_COLLIDERS_DOOR_OPEN : colliders),
+              ...COURTYARD_WC_DOOR_COLLIDERS.filter((_, idx) => !courtyardWcDoorsOpen[idx]),
+            ]
+          : colliders;
+  if (!ignoreColliderIds || ignoreColliderIds.size === 0) {
+    return base;
+  }
+  return base.filter((c) => !ignoreColliderIds.has(c.id));
 }
 
 /**
@@ -841,28 +912,98 @@ export function resolvePlayerMovement(
   colliders: readonly AabbCollider2D[] = LAB_COLLIDERS,
   glassDoorOpen = false,
   courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
-  currentGroundY = 0
+  currentGroundY = 0,
+  ignoreColliderIds?: ReadonlySet<string>
 ): { x: number; z: number } {
-  const activeColliders =
-    colliders === LAB_COLLIDERS && currentGroundY >= 3.0
-      ? LAB_COURTYARD_L2_COLLIDERS
-      : colliders === LAB_COLLIDERS && currentGroundY < COURTYARD_UPPER_Y - 1.5
-        ? LAB_BASEMENT_COLLIDERS
-        : colliders === LAB_COLLIDERS
-          ? [
-              ...(glassDoorOpen ? LAB_COLLIDERS_DOOR_OPEN : colliders),
-              ...COURTYARD_WC_DOOR_COLLIDERS.filter((_, idx) => !courtyardWcDoorsOpen[idx]),
-            ]
-          : colliders;
+  const activeColliders = getActiveCollidersForGround(
+    colliders,
+    glassDoorOpen,
+    courtyardWcDoorsOpen,
+    currentGroundY,
+    ignoreColliderIds
+  );
   let nextX = currentX;
   let nextZ = currentZ;
 
-  if (!intersectsAny(targetX, nextZ, radius, activeColliders)) {
+  if (canMoveWithOverlapEscape(nextX, nextZ, targetX, nextZ, radius, activeColliders)) {
     nextX = targetX;
   }
-  if (!intersectsAny(nextX, targetZ, radius, activeColliders)) {
+  if (canMoveWithOverlapEscape(nextX, nextZ, nextX, targetZ, radius, activeColliders)) {
     nextZ = targetZ;
   }
 
   return { x: nextX, z: nextZ };
+}
+
+/**
+ * Finds a guaranteed non-colliding walkable spot beside a motorcycle on dismount so the player
+ * can never be trapped inside a static parked-bike collider box or pushed over a retaining wall.
+ */
+export function findSafeDismountPosition(
+  bikeX: number,
+  bikeZ: number,
+  bikeYaw: number,
+  fallbackX: number,
+  fallbackZ: number,
+  glassDoorOpen = false,
+  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+  currentGroundY = 0,
+  radius: number = PLAYER_RADIUS
+): { x: number; z: number } {
+  const activeColliders = getActiveCollidersForGround(
+    LAB_COLLIDERS,
+    glassDoorOpen,
+    courtyardWcDoorsOpen,
+    currentGroundY
+  );
+  const cosY = Math.cos(bikeYaw);
+  const sinY = Math.sin(bikeYaw);
+  const fwdX = -sinY;
+  const fwdZ = -cosY;
+  const leftX = -cosY;
+  const leftZ = sinY;
+
+  const isSpotSafe = (cx: number, cz: number, checkRadius: number): boolean => {
+    if (isInsideLabRoom(cx, cz)) return false;
+    if (intersectsAny(cx, cz, checkRadius, activeColliders)) return false;
+    const spotGroundY = getCourtyardGroundY(cx, cz, currentGroundY);
+    if (Math.abs(spotGroundY - currentGroundY) > 0.65) return false;
+    return true;
+  };
+
+  const candidates: Array<{ x: number; z: number }> = [
+    { x: bikeX + leftX * 1.0, z: bikeZ + leftZ * 1.0 },
+    { x: bikeX - leftX * 1.0, z: bikeZ - leftZ * 1.0 },
+    { x: bikeX + leftX * 1.55, z: bikeZ + leftZ * 1.55 },
+    { x: bikeX - leftX * 1.55, z: bikeZ - leftZ * 1.55 },
+    { x: bikeX + fwdX * 1.5, z: bikeZ + fwdZ * 1.5 },
+    { x: bikeX - fwdX * 1.5, z: bikeZ - fwdZ * 1.5 },
+  ];
+
+  for (const dist of [1.85, 2.35, 2.9]) {
+    for (let k = 0; k < 8; k += 1) {
+      const ang = bikeYaw + (k * Math.PI) / 4;
+      candidates.push({
+        x: bikeX + Math.cos(ang) * dist,
+        z: bikeZ + Math.sin(ang) * dist,
+      });
+    }
+  }
+  candidates.push({ x: fallbackX, z: fallbackZ });
+
+  // First pass: prefer a spot with comfortable 12cm clearance from colliders
+  for (let i = 0; i < candidates.length; i += 1) {
+    const c = candidates[i];
+    if (isSpotSafe(c.x, c.z, radius + 0.12)) {
+      return c;
+    }
+  }
+  // Second pass: exact player radius
+  for (let i = 0; i < candidates.length; i += 1) {
+    const c = candidates[i];
+    if (isSpotSafe(c.x, c.z, radius)) {
+      return c;
+    }
+  }
+  return { x: fallbackX, z: fallbackZ };
 }

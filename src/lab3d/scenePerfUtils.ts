@@ -10,6 +10,8 @@ export interface StaticBatchOptions {
   batchNamePrefix?: string;
   /** When true, also merge named leaf meshes (useful for multi-part GLB vehicles after dynamic pivots are excluded) */
   includeNamedMeshes?: boolean;
+  /** When true, tracks detached source meshes so `unbatch()` can restore them on demand (e.g. parked bike lots) */
+  reversible?: boolean;
 }
 
 export interface StaticBatchResult {
@@ -17,6 +19,7 @@ export interface StaticBatchResult {
   mergedGeometries: THREE.BufferGeometry[];
   sourceMeshCount: number;
   batchCount: number;
+  unbatch?: () => void;
   dispose: () => void;
 }
 
@@ -299,6 +302,7 @@ export function batchStaticMeshes(
 
   const mergedMeshes: THREE.Mesh[] = [];
   const mergedGeometries: THREE.BufferGeometry[] = [];
+  const detachedSources: Array<{ mesh: THREE.Mesh; parent: THREE.Object3D }> = [];
   let sourceMeshCount = 0;
   let batchIndex = 0;
 
@@ -341,6 +345,9 @@ export function batchStaticMeshes(
     // Detach merged source meshes from the scene graph so they emit 0 draw calls
     for (let i = 0; i < mergedSourceMeshes.length; i += 1) {
       const m = mergedSourceMeshes[i];
+      if (options.reversible && m.parent) {
+        detachedSources.push({ mesh: m, parent: m.parent });
+      }
       m.parent?.remove(m);
     }
 
@@ -349,15 +356,40 @@ export function batchStaticMeshes(
     sourceMeshCount += mergedSourceMeshes.length;
   }
 
+  let unbatched = false;
+  const unbatch = options.reversible
+    ? () => {
+        if (unbatched) return;
+        unbatched = true;
+        for (let i = 0; i < mergedMeshes.length; i += 1) {
+          const bm = mergedMeshes[i];
+          bm.parent?.remove(bm);
+        }
+        for (let i = 0; i < mergedGeometries.length; i += 1) {
+          mergedGeometries[i].dispose();
+        }
+        mergedMeshes.length = 0;
+        mergedGeometries.length = 0;
+        for (let i = 0; i < detachedSources.length; i += 1) {
+          const { mesh, parent } = detachedSources[i];
+          parent.add(mesh);
+        }
+        detachedSources.length = 0;
+      }
+    : undefined;
+
   return {
     mergedMeshes,
     mergedGeometries,
     sourceMeshCount,
     batchCount: mergedMeshes.length,
+    unbatch,
     dispose: () => {
       for (let i = 0; i < mergedGeometries.length; i += 1) {
         mergedGeometries[i].dispose();
       }
+      mergedGeometries.length = 0;
+      detachedSources.length = 0;
     },
   };
 }

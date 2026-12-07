@@ -6,7 +6,11 @@ import {
   createReflectiveWindowTexture,
 } from './CourtyardVisualAssets';
 import { createOpenSourceCarManager, type OpenSourceCarVariant } from './OpenSourceCarLoader';
-import { createOpenSourceMotorcycleManager } from './OpenSourceMotorcycleLoader';
+import {
+  createOpenSourceMotorcycleManager,
+  createReversibleParkedBikeBatch,
+  type ReversibleParkedBikeBatch,
+} from './OpenSourceMotorcycleLoader';
 import { stepStreetTraffic, type TrafficAgent } from './StreetTrafficSystem';
 import { buildUnikommartAlfamart } from './UnikommartBuilder';
 import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
@@ -27,9 +31,6 @@ import {
 } from './KampusDagoFrontAndKiosksBuilder';
 import {
   batchStaticMeshes,
-  expandMultiMaterialMeshes,
-  freezeStaticTransforms,
-  type ExpandMultiMaterialResult,
   type StaticBatchResult,
 } from './scenePerfUtils';
 
@@ -5849,9 +5850,8 @@ export function buildDagoToUnikomStreetCorridor(
     );
   }
 
-  // Group multi-material parked GLB motorcycles per building so after GLB load we collapse ~440 -> ~60 draw calls
-  const bikeBatchExpandResults: ExpandMultiMaterialResult[] = [];
-  const bikeBatchStaticResults: StaticBatchResult[] = [];
+  // Group multi-material parked GLB motorcycles per building reversibly so taking any bike removes it cleanly
+  const bikeLotBatches: ReversibleParkedBikeBatch[] = [];
   const batchBikeSlotsUnder = (
     parentGroup: THREE.Object3D,
     bikeRoots: THREE.Object3D[],
@@ -5867,14 +5867,7 @@ export function buildDagoToUnikomStreetCorridor(
         container.attach(br);
       }
     }
-    bikeBatchExpandResults.push(expandMultiMaterialMeshes(container));
-    bikeBatchStaticResults.push(
-      batchStaticMeshes(container, {
-        includeNamedMeshes: true,
-        batchNamePrefix: prefix,
-      })
-    );
-    freezeStaticTransforms(container);
+    bikeLotBatches.push(createReversibleParkedBikeBatch(container, prefix));
   };
 
   const bikesReadyPromise = curbsideBikeManager.startLoading().then(() => {
@@ -5924,14 +5917,7 @@ export function buildDagoToUnikomStreetCorridor(
         `${cz.name}BikesBatch`
       );
     }
-    bikeBatchExpandResults.push(expandMultiMaterialMeshes(radenPatahBikesGroup));
-    bikeBatchStaticResults.push(
-      batchStaticMeshes(radenPatahBikesGroup, {
-        includeNamedMeshes: true,
-        batchNamePrefix: 'CurbsideBikesBatch',
-      })
-    );
-    freezeStaticTransforms(radenPatahBikesGroup);
+    bikeLotBatches.push(createReversibleParkedBikeBatch(radenPatahBikesGroup, 'CurbsideBikesBatch'));
   });
 
   const assetsReady = loadExternalModels
@@ -6027,8 +6013,7 @@ export function buildDagoToUnikomStreetCorridor(
   const dispose = () => {
     streetDisposed = true;
     for (const b of perBuildingBatches) b.dispose();
-    for (const b of bikeBatchStaticResults) b.dispose();
-    for (const e of bikeBatchExpandResults) e.dispose();
+    for (const b of bikeLotBatches) b.dispose();
     kampusDagoFront.dispose();
     oppositeKiosks.dispose();
     unikomBuildings.dispose();

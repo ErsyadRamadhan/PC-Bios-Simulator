@@ -3,15 +3,10 @@ import { BETUAH_BOUNDS, BETUAH_L1_HEIGHT, BETUAH_ORIGIN } from './betuahLayout';
 import { createContactShadowTexture } from './GraphicsEnvironment';
 import {
   createOpenSourceMotorcycleManager,
+  createReversibleParkedBikeBatch,
   type OpenSourceBikeVariant,
+  type ReversibleParkedBikeBatch,
 } from './OpenSourceMotorcycleLoader';
-import {
-  batchStaticMeshes,
-  expandMultiMaterialMeshes,
-  freezeStaticTransforms,
-  type ExpandMultiMaterialResult,
-  type StaticBatchResult,
-} from './scenePerfUtils';
 
 export interface BetuahParkingHandle {
   group: THREE.Group;
@@ -728,17 +723,11 @@ export function buildBetuahMotorcycleParking(
     addMotorcycle(adjustedSpec, idx);
   }
   let disposed = false;
-  let bikesExpand: ExpandMultiMaterialResult | null = null;
-  let bikesBatch: StaticBatchResult | null = null;
+  let bikesLotBatch: ReversibleParkedBikeBatch | null = null;
   const assetsReady = motorcycleManager.startLoading().then(() => {
     if (disposed) return;
-    // Collapse 14 multi-material GLB scooters (~178 -> ~12 draw calls) while preserving named canopy/curb/cone groups
-    bikesExpand = expandMultiMaterialMeshes(bikesSubGroup);
-    bikesBatch = batchStaticMeshes(bikesSubGroup, {
-      includeNamedMeshes: true,
-      batchNamePrefix: 'BetuahBikesBatch',
-    });
-    freezeStaticTransforms(bikesSubGroup);
+    // Collapse 14 multi-material GLB scooters reversibly (~178 -> ~12 draw calls) while allowing individual bikes to be driven away
+    bikesLotBatch = createReversibleParkedBikeBatch(bikesSubGroup, 'BetuahBikesBatch');
   });
 
   // =========================================================================
@@ -852,8 +841,7 @@ export function buildBetuahMotorcycleParking(
     dispose: () => {
       disposed = true;
       parent.remove(root);
-      bikesBatch?.dispose();
-      bikesExpand?.dispose();
+      bikesLotBatch?.dispose();
       motorcycleManager.dispose();
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();

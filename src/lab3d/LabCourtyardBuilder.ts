@@ -46,14 +46,13 @@ import {
 } from './OpenSourceCarLoader';
 import {
   createOpenSourceMotorcycleManager,
+  createReversibleParkedBikeBatch,
   type OpenSourceBikeVariant,
+  type ReversibleParkedBikeBatch,
 } from './OpenSourceMotorcycleLoader';
 import {
   batchStaticMeshes,
-  expandMultiMaterialMeshes,
   freezeStaticTransforms,
-  type ExpandMultiMaterialResult,
-  type StaticBatchResult,
 } from './scenePerfUtils';
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
@@ -4260,18 +4259,12 @@ export function buildLabCourtyard(
   ];
 
   bikeSpecs.forEach((spec, idx) => addCourtyardBike(spec, idx));
-  let bikesExpandResult: ExpandMultiMaterialResult | null = null;
-  let bikesStaticBatch: StaticBatchResult | null = null;
+  let bikesLotBatch: ReversibleParkedBikeBatch | null = null;
   const bikeLoadPromise = loadExternalModels
     ? motorcycleManager.startLoading().then(() => {
         if (disposed) return;
-        // Split 11-material GLB scooter meshes and batch all parked courtyard motorcycles (~330 -> ~12 draw calls!)
-        bikesExpandResult = expandMultiMaterialMeshes(bikesGroup);
-        bikesStaticBatch = batchStaticMeshes(bikesGroup, {
-          includeNamedMeshes: true,
-          batchNamePrefix: 'CourtyardBikesBatch',
-        });
-        freezeStaticTransforms(bikesGroup);
+        // Split 11-material GLB scooter meshes and batch all parked courtyard motorcycles reversibly (~330 -> ~12 draw calls!)
+        bikesLotBatch = createReversibleParkedBikeBatch(bikesGroup, 'CourtyardBikesBatch');
       })
     : Promise.resolve();
   group.add(bikesGroup);
@@ -4536,8 +4529,7 @@ export function buildLabCourtyard(
     courtyardStaticBatch.dispose();
     expansionsStaticBatch.dispose();
     dagoStaticBatch.dispose();
-    bikesStaticBatch?.dispose();
-    bikesExpandResult?.dispose();
+    bikesLotBatch?.dispose();
     livingWorld.dispose();
     expansions.dispose();
     dagoToUnikom.dispose();

@@ -28,6 +28,7 @@ import {
   type BetuahTvMode,
 } from '../lab3d/betuahTvChannels';
 import type {
+  BikeVariantId,
   PlayerEmoteId,
   VoiceInputMode,
   VoiceSpatialMode,
@@ -316,7 +317,15 @@ export type InteractablePart =
   | 'BETUAH_ORDER_PAD'
   | 'BETUAH_FRIDGE'
   | 'BETUAH_TABLE'
-  | 'BETUAH_PLACED_FOOD';
+  | 'BETUAH_PLACED_FOOD'
+  | 'PARKED_MOTORCYCLE';
+
+export interface RidingMotorcycleHudState {
+  variant: BikeVariantId;
+  label: string;
+  speedKmh: number;
+  boosting: boolean;
+}
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
 export type TouchControlsMode = 'AUTO' | 'ON' | 'OFF';
 export type CameraMode = 'FPS' | 'TPP';
@@ -438,6 +447,8 @@ export interface LabStoreState extends LabSettings {
   mobilePcKeyboardOpen: boolean;
   chatOpen: boolean;
   activeEmote: PlayerEmoteId | null;
+  ridingMotorcycle: RidingMotorcycleHudState | null;
+  dismountMotorcycleSeq: number;
   sceneLoadProgress: SceneLoadProgress;
   hitsRadioStation: number;
 }
@@ -611,6 +622,8 @@ export interface LabStoreActions {
   toggleChat: () => void;
   setActiveEmote: (emote: PlayerEmoteId | null) => void;
   toggleEmote: (emote: PlayerEmoteId) => void;
+  setRidingMotorcycle: (state: RidingMotorcycleHudState | null) => void;
+  requestDismountMotorcycle: () => void;
   setCameraMode: (mode: CameraMode) => void;
   toggleCameraMode: () => void;
   adjustTppDistance: (delta: number) => void;
@@ -717,6 +730,8 @@ export const useLabStore = create<LabStore>()(
       mobilePcKeyboardOpen: true,
       chatOpen: false,
       activeEmote: null,
+      ridingMotorcycle: null,
+      dismountMotorcycleSeq: 0,
       sceneLoadProgress: { ...INITIAL_SCENE_LOAD_PROGRESS },
       hitsRadioStation: 1,
 
@@ -1911,6 +1926,11 @@ export const useLabStore = create<LabStore>()(
       toggleEmote: (emote) =>
         set((s) => ({ activeEmote: s.activeEmote === emote ? null : emote })),
 
+      setRidingMotorcycle: (ridingMotorcycle) => set({ ridingMotorcycle }),
+
+      requestDismountMotorcycle: () =>
+        set((s) => ({ dismountMotorcycleSeq: s.dismountMotorcycleSeq + 1 })),
+
       setCameraMode: (mode) => set((s) => (s.cameraMode === mode ? s : { cameraMode: mode })),
 
       toggleCameraMode: () =>
@@ -2039,6 +2059,8 @@ export const useLabStore = create<LabStore>()(
           mobilePcKeyboardOpen: true,
           chatOpen: false,
           activeEmote: null,
+          ridingMotorcycle: null,
+          dismountMotorcycleSeq: 0,
           sceneLoadProgress: { ...DEFAULT_SCENE_LOAD_PROGRESS },
           hitsRadioStation: 1,
           touchControlsMode: 'AUTO',

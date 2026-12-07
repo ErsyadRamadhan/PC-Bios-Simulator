@@ -327,6 +327,8 @@ export function LabHud({
   const tppHeight = useLabStore((s) => s.tppHeight);
   const tppSmoothness = useLabStore((s) => s.tppSmoothness);
   const toggleCameraMode = useLabStore((s) => s.toggleCameraMode);
+  const ridingMotorcycle = useLabStore((s) => s.ridingMotorcycle);
+  const requestDismountMotorcycle = useLabStore((s) => s.requestDismountMotorcycle);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
   const pauseLab = useLabStore((s) => s.pauseLab);
@@ -1021,7 +1023,7 @@ export function LabHud({
           </div>
 
           <div className="flex flex-col items-center justify-center relative">
-            {interactionMode === 'ROAMING' && (
+            {interactionMode === 'ROAMING' && !ridingMotorcycle && (
               <>
                 {hoveredTarget ? (
                   <div className="relative size-6 flex items-center justify-center">
@@ -1258,6 +1260,67 @@ export function LabHud({
                   className="min-h-[40px] sm:min-h-0"
                 >
                   Berdiri
+                </Button>
+              </div>
+            ) : ridingMotorcycle ? (
+              <div
+                data-testid="motorcycle-riding-hud"
+                className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white/95 border-2 border-[#0046A8] px-3 sm:px-3.5 py-1.5 text-[11px] font-medium text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter"
+              >
+                <span
+                  data-testid="motorcycle-speed-readout"
+                  className={`inline-flex items-baseline gap-1 px-2 py-0.5 rounded-[2px] app-mono font-bold tabular-nums ${
+                    ridingMotorcycle.boosting
+                      ? 'bg-[#D97706] text-white'
+                      : 'bg-[#0046A8] text-white'
+                  }`}
+                >
+                  <span className="text-[13px] leading-none">{ridingMotorcycle.speedKmh}</span>
+                  <span className="text-[9.5px] opacity-90">km/h</span>
+                </span>
+                <span className="app-mono text-[11px] font-bold text-[#0046A8]">
+                  {ridingMotorcycle.label}
+                </span>
+                {!showTouchControls && (
+                  <>
+                    <span className="inline-flex items-center gap-1">
+                      <Kbd>W/S</Kbd> Gas·Rem
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Kbd>A/D</Kbd> Belok
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Kbd>Shift</Kbd> Ngebut
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Kbd>Space</Kbd> Rem
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Kbd>H</Kbd> Klakson
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Kbd>C</Kbd> {cameraMode === 'TPP' ? 'FPS' : 'TPP'}
+                    </span>
+                  </>
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => soundEngine.playBikeHorn()}
+                  data-testid="motorcycle-horn-btn"
+                  className="min-h-[34px] sm:min-h-0"
+                >
+                  Klakson
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => requestDismountMotorcycle()}
+                  data-testid="motorcycle-dismount-btn"
+                  className="min-h-[34px] sm:min-h-0"
+                >
+                  <span>Turun</span>
+                  {!showTouchControls && <Kbd className="bg-white/15 border-white/40 text-white">E</Kbd>}
                 </Button>
               </div>
             ) : !showTouchControls ? (

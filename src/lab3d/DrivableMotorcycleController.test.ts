@@ -1,0 +1,348 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import {
+  MOTORCYCLE_BOOST_TOP_SPEED,
+  MOTORCYCLE_NORMAL_TOP_SPEED,
+  MOTORCYCLE_REVERSE_MAX_SPEED,
+  computeDismountOffset,
+  computeWorldYawFromBikeRoot,
+  createInitialMotorcyclePhysics,
+  getRiderSeatOffsets,
+  stepMotorcyclePhysics,
+} from './DrivableMotorcycleController';
+import {
+  computeNormalizedBikeScale,
+  createDrivableMotorcycleVisual,
+  createOpenSourceMotorcycleManager,
+  createReversibleParkedBikeBatch,
+  getParkedMotorcycles,
+  setParkedMotorcycleTaken,
+  type OpenSourceBikeVariant,
+} from './OpenSourceMotorcycleLoader';
+import {
+  LAB_COLLIDERS,
+  PARKED_BIKE_COLLIDER_IDS,
+  PLAYER_RADIUS,
+  findSafeDismountPosition,
+  resolvePlayerMovement,
+} from './labLayout';
+
+describe('DrivableMotorcycleController', () => {
+  it('accelerates smoothly up to normal and Shift boost top speeds, then brakes and reverses', () => {
+    const state = createInitialMotorcyclePhysics(0);
+
+    // Accelerate with normal throttle for 2.5s
+    let last = stepMotorcyclePhysics(
+      state,
+      { throttle: 1, steer: 0, boost: false, handbrake: false },
+      0.05
+    );
+    for (let i = 0; i < 49; i += 1) {
+      last = stepMotorcyclePhysics(
+        state,
+        { throttle: 1, steer: 0, boost: false, handbrake: false },
+        0.05
+      );
+    }
+    expect(last.speed).toBeCloseTo(MOTORCYCLE_NORMAL_TOP_SPEED, 1);
+    expect(last.dz).toBeLessThan(0); // yaw=0 drives toward -Z
+    expect(last.boosting).toBe(false);
+
+    // Hold Shift boost for 1.5s -> reaches boost top speed
+    for (let i = 0; i < 30; i += 1) {
+      last = stepMotorcyclePhysics(
+        state,
+        { throttle: 1, steer: 0, boost: true, handbrake: false },
+        0.05
+      );
+    }
+    expect(last.speed).toBeCloseTo(MOTORCYCLE_BOOST_TOP_SPEED, 1);
+    expect(last.boosting).toBe(true);
+    expect(last.speedKmh).toBeGreaterThanOrEqual(68);
+
+    // Handbrake stops the motorcycle rapidly
+    for (let i = 0; i < 20; i += 1) {
+      last = stepMotorcyclePhysics(
+        state,
+        { throttle: 0, steer: 0, boost: false, handbrake: true },
+        0.05
+      );
+    }
+    expect(last.speed).toBe(0);
+
+    // Reverse throttle backs up cleanly up to reverse max speed
+    for (let i = 0; i < 20; i += 1) {
+      last = stepMotorcyclePhysics(
+        state,
+        { throttle: -1, steer: 0, boost: false, handbrake: false },
+        0.05
+      );
+    }
+    expect(last.speed).toBeCloseTo(MOTORCYCLE_REVERSE_MAX_SPEED, 1);
+    expect(last.dz).toBeGreaterThan(0); // reverse moves toward +Z when yaw=0
+    expect(last.isBraking).toBe(true);
+  });
+
+  it('prevents spinning at dead stop, leans into turns when moving, and inverts steer in reverse', () => {
+    const stopped = createInitialMotorcyclePhysics(0);
+    const deadStopStep = stepMotorcyclePhysics(
+      stopped,
+      { throttle: 0, steer: 1, boost: false, handbrake: false },
+      0.05
+    );
+    expect(deadStopStep.yaw).toBe(0);
+
+    // Moving forward & steering left (+1) increases yaw and leans positive (+Z = left)
+    const moving = createInitialMotorcyclePhysics(0);
+    moving.speed = 8.0;
+    let leftStep = stepMotorcyclePhysics(
+      moving,
+      { throttle: 1, steer: 1, boost: false, handbrake: false },
+      0.05
+    );
+    for (let i = 0; i < 8; i += 1) {
+      leftStep = stepMotorcyclePhysics(
+        moving,
+        { throttle: 1, steer: 1, boost: false, handbrake: false },
+        0.05
+      );
+    }
+    expect(leftStep.yaw).toBeGreaterThan(0.2);
+    expect(leftStep.leanZ).toBeGreaterThan(0.12);
+
+    // Moving in reverse & steering left (+1) decreases yaw (realistic reverse turning)
+    const reversing = createInitialMotorcyclePhysics(0);
+    reversing.speed = -2.4;
+    let revStep = stepMotorcyclePhysics(
+      reversing,
+      { throttle: -1, steer: 1, boost: false, handbrake: false },
+      0.05
+    );
+    for (let i = 0; i < 6; i += 1) {
+      revStep = stepMotorcyclePhysics(
+        reversing,
+        { throttle: -1, steer: 1, boost: false, handbrake: false },
+        0.05
+      );
+    }
+    expect(revStep.yaw).toBeLessThan(-0.1);
+  });
+
+  it('converts parked bikeRoot world orientation (+Z nose) into -Z-forward yaw even under rotated parents', () => {
+    const parent = new THREE.Group();
+    parent.rotation.y = Math.PI / 2; // rotates local +Z to world +X
+    const bikeRoot = new THREE.Group();
+    parent.add(bikeRoot);
+
+    const yaw = computeWorldYawFromBikeRoot(bikeRoot);
+    // Forward vector (-sin(yaw), 0, -cos(yaw)) should match world (+1, 0, 0)
+    expect(-Math.sin(yaw)).toBeCloseTo(1, 4);
+    expect(-Math.cos(yaw)).toBeCloseTo(0, 4);
+  });
+
+  it('computes symmetric left and right dismount positions perpendicular to bike heading', () => {
+    const offsets = computeDismountOffset(10, -20, 0, 1.0);
+    // Facing -Z (yaw=0): left is -X, right is +X
+    expect(offsets.left.x).toBeCloseTo(9, 4);
+    expect(offsets.left.z).toBeCloseTo(-20, 4);
+    expect(offsets.right.x).toBeCloseTo(11, 4);
+    expect(offsets.right.z).toBeCloseTo(-20, 4);
+
+    const sportOffsets = getRiderSeatOffsets('SPORT');
+    const maticOffsets = getRiderSeatOffsets('MATIC');
+    expect(sportOffsets.torsoForwardPitch).toBeGreaterThan(maticOffsets.torsoForwardPitch);
+  });
+
+  it('registers non-traffic parked motorcycles in global registry, skips traffic bikes, and cleans up on dispose', () => {
+    const beforeCount = getParkedMotorcycles().length;
+    const manager = createOpenSourceMotorcycleManager();
+    const parkedRoot = new THREE.Group();
+    const trafficRoot = new THREE.Group();
+
+    manager.registerSlot({
+      bikeRoot: parkedRoot,
+      fallbackGroup: new THREE.Group(),
+      variant: 'SCOOPY_RETRO',
+      bodyHex: 0xdc2626,
+      isTraffic: false,
+    });
+    manager.registerSlot({
+      bikeRoot: trafficRoot,
+      fallbackGroup: new THREE.Group(),
+      variant: 'SPORT',
+      bodyHex: 0x1d4ed8,
+      isTraffic: true,
+    });
+
+    const registered = getParkedMotorcycles();
+    expect(registered.length).toBe(beforeCount + 1);
+    const added = registered.find((e) => e.bikeRoot === parkedRoot);
+    expect(added).toBeDefined();
+    expect(added?.taken).toBe(false);
+    expect(registered.some((e) => e.bikeRoot === trafficRoot)).toBe(false);
+
+    if (added) {
+      setParkedMotorcycleTaken(added.id, true);
+      expect(getParkedMotorcycles().find((e) => e.id === added.id)?.taken).toBe(true);
+    }
+
+    manager.dispose();
+    expect(getParkedMotorcycles().length).toBe(beforeCount);
+
+    // Standalone drivable visual rig mounts cleanly, has NO detached floating headlight/taillight boxes on leanPivot, and disposes cleanly
+    const visual = createDrivableMotorcycleVisual('MATIC', 0x0b66e4, { active: true });
+    const directMeshesOnLeanPivot = visual.leanPivot.children.filter((c) => c instanceof THREE.Mesh);
+    expect(directMeshesOnLeanPivot.length).toBe(0);
+    visual.setLean(0.18);
+    visual.setPitch(-0.04);
+    visual.setBraking(true);
+    expect(visual.leanPivot.rotation.z).toBeCloseTo(0.18, 4);
+    expect(visual.pitchPivot.rotation.x).toBeCloseTo(-0.04, 4);
+    visual.dispose();
+  });
+
+  it('re-batches parked bike lot cleanly when a bike is taken so zero baked duplicate remains', () => {
+    const lotContainer = new THREE.Group();
+    const manager = createOpenSourceMotorcycleManager();
+    const sharedMat = new THREE.MeshStandardMaterial({ color: 0x0b66e4 });
+    const boxGeo = new THREE.BoxGeometry(0.5, 0.5, 1.5);
+
+    const bikeRoots: THREE.Group[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const bikeRoot = new THREE.Group();
+      bikeRoot.position.set(i * 1.5, 0, 0);
+      const mesh = new THREE.Mesh(boxGeo, sharedMat);
+      bikeRoot.add(mesh);
+      lotContainer.add(bikeRoot);
+      bikeRoots.push(bikeRoot);
+      manager.registerSlot({
+        bikeRoot,
+        fallbackGroup: new THREE.Group(),
+        variant: 'MATIC',
+        bodyHex: 0x0b66e4,
+        isTraffic: false,
+      });
+    }
+
+    const countVisibleVertices = (root: THREE.Object3D): number => {
+      let verts = 0;
+      const walk = (n: THREE.Object3D) => {
+        if (!n.visible) return;
+        if (n instanceof THREE.Mesh && n.geometry.attributes.position) {
+          verts += n.geometry.attributes.position.count;
+        }
+        for (const c of n.children) walk(c);
+      };
+      walk(root);
+      return verts;
+    };
+
+    const lotBatch = createReversibleParkedBikeBatch(lotContainer, 'TestLotBikesBatch');
+    const batchedThreeVerts = countVisibleVertices(lotContainer);
+    expect(batchedThreeVerts).toBeGreaterThanOrEqual(boxGeo.attributes.position.count * 3);
+
+    // Take bike #0 -> lot unbatches, hides bike #0, and re-batches remaining 2 bikes cleanly
+    const entry0 = getParkedMotorcycles().find((e) => e.bikeRoot === bikeRoots[0]);
+    expect(entry0).toBeDefined();
+    if (entry0) {
+      setParkedMotorcycleTaken(entry0.id, true);
+    }
+    expect(bikeRoots[0].visible).toBe(false);
+    expect(countVisibleVertices(lotContainer)).toBe((batchedThreeVerts * 2) / 3);
+
+    lotBatch.dispose();
+    manager.dispose();
+    boxGeo.dispose();
+    sharedMat.dispose();
+  });
+
+  it('allows driving freely out of parked-bike collider zones and guarantees non-trapped dismount + overlap escape', () => {
+    // Spot strictly inside photo2-foreground-bikes (x: 4.0..8.1, z: 30.8..32.9)
+    const bikeX = 6.0;
+    const bikeZ = 31.8;
+
+    // Driving with PARKED_BIKE_COLLIDER_IDS moves freely both forward (-Z) and backward (+Z)
+    const movedForward = resolvePlayerMovement(
+      bikeX,
+      bikeZ,
+      bikeX,
+      bikeZ - 0.6,
+      0.44,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      0,
+      PARKED_BIKE_COLLIDER_IDS
+    );
+    expect(movedForward.z).toBeCloseTo(bikeZ - 0.6, 4);
+
+    const movedBack = resolvePlayerMovement(
+      bikeX,
+      bikeZ,
+      bikeX,
+      bikeZ + 0.6,
+      0.44,
+      LAB_COLLIDERS,
+      true,
+      [false, false, false, false],
+      0,
+      PARKED_BIKE_COLLIDER_IDS
+    );
+    expect(movedBack.z).toBeCloseTo(bikeZ + 0.6, 4);
+
+    // Dismounting while parked inside photo2-foreground-bikes lands strictly on clear walkable ground
+    const dismountSpot = findSafeDismountPosition(
+      bikeX,
+      bikeZ,
+      0,
+      6.0,
+      29.6,
+      true,
+      [false, false, false, false],
+      0
+    );
+    const walkedNorth = resolvePlayerMovement(
+      dismountSpot.x,
+      dismountSpot.z,
+      dismountSpot.x,
+      dismountSpot.z - 0.5,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true
+    );
+    const walkedEast = resolvePlayerMovement(
+      dismountSpot.x,
+      dismountSpot.z,
+      dismountSpot.x + 0.5,
+      dismountSpot.z,
+      PLAYER_RADIUS,
+      LAB_COLLIDERS,
+      true
+    );
+    const maxStepDist = Math.max(
+      Math.hypot(walkedNorth.x - dismountSpot.x, walkedNorth.z - dismountSpot.z),
+      Math.hypot(walkedEast.x - dismountSpot.x, walkedEast.z - dismountSpot.z)
+    );
+    expect(maxStepDist).toBeGreaterThan(0.4);
+
+    // Overlap-escape: even if a player starts inside an AABB, stepping toward the nearest edge escapes
+    const testBox = [{ id: 'box', minX: 0, maxX: 4, minZ: 0, maxZ: 4 }];
+    const escaped = resolvePlayerMovement(0.5, 2.0, 0.1, 2.0, 0.34, testBox);
+    expect(escaped.x).toBeCloseTo(0.1, 4);
+  });
+
+  it('clamps all 5 motorcycle variants to realistic 1:1 human-scale width and mirror height', () => {
+    const oversizedStylizedBox = { x: 3.8, y: 3.4, z: 4.2 };
+    const variants: OpenSourceBikeVariant[] = ['MATIC', 'MAXI', 'SCOOPY_RETRO', 'SPORT', 'STREET'];
+    for (const v of variants) {
+      const { sx, sy, sz } = computeNormalizedBikeScale(oversizedStylizedBox, v);
+      const finalW = oversizedStylizedBox.x * sx;
+      const finalH = oversizedStylizedBox.y * sy;
+      const finalL = oversizedStylizedBox.z * sz;
+      expect(finalW).toBeLessThanOrEqual(0.7401);
+      expect(finalH).toBeLessThanOrEqual(1.1401);
+      expect(finalL).toBeGreaterThanOrEqual(1.55);
+      expect(finalL).toBeLessThanOrEqual(1.77);
+    }
+  });
+});

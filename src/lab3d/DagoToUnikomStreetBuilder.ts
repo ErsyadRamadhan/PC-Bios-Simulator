@@ -5829,8 +5829,11 @@ export function buildDagoToUnikomStreetCorridor(
     { group: heritageHouses.group, minZ: -48, maxZ: -13, name: 'HeritageHouses' },
     { group: sppgLebakGede.group, minZ: -61, maxZ: -45, name: 'SppgLebakGede' },
     { group: oppositeSmartBlock.group, minZ: -115, maxZ: -59, name: 'OppositeSmartBlock' },
+    { group: radenPatahGroup, minZ: -128, maxZ: -110, name: 'JlRadenPatah' },
     { group: richeeseFactory.group, minZ: -146, maxZ: -124, name: 'RicheeseFactory' },
     { group: indomaretDipatiUkur.group, minZ: -163, maxZ: -144, name: 'IndomaretDipatiUkur' },
+    { group: tmbHalte, minZ: -178, maxZ: -166, name: 'HalteTMB' },
+    { group: raraysaeGroup, minZ: -200, maxZ: -180, name: 'RaraySaeClinic' },
     { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
     ...northToBetuahRow.cullZones,
   ];
@@ -5958,6 +5961,7 @@ export function buildDagoToUnikomStreetCorridor(
     }
   };
 
+  let lastFlagUpdateSec = -1;
   const update = (
     dtSec: number,
     timeSec: number,
@@ -5968,15 +5972,21 @@ export function buildDagoToUnikomStreetCorridor(
     if (!active) return;
     const clampedDt = Math.min(dtSec, 0.05);
     const safeTimeSec = typeof timeSec === 'number' && Number.isFinite(timeSec) ? timeSec : 0;
-    unikomBuildings.update(safeTimeSec);
+    // Only animate UNIKOM cloth flag vertices/normals when UNIKOM is visible, throttled to ~30Hz
+    if (unikomBuildings.group.visible && (lastFlagUpdateSec < 0 || Math.abs(safeTimeSec - lastFlagUpdateSec) >= 0.033)) {
+      lastFlagUpdateSec = safeTimeSec;
+      unikomBuildings.update(safeTimeSec);
+    }
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
     }
     // Distance-cull far building blocks (±78m + 6m hysteresis, plus X-aware occlusion inside Kampus Dago) & parked/moving vehicles (> 75m)
+    // Stagger zone wake-up (max 1 newly-visible building zone per frame) to eliminate multi-zone pop-in spikes!
     if (!forceAllVisibleForWarmup && playerPos) {
       const pz = playerPos.z;
       const deepInsideKampus = playerPos.x > -24.5;
       const bldgRadiusZ = 78;
+      let activationsThisFrame = 0;
       for (let i = 0; i < culledBuildingZones.length; i += 1) {
         const zone = culledBuildingZones[i];
         let near: boolean;
@@ -5986,7 +5996,16 @@ export function buildDagoToUnikomStreetCorridor(
           const rad = zone.group.visible ? bldgRadiusZ + 6 : bldgRadiusZ;
           near = pz >= zone.minZ - rad && pz <= zone.maxZ + rad;
         }
-        if (zone.group.visible !== near) zone.group.visible = near;
+        if (zone.group.visible !== near) {
+          if (near) {
+            if (activationsThisFrame < 1) {
+              zone.group.visible = true;
+              activationsThisFrame += 1;
+            }
+          } else {
+            zone.group.visible = false;
+          }
+        }
       }
       const maxDistZ = 75;
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {

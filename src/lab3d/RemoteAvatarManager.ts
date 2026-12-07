@@ -792,6 +792,34 @@ export class RemoteAvatarManager {
   private readonly legGeo = new THREE.CylinderGeometry(0.068, 0.06, 0.62, 10);
   private readonly armGeo = new THREE.CapsuleGeometry(0.048, 0.3, 4, 8);
   private readonly ringGeo = new THREE.RingGeometry(0.26, 0.31, 28);
+  private readonly contactShadowGeo = new THREE.CircleGeometry(0.42, 16);
+  private readonly contactShadowTex: THREE.CanvasTexture | null = (() => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(10, 14, 22, 0.42)');
+    grad.addColorStop(0.55, 'rgba(10, 14, 22, 0.22)');
+    grad.addColorStop(1, 'rgba(10, 14, 22, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  })();
+  private readonly contactShadowMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    map: this.contactShadowTex ?? undefined,
+    transparent: true,
+    opacity: this.contactShadowTex ? 1 : 0.26,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
 
   private readonly skinMat = new THREE.MeshStandardMaterial({
     color: 0xe6c7b2,
@@ -1042,6 +1070,14 @@ export class RemoteAvatarManager {
     floorRing.rotation.x = -Math.PI / 2;
     floorRing.position.y = 0.015;
     root.add(floorRing);
+
+    // 60fps grounded soft radial contact shadow disc (zero directional shadow-map overhead!)
+    const contactShadow = new THREE.Mesh(this.contactShadowGeo, this.contactShadowMat);
+    contactShadow.name = 'avatarContactShadow';
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.012;
+    contactShadow.renderOrder = 1;
+    root.add(contactShadow);
 
     const labelCanvas = document.createElement('canvas');
     labelCanvas.width = 400;
@@ -2481,6 +2517,9 @@ export class RemoteAvatarManager {
     this.legGeo.dispose();
     this.armGeo.dispose();
     this.ringGeo.dispose();
+    this.contactShadowGeo.dispose();
+    this.contactShadowMat.dispose();
+    this.contactShadowTex?.dispose();
     this.skinMat.dispose();
     this.visorMat.dispose();
     this.pantsMat.dispose();

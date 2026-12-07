@@ -933,10 +933,10 @@ export function buildLabCourtyard(
   courtyardSun.shadow.mapSize.set(2048, 2048);
   courtyardSun.shadow.camera.near = 4;
   courtyardSun.shadow.camera.far = 120;
-  courtyardSun.shadow.camera.left = -34;
-  courtyardSun.shadow.camera.right = 34;
-  courtyardSun.shadow.camera.top = 34;
-  courtyardSun.shadow.camera.bottom = -34;
+  courtyardSun.shadow.camera.left = -38;
+  courtyardSun.shadow.camera.right = 38;
+  courtyardSun.shadow.camera.top = 38;
+  courtyardSun.shadow.camera.bottom = -38;
   courtyardSun.shadow.bias = -0.00035;
   courtyardSun.shadow.normalBias = 0.02;
   courtyardSun.shadow.radius = 2.6;
@@ -4445,9 +4445,9 @@ export function buildLabCourtyard(
       courtyardSun.castShadow = wantSunShadow;
     }
     if (wantSunShadow && playerTrafficInput) {
-      // Snap shadow camera center to a 10m grid around player (frustum ±34m gives >=24m crisp shadows in every direction with 2.5x fewer rebuilds)
-      const snapX = Math.round(playerTrafficInput.x / 10) * 10;
-      const snapZ = Math.round(playerTrafficInput.z / 10) * 10;
+      // Snap shadow camera center to a 16m grid around player (frustum ±38m gives >=22m crisp shadows in every direction with 2.5x fewer rebuilds)
+      const snapX = Math.round(playerTrafficInput.x / 16) * 16;
+      const snapZ = Math.round(playerTrafficInput.z / 16) * 16;
       if (snapX !== lastSnappedSunX || snapZ !== lastSnappedSunZ) {
         lastSnappedSunX = snapX;
         lastSnappedSunZ = snapZ;
@@ -4521,7 +4521,7 @@ export function buildLabCourtyard(
       courtyardSun.shadow.radius = 2.6;
       lowQualityOptionalGroup.visible = true;
       driftingLeaves.setVisible(true);
-      const targetShadowSize = quality === 'ULTRA' ? 4096 : 2048;
+      const targetShadowSize = 2048;
       if (courtyardSun.shadow.mapSize.width !== targetShadowSize) {
         courtyardSun.shadow.mapSize.set(targetShadowSize, targetShadowSize);
         courtyardSun.shadow.map?.dispose();

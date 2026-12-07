@@ -777,6 +777,9 @@ export class LabSceneEngine {
   private prevCeilingLightsOn = useLabStore.getState().ceilingLightsOn;
   private prevHeldAcRemote = useLabStore.getState().heldAcRemote;
   private prevActiveEmote = useLabStore.getState().activeEmote;
+  private prevGraphicsQuality = useLabStore.getState().graphicsQuality;
+  private lastSunSnapX = Number.NaN;
+  private lastSunSnapZ = Number.NaN;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -1237,19 +1240,70 @@ export class LabSceneEngine {
         this.webglRenderer.compile(this.scene, this.camera);
         this.webglRenderer.shadowMap.needsUpdate = true;
 
-        // Sweep 4 key world viewpoints so ANGLE/D3D11 uploads every texture, VAO, and pipeline state upfront
+        // Pre-upload every unique Texture / CanvasTexture in the entire scene to GPU in non-blocking chunks
+        // so walking down Jl. Dipati Ukur never stalls on synchronous texImage2D + generateMipmaps!
+        if (typeof this.webglRenderer.initTexture === 'function') {
+          const texSet = new Set<THREE.Texture>();
+          const texSlots = [
+            'map',
+            'bumpMap',
+            'normalMap',
+            'roughnessMap',
+            'metalnessMap',
+            'emissiveMap',
+            'alphaMap',
+          ] as const;
+          this.scene.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (!mesh.isMesh || !mesh.material) return;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mat of mats) {
+              const rec = mat as unknown as Record<string, unknown>;
+              for (const key of texSlots) {
+                const candidate = rec[key];
+                if (candidate instanceof THREE.Texture) {
+                  texSet.add(candidate);
+                }
+              }
+            }
+          });
+          const allTextures = Array.from(texSet);
+          for (let ti = 0; ti < allTextures.length; ti += 16) {
+            if (this.disposed) break;
+            const end = Math.min(allTextures.length, ti + 16);
+            for (let j = ti; j < end; j += 1) {
+              try {
+                this.webglRenderer.initTexture(allTextures[j]);
+              } catch {
+                // Skip unloaded or jsdom textures
+              }
+            }
+            await nextFrame();
+          }
+        }
+
+        // Sweep 8 key world viewpoints covering both West & East sides via EffectComposer so ANGLE/D3D11
+        // pre-compiles EVERY MSAA HalfFloat pipeline state, VAO, and texture mipmap upfront!
         const warmupViews: ReadonlyArray<{ pos: [number, number, number]; look: [number, number, number] }> = [
           { pos: [0, 1.75, 2.2], look: [0, 1.5, -5.0] }, // 1. Lab Komputer UNIKOM
           { pos: [-2.0, 3.4, 22.0], look: [-2.0, 2.2, 42.0] }, // 2. Kampus Dago & Lapang Parkir
-          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.8, -65.0], look: [-42.0 + DIPATI_UKUR_SHIFT_X, 3.8, -125.0] }, // 3. Jl. Dipati Ukur & UNIKOM Smart Building
-          { pos: [-39.5 + DIPATI_UKUR_SHIFT_X, 3.2, -259.0], look: [-52.0 + DIPATI_UKUR_SHIFT_X, 2.4, -259.0] }, // 4. Warmindo Betuah
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.2, 10.0], look: [-32.0 + DIPATI_UKUR_SHIFT_X, 3.0, -35.0] }, // 3. Unikommart, Heritage & Warung SPG
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -40.0], look: [-44.0 + DIPATI_UKUR_SHIFT_X, 4.2, -92.0] }, // 4. UNIKOM Miracle & Forklik
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -110.0], look: [-36.0 + DIPATI_UKUR_SHIFT_X, 3.8, -148.0] }, // 5. UNIKOM Smart, Harald & Richeese
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -142.0], look: [-42.0 + DIPATI_UKUR_SHIFT_X, 4.0, -200.0] }, // 6. Indomaret, Mixue, Aragon & Kabobs
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -195.0], look: [-38.5 + DIPATI_UKUR_SHIFT_X, 3.8, -245.0] }, // 7. REZ, Heritage 90, Kios DU, Halte TMB & RaraySae
+          { pos: [-39.5 + DIPATI_UKUR_SHIFT_X, 3.2, -259.0], look: [-52.0 + DIPATI_UKUR_SHIFT_X, 2.4, -259.0] }, // 8. Warmindo Betuah
         ];
         for (const view of warmupViews) {
           if (this.disposed) break;
           this.camera.position.set(view.pos[0], view.pos[1], view.pos[2]);
           this.camera.lookAt(view.look[0], view.look[1], view.look[2]);
           this.camera.updateMatrixWorld(true);
-          this.webglRenderer.render(this.scene, this.camera);
+          if (this.postProcess) {
+            this.postProcess.render(false);
+          } else {
+            this.webglRenderer.render(this.scene, this.camera);
+          }
           await nextFrame();
         }
 
@@ -1523,32 +1577,37 @@ export class LabSceneEngine {
         this.acRemoteEquipStartMs = performance.now();
       }
 
-      this.roomHandle?.applyQuality(labState.graphicsQuality);
-      this.courtyardHandle?.applyQuality(labState.graphicsQuality);
-      this.postProcess?.applyQuality(labState.graphicsQuality);
-      if (this.webglRenderer) {
-        const wantShadowMap = labState.graphicsQuality !== 'LOW';
-        if (this.webglRenderer.shadowMap.enabled !== wantShadowMap) {
-          this.webglRenderer.shadowMap.enabled = wantShadowMap;
-          this.webglRenderer.shadowMap.needsUpdate = wantShadowMap;
-        }
-        const dpr = window.devicePixelRatio || 1;
-        const maxMobilePr = isCoarsePointerDevice()
-          ? labState.graphicsQuality === 'ULTRA'
-            ? 1.75
-            : 1.5
-          : 2;
-        const targetPr =
-          labState.graphicsQuality === 'LOW'
-            ? 1
-            : labState.graphicsQuality === 'MEDIUM'
-              ? Math.min(dpr, 1.5)
-              : Math.min(dpr, maxMobilePr);
-        if (Math.abs(this.webglRenderer.getPixelRatio() - targetPr) > 0.01) {
-          this.webglRenderer.setPixelRatio(targetPr);
-          const cw = this.container.clientWidth || 1280;
-          const ch = this.container.clientHeight || 720;
-          this.postProcess?.setSize(cw, ch, targetPr);
+      const prevGraphicsQuality = this.prevGraphicsQuality;
+      this.prevGraphicsQuality = labState.graphicsQuality;
+
+      if (labState.graphicsQuality !== prevGraphicsQuality) {
+        this.roomHandle?.applyQuality(labState.graphicsQuality);
+        this.courtyardHandle?.applyQuality(labState.graphicsQuality);
+        this.postProcess?.applyQuality(labState.graphicsQuality);
+        if (this.webglRenderer) {
+          const wantShadowMap = labState.graphicsQuality !== 'LOW';
+          if (this.webglRenderer.shadowMap.enabled !== wantShadowMap) {
+            this.webglRenderer.shadowMap.enabled = wantShadowMap;
+            this.webglRenderer.shadowMap.needsUpdate = wantShadowMap;
+          }
+          const dpr = window.devicePixelRatio || 1;
+          const maxMobilePr = isCoarsePointerDevice()
+            ? labState.graphicsQuality === 'ULTRA'
+              ? 1.75
+              : 1.5
+            : 2;
+          const targetPr =
+            labState.graphicsQuality === 'LOW'
+              ? 1
+              : labState.graphicsQuality === 'MEDIUM'
+                ? Math.min(dpr, 1.5)
+                : Math.min(dpr, maxMobilePr);
+          if (Math.abs(this.webglRenderer.getPixelRatio() - targetPr) > 0.01) {
+            this.webglRenderer.setPixelRatio(targetPr);
+            const cw = this.container.clientWidth || 1280;
+            const ch = this.container.clientHeight || 720;
+            this.postProcess?.setSize(cw, ch, targetPr);
+          }
         }
       }
       if (labState.interactionMode === 'PAUSED' && prevMode !== 'PAUSED') {
@@ -5011,32 +5070,41 @@ export class LabSceneEngine {
       return;
     }
 
+    // Skip all Lab & Kampus Dago interactable raycasts when strictly out on Jl. Dipati Ukur
+    if (this.isOutsideKampusDago && this.playerPos.x < -28.0) {
+      storeNow.setNearExitPortal(false);
+      storeNow.setHoveredTarget(null);
+      return;
+    }
+
     storeNow.setNearExitPortal(isNearLabExitDoor(this.playerPos.x, this.playerPos.z));
 
     // Raycast from crosshair for interactables (reach-aware in TPP)
     if (this.workstations) {
       this.raycaster.setFromCamera(this.screenCenter, this.camera);
-      this.raycaster.far = 2.7 + tppReachBonus;
-      const hits = this.raycaster
-        .intersectObjects(this.workstations.interactableMeshes, false)
-        .filter((h) =>
-          tppReachBonus > 0.05 ? h.point.distanceTo(this.playerPos) <= 2.9 : true
-        );
-      const picked = pickActiveHit(hits);
-      if (picked) {
-        const occupant = getRemoteWorkstationOccupant(picked.data.pcId);
-        useLabStore.getState().setHoveredTarget({
-          pcId: picked.data.pcId,
-          part: picked.data.part,
-          actionHint: occupant
-            ? `[Klik / E] Lihat layar ${occupant} di ${picked.data.pcId} (Hanya Lihat)`
-            : buildActionHint(
-                picked.data.pcId,
-                picked.data.part,
-                useLabStore.getState().heldUsbPcId
-              ),
-        });
-        return;
+      if (!this.isOutsideKampusDago) {
+        this.raycaster.far = 2.7 + tppReachBonus;
+        const hits = this.raycaster
+          .intersectObjects(this.workstations.interactableMeshes, false)
+          .filter((h) =>
+            tppReachBonus > 0.05 ? h.point.distanceTo(this.playerPos) <= 2.9 : true
+          );
+        const picked = pickActiveHit(hits);
+        if (picked) {
+          const occupant = getRemoteWorkstationOccupant(picked.data.pcId);
+          useLabStore.getState().setHoveredTarget({
+            pcId: picked.data.pcId,
+            part: picked.data.part,
+            actionHint: occupant
+              ? `[Klik / E] Lihat layar ${occupant} di ${picked.data.pcId} (Hanya Lihat)`
+              : buildActionHint(
+                  picked.data.pcId,
+                  picked.data.part,
+                  useLabStore.getState().heldUsbPcId
+                ),
+          });
+          return;
+        }
       }
 
       if (this.roomHandle) {
@@ -5977,19 +6045,32 @@ export class LabSceneEngine {
             Math.abs(this.playerPos.y - this.lastShadowPlayerY) > 0.015 ||
             Math.abs(this.playerPos.z - this.lastShadowPlayerZ) > 0.015;
           const hasRemoteAvatars = useMultiplayerStore.getState().players.length > 1;
-          const dynamicShadowMoving =
-            nowMs < this.shadowBurstUntilMs ||
-            (this.lastTppShowLocalAvatar && (playerMoved || this.isAirborne || lab.activeEmote !== null)) ||
-            hasRemoteAvatars;
-
+          const sunSnapX = Math.round(this.playerPos.x / 16) * 16;
+          const sunSnapZ = Math.round(this.playerPos.z / 16) * 16;
           const sunSnapCrossed =
-            outdoorBlend >= 0.05 &&
-            (Math.round(this.playerPos.x / 10) !== Math.round(this.lastShadowPlayerX / 10) ||
-              Math.round(this.playerPos.z / 10) !== Math.round(this.lastShadowPlayerZ / 10));
+            outdoorBlend >= 0.05 && (sunSnapX !== this.lastSunSnapX || sunSnapZ !== this.lastSunSnapZ);
           if (sunSnapCrossed) {
+            this.lastSunSnapX = sunSnapX;
+            this.lastSunSnapZ = sunSnapZ;
             this.shadowDirty = true;
           }
-          if (this.shadowDirty || (dynamicShadowMoving && nowMs - this.lastShadowUpdateMs >= 66)) {
+
+          // Anti-stutter shadow scheduling:
+          // - Outdoors: avatar has a 60fps contact shadow disc, so ONLY rebuild the 2048px sun shadow map
+          //   on 16m sun-grid snap, state/door/cull transitions, or throttled door-swing bursts (160ms) — ZERO 15Hz walking stutter!
+          // - Indoors (small Lab room): throttle dynamic avatar shadow rebuilds to ~7Hz (140ms).
+          const isOutdoor = outdoorBlend >= 0.05;
+          const doorBurstActive = nowMs < this.shadowBurstUntilMs;
+          const indoorDynamicShadow =
+            !isOutdoor &&
+            ((this.lastTppShowLocalAvatar && (playerMoved || this.isAirborne || lab.activeEmote !== null)) ||
+              hasRemoteAvatars);
+          const shouldRebuildShadow =
+            this.shadowDirty ||
+            (doorBurstActive && nowMs - this.lastShadowUpdateMs >= 160) ||
+            (indoorDynamicShadow && nowMs - this.lastShadowUpdateMs >= 140);
+
+          if (shouldRebuildShadow) {
             this.webglRenderer.shadowMap.needsUpdate = true;
             if (profActive) this.perfShadowCountWindow += 1;
             this.shadowDirty = false;

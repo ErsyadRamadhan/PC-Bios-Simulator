@@ -369,6 +369,9 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     }
   };
 
+  const DIPATI_UKUR_TRAFFIC_MIN_Z = -279;
+  const DIPATI_UKUR_TRAFFIC_MAX_Z = 84;
+
   const buildBandungAngkot = (id: string, x: number, z: number, dirZ: 1 | -1, speed: number) => {
     const v = new THREE.Group();
     v.name = id;
@@ -424,8 +427,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       wheels,
       laneX: x,
       dirZ,
-      minZ: -134,
-      maxZ: 82,
+      minZ: DIPATI_UKUR_TRAFFIC_MIN_Z,
+      maxZ: DIPATI_UKUR_TRAFFIC_MAX_Z,
       roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
       roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
@@ -521,8 +524,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       wheels,
       laneX: x,
       dirZ,
-      minZ: -134,
-      maxZ: 82,
+      minZ: DIPATI_UKUR_TRAFFIC_MIN_Z,
+      maxZ: DIPATI_UKUR_TRAFFIC_MAX_Z,
       roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
       roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
@@ -625,8 +628,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       wheels,
       laneX: x,
       dirZ,
-      minZ: -134,
-      maxZ: 82,
+      minZ: DIPATI_UKUR_TRAFFIC_MIN_Z,
+      maxZ: DIPATI_UKUR_TRAFFIC_MAX_Z,
       roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
       roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
@@ -670,19 +673,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     trafficAgents.push(agent);
   };
 
-  // Widened 12.8m Jl. Dipati Ukur lanes shifted by DIPATI_UKUR_SHIFT_X (-3.0m)
+  // Widened 12.8m Jl. Dipati Ukur lanes shifted by DIPATI_UKUR_SHIFT_X (-3.0m), spanning end-to-end (-279..+84)
   buildBandungAngkot('WestTrafficAngkotSouth', -36.8 + DIPATI_UKUR_SHIFT_X, 22.0, 1, 5.4);
-  buildTrafficCar('WestTrafficSedanWhite', -36.8 + DIPATI_UKUR_SHIFT_X, -68.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
-  buildTrafficMotor('WestTrafficMotorFastSouth', -36.8 + DIPATI_UKUR_SHIFT_X, 4.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626, true);
-  buildTrafficMotor('WestTrafficMotorEastLane', -34.8 + DIPATI_UKUR_SHIFT_X, 14.0, 1, 7.6, carBlueMat, 'MATIC', 0x1d4ed8);
-  buildTrafficMotor('WestTrafficMotorEastSport', -34.8 + DIPATI_UKUR_SHIFT_X, -46.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b, true);
+  buildTrafficCar('WestTrafficSedanWhite', -36.8 + DIPATI_UKUR_SHIFT_X, -110.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
+  buildTrafficMotor('WestTrafficMotorFastSouth', -36.8 + DIPATI_UKUR_SHIFT_X, -230.0, 1, 8.6, carRedMat, 'SPORT', 0xdc2626, true);
+  buildTrafficMotor('WestTrafficMotorEastLane', -34.8 + DIPATI_UKUR_SHIFT_X, -30.0, 1, 7.6, carBlueMat, 'MATIC', 0x1d4ed8);
+  buildTrafficMotor('WestTrafficMotorEastSport', -34.8 + DIPATI_UKUR_SHIFT_X, -175.0, 1, 8.2, carRedMat, 'STREET', 0x1e293b, true);
 
   buildBandungAngkot('WestTrafficAngkotNorth', -41.8 + DIPATI_UKUR_SHIFT_X, 64.0, -1, 5.3);
-  buildTrafficCar('WestTrafficHatchRed', -41.8 + DIPATI_UKUR_SHIFT_X, 18.0, -1, 5.7, carRedMat, 'HATCHBACK', 0xdc2626);
-  buildTrafficCar('WestTrafficSedanSilver', -41.8 + DIPATI_UKUR_SHIFT_X, -56.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
-  buildTrafficMotor('WestTrafficMotorFastNorth', -41.8 + DIPATI_UKUR_SHIFT_X, 36.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7, true);
-  buildTrafficMotor('WestTrafficMotorWestLane', -43.5 + DIPATI_UKUR_SHIFT_X, -8.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
-  buildTrafficMotor('WestTrafficMotorWestStreet', -43.5 + DIPATI_UKUR_SHIFT_X, 48.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
+  buildTrafficCar('WestTrafficHatchRed', -41.8 + DIPATI_UKUR_SHIFT_X, -55.0, -1, 5.7, carRedMat, 'HATCHBACK', 0xdc2626);
+  buildTrafficCar('WestTrafficSedanSilver', -41.8 + DIPATI_UKUR_SHIFT_X, -185.0, -1, 5.6, carSilverMat, 'SUV', 0x94a3b8);
+  buildTrafficMotor('WestTrafficMotorFastNorth', -41.8 + DIPATI_UKUR_SHIFT_X, -255.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7, true);
+  buildTrafficMotor('WestTrafficMotorWestLane', -43.5 + DIPATI_UKUR_SHIFT_X, 12.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
+  buildTrafficMotor('WestTrafficMotorWestStreet', -43.5 + DIPATI_UKUR_SHIFT_X, -135.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
 
   group.add(trafficGroup);
 

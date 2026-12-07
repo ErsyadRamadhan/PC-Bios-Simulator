@@ -586,55 +586,64 @@ function createNorthUnikomBillboardTexture(): THREE.CanvasTexture | null {
 }
 
 /**
- * Curved-top blue & white "UNIKOM OUT >>>" driveway exit totem face (exact Photo 4!).
+ * Crisp white panel decal for the raised curved "OUT" face of the UNIKOM exit totem (Photos 4 & 5):
+ * South face shows "OUT >>" pointing East (+X) toward Jl. Dipati Ukur; North face shows "OUT <<<".
  */
-function createOutTotemTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(384, 768);
+function createOutTotemPanelTexture(direction: 'right' | 'left'): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 384);
   if (!c) return null;
   const { canvas, ctx } = c;
 
-  ctx.fillStyle = '#f1f5f9';
-  ctx.fillRect(0, 0, 384, 768);
+  ctx.fillStyle = '#edf0f4';
+  ctx.fillRect(0, 0, 256, 384);
 
-  ctx.fillStyle = '#1452b8';
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(384, 0);
-  ctx.lineTo(384, 215);
-  ctx.quadraticCurveTo(192, 132, 0, 215);
-  ctx.closePath();
-  ctx.fill();
-
-  // Circular UNIKOM gold-blue crest
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  ctx.arc(192, 112, 62, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#0f3f94';
-  ctx.beginPath();
-  ctx.arc(192, 112, 48, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  ctx.arc(192, 112, 22, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#0f3f94';
-  ctx.font = '900 38px Arial, sans-serif';
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = '900 88px "Segoe UI", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('UNIKOM', 192, 260);
+  ctx.fillText('OUT', 128, 178);
 
   ctx.fillStyle = '#b91c1c';
-  ctx.font = '900 108px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('OUT', 192, 464);
+  ctx.font = '900 62px Arial, sans-serif';
+  ctx.fillText(direction === 'right' ? '>>' : '<<<', 128, 256);
 
-  ctx.fillStyle = '#b91c1c';
-  ctx.font = '900 84px Arial, sans-serif';
-  ctx.fillText('>>>', 192, 578);
+  return configureClampTex(canvas);
+}
+
+/**
+ * Upper royal-blue curved header crest + "UNIKOM" lettering for the UNIKOM OUT totem (Photos 4 & 5).
+ */
+function createOutTotemHeaderTexture(): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 288);
+  if (!c) return null;
+  const { canvas, ctx } = c;
 
   ctx.fillStyle = '#1452b8';
-  ctx.fillRect(0, 712, 384, 56);
+  ctx.fillRect(0, 0, 256, 288);
+
+  // Circular UNIKOM gold-blue emblem crest
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.arc(128, 124, 68, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f3f94';
+  ctx.beginPath();
+  ctx.arc(128, 124, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e0f2fe';
+  ctx.beginPath();
+  ctx.arc(128, 124, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath();
+  ctx.arc(128, 124, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 34px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('UNIKOM', 128, 232);
 
   return configureClampTex(canvas);
 }
@@ -961,7 +970,9 @@ export function buildUnikomSmartBuilding(
   const fineBonsaiTex = trackTex(createFineBonsaiFoliageTexture());
   const basementHazardTex = trackTex(createBasementHazardTexture());
   const northBillboardTex = trackTex(createNorthUnikomBillboardTexture());
-  const outTotemTex = trackTex(createOutTotemTexture());
+  const outTotemPanelSouthTex = trackTex(createOutTotemPanelTexture('right'));
+  const outTotemPanelNorthTex = trackTex(createOutTotemPanelTexture('left'));
+  const outTotemHeaderTex = trackTex(createOutTotemHeaderTexture());
 
   const whiteStuccoMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -1328,51 +1339,73 @@ export function buildUnikomSmartBuilding(
   const rockMoundMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x434644, roughness: 0.94 })
   );
-  // Dedicated organic layered volcanic cliff rock texture (warm grey-brown Bandung volcanic strata + moss crevices — ZERO stretched brick grid!)
+  // Dedicated dark organic layered volcanic cliff rock texture (Bandung volcanic basalt strata + undulating crevices — ZERO uniform brick grid!)
   const cliffRockTex = (() => {
     const c = makeCanvas(512, 512);
     if (!c) return null;
     const { canvas, ctx } = c;
     const rng = createRng(9413);
-    ctx.fillStyle = '#47443e';
+    ctx.fillStyle = '#282a2c';
     ctx.fillRect(0, 0, 512, 512);
-    // Horizontal layered sedimentary/volcanic rock strata bands
+    // Undulating dark volcanic basalt rock strata layers
     let sy = 0;
     while (sy < 512) {
-      const sh = 18 + Math.floor(rng() * 34);
-      const tone = 56 + Math.floor(rng() * 44);
-      ctx.fillStyle = `rgb(${tone + 4}, ${tone + 1}, ${tone - 5})`;
-      ctx.fillRect(0, sy, 512, sh);
-      // Irregular horizontal crevice shadow between rock layers
-      ctx.fillStyle = `rgba(18, 17, 15, ${0.42 + rng() * 0.28})`;
-      ctx.fillRect(0, sy, 512, 2 + rng() * 3);
-      // Organic rock blocks & fracture seams along each stratum
-      let sx = -Math.floor(rng() * 40);
-      while (sx < 512) {
-        const sw = 44 + Math.floor(rng() * 88);
-        const bt = 50 + Math.floor(rng() * 52);
-        ctx.fillStyle = `rgba(${bt + 5}, ${bt + 2}, ${bt - 4}, 0.72)`;
-        ctx.fillRect(sx + 2, sy + 3, sw - 4, sh - 5);
-        // Subtle sunlit upper highlight edge
-        ctx.fillStyle = `rgba(165, 158, 144, ${0.12 + rng() * 0.12})`;
-        ctx.fillRect(sx + 3, sy + 3, sw - 6, 3);
-        // Dark vertical fracture
-        ctx.fillStyle = `rgba(22, 20, 18, ${0.45 + rng() * 0.25})`;
-        ctx.fillRect(sx, sy, 2 + rng() * 2, sh);
-        sx += sw;
+      const sh = 14 + Math.floor(rng() * 28);
+      const tone = 34 + Math.floor(rng() * 32);
+      ctx.fillStyle = `rgb(${tone + 2}, ${tone + 1}, ${tone - 2})`;
+      ctx.beginPath();
+      ctx.moveTo(0, sy);
+      for (let x = 0; x <= 512; x += 32) {
+        ctx.lineTo(x, sy + (rng() - 0.5) * 6);
+      }
+      ctx.lineTo(512, sy + sh);
+      for (let x = 512; x >= 0; x -= 32) {
+        ctx.lineTo(x, sy + sh + (rng() - 0.5) * 6);
+      }
+      ctx.closePath();
+      ctx.fill();
+      // Deep jagged horizontal basalt fissure shadow
+      ctx.strokeStyle = `rgba(12, 13, 14, ${0.58 + rng() * 0.28})`;
+      ctx.lineWidth = 2 + rng() * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, sy);
+      for (let x = 32; x <= 512; x += 32) {
+        ctx.lineTo(x, sy + (rng() - 0.5) * 5);
+      }
+      ctx.stroke();
+      // Subtle warm weathered stone highlight along upper rock lip
+      ctx.strokeStyle = `rgba(116, 114, 106, ${0.14 + rng() * 0.14})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, sy + 3);
+      for (let x = 32; x <= 512; x += 32) {
+        ctx.lineTo(x, sy + 3 + (rng() - 0.5) * 4);
+      }
+      ctx.stroke();
+      // Irregular organic basalt fracture cracks
+      let sx = 18 + Math.floor(rng() * 64);
+      while (sx < 500) {
+        ctx.strokeStyle = `rgba(14, 15, 16, ${0.38 + rng() * 0.3})`;
+        ctx.lineWidth = 1.5 + rng() * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + (rng() - 0.5) * 14, sy + sh * 0.5);
+        ctx.lineTo(sx + (rng() - 0.5) * 10, sy + sh);
+        ctx.stroke();
+        sx += 58 + Math.floor(rng() * 96);
       }
       sy += sh;
     }
-    // Weathered stone grain + subtle organic olive-moss & lichen patches
-    for (let i = 0; i < 4200; i += 1) {
+    // Weathered basalt mineral speckle + damp moss crevices
+    for (let i = 0; i < 4600; i += 1) {
       const gx = rng() * 512;
       const gy = rng() * 512;
-      if (i % 14 === 0) {
-        ctx.fillStyle = `rgba(68, 84, 46, ${0.14 + rng() * 0.14})`;
-        ctx.fillRect(gx, gy, 4 + rng() * 7, 3 + rng() * 5);
+      if (i % 13 === 0) {
+        ctx.fillStyle = `rgba(52, 68, 38, ${0.16 + rng() * 0.16})`;
+        ctx.fillRect(gx, gy, 3 + rng() * 7, 2 + rng() * 5);
       } else {
-        const v = 35 + Math.floor(rng() * 90);
-        ctx.fillStyle = `rgba(${v + 3}, ${v + 1}, ${v - 3}, 0.22)`;
+        const v = 22 + Math.floor(rng() * 58);
+        ctx.fillStyle = `rgba(${v + 2}, ${v + 1}, ${v - 1}, 0.24)`;
         ctx.fillRect(gx, gy, 2 + rng() * 4, 2 + rng() * 3);
       }
     }
@@ -1419,12 +1452,42 @@ export function buildUnikomSmartBuilding(
       roughness: 0.4,
     })
   );
-  const outTotemMat = trackMat(
+  const outTotemPanelSouthMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: outTotemTex ?? undefined,
-      roughness: 0.32,
+      map: outTotemPanelSouthTex ?? undefined,
+      roughness: 0.34,
+      metalness: 0.04,
+    })
+  );
+  const outTotemPanelNorthMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: outTotemPanelNorthTex ?? undefined,
+      roughness: 0.34,
+      metalness: 0.04,
+    })
+  );
+  const outTotemHeaderMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: outTotemHeaderTex ?? undefined,
+      roughness: 0.3,
+      metalness: 0.14,
+    })
+  );
+  const outTotemWhiteMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xedf0f4,
+      roughness: 0.34,
       metalness: 0.06,
+    })
+  );
+  const outTotemBronzeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x5c574d,
+      roughness: 0.44,
+      metalness: 0.52,
     })
   );
 
@@ -3057,10 +3120,10 @@ export function buildUnikomSmartBuilding(
   //    ELEVATED SPREAD-WINGED EAGLE, "OUT >>>" TOTEM, COLOSSAL BILLBOARD
   //    & ADJACENT 4-STORY NEIGHBOR RUKO + KIOSKS + GEROBAK (shifted -14m North!)
   // =========================================================================
-  // Continuous Smooth Curved 4m-Tall Organic Volcanic Stone Cliff Wall wrapping gracefully from street front (-48.2, -124.0) around the North OUT ramp bend to Smart Building North edge (-63.4, -118.6) — ZERO boxy 90° corners!
+  // Continuous Smooth Curved 4m-Tall Organic Volcanic Stone Cliff Wall recessed cleanly behind Gang Kecil stone corner (-48.65, -124.35) around the North OUT ramp bend to Smart Building North edge (-63.4, -118.6)
   const upperCliffCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-48.2, SW_Y, -124.0),
-    new THREE.Vector3(-54.2, SW_Y, -123.95),
+    new THREE.Vector3(-48.65, SW_Y, -124.35),
+    new THREE.Vector3(-54.2, SW_Y, -124.1),
     new THREE.Vector3(-58.8, SW_Y, -123.55),
     new THREE.Vector3(-61.8, SW_Y, -122.35),
     new THREE.Vector3(-63.2, SW_Y, -120.5),
@@ -3070,9 +3133,9 @@ export function buildUnikomSmartBuilding(
     buildSmoothSmartWallRibbon(
       upperCliffCurve,
       32,
-      0.58,
+      0.36,
       () => SW_Y - 2.75,
-      (t) => SW_Y + 3.82 - Math.sin(t * Math.PI) * 0.16,
+      (t) => SW_Y + 3.22 + Math.min(1, t / 0.16) * 0.6 - Math.sin(t * Math.PI) * 0.16,
       7.2,
       2.4
     ),
@@ -3266,58 +3329,90 @@ export function buildUnikomSmartBuilding(
   lionGroup.add(lionFallbackGroup);
   gardenGroup.add(lionGroup);
 
-  // Photo 4 right-center: Curved-Top Blue-and-White "UNIKOM OUT >>>" Exit Totem Pylon (named UnikomMonumentSign!)
-  // Positioned flush beside the dark volcanic-rock planter & gang kecil portal (world z = -124.08, matching Photos 1 & 3!)
+  // Photos 4 & 5: Curved-Top Blue-and-White "UNIKOM OUT" Exit Totem Pylon (named UnikomMonumentSign!)
+  // Grounded solidly on UnikomSmartNorthExitSidewalkApron at (-47.68, SW_Y, -123.26), hugging the dark volcanic-rock corner planter & OUT ramp corner!
   const outTotemGroup = new THREE.Group();
   outTotemGroup.name = 'UnikomMonumentSign';
-  outTotemGroup.position.set(-47.95, SW_Y, -124.08);
+  outTotemGroup.position.set(-47.68, SW_Y, -123.26);
   outTotemGroup.rotation.y = Math.PI / 2;
-  // 2-tier weathered concrete foot plinth + brushed bronze-grey metallic pedestal (Photo 3!)
-  addBox(outTotemGroup, 0.84, 0.14, 1.16, 0, 0.07, 0, rampRetainConcreteMat, undefined, true);
-  addBox(outTotemGroup, 0.74, 0.08, 1.06, 0, 0.18, 0, rampRetainConcreteMat, undefined, true);
-  addBox(outTotemGroup, 0.6, 0.56, 0.9, 0, 0.5, 0, darkMetalMat, undefined, true);
-  addBox(outTotemGroup, 0.68, 0.06, 0.98, 0, 0.79, 0, silverAluMat);
-  // Small sidewalk weed tufts sprouting around concrete pedestal base (Photos 1 & 3)
-  const totemWeedGeo = trackGeo(new THREE.ConeGeometry(0.08, 0.18, 5));
+  // 2-tier weathered concrete curb foot plinth + brushed bronze-grey metallic pedestal + top collar lip (Photos 4 & 5!)
+  addBox(outTotemGroup, 0.62, 0.1, 0.86, 0, 0.05, 0, rampRetainConcreteMat, undefined, true);
+  addBox(outTotemGroup, 0.54, 0.08, 0.78, 0, 0.14, 0, rampRetainConcreteMat, undefined, true);
+  addBox(outTotemGroup, 0.46, 0.66, 0.68, 0, 0.51, 0, outTotemBronzeMat, undefined, true);
+  addBox(outTotemGroup, 0.54, 0.045, 0.76, 0, 0.86, 0, silverAluMat);
+  // Small sidewalk weed tufts sprouting cleanly along concrete pedestal base seam (Photos 4 & 5)
+  const totemWeedGeo = trackGeo(new THREE.ConeGeometry(0.06, 0.14, 5));
   for (const [wx, wz] of [
-    [-0.44, 0.42],
-    [-0.42, -0.35],
-    [0.44, 0.36],
-    [0.36, -0.52],
-    [-0.18, -0.58],
+    [-0.33, 0.34],
+    [-0.32, -0.28],
+    [0.33, 0.28],
+    [0.28, -0.44],
+    [-0.14, -0.45],
   ] as const) {
     const tw = new THREE.Mesh(totemWeedGeo, cliffLeafDarkMat);
-    tw.position.set(wx, 0.09, wz);
+    tw.position.set(wx, 0.07, wz);
     outTotemGroup.add(tw);
   }
+  // Upper royal-blue housing: tall straight vertical edge on East/street side (shapeX = -0.34 -> world +X), curving smoothly down toward West/cliff side (shapeX = +0.34 -> world -X)!
   const outShape = new THREE.Shape();
-  outShape.moveTo(-0.46, 0);
-  outShape.lineTo(0.46, 0);
-  outShape.lineTo(0.46, 2.08);
-  outShape.quadraticCurveTo(0.15, 2.44, -0.46, 2.22);
+  outShape.moveTo(-0.34, 0);
+  outShape.lineTo(0.34, 0);
+  outShape.lineTo(0.34, 1.24);
+  outShape.quadraticCurveTo(0.28, 1.84, -0.34, 1.88);
   outShape.closePath();
   const outBodyGeo = trackGeo(
     new THREE.ExtrudeGeometry(outShape, {
-      depth: 0.4,
+      depth: 0.38,
       bevelEnabled: true,
-      bevelThickness: 0.03,
-      bevelSize: 0.025,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
       bevelSegments: 2,
     })
   );
-  outBodyGeo.translate(0, 0, -0.2);
+  outBodyGeo.translate(0, 0, -0.19);
   const outBody = new THREE.Mesh(outBodyGeo, unikomBlueMat);
-  outBody.position.set(0, 0.82, 0);
+  outBody.position.set(0, 0.88, 0);
   outBody.rotation.y = Math.PI / 2;
   outBody.castShadow = true;
   outTotemGroup.add(outBody);
-  const outFaceF = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.84, 2.08)), outTotemMat);
-  outFaceF.position.set(0.235, 1.92, 0);
-  outFaceF.rotation.y = Math.PI / 2;
-  const outFaceB = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.84, 2.08)), outTotemMat);
-  outFaceB.position.set(-0.235, 1.92, 0);
-  outFaceB.rotation.y = -Math.PI / 2;
-  outTotemGroup.add(outFaceF, outFaceB);
+  // Raised sculptural curved white "OUT" side panels proud of the royal-blue housing on both North (+X local) & South (-X local) faces (Photos 4 & 5!)
+  const outWhitePanelShape = new THREE.Shape();
+  outWhitePanelShape.moveTo(-0.18, 0.02);
+  outWhitePanelShape.lineTo(0.33, 0.02);
+  outWhitePanelShape.lineTo(0.33, 1.18);
+  outWhitePanelShape.quadraticCurveTo(-0.12, 1.12, -0.18, 0.68);
+  outWhitePanelShape.closePath();
+  const outWhitePanelGeo = trackGeo(
+    new THREE.ExtrudeGeometry(outWhitePanelShape, {
+      depth: 0.032,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+    })
+  );
+  const outWhitePanelNorth = new THREE.Mesh(outWhitePanelGeo, outTotemWhiteMat);
+  outWhitePanelNorth.position.set(0.195, 0.88, 0);
+  outWhitePanelNorth.rotation.y = Math.PI / 2;
+  const outWhitePanelSouth = new THREE.Mesh(outWhitePanelGeo, outTotemWhiteMat);
+  outWhitePanelSouth.position.set(-0.227, 0.88, 0);
+  outWhitePanelSouth.rotation.y = Math.PI / 2;
+  outTotemGroup.add(outWhitePanelNorth, outWhitePanelSouth);
+  // Crisp "OUT <<<" (North face, Photo 4) & "OUT >>" (South face, Photo 5) decals mounted flush on the raised white panels
+  const outFaceNorth = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.44, 0.64)), outTotemPanelNorthMat);
+  outFaceNorth.position.set(0.242, 1.44, -0.075);
+  outFaceNorth.rotation.y = Math.PI / 2;
+  const outFaceSouth = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.44, 0.64)), outTotemPanelSouthMat);
+  outFaceSouth.position.set(-0.242, 1.44, -0.075);
+  outFaceSouth.rotation.y = -Math.PI / 2;
+  // Circular UNIKOM crest + white "UNIKOM" lettering on upper royal-blue curved header (both faces)
+  const outHeaderNorth = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.4, 0.44)), outTotemHeaderMat);
+  outHeaderNorth.position.set(0.214, 2.34, 0.02);
+  outHeaderNorth.rotation.y = Math.PI / 2;
+  const outHeaderSouth = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.4, 0.44)), outTotemHeaderMat);
+  outHeaderSouth.position.set(-0.214, 2.34, 0.02);
+  outHeaderSouth.rotation.y = -Math.PI / 2;
+  outTotemGroup.add(outFaceNorth, outFaceSouth, outHeaderNorth, outHeaderSouth);
   gardenGroup.add(outTotemGroup);
 
   // Wide Seamless North Basement OUT Ramp ("lorong ke atas": warm-tan chevron foreground apron + smooth pillar zone + concrete ramp sloping down into dark undercroft, Photos 2–5!)
@@ -3575,6 +3670,49 @@ export function buildUnikomSmartBuilding(
   const northGatePocketCapMesh = new THREE.Mesh(northGatePocketCapGeo, cliffRockMat);
   northGatePocketCapMesh.receiveShadow = true;
   northExitGroup.add(northGatePocketCapMesh);
+
+  // Solid weathered concrete sidewalk apron sealing the entire zone between OUT ramp (-122.15), West sidewalk (-47.20), and Gang Kecil (-124.55) — ZERO ground pit!
+  addBox(
+    northExitGroup,
+    1.85,
+    0.16,
+    2.68,
+    -48.075,
+    SW_Y - 0.08,
+    -123.42,
+    rampRetainConcreteMat,
+    'UnikomSmartNorthExitSidewalkApron',
+    false
+  );
+  // Closed volcanic-stone East end-cap wall + organic coping boulders & variegated plants sealing the raised planter pocket right behind the UNIKOM OUT totem (Photo 5!)
+  addBox(northExitGroup, 0.34, 0.68, 2.12, -48.25, SW_Y + 0.28, -123.26, cliffRockMat, undefined, true);
+  for (const [bx, by, bz, sx, sy, sz] of [
+    [-48.22, SW_Y + 0.56, -122.42, 0.62, 0.34, 0.56],
+    [-48.28, SW_Y + 0.58, -123.08, 0.58, 0.36, 0.62],
+    [-48.32, SW_Y + 0.6, -123.78, 0.64, 0.38, 0.58],
+  ] as const) {
+    const capBoulder = new THREE.Mesh(cliffBoulderGeo, cliffRockMat);
+    capBoulder.position.set(bx, by, bz);
+    capBoulder.rotation.set(0.18, bz * 0.7, 0.12);
+    capBoulder.scale.set(sx, sy, sz);
+    capBoulder.castShadow = true;
+    capBoulder.receiveShadow = true;
+    northExitGroup.add(capBoulder);
+  }
+  for (const [px, pz, matIdx] of [
+    [-48.45, -122.65, 0],
+    [-48.72, -122.95, 1],
+    [-48.38, -123.35, 2],
+    [-48.68, -123.58, 0],
+    [-48.26, -122.45, 1],
+  ] as const) {
+    const pMat = matIdx === 0 ? cliffBurgundyMat : matIdx === 1 ? cliffLeafMidMat : cliffLeafSageMat;
+    const tuft = new THREE.Mesh(cliffLeafGeo, pMat);
+    tuft.position.set(px, SW_Y + 0.72, pz);
+    tuft.rotation.y = (px + pz) * 1.3;
+    tuft.scale.set(0.76, 0.58, 0.74);
+    northExitGroup.add(tuft);
+  }
 
   // Embedded natural volcanic rock accents grounding the curved lower shelf behind the wire-mesh gate
   for (const [bx, by, bz, sx, sy, sz, ry] of [

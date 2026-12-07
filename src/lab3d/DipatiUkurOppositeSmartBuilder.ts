@@ -9,8 +9,26 @@ export interface OppositeSmartBlockBuildOptions {
   groundY: number;
 }
 
+export interface OppositeSmartCarSlot {
+  carRoot: THREE.Group;
+  fallbackGroup: THREE.Group;
+  variant: 'SEDAN' | 'SUV' | 'MPV';
+  bodyHex: number;
+  targetLength: number;
+}
+
+export interface OppositeSmartBikeSlot {
+  bikeRoot: THREE.Group;
+  fallbackGroup: THREE.Group;
+  variant: 'MATIC' | 'MAXI' | 'SCOOPY_RETRO';
+  bodyHex: number;
+  leanZ: number;
+}
+
 export interface OppositeSmartBlockHandle {
   group: THREE.Group;
+  carSlots: OppositeSmartCarSlot[];
+  bikeSlots: OppositeSmartBikeSlot[];
   dispose: () => void;
 }
 
@@ -1365,23 +1383,11 @@ export function buildDipatiUkurOppositeSmartBlock(
   const forklikInteriorWallMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xd4d9dd, roughness: 0.85, metalness: 0.02 })
   );
-  const jeepBeigeMat = trackMat(
-    new THREE.MeshPhysicalMaterial({ color: 0xc2cec0, roughness: 0.38, metalness: 0.2, clearcoat: 0.52 })
-  );
-  const cherryRedCarMat = trackMat(
-    new THREE.MeshPhysicalMaterial({ color: 0xb91c1c, roughness: 0.2, metalness: 0.42, clearcoat: 0.9 })
-  );
-  const forklikCarWhiteMat = trackMat(
-    new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.2, metalness: 0.3, clearcoat: 0.85 })
-  );
   const forklikSoilMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x2d241c, roughness: 0.96 })
   );
   const forklikAgaveMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x365b25, roughness: 0.72, side: THREE.DoubleSide })
-  );
-  const forklikCarBlackMat = trackMat(
-    new THREE.MeshPhysicalMaterial({ color: 0x0f1218, roughness: 0.18, metalness: 0.52, clearcoat: 0.92 })
   );
   const warmUplightMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -1982,93 +1988,79 @@ export function buildDipatiUkurOppositeSmartBlock(
     addBox(forklikGroup, 0.22, 0.52, 0.04, ux, 0.42, -85.36, warmUplightMat);
   }
 
-  // Sculpted Parked Vehicles matching Photo 1 & Photo 3 spacious Forklik undercroft:
-  // 1) Mint-Sage Vintage Land Rover Defender / Jeep parked under front left bay (exact Photo 1 & Photo 3!)
-  const fTireGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 14));
-  const vintageJeep = new THREE.Group();
-  vintageJeep.name = 'ForklikVintageBeigeJeep';
-  vintageJeep.position.set(-21.2, 0.08, -76.2);
-  vintageJeep.rotation.y = Math.PI / 2;
-  addBox(vintageJeep, 1.76, 0.72, 4.15, 0, 0.72, 0, jeepBeigeMat, undefined, true);
-  addBox(vintageJeep, 1.68, 0.76, 2.75, 0, 1.44, -0.52, jeepBeigeMat, undefined, true);
-  addBox(vintageJeep, 1.74, 0.1, 2.84, 0, 1.85, -0.52, brightWhiteMat, undefined, true);
-  addBox(vintageJeep, 1.72, 0.52, 2.38, 0, 1.46, -0.52, darkWindowMat);
-  addBox(vintageJeep, 1.78, 0.18, 0.14, 0, 0.48, 2.12, darkSteelMat);
-  addBox(vintageJeep, 1.12, 0.36, 0.06, 0, 0.8, 2.08, darkSteelMat);
-  for (const hx of [-0.66, 0.66]) {
-    addBox(vintageJeep, 0.22, 0.22, 0.08, hx, 0.82, 2.08, brightWhiteMat);
-  }
-  const jeepWheelGeo = trackGeo(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14));
-  for (const [wx, wz] of [
-    [-0.86, 1.28],
-    [0.86, 1.28],
-    [-0.86, -1.28],
-    [0.86, -1.28],
-  ] as const) {
-    const jt = new THREE.Mesh(jeepWheelGeo, tireMat);
-    jt.rotation.z = Math.PI / 2;
-    jt.position.set(wx, 0.36, wz);
-    vintageJeep.add(jt);
-    addBox(vintageJeep, 0.12, 0.16, 0.72, wx * 1.02, 0.76, wz, darkSteelMat);
-  }
-  forklikGroup.add(vintageJeep);
+  // Textured 3D GLB Parked Cars & Motorcycles underneath spacious Forklik undercroft (registered with curbsideCarManager & curbsideBikeManager!)
+  const carSlots: OppositeSmartCarSlot[] = [];
+  const bikeSlots: OppositeSmartBikeSlot[] = [];
 
-  const addForklikCar = (
+  const registerForklikCarSlot = (
     cx: number,
     cz: number,
     rotY: number,
-    bodyMat: THREE.Material,
-    len: number,
-    tallMpv = false
+    variant: 'SEDAN' | 'SUV' | 'MPV',
+    bodyHex: number,
+    targetLength: number,
+    name?: string
   ) => {
-    const car = new THREE.Group();
-    car.position.set(cx, 0.08, cz);
-    car.rotation.y = rotY;
-    const lowerH = tallMpv ? 0.78 : 0.62;
-    const cabinH = tallMpv ? 0.72 : 0.56;
-    const cabinLen = tallMpv ? len * 0.74 : len * 0.56;
-    addBox(car, 1.78, lowerH, len, 0, 0.28 + lowerH * 0.5, 0, bodyMat, undefined, true);
-    addBox(car, 1.62, cabinH, cabinLen, 0, 0.28 + lowerH + cabinH * 0.44, tallMpv ? -0.06 : -0.15, bodyMat, undefined, true);
-    addBox(car, 1.66, cabinH * 0.74, cabinLen * 0.9, 0, 0.28 + lowerH + cabinH * 0.44, tallMpv ? -0.06 : -0.15, darkWindowMat);
-    addBox(car, 1.66, 0.22, 0.06, 0, 0.68, len * 0.5, tallMpv ? galvPoleMat : brightWhiteMat);
-    addBox(car, 1.66, 0.16, 0.06, 0, 0.72, -len * 0.5, circleKRedMat);
-    for (const wx of [-0.8, 0.8]) {
-      for (const wz of [-len * 0.31, len * 0.31]) {
-        const t = new THREE.Mesh(fTireGeo, tireMat);
-        t.rotation.z = Math.PI / 2;
-        t.position.set(wx, 0.28, wz);
-        car.add(t);
-      }
-    }
-    forklikGroup.add(car);
+    const carRoot = new THREE.Group();
+    if (name) carRoot.name = name;
+    carRoot.position.set(cx, 0.08, cz);
+    carRoot.rotation.y = rotY;
+    const fallbackGroup = new THREE.Group();
+    const paintMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.34, metalness: 0.32 })
+    );
+    const bodyH = variant === 'SEDAN' ? 0.62 : 0.76;
+    const cabH = variant === 'SEDAN' ? 0.54 : 0.68;
+    addBox(fallbackGroup, 1.78, bodyH, targetLength, 0, 0.28 + bodyH * 0.5, 0, paintMat, undefined, true);
+    addBox(fallbackGroup, 1.62, cabH, targetLength * 0.58, 0, 0.28 + bodyH + cabH * 0.44, -0.1, paintMat, undefined, true);
+    carRoot.add(fallbackGroup);
+    forklikGroup.add(carRoot);
+    carSlots.push({ carRoot, fallbackGroup, variant, bodyHex, targetLength });
   };
-  // 2) Bright Cherry-Red Compact Hatchback right beside white column #1/#2 (exact Photo 1 & Photo 3!)
-  addForklikCar(-19.2, -73.45, Math.PI / 2 - 0.05, cherryRedCarMat, 3.85, false);
-  // 3) Black SUV deeper behind column #2/#3 + White MPV deep in rear bay (exact Photo 1!)
-  addForklikCar(-15.0, -74.0, Math.PI / 2, forklikCarBlackMat, 4.65, true);
-  addForklikCar(-11.8, -76.2, Math.PI / 2 + 0.02, forklikCarWhiteMat, 4.35, true);
-  // 4) Second Red Hatchback parked in spacious front landscaped court behind the yellow Forklik fence (exact Photo 3!)
-  addForklikCar(-25.2, -77.6, Math.PI / 2 + 0.18, cherryRedCarMat, 3.8, false);
 
-  // Parked motorcycles tucked deep along the rear-right paved driveway (exact Photo 1 & Photo 3!) + 1 bebek scooter in front of Forklik fence
-  for (const [sx, sz, rotY] of [
-    [-12.2, -67.6, 0.28],
-    [-11.4, -67.2, 0.22],
-    [-10.6, -66.8, 0.35],
-    [-28.45, -73.5, 0.24],
-  ] as const) {
-    const bike = new THREE.Group();
-    bike.position.set(sx, 0.08, sz);
-    bike.rotation.y = rotY;
-    addBox(bike, 0.42, 0.56, 1.48, 0, 0.44, 0, darkSteelMat);
-    addBox(bike, 0.52, 0.06, 0.08, 0, 0.94, -0.48, galvPoleMat);
-    for (const wz of [-0.52, 0.52]) {
-      const bw = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 10)), tireMat);
-      bw.rotation.z = Math.PI / 2;
-      bw.position.set(0, 0.24, wz);
-      bike.add(bw);
-    }
-    forklikGroup.add(bike);
+  // 1) Mint-Sage SUV parked under front left bay (exact Photo 1 & Photo 3!)
+  registerForklikCarSlot(-21.2, -76.2, Math.PI / 2, 'SUV', 0xc2cec0, 4.25, 'ForklikVintageBeigeJeep');
+  // 2) Bright Cherry-Red Compact Sedan right beside white column #1/#2 (exact Photo 1 & Photo 3!)
+  registerForklikCarSlot(-19.2, -73.45, Math.PI / 2 - 0.05, 'SEDAN', 0xb91c1c, 3.9);
+  // 3) Dark-Charcoal SUV deeper behind column #2/#3 + Crisp White MPV deep in rear bay (exact Photo 1!)
+  registerForklikCarSlot(-15.0, -74.0, Math.PI / 2, 'SUV', 0x16241b, 4.55);
+  registerForklikCarSlot(-11.8, -76.2, Math.PI / 2 + 0.02, 'MPV', 0xf1f5f9, 4.35);
+  // 4) Second Red Sedan parked in spacious front landscaped court behind the yellow Forklik fence (exact Photo 3!)
+  registerForklikCarSlot(-25.2, -77.6, Math.PI / 2 + 0.18, 'SEDAN', 0xb91c1c, 3.9);
+
+  // Parked textured 3D GLB motorcycles tucked along rear-right paved driveway + 1 scooter in front of Forklik fence
+  const forklikBikeSpecs: Array<{
+    x: number;
+    z: number;
+    rotY: number;
+    variant: 'MATIC' | 'MAXI' | 'SCOOPY_RETRO';
+    bodyHex: number;
+    leanZ: number;
+  }> = [
+    { x: -12.2, z: -67.6, rotY: 0.28, variant: 'MATIC', bodyHex: 0x18181b, leanZ: 0.08 },
+    { x: -11.4, z: -67.2, rotY: 0.22, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b, leanZ: -0.07 },
+    { x: -10.6, z: -66.8, rotY: 0.35, variant: 'MAXI', bodyHex: 0x334155, leanZ: 0.08 },
+    { x: -28.45, z: -73.5, rotY: 0.24, variant: 'MATIC', bodyHex: 0x1f2937, leanZ: 0.08 },
+  ];
+  for (const bs of forklikBikeSpecs) {
+    const bikeRoot = new THREE.Group();
+    bikeRoot.position.set(bs.x, 0.08, bs.z);
+    bikeRoot.rotation.y = bs.rotY;
+    const fallbackGroup = new THREE.Group();
+    const bMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: bs.bodyHex, roughness: 0.4, metalness: 0.24 })
+    );
+    addBox(fallbackGroup, 0.42, 0.5, 1.48, 0, 0.52, 0, bMat);
+    addBox(fallbackGroup, 0.52, 0.06, 0.08, 0, 0.96, 0.44, darkSteelMat);
+    bikeRoot.add(fallbackGroup);
+    forklikGroup.add(bikeRoot);
+    bikeSlots.push({
+      bikeRoot,
+      fallbackGroup,
+      variant: bs.variant,
+      bodyHex: bs.bodyHex,
+      leanZ: bs.leanZ,
+    });
   }
 
   // FLOORS 2, 3 & 4 (y = 4.26 .. 19.25m — EXACT 4-STORY HEIGHT MATCHING GEDUNG MIRACLE ~19.2m & WIDE 13.6m GLASS FACADE!)
@@ -2548,5 +2540,5 @@ export function buildDipatiUkurOppositeSmartBlock(
     textures.forEach((t) => t.dispose());
   };
 
-  return { group, dispose };
+  return { group, carSlots, bikeSlots, dispose };
 }

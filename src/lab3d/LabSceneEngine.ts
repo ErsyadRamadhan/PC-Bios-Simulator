@@ -4262,6 +4262,7 @@ export class LabSceneEngine {
     ).memory;
     const lab = useLabStore.getState();
     const dagoZone = this.courtyardHandle?.group.getObjectByName('DagoStreetCullZone');
+    const kampusInnerZone = this.courtyardHandle?.group.getObjectByName('KampusDagoInnerCullZone');
     const zones: PerfZoneStatus[] = [
       {
         name: 'Lab + 36 PC',
@@ -4269,7 +4270,7 @@ export class LabSceneEngine {
       },
       {
         name: 'Kampus Dago',
-        visible: Boolean(this.courtyardHandle?.group.visible),
+        visible: Boolean(kampusInnerZone ? kampusInnerZone.visible : this.courtyardHandle?.group.visible),
       },
       {
         name: 'Jl. Dipati Ukur',
@@ -4357,9 +4358,17 @@ export class LabSceneEngine {
     if (inBetuah || this.playerPos.z < -125) {
       this.ensureBetuahBuilt();
     }
-    if (inBetuah || this.playerPos.x < -26.5 || this.playerPos.z < -4.0) {
+    const insideLabNow = isInsideLabRoom(this.playerPos.x, this.playerPos.z);
+    if (
+      inBetuah ||
+      (!insideLabNow &&
+        (this.playerPos.x < -25.5 || this.playerPos.z < -10.5 || this.playerPos.z > 36.0))
+    ) {
       this.isOutsideKampusDago = true;
-    } else if (this.playerPos.x > -24.5 && this.playerPos.z > -2.0) {
+    } else if (
+      !inBetuah &&
+      (insideLabNow || (this.playerPos.x > -23.5 && this.playerPos.z > -8.5 && this.playerPos.z < 32.0))
+    ) {
       this.isOutsideKampusDago = false;
     }
     const showLabInterior = !this.isOutsideKampusDago;
@@ -5765,18 +5774,32 @@ export class LabSceneEngine {
       }
       // Unified seamless world: Lab/Courtyard culling + Dipati Ukur traffic always stay live
       {
-        // Cull entire interior Lab room & 36 workstations once player has exited Kampus Dago onto Jl. Dipati Ukur (with hysteresis)
-        if (!this.isOutsideKampusDago && (this.playerPos.x < -26.5 || this.playerPos.z < -4.0)) {
+        // Cull entire interior Lab room & workstations once outside Lab sightlines (with hysteresis; NEVER cull while inside Lab!)
+        const insideLabNow = isInsideLabRoom(this.playerPos.x, this.playerPos.z);
+        const inBetuahNow = lab.activeLocation === 'BETUAH';
+        if (
+          !this.isOutsideKampusDago &&
+          (inBetuahNow ||
+            (!insideLabNow &&
+              (this.playerPos.x < -25.5 || this.playerPos.z < -10.5 || this.playerPos.z > 36.0)))
+        ) {
           this.isOutsideKampusDago = true;
           if (this.roomHandle) this.roomHandle.group.visible = false;
           if (this.workstations) this.workstations.group.visible = false;
           if (this.projectorCssObject) this.projectorCssObject.visible = false;
           if (this.projectorCutoutMesh) this.projectorCutoutMesh.visible = false;
-          this.pushPerfLog('INFO', 'CULL', 'Lab Interior + 36 PC di-cull (keluar Kampus Dago)');
-        } else if (this.isOutsideKampusDago && this.playerPos.x > -24.5 && this.playerPos.z > -2.0) {
+          this.shadowDirty = true;
+          this.pushPerfLog('INFO', 'CULL', 'Lab Interior + 36 PC dilepas (keluar area Lab/Kampus Dago)');
+        } else if (
+          this.isOutsideKampusDago &&
+          !inBetuahNow &&
+          (insideLabNow ||
+            (this.playerPos.x > -23.5 && this.playerPos.z > -8.5 && this.playerPos.z < 32.0))
+        ) {
           this.isOutsideKampusDago = false;
           if (this.roomHandle) this.roomHandle.group.visible = true;
           if (this.workstations) this.workstations.group.visible = true;
+          this.shadowDirty = true;
           this.pushPerfLog('INFO', 'CULL', 'Lab Interior + 36 PC aktif kembali');
         }
         // Accurate 4-sided indoor/outdoor blend around Lab room (x in [-5.1..+5.1], z in [-7.4..+6.8], ramp 1.4m)
@@ -5961,8 +5984,8 @@ export class LabSceneEngine {
 
           const sunSnapCrossed =
             outdoorBlend >= 0.05 &&
-            (Math.round(this.playerPos.x / 4) !== Math.round(this.lastShadowPlayerX / 4) ||
-              Math.round(this.playerPos.z / 4) !== Math.round(this.lastShadowPlayerZ / 4));
+            (Math.round(this.playerPos.x / 10) !== Math.round(this.lastShadowPlayerX / 10) ||
+              Math.round(this.playerPos.z / 10) !== Math.round(this.lastShadowPlayerZ / 10));
           if (sunSnapCrossed) {
             this.shadowDirty = true;
           }

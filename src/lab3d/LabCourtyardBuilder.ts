@@ -3344,6 +3344,9 @@ export function buildLabCourtyard(
     const glbCanopyGroup = new THREE.Group();
     glbCanopyGroup.name = 'CourtyardGlbBotanicalCanopies';
     group.add(glbCanopyGroup);
+    const glbTreeTrunksGroup = new THREE.Group();
+    glbTreeTrunksGroup.name = 'CourtyardGlbTreeTrunks';
+    group.add(glbTreeTrunksGroup);
 
     let loadedTreeKeys = 0;
     const totalTreeKeys = slotsByKey.size;
@@ -3401,7 +3404,7 @@ export function buildLabCourtyard(
                   clone.position.set(slot.x, slot.y, slot.z);
                   clone.rotation.y = slot.rotY;
                   clone.scale.set(slot.scale, slot.scaleY ?? slot.scale, slot.scale);
-                  group.add(clone);
+                  glbTreeTrunksGroup.add(clone);
                   freezeStaticTransforms(clone);
 
                   // Crown each sculpted GLB trunk with dense multi-layered botanical alpha-cutout leaf cards
@@ -4303,6 +4306,27 @@ export function buildLabCourtyard(
     ...treeLoadPromises,
   ]).then(() => undefined);
 
+  // Wrap ALL Kampus Dago inner-courtyard meshes, lights, vehicles, foliage & expansions into a dedicated cull zone
+  // so walking out onto Jl. Dipati Ukur releases 100% of Kampus Dago's draw calls, shadows & CPU updates while keeping
+  // the shared sky dome, daylight rig, street traffic, and DagoStreetCullZone active.
+  const kampusInnerGroup = new THREE.Group();
+  kampusInnerGroup.name = 'KampusDagoInnerCullZone';
+  const sharedWorldObjects = new Set<THREE.Object3D>([
+    skyDomeHandle.mesh,
+    courtyardHemi,
+    courtyardSun,
+    courtyardSun.target,
+    courtyardSkyBounce,
+    livingWorld.group,
+    dagoZoneGroup,
+  ]);
+  for (const child of [...group.children]) {
+    if (!sharedWorldObjects.has(child)) {
+      kampusInnerGroup.add(child);
+    }
+  }
+  group.add(kampusInnerGroup);
+
   // Batch each toggleable outdoor zone separately so zone visibility culling hides 100% of its static batched meshes!
   const expansionsStaticBatch = batchStaticMeshes(expansions.staticGroup, {
     excludeObjects: interactables,
@@ -4322,26 +4346,20 @@ export function buildLabCourtyard(
     carLotGroup,
     bikesGroup,
     proceduralShadeFallback,
-    skyDomeHandle.mesh,
     driftingLeaves.mesh,
     betuahPortal.group,
-    livingWorld.group,
     expansions.staticGroup,
     expansions.dynamicGroup,
-    dagoZoneGroup,
-    dagoToUnikom.staticGroup,
-    dagoToUnikom.dynamicGroup,
-    ...dagoToUnikom.dynamicSubtrees,
     ...wcDoorPivots,
   ];
-  const courtyardStaticBatch = batchStaticMeshes(group, {
+  const courtyardStaticBatch = batchStaticMeshes(kampusInnerGroup, {
     excludeSubtrees: dynamicCourtyardSubtrees,
     excludeObjects: interactables,
     batchNamePrefix: 'CourtyardStaticBatch',
   });
   freezeStaticTransforms(expansions.staticGroup, []);
   freezeStaticTransforms(dagoZoneGroup, [dagoToUnikom.dynamicGroup, ...dagoToUnikom.dynamicSubtrees]);
-  freezeStaticTransforms(group, dynamicCourtyardSubtrees);
+  freezeStaticTransforms(kampusInnerGroup, dynamicCourtyardSubtrees);
 
   scene.add(group);
 
@@ -4354,7 +4372,8 @@ export function buildLabCourtyard(
   // 13. UPDATE, QUALITY SCALING & CLEAN DISPOSAL
   // =========================================================================
   let qualityAllowsShadows = true;
-  let farNorthCulledKampus = false;
+  let gateCulledKampusDetails = false;
+  let fullCulledKampusInner = false;
   let forceAllVisibleForWarmup = false;
 
   const setForceAllVisibleForWarmup = (forceAll: boolean) => {
@@ -4362,6 +4381,7 @@ export function buildLabCourtyard(
     dagoToUnikom.setForceAllVisibleForWarmup(forceAll);
     if (forceAll) {
       dagoZoneGroup.visible = true;
+      kampusInnerGroup.visible = true;
       carLotGroup.visible = true;
       bikesGroup.visible = true;
       expansions.staticGroup.visible = true;
@@ -4387,27 +4407,35 @@ export function buildLabCourtyard(
     if (!forceAllVisibleForWarmup && dagoZoneGroup.visible !== outdoorVisible) {
       dagoZoneGroup.visible = outdoorVisible;
     }
-    // 2) Skip occluded Kampus Dago inner courtyard vehicles & expansions when player is out on Jl. Dipati Ukur
+    // 2) Two-stage Kampus Dago inner courtyard culling when player exits Kampus Dago onto Jl. Dipati Ukur:
+    //    Stage A (outside gate, x < -31.0): immediately release occluded inner classrooms, radio studio, kiosks & 40+ bikes
+    //    Stage B (walled off North past HITS Radio z < 12.0 or South z > 66.0): release 100% of KampusDagoInnerCullZone!
     if (!forceAllVisibleForWarmup && playerTrafficInput) {
-      if (
-        !farNorthCulledKampus &&
-        playerTrafficInput.x < -27.5 &&
-        (playerTrafficInput.z < -12.0 || playerTrafficInput.z > 66.0)
-      ) {
-        farNorthCulledKampus = true;
-        carLotGroup.visible = false;
+      if (!gateCulledKampusDetails && playerTrafficInput.x < -31.0) {
+        gateCulledKampusDetails = true;
         bikesGroup.visible = false;
         expansions.staticGroup.visible = false;
         expansions.dynamicGroup.visible = false;
-      } else if (
-        farNorthCulledKampus &&
-        (playerTrafficInput.x > -25.5 || (playerTrafficInput.z > -6.0 && playerTrafficInput.z < 62.0))
-      ) {
-        farNorthCulledKampus = false;
-        carLotGroup.visible = true;
+      } else if (gateCulledKampusDetails && playerTrafficInput.x > -28.5) {
+        gateCulledKampusDetails = false;
         bikesGroup.visible = true;
         expansions.staticGroup.visible = true;
         expansions.dynamicGroup.visible = true;
+      }
+
+      if (
+        !fullCulledKampusInner &&
+        playerTrafficInput.x < -27.5 &&
+        (playerTrafficInput.z < 12.0 || playerTrafficInput.z > 66.0)
+      ) {
+        fullCulledKampusInner = true;
+        kampusInnerGroup.visible = false;
+      } else if (
+        fullCulledKampusInner &&
+        (playerTrafficInput.x > -25.5 || (playerTrafficInput.z > 18.0 && playerTrafficInput.z < 62.0))
+      ) {
+        fullCulledKampusInner = false;
+        kampusInnerGroup.visible = true;
       }
     }
 
@@ -4417,9 +4445,9 @@ export function buildLabCourtyard(
       courtyardSun.castShadow = wantSunShadow;
     }
     if (wantSunShadow && playerTrafficInput) {
-      // Snap shadow camera center to a 4m grid around player so Jl. Dipati Ukur & Kampus Dago get crisp zero-shimmer shadows with 0 extra draw calls
-      const snapX = Math.round(playerTrafficInput.x / 4) * 4;
-      const snapZ = Math.round(playerTrafficInput.z / 4) * 4;
+      // Snap shadow camera center to a 10m grid around player (frustum ±34m gives >=24m crisp shadows in every direction with 2.5x fewer rebuilds)
+      const snapX = Math.round(playerTrafficInput.x / 10) * 10;
+      const snapZ = Math.round(playerTrafficInput.z / 10) * 10;
       if (snapX !== lastSnappedSunX || snapZ !== lastSnappedSunZ) {
         lastSnappedSunX = snapX;
         lastSnappedSunZ = snapZ;
@@ -4435,10 +4463,12 @@ export function buildLabCourtyard(
       windTimeUniform.value = timeSec;
       skyDomeHandle.update(timeSec);
       livingWorld.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput);
-      expansions.update(timeSec, hitsRadioStation);
+      if (kampusInnerGroup.visible && expansions.staticGroup.visible) {
+        expansions.update(timeSec, hitsRadioStation);
+      }
       dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput);
       trafficResult = stepStreetTraffic(allTrafficAgents, dtSec, playerTrafficInput);
-      if (blend >= 0.05) {
+      if (blend >= 0.05 && kampusInnerGroup.visible) {
         driftingLeaves.update(dtSec, timeSec);
         betuahPortal.update(timeSec, 1.0);
       }
@@ -4450,16 +4480,18 @@ export function buildLabCourtyard(
     courtyardSkyBounce.intensity = 0.28 * blend;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
-    const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));
-    for (let i = 0; i < wcDoorPivots.length; i += 1) {
-      const targetAngle = courtyardWcDoorsOpen[i] ? Math.PI * 0.52 : 0;
-      const diff = targetAngle - wcDoorAngles[i];
-      if (Math.abs(diff) > 0.0004) {
-        wcDoorAngles[i] = THREE.MathUtils.lerp(wcDoorAngles[i], targetAngle, doorLerp);
-        wcDoorPivots[i].rotation.y = wcDoorAngles[i];
-      } else if (wcDoorAngles[i] !== targetAngle) {
-        wcDoorAngles[i] = targetAngle;
-        wcDoorPivots[i].rotation.y = targetAngle;
+    if (kampusInnerGroup.visible) {
+      const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));
+      for (let i = 0; i < wcDoorPivots.length; i += 1) {
+        const targetAngle = courtyardWcDoorsOpen[i] ? Math.PI * 0.52 : 0;
+        const diff = targetAngle - wcDoorAngles[i];
+        if (Math.abs(diff) > 0.0004) {
+          wcDoorAngles[i] = THREE.MathUtils.lerp(wcDoorAngles[i], targetAngle, doorLerp);
+          wcDoorPivots[i].rotation.y = wcDoorAngles[i];
+        } else if (wcDoorAngles[i] !== targetAngle) {
+          wcDoorAngles[i] = targetAngle;
+          wcDoorPivots[i].rotation.y = targetAngle;
+        }
       }
     }
     return trafficResult;

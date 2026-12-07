@@ -9,6 +9,16 @@ import {
   TPP_SMOOTHNESS_MIN,
   useLabStore,
 } from '../store/useLabStore';
+import {
+  BETUAH_BOUNDS,
+  BETUAH_CLUB_BOUNDS,
+  BETUAH_L1_HEIGHT,
+  BETUAH_L2_FLOOR_Y,
+  BETUAH_L2_HEIGHT,
+  BETUAH_WORLD_ANCHOR,
+  betuahToWorld,
+  worldToBetuah,
+} from './betuahLayout';
 import { PLAYER_EYE_HEIGHT, ROOM_HEIGHT, SPAWN_POSE } from './labLayout';
 import { RemoteAvatarManager } from './RemoteAvatarManager';
 import {
@@ -358,5 +368,130 @@ describe('ThirdPersonCameraController & TPP Mode Integration', () => {
     }
 
     manager.dispose();
+  });
+
+  it('keeps TPP camera uncrushed and wall-clamped inside world-mounted Warmindo Betuah (L1, stairs, L2/WC, and Club)', () => {
+    const ctrl = new ThirdPersonCameraController();
+
+    // 1. Entering Betuah L1 facing inward (-X world = -Z local Betuah, yaw = +PI/2): camera stays behind player & below L1 ceiling
+    const l1World = betuahToWorld(40, PLAYER_EYE_HEIGHT, 2.0);
+    const l1Anchor = new THREE.Vector3(l1World.x, l1World.y, l1World.z);
+    ctrl.snap(l1Anchor, Math.PI / 2, -0.06, 'TPP', 3.0);
+    const l1Res = ctrl.update({
+      anchorPos: l1Anchor,
+      yaw: Math.PI / 2,
+      pitch: -0.06,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 3.0,
+      tppHeight: 0.38,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({ location: 'BETUAH', playerInLabRoom: false, betuahFloor: 1 }),
+    });
+    expect(l1Res.effectiveDistance).toBeGreaterThan(2.0);
+    expect(l1Res.shouldShowLocalAvatar).toBe(true);
+    expect(l1Res.position.y).toBeGreaterThanOrEqual(BETUAH_WORLD_ANCHOR.y + 0.24);
+    expect(l1Res.position.y).toBeLessThanOrEqual(BETUAH_WORLD_ANCHOR.y + BETUAH_L1_HEIGHT - 0.2);
+
+    // Standing right beside Betuah L1 West interior wall (bx = 35.15) facing +X local (world -Z, yaw = 0) pulls camera in before wall!
+    const nearWallWorld = betuahToWorld(35.15, PLAYER_EYE_HEIGHT, 0.5);
+    const nearWallAnchor = new THREE.Vector3(nearWallWorld.x, nearWallWorld.y, nearWallWorld.z);
+    ctrl.snap(nearWallAnchor, 0, -0.04, 'TPP', 3.0);
+    let wallRes = ctrl.update({
+      anchorPos: nearWallAnchor,
+      yaw: 0,
+      pitch: -0.04,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 3.0,
+      tppHeight: 0.38,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({ location: 'BETUAH', playerInLabRoom: false, betuahFloor: 1 }),
+    });
+    for (let i = 0; i < 20; i += 1) {
+      wallRes = ctrl.update({
+        anchorPos: nearWallAnchor,
+        yaw: 0,
+        pitch: -0.04,
+        roll: 0,
+        cameraMode: 'TPP',
+        tppDistance: 3.0,
+        tppHeight: 0.38,
+        tppSmoothness: 1.0,
+        dtSec: 0.016,
+        collision: makeLabCollision({ location: 'BETUAH', playerInLabRoom: false, betuahFloor: 1 }),
+      });
+    }
+    const wallLocal = worldToBetuah(wallRes.position.x, wallRes.position.y, wallRes.position.z);
+    expect(wallLocal.x).toBeGreaterThanOrEqual(BETUAH_BOUNDS.minX + 0.15);
+
+    // 2. Climbing L1 -> L2 rear stairwell must NOT crush camera down to L1 ceiling
+    const stairWorld = betuahToWorld(42.5, 2.0 + PLAYER_EYE_HEIGHT, -5.2);
+    const stairAnchor = new THREE.Vector3(stairWorld.x, stairWorld.y, stairWorld.z);
+    ctrl.snap(stairAnchor, Math.PI / 2, -0.05, 'TPP', 2.6);
+    const stairRes = ctrl.update({
+      anchorPos: stairAnchor,
+      yaw: Math.PI / 2,
+      pitch: -0.05,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 2.6,
+      tppHeight: 0.35,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({ location: 'BETUAH', playerInLabRoom: false, betuahFloor: 1 }),
+    });
+    expect(stairRes.position.y).toBeGreaterThan(BETUAH_WORLD_ANCHOR.y + BETUAH_L1_HEIGHT);
+
+    // 3. Betuah L2 dining hall & L2 WC annex: full TPP distance and valid L2 floor/ceiling bounds
+    const l2World = betuahToWorld(40, BETUAH_L2_FLOOR_Y + PLAYER_EYE_HEIGHT, -12.0);
+    const l2Anchor = new THREE.Vector3(l2World.x, l2World.y, l2World.z);
+    ctrl.snap(l2Anchor, Math.PI / 2, -0.05, 'TPP', 3.0);
+    const l2Res = ctrl.update({
+      anchorPos: l2Anchor,
+      yaw: Math.PI / 2,
+      pitch: -0.05,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 3.0,
+      tppHeight: 0.38,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({ location: 'BETUAH', playerInLabRoom: false, betuahFloor: 2 }),
+    });
+    expect(l2Res.effectiveDistance).toBeGreaterThan(2.0);
+    expect(l2Res.position.y).toBeGreaterThanOrEqual(BETUAH_WORLD_ANCHOR.y + BETUAH_L2_FLOOR_Y + 0.24);
+    expect(l2Res.position.y).toBeLessThanOrEqual(
+      BETUAH_WORLD_ANCHOR.y + BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - 0.2
+    );
+
+    // 4. Underground Club: full TPP distance and proper ceiling clamp
+    const clubWorld = betuahToWorld(40, PLAYER_EYE_HEIGHT, -12.0);
+    const clubAnchor = new THREE.Vector3(clubWorld.x, clubWorld.y, clubWorld.z);
+    ctrl.snap(clubAnchor, Math.PI / 2, -0.05, 'TPP', 3.0);
+    const clubRes = ctrl.update({
+      anchorPos: clubAnchor,
+      yaw: Math.PI / 2,
+      pitch: -0.05,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 3.0,
+      tppHeight: 0.38,
+      tppSmoothness: 1.0,
+      dtSec: 0.016,
+      collision: makeLabCollision({
+        location: 'BETUAH',
+        playerInLabRoom: false,
+        betuahFloor: 1,
+        betuahInClub: true,
+      }),
+    });
+    expect(clubRes.effectiveDistance).toBeGreaterThan(2.0);
+    expect(clubRes.position.y).toBeGreaterThanOrEqual(BETUAH_WORLD_ANCHOR.y + 0.24);
+    expect(clubRes.position.y).toBeLessThanOrEqual(
+      BETUAH_WORLD_ANCHOR.y + BETUAH_CLUB_BOUNDS.ceilingY - 0.2
+    );
   });
 });

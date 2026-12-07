@@ -11,6 +11,7 @@ const CUANKI_FRONT_POSTER_URL = '/textures/unikom/poster_cuanki_front.jpg';
 const CUANKI_SIDE_POSTER_URL = '/textures/unikom/poster_cuanki_side.jpg';
 const BEBEK_REMPAH_POSTER_URL = '/textures/unikom/poster_bebek_rempah_kalio.jpg';
 const WARKOP_SUKA_RASA_POSTER_URL = '/textures/unikom/poster_warkop_suka_rasa.jpg';
+const HARALD_FACADE_LOGO_URL = '/textures/unikom/poster_harald_facade.jpg';
 
 export interface UnikomNorthNeighborOptions {
   groundY: number;
@@ -307,31 +308,112 @@ function createKurniaBabehSignTexture(): THREE.CanvasTexture | null {
   if (!res) return null;
   const { canvas, ctx } = res;
 
-  ctx.fillStyle = '#b91c1c';
+  // Weathered pale off-white signboard matching Photo 5 ("WARUNG NASI KURNIA BABEH <- 10M [BUKA]")
+  const bg = ctx.createLinearGradient(0, 0, 0, 288);
+  bg.addColorStop(0, '#dde1e5');
+  bg.addColorStop(0.55, '#cfd4da');
+  bg.addColorStop(1, '#bcc3cb');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 384, 288);
-  ctx.strokeStyle = '#fef3c7';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(10, 10, 364, 268);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 378, 282);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 42px system-ui, sans-serif';
+  // Subtle vertical weathered water streaks
+  ctx.fillStyle = 'rgba(71, 85, 105, 0.08)';
+  for (let x = 24; x < 368; x += 38) {
+    ctx.fillRect(x, 6, 8, 276);
+  }
+
+  ctx.fillStyle = '#475569';
+  ctx.font = '800 38px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('WARUNG NASI', 192, 74);
+  ctx.fillText('WARUNG NASI', 192, 58);
 
-  ctx.fillStyle = '#fde047';
-  ctx.font = '900 40px system-ui, sans-serif';
-  ctx.fillText('KURNIA BABEH', 192, 130);
+  ctx.fillStyle = '#334155';
+  ctx.font = '900 54px system-ui, sans-serif';
+  ctx.fillText('KURNIA', 192, 134);
 
-  ctx.fillStyle = '#fef3c7';
-  ctx.font = '700 22px Georgia, serif';
-  ctx.fillText('Since 1998', 192, 178);
+  ctx.fillStyle = '#475569';
+  ctx.font = '800 44px system-ui, sans-serif';
+  ctx.fillText('BABEH', 192, 194);
 
-  // Direction arrow bar into the small alley
-  ctx.fillStyle = '#7f1d1d';
-  ctx.fillRect(28, 206, 328, 54);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 28px system-ui, sans-serif';
-  ctx.fillText('← 10M MASUK GANG', 192, 242);
+  // Bottom-left arrow "<- 10M"
+  ctx.fillStyle = '#475569';
+  ctx.font = '800 30px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('← 10M', 18, 256);
+
+  // Bottom-right dark navy "BUKA" badge (exact Photo 5!)
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(228, 214, 146, 62);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 36px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('BUKA', 301, 258);
+
+  return configureTexture(canvas);
+}
+
+function createKurniaGraffitiWallTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(512, 256);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  // Weathered grey concrete parapet base
+  ctx.fillStyle = '#8b8e92';
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Colorful blue / cyan / yellow / red Bandung street mural panels (Photo 5!)
+  ctx.fillStyle = '#2563eb';
+  ctx.fillRect(140, 22, 148, 212);
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(210, 142, 62, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Yellow-gold & crimson floral/sunburst graffiti on left & right bays
+  for (const [cx, cy, r] of [
+    [76, 146, 54],
+    [392, 142, 66],
+  ] as const) {
+    for (let i = 0; i < 10; i += 1) {
+      const ang = (i / 10) * Math.PI * 2;
+      ctx.fillStyle = i % 3 === 0 ? '#facc15' : i % 3 === 1 ? '#38bdf8' : '#dc2626';
+      ctx.beginPath();
+      ctx.ellipse(
+        cx + Math.cos(ang) * r * 0.55,
+        cy + Math.sin(ang) * r * 0.55,
+        r * 0.34,
+        r * 0.16,
+        ang,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Bold black spray-paint outlines
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(28, 180);
+  ctx.quadraticCurveTo(96, 48, 172, 168);
+  ctx.quadraticCurveTo(234, 62, 314, 184);
+  ctx.quadraticCurveTo(392, 54, 484, 178);
+  ctx.stroke();
+
+  // Gritty bottom sidewalk splash grime
+  const grime = ctx.createLinearGradient(0, 200, 0, 256);
+  grime.addColorStop(0, 'rgba(30, 32, 36, 0)');
+  grime.addColorStop(1, 'rgba(24, 26, 30, 0.55)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, 200, 512, 56);
 
   return configureTexture(canvas);
 }
@@ -1149,9 +1231,7 @@ export function buildUnikomNorthNeighborBlock(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: haraldFacadeTex ?? undefined,
-      emissive: 0x1d4ed8,
-      emissiveIntensity: 0.12,
-      roughness: 0.42,
+      roughness: 0.48,
     })
   );
   const dimsumBannerMat = trackMat(
@@ -1180,6 +1260,13 @@ export function buildUnikomNorthNeighborBlock(
       color: 0xffffff,
       map: trackTex(createKurniaBabehSignTexture()) ?? undefined,
       roughness: 0.48,
+    })
+  );
+  const kurniaGraffitiWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createKurniaGraffitiWallTexture()) ?? undefined,
+      roughness: 0.86,
     })
   );
   const cuankiFallbackTex = trackTex(createCuankiHeaderTexture());
@@ -1252,8 +1339,9 @@ export function buildUnikomNorthNeighborBlock(
   parkirFace.rotation.y = Math.PI;
   alleyGroup.add(parkirFace);
 
-  // Front-left sculpted organic dark volcanic-rock retaining pillar & curved flowerbed planter + colorful sunburst mural + double CCTV (Photos 1 & 3!)
-  addBox(alleyGroup, 0.92, 0.88, 0.44, -47.92, SW_Y + 0.44, -123.38, darkVolcanicStoneMat, true);
+  // Front-left sculpted organic dark volcanic-rock retaining pillar & curved flowerbed planter + colorful sunburst mural + double CCTV (Photos 4 & 5!)
+  // Extended smoothly South to local z = -122.30 (world z = -123.70) so it hugs flush behind the UNIKOM OUT totem with ZERO gap!
+  addBox(alleyGroup, 0.88, 0.86, 1.28, -47.92, SW_Y + 0.43, -122.94, darkVolcanicStoneMat, true);
   addBox(alleyGroup, 0.44, 2.92, 0.36, -48.32, SW_Y + 1.46, -123.34, darkVolcanicStoneMat, true);
   const boulderGeo = trackGeo(new THREE.DodecahedronGeometry(0.26, 0));
   for (const [bx, by, bz, sx, sy, sz] of [
@@ -1265,6 +1353,10 @@ export function buildUnikomNorthNeighborBlock(
     [-48.26, 2.48, -123.22, 0.92, 1.0, 0.78],
     [-48.22, 2.86, -123.24, 0.85, 0.88, 0.75],
     [-47.72, 0.48, -123.54, 0.9, 0.82, 0.72],
+    [-47.66, 0.44, -122.74, 1.08, 0.86, 0.96],
+    [-47.88, 0.62, -122.46, 1.02, 0.82, 0.92],
+    [-48.16, 0.72, -122.62, 0.98, 0.85, 0.88],
+    [-47.62, 0.36, -122.42, 0.92, 0.74, 0.84],
   ] as const) {
     const bld = new THREE.Mesh(boulderGeo, darkVolcanicStoneMat);
     bld.position.set(bx, SW_Y + by, bz);
@@ -1338,6 +1430,8 @@ export function buildUnikomNorthNeighborBlock(
     [-48.95, 2.74, -123.28, 0.9],
     [-47.88, 1.05, -123.36, 0.78],
     [-48.12, 1.65, -123.24, 0.72],
+    [-47.82, 0.96, -122.88, 0.74],
+    [-47.96, 0.94, -122.58, 0.68],
   ] as const) {
     const vine = new THREE.Mesh(vineGeo, darkFoliageMat);
     vine.position.set(vx, SW_Y + vy, vz);
@@ -1358,12 +1452,18 @@ export function buildUnikomNorthNeighborBlock(
   addBox(alleyGroup, 0.08, 0.08, 0.72, -52.2, SW_Y + 3.25, -123.62, darkMetalMat);
   addBox(alleyGroup, 0.28, 0.09, 0.28, -52.2, SW_Y + 3.18, -123.96, warmGlowMat);
 
-  // Red/white "WARUNG NASI KURNIA BABEH (Since 1998) <- 10M" signboard mounted on RIGHT/North side pillar (never blocking gang mouth!)
+  // Weathered white "WARUNG NASI KURNIA BABEH <- 10M [BUKA]" signboard mounted on RIGHT/North side pillar (Photo 5!)
   addBox(alleyGroup, 0.08, 1.18, 1.18, -48.22, SW_Y + 1.98, -125.58, darkMetalMat);
   const kurniaFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.1, 1.1)), kurniaSignMat);
   kurniaFace.position.set(-48.17, SW_Y + 1.98, -125.58);
   kurniaFace.rotation.y = Math.PI / 2;
   alleyGroup.add(kurniaFace);
+  // Iconic colorful street-graffiti low concrete parapet wall right beneath Kurnia Babeh sign (Photo 5!)
+  addBox(alleyGroup, 0.24, 0.86, 1.14, -48.24, SW_Y + 0.43, -125.8, weatheredWallMat, true);
+  const kurniaGraffitiFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.12, 0.82)), kurniaGraffitiWallMat);
+  kurniaGraffitiFace.position.set(-48.11, SW_Y + 0.43, -125.8);
+  kurniaGraffitiFace.rotation.y = Math.PI / 2;
+  alleyGroup.add(kurniaGraffitiFace);
   group.add(alleyGroup);
 
   // =========================================================================
@@ -1578,8 +1678,8 @@ export function buildUnikomNorthNeighborBlock(
   addBox(haraldGroup, 0.28, 3.85, 5.05, -49.7, SW_Y + 5.45, -132.18, crispWhiteMat, true);
   // Dark leafy vertical-garden accent strip on South edge beside mezzanine (Photo 2 center!)
   addBox(haraldGroup, 0.14, 2.25, 0.56, -49.52, SW_Y + 4.7, -129.88, darkFoliageMat);
-  const haraldFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.92, 3.72)), haraldFacadeMat);
-  haraldFace.position.set(-49.54, SW_Y + 5.45, -132.18);
+  const haraldFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.68, 3.68)), haraldFacadeMat);
+  haraldFace.position.set(-49.54, SW_Y + 5.45, -132.32);
   haraldFace.rotation.y = Math.PI / 2;
   haraldGroup.add(haraldFace);
   // 2 angled black LED floodlight projectors below HARALD fascia (Photo 3 right!)
@@ -1776,42 +1876,7 @@ export function buildUnikomNorthNeighborBlock(
     group.add(face);
   }
 
-  // 5D. Neat row of parked scooters + 1 lime-green sportbike in front of Harald Barbershop (strictly maxX <= -47.1)
-  const scooterWheelGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10));
-  const seatMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.78 }));
-  const bikeColors = [0x1f2937, 0x991b1b, 0x334155, 0xe5e7eb, 0x1e293b, 0x65a30d];
-  const bikePositions: Array<[number, number, number, boolean]> = [
-    [-48.55, -128.4, -0.18, false],
-    [-48.45, -130.1, -0.22, false],
-    [-48.5, -131.05, -0.16, false],
-    [-48.45, -131.95, -0.25, false],
-    [-48.55, -132.85, -0.2, false],
-    [-47.95, -132.45, -0.42, true], // Lime-green sportbike in foreground (Photo 2!)
-  ];
-  bikePositions.forEach(([bx, bz, yaw, isSport], idx) => {
-    const bodyMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: bikeColors[idx % bikeColors.length],
-        roughness: isSport ? 0.28 : 0.42,
-        metalness: isSport ? 0.55 : 0.35,
-      })
-    );
-    const bike = new THREE.Group();
-    bike.position.set(bx, SW_Y, bz);
-    bike.rotation.y = yaw;
-
-    for (const wx of [-0.52, 0.52]) {
-      const wh = new THREE.Mesh(scooterWheelGeo, darkCharcoalMat);
-      wh.rotation.x = Math.PI / 2;
-      wh.position.set(wx, 0.22, 0);
-      bike.add(wh);
-    }
-    addBox(bike, isSport ? 1.38 : 1.18, isSport ? 0.44 : 0.36, 0.38, 0, 0.52, 0, bodyMat, true);
-    addBox(bike, 0.62, 0.12, 0.32, -0.15, 0.74, 0, seatMat);
-    addBox(bike, 0.14, 0.48, 0.26, 0.44, 0.84, 0, bodyMat);
-    addBox(bike, 0.06, 0.06, 0.64, 0.46, 1.02, 0, darkMetalMat);
-    group.add(bike);
-  });
+  // 5D. Parked motorcycles in front of Harald Barbershop & Eatery Bay are spawned as textured 3D GLB slots in DagoToUnikomStreetBuilder.ts (curbsideBikeManager).
 
   // =========================================================================
   // 6. "KOST PREMIUM NSP" 3-STORY BLACK STEEL SWITCHBACK STAIRCASE TOWER + NORTH GANG ARCHWAY
@@ -2273,6 +2338,7 @@ export function buildUnikomNorthNeighborBlock(
     bindPoster(CUANKI_SIDE_POSTER_URL, cuankiSideMat);
     bindPoster(BEBEK_REMPAH_POSTER_URL, bebekSignMat);
     bindPoster(WARKOP_SUKA_RASA_POSTER_URL, warkopBannerMat);
+    bindPoster(HARALD_FACADE_LOGO_URL, haraldFacadeMat);
   }
 
   const dispose = () => {

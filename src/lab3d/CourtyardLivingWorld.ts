@@ -1307,13 +1307,13 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     heightScale: 0.99,
     timeOffset: 1.2,
   });
-  // 2 Students hanging out beside shifted North "OUT >>>" exit totem & stone retaining wall
+  // 2 Students chatting cleanly on the paved West sidewalk beside the North "OUT" exit totem (never inside planter or floating on pedestal!)
   registerNpc({
     name: 'NpcSmartOutTotemStudent1',
-    x: -47.9 + DIPATI_UKUR_SHIFT_X,
+    x: -46.35 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
-    z: -122.9,
-    rotY: Math.PI * 0.45,
+    z: -123.2,
+    rotY: Math.PI * 0.65,
     variant: 'male',
     behavior: 'STANDING_IDLE',
     outfitTopHex: 0xf1f5f9,
@@ -1323,12 +1323,12 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
   registerNpc({
     name: 'NpcSmartOutTotemStudent2',
-    x: -47.6 + DIPATI_UKUR_SHIFT_X,
+    x: -46.25 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
-    z: -123.8,
-    rotY: Math.PI * 0.48,
+    z: -124.25,
+    rotY: Math.PI * 0.25,
     variant: 'female',
-    behavior: 'SEATED_BENCH',
+    behavior: 'STANDING_IDLE',
     outfitTopHex: 0xd6cfc4,
     outfitBottomHex: 0x64748b,
     heightScale: 0.97,

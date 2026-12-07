@@ -1323,4 +1323,58 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const blockedNarkobaSign = resolvePlayerMovement(-15.2, 33.43, -16.2, 33.43, PLAYER_RADIUS, LAB_COLLIDERS, true);
     expect(blockedNarkobaSign.x).toBe(-15.2);
   });
+
+  it('keeps front-of-Lab inside room bounds and releases Kampus Dago inner courtyard render cleanly upon exiting onto Jl. Dipati Ukur', () => {
+    // Front half of Lab near whiteboard & lecturer desk (z = -6.0) is strictly inside Lab room and must never be culled
+    expect(isInsideLabRoom(0, -6.0)).toBe(true);
+    expect(isInsideLabRoom(0, -11.0)).toBe(false);
+
+    const scene = new THREE.Scene();
+    const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
+    const kampusInner = courtyard.group.getObjectByName('KampusDagoInnerCullZone');
+    const bikesGroup = courtyard.group.getObjectByName('CourtyardMotorcycles');
+    expect(kampusInner).toBeDefined();
+    expect(bikesGroup).toBeDefined();
+
+    // 1. Inside Kampus Dago courtyard: both inner courtyard and bikes stay visible
+    courtyard.update(0.016, 1000, 1.0, true, [false, false, false, false], 0, {
+      x: -2.0,
+      groundY: 0,
+      z: 25.0,
+      isRagdoll: false,
+    });
+    expect(kampusInner!.visible).toBe(true);
+    expect(bikesGroup!.visible).toBe(true);
+
+    // 2. Just outside Kampus Dago gate on Jl. Dipati Ukur: Stage 1 sheds deep occluded bikes/expansions while keeping gate view intact
+    courtyard.update(0.016, 2000, 1.0, true, [false, false, false, false], 0, {
+      x: -33.0,
+      groundY: COURTYARD_UPPER_Y,
+      z: 45.0,
+      isRagdoll: false,
+    });
+    expect(kampusInner!.visible).toBe(true);
+    expect(bikesGroup!.visible).toBe(false);
+
+    // 3. Walking North along Jl. Dipati Ukur past HITS Radio: Stage 2 releases 100% of KampusDagoInnerCullZone
+    courtyard.update(0.016, 3000, 1.0, true, [false, false, false, false], 0, {
+      x: -38.0,
+      groundY: COURTYARD_UPPER_Y,
+      z: 5.0,
+      isRagdoll: false,
+    });
+    expect(kampusInner!.visible).toBe(false);
+
+    // 4. Walking back inside Kampus Dago gate restores both zones cleanly
+    courtyard.update(0.016, 4000, 1.0, true, [false, false, false, false], 0, {
+      x: -20.0,
+      groundY: COURTYARD_UPPER_Y,
+      z: 45.0,
+      isRagdoll: false,
+    });
+    expect(kampusInner!.visible).toBe(true);
+    expect(bikesGroup!.visible).toBe(true);
+
+    courtyard.dispose();
+  });
 });

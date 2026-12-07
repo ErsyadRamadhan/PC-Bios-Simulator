@@ -3035,67 +3035,6 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   addGraniteCube(cubeX, 9.6, -0.04);
   addGraniteCube(cubeX, 10.5, 0.06);
 
-  // Image 4 far-left vertical "ASPRO International" roadside billboard (worldX = -30.45, worldZ = -16.3)
-  const asproTex = (() => {
-    const c = makeCanvas(256, 512);
-    if (!c) return null;
-    const { canvas, ctx } = c;
-    ctx.fillStyle = '#3d151d';
-    ctx.fillRect(0, 0, 256, 512);
-    ctx.strokeStyle = '#d4af37';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(10, 10, 236, 492);
-    ctx.fillStyle = '#d4af37';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '900 46px Georgia, serif';
-    ctx.fillText('A', 128, 86);
-    ctx.font = '900 34px Arial, sans-serif';
-    ctx.fillText('ASPRO', 128, 158);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'italic 22px Georgia, serif';
-    ctx.fillText('International', 128, 196);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(34, 246, 188, 66);
-    ctx.fillStyle = '#fde047';
-    ctx.font = '900 26px Arial, sans-serif';
-    ctx.fillText('13.000', 128, 280);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(34, 340, 188, 66);
-    ctx.fillStyle = '#fde047';
-    ctx.fillText('17.000', 128, 374);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '14px Arial, sans-serif';
-    ctx.fillText('BANDUNG · DIPATI UKUR', 128, 462);
-    return trackTex(configureClampTexture(canvas));
-  })();
-  const asproFaceMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: asproTex ?? undefined,
-      roughness: 0.42,
-    })
-  );
-  const asproGroup = new THREE.Group();
-  asproGroup.name = 'UnikommartAsproBillboard';
-  asproGroup.position.set(swInnerLocalX - 0.65, 0.02, -11.6);
-  const asproPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.055, 0.068, 1.78, 8)),
-    poleDarkSteelMat
-  );
-  asproPole.position.set(0, 0.89, 0);
-  asproPole.castShadow = true;
-  asproGroup.add(asproPole);
-  addBox(asproGroup, 0.06, 2.4, 1.2, 0, 2.95, 0, darkMetalMat, true, false);
-  const asproFaceW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.15, 2.35)), asproFaceMat);
-  asproFaceW.position.set(-0.036, 2.95, 0);
-  asproFaceW.rotation.y = -Math.PI / 2;
-  const asproFaceE = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.15, 2.35)), asproFaceMat);
-  asproFaceE.position.set(0.036, 2.95, 0);
-  asproFaceE.rotation.y = Math.PI / 2;
-  asproGroup.add(asproFaceW, asproFaceE);
-  plantersGroup.add(asproGroup);
-
   // Image 3 bottom-left portable "Unikommart / MASUK ->" A-frame street barrier sign
   const masukTex = (() => {
     const c = makeCanvas(512, 320);

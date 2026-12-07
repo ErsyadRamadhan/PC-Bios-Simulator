@@ -7,6 +7,8 @@ import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
 import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
+import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
+import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, getCourtyardGroundY } from './labLayout';
 
@@ -45,8 +47,21 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(handle.group.getObjectByName('UnikomNorthHaraldBarbershop')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomNorthKostNspTower')).toBeDefined();
     expect(handle.group.getObjectByName('UnikomMonumentSign')).toBeDefined();
+    expect(handle.group.getObjectByName('UnikomSmartNorthExitSidewalkApron')).toBeDefined();
 
     handle.group.updateMatrixWorld(true);
+    // Verify UNIKOM North OUT totem sits grounded on the continuous sidewalk apron with zero pit/floating gap
+    const outTotem = handle.group.getObjectByName('UnikomMonumentSign')!;
+    const outTotemBox = new THREE.Box3().setFromObject(outTotem);
+    const outApron = handle.group.getObjectByName('UnikomSmartNorthExitSidewalkApron')!;
+    const outApronBox = new THREE.Box3().setFromObject(outApron);
+    expect(Math.abs(outTotemBox.min.y - (-0.14))).toBeLessThan(0.05);
+    expect(outTotemBox.max.x).toBeLessThanOrEqual(-47.2);
+    expect(outApronBox.min.x).toBeLessThanOrEqual(outTotemBox.min.x);
+    expect(outApronBox.max.x).toBeGreaterThanOrEqual(-47.2);
+    expect(outApronBox.min.z).toBeLessThanOrEqual(-124.6);
+    expect(outApronBox.max.z).toBeGreaterThanOrEqual(-122.15);
+    expect(Math.abs(outApronBox.max.y - (-0.14))).toBeLessThanOrEqual(0.03);
     const bounds = new THREE.Box3().setFromObject(handle.group);
     expect(Number.isFinite(bounds.min.x)).toBe(true);
     expect(Number.isFinite(bounds.max.x)).toBe(true);
@@ -581,5 +596,71 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(bounds.max.z).toBeLessThanOrEqual(-63.4);
 
     expect(() => block.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 detailed North Jl. Dipati Ukur row up to Warmindo Betuah & Akhbar Printing with zero solid plain boxes and exact Betuah lot clearance', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const row = buildDipatiUkurNorthToBetuahRow({ groundY: swY });
+    row.group.updateMatrixWorld(true);
+
+    expect(row.cullZones).toHaveLength(4);
+    expect(row.carSlots).toHaveLength(1); // Aragon Transport white Toyota HiAce van
+    expect(row.bikeSlots.length).toBeGreaterThanOrEqual(12);
+
+    const strip1 = row.group.getObjectByName('DipatiUkurNorthRukoStrip1')!;
+    const kabobs = row.group.getObjectByName('DipatiUkurNorthKabobsRedDoorz')!;
+    const rezKios = row.group.getObjectByName('DipatiUkurNorthRezHeritageKios')!;
+    const akhbar = row.group.getObjectByName('DipatiUkurNorthAkhbarPrinting')!;
+    expect(strip1).toBeDefined();
+    expect(kabobs).toBeDefined();
+    expect(rezKios).toBeDefined();
+    expect(akhbar).toBeDefined();
+
+    // Each building block must be deeply articulated (many meshes, never a plain solid box)
+    for (const seg of [strip1, kabobs, rezKios, akhbar]) {
+      let meshCount = 0;
+      seg.traverse((o) => {
+        if (o instanceof THREE.Mesh) meshCount += 1;
+      });
+      expect(meshCount).toBeGreaterThanOrEqual(15);
+    }
+
+    const box1 = new THREE.Box3().setFromObject(strip1);
+    const box2 = new THREE.Box3().setFromObject(kabobs);
+    const box3 = new THREE.Box3().setFromObject(rezKios);
+    const box4 = new THREE.Box3().setFromObject(akhbar);
+
+    // Flush North of Warkop Suka Rasa (-147.2) with zero overlap
+    expect(box1.max.z).toBeLessThanOrEqual(-147.0);
+    // Tall 4-story RedDoorz / Kabobs / Blue ACP NSP tower (~13.8m tall)
+    expect(box2.max.y - swY).toBeGreaterThanOrEqual(13.0);
+    // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)
+    expect(box3.min.z).toBeGreaterThanOrEqual(-253.95);
+    expect(box4.max.z).toBeLessThanOrEqual(-264.05);
+
+    expect(() => row.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 2-story Indomaret Point Dipati Ukur 95 immediately North of Richeese Factory with walkable forecourt, pole sign, covered staircase, and 10 GLB bike slots', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const indo = buildIndomaretDipatiUkurBuilding({ groundY: swY });
+    indo.group.updateMatrixWorld(true);
+
+    expect(indo.group.name).toBe('IndomaretDipatiUkur');
+    expect(indo.group.getObjectByName('IndomaretPavingForecourt')).toBeDefined();
+    expect(indo.group.getObjectByName('IndomaretRoadsidePoleSign')).toBeDefined();
+    expect(indo.group.getObjectByName('IndomaretGlazedStorefront')).toBeDefined();
+    expect(indo.group.getObjectByName('IndomaretCoveredStaircase')).toBeDefined();
+    expect(indo.bikeSlots.length).toBeGreaterThanOrEqual(10);
+
+    const bounds = new THREE.Box3().setFromObject(indo.group);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-30.6);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-161.5);
+    expect(bounds.max.z).toBeLessThanOrEqual(-145.0);
+
+    // Walkable paving forecourt returns raised sidewalk/forecourt groundY
+    expect(getCourtyardGroundY(-25.0 + DIPATI_UKUR_SHIFT_X, -153.0)).toBeCloseTo(swY, 3);
+
+    expect(() => indo.dispose()).not.toThrow();
   });
 });

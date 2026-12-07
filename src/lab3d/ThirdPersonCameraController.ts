@@ -3,10 +3,16 @@ import type { CameraMode } from '../store/useLabStore';
 import {
   BETUAH_BOUNDS,
   BETUAH_CLUB_BOUNDS,
+  BETUAH_CLUB_VESTIBULE_BOUNDS,
   BETUAH_L1_HEIGHT,
   BETUAH_L2_BOUNDS,
+  BETUAH_L2_DISHWASH_BOUNDS,
   BETUAH_L2_FLOOR_Y,
   BETUAH_L2_HEIGHT,
+  BETUAH_L2_WC_BOUNDS,
+  BETUAH_STAIR_BOUNDS,
+  BETUAH_WORLD_ANCHOR,
+  worldToBetuah,
   type WorldLocation,
 } from './betuahLayout';
 import {
@@ -336,7 +342,7 @@ export class ThirdPersonCameraController {
       (col.courtyardWcDoorsOpen[1] ? 2 : 0) |
       (col.courtyardWcDoorsOpen[2] ? 4 : 0) |
       (col.courtyardWcDoorsOpen[3] ? 8 : 0);
-    const colKey = `${this.pivotPos.x.toFixed(3)}|${this.pivotPos.y.toFixed(3)}|${this.pivotPos.z.toFixed(3)}|${this.desiredPos.x.toFixed(3)}|${this.desiredPos.y.toFixed(3)}|${this.desiredPos.z.toFixed(3)}|${col.location}|${col.glassDoorOpen ? 1 : 0}|${col.playerInLabRoom ? 1 : 0}|${col.betuahFloor}|${col.betuahInClub ? 1 : 0}|${wcBits}`;
+    const colKey = `${this.pivotPos.x.toFixed(3)}|${this.pivotPos.y.toFixed(3)}|${this.pivotPos.z.toFixed(3)}|${this.desiredPos.x.toFixed(3)}|${this.desiredPos.y.toFixed(3)}|${this.desiredPos.z.toFixed(3)}|${col.location}|${col.glassDoorOpen ? 1 : 0}|${col.playerInLabRoom ? 1 : 0}|${col.betuahFloor}|${col.betuahInClub ? 1 : 0}|${col.betuahWcDoorOpen ? 1 : 0}|${col.betuahClubDoorOpen ? 1 : 0}|${wcBits}`;
     let safeFrac: number;
     if (colKey === this.lastColKey) {
       safeFrac = this.lastColFrac;
@@ -452,69 +458,109 @@ export class ThirdPersonCameraController {
         }
       }
     } else {
-      // Warmindo Betuah L1 / L2 / Underground Club interior envelopes
+      // Warmindo Betuah L1 / Stairwell / L2 + East Annex / Underground Club envelopes in Betuah-local space
+      const lo = worldToBetuah(ox, oy, oz);
+      const lt = worldToBetuah(tx, ty, tz);
+      const ldx = lt.x - lo.x;
+      const ldy = lt.y - lo.y;
+      const ldz = lt.z - lo.z;
+      const pad = CAMERA_COLLISION_PADDING;
+
       if (ctx.betuahInClub) {
+        const onClubStairs = lo.x > BETUAH_CLUB_BOUNDS.maxX - 0.15;
         bestT = Math.min(
           bestT,
           clampSegmentInsideRoom(
-            ox,
-            oy,
-            oz,
-            dx,
-            dy,
-            dz,
-            BETUAH_CLUB_BOUNDS.minX + CAMERA_COLLISION_PADDING,
-            BETUAH_CLUB_BOUNDS.maxX - CAMERA_COLLISION_PADDING,
+            lo.x,
+            lo.y,
+            lo.z,
+            ldx,
+            ldy,
+            ldz,
+            BETUAH_CLUB_BOUNDS.minX + pad,
+            (onClubStairs ? BETUAH_CLUB_VESTIBULE_BOUNDS.maxX : BETUAH_CLUB_BOUNDS.maxX) - pad,
             CAMERA_GROUND_CLEARANCE,
-            BETUAH_CLUB_BOUNDS.ceilingY - CAMERA_CEILING_CLEARANCE,
-            BETUAH_CLUB_BOUNDS.minZ + CAMERA_COLLISION_PADDING,
-            BETUAH_CLUB_BOUNDS.maxZ - CAMERA_COLLISION_PADDING
+            (onClubStairs ? BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT : BETUAH_CLUB_BOUNDS.ceilingY) -
+              CAMERA_CEILING_CLEARANCE,
+            BETUAH_CLUB_BOUNDS.minZ + pad,
+            (onClubStairs ? BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ : BETUAH_CLUB_BOUNDS.maxZ) - pad
           )
         );
       } else if (ctx.betuahFloor === 2) {
+        let maxX = BETUAH_L2_BOUNDS.maxX - pad;
+        if (
+          lo.z >= BETUAH_L2_WC_BOUNDS.minZ - 0.2 &&
+          lo.z <= BETUAH_L2_WC_BOUNDS.maxZ + 0.2 &&
+          (ctx.betuahWcDoorOpen || lo.x > BETUAH_L2_BOUNDS.maxX - 0.2)
+        ) {
+          maxX = BETUAH_L2_WC_BOUNDS.maxX - pad;
+        } else if (
+          lo.z >= BETUAH_L2_DISHWASH_BOUNDS.minZ - 0.2 &&
+          lo.z <= BETUAH_L2_DISHWASH_BOUNDS.maxZ + 0.2
+        ) {
+          maxX = BETUAH_L2_DISHWASH_BOUNDS.maxX - pad;
+        } else if (
+          ctx.betuahClubDoorOpen &&
+          lo.z >= BETUAH_CLUB_VESTIBULE_BOUNDS.minZ - 0.2 &&
+          lo.z <= BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ + 0.2
+        ) {
+          maxX = BETUAH_CLUB_VESTIBULE_BOUNDS.maxX - pad;
+        }
+
+        const nearStairOpening = lo.x >= 39.1 && lo.x <= 45.2 && lo.z >= -7.2;
+        const maxZ = nearStairOpening ? BETUAH_STAIR_BOUNDS.maxZ + 0.8 : BETUAH_L2_BOUNDS.maxZ - pad;
+        const minY =
+          lo.x >= 39.1 && lo.z >= -6.4
+            ? Math.min(lo.y - 0.4, BETUAH_L2_FLOOR_Y) + CAMERA_GROUND_CLEARANCE
+            : BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE;
+
         bestT = Math.min(
           bestT,
           clampSegmentInsideRoom(
-            ox,
-            oy,
-            oz,
-            dx,
-            dy,
-            dz,
-            BETUAH_L2_BOUNDS.minX + CAMERA_COLLISION_PADDING,
-            BETUAH_L2_BOUNDS.maxX - CAMERA_COLLISION_PADDING,
-            BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE,
+            lo.x,
+            lo.y,
+            lo.z,
+            ldx,
+            ldy,
+            ldz,
+            BETUAH_L2_BOUNDS.minX + pad,
+            maxX,
+            minY,
             BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE,
-            BETUAH_L2_BOUNDS.minZ + CAMERA_COLLISION_PADDING,
-            BETUAH_L2_BOUNDS.maxZ - CAMERA_COLLISION_PADDING
+            BETUAH_L2_BOUNDS.minZ + pad,
+            maxZ
           )
         );
       } else {
-        // Betuah L1 + open front parking street (north/west/east interior walls when inside storefront)
-        const insideStorefront = oz <= BETUAH_BOUNDS.maxZ + 0.15;
+        // Betuah L1 + rear stairwell + open front parking street
+        const insideStorefront = lo.z <= BETUAH_BOUNDS.maxZ + 0.15;
         if (insideStorefront) {
+          const onL1Stairs = (lo.x >= 39.1 && lo.z <= -3.2) || lo.y > 2.0;
+          const ceilY =
+            (onL1Stairs ? BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT : BETUAH_L1_HEIGHT) -
+            CAMERA_CEILING_CLEARANCE;
           bestT = Math.min(
             bestT,
             clampSegmentInsideRoom(
-              ox,
-              oy,
-              oz,
-              dx,
-              dy,
-              dz,
-              BETUAH_BOUNDS.minX + CAMERA_COLLISION_PADDING,
-              BETUAH_BOUNDS.maxX - CAMERA_COLLISION_PADDING,
+              lo.x,
+              lo.y,
+              lo.z,
+              ldx,
+              ldy,
+              ldz,
+              BETUAH_BOUNDS.minX + pad,
+              BETUAH_BOUNDS.maxX - pad,
               CAMERA_GROUND_CLEARANCE,
-              BETUAH_L1_HEIGHT - CAMERA_CEILING_CLEARANCE,
-              BETUAH_BOUNDS.minZ + CAMERA_COLLISION_PADDING,
+              ceilY,
+              BETUAH_BOUNDS.minZ + pad,
               BETUAH_BOUNDS.maxZ + 10.0 // Front storefront opens smoothly onto sidewalk/street!
             )
           );
         } else {
           // Outdoor Betuah sidewalk & Dipati Ukur street floor clamp
-          const minStreetY = (tz > 9.1 ? -0.14 : 0) + CAMERA_GROUND_CLEARANCE;
-          if (dy < -1e-6 && oy > minStreetY && ty < minStreetY) {
-            bestT = Math.min(bestT, (minStreetY - oy) / dy);
+          const minStreetY = (lt.z > 9.1 ? -0.14 : 0) + CAMERA_GROUND_CLEARANCE;
+          if (ldy < -1e-6 && lo.y > minStreetY && lt.y < minStreetY) {
+            bestT = Math.min(bestT, (minStreetY - lo.y) / ldy);
           }
         }
       }
@@ -531,21 +577,35 @@ export class ThirdPersonCameraController {
         const maxY = ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
         if (pos.y > maxY) pos.y = maxY;
       }
-    } else if (ctx.betuahInClub) {
-      const minY = CAMERA_GROUND_CLEARANCE;
-      const maxY = BETUAH_CLUB_BOUNDS.ceilingY - CAMERA_CEILING_CLEARANCE;
-      pos.y = Math.max(minY, Math.min(maxY, pos.y));
-    } else if (ctx.betuahFloor === 2) {
-      const minY = BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE;
-      const maxY = BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE;
-      pos.y = Math.max(minY, Math.min(maxY, pos.y));
     } else {
-      const minY = (pos.z > 9.1 ? -0.14 : 0) + CAMERA_GROUND_CLEARANCE;
-      if (pos.y < minY) pos.y = minY;
-      if (pos.z <= BETUAH_BOUNDS.maxZ + 0.15) {
-        const maxY = BETUAH_L1_HEIGHT - CAMERA_CEILING_CLEARANCE;
-        if (pos.y > maxY) pos.y = maxY;
+      const lp = worldToBetuah(pos.x, pos.y, pos.z);
+      let localY = lp.y;
+      if (ctx.betuahInClub) {
+        const onClubStairs = lp.x > BETUAH_CLUB_BOUNDS.maxX - 0.15;
+        const minLocalY = CAMERA_GROUND_CLEARANCE;
+        const maxLocalY =
+          (onClubStairs ? BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT : BETUAH_CLUB_BOUNDS.ceilingY) -
+          CAMERA_CEILING_CLEARANCE;
+        localY = Math.max(minLocalY, Math.min(maxLocalY, localY));
+      } else if (ctx.betuahFloor === 2) {
+        const minLocalY =
+          lp.z > BETUAH_L2_BOUNDS.maxZ - 0.2
+            ? CAMERA_GROUND_CLEARANCE
+            : BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE;
+        const maxLocalY = BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE;
+        localY = Math.max(minLocalY, Math.min(maxLocalY, localY));
+      } else {
+        const minLocalY = (lp.z > 9.1 ? -0.14 : 0) + CAMERA_GROUND_CLEARANCE;
+        if (localY < minLocalY) localY = minLocalY;
+        if (lp.z <= BETUAH_BOUNDS.maxZ + 0.15) {
+          const onL1Stairs = (lp.x >= 39.1 && lp.z <= -3.2) || lp.y > 2.0;
+          const maxLocalY =
+            (onL1Stairs ? BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT : BETUAH_L1_HEIGHT) -
+            CAMERA_CEILING_CLEARANCE;
+          if (localY > maxLocalY) localY = maxLocalY;
+        }
       }
+      pos.y = BETUAH_WORLD_ANCHOR.y + localY;
     }
   }
 }

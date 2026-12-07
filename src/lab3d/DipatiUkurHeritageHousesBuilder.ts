@@ -609,64 +609,6 @@ function createPillarGraffitiFlyerTexture(
 }
 
 /**
- * Photo 3 far-right vertical white roadside campaign/community board beside utility pole.
- */
-function createElectionPosterTexture(
-  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
-  const created = makeCanvas(256, 512);
-  if (!created) return null;
-  const { canvas, ctx } = created;
-
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, 256, 512);
-
-  // Top blue header band
-  ctx.fillStyle = '#1d4ed8';
-  ctx.fillRect(0, 0, 256, 56);
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('INFO WARGA COBLONG', 128, 35);
-
-  // Ballot number badge
-  ctx.fillStyle = '#1e3a8a';
-  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('12', 44, 130);
-  ctx.strokeStyle = '#1d4ed8';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(78, 96, 36, 36);
-
-  // Stylized portrait silhouette in blue collared shirt
-  ctx.fillStyle = '#2563eb';
-  ctx.beginPath();
-  ctx.ellipse(152, 344, 78, 112, 0, Math.PI, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e2b898';
-  ctx.beginPath();
-  ctx.arc(152, 204, 42, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.arc(152, 190, 42, Math.PI, Math.PI * 2);
-  ctx.fill();
-
-  // Bottom name banner
-  ctx.fillStyle = '#1e3a8a';
-  ctx.fillRect(0, 392, 256, 120);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('M. RASYID', 128, 438);
-  ctx.fillStyle = '#93c5fd';
-  ctx.font = 'bold 18px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('BANDUNG JUARA', 128, 474);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return trackTex(tex);
-}
-
-/**
  * Alpha-cutout feathered tropical palm & banana frond blade texture with central midrib and leaflets.
  */
 function createTropicalFrondTexture(
@@ -853,7 +795,6 @@ export function buildDipatiUkurHeritageHouses(
   const dijualTex = createDijualSignTexture(trackTex);
   const noParkTex = createNoParkingSignTexture(trackTex);
   const camelPosterTex = createCamelPurplePosterTexture(trackTex);
-  const electionPosterTex = createElectionPosterTexture(trackTex);
 
   // Shared PBR materials
   const roofTileMat = trackMat(
@@ -1008,14 +949,6 @@ export function buildDipatiUkurHeritageHouses(
       color: 0xffffff,
       map: camelPosterTex ?? undefined,
       roughness: 0.44,
-      side: THREE.DoubleSide,
-    })
-  );
-  const electionPosterMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: electionPosterTex ?? undefined,
-      roughness: 0.46,
       side: THREE.DoubleSide,
     })
   );
@@ -1857,18 +1790,9 @@ export function buildDipatiUkurHeritageHouses(
   camelStand.add(camelFace);
   propsGroup.add(camelStand);
 
-  // Photo 3 Far-Right white roadside campaign poster board & weathered brown pole (z = -14.7, strictly North of Unikommart -14.2!)
+  // Weathered brown steel utility pole (z = -14.7, strictly North of Unikommart -14.2!)
   const rightSignGroup = new THREE.Group();
   rightSignGroup.position.set(-31.32, 0, -14.72);
-  // Slim white painted wooden leg frame + poster face
-  addBox(rightSignGroup, 0.05, 2.45, 0.05, 0.04, 1.225, -0.44, whitePaintMat);
-  addBox(rightSignGroup, 0.05, 2.45, 0.05, 0.04, 1.225, 0.44, whitePaintMat);
-  addBox(rightSignGroup, 0.05, 1.72, 0.94, 0, 1.58, 0, whitePaintMat, true);
-  const elecFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.9, 1.66)), electionPosterMat);
-  elecFace.position.set(-0.035, 1.58, 0);
-  elecFace.rotation.y = -Math.PI / 2;
-  rightSignGroup.add(elecFace);
-  // Weathered brown steel utility pole just North of poster with small blue flyers stapled on
   const brownPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.065, 0.085, 6.2, 8)), darkTimberMat);
   brownPole.position.set(0.16, 3.1, -0.78);
   rightSignGroup.add(brownPole);

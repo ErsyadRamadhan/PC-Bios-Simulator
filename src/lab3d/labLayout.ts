@@ -259,11 +259,11 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return z < -123.7 || z > -114.7 ? COURTYARD_UPPER_Y + 0.08 : COURTYARD_UPPER_Y;
   }
 
-  // Spacious walkable Richeese Factory Jl. Dipati Ukur paving forecourt & open South driveway (world z = -145.2 .. -125.2)
+  // Spacious walkable Richeese Factory & Indomaret Point Jl. Dipati Ukur paving forecourts (world z = -161.4 .. -125.0)
   if (
     x > -29.8 + DIPATI_UKUR_SHIFT_X &&
     x <= -15.4 + DIPATI_UKUR_SHIFT_X &&
-    z >= -145.4 &&
+    z >= -161.4 &&
     z <= -125.0
   ) {
     return COURTYARD_UPPER_Y + 0.08;
@@ -590,7 +590,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-basement-ramp-wall-n', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -49.2 + DIPATI_UKUR_SHIFT_X, minZ: -66.55, maxZ: -66.2 },
   { id: 'unikom-basement-tunnel-end', minX: -75.6 + DIPATI_UKUR_SHIFT_X, maxX: -74.8 + DIPATI_UKUR_SHIFT_X, minZ: -65.6, maxZ: -62.0 },
   { id: 'unikom-north-exit-tunnel-end', minX: -68.3 + DIPATI_UKUR_SHIFT_X, maxX: -67.7 + DIPATI_UKUR_SHIFT_X, minZ: -122.2, maxZ: -118.6 },
-  { id: 'unikom-north-exit-wall-n', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -124.2, maxZ: -123.5 },
+  { id: 'unikom-north-exit-wall-n', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.1 + DIPATI_UKUR_SHIFT_X, minZ: -124.75, maxZ: -122.25 },
+  { id: 'unikom-north-out-totem', minX: -48.25 + DIPATI_UKUR_SHIFT_X, maxX: -47.25 + DIPATI_UKUR_SHIFT_X, minZ: -124.85, maxZ: -122.9 },
   { id: 'unikom-pos-satpam', minX: -51.1 + DIPATI_UKUR_SHIFT_X, maxX: -48.1 + DIPATI_UKUR_SHIFT_X, minZ: -111.9, maxZ: -109.1 },
   { id: 'unikom-planter-far', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.45 + DIPATI_UKUR_SHIFT_X, minZ: -113.2, maxZ: -103.0 },
   // 5 Carved Dark-Stone Sidewalk Lion-Base Urns positioned forward on sidewalk edge aligned with chain fence (URN_X = -47.02)
@@ -629,12 +630,16 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'forklik-driveway-south-wall', minX: -21.0 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -64.3, maxZ: -63.8 },
   { id: 'forklik-driveway-east-stop', minX: -12.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.6 + DIPATI_UKUR_SHIFT_X, minZ: -72.2, maxZ: -64.0 },
   { id: 'dipati-east-forklik-side-alley-gap', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -71.8 },
-  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -270.0, maxZ: -145.2 },
+  { id: 'dipati-east-north-of-raden-patah', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -270.0, maxZ: -161.2 },
   // Walkable spacious Richeese Factory paving forecourt & open South driveway (world z = -145.2 .. -125.2)
   { id: 'richeese-factory-building-front', minX: -19.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.0, maxZ: -127.7 },
   { id: 'richeese-factory-north-wall', minX: -26.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.5, maxZ: -144.9 },
   { id: 'richeese-factory-south-driveway-back', minX: -16.2 + DIPATI_UKUR_SHIFT_X, maxX: -15.3 + DIPATI_UKUR_SHIFT_X, minZ: -127.8, maxZ: -125.0 },
   { id: 'richeese-factory-parked-cars', minX: -26.6 + DIPATI_UKUR_SHIFT_X, maxX: -22.0 + DIPATI_UKUR_SHIFT_X, minZ: -144.4, maxZ: -136.7 },
+  // Walkable spacious Indomaret Point Dipati Ukur 95 paving forecourt (world z = -161.2 .. -145.2)
+  { id: 'indomaret-du-building-front', minX: -19.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.8 + DIPATI_UKUR_SHIFT_X, minZ: -161.2, maxZ: -145.2 },
+  { id: 'indomaret-du-north-wall', minX: -28.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.8 + DIPATI_UKUR_SHIFT_X, minZ: -161.4, maxZ: -160.9 },
+  { id: 'indomaret-du-pole-sign', minX: -29.3 + DIPATI_UKUR_SHIFT_X, maxX: -28.3 + DIPATI_UKUR_SHIFT_X, minZ: -146.1, maxZ: -145.2 },
   // West shophouses split cleanly around real 3D Warmindo Betuah open frontage (-265.6..-252.4)
   { id: 'dipati-west-nsp-stairs', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -140.05, maxZ: -136.6 },
   { id: 'dipati-west-nsp-gang-back', minX: -56.4 + DIPATI_UKUR_SHIFT_X, maxX: -55.4 + DIPATI_UKUR_SHIFT_X, minZ: -141.9, maxZ: -139.8 },

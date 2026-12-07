@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  Activity,
   Camera,
   ClipboardList,
   Clock,
@@ -279,6 +280,8 @@ export function LabHud({
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
   const activeLocation = useLabStore((s) => s.activeLocation);
   const playerInLabRoom = useLabStore((s) => s.playerInLabRoom);
+  const perfStatsOpen = useLabStore((s) => s.perfStatsOpen);
+  const togglePerfStatsOpen = useLabStore((s) => s.togglePerfStatsOpen);
   const insideLabRoom = activeLocation === 'LAB' && playerInLabRoom;
   const locationChangeSeq = useLabStore((s) => s.locationChangeSeq);
   const nearExitPortal = useLabStore((s) => s.nearExitPortal);
@@ -853,6 +856,27 @@ export function LabHud({
                 />
                 <span>{cameraMode}</span>
                 <Kbd className="hidden sm:inline-flex">C</Kbd>
+              </Button>
+              <Button
+                variant={perfStatsOpen ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => {
+                  soundEngine.playKeyPress();
+                  togglePerfStatsOpen();
+                }}
+                data-testid="toggle-perf-stats-btn"
+                aria-pressed={perfStatsOpen}
+                aria-label="Toggle Performance Stats & Logs (F3)"
+                className="min-h-[34px] sm:min-h-0"
+              >
+                <Activity
+                  className={`w-3.5 h-3.5 ${
+                    perfStatsOpen ? 'text-white' : 'text-[#0046A8]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Perf</span>
+                <Kbd className="hidden sm:inline-flex">F3</Kbd>
               </Button>
               <div className="relative">
                 <Button

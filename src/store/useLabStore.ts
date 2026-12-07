@@ -398,6 +398,7 @@ export interface LabStoreState extends LabSettings {
   partitionCompletedByPc: Partial<Record<WorkstationId, boolean>>;
   activeLocation: WorldLocation;
   playerInLabRoom: boolean;
+  perfStatsOpen: boolean;
   locationChangeSeq: number;
   nearExitPortal: boolean;
   betuahFloor: 1 | 2;
@@ -542,6 +543,8 @@ export interface LabStoreActions {
   requestApproachWorkstation: (pcId: WorkstationId) => void;
   teleportToLocation: (target: WorldLocation) => void;
   setActiveLocationZone: (zone: WorldLocation) => void;
+  setPerfStatsOpen: (open: boolean) => void;
+  togglePerfStatsOpen: () => void;
   setPlayerInLabRoom: (inRoom: boolean) => void;
   setNearExitPortal: (near: boolean) => void;
   setBetuahFloor: (floor: 1 | 2) => void;
@@ -674,6 +677,7 @@ export const useLabStore = create<LabStore>()(
       partitionCompletedByPc: {},
       activeLocation: 'LAB',
       playerInLabRoom: true,
+      perfStatsOpen: false,
       locationChangeSeq: 0,
       nearExitPortal: false,
       betuahFloor: 1,
@@ -1337,6 +1341,12 @@ export const useLabStore = create<LabStore>()(
             ...(inRoom ? {} : { locatorOpen: false }),
           };
         }),
+
+      setPerfStatsOpen: (open) =>
+        set((s) => (s.perfStatsOpen === open ? s : { perfStatsOpen: open })),
+
+      togglePerfStatsOpen: () =>
+        set((s) => ({ perfStatsOpen: !s.perfStatsOpen })),
 
       setNearExitPortal: (near) =>
         set((s) => (s.nearExitPortal === near ? s : { nearExitPortal: near })),

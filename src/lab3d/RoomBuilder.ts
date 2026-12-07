@@ -42,6 +42,7 @@ export interface RoomAnimationState {
   ciscoPortUpMap?: Record<string, boolean>;
   cabinetDoorOpen: boolean;
   cabinetItemsTaken: Record<CabinetItemId, boolean>;
+  outdoorBlend?: number;
 }
 
 export interface LabRoomHandle {
@@ -1943,6 +1944,7 @@ export function buildLabRoom(
   group.add(corridorSpillLight);
 
   let lastCeilingLightsOn: boolean | null = null;
+  let allowKeyShadow = true;
   const setCeilingLightsOn = (on: boolean) => {
     if (lastCeilingLightsOn === on) return;
     lastCeilingLightsOn = on;
@@ -1976,15 +1978,20 @@ export function buildLabRoom(
   const updateRoomState = (state: RoomAnimationState, dtSec: number, nowMs: number) => {
     const lerpAlpha = Math.min(1, Math.max(0.05, dtSec * 8.5));
 
-    // 1. MCB Blackout + Ceiling Lights
+    // 1. MCB Blackout + Ceiling Lights (global indoor hemi/keyLight fade smoothly to 0 outdoors)
+    const indoorFactor = 1 - THREE.MathUtils.clamp(state.outdoorBlend ?? 0, 0, 1);
     const effectiveLights = state.mainPowerOn && state.ceilingLightsOn;
     setCeilingLightsOn(effectiveLights);
+    const baseKeyIntensity = !state.mainPowerOn ? 0.08 : effectiveLights ? 1.22 : 0.16;
+    const baseHemiIntensity = !state.mainPowerOn ? 0.28 : effectiveLights ? 0.95 : 0.42;
+    keyLight.intensity = baseKeyIntensity * indoorFactor;
+    hemi.intensity = baseHemiIntensity * indoorFactor;
+    keyLight.castShadow = allowKeyShadow && indoorFactor > 0.05;
     if (!state.mainPowerOn) {
-      keyLight.intensity = 0.08;
-      hemi.intensity = 0.28;
       corridorSpillLight.intensity = 0.72;
       laptopScreenMat.emissiveIntensity = 0;
     } else {
+      corridorSpillLight.intensity = effectiveLights ? 0 : 0.55;
       laptopScreenMat.emissiveIntensity = 0.45;
     }
 
@@ -2100,8 +2107,10 @@ export function buildLabRoom(
 
   const applyQuality = (quality: GraphicsQuality) => {
     if (quality === 'LOW') {
+      allowKeyShadow = false;
       keyLight.castShadow = false;
     } else if (quality === 'MEDIUM') {
+      allowKeyShadow = true;
       keyLight.castShadow = true;
       if (keyLight.shadow.mapSize.width !== 1024) {
         keyLight.shadow.mapSize.set(1024, 1024);
@@ -2109,6 +2118,7 @@ export function buildLabRoom(
         keyLight.shadow.map = null;
       }
     } else {
+      allowKeyShadow = true;
       keyLight.castShadow = true;
       const targetSize = quality === 'ULTRA' ? 4096 : 2048;
       if (keyLight.shadow.mapSize.width !== targetSize) {

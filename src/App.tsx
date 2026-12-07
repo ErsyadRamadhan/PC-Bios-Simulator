@@ -10,6 +10,7 @@ import { BetuahTvScreenSurface } from './components/lab/BetuahTvScreenSurface';
 import { ClubDjModal } from './components/lab/ClubDjModal';
 import { startFixedIntroLoadingTimer } from './components/lab/GtaLoadingScreen';
 import { GtaMinimapHud } from './components/lab/GtaMinimapHud';
+import { PerfStatsOverlay } from './components/lab/PerfStatsOverlay';
 import { LabChatPanel } from './components/lab/LabChatPanel';
 import { LabHud } from './components/lab/LabHud';
 import {
@@ -779,6 +780,20 @@ export function App() {
     () => engineRef.current?.getPlayerMapTelemetry() ?? null,
     []
   );
+  const getPerfSnapshot = useCallback(
+    () => engineRef.current?.getPerfSnapshot() ?? null,
+    []
+  );
+  const handleSetPerfProfilerEnabled = useCallback((enabled: boolean) => {
+    engineRef.current?.setPerfProfilerEnabled(enabled);
+  }, []);
+  const handleForcePerfScan = useCallback(
+    () => engineRef.current?.forcePerfSceneScan() ?? [],
+    []
+  );
+  const handleClearPerfLogs = useCallback(() => {
+    engineRef.current?.clearPerfLogs();
+  }, []);
 
   return (
     <main className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root">
@@ -828,6 +843,12 @@ export function App() {
 
       <MobileTouchControls onMove={handleMobileMove} onInteract={handleMobileInteract} />
       <GtaMinimapHud getPlayerTelemetry={getPlayerMapTelemetry} />
+      <PerfStatsOverlay
+        getPerfSnapshot={getPerfSnapshot}
+        onSetProfilerEnabled={handleSetPerfProfilerEnabled}
+        onForceScan={handleForcePerfScan}
+        onClearLogs={handleClearPerfLogs}
+      />
       <LabHud
         onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
         onEatBetuahFood={() => engineRef.current?.eatHeldBetuahFood()}

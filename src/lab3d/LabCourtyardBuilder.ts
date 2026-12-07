@@ -48,7 +48,13 @@ import {
   createOpenSourceMotorcycleManager,
   type OpenSourceBikeVariant,
 } from './OpenSourceMotorcycleLoader';
-import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import {
+  batchStaticMeshes,
+  expandMultiMaterialMeshes,
+  freezeStaticTransforms,
+  type ExpandMultiMaterialResult,
+  type StaticBatchResult,
+} from './scenePerfUtils';
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
@@ -914,11 +920,11 @@ export function buildLabCourtyard(
   skyDomeHandle.mesh.position.set(-28, 6, -18);
   group.add(skyDomeHandle.mesh);
 
-  const courtyardHemi = new THREE.HemisphereLight(0x84c6ff, 0x6b583f, 0.08);
+  const courtyardHemi = new THREE.HemisphereLight(0xdcf0ff, 0x756452, 0.0);
   courtyardHemi.name = 'CourtyardDaylightHemi';
   group.add(courtyardHemi);
 
-  const courtyardSun = new THREE.DirectionalLight(0xffe9c2, 0.18);
+  const courtyardSun = new THREE.DirectionalLight(0xfff5e0, 0.0);
   courtyardSun.name = 'CourtyardDaylightSun';
   courtyardSun.position.set(-20, 36, 36 + S * 0.6 + P * 0.55);
   courtyardSun.target.position.set(-2, 0, 23 + S * 0.6 + P * 0.55);
@@ -939,7 +945,7 @@ export function buildLabCourtyard(
   let lastSnappedSunZ = Number.NaN;
 
   // Crisp azure sky bounce fill from opposite azimuth so shadowed walls/vehicles have rich color depth
-  const courtyardSkyBounce = new THREE.DirectionalLight(0x8cc2f8, 0.03);
+  const courtyardSkyBounce = new THREE.DirectionalLight(0x93c5fd, 0.0);
   courtyardSkyBounce.name = 'CourtyardSkyBounceFill';
   courtyardSkyBounce.position.set(22, 16, -16);
   courtyardSkyBounce.castShadow = false;
@@ -4250,7 +4256,20 @@ export function buildLabCourtyard(
   ];
 
   bikeSpecs.forEach((spec, idx) => addCourtyardBike(spec, idx));
-  const bikeLoadPromise = loadExternalModels ? motorcycleManager.startLoading() : Promise.resolve();
+  let bikesExpandResult: ExpandMultiMaterialResult | null = null;
+  let bikesStaticBatch: StaticBatchResult | null = null;
+  const bikeLoadPromise = loadExternalModels
+    ? motorcycleManager.startLoading().then(() => {
+        if (disposed) return;
+        // Split 11-material GLB scooter meshes and batch all parked courtyard motorcycles (~330 -> ~12 draw calls!)
+        bikesExpandResult = expandMultiMaterialMeshes(bikesGroup);
+        bikesStaticBatch = batchStaticMeshes(bikesGroup, {
+          includeNamedMeshes: true,
+          batchNamePrefix: 'CourtyardBikesBatch',
+        });
+        freezeStaticTransforms(bikesGroup);
+      })
+    : Promise.resolve();
   group.add(bikesGroup);
 
   // Mount Living World (West street animated traffic + realistic rigged GLB human NPCs + Kucing Kampus)
@@ -4350,15 +4369,22 @@ export function buildLabCourtyard(
     if (dagoZoneGroup.visible !== outdoorVisible) {
       dagoZoneGroup.visible = outdoorVisible;
     }
-    // 2) Skip occluded Kampus Dago inner courtyard vehicles & expansions when player is far North on Jl. Dipati Ukur
+    // 2) Skip occluded Kampus Dago inner courtyard vehicles & expansions when player is out on Jl. Dipati Ukur
     if (playerTrafficInput) {
-      if (!farNorthCulledKampus && playerTrafficInput.x < -27.5 && playerTrafficInput.z < -26.0) {
+      if (
+        !farNorthCulledKampus &&
+        playerTrafficInput.x < -27.5 &&
+        (playerTrafficInput.z < -12.0 || playerTrafficInput.z > 66.0)
+      ) {
         farNorthCulledKampus = true;
         carLotGroup.visible = false;
         bikesGroup.visible = false;
         expansions.staticGroup.visible = false;
         expansions.dynamicGroup.visible = false;
-      } else if (farNorthCulledKampus && (playerTrafficInput.z > -22.0 || playerTrafficInput.x > -25.5)) {
+      } else if (
+        farNorthCulledKampus &&
+        (playerTrafficInput.x > -25.5 || (playerTrafficInput.z > -6.0 && playerTrafficInput.z < 62.0))
+      ) {
         farNorthCulledKampus = false;
         carLotGroup.visible = true;
         bikesGroup.visible = true;
@@ -4390,9 +4416,9 @@ export function buildLabCourtyard(
     if (outdoorVisible) {
       windTimeUniform.value = timeSec;
       skyDomeHandle.update(timeSec);
-      livingWorld.update(dtSec, timeSec, outdoorVisible, false);
+      livingWorld.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput);
       expansions.update(timeSec, hitsRadioStation);
-      dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false);
+      dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput);
       trafficResult = stepStreetTraffic(allTrafficAgents, dtSec, playerTrafficInput);
       if (blend >= 0.05) {
         driftingLeaves.update(dtSec, timeSec);
@@ -4400,10 +4426,10 @@ export function buildLabCourtyard(
       }
     }
 
-    // Calibrated 3-point vibrant tropical daylight rig smoothly crossfaded with outdoorBlend (0 extra GPU draw calls!)
-    courtyardHemi.intensity = 0.08 + 0.28 * blend;
-    courtyardSun.intensity = glassDoorOpen ? 0.84 + 0.56 * blend : 0.08 + 1.32 * blend;
-    courtyardSkyBounce.intensity = 0.03 + 0.13 * blend;
+    // Unified Bandung outdoor daylight rig smoothly crossfaded with outdoorBlend (0 inside Lab, 1 across Kampus Dago / UNIKOM / Dipati Ukur / Betuah)
+    courtyardHemi.intensity = 0.95 * blend;
+    courtyardSun.intensity = glassDoorOpen ? Math.max(0.45, 1.55 * blend) : 1.55 * blend;
+    courtyardSkyBounce.intensity = 0.28 * blend;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     const doorLerp = Math.min(1, Math.max(0.01, dtSec * 9.5));
@@ -4460,6 +4486,8 @@ export function buildLabCourtyard(
     courtyardStaticBatch.dispose();
     expansionsStaticBatch.dispose();
     dagoStaticBatch.dispose();
+    bikesStaticBatch?.dispose();
+    bikesExpandResult?.dispose();
     livingWorld.dispose();
     expansions.dispose();
     dagoToUnikom.dispose();

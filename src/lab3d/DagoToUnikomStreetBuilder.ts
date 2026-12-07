@@ -40,7 +40,8 @@ export interface DagoToUnikomStreetHandle {
     dtSec: number,
     timeSec: number,
     active: boolean,
-    stepOwnTraffic?: boolean
+    stepOwnTraffic?: boolean,
+    playerPos?: { x: number; z: number }
   ) => void;
   dispose: () => void;
 }
@@ -3963,13 +3964,34 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
-  const update = (dtSec: number, timeSec: number, active: boolean, stepOwnTraffic = true) => {
+  const update = (
+    dtSec: number,
+    timeSec: number,
+    active: boolean,
+    stepOwnTraffic = true,
+    playerPos?: { x: number; z: number }
+  ) => {
     if (!active) return;
     const clampedDt = Math.min(dtSec, 0.05);
     const safeTimeSec = typeof timeSec === 'number' && Number.isFinite(timeSec) ? timeSec : 0;
     unikomBuildings.update(safeTimeSec);
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
+    }
+    // Distance-cull far parked & moving vehicles along the 350m Jl. Dipati Ukur corridor (> 95m in Z)
+    if (playerPos) {
+      const pz = playerPos.z;
+      const maxDistZ = 95;
+      for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
+        const child = parkedCarsGroup.children[i];
+        const near = Math.abs(child.position.z - pz) <= maxDistZ;
+        if (child.visible !== near) child.visible = near;
+      }
+      for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
+        const child = duTrafficGroup.children[i];
+        const near = Math.abs(child.position.z - pz) <= maxDistZ;
+        if (child.visible !== near) child.visible = near;
+      }
     }
   };
 

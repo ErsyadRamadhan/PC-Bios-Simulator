@@ -8,6 +8,8 @@ export interface StaticBatchOptions {
   excludeObjects?: Iterable<THREE.Object3D>;
   /** Name prefix for generated batched meshes */
   batchNamePrefix?: string;
+  /** When true, also merge named leaf meshes (useful for multi-part GLB vehicles after dynamic pivots are excluded) */
+  includeNamedMeshes?: boolean;
 }
 
 export interface StaticBatchResult {
@@ -16,6 +18,29 @@ export interface StaticBatchResult {
   sourceMeshCount: number;
   batchCount: number;
   dispose: () => void;
+}
+
+function toFloat32Attribute(
+  attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+): THREE.BufferAttribute {
+  if (
+    attr instanceof THREE.BufferAttribute &&
+    attr.array instanceof Float32Array &&
+    !attr.normalized
+  ) {
+    return attr;
+  }
+  const count = attr.count;
+  const itemSize = attr.itemSize;
+  const out = new Float32Array(count * itemSize);
+  for (let i = 0; i < count; i += 1) {
+    const base = i * itemSize;
+    if (itemSize >= 1) out[base] = attr.getX(i);
+    if (itemSize >= 2) out[base + 1] = attr.getY(i);
+    if (itemSize >= 3) out[base + 2] = attr.getZ(i);
+    if (itemSize >= 4) out[base + 3] = attr.getW(i);
+  }
+  return new THREE.BufferAttribute(out, itemSize, false);
 }
 
 function normalizeGeometryForMerge(
@@ -35,17 +60,166 @@ function normalizeGeometryForMerge(
       working.deleteAttribute(name);
     }
   }
-  if (!working.getAttribute('normal')) {
+  // CRITICAL: Dequantize KHR_mesh_quantization (Int16/Uint16/Int8 normalized) and de-interleave attributes
+  // into plain Float32Array buffers BEFORE applyMatrix4 so world coordinates beyond [-1, 1] never overflow/wrap!
+  working.setAttribute('position', toFloat32Attribute(working.getAttribute('position')));
+  const existingNormal = working.getAttribute('normal');
+  if (existingNormal) {
+    working.setAttribute('normal', toFloat32Attribute(existingNormal));
+  } else {
     working.computeVertexNormals();
   }
-  if (needsUv && !working.getAttribute('uv')) {
-    const count = working.getAttribute('position').count;
-    working.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  if (needsUv) {
+    const existingUv = working.getAttribute('uv');
+    if (existingUv) {
+      working.setAttribute('uv', toFloat32Attribute(existingUv));
+    } else {
+      const count = working.getAttribute('position').count;
+      working.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+    }
   }
   working.applyMatrix4(worldMatrix);
+  // Negative-determinant mirror transforms invert triangle winding: swap (v1, v2) per triangle so FrontSide culling stays outward!
+  if (worldMatrix.determinant() < 0) {
+    const pos = working.getAttribute('position');
+    const norm = working.getAttribute('normal');
+    const uv = working.getAttribute('uv');
+    for (let i = 0; i + 2 < pos.count; i += 3) {
+      const i1 = i + 1;
+      const i2 = i + 2;
+      const px = pos.getX(i1);
+      const py = pos.getY(i1);
+      const pz = pos.getZ(i1);
+      pos.setXYZ(i1, pos.getX(i2), pos.getY(i2), pos.getZ(i2));
+      pos.setXYZ(i2, px, py, pz);
+      if (norm) {
+        const nx = norm.getX(i1);
+        const ny = norm.getY(i1);
+        const nz = norm.getZ(i1);
+        norm.setXYZ(i1, norm.getX(i2), norm.getY(i2), norm.getZ(i2));
+        norm.setXYZ(i2, nx, ny, nz);
+      }
+      if (uv) {
+        const ux = uv.getX(i1);
+        const uy = uv.getY(i1);
+        uv.setXY(i1, uv.getX(i2), uv.getY(i2));
+        uv.setXY(i2, ux, uy);
+      }
+    }
+    pos.needsUpdate = true;
+    if (norm) norm.needsUpdate = true;
+    if (uv) uv.needsUpdate = true;
+  }
   // Reset morph attributes if any
   working.morphAttributes = {};
   return working;
+}
+
+export interface ExpandMultiMaterialResult {
+  splitGeometries: THREE.BufferGeometry[];
+  expandedMeshCount: number;
+  dispose: () => void;
+}
+
+/**
+ * Splits static multi-material leaf meshes (`Array.isArray(mesh.material) && geometry.groups.length > 0`)
+ * into single-material sibling meshes so `batchStaticMeshes` can merge them across repeated GLB instances
+ * (e.g. parked motorcycles sharing an 11-material array).
+ */
+export function expandMultiMaterialMeshes(root: THREE.Object3D): ExpandMultiMaterialResult {
+  const targets: THREE.Mesh[] = [];
+  root.traverse((node) => {
+    if (
+      node instanceof THREE.Mesh &&
+      !(node instanceof THREE.InstancedMesh) &&
+      !(node instanceof THREE.SkinnedMesh) &&
+      node.visible &&
+      node.parent &&
+      node.children.length === 0 &&
+      Array.isArray(node.material) &&
+      node.geometry.groups.length > 0 &&
+      !node.userData?.part &&
+      !node.userData?.noBatch
+    ) {
+      targets.push(node);
+    }
+  });
+
+  const splitGeometries: THREE.BufferGeometry[] = [];
+  let expandedMeshCount = 0;
+
+  for (let t = 0; t < targets.length; t += 1) {
+    const mesh = targets[t];
+    const parent = mesh.parent;
+    if (!parent || !Array.isArray(mesh.material)) continue;
+    const geo = mesh.geometry;
+    const materials = mesh.material;
+    const groups = geo.groups;
+    const indexAttr = geo.index;
+
+    let createdAny = false;
+    for (let g = 0; g < groups.length; g += 1) {
+      const grp = groups[g];
+      const mat = materials[grp.materialIndex ?? 0];
+      if (!mat || grp.count <= 0) continue;
+
+      const subGeo = new THREE.BufferGeometry();
+      if (indexAttr) {
+        const attrNames = Object.keys(geo.attributes);
+        for (let a = 0; a < attrNames.length; a += 1) {
+          const attrName = attrNames[a];
+          subGeo.setAttribute(attrName, geo.attributes[attrName]);
+        }
+        const slicedIdx = indexAttr.array.slice(grp.start, grp.start + grp.count);
+        subGeo.setIndex(new THREE.BufferAttribute(slicedIdx, 1));
+      } else {
+        const attrNames = ['position', 'normal', 'uv'];
+        for (let a = 0; a < attrNames.length; a += 1) {
+          const attrName = attrNames[a];
+          const srcAttr = geo.getAttribute(attrName);
+          if (!srcAttr) continue;
+          const itemSize = srcAttr.itemSize;
+          const out = new Float32Array(grp.count * itemSize);
+          for (let i = 0; i < grp.count; i += 1) {
+            const srcIdx = grp.start + i;
+            const base = i * itemSize;
+            if (itemSize >= 1) out[base] = srcAttr.getX(srcIdx);
+            if (itemSize >= 2) out[base + 1] = srcAttr.getY(srcIdx);
+            if (itemSize >= 3) out[base + 2] = srcAttr.getZ(srcIdx);
+            if (itemSize >= 4) out[base + 3] = srcAttr.getW(srcIdx);
+          }
+          subGeo.setAttribute(attrName, new THREE.BufferAttribute(out, itemSize, false));
+        }
+      }
+
+      const subMesh = new THREE.Mesh(subGeo, mat);
+      subMesh.position.copy(mesh.position);
+      subMesh.quaternion.copy(mesh.quaternion);
+      subMesh.scale.copy(mesh.scale);
+      subMesh.castShadow = mesh.castShadow;
+      subMesh.receiveShadow = mesh.receiveShadow;
+      subMesh.visible = mesh.visible;
+      subMesh.renderOrder = mesh.renderOrder;
+      parent.add(subMesh);
+      splitGeometries.push(subGeo);
+      createdAny = true;
+    }
+
+    if (createdAny) {
+      parent.remove(mesh);
+      expandedMeshCount += 1;
+    }
+  }
+
+  return {
+    splitGeometries,
+    expandedMeshCount,
+    dispose: () => {
+      for (let i = 0; i < splitGeometries.length; i += 1) {
+        splitGeometries[i].dispose();
+      }
+    },
+  };
 }
 
 /**
@@ -76,6 +250,7 @@ export function batchStaticMeshes(
 
   const buckets = new Map<string, Bucket>();
 
+  const includeNamed = Boolean(options.includeNamedMeshes);
   const walk = (node: THREE.Object3D) => {
     if (excludedSubtreeSet.has(node) || !node.visible) return;
     if (
@@ -83,7 +258,7 @@ export function batchStaticMeshes(
       !(node instanceof THREE.InstancedMesh) &&
       !(node instanceof THREE.SkinnedMesh) &&
       !excludedObjectSet.has(node) &&
-      !node.name &&
+      (includeNamed || !node.name) &&
       node.children.length === 0 &&
       !Array.isArray(node.material) &&
       node.material &&

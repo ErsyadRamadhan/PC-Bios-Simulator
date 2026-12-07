@@ -30,7 +30,8 @@ export interface LivingWorldHandle {
     dtSec: number,
     timeSec: number,
     outdoorVisible: boolean,
-    stepOwnTraffic?: boolean
+    stepOwnTraffic?: boolean,
+    playerPos?: { x: number; z: number }
   ) => void;
   dispose: () => void;
 }
@@ -1443,6 +1444,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   });
 
   // Load & mount realistic rigged ReadyPlayerMe/Mixamo human GLBs onto all NPC slots
+  const npcTintMatCache = new Map<string, THREE.Material>();
   const mountRealisticNpc = (slot: RealisticNpcSlot, tpl: PreparedNpcTemplate) => {
     if (disposed || slot.riggedModel) return;
     const cloned = cloneSkinned(tpl.scene);
@@ -1451,12 +1453,15 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     cloned.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      mesh.frustumCulled = true;
 
       const lname = (mesh.name || '').toLowerCase();
       const applyTint = (srcMat: THREE.Material, hex: number): THREE.Material => {
+        const key = `${srcMat.uuid}|${hex}`;
+        const cached = npcTintMatCache.get(key);
+        if (cached) return cached;
         const nextMat = srcMat.clone();
         nextMat.userData = { ...nextMat.userData, npcOwnedMaterial: true };
         const std = nextMat as THREE.MeshStandardMaterial;
@@ -1467,6 +1472,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
             std.roughness = Math.min(0.85, (std.roughness ?? 0.7) + 0.05);
           }
         }
+        npcTintMatCache.set(key, nextMat);
         return nextMat;
       };
 
@@ -1656,7 +1662,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     dtSec: number,
     timeSec: number,
     outdoorVisible: boolean,
-    stepOwnTraffic = true
+    stepOwnTraffic = true,
+    playerPos?: { x: number; z: number }
   ) => {
     if (!outdoorVisible) return;
 
@@ -1667,9 +1674,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       stepStreetTraffic(trafficAgents, clampedDt);
     }
 
-    // 2) Update all realistic rigged human NPC skeletal animations & pedestrian patrols
+    // 2) Update all realistic rigged human NPC skeletal animations & pedestrian patrols (distance-culled > 45m!)
+    const npcCullDistSq = 45 * 45;
     for (let i = 0; i < npcSlots.length; i += 1) {
       const slot = npcSlots[i];
+      if (playerPos) {
+        const dx = slot.root.position.x - playerPos.x;
+        const dz = slot.root.position.z - playerPos.z;
+        const near = dx * dx + dz * dz <= npcCullDistSq;
+        if (slot.root.visible !== near) {
+          slot.root.visible = near;
+        }
+        if (!near) continue;
+      }
       if (slot.mixer) {
         slot.mixer.update(clampedDt);
       }

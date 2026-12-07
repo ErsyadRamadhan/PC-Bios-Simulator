@@ -1,7 +1,31 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { freezeStaticTransforms } from './scenePerfUtils';
+import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+
+// Module-level shared GLB template cache so all 4 car managers reuse the same GPU buffers & textures!
+const globalCarTemplatePromises = new Map<CarAssetKey, Promise<THREE.Group | null>>();
+
+function loadSharedCarTemplate(key: CarAssetKey): Promise<THREE.Group | null> {
+  const existing = globalCarTemplatePromises.get(key);
+  if (existing) return existing;
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const promise = new Promise<THREE.Group | null>((resolve) => {
+    try {
+      loader.load(
+        OPEN_SOURCE_CAR_URLS[key],
+        (gltf) => resolve(gltf.scene),
+        undefined,
+        () => resolve(null)
+      );
+    } catch {
+      resolve(null);
+    }
+  });
+  globalCarTemplatePromises.set(key, promise);
+  return promise;
+}
 
 export type OpenSourceCarVariant = 'SEDAN' | 'SUV' | 'MPV' | 'HATCHBACK' | 'VAN';
 
@@ -335,6 +359,44 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     });
   };
 
+  const sanitizedOrigMatCache = new Map<THREE.Material, THREE.Material>();
+  const sanitizeOriginalCarMat = (orig: THREE.Material): THREE.Material => {
+    const cached = sanitizedOrigMatCache.get(orig);
+    if (cached) return cached;
+    // CRITICAL: Strip KHR_materials_transmission / MeshPhysicalMaterial so Three.js NEVER runs a 2x full-scene renderTransmissionPass!
+    const phys = orig as THREE.MeshPhysicalMaterial;
+    const isPhys = orig instanceof THREE.MeshPhysicalMaterial || (typeof phys.transmission === 'number' && phys.transmission > 0);
+    if (!isPhys) {
+      sanitizedOrigMatCache.set(orig, orig);
+      return orig;
+    }
+    const clean = trackMat(
+      new THREE.MeshStandardMaterial({
+        name: orig.name,
+        color: phys.color ? phys.color.clone() : new THREE.Color(0xffffff),
+        map: phys.map ?? null,
+        normalMap: phys.normalMap ?? null,
+        roughnessMap: phys.roughnessMap ?? null,
+        metalnessMap: phys.metalnessMap ?? null,
+        emissive: phys.emissive ? phys.emissive.clone() : new THREE.Color(0x000000),
+        emissiveMap: phys.emissiveMap ?? null,
+        emissiveIntensity: phys.emissiveIntensity ?? 1,
+        roughness: typeof phys.roughness === 'number' ? phys.roughness : 0.45,
+        metalness: typeof phys.metalness === 'number' ? phys.metalness : 0.25,
+        transparent: Boolean(phys.transparent || (typeof phys.transmission === 'number' && phys.transmission > 0.1)),
+        opacity:
+          typeof phys.transmission === 'number' && phys.transmission > 0.1
+            ? Math.min(phys.opacity ?? 1, 0.55)
+            : phys.opacity ?? 1,
+        alphaTest: phys.alphaTest ?? 0,
+        side: phys.side ?? THREE.FrontSide,
+        envMapIntensity: phys.envMapIntensity ?? 1.0,
+      })
+    );
+    sanitizedOrigMatCache.set(orig, clean);
+    return clean;
+  };
+
   const mountCarInstance = (template: THREE.Group, slot: CarGlbSlot): void => {
     const profile = CAR_VARIANT_PROFILES[slot.variant];
     const instance = template.clone(true);
@@ -369,12 +431,18 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       if (tailNames.has(name)) return activeTaillightMat;
       if (rimNames.has(name)) return rimMat;
       if (darkNames.has(name)) return darkTrimMat;
-      return orig;
+      return sanitizeOriginalCarMat(orig);
     };
 
     // Disable expensive per-triangle shadow-map rasterization on detailed GLB cars (use 2-tri ground contact shadow instead!)
+    // Also hide unseen interior/engine submeshes behind opaque tinted glass (~500K+ tris saved across courtyard & street!)
+    const hiddenInteriorPattern = /(InteriorA_Material1|EngineA_Material1|^Q7interior$|^xl6_int_)/i;
     instance.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
+      if (hiddenInteriorPattern.test(obj.name || '')) {
+        obj.visible = false;
+        return;
+      }
       obj.castShadow = false;
       obj.receiveShadow = true;
       if (Array.isArray(obj.material)) {
@@ -494,11 +562,29 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     }
 
     // Detach procedural fallback from scene graph so it emits 0 draw calls
-    // Note: Keep native GLB node hierarchy intact (never merge mirrored negative-determinant car panels)
+    // Winding-safe static mesh batching merges mirrored negative-determinant car panels cleanly by material!
     slot.fallbackGroup.visible = false;
     slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
     slot.carRoot.add(holder);
+    const bodyBatch = batchStaticMeshes(holder, {
+      includeNamedMeshes: true,
+      excludeSubtrees: wheelPivots,
+      excludeObjects: [shadowQuad],
+      batchNamePrefix: 'CarBodyBatch',
+    });
+    for (const g of bodyBatch.mergedGeometries) {
+      disposableGeometries.add(g);
+    }
     if (wheelPivots.length > 0) {
+      for (const pivot of wheelPivots) {
+        const wBatch = batchStaticMeshes(pivot, {
+          includeNamedMeshes: true,
+          batchNamePrefix: 'CarWheelBatch',
+        });
+        for (const g of wBatch.mergedGeometries) {
+          disposableGeometries.add(g);
+        }
+      }
       holder.updateMatrixWorld(true);
       holder.traverse((n) => {
         if (n === holder || dynamicWheelNodes.has(n)) return;
@@ -533,47 +619,13 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
         byKey.set(key, arr);
       }
 
-      const loader = new GLTFLoader();
-      loader.setMeshoptDecoder(MeshoptDecoder);
       const promises: Promise<void>[] = [];
       for (const [key, keySlots] of byKey.entries()) {
-        const url = OPEN_SOURCE_CAR_URLS[key];
         promises.push(
-          new Promise<void>((resolve) => {
-            try {
-              loader.load(
-                url,
-                (gltf) => {
-                  if (disposed) {
-                    disposeSceneMeshes(gltf.scene);
-                    resolve();
-                    return;
-                  }
-                  gltf.scene.traverse((obj) => {
-                    if (obj instanceof THREE.Mesh) {
-                      if (obj.geometry) {
-                        disposableGeometries.add(obj.geometry);
-                      }
-                      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                      for (const m of mats) {
-                        if (m) trackOriginalMaterialAndTextures(m);
-                      }
-                    }
-                  });
-                  for (const slot of keySlots) {
-                    mountCarInstance(gltf.scene, slot);
-                  }
-                  resolve();
-                },
-                undefined,
-                () => {
-                  // Keep procedural fallback visible on offline/network error
-                  resolve();
-                }
-              );
-            } catch {
-              // Ignore loader errors in constrained environments
-              resolve();
+          loadSharedCarTemplate(key).then((templateScene) => {
+            if (disposed || !templateScene) return;
+            for (const slot of keySlots) {
+              mountCarInstance(templateScene, slot);
             }
           })
         );
@@ -582,6 +634,8 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     },
     dispose: () => {
       disposed = true;
+      void disposeSceneMeshes;
+      void trackOriginalMaterialAndTextures;
       for (const g of disposableGeometries) g.dispose();
       for (const t of disposableTextures) t.dispose();
       for (const m of disposableMaterials) m.dispose();
@@ -589,6 +643,7 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       disposableTextures.clear();
       disposableMaterials.clear();
       paintMatCache.clear();
+      sanitizedOrigMatCache.clear();
     },
   };
 }

@@ -4456,7 +4456,8 @@ export function buildBetuahVenue(
     }
   };
 
-  const betuahDaylight = new THREE.HemisphereLight(0xe8f3ff, 0x6b5b4b, 0.95);
+  const isEmbeddedInMainWorld = Boolean(options.embeddedInMainWorld);
+  const betuahDaylight = new THREE.HemisphereLight(0xe8f3ff, 0x6b5b4b, isEmbeddedInMainWorld ? 0 : 0.95);
   betuahDaylight.name = 'BetuahDaylightHemisphere';
   const daySkyColor = new THREE.Color(0xe8f3ff);
   const dayGroundColor = new THREE.Color(0x6b5b4b);
@@ -4464,11 +4465,19 @@ export function buildBetuahVenue(
   const clubGroundColor = new THREE.Color(0x2a0a24);
   const tmpClubColorA = new THREE.Color();
   const tmpClubColorB = new THREE.Color();
-  const betuahSunLight = new THREE.DirectionalLight(0xfff6e5, 1.15);
+  const betuahSunLight = new THREE.DirectionalLight(0xfff6e5, isEmbeddedInMainWorld ? 0 : 1.15);
   betuahSunLight.name = 'BetuahDaytimeSunLight';
   betuahSunLight.position.set(20, 32, -38);
   betuahSunLight.target.position.set(40, 2, -12);
-  group.add(...activeBulbLights, betuahDaylight, betuahSunLight, betuahSunLight.target);
+  if (isEmbeddedInMainWorld) {
+    // Embedded in main world: share the unified outdoor Bandung daylight rig from LabCourtyardBuilder
+    // and only mount local Betuah ceiling/club PointLights (prevents double-sun pop-in at z < -105).
+    betuahDaylight.visible = false;
+    betuahSunLight.visible = false;
+    group.add(...activeBulbLights);
+  } else {
+    group.add(...activeBulbLights, betuahDaylight, betuahSunLight, betuahSunLight.target);
+  }
 
   scene.add(group);
 
@@ -4813,7 +4822,9 @@ export function buildBetuahVenue(
         for (let i = 0; i < nonClubBetuahObjects.length; i++) {
           nonClubBetuahObjects[i].visible = renderBetuahExterior;
         }
-        betuahSunLight.visible = renderBetuahExterior;
+        if (!isEmbeddedInMainWorld) {
+          betuahSunLight.visible = renderBetuahExterior;
+        }
       }
       if (renderClubHall !== lastRenderClubHall) {
         lastRenderClubHall = renderClubHall;
@@ -4822,11 +4833,13 @@ export function buildBetuahVenue(
 
       if (inBetuah) {
         syncFloorLights(targetZone);
-        const darkness = inClub ? 1 : 0;
-        betuahDaylight.intensity = 0.95 * (1 - darkness) + 0.14 * darkness;
-        betuahDaylight.color.copy(daySkyColor).lerp(clubSkyColor, darkness);
-        betuahDaylight.groundColor.copy(dayGroundColor).lerp(clubGroundColor, darkness);
-        betuahSunLight.intensity = 1.15 * (1 - darkness) + 0.01 * darkness;
+        if (!isEmbeddedInMainWorld) {
+          const darkness = inClub ? 1 : 0;
+          betuahDaylight.intensity = 0.95 * (1 - darkness) + 0.14 * darkness;
+          betuahDaylight.color.copy(daySkyColor).lerp(clubSkyColor, darkness);
+          betuahDaylight.groundColor.copy(dayGroundColor).lerp(clubGroundColor, darkness);
+          betuahSunLight.intensity = 1.15 * (1 - darkness) + 0.01 * darkness;
+        }
       }
 
       const tvExternalOverlayActive = Boolean(state.tvExternalOverlayActive);

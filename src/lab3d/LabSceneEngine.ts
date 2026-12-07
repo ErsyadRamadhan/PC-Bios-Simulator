@@ -59,6 +59,17 @@ import {
 } from './betuahLayout';
 import { buildBetuahVenue, type BetuahHandle } from './BetuahBuilder';
 import { buildLabCourtyard, type LabCourtyardHandle } from './LabCourtyardBuilder';
+import {
+  classifyPerfBottleneck,
+  formatPerfTimestamp,
+  scanHeaviestSceneGroups,
+  type PerfHeavyGroupEntry,
+  type PerfLogEntry,
+  type PerfLogLevel,
+  type PerfPhaseTimings,
+  type PerfSnapshot,
+  type PerfZoneStatus,
+} from './perfProfiler';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
 import {
@@ -595,11 +606,33 @@ export class LabSceneEngine {
   private lastTppEffectiveDist = 0;
   private initSceneMs = 0;
   private perfHudEl: HTMLDivElement | null = null;
+  private perfProfilerEnabled = false;
   private readonly perfFrameRing = new Float32Array(120);
   private readonly perfCpuRing = new Float32Array(120);
   private perfRingIdx = 0;
   private perfRingCount = 0;
   private lastPerfHudUpdateMs = 0;
+  private perfLogs: PerfLogEntry[] = [];
+  private perfLogSeq = 0;
+  private perfHeavyGroups: PerfHeavyGroupEntry[] = [];
+  private lastPerfHeavyScanMs = 0;
+  private lastPerfSpikeLogMs = 0;
+  private lastPerfAdvisoryMs = 0;
+  private perfShadowCountWindow = 0;
+  private perfShadowUpdatesPerSec = 0;
+  private lastPerfShadowRateMs = 0;
+  private perfLastPhases: PerfPhaseTimings = {
+    moveMs: 0,
+    labMs: 0,
+    courtyardMs: 0,
+    betuahMs: 0,
+    renderMs: 0,
+    css3dMs: 0,
+    totalCpuMs: 0,
+  };
+  private perfLastFrameMs = 16.67;
+  private perfLastBypassPost = false;
+  private perfBetuahBuildMs: number | null = null;
   private cachedLabRoomTargets: THREE.Object3D[] = [];
   private lastHoverCheckKey = '';
   private lastHoverCheckMs = 0;
@@ -860,10 +893,10 @@ export class LabSceneEngine {
             : Math.min(dpr, maxMobilePr)
       );
       renderer.setSize(width, height);
-      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.enabled = initQuality !== 'LOW';
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = true;
+      renderer.shadowMap.needsUpdate = initQuality !== 'LOW';
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.AgXToneMapping;
       renderer.toneMappingExposure = 1.04;
@@ -1402,6 +1435,11 @@ export class LabSceneEngine {
       this.courtyardHandle?.applyQuality(labState.graphicsQuality);
       this.postProcess?.applyQuality(labState.graphicsQuality);
       if (this.webglRenderer) {
+        const wantShadowMap = labState.graphicsQuality !== 'LOW';
+        if (this.webglRenderer.shadowMap.enabled !== wantShadowMap) {
+          this.webglRenderer.shadowMap.enabled = wantShadowMap;
+          this.webglRenderer.shadowMap.needsUpdate = wantShadowMap;
+        }
         const dpr = window.devicePixelRatio || 1;
         const maxMobilePr = isCoarsePointerDevice()
           ? labState.graphicsQuality === 'ULTRA'
@@ -4035,9 +4073,180 @@ export class LabSceneEngine {
     this.keys.delete(e.code);
   };
 
+  private pushPerfLog(level: PerfLogLevel, tag: string, message: string): void {
+    if (!this.perfProfilerEnabled && !this.perfHudEl) return;
+    this.perfLogSeq += 1;
+    this.perfLogs.push({
+      id: this.perfLogSeq,
+      timeStr: formatPerfTimestamp(),
+      level,
+      tag,
+      message,
+    });
+    if (this.perfLogs.length > 80) {
+      this.perfLogs.splice(0, this.perfLogs.length - 80);
+    }
+  }
+
+  public setPerfProfilerEnabled(enabled: boolean): void {
+    if (this.perfProfilerEnabled === enabled) return;
+    this.perfProfilerEnabled = enabled;
+    if (this.webglRenderer) {
+      this.webglRenderer.info.autoReset = !(enabled || Boolean(this.perfHudEl));
+    }
+    if (enabled) {
+      this.pushPerfLog('INFO', 'PROFILER', `Perf stats aktif (init scene: ${this.initSceneMs.toFixed(0)}ms)`);
+      this.forcePerfSceneScan();
+    }
+  }
+
+  public clearPerfLogs(): void {
+    this.perfLogs = [];
+  }
+
+  public forcePerfSceneScan(): PerfHeavyGroupEntry[] {
+    const groups = scanHeaviestSceneGroups(
+      [
+        { label: 'LabRoom', object: this.roomHandle?.group },
+        { label: 'Workstations', object: this.workstations?.group },
+        { label: 'Courtyard', object: this.courtyardHandle?.group },
+        { label: 'WarmindoBetuah', object: this.betuahHandle?.group },
+      ],
+      6
+    );
+    this.perfHeavyGroups = groups;
+    this.lastPerfHeavyScanMs = performance.now();
+    return groups;
+  }
+
+  public getPerfSnapshot(): PerfSnapshot {
+    const n = this.perfRingCount;
+    let avgFrameMs = this.perfLastFrameMs;
+    let p95FrameMs = this.perfLastFrameMs;
+    let low1PctFps = 1000 / Math.max(0.1, this.perfLastFrameMs);
+    let avgCpuMs = this.perfLastPhases.totalCpuMs;
+    const frameHistory: number[] = [];
+
+    if (n > 0) {
+      const sorted: number[] = [];
+      let sumFt = 0;
+      let sumCpu = 0;
+      for (let i = 0; i < n; i += 1) {
+        const ft = this.perfFrameRing[i];
+        sorted.push(ft);
+        sumFt += ft;
+        sumCpu += this.perfCpuRing[i];
+      }
+      sorted.sort((a, b) => a - b);
+      avgFrameMs = sumFt / n;
+      avgCpuMs = sumCpu / n;
+      p95FrameMs = sorted[Math.min(n - 1, Math.floor(n * 0.95))];
+      const p99FrameMs = sorted[Math.min(n - 1, Math.floor(n * 0.99))];
+      low1PctFps = 1000 / Math.max(0.1, p99FrameMs);
+
+      const historyLen = Math.min(n, 60);
+      for (let i = 0; i < historyLen; i += 1) {
+        const ringPos =
+          (this.perfRingIdx - historyLen + i + this.perfFrameRing.length) %
+          this.perfFrameRing.length;
+        frameHistory.push(this.perfFrameRing[ringPos]);
+      }
+    }
+
+    const fps = 1000 / Math.max(0.1, avgFrameMs);
+    const info = this.webglRenderer?.info;
+    const calls = info?.render.calls ?? 0;
+    const triangles = info?.render.triangles ?? 0;
+    const diag = classifyPerfBottleneck({
+      avgFrameMs,
+      totalCpuMs: avgCpuMs,
+      calls,
+      triangles,
+    });
+    const memInfo = (
+      performance as unknown as {
+        memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
+      }
+    ).memory;
+    const lab = useLabStore.getState();
+    const dagoZone = this.courtyardHandle?.group.getObjectByName('DagoStreetCullZone');
+    const zones: PerfZoneStatus[] = [
+      {
+        name: 'Lab + 36 PC',
+        visible: Boolean(this.roomHandle?.group.visible),
+      },
+      {
+        name: 'Kampus Dago',
+        visible: Boolean(this.courtyardHandle?.group.visible),
+      },
+      {
+        name: 'Jl. Dipati Ukur',
+        visible: Boolean(dagoZone ? dagoZone.visible : this.courtyardHandle?.group.visible),
+      },
+      {
+        name: 'Warmindo Betuah',
+        visible: Boolean(this.betuahHandle?.group.visible),
+        detail: this.betuahHandle
+          ? this.perfBetuahBuildMs !== null
+            ? `${this.perfBetuahBuildMs.toFixed(0)}ms`
+            : undefined
+          : 'belum dimuat',
+      },
+    ];
+
+    return {
+      enabled: this.perfProfilerEnabled,
+      initSceneMs: this.initSceneMs,
+      fps,
+      low1PctFps,
+      avgFrameMs,
+      p95FrameMs,
+      lastFrameMs: this.perfLastFrameMs,
+      frameHistory,
+      bottleneck: diag.kind,
+      bottleneckReason: diag.reason,
+      phases: { ...this.perfLastPhases },
+      render: {
+        calls,
+        triangles,
+        geometries: info?.memory.geometries ?? 0,
+        textures: info?.memory.textures ?? 0,
+        programs: info?.programs?.length ?? 0,
+        shadowUpdatesPerSec: this.perfShadowUpdatesPerSec,
+      },
+      memory: {
+        heapUsedMb: memInfo ? memInfo.usedJSHeapSize / 1048576 : null,
+        heapLimitMb: memInfo ? memInfo.jsHeapSizeLimit / 1048576 : null,
+      },
+      viewport: {
+        width: this.webglRenderer?.domElement.width ?? this.container.clientWidth,
+        height: this.webglRenderer?.domElement.height ?? this.container.clientHeight,
+        pixelRatio: this.webglRenderer?.getPixelRatio() ?? 1,
+        quality: lab.graphicsQuality,
+        postProcessBypassed: this.perfLastBypassPost,
+      },
+      player: {
+        x: this.playerPos.x,
+        y: this.playerPos.y,
+        z: this.playerPos.z,
+        location: lab.activeLocation,
+      },
+      zones,
+      heavyGroups: this.perfHeavyGroups,
+      logs: this.perfLogs.slice(),
+    };
+  }
+
   private ensureBetuahBuilt(): void {
     if (this.betuahHandle || this.disposed) return;
+    const t0 = performance.now();
     this.betuahHandle = buildBetuahVenue(this.scene, { embeddedInMainWorld: true });
+    this.perfBetuahBuildMs = performance.now() - t0;
+    this.pushPerfLog(
+      'INFO',
+      'ZONE',
+      `Warmindo Betuah 3D dibangun dalam ${this.perfBetuahBuildMs.toFixed(0)}ms`
+    );
     this.betuahHandle.group.position.set(
       BETUAH_WORLD_ANCHOR.x,
       BETUAH_WORLD_ANCHOR.y,
@@ -5189,10 +5398,17 @@ export class LabSceneEngine {
 
     const frame = (nowMs: number) => {
       if (this.disposed) return;
-      const frameStartCpuMs = this.perfHudEl ? performance.now() : 0;
+      const profActive = this.perfProfilerEnabled || Boolean(this.perfHudEl);
+      const frameStartCpuMs = profActive ? performance.now() : 0;
       const rawDeltaMs = Math.max(0.1, nowMs - lastTime);
       const dtSec = Math.min(0.05, Math.max(0.001, rawDeltaMs / 1000));
       lastTime = nowMs;
+      let phaseMoveMs = 0;
+      let phaseLabMs = 0;
+      let phaseCourtyardMs = 0;
+      let phaseBetuahMs = 0;
+      let phaseRenderMs = 0;
+      let phaseCss3dMs = 0;
 
       const lab = useLabStore.getState();
       if (lab.interactionMode === 'WORKSTATION' && lab.isFocusMode && this.isFlatFocusActive) {
@@ -5204,6 +5420,7 @@ export class LabSceneEngine {
         return;
       }
 
+      const tMoveStart = profActive ? performance.now() : 0;
       if (lab.interactionMode === 'TRANSITIONING') {
         this.updateTransition(nowMs);
       } else if (lab.interactionMode === 'ROAMING') {
@@ -5451,6 +5668,9 @@ export class LabSceneEngine {
           lab.leaveLecturerSeat();
         }
       }
+      if (profActive) {
+        phaseMoveMs = performance.now() - tMoveStart;
+      }
       // Unified seamless world: Lab/Courtyard culling + Dipati Ukur traffic always stay live
       {
         // Cull entire interior Lab room & 36 workstations once player has exited Kampus Dago onto Jl. Dipati Ukur (with hysteresis)
@@ -5460,12 +5680,20 @@ export class LabSceneEngine {
           if (this.workstations) this.workstations.group.visible = false;
           if (this.projectorCssObject) this.projectorCssObject.visible = false;
           if (this.projectorCutoutMesh) this.projectorCutoutMesh.visible = false;
+          this.pushPerfLog('INFO', 'CULL', 'Lab Interior + 36 PC di-cull (keluar Kampus Dago)');
         } else if (this.isOutsideKampusDago && this.playerPos.x > -24.5 && this.playerPos.z > -2.0) {
           this.isOutsideKampusDago = false;
           if (this.roomHandle) this.roomHandle.group.visible = true;
           if (this.workstations) this.workstations.group.visible = true;
+          this.pushPerfLog('INFO', 'CULL', 'Lab Interior + 36 PC aktif kembali');
         }
+        // Accurate 4-sided indoor/outdoor blend around Lab room (x in [-5.1..+5.1], z in [-7.4..+6.8], ramp 1.4m)
+        const distOutsideX = Math.max(0, Math.abs(this.playerPos.x) - 5.1);
+        const distOutsideZ = Math.max(0, this.playerPos.z - 6.8, -7.4 - this.playerPos.z);
+        const outdoorBlend = THREE.MathUtils.clamp(Math.max(distOutsideX, distOutsideZ) / 1.4, 0, 1);
+
         const showLabInterior = !this.isOutsideKampusDago;
+        const tLabStart = profActive ? performance.now() : 0;
         if (showLabInterior) {
           this.roomHandle?.updateRealtimeClock();
           this.roomHandle?.updateRoomState(
@@ -5483,19 +5711,21 @@ export class LabSceneEngine {
               cabinetDoorOpen: lab.cabinetDoorOpen,
               cabinetItemsTaken: lab.cabinetItemsTaken,
               heldAcRemote: lab.heldAcRemote,
+              outdoorBlend,
             },
             dtSec,
             nowMs
           );
         }
-        const outdoorBlend =
-          Math.abs(this.playerPos.x) > 5.4
-            ? 1
-            : THREE.MathUtils.clamp((this.playerPos.z - 6.8) / 1.4, 0, 1);
+        if (profActive) {
+          phaseLabMs = performance.now() - tLabStart;
+        }
+        const effectiveOutdoorLightBlend = lab.betuahInClub ? 0 : outdoorBlend;
+        const tCourtStart = profActive ? performance.now() : 0;
         const trafficRes = this.courtyardHandle?.update(
           dtSec,
           nowMs,
-          outdoorBlend,
+          effectiveOutdoorLightBlend,
           lab.glassDoorOpen,
           lab.courtyardWcDoorsOpen,
           lab.hitsRadioStation,
@@ -5568,32 +5798,45 @@ export class LabSceneEngine {
             lab.interactionMode === 'START' ||
             lab.interactionMode === 'PAUSED',
         });
-        if (this.sceneEnvs) {
-          // Crossfade between studio lab reflections and Bandung tropical daylight HDR reflections
-          const targetEnvMap =
-            outdoorBlend >= 0.35 ? this.sceneEnvs.outdoorEnvMap : this.sceneEnvs.indoorEnvMap;
-          if (this.scene.environment !== targetEnvMap) {
-            this.scene.environment = targetEnvMap;
+        if (!lab.betuahInClub) {
+          if (this.sceneEnvs) {
+            // Crossfade between studio lab reflections and unified Bandung outdoor daylight HDR reflections
+            const targetEnvMap =
+              outdoorBlend >= 0.35 ? this.sceneEnvs.outdoorEnvMap : this.sceneEnvs.indoorEnvMap;
+            if (this.scene.environment !== targetEnvMap) {
+              this.scene.environment = targetEnvMap;
+            }
+            const indoorEnvInt = lab.mainPowerOn && lab.ceilingLightsOn ? 0.54 : 0.22;
+            this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.88, outdoorBlend);
+            this.postProcess?.setMode(
+              outdoorBlend >= 0.35
+                ? lab.activeLocation === 'BETUAH'
+                  ? 'BETUAH'
+                  : 'COURTYARD'
+                : 'LAB'
+            );
+            if (this.webglRenderer) {
+              this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.03, 1.08, outdoorBlend);
+            }
           }
-          const indoorEnvInt = lab.mainPowerOn && lab.ceilingLightsOn ? 0.54 : 0.22;
-          this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.52, outdoorBlend);
-          this.postProcess?.setMode(outdoorBlend >= 0.35 ? 'COURTYARD' : 'LAB');
-          if (this.webglRenderer) {
-            this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.03, 1.06, outdoorBlend);
+          if (this.scene.fog instanceof THREE.FogExp2) {
+            this.scene.fog.color.setRGB(
+              THREE.MathUtils.lerp(0xa4 / 255, 0x94 / 255, outdoorBlend),
+              THREE.MathUtils.lerp(0xd2 / 255, 0xcc / 255, outdoorBlend),
+              THREE.MathUtils.lerp(0xf8 / 255, 0xfc / 255, outdoorBlend)
+            );
+            this.scene.fog.density = THREE.MathUtils.lerp(0.00072, 0.00084, outdoorBlend);
           }
         }
-        if (this.scene.fog instanceof THREE.FogExp2) {
-          this.scene.fog.color.setRGB(
-            THREE.MathUtils.lerp(0xa4 / 255, 0x94 / 255, outdoorBlend),
-            THREE.MathUtils.lerp(0xd2 / 255, 0xcc / 255, outdoorBlend),
-            THREE.MathUtils.lerp(0xf8 / 255, 0xfc / 255, outdoorBlend)
-          );
-          this.scene.fog.density = THREE.MathUtils.lerp(0.00072, 0.00084, outdoorBlend);
+        if (profActive) {
+          phaseCourtyardMs = performance.now() - tCourtStart;
         }
         if (showLabInterior) {
+          const tLab2 = profActive ? performance.now() : 0;
           this.syncWorkstations(nowMs);
           this.syncProjectorOverlay(nowMs);
           this.roomHandle?.whiteboard.flushTexture();
+          if (profActive) phaseLabMs += performance.now() - tLab2;
         }
 
         // Smart shadow-map scheduling: re-rasterize shadows on state/door/light changes,
@@ -5633,6 +5876,7 @@ export class LabSceneEngine {
           }
           if (this.shadowDirty || (dynamicShadowMoving && nowMs - this.lastShadowUpdateMs >= 66)) {
             this.webglRenderer.shadowMap.needsUpdate = true;
+            if (profActive) this.perfShadowCountWindow += 1;
             this.shadowDirty = false;
             this.lastShadowUpdateMs = nowMs;
             this.lastShadowPlayerX = this.playerPos.x;
@@ -5648,10 +5892,13 @@ export class LabSceneEngine {
       if (this.betuahHandle) {
         if (!this.betuahHandle.group.visible && (lab.activeLocation === 'BETUAH' || this.playerPos.z < -105)) {
           this.betuahHandle.group.visible = true;
+          this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D VISIBLE (mendekati ujung Utara DU)');
         } else if (this.betuahHandle.group.visible && lab.activeLocation !== 'BETUAH' && this.playerPos.z > -95) {
           this.betuahHandle.group.visible = false;
+          this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D CULLED (jauh di Selatan)');
         }
       }
+      const tBetuahStart = profActive ? performance.now() : 0;
       if (
         this.betuahHandle &&
         (this.betuahHandle.group.visible || lab.betuahTvPoweredOn || this.lastClubProximity > 0)
@@ -5714,19 +5961,28 @@ export class LabSceneEngine {
           this.syncBetuahTvOverlay();
         }
       }
+      if (profActive) {
+        phaseBetuahMs = performance.now() - tBetuahStart;
+      }
       const bypassPostForCutout = Boolean(
         this.projectorCutoutMesh?.visible ||
           this.betuahTvCutoutMesh?.visible ||
           this.isFlatFocusActive
       );
-      if (this.perfHudEl && this.webglRenderer) {
+      this.perfLastBypassPost = bypassPostForCutout;
+      if (profActive && this.webglRenderer) {
         this.webglRenderer.info.reset();
       }
+      const tRenderStart = profActive ? performance.now() : 0;
       if (this.postProcess) {
         this.postProcess.render(bypassPostForCutout);
       } else {
         this.webglRenderer?.render(this.scene, this.camera);
       }
+      if (profActive) {
+        phaseRenderMs = performance.now() - tRenderStart;
+      }
+      const tCssStart = profActive ? performance.now() : 0;
       if (
         this.projectorCssRenderer &&
         (this.projectorCssObject?.visible || this.betuahTvCssObject?.visible) &&
@@ -5758,13 +6014,80 @@ export class LabSceneEngine {
         this.cssRenderer.render(this.monitorCssScene, this.camera);
       }
 
-      if (this.perfHudEl) {
+      if (profActive) {
+        phaseCss3dMs = performance.now() - tCssStart;
         const cpuMs = performance.now() - frameStartCpuMs;
+        this.perfLastFrameMs = rawDeltaMs;
+        this.perfLastPhases = {
+          moveMs: phaseMoveMs,
+          labMs: phaseLabMs,
+          courtyardMs: phaseCourtyardMs,
+          betuahMs: phaseBetuahMs,
+          renderMs: phaseRenderMs,
+          css3dMs: phaseCss3dMs,
+          totalCpuMs: cpuMs,
+        };
         this.perfFrameRing[this.perfRingIdx] = rawDeltaMs;
         this.perfCpuRing[this.perfRingIdx] = cpuMs;
         this.perfRingIdx = (this.perfRingIdx + 1) % this.perfFrameRing.length;
         if (this.perfRingCount < this.perfFrameRing.length) this.perfRingCount += 1;
-        if (nowMs - this.lastPerfHudUpdateMs >= 250 && this.perfRingCount > 5) {
+
+        if (nowMs - this.lastPerfShadowRateMs >= 1000) {
+          this.perfShadowUpdatesPerSec = this.perfShadowCountWindow;
+          this.perfShadowCountWindow = 0;
+          this.lastPerfShadowRateMs = nowMs;
+        }
+
+        const info = this.webglRenderer?.info;
+        const calls = info?.render.calls ?? 0;
+        const tris = info?.render.triangles ?? 0;
+
+        if (rawDeltaMs >= 50 && nowMs - this.lastPerfSpikeLogMs >= 800) {
+          this.lastPerfSpikeLogMs = nowMs;
+          const phasePairs: Array<[string, number]> = [
+            ['move', phaseMoveMs],
+            ['lab', phaseLabMs],
+            ['courtyard', phaseCourtyardMs],
+            ['betuah', phaseBetuahMs],
+            ['render', phaseRenderMs],
+            ['css3d', phaseCss3dMs],
+          ];
+          phasePairs.sort((a, b) => b[1] - a[1]);
+          const topPhase = phasePairs[0];
+          this.pushPerfLog(
+            'SPIKE',
+            'FRAME',
+            `Hitch ${rawDeltaMs.toFixed(0)}ms @ (${this.playerPos.x.toFixed(0)}, ${this.playerPos.z.toFixed(0)}) | CPU ${cpuMs.toFixed(1)}ms (top: ${topPhase[0]} ${topPhase[1].toFixed(1)}ms) | calls=${calls} tris=${(tris / 1000).toFixed(0)}K`
+          );
+        }
+
+        if (this.perfProfilerEnabled && nowMs - this.lastPerfHeavyScanMs >= 1500) {
+          this.forcePerfSceneScan();
+        }
+
+        if (
+          this.perfProfilerEnabled &&
+          nowMs - this.lastPerfAdvisoryMs >= 5000 &&
+          this.perfRingCount >= 15
+        ) {
+          let sumFt = 0;
+          for (let i = 0; i < this.perfRingCount; i += 1) sumFt += this.perfFrameRing[i];
+          const avgFt = sumFt / this.perfRingCount;
+          if (avgFt > 40 || calls >= 350 || tris >= 450_000) {
+            this.lastPerfAdvisoryMs = nowMs;
+            const topHeavy = this.perfHeavyGroups[0];
+            const heavyHint = topHeavy
+              ? ` | Terberat: ${topHeavy.name} (${(topHeavy.triangles / 1000).toFixed(1)}K tris, ${topHeavy.meshes} mesh)`
+              : '';
+            this.pushPerfLog(
+              'WARN',
+              'BOTTLENECK',
+              `FPS ${(1000 / Math.max(0.1, avgFt)).toFixed(1)} | calls=${calls} tris=${(tris / 1000).toFixed(0)}K${heavyHint}`
+            );
+          }
+        }
+
+        if (this.perfHudEl && nowMs - this.lastPerfHudUpdateMs >= 250 && this.perfRingCount > 5) {
           this.lastPerfHudUpdateMs = nowMs;
           const n = this.perfRingCount;
           const sorted: number[] = [];
@@ -5783,14 +6106,13 @@ export class LabSceneEngine {
           const p99Ft = sorted[Math.min(n - 1, Math.floor(n * 0.99))];
           const avgFps = 1000 / Math.max(0.1, avgFt);
           const low1PctFps = 1000 / Math.max(0.1, p99Ft);
-          const info = this.webglRenderer?.info;
           const memInfo = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
           const heapMb = memInfo ? `${(memInfo.usedJSHeapSize / 1048576).toFixed(1)}MB` : 'N/A';
           this.perfHudEl.textContent =
             `INIT: ${this.initSceneMs.toFixed(0)}ms | HEAP: ${heapMb}\n` +
             `FPS: ${avgFps.toFixed(1)} (1% low: ${low1PctFps.toFixed(1)})\n` +
             `FT: ${avgFt.toFixed(2)}ms (p95: ${p95Ft.toFixed(2)}ms) | CPU: ${avgCpu.toFixed(2)}ms\n` +
-            `CALLS: ${info?.render.calls ?? 0} | TRIS: ${info?.render.triangles ?? 0}\n` +
+            `CALLS: ${calls} | TRIS: ${tris}\n` +
             `GEO: ${info?.memory.geometries ?? 0} | TEX: ${info?.memory.textures ?? 0}`;
         }
       }

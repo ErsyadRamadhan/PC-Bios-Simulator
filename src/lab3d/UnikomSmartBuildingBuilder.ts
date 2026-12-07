@@ -3267,11 +3267,29 @@ export function buildUnikomSmartBuilding(
   gardenGroup.add(lionGroup);
 
   // Photo 4 right-center: Curved-Top Blue-and-White "UNIKOM OUT >>>" Exit Totem Pylon (named UnikomMonumentSign!)
+  // Positioned flush beside the dark volcanic-rock planter & gang kecil portal (world z = -124.08, matching Photos 1 & 3!)
   const outTotemGroup = new THREE.Group();
   outTotemGroup.name = 'UnikomMonumentSign';
-  outTotemGroup.position.set(-48.0, SW_Y, -122.25);
+  outTotemGroup.position.set(-47.95, SW_Y, -124.08);
   outTotemGroup.rotation.y = Math.PI / 2;
-  addBox(outTotemGroup, 0.66, 0.65, 1.02, 0, 0.325, 0, rockMoundMat, undefined, true);
+  // 2-tier weathered concrete foot plinth + brushed bronze-grey metallic pedestal (Photo 3!)
+  addBox(outTotemGroup, 0.84, 0.14, 1.16, 0, 0.07, 0, rampRetainConcreteMat, undefined, true);
+  addBox(outTotemGroup, 0.74, 0.08, 1.06, 0, 0.18, 0, rampRetainConcreteMat, undefined, true);
+  addBox(outTotemGroup, 0.6, 0.56, 0.9, 0, 0.5, 0, darkMetalMat, undefined, true);
+  addBox(outTotemGroup, 0.68, 0.06, 0.98, 0, 0.79, 0, silverAluMat);
+  // Small sidewalk weed tufts sprouting around concrete pedestal base (Photos 1 & 3)
+  const totemWeedGeo = trackGeo(new THREE.ConeGeometry(0.08, 0.18, 5));
+  for (const [wx, wz] of [
+    [-0.44, 0.42],
+    [-0.42, -0.35],
+    [0.44, 0.36],
+    [0.36, -0.52],
+    [-0.18, -0.58],
+  ] as const) {
+    const tw = new THREE.Mesh(totemWeedGeo, cliffLeafDarkMat);
+    tw.position.set(wx, 0.09, wz);
+    outTotemGroup.add(tw);
+  }
   const outShape = new THREE.Shape();
   outShape.moveTo(-0.46, 0);
   outShape.lineTo(0.46, 0);
@@ -3289,15 +3307,15 @@ export function buildUnikomSmartBuilding(
   );
   outBodyGeo.translate(0, 0, -0.2);
   const outBody = new THREE.Mesh(outBodyGeo, unikomBlueMat);
-  outBody.position.set(0, 0.62, 0);
+  outBody.position.set(0, 0.82, 0);
   outBody.rotation.y = Math.PI / 2;
   outBody.castShadow = true;
   outTotemGroup.add(outBody);
   const outFaceF = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.84, 2.08)), outTotemMat);
-  outFaceF.position.set(0.235, 1.72, 0);
+  outFaceF.position.set(0.235, 1.92, 0);
   outFaceF.rotation.y = Math.PI / 2;
   const outFaceB = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.84, 2.08)), outTotemMat);
-  outFaceB.position.set(-0.235, 1.72, 0);
+  outFaceB.position.set(-0.235, 1.92, 0);
   outFaceB.rotation.y = -Math.PI / 2;
   outTotemGroup.add(outFaceF, outFaceB);
   gardenGroup.add(outTotemGroup);

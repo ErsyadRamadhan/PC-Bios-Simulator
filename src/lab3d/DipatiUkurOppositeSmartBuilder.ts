@@ -328,39 +328,51 @@ function createOutRedSignTexture(
 function createNotarisClinicSignTexture(
   trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
 ): THREE.CanvasTexture | null {
-  const created = makeCanvas(256, 256);
+  const created = makeCanvas(256, 384);
   if (!created) return null;
   const { canvas, ctx } = created;
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, 256, 256);
-  // Top panel border + text (Notaris / PPAT)
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 10, 240, 108);
-  ctx.fillStyle = '#14532d';
-  ctx.fillRect(14, 16, 228, 22);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('KANTOR NOTARIS & PPAT', 128, 32);
-  ctx.fillStyle = '#1e293b';
-  ctx.font = 'bold 15px Arial, sans-serif';
-  ctx.fillText('JL. DIPATI UKUR NO. 91', 128, 68);
-  ctx.font = '13px Arial, sans-serif';
-  ctx.fillText('BANDUNG • JAWA BARAT', 128, 94);
+  // Black steel outer frame background
+  ctx.fillStyle = '#181a1e';
+  ctx.fillRect(0, 0, 256, 384);
 
-  // Bottom panel border + text (Praktek Dokter / Klinik)
-  ctx.strokeRect(8, 134, 240, 112);
-  ctx.fillStyle = '#15803d';
-  ctx.fillRect(14, 140, 228, 22);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.fillText('PRAKTEK DOKTER UMUM', 128, 156);
+  // Top weathered off-white NOTARIS plaque
+  ctx.fillStyle = '#e5e7e6';
+  ctx.fillRect(10, 10, 236, 172);
+  ctx.fillStyle = 'rgba(70, 68, 60, 0.08)';
+  ctx.fillRect(10, 10, 236, 26);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#111827';
+  ctx.font = '900 26px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('NOTARIS', 128, 48);
+  ctx.font = '800 13px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Ir. Saeri Wahjuni, M.Sc., S.H., M.H., M.Kn', 128, 84);
+  ctx.font = '600 9px "Segoe UI", Arial, sans-serif';
+  ctx.fillStyle = '#334155';
+  ctx.fillText('SK. MENTERI HUKUM DAN HAK ASASI MANUSIA RI', 128, 114);
+  ctx.fillText('NOMOR : AHU-00412.AH.02.01-TAHUN 2012', 128, 130);
+  ctx.fillText('JL. DIPATI UKUR NO. 91 BANDUNG • TELP. (022) 2501412', 128, 158);
+
+  // Bottom weathered off-white PPAT plaque (separated by black horizontal bar)
+  ctx.fillStyle = '#e2e5e4';
+  ctx.fillRect(10, 198, 236, 176);
+  ctx.fillStyle = 'rgba(70, 68, 60, 0.08)';
+  ctx.fillRect(10, 198, 236, 24);
+
+  ctx.fillStyle = '#111827';
+  ctx.font = '900 13px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('PEJABAT PEMBUAT AKTA TANAH', 128, 228);
+  ctx.font = '900 18px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('(PPAT)', 128, 252);
+  ctx.font = '800 13px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Ir. Sari Wahjuni, M.Sc., S.H., M.H., M.Kn', 128, 286);
+  ctx.font = '800 11px "Segoe UI", Arial, sans-serif';
   ctx.fillStyle = '#1e293b';
-  ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.fillText('BUKA SENIN - SABTU', 128, 194);
-  ctx.font = '13px Arial, sans-serif';
-  ctx.fillText('08.00 - 20.00 WIB', 128, 220);
+  ctx.fillText('DAERAH KERJA : KOTA BANDUNG', 128, 316);
+  ctx.font = '600 9px "Segoe UI", Arial, sans-serif';
+  ctx.fillStyle = '#334155';
+  ctx.fillText('SK. KEPALA BADAN PERTANAHAN NASIONAL RI', 128, 344);
+  ctx.fillText('JL. DIPATI UKUR NO. 91 BANDUNG', 128, 358);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1385,17 +1397,6 @@ export function buildDipatiUkurOppositeSmartBlock(
   const meshFenceGreyMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x525a62, roughness: 0.52, metalness: 0.55 })
   );
-  const limeChairMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.48, metalness: 0.06 })
-  );
-  const vendingCyanMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0369a1,
-      emissiveIntensity: 0.55,
-      roughness: 0.28,
-    })
-  );
   const cafeBilliardTex = createCafeBilliardSignTexture(trackTex);
   const cafeBilliardMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -2351,38 +2352,139 @@ export function buildDipatiUkurOppositeSmartBlock(
     addBox(forklikGroup, 0.24, 0.04, 0.28, rx, 0.09, rz, concretePlasterMat);
   }
 
-  // Far-South Edge of Forklik (z = -65.4 .. -63.8 — 100% CLEAR of the 6.4m wide driveway!):
-  // Black-Steel Guard/Kiosk Booth + Illuminated Cyan Cabinet + Lime Chair + White Notaris Corner + 2-Tier Signboard + Red Awning!
-  addBox(forklikGroup, 1.85, 0.08, 1.35, -22.2, 2.42, -64.72, darkSteelMat, undefined, true);
-  for (const [bx, bz] of [
-    [-23.08, -65.34],
-    [-21.32, -65.34],
-    [-23.08, -64.1],
-    [-21.32, -64.1],
-  ] as const) {
-    addBox(forklikGroup, 0.06, 2.42, 0.06, bx, 1.21, bz, darkSteelMat);
-  }
-  addBox(forklikGroup, 0.65, 1.48, 0.82, -21.85, 0.82, -64.86, darkSteelMat);
-  addBox(forklikGroup, 0.05, 1.22, 0.72, -22.2, 0.88, -64.86, vendingCyanMat);
-  addBox(forklikGroup, 0.42, 0.44, 0.42, -22.45, 0.28, -64.35, limeChairMat);
-  addBox(forklikGroup, 0.06, 0.46, 0.42, -22.25, 0.68, -64.35, limeChairMat);
-  const redAwning = addBox(forklikGroup, 1.75, 0.06, 1.25, -21.35, 2.62, -64.82, circleKRedMat, undefined, true);
-  redAwning.rotation.z = 0.24;
+  // Far-South Edge of Forklik (z = -65.5 .. -63.82 — 100% CLEAR of the 6.4m wide driveway & side alley, strictly x >= -29.85!):
+  // 1:1 Photo-exact Dark Glass Rear Kiosk + Blue Plastic Armchair + Weathered Concrete Pos Satpam + Wooden Bench +
+  // Flush 2-Tier Black-Framed NOTARIS/PPAT Sign + Dark-Grey Wire-Mesh Security Gate + Creeping Tropical Vines!
+  const weatheredPosWhiteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd6d5ce, roughness: 0.9, metalness: 0.02 })
+  );
+  const weatheredCanopyConcreteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xa4a39b, roughness: 0.94, metalness: 0.02 })
+  );
+  const posWoodBenchMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x4d3a2c, roughness: 0.85 })
+  );
+  const posPlasticBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42, metalness: 0.05 })
+  );
+  const posDarkGateMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.72, metalness: 0.42 })
+  );
 
-  // White flat-roofed Notaris office corner + crisp 2-tier "KANTOR NOTARIS & PPAT" signboard cleanly at South edge (z = -64.5)
-  addBox(forklikGroup, 2.6, 3.05, 1.05, -25.1, 1.525, -64.48, brightWhiteMat, undefined, true);
-  addBox(forklikGroup, 3.05, 0.28, 1.2, -25.3, 3.16, -64.48, brightWhiteMat, undefined, true);
-  for (const sz of [-64.96, -64.22]) {
-    addBox(forklikGroup, 0.05, 3.35, 0.05, -27.85, 1.675, sz, darkSteelMat);
+  // A. Dark Glass-and-Steel Rear Kiosk Booth (Photo 2 left side, x = -23.1 .. -21.2)
+  addBox(forklikGroup, 1.9, 2.32, 1.44, -22.15, 1.16, -64.56, darkSteelMat, undefined, true);
+  addBox(forklikGroup, 1.72, 1.85, 0.06, -22.15, 1.24, -65.28, darkWindowMat);
+  for (const kx of [-22.62, -21.68]) {
+    addBox(forklikGroup, 0.045, 2.25, 0.08, kx, 1.16, -65.28, darkSteelMat);
   }
-  addBox(forklikGroup, 0.06, 1.56, 1.18, -27.88, 2.68, -64.59, darkSteelMat);
+  const rearKioskRoof = addBox(forklikGroup, 2.1, 0.08, 1.62, -22.15, 2.38, -64.58, darkSteelMat, undefined, true);
+  rearKioskRoof.rotation.x = -0.08;
+  // Royal-blue molded plastic monobloc armchair + leaning mop/broom beside dark kiosk (Photo 2 left!)
+  const blueChair = new THREE.Group();
+  blueChair.position.set(-23.08, 0.14, -65.16);
+  blueChair.rotation.y = 0.12;
+  addBox(blueChair, 0.46, 0.05, 0.44, 0, 0.42, 0, posPlasticBlueMat);
+  const chairBack = addBox(blueChair, 0.46, 0.44, 0.05, 0, 0.65, 0.2, posPlasticBlueMat);
+  chairBack.rotation.x = 0.12;
+  addBox(blueChair, 0.05, 0.22, 0.42, -0.21, 0.54, 0.02, posPlasticBlueMat);
+  addBox(blueChair, 0.05, 0.22, 0.42, 0.21, 0.54, 0.02, posPlasticBlueMat);
+  for (const [lx, lz] of [
+    [-0.19, -0.18],
+    [0.19, -0.18],
+    [-0.19, 0.18],
+    [0.19, 0.18],
+  ] as const) {
+    addBox(blueChair, 0.04, 0.42, 0.04, lx, 0.21, lz, posPlasticBlueMat);
+  }
+  forklikGroup.add(blueChair);
+  const mopStick = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 1.18, 6)),
+    galvPoleMat
+  );
+  mopStick.position.set(-22.78, 0.72, -65.24);
+  mopStick.rotation.z = -0.18;
+  forklikGroup.add(mopStick);
+
+  // B. Weathered Concrete Pos Satpam on Raised Tiled Veranda Plinth (Photo 2 center!)
+  addBox(forklikGroup, 3.45, 0.14, 1.82, -25.18, 0.07, -64.64, concretePlasterMat, undefined, true);
+  addBox(forklikGroup, 3.48, 0.14, 0.06, -25.18, 0.07, -65.54, darkSteelMat);
+  // Dirty-white weathered concrete booth body + thick cantilevered rain-streaked concrete canopy slab
+  addBox(forklikGroup, 2.45, 2.64, 1.42, -25.15, 1.46, -64.54, weatheredPosWhiteMat, undefined, true);
+  addBox(forklikGroup, 3.45, 0.38, 1.98, -25.2, 2.94, -64.62, weatheredCanopyConcreteMat, undefined, true);
+  addBox(forklikGroup, 3.48, 0.05, 2.0, -25.2, 2.74, -64.62, darkConcreteMat);
+  // Recessed dark doorway (North driveway side), side window (West gate side), & small blue wall notice decal
+  addBox(forklikGroup, 0.86, 2.04, 0.08, -25.84, 1.16, -65.24, darkWindowMat);
+  addBox(forklikGroup, 0.08, 1.02, 0.76, -26.36, 1.66, -64.45, darkWindowMat);
+  addBox(forklikGroup, 0.22, 0.34, 0.02, -24.72, 1.54, -65.26, posPlasticBlueMat);
+  // Weathered dark-wood slatted veranda bench sitting on tiled plinth against North wall (Photo 2!)
+  const benchGrp = new THREE.Group();
+  benchGrp.position.set(-24.62, 0.14, -65.34);
+  addBox(benchGrp, 1.12, 0.055, 0.38, 0, 0.44, 0, posWoodBenchMat);
+  addBox(benchGrp, 1.12, 0.14, 0.045, 0, 0.72, 0.17, posWoodBenchMat);
+  addBox(benchGrp, 1.12, 0.12, 0.045, 0, 0.9, 0.17, posWoodBenchMat);
+  for (const bx of [-0.48, 0.48]) {
+    addBox(benchGrp, 0.05, 0.44, 0.05, bx, 0.22, -0.15, posWoodBenchMat);
+    addBox(benchGrp, 0.05, 0.94, 0.05, bx, 0.47, 0.17, posWoodBenchMat);
+    addBox(benchGrp, 0.04, 0.04, 0.34, bx, 0.18, 0.01, posWoodBenchMat);
+  }
+  forklikGroup.add(benchGrp);
+
+  // C. Flush Black-Framed 2-Tier "NOTARIS / PPAT" Sign mounted at Pos Satpam Front-North Corner (Photo 2!)
+  addBox(forklikGroup, 0.56, 0.42, 0.96, -26.68, 0.21, -65.12, weatheredCanopyConcreteMat);
+  for (const sz of [-65.58, -64.66]) {
+    addBox(forklikGroup, 0.045, 3.22, 0.045, -26.54, 1.61, sz, darkSteelMat);
+  }
+  addBox(forklikGroup, 0.06, 1.48, 1.04, -26.56, 2.38, -65.12, darkSteelMat);
   const notarisFace = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.12, 1.5)),
+    trackGeo(new THREE.PlaneGeometry(0.98, 1.42)),
     notarisSignMat
   );
-  notarisFace.position.set(-27.92, 2.68, -64.59);
+  notarisFace.position.set(-26.6, 2.38, -65.12);
   notarisFace.rotation.y = -Math.PI / 2;
   forklikGroup.add(notarisFace);
+
+  // D. Dark-Grey Steel & Wire-Mesh Security Gate + Lush Creeping Tropical Vines (Photo 2 right!)
+  const gateX = -27.25;
+  addBox(forklikGroup, 0.06, 0.38, 1.24, gateX, 0.19, -64.44, posDarkGateMat);
+  addBox(forklikGroup, 0.06, 0.06, 1.24, gateX, 0.88, -64.44, posDarkGateMat);
+  addBox(forklikGroup, 0.06, 0.06, 1.24, gateX, 1.66, -64.44, posDarkGateMat);
+  for (const gz of [-65.04, -63.84]) {
+    addBox(forklikGroup, 0.07, 1.68, 0.07, gateX, 0.84, gz, posDarkGateMat);
+  }
+  for (let vi = 1; vi <= 6; vi += 1) {
+    const vz = -65.04 + (vi / 7) * 1.2;
+    addBox(forklikGroup, 0.018, 1.28, 0.018, gateX, 1.02, vz, posDarkGateMat);
+  }
+  for (const hy of [0.56, 0.72, 1.12, 1.38]) {
+    addBox(forklikGroup, 0.016, 0.016, 1.2, gateX, hy, -64.44, posDarkGateMat);
+  }
+
+  // Lush dark-green creeping vines climbing out of corner planter behind NOTARIS sign & canopy edge (Photo 2!)
+  const vinePositions: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-26.68, 0.65, -65.05, 0.56],
+    [-26.62, 1.15, -65.18, 0.58],
+    [-26.55, 1.55, -64.82, 0.52],
+    [-26.48, 2.05, -64.55, 0.54],
+    [-26.52, 2.85, -64.5, 0.62],
+    [-26.6, 3.18, -65.15, 0.64],
+    [-26.82, 1.35, -64.42, 0.52],
+    [-26.95, 0.88, -64.1, 0.48],
+  ];
+  const vineInst = new THREE.InstancedMesh(oppCrossedLeafGeo, oppBotanicalLeafMat, vinePositions.length);
+  const vineDummy = new THREE.Object3D();
+  const vineCol = new THREE.Color();
+  vinePositions.forEach(([vx, vy, vz, sc], idx) => {
+    vineDummy.position.set(vx, vy, vz);
+    vineDummy.rotation.set((idx % 3) * 0.25, idx * 1.1, ((idx % 2) - 0.5) * 0.22);
+    vineDummy.scale.set(sc, sc * 0.9, sc);
+    vineDummy.updateMatrix();
+    vineInst.setMatrixAt(idx, vineDummy.matrix);
+    vineCol.setHex(idx % 2 === 0 ? 0x254d1e : 0x366927);
+    vineInst.setColorAt(idx, vineCol);
+  });
+  vineInst.instanceMatrix.needsUpdate = true;
+  if (vineInst.instanceColor) vineInst.instanceColor.needsUpdate = true;
+  forklikGroup.add(vineInst);
 
   group.add(forklikGroup);
 

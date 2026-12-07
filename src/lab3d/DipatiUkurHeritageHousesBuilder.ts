@@ -321,6 +321,294 @@ function createCamelPurplePosterTexture(
 }
 
 /**
+ * Dried fallen Angsana leaf-litter roof awning texture for the small open-gate warung beside SPPG.
+ */
+function createLeafLitterAwningTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+  ctx.fillStyle = '#3b2b1e';
+  ctx.fillRect(0, 0, 256, 256);
+  // Subtle dark corrugated roof ribs underneath
+  for (let x = 0; x < 256; x += 10) {
+    ctx.fillStyle = 'rgba(18, 14, 10, 0.35)';
+    ctx.fillRect(x, 0, 4, 256);
+  }
+  // Dense mottled layer of fallen dried russet/tan/ochre Angsana leaves
+  const leafColors = ['#7c4a26', '#9a6335', '#61391c', '#b4824e', '#4b2d18', '#c69963'];
+  let s = 4421;
+  const rand = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+  for (let i = 0; i < 620; i += 1) {
+    ctx.fillStyle = leafColors[i % leafColors.length];
+    ctx.save();
+    ctx.translate(rand() * 256, rand() * 256);
+    ctx.rotate(rand() * Math.PI * 2);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 4 + rand() * 7, 2 + rand() * 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Small sprouting green moss/weed tuft on roof corner
+  ctx.fillStyle = '#3d6b28';
+  for (let w = 0; w < 14; w += 1) {
+    ctx.beginPath();
+    ctx.arc(46 + rand() * 26, 36 + rand() * 22, 4 + rand() * 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1.5);
+  return trackTex(tex);
+}
+
+/**
+ * Weathered black wooden sign with golden-yellow "SEDIA LOTEK <-" mounted on right BRC gate leaf.
+ */
+function createSediaLotekSignTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+  ctx.fillStyle = '#191412';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#785a3c';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 246, 246);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#eab308';
+  ctx.font = '900 54px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('SEDIA', 128, 86);
+  ctx.font = '900 58px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('LOTEK', 128, 154);
+  // Bold yellow left-pointing arrow into the warung gate
+  ctx.fillRect(92, 194, 96, 16);
+  ctx.beginPath();
+  ctx.moveTo(96, 176);
+  ctx.lineTo(54, 202);
+  ctx.lineTo(96, 228);
+  ctx.closePath();
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * 2x2 Indonesian lotek / gado-gado / karedok / kupat tahu food photo collage poster leaning on right gate.
+ */
+function createLotekFoodCollageTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+  ctx.fillStyle = '#1e1b18';
+  ctx.fillRect(0, 0, 256, 256);
+  const dishes: ReadonlyArray<readonly [number, number, string, string, string]> = [
+    [64, 64, '#f8fafc', '#854d0e', '#4d7c0f'],
+    [192, 64, '#fef3c7', '#92400e', '#dc2626'],
+    [64, 192, '#e2e8f0', '#713f12', '#15803d'],
+    [192, 192, '#f8fafc', '#a16207', '#eab308'],
+  ];
+  for (const [cx, cy, plate, sauce, veg] of dishes) {
+    ctx.fillStyle = '#2e2620';
+    ctx.fillRect(cx - 58, cy - 58, 116, 116);
+    ctx.fillStyle = plate;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = sauce;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = veg;
+    ctx.beginPath();
+    ctx.arc(cx - 10, cy - 8, 13, 0, Math.PI * 2);
+    ctx.arc(cx + 12, cy + 6, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(cx + 8, cy - 10, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Vertical warm orange X-banner with cheerful cartoon chef holding a cloche tray (Photo 2 left interior).
+ */
+function createOrangeChefBannerTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 512);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+  const bg = ctx.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, '#f59e0b');
+  bg.addColorStop(0.55, '#ea7c2a');
+  bg.addColorStop(1, '#d96b1f');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Subtle top menu lines
+  ctx.fillStyle = '#fff7ed';
+  ctx.textAlign = 'center';
+  ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('WARUNG', 128, 74);
+  ctx.fillText('LOTEK & NASI', 128, 112);
+
+  // Cartoon chef figure in lower half
+  // Chef white coat
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.roundRect(56, 360, 118, 148, 22);
+  ctx.fill();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // Head
+  ctx.fillStyle = '#fed7aa';
+  ctx.beginPath();
+  ctx.arc(115, 326, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Eyes & smile
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.arc(102, 320, 4, 0, Math.PI * 2);
+  ctx.arc(128, 320, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(115, 332, 12, 0.1, Math.PI - 0.1);
+  ctx.stroke();
+  // Tall puffy white chef toque hat
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(92, 272, 22, 0, Math.PI * 2);
+  ctx.arc(116, 260, 26, 0, Math.PI * 2);
+  ctx.arc(140, 272, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(86, 274, 58, 24);
+  // Silver cloche serving tray held up on right
+  ctx.fillStyle = '#cbd5e1';
+  ctx.beginPath();
+  ctx.arc(192, 312, 38, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(148, 312, 88, 10);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Small white-and-indigo sidewalk standing menu sign ("WARUNG LOTEK / Rp 15.000", Photos 1 & 2).
+ */
+function createSidewalkMenuStandTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#312e81';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 246, 246);
+  ctx.fillStyle = '#312e81';
+  ctx.fillRect(10, 10, 236, 76);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 24px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('WARUNG LOTEK', 128, 44);
+  ctx.font = '700 17px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('& MASAKAN SUNDA', 128, 70);
+  ctx.fillStyle = '#1e1b4b';
+  ctx.font = '800 22px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('LOTEK • KAREDOK', 128, 134);
+  ctx.fillText('NASI TIMBEL', 128, 170);
+  ctx.font = '900 28px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Rp 15.000', 128, 218);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Black starling coffee bicycle box ("SEDIA KOPI SEDUH & ROKO", Photo 1 bottom-right).
+ */
+function createKopiSeduhBikeBoxTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(256, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+  ctx.fillStyle = '#15171a';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 40px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('SEDIA', 128, 56);
+  ctx.fillText('KOPI', 128, 104);
+  ctx.fillText('SEDUH', 128, 152);
+  ctx.font = '900 34px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('&', 128, 192);
+  ctx.font = '900 42px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('ROKO', 128, 238);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
+ * Weathered concrete gate pillar overlay with black graffiti tags & "DI KOST / KAMAR" white flyer (Photos 1 & 2).
+ */
+function createPillarGraffitiFlyerTexture(
+  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
+): THREE.CanvasTexture | null {
+  const created = makeCanvas(128, 256);
+  if (!created) return null;
+  const { canvas, ctx } = created;
+  ctx.fillStyle = '#8e908a';
+  ctx.fillRect(0, 0, 128, 256);
+  // White "DI KOST / KAMAR" flyer pasted near top
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(10, 24, 108, 48);
+  ctx.fillStyle = '#1e293b';
+  ctx.textAlign = 'center';
+  ctx.font = '900 18px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('DI KOST', 64, 46);
+  ctx.fillText('KAMAR', 64, 65);
+  // Torn weathered paper flyer & black street graffiti scrawl below
+  ctx.fillStyle = '#d6d3cb';
+  ctx.fillRect(22, 118, 76, 68);
+  ctx.strokeStyle = '#18181b';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(18, 92);
+  ctx.bezierCurveTo(42, 76, 76, 112, 108, 88);
+  ctx.moveTo(20, 204);
+  ctx.bezierCurveTo(56, 184, 72, 224, 112, 198);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return trackTex(tex);
+}
+
+/**
  * Photo 3 far-right vertical white roadside campaign/community board beside utility pole.
  */
 function createElectionPosterTexture(
@@ -826,8 +1114,7 @@ export function buildDipatiUkurHeritageHouses(
     }
   };
 
-  // Zone A & B spear-top galvanized iron picket runs
-  pushPicketRun(-46.5, -44.35, 0.12, 2.24, 0.16, true); // North silver double gate
+  // Zone A & B spear-top galvanized iron picket runs (leave North warung bay z = -46.65 .. -44.20 OPEN!)
   pushPicketRun(-44.05, -37.95, 0.62, 2.3, 0.16, true); // Photo 1 main fence
   pushPicketRun(-37.65, -35.95, 0.12, 2.22, 0.16, true); // Photo 1 South driveway gate
   pushPicketRun(-35.65, -33.75, 0.62, 2.26, 0.16, true); // Zone B north flank
@@ -865,12 +1152,32 @@ export function buildDipatiUkurHeritageHouses(
     fenceGroup.add(spearInst);
   }
 
-  // Gate center split frames & small white notice plate on Photo 1 far-left gate
-  for (const splitZ of [-45.42, -36.8, -32.4, -25.7]) {
+  // Gate center split frames (North warung bay -46.65..-44.20 is now open!)
+  for (const splitZ of [-36.8, -32.4, -25.7]) {
     addBox(fenceGroup, 0.06, 2.15, 0.06, FENCE_X, 1.18, splitZ - 0.04, galvanizedIronMat);
     addBox(fenceGroup, 0.06, 2.15, 0.06, FENCE_X, 1.18, splitZ + 0.04, galvanizedIronMat);
   }
-  addBox(fenceGroup, 0.03, 0.24, 0.42, FENCE_X - 0.04, 1.66, -45.75, whitePaintMat);
+  // Security iron spikes atop the two warung gate pillars (-46.65 & -44.20) + "DI KOST / KAMAR" graffiti flyer on right pillar
+  const pillarSpikeGeo = trackGeo(new THREE.ConeGeometry(0.022, 0.14, 4));
+  for (const pilZ of [-46.65, -44.2]) {
+    for (const dz of [-0.12, 0.0, 0.12]) {
+      const spk = new THREE.Mesh(pillarSpikeGeo, galvanizedIronMat);
+      spk.position.set(FENCE_X, 2.48, pilZ + dz);
+      fenceGroup.add(spk);
+    }
+  }
+  const pillarFlyerTex = createPillarGraffitiFlyerTexture(trackTex);
+  const pillarFlyerMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: pillarFlyerTex ?? undefined,
+      roughness: 0.88,
+    })
+  );
+  const rightPillarOverlay = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.32, 1.45)), pillarFlyerMat);
+  rightPillarOverlay.position.set(FENCE_X - 0.175, 1.42, -44.2);
+  rightPillarOverlay.rotation.y = -Math.PI / 2;
+  fenceGroup.add(rightPillarOverlay);
   // Small yellow notice banner on Zone B left fence (Photo 2 left)
   addBox(fenceGroup, 0.03, 0.34, 0.95, FENCE_X - 0.04, 1.72, -34.7, yellowBannerMat);
 
@@ -970,19 +1277,245 @@ export function buildDipatiUkurHeritageHouses(
 
   // House 1 (Photo 1 behind silver fence: low dark-eaved colonial pavilion + main wing)
   buildHeritageHouse(-20.4, -41.4, 8.8, 9.2, 3.45, 2.65, heritagePlasterCreamMat, false);
-  // Small dark corrugated garden gazebo roof peeking near left fence (exact Photo 1 far left!)
-  const gazeboRoof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(2.4, 1.15, 4)), roofTileMat);
-  gazeboRoof.rotation.y = Math.PI / 4;
-  gazeboRoof.position.set(-26.8, 3.35, -44.2);
-  housesGroup.add(gazeboRoof);
-  for (const [gx, gz] of [
-    [-28.0, -45.2],
-    [-25.6, -45.2],
-    [-28.0, -43.2],
-    [-25.6, -43.2],
-  ] as const) {
-    addBox(housesGroup, 0.14, 2.8, 0.14, gx, 1.4, gz, darkTimberMat);
+  // 1:1 Photo-matched small open-gate warung ("SEDIA LOTEK") between SPPG blue gate (-46.8) & Heritage House fence (-44.2)
+  const warungLotekGroup = new THREE.Group();
+  warungLotekGroup.name = 'DipatiUkurSppgSideWarungLotek';
+
+  const leafLitterTex = createLeafLitterAwningTexture(trackTex);
+  const leafLitterAwningMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: leafLitterTex ?? undefined,
+      roughness: 0.94,
+      metalness: 0.02,
+    })
+  );
+  const sediaLotekTex = createSediaLotekSignTexture(trackTex);
+  const sediaLotekMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: sediaLotekTex ?? undefined,
+      roughness: 0.65,
+      side: THREE.DoubleSide,
+    })
+  );
+  const lotekCollageTex = createLotekFoodCollageTexture(trackTex);
+  const lotekCollageMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: lotekCollageTex ?? undefined,
+      roughness: 0.55,
+      side: THREE.DoubleSide,
+    })
+  );
+  const orangeChefTex = createOrangeChefBannerTexture(trackTex);
+  const orangeChefBannerMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: orangeChefTex ?? undefined,
+      roughness: 0.58,
+      side: THREE.DoubleSide,
+    })
+  );
+  const sidewalkMenuTex = createSidewalkMenuStandTexture(trackTex);
+  const sidewalkMenuStandMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: sidewalkMenuTex ?? undefined,
+      roughness: 0.48,
+      side: THREE.DoubleSide,
+    })
+  );
+  const kopiSeduhTex = createKopiSeduhBikeBoxTexture(trackTex);
+  const kopiSeduhBoxMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: kopiSeduhTex ?? undefined,
+      roughness: 0.62,
+      side: THREE.DoubleSide,
+    })
+  );
+  const warungClearGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xdbeafe,
+      transparent: true,
+      opacity: 0.25,
+      roughness: 0.1,
+      metalness: 0.12,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  // Two weathered concrete entrance steps + shaded tiled warung floor & open-front alcove walls
+  addBox(warungLotekGroup, 0.34, 0.1, 2.18, -29.9, 0.05, -45.42, pillarConcreteMat);
+  addBox(warungLotekGroup, 0.34, 0.18, 2.18, -29.58, 0.09, -45.42, pillarConcreteMat);
+  addBox(warungLotekGroup, 3.6, 0.16, 2.55, -27.65, 0.12, -45.42, drivewayPavingMat);
+  // Shaded back & side partition walls (front -X completely open!)
+  addBox(warungLotekGroup, 0.14, 2.7, 2.55, -25.92, 1.45, -45.42, darkInteriorMat);
+  addBox(warungLotekGroup, 3.55, 2.6, 0.12, -27.65, 1.4, -46.65, heritagePlasterCreamMat);
+  addBox(warungLotekGroup, 3.55, 2.6, 0.12, -27.65, 1.4, -44.2, darkInteriorMat);
+
+  // Dried-leaf-covered sloped corrugated roof awning (Photos 1 & 2!)
+  addBox(warungLotekGroup, 0.08, 0.12, 2.68, -29.5, 2.46, -45.42, darkSteelMat);
+  for (const rz of [-46.52, -45.42, -44.32]) {
+    addBox(warungLotekGroup, 3.6, 0.06, 0.06, -27.7, 2.52, rz, darkSteelMat);
   }
+  const awningRoof = addBox(
+    warungLotekGroup,
+    3.95,
+    0.09,
+    2.78,
+    -27.72,
+    2.76,
+    -45.42,
+    leafLitterAwningMat,
+    true,
+    true
+  );
+  awningRoof.rotation.z = 0.22;
+
+  // Hinged grey BRC wire-grid gate leaves swung open (Photo 2!)
+  const buildBrcGateLeaf = (leafW: number) => {
+    const leaf = new THREE.Group();
+    addBox(leaf, 0.045, 2.12, 0.045, 0, 1.06, 0, galvanizedIronMat);
+    addBox(leaf, 0.045, 2.12, 0.045, 0, 1.06, -leafW, galvanizedIronMat);
+    for (const ry of [0.14, 0.72, 1.42, 2.08]) {
+      addBox(leaf, 0.04, 0.035, leafW, 0, ry, -leafW * 0.5, galvanizedIronMat);
+    }
+    for (let vi = 1; vi <= 5; vi += 1) {
+      addBox(leaf, 0.016, 1.98, 0.016, 0, 1.06, -(vi / 6) * leafW, galvanizedIronMat);
+    }
+    for (const wy of [0.38, 0.56, 0.96, 1.18, 1.66, 1.88]) {
+      addBox(leaf, 0.014, 0.014, leafW, 0, wy, -leafW * 0.5, galvanizedIronMat);
+    }
+    return leaf;
+  };
+  // Left gate leaf swung inward against North wall
+  const leftGateLeaf = buildBrcGateLeaf(0.84);
+  leftGateLeaf.position.set(FENCE_X, 0.14, -46.48);
+  leftGateLeaf.rotation.y = Math.PI / 2 - 0.12;
+  warungLotekGroup.add(leftGateLeaf);
+
+  // Right gate leaf half-open facing slightly toward Jl. Dipati Ukur with "SEDIA LOTEK <-" & food collage poster (Photo 2!)
+  const rightGateLeaf = buildBrcGateLeaf(0.86);
+  rightGateLeaf.position.set(FENCE_X, 0.14, -44.38);
+  rightGateLeaf.rotation.y = 0.22;
+  const lotekSignMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.36, 0.36)), sediaLotekMat);
+  lotekSignMesh.position.set(-0.04, 1.48, -0.34);
+  lotekSignMesh.rotation.y = -Math.PI / 2;
+  rightGateLeaf.add(lotekSignMesh);
+  addBox(rightGateLeaf, 0.02, 0.26, 0.3, -0.035, 1.04, -0.34, whitePaintMat);
+  const foodCollageMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.72)), lotekCollageMat);
+  foodCollageMesh.position.set(-0.08, 0.44, -0.44);
+  foodCollageMesh.rotation.set(0, -Math.PI / 2, 0.14);
+  rightGateLeaf.add(foodCollageMesh);
+  warungLotekGroup.add(rightGateLeaf);
+
+  // Cozy warung interior: white aluminum-glass food showcase ("etalase putih") + orange cartoon chef X-banner + table & 3 stools
+  addBox(warungLotekGroup, 0.58, 0.62, 0.96, -28.55, 0.51, -45.88, whitePaintMat, true, true);
+  addBox(warungLotekGroup, 0.58, 0.24, 0.96, -28.55, 1.72, -45.88, whitePaintMat);
+  for (const vx of [-28.82, -28.28]) {
+    for (const vz of [-46.34, -45.42]) {
+      addBox(warungLotekGroup, 0.035, 0.84, 0.035, vx, 1.22, vz, whitePaintMat);
+    }
+  }
+  const vitrineGlass = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.92, 0.78)), warungClearGlassMat);
+  vitrineGlass.position.set(-28.84, 1.22, -45.88);
+  vitrineGlass.rotation.y = -Math.PI / 2;
+  warungLotekGroup.add(vitrineGlass);
+  // Plates/bowls of lotek & lauk on 2 shelves + taped white paper menu sheets on front glass
+  for (const sy of [1.02, 1.36]) {
+    addBox(warungLotekGroup, 0.48, 0.025, 0.88, -28.55, sy, -45.88, whitePaintMat);
+    for (const [pz, mat] of [
+      [-46.12, roofRidgeMat],
+      [-45.86, yellowBannerMat],
+      [-45.6, whitePaintMat],
+    ] as const) {
+      addBox(warungLotekGroup, 0.22, 0.08, 0.22, -28.55, sy + 0.06, pz, mat);
+    }
+  }
+  addBox(warungLotekGroup, 0.012, 0.22, 0.3, -28.86, 1.18, -45.68, whitePaintMat);
+
+  // Tall vertical orange cartoon-chef X-banner right beside left pillar & white vitrine (Photo 2!)
+  const chefBanner = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.54, 1.38)), orangeChefBannerMat);
+  chefBanner.position.set(-28.98, 0.94, -46.28);
+  chefBanner.rotation.y = -Math.PI / 2;
+  warungLotekGroup.add(chefBanner);
+
+  // Wooden dining table + 3 low grey-white plastic stools inside shaded seating alcove
+  addBox(warungLotekGroup, 0.72, 0.05, 1.35, -27.55, 0.86, -45.1, warmTimberMat);
+  for (const [tx, tz] of [
+    [-27.86, -45.72],
+    [-27.24, -45.72],
+    [-27.86, -44.48],
+    [-27.24, -44.48],
+  ] as const) {
+    addBox(warungLotekGroup, 0.045, 0.72, 0.045, tx, 0.5, tz, warmTimberMat);
+  }
+  for (const [sx, sz] of [
+    [-28.12, -45.36],
+    [-28.12, -44.84],
+    [-27.15, -44.78],
+  ] as const) {
+    addBox(warungLotekGroup, 0.28, 0.42, 0.28, sx, 0.41, sz, pillarConcreteMat);
+  }
+
+  // Small white-and-indigo sidewalk standing menu sign ("WARUNG LOTEK / Rp 15.000", Photos 1 & 2!)
+  addBox(warungLotekGroup, 0.16, 0.14, 0.16, -29.96, 0.07, -45.02, pillarConcreteMat);
+  const standPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.014, 0.016, 0.96, 6)),
+    galvanizedIronMat
+  );
+  standPole.position.set(-29.96, 0.56, -45.02);
+  const standBoard = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.36, 0.48)), sidewalkMenuStandMat);
+  standBoard.position.set(-29.98, 0.92, -45.02);
+  standBoard.rotation.y = -Math.PI / 2;
+  warungLotekGroup.add(standPole, standBoard);
+
+  // Iconic black starling coffee bicycle with "SEDIA KOPI SEDUH & ROKO" rear box parked beside right pillar (Photo 1!)
+  const kopiBike = new THREE.Group();
+  kopiBike.position.set(-29.98, 0, -43.45);
+  const bikeTireGeo = trackGeo(new THREE.TorusGeometry(0.3, 0.022, 8, 20));
+  const bikeRimGeo = trackGeo(new THREE.TorusGeometry(0.275, 0.01, 6, 20));
+  const bikeSpokeGeo = trackGeo(new THREE.CylinderGeometry(0.004, 0.004, 0.54, 4));
+  for (const wz of [-0.52, 0.52]) {
+    const wh = new THREE.Group();
+    wh.position.set(0, 0.3, wz);
+    const t = new THREE.Mesh(bikeTireGeo, tireRubberMat);
+    t.rotation.y = Math.PI / 2;
+    const r = new THREE.Mesh(bikeRimGeo, silverPoleMat);
+    r.rotation.y = Math.PI / 2;
+    wh.add(t, r);
+    for (let si = 0; si < 8; si += 1) {
+      const spk = new THREE.Mesh(bikeSpokeGeo, silverPoleMat);
+      spk.rotation.x = (si * Math.PI) / 8;
+      wh.add(spk);
+    }
+    kopiBike.add(wh);
+  }
+  // Matte-black diamond frame, front fork, handlebars & saddle
+  const topTube = addBox(kopiBike, 0.03, 0.03, 0.66, 0, 0.72, 0.04, darkSteelMat);
+  topTube.rotation.x = -0.14;
+  const downTube = addBox(kopiBike, 0.03, 0.03, 0.64, 0, 0.48, 0.14, darkSteelMat);
+  downTube.rotation.x = 0.68;
+  const seatTube = addBox(kopiBike, 0.03, 0.52, 0.03, 0, 0.56, -0.22, darkSteelMat);
+  seatTube.rotation.x = -0.18;
+  const forkTube = addBox(kopiBike, 0.035, 0.66, 0.035, 0, 0.6, 0.44, darkSteelMat);
+  forkTube.rotation.x = -0.22;
+  addBox(kopiBike, 0.46, 0.028, 0.028, 0, 0.94, 0.38, darkSteelMat);
+  addBox(kopiBike, 0.14, 0.06, 0.24, 0, 0.84, -0.24, tireRubberMat);
+  // Black cloth/vinyl rear cargo box printed "SEDIA KOPI SEDUH & ROKO"
+  addBox(kopiBike, 0.38, 0.44, 0.42, 0, 0.78, -0.5, darkInteriorMat, true, true);
+  const bikeBoxStreetFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.4, 0.42)), kopiSeduhBoxMat);
+  bikeBoxStreetFace.position.set(-0.196, 0.78, -0.5);
+  bikeBoxStreetFace.rotation.y = -Math.PI / 2;
+  const bikeBoxBackFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.4, 0.42)), kopiSeduhBoxMat);
+  bikeBoxBackFace.position.set(0.196, 0.78, -0.5);
+  bikeBoxBackFace.rotation.y = Math.PI / 2;
+  kopiBike.add(bikeBoxStreetFace, bikeBoxBackFace);
+  warungLotekGroup.add(kopiBike);
+
+  housesGroup.add(warungLotekGroup);
 
   // House 2 (Photo 2 left-center: signature broad terracotta pyramidal roof + timber carport wing!)
   buildHeritageHouse(-20.6, -32.6, 8.8, 7.6, 3.65, 3.15, heritagePlasterCreamMat, true);

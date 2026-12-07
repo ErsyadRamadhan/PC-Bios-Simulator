@@ -10,6 +10,7 @@ const PAKET_KENYANG_POSTER_URL = '/textures/unikom/poster_paket_kenyang.jpg';
 const CUANKI_FRONT_POSTER_URL = '/textures/unikom/poster_cuanki_front.jpg';
 const CUANKI_SIDE_POSTER_URL = '/textures/unikom/poster_cuanki_side.jpg';
 const BEBEK_REMPAH_POSTER_URL = '/textures/unikom/poster_bebek_rempah_kalio.jpg';
+const WARKOP_SUKA_RASA_POSTER_URL = '/textures/unikom/poster_warkop_suka_rasa.jpg';
 
 export interface UnikomNorthNeighborOptions {
   groundY: number;
@@ -380,6 +381,241 @@ function createCakueSignTexture(): THREE.CanvasTexture | null {
   ctx.font = '800 24px system-ui, sans-serif';
   ctx.fillText('HANGAT • 5K', 128, 206);
 
+  return configureTexture(canvas);
+}
+
+/**
+ * Vertical corrugated weathered off-white/grey zinc & asbestos wall texture for Gang Kecil left wall (Photos 1 & 2).
+ */
+function createAlleyCorrugatedZincWallTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(512, 512);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  ctx.fillStyle = '#a2a5a2';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Closely spaced vertical corrugated sheet ribs
+  for (let x = 0; x < 512; x += 12) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(x, 0, 4, 512);
+    ctx.fillStyle = 'rgba(24, 28, 30, 0.24)';
+    ctx.fillRect(x + 6, 0, 5, 512);
+  }
+  // Vertical panel seam lines
+  ctx.fillStyle = 'rgba(18, 22, 24, 0.45)';
+  for (const sx of [128, 256, 384]) {
+    ctx.fillRect(sx, 0, 4, 512);
+  }
+  // Rainwater streaks & faint green spray-paint smudges (Photo 2!)
+  for (let x = 10; x < 500; x += 28) {
+    const h = 160 + ((x * 53) % 240);
+    const g = ctx.createLinearGradient(x, 0, x, h);
+    g.addColorStop(0, 'rgba(32, 36, 34, 0.34)');
+    g.addColorStop(1, 'rgba(32, 36, 34, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, 10, h);
+  }
+  ctx.fillStyle = 'rgba(34, 118, 58, 0.18)';
+  ctx.fillRect(145, 230, 62, 110);
+  ctx.fillRect(320, 255, 48, 86);
+  // Damp dark base splashback
+  const damp = ctx.createLinearGradient(0, 380, 0, 512);
+  damp.addColorStop(0, 'rgba(26, 28, 26, 0)');
+  damp.addColorStop(1, 'rgba(22, 25, 22, 0.62)');
+  ctx.fillStyle = damp;
+  ctx.fillRect(0, 380, 512, 132);
+
+  const tex = configureTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(2.5, 1);
+  return tex;
+}
+
+/**
+ * Gritty damp stained dark-grey concrete/asphalt floor texture for Gang Kecil (Photos 1 & 2).
+ */
+function createDirtyAlleyFloorTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(512, 512);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+
+  ctx.fillStyle = '#5e6164';
+  ctx.fillRect(0, 0, 512, 512);
+  let s = 9183;
+  const rand = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+  for (let i = 0; i < 140; i += 1) {
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(32, 34, 38, 0.24)' : 'rgba(138, 140, 136, 0.16)';
+    ctx.fillRect(rand() * 512, rand() * 512, 22 + rand() * 64, 18 + rand() * 54);
+  }
+  // Damp dark central drainage track + dusty side edges
+  const wet = ctx.createLinearGradient(0, 180, 0, 340);
+  wet.addColorStop(0, 'rgba(24, 26, 30, 0)');
+  wet.addColorStop(0.5, 'rgba(22, 24, 28, 0.34)');
+  wet.addColorStop(1, 'rgba(24, 26, 30, 0)');
+  ctx.fillStyle = wet;
+  ctx.fillRect(0, 180, 512, 160);
+  for (let i = 0; i < 2400; i += 1) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(24, 26, 28, 0.18)' : 'rgba(195, 195, 190, 0.12)';
+    ctx.fillRect(Math.floor(rand() * 512), Math.floor(rand() * 512), 2, 2);
+  }
+  const tex = configureTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  return tex;
+}
+
+/**
+ * Red-framed NSP gang gapura center box with tattered red-and-white 17 Agustusan decorative fringe (Photos 1, 2, 3).
+ */
+function createNspGapuraFringeTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(128, 192);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+  ctx.fillStyle = '#0e0f12';
+  ctx.fillRect(0, 0, 128, 192);
+  // Tattered red & white 17 Agustusan ribbon fringe tassels dangling across top third
+  for (let x = 4; x < 124; x += 8) {
+    const isRed = (x / 8) % 2 === 0;
+    const len = 46 + ((x * 17) % 22);
+    ctx.fillStyle = isRed ? '#dc2626' : '#f1f5f9';
+    ctx.fillRect(x, 4, 6, len);
+    ctx.fillStyle = isRed ? '#f1f5f9' : '#b91c1c';
+    ctx.fillRect(x + 1, 4, 3, Math.floor(len * 0.45));
+  }
+  return configureTexture(canvas);
+}
+
+/**
+ * Dark kampung warung awning fascia with crisp repeating scalloped white trim along bottom (Photo 2 inside gang).
+ */
+function createNspGangScallopedAwningTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(256, 64);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+  ctx.clearRect(0, 0, 256, 64);
+  ctx.fillStyle = '#252926';
+  ctx.fillRect(0, 0, 256, 44);
+  ctx.fillStyle = '#e5e7eb';
+  for (let x = 16; x < 256; x += 32) {
+    ctx.beginPath();
+    ctx.arc(x, 44, 15, 0, Math.PI);
+    ctx.fill();
+  }
+  return configureTexture(canvas);
+}
+
+/**
+ * Dark mossy Bandung river-stone masonry ("batu kali") for the sloping left retaining wall under NSP stairs (Photos 1 & 2).
+ */
+function createDarkRiverStoneWallTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(256, 256);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+  ctx.fillStyle = '#5c5e5a';
+  ctx.fillRect(0, 0, 256, 256);
+  let s = 5147;
+  const rand = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+  for (let row = 0; row < 10; row += 1) {
+    const y = row * 26;
+    for (let col = 0; col < 7; col += 1) {
+      const x = col * 38 + (row % 2) * 18;
+      ctx.fillStyle = rand() > 0.4 ? '#2b2d2b' : '#3a3d38';
+      ctx.beginPath();
+      ctx.ellipse(x + 16, y + 12, 15 + rand() * 4, 10 + rand() * 3, (rand() - 0.5) * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const tex = configureTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1.5);
+  return tex;
+}
+
+/**
+ * Procedural fallback matching Image 1 "WARKOP SUKA RASA" green/yellow/red banner (replaced at runtime by poster_warkop_suka_rasa.jpg).
+ */
+function createWarkopSukaRasaBannerTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(1024, 256);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+  ctx.fillStyle = '#1d8a38';
+  ctx.fillRect(0, 0, 1024, 256);
+  // Bright yellow middle tagline bar
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 108, 1024, 34);
+
+  // Huge red-with-white-and-dark-green-outline header "WARKOP SUKA RASA"
+  ctx.textAlign = 'center';
+  ctx.font = '900 84px "Segoe UI", Arial, sans-serif';
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = '#0f3f1d';
+  ctx.strokeText('WARKOP SUKA RASA', 512, 86);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#ffffff';
+  ctx.strokeText('WARKOP SUKA RASA', 512, 86);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillText('WARKOP SUKA RASA', 512, 86);
+
+  // Yellow bar texts
+  ctx.font = '900 22px "Segoe UI", Arial, sans-serif';
+  ctx.fillStyle = '#14532d';
+  ctx.textAlign = 'left';
+  ctx.fillText('BUKA 24 JAM', 28, 132);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#dc2626';
+  ctx.fillText('HARGA HEMAT RASA NIKMAT', 512, 132);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#14532d';
+  ctx.fillText('DIPATIUKUR 01', 996, 132);
+
+  // 4 crisp white bulleted menu columns
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 18px "Segoe UI", Arial, sans-serif';
+  const cols = [
+    ['• INDOMIE', '• MIE TEK - TEK', '• MIE DOK - DOK', '• MAGELANGAN'],
+    ['• NASI TELUR', '• NASI OMLET', '• NASI KORNET', '• NASI ORAK ARIK'],
+    ['• NASI SARDEN', '• NASI GORENG', '• AYAM GEPREK', '• PAKET HEMAT'],
+    ['• ANEKA KOPI, SUSU', '• MILO, BENGBENG', '• NUTRISARI, JOSSU', '• MINUMAN DINGIN LAINNYA'],
+  ];
+  const colXs = [28, 232, 444, 650];
+  cols.forEach((items, ci) => {
+    items.forEach((txt, ri) => {
+      ctx.fillText(txt, colXs[ci], 170 + ri * 23);
+    });
+  });
+  return configureTexture(canvas);
+}
+
+/**
+ * Square crimson-red hanging sign with white inner border ("WARKOP / SUKA RASA", Photos 2 & 3).
+ */
+function createWarkopRedHangingSignTexture(): THREE.CanvasTexture | null {
+  const res = makeCanvas(256, 192);
+  if (!res) return null;
+  const { canvas, ctx } = res;
+  ctx.fillStyle = '#9b2c2c';
+  ctx.fillRect(0, 0, 256, 192);
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, 236, 172);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '900 42px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('WARKOP', 128, 76);
+  ctx.fillRect(36, 98, 184, 4);
+  ctx.font = '800 34px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('SUKA RASA', 128, 148);
   return configureTexture(canvas);
 }
 
@@ -763,7 +999,6 @@ export function buildUnikomNorthNeighborBlock(
 
   // Materials
   const concreteFloorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xa8a59e, roughness: 0.92 }));
-  const alleyConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8f8d87, roughness: 0.94 }));
   const weatheredAlleyTex = trackTex(createWeatheredAlleyConcreteTexture());
   const weatheredWallMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -972,56 +1207,121 @@ export function buildUnikomNorthNeighborBlock(
 
   // =========================================================================
   // 1. GANG KECIL BESIDE UNIKOM SMART BUILDING (z = -123.15 .. -126.10, wide open mouth at z = -123.40..-125.00!)
+  //    1:1 Photo-matched: corrugated weathered zinc left wall, organic volcanic-rock planter + double CCTV +
+  //    sunburst mural, rusted portal lintel, diagonal steel truss, open right shutter, & streaky white dead-end door!
   // =========================================================================
   const alleyGroup = new THREE.Group();
   alleyGroup.name = 'UnikomNorthSmallAlley';
-  // Continuous concrete paved alley lane going West (-X) into gang
-  addBox(alleyGroup, 14.8, 0.12, 2.95, -54.6, SW_Y - 0.06, -124.62, alleyConcreteMat);
-  // Subtle dark drainage gutter curbs on both edges of open alley lane
-  addBox(alleyGroup, 13.6, 0.06, 0.14, -54.5, SW_Y + 0.02, -123.28, darkCharcoalMat);
-  addBox(alleyGroup, 13.6, 0.06, 0.14, -54.5, SW_Y + 0.02, -125.18, darkCharcoalMat);
 
-  // Tall weathered corrugated-concrete South alley wall (h = 4.2m, z = -123.28) + dark-green vertical I-beam steel posts
-  addBox(alleyGroup, 12.6, 4.2, 0.2, -54.8, SW_Y + 2.1, -123.28, weatheredWallMat, true);
-  for (let wx = -49.0; wx >= -58.6; wx -= 1.6) {
-    addBox(alleyGroup, 0.08, 4.22, 0.24, wx, SW_Y + 2.1, -123.3, darkGreenSteelMat);
+  const corrugatedZincTex = trackTex(createAlleyCorrugatedZincWallTexture());
+  const corrugatedZincWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: corrugatedZincTex ?? undefined,
+      roughness: 0.78,
+      metalness: 0.24,
+    })
+  );
+  const dirtyAlleyFloorTex = trackTex(createDirtyAlleyFloorTexture());
+  const dirtyAlleyFloorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: dirtyAlleyFloorTex ?? undefined,
+      roughness: 0.94,
+      metalness: 0.02,
+    })
+  );
+  const rustedLintelMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x5c3622, roughness: 0.86, metalness: 0.35 })
+  );
+
+  // Gritty stained concrete/asphalt alley lane going West (-X) into gang
+  addBox(alleyGroup, 10.6, 0.12, 2.95, -52.5, SW_Y - 0.06, -124.62, dirtyAlleyFloorMat);
+  // Subtle dark drainage gutter curbs on both edges of open alley lane
+  addBox(alleyGroup, 9.6, 0.06, 0.14, -52.4, SW_Y + 0.02, -123.28, darkCharcoalMat);
+  addBox(alleyGroup, 9.6, 0.06, 0.14, -52.4, SW_Y + 0.02, -125.18, darkCharcoalMat);
+
+  // Tall weathered vertical corrugated zinc/asbestos South alley wall (h = 4.2m, z = -123.28) + dark-green vertical I-beam posts
+  addBox(alleyGroup, 8.2, 4.2, 0.2, -52.5, SW_Y + 2.1, -123.28, corrugatedZincWallMat, true);
+  for (const wx of [-48.65, -50.6, -52.8, -55.0]) {
+    addBox(alleyGroup, 0.09, 4.22, 0.24, wx, SW_Y + 2.1, -123.3, darkGreenSteelMat);
   }
   // Small white "DILARANG PARKIR" notice plaque mounted on left/South alley wall facing North into gang
   const parkirFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.62, 0.38)), dilarangParkirMat);
-  parkirFace.position.set(-52.2, SW_Y + 2.05, -123.4);
+  parkirFace.position.set(-50.6, SW_Y + 2.05, -123.4);
   parkirFace.rotation.y = Math.PI;
   alleyGroup.add(parkirFace);
 
-  // Front-left sculpted dark volcanic stone retaining planter beside UNIKOM blue OUT totem + colorful sunburst mural
-  addBox(alleyGroup, 0.92, 0.96, 0.42, -48.02, SW_Y + 0.48, -123.34, darkVolcanicStoneMat, true);
-  addBox(alleyGroup, 0.44, 2.85, 0.34, -48.36, SW_Y + 1.425, -123.32, darkVolcanicStoneMat, true);
+  // Front-left sculpted organic dark volcanic-rock retaining pillar & curved flowerbed planter + colorful sunburst mural + double CCTV (Photos 1 & 3!)
+  addBox(alleyGroup, 0.92, 0.88, 0.44, -47.92, SW_Y + 0.44, -123.38, darkVolcanicStoneMat, true);
+  addBox(alleyGroup, 0.44, 2.92, 0.36, -48.32, SW_Y + 1.46, -123.34, darkVolcanicStoneMat, true);
+  const boulderGeo = trackGeo(new THREE.DodecahedronGeometry(0.26, 0));
+  for (const [bx, by, bz, sx, sy, sz] of [
+    [-47.64, 0.32, -123.24, 1.15, 0.85, 0.9],
+    [-47.88, 0.62, -123.16, 1.05, 0.8, 0.85],
+    [-48.12, 0.96, -123.22, 1.1, 0.95, 0.85],
+    [-48.26, 1.45, -123.2, 1.0, 1.1, 0.82],
+    [-48.28, 1.98, -123.18, 0.95, 1.05, 0.8],
+    [-48.26, 2.48, -123.22, 0.92, 1.0, 0.78],
+    [-48.22, 2.86, -123.24, 0.85, 0.88, 0.75],
+    [-47.72, 0.48, -123.54, 0.9, 0.82, 0.72],
+  ] as const) {
+    const bld = new THREE.Mesh(boulderGeo, darkVolcanicStoneMat);
+    bld.position.set(bx, SW_Y + by, bz);
+    bld.scale.set(sx, sy, sz);
+    bld.rotation.set(by * 0.7, bx * 0.5, bz * 0.3);
+    alleyGroup.add(bld);
+  }
   const muralFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.72)), alleySunburstMat);
-  muralFace.position.set(-48.02, SW_Y + 0.5, -123.56);
+  muralFace.position.set(-47.98, SW_Y + 0.5, -123.58);
   muralFace.rotation.y = Math.PI;
   alleyGroup.add(muralFace);
 
-  // Tall narrow white-painted concrete portal archway framing the wide-open gang mouth (z = -123.42..-125.15)
-  addBox(alleyGroup, 0.26, 3.28, 0.26, -48.5, SW_Y + 1.64, -123.44, crispWhiteMat, true);
-  addBox(alleyGroup, 0.26, 3.28, 0.26, -48.5, SW_Y + 1.64, -125.16, crispWhiteMat, true);
-  addBox(alleyGroup, 0.28, 0.24, 2.02, -48.5, SW_Y + 3.22, -124.3, crispWhiteMat, true);
-  // Overhead dark-green steel billboard support truss beams crossing cleanly above the gang (y = 3.45..4.35m)
+  // Double white bullet CCTV security cameras on pipe arm jutting from top of volcanic-rock pillar (Photo 1 top-left!)
+  addBox(alleyGroup, 0.55, 0.035, 0.035, -48.18, SW_Y + 3.16, -123.28, crispWhiteMat);
+  const cctvGeo = trackGeo(new THREE.CylinderGeometry(0.042, 0.045, 0.16, 8));
+  for (const [cy, ry] of [
+    [3.12, 0.35],
+    [2.98, -0.25],
+  ] as const) {
+    const cam = new THREE.Mesh(cctvGeo, crispWhiteMat);
+    cam.position.set(-47.92, SW_Y + cy, -123.28);
+    cam.rotation.set(0, ry, Math.PI / 2 - 0.18);
+    alleyGroup.add(cam);
+  }
+
+  // Tall narrow weathered concrete portal archway + rusted top-left lintel bracket framing gang mouth (z = -123.42..-125.16)
+  addBox(alleyGroup, 0.26, 3.28, 0.26, -48.5, SW_Y + 1.64, -123.44, weatheredWallMat, true);
+  addBox(alleyGroup, 0.26, 3.28, 0.26, -48.5, SW_Y + 1.64, -125.16, weatheredWallMat, true);
+  addBox(alleyGroup, 0.28, 0.24, 2.02, -48.5, SW_Y + 3.22, -124.3, weatheredWallMat, true);
+  addBox(alleyGroup, 0.3, 0.12, 0.36, -48.46, SW_Y + 3.2, -123.48, rustedLintelMat);
+
+  // Overhead dark-green steel billboard support truss beams + diagonal bracing crossing above the gang (y = 3.55..4.18m)
   for (let tx = -48.6; tx >= -55.8; tx -= 1.8) {
     addBox(alleyGroup, 0.1, 0.12, 2.2, tx, SW_Y + 3.55, -124.25, darkGreenSteelMat);
     addBox(alleyGroup, 0.08, 0.08, 2.2, tx, SW_Y + 4.18, -124.25, darkGreenSteelMat);
+    if (tx > -55.5) {
+      const brace = addBox(alleyGroup, 0.06, 0.85, 0.06, tx - 0.9, SW_Y + 3.86, -123.42, darkGreenSteelMat);
+      brace.rotation.z = 0.72;
+    }
   }
   for (const tz of [-123.42, -125.12]) {
     addBox(alleyGroup, 7.6, 0.12, 0.1, -52.2, SW_Y + 3.55, tz, darkGreenSteelMat);
     addBox(alleyGroup, 7.6, 0.1, 0.08, -52.2, SW_Y + 4.18, tz, darkGreenSteelMat);
   }
 
-  // Right/North pillar vertical white PVC plumbing/drain pipes + low edge curb (exact gang photo right side!)
+  // Right/North pillar vertical white PVC drain pipes + bottom elbows + protruding open dark window shutter (Photos 1 & 2!)
   const pvcPipeGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 2.75, 8));
   for (const px of [-48.68, -48.88]) {
     const pipe = new THREE.Mesh(pvcPipeGeo, crispWhiteMat);
     pipe.position.set(px, SW_Y + 1.38, -125.12);
     alleyGroup.add(pipe);
+    addBox(alleyGroup, 0.07, 0.07, 0.14, px, SW_Y + 0.24, -125.08, crispWhiteMat);
   }
   addBox(alleyGroup, 0.26, 0.92, 0.28, -48.35, SW_Y + 0.46, -125.22, weatheredWallMat, true);
+  // Open weathered shutter frame jutting slightly from right concrete wall (Photo 2 right edge)
+  addBox(alleyGroup, 0.54, 0.96, 0.1, -48.92, SW_Y + 1.68, -125.08, weatheredWallMat);
+  addBox(alleyGroup, 0.44, 0.84, 0.12, -48.92, SW_Y + 1.68, -125.08, darkCharcoalMat);
 
   // 4-pin steel electrical insulator wire rack jutting from top of right concrete pillar
   addBox(alleyGroup, 0.06, 0.95, 0.06, -48.24, SW_Y + 3.45, -125.18, darkMetalMat);
@@ -1031,12 +1331,13 @@ export function buildUnikomNorthNeighborBlock(
     ins.position.set(-48.14, SW_Y + 3.92, -125.08 - pin * 0.15);
     alleyGroup.add(ins);
   }
-  // Trailing leafy botanical vine clusters cascading along the UNIKOM stone wall edge beside the gang portal
+  // Trailing leafy botanical vine clusters cascading along the UNIKOM volcanic-rock planter & gang portal
   const vineGeo = trackGeo(createCrossedBotanicalCardGeometry(0.56));
   for (const [vx, vy, vz, sc] of [
     [-48.4, 2.92, -123.25, 1.05],
     [-48.95, 2.74, -123.28, 0.9],
-    [-48.12, 1.15, -123.32, 0.72],
+    [-47.88, 1.05, -123.36, 0.78],
+    [-48.12, 1.65, -123.24, 0.72],
   ] as const) {
     const vine = new THREE.Mesh(vineGeo, darkFoliageMat);
     vine.position.set(vx, SW_Y + vy, vz);
@@ -1045,35 +1346,17 @@ export function buildUnikomNorthNeighborBlock(
     alleyGroup.add(vine);
   }
 
-  // 2 dark matte scooters parked snugly along the left/South alley wall (leaving z = -124.05..-124.95 wide open!)
-  const alleyWheelGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.21, 0.09, 10));
-  for (const [sx, syaw] of [
-    [-50.55, 0.18],
-    [-52.35, 0.12],
-  ] as const) {
-    const scoot = new THREE.Group();
-    scoot.position.set(sx, SW_Y, -123.66);
-    scoot.rotation.y = syaw;
-    for (const wx of [-0.48, 0.48]) {
-      const wh = new THREE.Mesh(alleyWheelGeo, darkCharcoalMat);
-      wh.rotation.x = Math.PI / 2;
-      wh.position.set(wx, 0.21, 0);
-      scoot.add(wh);
-    }
-    addBox(scoot, 1.12, 0.34, 0.34, 0, 0.5, 0, darkCharcoalMat, true);
-    addBox(scoot, 0.56, 0.1, 0.3, -0.14, 0.7, 0, darkMetalMat);
-    addBox(scoot, 0.12, 0.44, 0.24, 0.42, 0.82, 0, darkCharcoalMat);
-    addBox(scoot, 0.05, 0.05, 0.58, 0.44, 0.98, 0, darkMetalMat);
-    alleyGroup.add(scoot);
-  }
-
-  // Back alley pale-grey wall & iron door with dark handle (~10m inside gang)
-  addBox(alleyGroup, 0.28, 3.85, 2.95, -59.5, SW_Y + 1.925, -124.62, weatheredWallMat, true);
-  addBox(alleyGroup, 0.08, 2.35, 1.12, -59.32, SW_Y + 1.175, -124.42, lightAluShutterMat);
-  addBox(alleyGroup, 0.06, 0.05, 0.24, -59.26, SW_Y + 1.15, -124.08, darkCharcoalMat);
+  // Back alley weathered streaky off-white metal dead-end gate door + signature black T-bar latch handle (x = -55.8, Photos 1 & 2!)
+  addBox(alleyGroup, 0.24, 3.85, 2.95, -55.9, SW_Y + 1.925, -124.62, weatheredWallMat, true);
+  addBox(alleyGroup, 0.08, 2.65, 1.28, -55.74, SW_Y + 1.325, -124.38, corrugatedZincWallMat);
+  addBox(alleyGroup, 0.09, 2.68, 0.06, -55.72, SW_Y + 1.34, -125.02, darkCharcoalMat);
+  addBox(alleyGroup, 0.09, 2.68, 0.06, -55.72, SW_Y + 1.34, -123.74, darkCharcoalMat);
+  // Signature black horizontal T-bar latch handle visible straight down the gang (Photos 1 & 2!)
+  addBox(alleyGroup, 0.06, 0.05, 0.34, -55.66, SW_Y + 1.28, -124.22, darkCharcoalMat);
+  addBox(alleyGroup, 0.06, 0.24, 0.04, -55.66, SW_Y + 1.16, -124.16, darkCharcoalMat);
   // Overhead alley utility lamp mounted along gang wall
-  addBox(alleyGroup, 0.08, 0.08, 0.72, -53.2, SW_Y + 3.25, -123.62, darkMetalMat);
-  addBox(alleyGroup, 0.28, 0.09, 0.28, -53.2, SW_Y + 3.18, -123.96, warmGlowMat);
+  addBox(alleyGroup, 0.08, 0.08, 0.72, -52.2, SW_Y + 3.25, -123.62, darkMetalMat);
+  addBox(alleyGroup, 0.28, 0.09, 0.28, -52.2, SW_Y + 3.18, -123.96, warmGlowMat);
 
   // Red/white "WARUNG NASI KURNIA BABEH (Since 1998) <- 10M" signboard mounted on RIGHT/North side pillar (never blocking gang mouth!)
   addBox(alleyGroup, 0.08, 1.18, 1.18, -48.22, SW_Y + 1.98, -125.58, darkMetalMat);
@@ -1639,28 +1922,317 @@ export function buildUnikomNorthNeighborBlock(
   nspSignFace.rotation.y = Math.PI / 2;
   nspGroup.add(nspSignFace);
 
-  // Stepped White Tubular Steel Gang Archway ("Gapura Gang Utara") directly North of NSP staircase base (z = -137.45..-139.25)
-  addBox(nspGroup, 10.2, 0.12, 1.85, -53.2, SW_Y - 0.06, -138.35, alleyConcreteMat);
-  addBox(nspGroup, 9.5, 2.6, 0.18, -53.4, SW_Y + 1.3, -137.48, weatheredWallMat);
-  // Twin vertical white steel archway posts + stepped horizontal top profile
-  addBox(nspGroup, 0.07, 2.55, 0.07, -48.22, SW_Y + 1.275, -137.55, crispWhiteMat);
-  addBox(nspGroup, 0.07, 2.55, 0.07, -48.22, SW_Y + 1.275, -139.15, crispWhiteMat);
-  addBox(nspGroup, 0.07, 0.07, 1.66, -48.22, SW_Y + 2.55, -138.35, crispWhiteMat);
-  addBox(nspGroup, 0.07, 0.24, 0.07, -48.22, SW_Y + 2.67, -137.92, crispWhiteMat);
-  addBox(nspGroup, 0.07, 0.24, 0.07, -48.22, SW_Y + 2.67, -138.78, crispWhiteMat);
-  addBox(nspGroup, 0.07, 0.07, 0.92, -48.22, SW_Y + 2.79, -138.35, crispWhiteMat);
-  // Red-framed decorative center box with red-and-white fringe on archway crown (Photos 1, 2, 3!)
-  addBox(nspGroup, 0.12, 0.72, 0.56, -48.22, SW_Y + 2.98, -138.35, darkCharcoalMat);
-  addBox(nspGroup, 0.14, 0.08, 0.62, -48.22, SW_Y + 3.34, -138.35, redTrimMat);
-  addBox(nspGroup, 0.14, 0.08, 0.62, -48.22, SW_Y + 2.62, -138.35, redTrimMat);
-  addBox(nspGroup, 0.14, 0.76, 0.07, -48.22, SW_Y + 2.98, -138.07, redTrimMat);
-  addBox(nspGroup, 0.14, 0.76, 0.07, -48.22, SW_Y + 2.98, -138.63, redTrimMat);
-  addBox(nspGroup, 0.15, 0.18, 0.5, -48.22, SW_Y + 3.22, -138.35, crispWhiteMat);
-  // Small red-white independence pennant beside North archway post (Photo 2 far right)
-  addBox(nspGroup, 0.04, 1.9, 0.04, -48.18, SW_Y + 1.65, -139.22, crispWhiteMat);
-  addBox(nspGroup, 0.03, 0.24, 0.36, -48.18, SW_Y + 2.48, -139.38, redTrimMat);
-  addBox(nspGroup, 0.03, 0.24, 0.36, -48.18, SW_Y + 2.24, -139.38, crispWhiteMat);
+  // 1:1 Photo-exact Narrow Kampung Gang ("Gapura Gang Utara") directly North of KOST PREMIUM NSP (local z = -137.48 .. -139.22)
+  // Plus adjacent weathered cyan-grey 2-story neighbor house sealing the gap seamlessly to world z = -146.0!
+  const nspGangGroup = new THREE.Group();
+  nspGangGroup.name = 'NspNorthSmallGang';
 
+  const nspFringeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createNspGapuraFringeTexture()) ?? undefined,
+      roughness: 0.72,
+      side: THREE.DoubleSide,
+    })
+  );
+  const nspScallopMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createNspGangScallopedAwningTexture()) ?? undefined,
+      transparent: true,
+      alphaTest: 0.3,
+      roughness: 0.78,
+      side: THREE.DoubleSide,
+    })
+  );
+  const riverStoneWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createDarkRiverStoneWallTexture()) ?? undefined,
+      roughness: 0.94,
+      metalness: 0.02,
+    })
+  );
+  const kampungRoofMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x8b442a, roughness: 0.86, metalness: 0.04 })
+  );
+  const stoolWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9c7b5c, roughness: 0.82 }));
+  const warkopBannerMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createWarkopSukaRasaBannerTexture()) ?? undefined,
+      roughness: 0.44,
+    })
+  );
+  const warkopRedHangMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createWarkopRedHangingSignTexture()) ?? undefined,
+      roughness: 0.42,
+      side: THREE.DoubleSide,
+    })
+  );
+  const warkopGreenWallMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2f7d24, roughness: 0.84, metalness: 0.02 })
+  );
+  const warkopBrightGreenMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x43a047, roughness: 0.78, metalness: 0.02 })
+  );
+  const warkopUpperStuccoMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcbc2ad, roughness: 0.86, metalness: 0.02 })
+  );
+  const warkopRoofFasciaMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x526470, roughness: 0.68, metalness: 0.22 })
+  );
+  const warkopGateBlueGreyMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x78909c, roughness: 0.65, metalness: 0.35 })
+  );
+  const warkopYellowTableMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.48, metalness: 0.06 })
+  );
+  const warkopEggTrayMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb89f7d, roughness: 0.94 })
+  );
+  const warkopCurtainMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd6ccb8, roughness: 0.9 })
+  );
+  const warkopBulbGlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 1.15,
+      roughness: 0.2,
+    })
+  );
+
+  // Gritty damp stained concrete floor leading straight West into the shadowed kampung gang
+  addBox(nspGangGroup, 9.6, 0.12, 1.9, -52.8, SW_Y - 0.06, -138.35, dirtyAlleyFloorMat);
+  // Dark weathered river-stone ("batu kali") left retaining wall + sloping concrete coping rail under NSP stairs (Photos 1 & 2!)
+  addBox(nspGangGroup, 8.2, 4.2, 0.2, -52.3, SW_Y + 2.1, -137.45, weatheredWallMat, true);
+  addBox(nspGangGroup, 7.8, 1.55, 0.24, -52.1, SW_Y + 0.78, -137.52, riverStoneWallMat);
+  const slopedCoping = addBox(nspGangGroup, 7.6, 0.12, 0.28, -51.85, SW_Y + 1.66, -137.54, weatheredWallMat);
+  slopedCoping.rotation.z = -0.21;
+  // Low wooden stool tucked under NSP black stairs behind left white post + 2 horizontal guardrail bars (Photo 1 & 2)
+  addBox(nspGangGroup, 0.34, 0.42, 0.34, -48.55, SW_Y + 0.21, -137.12, stoolWoodMat);
+  for (const gy of [0.46, 0.86]) {
+    addBox(nspGangGroup, 0.48, 0.04, 0.04, -48.44, SW_Y + gy, -137.54, crispWhiteMat);
+  }
+
+  // Photo-exact 3-tier stepped white tubular steel archway ("Gapura Gang Utara", x = -48.22, z = -137.55 .. -139.15)
+  addBox(nspGangGroup, 0.065, 2.52, 0.065, -48.22, SW_Y + 1.26, -137.55, crispWhiteMat);
+  addBox(nspGangGroup, 0.065, 2.52, 0.065, -48.22, SW_Y + 1.26, -139.15, crispWhiteMat);
+  addBox(nspGangGroup, 0.06, 0.06, 1.66, -48.22, SW_Y + 2.42, -138.35, crispWhiteMat);
+  // Symmetrical 3-tier stepped zigzag crown rising into the red-framed center box (Photos 1, 2, 3!)
+  for (const side of [-1, 1] as const) {
+    // Tier 1 horizontal + riser
+    addBox(nspGangGroup, 0.06, 0.06, 0.22, -48.22, SW_Y + 2.52, -138.35 + side * 0.72, crispWhiteMat);
+    addBox(nspGangGroup, 0.06, 0.22, 0.06, -48.22, SW_Y + 2.62, -138.35 + side * 0.62, crispWhiteMat);
+    // Tier 2 horizontal + riser
+    addBox(nspGangGroup, 0.06, 0.06, 0.2, -48.22, SW_Y + 2.72, -138.35 + side * 0.53, crispWhiteMat);
+    addBox(nspGangGroup, 0.06, 0.22, 0.06, -48.22, SW_Y + 2.82, -138.35 + side * 0.44, crispWhiteMat);
+    // Tier 3 horizontal meeting red box
+    addBox(nspGangGroup, 0.06, 0.06, 0.18, -48.22, SW_Y + 2.92, -138.35 + side * 0.36, crispWhiteMat);
+  }
+  // Red-framed central box with dark interior & tattered red-white 17 Agustusan fringe (Photos 1, 2, 3!)
+  addBox(nspGangGroup, 0.1, 0.78, 0.56, -48.22, SW_Y + 2.94, -138.35, darkCharcoalMat);
+  addBox(nspGangGroup, 0.14, 0.07, 0.62, -48.22, SW_Y + 3.32, -138.35, redTrimMat);
+  addBox(nspGangGroup, 0.14, 0.07, 0.62, -48.22, SW_Y + 2.56, -138.35, redTrimMat);
+  addBox(nspGangGroup, 0.14, 0.8, 0.065, -48.22, SW_Y + 2.94, -138.07, redTrimMat);
+  addBox(nspGangGroup, 0.14, 0.8, 0.065, -48.22, SW_Y + 2.94, -138.63, redTrimMat);
+  const fringeFaceF = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.5, 0.7)), nspFringeMat);
+  fringeFaceF.position.set(-48.16, SW_Y + 2.94, -138.35);
+  fringeFaceF.rotation.y = Math.PI / 2;
+  const fringeFaceB = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.5, 0.7)), nspFringeMat);
+  fringeFaceB.position.set(-48.28, SW_Y + 2.94, -138.35);
+  fringeFaceB.rotation.y = -Math.PI / 2;
+  nspGangGroup.add(fringeFaceF, fringeFaceB);
+
+  // Indonesian Red-and-White Flag ("Bendera Merah Putih") draping diagonally from right archway corner (Photos 1, 2, 3!)
+  const flagGrp = new THREE.Group();
+  flagGrp.position.set(-48.16, SW_Y + 2.65, -139.2);
+  const flagPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.018, 0.022, 1.55, 6)), stoolWoodMat);
+  flagPole.position.set(0.14, 0.52, -0.02);
+  flagPole.rotation.z = -0.34;
+  flagGrp.add(flagPole);
+  const redCloth = addBox(flagGrp, 0.025, 0.36, 0.56, 0.28, 0.62, 0.06, redTrimMat);
+  redCloth.rotation.set(0.28, 0.22, -0.18);
+  const whiteCloth = addBox(flagGrp, 0.025, 0.36, 0.56, 0.24, 0.3, 0.14, crispWhiteMat);
+  whiteCloth.rotation.set(0.28, 0.22, -0.18);
+  nspGangGroup.add(flagGrp);
+
+  // Enclosing right (-Z) alley wall + 1:1 Photo-exact 2-story "WARKOP SUKA RASA" building (local z = -139.22 .. -144.60, world z = -140.62 .. -146.00)
+  addBox(nspGangGroup, 8.4, 4.2, 0.2, -52.4, SW_Y + 2.1, -139.25, weatheredWallMat, true);
+
+  const warkopGroup = new THREE.Group();
+  warkopGroup.name = 'WarkopSukaRasaBuilding';
+
+  // FLOOR 2 (y = 3.85..7.15): Recessed weathered beige stucco + slate-blue overhanging flat fascia roof + 2 dark knee brackets + 3-pane curtain window + louver window (Photos 2 & 4!)
+  addBox(warkopGroup, 9.8, 3.2, 5.36, -54.45, SW_Y + 5.25, -141.91, warkopUpperStuccoMat, true);
+  addBox(warkopGroup, 2.6, 0.62, 5.65, -49.15, SW_Y + 6.92, -141.91, warkopRoofFasciaMat, true);
+  addBox(warkopGroup, 2.4, 0.08, 5.5, -49.15, SW_Y + 6.58, -141.91, crispWhiteMat);
+  // 2 dark angled triangular knee brackets supporting overhanging fascia canopy + white vertical PVC downspout (Photo 4!)
+  for (const bz of [-142.35, -144.15]) {
+    addBox(warkopGroup, 0.12, 0.92, 0.1, -49.48, SW_Y + 6.08, bz, darkCharcoalMat);
+    const strut = addBox(warkopGroup, 0.96, 0.1, 0.09, -49.02, SW_Y + 6.18, bz, darkCharcoalMat);
+    strut.rotation.z = 0.68;
+  }
+  const warkopDownspout = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.042, 0.042, 6.6, 8)),
+    crispWhiteMat
+  );
+  warkopDownspout.position.set(-48.32, SW_Y + 3.3, -144.38);
+  warkopGroup.add(warkopDownspout);
+
+  // Left wide 3-pane sliding glass window with beige hanging curtain on right third + balcony rail (Photo 4!)
+  addBox(warkopGroup, 0.12, 1.82, 2.38, -49.52, SW_Y + 5.24, -141.0, darkCharcoalMat);
+  addBox(warkopGroup, 0.14, 1.7, 2.26, -49.5, SW_Y + 5.24, -141.0, darkMetalMat);
+  addBox(warkopGroup, 0.16, 1.66, 0.66, -49.48, SW_Y + 5.24, -141.78, warkopCurtainMat);
+  for (const mz of [-140.58, -141.36]) {
+    addBox(warkopGroup, 0.18, 1.74, 0.045, -49.48, SW_Y + 5.24, mz, darkCharcoalMat);
+  }
+  addBox(warkopGroup, 0.04, 0.04, 2.45, -48.65, SW_Y + 4.46, -142.85, darkMetalMat);
+  // Right vertical dark louvered window with 7 horizontal louvre slats (Photo 4!)
+  addBox(warkopGroup, 0.12, 1.76, 1.12, -49.52, SW_Y + 5.2, -143.4, darkCharcoalMat);
+  for (let li = 0; li < 7; li += 1) {
+    addBox(warkopGroup, 0.16, 0.05, 1.0, -49.48, SW_Y + 4.48 + li * 0.22, -143.4, darkMetalMat);
+  }
+
+  // MAIN WIDE "WARKOP SUKA RASA" FACADE BANNER (real Image 1 poster!) + 4 angled black LED floodlights (Photos 1, 2, 4!)
+  addBox(warkopGroup, 0.08, 1.3, 5.3, -48.12, SW_Y + 3.55, -141.91, darkCharcoalMat, true);
+  const warkopBannerFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.26, 1.26)), warkopBannerMat);
+  warkopBannerFace.position.set(-48.06, SW_Y + 3.55, -141.91);
+  warkopBannerFace.rotation.y = Math.PI / 2;
+  warkopGroup.add(warkopBannerFace);
+  for (const lz of [-140.0, -141.3, -142.6, -143.8]) {
+    addBox(warkopGroup, 0.28, 0.04, 0.04, -48.02, SW_Y + 4.24, lz, darkCharcoalMat);
+    const fl = addBox(warkopGroup, 0.16, 0.12, 0.22, -47.88, SW_Y + 4.24, lz, darkCharcoalMat);
+    fl.rotation.z = -0.35;
+  }
+
+  // GROUND FLOOR LEFT BAY (z = -139.26 .. -140.42): Concrete/steel stairs + pale blue-grey double iron gate + stacked egg trays & trash bags (Photos 2, 3, 5!)
+  for (let st = 0; st < 8; st += 1) {
+    addBox(warkopGroup, 0.34, 0.12, 1.12, -48.62 - st * 0.34, SW_Y + 0.24 + st * 0.28, -139.84, darkCharcoalMat);
+  }
+  // Double pale blue-grey vertical-bar iron security gate (Photo 5!)
+  addBox(warkopGroup, 0.05, 0.05, 1.14, -48.22, SW_Y + 2.7, -139.84, warkopGateBlueGreyMat);
+  addBox(warkopGroup, 0.05, 0.05, 1.14, -48.22, SW_Y + 1.38, -139.84, warkopGateBlueGreyMat);
+  addBox(warkopGroup, 0.05, 0.05, 1.14, -48.22, SW_Y + 0.08, -139.84, warkopGateBlueGreyMat);
+  for (const gz of [-139.28, -139.82, -139.88, -140.4]) {
+    addBox(warkopGroup, 0.055, 2.66, 0.055, -48.22, SW_Y + 1.39, gz, warkopGateBlueGreyMat);
+  }
+  for (let bi = 1; bi <= 9; bi += 1) {
+    const bz = -139.28 - (bi / 10) * 1.12;
+    if (Math.abs(bz - -139.85) < 0.06) continue;
+    addBox(warkopGroup, 0.022, 2.6, 0.022, -48.22, SW_Y + 1.39, bz, warkopGateBlueGreyMat);
+  }
+  // Stacked tan molded cardboard egg trays ("rak telur bertumpuk") + black & white trash sacks right outside the stair gate (Photos 2, 3, 5!)
+  for (let et = 0; et < 8; et += 1) {
+    const tray = addBox(
+      warkopGroup,
+      0.34,
+      0.065,
+      0.34,
+      -47.92 + (et % 2) * 0.02,
+      SW_Y + 0.16 + et * 0.072,
+      -139.56 + ((et % 3) - 1) * 0.025,
+      warkopEggTrayMat
+    );
+    tray.rotation.y = (et - 3.5) * 0.07;
+  }
+  const warkopTrashGeo = trackGeo(new THREE.IcosahedronGeometry(0.24, 1));
+  for (const [tx, ty, tz, sc, isWhite] of [
+    [-47.92, 0.2, -139.96, 1.05, false],
+    [-47.88, 0.22, -140.22, 1.12, true],
+    [-47.96, 0.44, -140.06, 0.85, false],
+  ] as const) {
+    const bag = new THREE.Mesh(warkopTrashGeo, isWhite ? crispWhiteMat : darkCharcoalMat);
+    bag.position.set(tx, SW_Y + ty, tz);
+    bag.scale.set(sc * 1.1, sc * 0.85, sc);
+    warkopGroup.add(bag);
+  }
+
+  // GROUND FLOOR CENTER OPEN DINING BAY (z = -140.45 .. -143.65, Photos 2 & 3!)
+  addBox(warkopGroup, 7.4, 0.12, 3.25, -51.9, SW_Y - 0.05, -142.05, dirtyAlleyFloorMat);
+  addBox(warkopGroup, 0.22, 3.6, 5.36, -55.55, SW_Y + 1.8, -141.91, darkCharcoalMat);
+  // White right interior wall painted with 2 bold bright-green horizontal racing stripes (Photo 3!)
+  addBox(warkopGroup, 7.2, 3.2, 0.16, -52.0, SW_Y + 1.6, -143.65, crispWhiteMat);
+  addBox(warkopGroup, 7.1, 0.28, 0.18, -52.0, SW_Y + 1.08, -143.64, warkopGreenWallMat);
+  addBox(warkopGroup, 7.1, 0.28, 0.18, -52.0, SW_Y + 1.72, -143.64, warkopGreenWallMat);
+  // Bright green upper entry header valance + 6 warm dangling Edison string-light bulbs (Photos 2 & 3!)
+  addBox(warkopGroup, 0.24, 0.42, 3.22, -48.36, SW_Y + 2.74, -142.05, warkopBrightGreenMat);
+  const bulbGeo = trackGeo(new THREE.SphereGeometry(0.042, 8, 6));
+  for (let li = 0; li < 6; li += 1) {
+    const bz = -140.82 - li * 0.5;
+    const cordLen = 0.22 + (li % 3) * 0.09;
+    addBox(warkopGroup, 0.01, cordLen, 0.01, -48.32, SW_Y + 2.72 - cordLen * 0.5, bz, darkCharcoalMat);
+    const bulb = new THREE.Mesh(bulbGeo, warkopBulbGlowMat);
+    bulb.position.set(-48.32, SW_Y + 2.72 - cordLen, bz);
+    warkopGroup.add(bulb);
+  }
+  // Square crimson-red hanging "WARKOP / SUKA RASA" box sign (Photos 2 & 3!)
+  addBox(warkopGroup, 0.08, 0.64, 0.84, -48.34, SW_Y + 2.34, -142.88, redTrimMat);
+  const redHangFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.8, 0.6)), warkopRedHangMat);
+  redHangFace.position.set(-48.29, SW_Y + 2.34, -142.88);
+  redHangFace.rotation.y = Math.PI / 2;
+  warkopGroup.add(redHangFace);
+
+  // 4 Iconic bright-yellow laminated warkop tables with wooden benches & stools (Photos 2 & 3!)
+  for (const [tx, tz] of [
+    [-48.92, -141.18],
+    [-48.92, -143.05],
+    [-50.45, -141.18],
+    [-50.45, -142.95],
+  ] as const) {
+    addBox(warkopGroup, 0.68, 0.05, 1.05, tx, SW_Y + 0.72, tz, warkopYellowTableMat);
+    for (const [lx, lz] of [
+      [-0.28, -0.45],
+      [0.28, -0.45],
+      [-0.28, 0.45],
+      [0.28, 0.45],
+    ] as const) {
+      addBox(warkopGroup, 0.04, 0.72, 0.04, tx + lx, SW_Y + 0.36, tz + lz, darkCharcoalMat);
+    }
+    // Small tabletop table-number stand ("8", "26", "28")
+    addBox(warkopGroup, 0.06, 0.14, 0.09, tx + 0.24, SW_Y + 0.81, tz - 0.18, darkCharcoalMat);
+    // Wooden bench & dark plastic stool
+    addBox(warkopGroup, 0.28, 0.05, 0.92, tx + 0.46, SW_Y + 0.44, tz, stoolWoodMat);
+    addBox(warkopGroup, 0.28, 0.42, 0.28, tx - 0.48, SW_Y + 0.21, tz, darkCharcoalMat);
+  }
+
+  // GROUND FLOOR RIGHT BAY (z = -143.65 .. -144.60): Vibrant grass-green side wall + angled pipe + yellow corner post + side blade sign (Photos 2 & 3!)
+  addBox(warkopGroup, 0.85, 2.95, 0.96, -48.62, SW_Y + 1.48, -144.12, warkopGreenWallMat, true);
+  addBox(warkopGroup, 0.07, 3.1, 0.07, -48.12, SW_Y + 1.55, -144.56, warkopYellowTableMat);
+  const diagPipe = addBox(warkopGroup, 0.06, 2.15, 0.06, -48.16, SW_Y + 1.95, -144.15, darkCharcoalMat);
+  diagPipe.rotation.x = -0.34;
+  // Small projecting green/red side blade sign on North corner (Photo 2 far right)
+  addBox(warkopGroup, 0.62, 0.86, 0.08, -47.92, SW_Y + 3.68, -144.62, warkopGreenWallMat);
+  const sideBladeFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.56, 0.78)), warkopRedHangMat);
+  sideBladeFace.position.set(-47.92, SW_Y + 3.68, -144.67);
+  sideBladeFace.rotation.y = Math.PI;
+  warkopGroup.add(sideBladeFace);
+
+  nspGangGroup.add(warkopGroup);
+
+  // Deep Bandung kampung house & cozy dimly lit warung vista at back of gang (x = -55.8 .. -58.2, Photo 2!)
+  addBox(nspGangGroup, 2.4, 5.2, 2.2, -57.1, SW_Y + 2.6, -138.35, weatheredWallMat, true);
+  addBox(nspGangGroup, 0.14, 1.35, 0.82, -55.88, SW_Y + 3.45, -138.35, darkCharcoalMat);
+  const backHouseRoof = addBox(nspGangGroup, 2.8, 0.16, 2.6, -56.9, SW_Y + 4.95, -138.35, kampungRoofMat);
+  backHouseRoof.rotation.z = -0.32;
+  // Projecting dark shop awning + scalloped white trim ("kanopi bergelombang putih") & warm glowing glass drink cabinet (Photo 2!)
+  const gangAwning = addBox(nspGangGroup, 1.15, 0.08, 1.95, -55.45, SW_Y + 2.38, -138.35, darkCharcoalMat);
+  gangAwning.rotation.z = -0.22;
+  const scallopTrim = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.9, 0.34)), nspScallopMat);
+  scallopTrim.position.set(-54.88, SW_Y + 2.18, -138.35);
+  scallopTrim.rotation.y = Math.PI / 2;
+  nspGangGroup.add(scallopTrim);
+  addBox(nspGangGroup, 0.12, 2.1, 1.85, -55.86, SW_Y + 1.05, -138.35, darkCharcoalMat);
+  addBox(nspGangGroup, 0.45, 1.18, 0.56, -55.62, SW_Y + 0.62, -138.48, warmGlowMat);
+  // Thin black overhead kampung cables crossing behind the archway
+  for (const wy of [2.75, 3.12, 3.48]) {
+    addBox(nspGangGroup, 0.02, 0.02, 1.85, -49.1, SW_Y + wy, -138.35, darkCharcoalMat);
+  }
+
+  nspGroup.add(nspGangGroup);
   group.add(nspGroup);
 
   let disposed = false;
@@ -1696,6 +2268,7 @@ export function buildUnikomNorthNeighborBlock(
     bindPoster(CUANKI_FRONT_POSTER_URL, cuankiHeaderMat);
     bindPoster(CUANKI_SIDE_POSTER_URL, cuankiSideMat);
     bindPoster(BEBEK_REMPAH_POSTER_URL, bebekSignMat);
+    bindPoster(WARKOP_SUKA_RASA_POSTER_URL, warkopBannerMat);
   }
 
   const dispose = () => {

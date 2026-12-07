@@ -3790,7 +3790,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Continuous lush green towering Angsana tree corridor tucked cleanly at East sidewalk edge
   // (1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, Jl. Raden Patah corners & 140m North Betuah corridor!)
   const eastCorridorTrees: number[] = [
-    74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -64.2, -73.8, -84.8, -92.6, -102.5,
+    74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
     -113.4, -125.0, -145.0, -158, -179, -202, -218, -234, -268,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
@@ -3886,17 +3886,21 @@ export function buildDagoToUnikomStreetCorridor(
   const addCatenaryRun = (pts: Array<[number, number]>) => {
     for (let i = 0; i < pts.length; i += 1) {
       const [px, pz] = pts[i];
-      const up = new THREE.Mesh(utilPoleGeo, plainConcreteMat);
-      up.position.set(px, SW_Y + 4.5, pz);
-      streetFurnGroup.add(up);
-      addBox(streetFurnGroup, 1.05, 0.1, 0.1, px, SW_Y + 8.55, pz, darkSlateMat);
-      addBox(streetFurnGroup, 0.8, 0.08, 0.08, px, SW_Y + 7.75, pz, darkSlateMat);
-      // Iconic Bandung rolled fiber-optic cable coil & white Telkom/ISP ODP splitter box strapped to utility pole
-      const coil = new THREE.Mesh(fiberCoilGeo, cableBlackMat);
-      coil.position.set(px - 0.14, SW_Y + 5.75, pz + 0.08);
-      coil.rotation.y = Math.PI / 2;
-      streetFurnGroup.add(coil);
-      addBox(streetFurnGroup, 0.2, 0.32, 0.16, px - 0.16, SW_Y + 4.15, pz, whiteMat);
+      // Replace generic concrete pole at Forklik South edge (z = -63.85) with the photo-exact 3-pole leaning dark-steel cluster
+      const isForklikCluster = Math.abs(px - -30.55) < 0.05 && Math.abs(pz - -63.85) < 0.05;
+      if (!isForklikCluster) {
+        const up = new THREE.Mesh(utilPoleGeo, plainConcreteMat);
+        up.position.set(px, SW_Y + 4.5, pz);
+        streetFurnGroup.add(up);
+        addBox(streetFurnGroup, 1.05, 0.1, 0.1, px, SW_Y + 8.55, pz, darkSlateMat);
+        addBox(streetFurnGroup, 0.8, 0.08, 0.08, px, SW_Y + 7.75, pz, darkSlateMat);
+        // Iconic Bandung rolled fiber-optic cable coil & white Telkom/ISP ODP splitter box strapped to utility pole
+        const coil = new THREE.Mesh(fiberCoilGeo, cableBlackMat);
+        coil.position.set(px - 0.14, SW_Y + 5.75, pz + 0.08);
+        coil.rotation.y = Math.PI / 2;
+        streetFurnGroup.add(coil);
+        addBox(streetFurnGroup, 0.2, 0.32, 0.16, px - 0.16, SW_Y + 4.15, pz, whiteMat);
+      }
 
       if (i < pts.length - 1) {
         const [nx, nz] = pts[i + 1];
@@ -3932,6 +3936,7 @@ export function buildDagoToUnikomStreetCorridor(
     [-30.55, -124.4],
     [-30.55, -113.4],
     [-30.55, -89.5],
+    [-30.55, -63.85],
     [-30.55, -60.0],
     [-30.55, -32.0],
     [-30.55, -18.0],
@@ -3940,6 +3945,113 @@ export function buildDagoToUnikomStreetCorridor(
     [-30.55, 54.0],
     [-30.55, 82.0],
   ]);
+
+  // 1:1 Photo-exact Forklik South clustered leaning dark-steel utility poles + slender front silver pole + ODP boxes + coiled cable loops (Photo 2 & 3!)
+  const forklikPoleCluster = new THREE.Group();
+  forklikPoleCluster.name = 'ForklikSouthUtilityPoleCluster';
+  const clusterPoleRustMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x302620, roughness: 0.84, metalness: 0.36 })
+  );
+  const clusterPoleDarkMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x22201e, roughness: 0.86, metalness: 0.32 })
+  );
+  const clusterOdpGreyMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb4b8be, roughness: 0.62, metalness: 0.14 })
+  );
+  const clusterPosterMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.9 })
+  );
+
+  // Small curbed sidewalk dirt planting bed around the pole cluster base (x = -30.55, z = -63.85)
+  addBox(forklikPoleCluster, 0.95, 0.14, 1.18, -30.55, SW_Y + 0.07, -63.82, plainConcreteMat);
+  addBox(forklikPoleCluster, 0.78, 0.12, 1.0, -30.55, SW_Y + 0.09, -63.82, soilMat);
+
+  // Front slender silver-grey galvanized steel pole right beside the dark-grey gate (Photos 2 & 3)
+  const frontSilverPole = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.045, 0.052, 7.5, 8)),
+    silverPoleMat
+  );
+  frontSilverPole.position.set(-30.15, SW_Y + 3.75, -64.55);
+  const frontSilverBase = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.054, 0.056, 1.65, 8)),
+    darkSlateMat
+  );
+  frontSilverBase.position.set(-30.15, SW_Y + 0.825, -64.55);
+  const frontSilverBand = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.056, 0.056, 0.18, 8)),
+    unikomBlueMat
+  );
+  frontSilverBand.position.set(-30.15, SW_Y + 1.68, -64.55);
+  const frontSmallCoil = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.16, 0.02, 6, 12)),
+    cableBlackMat
+  );
+  frontSmallCoil.position.set(-30.15, SW_Y + 3.25, -64.55);
+  frontSmallCoil.rotation.y = Math.PI / 2;
+  forklikPoleCluster.add(frontSilverPole, frontSilverBase, frontSilverBand, frontSmallCoil);
+
+  // Pole 1 (North vertical dark-rusted steel pole) + peeling poster wrap + ODP box at y = 4.6m
+  const pole1 = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.072, 0.092, 9.0, 8)),
+    clusterPoleRustMat
+  );
+  pole1.position.set(-30.55, SW_Y + 4.5, -64.02);
+  const pole1Poster = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.094, 0.096, 0.72, 8)),
+    clusterPosterMat
+  );
+  pole1Poster.position.set(-30.55, SW_Y + 1.15, -64.02);
+  addBox(forklikPoleCluster, 0.22, 0.3, 0.18, -30.72, SW_Y + 4.6, -64.02, clusterOdpGreyMat);
+  forklikPoleCluster.add(pole1, pole1Poster);
+
+  // Pole 2 (Center heavy dark-rusted pole, slightly leaning) + white band + double thick coiled black fiber-optic cable loops at y = 6.2 & 6.8m
+  const pole2 = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.085, 0.11, 9.1, 8)),
+    clusterPoleDarkMat
+  );
+  pole2.position.set(-30.52, SW_Y + 4.55, -63.84);
+  pole2.rotation.set(0.04, 0, -0.025);
+  const pole2Band = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.106, 0.108, 0.34, 8)),
+    whiteMat
+  );
+  pole2Band.position.set(-30.52, SW_Y + 1.45, -63.84);
+  const bigCoilGeo = trackGeo(new THREE.TorusGeometry(0.32, 0.048, 8, 16));
+  for (const cy of [6.15, 6.8]) {
+    const bc = new THREE.Mesh(bigCoilGeo, cableBlackMat);
+    bc.position.set(-30.72, SW_Y + cy, -63.92);
+    bc.rotation.set(0.18, Math.PI / 2, 0.22);
+    forklikPoleCluster.add(bc);
+  }
+  addBox(forklikPoleCluster, 1.05, 0.09, 0.09, -30.55, SW_Y + 8.55, -63.85, darkSlateMat);
+  addBox(forklikPoleCluster, 0.82, 0.08, 0.08, -30.55, SW_Y + 7.75, -63.85, darkSlateMat);
+  forklikPoleCluster.add(pole2, pole2Band);
+
+  // Pole 3 (South leaning dark-rusted brace pole converging toward Pole 2) + tilted light-grey ODP junction box at y = 5.6m
+  const pole3 = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.075, 0.098, 8.9, 8)),
+    clusterPoleRustMat
+  );
+  pole3.position.set(-30.58, SW_Y + 4.45, -63.52);
+  pole3.rotation.set(-0.085, 0, -0.02);
+  const odpTop = addBox(forklikPoleCluster, 0.28, 0.34, 0.24, -30.42, SW_Y + 5.6, -63.68, clusterOdpGreyMat);
+  odpTop.rotation.z = -0.14;
+  forklikPoleCluster.add(pole3);
+
+  // Spiky tropical ornamental shrub hugging the South side of the pole cluster (Photo 3 right)
+  const poleShrubGeo = trackGeo(new THREE.ConeGeometry(0.26, 0.72, 6));
+  for (const [sx, sy, sz, sc] of [
+    [-30.15, 0.45, -63.55, 1.15],
+    [-30.1, 0.95, -63.5, 0.95],
+    [-30.05, 1.45, -63.48, 0.78],
+    [-29.95, 0.42, -63.3, 1.05],
+  ] as const) {
+    const sh = new THREE.Mesh(poleShrubGeo, grassMat);
+    sh.position.set(sx, SW_Y + sy, sz);
+    sh.scale.set(sc, sc, sc);
+    forklikPoleCluster.add(sh);
+  }
+  streetFurnGroup.add(forklikPoleCluster);
   // Continuous West-side utility pole & overhead power/fiber line spanning the full corridor (flanking Warmindo Betuah & Smart Building cleanly)
   addCatenaryRun([
     [-46.35, -270.0],
@@ -5209,6 +5321,15 @@ export function buildDagoToUnikomStreetCorridor(
     { x: -65.15, y: SW_Y + 0.02, z: -2.4, rotY: Math.PI * 0.5 - 0.1, variant: 'MATIC', bodyHex: 0x334155 },
     { x: -65.2, y: SW_Y + 0.02, z: -1.1, rotY: Math.PI * 0.5 + 0.14, variant: 'SCOOPY_RETRO', bodyHex: 0xe2e8f0 },
     { x: -65.15, y: SW_Y + 0.02, z: 0.1, rotY: Math.PI * 0.5 - 0.05, variant: 'MATIC', bodyHex: 0x1e293b },
+    // 2 dark matte scooters parked snugly along the left corrugated wall of Gang Kecil North of UNIKOM OUT totem (Photos 1 & 2)
+    { x: -50.25, y: SW_Y + 0.02, z: -125.08, rotY: -Math.PI * 0.5 + 0.22, variant: 'MATIC', bodyHex: 0x111827 },
+    { x: -51.95, y: SW_Y + 0.02, z: -125.05, rotY: -Math.PI * 0.5 + 0.18, variant: 'MAXI', bodyHex: 0x18181b },
+    // 5 parked Bandung scooters lined up nose-in along the front curb of Warkop Suka Rasa (Photos 2 & 3)
+    { x: -47.48, y: SW_Y + 0.02, z: -141.75, rotY: -Math.PI * 0.5 + 0.14, variant: 'MATIC', bodyHex: 0x18181b },
+    { x: -47.48, y: SW_Y + 0.02, z: -142.55, rotY: -Math.PI * 0.5 - 0.08, variant: 'MAXI', bodyHex: 0x1e293b },
+    { x: -47.48, y: SW_Y + 0.02, z: -143.35, rotY: -Math.PI * 0.5 + 0.1, variant: 'MATIC', bodyHex: 0x1d4ed8 },
+    { x: -47.48, y: SW_Y + 0.02, z: -144.15, rotY: -Math.PI * 0.5 - 0.12, variant: 'SCOOPY_RETRO', bodyHex: 0x334155 },
+    { x: -47.48, y: SW_Y + 0.02, z: -144.95, rotY: -Math.PI * 0.5 + 0.06, variant: 'MATIC', bodyHex: 0x111827 },
   ];
   const radenPatahBikesGroup = new THREE.Group();
   radenPatahBikesGroup.name = 'DipatiUkurCurbsideBikesBatchGroup';

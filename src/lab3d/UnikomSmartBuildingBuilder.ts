@@ -2677,8 +2677,9 @@ export function buildUnikomSmartBuilding(
       const dirZ = Math.sin(az);
       const isLongArch = s === 0 || s === 3;
       const baseReach = (isLongArch ? 1.05 + rng() * 0.28 : 0.75 + rng() * 0.26);
-      // Cap East (+X) branch spread so sidewalk urn foliage stays strictly inside maxX <= -46.8
-      const eastClampedX = dirX > 0 ? Math.min(dirX * baseReach, 0.36) : dirX * baseReach;
+      // Cap East (+X) and West (-X) branch spread so sidewalk urn foliage stays neat above the urn & clears lawn curb
+      const eastClampedX =
+        dirX > 0 ? Math.min(dirX * baseReach, 0.36) : Math.max(dirX * baseReach, -0.52);
       const spanZ = dirZ * baseReach;
       const peakY = isLongArch ? 1.68 + rng() * 0.26 : 1.24 + rng() * 0.28;
 
@@ -2706,7 +2707,7 @@ export function buildUnikomSmartBuilding(
 
         const tuft = new THREE.Mesh(bonsaiPuffGeo, leafMats[(s + k) % 3]);
         tuft.position.set(
-          Math.min(0.36, fx + (rng() - 0.5) * 0.14),
+          THREE.MathUtils.clamp(fx + (rng() - 0.5) * 0.14, -0.52, 0.36),
           fy + (rng() - 0.5) * 0.1,
           fz + (rng() - 0.5) * 0.14
         );
@@ -2718,7 +2719,7 @@ export function buildUnikomSmartBuilding(
         if ((s + k) % 2 === 1) {
           const bud = new THREE.Mesh(bonsaiPuffGeo, bougainvilleaMat);
           bud.position.set(
-            Math.min(0.4, fx + (rng() - 0.5) * 0.12),
+            THREE.MathUtils.clamp(fx + (rng() - 0.5) * 0.12, -0.52, 0.4),
             fy + 0.08,
             fz + (rng() - 0.5) * 0.12
           );
@@ -2772,9 +2773,10 @@ export function buildUnikomSmartBuilding(
   addCloudBonsaiTree(-56.9, SW_Y + 0.32, -115.0, 1.12, 19, false);
 
   // Segmented low stainless-steel post (h = 0.82m) + sagging metallic silver catenary chain fence
-  // Chains terminate cleanly at the South/North outer rim lugs of each carved stone urn (never passing through pots!)
+  // Chains align 1:1 with the carved stone urns (CHAIN_X === URN_X) and terminate flush on their South/North outer rims
   const urnZs = [-72.8, -82.0, -91.4, -100.8, -110.2] as const;
-  const CHAIN_X = -47.58;
+  const URN_X = -47.02;
+  const CHAIN_X = URN_X;
   const CHAIN_Y = SW_Y + 0.78;
   const URN_RIM_ATTACH_DZ = 0.575;
 
@@ -2804,15 +2806,16 @@ export function buildUnikomSmartBuilding(
     chainFenceGroup.add(chainMesh);
   };
 
-  // Segment 0: South corner post (z = -70.0) -> Urn 1 South rim lug + diagonal anchor chain down to South driveway threshold (Images 1 & 2!)
+  // Segment 0: South corner post (z = -70.0) -> Urn 1 South rim lug + clean horizontal curb return post
   addChainPost(CHAIN_X, lawnZMax);
+  addChainPost(CHAIN_X - 0.55, lawnZMax);
   addChainSpan(
-    new THREE.Vector3(CHAIN_X, CHAIN_Y, lawnZMax),
-    new THREE.Vector3(CHAIN_X, CHAIN_Y, urnZs[0] + URN_RIM_ATTACH_DZ)
+    new THREE.Vector3(CHAIN_X - 0.55, CHAIN_Y, lawnZMax),
+    new THREE.Vector3(CHAIN_X, CHAIN_Y, lawnZMax)
   );
   addChainSpan(
     new THREE.Vector3(CHAIN_X, CHAIN_Y, lawnZMax),
-    new THREE.Vector3(-47.35, SW_Y + 0.12, -69.85)
+    new THREE.Vector3(CHAIN_X, CHAIN_Y, urnZs[0] + URN_RIM_ATTACH_DZ)
   );
 
   // Segments 1..4: Between each adjacent pair of urns (3 equal catenary spans with 2 intermediate posts)
@@ -2833,16 +2836,12 @@ export function buildUnikomSmartBuilding(
     }
   }
 
-  // Segment 5: Urn 5 North rim lug -> North corner post + diagonal anchor chain down to North driveway threshold (Image 5!)
+  // Segment 5: Urn 5 North rim lug -> North corner post (connects seamlessly into wraparound curb posts below!)
   const northCornerZ = lawnZMin + 0.4;
   addChainPost(CHAIN_X, northCornerZ);
   addChainSpan(
     new THREE.Vector3(CHAIN_X, CHAIN_Y, urnZs[urnZs.length - 1] - URN_RIM_ATTACH_DZ),
     new THREE.Vector3(CHAIN_X, CHAIN_Y, northCornerZ)
-  );
-  addChainSpan(
-    new THREE.Vector3(CHAIN_X, CHAIN_Y, northCornerZ),
-    new THREE.Vector3(-47.35, SW_Y + 0.12, -112.95)
   );
 
   // Curved North driveway wraparound posts hugging lawn tip (cleanly South of 1-car exit curve at z = -114.0!)
@@ -2859,7 +2858,7 @@ export function buildUnikomSmartBuilding(
 
   // 5 Carved Dark-Stone Lion/Dragon Pedestal Urns lined evenly as inline anchors along the Smart Building sidewalk chain fence
   urnZs.forEach((uz, idx) => {
-    addOrnateBlackUrn(-46.88, uz, idx + 1);
+    addOrnateBlackUrn(URN_X, uz, idx + 1);
   });
 
   // 11 Rich Multi-Branch Cloud-Pruned Bandung Bonsais framing the widened 54.4m facade (strictly on z = -70.6..-112.4 lawn island!)

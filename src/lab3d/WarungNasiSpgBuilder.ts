@@ -1848,34 +1848,6 @@ export function buildWarungNasiSpg(options: WarungSpgOptions): WarungSpgHandle {
     coil.rotation.y = Math.PI / 2;
     cableGroup.add(coil);
   }
-
-  // 7 sagging catenary black overhead wire strands sweeping across Warung Nasi SPG facade toward UNIKOM Miracle
-  const wireSpecs: Array<{
-    start: [number, number, number];
-    mid: [number, number, number];
-    end: [number, number, number];
-    radius: number;
-  }> = [
-    { start: [-47.55, 8.35, -19.75], mid: [-49.2, 7.82, -22.9], end: [-50.6, 8.2, -25.92], radius: 0.022 },
-    { start: [-47.55, 7.95, -19.75], mid: [-49.1, 7.42, -22.9], end: [-50.5, 7.75, -25.92], radius: 0.02 },
-    { start: [-47.55, 7.55, -19.75], mid: [-49.3, 7.05, -22.9], end: [-50.7, 7.38, -25.92], radius: 0.018 },
-    { start: [-47.55, 6.25, -19.75], mid: [-49.4, 5.72, -22.9], end: [-50.8, 6.08, -25.92], radius: 0.017 },
-    { start: [-47.55, 4.95, -19.75], mid: [-49.5, 4.48, -22.9], end: [-50.9, 4.78, -25.92], radius: 0.016 },
-    { start: [-47.55, 4.48, -19.75], mid: [-49.6, 4.02, -22.9], end: [-50.9, 4.35, -25.92], radius: 0.015 },
-    { start: [-47.55, 4.18, -19.75], mid: [-49.4, 3.85, -22.9], end: [-50.8, 4.05, -25.92], radius: 0.014 },
-  ];
-  for (const w of wireSpecs) {
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(w.start[0], SW_Y + w.start[1], w.start[2]),
-      new THREE.Vector3(w.mid[0], SW_Y + w.mid[1], w.mid[2]),
-      new THREE.Vector3(w.end[0], SW_Y + w.end[1], w.end[2])
-    );
-    const tube = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(curve, 14, w.radius, 5, false)),
-      darkCharcoalMat
-    );
-    cableGroup.add(tube);
-  }
   root.add(cableGroup);
 
   let disposed = false;

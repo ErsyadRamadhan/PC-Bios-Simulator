@@ -391,7 +391,6 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
 
     // Authentic Indonesian Jl. Dipati Ukur / Bandung street landmarks strictly outside asphalt lanes
     expect(street.staticGroup.getObjectByName('DipatiUkurStreetNameSigns')).toBeDefined();
-    expect(street.staticGroup.getObjectByName('DipatiUkurBandungRppjSign')).toBeDefined();
     expect(street.staticGroup.getObjectByName('DipatiUkurIndonesianStreetVibes')).toBeDefined();
     expect(street.staticGroup.getObjectByName('DipatiUkurHalteTmbUnikom')).toBeUndefined();
 

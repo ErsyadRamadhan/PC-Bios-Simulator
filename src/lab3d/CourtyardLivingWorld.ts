@@ -1669,9 +1669,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
 
     const clampedDt = Math.min(0.1, Math.max(0, dtSec));
 
-    // 1) Advance Jl. Dipati Ukur street traffic when running standalone
+    // 1) Advance Jl. Dipati Ukur street traffic when running standalone + distance-cull far traffic vehicles (> 95m in Z)
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
+    }
+    if (playerPos) {
+      const pz = playerPos.z;
+      for (let i = 0; i < trafficAgents.length; i += 1) {
+        const agent = trafficAgents[i];
+        const near = Math.abs(agent.root.position.z - pz) <= 95;
+        if (agent.root.visible !== near) {
+          agent.root.visible = near;
+        }
+      }
     }
 
     // 2) Update all realistic rigged human NPC skeletal animations & pedestrian patrols (distance-culled > 45m!)

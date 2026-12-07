@@ -321,128 +321,6 @@ function createCamelPurplePosterTexture(
 }
 
 /**
- * Photo 3 left gerobak cream & red printed menu front ("SOTO AYAM KHAS MADURA").
- */
-function createSotoGerobakBannerTexture(
-  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
-  const created = makeCanvas(512, 320);
-  if (!created) return null;
-  const { canvas, ctx } = created;
-
-  ctx.fillStyle = '#fdf8ee';
-  ctx.fillRect(0, 0, 512, 320);
-
-  ctx.fillStyle = '#b91c1c';
-  ctx.fillRect(0, 0, 512, 74);
-  ctx.strokeStyle = '#991b1b';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, 504, 312);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fef08a';
-  ctx.font = '900 38px Georgia, serif';
-  ctx.fillText('SOTO AYAM KHAS MADURA', 256, 48);
-
-  // Left itemized menu list
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#991b1b';
-  ctx.font = '900 26px "Segoe UI", Arial, sans-serif';
-  const items = [
-    '• Soto Ayam Biasa',
-    '• Soto Ayam Pisah',
-    '• Soto Ayam Ceker',
-    '• Soto Ayam Kulit / Ati',
-    '• Sate Telur Puyuh',
-  ];
-  items.forEach((item, idx) => {
-    ctx.fillText(item, 24, 118 + idx * 42);
-  });
-
-  // Right stylized steaming bowl graphic
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(404, 198, 72, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = '#dc2626';
-  ctx.stroke();
-
-  ctx.fillStyle = '#eab308';
-  ctx.beginPath();
-  ctx.arc(404, 198, 56, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#fef3c7';
-  ctx.fillRect(368, 178, 34, 18);
-  ctx.fillStyle = '#15803d';
-  ctx.beginPath();
-  ctx.arc(418, 190, 12, 0, Math.PI * 2);
-  ctx.arc(394, 214, 10, 0, Math.PI * 2);
-  ctx.fill();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return trackTex(tex);
-}
-
-/**
- * Photo 3 center gerobak weathered varnished wood & glass showcase with classic painted white lettering.
- */
-function createGlassCartLetteringTexture(
-  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
-  const created = makeCanvas(512, 256);
-  if (!created) return null;
-  const { canvas, ctx } = created;
-
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#5a3822');
-  grad.addColorStop(0.5, '#7c4e2e');
-  grad.addColorStop(1, '#442817');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 256);
-
-  // Subtle glass reflection diagonal streaks
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
-  ctx.beginPath();
-  ctx.moveTo(40, 0);
-  ctx.lineTo(130, 0);
-  ctx.lineTo(40, 256);
-  ctx.lineTo(-20, 256);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(260, 0);
-  ctx.lineTo(320, 0);
-  ctx.lineTo(220, 256);
-  ctx.lineTo(160, 256);
-  ctx.fill();
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f8fafc';
-  ctx.strokeStyle = '#1e1b18';
-  ctx.lineWidth = 4;
-  ctx.font = '900 54px "Segoe UI", Arial, sans-serif';
-  ctx.strokeText('SIOMAY & BATAGOR', 256, 78);
-  ctx.fillText('SIOMAY & BATAGOR', 256, 78);
-
-  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
-  ctx.fillStyle = '#fde68a';
-  ctx.strokeText('KUPAT TAHU BANDUNG', 256, 148);
-  ctx.fillText('KUPAT TAHU BANDUNG', 256, 148);
-
-  ctx.font = 'bold 28px "Segoe UI", Arial, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('ASLI IKAN TENGGIRI • RP 12.000', 256, 212);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return trackTex(tex);
-}
-
-/**
  * Photo 1 far-left bright orange sidewalk snack display cart ("CIRENG / CILOK BANDUNG").
  */
 function createOrangeSnackCartTexture(
@@ -721,8 +599,6 @@ export function buildDipatiUkurHeritageHouses(
   const dijualTex = createDijualSignTexture(trackTex);
   const noParkTex = createNoParkingSignTexture(trackTex);
   const camelPosterTex = createCamelPurplePosterTexture(trackTex);
-  const sotoBannerTex = createSotoGerobakBannerTexture(trackTex);
-  const glassCartTex = createGlassCartLetteringTexture(trackTex);
   const orangeCartTex = createOrangeSnackCartTexture(trackTex);
   const electionPosterTex = createElectionPosterTexture(trackTex);
 
@@ -807,9 +683,6 @@ export function buildDipatiUkurHeritageHouses(
       side: THREE.DoubleSide,
     })
   );
-  const blueTarpMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x4b6b84, roughness: 0.78, metalness: 0.04 })
-  );
   const drumBlueMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.08 })
   );
@@ -822,22 +695,11 @@ export function buildDipatiUkurHeritageHouses(
   const chromeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdce3ea, roughness: 0.22, metalness: 0.84 })
   );
-  const warmBulbMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xfffbeb,
-      emissive: 0xfde68a,
-      emissiveIntensity: 1.35,
-      roughness: 0.2,
-    })
-  );
   const yellowBannerMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 })
   );
   const orangeMetalMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.48, metalness: 0.16 })
-  );
-  const cableBlackMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x121418, roughness: 0.76, metalness: 0.12 })
   );
 
   // High-detail alpha-cutout botanical foliage textures & materials (ZERO low-poly dodecahedron blobs!)
@@ -905,21 +767,6 @@ export function buildDipatiUkurHeritageHouses(
       map: camelPosterTex ?? undefined,
       roughness: 0.44,
       side: THREE.DoubleSide,
-    })
-  );
-  const sotoBannerMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: sotoBannerTex ?? undefined,
-      roughness: 0.48,
-    })
-  );
-  const glassCartMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: glassCartTex ?? undefined,
-      roughness: 0.26,
-      metalness: 0.14,
     })
   );
   const orangeCartMat = trackMat(
@@ -1601,80 +1448,6 @@ export function buildDipatiUkurHeritageHouses(
   camelStand.add(camelFace);
   propsGroup.add(camelStand);
 
-  // Photo 3 Left Gerobak: "SOTO AYAM KHAS MADURA" with spoked bicycle wheels, blue tarp & stool (z = -23.4)
-  const sotoCart = new THREE.Group();
-  sotoCart.name = 'DipatiUkurGerobakSotoMadura';
-  sotoCart.position.set(-30.88, 0, -23.4);
-  addBox(sotoCart, 0.88, 0.88, 1.72, 0, 0.78, 0, warmTimberMat, true, true);
-  addBox(sotoCart, 0.84, 0.68, 1.56, 0, 1.54, 0, windowGlassMat);
-  // Corner timber posts framing glass showcase
-  for (const [cx, cz] of [
-    [-0.42, -0.82],
-    [0.42, -0.82],
-    [-0.42, 0.82],
-    [0.42, 0.82],
-  ] as const) {
-    addBox(sotoCart, 0.055, 1.65, 0.055, cx, 1.18, cz, darkTimberMat);
-  }
-  // Draped blue-grey tarp roof over cart + glowing warm bulb inside showcase
-  const sotoRoof = addBox(sotoCart, 1.18, 0.1, 1.98, 0, 1.94, 0, blueTarpMat, true);
-  sotoRoof.rotation.z = 0.06;
-  addBox(sotoCart, 0.12, 0.12, 0.12, 0, 1.74, 0, warmBulbMat, false, false);
-  // Front cream-and-red printed "SOTO AYAM KHAS MADURA" banner
-  const sotoFront = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.62, 0.84)), sotoBannerMat);
-  sotoFront.position.set(-0.45, 0.8, 0);
-  sotoFront.rotation.y = -Math.PI / 2;
-  sotoCart.add(sotoFront);
-  // Large spoked bicycle wheels + rear caster wheel
-  const bikeWheelGeo = trackGeo(new THREE.TorusGeometry(0.32, 0.035, 6, 14));
-  for (const wx of [-0.46, 0.46]) {
-    const bw = new THREE.Mesh(bikeWheelGeo, tireRubberMat);
-    bw.rotation.y = Math.PI / 2;
-    bw.position.set(wx, 0.34, 0.12);
-    sotoCart.add(bw);
-    // Cross spokes
-    addBox(sotoCart, 0.02, 0.6, 0.02, wx, 0.34, 0.12, silverPoleMat);
-    addBox(sotoCart, 0.02, 0.02, 0.6, wx, 0.34, 0.12, silverPoleMat);
-  }
-  // Small wooden vendor stool sitting right beside the Soto gerobak (Photo 3!)
-  addBox(sotoCart, 0.38, 0.05, 0.38, -0.35, 0.46, 1.24, warmTimberMat, true);
-  for (const [lx, lz] of [
-    [-0.14, -0.14],
-    [0.14, -0.14],
-    [-0.14, 0.14],
-    [0.14, 0.14],
-  ] as const) {
-    addBox(sotoCart, 0.04, 0.46, 0.04, -0.35 + lx, 0.23, 1.24 + lz, darkTimberMat);
-  }
-  propsGroup.add(sotoCart);
-
-  // Photo 3 Center Gerobak: Classic varnished timber & glass "SIOMAY & BATAGOR" cart (z = -19.2)
-  const siomayCart = new THREE.Group();
-  siomayCart.name = 'DipatiUkurGerobakSiomayBatagor';
-  siomayCart.position.set(-30.88, 0, -19.25);
-  addBox(siomayCart, 0.9, 0.96, 1.76, 0, 0.64, 0, darkTimberMat, true, true);
-  addBox(siomayCart, 0.86, 0.78, 1.66, 0, 1.5, 0, warmTimberMat, true);
-  // Painted glass lettering front panel matching Photo 3 center cart
-  const siomayFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.62, 0.76)), glassCartMat);
-  siomayFace.position.set(-0.445, 1.5, 0);
-  siomayFace.rotation.y = -Math.PI / 2;
-  siomayCart.add(siomayFace);
-  // Flat galvanized zinc roof overhang
-  const zincRoof = addBox(siomayCart, 1.22, 0.08, 2.02, 0, 1.94, 0, galvanizedIronMat, true);
-  zincRoof.rotation.z = 0.05;
-  for (const [wx, wz] of [
-    [-0.42, -0.68],
-    [0.42, -0.68],
-    [-0.42, 0.68],
-    [0.42, 0.68],
-  ] as const) {
-    const cw = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 10)), tireRubberMat);
-    cw.rotation.z = Math.PI / 2;
-    cw.position.set(wx, 0.14, wz);
-    siomayCart.add(cw);
-  }
-  propsGroup.add(siomayCart);
-
   // Photo 3 Far-Right white roadside campaign poster board & weathered brown pole (z = -14.7, strictly North of Unikommart -14.2!)
   const rightSignGroup = new THREE.Group();
   rightSignGroup.position.set(-31.32, 0, -14.72);
@@ -1694,30 +1467,6 @@ export function buildDipatiUkurHeritageHouses(
   propsGroup.add(rightSignGroup);
 
   group.add(propsGroup);
-
-  // =========================================================================
-  // 8. DENSE BANDUNG OVERHEAD BLACK UTILITY & FIBER CABLES (z = -46.8 .. -14.3)
-  //    Matching the signature thick dark cable bundles across all 3 Street View photos!
-  // =========================================================================
-  const cableGroup = new THREE.Group();
-  cableGroup.name = 'DipatiUkurHeritageOverheadCables';
-  for (let ci = 0; ci < 7; ci += 1) {
-    const cy = 5.12 + ci * 0.065;
-    const cx = -29.74 + (ci % 3) * 0.04;
-    const sag = 0.14 + (ci % 3) * 0.07;
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(cx, cy, -46.8),
-      new THREE.Vector3(cx - 0.04, cy - sag, -30.55),
-      new THREE.Vector3(cx, cy, -14.3)
-    );
-    cableGroup.add(
-      new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(curve, 16, 0.02, 4, false)),
-        cableBlackMat
-      )
-    );
-  }
-  group.add(cableGroup);
 
   const dispose = () => {
     geometries.forEach((g) => g.dispose());

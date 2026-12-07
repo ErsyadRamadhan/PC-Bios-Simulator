@@ -3080,10 +3080,10 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   asproGroup.name = 'UnikommartAsproBillboard';
   asproGroup.position.set(swInnerLocalX - 0.65, 0.02, -11.6);
   const asproPole = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.055, 0.068, 4.2, 8)),
+    trackGeo(new THREE.CylinderGeometry(0.055, 0.068, 1.78, 8)),
     poleDarkSteelMat
   );
-  asproPole.position.set(0, 2.1, 0);
+  asproPole.position.set(0, 0.89, 0);
   asproPole.castShadow = true;
   asproGroup.add(asproPole);
   addBox(asproGroup, 0.06, 2.4, 1.2, 0, 2.95, 0, darkMetalMat, true, false);
@@ -3236,31 +3236,6 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   highCoil.position.set(poleBaseX - 0.24, 7.25, poleBaseZ);
   highCoil.rotation.y = Math.PI / 2;
   polesGroup.add(baseCoil1, baseCoil2, highCoil);
-
-  // Dense multi-strand sagging overhead black Bandung cables well above 5.78m fascia (y = 7.4..8.8m!)
-  const cableStrands: Array<{ yStart: number; yEnd: number; sag: number; xOff: number; r: number }> = [
-    { yStart: 8.8, yEnd: 8.74, sag: 0.58, xOff: poleBaseX + 0.06, r: 0.022 },
-    { yStart: 8.64, yEnd: 8.58, sag: 0.72, xOff: poleBaseX - 0.04, r: 0.018 },
-    { yStart: 8.48, yEnd: 8.42, sag: 0.62, xOff: poleBaseX - 0.12, r: 0.02 },
-    { yStart: 8.3, yEnd: 8.26, sag: 0.76, xOff: poleBaseX + 0.02, r: 0.016 },
-    { yStart: 8.12, yEnd: 8.08, sag: 0.64, xOff: poleBaseX - 0.08, r: 0.016 },
-    { yStart: 7.94, yEnd: 7.9, sag: 0.56, xOff: poleBaseX - 0.16, r: 0.015 },
-    { yStart: 7.76, yEnd: 7.72, sag: 0.7, xOff: poleBaseX, r: 0.014 },
-    { yStart: 7.58, yEnd: 7.54, sag: 0.5, xOff: poleBaseX - 0.1, r: 0.014 },
-    { yStart: 7.42, yEnd: 7.38, sag: 0.44, xOff: poleBaseX - 0.02, r: 0.014 },
-  ];
-  for (const cs of cableStrands) {
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(cs.xOff, cs.yStart, -13.0),
-      new THREE.Vector3(cs.xOff - 0.08, (cs.yStart + cs.yEnd) * 0.5 - cs.sag, 3.2),
-      new THREE.Vector3(cs.xOff, cs.yEnd, 19.5)
-    );
-    const wire = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(curve, 14, cs.r, 4, false)),
-      cableBlackMat
-    );
-    polesGroup.add(wire);
-  }
   group.add(polesGroup);
 
   // =========================================================================

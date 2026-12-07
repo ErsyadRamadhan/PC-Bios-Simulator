@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
+import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
+
+export interface HitsRadioMainCarSlot {
+  carRoot: THREE.Group;
+  fallbackGroup: THREE.Group;
+  variant: OpenSourceCarVariant;
+  bodyHex: number;
+  targetLength: number;
+}
 
 export interface HitsUnikomRadioMainBuildOptions {
   groundY: number;
@@ -7,6 +16,7 @@ export interface HitsUnikomRadioMainBuildOptions {
 
 export interface HitsUnikomRadioMainHandle {
   group: THREE.Group;
+  carSlots: HitsRadioMainCarSlot[];
   dispose: () => void;
 }
 
@@ -23,66 +33,156 @@ function makeCanvas(width: number, height: number): {
   return { canvas, ctx };
 }
 
-function createHitsUnikomRoofSignTexture(
-  trackTex: (t: THREE.CanvasTexture) => THREE.CanvasTexture
-): THREE.CanvasTexture | null {
-  const created = makeCanvas(1280, 288);
-  if (!created) return null;
-  const { canvas, ctx } = created;
+/**
+ * Builds crisp, bold 2D `THREE.Shape` glyph contours (normalized height = 1.0) for true 3D
+ * extruded channel letters ("HITS UNIKOM" & "RADIO 103.9 FM") — 100% self-contained & jsdom-safe.
+ */
+function createChannelGlyphShape(char: string): { shape: THREE.Shape; width: number } | null {
+  const s = new THREE.Shape();
+  const rectPath = (x0: number, y0: number, x1: number, y1: number) => {
+    const p = new THREE.Path();
+    p.moveTo(x0, y0);
+    p.lineTo(x1, y0);
+    p.lineTo(x1, y1);
+    p.lineTo(x0, y1);
+    p.closePath();
+    return p;
+  };
+  const poly = (pts: ReadonlyArray<readonly [number, number]>) => {
+    s.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i += 1) {
+      s.lineTo(pts[i][0], pts[i][1]);
+    }
+    s.closePath();
+  };
 
-  // Transparent background so alphaTest renders sculpted 3D rooftop channel letters
-  ctx.clearRect(0, 0, 1280, 288);
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-
-  // Top row: bold golden-yellow "HITS" + cobalt-blue "UNIKOM"
-  ctx.font = '900 118px "Arial Black", "Segoe UI", sans-serif';
-
-  ctx.lineWidth = 14;
-  ctx.strokeStyle = '#ffffff';
-  ctx.strokeText('HITS', 255, 102);
-  const hitsGrad = ctx.createLinearGradient(0, 42, 0, 166);
-  hitsGrad.addColorStop(0, '#facc15');
-  hitsGrad.addColorStop(1, '#ea580c');
-  ctx.fillStyle = hitsGrad;
-  ctx.fillText('HITS', 255, 102);
-
-  ctx.strokeStyle = '#ffffff';
-  ctx.strokeText('UNIKOM', 835, 102);
-  const unikomGrad = ctx.createLinearGradient(0, 42, 0, 166);
-  unikomGrad.addColorStop(0, '#2563eb');
-  unikomGrad.addColorStop(1, '#1d4ed8');
-  ctx.fillStyle = unikomGrad;
-  ctx.fillText('UNIKOM', 835, 102);
-
-  // Subtle radio-globe emblem accent inside the 'O' of UNIKOM
-  const emblemX = 955;
-  const emblemY = 98;
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.arc(emblemX, emblemY, 32, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 6;
-  ctx.stroke();
-  ctx.fillStyle = '#38bdf8';
-  ctx.beginPath();
-  ctx.arc(emblemX, emblemY, 17, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Bottom row: crisp bold "RADIO 103.9 FM"
-  ctx.font = '900 72px "Segoe UI", Arial, sans-serif';
-  ctx.lineWidth = 12;
-  ctx.strokeStyle = '#ffffff';
-  ctx.strokeText('RADIO 103.9 FM', 640, 224);
-  ctx.fillStyle = '#1d4ed8';
-  ctx.fillText('RADIO 103.9 FM', 640, 224);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return trackTex(tex);
+  switch (char) {
+    case 'H':
+      poly([
+        [0, 0], [0.22, 0], [0.22, 0.39], [0.52, 0.39], [0.52, 0], [0.74, 0],
+        [0.74, 1], [0.52, 1], [0.52, 0.61], [0.22, 0.61], [0.22, 1], [0, 1],
+      ]);
+      return { shape: s, width: 0.74 };
+    case 'I':
+      poly([[0, 0], [0.24, 0], [0.24, 1], [0, 1]]);
+      return { shape: s, width: 0.24 };
+    case 'T':
+      poly([
+        [0.24, 0], [0.48, 0], [0.48, 0.78], [0.72, 0.78], [0.72, 1], [0, 1], [0, 0.78], [0.24, 0.78],
+      ]);
+      return { shape: s, width: 0.72 };
+    case 'S':
+      poly([
+        [0, 0.16], [0.16, 0], [0.58, 0], [0.72, 0.16], [0.72, 0.44], [0.56, 0.58],
+        [0.24, 0.64], [0.22, 0.78], [0.52, 0.78], [0.54, 0.68], [0.72, 0.72],
+        [0.68, 0.88], [0.54, 1], [0.16, 1], [0.02, 0.84], [0.02, 0.58], [0.18, 0.44],
+        [0.5, 0.38], [0.5, 0.2], [0.2, 0.2], [0.18, 0.3], [0, 0.26],
+      ]);
+      return { shape: s, width: 0.72 };
+    case 'U':
+      poly([
+        [0, 0.2], [0.18, 0], [0.56, 0], [0.74, 0.2], [0.74, 1], [0.52, 1],
+        [0.52, 0.24], [0.44, 0.18], [0.3, 0.18], [0.22, 0.24], [0.22, 1], [0, 1],
+      ]);
+      return { shape: s, width: 0.74 };
+    case 'N':
+      poly([
+        [0, 0], [0.21, 0], [0.21, 0.6], [0.53, 0], [0.74, 0], [0.74, 1],
+        [0.53, 1], [0.53, 0.4], [0.21, 1], [0, 1],
+      ]);
+      return { shape: s, width: 0.74 };
+    case 'K':
+      poly([
+        [0, 0], [0.22, 0], [0.22, 0.38], [0.5, 0], [0.74, 0], [0.4, 0.5],
+        [0.74, 1], [0.49, 1], [0.22, 0.6], [0.22, 1], [0, 1],
+      ]);
+      return { shape: s, width: 0.74 };
+    case 'O':
+    case '0': {
+      const w = char === 'O' ? 0.78 : 0.68;
+      s.absellipse(w * 0.5, 0.5, w * 0.5, 0.5, 0, Math.PI * 2, false, 0);
+      const hole = new THREE.Path();
+      hole.absellipse(w * 0.5, 0.5, w * 0.24, 0.29, 0, Math.PI * 2, true, 0);
+      s.holes.push(hole);
+      return { shape: s, width: w };
+    }
+    case 'M':
+      poly([
+        [0, 0], [0.2, 0], [0.2, 0.62], [0.38, 0.22], [0.52, 0.22], [0.7, 0.62],
+        [0.7, 0], [0.9, 0], [0.9, 1], [0.68, 1], [0.45, 0.48], [0.22, 1], [0, 1],
+      ]);
+      return { shape: s, width: 0.9 };
+    case 'R': {
+      poly([
+        [0, 0], [0.22, 0], [0.22, 0.38], [0.36, 0.38], [0.52, 0], [0.74, 0],
+        [0.56, 0.42], [0.7, 0.56], [0.7, 0.84], [0.54, 1], [0, 1],
+      ]);
+      s.holes.push(rectPath(0.22, 0.58, 0.48, 0.8));
+      return { shape: s, width: 0.74 };
+    }
+    case 'A': {
+      poly([
+        [0, 0], [0.22, 0], [0.28, 0.2], [0.52, 0.2], [0.58, 0], [0.8, 0],
+        [0.52, 1], [0.28, 1],
+      ]);
+      const hole = new THREE.Path();
+      hole.moveTo(0.32, 0.38);
+      hole.lineTo(0.48, 0.38);
+      hole.lineTo(0.4, 0.72);
+      hole.closePath();
+      s.holes.push(hole);
+      return { shape: s, width: 0.8 };
+    }
+    case 'D': {
+      poly([
+        [0, 0], [0.52, 0], [0.74, 0.22], [0.74, 0.78], [0.52, 1], [0, 1],
+      ]);
+      const hole = new THREE.Path();
+      hole.moveTo(0.22, 0.2);
+      hole.lineTo(0.45, 0.2);
+      hole.lineTo(0.52, 0.32);
+      hole.lineTo(0.52, 0.68);
+      hole.lineTo(0.45, 0.8);
+      hole.lineTo(0.22, 0.8);
+      hole.closePath();
+      s.holes.push(hole);
+      return { shape: s, width: 0.74 };
+    }
+    case 'F':
+      poly([
+        [0, 0], [0.22, 0], [0.22, 0.42], [0.56, 0.42], [0.56, 0.62],
+        [0.22, 0.62], [0.22, 0.79], [0.64, 0.79], [0.64, 1], [0, 1],
+      ]);
+      return { shape: s, width: 0.64 };
+    case '1':
+      poly([
+        [0.06, 0], [0.56, 0], [0.56, 0.19], [0.41, 0.19], [0.41, 1], [0.22, 1],
+        [0.04, 0.82], [0.04, 0.64], [0.2, 0.74], [0.2, 0.19], [0.06, 0.19],
+      ]);
+      return { shape: s, width: 0.58 };
+    case '3':
+      poly([
+        [0.02, 0.16], [0.16, 0], [0.54, 0], [0.68, 0.16], [0.68, 0.42], [0.54, 0.52],
+        [0.66, 0.62], [0.66, 0.84], [0.52, 1], [0.16, 1], [0.02, 0.84], [0.18, 0.74],
+        [0.24, 0.8], [0.44, 0.8], [0.46, 0.64], [0.26, 0.6], [0.26, 0.44], [0.46, 0.4],
+        [0.46, 0.2], [0.22, 0.2], [0.16, 0.28],
+      ]);
+      return { shape: s, width: 0.68 };
+    case '9': {
+      poly([
+        [0.06, 0.14], [0.2, 0], [0.54, 0], [0.68, 0.18], [0.68, 0.84], [0.52, 1],
+        [0.16, 1], [0.02, 0.84], [0.02, 0.52], [0.18, 0.38], [0.46, 0.38],
+        [0.46, 0.22], [0.24, 0.2], [0.18, 0.26],
+      ]);
+      s.holes.push(rectPath(0.22, 0.56, 0.46, 0.8));
+      return { shape: s, width: 0.68 };
+    }
+    case '.':
+      poly([[0, 0], [0.2, 0], [0.2, 0.2], [0, 0.2]]);
+      return { shape: s, width: 0.2 };
+    default:
+      return null;
+  }
 }
 
 function createTerracottaTileRoofTextures(
@@ -714,15 +814,46 @@ export function buildHitsUnikomRadioMainStation(
     })
   );
 
-  const roofSignTex = createHitsUnikomRoofSignTexture(trackTex);
-  const roofSignMat = trackMat(
+  // 3D Channel-Letter Materials ("Huruf Timbul 3D" acrylic face + white metallic side returns + speaker O emblem)
+  const channelHitsOrangeMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: roofSignTex ?? undefined,
-      alphaTest: 0.35,
-      side: THREE.DoubleSide,
-      roughness: 0.32,
+      color: 0xf59e0b,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.28,
+      roughness: 0.22,
       metalness: 0.14,
+    })
+  );
+  const channelUnikomBlueMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x2563eb,
+      emissive: 0x1d4ed8,
+      emissiveIntensity: 0.26,
+      roughness: 0.22,
+      metalness: 0.16,
+    })
+  );
+  const channelWhiteSideMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9,
+      roughness: 0.32,
+      metalness: 0.28,
+    })
+  );
+  const speakerNavyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.36,
+      metalness: 0.35,
+    })
+  );
+  const speakerCyanMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.45,
+      roughness: 0.18,
+      metalness: 0.18,
     })
   );
 
@@ -1013,17 +1144,126 @@ export function buildHitsUnikomRadioMainStation(
   addBox(roofAndSignGroup, 3.76, 0.24, 1.88, -14.93, 3.55, 25.96, rearFlatDeckMat, undefined, true);
   addBox(roofAndSignGroup, 3.84, 0.14, 1.94, -14.93, 3.72, 25.96, brightWhiteMat);
 
-  // Prominent 6.8m x 1.38m Rooftop "HITS UNIKOM RADIO 103.9 FM" Channel-Letter Sign
-  const signPlane = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(6.8, 1.38)),
-    roofSignMat
+  // Prominent 3D Extruded Channel-Letter Rooftop Sign ("HITS UNIKOM / RADIO 103.9 FM" — Huruf Timbul 3D!)
+  const channelSignGroup = new THREE.Group();
+  channelSignGroup.name = 'HitsRadio3DChannelSign';
+  channelSignGroup.position.set(-22.58, 3.92, 30.15);
+  channelSignGroup.rotation.y = -Math.PI / 2;
+
+  const glyphGeoCache = new Map<string, { geo: THREE.ExtrudeGeometry; width: number }>();
+  const getExtrudedGlyph = (ch: string, depth: number) => {
+    const key = `${ch}|${depth.toFixed(3)}`;
+    const cached = glyphGeoCache.get(key);
+    if (cached) return cached;
+    const def = createChannelGlyphShape(ch);
+    if (!def) return null;
+    const geo = trackGeo(
+      new THREE.ExtrudeGeometry(def.shape, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.01,
+        bevelSegments: 1,
+        curveSegments: 8,
+      })
+    );
+    const entry = { geo, width: def.width };
+    glyphGeoCache.set(key, entry);
+    return entry;
+  };
+
+  const add3DChannelRow = (
+    segments: ReadonlyArray<{ text: string; faceMat: THREE.Material; speakerO?: boolean }>,
+    yBottom: number,
+    letterHeight: number,
+    extrudeDepth: number,
+    letterSpacing: number
+  ) => {
+    const items: Array<{ ch: string; width: number; faceMat: THREE.Material; speakerO?: boolean }> = [];
+    let totalW = 0;
+    for (const seg of segments) {
+      for (const ch of seg.text) {
+        if (ch === ' ') {
+          items.push({ ch: ' ', width: 0.36, faceMat: seg.faceMat });
+          totalW += 0.36 * letterHeight + letterSpacing;
+          continue;
+        }
+        const g = getExtrudedGlyph(ch, extrudeDepth / letterHeight);
+        if (!g) continue;
+        items.push({ ch, width: g.width, faceMat: seg.faceMat, speakerO: seg.speakerO && ch === 'O' });
+        totalW += g.width * letterHeight + letterSpacing;
+      }
+    }
+    totalW = Math.max(0, totalW - letterSpacing);
+
+    let cursorX = -totalW * 0.5;
+    for (const item of items) {
+      if (item.ch === ' ') {
+        cursorX += item.width * letterHeight + letterSpacing;
+        continue;
+      }
+      const g = getExtrudedGlyph(item.ch, extrudeDepth / letterHeight);
+      if (!g) continue;
+      const mesh = new THREE.Mesh(g.geo, [item.faceMat, channelWhiteSideMat]);
+      mesh.scale.setScalar(letterHeight);
+      mesh.position.set(cursorX, yBottom, -extrudeDepth * 0.5);
+      mesh.castShadow = true;
+      channelSignGroup.add(mesh);
+
+      // Sculpted 3D circular speaker/radio-globe emblem nested inside the 'O' of UNIKOM
+      if (item.speakerO) {
+        const cx = cursorX + item.width * letterHeight * 0.5;
+        const cy = yBottom + letterHeight * 0.5;
+        const outerRing = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(letterHeight * 0.32, letterHeight * 0.32, extrudeDepth * 0.82, 16)),
+          speakerNavyMat
+        );
+        outerRing.rotation.x = Math.PI / 2;
+        outerRing.position.set(cx, cy, 0.01);
+        const cyanCone = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(letterHeight * 0.16, letterHeight * 0.2, extrudeDepth * 0.96, 16)),
+          speakerCyanMat
+        );
+        cyanCone.rotation.x = Math.PI / 2;
+        cyanCone.position.set(cx, cy, 0.018);
+        channelSignGroup.add(outerRing, cyanCone);
+      }
+
+      cursorX += item.width * letterHeight + letterSpacing;
+    }
+  };
+
+  // Top Row: Bold 3D "HITS" (gold-orange) + "UNIKOM" (cobalt-blue with 3D speaker O)
+  add3DChannelRow(
+    [
+      { text: 'HITS  ', faceMat: channelHitsOrangeMat },
+      { text: 'UNIKOM', faceMat: channelUnikomBlueMat, speakerO: true },
+    ],
+    0.04,
+    0.62,
+    0.14,
+    0.09
   );
-  signPlane.rotation.y = -Math.PI / 2;
-  signPlane.position.set(-22.58, 3.92, 30.15);
-  roofAndSignGroup.add(signPlane);
-  // Slim rear dark steel struts anchoring channel-letter frame into terracotta roof
+  // Bottom Row: Crisp 3D "RADIO 103.9 FM" (cobalt-blue)
+  add3DChannelRow(
+    [{ text: 'RADIO 103.9 FM', faceMat: channelUnikomBlueMat }],
+    -0.54,
+    0.36,
+    0.1,
+    0.055
+  );
+
+  // Horizontal dark-steel carrier rails behind both 3D letter rows connecting cleanly to roof struts
+  addBox(channelSignGroup, 6.2, 0.055, 0.055, 0, 0.34, -0.095, darkMetalMat);
+  addBox(channelSignGroup, 4.5, 0.045, 0.055, 0, -0.36, -0.075, darkMetalMat);
+  for (const rx of [-2.55, 0, 2.55]) {
+    addBox(channelSignGroup, 0.05, 0.78, 0.05, rx, -0.02, -0.1, darkMetalMat);
+  }
+  roofAndSignGroup.add(channelSignGroup);
+
+  // Slim rear dark steel struts anchoring 3D channel-letter frame into terracotta roof
   for (const sz of [27.6, 30.15, 32.7]) {
-    addBox(roofAndSignGroup, 0.85, 0.05, 0.05, -22.15, 3.65, sz, darkMetalMat);
+    addBox(roofAndSignGroup, 0.85, 0.05, 0.05, -22.12, 3.65, sz, darkMetalMat);
   }
 
   group.add(roofAndSignGroup);
@@ -1066,9 +1306,13 @@ export function buildHitsUnikomRadioMainStation(
   barrel.castShadow = true;
   propsGroup.add(barrel);
 
-  // Sculpted realistic white Honda Brio hatchback parked inside the widened recessed alcove (x = -19.8, z = 21.6)
+  // Real textured 3D GLB white hatchback parked inside the widened recessed alcove (x = -19.8, z = 21.6)
+  const carSlots: HitsRadioMainCarSlot[] = [];
+  const brioCarRoot = new THREE.Group();
+  brioCarRoot.position.set(-19.8, 0.06, 21.6);
+  brioCarRoot.rotation.y = -Math.PI / 2; // GLB nose faces +Z -> rotated -90 deg faces West (-X)
   const brio = new THREE.Group();
-  brio.position.set(-19.8, 0.06, 21.6);
+  brio.rotation.y = Math.PI / 2; // Keep procedural fallback aligned West (-X) before GLB swaps in
   const brioShape = new THREE.Shape();
   brioShape.moveTo(-1.76, 0.28);
   brioShape.lineTo(-1.74, 0.64);
@@ -1136,7 +1380,15 @@ export function buildHitsUnikomRadioMainStation(
       brio.add(w);
     }
   }
-  propsGroup.add(brio);
+  brioCarRoot.add(brio);
+  propsGroup.add(brioCarRoot);
+  carSlots.push({
+    carRoot: brioCarRoot,
+    fallbackGroup: brio,
+    variant: 'HATCHBACK',
+    bodyHex: 0xf1f5f9,
+    targetLength: 3.75,
+  });
 
   // 2 sculpted Indonesian matic scooters tucked into the inner recessed corner (z = 24.4 / 24.5)
   const scTireGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.21, 0.11, 16));
@@ -1240,5 +1492,5 @@ export function buildHitsUnikomRadioMainStation(
     textures.forEach((t) => t.dispose());
   };
 
-  return { group, dispose };
+  return { group, carSlots, dispose };
 }

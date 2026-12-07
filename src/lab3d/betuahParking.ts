@@ -5,9 +5,17 @@ import {
   createOpenSourceMotorcycleManager,
   type OpenSourceBikeVariant,
 } from './OpenSourceMotorcycleLoader';
+import {
+  batchStaticMeshes,
+  expandMultiMaterialMeshes,
+  freezeStaticTransforms,
+  type ExpandMultiMaterialResult,
+  type StaticBatchResult,
+} from './scenePerfUtils';
 
 export interface BetuahParkingHandle {
   group: THREE.Group;
+  assetsReady: Promise<void>;
   dispose: () => void;
 }
 
@@ -546,8 +554,12 @@ export function buildBetuahMotorcycleParking(
       castShadow: false,
     });
 
-    root.add(bikeRoot);
+    bikesSubGroup.add(bikeRoot);
   };
+
+  const bikesSubGroup = new THREE.Group();
+  bikesSubGroup.name = 'BetuahBikesSubGroup';
+  root.add(bikesSubGroup);
 
   // =========================================================================
   // 4. 14 INDONESIAN MOTORCYCLES (CENTER ENTRANCE x in [38.6, 41.4] CLEAR!)
@@ -715,7 +727,19 @@ export function buildBetuahMotorcycleParking(
         : spec;
     addMotorcycle(adjustedSpec, idx);
   }
-  motorcycleManager.startLoading();
+  let disposed = false;
+  let bikesExpand: ExpandMultiMaterialResult | null = null;
+  let bikesBatch: StaticBatchResult | null = null;
+  const assetsReady = motorcycleManager.startLoading().then(() => {
+    if (disposed) return;
+    // Collapse 14 multi-material GLB scooters (~178 -> ~12 draw calls) while preserving named canopy/curb/cone groups
+    bikesExpand = expandMultiMaterialMeshes(bikesSubGroup);
+    bikesBatch = batchStaticMeshes(bikesSubGroup, {
+      includeNamedMeshes: true,
+      batchNamePrefix: 'BetuahBikesBatch',
+    });
+    freezeStaticTransforms(bikesSubGroup);
+  });
 
   // =========================================================================
   // 5. STOREFRONT COLUMNS (FLUSH AT BUILDING / REAR SIDEWALK), CURB, LINES & CONES
@@ -824,8 +848,12 @@ export function buildBetuahMotorcycleParking(
 
   return {
     group: root,
+    assetsReady,
     dispose: () => {
+      disposed = true;
       parent.remove(root);
+      bikesBatch?.dispose();
+      bikesExpand?.dispose();
       motorcycleManager.dispose();
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();

@@ -539,6 +539,12 @@ export class LabSceneEngine {
   private clubAmbienceActive = false;
   private lastClubProximity = 0;
   private isOutsideKampusDago = false;
+  private preloadListeners = new Set<(state: { stage: string; detail: string; done: boolean }) => void>();
+  private preloadState: { stage: string; detail: string; done: boolean } = {
+    stage: 'Memuat Dunia Bandung & UNIKOM',
+    detail: 'Menyiapkan peta Jl. Dipati Ukur, Kampus Dago & Warmindo Betuah',
+    done: false,
+  };
   private lastCiscoPortsRef: readonly { id: string; adminUp: boolean }[] | null = null;
   private cachedCiscoPortUpMap: Record<string, boolean> = {};
 
@@ -1142,6 +1148,23 @@ export class LabSceneEngine {
     }
   }
 
+  public onPreloadProgress(
+    cb: (state: { stage: string; detail: string; done: boolean }) => void
+  ): () => void {
+    this.preloadListeners.add(cb);
+    cb(this.preloadState);
+    return () => {
+      this.preloadListeners.delete(cb);
+    };
+  }
+
+  private emitPreloadProgress(stage: string, detail: string, done: boolean): void {
+    this.preloadState = { stage, detail, done };
+    for (const cb of this.preloadListeners) {
+      cb(this.preloadState);
+    }
+  }
+
   private async runPreloadAndShaderWarmup(): Promise<void> {
     const nextFrame = () =>
       new Promise<void>((resolve) => {
@@ -1155,12 +1178,32 @@ export class LabSceneEngine {
     await nextFrame();
     if (this.disposed) return;
 
-    // Wait for critical courtyard GLBs (cars, bikes, trees, rigged NPCs) in the background with a 5.5s guard
-    const assetsPromise = this.courtyardHandle?.assetsReady ?? Promise.resolve();
+    // 1. Build embedded 3D Warmindo Betuah upfront during loading screen (prevents 8.9s mid-game hitch at z = -125!)
+    this.emitPreloadProgress(
+      'Menyiapkan Warmindo Betuah & Jl. Dipati Ukur',
+      'Membangun geometri 3D seluruh zona Bandung sebelum mulai',
+      false
+    );
+    this.ensureBetuahBuilt();
+    if (this.betuahHandle) {
+      this.betuahHandle.group.visible = false;
+    }
+
+    await nextFrame();
+    if (this.disposed) return;
+
+    // 2. Wait for all 3D GLB assets (cars, bikes, trees, NPCs, Betuah props) with an 18s safety timeout
+    this.emitPreloadProgress(
+      'Memuat Model 3D & Aset Kendaraan',
+      'Mengunduh mobil, motor, NPC, dan interior Warmindo Betuah...',
+      false
+    );
+    const courtyardAssets = this.courtyardHandle?.assetsReady ?? Promise.resolve();
+    const betuahAssets = this.betuahHandle?.assetsReady ?? Promise.resolve();
     await Promise.race([
-      assetsPromise,
+      Promise.allSettled([courtyardAssets, betuahAssets]),
       new Promise<void>((resolve) => {
-        setTimeout(resolve, 5500);
+        setTimeout(resolve, 18000);
       }),
     ]);
     if (this.disposed) return;
@@ -1168,23 +1211,72 @@ export class LabSceneEngine {
     await nextFrame();
     if (this.disposed) return;
 
-    // Pre-compile all indoor + courtyard + Dago/Dipati Ukur shaders & shadow maps upfront in the background
+    // 3. Pre-compile ALL shaders & pre-render 4 viewpoints across Lab, Kampus Dago, UNIKOM & Betuah to warm GPU/textures
     if (this.webglRenderer) {
+      this.emitPreloadProgress(
+        'Mengompilasi Shader & Render GPU Semua Zona',
+        'Menghilangkan lag saat jalan ke UNIKOM & Warmindo Betuah...',
+        false
+      );
       try {
+        const prevRoomVis = this.roomHandle?.group.visible ?? true;
+        const prevWorkstationsVis = this.workstations?.group.visible ?? true;
         const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
+        const prevBetuahVis = this.betuahHandle?.group.visible ?? false;
+        const savedCamPos = this.camera.position.clone();
+        const savedCamQuat = this.camera.quaternion.clone();
+
+        if (this.roomHandle) this.roomHandle.group.visible = true;
+        if (this.workstations) this.workstations.group.visible = true;
         if (this.courtyardHandle) {
           this.courtyardHandle.group.visible = true;
+          this.courtyardHandle.setForceAllVisibleForWarmup(true);
         }
+        if (this.betuahHandle) this.betuahHandle.group.visible = true;
+
         this.webglRenderer.compile(this.scene, this.camera);
         this.webglRenderer.shadowMap.needsUpdate = true;
-        this.webglRenderer.render(this.scene, this.camera);
+
+        // Sweep 4 key world viewpoints so ANGLE/D3D11 uploads every texture, VAO, and pipeline state upfront
+        const warmupViews: ReadonlyArray<{ pos: [number, number, number]; look: [number, number, number] }> = [
+          { pos: [0, 1.75, 2.2], look: [0, 1.5, -5.0] }, // 1. Lab Komputer UNIKOM
+          { pos: [-2.0, 3.4, 22.0], look: [-2.0, 2.2, 42.0] }, // 2. Kampus Dago & Lapang Parkir
+          { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.8, -65.0], look: [-42.0 + DIPATI_UKUR_SHIFT_X, 3.8, -125.0] }, // 3. Jl. Dipati Ukur & UNIKOM Smart Building
+          { pos: [-39.5 + DIPATI_UKUR_SHIFT_X, 3.2, -259.0], look: [-52.0 + DIPATI_UKUR_SHIFT_X, 2.4, -259.0] }, // 4. Warmindo Betuah
+        ];
+        for (const view of warmupViews) {
+          if (this.disposed) break;
+          this.camera.position.set(view.pos[0], view.pos[1], view.pos[2]);
+          this.camera.lookAt(view.look[0], view.look[1], view.look[2]);
+          this.camera.updateMatrixWorld(true);
+          this.webglRenderer.render(this.scene, this.camera);
+          await nextFrame();
+        }
+
+        // Restore camera pose & normal distance culling
+        this.camera.position.copy(savedCamPos);
+        this.camera.quaternion.copy(savedCamQuat);
+        this.camera.updateMatrixWorld(true);
+        if (this.roomHandle) this.roomHandle.group.visible = prevRoomVis;
+        if (this.workstations) this.workstations.group.visible = prevWorkstationsVis;
         if (this.courtyardHandle) {
+          this.courtyardHandle.setForceAllVisibleForWarmup(false);
           this.courtyardHandle.group.visible = prevCourtyardVis;
         }
+        if (this.betuahHandle) this.betuahHandle.group.visible = prevBetuahVis;
         this.shadowDirty = true;
+        this.pushPerfLog('INFO', 'WARMUP', 'Pre-render & kompilasi shader seluruh zona selesai saat loading screen');
       } catch {
         // Ignore WebGL warmup errors on constrained GPUs
       }
+    }
+
+    if (!this.disposed) {
+      this.emitPreloadProgress(
+        'Siap Masuk Simulasi',
+        'Semua aset 3D & shader telah siap',
+        true
+      );
     }
   }
 
@@ -4282,7 +4374,7 @@ export class LabSceneEngine {
       this.workstations.group.visible = showLabInterior;
     }
     if (this.betuahHandle) {
-      this.betuahHandle.group.visible = inBetuah || this.playerPos.z < -105;
+      this.betuahHandle.group.visible = inBetuah || this.playerPos.z < -150;
     }
     if (!inBetuah) {
       if (this.betuahTvCssObject) {
@@ -5885,15 +5977,15 @@ export class LabSceneEngine {
           }
         }
       }
-      // Lazy-build & distance-cull embedded 3D Warmindo Betuah at z = -259.0 (zero draw calls when inside Lab / Kampus Dago!)
-      if ((lab.activeLocation === 'BETUAH' || this.playerPos.z < -125) && !this.betuahHandle) {
+      // Embedded 3D Warmindo Betuah at z = -259.0 (pre-built on loading screen; distance-culled until z < -150, hysteresis > -138!)
+      if ((lab.activeLocation === 'BETUAH' || this.playerPos.z < -150) && !this.betuahHandle) {
         this.ensureBetuahBuilt();
       }
       if (this.betuahHandle) {
-        if (!this.betuahHandle.group.visible && (lab.activeLocation === 'BETUAH' || this.playerPos.z < -105)) {
+        if (!this.betuahHandle.group.visible && (lab.activeLocation === 'BETUAH' || this.playerPos.z < -150)) {
           this.betuahHandle.group.visible = true;
           this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D VISIBLE (mendekati ujung Utara DU)');
-        } else if (this.betuahHandle.group.visible && lab.activeLocation !== 'BETUAH' && this.playerPos.z > -95) {
+        } else if (this.betuahHandle.group.visible && lab.activeLocation !== 'BETUAH' && this.playerPos.z > -138) {
           this.betuahHandle.group.visible = false;
           this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D CULLED (jauh di Selatan)');
         }

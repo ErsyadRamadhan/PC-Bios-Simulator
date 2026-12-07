@@ -5,6 +5,17 @@ import {
   createCrossedBotanicalCardGeometry,
 } from './CourtyardVisualAssets';
 import { DIPATI_UKUR_SHIFT_X } from './labLayout';
+import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
+
+const HITS_RADIO_BILLBOARD_POSTER_URL = '/textures/unikom/poster_hits_radio_billboard.jpg';
+
+export interface HitsRadioCarSlot {
+  carRoot: THREE.Group;
+  fallbackGroup: THREE.Group;
+  variant: OpenSourceCarVariant;
+  bodyHex: number;
+  targetLength: number;
+}
 
 export interface HitsUnikomRadioBuildOptions {
   groundY: number;
@@ -12,6 +23,7 @@ export interface HitsUnikomRadioBuildOptions {
 
 export interface HitsUnikomRadioHandle {
   group: THREE.Group;
+  carSlots: HitsRadioCarSlot[];
   dispose: () => void;
 }
 
@@ -616,9 +628,14 @@ export function buildHitsUnikomRadioBuilding(
   const sharedRimGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.225, 16));
   const sharedHubGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.055, 0.235, 10));
 
+  const carSlots: HitsRadioCarSlot[] = [];
+
   const addParkedCar = (cz: number, bodyHex: number, isMpv: boolean) => {
+    const carRoot = new THREE.Group();
+    carRoot.position.set(-25.32, 0.06, cz);
+    carRoot.rotation.y = -Math.PI / 2; // GLB nose faces +Z -> rotated -90 deg faces West (-X)
     const car = new THREE.Group();
-    car.position.set(-25.32, 0.06, cz);
+    car.rotation.y = Math.PI / 2; // Keep procedural fallback aligned West (-X) before GLB swaps in
     const paintMat = trackMat(
       new THREE.MeshPhysicalMaterial({
         color: bodyHex,
@@ -722,10 +739,17 @@ export function buildHitsUnikomRadioBuilding(
         car.add(tire);
       }
     }
-    apronGroup.add(car);
+    carRoot.add(car);
+    apronGroup.add(carRoot);
+    carSlots.push({
+      carRoot,
+      fallbackGroup: car,
+      variant: isMpv ? 'MPV' : 'HATCHBACK',
+      bodyHex,
+      targetLength: isMpv ? 4.2 : 4.05,
+    });
   };
-  addParkedCar(16.5, 0xcad0d8, true); // Silver MPV in front of blue HIMA veranda (Image 3 left-center)
-  addParkedCar(21.1, 0xe2e8f0, false); // Crisp silver/white crossover in front of billboard (Image 3 right-center)
+  addParkedCar(21.1, 0xe2e8f0, false); // Crisp silver/white crossover in front of billboard (real textured 3D GLB!)
 
   group.add(apronGroup);
 
@@ -861,15 +885,15 @@ export function buildHitsUnikomRadioBuilding(
     addBox(billboardGroup, 0.28, 0.08, 0.08, -23.22, 3.85, pz, royalBlueMat);
   }
 
-  addBox(billboardGroup, 0.08, 2.56, 4.46, -23.34, 3.12, 20.25, darkSteelMat, undefined, true);
-  // Crisp thin brushed-aluminum outer bezel molding around billboard
-  addBox(billboardGroup, 0.11, 0.05, 4.52, -23.35, 4.41, 20.25, silverRimMat);
-  addBox(billboardGroup, 0.11, 0.05, 4.52, -23.35, 1.83, 20.25, silverRimMat);
+  addBox(billboardGroup, 0.08, 2.56, 4.46, -23.42, 3.12, 20.25, darkSteelMat, undefined, true);
+  // Crisp thin brushed-aluminum outer bezel molding around billboard (shifted cleanly in front of royal-blue veranda fascia!)
+  addBox(billboardGroup, 0.11, 0.05, 4.52, -23.43, 4.41, 20.25, silverRimMat);
+  addBox(billboardGroup, 0.11, 0.05, 4.52, -23.43, 1.83, 20.25, silverRimMat);
   // Two overhead spotlight bracket arms illuminating the billboard
   for (const lz of [19.15, 21.35]) {
-    addBox(billboardGroup, 0.42, 0.035, 0.035, -23.56, 4.43, lz, darkSteelMat);
-    addBox(billboardGroup, 0.12, 0.06, 0.16, -23.76, 4.4, lz, darkSteelMat);
-    addBox(billboardGroup, 0.1, 0.02, 0.14, -23.76, 4.365, lz, porchLightMat);
+    addBox(billboardGroup, 0.42, 0.035, 0.035, -23.64, 4.43, lz, darkSteelMat);
+    addBox(billboardGroup, 0.12, 0.06, 0.16, -23.84, 4.4, lz, darkSteelMat);
+    addBox(billboardGroup, 0.1, 0.02, 0.14, -23.84, 4.365, lz, porchLightMat);
   }
 
   const billboardFace = new THREE.Mesh(
@@ -877,7 +901,7 @@ export function buildHitsUnikomRadioBuilding(
     billboardMat
   );
   billboardFace.rotation.y = -Math.PI / 2;
-  billboardFace.position.set(-23.39, 3.12, 20.25);
+  billboardFace.position.set(-23.47, 3.12, 20.25);
   billboardGroup.add(billboardFace);
 
   group.add(billboardGroup);
@@ -911,11 +935,41 @@ export function buildHitsUnikomRadioBuilding(
 
   group.add(roofGroup);
 
+  // Load real high-res Hits Unikom Radio 103.9 FM billboard poster texture (keeping procedural canvas as instant fallback)
+  let disposed = false;
+  const canLoadExternalPoster =
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '');
+  if (canLoadExternalPoster) {
+    const posterLoader = new THREE.TextureLoader();
+    posterLoader.load(
+      HITS_RADIO_BILLBOARD_POSTER_URL,
+      (loadedTex) => {
+        if (disposed) {
+          loadedTex.dispose();
+          return;
+        }
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        loadedTex.anisotropy = 8;
+        loadedTex.needsUpdate = true;
+        trackTex(loadedTex);
+        billboardMat.map = loadedTex;
+        billboardMat.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback texture on network error
+      }
+    );
+  }
+
   const dispose = () => {
+    disposed = true;
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
   };
 
-  return { group, dispose };
+  return { group, carSlots, dispose };
 }

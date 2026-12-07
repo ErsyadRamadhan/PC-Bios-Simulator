@@ -118,17 +118,7 @@ export function App() {
   const setLecturerModal = useLabStore((s) => s.setLecturerModal);
   const setActiveAnnouncement = useLabStore((s) => s.setActiveAnnouncement);
 
-  // Deliberate fixed 5-second GTA loading screen on initial web entry (decoupled from actual WebGL load time)
-  useEffect(() => {
-    const isJsdomRuntime =
-      typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
-    if (isJsdomRuntime) return;
-    return startFixedIntroLoadingTimer((progress) => {
-      useLabStore.getState().setSceneLoadProgress(progress);
-    });
-  }, []);
-
-  // Initialize 3D Computer Laboratory WebGL + CSS3D Scene
+  // Initialize 3D Computer Laboratory WebGL + CSS3D Scene & coordinate GTA loading screen until ALL shaders/zones are pre-rendered
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -139,7 +129,59 @@ export function App() {
     setProjectorMountEl(engine.projectorMountEl);
     setBetuahTvMountEl(engine.betuahTvMountEl);
 
+    const isJsdomRuntime =
+      typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    let stopTimer: (() => void) | null = null;
+    let unsubPreload: (() => void) | null = null;
+
+    if (!isJsdomRuntime) {
+      let timerDone = false;
+      let preloadState = {
+        stage: 'Mengompilasi Shader & Render GPU Semua Zona',
+        detail: 'Menyiapkan seluruh peta Lab, Jl. Dipati Ukur & Warmindo Betuah...',
+        done: false,
+      };
+      const syncLoading = (timerProgress?: ReturnType<typeof useLabStore.getState>['sceneLoadProgress']) => {
+        if (timerDone && preloadState.done) {
+          useLabStore.getState().setSceneLoadProgress({
+            ready: true,
+            percent: 100,
+            stage: 'Siap Masuk Simulasi',
+            detail: 'Selamat datang di Lab UNIKOM Bandung',
+          });
+          return;
+        }
+        if (timerDone && !preloadState.done) {
+          useLabStore.getState().setSceneLoadProgress({
+            ready: false,
+            percent: 97,
+            stage: preloadState.stage,
+            detail: preloadState.detail,
+          });
+          return;
+        }
+        if (timerProgress) {
+          useLabStore.getState().setSceneLoadProgress(timerProgress);
+        }
+      };
+
+      unsubPreload = engine.onPreloadProgress((next) => {
+        preloadState = next;
+        syncLoading();
+      });
+      stopTimer = startFixedIntroLoadingTimer((progress) => {
+        if (progress.ready) {
+          timerDone = true;
+          syncLoading();
+        } else {
+          syncLoading(progress);
+        }
+      });
+    }
+
     return () => {
+      stopTimer?.();
+      unsubPreload?.();
       engine.dispose();
       engineRef.current = null;
       setScreenMountEl(null);

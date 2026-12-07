@@ -1826,26 +1826,6 @@ export function buildDipatiUkurOppositeSmartBlock(
   if (ckBushInst.instanceColor) ckBushInst.instanceColor.needsUpdate = true;
   ckGroup.add(ckBushInst);
 
-  // 2 Parked Matic Scooters tucked beside Circle K North-West terrace (exact Photo 2 & 3 — ZERO people!)
-  for (const [sx, sz, rotY, scMat] of [
-    [-28.98, -84.6, -0.42, forklikCarBlackMat],
-    [-27.8, -86.82, 1.35, brightWhiteMat],
-  ] as const) {
-    const sc = new THREE.Group();
-    sc.position.set(sx, 0.04, sz);
-    sc.rotation.y = rotY;
-    addBox(sc, 0.46, 0.54, 1.42, 0, 0.48, 0, scMat, undefined, true);
-    addBox(sc, 0.42, 0.28, 0.36, 0, 0.84, -0.45, scMat);
-    addBox(sc, 0.58, 0.05, 0.06, 0, 0.96, -0.42, darkSteelMat);
-    for (const wz of [-0.52, 0.52]) {
-      const tw = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10)), tireMat);
-      tw.rotation.z = Math.PI / 2;
-      tw.position.set(0, 0.22, wz);
-      sc.add(tw);
-    }
-    ckGroup.add(sc);
-  }
-
   // OFFICIAL DOUBLE-SIDED CIRCLE K "K" + "KÖRNER" STREET PYLON (rotated 90° left facing North/South Jl. Dipati Ukur traffic!)
   const pylonX = -27.55;
   const pylonZ = -85.85;

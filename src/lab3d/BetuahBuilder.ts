@@ -121,6 +121,7 @@ export interface BetuahUpdateState {
 export interface BetuahHandle {
   group: THREE.Group;
   interactables: THREE.Object3D[];
+  assetsReady: Promise<void>;
   update: (state: BetuahUpdateState, dtSec: number) => void;
   dispose: () => void;
 }
@@ -4481,37 +4482,49 @@ export function buildBetuahVenue(
 
   scene.add(group);
 
+  const modelLoadPromises: Promise<void>[] = [];
   if (shouldLoadModels) {
     const loader = new GLTFLoader();
     for (const [key, slots] of pendingSlots.entries()) {
       const url = BETUAH_OPEN_SOURCE_MODELS[key];
-      try {
-        loader.load(
-          url,
-          (gltf) => {
-            if (disposed) {
-              gltf.scene.traverse((obj) => {
-                if (obj instanceof THREE.Mesh) {
-                  obj.geometry?.dispose();
+      modelLoadPromises.push(
+        new Promise<void>((resolve) => {
+          try {
+            loader.load(
+              url,
+              (gltf) => {
+                if (disposed) {
+                  gltf.scene.traverse((obj) => {
+                    if (obj instanceof THREE.Mesh) {
+                      obj.geometry?.dispose();
+                    }
+                  });
+                  resolve();
+                  return;
                 }
-              });
-              return;
-            }
-            loadedRoots.push(gltf.scene);
-            for (const slot of slots) {
-              populateSlot(gltf.scene, slot);
-            }
-          },
-          undefined,
-          () => {
-            // Keep procedural fallback visible on network/asset failure
+                loadedRoots.push(gltf.scene);
+                for (const slot of slots) {
+                  populateSlot(gltf.scene, slot);
+                }
+                resolve();
+              },
+              undefined,
+              () => {
+                // Keep procedural fallback visible on network/asset failure
+                resolve();
+              }
+            );
+          } catch {
+            // Ignore loader errors in constrained test environments
+            resolve();
           }
-        );
-      } catch {
-        // Ignore loader errors in constrained test environments
-      }
+        })
+      );
     }
   }
+  const assetsReady = Promise.allSettled([...modelLoadPromises, parkingHandle.assetsReady]).then(
+    () => undefined
+  );
 
   // Realistic "OTOT HADID GYM" art-paper wall poster pasted on the wall right after the L1->L2 stairs
   // (dormerSouthWall facing North -Z at top landing x in [39.25, 40.90], z = -4.68)
@@ -4779,6 +4792,7 @@ export function buildBetuahVenue(
   return {
     group,
     interactables,
+    assetsReady,
     update: (state, dtSec) => {
       const {
         wcDoorOpen,

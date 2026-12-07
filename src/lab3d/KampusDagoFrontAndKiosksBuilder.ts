@@ -137,9 +137,6 @@ export function buildKampusDagoFrontParking(
   const poleGalvMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.45, metalness: 0.6 })
   );
-  const cableBlackMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.72, metalness: 0.15 })
-  );
   const ropeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xc2b294, roughness: 0.92 })
   );
@@ -389,27 +386,6 @@ export function buildKampusDagoFrontParking(
   );
   darkTelecomPole.position.set(-29.9 + DIPATI_UKUR_SHIFT_X, SW_Y + 4.4, 33.1);
   group.add(darkTelecomPole);
-
-  const cableSpecs: [number, number, number, number][] = [
-    [4.8, 0.36, 0.048, -29.95 + DIPATI_UKUR_SHIFT_X],
-    [4.95, 0.32, 0.042, -29.88 + DIPATI_UKUR_SHIFT_X],
-    [5.1, 0.38, 0.036, -30.02 + DIPATI_UKUR_SHIFT_X],
-    [5.45, 0.42, 0.024, -29.85 + DIPATI_UKUR_SHIFT_X],
-    [5.85, 0.38, 0.02, -29.92 + DIPATI_UKUR_SHIFT_X],
-    [6.18, 0.44, 0.018, -30.0 + DIPATI_UKUR_SHIFT_X],
-  ];
-  for (const [cy, sag, radius, cx] of cableSpecs) {
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(cx, SW_Y + cy, 19.5),
-      new THREE.Vector3(cx, SW_Y + cy - sag, 38.8),
-      new THREE.Vector3(cx, SW_Y + cy, 58.0 + kz)
-    );
-    const cable = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(curve, 20, radius, 6, false)),
-      cableBlackMat
-    );
-    group.add(cable);
-  }
 
   // 4. Low rustic rope-and-post barrier (North segment z=37.4..41.5 + South segment z=49.4..57.0)
   //    Leaves wide vehicle entry driveway (z = 41.5..49.4) completely open!
@@ -776,9 +752,6 @@ export function buildKampusDagoOppositeKiosks(
   );
   const goFoodRedMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.38 })
-  );
-  const cableBlackMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.75 })
   );
   const silverMetalMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.65 })
@@ -1360,24 +1333,6 @@ export function buildKampusDagoOppositeKiosks(
   addParkedScooter(canonGroup, frontX + 1.5, 21.8, 0.6, 0x334155, 'MATIC');
 
   group.add(canonGroup);
-
-  // Continuous Bandung black overhead utility wire bundle running along all 5 kiosk eaves
-  for (const [wy, sag] of [
-    [5.25, 0.26],
-    [4.85, 0.3],
-    [4.45, 0.22],
-  ] as const) {
-    const wireCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(frontX + 2.0, SW_Y + wy, 57.8),
-      new THREE.Vector3(frontX + 2.0, SW_Y + wy - sag, 38.3),
-      new THREE.Vector3(frontX + 2.0, SW_Y + wy, 18.8)
-    );
-    const wire = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(wireCurve, 18, 0.02, 5, false)),
-      cableBlackMat
-    );
-    group.add(wire);
-  }
 
   return {
     group,

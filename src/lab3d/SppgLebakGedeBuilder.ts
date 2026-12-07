@@ -525,9 +525,6 @@ export function buildSppgLebakGedeBuilding(
       roughness: 0.22,
     })
   );
-  const cableBlackMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.72, metalness: 0.14 })
-  );
   const mainSignMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -796,23 +793,6 @@ export function buildSppgLebakGedeBuilding(
   const bargeS = addBox(group, 0.12, 0.16, 5.78, -26.48, 7.3, zCenter + 2.75, brightWhiteMat);
   bargeS.rotation.x = 0.2;
   group.add(slopeN, slopeS, ridge);
-
-  // Dense bundled black Bandung overhead utility cables running directly above signboard
-  for (let ci = 0; ci < 6; ci += 1) {
-    const cy = 5.14 + ci * 0.065;
-    const cx = -29.72 + (ci % 3) * 0.035;
-    const cableCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(cx, cy, -65.4),
-      new THREE.Vector3(cx - 0.03, cy - 0.08 - (ci % 2) * 0.04, zCenter),
-      new THREE.Vector3(cx, cy, -53.2)
-    );
-    group.add(
-      new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(cableCurve, 10, 0.018, 4, false)),
-        cableBlackMat
-      )
-    );
-  }
 
   const dispose = () => {
     disposed = true;

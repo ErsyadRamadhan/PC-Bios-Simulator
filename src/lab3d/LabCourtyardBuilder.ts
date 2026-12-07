@@ -74,6 +74,7 @@ export interface LabCourtyardHandle {
   group: THREE.Group;
   interactables: THREE.Object3D[];
   assetsReady: Promise<void>;
+  setForceAllVisibleForWarmup: (forceAll: boolean) => void;
   update: (
     dtSec: number,
     nowMs: number,
@@ -4308,7 +4309,11 @@ export function buildLabCourtyard(
     batchNamePrefix: 'ExpansionsStaticBatch',
   });
   const dagoStaticBatch = batchStaticMeshes(dagoZoneGroup, {
-    excludeSubtrees: [dagoToUnikom.dynamicGroup, ...dagoToUnikom.dynamicSubtrees],
+    excludeSubtrees: [
+      dagoToUnikom.dynamicGroup,
+      ...dagoToUnikom.dynamicSubtrees,
+      ...dagoToUnikom.culledBuildingGroups,
+    ],
     excludeObjects: interactables,
     batchNamePrefix: 'DagoStreetStaticBatch',
   });
@@ -4350,6 +4355,19 @@ export function buildLabCourtyard(
   // =========================================================================
   let qualityAllowsShadows = true;
   let farNorthCulledKampus = false;
+  let forceAllVisibleForWarmup = false;
+
+  const setForceAllVisibleForWarmup = (forceAll: boolean) => {
+    forceAllVisibleForWarmup = forceAll;
+    dagoToUnikom.setForceAllVisibleForWarmup(forceAll);
+    if (forceAll) {
+      dagoZoneGroup.visible = true;
+      carLotGroup.visible = true;
+      bikesGroup.visible = true;
+      expansions.staticGroup.visible = true;
+      expansions.dynamicGroup.visible = true;
+    }
+  };
 
   const update = (
     dtSec: number,
@@ -4366,11 +4384,11 @@ export function buildLabCourtyard(
 
     // Zone-based outdoor culling:
     // 1) Skip far Jl. Dipati Ukur & UNIKOM buildings (including all DagoStreetStaticBatch meshes) when strictly indoors with Lab door closed
-    if (dagoZoneGroup.visible !== outdoorVisible) {
+    if (!forceAllVisibleForWarmup && dagoZoneGroup.visible !== outdoorVisible) {
       dagoZoneGroup.visible = outdoorVisible;
     }
     // 2) Skip occluded Kampus Dago inner courtyard vehicles & expansions when player is out on Jl. Dipati Ukur
-    if (playerTrafficInput) {
+    if (!forceAllVisibleForWarmup && playerTrafficInput) {
       if (
         !farNorthCulledKampus &&
         playerTrafficInput.x < -27.5 &&
@@ -4514,6 +4532,7 @@ export function buildLabCourtyard(
     group,
     interactables,
     assetsReady,
+    setForceAllVisibleForWarmup,
     update,
     resolveTrafficCollision,
     applyQuality,

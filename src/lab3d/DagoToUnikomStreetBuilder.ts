@@ -23,6 +23,13 @@ import {
   buildKampusDagoFrontParking,
   buildKampusDagoOppositeKiosks,
 } from './KampusDagoFrontAndKiosksBuilder';
+import {
+  batchStaticMeshes,
+  expandMultiMaterialMeshes,
+  freezeStaticTransforms,
+  type ExpandMultiMaterialResult,
+  type StaticBatchResult,
+} from './scenePerfUtils';
 
 const INDRIVE_BILLBOARD_POSTER_URL = '/textures/unikom/poster_indrive_billboard.jpg';
 const BANDO_BACK_POSTER_URL = '/textures/unikom/poster_bando_back.jpg';
@@ -33,9 +40,11 @@ export interface DagoToUnikomStreetHandle {
   staticGroup: THREE.Group;
   dynamicGroup: THREE.Group;
   dynamicSubtrees: THREE.Object3D[];
+  culledBuildingGroups: THREE.Object3D[];
   interactables: THREE.Object3D[];
   trafficAgents: TrafficAgent[];
   assetsReady: Promise<void>;
+  setForceAllVisibleForWarmup: (forceAll: boolean) => void;
   update: (
     dtSec: number,
     timeSec: number,
@@ -1166,9 +1175,10 @@ export function buildDagoToUnikomStreetCorridor(
   };
   for (let bz = -266; bz <= 76; bz += 8.5) {
     if (bz >= 40 + KZ && bz <= 51 + KZ) continue;
-    // Leave Unikommart + Kampus Dago lot, Forklik wide IN driveway (-72.0..-65.0), side alley (-63.8..-59.0) & Jl. Raden Patah mouth (-124.5..-114.0) open
+    // Leave Unikommart + Kampus Dago lot, gerobak zone (-25.8..-18.5), Forklik wide IN driveway (-72.0..-65.0), side alley (-63.8..-59.0) & Jl. Raden Patah mouth (-124.5..-114.0) open
     if (
       !(bz >= -17.2 && bz <= 58.0 + KZ) &&
+      !(bz >= -25.8 && bz <= -18.5) &&
       !(bz >= -72.0 && bz <= -59.0) &&
       !(bz >= -124.5 && bz <= -114.0)
     ) {
@@ -2399,7 +2409,7 @@ export function buildDagoToUnikomStreetCorridor(
   for (let lz = -130; lz <= 78; lz += 22) {
     if (lz >= 38 + KZ && lz <= 51 + KZ) continue;
     if (lz !== -2 && !(lz >= -124.5 && lz <= -114.0)) {
-      const eastLampZ = lz === -130 ? -127.0 : lz;
+      const eastLampZ = lz === -130 ? -127.0 : lz === -20 ? -16.5 : lz;
       addStreetLamp(-31.82, eastLampZ, -2.35);
     }
     if (!(lz + 10 >= -123 && lz + 10 <= -64)) {
@@ -2454,17 +2464,59 @@ export function buildDagoToUnikomStreetCorridor(
       }
     }
   };
+  // Continuous East-side utility pole & overhead power/fiber line spanning the entire 352m Jl. Dipati Ukur corridor (z = -270 .. +82)
   addCatenaryRun([
+    [-30.55, -270.0],
+    [-30.55, -246.0],
+    [-30.55, -222.0],
+    [-30.55, -198.0],
+    [-30.55, -174.0],
+    [-30.55, -150.0],
     [-30.55, -124.4],
     [-30.55, -113.4],
     [-30.55, -89.5],
-    [-30.55, -60],
-    [-30.55, -32],
-    [-30.55, -18],
-    [-30.55, 22],
-    [-30.55, 54],
-    [-30.55, 78],
+    [-30.55, -60.0],
+    [-30.55, -32.0],
+    [-30.55, -18.0],
+    [-30.55, -8.5],
+    [-30.55, 22.0],
+    [-30.55, 54.0],
+    [-30.55, 82.0],
   ]);
+  // Continuous West-side utility pole & overhead power/fiber line spanning the full corridor (flanking Warmindo Betuah & Smart Building cleanly)
+  addCatenaryRun([
+    [-46.35, -270.0],
+    [-46.35, -248.0],
+    [-46.35, -222.0],
+    [-46.35, -196.0],
+    [-46.35, -170.0],
+    [-46.35, -146.0],
+    [-46.35, -124.5],
+    [-46.35, -114.2],
+    [-46.35, -68.5],
+    [-46.35, -45.5],
+    [-46.35, -24.5],
+    [-46.35, 4.0],
+    [-46.35, 32.0],
+    [-46.35, 58.0],
+    [-46.35, 82.0],
+  ]);
+  // Cross-street overhead tie-wires at both ends (z = -270 & +82) so no cable run dead-ends abruptly at the horizon
+  for (const tz of [-270.0, 82.0]) {
+    for (const [yH, sag] of [
+      [8.52, 0.45],
+      [7.72, 0.55],
+    ] as const) {
+      const crossCurve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-30.55, SW_Y + yH, tz),
+        new THREE.Vector3(-38.45, SW_Y + yH - sag, tz),
+        new THREE.Vector3(-46.35, SW_Y + yH, tz)
+      );
+      streetFurnGroup.add(
+        new THREE.Mesh(trackGeo(new THREE.TubeGeometry(crossCurve, 10, 0.018, 4, false)), cableBlackMat)
+      );
+    }
+  }
 
   // Slim Permenhub Indonesian Red-Circle No-Parking signs along Jl. Dipati Ukur
   const noParkMat = makeSignMat('#ffffff', '#dc2626', 'P', 'DILARANG PARKIR', '#dc2626', '#1e293b', 256, 256);
@@ -2608,34 +2660,6 @@ export function buildDagoToUnikomStreetCorridor(
   }
   streetFurnGroup.add(streetNameGroup);
 
-  // 2) RPPJ (Rambu Penunjuk Arah Hijau Bandung) cantilevered safely at y = 5.55m above East lane
-  const rppjGroup = new THREE.Group();
-  rppjGroup.name = 'DipatiUkurBandungRppjSign';
-  const rppjX = -31.7;
-  const rppjZ = -15.6;
-  const rppjPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.14, 6.2, 10)), silverPoleMat);
-  rppjPole.position.set(rppjX, SW_Y + 3.1, rppjZ);
-  rppjGroup.add(rppjPole);
-  addBox(rppjGroup, 3.8, 0.16, 0.16, rppjX - 1.9, SW_Y + 5.55, rppjZ, silverPoleMat);
-  addBox(rppjGroup, 3.46, 1.2, 0.1, rppjX - 2.15, SW_Y + 5.55, rppjZ, darkSlateMat);
-  const rppjMat = makeSignMat(
-    '#15803d',
-    '#ffffff',
-    '↑ DAGO / ITB / UNPAD',
-    '← UNIKOM   |   ↓ GASIBU',
-    '#ffffff',
-    '#fef08a',
-    768,
-    256
-  );
-  const rppjFront = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.4, 1.14)), rppjMat);
-  rppjFront.position.set(rppjX - 2.15, SW_Y + 5.55, rppjZ + 0.06);
-  const rppjBack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.4, 1.14)), rppjMat);
-  rppjBack.position.set(rppjX - 2.15, SW_Y + 5.55, rppjZ - 0.06);
-  rppjBack.rotation.y = Math.PI;
-  rppjGroup.add(rppjFront, rppjBack);
-  streetFurnGroup.add(rppjGroup);
-
   // 3) Titik Jemput Ojol, Tong Sampah Pemkot Bandung (Organik/Anorganik), Bangku Trotoar & Bollards
   const indoVibesGroup = new THREE.Group();
   indoVibesGroup.name = 'DipatiUkurIndonesianStreetVibes';
@@ -2659,16 +2683,6 @@ export function buildDagoToUnikomStreetCorridor(
   ojolFace.position.set(-31.68, SW_Y + 2.25, -30.5);
   ojolFace.rotation.y = -Math.PI / 2;
   indoVibesGroup.add(ojolFace);
-
-  // Parked green-accented ojol scooter waiting at pickup zone
-  const ojolBike = new THREE.Group();
-  ojolBike.position.set(-30.9, SW_Y + 0.02, -31.4);
-  ojolBike.rotation.y = -0.25;
-  addBox(ojolBike, 0.34, 0.34, 0.78, 0, 0.56, -0.15, ojolGreenMat);
-  addBox(ojolBike, 0.36, 0.56, 0.28, 0, 0.64, 0.4, ojolGreenMat);
-  addBox(ojolBike, 0.54, 0.05, 0.1, 0, 0.96, 0.38, darkSlateMat);
-  addBox(ojolBike, 0.32, 0.26, 0.34, 0, 0.88, -0.46, ojolGreenMat); // green ojol delivery box
-  indoVibesGroup.add(ojolBike);
 
   // Twin Pemkot Bandung organic (green) + anorganic (yellow) street trash bins (clear of Forklik wide IN driveway!)
   for (const [bx, bz] of [
@@ -2981,14 +2995,14 @@ export function buildDagoToUnikomStreetCorridor(
   const haraldBackQuoteMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xffffff, map: haraldBackQuoteTex ?? undefined, roughness: 0.44 })
   );
-  addBox(inDriveGantry, 2.55, 1.25, 0.16, -46.85, SW_Y + 6.55, gantryZ - 0.82, darkSlateMat, undefined, true);
-  const backQuoteFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.45, 1.16)), haraldBackQuoteMat);
+  addBox(inDriveGantry, 2.22, 1.25, 0.16, -46.85, SW_Y + 6.55, gantryZ - 0.82, darkSlateMat, undefined, true);
+  const backQuoteFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.12, 1.16)), haraldBackQuoteMat);
   backQuoteFace.position.set(-46.85, SW_Y + 6.55, gantryZ - 0.92);
   backQuoteFace.rotation.y = Math.PI;
   inDriveGantry.add(backQuoteFace);
 
-  addBox(inDriveGantry, 2.55, 1.92, 0.18, -46.85, SW_Y + 4.82, gantryZ - 0.82, darkSlateMat, undefined, true);
-  const haraldPillarBackFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.44, 1.82)), haraldPillarMat);
+  addBox(inDriveGantry, 2.22, 1.92, 0.18, -46.85, SW_Y + 4.82, gantryZ - 0.82, darkSlateMat, undefined, true);
+  const haraldPillarBackFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.12, 1.82)), haraldPillarMat);
   haraldPillarBackFace.position.set(-46.85, SW_Y + 4.82, gantryZ - 0.93);
   haraldPillarBackFace.rotation.y = Math.PI;
   inDriveGantry.add(haraldPillarBackFace);
@@ -3058,23 +3072,6 @@ export function buildDagoToUnikomStreetCorridor(
     cap.position.set(-45.45, SW_Y + cy, gantryZ + 0.86);
     inDriveGantry.add(cap);
   }
-
-  // 4) Recessed "LAPTOP INDONESIA" grey fascia beside West pillar (Photo 1 & 5)
-  const laptopMat = makeSignMat(
-    '#d8dde3',
-    '#64748b',
-    'LAPTOP INDONESIA',
-    'Jl. Dipatiukur No. 100, Bandung',
-    '#1e293b',
-    '#475569',
-    384,
-    192
-  );
-  addBox(inDriveGantry, 0.14, 1.95, 2.35, -47.72, SW_Y + 4.45, gantryZ - 1.2, darkSlateMat);
-  const laptopFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.26, 1.86)), laptopMat);
-  laptopFace.position.set(-47.63, SW_Y + 4.45, gantryZ - 1.2);
-  laptopFace.rotation.y = Math.PI / 2;
-  inDriveGantry.add(laptopFace);
 
   // 5) East Sidewalk Street-Food Red Tent & Lumpia Basah / Es Teh Jumbo Carts south of East Pillar (Photo 4 right!)
   // Strictly on East sidewalk (x = -31.6 .. -29.6, z = -134.0 .. -128.6, clear of gantry pillar -135.29, streetlamp -127.0 & utility pole -124.4)
@@ -3651,8 +3648,8 @@ export function buildDagoToUnikomStreetCorridor(
   }> = [
     // Real-life single black MPV parked by North fence corner beside Warung Nasi SPG (keeping rest of open lot empty!)
     { x: -50.2, z: -15.8, rotY: Math.PI / 2 - 0.08, variant: 'MPV', bodyHex: 0x181c22, targetLength: 4.35 },
-    // Photo 1: White compact MPV parked neatly on shifted Circle K Dipati Ukur forecourt apron (strictly East of sidewalk!)
-    { x: -27.4, z: -94.8, rotY: Math.PI / 2 - 0.14, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.15 },
+    // Photo 1: White compact MPV parked neatly in the open paved bay North of Circle K (clear of standees & terrace!)
+    { x: -24.8, z: -97.35, rotY: Math.PI / 2 - 0.06, variant: 'MPV', bodyHex: 0xf1f5f9, targetLength: 4.15 },
     // Street-View reference: Black sedan parked neatly at East curb beside UNIKOM zebra crossing (clear of active Southbound lanes!)
     { x: -33.05, z: -60.2, rotY: 0, variant: 'SEDAN', bodyHex: 0x16191f, targetLength: 4.35 },
     // Photo 1 right: Dark-charcoal SUV parked neatly along North-West mouth edge of shifted Jl. Raden Patah (center z = -119.2)
@@ -3718,7 +3715,11 @@ export function buildDagoToUnikomStreetCorridor(
       castShadow: false,
     });
   }
-  for (const rCar of richeeseFactory.carSlots) {
+  for (const rCar of [
+    ...richeeseFactory.carSlots,
+    ...hitsRadioAnnex.carSlots,
+    ...hitsRadioMain.carSlots,
+  ]) {
     dynamicSubtrees.push(rCar.carRoot);
     curbsideCarManager.registerSlot({
       carRoot: rCar.carRoot,
@@ -3730,22 +3731,27 @@ export function buildDagoToUnikomStreetCorridor(
     });
   }
   const curbsideBikeManager = createOpenSourceMotorcycleManager();
-  // Parked Bandung scooters lining Jl. Raden Patah South & North curbs (Photos 1 & 2, ZERO people)
+  // Parked Bandung scooters lining Jl. Raden Patah South & North curbs + real 3D GLB green Ojol scooter at Titik Jemput Ojol
   const radenPatahBikeSpecs: Array<{
     x: number;
+    y: number;
     z: number;
     rotY: number;
     variant: 'MATIC' | 'MAXI' | 'SCOOPY_RETRO';
     bodyHex: number;
   }> = [
-    { x: -28.2, z: -115.0, rotY: -Math.PI * 0.32, variant: 'MATIC', bodyHex: 0x1f2937 },
-    { x: -26.5, z: -115.1, rotY: -Math.PI * 0.28, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b },
-    { x: -24.8, z: -115.0, rotY: -Math.PI * 0.35, variant: 'MAXI', bodyHex: 0x334155 },
-    { x: -28.6, z: -123.3, rotY: Math.PI * 0.68, variant: 'MATIC', bodyHex: 0x111827 },
+    { x: -28.2, y: Y + 0.02, z: -115.0, rotY: -Math.PI * 0.32, variant: 'MATIC', bodyHex: 0x1f2937 },
+    { x: -26.5, y: Y + 0.02, z: -115.1, rotY: -Math.PI * 0.28, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b },
+    { x: -24.8, y: Y + 0.02, z: -115.0, rotY: -Math.PI * 0.35, variant: 'MAXI', bodyHex: 0x334155 },
+    { x: -28.6, y: Y + 0.02, z: -123.3, rotY: Math.PI * 0.68, variant: 'MATIC', bodyHex: 0x111827 },
+    { x: -30.85, y: SW_Y + 0.02, z: -29.85, rotY: -0.25, variant: 'MATIC', bodyHex: 0x16a34a },
   ];
+  const radenPatahBikesGroup = new THREE.Group();
+  radenPatahBikesGroup.name = 'DipatiUkurCurbsideBikesBatchGroup';
+  parkedCarsGroup.add(radenPatahBikesGroup);
   for (const bs of radenPatahBikeSpecs) {
     const bikeRoot = new THREE.Group();
-    bikeRoot.position.set(bs.x, Y + 0.02, bs.z);
+    bikeRoot.position.set(bs.x, bs.y, bs.z);
     bikeRoot.rotation.y = bs.rotY;
     const fallbackGroup = new THREE.Group();
     const bPaint = trackMat(
@@ -3754,7 +3760,7 @@ export function buildDagoToUnikomStreetCorridor(
     addBox(fallbackGroup, 0.42, 0.52, 1.55, 0, 0.56, 0, bPaint);
     addBox(fallbackGroup, 0.54, 0.08, 0.12, 0, 1.02, 0.46, darkSlateMat);
     bikeRoot.add(fallbackGroup);
-    parkedCarsGroup.add(bikeRoot);
+    radenPatahBikesGroup.add(bikeRoot);
     curbsideBikeManager.registerSlot({
       bikeRoot,
       fallbackGroup,
@@ -3953,10 +3959,104 @@ export function buildDagoToUnikomStreetCorridor(
   // Warmindo Betuah is mounted directly in the same seamless 3D world at z = -259.0 (no separate portal hitbox needed).
   const interactables: THREE.Object3D[] = [];
 
+  // Per-building static batching + Z-distance culling (±105m) so far Dipati Ukur blocks emit 0 draw calls!
+  const culledBuildingZones: Array<{ group: THREE.Object3D; minZ: number; maxZ: number; name: string }> = [
+    { group: kampusDagoFront.group, minZ: 28, maxZ: 74, name: 'KampusDagoFront' },
+    { group: oppositeKiosks.group, minZ: 15, maxZ: 64, name: 'OppositeKiosks' },
+    { group: hitsRadioAnnex.group, minZ: 13, maxZ: 24, name: 'HitsRadioAnnex' },
+    { group: masjidBaiturrahman.group, minZ: 2, maxZ: 19, name: 'MasjidBaiturrahman' },
+    { group: unikommart.group, minZ: -16, maxZ: 7, name: 'Unikommart' },
+    { group: warungSpg.group, minZ: -25, maxZ: -11, name: 'WarungSpg' },
+    { group: heritageHouses.group, minZ: -48, maxZ: -13, name: 'HeritageHouses' },
+    { group: sppgLebakGede.group, minZ: -61, maxZ: -45, name: 'SppgLebakGede' },
+    { group: oppositeSmartBlock.group, minZ: -115, maxZ: -59, name: 'OppositeSmartBlock' },
+    { group: richeeseFactory.group, minZ: -141, maxZ: -122, name: 'RicheeseFactory' },
+    { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
+  ];
+  const culledBuildingGroups: THREE.Object3D[] = culledBuildingZones.map((z) => z.group);
+  const perBuildingBatches: StaticBatchResult[] = [];
+  for (const zone of culledBuildingZones) {
+    perBuildingBatches.push(
+      batchStaticMeshes(zone.group, {
+        excludeSubtrees: dynamicSubtrees,
+        excludeObjects: interactables,
+        batchNamePrefix: `${zone.name}Batch`,
+      })
+    );
+  }
+
+  // Group multi-material parked GLB motorcycles per building so after GLB load we collapse ~440 -> ~60 draw calls
+  const bikeBatchExpandResults: ExpandMultiMaterialResult[] = [];
+  const bikeBatchStaticResults: StaticBatchResult[] = [];
+  const batchBikeSlotsUnder = (
+    parentGroup: THREE.Object3D,
+    bikeRoots: THREE.Object3D[],
+    prefix: string
+  ) => {
+    if (bikeRoots.length < 2) return;
+    const container = new THREE.Group();
+    container.name = `${prefix}Container`;
+    parentGroup.add(container);
+    parentGroup.updateMatrixWorld(true);
+    for (const br of bikeRoots) {
+      if (br.parent) {
+        container.attach(br);
+      }
+    }
+    bikeBatchExpandResults.push(expandMultiMaterialMeshes(container));
+    bikeBatchStaticResults.push(
+      batchStaticMeshes(container, {
+        includeNamedMeshes: true,
+        batchNamePrefix: prefix,
+      })
+    );
+    freezeStaticTransforms(container);
+  };
+
+  const bikesReadyPromise = curbsideBikeManager.startLoading().then(() => {
+    if (streetDisposed) return;
+    batchBikeSlotsUnder(
+      unikomBuildings.group,
+      [
+        ...unikomBuildings.miracleBikeSlots.map((s) => s.bikeRoot),
+        ...unikomBuildings.miracleExtraBikeSlots.map((s) => s.bikeRoot),
+      ],
+      'MiracleBikesBatch'
+    );
+    batchBikeSlotsUnder(
+      oppositeKiosks.group,
+      (oppositeKiosks.bikeSlots ?? []).map((s) => s.bikeRoot),
+      'KiosksBikesBatch'
+    );
+    batchBikeSlotsUnder(
+      kampusDagoFront.group,
+      (kampusDagoFront.bikeSlots ?? []).map((s) => s.bikeRoot),
+      'KampusFrontBikesBatch'
+    );
+    batchBikeSlotsUnder(
+      unikommart.group,
+      unikommart.bikeSlots.map((s) => s.bikeRoot),
+      'UnikommartBikesBatch'
+    );
+    batchBikeSlotsUnder(
+      richeeseFactory.group,
+      richeeseFactory.bikeSlots.map((s) => s.bikeRoot),
+      'RicheeseBikesBatch'
+    );
+    bikeBatchExpandResults.push(expandMultiMaterialMeshes(radenPatahBikesGroup));
+    bikeBatchStaticResults.push(
+      batchStaticMeshes(radenPatahBikesGroup, {
+        includeNamedMeshes: true,
+        batchNamePrefix: 'CurbsideBikesBatch',
+      })
+    );
+    freezeStaticTransforms(radenPatahBikesGroup);
+  });
+
   const assetsReady = loadExternalModels
     ? Promise.all([
         curbsideCarManager.startLoading(),
-        curbsideBikeManager.startLoading(),
+        bikesReadyPromise,
         unikommart.startLoadingInteriorAssets(),
       ]).then(() => undefined)
     : Promise.resolve();
@@ -3964,6 +4064,22 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
+  let forceAllVisibleForWarmup = false;
+  const setForceAllVisibleForWarmup = (forceAll: boolean) => {
+    forceAllVisibleForWarmup = forceAll;
+    if (forceAll) {
+      for (const zone of culledBuildingZones) {
+        zone.group.visible = true;
+      }
+      for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
+        parkedCarsGroup.children[i].visible = true;
+      }
+      for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
+        duTrafficGroup.children[i].visible = true;
+      }
+    }
+  };
+
   const update = (
     dtSec: number,
     timeSec: number,
@@ -3978,12 +4094,19 @@ export function buildDagoToUnikomStreetCorridor(
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
     }
-    // Distance-cull far parked & moving vehicles along the 350m Jl. Dipati Ukur corridor (> 95m in Z)
-    if (playerPos) {
+    // Distance-cull far building blocks (±105m) & parked/moving vehicles (> 95m) along the 350m Jl. Dipati Ukur corridor
+    if (!forceAllVisibleForWarmup && playerPos) {
       const pz = playerPos.z;
+      const bldgRadiusZ = 105;
+      for (let i = 0; i < culledBuildingZones.length; i += 1) {
+        const zone = culledBuildingZones[i];
+        const near = pz >= zone.minZ - bldgRadiusZ && pz <= zone.maxZ + bldgRadiusZ;
+        if (zone.group.visible !== near) zone.group.visible = near;
+      }
       const maxDistZ = 95;
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
         const child = parkedCarsGroup.children[i];
+        if (child === radenPatahBikesGroup) continue;
         const near = Math.abs(child.position.z - pz) <= maxDistZ;
         if (child.visible !== near) child.visible = near;
       }
@@ -3997,6 +4120,9 @@ export function buildDagoToUnikomStreetCorridor(
 
   const dispose = () => {
     streetDisposed = true;
+    for (const b of perBuildingBatches) b.dispose();
+    for (const b of bikeBatchStaticResults) b.dispose();
+    for (const e of bikeBatchExpandResults) e.dispose();
     kampusDagoFront.dispose();
     oppositeKiosks.dispose();
     unikomBuildings.dispose();
@@ -4020,9 +4146,11 @@ export function buildDagoToUnikomStreetCorridor(
     staticGroup,
     dynamicGroup,
     dynamicSubtrees,
+    culledBuildingGroups,
     interactables,
     trafficAgents,
     assetsReady,
+    setForceAllVisibleForWarmup,
     update,
     dispose,
   };

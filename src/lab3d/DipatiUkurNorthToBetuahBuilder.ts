@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildKebabMonsterBuilding } from './KebabMonsterBuilder';
+import { buildMixuePahlawanGadgetBuilding } from './MixuePahlawanGadgetBuilder';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -156,7 +157,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const darkConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.88 }));
   const darkSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.58, metalness: 0.42 }));
   const rustyMetalMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c4435, roughness: 0.85, metalness: 0.35 }));
-  const zincMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9ba3ac, roughness: 0.68, metalness: 0.35 }));
   const weatheredZincMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x777670, roughness: 0.84, metalness: 0.25 }));
   const redShutterMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8f1d24, roughness: 0.64, metalness: 0.2 }));
   const brightRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc81e2b, roughness: 0.48 }));
@@ -397,135 +397,9 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const kebabMonster = buildKebabMonsterBuilding({ groundY: SW_Y });
   rukoStrip1Group.add(kebabMonster.group);
 
-  // --- 1B. MIXUE (L1) + PAHLAWAN GADGET (L2) (z = -154.6 .. -166.0, Photo 1 center) ---
-  // Deep open recessed Mixue cafe interior
-  addBox(rukoStrip1Group, 0.16, 3.6, 10.8, -53.65, SW_Y + 1.85, -160.3, whiteWallMat);
-  addBox(rukoStrip1Group, 0.14, 1.45, 5.6, -53.52, SW_Y + 2.35, -160.3, warmGlowMat);
-  addBox(rukoStrip1Group, 1.05, 0.98, 4.8, -52.35, SW_Y + 0.5, -160.3, brightRedMat);
-  // Long red-frame side counters & black high stools on both sides of open Mixue porch
-  for (const sideZ of [-155.8, -164.8]) {
-    addBox(rukoStrip1Group, 3.4, 0.06, 0.65, -50.2, SW_Y + 0.96, sideZ, whiteWallMat);
-    addBox(rukoStrip1Group, 3.4, 0.06, 0.06, -50.2, SW_Y + 0.9, sideZ + 0.3, brightRedMat);
-    for (let sx = -48.9; sx >= -51.6; sx -= 0.9) {
-      addBox(rukoStrip1Group, 0.3, 0.68, 0.3, sx, SW_Y + 0.34, sideZ + (sideZ > -160 ? -0.45 : 0.45), darkSteelMat);
-    }
-  }
-  // Corrugated canopy + bright-red MIXUE fascia with procedural Snow King mascot + hanging BOOYAH banner
-  const mixueCanopy = addBox(rukoStrip1Group, 1.55, 0.09, 11.1, -48.0, SW_Y + 3.02, -160.3, zincMat);
-  mixueCanopy.rotation.z = -0.15;
-  const mixueFasciaMat = makeBannerMat(768, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#cf242a';
-    ctx.fillRect(0, 0, w, h);
-    // Snow King mascot on left
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(145, 168, 56, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(145, 96, 36, 0, Math.PI * 2);
-    ctx.fill();
-    // Red cape & crown
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(126, 48, 38, 16);
-    ctx.fillStyle = '#1e293b';
-    ctx.beginPath();
-    ctx.arc(134, 92, 5, 0, Math.PI * 2);
-    ctx.arc(156, 92, 5, 0, Math.PI * 2);
-    ctx.fill();
-    // Ice cream staff
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(88, 92, 10, 128);
-    ctx.fillStyle = '#fef3c7';
-    ctx.beginPath();
-    ctx.arc(93, 82, 16, 0, Math.PI * 2);
-    ctx.fill();
-    // MIXUE wordmark
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 116px Arial, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('MIXUE', 245, 152);
-    ctx.font = '700 30px Arial, sans-serif';
-    ctx.fillText('SINCE 1997 • ICE CREAM & TEA', 252, 204);
-  });
-  addBox(rukoStrip1Group, 0.24, 1.72, 10.9, -48.12, SW_Y + 4.02, -160.3, brightRedMat, true);
-  addSignPlane(rukoStrip1Group, 10.75, 1.62, -47.99, SW_Y + 4.02, -160.3, mixueFasciaMat);
-  const booyahMat = makeBannerMat(512, 144, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, w, 0);
-    g.addColorStop(0, '#0284c7');
-    g.addColorStop(0.5, '#38bdf8');
-    g.addColorStop(1, '#facc15');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 54px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('MIXUE BOOYAH! • 10K - 18K', w / 2, 92);
-  }, { doubleSide: true });
-  addSignPlane(rukoStrip1Group, 7.6, 0.92, -47.42, SW_Y + 2.48, -160.3, booyahMat);
-  // Tall red roadside pole sign ("← MIXUE ICE CREAM & TEA") on North corner (-165.6) + 2 black/yellow cones
-  addBox(rukoStrip1Group, 0.11, 5.8, 0.11, -47.32, SW_Y + 2.9, -165.65, brightRedMat, true);
-  addBox(rukoStrip1Group, 0.12, 1.15, 2.25, -47.32, SW_Y + 5.15, -164.65, brightRedMat, true);
-  const mixueBladeMat = makeBannerMat(384, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#cf242a';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 72px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('MIXUE', w / 2, 102);
-    ctx.font = '700 28px Arial, sans-serif';
-    ctx.fillText('← ICE CREAM & TEA', w / 2, 152);
-  }, { doubleSide: true });
-  addSignPlane(rukoStrip1Group, 2.15, 1.05, -47.25, SW_Y + 5.15, -164.65, mixueBladeMat);
-  addSignPlane(rukoStrip1Group, 2.15, 1.05, -47.39, SW_Y + 5.15, -164.65, mixueBladeMat, -Math.PI / 2);
-  for (const cz of [-162.8, -164.2]) {
-    addBox(rukoStrip1Group, 0.32, 0.62, 0.32, -47.6, SW_Y + 0.31, cz, darkSteelMat);
-    addBox(rukoStrip1Group, 0.34, 0.16, 0.34, -47.6, SW_Y + 0.44, cz, yellowRailMat);
-  }
-  // L2 Pahlawan Gadget recessed balcony + grey ACP upper header + "RUKO INI DIKONTRAKAN" hanging sign
-  addBox(rukoStrip1Group, 0.12, 2.8, 10.6, -52.8, SW_Y + 5.45, -160.3, redShutterMat);
-  const pahlawanMat = makeBannerMat(640, 224, (ctx, w, h) => {
-    ctx.fillStyle = '#8b95a0';
-    ctx.fillRect(0, 0, w, h);
-    // Red lightning '7' logo
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.moveTo(64, 42);
-    ctx.lineTo(148, 42);
-    ctx.lineTo(98, 186);
-    ctx.lineTo(80, 122);
-    ctx.lineTo(114, 122);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#1e293b';
-    ctx.font = '900 58px Arial, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('PAHLAWAN', 180, 96);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillText('GADGET', 180, 154);
-    ctx.fillStyle = '#1e293b';
-    ctx.font = '700 22px Arial, sans-serif';
-    ctx.fillText('SERVICE | REPAIR | UPGRADE | SPAREPARTS', 180, 194);
-  });
-  addBox(rukoStrip1Group, 0.24, 1.56, 10.8, -48.12, SW_Y + 7.45, -160.3, acpGreyMat, true);
-  addSignPlane(rukoStrip1Group, 10.65, 1.48, -47.99, SW_Y + 7.45, -160.3, pahlawanMat);
-  const kontrakMat = makeBannerMat(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#111827';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('RUKO INI', w / 2, 74);
-    ctx.fillStyle = '#b91c1c';
-    ctx.fillText('DIKONTRAKAN', w / 2, 128);
-    ctx.fillStyle = '#334155';
-    ctx.font = '700 22px Arial, sans-serif';
-    ctx.fillText('HUBUNGI', w / 2, 180);
-    ctx.fillText('0895-3563-40580', w / 2, 214);
-  });
-  addSignPlane(rukoStrip1Group, 1.7, 1.45, -48.55, SW_Y + 5.75, -160.3, kontrakMat);
+  // --- 1B. 1:1 PHOTO-DETAILED WALK-IN MIXUE (L1) + PAHLAWAN GADGET (L2) (z = -154.6 .. -166.0) ---
+  const mixuePahlawan = buildMixuePahlawanGadgetBuilding({ groundY: SW_Y });
+  rukoStrip1Group.add(mixuePahlawan.group);
 
   // --- 1C. SOTO PADANG UDA UJANG (L1) + HANNARA / GALERI PESTA / WEBSTATION (L2) (z = -166.0 .. -178.4, Photo 2 left) ---
   // Deep open cream-yellow dining room with folding wood doors & 4 dining table sets
@@ -1268,9 +1142,9 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   addBikeSlot(rukoStrip1Group, -47.45, -153.2, -Math.PI / 2 + 0.22, 'MATIC', 0x18181b, 0.08, 0x18181b);
   addBikeSlot(rukoStrip1Group, -47.45, -153.95, -Math.PI / 2 + 0.16, 'SCOOPY_RETRO', 0x27272a, -0.07, 0x5c3a21);
   addBikeSlot(rukoStrip1Group, -47.45, -155.4, -Math.PI / 2 + 0.14, 'MAXI', 0x1e293b, -0.07);
-  addBikeSlot(rukoStrip1Group, -47.45, -158.6, -Math.PI / 2 + 0.18, 'MATIC', 0x991b1b, 0.08);
-  addBikeSlot(rukoStrip1Group, -47.45, -160.2, -Math.PI / 2 - 0.12, 'SCOOPY_RETRO', 0x111827, -0.08);
-  addBikeSlot(rukoStrip1Group, -47.45, -165.0, -Math.PI / 2 + 0.25, 'SCOOPY_RETRO', 0xe2e8f0, 0.07);
+  addBikeSlot(rukoStrip1Group, -47.45, -157.0, -Math.PI / 2 + 0.18, 'MATIC', 0x991b1b, 0.08);
+  addBikeSlot(rukoStrip1Group, -47.45, -158.4, -Math.PI / 2 - 0.12, 'SCOOPY_RETRO', 0x111827, -0.08, 0x3b82f6);
+  addBikeSlot(rukoStrip1Group, -47.45, -165.0, -Math.PI / 2 + 0.25, 'SCOOPY_RETRO', 0xe2e8f0, 0.07, 0xfef08a);
   addBikeSlot(rukoStrip1Group, -47.45, -176.6, -Math.PI / 2 + 0.15, 'MATIC', 0x27272a, -0.08);
 
   // Scooters in front of Kabobs & Cobalt-Blue NSP Tower (Photo 3)
@@ -1296,6 +1170,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
 
   const dispose = () => {
     kebabMonster.dispose();
+    mixuePahlawan.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

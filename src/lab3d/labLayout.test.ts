@@ -1645,5 +1645,30 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       resolvePlayerMovement(-46.2 + sx, -153.65, -47.55 + sx, -153.65, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-46.2 + sx);
     expect(PARKED_BIKE_COLLIDER_IDS.has('kebab-monster-scooters-n')).toBe(true);
+
+    // 10. Walk-in Mixue + Pahlawan Gadget: sidewalk -> open porch & center glass doorway (-160.3) at SW_Y, while bar tables, flanking glass, counter, cones & red pole block cleanly
+    expect(getCourtyardGroundY(-52.8 + sx, -160.3)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -160.3, -52.8 + sx, -160.3, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -52.8 + sx, z: -160.3 });
+    expect(
+      resolvePlayerMovement(-52.8 + sx, -160.3, -54.0 + sx, -160.3, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-52.8 + sx);
+    expect(
+      resolvePlayerMovement(-50.0 + sx, -160.3, -50.0 + sx, -155.4, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-160.3);
+    expect(
+      resolvePlayerMovement(-50.0 + sx, -160.3, -50.0 + sx, -165.0, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-160.3);
+    expect(
+      resolvePlayerMovement(-50.5 + sx, -157.5, -51.7 + sx, -157.5, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-50.5 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -162.8, -47.6 + sx, -162.8, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -165.65, -47.32 + sx, -165.65, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('mixue-scooters-s')).toBe(true);
   });
 });

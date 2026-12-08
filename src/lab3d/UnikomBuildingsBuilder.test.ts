@@ -646,6 +646,19 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
       if (o instanceof THREE.Mesh) kmMeshCount += 1;
     });
     expect(kmMeshCount).toBeGreaterThanOrEqual(60);
+    // 1:1 photo-detailed walk-in Mixue + Pahlawan Gadget immediately North of Kebab Monster
+    const mixuePahlawan = row.cullZones[0].group.getObjectByName('MixuePahlawanGadgetBuilding')!;
+    expect(mixuePahlawan).toBeDefined();
+    expect(mixuePahlawan.getObjectByName('PahlawanGadgetTopSign')).toBeDefined();
+    expect(mixuePahlawan.getObjectByName('PahlawanGadgetKontrakBanner')).toBeDefined();
+    expect(mixuePahlawan.getObjectByName('MixueMainFascia')).toBeDefined();
+    expect(mixuePahlawan.getObjectByName('MixueCanopyAndBooyah')).toBeDefined();
+    expect(mixuePahlawan.getObjectByName('MixueStoreInterior')).toBeDefined();
+    let mixueMeshCount = 0;
+    mixuePahlawan.traverse((o) => {
+      if (o instanceof THREE.Mesh) mixueMeshCount += 1;
+    });
+    expect(mixueMeshCount).toBeGreaterThanOrEqual(70);
     // Tall 4-story RedDoorz / Kabobs / Blue ACP NSP tower (~13.8m tall)
     expect(box2.max.y - swY).toBeGreaterThanOrEqual(13.0);
     // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)

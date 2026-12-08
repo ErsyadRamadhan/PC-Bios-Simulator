@@ -15,6 +15,7 @@ import type {
   PlayerLeftBroadcastPayload,
   PlayerEmoteId,
   PlayerPosition,
+  PlayerPunchBroadcastPayload,
   PlayerRotation,
   PlayerStateBroadcastPayload,
   PresenceMeta,
@@ -59,6 +60,7 @@ export interface MultiplayerHandlers {
   onRemoteVoiceOffer?: (senderId: string, payload: VoiceOfferPayload) => void;
   onRemoteVoiceAnswer?: (senderId: string, payload: VoiceAnswerPayload) => void;
   onRemoteVoiceIce?: (senderId: string, payload: VoiceIcePayload) => void;
+  onRemotePunch?: (payload: PlayerPunchBroadcastPayload) => void;
   onPeerJoined?: (playerId: string) => void;
   onPeerLeft?: (playerId: string) => void;
 }
@@ -106,6 +108,8 @@ class MultiplayerService {
   private latestSeatedPcId: WorkstationId | null = null;
   private latestEmote: PlayerEmoteId | null = null;
   private latestBike: RemoteBikeRideState | null = null;
+  private latestHp = 100;
+  private latestWasted = false;
 
   public setHandlers(handlers: MultiplayerHandlers): void {
     this.handlers = handlers;
@@ -265,6 +269,8 @@ class MultiplayerService {
     this.chatSendTimestamps = [];
     this.latestEmote = null;
     this.latestBike = null;
+    this.latestHp = 100;
+    this.latestWasted = false;
     this.serverClockOffsetMs = 0;
     store.resetSessionState();
     this.isDisconnecting = false;
@@ -579,6 +585,8 @@ class MultiplayerService {
       seated_pc_id: this.latestSeatedPcId,
       emote: this.latestEmote,
       bike: this.latestBike,
+      hp: this.latestHp,
+      wasted: this.latestWasted,
       sent_at: Date.now(),
     };
 
@@ -923,6 +931,10 @@ class MultiplayerService {
       this.handlers.onRemoteVoiceIce?.(env.sender_id, env.payload);
     });
 
+    channel.on('broadcast', { event: 'player_punch' }, ({ payload }) => {
+      this.applyRemotePunchBroadcast(payload as PlayerPunchBroadcastPayload | undefined);
+    });
+
     this.channel = channel;
 
     channel.subscribe(async (status) => {
@@ -1097,6 +1109,8 @@ class MultiplayerService {
     seated_pc_id: WorkstationId | null;
     emote?: PlayerEmoteId | null;
     bike?: RemoteBikeRideState | null;
+    hp?: number;
+    wasted?: boolean;
   }): void {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
@@ -1107,6 +1121,12 @@ class MultiplayerService {
     }
     if (input.bike !== undefined) {
       this.latestBike = input.bike;
+    }
+    if (typeof input.hp === 'number' && Number.isFinite(input.hp)) {
+      this.latestHp = Math.max(0, Math.min(100, Math.round(input.hp)));
+    }
+    if (typeof input.wasted === 'boolean') {
+      this.latestWasted = input.wasted;
     }
     this.lastBroadcastKey = '';
     this.lastStateBroadcastAt = performance.now();
@@ -1120,6 +1140,8 @@ class MultiplayerService {
     seated_pc_id: WorkstationId | null;
     emote?: PlayerEmoteId | null;
     bike?: RemoteBikeRideState | null;
+    hp?: number;
+    wasted?: boolean;
   }): void {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
@@ -1131,6 +1153,12 @@ class MultiplayerService {
     if (input.bike !== undefined) {
       this.latestBike = input.bike;
     }
+    if (typeof input.hp === 'number' && Number.isFinite(input.hp)) {
+      this.latestHp = Math.max(0, Math.min(100, Math.round(input.hp)));
+    }
+    if (typeof input.wasted === 'boolean') {
+      this.latestWasted = input.wasted;
+    }
 
     const channel = this.channel;
     const store = useMultiplayerStore.getState();
@@ -1141,7 +1169,7 @@ class MultiplayerService {
 
     const b = this.latestBike;
     const bikeSig = b ? `${b.variant}:${b.bodyHex}:${b.leanZ.toFixed(2)}` : '';
-    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}|${bikeSig}`;
+    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}|${bikeSig}|${this.latestHp}|${this.latestWasted ? 1 : 0}`;
     if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 4000) {
       return;
     }
@@ -1149,6 +1177,52 @@ class MultiplayerService {
     this.lastBroadcastKey = key;
     this.lastStateBroadcastAt = now;
     this.sendCurrentPlayerStateImmediate();
+  }
+
+  public applyRemotePunchBroadcast(
+    payload: PlayerPunchBroadcastPayload | null | undefined
+  ): boolean {
+    if (!payload || typeof payload !== 'object' || !payload.attacker_id) return false;
+    if (payload.attacker_id === useMultiplayerStore.getState().playerId) return false;
+    if (!this.recordEventId(payload.eventId)) return false;
+    this.handlers.onRemotePunch?.(payload);
+    return true;
+  }
+
+  public broadcastPlayerPunch(
+    input: Omit<
+      PlayerPunchBroadcastPayload,
+      'eventId' | 'attacker_id' | 'attacker_name' | 'sent_at'
+    >
+  ): PlayerPunchBroadcastPayload {
+    const store = useMultiplayerStore.getState();
+    const payload: PlayerPunchBroadcastPayload = {
+      eventId: makeEventId('punch'),
+      attacker_id: store.playerId,
+      attacker_name: store.username || 'Praktikan',
+      combo: input.combo,
+      attacker_pos: {
+        x: Number(input.attacker_pos.x.toFixed(3)),
+        y: Number(input.attacker_pos.y.toFixed(3)),
+        z: Number(input.attacker_pos.z.toFixed(3)),
+      },
+      attacker_yaw: Number(input.attacker_yaw.toFixed(3)),
+      target_id: input.target_id,
+      damage: Math.max(0, Math.round(input.damage)),
+      dir_x: Number(input.dir_x.toFixed(3)),
+      dir_z: Number(input.dir_z.toFixed(3)),
+      sent_at: Date.now(),
+    };
+
+    const channel = this.channel;
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'player_punch',
+        payload,
+      });
+    }
+    return payload;
   }
 
   private async persistWorldStatePatch(

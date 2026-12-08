@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import type { PlayerEmoteId } from '../multiplayer/types';
+import type { PlayerEmoteId, PunchComboStep } from '../multiplayer/types';
+
+export interface FirstPersonPunchState {
+  active: boolean;
+  progress: number;
+  combo: PunchComboStep;
+}
 
 export interface FirstPersonEmoteHandsHandle {
   group: THREE.Group;
@@ -7,7 +13,8 @@ export interface FirstPersonEmoteHandsHandle {
     nowMs: number,
     dtSec: number,
     emote: PlayerEmoteId | null,
-    visible: boolean
+    visible: boolean,
+    punch?: FirstPersonPunchState | null
   ) => void;
   dispose: () => void;
 }
@@ -99,6 +106,7 @@ export function createFirstPersonEmoteHands(): FirstPersonEmoteHandsHandle {
     wrist.add(palm);
 
     // 4 tapered natural fingers with slight organic curve
+    const fingerGroups: THREE.Group[] = [];
     const fingerSpecs = [
       { x: -sign * 0.027, len: 0.96, y: 0.088, splay: -sign * 0.07 },
       { x: -sign * 0.009, len: 1.08, y: 0.094, splay: -sign * 0.02 },
@@ -122,6 +130,7 @@ export function createFirstPersonEmoteHands(): FirstPersonEmoteHandsHandle {
       fGroup.add(dist);
 
       wrist.add(fGroup);
+      fingerGroups.push(fGroup);
     }
 
     // Organic thumb tucked at medial palm edge
@@ -131,7 +140,7 @@ export function createFirstPersonEmoteHands(): FirstPersonEmoteHandsHandle {
     wrist.add(thumb);
 
     group.add(armRoot);
-    return { armRoot, wrist };
+    return { armRoot, wrist, fingerGroups };
   };
 
   const right = buildHandRig('right');
@@ -141,12 +150,86 @@ export function createFirstPersonEmoteHands(): FirstPersonEmoteHandsHandle {
   let lastActiveEmote: PlayerEmoteId | null = null;
   let emoteElapsed = 0;
 
+  const setFistCurl = (rig: { fingerGroups: THREE.Group[] }, curlRad: number) => {
+    for (let i = 0; i < rig.fingerGroups.length; i += 1) {
+      rig.fingerGroups[i].rotation.x = curlRad;
+    }
+  };
+
   const update = (
     nowMs: number,
     dtSec: number,
     emote: PlayerEmoteId | null,
-    visible: boolean
+    visible: boolean,
+    punch?: FirstPersonPunchState | null
   ) => {
+    if (visible && punch?.active) {
+      group.visible = true;
+      right.armRoot.visible = true;
+      left.armRoot.visible = true;
+      setFistCurl(left, -1.25);
+      setFistCurl(right, -1.25);
+
+      const p = THREE.MathUtils.clamp(punch.progress, 0, 1);
+      // Fast snap-out (0..0.34), punch peak (0.34), smooth retract (0.34..1.0)
+      const strike =
+        p < 0.34
+          ? THREE.MathUtils.smoothstep(p, 0, 0.34)
+          : 1 - THREE.MathUtils.smoothstep(p, 0.34, 1);
+      const lift = THREE.MathUtils.smoothstep(p, 0, 0.14) * (1 - THREE.MathUtils.smoothstep(p, 0.78, 1));
+      const dropY = (1 - lift) * 0.24;
+
+      if (punch.combo === 0) {
+        // Left Jab
+        left.armRoot.position.set(
+          -0.21 + strike * 0.14,
+          -0.19 + strike * 0.09 - dropY,
+          -0.44 - strike * 0.34
+        );
+        left.armRoot.rotation.set(1.18 + strike * 0.28, 0.22 - strike * 0.32, -0.18 - strike * 0.26);
+        left.wrist.rotation.set(0.18, 0, 0.12);
+
+        right.armRoot.position.set(0.24, -0.24 - dropY, -0.45 + strike * 0.05);
+        right.armRoot.rotation.set(0.72, -0.26, 0.24);
+        right.wrist.rotation.set(0.15, 0, -0.1);
+      } else if (punch.combo === 1) {
+        // Right Cross
+        right.armRoot.position.set(
+          0.22 - strike * 0.16,
+          -0.18 + strike * 0.1 - dropY,
+          -0.44 - strike * 0.38
+        );
+        right.armRoot.rotation.set(1.22 + strike * 0.3, -0.24 + strike * 0.38, 0.18 + strike * 0.28);
+        right.wrist.rotation.set(0.2, 0, -0.14);
+
+        left.armRoot.position.set(-0.24, -0.24 - dropY, -0.45 + strike * 0.05);
+        left.armRoot.rotation.set(0.72, 0.26, -0.24);
+        left.wrist.rotation.set(0.15, 0, 0.1);
+      } else {
+        // Combo 2: Heavy Right Hook sweeping across screen center
+        const windup = p < 0.22 ? THREE.MathUtils.smoothstep(p, 0, 0.22) : 1 - THREE.MathUtils.smoothstep(p, 0.22, 0.45);
+        right.armRoot.position.set(
+          0.26 + windup * 0.16 - strike * 0.36,
+          -0.16 + strike * 0.12 - dropY,
+          -0.42 + windup * 0.06 - strike * 0.32
+        );
+        right.armRoot.rotation.set(
+          1.12 + strike * 0.26,
+          -0.45 + strike * 0.92,
+          0.35 + strike * 0.48
+        );
+        right.wrist.rotation.set(0.22, 0.2 * strike, -0.22);
+
+        left.armRoot.position.set(-0.26, -0.22 - dropY, -0.44 + strike * 0.06);
+        left.armRoot.rotation.set(0.8, 0.32, -0.28);
+        left.wrist.rotation.set(0.14, 0, 0.12);
+      }
+      return;
+    }
+
+    setFistCurl(left, 0);
+    setFistCurl(right, 0);
+
     const wantsHands =
       visible && (emote === 'RAISE_HAND' || emote === 'WAVE' || emote === 'DANCE');
     if (wantsHands && emote) {

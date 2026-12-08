@@ -16,7 +16,9 @@ import {
   type GlobalPlayerRecord,
   type PlayerEmoteId,
   type PlayerStateBroadcastPayload,
+  type PunchComboStep,
 } from '../multiplayer/types';
+import type { MeleeTargetCandidate } from './MeleeCombatSystem';
 
 export type AvatarVariant = 'male' | 'female';
 
@@ -157,6 +159,8 @@ export interface LocalAvatarUpdateParams {
   ragdoll?: RagdollStateParams | null;
   bikeRide?: AvatarBikeRideParams | null;
   emote: PlayerEmoteId | null;
+  punch?: { active: boolean; progress: number; combo: PunchComboStep } | null;
+  hitRecoil?: number;
   dtSec: number;
 }
 
@@ -251,6 +255,15 @@ interface AvatarEntry {
   baseColor: string;
   speakingPulsePhase: number;
   ragdollSpring: RagdollSpringState;
+  username: string;
+  health: number;
+  wasted: boolean;
+  punchTimerSec: number;
+  punchDurationSec: number;
+  punchCombo: PunchComboStep;
+  hitRecoilTimerSec: number;
+  hitRecoilDurationSec: number;
+  hitRecoilHeavy: boolean;
 }
 
 const VARIANT_ASSETS: Record<AvatarVariant, VariantAssetUrls> = {
@@ -1213,6 +1226,15 @@ export class RemoteAvatarManager {
       baseColor: colorHex || '#f07b3f',
       speakingPulsePhase: 0,
       ragdollSpring: createRagdollSpringState(),
+      username: '',
+      health: 100,
+      wasted: false,
+      punchTimerSec: 0,
+      punchDurationSec: 0.36,
+      punchCombo: 0,
+      hitRecoilTimerSec: 0,
+      hitRecoilDurationSec: 0.28,
+      hitRecoilHeavy: false,
     };
 
     const template = this.templates.get(variant);
@@ -1233,9 +1255,12 @@ export class RemoteAvatarManager {
     accentHex: string,
     seatedPcId: string | null,
     emote: PlayerEmoteId | null,
-    speaking = false
+    speaking = false,
+    health = 100,
+    wasted = false
   ): void {
-    const key = `${username}|${accentHex}|${seatedPcId ?? ''}|${emote ?? ''}|${speaking ? '1' : '0'}`;
+    const safeHp = Math.max(0, Math.min(100, Math.round(health)));
+    const key = `${username}|${accentHex}|${seatedPcId ?? ''}|${emote ?? ''}|${speaking ? '1' : '0'}|${safeHp}|${wasted ? '1' : '0'}`;
     if (entry.lastLabelKey === key) return;
     entry.lastLabelKey = key;
 
@@ -1246,27 +1271,29 @@ export class RemoteAvatarManager {
     const h = entry.labelCanvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    ctx.fillStyle = 'rgba(10, 29, 61, 0.92)';
+    ctx.fillStyle = wasted ? 'rgba(69, 10, 10, 0.94)' : 'rgba(10, 29, 61, 0.92)';
     ctx.fillRect(10, 8, w - 20, h - 16);
-    ctx.strokeStyle = speaking ? '#10B981' : emote ? '#38BDF8' : '#0B66E4';
+    ctx.strokeStyle = wasted ? '#EF4444' : speaking ? '#10B981' : emote ? '#38BDF8' : '#0B66E4';
     ctx.lineWidth = 3;
     ctx.strokeRect(10, 8, w - 20, h - 16);
 
-    // Crisp UNIKOM white top highlight bar (emerald while speaking, gold while emoting)
-    ctx.fillStyle = speaking ? '#34D399' : emote ? '#FCD34D' : '#ffffff';
+    // Crisp UNIKOM white top highlight bar (red while KO, emerald while speaking, gold while emoting)
+    ctx.fillStyle = wasted ? '#F87171' : speaking ? '#34D399' : emote ? '#FCD34D' : '#ffffff';
     ctx.fillRect(10, 8, w - 20, 4);
 
-    ctx.fillStyle = speaking ? '#10B981' : accentHex || '#0B66E4';
+    ctx.fillStyle = wasted ? '#EF4444' : speaking ? '#10B981' : accentHex || '#0B66E4';
     ctx.fillRect(18, 18, 10, h - 34);
 
     const emoteSpec = getPlayerEmoteSpec(emote);
-    const badge = speaking
-      ? ' [BICARA]'
-      : emoteSpec
-        ? ` [${emoteSpec.shortTag}]`
-        : seatedPcId
-          ? ` [${seatedPcId}]`
-          : '';
+    const badge = wasted
+      ? ' [KO]'
+      : speaking
+        ? ' [BICARA]'
+        : emoteSpec
+          ? ` [${emoteSpec.shortTag}]`
+          : seatedPcId
+            ? ` [${seatedPcId}]`
+            : '';
     const text = `${username}${badge}`.slice(0, 32);
     const maxTextW = w - 54;
     let fontSize = 22;
@@ -1275,9 +1302,24 @@ export class RemoteAvatarManager {
       fontSize -= 2;
       ctx.font = `bold ${fontSize}px "IBM Plex Mono", "Consolas", monospace`;
     }
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = wasted ? '#FECACA' : '#ffffff';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 38, h / 2 + 2, maxTextW);
+    const showHpBar = safeHp < 100 || wasted;
+    ctx.fillText(text, 38, showHpBar ? h / 2 - 2 : h / 2 + 2, maxTextW);
+
+    if (showHpBar) {
+      const barX = 38;
+      const barY = h - 20;
+      const barW = w - 58;
+      const barH = 6;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(barX, barY, barW, barH);
+      const fillW = Math.round((barW * safeHp) / 100);
+      if (fillW > 0) {
+        ctx.fillStyle = safeHp <= 25 ? '#EF4444' : safeHp <= 50 ? '#F59E0B' : '#22C55E';
+        ctx.fillRect(barX, barY, fillW, barH);
+      }
+    }
 
     entry.labelTexture.needsUpdate = true;
   }
@@ -1435,10 +1477,18 @@ export class RemoteAvatarManager {
 
       const emote: PlayerEmoteId | null = isValidPlayerEmote(live?.emote) ? live.emote : null;
       const isSpeaking = Boolean(voiceStates[uid]?.speaking && !voiceStates[uid]?.localMuted);
+      const hp =
+        typeof live?.hp === 'number' && Number.isFinite(live.hp)
+          ? THREE.MathUtils.clamp(Math.round(live.hp), 0, 100)
+          : entry.health;
+      const wasted = live ? Boolean(live.wasted) : entry.wasted;
+      entry.username = username;
+      entry.health = hp;
+      entry.wasted = wasted;
       entry.baseColor = color;
       entry.isSpeaking = isSpeaking;
       if (!isSpeaking) {
-        entry.floorRingMat.color.set(color);
+        entry.floorRingMat.color.set(wasted ? '#ef4444' : color);
       }
       entry.fallback?.torsoMat.color.set(color);
       if (entry.emote !== emote) {
@@ -1446,7 +1496,7 @@ export class RemoteAvatarManager {
       }
       entry.root.userData.activeEmote = emote;
       entry.root.userData.voiceSpeaking = isSpeaking;
-      this.drawNametag(entry, username, color, seatedPcId, emote, isSpeaking);
+      this.drawNametag(entry, username, color, seatedPcId, emote, isSpeaking, hp, wasted);
       entry.animationState = anim;
       entry.seatedPcId = seatedPcId;
       entry.root.visible = !(
@@ -1550,8 +1600,87 @@ export class RemoteAvatarManager {
         entry.floorRingMat.opacity = 0.55;
       }
 
-      this.animateAvatarEntry(entry, clampedDt, alpha, false, 0);
+      if (entry.punchTimerSec > 0) {
+        entry.punchTimerSec = Math.max(0, entry.punchTimerSec - clampedDt);
+      }
+      if (entry.hitRecoilTimerSec > 0) {
+        entry.hitRecoilTimerSec = Math.max(0, entry.hitRecoilTimerSec - clampedDt);
+      }
+
+      const remoteRagdoll: RagdollStateParams | null = entry.wasted
+        ? {
+            active: true,
+            progress: 1,
+            airborne: false,
+            spinAngle: 0,
+            tumblePitch: -Math.PI * 0.47,
+            tumbleRoll: 0.12,
+            standUpBlend: 0,
+            faceDown: false,
+            seed: 2.3,
+            groundY: entry.root.position.y,
+          }
+        : null;
+      const remotePunch =
+        entry.punchTimerSec > 0
+          ? {
+              active: true,
+              progress: 1 - entry.punchTimerSec / Math.max(0.05, entry.punchDurationSec),
+              combo: entry.punchCombo,
+            }
+          : null;
+      const remoteRecoil =
+        entry.hitRecoilTimerSec > 0
+          ? entry.hitRecoilTimerSec / Math.max(0.05, entry.hitRecoilDurationSec)
+          : 0;
+
+      this.animateAvatarEntry(
+        entry,
+        clampedDt,
+        alpha,
+        false,
+        0,
+        0,
+        0,
+        0,
+        remoteRagdoll,
+        remotePunch,
+        remoteRecoil
+      );
     }
+  }
+
+  public triggerRemotePunch(playerId: string, combo: PunchComboStep): void {
+    const entry = this.avatars.get(playerId);
+    if (!entry) return;
+    entry.punchDurationSec = 0.36;
+    entry.punchTimerSec = 0.36;
+    entry.punchCombo = combo;
+  }
+
+  public triggerRemoteHitRecoil(playerId: string, heavy: boolean): void {
+    const entry = this.avatars.get(playerId);
+    if (!entry) return;
+    entry.hitRecoilDurationSec = heavy ? 0.44 : 0.28;
+    entry.hitRecoilTimerSec = entry.hitRecoilDurationSec;
+    entry.hitRecoilHeavy = heavy;
+  }
+
+  public getRemoteCombatTargets(): MeleeTargetCandidate[] {
+    const targets: MeleeTargetCandidate[] = [];
+    for (const entry of this.avatars.values()) {
+      if (!entry.root.visible) continue;
+      targets.push({
+        playerId: entry.playerId,
+        username: entry.username || 'Pemain',
+        x: entry.root.position.x,
+        y: entry.root.position.y + PLAYER_EYE_HEIGHT,
+        z: entry.root.position.z,
+        wasted: entry.wasted,
+        seatedPcId: entry.seatedPcId,
+      });
+    }
+    return targets;
   }
 
   /**
@@ -1607,7 +1736,9 @@ export class RemoteAvatarManager {
       params.jumpPrep ?? 0,
       params.jumpLanding ?? 0,
       params.airSpeed ?? 0,
-      params.ragdoll ?? null
+      params.ragdoll ?? null,
+      params.punch ?? null,
+      params.hitRecoil ?? 0
     );
   }
 
@@ -1620,7 +1751,9 @@ export class RemoteAvatarManager {
     jumpPrep = 0,
     jumpLanding = 0,
     airSpeed = 0,
-    ragdoll: RagdollStateParams | null = null
+    ragdoll: RagdollStateParams | null = null,
+    punch: { active: boolean; progress: number; combo: PunchComboStep } | null = null,
+    hitRecoil = 0
   ): void {
       const isSeated = entry.animationState === 'seated';
       const bikeRide = entry.bikeRide;
@@ -2486,6 +2619,55 @@ export class RemoteAvatarManager {
             }
           }
         }
+
+        // Procedural melee punch & hit-recoil overlay on top of rigged RPM skeleton
+        if (punch?.active && !isSeated) {
+          const { bones, model } = rigged;
+          const p = THREE.MathUtils.clamp(punch.progress, 0, 1);
+          const strike =
+            p < 0.34
+              ? THREE.MathUtils.smoothstep(p, 0, 0.34)
+              : 1 - THREE.MathUtils.smoothstep(p, 0.34, 1);
+          const guardW = THREE.MathUtils.smoothstep(p, 0, 0.14) * (1 - THREE.MathUtils.smoothstep(p, 0.82, 1));
+          model.updateMatrixWorld(true);
+          if (punch.combo === 0) {
+            // Left Jab
+            if (bones.spine1) bones.spine1.rotation.y = THREE.MathUtils.lerp(bones.spine1.rotation.y, -0.34 * strike, 0.9);
+            bones.spine1?.updateMatrixWorld(true);
+            aimBoneInModelSpace(model, bones.leftArm, 0.12 * (1 - strike), 0.12 * strike, 0.96, 0, 1, 0, Math.max(guardW * 0.7, strike));
+            aimBoneInModelSpace(model, bones.leftForeArm, 0.04, 0.14 * strike, 0.98, 0, 1, 0, Math.max(guardW * 0.7, strike));
+            aimBoneInModelSpace(model, bones.rightArm, -0.36, -0.35, 0.72, 0.4, 0.5, 0.6, guardW * 0.8);
+            aimBoneInModelSpace(model, bones.rightForeArm, 0.18, 0.55, 0.72, 0.4, 0.5, 0.6, guardW * 0.8);
+          } else if (punch.combo === 1) {
+            // Right Cross
+            if (bones.spine1) bones.spine1.rotation.y = THREE.MathUtils.lerp(bones.spine1.rotation.y, 0.38 * strike, 0.9);
+            bones.spine1?.updateMatrixWorld(true);
+            aimBoneInModelSpace(model, bones.rightArm, -0.1 * (1 - strike), 0.14 * strike, 0.97, 0, 1, 0, Math.max(guardW * 0.7, strike));
+            aimBoneInModelSpace(model, bones.rightForeArm, -0.04, 0.16 * strike, 0.98, 0, 1, 0, Math.max(guardW * 0.7, strike));
+            aimBoneInModelSpace(model, bones.leftArm, 0.36, -0.35, 0.72, -0.4, 0.5, 0.6, guardW * 0.8);
+            aimBoneInModelSpace(model, bones.leftForeArm, -0.18, 0.55, 0.72, -0.4, 0.5, 0.6, guardW * 0.8);
+          } else {
+            // Combo 2: Heavy Right Hook
+            if (bones.spine1) {
+              bones.spine1.rotation.y = THREE.MathUtils.lerp(bones.spine1.rotation.y, 0.52 * strike, 0.92);
+              bones.spine1.rotation.x = THREE.MathUtils.lerp(bones.spine1.rotation.x, 0.12 * strike, 0.8);
+            }
+            bones.spine1?.updateMatrixWorld(true);
+            aimBoneInModelSpace(model, bones.rightArm, -0.68 + strike * 0.86, 0.16 * strike, 0.62 + strike * 0.35, 0, 1, 0, Math.max(guardW * 0.75, strike));
+            aimBoneInModelSpace(model, bones.rightForeArm, 0.45 * strike, 0.14, 0.85, 0, 1, 0, Math.max(guardW * 0.75, strike));
+            aimBoneInModelSpace(model, bones.leftArm, 0.4, -0.32, 0.68, -0.4, 0.5, 0.6, guardW * 0.85);
+            aimBoneInModelSpace(model, bones.leftForeArm, -0.2, 0.55, 0.7, -0.4, 0.5, 0.6, guardW * 0.85);
+          }
+        }
+        if (hitRecoil > 0.02 && !isSeated) {
+          const { bones } = rigged;
+          const flinch = Math.sin(THREE.MathUtils.clamp(hitRecoil, 0, 1) * Math.PI);
+          if (bones.spine1) bones.spine1.rotation.x -= 0.28 * flinch;
+          if (bones.head) {
+            bones.head.rotation.x -= 0.36 * flinch;
+            bones.head.rotation.z += 0.22 * flinch;
+          }
+        }
         return;
       }
 
@@ -2676,6 +2858,26 @@ export class RemoteAvatarManager {
         fallback.rightLeg.rotation.x *= 1 - alpha;
         entry.bodyGroup.rotation.x *= 1 - alpha;
         entry.bodyGroup.position.y += Math.sin(entry.animPhase) * 0.004;
+      }
+
+      if (punch?.active && !isSeated && !(ragdoll?.active)) {
+        const p = THREE.MathUtils.clamp(punch.progress, 0, 1);
+        const strike =
+          p < 0.34
+            ? THREE.MathUtils.smoothstep(p, 0, 0.34)
+            : 1 - THREE.MathUtils.smoothstep(p, 0.34, 1);
+        if (punch.combo === 0) {
+          fallback.leftArm.rotation.x = 1.65 * strike;
+          entry.bodyGroup.rotation.y = -0.32 * strike;
+        } else {
+          fallback.rightArm.rotation.x = (punch.combo === 2 ? 1.85 : 1.7) * strike;
+          fallback.rightArm.rotation.z = punch.combo === 2 ? -0.48 * strike : 0;
+          entry.bodyGroup.rotation.y = (punch.combo === 2 ? 0.46 : 0.34) * strike;
+        }
+      }
+      if (hitRecoil > 0.02 && !isSeated && !(ragdoll?.active)) {
+        const flinch = Math.sin(THREE.MathUtils.clamp(hitRecoil, 0, 1) * Math.PI);
+        entry.bodyGroup.rotation.x -= 0.28 * flinch;
       }
   }
 

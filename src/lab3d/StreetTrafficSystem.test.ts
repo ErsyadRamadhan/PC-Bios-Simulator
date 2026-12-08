@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
+  computeBikeCrashDamage,
+  computeVehicleHitDamage,
   resolvePlayerAgainstTraffic,
   stepStreetTraffic,
   type TrafficAgent,
@@ -746,5 +748,26 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     expect(bounds.min.z).toBeGreaterThanOrEqual(-65.0);
     expect(bounds.max.z).toBeLessThanOrEqual(-22.8);
     miracle.dispose();
+  });
+
+  it('computes speed-scaled vehicle hit damage and motorcycle crash damage within clamped ranges', () => {
+    const slowCarDmg = computeVehicleHitDamage({ isCar: true, speed: 3 });
+    const fastCarDmg = computeVehicleHitDamage({ isCar: true, speed: 12 });
+    const extremeCarDmg = computeVehicleHitDamage({ isCar: true, speed: 40 });
+    expect(slowCarDmg).toBeGreaterThanOrEqual(30);
+    expect(fastCarDmg).toBeGreaterThan(slowCarDmg);
+    expect(extremeCarDmg).toBe(85);
+
+    const slowMotorDmg = computeVehicleHitDamage({ isCar: false, speed: 3 });
+    const fastMotorDmg = computeVehicleHitDamage({ isCar: false, speed: 12 });
+    const extremeMotorDmg = computeVehicleHitDamage({ isCar: false, speed: 40 });
+    expect(slowMotorDmg).toBeGreaterThanOrEqual(18);
+    expect(slowMotorDmg).toBeLessThan(slowCarDmg);
+    expect(fastMotorDmg).toBeGreaterThan(slowMotorDmg);
+    expect(extremeMotorDmg).toBe(55);
+
+    expect(computeBikeCrashDamage(4.0)).toBe(0);
+    expect(computeBikeCrashDamage(8.0)).toBeGreaterThanOrEqual(12);
+    expect(computeBikeCrashDamage(30.0)).toBe(60);
   });
 });

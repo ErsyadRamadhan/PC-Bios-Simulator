@@ -978,6 +978,153 @@ class SoundEngine {
     }
   }
 
+  playPunchWhoosh(combo: number, distanceMeters = 0): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const atten = Math.max(0, 1 - Math.max(0, distanceMeters) / 18);
+    if (atten <= 0.02) return;
+
+    const now = ctx.currentTime;
+    const dur = combo === 2 ? 0.17 : 0.12;
+    const bufferSize = Math.max(256, Math.floor(ctx.sampleRate * dur));
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(combo === 2 ? 520 : 780, now);
+    filter.frequency.exponentialRampToValueAtTime(combo === 2 ? 190 : 280, now + dur);
+    filter.Q.setValueAtTime(1.4, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime((combo === 2 ? 0.18 : 0.13) * vol * atten, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+  }
+
+  playPunchImpact(heavy: boolean, distanceMeters = 0): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const atten = Math.max(0, 1 - Math.max(0, distanceMeters) / 20);
+    if (atten <= 0.02) return;
+
+    const now = ctx.currentTime;
+
+    // 1. Sub-bass body thump
+    const thumpOsc = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thumpOsc.type = 'sine';
+    thumpOsc.frequency.setValueAtTime(heavy ? 165 : 145, now);
+    thumpOsc.frequency.exponentialRampToValueAtTime(heavy ? 42 : 54, now + (heavy ? 0.14 : 0.095));
+
+    thumpGain.gain.setValueAtTime(0.001, now);
+    thumpGain.gain.linearRampToValueAtTime((heavy ? 0.34 : 0.24) * vol * atten, now + 0.008);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.16 : 0.11));
+
+    thumpOsc.connect(thumpGain);
+    thumpGain.connect(ctx.destination);
+    thumpOsc.start(now);
+    thumpOsc.stop(now + (heavy ? 0.18 : 0.12));
+
+    // 2. Crisp slap crack burst
+    const crackDur = heavy ? 0.075 : 0.05;
+    const bufferSize = Math.max(128, Math.floor(ctx.sampleRate * crackDur));
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(heavy ? 950 : 1250, now);
+    bp.Q.setValueAtTime(0.9, now);
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime((heavy ? 0.22 : 0.15) * vol * atten, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + crackDur);
+
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + crackDur + 0.01);
+  }
+
+  playWastedSound(): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+
+    // 1. Classic GTA-style low sub-bass impact drop (110Hz -> 36Hz)
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(110, now);
+    subOsc.frequency.exponentialRampToValueAtTime(36, now + 0.55);
+    subOsc.frequency.exponentialRampToValueAtTime(28, now + 1.65);
+
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.28 * vol, now + 0.035);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.7);
+
+    subOsc.connect(subGain);
+    subGain.connect(ctx.destination);
+    subOsc.start(now);
+    subOsc.stop(now + 1.75);
+
+    // 2. Dark low-passed minor drone chord (D2 + F2) for dramatic slow-mo resonance
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(320, now);
+    filter.frequency.exponentialRampToValueAtTime(95, now + 1.6);
+    filter.Q.setValueAtTime(1.2, now);
+
+    const droneGain = ctx.createGain();
+    droneGain.gain.setValueAtTime(0.001, now);
+    droneGain.gain.linearRampToValueAtTime(0.095 * vol, now + 0.12);
+    droneGain.gain.exponentialRampToValueAtTime(0.001, now + 1.65);
+
+    const oscA = ctx.createOscillator();
+    const oscB = ctx.createOscillator();
+    oscA.type = 'sawtooth';
+    oscB.type = 'sawtooth';
+    oscA.frequency.setValueAtTime(73.42, now);
+    oscA.frequency.exponentialRampToValueAtTime(65.41, now + 1.6);
+    oscB.frequency.setValueAtTime(87.31, now);
+    oscB.frequency.exponentialRampToValueAtTime(77.78, now + 1.6);
+
+    oscA.connect(filter);
+    oscB.connect(filter);
+    filter.connect(droneGain);
+    droneGain.connect(ctx.destination);
+
+    oscA.start(now);
+    oscB.start(now);
+    oscA.stop(now + 1.7);
+    oscB.stop(now + 1.7);
+  }
+
   dispose(): void {
     this.stopBikeEngineNodes();
     if (this.acNoiseSource) {

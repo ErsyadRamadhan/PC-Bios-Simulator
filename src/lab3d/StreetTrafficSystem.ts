@@ -870,3 +870,24 @@ export function stepStreetTraffic(
 
   return { horns, hit, nearestCar, nearestMotor, passBy };
 }
+
+/**
+ * Computes player HP damage from a moving street vehicle impact.
+ * Cars/Angkots deal 30–85 HP based on impact speed; motorcycles deal 18–55 HP.
+ */
+export function computeVehicleHitDamage(hit: Pick<TrafficHitEvent, 'isCar' | 'speed'>): number {
+  const speed = Math.max(0, Number.isFinite(hit.speed) ? hit.speed : 0);
+  if (hit.isCar) {
+    return Math.round(THREE.MathUtils.clamp(32 + speed * 3.8, 30, 85));
+  }
+  return Math.round(THREE.MathUtils.clamp(18 + speed * 2.5, 18, 55));
+}
+
+/**
+ * Computes player HP damage when crashing a ridden motorcycle into street traffic at speed.
+ * Low-speed bumps below 5.5 m/s deal 0 damage; high-speed impacts deal 12–60 HP.
+ */
+export function computeBikeCrashDamage(speedMps: number): number {
+  if (!Number.isFinite(speedMps) || speedMps < 5.5) return 0;
+  return Math.round(THREE.MathUtils.clamp((speedMps - 4.5) * 4.2, 12, 60));
+}

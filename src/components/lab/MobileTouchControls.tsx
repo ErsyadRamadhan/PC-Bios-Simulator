@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Footprints, Hand } from 'lucide-react';
+import { Footprints, Hand, Swords } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { useLabStore } from '../../store';
@@ -8,6 +8,7 @@ import { CompactVoiceMicButton } from './VoiceControlWidget';
 export interface MobileTouchControlsProps {
   onMove: (strafe: number, forward: number, sprint: boolean) => void;
   onInteract: () => void;
+  onPunch?: () => void;
 }
 
 const JOYSTICK_MAX_RADIUS = 42;
@@ -19,11 +20,13 @@ function formatCompactActionLabel(actionHint: string): string {
   return beforeParen.length > 26 ? `${beforeParen.slice(0, 25)}...` : beforeParen;
 }
 
-export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsProps) {
+export function MobileTouchControls({ onMove, onInteract, onPunch }: MobileTouchControlsProps) {
   const { showTouchControls, isLandscapePhone } = useMobileLayout();
 
   const interactionMode = useLabStore((s) => s.interactionMode);
   const hoveredTarget = useLabStore((s) => s.hoveredTarget);
+  const playerWasted = useLabStore((s) => s.playerWasted);
+  const ridingMotorcycle = useLabStore((s) => s.ridingMotorcycle);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
   const hardwareModalOpen = useLabStore((s) => s.hardwareModalOpen);
   const projectorModalOpen = useLabStore((s) => s.projectorModalOpen);
@@ -40,6 +43,7 @@ export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsP
   const visible =
     showTouchControls &&
     interactionMode === 'ROAMING' &&
+    !playerWasted &&
     !locatorOpen &&
     !hardwareModalOpen &&
     !projectorModalOpen &&
@@ -255,6 +259,21 @@ export function MobileTouchControls({ onMove, onInteract }: MobileTouchControlsP
         }}
       >
         <CompactVoiceMicButton variant="mobile" />
+        {onPunch && !ridingMotorcycle && (
+          <button
+            type="button"
+            data-testid="mobile-punch-btn"
+            aria-label="Tonjok"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              onPunch();
+            }}
+            className="pointer-events-auto min-h-[48px] min-w-[68px] px-3.5 py-2 rounded-[3px] bg-[#be123c]/95 active:bg-[#881337] border-2 border-white/85 text-white shadow-[var(--shadow-lg)] inline-flex items-center justify-center gap-1.5 text-[11px] app-mono font-bold touch-none"
+          >
+            <Swords className="w-4 h-4 shrink-0 text-[#fecdd3]" aria-hidden="true" />
+            <span>Tonjok</span>
+          </button>
+        )}
         {hoveredTarget && (
           <button
             type="button"

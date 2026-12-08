@@ -581,6 +581,65 @@ body,
   will-change: transform;
 }
 
+@keyframes damage-vignette-flash {
+  0% {
+    opacity: 0.92;
+  }
+  28% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.damage-vignette-flash {
+  animation: damage-vignette-flash 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes wasted-backdrop-enter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.wasted-backdrop-enter {
+  animation: wasted-backdrop-enter 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes wasted-banner-enter {
+  0% {
+    opacity: 0;
+    transform: scale(1.16);
+    letter-spacing: 0.34em;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: 0.22em;
+  }
+}
+
+.wasted-banner-enter {
+  animation: wasted-banner-enter 560ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+
+@keyframes respawn-fade-in {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.respawn-fade-in {
+  animation: respawn-fade-in 520ms ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .focus-bar-enter,
   .normal-hud-enter,
@@ -589,7 +648,11 @@ body,
   .backdrop-fade-enter,
   .portal-warp-flash,
   .gta-slide-ken-burns-a,
-  .gta-slide-ken-burns-b {
+  .gta-slide-ken-burns-b,
+  .damage-vignette-flash,
+  .wasted-backdrop-enter,
+  .wasted-banner-enter,
+  .respawn-fade-in {
     animation: none;
   }
 }

@@ -7,7 +7,19 @@ import {
   getHitsRadioStation,
 } from '../audio/hitsRadioAudio';
 import { TrafficAudioEngine } from '../audio/trafficAudio';
-import type { TrafficHitEvent } from './StreetTrafficSystem';
+import {
+  computeBikeCrashDamage,
+  computeVehicleHitDamage,
+  type TrafficHitEvent,
+} from './StreetTrafficSystem';
+import {
+  MELEE_SWING_COOLDOWN_MS,
+  MELEE_SWING_DURATION_SEC,
+  computeNextPunchCombo,
+  findMeleePunchTarget,
+  getPunchDamage,
+  validateIncomingPunch,
+} from './MeleeCombatSystem';
 import {
   getBetuahMenuItem,
   useLabStore,
@@ -142,6 +154,8 @@ import {
   PLAYER_EMOTES,
   type PlayerEmoteId,
   type PlayerPosition,
+  type PlayerPunchBroadcastPayload,
+  type PunchComboStep,
   type SharedWhiteboardState,
   type WhiteboardBroadcastPayload,
 } from '../multiplayer/types';
@@ -629,6 +643,15 @@ export class LabSceneEngine {
   private ragdollFaceDown = false;
   private ragdollSeed = 1.7;
   private ragdollFovKick = 0;
+  private lastPlayerRespawnSeq = 0;
+  private bikeDamageCooldownSec = 0;
+  private localPunchTimerSec = 0;
+  private localPunchCombo: PunchComboStep = 0;
+  private lastLocalPunchMs = 0;
+  private localHitRecoilSec = 0;
+  private meleeKnockVelX = 0;
+  private meleeKnockVelZ = 0;
+  private readonly lastPunchReceivedByAttacker = new Map<string, number>();
   private localAvatarYaw: number = SPAWN_POSE.yaw;
   private lastTppShowLocalAvatar = false;
   private lastTppHideFpViewmodel = false;
@@ -1436,6 +1459,7 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
     if (
       lab.interactionMode !== 'ROAMING' ||
+      lab.playerWasted ||
       lab.locatorOpen ||
       lab.hardwareModalOpen ||
       lab.projectorModalOpen ||
@@ -1761,6 +1785,11 @@ export class LabSceneEngine {
         if (this.activeBike) {
           this.dismountMotorcycle();
         }
+      }
+
+      if (labState.playerRespawnSeq !== this.lastPlayerRespawnSeq) {
+        this.lastPlayerRespawnSeq = labState.playerRespawnSeq;
+        this.respawnPlayerToInitialSpawn();
       }
 
       if (labState.interactionMode === 'START' && this.activeBike) {
@@ -3059,6 +3088,10 @@ export class LabSceneEngine {
         this.triggerHardwarePartAction(lab.hoveredTarget.pcId, lab.hoveredTarget.part);
         return;
       }
+      if (lab.interactionMode === 'ROAMING' && lab.pointerLocked && e.button === 0 && !lab.hoveredTarget) {
+        this.triggerMeleePunch();
+        return;
+      }
     }
 
     // Lecturer seat mode: click Laptop or Attendance Book right on desk
@@ -3298,6 +3331,7 @@ export class LabSceneEngine {
     const lab = useLabStore.getState();
     if (
       lab.interactionMode !== 'ROAMING' ||
+      lab.playerWasted ||
       lab.locatorOpen ||
       lab.hardwareModalOpen ||
       lab.projectorModalOpen ||
@@ -4218,7 +4252,7 @@ export class LabSceneEngine {
       return;
     }
 
-    if (lab.interactionMode !== 'ROAMING' || inTextInput) {
+    if (lab.interactionMode !== 'ROAMING' || inTextInput || lab.playerWasted) {
       return;
     }
 
@@ -4355,6 +4389,23 @@ export class LabSceneEngine {
       lab.setAcSwingOn(nextSwing);
       this.triggerHeldAcRemotePulse();
       broadcastCurrentRoomEnvironment();
+      return;
+    }
+
+    if (
+      code === 'KeyF' &&
+      !e.repeat &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !inTextInput &&
+      !lab.heldAcRemote &&
+      lab.heldBetuahFood === null &&
+      lab.heldBetuahOrderSlip === null &&
+      !this.activeBike
+    ) {
+      e.preventDefault();
+      this.triggerMeleePunch();
       return;
     }
 
@@ -4698,6 +4749,7 @@ export class LabSceneEngine {
     const {
       interactionMode,
       moveSpeed,
+      playerWasted,
       locatorOpen,
       hardwareModalOpen,
       projectorModalOpen,
@@ -4738,43 +4790,70 @@ export class LabSceneEngine {
 
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
 
+    if (this.bikeDamageCooldownSec > 0) {
+      this.bikeDamageCooldownSec = Math.max(0, this.bikeDamageCooldownSec - dtSec);
+    }
+    if (this.localPunchTimerSec > 0) {
+      this.localPunchTimerSec = Math.max(0, this.localPunchTimerSec - dtSec);
+    }
+    if (this.localHitRecoilSec > 0) {
+      this.localHitRecoilSec = Math.max(0, this.localHitRecoilSec - dtSec);
+    }
+    if (Math.abs(this.meleeKnockVelX) > 0.01 || Math.abs(this.meleeKnockVelZ) > 0.01) {
+      const knockDamp = Math.exp(-9.5 * dtSec);
+      this.meleeKnockVelX *= knockDamp;
+      this.meleeKnockVelZ *= knockDamp;
+    } else {
+      this.meleeKnockVelX = 0;
+      this.meleeKnockVelZ = 0;
+    }
+
     if (this.ragdollRecoveryGraceSec > 0) {
       this.ragdollRecoveryGraceSec = Math.max(0, this.ragdollRecoveryGraceSec - dtSec);
     }
 
-    const isRagdollActive = this.ragdollTimerSec > 0;
+    const ragdollSimDt = playerWasted ? dtSec * 0.32 : dtSec;
+    if (playerWasted && this.ragdollTimerSec <= 0) {
+      this.ragdollTimerSec = 0.25;
+    }
+    const isRagdollActive = this.ragdollTimerSec > 0 || playerWasted;
     if (isRagdollActive) {
-      this.ragdollTimerSec = Math.max(0, this.ragdollTimerSec - dtSec);
-      if (this.ragdollTimerSec === 0) {
+      this.ragdollTimerSec = playerWasted
+        ? Math.max(0.25, this.ragdollTimerSec - ragdollSimDt)
+        : Math.max(0, this.ragdollTimerSec - ragdollSimDt);
+      if (!playerWasted && this.ragdollTimerSec === 0) {
         this.ragdollRecoveryGraceSec = 1.35;
       }
-      this.ragdollImpactJolt = Math.max(0, this.ragdollImpactJolt - dtSec * 3.6);
+      this.ragdollImpactJolt = Math.max(0, this.ragdollImpactJolt - ragdollSimDt * 3.6);
       const damp =
         this.jumpOffsetY <= 0.02
-          ? Math.exp(-7.4 * dtSec)
-          : Math.exp(-1.15 * dtSec);
+          ? Math.exp(-7.4 * ragdollSimDt)
+          : Math.exp(-1.15 * ragdollSimDt);
       this.ragdollVelX *= damp;
       this.ragdollVelZ *= damp;
       if (this.isAirborne) {
-        this.ragdollSpinAngle += this.ragdollSpinRate * dtSec;
+        this.ragdollSpinAngle += this.ragdollSpinRate * ragdollSimDt;
         this.ragdollTumblePitch = THREE.MathUtils.clamp(
-          this.ragdollTumblePitch + this.ragdollPitchRate * dtSec,
+          this.ragdollTumblePitch + this.ragdollPitchRate * ragdollSimDt,
           -Math.PI * 0.56,
           Math.PI * 0.56
         );
-        this.ragdollTumbleRoll += this.ragdollRollRate * dtSec;
+        this.ragdollTumbleRoll += this.ragdollRollRate * ragdollSimDt;
       } else {
-        this.ragdollSpinRate *= Math.exp(-6.5 * dtSec);
-        this.ragdollSpinAngle += this.ragdollSpinRate * dtSec * 0.35;
-        this.ragdollPitchRate *= Math.exp(-6.5 * dtSec);
+        this.ragdollSpinRate *= Math.exp(-6.5 * ragdollSimDt);
+        this.ragdollSpinAngle += this.ragdollSpinRate * ragdollSimDt * 0.35;
+        this.ragdollPitchRate *= Math.exp(-6.5 * ragdollSimDt);
         const liePitchTarget = this.ragdollFaceDown ? Math.PI * 0.47 : -Math.PI * 0.47;
         this.ragdollTumblePitch = THREE.MathUtils.lerp(
           this.ragdollTumblePitch,
           liePitchTarget,
-          Math.min(1, dtSec * 8)
+          Math.min(1, ragdollSimDt * 8)
         );
-        this.ragdollTumbleRoll *= Math.exp(-3.5 * dtSec);
+        this.ragdollTumbleRoll *= Math.exp(-3.5 * ragdollSimDt);
       }
+    }
+    if (playerWasted) {
+      this.yaw += dtSec * 0.14;
     }
 
     let forward = this.virtualForward;
@@ -4819,15 +4898,19 @@ export class LabSceneEngine {
       this.airVelZ = THREE.MathUtils.lerp(this.airVelZ, wishVelZ, blendAir);
     }
 
-    const moveVelX = isRagdollActive ? this.ragdollVelX : this.isAirborne ? this.airVelX : wishVelX;
-    const moveVelZ = isRagdollActive ? this.ragdollVelZ : this.isAirborne ? this.airVelZ : wishVelZ;
+    const moveVelX = isRagdollActive
+      ? this.ragdollVelX
+      : (this.isAirborne ? this.airVelX : wishVelX) + this.meleeKnockVelX;
+    const moveVelZ = isRagdollActive
+      ? this.ragdollVelZ
+      : (this.isAirborne ? this.airVelZ : wishVelZ) + this.meleeKnockVelZ;
     const dx = moveVelX * dtSec;
     const dz = moveVelZ * dtSec;
 
     if (Math.hypot(dx, dz) > 1e-5) {
       if (!isRagdollActive) {
-        // Smoothly orient visible TPP character along actual horizontal travel direction
-        const moveYaw = Math.atan2(-dx, -dz);
+        // Face camera direction while throwing a punch in TPP so fists strike forward cleanly
+        const moveYaw = this.localPunchTimerSec > 0 ? this.yaw : Math.atan2(-dx, -dz);
         let diff = ((moveYaw - this.localAvatarYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
         if (diff < -Math.PI) diff += Math.PI * 2;
         const turnRate = this.isAirborne ? 5.5 : 13;
@@ -5082,7 +5165,7 @@ export class LabSceneEngine {
 
     const ragdollElapsed = this.ragdollTotalSec - this.ragdollTimerSec;
     const ragdollStandUp = isRagdollActive ? this.getRagdollStandUpBlend() : 1;
-    const useRagdollCrashCam = isRagdollActive && ragdollStandUp < 0.88;
+    const useRagdollCrashCam = playerWasted || (isRagdollActive && ragdollStandUp < 0.88);
     const ragdollCamY = isRagdollActive
       ? (useRagdollCrashCam ? -0.46 : -0.25) * (1 - ragdollStandUp)
       : 0;
@@ -5101,12 +5184,17 @@ export class LabSceneEngine {
       anchorPos: this.tppAnchorScratch,
       yaw: this.yaw,
       pitch: this.pitch,
-      roll: emoteCamRoll + ragdollCamRoll,
+      roll:
+        emoteCamRoll +
+        ragdollCamRoll +
+        (this.localHitRecoilSec > 0 ? Math.sin(this.localHitRecoilSec * 24) * 0.08 : 0),
       cameraMode: useRagdollCrashCam ? 'TPP' : storeNow.cameraMode,
-      tppDistance: useRagdollCrashCam
-        ? Math.max(storeNow.tppDistance, 3.25)
-        : storeNow.tppDistance,
-      tppHeight: useRagdollCrashCam ? 0.55 : storeNow.tppHeight,
+      tppDistance: playerWasted
+        ? Math.max(storeNow.tppDistance, 4.4)
+        : useRagdollCrashCam
+          ? Math.max(storeNow.tppDistance, 3.25)
+          : storeNow.tppDistance,
+      tppHeight: playerWasted ? 1.05 : useRagdollCrashCam ? 0.55 : storeNow.tppHeight,
       tppSmoothness: storeNow.tppSmoothness,
       dtSec,
       collision: {
@@ -5125,6 +5213,10 @@ export class LabSceneEngine {
     this.lastTppShowLocalAvatar = camResult.shouldShowLocalAvatar;
     this.lastTppHideFpViewmodel = camResult.shouldHideFirstPersonViewmodel;
     this.lastTppEffectiveDist = camResult.effectiveDistance;
+
+    if (playerWasted) {
+      return;
+    }
 
     const tppReachBonus = this.lastTppEffectiveDist;
     const hoverNowMs = performance.now();
@@ -5664,6 +5756,27 @@ export class LabSceneEngine {
     if (!bike) return;
 
     const storeNow = useLabStore.getState();
+    if (this.bikeDamageCooldownSec > 0) {
+      this.bikeDamageCooldownSec = Math.max(0, this.bikeDamageCooldownSec - dtSec);
+    }
+    if (this.localPunchTimerSec > 0) {
+      this.localPunchTimerSec = Math.max(0, this.localPunchTimerSec - dtSec);
+    }
+    if (this.localHitRecoilSec > 0) {
+      this.localHitRecoilSec = Math.max(0, this.localHitRecoilSec - dtSec);
+    }
+    if (Math.abs(this.meleeKnockVelX) > 0.01 || Math.abs(this.meleeKnockVelZ) > 0.01) {
+      const knockDamp = Math.exp(-9.5 * dtSec);
+      this.meleeKnockVelX *= knockDamp;
+      this.meleeKnockVelZ *= knockDamp;
+    } else {
+      this.meleeKnockVelX = 0;
+      this.meleeKnockVelZ = 0;
+    }
+    if (storeNow.playerWasted) {
+      this.dismountMotorcycle();
+      return;
+    }
     let throttle = this.virtualForward;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle += 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) throttle -= 1;
@@ -5710,6 +5823,7 @@ export class LabSceneEngine {
       nextX = trafficHit ? trafficHit.x : resolvedStatic.x;
       nextZ = trafficHit ? trafficHit.z : resolvedStatic.z;
 
+      const preCrashSpeed = Math.abs(bike.physics.speed);
       if (isMotorcyclePositionIndoors(nextX, nextZ)) {
         nextX = prevX;
         nextZ = prevZ;
@@ -5718,6 +5832,38 @@ export class LabSceneEngine {
         const actualDist = Math.hypot(nextX - prevX, nextZ - prevZ);
         if (intendedDist > 0.01 && actualDist < intendedDist * 0.35) {
           bike.physics.speed *= 0.25;
+        }
+      }
+
+      if (
+        trafficHit?.blocked &&
+        preCrashSpeed >= 5.5 &&
+        this.bikeDamageCooldownSec <= 0 &&
+        !storeNow.playerWasted
+      ) {
+        const crashDamage = computeBikeCrashDamage(preCrashSpeed);
+        if (crashDamage > 0) {
+          this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
+          storeNow.applyPlayerDamage(crashDamage, 'Tabrakan Motor di Jl. Dipati Ukur');
+          this.bikeDamageCooldownSec = 1.2;
+          if (useLabStore.getState().playerWasted) {
+            soundEngine.playWastedSound();
+            const bikeYaw = bike.physics.yaw;
+            const fwdThrowX = -Math.sin(bikeYaw) * Math.min(4.2, preCrashSpeed * 0.4);
+            const fwdThrowZ = -Math.cos(bikeYaw) * Math.min(4.2, preCrashSpeed * 0.4);
+            this.dismountMotorcycle();
+            this.triggerVehicleRagdoll({
+              impactVelX: fwdThrowX,
+              impactVelZ: fwdThrowZ,
+              speed: preCrashSpeed,
+              isCar: true,
+              vehicleX: nextX,
+              vehicleZ: nextZ,
+              pushOutX: this.playerPos.x,
+              pushOutZ: this.playerPos.z,
+            });
+            return;
+          }
         }
       }
     }
@@ -6280,7 +6426,21 @@ export class LabSceneEngine {
         !lab.betuahOrderSlipModalOpen &&
         !lab.betuahTvModalOpen &&
         lab.lecturerModal === null;
-      this.firstPersonEmoteHands?.update(nowMs, dtSec, lab.activeEmote, showFpEmoteHands);
+      const activeLocalPunch =
+        this.localPunchTimerSec > 0 && !lab.playerWasted && !this.activeBike
+          ? {
+              active: true,
+              progress: 1 - this.localPunchTimerSec / MELEE_SWING_DURATION_SEC,
+              combo: this.localPunchCombo,
+            }
+          : null;
+      this.firstPersonEmoteHands?.update(
+        nowMs,
+        dtSec,
+        lab.activeEmote,
+        showFpEmoteHands,
+        activeLocalPunch
+      );
       this.updateBetuahFoods(dtSec);
       if (
         lab.interactionMode === 'ROAMING' ||
@@ -6369,6 +6529,8 @@ export class LabSceneEngine {
                 speed: Number(ridingBikeNow.physics.speed.toFixed(2)),
               }
             : null,
+          hp: lab.playerHealth,
+          wasted: lab.playerWasted,
         });
 
         // Update local player 3D character for TPP (reuses preloaded RPM rig & calibrated emotes)
@@ -6437,6 +6599,8 @@ export class LabSceneEngine {
               }
             : null,
           emote: ridingBikeNow ? null : lab.activeEmote,
+          punch: activeLocalPunch,
+          hitRecoil: this.localHitRecoilSec > 0 ? Math.min(1, this.localHitRecoilSec / 0.36) : 0,
           dtSec,
         });
       } else {
@@ -6551,7 +6715,7 @@ export class LabSceneEngine {
             x: this.playerPos.x,
             groundY: Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT),
             z: this.playerPos.z,
-            isRagdoll: this.ragdollTimerSec > 0,
+            isRagdoll: this.ragdollTimerSec > 0 || lab.playerWasted,
           },
           lab.renderDistance
         );
@@ -6599,9 +6763,36 @@ export class LabSceneEngine {
             );
           }
         }
-        if (trafficRes?.hit && this.ragdollTimerSec <= 0 && this.ragdollRecoveryGraceSec <= 0) {
-          this.trafficAudio.playImpactCrash(lab.audioVolume, trafficAudioMuted);
-          this.triggerVehicleRagdoll(trafficRes.hit);
+        if (
+          trafficRes?.hit &&
+          !lab.playerWasted &&
+          this.ragdollTimerSec <= 0 &&
+          this.ragdollRecoveryGraceSec <= 0
+        ) {
+          const hitDamage = computeVehicleHitDamage(trafficRes.hit);
+          const cause = trafficRes.hit.isCar
+            ? 'Tertabrak Mobil di Jl. Dipati Ukur'
+            : 'Tertabrak Motor di Jl. Dipati Ukur';
+          if (this.activeBike) {
+            this.activeBike.physics.speed *= 0.3;
+            if (this.bikeDamageCooldownSec <= 0) {
+              this.trafficAudio.playImpactCrash(lab.audioVolume, trafficAudioMuted);
+              lab.applyPlayerDamage(Math.round(hitDamage * 0.75), cause);
+              this.bikeDamageCooldownSec = 1.1;
+              if (useLabStore.getState().playerWasted) {
+                soundEngine.playWastedSound();
+                this.dismountMotorcycle();
+                this.triggerVehicleRagdoll(trafficRes.hit);
+              }
+            }
+          } else {
+            this.trafficAudio.playImpactCrash(lab.audioVolume, trafficAudioMuted);
+            lab.applyPlayerDamage(hitDamage, cause);
+            if (useLabStore.getState().playerWasted) {
+              soundEngine.playWastedSound();
+            }
+            this.triggerVehicleRagdoll(trafficRes.hit);
+          }
         }
         this.hitsRadioAudio.update({
           stationIndex: lab.hitsRadioStation,
@@ -6975,6 +7166,7 @@ export class LabSceneEngine {
   }
 
   private getRagdollStandUpBlend(): number {
+    if (useLabStore.getState().playerWasted) return 0;
     if (this.ragdollTimerSec <= 0) return 1;
     const elapsed = this.ragdollTotalSec - this.ragdollTimerSec;
     const standUpStart = Math.max(
@@ -6986,6 +7178,230 @@ export class LabSceneEngine {
       0,
       1
     );
+  }
+
+  public triggerMeleePunch(): boolean {
+    const lab = useLabStore.getState();
+    if (
+      lab.interactionMode !== 'ROAMING' ||
+      lab.playerWasted ||
+      this.activeBike !== null ||
+      this.ragdollTimerSec > 0 ||
+      lab.locatorOpen ||
+      lab.hardwareModalOpen ||
+      lab.projectorModalOpen ||
+      lab.acModalOpen ||
+      lab.serverCiscoModalOpen ||
+      lab.betuahDjModalOpen ||
+      lab.betuahCashierModalOpen ||
+      lab.betuahFridgeModalOpen ||
+      lab.betuahOrderSlipModalOpen ||
+      lab.betuahTvModalOpen ||
+      lab.chatOpen ||
+      lab.lecturerModal !== null ||
+      lab.heldUsbPcId !== null ||
+      lab.heldCabinetItem !== null ||
+      lab.heldAcRemote ||
+      lab.heldBetuahFood !== null ||
+      lab.heldBetuahOrderSlip !== null
+    ) {
+      return false;
+    }
+
+    const nowMs = performance.now();
+    if (nowMs - this.lastLocalPunchMs < MELEE_SWING_COOLDOWN_MS) {
+      return false;
+    }
+
+    this.localPunchCombo = computeNextPunchCombo(
+      this.lastLocalPunchMs,
+      this.localPunchCombo,
+      nowMs
+    );
+    this.lastLocalPunchMs = nowMs;
+    this.localPunchTimerSec = MELEE_SWING_DURATION_SEC;
+    if (lab.activeEmote !== null) {
+      lab.setActiveEmote(null);
+    }
+    this.localAvatarYaw = this.yaw;
+
+    soundEngine.playPunchWhoosh(this.localPunchCombo, 0);
+
+    const candidates = this.remoteAvatars?.getRemoteCombatTargets() ?? [];
+    const hit = findMeleePunchTarget(this.playerPos, this.yaw, candidates);
+    const attackerPos = {
+      x: this.playerPos.x,
+      y: this.playerPos.y + this.jumpOffsetY,
+      z: this.playerPos.z,
+    };
+
+    if (hit) {
+      const dmg = getPunchDamage(this.localPunchCombo);
+      soundEngine.playPunchImpact(this.localPunchCombo === 2, 0);
+      this.remoteAvatars?.triggerRemoteHitRecoil(
+        hit.target.playerId,
+        this.localPunchCombo === 2
+      );
+      lab.recordMeleeHitFeedback(hit.target.username, dmg, this.localPunchCombo);
+      multiplayerService.broadcastPlayerPunch({
+        combo: this.localPunchCombo,
+        attacker_pos: attackerPos,
+        attacker_yaw: this.yaw,
+        target_id: hit.target.playerId,
+        damage: dmg,
+        dir_x: hit.dirX,
+        dir_z: hit.dirZ,
+      });
+    } else {
+      multiplayerService.broadcastPlayerPunch({
+        combo: this.localPunchCombo,
+        attacker_pos: attackerPos,
+        attacker_yaw: this.yaw,
+        target_id: null,
+        damage: 0,
+        dir_x: -Math.sin(this.yaw),
+        dir_z: -Math.cos(this.yaw),
+      });
+    }
+
+    return true;
+  }
+
+  public handleRemotePunch(payload: PlayerPunchBroadcastPayload): void {
+    this.remoteAvatars?.triggerRemotePunch(payload.attacker_id, payload.combo);
+
+    const attackerDist = Math.hypot(
+      payload.attacker_pos.x - this.playerPos.x,
+      payload.attacker_pos.z - this.playerPos.z
+    );
+    if (attackerDist < 18) {
+      soundEngine.playPunchWhoosh(payload.combo, attackerDist);
+    }
+
+    const myId = useMultiplayerStore.getState().playerId;
+    if (payload.target_id !== myId) {
+      if (payload.target_id) {
+        this.remoteAvatars?.triggerRemoteHitRecoil(
+          payload.target_id,
+          payload.combo === 2
+        );
+        if (attackerDist < 20) {
+          soundEngine.playPunchImpact(payload.combo === 2, attackerDist);
+        }
+      }
+      return;
+    }
+
+    const lab = useLabStore.getState();
+    const nowMs = performance.now();
+    const lastFromAttacker = this.lastPunchReceivedByAttacker.get(payload.attacker_id) ?? 0;
+    const validation = validateIncomingPunch(
+      payload,
+      this.playerPos,
+      myId,
+      lab.playerWasted,
+      lastFromAttacker,
+      nowMs
+    );
+    if (!validation.accepted) return;
+
+    this.lastPunchReceivedByAttacker.set(payload.attacker_id, nowMs);
+    soundEngine.playPunchImpact(validation.isHeavy, 0);
+    this.localHitRecoilSec = validation.isHeavy ? 0.36 : 0.22;
+
+    lab.applyPlayerDamage(validation.damage, `Dipukul ${validation.attackerName}`);
+    const postLab = useLabStore.getState();
+
+    if (postLab.playerWasted) {
+      if (lab.interactionMode === 'BETUAH_SEAT') {
+        lab.leaveBetuahSeat();
+      }
+      if (this.activeBike) {
+        this.dismountMotorcycle();
+      }
+      soundEngine.playWastedSound();
+      this.triggerVehicleRagdoll({
+        impactVelX: validation.dirX * 3.1,
+        impactVelZ: validation.dirZ * 3.1,
+        speed: 4.5,
+        isCar: false,
+        vehicleX: payload.attacker_pos.x,
+        vehicleZ: payload.attacker_pos.z,
+        pushOutX: this.playerPos.x,
+        pushOutZ: this.playerPos.z,
+      });
+    } else if (!this.activeBike && lab.interactionMode === 'ROAMING') {
+      const knockStrength = validation.isHeavy ? 5.2 : 2.8;
+      this.meleeKnockVelX = validation.dirX * knockStrength;
+      this.meleeKnockVelZ = validation.dirZ * knockStrength;
+    }
+
+    multiplayerService.forceBroadcastPlayerState({
+      position: {
+        x: this.playerPos.x,
+        y: this.playerPos.y + this.jumpOffsetY,
+        z: this.playerPos.z,
+      },
+      rotation: { yaw: this.yaw, pitch: this.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+      emote: null,
+      bike: null,
+      hp: postLab.playerHealth,
+      wasted: postLab.playerWasted,
+    });
+  }
+
+  private respawnPlayerToInitialSpawn(): void {
+    if (this.activeBike) {
+      this.dismountMotorcycle();
+    }
+    this.keys.clear();
+    this.clearVirtualMove();
+    this.dragLookActive = false;
+    this.dragLookPointerId = null;
+    this.focusTransition = null;
+    this.isFlatFocusActive = false;
+    this.playerPos.set(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z);
+    this.yaw = SPAWN_POSE.yaw;
+    this.pitch = SPAWN_POSE.pitch;
+    this.localAvatarYaw = SPAWN_POSE.yaw;
+    this.verticalVelocity = 0;
+    this.jumpOffsetY = 0;
+    this.isAirborne = false;
+    this.airVelX = 0;
+    this.airVelZ = 0;
+    this.jumpPrepRemainingSec = 0;
+    this.jumpBufferRemainingSec = 0;
+    this.jumpLandingTimer = 0;
+    this.jumpLandingStrength = 0;
+    this.bikeDamageCooldownSec = 0;
+    this.localPunchTimerSec = 0;
+    this.localHitRecoilSec = 0;
+    this.meleeKnockVelX = 0;
+    this.meleeKnockVelZ = 0;
+    this.resetRagdollState();
+    this.ragdollRecoveryGraceSec = 1.5;
+    this.applyLocationVisibility('LAB');
+    const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
+    if (Math.abs(this.camera.fov - baseRoamingFov) > 0.05) {
+      this.camera.fov = baseRoamingFov;
+      this.camera.updateProjectionMatrix();
+    }
+    const labSnap = useLabStore.getState();
+    this.tppCamera.snap(this.playerPos, this.yaw, this.pitch, labSnap.cameraMode, labSnap.tppDistance);
+    this.camera.position.copy(this.playerPos);
+    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z },
+      rotation: { yaw: this.yaw, pitch: this.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+      emote: null,
+      bike: null,
+      hp: labSnap.playerHealth,
+      wasted: false,
+    });
   }
 
   private resetRagdollState(): void {

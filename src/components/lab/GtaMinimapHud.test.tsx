@@ -150,4 +150,36 @@ describe('GtaMinimapHud', () => {
     fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
     expect(screen.queryByTestId('gta-full-map-modal')).not.toBeInTheDocument();
   });
+
+  it('renders live player HP bar and numeric readout under minimap and hides when WASTED', () => {
+    useLabStore.setState({
+      interactionMode: 'ROAMING',
+      activeLocation: 'LAB',
+      locatorOpen: false,
+      chatOpen: false,
+    });
+
+    render(
+      <GtaMinimapHud getPlayerTelemetry={() => ({ x: -38.5, y: 1.66, z: -20.0, yaw: 0 })} />
+    );
+
+    const hpBar = screen.getByTestId('player-health-bar');
+    const hpVal = screen.getByTestId('player-health-value');
+    expect(hpBar).toHaveAttribute('aria-valuenow', '100');
+    expect(hpVal).toHaveTextContent('100');
+
+    act(() => {
+      useLabStore.getState().applyPlayerDamage(45, 'Tertabrak Mobil di Jl. Dipati Ukur');
+    });
+
+    expect(screen.getByTestId('player-health-bar')).toHaveAttribute('aria-valuenow', '55');
+    expect(screen.getByTestId('player-health-value')).toHaveTextContent('55');
+
+    // Reaching 0 HP triggers WASTED and hides the minimap cleanly
+    act(() => {
+      useLabStore.getState().applyPlayerDamage(60, 'Tertabrak Mobil di Jl. Dipati Ukur');
+    });
+    expect(useLabStore.getState().playerWasted).toBe(true);
+    expect(screen.queryByTestId('gta-minimap-hud')).not.toBeInTheDocument();
+  });
 });

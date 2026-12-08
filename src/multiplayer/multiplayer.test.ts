@@ -520,4 +520,62 @@ describe('Global Multiplayer Client & Store', () => {
 
     useLabStore.getState().resetLabSession();
   });
+
+  it('deduplicates incoming remote punch broadcasts, ignores self-punches, and syncs HP/WASTED on remote state', () => {
+    const received: string[] = [];
+    multiplayerService.setHandlers({
+      onRemotePunch: (payload) => {
+        received.push(payload.eventId);
+      },
+    });
+
+    const selfId = useMultiplayerStore.getState().playerId;
+    const peerId = '88888888-8888-4888-8888-888888888888';
+
+    // Self-sent punch is ignored
+    expect(
+      multiplayerService.applyRemotePunchBroadcast({
+        eventId: 'punch-self-1',
+        attacker_id: selfId,
+        attacker_name: 'Self',
+        combo: 0,
+        attacker_pos: { x: 0, y: 1.66, z: 0 },
+        attacker_yaw: 0,
+        target_id: peerId,
+        damage: 14,
+        dir_x: 0,
+        dir_z: -1,
+        sent_at: Date.now(),
+      })
+    ).toBe(false);
+
+    // Valid remote punch is delivered exactly once; duplicate eventId is dropped
+    const remotePunch = {
+      eventId: 'punch-peer-unique-1',
+      attacker_id: peerId,
+      attacker_name: 'Budi',
+      combo: 2 as const,
+      attacker_pos: { x: 0, y: 1.66, z: 0 },
+      attacker_yaw: 0,
+      target_id: selfId,
+      damage: 26,
+      dir_x: 0,
+      dir_z: -1,
+      sent_at: Date.now(),
+    };
+    expect(multiplayerService.applyRemotePunchBroadcast(remotePunch)).toBe(true);
+    expect(multiplayerService.applyRemotePunchBroadcast(remotePunch)).toBe(false);
+    expect(received).toEqual(['punch-peer-unique-1']);
+
+    // Remote state stores hp & wasted cleanly
+    useMultiplayerStore.getState().upsertRemoteState({
+      ...makeRemoteState(peerId, 'Budi'),
+      hp: 40,
+      wasted: false,
+    });
+    expect(useMultiplayerStore.getState().remoteStates[peerId]?.hp).toBe(40);
+    expect(useMultiplayerStore.getState().remoteStates[peerId]?.wasted).toBe(false);
+
+    multiplayerService.setHandlers({});
+  });
 });

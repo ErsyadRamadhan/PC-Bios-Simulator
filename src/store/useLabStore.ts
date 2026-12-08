@@ -339,6 +339,8 @@ export const TPP_SMOOTHNESS_MAX = 2.0;
 export const RENDER_DISTANCE_MIN = 50;
 export const RENDER_DISTANCE_MAX = 200;
 export const RENDER_DISTANCE_DEFAULT = 100;
+export const PLAYER_MAX_HEALTH = 100;
+export const WASTED_RESPAWN_DELAY_MS = 3800;
 
 export interface HoveredTarget {
   pcId: WorkstationId | null;
@@ -455,6 +457,14 @@ export interface LabStoreState extends LabSettings {
   dismountMotorcycleSeq: number;
   sceneLoadProgress: SceneLoadProgress;
   hitsRadioStation: number;
+  playerHealth: number;
+  playerMaxHealth: number;
+  playerDamageFlashSeq: number;
+  lastDamageAmount: number;
+  playerWasted: boolean;
+  playerWastedCause: string | null;
+  playerRespawnSeq: number;
+  meleeHitFeedback: { targetName: string; damage: number; combo: number; seq: number } | null;
 }
 
 export interface LabStoreActions {
@@ -628,6 +638,10 @@ export interface LabStoreActions {
   toggleEmote: (emote: PlayerEmoteId) => void;
   setRidingMotorcycle: (state: RidingMotorcycleHudState | null) => void;
   requestDismountMotorcycle: () => void;
+  applyPlayerDamage: (amount: number, cause?: string) => void;
+  healPlayer: (amount: number) => void;
+  respawnPlayerAtInitialSpawn: () => void;
+  recordMeleeHitFeedback: (targetName: string, damage: number, combo: number) => void;
   setCameraMode: (mode: CameraMode) => void;
   toggleCameraMode: () => void;
   adjustTppDistance: (delta: number) => void;
@@ -738,6 +752,14 @@ export const useLabStore = create<LabStore>()(
       dismountMotorcycleSeq: 0,
       sceneLoadProgress: { ...INITIAL_SCENE_LOAD_PROGRESS },
       hitsRadioStation: 1,
+      playerHealth: PLAYER_MAX_HEALTH,
+      playerMaxHealth: PLAYER_MAX_HEALTH,
+      playerDamageFlashSeq: 0,
+      lastDamageAmount: 0,
+      playerWasted: false,
+      playerWastedCause: null,
+      playerRespawnSeq: 0,
+      meleeHitFeedback: null,
 
       cameraMode: 'FPS',
       tppDistance: 3.75,
@@ -1799,10 +1821,14 @@ export const useLabStore = create<LabStore>()(
           const spec = getBetuahMenuItem(s.heldBetuahFood);
           const nextBites = Math.max(0, s.betuahFoodBitesLeft - 1);
           const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
+          const healedHealth = s.playerWasted
+            ? s.playerHealth
+            : Math.min(s.playerMaxHealth, s.playerHealth + 10);
           if (nextBites <= 0) {
             return {
               heldBetuahFood: null,
               betuahFoodBitesLeft: 0,
+              playerHealth: healedHealth,
               betuahFoodToast: {
                 text: spec?.isDrink
                   ? `${spec.shortLabel} habis! Segar kembali.`
@@ -1813,6 +1839,7 @@ export const useLabStore = create<LabStore>()(
           }
           return {
             betuahFoodBitesLeft: nextBites,
+            playerHealth: healedHealth,
             betuahFoodToast: {
               text: spec?.isDrink
                 ? `Meneguk ${spec.shortLabel} dingin (${nextBites}/${spec.bites})`
@@ -1829,9 +1856,13 @@ export const useLabStore = create<LabStore>()(
           const spec = getBetuahMenuItem(target.item);
           const nextBites = Math.max(0, (target.bitesLeft ?? spec?.bites ?? 4) - 1);
           const seq = (s.betuahFoodToast?.seq ?? 0) + 1;
+          const healedHealth = s.playerWasted
+            ? s.playerHealth
+            : Math.min(s.playerMaxHealth, s.playerHealth + 10);
           if (nextBites <= 0) {
             return {
               placedBetuahFoods: s.placedBetuahFoods.filter((p) => p.id !== placedId),
+              playerHealth: healedHealth,
               betuahFoodToast: {
                 text: spec?.isDrink
                   ? `${spec.shortLabel} di meja habis! Segar kembali.`
@@ -1844,6 +1875,7 @@ export const useLabStore = create<LabStore>()(
             placedBetuahFoods: s.placedBetuahFoods.map((p) =>
               p.id === placedId ? { ...p, bitesLeft: nextBites } : p
             ),
+            playerHealth: healedHealth,
             betuahFoodToast: {
               text: spec?.isDrink
                 ? `Minum ${spec.shortLabel} di meja (${nextBites}/${spec.bites})`
@@ -1935,6 +1967,81 @@ export const useLabStore = create<LabStore>()(
 
       requestDismountMotorcycle: () =>
         set((s) => ({ dismountMotorcycleSeq: s.dismountMotorcycleSeq + 1 })),
+
+      applyPlayerDamage: (amount, cause) =>
+        set((s) => {
+          if (s.playerWasted || s.interactionMode === 'START' || !Number.isFinite(amount) || amount <= 0) {
+            return s;
+          }
+          const dmg = Math.max(1, Math.round(amount));
+          const nextHp = Math.max(0, s.playerHealth - dmg);
+          const nextFlashSeq = s.playerDamageFlashSeq + 1;
+          if (nextHp <= 0) {
+            return {
+              playerHealth: 0,
+              playerDamageFlashSeq: nextFlashSeq,
+              lastDamageAmount: dmg,
+              playerWasted: true,
+              playerWastedCause: cause ?? 'Tertabrak kendaraan',
+              activeEmote: null,
+              hoveredTarget: null,
+              locatorOpen: false,
+              chatOpen: false,
+              acModalOpen: false,
+              serverCiscoModalOpen: false,
+              projectorModalOpen: false,
+              betuahCashierModalOpen: false,
+              betuahFridgeModalOpen: false,
+              betuahOrderSlipModalOpen: false,
+              betuahTvModalOpen: false,
+              betuahDjModalOpen: false,
+              lecturerModal: null,
+              interactionMode: 'ROAMING',
+            };
+          }
+          return {
+            playerHealth: nextHp,
+            playerDamageFlashSeq: nextFlashSeq,
+            lastDamageAmount: dmg,
+          };
+        }),
+
+      healPlayer: (amount) =>
+        set((s) => {
+          if (s.playerWasted || !Number.isFinite(amount) || amount <= 0) return s;
+          const nextHp = Math.min(s.playerMaxHealth, Math.round(s.playerHealth + amount));
+          return nextHp === s.playerHealth ? s : { playerHealth: nextHp };
+        }),
+
+      respawnPlayerAtInitialSpawn: () =>
+        set((s) => ({
+          playerHealth: PLAYER_MAX_HEALTH,
+          playerMaxHealth: PLAYER_MAX_HEALTH,
+          playerWasted: false,
+          playerWastedCause: null,
+          lastDamageAmount: 0,
+          activeLocation: 'LAB',
+          playerInLabRoom: true,
+          betuahInClub: false,
+          betuahFloor: 1,
+          betuahSeatPose: null,
+          nearExitPortal: false,
+          ridingMotorcycle: null,
+          activeEmote: null,
+          hoveredTarget: null,
+          interactionMode: 'ROAMING',
+          playerRespawnSeq: s.playerRespawnSeq + 1,
+        })),
+
+      recordMeleeHitFeedback: (targetName, damage, combo) =>
+        set((s) => ({
+          meleeHitFeedback: {
+            targetName,
+            damage: Math.max(1, Math.round(damage)),
+            combo,
+            seq: (s.meleeHitFeedback?.seq ?? 0) + 1,
+          },
+        })),
 
       setCameraMode: (mode) => set((s) => (s.cameraMode === mode ? s : { cameraMode: mode })),
 
@@ -2079,6 +2186,14 @@ export const useLabStore = create<LabStore>()(
           dismountMotorcycleSeq: 0,
           sceneLoadProgress: { ...DEFAULT_SCENE_LOAD_PROGRESS },
           hitsRadioStation: 1,
+          playerHealth: PLAYER_MAX_HEALTH,
+          playerMaxHealth: PLAYER_MAX_HEALTH,
+          playerDamageFlashSeq: 0,
+          lastDamageAmount: 0,
+          playerWasted: false,
+          playerWastedCause: null,
+          playerRespawnSeq: 0,
+          meleeHitFeedback: null,
           touchControlsMode: 'AUTO',
         }),
     }),

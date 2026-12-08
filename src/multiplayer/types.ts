@@ -14,6 +14,8 @@ import type { WorkstationId } from '../store/workstationRegistry';
 
 export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard';
 
+export type PunchComboStep = 0 | 1 | 2;
+
 export type BikeVariantId = 'MATIC' | 'MAXI' | 'SCOOPY_RETRO' | 'SPORT' | 'STREET';
 
 export interface RemoteBikeRideState {
@@ -262,6 +264,22 @@ export interface PlayerStateBroadcastPayload {
   seated_pc_id: WorkstationId | null;
   emote?: PlayerEmoteId | null;
   bike?: RemoteBikeRideState | null;
+  hp?: number;
+  wasted?: boolean;
+  sent_at: number;
+}
+
+export interface PlayerPunchBroadcastPayload {
+  eventId: string;
+  attacker_id: string;
+  attacker_name: string;
+  combo: PunchComboStep;
+  attacker_pos: PlayerPosition;
+  attacker_yaw: number;
+  target_id: string | null;
+  damage: number;
+  dir_x: number;
+  dir_z: number;
   sent_at: number;
 }
 

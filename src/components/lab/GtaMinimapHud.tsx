@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Crosshair, Map as MapIcon, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
+import { Crosshair, Heart, Map as MapIcon, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import type { WorldLocation } from '../../lab3d/betuahLayout';
 import {
@@ -380,10 +380,12 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const lecturerModal = useLabStore((s) => s.lecturerModal);
 
   const activeLocation = useLabStore((s) => s.activeLocation);
-  const mainPowerOn = useLabStore((s) => s.mainPowerOn);
   const betuahFloor = useLabStore((s) => s.betuahFloor);
   const betuahInClub = useLabStore((s) => s.betuahInClub);
   const betuahTvPoweredOn = useLabStore((s) => s.betuahTvPoweredOn);
+  const playerHealth = useLabStore((s) => s.playerHealth);
+  const playerMaxHealth = useLabStore((s) => s.playerMaxHealth);
+  const playerWasted = useLabStore((s) => s.playerWasted);
   const mpConn = useMultiplayerStore((s) => s.connectionState);
 
   const [expanded, setExpanded] = useState(false);
@@ -400,6 +402,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
 
   const visible =
     (interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
+    !playerWasted &&
     !locatorOpen &&
     !chatOpen &&
     !hardwareModalOpen &&
@@ -944,43 +947,84 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           </div>
         </div>
 
-        {/* Classic GTA V Bottom Segmented Status Bars */}
-        <div
-          className="flex items-center gap-[2px] bg-[#05080f] px-[2px] py-[2px]"
-          style={{ width: mapWidth }}
-          aria-hidden="true"
-        >
-          <span
-            className={`h-[4px] flex-[2] rounded-[1px] ${
-              mainPowerOn ? 'bg-[#22c55e]' : 'bg-[#f59e0b] animate-pulse'
-            }`}
-            title={mainPowerOn ? 'Daya Kampus Aktif' : 'MCB Padam'}
-          />
-          <span
-            className={`h-[4px] flex-1 rounded-[1px] ${
-              mpConn === 'connected' ? 'bg-[#38bdf8]' : 'bg-[#475569]'
-            }`}
-            title={mpConn === 'connected' ? 'Online' : 'Lokal'}
-          />
-          <span
-            className={`h-[4px] flex-1 rounded-[1px] ${
-              elevatedBarActive ? 'bg-[#f59e0b]' : 'bg-[#94a3b8]'
-            }`}
-          />
-        </div>
+        {/* Classic GTA V Bottom Segmented Status Bars (Dynamic Player HP + Online + Elevation) */}
+        {(() => {
+          const hpPercent = Math.max(
+            0,
+            Math.min(100, Math.round((playerHealth / Math.max(1, playerMaxHealth)) * 100))
+          );
+          const isLowHp = hpPercent <= 25;
+          const isMidHp = hpPercent > 25 && hpPercent <= 50;
+          const hpFillClass = isLowHp
+            ? 'bg-[#ef4444] animate-pulse'
+            : isMidHp
+              ? 'bg-[#f59e0b]'
+              : 'bg-[#22c55e]';
+          const hpTrackClass = isLowHp ? 'bg-[#450a0a]/95' : 'bg-[#14532d]/85';
+          const hpTextClass = isLowHp
+            ? 'text-[#f87171]'
+            : isMidHp
+              ? 'text-[#fbbf24]'
+              : 'text-[#4ade80]';
+          return (
+            <>
+              <div
+                className="flex items-center gap-[2px] bg-[#05080f] px-[2px] py-[2px]"
+                style={{ width: mapWidth }}
+              >
+                <div
+                  data-testid="player-health-bar"
+                  role="progressbar"
+                  aria-label="Kesehatan Pemain"
+                  aria-valuemin={0}
+                  aria-valuemax={playerMaxHealth}
+                  aria-valuenow={playerHealth}
+                  title={`HP ${playerHealth}/${playerMaxHealth}`}
+                  className={`relative h-[6px] flex-[2] rounded-[1px] overflow-hidden ${hpTrackClass}`}
+                >
+                  <span
+                    className={`block h-full transition-[width,background-color] duration-200 ${hpFillClass}`}
+                    style={{ width: `${hpPercent}%` }}
+                  />
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={`h-[6px] flex-1 rounded-[1px] ${
+                    mpConn === 'connected' ? 'bg-[#38bdf8]' : 'bg-[#475569]'
+                  }`}
+                  title={mpConn === 'connected' ? 'Online' : 'Lokal'}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`h-[6px] flex-1 rounded-[1px] ${
+                    elevatedBarActive ? 'bg-[#f59e0b]' : 'bg-[#94a3b8]'
+                  }`}
+                />
+              </div>
 
-        {/* Dynamic GTA Street / Zone Strip */}
-        <div
-          className="flex items-center justify-between gap-1.5 bg-[#090d16] px-2 py-[3px] border-t border-white/10"
-          style={{ width: mapWidth }}
-        >
-          <span
-            data-testid="gta-minimap-zone"
-            className="app-mono text-[9.5px] font-bold tracking-wide text-[#e2e8f0] truncate"
-          >
-            {zoneLabel}
-          </span>
-        </div>
+              {/* Dynamic GTA Street / Zone Strip + Live HP Readout */}
+              <div
+                className="flex items-center justify-between gap-1.5 bg-[#090d16] px-2 py-[3px] border-t border-white/10"
+                style={{ width: mapWidth }}
+              >
+                <span
+                  data-testid="gta-minimap-zone"
+                  className="app-mono text-[9.5px] font-bold tracking-wide text-[#e2e8f0] truncate"
+                >
+                  {zoneLabel}
+                </span>
+                <span
+                  data-testid="player-health-value"
+                  className={`inline-flex items-center gap-0.5 shrink-0 app-mono text-[9.5px] font-extrabold tabular-nums ${hpTextClass}`}
+                  title={`Darah: ${playerHealth}/${playerMaxHealth}`}
+                >
+                  <Heart className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                  <span>{playerHealth}</span>
+                </span>
+              </div>
+            </>
+          );
+        })()}
       </button>
       </div>
     </aside>

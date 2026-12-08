@@ -10,6 +10,7 @@ import { BetuahTvScreenSurface } from './components/lab/BetuahTvScreenSurface';
 import { ClubDjModal } from './components/lab/ClubDjModal';
 import { startFixedIntroLoadingTimer } from './components/lab/GtaLoadingScreen';
 import { GtaMinimapHud } from './components/lab/GtaMinimapHud';
+import { PlayerHealthOverlay } from './components/lab/PlayerHealthOverlay';
 import { PerfStatsOverlay } from './components/lab/PerfStatsOverlay';
 import { LabChatPanel } from './components/lab/LabChatPanel';
 import { LabHud } from './components/lab/LabHud';
@@ -68,6 +69,10 @@ export function App() {
 
   const handleMobileInteract = useCallback(() => {
     engineRef.current?.triggerCenterInteract();
+  }, []);
+
+  const handleMobilePunch = useCallback(() => {
+    engineRef.current?.triggerMeleePunch();
   }, []);
 
   const handleBeforeChatOpen = useCallback(() => {
@@ -296,6 +301,9 @@ export function App() {
       onRemoteAnnouncement: (ann) => {
         soundEngine.playAnnouncementChime();
         useLabStore.getState().setActiveAnnouncement(ann);
+      },
+      onRemotePunch: (payload) => {
+        engineRef.current?.handleRemotePunch(payload);
       },
       onRemotePartitionChallenge: (challenge) => {
         soundEngine.playAnnouncementChime();
@@ -883,8 +891,13 @@ export function App() {
       <AttendanceBookModal />
       <LecturerLaptopModal />
 
-      <MobileTouchControls onMove={handleMobileMove} onInteract={handleMobileInteract} />
+      <MobileTouchControls
+        onMove={handleMobileMove}
+        onInteract={handleMobileInteract}
+        onPunch={handleMobilePunch}
+      />
       <GtaMinimapHud getPlayerTelemetry={getPlayerMapTelemetry} />
+      <PlayerHealthOverlay />
       <PerfStatsOverlay
         getPerfSnapshot={getPerfSnapshot}
         onSetProfilerEnabled={handleSetPerfProfilerEnabled}

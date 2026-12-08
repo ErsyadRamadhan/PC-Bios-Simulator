@@ -774,6 +774,34 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(pukisWidth).toBeLessThanOrEqual(6.2);
     expect(pukisBox.min.z).toBeGreaterThanOrEqual(-211.8);
     expect(pukisBox.max.z).toBeLessThanOrEqual(-205.8);
+
+    // Geometry seam & anti-clipping audit:
+    // 1. No Ruko Strip 1 structural shell mesh slices across Mixue / Uda Ujang / Aragon walk-in interiors (-56.1 .. -53.8)
+    const rukoInteriorNames = new Set([
+      'MixuePahlawanGadgetBuilding',
+      'HannaraUdaUjangBuilding',
+      'AragonNusaKameraBuilding',
+      'KebabMonsterBuilding',
+    ]);
+    for (const child of strip1.children) {
+      if (rukoInteriorNames.has(child.name)) continue;
+      if (!(child instanceof THREE.Mesh)) continue;
+      const b = new THREE.Box3().setFromObject(child);
+      const overlapsWalkInY = b.min.y < swY + 2.8 && b.max.y > swY + 0.2;
+      const overlapsWalkInZ = b.min.z < -155.0 && b.max.z > -172.0;
+      const isThinPartyWall = b.max.z - b.min.z <= 0.35;
+      if (overlapsWalkInY && overlapsWalkInZ && !isThinPartyWall) {
+        expect(b.max.x).toBeLessThanOrEqual(-56.45);
+      }
+    }
+    // 2. Zero cross-building Z overlap between Kabobs/RedDoorz Pylon, REZ Haircut, LaundryDay, and Kue Pukis
+    expect(box2.min.z).toBeGreaterThanOrEqual(-194.62);
+    expect(rezBox.max.z).toBeLessThanOrEqual(-194.64);
+    expect(rezBox.min.z).toBeGreaterThanOrEqual(-200.4);
+    expect(ldBox.max.z).toBeLessThanOrEqual(-200.38);
+    expect(ldBox.min.z).toBeGreaterThanOrEqual(-206.12);
+    expect(pukisBox.max.z).toBeLessThanOrEqual(-206.0);
+
     // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)
     expect(box3.min.z).toBeGreaterThanOrEqual(-253.95);
     expect(box4.max.z).toBeLessThanOrEqual(-264.05);

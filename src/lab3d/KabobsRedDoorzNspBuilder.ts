@@ -619,17 +619,17 @@ export function buildKabobsRedDoorzNspBuilding(options: KabobsRedDoorzNspOptions
       ctx.fillText(b.t2, 624, cy + 24);
     });
   });
-  addBox(billboardAndCanopy, 0.18, 3.25, 5.2, -48.45, SW_Y + 5.5, -182.7, paleYellowSlabMat, true);
-  addSignPlane(billboardAndCanopy, 5.12, 3.16, -48.35, SW_Y + 5.5, -182.7, kabobsBigMat);
+  addBox(billboardAndCanopy, 0.16, 2.94, 5.2, -48.08, SW_Y + 5.48, -182.7, paleYellowSlabMat, true);
+  addSignPlane(billboardAndCanopy, 5.12, 2.86, -47.985, SW_Y + 5.48, -182.7, kabobsBigMat);
 
   // Projecting translucent ribbed polycarbonate skylight awning on white steel grid truss (Photos 1, 2, 6, 7!)
-  const polyCanopy = addBox(billboardAndCanopy, 2.4, 0.08, 12.8, -47.35, SW_Y + 7.28, -184.0, polyCanopyMat);
+  const polyCanopy = addBox(billboardAndCanopy, 2.25, 0.08, 12.8, -47.275, SW_Y + 7.22, -184.0, polyCanopyMat);
   polyCanopy.rotation.z = -0.12;
   for (let tz = -190.2; tz <= -177.8; tz += 1.55) {
-    const rib = addBox(billboardAndCanopy, 2.44, 0.09, 0.06, -47.35, SW_Y + 7.22, tz, whiteColumnMat);
+    const rib = addBox(billboardAndCanopy, 2.27, 0.09, 0.06, -47.275, SW_Y + 7.16, tz, whiteColumnMat);
     rib.rotation.z = -0.12;
   }
-  addBox(billboardAndCanopy, 0.08, 0.12, 12.84, -46.16, SW_Y + 7.12, -184.0, darkConcreteMat);
+  addBox(billboardAndCanopy, 0.08, 0.12, 12.84, -46.16, SW_Y + 7.08, -184.0, darkConcreteMat);
   group.add(billboardAndCanopy);
 
   // =========================================================================
@@ -687,8 +687,8 @@ export function buildKabobsRedDoorzNspBuilding(options: KabobsRedDoorzNspOptions
     ctx.font = '800 72px Arial, sans-serif';
     ctx.fillText('RedDoorz', 112, 98, 375);
   });
-  addBox(upperRedDoorz, 0.14, 0.92, 3.28, -48.42, SW_Y + 11.05, -183.8, redDoorzPinkMat);
-  addSignPlane(upperRedDoorz, 3.2, 0.86, -48.34, SW_Y + 11.05, -183.8, redDoorzUpperMat);
+  addBox(upperRedDoorz, 0.14, 0.92, 3.28, -48.32, SW_Y + 11.05, -183.8, redDoorzPinkMat);
+  addSignPlane(upperRedDoorz, 3.2, 0.86, -48.235, SW_Y + 11.05, -183.8, redDoorzUpperMat);
   group.add(upperRedDoorz);
 
   // =========================================================================
@@ -793,11 +793,11 @@ export function buildKabobsRedDoorzNspBuilding(options: KabobsRedDoorzNspOptions
     },
     { emissiveHex: 0x2a0c10, emissiveIntensity: 0.35 }
   );
-  addBox(blueTowerAndPylon, 0.22, 2.45, 1.15, -47.65, SW_Y + 2.65, -194.15, darkSteelMat, true);
-  addSignPlane(blueTowerAndPylon, 1.08, 2.36, -47.53, SW_Y + 2.65, -194.15, redDoorzPylonMat);
-  // Pylon support legs
-  addBox(blueTowerAndPylon, 0.14, 1.5, 0.14, -47.65, SW_Y + 0.75, -193.95, concretePoleMat);
-  addBox(blueTowerAndPylon, 0.14, 1.5, 0.14, -47.65, SW_Y + 0.75, -194.35, concretePoleMat);
+  addBox(blueTowerAndPylon, 0.22, 2.45, 1.15, -47.65, SW_Y + 2.65, -193.98, darkSteelMat, true);
+  addSignPlane(blueTowerAndPylon, 1.08, 2.36, -47.53, SW_Y + 2.65, -193.98, redDoorzPylonMat);
+  // Pylon support legs (clear of REZ Haircut awning at -194.67)
+  addBox(blueTowerAndPylon, 0.14, 1.5, 0.14, -47.65, SW_Y + 0.75, -193.78, concretePoleMat);
+  addBox(blueTowerAndPylon, 0.14, 1.5, 0.14, -47.65, SW_Y + 0.75, -194.18, concretePoleMat);
 
   // Lush potted tropical palms & red Cordyline/Hanjuang plants + yellow caution chain at forecourt base (Photos 2, 7, 8!)
   for (const [pz, isRed] of [

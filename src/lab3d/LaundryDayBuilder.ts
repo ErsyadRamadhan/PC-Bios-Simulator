@@ -186,12 +186,12 @@ export function buildLaundryDayBuilding(options: LaundryDayOptions): LaundryDayH
   addBox(pillSignGroup, 0.32, 0.08, 4.12, -48.24, SW_Y + 4.22, CZ, cobaltRimMat);
   addBox(pillSignGroup, 0.32, 0.08, 4.12, -48.24, SW_Y + 3.14, CZ, cobaltRimMat);
   for (const capZ of [-201.14, -205.26]) {
-    const capOuter = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.58, 0.58, 0.3, 18)), cobaltRimMat);
+    const capOuter = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.58, 0.58, 0.28, 18)), cobaltRimMat);
     capOuter.rotation.z = Math.PI / 2;
-    capOuter.position.set(-48.25, SW_Y + 3.68, capZ);
-    const capInner = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.5, 0.5, 0.32, 18)), whiteSignMat);
+    capOuter.position.set(-48.26, SW_Y + 3.68, capZ);
+    const capInner = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.5, 0.5, 0.28, 18)), whiteSignMat);
     capInner.rotation.z = Math.PI / 2;
-    capInner.position.set(-48.24, SW_Y + 3.68, capZ);
+    capInner.position.set(-48.25, SW_Y + 3.68, capZ);
     pillSignGroup.add(capOuter, capInner);
   }
 
@@ -233,22 +233,26 @@ export function buildLaundryDayBuilding(options: LaundryDayOptions): LaundryDayH
     ctx.font = '900 40px "Arial Black", Arial, sans-serif';
     ctx.fillText('PICK UP DELIVERY SERVICE', w / 2, 168, w - 42);
   });
-  addSignPlane(pillSignGroup, 3.2, 0.92, -48.09, SW_Y + 3.68, -203.75, wordmarkMat);
+  addSignPlane(pillSignGroup, 3.05, 0.92, -48.095, SW_Y + 3.68, -203.65, wordmarkMat);
 
-  // Sloped corrugated galvanized zinc roof behind sign + rear AC compressor + overhead wires (Photo 1 top!)
+  // Sloped corrugated galvanized zinc roof behind sign + rear upper parapet wall + mounted AC compressor + overhead wires
   const slopedRoof = addBox(pillSignGroup, 5.8, 0.12, 5.6, -51.6, SW_Y + 4.35, CZ, corrugZincMat, true);
   slopedRoof.rotation.z = -0.22;
-  addBox(pillSignGroup, 0.34, 0.56, 0.78, -52.8, SW_Y + 4.95, -204.2, whiteSignMat);
+  addBox(pillSignGroup, 0.24, 2.4, 5.5, -54.55, SW_Y + 4.2, CZ, whiteSignMat);
+  addBox(pillSignGroup, 0.34, 0.56, 0.78, -54.24, SW_Y + 4.95, -204.2, whiteSignMat);
+  for (const abz of [-203.9, -204.5]) {
+    addBox(pillSignGroup, 0.32, 0.05, 0.05, -54.32, SW_Y + 4.64, abz, darkSteelMat);
+  }
   const acFan = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 12)), darkSteelMat);
   acFan.rotation.z = Math.PI / 2;
-  acFan.position.set(-52.62, SW_Y + 4.95, -204.1);
+  acFan.position.set(-54.06, SW_Y + 4.95, -204.1);
   pillSignGroup.add(acFan);
   for (const [cy, tilt] of [
     [4.45, 0.04],
     [4.72, -0.03],
     [5.05, 0.02],
   ] as const) {
-    const wire = addBox(pillSignGroup, 0.014, 0.014, 5.8, -48.4, SW_Y + cy, CZ, darkSteelMat);
+    const wire = addBox(pillSignGroup, 0.014, 0.014, 5.56, -48.4, SW_Y + cy, CZ, darkSteelMat);
     wire.rotation.x = tilt;
   }
   group.add(pillSignGroup);
@@ -259,8 +263,8 @@ export function buildLaundryDayBuilding(options: LaundryDayOptions): LaundryDayH
   const awningAndBanner = new THREE.Group();
   awningAndBanner.name = 'LaundryDayAwningAndPromoBanner';
 
-  const awning = addBox(awningAndBanner, 1.95, 0.06, 5.65, -48.12, SW_Y + 2.92, CZ, corrugZincMat, true);
-  awning.rotation.z = -0.1;
+  const awning = addBox(awningAndBanner, 3.25, 0.06, 5.58, -48.77, SW_Y + 2.96, CZ, corrugZincMat, true);
+  awning.rotation.z = -0.08;
 
   // Full-width hanging double-sided "Satukan Semangat Jaga Kebersihan • Laundry Kiloan 5000/kg" promo banner (Photo 3!)
   const promoBannerMat = makeBannerMat(
@@ -387,9 +391,9 @@ export function buildLaundryDayBuilding(options: LaundryDayOptions): LaundryDayH
   const interiorGroup = new THREE.Group();
   interiorGroup.name = 'LaundryDayWalkInShopInterior';
 
-  // Mottled concrete apron + warm terracotta-brown interior tile floor + white ceiling + LED tube
-  addBox(interiorGroup, 3.5, 0.06, 5.6, -48.95, SW_Y + 0.01, CZ, mottledConcreteMat);
-  addBox(interiorGroup, 5.2, 0.08, 5.4, -52.8, SW_Y + 0.03, CZ, terracottaFloorMat);
+  // Flush mottled concrete apron (-50.2 .. -47.2) + terracotta-brown interior tile floor (-55.4 .. -50.2) + ceiling + LED tube
+  addBox(interiorGroup, 3.0, 0.016, 5.58, -48.7, SW_Y + 0.005, CZ, mottledConcreteMat);
+  addBox(interiorGroup, 5.2, 0.03, 5.4, -52.8, SW_Y + 0.015, CZ, terracottaFloorMat);
   addBox(interiorGroup, 5.2, 0.12, 5.4, -52.8, SW_Y + 3.0, CZ, whiteSignMat);
   addBox(interiorGroup, 2.8, 0.04, 0.18, -52.4, SW_Y + 2.93, CZ, ledWhiteMat);
   addBox(interiorGroup, 0.18, 3.05, 5.4, -55.35, SW_Y + 1.52, CZ, whiteSignMat);

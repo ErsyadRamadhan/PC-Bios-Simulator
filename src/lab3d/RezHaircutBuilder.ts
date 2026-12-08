@@ -252,15 +252,15 @@ export function buildRezHaircutBuilding(options: RezHaircutOptions): RezHaircutH
   const fasciaGroup = new THREE.Group();
   fasciaGroup.name = 'RezCorrugatedFasciaAndLightbox';
 
-  // Corrugated dark-charcoal zinc upper parapet box
-  addBox(fasciaGroup, 1.6, 2.35, 5.65, -49.35, SW_Y + 4.18, CZ, darkCorrugZincMat, true);
+  // Corrugated dark-charcoal zinc upper parapet box (flush back to storefront x = -50.65)
+  addBox(fasciaGroup, 2.15, 2.35, 5.65, -49.62, SW_Y + 4.18, CZ, darkCorrugZincMat, true);
 
   // Main matte hunter-green "REZ / Haircut & Shaves" front signboard
   const mainRezMat = makeBannerMat(512, 512, (ctx, w, h) => {
     drawRezLogo(ctx, w, h, '#3a4d42', '#eef2ef', '#e4cd5b');
   });
   addBox(fasciaGroup, 0.08, 2.18, 2.88, -48.55, SW_Y + 4.18, CZ, darkSteelMat, true);
-  addSignPlane(fasciaGroup, 2.82, 2.12, -48.5, SW_Y + 4.18, CZ, mainRezMat);
+  addSignPlane(fasciaGroup, 2.82, 2.12, -48.495, SW_Y + 4.18, CZ, mainRezMat);
 
   // Protruding rounded-square white double-sided side lightbox at South-East corner (Photos 1 & 2!)
   const sideLightboxMat = makeBannerMat(
@@ -278,11 +278,11 @@ export function buildRezHaircutBuilding(options: RezHaircutOptions): RezHaircutH
   addSignPlane(fasciaGroup, 1.18, 1.18, -47.92, SW_Y + 4.18, -195.12, sideLightboxMat, 0);
   addSignPlane(fasciaGroup, 1.18, 1.18, -47.92, SW_Y + 4.18, -195.38, sideLightboxMat, Math.PI);
 
-  // 2 small angled silver-grey LED floodlights perched on front awning edge shining up at REZ board (Photo 1!)
+  // 2 small angled silver-grey LED floodlights seated cleanly on front awning lip shining up at REZ board (Photo 1!)
   for (const fz of [-196.6, -198.4]) {
-    const lamp = addBox(fasciaGroup, 0.14, 0.1, 0.18, -47.42, SW_Y + 2.98, fz, chromeMat);
+    const lamp = addBox(fasciaGroup, 0.14, 0.1, 0.18, -47.42, SW_Y + 2.89, fz, chromeMat);
     lamp.rotation.z = 0.42;
-    const lens = addBox(fasciaGroup, 0.1, 0.03, 0.14, -47.48, SW_Y + 3.02, fz, warmGlowMat);
+    const lens = addBox(fasciaGroup, 0.1, 0.03, 0.14, -47.48, SW_Y + 2.93, fz, warmGlowMat);
     lens.rotation.z = 0.42;
   }
   group.add(fasciaGroup);
@@ -293,9 +293,9 @@ export function buildRezHaircutBuilding(options: RezHaircutOptions): RezHaircutH
   const awningProps = new THREE.Group();
   awningProps.name = 'RezCorrugatedAwningAndBarberProps';
 
-  // Weathered corrugated galvanized awning
-  const awning = addBox(awningProps, 1.95, 0.06, 5.75, -48.1, SW_Y + 2.86, CZ, weatheredAwningMat, true);
-  awning.rotation.z = -0.11;
+  // Weathered corrugated galvanized awning extending flush to storefront (-50.65) with zero sky gap or RedDoorz Pylon clip
+  const awning = addBox(awningProps, 3.55, 0.06, 5.7, -48.92, SW_Y + 2.94, -197.52, weatheredAwningMat, true);
+  awning.rotation.z = -0.09;
   // South dark-green tubular support posts + North crisp white tubular corner post (Photo 1 & 2!)
   addBox(awningProps, 0.055, 2.75, 0.055, -47.32, SW_Y + 1.38, -195.18, hunterGreenMat);
   addBox(awningProps, 0.055, 2.75, 0.055, -48.18, SW_Y + 1.38, -195.18, hunterGreenMat);
@@ -328,11 +328,13 @@ export function buildRezHaircutBuilding(options: RezHaircutOptions): RezHaircutH
     return trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.24 }));
   })();
   const bPoleCyl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 0.54, 14)), barberPoleMat);
-  bPoleCyl.position.set(-47.32, SW_Y + 2.28, -195.22);
+  bPoleCyl.position.set(-47.2, SW_Y + 2.28, -195.18);
   const bCapTop = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 12)), chromeMat);
-  bCapTop.position.set(-47.32, SW_Y + 2.57, -195.22);
+  bCapTop.position.set(-47.2, SW_Y + 2.57, -195.18);
   const bCapBot = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 12)), chromeMat);
-  bCapBot.position.set(-47.32, SW_Y + 1.99, -195.22);
+  bCapBot.position.set(-47.2, SW_Y + 1.99, -195.18);
+  addBox(awningProps, 0.1, 0.03, 0.03, -47.26, SW_Y + 2.52, -195.18, chromeMat);
+  addBox(awningProps, 0.1, 0.03, 0.03, -47.26, SW_Y + 2.04, -195.18, chromeMat);
   awningProps.add(bPoleCyl, bCapTop, bCapBot);
 
   // South-side "40K" price banner with black-and-white checkered barber border & scissors icon (Photos 1 & 2!)
@@ -372,7 +374,7 @@ export function buildRezHaircutBuilding(options: RezHaircutOptions): RezHaircutH
     },
     { doubleSide: true }
   );
-  addSignPlane(awningProps, 1.45, 0.92, -48.2, SW_Y + 2.22, -195.18, price40kMat, 0);
+  addSignPlane(awningProps, 1.45, 0.92, -48.2, SW_Y + 2.22, -195.135, price40kMat, 0);
 
   // Wild green sidewalk weed bush sprouting at base of front South post (Photos 1 & 2 bottom!)
   const weedBush = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.24, 0)), weedGreenMat);
@@ -380,14 +382,14 @@ export function buildRezHaircutBuilding(options: RezHaircutOptions): RezHaircutH
   weedBush.scale.set(1.2, 0.78, 1.15);
   awningProps.add(weedBush);
 
-  // Long dark-green tubular steel slatted waiting bench along South porch side (Photo 1!)
+  // Long dark-green tubular steel slatted waiting bench along South porch side (clear of parked scooters!)
   for (let si = 0; si < 6; si += 1) {
-    addBox(awningProps, 0.04, 0.04, 2.05, -48.72 - si * 0.085, SW_Y + 0.44, -196.25, hunterGreenMat);
+    addBox(awningProps, 0.04, 0.04, 2.05, -49.25 - si * 0.085, SW_Y + 0.44, -196.25, hunterGreenMat);
   }
   for (const lz of [-195.35, -196.25, -197.15]) {
-    addBox(awningProps, 0.5, 0.04, 0.04, -48.94, SW_Y + 0.4, lz, hunterGreenMat);
-    addBox(awningProps, 0.04, 0.42, 0.04, -48.72, SW_Y + 0.21, lz, hunterGreenMat);
-    addBox(awningProps, 0.04, 0.42, 0.04, -49.16, SW_Y + 0.21, lz, hunterGreenMat);
+    addBox(awningProps, 0.5, 0.04, 0.04, -49.47, SW_Y + 0.4, lz, hunterGreenMat);
+    addBox(awningProps, 0.04, 0.42, 0.04, -49.25, SW_Y + 0.21, lz, hunterGreenMat);
+    addBox(awningProps, 0.04, 0.42, 0.04, -49.69, SW_Y + 0.21, lz, hunterGreenMat);
   }
   group.add(awningProps);
 
@@ -397,8 +399,8 @@ export function buildRezHaircutBuilding(options: RezHaircutOptions): RezHaircutH
   const interiorGroup = new THREE.Group();
   interiorGroup.name = 'RezWalkInBarbershopInterior';
 
-  // Concrete porch + dark-tiled interior floor + warm wood-accent ceiling + rear/side walls
-  addBox(interiorGroup, 3.5, 0.06, 5.65, -48.95, SW_Y + 0.01, CZ, concreteFloorMat);
+  // Flush concrete porch pad (-50.6 .. -47.2) + dark-tiled interior floor (-55.4 .. -50.6) + ceiling + walls
+  addBox(interiorGroup, 3.4, 0.016, 5.65, -48.9, SW_Y + 0.004, CZ, concreteFloorMat);
   addBox(interiorGroup, 4.8, 0.08, 5.5, -53.0, SW_Y + 0.04, CZ, darkTileMat);
   addBox(interiorGroup, 4.8, 0.12, 5.5, -53.0, SW_Y + 3.05, CZ, darkWoodMat);
   for (const lz of [-195.8, -197.5, -199.2]) {

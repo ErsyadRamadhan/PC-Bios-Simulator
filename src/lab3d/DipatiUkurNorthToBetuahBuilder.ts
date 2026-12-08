@@ -310,17 +310,19 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const rukoStrip1Group = new THREE.Group();
   rukoStrip1Group.name = 'DipatiUkurNorthRukoStrip1';
 
-  // Rear structural shell, L2 slabs & roof parapet for Ruko Strip 1 (z = -147.2 .. -172.6, open-sky Gang Kecil at -172.6 .. -174.6)
-  addBox(rukoStrip1Group, 5.8, 8.2, 25.4, -56.6, SW_Y + 4.1, -159.9, whiteWallMat);
+  // Rear structural shells (split so Mixue/Uda Ujang/Aragon walk-in interiors to x=-56.4 stay 100% unobstructed!)
+  addBox(rukoStrip1Group, 5.7, 8.2, 7.4, -56.65, SW_Y + 4.1, -150.9, whiteWallMat);
+  addBox(rukoStrip1Group, 3.2, 8.2, 18.0, -58.1, SW_Y + 4.1, -163.6, whiteWallMat);
   addBox(rukoStrip1Group, 7.5, 0.34, 7.4, -52.85, SW_Y + 3.85, -150.9, whiteWallMat);
   addBox(rukoStrip1Group, 11.2, 0.34, 18.0, -53.9, SW_Y + 3.85, -163.6, darkConcreteMat);
   addBox(rukoStrip1Group, 12.0, 0.48, 25.4, -53.6, SW_Y + 8.34, -159.9, darkSteelMat);
   // Concrete forecourt apron connecting flush to West sidewalk (-47.2)
   addBox(rukoStrip1Group, 6.8, 0.12, 27.4, -50.6, SW_Y - 0.06, -160.9, concreteFloorMat);
 
-  // Party walls dividing the 4 ruko bays (x = -53.8 .. -48.0; open-sky Gang Kecil at -172.6 .. -174.6)
-  for (const pz of [-147.3, -154.6, -160.6, -166.6, -172.6]) {
-    addBox(rukoStrip1Group, 5.8, 8.15, 0.28, -50.9, SW_Y + 4.08, pz, whiteWallMat, true);
+  // Party walls dividing the 4 ruko bays (deeper x = -56.5 .. -48.0 behind Mixue/Uda Ujang/Aragon)
+  addBox(rukoStrip1Group, 5.8, 8.15, 0.28, -50.9, SW_Y + 4.08, -147.3, whiteWallMat, true);
+  for (const pz of [-154.6, -160.6, -166.6, -172.6]) {
+    addBox(rukoStrip1Group, 8.5, 8.15, 0.28, -52.25, SW_Y + 4.08, pz, whiteWallMat, true);
   }
 
   // --- 1A. STAIRWAY + 1:1 PHOTO-DETAILED WALK-IN KEBAB MONSTER + L2 DIKONTRAKAN & NBA 2K24 (z = -147.2 .. -154.6, Photos 1-4!) ---
@@ -656,9 +658,9 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   addBikeSlot(kabobsRedDoorzGroup, -48.3, -185.2, -Math.PI / 2 - 0.15, 'MAXI', 0x1e293b, 0.08);
   addBikeSlot(kabobsRedDoorzGroup, -48.2, -186.4, -Math.PI / 2 + 0.12, 'STREET', 0x991b1b, -0.08);
 
-  // Scooters in front of REZ Haircut & Shaves + LaundryDay
-  addBikeSlot(rezHeritageKiosGroup, -47.85, -196.05, -Math.PI / 2 + 0.32, 'MATIC', 0x18181b, 0.08, 0x1e463a);
-  addBikeSlot(rezHeritageKiosGroup, -47.95, -197.15, -Math.PI / 2 + 0.16, 'SCOOPY_RETRO', 0xf8fafc, -0.07);
+  // Scooters in front of REZ Haircut & Shaves + LaundryDay (clear of REZ green bench)
+  addBikeSlot(rezHeritageKiosGroup, -47.65, -195.95, -Math.PI / 2 + 0.32, 'MATIC', 0x18181b, 0.08, 0x1e463a);
+  addBikeSlot(rezHeritageKiosGroup, -47.72, -197.05, -Math.PI / 2 + 0.16, 'SCOOPY_RETRO', 0xf8fafc, -0.07);
   addBikeSlot(rezHeritageKiosGroup, -48.45, -201.35, -Math.PI / 2 + 0.14, 'MATIC', 0x1e2024, 0.08);
 
   // Scooters in front of Akhbar Printing (Photo 8 right)

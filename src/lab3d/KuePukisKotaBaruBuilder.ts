@@ -434,17 +434,17 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
 
   // Vertical black hollow-steel mast at North end of main sign
   addBox(signBalconyGroup, 0.08, 3.5, 0.08, -48.58, SW_Y + 4.65, -210.48, darkSteelMat, true);
-  // Upper & lower horizontal cantilever steel arms extending East toward street
-  addBox(signBalconyGroup, 1.78, 0.06, 0.06, -47.7, SW_Y + 6.18, -210.48, darkSteelMat);
-  addBox(signBalconyGroup, 1.78, 0.06, 0.06, -47.7, SW_Y + 4.9, -210.48, darkSteelMat);
+  // Upper & lower horizontal cantilever steel arms extending East toward street (clears West catenary wires)
+  addBox(signBalconyGroup, 1.54, 0.06, 0.06, -47.8, SW_Y + 6.18, -210.48, darkSteelMat);
+  addBox(signBalconyGroup, 1.54, 0.06, 0.06, -47.8, SW_Y + 4.9, -210.48, darkSteelMat);
   const lbBrace = addBox(signBalconyGroup, 1.25, 0.04, 0.04, -48.1, SW_Y + 4.55, -210.48, darkSteelMat);
   lbBrace.rotation.z = 0.58;
   // Small black LED floodlight under lower bracket
-  addBox(signBalconyGroup, 0.16, 0.1, 0.14, -47.65, SW_Y + 4.82, -210.48, darkSteelMat);
+  addBox(signBalconyGroup, 0.16, 0.1, 0.14, -47.75, SW_Y + 4.82, -210.48, darkSteelMat);
   // Warm burnt-sienna projecting lightbox body + North (-Z) and South (+Z) illuminated faces
-  addBox(signBalconyGroup, 1.9, 1.18, 0.24, -47.62, SW_Y + 5.55, -210.48, lightboxCasingMat, true);
-  addSignPlane(signBalconyGroup, 1.84, 1.12, -47.62, SW_Y + 5.55, -210.35, lightboxFaceMat, 0);
-  addSignPlane(signBalconyGroup, 1.84, 1.12, -47.62, SW_Y + 5.55, -210.61, lightboxFaceMat, Math.PI);
+  addBox(signBalconyGroup, 1.62, 1.18, 0.24, -47.76, SW_Y + 5.55, -210.48, lightboxCasingMat, true);
+  addSignPlane(signBalconyGroup, 1.56, 1.12, -47.76, SW_Y + 5.55, -210.35, lightboxFaceMat, 0);
+  addSignPlane(signBalconyGroup, 1.56, 1.12, -47.76, SW_Y + 5.55, -210.61, lightboxFaceMat, Math.PI);
 
   // 1C. 2nd-Floor Open Steel Mezzanine Balcony & Pitched Corrugated Roof Canopy
   // Weathered concrete L2 slab edge
@@ -531,8 +531,8 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
     },
     { roughness: 0.82 }
   );
-  addBox(signBalconyGroup, 0.24, 3.0, 5.4, -54.7, SW_Y + 5.6, CZ, weatheredConcreteMat);
-  addSignPlane(signBalconyGroup, 3.4, 1.25, -54.55, SW_Y + 5.85, -209.1, purnamaMat);
+  addBox(signBalconyGroup, 0.24, 3.0, 5.4, -55.0, SW_Y + 5.6, CZ, weatheredConcreteMat);
+  addSignPlane(signBalconyGroup, 3.4, 1.25, -54.85, SW_Y + 5.85, -209.1, purnamaMat);
 
   // Overhead crisscrossing black utility cables
   for (let wi = 0; wi < 4; wi += 1) {
@@ -556,8 +556,8 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
   awningFrontageGroup.name = 'KuePukisAwningAndFrontage';
   group.add(awningFrontageGroup);
 
-  // Mottled concrete apron slab
-  addBox(awningFrontageGroup, 3.7, 0.08, 5.55, -49.05, SW_Y + 0.01, CZ, concreteApronMat);
+  // Flush mottled concrete apron slab (-50.4 .. -47.2, never overlapping dark checkered tile interior)
+  addBox(awningFrontageGroup, 3.2, 0.016, 5.55, -48.8, SW_Y + 0.005, CZ, concreteApronMat);
 
   // Corrugated front awning sloping gently toward street
   const frontAwning = addBox(
@@ -610,9 +610,9 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
   addBox(awningFrontageGroup, 1.45, 0.44, 1.2, -49.5, SW_Y + 0.22, -210.82, weatheredConcreteMat, true);
   addSignPlane(awningFrontageGroup, 1.16, 0.4, -48.77, SW_Y + 0.22, -210.82, stepGraffitiMat);
 
-  // Vertical white PVC rainwater downpipe on North wall corner (Photo 1)
-  const pvcPipe = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.055, 2.8, 10)), whitePvcMat);
-  pvcPipe.position.set(-49.55, SW_Y + 1.65, -211.25);
+  // Vertical white PVC rainwater downpipe flush against North wall corner above Step 2 landing (Photo 1)
+  const pvcPipe = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.055, 2.6, 10)), whitePvcMat);
+  pvcPipe.position.set(-50.42, SW_Y + 1.74, -211.28);
   awningFrontageGroup.add(pvcPipe);
 
   // Weathered dark-grey concrete boundary gate pillar with yellow "90" plaque (Photo 1 & 4)
@@ -643,16 +643,16 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
   addSignPlane(awningFrontageGroup, 0.42, 0.98, -47.83, SW_Y + 0.51, -211.35, pillar90Mat);
   addSignPlane(awningFrontageGroup, 0.48, 0.98, -48.1, SW_Y + 0.51, -211.12, pillar90Mat, 0);
 
-  // Short black vertical-bar iron fence + lush green shrubs behind North boundary (Photo 3 & 4)
-  addBox(awningFrontageGroup, 1.25, 0.04, 0.04, -49.0, SW_Y + 0.88, -211.35, darkSteelMat);
-  addBox(awningFrontageGroup, 1.25, 0.04, 0.04, -49.0, SW_Y + 0.25, -211.35, darkSteelMat);
-  for (let fi = 0; fi < 7; fi += 1) {
-    addBox(awningFrontageGroup, 0.025, 0.86, 0.025, -48.45 - fi * 0.18, SW_Y + 0.52, -211.35, darkSteelMat);
+  // Short black vertical-bar iron fence + lush green shrubs cleanly above Step 2 North curb (Photo 3 & 4)
+  addBox(awningFrontageGroup, 1.65, 0.04, 0.04, -49.36, SW_Y + 1.24, -211.44, darkSteelMat);
+  addBox(awningFrontageGroup, 1.65, 0.04, 0.04, -49.36, SW_Y + 0.65, -211.44, darkSteelMat);
+  for (let fi = 0; fi < 10; fi += 1) {
+    addBox(awningFrontageGroup, 0.025, 0.8, 0.025, -48.55 - fi * 0.18, SW_Y + 0.84, -211.44, darkSteelMat);
   }
   for (const [bx, by, bz, r] of [
-    [-48.95, 0.78, -211.15, 0.34],
-    [-49.35, 0.92, -211.22, 0.38],
-    [-48.62, 0.68, -211.2, 0.28],
+    [-49.55, 0.88, -211.32, 0.26],
+    [-49.95, 1.02, -211.32, 0.28],
+    [-50.25, 0.82, -211.32, 0.24],
   ] as const) {
     const bush = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(r, 1)), leafDarkMat);
     bush.position.set(bx, SW_Y + by, bz);
@@ -782,7 +782,7 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
     },
     { roughness: 0.44 }
   );
-  addSignPlane(cartGroup, CART_W - 0.08, 0.84, CART_X + CART_D / 2 + 0.015, SW_Y + 0.53, CART_Z, cartFrontBannerMat);
+  addSignPlane(cartGroup, CART_W - 0.1, 0.8, CART_X + CART_D / 2 + 0.022, SW_Y + 0.53, CART_Z, cartFrontBannerMat);
 
   // South Side Cart Panel with authentic dark-grey hand-sprayed street graffiti swirls (Photo 4)
   const cartSouthGraffitiMat = makeBannerMat(
@@ -818,11 +818,11 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
   );
   addSignPlane(
     cartGroup,
-    CART_D - 0.04,
-    0.86,
+    CART_D - 0.08,
+    0.8,
     CART_X,
     SW_Y + 0.53,
-    CART_Z + CART_W / 2 + 0.015,
+    CART_Z + CART_W / 2 + 0.028,
     cartSouthGraffitiMat,
     0
   );
@@ -987,8 +987,8 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
   interiorGroup.name = 'KuePukisWalkInInterior';
   group.add(interiorGroup);
 
-  // Dark checkered tiled floor inside walk-in shop (x = -50.4 .. -55.0, z = -206.1 .. -211.45)
-  addBox(interiorGroup, 4.7, 0.04, 5.4, -52.75, SW_Y + 0.02, CZ, darkTileFloorMat);
+  // Dark checkered tiled floor inside walk-in shop (x = -50.4 .. -55.1, z = -206.1 .. -211.45)
+  addBox(interiorGroup, 4.7, 0.032, 5.4, -52.75, SW_Y + 0.016, CZ, darkTileFloorMat);
 
   // Open walk-in yellow-painted doorway jambs + lintel + rolled-up golden rolling shutter slats (x = -50.6)
   // Doorway spans z = -206.35 .. -209.95 (100% open for walk-in past South end of cart!)
@@ -1002,10 +1002,10 @@ export function buildKuePukisKotaBaruBuilding(options: KuePukisKotaBaruOptions):
   // North front solid wall beside steps (z = -210.28 .. -211.45)
   addBox(interiorGroup, 0.3, 3.0, 1.22, -50.6, SW_Y + 1.5, -210.88, weatheredConcreteMat, true);
 
-  // Walk-in room perimeter walls (South, North, Rear) & ceiling slab
-  addBox(interiorGroup, 4.6, 3.6, 0.16, -52.8, SW_Y + 1.8, -206.08, creamInteriorWallMat);
-  addBox(interiorGroup, 4.6, 3.6, 0.18, -52.8, SW_Y + 1.8, -211.48, creamInteriorWallMat);
-  addBox(interiorGroup, 0.24, 3.9, 5.5, -55.05, SW_Y + 1.95, CZ, creamInteriorWallMat, true);
+  // Walk-in room perimeter walls (South & North flush up to L2 slab at SW_Y + 4.02, Rear) & ceiling slab
+  addBox(interiorGroup, 4.6, 4.02, 0.16, -52.8, SW_Y + 2.01, -206.08, creamInteriorWallMat);
+  addBox(interiorGroup, 4.6, 4.02, 0.18, -52.8, SW_Y + 2.01, -211.48, creamInteriorWallMat);
+  addBox(interiorGroup, 0.24, 4.02, 5.5, -55.05, SW_Y + 2.01, CZ, creamInteriorWallMat, true);
   addBox(interiorGroup, 4.7, 0.16, 5.45, -52.75, SW_Y + 3.12, CZ, creamInteriorWallMat);
 
   // Subtle pinkish-magenta painted wall accent on South interior wall (glimpsed in Photo 1)

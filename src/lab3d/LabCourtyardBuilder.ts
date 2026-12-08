@@ -77,6 +77,7 @@ import {
 
 export interface LabCourtyardOptions {
   loadExternalModels?: boolean;
+  onNpcSpeak?: (event: NpcInteractOutcome) => void;
 }
 
 export interface LabCourtyardHandle {
@@ -4353,7 +4354,7 @@ export function buildLabCourtyard(
   group.add(bikesGroup);
 
   // Mount Living World (West street animated traffic + realistic rigged GLB human NPCs + Kucing Kampus)
-  const livingWorld = buildCourtyardLivingWorld(loadExternalModels);
+  const livingWorld = buildCourtyardLivingWorld(loadExternalModels, options.onNpcSpeak);
   group.add(livingWorld.group);
 
   // Mount Walkable Map Expansions (L2 Pasca Sarjana Classroom + Hits Radio 103.9 FM Studio + Lorong Fotokopi & Kios Kopi)

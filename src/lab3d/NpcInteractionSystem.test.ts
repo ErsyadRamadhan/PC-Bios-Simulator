@@ -9,6 +9,9 @@ import {
   type NpcInteractContext,
 } from './NpcInteractionSystem';
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
+import { npcVoiceEngine } from '../audio/npcVoiceEngine';
+
+const npcVoiceClipFiles = import.meta.glob('/public/audio/npc/*.mp3');
 
 const BASE_CTX: NpcInteractContext = {
   playerHealth: 100,
@@ -205,6 +208,81 @@ describe('NpcInteractionSystem', () => {
 
     // Update tick & dispose run cleanly without errors
     world.update(0.016, 1.0, true, false, { x: 0, z: 18 }, 100);
+    world.dispose();
+  });
+
+  it('maps voiceClipId to real neural Indonesian MP3 files and spawns North Dipati Ukur mahasiswa', () => {
+    const clipKeys = Object.keys(npcVoiceClipFiles);
+    expect(clipKeys.length).toBeGreaterThanOrEqual(70);
+
+    const personas = [
+      getNpcPersona('NpcPakSatpam', 'male'),
+      getNpcPersona('NpcWarungSpgCashier', 'female'),
+      getNpcPersona('NpcMahasiswa1', 'male'),
+      getNpcPersona('NpcMahasiswa2', 'female'),
+      getNpcPersona('NpcPedestrianDago', 'female'),
+      getNpcPersona('NpcPedestrianDipatiUkur', 'male'),
+      getNpcPersona('NpcIndomaretStudent1', 'male'),
+      getNpcPersona('NpcTomoroStudent1', 'female'),
+      getNpcPersona('NpcBetuahStudent1', 'male'),
+    ];
+
+    const triggers = [
+      'TALK',
+      'GREET_PROXIMITY',
+      'EMOTE_WAVE',
+      'EMOTE_DANCE',
+      'EMOTE_RAISE_HAND',
+      'EMOTE_SIT',
+      'HORN',
+    ] as const;
+
+    for (const p of personas) {
+      for (const trig of triggers) {
+        const res = pickNpcDialogueLine(p, trig, BASE_CTX, 0, true);
+        expect(res.voiceClipId).toBeTruthy();
+        expect(
+          Object.prototype.hasOwnProperty.call(
+            npcVoiceClipFiles,
+            `/public/audio/npc/${res.voiceClipId}.mp3`
+          ),
+          `Missing voice clip: ${res.voiceClipId}.mp3`
+        ).toBe(true);
+      }
+      const hit = computeNpcHitOutcome(p, 100, 20, false);
+      expect(
+        Object.prototype.hasOwnProperty.call(
+          npcVoiceClipFiles,
+          `/public/audio/npc/${hit.voiceClipId}.mp3`
+        ),
+        `Missing hit clip: ${hit.voiceClipId}.mp3`
+      ).toBe(true);
+    }
+
+    // Spatial voice engine is strictly JSDOM-safe
+    expect(() =>
+      npcVoiceEngine.playNpcVoice({
+        npcId: 'NpcIndomaretStudent1',
+        clipId: 'student_campus_m_0',
+        voicePitch: 'male',
+        npcPos: { x: -31, y: 0.4, z: -171 },
+        playerPos: { x: -32, y: 1.66, z: -170 },
+        playerYaw: 0,
+        volume: 0.8,
+        muted: false,
+      })
+    ).not.toThrow();
+    expect(() =>
+      npcVoiceEngine.updateListener({ x: -32, y: 1.66, z: -170 }, 0, 0.8, false)
+    ).not.toThrow();
+
+    // Living world spawns >= 52 realistic interactive NPCs including North corridor mahasiswa
+    const world = buildCourtyardLivingWorld(false);
+    const npcs = world.getInteractiveNpcs();
+    expect(npcs.length).toBeGreaterThanOrEqual(52);
+    expect(npcs.some((n) => n.id === 'NpcIndomaretStudent1')).toBe(true);
+    expect(npcs.some((n) => n.id === 'NpcTomoroStudent1')).toBe(true);
+    expect(npcs.some((n) => n.id === 'NpcBetuahStudent1')).toBe(true);
     world.dispose();
   });
 });

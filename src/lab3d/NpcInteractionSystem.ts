@@ -73,15 +73,21 @@ export interface NpcInteractOutcome {
   displayName: string;
   roleLabel: string;
   voicePitch: NpcVoicePitch;
+  voiceClipId: string;
   text: string;
   tone: NpcBubbleTone;
   healHp: number;
+  x?: number;
+  y?: number;
+  z?: number;
 }
 
 export interface NpcHitEffect {
   npcId: string;
   displayName: string;
   roleLabel: string;
+  voicePitch: NpcVoicePitch;
+  voiceClipId: string;
   text: string;
   tone: NpcBubbleTone;
   damageApplied: number;
@@ -89,6 +95,9 @@ export interface NpcHitEffect {
   knockedDown: boolean;
   counterDamage: number;
   counterCause: string;
+  x?: number;
+  y?: number;
+  z?: number;
 }
 
 const MALE_NAMES = [
@@ -185,6 +194,45 @@ export function getNpcPersona(
       displayName,
       role: 'WARUNG_VISITOR',
       roleLabel: 'Pembeli Warung SPG',
+      voicePitch,
+      canHealHp: 0,
+      healCooldownMs: 0,
+      actionVerb: 'Ngobrol dengan',
+    };
+  }
+
+  if (/indomaret/i.test(slotName)) {
+    return {
+      id: slotName,
+      displayName,
+      role: 'STUDENT_UNIKOMMART',
+      roleLabel: 'Mahasiswa Dipati Ukur',
+      voicePitch,
+      canHealHp: 0,
+      healCooldownMs: 0,
+      actionVerb: 'Ngobrol dengan',
+    };
+  }
+
+  if (/tomoro/i.test(slotName)) {
+    return {
+      id: slotName,
+      displayName,
+      role: 'STUDENT_SMART',
+      roleLabel: 'Mahasiswa Tomoro',
+      voicePitch,
+      canHealHp: 0,
+      healCooldownMs: 0,
+      actionVerb: 'Ngobrol dengan',
+    };
+  }
+
+  if (/betuah/i.test(slotName)) {
+    return {
+      id: slotName,
+      displayName,
+      role: 'STUDENT_COURTYARD',
+      roleLabel: 'Mahasiswa Betuah',
       voicePitch,
       canHealHp: 0,
       healCooldownMs: 0,
@@ -343,26 +391,34 @@ export function pickNpcDialogueLine(
   ctx: NpcInteractContext,
   talkCount: number,
   canTriggerHeal: boolean
-): { text: string; tone: NpcBubbleTone; healHp: number } {
+): { text: string; tone: NpcBubbleTone; healHp: number; voiceClipId: string } {
   const safeCount = Math.max(0, Math.floor(talkCount));
+  const genderTag = persona.voicePitch === 'female' ? 'f' : 'm';
 
   if (trigger === 'SATPAM_WITNESS') {
     return {
       text: 'WOY! Jangan ribut di area kampus! Saya awasi ya!',
       tone: 'warn',
       healHp: 0,
+      voiceClipId: 'satpam_witness',
     };
   }
 
   if (trigger === 'HORN') {
     if (persona.role === 'CAT') {
-      return { text: 'Meong?! *kaget denger klakson*', tone: 'cat', healHp: 0 };
+      return {
+        text: 'Meong?! *kaget denger klakson*',
+        tone: 'cat',
+        healHp: 0,
+        voiceClipId: 'cat_startled',
+      };
     }
     if (persona.role === 'SATPAM') {
       return {
         text: 'Heh! Jangan klakson keras-keras di depan Pos Satpam!',
         tone: 'warn',
         healHp: 0,
+        voiceClipId: 'satpam_horn',
       };
     }
     const hornLines = [
@@ -374,52 +430,117 @@ export function pickNpcDialogueLine(
       text: hornLines[(safeCount + hashName(persona.id)) % hornLines.length],
       tone: 'warn',
       healHp: 0,
+      voiceClipId: `horn_${genderTag}`,
     };
   }
 
   if (trigger === 'EMOTE_WAVE') {
     if (persona.role === 'CAT') {
-      return { text: 'Meong~ *kedip-kedip manis*', tone: 'cat', healHp: 0 };
+      return {
+        text: 'Meong~ *kedip-kedip manis*',
+        tone: 'cat',
+        healHp: 0,
+        voiceClipId: 'cat_happy',
+      };
     }
     if (persona.role === 'SATPAM') {
-      return { text: 'Siap! Halo juga, semangat praktikumnya!', tone: 'warm', healHp: 0 };
+      return {
+        text: 'Siap! Halo juga, semangat praktikumnya!',
+        tone: 'warm',
+        healHp: 0,
+        voiceClipId: 'satpam_wave',
+      };
     }
-    return { text: 'Halo bro! Apa kabar?', tone: 'warm', healHp: 0 };
+    return {
+      text: 'Halo bro! Apa kabar?',
+      tone: 'warm',
+      healHp: 0,
+      voiceClipId: `wave_${genderTag}`,
+    };
   }
 
   if (trigger === 'EMOTE_DANCE') {
     if (persona.role === 'CAT') {
-      return { text: 'Mrrrow~ *ekor goyang ikut irama*', tone: 'cat', healHp: 0 };
+      return {
+        text: 'Mrrrow~ *ekor goyang ikut irama*',
+        tone: 'cat',
+        healHp: 0,
+        voiceClipId: 'cat_happy',
+      };
     }
     if (persona.role === 'SATPAM') {
-      return { text: 'Waduh asik bener jogetnya, kayak di Club Betuah aja!', tone: 'warm', healHp: 0 };
+      return {
+        text: 'Waduh asik bener jogetnya, kayak di Club Betuah aja!',
+        tone: 'warm',
+        healHp: 0,
+        voiceClipId: 'satpam_dance',
+      };
     }
-    return { text: 'Wih gokil jogetnya! Gas terus bro!', tone: 'warm', healHp: 0 };
+    return {
+      text: 'Wih gokil jogetnya! Gas terus bro!',
+      tone: 'warm',
+      healHp: 0,
+      voiceClipId: `dance_${genderTag}`,
+    };
   }
 
   if (trigger === 'EMOTE_RAISE_HAND') {
     if (persona.role === 'SATPAM') {
-      return { text: 'Ada yang bisa dibantu? Lab BIOS ada di sebelah situ.', tone: 'info', healHp: 0 };
+      return {
+        text: 'Ada yang bisa dibantu? Lab BIOS ada di sebelah situ.',
+        tone: 'info',
+        healHp: 0,
+        voiceClipId: 'satpam_help',
+      };
     }
     if (persona.role === 'CAT') {
-      return { text: 'Meong? *angkat kepala*', tone: 'cat', healHp: 0 };
+      return {
+        text: 'Meong? *angkat kepala*',
+        tone: 'cat',
+        healHp: 0,
+        voiceClipId: 'cat_calm',
+      };
     }
-    return { text: 'Kenapa bro? Butuh bantuan praktikum?', tone: 'info', healHp: 0 };
+    return {
+      text: 'Kenapa bro? Butuh bantuan praktikum?',
+      tone: 'info',
+      healHp: 0,
+      voiceClipId: `help_${genderTag}`,
+    };
   }
 
   if (trigger === 'EMOTE_SIT') {
     if (persona.role === 'CAT') {
-      return { text: 'Prrr~ *ikut rebahan*', tone: 'cat', healHp: 0 };
+      return {
+        text: 'Prrr~ *ikut rebahan*',
+        tone: 'cat',
+        healHp: 0,
+        voiceClipId: 'cat_calm',
+      };
     }
-    return { text: 'Asik juga santai-santai di sini ya.', tone: 'info', healHp: 0 };
+    return {
+      text: 'Asik juga santai-santai di sini ya.',
+      tone: 'info',
+      healHp: 0,
+      voiceClipId: `sit_${genderTag}`,
+    };
   }
 
   if (trigger === 'GREET_PROXIMITY') {
     const greets = PROXIMITY_GREETINGS[persona.role];
+    const idx = (safeCount + hashName(persona.id)) % greets.length;
+    let voiceClipId = `greet_${genderTag}_${idx % 2}`;
+    if (persona.role === 'CAT') voiceClipId = 'cat_calm';
+    else if (persona.role === 'SATPAM') voiceClipId = `satpam_greet_${idx % 2}`;
+    else if (persona.role === 'WARUNG_CASHIER') voiceClipId = 'cashier_greet';
+    else if (persona.role === 'PEDESTRIAN' || persona.role === 'STUDENT_ZEBRA') {
+      voiceClipId = `greet_ped_${genderTag}`;
+    }
     return {
-      text: greets[(safeCount + hashName(persona.id)) % greets.length],
+      text: greets[idx],
       tone: persona.role === 'CAT' ? 'cat' : 'info',
       healHp: 0,
+      voiceClipId,
     };
   }
 
@@ -430,6 +551,7 @@ export function pickNpcDialogueLine(
         text: `Meong~ ♥ *dielus makin manja* (+${persona.canHealHp} HP)`,
         tone: 'cat',
         healHp: persona.canHealHp,
+        voiceClipId: 'cat_happy',
       };
     }
     const catLines = ROLE_TALK_LINES.CAT;
@@ -437,6 +559,7 @@ export function pickNpcDialogueLine(
       text: catLines[safeCount % catLines.length],
       tone: 'cat',
       healHp: 0,
+      voiceClipId: 'cat_calm',
     };
   }
 
@@ -445,6 +568,7 @@ export function pickNpcDialogueLine(
       text: `Mangga Aa/Teteh, ini teh tawar & gorengan anget dulu! (+${persona.canHealHp} HP)`,
       tone: 'warm',
       healHp: persona.canHealHp,
+      voiceClipId: 'cashier_heal',
     };
   }
 
@@ -455,12 +579,14 @@ export function pickNpcDialogueLine(
         text: 'Waduh kamu keliatan babak belur! Istirahat dulu atau makan di Betuah/Warung SPG.',
         tone: 'warn',
         healHp: 0,
+        voiceClipId: 'satpam_lowhp',
       };
     }
     return {
       text: 'Eh bro, kamu kelihatan lemes! Elus si Oyen atau makan dulu di Betuah biar HP naik!',
       tone: 'warm',
       healHp: 0,
+      voiceClipId: `ctx_lowhp_${genderTag}`,
     };
   }
 
@@ -469,6 +595,7 @@ export function pickNpcDialogueLine(
       text: 'Bawa flashdisk Windows 10 tuh? Semangat praktikum BIOS di Lab!',
       tone: 'info',
       healHp: 0,
+      voiceClipId: `ctx_usb_${genderTag}`,
     };
   }
 
@@ -477,6 +604,7 @@ export function pickNpcDialogueLine(
       text: 'Wah wangi banget makanannya! Baru beli dari Warmindo Betuah ya?',
       tone: 'warm',
       healHp: 0,
+      voiceClipId: `ctx_food_${genderTag}`,
     };
   }
 
@@ -488,14 +616,33 @@ export function pickNpcDialogueLine(
           : 'Keren motornya! Hati-hati ngebut di Jl. Dipati Ukur ya!',
       tone: persona.role === 'SATPAM' ? 'warn' : 'info',
       healHp: 0,
+      voiceClipId: persona.role === 'SATPAM' ? 'satpam_bike' : `ctx_bike_${genderTag}`,
     };
   }
 
   const lines = ROLE_TALK_LINES[persona.role];
+  const idx = safeCount % lines.length;
+  let voiceClipId = `student_courtyard_${genderTag}_${idx % 4}`;
+  if (persona.role === 'SATPAM') {
+    voiceClipId = `satpam_talk_${idx % 4}`;
+  } else if (persona.role === 'WARUNG_CASHIER') {
+    voiceClipId = `cashier_talk_${idx % 3}`;
+  } else if (persona.role === 'PEDESTRIAN' || persona.role === 'STUDENT_ZEBRA') {
+    voiceClipId = `ped_${genderTag}_${idx % 3}`;
+  } else if (
+    persona.role === 'STUDENT_UNIKOMMART' ||
+    persona.role === 'STUDENT_MIRACLE' ||
+    persona.role === 'STUDENT_SMART' ||
+    persona.role === 'WARUNG_VISITOR'
+  ) {
+    voiceClipId = `student_campus_${genderTag}_${(idx + hashName(persona.id)) % 4}`;
+  }
+
   return {
-    text: lines[safeCount % lines.length],
+    text: lines[idx],
     tone: persona.role === 'WARUNG_CASHIER' ? 'warm' : 'info',
     healHp: 0,
+    voiceClipId,
   };
 }
 
@@ -511,7 +658,10 @@ export function computeNpcHitOutcome(
   counterDamage: number;
   line: string;
   tone: NpcBubbleTone;
+  voiceClipId: string;
 } {
+  const genderTag = persona.voicePitch === 'female' ? 'f' : 'm';
+
   if (persona.role === 'CAT') {
     return {
       nextHp: 100,
@@ -520,6 +670,7 @@ export function computeNpcHitOutcome(
       counterDamage: 0,
       line: 'Meong!! *lompat kaget* Jangan galak sama kucing kampus!',
       tone: 'cat',
+      voiceClipId: 'cat_startled',
     };
   }
 
@@ -537,6 +688,7 @@ export function computeNpcHitOutcome(
         ? 'WOY LIAT JALAN!! Aduh sakit banget!!'
         : 'Aduh... pusing banget... ampun bro...',
       tone: 'panic',
+      voiceClipId: isBikeHit ? `bike_hit_${genderTag}` : `ko_${genderTag}`,
     };
   }
 
@@ -548,6 +700,7 @@ export function computeNpcHitOutcome(
       counterDamage: 12,
       line: 'HEH! Berani mukul Satpam UNIKOM?! *dorong balik*',
       tone: 'panic',
+      voiceClipId: 'satpam_counter',
     };
   }
 
@@ -563,6 +716,7 @@ export function computeNpcHitOutcome(
     counterDamage: 0,
     line: fleeLines[(nextHp + hashName(persona.id)) % fleeLines.length],
     tone: 'panic',
+    voiceClipId: `flee_${genderTag}`,
   };
 }
 

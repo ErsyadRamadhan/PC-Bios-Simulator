@@ -139,7 +139,9 @@ import {
 import {
   findBestInteractableNpc,
   findMeleeNpcTarget,
+  type NpcVoicePitch,
 } from './NpcInteractionSystem';
+import { npcVoiceEngine } from '../audio/npcVoiceEngine';
 import {
   getRemoteBetuahSeatOccupant,
   getRemoteLecturerSeatOccupant,
@@ -1180,7 +1182,10 @@ export class LabSceneEngine {
       this.textures = createSharedLabTextures(WORKSTATION_IDS);
       this.monitorTextures = new MonitorTextureManager();
       this.roomHandle = buildLabRoom(this.scene, this.textures);
-      this.courtyardHandle = buildLabCourtyard(this.scene, { loadExternalModels: true });
+      this.courtyardHandle = buildLabCourtyard(this.scene, {
+        loadExternalModels: true,
+        onNpcSpeak: (evt) => this.playSpatialNpcVoice(evt, 'ambient'),
+      });
       this.cachedLabRoomTargets = [
         ...this.roomHandle.roomInteractables,
         ...this.courtyardHandle.interactables,
@@ -4309,13 +4314,7 @@ export class LabSceneEngine {
         }
         const hornReaction = this.courtyardHandle?.notifyNpcHorn?.(this.playerPos, nowMs);
         if (hornReaction) {
-          lab.showNpcDialog({
-            npcId: hornReaction.npcId,
-            name: hornReaction.displayName,
-            roleLabel: hornReaction.roleLabel,
-            text: hornReaction.text,
-            tone: hornReaction.tone,
-          });
+          this.playSpatialNpcVoice(hornReaction, 'direct');
         }
         return;
       }
@@ -5599,6 +5598,42 @@ export class LabSceneEngine {
     return true;
   }
 
+  private playSpatialNpcVoice(
+    evt: {
+      npcId: string;
+      voiceClipId: string;
+      voicePitch: NpcVoicePitch;
+      text?: string;
+      x?: number;
+      y?: number;
+      z?: number;
+    },
+    priority: 'direct' | 'ambient'
+  ): void {
+    const lab = useLabStore.getState();
+    const muted =
+      lab.audioMuted ||
+      lab.interactionMode === 'START' ||
+      lab.interactionMode === 'PAUSED' ||
+      lab.interactionMode === 'WORKSTATION';
+    npcVoiceEngine.playNpcVoice({
+      npcId: evt.npcId,
+      clipId: evt.voiceClipId,
+      voicePitch: evt.voicePitch,
+      fallbackText: evt.text,
+      npcPos: {
+        x: evt.x ?? this.playerPos.x,
+        y: evt.y ?? this.playerPos.y,
+        z: evt.z ?? this.playerPos.z,
+      },
+      playerPos: this.playerPos,
+      playerYaw: this.yaw,
+      volume: lab.audioVolume,
+      muted,
+      priority,
+    });
+  }
+
   private interactWithHoveredNpc(): void {
     const npcId = this.hoveredNpcId;
     if (!npcId || !this.courtyardHandle) return;
@@ -5611,18 +5646,10 @@ export class LabSceneEngine {
       nowMs: performance.now(),
     });
     if (!outcome) return;
-    soundEngine.playNpcTalkBlip(outcome.voicePitch);
+    this.playSpatialNpcVoice(outcome, 'direct');
     if (outcome.healHp > 0) {
       lab.healPlayer(outcome.healHp);
     }
-    lab.showNpcDialog({
-      npcId: outcome.npcId,
-      name: outcome.displayName,
-      roleLabel: outcome.roleLabel,
-      text: outcome.text,
-      tone: outcome.tone,
-      healHp: outcome.healHp > 0 ? outcome.healHp : undefined,
-    });
   }
 
   private isObjectChainVisible(obj: THREE.Object3D): boolean {
@@ -6461,13 +6488,7 @@ export class LabSceneEngine {
       if (npcBikeHit) {
         this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
         storeNow.recordMeleeHitFeedback(npcBikeHit.displayName, npcBikeHit.damageApplied, 2);
-        storeNow.showNpcDialog({
-          npcId: npcBikeHit.npcId,
-          name: npcBikeHit.displayName,
-          roleLabel: npcBikeHit.roleLabel,
-          text: npcBikeHit.text,
-          tone: npcBikeHit.tone,
-        });
+        this.playSpatialNpcVoice(npcBikeHit, 'direct');
         bike.physics.speed *= 0.72;
       }
     }
@@ -7153,14 +7174,7 @@ export class LabSceneEngine {
               performance.now()
             );
             if (emoteReply) {
-              soundEngine.playNpcTalkBlip(emoteReply.voicePitch);
-              lab.showNpcDialog({
-                npcId: emoteReply.npcId,
-                name: emoteReply.displayName,
-                roleLabel: emoteReply.roleLabel,
-                text: emoteReply.text,
-                tone: emoteReply.tone,
-              });
+              this.playSpatialNpcVoice(emoteReply, 'direct');
             }
           }
         }
@@ -7399,6 +7413,12 @@ export class LabSceneEngine {
           lab.interactionMode === 'START' ||
           lab.interactionMode === 'PAUSED' ||
           (outdoorBlend < 0.05 && !lab.glassDoorOpen);
+        npcVoiceEngine.updateListener(
+          this.playerPos,
+          this.yaw,
+          lab.audioVolume,
+          trafficAudioMuted
+        );
         const streetProximity = THREE.MathUtils.clamp(
           1 - Math.abs(this.playerPos.x - (-38.5 + DIPATI_UKUR_SHIFT_X)) / 48,
           0.22,
@@ -7955,13 +7975,7 @@ export class LabSceneEngine {
         if (effect) {
           soundEngine.playPunchImpact(this.localPunchCombo === 2, 0);
           lab.recordMeleeHitFeedback(effect.displayName, dmg, this.localPunchCombo);
-          lab.showNpcDialog({
-            npcId: effect.npcId,
-            name: effect.displayName,
-            roleLabel: effect.roleLabel,
-            text: effect.text,
-            tone: effect.tone,
-          });
+          this.playSpatialNpcVoice(effect, 'direct');
           if (effect.counterDamage > 0 && !lab.playerWasted) {
             this.localHitRecoilSec = 0.28;
             this.meleeKnockVelX = -npcHit.dirX * 3.8;
@@ -8491,6 +8505,7 @@ export class LabSceneEngine {
     }
     this.placedFoodHitboxes.clear();
     this.thrownFoods = [];
+    npcVoiceEngine.stopAll();
     this.workstations?.dispose();
     this.betuahHandle?.dispose();
     this.courtyardHandle?.dispose();

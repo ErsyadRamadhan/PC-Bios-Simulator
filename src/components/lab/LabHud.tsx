@@ -276,7 +276,6 @@ export function LabHud({
   const serverCiscoModalOpen = useLabStore((s) => s.serverCiscoModalOpen);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
   const activeAnnouncement = useLabStore((s) => s.activeAnnouncement);
-  const activeNpcDialog = useLabStore((s) => s.activeNpcDialog);
   const locatorOpen = useLabStore((s) => s.locatorOpen);
   const chatOpen = useLabStore((s) => s.chatOpen);
   const activeEmote = useLabStore((s) => s.activeEmote);
@@ -361,18 +360,9 @@ export function LabHud({
   const eatPlacedBetuahFood = useLabStore((s) => s.eatPlacedBetuahFood);
   const clearHeldBetuahFood = useLabStore((s) => s.clearHeldBetuahFood);
   const clearBetuahFoodToast = useLabStore((s) => s.clearBetuahFoodToast);
-  const clearNpcDialog = useLabStore((s) => s.clearNpcDialog);
   const updateSettings = useLabStore((s) => s.updateSettings);
 
   const [nameDraft, setNameDraft] = useState(mpUsername);
-
-  useEffect(() => {
-    if (!activeNpcDialog) return;
-    const timer = window.setTimeout(() => {
-      clearNpcDialog();
-    }, 4800);
-    return () => window.clearTimeout(timer);
-  }, [activeNpcDialog?.seq, clearNpcDialog]);
   const [nameError, setNameError] = useState<string | null>(null);
   const [onlineListOpen, setOnlineListOpen] = useState(false);
   const [emoteMenuOpen, setEmoteMenuOpen] = useState(false);
@@ -1079,49 +1069,6 @@ export function LabHud({
           </div>
 
           <div className={`flex flex-col items-center gap-2 ${showTouchControls && interactionMode === 'ROAMING' ? 'pb-[124px] sm:pb-0' : ''}`}>
-            {activeNpcDialog && (
-              <div
-                data-testid="npc-dialog-toast"
-                className={`pointer-events-auto flex items-start gap-2.5 max-w-[min(92vw,420px)] rounded-[3px] px-3 py-2 shadow-[var(--shadow-lg)] border backdrop-blur-md modal-panel-enter ${
-                  activeNpcDialog.tone === 'panic'
-                    ? 'bg-[#3B0A0A]/92 border-[#F87171]/80 text-white'
-                    : activeNpcDialog.tone === 'warn'
-                      ? 'bg-[#3B1E08]/92 border-[#F59E0B]/80 text-white'
-                      : activeNpcDialog.tone === 'warm'
-                        ? 'bg-[#063B2C]/92 border-[#34D399]/80 text-white'
-                        : activeNpcDialog.tone === 'cat'
-                          ? 'bg-[#431807]/92 border-[#FB923C]/80 text-white'
-                          : 'bg-[#0A1D3D]/92 border-[#38BDF8]/80 text-white'
-                }`}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[11.5px] font-bold tracking-tight text-white">
-                      {activeNpcDialog.name}
-                    </span>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-[2px] bg-white/15 text-white/90 app-mono">
-                      {activeNpcDialog.roleLabel}
-                    </span>
-                    {activeNpcDialog.healHp ? (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 app-mono">
-                        +{activeNpcDialog.healHp} HP
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-0.5 text-[12px] leading-snug text-white/95">
-                    “{activeNpcDialog.text}”
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={clearNpcDialog}
-                  className="text-white/60 hover:text-white text-[11px] leading-none px-1 py-0.5"
-                  aria-label="Tutup dialog NPC"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
             {activeLocation === 'BETUAH' &&
               betuahFloor === 2 &&
               (betuahTvPoweredOn ||

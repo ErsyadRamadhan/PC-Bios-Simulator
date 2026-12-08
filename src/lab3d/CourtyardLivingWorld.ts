@@ -78,14 +78,26 @@ export interface LivingWorldHandle {
   dispose: () => void;
 }
 
-interface NpcSpeechBubbleHandle {
+interface NpcVoiceWaveHandle {
   sprite: THREE.Sprite;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   tex: THREE.CanvasTexture;
   mat: THREE.SpriteMaterial;
-  lastKey: string;
+  tone: NpcBubbleTone;
   timerSec: number;
+  lastPhaseBucket: number;
+}
+
+interface NpcAccessorySpec {
+  backpackColor?: number;
+  toteBagColor?: number;
+  lanyard?: boolean;
+  almamaterCrest?: boolean;
+  glasses?: boolean;
+  headphones?: boolean;
+  baseballCapColor?: number;
+  propInHand?: 'phone' | 'coffee' | 'folder';
 }
 
 interface CampusCatAnim {
@@ -100,7 +112,7 @@ interface CampusCatAnim {
   serviceCooldownUntilMs: number;
   happyTimerSec: number;
   startleTimerSec: number;
-  bubble: NpcSpeechBubbleHandle | null;
+  bubble: NpcVoiceWaveHandle | null;
 }
 
 type NpcBehavior = 'STANDING_IDLE' | 'SEATED_BENCH' | 'PATROL_WALK';
@@ -123,6 +135,7 @@ interface RealisticNpcSlot {
   outfitTopHex?: number;
   outfitBottomHex?: number;
   addSatpamCap?: boolean;
+  accessories?: NpcAccessorySpec;
   heightScale?: number;
   timeOffset: number;
   patrol?: NpcPatrolSpec;
@@ -134,6 +147,7 @@ interface RealisticNpcSlot {
   activeClipKind: 'idle' | 'walk' | 'seated';
   headBone: THREE.Object3D | null;
   rightArmBone: THREE.Object3D | null;
+  leftArmBone: THREE.Object3D | null;
   homeX: number;
   homeY: number;
   homeZ: number;
@@ -151,7 +165,7 @@ interface RealisticNpcSlot {
   knockVelX: number;
   knockVelZ: number;
   returningHome: boolean;
-  bubble: NpcSpeechBubbleHandle | null;
+  bubble: NpcVoiceWaveHandle | null;
 }
 
 interface PreparedNpcTemplate {
@@ -223,7 +237,10 @@ function disposeTemplateScene(root: THREE.Object3D): void {
  *    - 2 walking campus pedestrians strolling along Jl. Ir. H. Juanda & Jl. Dipati Ukur sidewalks
  * 3) Relaxed Kucing Kampus curling/napping beside the tree-ring bench
  */
-export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorldHandle {
+export function buildCourtyardLivingWorld(
+  loadExternalModels = true,
+  onNpcSpeak?: (event: NpcInteractOutcome) => void
+): LivingWorldHandle {
   const S = COURTYARD_SOUTH_OFFSET;
   const group = new THREE.Group();
   group.name = 'CourtyardLivingWorld';
@@ -852,6 +869,248 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     return cap;
   };
 
+  const accDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.55, metalness: 0.25 }));
+  const accChromeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.28, metalness: 0.78 }));
+  const accLanyardBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.62 }));
+  const accIdCardMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+  const accPhoneScreenMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0x7dd3fc,
+      emissiveIntensity: 0.55,
+      roughness: 0.18,
+    })
+  );
+  const accCoffeeCupMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd6b588, roughness: 0.35, metalness: 0.05 })
+  );
+  const accCoffeeSleeveMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf05a28, roughness: 0.72 })
+  );
+  const accFolderMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.64 }));
+  const accBottleMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.2, transparent: true, opacity: 0.75 })
+  );
+  const accBagMatCache = new Map<number, THREE.MeshStandardMaterial>();
+  const getBagMat = (hex: number): THREE.MeshStandardMaterial => {
+    const existing = accBagMatCache.get(hex);
+    if (existing) return existing;
+    const mat = trackMat(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.78, metalness: 0.04 }));
+    accBagMatCache.set(hex, mat);
+    return mat;
+  };
+
+  const hashSlotSeed = (s: string): number => {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i += 1) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  };
+
+  const resolveDefaultAccessories = (
+    slotName: string,
+    persona: NpcPersona,
+    variant: AvatarVariant,
+    explicit?: NpcAccessorySpec
+  ): NpcAccessorySpec | undefined => {
+    if (explicit) return explicit;
+    if (persona.role === 'SATPAM' || persona.role === 'WARUNG_CASHIER' || persona.role === 'CAT') {
+      return undefined;
+    }
+    const seed = hashSlotSeed(slotName);
+    const backpackPalette = [0x1f2937, 0x1e3a5f, 0x365314, 0x581c2c, 0x44403c, 0x334155];
+    const totePalette = [0xe7e5e4, 0xd6cfc2, 0x1e293b, 0x7c2d12, 0x115e59];
+    const capPalette = [0x18181b, 0x1e3a8a, 0x3f6212, 0x7f1d1d];
+    const isStudent = persona.role !== 'PEDESTRIAN';
+    const acc: NpcAccessorySpec = {};
+
+    if (variant === 'female' && seed % 3 === 0) {
+      acc.toteBagColor = totePalette[seed % totePalette.length];
+    } else if (isStudent || seed % 2 === 0) {
+      acc.backpackColor = backpackPalette[seed % backpackPalette.length];
+    }
+    if (isStudent && seed % 2 === 0) {
+      acc.lanyard = true;
+    }
+    if (isStudent && seed % 4 === 1) {
+      acc.almamaterCrest = true;
+    }
+    if (seed % 5 === 0) {
+      acc.glasses = true;
+    }
+    if (isStudent && seed % 6 === 2) {
+      acc.headphones = true;
+    } else if (variant === 'male' && seed % 7 === 3) {
+      acc.baseballCapColor = capPalette[seed % capPalette.length];
+    }
+    const propRoll = (seed >>> 3) % 8;
+    if (propRoll === 0 || propRoll === 1) {
+      acc.propInHand = 'phone';
+    } else if (propRoll === 2 && (/tomoro|indomaret|unikommart|betuah/i.test(slotName) || isStudent)) {
+      acc.propInHand = 'coffee';
+    } else if (propRoll === 3 && isStudent) {
+      acc.propInHand = 'folder';
+    }
+    return acc;
+  };
+
+  const attachMahasiswaAccessories = (cloned: THREE.Object3D, acc: NpcAccessorySpec): void => {
+    const spine2 = cloned.getObjectByName('Spine2') ?? cloned.getObjectByName('Spine1');
+    const headBone = cloned.getObjectByName('Head');
+    const rightHand = cloned.getObjectByName('RightHand');
+    const leftHand = cloned.getObjectByName('LeftHand');
+    const leftForeArm = cloned.getObjectByName('LeftForeArm');
+
+    if (spine2) {
+      if (acc.backpackColor !== undefined) {
+        const bagMat = getBagMat(acc.backpackColor);
+        const pack = new THREE.Group();
+        pack.name = 'MahasiswaBackpack';
+        const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 0.38, 0.14)), bagMat);
+        body.position.set(0, -0.02, -0.19);
+        const topDome = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.07, 0.07, 0.27, 10)), bagMat);
+        topDome.rotation.z = Math.PI / 2;
+        topDome.position.set(0, 0.16, -0.185);
+        const frontPocket = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.16, 0.045)), bagMat);
+        frontPocket.position.set(0, -0.09, -0.275);
+        const zipLine = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.225, 0.012, 0.01)), accChromeMat);
+        zipLine.position.set(0, -0.015, -0.298);
+        const bottle = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.028, 0.026, 0.14, 8)), accBottleMat);
+        bottle.position.set(0.15, -0.08, -0.19);
+        for (const sx of [-0.115, 0.115]) {
+          const strap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.036, 0.28, 0.022)), accDarkMat);
+          strap.position.set(sx, 0.02, -0.11);
+          pack.add(strap);
+        }
+        pack.add(body, topDome, frontPocket, zipLine, bottle);
+        spine2.add(pack);
+      }
+
+      if (acc.toteBagColor !== undefined) {
+        const toteMat = getBagMat(acc.toteBagColor);
+        const tote = new THREE.Group();
+        tote.name = 'MahasiswaToteBag';
+        const pouch = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.07, 0.3, 0.28)), toteMat);
+        pouch.position.set(0.21, -0.22, -0.01);
+        const strap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.022, 0.28, 0.03)), toteMat);
+        strap.position.set(0.185, 0.02, -0.01);
+        tote.add(pouch, strap);
+        spine2.add(tote);
+      }
+
+      if (acc.lanyard) {
+        const lan = new THREE.Group();
+        lan.name = 'UnikomLanyardKtm';
+        for (const side of [-1, 1]) {
+          const strip = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.014, 0.16, 0.006)), accLanyardBlueMat);
+          strip.position.set(side * 0.032, 0.08, 0.142);
+          strip.rotation.z = side * 0.36;
+          lan.add(strip);
+        }
+        const badge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.056, 0.084, 0.005)), accIdCardMat);
+        badge.position.set(0, -0.025, 0.148);
+        const header = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.057, 0.022, 0.006)), accLanyardBlueMat);
+        header.position.set(0, 0.006, 0.149);
+        lan.add(badge, header);
+        spine2.add(lan);
+      }
+
+      if (acc.almamaterCrest) {
+        const crest = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.044, 0.05, 0.006)), satpamGoldMat);
+        crest.position.set(0.082, 0.068, 0.142);
+        spine2.add(crest);
+      }
+    }
+
+    if (headBone) {
+      if (acc.glasses) {
+        const gl = new THREE.Group();
+        gl.name = 'MahasiswaGlasses';
+        for (const gx of [-0.032, 0.032]) {
+          const rim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.022, 0.0032, 6, 14)), accDarkMat);
+          rim.position.set(gx, 0.106, 0.104);
+          gl.add(rim);
+        }
+        const bridge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.02, 0.004, 0.004)), accDarkMat);
+        bridge.position.set(0, 0.108, 0.105);
+        gl.add(bridge);
+        headBone.add(gl);
+      }
+
+      if (acc.headphones) {
+        const hp = new THREE.Group();
+        hp.name = 'MahasiswaHeadphones';
+        const band = new THREE.Mesh(
+          trackGeo(new THREE.TorusGeometry(0.108, 0.011, 8, 18, Math.PI)),
+          accDarkMat
+        );
+        band.position.set(0, 0.115, -0.004);
+        hp.add(band);
+        for (const hx of [-0.104, 0.104]) {
+          const cup = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.038, 0.038, 0.026, 12)), accDarkMat);
+          cup.rotation.z = Math.PI / 2;
+          cup.position.set(hx, 0.102, -0.004);
+          const ring = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.026, 0.026, 0.029, 10)), accChromeMat);
+          ring.rotation.z = Math.PI / 2;
+          ring.position.set(hx, 0.102, -0.004);
+          hp.add(cup, ring);
+        }
+        headBone.add(hp);
+      }
+
+      if (acc.baseballCapColor !== undefined) {
+        const capMat = getBagMat(acc.baseballCapColor);
+        const cap = new THREE.Group();
+        cap.name = 'MahasiswaCap';
+        const dome = new THREE.Mesh(
+          trackGeo(new THREE.SphereGeometry(0.112, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.54)),
+          capMat
+        );
+        dome.position.set(0, 0.135, -0.004);
+        const brim = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(0.108, 0.108, 0.01, 14, 1, false, -Math.PI * 0.36, Math.PI * 0.72)),
+          capMat
+        );
+        brim.position.set(0, 0.155, 0.056);
+        brim.rotation.x = 0.12;
+        cap.add(dome, brim);
+        headBone.add(cap);
+      }
+    }
+
+    if (acc.propInHand === 'phone' && rightHand) {
+      const phone = new THREE.Group();
+      phone.name = 'MahasiswaSmartphone';
+      const casing = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.068, 0.138, 0.009)), accDarkMat);
+      const screen = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.06, 0.126, 0.002)), accPhoneScreenMat);
+      screen.position.z = 0.005;
+      phone.add(casing, screen);
+      phone.position.set(0.02, 0.06, 0.03);
+      phone.rotation.set(-0.35, 0.2, 0.12);
+      rightHand.add(phone);
+    } else if (acc.propInHand === 'coffee' && leftHand) {
+      const cup = new THREE.Group();
+      cup.name = 'MahasiswaIcedCoffee';
+      const body = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.038, 0.028, 0.125, 10)), accCoffeeCupMat);
+      const sleeve = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.036, 0.032, 0.048, 10)), accCoffeeSleeveMat);
+      const lid = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 10)), accIdCardMat);
+      lid.position.y = 0.066;
+      const straw = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.0035, 0.0035, 0.06, 6)), accDarkMat);
+      straw.position.set(0.008, 0.092, 0);
+      straw.rotation.z = -0.18;
+      cup.add(body, sleeve, lid, straw);
+      cup.position.set(0.01, 0.04, 0.035);
+      leftHand.add(cup);
+    } else if (acc.propInHand === 'folder' && leftForeArm) {
+      const folder = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.024, 0.28, 0.21)), accFolderMat);
+      folder.name = 'MahasiswaModulFolder';
+      folder.position.set(0.045, 0.12, 0.03);
+      leftForeArm.add(folder);
+    }
+  };
+
   const registerNpc = (spec: {
     name: string;
     x: number;
@@ -863,6 +1122,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     outfitTopHex?: number;
     outfitBottomHex?: number;
     addSatpamCap?: boolean;
+    accessories?: NpcAccessorySpec;
     heightScale?: number;
     timeOffset: number;
     patrol?: NpcPatrolSpec;
@@ -883,9 +1143,11 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     root.add(fallback);
     group.add(root);
 
+    const persona = getNpcPersona(spec.name, spec.variant);
+
     npcSlots.push({
       name: spec.name,
-      persona: getNpcPersona(spec.name, spec.variant),
+      persona,
       root,
       fallback,
       variant: spec.variant,
@@ -893,6 +1155,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       outfitTopHex: spec.outfitTopHex,
       outfitBottomHex: spec.outfitBottomHex,
       addSatpamCap: spec.addSatpamCap,
+      accessories: resolveDefaultAccessories(spec.name, persona, spec.variant, spec.accessories),
       heightScale: spec.heightScale,
       timeOffset: spec.timeOffset,
       patrol: spec.patrol,
@@ -909,6 +1172,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
             : 'idle',
       headBone: null,
       rightArmBone: null,
+      leftArmBone: null,
       homeX: spec.x,
       homeY: spec.y,
       homeZ: spec.z,
@@ -1561,6 +1825,196 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeOffset: 1.55,
   });
 
+  // 2I. Realistic North Jl. Dipati Ukur Mahasiswa & Pedestrians (Richeese -> Indomaret 85 -> TOMORO -> KABOBS -> Betuah)
+  const northSwY = COURTYARD_UPPER_Y + 0.08;
+  registerNpc({
+    name: 'NpcPedestrianNorthEast1',
+    x: -31.65 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -146.0,
+    rotY: Math.PI,
+    variant: 'male',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0x1e3a8a,
+    outfitBottomHex: 0x18181b,
+    accessories: { backpackColor: 0x1f2937, lanyard: true, almamaterCrest: true },
+    timeOffset: 0.3,
+    patrol: { axis: 'z', min: -214.0, max: -124.0, speed: 1.36, dir: -1 },
+  });
+  registerNpc({
+    name: 'NpcPedestrianNorthEast2',
+    x: -31.85 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -188.0,
+    rotY: 0,
+    variant: 'female',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0xf1f5f9,
+    outfitBottomHex: 0x334155,
+    accessories: { toteBagColor: 0xe7e5e4, glasses: true, propInHand: 'coffee' },
+    timeOffset: 1.25,
+    patrol: { axis: 'z', min: -232.0, max: -148.0, speed: 1.22, dir: 1 },
+  });
+  registerNpc({
+    name: 'NpcPedestrianNorthWest1',
+    x: -46.05 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -154.0,
+    rotY: Math.PI,
+    variant: 'female',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0x0f766e,
+    outfitBottomHex: 0x1e293b,
+    accessories: { backpackColor: 0x44403c, lanyard: true, propInHand: 'phone' },
+    timeOffset: 0.7,
+    patrol: { axis: 'z', min: -230.0, max: -128.0, speed: 1.28, dir: -1 },
+  });
+  registerNpc({
+    name: 'NpcPedestrianNorthWest2',
+    x: -46.25 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -212.0,
+    rotY: 0,
+    variant: 'male',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0x374151,
+    outfitBottomHex: 0x111827,
+    accessories: { backpackColor: 0x1e3a5f, headphones: true, baseballCapColor: 0x18181b },
+    timeOffset: 1.85,
+    patrol: { axis: 'z', min: -242.0, max: -162.0, speed: 1.42, dir: 1 },
+  });
+  registerNpc({
+    name: 'NpcIndomaretStudent1',
+    x: -31.1 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -171.2,
+    rotY: Math.PI * 0.15,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1d4ed8,
+    outfitBottomHex: 0x1e293b,
+    accessories: { backpackColor: 0x1f2937, lanyard: true, almamaterCrest: true, propInHand: 'coffee' },
+    timeOffset: 0.45,
+  });
+  registerNpc({
+    name: 'NpcIndomaretStudent2',
+    x: -31.0 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -169.9,
+    rotY: Math.PI * 0.92,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x9f1239,
+    outfitBottomHex: 0x1f2937,
+    accessories: { toteBagColor: 0xd6cfc2, lanyard: true, propInHand: 'phone' },
+    timeOffset: 1.1,
+  });
+  registerNpc({
+    name: 'NpcTomoroStudent1',
+    x: -31.15 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -184.4,
+    rotY: -Math.PI * 0.25,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0xe2e8f0,
+    outfitBottomHex: 0x27272a,
+    accessories: { toteBagColor: 0x1e293b, glasses: true, propInHand: 'coffee' },
+    timeOffset: 0.9,
+  });
+  registerNpc({
+    name: 'NpcTomoroStudent2',
+    x: -31.35 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -185.7,
+    rotY: Math.PI * 0.12,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x0f172a,
+    outfitBottomHex: 0x334155,
+    accessories: { backpackColor: 0x365314, headphones: true, propInHand: 'folder' },
+    timeOffset: 1.5,
+  });
+  registerNpc({
+    name: 'NpcKabobsStudent1',
+    x: -46.35 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -186.5,
+    rotY: Math.PI * 0.55,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x92400e,
+    outfitBottomHex: 0x1e293b,
+    accessories: { backpackColor: 0x1f2937, baseballCapColor: 0x1e3a8a, propInHand: 'phone' },
+    timeOffset: 0.6,
+  });
+  registerNpc({
+    name: 'NpcLaundryStudent1',
+    x: -46.2 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -206.4,
+    rotY: Math.PI * 0.45,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x4338ca,
+    outfitBottomHex: 0x18181b,
+    accessories: { backpackColor: 0x581c2c, lanyard: true },
+    timeOffset: 1.35,
+  });
+  registerNpc({
+    name: 'NpcFourCsStudent1',
+    x: -31.2 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -204.2,
+    rotY: -Math.PI * 0.45,
+    variant: 'female',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x15803d,
+    outfitBottomHex: 0x1e293b,
+    accessories: { toteBagColor: 0xe7e5e4, glasses: true, propInHand: 'coffee' },
+    timeOffset: 0.8,
+  });
+  registerNpc({
+    name: 'NpcBetuahStudent1',
+    x: -46.6 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -235.6,
+    rotY: Math.PI * 0.2,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x1e40af,
+    outfitBottomHex: 0x18181b,
+    accessories: { backpackColor: 0x1f2937, lanyard: true, almamaterCrest: true },
+    timeOffset: 0.5,
+  });
+  registerNpc({
+    name: 'NpcBetuahStudent2',
+    x: -46.5 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -234.3,
+    rotY: Math.PI * 0.9,
+    variant: 'male',
+    behavior: 'STANDING_IDLE',
+    outfitTopHex: 0x334155,
+    outfitBottomHex: 0x0f172a,
+    accessories: { backpackColor: 0x334155, glasses: true, propInHand: 'phone' },
+    timeOffset: 1.65,
+  });
+  registerNpc({
+    name: 'NpcPedestrianBetuahEast',
+    x: -31.65 + DIPATI_UKUR_SHIFT_X,
+    y: northSwY,
+    z: -238.0,
+    rotY: 0,
+    variant: 'male',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0x475569,
+    outfitBottomHex: 0x1e293b,
+    accessories: { backpackColor: 0x44403c, propInHand: 'folder' },
+    timeOffset: 0.95,
+    patrol: { axis: 'z', min: -248.0, max: -206.0, speed: 1.3, dir: 1 },
+  });
+
   // Load & mount realistic rigged ReadyPlayerMe/Mixamo human GLBs onto all NPC slots
   const npcTintMatCache = new Map<string, THREE.Material>();
   const mountRealisticNpc = (slot: RealisticNpcSlot, tpl: PreparedNpcTemplate) => {
@@ -1614,6 +2068,9 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
         headBone.add(buildSatpamCapMesh());
       }
     }
+    if (slot.accessories) {
+      attachMahasiswaAccessories(cloned, slot.accessories);
+    }
 
     const holder = new THREE.Group();
     holder.name = `${slot.name}RiggedGLB`;
@@ -1630,7 +2087,9 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     walkAction.setLoop(THREE.LoopRepeat, Infinity);
     seatedAction.setLoop(THREE.LoopRepeat, Infinity);
     idleAction.timeScale = 0.9;
-    walkAction.timeScale = 0.96;
+    walkAction.timeScale = slot.patrol
+      ? THREE.MathUtils.clamp(slot.patrol.speed / 1.32, 0.72, 1.25)
+      : 0.96;
     seatedAction.timeScale = 0.55;
 
     const initialAction =
@@ -1654,6 +2113,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     slot.headBone = cloned.getObjectByName('Head') ?? null;
     slot.rightArmBone =
       cloned.getObjectByName('RightArm') ?? cloned.getObjectByName('mixamorigRightArm') ?? null;
+    slot.leftArmBone =
+      cloned.getObjectByName('LeftArm') ?? cloned.getObjectByName('mixamorigLeftArm') ?? null;
   };
 
   const isJsdom =
@@ -1801,27 +2262,24 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
   buildSleepingCat('NpcKucingKampusBench', -4.22, 0.48, 18.85, 0.65, catOrangeMat, catCreamMat, 0.0);
 
   // =========================================================================
-  // 4. INTERACTIVE NPC SPEECH BUBBLES, AI REACTIONS & COMBAT HANDLERS
+  // 4. INTERACTIVE NPC DIEGETIC VOICE WAVE INDICATOR, AI REACTIONS & COMBAT
   // =========================================================================
-  const BUBBLE_TONE_COLORS: Record<
-    NpcBubbleTone,
-    { bg: string; border: string; badge: string }
-  > = {
-    info: { bg: 'rgba(10, 29, 61, 0.92)', border: '#38BDF8', badge: '#7DD3FC' },
-    warm: { bg: 'rgba(6, 78, 59, 0.92)', border: '#34D399', badge: '#6EE7B7' },
-    warn: { bg: 'rgba(120, 53, 15, 0.94)', border: '#F59E0B', badge: '#FDE68A' },
-    panic: { bg: 'rgba(127, 29, 29, 0.95)', border: '#F87171', badge: '#FECACA' },
-    cat: { bg: 'rgba(124, 45, 18, 0.94)', border: '#FB923C', badge: '#FED7AA' },
+  const WAVE_TONE_COLORS: Record<NpcBubbleTone, { bg: string; bar: string; border: string }> = {
+    info: { bg: 'rgba(10, 13, 18, 0.78)', bar: '#38BDF8', border: 'rgba(56, 189, 248, 0.55)' },
+    warm: { bg: 'rgba(10, 13, 18, 0.78)', bar: '#34D399', border: 'rgba(52, 211, 153, 0.55)' },
+    warn: { bg: 'rgba(10, 13, 18, 0.82)', bar: '#F59E0B', border: 'rgba(245, 158, 11, 0.65)' },
+    panic: { bg: 'rgba(18, 10, 12, 0.85)', bar: '#F87171', border: 'rgba(248, 113, 113, 0.7)' },
+    cat: { bg: 'rgba(10, 13, 18, 0.78)', bar: '#FB923C', border: 'rgba(251, 146, 60, 0.6)' },
   };
 
-  const createSpeechBubbleHandle = (
+  const createVoiceWaveHandle = (
     parent: THREE.Object3D,
     heightY: number
-  ): NpcSpeechBubbleHandle | null => {
+  ): NpcVoiceWaveHandle | null => {
     if (typeof document === 'undefined' || isJsdom) return null;
     const canvas = document.createElement('canvas');
-    canvas.width = 420;
-    canvas.height = 128;
+    canvas.width = 128;
+    canvas.height = 64;
     let ctx: CanvasRenderingContext2D | null = null;
     try {
       ctx = canvas.getContext('2d');
@@ -1837,132 +2295,101 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
-    sprite.name = 'NpcSpeechBubble';
+    sprite.name = 'NpcVoiceWaveIndicator';
     sprite.position.set(0, heightY, 0);
-    sprite.scale.set(1.75, 0.54, 1);
+    sprite.scale.set(0.38, 0.19, 1);
     sprite.visible = false;
     parent.add(sprite);
-    return { sprite, canvas, ctx, tex, mat, lastKey: '', timerSec: 0 };
+    return { sprite, canvas, ctx, tex, mat, tone: 'info', timerSec: 0, lastPhaseBucket: -1 };
   };
 
-  const drawNpcBubble = (
-    bubble: NpcSpeechBubbleHandle,
-    name: string,
-    roleLabel: string,
-    text: string,
-    tone: NpcBubbleTone,
-    durationSec: number
-  ): void => {
-    bubble.timerSec = durationSec;
-    bubble.sprite.visible = true;
-    bubble.mat.opacity = 1;
-    const key = `${name}|${tone}|${text}`;
-    if (bubble.lastKey === key) return;
-    bubble.lastKey = key;
+  const drawVoiceWave = (wave: NpcVoiceWaveHandle, phaseSec: number): void => {
+    const bucket = Math.floor(phaseSec * 12);
+    if (wave.lastPhaseBucket === bucket) return;
+    wave.lastPhaseBucket = bucket;
 
-    const { ctx, canvas } = bubble;
+    const { ctx, canvas } = wave;
     const w = canvas.width;
     const h = canvas.height;
-    const palette = BUBBLE_TONE_COLORS[tone] ?? BUBBLE_TONE_COLORS.info;
+    const palette = WAVE_TONE_COLORS[wave.tone] ?? WAVE_TONE_COLORS.info;
 
     ctx.clearRect(0, 0, w, h);
-    // Rounded pill body
-    const rx = 14;
-    const boxH = h - 18;
-    ctx.beginPath();
-    ctx.moveTo(rx, 4);
-    ctx.lineTo(w - rx, 4);
-    ctx.quadraticCurveTo(w - 4, 4, w - 4, rx + 4);
-    ctx.lineTo(w - 4, boxH - rx);
-    ctx.quadraticCurveTo(w - 4, boxH, w - rx, boxH);
-    ctx.lineTo(w * 0.5 + 12, boxH);
-    ctx.lineTo(w * 0.5, h - 4);
-    ctx.lineTo(w * 0.5 - 12, boxH);
-    ctx.lineTo(rx, boxH);
-    ctx.quadraticCurveTo(4, boxH, 4, boxH - rx);
-    ctx.lineTo(4, rx + 4);
-    ctx.quadraticCurveTo(4, 4, rx, 4);
-    ctx.closePath();
 
+    // Compact dark obsidian pill with 1px hairline border (zero floating text!)
+    const padX = 18;
+    const padY = 12;
+    const bw = w - padX * 2;
+    const bh = h - padY * 2;
+    const r = bh * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(padX + r, padY);
+    ctx.lineTo(padX + bw - r, padY);
+    ctx.arcTo(padX + bw, padY, padX + bw, padY + r, r);
+    ctx.arcTo(padX + bw, padY + bh, padX + bw - r, padY + bh, r);
+    ctx.lineTo(padX + r, padY + bh);
+    ctx.arcTo(padX, padY + bh, padX, padY + r, r);
+    ctx.arcTo(padX, padY, padX + r, padY, r);
+    ctx.closePath();
     ctx.fillStyle = palette.bg;
     ctx.fill();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2;
     ctx.strokeStyle = palette.border;
     ctx.stroke();
 
-    // Header: Name + Role
-    ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = palette.badge;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(`${name} · ${roleLabel}`, 18, 14, w - 36);
-
-    // Body text (wrap up to 2 lines cleanly)
-    ctx.font = '600 19px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = '#ffffff';
-    const words = text.split(' ');
-    const lines: string[] = [];
-    let cur = '';
-    const maxW = w - 36;
-    for (let i = 0; i < words.length; i += 1) {
-      const test = cur ? `${cur} ${words[i]}` : words[i];
-      if (ctx.measureText(test).width > maxW && cur) {
-        lines.push(cur);
-        cur = words[i];
-        if (lines.length >= 2) break;
-      } else {
-        cur = test;
-      }
+    // 5 animated vertical equalizer bars representing live spoken voice
+    const barCount = 5;
+    const barW = 6;
+    const gap = 8;
+    const totalW = barCount * barW + (barCount - 1) * gap;
+    const startX = (w - totalW) * 0.5;
+    const cy = h * 0.5;
+    ctx.fillStyle = palette.bar;
+    for (let i = 0; i < barCount; i += 1) {
+      const env = i === 2 ? 1.0 : i === 1 || i === 3 ? 0.8 : 0.55;
+      const amp = 0.35 + 0.65 * Math.abs(Math.sin(phaseSec * 7.5 + i * 1.15));
+      const barH = Math.max(6, Math.round(24 * env * amp));
+      const bx = startX + i * (barW + gap);
+      ctx.fillRect(bx, cy - barH * 0.5, barW, barH);
     }
-    if (cur && lines.length < 2) {
-      lines.push(cur);
-    }
-    for (let i = 0; i < lines.length; i += 1) {
-      ctx.fillText(lines[i], 18, 42 + i * 26, maxW);
-    }
-    bubble.tex.needsUpdate = true;
+    wave.tex.needsUpdate = true;
   };
 
   const showBubbleOnHuman = (
     slot: RealisticNpcSlot,
-    text: string,
+    _text: string,
     tone: NpcBubbleTone,
-    durationSec = 4.4
+    durationSec = 3.4
   ): void => {
     if (!slot.bubble) {
-      const bubbleY = slot.behavior === 'SEATED_BENCH' ? 1.62 : 2.08;
-      slot.bubble = createSpeechBubbleHandle(slot.root, bubbleY);
+      const waveY = slot.behavior === 'SEATED_BENCH' ? 1.52 : 1.98;
+      slot.bubble = createVoiceWaveHandle(slot.root, waveY);
     }
     if (slot.bubble) {
-      drawNpcBubble(
-        slot.bubble,
-        slot.persona.displayName,
-        slot.persona.roleLabel,
-        text,
-        tone,
-        durationSec
-      );
+      slot.bubble.tone = tone;
+      slot.bubble.timerSec = durationSec;
+      slot.bubble.sprite.visible = true;
+      slot.bubble.mat.opacity = 1;
+      slot.bubble.lastPhaseBucket = -1;
+      drawVoiceWave(slot.bubble, 0);
     }
   };
 
   const showBubbleOnCat = (
     cat: CampusCatAnim,
-    text: string,
+    _text: string,
     tone: NpcBubbleTone,
-    durationSec = 3.8
+    durationSec = 2.6
   ): void => {
     if (!cat.bubble) {
-      cat.bubble = createSpeechBubbleHandle(cat.root, 0.72);
+      cat.bubble = createVoiceWaveHandle(cat.root, 0.58);
     }
     if (cat.bubble) {
-      drawNpcBubble(
-        cat.bubble,
-        cat.persona.displayName,
-        cat.persona.roleLabel,
-        text,
-        tone,
-        durationSec
-      );
+      cat.bubble.tone = tone;
+      cat.bubble.timerSec = durationSec;
+      cat.bubble.sprite.visible = true;
+      cat.bubble.mat.opacity = 1;
+      cat.bubble.lastPhaseBucket = -1;
+      drawVoiceWave(cat.bubble, 0);
     }
   };
 
@@ -2056,15 +2483,19 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       if (picked.healHp > 0) {
         cat.serviceCooldownUntilMs = ctx.nowMs + cat.persona.healCooldownMs;
       }
-      showBubbleOnCat(cat, picked.text, picked.tone, 4.0);
+      showBubbleOnCat(cat, picked.text, picked.tone, 2.2);
       return {
         npcId: cat.id,
         displayName: cat.persona.displayName,
         roleLabel: cat.persona.roleLabel,
         voicePitch: cat.persona.voicePitch,
+        voiceClipId: picked.voiceClipId,
         text: picked.text,
         tone: picked.tone,
         healHp: picked.healHp,
+        x: cat.root.position.x,
+        y: cat.root.position.y,
+        z: cat.root.position.z,
       };
     }
 
@@ -2083,22 +2514,26 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     slot.talkCount += 1;
     slot.mood = 'TALKING';
     slot.stateTimerSec = 4.2;
-    slot.gestureTimerSec = 1.6;
+    slot.gestureTimerSec = 2.4;
     if (picked.healHp > 0) {
       slot.serviceCooldownUntilMs = ctx.nowMs + slot.persona.healCooldownMs;
     }
     if (slot.behavior === 'PATROL_WALK') {
       switchNpcClip(slot, 'idle', 0.9);
     }
-    showBubbleOnHuman(slot, picked.text, picked.tone, 4.6);
+    showBubbleOnHuman(slot, picked.text, picked.tone, 3.6);
     return {
       npcId: slot.name,
       displayName: slot.persona.displayName,
       roleLabel: slot.persona.roleLabel,
       voicePitch: slot.persona.voicePitch,
+      voiceClipId: picked.voiceClipId,
       text: picked.text,
       tone: picked.tone,
       healHp: picked.healHp,
+      x: slot.root.position.x,
+      y: slot.root.position.y,
+      z: slot.root.position.z,
     };
   };
 
@@ -2114,7 +2549,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     if (d <= 14.5) {
       satpam.mood = 'HOSTILE_WARNING';
       satpam.stateTimerSec = 5.0;
-      satpam.gestureTimerSec = 2.0;
+      satpam.gestureTimerSec = 2.2;
       const line = pickNpcDialogueLine(
         satpam.persona,
         'SATPAM_WITNESS',
@@ -2128,7 +2563,20 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
         satpam.talkCount,
         false
       );
-      showBubbleOnHuman(satpam, line.text, line.tone, 4.8);
+      showBubbleOnHuman(satpam, line.text, line.tone, 3.4);
+      onNpcSpeak?.({
+        npcId: satpam.name,
+        displayName: satpam.persona.displayName,
+        roleLabel: satpam.persona.roleLabel,
+        voicePitch: satpam.persona.voicePitch,
+        voiceClipId: line.voiceClipId,
+        text: line.text,
+        tone: line.tone,
+        healHp: 0,
+        x: satpam.root.position.x,
+        y: satpam.root.position.y,
+        z: satpam.root.position.z,
+      });
     }
   };
 
@@ -2175,6 +2623,8 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       npcId: slot.name,
       displayName: slot.persona.displayName,
       roleLabel: slot.persona.roleLabel,
+      voicePitch: slot.persona.voicePitch,
+      voiceClipId: outcome.voiceClipId,
       text: outcome.line,
       tone: outcome.tone,
       damageApplied: Math.max(0, Math.round(damage)),
@@ -2183,6 +2633,9 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       counterDamage: outcome.counterDamage,
       counterCause:
         outcome.counterDamage > 0 ? `Didorong ${slot.persona.displayName} (Satpam)` : '',
+      x: slot.root.position.x,
+      y: slot.root.position.y,
+      z: slot.root.position.z,
     };
   };
 
@@ -2243,9 +2696,13 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
           displayName: s.persona.displayName,
           roleLabel: s.persona.roleLabel,
           voicePitch: s.persona.voicePitch,
+          voiceClipId: picked.voiceClipId,
           text: picked.text,
           tone: picked.tone,
           healHp: 0,
+          x: s.root.position.x,
+          y: s.root.position.y,
+          z: s.root.position.z,
         };
       }
     }
@@ -2267,9 +2724,13 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
             displayName: c.persona.displayName,
             roleLabel: c.persona.roleLabel,
             voicePitch: c.persona.voicePitch,
+            voiceClipId: picked.voiceClipId,
             text: picked.text,
             tone: picked.tone,
             healHp: 0,
+            x: c.root.position.x,
+            y: c.root.position.y,
+            z: c.root.position.z,
           };
         }
       }
@@ -2313,9 +2774,13 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
           displayName: s.persona.displayName,
           roleLabel: s.persona.roleLabel,
           voicePitch: s.persona.voicePitch,
+          voiceClipId: picked.voiceClipId,
           text: picked.text,
           tone: picked.tone,
           healHp: 0,
+          x: s.root.position.x,
+          y: s.root.position.y,
+          z: s.root.position.z,
         };
       }
     }
@@ -2422,13 +2887,15 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
         if (!near) continue;
       }
 
-      // Speech bubble fade-out timer
+      // Diegetic voice wave indicator animation & fade-out
       if (slot.bubble && slot.bubble.timerSec > 0) {
         slot.bubble.timerSec = Math.max(0, slot.bubble.timerSec - clampedDt);
         if (slot.bubble.timerSec <= 0) {
           slot.bubble.sprite.visible = false;
-        } else if (slot.bubble.timerSec < 0.6) {
-          slot.bubble.mat.opacity = slot.bubble.timerSec / 0.6;
+        } else {
+          drawVoiceWave(slot.bubble, timeSec + slot.timeOffset);
+          slot.bubble.mat.opacity =
+            slot.bubble.timerSec < 0.45 ? slot.bubble.timerSec / 0.45 : 1;
         }
       }
 
@@ -2582,17 +3049,17 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
         }
       }
 
-      // Gentle throttled ambient proximity greeting when player walks right past a calm NPC
+      // Natural ambient proximity voice greeting when player walks right past a calm NPC
       if (
         playerPos &&
         slot.mood === 'CALM' &&
-        playerDistSq < 3.5 * 3.5 &&
+        playerDistSq < 3.6 * 3.6 &&
         nowMs >= slot.proximityGreetCooldownUntilMs &&
-        nowMs - lastAmbientGreetGlobalMs >= 9000
+        nowMs - lastAmbientGreetGlobalMs >= 8500
       ) {
         slot.proximityGreetCooldownUntilMs = nowMs + 28000;
         lastAmbientGreetGlobalMs = nowMs;
-        slot.gestureTimerSec = 1.2;
+        slot.gestureTimerSec = 1.4;
         const greet = pickNpcDialogueLine(
           slot.persona,
           'GREET_PROXIMITY',
@@ -2606,11 +3073,25 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
           slot.talkCount,
           false
         );
-        showBubbleOnHuman(slot, greet.text, greet.tone, 3.6);
+        showBubbleOnHuman(slot, greet.text, greet.tone, 2.6);
+        onNpcSpeak?.({
+          npcId: slot.name,
+          displayName: slot.persona.displayName,
+          roleLabel: slot.persona.roleLabel,
+          voicePitch: slot.persona.voicePitch,
+          voiceClipId: greet.voiceClipId,
+          text: greet.text,
+          tone: greet.tone,
+          healHp: 0,
+          x: slot.root.position.x,
+          y: slot.root.position.y,
+          z: slot.root.position.z,
+        });
       }
 
       if (slot.patrol && slot.mood === 'CALM' && !(playerPos && playerDistSq < 3.1 * 3.1)) {
-        switchNpcClip(slot, 'walk', 0.96);
+        const syncedWalkScale = THREE.MathUtils.clamp(slot.patrol.speed / 1.32, 0.72, 1.25);
+        switchNpcClip(slot, 'walk', syncedWalkScale);
         const p = slot.patrol;
         if (p.axis === 'z') {
           let nz = slot.root.position.z + p.dir * p.speed * clampedDt;
@@ -2659,8 +3140,9 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
         c.bubble.timerSec = Math.max(0, c.bubble.timerSec - clampedDt);
         if (c.bubble.timerSec <= 0) {
           c.bubble.sprite.visible = false;
-        } else if (c.bubble.timerSec < 0.6) {
-          c.bubble.mat.opacity = c.bubble.timerSec / 0.6;
+        } else {
+          drawVoiceWave(c.bubble, timeSec + c.phase);
+          c.bubble.mat.opacity = c.bubble.timerSec < 0.45 ? c.bubble.timerSec / 0.45 : 1;
         }
       }
       const isHappy = c.happyTimerSec > 0;

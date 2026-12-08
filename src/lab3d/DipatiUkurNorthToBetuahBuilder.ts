@@ -4,6 +4,9 @@ import { buildMixuePahlawanGadgetBuilding } from './MixuePahlawanGadgetBuilder';
 import { buildHannaraUdaUjangBuilding } from './HannaraUdaUjangBuilder';
 import { buildAragonNusaKameraBuilding } from './AragonNusaKameraBuilder';
 import { buildKabobsRedDoorzNspBuilding } from './KabobsRedDoorzNspBuilder';
+import { buildRezHaircutBuilding } from './RezHaircutBuilder';
+import { buildLaundryDayBuilding } from './LaundryDayBuilder';
+import { buildKuePukisKotaBaruBuilding } from './KuePukisKotaBaruBuilder';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -162,6 +165,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const weatheredZincMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x777670, roughness: 0.84, metalness: 0.25 }));
   const brightRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc81e2b, roughness: 0.48 }));
   const forestGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d6847, roughness: 0.72 }));
+  const blueStoolMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b6594, roughness: 0.56 }));
   const orangeSculptMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd97226, roughness: 0.56 }));
   const yellowRailMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdca514, roughness: 0.52, metalness: 0.2 }));
   const hannaraYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6b43c, roughness: 0.68 }));
@@ -169,8 +173,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const darkWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.8 }));
   const acpGreyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9aa4af, roughness: 0.44, metalness: 0.32 }));
   const acpWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdce1e7, roughness: 0.42, metalness: 0.25 }));
-  const tealGateMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1f6c78, roughness: 0.62, metalness: 0.3 }));
-  const blueStoolMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2b6cb0, roughness: 0.45 }));
   const maroonWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6b1d22, roughness: 0.72 }));
   const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x234f24, roughness: 0.78 }));
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3a7331, roughness: 0.74 }));
@@ -357,129 +359,13 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   // Concrete apron strip along Rez/LaundryDay/Kue Pukis & Kios DU (-194.6 .. -253.8)
   addBox(rezHeritageKiosGroup, 6.8, 0.12, 59.2, -50.6, SW_Y - 0.06, -224.2, concreteFloorMat);
 
-  // --- 3A. REZ Haircut & Shaves + LaundryDay + KUE PUKIS KOTA BARU shifted flush North of RedDoorz Pylon (z = -194.6 .. -211.6) ---
-  const rezLowStrip = new THREE.Group();
-  rezLowStrip.position.z = 19.4;
-  rezHeritageKiosGroup.add(rezLowStrip);
-  // Rear body & sloped corrugated zinc roof behind the 3 low 1-story shops
-  addBox(rezLowStrip, 5.2, 4.4, 17.0, -56.0, SW_Y + 2.2, -222.5, whiteWallMat);
-  const lowStripRoof = addBox(rezLowStrip, 6.4, 0.14, 17.2, -52.8, SW_Y + 4.35, -222.5, weatheredZincMat);
-  lowStripRoof.rotation.z = -0.18;
-  for (const dz of [-214.1, -219.8, -225.4, -230.9]) {
-    addBox(rezLowStrip, 5.2, 3.6, 0.22, -51.2, SW_Y + 1.8, dz, whiteWallMat);
-  }
-
-  // (i) REZ Haircut & Shaves
-  addBox(rezLowStrip, 0.22, 2.3, 5.6, -48.6, SW_Y + 4.15, -216.9, darkSteelMat, true);
-  addBox(rezLowStrip, 0.12, 2.95, 5.2, -51.2, SW_Y + 1.5, -216.9, glassMat);
-  addBox(rezLowStrip, 0.16, 2.9, 5.2, -53.2, SW_Y + 1.5, -216.9, warmInteriorMat);
-  const rezSignMat = makeBannerMat(384, 384, (ctx, w, h) => {
-    ctx.fillStyle = '#2f4538';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 72px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('REZ', w / 2, 108);
-    // Crossed gold scissors
-    ctx.strokeStyle = '#eab308';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.moveTo(120, 140);
-    ctx.lineTo(264, 248);
-    ctx.moveTo(264, 140);
-    ctx.lineTo(120, 248);
-    ctx.stroke();
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 32px Georgia, serif';
-    ctx.fillText('Haircut & Shaves', w / 2, 325);
-  });
-  addSignPlane(rezLowStrip, 3.4, 2.1, -48.46, SW_Y + 4.18, -216.9, rezSignMat);
-  // Protruding white rounded side lightbox + corrugated awning + red 40K strip + barber pole + green bench
-  addBox(rezLowStrip, 1.3, 1.25, 0.22, -47.95, SW_Y + 4.1, -214.6, acpWhiteMat, true);
-  const rezAwning = addBox(rezLowStrip, 1.8, 0.08, 5.7, -48.1, SW_Y + 2.9, -216.9, weatheredZincMat);
-  rezAwning.rotation.z = -0.14;
-  addBox(rezLowStrip, 0.08, 0.44, 1.65, -47.9, SW_Y + 2.55, -215.6, brightRedMat);
-  addBox(rezLowStrip, 0.55, 0.48, 2.2, -49.2, SW_Y + 0.24, -215.8, forestGreenMat);
-
-  // (ii) LaundryDay
-  addBox(rezLowStrip, 0.16, 3.0, 5.2, -53.2, SW_Y + 1.5, -222.6, creamWallMat);
-  addBox(rezLowStrip, 0.9, 0.96, 3.4, -52.4, SW_Y + 0.48, -222.6, woodMat);
-  // Open teal folding iron gate leaves + 3 blue plastic stools lined up inside!
-  addBox(rezLowStrip, 0.14, 2.6, 0.55, -50.1, SW_Y + 1.3, -220.2, tealGateMat);
-  addBox(rezLowStrip, 0.14, 2.6, 0.55, -50.1, SW_Y + 1.3, -225.0, tealGateMat);
-  for (const sz of [-221.6, -222.6, -223.6]) {
-    addBox(rezLowStrip, 0.34, 0.46, 0.34, -51.45, SW_Y + 0.23, sz, blueStoolMat);
-  }
-  const laundrySignMat = makeBannerMat(512, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#1d4ed8';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    // Blue/green washing machine mascot icon
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(34, 34, 86, 94);
-    ctx.fillStyle = '#84cc16';
-    ctx.fillRect(34, 26, 86, 18);
-    ctx.beginPath();
-    ctx.arc(77, 88, 26, 0, Math.PI * 2);
-    ctx.strokeStyle = '#1e3a8a';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.fillStyle = '#3b82f6';
-    ctx.font = '900 54px Arial, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('LaundryDay', 142, 86);
-    ctx.fillStyle = '#1e3a8a';
-    ctx.font = '800 22px Arial, sans-serif';
-    ctx.fillText('PICK UP DELIVERY SERVICE', 146, 126);
-  });
-  addBox(rezLowStrip, 0.2, 1.05, 5.2, -48.55, SW_Y + 3.68, -222.6, acpWhiteMat, true);
-  addSignPlane(rezLowStrip, 5.1, 0.96, -48.43, SW_Y + 3.68, -222.6, laundrySignMat);
-  const laundryBannerMat = makeBannerMat(512, 160, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#bae6fd');
-    g.addColorStop(0.6, '#86efac');
-    g.addColorStop(1, '#16a34a');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#14532d';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('LAUNDRY KILOAN 5000/kg • BED COVER 30K', w / 2, 92);
-  }, { doubleSide: true });
-  const ldAwning = addBox(rezLowStrip, 1.75, 0.08, 5.6, -48.1, SW_Y + 2.92, -222.6, weatheredZincMat);
-  ldAwning.rotation.z = -0.14;
-  addSignPlane(rezLowStrip, 5.1, 0.92, -47.42, SW_Y + 2.38, -222.6, laundryBannerMat);
-
-  // (iii) KUE PUKIS KOTA BARU
-  addBox(rezLowStrip, 0.16, 3.0, 5.2, -53.2, SW_Y + 1.5, -228.2, darkInteriorMat);
-  const pukisSignMat = makeBannerMat(512, 176, (ctx, w, h) => {
-    ctx.fillStyle = '#e7d083';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#3f2a1d';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(10, 10, w - 20, h - 20);
-    ctx.fillStyle = '#291c14';
-    ctx.font = '900 28px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('KUE PUKIS', w / 2 + 25, 58);
-    ctx.font = '900 46px Arial, sans-serif';
-    ctx.fillText('KOTA BARU', w / 2 + 25, 112);
-    ctx.font = '700 22px Arial, sans-serif';
-    ctx.fillText('CABANG ASLI YOGYAKARTA', w / 2 + 25, 148);
-  });
-  addBox(rezLowStrip, 0.2, 1.25, 5.3, -48.55, SW_Y + 3.72, -228.2, hannaraYellowMat, true);
-  addSignPlane(rezLowStrip, 5.15, 1.16, -48.43, SW_Y + 3.72, -228.2, pukisSignMat);
-  // Open dark-steel 2nd-floor frame above Kue Pukis
-  for (const fz of [-225.8, -230.6]) {
-    addBox(rezLowStrip, 0.08, 2.6, 0.08, -48.9, SW_Y + 5.65, fz, darkSteelMat);
-  }
-  addBox(rezLowStrip, 3.8, 0.1, 5.2, -50.8, SW_Y + 6.9, -228.2, weatheredZincMat);
-  // Projecting glass-and-yellow KUE PUKIS street showcase counter
-  addBox(rezLowStrip, 1.05, 0.96, 2.35, -48.4, SW_Y + 0.48, -228.4, hannaraYellowMat, true);
-  addBox(rezLowStrip, 0.95, 0.72, 2.25, -48.4, SW_Y + 1.32, -228.4, glassMat);
-  addSignPlane(rezLowStrip, 2.25, 0.88, -47.86, SW_Y + 0.48, -228.4, pukisSignMat);
+  // --- 3A. 1:1 PHOTO-DETAILED WALK-IN REZ HAIRCUT (-194.6 .. -200.4) + LAUNDRYDAY (-200.4 .. -206.0) + KUE PUKIS (-206.0 .. -211.6) ---
+  const rezHaircut = buildRezHaircutBuilding({ groundY: SW_Y });
+  rezHeritageKiosGroup.add(rezHaircut.group);
+  const laundryDay = buildLaundryDayBuilding({ groundY: SW_Y });
+  rezHeritageKiosGroup.add(laundryDay.group);
+  const kuePukis = buildKuePukisKotaBaruBuilding({ groundY: SW_Y });
+  rezHeritageKiosGroup.add(kuePukis.group);
 
   // --- 3A-North: Dipati Ukur 2-Story Commercial Ruko Continuation (z = -211.6 .. -231.0) ---
   addBox(rezHeritageKiosGroup, 6.2, 7.6, 19.4, -54.8, SW_Y + 3.8, -221.3, creamWallMat, true);
@@ -770,9 +656,10 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   addBikeSlot(kabobsRedDoorzGroup, -48.3, -185.2, -Math.PI / 2 - 0.15, 'MAXI', 0x1e293b, 0.08);
   addBikeSlot(kabobsRedDoorzGroup, -48.2, -186.4, -Math.PI / 2 + 0.12, 'STREET', 0x991b1b, -0.08);
 
-  // Scooters in front of REZ Haircut & LaundryDay (immediately North of RedDoorz Pylon)
-  addBikeSlot(rezHeritageKiosGroup, -47.55, -196.8, -Math.PI / 2 + 0.28, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(rezHeritageKiosGroup, -47.55, -198.1, -Math.PI / 2 + 0.18, 'SCOOPY_RETRO', 0xf8fafc, -0.07);
+  // Scooters in front of REZ Haircut & Shaves + LaundryDay
+  addBikeSlot(rezHeritageKiosGroup, -47.85, -196.05, -Math.PI / 2 + 0.32, 'MATIC', 0x18181b, 0.08, 0x1e463a);
+  addBikeSlot(rezHeritageKiosGroup, -47.95, -197.15, -Math.PI / 2 + 0.16, 'SCOOPY_RETRO', 0xf8fafc, -0.07);
+  addBikeSlot(rezHeritageKiosGroup, -48.45, -201.35, -Math.PI / 2 + 0.14, 'MATIC', 0x1e2024, 0.08);
 
   // Scooters in front of Akhbar Printing (Photo 8 right)
   addBikeSlot(akhbarPrintingGroup, -47.55, -267.4, -Math.PI / 2 + 0.16, 'MATIC', 0x1d4ed8, 0.08);
@@ -791,6 +678,9 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     hannaraUdaUjang.dispose();
     aragonNusa.dispose();
     kabobsRedDoorz.dispose();
+    rezHaircut.dispose();
+    laundryDay.dispose();
+    kuePukis.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

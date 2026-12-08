@@ -1754,5 +1754,58 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     ).toBe(-46.2 + sx);
     expect(PARKED_BIKE_COLLIDER_IDS.has('kabobs-scooters-south')).toBe(true);
     expect(PARKED_BIKE_COLLIDER_IDS.has('kabobs-scooters-north')).toBe(true);
+
+    // 14. Walk-in REZ Haircut & Shaves barbershop (-194.6 .. -200.4)
+    expect(getCourtyardGroundY(-52.0 + sx, -198.7)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -198.7, -52.0 + sx, -198.7, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -52.0 + sx, z: -198.7 });
+    expect(
+      resolvePlayerMovement(-52.0 + sx, -198.7, -53.2 + sx, -198.7, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-52.0 + sx);
+    expect(
+      resolvePlayerMovement(-49.0 + sx, -198.7, -49.0 + sx, -196.2, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-198.7);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -195.1, -47.6 + sx, -195.1, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-49.8 + sx, -196.8, -50.7 + sx, -196.8, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-49.8 + sx);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('rez-scooters')).toBe(true);
+
+    // 15. Walk-in LaundryDay PICK UP DELIVERY SERVICE immediately North of REZ (-200.4 .. -206.0)
+    expect(getCourtyardGroundY(-50.8 + sx, -203.6)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -203.6, -50.8 + sx, -203.6, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -50.8 + sx, z: -203.6 });
+    expect(
+      resolvePlayerMovement(-50.8 + sx, -203.6, -52.0 + sx, -203.6, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-50.8 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -201.35, -48.4 + sx, -201.35, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -205.2, -50.0 + sx, -205.2, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('laundryday-scooter-south')).toBe(true);
+
+    // 16. Walk-in KUE PUKIS KOTA BARU immediately North of LaundryDay (-206.0 .. -211.6)
+    expect(getCourtyardGroundY(-51.6 + sx, -206.75)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -206.75, -51.6 + sx, -206.75, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -51.6 + sx, z: -206.75 });
+    expect(
+      resolvePlayerMovement(-51.6 + sx, -206.75, -51.6 + sx, -208.8, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -51.6 + sx, z: -208.8 });
+    expect(
+      resolvePlayerMovement(-51.6 + sx, -208.8, -52.9 + sx, -208.8, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-51.6 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -208.65, -48.0 + sx, -208.65, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -210.8, -48.5 + sx, -210.8, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
   });
 });

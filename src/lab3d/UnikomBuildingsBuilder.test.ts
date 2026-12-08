@@ -722,6 +722,58 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(krMeshCount).toBeGreaterThanOrEqual(90);
     expect(box2.min.z).toBeGreaterThanOrEqual(-195.0);
     expect(box2.max.z).toBeLessThanOrEqual(-174.4);
+    // 1:1 photo-detailed walk-in REZ Haircut & Shaves immediately North of RedDoorz Pylon (-194.6 .. -200.4)
+    const rezHaircut = rezKios.getObjectByName('RezHaircutBuilding')!;
+    expect(rezHaircut).toBeDefined();
+    expect(rezHaircut.getObjectByName('RezCorrugatedFasciaAndLightbox')).toBeDefined();
+    expect(rezHaircut.getObjectByName('RezCorrugatedAwningAndBarberProps')).toBeDefined();
+    expect(rezHaircut.getObjectByName('RezWalkInBarbershopInterior')).toBeDefined();
+    let rezMeshCount = 0;
+    rezHaircut.traverse((o) => {
+      if (o instanceof THREE.Mesh) rezMeshCount += 1;
+    });
+    expect(rezMeshCount).toBeGreaterThanOrEqual(60);
+    const rezBox = new THREE.Box3().setFromObject(rezHaircut);
+    const rezWidth = rezBox.max.z - rezBox.min.z;
+    expect(rezWidth).toBeGreaterThanOrEqual(5.2);
+    expect(rezWidth).toBeLessThanOrEqual(6.4);
+    expect(rezBox.min.z).toBeGreaterThanOrEqual(-200.6);
+    expect(rezBox.max.z).toBeLessThanOrEqual(-194.4);
+    // 1:1 photo-detailed walk-in LaundryDay PICK UP DELIVERY SERVICE immediately North of REZ (-200.4 .. -206.0)
+    const laundryDay = rezKios.getObjectByName('LaundryDayBuilding')!;
+    expect(laundryDay).toBeDefined();
+    expect(laundryDay.getObjectByName('LaundryDayPillSignAndRoof')).toBeDefined();
+    expect(laundryDay.getObjectByName('LaundryDayAwningAndPromoBanner')).toBeDefined();
+    expect(laundryDay.getObjectByName('LaundryDayWalkInShopInterior')).toBeDefined();
+    let ldMeshCount = 0;
+    laundryDay.traverse((o) => {
+      if (o instanceof THREE.Mesh) ldMeshCount += 1;
+    });
+    expect(ldMeshCount).toBeGreaterThanOrEqual(50);
+    const ldBox = new THREE.Box3().setFromObject(laundryDay);
+    const ldWidth = ldBox.max.z - ldBox.min.z;
+    expect(ldWidth).toBeGreaterThanOrEqual(5.0);
+    expect(ldWidth).toBeLessThanOrEqual(6.2);
+    expect(ldBox.min.z).toBeGreaterThanOrEqual(-206.2);
+    expect(ldBox.max.z).toBeLessThanOrEqual(-200.2);
+    // 1:1 photo-detailed walk-in KUE PUKIS KOTA BARU immediately North of LaundryDay (-206.0 .. -211.6)
+    const kuePukis = rezKios.getObjectByName('KuePukisKotaBaruBuilding')!;
+    expect(kuePukis).toBeDefined();
+    expect(kuePukis.getObjectByName('KuePukisSignboardsAndBalcony')).toBeDefined();
+    expect(kuePukis.getObjectByName('KuePukisAwningAndFrontage')).toBeDefined();
+    expect(kuePukis.getObjectByName('KuePukisShowcaseCart')).toBeDefined();
+    expect(kuePukis.getObjectByName('KuePukisWalkInInterior')).toBeDefined();
+    let pukisMeshCount = 0;
+    kuePukis.traverse((o) => {
+      if (o instanceof THREE.Mesh) pukisMeshCount += 1;
+    });
+    expect(pukisMeshCount).toBeGreaterThanOrEqual(70);
+    const pukisBox = new THREE.Box3().setFromObject(kuePukis);
+    const pukisWidth = pukisBox.max.z - pukisBox.min.z;
+    expect(pukisWidth).toBeGreaterThanOrEqual(5.0);
+    expect(pukisWidth).toBeLessThanOrEqual(6.2);
+    expect(pukisBox.min.z).toBeGreaterThanOrEqual(-211.8);
+    expect(pukisBox.max.z).toBeLessThanOrEqual(-205.8);
     // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)
     expect(box3.min.z).toBeGreaterThanOrEqual(-253.95);
     expect(box4.max.z).toBeLessThanOrEqual(-264.05);

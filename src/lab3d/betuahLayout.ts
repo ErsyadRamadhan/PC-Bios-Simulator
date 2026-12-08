@@ -23,11 +23,11 @@ export const BETUAH_ORIGIN = {
 } as const;
 
 // Rigid 90°-rotated world mount placing real 3D Warmindo Betuah directly on the West side of
-// Jl. Dipati Ukur at z = -259.0 (140m straight North of UNIKOM Smart Building exit z = -119.0).
+// Jl. Dipati Ukur at z = -239.6 (immediately North of Kios DU after removing fictional Kopi & Print).
 export const BETUAH_WORLD_ANCHOR = {
   x: -54.02 + DIPATI_UKUR_SHIFT_X,
   y: COURTYARD_UPPER_Y + 0.08,
-  z: -259.0,
+  z: -239.6,
 } as const;
 export const BETUAH_WORLD_ROT_Y = Math.PI / 2;
 

@@ -1066,9 +1066,9 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 47.8, 0.14, 274.5, -5.9, Y - 0.16, -147.75, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 25.0, -5.9, Y - 0.16, 75.5, plainConcreteMat);
 
-  // West sidewalk (UNIKOM Gedung & Betuah side: 2.30m wide x = -47.20..-44.90, split cleanly across real 3D Warmindo Betuah apron z = -265.6..-252.4!)
-  addBox(roadGroup, 2.3, 0.16, 336.4, -46.05, SW_Y - 0.08, -84.2, sidewalkMat);
-  addBox(roadGroup, 2.3, 0.16, 16.4, -46.05, SW_Y - 0.08, -273.8, sidewalkMat);
+  // West sidewalk (UNIKOM Gedung & Betuah side: 2.30m wide x = -47.20..-44.90, split cleanly across real 3D Warmindo Betuah apron z = -246.2..-233.0!)
+  addBox(roadGroup, 2.3, 0.16, 317.0, -46.05, SW_Y - 0.08, -74.5, sidewalkMat);
+  addBox(roadGroup, 2.3, 0.16, 35.8, -46.05, SW_Y - 0.08, -264.1, sidewalkMat);
   // Iconic UNIKOM Smart Building Medallion Sidewalk overlay (Photos 2 & 5: grey bays + double white bands + circular medallions)
   const unikomMedallionTex = (() => {
     const res = makeCanvas(256, 256);
@@ -1349,10 +1349,10 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 2.26, 0.006, 27.8 + KZ, -30.95, SW_Y + 0.017, 28.1 + KZ * 0.5, eastTerrazzoMat);
   addBox(roadGroup, 2.26, 0.006, 9.2, -30.95, SW_Y + 0.017, 53.8 + KZ, eastTerrazzoMat);
 
-  // Authentic Bandung black-and-white painted curbs (kanstin hitam-putih), split cleanly across UNIKOM vehicle entrance & real 3D Warmindo Betuah curb (-265.6..-252.4)
+  // Authentic Bandung black-and-white painted curbs (kanstin hitam-putih), split cleanly across UNIKOM vehicle entrance & real 3D Warmindo Betuah curb (-246.2..-233.0)
   addBox(roadGroup, 0.24, 0.18, 140.8, -44.9, SW_Y - 0.07, 13.6, curbMat);
-  addBox(roadGroup, 0.24, 0.18, 184.4, -44.9, SW_Y - 0.07, -160.2, curbMat);
-  addBox(roadGroup, 0.24, 0.18, 16.4, -44.9, SW_Y - 0.07, -273.8, curbMat);
+  addBox(roadGroup, 0.24, 0.18, 165.0, -44.9, SW_Y - 0.07, -150.5, curbMat);
+  addBox(roadGroup, 0.24, 0.18, 35.8, -44.9, SW_Y - 0.07, -264.1, curbMat);
   // Smooth sloped concrete driveway drop-curb transition ramp from asphalt (Y) onto UNIKOM entrance apron (SW_Y, z = -68.0..-56.8)
   const dropCurbRamp = addBox(roadGroup, 0.56, 0.06, 11.2, -44.84, Y + 0.035, -62.4, exitRampMat);
   dropCurbRamp.rotation.z = -0.14;
@@ -1361,8 +1361,8 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 0.24, 0.18, 34.8, -32.1, SW_Y - 0.07, 66.6 + KZ, curbMat);
 
   // Yellow tactile guiding blocks along sidewalks (paused cleanly across Miracle cobble driveway, UNIKOM entrance apron, Jl. Raden Patah, Warmindo Betuah lot & Smart Building medallion sidewalk!)
-  addBox(roadGroup, 0.3, 0.014, 9.0, -46.05, SW_Y + 0.008, -271.5, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 114.5, -46.05, SW_Y + 0.008, -194.25, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 28.4, -46.05, SW_Y + 0.008, -261.8, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 95.1, -46.05, SW_Y + 0.008, -184.55, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 8.4, -46.05, SW_Y + 0.008, -126.8, tactileYellowMat);
   // Seamless weathered grooved concrete entrance apron bridging Jl. Dipati Ukur into widened Miracle Ramp #1, curved Ramp #2 & Smart Building lobby driveway (z = -68.0..-56.8)
   addBox(roadGroup, 2.26, 0.012, 11.2, -46.06, SW_Y + 0.018, -62.4, exitRampMat);
@@ -1378,7 +1378,7 @@ export function buildDagoToUnikomStreetCorridor(
     if (!(gz >= -124.5 && gz <= -114.0)) {
       addBox(roadGroup, 0.44, 0.02, 0.88, -32.38, Y + 0.012, gz, grateIronMat);
     }
-    if (!(gz >= -70 && gz <= -54) && !(gz >= -268.0 && gz <= -250.5)) {
+    if (!(gz >= -70 && gz <= -54) && !(gz >= -248.6 && gz <= -231.1)) {
       addBox(roadGroup, 0.44, 0.02, 0.88, -44.62, Y + 0.012, gz, grateIronMat);
     }
   }
@@ -1404,7 +1404,7 @@ export function buildDagoToUnikomStreetCorridor(
     ) {
       addBollard(-31.92, bz);
     }
-    if ((bz > -20 || bz < -123) && !(bz >= -268.0 && bz <= -250.5)) {
+    if ((bz > -20 || bz < -123) && !(bz >= -248.6 && bz <= -231.1)) {
       addBollard(-45.08, bz);
     }
   }
@@ -3949,8 +3949,8 @@ export function buildDagoToUnikomStreetCorridor(
     }
   }
 
-  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building, Harald Barbershop, inDrive gantry & real 3D Warmindo Betuah [-250..-270] completely clear!)
-  const westSideTrees: number[] = [70, -172, -212.5, -217.0, -228, -238.0, -247.5, -272.0];
+  // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building, Harald Barbershop, inDrive gantry & real 3D Warmindo Betuah [-231..-249] completely clear!)
+  const westSideTrees: number[] = [70, -172, -213.5, -221.5, -226.5, -253.5, -268.0];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);

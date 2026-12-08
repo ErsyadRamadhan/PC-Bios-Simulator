@@ -802,9 +802,9 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(ldBox.min.z).toBeGreaterThanOrEqual(-206.12);
     expect(pukisBox.max.z).toBeLessThanOrEqual(-206.0);
 
-    // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)
-    expect(box3.min.z).toBeGreaterThanOrEqual(-253.95);
-    expect(box4.max.z).toBeLessThanOrEqual(-264.05);
+    // Warmindo Betuah lot (-244.8 .. -234.4, shifted +19.4m South after removing fictional Kopi & Print) stays 100% open between Kios DU (-234.4) and Akhbar Printing (-244.8)
+    expect(box3.min.z).toBeGreaterThanOrEqual(-234.55);
+    expect(box4.max.z).toBeLessThanOrEqual(-244.65);
 
     expect(() => row.dispose()).not.toThrow();
   });

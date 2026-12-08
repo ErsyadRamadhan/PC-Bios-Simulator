@@ -358,8 +358,8 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const rezHeritageKiosGroup = new THREE.Group();
   rezHeritageKiosGroup.name = 'DipatiUkurNorthRezHeritageKios';
 
-  // Concrete apron strip along Rez/LaundryDay/Kue Pukis & Kios DU (-194.6 .. -253.8)
-  addBox(rezHeritageKiosGroup, 6.8, 0.12, 59.2, -50.6, SW_Y - 0.06, -224.2, concreteFloorMat);
+  // Concrete apron strip along Rez/LaundryDay/Kue Pukis/Heritage 90/Kios DU (-194.6 .. -234.4, stops flush at Warmindo Betuah!)
+  addBox(rezHeritageKiosGroup, 6.8, 0.12, 39.8, -50.6, SW_Y - 0.06, -214.5, concreteFloorMat);
 
   // --- 3A. 1:1 PHOTO-DETAILED WALK-IN REZ HAIRCUT (-194.6 .. -200.4) + LAUNDRYDAY (-200.4 .. -206.0) + KUE PUKIS (-206.0 .. -211.6) ---
   const rezHaircut = buildRezHaircutBuilding({ groundY: SW_Y });
@@ -369,36 +369,18 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const kuePukis = buildKuePukisKotaBaruBuilding({ groundY: SW_Y });
   rezHeritageKiosGroup.add(kuePukis.group);
 
-  // --- 3A-North: Dipati Ukur 2-Story Commercial Ruko Continuation (z = -211.6 .. -231.0) ---
-  addBox(rezHeritageKiosGroup, 6.2, 7.6, 19.4, -54.8, SW_Y + 3.8, -221.3, creamWallMat, true);
-  addBox(rezHeritageKiosGroup, 5.2, 0.34, 19.4, -50.8, SW_Y + 3.7, -221.3, darkConcreteMat);
-  addBox(rezHeritageKiosGroup, 5.6, 0.44, 19.6, -50.6, SW_Y + 7.75, -221.3, darkSteelMat);
-  addBox(rezHeritageKiosGroup, 0.14, 2.8, 17.8, -51.4, SW_Y + 1.45, -221.3, glassMat);
-  addBox(rezHeritageKiosGroup, 0.14, 2.6, 17.8, -52.2, SW_Y + 5.4, -221.3, darkInteriorMat);
-  const duKopiPrintMat = makeBannerMat(640, 176, (ctx, w, h) => {
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#0f4c81';
-    ctx.fillRect(0, h - 46, w, 46);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#0f4c81';
-    ctx.font = '900 44px Arial, sans-serif';
-    ctx.fillText('KOPI & PRINT DIPATI UKUR', w / 2, 84, 590);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 22px Arial, sans-serif';
-    ctx.fillText('FOTOKOPI • JILID • WARUNG MAKAN • 24 JAM', w / 2, h - 15, 590);
-  });
-  addBox(rezHeritageKiosGroup, 0.22, 1.35, 18.8, -48.35, SW_Y + 3.7, -221.3, acpWhiteMat, true);
-  addSignPlane(rezHeritageKiosGroup, 18.6, 1.26, -48.22, SW_Y + 3.7, -221.3, duKopiPrintMat);
-  addBox(rezHeritageKiosGroup, 0.22, 1.2, 18.8, -48.35, SW_Y + 6.95, -221.3, acpGreyMat, true);
+  // --- 3B & 3C SHIFTED +19.4m SOUTH (immediately North of Kue Pukis: Heritage House 90 [-211.6..-225.2] + Kios DU [-225.2..-234.4]) ---
+  const heritageKiosShiftGroup = new THREE.Group();
+  heritageKiosShiftGroup.position.z = 19.4;
+  rezHeritageKiosGroup.add(heritageKiosShiftGroup);
 
-  // --- 3B. VINTAGE BANDUNG HERITAGE HOUSE NO. 90 (z = -231.0 .. -244.6, Photo 6) ---
-  // Exposed weathered red-brick neighbor gable wall on South edge (-231.1)
-  addBox(rezHeritageKiosGroup, 6.4, 5.8, 0.32, -53.8, SW_Y + 2.9, -231.15, redBrickMat, true);
+  // --- 3B. VINTAGE BANDUNG HERITAGE HOUSE NO. 90 (world z = -211.6 .. -225.2, Photo 6) ---
+  // Low weathered red-brick neighbor edge wall on South seam beside Kue Pukis
+  addBox(heritageKiosShiftGroup, 6.4, 3.6, 0.32, -53.8, SW_Y + 1.8, -231.15, redBrickMat, true);
   // Set-back vintage cream residence (x = -51.6 .. -58.8) with recessed veranda, garage door '90' & slatted porch screen
-  addBox(rezHeritageKiosGroup, 7.2, 3.35, 13.0, -55.2, SW_Y + 1.68, -237.8, creamWallMat, true);
-  // Dark brown wooden garage door on South/left bay (-232.0 .. -235.2) + yellow "90" plaque
-  addBox(rezHeritageKiosGroup, 0.18, 2.45, 3.1, -51.62, SW_Y + 1.24, -233.6, darkWoodMat);
+  addBox(heritageKiosShiftGroup, 7.2, 3.35, 13.0, -55.2, SW_Y + 1.68, -237.8, creamWallMat, true);
+  // Dark brown wooden garage door on South/left bay + yellow "90" plaque
+  addBox(heritageKiosShiftGroup, 0.18, 2.45, 3.1, -51.62, SW_Y + 1.24, -233.6, darkWoodMat);
   const plaque90Mat = makeBannerMat(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#18181b';
     ctx.fillRect(0, 0, w, h);
@@ -407,24 +389,24 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     ctx.textAlign = 'center';
     ctx.fillText('90', w / 2, 92);
   });
-  addSignPlane(rezHeritageKiosGroup, 0.34, 0.34, -51.5, SW_Y + 2.38, -235.4, plaque90Mat);
-  // Recessed dark slatted wooden porch screen on right/North half (-238.0 .. -243.4)
-  addBox(rezHeritageKiosGroup, 0.2, 2.25, 5.2, -51.65, SW_Y + 1.15, -240.6, darkWoodMat);
-  addBox(rezHeritageKiosGroup, 0.14, 0.55, 5.2, -51.65, SW_Y + 2.58, -240.6, glassMat);
+  addSignPlane(heritageKiosShiftGroup, 0.34, 0.34, -51.5, SW_Y + 2.38, -235.4, plaque90Mat);
+  // Recessed dark slatted wooden porch screen on right/North half
+  addBox(heritageKiosShiftGroup, 0.2, 2.25, 5.2, -51.65, SW_Y + 1.15, -240.6, darkWoodMat);
+  addBox(heritageKiosShiftGroup, 0.14, 0.55, 5.2, -51.65, SW_Y + 2.58, -240.6, glassMat);
   // Authentic sloped weathered clay-terracotta genteng pitched roof (front & rear slopes + ridge cap!)
-  const frontGenteng = addBox(rezHeritageKiosGroup, 4.9, 0.18, 13.5, -53.0, SW_Y + 4.25, -237.8, gentengRoofMat, true);
+  const frontGenteng = addBox(heritageKiosShiftGroup, 4.9, 0.18, 13.5, -53.0, SW_Y + 4.25, -237.8, gentengRoofMat, true);
   frontGenteng.rotation.z = -0.44;
-  const backGenteng = addBox(rezHeritageKiosGroup, 4.9, 0.18, 13.5, -57.2, SW_Y + 4.25, -237.8, gentengRoofMat);
+  const backGenteng = addBox(heritageKiosShiftGroup, 4.9, 0.18, 13.5, -57.2, SW_Y + 4.25, -237.8, gentengRoofMat);
   backGenteng.rotation.z = 0.44;
-  addBox(rezHeritageKiosGroup, 0.34, 0.24, 13.6, -55.1, SW_Y + 5.28, -237.8, gentengRoofMat);
+  addBox(heritageKiosShiftGroup, 0.34, 0.24, 13.6, -55.1, SW_Y + 5.28, -237.8, gentengRoofMat);
   // Black wrought-iron front fence on low mossy stone curb + graffiti-tagged black concrete gate pillar!
-  addBox(rezHeritageKiosGroup, 0.32, 0.34, 9.6, -48.35, SW_Y + 0.17, -239.6, concreteFloorMat);
-  addBox(rezHeritageKiosGroup, 0.1, 0.1, 13.4, -48.35, SW_Y + 1.25, -237.8, darkSteelMat);
-  addBox(rezHeritageKiosGroup, 0.1, 0.1, 13.4, -48.35, SW_Y + 0.48, -237.8, darkSteelMat);
+  addBox(heritageKiosShiftGroup, 0.32, 0.34, 9.6, -48.35, SW_Y + 0.17, -239.6, concreteFloorMat);
+  addBox(heritageKiosShiftGroup, 0.1, 0.1, 13.4, -48.35, SW_Y + 1.25, -237.8, darkSteelMat);
+  addBox(heritageKiosShiftGroup, 0.1, 0.1, 13.4, -48.35, SW_Y + 0.48, -237.8, darkSteelMat);
   for (let fz = -244.4; fz <= -231.2; fz += 0.34) {
-    addBox(rezHeritageKiosGroup, 0.04, 1.15, 0.04, -48.35, SW_Y + 0.78, fz, darkSteelMat);
+    addBox(heritageKiosShiftGroup, 0.04, 1.15, 0.04, -48.35, SW_Y + 0.78, fz, darkSteelMat);
   }
-  addBox(rezHeritageKiosGroup, 0.68, 1.52, 1.12, -48.35, SW_Y + 0.76, -235.5, graffitiPillarMat, true);
+  addBox(heritageKiosShiftGroup, 0.68, 1.52, 1.12, -48.35, SW_Y + 0.76, -235.5, graffitiPillarMat, true);
   // Lush overgrown Bandung garden bushes & tall wispy tree inside fence (Photo 6!)
   const bushSpecs: Array<[number, number, number, number]> = [
     [-49.5, 1.35, -237.4, 1.25],
@@ -440,29 +422,29 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     );
     b.position.set(bx, SW_Y + by, bz);
     b.scale.set(0.95, 0.85, 1.1);
-    rezHeritageKiosGroup.add(b);
+    heritageKiosShiftGroup.add(b);
   });
   const yardTrunk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.12, 3.6, 8)), woodMat);
   yardTrunk.position.set(-50.1, SW_Y + 1.8, -242.6);
-  rezHeritageKiosGroup.add(yardTrunk);
+  heritageKiosShiftGroup.add(yardTrunk);
   const yardCrown = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.15, 1)), leafLightMat);
   yardCrown.position.set(-50.1, SW_Y + 3.6, -242.6);
-  rezHeritageKiosGroup.add(yardCrown);
+  heritageKiosShiftGroup.add(yardCrown);
 
-  // --- 3C. KIOS DU (CLAS MILD PURPLE DUO / BLUETEA DUO) + NARROW ALLEY INTO WARMINDO BETUAH (z = -244.6 .. -253.8, Photo 7) ---
-  // Weathered mustard-yellow corrugated metal kiosk (-245.5 .. -251.0) with open serving window!
-  addBox(rezHeritageKiosGroup, 3.4, 1.12, 5.4, -50.2, SW_Y + 0.56, -248.25, kiosYellowGraffitiMat, true);
-  addBox(rezHeritageKiosGroup, 3.4, 1.55, 0.18, -50.2, SW_Y + 1.9, -245.64, kiosYellowGraffitiMat);
-  addBox(rezHeritageKiosGroup, 3.4, 1.55, 0.18, -50.2, SW_Y + 1.9, -250.86, kiosYellowGraffitiMat);
-  addBox(rezHeritageKiosGroup, 0.18, 1.55, 5.4, -51.8, SW_Y + 1.9, -248.25, darkInteriorMat);
+  // --- 3C. KIOS DU (CLAS MILD PURPLE DUO / BLUETEA DUO) + NARROW ALLEY INTO WARMINDO BETUAH (world z = -225.2 .. -234.4, Photo 7) ---
+  // Weathered mustard-yellow corrugated metal kiosk with open serving window!
+  addBox(heritageKiosShiftGroup, 3.4, 1.12, 5.4, -50.2, SW_Y + 0.56, -248.25, kiosYellowGraffitiMat, true);
+  addBox(heritageKiosShiftGroup, 3.4, 1.55, 0.18, -50.2, SW_Y + 1.9, -245.64, kiosYellowGraffitiMat);
+  addBox(heritageKiosShiftGroup, 3.4, 1.55, 0.18, -50.2, SW_Y + 1.9, -250.86, kiosYellowGraffitiMat);
+  addBox(heritageKiosShiftGroup, 0.18, 1.55, 5.4, -51.8, SW_Y + 1.9, -248.25, darkInteriorMat);
   // Open serving counter maroon wooden ledge + bottled water row + hanging colorful snack/coffee sachets + glass vitrine!
-  addBox(rezHeritageKiosGroup, 0.42, 0.08, 4.2, -48.45, SW_Y + 1.14, -248.25, maroonWoodMat);
-  addBox(rezHeritageKiosGroup, 0.58, 0.85, 1.35, -49.1, SW_Y + 1.58, -249.65, glassMat);
-  addBox(rezHeritageKiosGroup, 0.22, 0.65, 1.25, -49.25, SW_Y + 1.55, -249.65, warmGlowMat);
+  addBox(heritageKiosShiftGroup, 0.42, 0.08, 4.2, -48.45, SW_Y + 1.14, -248.25, maroonWoodMat);
+  addBox(heritageKiosShiftGroup, 0.58, 0.85, 1.35, -49.1, SW_Y + 1.58, -249.65, glassMat);
+  addBox(heritageKiosShiftGroup, 0.22, 0.65, 1.25, -49.25, SW_Y + 1.55, -249.65, warmGlowMat);
   const sachetColors = [brightRedMat, yellowRailMat, blueStoolMat, forestGreenMat, orangeSculptMat];
   for (let si = 0; si < 10; si += 1) {
     addBox(
-      rezHeritageKiosGroup,
+      heritageKiosShiftGroup,
       0.06,
       0.56,
       0.24,
@@ -475,10 +457,10 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   for (let bi = 0; bi < 6; bi += 1) {
     const btl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8)), acpWhiteMat);
     btl.position.set(-48.42, SW_Y + 1.28, -247.3 - bi * 0.18);
-    rezHeritageKiosGroup.add(btl);
+    heritageKiosShiftGroup.add(btl);
   }
   // Corrugated zinc overhang canopy + dark navy/purple "CLAS MILD PURPLE DUO / BLUETEA DUO • KIOS DU" header!
-  const kiosRoof = addBox(rezHeritageKiosGroup, 4.6, 0.1, 6.2, -49.8, SW_Y + 2.75, -248.25, weatheredZincMat, true);
+  const kiosRoof = addBox(heritageKiosShiftGroup, 4.6, 0.1, 6.2, -49.8, SW_Y + 2.75, -248.25, weatheredZincMat, true);
   kiosRoof.rotation.z = -0.08;
   const clasMildMat = makeBannerMat(640, 224, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, w * 0.82, 0);
@@ -514,28 +496,29 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     ctx.fillText('KIOS', w * 0.91, 102);
     ctx.fillText('DU', w * 0.91, 142);
   });
-  addBox(rezHeritageKiosGroup, 0.22, 1.38, 5.6, -48.32, SW_Y + 3.55, -248.25, darkSteelMat, true);
-  addSignPlane(rezHeritageKiosGroup, 5.45, 1.28, -48.2, SW_Y + 3.55, -248.25, clasMildMat);
+  addBox(heritageKiosShiftGroup, 0.22, 1.38, 5.6, -48.32, SW_Y + 3.55, -248.25, darkSteelMat, true);
+  addSignPlane(heritageKiosShiftGroup, 5.45, 1.28, -48.2, SW_Y + 3.55, -248.25, clasMildMat);
   // Weathered grey-white wooden L-bench at front-South corner of Kios DU
-  addBox(rezHeritageKiosGroup, 0.56, 0.08, 2.35, -47.72, SW_Y + 0.44, -246.5, concreteFloorMat);
-  addBox(rezHeritageKiosGroup, 1.55, 0.08, 0.52, -48.25, SW_Y + 0.44, -245.55, concreteFloorMat);
+  addBox(heritageKiosShiftGroup, 0.56, 0.08, 2.35, -47.72, SW_Y + 0.44, -246.5, concreteFloorMat);
+  addBox(heritageKiosShiftGroup, 1.55, 0.08, 0.52, -48.25, SW_Y + 0.44, -245.55, concreteFloorMat);
   for (const lz of [-247.4, -245.6]) {
-    addBox(rezHeritageKiosGroup, 0.08, 0.42, 0.08, -47.72, SW_Y + 0.21, lz, woodMat);
+    addBox(heritageKiosShiftGroup, 0.08, 0.42, 0.08, -47.72, SW_Y + 0.21, lz, woodMat);
   }
-  // Open yellow side door + narrow gritty alley gap (-251.0 .. -253.8) with Betuah's black-tiled side bench & trash bags!
-  addBox(rezHeritageKiosGroup, 0.65, 2.15, 0.08, -48.55, SW_Y + 1.08, -251.1, kiosYellowGraffitiMat);
-  addBox(rezHeritageKiosGroup, 1.6, 0.52, 0.62, -48.95, SW_Y + 0.26, -252.95, darkSteelMat);
+  // Open yellow side door + narrow gritty alley gap with Betuah's black-tiled side bench & trash bags!
+  addBox(heritageKiosShiftGroup, 0.65, 2.15, 0.08, -48.55, SW_Y + 1.08, -251.1, kiosYellowGraffitiMat);
+  addBox(heritageKiosShiftGroup, 1.6, 0.52, 0.62, -48.95, SW_Y + 0.26, -252.95, darkSteelMat);
   const trashBag = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.32, 0)), darkSteelMat);
   trashBag.position.set(-48.35, SW_Y + 0.26, -253.35);
-  rezHeritageKiosGroup.add(trashBag);
+  heritageKiosShiftGroup.add(trashBag);
 
   group.add(rezHeritageKiosGroup);
 
   // =========================================================================
-  // SEGMENT 4: AKHBAR DIGITAL PRINTING & ADJACENT GLASS SHOPFRONT NORTH OF WARMINDO BETUAH (z = -264.2 .. -278.5, Photo 8 right)
+  // SEGMENT 4: AKHBAR DIGITAL PRINTING & ADJACENT SHOPFRONTS NORTH OF WARMINDO BETUAH (world z = -244.8 .. -281.0)
   // =========================================================================
   const akhbarPrintingGroup = new THREE.Group();
   akhbarPrintingGroup.name = 'DipatiUkurNorthAkhbarPrinting';
+  akhbarPrintingGroup.position.z = 19.4;
 
   addBox(akhbarPrintingGroup, 6.8, 0.12, 14.3, -50.6, SW_Y - 0.06, -271.35, concreteFloorMat);
   addBox(akhbarPrintingGroup, 6.4, 5.2, 14.2, -55.8, SW_Y + 2.6, -271.35, whiteWallMat);
@@ -578,6 +561,15 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     addBox(akhbarPrintingGroup, 0.16, 3.15, 0.1, -49.18, SW_Y + 1.58, mz, acpWhiteMat);
   }
   addBox(akhbarPrintingGroup, 0.16, 0.12, 5.8, -49.18, SW_Y + 2.48, -275.3, acpWhiteMat);
+
+  // 4C. Far-North Bandung commercial horizon continuation (local -278.5 .. -300.4 -> world -259.1 .. -281.0, behind walk bound)
+  addBox(akhbarPrintingGroup, 6.8, 0.12, 21.9, -50.6, SW_Y - 0.06, -289.45, concreteFloorMat);
+  addBox(akhbarPrintingGroup, 6.4, 6.8, 21.8, -55.4, SW_Y + 3.4, -289.45, creamWallMat);
+  addBox(akhbarPrintingGroup, 5.6, 0.36, 21.9, -51.0, SW_Y + 3.5, -289.45, darkConcreteMat);
+  addBox(akhbarPrintingGroup, 5.8, 0.44, 21.9, -50.9, SW_Y + 6.95, -289.45, darkSteelMat);
+  addBox(akhbarPrintingGroup, 0.14, 2.8, 20.6, -50.6, SW_Y + 1.45, -289.45, glassMat);
+  addBox(akhbarPrintingGroup, 0.14, 2.4, 20.6, -51.6, SW_Y + 5.05, -289.45, darkInteriorMat);
+  addBox(akhbarPrintingGroup, 0.22, 1.15, 21.2, -48.35, SW_Y + 3.55, -289.45, acpGreyMat);
 
   group.add(akhbarPrintingGroup);
 
@@ -670,8 +662,8 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const cullZones: NorthToBetuahCullZone[] = [
     { group: rukoStrip1Group, minZ: -175.5, maxZ: -147.0, name: 'DipatiUkurNorthRukoStrip1' },
     { group: kabobsRedDoorzGroup, minZ: -195.5, maxZ: -174.0, name: 'DipatiUkurNorthKabobsRedDoorz' },
-    { group: rezHeritageKiosGroup, minZ: -254.0, maxZ: -194.0, name: 'DipatiUkurNorthRezHeritageKios' },
-    { group: akhbarPrintingGroup, minZ: -279.0, maxZ: -264.0, name: 'DipatiUkurNorthAkhbarPrinting' },
+    { group: rezHeritageKiosGroup, minZ: -235.0, maxZ: -194.0, name: 'DipatiUkurNorthRezHeritageKios' },
+    { group: akhbarPrintingGroup, minZ: -282.0, maxZ: -244.5, name: 'DipatiUkurNorthAkhbarPrinting' },
   ];
 
   const dispose = () => {

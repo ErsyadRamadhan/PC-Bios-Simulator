@@ -25,6 +25,7 @@ import { buildRicheeseFactoryBuilding } from './RicheeseFactoryBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
+import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
 import { createDamagedMiracleApronTexture } from './UnikomMiracleBuilder';
 import {
   buildKampusDagoFrontParking,
@@ -3920,7 +3921,7 @@ export function buildDagoToUnikomStreetCorridor(
   // (1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, Jl. Raden Patah corners & 140m North Betuah corridor!)
   const eastCorridorTrees: number[] = [
     74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
-    -113.4, -125.0, -143.6, -158, -179, -202, -218, -268,
+    -113.4, -125.0, -143.6, -158, -179, -218, -268,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
@@ -4002,7 +4003,7 @@ export function buildDagoToUnikomStreetCorridor(
   }
   addStreetLamp(-31.82, -113.5, -2.35);
   // North 140m Dipati Ukur extension streetlights (East sidewalk only; Rumah Makan Betuah doorway at -259.0 unobstructed)
-  for (const nlz of [-152, -174, -196, -218, -244.6, -264]) {
+  for (const nlz of [-152, -174, -192.5, -218, -244.6, -264]) {
     addStreetLamp(-31.82, nlz, -2.35);
   }
 
@@ -4012,10 +4013,11 @@ export function buildDagoToUnikomStreetCorridor(
   const addCatenaryRun = (pts: Array<[number, number]>) => {
     for (let i = 0; i < pts.length; i += 1) {
       const [px, pz] = pts[i];
-      // Replace generic concrete pole at Forklik South edge (z = -63.85) & Harald-NSP gap (z = -137.15) with photo-exact clusters
+      // Replace generic concrete pole at Forklik South edge (z = -63.85), Harald-NSP gap (z = -137.15) & Four C's Cafe cluster (z = -201.8) with photo-exact clusters
       const isForklikCluster = Math.abs(px - -30.55) < 0.05 && Math.abs(pz - -63.85) < 0.05;
       const isHaraldNspCluster = Math.abs(px - -46.35) < 0.05 && Math.abs(pz - -137.15) < 0.05;
-      if (!isForklikCluster && !isHaraldNspCluster) {
+      const isFourCsCluster = Math.abs(px - -30.55) < 0.05 && Math.abs(pz - -201.8) < 0.05;
+      if (!isForklikCluster && !isHaraldNspCluster && !isFourCsCluster) {
         const up = new THREE.Mesh(utilPoleGeo, plainConcreteMat);
         up.position.set(px, SW_Y + 4.5, pz);
         streetFurnGroup.add(up);
@@ -4057,7 +4059,7 @@ export function buildDagoToUnikomStreetCorridor(
     [-30.55, -270.0],
     [-30.55, -246.0],
     [-30.55, -222.0],
-    [-30.55, -198.0],
+    [-30.55, -201.8],
     [-30.55, -174.0],
     [-30.55, -162.5],
     [-30.55, -124.4],
@@ -4924,18 +4926,6 @@ export function buildDagoToUnikomStreetCorridor(
       metalness: 0.12,
     })
   );
-  const betuahDoorGlassMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x1e3a34,
-      emissive: 0x2a4d3f,
-      emissiveIntensity: 0.25,
-      roughness: 0.18,
-      metalness: 0.42,
-    })
-  );
-  const raraysaeTealMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.46, metalness: 0.12 })
-  );
 
   // Helper for richly detailed, deeply recessed Bandung 2-3 story shophouses/kosts along the East side (ZERO solid plain boxes!)
   const addBandungShophouse = (
@@ -5086,55 +5076,32 @@ export function buildDagoToUnikomStreetCorridor(
   });
   northHorizon.add(tmbHalte);
 
-  // 3) The RaraySae Beauty Care Clinic (z = -182 .. -198, front at x = -29.6 — matching Google Maps!)
-  const raraysaeGroup = new THREE.Group();
-  raraysaeGroup.name = 'DipatiUkurTheRaraySaeBeautyCare';
-  addBox(raraysaeGroup, 13.0, 8.8, 15.8, -23.1, SW_Y + 4.4, -190.0, whiteMat);
-  addBox(raraysaeGroup, 13.4, 0.65, 16.2, -23.1, SW_Y + 9.12, -190.0, roofDarkMat);
-  addBox(raraysaeGroup, 0.22, 8.8, 0.65, -29.62, SW_Y + 4.4, -182.3, raraysaeTealMat);
-  addBox(raraysaeGroup, 0.22, 8.8, 0.65, -29.62, SW_Y + 4.4, -197.7, raraysaeTealMat);
-  addBox(raraysaeGroup, 1.15, 0.22, 15.4, -30.15, SW_Y + 3.42, -190.0, raraysaeTealMat);
-  // Wide clinic glass windows + recessed entry
-  addBox(raraysaeGroup, 0.16, 2.85, 4.6, -29.64, SW_Y + 1.48, -185.6, glassShopMat);
-  addBox(raraysaeGroup, 0.16, 2.85, 4.6, -29.64, SW_Y + 1.48, -194.4, glassShopMat);
-  addBox(raraysaeGroup, 0.28, 2.55, 2.4, -29.52, SW_Y + 1.32, -190.0, betuahDoorGlassMat);
-  for (const rwz of [-185.4, -190.0, -194.6]) {
-    addBox(raraysaeGroup, 0.14, 2.1, 3.2, -29.64, SW_Y + 6.0, rwz, glassShopMat);
-  }
-  const raraysaeSignMat = makeSignMat(
-    '#f0fdfa',
-    '#0d9488',
-    'THE RARAYSAE • BEAUTY CARE',
-    'HEALTH & BEAUTY CLINIC • JL. DIPATI UKUR',
-    '#0f766e',
-    '#334155',
-    512,
-    128
-  );
-  addBox(raraysaeGroup, 0.16, 1.36, 9.6, -29.74, SW_Y + 4.28, -190.0, raraysaeTealMat);
-  const raraysaeFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(9.3, 1.2)), raraysaeSignMat);
-  raraysaeFace.position.set(-29.84, SW_Y + 4.28, -190.0);
-  raraysaeFace.rotation.y = -Math.PI / 2;
-  raraysaeGroup.add(raraysaeFace);
-  northHorizon.add(raraysaeGroup);
+  // 3) South commercial bridge between Halte TMB bookstore (-177.7) and Four C's Cafe (-194.0)
+  addBandungShophouse('EAST', -185.85, 16.3, 8.6, creamFacadeMat, roofBrownMat, darkSlateMat, rollingDoorMats[1], {
+    bg: '#0f766e',
+    border: '#5eead4',
+    title: 'APOTEK & KLINIK DIPATI UKUR',
+    sub: 'KONSULTASI • OBAT RESEP • BUKA 24 JAM',
+    fg: '#ffffff',
+    subFg: '#ccfbf1',
+  });
 
-  // 4) Shophouses & Bandung kosts between RaraySae and Warmindo (z = -204 .. -240)
-  addBandungShophouse('EAST', -208.0, 12.0, 9.6, creamFacadeMat, roofBrownMat, darkSlateMat, rollingDoorMats[1], {
-    bg: '#1e293b',
-    border: '#38bdf8',
-    title: 'KOST PUTRA & PUTRI DIPATI UKUR',
-    sub: 'KAMAR MANDI DALAM • WIFI • PARKIR',
-    fg: '#ffffff',
-    subFg: '#7dd3fc',
-  });
-  addBandungShophouse('EAST', -221.5, 13.0, 8.4, warmFacadeMat, roofRedMat, orangeAccentMat, rollingDoorMats[2], {
-    bg: '#065f46',
-    border: '#86efac',
-    title: 'APOTEK & LAUNDRY KILOAN DU',
-    sub: 'EKSPRES 6 JAM • BUKA SETIAP HARI',
-    fg: '#ffffff',
-    subFg: '#fef08a',
-  });
+  // 4) 1:1 Photo-detailed THE RARAY Sae & Four C's Cafe & Eatery directly across from LaundryDay (z = -194.0 .. -216.0)
+  const raraySaeFourCs = buildRaraySaeFourCsBuilding({ groundY: SW_Y });
+  northHorizon.add(raraySaeFourCs.group);
+
+  // 4B) North colonial white-fenced garden residence bridging RaraySae (-216.0) seamlessly into BetuahOppositeEstate (-228.0)
+  addBox(northHorizon, 0.24, 0.68, 12.0, -29.8, SW_Y + 0.34, -222.0, whiteMat);
+  addBox(northHorizon, 0.08, 0.08, 12.0, -29.8, SW_Y + 1.56, -222.0, whiteMat);
+  addBox(northHorizon, 0.08, 0.08, 12.0, -29.8, SW_Y + 0.92, -222.0, whiteMat);
+  for (let cfz = -227.7; cfz <= -216.2; cfz += 0.32) {
+    addBox(northHorizon, 0.04, 1.05, 0.04, -29.8, SW_Y + 1.18, cfz, whiteMat);
+  }
+  addBox(northHorizon, 7.6, 5.2, 11.2, -21.2, SW_Y + 2.6, -222.0, creamFacadeMat);
+  addBox(northHorizon, 8.2, 0.55, 11.6, -21.2, SW_Y + 5.45, -222.0, roofRedMat);
+  for (const cwz of [-225.0, -222.0, -219.0]) {
+    addBox(northHorizon, 0.14, 1.65, 1.8, -25.04, SW_Y + 2.6, cwz, glassShopMat);
+  }
   // 5) 1:1 Photo-detailed East-side Colonial White Villa & Lush Tropical Garden Estate directly across from Warmindo Betuah (z = -228 .. -268)
   const betuahOppositeEstate = buildBetuahOppositeEstate({ groundY: SW_Y });
   northHorizon.add(betuahOppositeEstate.group);
@@ -5603,6 +5570,7 @@ export function buildDagoToUnikomStreetCorridor(
     ...richeeseFactory.bikeSlots,
     ...indomaretDipatiUkur.bikeSlots,
     ...northToBetuahRow.bikeSlots,
+    ...raraySaeFourCs.bikeSlots,
     ...(kampusDagoFront.bikeSlots ?? []),
     ...(oppositeKiosks.bikeSlots ?? []),
   ]) {
@@ -5801,7 +5769,7 @@ export function buildDagoToUnikomStreetCorridor(
     { group: richeeseFactory.group, minZ: -146, maxZ: -124, name: 'RicheeseFactory' },
     { group: indomaretDipatiUkur.group, minZ: -163, maxZ: -144, name: 'IndomaretDipatiUkur' },
     { group: tmbHalte, minZ: -178, maxZ: -166, name: 'HalteTMB' },
-    { group: raraysaeGroup, minZ: -200, maxZ: -180, name: 'RaraySaeClinic' },
+    { group: raraySaeFourCs.group, minZ: -216.5, maxZ: -193.5, name: 'RaraySaeFourCs' },
     { group: betuahOppositeEstate.group, minZ: -268.5, maxZ: -227.5, name: 'BetuahOppositeEstate' },
     { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
     ...northToBetuahRow.cullZones,
@@ -5885,6 +5853,11 @@ export function buildDagoToUnikomStreetCorridor(
         `${cz.name}BikesBatch`
       );
     }
+    batchBikeSlotsUnder(
+      raraySaeFourCs.group,
+      raraySaeFourCs.bikeSlots.map((s) => s.bikeRoot),
+      'RaraySaeFourCsBikesBatch'
+    );
     bikeLotBatches.push(createReversibleParkedBikeBatch(radenPatahBikesGroup, 'CurbsideBikesBatch'));
   });
 
@@ -6013,6 +5986,7 @@ export function buildDagoToUnikomStreetCorridor(
     richeeseFactory.dispose();
     indomaretDipatiUkur.dispose();
     northToBetuahRow.dispose();
+    raraySaeFourCs.dispose();
     betuahOppositeEstate.dispose();
     warungSpg.dispose();
     unikommart.dispose();

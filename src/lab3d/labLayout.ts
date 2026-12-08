@@ -785,13 +785,20 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     -143.6,
     -158,
     -179,
-    -202,
     -218,
     -268,
   ] as const).map((tz, idx) => ({
     id: `dipati-east-tree-${idx}`,
     minX: -30.25 - 0.34 + DIPATI_UKUR_SHIFT_X,
     maxX: -30.25 + 0.34 + DIPATI_UKUR_SHIFT_X,
+    minZ: tz - 0.34,
+    maxZ: tz + 0.34,
+  })),
+  // 2 photo-exact sidewalk planter tree trunks fronting THE RARAY Sae & Four C's Cafe directly across from LaundryDay
+  ...([-204.3, -195.8] as const).map((tz, idx) => ({
+    id: `raraysae-fourcs-tree-${idx}`,
+    minX: -30.55 - 0.34 + DIPATI_UKUR_SHIFT_X,
+    maxX: -30.55 + 0.34 + DIPATI_UKUR_SHIFT_X,
     minZ: tz - 0.34,
     maxZ: tz + 0.34,
   })),

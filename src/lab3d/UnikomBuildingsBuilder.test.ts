@@ -10,6 +10,7 @@ import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuil
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
+import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
 import { buildUnikomNorthNeighborBlock } from './UnikomNorthNeighborBuilder';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, getCourtyardGroundY } from './labLayout';
@@ -898,5 +899,34 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(bounds.max.z).toBeLessThanOrEqual(-227.8);
 
     expect(() => estate.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 photo-detailed THE RARAY Sae & Four Cs Cafe directly across from LaundryDay (z = -216 .. -194)', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const building = buildRaraySaeFourCsBuilding({ groundY: swY });
+    building.group.updateMatrixWorld(true);
+
+    expect(building.group.name).toBe('RaraySaeFourCsBuilding');
+    expect(building.group.getObjectByName('RaraySaeDrivewayAndStudio')).toBeDefined();
+    expect(building.group.getObjectByName('FourCsCafeTerraceAndHouse')).toBeDefined();
+    expect(building.group.getObjectByName('RaraySaeFourCsSidewalkAndGreenery')).toBeDefined();
+
+    expect(building.bikeSlots.length).toBeGreaterThanOrEqual(5);
+    for (const slot of building.bikeSlots) {
+      expect(slot.bikeRoot.position.x).toBeGreaterThan(-29.8);
+    }
+
+    let meshCount = 0;
+    building.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) meshCount += 1;
+    });
+    expect(meshCount).toBeGreaterThanOrEqual(90);
+
+    const bounds = new THREE.Box3().setFromObject(building.group);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-216.4);
+    expect(bounds.max.z).toBeLessThanOrEqual(-193.6);
+    expect(bounds.min.x).toBeGreaterThanOrEqual(-32.05);
+
+    expect(() => building.dispose()).not.toThrow();
   });
 });

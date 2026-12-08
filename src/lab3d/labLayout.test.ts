@@ -1434,4 +1434,55 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(useLabStore.getState().renderDistance).toBe(130);
     useLabStore.getState().updateSettings({ renderDistance: prevDist ?? RENDER_DISTANCE_DEFAULT });
   });
+
+  it('keeps all Lab interior walls, desks, furniture, and veranda pillars solid at sunken LAB_FLOOR_Y (-0.50m)', () => {
+    const wcClosed = [false, false, false, false] as const;
+
+    // North, South, West, East interior Lab walls block movement at LAB_FLOOR_Y (-0.50m)
+    expect(
+      resolvePlayerMovement(0, -6.6, 0, -7.7, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(-6.6);
+    expect(
+      resolvePlayerMovement(0, 6.6, 0, 7.7, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(6.6);
+    expect(
+      resolvePlayerMovement(-4.4, 5.9, -5.5, 5.9, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).x
+    ).toBe(-4.4);
+    expect(
+      resolvePlayerMovement(4.4, 0, 5.5, 0, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).x
+    ).toBe(4.4);
+
+    // Closed glass door blocks exit at LAB_FLOOR_Y; open glass door allows stepping onto veranda
+    expect(
+      resolvePlayerMovement(-3.75, 6.8, -3.75, 7.8, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(6.8);
+    expect(
+      resolvePlayerMovement(-3.75, 6.8, -3.75, 8.6, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(8.6);
+
+    // PC-01 desk, server rack, wooden cabinet, lecturer desk, and veranda pillar all remain solid at LAB_FLOOR_Y
+    const pc1 = getWorkstationSlot('PC-01');
+    expect(
+      resolvePlayerMovement(pc1.x, pc1.z - 0.9, pc1.x, pc1.z, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(pc1.z - 0.9);
+    expect(
+      resolvePlayerMovement(4.65, 6.0, 4.65, 6.8, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(6.0);
+    expect(
+      resolvePlayerMovement(3.4, 6.0, 3.4, 6.9, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(6.0);
+    expect(
+      resolvePlayerMovement(3.65, -5.2, 3.65, -6.0, PLAYER_RADIUS, LAB_COLLIDERS, false, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(-5.2);
+    expect(
+      resolvePlayerMovement(-1.6, 9.4, -1.6, 10.3, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, LAB_FLOOR_Y).z
+    ).toBe(9.4);
+
+    // UNIKOM Smart Building basement colliders still work cleanly at underground depth
+    const sx = DIPATI_UKUR_SHIFT_X;
+    const basementY = getCourtyardGroundY(-60.5 + sx, -63.15);
+    expect(
+      resolvePlayerMovement(-74.5 + sx, -69.0, -75.8 + sx, -69.0, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, basementY).x
+    ).toBeGreaterThan(-75.2 + sx);
+  });
 });

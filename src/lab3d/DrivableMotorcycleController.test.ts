@@ -4,10 +4,13 @@ import {
   MOTORCYCLE_BOOST_TOP_SPEED,
   MOTORCYCLE_NORMAL_TOP_SPEED,
   MOTORCYCLE_REVERSE_MAX_SPEED,
+  MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED,
+  MOTORCYCLE_WALL_CRASH_MIN_SPEED,
   computeDismountOffset,
   computeTwoBoneIkElbow,
   computeWorldYawFromBikeRoot,
   createInitialMotorcyclePhysics,
+  evaluateMotorcycleCrash,
   getRiderSeatOffsets,
   stepMotorcyclePhysics,
 } from './DrivableMotorcycleController';
@@ -358,5 +361,56 @@ describe('DrivableMotorcycleController', () => {
       expect(finalL).toBeGreaterThanOrEqual(1.55);
       expect(finalL).toBeLessThanOrEqual(1.77);
     }
+  });
+
+  it('ejects the rider on blunt high-speed wall or traffic collisions while ignoring gentle low-speed bumps', () => {
+    // Low-speed parking bump does not throw the rider off
+    expect(
+      evaluateMotorcycleCrash({
+        preCrashSpeed: 3.5,
+        intendedDist: 0.18,
+        actualDist: 0,
+        hitTraffic: false,
+        hitIndoorWall: false,
+      }).shouldFallOff
+    ).toBe(false);
+
+    // Glancing slide along a wall at speed (actualDist keeps >50% of intended) does not eject
+    expect(
+      evaluateMotorcycleCrash({
+        preCrashSpeed: 10,
+        intendedDist: 0.5,
+        actualDist: 0.35,
+        hitTraffic: false,
+        hitIndoorWall: false,
+      }).shouldFallOff
+    ).toBe(false);
+
+    // Blunt high-speed wall crash ejects rider with clamped HP damage
+    const wallCrash = evaluateMotorcycleCrash({
+      preCrashSpeed: MOTORCYCLE_WALL_CRASH_MIN_SPEED + 4.0,
+      intendedDist: 0.5,
+      actualDist: 0.04,
+      hitTraffic: false,
+      hitIndoorWall: false,
+    });
+    expect(wallCrash.shouldFallOff).toBe(true);
+    expect(wallCrash.isTrafficCrash).toBe(false);
+    expect(wallCrash.damage).toBeGreaterThanOrEqual(14);
+    expect(wallCrash.damage).toBeLessThanOrEqual(58);
+    expect(wallCrash.throwSpeed).toBeGreaterThanOrEqual(2.8);
+
+    // Street traffic impact ejects rider at lower speed threshold
+    const trafficCrash = evaluateMotorcycleCrash({
+      preCrashSpeed: MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED + 3.0,
+      intendedDist: 0.4,
+      actualDist: 0.25,
+      hitTraffic: true,
+      hitIndoorWall: false,
+    });
+    expect(trafficCrash.shouldFallOff).toBe(true);
+    expect(trafficCrash.isTrafficCrash).toBe(true);
+    expect(trafficCrash.damage).toBeGreaterThanOrEqual(14);
+    expect(trafficCrash.damage).toBeLessThanOrEqual(62);
   });
 });

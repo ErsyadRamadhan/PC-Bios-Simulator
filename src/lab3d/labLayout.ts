@@ -907,12 +907,18 @@ function getActiveCollidersForGround(
   glassDoorOpen: boolean,
   courtyardWcDoorsOpen: readonly boolean[],
   currentGroundY: number,
-  ignoreColliderIds?: ReadonlySet<string>
+  ignoreColliderIds?: ReadonlySet<string>,
+  currentX = 0,
+  currentZ = 0
 ): readonly AabbCollider2D[] {
+  const inUnikomBasement =
+    currentGroundY < COURTYARD_UPPER_Y - 1.9 &&
+    currentX < -45.0 + DIPATI_UKUR_SHIFT_X &&
+    currentZ < -50.0;
   const base =
     colliders === LAB_COLLIDERS && currentGroundY >= 3.0
       ? LAB_COURTYARD_L2_COLLIDERS
-      : colliders === LAB_COLLIDERS && currentGroundY < COURTYARD_UPPER_Y - 1.5
+      : colliders === LAB_COLLIDERS && inUnikomBasement
         ? LAB_BASEMENT_COLLIDERS
         : colliders === LAB_COLLIDERS
           ? [
@@ -959,7 +965,9 @@ export function resolvePlayerMovement(
     glassDoorOpen,
     courtyardWcDoorsOpen,
     currentGroundY,
-    ignoreColliderIds
+    ignoreColliderIds,
+    currentX,
+    currentZ
   );
   let nextX = currentX;
   let nextZ = currentZ;
@@ -993,7 +1001,10 @@ export function findSafeDismountPosition(
     LAB_COLLIDERS,
     glassDoorOpen,
     courtyardWcDoorsOpen,
-    currentGroundY
+    currentGroundY,
+    undefined,
+    bikeX,
+    bikeZ
   );
   const cosY = Math.cos(bikeYaw);
   const sinY = Math.sin(bikeYaw);

@@ -19,6 +19,7 @@ import {
   COURTYARD_WC_DOOR_COLLIDERS,
   LAB_COLLIDERS,
   LAB_COLLIDERS_DOOR_OPEN,
+  LAB_FLOOR_Y,
   ROOM_HEIGHT,
   getCourtyardGroundY,
   type AabbCollider2D,
@@ -439,7 +440,7 @@ export class ThirdPersonCameraController {
 
       // Lab classroom ceiling clamp
       if (ctx.playerInLabRoom && dy > 1e-6) {
-        const maxCeilY = ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
+        const maxCeilY = LAB_FLOOR_Y + ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
         if (oy < maxCeilY && ty > maxCeilY) {
           bestT = Math.min(bestT, (maxCeilY - oy) / dy);
         }
@@ -574,7 +575,7 @@ export class ThirdPersonCameraController {
       const minY = getCourtyardGroundY(pos.x, pos.z) + CAMERA_GROUND_CLEARANCE;
       if (pos.y < minY) pos.y = minY;
       if (ctx.playerInLabRoom) {
-        const maxY = ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
+        const maxY = LAB_FLOOR_Y + ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
         if (pos.y > maxY) pos.y = maxY;
       }
     } else {

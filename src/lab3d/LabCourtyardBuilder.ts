@@ -903,11 +903,11 @@ export function buildLabCourtyard(
   skyDomeHandle.mesh.position.set(-28, 6, -18);
   group.add(skyDomeHandle.mesh);
 
-  const courtyardHemi = new THREE.HemisphereLight(0xdcf0ff, 0x756452, 0.0);
+  const courtyardHemi = new THREE.HemisphereLight(0xe6eef6, 0x4a433c, 0.0);
   courtyardHemi.name = 'CourtyardDaylightHemi';
   group.add(courtyardHemi);
 
-  const courtyardSun = new THREE.DirectionalLight(0xfff5e0, 0.0);
+  const courtyardSun = new THREE.DirectionalLight(0xfff3de, 0.0);
   courtyardSun.name = 'CourtyardDaylightSun';
   courtyardSun.position.set(-20, 36, 36 + S * 0.6 + P * 0.55);
   courtyardSun.target.position.set(-2, 0, 23 + S * 0.6 + P * 0.55);
@@ -927,8 +927,8 @@ export function buildLabCourtyard(
   let lastSnappedSunX = Number.NaN;
   let lastSnappedSunZ = Number.NaN;
 
-  // Crisp azure sky bounce fill from opposite azimuth so shadowed walls/vehicles have rich color depth
-  const courtyardSkyBounce = new THREE.DirectionalLight(0x93c5fd, 0.0);
+  // Subtle neutral sky bounce fill from opposite azimuth so shadows stay deep and grounded
+  const courtyardSkyBounce = new THREE.DirectionalLight(0xb6c6dc, 0.0);
   courtyardSkyBounce.name = 'CourtyardSkyBounceFill';
   courtyardSkyBounce.position.set(22, 16, -16);
   courtyardSkyBounce.castShadow = false;
@@ -4523,10 +4523,10 @@ export function buildLabCourtyard(
       }
     }
 
-    // Unified Bandung outdoor daylight rig smoothly crossfaded with outdoorBlend (0 inside Lab, 1 across Kampus Dago / UNIKOM / Dipati Ukur / Betuah)
-    courtyardHemi.intensity = 0.95 * blend;
-    courtyardSun.intensity = glassDoorOpen ? Math.max(0.45, 1.55 * blend) : 1.55 * blend;
-    courtyardSkyBounce.intensity = 0.28 * blend;
+    // Grounded high-contrast Bandung outdoor daylight rig smoothly crossfaded with outdoorBlend
+    courtyardHemi.intensity = 0.46 * blend;
+    courtyardSun.intensity = glassDoorOpen ? Math.max(0.45, 1.28 * blend) : 1.28 * blend;
+    courtyardSkyBounce.intensity = 0.06 * blend;
 
     // Smoothly swing all 4 hinged UNIKOM Restroom Wing WC doors inward East (+Y)
     if (kampusInnerGroup.visible) {

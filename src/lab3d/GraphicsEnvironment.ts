@@ -54,21 +54,21 @@ export function createSceneEnvironmentMaps(
           varying vec3 vDir;
           void main() {
             float y = vDir.y;
-            vec3 zenith = vec3(0.08, 0.42, 0.96) * 1.62;
-            vec3 horizon = vec3(0.84, 0.91, 0.98) * 1.32;
-            vec3 foliage = vec3(0.16, 0.36, 0.14) * 1.05;
-            vec3 ground = vec3(0.34, 0.30, 0.23) * 0.82;
+            vec3 zenith = vec3(0.10, 0.34, 0.72) * 0.72;
+            vec3 horizon = vec3(0.68, 0.73, 0.78) * 0.68;
+            vec3 foliage = vec3(0.11, 0.24, 0.10) * 0.55;
+            vec3 ground = vec3(0.24, 0.21, 0.17) * 0.48;
             vec3 col;
             if (y >= 0.0) {
               col = mix(horizon, zenith, pow(clamp(y, 0.0, 1.0), 0.55));
             } else {
               col = mix(foliage, ground, clamp(-y * 2.4, 0.0, 1.0));
             }
-            // Sun highlight hotspot matching courtyardSun direction (-20, 32, 36)
+            // Crisp sun highlight hotspot matching courtyardSun direction (-20, 32, 36) without washing out matte shadows
             vec3 sunDir = normalize(vec3(-20.0, 32.0, 36.0));
             float sunDot = max(dot(vDir, sunDir), 0.0);
-            col += vec3(1.0, 0.94, 0.80) * pow(sunDot, 48.0) * 6.5;
-            col += vec3(1.0, 0.92, 0.78) * pow(sunDot, 6.0) * 0.65;
+            col += vec3(1.0, 0.94, 0.80) * pow(sunDot, 56.0) * 5.2;
+            col += vec3(1.0, 0.92, 0.78) * pow(sunDot, 8.0) * 0.28;
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -77,12 +77,12 @@ export function createSceneEnvironmentMaps(
       envScene.add(skyMesh);
       disposables.push(skyGeo, skyMat);
 
-      // Soft sunlit cloud bounce cards + bright campus facade bounce for glossy car/glass reflections
-      addPanel(new THREE.PlaneGeometry(16, 7), 0xfffdf6, 2.2, [-11, 14, 15], [0.65, -0.5, 0]);
-      addPanel(new THREE.PlaneGeometry(18, 6), 0xe6f2ff, 1.6, [13, 12, -10], [0.55, 2.3, 0]);
-      addPanel(new THREE.PlaneGeometry(20, 5), 0xdce8f8, 1.25, [0, 9, -18], [0.35, 0, 0]);
-      addPanel(new THREE.PlaneGeometry(14, 4), 0x3b6e2a, 0.55, [15, 2.5, 4], [0, -Math.PI / 2, 0]);
-      addPanel(new THREE.PlaneGeometry(14, 4), 0xe5e4dc, 0.75, [-15, 2.5, 4], [0, Math.PI / 2, 0]);
+      // Grounded cloud bounce cards + natural campus facade bounce for glossy car/glass reflections
+      addPanel(new THREE.PlaneGeometry(16, 7), 0xfffaf0, 0.85, [-11, 14, 15], [0.65, -0.5, 0]);
+      addPanel(new THREE.PlaneGeometry(18, 6), 0xdce6f2, 0.55, [13, 12, -10], [0.55, 2.3, 0]);
+      addPanel(new THREE.PlaneGeometry(20, 5), 0xcfdbe8, 0.45, [0, 9, -18], [0.35, 0, 0]);
+      addPanel(new THREE.PlaneGeometry(14, 4), 0x2d5422, 0.32, [15, 2.5, 4], [0, -Math.PI / 2, 0]);
+      addPanel(new THREE.PlaneGeometry(14, 4), 0xd4d0c5, 0.42, [-15, 2.5, 4], [0, Math.PI / 2, 0]);
     } else {
       // Indoor UNIKOM Lab studio reflection box (fluorescent ceiling tubes, cool walls, dark floor)
       const roomGeo = new THREE.BoxGeometry(16, 8, 18);

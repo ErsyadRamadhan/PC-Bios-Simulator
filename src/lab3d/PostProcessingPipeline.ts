@@ -73,11 +73,11 @@ const CinematicFinishShader = {
       float sat = maxC - minC;
       col = mix(vec3(luma), col, uSaturation + uVibrance * (1.0 - sat));
 
-      // Gentle warm sunlit highlights / crisp cool shadows split-tone
+      // Gentle warm sunlit highlights / neutral-deep shadows split-tone (keeps dark green foliage & bark earthy)
       float hiWeight = smoothstep(0.45, 0.95, luma);
       float shWeight = 1.0 - smoothstep(0.05, 0.5, luma);
       col += vec3(uWarmth, uWarmth * 0.45, -uWarmth * 0.4) * hiWeight;
-      col += vec3(-uWarmth * 0.35, 0.0, uWarmth * 0.55) * shWeight;
+      col += vec3(0.0, 0.0, uWarmth * 0.14) * shWeight;
 
       // Soft optical lens vignette
       vec2 centered = vUv * 2.0 - 1.0;
@@ -193,24 +193,24 @@ export function createPostProcessingPipeline(
         finishPass.uniforms.uContrast.value = 1.09;
         finishPass.uniforms.uWarmth.value = -0.01;
       } else if (currentMode === 'COURTYARD') {
-        // High HDR threshold so sunlit white stucco walls & benches stay crisp while colors pop vibrantly
-        bloomPass.threshold = 1.75;
-        bloomPass.strength = isUltra ? 0.19 : 0.14;
-        bloomPass.radius = 0.42;
-        finishPass.uniforms.uVignetteStrength.value = isUltra ? 0.11 : 0.09;
-        finishPass.uniforms.uSaturation.value = 1.24;
-        finishPass.uniforms.uVibrance.value = 0.34;
-        finishPass.uniforms.uContrast.value = 1.11;
-        finishPass.uniforms.uWarmth.value = 0.026;
+        // High HDR threshold + crisp filmic contrast so outdoor foliage, bark & pavers stay deep and grounded
+        bloomPass.threshold = 1.85;
+        bloomPass.strength = isUltra ? 0.14 : 0.10;
+        bloomPass.radius = 0.40;
+        finishPass.uniforms.uVignetteStrength.value = isUltra ? 0.13 : 0.11;
+        finishPass.uniforms.uSaturation.value = 1.14;
+        finishPass.uniforms.uVibrance.value = 0.22;
+        finishPass.uniforms.uContrast.value = 1.13;
+        finishPass.uniforms.uWarmth.value = 0.012;
       } else if (currentMode === 'BETUAH') {
-        bloomPass.threshold = 1.65;
-        bloomPass.strength = isUltra ? 0.19 : 0.14;
-        bloomPass.radius = 0.42;
-        finishPass.uniforms.uVignetteStrength.value = 0.1;
-        finishPass.uniforms.uSaturation.value = 1.22;
-        finishPass.uniforms.uVibrance.value = 0.3;
-        finishPass.uniforms.uContrast.value = 1.1;
-        finishPass.uniforms.uWarmth.value = 0.022;
+        bloomPass.threshold = 1.80;
+        bloomPass.strength = isUltra ? 0.14 : 0.10;
+        bloomPass.radius = 0.40;
+        finishPass.uniforms.uVignetteStrength.value = 0.11;
+        finishPass.uniforms.uSaturation.value = 1.14;
+        finishPass.uniforms.uVibrance.value = 0.22;
+        finishPass.uniforms.uContrast.value = 1.11;
+        finishPass.uniforms.uWarmth.value = 0.014;
       } else {
         // LAB interior: crisp readable monitors, rich color depth without pale haze
         bloomPass.threshold = 1.45;

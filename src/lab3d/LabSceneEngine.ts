@@ -8,7 +8,6 @@ import {
 } from '../audio/hitsRadioAudio';
 import { TrafficAudioEngine } from '../audio/trafficAudio';
 import {
-  computeBikeCrashDamage,
   computeVehicleHitDamage,
   type TrafficHitEvent,
 } from './StreetTrafficSystem';
@@ -128,6 +127,7 @@ import {
   MOTORCYCLE_NORMAL_TOP_SPEED,
   computeWorldYawFromBikeRoot,
   createInitialMotorcyclePhysics,
+  evaluateMotorcycleCrash,
   getRiderSeatOffsets,
   isMotorcyclePositionIndoors,
   stepMotorcyclePhysics,
@@ -781,6 +781,10 @@ export class LabSceneEngine {
     y: number;
     z: number;
     yaw: number;
+    tipCurrentRad?: number;
+    tipTargetRad?: number;
+    slideVelX?: number;
+    slideVelZ?: number;
   }> = [];
   private hoveredBikeCandidate:
     | { kind: 'REGISTRY'; entry: ParkedMotorcycleEntry }
@@ -904,7 +908,7 @@ export class LabSceneEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xc8ddef);
-    this.scene.fog = new THREE.Fog(0x9ad0fa, 115, 360);
+    this.scene.fog = new THREE.Fog(0xb8cadc, 115, 360);
 
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
@@ -4607,7 +4611,7 @@ export class LabSceneEngine {
   private applyRenderDistance(distance: number, inClub = false): void {
     const clamped = Math.max(50, Math.min(200, Math.round(distance)));
     if (!(this.scene.fog instanceof THREE.Fog)) {
-      this.scene.fog = new THREE.Fog(0x9ad0fa, clamped * 0.55, clamped * 1.48);
+      this.scene.fog = new THREE.Fog(0xb8cadc, clamped * 0.55, clamped * 1.48);
     }
     if (inClub) {
       this.scene.fog.color.setHex(0x07080d);
@@ -4675,14 +4679,14 @@ export class LabSceneEngine {
     this.scene.background = new THREE.Color(0x8cc8f8);
     this.applyRenderDistance(curRenderDistance, false);
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.setHex(0x9ad0fa);
+      this.scene.fog.color.setHex(0xb8cadc);
     }
     this.webglRenderer?.setClearColor(0x8cc8f8, 1);
     if (this.sceneEnvs) {
       this.scene.environment = inBetuah
         ? this.sceneEnvs.outdoorEnvMap
         : this.sceneEnvs.indoorEnvMap;
-      this.scene.environmentIntensity = inBetuah ? 0.96 : 0.54;
+      this.scene.environmentIntensity = inBetuah ? 0.38 : 0.54;
     }
     this.postProcess?.setMode(inBetuah ? 'BETUAH' : 'LAB');
     if (this.webglRenderer) {
@@ -5748,7 +5752,182 @@ export class LabSceneEngine {
       seated_pc_id: null,
       emote: null,
       bike: null,
+      hp: lab.playerHealth,
+      wasted: lab.playerWasted,
     });
+  }
+
+  private crashOffMotorcycle(options: {
+    throwVelX: number;
+    throwVelZ: number;
+    impactSpeed: number;
+    damage: number;
+    cause: string;
+    isCarImpact: boolean;
+    vehicleX?: number;
+    vehicleZ?: number;
+  }): void {
+    const bike = this.activeBike;
+    if (!bike) return;
+
+    const lab = useLabStore.getState();
+    const bikeX = bike.visual.root.position.x;
+    const bikeZ = bike.visual.root.position.z;
+    const bikeY = bike.groundY;
+    const bikeYaw = bike.physics.yaw;
+    const fallSide: 1 | -1 = bike.physics.leanZ >= 0 ? 1 : -1;
+
+    // Drop bike onto its side with a short realistic skid so player can pick it back up with E
+    bike.visual.setActiveState(false);
+    bike.visual.setBraking(false);
+    bike.visual.setPitch(0);
+    bike.visual.root.position.set(bikeX, bikeY, bikeZ);
+    bike.visual.root.rotation.y = bikeYaw;
+
+    this.reParkedBikes.push({
+      id: `reparked-${++this.nextReParkedBikeSeq}`,
+      variant: bike.variant,
+      bodyHex: bike.bodyHex,
+      visual: bike.visual,
+      x: bikeX,
+      y: bikeY,
+      z: bikeZ,
+      yaw: bikeYaw,
+      tipCurrentRad: bike.physics.leanZ,
+      tipTargetRad: fallSide * 1.24,
+      slideVelX: options.throwVelX * 0.32,
+      slideVelZ: options.throwVelZ * 0.32,
+    });
+    if (this.reParkedBikes.length > 24) {
+      const oldest = this.reParkedBikes.shift();
+      oldest?.visual.dispose();
+    }
+
+    this.activeBike = null;
+    this.lastBikeToggleMs = performance.now();
+    soundEngine.updateBikeEngine(false, 0, false);
+    this.trafficAudio.playImpactCrash(lab.audioVolume, lab.audioMuted);
+
+    const safeSpot = findSafeDismountPosition(
+      bikeX,
+      bikeZ,
+      bikeYaw,
+      bike.preMountPos.x,
+      bike.preMountPos.z,
+      lab.glassDoorOpen,
+      lab.courtyardWcDoorsOpen,
+      bikeY
+    );
+    const groundY = getCourtyardGroundY(safeSpot.x, safeSpot.z, bikeY);
+    this.playerPos.set(safeSpot.x, groundY + PLAYER_EYE_HEIGHT, safeSpot.z);
+    this.localAvatarYaw = bikeYaw;
+
+    const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
+    if (Math.abs(this.camera.fov - baseRoamingFov) > 0.05) {
+      this.camera.fov = baseRoamingFov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    lab.setRidingMotorcycle(null);
+    this.lastBikeHudSig = '';
+    this.bikeDamageCooldownSec = 1.2;
+
+    if (options.damage > 0) {
+      lab.applyPlayerDamage(options.damage, options.cause);
+    }
+    const postLab = useLabStore.getState();
+    if (postLab.playerWasted) {
+      soundEngine.playWastedSound();
+    }
+
+    this.triggerVehicleRagdoll({
+      impactVelX: options.throwVelX,
+      impactVelZ: options.throwVelZ,
+      speed: options.impactSpeed,
+      isCar: options.isCarImpact,
+      vehicleX: options.vehicleX ?? bikeX,
+      vehicleZ: options.vehicleZ ?? bikeZ,
+      pushOutX: safeSpot.x,
+      pushOutZ: safeSpot.z,
+    });
+
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z },
+      rotation: { yaw: bikeYaw, pitch: this.pitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+      emote: null,
+      bike: null,
+      hp: postLab.playerHealth,
+      wasted: postLab.playerWasted,
+    });
+  }
+
+  private updateFallenReParkedBikes(dtSec: number): void {
+    if (this.reParkedBikes.length === 0) return;
+    const lab = useLabStore.getState();
+    const tipAlpha = Math.min(1, dtSec * 8.5);
+    const slideDamp = Math.exp(-6.5 * dtSec);
+
+    for (let i = 0; i < this.reParkedBikes.length; i += 1) {
+      const parked = this.reParkedBikes[i];
+      const hasTip = parked.tipTargetRad !== undefined;
+      const vx = parked.slideVelX ?? 0;
+      const vz = parked.slideVelZ ?? 0;
+      const hasSlide = Math.abs(vx) > 0.02 || Math.abs(vz) > 0.02;
+      if (!hasTip && !hasSlide) continue;
+
+      if (hasSlide) {
+        const nextSlide = resolvePlayerMovement(
+          parked.x,
+          parked.z,
+          parked.x + vx * dtSec,
+          parked.z + vz * dtSec,
+          0.44,
+          undefined,
+          lab.glassDoorOpen,
+          lab.courtyardWcDoorsOpen,
+          parked.y,
+          PARKED_BIKE_COLLIDER_IDS
+        );
+        if (!isMotorcyclePositionIndoors(nextSlide.x, nextSlide.z)) {
+          parked.x = nextSlide.x;
+          parked.z = nextSlide.z;
+          parked.y = getCourtyardGroundY(parked.x, parked.z, parked.y);
+        }
+        parked.slideVelX = vx * slideDamp;
+        parked.slideVelZ = vz * slideDamp;
+        if (Math.hypot(parked.slideVelX, parked.slideVelZ) <= 0.03) {
+          parked.slideVelX = 0;
+          parked.slideVelZ = 0;
+        }
+      }
+
+      if (hasTip && parked.tipTargetRad !== undefined) {
+        const cur = parked.tipCurrentRad ?? 0;
+        const nextTip = THREE.MathUtils.lerp(cur, parked.tipTargetRad, tipAlpha);
+        parked.tipCurrentRad = nextTip;
+        parked.visual.setLean(nextTip);
+        const liftY = Math.min(0.14, Math.abs(nextTip) * 0.11);
+        parked.visual.root.position.set(parked.x, parked.y + liftY, parked.z);
+        if (Math.abs(parked.tipTargetRad - nextTip) < 0.01) {
+          parked.visual.setLean(parked.tipTargetRad);
+          parked.visual.root.position.set(
+            parked.x,
+            parked.y + Math.min(0.14, Math.abs(parked.tipTargetRad) * 0.11),
+            parked.z
+          );
+          parked.tipTargetRad = undefined;
+        }
+      } else {
+        const cur = parked.tipCurrentRad ?? 0;
+        parked.visual.root.position.set(
+          parked.x,
+          parked.y + Math.min(0.14, Math.abs(cur) * 0.11),
+          parked.z
+        );
+      }
+    }
   }
 
   private updateMotorcycleDriving(dtSec: number): void {
@@ -5824,47 +6003,50 @@ export class LabSceneEngine {
       nextZ = trafficHit ? trafficHit.z : resolvedStatic.z;
 
       const preCrashSpeed = Math.abs(bike.physics.speed);
-      if (isMotorcyclePositionIndoors(nextX, nextZ)) {
+      const hitIndoorWall = isMotorcyclePositionIndoors(nextX, nextZ);
+      let actualDist = 0;
+      if (hitIndoorWall) {
         nextX = prevX;
         nextZ = prevZ;
         bike.physics.speed *= 0.15;
       } else {
-        const actualDist = Math.hypot(nextX - prevX, nextZ - prevZ);
+        actualDist = Math.hypot(nextX - prevX, nextZ - prevZ);
         if (intendedDist > 0.01 && actualDist < intendedDist * 0.35) {
           bike.physics.speed *= 0.25;
         }
       }
 
-      if (
-        trafficHit?.blocked &&
-        preCrashSpeed >= 5.5 &&
-        this.bikeDamageCooldownSec <= 0 &&
-        !storeNow.playerWasted
-      ) {
-        const crashDamage = computeBikeCrashDamage(preCrashSpeed);
-        if (crashDamage > 0) {
-          this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
-          storeNow.applyPlayerDamage(crashDamage, 'Tabrakan Motor di Jl. Dipati Ukur');
-          this.bikeDamageCooldownSec = 1.2;
-          if (useLabStore.getState().playerWasted) {
-            soundEngine.playWastedSound();
-            const bikeYaw = bike.physics.yaw;
-            const fwdThrowX = -Math.sin(bikeYaw) * Math.min(4.2, preCrashSpeed * 0.4);
-            const fwdThrowZ = -Math.cos(bikeYaw) * Math.min(4.2, preCrashSpeed * 0.4);
-            this.dismountMotorcycle();
-            this.triggerVehicleRagdoll({
-              impactVelX: fwdThrowX,
-              impactVelZ: fwdThrowZ,
-              speed: preCrashSpeed,
-              isCar: true,
-              vehicleX: nextX,
-              vehicleZ: nextZ,
-              pushOutX: this.playerPos.x,
-              pushOutZ: this.playerPos.z,
-            });
-            return;
-          }
-        }
+      const crash = evaluateMotorcycleCrash({
+        preCrashSpeed,
+        intendedDist,
+        actualDist,
+        hitTraffic: Boolean(trafficHit?.blocked),
+        hitIndoorWall,
+      });
+      if (crash.shouldFallOff && !storeNow.playerWasted) {
+        const bikeYaw = bike.physics.yaw;
+        const fwdX = -Math.sin(bikeYaw);
+        const fwdZ = -Math.cos(bikeYaw);
+        const sideSign = bike.physics.leanZ >= 0 ? 1 : -1;
+        const sideX = Math.cos(bikeYaw) * sideSign;
+        const sideZ = -Math.sin(bikeYaw) * sideSign;
+        const throwVelX = crash.isTrafficCrash
+          ? fwdX * crash.throwSpeed * 0.75 + sideX * 1.4
+          : -fwdX * crash.throwSpeed * 0.42 + sideX * crash.throwSpeed * 0.72;
+        const throwVelZ = crash.isTrafficCrash
+          ? fwdZ * crash.throwSpeed * 0.75 + sideZ * 1.4
+          : -fwdZ * crash.throwSpeed * 0.42 + sideZ * crash.throwSpeed * 0.72;
+        this.crashOffMotorcycle({
+          throwVelX,
+          throwVelZ,
+          impactSpeed: preCrashSpeed,
+          damage: crash.damage,
+          cause: crash.cause,
+          isCarImpact: crash.isTrafficCrash,
+          vehicleX: nextX,
+          vehicleZ: nextZ,
+        });
+        return;
       }
     }
 
@@ -6442,6 +6624,7 @@ export class LabSceneEngine {
         activeLocalPunch
       );
       this.updateBetuahFoods(dtSec);
+      this.updateFallenReParkedBikes(dtSec);
       if (
         lab.interactionMode === 'ROAMING' ||
         lab.interactionMode === 'WORKSTATION' ||
@@ -6774,17 +6957,16 @@ export class LabSceneEngine {
             ? 'Tertabrak Mobil di Jl. Dipati Ukur'
             : 'Tertabrak Motor di Jl. Dipati Ukur';
           if (this.activeBike) {
-            this.activeBike.physics.speed *= 0.3;
-            if (this.bikeDamageCooldownSec <= 0) {
-              this.trafficAudio.playImpactCrash(lab.audioVolume, trafficAudioMuted);
-              lab.applyPlayerDamage(Math.round(hitDamage * 0.75), cause);
-              this.bikeDamageCooldownSec = 1.1;
-              if (useLabStore.getState().playerWasted) {
-                soundEngine.playWastedSound();
-                this.dismountMotorcycle();
-                this.triggerVehicleRagdoll(trafficRes.hit);
-              }
-            }
+            this.crashOffMotorcycle({
+              throwVelX: trafficRes.hit.impactVelX,
+              throwVelZ: trafficRes.hit.impactVelZ,
+              impactSpeed: trafficRes.hit.speed,
+              damage: Math.round(hitDamage * 0.85),
+              cause,
+              isCarImpact: trafficRes.hit.isCar,
+              vehicleX: trafficRes.hit.vehicleX,
+              vehicleZ: trafficRes.hit.vehicleZ,
+            });
           } else {
             this.trafficAudio.playImpactCrash(lab.audioVolume, trafficAudioMuted);
             lab.applyPlayerDamage(hitDamage, cause);
@@ -6817,7 +6999,7 @@ export class LabSceneEngine {
               this.scene.environment = targetEnvMap;
             }
             const indoorEnvInt = lab.mainPowerOn && lab.ceilingLightsOn ? 0.54 : 0.22;
-            this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.88, outdoorBlend);
+            this.scene.environmentIntensity = THREE.MathUtils.lerp(indoorEnvInt, 0.36, outdoorBlend);
             this.postProcess?.setMode(
               outdoorBlend >= 0.35
                 ? lab.activeLocation === 'BETUAH'
@@ -6826,14 +7008,14 @@ export class LabSceneEngine {
                 : 'LAB'
             );
             if (this.webglRenderer) {
-              this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.03, 1.08, outdoorBlend);
+              this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.02, 0.96, outdoorBlend);
             }
           }
           if (this.scene.fog instanceof THREE.Fog) {
             this.scene.fog.color.setRGB(
-              THREE.MathUtils.lerp(0xa4 / 255, 0x94 / 255, outdoorBlend),
-              THREE.MathUtils.lerp(0xd2 / 255, 0xcc / 255, outdoorBlend),
-              THREE.MathUtils.lerp(0xf8 / 255, 0xfc / 255, outdoorBlend)
+              THREE.MathUtils.lerp(0xb8 / 255, 0xb8 / 255, outdoorBlend),
+              THREE.MathUtils.lerp(0xca / 255, 0xca / 255, outdoorBlend),
+              THREE.MathUtils.lerp(0xdc / 255, 0xdc / 255, outdoorBlend)
             );
           }
         }
@@ -6955,12 +7137,15 @@ export class LabSceneEngine {
             this.scene.background = new THREE.Color(0x8cc8f8);
             this.applyRenderDistance(lab.renderDistance, false);
             if (this.scene.fog instanceof THREE.Fog) {
-              this.scene.fog.color.setHex(0x9ad0fa);
+              this.scene.fog.color.setHex(0xb8cadc);
             }
             this.webglRenderer?.setClearColor(0x8cc8f8, 1);
             if (this.sceneEnvs) {
               this.scene.environment = this.sceneEnvs.outdoorEnvMap;
-              this.scene.environmentIntensity = 0.96;
+              this.scene.environmentIntensity = 0.38;
+            }
+            if (this.webglRenderer) {
+              this.webglRenderer.toneMappingExposure = 0.98;
             }
             this.postProcess?.setMode('BETUAH');
           }

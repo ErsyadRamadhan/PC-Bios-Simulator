@@ -333,3 +333,60 @@ export function isMotorcyclePositionIndoors(x: number, z: number): boolean {
   }
   return false;
 }
+
+export const MOTORCYCLE_WALL_CRASH_MIN_SPEED = 7.2; // ~26 km/h blunt obstacle/wall crash
+export const MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED = 4.8; // ~17 km/h street traffic impact
+
+export interface MotorcycleCrashInput {
+  preCrashSpeed: number;
+  intendedDist: number;
+  actualDist: number;
+  hitTraffic: boolean;
+  hitIndoorWall: boolean;
+}
+
+export interface MotorcycleCrashResult {
+  shouldFallOff: boolean;
+  damage: number;
+  cause: string;
+  throwSpeed: number;
+  isTrafficCrash: boolean;
+}
+
+/**
+ * Evaluates whether a motorcycle impact is severe enough to eject the rider off the bike
+ * into a ragdoll fall, returning calibrated HP damage and throw speed.
+ */
+export function evaluateMotorcycleCrash(input: MotorcycleCrashInput): MotorcycleCrashResult {
+  const speed = Math.abs(Number.isFinite(input.preCrashSpeed) ? input.preCrashSpeed : 0);
+  const blockedRatio =
+    input.intendedDist > 0.01 ? 1 - Math.max(0, input.actualDist) / input.intendedDist : 0;
+
+  if (input.hitTraffic && speed >= MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED) {
+    return {
+      shouldFallOff: true,
+      damage: Math.round(THREE.MathUtils.clamp((speed - 3.5) * 3.8, 14, 62)),
+      cause: 'Tabrakan Motor di Jl. Dipati Ukur',
+      throwSpeed: THREE.MathUtils.clamp(speed * 0.52, 2.6, 5.8),
+      isTrafficCrash: true,
+    };
+  }
+
+  if ((input.hitIndoorWall || blockedRatio >= 0.65) && speed >= MOTORCYCLE_WALL_CRASH_MIN_SPEED) {
+    return {
+      shouldFallOff: true,
+      damage: Math.round(THREE.MathUtils.clamp((speed - 5.5) * 3.5, 14, 58)),
+      cause: 'Kecelakaan Motor (Menabrak Pembatas)',
+      throwSpeed: THREE.MathUtils.clamp(speed * 0.48, 2.8, 5.4),
+      isTrafficCrash: false,
+    };
+  }
+
+  return {
+    shouldFallOff: false,
+    damage: 0,
+    cause: '',
+    throwSpeed: 0,
+    isTrafficCrash: false,
+  };
+}

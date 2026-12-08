@@ -659,6 +659,33 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
       if (o instanceof THREE.Mesh) mixueMeshCount += 1;
     });
     expect(mixueMeshCount).toBeGreaterThanOrEqual(70);
+    // Compact photo-accurate single-ruko width (~6.0m, z = -154.6 .. -160.6)
+    const mixueBox = new THREE.Box3().setFromObject(mixuePahlawan);
+    const mixueWidth = mixueBox.max.z - mixueBox.min.z;
+    expect(mixueWidth).toBeGreaterThanOrEqual(5.4);
+    expect(mixueWidth).toBeLessThanOrEqual(6.4);
+    expect(mixueBox.min.z).toBeGreaterThanOrEqual(-160.8);
+    expect(mixueBox.max.z).toBeLessThanOrEqual(-154.5);
+    // 1:1 photo-detailed walk-in Hannara (L2) + Galeri Pesta / webstation (Mid) + Soto Padang Uda Ujang (L1)
+    const hannaraUdaUjang = row.cullZones[0].group.getObjectByName('HannaraUdaUjangBuilding')!;
+    expect(hannaraUdaUjang).toBeDefined();
+    expect(hannaraUdaUjang.getObjectByName('HannaraTopSign')).toBeDefined();
+    expect(hannaraUdaUjang.getObjectByName('HannaraKontrakBalcony')).toBeDefined();
+    expect(hannaraUdaUjang.getObjectByName('GaleriPestaWebstationSign')).toBeDefined();
+    expect(hannaraUdaUjang.getObjectByName('UdaUjangFasciaAndFoodBanner')).toBeDefined();
+    expect(hannaraUdaUjang.getObjectByName('UdaUjangApronAndOutdoorDining')).toBeDefined();
+    expect(hannaraUdaUjang.getObjectByName('UdaUjangWalkInInterior')).toBeDefined();
+    let huMeshCount = 0;
+    hannaraUdaUjang.traverse((o) => {
+      if (o instanceof THREE.Mesh) huMeshCount += 1;
+    });
+    expect(huMeshCount).toBeGreaterThanOrEqual(80);
+    const huBox = new THREE.Box3().setFromObject(hannaraUdaUjang);
+    const huWidth = huBox.max.z - huBox.min.z;
+    expect(huWidth).toBeGreaterThanOrEqual(5.4);
+    expect(huWidth).toBeLessThanOrEqual(6.4);
+    expect(huBox.min.z).toBeGreaterThanOrEqual(-166.8);
+    expect(huBox.max.z).toBeLessThanOrEqual(-160.5);
     // Tall 4-story RedDoorz / Kabobs / Blue ACP NSP tower (~13.8m tall)
     expect(box2.max.y - swY).toBeGreaterThanOrEqual(13.0);
     // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)

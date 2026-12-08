@@ -1646,29 +1646,54 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     ).toBe(-46.2 + sx);
     expect(PARKED_BIKE_COLLIDER_IDS.has('kebab-monster-scooters-n')).toBe(true);
 
-    // 10. Walk-in Mixue + Pahlawan Gadget: sidewalk -> open porch & center glass doorway (-160.3) at SW_Y, while bar tables, flanking glass, counter, cones & red pole block cleanly
-    expect(getCourtyardGroundY(-52.8 + sx, -160.3)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    // 10. Walk-in Mixue + Pahlawan Gadget (compact 6.0m bay): sidewalk -> open porch & center glass doorway (-157.6) at SW_Y, while bar tables, flanking glass, counter, cones & red pole block cleanly
+    expect(getCourtyardGroundY(-52.8 + sx, -157.6)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
     expect(
-      resolvePlayerMovement(-46.2 + sx, -160.3, -52.8 + sx, -160.3, PLAYER_RADIUS, LAB_COLLIDERS, true)
-    ).toEqual({ x: -52.8 + sx, z: -160.3 });
+      resolvePlayerMovement(-46.2 + sx, -157.6, -52.8 + sx, -157.6, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -52.8 + sx, z: -157.6 });
     expect(
-      resolvePlayerMovement(-52.8 + sx, -160.3, -54.0 + sx, -160.3, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+      resolvePlayerMovement(-52.8 + sx, -157.6, -54.0 + sx, -157.6, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-52.8 + sx);
     expect(
-      resolvePlayerMovement(-50.0 + sx, -160.3, -50.0 + sx, -155.4, PLAYER_RADIUS, LAB_COLLIDERS, true).z
-    ).toBe(-160.3);
+      resolvePlayerMovement(-50.0 + sx, -157.6, -50.0 + sx, -155.2, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-157.6);
     expect(
-      resolvePlayerMovement(-50.0 + sx, -160.3, -50.0 + sx, -165.0, PLAYER_RADIUS, LAB_COLLIDERS, true).z
-    ).toBe(-160.3);
+      resolvePlayerMovement(-50.0 + sx, -157.6, -50.0 + sx, -160.0, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-157.6);
     expect(
-      resolvePlayerMovement(-50.5 + sx, -157.5, -51.7 + sx, -157.5, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+      resolvePlayerMovement(-50.5 + sx, -155.9, -51.7 + sx, -155.9, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-50.5 + sx);
     expect(
-      resolvePlayerMovement(-46.2 + sx, -162.8, -47.6 + sx, -162.8, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+      resolvePlayerMovement(-46.2 + sx, -159.35, -47.6 + sx, -159.35, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-46.2 + sx);
     expect(
-      resolvePlayerMovement(-46.2 + sx, -165.65, -47.32 + sx, -165.65, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+      resolvePlayerMovement(-46.2 + sx, -160.48, -47.32 + sx, -160.48, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-46.2 + sx);
     expect(PARKED_BIKE_COLLIDER_IDS.has('mixue-scooters-s')).toBe(true);
+
+    // 11. Walk-in Hannara (L2) + Soto Padang Uda Ujang (L1) (compact 6.0m bay): sidewalk -> open dining aisle (-163.6) at SW_Y, while outdoor tables, interior tables, rear kitchen, front scooter & green cone block cleanly
+    expect(getCourtyardGroundY(-53.5 + sx, -163.6)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -163.6, -53.8 + sx, -163.6, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -53.8 + sx, z: -163.6 });
+    expect(
+      resolvePlayerMovement(-53.8 + sx, -163.6, -54.8 + sx, -163.6, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-53.8 + sx);
+    expect(
+      resolvePlayerMovement(-49.15 + sx, -163.6, -49.15 + sx, -161.85, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-163.6);
+    expect(
+      resolvePlayerMovement(-49.15 + sx, -163.6, -49.15 + sx, -165.35, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-163.6);
+    expect(
+      resolvePlayerMovement(-52.0 + sx, -163.6, -52.0 + sx, -162.0, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-163.6);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -165.45, -47.55 + sx, -165.45, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -161.35, -46.9 + sx, -161.35, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('uda-ujang-front-scooter')).toBe(true);
   });
 });

@@ -255,7 +255,9 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const onKebabMonster =
       x >= -53.7 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -154.4 && z <= -148.8;
     const onMixue =
-      x >= -55.8 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -165.8 && z <= -154.7;
+      x >= -55.8 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -160.5 && z <= -154.7;
+    const onHannaraUdaUjang =
+      x >= -56.4 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -166.5 && z <= -160.7;
     return (
       onDipatiSidewalk ||
       onUnikomPlaza ||
@@ -263,7 +265,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       onWarungSpg ||
       onWarkopSukaRasa ||
       onKebabMonster ||
-      onMixue
+      onMixue ||
+      onHannaraUdaUjang
     )
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
@@ -775,7 +778,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     minZ: tz - 0.34,
     maxZ: tz + 0.34,
   })),
-  ...([70, -158, -172, -192, -210, -228, -247.5, -272.0] as const).map((tz, idx) => ({
+  ...([70, -172, -182.0, -192, -210, -228, -247.5, -272.0] as const).map((tz, idx) => ({
     id: `dipati-west-tree-${idx}`,
     minX: -46.65 - 0.34 + DIPATI_UKUR_SHIFT_X,
     maxX: -46.65 + 0.34 + DIPATI_UKUR_SHIFT_X,
@@ -812,17 +815,26 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'kebab-monster-north-interior-wall', minX: -54.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -154.7, maxZ: -154.35 },
   { id: 'kebab-monster-green-sign-pole', minX: -47.72 + DIPATI_UKUR_SHIFT_X, maxX: -47.38 + DIPATI_UKUR_SHIFT_X, minZ: -153.82, maxZ: -153.48 },
   { id: 'kebab-monster-scooters-n', minX: -48.1 + DIPATI_UKUR_SHIFT_X, maxX: -46.85 + DIPATI_UKUR_SHIFT_X, minZ: -154.4, maxZ: -152.7 },
-  // Walk-in Mixue + Pahlawan Gadget (world z = -166.0 .. -154.6; open porch & center glass doorway z = -161.25 .. -159.35)
-  { id: 'mixue-bar-table-south', minX: -51.4 + DIPATI_UKUR_SHIFT_X, maxX: -48.3 + DIPATI_UKUR_SHIFT_X, minZ: -156.0, maxZ: -154.7 },
-  { id: 'mixue-bar-table-north', minX: -51.4 + DIPATI_UKUR_SHIFT_X, maxX: -48.3 + DIPATI_UKUR_SHIFT_X, minZ: -165.8, maxZ: -164.1 },
-  { id: 'mixue-glass-front-south', minX: -51.9 + DIPATI_UKUR_SHIFT_X, maxX: -51.45 + DIPATI_UKUR_SHIFT_X, minZ: -159.35, maxZ: -154.7 },
-  { id: 'mixue-glass-front-north', minX: -51.9 + DIPATI_UKUR_SHIFT_X, maxX: -51.45 + DIPATI_UKUR_SHIFT_X, minZ: -165.8, maxZ: -161.25 },
-  { id: 'mixue-rear-counter', minX: -56.0 + DIPATI_UKUR_SHIFT_X, maxX: -53.4 + DIPATI_UKUR_SHIFT_X, minZ: -165.8, maxZ: -154.7 },
-  { id: 'mixue-party-wall-north', minX: -56.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -166.15, maxZ: -165.85 },
-  { id: 'mixue-no-parking-cones', minX: -48.1 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -164.4, maxZ: -161.1 },
-  { id: 'mixue-red-pole', minX: -47.52 + DIPATI_UKUR_SHIFT_X, maxX: -47.12 + DIPATI_UKUR_SHIFT_X, minZ: -165.85, maxZ: -165.45 },
-  { id: 'mixue-scooters-s', minX: -48.1 + DIPATI_UKUR_SHIFT_X, maxX: -46.85 + DIPATI_UKUR_SHIFT_X, minZ: -158.9, maxZ: -154.9 },
-  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -166.0 },
+  // Walk-in Mixue + Pahlawan Gadget (world z = -160.6 .. -154.6; open porch & center glass doorway z = -158.45 .. -156.75)
+  { id: 'mixue-bar-table-south', minX: -51.4 + DIPATI_UKUR_SHIFT_X, maxX: -48.3 + DIPATI_UKUR_SHIFT_X, minZ: -155.7, maxZ: -154.7 },
+  { id: 'mixue-bar-table-north', minX: -51.4 + DIPATI_UKUR_SHIFT_X, maxX: -48.3 + DIPATI_UKUR_SHIFT_X, minZ: -160.5, maxZ: -159.5 },
+  { id: 'mixue-glass-front-south', minX: -51.9 + DIPATI_UKUR_SHIFT_X, maxX: -51.45 + DIPATI_UKUR_SHIFT_X, minZ: -156.75, maxZ: -154.7 },
+  { id: 'mixue-glass-front-north', minX: -51.9 + DIPATI_UKUR_SHIFT_X, maxX: -51.45 + DIPATI_UKUR_SHIFT_X, minZ: -160.5, maxZ: -158.45 },
+  { id: 'mixue-rear-counter', minX: -56.0 + DIPATI_UKUR_SHIFT_X, maxX: -53.4 + DIPATI_UKUR_SHIFT_X, minZ: -160.5, maxZ: -154.7 },
+  { id: 'mixue-party-wall-north', minX: -56.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -160.75, maxZ: -160.45 },
+  { id: 'mixue-no-parking-cones', minX: -48.1 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -160.3, maxZ: -158.45 },
+  { id: 'mixue-red-pole', minX: -47.52 + DIPATI_UKUR_SHIFT_X, maxX: -47.12 + DIPATI_UKUR_SHIFT_X, minZ: -160.68, maxZ: -160.28 },
+  { id: 'mixue-scooters-s', minX: -48.1 + DIPATI_UKUR_SHIFT_X, maxX: -46.85 + DIPATI_UKUR_SHIFT_X, minZ: -156.7, maxZ: -154.75 },
+  // Walk-in Hannara (L2) + Soto Padang Uda Ujang (L1) (world z = -166.6 .. -160.6; open center entrance & dining aisle z = -164.45 .. -162.8)
+  { id: 'uda-ujang-front-table-south', minX: -49.85 + DIPATI_UKUR_SHIFT_X, maxX: -48.45 + DIPATI_UKUR_SHIFT_X, minZ: -162.7, maxZ: -161.0 },
+  { id: 'uda-ujang-front-table-north', minX: -49.85 + DIPATI_UKUR_SHIFT_X, maxX: -48.45 + DIPATI_UKUR_SHIFT_X, minZ: -166.2, maxZ: -164.5 },
+  { id: 'uda-ujang-interior-tables-south', minX: -53.8 + DIPATI_UKUR_SHIFT_X, maxX: -51.1 + DIPATI_UKUR_SHIFT_X, minZ: -162.8, maxZ: -160.8 },
+  { id: 'uda-ujang-interior-table-north', minX: -53.2 + DIPATI_UKUR_SHIFT_X, maxX: -51.4 + DIPATI_UKUR_SHIFT_X, minZ: -166.3, maxZ: -164.5 },
+  { id: 'uda-ujang-rear-kitchen', minX: -56.6 + DIPATI_UKUR_SHIFT_X, maxX: -54.5 + DIPATI_UKUR_SHIFT_X, minZ: -166.5, maxZ: -160.7 },
+  { id: 'uda-ujang-party-wall-north', minX: -56.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.6 + DIPATI_UKUR_SHIFT_X, minZ: -166.75, maxZ: -166.45 },
+  { id: 'uda-ujang-front-scooter', minX: -48.2 + DIPATI_UKUR_SHIFT_X, maxX: -46.9 + DIPATI_UKUR_SHIFT_X, minZ: -166.15, maxZ: -164.75 },
+  { id: 'uda-ujang-green-cone', minX: -47.15 + DIPATI_UKUR_SHIFT_X, maxX: -46.65 + DIPATI_UKUR_SHIFT_X, minZ: -161.6, maxZ: -161.1 },
+  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -166.6 },
   { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -264.4 },
   // Parked scooter clusters flanking the open 2.4m central walkway between the 2 orange cones into Warmindo Betuah (-260.2..-257.8)
   { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -257.8, maxZ: -253.2 },
@@ -1048,6 +1060,7 @@ export const PARKED_BIKE_COLLIDER_IDS: ReadonlySet<string> = new Set([
   'warkop-suka-rasa-scooters-n',
   'kebab-monster-scooters-n',
   'mixue-scooters-s',
+  'uda-ujang-front-scooter',
 ]);
 
 function colliderPenetration(x: number, z: number, radius: number, c: AabbCollider2D): number {

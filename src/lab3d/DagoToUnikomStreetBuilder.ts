@@ -3950,7 +3950,7 @@ export function buildDagoToUnikomStreetCorridor(
   }
 
   // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building, Harald Barbershop, inDrive gantry & real 3D Warmindo Betuah [-250..-270] completely clear!)
-  const westSideTrees: number[] = [70, -158, -172, -192, -210, -228, -247.5, -272.0];
+  const westSideTrees: number[] = [70, -172, -182.0, -192, -210, -228, -247.5, -272.0];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);

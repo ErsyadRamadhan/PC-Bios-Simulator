@@ -837,6 +837,8 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(indo.group.getObjectByName('IndomaretRoadsidePoleSign')).toBeDefined();
     expect(indo.group.getObjectByName('IndomaretGlazedStorefront')).toBeDefined();
     expect(indo.group.getObjectByName('IndomaretCoveredStaircase')).toBeDefined();
+    expect(indo.group.getObjectByName('IndomaretNorthSeatingPavilion')).toBeDefined();
+    expect(indo.group.getObjectByName('IndomaretYummyChoiceBoards')).toBeDefined();
     expect(indo.bikeSlots.length).toBeGreaterThanOrEqual(10);
 
     const bounds = new THREE.Box3().setFromObject(indo.group);

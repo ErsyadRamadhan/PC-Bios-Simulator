@@ -758,7 +758,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     minZ: tz - 0.4,
     maxZ: tz + 0.4,
   })),
-  { id: 'indomaret-du-scooters-north', minX: -26.0 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -159.0, maxZ: -154.2 },
+  { id: 'indomaret-du-north-pavilion', minX: -26.2 + DIPATI_UKUR_SHIFT_X, maxX: -21.2 + DIPATI_UKUR_SHIFT_X, minZ: -161.0, maxZ: -158.0 },
+  { id: 'indomaret-du-scooters-north', minX: -25.8 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -157.8, maxZ: -153.8 },
   { id: 'indomaret-du-scooters-south', minX: -25.0 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -151.0, maxZ: -146.4 },
   { id: 'indomaret-du-scooters-pole', minX: -28.3 + DIPATI_UKUR_SHIFT_X, maxX: -26.7 + DIPATI_UKUR_SHIFT_X, minZ: -148.0, maxZ: -145.8 },
   // Halte Trans Metro Bandung (TMB) shelter bench & glass backwall on East sidewalk (leaves 1.85m sidewalk West of it clear)

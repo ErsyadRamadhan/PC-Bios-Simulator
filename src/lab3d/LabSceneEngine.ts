@@ -5012,9 +5012,30 @@ export class LabSceneEngine {
           PLAYER_RADIUS,
           currentGroundY + this.jumpOffsetY
         );
-        const resolved = trafficHitRes
+        let resolved = trafficHitRes
           ? { x: trafficHitRes.x, z: trafficHitRes.z }
           : resolvedStatic;
+        if (!this.activeBike && this.reParkedBikes.length > 0) {
+          const bikeRes = this.resolveReParkedBikeCollision(
+            resolved.x,
+            resolved.z,
+            currentGroundY + this.jumpOffsetY,
+            PLAYER_RADIUS
+          );
+          if (bikeRes.blocked) {
+            resolved = resolvePlayerMovement(
+              resolved.x,
+              resolved.z,
+              bikeRes.x,
+              bikeRes.z,
+              undefined,
+              undefined,
+              glassDoorOpen,
+              courtyardWcDoorsOpen,
+              currentGroundY
+            );
+          }
+        }
         if (this.isAirborne) {
           if (Math.abs(dx) > 1e-4 && Math.abs(resolved.x - prevX) < 1e-4) this.airVelX = 0;
           if (Math.abs(dz) > 1e-4 && Math.abs(resolved.z - prevZ) < 1e-4) this.airVelZ = 0;
@@ -5830,6 +5851,38 @@ export class LabSceneEngine {
         this.reParkedBikes.splice(i, 1);
       }
     }
+  }
+
+  private resolveReParkedBikeCollision(
+    x: number,
+    z: number,
+    groundY: number,
+    radius: number
+  ): { x: number; z: number; blocked: boolean } {
+    let rx = x;
+    let rz = z;
+    let blocked = false;
+    const minDist = radius + 0.42;
+    const minDistSq = minDist * minDist;
+    for (let i = 0; i < this.reParkedBikes.length; i += 1) {
+      const entry = this.reParkedBikes[i];
+      if (Math.abs(entry.y - groundY) > 1.25) continue;
+      const dx = rx - entry.x;
+      const dz = rz - entry.z;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minDistSq) {
+        blocked = true;
+        if (distSq > 1e-8) {
+          const dist = Math.sqrt(distSq);
+          const push = minDist - dist;
+          rx += (dx / dist) * push;
+          rz += (dz / dist) * push;
+        } else {
+          rx += minDist;
+        }
+      }
+    }
+    return { x: rx, z: rz, blocked };
   }
 
   private dismountMotorcycle(options?: { skipSpawnReparked?: boolean; skipBroadcast?: boolean }): void {

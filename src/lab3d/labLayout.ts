@@ -509,6 +509,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'veranda-bikes-2', minX: 4.1, maxX: 6.5, minZ: 11.0, maxZ: 12.3 },
   // Light Blue "Tempat HIMA UNIKOM" building flush South of Unikommart (z = 3.8..11.2, opens South onto Lorong HIMA)
   { id: 'old-terracotta-building', minX: -23.2, maxX: -10.2, minZ: 3.8, maxZ: 11.2 },
+  // Concrete bench in front of Tempat HIMA UNIKOM
+  { id: 'hima-front-bench', minX: -17.0, maxX: -15.2, minZ: 11.18, maxZ: 11.66 },
   // Open LORONG rear Fotokopi & Kios Kopi Kampus enclosure + counter + photocopier
   { id: 'lorong-kios-north-wall', minX: -11.8, maxX: -7.5, minZ: -1.85, maxZ: -1.45 },
   { id: 'lorong-kios-west-wall', minX: -11.8, maxX: -11.45, minZ: -1.6, maxZ: 4.2 },
@@ -530,6 +532,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'pos-satpam-wall-east', minX: -13.28, maxX: -13.0, minZ: 17.5 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-wall-south', minX: -17.0, maxX: -13.0, minZ: 24.52 + COURTYARD_SOUTH_OFFSET, maxZ: 24.85 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-desk', minX: -15.7, maxX: -13.5, minZ: 22.15 + COURTYARD_SOUTH_OFFSET, maxZ: 23.05 + COURTYARD_SOUTH_OFFSET },
+  { id: 'pos-satpam-waiting-chairs', minX: -16.65, maxX: -14.74, minZ: 24.18 + COURTYARD_SOUTH_OFFSET, maxZ: 24.72 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-terracotta-annex', minX: -17.05, maxX: -16.65, minZ: 19.1, maxZ: 25.2 },
   { id: 'hits-radio-alcove-brio', minX: -21.65, maxX: -18.0, minZ: 20.75, maxZ: 22.45 },
   { id: 'hits-radio-alcove-scooters', minX: -18.65, maxX: -17.18, minZ: 23.85, maxZ: 25.15 },
@@ -574,7 +577,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Single LAPANG PARKIR tree-ring bench directly below WC & yellow Pembatas Parkir + West-edge Hero Mossy Tree
   { id: 'tree-bench-se-1', minX: 10.35, maxX: 12.45, minZ: 44.35 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 46.45 + COURTYARD_SOUTH_OFFSET + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'hero-mossy-tree-and-bench', minX: -24.5, maxX: -20.35, minZ: 42.5 + COURTYARD_SOUTH_OFFSET + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 45.5 + COURTYARD_SOUTH_OFFSET + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  // South-West Car Parking Lot: North car row (Black Accord, Silver SUV, Black SUV)
+  // South-West Car Parking Lot: North car row (White MPV, Black Accord, Silver SUV, Black SUV)
+  { id: 'car-white-mpv', minX: -14.95, maxX: -12.85, minZ: 26.35 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.45 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'car-black-accord', minX: -17.9, maxX: -15.6, minZ: 26.7 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'car-silver-suv', minX: -20.8, maxX: -18.5, minZ: 26.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 30.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'car-black-suv', minX: -23.7, maxX: -21.4, minZ: 26.4 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 29.8 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_LEDGE_SHIFT_Z + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
@@ -600,6 +604,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-west-parking-fence-s', minX: -47.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.15 + DIPATI_UKUR_SHIFT_X, minZ: -8.2, maxZ: 2.0 },
   { id: 'unikom-spg-lot-rear', minX: -67.6 + DIPATI_UKUR_SHIFT_X, maxX: -67.0 + DIPATI_UKUR_SHIFT_X, minZ: -17.95, maxZ: 2.2 },
   { id: 'unikom-spg-lot-south', minX: -67.4 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: 1.9, maxZ: 2.4 },
+  { id: 'unikom-spg-lot-black-mpv', minX: -52.4 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -16.75, maxZ: -14.85 },
+  { id: 'unikom-spg-lot-guard-booth', minX: -65.65 + DIPATI_UKUR_SHIFT_X, maxX: -63.35 + DIPATI_UKUR_SHIFT_X, minZ: -10.85, maxZ: -8.15 },
+  { id: 'unikom-spg-lot-dark-garage', minX: -67.25 + DIPATI_UKUR_SHIFT_X, maxX: -63.45 + DIPATI_UKUR_SHIFT_X, minZ: -17.35, maxZ: -13.25 },
   { id: 'dipati-west-south-ruko', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: 2.0, maxZ: 82.0 },
   // Walk-in 3-story Warung Nasi SPG flush against Gedung Miracle (-23.30): open sliding glass doorway z = -20.41 .. -19.33!
   { id: 'warung-spg-north-wall', minX: -63.8 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -23.6, maxZ: -23.2 },
@@ -610,6 +617,25 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'warung-spg-scoopy', minX: -50.8 + DIPATI_UKUR_SHIFT_X, maxX: -49.5 + DIPATI_UKUR_SHIFT_X, minZ: -22.95, maxZ: -21.65 },
   { id: 'warung-spg-empty-tembok', minX: -56.6 + DIPATI_UKUR_SHIFT_X, maxX: -51.6 + DIPATI_UKUR_SHIFT_X, minZ: -23.15, maxZ: -21.25 },
   { id: 'warung-spg-le-minerale-kiosk', minX: -47.3 + DIPATI_UKUR_SHIFT_X, maxX: -46.0 + DIPATI_UKUR_SHIFT_X, minZ: -17.85, maxZ: -15.95 },
+  // Walk-in Warung Nasi SPG interior fixtures & dining tables (root.position.z = +2.25; central aisle z = -19.85 clear)
+  { id: 'warung-spg-wastafel', minX: -52.72 + DIPATI_UKUR_SHIFT_X, maxX: -51.98 + DIPATI_UKUR_SHIFT_X, minZ: -18.66, maxZ: -18.12 },
+  { id: 'warung-spg-table-2s-1', minX: -53.31 + DIPATI_UKUR_SHIFT_X, maxX: -52.59 + DIPATI_UKUR_SHIFT_X, minZ: -21.23, maxZ: -20.51 },
+  { id: 'warung-spg-table-2s-2', minX: -55.11 + DIPATI_UKUR_SHIFT_X, maxX: -54.39 + DIPATI_UKUR_SHIFT_X, minZ: -21.23, maxZ: -20.51 },
+  ...([-54.05, -56.05, -57.85, -59.65] as const).map((tx, idx) => ({
+    id: `warung-spg-table-4s-s${idx + 1}`,
+    minX: tx - 0.38 + DIPATI_UKUR_SHIFT_X,
+    maxX: tx + 0.38 + DIPATI_UKUR_SHIFT_X,
+    minZ: -19.51,
+    maxZ: -18.23,
+  })),
+  ...([-57.85, -59.65] as const).map((tx, idx) => ({
+    id: `warung-spg-table-4s-n${idx + 1}`,
+    minX: tx - 0.38 + DIPATI_UKUR_SHIFT_X,
+    maxX: tx + 0.38 + DIPATI_UKUR_SHIFT_X,
+    minZ: -23.04,
+    maxZ: -21.76,
+  })),
+  { id: 'warung-spg-kasir', minX: -61.95 + DIPATI_UKUR_SHIFT_X, maxX: -60.75 + DIPATI_UKUR_SHIFT_X, minZ: -22.86, maxZ: -22.14 },
   { id: 'unikom-smart-building-front', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.6 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: -66.45 },
   { id: 'unikom-smart-inner-garden-s', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -77.4, maxZ: -66.55 },
   { id: 'unikom-smart-inner-garden-n', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -117.6, maxZ: -105.8 },
@@ -675,10 +701,73 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'richeese-factory-north-wall', minX: -26.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.3 + DIPATI_UKUR_SHIFT_X, minZ: -145.5, maxZ: -144.9 },
   { id: 'richeese-factory-south-driveway-back', minX: -16.2 + DIPATI_UKUR_SHIFT_X, maxX: -15.3 + DIPATI_UKUR_SHIFT_X, minZ: -127.8, maxZ: -125.0 },
   { id: 'richeese-factory-parked-cars', minX: -26.6 + DIPATI_UKUR_SHIFT_X, maxX: -22.0 + DIPATI_UKUR_SHIFT_X, minZ: -144.4, maxZ: -136.7 },
+  ...([-132.6, -129.8, -128.05] as const).map((cz, idx) => ({
+    id: `richeese-factory-col-${idx + 1}`,
+    minX: -19.25 - 0.14 + DIPATI_UKUR_SHIFT_X,
+    maxX: -19.25 + 0.14 + DIPATI_UKUR_SHIFT_X,
+    minZ: cz - 0.14,
+    maxZ: cz + 0.14,
+  })),
+  { id: 'richeese-factory-standee', minX: -28.9 + DIPATI_UKUR_SHIFT_X, maxX: -28.4 + DIPATI_UKUR_SHIFT_X, minZ: -141.9, maxZ: -141.4 },
+  { id: 'richeese-factory-scooters-pier', minX: -22.6 + DIPATI_UKUR_SHIFT_X, maxX: -20.9 + DIPATI_UKUR_SHIFT_X, minZ: -136.2, maxZ: -131.8 },
+  { id: 'richeese-factory-scooters-driveway', minX: -20.5 + DIPATI_UKUR_SHIFT_X, maxX: -17.8 + DIPATI_UKUR_SHIFT_X, minZ: -128.0, maxZ: -125.9 },
   // Walkable spacious Indomaret Point Dipati Ukur 95 paving forecourt (world z = -161.2 .. -145.2)
   { id: 'indomaret-du-building-front', minX: -19.6 + DIPATI_UKUR_SHIFT_X, maxX: -11.8 + DIPATI_UKUR_SHIFT_X, minZ: -161.2, maxZ: -145.2 },
   { id: 'indomaret-du-north-wall', minX: -28.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.8 + DIPATI_UKUR_SHIFT_X, minZ: -161.4, maxZ: -160.9 },
   { id: 'indomaret-du-pole-sign', minX: -29.3 + DIPATI_UKUR_SHIFT_X, maxX: -28.3 + DIPATI_UKUR_SHIFT_X, minZ: -146.1, maxZ: -145.2 },
+  { id: 'indomaret-du-ext-stairs', minX: -20.95 + DIPATI_UKUR_SHIFT_X, maxX: -18.55 + DIPATI_UKUR_SHIFT_X, minZ: -146.6, maxZ: -145.5 },
+  ...([-158.1, -150.7, -147.2] as const).map((tz, idx) => ({
+    id: `indomaret-du-table-${idx + 1}`,
+    minX: -19.95 - 0.4 + DIPATI_UKUR_SHIFT_X,
+    maxX: -19.95 + 0.4 + DIPATI_UKUR_SHIFT_X,
+    minZ: tz - 0.4,
+    maxZ: tz + 0.4,
+  })),
+  { id: 'indomaret-du-scooters-north', minX: -26.0 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -159.0, maxZ: -154.2 },
+  { id: 'indomaret-du-scooters-south', minX: -25.0 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -151.0, maxZ: -146.4 },
+  { id: 'indomaret-du-scooters-pole', minX: -28.3 + DIPATI_UKUR_SHIFT_X, maxX: -26.7 + DIPATI_UKUR_SHIFT_X, minZ: -148.0, maxZ: -145.8 },
+  // Halte Trans Metro Bandung (TMB) shelter bench & glass backwall on East sidewalk (leaves 1.85m sidewalk West of it clear)
+  { id: 'dipati-halte-tmb-bench', minX: -30.35 + DIPATI_UKUR_SHIFT_X, maxX: -29.72 + DIPATI_UKUR_SHIFT_X, minZ: -174.55, maxZ: -169.45 },
+  // 32 Jl. Dipati Ukur roadside Angsana tree trunks (tight ±0.34m AABBs keeping sidewalks walkable around every trunk)
+  ...([
+    74 + KAMPUS_DAGO_FRONT_SHIFT_Z,
+    62 + KAMPUS_DAGO_FRONT_SHIFT_Z,
+    32.6,
+    15.8,
+    2.8,
+    -11.5,
+    -17.0,
+    -22.4,
+    -29.2,
+    -46.4,
+    -59.2,
+    -73.8,
+    -84.8,
+    -92.6,
+    -102.5,
+    -113.4,
+    -125.0,
+    -143.6,
+    -158,
+    -179,
+    -202,
+    -218,
+    -234,
+    -268,
+  ] as const).map((tz, idx) => ({
+    id: `dipati-east-tree-${idx}`,
+    minX: -30.25 - 0.34 + DIPATI_UKUR_SHIFT_X,
+    maxX: -30.25 + 0.34 + DIPATI_UKUR_SHIFT_X,
+    minZ: tz - 0.34,
+    maxZ: tz + 0.34,
+  })),
+  ...([70, -158, -172, -192, -210, -228, -247.5, -272.0] as const).map((tz, idx) => ({
+    id: `dipati-west-tree-${idx}`,
+    minX: -46.65 - 0.34 + DIPATI_UKUR_SHIFT_X,
+    maxX: -46.65 + 0.34 + DIPATI_UKUR_SHIFT_X,
+    minZ: tz - 0.34,
+    maxZ: tz + 0.34,
+  })),
   // West shophouses split cleanly around real 3D Warmindo Betuah open frontage (-265.6..-252.4)
   { id: 'dipati-west-nsp-stairs', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -140.05, maxZ: -136.6 },
   { id: 'dipati-west-nsp-gang-back', minX: -56.4 + DIPATI_UKUR_SHIFT_X, maxX: -55.4 + DIPATI_UKUR_SHIFT_X, minZ: -141.9, maxZ: -139.8 },
@@ -766,6 +855,43 @@ export const COURTYARD_WC_DOOR_COLLIDERS: readonly AabbCollider2D[] = COURTYARD_
   })
 );
 
+function buildL2ClassroomFurnitureColliders(
+  roomCode: string,
+  centerX: number,
+  frontWallZ: number,
+  dir: 1 | -1
+): AabbCollider2D[] {
+  const r = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
+  const podiumX = centerX - dir * 1.25;
+  const podiumZ = frontWallZ + dir * 1.35 + r;
+  const list: AabbCollider2D[] = [
+    {
+      id: `l2-room-${roomCode}-podium`,
+      minX: podiumX - 0.625,
+      maxX: podiumX + 0.625,
+      minZ: podiumZ - 0.34,
+      maxZ: podiumZ + 0.34,
+    },
+  ];
+  const deskCols = [centerX - 1.15, centerX + 1.15] as const;
+  const deskOffsets = [3.05, 4.7, 6.35] as const;
+  let idx = 1;
+  for (const dOff of deskOffsets) {
+    const rz = frontWallZ + dir * dOff + r;
+    for (const cx of deskCols) {
+      list.push({
+        id: `l2-room-${roomCode}-desk-${idx}`,
+        minX: cx - 0.66,
+        maxX: cx + 0.66,
+        minZ: rz - 0.31,
+        maxZ: rz + 0.31,
+      });
+      idx += 1;
+    }
+  }
+  return list;
+}
+
 // Dedicated L2 H-shaped Pasca Sarjana Skybridge & 5 Enterable Rooms colliders (active when player groundY >= 3.0m)
 export const LAB_COURTYARD_L2_COLLIDERS: readonly AabbCollider2D[] = [
   // Skybridge West & East blue safety parapets + stairhead parapets
@@ -793,6 +919,16 @@ export const LAB_COURTYARD_L2_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'l2-right-corridor-n2', minX: 27.8, maxX: 32.85, minZ: 53.98 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 54.34 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'l2-right-corridor-n3', minX: 34.45, maxX: 40.55, minZ: 53.98 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 54.34 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
   { id: 'l2-right-corridor-n4', minX: 42.15, maxX: 45.2, minZ: 53.98 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 54.34 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
+  // L2 Classrooms 201-204 lecturer podiums & student desks (center aisle & clickable chair approach left clear)
+  ...buildL2ClassroomFurnitureColliders('201', 27.3, 33.72, 1),
+  ...buildL2ClassroomFurnitureColliders('202', 33.1, 33.72, 1),
+  ...buildL2ClassroomFurnitureColliders('203', 33.65, 62.38, -1),
+  ...buildL2ClassroomFurnitureColliders('204', 41.35, 62.38, -1),
+  // L2 WC interior cubicle divider, toilets, and ceramic washbasin vanity
+  { id: 'l2-wc-cubicle-divider', minX: 27.02, maxX: 27.18, minZ: 60.2 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
+  { id: 'l2-wc-toilet-west', minX: 25.55, maxX: 26.05, minZ: 61.35 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.25 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
+  { id: 'l2-wc-toilet-east', minX: 28.15, maxX: 28.65, minZ: 61.35 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 62.25 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
+  { id: 'l2-wc-vanity', minX: 24.6, maxX: 25.2, minZ: 56.45 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, maxZ: 58.55 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z },
 ];
 
 export const LAB_COLLIDERS: readonly AabbCollider2D[] = [
@@ -852,6 +988,11 @@ export const PARKED_BIKE_COLLIDER_IDS: ReadonlySet<string> = new Set([
   'courtyard-east-front-scooters',
   'courtyard-east-breezeway-bike',
   'courtyard-restroom-front-scooters',
+  'richeese-factory-scooters-pier',
+  'richeese-factory-scooters-driveway',
+  'indomaret-du-scooters-north',
+  'indomaret-du-scooters-south',
+  'indomaret-du-scooters-pole',
 ]);
 
 function colliderPenetration(x: number, z: number, radius: number, c: AabbCollider2D): number {

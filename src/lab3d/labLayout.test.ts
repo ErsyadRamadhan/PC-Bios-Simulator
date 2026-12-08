@@ -43,6 +43,7 @@ import {
   LAB_COLLIDERS,
   LAB_FLOOR_Y,
   LAB_VERANDA_STAIR_BOUNDS,
+  PARKED_BIKE_COLLIDER_IDS,
   PLAYER_RADIUS,
   POS_SATPAM_PORTAL_POSE,
   ROOM_DEPTH,
@@ -1484,5 +1485,129 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(
       resolvePlayerMovement(-74.5 + sx, -69.0, -75.8 + sx, -69.0, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, basementY).x
     ).toBeGreaterThan(-75.2 + sx);
+  });
+
+  it('keeps courtyard props, L2 classroom furniture, Warung SPG interior, SPG lot, Indomaret/Richeese forecourts, Halte TMB, and Angsana trees solid while keeping walkways clear', () => {
+    const wcClosed = [false, false, false, false] as const;
+    const S = COURTYARD_SOUTH_OFFSET;
+    const L = COURTYARD_PARKING_LEDGE_SHIFT_Z;
+    const R = COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
+    const sx = DIPATI_UKUR_SHIFT_X;
+
+    // 1. Courtyard: white MPV, HIMA front bench, Pos Satpam waiting chairs
+    const whiteMpvZ = 28.4 + S + L + R;
+    expect(
+      resolvePlayerMovement(-12.0, whiteMpvZ, -13.9, whiteMpvZ, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-12.0);
+    expect(
+      resolvePlayerMovement(-16.1, 12.2, -16.1, 11.4, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(12.2);
+    expect(
+      resolvePlayerMovement(-15.7, 23.6 + S, -15.7, 24.45 + S, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(23.6 + S);
+
+    // 2. L2 Pasca Sarjana Classrooms 201-204 podiums & desks solid; center aisle clear; L2 WC vanity & divider solid
+    const l2Y = COURTYARD_L2_FLOOR_Y;
+    // Room 201 podium at (26.05, 35.07 + R) and left student desk at (26.15, 36.77 + R)
+    expect(
+      resolvePlayerMovement(27.3, 35.07 + R, 26.05, 35.07 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
+    ).toBe(27.3);
+    expect(
+      resolvePlayerMovement(27.3, 36.77 + R, 26.15, 36.77 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
+    ).toBe(27.3);
+    // Room 201 center aisle (x = 27.3) remains walkable from corridor entry through desks
+    expect(
+      resolvePlayerMovement(27.3, 40.8 + R, 27.3, 36.5 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y)
+    ).toEqual({ x: 27.3, z: 36.5 + R });
+    // Room 203 student desk at (32.5, 59.33 + R) blocked; center aisle (33.65) clear
+    expect(
+      resolvePlayerMovement(33.65, 59.33 + R, 32.5, 59.33 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
+    ).toBe(33.65);
+    expect(
+      resolvePlayerMovement(33.65, 55.2 + R, 33.65, 59.8 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y)
+    ).toEqual({ x: 33.65, z: 59.8 + R });
+    // L2 WC washbasin vanity & cubicle divider
+    expect(
+      resolvePlayerMovement(26.0, 57.5 + R, 24.9, 57.5 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
+    ).toBe(26.0);
+    expect(
+      resolvePlayerMovement(26.4, 61.0 + R, 27.05, 61.0 + R, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, l2Y).x
+    ).toBe(26.4);
+
+    // 3. UNIKOM SPG Parking Lot: black MPV, guard booth, dark garage
+    expect(
+      resolvePlayerMovement(-50.2 + sx, -13.8, -50.2 + sx, -15.8, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-13.8);
+    expect(
+      resolvePlayerMovement(-62.5 + sx, -9.5, -64.5 + sx, -9.5, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-62.5 + sx);
+    expect(
+      resolvePlayerMovement(-62.5 + sx, -15.3, -65.3 + sx, -15.3, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-62.5 + sx);
+
+    // 4. Warung Nasi SPG interior: tables, wastafel, kasir solid while central aisle z = -19.85 stays clear
+    expect(
+      resolvePlayerMovement(-52.95 + sx, -19.85, -52.95 + sx, -20.85, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-19.85);
+    expect(
+      resolvePlayerMovement(-54.05 + sx, -19.85, -54.05 + sx, -18.85, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-19.85);
+    expect(
+      resolvePlayerMovement(-52.35 + sx, -19.2, -52.35 + sx, -18.4, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-19.2);
+    expect(
+      resolvePlayerMovement(-60.2 + sx, -22.5, -61.2 + sx, -22.5, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-60.2 + sx);
+    expect(
+      resolvePlayerMovement(-51.0 + sx, -19.85, -59.0 + sx, -19.85, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -59.0 + sx, z: -19.85 });
+
+    // 5. Indomaret Point & Richeese Factory forecourts + parked scooter clusters
+    expect(
+      resolvePlayerMovement(-21.6 + sx, -146.0, -19.8 + sx, -146.0, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-21.6 + sx);
+    expect(
+      resolvePlayerMovement(-21.0 + sx, -150.7, -19.95 + sx, -150.7, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-21.0 + sx);
+    expect(
+      resolvePlayerMovement(-27.0 + sx, -156.5, -24.5 + sx, -156.5, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-27.0 + sx);
+    expect(
+      resolvePlayerMovement(-20.2 + sx, -129.8, -19.25 + sx, -129.8, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-20.2 + sx);
+    expect(
+      resolvePlayerMovement(-29.6 + sx, -141.65, -28.65 + sx, -141.65, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-29.6 + sx);
+    expect(
+      resolvePlayerMovement(-23.5 + sx, -134.0, -21.8 + sx, -134.0, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-23.5 + sx);
+    for (const id of [
+      'richeese-factory-scooters-pier',
+      'richeese-factory-scooters-driveway',
+      'indomaret-du-scooters-north',
+      'indomaret-du-scooters-south',
+      'indomaret-du-scooters-pole',
+    ]) {
+      expect(PARKED_BIKE_COLLIDER_IDS.has(id)).toBe(true);
+    }
+
+    // 6. Halte TMB bench solid while East sidewalk West of it (x = -31.2 + sx) stays clear
+    expect(
+      resolvePlayerMovement(-31.2 + sx, -172.0, -30.0 + sx, -172.0, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-31.2 + sx);
+    expect(
+      resolvePlayerMovement(-31.2 + sx, -175.0, -31.2 + sx, -169.0, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -31.2 + sx, z: -169.0 });
+
+    // 7. Roadside Angsana tree trunks solid while adjacent sidewalk remains walkable
+    expect(
+      resolvePlayerMovement(-31.2 + sx, -46.4, -30.25 + sx, -46.4, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-31.2 + sx);
+    expect(
+      resolvePlayerMovement(-31.4 + sx, -48.0, -31.4 + sx, -45.0, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -31.4 + sx, z: -45.0 });
+    expect(
+      resolvePlayerMovement(-45.7 + sx, -172.0, -46.65 + sx, -172.0, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-45.7 + sx);
   });
 });

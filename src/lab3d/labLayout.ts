@@ -897,8 +897,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -234.2, maxZ: -211.6 },
   { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -245.0 },
   // Parked scooter clusters flanking the open 2.4m central walkway between the 2 orange cones into Warmindo Betuah (-240.8..-238.4)
-  { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -238.4, maxZ: -233.8 },
-  { id: 'betuah-apron-scooters-north', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -248.0, maxZ: -240.8 },
+  { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.35 + DIPATI_UKUR_SHIFT_X, minZ: -238.4, maxZ: -233.8 },
+  { id: 'betuah-apron-scooters-north', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.35 + DIPATI_UKUR_SHIFT_X, minZ: -248.0, maxZ: -240.8 },
   // Walkable Jl. Raden Patah East branch bounds SEJAJAR 1:1 with UNIKOM North OUT ramp (z = -123.7 .. -114.7, center -119.2)
   { id: 'raden-patah-north-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -125.6, maxZ: -123.7 },
   { id: 'raden-patah-south-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -112.8 },

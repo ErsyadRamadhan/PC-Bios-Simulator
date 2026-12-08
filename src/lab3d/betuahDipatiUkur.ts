@@ -151,7 +151,7 @@ export function buildBetuahDipatiUkurStreetscape(
     spandekTex = trackTex(makeTexture(canvas, 1, 1, true));
   }
 
-  // 1B. Iconic Circular "WARMINDO BETUAH" Logo Disc (Photo 1)
+  // 1B. Iconic Circular "WARMINDO BETUAH" Logo Disc (Photo 1 & 2: warm cream/beige disc with sage-green lower crescent)
   let roundLogoTex: THREE.CanvasTexture | null = null;
   const lgC = safeMakeCanvas(512, 512);
   if (lgC) {
@@ -160,52 +160,42 @@ export function buildBetuahDipatiUkurStreetscape(
     const cy = 256;
     const r = 254;
 
-    ctx.fillStyle = '#14532d';
+    ctx.fillStyle = '#c4b98d';
     ctx.fillRect(0, 0, 512, 512);
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.clip();
 
-    // Red upper disc
-    ctx.fillStyle = '#d3322f';
+    // Warm cream/beige disc gradient fading softly into muted sage green
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
+    bgGrad.addColorStop(0, '#e2d8aa');
+    bgGrad.addColorStop(0.62, '#d5cea2');
+    bgGrad.addColorStop(1, '#c0c89a');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Subtle yellow wave ribbon near bottom third
-    ctx.fillStyle = '#f2c12e';
+    // Soft muted sage-green lower crescent
+    ctx.fillStyle = '#8cb37f';
     ctx.beginPath();
-    ctx.moveTo(0, 382);
-    ctx.bezierCurveTo(140, 354, 360, 408, 512, 370);
-    ctx.lineTo(512, 430);
-    ctx.lineTo(0, 430);
-    ctx.closePath();
-    ctx.fill();
-
-    // Green lower crescent
-    ctx.fillStyle = '#1b8347';
-    ctx.beginPath();
-    ctx.moveTo(0, 412);
-    ctx.bezierCurveTo(155, 386, 355, 432, 512, 396);
+    ctx.moveTo(0, 392);
+    ctx.bezierCurveTo(155, 368, 355, 412, 512, 382);
     ctx.lineTo(512, 512);
     ctx.lineTo(0, 512);
     ctx.closePath();
     ctx.fill();
 
-    // Top "WARMINDO" bold green letters with crisp white halo
+    // Top "WARMINDO" bold teal-green letters
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.miterLimit = 2;
     ctx.font = '900 44px "Arial Black", "Segoe UI", sans-serif';
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = '#f8fafc';
-    ctx.strokeText('WARMINDO', cx, 114);
-    ctx.fillStyle = '#167c42';
-    ctx.fillText('WARMINDO', cx, 114);
+    ctx.fillStyle = '#156f54';
+    ctx.fillText('WARMINDO', cx, 116);
 
-    // Traditional pendopo / joglo house silhouette in center
-    // Upper ridge yellow roof cap
-    ctx.fillStyle = '#e5b924';
+    // Traditional pendopo / Rumah Betuah stilt house silhouette in center
+    ctx.fillStyle = '#b9932c';
     ctx.beginPath();
     ctx.moveTo(cx - 56, 178);
     ctx.lineTo(cx + 56, 178);
@@ -214,8 +204,8 @@ export function buildBetuahDipatiUkurStreetscape(
     ctx.closePath();
     ctx.fill();
 
-    // Wide lower green pendopo roof
-    ctx.fillStyle = '#146f3d';
+    // Wide lower dark-green pendopo roof
+    ctx.fillStyle = '#14663c';
     ctx.beginPath();
     ctx.moveTo(cx - 88, 202);
     ctx.lineTo(cx + 88, 202);
@@ -224,35 +214,32 @@ export function buildBetuahDipatiUkurStreetscape(
     ctx.closePath();
     ctx.fill();
 
-    // Dark outline trim & house pillars/railing
-    ctx.fillStyle = '#1c3b28';
+    // Dark outline trim & stilt-house pillars/railing
+    ctx.fillStyle = '#1b4332';
     ctx.fillRect(cx - 108, 246, 216, 10);
     for (const px of [-92, -48, 0, 48, 92]) {
       ctx.fillRect(cx + px - 5, 256, 10, 56);
     }
-    ctx.fillStyle = '#3d2817';
+    ctx.fillStyle = '#2d4c3b';
     ctx.fillRect(cx - 102, 286, 204, 8);
     ctx.fillRect(cx - 114, 308, 228, 10);
 
-    // Bold "BETUAH" lettering across lower band
+    // Bold teal-green "BETUAH" lettering across lower band
     ctx.lineJoin = 'round';
     ctx.miterLimit = 2;
     ctx.font = '900 66px "Arial Black", "Segoe UI", sans-serif';
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = '#fef9c3';
-    ctx.strokeText('BETUAH', cx, 366);
-    ctx.fillStyle = '#0f6c5a';
-    ctx.fillText('BETUAH', cx, 366);
+    ctx.fillStyle = '#0f634c';
+    ctx.fillText('BETUAH', cx, 364);
 
-    // Subtitle "est. 2022"
+    // Subtitle "Est. 2022"
     ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
-    ctx.fillStyle = '#0c2918';
-    ctx.fillText('est. 2022', cx, 424);
+    ctx.fillStyle = '#1c3b28';
+    ctx.fillText('Est. 2022', cx, 420);
 
     ctx.restore();
 
-    // Crisp outer dark-green rim
-    ctx.strokeStyle = '#14532d';
+    // Crisp outer warm cream/tan rim
+    ctx.strokeStyle = '#c4b98d';
     ctx.lineWidth = 10;
     ctx.beginPath();
     ctx.arc(cx, cy, r - 3, 0, Math.PI * 2);
@@ -261,72 +248,93 @@ export function buildBetuahDipatiUkurStreetscape(
     roundLogoTex = trackTex(makeTexture(canvas, 1, 1, true));
   }
 
-  // 1C. Tall Vertical Yellow Indomie Menu Banner (Photo 1 left side)
+  // 1C. Tall Vertical "WARMINDO BETUAH Est. 2022" Food Photo Collage Poster (Photo 1 South wall behind black sport bike)
   let frontYellowBannerTex: THREE.CanvasTexture | null = null;
   const ybC = safeMakeCanvas(256, 768);
   if (ybC) {
     const { canvas, ctx } = ybC;
-    ctx.fillStyle = '#e7d748';
+    // Dark warm collage backing
+    ctx.fillStyle = '#3b2b20';
     ctx.fillRect(0, 0, 256, 768);
-    // Red Indomie slanted header
-    ctx.fillStyle = '#c81e1e';
-    ctx.fillRect(0, 0, 256, 94);
-    ctx.fillStyle = '#ffffff';
+
+    // 2x4 grid of warm food-dish circular plate frames
+    const dishPalettes = [
+      ['#d97706', '#fef08a'],
+      ['#b45309', '#fde68a'],
+      ['#991b1b', '#fed7aa'],
+      ['#15803d', '#fef9c3'],
+      ['#c2410c', '#fde047'],
+      ['#7c2d12', '#fef3c7'],
+      ['#a16207', '#fef08a'],
+      ['#b91c1c', '#fde68a'],
+    ] as const;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 2; col++) {
+        const idx = row * 2 + col;
+        const px = col * 128 + 6;
+        const py = row * 192 + 6;
+        ctx.fillStyle = idx % 2 === 0 ? '#574031' : '#4a372a';
+        ctx.fillRect(px, py, 116, 180);
+        const cx = px + 58;
+        const cy = py + 90;
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = dishPalettes[idx][0];
+        ctx.beginPath();
+        ctx.arc(cx, cy, 37, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = dishPalettes[idx][1];
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Centered red-yellow-green circular "WARMINDO BETUAH Est. 2022" medallion overlay (Photo 1)
+    const mCx = 128;
+    const mCy = 384;
+    const mR = 96;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(mCx, mCy, mR, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#c83733';
+    ctx.fillRect(mCx - mR, mCy - mR, mR * 2, mR * 0.72);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(mCx - mR, mCy - mR * 0.28, mR * 2, mR * 0.56);
+    ctx.fillStyle = '#2e8b57';
+    ctx.fillRect(mCx - mR, mCy + mR * 0.28, mR * 2, mR * 0.72);
+
     ctx.textAlign = 'center';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.fillText('WARMINDO', 128, 42);
-    ctx.fillStyle = '#fde047';
-    ctx.font = '900 28px Arial, sans-serif';
-    ctx.fillText('BETUAH', 128, 78);
-
-    // Circular dish thumbnails
-    const dishColors = ['#b45309', '#15803d', '#c2410c'];
-    dishColors.forEach((col, i) => {
-      const cy = 172 + i * 165;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(62, cy, 42, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.arc(62, cy, 33, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(62, cy, 18, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Menu text column on right side
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#1f2937';
-    const items = [
-      'INDOMIE GORENG',
-      'INDOMIE REBUS',
-      'MIE DOK-DOK',
-      'NASI TELUR',
-      'NASI SARDEN',
-      'NASI ORK-ARK',
-      'NASI MAGELANG',
-      'NASI AYAM',
-      'NASI GORENG',
-      'ROTI BAKAR',
-      'PISANG BAKAR',
-      'ES TEH MANIS',
-      'ES JERUK',
-      'GOOD DAY',
-      'NUTRISARI',
-      'KOPI HITAM',
-      'SUSU JAHE',
-    ];
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = '900 22px "Arial Black", sans-serif';
+    ctx.fillText('WARMINDO', mCx, mCy - 46);
+    // Mini green house silhouette
+    ctx.fillStyle = '#14532d';
+    ctx.beginPath();
+    ctx.moveTo(mCx - 34, mCy - 6);
+    ctx.lineTo(mCx + 34, mCy - 6);
+    ctx.lineTo(mCx + 24, mCy - 24);
+    ctx.lineTo(mCx - 24, mCy - 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(mCx - 24, mCy - 6, 48, 22);
+    ctx.fillStyle = '#0c2918';
+    ctx.font = '900 28px "Arial Black", sans-serif';
+    ctx.fillText('BETUAH', mCx, mCy + 36);
     ctx.font = 'bold 13px Arial, sans-serif';
-    items.forEach((line, idx) => {
-      const y = 132 + idx * 35;
-      ctx.fillStyle = '#1f2937';
-      ctx.fillText(line, 114, y);
-      ctx.fillStyle = '#991b1b';
-      ctx.fillRect(114, y + 6, 124, 1.5);
-    });
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText('Est. 2022', mCx, mCy + 64);
+    ctx.restore();
+
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(mCx, mCy, mR - 2, 0, Math.PI * 2);
+    ctx.stroke();
 
     frontYellowBannerTex = trackTex(makeTexture(canvas, 1, 1, true));
   }
@@ -751,7 +759,7 @@ export function buildBetuahDipatiUkurStreetscape(
   logoDiscGroup.position.set(BETUAH_ORIGIN.x, fasciaCenterY + 0.1, fasciaZ + 0.1);
 
   const logoRimMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.45, metalness: 0.2 })
+    new THREE.MeshStandardMaterial({ color: 0xc4b98d, roughness: 0.45, metalness: 0.14 })
   );
   const logoFaceMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -794,7 +802,7 @@ export function buildBetuahDipatiUkurStreetscape(
   logoDiscGroup.add(lampLens);
   facadeGroup.add(logoDiscGroup);
 
-  // Tall Vertical Yellow Indomie Menu Banner hanging on West front edge (Photo 1 left — two-sided non-mirrored!)
+  // Tall Vertical Food Collage Poster mounted flat on South-edge wall behind black sport bike (Photo 1 left)
   const yellowBannerMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -804,19 +812,19 @@ export function buildBetuahDipatiUkurStreetscape(
   );
   const yellowBannerBackMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
-      roughness: 0.72,
+      color: 0x3b2b20,
+      roughness: 0.78,
     })
   );
   const yellowBanner = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.18, 3.25)),
+    trackGeo(new THREE.PlaneGeometry(1.12, 2.85)),
     yellowBannerMat
   );
   yellowBanner.name = 'BetuahFrontYellowBanner';
-  yellowBanner.position.set(BETUAH_BOUNDS.minX - 0.16, 2.32, BETUAH_BOUNDS.maxZ + 0.22);
-  yellowBanner.rotation.y = 0.24;
+  yellowBanner.position.set(BETUAH_BOUNDS.minX - 0.14, 2.15, BETUAH_BOUNDS.maxZ + 0.16);
+  yellowBanner.rotation.y = 0;
   const yellowBannerBack = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(1.18, 3.25)),
+    trackGeo(new THREE.PlaneGeometry(1.12, 2.85)),
     yellowBannerBackMat
   );
   yellowBannerBack.rotation.y = Math.PI;
@@ -824,10 +832,27 @@ export function buildBetuahDipatiUkurStreetscape(
   yellowBanner.add(yellowBannerBack);
   facadeGroup.add(yellowBanner);
 
-  // White Metal Wastafel (Hand-Washing Sink) on front-left paving (Photo 1 bottom-left)
+  // Small tied black trash bags tucked on conblock right under South collage poster (Photos 1 & 2)
+  const trashBagsGroup = new THREE.Group();
+  trashBagsGroup.name = 'BetuahSouthTrashBags';
+  const trashBagMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.52, metalness: 0.08 })
+  );
+  for (const [bx, bz, r] of [
+    [34.26, 6.68, 0.22],
+    [34.62, 6.54, 0.19],
+  ] as const) {
+    const bag = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(r, 1)), trashBagMat);
+    bag.scale.set(1.05, 0.85, 0.95);
+    bag.position.set(bx, r * 0.82, bz);
+    trashBagsGroup.add(bag);
+  }
+  facadeGroup.add(trashBagsGroup);
+
+  // White Metal Wastafel (Hand-Washing Sink) tucked flush near front-left wall (clear of parked bikes)
   const sinkGroup = new THREE.Group();
   sinkGroup.name = 'BetuahFrontWastafel';
-  sinkGroup.position.set(35.35, 0, 6.52);
+  sinkGroup.position.set(35.35, 0, 6.32);
   for (const [lx, lz] of [
     [-0.28, -0.22],
     [0.28, -0.22],
@@ -851,11 +876,11 @@ export function buildBetuahDipatiUkurStreetscape(
   sinkGroup.add(bucket);
   facadeGroup.add(sinkGroup);
 
-  // Yellow Wooden A-Frame Parking Stand on front-right paving (Photo 1 bottom-right)
+  // Yellow Wooden A-Frame Parking Stand tucked near North front edge (behind North scooters, clear of curb)
   const aFrame = new THREE.Group();
   aFrame.name = 'BetuahYellowAFrame';
-  aFrame.position.set(43.95, 0, 8.62);
-  aFrame.rotation.y = -0.25;
+  aFrame.position.set(44.85, 0, 6.48);
+  aFrame.rotation.y = -0.18;
   for (const side of [-1, 1] as const) {
     const legA = addBox(aFrame, 0.05, 1.48, 0.04, side * 0.24, 0.72, -0.22, yellowWoodMat);
     legA.rotation.x = 0.28;
@@ -876,15 +901,10 @@ export function buildBetuahDipatiUkurStreetscape(
   conblockPlane.position.set(BETUAH_ORIGIN.x, 0.004, 7.52);
   facadeGroup.add(conblockPlane);
 
-  // Tall Roadside "WARMINDO BETUAH" Standing Signboard (Photo 2 right foreground)
+  // Tall Roadside "WARMINDO BETUAH" Standing Signboard (Photo 1 top-left & Photo 2 foreground-left)
   const roadsideSignGroup = new THREE.Group();
   roadsideSignGroup.name = 'BetuahRoadsideSignboard';
-  roadsideSignGroup.position.set(embedded ? 33.25 : 32.95, 0, embedded ? 8.35 : 8.65);
-  // Steel frame legs anchored to sidewalk
-  for (const lz of [-0.52, 0.52]) {
-    addBox(roadsideSignGroup, 0.08, 4.18, 0.08, 0, 2.09, lz, darkIronMat);
-  }
-  addBox(roadsideSignGroup, 0.14, 2.46, 1.38, 0, 2.98, 0, darkIronMat);
+  roadsideSignGroup.position.set(embedded ? 34.45 : 32.95, 0, embedded ? 7.45 : 8.65);
   const roadsideSignMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -892,18 +912,35 @@ export function buildBetuahDipatiUkurStreetscape(
       roughness: 0.42,
     })
   );
-  // Double-sided panel facing East & West along Jl. Dipati Ukur
-  for (const [ox, ry] of [
-    [0.078, Math.PI / 2],
-    [-0.078, -Math.PI / 2],
-  ] as const) {
-    const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.32, 2.38)), roadsideSignMat);
-    face.position.set(ox, 2.98, 0);
-    face.rotation.y = ry;
-    roadsideSignGroup.add(face);
-  }
   if (embedded) {
+    // Sleek single dark steel post on inner edge + elevated white-framed signboard (clears pedestrians & Kios DU eave)
+    addBox(roadsideSignGroup, 0.065, 4.6, 0.065, 0, 2.3, -0.44, darkIronMat);
+    addBox(roadsideSignGroup, 0.12, 2.15, 0.96, 0, 3.52, 0, whiteSteelMat);
+    for (const [ox, ry] of [
+      [0.066, Math.PI / 2],
+      [-0.066, -Math.PI / 2],
+    ] as const) {
+      const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.9, 2.08)), roadsideSignMat);
+      face.position.set(ox, 3.52, 0);
+      face.rotation.y = ry;
+      roadsideSignGroup.add(face);
+    }
     facadeGroup.add(roadsideSignGroup);
+  } else {
+    // Standalone double-post framing
+    for (const lz of [-0.52, 0.52]) {
+      addBox(roadsideSignGroup, 0.08, 4.18, 0.08, 0, 2.09, lz, darkIronMat);
+    }
+    addBox(roadsideSignGroup, 0.14, 2.46, 1.38, 0, 2.98, 0, darkIronMat);
+    for (const [ox, ry] of [
+      [0.078, Math.PI / 2],
+      [-0.078, -Math.PI / 2],
+    ] as const) {
+      const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.32, 2.38)), roadsideSignMat);
+      face.position.set(ox, 2.98, 0);
+      face.rotation.y = ry;
+      roadsideSignGroup.add(face);
+    }
   }
 
   root.add(facadeGroup);

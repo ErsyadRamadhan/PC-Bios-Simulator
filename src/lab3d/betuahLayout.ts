@@ -982,9 +982,9 @@ function clampPlayerAgainstColliders(
 }
 
 const BETUAH_STREET_COLLIDERS: readonly AabbCollider2D[] = [
-  // Parked West & East motorcycle rows along sidewalk + asphalt curb in front of Betuah
-  { id: 'street-bikes-west', minX: 33.4, maxX: 38.45, minZ: 6.45, maxZ: 11.15 },
-  { id: 'street-bikes-east', minX: 41.55, maxX: 46.4, minZ: 6.45, maxZ: 11.15 },
+  // Parked West & East motorcycle rows strictly on the conblock apron (never onto Jl. Dipati Ukur asphalt!)
+  { id: 'street-bikes-west', minX: 33.7, maxX: 38.4, minZ: 6.45, maxZ: 8.75 },
+  { id: 'street-bikes-east', minX: 41.6, maxX: 46.1, minZ: 6.45, maxZ: 8.75 },
   // Iconic Green Bandung Angkot on far lane of Jl. Dipati Ukur (near Betuah)
   { id: 'street-bandung-angkot', minX: 35.5, maxX: 39.9, minZ: 14.7, maxZ: 16.55 },
   // Second Green Bandung Angkot cruising near Kampus UNIKOM

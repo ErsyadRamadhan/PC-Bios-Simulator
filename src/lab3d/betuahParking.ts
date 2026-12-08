@@ -72,7 +72,7 @@ export function buildBetuahMotorcycleParking(
   parent: THREE.Object3D,
   options: { embeddedInMainWorld?: boolean } = {}
 ): BetuahParkingHandle {
-  const embeddedRoadOffsetY = options.embeddedInMainWorld ? 0.06 : 0;
+  void options;
   const root = new THREE.Group();
   root.name = 'BetuahL1MotorcycleParking';
 
@@ -237,15 +237,6 @@ export function buildBetuahMotorcycleParking(
   );
   const ojolGreenMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42, metalness: 0.12 })
-  );
-  const whiteLineMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xf1f5f9,
-      roughness: 0.85,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    })
   );
   const orangeConeMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.48 })
@@ -533,7 +524,7 @@ export function buildBetuahMotorcycleParking(
       spec.archetype === 'MAXI'
         ? 'MAXI'
         : spec.archetype === 'SPORT_BEBEK'
-          ? idx > 5
+          ? idx >= 4
             ? 'STREET'
             : 'SPORT'
           : spec.bodyHex === 0xfef3c7 || spec.bodyHex === 0xf1f5f9
@@ -557,176 +548,109 @@ export function buildBetuahMotorcycleParking(
   root.add(bikesSubGroup);
 
   // =========================================================================
-  // 4. 14 INDONESIAN MOTORCYCLES (CENTER ENTRANCE x in [38.6, 41.4] CLEAR!)
+  // 4. 8 INDONESIAN MOTORCYCLES (STRICTLY ON CONBLOCK APRON, ZERO ROAD SPILLOVER,
+  //    CENTER ENTRANCE x in [38.6, 41.4] CLEAR!)
   // =========================================================================
   const placements: MotorcyclePlacement[] = [
-    // West Sidewalk Row (y = 0.0) - parked nose-in facing Betuah L1 (-Z)
+    // South Conblock Row (y = 0.0) - parked nose-in facing Betuah L1 (-Z), well behind curb z = 9.12
     {
       x: 34.45,
       y: 0,
-      z: 7.62,
-      rotY: Math.PI - 0.34,
+      z: 7.42,
+      rotY: Math.PI - 0.44,
       steerAngle: 0.3,
-      archetype: 'MAXI',
-      bodyHex: 0x1e293b,
+      archetype: 'SPORT_BEBEK',
+      bodyHex: 0x18181b,
       plateCode: plateCodes[0],
-      helmet: { placement: 'SEAT', colorHex: 0x16a34a, hasOjolJacket: true },
+      helmet: { placement: 'SEAT', colorHex: 0x1e293b },
     },
     {
       x: 35.48,
       y: 0,
-      z: 7.7,
-      rotY: Math.PI - 0.4,
+      z: 7.52,
+      rotY: Math.PI - 0.38,
       steerAngle: 0.28,
-      archetype: 'MATIC',
-      bodyHex: 0xdc2626,
+      archetype: 'MAXI',
+      bodyHex: 0x1e293b,
       plateCode: plateCodes[1],
-      helmet: { placement: 'HANDLEBAR', colorHex: 0xf8fafc },
+      helmet: { placement: 'HANDLEBAR', colorHex: 0xf5f5dc },
     },
     {
       x: 36.5,
       y: 0,
-      z: 7.64,
+      z: 7.48,
       rotY: Math.PI - 0.36,
       steerAngle: 0.32,
       archetype: 'MATIC',
-      bodyHex: 0xf1f5f9,
+      bodyHex: 0x27272a,
       plateCode: plateCodes[2],
       helmet: { placement: 'SEAT', colorHex: 0x18181b },
     },
     {
       x: 37.52,
       y: 0,
-      z: 7.72,
-      rotY: Math.PI - 0.42,
+      z: 7.56,
+      rotY: Math.PI - 0.4,
       steerAngle: 0.26,
       archetype: 'SPORT_BEBEK',
       bodyHex: 0x1d4ed8,
       plateCode: plateCodes[3],
     },
 
-    // East Sidewalk Row (y = 0.0) - parked nose-in facing Betuah L1 (-Z)
+    // North Conblock Row (y = 0.0) - parked nose-in facing Betuah L1 (-Z), well behind curb z = 9.12
     {
-      x: 42.48,
+      x: 42.42,
       y: 0,
-      z: 7.68,
+      z: 7.52,
       rotY: Math.PI + 0.38,
       steerAngle: 0.28,
-      archetype: 'MATIC',
-      bodyHex: 0x94a3b8,
+      archetype: 'SPORT_BEBEK',
+      bodyHex: 0xb91c1c,
       plateCode: plateCodes[4],
-      helmet: { placement: 'HANDLEBAR', colorHex: 0xdc2626 },
+      helmet: { placement: 'HANDLEBAR', colorHex: 0x18181b },
     },
     {
-      x: 43.48,
+      x: 43.4,
       y: 0,
-      z: 7.62,
+      z: 7.46,
       rotY: Math.PI + 0.34,
-      steerAngle: 0.34,
-      archetype: 'MAXI',
+      steerAngle: 0.32,
+      archetype: 'MATIC',
       bodyHex: 0x1e3a8a,
       plateCode: plateCodes[5],
       helmet: { placement: 'SEAT', colorHex: 0x334155 },
     },
     {
-      x: 44.48,
+      x: 44.36,
       y: 0,
-      z: 7.7,
-      rotY: Math.PI + 0.4,
+      z: 7.54,
+      rotY: Math.PI + 0.36,
       steerAngle: 0.26,
-      archetype: 'MATIC',
-      bodyHex: 0xfef3c7,
+      archetype: 'MAXI',
+      bodyHex: 0x334155,
       plateCode: plateCodes[6],
-      helmet: { placement: 'SEAT', colorHex: 0x16a34a },
+      helmet: { placement: 'SEAT', colorHex: 0x16a34a, hasOjolJacket: true },
     },
     {
-      x: 45.48,
+      x: 45.32,
       y: 0,
-      z: 7.64,
+      z: 7.48,
       rotY: Math.PI + 0.32,
       steerAngle: 0.3,
       archetype: 'MATIC',
       bodyHex: 0x18181b,
       plateCode: plateCodes[7],
     },
-
-    // Street Asphalt Curb Row (y = -0.14) - parked nose-in toward curb & Betuah L1 (-Z)
-    {
-      x: 34.65,
-      y: -0.14,
-      z: 10.38,
-      rotY: Math.PI - 0.68,
-      steerAngle: 0.32,
-      archetype: 'MATIC',
-      bodyHex: 0x991b1b,
-      plateCode: plateCodes[2],
-    },
-    {
-      x: 35.95,
-      y: -0.14,
-      z: 10.42,
-      rotY: Math.PI - 0.72,
-      steerAngle: 0.28,
-      archetype: 'SPORT_BEBEK',
-      bodyHex: 0x27272a,
-      plateCode: plateCodes[4],
-      helmet: { placement: 'HANDLEBAR', colorHex: 0x475569 },
-    },
-    {
-      x: 37.25,
-      y: -0.14,
-      z: 10.36,
-      rotY: Math.PI - 0.66,
-      steerAngle: 0.3,
-      archetype: 'MATIC',
-      bodyHex: 0x365314,
-      plateCode: plateCodes[5],
-    },
-    {
-      x: 42.65,
-      y: -0.14,
-      z: 10.38,
-      rotY: Math.PI + 0.68,
-      steerAngle: 0.34,
-      archetype: 'MAXI',
-      bodyHex: 0xe2e8f0,
-      plateCode: plateCodes[1],
-      helmet: { placement: 'SEAT', colorHex: 0x1d4ed8 },
-    },
-    {
-      x: 43.95,
-      y: -0.14,
-      z: 10.42,
-      rotY: Math.PI + 0.72,
-      steerAngle: 0.28,
-      archetype: 'MATIC',
-      bodyHex: 0x475569,
-      plateCode: plateCodes[6],
-    },
-    {
-      x: 45.25,
-      y: -0.14,
-      z: 10.36,
-      rotY: Math.PI + 0.64,
-      steerAngle: 0.32,
-      archetype: 'MATIC',
-      bodyHex: 0xb91c1c,
-      plateCode: plateCodes[0],
-    },
   ];
 
   for (const [idx, spec] of placements.entries()) {
-    const adjustedSpec =
-      embeddedRoadOffsetY !== 0 && (spec.z > 9.12 || spec.y < -0.05)
-        ? { ...spec, y: spec.y + embeddedRoadOffsetY }
-        : spec;
-    addMotorcycle(adjustedSpec, idx);
+    addMotorcycle(spec, idx);
   }
   let disposed = false;
   let bikesLotBatch: ReversibleParkedBikeBatch | null = null;
   const assetsReady = motorcycleManager.startLoading().then(() => {
     if (disposed) return;
-    // Collapse 14 multi-material GLB scooters reversibly (~178 -> ~12 draw calls) while allowing individual bikes to be driven away
+    // Collapse 8 multi-material GLB scooters reversibly while allowing individual bikes to be driven away
     bikesLotBatch = createReversibleParkedBikeBatch(bikesSubGroup, 'BetuahBikesBatch');
   });
 
@@ -769,26 +693,10 @@ export function buildBetuahMotorcycleParking(
   addBox(curbGroup, 13.2, 0.165, 0.25, BETUAH_ORIGIN.x, -0.058, 9.12, curbMat);
   root.add(curbGroup);
 
-  // Diagonal white parking lines on sidewalk & asphalt street
-  for (const sx of [33.95, 34.96, 35.98, 37.0, 38.02, 41.98, 42.98, 43.98, 44.98, 45.98]) {
-    const line = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.06, 1.85)), whiteLineMat);
-    line.rotation.x = -Math.PI / 2;
-    line.rotation.z = sx < BETUAH_ORIGIN.x ? -0.36 : 0.36;
-    line.position.set(sx, 0.008, 7.66);
-    root.add(line);
-  }
-  for (const ax of [34.0, 35.3, 36.6, 37.9, 42.0, 43.3, 44.6, 45.9]) {
-    const line = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.06, 1.95)), whiteLineMat);
-    line.rotation.x = -Math.PI / 2;
-    line.rotation.z = ax < BETUAH_ORIGIN.x ? -0.68 : 0.68;
-    line.position.set(ax, -0.132 + embeddedRoadOffsetY, 10.38);
-    root.add(line);
-  }
-
-  // Blue P Parking Sign Pole near East sidewalk corner
+  // Blue P Parking Sign Pole tucked inside Betuah North conblock edge (clear of Akhbar Printing & curb)
   const signGroup = new THREE.Group();
   signGroup.name = 'BetuahParkingSign';
-  signGroup.position.set(45.95, 0, 8.82);
+  signGroup.position.set(45.1, 0, 8.52);
   addBox(signGroup, 0.28, 0.08, 0.28, 0, 0.04, 0, darkMetalMat);
   const pole = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.025, 0.028, 1.95, 10)),
@@ -819,10 +727,10 @@ export function buildBetuahMotorcycleParking(
   const coneBaseGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.032, 0.32));
   const coneBodyGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.13, 0.52, 14));
   const coneBandGeo = trackGeo(new THREE.CylinderGeometry(0.072, 0.095, 0.12, 14));
-  for (const cx of [38.8, 41.2]) {
+  for (const cx of [38.85, 41.15]) {
     const cone = new THREE.Group();
     cone.name = 'BetuahParkingCone';
-    cone.position.set(cx, 0, 8.78);
+    cone.position.set(cx, 0, 8.58);
     cone.add(new THREE.Mesh(coneBaseGeo, tireMat));
     const body = new THREE.Mesh(coneBodyGeo, orangeConeMat);
     body.position.y = 0.275;

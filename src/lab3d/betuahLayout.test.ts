@@ -586,19 +586,19 @@ describe('betuahLayout', () => {
           motorcycles.push(obj);
         }
       });
-      expect(motorcycles.length).toBeGreaterThanOrEqual(12);
+      expect(motorcycles.length).toBeGreaterThanOrEqual(8);
       for (const bike of motorcycles) {
         const bikeBox = new THREE.Box3().setFromObject(bike);
-        expect(bikeBox.min.y).toBeGreaterThanOrEqual(-0.22);
+        // All parked motorcycles stay strictly on the conblock apron (y = 0, never onto Jl. Dipati Ukur asphalt!)
+        expect(bikeBox.min.y).toBeGreaterThanOrEqual(-0.04);
         expect(bikeBox.min.y).toBeLessThanOrEqual(0.06);
         expect(bikeBox.min.z).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxZ + 0.3);
+        expect(bikeBox.max.z).toBeLessThan(9.05);
         // Motorcycles park nose-in facing Betuah L1 (-Z)
         expect(Math.cos(bike.rotation.y)).toBeLessThan(0);
         // Sidewalk bikes must keep the central L1 entrance walkway clear
-        if (bikeBox.min.z < 9.1) {
-          const overlapsWalkway = bikeBox.max.x > 38.6 && bikeBox.min.x < 41.4;
-          expect(overlapsWalkway).toBe(false);
-        }
+        const overlapsWalkway = bikeBox.max.x > 38.6 && bikeBox.min.x < 41.4;
+        expect(overlapsWalkway).toBe(false);
       }
     }
 
@@ -733,19 +733,19 @@ describe('betuahLayout', () => {
           motorcycles.push(obj);
         }
       });
-      expect(motorcycles.length).toBeGreaterThanOrEqual(12);
+      expect(motorcycles.length).toBeGreaterThanOrEqual(8);
       for (const bike of motorcycles) {
         const bikeBox = new THREE.Box3().setFromObject(bike);
-        expect(bikeBox.min.y).toBeGreaterThanOrEqual(-0.22);
+        // All parked motorcycles stay strictly on the conblock apron (y = 0, never onto Jl. Dipati Ukur asphalt!)
+        expect(bikeBox.min.y).toBeGreaterThanOrEqual(-0.04);
         expect(bikeBox.min.y).toBeLessThanOrEqual(0.06);
         expect(bikeBox.min.z).toBeGreaterThanOrEqual(BETUAH_BOUNDS.maxZ + 0.3);
+        expect(bikeBox.max.z).toBeLessThan(9.05);
         // Motorcycles park nose-in facing Betuah L1 (-Z)
         expect(Math.cos(bike.rotation.y)).toBeLessThan(0);
         // Sidewalk bikes must keep the central L1 entrance walkway clear
-        if (bikeBox.min.z < 9.1) {
-          const overlapsWalkway = bikeBox.max.x > 38.6 && bikeBox.min.x < 41.4;
-          expect(overlapsWalkway).toBe(false);
-        }
+        const overlapsWalkway = bikeBox.max.x > 38.6 && bikeBox.min.x < 41.4;
+        expect(overlapsWalkway).toBe(false);
       }
     }
 

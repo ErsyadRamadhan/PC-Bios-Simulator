@@ -250,7 +250,11 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       x >= -48.5 + DIPATI_UKUR_SHIFT_X && x <= -44.9 + DIPATI_UKUR_SHIFT_X && z >= -267.0 && z <= -251.5;
     const onWarungSpg =
       x >= -63.6 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -23.35 && z <= -17.95;
-    return onDipatiSidewalk || onUnikomPlaza || onBetuahApron || onWarungSpg
+    const onWarkopSukaRasa =
+      x >= -55.8 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -146.3 && z <= -142.95;
+    const onKebabMonster =
+      x >= -53.7 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -154.4 && z <= -148.8;
+    return onDipatiSidewalk || onUnikomPlaza || onBetuahApron || onWarungSpg || onWarkopSukaRasa || onKebabMonster
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
   }
@@ -768,10 +772,37 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     minZ: tz - 0.34,
     maxZ: tz + 0.34,
   })),
-  // West shophouses split cleanly around real 3D Warmindo Betuah open frontage (-265.6..-252.4)
+  // West shophouses split cleanly around walk-in Warkop Suka Rasa (-146.2..-143.05) & real 3D Warmindo Betuah (-265.6..-252.4)
   { id: 'dipati-west-nsp-stairs', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -140.05, maxZ: -136.6 },
   { id: 'dipati-west-nsp-gang-back', minX: -56.4 + DIPATI_UKUR_SHIFT_X, maxX: -55.4 + DIPATI_UKUR_SHIFT_X, minZ: -141.9, maxZ: -139.8 },
-  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -141.65 },
+  // Walk-in Warkop Suka Rasa (world z = -146.23 .. -143.03; center dining aisle z = -145.20 .. -144.06 open)
+  { id: 'warkop-suka-rasa-stair-gate', minX: -55.8 + DIPATI_UKUR_SHIFT_X, maxX: -47.7 + DIPATI_UKUR_SHIFT_X, minZ: -143.05, maxZ: -141.65 },
+  { id: 'warkop-suka-rasa-rear-counter', minX: -55.8 + DIPATI_UKUR_SHIFT_X, maxX: -53.55 + DIPATI_UKUR_SHIFT_X, minZ: -146.3, maxZ: -143.0 },
+  ...([-48.95, -50.55, -52.15] as const).map((tx, idx) => ({
+    id: `warkop-suka-rasa-table-l${idx + 1}`,
+    minX: tx - 0.34 + DIPATI_UKUR_SHIFT_X,
+    maxX: tx + 0.34 + DIPATI_UKUR_SHIFT_X,
+    minZ: -144.06,
+    maxZ: -143.14,
+  })),
+  ...([-48.95, -50.55, -52.15] as const).map((tx, idx) => ({
+    id: `warkop-suka-rasa-table-r${idx + 1}`,
+    minX: tx - 0.34 + DIPATI_UKUR_SHIFT_X,
+    maxX: tx + 0.34 + DIPATI_UKUR_SHIFT_X,
+    minZ: -146.12,
+    maxZ: -145.2,
+  })),
+  { id: 'warkop-suka-rasa-scooters-s', minX: -48.1 + DIPATI_UKUR_SHIFT_X, maxX: -46.85 + DIPATI_UKUR_SHIFT_X, minZ: -144.15, maxZ: -142.0 },
+  { id: 'warkop-suka-rasa-scooters-n', minX: -48.1 + DIPATI_UKUR_SHIFT_X, maxX: -46.85 + DIPATI_UKUR_SHIFT_X, minZ: -146.55, maxZ: -145.1 },
+  // Walk-in Kebab Monster (world z = -154.6 .. -147.2; open monster-mouth doorway z = -152.5 .. -150.7)
+  { id: 'dipati-west-between-warkop-and-kebab', minX: -53.8 + DIPATI_UKUR_SHIFT_X, maxX: -47.5 + DIPATI_UKUR_SHIFT_X, minZ: -150.7, maxZ: -146.2 },
+  { id: 'kebab-monster-north-front-wall', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.7 + DIPATI_UKUR_SHIFT_X, minZ: -154.6, maxZ: -152.5 },
+  { id: 'kebab-monster-rear-wall', minX: -54.0 + DIPATI_UKUR_SHIFT_X, maxX: -53.2 + DIPATI_UKUR_SHIFT_X, minZ: -154.6, maxZ: -148.8 },
+  { id: 'kebab-monster-service-counter', minX: -53.3 + DIPATI_UKUR_SHIFT_X, maxX: -50.65 + DIPATI_UKUR_SHIFT_X, minZ: -154.4, maxZ: -151.85 },
+  { id: 'kebab-monster-north-interior-wall', minX: -54.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -154.7, maxZ: -154.35 },
+  { id: 'kebab-monster-green-sign-pole', minX: -47.72 + DIPATI_UKUR_SHIFT_X, maxX: -47.38 + DIPATI_UKUR_SHIFT_X, minZ: -153.82, maxZ: -153.48 },
+  { id: 'kebab-monster-scooters-n', minX: -48.1 + DIPATI_UKUR_SHIFT_X, maxX: -46.85 + DIPATI_UKUR_SHIFT_X, minZ: -154.4, maxZ: -152.7 },
+  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -154.6 },
   { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -264.4 },
   // Parked scooter clusters flanking the open 2.4m central walkway between the 2 orange cones into Warmindo Betuah (-260.2..-257.8)
   { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -257.8, maxZ: -253.2 },
@@ -993,6 +1024,9 @@ export const PARKED_BIKE_COLLIDER_IDS: ReadonlySet<string> = new Set([
   'indomaret-du-scooters-north',
   'indomaret-du-scooters-south',
   'indomaret-du-scooters-pole',
+  'warkop-suka-rasa-scooters-s',
+  'warkop-suka-rasa-scooters-n',
+  'kebab-monster-scooters-n',
 ]);
 
 function colliderPenetration(x: number, z: number, radius: number, c: AabbCollider2D): number {

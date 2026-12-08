@@ -5045,14 +5045,14 @@ export class LabSceneEngine {
           this.ragdollVelZ *= -0.25;
         }
         let groundFloorY = getCourtyardGroundY(resolved.x, resolved.z, currentGroundY);
-        if (trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
+        if (!isRagdollActive && trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
           groundFloorY = Math.max(groundFloorY, trafficHitRes.roofY);
         }
         const targetEyeY = groundFloorY + PLAYER_EYE_HEIGHT;
         const smoothY = THREE.MathUtils.lerp(
           this.playerPos.y,
           targetEyeY,
-          Math.min(1, dtSec * 18)
+          Math.min(1, dtSec * (isRagdollActive ? 30 : 18))
         );
         this.playerPos.set(resolved.x, smoothY, resolved.z);
         const labActions = useLabStore.getState();
@@ -5095,7 +5095,7 @@ export class LabSceneEngine {
         this.playerPos.z = trafficHitRes.z;
       }
       let groundFloorY = getCourtyardGroundY(this.playerPos.x, this.playerPos.z, currentGroundY);
-      if (trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
+      if (!isRagdollActive && trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
         groundFloorY = Math.max(groundFloorY, trafficHitRes.roofY);
       }
       const targetEyeY = groundFloorY + PLAYER_EYE_HEIGHT;
@@ -5103,7 +5103,7 @@ export class LabSceneEngine {
         this.playerPos.y = THREE.MathUtils.lerp(
           this.playerPos.y,
           targetEyeY,
-          Math.min(1, dtSec * 18)
+          Math.min(1, dtSec * (isRagdollActive ? 30 : 18))
         );
       }
     }
@@ -5142,23 +5142,14 @@ export class LabSceneEngine {
       if (this.jumpOffsetY <= 0) {
         if (isRagdollActive && this.ragdollBounceCount === 0 && this.verticalVelocity < -2.1) {
           // Grounded primary asphalt impact bounce with heavy energy absorption
-          this.jumpOffsetY = 0.03;
-          this.verticalVelocity = 1.15;
+          this.jumpOffsetY = 0.01;
+          this.verticalVelocity = 0.85;
           this.ragdollBounceCount = 1;
           this.ragdollImpactJolt = 0.78;
           this.ragdollVelX *= 0.56;
           this.ragdollVelZ *= 0.56;
           this.ragdollPitchRate *= -0.45;
           this.ragdollRollRate *= -0.6;
-        } else if (isRagdollActive && this.ragdollBounceCount === 1 && this.verticalVelocity < -1.1) {
-          // Small realistic settle hop before sliding to a halt
-          this.jumpOffsetY = 0.015;
-          this.verticalVelocity = 0.45;
-          this.ragdollBounceCount = 2;
-          this.ragdollImpactJolt = 0.35;
-          this.ragdollVelX *= 0.48;
-          this.ragdollVelZ *= 0.48;
-          this.ragdollPitchRate *= 0.3;
         } else {
           const impactNorm = THREE.MathUtils.clamp(Math.abs(this.verticalVelocity) / 6.2, 0.35, 1);
           this.jumpOffsetY = 0;
@@ -5167,6 +5158,13 @@ export class LabSceneEngine {
           this.airVelX = 0;
           this.airVelZ = 0;
           this.jumpAirSpeedNorm = 0;
+          if (isRagdollActive) {
+            this.ragdollBounceCount = Math.max(this.ragdollBounceCount, 2);
+            this.ragdollImpactJolt = Math.max(this.ragdollImpactJolt, 0.35);
+            this.ragdollVelX *= 0.65;
+            this.ragdollVelZ *= 0.65;
+            this.ragdollPitchRate *= 0.25;
+          }
           this.jumpLandingStrength = isRagdollActive ? 0 : impactNorm;
           this.jumpLandingTimer = isRagdollActive ? 0 : 0.24;
           if (!isRagdollActive && this.jumpBufferRemainingSec > 0) {
@@ -7223,13 +7221,21 @@ export class LabSceneEngine {
         const ragdollActiveNow = !ridingBikeNow && this.ragdollTimerSec > 0;
         const ragdollElapsedNow = this.ragdollTotalSec - this.ragdollTimerSec;
         const ragdollStandUpNow = ragdollActiveNow ? this.getRagdollStandUpBlend() : 1;
+        const ragdollGroundY = isInsideSeamlessBetuahZone(broadcastPos.x, broadcastPos.z)
+          ? this.playerPos.y - PLAYER_EYE_HEIGHT
+          : Math.min(
+              this.playerPos.y - PLAYER_EYE_HEIGHT,
+              getCourtyardGroundY(broadcastPos.x, broadcastPos.z, this.playerPos.y - PLAYER_EYE_HEIGHT)
+            );
+        const resolvedLocalCharFloorY =
+          ragdollActiveNow && !this.isAirborne ? ragdollGroundY : localCharFloorY;
         this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
           visible: showLocalChar,
           position: {
             x: broadcastPos.x,
-            y: localCharFloorY,
+            y: resolvedLocalCharFloorY,
             z: broadcastPos.z,
           },
           yaw: broadcastYaw,
@@ -7254,7 +7260,7 @@ export class LabSceneEngine {
                 impactJolt: this.ragdollImpactJolt,
                 faceDown: this.ragdollFaceDown,
                 seed: this.ragdollSeed,
-                groundY: this.playerPos.y - PLAYER_EYE_HEIGHT,
+                groundY: ragdollGroundY,
               }
             : null,
           bikeRide: ridingBikeNow

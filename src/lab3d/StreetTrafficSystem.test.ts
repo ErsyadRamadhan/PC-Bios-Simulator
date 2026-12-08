@@ -627,7 +627,9 @@ describe('RemoteAvatarManager fluid multi-bone spring ragdoll', () => {
           groundY,
         },
       });
-      expect(getBodyBoxMinY().minY).toBeGreaterThanOrEqual(groundY);
+      const sprawlRes = getBodyBoxMinY();
+      expect(sprawlRes.minY).toBeGreaterThanOrEqual(groundY);
+      expect(sprawlRes.minY).toBeLessThanOrEqual(groundY + 0.03);
     }
 
     // 3. Multi-stage stand-up progression (non-static) + ground clearance at 0.25, 0.5, 0.75
@@ -657,6 +659,7 @@ describe('RemoteAvatarManager fluid multi-bone spring ragdoll', () => {
       });
       const res = getBodyBoxMinY();
       expect(res.minY).toBeGreaterThanOrEqual(groundY);
+      expect(res.minY).toBeLessThanOrEqual(groundY + 0.03);
       midPitches.push(res.bodyGroup.rotation.x);
     }
     // Mid stand-up at 0.45 should be actively transitioning (neither flat sprawl nor upright 0)

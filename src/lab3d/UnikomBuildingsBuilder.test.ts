@@ -9,6 +9,7 @@ import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
+import { buildUnikomNorthNeighborBlock } from './UnikomNorthNeighborBuilder';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, getCourtyardGroundY } from './labLayout';
 
@@ -632,6 +633,19 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
 
     // Flush North of Warkop Suka Rasa (-147.2) with zero overlap
     expect(box1.max.z).toBeLessThanOrEqual(-147.0);
+    // 1:1 Photo-detailed Kebab Monster sub-parts inside Segment 1A
+    const kebabMonster = strip1.getObjectByName('KebabMonsterBuilding')!;
+    expect(kebabMonster).toBeDefined();
+    expect(kebabMonster.getObjectByName('KebabMonsterArchway')).toBeDefined();
+    expect(kebabMonster.getObjectByName('KebabMonsterGiantWrap')).toBeDefined();
+    expect(kebabMonster.getObjectByName('KebabMonsterRightHandHelmet')).toBeDefined();
+    expect(kebabMonster.getObjectByName('KebabMonsterRoofSign')).toBeDefined();
+    expect(kebabMonster.getObjectByName('KebabMonsterInterior')).toBeDefined();
+    let kmMeshCount = 0;
+    kebabMonster.traverse((o) => {
+      if (o instanceof THREE.Mesh) kmMeshCount += 1;
+    });
+    expect(kmMeshCount).toBeGreaterThanOrEqual(60);
     // Tall 4-story RedDoorz / Kabobs / Blue ACP NSP tower (~13.8m tall)
     expect(box2.max.y - swY).toBeGreaterThanOrEqual(13.0);
     // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)
@@ -662,5 +676,33 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(getCourtyardGroundY(-25.0 + DIPATI_UKUR_SHIFT_X, -153.0)).toBeCloseTo(swY, 3);
 
     expect(() => indo.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 photo-detailed Warkop Suka Rasa with red lightbox, crest medallion, GrabFood disc, kitchen counter, and clean North boundary', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const neighbor = buildUnikomNorthNeighborBlock({ groundY: swY });
+    // Mirror exact mount offset from UnikomSmartBuildingBuilder.ts
+    neighbor.group.position.z = -1.4;
+    neighbor.group.updateMatrixWorld(true);
+
+    const warkop = neighbor.group.getObjectByName('WarkopSukaRasaBuilding')!;
+    expect(warkop).toBeDefined();
+    expect(warkop.getObjectByName('WarkopSukaRasaRedLightbox')).toBeDefined();
+    expect(warkop.getObjectByName('WarkopSukaRasaCrestMedallion')).toBeDefined();
+    expect(warkop.getObjectByName('WarkopSukaRasaCrestBlade')).toBeDefined();
+    expect(warkop.getObjectByName('WarkopSukaRasaGrabFoodDisc')).toBeDefined();
+    expect(warkop.getObjectByName('WarkopSukaRasaKitchenCounter')).toBeDefined();
+
+    let meshCount = 0;
+    warkop.traverse((o) => {
+      if (o instanceof THREE.Mesh) meshCount += 1;
+    });
+    expect(meshCount).toBeGreaterThanOrEqual(80);
+
+    const bounds = new THREE.Box3().setFromObject(warkop);
+    // Flush South of DipatiUkurNorthRukoStrip1 (-147.2) with zero overlap
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-147.35);
+
+    expect(() => neighbor.dispose()).not.toThrow();
   });
 });

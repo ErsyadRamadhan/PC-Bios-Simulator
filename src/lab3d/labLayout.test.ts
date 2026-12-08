@@ -1609,5 +1609,41 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(
       resolvePlayerMovement(-45.7 + sx, -172.0, -46.65 + sx, -172.0, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-45.7 + sx);
+
+    // 8. Walk-in Warkop Suka Rasa: sidewalk -> open dining aisle (-144.63) at SW_Y, while stair gate, rear counter & yellow tables block cleanly
+    expect(getCourtyardGroundY(-50.5 + sx, -144.63)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -144.63, -52.8 + sx, -144.63, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -52.8 + sx, z: -144.63 });
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -142.3, -48.5 + sx, -142.3, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-52.8 + sx, -144.63, -54.2 + sx, -144.63, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-52.8 + sx);
+    expect(
+      resolvePlayerMovement(-50.55 + sx, -144.63, -50.55 + sx, -143.6, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-144.63);
+    expect(
+      resolvePlayerMovement(-50.55 + sx, -144.63, -50.55 + sx, -145.65, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-144.63);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('warkop-suka-rasa-scooters-s')).toBe(true);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('warkop-suka-rasa-scooters-n')).toBe(true);
+
+    // 9. Walk-in Kebab Monster: sidewalk -> open orange monster-mouth doorway (-151.3) at SW_Y, while flanking walls, counter & sign pole block cleanly
+    expect(getCourtyardGroundY(-50.0 + sx, -151.3)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -151.3, -51.5 + sx, -151.3, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -51.5 + sx, z: -151.3 });
+    expect(
+      resolvePlayerMovement(-51.5 + sx, -151.3, -53.6 + sx, -151.3, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-51.5 + sx);
+    expect(
+      resolvePlayerMovement(-51.5 + sx, -151.3, -51.5 + sx, -152.5, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-151.3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -153.65, -47.55 + sx, -153.65, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('kebab-monster-scooters-n')).toBe(true);
   });
 });

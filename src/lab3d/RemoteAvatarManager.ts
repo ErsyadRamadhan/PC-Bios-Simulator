@@ -1998,9 +1998,11 @@ export class RemoteAvatarManager {
                 standUp
               ) + sideRollArc;
 
+          const floorRefY = ragdoll.groundY ?? entry.root.position.y;
+          const airHeightNorm = THREE.MathUtils.clamp((entry.root.position.y - floorRefY) / 0.55, 0, 1);
           entry.bodyGroup.position.y = ragdoll.airborne
-            ? 0.52
-            : THREE.MathUtils.lerp(0.22, 0, THREE.MathUtils.smoothstep(standUp, 0.25, 0.96));
+            ? 0.08 + airHeightNorm * 0.16
+            : THREE.MathUtils.lerp(0.1, 0, THREE.MathUtils.smoothstep(standUp, 0.25, 0.96));
           entry.bodyGroup.rotation.x = bodyPitch;
           entry.bodyGroup.rotation.y = THREE.MathUtils.lerp(0, ragdoll.spinAngle, sprawl);
           entry.bodyGroup.rotation.z = bodyRoll;
@@ -2190,10 +2192,16 @@ export class RemoteAvatarManager {
               minClearanceY = clearanceY;
             }
           }
-          const floorY = (ragdoll.groundY ?? entry.root.position.y) + 0.015;
-          if (Number.isFinite(minClearanceY) && minClearanceY < floorY) {
-            entry.bodyGroup.position.y += floorY - minClearanceY;
-            entry.bodyGroup.updateMatrixWorld(true);
+          const floorY = floorRefY + 0.005;
+          if (Number.isFinite(minClearanceY)) {
+            if (!ragdoll.airborne) {
+              // Two-way ground snap when lying/rising on asphalt so body never floats above ground
+              entry.bodyGroup.position.y += floorY - minClearanceY;
+              entry.bodyGroup.updateMatrixWorld(true);
+            } else if (minClearanceY < floorY) {
+              entry.bodyGroup.position.y += floorY - minClearanceY;
+              entry.bodyGroup.updateMatrixWorld(true);
+            }
           }
           return;
         }
@@ -2757,9 +2765,11 @@ export class RemoteAvatarManager {
         const braceW = (rollT * 0.7 + pushT * 0.9) * (1 - riseT * 0.85);
         const limbW = 1 - THREE.MathUtils.smoothstep(standUp, 0.72, 1.0);
 
+        const floorRefY = ragdoll.groundY ?? entry.root.position.y;
+        const airHeightNorm = THREE.MathUtils.clamp((entry.root.position.y - floorRefY) / 0.55, 0, 1);
         entry.bodyGroup.position.y = ragdoll.airborne
-          ? 0.56
-          : THREE.MathUtils.lerp(0.2, 0, THREE.MathUtils.smoothstep(standUp, 0.25, 0.96));
+          ? 0.08 + airHeightNorm * 0.16
+          : THREE.MathUtils.lerp(0.1, 0, THREE.MathUtils.smoothstep(standUp, 0.25, 0.96));
         entry.bodyGroup.rotation.x = ragdoll.airborne
           ? ragdoll.tumblePitch
           : THREE.MathUtils.lerp(
@@ -2784,14 +2794,16 @@ export class RemoteAvatarManager {
 
         entry.root.updateMatrixWorld(true);
         _ragdollClampBox.setFromObject(entry.bodyGroup);
-        const floorY = (ragdoll.groundY ?? entry.root.position.y) + 0.01;
-        if (
-          Number.isFinite(_ragdollClampBox.min.y) &&
-          _ragdollClampBox.min.y < floorY &&
-          (standUp < 0.99 || _ragdollClampBox.min.y < floorY - 0.01)
-        ) {
-          entry.bodyGroup.position.y += floorY - _ragdollClampBox.min.y;
-          entry.bodyGroup.updateMatrixWorld(true);
+        const floorY = floorRefY + 0.005;
+        if (Number.isFinite(_ragdollClampBox.min.y)) {
+          if (!ragdoll.airborne && standUp < 0.99) {
+            // Two-way ground snap so sprawled/rising fallback avatar rests flush on ground (zero hover)
+            entry.bodyGroup.position.y += floorY - _ragdollClampBox.min.y;
+            entry.bodyGroup.updateMatrixWorld(true);
+          } else if (_ragdollClampBox.min.y < floorY) {
+            entry.bodyGroup.position.y += floorY - _ragdollClampBox.min.y;
+            entry.bodyGroup.updateMatrixWorld(true);
+          }
         }
       } else if (activeEmote === 'RAISE_HAND' && w > 0.002) {
         fallback.rightArm.rotation.x = (2.85 + Math.sin(t * 3.6) * 0.08 * w) * w;

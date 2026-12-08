@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildKebabMonsterBuilding } from './KebabMonsterBuilder';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -161,7 +162,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const brightRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc81e2b, roughness: 0.48 }));
   const forestGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d6847, roughness: 0.72 }));
   const orangeSculptMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd97226, roughness: 0.56 }));
-  const kebabWrapMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd9b37c, roughness: 0.74 }));
   const yellowRailMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdca514, roughness: 0.52, metalness: 0.2 }));
   const hannaraYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6b43c, roughness: 0.68 }));
   const woodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7b4f2b, roughness: 0.74 }));
@@ -380,9 +380,10 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const rukoStrip1Group = new THREE.Group();
   rukoStrip1Group.name = 'DipatiUkurNorthRukoStrip1';
 
-  // Continuous rear structural shell + L2 slab + roof parapet behind recessed bays (x = -59.5 .. -53.8)
+  // Continuous rear structural shell + split L2 slab (recessed cleanly behind Kebab Monster 1A so letters sit over open air!) + roof parapet
   addBox(rukoStrip1Group, 5.8, 8.2, 44.8, -56.6, SW_Y + 4.1, -169.6, whiteWallMat);
-  addBox(rukoStrip1Group, 11.2, 0.34, 44.8, -53.9, SW_Y + 3.85, -169.6, darkConcreteMat);
+  addBox(rukoStrip1Group, 7.5, 0.34, 7.4, -52.85, SW_Y + 3.85, -150.9, whiteWallMat);
+  addBox(rukoStrip1Group, 11.2, 0.34, 37.4, -53.9, SW_Y + 3.85, -173.3, darkConcreteMat);
   addBox(rukoStrip1Group, 12.0, 0.48, 45.0, -53.6, SW_Y + 8.34, -169.6, darkSteelMat);
   // Concrete forecourt apron connecting flush to West sidewalk (-47.2)
   addBox(rukoStrip1Group, 6.8, 0.12, 44.8, -50.6, SW_Y - 0.06, -169.6, concreteFloorMat);
@@ -392,108 +393,9 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     addBox(rukoStrip1Group, 5.8, 8.15, 0.28, -50.9, SW_Y + 4.08, pz, whiteWallMat, true);
   }
 
-  // --- 1A. STAIRWAY + KEBAB MONSTER + L2 NBA 2K24 (z = -147.2 .. -154.6, Photo 1 left) ---
-  // Exterior white-tiled concrete stairs climbing up to L2 on far-South edge (-147.4 .. -148.6)
-  for (let st = 0; st < 10; st += 1) {
-    addBox(
-      rukoStrip1Group,
-      0.52,
-      0.26,
-      1.12,
-      -47.9 - st * 0.46,
-      SW_Y + 0.13 + st * 0.34,
-      -148.0,
-      whiteWallMat
-    );
-  }
-  addBox(rukoStrip1Group, 3.6, 2.4, 0.16, -49.8, SW_Y + 1.2, -147.42, brightRedMat);
-  // Forest-green lower storefront wall with OPEN monster-mouth doorway (-148.7 .. -154.5)
-  addBox(rukoStrip1Group, 0.34, 3.25, 1.55, -48.35, SW_Y + 1.625, -149.45, forestGreenMat, true);
-  addBox(rukoStrip1Group, 0.34, 3.25, 1.55, -48.35, SW_Y + 1.625, -153.75, forestGreenMat, true);
-  addBox(rukoStrip1Group, 0.34, 0.95, 2.85, -48.35, SW_Y + 2.78, -151.6, forestGreenMat, true);
-  // Warm lit recessed Kebab Monster interior visible through open monster mouth
-  addBox(rukoStrip1Group, 0.16, 2.6, 4.4, -53.6, SW_Y + 1.4, -151.6, warmInteriorMat);
-  addBox(rukoStrip1Group, 0.9, 0.95, 3.2, -52.4, SW_Y + 0.48, -151.6, woodMat);
-  const kmGlow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.55, 2.4)), warmGlowMat);
-  kmGlow.position.set(-53.45, SW_Y + 2.25, -151.6);
-  rukoStrip1Group.add(kmGlow);
-  // Iconic 3D rounded orange Monster-Mouth Arch + row of white teeth + flanking 3D Kebab Wrap sculptures!
-  const archRing = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(1.22, 0.24, 12, 24, Math.PI)),
-    orangeSculptMat
-  );
-  archRing.rotation.y = Math.PI / 2;
-  archRing.position.set(-48.12, SW_Y + 1.98, -151.6);
-  rukoStrip1Group.add(archRing);
-  for (const side of [-1, 1] as const) {
-    addBox(rukoStrip1Group, 0.42, 2.02, 0.42, -48.12, SW_Y + 1.01, -151.6 + side * 1.22, orangeSculptMat, true);
-    // Giant 3D kebab wrap cylinder + cartoon orange fingers gripping it
-    const wrapCyl = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.19, 0.15, 0.92, 12)),
-      kebabWrapMat
-    );
-    wrapCyl.position.set(-47.92, SW_Y + 1.38, -151.6 + side * 1.28);
-    wrapCyl.rotation.z = side * 0.12;
-    rukoStrip1Group.add(wrapCyl);
-    for (let f = 0; f < 3; f += 1) {
-      const finger = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.1, 8, 8)), orangeSculptMat);
-      finger.position.set(-47.82, SW_Y + 1.06 + f * 0.18, -151.6 + side * 1.44);
-      rukoStrip1Group.add(finger);
-    }
-  }
-  // White 3D monster teeth along upper arch lip
-  for (let ti = 0; ti < 7; ti += 1) {
-    const tz = -152.35 + ti * 0.25;
-    addBox(rukoStrip1Group, 0.16, 0.18, 0.18, -48.12, SW_Y + 2.38, tz, whiteWallMat);
-  }
-  // Corrugated metal canopy eave + raised orange "KEBAB MONSTER" sign with twin eye rings
-  const kmRoof = addBox(rukoStrip1Group, 1.3, 0.08, 5.9, -48.0, SW_Y + 3.28, -151.6, weatheredZincMat);
-  kmRoof.rotation.z = -0.14;
-  const kmSignMat = makeBannerMat(512, 140, (ctx, w, h) => {
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#f97316';
-    ctx.font = '900 62px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('KEBAB MONSTER', w / 2, 102);
-    // Twin googly eyes above text
-    for (const ex of [w * 0.42, w * 0.58]) {
-      ctx.beginPath();
-      ctx.arc(ex, 30, 18, 0, Math.PI * 2);
-      ctx.fillStyle = '#f97316';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(ex, 30, 9, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(ex, 30, 4, 0, Math.PI * 2);
-      ctx.fillStyle = '#111827';
-      ctx.fill();
-    }
-  });
-  addBox(rukoStrip1Group, 0.12, 0.92, 5.4, -48.12, SW_Y + 3.72, -151.6, darkSteelMat);
-  addSignPlane(rukoStrip1Group, 5.3, 0.86, -48.05, SW_Y + 3.72, -151.6, kmSignMat);
-  // L2 recessed balcony with yellow railings, red shutter & NBA 2K24 upper header
-  addBox(rukoStrip1Group, 0.12, 2.7, 5.6, -52.8, SW_Y + 5.4, -151.6, redShutterMat);
-  addBox(rukoStrip1Group, 0.08, 0.08, 5.8, -48.6, SW_Y + 4.95, -151.6, yellowRailMat);
-  for (let rz = -154.2; rz <= -148.8; rz += 0.65) {
-    addBox(rukoStrip1Group, 0.05, 0.95, 0.05, -48.6, SW_Y + 4.48, rz, yellowRailMat);
-  }
-  const nbaHeaderMat = makeBannerMat(512, 144, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#0f172a');
-    g.addColorStop(0.5, '#1e3a5f');
-    g.addColorStop(1, '#111827');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '900 54px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('NBA 2K24 • PS5 LOUNGE', w / 2, 92);
-  });
-  addBox(rukoStrip1Group, 0.22, 1.38, 7.1, -48.12, SW_Y + 7.5, -150.9, darkSteelMat);
-  addSignPlane(rukoStrip1Group, 6.95, 1.28, -48.0, SW_Y + 7.5, -150.9, nbaHeaderMat);
+  // --- 1A. STAIRWAY + 1:1 PHOTO-DETAILED WALK-IN KEBAB MONSTER + L2 DIKONTRAKAN & NBA 2K24 (z = -147.2 .. -154.6, Photos 1-4!) ---
+  const kebabMonster = buildKebabMonsterBuilding({ groundY: SW_Y });
+  rukoStrip1Group.add(kebabMonster.group);
 
   // --- 1B. MIXUE (L1) + PAHLAWAN GADGET (L2) (z = -154.6 .. -166.0, Photo 1 center) ---
   // Deep open recessed Mixue cafe interior
@@ -1322,6 +1224,13 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   });
 
   const bikeSlots: NorthToBetuahBikeSlot[] = [];
+  const bikeHelmetShellGeo = trackGeo(new THREE.SphereGeometry(0.135, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.64));
+  const bikeHelmetVisorGeo = trackGeo(
+    new THREE.CylinderGeometry(0.138, 0.142, 0.068, 10, 1, true, -Math.PI * 0.42, Math.PI * 0.84)
+  );
+  const bikeHelmetVisorMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.16, metalness: 0.55, side: THREE.DoubleSide })
+  );
   const addBikeSlot = (
     parent: THREE.Group,
     x: number,
@@ -1329,7 +1238,8 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     rotY: number,
     variant: OpenSourceBikeVariant,
     bodyHex: number,
-    leanZ: number
+    leanZ: number,
+    helmetHex?: number
   ) => {
     const bikeRoot = new THREE.Group();
     bikeRoot.position.set(x, SW_Y + 0.02, z);
@@ -1338,12 +1248,25 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     const fbMat = trackMat(new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.42, metalness: 0.32 }));
     addBox(fallbackGroup, 0.42, 0.52, 1.45, 0, 0.54, 0, fbMat);
     bikeRoot.add(fallbackGroup);
+    if (helmetHex !== undefined) {
+      const hMat = trackMat(new THREE.MeshStandardMaterial({ color: helmetHex, roughness: 0.26, metalness: 0.18 }));
+      const hGrp = new THREE.Group();
+      hGrp.position.set(0.18, 1.08, 0.42);
+      hGrp.rotation.set(0.16, 0.4, -0.2);
+      const hShell = new THREE.Mesh(bikeHelmetShellGeo, hMat);
+      const hVisor = new THREE.Mesh(bikeHelmetVisorGeo, bikeHelmetVisorMat);
+      hVisor.position.y = -0.015;
+      hGrp.add(hShell, hVisor);
+      bikeRoot.add(hGrp);
+    }
     parent.add(bikeRoot);
     bikeSlots.push({ bikeRoot, fallbackGroup, variant, bodyHex, leanZ });
   };
 
-  // Scooters in front of Kebab Monster, Mixue & Soto Padang Uda Ujang (Photos 1 & 2)
-  addBikeSlot(rukoStrip1Group, -47.45, -153.2, -Math.PI / 2 + 0.22, 'MATIC', 0x18181b, 0.08);
+  // Scooters in front of Kebab Monster (flanking open monster-mouth doorway with glossy helmets!), Mixue & Soto Padang Uda Ujang
+  addBikeSlot(rukoStrip1Group, -47.45, -149.1, -Math.PI / 2 + 0.34, 'MATIC', 0x18181b, 0.08);
+  addBikeSlot(rukoStrip1Group, -47.45, -153.2, -Math.PI / 2 + 0.22, 'MATIC', 0x18181b, 0.08, 0x18181b);
+  addBikeSlot(rukoStrip1Group, -47.45, -153.95, -Math.PI / 2 + 0.16, 'SCOOPY_RETRO', 0x27272a, -0.07, 0x5c3a21);
   addBikeSlot(rukoStrip1Group, -47.45, -155.4, -Math.PI / 2 + 0.14, 'MAXI', 0x1e293b, -0.07);
   addBikeSlot(rukoStrip1Group, -47.45, -158.6, -Math.PI / 2 + 0.18, 'MATIC', 0x991b1b, 0.08);
   addBikeSlot(rukoStrip1Group, -47.45, -160.2, -Math.PI / 2 - 0.12, 'SCOOPY_RETRO', 0x111827, -0.08);
@@ -1372,6 +1295,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   ];
 
   const dispose = () => {
+    kebabMonster.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

@@ -5552,6 +5552,7 @@ export function buildDagoToUnikomStreetCorridor(
     rotY: number;
     variant: 'MATIC' | 'MAXI' | 'SCOOPY_RETRO';
     bodyHex: number;
+    helmetHex?: number;
   }> = [
     { x: -28.2, y: Y + 0.02, z: -115.0, rotY: -Math.PI * 0.32, variant: 'MATIC', bodyHex: 0x1f2937 },
     { x: -26.5, y: Y + 0.02, z: -115.1, rotY: -Math.PI * 0.28, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b },
@@ -5578,16 +5579,21 @@ export function buildDagoToUnikomStreetCorridor(
     // 2 scooters parked under the messy utility pole / NSP staircase base (Photo 1 bottom)
     { x: -47.45, y: SW_Y + 0.02, z: -137.35, rotY: -Math.PI * 0.5 + 0.25, variant: 'MATIC', bodyHex: 0x991b1b },
     { x: -47.45, y: SW_Y + 0.02, z: -138.35, rotY: -Math.PI * 0.5 - 0.12, variant: 'SCOOPY_RETRO', bodyHex: 0x18181b },
-    // 5 parked Bandung scooters lined up nose-in along the front curb of Warkop Suka Rasa (Photos 2 & 3)
-    { x: -47.48, y: SW_Y + 0.02, z: -142.35, rotY: -Math.PI * 0.5 + 0.14, variant: 'MATIC', bodyHex: 0x18181b },
-    { x: -47.48, y: SW_Y + 0.02, z: -143.15, rotY: -Math.PI * 0.5 - 0.08, variant: 'MAXI', bodyHex: 0x1e293b },
-    { x: -47.48, y: SW_Y + 0.02, z: -143.95, rotY: -Math.PI * 0.5 + 0.1, variant: 'MATIC', bodyHex: 0x1d4ed8 },
-    { x: -47.48, y: SW_Y + 0.02, z: -144.75, rotY: -Math.PI * 0.5 - 0.12, variant: 'SCOOPY_RETRO', bodyHex: 0x334155 },
-    { x: -47.48, y: SW_Y + 0.02, z: -145.55, rotY: -Math.PI * 0.5 + 0.06, variant: 'MATIC', bodyHex: 0x111827 },
+    // 5 parked Bandung scooters lined up nose-in along the front curb of Warkop Suka Rasa with helmets & open walk-in entrance gap (Photos 3 & 4)
+    { x: -47.48, y: SW_Y + 0.02, z: -142.35, rotY: -Math.PI * 0.5 + 0.14, variant: 'MATIC', bodyHex: 0x18181b, helmetHex: 0xf8fafc },
+    { x: -47.48, y: SW_Y + 0.02, z: -143.1, rotY: -Math.PI * 0.5 - 0.08, variant: 'MAXI', bodyHex: 0x1e293b, helmetHex: 0x18181b },
+    { x: -47.48, y: SW_Y + 0.02, z: -143.8, rotY: -Math.PI * 0.5 + 0.1, variant: 'MATIC', bodyHex: 0x1d4ed8, helmetHex: 0x451a03 },
+    { x: -47.48, y: SW_Y + 0.02, z: -145.45, rotY: -Math.PI * 0.5 - 0.12, variant: 'SCOOPY_RETRO', bodyHex: 0x334155, helmetHex: 0xe2e8f0 },
+    { x: -47.48, y: SW_Y + 0.02, z: -146.2, rotY: -Math.PI * 0.5 + 0.06, variant: 'MATIC', bodyHex: 0x111827, helmetHex: 0x111827 },
   ];
   const radenPatahBikesGroup = new THREE.Group();
   radenPatahBikesGroup.name = 'DipatiUkurCurbsideBikesBatchGroup';
   parkedCarsGroup.add(radenPatahBikesGroup);
+  const helmetShellGeo = trackGeo(new THREE.SphereGeometry(0.135, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.64));
+  const helmetVisorGeo = trackGeo(new THREE.CylinderGeometry(0.138, 0.142, 0.068, 10, 1, true, -Math.PI * 0.42, Math.PI * 0.84));
+  const helmetVisorMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.16, metalness: 0.55, side: THREE.DoubleSide })
+  );
   for (const bs of radenPatahBikeSpecs) {
     const bikeRoot = new THREE.Group();
     bikeRoot.position.set(bs.x, bs.y, bs.z);
@@ -5599,6 +5605,19 @@ export function buildDagoToUnikomStreetCorridor(
     addBox(fallbackGroup, 0.42, 0.52, 1.55, 0, 0.56, 0, bPaint);
     addBox(fallbackGroup, 0.54, 0.08, 0.12, 0, 1.02, 0.46, darkSlateMat);
     bikeRoot.add(fallbackGroup);
+    if (bs.helmetHex !== undefined) {
+      const helmetMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: bs.helmetHex, roughness: 0.26, metalness: 0.18 })
+      );
+      const helmetGrp = new THREE.Group();
+      helmetGrp.position.set(0.18, 1.09, 0.42);
+      helmetGrp.rotation.set(0.16, 0.45, -0.22);
+      const shell = new THREE.Mesh(helmetShellGeo, helmetMat);
+      const visor = new THREE.Mesh(helmetVisorGeo, helmetVisorMat);
+      visor.position.y = -0.015;
+      helmetGrp.add(shell, visor);
+      bikeRoot.add(helmetGrp);
+    }
     radenPatahBikesGroup.add(bikeRoot);
     curbsideBikeManager.registerSlot({
       bikeRoot,

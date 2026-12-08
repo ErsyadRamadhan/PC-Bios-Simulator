@@ -60,6 +60,12 @@ export interface TrafficPlayerInput {
   isRagdoll: boolean;
 }
 
+export interface TrafficPedestrianInput {
+  x: number;
+  z: number;
+  radius?: number;
+}
+
 export interface TrafficHornEvent {
   x: number;
   z: number;
@@ -134,7 +140,8 @@ function isLaneCorridorClear(
   checkBackZ: number,
   checkFrontZ: number,
   player?: TrafficPlayerInput,
-  requireClearOfPlayer = false
+  requireClearOfPlayer = false,
+  pedestrians?: readonly TrafficPedestrianInput[]
 ): boolean {
   const self = agents[selfIndex];
   const minRoadX = (self.roadMinX ?? DEFAULT_ROAD_MIN_X) + self.halfWidth;
@@ -154,6 +161,21 @@ function isLaneCorridorClear(
       Math.abs(player.x - candidateX) < self.halfWidth + 0.72
     ) {
       return false;
+    }
+  }
+
+  if (pedestrians && pedestrians.length > 0) {
+    for (let k = 0; k < pedestrians.length; k += 1) {
+      const ped = pedestrians[k];
+      const pedR = ped.radius ?? 0.36;
+      const pedForward = (ped.z - az) * self.dirZ;
+      if (
+        pedForward > -(self.halfLength + 1.4) &&
+        pedForward < checkFrontZ + 1.2 &&
+        Math.abs(ped.x - candidateX) < self.halfWidth + pedR + 0.65
+      ) {
+        return false;
+      }
     }
   }
 
@@ -272,7 +294,8 @@ export function resolvePlayerAgainstTraffic(
 export function stepStreetTraffic(
   agents: readonly TrafficAgent[],
   dtSec: number,
-  player?: TrafficPlayerInput
+  player?: TrafficPlayerInput,
+  pedestrians?: readonly TrafficPedestrianInput[]
 ): TrafficFrameResult {
   const clampedDt = Math.min(0.08, Math.max(0, dtSec));
   const horns: TrafficHornEvent[] = [];
@@ -306,6 +329,7 @@ export function stepStreetTraffic(
 
     let targetSpeed = a.cruiseSpeed;
     let blockedByPlayer = false;
+    let blockedByPedestrian = false;
     let blockedByTraffic = false;
 
     const az = a.root.position.z;
@@ -502,6 +526,43 @@ export function stepStreetTraffic(
       a.blockedTimeSec = Math.max(0, a.blockedTimeSec - clampedDt * 1.6);
     }
 
+    // 1B. Yield smoothly & brake for crossing campus/street pedestrians ahead in lane
+    if (pedestrians && pedestrians.length > 0) {
+      for (let pIdx = 0; pIdx < pedestrians.length; pIdx += 1) {
+        const ped = pedestrians[pIdx];
+        const pedR = ped.radius ?? 0.36;
+        const latDist = Math.abs(ped.x - ax);
+        const fwdDist = (ped.z - az) * a.dirZ;
+        if (
+          latDist < a.halfWidth + pedR + 0.58 &&
+          fwdDist > -(a.halfLength + 0.25) &&
+          fwdDist < 11.5 + a.currentSpeed * 0.85
+        ) {
+          blockedByPedestrian = true;
+          a.blockedTimeSec = Math.max(a.blockedTimeSec, 0.3);
+          const stopDist = a.halfLength + 2.35;
+          if (fwdDist <= stopDist) {
+            targetSpeed = 0;
+            if (fwdDist <= a.halfLength + 1.35) {
+              a.currentSpeed = Math.min(a.currentSpeed, 0.25);
+            }
+          } else {
+            const yieldRatio = THREE.MathUtils.clamp((fwdDist - stopDist) / 8.5, 0, 1);
+            targetSpeed = Math.min(targetSpeed, a.cruiseSpeed * yieldRatio * 0.72);
+          }
+          if (fwdDist < a.halfLength + 3.4 && a.currentSpeed > 3.2 && a.hornCooldownSec <= 0) {
+            horns.push({
+              x: ax,
+              z: az,
+              isMotorcycle: a.kind === 'MOTOR',
+              urgent: false,
+            });
+            a.hornCooldownSec = 3.2;
+          }
+        }
+      }
+    }
+
     // While passing beside the player in AVOID_PLAYER mode, keep cautious realistic passing speed
     if (a.maneuver === 'AVOID_PLAYER') {
       targetSpeed = Math.min(targetSpeed, a.kind === 'MOTOR' ? 5.6 : 4.1);
@@ -581,6 +642,7 @@ export function stepStreetTraffic(
     const openRoadThreshold = a.kind === 'MOTOR' ? 18 : 22;
     const openRoadClear =
       !blockedByPlayer &&
+      !blockedByPedestrian &&
       !blockedByTraffic &&
       a.maneuver !== 'AVOID_PLAYER' &&
       minAheadBumperGap > openRoadThreshold &&
@@ -599,7 +661,7 @@ export function stepStreetTraffic(
     const prevBurst = a.speedBurstMultiplier ?? 1.0;
     a.speedBurstMultiplier =
       prevBurst + (desiredBurst - prevBurst) * Math.min(1, clampedDt * (openRoadClear ? 1.4 : 3.2));
-    if (!blockedByPlayer && !blockedByTraffic && a.maneuver !== 'AVOID_PLAYER') {
+    if (!blockedByPlayer && !blockedByPedestrian && !blockedByTraffic && a.maneuver !== 'AVOID_PLAYER') {
       targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * a.speedBurstMultiplier);
     }
     a.isSpeeding = openRoadClear && a.speedBurstMultiplier > 1.15;
@@ -609,6 +671,7 @@ export function stepStreetTraffic(
     if (
       a.kind === 'MOTOR' &&
       !blockedByPlayer &&
+      !blockedByPedestrian &&
       a.maneuver === 'CRUISE' &&
       (a.overtakeCooldownSec ?? 0) <= 0 &&
       leadBlockingVehicle &&
@@ -635,7 +698,8 @@ export function stepStreetTraffic(
             a.halfLength + 2.4,
             b.halfLength + 11.5,
             player,
-            true
+            true,
+            pedestrians
           )
         ) {
           a.maneuver = 'OVERTAKE';
@@ -648,13 +712,22 @@ export function stepStreetTraffic(
 
     if (a.maneuver === 'OVERTAKE') {
       // Sporty overtake throttle surge while clear ahead
-      if (!blockedByPlayer && !blockedByTraffic) {
+      if (!blockedByPlayer && !blockedByPedestrian && !blockedByTraffic) {
         targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * 1.24);
       }
       // Once hold window completes & home lane is clear, merge smoothly back into home lane
       if (
         (a.maneuverHoldSec ?? 0) <= 0 &&
-        isLaneCorridorClear(agents, i, a.laneX, a.halfLength + 2.6, a.halfLength + 6.5, player, true)
+        isLaneCorridorClear(
+          agents,
+          i,
+          a.laneX,
+          a.halfLength + 2.6,
+          a.halfLength + 6.5,
+          player,
+          true,
+          pedestrians
+        )
       ) {
         a.maneuver = 'CRUISE';
         a.targetLaneX = a.laneX;
@@ -689,7 +762,7 @@ export function stepStreetTraffic(
     // 4. Smooth acceleration / emergency braking physics
     const isBraking = targetSpeed < a.currentSpeed - 0.15;
     const rate = isBraking
-      ? blockedByPlayer
+      ? blockedByPlayer || blockedByPedestrian
         ? 15.5
         : 11.5
       : a.hasKnalpotBrong && a.isSpeeding
@@ -769,7 +842,7 @@ export function stepStreetTraffic(
     if (a.pitchGroup) {
       const accelDelta = targetSpeed - a.currentSpeed;
       const targetPitch =
-        isBraking || (blockedByPlayer && a.currentSpeed > 0.2)
+        isBraking || ((blockedByPlayer || blockedByPedestrian) && a.currentSpeed > 0.2)
           ? 0.046
           : accelDelta > 1.2
             ? -0.036
@@ -791,11 +864,11 @@ export function stepStreetTraffic(
         Math.sin(a.vibPhase) * (a.currentSpeed < 0.4 ? 0.004 : 0.0024);
     }
 
-    // Illuminate brake taillights when braking or held stopped
+    // Illuminate brake taillights when braking or held stopped/creeping for pedestrian/player/traffic
     const brakeLit =
       isBraking ||
-      ((blockedByPlayer || blockedByTraffic || (a.postHitStopSec ?? 0) > 0) &&
-        a.currentSpeed < 0.45);
+      ((blockedByPlayer || blockedByPedestrian || blockedByTraffic || (a.postHitStopSec ?? 0) > 0) &&
+        (a.currentSpeed < 0.85 || targetSpeed < 0.6));
     if (a.brakeLights) {
       for (let bl = 0; bl < a.brakeLights.length; bl += 1) {
         a.brakeLights[bl].visible = brakeLit;

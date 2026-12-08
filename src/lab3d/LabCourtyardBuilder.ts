@@ -4554,12 +4554,21 @@ export function buildLabCourtyard(
     if (outdoorVisible) {
       windTimeUniform.value = timeSec;
       skyDomeHandle.update(timeSec);
-      livingWorld.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput, renderDistance);
+      livingWorld.update(
+        dtSec,
+        timeSec,
+        outdoorVisible,
+        false,
+        playerTrafficInput,
+        renderDistance,
+        allTrafficAgents
+      );
       if (kampusInnerGroup.visible && expansions.staticGroup.visible) {
         expansions.update(timeSec, hitsRadioStation);
       }
       dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput, renderDistance);
-      trafficResult = stepStreetTraffic(allTrafficAgents, dtSec, playerTrafficInput);
+      const crossingPeds = livingWorld.getRoadCrossingPedestrians();
+      trafficResult = stepStreetTraffic(allTrafficAgents, dtSec, playerTrafficInput, crossingPeds);
       if (blend >= 0.05 && kampusInnerGroup.visible) {
         driftingLeaves.update(dtSec, timeSec);
         betuahPortal.update(timeSec, 1.0);

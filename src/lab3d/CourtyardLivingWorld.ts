@@ -13,8 +13,11 @@ import {
   type OpenSourceBikeVariant,
 } from './OpenSourceMotorcycleLoader';
 import {
+  DEFAULT_ROAD_MAX_X,
+  DEFAULT_ROAD_MIN_X,
   stepStreetTraffic,
   type TrafficAgent,
+  type TrafficPedestrianInput,
 } from './StreetTrafficSystem';
 import {
   createSeatedTypingClip,
@@ -78,13 +81,15 @@ export interface LivingWorldHandle {
     actorSpeed?: number,
     nowMs?: number
   ) => NpcCollisionResult & { bumpReaction?: NpcInteractOutcome };
+  getRoadCrossingPedestrians: () => TrafficPedestrianInput[];
   update: (
     dtSec: number,
     timeSec: number,
     outdoorVisible: boolean,
     stepOwnTraffic?: boolean,
     playerPos?: { x: number; z: number },
-    renderDistance?: number
+    renderDistance?: number,
+    externalTrafficAgents?: readonly TrafficAgent[]
   ) => void;
   dispose: () => void;
 }
@@ -126,7 +131,7 @@ interface CampusCatAnim {
   bubble: NpcVoiceWaveHandle | null;
 }
 
-type NpcBehavior = 'STANDING_IDLE' | 'SEATED_BENCH' | 'PATROL_WALK';
+type NpcBehavior = 'STANDING_IDLE' | 'SEATED_BENCH' | 'PATROL_WALK' | 'CROSSWALK_CROSS';
 
 interface NpcPatrolSpec {
   axis: 'x' | 'z';
@@ -134,6 +139,19 @@ interface NpcPatrolSpec {
   max: number;
   speed: number;
   dir: 1 | -1;
+}
+
+interface NpcCrossingSpec {
+  minX: number;
+  maxX: number;
+  z: number;
+  speed: number;
+  dir: 1 | -1;
+  waitSec: number;
+  roadMinX: number;
+  roadMaxX: number;
+  curbY: number;
+  roadY: number;
 }
 
 interface RealisticNpcSlot {
@@ -150,6 +168,9 @@ interface RealisticNpcSlot {
   heightScale?: number;
   timeOffset: number;
   patrol?: NpcPatrolSpec;
+  crossing?: NpcCrossingSpec;
+  pauseTimerSec: number;
+  crossingCommitted: boolean;
   mixer: THREE.AnimationMixer | null;
   riggedModel: THREE.Object3D | null;
   idleAction: THREE.AnimationAction | null;
@@ -1138,6 +1159,7 @@ export function buildCourtyardLivingWorld(
     heightScale?: number;
     timeOffset: number;
     patrol?: NpcPatrolSpec;
+    crossing?: NpcCrossingSpec;
   }) => {
     const root = new THREE.Group();
     root.name = spec.name;
@@ -1171,6 +1193,9 @@ export function buildCourtyardLivingWorld(
       heightScale: spec.heightScale,
       timeOffset: spec.timeOffset,
       patrol: spec.patrol,
+      crossing: spec.crossing,
+      pauseTimerSec: spec.crossing ? (spec.timeOffset % 2.4) : 0,
+      crossingCommitted: false,
       mixer: null,
       riggedModel: null,
       idleAction: null,
@@ -1179,7 +1204,7 @@ export function buildCourtyardLivingWorld(
       activeClipKind:
         spec.behavior === 'SEATED_BENCH'
           ? 'seated'
-          : spec.behavior === 'PATROL_WALK'
+          : spec.behavior === 'PATROL_WALK' || spec.behavior === 'CROSSWALK_CROSS'
             ? 'walk'
             : 'idle',
       headBone: null,
@@ -1348,11 +1373,12 @@ export function buildCourtyardLivingWorld(
     z: -51.8,
     rotY: Math.PI * 0.58,
     variant: 'male',
-    behavior: 'STANDING_IDLE',
+    behavior: 'PATROL_WALK',
     outfitTopHex: 0xd6d3d1,
     outfitBottomHex: 0x4b5563,
     heightScale: 1.02,
     timeOffset: 0.65,
+    patrol: { axis: 'z', min: -56.5, max: -44.5, speed: 1.18, dir: 1 },
   });
   registerNpc({
     name: 'NpcMiracleStudent4',
@@ -1375,11 +1401,12 @@ export function buildCourtyardLivingWorld(
     z: -52.8,
     rotY: Math.PI * 0.42,
     variant: 'male',
-    behavior: 'STANDING_IDLE',
+    behavior: 'PATROL_WALK',
     outfitTopHex: 0x8f2424,
     outfitBottomHex: 0x3b5984,
     heightScale: 1.01,
     timeOffset: 0.9,
+    patrol: { axis: 'z', min: -56.0, max: -46.0, speed: 1.24, dir: -1 },
   });
   registerNpc({
     name: 'NpcMiracleStudent6',
@@ -1388,11 +1415,12 @@ export function buildCourtyardLivingWorld(
     z: -52.2,
     rotY: Math.PI * 0.64,
     variant: 'male',
-    behavior: 'STANDING_IDLE',
+    behavior: 'PATROL_WALK',
     outfitTopHex: 0x2b5d8a,
     outfitBottomHex: 0x9ca3af,
     heightScale: 0.99,
     timeOffset: 0.45,
+    patrol: { axis: 'z', min: -58.0, max: -45.5, speed: 1.3, dir: 1 },
   });
   registerNpc({
     name: 'NpcMiracleStudent7',
@@ -1421,19 +1449,36 @@ export function buildCourtyardLivingWorld(
     timeOffset: 2.2,
   });
 
-  // 2E. 5 Rigged GLB Human Scale-Anchor Students framing the UNIKOM Smart Building 14-stripe Zebra Crossing (Street View match!)
+  // 2E. Active Traffic-Aware Students crossing the UNIKOM Smart Building 14-stripe Zebra Crossing & strolling nearby
+  const roadMinWorldX = DEFAULT_ROAD_MIN_X + DIPATI_UKUR_SHIFT_X;
+  const roadMaxWorldX = DEFAULT_ROAD_MAX_X + DIPATI_UKUR_SHIFT_X;
+  const crossMinX = -45.55 + DIPATI_UKUR_SHIFT_X;
+  const crossMaxX = -31.65 + DIPATI_UKUR_SHIFT_X;
+
   registerNpc({
     name: 'NpcZebraCrossStudent',
     x: -44.1 + DIPATI_UKUR_SHIFT_X,
-    y: COURTYARD_UPPER_Y,
+    y: COURTYARD_UPPER_Y + 0.02,
     z: -65.4,
-    rotY: Math.PI * 0.45,
+    rotY: Math.PI * 0.5,
     variant: 'male',
-    behavior: 'STANDING_IDLE',
+    behavior: 'CROSSWALK_CROSS',
     outfitTopHex: 0x4a3428,
     outfitBottomHex: 0x18181b,
     heightScale: 1.0,
-    timeOffset: 0.35,
+    timeOffset: 0.0,
+    crossing: {
+      minX: crossMinX,
+      maxX: crossMaxX,
+      z: -65.4,
+      speed: 1.42,
+      dir: 1,
+      waitSec: 2.6,
+      roadMinX: roadMinWorldX,
+      roadMaxX: roadMaxWorldX,
+      curbY: COURTYARD_UPPER_Y + 0.08,
+      roadY: COURTYARD_UPPER_Y + 0.01,
+    },
   });
   registerNpc({
     name: 'NpcSmartSidewalkGirl1',
@@ -1442,11 +1487,12 @@ export function buildCourtyardLivingWorld(
     z: -68.4,
     rotY: Math.PI,
     variant: 'female',
-    behavior: 'STANDING_IDLE',
+    behavior: 'PATROL_WALK',
     outfitTopHex: 0xe7e5e4,
     outfitBottomHex: 0x27272a,
     heightScale: 0.98,
     timeOffset: 0.95,
+    patrol: { axis: 'z', min: -92.0, max: -50.0, speed: 1.26, dir: -1 },
   });
   registerNpc({
     name: 'NpcSmartSidewalkGirl2',
@@ -1455,53 +1501,90 @@ export function buildCourtyardLivingWorld(
     z: -69.1,
     rotY: Math.PI * 0.95,
     variant: 'female',
-    behavior: 'STANDING_IDLE',
+    behavior: 'PATROL_WALK',
     outfitTopHex: 0x57534e,
     outfitBottomHex: 0x1c1917,
     heightScale: 0.97,
     timeOffset: 1.5,
+    patrol: { axis: 'z', min: -92.0, max: -50.0, speed: 1.24, dir: 1 },
   });
   registerNpc({
     name: 'NpcZebraEastStudent1',
-    x: -31.25 + DIPATI_UKUR_SHIFT_X,
+    x: -31.85 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -61.8,
-    rotY: -Math.PI * 0.35,
+    z: -63.4,
+    rotY: -Math.PI * 0.5,
     variant: 'male',
-    behavior: 'STANDING_IDLE',
+    behavior: 'CROSSWALK_CROSS',
     outfitTopHex: 0x2b4c7e,
     outfitBottomHex: 0x18181b,
     heightScale: 1.01,
-    timeOffset: 0.6,
+    timeOffset: 1.1,
+    crossing: {
+      minX: crossMinX,
+      maxX: crossMaxX,
+      z: -63.4,
+      speed: 1.46,
+      dir: -1,
+      waitSec: 3.4,
+      roadMinX: roadMinWorldX,
+      roadMaxX: roadMaxWorldX,
+      curbY: COURTYARD_UPPER_Y + 0.08,
+      roadY: COURTYARD_UPPER_Y + 0.01,
+    },
   });
   registerNpc({
     name: 'NpcZebraEastStudent2',
-    x: -31.45 + DIPATI_UKUR_SHIFT_X,
+    x: -31.95 + DIPATI_UKUR_SHIFT_X,
     y: COURTYARD_UPPER_Y + 0.08,
-    z: -60.5,
-    rotY: -Math.PI * 0.55,
+    z: -61.8,
+    rotY: -Math.PI * 0.5,
     variant: 'female',
-    behavior: 'STANDING_IDLE',
+    behavior: 'CROSSWALK_CROSS',
     outfitTopHex: 0x1e4d3a,
     outfitBottomHex: 0x18181b,
     heightScale: 0.98,
-    timeOffset: 1.25,
+    timeOffset: 2.1,
+    crossing: {
+      minX: crossMinX,
+      maxX: crossMaxX,
+      z: -61.8,
+      speed: 1.36,
+      dir: -1,
+      waitSec: 4.2,
+      roadMinX: roadMinWorldX,
+      roadMaxX: roadMaxWorldX,
+      curbY: COURTYARD_UPPER_Y + 0.08,
+      roadY: COURTYARD_UPPER_Y + 0.01,
+    },
   });
 
   // 2F. 7 Rigged GLB Human Scale-Anchor Students & Visitors at Unikommart (exact Street View red boxes!)
   const unikommartSwY = COURTYARD_UPPER_Y + 0.08;
   registerNpc({
     name: 'NpcUnikommartPylonGirl',
-    x: -30.55 + DIPATI_UKUR_SHIFT_X,
+    x: -31.8 + DIPATI_UKUR_SHIFT_X,
     y: unikommartSwY,
-    z: -12.8,
-    rotY: -Math.PI * 0.45,
+    z: -13.2,
+    rotY: -Math.PI * 0.5,
     variant: 'female',
-    behavior: 'STANDING_IDLE',
+    behavior: 'CROSSWALK_CROSS',
     outfitTopHex: 0xe5e7eb,
     outfitBottomHex: 0x18181b,
     heightScale: 0.98,
-    timeOffset: 0.3,
+    timeOffset: 0.7,
+    crossing: {
+      minX: crossMinX,
+      maxX: crossMaxX,
+      z: -13.2,
+      speed: 1.35,
+      dir: -1,
+      waitSec: 3.8,
+      roadMinX: roadMinWorldX,
+      roadMaxX: roadMaxWorldX,
+      curbY: unikommartSwY,
+      roadY: COURTYARD_UPPER_Y + 0.01,
+    },
   });
   registerNpc({
     name: 'NpcUnikommartGroup1',
@@ -1955,11 +2038,12 @@ export function buildCourtyardLivingWorld(
     z: -186.5,
     rotY: Math.PI * 0.55,
     variant: 'male',
-    behavior: 'STANDING_IDLE',
+    behavior: 'PATROL_WALK',
     outfitTopHex: 0x92400e,
     outfitBottomHex: 0x1e293b,
     accessories: { backpackColor: 0x1f2937, baseballCapColor: 0x1e3a8a, propInHand: 'phone' },
     timeOffset: 0.6,
+    patrol: { axis: 'z', min: -199.0, max: -178.0, speed: 1.24, dir: -1 },
   });
   registerNpc({
     name: 'NpcLaundryStudent1',
@@ -1968,11 +2052,12 @@ export function buildCourtyardLivingWorld(
     z: -206.4,
     rotY: Math.PI * 0.45,
     variant: 'female',
-    behavior: 'STANDING_IDLE',
+    behavior: 'PATROL_WALK',
     outfitTopHex: 0x4338ca,
     outfitBottomHex: 0x18181b,
     accessories: { backpackColor: 0x581c2c, lanyard: true },
     timeOffset: 1.35,
+    patrol: { axis: 'z', min: -222.0, max: -200.0, speed: 1.18, dir: -1 },
   });
   registerNpc({
     name: 'NpcFourCsStudent1',
@@ -1981,11 +2066,117 @@ export function buildCourtyardLivingWorld(
     z: -204.2,
     rotY: -Math.PI * 0.45,
     variant: 'female',
-    behavior: 'STANDING_IDLE',
+    behavior: 'PATROL_WALK',
     outfitTopHex: 0x15803d,
     outfitBottomHex: 0x1e293b,
     accessories: { toteBagColor: 0xe7e5e4, glasses: true, propInHand: 'coffee' },
     timeOffset: 0.8,
+    patrol: { axis: 'z', min: -216.0, max: -194.0, speed: 1.22, dir: 1 },
+  });
+
+  // 2J. Active Courtyard Strollers & North Jl. Dipati Ukur Traffic-Aware Street Crossers
+  registerNpc({
+    name: 'NpcCourtyardWalker1',
+    x: -6.8,
+    y: 0.0,
+    z: 18.0,
+    rotY: 0,
+    variant: 'male',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0x1d4ed8,
+    outfitBottomHex: 0x18181b,
+    accessories: { backpackColor: 0x1f2937, lanyard: true, almamaterCrest: true },
+    timeOffset: 0.4,
+    patrol: { axis: 'z', min: 11.5, max: 32.0, speed: 1.28, dir: 1 },
+  });
+  registerNpc({
+    name: 'NpcCourtyardWalker2',
+    x: 1.8,
+    y: 0.0,
+    z: 22.0,
+    rotY: Math.PI * 0.5,
+    variant: 'female',
+    behavior: 'PATROL_WALK',
+    outfitTopHex: 0x0f766e,
+    outfitBottomHex: 0x1e293b,
+    accessories: { toteBagColor: 0xe7e5e4, lanyard: true, propInHand: 'folder' },
+    timeOffset: 1.2,
+    patrol: { axis: 'x', min: -8.5, max: 6.8, speed: 1.2, dir: -1 },
+  });
+  registerNpc({
+    name: 'NpcCrossIndomaretStudent',
+    x: crossMaxX,
+    y: northSwY,
+    z: -175.5,
+    rotY: -Math.PI * 0.5,
+    variant: 'male',
+    behavior: 'CROSSWALK_CROSS',
+    outfitTopHex: 0x1e3a8a,
+    outfitBottomHex: 0x111827,
+    accessories: { backpackColor: 0x334155, lanyard: true, propInHand: 'coffee' },
+    timeOffset: 0.5,
+    crossing: {
+      minX: crossMinX,
+      maxX: crossMaxX,
+      z: -175.5,
+      speed: 1.44,
+      dir: -1,
+      waitSec: 3.1,
+      roadMinX: roadMinWorldX,
+      roadMaxX: roadMaxWorldX,
+      curbY: northSwY,
+      roadY: COURTYARD_UPPER_Y + 0.01,
+    },
+  });
+  registerNpc({
+    name: 'NpcCrossTomoroStudent',
+    x: crossMinX,
+    y: northSwY,
+    z: -196.5,
+    rotY: Math.PI * 0.5,
+    variant: 'female',
+    behavior: 'CROSSWALK_CROSS',
+    outfitTopHex: 0xe2e8f0,
+    outfitBottomHex: 0x1f2937,
+    accessories: { toteBagColor: 0x1e293b, glasses: true, propInHand: 'coffee' },
+    timeOffset: 1.4,
+    crossing: {
+      minX: crossMinX,
+      maxX: crossMaxX,
+      z: -196.5,
+      speed: 1.38,
+      dir: 1,
+      waitSec: 3.6,
+      roadMinX: roadMinWorldX,
+      roadMaxX: roadMaxWorldX,
+      curbY: northSwY,
+      roadY: COURTYARD_UPPER_Y + 0.01,
+    },
+  });
+  registerNpc({
+    name: 'NpcCrossBetuahStudent',
+    x: crossMaxX,
+    y: northSwY,
+    z: -233.5,
+    rotY: -Math.PI * 0.5,
+    variant: 'male',
+    behavior: 'CROSSWALK_CROSS',
+    outfitTopHex: 0x9f1239,
+    outfitBottomHex: 0x18181b,
+    accessories: { backpackColor: 0x1f2937, headphones: true },
+    timeOffset: 0.85,
+    crossing: {
+      minX: crossMinX,
+      maxX: crossMaxX,
+      z: -233.5,
+      speed: 1.48,
+      dir: -1,
+      waitSec: 2.9,
+      roadMinX: roadMinWorldX,
+      roadMaxX: roadMaxWorldX,
+      curbY: northSwY,
+      roadY: COURTYARD_UPPER_Y + 0.01,
+    },
   });
   registerNpc({
     name: 'NpcBetuahStudent1',
@@ -2912,21 +3103,38 @@ export function buildCourtyardLivingWorld(
     return res;
   };
 
+    const getRoadCrossingPedestrians = (): TrafficPedestrianInput[] => {
+    const out: TrafficPedestrianInput[] = [];
+    const minBandX = DEFAULT_ROAD_MIN_X + DIPATI_UKUR_SHIFT_X - 1.0;
+    const maxBandX = DEFAULT_ROAD_MAX_X + DIPATI_UKUR_SHIFT_X + 1.0;
+    for (let i = 0; i < npcSlots.length; i += 1) {
+      const s = npcSlots[i];
+      if (!s.root.visible || s.mood === 'KNOCKED_DOWN') continue;
+      const sx = s.root.position.x;
+      if (sx >= minBandX && sx <= maxBandX) {
+        out.push({ x: sx, z: s.root.position.z, radius: NPC_HUMAN_RADIUS });
+      }
+    }
+    return out;
+  };
+
   const update = (
     dtSec: number,
     timeSec: number,
     outdoorVisible: boolean,
     stepOwnTraffic = true,
     playerPos?: { x: number; z: number },
-    renderDistance = 100
+    renderDistance = 100,
+    externalTrafficAgents?: readonly TrafficAgent[]
   ) => {
     if (!outdoorVisible) return;
 
     const clampedDt = Math.min(0.1, Math.max(0, dtSec));
+    const activeTraffic = externalTrafficAgents ?? trafficAgents;
 
     // 1) Advance Jl. Dipati Ukur street traffic when running standalone + distance-cull far traffic vehicles by renderDistance
     if (stepOwnTraffic) {
-      stepStreetTraffic(trafficAgents, clampedDt);
+      stepStreetTraffic(trafficAgents, clampedDt, undefined, getRoadCrossingPedestrians());
     }
     const trafficCullZ = Math.max(55, renderDistance);
     if (playerPos) {
@@ -3162,40 +3370,127 @@ export function buildCourtyardLivingWorld(
         });
       }
 
-      if (slot.patrol && slot.mood === 'CALM' && !(playerPos && playerDistSq < 3.1 * 3.1)) {
-        const syncedWalkScale = THREE.MathUtils.clamp(slot.patrol.speed / 1.32, 0.72, 1.25);
-        switchNpcClip(slot, 'walk', syncedWalkScale);
-        const p = slot.patrol;
-        if (p.axis === 'z') {
-          let nz = slot.root.position.z + p.dir * p.speed * clampedDt;
-          if (nz >= p.max) {
-            nz = p.max;
-            p.dir = -1;
-          } else if (nz <= p.min) {
-            nz = p.min;
-            p.dir = 1;
+      // Active traffic-aware zebra / street crossing AI
+      if (slot.crossing && slot.mood === 'CALM') {
+        const c = slot.crossing;
+        const curX = slot.root.position.x;
+        const onAsphalt = curX > c.roadMinX + 0.15 && curX < c.roadMaxX - 0.15;
+
+        // Smooth curb <-> asphalt elevation step
+        const targetCrossY = onAsphalt ? c.roadY : c.curbY;
+        slot.homeY = targetCrossY;
+        slot.root.position.y = THREE.MathUtils.lerp(
+          slot.root.position.y,
+          targetCrossY,
+          Math.min(1, clampedDt * 12)
+        );
+
+        const crossYaw = c.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+
+        if (!onAsphalt && !slot.crossingCommitted && slot.pauseTimerSec > 0) {
+          slot.pauseTimerSec = Math.max(0, slot.pauseTimerSec - clampedDt);
+          switchNpcClip(slot, 'idle', 0.9);
+          slot.root.rotation.y = lerpAngle(slot.root.rotation.y, crossYaw, Math.min(1, clampedDt * 6));
+          if (slot.headBone) {
+            slot.headBone.rotation.y += Math.sin(timeSec * 2.2 + slot.timeOffset) * 0.42;
           }
-          slot.root.position.z = nz;
-          slot.root.rotation.y = lerpAngle(
-            slot.root.rotation.y,
-            p.dir === 1 ? 0 : Math.PI,
-            Math.min(1, clampedDt * 8)
-          );
         } else {
-          let nx = slot.root.position.x + p.dir * p.speed * clampedDt;
-          if (nx >= p.max) {
-            nx = p.max;
-            p.dir = -1;
-          } else if (nx <= p.min) {
-            nx = p.min;
-            p.dir = 1;
+          // Before stepping off curb, check for fast oncoming vehicles in near lane
+          let fastVehicleThreat = false;
+          let nearbyApproachingCar = false;
+          for (let t = 0; t < activeTraffic.length; t += 1) {
+            const v = activeTraffic[t];
+            const vx = v.root.position.x;
+            const vz = v.root.position.z;
+            const fwdToCross = (c.z - vz) * v.dirZ;
+            if (fwdToCross > -2.0 && fwdToCross < 15.5) {
+              const lateralClear = Math.abs(vx - curX);
+              if (lateralClear < 5.6 && v.currentSpeed > 2.4) {
+                fastVehicleThreat = true;
+              }
+              if (lateralClear < 4.5 && fwdToCross < 11.5) {
+                nearbyApproachingCar = true;
+              }
+            }
           }
-          slot.root.position.x = nx;
-          slot.root.rotation.y = lerpAngle(
-            slot.root.rotation.y,
-            p.dir === 1 ? Math.PI / 2 : -Math.PI / 2,
-            Math.min(1, clampedDt * 8)
-          );
+
+          if (!onAsphalt && !slot.crossingCommitted && fastVehicleThreat) {
+            // Wait patiently at curb looking at oncoming traffic until gap opens or car slows to yield
+            switchNpcClip(slot, 'idle', 0.9);
+            slot.root.rotation.y = lerpAngle(slot.root.rotation.y, crossYaw, Math.min(1, clampedDt * 6));
+            if (slot.headBone) {
+              slot.headBone.rotation.y += Math.sin(timeSec * 3.1 + slot.timeOffset) * 0.5;
+            }
+          } else {
+            slot.crossingCommitted = true;
+            const crossSpeed = onAsphalt ? c.speed * 1.12 : c.speed;
+            switchNpcClip(slot, 'walk', THREE.MathUtils.clamp(crossSpeed / 1.32, 0.85, 1.35));
+            let nx = curX + c.dir * crossSpeed * clampedDt;
+            if (c.dir === 1 && nx >= c.maxX) {
+              nx = c.maxX;
+              c.dir = -1;
+              slot.crossingCommitted = false;
+              slot.pauseTimerSec = c.waitSec;
+            } else if (c.dir === -1 && nx <= c.minX) {
+              nx = c.minX;
+              c.dir = 1;
+              slot.crossingCommitted = false;
+              slot.pauseTimerSec = c.waitSec;
+            }
+            slot.root.position.x = nx;
+            slot.root.rotation.y = lerpAngle(slot.root.rotation.y, crossYaw, Math.min(1, clampedDt * 9));
+            // Classic Bandung "tangan nyebrang" gesture when a vehicle approaches while crossing
+            if (onAsphalt && nearbyApproachingCar && slot.rightArmBone) {
+              slot.rightArmBone.rotation.z -= 0.58;
+            }
+          }
+        }
+      } else if (slot.patrol && slot.mood === 'CALM' && !(playerPos && playerDistSq < 3.1 * 3.1)) {
+        if (slot.pauseTimerSec > 0) {
+          slot.pauseTimerSec = Math.max(0, slot.pauseTimerSec - clampedDt);
+          switchNpcClip(slot, 'idle', 0.9);
+          if (slot.headBone) {
+            slot.headBone.rotation.y += Math.sin(timeSec * 1.5 + slot.timeOffset) * 0.25;
+          }
+        } else {
+          const syncedWalkScale = THREE.MathUtils.clamp(slot.patrol.speed / 1.32, 0.72, 1.25);
+          switchNpcClip(slot, 'walk', syncedWalkScale);
+          const p = slot.patrol;
+          if (p.axis === 'z') {
+            let nz = slot.root.position.z + p.dir * p.speed * clampedDt;
+            if (nz >= p.max) {
+              nz = p.max;
+              p.dir = -1;
+              slot.pauseTimerSec = 1.6 + (slot.timeOffset % 1.8);
+            } else if (nz <= p.min) {
+              nz = p.min;
+              p.dir = 1;
+              slot.pauseTimerSec = 1.6 + (slot.timeOffset % 1.8);
+            }
+            slot.root.position.z = nz;
+            slot.root.rotation.y = lerpAngle(
+              slot.root.rotation.y,
+              p.dir === 1 ? 0 : Math.PI,
+              Math.min(1, clampedDt * 8)
+            );
+          } else {
+            let nx = slot.root.position.x + p.dir * p.speed * clampedDt;
+            if (nx >= p.max) {
+              nx = p.max;
+              p.dir = -1;
+              slot.pauseTimerSec = 1.6 + (slot.timeOffset % 1.8);
+            } else if (nx <= p.min) {
+              nx = p.min;
+              p.dir = 1;
+              slot.pauseTimerSec = 1.6 + (slot.timeOffset % 1.8);
+            }
+            slot.root.position.x = nx;
+            slot.root.rotation.y = lerpAngle(
+              slot.root.rotation.y,
+              p.dir === 1 ? Math.PI / 2 : -Math.PI / 2,
+              Math.min(1, clampedDt * 8)
+            );
+          }
         }
       }
 
@@ -3291,6 +3586,7 @@ export function buildCourtyardLivingWorld(
     notifyNpcHorn,
     checkMotorcycleNpcHit,
     resolveNpcCollision,
+    getRoadCrossingPedestrians,
     update,
     dispose,
   };

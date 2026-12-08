@@ -773,4 +773,34 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     expect(computeBikeCrashDamage(8.0)).toBeGreaterThanOrEqual(12);
     expect(computeBikeCrashDamage(30.0)).toBe(60);
   });
+
+  it('brakes smoothly and yields for crossing pedestrians while preventing trailing motorcycles from blindly overtaking', () => {
+    const car = makeTrafficAgent({ id: 'yield-car', currentSpeed: 7.5, cruiseSpeed: 7.5 });
+    car.root.position.set(-36.5, 0, -10.0);
+
+    const motor = makeTrafficAgent({
+      id: 'trailing-motor',
+      kind: 'MOTOR',
+      halfWidth: 0.42,
+      halfLength: 1.0,
+      currentSpeed: 8.5,
+      cruiseSpeed: 8.5,
+    });
+    motor.root.position.set(-36.5, 0, -18.5);
+
+    const crossingPeds = [{ x: -36.5, z: 0.0, radius: 0.34 }];
+
+    for (let step = 0; step < 90; step += 1) {
+      stepStreetTraffic([car, motor], 1 / 30, undefined, crossingPeds);
+    }
+
+    // Car must have come to a clean stop BEFORE the crossing pedestrian without clipping through z=0
+    expect(car.currentSpeed).toBeLessThan(0.5);
+    expect(car.root.position.z).toBeLessThan(-car.halfLength - 0.5);
+    expect(car.brakeLights?.[0].visible).toBe(true);
+
+    // Trailing motorcycle must not overtake blindly into the crossing pedestrian
+    expect(motor.maneuver).toBe('CRUISE');
+    expect(motor.root.position.z).toBeLessThan(car.root.position.z - car.halfLength);
+  });
 });

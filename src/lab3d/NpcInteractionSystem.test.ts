@@ -373,4 +373,31 @@ describe('NpcInteractionSystem', () => {
     }
     world.dispose();
   });
+
+  it('activates zebra-crossing and walking mahasiswa across campus and Jl. Dipati Ukur and reports road crossers', () => {
+    const world = buildCourtyardLivingWorld(false);
+    const initialNpcs = world.getInteractiveNpcs();
+    expect(initialNpcs.some((n) => n.id === 'NpcZebraCrossStudent')).toBe(true);
+    expect(initialNpcs.some((n) => n.id === 'NpcCrossIndomaretStudent')).toBe(true);
+    expect(initialNpcs.some((n) => n.id === 'NpcCrossTomoroStudent')).toBe(true);
+    expect(initialNpcs.some((n) => n.id === 'NpcCrossBetuahStudent')).toBe(true);
+    expect(initialNpcs.some((n) => n.id === 'NpcCourtyardWalker1')).toBe(true);
+
+    const zebraBefore = initialNpcs.find((n) => n.id === 'NpcZebraCrossStudent')!;
+    const startX = zebraBefore.x;
+
+    // Step world with no oncoming traffic so zebra crosser steps smoothly across the road
+    let sawRoadCrosser = false;
+    for (let i = 0; i < 60; i += 1) {
+      world.update(0.05, i * 0.05, true, false, { x: -40, z: -65 }, 120, []);
+      if (world.getRoadCrossingPedestrians().length > 0) {
+        sawRoadCrosser = true;
+      }
+    }
+
+    const zebraAfter = world.getInteractiveNpcs().find((n) => n.id === 'NpcZebraCrossStudent')!;
+    expect(Math.abs(zebraAfter.x - startX)).toBeGreaterThan(1.5);
+    expect(sawRoadCrosser).toBe(true);
+    world.dispose();
+  });
 });

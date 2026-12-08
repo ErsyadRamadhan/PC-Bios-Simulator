@@ -5,6 +5,7 @@ import type { RoomAnimationState } from './RoomBuilder';
 
 export interface ServerRackHandle {
   group: THREE.Group;
+  interiorLight: THREE.PointLight;
   update: (state: RoomAnimationState, dtSec: number, nowMs: number) => void;
   dispose: () => void;
 }
@@ -618,6 +619,7 @@ export function buildRealisticServerRack({
 
   return {
     group,
+    interiorLight: rackInteriorLight,
     update,
     dispose: () => {
       disposablesTextures.forEach((t) => t?.dispose());

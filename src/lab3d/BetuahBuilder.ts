@@ -122,6 +122,8 @@ export interface BetuahHandle {
   group: THREE.Group;
   interactables: THREE.Object3D[];
   assetsReady: Promise<void>;
+  setGeometryVisible: (visible: boolean) => void;
+  isGeometryVisible: () => boolean;
   update: (state: BetuahUpdateState, dtSec: number) => void;
   dispose: () => void;
 }
@@ -4480,6 +4482,32 @@ export function buildBetuahVenue(
     group.add(...activeBulbLights, betuahDaylight, betuahSunLight, betuahSunLight.target);
   }
 
+  const persistentLightSet = new Set<THREE.Object3D>([
+    ...activeBulbLights,
+    betuahDaylight,
+    betuahSunLight,
+    betuahSunLight.target,
+  ]);
+  let geometryVisible = true;
+  const setGeometryVisible = (visible: boolean) => {
+    if (geometryVisible === visible) return;
+    geometryVisible = visible;
+    for (let i = 0; i < group.children.length; i += 1) {
+      const child = group.children[i];
+      if (persistentLightSet.has(child)) continue;
+      child.visible = visible;
+    }
+    const targets =
+      activeLightZone === 'CLUB'
+        ? clubHandle.clubLightPresets
+        : activeLightZone === 'L1'
+          ? l1LitBulbAnchors
+          : l2LitBulbAnchors;
+    for (let i = 0; i < activeBulbLights.length; i += 1) {
+      activeBulbLights[i].intensity = visible ? (targets[i]?.intensity ?? 1.2) : 0;
+    }
+  };
+
   scene.add(group);
 
   const modelLoadPromises: Promise<void>[] = [];
@@ -4793,6 +4821,8 @@ export function buildBetuahVenue(
     group,
     interactables,
     assetsReady,
+    setGeometryVisible,
+    isGeometryVisible: () => geometryVisible,
     update: (state, dtSec) => {
       const {
         wcDoorOpen,

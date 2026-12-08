@@ -58,6 +58,7 @@ export interface LabRoomHandle {
   updateRoomState: (state: RoomAnimationState, dtSec: number, nowMs: number) => void;
   updateProjectorBeam: (state: ProjectorBeamState) => void;
   applyQuality: (quality: GraphicsQuality) => void;
+  setGeometryVisible: (visible: boolean) => void;
   updateRealtimeClock: (now?: Date) => void;
   dispose: () => void;
 }
@@ -272,6 +273,13 @@ export function buildLabRoom(
   const group = new THREE.Group();
   group.name = 'LabRoom';
   group.position.y = LAB_FLOOR_Y;
+
+  // Dedicated persistent light container inside LabRoom: NEVER hidden during geometry culling
+  // so Three.js scene light counts (NUM_DIR_LIGHTS / NUM_POINT_LIGHTS / NUM_SPOT_LIGHTS / NUM_HEMI_LIGHTS)
+  // stay 100% invariant and never trigger synchronous GLSL/HLSL shader recompilation!
+  const lightsGroup = new THREE.Group();
+  lightsGroup.name = 'LabRoomLights';
+  group.add(lightsGroup);
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -880,6 +888,8 @@ export function buildLabRoom(
     registerInteractable,
   });
   group.add(serverRack.group);
+  // Reparent RackInteriorLight into persistent lightsGroup (same local coordinates since serverRack.group is at origin)
+  lightsGroup.add(serverRack.interiorLight);
 
   // Rear-right wooden storage cabinet with hinged doors and 4 lab items
   const cabinetGroup = new THREE.Group();
@@ -1759,12 +1769,12 @@ export function buildLabRoom(
 
   const projTarget = new THREE.Object3D();
   projTarget.position.copy(wbCenter);
-  group.add(projTarget);
+  lightsGroup.add(projTarget);
 
   const projSpot = new THREE.SpotLight(0x1e56f0, 3.6, 7.5, 0.44, 0.45, 1.3);
   projSpot.position.copy(lensWorldPos);
   projSpot.target = projTarget;
-  projectorGroup.add(projSpot);
+  lightsGroup.add(projSpot);
 
   // Volumetric RGB-synced projection cone (never intercepts whiteboard drawing raycasts)
   const beamLen = lensWorldPos.distanceTo(wbCenter);
@@ -1915,7 +1925,7 @@ export function buildLabRoom(
 
   // Lighting (4 corner ceiling lamps + balanced hemisphere & key light, controlled by wall switches)
   const hemi = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.95);
-  group.add(hemi);
+  lightsGroup.add(hemi);
 
   const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.22);
   keyLight.position.set(2.8, 8.8, 4.5);
@@ -1930,23 +1940,22 @@ export function buildLabRoom(
   keyLight.shadow.bias = -0.0004;
   keyLight.shadow.normalBias = 0.02;
   keyLight.shadow.radius = 2.4;
-  group.add(keyLight);
+  lightsGroup.add(keyLight);
 
   const cornerLights = CEILING_LAMP_POSITIONS.map(([lx, lz], idx) => {
     const pt = new THREE.PointLight(0xf8fafc, 1.15, 14.5, 1.15);
     pt.name = `CeilingLampLight-${idx}`;
     pt.position.set(lx, ROOM_HEIGHT - 0.22, lz);
-    group.add(pt);
+    lightsGroup.add(pt);
     return pt;
   });
 
   const corridorSpillLight = new THREE.PointLight(0xbfe3f7, 0, 7.5, 1.4);
   corridorSpillLight.name = 'CorridorSpillLight';
   corridorSpillLight.position.set(doorX, 2.0, doorZ - 0.55);
-  group.add(corridorSpillLight);
+  lightsGroup.add(corridorSpillLight);
 
   let lastCeilingLightsOn: boolean | null = null;
-  let allowKeyShadow = true;
   const setCeilingLightsOn = (on: boolean) => {
     if (lastCeilingLightsOn === on) return;
     lastCeilingLightsOn = on;
@@ -1988,7 +1997,7 @@ export function buildLabRoom(
     const baseHemiIntensity = !state.mainPowerOn ? 0.28 : effectiveLights ? 0.95 : 0.42;
     keyLight.intensity = baseKeyIntensity * indoorFactor;
     hemi.intensity = baseHemiIntensity * indoorFactor;
-    keyLight.castShadow = allowKeyShadow && indoorFactor > 0.05;
+    // Keep keyLight.castShadow invariant (controlled only by applyQuality) so NUM_DIR_LIGHT_SHADOWS never flips!
     if (!state.mainPowerOn) {
       corridorSpillLight.intensity = 0.72;
       laptopScreenMat.emissiveIntensity = 0;
@@ -2109,10 +2118,8 @@ export function buildLabRoom(
 
   const applyQuality = (quality: GraphicsQuality) => {
     if (quality === 'LOW') {
-      allowKeyShadow = false;
       keyLight.castShadow = false;
     } else if (quality === 'MEDIUM') {
-      allowKeyShadow = true;
       keyLight.castShadow = true;
       if (keyLight.shadow.mapSize.width !== 1024) {
         keyLight.shadow.mapSize.set(1024, 1024);
@@ -2120,14 +2127,38 @@ export function buildLabRoom(
         keyLight.shadow.map = null;
       }
     } else {
-      allowKeyShadow = true;
       keyLight.castShadow = true;
-      const targetSize = quality === 'ULTRA' ? 4096 : 2048;
+      const targetSize = quality === 'ULTRA' ? 2048 : 1024;
       if (keyLight.shadow.mapSize.width !== targetSize) {
         keyLight.shadow.mapSize.set(targetSize, targetSize);
         keyLight.shadow.map?.dispose();
         keyLight.shadow.map = null;
       }
+    }
+  };
+
+  let geometryVisible = true;
+  const setGeometryVisible = (visible: boolean) => {
+    if (geometryVisible === visible) return;
+    geometryVisible = visible;
+    for (let i = 0; i < group.children.length; i += 1) {
+      const child = group.children[i];
+      if (child === lightsGroup) continue;
+      child.visible = visible;
+    }
+    if (!visible) {
+      keyLight.intensity = 0;
+      hemi.intensity = 0;
+      corridorSpillLight.intensity = 0;
+      projSpot.intensity = 0;
+      serverRack.interiorLight.intensity = 0;
+      for (const pt of cornerLights) pt.intensity = 0;
+    } else {
+      serverRack.interiorLight.intensity = 0.8;
+      // Force setCeilingLightsOn to re-apply corner/key intensities on next updateRoomState
+      const prevOn = lastCeilingLightsOn;
+      lastCeilingLightsOn = null;
+      setCeilingLightsOn(prevOn ?? true);
     }
   };
 
@@ -2143,6 +2174,7 @@ export function buildLabRoom(
     updateRoomState,
     updateProjectorBeam,
     applyQuality,
+    setGeometryVisible,
     updateRealtimeClock,
     dispose: () => {
       scene.remove(group);

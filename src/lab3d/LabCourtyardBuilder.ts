@@ -84,7 +84,8 @@ export interface LabCourtyardHandle {
     glassDoorOpen: boolean,
     courtyardWcDoorsOpen?: readonly boolean[],
     hitsRadioStation?: number,
-    playerTrafficInput?: TrafficPlayerInput
+    playerTrafficInput?: TrafficPlayerInput,
+    renderDistance?: number
   ) => TrafficFrameResult | undefined;
   resolveTrafficCollision: (
     x: number,
@@ -1967,6 +1968,7 @@ export function buildLabCourtyard(
     height: 2.38,
     facingZ: -1,
     includeFloorCaustics: true,
+    includePointLight: false,
     name: 'LabBetuahDoorPortal',
   });
   betuahPortal.group.position.set(pxPortal, 1.24, pzPortal);
@@ -2512,9 +2514,10 @@ export function buildLabCourtyard(
   addBox(restroomGroup, 2.66, 1.44, 0.04, 21.54, 0.9, 36.16, wcWallTileMat, false, true);
 
   // Subtle shared interior fill light illuminating all 4 WC stalls cleanly when opened
+  // Mounted on root group (outside kampusInnerGroup) so culling Kampus Dago never mutates NUM_POINT_LIGHTS!
   const wcInteriorLight = new THREE.PointLight(0xfff6e5, 1.35, 7.5, 1.8);
-  wcInteriorLight.position.set(21.6, 2.45, 33.2);
-  restroomGroup.add(wcInteriorLight);
+  wcInteriorLight.position.set(21.6 + E, COURTYARD_UPPER_Y + 2.45, 33.2 + S + EWZ);
+  group.add(wcInteriorLight);
 
   // Thin translucent mint-blue corrugated roof canopy overhanging the 4 restroom doors (Photo 5!)
   const wcCanopy = new THREE.Mesh(
@@ -4351,12 +4354,17 @@ export function buildLabCourtyard(
   // the shared sky dome, daylight rig, street traffic, and DagoStreetCullZone active.
   const kampusInnerGroup = new THREE.Group();
   kampusInnerGroup.name = 'KampusDagoInnerCullZone';
+  for (const light of dagoToUnikom.persistentLights) {
+    group.add(light);
+  }
   const sharedWorldObjects = new Set<THREE.Object3D>([
     skyDomeHandle.mesh,
     courtyardHemi,
     courtyardSun,
     courtyardSun.target,
     courtyardSkyBounce,
+    wcInteriorLight,
+    ...dagoToUnikom.persistentLights,
     livingWorld.group,
     dagoZoneGroup,
   ]);
@@ -4426,6 +4434,8 @@ export function buildLabCourtyard(
       bikesGroup.visible = true;
       expansions.staticGroup.visible = true;
       expansions.dynamicGroup.visible = true;
+    } else {
+      dagoZoneGroup.visible = false;
     }
   };
 
@@ -4436,7 +4446,8 @@ export function buildLabCourtyard(
     glassDoorOpen: boolean,
     courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
     hitsRadioStation = 0,
-    playerTrafficInput?: TrafficPlayerInput
+    playerTrafficInput?: TrafficPlayerInput,
+    renderDistance = 100
   ): TrafficFrameResult | undefined => {
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
     const timeSec = nowMs * 0.001;
@@ -4479,11 +4490,9 @@ export function buildLabCourtyard(
       }
     }
 
-    // Gate outdoor sun shadow rasterization when player is fully indoors behind a closed door
+    // Keep courtyardSun.castShadow invariant (controlled only by applyQuality) so NUM_DIR_LIGHT_SHADOWS never flips on door open!
+    wcInteriorLight.intensity = kampusInnerGroup.visible ? 1.35 : 0;
     const wantSunShadow = qualityAllowsShadows && blend >= 0.05;
-    if (courtyardSun.castShadow !== wantSunShadow) {
-      courtyardSun.castShadow = wantSunShadow;
-    }
     if (wantSunShadow && playerTrafficInput) {
       // Snap shadow camera center to a 16m grid around player (frustum ±38m gives >=22m crisp shadows in every direction with 2.5x fewer rebuilds)
       const snapX = Math.round(playerTrafficInput.x / 16) * 16;
@@ -4502,11 +4511,11 @@ export function buildLabCourtyard(
     if (outdoorVisible) {
       windTimeUniform.value = timeSec;
       skyDomeHandle.update(timeSec);
-      livingWorld.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput);
+      livingWorld.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput, renderDistance);
       if (kampusInnerGroup.visible && expansions.staticGroup.visible) {
         expansions.update(timeSec, hitsRadioStation);
       }
-      dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput);
+      dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput, renderDistance);
       trafficResult = stepStreetTraffic(allTrafficAgents, dtSec, playerTrafficInput);
       if (blend >= 0.05 && kampusInnerGroup.visible) {
         driftingLeaves.update(dtSec, timeSec);

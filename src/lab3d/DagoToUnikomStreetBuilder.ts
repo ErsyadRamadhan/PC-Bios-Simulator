@@ -44,6 +44,7 @@ export interface DagoToUnikomStreetHandle {
   dynamicGroup: THREE.Group;
   dynamicSubtrees: THREE.Object3D[];
   culledBuildingGroups: THREE.Object3D[];
+  persistentLights: THREE.Light[];
   interactables: THREE.Object3D[];
   trafficAgents: TrafficAgent[];
   assetsReady: Promise<void>;
@@ -53,7 +54,8 @@ export interface DagoToUnikomStreetHandle {
     timeSec: number,
     active: boolean,
     stepOwnTraffic?: boolean,
-    playerPos?: { x: number; z: number }
+    playerPos?: { x: number; z: number },
+    renderDistance?: number
   ) => void;
   dispose: () => void;
 }
@@ -2311,6 +2313,8 @@ export function buildDagoToUnikomStreetCorridor(
     grassMat,
   });
   unikomBuildings.group.position.x = DIPATI_UKUR_SHIFT_X;
+  unikomBuildings.basementLight.position.x += DIPATI_UKUR_SHIFT_X;
+  unikomBuildings.basementLight.intensity = 0;
   staticGroup.add(unikomBuildings.group);
 
   // =========================================================================
@@ -5922,6 +5926,20 @@ export function buildDagoToUnikomStreetCorridor(
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         duTrafficGroup.children[i].visible = true;
       }
+    } else {
+      // Immediately re-cull far building zones & vehicles after warmup so opening the Lab door never wakes up all 15+ blocks in 1 frame
+      for (const zone of culledBuildingZones) {
+        zone.group.visible = zone.maxZ >= 0 && zone.minZ <= 80;
+      }
+      for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
+        const child = parkedCarsGroup.children[i];
+        if (child === radenPatahBikesGroup) continue;
+        child.visible = Math.abs(child.position.z - 6) <= 75;
+      }
+      for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
+        const child = duTrafficGroup.children[i];
+        child.visible = Math.abs(child.position.z - 6) <= 75;
+      }
     }
   };
 
@@ -5931,9 +5949,13 @@ export function buildDagoToUnikomStreetCorridor(
     timeSec: number,
     active: boolean,
     stepOwnTraffic = true,
-    playerPos?: { x: number; z: number }
+    playerPos?: { x: number; z: number },
+    renderDistance = 100
   ) => {
-    if (!active) return;
+    if (!active) {
+      unikomBuildings.basementLight.intensity = 0;
+      return;
+    }
     const clampedDt = Math.min(dtSec, 0.05);
     const safeTimeSec = typeof timeSec === 'number' && Number.isFinite(timeSec) ? timeSec : 0;
     // Only animate UNIKOM cloth flag vertices/normals when UNIKOM is visible, throttled to ~30Hz
@@ -5944,12 +5966,12 @@ export function buildDagoToUnikomStreetCorridor(
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
     }
-    // Distance-cull far building blocks (±78m + 6m hysteresis, plus X-aware occlusion inside Kampus Dago) & parked/moving vehicles (> 75m)
+    // Distance-cull far building blocks (driven by user renderDistance + 6m hysteresis, plus X-aware occlusion inside Kampus Dago) & parked/moving vehicles
     // Stagger zone wake-up (max 1 newly-visible building zone per frame) to eliminate multi-zone pop-in spikes!
     if (!forceAllVisibleForWarmup && playerPos) {
       const pz = playerPos.z;
       const deepInsideKampus = playerPos.x > -24.5;
-      const bldgRadiusZ = 78;
+      const bldgRadiusZ = Math.max(45, Math.min(220, renderDistance));
       let activationsThisFrame = 0;
       for (let i = 0; i < culledBuildingZones.length; i += 1) {
         const zone = culledBuildingZones[i];
@@ -5971,7 +5993,7 @@ export function buildDagoToUnikomStreetCorridor(
           }
         }
       }
-      const maxDistZ = 75;
+      const maxDistZ = Math.round(bldgRadiusZ * 0.85);
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
         const child = parkedCarsGroup.children[i];
         if (child === radenPatahBikesGroup) continue;
@@ -5986,6 +6008,7 @@ export function buildDagoToUnikomStreetCorridor(
         if (child.visible !== near) child.visible = near;
       }
     }
+    unikomBuildings.basementLight.intensity = unikomBuildings.group.visible ? 1.5 : 0;
   };
 
   const dispose = () => {
@@ -6018,6 +6041,7 @@ export function buildDagoToUnikomStreetCorridor(
     dynamicGroup,
     dynamicSubtrees,
     culledBuildingGroups,
+    persistentLights: [unikomBuildings.basementLight],
     interactables,
     trafficAgents,
     assetsReady,

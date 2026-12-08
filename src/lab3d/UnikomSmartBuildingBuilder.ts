@@ -18,6 +18,7 @@ export interface UnikomSmartBuildingOptions {
 
 export interface UnikomSmartBuildingHandle {
   group: THREE.Group;
+  basementLight: THREE.PointLight;
   update: (timeSec: number) => void;
   dispose: () => void;
 }
@@ -2069,8 +2070,8 @@ export function buildUnikomSmartBuilding(
     addBox(basementGarageGroup, 1.6, 0.06, 0.22, lx, bmCeilY - 0.06, lz, basementLampMat);
   }
   const bmLight = new THREE.PointLight(0xdbeafe, 1.5, 16, 2);
+  bmLight.name = 'UnikomSmartBasementLight';
   bmLight.position.set(-67.2, bmCeilY - 0.35, -71.2);
-  basementGarageGroup.add(bmLight);
 
   // 2 neatly parked basement cars tucked inside deep West stalls (leaving wide 4.8m maneuvering aisle completely clear!)
   const addBasementParkedCar = (cx: number, cz: number, colorHex: number) => {
@@ -3837,6 +3838,7 @@ export function buildUnikomSmartBuilding(
 
   return {
     group: smartGroup,
+    basementLight: bmLight,
     update: updateSmartFlags,
     dispose,
   };

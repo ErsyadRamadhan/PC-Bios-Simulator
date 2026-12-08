@@ -336,6 +336,9 @@ export const TPP_HEIGHT_MIN = 0.05;
 export const TPP_HEIGHT_MAX = 1.1;
 export const TPP_SMOOTHNESS_MIN = 0.2;
 export const TPP_SMOOTHNESS_MAX = 2.0;
+export const RENDER_DISTANCE_MIN = 50;
+export const RENDER_DISTANCE_MAX = 200;
+export const RENDER_DISTANCE_DEFAULT = 100;
 
 export interface HoveredTarget {
   pcId: WorkstationId | null;
@@ -351,6 +354,7 @@ export interface LabSettings {
   mouseSensitivity: number;
   moveSpeed: number;
   graphicsQuality: GraphicsQuality;
+  renderDistance: number;
   audioVolume: number;
   audioMuted: boolean;
   touchControlsMode: TouchControlsMode;
@@ -742,6 +746,7 @@ export const useLabStore = create<LabStore>()(
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
       graphicsQuality: 'HIGH',
+      renderDistance: RENDER_DISTANCE_DEFAULT,
       audioVolume: 0.45,
       audioMuted: false,
       touchControlsMode: 'AUTO',
@@ -1970,6 +1975,17 @@ export const useLabStore = create<LabStore>()(
               Math.min(TPP_SMOOTHNESS_MAX, nextPartial.tppSmoothness)
             );
           }
+          if (
+            typeof nextPartial.renderDistance === 'number' &&
+            Number.isFinite(nextPartial.renderDistance)
+          ) {
+            nextPartial.renderDistance = Math.round(
+              Math.max(
+                RENDER_DISTANCE_MIN,
+                Math.min(RENDER_DISTANCE_MAX, nextPartial.renderDistance)
+              )
+            );
+          }
           return { ...s, ...nextPartial };
         }),
 
@@ -2077,6 +2093,7 @@ export const useLabStore = create<LabStore>()(
         mouseSensitivity: s.mouseSensitivity,
         moveSpeed: s.moveSpeed,
         graphicsQuality: s.graphicsQuality,
+        renderDistance: s.renderDistance,
         audioVolume: s.audioVolume,
         audioMuted: s.audioMuted,
         touchControlsMode: s.touchControlsMode,

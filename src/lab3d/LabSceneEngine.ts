@@ -671,6 +671,7 @@ export class LabSceneEngine {
   private lastShadowUpdateMs = 0;
   private shadowBurstUntilMs = 0;
   private lastShadowStateSig = '';
+  private lastDoorShadowSig = '';
   private lastShadowPlayerX = 0;
   private lastShadowPlayerY = 0;
   private lastShadowPlayerZ = 0;
@@ -847,6 +848,7 @@ export class LabSceneEngine {
   private prevHeldAcRemote = useLabStore.getState().heldAcRemote;
   private prevActiveEmote = useLabStore.getState().activeEmote;
   private prevGraphicsQuality = useLabStore.getState().graphicsQuality;
+  private prevRenderDistance = useLabStore.getState().renderDistance;
   private lastSunSnapX = Number.NaN;
   private lastSunSnapZ = Number.NaN;
 
@@ -1260,7 +1262,7 @@ export class LabSceneEngine {
     );
     this.ensureBetuahBuilt();
     if (this.betuahHandle) {
-      this.betuahHandle.group.visible = false;
+      this.betuahHandle.setGeometryVisible(false);
     }
 
     await nextFrame();
@@ -1293,20 +1295,21 @@ export class LabSceneEngine {
         false
       );
       try {
-        const prevRoomVis = this.roomHandle?.group.visible ?? true;
+        const prevRoomGeomVis = !this.isOutsideKampusDago;
         const prevWorkstationsVis = this.workstations?.group.visible ?? true;
         const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
-        const prevBetuahVis = this.betuahHandle?.group.visible ?? false;
+        const prevBetuahGeomVis = this.betuahHandle?.isGeometryVisible() ?? false;
+        const prevEnvMap = this.scene.environment;
         const savedCamPos = this.camera.position.clone();
         const savedCamQuat = this.camera.quaternion.clone();
 
-        if (this.roomHandle) this.roomHandle.group.visible = true;
+        if (this.roomHandle) this.roomHandle.setGeometryVisible(true);
         if (this.workstations) this.workstations.group.visible = true;
         if (this.courtyardHandle) {
           this.courtyardHandle.group.visible = true;
           this.courtyardHandle.setForceAllVisibleForWarmup(true);
         }
-        if (this.betuahHandle) this.betuahHandle.group.visible = true;
+        if (this.betuahHandle) this.betuahHandle.setGeometryVisible(true);
 
         this.webglRenderer.compile(this.scene, this.camera);
         this.webglRenderer.shadowMap.needsUpdate = true;
@@ -1365,8 +1368,16 @@ export class LabSceneEngine {
           { pos: [-38.5 + DIPATI_UKUR_SHIFT_X, 4.6, -195.0], look: [-38.5 + DIPATI_UKUR_SHIFT_X, 3.8, -245.0] }, // 7. REZ, Heritage 90, Kios DU, Halte TMB & RaraySae
           { pos: [-39.5 + DIPATI_UKUR_SHIFT_X, 3.2, -259.0], look: [-52.0 + DIPATI_UKUR_SHIFT_X, 2.4, -259.0] }, // 8. Warmindo Betuah
         ];
-        for (const view of warmupViews) {
+        for (let vi = 0; vi < warmupViews.length; vi += 1) {
+          const view = warmupViews[vi];
           if (this.disposed) break;
+          // Warm View 1 with indoor Lab envMap/mode and Views 2-8 with outdoor envMap/COURTYARD mode
+          // so BOTH indoor & outdoor PBR shader variants and post-processing pipelines compile upfront!
+          if (this.sceneEnvs) {
+            this.scene.environment =
+              vi === 0 ? this.sceneEnvs.indoorEnvMap : this.sceneEnvs.outdoorEnvMap;
+          }
+          this.postProcess?.setMode(vi === 0 ? 'LAB' : 'COURTYARD');
           this.camera.position.set(view.pos[0], view.pos[1], view.pos[2]);
           this.camera.lookAt(view.look[0], view.look[1], view.look[2]);
           this.camera.updateMatrixWorld(true);
@@ -1378,17 +1389,21 @@ export class LabSceneEngine {
           await nextFrame();
         }
 
-        // Restore camera pose & normal distance culling
+        // Restore camera pose, indoor environment, & normal distance culling
         this.camera.position.copy(savedCamPos);
         this.camera.quaternion.copy(savedCamQuat);
         this.camera.updateMatrixWorld(true);
-        if (this.roomHandle) this.roomHandle.group.visible = prevRoomVis;
+        if (this.sceneEnvs) {
+          this.scene.environment = prevEnvMap ?? this.sceneEnvs.indoorEnvMap;
+        }
+        this.postProcess?.setMode(useLabStore.getState().activeLocation === 'BETUAH' ? 'BETUAH' : 'LAB');
+        if (this.roomHandle) this.roomHandle.setGeometryVisible(prevRoomGeomVis);
         if (this.workstations) this.workstations.group.visible = prevWorkstationsVis;
         if (this.courtyardHandle) {
           this.courtyardHandle.setForceAllVisibleForWarmup(false);
           this.courtyardHandle.group.visible = prevCourtyardVis;
         }
-        if (this.betuahHandle) this.betuahHandle.group.visible = prevBetuahVis;
+        if (this.betuahHandle) this.betuahHandle.setGeometryVisible(prevBetuahGeomVis);
         this.shadowDirty = true;
         this.pushPerfLog('INFO', 'WARMUP', 'Pre-render & kompilasi shader seluruh zona selesai saat loading screen');
       } catch {
@@ -1650,6 +1665,12 @@ export class LabSceneEngine {
 
       const prevGraphicsQuality = this.prevGraphicsQuality;
       this.prevGraphicsQuality = labState.graphicsQuality;
+      const prevRenderDistance = this.prevRenderDistance;
+      this.prevRenderDistance = labState.renderDistance;
+
+      if (labState.renderDistance !== prevRenderDistance) {
+        this.applyRenderDistance(labState.renderDistance, labState.betuahInClub);
+      }
 
       if (labState.graphicsQuality !== prevGraphicsQuality) {
         this.roomHandle?.applyQuality(labState.graphicsQuality);
@@ -4532,6 +4553,21 @@ export class LabSceneEngine {
     this.betuahHandle.group.add(this.betuahPlacedFoodGroup);
   }
 
+  private applyRenderDistance(distance: number, inClub = false): void {
+    const clamped = Math.max(50, Math.min(200, Math.round(distance)));
+    if (!(this.scene.fog instanceof THREE.Fog)) {
+      this.scene.fog = new THREE.Fog(0x9ad0fa, clamped * 0.55, clamped * 1.48);
+    }
+    if (inClub) {
+      this.scene.fog.color.setHex(0x07080d);
+      this.scene.fog.near = 4;
+      this.scene.fog.far = 42;
+    } else {
+      this.scene.fog.near = clamped * 0.55;
+      this.scene.fog.far = clamped * 1.48;
+    }
+  }
+
   private applyLocationVisibility(location: WorldLocation): void {
     const inBetuah = location === 'BETUAH';
     if (inBetuah || this.playerPos.z < -125) {
@@ -4552,7 +4588,7 @@ export class LabSceneEngine {
     }
     const showLabInterior = !this.isOutsideKampusDago;
     if (this.roomHandle) {
-      this.roomHandle.group.visible = showLabInterior;
+      this.roomHandle.setGeometryVisible(showLabInterior);
     }
     // Seamless unified world: NEVER hide the campus/Dipati Ukur courtyard!
     if (this.courtyardHandle) {
@@ -4561,8 +4597,10 @@ export class LabSceneEngine {
     if (this.workstations) {
       this.workstations.group.visible = showLabInterior;
     }
+    const curRenderDistance = useLabStore.getState().renderDistance;
     if (this.betuahHandle) {
-      this.betuahHandle.group.visible = inBetuah || this.playerPos.z < -150;
+      const betuahShowZ = -259 + Math.max(70, curRenderDistance + 12);
+      this.betuahHandle.setGeometryVisible(inBetuah || this.playerPos.z < betuahShowZ);
     }
     if (!inBetuah) {
       if (this.betuahTvCssObject) {
@@ -4584,7 +4622,10 @@ export class LabSceneEngine {
     this.camera.far = 600;
     this.camera.updateProjectionMatrix();
     this.scene.background = new THREE.Color(0x8cc8f8);
-    this.scene.fog = new THREE.FogExp2(0x9ad0fa, 0.00082);
+    this.applyRenderDistance(curRenderDistance, false);
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.setHex(0x9ad0fa);
+    }
     this.webglRenderer?.setClearColor(0x8cc8f8, 1);
     if (this.sceneEnvs) {
       this.scene.environment = inBetuah
@@ -6446,7 +6487,7 @@ export class LabSceneEngine {
               (this.playerPos.x < -25.5 || this.playerPos.z < -10.5 || this.playerPos.z > 36.0)))
         ) {
           this.isOutsideKampusDago = true;
-          if (this.roomHandle) this.roomHandle.group.visible = false;
+          if (this.roomHandle) this.roomHandle.setGeometryVisible(false);
           if (this.workstations) this.workstations.group.visible = false;
           if (this.projectorCssObject) this.projectorCssObject.visible = false;
           if (this.projectorCutoutMesh) this.projectorCutoutMesh.visible = false;
@@ -6459,7 +6500,7 @@ export class LabSceneEngine {
             (this.playerPos.x > -23.5 && this.playerPos.z > -8.5 && this.playerPos.z < 32.0))
         ) {
           this.isOutsideKampusDago = false;
-          if (this.roomHandle) this.roomHandle.group.visible = true;
+          if (this.roomHandle) this.roomHandle.setGeometryVisible(true);
           if (this.workstations) this.workstations.group.visible = true;
           this.shadowDirty = true;
           this.pushPerfLog('INFO', 'CULL', 'Lab Interior + 36 PC aktif kembali');
@@ -6511,7 +6552,8 @@ export class LabSceneEngine {
             groundY: Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT),
             z: this.playerPos.z,
             isRagdoll: this.ragdollTimerSec > 0,
-          }
+          },
+          lab.renderDistance
         );
         const trafficAudioMuted =
           lab.audioMuted ||
@@ -6596,13 +6638,12 @@ export class LabSceneEngine {
               this.webglRenderer.toneMappingExposure = THREE.MathUtils.lerp(1.03, 1.08, outdoorBlend);
             }
           }
-          if (this.scene.fog instanceof THREE.FogExp2) {
+          if (this.scene.fog instanceof THREE.Fog) {
             this.scene.fog.color.setRGB(
               THREE.MathUtils.lerp(0xa4 / 255, 0x94 / 255, outdoorBlend),
               THREE.MathUtils.lerp(0xd2 / 255, 0xcc / 255, outdoorBlend),
               THREE.MathUtils.lerp(0xf8 / 255, 0xfc / 255, outdoorBlend)
             );
-            this.scene.fog.density = THREE.MathUtils.lerp(0.00072, 0.00084, outdoorBlend);
           }
         }
         if (profActive) {
@@ -6616,14 +6657,19 @@ export class LabSceneEngine {
           if (profActive) phaseLabMs += performance.now() - tLab2;
         }
 
-        // Smart shadow-map scheduling: re-rasterize shadows on state/door/light changes,
-        // async GLB arrival milestones, or throttled ~15Hz while TPP avatar/remote avatars move (0Hz when stationary).
+        // Smart shadow-map scheduling: only trigger a short burst on actual hinged door swings,
+        // while outdoor/light/camera state flips trigger a single shadowDirty update (zero 6-frame shadow storm!).
         if (this.webglRenderer && lab.graphicsQuality !== 'LOW') {
-          const shadowStateSig = `${lab.glassDoorOpen ? 1 : 0}${lab.cabinetDoorOpen ? 1 : 0}${lab.serverRackDoorOpen ? 1 : 0}${lab.mainPowerOn ? 1 : 0}${lab.ceilingLightsOn ? 1 : 0}${lab.courtyardWcDoorsOpen.map((o) => (o ? 1 : 0)).join('')}|${lab.graphicsQuality}|${lab.cameraMode}|${outdoorBlend >= 0.05 ? 1 : 0}`;
+          const doorShadowSig = `${lab.glassDoorOpen ? 1 : 0}${lab.cabinetDoorOpen ? 1 : 0}${lab.serverRackDoorOpen ? 1 : 0}${lab.courtyardWcDoorsOpen.map((o) => (o ? 1 : 0)).join('')}`;
+          if (doorShadowSig !== this.lastDoorShadowSig) {
+            this.lastDoorShadowSig = doorShadowSig;
+            this.shadowDirty = true;
+            this.shadowBurstUntilMs = nowMs + 650;
+          }
+          const shadowStateSig = `${lab.mainPowerOn ? 1 : 0}${lab.ceilingLightsOn ? 1 : 0}|${lab.graphicsQuality}|${lab.cameraMode}|${outdoorBlend >= 0.05 ? 1 : 0}`;
           if (shadowStateSig !== this.lastShadowStateSig) {
             this.lastShadowStateSig = shadowStateSig;
             this.shadowDirty = true;
-            this.shadowBurstUntilMs = nowMs + 950;
           }
           // Catch async GLB trees/motorcycles finishing load in courtyard
           const elapsedStartup = nowMs - this.startupAtMs;
@@ -6661,8 +6707,8 @@ export class LabSceneEngine {
               hasRemoteAvatars);
           const shouldRebuildShadow =
             this.shadowDirty ||
-            (doorBurstActive && nowMs - this.lastShadowUpdateMs >= 160) ||
-            (indoorDynamicShadow && nowMs - this.lastShadowUpdateMs >= 140);
+            (doorBurstActive && nowMs - this.lastShadowUpdateMs >= 250) ||
+            (indoorDynamicShadow && nowMs - this.lastShadowUpdateMs >= 160);
 
           if (shouldRebuildShadow) {
             this.webglRenderer.shadowMap.needsUpdate = true;
@@ -6675,23 +6721,26 @@ export class LabSceneEngine {
           }
         }
       }
-      // Embedded 3D Warmindo Betuah at z = -259.0 (pre-built on loading screen; distance-culled until z < -150, hysteresis > -138!)
-      if ((lab.activeLocation === 'BETUAH' || this.playerPos.z < -150) && !this.betuahHandle) {
+      // Embedded 3D Warmindo Betuah at z = -259.0 (pre-built on loading screen; distance-culled via renderDistance with +14m hysteresis)
+      const betuahShowZ = -259 + Math.max(70, lab.renderDistance + 12);
+      const betuahHideZ = betuahShowZ + 14;
+      if ((lab.activeLocation === 'BETUAH' || this.playerPos.z < betuahShowZ) && !this.betuahHandle) {
         this.ensureBetuahBuilt();
       }
       if (this.betuahHandle) {
-        if (!this.betuahHandle.group.visible && (lab.activeLocation === 'BETUAH' || this.playerPos.z < -150)) {
-          this.betuahHandle.group.visible = true;
+        const betuahVis = this.betuahHandle.isGeometryVisible();
+        if (!betuahVis && (lab.activeLocation === 'BETUAH' || this.playerPos.z < betuahShowZ)) {
+          this.betuahHandle.setGeometryVisible(true);
           this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D VISIBLE (mendekati ujung Utara DU)');
-        } else if (this.betuahHandle.group.visible && lab.activeLocation !== 'BETUAH' && this.playerPos.z > -138) {
-          this.betuahHandle.group.visible = false;
+        } else if (betuahVis && lab.activeLocation !== 'BETUAH' && this.playerPos.z > betuahHideZ) {
+          this.betuahHandle.setGeometryVisible(false);
           this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D CULLED (jauh di Selatan)');
         }
       }
       const tBetuahStart = profActive ? performance.now() : 0;
       if (
         this.betuahHandle &&
-        (this.betuahHandle.group.visible || lab.betuahTvPoweredOn || this.lastClubProximity > 0)
+        (this.betuahHandle.isGeometryVisible() || lab.betuahTvPoweredOn || this.lastClubProximity > 0)
       ) {
         const localPlayer = worldToBetuah(this.playerPos.x, this.playerPos.y, this.playerPos.z);
         const nearBetuahZone = lab.activeLocation === 'BETUAH' || this.playerPos.z < -225;
@@ -6704,7 +6753,7 @@ export class LabSceneEngine {
           this.clubAmbienceActive = lab.betuahInClub;
           if (lab.betuahInClub) {
             this.scene.background = new THREE.Color(0x07080d);
-            this.scene.fog = new THREE.FogExp2(0x07080d, 0.042);
+            this.applyRenderDistance(lab.renderDistance, true);
             this.webglRenderer?.setClearColor(0x07080d, 1);
             if (this.sceneEnvs) {
               this.scene.environment = this.sceneEnvs.indoorEnvMap;
@@ -6713,7 +6762,10 @@ export class LabSceneEngine {
             this.postProcess?.setMode('CLUB');
           } else {
             this.scene.background = new THREE.Color(0x8cc8f8);
-            this.scene.fog = new THREE.FogExp2(0x9ad0fa, 0.00082);
+            this.applyRenderDistance(lab.renderDistance, false);
+            if (this.scene.fog instanceof THREE.Fog) {
+              this.scene.fog.color.setHex(0x9ad0fa);
+            }
             this.webglRenderer?.setClearColor(0x8cc8f8, 1);
             if (this.sceneEnvs) {
               this.scene.environment = this.sceneEnvs.outdoorEnvMap;

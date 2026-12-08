@@ -16,6 +16,7 @@ export interface UnikomBuildingsHandle {
   group: THREE.Group;
   miracleGroup: THREE.Group;
   smartBuildingGroup: THREE.Group;
+  basementLight: THREE.PointLight;
   miracleCarSlots: MiracleCarSlot[];
   miracleBikeSlots: MiracleBikeSlot[];
   miracleExtraBikeSlots: MiracleBikeSlot[];
@@ -51,6 +52,7 @@ export function buildUnikomCampusBuildings(
     group: root,
     miracleGroup: miracleHandle.group,
     smartBuildingGroup: smartHandle.group,
+    basementLight: smartHandle.basementLight,
     miracleCarSlots: miracleHandle.carSlots,
     miracleBikeSlots: miracleHandle.bikeSlots,
     miracleExtraBikeSlots: miracleHandle.extraBikeSlots,

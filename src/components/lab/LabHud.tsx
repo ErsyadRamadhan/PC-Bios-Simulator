@@ -55,6 +55,8 @@ import {
   VoiceControlWidget,
 } from './VoiceControlWidget';
 import {
+  RENDER_DISTANCE_MAX,
+  RENDER_DISTANCE_MIN,
   TPP_DISTANCE_MAX,
   TPP_DISTANCE_MIN,
   TPP_HEIGHT_MAX,
@@ -308,6 +310,7 @@ export function LabHud({
   const mouseSensitivity = useLabStore((s) => s.mouseSensitivity);
   const moveSpeed = useLabStore((s) => s.moveSpeed);
   const graphicsQuality = useLabStore((s) => s.graphicsQuality);
+  const renderDistance = useLabStore((s) => s.renderDistance);
   const audioVolume = useLabStore((s) => s.audioVolume);
   const touchControlsMode = useLabStore((s) => s.touchControlsMode);
   const voiceInputMode = useLabStore((s) => s.voiceInputMode);
@@ -1667,6 +1670,16 @@ export function LabHud({
                   ariaLabel="Kualitas Grafis"
                 />
               </div>
+
+              <SliderField
+                label="Jarak Render"
+                valueLabel={`${renderDistance} m`}
+                min={RENDER_DISTANCE_MIN}
+                max={RENDER_DISTANCE_MAX}
+                step={10}
+                value={renderDistance}
+                onChange={(v) => updateSettings({ renderDistance: v })}
+              />
 
               <div
                 className="flex flex-wrap items-center justify-between gap-2 pt-0.5"

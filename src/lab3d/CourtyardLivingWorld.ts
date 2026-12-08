@@ -31,7 +31,8 @@ export interface LivingWorldHandle {
     timeSec: number,
     outdoorVisible: boolean,
     stepOwnTraffic?: boolean,
-    playerPos?: { x: number; z: number }
+    playerPos?: { x: number; z: number },
+    renderDistance?: number
   ) => void;
   dispose: () => void;
 }
@@ -1666,29 +1667,32 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     timeSec: number,
     outdoorVisible: boolean,
     stepOwnTraffic = true,
-    playerPos?: { x: number; z: number }
+    playerPos?: { x: number; z: number },
+    renderDistance = 100
   ) => {
     if (!outdoorVisible) return;
 
     const clampedDt = Math.min(0.1, Math.max(0, dtSec));
 
-    // 1) Advance Jl. Dipati Ukur street traffic when running standalone + distance-cull far traffic vehicles (> 95m in Z)
+    // 1) Advance Jl. Dipati Ukur street traffic when running standalone + distance-cull far traffic vehicles by renderDistance
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
     }
+    const trafficCullZ = Math.max(55, renderDistance);
     if (playerPos) {
       const pz = playerPos.z;
       for (let i = 0; i < trafficAgents.length; i += 1) {
         const agent = trafficAgents[i];
-        const near = Math.abs(agent.root.position.z - pz) <= 95;
+        const near = Math.abs(agent.root.position.z - pz) <= trafficCullZ;
         if (agent.root.visible !== near) {
           agent.root.visible = near;
         }
       }
     }
 
-    // 2) Update all realistic rigged human NPC skeletal animations & pedestrian patrols (distance-culled > 45m!)
-    const npcCullDistSq = 45 * 45;
+    // 2) Update all realistic rigged human NPC skeletal animations & pedestrian patrols (distance-culled by renderDistance!)
+    const npcRadius = Math.min(60, Math.max(28, renderDistance * 0.5));
+    const npcCullDistSq = npcRadius * npcRadius;
     for (let i = 0; i < npcSlots.length; i += 1) {
       const slot = npcSlots[i];
       if (playerPos) {

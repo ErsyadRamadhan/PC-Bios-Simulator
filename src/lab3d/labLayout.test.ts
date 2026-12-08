@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { useLabStore } from '../store/useLabStore';
+import {
+  RENDER_DISTANCE_DEFAULT,
+  RENDER_DISTANCE_MAX,
+  RENDER_DISTANCE_MIN,
+  useLabStore,
+} from '../store/useLabStore';
 import { WORKSTATION_IDS } from '../store/workstationRegistry';
 import { buildAcerMonitorInstance, createAcerMonitorResources } from './AcerMonitorModel';
 import { createSharedLabTextures } from './proceduralTextures';
@@ -1393,5 +1398,40 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(bikesGroup!.visible).toBe(true);
 
     courtyard.dispose();
+  });
+
+  it('keeps LabRoom lights invariant during geometry culling (zero shader recompile) and clamps renderDistance setting', () => {
+    const scene = new THREE.Scene();
+    const textures = createSharedLabTextures(WORKSTATION_IDS);
+    const room = buildLabRoom(scene, textures);
+
+    const lights: THREE.Light[] = [];
+    room.group.traverse((obj) => {
+      if ((obj as THREE.Light).isLight) {
+        lights.push(obj as THREE.Light);
+      }
+    });
+    expect(lights.length).toBeGreaterThanOrEqual(7);
+
+    room.setGeometryVisible(false);
+    expect(room.group.visible).toBe(true);
+    for (const light of lights) {
+      expect(light.visible).toBe(true);
+      expect(light.intensity).toBe(0);
+    }
+
+    room.setGeometryVisible(true);
+    expect(room.group.visible).toBe(true);
+    room.dispose();
+    textures.dispose();
+
+    const prevDist = useLabStore.getState().renderDistance;
+    useLabStore.getState().updateSettings({ renderDistance: 10 });
+    expect(useLabStore.getState().renderDistance).toBe(RENDER_DISTANCE_MIN);
+    useLabStore.getState().updateSettings({ renderDistance: 999 });
+    expect(useLabStore.getState().renderDistance).toBe(RENDER_DISTANCE_MAX);
+    useLabStore.getState().updateSettings({ renderDistance: 130 });
+    expect(useLabStore.getState().renderDistance).toBe(130);
+    useLabStore.getState().updateSettings({ renderDistance: prevDist ?? RENDER_DISTANCE_DEFAULT });
   });
 });

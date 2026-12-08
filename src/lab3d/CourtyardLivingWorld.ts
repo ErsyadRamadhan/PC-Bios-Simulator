@@ -21,11 +21,52 @@ import {
   sanitizeRpmClip,
   type AvatarVariant,
 } from './RemoteAvatarManager';
+import {
+  computeNpcHitOutcome,
+  getNpcPersona,
+  pickNpcDialogueLine,
+  type InteractiveNpcSnapshot,
+  type NpcBubbleTone,
+  type NpcHitEffect,
+  type NpcInteractContext,
+  type NpcInteractOutcome,
+  type NpcMood,
+  type NpcPersona,
+  type NpcTrigger,
+} from './NpcInteractionSystem';
+import { isMotorcyclePositionIndoors } from './DrivableMotorcycleController';
+import type { PlayerEmoteId } from '../multiplayer/types';
 
 export interface LivingWorldHandle {
   group: THREE.Group;
   trafficAgents: TrafficAgent[];
   assetsReady: Promise<void>;
+  getInteractiveNpcs: () => InteractiveNpcSnapshot[];
+  interactWithNpc: (npcId: string, ctx: NpcInteractContext) => NpcInteractOutcome | null;
+  punchNpc: (
+    npcId: string,
+    damage: number,
+    dirX: number,
+    dirZ: number,
+    heavy: boolean
+  ) => NpcHitEffect | null;
+  notifyNpcEmote: (
+    playerPos: { x: number; y: number; z: number },
+    emote: PlayerEmoteId,
+    nowMs: number
+  ) => NpcInteractOutcome | null;
+  notifyNpcHorn: (
+    playerPos: { x: number; y: number; z: number },
+    nowMs: number
+  ) => NpcInteractOutcome | null;
+  checkMotorcycleNpcHit: (
+    bikeX: number,
+    bikeY: number,
+    bikeZ: number,
+    bikeYaw: number,
+    bikeSpeed: number,
+    nowMs: number
+  ) => NpcHitEffect | null;
   update: (
     dtSec: number,
     timeSec: number,
@@ -37,11 +78,29 @@ export interface LivingWorldHandle {
   dispose: () => void;
 }
 
+interface NpcSpeechBubbleHandle {
+  sprite: THREE.Sprite;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  tex: THREE.CanvasTexture;
+  mat: THREE.SpriteMaterial;
+  lastKey: string;
+  timerSec: number;
+}
+
 interface CampusCatAnim {
+  id: string;
+  root: THREE.Group;
+  persona: NpcPersona;
   torso: THREE.Mesh;
   tailPivot: THREE.Group;
   head: THREE.Group;
   phase: number;
+  talkCount: number;
+  serviceCooldownUntilMs: number;
+  happyTimerSec: number;
+  startleTimerSec: number;
+  bubble: NpcSpeechBubbleHandle | null;
 }
 
 type NpcBehavior = 'STANDING_IDLE' | 'SEATED_BENCH' | 'PATROL_WALK';
@@ -56,6 +115,7 @@ interface NpcPatrolSpec {
 
 interface RealisticNpcSlot {
   name: string;
+  persona: NpcPersona;
   root: THREE.Group;
   fallback: THREE.Group;
   variant: AvatarVariant;
@@ -68,6 +128,30 @@ interface RealisticNpcSlot {
   patrol?: NpcPatrolSpec;
   mixer: THREE.AnimationMixer | null;
   riggedModel: THREE.Object3D | null;
+  idleAction: THREE.AnimationAction | null;
+  walkAction: THREE.AnimationAction | null;
+  seatedAction: THREE.AnimationAction | null;
+  activeClipKind: 'idle' | 'walk' | 'seated';
+  headBone: THREE.Object3D | null;
+  rightArmBone: THREE.Object3D | null;
+  homeX: number;
+  homeY: number;
+  homeZ: number;
+  homeYaw: number;
+  mood: NpcMood;
+  hp: number;
+  stateTimerSec: number;
+  gestureTimerSec: number;
+  talkCount: number;
+  serviceCooldownUntilMs: number;
+  proximityGreetCooldownUntilMs: number;
+  hitCooldownUntilMs: number;
+  fleeDirX: number;
+  fleeDirZ: number;
+  knockVelX: number;
+  knockVelZ: number;
+  returningHome: boolean;
+  bubble: NpcSpeechBubbleHandle | null;
 }
 
 interface PreparedNpcTemplate {
@@ -801,6 +885,7 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
 
     npcSlots.push({
       name: spec.name,
+      persona: getNpcPersona(spec.name, spec.variant),
       root,
       fallback,
       variant: spec.variant,
@@ -813,6 +898,35 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       patrol: spec.patrol,
       mixer: null,
       riggedModel: null,
+      idleAction: null,
+      walkAction: null,
+      seatedAction: null,
+      activeClipKind:
+        spec.behavior === 'SEATED_BENCH'
+          ? 'seated'
+          : spec.behavior === 'PATROL_WALK'
+            ? 'walk'
+            : 'idle',
+      headBone: null,
+      rightArmBone: null,
+      homeX: spec.x,
+      homeY: spec.y,
+      homeZ: spec.z,
+      homeYaw: spec.rotY,
+      mood: 'CALM',
+      hp: 100,
+      stateTimerSec: 0,
+      gestureTimerSec: 0,
+      talkCount: 0,
+      serviceCooldownUntilMs: 0,
+      proximityGreetCooldownUntilMs: 0,
+      hitCooldownUntilMs: 0,
+      fleeDirX: 0,
+      fleeDirZ: 0,
+      knockVelX: 0,
+      knockVelZ: 0,
+      returningHome: false,
+      bubble: null,
     });
   };
 
@@ -1509,18 +1623,23 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     holder.add(cloned);
 
     const mixer = new THREE.AnimationMixer(cloned);
-    const clip =
+    const idleAction = mixer.clipAction(tpl.idleClip);
+    const walkAction = mixer.clipAction(tpl.walkClip);
+    const seatedAction = mixer.clipAction(tpl.seatedClip);
+    idleAction.setLoop(THREE.LoopRepeat, Infinity);
+    walkAction.setLoop(THREE.LoopRepeat, Infinity);
+    seatedAction.setLoop(THREE.LoopRepeat, Infinity);
+    idleAction.timeScale = 0.9;
+    walkAction.timeScale = 0.96;
+    seatedAction.timeScale = 0.55;
+
+    const initialAction =
       slot.behavior === 'SEATED_BENCH'
-        ? tpl.seatedClip
+        ? seatedAction
         : slot.behavior === 'PATROL_WALK'
-          ? tpl.walkClip
-          : tpl.idleClip;
-    const action = mixer.clipAction(clip);
-    action.setLoop(THREE.LoopRepeat, Infinity);
-    // Gentle natural tempo (relaxed bench sitting, calm guard idle, realistic urban stroll)
-    action.timeScale =
-      slot.behavior === 'SEATED_BENCH' ? 0.55 : slot.behavior === 'PATROL_WALK' ? 0.96 : 0.9;
-    action.play();
+          ? walkAction
+          : idleAction;
+    initialAction.play();
     mixer.setTime(slot.timeOffset);
 
     // Detach fallback cleanly so only the realistic rigged 3D human renders!
@@ -1529,6 +1648,12 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     slot.root.add(holder);
     slot.mixer = mixer;
     slot.riggedModel = holder;
+    slot.idleAction = idleAction;
+    slot.walkAction = walkAction;
+    slot.seatedAction = seatedAction;
+    slot.headBone = cloned.getObjectByName('Head') ?? null;
+    slot.rightArmBone =
+      cloned.getObjectByName('RightArm') ?? cloned.getObjectByName('mixamorigRightArm') ?? null;
   };
 
   const isJsdom =
@@ -1657,10 +1782,597 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
 
     cat.add(torso, chestPatch, head, tailPivot);
     group.add(cat);
-    catAnims.push({ torso, tailPivot, head, phase });
+    catAnims.push({
+      id: name,
+      root: cat,
+      persona: getNpcPersona(name, 'cat'),
+      torso,
+      tailPivot,
+      head,
+      phase,
+      talkCount: 0,
+      serviceCooldownUntilMs: 0,
+      happyTimerSec: 0,
+      startleTimerSec: 0,
+      bubble: null,
+    });
   };
 
   buildSleepingCat('NpcKucingKampusBench', -4.22, 0.48, 18.85, 0.65, catOrangeMat, catCreamMat, 0.0);
+
+  // =========================================================================
+  // 4. INTERACTIVE NPC SPEECH BUBBLES, AI REACTIONS & COMBAT HANDLERS
+  // =========================================================================
+  const BUBBLE_TONE_COLORS: Record<
+    NpcBubbleTone,
+    { bg: string; border: string; badge: string }
+  > = {
+    info: { bg: 'rgba(10, 29, 61, 0.92)', border: '#38BDF8', badge: '#7DD3FC' },
+    warm: { bg: 'rgba(6, 78, 59, 0.92)', border: '#34D399', badge: '#6EE7B7' },
+    warn: { bg: 'rgba(120, 53, 15, 0.94)', border: '#F59E0B', badge: '#FDE68A' },
+    panic: { bg: 'rgba(127, 29, 29, 0.95)', border: '#F87171', badge: '#FECACA' },
+    cat: { bg: 'rgba(124, 45, 18, 0.94)', border: '#FB923C', badge: '#FED7AA' },
+  };
+
+  const createSpeechBubbleHandle = (
+    parent: THREE.Object3D,
+    heightY: number
+  ): NpcSpeechBubbleHandle | null => {
+    if (typeof document === 'undefined' || isJsdom) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 420;
+    canvas.height = 128;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext('2d');
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) return null;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.name = 'NpcSpeechBubble';
+    sprite.position.set(0, heightY, 0);
+    sprite.scale.set(1.75, 0.54, 1);
+    sprite.visible = false;
+    parent.add(sprite);
+    return { sprite, canvas, ctx, tex, mat, lastKey: '', timerSec: 0 };
+  };
+
+  const drawNpcBubble = (
+    bubble: NpcSpeechBubbleHandle,
+    name: string,
+    roleLabel: string,
+    text: string,
+    tone: NpcBubbleTone,
+    durationSec: number
+  ): void => {
+    bubble.timerSec = durationSec;
+    bubble.sprite.visible = true;
+    bubble.mat.opacity = 1;
+    const key = `${name}|${tone}|${text}`;
+    if (bubble.lastKey === key) return;
+    bubble.lastKey = key;
+
+    const { ctx, canvas } = bubble;
+    const w = canvas.width;
+    const h = canvas.height;
+    const palette = BUBBLE_TONE_COLORS[tone] ?? BUBBLE_TONE_COLORS.info;
+
+    ctx.clearRect(0, 0, w, h);
+    // Rounded pill body
+    const rx = 14;
+    const boxH = h - 18;
+    ctx.beginPath();
+    ctx.moveTo(rx, 4);
+    ctx.lineTo(w - rx, 4);
+    ctx.quadraticCurveTo(w - 4, 4, w - 4, rx + 4);
+    ctx.lineTo(w - 4, boxH - rx);
+    ctx.quadraticCurveTo(w - 4, boxH, w - rx, boxH);
+    ctx.lineTo(w * 0.5 + 12, boxH);
+    ctx.lineTo(w * 0.5, h - 4);
+    ctx.lineTo(w * 0.5 - 12, boxH);
+    ctx.lineTo(rx, boxH);
+    ctx.quadraticCurveTo(4, boxH, 4, boxH - rx);
+    ctx.lineTo(4, rx + 4);
+    ctx.quadraticCurveTo(4, 4, rx, 4);
+    ctx.closePath();
+
+    ctx.fillStyle = palette.bg;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = palette.border;
+    ctx.stroke();
+
+    // Header: Name + Role
+    ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = palette.badge;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${name} · ${roleLabel}`, 18, 14, w - 36);
+
+    // Body text (wrap up to 2 lines cleanly)
+    ctx.font = '600 19px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    const words = text.split(' ');
+    const lines: string[] = [];
+    let cur = '';
+    const maxW = w - 36;
+    for (let i = 0; i < words.length; i += 1) {
+      const test = cur ? `${cur} ${words[i]}` : words[i];
+      if (ctx.measureText(test).width > maxW && cur) {
+        lines.push(cur);
+        cur = words[i];
+        if (lines.length >= 2) break;
+      } else {
+        cur = test;
+      }
+    }
+    if (cur && lines.length < 2) {
+      lines.push(cur);
+    }
+    for (let i = 0; i < lines.length; i += 1) {
+      ctx.fillText(lines[i], 18, 42 + i * 26, maxW);
+    }
+    bubble.tex.needsUpdate = true;
+  };
+
+  const showBubbleOnHuman = (
+    slot: RealisticNpcSlot,
+    text: string,
+    tone: NpcBubbleTone,
+    durationSec = 4.4
+  ): void => {
+    if (!slot.bubble) {
+      const bubbleY = slot.behavior === 'SEATED_BENCH' ? 1.62 : 2.08;
+      slot.bubble = createSpeechBubbleHandle(slot.root, bubbleY);
+    }
+    if (slot.bubble) {
+      drawNpcBubble(
+        slot.bubble,
+        slot.persona.displayName,
+        slot.persona.roleLabel,
+        text,
+        tone,
+        durationSec
+      );
+    }
+  };
+
+  const showBubbleOnCat = (
+    cat: CampusCatAnim,
+    text: string,
+    tone: NpcBubbleTone,
+    durationSec = 3.8
+  ): void => {
+    if (!cat.bubble) {
+      cat.bubble = createSpeechBubbleHandle(cat.root, 0.72);
+    }
+    if (cat.bubble) {
+      drawNpcBubble(
+        cat.bubble,
+        cat.persona.displayName,
+        cat.persona.roleLabel,
+        text,
+        tone,
+        durationSec
+      );
+    }
+  };
+
+  const switchNpcClip = (
+    slot: RealisticNpcSlot,
+    nextKind: 'idle' | 'walk' | 'seated',
+    timeScale?: number
+  ): void => {
+    if (!slot.mixer) return;
+    const actionMap = {
+      idle: slot.idleAction,
+      walk: slot.walkAction,
+      seated: slot.seatedAction,
+    };
+    const nextAction = actionMap[nextKind];
+    if (!nextAction) return;
+    if (slot.activeClipKind !== nextKind) {
+      actionMap[slot.activeClipKind]?.fadeOut(0.16);
+      nextAction.reset().fadeIn(0.16).play();
+      slot.activeClipKind = nextKind;
+    }
+    if (timeScale !== undefined) {
+      nextAction.timeScale = timeScale;
+    }
+  };
+
+  const lerpAngle = (current: number, target: number, alpha: number): number => {
+    let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return current + diff * alpha;
+  };
+
+  let lastAmbientGreetGlobalMs = 0;
+
+  const getInteractiveNpcs = (): InteractiveNpcSnapshot[] => {
+    const out: InteractiveNpcSnapshot[] = [];
+    for (let i = 0; i < npcSlots.length; i += 1) {
+      const s = npcSlots[i];
+      if (!s.root.visible) continue;
+      out.push({
+        id: s.name,
+        displayName: s.persona.displayName,
+        role: s.persona.role,
+        roleLabel: s.persona.roleLabel,
+        actionVerb: s.persona.actionVerb,
+        x: s.root.position.x,
+        y: s.root.position.y,
+        z: s.root.position.z,
+        isCat: false,
+        mood: s.mood,
+        hp: s.hp,
+      });
+    }
+    for (let i = 0; i < catAnims.length; i += 1) {
+      const c = catAnims[i];
+      if (!c.root.visible) continue;
+      out.push({
+        id: c.id,
+        displayName: c.persona.displayName,
+        role: c.persona.role,
+        roleLabel: c.persona.roleLabel,
+        actionVerb: c.persona.actionVerb,
+        x: c.root.position.x,
+        y: c.root.position.y,
+        z: c.root.position.z,
+        isCat: true,
+        mood: 'CALM',
+        hp: 100,
+      });
+    }
+    return out;
+  };
+
+  const interactWithNpc = (
+    npcId: string,
+    ctx: NpcInteractContext
+  ): NpcInteractOutcome | null => {
+    const cat = catAnims.find((c) => c.id === npcId);
+    if (cat) {
+      const canHeal =
+        cat.persona.canHealHp > 0 && ctx.nowMs >= cat.serviceCooldownUntilMs;
+      const picked = pickNpcDialogueLine(
+        cat.persona,
+        'TALK',
+        ctx,
+        cat.talkCount,
+        canHeal
+      );
+      cat.talkCount += 1;
+      cat.happyTimerSec = 3.5;
+      if (picked.healHp > 0) {
+        cat.serviceCooldownUntilMs = ctx.nowMs + cat.persona.healCooldownMs;
+      }
+      showBubbleOnCat(cat, picked.text, picked.tone, 4.0);
+      return {
+        npcId: cat.id,
+        displayName: cat.persona.displayName,
+        roleLabel: cat.persona.roleLabel,
+        voicePitch: cat.persona.voicePitch,
+        text: picked.text,
+        tone: picked.tone,
+        healHp: picked.healHp,
+      };
+    }
+
+    const slot = npcSlots.find((s) => s.name === npcId);
+    if (!slot || slot.mood === 'KNOCKED_DOWN') return null;
+
+    const canHeal =
+      slot.persona.canHealHp > 0 && ctx.nowMs >= slot.serviceCooldownUntilMs;
+    const picked = pickNpcDialogueLine(
+      slot.persona,
+      'TALK',
+      ctx,
+      slot.talkCount,
+      canHeal
+    );
+    slot.talkCount += 1;
+    slot.mood = 'TALKING';
+    slot.stateTimerSec = 4.2;
+    slot.gestureTimerSec = 1.6;
+    if (picked.healHp > 0) {
+      slot.serviceCooldownUntilMs = ctx.nowMs + slot.persona.healCooldownMs;
+    }
+    if (slot.behavior === 'PATROL_WALK') {
+      switchNpcClip(slot, 'idle', 0.9);
+    }
+    showBubbleOnHuman(slot, picked.text, picked.tone, 4.6);
+    return {
+      npcId: slot.name,
+      displayName: slot.persona.displayName,
+      roleLabel: slot.persona.roleLabel,
+      voicePitch: slot.persona.voicePitch,
+      text: picked.text,
+      tone: picked.tone,
+      healHp: picked.healHp,
+    };
+  };
+
+  const triggerSatpamWitness = (incidentX: number, incidentZ: number): void => {
+    const satpam = npcSlots.find((s) => s.persona.role === 'SATPAM');
+    if (!satpam || satpam.mood === 'KNOCKED_DOWN' || satpam.mood === 'HOSTILE_WARNING') {
+      return;
+    }
+    const d = Math.hypot(
+      satpam.root.position.x - incidentX,
+      satpam.root.position.z - incidentZ
+    );
+    if (d <= 14.5) {
+      satpam.mood = 'HOSTILE_WARNING';
+      satpam.stateTimerSec = 5.0;
+      satpam.gestureTimerSec = 2.0;
+      const line = pickNpcDialogueLine(
+        satpam.persona,
+        'SATPAM_WITNESS',
+        {
+          playerHealth: 100,
+          playerRidingBike: false,
+          holdingFood: false,
+          holdingUsb: false,
+          nowMs: Date.now(),
+        },
+        satpam.talkCount,
+        false
+      );
+      showBubbleOnHuman(satpam, line.text, line.tone, 4.8);
+    }
+  };
+
+  const applyHitToHumanSlot = (
+    slot: RealisticNpcSlot,
+    damage: number,
+    dirX: number,
+    dirZ: number,
+    isBikeHit: boolean,
+    heavy: boolean
+  ): NpcHitEffect => {
+    const outcome = computeNpcHitOutcome(slot.persona, slot.hp, damage, isBikeHit);
+    slot.hp = outcome.nextHp;
+    slot.mood = outcome.nextMood;
+
+    const pushSpeed = isBikeHit ? 5.6 : heavy ? 4.2 : 2.6;
+    if (slot.behavior !== 'SEATED_BENCH') {
+      slot.knockVelX = dirX * pushSpeed;
+      slot.knockVelZ = dirZ * pushSpeed;
+    }
+
+    if (outcome.knockedDown) {
+      slot.stateTimerSec = 7.5;
+      switchNpcClip(slot, 'idle', 0.15);
+    } else if (outcome.nextMood === 'FLEEING') {
+      slot.stateTimerSec = 4.6;
+      slot.fleeDirX = dirX;
+      slot.fleeDirZ = dirZ;
+      if (slot.behavior !== 'SEATED_BENCH') {
+        switchNpcClip(slot, 'walk', 1.65);
+      }
+    } else if (outcome.nextMood === 'HOSTILE_WARNING') {
+      slot.stateTimerSec = 4.5;
+      slot.gestureTimerSec = 1.8;
+    }
+
+    showBubbleOnHuman(slot, outcome.line, outcome.tone, 4.6);
+
+    if (slot.persona.role !== 'SATPAM') {
+      triggerSatpamWitness(slot.root.position.x, slot.root.position.z);
+    }
+
+    return {
+      npcId: slot.name,
+      displayName: slot.persona.displayName,
+      roleLabel: slot.persona.roleLabel,
+      text: outcome.line,
+      tone: outcome.tone,
+      damageApplied: Math.max(0, Math.round(damage)),
+      remainingHp: outcome.nextHp,
+      knockedDown: outcome.knockedDown,
+      counterDamage: outcome.counterDamage,
+      counterCause:
+        outcome.counterDamage > 0 ? `Didorong ${slot.persona.displayName} (Satpam)` : '',
+    };
+  };
+
+  const punchNpc = (
+    npcId: string,
+    damage: number,
+    dirX: number,
+    dirZ: number,
+    heavy: boolean
+  ): NpcHitEffect | null => {
+    const slot = npcSlots.find((s) => s.name === npcId);
+    if (!slot || slot.mood === 'KNOCKED_DOWN') return null;
+    return applyHitToHumanSlot(slot, damage, dirX, dirZ, false, heavy);
+  };
+
+  const notifyNpcEmote = (
+    playerPos: { x: number; y: number; z: number },
+    emote: PlayerEmoteId,
+    nowMs: number
+  ): NpcInteractOutcome | null => {
+    const trigger: NpcTrigger =
+      emote === 'WAVE'
+        ? 'EMOTE_WAVE'
+        : emote === 'DANCE'
+          ? 'EMOTE_DANCE'
+          : emote === 'RAISE_HAND'
+            ? 'EMOTE_RAISE_HAND'
+            : 'EMOTE_SIT';
+    const ctx: NpcInteractContext = {
+      playerHealth: 100,
+      playerRidingBike: false,
+      holdingFood: false,
+      holdingUsb: false,
+      nowMs,
+    };
+
+    let closestOutcome: NpcInteractOutcome | null = null;
+    let closestDist = 7.5;
+
+    for (let i = 0; i < npcSlots.length; i += 1) {
+      const s = npcSlots[i];
+      if (!s.root.visible || s.mood === 'KNOCKED_DOWN' || s.mood === 'FLEEING') continue;
+      const d = Math.hypot(
+        s.root.position.x - playerPos.x,
+        s.root.position.z - playerPos.z
+      );
+      if (d > 7.5 || Math.abs(s.root.position.y - (playerPos.y - 1.66)) > 2.4) continue;
+
+      const picked = pickNpcDialogueLine(s.persona, trigger, ctx, s.talkCount, false);
+      s.mood = 'TALKING';
+      s.stateTimerSec = 3.2;
+      s.gestureTimerSec = 2.0;
+      showBubbleOnHuman(s, picked.text, picked.tone, 3.8);
+      if (d < closestDist) {
+        closestDist = d;
+        closestOutcome = {
+          npcId: s.name,
+          displayName: s.persona.displayName,
+          roleLabel: s.persona.roleLabel,
+          voicePitch: s.persona.voicePitch,
+          text: picked.text,
+          tone: picked.tone,
+          healHp: 0,
+        };
+      }
+    }
+
+    for (let i = 0; i < catAnims.length; i += 1) {
+      const c = catAnims[i];
+      const d = Math.hypot(
+        c.root.position.x - playerPos.x,
+        c.root.position.z - playerPos.z
+      );
+      if (d <= 5.5) {
+        const picked = pickNpcDialogueLine(c.persona, trigger, ctx, c.talkCount, false);
+        c.happyTimerSec = 2.4;
+        showBubbleOnCat(c, picked.text, picked.tone, 3.2);
+        if (d < closestDist) {
+          closestDist = d;
+          closestOutcome = {
+            npcId: c.id,
+            displayName: c.persona.displayName,
+            roleLabel: c.persona.roleLabel,
+            voicePitch: c.persona.voicePitch,
+            text: picked.text,
+            tone: picked.tone,
+            healHp: 0,
+          };
+        }
+      }
+    }
+
+    return closestOutcome;
+  };
+
+  const notifyNpcHorn = (
+    playerPos: { x: number; y: number; z: number },
+    nowMs: number
+  ): NpcInteractOutcome | null => {
+    const ctx: NpcInteractContext = {
+      playerHealth: 100,
+      playerRidingBike: true,
+      holdingFood: false,
+      holdingUsb: false,
+      nowMs,
+    };
+    let closestOutcome: NpcInteractOutcome | null = null;
+    let closestDist = 11.5;
+
+    for (let i = 0; i < npcSlots.length; i += 1) {
+      const s = npcSlots[i];
+      if (!s.root.visible || s.mood === 'KNOCKED_DOWN') continue;
+      const d = Math.hypot(
+        s.root.position.x - playerPos.x,
+        s.root.position.z - playerPos.z
+      );
+      if (d > 11.5 || Math.abs(s.root.position.y - (playerPos.y - 1.66)) > 2.6) continue;
+
+      const picked = pickNpcDialogueLine(s.persona, 'HORN', ctx, s.talkCount, false);
+      s.mood = s.persona.role === 'SATPAM' ? 'HOSTILE_WARNING' : 'STARTLED';
+      s.stateTimerSec = 2.8;
+      s.gestureTimerSec = 1.4;
+      showBubbleOnHuman(s, picked.text, picked.tone, 3.6);
+      if (d < closestDist) {
+        closestDist = d;
+        closestOutcome = {
+          npcId: s.name,
+          displayName: s.persona.displayName,
+          roleLabel: s.persona.roleLabel,
+          voicePitch: s.persona.voicePitch,
+          text: picked.text,
+          tone: picked.tone,
+          healHp: 0,
+        };
+      }
+    }
+
+    for (let i = 0; i < catAnims.length; i += 1) {
+      const c = catAnims[i];
+      const d = Math.hypot(
+        c.root.position.x - playerPos.x,
+        c.root.position.z - playerPos.z
+      );
+      if (d <= 9.0) {
+        const picked = pickNpcDialogueLine(c.persona, 'HORN', ctx, c.talkCount, false);
+        c.startleTimerSec = 1.8;
+        showBubbleOnCat(c, picked.text, picked.tone, 3.0);
+      }
+    }
+
+    return closestOutcome;
+  };
+
+  const checkMotorcycleNpcHit = (
+    bikeX: number,
+    bikeY: number,
+    bikeZ: number,
+    bikeYaw: number,
+    bikeSpeed: number,
+    nowMs: number
+  ): NpcHitEffect | null => {
+    const absSpeed = Math.abs(bikeSpeed);
+    if (absSpeed < 4.0) return null;
+    const travelSign = bikeSpeed >= 0 ? 1 : -1;
+    const fwdX = -Math.sin(bikeYaw) * travelSign;
+    const fwdZ = -Math.cos(bikeYaw) * travelSign;
+
+    for (let i = 0; i < npcSlots.length; i += 1) {
+      const s = npcSlots[i];
+      if (!s.root.visible || s.mood === 'KNOCKED_DOWN' || s.behavior === 'SEATED_BENCH') {
+        continue;
+      }
+      if (nowMs < s.hitCooldownUntilMs) continue;
+      if (Math.abs(s.root.position.y - bikeY) > 1.6) continue;
+
+      const dx = s.root.position.x - bikeX;
+      const dz = s.root.position.z - bikeZ;
+      if (dx * dx + dz * dz > 1.15 * 1.15) continue;
+
+      s.hitCooldownUntilMs = nowMs + 1500;
+      const len = Math.hypot(dx, dz) || 1;
+      const dirX = fwdX * 0.7 + (dx / len) * 0.3;
+      const dirZ = fwdZ * 0.7 + (dz / len) * 0.3;
+      const dLen = Math.hypot(dirX, dirZ) || 1;
+      const dmg = Math.round(THREE.MathUtils.clamp((absSpeed - 3.0) * 6.5, 25, 85));
+      return applyHitToHumanSlot(s, dmg, dirX / dLen, dirZ / dLen, true, true);
+    }
+
+    return null;
+  };
 
   const update = (
     dtSec: number,
@@ -1690,24 +2402,215 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       }
     }
 
-    // 2) Update all realistic rigged human NPC skeletal animations & pedestrian patrols (distance-culled by renderDistance!)
+    // 2) Update all realistic rigged human NPC skeletal animations, interactive AI, bubbles & patrols
     const npcRadius = Math.min(60, Math.max(28, renderDistance * 0.5));
     const npcCullDistSq = npcRadius * npcRadius;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     for (let i = 0; i < npcSlots.length; i += 1) {
       const slot = npcSlots[i];
+      let playerDistSq = Infinity;
+      let dxToPlayer = 0;
+      let dzToPlayer = 0;
       if (playerPos) {
-        const dx = slot.root.position.x - playerPos.x;
-        const dz = slot.root.position.z - playerPos.z;
-        const near = dx * dx + dz * dz <= npcCullDistSq;
+        dxToPlayer = playerPos.x - slot.root.position.x;
+        dzToPlayer = playerPos.z - slot.root.position.z;
+        playerDistSq = dxToPlayer * dxToPlayer + dzToPlayer * dzToPlayer;
+        const near = playerDistSq <= npcCullDistSq;
         if (slot.root.visible !== near) {
           slot.root.visible = near;
         }
         if (!near) continue;
       }
+
+      // Speech bubble fade-out timer
+      if (slot.bubble && slot.bubble.timerSec > 0) {
+        slot.bubble.timerSec = Math.max(0, slot.bubble.timerSec - clampedDt);
+        if (slot.bubble.timerSec <= 0) {
+          slot.bubble.sprite.visible = false;
+        } else if (slot.bubble.timerSec < 0.6) {
+          slot.bubble.mat.opacity = slot.bubble.timerSec / 0.6;
+        }
+      }
+
       if (slot.mixer) {
         slot.mixer.update(clampedDt);
       }
-      if (slot.patrol) {
+
+      // Knockback velocity slide
+      if (Math.abs(slot.knockVelX) > 0.03 || Math.abs(slot.knockVelZ) > 0.03) {
+        const candX = slot.root.position.x + slot.knockVelX * clampedDt;
+        const candZ = slot.root.position.z + slot.knockVelZ * clampedDt;
+        if (!isMotorcyclePositionIndoors(candX, candZ)) {
+          slot.root.position.x = candX;
+          slot.root.position.z = candZ;
+        }
+        const damp = Math.exp(-7.5 * clampedDt);
+        slot.knockVelX *= damp;
+        slot.knockVelZ *= damp;
+      } else {
+        slot.knockVelX = 0;
+        slot.knockVelZ = 0;
+      }
+
+      // Mood & reaction state machine
+      if (slot.stateTimerSec > 0) {
+        slot.stateTimerSec = Math.max(0, slot.stateTimerSec - clampedDt);
+        if (slot.stateTimerSec <= 0) {
+          if (slot.mood === 'KNOCKED_DOWN') {
+            slot.hp = 100;
+            slot.mood = 'CALM';
+            slot.returningHome = slot.behavior === 'STANDING_IDLE';
+            switchNpcClip(
+              slot,
+              slot.behavior === 'SEATED_BENCH'
+                ? 'seated'
+                : slot.behavior === 'PATROL_WALK'
+                  ? 'walk'
+                  : 'idle'
+            );
+          } else if (slot.mood === 'FLEEING') {
+            slot.mood = 'CALM';
+            slot.returningHome = slot.behavior === 'STANDING_IDLE';
+            if (slot.behavior === 'PATROL_WALK') {
+              switchNpcClip(slot, 'walk', 0.96);
+            } else if (slot.behavior === 'STANDING_IDLE') {
+              switchNpcClip(slot, 'walk', 0.85);
+            }
+          } else {
+            slot.mood = 'CALM';
+            if (slot.behavior === 'PATROL_WALK') {
+              switchNpcClip(slot, 'walk', 0.96);
+            }
+          }
+        }
+      }
+
+      if (slot.gestureTimerSec > 0) {
+        slot.gestureTimerSec = Math.max(0, slot.gestureTimerSec - clampedDt);
+      }
+
+      // Knocked-down tilt vs upright recovery
+      if (slot.mood === 'KNOCKED_DOWN') {
+        slot.root.rotation.x = THREE.MathUtils.lerp(
+          slot.root.rotation.x,
+          -Math.PI * 0.45,
+          Math.min(1, clampedDt * 9)
+        );
+        slot.root.position.y = THREE.MathUtils.lerp(
+          slot.root.position.y,
+          slot.homeY + 0.14,
+          Math.min(1, clampedDt * 9)
+        );
+        continue;
+      } else if (Math.abs(slot.root.rotation.x) > 0.005 || Math.abs(slot.root.position.y - slot.homeY) > 0.005) {
+        slot.root.rotation.x = THREE.MathUtils.lerp(slot.root.rotation.x, 0, Math.min(1, clampedDt * 8));
+        slot.root.position.y = THREE.MathUtils.lerp(slot.root.position.y, slot.homeY, Math.min(1, clampedDt * 8));
+      }
+
+      // Fleeing sprint movement
+      if (slot.mood === 'FLEEING' && slot.behavior !== 'SEATED_BENCH') {
+        const fleeSpeed = 2.65;
+        const candX = slot.root.position.x + slot.fleeDirX * fleeSpeed * clampedDt;
+        const candZ = slot.root.position.z + slot.fleeDirZ * fleeSpeed * clampedDt;
+        const distFromHome = Math.hypot(candX - slot.homeX, candZ - slot.homeZ);
+        if (distFromHome < 9.5 && !isMotorcyclePositionIndoors(candX, candZ)) {
+          slot.root.position.x = candX;
+          slot.root.position.z = candZ;
+        }
+        const fleeYaw = Math.atan2(slot.fleeDirX, slot.fleeDirZ);
+        slot.root.rotation.y = lerpAngle(slot.root.rotation.y, fleeYaw, Math.min(1, clampedDt * 9));
+        continue;
+      }
+
+      // Return to home post after fleeing or knockback
+      if (slot.returningHome && slot.behavior === 'STANDING_IDLE') {
+        const hx = slot.homeX - slot.root.position.x;
+        const hz = slot.homeZ - slot.root.position.z;
+        const hDist = Math.hypot(hx, hz);
+        if (hDist > 0.25) {
+          switchNpcClip(slot, 'walk', 0.88);
+          const step = Math.min(hDist, 1.35 * clampedDt);
+          slot.root.position.x += (hx / hDist) * step;
+          slot.root.position.z += (hz / hDist) * step;
+          slot.root.rotation.y = lerpAngle(
+            slot.root.rotation.y,
+            Math.atan2(hx, hz),
+            Math.min(1, clampedDt * 7)
+          );
+          continue;
+        } else {
+          slot.returningHome = false;
+          switchNpcClip(slot, 'idle', 0.9);
+        }
+      }
+
+      // Look toward nearby player when talking, warned, or close
+      const engagingPlayer =
+        playerPos !== undefined &&
+        (slot.mood === 'TALKING' ||
+          slot.mood === 'HOSTILE_WARNING' ||
+          slot.mood === 'STARTLED' ||
+          playerDistSq < 4.4 * 4.4);
+
+      if (engagingPlayer && slot.behavior !== 'SEATED_BENCH') {
+        const faceYaw = Math.atan2(dxToPlayer, dzToPlayer);
+        slot.root.rotation.y = lerpAngle(
+          slot.root.rotation.y,
+          faceYaw,
+          Math.min(1, clampedDt * 6.5)
+        );
+        // Pause patrol cleanly while facing a close/talking player
+        if (slot.behavior === 'PATROL_WALK' && (slot.mood !== 'CALM' || playerDistSq < 3.1 * 3.1)) {
+          switchNpcClip(slot, 'idle', 0.9);
+        }
+      } else if (slot.behavior === 'STANDING_IDLE' && slot.mood === 'CALM') {
+        slot.root.rotation.y = lerpAngle(
+          slot.root.rotation.y,
+          slot.homeYaw,
+          Math.min(1, clampedDt * 2.5)
+        );
+      }
+
+      // Subtle additive nod / wave gesture while talking or reacting to emotes
+      if (slot.gestureTimerSec > 0) {
+        const wave = Math.sin(timeSec * 9.5 + slot.timeOffset);
+        if (slot.headBone) {
+          slot.headBone.rotation.x += wave * 0.08;
+        }
+        if (slot.rightArmBone && slot.behavior !== 'SEATED_BENCH') {
+          slot.rightArmBone.rotation.z -= 0.45 + Math.abs(wave) * 0.25;
+        }
+      }
+
+      // Gentle throttled ambient proximity greeting when player walks right past a calm NPC
+      if (
+        playerPos &&
+        slot.mood === 'CALM' &&
+        playerDistSq < 3.5 * 3.5 &&
+        nowMs >= slot.proximityGreetCooldownUntilMs &&
+        nowMs - lastAmbientGreetGlobalMs >= 9000
+      ) {
+        slot.proximityGreetCooldownUntilMs = nowMs + 28000;
+        lastAmbientGreetGlobalMs = nowMs;
+        slot.gestureTimerSec = 1.2;
+        const greet = pickNpcDialogueLine(
+          slot.persona,
+          'GREET_PROXIMITY',
+          {
+            playerHealth: 100,
+            playerRidingBike: false,
+            holdingFood: false,
+            holdingUsb: false,
+            nowMs,
+          },
+          slot.talkCount,
+          false
+        );
+        showBubbleOnHuman(slot, greet.text, greet.tone, 3.6);
+      }
+
+      if (slot.patrol && slot.mood === 'CALM' && !(playerPos && playerDistSq < 3.1 * 3.1)) {
+        switchNpcClip(slot, 'walk', 0.96);
         const p = slot.patrol;
         if (p.axis === 'z') {
           let nz = slot.root.position.z + p.dir * p.speed * clampedDt;
@@ -1719,7 +2622,11 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
             p.dir = 1;
           }
           slot.root.position.z = nz;
-          slot.root.rotation.y = p.dir === 1 ? 0 : Math.PI;
+          slot.root.rotation.y = lerpAngle(
+            slot.root.rotation.y,
+            p.dir === 1 ? 0 : Math.PI,
+            Math.min(1, clampedDt * 8)
+          );
         } else {
           let nx = slot.root.position.x + p.dir * p.speed * clampedDt;
           if (nx >= p.max) {
@@ -1730,18 +2637,43 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
             p.dir = 1;
           }
           slot.root.position.x = nx;
-          slot.root.rotation.y = p.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+          slot.root.rotation.y = lerpAngle(
+            slot.root.rotation.y,
+            p.dir === 1 ? Math.PI / 2 : -Math.PI / 2,
+            Math.min(1, clampedDt * 8)
+          );
         }
       }
     }
 
-    // 3) Kucing Kampus rhythmic sleeping breath & gentle tail curl
+    // 3) Kucing Kampus rhythmic sleeping breath, happy petting tail wag & speech bubble
     for (let i = 0; i < catAnims.length; i += 1) {
       const c = catAnims[i];
-      const breath = 1 + Math.sin(timeSec * 2.1 + c.phase) * 0.045;
+      if (c.happyTimerSec > 0) {
+        c.happyTimerSec = Math.max(0, c.happyTimerSec - clampedDt);
+      }
+      if (c.startleTimerSec > 0) {
+        c.startleTimerSec = Math.max(0, c.startleTimerSec - clampedDt);
+      }
+      if (c.bubble && c.bubble.timerSec > 0) {
+        c.bubble.timerSec = Math.max(0, c.bubble.timerSec - clampedDt);
+        if (c.bubble.timerSec <= 0) {
+          c.bubble.sprite.visible = false;
+        } else if (c.bubble.timerSec < 0.6) {
+          c.bubble.mat.opacity = c.bubble.timerSec / 0.6;
+        }
+      }
+      const isHappy = c.happyTimerSec > 0;
+      const isStartled = c.startleTimerSec > 0;
+      const breathRate = isHappy ? 5.2 : 2.1;
+      const breath = 1 + Math.sin(timeSec * breathRate + c.phase) * (isHappy ? 0.08 : 0.045);
       c.torso.scale.y = 0.72 * breath;
-      c.tailPivot.rotation.y = Math.sin(timeSec * 1.4 + c.phase) * 0.22;
-      c.head.rotation.z = Math.sin(timeSec * 0.6 + c.phase) * 0.04;
+      c.tailPivot.rotation.y =
+        Math.sin(timeSec * (isHappy ? 9.5 : 1.4) + c.phase) * (isHappy ? 0.55 : 0.22);
+      c.head.rotation.z = isStartled
+        ? Math.sin(timeSec * 18 + c.phase) * 0.24
+        : Math.sin(timeSec * (isHappy ? 4.5 : 0.6) + c.phase) * (isHappy ? 0.16 : 0.04);
+      c.head.rotation.y = isHappy ? Math.sin(timeSec * 3.8) * 0.25 : 0;
     }
   };
 
@@ -1754,6 +2686,20 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
       if (slot.riggedModel) {
         disposeClonedScene(slot.riggedModel);
       }
+      if (slot.bubble) {
+        slot.bubble.sprite.parent?.remove(slot.bubble.sprite);
+        slot.bubble.tex.dispose();
+        slot.bubble.mat.dispose();
+        slot.bubble = null;
+      }
+    }
+    for (const cat of catAnims) {
+      if (cat.bubble) {
+        cat.bubble.sprite.parent?.remove(cat.bubble.sprite);
+        cat.bubble.tex.dispose();
+        cat.bubble.mat.dispose();
+        cat.bubble = null;
+      }
     }
     for (const tpl of loadedTemplates) {
       disposeTemplateScene(tpl);
@@ -1762,5 +2708,17 @@ export function buildCourtyardLivingWorld(loadExternalModels = true): LivingWorl
     materials.forEach((m) => m.dispose());
   };
 
-  return { group, trafficAgents, assetsReady, update, dispose };
+  return {
+    group,
+    trafficAgents,
+    assetsReady,
+    getInteractiveNpcs,
+    interactWithNpc,
+    punchNpc,
+    notifyNpcEmote,
+    notifyNpcHorn,
+    checkMotorcycleNpcHit,
+    update,
+    dispose,
+  };
 }

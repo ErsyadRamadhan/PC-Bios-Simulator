@@ -23,6 +23,60 @@ export interface RemoteBikeRideState {
   bodyHex: number;
   leanZ: number;
   speed: number;
+  pitchX?: number;
+  braking?: boolean;
+  boosting?: boolean;
+  worldBikeId?: string;
+}
+
+export type SharedWorldBikeStatus = 'RIDDEN' | 'PARKED' | 'FALLEN';
+
+export interface SharedWorldBikeRecord {
+  id: string;
+  sourceParkedId: string | null;
+  variant: BikeVariantId;
+  bodyHex: number;
+  status: SharedWorldBikeStatus;
+  riderId: string | null;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  leanZ: number;
+  slideVelX?: number;
+  slideVelZ?: number;
+  updatedAt: number;
+  updatedBy: string;
+}
+
+export type WorldBikeEventAction = 'MOUNT' | 'PARK' | 'CRASH' | 'RESTORE';
+
+export interface WorldBikeEventPayload {
+  action: WorldBikeEventAction;
+  bike: SharedWorldBikeRecord;
+}
+
+export interface BikeHornBroadcastPayload {
+  eventId: string;
+  player_id: string;
+  x: number;
+  y: number;
+  z: number;
+  sent_at: number;
+}
+
+export interface PlayerBikeHitBroadcastPayload {
+  eventId: string;
+  rider_id: string;
+  rider_name: string;
+  target_id: string;
+  speed: number;
+  damage: number;
+  dir_x: number;
+  dir_z: number;
+  impact_pos: PlayerPosition;
+  rider_bike_id: string | null;
+  sent_at: number;
 }
 
 export type PlayerEmoteId = 'RAISE_HAND' | 'WAVE' | 'DANCE' | 'SIT_CHILL';
@@ -266,6 +320,7 @@ export interface PlayerStateBroadcastPayload {
   bike?: RemoteBikeRideState | null;
   hp?: number;
   wasted?: boolean;
+  ragdoll?: boolean;
   sent_at: number;
 }
 

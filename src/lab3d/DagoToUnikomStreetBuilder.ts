@@ -5543,7 +5543,7 @@ export function buildDagoToUnikomStreetCorridor(
       castShadow: false,
     });
   }
-  const curbsideBikeManager = createOpenSourceMotorcycleManager();
+  const curbsideBikeManager = createOpenSourceMotorcycleManager('street');
   // Parked Bandung scooters lining Jl. Raden Patah South & North curbs + real 3D GLB green Ojol scooter at Titik Jemput Ojol
   const radenPatahBikeSpecs: Array<{
     x: number;

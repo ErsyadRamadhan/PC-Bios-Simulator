@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+import type { PlayerBikeHitBroadcastPayload } from '../multiplayer/types';
 import { isInsideLabRoom } from './labLayout';
 import { isInsideSeamlessBetuahZone, worldToBetuah } from './betuahLayout';
 
@@ -388,5 +389,171 @@ export function evaluateMotorcycleCrash(input: MotorcycleCrashInput): Motorcycle
     cause: '',
     throwSpeed: 0,
     isTrafficCrash: false,
+  };
+}
+
+export const MOTORCYCLE_PLAYER_HIT_MIN_SPEED = 3.2; // ~11.5 km/h
+export const MOTORCYCLE_BIKE_TO_BIKE_EJECT_SPEED = 8.0; // ~29 km/h
+export const MOTORCYCLE_PLAYER_HIT_COOLDOWN_MS = 1100;
+export const MOTORCYCLE_INCOMING_HIT_COOLDOWN_MS = 900;
+export const MOTORCYCLE_INCOMING_HIT_MAX_DIST = 6.5;
+
+export interface MotorcyclePlayerHitCandidate {
+  playerId: string;
+  x: number;
+  y: number;
+  z: number;
+  wasted: boolean;
+  seatedPcId: string | null;
+  ridingBike: boolean;
+}
+
+export interface MotorcyclePlayerHitResult {
+  targetId: string;
+  damage: number;
+  dirX: number;
+  dirZ: number;
+  targetRidingBike: boolean;
+  riderShouldCrash: boolean;
+}
+
+/**
+ * Evaluates whether a moving motorcycle hits any nearby live remote player,
+ * returning calibrated damage, knockback vector, and bike-vs-bike mutual crash flag.
+ */
+export function evaluateMotorcyclePlayerHit(input: {
+  bikeX: number;
+  bikeY: number;
+  bikeZ: number;
+  bikeYaw: number;
+  bikeSpeed: number;
+  candidates: readonly MotorcyclePlayerHitCandidate[];
+  lastHitByTarget: ReadonlyMap<string, number>;
+  nowMs: number;
+}): MotorcyclePlayerHitResult | null {
+  const absSpeed = Math.abs(Number.isFinite(input.bikeSpeed) ? input.bikeSpeed : 0);
+  if (absSpeed < MOTORCYCLE_PLAYER_HIT_MIN_SPEED || input.candidates.length === 0) {
+    return null;
+  }
+
+  const travelSign = input.bikeSpeed >= 0 ? 1 : -1;
+  const fwdX = -Math.sin(input.bikeYaw) * travelSign;
+  const fwdZ = -Math.cos(input.bikeYaw) * travelSign;
+
+  let best: MotorcyclePlayerHitCandidate | null = null;
+  let bestDistSq = Infinity;
+
+  for (let i = 0; i < input.candidates.length; i += 1) {
+    const c = input.candidates[i];
+    if (!c.playerId || c.wasted || c.seatedPcId !== null) continue;
+    const lastHit = input.lastHitByTarget.get(c.playerId) ?? -Infinity;
+    if (input.nowMs - lastHit < MOTORCYCLE_PLAYER_HIT_COOLDOWN_MS) continue;
+    if (Math.abs(c.y - input.bikeY) > 1.65) continue;
+
+    const dx = c.x - input.bikeX;
+    const dz = c.z - input.bikeZ;
+    const hitRadius = c.ridingBike ? 1.35 : 1.15;
+    const distSq = dx * dx + dz * dz;
+    if (distSq > hitRadius * hitRadius) continue;
+
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      best = c;
+    }
+  }
+
+  if (!best) return null;
+
+  const offX = best.x - input.bikeX;
+  const offZ = best.z - input.bikeZ;
+  const offLen = Math.hypot(offX, offZ);
+  let dirX = fwdX;
+  let dirZ = fwdZ;
+  if (offLen > 0.05) {
+    dirX = fwdX * 0.72 + (offX / offLen) * 0.28;
+    dirZ = fwdZ * 0.72 + (offZ / offLen) * 0.28;
+  }
+  const dirLen = Math.hypot(dirX, dirZ) || 1;
+  dirX /= dirLen;
+  dirZ /= dirLen;
+
+  const damage = Math.round(THREE.MathUtils.clamp((absSpeed - 2.4) * 4.2, 12, 65));
+  const riderShouldCrash = best.ridingBike && absSpeed >= MOTORCYCLE_BIKE_TO_BIKE_EJECT_SPEED;
+
+  return {
+    targetId: best.playerId,
+    damage,
+    dirX,
+    dirZ,
+    targetRidingBike: best.ridingBike,
+    riderShouldCrash,
+  };
+}
+
+export interface IncomingBikeHitValidation {
+  accepted: boolean;
+  damage: number;
+  dirX: number;
+  dirZ: number;
+  speed: number;
+  riderName: string;
+}
+
+/**
+ * Validates an incoming remote `player_bike_hit` payload on the victim client
+ * (target match, non-wasted, per-rider cooldown, distance sanity check, clamped damage).
+ */
+export function validateIncomingBikeHit(
+  payload: PlayerBikeHitBroadcastPayload,
+  localPos: { x: number; y: number; z: number },
+  myId: string,
+  isLocalWasted: boolean,
+  lastHitFromRiderMs: number,
+  nowMs: number
+): IncomingBikeHitValidation {
+  const reject: IncomingBikeHitValidation = {
+    accepted: false,
+    damage: 0,
+    dirX: 0,
+    dirZ: 0,
+    speed: 0,
+    riderName: '',
+  };
+
+  if (!payload || payload.target_id !== myId || isLocalWasted) return reject;
+  if (nowMs - lastHitFromRiderMs < MOTORCYCLE_INCOMING_HIT_COOLDOWN_MS) return reject;
+
+  const pos = payload.impact_pos;
+  if (
+    !pos ||
+    !Number.isFinite(pos.x) ||
+    !Number.isFinite(pos.y) ||
+    !Number.isFinite(pos.z) ||
+    !Number.isFinite(payload.damage) ||
+    !Number.isFinite(payload.speed)
+  ) {
+    return reject;
+  }
+
+  const dist = Math.hypot(pos.x - localPos.x, pos.z - localPos.z);
+  if (dist > MOTORCYCLE_INCOMING_HIT_MAX_DIST) return reject;
+
+  const rawDirX = Number.isFinite(payload.dir_x) ? payload.dir_x : 0;
+  const rawDirZ = Number.isFinite(payload.dir_z) ? payload.dir_z : -1;
+  const len = Math.hypot(rawDirX, rawDirZ);
+  const dirX = len > 0.001 ? rawDirX / len : 0;
+  const dirZ = len > 0.001 ? rawDirZ / len : -1;
+
+  const damage = Math.round(THREE.MathUtils.clamp(payload.damage, 8, 70));
+  const speed = THREE.MathUtils.clamp(Math.abs(payload.speed), 3.0, 22.0);
+  const riderName = (payload.rider_name || 'Praktikan').trim().slice(0, 24) || 'Praktikan';
+
+  return {
+    accepted: true,
+    damage,
+    dirX,
+    dirZ,
+    speed,
+    riderName,
   };
 }

@@ -5,12 +5,19 @@ import {
   sanitizeChatText,
   useMultiplayerStore,
 } from './useMultiplayerStore';
+import {
+  mergeWorldBikeRecord,
+  releaseBikesForDepartedPeer,
+  sanitizeWorldBikeRecord,
+} from './bikeSync';
 import type {
   AnimationState,
+  BikeHornBroadcastPayload,
   BroadcastEnvelope,
   GlobalPlayerRecord,
   GlobalWorldSnapshotRpcResult,
   GlobalWorldStateRecord,
+  PlayerBikeHitBroadcastPayload,
   PlayerJoinedBroadcastPayload,
   PlayerLeftBroadcastPayload,
   PlayerEmoteId,
@@ -29,11 +36,14 @@ import type {
   SharedRoomEnvironmentState,
   SharedRoomLightsState,
   SharedWhiteboardState,
+  SharedWorldBikeRecord,
   VoiceAnswerPayload,
   VoiceIcePayload,
   VoiceOfferPayload,
   VoiceStateBroadcastPayload,
   WhiteboardBroadcastPayload,
+  WorldBikeEventAction,
+  WorldBikeEventPayload,
 } from './types';
 import type { WorkstationId } from '../store/workstationRegistry';
 
@@ -61,6 +71,10 @@ export interface MultiplayerHandlers {
   onRemoteVoiceAnswer?: (senderId: string, payload: VoiceAnswerPayload) => void;
   onRemoteVoiceIce?: (senderId: string, payload: VoiceIcePayload) => void;
   onRemotePunch?: (payload: PlayerPunchBroadcastPayload) => void;
+  onRemoteWorldBikeEvent?: (payload: WorldBikeEventPayload) => void;
+  onRemoteWorldBikeSnapshot?: (bikes: SharedWorldBikeRecord[]) => void;
+  onRemoteBikeHorn?: (payload: BikeHornBroadcastPayload) => void;
+  onRemoteBikeHit?: (payload: PlayerBikeHitBroadcastPayload) => void;
   onPeerJoined?: (playerId: string) => void;
   onPeerLeft?: (playerId: string) => void;
 }
@@ -110,6 +124,8 @@ class MultiplayerService {
   private latestBike: RemoteBikeRideState | null = null;
   private latestHp = 100;
   private latestWasted = false;
+  private latestRagdoll = false;
+  private readonly worldBikes = new Map<string, SharedWorldBikeRecord>();
 
   public setHandlers(handlers: MultiplayerHandlers): void {
     this.handlers = handlers;
@@ -271,6 +287,8 @@ class MultiplayerService {
     this.latestBike = null;
     this.latestHp = 100;
     this.latestWasted = false;
+    this.latestRagdoll = false;
+    this.worldBikes.clear();
     this.serverClockOffsetMs = 0;
     store.resetSessionState();
     this.isDisconnecting = false;
@@ -587,6 +605,7 @@ class MultiplayerService {
       bike: this.latestBike,
       hp: this.latestHp,
       wasted: this.latestWasted,
+      ragdoll: this.latestRagdoll,
       sent_at: Date.now(),
     };
 
@@ -638,11 +657,33 @@ class MultiplayerService {
             } satisfies BroadcastEnvelope<SharedRoomEnvironmentState>,
           });
         }
+        if (this.worldBikes.size > 0 && mpNow.connectionState === 'connected') {
+          void channel.send({
+            type: 'broadcast',
+            event: 'world_bike_snapshot',
+            payload: {
+              eventId: makeEventId('bike-snap-presence'),
+              sender_id: mpNow.playerId,
+              sent_at: Date.now(),
+              payload: Array.from(this.worldBikes.values()),
+            } satisfies BroadcastEnvelope<SharedWorldBikeRecord[]>,
+          });
+        }
       }
     });
 
     channel.on('presence', { event: 'leave' }, ({ key }) => {
       if (key && key !== useMultiplayerStore.getState().playerId) {
+        const lastRemote = useMultiplayerStore.getState().remoteStates[key];
+        const fallbackPose = lastRemote
+          ? {
+              x: lastRemote.position.x,
+              y: Math.max(-0.5, lastRemote.position.y - 1.66),
+              z: lastRemote.position.z,
+              yaw: lastRemote.rotation.yaw,
+            }
+          : null;
+        this.releaseWorldBikesForPeer(key, fallbackPose);
         this.recentlyLeftAt.set(key, Date.now());
         useMultiplayerStore.getState().removeRemotePlayer(key);
         this.handlers.onPeerLeft?.(key);
@@ -764,6 +805,18 @@ class MultiplayerService {
           } satisfies BroadcastEnvelope<SharedChatMessage[]>,
         });
       }
+      if (this.worldBikes.size > 0 && mpNow.connectionState === 'connected') {
+        void channel.send({
+          type: 'broadcast',
+          event: 'world_bike_snapshot',
+          payload: {
+            eventId: makeEventId('bike-snap-welcome'),
+            sender_id: mpNow.playerId,
+            sent_at: Date.now(),
+            payload: Array.from(this.worldBikes.values()),
+          } satisfies BroadcastEnvelope<SharedWorldBikeRecord[]>,
+        });
+      }
       const cleanJoinName = sanitizeChatText(joined.username || '').slice(0, 24);
       if (cleanJoinName) {
         useMultiplayerStore.getState().addChatMessage(
@@ -797,6 +850,16 @@ class MultiplayerService {
       if (!left || left.player_id === useMultiplayerStore.getState().playerId) return;
       if (!this.recordEventId(left.eventId)) return;
       const mpState = useMultiplayerStore.getState();
+      const lastRemote = mpState.remoteStates[left.player_id];
+      const fallbackPose = lastRemote
+        ? {
+            x: lastRemote.position.x,
+            y: Math.max(-0.5, lastRemote.position.y - 1.66),
+            z: lastRemote.position.z,
+            yaw: lastRemote.rotation.yaw,
+          }
+        : null;
+      this.releaseWorldBikesForPeer(left.player_id, fallbackPose);
       const leavingName =
         mpState.players.find((p) => p.player_id === left.player_id)?.username ??
         mpState.remoteStates[left.player_id]?.username ??
@@ -933,6 +996,26 @@ class MultiplayerService {
 
     channel.on('broadcast', { event: 'player_punch' }, ({ payload }) => {
       this.applyRemotePunchBroadcast(payload as PlayerPunchBroadcastPayload | undefined);
+    });
+
+    channel.on('broadcast', { event: 'world_bike_event' }, ({ payload }) => {
+      this.applyRemoteWorldBikeEvent(
+        payload as BroadcastEnvelope<WorldBikeEventPayload> | undefined
+      );
+    });
+
+    channel.on('broadcast', { event: 'world_bike_snapshot' }, ({ payload }) => {
+      this.applyRemoteWorldBikeSnapshot(
+        payload as BroadcastEnvelope<SharedWorldBikeRecord[]> | undefined
+      );
+    });
+
+    channel.on('broadcast', { event: 'bike_horn' }, ({ payload }) => {
+      this.applyRemoteBikeHorn(payload as BikeHornBroadcastPayload | undefined);
+    });
+
+    channel.on('broadcast', { event: 'player_bike_hit' }, ({ payload }) => {
+      this.applyRemoteBikeHit(payload as PlayerBikeHitBroadcastPayload | undefined);
     });
 
     this.channel = channel;
@@ -1111,6 +1194,7 @@ class MultiplayerService {
     bike?: RemoteBikeRideState | null;
     hp?: number;
     wasted?: boolean;
+    ragdoll?: boolean;
   }): void {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
@@ -1127,6 +1211,9 @@ class MultiplayerService {
     }
     if (typeof input.wasted === 'boolean') {
       this.latestWasted = input.wasted;
+    }
+    if (typeof input.ragdoll === 'boolean') {
+      this.latestRagdoll = input.ragdoll;
     }
     this.lastBroadcastKey = '';
     this.lastStateBroadcastAt = performance.now();
@@ -1142,6 +1229,7 @@ class MultiplayerService {
     bike?: RemoteBikeRideState | null;
     hp?: number;
     wasted?: boolean;
+    ragdoll?: boolean;
   }): void {
     this.latestPosition = input.position;
     this.latestRotation = input.rotation;
@@ -1159,6 +1247,9 @@ class MultiplayerService {
     if (typeof input.wasted === 'boolean') {
       this.latestWasted = input.wasted;
     }
+    if (typeof input.ragdoll === 'boolean') {
+      this.latestRagdoll = input.ragdoll;
+    }
 
     const channel = this.channel;
     const store = useMultiplayerStore.getState();
@@ -1168,8 +1259,10 @@ class MultiplayerService {
     if (now - this.lastStateBroadcastAt < 60) return;
 
     const b = this.latestBike;
-    const bikeSig = b ? `${b.variant}:${b.bodyHex}:${b.leanZ.toFixed(2)}` : '';
-    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}|${bikeSig}|${this.latestHp}|${this.latestWasted ? 1 : 0}`;
+    const bikeSig = b
+      ? `${b.variant}:${b.bodyHex}:${b.leanZ.toFixed(2)}:${(b.pitchX ?? 0).toFixed(2)}:${b.braking ? 1 : 0}:${b.boosting ? 1 : 0}:${b.worldBikeId ?? ''}`
+      : '';
+    const key = `${input.position.x.toFixed(2)}|${input.position.y.toFixed(2)}|${input.position.z.toFixed(2)}|${input.rotation.yaw.toFixed(2)}|${input.animation_state}|${input.seated_pc_id ?? ''}|${this.latestEmote ?? ''}|${bikeSig}|${this.latestHp}|${this.latestWasted ? 1 : 0}|${this.latestRagdoll ? 1 : 0}`;
     if (key === this.lastBroadcastKey && now - this.lastStateBroadcastAt < 4000) {
       return;
     }
@@ -1223,6 +1316,219 @@ class MultiplayerService {
       });
     }
     return payload;
+  }
+
+  public getSyncedWorldBikes(): SharedWorldBikeRecord[] {
+    return Array.from(this.worldBikes.values());
+  }
+
+  public clearSyncedWorldBikes(): void {
+    this.worldBikes.clear();
+  }
+
+  private releaseWorldBikesForPeer(
+    peerId: string,
+    fallbackPose: { x: number; y: number; z: number; yaw: number } | null
+  ): void {
+    const { parked, restored } = releaseBikesForDepartedPeer(
+      this.worldBikes,
+      peerId,
+      fallbackPose,
+      this.getSyncedNowMs()
+    );
+    for (const bike of parked) {
+      this.handlers.onRemoteWorldBikeEvent?.({ action: 'PARK', bike });
+    }
+    for (const bike of restored) {
+      this.handlers.onRemoteWorldBikeEvent?.({ action: 'RESTORE', bike });
+    }
+  }
+
+  public broadcastWorldBikeEvent(
+    action: WorldBikeEventAction,
+    bike: Omit<SharedWorldBikeRecord, 'updatedAt' | 'updatedBy'>
+  ): SharedWorldBikeRecord {
+    const store = useMultiplayerStore.getState();
+    const stamped: SharedWorldBikeRecord = {
+      ...bike,
+      x: Number(bike.x.toFixed(3)),
+      y: Number(bike.y.toFixed(3)),
+      z: Number(bike.z.toFixed(3)),
+      yaw: Number(bike.yaw.toFixed(3)),
+      leanZ: Number(bike.leanZ.toFixed(3)),
+      ...(bike.slideVelX !== undefined ? { slideVelX: Number(bike.slideVelX.toFixed(3)) } : {}),
+      ...(bike.slideVelZ !== undefined ? { slideVelZ: Number(bike.slideVelZ.toFixed(3)) } : {}),
+      updatedAt: this.getSyncedNowMs(),
+      updatedBy: store.playerId,
+    };
+
+    if (action === 'RESTORE') {
+      this.worldBikes.delete(stamped.id);
+    } else {
+      const { evicted } = mergeWorldBikeRecord(this.worldBikes, stamped);
+      for (const oldBike of evicted) {
+        this.handlers.onRemoteWorldBikeEvent?.({ action: 'RESTORE', bike: oldBike });
+      }
+    }
+
+    const channel = this.channel;
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'world_bike_event',
+        payload: {
+          eventId: makeEventId('bike'),
+          sender_id: store.playerId,
+          sent_at: Date.now(),
+          payload: { action, bike: stamped },
+        } satisfies BroadcastEnvelope<WorldBikeEventPayload>,
+      });
+    }
+    return stamped;
+  }
+
+  public applyRemoteWorldBikeEvent(
+    env: BroadcastEnvelope<WorldBikeEventPayload> | null | undefined
+  ): boolean {
+    if (!env || typeof env !== 'object' || !env.payload) return false;
+    if (env.sender_id === useMultiplayerStore.getState().playerId) return false;
+    if (!this.recordEventId(env.eventId)) return false;
+
+    const action = env.payload.action;
+    if (action !== 'MOUNT' && action !== 'PARK' && action !== 'CRASH' && action !== 'RESTORE') {
+      return false;
+    }
+    const clean = sanitizeWorldBikeRecord(env.payload.bike);
+    if (!clean) return false;
+
+    if (action === 'RESTORE') {
+      const existing = this.worldBikes.get(clean.id);
+      if (existing && existing.updatedAt > clean.updatedAt) return false;
+      this.worldBikes.delete(clean.id);
+      this.handlers.onRemoteWorldBikeEvent?.({ action: 'RESTORE', bike: clean });
+      return true;
+    }
+
+    const { accepted, evicted } = mergeWorldBikeRecord(this.worldBikes, clean);
+    if (!accepted) return false;
+    for (const oldBike of evicted) {
+      this.handlers.onRemoteWorldBikeEvent?.({ action: 'RESTORE', bike: oldBike });
+    }
+    this.handlers.onRemoteWorldBikeEvent?.({ action, bike: clean });
+    return true;
+  }
+
+  public applyRemoteWorldBikeSnapshot(
+    env: BroadcastEnvelope<SharedWorldBikeRecord[]> | null | undefined
+  ): SharedWorldBikeRecord[] {
+    if (!env || typeof env !== 'object' || !Array.isArray(env.payload)) return [];
+    if (env.sender_id === useMultiplayerStore.getState().playerId) return [];
+    if (!this.recordEventId(env.eventId)) return [];
+
+    const acceptedList: SharedWorldBikeRecord[] = [];
+    for (const raw of env.payload.slice(0, 32)) {
+      const clean = sanitizeWorldBikeRecord(raw);
+      if (!clean) continue;
+      const { accepted, evicted } = mergeWorldBikeRecord(this.worldBikes, clean);
+      if (accepted) {
+        acceptedList.push(clean);
+        for (const oldBike of evicted) {
+          this.handlers.onRemoteWorldBikeEvent?.({ action: 'RESTORE', bike: oldBike });
+        }
+      }
+    }
+    if (acceptedList.length > 0) {
+      this.handlers.onRemoteWorldBikeSnapshot?.(acceptedList);
+    }
+    return acceptedList;
+  }
+
+  public broadcastBikeHorn(pos: PlayerPosition): BikeHornBroadcastPayload {
+    const store = useMultiplayerStore.getState();
+    const payload: BikeHornBroadcastPayload = {
+      eventId: makeEventId('horn'),
+      player_id: store.playerId,
+      x: Number(pos.x.toFixed(2)),
+      y: Number(pos.y.toFixed(2)),
+      z: Number(pos.z.toFixed(2)),
+      sent_at: Date.now(),
+    };
+    const channel = this.channel;
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'bike_horn',
+        payload,
+      });
+    }
+    return payload;
+  }
+
+  public applyRemoteBikeHorn(
+    payload: BikeHornBroadcastPayload | null | undefined
+  ): boolean {
+    if (!payload || typeof payload !== 'object' || !payload.player_id) return false;
+    if (payload.player_id === useMultiplayerStore.getState().playerId) return false;
+    if (!this.recordEventId(payload.eventId)) return false;
+    if (
+      typeof payload.x !== 'number' ||
+      !Number.isFinite(payload.x) ||
+      typeof payload.y !== 'number' ||
+      !Number.isFinite(payload.y) ||
+      typeof payload.z !== 'number' ||
+      !Number.isFinite(payload.z)
+    ) {
+      return false;
+    }
+    this.handlers.onRemoteBikeHorn?.(payload);
+    return true;
+  }
+
+  public broadcastPlayerBikeHit(
+    input: Omit<
+      PlayerBikeHitBroadcastPayload,
+      'eventId' | 'rider_id' | 'rider_name' | 'sent_at'
+    >
+  ): PlayerBikeHitBroadcastPayload {
+    const store = useMultiplayerStore.getState();
+    const payload: PlayerBikeHitBroadcastPayload = {
+      eventId: makeEventId('bike-hit'),
+      rider_id: store.playerId,
+      rider_name: store.username || 'Praktikan',
+      target_id: input.target_id,
+      speed: Number(input.speed.toFixed(2)),
+      damage: Math.max(0, Math.round(input.damage)),
+      dir_x: Number(input.dir_x.toFixed(3)),
+      dir_z: Number(input.dir_z.toFixed(3)),
+      impact_pos: {
+        x: Number(input.impact_pos.x.toFixed(3)),
+        y: Number(input.impact_pos.y.toFixed(3)),
+        z: Number(input.impact_pos.z.toFixed(3)),
+      },
+      rider_bike_id: input.rider_bike_id ?? null,
+      sent_at: Date.now(),
+    };
+    const channel = this.channel;
+    if (channel && store.connectionState === 'connected') {
+      void channel.send({
+        type: 'broadcast',
+        event: 'player_bike_hit',
+        payload,
+      });
+    }
+    return payload;
+  }
+
+  public applyRemoteBikeHit(
+    payload: PlayerBikeHitBroadcastPayload | null | undefined
+  ): boolean {
+    if (!payload || typeof payload !== 'object' || !payload.rider_id || !payload.target_id) {
+      return false;
+    }
+    if (payload.rider_id === useMultiplayerStore.getState().playerId) return false;
+    if (!this.recordEventId(payload.eventId)) return false;
+    this.handlers.onRemoteBikeHit?.(payload);
+    return true;
   }
 
   private async persistWorldStatePatch(

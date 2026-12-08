@@ -318,7 +318,18 @@ export type InteractablePart =
   | 'BETUAH_FRIDGE'
   | 'BETUAH_TABLE'
   | 'BETUAH_PLACED_FOOD'
-  | 'PARKED_MOTORCYCLE';
+  | 'PARKED_MOTORCYCLE'
+  | 'CAMPUS_NPC';
+
+export interface ActiveNpcDialog {
+  npcId: string;
+  name: string;
+  roleLabel: string;
+  text: string;
+  tone: 'info' | 'warm' | 'warn' | 'panic' | 'cat';
+  healHp?: number;
+  seq: number;
+}
 
 export interface RidingMotorcycleHudState {
   variant: BikeVariantId;
@@ -465,6 +476,7 @@ export interface LabStoreState extends LabSettings {
   playerWastedCause: string | null;
   playerRespawnSeq: number;
   meleeHitFeedback: { targetName: string; damage: number; combo: number; seq: number } | null;
+  activeNpcDialog: ActiveNpcDialog | null;
 }
 
 export interface LabStoreActions {
@@ -642,6 +654,8 @@ export interface LabStoreActions {
   healPlayer: (amount: number) => void;
   respawnPlayerAtInitialSpawn: () => void;
   recordMeleeHitFeedback: (targetName: string, damage: number, combo: number) => void;
+  showNpcDialog: (dialog: Omit<ActiveNpcDialog, 'seq'>) => void;
+  clearNpcDialog: () => void;
   setCameraMode: (mode: CameraMode) => void;
   toggleCameraMode: () => void;
   adjustTppDistance: (delta: number) => void;
@@ -760,6 +774,7 @@ export const useLabStore = create<LabStore>()(
       playerWastedCause: null,
       playerRespawnSeq: 0,
       meleeHitFeedback: null,
+      activeNpcDialog: null,
 
       cameraMode: 'FPS',
       tppDistance: 3.75,
@@ -2043,6 +2058,17 @@ export const useLabStore = create<LabStore>()(
           },
         })),
 
+      showNpcDialog: (dialog) =>
+        set((s) => ({
+          activeNpcDialog: {
+            ...dialog,
+            seq: (s.activeNpcDialog?.seq ?? 0) + 1,
+          },
+        })),
+
+      clearNpcDialog: () =>
+        set((s) => (s.activeNpcDialog === null ? s : { activeNpcDialog: null })),
+
       setCameraMode: (mode) => set((s) => (s.cameraMode === mode ? s : { cameraMode: mode })),
 
       toggleCameraMode: () =>
@@ -2194,6 +2220,7 @@ export const useLabStore = create<LabStore>()(
           playerWastedCause: null,
           playerRespawnSeq: 0,
           meleeHitFeedback: null,
+          activeNpcDialog: null,
           touchControlsMode: 'AUTO',
         }),
     }),

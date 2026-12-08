@@ -61,12 +61,33 @@ export function getParkedMotorcycles(): ParkedMotorcycleEntry[] {
   return Array.from(parkedMotorcycleRegistry.values());
 }
 
+export function getParkedMotorcycleById(id: string): ParkedMotorcycleEntry | undefined {
+  return parkedMotorcycleRegistry.get(id);
+}
+
 export function setParkedMotorcycleTaken(id: string, taken: boolean): void {
   const entry = parkedMotorcycleRegistry.get(id);
   if (!entry) return;
+  if (entry.taken === taken && entry.bikeRoot.visible === !taken) return;
   entry.taken = taken;
   entry.bikeRoot.visible = !taken;
   entry.onTakenChanged?.();
+}
+
+export function resetAllParkedMotorcyclesTaken(): void {
+  const rebuilds = new Set<() => void>();
+  for (const entry of parkedMotorcycleRegistry.values()) {
+    if (entry.taken || !entry.bikeRoot.visible) {
+      entry.taken = false;
+      entry.bikeRoot.visible = true;
+      if (entry.onTakenChanged) {
+        rebuilds.add(entry.onTakenChanged);
+      }
+    }
+  }
+  for (const rebuild of rebuilds) {
+    rebuild();
+  }
 }
 
 export interface ReversibleParkedBikeBatch {
@@ -330,9 +351,10 @@ export interface OpenSourceMotorcycleManager {
  * Loads open-source CC-BY motorcycle & scooter GLBs once per asset, normalizes scale/alignment/grounding,
  * upgrades paint materials to automotive clearcoat PBR, and progressively replaces procedural fallbacks.
  */
-export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager {
+export function createOpenSourceMotorcycleManager(scopePrefix?: string): OpenSourceMotorcycleManager {
   const slots: MotorcycleGlbSlot[] = [];
   const registeredParkedIds: string[] = [];
+  let localSeq = 0;
   const disposableMaterials: THREE.Material[] = [];
   const disposableGeometries: THREE.BufferGeometry[] = [];
   const paintMatCache = new Map<number, THREE.MeshStandardMaterial>();
@@ -570,7 +592,9 @@ export function createOpenSourceMotorcycleManager(): OpenSourceMotorcycleManager
     registerSlot: (slot) => {
       slots.push(slot);
       if (!slot.isTraffic) {
-        const id = `parked-bike-${++nextParkedBikeSeq}`;
+        const id = scopePrefix
+          ? `${scopePrefix}-${++localSeq}`
+          : `parked-bike-${++nextParkedBikeSeq}`;
         parkedMotorcycleRegistry.set(id, {
           id,
           bikeRoot: slot.bikeRoot,

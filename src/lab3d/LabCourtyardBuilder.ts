@@ -58,6 +58,13 @@ import {
   freezeStaticTransforms,
 } from './scenePerfUtils';
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
+import type {
+  InteractiveNpcSnapshot,
+  NpcHitEffect,
+  NpcInteractContext,
+  NpcInteractOutcome,
+} from './NpcInteractionSystem';
+import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import {
@@ -93,6 +100,32 @@ export interface LabCourtyardHandle {
     playerRadius: number,
     playerGroundY: number
   ) => TrafficCollisionResult;
+  getInteractiveNpcs: () => InteractiveNpcSnapshot[];
+  interactWithNpc: (npcId: string, ctx: NpcInteractContext) => NpcInteractOutcome | null;
+  punchNpc: (
+    npcId: string,
+    damage: number,
+    dirX: number,
+    dirZ: number,
+    heavy: boolean
+  ) => NpcHitEffect | null;
+  notifyNpcEmote: (
+    playerPos: { x: number; y: number; z: number },
+    emote: PlayerEmoteId,
+    nowMs: number
+  ) => NpcInteractOutcome | null;
+  notifyNpcHorn: (
+    playerPos: { x: number; y: number; z: number },
+    nowMs: number
+  ) => NpcInteractOutcome | null;
+  checkMotorcycleNpcHit: (
+    bikeX: number,
+    bikeY: number,
+    bikeZ: number,
+    bikeYaw: number,
+    bikeSpeed: number,
+    nowMs: number
+  ) => NpcHitEffect | null;
   applyQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;
 }
@@ -3503,7 +3536,7 @@ export function buildLabCourtyard(
   // =========================================================================
   const bikesGroup = new THREE.Group();
   bikesGroup.name = 'CourtyardMotorcycles';
-  const motorcycleManager = createOpenSourceMotorcycleManager();
+  const motorcycleManager = createOpenSourceMotorcycleManager('courtyard');
 
   const plateCodes = [
     'D 5077 UDN',
@@ -4615,6 +4648,12 @@ export function buildLabCourtyard(
     setForceAllVisibleForWarmup,
     update,
     resolveTrafficCollision,
+    getInteractiveNpcs: livingWorld.getInteractiveNpcs,
+    interactWithNpc: livingWorld.interactWithNpc,
+    punchNpc: livingWorld.punchNpc,
+    notifyNpcEmote: livingWorld.notifyNpcEmote,
+    notifyNpcHorn: livingWorld.notifyNpcHorn,
+    checkMotorcycleNpcHit: livingWorld.checkMotorcycleNpcHit,
     applyQuality,
     dispose,
   };

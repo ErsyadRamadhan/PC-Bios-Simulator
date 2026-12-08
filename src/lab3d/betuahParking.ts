@@ -333,7 +333,7 @@ export function buildBetuahMotorcycleParking(
   // =========================================================================
   // 3. SCULPTED MOTORCYCLE BUILDER (OPEN-SOURCE GLBS + FALLBACKS, Y = 0)
   // =========================================================================
-  const motorcycleManager = createOpenSourceMotorcycleManager();
+  const motorcycleManager = createOpenSourceMotorcycleManager('betuah');
   const contactShadowTex = trackTex(createContactShadowTexture());
   const contactShadowMat = contactShadowTex
     ? trackMat(

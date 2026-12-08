@@ -305,6 +305,18 @@ export function App() {
       onRemotePunch: (payload) => {
         engineRef.current?.handleRemotePunch(payload);
       },
+      onRemoteWorldBikeEvent: (payload) => {
+        engineRef.current?.handleRemoteWorldBikeEvent(payload);
+      },
+      onRemoteWorldBikeSnapshot: (bikes) => {
+        engineRef.current?.handleRemoteWorldBikeSnapshot(bikes);
+      },
+      onRemoteBikeHorn: (payload) => {
+        engineRef.current?.handleRemoteBikeHorn(payload);
+      },
+      onRemoteBikeHit: (payload) => {
+        engineRef.current?.handleRemoteBikeHit(payload);
+      },
       onRemotePartitionChallenge: (challenge) => {
         soundEngine.playAnnouncementChime();
         useLabStore.getState().setSharedPartitionChallenge(challenge);

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
+  MOTORCYCLE_BIKE_TO_BIKE_EJECT_SPEED,
   MOTORCYCLE_BOOST_TOP_SPEED,
   MOTORCYCLE_NORMAL_TOP_SPEED,
+  MOTORCYCLE_PLAYER_HIT_MIN_SPEED,
   MOTORCYCLE_REVERSE_MAX_SPEED,
   MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED,
   MOTORCYCLE_WALL_CRASH_MIN_SPEED,
@@ -11,14 +13,17 @@ import {
   computeWorldYawFromBikeRoot,
   createInitialMotorcyclePhysics,
   evaluateMotorcycleCrash,
+  evaluateMotorcyclePlayerHit,
   getRiderSeatOffsets,
   stepMotorcyclePhysics,
+  validateIncomingBikeHit,
 } from './DrivableMotorcycleController';
 import {
   computeNormalizedBikeScale,
   createDrivableMotorcycleVisual,
   createOpenSourceMotorcycleManager,
   createReversibleParkedBikeBatch,
+  getParkedMotorcycleById,
   getParkedMotorcycles,
   setParkedMotorcycleTaken,
   type OpenSourceBikeVariant,
@@ -412,5 +417,171 @@ describe('DrivableMotorcycleController', () => {
     expect(trafficCrash.isTrafficCrash).toBe(true);
     expect(trafficCrash.damage).toBeGreaterThanOrEqual(14);
     expect(trafficCrash.damage).toBeLessThanOrEqual(62);
+  });
+
+  it('assigns deterministic scopePrefix parked bike IDs across separate manager lifecycles and keeps setParkedMotorcycleTaken idempotent', () => {
+    const makePair = () => {
+      const mgr = createOpenSourceMotorcycleManager('testlot');
+      const r1 = new THREE.Group();
+      const r2 = new THREE.Group();
+      mgr.registerSlot({
+        bikeRoot: r1,
+        fallbackGroup: new THREE.Group(),
+        variant: 'MATIC',
+        bodyHex: 0x1e3a8a,
+      });
+      mgr.registerSlot({
+        bikeRoot: r2,
+        fallbackGroup: new THREE.Group(),
+        variant: 'SPORT',
+        bodyHex: 0xdc2626,
+      });
+      return { mgr, r1, r2 };
+    };
+
+    const first = makePair();
+    expect(getParkedMotorcycleById('testlot-1')?.bikeRoot).toBe(first.r1);
+    expect(getParkedMotorcycleById('testlot-2')?.bikeRoot).toBe(first.r2);
+
+    let rebuildCalls = 0;
+    const entry1 = getParkedMotorcycleById('testlot-1');
+    if (entry1) {
+      entry1.onTakenChanged = () => {
+        rebuildCalls += 1;
+      };
+    }
+    setParkedMotorcycleTaken('testlot-1', true);
+    setParkedMotorcycleTaken('testlot-1', true); // idempotent second call must not rebuild
+    expect(rebuildCalls).toBe(1);
+    expect(first.r1.visible).toBe(false);
+
+    first.mgr.dispose();
+
+    // Second lifecycle (simulating reload or peer client) produces identical IDs
+    const second = makePair();
+    expect(getParkedMotorcycleById('testlot-1')?.bikeRoot).toBe(second.r1);
+    expect(getParkedMotorcycleById('testlot-2')?.bikeRoot).toBe(second.r2);
+    second.mgr.dispose();
+  });
+
+  it('evaluates motorcycle-vs-player hits and validates incoming remote bike hits safely', () => {
+    const cooldowns = new Map<string, number>();
+
+    // Below minimum speed: no hit
+    expect(
+      evaluateMotorcyclePlayerHit({
+        bikeX: 0,
+        bikeY: 0,
+        bikeZ: 0,
+        bikeYaw: 0,
+        bikeSpeed: MOTORCYCLE_PLAYER_HIT_MIN_SPEED - 0.5,
+        candidates: [
+          { playerId: 'p1', x: 0, y: 0, z: -0.5, wasted: false, seatedPcId: null, ridingBike: false },
+        ],
+        lastHitByTarget: cooldowns,
+        nowMs: 5000,
+      })
+    ).toBeNull();
+
+    // Skips wasted and seated players, hits live pedestrian within radius
+    const footHit = evaluateMotorcyclePlayerHit({
+      bikeX: 0,
+      bikeY: 0,
+      bikeZ: 0,
+      bikeYaw: 0,
+      bikeSpeed: 10.5,
+      candidates: [
+        { playerId: 'p-wasted', x: 0, y: 0, z: -0.2, wasted: true, seatedPcId: null, ridingBike: false },
+        { playerId: 'p-seated', x: 0, y: 0, z: -0.2, wasted: false, seatedPcId: 'PC-01', ridingBike: false },
+        { playerId: 'p-live', x: 0.2, y: 0, z: -0.7, wasted: false, seatedPcId: null, ridingBike: false },
+      ],
+      lastHitByTarget: cooldowns,
+      nowMs: 5000,
+    });
+    expect(footHit).not.toBeNull();
+    expect(footHit?.targetId).toBe('p-live');
+    expect(footHit?.damage).toBeGreaterThanOrEqual(12);
+    expect(footHit?.riderShouldCrash).toBe(false);
+
+    // Cooldown prevents immediate double-hit
+    cooldowns.set('p-live', 5000);
+    expect(
+      evaluateMotorcyclePlayerHit({
+        bikeX: 0,
+        bikeY: 0,
+        bikeZ: 0,
+        bikeYaw: 0,
+        bikeSpeed: 10.5,
+        candidates: [
+          { playerId: 'p-live', x: 0.2, y: 0, z: -0.7, wasted: false, seatedPcId: null, ridingBike: false },
+        ],
+        lastHitByTarget: cooldowns,
+        nowMs: 5400,
+      })
+    ).toBeNull();
+
+    // High-speed bike-vs-bike collision triggers mutual riderShouldCrash
+    const bikeVsBike = evaluateMotorcyclePlayerHit({
+      bikeX: 0,
+      bikeY: 0,
+      bikeZ: 0,
+      bikeYaw: 0,
+      bikeSpeed: MOTORCYCLE_BIKE_TO_BIKE_EJECT_SPEED + 2.0,
+      candidates: [
+        { playerId: 'p-biker', x: 0, y: 0, z: -1.1, wasted: false, seatedPcId: null, ridingBike: true },
+      ],
+      lastHitByTarget: new Map(),
+      nowMs: 8000,
+    });
+    expect(bikeVsBike?.targetRidingBike).toBe(true);
+    expect(bikeVsBike?.riderShouldCrash).toBe(true);
+
+    // Incoming hit validation: rejects wrong target, far distance, or cooldown; clamps damage
+    const validHit = validateIncomingBikeHit(
+      {
+        eventId: 'h1',
+        rider_id: 'rider-1',
+        rider_name: 'Ersyad',
+        target_id: 'me',
+        speed: 12,
+        damage: 999,
+        dir_x: 0,
+        dir_z: -2,
+        impact_pos: { x: 1, y: 1, z: 1 },
+        rider_bike_id: 'courtyard-1',
+        sent_at: Date.now(),
+      },
+      { x: 2, y: 1.66, z: 1.5 },
+      'me',
+      false,
+      0,
+      5000
+    );
+    expect(validHit.accepted).toBe(true);
+    expect(validHit.damage).toBe(70);
+    expect(validHit.dirZ).toBeCloseTo(-1, 4);
+
+    // Rejects spoofed far-away hit
+    const farHit = validateIncomingBikeHit(
+      {
+        eventId: 'h2',
+        rider_id: 'rider-1',
+        rider_name: 'Ersyad',
+        target_id: 'me',
+        speed: 12,
+        damage: 30,
+        dir_x: 0,
+        dir_z: -1,
+        impact_pos: { x: 80, y: 1, z: 80 },
+        rider_bike_id: 'courtyard-1',
+        sent_at: Date.now(),
+      },
+      { x: 0, y: 1.66, z: 0 },
+      'me',
+      false,
+      0,
+      5000
+    );
+    expect(farHit.accepted).toBe(false);
   });
 });

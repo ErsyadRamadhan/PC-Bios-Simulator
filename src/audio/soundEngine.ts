@@ -12,6 +12,10 @@ class SoundEngine {
   private bikeEngineSubOsc: OscillatorNode | null = null;
   private bikeEngineFilter: BiquadFilterNode | null = null;
   private bikeEngineGain: GainNode | null = null;
+  private remoteBikeOsc: OscillatorNode | null = null;
+  private remoteBikeSubOsc: OscillatorNode | null = null;
+  private remoteBikeFilter: BiquadFilterNode | null = null;
+  private remoteBikeGain: GainNode | null = null;
   private lastHornAt = 0;
 
   private getVolume(): number {
@@ -902,10 +906,124 @@ class SoundEngine {
     this.bikeEngineGain.gain.setTargetAtTime(targetGain, now, 0.07);
   }
 
-  playBikeHorn(): void {
-    const perfNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (perfNow - this.lastHornAt < 220) return;
-    this.lastHornAt = perfNow;
+  private stopRemoteBikeEngineNodes(): void {
+    if (this.remoteBikeOsc) {
+      try {
+        this.remoteBikeOsc.stop();
+        this.remoteBikeOsc.disconnect();
+      } catch {
+        // ignore
+      }
+      this.remoteBikeOsc = null;
+    }
+    if (this.remoteBikeSubOsc) {
+      try {
+        this.remoteBikeSubOsc.stop();
+        this.remoteBikeSubOsc.disconnect();
+      } catch {
+        // ignore
+      }
+      this.remoteBikeSubOsc = null;
+    }
+    if (this.remoteBikeFilter) {
+      try {
+        this.remoteBikeFilter.disconnect();
+      } catch {
+        // ignore
+      }
+      this.remoteBikeFilter = null;
+    }
+    if (this.remoteBikeGain) {
+      try {
+        this.remoteBikeGain.disconnect();
+      } catch {
+        // ignore
+      }
+      this.remoteBikeGain = null;
+    }
+  }
+
+  updateRemoteBikeEngine(
+    active: boolean,
+    speedRatio: number,
+    boosting: boolean,
+    distanceMeters: number
+  ): void {
+    const vol = this.getVolume();
+    if (!active || vol <= 0 || !Number.isFinite(distanceMeters) || distanceMeters >= 28) {
+      this.stopRemoteBikeEngineNodes();
+      return;
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      this.stopRemoteBikeEngineNodes();
+      return;
+    }
+
+    const now = ctx.currentTime;
+    const clampedRatio = Math.min(1, Math.max(0, speedRatio));
+    const clampedDist = Math.max(0, distanceMeters);
+    const atten = Math.pow(1 - clampedDist / 28, 1.6) * 0.85;
+    if (atten <= 0.01) {
+      this.stopRemoteBikeEngineNodes();
+      return;
+    }
+
+    if (
+      !this.remoteBikeOsc ||
+      !this.remoteBikeSubOsc ||
+      !this.remoteBikeFilter ||
+      !this.remoteBikeGain
+    ) {
+      const osc = ctx.createOscillator();
+      const subOsc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      subOsc.type = 'triangle';
+      osc.frequency.setValueAtTime(48, now);
+      subOsc.frequency.setValueAtTime(24, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(220, now);
+      filter.Q.setValueAtTime(1.6, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+
+      osc.connect(filter);
+      subOsc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      subOsc.start(now);
+
+      this.remoteBikeOsc = osc;
+      this.remoteBikeSubOsc = subOsc;
+      this.remoteBikeFilter = filter;
+      this.remoteBikeGain = gain;
+    }
+
+    const targetFreq = 46 + clampedRatio * (boosting ? 112 : 88);
+    const targetFilter = 200 + clampedRatio * (boosting ? 420 : 300);
+    const targetGain = (0.018 + clampedRatio * (boosting ? 0.036 : 0.026)) * vol * atten;
+
+    this.remoteBikeOsc.frequency.setTargetAtTime(targetFreq, now, 0.07);
+    this.remoteBikeSubOsc.frequency.setTargetAtTime(targetFreq * 0.5, now, 0.07);
+    this.remoteBikeFilter.frequency.setTargetAtTime(targetFilter, now, 0.08);
+    this.remoteBikeGain.gain.setTargetAtTime(targetGain, now, 0.08);
+  }
+
+  playBikeHorn(distanceMeters = 0): void {
+    const isLocal = distanceMeters <= 0;
+    if (isLocal) {
+      const perfNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (perfNow - this.lastHornAt < 220) return;
+      this.lastHornAt = perfNow;
+    }
+    const atten = isLocal ? 1 : Math.pow(Math.max(0, 1 - distanceMeters / 38), 1.4);
+    if (atten <= 0.01) return;
 
     const ctx = this.ensureContext();
     const vol = this.getVolume();
@@ -917,10 +1035,11 @@ class SoundEngine {
     filter.frequency.setValueAtTime(1100, now);
     filter.Q.setValueAtTime(1.4, now);
 
+    const peak = 0.085 * vol * atten;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.085 * vol, now + 0.012);
-    gain.gain.setValueAtTime(0.085 * vol, now + 0.125);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.012);
+    gain.gain.setValueAtTime(peak, now + 0.125);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.165);
 
     const osc1 = ctx.createOscillator();
@@ -941,7 +1060,11 @@ class SoundEngine {
     osc2.stop(now + 0.175);
   }
 
-  playBikeMount(mounting: boolean): void {
+  playBikeMount(mounting: boolean, distanceMeters = 0): void {
+    const atten =
+      distanceMeters <= 0 ? 1 : Math.pow(Math.max(0, 1 - distanceMeters / 18), 1.4);
+    if (atten <= 0.01) return;
+
     const ctx = this.ensureContext();
     const vol = this.getVolume();
     if (!ctx || vol <= 0) return;
@@ -958,7 +1081,7 @@ class SoundEngine {
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(380, now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.065 * vol, now + 0.03);
+      gain.gain.linearRampToValueAtTime(0.065 * vol * atten, now + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
       osc.connect(filter);
       filter.connect(gain);
@@ -969,13 +1092,100 @@ class SoundEngine {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(320, now);
       osc.frequency.exponentialRampToValueAtTime(110, now + 0.075);
-      gain.gain.setValueAtTime(0.09 * vol, now);
+      gain.gain.setValueAtTime(0.09 * vol * atten, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.09);
     }
+  }
+
+  playBikeCrash(distanceMeters = 0): void {
+    const atten =
+      distanceMeters <= 0 ? 1 : Math.pow(Math.max(0, 1 - distanceMeters / 36), 1.4);
+    if (atten <= 0.01) return;
+
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    // Low thud
+    const thudOsc = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thudOsc.type = 'triangle';
+    thudOsc.frequency.setValueAtTime(135, now);
+    thudOsc.frequency.exponentialRampToValueAtTime(38, now + 0.22);
+    thudGain.gain.setValueAtTime(0.18 * vol * atten, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    thudOsc.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thudOsc.start(now);
+    thudOsc.stop(now + 0.25);
+
+    // Metallic scrape noise burst
+    const buf = this.getFoleyNoiseBuffer(ctx);
+    if (buf) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1450, now);
+      bp.Q.setValueAtTime(0.9, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.14 * vol * atten, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.34);
+    }
+  }
+
+  playNpcTalkBlip(pitchHint: 'male' | 'female' | 'satpam' | 'cat' = 'male'): void {
+    const ctx = this.ensureContext();
+    const vol = this.getVolume();
+    if (!ctx || vol <= 0) return;
+
+    const now = ctx.currentTime;
+    if (pitchHint === 'cat') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(790, now + 0.1);
+      osc.frequency.exponentialRampToValueAtTime(430, now + 0.28);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.085 * vol, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.31);
+      return;
+    }
+
+    const [f1, f2] =
+      pitchHint === 'satpam'
+        ? [210, 255]
+        : pitchHint === 'female'
+          ? [390, 465]
+          : [265, 320];
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f1, now);
+    osc.frequency.setValueAtTime(f2, now + 0.055);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055 * vol, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
   }
 
   playPunchWhoosh(combo: number, distanceMeters = 0): void {
@@ -1127,6 +1337,7 @@ class SoundEngine {
 
   dispose(): void {
     this.stopBikeEngineNodes();
+    this.stopRemoteBikeEngineNodes();
     if (this.acNoiseSource) {
       try {
         this.acNoiseSource.stop();

@@ -141,6 +141,8 @@ export interface AvatarBikeRideParams {
   leanZ: number;
   steer: number;
   speed: number;
+  pitchX?: number;
+  braking?: boolean;
   attachVisual?: boolean;
 }
 
@@ -258,6 +260,8 @@ interface AvatarEntry {
   username: string;
   health: number;
   wasted: boolean;
+  ragdoll: boolean;
+  ragdollAgeSec: number;
   punchTimerSec: number;
   punchDurationSec: number;
   punchCombo: PunchComboStep;
@@ -1229,6 +1233,8 @@ export class RemoteAvatarManager {
       username: '',
       health: 100,
       wasted: false,
+      ragdoll: false,
+      ragdollAgeSec: 0,
       punchTimerSec: 0,
       punchDurationSec: 0.36,
       punchCombo: 0,
@@ -1482,9 +1488,14 @@ export class RemoteAvatarManager {
           ? THREE.MathUtils.clamp(Math.round(live.hp), 0, 100)
           : entry.health;
       const wasted = live ? Boolean(live.wasted) : entry.wasted;
+      const ragdoll = live ? Boolean(live.ragdoll) : false;
       entry.username = username;
       entry.health = hp;
       entry.wasted = wasted;
+      entry.ragdoll = ragdoll;
+      if (!ragdoll) {
+        entry.ragdollAgeSec = 0;
+      }
       entry.baseColor = color;
       entry.isSpeaking = isSpeaking;
       if (!isSpeaking) {
@@ -1523,6 +1534,14 @@ export class RemoteAvatarManager {
             leanZ: remoteBike.leanZ,
             steer: THREE.MathUtils.clamp(remoteBike.leanZ / 0.34, -1, 1),
             speed: remoteBike.speed,
+            pitchX:
+              typeof remoteBike.pitchX === 'number' && Number.isFinite(remoteBike.pitchX)
+                ? THREE.MathUtils.clamp(remoteBike.pitchX, -0.35, 0.35)
+                : 0,
+            braking:
+              typeof remoteBike.braking === 'boolean'
+                ? remoteBike.braking
+                : remoteBike.speed < -0.1,
             attachVisual: true,
           };
           const bikeSig = `${remoteBike.variant}|${remoteBike.bodyHex}`;
@@ -1607,20 +1626,25 @@ export class RemoteAvatarManager {
         entry.hitRecoilTimerSec = Math.max(0, entry.hitRecoilTimerSec - clampedDt);
       }
 
-      const remoteRagdoll: RagdollStateParams | null = entry.wasted
-        ? {
-            active: true,
-            progress: 1,
-            airborne: false,
-            spinAngle: 0,
-            tumblePitch: -Math.PI * 0.47,
-            tumbleRoll: 0.12,
-            standUpBlend: 0,
-            faceDown: false,
-            seed: 2.3,
-            groundY: entry.root.position.y,
-          }
-        : null;
+      if (entry.ragdoll) {
+        entry.ragdollAgeSec += clampedDt;
+      }
+      const remoteRagdoll: RagdollStateParams | null =
+        entry.wasted || entry.ragdoll
+          ? {
+              active: true,
+              progress: entry.wasted ? 1 : Math.min(1, entry.ragdollAgeSec / 0.45),
+              airborne: !entry.wasted && entry.ragdollAgeSec < 0.24,
+              spinAngle: entry.wasted ? 0 : Math.min(0.65, entry.ragdollAgeSec * 2.2),
+              tumblePitch: -Math.PI * 0.47,
+              tumbleRoll: entry.wasted ? 0.12 : 0.24,
+              standUpBlend: 0,
+              faceDown: false,
+              impactJolt: !entry.wasted && entry.ragdollAgeSec < 0.22 ? 1 : 0,
+              seed: 2.3,
+              groundY: entry.root.position.y,
+            }
+          : null;
       const remotePunch =
         entry.punchTimerSec > 0
           ? {
@@ -1760,7 +1784,10 @@ export class RemoteAvatarManager {
       entry.contactShadowMesh.visible = !bikeRide;
       if (bikeRide && entry.bikeVisual) {
         entry.bikeVisual.setLean(bikeRide.leanZ);
-        entry.bikeVisual.setBraking(bikeRide.speed < -0.1);
+        entry.bikeVisual.setPitch(bikeRide.pitchX ?? 0);
+        entry.bikeVisual.setBraking(
+          typeof bikeRide.braking === 'boolean' ? bikeRide.braking : bikeRide.speed < -0.1
+        );
       }
 
       const syncChatBubble = () => {
@@ -1780,7 +1807,7 @@ export class RemoteAvatarManager {
         const seatOffsets = getRiderSeatOffsets(bikeRide.variant);
         const steer = THREE.MathUtils.clamp(bikeRide.steer, -1, 1);
         entry.bodyGroup.position.set(0, seatOffsets.saddleOffsetY, seatOffsets.saddleBackZ);
-        entry.bodyGroup.rotation.set(0, 0, bikeRide.leanZ);
+        entry.bodyGroup.rotation.set((bikeRide.pitchX ?? 0) * 0.65, 0, bikeRide.leanZ);
         entry.labelSprite.position.y = 2.04;
         syncChatBubble();
 

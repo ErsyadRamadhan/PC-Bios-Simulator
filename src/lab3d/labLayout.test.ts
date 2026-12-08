@@ -1695,5 +1695,23 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       resolvePlayerMovement(-46.2 + sx, -161.35, -46.9 + sx, -161.35, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-46.2 + sx);
     expect(PARKED_BIKE_COLLIDER_IDS.has('uda-ujang-front-scooter')).toBe(true);
+
+    // 12. Aragon Transport (L1) + Nusa Kamera (L2) + Stacked Sign Tower & Blue-Umbrella Snack Cart
+    expect(getCourtyardGroundY(-48.0 + sx, -171.6)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -171.6, -49.5 + sx, -171.6, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -49.5 + sx, z: -171.6 });
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -169.85, -47.5 + sx, -169.85, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -167.25, -47.65 + sx, -167.25, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-52.2 + sx, -171.6, -53.8 + sx, -171.6, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-52.2 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -173.6, -47.8 + sx, -173.6, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
   });
 });

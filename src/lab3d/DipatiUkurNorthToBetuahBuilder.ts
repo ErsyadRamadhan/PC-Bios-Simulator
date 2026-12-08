@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildKebabMonsterBuilding } from './KebabMonsterBuilder';
 import { buildMixuePahlawanGadgetBuilding } from './MixuePahlawanGadgetBuilder';
 import { buildHannaraUdaUjangBuilding } from './HannaraUdaUjangBuilder';
+import { buildAragonNusaKameraBuilding } from './AragonNusaKameraBuilder';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -157,9 +158,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const concreteFloorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9ea2a6, roughness: 0.9 }));
   const darkConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.88 }));
   const darkSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.58, metalness: 0.42 }));
-  const rustyMetalMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c4435, roughness: 0.85, metalness: 0.35 }));
   const weatheredZincMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x777670, roughness: 0.84, metalness: 0.25 }));
-  const redShutterMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8f1d24, roughness: 0.64, metalness: 0.2 }));
   const brightRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc81e2b, roughness: 0.48 }));
   const forestGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d6847, roughness: 0.72 }));
   const orangeSculptMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd97226, roughness: 0.56 }));
@@ -173,7 +172,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const tealGateMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1f6c78, roughness: 0.62, metalness: 0.3 }));
   const blueStoolMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2b6cb0, roughness: 0.45 }));
   const maroonWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6b1d22, roughness: 0.72 }));
-  const blueUmbrellaMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2952a3, roughness: 0.65, side: THREE.DoubleSide }));
   const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x234f24, roughness: 0.78 }));
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3a7331, roughness: 0.74 }));
   const leafLightMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c943e, roughness: 0.72 }));
@@ -346,15 +344,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     return trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.62 }));
   })();
 
-  // Helper: compact white AC outdoor unit mounted on balconies/walls
-  const addAcUnit = (parent: THREE.Object3D, x: number, y: number, z: number) => {
-    addBox(parent, 0.34, 0.56, 0.78, x, y, z, acpWhiteMat);
-    const fan = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 14)), darkSteelMat);
-    fan.rotation.z = Math.PI / 2;
-    fan.position.set(x + 0.17, y, z - 0.1);
-    parent.add(fan);
-  };
-
   // =========================================================================
   // SEGMENT 1: 2-STORY RUKO STRIP 1 (z = -147.2 .. -192.0, Photos 1 & 2)
   //   Kebab Monster + Mixue/Pahlawan Gadget + Soto Padang Uda Ujang/Hannara + Aragon Transport/Nusa Kamera
@@ -370,8 +359,8 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   // Concrete forecourt apron connecting flush to West sidewalk (-47.2)
   addBox(rukoStrip1Group, 6.8, 0.12, 44.8, -50.6, SW_Y - 0.06, -169.6, concreteFloorMat);
 
-  // Party walls dividing the 5 ruko bays (x = -53.8 .. -48.0)
-  for (const pz of [-147.3, -154.6, -160.6, -166.6, -179.0, -191.9]) {
+  // Party walls dividing the ruko bays (x = -53.8 .. -48.0; open sign-tower & snack-cart alley at -172.6 .. -174.6)
+  for (const pz of [-147.3, -154.6, -160.6, -166.6, -172.6, -182.2, -191.9]) {
     addBox(rukoStrip1Group, 5.8, 8.15, 0.28, -50.9, SW_Y + 4.08, pz, whiteWallMat, true);
   }
 
@@ -387,75 +376,15 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const hannaraUdaUjang = buildHannaraUdaUjangBuilding({ groundY: SW_Y });
   rukoStrip1Group.add(hannaraUdaUjang.group);
 
-  // --- 1D. ARAGON TRANSPORT (L1) + NUSA KAMERA (L2) (z = -166.6 .. -179.0, immediately North of Hannara!) ---
-  // Deep open shuttle garage bay hosting the white GLB Toyota HiAce van!
-  addBox(rukoStrip1Group, 0.16, 3.6, 11.8, -55.0, SW_Y + 1.85, -172.8, darkConcreteMat);
-  addBox(rukoStrip1Group, 0.16, 2.2, 4.4, -54.85, SW_Y + 1.4, -172.8, glassMat);
-  addBox(rukoStrip1Group, 0.12, 0.7, 3.6, -54.75, SW_Y + 2.8, -172.8, warmGlowMat);
-  const aragonMat = makeBannerMat(768, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, w * 0.56, h * 0.68);
-    ctx.fillStyle = '#d42029';
-    ctx.fillRect(w * 0.56, 0, w * 0.44, h * 0.68);
-    ctx.fillStyle = '#d42029';
-    ctx.font = 'italic 900 58px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('ARAGON', w * 0.28, 86);
-    ctx.fillStyle = '#1e293b';
-    ctx.font = '700 28px Arial, sans-serif';
-    ctx.fillText('T R A N S P O R T', w * 0.28, 128);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 20px Arial, sans-serif';
-    ctx.fillText('SHUTTLE • TRAVEL • CHARTER', w * 0.78, 54);
-    ctx.font = '900 34px Arial, sans-serif';
-    ctx.fillText('0811 2222 9600', w * 0.78, 108);
-    ctx.font = '600 18px Arial, sans-serif';
-    ctx.fillText('www.aragontrans.com', w * 0.78, 146);
-    // Lower red route valance
-    ctx.fillStyle = '#b91c1c';
-    ctx.fillRect(0, h * 0.68, w, h * 0.32);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 22px Arial, sans-serif';
-    ctx.fillText('BOGOR • DEPOK • BSD SERPONG • PULOMAS • TASIKMALAYA • PURWOKERTO', w / 2, h * 0.88);
-  });
-  addBox(rukoStrip1Group, 0.24, 1.85, 12.1, -48.12, SW_Y + 3.65, -172.8, brightRedMat, true);
-  addSignPlane(rukoStrip1Group, 11.95, 1.76, -47.99, SW_Y + 3.65, -172.8, aragonMat);
-  // L2 Nusa Kamera recessed balcony + AC unit + dark camera banner + matte-black upper header
-  addBox(rukoStrip1Group, 0.14, 2.6, 11.8, -52.8, SW_Y + 5.5, -172.8, redShutterMat);
-  addAcUnit(rukoStrip1Group, -52.4, SW_Y + 6.1, -177.2);
-  const nusaSubMat = makeBannerMat(640, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#181c22';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '800 26px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('PHOTOGRAPHY • VIDEOGRAPHY • RENTAL EQUIPMENT', w / 2, 76);
-  });
-  addSignPlane(rukoStrip1Group, 11.85, 0.85, -48.05, SW_Y + 5.05, -172.8, nusaSubMat);
-  const nusaHeaderMat = makeBannerMat(640, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#20242a';
-    ctx.fillRect(0, 0, w, h);
-    // Orange camera icon
-    ctx.strokeStyle = '#ea580c';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(58, 60, 76, 56);
-    ctx.beginPath();
-    ctx.arc(96, 88, 16, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 62px Arial, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('NUSA', 158, 116);
-    ctx.fillStyle = '#ea580c';
-    ctx.fillText('KAMERA', 338, 116);
-  });
-  addBox(rukoStrip1Group, 0.24, 1.56, 12.1, -48.12, SW_Y + 7.45, -172.8, darkSteelMat, true);
-  addSignPlane(rukoStrip1Group, 11.95, 1.48, -47.99, SW_Y + 7.45, -172.8, nusaHeaderMat);
+  // --- 1D. 1:1 PHOTO-DETAILED ARAGON TRANSPORT (L1) + NUSA KAMERA (L2) + STACKED SIGN TOWER & BLUE-UMBRELLA SNACK CART (z = -166.6 .. -174.6) ---
+  const aragonNusa = buildAragonNusaKameraBuilding({ groundY: SW_Y });
+  rukoStrip1Group.add(aragonNusa.group);
 
-  // --- 1E. ARS COMMUNICATION / FOTOKOPI & PRINT RUKO + STACKED SIGN TOWER (z = -179.0 .. -191.9) ---
-  addBox(rukoStrip1Group, 0.16, 3.6, 10.4, -53.65, SW_Y + 1.85, -184.4, creamWallMat);
-  addBox(rukoStrip1Group, 0.14, 2.5, 9.6, -51.2, SW_Y + 1.35, -184.4, glassMat);
-  addBox(rukoStrip1Group, 0.14, 2.4, 10.2, -52.6, SW_Y + 5.6, -184.4, darkInteriorMat);
+  // --- 1E. COMMERCIAL RUKO STRIP NORTH OF SIGN TOWER: ARS COMMUNICATION & FOTOKOPI/PRINT (z = -174.6 .. -191.9) ---
+  addBox(rukoStrip1Group, 0.16, 3.6, 17.0, -53.65, SW_Y + 1.85, -183.25, creamWallMat);
+  addBox(rukoStrip1Group, 0.14, 2.5, 7.6, -51.2, SW_Y + 1.35, -178.9, glassMat);
+  addBox(rukoStrip1Group, 0.14, 2.5, 7.8, -51.2, SW_Y + 1.35, -187.55, glassMat);
+  addBox(rukoStrip1Group, 0.14, 2.4, 16.8, -52.6, SW_Y + 5.6, -183.25, darkInteriorMat);
   const arsHeaderMat = makeBannerMat(640, 192, (ctx, w, h) => {
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(0, 0, w, h);
@@ -467,42 +396,29 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     ctx.fillText('ARS COMMUNICATION', w / 2, 92, 580);
     ctx.fillStyle = '#f8fafc';
     ctx.font = '700 22px Arial, sans-serif';
-    ctx.fillText('CELLULAR • ACCESSORIES • FOTOKOPI & PRINT', w / 2, h - 16, 580);
+    ctx.fillText('CELLULAR • ACCESSORIES • SERVICE', w / 2, h - 16, 580);
   });
-  addBox(rukoStrip1Group, 0.24, 1.56, 10.5, -48.12, SW_Y + 7.45, -184.4, acpGreyMat, true);
-  addSignPlane(rukoStrip1Group, 10.35, 1.48, -47.99, SW_Y + 7.45, -184.4, arsHeaderMat);
-  addBox(rukoStrip1Group, 0.22, 1.12, 10.5, -48.12, SW_Y + 3.45, -184.4, acpWhiteMat, true);
-  addSignPlane(rukoStrip1Group, 10.35, 1.04, -47.99, SW_Y + 3.45, -184.4, arsHeaderMat);
-
-  // Far-North stacked vertical sign tower (ARS / PAHLAWAN GADGET / NUSA KAMERA / ARAGON) + blue-umbrella snack stall
-  addBox(rukoStrip1Group, 0.14, 7.6, 0.14, -47.55, SW_Y + 3.8, -190.4, rustyMetalMat, true);
-  addBox(rukoStrip1Group, 0.14, 7.6, 0.14, -48.85, SW_Y + 3.8, -190.4, rustyMetalMat, true);
-  const towerSigns: Array<{ y: number; h: number; bg: string; fg: string; t1: string; t2: string }> = [
-    { y: 6.9, h: 1.05, bg: '#d4d8dd', fg: '#334155', t1: 'ARS', t2: 'COMMUNICATION' },
-    { y: 5.55, h: 1.32, bg: '#1e2228', fg: '#ffffff', t1: 'PAHLAWAN GADGET', t2: 'DI LANTAI 2 ↗' },
-    { y: 4.15, h: 1.08, bg: '#20242a', fg: '#f97316', t1: 'NUSA KAMERA', t2: 'KAMI ADA DI LANTAI 2' },
-    { y: 2.85, h: 1.08, bg: '#f8fafc', fg: '#c81e2b', t1: 'ARAGON TRANSPORT', t2: '0811 2222 9600' },
-  ];
-  for (const ts of towerSigns) {
-    const sMat = makeBannerMat(320, 160, (ctx, w, h) => {
-      ctx.fillStyle = ts.bg;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = ts.fg;
-      ctx.font = '900 32px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(ts.t1, w / 2, 72);
-      ctx.font = '700 22px Arial, sans-serif';
-      ctx.fillText(ts.t2, w / 2, 118);
-    }, { doubleSide: true });
-    addBox(rukoStrip1Group, 1.45, ts.h, 0.14, -48.2, SW_Y + ts.y, -190.4, darkSteelMat);
-    addSignPlane(rukoStrip1Group, 1.38, ts.h - 0.08, -48.2, SW_Y + ts.y, -190.32, sMat, 0);
-  }
-  // Tiny blue-umbrella street snack/sachet cart tucked beneath stacked sign tower
-  addBox(rukoStrip1Group, 0.72, 1.15, 1.25, -48.25, SW_Y + 0.58, -191.1, woodMat);
-  const snackUmb = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.95, 0.35, 8)), blueUmbrellaMat);
-  snackUmb.position.set(-48.25, SW_Y + 2.08, -191.1);
-  rukoStrip1Group.add(snackUmb);
-  addBox(rukoStrip1Group, 0.05, 1.95, 0.05, -48.25, SW_Y + 1.02, -191.1, darkSteelMat);
+  addBox(rukoStrip1Group, 0.24, 1.56, 8.2, -48.12, SW_Y + 7.45, -178.9, acpGreyMat, true);
+  addSignPlane(rukoStrip1Group, 8.05, 1.48, -47.99, SW_Y + 7.45, -178.9, arsHeaderMat);
+  addBox(rukoStrip1Group, 0.22, 1.12, 8.2, -48.12, SW_Y + 3.45, -178.9, acpWhiteMat, true);
+  addSignPlane(rukoStrip1Group, 8.05, 1.04, -47.99, SW_Y + 3.45, -178.9, arsHeaderMat);
+  const printBayMat = makeBannerMat(640, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0f4c81';
+    ctx.fillRect(0, h - 48, w, 48);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f4c81';
+    ctx.font = '900 48px Arial, sans-serif';
+    ctx.fillText('FOTOKOPI & PRINT', w / 2, 92, 580);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px Arial, sans-serif';
+    ctx.fillText('DIPATI UKUR • JILID • ATK • DIGITAL PRINT', w / 2, h - 16, 580);
+  });
+  addBox(rukoStrip1Group, 0.24, 1.56, 8.4, -48.12, SW_Y + 7.45, -187.55, acpWhiteMat, true);
+  addSignPlane(rukoStrip1Group, 8.25, 1.48, -47.99, SW_Y + 7.45, -187.55, printBayMat);
+  addBox(rukoStrip1Group, 0.22, 1.12, 8.4, -48.12, SW_Y + 3.45, -187.55, acpWhiteMat, true);
+  addSignPlane(rukoStrip1Group, 8.25, 1.04, -47.99, SW_Y + 3.45, -187.55, printBayMat);
 
   group.add(rukoStrip1Group);
 
@@ -1008,7 +924,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   // =========================================================================
   const carSlots: NorthToBetuahCarSlot[] = [];
   const vanRoot = new THREE.Group();
-  vanRoot.position.set(-50.8, SW_Y + 0.02, -172.8);
+  vanRoot.position.set(-49.35, SW_Y + 0.02, -169.85);
   vanRoot.rotation.y = Math.PI / 2;
   const vanFb = new THREE.Group();
   const vanWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.28 }));
@@ -1020,7 +936,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     fallbackGroup: vanFb,
     variant: 'VAN',
     bodyHex: 0xf8fafc,
-    targetLength: 4.8,
+    targetLength: 4.9,
   });
 
   const bikeSlots: NorthToBetuahBikeSlot[] = [];
@@ -1071,6 +987,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   addBikeSlot(rukoStrip1Group, -47.45, -156.25, -Math.PI / 2 + 0.18, 'MATIC', 0x991b1b, 0.08, 0x3b82f6);
   addBikeSlot(rukoStrip1Group, -47.45, -160.35, -Math.PI / 2 - 0.12, 'SCOOPY_RETRO', 0x111827, -0.08, 0xfef08a);
   addBikeSlot(rukoStrip1Group, -47.55, -165.45, -Math.PI / 2 + 0.36, 'MATIC', 0x18181b, 0.08);
+  addBikeSlot(rukoStrip1Group, -50.65, -167.35, Math.PI / 2 - 0.14, 'STREET', 0xf1f5f9, 0.08);
   addBikeSlot(rukoStrip1Group, -47.45, -181.2, -Math.PI / 2 + 0.15, 'MATIC', 0x27272a, -0.08);
 
   // Scooters in front of Kabobs & Cobalt-Blue NSP Tower (Photo 3)
@@ -1098,6 +1015,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     kebabMonster.dispose();
     mixuePahlawan.dispose();
     hannaraUdaUjang.dispose();
+    aragonNusa.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

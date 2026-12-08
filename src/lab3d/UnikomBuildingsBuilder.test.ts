@@ -686,6 +686,25 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(huWidth).toBeLessThanOrEqual(6.4);
     expect(huBox.min.z).toBeGreaterThanOrEqual(-166.8);
     expect(huBox.max.z).toBeLessThanOrEqual(-160.5);
+    // 1:1 photo-detailed Aragon Transport (L1) + Nusa Kamera (L2) + Stacked Sign Tower & Blue-Umbrella Snack Cart
+    const aragonNusa = row.cullZones[0].group.getObjectByName('AragonNusaKameraBuilding')!;
+    expect(aragonNusa).toBeDefined();
+    expect(aragonNusa.getObjectByName('NusaKameraTopSign')).toBeDefined();
+    expect(aragonNusa.getObjectByName('NusaKameraBalconyAndPromo')).toBeDefined();
+    expect(aragonNusa.getObjectByName('AragonMainFasciaAndRouteValance')).toBeDefined();
+    expect(aragonNusa.getObjectByName('AragonShuttleGarageAndForecourt')).toBeDefined();
+    expect(aragonNusa.getObjectByName('AragonStackedSignTowerAndSnackCart')).toBeDefined();
+    let anMeshCount = 0;
+    aragonNusa.traverse((o) => {
+      if (o instanceof THREE.Mesh) anMeshCount += 1;
+    });
+    expect(anMeshCount).toBeGreaterThanOrEqual(75);
+    const anBox = new THREE.Box3().setFromObject(aragonNusa);
+    const anWidth = anBox.max.z - anBox.min.z;
+    expect(anWidth).toBeGreaterThanOrEqual(7.4);
+    expect(anWidth).toBeLessThanOrEqual(8.8);
+    expect(anBox.min.z).toBeGreaterThanOrEqual(-175.0);
+    expect(anBox.max.z).toBeLessThanOrEqual(-166.4);
     // Tall 4-story RedDoorz / Kabobs / Blue ACP NSP tower (~13.8m tall)
     expect(box2.max.y - swY).toBeGreaterThanOrEqual(13.0);
     // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)

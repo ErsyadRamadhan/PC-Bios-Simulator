@@ -258,6 +258,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       x >= -55.8 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -160.5 && z <= -154.7;
     const onHannaraUdaUjang =
       x >= -56.4 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -166.5 && z <= -160.7;
+    const onAragonShuttle =
+      x >= -55.8 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -174.5 && z <= -166.7;
     return (
       onDipatiSidewalk ||
       onUnikomPlaza ||
@@ -266,7 +268,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       onWarkopSukaRasa ||
       onKebabMonster ||
       onMixue ||
-      onHannaraUdaUjang
+      onHannaraUdaUjang ||
+      onAragonShuttle
     )
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
@@ -834,7 +837,14 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'uda-ujang-party-wall-north', minX: -56.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.6 + DIPATI_UKUR_SHIFT_X, minZ: -166.75, maxZ: -166.45 },
   { id: 'uda-ujang-front-scooter', minX: -48.2 + DIPATI_UKUR_SHIFT_X, maxX: -46.9 + DIPATI_UKUR_SHIFT_X, minZ: -166.15, maxZ: -164.75 },
   { id: 'uda-ujang-green-cone', minX: -47.15 + DIPATI_UKUR_SHIFT_X, maxX: -46.65 + DIPATI_UKUR_SHIFT_X, minZ: -161.6, maxZ: -161.1 },
-  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -166.6 },
+  // Walk-in Aragon Transport (L1) + Nusa Kamera (L2) + Stacked Sign Tower & Blue-Umbrella Snack Cart (world z = -174.6 .. -166.6)
+  { id: 'aragon-hiace-van', minX: -51.85 + DIPATI_UKUR_SHIFT_X, maxX: -46.9 + DIPATI_UKUR_SHIFT_X, minZ: -170.85, maxZ: -168.85 },
+  { id: 'aragon-garage-rear', minX: -56.2 + DIPATI_UKUR_SHIFT_X, maxX: -53.2 + DIPATI_UKUR_SHIFT_X, minZ: -172.5, maxZ: -166.7 },
+  { id: 'aragon-left-moto-and-sign', minX: -51.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.4 + DIPATI_UKUR_SHIFT_X, minZ: -167.8, maxZ: -166.75 },
+  { id: 'aragon-north-wall', minX: -56.2 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -172.75, maxZ: -172.45 },
+  { id: 'aragon-sign-tower-and-cart', minX: -48.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -174.45, maxZ: -172.95 },
+  { id: 'aragon-alley-back', minX: -56.2 + DIPATI_UKUR_SHIFT_X, maxX: -49.0 + DIPATI_UKUR_SHIFT_X, minZ: -174.6, maxZ: -172.7 },
+  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -174.6 },
   { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -264.4 },
   // Parked scooter clusters flanking the open 2.4m central walkway between the 2 orange cones into Warmindo Betuah (-260.2..-257.8)
   { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -257.8, maxZ: -253.2 },

@@ -22,11 +22,14 @@ import {
   type AvatarVariant,
 } from './RemoteAvatarManager';
 import {
+  NPC_HUMAN_RADIUS,
   computeNpcHitOutcome,
   getNpcPersona,
   pickNpcDialogueLine,
+  resolveActorAgainstNpcs,
   type InteractiveNpcSnapshot,
   type NpcBubbleTone,
+  type NpcCollisionResult,
   type NpcHitEffect,
   type NpcInteractContext,
   type NpcInteractOutcome,
@@ -67,6 +70,14 @@ export interface LivingWorldHandle {
     bikeSpeed: number,
     nowMs: number
   ) => NpcHitEffect | null;
+  resolveNpcCollision: (
+    x: number,
+    z: number,
+    actorRadius: number,
+    actorGroundY: number,
+    actorSpeed?: number,
+    nowMs?: number
+  ) => NpcCollisionResult & { bumpReaction?: NpcInteractOutcome };
   update: (
     dtSec: number,
     timeSec: number,
@@ -160,6 +171,7 @@ interface RealisticNpcSlot {
   serviceCooldownUntilMs: number;
   proximityGreetCooldownUntilMs: number;
   hitCooldownUntilMs: number;
+  bumpCooldownUntilMs: number;
   fleeDirX: number;
   fleeDirZ: number;
   knockVelX: number;
@@ -1185,6 +1197,7 @@ export function buildCourtyardLivingWorld(
       serviceCooldownUntilMs: 0,
       proximityGreetCooldownUntilMs: 0,
       hitCooldownUntilMs: 0,
+      bumpCooldownUntilMs: 0,
       fleeDirX: 0,
       fleeDirZ: 0,
       knockVelX: 0,
@@ -2810,7 +2823,7 @@ export function buildCourtyardLivingWorld(
     nowMs: number
   ): NpcHitEffect | null => {
     const absSpeed = Math.abs(bikeSpeed);
-    if (absSpeed < 4.0) return null;
+    if (absSpeed < 3.2) return null;
     const travelSign = bikeSpeed >= 0 ? 1 : -1;
     const fwdX = -Math.sin(bikeYaw) * travelSign;
     const fwdZ = -Math.cos(bikeYaw) * travelSign;
@@ -2832,11 +2845,71 @@ export function buildCourtyardLivingWorld(
       const dirX = fwdX * 0.7 + (dx / len) * 0.3;
       const dirZ = fwdZ * 0.7 + (dz / len) * 0.3;
       const dLen = Math.hypot(dirX, dirZ) || 1;
-      const dmg = Math.round(THREE.MathUtils.clamp((absSpeed - 3.0) * 6.5, 25, 85));
+      const dmg = Math.round(THREE.MathUtils.clamp((absSpeed - 2.4) * 7.0, 25, 85));
       return applyHitToHumanSlot(s, dmg, dirX / dLen, dirZ / dLen, true, true);
     }
 
     return null;
+  };
+
+  const resolveNpcCollision = (
+    x: number,
+    z: number,
+    actorRadius: number,
+    actorGroundY: number,
+    actorSpeed = 0,
+    nowMs = Date.now()
+  ): NpcCollisionResult & { bumpReaction?: NpcInteractOutcome } => {
+    const res = resolveActorAgainstNpcs(x, z, actorRadius, actorGroundY, getInteractiveNpcs());
+    if (!res.blocked || !res.bumpedNpcId) {
+      return res;
+    }
+
+    const slot = npcSlots.find((s) => s.name === res.bumpedNpcId);
+    if (slot && slot.mood !== 'KNOCKED_DOWN' && actorSpeed >= 1.2) {
+      if (slot.behavior !== 'SEATED_BENCH') {
+        const shove = THREE.MathUtils.clamp(actorSpeed * 0.45, 0.85, 2.75);
+        slot.knockVelX = res.bumpDirX * shove;
+        slot.knockVelZ = res.bumpDirZ * shove;
+      }
+      if (nowMs >= slot.bumpCooldownUntilMs) {
+        slot.bumpCooldownUntilMs = nowMs + 2800;
+        slot.mood = slot.persona.role === 'SATPAM' ? 'HOSTILE_WARNING' : 'STARTLED';
+        slot.stateTimerSec = 1.9;
+        slot.gestureTimerSec = 1.2;
+        const trigger: NpcTrigger = actorSpeed >= 2.5 ? 'HORN' : 'GREET_PROXIMITY';
+        const picked = pickNpcDialogueLine(
+          slot.persona,
+          trigger,
+          {
+            playerHealth: 100,
+            playerRidingBike: actorRadius > 0.4,
+            holdingFood: false,
+            holdingUsb: false,
+            nowMs,
+          },
+          slot.talkCount,
+          false
+        );
+        showBubbleOnHuman(slot, picked.text, picked.tone, 2.4);
+        const bumpReaction: NpcInteractOutcome = {
+          npcId: slot.name,
+          displayName: slot.persona.displayName,
+          roleLabel: slot.persona.roleLabel,
+          voicePitch: slot.persona.voicePitch,
+          voiceClipId: picked.voiceClipId,
+          text: picked.text,
+          tone: picked.tone,
+          healHp: 0,
+          x: slot.root.position.x,
+          y: slot.root.position.y,
+          z: slot.root.position.z,
+        };
+        return { ...res, bumpReaction };
+      }
+    }
+
+    return res;
   };
 
   const update = (
@@ -3125,6 +3198,23 @@ export function buildCourtyardLivingWorld(
           );
         }
       }
+
+      // Keep moving/shoved NPCs solidly outside the player's personal cylinder so they never walk through the player
+      if (playerPos && slot.behavior !== 'SEATED_BENCH') {
+        const minSep = 0.35 + NPC_HUMAN_RADIUS;
+        const rx = slot.root.position.x - playerPos.x;
+        const rz = slot.root.position.z - playerPos.z;
+        const rDistSq = rx * rx + rz * rz;
+        if (rDistSq < minSep * minSep && rDistSq > 1e-6) {
+          const rDist = Math.sqrt(rDistSq);
+          const pushedX = playerPos.x + (rx / rDist) * minSep;
+          const pushedZ = playerPos.z + (rz / rDist) * minSep;
+          if (!isMotorcyclePositionIndoors(pushedX, pushedZ)) {
+            slot.root.position.x = pushedX;
+            slot.root.position.z = pushedZ;
+          }
+        }
+      }
     }
 
     // 3) Kucing Kampus rhythmic sleeping breath, happy petting tail wag & speech bubble
@@ -3200,6 +3290,7 @@ export function buildCourtyardLivingWorld(
     notifyNpcEmote,
     notifyNpcHorn,
     checkMotorcycleNpcHit,
+    resolveNpcCollision,
     update,
     dispose,
   };

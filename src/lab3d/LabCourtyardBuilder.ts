@@ -60,6 +60,7 @@ import {
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import type {
   InteractiveNpcSnapshot,
+  NpcCollisionResult,
   NpcHitEffect,
   NpcInteractContext,
   NpcInteractOutcome,
@@ -127,6 +128,14 @@ export interface LabCourtyardHandle {
     bikeSpeed: number,
     nowMs: number
   ) => NpcHitEffect | null;
+  resolveNpcCollision: (
+    x: number,
+    z: number,
+    actorRadius: number,
+    actorGroundY: number,
+    actorSpeed?: number,
+    nowMs?: number
+  ) => NpcCollisionResult & { bumpReaction?: NpcInteractOutcome };
   applyQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;
 }
@@ -4655,6 +4664,7 @@ export function buildLabCourtyard(
     notifyNpcEmote: livingWorld.notifyNpcEmote,
     notifyNpcHorn: livingWorld.notifyNpcHorn,
     checkMotorcycleNpcHit: livingWorld.checkMotorcycleNpcHit,
+    resolveNpcCollision: livingWorld.resolveNpcCollision,
     applyQuality,
     dispose,
   };

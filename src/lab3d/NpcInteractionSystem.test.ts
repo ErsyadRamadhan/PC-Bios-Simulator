@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  NPC_CAT_RADIUS,
+  NPC_HUMAN_RADIUS,
   computeNpcHitOutcome,
   findBestInteractableNpc,
   findMeleeNpcTarget,
   getNpcPersona,
   pickNpcDialogueLine,
+  resolveActorAgainstNpcs,
   type InteractiveNpcSnapshot,
   type NpcInteractContext,
 } from './NpcInteractionSystem';
@@ -283,6 +286,91 @@ describe('NpcInteractionSystem', () => {
     expect(npcs.some((n) => n.id === 'NpcIndomaretStudent1')).toBe(true);
     expect(npcs.some((n) => n.id === 'NpcTomoroStudent1')).toBe(true);
     expect(npcs.some((n) => n.id === 'NpcBetuahStudent1')).toBe(true);
+    world.dispose();
+  });
+
+  it('keeps NPCs physically solid so player and bikes cannot clip through them, with shoulder-bump reactions', () => {
+    const mockNpcs: InteractiveNpcSnapshot[] = [
+      {
+        id: 'NpcSolidStudent',
+        displayName: 'Raka',
+        role: 'STUDENT_COURTYARD',
+        roleLabel: 'Mahasiswa UNIKOM',
+        actionVerb: 'Ngobrol dengan',
+        x: 5.0,
+        y: 0.0,
+        z: 10.0,
+        isCat: false,
+        mood: 'CALM',
+        hp: 100,
+      },
+      {
+        id: 'NpcDowned',
+        displayName: 'Dimas',
+        role: 'PEDESTRIAN',
+        roleLabel: 'Warga Dipati Ukur',
+        actionVerb: 'Sapa',
+        x: 8.0,
+        y: 0.0,
+        z: 10.0,
+        isCat: false,
+        mood: 'KNOCKED_DOWN',
+        hp: 0,
+      },
+      {
+        id: 'NpcCat',
+        displayName: 'Oyen',
+        role: 'CAT',
+        roleLabel: 'Kucing Kampus',
+        actionVerb: 'Elus',
+        x: 2.0,
+        y: 0.48,
+        z: 10.0,
+        isCat: true,
+        mood: 'CALM',
+        hp: 100,
+      },
+    ];
+
+    const playerRadius = 0.35;
+    const hitHuman = resolveActorAgainstNpcs(5.1, 10.0, playerRadius, 0.0, mockNpcs);
+    expect(hitHuman.blocked).toBe(true);
+    expect(hitHuman.bumpedNpcId).toBe('NpcSolidStudent');
+    expect(Math.hypot(hitHuman.x - 5.0, hitHuman.z - 10.0)).toBeCloseTo(
+      playerRadius + NPC_HUMAN_RADIUS,
+      4
+    );
+
+    // Knocked-down NPCs lying on the ground do not block movement
+    const passDowned = resolveActorAgainstNpcs(8.05, 10.0, playerRadius, 0.0, mockNpcs);
+    expect(passDowned.blocked).toBe(false);
+
+    // Cat cylinder uses smaller cat radius
+    const hitCat = resolveActorAgainstNpcs(2.1, 10.0, playerRadius, 0.4, mockNpcs);
+    expect(hitCat.blocked).toBe(true);
+    expect(hitCat.bumpedNpcId).toBe('NpcCat');
+    expect(Math.hypot(hitCat.x - 2.0, hitCat.z - 10.0)).toBeCloseTo(
+      playerRadius + NPC_CAT_RADIUS,
+      4
+    );
+
+    // Live world resolveNpcCollision blocks walking through Pak Satpam and returns a voiced bump reaction
+    const world = buildCourtyardLivingWorld(false);
+    const satpam = world.getInteractiveNpcs().find((n) => n.id === 'NpcPakSatpam');
+    expect(satpam).toBeDefined();
+    if (satpam) {
+      const bump = world.resolveNpcCollision(
+        satpam.x + 0.15,
+        satpam.z,
+        playerRadius,
+        satpam.y,
+        3.6,
+        50000
+      );
+      expect(bump.blocked).toBe(true);
+      expect(bump.bumpedNpcId).toBe('NpcPakSatpam');
+      expect(bump.bumpReaction?.voiceClipId).toBe('satpam_horn');
+    }
     world.dispose();
   });
 });

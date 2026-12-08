@@ -803,3 +803,78 @@ export function findMeleeNpcTarget(
     dirZ: len > 0.01 ? dz / len : fwdZ,
   };
 }
+
+export const NPC_HUMAN_RADIUS = 0.34;
+export const NPC_CAT_RADIUS = 0.24;
+
+export interface NpcCollisionResult {
+  x: number;
+  z: number;
+  blocked: boolean;
+  bumpedNpcId: string | null;
+  bumpDirX: number;
+  bumpDirZ: number;
+  overlapDepth: number;
+}
+
+/**
+ * Pure solid circle-circle collision resolver preventing the player or a motorcycle
+ * from clipping through upright campus & street NPCs. Knocked-down NPCs lying on the
+ * ground are skipped so the actor never gets trapped on a fallen body.
+ */
+export function resolveActorAgainstNpcs(
+  x: number,
+  z: number,
+  actorRadius: number,
+  actorGroundY: number,
+  npcs: readonly InteractiveNpcSnapshot[]
+): NpcCollisionResult {
+  let curX = x;
+  let curZ = z;
+  let blocked = false;
+  let bumpedNpcId: string | null = null;
+  let bumpDirX = 0;
+  let bumpDirZ = 0;
+  let maxOverlap = 0;
+
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = 0; i < npcs.length; i += 1) {
+      const npc = npcs[i];
+      if (npc.mood === 'KNOCKED_DOWN') continue;
+      if (Math.abs(npc.y - actorGroundY) > 1.55) continue;
+
+      const npcRadius = npc.isCat ? NPC_CAT_RADIUS : NPC_HUMAN_RADIUS;
+      const minDist = actorRadius + npcRadius;
+      const dx = curX - npc.x;
+      const dz = curZ - npc.z;
+      const distSq = dx * dx + dz * dz;
+      if (distSq >= minDist * minDist) continue;
+
+      const dist = Math.sqrt(distSq);
+      const nx = dist > 1e-4 ? dx / dist : 0;
+      const nz = dist > 1e-4 ? dz / dist : 1;
+      const overlap = minDist - dist;
+
+      curX = npc.x + nx * minDist;
+      curZ = npc.z + nz * minDist;
+      blocked = true;
+
+      if (overlap > maxOverlap) {
+        maxOverlap = overlap;
+        bumpedNpcId = npc.id;
+        bumpDirX = -nx;
+        bumpDirZ = -nz;
+      }
+    }
+  }
+
+  return {
+    x: curX,
+    z: curZ,
+    blocked,
+    bumpedNpcId,
+    bumpDirX,
+    bumpDirZ,
+    overlapDepth: maxOverlap,
+  };
+}

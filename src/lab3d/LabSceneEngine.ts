@@ -5035,6 +5035,31 @@ export class LabSceneEngine {
             );
           }
         }
+        const approxPlayerSpeed = dtSec > 0.001 ? Math.hypot(dx, dz) / dtSec : 0;
+        const npcSolidRes = this.courtyardHandle?.resolveNpcCollision?.(
+          resolved.x,
+          resolved.z,
+          PLAYER_RADIUS,
+          currentGroundY + this.jumpOffsetY,
+          approxPlayerSpeed,
+          performance.now()
+        );
+        if (npcSolidRes?.blocked) {
+          resolved = resolvePlayerMovement(
+            resolved.x,
+            resolved.z,
+            npcSolidRes.x,
+            npcSolidRes.z,
+            undefined,
+            undefined,
+            glassDoorOpen,
+            courtyardWcDoorsOpen,
+            currentGroundY
+          );
+          if (npcSolidRes.bumpReaction) {
+            this.playSpatialNpcVoice(npcSolidRes.bumpReaction, 'direct');
+          }
+        }
         if (this.isAirborne) {
           if (Math.abs(dx) > 1e-4 && Math.abs(resolved.x - prevX) < 1e-4) this.airVelX = 0;
           if (Math.abs(dz) > 1e-4 && Math.abs(resolved.z - prevZ) < 1e-4) this.airVelZ = 0;
@@ -5092,6 +5117,29 @@ export class LabSceneEngine {
       if (trafficHitRes?.blocked) {
         this.playerPos.x = trafficHitRes.x;
         this.playerPos.z = trafficHitRes.z;
+      }
+      const idleNpcRes = this.courtyardHandle?.resolveNpcCollision?.(
+        this.playerPos.x,
+        this.playerPos.z,
+        PLAYER_RADIUS,
+        currentGroundY + this.jumpOffsetY,
+        0,
+        performance.now()
+      );
+      if (idleNpcRes?.blocked) {
+        const clampedIdle = resolvePlayerMovement(
+          this.playerPos.x,
+          this.playerPos.z,
+          idleNpcRes.x,
+          idleNpcRes.z,
+          undefined,
+          undefined,
+          glassDoorOpen,
+          courtyardWcDoorsOpen,
+          currentGroundY
+        );
+        this.playerPos.x = clampedIdle.x;
+        this.playerPos.z = clampedIdle.z;
       }
       let groundFloorY = getCourtyardGroundY(this.playerPos.x, this.playerPos.z, currentGroundY);
       if (!isRagdollActive && trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
@@ -6332,6 +6380,25 @@ export class LabSceneEngine {
       nextX = trafficHit ? trafficHit.x : resolvedStatic.x;
       nextZ = trafficHit ? trafficHit.z : resolvedStatic.z;
 
+      if (Math.abs(bike.physics.speed) < 3.2) {
+        const bikeNpcSolid = this.courtyardHandle?.resolveNpcCollision?.(
+          nextX,
+          nextZ,
+          0.48,
+          bike.groundY,
+          Math.abs(bike.physics.speed),
+          performance.now()
+        );
+        if (bikeNpcSolid?.blocked && !isMotorcyclePositionIndoors(bikeNpcSolid.x, bikeNpcSolid.z)) {
+          nextX = bikeNpcSolid.x;
+          nextZ = bikeNpcSolid.z;
+          bike.physics.speed *= 0.82;
+          if (bikeNpcSolid.bumpReaction) {
+            this.playSpatialNpcVoice(bikeNpcSolid.bumpReaction, 'direct');
+          }
+        }
+      }
+
       const preCrashSpeed = Math.abs(bike.physics.speed);
       const hitIndoorWall = isMotorcyclePositionIndoors(nextX, nextZ);
       let actualDist = 0;
@@ -6476,7 +6543,7 @@ export class LabSceneEngine {
     }
 
     // Check motorcycle collision against campus/street NPCs
-    if (Math.abs(bike.physics.speed) >= 4.0 && !storeNow.playerWasted && this.courtyardHandle) {
+    if (Math.abs(bike.physics.speed) >= 3.2 && !storeNow.playerWasted && this.courtyardHandle) {
       const npcBikeHit = this.courtyardHandle.checkMotorcycleNpcHit?.(
         nextX,
         bike.groundY,

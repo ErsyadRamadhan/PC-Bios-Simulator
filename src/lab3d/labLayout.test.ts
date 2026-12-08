@@ -1696,8 +1696,9 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     ).toBe(-46.2 + sx);
     expect(PARKED_BIKE_COLLIDER_IDS.has('uda-ujang-front-scooter')).toBe(true);
 
-    // 12. Aragon Transport (L1) + Nusa Kamera (L2) + Stacked Sign Tower & Blue-Umbrella Snack Cart
+    // 12. Aragon Transport (L1) + Nusa Kamera (L2) + Stacked Sign Tower, Blue-Umbrella Cart & Walkable Open-Sky Gang Kecil
     expect(getCourtyardGroundY(-48.0 + sx, -171.6)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(getCourtyardGroundY(-57.6 + sx, -173.88)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
     expect(
       resolvePlayerMovement(-46.2 + sx, -171.6, -49.5 + sx, -171.6, PLAYER_RADIUS, LAB_COLLIDERS, true)
     ).toEqual({ x: -49.5 + sx, z: -171.6 });
@@ -1710,8 +1711,48 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(
       resolvePlayerMovement(-52.2 + sx, -171.6, -53.8 + sx, -171.6, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-52.2 + sx);
+    // Blue-umbrella cart & sign tower (South mouth) + concrete utility pole plinth (North mouth) block cleanly
     expect(
-      resolvePlayerMovement(-46.2 + sx, -173.6, -47.8 + sx, -173.6, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+      resolvePlayerMovement(-46.2 + sx, -173.02, -47.8 + sx, -173.02, PLAYER_RADIUS, LAB_COLLIDERS, true).x
     ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -174.52, -47.46 + sx, -174.52, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    // Walk right through the open gang mouth past the blue-umbrella cart deep into the gang (-57.6), blocked cleanly at far-West gate & side walls
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -173.88, -57.6 + sx, -173.88, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -57.6 + sx, z: -173.88 });
+    expect(
+      resolvePlayerMovement(-57.6 + sx, -173.88, -58.6 + sx, -173.88, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-57.6 + sx);
+    expect(
+      resolvePlayerMovement(-52.0 + sx, -173.88, -52.0 + sx, -172.6, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-173.88);
+    expect(
+      resolvePlayerMovement(-52.0 + sx, -173.88, -52.0 + sx, -174.6, PLAYER_RADIUS, LAB_COLLIDERS, true).z
+    ).toBe(-173.88);
+
+    // 13. Walk-in KABOBS Premium Kebab + RedDoorz Plus + KOST PREMIUM NSP Blue ACP Tower (-174.6 .. -194.6)
+    expect(getCourtyardGroundY(-52.5 + sx, -182.7)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -182.7, -52.5 + sx, -182.7, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -52.5 + sx, z: -182.7 });
+    expect(
+      resolvePlayerMovement(-52.5 + sx, -182.7, -53.6 + sx, -182.7, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-52.5 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -176.2, -48.5 + sx, -176.2, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(
+      resolvePlayerMovement(-49.8 + sx, -179.5, -51.0 + sx, -179.5, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-49.8 + sx);
+    expect(
+      resolvePlayerMovement(-49.8 + sx, -185.8, -51.0 + sx, -185.8, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-49.8 + sx);
+    expect(
+      resolvePlayerMovement(-46.2 + sx, -191.5, -48.5 + sx, -191.5, PLAYER_RADIUS, LAB_COLLIDERS, true).x
+    ).toBe(-46.2 + sx);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('kabobs-scooters-south')).toBe(true);
+    expect(PARKED_BIKE_COLLIDER_IDS.has('kabobs-scooters-north')).toBe(true);
   });
 });

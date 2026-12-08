@@ -694,6 +694,7 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(aragonNusa.getObjectByName('AragonMainFasciaAndRouteValance')).toBeDefined();
     expect(aragonNusa.getObjectByName('AragonShuttleGarageAndForecourt')).toBeDefined();
     expect(aragonNusa.getObjectByName('AragonStackedSignTowerAndSnackCart')).toBeDefined();
+    expect(aragonNusa.getObjectByName('NusaKameraGangKecil')).toBeDefined();
     let anMeshCount = 0;
     aragonNusa.traverse((o) => {
       if (o instanceof THREE.Mesh) anMeshCount += 1;
@@ -705,8 +706,22 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(anWidth).toBeLessThanOrEqual(8.8);
     expect(anBox.min.z).toBeGreaterThanOrEqual(-175.0);
     expect(anBox.max.z).toBeLessThanOrEqual(-166.4);
-    // Tall 4-story RedDoorz / Kabobs / Blue ACP NSP tower (~13.8m tall)
-    expect(box2.max.y - swY).toBeGreaterThanOrEqual(13.0);
+    // Tall 4-story RedDoorz / Kabobs / Blue ACP NSP tower (~14.5m tall) immediately North of Gang Kecil (-174.6 .. -194.6)
+    expect(box2.max.y - swY).toBeGreaterThanOrEqual(13.5);
+    const kabobsRedDoorz = kabobs.getObjectByName('KabobsRedDoorzNspBuilding')!;
+    expect(kabobsRedDoorz).toBeDefined();
+    expect(kabobsRedDoorz.getObjectByName('KabobsTransformerAndBanner')).toBeDefined();
+    expect(kabobsRedDoorz.getObjectByName('KabobsGroundFloorShopAndLobby')).toBeDefined();
+    expect(kabobsRedDoorz.getObjectByName('KabobsGiantBillboardAndPolyCanopy')).toBeDefined();
+    expect(kabobsRedDoorz.getObjectByName('RedDoorzUpperFloorsAndParapet')).toBeDefined();
+    expect(kabobsRedDoorz.getObjectByName('NspBlueAcpTowerAndRedDoorzPylon')).toBeDefined();
+    let krMeshCount = 0;
+    kabobsRedDoorz.traverse((o) => {
+      if (o instanceof THREE.Mesh) krMeshCount += 1;
+    });
+    expect(krMeshCount).toBeGreaterThanOrEqual(90);
+    expect(box2.min.z).toBeGreaterThanOrEqual(-195.0);
+    expect(box2.max.z).toBeLessThanOrEqual(-174.4);
     // Warmindo Betuah lot (-264.2 .. -253.8) stays 100% open between Kios DU (-253.8) and Akhbar Printing (-264.2)
     expect(box3.min.z).toBeGreaterThanOrEqual(-253.95);
     expect(box4.max.z).toBeLessThanOrEqual(-264.05);

@@ -594,31 +594,28 @@ export function buildAragonNusaKameraBuilding(options: AragonNusaKameraOptions):
   const towerAndCart = new THREE.Group();
   towerAndCart.name = 'AragonStackedSignTowerAndSnackCart';
 
-  // Concrete alley floor + rear stairwell wall + L2/L3 white balconies with dark-green iron balustrades (Photo 6 top-right!)
-  addBox(towerAndCart, 4.6, 0.06, 2.0, -49.5, SW_Y + 0.01, -173.6, concreteFloorMat);
-  addBox(towerAndCart, 0.2, 8.2, 2.0, -50.8, SW_Y + 4.1, -173.6, whiteWallMat);
+  // Rear L2/L3 white balconies with dark-green iron balustrades set back (x = -54.8) so front gang mouth has 100% open sky!
   for (const by of [4.4, 7.2]) {
-    addBox(towerAndCart, 2.2, 0.22, 1.95, -49.6, SW_Y + by, -173.6, whiteWallMat);
-    // Dark-green vertical iron balcony railing
-    addBox(towerAndCart, 0.04, 0.04, 1.9, -48.55, SW_Y + by + 0.96, -173.6, darkGreenRailMat);
+    addBox(towerAndCart, 2.2, 0.22, 1.95, -54.8, SW_Y + by, -173.6, whiteWallMat);
+    addBox(towerAndCart, 0.04, 0.04, 1.9, -53.75, SW_Y + by + 0.96, -173.6, darkGreenRailMat);
     for (let rz = -172.75; rz >= -174.45; rz -= 0.18) {
-      addBox(towerAndCart, 0.03, 0.92, 0.03, -48.55, SW_Y + by + 0.5, rz, darkGreenRailMat);
+      addBox(towerAndCart, 0.03, 0.92, 0.03, -53.75, SW_Y + by + 0.5, rz, darkGreenRailMat);
     }
   }
 
-  // Tall weathered rusty-white steel vertical pipe pole (Photo 5 & 6!)
+  // Tall weathered rusty-white steel vertical pipe pole on South mouth of gang (Photo 5, 6 & Gang Photo!)
   const mainPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.095, 0.105, 8.4, 12)), rustyWhitePoleMat);
-  mainPole.position.set(-47.38, SW_Y + 4.2, -173.15);
+  mainPole.position.set(-47.38, SW_Y + 4.2, -173.02);
   mainPole.castShadow = true;
   towerAndCart.add(mainPole);
   // Rusty weld rings & horizontal mounting brackets
   for (const ry of [1.8, 2.88, 4.22, 5.75, 7.25]) {
     const collar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.115, 0.115, 0.16, 10)), rustPatchMat);
-    collar.position.set(-47.38, SW_Y + ry, -173.15);
+    collar.position.set(-47.38, SW_Y + ry, -173.02);
     towerAndCart.add(collar);
   }
 
-  // 4 Double-Sided Photo-Faithful Stacked Lightboxes (facing +Z South toward UNIKOM/Hannara AND -Z North toward Kabobs!)
+  // 4 Double-Sided Photo-Faithful Stacked Lightboxes (bottom clears SW_Y + 2.34m above gang walkway!)
   const addStackedLightbox = (
     yCenter: number,
     height: number,
@@ -626,13 +623,11 @@ export function buildAragonNusaKameraBuilding(options: AragonNusaKameraOptions):
     ch: number,
     drawFn: (ctx: CanvasRenderingContext2D, w: number, h: number) => void
   ) => {
-    // Horizontal tubular arm from pole (-47.38, -173.15) to sign frame
-    addBox(towerAndCart, 0.06, 0.06, 0.34, -47.38, SW_Y + yCenter, -173.32, rustyWhitePoleMat);
-    // Steel lightbox casing (w = 1.32m along X from -48.68 .. -47.36, d = 0.18m along Z)
-    addBox(towerAndCart, 1.34, height, 0.18, -48.03, SW_Y + yCenter, -173.45, darkSteelMat, true);
+    addBox(towerAndCart, 0.06, 0.06, 0.22, -47.38, SW_Y + yCenter, -173.08, rustyWhitePoleMat);
+    addBox(towerAndCart, 1.34, height, 0.18, -48.03, SW_Y + yCenter, -173.12, darkSteelMat, true);
     const mat = makeBannerMat(cw, ch, drawFn);
-    addSignPlane(towerAndCart, 1.28, height - 0.06, -48.03, SW_Y + yCenter, -173.35, mat, 0);
-    addSignPlane(towerAndCart, 1.28, height - 0.06, -48.03, SW_Y + yCenter, -173.55, mat, Math.PI);
+    addSignPlane(towerAndCart, 1.28, height - 0.06, -48.03, SW_Y + yCenter, -173.02, mat, 0);
+    addSignPlane(towerAndCart, 1.28, height - 0.06, -48.03, SW_Y + yCenter, -173.22, mat, Math.PI);
   };
 
   // Box 1 (Top): ARS COMMUNICATION (silver-grey)
@@ -762,55 +757,214 @@ export function buildAragonNusaKameraBuilding(options: AragonNusaKameraOptions):
     ctx.fillText('www.aragontrans.com', w / 2, 198);
   });
 
-  // Blue-Umbrella Street Sachet/Snack Cart (Gerobak Kopi & Gorengan) tucked right beneath Box 4 (Photo 6 bottom!)
-  const cartX = -48.0;
-  const cartZ = -173.85;
-  addBox(towerAndCart, 0.68, 0.56, 1.12, cartX, SW_Y + 0.42, cartZ, silverPipeMat, true);
-  addBox(towerAndCart, 0.64, 0.48, 1.06, cartX, SW_Y + 0.94, cartZ, cartGlassMat);
+  // Blue-Umbrella Street Sachet/Snack Cart tucked cleanly on South mouth edge (leaves z = -173.4 .. -174.38 open!)
+  const cartX = -47.92;
+  const cartZ = -173.02;
+  addBox(towerAndCart, 0.62, 0.56, 0.68, cartX, SW_Y + 0.42, cartZ, silverPipeMat, true);
+  addBox(towerAndCart, 0.58, 0.48, 0.64, cartX, SW_Y + 0.94, cartZ, cartGlassMat);
   // 4 dark rubber caster wheels
   for (const [wx, wz] of [
-    [-0.28, -0.48],
-    [0.28, -0.48],
-    [-0.28, 0.48],
-    [0.28, 0.48],
+    [-0.24, -0.28],
+    [0.24, -0.28],
+    [-0.24, 0.28],
+    [0.24, 0.28],
   ] as const) {
     const wheel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 8)), darkSteelMat);
     wheel.rotation.x = Math.PI / 2;
     wheel.position.set(cartX + wx, SW_Y + 0.08, cartZ + wz);
     towerAndCart.add(wheel);
   }
-  // Colorful hanging instant-coffee/snack sachet rows draped across front of cart (Photo 6!)
+  // Colorful hanging instant-coffee/snack sachet rows draped across front of cart
   for (let row = 0; row < 2; row += 1) {
-    for (let si = 0; si < 8; si += 1) {
+    for (let si = 0; si < 5; si += 1) {
       addBox(
         towerAndCart,
         0.025,
         0.13,
         0.095,
-        cartX + 0.35,
+        cartX + 0.32,
         SW_Y + 1.06 - row * 0.16,
-        cartZ - 0.42 + si * 0.12,
+        cartZ - 0.22 + si * 0.11,
         sachetMats[(si + row) % sachetMats.length]
       );
     }
   }
   // 2 glass snack jars on top of cart
-  for (const jz of [cartZ - 0.24, cartZ + 0.22]) {
-    const jar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.09, 0.09, 0.24, 10)), cartGlassMat);
-    jar.position.set(cartX - 0.08, SW_Y + 1.3, jz);
+  for (const jz of [cartZ - 0.14, cartZ + 0.14]) {
+    const jar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 0.24, 10)), cartGlassMat);
+    jar.position.set(cartX - 0.06, SW_Y + 1.3, jz);
     towerAndCart.add(jar);
   }
-  // Bright royal-blue 8-ribbed octagonal street umbrella tilted slightly over cart (Photo 6!)
+  // Bright royal-blue 8-ribbed octagonal street umbrella tilted slightly over cart
   const umbPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.025, 0.025, 2.05, 8)), darkSteelMat);
   umbPole.position.set(cartX, SW_Y + 1.15, cartZ);
   towerAndCart.add(umbPole);
-  const umbCanopy = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.92, 0.34, 8)), blueUmbrellaMat);
-  umbCanopy.position.set(cartX + 0.06, SW_Y + 2.15, cartZ);
+  const umbCanopy = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.85, 0.32, 8)), blueUmbrellaMat);
+  umbCanopy.position.set(cartX + 0.04, SW_Y + 2.15, cartZ);
   umbCanopy.rotation.z = -0.06;
   umbCanopy.castShadow = true;
   towerAndCart.add(umbCanopy);
 
   group.add(towerAndCart);
+
+  // =========================================================================
+  // 6. WALKABLE OPEN-SKY GANG KECIL BESIDE NUSA KAMERA (z = -172.6 .. -174.6, x = -47.2 .. -58.6)
+  // =========================================================================
+  const gangKecil = new THREE.Group();
+  gangKecil.name = 'NusaKameraGangKecil';
+
+  // Weathered concrete alley floor + slab seam joints + shallow South gutter trim
+  addBox(gangKecil, 11.6, 0.06, 2.0, -53.0, SW_Y + 0.01, -173.6, concreteFloorMat);
+  for (let gx = -48.4; gx >= -58.0; gx -= 1.6) {
+    addBox(gangKecil, 0.03, 0.065, 1.92, gx, SW_Y + 0.012, -173.6, darkConcreteMat);
+  }
+  addBox(gangKecil, 11.2, 0.05, 0.12, -53.2, SW_Y + 0.025, -172.76, darkConcreteMat);
+
+  // Weathered mossy/stained South alley wall with dark graffiti tags near base (Gang Photo!)
+  const mossyAlleyWallMat = (() => {
+    const res = makeCanvas(512, 256);
+    let tex: THREE.CanvasTexture | null = null;
+    if (res) {
+      const { ctx } = res;
+      ctx.fillStyle = '#8b8d87';
+      ctx.fillRect(0, 0, 512, 256);
+      // Moss & water-stain vertical streaks
+      for (let i = 0; i < 28; i += 1) {
+        const x = (i * 41) % 500;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(65, 78, 52, 0.28)' : 'rgba(42, 44, 40, 0.22)';
+        ctx.fillRect(x, 0, 14 + (i % 18), 180 + (i % 76));
+      }
+      // Subtle lower-wall black spray-paint street graffiti scrawl (Gang Photo!)
+      ctx.strokeStyle = 'rgba(20, 22, 26, 0.72)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(46, 214);
+      ctx.bezierCurveTo(68, 182, 92, 234, 118, 198);
+      ctx.bezierCurveTo(138, 174, 162, 228, 192, 206);
+      ctx.stroke();
+      ctx.font = 'italic 900 26px Arial, sans-serif';
+      ctx.fillStyle = 'rgba(22, 24, 28, 0.65)';
+      ctx.fillText('DKR', 228, 218);
+      tex = trackTex(makeTex(res.canvas, 3, 1, true));
+    }
+    return trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.92 }));
+  })();
+  addBox(gangKecil, 11.0, 3.2, 0.14, -53.15, SW_Y + 1.6, -172.72, mossyAlleyWallMat);
+  // Weathered North alley wall (x = -48.0 .. -58.6)
+  addBox(gangKecil, 10.6, 3.2, 0.14, -53.3, SW_Y + 1.6, -174.54, mossyAlleyWallMat);
+
+  // Vendor white plastic stool (kursi bakso plastik putih) + white bucket + hanging black bag on South wall (Gang Photo!)
+  const stoolX = -48.58;
+  const stoolZ = -173.02;
+  addBox(gangKecil, 0.3, 0.04, 0.3, stoolX, SW_Y + 0.44, stoolZ, whiteWallMat);
+  for (const [lx, lz] of [
+    [-0.12, -0.12],
+    [0.12, -0.12],
+    [-0.12, 0.12],
+    [0.12, 0.12],
+  ] as const) {
+    addBox(gangKecil, 0.032, 0.44, 0.032, stoolX + lx, SW_Y + 0.22, stoolZ + lz, whiteWallMat);
+  }
+  const smallBucket = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.085, 0.24, 10)), whiteWallMat);
+  smallBucket.position.set(-48.92, SW_Y + 0.12, -172.96);
+  gangKecil.add(smallBucket);
+  const hangingBag = new THREE.Mesh(trackGeo(new THREE.IcosahedronGeometry(0.14, 1)), trashBlackMat);
+  hangingBag.position.set(-48.28, SW_Y + 1.05, -172.84);
+  hangingBag.scale.set(0.85, 1.25, 0.65);
+  gangKecil.add(hangingBag);
+
+  // Faded pale-cream mini metal signboard + faded blue "CANTIK" hanging alley banner on South wall (Gang Photo!)
+  const paleAlleySignMat = makeBannerMat(256, 144, (ctx, w, h) => {
+    ctx.fillStyle = '#d6d2bc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.fillStyle = '#9a8f6a';
+    ctx.textAlign = 'center';
+    ctx.font = '800 28px Arial, sans-serif';
+    ctx.fillText('SALON & KOST', w / 2, 68);
+    ctx.font = '700 22px Arial, sans-serif';
+    ctx.fillText('← MASUK GANG', w / 2, 108);
+  });
+  addBox(gangKecil, 0.74, 0.46, 0.05, -49.55, SW_Y + 2.48, -172.82, darkSteelMat);
+  addSignPlane(gangKecil, 0.7, 0.42, -49.55, SW_Y + 2.48, -172.85, paleAlleySignMat, Math.PI);
+
+  const cantikBannerMat = makeBannerMat(
+    256,
+    192,
+    (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#1e3a5f');
+      g.addColorStop(1, '#2b6cb0');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.textAlign = 'center';
+      ctx.font = '900 44px Arial, sans-serif';
+      ctx.fillText('CANTIK', w / 2, 74);
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = '700 20px Arial, sans-serif';
+      ctx.fillText('SALON & LAUNDRY', w / 2, 118);
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '800 18px Arial, sans-serif';
+      ctx.fillText('DI DALAM GANG 30M', w / 2, 158);
+    },
+    { doubleSide: true }
+  );
+  addSignPlane(gangKecil, 0.68, 0.54, -49.55, SW_Y + 1.9, -172.84, cantikBannerMat, Math.PI);
+
+  // North alley mouth: weathered square concrete utility-pole plinth + twin galvanized poles + overhead cable spiderweb (Gang Photo bottom-right!)
+  addBox(gangKecil, 0.42, 0.46, 0.42, -47.46, SW_Y + 0.23, -174.52, darkConcreteMat, true);
+  for (const px of [-47.42, -47.52]) {
+    const uPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.052, 0.06, 7.4, 8)), silverPipeMat);
+    uPole.position.set(px, SW_Y + 4.0, -174.52);
+    gangKecil.add(uPole);
+  }
+  for (let wi = 0; wi < 8; wi += 1) {
+    const wire = addBox(
+      gangKecil,
+      0.014,
+      0.014,
+      2.15,
+      -47.65 - wi * 0.85,
+      SW_Y + 3.65 + (wi % 4) * 0.48,
+      -173.6,
+      darkSteelMat
+    );
+    wire.rotation.y = (wi % 2 === 0 ? 1 : -1) * 0.24;
+  }
+
+  // North wall residential wooden side-door, white PLN kWh meter box & warm kampung alley wall lantern
+  addBox(gangKecil, 0.92, 2.08, 0.1, -53.8, SW_Y + 1.04, -174.45, brownTileMat);
+  addBox(gangKecil, 0.24, 0.34, 0.14, -51.2, SW_Y + 1.75, -174.44, whiteWallMat);
+  addBox(gangKecil, 0.22, 0.14, 0.22, -55.0, SW_Y + 2.55, -174.38, darkSteelMat);
+  addBox(gangKecil, 0.16, 0.1, 0.16, -55.0, SW_Y + 2.46, -174.38, ledWhiteMat);
+
+  // Far-West alley end dark-green iron lattice gate & "GANG KOST" mini sign (x = -58.6)
+  addBox(gangKecil, 0.2, 2.6, 0.2, -58.6, SW_Y + 1.3, -172.72, concreteFloorMat);
+  addBox(gangKecil, 0.2, 2.6, 0.2, -58.6, SW_Y + 1.3, -174.48, concreteFloorMat);
+  addBox(gangKecil, 0.08, 0.08, 1.85, -58.6, SW_Y + 2.35, -173.6, darkGreenRailMat);
+  addBox(gangKecil, 0.08, 0.08, 1.85, -58.6, SW_Y + 0.18, -173.6, darkGreenRailMat);
+  for (let gz = -172.85; gz >= -174.35; gz -= 0.19) {
+    addBox(gangKecil, 0.04, 2.2, 0.04, -58.6, SW_Y + 1.26, gz, darkGreenRailMat);
+  }
+  const gangGateSignMat = makeBannerMat(256, 96, (ctx, w, h) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(0, 0, w, 46);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 26px Arial, sans-serif';
+    ctx.fillText('GANG KOST', w / 2, 32);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '800 18px Arial, sans-serif';
+    ctx.fillText('TAMU HARAP LAPOR', w / 2, 76);
+  });
+  addSignPlane(gangKecil, 0.92, 0.34, -58.52, SW_Y + 2.58, -173.6, gangGateSignMat);
+
+  group.add(gangKecil);
 
   const dispose = () => {
     geometries.forEach((g) => g.dispose());

@@ -3,6 +3,7 @@ import { buildKebabMonsterBuilding } from './KebabMonsterBuilder';
 import { buildMixuePahlawanGadgetBuilding } from './MixuePahlawanGadgetBuilder';
 import { buildHannaraUdaUjangBuilding } from './HannaraUdaUjangBuilder';
 import { buildAragonNusaKameraBuilding } from './AragonNusaKameraBuilder';
+import { buildKabobsRedDoorzNspBuilding } from './KabobsRedDoorzNspBuilder';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -166,7 +167,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const hannaraYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6b43c, roughness: 0.68 }));
   const woodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7b4f2b, roughness: 0.74 }));
   const darkWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.8 }));
-  const mintConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xaed4d3, roughness: 0.74 }));
   const acpGreyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9aa4af, roughness: 0.44, metalness: 0.32 }));
   const acpWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdce1e7, roughness: 0.42, metalness: 0.25 }));
   const tealGateMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1f6c78, roughness: 0.62, metalness: 0.3 }));
@@ -192,49 +192,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
       opacity: 0.56,
     })
   );
-  const polyCanopyMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xe6eef2,
-      roughness: 0.34,
-      metalness: 0.08,
-      transparent: true,
-      opacity: 0.74,
-      side: THREE.DoubleSide,
-    })
-  );
-
-  // Procedural Cobalt-Blue ACP grid texture for 4-story NSP / RedDoorz corner tower (Photos 3 & 4)
-  const blueAcpTowerMat = (() => {
-    const res = makeCanvas(512, 512);
-    let tex: THREE.CanvasTexture | null = null;
-    if (res) {
-      const { canvas, ctx } = res;
-      const g = ctx.createLinearGradient(0, 0, 512, 512);
-      g.addColorStop(0, '#1360a8');
-      g.addColorStop(0.5, '#1970bd');
-      g.addColorStop(1, '#10508f');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.strokeStyle = 'rgba(220, 236, 255, 0.55)';
-      ctx.lineWidth = 3;
-      for (let x = 0; x <= 512; x += 128) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 512);
-        ctx.stroke();
-      }
-      for (let y = 0; y <= 512; y += 64) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(512, y);
-        ctx.stroke();
-      }
-      tex = trackTex(makeTex(canvas, 1, 2, true));
-    }
-    return trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.36, metalness: 0.42 })
-    );
-  })();
 
   // Procedural weathered clay-terracotta genteng roof texture for Heritage House No. 90 (Photo 6)
   const gentengRoofMat = (() => {
@@ -351,16 +308,16 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const rukoStrip1Group = new THREE.Group();
   rukoStrip1Group.name = 'DipatiUkurNorthRukoStrip1';
 
-  // Continuous rear structural shell + split L2 slab (recessed cleanly behind Kebab Monster 1A so letters sit over open air!) + roof parapet
-  addBox(rukoStrip1Group, 5.8, 8.2, 44.8, -56.6, SW_Y + 4.1, -169.6, whiteWallMat);
+  // Rear structural shell, L2 slabs & roof parapet for Ruko Strip 1 (z = -147.2 .. -172.6, open-sky Gang Kecil at -172.6 .. -174.6)
+  addBox(rukoStrip1Group, 5.8, 8.2, 25.4, -56.6, SW_Y + 4.1, -159.9, whiteWallMat);
   addBox(rukoStrip1Group, 7.5, 0.34, 7.4, -52.85, SW_Y + 3.85, -150.9, whiteWallMat);
-  addBox(rukoStrip1Group, 11.2, 0.34, 37.4, -53.9, SW_Y + 3.85, -173.3, darkConcreteMat);
-  addBox(rukoStrip1Group, 12.0, 0.48, 45.0, -53.6, SW_Y + 8.34, -169.6, darkSteelMat);
+  addBox(rukoStrip1Group, 11.2, 0.34, 18.0, -53.9, SW_Y + 3.85, -163.6, darkConcreteMat);
+  addBox(rukoStrip1Group, 12.0, 0.48, 25.4, -53.6, SW_Y + 8.34, -159.9, darkSteelMat);
   // Concrete forecourt apron connecting flush to West sidewalk (-47.2)
-  addBox(rukoStrip1Group, 6.8, 0.12, 44.8, -50.6, SW_Y - 0.06, -169.6, concreteFloorMat);
+  addBox(rukoStrip1Group, 6.8, 0.12, 27.4, -50.6, SW_Y - 0.06, -160.9, concreteFloorMat);
 
-  // Party walls dividing the ruko bays (x = -53.8 .. -48.0; open sign-tower & snack-cart alley at -172.6 .. -174.6)
-  for (const pz of [-147.3, -154.6, -160.6, -166.6, -172.6, -182.2, -191.9]) {
+  // Party walls dividing the 4 ruko bays (x = -53.8 .. -48.0; open-sky Gang Kecil at -172.6 .. -174.6)
+  for (const pz of [-147.3, -154.6, -160.6, -166.6, -172.6]) {
     addBox(rukoStrip1Group, 5.8, 8.15, 0.28, -50.9, SW_Y + 4.08, pz, whiteWallMat, true);
   }
 
@@ -376,252 +333,46 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const hannaraUdaUjang = buildHannaraUdaUjangBuilding({ groundY: SW_Y });
   rukoStrip1Group.add(hannaraUdaUjang.group);
 
-  // --- 1D. 1:1 PHOTO-DETAILED ARAGON TRANSPORT (L1) + NUSA KAMERA (L2) + STACKED SIGN TOWER & BLUE-UMBRELLA SNACK CART (z = -166.6 .. -174.6) ---
+  // --- 1D. 1:1 PHOTO-DETAILED ARAGON TRANSPORT (L1) + NUSA KAMERA (L2) + STACKED SIGN TOWER & WALKABLE GANG KECIL (z = -166.6 .. -174.6) ---
   const aragonNusa = buildAragonNusaKameraBuilding({ groundY: SW_Y });
   rukoStrip1Group.add(aragonNusa.group);
-
-  // --- 1E. COMMERCIAL RUKO STRIP NORTH OF SIGN TOWER: ARS COMMUNICATION & FOTOKOPI/PRINT (z = -174.6 .. -191.9) ---
-  addBox(rukoStrip1Group, 0.16, 3.6, 17.0, -53.65, SW_Y + 1.85, -183.25, creamWallMat);
-  addBox(rukoStrip1Group, 0.14, 2.5, 7.6, -51.2, SW_Y + 1.35, -178.9, glassMat);
-  addBox(rukoStrip1Group, 0.14, 2.5, 7.8, -51.2, SW_Y + 1.35, -187.55, glassMat);
-  addBox(rukoStrip1Group, 0.14, 2.4, 16.8, -52.6, SW_Y + 5.6, -183.25, darkInteriorMat);
-  const arsHeaderMat = makeBannerMat(640, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, h - 48, w, 48);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#1e293b';
-    ctx.font = '900 54px Arial, sans-serif';
-    ctx.fillText('ARS COMMUNICATION', w / 2, 92, 580);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 22px Arial, sans-serif';
-    ctx.fillText('CELLULAR • ACCESSORIES • SERVICE', w / 2, h - 16, 580);
-  });
-  addBox(rukoStrip1Group, 0.24, 1.56, 8.2, -48.12, SW_Y + 7.45, -178.9, acpGreyMat, true);
-  addSignPlane(rukoStrip1Group, 8.05, 1.48, -47.99, SW_Y + 7.45, -178.9, arsHeaderMat);
-  addBox(rukoStrip1Group, 0.22, 1.12, 8.2, -48.12, SW_Y + 3.45, -178.9, acpWhiteMat, true);
-  addSignPlane(rukoStrip1Group, 8.05, 1.04, -47.99, SW_Y + 3.45, -178.9, arsHeaderMat);
-  const printBayMat = makeBannerMat(640, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#0f4c81';
-    ctx.fillRect(0, h - 48, w, 48);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#0f4c81';
-    ctx.font = '900 48px Arial, sans-serif';
-    ctx.fillText('FOTOKOPI & PRINT', w / 2, 92, 580);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 22px Arial, sans-serif';
-    ctx.fillText('DIPATI UKUR • JILID • ATK • DIGITAL PRINT', w / 2, h - 16, 580);
-  });
-  addBox(rukoStrip1Group, 0.24, 1.56, 8.4, -48.12, SW_Y + 7.45, -187.55, acpWhiteMat, true);
-  addSignPlane(rukoStrip1Group, 8.25, 1.48, -47.99, SW_Y + 7.45, -187.55, printBayMat);
-  addBox(rukoStrip1Group, 0.22, 1.12, 8.4, -48.12, SW_Y + 3.45, -187.55, acpWhiteMat, true);
-  addSignPlane(rukoStrip1Group, 8.25, 1.04, -47.99, SW_Y + 3.45, -187.55, printBayMat);
 
   group.add(rukoStrip1Group);
 
   // =========================================================================
-  // SEGMENT 2: 4-STORY REDDOORZ / KABOBS PREMIUM KEBAB + BLUE ACP TOWER (z = -192.0 .. -214.0, Photos 3 & 4)
+  // SEGMENT 2: 1:1 PHOTO-DETAILED 4-STORY KABOBS PREMIUM KEBAB + REDDOORZ PLUS + BLUE NSP TOWER (z = -174.6 .. -194.6)
   // =========================================================================
   const kabobsRedDoorzGroup = new THREE.Group();
   kabobsRedDoorzGroup.name = 'DipatiUkurNorthKabobsRedDoorz';
-
-  // Concrete parking apron (-47.2 .. -53.8)
-  addBox(kabobsRedDoorzGroup, 6.8, 0.12, 22.0, -50.6, SW_Y - 0.06, -203.0, concreteFloorMat);
-
-  // 2A. Utility PLN Transformer Bay & Hanging KABOBS Chicken Kebab Banner (z = -192.0 .. -195.8, Photo 3 left)
-  for (const [px, pz] of [
-    [-47.95, -192.8],
-    [-48.55, -194.9],
-  ] as const) {
-    const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.18, 9.6, 10)), concreteFloorMat);
-    pole.position.set(px, SW_Y + 4.8, pz);
-    kabobsRedDoorzGroup.add(pole);
-  }
-  // Elevated grey ribbed PLN transformer box ("trafo tiang") + steel platform & insulators
-  addBox(kabobsRedDoorzGroup, 1.15, 0.12, 2.6, -48.25, SW_Y + 5.15, -193.85, darkSteelMat);
-  addBox(kabobsRedDoorzGroup, 0.92, 1.12, 1.38, -48.25, SW_Y + 5.78, -193.85, acpGreyMat, true);
-  for (let rf = -0.55; rf <= 0.55; rf += 0.22) {
-    addBox(kabobsRedDoorzGroup, 0.98, 0.92, 0.06, -48.25, SW_Y + 5.78, -193.85 + rf, darkConcreteMat);
-  }
-  // Wire-mesh fence & hanging yellow-red KABOBS CHICKEN KEBAB street banner
-  addBox(kabobsRedDoorzGroup, 0.08, 2.8, 3.6, -49.2, SW_Y + 1.4, -193.85, darkSteelMat);
-  const kabobsVertMat = makeBannerMat(256, 512, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#f5d04c');
-    g.addColorStop(0.6, '#f59e0b');
-    g.addColorStop(1, '#c81e2b');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#991b1b';
-    ctx.font = '900 40px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CHICKEN', w / 2, 102);
-    ctx.fillText('KEBAB', w / 2, 152);
-    // Stylized wrap
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(72, 195, 112, 175);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 26px Arial, sans-serif';
-    ctx.fillText('KABOBS', w / 2, 445);
-  }, { doubleSide: true });
-  addSignPlane(kabobsRedDoorzGroup, 1.45, 3.45, -47.72, SW_Y + 2.75, -193.45, kabobsVertMat);
-
-  // 2B. Main 4-Story Recessed Building Shell (z = -195.8 .. -208.8, h = 13.8m)
-  addBox(kabobsRedDoorzGroup, 6.2, 13.8, 13.0, -56.4, SW_Y + 6.9, -202.3, creamWallMat);
-  // Floor slabs for L2, L3, L4 & silver-white ACP roof parapet box
-  addBox(kabobsRedDoorzGroup, 5.2, 0.42, 13.0, -50.8, SW_Y + 3.72, -202.3, hannaraYellowMat);
-  addBox(kabobsRedDoorzGroup, 5.0, 0.36, 13.0, -50.9, SW_Y + 7.18, -202.3, mintConcreteMat);
-  addBox(kabobsRedDoorzGroup, 5.0, 0.48, 13.0, -50.9, SW_Y + 10.35, -202.3, mintConcreteMat);
-  addBox(kabobsRedDoorzGroup, 5.4, 1.35, 13.2, -50.7, SW_Y + 13.35, -202.3, acpWhiteMat, true);
-
-  // Ground floor: open recessed KABOBS shopfront + bar stools + lobby glass
-  addBox(kabobsRedDoorzGroup, 0.16, 3.4, 12.6, -53.3, SW_Y + 1.75, -202.3, warmInteriorMat);
-  addBox(kabobsRedDoorzGroup, 0.12, 3.2, 4.2, -51.6, SW_Y + 1.65, -198.2, glassMat);
-  addBox(kabobsRedDoorzGroup, 0.12, 3.2, 4.2, -51.6, SW_Y + 1.65, -206.4, glassMat);
-  addBox(kabobsRedDoorzGroup, 0.95, 1.0, 3.6, -52.4, SW_Y + 0.5, -202.3, woodMat);
-  addBox(kabobsRedDoorzGroup, 0.14, 0.55, 2.8, -53.15, SW_Y + 2.9, -202.3, brightRedMat);
-  for (let sz = -203.2; sz >= -205.2; sz -= 0.72) {
-    addBox(kabobsRedDoorzGroup, 0.32, 0.75, 0.32, -50.2, SW_Y + 0.38, sz, whiteWallMat);
-  }
-  // Slender white structural columns spanning L1..L4
-  for (const cz of [-196.1, -200.2, -204.4, -208.5]) {
-    addBox(kabobsRedDoorzGroup, 0.32, 13.0, 0.32, -48.6, SW_Y + 6.5, cz, whiteWallMat, true);
-  }
-  // L2 recessed glass windows + giant square yellow KABOBS PREMIUM KEBAB billboard!
-  addBox(kabobsRedDoorzGroup, 0.12, 2.6, 12.4, -52.2, SW_Y + 5.35, -202.3, glassMat);
-  const kabobsBigMat = makeBannerMat(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#ecc857';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(220, 34, 240, 62);
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(220, 34, 240, 62);
-    ctx.fillStyle = '#b91c1c';
-    ctx.font = '900 34px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('KABOBS', 340, 74);
-    // Appetizing kebab wrap graphic center-left
-    ctx.fillStyle = '#d97706';
-    ctx.beginPath();
-    ctx.ellipse(205, 295, 115, 85, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#991b1b';
-    ctx.beginPath();
-    ctx.ellipse(215, 285, 78, 56, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.ellipse(225, 292, 52, 34, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-    // 3 circular badges on right: MORE MEAT / MORE VEGGIES / MORE FUN
-    const badges = ['MORE\nMEAT', 'MORE\nVEGGIES', 'MORE\nFUN'];
-    badges.forEach((b, idx) => {
-      const cy = 185 + idx * 112;
-      ctx.beginPath();
-      ctx.arc(415, cy, 44, 0, Math.PI * 2);
-      ctx.fillStyle = '#fef3c7';
-      ctx.fill();
-      ctx.strokeStyle = '#7c2d12';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.fillStyle = '#7c2d12';
-      ctx.font = '900 18px Arial, sans-serif';
-      const lines = b.split('\n');
-      ctx.fillText(lines[0], 415, cy - 4);
-      ctx.fillText(lines[1], 415, cy + 18);
-    });
-  });
-  addBox(kabobsRedDoorzGroup, 0.16, 3.25, 5.2, -48.35, SW_Y + 5.45, -202.3, hannaraYellowMat, true);
-  addSignPlane(kabobsRedDoorzGroup, 5.1, 3.15, -48.25, SW_Y + 5.45, -202.3, kabobsBigMat);
-
-  // Projecting translucent ribbed polycarbonate skylight awning on white steel truss (y = 7.25m, Photos 3 & 4!)
-  const polyCanopy = addBox(kabobsRedDoorzGroup, 2.35, 0.08, 12.6, -47.45, SW_Y + 7.28, -202.3, polyCanopyMat);
-  polyCanopy.rotation.z = -0.14;
-  for (let tz = -208.4; tz <= -196.0; tz += 2.05) {
-    const rib = addBox(kabobsRedDoorzGroup, 2.38, 0.09, 0.07, -47.45, SW_Y + 7.22, tz, acpWhiteMat);
-    rib.rotation.z = -0.14;
-  }
-
-  // L3 & L4 recessed open-air balconies with dark iron railings, warm soffit downlights & centered pink-red RedDoorz sign!
-  for (const by of [7.38, 10.6]) {
-    addBox(kabobsRedDoorzGroup, 0.14, 2.6, 12.4, -52.6, SW_Y + by + 1.3, -202.3, glassMat);
-    addBox(kabobsRedDoorzGroup, 0.06, 0.06, 12.6, -48.55, SW_Y + by + 1.02, -202.3, darkSteelMat);
-    for (let rz = -208.2; rz <= -196.2; rz += 0.72) {
-      addBox(kabobsRedDoorzGroup, 0.04, 0.98, 0.04, -48.55, SW_Y + by + 0.52, rz, darkSteelMat);
-    }
-    for (const lz of [-206.0, -202.3, -198.6]) {
-      const dl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12)), warmGlowMat);
-      dl.position.set(-49.8, SW_Y + by + 2.75, lz);
-      kabobsRedDoorzGroup.add(dl);
-    }
-  }
-  const redDoorzMat = makeBannerMat(384, 112, (ctx, w, h) => {
-    ctx.fillStyle = '#e05363';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 54px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('RedDoorz', w / 2, 74);
-  });
-  addBox(kabobsRedDoorzGroup, 0.14, 0.88, 3.1, -48.42, SW_Y + 10.6, -202.3, brightRedMat);
-  addSignPlane(kabobsRedDoorzGroup, 3.0, 0.8, -48.34, SW_Y + 10.6, -202.3, redDoorzMat);
-
-  // 2C. Iconic 4-Story Projecting Cobalt-Blue ACP Grid Tower (z = -208.8 .. -214.0, Photos 3 & 4 right!)
-  addBox(kabobsRedDoorzGroup, 4.6, 13.4, 5.2, -50.2, SW_Y + 6.7, -211.4, blueAcpTowerMat, true);
-  // KOST PREMIUM NSP sign on lower front face of blue tower
-  const nspTowerSignMat = makeBannerMat(256, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#14171c';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 22px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('KOST PREMIUM', w / 2, 42);
-    ctx.fillStyle = '#dc2626';
-    ctx.font = '900 68px Arial, sans-serif';
-    ctx.fillText('NSP', w / 2, 114);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 18px Arial, sans-serif';
-    ctx.fillText('WA 081221006554', w / 2, 160);
-  });
-  addSignPlane(kabobsRedDoorzGroup, 1.35, 1.08, -47.88, SW_Y + 3.25, -210.1, nspTowerSignMat);
-  // Red RedDoorz vertical amenity board on North edge + potted tropical plants at base
-  addBox(kabobsRedDoorzGroup, 0.2, 2.2, 1.3, -47.82, SW_Y + 2.8, -213.45, brightRedMat);
-  addSignPlane(kabobsRedDoorzGroup, 1.2, 0.5, -47.7, SW_Y + 3.45, -213.45, redDoorzMat);
-  for (const pz of [-209.6, -211.4, -213.0]) {
-    addBox(kabobsRedDoorzGroup, 0.55, 0.42, 0.55, -47.55, SW_Y + 0.21, pz, darkConcreteMat);
-    const bush = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.42, 0)), leafMidMat);
-    bush.position.set(-47.55, SW_Y + 0.68, pz);
-    kabobsRedDoorzGroup.add(bush);
-  }
-
+  const kabobsRedDoorz = buildKabobsRedDoorzNspBuilding({ groundY: SW_Y });
+  kabobsRedDoorzGroup.add(kabobsRedDoorz.group);
   group.add(kabobsRedDoorzGroup);
 
   // =========================================================================
-  // SEGMENT 3: REZ HAIRCUT + LAUNDRYDAY + KUE PUKIS + HERITAGE HOUSE 90 + KIOS DU (z = -214.0 .. -253.8, Photos 5, 6, 7)
+  // SEGMENT 3: REZ HAIRCUT + LAUNDRYDAY + KUE PUKIS + DIPATI UKUR COMMERCIAL + HERITAGE HOUSE 90 + KIOS DU (z = -194.6 .. -253.8)
   // =========================================================================
   const rezHeritageKiosGroup = new THREE.Group();
   rezHeritageKiosGroup.name = 'DipatiUkurNorthRezHeritageKios';
 
-  // Concrete apron strip along Rez/LaundryDay/Kue Pukis & Kios DU
-  addBox(rezHeritageKiosGroup, 6.8, 0.12, 39.8, -50.6, SW_Y - 0.06, -233.9, concreteFloorMat);
+  // Concrete apron strip along Rez/LaundryDay/Kue Pukis & Kios DU (-194.6 .. -253.8)
+  addBox(rezHeritageKiosGroup, 6.8, 0.12, 59.2, -50.6, SW_Y - 0.06, -224.2, concreteFloorMat);
 
-  // --- 3A. REZ Haircut & Shaves + LaundryDay + KUE PUKIS KOTA BARU (z = -214.0 .. -231.0, Photo 5) ---
+  // --- 3A. REZ Haircut & Shaves + LaundryDay + KUE PUKIS KOTA BARU shifted flush North of RedDoorz Pylon (z = -194.6 .. -211.6) ---
+  const rezLowStrip = new THREE.Group();
+  rezLowStrip.position.z = 19.4;
+  rezHeritageKiosGroup.add(rezLowStrip);
   // Rear body & sloped corrugated zinc roof behind the 3 low 1-story shops
-  addBox(rezHeritageKiosGroup, 5.2, 4.4, 17.0, -56.0, SW_Y + 2.2, -222.5, whiteWallMat);
-  const lowStripRoof = addBox(rezHeritageKiosGroup, 6.4, 0.14, 17.2, -52.8, SW_Y + 4.35, -222.5, weatheredZincMat);
+  addBox(rezLowStrip, 5.2, 4.4, 17.0, -56.0, SW_Y + 2.2, -222.5, whiteWallMat);
+  const lowStripRoof = addBox(rezLowStrip, 6.4, 0.14, 17.2, -52.8, SW_Y + 4.35, -222.5, weatheredZincMat);
   lowStripRoof.rotation.z = -0.18;
   for (const dz of [-214.1, -219.8, -225.4, -230.9]) {
-    addBox(rezHeritageKiosGroup, 5.2, 3.6, 0.22, -51.2, SW_Y + 1.8, dz, whiteWallMat);
+    addBox(rezLowStrip, 5.2, 3.6, 0.22, -51.2, SW_Y + 1.8, dz, whiteWallMat);
   }
 
-  // (i) REZ Haircut & Shaves (-214.0 .. -219.8)
-  addBox(rezHeritageKiosGroup, 0.22, 2.3, 5.6, -48.6, SW_Y + 4.15, -216.9, darkSteelMat, true);
-  addBox(rezHeritageKiosGroup, 0.12, 2.95, 5.2, -51.2, SW_Y + 1.5, -216.9, glassMat);
-  addBox(rezHeritageKiosGroup, 0.16, 2.9, 5.2, -53.2, SW_Y + 1.5, -216.9, warmInteriorMat);
+  // (i) REZ Haircut & Shaves
+  addBox(rezLowStrip, 0.22, 2.3, 5.6, -48.6, SW_Y + 4.15, -216.9, darkSteelMat, true);
+  addBox(rezLowStrip, 0.12, 2.95, 5.2, -51.2, SW_Y + 1.5, -216.9, glassMat);
+  addBox(rezLowStrip, 0.16, 2.9, 5.2, -53.2, SW_Y + 1.5, -216.9, warmInteriorMat);
   const rezSignMat = makeBannerMat(384, 384, (ctx, w, h) => {
     ctx.fillStyle = '#2f4538';
     ctx.fillRect(0, 0, w, h);
@@ -642,22 +393,22 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     ctx.font = '700 32px Georgia, serif';
     ctx.fillText('Haircut & Shaves', w / 2, 325);
   });
-  addSignPlane(rezHeritageKiosGroup, 3.4, 2.1, -48.46, SW_Y + 4.18, -216.9, rezSignMat);
+  addSignPlane(rezLowStrip, 3.4, 2.1, -48.46, SW_Y + 4.18, -216.9, rezSignMat);
   // Protruding white rounded side lightbox + corrugated awning + red 40K strip + barber pole + green bench
-  addBox(rezHeritageKiosGroup, 1.3, 1.25, 0.22, -47.95, SW_Y + 4.1, -214.6, acpWhiteMat, true);
-  const rezAwning = addBox(rezHeritageKiosGroup, 1.8, 0.08, 5.7, -48.1, SW_Y + 2.9, -216.9, weatheredZincMat);
+  addBox(rezLowStrip, 1.3, 1.25, 0.22, -47.95, SW_Y + 4.1, -214.6, acpWhiteMat, true);
+  const rezAwning = addBox(rezLowStrip, 1.8, 0.08, 5.7, -48.1, SW_Y + 2.9, -216.9, weatheredZincMat);
   rezAwning.rotation.z = -0.14;
-  addBox(rezHeritageKiosGroup, 0.08, 0.44, 1.65, -47.9, SW_Y + 2.55, -215.6, brightRedMat);
-  addBox(rezHeritageKiosGroup, 0.55, 0.48, 2.2, -49.2, SW_Y + 0.24, -215.8, forestGreenMat);
+  addBox(rezLowStrip, 0.08, 0.44, 1.65, -47.9, SW_Y + 2.55, -215.6, brightRedMat);
+  addBox(rezLowStrip, 0.55, 0.48, 2.2, -49.2, SW_Y + 0.24, -215.8, forestGreenMat);
 
-  // (ii) LaundryDay (-219.8 .. -225.4)
-  addBox(rezHeritageKiosGroup, 0.16, 3.0, 5.2, -53.2, SW_Y + 1.5, -222.6, creamWallMat);
-  addBox(rezHeritageKiosGroup, 0.9, 0.96, 3.4, -52.4, SW_Y + 0.48, -222.6, woodMat);
+  // (ii) LaundryDay
+  addBox(rezLowStrip, 0.16, 3.0, 5.2, -53.2, SW_Y + 1.5, -222.6, creamWallMat);
+  addBox(rezLowStrip, 0.9, 0.96, 3.4, -52.4, SW_Y + 0.48, -222.6, woodMat);
   // Open teal folding iron gate leaves + 3 blue plastic stools lined up inside!
-  addBox(rezHeritageKiosGroup, 0.14, 2.6, 0.55, -50.1, SW_Y + 1.3, -220.2, tealGateMat);
-  addBox(rezHeritageKiosGroup, 0.14, 2.6, 0.55, -50.1, SW_Y + 1.3, -225.0, tealGateMat);
+  addBox(rezLowStrip, 0.14, 2.6, 0.55, -50.1, SW_Y + 1.3, -220.2, tealGateMat);
+  addBox(rezLowStrip, 0.14, 2.6, 0.55, -50.1, SW_Y + 1.3, -225.0, tealGateMat);
   for (const sz of [-221.6, -222.6, -223.6]) {
-    addBox(rezHeritageKiosGroup, 0.34, 0.46, 0.34, -51.45, SW_Y + 0.23, sz, blueStoolMat);
+    addBox(rezLowStrip, 0.34, 0.46, 0.34, -51.45, SW_Y + 0.23, sz, blueStoolMat);
   }
   const laundrySignMat = makeBannerMat(512, 160, (ctx, w, h) => {
     ctx.fillStyle = '#ffffff';
@@ -683,8 +434,8 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     ctx.font = '800 22px Arial, sans-serif';
     ctx.fillText('PICK UP DELIVERY SERVICE', 146, 126);
   });
-  addBox(rezHeritageKiosGroup, 0.2, 1.05, 5.2, -48.55, SW_Y + 3.68, -222.6, acpWhiteMat, true);
-  addSignPlane(rezHeritageKiosGroup, 5.1, 0.96, -48.43, SW_Y + 3.68, -222.6, laundrySignMat);
+  addBox(rezLowStrip, 0.2, 1.05, 5.2, -48.55, SW_Y + 3.68, -222.6, acpWhiteMat, true);
+  addSignPlane(rezLowStrip, 5.1, 0.96, -48.43, SW_Y + 3.68, -222.6, laundrySignMat);
   const laundryBannerMat = makeBannerMat(512, 160, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#bae6fd');
@@ -697,12 +448,12 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     ctx.textAlign = 'center';
     ctx.fillText('LAUNDRY KILOAN 5000/kg • BED COVER 30K', w / 2, 92);
   }, { doubleSide: true });
-  const ldAwning = addBox(rezHeritageKiosGroup, 1.75, 0.08, 5.6, -48.1, SW_Y + 2.92, -222.6, weatheredZincMat);
+  const ldAwning = addBox(rezLowStrip, 1.75, 0.08, 5.6, -48.1, SW_Y + 2.92, -222.6, weatheredZincMat);
   ldAwning.rotation.z = -0.14;
-  addSignPlane(rezHeritageKiosGroup, 5.1, 0.92, -47.42, SW_Y + 2.38, -222.6, laundryBannerMat);
+  addSignPlane(rezLowStrip, 5.1, 0.92, -47.42, SW_Y + 2.38, -222.6, laundryBannerMat);
 
-  // (iii) KUE PUKIS KOTA BARU (-225.4 .. -231.0)
-  addBox(rezHeritageKiosGroup, 0.16, 3.0, 5.2, -53.2, SW_Y + 1.5, -228.2, darkInteriorMat);
+  // (iii) KUE PUKIS KOTA BARU
+  addBox(rezLowStrip, 0.16, 3.0, 5.2, -53.2, SW_Y + 1.5, -228.2, darkInteriorMat);
   const pukisSignMat = makeBannerMat(512, 176, (ctx, w, h) => {
     ctx.fillStyle = '#e7d083';
     ctx.fillRect(0, 0, w, h);
@@ -718,17 +469,40 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     ctx.font = '700 22px Arial, sans-serif';
     ctx.fillText('CABANG ASLI YOGYAKARTA', w / 2 + 25, 148);
   });
-  addBox(rezHeritageKiosGroup, 0.2, 1.25, 5.3, -48.55, SW_Y + 3.72, -228.2, hannaraYellowMat, true);
-  addSignPlane(rezHeritageKiosGroup, 5.15, 1.16, -48.43, SW_Y + 3.72, -228.2, pukisSignMat);
-  // Open dark-steel 2nd-floor frame above Kue Pukis (Photo 5 upper right!)
+  addBox(rezLowStrip, 0.2, 1.25, 5.3, -48.55, SW_Y + 3.72, -228.2, hannaraYellowMat, true);
+  addSignPlane(rezLowStrip, 5.15, 1.16, -48.43, SW_Y + 3.72, -228.2, pukisSignMat);
+  // Open dark-steel 2nd-floor frame above Kue Pukis
   for (const fz of [-225.8, -230.6]) {
-    addBox(rezHeritageKiosGroup, 0.08, 2.6, 0.08, -48.9, SW_Y + 5.65, fz, darkSteelMat);
+    addBox(rezLowStrip, 0.08, 2.6, 0.08, -48.9, SW_Y + 5.65, fz, darkSteelMat);
   }
-  addBox(rezHeritageKiosGroup, 3.8, 0.1, 5.2, -50.8, SW_Y + 6.9, -228.2, weatheredZincMat);
-  // Projecting glass-and-yellow KUE PUKIS street showcase counter (Photo 5 bottom-right!)
-  addBox(rezHeritageKiosGroup, 1.05, 0.96, 2.35, -48.4, SW_Y + 0.48, -228.4, hannaraYellowMat, true);
-  addBox(rezHeritageKiosGroup, 0.95, 0.72, 2.25, -48.4, SW_Y + 1.32, -228.4, glassMat);
-  addSignPlane(rezHeritageKiosGroup, 2.25, 0.88, -47.86, SW_Y + 0.48, -228.4, pukisSignMat);
+  addBox(rezLowStrip, 3.8, 0.1, 5.2, -50.8, SW_Y + 6.9, -228.2, weatheredZincMat);
+  // Projecting glass-and-yellow KUE PUKIS street showcase counter
+  addBox(rezLowStrip, 1.05, 0.96, 2.35, -48.4, SW_Y + 0.48, -228.4, hannaraYellowMat, true);
+  addBox(rezLowStrip, 0.95, 0.72, 2.25, -48.4, SW_Y + 1.32, -228.4, glassMat);
+  addSignPlane(rezLowStrip, 2.25, 0.88, -47.86, SW_Y + 0.48, -228.4, pukisSignMat);
+
+  // --- 3A-North: Dipati Ukur 2-Story Commercial Ruko Continuation (z = -211.6 .. -231.0) ---
+  addBox(rezHeritageKiosGroup, 6.2, 7.6, 19.4, -54.8, SW_Y + 3.8, -221.3, creamWallMat, true);
+  addBox(rezHeritageKiosGroup, 5.2, 0.34, 19.4, -50.8, SW_Y + 3.7, -221.3, darkConcreteMat);
+  addBox(rezHeritageKiosGroup, 5.6, 0.44, 19.6, -50.6, SW_Y + 7.75, -221.3, darkSteelMat);
+  addBox(rezHeritageKiosGroup, 0.14, 2.8, 17.8, -51.4, SW_Y + 1.45, -221.3, glassMat);
+  addBox(rezHeritageKiosGroup, 0.14, 2.6, 17.8, -52.2, SW_Y + 5.4, -221.3, darkInteriorMat);
+  const duKopiPrintMat = makeBannerMat(640, 176, (ctx, w, h) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0f4c81';
+    ctx.fillRect(0, h - 46, w, 46);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0f4c81';
+    ctx.font = '900 44px Arial, sans-serif';
+    ctx.fillText('KOPI & PRINT DIPATI UKUR', w / 2, 84, 590);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 22px Arial, sans-serif';
+    ctx.fillText('FOTOKOPI • JILID • WARUNG MAKAN • 24 JAM', w / 2, h - 15, 590);
+  });
+  addBox(rezHeritageKiosGroup, 0.22, 1.35, 18.8, -48.35, SW_Y + 3.7, -221.3, acpWhiteMat, true);
+  addSignPlane(rezHeritageKiosGroup, 18.6, 1.26, -48.22, SW_Y + 3.7, -221.3, duKopiPrintMat);
+  addBox(rezHeritageKiosGroup, 0.22, 1.2, 18.8, -48.35, SW_Y + 6.95, -221.3, acpGreyMat, true);
 
   // --- 3B. VINTAGE BANDUNG HERITAGE HOUSE NO. 90 (z = -231.0 .. -244.6, Photo 6) ---
   // Exposed weathered red-brick neighbor gable wall on South edge (-231.1)
@@ -988,26 +762,26 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   addBikeSlot(rukoStrip1Group, -47.45, -160.35, -Math.PI / 2 - 0.12, 'SCOOPY_RETRO', 0x111827, -0.08, 0xfef08a);
   addBikeSlot(rukoStrip1Group, -47.55, -165.45, -Math.PI / 2 + 0.36, 'MATIC', 0x18181b, 0.08);
   addBikeSlot(rukoStrip1Group, -50.65, -167.35, Math.PI / 2 - 0.14, 'STREET', 0xf1f5f9, 0.08);
-  addBikeSlot(rukoStrip1Group, -47.45, -181.2, -Math.PI / 2 + 0.15, 'MATIC', 0x27272a, -0.08);
 
-  // Scooters in front of Kabobs & Cobalt-Blue NSP Tower (Photo 3)
-  addBikeSlot(kabobsRedDoorzGroup, -47.55, -197.4, -Math.PI / 2 + 0.2, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(kabobsRedDoorzGroup, -47.55, -198.6, -Math.PI / 2 + 0.1, 'SCOOPY_RETRO', 0xcbd5e1, -0.07);
-  addBikeSlot(kabobsRedDoorzGroup, -47.55, -206.4, -Math.PI / 2 - 0.15, 'MAXI', 0x1e293b, 0.08);
-  addBikeSlot(kabobsRedDoorzGroup, -47.55, -212.2, -Math.PI / 2 + 0.12, 'STREET', 0x991b1b, -0.08);
+  // Scooters in front of KABOBS Premium Kebab (flanking open central walk-in path z = -183.6 .. -181.8 clear!)
+  addBikeSlot(kabobsRedDoorzGroup, -48.3, -178.7, -Math.PI / 2 + 0.22, 'MATIC', 0x18181b, 0.08);
+  addBikeSlot(kabobsRedDoorzGroup, -48.2, -179.8, -Math.PI / 2 + 0.14, 'MATIC', 0x27272a, -0.07);
+  addBikeSlot(kabobsRedDoorzGroup, -48.1, -180.9, -Math.PI / 2 + 0.1, 'SCOOPY_RETRO', 0xbfdbfe, -0.07, 0xfef3c7);
+  addBikeSlot(kabobsRedDoorzGroup, -48.3, -185.2, -Math.PI / 2 - 0.15, 'MAXI', 0x1e293b, 0.08);
+  addBikeSlot(kabobsRedDoorzGroup, -48.2, -186.4, -Math.PI / 2 + 0.12, 'STREET', 0x991b1b, -0.08);
 
-  // Scooters in front of REZ Haircut & LaundryDay (Photo 5)
-  addBikeSlot(rezHeritageKiosGroup, -47.55, -216.2, -Math.PI / 2 + 0.28, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(rezHeritageKiosGroup, -47.55, -217.5, -Math.PI / 2 + 0.18, 'SCOOPY_RETRO', 0xf8fafc, -0.07);
+  // Scooters in front of REZ Haircut & LaundryDay (immediately North of RedDoorz Pylon)
+  addBikeSlot(rezHeritageKiosGroup, -47.55, -196.8, -Math.PI / 2 + 0.28, 'MATIC', 0x18181b, 0.08);
+  addBikeSlot(rezHeritageKiosGroup, -47.55, -198.1, -Math.PI / 2 + 0.18, 'SCOOPY_RETRO', 0xf8fafc, -0.07);
 
   // Scooters in front of Akhbar Printing (Photo 8 right)
   addBikeSlot(akhbarPrintingGroup, -47.55, -267.4, -Math.PI / 2 + 0.16, 'MATIC', 0x1d4ed8, 0.08);
   addBikeSlot(akhbarPrintingGroup, -47.55, -273.6, -Math.PI / 2 - 0.1, 'MAXI', 0x18181b, -0.07);
 
   const cullZones: NorthToBetuahCullZone[] = [
-    { group: rukoStrip1Group, minZ: -192.5, maxZ: -147.0, name: 'DipatiUkurNorthRukoStrip1' },
-    { group: kabobsRedDoorzGroup, minZ: -214.5, maxZ: -191.5, name: 'DipatiUkurNorthKabobsRedDoorz' },
-    { group: rezHeritageKiosGroup, minZ: -254.0, maxZ: -213.5, name: 'DipatiUkurNorthRezHeritageKios' },
+    { group: rukoStrip1Group, minZ: -175.5, maxZ: -147.0, name: 'DipatiUkurNorthRukoStrip1' },
+    { group: kabobsRedDoorzGroup, minZ: -195.5, maxZ: -174.0, name: 'DipatiUkurNorthKabobsRedDoorz' },
+    { group: rezHeritageKiosGroup, minZ: -254.0, maxZ: -194.0, name: 'DipatiUkurNorthRezHeritageKios' },
     { group: akhbarPrintingGroup, minZ: -279.0, maxZ: -264.0, name: 'DipatiUkurNorthAkhbarPrinting' },
   ];
 
@@ -1016,6 +790,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     mixuePahlawan.dispose();
     hannaraUdaUjang.dispose();
     aragonNusa.dispose();
+    kabobsRedDoorz.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

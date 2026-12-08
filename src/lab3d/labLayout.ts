@@ -260,6 +260,10 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       x >= -56.4 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -166.5 && z <= -160.7;
     const onAragonShuttle =
       x >= -55.8 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -174.5 && z <= -166.7;
+    const onNusaKameraGang =
+      x >= -58.6 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -174.6 && z <= -172.6;
+    const onKabobsForecourt =
+      x >= -55.8 + DIPATI_UKUR_SHIFT_X && x <= -47.2 + DIPATI_UKUR_SHIFT_X && z >= -194.5 && z <= -174.7;
     return (
       onDipatiSidewalk ||
       onUnikomPlaza ||
@@ -269,7 +273,9 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       onKebabMonster ||
       onMixue ||
       onHannaraUdaUjang ||
-      onAragonShuttle
+      onAragonShuttle ||
+      onNusaKameraGang ||
+      onKabobsForecourt
     )
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
@@ -781,7 +787,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     minZ: tz - 0.34,
     maxZ: tz + 0.34,
   })),
-  ...([70, -172, -182.0, -192, -210, -228, -247.5, -272.0] as const).map((tz, idx) => ({
+  ...([70, -172, -203.0, -217.0, -228, -238.0, -247.5, -272.0] as const).map((tz, idx) => ({
     id: `dipati-west-tree-${idx}`,
     minX: -46.65 - 0.34 + DIPATI_UKUR_SHIFT_X,
     maxX: -46.65 + 0.34 + DIPATI_UKUR_SHIFT_X,
@@ -841,10 +847,21 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'aragon-hiace-van', minX: -51.85 + DIPATI_UKUR_SHIFT_X, maxX: -46.9 + DIPATI_UKUR_SHIFT_X, minZ: -170.85, maxZ: -168.85 },
   { id: 'aragon-garage-rear', minX: -56.2 + DIPATI_UKUR_SHIFT_X, maxX: -53.2 + DIPATI_UKUR_SHIFT_X, minZ: -172.5, maxZ: -166.7 },
   { id: 'aragon-left-moto-and-sign', minX: -51.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.4 + DIPATI_UKUR_SHIFT_X, minZ: -167.8, maxZ: -166.75 },
-  { id: 'aragon-north-wall', minX: -56.2 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -172.75, maxZ: -172.45 },
-  { id: 'aragon-sign-tower-and-cart', minX: -48.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -174.45, maxZ: -172.95 },
-  { id: 'aragon-alley-back', minX: -56.2 + DIPATI_UKUR_SHIFT_X, maxX: -49.0 + DIPATI_UKUR_SHIFT_X, minZ: -174.6, maxZ: -172.7 },
-  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -174.6 },
+  // Walkable open-sky Gang Kecil beside Nusa Kamera (z = -174.6 .. -172.6; clear entry z = -174.38 .. -173.38, deep to x = -58.45)
+  { id: 'nusa-gang-south-wall', minX: -58.8 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -172.8, maxZ: -172.45 },
+  { id: 'aragon-sign-tower-and-cart', minX: -48.8 + DIPATI_UKUR_SHIFT_X, maxX: -47.25 + DIPATI_UKUR_SHIFT_X, minZ: -173.38, maxZ: -172.65 },
+  { id: 'nusa-gang-north-pole-plinth', minX: -47.72 + DIPATI_UKUR_SHIFT_X, maxX: -47.22 + DIPATI_UKUR_SHIFT_X, minZ: -174.72, maxZ: -174.38 },
+  { id: 'nusa-gang-north-wall', minX: -58.8 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -174.75, maxZ: -174.45 },
+  { id: 'nusa-gang-rear-gate', minX: -59.0 + DIPATI_UKUR_SHIFT_X, maxX: -58.45 + DIPATI_UKUR_SHIFT_X, minZ: -174.75, maxZ: -172.45 },
+  // Walk-in KABOBS Premium Kebab + RedDoorz Plus + KOST PREMIUM NSP Blue ACP Tower (world z = -194.6 .. -174.6; open center walk-in z = -184.0 .. -181.6)
+  { id: 'kabobs-transformer-fence', minX: -56.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.5 + DIPATI_UKUR_SHIFT_X, minZ: -177.9, maxZ: -174.65 },
+  { id: 'kabobs-kitchen-window-south', minX: -52.2 + DIPATI_UKUR_SHIFT_X, maxX: -50.4 + DIPATI_UKUR_SHIFT_X, minZ: -181.35, maxZ: -177.9 },
+  { id: 'kabobs-order-counter', minX: -56.2 + DIPATI_UKUR_SHIFT_X, maxX: -53.2 + DIPATI_UKUR_SHIFT_X, minZ: -187.5, maxZ: -177.9 },
+  { id: 'kabobs-bar-stools-north', minX: -52.2 + DIPATI_UKUR_SHIFT_X, maxX: -50.35 + DIPATI_UKUR_SHIFT_X, minZ: -187.5, maxZ: -184.1 },
+  { id: 'kabobs-nsp-lobby-and-tower', minX: -56.2 + DIPATI_UKUR_SHIFT_X, maxX: -47.5 + DIPATI_UKUR_SHIFT_X, minZ: -194.6, maxZ: -187.5 },
+  { id: 'kabobs-scooters-south', minX: -49.5 + DIPATI_UKUR_SHIFT_X, maxX: -47.3 + DIPATI_UKUR_SHIFT_X, minZ: -181.5, maxZ: -178.0 },
+  { id: 'kabobs-scooters-north', minX: -49.5 + DIPATI_UKUR_SHIFT_X, maxX: -47.3 + DIPATI_UKUR_SHIFT_X, minZ: -187.8, maxZ: -184.5 },
+  { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -253.6, maxZ: -194.6 },
   { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -264.4 },
   // Parked scooter clusters flanking the open 2.4m central walkway between the 2 orange cones into Warmindo Betuah (-260.2..-257.8)
   { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.2 + DIPATI_UKUR_SHIFT_X, minZ: -257.8, maxZ: -253.2 },
@@ -1071,6 +1088,8 @@ export const PARKED_BIKE_COLLIDER_IDS: ReadonlySet<string> = new Set([
   'kebab-monster-scooters-n',
   'mixue-scooters-s',
   'uda-ujang-front-scooter',
+  'kabobs-scooters-south',
+  'kabobs-scooters-north',
 ]);
 
 function colliderPenetration(x: number, z: number, radius: number, c: AabbCollider2D): number {

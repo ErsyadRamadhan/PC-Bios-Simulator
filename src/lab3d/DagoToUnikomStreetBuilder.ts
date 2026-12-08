@@ -26,6 +26,7 @@ import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
+import { buildTomoroCoffeeBuilding } from './TomoroCoffeeBuilder';
 import { createDamagedMiracleApronTexture } from './UnikomMiracleBuilder';
 import {
   buildKampusDagoFrontParking,
@@ -3921,7 +3922,7 @@ export function buildDagoToUnikomStreetCorridor(
   // (1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, Jl. Raden Patah corners & 140m North Betuah corridor!)
   const eastCorridorTrees: number[] = [
     74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
-    -113.4, -125.0, -143.6, -158, -179, -218, -268,
+    -113.4, -125.0, -143.6, -158, -175.8, -218, -268,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
@@ -5076,15 +5077,9 @@ export function buildDagoToUnikomStreetCorridor(
   });
   northHorizon.add(tmbHalte);
 
-  // 3) South commercial bridge between Halte TMB bookstore (-177.7) and Four C's Cafe (-194.0)
-  addBandungShophouse('EAST', -185.85, 16.3, 8.6, creamFacadeMat, roofBrownMat, darkSlateMat, rollingDoorMats[1], {
-    bg: '#0f766e',
-    border: '#5eead4',
-    title: 'APOTEK & KLINIK DIPATI UKUR',
-    sub: 'KONSULTASI • OBAT RESEP • BUKA 24 JAM',
-    fg: '#ffffff',
-    subFg: '#ccfbf1',
-  });
+  // 3) 1:1 Photo-detailed TOMORO COFFEE & iron-gated side alley directly across from KABOBS (z = -177.7 .. -194.0)
+  const tomoroCoffee = buildTomoroCoffeeBuilding({ groundY: SW_Y });
+  northHorizon.add(tomoroCoffee.group);
 
   // 4) 1:1 Photo-detailed THE RARAY Sae & Four C's Cafe & Eatery directly across from LaundryDay (z = -194.0 .. -216.0)
   const raraySaeFourCs = buildRaraySaeFourCsBuilding({ groundY: SW_Y });
@@ -5571,6 +5566,7 @@ export function buildDagoToUnikomStreetCorridor(
     ...indomaretDipatiUkur.bikeSlots,
     ...northToBetuahRow.bikeSlots,
     ...raraySaeFourCs.bikeSlots,
+    ...tomoroCoffee.bikeSlots,
     ...(kampusDagoFront.bikeSlots ?? []),
     ...(oppositeKiosks.bikeSlots ?? []),
   ]) {
@@ -5769,6 +5765,7 @@ export function buildDagoToUnikomStreetCorridor(
     { group: richeeseFactory.group, minZ: -146, maxZ: -124, name: 'RicheeseFactory' },
     { group: indomaretDipatiUkur.group, minZ: -163, maxZ: -144, name: 'IndomaretDipatiUkur' },
     { group: tmbHalte, minZ: -178, maxZ: -166, name: 'HalteTMB' },
+    { group: tomoroCoffee.group, minZ: -194.5, maxZ: -177.2, name: 'TomoroCoffee' },
     { group: raraySaeFourCs.group, minZ: -216.5, maxZ: -193.5, name: 'RaraySaeFourCs' },
     { group: betuahOppositeEstate.group, minZ: -268.5, maxZ: -227.5, name: 'BetuahOppositeEstate' },
     { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
@@ -5857,6 +5854,11 @@ export function buildDagoToUnikomStreetCorridor(
       raraySaeFourCs.group,
       raraySaeFourCs.bikeSlots.map((s) => s.bikeRoot),
       'RaraySaeFourCsBikesBatch'
+    );
+    batchBikeSlotsUnder(
+      tomoroCoffee.group,
+      tomoroCoffee.bikeSlots.map((s) => s.bikeRoot),
+      'TomoroCoffeeBikesBatch'
     );
     bikeLotBatches.push(createReversibleParkedBikeBatch(radenPatahBikesGroup, 'CurbsideBikesBatch'));
   });
@@ -5986,6 +5988,7 @@ export function buildDagoToUnikomStreetCorridor(
     richeeseFactory.dispose();
     indomaretDipatiUkur.dispose();
     northToBetuahRow.dispose();
+    tomoroCoffee.dispose();
     raraySaeFourCs.dispose();
     betuahOppositeEstate.dispose();
     warungSpg.dispose();

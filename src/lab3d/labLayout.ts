@@ -784,7 +784,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     -125.0,
     -143.6,
     -158,
-    -179,
+    -175.8,
     -218,
     -268,
   ] as const).map((tz, idx) => ({

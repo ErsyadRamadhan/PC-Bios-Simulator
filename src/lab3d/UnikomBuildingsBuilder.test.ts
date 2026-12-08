@@ -803,6 +803,21 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(ldBox.min.z).toBeGreaterThanOrEqual(-206.12);
     expect(pukisBox.max.z).toBeLessThanOrEqual(-206.0);
 
+    // 3. 1:1 photo-detailed Kios DU with custom-generated remake textures immediately South of Warmindo Betuah (-225.2 .. -234.4)
+    const kiosDu = rezKios.getObjectByName('KiosDuBuilding')!;
+    expect(kiosDu).toBeDefined();
+    expect(kiosDu.getObjectByName('KiosDuSignboardAndRoof')).toBeDefined();
+    expect(kiosDu.getObjectByName('KiosDuCabinAndWindowDisplay')).toBeDefined();
+    expect(kiosDu.getObjectByName('KiosDuBenchAndAlleyProps')).toBeDefined();
+    let kiosDuMeshCount = 0;
+    kiosDu.traverse((o) => {
+      if (o instanceof THREE.Mesh) kiosDuMeshCount += 1;
+    });
+    expect(kiosDuMeshCount).toBeGreaterThanOrEqual(40);
+    const kiosDuBox = new THREE.Box3().setFromObject(kiosDu);
+    expect(kiosDuBox.min.z).toBeGreaterThanOrEqual(-234.5);
+    expect(kiosDuBox.max.z).toBeLessThanOrEqual(-225.1);
+
     // Warmindo Betuah lot (-244.8 .. -234.4, shifted +19.4m South after removing fictional Kopi & Print) stays 100% open between Kios DU (-234.4) and Akhbar Printing (-244.8)
     expect(box3.min.z).toBeGreaterThanOrEqual(-234.55);
     expect(box4.max.z).toBeLessThanOrEqual(-244.65);

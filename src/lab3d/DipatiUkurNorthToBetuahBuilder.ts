@@ -7,6 +7,7 @@ import { buildKabobsRedDoorzNspBuilding } from './KabobsRedDoorzNspBuilder';
 import { buildRezHaircutBuilding } from './RezHaircutBuilder';
 import { buildLaundryDayBuilding } from './LaundryDayBuilder';
 import { buildKuePukisKotaBaruBuilding } from './KuePukisKotaBaruBuilder';
+import { buildKiosDuBuilding } from './KiosDuBuilder';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -162,18 +163,11 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const concreteFloorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9ea2a6, roughness: 0.9 }));
   const darkConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.88 }));
   const darkSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.58, metalness: 0.42 }));
-  const weatheredZincMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x777670, roughness: 0.84, metalness: 0.25 }));
-  const brightRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc81e2b, roughness: 0.48 }));
-  const forestGreenMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d6847, roughness: 0.72 }));
-  const blueStoolMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b6594, roughness: 0.56 }));
-  const orangeSculptMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd97226, roughness: 0.56 }));
-  const yellowRailMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdca514, roughness: 0.52, metalness: 0.2 }));
   const hannaraYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6b43c, roughness: 0.68 }));
   const woodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7b4f2b, roughness: 0.74 }));
   const darkWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.8 }));
   const acpGreyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9aa4af, roughness: 0.44, metalness: 0.32 }));
   const acpWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdce1e7, roughness: 0.42, metalness: 0.25 }));
-  const maroonWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6b1d22, roughness: 0.72 }));
   const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x234f24, roughness: 0.78 }));
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3a7331, roughness: 0.74 }));
   const leafLightMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c943e, roughness: 0.72 }));
@@ -238,34 +232,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
       tex = trackTex(makeTex(canvas, 3, 2, true));
     }
     return trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.92 }));
-  })();
-
-  // Procedural weathered mustard-yellow corrugated kiosk panels with black "AKS1" graffiti (Photo 7)
-  const kiosYellowGraffitiMat = (() => {
-    const res = makeCanvas(512, 256);
-    let tex: THREE.CanvasTexture | null = null;
-    if (res) {
-      const { canvas, ctx } = res;
-      ctx.fillStyle = '#d3b232';
-      ctx.fillRect(0, 0, 512, 256);
-      for (let x = 0; x < 512; x += 16) {
-        ctx.fillStyle = x % 32 === 0 ? 'rgba(60,48,12,0.22)' : 'rgba(255,245,180,0.16)';
-        ctx.fillRect(x, 0, 7, 256);
-      }
-      // Grunge bottom dirt
-      const dirt = ctx.createLinearGradient(0, 170, 0, 256);
-      dirt.addColorStop(0, 'rgba(55,46,24,0)');
-      dirt.addColorStop(1, 'rgba(55,46,24,0.52)');
-      ctx.fillStyle = dirt;
-      ctx.fillRect(0, 170, 512, 86);
-      // Black hand-sprayed street graffiti "AKS1"
-      ctx.strokeStyle = 'rgba(20,20,22,0.82)';
-      ctx.lineWidth = 8;
-      ctx.font = 'italic 900 96px Arial, sans-serif';
-      ctx.strokeText('AKS1', 120, 192);
-      tex = trackTex(makeTex(canvas));
-    }
-    return trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex ?? undefined, roughness: 0.84 }));
   })();
 
   // Procedural black concrete gate pillar with white graffiti tag (Photo 6 bottom-left)
@@ -431,85 +397,9 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   yardCrown.position.set(-50.1, SW_Y + 3.6, -242.6);
   heritageKiosShiftGroup.add(yardCrown);
 
-  // --- 3C. KIOS DU (CLAS MILD PURPLE DUO / BLUETEA DUO) + NARROW ALLEY INTO WARMINDO BETUAH (world z = -225.2 .. -234.4, Photo 7) ---
-  // Weathered mustard-yellow corrugated metal kiosk with open serving window!
-  addBox(heritageKiosShiftGroup, 3.4, 1.12, 5.4, -50.2, SW_Y + 0.56, -248.25, kiosYellowGraffitiMat, true);
-  addBox(heritageKiosShiftGroup, 3.4, 1.55, 0.18, -50.2, SW_Y + 1.9, -245.64, kiosYellowGraffitiMat);
-  addBox(heritageKiosShiftGroup, 3.4, 1.55, 0.18, -50.2, SW_Y + 1.9, -250.86, kiosYellowGraffitiMat);
-  addBox(heritageKiosShiftGroup, 0.18, 1.55, 5.4, -51.8, SW_Y + 1.9, -248.25, darkInteriorMat);
-  // Open serving counter maroon wooden ledge + bottled water row + hanging colorful snack/coffee sachets + glass vitrine!
-  addBox(heritageKiosShiftGroup, 0.42, 0.08, 4.2, -48.45, SW_Y + 1.14, -248.25, maroonWoodMat);
-  addBox(heritageKiosShiftGroup, 0.58, 0.85, 1.35, -49.1, SW_Y + 1.58, -249.65, glassMat);
-  addBox(heritageKiosShiftGroup, 0.22, 0.65, 1.25, -49.25, SW_Y + 1.55, -249.65, warmGlowMat);
-  const sachetColors = [brightRedMat, yellowRailMat, blueStoolMat, forestGreenMat, orangeSculptMat];
-  for (let si = 0; si < 10; si += 1) {
-    addBox(
-      heritageKiosShiftGroup,
-      0.06,
-      0.56,
-      0.24,
-      -48.62,
-      SW_Y + 2.02,
-      -246.35 - si * 0.36,
-      sachetColors[si % sachetColors.length]
-    );
-  }
-  for (let bi = 0; bi < 6; bi += 1) {
-    const btl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8)), acpWhiteMat);
-    btl.position.set(-48.42, SW_Y + 1.28, -247.3 - bi * 0.18);
-    heritageKiosShiftGroup.add(btl);
-  }
-  // Corrugated zinc overhang canopy + dark navy/purple "CLAS MILD PURPLE DUO / BLUETEA DUO • KIOS DU" header!
-  const kiosRoof = addBox(heritageKiosShiftGroup, 4.6, 0.1, 6.2, -49.8, SW_Y + 2.75, -248.25, weatheredZincMat, true);
-  kiosRoof.rotation.z = -0.08;
-  const clasMildMat = makeBannerMat(640, 224, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, w * 0.82, 0);
-    g.addColorStop(0, '#1e1b4b');
-    g.addColorStop(0.5, '#0f172a');
-    g.addColorStop(1, '#1e3a5f');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w * 0.82, h);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(w * 0.82, 0, w * 0.18, h);
-    // Purple & Blue neon circles
-    ctx.strokeStyle = '#a855f7';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(145, 112, 54, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(375, 112, 54, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CLAS MILD', 145, 116);
-    ctx.fillText('CLAS MILD', 375, 116);
-    ctx.fillStyle = '#c084fc';
-    ctx.font = '800 18px Arial, sans-serif';
-    ctx.fillText('PURPLE DUO', 145, 186);
-    ctx.fillStyle = '#7dd3fc';
-    ctx.fillText('BLUETEA DUO', 375, 186);
-    ctx.fillStyle = '#1e3a8a';
-    ctx.font = '900 30px Arial, sans-serif';
-    ctx.fillText('KIOS', w * 0.91, 102);
-    ctx.fillText('DU', w * 0.91, 142);
-  });
-  addBox(heritageKiosShiftGroup, 0.22, 1.38, 5.6, -48.32, SW_Y + 3.55, -248.25, darkSteelMat, true);
-  addSignPlane(heritageKiosShiftGroup, 5.45, 1.28, -48.2, SW_Y + 3.55, -248.25, clasMildMat);
-  // Weathered grey-white wooden L-bench at front-South corner of Kios DU
-  addBox(heritageKiosShiftGroup, 0.56, 0.08, 2.35, -47.72, SW_Y + 0.44, -246.5, concreteFloorMat);
-  addBox(heritageKiosShiftGroup, 1.55, 0.08, 0.52, -48.25, SW_Y + 0.44, -245.55, concreteFloorMat);
-  for (const lz of [-247.4, -245.6]) {
-    addBox(heritageKiosShiftGroup, 0.08, 0.42, 0.08, -47.72, SW_Y + 0.21, lz, woodMat);
-  }
-  // Open yellow side door + narrow gritty alley gap with Betuah's black-tiled side bench & trash bags!
-  addBox(heritageKiosShiftGroup, 0.65, 2.15, 0.08, -48.55, SW_Y + 1.08, -251.1, kiosYellowGraffitiMat);
-  addBox(heritageKiosShiftGroup, 1.6, 0.52, 0.62, -48.95, SW_Y + 0.26, -252.95, darkSteelMat);
-  const trashBag = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(0.32, 0)), darkSteelMat);
-  trashBag.position.set(-48.35, SW_Y + 0.26, -253.35);
-  heritageKiosShiftGroup.add(trashBag);
+  // --- 3C. 1:1 PHOTO-DETAILED KIOS DU (CLAS MILD PURPLE DUO / BLUETEA DUO) + ALLEY INTO WARMINDO BETUAH (world z = -225.2 .. -234.4) ---
+  const kiosDu = buildKiosDuBuilding({ groundY: SW_Y });
+  rezHeritageKiosGroup.add(kiosDu.group);
 
   group.add(rezHeritageKiosGroup);
 
@@ -675,6 +565,7 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
     rezHaircut.dispose();
     laundryDay.dispose();
     kuePukis.dispose();
+    kiosDu.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

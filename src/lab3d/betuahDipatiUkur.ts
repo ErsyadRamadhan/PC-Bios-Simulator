@@ -7,6 +7,7 @@ import {
 import { BETUAH_BOUNDS, BETUAH_L1_HEIGHT, BETUAH_ORIGIN } from './betuahLayout';
 import { buildDipatiUkurUnikomExtension } from './dipatiUkurUnikomExtension';
 import { createOpenSourceCarManager } from './OpenSourceCarLoader';
+import { createSignTextureBinder } from './signTextureLoader';
 
 export interface BetuahDipatiUkurHandle {
   group: THREE.Group;
@@ -1792,6 +1793,10 @@ export function buildBetuahDipatiUkurStreetscape(
   }
   parent.add(root);
 
+  const signBinder = createSignTextureBinder(trackTex);
+  signBinder.bind('/textures/unikom/brands/betuah_logo_round.jpg', logoFaceMat, { alsoEmissiveMap: true });
+  signBinder.bind('/textures/unikom/brands/betuah_collage_poster.jpg', yellowBannerMat);
+
   return {
     group: root,
     vehicleGroups: embedded
@@ -1813,6 +1818,7 @@ export function buildBetuahDipatiUkurStreetscape(
       unikomExtension?.update(timeSec);
     },
     dispose: () => {
+      signBinder.markDisposed();
       carManager.dispose();
       unikomExtension?.dispose();
       parent.remove(root);

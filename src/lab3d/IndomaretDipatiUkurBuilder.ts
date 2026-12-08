@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSignTextureBinder } from './signTextureLoader';
 
 export interface IndomaretDipatiUkurOptions {
   groundY: number;
@@ -1277,7 +1278,17 @@ export function buildIndomaretDipatiUkurBuilding(
     });
   }
 
+  const signBinder = createSignTextureBinder(trackTex);
+  signBinder.bind('/textures/unikom/brands/indomaret_fascia.jpg', fasciaMat, { alsoEmissiveMap: true });
+  signBinder.bind('/textures/unikom/brands/indomaret_fascia.jpg', poleLogoMat, { alsoEmissiveMap: true });
+  signBinder.bind('/textures/unikom/brands/indomaret_promo_banner.jpg', promoBannerMat);
+  signBinder.bind('/textures/unikom/brands/indomaret_yummy_menu_left.jpg', yummyLeftMat, { alsoEmissiveMap: true });
+  signBinder.bind('/textures/unikom/brands/indomaret_yummy_menu_right.jpg', yummyRightMat, { alsoEmissiveMap: true });
+  signBinder.bind('/textures/unikom/brands/indomaret_point_coffee.jpg', pointRoundMat, { alsoEmissiveMap: true });
+  signBinder.bind('/textures/unikom/brands/indomaret_atm_bca.jpg', atmBcaMat, { alsoEmissiveMap: true });
+
   const dispose = () => {
+    signBinder.markDisposed();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

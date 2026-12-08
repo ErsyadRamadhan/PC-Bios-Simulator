@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+import { createSignTextureBinder } from './signTextureLoader';
 
 export interface RaraySaeFourCsOptions {
   groundY: number;
@@ -920,7 +921,12 @@ export function buildRaraySaeFourCsBuilding(options: RaraySaeFourCsOptions): Rar
 
   group.add(sidewalkGroup);
 
+  const signBinder = createSignTextureBinder(trackTex);
+  signBinder.bind('/textures/unikom/brands/raraysae_fascia.jpg', rarayStoreSignMat, { alsoEmissiveMap: true });
+  signBinder.bind('/textures/unikom/brands/raraysae_fascia.jpg', rarayFenceBannerMat);
+
   const dispose = () => {
+    signBinder.markDisposed();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

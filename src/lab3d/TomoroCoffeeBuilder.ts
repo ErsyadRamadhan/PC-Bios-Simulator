@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+import { createSignTextureBinder } from './signTextureLoader';
 
 export interface TomoroCoffeeOptions {
   groundY: number;
@@ -715,7 +716,13 @@ export function buildTomoroCoffeeBuilding(options: TomoroCoffeeOptions): TomoroC
 
   group.add(signGroup);
 
+  const signBinder = createSignTextureBinder(trackTex);
+  signBinder.bind('/textures/unikom/brands/tomoro_fascia.jpg', tomoroFasciaMat, { alsoEmissiveMap: true });
+  signBinder.bind('/textures/unikom/brands/tomoro_promo_poster.jpg', creamPosterMat);
+  signBinder.bind('/textures/unikom/brands/tomoro_promo_poster.jpg', darkPosterMat);
+
   const dispose = () => {
+    signBinder.markDisposed();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

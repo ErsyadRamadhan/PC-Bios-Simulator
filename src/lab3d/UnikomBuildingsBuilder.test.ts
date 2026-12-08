@@ -9,6 +9,7 @@ import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
+import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildUnikomNorthNeighborBlock } from './UnikomNorthNeighborBuilder';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, getCourtyardGroundY } from './labLayout';
@@ -858,5 +859,29 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(bounds.min.z).toBeGreaterThanOrEqual(-147.35);
 
     expect(() => neighbor.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 photo-detailed East-side colonial white villa & lush garden estate opposite Warmindo Betuah (z = -228 .. -268)', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const estate = buildBetuahOppositeEstate({ groundY: swY });
+    estate.group.updateMatrixWorld(true);
+
+    expect(estate.group.name).toBe('BetuahOppositeEstateBuilding');
+    expect(estate.group.getObjectByName('BetuahOppositeColonialFenceAndGates')).toBeDefined();
+    expect(estate.group.getObjectByName('BetuahOppositeWhiteColonialVilla')).toBeDefined();
+    expect(estate.group.getObjectByName('BetuahOppositeDenseTropicalCanopy')).toBeDefined();
+    expect(estate.group.getObjectByName('BetuahOppositeSidewalkFurnitureAndProps')).toBeDefined();
+
+    let meshCount = 0;
+    estate.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) meshCount += 1;
+    });
+    expect(meshCount).toBeGreaterThanOrEqual(90);
+
+    const bounds = new THREE.Box3().setFromObject(estate.group);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-268.2);
+    expect(bounds.max.z).toBeLessThanOrEqual(-227.8);
+
+    expect(() => estate.dispose()).not.toThrow();
   });
 });

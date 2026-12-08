@@ -24,6 +24,7 @@ import { buildDipatiUkurHeritageHouses } from './DipatiUkurHeritageHousesBuilder
 import { buildRicheeseFactoryBuilding } from './RicheeseFactoryBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
+import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { createDamagedMiracleApronTexture } from './UnikomMiracleBuilder';
 import {
   buildKampusDagoFrontParking,
@@ -1367,7 +1368,8 @@ export function buildDagoToUnikomStreetCorridor(
   // Seamless weathered grooved concrete entrance apron bridging Jl. Dipati Ukur into widened Miracle Ramp #1, curved Ramp #2 & Smart Building lobby driveway (z = -68.0..-56.8)
   addBox(roadGroup, 2.26, 0.012, 11.2, -46.06, SW_Y + 0.018, -62.4, exitRampMat);
   addBox(roadGroup, 0.3, 0.014, 106.2, -46.05, SW_Y + 0.008, 28.9, tactileYellowMat);
-  addBox(roadGroup, 0.3, 0.014, 134.0, -30.95, SW_Y + 0.008, -209.0, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 37.4, -30.95, SW_Y + 0.008, -257.3, tactileYellowMat);
+  addBox(roadGroup, 0.3, 0.014, 89.8, -30.95, SW_Y + 0.008, -186.9, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 17.9, -30.95, SW_Y + 0.008, -133.05, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 154.3 + KZ, -30.95, SW_Y + 0.008, -37.15 + KZ * 0.5, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 32.0, -30.95, SW_Y + 0.008, 66.6 + KZ, tactileYellowMat);
@@ -1400,7 +1402,8 @@ export function buildDagoToUnikomStreetCorridor(
       !(bz >= -17.2 && bz <= 58.0 + KZ) &&
       !(bz >= -25.8 && bz <= -18.5) &&
       !(bz >= -72.0 && bz <= -59.0) &&
-      !(bz >= -124.5 && bz <= -114.0)
+      !(bz >= -124.5 && bz <= -114.0) &&
+      !(bz >= -239.0 && bz <= -231.5)
     ) {
       addBollard(-31.92, bz);
     }
@@ -3917,7 +3920,7 @@ export function buildDagoToUnikomStreetCorridor(
   // (1:1 aligned to Unikommart planters, Forklik planters -84.8 & -73.8, Circle K -92.6, Jackal -102.5, Jl. Raden Patah corners & 140m North Betuah corridor!)
   const eastCorridorTrees: number[] = [
     74 + KZ, 62 + KZ, 32.6, 15.8, 2.8, -11.5, -17.0, -22.4, -29.2, -46.4, -59.2, -73.8, -84.8, -92.6, -102.5,
-    -113.4, -125.0, -143.6, -158, -179, -202, -218, -234, -268,
+    -113.4, -125.0, -143.6, -158, -179, -202, -218, -268,
   ];
   eastCorridorTrees.forEach((tz, i) => addRealisticBandungTree(-30.25, tz, i, true));
 
@@ -3999,7 +4002,7 @@ export function buildDagoToUnikomStreetCorridor(
   }
   addStreetLamp(-31.82, -113.5, -2.35);
   // North 140m Dipati Ukur extension streetlights (East sidewalk only; Rumah Makan Betuah doorway at -259.0 unobstructed)
-  for (const nlz of [-152, -174, -196, -218, -240, -264]) {
+  for (const nlz of [-152, -174, -196, -218, -244.6, -264]) {
     addStreetLamp(-31.82, nlz, -2.35);
   }
 
@@ -4933,9 +4936,6 @@ export function buildDagoToUnikomStreetCorridor(
   const raraysaeTealMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.46, metalness: 0.12 })
   );
-  const warmindoRedMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.56, metalness: 0.08 })
-  );
 
   // Helper for richly detailed, deeply recessed Bandung 2-3 story shophouses/kosts along the East side (ZERO solid plain boxes!)
   const addBandungShophouse = (
@@ -5135,43 +5135,9 @@ export function buildDagoToUnikomStreetCorridor(
     fg: '#ffffff',
     subFg: '#fef08a',
   });
-  addBandungShophouse('EAST', -235.0, 12.0, 9.0, whiteMat, roofDarkMat, tealAccentMat, rollingDoorMats[0], {
-    bg: '#1e3a5f',
-    border: '#fbbf24',
-    title: 'BAKMI & KOPI BANDUNG • DIPATI UKUR',
-    sub: 'MIE YAMIN • DIMSUM • KOPI SUSU AREN',
-    fg: '#ffffff',
-    subFg: '#fde68a',
-  });
-
-  // 5) Warmindo Dipati Ukur 24 Jam (z = -246 .. -264, directly across from Rumah Makan Betuah!)
-  const warmindoGroup = new THREE.Group();
-  warmindoGroup.name = 'DipatiUkurWarmindo24Jam';
-  addBox(warmindoGroup, 12.8, 7.6, 17.6, -23.4, SW_Y + 3.8, -255.0, creamFacadeMat);
-  addBox(warmindoGroup, 13.2, 0.72, 18.0, -23.4, SW_Y + 7.96, -255.0, roofRedMat);
-  addBox(warmindoGroup, 1.35, 0.2, 17.0, -30.2, SW_Y + 3.15, -255.0, warmindoRedMat);
-  // Glowing Warmindo serving counter & warm student dining window
-  addBox(warmindoGroup, 0.18, 2.55, 12.8, -29.78, SW_Y + 1.35, -255.0, betuahEtalaseGlowMat);
-  addBox(warmindoGroup, 0.72, 1.05, 5.2, -30.05, SW_Y + 0.56, -251.2, woodMat);
-  for (const wz of [-249.5, -255.0, -260.5]) {
-    addBox(warmindoGroup, 0.14, 1.55, 2.6, -29.76, SW_Y + 5.6, wz, glassShopMat);
-  }
-  const warmindoSignMat = makeSignMat(
-    '#b91c1c',
-    '#facc15',
-    'WARMINDO DIPATI UKUR • 24 JAM',
-    'INDOMIE • NASI GORENG • ES TEH • KOPI',
-    '#fef08a',
-    '#ffffff',
-    512,
-    128
-  );
-  addBox(warmindoGroup, 0.18, 1.38, 11.4, -29.92, SW_Y + 3.92, -255.0, warmindoRedMat);
-  const warmindoFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.0, 1.2)), warmindoSignMat);
-  warmindoFace.position.set(-30.03, SW_Y + 3.92, -255.0);
-  warmindoFace.rotation.y = -Math.PI / 2;
-  warmindoGroup.add(warmindoFace);
-  northHorizon.add(warmindoGroup);
+  // 5) 1:1 Photo-detailed East-side Colonial White Villa & Lush Tropical Garden Estate directly across from Warmindo Betuah (z = -228 .. -268)
+  const betuahOppositeEstate = buildBetuahOppositeEstate({ groundY: SW_Y });
+  northHorizon.add(betuahOppositeEstate.group);
 
   // East North shophouse past Warmindo 24 Jam (z = -268 .. -282, detailed recessed facade)
   addBandungShophouse('EAST', -275.0, 14.0, 9.8, sageFacadeMat, roofDarkMat, orangeAccentMat, rollingDoorMats[1], {
@@ -5836,6 +5802,7 @@ export function buildDagoToUnikomStreetCorridor(
     { group: indomaretDipatiUkur.group, minZ: -163, maxZ: -144, name: 'IndomaretDipatiUkur' },
     { group: tmbHalte, minZ: -178, maxZ: -166, name: 'HalteTMB' },
     { group: raraysaeGroup, minZ: -200, maxZ: -180, name: 'RaraySaeClinic' },
+    { group: betuahOppositeEstate.group, minZ: -268.5, maxZ: -227.5, name: 'BetuahOppositeEstate' },
     { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
     ...northToBetuahRow.cullZones,
   ];
@@ -6046,6 +6013,7 @@ export function buildDagoToUnikomStreetCorridor(
     richeeseFactory.dispose();
     indomaretDipatiUkur.dispose();
     northToBetuahRow.dispose();
+    betuahOppositeEstate.dispose();
     warungSpg.dispose();
     unikommart.dispose();
     curbsideCarManager.dispose();

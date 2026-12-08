@@ -787,12 +787,19 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     -179,
     -202,
     -218,
-    -234,
     -268,
   ] as const).map((tz, idx) => ({
     id: `dipati-east-tree-${idx}`,
     minX: -30.25 - 0.34 + DIPATI_UKUR_SHIFT_X,
     maxX: -30.25 + 0.34 + DIPATI_UKUR_SHIFT_X,
+    minZ: tz - 0.34,
+    maxZ: tz + 0.34,
+  })),
+  // 4 photo-exact sidewalk planter tree trunks fronting the colonial white villa estate opposite Warmindo Betuah (driveway -232..-238.4 clear)
+  ...([-229.6, -239.8, -250.2, -259.6] as const).map((tz, idx) => ({
+    id: `betuah-opposite-estate-tree-${idx}`,
+    minX: -30.55 - 0.34 + DIPATI_UKUR_SHIFT_X,
+    maxX: -30.55 + 0.34 + DIPATI_UKUR_SHIFT_X,
     minZ: tz - 0.34,
     maxZ: tz + 0.34,
   })),

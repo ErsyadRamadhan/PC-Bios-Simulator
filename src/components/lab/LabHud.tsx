@@ -489,13 +489,13 @@ export function LabHud({
       {activeAnnouncement && interactionMode !== 'START' && (
         <div
           data-testid="class-announcement-banner"
-          className="fixed left-1/2 -translate-x-1/2 z-30 max-w-lg w-[calc(100vw-1.5rem)] rounded-[3px] bg-[#0046A8] border border-[#93C5FD] text-white px-3.5 py-2 shadow-[var(--shadow-lg)] flex items-center justify-between gap-3 app-ui modal-panel-enter"
+          className="fixed left-1/2 -translate-x-1/2 z-30 max-w-lg w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/92 border border-white/15 border-l-[3px] border-l-[#2563eb] text-[#f4f5f7] px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.65)] flex items-center justify-between gap-3 app-ui modal-panel-enter"
           style={{ top: 'max(3.5rem, calc(env(safe-area-inset-top) + 3rem))' }}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Megaphone className="w-4 h-4 text-[#BAE6FD] shrink-0" aria-hidden="true" />
+            <Megaphone className="w-4 h-4 text-[#60a5fa] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <div className="app-mono text-[10.5px] font-medium text-[#DBEAFE]">
+              <div className="app-mono text-[10px] font-medium text-[#94a3b8]">
                 Pengumuman · {activeAnnouncement.sender}
               </div>
               <div className="text-[12.5px] font-semibold leading-snug break-words">
@@ -507,7 +507,7 @@ export function LabHud({
             type="button"
             onClick={() => setActiveAnnouncement(null)}
             aria-label="Tutup pengumuman"
-            className="p-1.5 rounded hover:bg-white/15 shrink-0 cursor-pointer"
+            className="p-1.5 rounded-[2px] hover:bg-white/10 text-[#94a3b8] hover:text-white shrink-0 cursor-pointer transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -571,21 +571,21 @@ export function LabHud({
                 <div
                   key={order.id}
                   data-testid={`pending-order-item-${order.id}`}
-                  className="rounded-[3px] bg-[#FFFDF5]/95 border-2 border-[#B45309] text-[#0F172A] px-3 py-2 shadow-[var(--shadow-md)]"
+                  className="rounded-[2px] bg-[#0a0d12]/88 border border-white/12 border-l-[3px] border-l-[#f59e0b] text-[#f4f5f7] px-3 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.55)]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#991B1B]">
-                      <Clock className="w-3.5 h-3.5 text-[#D97706] shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#fbbf24]">
+                      <Clock className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" aria-hidden="true" />
                       <span>
                         Dimasak · {tableSpec?.label ?? `Meja ${order.tableNumber}`} (L{order.floor})
                       </span>
                     </span>
-                    <span className="app-mono text-[11px] font-bold px-1.5 py-0.5 rounded-[2px] bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] shrink-0">
+                    <span className="app-mono text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-[2px] bg-[#f59e0b]/15 border border-[#f59e0b]/40 text-[#fcd34d] shrink-0">
                       {remainSec} dtk
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#334155] mt-0.5 truncate">
-                    Atas nama <strong>{order.customerName}</strong> · {totalCount} menu diantar ke meja
+                  <div className="text-[11px] text-[#cbd5e1] mt-0.5 truncate">
+                    Atas nama <strong className="text-white">{order.customerName}</strong> · {totalCount} menu diantar ke meja
                   </div>
                 </div>
               );
@@ -615,42 +615,41 @@ export function LabHud({
         >
           {/* Top Bar */}
           <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
-            {/* Top-Left UNIKOM Telemetry Module */}
+            {/* Top-Left Pro Game Tactical Telemetry Strip */}
             <div className="relative pointer-events-auto max-w-full">
-              <div className="inline-flex items-stretch rounded-[3px] bg-white/95 border border-[#8EB6E8] shadow-[var(--shadow-md)] overflow-hidden min-h-9 max-w-full">
-                <div
-                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 text-white shrink-0 ${
-                    activeLocation === 'BETUAH' ? 'bg-[#991B1B]' : 'bg-[#0046A8]'
-                  }`}
-                >
-                  <UnikomLabEmblem className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+              <div
+                className={`inline-flex items-stretch rounded-[2px] bg-[#0a0d12]/82 border border-white/12 border-l-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.48)] overflow-hidden min-h-8 max-w-full ${
+                  activeLocation === 'BETUAH'
+                    ? betuahInClub
+                      ? 'border-l-[#f59e0b]'
+                      : 'border-l-[#dc2626]'
+                    : 'border-l-[#2563eb]'
+                }`}
+              >
+                <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 text-[#f4f5f7] shrink-0 border-r border-white/10">
+                  <UnikomLabEmblem className="w-4 h-4 shrink-0" />
                   <span
-                    className="app-display text-[12px] sm:text-[13px] font-bold tracking-wider"
+                    className="app-display text-[11.5px] sm:text-[12.5px] font-bold tracking-wider"
                     data-testid="hud-location-title"
                   >
                     {activeLocation === 'BETUAH' ? 'BETUAH' : 'LAB-UNIKOM'}
                   </span>
                 </div>
 
-                <div className="inline-flex flex-wrap items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1 text-[11px] sm:text-[11.5px] text-[#0B1D3A] min-w-0">
+                <div className="inline-flex flex-wrap items-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-3 py-1 text-[11px] text-[#e2e6ee] min-w-0">
                   {activeLocation === 'BETUAH' ? (
                     <span
                       data-testid="betuah-floor-badge"
                       className={`inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold ${
-                        betuahInClub ? 'text-[#B45309]' : 'text-[#991B1B]'
+                        betuahInClub ? 'text-[#fbbf24]' : 'text-[#fca5a5]'
                       }`}
                     >
-                      <MapPin
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          betuahInClub ? 'text-[#D97706]' : 'text-[#B91C1C]'
-                        }`}
-                        aria-hidden="true"
-                      />
+                      <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span>{betuahInClub ? 'Betuah Night Club' : `Lantai ${betuahFloor}`}</span>
                     </span>
                   ) : insideLabRoom ? (
-                    <span className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold text-[#334E73]">
-                      <Cpu className="w-3.5 h-3.5 text-[#0046A8] shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold tabular-nums text-[#cbd5e1]">
+                      <Cpu className="w-3 h-3 text-[#60a5fa] shrink-0" aria-hidden="true" />
                       <span>
                         {activePcCount}/16 PC<span className="hidden sm:inline"> Aktif</span>
                       </span>
@@ -658,23 +657,23 @@ export function LabHud({
                   ) : (
                     <span
                       data-testid="courtyard-location-badge"
-                      className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold text-[#0046A8]"
+                      className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold text-[#cbd5e1]"
                     >
-                      <MapPin className="w-3.5 h-3.5 text-[#0046A8] shrink-0" aria-hidden="true" />
+                      <MapPin className="w-3 h-3 text-[#60a5fa] shrink-0" aria-hidden="true" />
                       <span>Area Kampus</span>
                     </span>
                   )}
                   {activeLocation === 'BETUAH' && isBetuahClubKeyHolder(mpUsername) && (
                     <span
                       data-testid="ersyad-key-badge"
-                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#92400E] bg-[#FFFBEB] border border-[#FCD34D] px-1.5 py-0.5 rounded-[2px]"
+                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#fbbf24] bg-[#f59e0b]/15 border border-[#f59e0b]/40 px-1.5 py-0.5 rounded-[2px]"
                     >
                       <KeyRound className="w-3 h-3" aria-hidden="true" />
                       <span className="hidden min-[420px]:inline">Kunci Club</span>
                       <span className="min-[420px]:hidden">Kunci</span>
                     </span>
                   )}
-                  <span className="h-3.5 w-px bg-[#BDD3F0]" aria-hidden="true" />
+                  <span className="h-3 w-px bg-white/15" aria-hidden="true" />
                   <button
                     type="button"
                     data-testid="online-players-badge"
@@ -683,24 +682,24 @@ export function LabHud({
                       if (nextOpen) setEmoteMenuOpen(false);
                       setOnlineListOpen(nextOpen);
                     }}
-                    className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold text-[#0046A8] hover:text-[#0B66E4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] rounded-[2px] px-1 py-0.5 min-h-[28px]"
+                    className="inline-flex items-center gap-1 sm:gap-1.5 app-mono font-semibold tabular-nums text-[#e2e6ee] hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#f59e0b] rounded-[2px] px-1 py-0.5 min-h-[26px] transition-colors"
                   >
-                    <span className={`size-2 rounded-full ${connLedClass}`} aria-hidden="true" />
-                    <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className={`size-1.5 rounded-full ${connLedClass}`} aria-hidden="true" />
+                    <Users className="w-3 h-3 text-[#94a3b8]" aria-hidden="true" />
                     <span>
                       {onlineCount}
                       <span className="hidden min-[400px]:inline"> Online</span>
                     </span>
                   </button>
                   {mpConn === 'reconnecting' && (
-                    <span className="app-mono text-[10px] font-semibold text-[#B45309] bg-[#FFFBEB] border border-[#FCD34D] px-1.5 py-0.5 rounded-[2px]">
+                    <span className="app-mono text-[10px] font-semibold text-[#fbbf24] bg-[#f59e0b]/15 border border-[#f59e0b]/40 px-1.5 py-0.5 rounded-[2px]">
                       Menyambung...
                     </span>
                   )}
                   {!mainPowerOn && (
                     <span
                       data-testid="hud-blackout-badge"
-                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#B91C1C] bg-[#FEF2F2] border border-[#FCA5A5] px-1.5 py-0.5 rounded-[2px]"
+                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#fca5a5] bg-[#dc2626]/20 border border-[#ef4444]/45 px-1.5 py-0.5 rounded-[2px]"
                     >
                       <ZapOff className="w-3 h-3" aria-hidden="true" />
                       LISTRIK PADAM
@@ -709,7 +708,7 @@ export function LabHud({
                   {mainPowerOn && !labNetworkOnline && (
                     <span
                       data-testid="hud-net-offline-badge"
-                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#B45309] bg-[#FFFBEB] border border-[#FCD34D] px-1.5 py-0.5 rounded-[2px]"
+                      className="inline-flex items-center gap-1 app-mono text-[10px] font-bold text-[#fbbf24] bg-[#f59e0b]/15 border border-[#f59e0b]/40 px-1.5 py-0.5 rounded-[2px]"
                     >
                       <WifiOff className="w-3 h-3" aria-hidden="true" />
                       NET OFF
@@ -721,15 +720,15 @@ export function LabHud({
               {onlineListOpen && (
                 <div
                   data-testid="online-players-list"
-                  className="mt-1.5 w-64 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] overflow-hidden"
+                  className="mt-1.5 w-64 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/96 border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.72)] overflow-hidden"
                 >
-                  <div className="bg-[#0046A8] px-3 py-1.5 text-[11px] font-semibold text-white flex items-center justify-between">
+                  <div className="bg-[#0e131b] border-b border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#f4f5f7] flex items-center justify-between">
                     <span>Praktikan Online</span>
-                    <span className="app-mono">{onlineCount}</span>
+                    <span className="app-mono tabular-nums text-[#94a3b8]">{onlineCount}</span>
                   </div>
-                  <div className="p-2.5 space-y-1.5">
+                  <div className="p-2 space-y-1.5">
                     {activeOnlinePlayers.length === 0 ? (
-                      <div className="app-mono text-[11px] text-[#334E73]">
+                      <div className="app-mono text-[11px] text-[#94a3b8] px-1">
                         {mpUsername ? `${mpUsername} (Anda)` : 'Mode Lokal'}
                       </div>
                     ) : (
@@ -743,7 +742,7 @@ export function LabHud({
                             <div
                               key={p.player_id}
                               data-testid={`online-player-${p.player_id}`}
-                              className="flex items-center justify-between gap-1.5 rounded-[2px] bg-[#F4F8FF] border border-[#D6E4F7] px-2 py-1 app-mono text-[11px] text-[#0B1D3A]"
+                              className="flex items-center justify-between gap-1.5 rounded-[2px] bg-white/5 border border-white/8 px-2 py-1 app-mono text-[11px] text-[#f4f5f7]"
                             >
                               <span className="inline-flex items-center gap-1.5 truncate min-w-0">
                                 <span
@@ -757,14 +756,14 @@ export function LabHud({
                                 {isSpeaking && (
                                   <span
                                     title="Sedang berbicara"
-                                    className="inline-flex items-center text-[#0E9F6E] shrink-0"
+                                    className="inline-flex items-center text-[#10b981] shrink-0"
                                   >
                                     <Mic className="w-3 h-3" aria-hidden="true" />
                                   </span>
                                 )}
                               </span>
                               <span className="inline-flex items-center gap-1.5 shrink-0">
-                                <span className="text-[10px] font-semibold text-[#0046A8]">
+                                <span className="text-[10px] font-semibold text-[#60a5fa]">
                                   {p.seated_pc_id ?? p.animation_state}
                                 </span>
                                 {!isSelf && (
@@ -785,8 +784,8 @@ export function LabHud({
                                     }
                                     className={`p-0.5 rounded-[2px] border cursor-pointer transition-colors ${
                                       isLocallyMuted
-                                        ? 'border-[#FCA5A5] bg-[#FEF2F2] text-[#DC2626]'
-                                        : 'border-[#BDD3F0] bg-white text-[#334E73] hover:text-[#0046A8]'
+                                        ? 'border-[#ef4444]/50 bg-[#dc2626]/20 text-[#fca5a5]'
+                                        : 'border-white/12 bg-white/5 text-[#cbd5e1] hover:text-white'
                                     }`}
                                   >
                                     {isLocallyMuted ? (
@@ -807,9 +806,15 @@ export function LabHud({
               )}
             </div>
 
-            <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-[3px] bg-white/95 border border-[#8EB6E8] p-1 shadow-[var(--shadow-md)]">
+            {/* Top-Right Low-Profile Obsidian Game Action Rail */}
+            <div className="pointer-events-auto flex flex-wrap items-center gap-0.5 rounded-[2px] bg-[#0a0d12]/78 border border-white/12 p-1 shadow-[0_8px_24px_rgba(0,0,0,0.48)]">
               {!pointerLocked && !isTouchDevice && !showTouchControls && (
-                <Button variant="primary" size="sm" onClick={onRequestPointerLock}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={onRequestPointerLock}
+                  className="!rounded-[2px] !bg-[#2563eb] hover:!bg-[#1d4ed8] !border-[#3b82f6]/50 !text-white"
+                >
                   <Lock className="w-3 h-3" aria-hidden="true" />
                   Kunci Kursor
                 </Button>
@@ -820,9 +825,9 @@ export function LabHud({
                   size="sm"
                   onClick={() => teleportToLocation('LAB')}
                   data-testid="hud-back-to-lab-btn"
-                  className="min-h-[34px] sm:min-h-0"
+                  className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none"
                 >
-                  <MapPin className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                  <MapPin className="w-3.5 h-3.5 text-[#60a5fa]" aria-hidden="true" />
                   <span>Kembali ke Lab</span>
                 </Button>
               ) : insideLabRoom ? (
@@ -832,9 +837,9 @@ export function LabHud({
                     size="sm"
                     onClick={focusWhiteboard}
                     data-testid="open-whiteboard-btn"
-                    className="min-h-[34px] sm:min-h-0"
+                    className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none"
                   >
-                    <PenTool className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                    <PenTool className="w-3.5 h-3.5 text-[#cbd5e1]" aria-hidden="true" />
                     <span className="hidden min-[440px]:inline">Papan Tulis</span>
                     <span className="min-[440px]:hidden">Papan</span>
                   </Button>
@@ -843,11 +848,11 @@ export function LabHud({
                     size="sm"
                     onClick={() => setLocatorOpen(true)}
                     data-testid="toggle-locator-btn"
-                    className="min-h-[34px] sm:min-h-0"
+                    className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none"
                   >
-                    <Grid2x2 className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                    <Grid2x2 className="w-3.5 h-3.5 text-[#cbd5e1]" aria-hidden="true" />
                     <span>Denah PC</span>
-                    <Kbd className="hidden sm:inline-flex">Tab</Kbd>
+                    <Kbd className="hidden sm:inline-flex !bg-white/10 !border-white/15 !text-white/80">Tab</Kbd>
                   </Button>
                 </>
               ) : null}
@@ -861,16 +866,20 @@ export function LabHud({
                 data-testid="toggle-camera-mode-btn"
                 aria-pressed={cameraMode === 'TPP'}
                 aria-label={`Ubah mode kamera (saat ini ${cameraMode})`}
-                className="min-h-[34px] sm:min-h-0"
+                className={`min-h-[34px] sm:min-h-0 !rounded-[2px] !shadow-none ${
+                  cameraMode === 'TPP'
+                    ? '!bg-[#2563eb] !border-[#3b82f6]/50 !text-white'
+                    : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white'
+                }`}
               >
                 <Camera
                   className={`w-3.5 h-3.5 ${
-                    cameraMode === 'TPP' ? 'text-white' : 'text-[#0046A8]'
+                    cameraMode === 'TPP' ? 'text-white' : 'text-[#cbd5e1]'
                   }`}
                   aria-hidden="true"
                 />
                 <span>{cameraMode}</span>
-                <Kbd className="hidden sm:inline-flex">C</Kbd>
+                <Kbd className="hidden sm:inline-flex !bg-white/10 !border-white/15 !text-white/80">C</Kbd>
               </Button>
               <Button
                 variant={perfStatsOpen ? 'primary' : 'secondary'}
@@ -882,16 +891,20 @@ export function LabHud({
                 data-testid="toggle-perf-stats-btn"
                 aria-pressed={perfStatsOpen}
                 aria-label="Toggle Performance Stats & Logs (F3)"
-                className="min-h-[34px] sm:min-h-0"
+                className={`min-h-[34px] sm:min-h-0 !rounded-[2px] !shadow-none ${
+                  perfStatsOpen
+                    ? '!bg-[#2563eb] !border-[#3b82f6]/50 !text-white'
+                    : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white'
+                }`}
               >
                 <Activity
                   className={`w-3.5 h-3.5 ${
-                    perfStatsOpen ? 'text-white' : 'text-[#0046A8]'
+                    perfStatsOpen ? 'text-white' : 'text-[#cbd5e1]'
                   }`}
                   aria-hidden="true"
                 />
                 <span>Perf</span>
-                <Kbd className="hidden sm:inline-flex">F3</Kbd>
+                <Kbd className="hidden sm:inline-flex !bg-white/10 !border-white/15 !text-white/80">F3</Kbd>
               </Button>
               <div className="relative">
                 <Button
@@ -906,26 +919,30 @@ export function LabHud({
                   data-testid="toggle-emote-btn"
                   aria-expanded={emoteMenuOpen}
                   aria-label="Pilih emote avatar 3D"
-                  className="min-h-[34px] sm:min-h-0"
+                  className={`min-h-[34px] sm:min-h-0 !rounded-[2px] !shadow-none ${
+                    emoteMenuOpen || activeEmote !== null
+                      ? '!bg-[#2563eb] !border-[#3b82f6]/50 !text-white'
+                      : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white'
+                  }`}
                 >
                   <Hand
                     className={`w-3.5 h-3.5 ${
-                      emoteMenuOpen || activeEmote !== null ? 'text-white' : 'text-[#0046A8]'
+                      emoteMenuOpen || activeEmote !== null ? 'text-white' : 'text-[#cbd5e1]'
                     }`}
                     aria-hidden="true"
                   />
                   <span>{activeEmoteSpec ? activeEmoteSpec.shortTag : 'Emote'}</span>
-                  <Kbd className="hidden sm:inline-flex">1-4</Kbd>
+                  <Kbd className="hidden sm:inline-flex !bg-white/10 !border-white/15 !text-white/80">1-4</Kbd>
                 </Button>
 
                 {emoteMenuOpen && (
                   <div
                     data-testid="emote-picker-bar"
-                    className="absolute right-0 top-full mt-1.5 z-30 w-64 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white border border-[#8EB6E8] shadow-[var(--shadow-lg)] overflow-hidden modal-panel-enter"
+                    className="absolute right-0 top-full mt-1.5 z-30 w-64 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/96 border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.72)] overflow-hidden modal-panel-enter"
                   >
-                    <div className="bg-[#0046A8] px-3 py-1.5 text-[11px] font-semibold text-white flex items-center justify-between">
+                    <div className="bg-[#0e131b] border-b border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#f4f5f7] flex items-center justify-between">
                       <span>Emote &amp; Aksi Avatar</span>
-                      <span className="app-mono text-[10px] text-[#DBEAFE]">Tombol 1-4</span>
+                      <span className="app-mono text-[10px] text-[#94a3b8]">Tombol 1-4</span>
                     </div>
                     <div className="p-2 space-y-1">
                       {PLAYER_EMOTES.map((item) => {
@@ -942,8 +959,8 @@ export function LabHud({
                             }}
                             className={`w-full flex items-center justify-between gap-2 rounded-[2px] border px-2.5 py-2 text-left transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-[#0046A8] border-[#0046A8] text-white'
-                                : 'bg-[#F4F8FF] border-[#D6E4F7] text-[#0B1D3A] hover:border-[#0B66E4] hover:bg-[#EAF2FF]'
+                                ? 'bg-[#2563eb] border-[#3b82f6]/60 text-white'
+                                : 'bg-white/5 border-white/8 text-[#f4f5f7] hover:border-white/20 hover:bg-white/10'
                             }`}
                           >
                             <div className="min-w-0">
@@ -952,19 +969,13 @@ export function LabHud({
                               </div>
                               <div
                                 className={`text-[10.5px] leading-tight mt-0.5 ${
-                                  isSelected ? 'text-[#DBEAFE]' : 'text-[#526C91]'
+                                  isSelected ? 'text-[#dbeafe]' : 'text-[#8b95a5]'
                                 }`}
                               >
                                 {item.description}
                               </div>
                             </div>
-                            <Kbd
-                              className={
-                                isSelected
-                                  ? 'bg-white/15 border-white/40 text-white shrink-0'
-                                  : 'shrink-0'
-                              }
-                            >
+                            <Kbd className="!bg-white/10 !border-white/20 !text-white shrink-0">
                               {item.key}
                             </Kbd>
                           </button>
@@ -978,7 +989,7 @@ export function LabHud({
                             soundEngine.playKeyPress();
                             setActiveEmote(null);
                           }}
-                          className="w-full rounded-[2px] border border-[#FCA5A5] bg-[#FEF2F2] hover:bg-[#FEE2E2] px-2.5 py-1.5 text-[11px] font-semibold text-[#B91C1C] cursor-pointer"
+                          className="w-full rounded-[2px] border border-[#ef4444]/40 bg-[#dc2626]/20 hover:bg-[#dc2626]/30 px-2.5 py-1.5 text-[11px] font-semibold text-[#fca5a5] cursor-pointer transition-colors"
                         >
                           Hentikan Emote
                         </button>
@@ -988,6 +999,7 @@ export function LabHud({
                 )}
               </div>
               <VoiceControlWidget
+                hudTheme="game"
                 onBeforeOpen={() => {
                   setEmoteMenuOpen(false);
                   setOnlineListOpen(false);
@@ -1004,33 +1016,37 @@ export function LabHud({
                     ? `Buka obrolan (${unreadChatCount} pesan belum dibaca)`
                     : 'Buka obrolan lab'
                 }
-                className="relative min-h-[34px] sm:min-h-0"
+                className={`relative min-h-[34px] sm:min-h-0 !rounded-[2px] !shadow-none ${
+                  chatOpen
+                    ? '!bg-[#2563eb] !border-[#3b82f6]/50 !text-white'
+                    : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white'
+                }`}
               >
                 <MessageSquare
-                  className={`w-3.5 h-3.5 ${chatOpen ? 'text-white' : 'text-[#0046A8]'}`}
+                  className={`w-3.5 h-3.5 ${chatOpen ? 'text-white' : 'text-[#cbd5e1]'}`}
                   aria-hidden="true"
                 />
                 <span>Chat</span>
                 {unreadChatCount > 0 && !chatOpen && (
                   <span
                     data-testid="chat-unread-badge"
-                    className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-[2px] bg-[#DC2626] text-white app-mono text-[10px] font-bold leading-none tabular-nums"
+                    className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-[2px] bg-[#dc2626] text-white app-mono text-[10px] font-bold leading-none tabular-nums"
                   >
                     {unreadChatCount > 99 ? '99+' : unreadChatCount}
                   </span>
                 )}
-                <Kbd className="hidden sm:inline-flex">T</Kbd>
+                <Kbd className="hidden sm:inline-flex !bg-white/10 !border-white/15 !text-white/80">T</Kbd>
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={pauseLab}
                 data-testid="pause-lab-btn"
-                className="min-h-[34px] sm:min-h-0"
+                className="min-h-[34px] sm:min-h-0 !rounded-[2px] !text-[#d4dae4] hover:!text-white hover:!bg-white/10"
               >
                 <Pause className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Menu</span>
-                <Kbd className="hidden sm:inline-flex">ESC</Kbd>
+                <Kbd className="hidden sm:inline-flex !bg-white/10 !border-white/15 !text-white/80">ESC</Kbd>
               </Button>
             </div>
           </div>
@@ -1040,19 +1056,19 @@ export function LabHud({
               <>
                 {hoveredTarget ? (
                   <div className="relative size-6 flex items-center justify-center">
-                    <span className="absolute top-0 left-0 size-2 border-t-2 border-l-2 border-[#0B66E4]" />
-                    <span className="absolute top-0 right-0 size-2 border-t-2 border-r-2 border-[#0B66E4]" />
-                    <span className="absolute bottom-0 left-0 size-2 border-b-2 border-l-2 border-[#0B66E4]" />
-                    <span className="absolute bottom-0 right-0 size-2 border-b-2 border-r-2 border-[#0B66E4]" />
-                    <span className="size-1.5 rounded-full bg-white ring-1 ring-[#0046A8]" />
+                    <span className="absolute top-0 left-0 size-2 border-t-2 border-l-2 border-[#f59e0b]" />
+                    <span className="absolute top-0 right-0 size-2 border-t-2 border-r-2 border-[#f59e0b]" />
+                    <span className="absolute bottom-0 left-0 size-2 border-b-2 border-l-2 border-[#f59e0b]" />
+                    <span className="absolute bottom-0 right-0 size-2 border-b-2 border-r-2 border-[#f59e0b]" />
+                    <span className="size-1 rounded-full bg-white shadow-[0_0_4px_rgba(0,0,0,0.9)]" />
                   </div>
                 ) : (
-                  <div className="size-1.5 rounded-full bg-white ring-2 ring-[#0A1D3D]/80 shadow-sm" />
+                  <div className="size-1.5 rounded-full bg-white/90 ring-1 ring-black/75 shadow-sm" />
                 )}
 
                 {hoveredTarget && (
                   <div
-                    className="mt-4 px-3 py-1.5 rounded-[2px] bg-white/95 border border-[#0046A8] text-[12px] font-semibold text-[#0B1D3A] app-mono shadow-[var(--shadow-md)] modal-panel-enter"
+                    className="mt-4 px-3 py-1.5 rounded-[2px] bg-[#0a0d12]/88 border border-white/20 border-t-[#f59e0b] text-[12px] font-semibold text-[#f4f5f7] app-mono shadow-[0_10px_28px_rgba(0,0,0,0.62)] modal-panel-enter"
                     data-testid="interaction-prompt"
                   >
                     {hoveredTarget.actionHint}
@@ -1113,10 +1129,10 @@ export function LabHud({
                 interactionMode === 'BETUAH_SEAT') && (
                 <div
                   data-testid="betuah-tv-controls"
-                  className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white/95 border border-[#8EB6E8] px-2.5 sm:px-3 py-1.5 shadow-[var(--shadow-lg)] modal-panel-enter"
+                  className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/88 border border-white/15 px-2.5 sm:px-3 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.6)] modal-panel-enter text-[#f4f5f7]"
                 >
-                  <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-[11.5px] font-semibold text-[#0B1D3A]">
-                    <Tv className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />
+                  <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-[11.5px] font-semibold text-[#f4f5f7]">
+                    <Tv className="w-3.5 h-3.5 text-[#60a5fa]" aria-hidden="true" />
                     <span className="app-mono max-w-[160px] truncate">
                       {!betuahTvPoweredOn
                         ? 'TV Dinding L2 (Mati)'
@@ -1203,13 +1219,13 @@ export function LabHud({
             {nearExitPortal && (
               <div
                 data-testid="exit-location-popup"
-                className="pointer-events-auto inline-flex items-center gap-2.5 sm:gap-3 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white/95 border-2 border-[#0046A8] px-3 sm:px-3.5 py-2 shadow-[var(--shadow-lg)] modal-panel-enter"
+                className="pointer-events-auto inline-flex items-center gap-2.5 sm:gap-3 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/90 border border-white/15 border-l-[3px] border-l-[#2563eb] px-3 sm:px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.65)] modal-panel-enter"
               >
                 <div className="flex flex-col leading-tight min-w-0">
-                  <span className="app-mono text-[10px] font-bold uppercase tracking-wider text-[#334E73]">
+                  <span className="app-mono text-[10px] font-bold uppercase tracking-wider text-[#94a3b8]">
                     {activeLocation === 'LAB' ? 'Gerbang Pos Satpam' : 'Pintu Masuk Betuah'}
                   </span>
-                  <span className="text-[11.5px] sm:text-[12px] font-semibold text-[#0B1D3A] truncate">
+                  <span className="text-[11.5px] sm:text-[12px] font-semibold text-[#f4f5f7] truncate">
                     {activeLocation === 'LAB'
                       ? 'Pergi ke Warmindo Betuah'
                       : 'Kembali ke ruang praktikum'}
@@ -1252,36 +1268,36 @@ export function LabHud({
             {interactionMode === 'BETUAH_SEAT' ? (
               <div
                 data-testid="betuah-seat-hud"
-                className={`pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white/95 border-2 px-3 sm:px-3.5 py-1.5 text-[11.5px] font-medium text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter ${
-                  activeLocation === 'LAB' ? 'border-[#0046A8]' : 'border-[#991B1B]'
+                className={`pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/88 border border-white/15 border-l-[3px] px-3 sm:px-3.5 py-1.5 text-[11.5px] font-medium text-[#f4f5f7] shadow-[0_10px_28px_rgba(0,0,0,0.6)] modal-panel-enter ${
+                  activeLocation === 'LAB' ? 'border-l-[#2563eb]' : 'border-l-[#dc2626]'
                 }`}
               >
                 <span
                   className={`app-mono font-bold ${
-                    activeLocation === 'LAB' ? 'text-[#0046A8]' : 'text-[#991B1B]'
+                    activeLocation === 'LAB' ? 'text-[#60a5fa]' : 'text-[#fca5a5]'
                   }`}
                 >
                   {activeLocation === 'LAB'
                     ? 'Mode Duduk · Ruang Kelas L2 UNIKOM'
                     : `Mode Duduk · Lantai ${betuahFloor}`}
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[#cbd5e1]">
                   {showTouchControls ? (
-                    <span className="text-[#334E73]">Geser layar untuk melihat sekitar</span>
+                    <span>Geser layar untuk melihat sekitar</span>
                   ) : (
                     <>
-                      <Kbd>Mouse</Kbd> Lihat Sekitar
+                      <Kbd className="!bg-white/10 !border-white/15 !text-white">Mouse</Kbd> Lihat Sekitar
                     </>
                   )}
                 </span>
                 {!showTouchControls && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Kbd>WASD / E / Space / ESC</Kbd> Berdiri
+                  <span className="inline-flex items-center gap-1.5 text-[#cbd5e1]">
+                    <Kbd className="!bg-white/10 !border-white/15 !text-white">WASD / E / Space / ESC</Kbd> Berdiri
                   </span>
                 )}
                 {!showTouchControls && betuahFloor === 2 && betuahTvPoweredOn && (
-                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                    <Kbd>N</Kbd> Next Channel
+                  <span className="inline-flex items-center gap-1.5 text-[#60a5fa] font-semibold">
+                    <Kbd className="!bg-white/10 !border-white/15 !text-white">N</Kbd> Next Channel
                   </span>
                 )}
                 {seatedNearbyPlacedFood && (() => {
@@ -1296,12 +1312,12 @@ export function LabHud({
                         soundEngine.playEatSip(spec.isDrink);
                         eatPlacedBetuahFood(seatedNearbyPlacedFood.id);
                       }}
-                      className="min-h-[38px] sm:min-h-0 border-[#991B1B] text-[#991B1B]"
+                      className="min-h-[38px] sm:min-h-0 !bg-[#dc2626]/20 hover:!bg-[#dc2626]/35 !border-[#ef4444]/50 !text-[#fecaca]"
                     >
                       <span>
                         {spec.isDrink ? 'Minum' : 'Makan'} {spec.shortLabel} ({seatedNearbyPlacedFood.bitesLeft}/{spec.bites})
                       </span>
-                      <Kbd className="hidden sm:inline-flex">F</Kbd>
+                      <Kbd className="hidden sm:inline-flex !bg-white/10 !border-white/20 !text-white">F</Kbd>
                     </Button>
                   );
                 })()}
@@ -1313,7 +1329,7 @@ export function LabHud({
                     leaveBetuahSeat();
                   }}
                   data-testid="betuah-stand-btn"
-                  className="min-h-[40px] sm:min-h-0"
+                  className="min-h-[40px] sm:min-h-0 !rounded-[2px]"
                 >
                   Berdiri
                 </Button>
@@ -1321,142 +1337,153 @@ export function LabHud({
             ) : ridingMotorcycle ? (
               <div
                 data-testid="motorcycle-riding-hud"
-                className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 max-w-[calc(100vw-1.5rem)] rounded-[3px] bg-white/95 border-2 border-[#0046A8] px-3 sm:px-3.5 py-1.5 text-[11px] font-medium text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter"
+                className="pointer-events-auto self-end inline-flex flex-wrap items-center gap-3 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/88 border border-white/15 px-3.5 py-2 text-[11px] font-medium text-[#f4f5f7] shadow-[0_12px_32px_rgba(0,0,0,0.68)] modal-panel-enter"
               >
-                <span
-                  data-testid="motorcycle-speed-readout"
-                  className={`inline-flex items-baseline gap-1 px-2 py-0.5 rounded-[2px] app-mono font-bold tabular-nums ${
-                    ridingMotorcycle.boosting
-                      ? 'bg-[#D97706] text-white'
-                      : 'bg-[#0046A8] text-white'
-                  }`}
-                >
-                  <span className="text-[13px] leading-none">{ridingMotorcycle.speedKmh}</span>
-                  <span className="text-[9.5px] opacity-90">km/h</span>
-                </span>
-                <span className="app-mono text-[11px] font-bold text-[#0046A8]">
-                  {ridingMotorcycle.label}
-                </span>
+                <div className="flex flex-col min-w-[104px]">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span
+                      data-testid="motorcycle-speed-readout"
+                      className={`inline-flex items-baseline gap-1 app-mono font-extrabold tabular-nums ${
+                        ridingMotorcycle.boosting ? 'text-[#fbbf24]' : 'text-white'
+                      }`}
+                    >
+                      <span className="text-[22px] leading-none tracking-tight">
+                        {ridingMotorcycle.speedKmh}
+                      </span>
+                      <span className="text-[9.5px] text-[#94a3b8] uppercase">km/h</span>
+                    </span>
+                    <span className="app-mono text-[9.5px] font-semibold text-[#94a3b8] truncate max-w-[90px]">
+                      {ridingMotorcycle.label}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full rounded-[1px] bg-white/10 overflow-hidden">
+                    <div
+                      className={`h-full transition-[width,background-color] duration-100 ${
+                        ridingMotorcycle.boosting ? 'bg-[#f59e0b]' : 'bg-[#22c55e]'
+                      }`}
+                      style={{
+                        width: `${Math.min(100, Math.max(6, Math.round((ridingMotorcycle.speedKmh / 90) * 100)))}%`,
+                      }}
+                    />
+                  </div>
+                </div>
                 {!showTouchControls && (
-                  <>
-                    <span className="inline-flex items-center gap-1">
-                      <Kbd>W/S</Kbd> Gas·Rem
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Kbd>A/D</Kbd> Belok
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Kbd>Shift</Kbd> Ngebut
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Kbd>Space</Kbd> Rem
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Kbd>H</Kbd> Klakson
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Kbd>C</Kbd> {cameraMode === 'TPP' ? 'FPS' : 'TPP'}
-                    </span>
-                  </>
+                  <div className="hidden md:flex items-center gap-2 text-[10px] app-mono text-[#94a3b8] border-l border-white/10 pl-3">
+                    <span>WASD Kemudi</span>
+                    <span>·</span>
+                    <span>Shift Boost</span>
+                    <span>·</span>
+                    <span>Space Rem</span>
+                  </div>
                 )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => soundEngine.playBikeHorn()}
-                  data-testid="motorcycle-horn-btn"
-                  className="min-h-[34px] sm:min-h-0"
-                >
-                  Klakson
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => requestDismountMotorcycle()}
-                  data-testid="motorcycle-dismount-btn"
-                  className="min-h-[34px] sm:min-h-0"
-                >
-                  <span>Turun</span>
-                  {!showTouchControls && <Kbd className="bg-white/15 border-white/40 text-white">E</Kbd>}
-                </Button>
+                <div className="flex items-center gap-1.5 border-l border-white/10 pl-2.5">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => soundEngine.playBikeHorn()}
+                    data-testid="motorcycle-horn-btn"
+                    className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-white/8 hover:!bg-white/15 !border-white/15 !text-[#e2e6ee]"
+                  >
+                    Klakson
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => requestDismountMotorcycle()}
+                    data-testid="motorcycle-dismount-btn"
+                    className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-[#2563eb] hover:!bg-[#1d4ed8]"
+                  >
+                    <span>Turun</span>
+                    {!showTouchControls && <Kbd className="!bg-white/15 !border-white/30 !text-white">E</Kbd>}
+                  </Button>
+                </div>
               </div>
             ) : !showTouchControls ? (
-              <div className="inline-flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 rounded-[3px] bg-white/95 border border-[#8EB6E8] px-3.5 py-1.5 text-[11px] font-medium text-[#0B1D3A] shadow-[var(--shadow-md)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>WASD</Kbd> Jalan
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>Shift</Kbd> Lari
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>Klik / E</Kbd> Interaksi
-                </span>
-                {heldUsbPcId && (
-                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                    <Kbd>G</Kbd> Taruh USB
+              <div className="w-full flex flex-col items-center gap-1.5">
+                {/* Contextual held-item action bar (appears ONLY when holding an item or watching Betuah TV) */}
+                {(heldUsbPcId ||
+                  heldCabinetItem ||
+                  heldAcRemote ||
+                  heldBetuahFood ||
+                  (activeLocation === 'BETUAH' && betuahFloor === 2 && betuahTvPoweredOn)) && (
+                  <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-[2px] bg-[#0a0d12]/86 border border-white/15 px-3 py-1.5 text-[11px] font-medium text-[#f4f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+                    {heldUsbPcId && (
+                      <span className="inline-flex items-center gap-1.5 text-[#60a5fa] font-semibold">
+                        <Kbd className="!bg-white/10 !border-white/15 !text-white">G</Kbd> Taruh USB
+                      </span>
+                    )}
+                    {!heldUsbPcId && heldCabinetItem && (
+                      <span className="inline-flex items-center gap-1.5 text-[#60a5fa] font-semibold">
+                        <Kbd className="!bg-white/10 !border-white/15 !text-white">G</Kbd> Simpan Alat
+                      </span>
+                    )}
+                    {!heldUsbPcId && !heldCabinetItem && heldAcRemote && (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 text-[#60a5fa] font-semibold">
+                          <Kbd className="!bg-white/10 !border-white/15 !text-white">Scroll</Kbd> Suhu AC
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[#60a5fa] font-semibold">
+                          <Kbd className="!bg-white/10 !border-white/15 !text-white">R</Kbd> Daya
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[#60a5fa] font-semibold">
+                          <Kbd className="!bg-white/10 !border-white/15 !text-white">F</Kbd> Swing
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[#60a5fa] font-semibold">
+                          <Kbd className="!bg-white/10 !border-white/15 !text-white">G</Kbd> Simpan Remote
+                        </span>
+                      </>
+                    )}
+                    {!heldUsbPcId && !heldCabinetItem && !heldAcRemote && heldBetuahFood && (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 text-[#fbbf24] font-semibold">
+                          <Kbd className="!bg-white/10 !border-white/15 !text-white">F</Kbd>{' '}
+                          {getBetuahMenuItem(heldBetuahFood)?.isDrink ? 'Minum' : 'Makan'}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[#f4f5f7] font-semibold">
+                          <Kbd className="!bg-white/10 !border-white/15 !text-white">Q</Kbd> Lempar
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-[#f4f5f7] font-semibold">
+                          <Kbd className="!bg-white/10 !border-white/15 !text-white">G</Kbd> Taruh
+                        </span>
+                      </>
+                    )}
+                    {activeLocation === 'BETUAH' && betuahFloor === 2 && betuahTvPoweredOn && (
+                      <span className="inline-flex items-center gap-1.5 text-[#60a5fa] font-semibold">
+                        <Kbd className="!bg-white/10 !border-white/15 !text-white">N</Kbd> Next Channel
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Whisper-quiet frameless bottom-right game micro-hints (no 10-button white instruction wall!) */}
+                <div className="self-end inline-flex items-center gap-3 px-1 text-[10.5px] app-mono font-medium text-white/85 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                  {insideLabRoom && (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="px-1 py-0.5 rounded-[2px] bg-[#0a0d12]/75 border border-white/15 text-[9.5px] text-white">
+                        Tab
+                      </span>
+                      Denah PC
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1 py-0.5 rounded-[2px] bg-[#0a0d12]/75 border border-white/15 text-[9.5px] text-white">
+                      M
+                    </span>
+                    Peta
                   </span>
-                )}
-                {!heldUsbPcId && heldCabinetItem && (
-                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                    <Kbd>G</Kbd> Simpan Alat
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1 py-0.5 rounded-[2px] bg-[#0a0d12]/75 border border-white/15 text-[9.5px] text-white">
+                      C
+                    </span>
+                    Kamera
                   </span>
-                )}
-                {!heldUsbPcId && !heldCabinetItem && heldAcRemote && (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                      <Kbd>Scroll</Kbd> Suhu AC
+                  <span className="inline-flex items-center gap-1">
+                    <span className="px-1 py-0.5 rounded-[2px] bg-[#0a0d12]/75 border border-white/15 text-[9.5px] text-white">
+                      ESC
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                      <Kbd>R</Kbd> Daya
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                      <Kbd>F</Kbd> Swing
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                      <Kbd>G</Kbd> Simpan Remote
-                    </span>
-                  </>
-                )}
-                {!heldUsbPcId && !heldCabinetItem && !heldAcRemote && heldBetuahFood && (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 text-[#991B1B] font-semibold">
-                      <Kbd>F</Kbd> {getBetuahMenuItem(heldBetuahFood)?.isDrink ? 'Minum' : 'Makan'}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[#991B1B] font-semibold">
-                      <Kbd>Q</Kbd> Lempar
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[#991B1B] font-semibold">
-                      <Kbd>G</Kbd> Taruh
-                    </span>
-                  </>
-                )}
-                {activeLocation === 'BETUAH' && betuahFloor === 2 && betuahTvPoweredOn && (
-                  <span className="inline-flex items-center gap-1.5 text-[#0046A8] font-semibold">
-                    <Kbd>N</Kbd> Next Channel
+                    Menu
                   </span>
-                )}
-                {insideLabRoom && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Kbd>Tab</Kbd> Denah PC
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>Space</Kbd> Lompat
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>C</Kbd> {cameraMode === 'TPP' ? 'FPS' : 'TPP'}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>1-4</Kbd> Emote
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>T</Kbd> Chat
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>Z</Kbd> Map
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Kbd>ESC</Kbd> Menu
-                </span>
+                </div>
               </div>
             ) : null}
           </div>

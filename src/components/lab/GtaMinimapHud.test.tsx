@@ -5,6 +5,7 @@ import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
 import {
   GtaMinimapHud,
+  computeGpsRoutePoints,
   getMinimapZoneLabel,
   worldToRadarLocal,
 } from './GtaMinimapHud';
@@ -54,6 +55,13 @@ describe('GtaMinimapHud', () => {
     expect(getMinimapZoneLabel('BETUAH', 40, 1.66, 0, 1, false)).toBe('WARMINDO BETUAH · L1');
     expect(getMinimapZoneLabel('BETUAH', 40, 5.0, -10, 2, true)).toBe('BETUAH NIGHT CLUB');
     expect(getMinimapZoneLabel('BETUAH', 120, 1.66, 0, 1, false)).toBe('PLAZA GEDUNG UNIKOM');
+
+    // Updated Jl. Dipati Ukur 1:1 landmarks
+    expect(getMinimapZoneLabel('LAB', -50.0, 1.66, -239.6, 1, false)).toBe('WARMINDO BETUAH · L1');
+    expect(getMinimapZoneLabel('LAB', -22.0, 1.66, -153.0, 1, false)).toBe('INDOMARET DIPATIUKUR 85');
+    expect(getMinimapZoneLabel('LAB', -22.0, 1.66, -135.0, 1, false)).toBe('RICHEESE FACTORY');
+    expect(getMinimapZoneLabel('LAB', -23.0, 1.66, -185.0, 1, false)).toBe('TOMORO COFFEE');
+    expect(getMinimapZoneLabel('LAB', -23.0, 1.66, -204.0, 1, false)).toBe("FOUR C'S & RARAYSAE");
   });
 
   it('renders in ROAMING mode, toggles zoom on click or KeyZ, and hides in WORKSTATION or chatOpen', async () => {
@@ -181,5 +189,43 @@ describe('GtaMinimapHud', () => {
     });
     expect(useLabStore.getState().playerWasted).toBe(true);
     expect(screen.queryByTestId('gta-minimap-hud')).not.toBeInTheDocument();
+  });
+
+  it('sets and clears an active GPS waypoint from Legend, shows live distance on minimap, and computes road route', async () => {
+    const user = userEvent.setup();
+    useLabStore.setState({
+      interactionMode: 'ROAMING',
+      activeLocation: 'LAB',
+      locatorOpen: false,
+      chatOpen: false,
+    });
+
+    const route = computeGpsRoutePoints(0, 0, -54, -239.6);
+    expect(route.length).toBeGreaterThanOrEqual(4);
+    expect(route[0]).toEqual({ x: 0, z: 0 });
+    expect(route[route.length - 1]).toEqual({ x: -54, z: -239.6 });
+
+    render(
+      <GtaMinimapHud getPlayerTelemetry={() => ({ x: -38.5, y: 1.66, z: -42.0, yaw: 0 })} />
+    );
+
+    fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
+    expect(screen.getByTestId('gta-full-map-modal')).toBeInTheDocument();
+
+    // Filter Legend to Kuliner and set GPS waypoint to TOMORO COFFEE
+    await user.click(screen.getByRole('button', { name: 'Kuliner' }));
+    const tomoroBtn = screen.getByRole('button', { name: /TOMORO COFFEE/i });
+    await user.click(tomoroBtn);
+    expect(tomoroBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('gta-map-clear-waypoint-btn')).toBeInTheDocument();
+
+    // Close map and verify live waypoint chip on minimap
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    expect(screen.getByTestId('minimap-waypoint-chip')).toHaveTextContent(/\d+m/);
+
+    // Reopen map and clear GPS waypoint
+    fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
+    await user.click(screen.getByTestId('gta-map-clear-waypoint-btn'));
+    expect(screen.queryByTestId('gta-map-clear-waypoint-btn')).not.toBeInTheDocument();
   });
 });

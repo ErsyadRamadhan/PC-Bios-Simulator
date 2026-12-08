@@ -29,9 +29,14 @@ export const VOICE_SPATIAL_MODE_OPTIONS: readonly { value: VoiceSpatialMode; lab
 
 export interface VoiceControlWidgetProps {
   onBeforeOpen?: () => void;
+  hudTheme?: 'light' | 'game';
 }
 
-export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {}) {
+export function VoiceControlWidget({
+  onBeforeOpen,
+  hudTheme = 'light',
+}: VoiceControlWidgetProps = {}) {
+  const isGameHud = hudTheme === 'game';
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pttHintVisible, setPttHintVisible] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -112,7 +117,12 @@ export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {
 
   let primaryLabel = 'Voice OFF';
   let primaryVariant: 'primary' | 'secondary' | 'destructiveSolid' = 'secondary';
-  let iconNode = <Headphones className="w-3.5 h-3.5 text-[#0046A8]" aria-hidden="true" />;
+  let iconNode = (
+    <Headphones
+      className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#cbd5e1]' : 'text-[#0046A8]'}`}
+      aria-hidden="true"
+    />
+  );
 
   if (voiceDeafened) {
     primaryLabel = 'Deafen';
@@ -121,13 +131,24 @@ export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {
   } else if (!joined) {
     primaryLabel = 'Voice OFF';
     primaryVariant = 'secondary';
-    iconNode = <Headphones className="w-3.5 h-3.5 text-[#526C91]" aria-hidden="true" />;
+    iconNode = (
+      <Headphones
+        className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#8b95a5]' : 'text-[#526C91]'}`}
+        aria-hidden="true"
+      />
+    );
   } else if (role === 'LISTENER' || !micEnabled) {
     primaryLabel = 'Dengar';
     primaryVariant = 'secondary';
     iconNode = (
       <Headphones
-        className={`w-3.5 h-3.5 ${speakingPeerCount > 0 ? 'text-[#0E9F6E]' : 'text-[#0046A8]'}`}
+        className={`w-3.5 h-3.5 ${
+          speakingPeerCount > 0
+            ? 'text-[#10b981]'
+            : isGameHud
+              ? 'text-[#e2e6ee]'
+              : 'text-[#0046A8]'
+        }`}
         aria-hidden="true"
       />
     );
@@ -139,7 +160,12 @@ export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {
     } else {
       primaryLabel = 'PTT';
       primaryVariant = 'secondary';
-      iconNode = <MicOff className="w-3.5 h-3.5 text-[#526C91]" aria-hidden="true" />;
+      iconNode = (
+        <MicOff
+          className={`w-3.5 h-3.5 ${isGameHud ? 'text-[#8b95a5]' : 'text-[#526C91]'}`}
+          aria-hidden="true"
+        />
+      );
     }
   } else if (!micMuted) {
     primaryLabel = 'Mic ON';
@@ -153,7 +179,7 @@ export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {
   } else {
     primaryLabel = 'Mic OFF';
     primaryVariant = 'secondary';
-    iconNode = <MicOff className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />;
+    iconNode = <MicOff className="w-3.5 h-3.5 text-[#ef4444]" aria-hidden="true" />;
   }
 
   const statusPillText = voiceDeafened
@@ -213,6 +239,10 @@ export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {
                   : 'Nyalakan mikrofon voice chat'
         }
         className={`relative min-h-[34px] sm:min-h-0 ${
+          isGameHud && primaryVariant === 'secondary'
+            ? '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none'
+            : ''
+        } ${
           isTransmitting && (localSpeaking || pttActive)
             ? 'ring-2 ring-[#10B981]/70 bg-[#047857] hover:bg-[#065F46] border-[#059669]'
             : ''
@@ -220,7 +250,15 @@ export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {
       >
         {iconNode}
         <span className="hidden min-[440px]:inline">{primaryLabel}</span>
-        {joined && !voiceDeafened && <Kbd className="hidden sm:inline-flex">V</Kbd>}
+        {joined && !voiceDeafened && (
+          <Kbd
+            className={`hidden sm:inline-flex ${
+              isGameHud ? '!bg-white/10 !border-white/15 !text-white/80' : ''
+            }`}
+          >
+            V
+          </Kbd>
+        )}
         {isTransmitting && (
           <span
             aria-hidden="true"
@@ -247,10 +285,16 @@ export function VoiceControlWidget({ onBeforeOpen }: VoiceControlWidgetProps = {
         data-testid="voice-settings-toggle-btn"
         aria-expanded={settingsOpen}
         aria-label="Pengaturan Voice Chat"
-        className="min-h-[34px] sm:min-h-0 px-1.5"
+        className={`min-h-[34px] sm:min-h-0 px-1.5 ${
+          isGameHud && !settingsOpen
+            ? '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none'
+            : ''
+        }`}
       >
         <SlidersHorizontal
-          className={`w-3.5 h-3.5 ${settingsOpen ? 'text-white' : 'text-[#0046A8]'}`}
+          className={`w-3.5 h-3.5 ${
+            settingsOpen ? 'text-white' : isGameHud ? 'text-[#cbd5e1]' : 'text-[#0046A8]'
+          }`}
           aria-hidden="true"
         />
       </Button>

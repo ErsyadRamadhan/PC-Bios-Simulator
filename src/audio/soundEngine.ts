@@ -1017,6 +1017,109 @@ class SoundEngine {
     osc.stop(now + 0.16);
   }
 
+  /** Metallic sheet-metal crunch, low chassis thud, and optional glass crackle on car crash. */
+  playCarCrashCrunch(intensity: number): void {
+    const vol = this.getVolume();
+    if (vol <= 0) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const clamped = Math.max(0.15, Math.min(1, Number.isFinite(intensity) ? intensity : 0.45));
+    const now = ctx.currentTime;
+
+    // 1. Deep low chassis impact thud (95Hz -> 28Hz)
+    const thudOsc = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thudOsc.type = 'triangle';
+    thudOsc.frequency.setValueAtTime(95 + clamped * 22, now);
+    thudOsc.frequency.exponentialRampToValueAtTime(28, now + 0.18);
+    thudGain.gain.setValueAtTime(0.001, now);
+    thudGain.gain.linearRampToValueAtTime((0.18 + clamped * 0.2) * vol, now + 0.008);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    thudOsc.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thudOsc.start(now);
+    thudOsc.stop(now + 0.26);
+
+    // 2. Bandpassed metallic sheet-metal crumple noise burst (0.22s)
+    const crunchDur = 0.22;
+    const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * crunchDur));
+    const crunchBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = crunchBuf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      const env = Math.pow(1 - i / sampleCount, 1.35);
+      // Gritty metallic clipping modulation
+      const grit = Math.sin(i * 0.17) * 0.35 + (Math.random() * 2 - 1);
+      data[i] = grit * env;
+    }
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = crunchBuf;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.setValueAtTime(1180 + clamped * 450, now);
+    band.frequency.exponentialRampToValueAtTime(420, now + crunchDur);
+    band.Q.value = 1.4;
+    const crunchGain = ctx.createGain();
+    crunchGain.gain.setValueAtTime((0.16 + clamped * 0.18) * vol, now);
+    crunchGain.gain.exponentialRampToValueAtTime(0.001, now + crunchDur);
+    noiseSrc.connect(band);
+    band.connect(crunchGain);
+    crunchGain.connect(ctx.destination);
+    noiseSrc.start(now);
+
+    // 3. Crisp high-frequency glass crackle on heavy impacts (>= 0.55)
+    if (clamped >= 0.55) {
+      const glassDur = 0.18;
+      const gSamples = Math.max(1, Math.floor(ctx.sampleRate * glassDur));
+      const glassBuf = ctx.createBuffer(1, gSamples, ctx.sampleRate);
+      const gData = glassBuf.getChannelData(0);
+      for (let i = 0; i < gSamples; i++) {
+        const spark = Math.random() > 0.82 ? (Math.random() * 2 - 1) : 0;
+        gData[i] = spark * Math.pow(1 - i / gSamples, 1.1);
+      }
+      const glassSrc = ctx.createBufferSource();
+      glassSrc.buffer = glassBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 3400;
+      const glassGain = ctx.createGain();
+      glassGain.gain.setValueAtTime(0.18 * clamped * vol, now + 0.015);
+      glassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.015 + glassDur);
+      glassSrc.connect(hp);
+      hp.connect(glassGain);
+      glassGain.connect(ctx.destination);
+      glassSrc.start(now + 0.015);
+    }
+  }
+
+  /** Crisp double metallic ratchet/wrench chime when repairing a damaged car. */
+  playCarRepair(): void {
+    const vol = this.getVolume();
+    if (vol <= 0) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [
+      { t: 0, freq: 720 },
+      { t: 0.09, freq: 1040 },
+    ];
+    for (const n of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(n.freq, now + n.t);
+      osc.frequency.exponentialRampToValueAtTime(n.freq * 1.18, now + n.t + 0.075);
+      gain.gain.setValueAtTime(0.001, now + n.t);
+      gain.gain.linearRampToValueAtTime(0.14 * vol, now + n.t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + n.t);
+      osc.stop(now + n.t + 0.12);
+    }
+  }
+
   private stopRemoteBikeEngineNodes(): void {
     if (this.remoteBikeOsc) {
       try {

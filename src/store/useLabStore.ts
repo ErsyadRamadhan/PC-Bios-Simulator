@@ -339,6 +339,7 @@ export interface RidingMotorcycleHudState {
   speedKmh: number;
   boosting: boolean;
   gear?: string;
+  integrity?: number;
 }
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
 export type TouchControlsMode = 'AUTO' | 'ON' | 'OFF';
@@ -469,6 +470,7 @@ export interface LabStoreState extends LabSettings {
   activeEmote: PlayerEmoteId | null;
   ridingMotorcycle: RidingMotorcycleHudState | null;
   dismountMotorcycleSeq: number;
+  repairCarSeq: number;
   sceneLoadProgress: SceneLoadProgress;
   hitsRadioStation: number;
   playerHealth: number;
@@ -653,6 +655,7 @@ export interface LabStoreActions {
   toggleEmote: (emote: PlayerEmoteId) => void;
   setRidingMotorcycle: (state: RidingMotorcycleHudState | null) => void;
   requestDismountMotorcycle: () => void;
+  requestRepairCar: () => void;
   applyPlayerDamage: (amount: number, cause?: string) => void;
   healPlayer: (amount: number) => void;
   respawnPlayerAtInitialSpawn: () => void;
@@ -767,6 +770,7 @@ export const useLabStore = create<LabStore>()(
       activeEmote: null,
       ridingMotorcycle: null,
       dismountMotorcycleSeq: 0,
+      repairCarSeq: 0,
       sceneLoadProgress: { ...INITIAL_SCENE_LOAD_PROGRESS },
       hitsRadioStation: 1,
       playerHealth: PLAYER_MAX_HEALTH,
@@ -1986,6 +1990,9 @@ export const useLabStore = create<LabStore>()(
       requestDismountMotorcycle: () =>
         set((s) => ({ dismountMotorcycleSeq: s.dismountMotorcycleSeq + 1 })),
 
+      requestRepairCar: () =>
+        set((s) => ({ repairCarSeq: s.repairCarSeq + 1 })),
+
       applyPlayerDamage: (amount, cause) =>
         set((s) => {
           if (s.playerWasted || s.interactionMode === 'START' || !Number.isFinite(amount) || amount <= 0) {
@@ -2213,6 +2220,7 @@ export const useLabStore = create<LabStore>()(
           activeEmote: null,
           ridingMotorcycle: null,
           dismountMotorcycleSeq: 0,
+          repairCarSeq: 0,
           sceneLoadProgress: { ...DEFAULT_SCENE_LOAD_PROGRESS },
           hitsRadioStation: 1,
           playerHealth: PLAYER_MAX_HEALTH,

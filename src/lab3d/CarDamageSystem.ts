@@ -1,0 +1,579 @@
+import * as THREE from 'three';
+
+export type CarDamageZone = 'FRONT' | 'REAR' | 'LEFT' | 'RIGHT';
+
+export interface CarDamageState {
+  integrity: number;
+  zoneDamage: Record<CarDamageZone, number>;
+  frontLeftLampBroken: boolean;
+  frontRightLampBroken: boolean;
+  rearLeftLampBroken: boolean;
+  rearRightLampBroken: boolean;
+  windshieldCracked: boolean;
+  hoodSmokeIntensity: number;
+  hitCount: number;
+}
+
+export interface CarImpactEvaluation {
+  applied: boolean;
+  integrityDelta: number;
+  dentStrength: number;
+  cabinDamage: number;
+  nextState: CarDamageState;
+}
+
+export function createInitialCarDamageState(): CarDamageState {
+  return {
+    integrity: 100,
+    zoneDamage: { FRONT: 0, REAR: 0, LEFT: 0, RIGHT: 0 },
+    frontLeftLampBroken: false,
+    frontRightLampBroken: false,
+    rearLeftLampBroken: false,
+    rearRightLampBroken: false,
+    windshieldCracked: false,
+    hoodSmokeIntensity: 0,
+    hitCount: 0,
+  };
+}
+
+/**
+ * Evaluates a car crash impact and returns updated damage state (integrity, zone crumple,
+ * broken headlights/taillights, cracked windshield, engine smoke, and heavy-crash cabin jolt).
+ */
+export function evaluateCarImpact(
+  state: CarDamageState,
+  impactSpeed: number,
+  zone: CarDamageZone,
+  localOffsetX = 0
+): CarImpactEvaluation {
+  const absSpeed = Math.abs(impactSpeed);
+  if (!Number.isFinite(absSpeed) || absSpeed < 3.0) {
+    return {
+      applied: false,
+      integrityDelta: 0,
+      dentStrength: 0,
+      cabinDamage: 0,
+      nextState: state,
+    };
+  }
+
+  const dentStrength = THREE.MathUtils.clamp((absSpeed - 2.6) / 14.5, 0.22, 1.0);
+  const integrityDelta = Math.round(THREE.MathUtils.clamp((absSpeed - 2.4) * 2.15, 4, 38));
+  const nextIntegrity = Math.max(0, state.integrity - integrityDelta);
+
+  const zoneDelta = THREE.MathUtils.clamp(dentStrength * 0.58, 0.14, 0.65);
+  const nextZoneDamage: Record<CarDamageZone, number> = {
+    ...state.zoneDamage,
+    [zone]: Math.min(1, state.zoneDamage[zone] + zoneDelta),
+  };
+
+  let frontLeftLampBroken = state.frontLeftLampBroken;
+  let frontRightLampBroken = state.frontRightLampBroken;
+  let rearLeftLampBroken = state.rearLeftLampBroken;
+  let rearRightLampBroken = state.rearRightLampBroken;
+
+  if (zone === 'FRONT' && nextZoneDamage.FRONT >= 0.34) {
+    if (localOffsetX <= 0.25) frontLeftLampBroken = true;
+    if (localOffsetX >= -0.25) frontRightLampBroken = true;
+  } else if (zone === 'REAR' && nextZoneDamage.REAR >= 0.34) {
+    if (localOffsetX <= 0.25) rearLeftLampBroken = true;
+    if (localOffsetX >= -0.25) rearRightLampBroken = true;
+  }
+
+  const windshieldCracked =
+    state.windshieldCracked || nextZoneDamage.FRONT >= 0.45 || nextIntegrity <= 52;
+
+  let hoodSmokeIntensity = state.hoodSmokeIntensity;
+  if (nextIntegrity <= 28 || nextZoneDamage.FRONT >= 0.85) {
+    hoodSmokeIntensity = Math.max(hoodSmokeIntensity, 1.0);
+  } else if (nextIntegrity <= 58 || nextZoneDamage.FRONT >= 0.55) {
+    hoodSmokeIntensity = Math.max(hoodSmokeIntensity, 0.45);
+  }
+
+  const cabinDamage =
+    absSpeed >= 7.5
+      ? Math.round(THREE.MathUtils.clamp((absSpeed - 6.8) * 1.65, 5, 22))
+      : 0;
+
+  return {
+    applied: true,
+    integrityDelta,
+    dentStrength,
+    cabinDamage,
+    nextState: {
+      integrity: nextIntegrity,
+      zoneDamage: nextZoneDamage,
+      frontLeftLampBroken,
+      frontRightLampBroken,
+      rearLeftLampBroken,
+      rearRightLampBroken,
+      windshieldCracked,
+      hoodSmokeIntensity,
+      hitCount: state.hitCount + 1,
+    },
+  };
+}
+
+/**
+ * Classifies an impact against another world point `(otherX, otherZ)` into the car's
+ * FRONT / REAR / LEFT / RIGHT zone and lateral offset (-1 left .. +1 right).
+ */
+export function classifyWorldImpactZone(
+  carX: number,
+  carZ: number,
+  carYaw: number,
+  otherX: number,
+  otherZ: number
+): { zone: CarDamageZone; localOffsetX: number } {
+  const dx = otherX - carX;
+  const dz = otherZ - carZ;
+  const fwdX = -Math.sin(carYaw);
+  const fwdZ = -Math.cos(carYaw);
+  const rightX = Math.cos(carYaw);
+  const rightZ = -Math.sin(carYaw);
+
+  const forwardProj = dx * fwdX + dz * fwdZ;
+  const rightProj = dx * rightX + dz * rightZ;
+  const localOffsetX = THREE.MathUtils.clamp(rightProj / 1.1, -1, 1);
+
+  if (Math.abs(forwardProj) >= Math.abs(rightProj) * 0.85) {
+    return {
+      zone: forwardProj >= 0 ? 'FRONT' : 'REAR',
+      localOffsetX,
+    };
+  }
+  return {
+    zone: rightProj >= 0 ? 'RIGHT' : 'LEFT',
+    localOffsetX,
+  };
+}
+
+function deterministicCreaseNoise(x: number, y: number, z: number): number {
+  const s = Math.sin(x * 19.37 + y * 31.13 + z * 13.71) * 43758.5453;
+  return (s - Math.floor(s)) * 2 - 1;
+}
+
+const MAX_CUMULATIVE_DENT = 0.42;
+
+/**
+ * Real-time 3D vertex crumple deformation ("penyok") on per-car bodywork BufferGeometries.
+ * Operates in the GLB `holder` coordinate frame (+Z front, -Z rear, +X left, -X right, y=0 ground).
+ * Preserves `origPositions` so cumulative dents stay strictly clamped and repairable.
+ */
+export function deformCarBodyGeometry(
+  geometries: readonly THREE.BufferGeometry[],
+  zone: CarDamageZone,
+  localOffsetX: number,
+  dentStrength: number,
+  carHalfLength = 2.18,
+  carHalfWidth = 0.92
+): number {
+  const clampedStrength = THREE.MathUtils.clamp(dentStrength, 0.15, 1.0);
+  const clampedOffX = THREE.MathUtils.clamp(localOffsetX, -0.85, 0.85);
+
+  // Impact center and inward crush vector in GLB `holder` (+Z forward, -X right) space
+  let impX = 0;
+  let impY = 0.66;
+  let impZ = 0;
+  let dirX = 0;
+  let dirY = 0.08;
+  let dirZ = 0;
+
+  if (zone === 'FRONT') {
+    impX = -clampedOffX * carHalfWidth * 0.72;
+    impY = 0.62;
+    impZ = carHalfLength * 0.96;
+    dirX = clampedOffX * 0.18;
+    dirY = 0.14;
+    dirZ = -1;
+  } else if (zone === 'REAR') {
+    impX = -clampedOffX * carHalfWidth * 0.72;
+    impY = 0.68;
+    impZ = -carHalfLength * 0.96;
+    dirX = clampedOffX * 0.15;
+    dirY = 0.1;
+    dirZ = 1;
+  } else if (zone === 'LEFT') {
+    impX = carHalfWidth * 0.96;
+    impY = 0.72;
+    impZ = clampedOffX * carHalfLength * 0.48;
+    dirX = -1;
+    dirY = 0.08;
+    dirZ = 0;
+  } else {
+    impX = -carHalfWidth * 0.96;
+    impY = 0.72;
+    impZ = clampedOffX * carHalfLength * 0.48;
+    dirX = 1;
+    dirY = 0.08;
+    dirZ = 0;
+  }
+
+  const dirLen = Math.hypot(dirX, dirY, dirZ) || 1;
+  dirX /= dirLen;
+  dirY /= dirLen;
+  dirZ /= dirLen;
+
+  const radius = THREE.MathUtils.clamp(0.75 + clampedStrength * 0.65, 0.75, 1.48);
+  const radiusSq = radius * radius;
+  const maxStepDent = 0.12 + clampedStrength * 0.24;
+
+  let deformedCount = 0;
+
+  for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
+    const geo = geometries[gIdx];
+    const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
+    if (!posAttr || posAttr.count === 0) continue;
+
+    let orig = geo.userData.carOrigPositions as Float32Array | undefined;
+    if (!orig || orig.length !== posAttr.array.length) {
+      orig = new Float32Array(posAttr.array as ArrayLike<number>);
+      geo.userData.carOrigPositions = orig;
+    }
+
+    let geoChanged = false;
+    for (let i = 0; i < posAttr.count; i += 1) {
+      const vx = posAttr.getX(i);
+      const vy = posAttr.getY(i);
+      const vz = posAttr.getZ(i);
+
+      // Keep underbody/tire-contact vertices above road height
+      if (vy < 0.24) continue;
+
+      const dx = vx - impX;
+      const dy = vy - impY;
+      const dz = vz - impZ;
+      const distSq = dx * dx + dy * dy + dz * dz;
+      if (distSq >= radiusSq) continue;
+
+      const dist = Math.sqrt(distSq);
+      const falloff = 1 - dist / radius;
+      const w = falloff * falloff;
+
+      const crease = deterministicCreaseNoise(vx, vy, vz) * 0.024 * clampedStrength * falloff;
+      const hoodBuckleY =
+        zone === 'FRONT' && vy > 0.72 && vz > carHalfLength * 0.2
+          ? w * 0.075 * clampedStrength
+          : 0;
+
+      let nx = vx + dirX * maxStepDent * w + crease * 0.65;
+      let ny = vy + dirY * maxStepDent * w + hoodBuckleY + crease * 0.45;
+      let nz = vz + dirZ * maxStepDent * w + crease * 0.65;
+
+      // Strictly clamp cumulative displacement relative to original factory vertex
+      const ox = orig[i * 3];
+      const oy = orig[i * 3 + 1];
+      const oz = orig[i * 3 + 2];
+      const totalDx = nx - ox;
+      const totalDy = ny - oy;
+      const totalDz = nz - oz;
+      const totalDist = Math.hypot(totalDx, totalDy, totalDz);
+      if (totalDist > MAX_CUMULATIVE_DENT) {
+        const scale = MAX_CUMULATIVE_DENT / totalDist;
+        nx = ox + totalDx * scale;
+        ny = oy + totalDy * scale;
+        nz = oz + totalDz * scale;
+      }
+
+      if (ny < 0.22) ny = 0.22;
+
+      posAttr.setXYZ(i, nx, ny, nz);
+      geoChanged = true;
+      deformedCount += 1;
+    }
+
+    if (geoChanged) {
+      posAttr.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+  }
+
+  return deformedCount;
+}
+
+/**
+ * Restores all deformed car bodywork vertices back to their exact original factory positions.
+ */
+export function repairCarBodyGeometry(geometries: readonly THREE.BufferGeometry[]): void {
+  for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
+    const geo = geometries[gIdx];
+    const orig = geo.userData.carOrigPositions as Float32Array | undefined;
+    const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
+    if (!orig || !posAttr || orig.length !== posAttr.array.length) continue;
+    (posAttr.array as Float32Array).set(orig);
+    posAttr.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+}
+
+export interface CarCrashEffectsHandle {
+  triggerImpactBurst: (zone: CarDamageZone, localOffsetX: number, strength: number) => void;
+  syncDamageVisuals: (state: CarDamageState) => void;
+  update: (dtSec: number, carSpeed: number) => void;
+  dispose: () => void;
+}
+
+interface SparkParticle {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+}
+
+interface SmokePuff {
+  mesh: THREE.Mesh;
+  vy: number;
+  vx: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+}
+
+function createCrackedWindshieldTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined' || /jsdom/i.test(navigator.userAgent || '')) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, 256, 128);
+  const cx = 148;
+  const cy = 62;
+  ctx.strokeStyle = 'rgba(235, 245, 255, 0.78)';
+  ctx.lineWidth = 1.6;
+
+  // Radial spiderweb fracture rays
+  const rays = 14;
+  for (let i = 0; i < rays; i += 1) {
+    const ang = (i / rays) * Math.PI * 2 + (i % 2) * 0.14;
+    const len = 32 + ((i * 29) % 58);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(ang) * len * 0.55, cy + Math.sin(ang) * len * 0.45);
+    ctx.lineTo(cx + Math.cos(ang + 0.08) * len, cy + Math.sin(ang + 0.08) * len * 0.72);
+    ctx.stroke();
+  }
+  // Concentric shatter rings
+  ctx.lineWidth = 1.1;
+  for (const r of [12, 26, 44]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r, r * 0.72, 0.12, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Lightweight 3D crash VFX attached to the car's `suspensionGroup` (-Z forward space):
+ * - Impact sparks & paint-shard debris burst
+ * - Rising engine hood smoke puffs when damaged
+ * - Procedural spiderweb cracked windshield overlay
+ */
+export function createCarCrashEffects(
+  parent: THREE.Group,
+  carHalfLength: number
+): CarCrashEffectsHandle {
+  const fxGroup = new THREE.Group();
+  fxGroup.name = 'CarCrashEffectsGroup';
+  parent.add(fxGroup);
+
+  const geos: THREE.BufferGeometry[] = [];
+  const mats: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+
+  const sparkGeo = new THREE.BoxGeometry(0.055, 0.045, 0.14);
+  geos.push(sparkGeo);
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+  const debrisMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.7 });
+  mats.push(sparkMat, debrisMat);
+
+  const sparks: SparkParticle[] = [];
+  for (let i = 0; i < 14; i += 1) {
+    const mesh = new THREE.Mesh(sparkGeo, i % 3 === 0 ? debrisMat : sparkMat);
+    mesh.visible = false;
+    fxGroup.add(mesh);
+    sparks.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.5 });
+  }
+
+  const smokeGeo = new THREE.DodecahedronGeometry(0.18, 0);
+  geos.push(smokeGeo);
+  const smokeMat = new THREE.MeshLambertMaterial({
+    color: 0xd1d5db,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  });
+  mats.push(smokeMat);
+
+  const smokePuffs: SmokePuff[] = [];
+  for (let i = 0; i < 8; i += 1) {
+    const mesh = new THREE.Mesh(smokeGeo, smokeMat);
+    mesh.visible = false;
+    fxGroup.add(mesh);
+    smokePuffs.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1.2 });
+  }
+
+  // Cracked windshield quad (local -Z forward)
+  const crackTex = createCrackedWindshieldTexture();
+  if (crackTex) textures.push(crackTex);
+  const crackGeo = new THREE.PlaneGeometry(1.32, 0.58);
+  geos.push(crackGeo);
+  const crackMat = new THREE.MeshBasicMaterial({
+    map: crackTex ?? undefined,
+    color: 0xffffff,
+    transparent: true,
+    opacity: crackTex ? 0.85 : 0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  mats.push(crackMat);
+  const crackMesh = new THREE.Mesh(crackGeo, crackMat);
+  crackMesh.name = 'CarCrackedWindshield';
+  crackMesh.position.set(0, 1.12, -carHalfLength * 0.24);
+  crackMesh.rotation.x = -0.68;
+  crackMesh.visible = false;
+  fxGroup.add(crackMesh);
+
+  let smokeIntensity = 0;
+  let smokeSpawnAccum = 0;
+  let smokeCursor = 0;
+
+  return {
+    triggerImpactBurst: (zone, localOffsetX, strength) => {
+      // Convert zone into suspensionGroup (-Z forward, +X right) local origin
+      let ox = 0;
+      let oy = 0.68;
+      let oz = 0;
+      let nx = 0;
+      let nz = 0;
+      if (zone === 'FRONT') {
+        ox = localOffsetX * 0.65;
+        oz = -carHalfLength * 0.96;
+        nz = -1;
+      } else if (zone === 'REAR') {
+        ox = localOffsetX * 0.65;
+        oz = carHalfLength * 0.96;
+        nz = 1;
+      } else if (zone === 'RIGHT') {
+        ox = 0.92;
+        oz = -localOffsetX * carHalfLength * 0.45;
+        nx = 1;
+      } else {
+        ox = -0.92;
+        oz = -localOffsetX * carHalfLength * 0.45;
+        nx = -1;
+      }
+
+      const speedScale = 2.4 + strength * 4.5;
+      for (let i = 0; i < sparks.length; i += 1) {
+        const sp = sparks[i];
+        const a1 = ((i * 73) % 100) / 100 - 0.5;
+        const a2 = ((i * 41) % 100) / 100;
+        sp.mesh.position.set(ox + a1 * 0.25, oy + (a2 - 0.3) * 0.2, oz + a1 * 0.25);
+        sp.vx = nx * speedScale * (0.5 + a2 * 0.7) + a1 * speedScale * 1.4;
+        sp.vy = 1.6 + a2 * 3.4 * strength;
+        sp.vz = nz * speedScale * (0.5 + a2 * 0.7) + ((i % 2 === 0 ? 1 : -1) * a2 * 1.6);
+        sp.maxLife = 0.35 + a2 * 0.35;
+        sp.life = sp.maxLife;
+        sp.mesh.scale.setScalar(0.75 + strength * 0.6);
+        sp.mesh.visible = true;
+      }
+    },
+
+    syncDamageVisuals: (state) => {
+      crackMesh.visible = state.windshieldCracked && Boolean(crackTex);
+      smokeIntensity = state.hoodSmokeIntensity;
+      if (smokeIntensity >= 0.85) {
+        smokeMat.color.setHex(0x3f434a);
+        smokeMat.opacity = 0.58;
+      } else if (smokeIntensity > 0) {
+        smokeMat.color.setHex(0xd1d5db);
+        smokeMat.opacity = 0.42;
+      }
+      if (smokeIntensity <= 0) {
+        for (const p of smokePuffs) {
+          p.life = 0;
+          p.mesh.visible = false;
+        }
+      }
+    },
+
+    update: (dtSec, carSpeed) => {
+      const dt = Math.min(0.08, Math.max(0, dtSec));
+
+      // Update sparks & debris
+      for (let i = 0; i < sparks.length; i += 1) {
+        const sp = sparks[i];
+        if (sp.life <= 0) continue;
+        sp.life -= dt;
+        if (sp.life <= 0) {
+          sp.mesh.visible = false;
+          continue;
+        }
+        sp.vy -= 11.5 * dt;
+        sp.mesh.position.x += sp.vx * dt;
+        sp.mesh.position.y += sp.vy * dt;
+        sp.mesh.position.z += sp.vz * dt;
+        if (sp.mesh.position.y < 0.05) {
+          sp.mesh.position.y = 0.05;
+          sp.vy *= -0.35;
+          sp.vx *= 0.65;
+          sp.vz *= 0.65;
+        }
+        sp.mesh.rotation.x += dt * 12;
+        sp.mesh.rotation.y += dt * 9;
+        sp.mesh.scale.setScalar(Math.max(0.15, sp.life / sp.maxLife));
+      }
+
+      // Emit & animate hood smoke when engine/front damaged
+      if (smokeIntensity > 0) {
+        const spawnInterval = smokeIntensity >= 0.85 ? 0.14 : 0.28;
+        smokeSpawnAccum += dt;
+        if (smokeSpawnAccum >= spawnInterval) {
+          smokeSpawnAccum = 0;
+          const puff = smokePuffs[smokeCursor % smokePuffs.length];
+          smokeCursor += 1;
+          const jitter = ((smokeCursor * 37) % 100) / 100 - 0.5;
+          puff.mesh.position.set(jitter * 0.45, 0.92, -carHalfLength * 0.64);
+          puff.vx = jitter * 0.45;
+          puff.vy = 0.95 + smokeIntensity * 0.65;
+          puff.vz = Math.min(2.6, Math.max(0.15, Math.abs(carSpeed) * 0.25));
+          puff.maxLife = 1.05 + smokeIntensity * 0.45;
+          puff.life = puff.maxLife;
+          puff.mesh.scale.setScalar(0.45);
+          puff.mesh.visible = true;
+        }
+      }
+
+      for (let i = 0; i < smokePuffs.length; i += 1) {
+        const p = smokePuffs[i];
+        if (p.life <= 0) continue;
+        p.life -= dt;
+        if (p.life <= 0) {
+          p.mesh.visible = false;
+          continue;
+        }
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        const progress = 1 - p.life / p.maxLife;
+        p.mesh.scale.setScalar(0.45 + progress * 1.65);
+        p.mesh.rotation.y += dt * 1.4;
+      }
+    },
+
+    dispose: () => {
+      fxGroup.parent?.remove(fxGroup);
+      for (const g of geos) g.dispose();
+      for (const m of mats) m.dispose();
+      for (const t of textures) t.dispose();
+    },
+  };
+}

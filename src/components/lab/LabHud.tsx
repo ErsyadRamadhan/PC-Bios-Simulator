@@ -332,6 +332,7 @@ export function LabHud({
   const toggleCameraMode = useLabStore((s) => s.toggleCameraMode);
   const ridingMotorcycle = useLabStore((s) => s.ridingMotorcycle);
   const requestDismountMotorcycle = useLabStore((s) => s.requestDismountMotorcycle);
+  const requestRepairCar = useLabStore((s) => s.requestRepairCar);
 
   const startRoaming = useLabStore((s) => s.startRoaming);
   const pauseLab = useLabStore((s) => s.pauseLab);
@@ -1323,6 +1324,37 @@ export function LabHud({
                       }}
                     />
                   </div>
+                  {ridingMotorcycle.vehicleKind === 'CAR' && (() => {
+                    const integrity = Math.max(0, Math.min(100, Math.round(ridingMotorcycle.integrity ?? 100)));
+                    const barColor =
+                      integrity >= 60
+                        ? 'bg-[#22c55e]'
+                        : integrity >= 30
+                          ? 'bg-[#f59e0b]'
+                          : 'bg-[#ef4444]';
+                    const textColor =
+                      integrity >= 60
+                        ? 'text-[#cbd5e1]'
+                        : integrity >= 30
+                          ? 'text-[#fbbf24]'
+                          : 'text-[#f87171]';
+                    return (
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <span
+                          data-testid="car-integrity-readout"
+                          className={`app-mono text-[9.5px] font-bold tabular-nums whitespace-nowrap ${textColor}`}
+                        >
+                          Bodi {integrity}%
+                        </span>
+                        <div className="h-1 flex-1 rounded-[1px] bg-white/10 overflow-hidden">
+                          <div
+                            className={`h-full transition-[width,background-color] duration-150 ${barColor}`}
+                            style={{ width: `${integrity}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
                 {!showTouchControls && (
                   <div className="hidden md:flex items-center gap-2 text-[10px] app-mono text-[#94a3b8] border-l border-white/10 pl-3">
@@ -1334,6 +1366,18 @@ export function LabHud({
                   </div>
                 )}
                 <div className="flex items-center gap-1.5 border-l border-white/10 pl-2.5">
+                  {ridingMotorcycle.vehicleKind === 'CAR' && (ridingMotorcycle.integrity ?? 100) < 100 && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => requestRepairCar()}
+                      data-testid="car-repair-btn"
+                      className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-[#f59e0b]/20 hover:!bg-[#f59e0b]/30 !border-[#f59e0b]/45 !text-[#fde68a]"
+                    >
+                      <span>Perbaiki</span>
+                      {!showTouchControls && <Kbd className="!bg-white/15 !border-white/30 !text-white">R</Kbd>}
+                    </Button>
+                  )}
                   <Button
                     variant="secondary"
                     size="sm"

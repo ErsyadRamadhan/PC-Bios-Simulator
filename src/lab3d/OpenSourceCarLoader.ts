@@ -2,6 +2,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import {
+  createCarCrashEffects,
+  createInitialCarDamageState,
+  deformCarBodyGeometry,
+  evaluateCarImpact,
+  repairCarBodyGeometry,
+  type CarDamageState,
+  type CarDamageZone,
+  type CarImpactEvaluation,
+} from './CarDamageSystem';
 
 // Module-level shared GLB template cache so all 4 car managers reuse the same GPU buffers & textures!
 const globalCarTemplatePromises = new Map<CarAssetKey, Promise<THREE.Group | null>>();
@@ -207,6 +217,8 @@ export interface CarGlbSlot {
   onWheelsReady?: (wheels: THREE.Object3D[]) => void;
   /** Optional callback receiving dedicated per-car GLB taillight material for dynamic braking glow */
   onTaillightMaterialReady?: (mat: THREE.MeshStandardMaterial) => void;
+  /** Optional callback receiving mutable per-car batched bodywork geometries for real-time denting */
+  onBodyGeometriesReady?: (geometries: THREE.BufferGeometry[]) => void;
 }
 
 export interface OpenSourceCarManager {
@@ -651,6 +663,20 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     if (perCarTailMat) {
       slot.onTaillightMaterialReady?.(perCarTailMat);
     }
+    if (slot.onBodyGeometriesReady) {
+      const mutableBodyGeos = [...bodyBatch.mergedGeometries];
+      if (mutableBodyGeos.length === 0) {
+        holder.traverse((n) => {
+          if (n instanceof THREE.Mesh && n !== shadowQuad && !dynamicWheelNodes.has(n)) {
+            const clonedGeo = n.geometry.clone();
+            n.geometry = clonedGeo;
+            disposableGeometries.add(clonedGeo);
+            mutableBodyGeos.push(clonedGeo);
+          }
+        });
+      }
+      slot.onBodyGeometriesReady(mutableBodyGeos);
+    }
   };
 
   return {
@@ -730,13 +756,22 @@ export interface DrivableCarVisualHandle {
   setBraking: (braking: boolean) => void;
   setSuspension: (pitchX: number, rollZ: number) => void;
   spinWheels: (deltaRad: number) => void;
+  applyCrashImpact: (
+    zone: CarDamageZone,
+    localOffsetX: number,
+    impactSpeed: number
+  ) => CarImpactEvaluation;
+  updateEffects: (dtSec: number, carSpeed: number) => void;
+  getDamageState: () => CarDamageState;
+  repair: () => void;
   dispose: () => void;
 }
 
 /**
  * Builds a drivable 3D car visual facing local -Z (matching Three.js player & motorcycle
  * forward vector `(-sin(yaw), 0, -cos(yaw))`), mounting the shared realistic GLB model
- * asynchronously with spinning wheels, LED headlights, dynamic brake taillights, and suspension pitch/roll.
+ * asynchronously with spinning wheels, LED headlights, dynamic brake taillights, suspension
+ * pitch/roll, and real-time 3D vertex deformation ("penyok") + crash sparks/smoke.
  */
 export function createDrivableCarVisual(
   variant: OpenSourceCarVariant,
@@ -766,10 +801,11 @@ export function createDrivableCarVisual(
     return m;
   };
 
-  // Instant sleek procedural fallback until shared GLB mounts
+  // Subdivided procedural fallback so vertex denting works immediately even before GLB mounts
   const fallbackGroup = new THREE.Group();
   const profile = CAR_VARIANT_PROFILES[variant];
   const len = opts?.targetLength ?? profile.defaultLength;
+  const halfLen = len * 0.49;
   const bodyMat = trackMat(
     new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.24, metalness: 0.45 })
   );
@@ -778,11 +814,14 @@ export function createDrivableCarVisual(
   );
   const wheelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.9 }));
 
-  const chassis = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.78, 0.56, len * 0.94)), bodyMat);
-  chassis.position.set(0, 0.54, 0);
-  const cabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.52, 0.48, len * 0.52)), cabinMat);
-  cabin.position.set(0, 1.02, -0.15);
+  const chassisGeo = trackGeo(new THREE.BoxGeometry(1.78, 0.56, len * 0.94, 6, 3, 10));
+  chassisGeo.translate(0, 0.54, 0);
+  const chassis = new THREE.Mesh(chassisGeo, bodyMat);
+  const cabinGeo = trackGeo(new THREE.BoxGeometry(1.52, 0.48, len * 0.52, 4, 2, 6));
+  cabinGeo.translate(0, 1.02, -0.15);
+  const cabin = new THREE.Mesh(cabinGeo, cabinMat);
   fallbackGroup.add(chassis, cabin);
+  const fallbackBodyGeos: THREE.BufferGeometry[] = [chassisGeo, cabinGeo];
 
   const fallbackWheels: THREE.Object3D[] = [];
   const wGeo = trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14));
@@ -800,33 +839,50 @@ export function createDrivableCarVisual(
   }
   carRoot.add(fallbackGroup);
 
-  // Subtle LED headlight & brake-light glow strips attached to suspensionGroup (-Z is front, +Z is rear)
-  const headLampMat = trackMat(
+  // Individual LED headlights & brake taillights so frontal/rear crashes can shatter individual lamps
+  const headLampLeftMat = trackMat(
     new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: opts?.active ? 0.92 : 0 })
   );
-  const tailLampMat = trackMat(
+  const headLampRightMat = trackMat(
+    new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: opts?.active ? 0.92 : 0 })
+  );
+  const tailLampLeftMat = trackMat(
+    new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: opts?.active ? 0.55 : 0 })
+  );
+  const tailLampRightMat = trackMat(
     new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: opts?.active ? 0.55 : 0 })
   );
   const lampGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.08, 0.04));
-  const halfLen = len * 0.49;
-  for (const lx of [-0.62, 0.62]) {
-    const hl = new THREE.Mesh(lampGeo, headLampMat);
-    hl.position.set(lx, 0.64, -halfLen);
-    const tl = new THREE.Mesh(lampGeo, tailLampMat);
-    tl.position.set(lx, 0.72, halfLen);
-    suspensionGroup.add(hl, tl);
-  }
+  const hlLeft = new THREE.Mesh(lampGeo, headLampLeftMat);
+  hlLeft.position.set(-0.62, 0.64, -halfLen);
+  const hlRight = new THREE.Mesh(lampGeo, headLampRightMat);
+  hlRight.position.set(0.62, 0.64, -halfLen);
+  const tlLeft = new THREE.Mesh(lampGeo, tailLampLeftMat);
+  tlLeft.position.set(-0.62, 0.72, halfLen);
+  const tlRight = new THREE.Mesh(lampGeo, tailLampRightMat);
+  tlRight.position.set(0.62, 0.72, halfLen);
+  suspensionGroup.add(hlLeft, hlRight, tlLeft, tlRight);
+
+  const crashFx = createCarCrashEffects(suspensionGroup, halfLen);
 
   let glbWheels: THREE.Object3D[] = [];
+  let glbBodyGeos: THREE.BufferGeometry[] = [];
   let glbTailMat: THREE.MeshStandardMaterial | null = null;
   let isActive = Boolean(opts?.active);
   let isBraking = false;
+  let damageState: CarDamageState = createInitialCarDamageState();
+  const recordedImpacts: Array<{ zone: CarDamageZone; localOffsetX: number; dentStrength: number }> = [];
 
   const updateLampVisuals = () => {
-    headLampMat.opacity = isActive ? 0.92 : 0;
-    tailLampMat.opacity = isActive ? (isBraking ? 0.98 : 0.45) : 0;
+    headLampLeftMat.opacity = isActive && !damageState.frontLeftLampBroken ? 0.92 : 0;
+    headLampRightMat.opacity = isActive && !damageState.frontRightLampBroken ? 0.92 : 0;
+    const tailOpacity = isActive ? (isBraking ? 0.98 : 0.45) : 0;
+    tailLampLeftMat.opacity = damageState.rearLeftLampBroken ? 0 : tailOpacity;
+    tailLampRightMat.opacity = damageState.rearRightLampBroken ? 0 : tailOpacity;
     if (glbTailMat) {
-      glbTailMat.emissiveIntensity = isActive ? (isBraking ? 3.8 : 0.6) : 0.05;
+      const bothRearBroken = damageState.rearLeftLampBroken && damageState.rearRightLampBroken;
+      glbTailMat.emissiveIntensity =
+        isActive && !bothRearBroken ? (isBraking ? 3.8 : 0.6) : 0.05;
     }
   };
 
@@ -846,6 +902,13 @@ export function createDrivableCarVisual(
     onTaillightMaterialReady: (mat) => {
       glbTailMat = mat;
       updateLampVisuals();
+    },
+    onBodyGeometriesReady: (geos) => {
+      glbBodyGeos = geos;
+      // Replay any crash dents that occurred before the GLB finished streaming in
+      for (const imp of recordedImpacts) {
+        deformCarBodyGeometry(glbBodyGeos, imp.zone, imp.localOffsetX, imp.dentStrength, halfLen, 0.92);
+      }
     },
   });
   void singleCarManager.startLoading();
@@ -871,8 +934,35 @@ export function createDrivableCarVisual(
         list[i].rotation.x += deltaRad;
       }
     },
+    applyCrashImpact: (zone, localOffsetX, impactSpeed) => {
+      const evalRes = evaluateCarImpact(damageState, impactSpeed, zone, localOffsetX);
+      if (!evalRes.applied) return evalRes;
+      damageState = evalRes.nextState;
+      recordedImpacts.push({ zone, localOffsetX, dentStrength: evalRes.dentStrength });
+      const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
+      deformCarBodyGeometry(activeGeos, zone, localOffsetX, evalRes.dentStrength, halfLen, 0.92);
+      crashFx.triggerImpactBurst(zone, localOffsetX, evalRes.dentStrength);
+      crashFx.syncDamageVisuals(damageState);
+      updateLampVisuals();
+      return evalRes;
+    },
+    updateEffects: (dtSec, carSpeed) => {
+      crashFx.update(dtSec, carSpeed);
+    },
+    getDamageState: () => damageState,
+    repair: () => {
+      damageState = createInitialCarDamageState();
+      recordedImpacts.length = 0;
+      repairCarBodyGeometry(fallbackBodyGeos);
+      if (glbBodyGeos.length > 0) {
+        repairCarBodyGeometry(glbBodyGeos);
+      }
+      crashFx.syncDamageVisuals(damageState);
+      updateLampVisuals();
+    },
     dispose: () => {
       root.parent?.remove(root);
+      crashFx.dispose();
       singleCarManager.dispose();
       for (const g of localGeos) g.dispose();
       for (const m of localMats) m.dispose();

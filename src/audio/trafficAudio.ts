@@ -1,3 +1,5 @@
+import { soundEngine } from './soundEngine';
+
 export interface NearestVehicleAudioInput {
   dist: number;
   speedNorm: number;
@@ -865,25 +867,14 @@ export class TrafficAudioEngine {
 
   public playImpactCrash(volume: number, muted: boolean): void {
     if (muted || volume <= 0.01) return;
+    // Play real CC0 recorded car crash SFX via SoundEngine for authentic street collision weight
+    soundEngine.playCarCrashCrunch(0.72);
     if (!this.ensureContext() || !this.ctx) return;
 
     const ctx = this.ctx;
     const now = ctx.currentTime;
 
-    // 1. Heavy low-end bumper impact thud
-    const thudOsc = ctx.createOscillator();
-    const thudGain = ctx.createGain();
-    thudOsc.type = 'triangle';
-    thudOsc.frequency.setValueAtTime(120, now);
-    thudOsc.frequency.exponentialRampToValueAtTime(32, now + 0.24);
-    thudGain.gain.setValueAtTime(0.32 * volume, now);
-    thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
-    thudOsc.connect(thudGain);
-    thudGain.connect(ctx.destination);
-    thudOsc.start(now);
-    thudOsc.stop(now + 0.28);
-
-    // 2. Brief emergency tire brake screech chirp
+    // Brief emergency tire brake screech chirp layered over the real crash impact
     const screechOsc = ctx.createOscillator();
     const screechFilter = ctx.createBiquadFilter();
     const screechGain = ctx.createGain();

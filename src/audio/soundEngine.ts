@@ -1,5 +1,34 @@
 import { useLabStore } from '../store/useLabStore';
 
+export type CarCrashClipKey = 'heavy_glass' | 'real_ext' | 'short' | 'metal_dent';
+
+/** Verified CC0 1.0 Public Domain car crash recordings (see public/audio/sfx/CREDITS.txt). */
+export const CAR_CRASH_AUDIO_URLS: Readonly<Record<CarCrashClipKey, string>> = {
+  heavy_glass: '/audio/sfx/car_crash_heavy_glass.mp3',
+  real_ext: '/audio/sfx/car_crash_real_ext.mp3',
+  short: '/audio/sfx/car_crash_short.mp3',
+  metal_dent: '/audio/sfx/car_crash_metal_dent.mp3',
+};
+
+/**
+ * Scans PCM samples to locate the first impact transient above `threshold`, backing up by
+ * `preRollSec` so real field recordings with quiet lead-in play with 0ms lag on collision.
+ */
+export function findAudioBufferOnsetSec(
+  channelData: Float32Array,
+  sampleRate: number,
+  threshold = 0.04,
+  preRollSec = 0.01
+): number {
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0 || channelData.length === 0) return 0;
+  for (let i = 0; i < channelData.length; i += 1) {
+    if (Math.abs(channelData[i]) >= threshold) {
+      return Math.max(0, i / sampleRate - preRollSec);
+    }
+  }
+  return 0;
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private lastKeyAt = 0;
@@ -17,6 +46,9 @@ class SoundEngine {
   private remoteBikeFilter: BiquadFilterNode | null = null;
   private remoteBikeGain: GainNode | null = null;
   private lastHornAt = 0;
+  private carCrashSamples: Partial<Record<CarCrashClipKey, { buffer: AudioBuffer; onsetSec: number }>> = {};
+  private carCrashPreloadStarted = false;
+  private carCrashCursor = 0;
 
   private getVolume(): number {
     const { audioMuted, audioVolume } = useLabStore.getState();
@@ -894,6 +926,7 @@ class SoundEngine {
       this.bikeEngineSubOsc = subOsc;
       this.bikeEngineFilter = filter;
       this.bikeEngineGain = gain;
+      this.preloadCarCrashSamples();
     }
 
     const targetFreq = 44 + clampedRatio * (boosting ? 110 : 86);
@@ -950,6 +983,7 @@ class SoundEngine {
       this.bikeEngineSubOsc = subOsc;
       this.bikeEngineFilter = filter;
       this.bikeEngineGain = gain;
+      this.preloadCarCrashSamples();
     }
 
     const targetFreq = 32 + clampedRatio * (boosting ? 72 : 52);
@@ -997,6 +1031,9 @@ class SoundEngine {
 
   /** Crisp solid car door shut thud when entering or exiting a drivable car. */
   playCarDoor(entering: boolean): void {
+    if (entering) {
+      this.preloadCarCrashSamples();
+    }
     const vol = this.getVolume();
     if (vol <= 0) return;
     const ctx = this.ensureContext();
@@ -1017,17 +1054,111 @@ class SoundEngine {
     osc.stop(now + 0.16);
   }
 
-  /** Metallic sheet-metal crunch, low chassis thud, and optional glass crackle on car crash. */
+  /** Preloads & decodes open-source CC0 car crash MP3 recordings into RAM for 0ms impact playback. */
+  preloadCarCrashSamples(): void {
+    if (this.carCrashPreloadStarted) return;
+    if (
+      typeof window === 'undefined' ||
+      typeof fetch !== 'function' ||
+      /jsdom/i.test(window.navigator?.userAgent ?? '')
+    ) {
+      return;
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.carCrashPreloadStarted = true;
+
+    const entries = Object.entries(CAR_CRASH_AUDIO_URLS) as Array<[CarCrashClipKey, string]>;
+    for (const [key, url] of entries) {
+      void fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((arr) => (arr && this.ctx ? this.ctx.decodeAudioData(arr) : null))
+        .then((decoded) => {
+          if (!decoded) return;
+          const onsetSec = findAudioBufferOnsetSec(
+            decoded.getChannelData(0),
+            decoded.sampleRate
+          );
+          this.carCrashSamples[key] = { buffer: decoded, onsetSec };
+        })
+        .catch(() => {
+          // Graceful fallback to synthesized metallic crunch if offline
+        });
+    }
+  }
+
+  /**
+   * Realistic CC0 open-source recorded car crash SFX (metal crunch, real car-on-car exterior
+   * impact, shattering glass) tiered by intensity, with automatic onset trimming, subtle pitch
+   * randomization, low-end chassis punch, and seamless Web Audio synth fallback.
+   */
   playCarCrashCrunch(intensity: number): void {
     const vol = this.getVolume();
     if (vol <= 0) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    this.preloadCarCrashSamples();
 
     const clamped = Math.max(0.15, Math.min(1, Number.isFinite(intensity) ? intensity : 0.45));
     const now = ctx.currentTime;
 
-    // 1. Deep low chassis impact thud (95Hz -> 28Hz)
+    const tierKeys: readonly CarCrashClipKey[] =
+      clamped >= 0.72
+        ? ['heavy_glass', 'real_ext']
+        : clamped >= 0.42
+          ? ['real_ext', 'short', 'metal_dent']
+          : ['metal_dent', 'short'];
+
+    this.carCrashCursor += 1;
+    const preferredKey = tierKeys[this.carCrashCursor % tierKeys.length];
+    const sample =
+      this.carCrashSamples[preferredKey] ??
+      tierKeys.map((k) => this.carCrashSamples[k]).find((s) => Boolean(s)) ??
+      Object.values(this.carCrashSamples).find((s) => Boolean(s));
+
+    if (sample) {
+      const src = ctx.createBufferSource();
+      src.buffer = sample.buffer;
+      // Subtle pitch variation so consecutive crashes feel organic and never robotic
+      const jitter = ((this.carCrashCursor * 37) % 100) / 100 - 0.5;
+      src.playbackRate.value = Math.max(0.88, Math.min(1.12, 1.0 + jitter * 0.14 - (clamped - 0.5) * 0.06));
+
+      const availableDur = Math.max(0.25, sample.buffer.duration - sample.onsetSec);
+      const maxDur = clamped >= 0.72 ? 2.4 : clamped >= 0.42 ? 1.65 : 1.05;
+      const playDur = Math.min(availableDur, maxDur);
+      const targetGain = Math.min(1.15, 0.55 + clamped * 0.55) * vol;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(targetGain, now + 0.008);
+      if (playDur > 0.3) {
+        gain.gain.setValueAtTime(targetGain, now + playDur - 0.24);
+      }
+      gain.gain.exponentialRampToValueAtTime(0.001, now + playDur);
+
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now, sample.onsetSec, playDur + 0.03);
+
+      // Subtle low-end chassis weight punch on medium/heavy crashes
+      if (clamped >= 0.45) {
+        const subOsc = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        subOsc.type = 'triangle';
+        subOsc.frequency.setValueAtTime(86, now);
+        subOsc.frequency.exponentialRampToValueAtTime(28, now + 0.16);
+        subGain.gain.setValueAtTime(0.001, now);
+        subGain.gain.linearRampToValueAtTime(0.14 * clamped * vol, now + 0.008);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        subOsc.connect(subGain);
+        subGain.connect(ctx.destination);
+        subOsc.start(now);
+        subOsc.stop(now + 0.22);
+      }
+      return;
+    }
+
+    // Fallback synthesized metallic crunch + glass crackle while samples decode or offline
     const thudOsc = ctx.createOscillator();
     const thudGain = ctx.createGain();
     thudOsc.type = 'triangle';
@@ -1041,14 +1172,12 @@ class SoundEngine {
     thudOsc.start(now);
     thudOsc.stop(now + 0.26);
 
-    // 2. Bandpassed metallic sheet-metal crumple noise burst (0.22s)
     const crunchDur = 0.22;
     const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * crunchDur));
     const crunchBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
     const data = crunchBuf.getChannelData(0);
     for (let i = 0; i < sampleCount; i++) {
       const env = Math.pow(1 - i / sampleCount, 1.35);
-      // Gritty metallic clipping modulation
       const grit = Math.sin(i * 0.17) * 0.35 + (Math.random() * 2 - 1);
       data[i] = grit * env;
     }
@@ -1067,7 +1196,6 @@ class SoundEngine {
     crunchGain.connect(ctx.destination);
     noiseSrc.start(now);
 
-    // 3. Crisp high-frequency glass crackle on heavy impacts (>= 0.55)
     if (clamped >= 0.55) {
       const glassDur = 0.18;
       const gSamples = Math.max(1, Math.floor(ctx.sampleRate * glassDur));

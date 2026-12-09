@@ -1,0 +1,25 @@
+Open-Source Car Crash Sound Effects (CC0 1.0 Universal - Public Domain)
+=======================================================================
+
+All car crash audio clips in this directory are verified CC0 1.0 Public Domain
+recordings sourced from Freesound.org:
+
+1. car_crash_heavy_glass.mp3
+   - Title: "Car Crash" by squareal
+   - Source: https://freesound.org/people/squareal/sounds/237375/
+   - License: CC0 1.0 Universal (Public Domain)
+
+2. car_crash_real_ext.mp3
+   - Title: "Car Crash_EXT.wav" by PauliusI (real exterior car-on-car collision recording)
+   - Source: https://freesound.org/people/PauliusI/sounds/346299/
+   - License: CC0 1.0 Universal (Public Domain)
+
+3. car_crash_short.mp3
+   - Title: "car crash short 1" by Logicogonist
+   - Source: https://freesound.org/people/Logicogonist/sounds/807438/
+   - License: CC0 1.0 Universal (Public Domain)
+
+4. car_crash_metal_dent.mp3
+   - Title: "Metal_Crash.wav" by Feedbackdesignz
+   - Source: https://freesound.org/people/Feedbackdesignz/sounds/245714/
+   - License: CC0 1.0 Universal (Public Domain)

@@ -2077,18 +2077,18 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
   addBox(group, 1.38, 0.05, 0.46, 2.05, 1.64, -8.14, silverAluMat, false, true);
   // Open-source CC0 GLB checkout & store equipment (POS terminal, Bean Spot coffee machine, microwave, promo TV, speakers, restock cartons)
   interiorPlacements.push(
-    { asset: 'computerScreen', x: 1.08, y: 1.7, z: -6.92, targetHeight: 0.36, rotY: Math.PI / 2 },
-    { asset: 'computerKeyboard', x: 1.34, y: 1.7, z: -6.92, targetHeight: 0.04, rotY: Math.PI / 2 },
-    { asset: 'computerMouse', x: 1.34, y: 1.7, z: -6.68, targetHeight: 0.035, rotY: Math.PI / 2 },
-    { asset: 'coffeeMachine', x: 2.18, y: 1.7, z: -6.96, targetHeight: 0.42, rotY: 0 },
-    { asset: 'cup', x: 1.86, y: 1.7, z: -7.02, targetHeight: 0.13, rotY: 0.2, tintHex: 0xfef3c7 },
-    { asset: 'cup', x: 1.74, y: 1.7, z: -7.06, targetHeight: 0.13, rotY: -0.3, tintHex: 0xdbeafe },
-    { asset: 'microwave', x: 2.05, y: 1.665, z: -8.12, targetHeight: 0.34, rotY: 0 },
-    { asset: 'tvScreen', x: 1.45, y: 2.28, z: -8.32, targetHeight: 0.72, rotY: 0 },
-    { asset: 'speaker', x: 6.85, y: 3.12, z: -8.15, targetHeight: 0.34, rotY: -Math.PI * 0.75 },
-    { asset: 'speaker', x: 6.85, y: 3.12, z: 7.75, targetHeight: 0.34, rotY: -Math.PI * 0.25 },
-    { asset: 'boxClosed', x: 0.96, y: 0.74, z: -8.02, targetHeight: 0.38, rotY: 0.12 },
-    { asset: 'boxOpen', x: 0.96, y: 1.12, z: -8.02, targetHeight: 0.38, rotY: -0.08 }
+    { asset: 'computerScreen', x: 1.08, y: 1.7, z: -6.92, targetHeight: 0.34, maxWidth: 0.16, maxDepth: 0.44, rotY: Math.PI / 2 },
+    { asset: 'computerKeyboard', x: 1.34, y: 1.7, z: -6.92, targetHeight: 0.04, maxWidth: 0.16, maxDepth: 0.38, rotY: Math.PI / 2 },
+    { asset: 'computerMouse', x: 1.34, y: 1.7, z: -6.68, targetHeight: 0.032, maxWidth: 0.1, maxDepth: 0.08, rotY: Math.PI / 2 },
+    { asset: 'coffeeMachine', x: 2.18, y: 1.7, z: -6.96, targetHeight: 0.36, maxWidth: 0.34, maxDepth: 0.36, rotY: 0 },
+    { asset: 'cup', x: 1.86, y: 1.7, z: -7.02, targetHeight: 0.12, maxWidth: 0.12, maxDepth: 0.12, rotY: 0.2, tintHex: 0xfef3c7 },
+    { asset: 'cup', x: 1.74, y: 1.7, z: -7.06, targetHeight: 0.12, maxWidth: 0.12, maxDepth: 0.12, rotY: -0.3, tintHex: 0xdbeafe },
+    { asset: 'microwave', x: 2.05, y: 1.665, z: -8.12, targetHeight: 0.28, maxWidth: 0.46, maxDepth: 0.34, rotY: 0 },
+    { asset: 'tvScreen', x: 1.45, y: 2.28, z: -8.32, targetHeight: 0.68, maxWidth: 1.1, maxDepth: 0.22, rotY: 0 },
+    { asset: 'speaker', x: 6.85, y: 3.12, z: -8.15, targetHeight: 0.34, maxWidth: 0.22, maxDepth: 0.22, rotY: -Math.PI * 0.75 },
+    { asset: 'speaker', x: 6.85, y: 3.12, z: 7.75, targetHeight: 0.34, maxWidth: 0.22, maxDepth: 0.22, rotY: -Math.PI * 0.25 },
+    { asset: 'boxClosed', x: 0.96, y: 0.74, z: -8.02, targetHeight: 0.34, maxWidth: 0.34, maxDepth: 0.34, rotY: 0.12 },
+    { asset: 'boxOpen', x: 0.96, y: 1.08, z: -8.02, targetHeight: 0.34, maxWidth: 0.36, maxDepth: 0.34, rotY: -0.08 }
   );
   // Overhead hanging "KASIR • CHECKOUT" signboard
   addBox(group, 1.8, 0.48, 0.08, 1.45, 3.04, -6.9, darkMetalMat);
@@ -2122,7 +2122,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
       x: 0.525 + (pi % 2 === 0 ? -0.05 : 0.05),
       y: 1.58,
       z: -4.65 + pi * 0.42,
-      targetHeight: 0.14,
+      targetHeight: 0.06,
+      maxWidth: 0.14,
+      maxDepth: 0.22,
       rotX: Math.PI / 2,
       rotZ: (pi % 2 === 0 ? 1 : -1) * 0.25,
       tintHex: popsicleTints[pi],
@@ -2198,18 +2200,25 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
         const sy = shelfYs[ti];
         addBox(group, w - 0.04, 0.036, 0.04, cx, sy, faceZ + sideSign * 0.02, alfamartRedMat);
         addBox(group, w - 0.08, 0.018, 0.045, cx, sy + 0.002, faceZ + sideSign * 0.022, soffitWhiteMat);
-        // Populate 4 real 3D GLB product items per shelf tier resting strictly inside the shelf deck
+        // Populate 4 real 3D GLB product items per shelf tier clamped strictly inside the shelf deck (zero protrusion!)
         const slots = 4;
+        const usableDepthX = Math.max(0.11, d * 0.5 - 0.075);
+        const slotMaxW = Math.min(0.24, ((w * 0.72) / slots) * 0.82);
+        const slotMaxD = usableDepthX * 0.84;
         for (let si = 0; si < slots; si += 1) {
           const px = cx - w * 0.36 + (si / (slots - 1)) * (w * 0.72);
           const asset = pool[(ti * 3 + si + (sideSign > 0 ? 1 : 0)) % pool.length];
-          const targetH = asset === 'soda' || asset === 'carton' ? 0.22 : asset === 'noodleBox' ? 0.2 : 0.15;
+          const baseTargetH =
+            asset === 'soda' || asset === 'carton' ? 0.2 : asset === 'noodleBox' ? 0.17 : 0.14;
+          const targetH = ti === shelfYs.length - 1 ? Math.min(baseTargetH, 0.15) : baseTargetH;
           interiorPlacements.push({
             asset,
             x: px,
             y: sy + 0.004,
-            z: cz + sideSign * Math.max(0.11, d * 0.32),
+            z: cz + sideSign * (0.065 + usableDepthX * 0.48),
             targetHeight: targetH,
+            maxWidth: slotMaxW,
+            maxDepth: slotMaxD,
             rotY: sideSign > 0 ? 0 : Math.PI,
             tintHex: productTints[Math.floor(shelfRng() * productTints.length)],
           });
@@ -2225,7 +2234,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
         x: bx,
         y: 2.7,
         z: cz,
-        targetHeight: 0.28 + (c % 2) * 0.05,
+        targetHeight: 0.25 + (c % 2) * 0.04,
+        maxWidth: 0.32,
+        maxDepth: Math.max(0.22, d * 0.76),
         rotY: (shelfRng() - 0.5) * 0.24,
       });
     }
@@ -2260,16 +2271,22 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
         addBox(group, 0.04, 0.036, d - 0.04, faceX + sideSign * 0.02, sy, cz, alfamartRedMat);
         addBox(group, 0.045, 0.018, d - 0.08, faceX + sideSign * 0.022, sy + 0.002, cz, soffitWhiteMat);
         const slots = 6;
+        const usableDepthZ = Math.max(0.095, w * 0.5 - 0.065);
+        const slotMaxW = usableDepthZ * 0.84;
+        const slotMaxD = Math.min(0.24, ((d * 0.84) / slots) * 0.8);
         for (let si = 0; si < slots; si += 1) {
           const pz = cz - d * 0.42 + (si / (slots - 1)) * (d * 0.84);
           const asset = pool[(ti * 2 + si + (sideSign > 0 ? 1 : 0)) % pool.length];
-          const targetH = asset === 'soda' || asset === 'carton' ? 0.22 : 0.15;
+          const baseTargetH = asset === 'soda' || asset === 'carton' ? 0.2 : 0.14;
+          const targetH = ti === shelfYs.length - 1 ? Math.min(baseTargetH, 0.15) : baseTargetH;
           interiorPlacements.push({
             asset,
-            x: cx + sideSign * Math.max(0.1, w * 0.3),
+            x: cx + sideSign * (0.06 + usableDepthZ * 0.48),
             y: sy + 0.004,
             z: pz,
             targetHeight: targetH,
+            maxWidth: slotMaxW,
+            maxDepth: slotMaxD,
             rotY: sideSign > 0 ? Math.PI / 2 : -Math.PI / 2,
             tintHex: productTints[Math.floor(shelfRng() * productTints.length)],
           });
@@ -2284,7 +2301,9 @@ export function buildUnikommartAlfamart(options: UnikommartOptions = {}): Unikom
         x: cx,
         y: 2.7,
         z: bz,
-        targetHeight: 0.28 + (bi % 2) * 0.04,
+        targetHeight: 0.24 + (bi % 2) * 0.04,
+        maxWidth: Math.max(0.22, w * 0.76),
+        maxDepth: 0.32,
         rotY: Math.PI / 2 + (shelfRng() - 0.5) * 0.2,
       });
     }

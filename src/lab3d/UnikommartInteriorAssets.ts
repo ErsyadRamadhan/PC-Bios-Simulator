@@ -36,8 +36,12 @@ export interface UnikommartPropPlacement {
   x: number;
   y: number;
   z: number;
-  /** Desired height in meters (uniformly scales GLB so its bounding box height matches) */
+  /** Desired maximum height in meters */
   targetHeight: number;
+  /** Optional strict maximum X-axis width (m) after rotation so wide/flat GLBs never protrude past shelf bounds */
+  maxWidth?: number;
+  /** Optional strict maximum Z-axis depth (m) after rotation so wide/flat GLBs never clip through shelf rails/spines */
+  maxDepth?: number;
   rotY?: number;
   rotX?: number;
   rotZ?: number;
@@ -45,12 +49,56 @@ export interface UnikommartPropPlacement {
   tintHex?: number;
 }
 
+interface NormalizedTemplate {
+  group: THREE.Group;
+  /** Bounding size of the unrotated normalized template (with height === 1.0m) */
+  unitSize: THREE.Vector3;
+}
+
+/**
+ * Computes the uniform scale factor for a prop so its rotated bounding box strictly respects
+ * `targetHeight`, `maxWidth` (X), and `maxDepth` (Z) — preventing flat/wide GLB assets like
+ * `bread.glb` (11:1) or `chocolate.glb` (8.7:1) from exploding past gondola shelf bounds.
+ */
+export function computeBoundedPropScale(
+  rawSize: { x: number; y: number; z: number },
+  opts: {
+    targetHeight: number;
+    maxWidth?: number;
+    maxDepth?: number;
+    rotX?: number;
+    rotY?: number;
+    rotZ?: number;
+  }
+): number {
+  const rx = Math.max(rawSize.x, 1e-4);
+  const ry = Math.max(rawSize.y, 1e-4);
+  const rz = Math.max(rawSize.z, 1e-4);
+
+  // Compute axis-aligned bounding extents of the rotated box using the absolute rotation matrix
+  const euler = new THREE.Euler(opts.rotX ?? 0, opts.rotY ?? 0, opts.rotZ ?? 0, 'XYZ');
+  const m = new THREE.Matrix4().makeRotationFromEuler(euler).elements;
+  const rotW = Math.abs(m[0]) * rx + Math.abs(m[4]) * ry + Math.abs(m[8]) * rz;
+  const rotH = Math.abs(m[1]) * rx + Math.abs(m[5]) * ry + Math.abs(m[9]) * rz;
+  const rotD = Math.abs(m[2]) * rx + Math.abs(m[6]) * ry + Math.abs(m[10]) * rz;
+
+  const scaleY = opts.targetHeight / Math.max(rotH, 1e-4);
+  const hasExplicitHoriz = opts.maxWidth !== undefined || opts.maxDepth !== undefined;
+  const defaultHorizCap = Math.max(opts.targetHeight * 2.1, 0.18);
+  const effMaxW = opts.maxWidth ?? (hasExplicitHoriz ? Infinity : defaultHorizCap);
+  const effMaxD = opts.maxDepth ?? (hasExplicitHoriz ? Infinity : defaultHorizCap);
+
+  const scaleX = effMaxW / Math.max(rotW, 1e-4);
+  const scaleZ = effMaxD / Math.max(rotD, 1e-4);
+  return Math.max(1e-4, Math.min(scaleY, scaleX, scaleZ));
+}
+
 export interface UnikommartInteriorAssetLoader {
   startLoading: () => Promise<void>;
   dispose: () => void;
 }
 
-const templateCache = new Map<UnikommartAssetKey, Promise<THREE.Group | null>>();
+const templateCache = new Map<UnikommartAssetKey, Promise<NormalizedTemplate | null>>();
 let sharedGltfLoader: GLTFLoader | null = null;
 
 function getLoader(): GLTFLoader {
@@ -60,12 +108,12 @@ function getLoader(): GLTFLoader {
   return sharedGltfLoader;
 }
 
-function loadAssetTemplate(key: UnikommartAssetKey): Promise<THREE.Group | null> {
+function loadAssetTemplate(key: UnikommartAssetKey): Promise<NormalizedTemplate | null> {
   const existing = templateCache.get(key);
   if (existing) return existing;
 
   const url = UNIKOMMART_ASSET_URLS[key];
-  const promise = new Promise<THREE.Group | null>((resolve) => {
+  const promise = new Promise<NormalizedTemplate | null>((resolve) => {
     try {
       getLoader().load(
         url,
@@ -78,19 +126,21 @@ function loadAssetTemplate(key: UnikommartAssetKey): Promise<THREE.Group | null>
           box.getSize(size);
           box.getCenter(center);
 
-          // Normalize template: centered on XZ, bottom sitting flush at y = 0, height = 1.0m
+          // Normalize template: centered on XYZ origin, unit height = 1.0m
           const h = Math.max(size.y, 0.001);
           const wrapper = new THREE.Group();
           wrapper.name = `UnikommartTemplate_${key}`;
-          root.position.set(-center.x, -box.min.y, -center.z);
+          root.position.set(-center.x, -center.y, -center.z);
           wrapper.scale.setScalar(1 / h);
           wrapper.add(root);
 
-          // Wrap once more so clones can cleanly apply targetHeight on top-level scale
           const normalized = new THREE.Group();
           normalized.add(wrapper);
           normalized.updateMatrixWorld(true);
-          resolve(normalized);
+          resolve({
+            group: normalized,
+            unitSize: new THREE.Vector3(size.x / h, 1.0, size.z / h),
+          });
         },
         undefined,
         () => resolve(null)
@@ -126,24 +176,39 @@ export function createUnikommartInteriorAssetLoader(
     );
     if (disposed) return;
 
-    const templates = new Map<UnikommartAssetKey, THREE.Group>();
+    const templates = new Map<UnikommartAssetKey, NormalizedTemplate>();
     for (const [key, tpl] of loadedEntries) {
       if (tpl) templates.set(key, tpl);
     }
     if (templates.size === 0) return;
 
+    const instBox = new THREE.Box3();
     for (let i = 0; i < placements.length; i += 1) {
       const p = placements[i];
       const tpl = templates.get(p.asset);
       if (!tpl) continue;
 
-      const instance = tpl.clone(true);
+      const instance = tpl.group.clone(true);
       instance.name = `UnikommartGlb_${p.asset}_${i}`;
-      instance.position.set(p.x, p.y, p.z);
-      instance.scale.setScalar(p.targetHeight);
+      const boundedScale = computeBoundedPropScale(tpl.unitSize, {
+        targetHeight: p.targetHeight,
+        maxWidth: p.maxWidth,
+        maxDepth: p.maxDepth,
+        rotX: p.rotX,
+        rotY: p.rotY,
+        rotZ: p.rotZ,
+      });
+      instance.scale.setScalar(boundedScale);
       if (p.rotY) instance.rotation.y = p.rotY;
       if (p.rotX) instance.rotation.x = p.rotX;
       if (p.rotZ) instance.rotation.z = p.rotZ;
+
+      // Measure post-rotation & post-scale bounds so bottom rests 100% flush on y = p.y
+      instance.position.set(0, 0, 0);
+      instance.updateMatrixWorld(true);
+      instBox.setFromObject(instance);
+      const liftY = Number.isFinite(instBox.min.y) ? -instBox.min.y : 0;
+      instance.position.set(p.x, p.y + liftY, p.z);
 
       instance.traverse((obj) => {
         const mesh = obj as THREE.Mesh;

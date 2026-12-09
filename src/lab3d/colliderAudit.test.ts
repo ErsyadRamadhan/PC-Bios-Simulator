@@ -20,6 +20,7 @@ import {
   getWorldCrashableCars,
   resolveCarObbAgainstWorldParkedCars,
 } from './OpenSourceCarLoader';
+import { computeBoundedPropScale } from './UnikommartInteriorAssets';
 import { resolveCarObbVsObb } from './DrivableCarController';
 
 const CELL = 0.25;
@@ -347,5 +348,43 @@ describe('Zero-Invisible-Collider World Audit', () => {
       expect(pos.y).toBeGreaterThan(6.0);
     }
     handle.dispose();
+  });
+
+  it('clamps flat/wide Unikommart GLB props (bread, chocolate, cookie, donut, keyboard) strictly inside shelf deck bounds', () => {
+    // Raw POSITION unit sizes (normalized by raw height = 1.0) measured from actual public/models/unikommart/*.glb
+    const flatAssets = [
+      { name: 'bread', unitSize: { x: 0.442 / 0.04, y: 1, z: 0.366 / 0.04 } },
+      { name: 'chocolate', unitSize: { x: 0.292 / 0.034, y: 1, z: 0.146 / 0.034 } },
+      { name: 'cookie', unitSize: { x: 0.22 / 0.05, y: 1, z: 0.19 / 0.05 } },
+      { name: 'donut', unitSize: { x: 0.245 / 0.089, y: 1, z: 0.283 / 0.089 } },
+      { name: 'croissant', unitSize: { x: 0.346 / 0.194, y: 1, z: 0.478 / 0.194 } },
+      { name: 'soda', unitSize: { x: 0.254 / 0.432, y: 1, z: 0.254 / 0.432 } },
+    ];
+
+    // Gondola Z narrow shelf slot: maxWidth = 0.11m (X depth), maxDepth = 0.24m (Z slot), targetHeight = 0.14m
+    for (const item of flatAssets) {
+      for (const rotY of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
+        const scale = computeBoundedPropScale(item.unitSize, {
+          targetHeight: 0.14,
+          maxWidth: 0.11,
+          maxDepth: 0.24,
+          rotY,
+        });
+        const rotW =
+          Math.abs(Math.cos(rotY)) * item.unitSize.x + Math.abs(Math.sin(rotY)) * item.unitSize.z;
+        const rotD =
+          Math.abs(Math.sin(rotY)) * item.unitSize.x + Math.abs(Math.cos(rotY)) * item.unitSize.z;
+        expect(rotW * scale, `${item.name} width at rotY=${rotY}`).toBeLessThanOrEqual(0.11 + 1e-4);
+        expect(rotD * scale, `${item.name} depth at rotY=${rotY}`).toBeLessThanOrEqual(0.24 + 1e-4);
+        expect(item.unitSize.y * scale, `${item.name} height`).toBeLessThanOrEqual(0.14 + 1e-4);
+      }
+    }
+
+    // Even without explicit maxWidth/maxDepth, default horizontal cap prevents 11:1 bread from exploding
+    const defaultBreadScale = computeBoundedPropScale(
+      { x: 11.05, y: 1, z: 9.15 },
+      { targetHeight: 0.14 }
+    );
+    expect(11.05 * defaultBreadScale).toBeLessThanOrEqual(0.3 + 1e-4);
   });
 });

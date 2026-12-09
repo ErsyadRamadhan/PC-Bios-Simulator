@@ -74,16 +74,26 @@ describe('NpcInteractionSystem', () => {
       false
     );
     expect(lowHpLine.tone).toBe('warm');
-    expect(lowHpLine.text.toLowerCase()).toContain('hp');
+    expect(lowHpLine.text.toLowerCase()).toContain('istirahat');
+    expect(lowHpLine.text.toLowerCase()).not.toContain('bro');
 
-    const usbLine = pickNpcDialogueLine(
+    const carLine = pickNpcDialogueLine(
       student,
       'TALK',
-      { ...BASE_CTX, holdingUsb: true },
+      { ...BASE_CTX, playerDrivingCar: true },
       0,
       false
     );
-    expect(usbLine.text.toLowerCase()).toContain('bios');
+    expect(carLine.text.toLowerCase()).toContain('mobil');
+    expect(carLine.text.toLowerCase()).not.toContain('motor');
+
+    const footBumpHard = pickNpcDialogueLine(student, 'BUMP_FOOT_HARD', BASE_CTX, 0, false);
+    expect(footBumpHard.text.toLowerCase()).not.toContain('klakson');
+    expect(footBumpHard.text.toLowerCase()).not.toContain('motor');
+
+    const footBumpLight = pickNpcDialogueLine(student, 'BUMP_FOOT_LIGHT', BASE_CTX, 0, false);
+    expect(footBumpLight.text.toLowerCase()).not.toContain('klakson');
+    expect(footBumpLight.text.toLowerCase()).not.toContain('bro');
 
     const satpam = getNpcPersona('NpcPakSatpam', 'male');
     const hornReply = pickNpcDialogueLine(satpam, 'HORN', BASE_CTX, 0, false);
@@ -91,7 +101,8 @@ describe('NpcInteractionSystem', () => {
     expect(hornReply.text.toLowerCase()).toContain('klakson');
 
     const danceReply = pickNpcDialogueLine(student, 'EMOTE_DANCE', BASE_CTX, 0, false);
-    expect(danceReply.tone).toBe('warm');
+    expect(danceReply.tone).toBe('info');
+    expect(danceReply.text.toLowerCase()).not.toContain('bro');
   });
 
   it('computes hit outcomes: cat immunity, student flee vs KO, and Pak Satpam counter shove', () => {
@@ -233,6 +244,10 @@ describe('NpcInteractionSystem', () => {
     const triggers = [
       'TALK',
       'GREET_PROXIMITY',
+      'AMBIENT_CHATTER',
+      'BUMP_FOOT_LIGHT',
+      'BUMP_FOOT_HARD',
+      'BUMP_VEHICLE',
       'EMOTE_WAVE',
       'EMOTE_DANCE',
       'EMOTE_RAISE_HAND',
@@ -242,15 +257,22 @@ describe('NpcInteractionSystem', () => {
 
     for (const p of personas) {
       for (const trig of triggers) {
-        const res = pickNpcDialogueLine(p, trig, BASE_CTX, 0, true);
-        expect(res.voiceClipId).toBeTruthy();
-        expect(
-          Object.prototype.hasOwnProperty.call(
-            npcVoiceClipFiles,
-            `/public/audio/npc/${res.voiceClipId}.mp3`
-          ),
-          `Missing voice clip: ${res.voiceClipId}.mp3`
-        ).toBe(true);
+        for (let turn = 0; turn < 8; turn += 1) {
+          const res = pickNpcDialogueLine(p, trig, BASE_CTX, turn, turn === 0);
+          expect(res.voiceClipId).toBeTruthy();
+          expect(
+            Object.prototype.hasOwnProperty.call(
+              npcVoiceClipFiles,
+              `/public/audio/npc/${res.voiceClipId}.mp3`
+            ),
+            `Missing voice clip: ${res.voiceClipId}.mp3`
+          ).toBe(true);
+          // Real-life strangers never sound overly familiar ("bro" / "gokil") and foot bumps never mention klakson
+          expect(res.text.toLowerCase()).not.toMatch(/\b(bro|gokil|telolet)\b/);
+          if (trig === 'BUMP_FOOT_LIGHT' || trig === 'BUMP_FOOT_HARD') {
+            expect(res.text.toLowerCase()).not.toMatch(/klakson|motor|mobil/);
+          }
+        }
       }
       const hit = computeNpcHitOutcome(p, 100, 20, false);
       expect(
@@ -354,22 +376,36 @@ describe('NpcInteractionSystem', () => {
       4
     );
 
-    // Live world resolveNpcCollision blocks walking through Pak Satpam and returns a voiced bump reaction
+    // Live world resolveNpcCollision blocks walking through Pak Satpam and returns a context-exact foot bump reaction (NEVER horn!)
     const world = buildCourtyardLivingWorld(false);
     const satpam = world.getInteractiveNpcs().find((n) => n.id === 'NpcPakSatpam');
     expect(satpam).toBeDefined();
     if (satpam) {
-      const bump = world.resolveNpcCollision(
+      const footBump = world.resolveNpcCollision(
         satpam.x + 0.15,
         satpam.z,
         playerRadius,
         satpam.y,
         3.6,
-        50000
+        50000,
+        'FOOT'
       );
-      expect(bump.blocked).toBe(true);
-      expect(bump.bumpedNpcId).toBe('NpcPakSatpam');
-      expect(bump.bumpReaction?.voiceClipId).toBe('satpam_horn');
+      expect(footBump.blocked).toBe(true);
+      expect(footBump.bumpedNpcId).toBe('NpcPakSatpam');
+      expect(footBump.bumpReaction?.voiceClipId).toBe('satpam_bump_hard');
+      expect(footBump.bumpReaction?.text.toLowerCase()).not.toContain('klakson');
+
+      const carBump = world.resolveNpcCollision(
+        satpam.x + 0.15,
+        satpam.z,
+        1.05,
+        satpam.y,
+        2.2,
+        60000,
+        'CAR'
+      );
+      expect(carBump.blocked).toBe(true);
+      expect(carBump.bumpReaction?.voiceClipId).toBe('satpam_bump_veh');
     }
     world.dispose();
   });

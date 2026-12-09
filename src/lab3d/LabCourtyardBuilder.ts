@@ -60,6 +60,7 @@ import {
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import type {
   InteractiveNpcSnapshot,
+  NpcBumpSource,
   NpcCollisionResult,
   NpcHitEffect,
   NpcInteractContext,
@@ -149,7 +150,8 @@ export interface LabCourtyardHandle {
     actorRadius: number,
     actorGroundY: number,
     actorSpeed?: number,
-    nowMs?: number
+    nowMs?: number,
+    actorSource?: NpcBumpSource
   ) => NpcCollisionResult & { bumpReaction?: NpcInteractOutcome };
   applyQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;

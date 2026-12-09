@@ -5209,7 +5209,8 @@ export class LabSceneEngine {
           PLAYER_RADIUS,
           currentGroundY + this.jumpOffsetY,
           approxPlayerSpeed,
-          performance.now()
+          performance.now(),
+          'FOOT'
         );
         if (npcSolidRes?.blocked) {
           resolved = resolvePlayerMovement(
@@ -5292,7 +5293,8 @@ export class LabSceneEngine {
         PLAYER_RADIUS,
         currentGroundY + this.jumpOffsetY,
         0,
-        performance.now()
+        performance.now(),
+        'FOOT'
       );
       if (idleNpcRes?.blocked) {
         const idleTakenSkip = getTakenCarColliderIds();
@@ -5897,6 +5899,7 @@ export class LabSceneEngine {
     const outcome = this.courtyardHandle.interactWithNpc?.(npcId, {
       playerHealth: lab.playerHealth,
       playerRidingBike: Boolean(this.activeBike),
+      playerDrivingCar: Boolean(this.activeCar),
       holdingFood: lab.heldBetuahFood !== null,
       holdingUsb: lab.heldUsbPcId !== null,
       nowMs: performance.now(),
@@ -6674,7 +6677,8 @@ export class LabSceneEngine {
           1.05,
           car.groundY,
           Math.abs(car.physics.speed),
-          nowMs
+          nowMs,
+          'CAR'
         );
         if (npcSolid?.blocked && !isMotorcyclePositionIndoors(npcSolid.x, npcSolid.z)) {
           nextX = npcSolid.x;
@@ -7516,7 +7520,8 @@ export class LabSceneEngine {
           0.48,
           bike.groundY,
           Math.abs(bike.physics.speed),
-          performance.now()
+          performance.now(),
+          'BIKE'
         );
         if (bikeNpcSolid?.blocked && !isMotorcyclePositionIndoors(bikeNpcSolid.x, bikeNpcSolid.z)) {
           nextX = bikeNpcSolid.x;

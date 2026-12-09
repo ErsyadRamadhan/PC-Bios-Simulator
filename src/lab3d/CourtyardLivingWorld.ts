@@ -36,6 +36,7 @@ import {
   pickNpcDialogueLine,
   resolveActorAgainstNpcs,
   type InteractiveNpcSnapshot,
+  type NpcBumpSource,
   type NpcBubbleTone,
   type NpcCollisionResult,
   type NpcHitEffect,
@@ -84,7 +85,8 @@ export interface LivingWorldHandle {
     actorRadius: number,
     actorGroundY: number,
     actorSpeed?: number,
-    nowMs?: number
+    nowMs?: number,
+    actorSource?: NpcBumpSource
   ) => NpcCollisionResult & { bumpReaction?: NpcInteractOutcome };
   getRoadCrossingPedestrians: () => TrafficPedestrianInput[];
   update: (
@@ -3181,15 +3183,18 @@ export function buildCourtyardLivingWorld(
     actorRadius: number,
     actorGroundY: number,
     actorSpeed = 0,
-    nowMs = Date.now()
+    nowMs = Date.now(),
+    actorSource?: NpcBumpSource
   ): NpcCollisionResult & { bumpReaction?: NpcInteractOutcome } => {
     const res = resolveActorAgainstNpcs(x, z, actorRadius, actorGroundY, getInteractiveNpcs());
     if (!res.blocked || !res.bumpedNpcId) {
       return res;
     }
 
+    const resolvedSource: NpcBumpSource =
+      actorSource ?? (actorRadius >= 0.8 ? 'CAR' : actorRadius > 0.4 ? 'BIKE' : 'FOOT');
     const slot = npcSlots.find((s) => s.name === res.bumpedNpcId);
-    if (slot && slot.mood !== 'KNOCKED_DOWN' && actorSpeed >= 1.2) {
+    if (slot && slot.mood !== 'KNOCKED_DOWN' && actorSpeed >= 1.1) {
       if (slot.behavior !== 'SEATED_BENCH') {
         const shove = THREE.MathUtils.clamp(actorSpeed * 0.45, 0.85, 2.75);
         slot.knockVelX = res.bumpDirX * shove;
@@ -3198,15 +3203,22 @@ export function buildCourtyardLivingWorld(
       if (nowMs >= slot.bumpCooldownUntilMs) {
         slot.bumpCooldownUntilMs = nowMs + 2800;
         slot.mood = slot.persona.role === 'SATPAM' ? 'HOSTILE_WARNING' : 'STARTLED';
-        slot.stateTimerSec = 1.9;
-        slot.gestureTimerSec = 1.2;
-        const trigger: NpcTrigger = actorSpeed >= 2.5 ? 'HORN' : 'GREET_PROXIMITY';
+        slot.stateTimerSec = 1.85;
+        slot.gestureTimerSec = 0.0;
+        // Strict context matching: foot bumps NEVER trigger horn/vehicle lines!
+        const trigger: NpcTrigger =
+          resolvedSource === 'CAR' || resolvedSource === 'BIKE'
+            ? 'BUMP_VEHICLE'
+            : actorSpeed >= 3.0
+              ? 'BUMP_FOOT_HARD'
+              : 'BUMP_FOOT_LIGHT';
         const picked = pickNpcDialogueLine(
           slot.persona,
           trigger,
           {
             playerHealth: 100,
-            playerRidingBike: actorRadius > 0.4,
+            playerRidingBike: resolvedSource === 'BIKE',
+            playerDrivingCar: resolvedSource === 'CAR',
             holdingFood: false,
             holdingUsb: false,
             nowMs,
@@ -3214,6 +3226,7 @@ export function buildCourtyardLivingWorld(
           slot.talkCount,
           false
         );
+        slot.talkCount += 1;
         showBubbleOnHuman(slot, picked.text, picked.tone, 2.4);
         const bumpReaction: NpcInteractOutcome = {
           npcId: slot.name,
@@ -3424,13 +3437,14 @@ export function buildCourtyardLivingWorld(
         }
       }
 
-      // Look toward nearby player when talking, warned, or close
+      // Real-life pedestrian awareness: strangers only turn to face you when spoken to, bumped, warned,
+      // or if Pak Satpam is glancing at an approaching visitor — never freezing/staring awkwardly at passersby!
       const engagingPlayer =
         playerPos !== undefined &&
         (slot.mood === 'TALKING' ||
           slot.mood === 'HOSTILE_WARNING' ||
           slot.mood === 'STARTLED' ||
-          playerDistSq < 4.4 * 4.4);
+          (slot.persona.role === 'SATPAM' && playerDistSq < 3.4 * 3.4));
 
       if (engagingPlayer && slot.behavior !== 'SEATED_BENCH') {
         const faceYaw = Math.atan2(dxToPlayer, dzToPlayer);
@@ -3439,8 +3453,8 @@ export function buildCourtyardLivingWorld(
           faceYaw,
           Math.min(1, clampedDt * 6.5)
         );
-        // Pause patrol cleanly while facing a close/talking player
-        if (slot.behavior === 'PATROL_WALK' && (slot.mood !== 'CALM' || playerDistSq < 3.1 * 3.1)) {
+        // Pause patrol cleanly while directly interacting or startled
+        if (slot.behavior === 'PATROL_WALK' && slot.mood !== 'CALM') {
           switchNpcClip(slot, 'idle', 0.9);
         }
       } else if (slot.behavior === 'STANDING_IDLE' && slot.mood === 'CALM') {
@@ -3451,7 +3465,7 @@ export function buildCourtyardLivingWorld(
         );
       }
 
-      // Subtle additive nod / wave gesture while talking or reacting to emotes
+      // Subtle additive nod / wave gesture ONLY when directly talking or reacting to an emote
       if (slot.gestureTimerSec > 0) {
         const wave = Math.sin(timeSec * 9.5 + slot.timeOffset);
         if (slot.headBone) {
@@ -3462,23 +3476,30 @@ export function buildCourtyardLivingWorld(
         }
       }
 
-      // Natural ambient proximity voice greeting when player walks right past a calm NPC
+      // Realistic real-life ambient pedestrian voices: mostly overheard phone calls / everyday thoughts
+      // (strangers minding their own business) with occasional brief polite "Permisi/Punten" when passing closely
       if (
         playerPos &&
         slot.mood === 'CALM' &&
-        playerDistSq < 3.6 * 3.6 &&
+        playerDistSq < 5.6 * 5.6 &&
         nowMs >= slot.proximityGreetCooldownUntilMs &&
-        nowMs - lastAmbientGreetGlobalMs >= 8500
+        nowMs - lastAmbientGreetGlobalMs >= 6800
       ) {
-        slot.proximityGreetCooldownUntilMs = nowMs + 28000;
+        slot.proximityGreetCooldownUntilMs = nowMs + 26000;
         lastAmbientGreetGlobalMs = nowMs;
-        slot.gestureTimerSec = 1.4;
+        const closePassBy =
+          playerDistSq < 2.5 * 2.5 &&
+          (slot.persona.role === 'SATPAM' ||
+            slot.persona.role === 'WARUNG_CASHIER' ||
+            (slot.talkCount + i) % 4 === 0);
+        const ambientTrigger: NpcTrigger = closePassBy ? 'GREET_PROXIMITY' : 'AMBIENT_CHATTER';
         const greet = pickNpcDialogueLine(
           slot.persona,
-          'GREET_PROXIMITY',
+          ambientTrigger,
           {
             playerHealth: 100,
             playerRidingBike: false,
+            playerDrivingCar: false,
             holdingFood: false,
             holdingUsb: false,
             nowMs,
@@ -3486,7 +3507,8 @@ export function buildCourtyardLivingWorld(
           slot.talkCount,
           false
         );
-        showBubbleOnHuman(slot, greet.text, greet.tone, 2.6);
+        slot.talkCount += 1;
+        showBubbleOnHuman(slot, greet.text, greet.tone, 2.8);
         onNpcSpeak?.({
           npcId: slot.name,
           displayName: slot.persona.displayName,
@@ -3600,6 +3622,25 @@ export function buildCourtyardLivingWorld(
               slot.pauseTimerSec = 1.6 + (slot.timeOffset % 1.8);
             }
             slot.root.position.z = nz;
+            // Subtle polite pedestrian sidestep when player stands right in their sidewalk path
+            let targetSideX = slot.homeX;
+            if (playerPos) {
+              const fwdP = (playerPos.z - nz) * p.dir;
+              const latP = playerPos.x - slot.root.position.x;
+              if (fwdP > -0.25 && fwdP < 2.15 && Math.abs(latP) < 0.85) {
+                const dodgeDir = latP >= 0 ? -1 : 1;
+                targetSideX = THREE.MathUtils.clamp(
+                  slot.homeX + dodgeDir * 0.46,
+                  slot.homeX - 0.52,
+                  slot.homeX + 0.52
+                );
+              }
+            }
+            slot.root.position.x = THREE.MathUtils.lerp(
+              slot.root.position.x,
+              targetSideX,
+              Math.min(1, clampedDt * 3.6)
+            );
             slot.root.rotation.y = lerpAngle(
               slot.root.rotation.y,
               p.dir === 1 ? 0 : Math.PI,

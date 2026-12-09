@@ -23,6 +23,10 @@ export type NpcBubbleTone = 'info' | 'warm' | 'warn' | 'panic' | 'cat';
 export type NpcTrigger =
   | 'TALK'
   | 'GREET_PROXIMITY'
+  | 'AMBIENT_CHATTER'
+  | 'BUMP_FOOT_LIGHT'
+  | 'BUMP_FOOT_HARD'
+  | 'BUMP_VEHICLE'
   | 'EMOTE_WAVE'
   | 'EMOTE_DANCE'
   | 'EMOTE_RAISE_HAND'
@@ -32,6 +36,8 @@ export type NpcTrigger =
   | 'BIKE_HIT'
   | 'SATPAM_WITNESS'
   | 'KO';
+
+export type NpcBumpSource = 'FOOT' | 'BIKE' | 'CAR';
 
 export type NpcVoicePitch = 'male' | 'female' | 'satpam' | 'cat';
 
@@ -49,6 +55,7 @@ export interface NpcPersona {
 export interface NpcInteractContext {
   playerHealth: number;
   playerRidingBike: boolean;
+  playerDrivingCar?: boolean;
   holdingFood: boolean;
   holdingUsb: boolean;
   nowMs: number;
@@ -317,73 +324,123 @@ export function getNpcPersona(
   };
 }
 
-const ROLE_TALK_LINES: Record<NpcRole, readonly string[]> = {
-  SATPAM: [
-    'Pagi! Parkir motor yang rapi ya, jangan nutupin jalur keluar Lab.',
-    'Kalau mau ke Warmindo Betuah, lurus aja ke arah utara Jl. Dipati Ukur.',
-    'Hati-hati nyebrang depan Smart Building, angkot Dago suka kenceng.',
-    'Praktikum BIOS lancar? Jangan lupa absen di meja dosen ya!',
-  ],
-  CAT: [
-    'Meong~ *dengkuran santai di bangku pohon*',
-    'Prrr~ *menggeliat manja kena angin Bandung*',
-    'Mrrrow~ *ngelirik ke arah Warmindo Betuah*',
-  ],
-  WARUNG_CASHIER: [
-    'Mangga Aa/Teteh, tambih sambel hejo atau teh tawar hangat?',
-    'Ayam goreng SPG baru mateng nih, cocok buat habis praktikum!',
-    'Kalau capek keliling kampus, mampir sini dulu ya, biar seger lagi.',
-  ],
-  STUDENT_COURTYARD: [
-    'Baru beres install Windows 10 di Lab BIOS? Tadi partisi gue sempet error haha.',
-    'Si Oyen betah banget tidur di bangku pohon situ, udah kayak pemilik kampus.',
-    'Habis ini gas ke Warmindo Betuah yuk, pengen Indomie telor kornet!',
-    'Enak ya adem banget halaman kampus hari ini, cocok buat nongkrong.',
-  ],
-  STUDENT_UNIKOMMART: [
-    'Antrian kopi dingin Unikommart lumayan rame hari ini, tapi seger banget.',
-    'Lagi nunggu temen fotokopi modul praktikum dulu nih.',
-    'Es krim di dalem Unikommart juara sih buat siang-siang di Dipati Ukur.',
-  ],
-  STUDENT_MIRACLE: [
-    'Tadi habis dari ATM BNI di depan Gedung Miracle, untung gak antri panjang.',
-    'Anak-anak UTV lagi pada siap-siap liputan di dalam Gedung Miracle tuh.',
-    'Parkiran penuh banget hari ini, untung tadi dapet spot dekat gerbang.',
-  ],
-  STUDENT_SMART: [
-    'Lift UNIKOM Smart Building jam segini rame banget, harus sabar nunggu.',
-    'Kuliah di Smart Building pemandangannya keren banget ke arah Dago.',
-    'Katanya tugas jaringan minggu ini suruh setting router Cisco juga ya?',
-  ],
-  STUDENT_ZEBRA: [
-    'Mau nyebrang zebra cross Dipati Ukur harus tengok kanan-kiri dulu!',
-    'Angkot hijau Dago-Ciroyom lewat terus tiap menit di sini.',
-    'Hati-hati motor knalpot brong suka ngebut di depan Smart Building!',
-  ],
-  WARUNG_VISITOR: [
-    'Sambel Warung Nasi SPG emang gak pernah gagal, pedesnya nagih!',
-    'Lagi istirahat makan siang dulu sebelum lanjut praktikum sore.',
-    'Porsi nasi di sini cocok banget buat kantong mahasiswa.',
-  ],
-  PEDESTRIAN: [
-    'Bandung hari ini adem banget ya, enak buat jalan kaki di Jl. Dipati Ukur.',
-    'Permisi mas, rame banget ya mahasiswa UNIKOM jam segini.',
-    'Hati-hati di jalan ya, Jl. Dipati Ukur lagi padat merayap.',
-  ],
-};
+const SATPAM_TALK_LINES = [
+  'Selamat siang. Ada keperluan apa di area kampus?',
+  'Tolong parkir kendaraannya sesuai garis ya, jangan menghalangi akses keluar.',
+  'Kalau mau menyeberang di Jl. Dipati Ukur, hati-hati kendaraan dari arah Dago.',
+  'Ruang lab komputer ada di dalam gedung sebelah sana, silakan lapor kalau butuh arahan.',
+] as const;
 
-const PROXIMITY_GREETINGS: Record<NpcRole, readonly string[]> = {
-  SATPAM: ['Halo! Selamat datang di area Lab UNIKOM.', 'Hati-hati di jalan ya!'],
-  CAT: ['Meong~'],
-  WARUNG_CASHIER: ['Mangga mampir, Aa/Teteh!'],
-  STUDENT_COURTYARD: ['Eh bro, udah kelar praktikum?', 'Santai dulu di sini yuk!'],
-  STUDENT_UNIKOMMART: ['Mau jajan ke Unikommart?'],
-  STUDENT_MIRACLE: ['Halo! Baru dari Lab ya?'],
-  STUDENT_SMART: ['Semangat kuliahnya bro!'],
-  STUDENT_ZEBRA: ['Hati-hati nyebrang ya!'],
-  WARUNG_VISITOR: ['Wangi banget ayam gorengnya nih.'],
-  PEDESTRIAN: ['Permisi, mari mas!'],
-};
+const CASHIER_TALK_LINES = [
+  'Mangga, mau pesan apa? Ada ayam goreng, nasi hangat, sama teh tawar.',
+  'Silakan dilihat dulu menunya, boleh duduk dulu kalau mau makan di sini.',
+  'Sambel hijaunya baru dibuat, kalau mau tambah tinggal bilang aja ya.',
+] as const;
+
+const CAT_TALK_LINES = [
+  'Meong~ *dengkuran santai di bangku pohon*',
+  'Prrr~ *menggeliat manja kena angin Bandung*',
+  'Mrrrow~ *ngelirik ke arah Warmindo Betuah*',
+] as const;
+
+const STRANGER_TALK_M = [
+  'Ya? Ada perlu apa ya?',
+  'Maaf, saya lagi buru-buru nih.',
+  'Kenapa ya? Oh, kalau cari gedung kampus lurus aja ke sana.',
+  'Maaf, kita kenal ya? Saya mau lanjut jalan dulu.',
+  'Iya, kenapa? Lagi cari tempat makan? Di ujung sana ada warmindo sama warung nasi.',
+  'Sori, saya lagi nunggu temen soalnya.',
+  'Ada yang bisa dibantu? Tapi bentar aja ya, mau masuk kelas.',
+  'Oh, permisi ya, lagi bales pesan bentar.',
+] as const;
+
+const STRANGER_TALK_F = [
+  'Iya? Ada yang bisa dibantu?',
+  'Maaf ya, saya lagi buru-buru nih.',
+  'Eh, kenapa ya? Kalau cari minimarket ada di sebelah sana.',
+  'Maaf, kayaknya kita gak kenal ya. Permisi dulu.',
+  'Sori ya, lagi nunggu temen di sini.',
+  'Ada perlu apa? Kalau mau ke gedung utama tinggal ikutin trotoar ini aja.',
+  'Maaf, lagi sibuk bentar ya.',
+  'Oh iya, kenapa? Hati-hati ya kalau mau nyebrang, jalanannya lumayan padat.',
+] as const;
+
+const AMBIENT_CHATTER_M = [
+  'Halo? Iya, aku udah di Dipati Ukur nih, bentar lagi nyampe.',
+  'Iya, tunggu aja di depan Indomaret ya, agak macet soalnya.',
+  'Duh, laper banget lagi... makan siang di mana ya enaknya.',
+  'Bentar ya, aku masih jalan kaki, suaranya agak putus-putus.',
+  'Gila, Jl. Dipati Ukur jam segini rame banget.',
+  'Aduh, tugas minggu ini belum beres lagi, mesti lembur nih.',
+  'Halo? Jadi gak nanti sore? Kabarin lewat chat aja ya.',
+  'Lumayan adem sih Bandung hari ini, enak buat jalan kaki.',
+] as const;
+
+const AMBIENT_CHATTER_F = [
+  'Halo? Iya, aku udah deket kampus kok, paling lima menit lagi.',
+  'Nanti ketemu di depan minimarket aja ya, biar gampang.',
+  'Duh, lupa bawa payung lagi, semoga gak hujan sore ini.',
+  'Iya Ma, nanti pulangnya agak sorean, masih ada urusan bentar.',
+  'Eh, tadi kelasnya jadi pindah ruangan gak ya? Coba cek grup dulu deh.',
+  'Panas banget ya siang ini, pengen beli es kopi dulu deh.',
+  'Bentar ya, aku lagi nyebrang dulu, nanti aku telepon lagi.',
+  'Angkot Dago dari tadi penuh terus, jalan kaki aja deh sekalian.',
+] as const;
+
+const PASS_BY_M = ['Permisi.', 'Punten ya.', 'Mari.'] as const;
+const PASS_BY_F = ['Permisi ya.', 'Punten.', 'Mari ya.'] as const;
+
+const BUMP_FOOT_LIGHT_M = [
+  'Eh, maaf...',
+  'Permisi, hati-hati dong.',
+  'Waduh, sori, gak lihat tadi.',
+  'Eh, nyenggol nih. Pelan-pelan ya.',
+] as const;
+
+const BUMP_FOOT_LIGHT_F = [
+  'Eh, maaf ya.',
+  'Aduh, pelan-pelan dong.',
+  'Permisi, agak minggir dikit ya.',
+  'Eh, kaget, sori ya.',
+] as const;
+
+const BUMP_FOOT_HARD_M = [
+  'Woy, lihat jalan dong kalau lari!',
+  'Aduh! Main tabrak aja sih, santai dikit lah!',
+  'Ck, buru-buru amat sih, nabrak kan!',
+  'Eh! Mata dipakai dong, trotoar masih lebar!',
+] as const;
+
+const BUMP_FOOT_HARD_F = [
+  'Aduh! Lihat-lihat dong kalau lari!',
+  'Ih, main nabrak aja sih! Pelan-pelan kenapa!',
+  'Eh, hati-hati dong, sakit tau!',
+  'Ya ampun, nabrak orang kok gak bilang maaf sih!',
+] as const;
+
+const BUMP_VEH_M = [
+  'Woy! Hati-hati bawa kendaraan, ada orang jalan!',
+  'Eh! Rem dong, hampir ketabrak nih!',
+  'Awas dong! Jalanan sempit malah mepet-mepet!',
+] as const;
+
+const BUMP_VEH_F = [
+  'Eh! Hati-hati dong, hampir kena saya!',
+  'Aduh, pelan-pelan bawa kendaraannya, orang lagi jalan!',
+  'Waduh, kaget! Lihat pejalan kaki dong!',
+] as const;
+
+const HORN_LINES_M = [
+  'Aduh kaget! Jangan klakson deket-deket dong!',
+  'Iya, sabar, lagi minggir nih.',
+  'Ck, berisik banget sih klaksonnya.',
+] as const;
+
+const HORN_LINES_F = [
+  'Ih kaget! Pelan-pelan dong klaksonnya.',
+  'Iya iya, sebentar, saya minggir dulu.',
+  'Aduh, bikin jantungan aja klaksonnya.',
+] as const;
 
 export function pickNpcDialogueLine(
   persona: NpcPersona,
@@ -393,17 +450,90 @@ export function pickNpcDialogueLine(
   canTriggerHeal: boolean
 ): { text: string; tone: NpcBubbleTone; healHp: number; voiceClipId: string } {
   const safeCount = Math.max(0, Math.floor(talkCount));
-  const genderTag = persona.voicePitch === 'female' ? 'f' : 'm';
+  const seed = safeCount + hashName(persona.id);
+  const isFemale = persona.voicePitch === 'female';
+  const genderTag = isFemale ? 'f' : 'm';
 
   if (trigger === 'SATPAM_WITNESS') {
     return {
-      text: 'WOY! Jangan ribut di area kampus! Saya awasi ya!',
+      text: 'Heh! Berhenti! Jangan bikin keributan di area kampus!',
       tone: 'warn',
       healHp: 0,
       voiceClipId: 'satpam_witness',
     };
   }
 
+  // Foot bump while walking (NEVER mentions klakson, motor, or mobil!)
+  if (trigger === 'BUMP_FOOT_LIGHT') {
+    if (persona.role === 'CAT') {
+      return { text: 'Meong?!', tone: 'cat', healHp: 0, voiceClipId: 'cat_startled' };
+    }
+    if (persona.role === 'SATPAM') {
+      const idx = seed % 2;
+      return {
+        text: idx === 0 ? 'Eh, pelan-pelan jalannya, lihat depan.' : 'Hati-hati ya, jangan buru-buru nabrak orang.',
+        tone: 'warn',
+        healHp: 0,
+        voiceClipId: `satpam_bump_foot_${idx}`,
+      };
+    }
+    const pool = isFemale ? BUMP_FOOT_LIGHT_F : BUMP_FOOT_LIGHT_M;
+    const idx = seed % pool.length;
+    return {
+      text: pool[idx],
+      tone: 'info',
+      healHp: 0,
+      voiceClipId: `bump_foot_light_${genderTag}_${idx}`,
+    };
+  }
+
+  // Foot bump while sprinting/running into NPC (annoyed real-life stranger, ZERO klakson/motor!)
+  if (trigger === 'BUMP_FOOT_HARD') {
+    if (persona.role === 'CAT') {
+      return { text: 'Meong!!', tone: 'cat', healHp: 0, voiceClipId: 'cat_startled' };
+    }
+    if (persona.role === 'SATPAM') {
+      return {
+        text: 'Heh! Jangan lari-lari nabrak orang di area kampus!',
+        tone: 'warn',
+        healHp: 0,
+        voiceClipId: 'satpam_bump_hard',
+      };
+    }
+    const pool = isFemale ? BUMP_FOOT_HARD_F : BUMP_FOOT_HARD_M;
+    const idx = seed % pool.length;
+    return {
+      text: pool[idx],
+      tone: 'warn',
+      healHp: 0,
+      voiceClipId: `bump_foot_hard_${genderTag}_${idx}`,
+    };
+  }
+
+  // Slow car/motorcycle bump against pedestrian (ONLY when player is in a vehicle!)
+  if (trigger === 'BUMP_VEHICLE') {
+    if (persona.role === 'CAT') {
+      return { text: 'Meong!!', tone: 'cat', healHp: 0, voiceClipId: 'cat_startled' };
+    }
+    if (persona.role === 'SATPAM') {
+      return {
+        text: 'Heh! Pelan-pelan bawa kendaraan di sini, utamakan pejalan kaki!',
+        tone: 'warn',
+        healHp: 0,
+        voiceClipId: 'satpam_bump_veh',
+      };
+    }
+    const pool = isFemale ? BUMP_VEH_F : BUMP_VEH_M;
+    const idx = seed % pool.length;
+    return {
+      text: pool[idx],
+      tone: 'warn',
+      healHp: 0,
+      voiceClipId: `bump_veh_${genderTag}_${idx}`,
+    };
+  }
+
+  // Actual vehicle horn reaction (ONLY when player honks inside a car or motorcycle!)
   if (trigger === 'HORN') {
     if (persona.role === 'CAT') {
       return {
@@ -415,45 +545,37 @@ export function pickNpcDialogueLine(
     }
     if (persona.role === 'SATPAM') {
       return {
-        text: 'Heh! Jangan klakson keras-keras di depan Pos Satpam!',
+        text: 'Heh! Jangan klakson keras-keras di area kampus.',
         tone: 'warn',
         healHp: 0,
         voiceClipId: 'satpam_horn',
       };
     }
-    const hornLines = [
-      'Woy kaget!! Santai dong klaksonnya!',
-      'Iya iya minggir, ngebut amat bang!',
-      'Telolet bang? Haha hati-hati di jalan!',
-    ];
+    const pool = isFemale ? HORN_LINES_F : HORN_LINES_M;
+    const idx = seed % pool.length;
     return {
-      text: hornLines[(safeCount + hashName(persona.id)) % hornLines.length],
+      text: pool[idx],
       tone: 'warn',
       healHp: 0,
-      voiceClipId: `horn_${genderTag}`,
+      voiceClipId: `horn_${genderTag}_${idx}`,
     };
   }
 
   if (trigger === 'EMOTE_WAVE') {
     if (persona.role === 'CAT') {
-      return {
-        text: 'Meong~ *kedip-kedip manis*',
-        tone: 'cat',
-        healHp: 0,
-        voiceClipId: 'cat_happy',
-      };
+      return { text: 'Meong~ *kedip-kedip*', tone: 'cat', healHp: 0, voiceClipId: 'cat_happy' };
     }
     if (persona.role === 'SATPAM') {
       return {
-        text: 'Siap! Halo juga, semangat praktikumnya!',
-        tone: 'warm',
+        text: 'Ya, selamat siang. Ada yang perlu dibantu?',
+        tone: 'info',
         healHp: 0,
         voiceClipId: 'satpam_wave',
       };
     }
     return {
-      text: 'Halo bro! Apa kabar?',
-      tone: 'warm',
+      text: isFemale ? 'Eh, maaf, kayaknya salah orang deh.' : 'Eh? Manggil saya? Oh, permisi.',
+      tone: 'info',
       healHp: 0,
       voiceClipId: `wave_${genderTag}`,
     };
@@ -461,24 +583,21 @@ export function pickNpcDialogueLine(
 
   if (trigger === 'EMOTE_DANCE') {
     if (persona.role === 'CAT') {
-      return {
-        text: 'Mrrrow~ *ekor goyang ikut irama*',
-        tone: 'cat',
-        healHp: 0,
-        voiceClipId: 'cat_happy',
-      };
+      return { text: 'Mrrrow~', tone: 'cat', healHp: 0, voiceClipId: 'cat_happy' };
     }
     if (persona.role === 'SATPAM') {
       return {
-        text: 'Waduh asik bener jogetnya, kayak di Club Betuah aja!',
-        tone: 'warm',
+        text: 'Tolong jangan mengganggu ketertiban di area umum ya.',
+        tone: 'warn',
         healHp: 0,
         voiceClipId: 'satpam_dance',
       };
     }
     return {
-      text: 'Wih gokil jogetnya! Gas terus bro!',
-      tone: 'warm',
+      text: isFemale
+        ? 'Aneh-aneh aja deh, lagi bikin konten kali ya...'
+        : 'Lah, ngapain sih orang joget di pinggir jalan...',
+      tone: 'info',
       healHp: 0,
       voiceClipId: `dance_${genderTag}`,
     };
@@ -487,22 +606,17 @@ export function pickNpcDialogueLine(
   if (trigger === 'EMOTE_RAISE_HAND') {
     if (persona.role === 'SATPAM') {
       return {
-        text: 'Ada yang bisa dibantu? Lab BIOS ada di sebelah situ.',
+        text: 'Ya, ada keperluan apa? Ruang lab ada di sebelah situ.',
         tone: 'info',
         healHp: 0,
         voiceClipId: 'satpam_help',
       };
     }
     if (persona.role === 'CAT') {
-      return {
-        text: 'Meong? *angkat kepala*',
-        tone: 'cat',
-        healHp: 0,
-        voiceClipId: 'cat_calm',
-      };
+      return { text: 'Meong?', tone: 'cat', healHp: 0, voiceClipId: 'cat_calm' };
     }
     return {
-      text: 'Kenapa bro? Butuh bantuan praktikum?',
+      text: isFemale ? 'Iya, ada yang mau ditanyain?' : 'Kenapa? Mau nanya arah jalan?',
       tone: 'info',
       healHp: 0,
       voiceClipId: `help_${genderTag}`,
@@ -511,40 +625,81 @@ export function pickNpcDialogueLine(
 
   if (trigger === 'EMOTE_SIT') {
     if (persona.role === 'CAT') {
-      return {
-        text: 'Prrr~ *ikut rebahan*',
-        tone: 'cat',
-        healHp: 0,
-        voiceClipId: 'cat_calm',
-      };
+      return { text: 'Prrr~ *ikut rebahan*', tone: 'cat', healHp: 0, voiceClipId: 'cat_calm' };
     }
     return {
-      text: 'Asik juga santai-santai di sini ya.',
+      text: isFemale ? 'Enak juga ya, agak adem di pinggir sini.' : 'Lumayan teduh sih duduk di sini.',
       tone: 'info',
       healHp: 0,
       voiceClipId: `sit_${genderTag}`,
     };
   }
 
-  if (trigger === 'GREET_PROXIMITY') {
-    const greets = PROXIMITY_GREETINGS[persona.role];
-    const idx = (safeCount + hashName(persona.id)) % greets.length;
-    let voiceClipId = `greet_${genderTag}_${idx % 2}`;
-    if (persona.role === 'CAT') voiceClipId = 'cat_calm';
-    else if (persona.role === 'SATPAM') voiceClipId = `satpam_greet_${idx % 2}`;
-    else if (persona.role === 'WARUNG_CASHIER') voiceClipId = 'cashier_greet';
-    else if (persona.role === 'PEDESTRIAN' || persona.role === 'STUDENT_ZEBRA') {
-      voiceClipId = `greet_ped_${genderTag}`;
+  // Overheard real-life street/phone ambient chatter (strangers minding their own business)
+  if (trigger === 'AMBIENT_CHATTER') {
+    if (persona.role === 'CAT') {
+      return { text: 'Meong~', tone: 'cat', healHp: 0, voiceClipId: 'cat_calm' };
     }
+    if (persona.role === 'SATPAM') {
+      const idx = seed % 2;
+      return {
+        text: idx === 0 ? 'Selamat siang, silakan.' : 'Hati-hati di jalan ya.',
+        tone: 'info',
+        healHp: 0,
+        voiceClipId: `satpam_greet_${idx}`,
+      };
+    }
+    if (persona.role === 'WARUNG_CASHIER') {
+      return {
+        text: 'Mangga, silakan mampir.',
+        tone: 'warm',
+        healHp: 0,
+        voiceClipId: 'cashier_greet',
+      };
+    }
+    const pool = isFemale ? AMBIENT_CHATTER_F : AMBIENT_CHATTER_M;
+    const idx = seed % pool.length;
     return {
-      text: greets[idx],
-      tone: persona.role === 'CAT' ? 'cat' : 'info',
+      text: pool[idx],
+      tone: 'info',
       healHp: 0,
-      voiceClipId,
+      voiceClipId: `amb_${genderTag}_${idx}`,
     };
   }
 
-  // Direct TALK / Petting interaction
+  // Brief neutral Bandung stranger pass-by ("Permisi." / "Punten.")
+  if (trigger === 'GREET_PROXIMITY') {
+    if (persona.role === 'CAT') {
+      return { text: 'Meong~', tone: 'cat', healHp: 0, voiceClipId: 'cat_calm' };
+    }
+    if (persona.role === 'SATPAM') {
+      const idx = seed % 2;
+      return {
+        text: idx === 0 ? 'Selamat siang, silakan.' : 'Hati-hati di jalan ya.',
+        tone: 'info',
+        healHp: 0,
+        voiceClipId: `satpam_greet_${idx}`,
+      };
+    }
+    if (persona.role === 'WARUNG_CASHIER') {
+      return {
+        text: 'Mangga, silakan mampir.',
+        tone: 'warm',
+        healHp: 0,
+        voiceClipId: 'cashier_greet',
+      };
+    }
+    const pool = isFemale ? PASS_BY_F : PASS_BY_M;
+    const idx = seed % pool.length;
+    return {
+      text: pool[idx],
+      tone: 'info',
+      healHp: 0,
+      voiceClipId: `pass_${genderTag}_${idx}`,
+    };
+  }
+
+  // Direct TALK / Petting interaction (Press E)
   if (persona.role === 'CAT') {
     if (canTriggerHeal && persona.canHealHp > 0) {
       return {
@@ -554,9 +709,8 @@ export function pickNpcDialogueLine(
         voiceClipId: 'cat_happy',
       };
     }
-    const catLines = ROLE_TALK_LINES.CAT;
     return {
-      text: catLines[safeCount % catLines.length],
+      text: CAT_TALK_LINES[safeCount % CAT_TALK_LINES.length],
       tone: 'cat',
       healHp: 0,
       voiceClipId: 'cat_calm',
@@ -565,84 +719,98 @@ export function pickNpcDialogueLine(
 
   if (persona.role === 'WARUNG_CASHIER' && canTriggerHeal && persona.canHealHp > 0) {
     return {
-      text: `Mangga Aa/Teteh, ini teh tawar & gorengan anget dulu! (+${persona.canHealHp} HP)`,
+      text: `Ini teh tawar sama gorengan hangatnya ya, silakan dinikmati biar lebih segar. (+${persona.canHealHp} HP)`,
       tone: 'warm',
       healHp: persona.canHealHp,
       voiceClipId: 'cashier_heal',
     };
   }
 
-  // Contextual overrides on first/alternate turns
+  // Context-strict real-life reactions (never mis-match vehicle/foot!)
   if (ctx.playerHealth < 50 && safeCount % 2 === 0) {
     if (persona.role === 'SATPAM') {
       return {
-        text: 'Waduh kamu keliatan babak belur! Istirahat dulu atau makan di Betuah/Warung SPG.',
+        text: 'Kamu kenapa? Kelihatan lemas, sebaiknya istirahat dulu di pinggir.',
         tone: 'warn',
         healHp: 0,
         voiceClipId: 'satpam_lowhp',
       };
     }
     return {
-      text: 'Eh bro, kamu kelihatan lemes! Elus si Oyen atau makan dulu di Betuah biar HP naik!',
+      text: isFemale
+        ? 'Eh, kamu gak apa-apa kan? Kelihatan kurang enak badan, duduk dulu aja.'
+        : 'Eh, kamu gak apa-apa? Kelihatan pucet banget, istirahat dulu aja.',
       tone: 'warm',
       healHp: 0,
       voiceClipId: `ctx_lowhp_${genderTag}`,
     };
   }
 
-  if (ctx.holdingUsb && safeCount % 3 === 0) {
+  if (ctx.playerDrivingCar && safeCount % 2 === 0) {
+    if (persona.role === 'SATPAM') {
+      return {
+        text: 'Hati-hati bawa mobilnya di area parkir ya, utamakan pejalan kaki.',
+        tone: 'warn',
+        healHp: 0,
+        voiceClipId: 'satpam_car',
+      };
+    }
     return {
-      text: 'Bawa flashdisk Windows 10 tuh? Semangat praktikum BIOS di Lab!',
+      text: isFemale
+        ? 'Pelan-pelan ya mobilnya, banyak orang jalan kaki.'
+        : 'Hati-hati bawa mobilnya, trotoar di sini sempit soalnya.',
       tone: 'info',
       healHp: 0,
-      voiceClipId: `ctx_usb_${genderTag}`,
+      voiceClipId: `ctx_car_${genderTag}`,
     };
   }
 
-  if (ctx.holdingFood && safeCount % 3 === 0) {
+  if (ctx.playerRidingBike && !ctx.playerDrivingCar && safeCount % 2 === 0) {
+    if (persona.role === 'SATPAM') {
+      return {
+        text: 'Pelan-pelan bawa motornya di sini ya, banyak pejalan kaki.',
+        tone: 'warn',
+        healHp: 0,
+        voiceClipId: 'satpam_bike',
+      };
+    }
     return {
-      text: 'Wah wangi banget makanannya! Baru beli dari Warmindo Betuah ya?',
+      text: isFemale
+        ? 'Pelan-pelan ya bawa motornya, banyak yang nyebrang di sini.'
+        : 'Hati-hati bawa motornya ya, jalanan di sini agak rame.',
+      tone: 'info',
+      healHp: 0,
+      voiceClipId: `ctx_bike_${genderTag}`,
+    };
+  }
+
+  if (persona.role === 'SATPAM') {
+    const idx = safeCount % SATPAM_TALK_LINES.length;
+    return {
+      text: SATPAM_TALK_LINES[idx],
+      tone: 'info',
+      healHp: 0,
+      voiceClipId: `satpam_talk_${idx}`,
+    };
+  }
+
+  if (persona.role === 'WARUNG_CASHIER') {
+    const idx = safeCount % CASHIER_TALK_LINES.length;
+    return {
+      text: CASHIER_TALK_LINES[idx],
       tone: 'warm',
       healHp: 0,
-      voiceClipId: `ctx_food_${genderTag}`,
+      voiceClipId: `cashier_talk_${idx}`,
     };
   }
 
-  if (ctx.playerRidingBike && safeCount % 2 === 0) {
-    return {
-      text:
-        persona.role === 'SATPAM'
-          ? 'Pelan-pelan naik motornya ya, banyak mahasiswa jalan kaki!'
-          : 'Keren motornya! Hati-hati ngebut di Jl. Dipati Ukur ya!',
-      tone: persona.role === 'SATPAM' ? 'warn' : 'info',
-      healHp: 0,
-      voiceClipId: persona.role === 'SATPAM' ? 'satpam_bike' : `ctx_bike_${genderTag}`,
-    };
-  }
-
-  const lines = ROLE_TALK_LINES[persona.role];
-  const idx = safeCount % lines.length;
-  let voiceClipId = `student_courtyard_${genderTag}_${idx % 4}`;
-  if (persona.role === 'SATPAM') {
-    voiceClipId = `satpam_talk_${idx % 4}`;
-  } else if (persona.role === 'WARUNG_CASHIER') {
-    voiceClipId = `cashier_talk_${idx % 3}`;
-  } else if (persona.role === 'PEDESTRIAN' || persona.role === 'STUDENT_ZEBRA') {
-    voiceClipId = `ped_${genderTag}_${idx % 3}`;
-  } else if (
-    persona.role === 'STUDENT_UNIKOMMART' ||
-    persona.role === 'STUDENT_MIRACLE' ||
-    persona.role === 'STUDENT_SMART' ||
-    persona.role === 'WARUNG_VISITOR'
-  ) {
-    voiceClipId = `student_campus_${genderTag}_${(idx + hashName(persona.id)) % 4}`;
-  }
-
+  const pool = isFemale ? STRANGER_TALK_F : STRANGER_TALK_M;
+  const idx = seed % pool.length;
   return {
-    text: lines[idx],
-    tone: persona.role === 'WARUNG_CASHIER' ? 'warm' : 'info',
+    text: pool[idx],
+    tone: 'info',
     healHp: 0,
-    voiceClipId,
+    voiceClipId: `talk_stranger_${genderTag}_${idx}`,
   };
 }
 

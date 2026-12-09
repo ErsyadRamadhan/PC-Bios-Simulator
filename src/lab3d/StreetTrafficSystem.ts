@@ -3,6 +3,7 @@ import { resolveCarObbVsObb, type CarObb2D } from './DrivableCarController';
 
 export type TrafficVehicleKind = 'CAR' | 'ANGKOT' | 'MOTOR';
 export type TrafficManeuverState = 'CRUISE' | 'AVOID_PLAYER' | 'OVERTAKE';
+export type TrafficDriverStyle = 'NORMAL' | 'RECKLESS';
 export type TrafficRiderState =
   | 'RIDING'
   | 'FALLING'
@@ -114,6 +115,20 @@ export interface TrafficAgent {
   /** Residual asphalt slide velocity of tipped motorcycle (world m/s) */
   bikeSlideVelX?: number;
   bikeSlideVelZ?: number;
+  /** Driving temperament: NORMAL commuter vs occasional RECKLESS ("ugal-ugalan") speeder */
+  driverStyle?: TrafficDriverStyle;
+  /** Remaining duration (sec) of an active reckless speeding run */
+  recklessTimerSec?: number;
+  /** Cooldown (sec) before this car may enter reckless mode again */
+  recklessCooldownSec?: number;
+  /** Remaining human reaction delay (sec) before hydraulic braking fully engages */
+  brakeReactionSec?: number;
+  /** Smoothed 0..1 hydraulic brake pressure for progressive deceleration & nose-dive */
+  brakePressure?: number;
+  /** True while driver has already recognized a braking hazard in the current braking sequence */
+  brakeHoldActive?: boolean;
+  /** Cooldown (sec) between emergency tire screech audio events */
+  screechCooldownSec?: number;
 }
 
 export interface TrafficPlayerInput {
@@ -183,6 +198,24 @@ export interface TrafficPassByEvent {
   speedNorm: number;
   isMotorcycle: boolean;
   hasKnalpotBrong?: boolean;
+  isReckless?: boolean;
+}
+
+export interface TrafficBrakeScreechEvent {
+  x: number;
+  z: number;
+  intensity: number;
+  isMotorcycle: boolean;
+}
+
+export interface TrafficNpcCollisionResult {
+  x: number;
+  z: number;
+  blocked: boolean;
+  hitAgent?: TrafficAgent;
+  impactSpeed: number;
+  pushDirX: number;
+  pushDirZ: number;
 }
 
 export interface NearestVehicleAudioSample {
@@ -196,6 +229,8 @@ export interface NearestVehicleAudioSample {
   isSpeeding?: boolean;
   /** True when the motorcycle has an Indonesian knalpot brong exhaust */
   hasKnalpotBrong?: boolean;
+  /** True when a reckless ("ugal-ugalan") car is aggressively speeding */
+  isReckless?: boolean;
 }
 
 export interface TrafficFrameResult {
@@ -205,6 +240,7 @@ export interface TrafficFrameResult {
   nearestMotor: NearestVehicleAudioSample | null;
   passBy: TrafficPassByEvent | null;
   obstacleImpacts?: TrafficObstacleImpactEvent[];
+  brakeScreeches?: TrafficBrakeScreechEvent[];
 }
 
 export interface TrafficCollisionResult {
@@ -803,6 +839,189 @@ function isLaneCorridorClear(
 }
 
 /**
+ * Evaluates real-time road openness (0.0 = macet/congested .. 1.0 = jalan lengang/sepi)
+ * over the next ~60m ahead of `agents[selfIndex]` along its travel direction so reckless
+ * speeding ("ugal-ugalan") cars organically appear and surge when the corridor opens up
+ * and calm down when traffic gets crowded.
+ */
+export function evaluateCorridorOpenness(
+  agents: readonly TrafficAgent[],
+  selfIndex: number,
+  pedestrians?: readonly TrafficPedestrianInput[],
+  vehicleObstacles?: readonly TrafficVehicleObstacle[]
+): number {
+  const self = agents[selfIndex];
+  const az = self.root.position.z;
+  const minRoadX = self.roadMinX ?? DEFAULT_ROAD_MIN_X;
+  const maxRoadX = self.roadMaxX ?? DEFAULT_ROAD_MAX_X;
+  const loopLen = Math.max(20, self.maxZ - self.minZ);
+
+  let congestion = 0;
+
+  for (let j = 0; j < agents.length; j += 1) {
+    if (j === selfIndex) continue;
+    const other = agents[j];
+    const ox = other.root.position.x;
+    if (ox < minRoadX - 1.0 || ox > maxRoadX + 1.0) continue;
+
+    let fwd = (other.root.position.z - az) * self.dirZ;
+    if (fwd > loopLen * 0.5) fwd -= loopLen;
+    if (fwd < -loopLen * 0.5) fwd += loopLen;
+
+    if (other.dirZ === self.dirZ) {
+      if (fwd > 0 && fwd < 52) {
+        congestion += fwd < 24 ? 0.34 : 0.2;
+        if (other.currentSpeed < 1.8) {
+          congestion += 0.24;
+        }
+      }
+    } else if (fwd > 0 && fwd < 38) {
+      // Dense oncoming traffic reduces safe weaving room
+      congestion += 0.14;
+    }
+  }
+
+  if (vehicleObstacles && vehicleObstacles.length > 0) {
+    const selfY = self.root.position.y;
+    for (let v = 0; v < vehicleObstacles.length; v += 1) {
+      const obs = vehicleObstacles[v];
+      if (Math.abs(obs.y - selfY) > 1.8) continue;
+      if (obs.x < minRoadX - 1.0 || obs.x > maxRoadX + 1.0) continue;
+      let fwd = (obs.z - az) * self.dirZ;
+      if (fwd > loopLen * 0.5) fwd -= loopLen;
+      if (fwd < -loopLen * 0.5) fwd += loopLen;
+      if (fwd > -2.0 && fwd < 48) {
+        congestion += 0.42;
+      }
+    }
+  }
+
+  if (pedestrians && pedestrians.length > 0) {
+    for (let p = 0; p < pedestrians.length; p += 1) {
+      const ped = pedestrians[p];
+      if (ped.x < minRoadX - 0.8 || ped.x > maxRoadX + 0.8) continue;
+      const fwd = (ped.z - az) * self.dirZ;
+      if (fwd > -1.0 && fwd < 36) {
+        congestion += 0.38;
+      }
+    }
+  }
+
+  return THREE.MathUtils.clamp(1 - congestion, 0, 1);
+}
+
+/**
+ * Exact 2-pass 2D OBB-vs-circle collision resolver between a pedestrian NPC and every
+ * active street traffic vehicle so NPCs never clip through stopped, swerving, or speeding
+ * cars, angkots, or motorcycles, and report physical impact speed & push direction.
+ */
+export function resolveNpcAgainstTraffic(
+  x: number,
+  z: number,
+  npcRadius: number,
+  npcGroundY: number,
+  agents: readonly TrafficAgent[]
+): TrafficNpcCollisionResult {
+  let rx = x;
+  let rz = z;
+  let blocked = false;
+  let hitAgent: TrafficAgent | undefined;
+  let bestImpactSpeed = 0;
+  let bestPushDirX = 0;
+  let bestPushDirZ = 0;
+
+  for (let pass = 0; pass < 2; pass += 1) {
+    let anyPush = false;
+    for (let i = 0; i < agents.length; i += 1) {
+      const a = agents[i];
+      const baseY = a.root.position.y;
+      if (Math.abs(npcGroundY - baseY) > 1.85) continue;
+
+      const ax = a.root.position.x;
+      const az = a.root.position.z;
+      const dx = rx - ax;
+      const dz = rz - az;
+      const maxBroad = a.halfLength + npcRadius + 1.2;
+      if (dx * dx + dz * dz > maxBroad * maxBroad) continue;
+
+      // Vehicle local +Z is forward along (sin(yaw), cos(yaw)), local +X is right along (cos(yaw), -sin(yaw))
+      const yaw = a.root.rotation.y;
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+      const localX = dx * cosY - dz * sinY;
+      const localZ = dx * sinY + dz * cosY;
+
+      const clampedX = THREE.MathUtils.clamp(localX, -a.halfWidth, a.halfWidth);
+      const clampedZ = THREE.MathUtils.clamp(localZ, -a.halfLength, a.halfLength);
+      const lx = localX - clampedX;
+      const lz = localZ - clampedZ;
+      const distSq = lx * lx + lz * lz;
+
+      if (distSq >= npcRadius * npcRadius) continue;
+
+      let pLocalX = 0;
+      let pLocalZ = 0;
+      if (distSq > 1e-8) {
+        const dist = Math.sqrt(distSq);
+        const push = npcRadius - dist + 0.012;
+        pLocalX = (lx / dist) * push;
+        pLocalZ = (lz / dist) * push;
+      } else {
+        // NPC center fell inside vehicle OBB -> eject along shortest axis (or front bumper if vehicle is moving fast)
+        const penRight = a.halfWidth - localX;
+        const penLeft = a.halfWidth + localX;
+        const penFront = a.halfLength - localZ;
+        const penBack = a.halfLength + localZ;
+        if (a.currentSpeed >= 3.5 && localZ >= -a.halfLength * 0.15) {
+          pLocalZ = penFront + npcRadius + 0.02;
+        } else {
+          const minPen = Math.min(penRight, penLeft, penFront, penBack);
+          if (minPen === penRight) pLocalX = penRight + npcRadius + 0.015;
+          else if (minPen === penLeft) pLocalX = -(penLeft + npcRadius + 0.015);
+          else if (minPen === penFront) pLocalZ = penFront + npcRadius + 0.015;
+          else pLocalZ = -(penBack + npcRadius + 0.015);
+        }
+      }
+
+      const worldPushX = pLocalX * cosY + pLocalZ * sinY;
+      const worldPushZ = -pLocalX * sinY + pLocalZ * cosY;
+      rx += worldPushX;
+      rz += worldPushZ;
+      blocked = true;
+      anyPush = true;
+
+      const pushMag = Math.hypot(worldPushX, worldPushZ) || 1;
+      const nx = worldPushX / pushMag;
+      const nz = worldPushZ / pushMag;
+
+      const vx = a.lateralVelX ?? 0;
+      const vz = a.dirZ * a.currentSpeed;
+      const projSpeed = Math.max(0, vx * nx + vz * nz);
+      const frontStrikeSpeed = localZ > -0.15 ? a.currentSpeed : 0;
+      const impactSpeed = Math.max(projSpeed, frontStrikeSpeed);
+
+      if (!hitAgent || impactSpeed >= bestImpactSpeed) {
+        hitAgent = a;
+        bestImpactSpeed = impactSpeed;
+        bestPushDirX = nx;
+        bestPushDirZ = nz;
+      }
+    }
+    if (!anyPush) break;
+  }
+
+  return {
+    x: rx,
+    z: rz,
+    blocked,
+    hitAgent,
+    impactSpeed: bestImpactSpeed,
+    pushDirX: bestPushDirX,
+    pushDirZ: bestPushDirZ,
+  };
+}
+
+/**
  * Resolves solid circle-vs-AABB collision between the player and every active
  * street vehicle so the player cannot walk or clip through stopped or moving
  * cars, angkots, or motorcycles (and can cleanly stand on top of roofs if jumping).
@@ -952,6 +1171,7 @@ export function stepStreetTraffic(
   const clampedDt = Math.min(0.08, Math.max(0, dtSec));
   const horns: TrafficHornEvent[] = [];
   const obstacleImpacts: TrafficObstacleImpactEvent[] = [];
+  const brakeScreeches: TrafficBrakeScreechEvent[] = [];
   let hit: TrafficHitEvent | null = null;
   let nearestCar: NearestVehicleAudioSample | null = null;
   let nearestMotor: NearestVehicleAudioSample | null = null;
@@ -959,6 +1179,14 @@ export function stepStreetTraffic(
 
   const playerOnRoad = Boolean(player && player.groundY < 1.55);
   const canTriggerNewHit = Boolean(playerOnRoad && player && !player.isRagdoll && !player.inVehicle);
+
+  // Track how many reckless ("ugal-ugalan") cars are currently active across the road corridor (cap at 1)
+  let activeRecklessCount = 0;
+  for (let r = 0; r < agents.length; r += 1) {
+    if (agents[r].kind === 'CAR' && agents[r].driverStyle === 'RECKLESS') {
+      activeRecklessCount += 1;
+    }
+  }
 
   for (let i = 0; i < agents.length; i += 1) {
     const a = agents[i];
@@ -980,8 +1208,15 @@ export function stepStreetTraffic(
     if ((a.knockdownCooldownSec ?? 0) > 0) {
       a.knockdownCooldownSec = Math.max(0, (a.knockdownCooldownSec ?? 0) - clampedDt);
     }
+    if ((a.screechCooldownSec ?? 0) > 0) {
+      a.screechCooldownSec = Math.max(0, (a.screechCooldownSec ?? 0) - clampedDt);
+    }
+    if ((a.recklessCooldownSec ?? 0) > 0) {
+      a.recklessCooldownSec = Math.max(0, (a.recklessCooldownSec ?? 0) - clampedDt);
+    }
     if (a.targetLaneX === undefined) a.targetLaneX = a.laneX;
     if (a.maneuver === undefined) a.maneuver = 'CRUISE';
+    if (a.driverStyle === undefined) a.driverStyle = 'NORMAL';
 
     // Downed motorcycle rider physics: fall/tumble, lie stunned, get up, walk back, lift bike & remount
     if (a.kind === 'MOTOR' && a.riderState && a.riderState !== 'RIDING') {
@@ -989,12 +1224,52 @@ export function stepStreetTraffic(
       continue;
     }
 
+    const roadOpenness =
+      a.kind === 'CAR' ? evaluateCorridorOpenness(agents, i, pedestrians, vehicleObstacles) : 1.0;
+
+    // Manage road-condition-driven reckless ("ugal-ugalan") mode lifecycle for regular cars
+    if (a.kind === 'CAR') {
+      const personality = hashCooldownOffset(a.id);
+      if (a.driverStyle === 'RECKLESS') {
+        const currentTimer = a.recklessTimerSec ?? 18;
+        // Congestion drains reckless temperament 2.5x faster so jammed roads calm the driver down
+        const drainRate = roadOpenness < 0.35 ? 2.5 : 1.0;
+        a.recklessTimerSec = Math.max(0, currentTimer - clampedDt * drainRate);
+        if (a.recklessTimerSec <= 0) {
+          a.driverStyle = 'NORMAL';
+          a.recklessCooldownSec = 24 + personality * 22;
+          activeRecklessCount = Math.max(0, activeRecklessCount - 1);
+        }
+      } else if (
+        activeRecklessCount === 0 &&
+        (a.recklessCooldownSec ?? 0) <= 0 &&
+        roadOpenness >= 0.65 &&
+        a.currentSpeed >= a.cruiseSpeed * 0.7 &&
+        a.maneuver === 'CRUISE'
+      ) {
+        // Periodic organic roll (~28% chance per check window) so reckless cars appear sometimes, not always
+        const bucket = Math.floor(a.vibPhase * 0.08);
+        const roll = hashCooldownOffset(`${a.id}:rk:${bucket}`);
+        if (roll < 0.28) {
+          a.driverStyle = 'RECKLESS';
+          a.recklessTimerSec = 16 + personality * 12;
+          activeRecklessCount += 1;
+        } else {
+          a.recklessCooldownSec = 10 + personality * 10;
+        }
+      }
+    }
+
+    const isReckless = a.kind === 'CAR' && a.driverStyle === 'RECKLESS';
+
     let targetSpeed = a.cruiseSpeed;
     let blockedByPlayer = false;
     let blockedByPedestrian = false;
     let blockedByObstacle = false;
     let blockedByTraffic = false;
+    let urgentHazard = false;
     let minObstacleBumperGap = Infinity;
+    let minHazardBumperGap = Infinity;
 
     const az = a.root.position.z;
     const ax = a.root.position.x;
@@ -1098,6 +1373,13 @@ export function stepStreetTraffic(
         if (inHitHull || playerInForwardCone) {
           blockedByPlayer = true;
           a.blockedTimeSec += clampedDt;
+          const playerGap = Math.max(0.05, forwardDist - a.halfLength - 0.35);
+          if (playerGap < minHazardBumperGap) {
+            minHazardBumperGap = playerGap;
+          }
+          if (playerGap < 4.0) {
+            urgentHazard = true;
+          }
 
           // Patience threshold before steering around a stubbornly blocking player:
           // Motorcycles react faster (~1.05s); cars/angkots wait & honk first (~1.95s)
@@ -1191,38 +1473,51 @@ export function stepStreetTraffic(
       blockedByPlayer = true;
     }
 
-    // 1B. Yield smoothly & brake for crossing campus/street pedestrians ahead in lane
+    // 1B. Yield realistically & brake progressively for crossing campus/street pedestrians ahead in lane
     if (pedestrians && pedestrians.length > 0) {
+      const pedLookahead = isReckless
+        ? 11.5 + a.currentSpeed * 0.85
+        : 16.5 + a.currentSpeed * 1.25;
+      const stopMargin = isReckless ? 0.9 : 1.65;
+      const comfortDecel = isReckless ? 5.6 : 3.4;
+
       for (let pIdx = 0; pIdx < pedestrians.length; pIdx += 1) {
         const ped = pedestrians[pIdx];
         const pedR = ped.radius ?? 0.36;
         const latDist = Math.abs(ped.x - ax);
         const fwdDist = (ped.z - az) * a.dirZ;
+        const bumperGap = fwdDist - a.halfLength - pedR;
         if (
-          latDist < a.halfWidth + pedR + 0.58 &&
-          fwdDist > -(a.halfLength + 0.25) &&
-          fwdDist < 11.5 + a.currentSpeed * 0.85
+          latDist < a.halfWidth + pedR + 0.62 &&
+          bumperGap > -0.35 &&
+          bumperGap < pedLookahead
         ) {
           blockedByPedestrian = true;
           a.blockedTimeSec = Math.max(a.blockedTimeSec, 0.3);
-          const stopDist = a.halfLength + 2.35;
-          if (fwdDist <= stopDist) {
+          const hazardGap = Math.max(0.05, bumperGap - 0.35);
+          if (hazardGap < minHazardBumperGap) {
+            minHazardBumperGap = hazardGap;
+          }
+          if (bumperGap <= stopMargin) {
             targetSpeed = 0;
-            if (fwdDist <= a.halfLength + 1.35) {
-              a.currentSpeed = Math.min(a.currentSpeed, 0.25);
+            urgentHazard = true;
+            // Only settle to 0 when already creeping nearly stopped (never teleport from high speed!)
+            if (bumperGap <= 0.4 && a.currentSpeed < 0.45) {
+              a.currentSpeed = 0;
             }
           } else {
-            const yieldRatio = THREE.MathUtils.clamp((fwdDist - stopDist) / 8.5, 0, 1);
-            targetSpeed = Math.min(targetSpeed, a.cruiseSpeed * yieldRatio * 0.72);
+            const avail = Math.max(0.2, bumperGap - stopMargin);
+            const yieldSpeed = Math.sqrt(2 * comfortDecel * avail);
+            targetSpeed = Math.min(targetSpeed, Math.min(a.cruiseSpeed, yieldSpeed));
           }
-          if (fwdDist < a.halfLength + 3.4 && a.currentSpeed > 3.2 && a.hornCooldownSec <= 0) {
+          if (bumperGap < 5.0 && a.currentSpeed > 3.2 && a.hornCooldownSec <= 0) {
             horns.push({
               x: ax,
               z: az,
               isMotorcycle: a.kind === 'MOTOR',
-              urgent: false,
+              urgent: bumperGap < 2.4 && a.currentSpeed > 4.5,
             });
-            a.hornCooldownSec = 3.2;
+            a.hornCooldownSec = isReckless ? 1.8 : 3.0;
           }
         }
       }
@@ -1250,6 +1545,13 @@ export function stepStreetTraffic(
         ) {
           if (bumperGap < minObstacleBumperGap) {
             minObstacleBumperGap = bumperGap;
+          }
+          const obsHazardGap = Math.max(0.05, bumperGap - 0.5);
+          if (obsHazardGap < minHazardBumperGap) {
+            minHazardBumperGap = obsHazardGap;
+          }
+          if (bumperGap < 3.6) {
+            urgentHazard = true;
           }
           blockedByObstacle = true;
           if (bumperGap < 7.5) {
@@ -1374,17 +1676,37 @@ export function stepStreetTraffic(
       if (bumperGap > -2.0 && bumperGap < minAheadBumperGap) {
         minAheadBumperGap = bumperGap;
       }
-      const safeFollowGap = 3.6 + a.currentSpeed * 0.58;
+      const safeFollowGap = isReckless
+        ? 2.3 + a.currentSpeed * 0.36
+        : 4.0 + a.currentSpeed * 0.62;
 
-      if (bumperGap > 0.2 && bumperGap < 14.5 && bumperGap < leadBumperGap) {
+      if (bumperGap > 0.2 && bumperGap < (isReckless ? 18.5 : 14.5) && bumperGap < leadBumperGap) {
         leadBumperGap = bumperGap;
         leadBlockingVehicle = b;
       }
 
       if (bumperGap > -1.0 && bumperGap < safeFollowGap) {
         blockedByTraffic = true;
+        const followHazardGap = Math.max(0.05, bumperGap - 1.2);
+        if (followHazardGap < minHazardBumperGap) {
+          minHazardBumperGap = followHazardGap;
+        }
+        const leadBrakingAhead =
+          Boolean(b.brakeHoldActive || b.blockedTimeSec > 0) && bumperGap < 9.5;
+        if (bumperGap < 3.0 || leadBrakingAhead) {
+          urgentHazard = true;
+        }
+        const followStopSpeed = leadBrakingAhead
+          ? Math.sqrt(2 * 3.6 * Math.max(0.15, bumperGap - 2.0))
+          : Infinity;
         const capSpeed =
-          bumperGap < 2.2 ? 0 : Math.min(a.cruiseSpeed, Math.max(0, b.currentSpeed * 0.92));
+          bumperGap < (isReckless ? 1.8 : 2.4)
+            ? 0
+            : Math.min(
+                a.cruiseSpeed * (isReckless ? 1.25 : 1.0),
+                followStopSpeed,
+                Math.max(0, b.currentSpeed * (leadBrakingAhead ? 0.65 : 0.92))
+              );
         targetSpeed = Math.min(targetSpeed, capSpeed);
 
         if (
@@ -1424,18 +1746,31 @@ export function stepStreetTraffic(
       !playerCloseAhead;
     const personality = hashCooldownOffset(a.id);
     const organicWave = Math.sin(a.vibPhase * 0.045 + personality * 6.28) * 0.06;
-    const desiredBurst = openRoadClear
-      ? (a.kind === 'MOTOR'
-          ? a.hasKnalpotBrong
-            ? 1.44 + personality * 0.22
-            : 1.24 + personality * 0.16
-          : a.kind === 'CAR'
-            ? 1.22 + personality * 0.18
-            : 1.12 + personality * 0.1) + organicWave
-      : 1.0;
+    const recklessBurst =
+      isReckless && !blockedByPlayer && !blockedByPedestrian && !blockedByObstacle && !blockedByTraffic
+        ? roadOpenness >= 0.45
+          ? 1.88 + personality * 0.34
+          : roadOpenness >= 0.3
+            ? 1.35 + personality * 0.14
+            : 1.0
+        : 0;
+    const desiredBurst =
+      recklessBurst > 0
+        ? recklessBurst + organicWave
+        : openRoadClear
+          ? (a.kind === 'MOTOR'
+              ? a.hasKnalpotBrong
+                ? 1.44 + personality * 0.22
+                : 1.24 + personality * 0.16
+              : a.kind === 'CAR'
+                ? 1.22 + personality * 0.18
+                : 1.12 + personality * 0.1) + organicWave
+          : 1.0;
     const prevBurst = a.speedBurstMultiplier ?? 1.0;
     a.speedBurstMultiplier =
-      prevBurst + (desiredBurst - prevBurst) * Math.min(1, clampedDt * (openRoadClear ? 1.4 : 3.2));
+      prevBurst +
+      (desiredBurst - prevBurst) *
+        Math.min(1, clampedDt * (isReckless && recklessBurst > 1.2 ? 2.4 : openRoadClear ? 1.4 : 3.2));
     if (
       !blockedByPlayer &&
       !blockedByPedestrian &&
@@ -1445,31 +1780,49 @@ export function stepStreetTraffic(
     ) {
       targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * a.speedBurstMultiplier);
     }
-    a.isSpeeding = openRoadClear && a.speedBurstMultiplier > 1.15;
+    a.isSpeeding =
+      (openRoadClear || (isReckless && roadOpenness >= 0.35 && !blockedByTraffic)) &&
+      a.speedBurstMultiplier > 1.15;
 
-    // Fast Indonesian motorcycle overtaking / lane-splitting past genuinely slower moving vehicles
+    // Fast Indonesian motorcycle overtaking / lane-splitting AND occasional reckless ("ugal-ugalan") car weaving
     // (Respects lead vehicle's brake lights — never blindly overtakes a vehicle braking for a pedestrian!)
-    if (
+    const canMotorOvertake =
       a.kind === 'MOTOR' &&
+      leadBlockingVehicle !== null &&
+      leadBumperGap > 1.6 &&
+      leadBumperGap < 13.8 &&
+      a.cruiseSpeed >= 6.6 &&
+      leadBlockingVehicle.blockedTimeSec === 0 &&
+      !leadBlockingVehicle.brakeHoldActive &&
+      leadBlockingVehicle.currentSpeed >= 2.0 &&
+      leadBlockingVehicle.cruiseSpeed < a.cruiseSpeed - 0.55 &&
+      leadBlockingVehicle.currentSpeed < a.cruiseSpeed - 0.55;
+    const canRecklessCarOvertake =
+      isReckless &&
+      roadOpenness >= 0.3 &&
+      leadBlockingVehicle !== null &&
+      leadBumperGap > 1.8 &&
+      leadBumperGap < 18.0 &&
+      leadBlockingVehicle.blockedTimeSec === 0 &&
+      !leadBlockingVehicle.brakeHoldActive &&
+      leadBlockingVehicle.currentSpeed < a.cruiseSpeed * 1.45;
+
+    if (
+      (canMotorOvertake || canRecklessCarOvertake) &&
       !blockedByPlayer &&
       !blockedByPedestrian &&
       !blockedByObstacle &&
       a.maneuver === 'CRUISE' &&
       (a.overtakeCooldownSec ?? 0) <= 0 &&
-      leadBlockingVehicle &&
-      leadBumperGap > 1.6 &&
-      leadBumperGap < 13.8 &&
-      a.cruiseSpeed >= 6.6 &&
-      leadBlockingVehicle.blockedTimeSec === 0 &&
-      leadBlockingVehicle.currentSpeed >= 2.0 &&
-      leadBlockingVehicle.cruiseSpeed < a.cruiseSpeed - 0.55 &&
-      leadBlockingVehicle.currentSpeed < a.cruiseSpeed - 0.55
+      leadBlockingVehicle
     ) {
       const b = leadBlockingVehicle;
-      // Classic Bandung motorcycle overtake: prefer center-line split first, then outer curbside shoulder
+      // Classic Bandung overtake: prefer center-line split/adjacent lane first, then outer curbside shoulder
       const innerSign = a.dirZ === 1 ? -1 : 1;
-      const passInner = b.root.position.x + innerSign * (b.halfWidth + a.halfWidth + 0.66);
-      const passOuter = b.root.position.x - innerSign * (b.halfWidth + a.halfWidth + 0.62);
+      const latPad = isReckless ? 0.85 : 0.66;
+      const outerPad = isReckless ? 0.82 : 0.62;
+      const passInner = b.root.position.x + innerSign * (b.halfWidth + a.halfWidth + latPad);
+      const passOuter = b.root.position.x - innerSign * (b.halfWidth + a.halfWidth + outerPad);
 
       for (const candX of [passInner, passOuter]) {
         if (
@@ -1477,8 +1830,8 @@ export function stepStreetTraffic(
             agents,
             i,
             candX,
-            a.halfLength + 2.4,
-            b.halfLength + 11.5,
+            a.halfLength + (isReckless ? 3.2 : 2.4),
+            b.halfLength + (isReckless ? 15.5 : 11.5),
             player,
             !player?.inVehicle,
             pedestrians,
@@ -1487,7 +1840,16 @@ export function stepStreetTraffic(
         ) {
           a.maneuver = 'OVERTAKE';
           a.targetLaneX = candX;
-          a.maneuverHoldSec = 2.0;
+          a.maneuverHoldSec = isReckless ? 2.2 : 2.0;
+          if (isReckless && a.hornCooldownSec <= 0) {
+            horns.push({
+              x: ax,
+              z: az,
+              isMotorcycle: false,
+              urgent: true,
+            });
+            a.hornCooldownSec = 2.6;
+          }
           break;
         }
       }
@@ -1496,7 +1858,7 @@ export function stepStreetTraffic(
     if (a.maneuver === 'OVERTAKE') {
       // Sporty overtake throttle surge while clear ahead
       if (!blockedByPlayer && !blockedByPedestrian && !blockedByObstacle && !blockedByTraffic) {
-        targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * 1.24);
+        targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * (isReckless ? 1.85 : 1.24));
       }
       // Once hold window completes & home lane is clear, merge smoothly back into home lane
       if (
@@ -1515,7 +1877,7 @@ export function stepStreetTraffic(
       ) {
         a.maneuver = 'CRUISE';
         a.targetLaneX = a.laneX;
-        a.overtakeCooldownSec = 3.2;
+        a.overtakeCooldownSec = isReckless ? 1.8 : 3.2;
       }
     }
 
@@ -1527,7 +1889,9 @@ export function stepStreetTraffic(
         ? a.maneuver === 'OVERTAKE'
           ? 3.8
           : 3.1
-        : 2.25;
+        : isReckless
+          ? 3.55
+          : 2.25;
     const canSteerNow =
       a.currentSpeed > 0.35 || a.maneuver === 'AVOID_PLAYER' || a.maneuver === 'OVERTAKE';
     let nextX = ax;
@@ -1543,23 +1907,91 @@ export function stepStreetTraffic(
     }
     a.root.position.x = nextX;
 
-    // 4. Smooth acceleration / emergency braking physics
-    const isBraking = targetSpeed < a.currentSpeed - 0.15;
-    const rate = isBraking
-      ? blockedByPlayer || blockedByPedestrian || blockedByObstacle
-        ? 15.5
-        : 11.5
-      : a.hasKnalpotBrong && a.isSpeeding
-        ? 6.8
-        : a.maneuver === 'OVERTAKE'
-          ? 5.2
-          : a.isSpeeding
-            ? 4.8
-            : 3.8;
-    if (a.currentSpeed < targetSpeed) {
-      a.currentSpeed = Math.min(targetSpeed, a.currentSpeed + rate * clampedDt);
-    } else if (a.currentSpeed > targetSpeed) {
-      a.currentSpeed = Math.max(targetSpeed, a.currentSpeed - rate * clampedDt);
+    // 4. Realistic human reaction lag + progressive hydraulic braking / acceleration physics
+    const wantsBrake = targetSpeed < a.currentSpeed - 0.12;
+    let isBraking = false;
+    let actualDecel = 0;
+
+    if (wantsBrake) {
+      if (a.currentSpeed > 2.2) {
+        if (!a.brakeHoldActive) {
+          a.brakeHoldActive = true;
+          const baseReaction = isReckless ? 0.26 : a.kind === 'MOTOR' ? 0.14 : 0.18;
+          a.brakeReactionSec = minHazardBumperGap < 3.5 ? Math.min(baseReaction, 0.08) : baseReaction;
+        }
+        if ((a.brakeReactionSec ?? 0) > 0) {
+          // Foot lifting off throttle during human reaction window: gentle coast only, brake lights off
+          a.brakeReactionSec = Math.max(0, (a.brakeReactionSec ?? 0) - clampedDt);
+          a.brakePressure = Math.max(0, (a.brakePressure ?? 0) - clampedDt * 4.0);
+          actualDecel = 1.4;
+          a.currentSpeed = Math.max(targetSpeed, a.currentSpeed - actualDecel * clampedDt);
+        } else {
+          isBraking = true;
+          const maxDecel = isReckless ? 9.2 : a.kind === 'MOTOR' ? 8.2 : 8.8;
+          const neededDecel = Number.isFinite(minHazardBumperGap)
+            ? (a.currentSpeed * a.currentSpeed) / Math.max(0.6, 2 * minHazardBumperGap)
+            : 4.2;
+          const minPressure = urgentHazard ? 0.62 : 0.36;
+          const desiredPressure = THREE.MathUtils.clamp((neededDecel - 1.2) / 6.8, minPressure, 1.0);
+          const rampRate = urgentHazard || neededDecel >= 6.5 ? 5.2 : 2.8;
+          const prevPressure = a.brakePressure ?? 0;
+          const nextPressure =
+            prevPressure < desiredPressure
+              ? Math.min(desiredPressure, prevPressure + rampRate * clampedDt)
+              : Math.max(desiredPressure, prevPressure - 3.5 * clampedDt);
+          a.brakePressure = nextPressure;
+
+          const hydraulicDecel = 1.4 + nextPressure * (maxDecel - 1.4);
+          actualDecel =
+            urgentHazard || neededDecel >= 6.5
+              ? Math.min(maxDecel, hydraulicDecel)
+              : Math.min(maxDecel, Math.min(hydraulicDecel, Math.max(3.6, neededDecel * 1.18)));
+          a.currentSpeed = Math.max(targetSpeed, a.currentSpeed - actualDecel * clampedDt);
+
+          if (
+            actualDecel >= 6.8 &&
+            a.currentSpeed >= 4.2 &&
+            nextPressure >= 0.65 &&
+            (a.screechCooldownSec ?? 0) <= 0
+          ) {
+            brakeScreeches.push({
+              x: ax,
+              z: az,
+              intensity: THREE.MathUtils.clamp((actualDecel - 6.0) / 3.2, 0.35, 1.0),
+              isMotorcycle: a.kind === 'MOTOR',
+            });
+            a.screechCooldownSec = 2.4;
+          }
+        }
+      } else {
+        // Low-speed smooth creep-to-stop braking
+        isBraking = true;
+        a.brakeHoldActive = true;
+        a.brakeReactionSec = 0;
+        a.brakePressure = Math.min(0.65, (a.brakePressure ?? 0.2) + 3.2 * clampedDt);
+        actualDecel = 5.6;
+        a.currentSpeed = Math.max(targetSpeed, a.currentSpeed - actualDecel * clampedDt);
+      }
+    } else {
+      const stillBlocked =
+        blockedByPlayer || blockedByPedestrian || blockedByObstacle || blockedByTraffic;
+      if (!stillBlocked) {
+        a.brakeHoldActive = false;
+        a.brakeReactionSec = 0;
+      }
+      a.brakePressure = Math.max(0, (a.brakePressure ?? 0) - clampedDt * (stillBlocked ? 2.5 : 5.0));
+      const accelRate = isReckless
+        ? 7.2
+        : a.hasKnalpotBrong && a.isSpeeding
+          ? 6.8
+          : a.maneuver === 'OVERTAKE'
+            ? 5.2
+            : a.isSpeeding
+              ? 4.8
+              : 3.8;
+      if (a.currentSpeed < targetSpeed) {
+        a.currentSpeed = Math.min(targetSpeed, a.currentSpeed + accelRate * clampedDt);
+      }
     }
 
     // Hard solid bumper clamp: never advance closer than 1.25m behind traffic ahead,
@@ -1621,6 +2053,28 @@ export function stepStreetTraffic(
         a.targetLaneX = a.laneX;
         a.maneuver = 'CRUISE';
         a.lateralVelX = 0;
+        a.brakeHoldActive = false;
+        a.brakeReactionSec = 0;
+        a.brakePressure = 0;
+        if (a.kind === 'CAR') {
+          if (a.driverStyle === 'RECKLESS') {
+            a.driverStyle = 'NORMAL';
+            a.recklessTimerSec = 0;
+            a.recklessCooldownSec = 22 + personality * 20;
+            activeRecklessCount = Math.max(0, activeRecklessCount - 1);
+          } else if (
+            activeRecklessCount === 0 &&
+            (a.recklessCooldownSec ?? 0) <= 0 &&
+            roadOpenness >= 0.55
+          ) {
+            const wrapRoll = hashCooldownOffset(`${a.id}:wrap:${Math.floor(a.vibPhase)}`);
+            if (wrapRoll < 0.3) {
+              a.driverStyle = 'RECKLESS';
+              a.recklessTimerSec = 18 + personality * 12;
+              activeRecklessCount += 1;
+            }
+          }
+        }
         if (a.kind === 'MOTOR') {
           resetTrafficMotorcyclistToRiding(a);
         }
@@ -1776,22 +2230,26 @@ export function stepStreetTraffic(
     a.vibPhase += clampedDt * (a.currentSpeed < 0.5 ? 28 : 44);
     if (a.pitchGroup) {
       const accelDelta = targetSpeed - a.currentSpeed;
-      const targetPitch =
-        isBraking ||
-        ((blockedByPlayer || blockedByPedestrian || blockedByObstacle) && a.currentSpeed > 0.2)
-          ? 0.046
-          : accelDelta > 1.2
-            ? -0.036
-            : accelDelta > 0.6
-              ? -0.026
-              : 0;
+      const targetPitch = isBraking
+        ? THREE.MathUtils.clamp(0.015 + (a.brakePressure ?? 0.35) * 0.053, 0.015, 0.068)
+        : accelDelta > 1.2
+          ? isReckless
+            ? -0.048
+            : -0.036
+          : accelDelta > 0.6
+            ? -0.026
+            : 0;
       a.pitchRad += (targetPitch - a.pitchRad) * Math.min(1, clampedDt * 10);
       a.pitchGroup.rotation.x = a.pitchRad;
 
       const targetRoll =
         a.kind === 'MOTOR'
           ? THREE.MathUtils.clamp(-latVel * a.dirZ * 0.095, -0.26, 0.26)
-          : THREE.MathUtils.clamp(latVel * a.dirZ * 0.022, -0.055, 0.055);
+          : THREE.MathUtils.clamp(
+              latVel * a.dirZ * (isReckless ? 0.028 : 0.022),
+              isReckless ? -0.075 : -0.055,
+              isReckless ? 0.075 : 0.055
+            );
       const prevRoll = a.rollRad ?? 0;
       a.rollRad = prevRoll + (targetRoll - prevRoll) * Math.min(1, clampedDt * 9);
       a.pitchGroup.rotation.z = a.rollRad;
@@ -1800,7 +2258,7 @@ export function stepStreetTraffic(
         Math.sin(a.vibPhase) * (a.currentSpeed < 0.4 ? 0.004 : 0.0024);
     }
 
-    // Illuminate brake taillights when braking or held stopped/creeping for pedestrian/player/obstacle/traffic
+    // Illuminate brake taillights only when actually braking (after reaction delay) or held stopped
     const brakeLit =
       isBraking ||
       ((blockedByPlayer ||
@@ -1808,7 +2266,7 @@ export function stepStreetTraffic(
         blockedByObstacle ||
         blockedByTraffic ||
         (a.postHitStopSec ?? 0) > 0) &&
-        (a.currentSpeed < 0.85 || targetSpeed < 0.6));
+        (a.currentSpeed < 0.85 || (targetSpeed < 0.6 && (a.brakeReactionSec ?? 0) <= 0)));
     if (a.brakeLights) {
       for (let bl = 0; bl < a.brakeLights.length; bl += 1) {
         a.brakeLights[bl].visible = brakeLit;
@@ -1835,15 +2293,16 @@ export function stepStreetTraffic(
       if (
         !passBy &&
         a.currentSpeed >= 4.2 &&
-        dist < 9.5 &&
+        dist < (isReckless ? 13.5 : 9.5) &&
         (a.whooshCooldownSec ?? 0) <= 0 &&
         prevSignedZ * nextSignedZ <= 0
       ) {
         passBy = {
           dist,
-          speedNorm: THREE.MathUtils.clamp(a.currentSpeed / 8.5, 0.35, 1.45),
+          speedNorm: THREE.MathUtils.clamp(a.currentSpeed / 8.5, 0.35, isReckless ? 1.9 : 1.45),
           isMotorcycle: a.kind === 'MOTOR',
           hasKnalpotBrong: Boolean(a.hasKnalpotBrong),
+          isReckless: isReckless && a.currentSpeed > a.cruiseSpeed * 1.3,
         };
         a.whooshCooldownSec = 2.6;
       }
@@ -1870,18 +2329,27 @@ export function stepStreetTraffic(
             hasKnalpotBrong: Boolean(a.hasKnalpotBrong),
           };
         }
-      } else if (!nearestCar || dist < nearestCar.dist) {
-        nearestCar = {
-          dist,
-          speedNorm,
-          approachNorm,
-          isSpeeding: Boolean(a.isSpeeding),
-        };
+      } else {
+        const carIsRecklessNow = isReckless && a.currentSpeed > a.cruiseSpeed * 1.3;
+        const effCarDist = carIsRecklessNow && dist < 42 ? dist * 0.62 : dist;
+        const bestCarEffDist =
+          nearestCar && nearestCar.isReckless && nearestCar.dist < 42
+            ? nearestCar.dist * 0.62
+            : nearestCar?.dist ?? Infinity;
+        if (!nearestCar || effCarDist < bestCarEffDist) {
+          nearestCar = {
+            dist,
+            speedNorm: THREE.MathUtils.clamp(a.currentSpeed / Math.max(1, a.cruiseSpeed), 0, 2.2),
+            approachNorm,
+            isSpeeding: Boolean(a.isSpeeding),
+            isReckless: carIsRecklessNow,
+          };
+        }
       }
     }
   }
 
-  return { horns, hit, nearestCar, nearestMotor, passBy, obstacleImpacts };
+  return { horns, hit, nearestCar, nearestMotor, passBy, obstacleImpacts, brakeScreeches };
 }
 
 /**

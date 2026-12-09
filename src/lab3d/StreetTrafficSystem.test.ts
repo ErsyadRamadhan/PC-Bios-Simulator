@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import {
   computeBikeCrashDamage,
   computeVehicleHitDamage,
+  evaluateCorridorOpenness,
   knockDownTrafficMotorcyclist,
   resolveCarObbAgainstTraffic,
+  resolveNpcAgainstTraffic,
   resolvePlayerAgainstTraffic,
   stepStreetTraffic,
   type TrafficAgent,
@@ -468,6 +470,8 @@ describe('TrafficAudioEngine', () => {
       engine.playPassByWhoosh(5.2, 0.8, false, 0.7, false);
       engine.playHorn(6, false, false, 0.7, false);
       engine.playHorn(4, true, true, 0.7, false);
+      engine.playBrakeScreech(6, 0.85, false, 0.7, false);
+      engine.playPassByWhoosh(5.0, 1.75, false, 0.7, false, false, true);
       engine.playImpactCrash(0.7, false);
       engine.dispose();
     }).not.toThrow();
@@ -1132,5 +1136,201 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     expect(stepRes.hit).not.toBeNull();
     expect(stepRes.hit?.crashCarId).toBe('crash-slow-traffic-headon');
     expect(stepRes.hit?.speed).toBeGreaterThanOrEqual(6.5);
+  });
+
+  it('brakes progressively with human reaction delay, hydraulic ramp, nose-dive, and tire screech instead of snapping to zero on frame 1', () => {
+    const car = makeTrafficAgent({
+      id: 'progressive-brake-car',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 8.5,
+      currentSpeed: 8.5,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+    });
+    car.root.position.set(-36.5, 0, -11.5);
+
+    const ped = [{ x: -36.5, z: 0.0, radius: 0.36 }];
+
+    // Frame 1: human reaction lag -> car must NOT instantly snap to 0 or 0.25 m/s!
+    stepStreetTraffic([car], 1 / 30, undefined, ped);
+    expect(car.currentSpeed).toBeGreaterThan(7.0);
+    expect(car.brakeHoldActive).toBe(true);
+
+    // Step through braking window and verify progressive pressure ramp, nose-dive, and clean stop before ped
+    let maxBrakePressure = 0;
+    let maxPitchDive = 0;
+    for (let step = 0; step < 75; step += 1) {
+      stepStreetTraffic([car], 1 / 30, undefined, ped);
+      maxBrakePressure = Math.max(maxBrakePressure, car.brakePressure ?? 0);
+      maxPitchDive = Math.max(maxPitchDive, car.pitchRad);
+    }
+
+    expect(maxBrakePressure).toBeGreaterThan(0.35);
+    expect(maxPitchDive).toBeGreaterThan(0.015);
+    expect(car.currentSpeed).toBeLessThan(0.5);
+    expect(car.root.position.z).toBeLessThan(-car.halfLength - 0.35);
+    expect(car.brakeLights?.[0].visible).toBe(true);
+
+    // Close emergency hazard at high speed emits a tire brake screech event
+    const emergencyCar = makeTrafficAgent({
+      id: 'emergency-screech-car',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 9.8,
+      currentSpeed: 9.8,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+    });
+    emergencyCar.root.position.set(-36.5, 0, -7.2);
+    let sawScreech = false;
+    for (let step = 0; step < 30; step += 1) {
+      const res = stepStreetTraffic([emergencyCar], 1 / 30, undefined, ped);
+      if ((res.brakeScreeches?.length ?? 0) > 0) {
+        sawScreech = true;
+      }
+    }
+    expect(sawScreech).toBe(true);
+  });
+
+  it('prevents NPCs from clipping through stopped, angled, or moving traffic cars and knocks them down on high-speed impact', () => {
+    const stoppedCar = makeTrafficAgent({
+      id: 'solid-npc-car',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 0,
+      currentSpeed: 0,
+      halfWidth: 0.95,
+      halfLength: 2.2,
+    });
+    stoppedCar.root.position.set(-36.5, 1.18, -20.0);
+    stoppedCar.root.rotation.y = 0.25; // angled during swerve
+
+    // NPC placed inside car OBB must be pushed cleanly outside with zero remaining overlap
+    const resolved = resolveNpcAgainstTraffic(-36.2, -19.8, 0.34, 1.18, [stoppedCar]);
+    expect(resolved.blocked).toBe(true);
+    const recheck = resolveNpcAgainstTraffic(resolved.x, resolved.z, 0.34, 1.18, [stoppedCar]);
+    expect(recheck.blocked).toBe(false);
+
+    // Integration with CourtyardLivingWorld: moving car hitting crossing NPC pushes & knocks them down without clipping
+    const world = buildCourtyardLivingWorld(false);
+    const zebraNpc = world.getInteractiveNpcs().find((n) => n.id === 'NpcZebraCrossStudent')!;
+    const fastCar = makeTrafficAgent({
+      id: 'npc-impact-car',
+      kind: 'CAR',
+      laneX: zebraNpc.x,
+      dirZ: 1,
+      cruiseSpeed: 10.5,
+      currentSpeed: 10.5,
+      halfWidth: 0.95,
+      halfLength: 2.2,
+    });
+    fastCar.root.position.set(zebraNpc.x, zebraNpc.y, zebraNpc.z - 0.5);
+
+    world.resolveNpcsAgainstTraffic([fastCar], 50000);
+    const afterNpc = world.getInteractiveNpcs().find((n) => n.id === 'NpcZebraCrossStudent')!;
+    const postCheck = resolveNpcAgainstTraffic(afterNpc.x, afterNpc.z, 0.34, afterNpc.y, [fastCar]);
+    expect(postCheck.blocked).toBe(false);
+    expect(afterNpc.mood).toBe('KNOCKED_DOWN');
+    world.dispose();
+  });
+
+  it('supports occasional road-condition-driven reckless speeding ("ugal-ugalan") cars that weave past slow cars on open roads and calm down in congestion', () => {
+    const recklessCar = makeTrafficAgent({
+      id: 'ugal-sedan-1',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 6.0,
+      currentSpeed: 6.0,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+      driverStyle: 'RECKLESS',
+      recklessTimerSec: 22,
+    });
+    recklessCar.root.position.set(-36.5, 0, -45.0);
+
+    const slowLead = makeTrafficAgent({
+      id: 'slow-angkot-lead',
+      kind: 'ANGKOT',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 4.5,
+      currentSpeed: 4.5,
+      halfWidth: 0.9,
+      halfLength: 2.15,
+    });
+    slowLead.root.position.set(-36.5, 0, -24.0);
+
+    // Open road with 1 slower vehicle -> reckless car surges well above cruise speed and overtakes via adjacent lane
+    let sawCarOvertake = false;
+    let peakSpeed = 0;
+    let sawRecklessAudio = false;
+    for (let step = 0; step < 240; step += 1) {
+      const res = stepStreetTraffic([recklessCar, slowLead], 1 / 30, {
+        x: -32.5,
+        groundY: 0,
+        z: recklessCar.root.position.z + 8,
+        isRagdoll: false,
+      });
+      if (recklessCar.maneuver === 'OVERTAKE') {
+        sawCarOvertake = true;
+      }
+      if (res.nearestCar?.isReckless) {
+        sawRecklessAudio = true;
+      }
+      peakSpeed = Math.max(peakSpeed, recklessCar.currentSpeed);
+    }
+
+    expect(sawCarOvertake).toBe(true);
+    expect(peakSpeed).toBeGreaterThan(recklessCar.cruiseSpeed * 1.65);
+    expect(sawRecklessAudio).toBe(true);
+    expect(recklessCar.root.position.z).toBeGreaterThan(slowLead.root.position.z + 2.0);
+
+    // Now simulate congested road ahead -> roadOpenness drops low and reckless driver calms down to NORMAL
+    const congestedCar = makeTrafficAgent({
+      id: 'ugal-congested-1',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 6.0,
+      currentSpeed: 6.0,
+      driverStyle: 'RECKLESS',
+      recklessTimerSec: 6.0,
+    });
+    congestedCar.root.position.set(-36.5, 0, -30.0);
+
+    const jamA = makeTrafficAgent({
+      id: 'jam-a',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 1.0,
+      currentSpeed: 1.0,
+    });
+    jamA.root.position.set(-36.5, 0, -18.0);
+    const jamB = makeTrafficAgent({
+      id: 'jam-b',
+      laneX: -41.0,
+      dirZ: -1,
+      cruiseSpeed: 2.0,
+      currentSpeed: 2.0,
+    });
+    jamB.root.position.set(-41.0, 0, -10.0);
+    const jamPeds = [
+      { x: -37.0, z: -12.0, radius: 0.36 },
+      { x: -39.5, z: -8.0, radius: 0.36 },
+    ];
+
+    const openness = evaluateCorridorOpenness([congestedCar, jamA, jamB], 0, jamPeds);
+    expect(openness).toBeLessThan(0.35);
+
+    for (let step = 0; step < 90; step += 1) {
+      stepStreetTraffic([congestedCar, jamA, jamB], 1 / 30, undefined, jamPeds);
+    }
+    expect(congestedCar.driverStyle).toBe('NORMAL');
+    expect(congestedCar.currentSpeed).toBeLessThan(congestedCar.cruiseSpeed);
   });
 });

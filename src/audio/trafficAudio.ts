@@ -7,6 +7,7 @@ export interface NearestVehicleAudioInput {
   isOvertaking?: boolean;
   isSpeeding?: boolean;
   hasKnalpotBrong?: boolean;
+  isReckless?: boolean;
 }
 
 export interface TrafficAudioUpdateParams {
@@ -543,19 +544,33 @@ export class TrafficAudioEngine {
       this.carTireFilter
     ) {
       const sp = params.nearestCar?.speedNorm ?? 0;
-      const doppler = 1 + (params.nearestCar?.approachNorm ?? 0) * 0.085;
-      const baseHz = (38 + sp * 34) * doppler;
+      const isRecklessCar = Boolean(params.nearestCar?.isReckless);
+      const revBoost = isRecklessCar ? 1.34 : 1.0;
+      const doppler = 1 + (params.nearestCar?.approachNorm ?? 0) * (isRecklessCar ? 0.12 : 0.085);
+      const baseHz = (38 + sp * 34) * revBoost * doppler;
 
-      this.carGain.gain.setTargetAtTime(carAtten * (0.048 + sp * 0.052), now, 0.08);
-      this.carFilter.frequency.setTargetAtTime(145 + sp * 240, now, 0.09);
+      this.carGain.gain.setTargetAtTime(
+        carAtten * (0.048 + sp * 0.052) * (isRecklessCar ? 1.28 : 1.0),
+        now,
+        0.08
+      );
+      this.carFilter.frequency.setTargetAtTime((145 + sp * 240) * revBoost, now, 0.09);
       this.carOscSub.frequency.setTargetAtTime(baseHz, now, 0.07);
       this.carOscMid.frequency.setTargetAtTime(baseHz * 2.0, now, 0.07);
       this.carOscHarm.frequency.setTargetAtTime(baseHz * 3.02, now, 0.07);
-      this.carFlutterLfo.frequency.setTargetAtTime(11 + sp * 13, now, 0.1);
+      this.carFlutterLfo.frequency.setTargetAtTime((11 + sp * 13) * revBoost, now, 0.1);
 
       // Asphalt tire rolling noise rises smoothly with speed
-      this.carTireGain.gain.setTargetAtTime(carAtten * Math.min(1, sp) * 0.068, now, 0.09);
-      this.carTireFilter.frequency.setTargetAtTime((420 + sp * 420) * doppler, now, 0.09);
+      this.carTireGain.gain.setTargetAtTime(
+        carAtten * Math.min(1.35, sp) * (isRecklessCar ? 0.095 : 0.068),
+        now,
+        0.09
+      );
+      this.carTireFilter.frequency.setTargetAtTime(
+        (420 + sp * 420) * (isRecklessCar ? 1.15 : 1.0) * doppler,
+        now,
+        0.09
+      );
     }
 
     // 2. Throaty Indonesian motorcycle exhaust + overtaking throttle rev + Doppler
@@ -660,10 +675,12 @@ export class TrafficAudioEngine {
     isMotorcycle: boolean,
     volume: number,
     muted: boolean,
-    hasKnalpotBrong = false
+    hasKnalpotBrong = false,
+    isRecklessCar = false
   ): void {
     if (muted || volume <= 0.01) return;
-    const atten = this.proximityAttenuation(dist, hasKnalpotBrong ? 15 : 11);
+    const maxDist = hasKnalpotBrong ? 15 : isRecklessCar ? 16 : 11;
+    const atten = this.proximityAttenuation(dist, maxDist);
     if (atten <= 0.04) return;
     if (!this.ensureContext() || !this.ctx || !this.noiseBuffer) return;
 
@@ -674,14 +691,18 @@ export class TrafficAudioEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    const fStart = (isMotorcycle ? 760 : 580) * (0.85 + speedNorm * 0.35);
-    const fEnd = isMotorcycle ? 260 : 185;
+    const fStart =
+      (isMotorcycle ? 760 : isRecklessCar ? 720 : 580) * (0.85 + speedNorm * 0.35);
+    const fEnd = isMotorcycle ? 260 : isRecklessCar ? 210 : 185;
     filter.frequency.setValueAtTime(fStart, now);
     filter.frequency.exponentialRampToValueAtTime(fEnd, now + 0.44);
     filter.Q.value = 1.1;
 
     const g = ctx.createGain();
-    const peak = Math.min(0.18, (isMotorcycle ? 0.11 : 0.16) * atten * speedNorm * volume);
+    const peak = Math.min(
+      isRecklessCar ? 0.24 : 0.18,
+      (isMotorcycle ? 0.11 : isRecklessCar ? 0.2 : 0.16) * atten * speedNorm * volume
+    );
     g.gain.setValueAtTime(0.0001, now);
     g.gain.linearRampToValueAtTime(peak, now + 0.14);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
@@ -715,6 +736,75 @@ export class TrafficAudioEngine {
       barkGain.connect(ctx.destination);
       barkOsc.start(now);
       barkOsc.stop(now + 0.52);
+    }
+  }
+
+  /**
+   * Synthesizes a realistic distance-attenuated rubber tire brake screech when a
+   * traffic vehicle slams on its brakes for a crossing pedestrian or sudden obstacle.
+   */
+  public playBrakeScreech(
+    dist: number,
+    intensity: number,
+    isMotorcycle: boolean,
+    volume: number,
+    muted: boolean
+  ): void {
+    if (muted || volume <= 0.01) return;
+    const atten = this.proximityAttenuation(dist, 34);
+    if (atten <= 0.03) return;
+    if (!this.ensureContext() || !this.ctx) return;
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const clampedIntensity = Math.max(0.25, Math.min(1.0, intensity));
+    const dur = 0.24 + clampedIntensity * 0.26;
+    const peak = Math.min(0.12, (isMotorcycle ? 0.055 : 0.085) * atten * clampedIntensity * volume);
+
+    // Dual-formant rubber tire chirp
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(isMotorcycle ? 1720 : 1380, now);
+    bp.frequency.exponentialRampToValueAtTime(isMotorcycle ? 1180 : 920, now + dur);
+    bp.Q.value = 6.2;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.035);
+    gain.gain.setValueAtTime(peak * 0.82, now + dur * 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    bp.connect(gain);
+    gain.connect(ctx.destination);
+
+    const f1 = isMotorcycle ? 1680 : 1340;
+    const f2 = isMotorcycle ? 2140 : 1790;
+    for (const freq of [f1, f2]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.68, now + dur);
+      osc.connect(bp);
+      osc.start(now);
+      osc.stop(now + dur + 0.03);
+    }
+
+    // Subtle asphalt grit skid wash layered under tire squeal
+    if (this.noiseBuffer) {
+      const skidSrc = ctx.createBufferSource();
+      skidSrc.buffer = this.noiseBuffer;
+      const skidFilter = ctx.createBiquadFilter();
+      skidFilter.type = 'bandpass';
+      skidFilter.frequency.value = 980;
+      skidFilter.Q.value = 1.4;
+      const skidGain = ctx.createGain();
+      skidGain.gain.setValueAtTime(0.0001, now);
+      skidGain.gain.linearRampToValueAtTime(peak * 0.65, now + 0.04);
+      skidGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      skidSrc.connect(skidFilter);
+      skidFilter.connect(skidGain);
+      skidGain.connect(ctx.destination);
+      skidSrc.start(now, this.nextRand() * 1.4, dur + 0.04);
     }
   }
 

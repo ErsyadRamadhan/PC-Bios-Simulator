@@ -20,6 +20,7 @@ import { getRiderSeatOffsets } from './DrivableMotorcycleController';
 import {
   DEFAULT_ROAD_MAX_X,
   DEFAULT_ROAD_MIN_X,
+  resolveNpcAgainstTraffic,
   stepStreetTraffic,
   type TrafficAgent,
   type TrafficPedestrianInput,
@@ -90,6 +91,7 @@ export interface LivingWorldHandle {
     actorSource?: NpcBumpSource
   ) => NpcCollisionResult & { bumpReaction?: NpcInteractOutcome };
   getRoadCrossingPedestrians: () => TrafficPedestrianInput[];
+  resolveNpcsAgainstTraffic: (agents: readonly TrafficAgent[], nowMs?: number) => void;
   update: (
     dtSec: number,
     timeSec: number,
@@ -3250,7 +3252,84 @@ export function buildCourtyardLivingWorld(
     return res;
   };
 
-    const getRoadCrossingPedestrians = (): TrafficPedestrianInput[] => {
+  const resolveNpcsAgainstTraffic = (
+    agents: readonly TrafficAgent[],
+    nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  ): void => {
+    if (!agents || agents.length === 0) return;
+    for (let i = 0; i < npcSlots.length; i += 1) {
+      const slot = npcSlots[i];
+      if (!slot.root.visible || slot.behavior === 'SEATED_BENCH') continue;
+
+      const res = resolveNpcAgainstTraffic(
+        slot.root.position.x,
+        slot.root.position.z,
+        NPC_HUMAN_RADIUS,
+        slot.root.position.y,
+        agents
+      );
+      if (!res.blocked) continue;
+
+      if (!isMotorcyclePositionIndoors(res.x, res.z)) {
+        slot.root.position.x = res.x;
+        slot.root.position.z = res.z;
+      }
+
+      if (res.hitAgent && res.impactSpeed >= 2.6 && nowMs >= slot.hitCooldownUntilMs) {
+        slot.hitCooldownUntilMs = nowMs + 2200;
+        const shove = THREE.MathUtils.clamp(1.1 + res.impactSpeed * 0.42, 1.4, 5.2);
+        slot.knockVelX = res.pushDirX * shove;
+        slot.knockVelZ = res.pushDirZ * shove + res.hitAgent.dirZ * res.impactSpeed * 0.24;
+
+        if (res.impactSpeed >= 5.0) {
+          slot.mood = 'KNOCKED_DOWN';
+          slot.stateTimerSec = 4.2;
+          slot.crossingCommitted = false;
+        } else {
+          slot.mood = 'STARTLED';
+          slot.stateTimerSec = 1.9;
+        }
+        slot.gestureTimerSec = 0;
+
+        const picked = pickNpcDialogueLine(
+          slot.persona,
+          'BUMP_VEHICLE',
+          {
+            playerHealth: 100,
+            playerRidingBike: res.hitAgent.kind === 'MOTOR',
+            playerDrivingCar: res.hitAgent.kind !== 'MOTOR',
+            holdingFood: false,
+            holdingUsb: false,
+            nowMs,
+          },
+          slot.talkCount,
+          false
+        );
+        slot.talkCount += 1;
+        showBubbleOnHuman(slot, picked.text, picked.tone, 2.5);
+        onNpcSpeak?.({
+          npcId: slot.name,
+          displayName: slot.persona.displayName,
+          roleLabel: slot.persona.roleLabel,
+          voicePitch: slot.persona.voicePitch,
+          voiceClipId: picked.voiceClipId,
+          text: picked.text,
+          tone: picked.tone,
+          healHp: 0,
+          x: slot.root.position.x,
+          y: slot.root.position.y,
+          z: slot.root.position.z,
+        });
+
+        // Normal drivers brake briefly in shock; reckless drivers keep gunning it
+        if (res.hitAgent.driverStyle !== 'RECKLESS' && res.impactSpeed >= 4.0) {
+          res.hitAgent.postHitStopSec = Math.max(res.hitAgent.postHitStopSec ?? 0, 1.4);
+        }
+      }
+    }
+  };
+
+  const getRoadCrossingPedestrians = (): TrafficPedestrianInput[] => {
     const out: TrafficPedestrianInput[] = [];
     const minBandX = DEFAULT_ROAD_MIN_X + DIPATI_UKUR_SHIFT_X - 1.0;
     const maxBandX = DEFAULT_ROAD_MAX_X + DIPATI_UKUR_SHIFT_X + 1.0;
@@ -3580,24 +3659,93 @@ export function buildCourtyardLivingWorld(
           } else {
             slot.crossingCommitted = true;
             const crossSpeed = onAsphalt ? c.speed * 1.12 : c.speed;
-            switchNpcClip(slot, 'walk', THREE.MathUtils.clamp(crossSpeed / 1.32, 0.85, 1.35));
             let nx = curX + c.dir * crossSpeed * clampedDt;
-            if (c.dir === 1 && nx >= c.maxX) {
-              nx = c.maxX;
-              c.dir = -1;
-              slot.crossingCommitted = false;
-              slot.pauseTimerSec = c.waitSec;
-            } else if (c.dir === -1 && nx <= c.minX) {
-              nx = c.minX;
-              c.dir = 1;
-              slot.crossingCommitted = false;
-              slot.pauseTimerSec = c.waitSec;
+            const curZ = slot.root.position.z;
+
+            // Mid-crossing traffic awareness: pause for fast oncoming lane threats & detour around stopped cars
+            let fastLaneThreat = false;
+            let stoppedBlocker: TrafficAgent | null = null;
+            for (let t = 0; t < activeTraffic.length; t += 1) {
+              const v = activeTraffic[t];
+              const vx = v.root.position.x;
+              const vz = v.root.position.z;
+              const stepAheadOfNpc = (vx - curX) * c.dir;
+              const latBlock = Math.abs(vx - nx) < v.halfWidth + NPC_HUMAN_RADIUS + 0.34;
+              const zBlock = Math.abs(vz - curZ) < v.halfLength + NPC_HUMAN_RADIUS + 0.32;
+
+              if (latBlock && zBlock) {
+                if (v.currentSpeed <= 1.2) {
+                  stoppedBlocker = v;
+                } else {
+                  fastLaneThreat = true;
+                }
+                break;
+              }
+              if (
+                onAsphalt &&
+                stepAheadOfNpc > 0.25 &&
+                stepAheadOfNpc < 3.6 &&
+                v.currentSpeed > 6.0
+              ) {
+                const fwdToNpc = (curZ - vz) * v.dirZ;
+                const ttc = fwdToNpc / Math.max(1, v.currentSpeed);
+                if (fwdToNpc > -1.0 && ttc < 1.8) {
+                  fastLaneThreat = true;
+                  break;
+                }
+              }
             }
-            slot.root.position.x = nx;
-            slot.root.rotation.y = lerpAngle(slot.root.rotation.y, crossYaw, Math.min(1, clampedDt * 9));
-            // Classic Bandung "tangan nyebrang" gesture when a vehicle approaches while crossing
-            if (onAsphalt && nearbyApproachingCar && slot.rightArmBone) {
-              slot.rightArmBone.rotation.z -= 0.58;
+
+            if (fastLaneThreat) {
+              // Wait short of the moving vehicle's lane with raised crossing hand instead of walking into its side
+              switchNpcClip(slot, 'idle', 0.9);
+              slot.root.rotation.y = lerpAngle(slot.root.rotation.y, crossYaw, Math.min(1, clampedDt * 8));
+              if (slot.rightArmBone) {
+                slot.rightArmBone.rotation.z -= 0.62;
+              }
+            } else if (stoppedBlocker) {
+              // Smoothly sidestep around front or rear bumper of a stopped car instead of clipping through its doors
+              const frontZ = stoppedBlocker.root.position.z + stoppedBlocker.dirZ * (stoppedBlocker.halfLength + 0.72);
+              const rearZ = stoppedBlocker.root.position.z - stoppedBlocker.dirZ * (stoppedBlocker.halfLength + 0.72);
+              const detourZ =
+                Math.abs(frontZ - curZ) <= Math.abs(rearZ - curZ) ? frontZ : rearZ;
+              const clampedDetourZ = THREE.MathUtils.clamp(detourZ, c.z - 2.8, c.z + 2.8);
+              const dzDetour = clampedDetourZ - curZ;
+              if (Math.abs(dzDetour) > 0.08) {
+                switchNpcClip(slot, 'walk', 0.92);
+                const stepZ = Math.sign(dzDetour) * Math.min(Math.abs(dzDetour), crossSpeed * clampedDt);
+                slot.root.position.z = curZ + stepZ;
+                slot.root.rotation.y = lerpAngle(
+                  slot.root.rotation.y,
+                  dzDetour >= 0 ? 0 : Math.PI,
+                  Math.min(1, clampedDt * 8)
+                );
+              } else {
+                switchNpcClip(slot, 'idle', 0.9);
+              }
+            } else {
+              switchNpcClip(slot, 'walk', THREE.MathUtils.clamp(crossSpeed / 1.32, 0.85, 1.35));
+              // Gently drift Z back to crosswalk center once past any stopped-car detour
+              if (Math.abs(curZ - c.z) > 0.04) {
+                slot.root.position.z = THREE.MathUtils.lerp(curZ, c.z, Math.min(1, clampedDt * 2.4));
+              }
+              if (c.dir === 1 && nx >= c.maxX) {
+                nx = c.maxX;
+                c.dir = -1;
+                slot.crossingCommitted = false;
+                slot.pauseTimerSec = c.waitSec;
+              } else if (c.dir === -1 && nx <= c.minX) {
+                nx = c.minX;
+                c.dir = 1;
+                slot.crossingCommitted = false;
+                slot.pauseTimerSec = c.waitSec;
+              }
+              slot.root.position.x = nx;
+              slot.root.rotation.y = lerpAngle(slot.root.rotation.y, crossYaw, Math.min(1, clampedDt * 9));
+              // Classic Bandung "tangan nyebrang" gesture when a vehicle approaches while crossing
+              if (onAsphalt && nearbyApproachingCar && slot.rightArmBone) {
+                slot.rightArmBone.rotation.z -= 0.58;
+              }
             }
           }
         }
@@ -3687,6 +3835,9 @@ export function buildCourtyardLivingWorld(
       }
     }
 
+    // Hard zero-clipping OBB resolution between all visible NPCs and active street traffic vehicles
+    resolveNpcsAgainstTraffic(activeTraffic, nowMs);
+
     // 3) Kucing Kampus rhythmic sleeping breath, happy petting tail wag & speech bubble
     for (let i = 0; i < catAnims.length; i += 1) {
       const c = catAnims[i];
@@ -3762,6 +3913,7 @@ export function buildCourtyardLivingWorld(
     checkMotorcycleNpcHit,
     resolveNpcCollision,
     getRoadCrossingPedestrians,
+    resolveNpcsAgainstTraffic,
     update,
     dispose,
   };

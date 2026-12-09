@@ -9535,8 +9535,21 @@ export class LabSceneEngine {
             trafficRes.passBy.isMotorcycle,
             lab.audioVolume,
             trafficAudioMuted,
-            Boolean(trafficRes.passBy.hasKnalpotBrong)
+            Boolean(trafficRes.passBy.hasKnalpotBrong),
+            Boolean(trafficRes.passBy.isReckless)
           );
+        }
+        if (trafficRes?.brakeScreeches && trafficRes.brakeScreeches.length > 0) {
+          for (const screech of trafficRes.brakeScreeches) {
+            const d = Math.hypot(this.playerPos.x - screech.x, this.playerPos.z - screech.z);
+            this.trafficAudio.playBrakeScreech(
+              d,
+              screech.intensity,
+              screech.isMotorcycle,
+              lab.audioVolume,
+              trafficAudioMuted
+            );
+          }
         }
         if (trafficRes && trafficRes.horns.length > 0) {
           for (const horn of trafficRes.horns) {

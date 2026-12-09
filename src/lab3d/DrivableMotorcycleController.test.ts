@@ -4,6 +4,8 @@ import {
   MOTORCYCLE_BIKE_TO_BIKE_EJECT_SPEED,
   MOTORCYCLE_BOOST_TOP_SPEED,
   MOTORCYCLE_NORMAL_TOP_SPEED,
+  MOTORCYCLE_OBB_HALF_LENGTH,
+  MOTORCYCLE_OBB_HALF_WIDTH,
   MOTORCYCLE_PLAYER_HIT_MIN_SPEED,
   MOTORCYCLE_REVERSE_MAX_SPEED,
   MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED,
@@ -18,6 +20,12 @@ import {
   stepMotorcyclePhysics,
   validateIncomingBikeHit,
 } from './DrivableMotorcycleController';
+import { resolveCarObbVsObb } from './DrivableCarController';
+import {
+  createOpenSourceCarManager,
+  resolveCarObbAgainstWorldParkedCars,
+} from './OpenSourceCarLoader';
+import { resolveCarObbAgainstTraffic, type TrafficAgent } from './StreetTrafficSystem';
 import {
   computeNormalizedBikeScale,
   createDrivableMotorcycleVisual,
@@ -583,5 +591,105 @@ describe('DrivableMotorcycleController', () => {
       5000
     );
     expect(farHit.accepted).toBe(false);
+  });
+
+  it('keeps motorcycles 100% solid against parked world cars, re-parked cars, and traffic cars via exact 2D OBB SAT', () => {
+    // 1. Motorcycle riding straight into the side of a parked sedan (yaw = 0, halfLen = 2.18, halfWidth = 0.92)
+    // Bike facing -X (yaw = Math.PI / 2) at x = 1.4 -> front wheel reaches x = 1.4 - 0.88 = 0.52 (inside car's right door at x = 0.92!)
+    const sideRes = resolveCarObbVsObb(
+      {
+        x: 1.4,
+        z: 0,
+        yaw: Math.PI / 2,
+        halfWidth: MOTORCYCLE_OBB_HALF_WIDTH,
+        halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
+      },
+      { x: 0, z: 0, yaw: 0, halfWidth: 0.92, halfLength: 2.18 }
+    );
+    expect(sideRes.hit).toBe(true);
+    // Pushed out so front wheel clears car's x = 0.92 door flush (>= 0.92 + 0.88 = 1.80)
+    expect(1.4 + sideRes.pushX).toBeGreaterThanOrEqual(0.92 + MOTORCYCLE_OBB_HALF_LENGTH - 0.01);
+
+    // 2. Static world parked car registered in OpenSourceCarManager
+    const carMgr = createOpenSourceCarManager('test-bike-vs-car');
+    const carRoot = new THREE.Group();
+    carRoot.position.set(25, 0, -15);
+    carRoot.rotation.y = Math.PI / 4; // 45-deg parked car
+    const fb = new THREE.Group();
+    carRoot.add(fb);
+    carMgr.registerSlot({
+      carRoot,
+      fallbackGroup: fb,
+      variant: 'SUV',
+      bodyHex: 0x334155,
+      targetLength: 4.6,
+      crashId: 'test-parked-suv-bike-obb',
+    });
+
+    const parkedHit = resolveCarObbAgainstWorldParkedCars(
+      {
+        x: 25.4,
+        z: -15.4,
+        yaw: 0,
+        halfWidth: MOTORCYCLE_OBB_HALF_WIDTH,
+        halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
+      },
+      resolveCarObbVsObb
+    );
+    expect(parkedHit.blocked).toBe(true);
+    expect(parkedHit.hitCarId).toBe('test-parked-suv-bike-obb');
+    // Post-resolution re-check must have zero overlap
+    const recheck = resolveCarObbAgainstWorldParkedCars(
+      {
+        x: parkedHit.x,
+        z: parkedHit.z,
+        yaw: 0,
+        halfWidth: MOTORCYCLE_OBB_HALF_WIDTH,
+        halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
+      },
+      resolveCarObbVsObb
+    );
+    expect(recheck.blocked).toBe(false);
+    carMgr.dispose();
+
+    // 3. Moving traffic car via resolveCarObbAgainstTraffic (bike nose into traffic rear bumper)
+    const trafficRoot = new THREE.Group();
+    trafficRoot.position.set(-40, 0, -30);
+    trafficRoot.rotation.y = 0; // faces +Z
+    const fakeAgent = {
+      id: 't-car-1',
+      kind: 'CAR',
+      root: trafficRoot,
+      pitchGroup: trafficRoot,
+      brakeLights: [],
+      wheels: [],
+      laneX: -40,
+      dirZ: 1,
+      minZ: -100,
+      maxZ: 100,
+      cruiseSpeed: 6,
+      currentSpeed: 6,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+      hornCooldownSec: 0,
+      blockedTimeSec: 0,
+      pitchRad: 0,
+      vibPhase: 0,
+    } as TrafficAgent;
+
+    // Bike approaching from rear (-Z side of traffic car at z = -32.6 -> front wheel at z = -32.6 + 0.88 = -31.72 inside car's -32.15 bumper)
+    const trafficRes = resolveCarObbAgainstTraffic(
+      {
+        x: -40,
+        z: -32.6,
+        yaw: Math.PI, // faces +Z
+        halfWidth: MOTORCYCLE_OBB_HALF_WIDTH,
+        halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
+      },
+      0,
+      [fakeAgent]
+    );
+    expect(trafficRes.blocked).toBe(true);
+    expect(trafficRes.z).toBeLessThanOrEqual(-30 - 2.15 - MOTORCYCLE_OBB_HALF_LENGTH + 0.01);
   });
 });

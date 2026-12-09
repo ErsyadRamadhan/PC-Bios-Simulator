@@ -151,6 +151,8 @@ export const MOTORCYCLE_NORMAL_TOP_SPEED = 12.5; // ~45 km/h
 export const MOTORCYCLE_BOOST_TOP_SPEED = 19.5; // ~70 km/h
 export const MOTORCYCLE_REVERSE_MAX_SPEED = -3.2; // ~11.5 km/h
 export const MOTORCYCLE_MAX_LEAN_RAD = 0.34; // ~19.5 degrees
+export const MOTORCYCLE_OBB_HALF_WIDTH = 0.38; // ~0.76m true motorcycle handlebar/body width
+export const MOTORCYCLE_OBB_HALF_LENGTH = 0.88; // ~1.76m true motorcycle tire-to-tire length
 
 export function createInitialMotorcyclePhysics(yaw: number): MotorcyclePhysicsState {
   return {

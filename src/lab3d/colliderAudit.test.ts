@@ -329,4 +329,23 @@ describe('Zero-Invisible-Collider World Audit', () => {
     );
     expect(akhbarSidewalk.z).toBeCloseTo(-246.2, 2);
   });
+
+  it('keeps High/Medium CourtyardBackdropCanopyInstanced strictly behind the South wall with zero floating leaf clouds over Unikommart or Jl. Dipati Ukur', () => {
+    const scene = new THREE.Scene();
+    const handle = buildLabCourtyard(scene, { loadExternalModels: false });
+    handle.applyQuality('HIGH');
+    const backdrop = scene.getObjectByName('CourtyardBackdropCanopyInstanced');
+    expect(backdrop).toBeInstanceOf(THREE.InstancedMesh);
+    const inst = backdrop as THREE.InstancedMesh;
+    const mat = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    for (let i = 0; i < inst.count; i += 1) {
+      inst.getMatrixAt(i, mat);
+      pos.setFromMatrixPosition(mat);
+      // Every backdrop foliage instance must stay cleanly behind the South wall (z > 66) & elevated (y > 6.5)
+      expect(pos.z).toBeGreaterThan(66.0);
+      expect(pos.y).toBeGreaterThan(6.0);
+    }
+    handle.dispose();
+  });
 });

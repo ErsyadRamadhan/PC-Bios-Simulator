@@ -3395,21 +3395,18 @@ export function buildLabCourtyard(
   // are built in full walkable 3D by DagoToUnikomStreetBuilder right along x = -38.5!
   perimeterGroup.add(westStreetGroup);
 
-  // Distant lush tree treeline behind West street border & South wall (keeps Kampus Dago front parking vista wide open!)
+  // Distant treeline strictly behind the 8.8m South concrete perimeter wall (z >= 75.5).
+  // West street / Unikommart / HITS Radio / Kampus Dago frontage already has its own full-3D roadside trees
+  // — never spawn floating trunkless backdrop foliage clouds over Jl. Dipati Ukur or Unikommart!
   const backdropTrees: Array<[number, number, number]> = [
-    [-34.2, 22.0, 5.8],
-    [-35.5, 60.0, 6.0],
-    [-26, 47.5 + S + P, 6.2],
-    [-18, 48.0 + S + P, 6.0],
-    [-10, 48.0 + S + P, 6.0],
-    [4, 48.0 + S + P, 6.2],
-    [22, 47.5 + S + P, 6.0],
-    [-26, 12, 6.2],
-    [-35, 18, 6.0],
+    [-21, 48.3 + S + P, 4.6],
+    [-12, 48.8 + S + P, 4.6],
+    [-2, 48.8 + S + P, 4.8],
+    [9, 48.8 + S + P, 4.8],
+    [21, 48.3 + S + P, 4.6],
   ];
   backdropTrees.forEach(([tx, tz, tr], i) => {
-    const baseY = tz > 28 + S ? COURTYARD_UPPER_Y : 0;
-    addFoliageCloud(lowQualityOptionalGroup, tx, baseY + 5.4, tz, tr, 3.8, tr, 4500 + i, 24);
+    addFoliageCloud(lowQualityOptionalGroup, tx, COURTYARD_UPPER_Y + 8.4, tz, tr, 2.5, tr, 4500 + i, 14);
   });
   flushFoliageBucket(lowQualityOptionalGroup, 'CourtyardBackdropCanopyInstanced', false);
   group.add(perimeterGroup);

@@ -203,7 +203,7 @@ export function PlayerHealthOverlay() {
             )}
 
             <p className="mt-2 app-mono text-[11px] sm:text-xs font-semibold text-[#94a3b8] tracking-wide">
-              Respawn di Lab UNIKOM dalam {wastedCountdownSec} detik...
+              Respawn di Dipatiukur District dalam {wastedCountdownSec} detik...
             </p>
 
             {canEarlyRespawn && (

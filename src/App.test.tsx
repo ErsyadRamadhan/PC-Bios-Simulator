@@ -940,7 +940,7 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     await user.type(screen.getByTestId('player-username-input'), 'KulinerTester');
     await user.click(screen.getByTestId('enter-lab-btn'));
 
-    expect(screen.getByTestId('hud-location-title')).toHaveTextContent('LAB-UNIKOM');
+    expect(screen.getByTestId('hud-location-title')).toHaveTextContent('DIPATIUKUR DISTRICT');
     expect(screen.queryByTestId('exit-location-popup')).not.toBeInTheDocument();
 
     // Walking near the Lab rear glass exit door shows the Betuah teleport popup
@@ -964,9 +964,9 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
     });
     expect(screen.getByTestId('betuah-floor-badge')).toHaveTextContent('Lantai 2');
 
-    // Top-right button or L1 exit popup returns cleanly to Lab UNIKOM
+    // Top-right button or L1 exit popup returns cleanly to Dipatiukur District
     await user.click(screen.getByTestId('hud-back-to-lab-btn'));
     expect(useLabStore.getState().activeLocation).toBe('LAB');
-    expect(screen.getByTestId('hud-location-title')).toHaveTextContent('LAB-UNIKOM');
+    expect(screen.getByTestId('hud-location-title')).toHaveTextContent('DIPATIUKUR DISTRICT');
   });
 });

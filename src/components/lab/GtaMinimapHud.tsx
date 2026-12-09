@@ -1921,7 +1921,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               <MapIcon className="w-4 h-4 text-[#f59e0b] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <div className="min-w-0">
                 <h2 className="app-display text-xs sm:text-[13px] font-bold tracking-[0.06em] text-[#e8ecf2] leading-tight uppercase">
-                  {activeLocation === 'BETUAH' ? 'Peta Warmindo Betuah' : 'Peta Dipati Ukur & UNIKOM'}
+                  {activeLocation === 'BETUAH' ? 'Peta Warmindo Betuah' : 'Peta Dipatiukur District'}
                 </h2>
                 <div className="flex items-center gap-2 mt-0.5 text-[11px] app-mono text-[#a3b1c6] tabular-nums">
                   <span className="truncate max-w-[180px] sm:max-w-[260px] text-[#e8ecf2] font-medium">

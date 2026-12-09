@@ -306,7 +306,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
       data-testid="lab-chat-panel"
       data-chat-panel="true"
       role="dialog"
-      aria-label="Obrolan Lab UNIKOM"
+      aria-label="Obrolan Dipatiukur District"
       onKeyDown={handlePanelKeyDown}
       className={`fixed z-40 flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] overflow-hidden app-ui ${
         showTouchControls
@@ -320,14 +320,14 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
       }
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#0e131b] text-white border-b-2 border-[#f59e0b] shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <MessageSquare className="w-4 h-4 text-[#DBEAFE] shrink-0" aria-hidden="true" />
+          <MessageSquare className="w-4 h-4 text-[#fbbf24] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 className="app-display text-[13.5px] font-bold leading-tight truncate">
-              Obrolan Lab
+              Obrolan Distrik
             </h2>
-            <div className="flex items-center gap-1.5 app-mono text-[10px] text-[#DBEAFE]">
+            <div className="flex items-center gap-1.5 app-mono text-[10px] text-[#cbd5e1]">
               <span className={`size-1.5 rounded-full shrink-0 ${connDotClass}`} aria-hidden="true" />
               <span>{connStatusLabel}</span>
             </div>
@@ -335,7 +335,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <Kbd className="hidden sm:inline-flex bg-[#0A1D3D] border-[#2D5597] text-[#DBEAFE]">
+          <Kbd className="hidden sm:inline-flex !bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#e2e8f0] !shadow-none">
             ESC
           </Kbd>
           <Button
@@ -369,7 +369,7 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
               className="rounded-[3px] bg-white border border-[#D6E4F7] p-3.5 text-center space-y-2.5"
             >
               <p className="text-[12px] text-[#334E73] leading-relaxed">
-                Belum ada pesan. Sapa praktikan lain atau tanyakan kendala BIOS &amp; instalasi di sini.
+                Belum ada pesan. Sapa pemain lain di Dipatiukur District atau diskusi seputar lab BIOS.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 {QUICK_STARTERS.map((starter, idx) => (

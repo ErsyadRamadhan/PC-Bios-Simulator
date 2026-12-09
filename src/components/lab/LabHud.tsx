@@ -93,7 +93,7 @@ const CAMERA_MODE_OPTIONS: readonly { value: CameraMode; label: string }[] = [
   { value: 'TPP', label: 'TPP' },
 ];
 
-function UnikomLabEmblem({ className = 'w-6 h-6' }: { className?: string }) {
+function DipatiukurDistrictMark({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 32 32"
@@ -101,23 +101,25 @@ function UnikomLabEmblem({ className = 'w-6 h-6' }: { className?: string }) {
       className={className}
       aria-hidden="true"
     >
-      <rect x="2" y="2" width="28" height="28" rx="4" fill="#FFFFFF" />
-      <rect x="5" y="5" width="22" height="22" rx="2.5" fill="#0046A8" />
-      {/* Top & bottom microchip pins */}
+      <rect x="2" y="2" width="28" height="28" rx="4" fill="#0E131B" stroke="#F59E0B" strokeWidth="2" />
       <path
-        d="M11 2V5M16 2V5M21 2V5M11 27V30M16 27V30M21 27V30M2 11H5M2 16H5M2 21H5M27 11H30M27 16H30M27 21H30"
-        stroke="#0046A8"
-        strokeWidth="1.8"
+        d="M6 10V6H10M22 6H26V10M26 22V26H22M10 26H6V22"
+        stroke="#FBBF24"
+        strokeWidth="1.6"
         strokeLinecap="square"
       />
-      {/* Clean geometric U monogram */}
       <path
-        d="M11 10V17.5C11 20.1 13.1 22 16 22C18.9 22 21 20.1 21 17.5V10"
+        d="M8.5 11.5H12.2C14.1 11.5 15.3 12.8 15.3 16C15.3 19.2 14.1 20.5 12.2 20.5H8.5V11.5Z"
         stroke="#FFFFFF"
-        strokeWidth="2.8"
+        strokeWidth="2.1"
+        strokeLinejoin="miter"
+      />
+      <path
+        d="M17.8 11.5V17.4C17.8 19.3 19 20.5 20.8 20.5C22.6 20.5 23.8 19.3 23.8 17.4V11.5"
+        stroke="#F59E0B"
+        strokeWidth="2.2"
         strokeLinecap="square"
       />
-      <rect x="14.5" y="10" width="3" height="2.4" fill="#93C5FD" />
     </svg>
   );
 }
@@ -614,16 +616,16 @@ export function LabHud({
                     ? betuahInClub
                       ? 'border-l-[#f59e0b]'
                       : 'border-l-[#dc2626]'
-                    : 'border-l-[#2563eb]'
+                    : 'border-l-[#f59e0b]'
                 }`}
               >
                 <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 text-[#f4f5f7] shrink-0 border-r border-white/10">
-                  <UnikomLabEmblem className="w-4 h-4 shrink-0" />
+                  <DipatiukurDistrictMark className="w-4 h-4 shrink-0" />
                   <span
                     className="app-display text-[11.5px] sm:text-[12.5px] font-bold tracking-wider"
                     data-testid="hud-location-title"
                   >
-                    {activeLocation === 'BETUAH' ? 'BETUAH' : 'LAB-UNIKOM'}
+                    {activeLocation === 'BETUAH' ? 'BETUAH' : 'DIPATIUKUR DISTRICT'}
                   </span>
                 </div>
 
@@ -708,7 +710,7 @@ export function LabHud({
                   className="mt-1.5 w-64 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/96 border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.72)] overflow-hidden"
                 >
                   <div className="bg-[#0e131b] border-b border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#f4f5f7] flex items-center justify-between">
-                    <span>Praktikan Online</span>
+                    <span>Pemain Online</span>
                     <span className="app-mono tabular-nums text-[#94a3b8]">{onlineCount}</span>
                   </div>
                   <div className="p-2 space-y-1.5">
@@ -1352,72 +1354,99 @@ export function LabHud({
         </div>
       )}
 
-      {/* 2. Start Entry Screen: UNIKOM Blue & White Simulation Launch Card */}
+      {/* 2. Start Entry Screen: Dipatiukur District Open-World Launch Card */}
       <GtaLoadingScreen progress={sceneLoadProgress} />
 
       {interactionMode === 'START' && !locatorOpen && sceneLoadProgress.ready && (
         <div
-          className="fixed inset-0 z-30 bg-gradient-to-tr from-[#06142C]/88 via-[#0A1D3D]/35 to-transparent flex items-center sm:items-end justify-center sm:justify-start p-3 sm:p-8 app-ui backdrop-fade-enter"
+          className="fixed inset-0 z-30 bg-gradient-to-tr from-[#05070c]/92 via-[#0a0d12]/52 to-transparent flex items-center sm:items-end justify-center sm:justify-start p-3 sm:p-8 app-ui backdrop-fade-enter"
           style={{
             paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
             paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
           }}
           data-testid="lab-start-screen"
         >
-          <div className="w-full max-w-[460px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-            <div className="bg-[#0046A8] px-4 sm:px-5 py-3.5 sm:py-4 text-white border-b-2 border-[#0B66E4] flex items-center gap-3 sm:gap-3.5 shrink-0">
-              <UnikomLabEmblem className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
+          <div className="w-full max-w-[468px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[3px] bg-[#0a0d12]/96 border border-white/15 border-t-[3px] border-t-[#f59e0b] text-[#f4f5f7] shadow-[0_24px_64px_rgba(0,0,0,0.82)] modal-panel-enter overflow-hidden">
+            <div className="bg-[#111620] px-5 py-4 border-b border-white/10 flex items-center justify-between gap-4 shrink-0">
               <div className="min-w-0">
-                <h1 className="app-display text-[20px] sm:text-[22px] font-bold text-white leading-tight">
-                  LAB-UNIKOM
-                </h1>
-                <p className="text-[11.5px] sm:text-[12px] text-[#DBEAFE] font-medium">
-                  Laboratorium Perakitan PC, BIOS &amp; Instalasi OS
-                </p>
+                <img
+                  src="/images/brand/dipatiukur-district-logo.png"
+                  alt="Dipatiukur District"
+                  width={436}
+                  height={218}
+                  data-testid="start-brand-logo"
+                  draggable={false}
+                  className="h-[52px] sm:h-[60px] w-auto select-none pointer-events-none drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]"
+                />
+                <h1 className="sr-only">Dipatiukur District</h1>
+              </div>
+              <div className="text-right shrink-0 space-y-0.5">
+                <div className="app-mono text-[10px] font-bold tracking-[0.18em] uppercase text-[#fbbf24]">
+                  BANDUNG · 1:1
+                </div>
+                <div className="text-[11px] font-medium text-[#cbd5e1]">
+                  Open World &amp; Lab BIOS
+                </div>
               </div>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
-              <p className="text-[12.5px] sm:text-[13px] text-[#334E73] leading-relaxed text-pretty">
-                16 workstation (PC-01 s/d PC-16) siap digunakan untuk konfigurasi AMI BIOS, partisi
-                SSD 256 GB, instalasi Windows 10, hingga menjelajahi area Jl. Dipati Ukur Bandung.
+            <div className="p-4 sm:p-6 space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
+              <p className="text-[12.5px] sm:text-[13px] text-[#cbd5e1] leading-relaxed text-pretty">
+                Jelajahi koridor Jl. Dipati Ukur Bandung, kendarai motor dan mobil, mampir ke
+                Warmindo Betuah, hingga praktikum BIOS &amp; Windows 10 di Kampus UNIKOM.
               </p>
 
               {showTouchControls ? (
-                <div className="border-t border-b border-[#D6E4F7] py-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-[11.5px] text-[#334E73]">
+                <div className="border-y border-white/10 py-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[11.5px] text-[#cbd5e1]">
                   <div className="flex items-center gap-1.5">
-                    <Kbd>Joystick</Kbd>
+                    <Kbd className="!bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#f8fafc] !shadow-none">
+                      Joystick
+                    </Kbd>
                     <span>Jalan &amp; Lari</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Kbd>Geser</Kbd>
+                    <Kbd className="!bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#f8fafc] !shadow-none">
+                      Geser
+                    </Kbd>
                     <span>Arah pandang</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Kbd>Ketuk</Kbd>
+                    <Kbd className="!bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#f8fafc] !shadow-none">
+                      Ketuk
+                    </Kbd>
                     <span>Interaksi objek</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Kbd>Keypad</Kbd>
+                    <Kbd className="!bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#f8fafc] !shadow-none">
+                      Keypad
+                    </Kbd>
                     <span>BIOS &amp; Partisi</span>
                   </div>
                 </div>
               ) : (
-                <div className="border-t border-b border-[#D6E4F7] py-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] text-[#334E73]">
+                <div className="border-y border-white/10 py-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] text-[#cbd5e1]">
                   <div className="flex items-center gap-2">
-                    <Kbd>WASD</Kbd>
+                    <Kbd className="!bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#f8fafc] !shadow-none">
+                      WASD
+                    </Kbd>
                     <span>Jalan &amp; Kemudi</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Kbd>Klik / E</Kbd>
+                    <Kbd className="!bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#f8fafc] !shadow-none">
+                      Klik / E
+                    </Kbd>
                     <span>Interaksi</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Kbd>M</Kbd>
-                    <span>Peta Bandung</span>
+                    <Kbd className="!bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#f8fafc] !shadow-none">
+                      M
+                    </Kbd>
+                    <span>Peta Distrik</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Kbd>ESC</Kbd>
+                    <Kbd className="!bg-[#161d29] !border-white/20 !border-b-[#f59e0b] !text-[#f8fafc] !shadow-none">
+                      ESC
+                    </Kbd>
                     <span>Menu &amp; Pengaturan</span>
                   </div>
                 </div>
@@ -1427,9 +1456,9 @@ export function LabHud({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="player-username-input"
-                    className="block text-[12px] font-semibold text-[#0046A8]"
+                    className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#e2e8f0]"
                   >
-                    Nama Praktikan
+                    Nama Pemain
                   </label>
                   <input
                     id="player-username-input"
@@ -1442,12 +1471,12 @@ export function LabHud({
                       if (nameError) setNameError(null);
                     }}
                     placeholder="Masukkan nama panggilan..."
-                    className="w-full rounded-[2px] border border-[#9BBCE8] bg-[#F4F8FF] px-3 py-2.5 sm:py-2 app-mono text-[16px] sm:text-[12.5px] text-[#0B1D3A] placeholder:text-[#526C91] focus:bg-white focus:border-[#0046A8] focus:ring-2 focus:ring-[#0B66E4]/30 focus:outline-none"
+                    className="w-full rounded-[2px] border border-white/18 bg-[#111722] px-3 py-2.5 sm:py-2 app-mono text-[16px] sm:text-[12.5px] text-[#f8fafc] placeholder:text-[#94a3b8] focus:bg-[#151d2b] focus:border-[#f59e0b] focus:ring-2 focus:ring-[#f59e0b]/30 focus:outline-none"
                   />
                   {nameError && (
                     <div
                       data-testid="username-error"
-                      className="app-mono text-[11px] font-medium text-[#B91C1C]"
+                      className="app-mono text-[11px] font-medium text-[#fca5a5]"
                     >
                       {nameError}
                     </div>
@@ -1460,10 +1489,10 @@ export function LabHud({
                     variant="primary"
                     size="lg"
                     data-testid="enter-lab-btn"
-                    className="flex-1 min-w-[170px] min-h-[44px]"
+                    className="flex-1 min-w-[170px] min-h-[44px] !bg-[#f59e0b] hover:!bg-[#fbbf24] active:!bg-[#d97706] !border-[#fbbf24]/70 !text-[#090c10] font-bold tracking-wide !shadow-[0_6px_20px_rgba(245,158,11,0.28)]"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                    Masuk Laboratorium
+                    Masuk Distrik
                   </Button>
 
                   <Button
@@ -1472,7 +1501,7 @@ export function LabHud({
                     size="lg"
                     onClick={() => setLocatorOpen(true)}
                     data-testid="toggle-locator-btn"
-                    className="min-h-[44px]"
+                    className="min-h-[44px] !bg-[#161d29] hover:!bg-[#1f293a] active:!bg-[#273449] !border-white/18 !text-[#e2e8f0] !shadow-none"
                   >
                     Pilih Meja PC
                   </Button>
@@ -1495,11 +1524,11 @@ export function LabHud({
           }}
         >
           <div className="w-full max-w-[430px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0046A8] text-white border-b border-[#0B66E4] shrink-0">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0e131b] text-white border-b-2 border-[#f59e0b] shrink-0">
               <div className="flex items-center gap-2.5">
-                <SlidersHorizontal className="w-4 h-4 text-[#DBEAFE]" aria-hidden="true" />
+                <SlidersHorizontal className="w-4 h-4 text-[#fbbf24]" aria-hidden="true" />
                 <h2 id="pause-modal-title" className="app-display text-[15px] font-bold text-white">
-                  Pengaturan Simulasi
+                  Pengaturan · Dipatiukur District
                 </h2>
               </div>
               <Button

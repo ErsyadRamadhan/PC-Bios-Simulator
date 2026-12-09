@@ -155,8 +155,8 @@ export function App() {
         useLabStore.getState().setSceneLoadProgress({
           ready: true,
           percent: 100,
-          stage: 'Siap Masuk Simulasi',
-          detail: 'Selamat datang di Lab UNIKOM Bandung',
+          stage: 'Siap Masuk Distrik',
+          detail: 'Selamat datang di Dipatiukur District',
         });
         return;
       }
@@ -190,7 +190,7 @@ export function App() {
           });
         }
       } catch (err) {
-        console.error('[LAB-UNIKOM] LabSceneEngine init failed:', err);
+        console.error('[DIPATIUKUR-DISTRICT] LabSceneEngine init failed:', err);
         setEngineInitError(
           err instanceof Error ? err.message : 'Gagal menginisialisasi WebGL 3D.'
         );
@@ -903,10 +903,10 @@ export function App() {
     <main className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root">
       <div ref={containerRef} className="w-full h-full relative" />
       {engineInitError && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1628]/95 text-slate-100 p-6">
-          <div className="max-w-md w-full rounded-md border border-white/15 bg-[#0f1f3a] p-6 shadow-2xl space-y-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a0d12]/95 text-slate-100 p-6">
+          <div className="max-w-md w-full rounded-md border border-white/15 bg-[#111620] p-6 shadow-2xl space-y-3">
             <div className="text-xs font-mono uppercase tracking-widest text-amber-400">
-              LAB-UNIKOM · WebGL 3D
+              DIPATIUKUR DISTRICT · WebGL 3D
             </div>
             <h1 className="text-base font-bold text-white">Gagal Memuat Render 3D</h1>
             <p className="text-xs font-mono text-slate-300 bg-black/35 p-3 rounded border border-white/10 break-words">

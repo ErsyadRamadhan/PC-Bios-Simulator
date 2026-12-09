@@ -19,7 +19,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[LAB-UNIKOM] Uncaught render error:', error, info.componentStack);
+    console.error('[DIPATIUKUR-DISTRICT] Uncaught render error:', error, info.componentStack);
   }
 
   render() {
@@ -27,10 +27,10 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
       return this.props.children;
     }
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-[#0a1628] text-slate-100 p-6">
-        <div className="max-w-md w-full rounded-md border border-white/15 bg-[#0f1f3a]/95 p-6 shadow-2xl space-y-4">
+      <div className="fixed inset-0 flex items-center justify-center bg-[#0a0d12] text-slate-100 p-6">
+        <div className="max-w-md w-full rounded-md border border-white/15 bg-[#111620]/95 p-6 shadow-2xl space-y-4">
           <div className="text-xs font-mono uppercase tracking-widest text-amber-400">
-            LAB-UNIKOM · Pemulihan Simulasi
+            DIPATIUKUR DISTRICT · Pemulihan Simulasi
           </div>
           <h1 className="text-lg font-bold text-white">Gagal Memuat Tampilan 3D</h1>
           <p className="text-xs font-mono text-slate-300 break-words bg-black/35 p-3 rounded border border-white/10">

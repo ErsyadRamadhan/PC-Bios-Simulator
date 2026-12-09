@@ -96,8 +96,8 @@ export function getFixedLoadingStage(
     return {
       ready: true,
       percent: 100,
-      stage: 'Siap Masuk Simulasi',
-      detail: 'Selamat datang di Lab UNIKOM Bandung',
+      stage: 'Siap Masuk Distrik',
+      detail: 'Selamat datang di Dipatiukur District',
     };
   }
   const ratio = Math.max(0, Math.min(1, elapsedMs / safeDuration));
@@ -106,8 +106,8 @@ export function getFixedLoadingStage(
     return {
       ready: false,
       percent,
-      stage: 'Memuat Dunia Bandung & UNIKOM',
-      detail: 'Menyiapkan peta Jl. Dipati Ukur & Kampus Dago',
+      stage: 'Memuat Dipatiukur District',
+      detail: 'Menyiapkan peta Jl. Dipati Ukur & Bandung 1:1',
     };
   }
   if (percent < 55) {
@@ -115,21 +115,21 @@ export function getFixedLoadingStage(
       ready: false,
       percent,
       stage: 'Menyiapkan Aset 3D & Lalu Lintas',
-      detail: 'Memuat kendaraan, NPC, dan gedung UNIKOM',
+      detail: 'Memuat kendaraan, NPC, dan koridor Dipati Ukur',
     };
   }
   if (percent < 83) {
     return {
       ready: false,
       percent,
-      stage: 'Mengkalibrasi Lab Komputer & BIOS',
+      stage: 'Mengkalibrasi Kampus & Lab BIOS',
       detail: 'Sinkronisasi workstation PC-01 s/d PC-16',
     };
   }
   return {
     ready: false,
     percent,
-    stage: 'Memasuki Kampus Dago UNIKOM',
+    stage: 'Memasuki Dipatiukur District',
     detail: 'Menyiapkan audio kota & pencahayaan 3D',
   };
 }
@@ -195,97 +195,23 @@ function GtaVSpinner() {
 }
 
 /**
- * Authentic GTA V-styled bottom-left crest logo ("UNIKOM" + classic green ribbon "V" badge).
+ * Authentic GTA V-styled bottom-left Dipatiukur District crest logo.
  */
-function GtaVUnikomCrest() {
+function DipatiukurDistrictCrest() {
   return (
-    <div
-      className="pointer-events-none select-none drop-shadow-[0_6px_18px_rgba(0,0,0,0.92)]"
-      aria-hidden="true"
-    >
-      <svg className="w-[168px] sm:w-[214px] h-auto" viewBox="0 0 240 108" fill="none">
-        {/* Bold stroked GTA-style title stack */}
-        <text
-          x="6"
-          y="34"
-          fill="#FFFFFF"
-          stroke="#000000"
-          strokeWidth="6"
-          paintOrder="stroke"
-          fontFamily="Impact, 'Arial Narrow', 'Helvetica Neue', sans-serif"
-          fontSize="30"
-          fontWeight="900"
-          letterSpacing="1.5"
-        >
-          LAB UNIKOM
-        </text>
-        <text
-          x="8"
-          y="63"
-          fill="#FFFFFF"
-          stroke="#000000"
-          strokeWidth="6"
-          paintOrder="stroke"
-          fontFamily="Impact, 'Arial Narrow', 'Helvetica Neue', sans-serif"
-          fontSize="26"
-          fontWeight="900"
-          letterSpacing="2"
-        >
-          BANDUNG
-        </text>
-        {/* Classic GTA V green currency-ribbon V emblem on right */}
-        <g transform="translate(154, 18)">
-          <path
-            d="M4 6 L27 6 L41 56 L55 6 L78 6 L50 82 L32 82 Z"
-            fill="#4B8B3B"
-            stroke="#000000"
-            strokeWidth="5"
-            strokeLinejoin="miter"
-          />
-          <path
-            d="M11 11 L24 11 L41 68 L58 11 L71 11 L48 77 L34 77 Z"
-            fill="none"
-            stroke="#A3D977"
-            strokeWidth="1.6"
-            opacity="0.7"
-          />
-          <rect
-            x="9"
-            y="34"
-            width="64"
-            height="17"
-            fill="#14181F"
-            stroke="#000000"
-            strokeWidth="3"
-          />
-          <text
-            x="41"
-            y="46.5"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontFamily="'Helvetica Neue', Arial, sans-serif"
-            fontSize="11"
-            fontWeight="800"
-            letterSpacing="2.2"
-          >
-            BIOS
-          </text>
-        </g>
-        <text
-          x="8"
-          y="84"
-          fill="#D4D4D8"
-          stroke="#000000"
-          strokeWidth="3.5"
-          paintOrder="stroke"
-          fontFamily="'Helvetica Neue', Arial, sans-serif"
-          fontSize="10.5"
-          fontWeight="700"
-          letterSpacing="2.8"
-        >
-          DAGO · DIPATI UKUR
-        </text>
-      </svg>
+    <div className="pointer-events-none select-none flex flex-col items-start gap-1.5 drop-shadow-[0_6px_18px_rgba(0,0,0,0.92)]">
+      <img
+        src="/images/brand/dipatiukur-district-logo.png"
+        alt="Dipatiukur District"
+        width={436}
+        height={218}
+        data-testid="gta-loading-brand-logo"
+        draggable={false}
+        className="w-[178px] sm:w-[228px] h-auto select-none pointer-events-none"
+      />
+      <span className="pl-1 text-[10px] sm:text-[11px] font-bold tracking-[0.24em] uppercase text-white/90 [text-shadow:0_2px_8px_rgba(0,0,0,0.95)]">
+        BANDUNG · OPEN WORLD
+      </span>
     </div>
   );
 }
@@ -494,9 +420,9 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
         </p>
       </div>
 
-      {/* BOTTOM-LEFT (above footer bar): Classic GTA V Crest Emblem (like bt0r/fivem-gta-loading) */}
+      {/* BOTTOM-LEFT (above footer bar): Dipatiukur District Crest Emblem */}
       <div className="absolute left-4 sm:left-8 bottom-[60px] sm:bottom-[68px] z-30">
-        <GtaVUnikomCrest />
+        <DipatiukurDistrictCrest />
       </div>
 
       {/* BOTTOM SOLID BLACK GTA V FOOTER BAR */}

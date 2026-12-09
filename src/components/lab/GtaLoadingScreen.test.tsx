@@ -113,6 +113,10 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
 
     const firstBgSrc = screen.getByTestId('gta-loading-bg-active').getAttribute('src');
     expect(screen.getByTestId('gta-loading-char-active')).toBeInTheDocument();
+    const brandLogo = screen.getByTestId('gta-loading-brand-logo');
+    expect(brandLogo).toHaveAttribute('src', '/images/brand/dipatiukur-district-logo.png');
+    expect(brandLogo).toHaveAttribute('width', '436');
+    expect(brandLogo).toHaveAttribute('height', '218');
     expect(screen.getByTestId('gta-loading-infobox')).toBeInTheDocument();
     expect(screen.getByTestId('gta-v-spinner')).toBeInTheDocument();
     expect(screen.getByText(/Loading Menyiapkan Aset 3D & Lalu Lintas/i)).toBeInTheDocument();

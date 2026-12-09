@@ -16,6 +16,7 @@ import {
   createOpenSourceMotorcycleManager,
   type OpenSourceBikeVariant,
 } from './OpenSourceMotorcycleLoader';
+import { getRiderSeatOffsets } from './DrivableMotorcycleController';
 import {
   DEFAULT_ROAD_MAX_X,
   DEFAULT_ROAD_MIN_X,
@@ -410,11 +411,12 @@ export function buildCourtyardLivingWorld(
     const helmetMat = riderHelmetPalette[helmetIdx % riderHelmetPalette.length];
 
     const isScooter = variant === 'MATIC' || variant === 'SCOOPY_RETRO' || variant === 'MAXI';
-    const seatY = isScooter ? 0.64 : 0.74;
-    const seatZ = isScooter ? -0.2 : -0.22;
-    const gripX = isScooter ? 0.25 : 0.26;
-    const gripY = isScooter ? 0.88 : 0.9;
-    const gripZ = isScooter ? 0.25 : 0.28;
+    const seatSpec = getRiderSeatOffsets(variant);
+    const seatY = variant === 'MAXI' ? 0.68 : variant === 'STREET' ? 0.62 : 0.64;
+    const seatZ = -seatSpec.saddleBackZ;
+    const gripX = seatSpec.handlebarGrip.x;
+    const gripY = seatSpec.handlebarGrip.y;
+    const gripZ = -seatSpec.handlebarGrip.z;
     const footX = isScooter ? 0.14 : 0.17;
     const footY = isScooter ? 0.27 : 0.34;
     const footZ = isScooter ? 0.08 : -0.04;

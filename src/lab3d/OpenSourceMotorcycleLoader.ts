@@ -367,7 +367,7 @@ const VARIANT_PROFILES: Record<OpenSourceBikeVariant, BikeAssetProfile> = {
     key: 'scooterVespa',
     alignYaw: 0,
     targetLength: 1.62,
-    widthFactor: 0.72,
+    widthFactor: 0.92,
     heightFactor: 0.86,
     maxWidth: 0.68,
     maxHeight: 1.06,
@@ -378,8 +378,8 @@ const VARIANT_PROFILES: Record<OpenSourceBikeVariant, BikeAssetProfile> = {
     key: 'motorcycleSport',
     alignYaw: Math.PI,
     targetLength: 1.76,
-    widthFactor: 0.92,
-    heightFactor: 0.92,
+    widthFactor: 0.98,
+    heightFactor: 1.06,
     maxWidth: 0.72,
     maxHeight: 1.08,
     paintMaterialNames: [],
@@ -397,6 +397,12 @@ const VARIANT_PROFILES: Record<OpenSourceBikeVariant, BikeAssetProfile> = {
     texturedPbr: true,
   },
 };
+
+export function getMotorcycleAssetProfile(
+  variant: OpenSourceBikeVariant
+): Readonly<BikeAssetProfile> {
+  return { ...VARIANT_PROFILES[variant] };
+}
 
 /**
  * Computes normalized (sx, sy, sz) scale factors for a motorcycle GLB so its length, handlebar width,
@@ -647,10 +653,13 @@ export function createOpenSourceMotorcycleManager(scopePrefix?: string): OpenSou
 
             const { sx, sy, sz } = computeNormalizedBikeScale(size, slot.variant);
 
-            aligned.scale.set(sx, sy, sz);
-            aligned.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
+            // Apply non-uniform scale AFTER alignYaw via wrapper so ±PI/2 bikes never swap X/Z dimensions
+            const scaleGroup = new THREE.Group();
+            scaleGroup.add(aligned);
+            scaleGroup.scale.set(sx, sy, sz);
+            scaleGroup.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
 
-            holder.add(aligned);
+            holder.add(scaleGroup);
             holder.rotation.z = slot.leanZ ?? (slot.isTraffic ? 0 : 0.085);
             holder.updateMatrixWorld(true);
             const localBounds = slot.onMounted ? new THREE.Box3().setFromObject(holder) : null;
@@ -919,10 +928,13 @@ export function createDrivableMotorcycleVisual(
     box.getCenter(center);
 
     const { sx, sy, sz } = computeNormalizedBikeScale(size, variant);
-    aligned.scale.set(sx, sy, sz);
-    aligned.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
+    // Apply non-uniform scale AFTER alignYaw via wrapper so ±PI/2 bikes never swap X/Z dimensions
+    const scaleGroup = new THREE.Group();
+    scaleGroup.add(aligned);
+    scaleGroup.scale.set(sx, sy, sz);
+    scaleGroup.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
 
-    holder.add(aligned);
+    holder.add(scaleGroup);
     holder.updateMatrixWorld(true);
     const bikeBatch = batchStaticMeshes(holder, {
       includeNamedMeshes: true,

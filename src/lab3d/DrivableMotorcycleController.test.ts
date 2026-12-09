@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   MOTORCYCLE_BIKE_TO_BIKE_EJECT_SPEED,
   MOTORCYCLE_BOOST_TOP_SPEED,
@@ -29,10 +30,12 @@ import {
 } from './OpenSourceCarLoader';
 import { resolveCarObbAgainstTraffic, type TrafficAgent } from './StreetTrafficSystem';
 import {
+  OPEN_SOURCE_MOTORCYCLE_URLS,
   computeNormalizedBikeScale,
   createDrivableMotorcycleVisual,
   createOpenSourceMotorcycleManager,
   createReversibleParkedBikeBatch,
+  getMotorcycleAssetProfile,
   getParkedMotorcycleById,
   getParkedMotorcycles,
   resolveCarObbAgainstWorldParkedMotorcycles,
@@ -170,11 +173,11 @@ describe('DrivableMotorcycleController', () => {
 
     const sportOffsets = getRiderSeatOffsets('SPORT');
     const maticOffsets = getRiderSeatOffsets('MATIC');
+    const maxiOffsets = getRiderSeatOffsets('MAXI');
     const streetOffsets = getRiderSeatOffsets('STREET');
-    const scoopyOffsets = getRiderSeatOffsets('SCOOPY_RETRO');
     expect(sportOffsets.torsoForwardPitch).toBeGreaterThan(maticOffsets.torsoForwardPitch);
-    expect(streetOffsets.handlebarGrip.y).toBeGreaterThan(maticOffsets.handlebarGrip.y);
-    expect(scoopyOffsets.handlebarGrip.x).toBeGreaterThan(maticOffsets.handlebarGrip.x);
+    expect(maxiOffsets.handlebarGrip.y).toBeGreaterThan(maticOffsets.handlebarGrip.y);
+    expect(sportOffsets.handlebarGrip.y).toBeLessThan(streetOffsets.handlebarGrip.y);
 
     // Exact 2-bone IK preserves bone lengths & bends elbow downward toward poleDir
     const shoulder = new THREE.Vector3(0.16, 1.0, 0);
@@ -867,5 +870,177 @@ describe('DrivableMotorcycleController', () => {
     expect(midFoot).toBeGreaterThan(0.1);
     expect(midFoot).toBeLessThan(0.9);
     expect(computeStandingFootPlant(3.2)).toBe(0);
+  });
+
+  it('aligns rider handlebar grips within 3.5cm of real GLB handlebars and within natural arm reach on all 5 variants', async () => {
+    const fsMod = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      readFileSync: (p: string) => Uint8Array;
+    };
+    const pathMod = (await import(/* @vite-ignore */ 'node:' + 'path')) as {
+      resolve: (...parts: string[]) => string;
+    };
+    const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd();
+
+    const g = globalThis as unknown as {
+      createImageBitmap?: () => Promise<{ width: number; height: number; close: () => void }>;
+    };
+    const prevCreateImageBitmap = g.createImageBitmap;
+    g.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+
+    const loader = new GLTFLoader();
+    const parseGlb = (relPath: string): Promise<{ scene: THREE.Group }> => {
+      const absPath = pathMod.resolve(cwd, relPath);
+      const buf = fsMod.readFileSync(absPath);
+      const copy = new Uint8Array(buf.byteLength);
+      copy.set(buf);
+      return new Promise((resolve, reject) => loader.parse(copy.buffer, '', resolve, reject));
+    };
+
+    try {
+      const variantSpecs: Array<{
+        variant: OpenSourceBikeVariant;
+        gripYMin: number;
+        gripYMax: number;
+      }> = [
+        { variant: 'MATIC', gripYMin: 0.82, gripYMax: 0.91 },
+        { variant: 'MAXI', gripYMin: 0.87, gripYMax: 0.96 },
+        { variant: 'SCOOPY_RETRO', gripYMin: 0.88, gripYMax: 1.01 },
+        { variant: 'SPORT', gripYMin: 0.66, gripYMax: 0.76 },
+        { variant: 'STREET', gripYMin: 0.82, gripYMax: 0.91 },
+      ];
+
+      const glbCache = new Map<string, THREE.Group>();
+      for (const spec of variantSpecs) {
+        const profile = getMotorcycleAssetProfile(spec.variant);
+        const relFile = `public${OPEN_SOURCE_MOTORCYCLE_URLS[profile.key]}`;
+        let template = glbCache.get(relFile);
+        if (!template) {
+          template = (await parseGlb(relFile)).scene;
+          glbCache.set(relFile, template);
+        }
+
+        const root = new THREE.Group();
+        const visualGroup = new THREE.Group();
+        visualGroup.rotation.y = Math.PI;
+        root.add(visualGroup);
+
+        const aligned = new THREE.Group();
+        aligned.rotation.y = profile.alignYaw;
+        aligned.add(template.clone(true));
+        aligned.updateMatrixWorld(true);
+
+        const rawBox = new THREE.Box3().setFromObject(aligned);
+        const rawSize = new THREE.Vector3();
+        const rawCenter = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+        rawBox.getCenter(rawCenter);
+        const { sx, sy, sz } = computeNormalizedBikeScale(rawSize, spec.variant);
+
+        const scaleGroup = new THREE.Group();
+        scaleGroup.add(aligned);
+        scaleGroup.scale.set(sx, sy, sz);
+        scaleGroup.position.set(-rawCenter.x * sx, -rawBox.min.y * sy, -rawCenter.z * sz);
+        visualGroup.add(scaleGroup);
+        root.updateMatrixWorld(true);
+
+        const finalBox = new THREE.Box3().setFromObject(root);
+        const finalW = finalBox.max.x - finalBox.min.x;
+        const finalL = finalBox.max.z - finalBox.min.z;
+
+        // Guard against swapped X/Z scale bug on ±PI/2 motorcycles
+        expect(Math.abs(finalL - profile.targetLength)).toBeLessThan(0.02);
+        expect(finalW).toBeLessThanOrEqual(profile.maxWidth + 0.01);
+        expect(finalW).toBeLessThan(finalL);
+
+        const v = new THREE.Vector3();
+        const rightGripPts: Array<{ x: number; y: number; z: number }> = [];
+        root.traverse((o) => {
+          if (!(o instanceof THREE.Mesh) || !o.geometry?.attributes?.position) return;
+          const pos = o.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i += 1) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+            if (
+              v.x > 0.16 &&
+              v.y >= spec.gripYMin &&
+              v.y <= spec.gripYMax &&
+              v.z < 0.05 &&
+              v.z > -0.55
+            ) {
+              rightGripPts.push({ x: v.x, y: v.y, z: v.z });
+            }
+          }
+        });
+        expect(rightGripPts.length).toBeGreaterThan(10);
+        const maxX = Math.max(...rightGripPts.map((pt) => pt.x));
+        const sleeve = rightGripPts.filter((pt) => pt.x >= maxX - 0.1);
+        const gx = sleeve.reduce((s, pt) => s + pt.x, 0) / sleeve.length;
+        const gy = sleeve.reduce((s, pt) => s + pt.y, 0) / sleeve.length;
+        const gz = sleeve.reduce((s, pt) => s + pt.z, 0) / sleeve.length;
+
+        const configured = getRiderSeatOffsets(spec.variant).handlebarGrip;
+        const err3d = Math.hypot(configured.x - gx, configured.y - gy, configured.z - gz);
+        expect(err3d).toBeLessThan(0.035);
+      }
+
+      // Verify both male (1.66m) and female (1.60m) RPM avatars reach every bike grip with natural elbow bend
+      for (const [avRel, targetH] of [
+        ['public/models/avatars/technician-male.glb', 1.66],
+        ['public/models/avatars/technician-female.glb', 1.6],
+      ] as const) {
+        const avGltf = await parseGlb(avRel);
+        for (const { variant } of variantSpecs) {
+          const seat = getRiderSeatOffsets(variant);
+          const entryRoot = new THREE.Group();
+          const bodyGroup = new THREE.Group();
+          entryRoot.add(bodyGroup);
+          const model = avGltf.scene.clone(true);
+          model.updateMatrixWorld(true);
+          const mbox = new THREE.Box3().setFromObject(model);
+          const scale = targetH / (mbox.max.y - mbox.min.y);
+          const holder = new THREE.Group();
+          holder.rotation.y = Math.PI;
+          holder.scale.setScalar(scale);
+          holder.position.y = -mbox.min.y * scale;
+          holder.add(model);
+          bodyGroup.add(holder);
+
+          const hips = model.getObjectByName('Hips')!;
+          const spine = model.getObjectByName('Spine')!;
+          const spine1 = model.getObjectByName('Spine1')!;
+          const rArm = model.getObjectByName('RightArm')!;
+          const rFore = model.getObjectByName('RightForeArm')!;
+          const rHand = model.getObjectByName('RightHand')!;
+          const rMid1 = model.getObjectByName('RightHandMiddle1')!;
+
+          bodyGroup.position.set(0, seat.saddleOffsetY, seat.saddleBackZ);
+          hips.position.y = hips.position.y - 0.34;
+          hips.rotation.set(0.08, 0, 0);
+          spine.rotation.set(seat.torsoForwardPitch * 0.65, 0, 0);
+          spine1.rotation.set(seat.torsoForwardPitch * 0.45, 0, 0);
+          entryRoot.updateMatrixWorld(true);
+
+          const pSh = new THREE.Vector3();
+          const pEl = new THREE.Vector3();
+          const pWr = new THREE.Vector3();
+          const pMd = new THREE.Vector3();
+          rArm.getWorldPosition(pSh);
+          rFore.getWorldPosition(pEl);
+          rHand.getWorldPosition(pWr);
+          rMid1.getWorldPosition(pMd);
+
+          const maxArmReach = pSh.distanceTo(pEl) + pEl.distanceTo(pWr);
+          const palmLen = pWr.distanceTo(pMd);
+          const gripWorld = new THREE.Vector3(
+            seat.handlebarGrip.x,
+            seat.handlebarGrip.y,
+            seat.handlebarGrip.z
+          );
+          const shToWristTarget = Math.max(0.05, gripWorld.distanceTo(pSh) - palmLen * 0.82);
+          expect(shToWristTarget / maxArmReach).toBeLessThanOrEqual(0.94);
+        }
+      }
+    } finally {
+      g.createImageBitmap = prevCreateImageBitmap;
+    }
   });
 });

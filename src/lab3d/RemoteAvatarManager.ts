@@ -227,6 +227,10 @@ interface RiggedEmoteBones {
   rightUpLeg: THREE.Object3D | null;
   rightLeg: THREE.Object3D | null;
   rightFoot: THREE.Object3D | null;
+  leftPalm: THREE.Object3D | null;
+  rightPalm: THREE.Object3D | null;
+  leftFingers: THREE.Object3D[];
+  rightFingers: THREE.Object3D[];
 }
 
 interface RiggedAvatarInstance {
@@ -772,10 +776,14 @@ const _ikRestGrip = new THREE.Vector3();
 const _ikShoulder = new THREE.Vector3();
 const _ikElbow = new THREE.Vector3();
 const _ikWrist = new THREE.Vector3();
+const _ikPalm = new THREE.Vector3();
+const _ikWristTarget = new THREE.Vector3();
+const _ikToGripDir = new THREE.Vector3();
 const _ikDesiredElbow = new THREE.Vector3();
 const _ikPole = new THREE.Vector3();
 const _ikUpperDir = new THREE.Vector3();
 const _ikForeDir = new THREE.Vector3();
+const _ikXAxis = new THREE.Vector3(1, 0, 0);
 const _ikZAxis = new THREE.Vector3(0, 0, 1);
 
 function solveArmToGripInModelSpace(
@@ -784,7 +792,10 @@ function solveArmToGripInModelSpace(
   foreArm: THREE.Object3D | null,
   hand: THREE.Object3D | null,
   targetModelPos: THREE.Vector3,
-  sideSign: 1 | -1
+  sideSign: 1 | -1,
+  palmBone?: THREE.Object3D | null,
+  fingerBones?: THREE.Object3D[],
+  gripCurl = 1
 ): void {
   if (!upperArm || !foreArm || !hand) return;
   upperArm.getWorldPosition(_ikShoulder);
@@ -798,8 +809,27 @@ function solveArmToGripInModelSpace(
   const foreLen = _ikElbow.distanceTo(_ikWrist);
   if (upperLen < 0.05 || foreLen < 0.05) return;
 
+  // Pull wrist target back by palm length so the PALM CENTER wraps flush around the handlebar grip
+  let palmLen = 0.085;
+  if (palmBone) {
+    palmBone.getWorldPosition(_ikPalm);
+    model.worldToLocal(_ikPalm);
+    const measuredPalm = _ikWrist.distanceTo(_ikPalm);
+    if (measuredPalm >= 0.04 && measuredPalm <= 0.16) {
+      palmLen = measuredPalm;
+    }
+  }
+  _ikToGripDir.subVectors(targetModelPos, _ikShoulder);
+  const distToGrip = _ikToGripDir.length();
+  if (distToGrip > palmLen * 1.1) {
+    _ikToGripDir.multiplyScalar(1 / distToGrip);
+    _ikWristTarget.copy(targetModelPos).addScaledVector(_ikToGripDir, -palmLen * 0.82);
+  } else {
+    _ikWristTarget.copy(targetModelPos);
+  }
+
   _ikPole.set(sideSign * 0.45, -0.88, -0.18);
-  computeTwoBoneIkElbow(_ikShoulder, targetModelPos, upperLen, foreLen, _ikPole, _ikDesiredElbow);
+  computeTwoBoneIkElbow(_ikShoulder, _ikWristTarget, upperLen, foreLen, _ikPole, _ikDesiredElbow);
 
   _ikUpperDir.subVectors(_ikDesiredElbow, _ikShoulder);
   aimBoneInModelSpace(
@@ -814,7 +844,7 @@ function solveArmToGripInModelSpace(
     1
   );
 
-  _ikForeDir.subVectors(targetModelPos, _ikDesiredElbow);
+  _ikForeDir.subVectors(_ikWristTarget, _ikDesiredElbow);
   aimBoneInModelSpace(
     model,
     foreArm,
@@ -826,7 +856,13 @@ function solveArmToGripInModelSpace(
     0.25,
     1
   );
-  hand.rotation.set(0.32, 0, 0);
+  hand.rotation.set(0.24, 0, 0);
+  if (fingerBones && fingerBones.length > 0 && gripCurl > 0.05) {
+    const curlRad = 0.62 * THREE.MathUtils.clamp(gripCurl, 0, 1);
+    for (let i = 0; i < fingerBones.length; i += 1) {
+      fingerBones[i].rotation.x = curlRad;
+    }
+  }
 }
 
 function getEmoteBlendRates(emote: PlayerEmoteId): { inRate: number; outRate: number } {
@@ -1154,6 +1190,32 @@ export class RemoteAvatarManager {
       rightUpLeg: model.getObjectByName('RightUpLeg') ?? null,
       rightLeg: model.getObjectByName('RightLeg') ?? null,
       rightFoot: model.getObjectByName('RightFoot') ?? null,
+      leftPalm: model.getObjectByName('LeftHandMiddle1') ?? null,
+      rightPalm: model.getObjectByName('RightHandMiddle1') ?? null,
+      leftFingers: [
+        'LeftHandIndex1',
+        'LeftHandIndex2',
+        'LeftHandMiddle1',
+        'LeftHandMiddle2',
+        'LeftHandRing1',
+        'LeftHandRing2',
+        'LeftHandPinky1',
+        'LeftHandPinky2',
+      ]
+        .map((n) => model.getObjectByName(n))
+        .filter((b): b is THREE.Object3D => b != null),
+      rightFingers: [
+        'RightHandIndex1',
+        'RightHandIndex2',
+        'RightHandMiddle1',
+        'RightHandMiddle2',
+        'RightHandRing1',
+        'RightHandRing2',
+        'RightHandPinky1',
+        'RightHandPinky2',
+      ]
+        .map((n) => model.getObjectByName(n))
+        .filter((b): b is THREE.Object3D => b != null),
     };
 
     entry.rigged = {
@@ -1910,9 +1972,11 @@ export class RemoteAvatarManager {
             aimBoneInModelSpace(model, bones.rightLeg, -0.06, -0.96, shinBack, 0, 0.35, 0.92, 1);
 
             // Both hands track the rising handlebar/frame grips in bike-root space
+            const bikePitchX = bikeRide.pitchX ?? 0;
             _ikGrip
               .set(-grip.x * 0.9, grip.y, grip.z)
-              .applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+              .applyAxisAngle(_ikZAxis, bikeRide.leanZ)
+              .applyAxisAngle(_ikXAxis, bikePitchX);
             _ikGrip.y = Math.max(0.28, _ikGrip.y + bikeLiftOffsetY);
             entry.root.localToWorld(_ikGrip);
             model.worldToLocal(_ikGrip);
@@ -1924,12 +1988,16 @@ export class RemoteAvatarManager {
               bones.leftForeArm,
               bones.leftHand,
               _ikGrip,
-              1
+              1,
+              bones.leftPalm,
+              bones.leftFingers,
+              gripReach
             );
 
             _ikGrip
               .set(grip.x * 0.9, grip.y, grip.z)
-              .applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+              .applyAxisAngle(_ikZAxis, bikeRide.leanZ)
+              .applyAxisAngle(_ikXAxis, bikePitchX);
             _ikGrip.y = Math.max(0.28, _ikGrip.y + bikeLiftOffsetY);
             entry.root.localToWorld(_ikGrip);
             model.worldToLocal(_ikGrip);
@@ -1941,7 +2009,10 @@ export class RemoteAvatarManager {
               bones.rightForeArm,
               bones.rightHand,
               _ikGrip,
-              -1
+              -1,
+              bones.rightPalm,
+              bones.rightFingers,
+              gripReach
             );
             return;
           }
@@ -2016,9 +2087,11 @@ export class RemoteAvatarManager {
             }
 
             // Smoothly reach arms onto (or release from) handlebar grips
+            const bikePitchX = bikeRide.pitchX ?? 0;
             _ikGrip
               .set(-grip.x, grip.y, grip.z + steerShiftZ)
-              .applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+              .applyAxisAngle(_ikZAxis, bikeRide.leanZ)
+              .applyAxisAngle(_ikXAxis, bikePitchX);
             _ikGrip.y = Math.max(0.32, _ikGrip.y + bikeLiftOffsetY);
             entry.root.localToWorld(_ikGrip);
             model.worldToLocal(_ikGrip);
@@ -2030,12 +2103,16 @@ export class RemoteAvatarManager {
               bones.leftForeArm,
               bones.leftHand,
               _ikGrip,
-              1
+              1,
+              bones.leftPalm,
+              bones.leftFingers,
+              gripReach
             );
 
             _ikGrip
               .set(grip.x, grip.y, grip.z - steerShiftZ)
-              .applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+              .applyAxisAngle(_ikZAxis, bikeRide.leanZ)
+              .applyAxisAngle(_ikXAxis, bikePitchX);
             _ikGrip.y = Math.max(0.32, _ikGrip.y + bikeLiftOffsetY);
             entry.root.localToWorld(_ikGrip);
             model.worldToLocal(_ikGrip);
@@ -2047,7 +2124,10 @@ export class RemoteAvatarManager {
               bones.rightForeArm,
               bones.rightHand,
               _ikGrip,
-              -1
+              -1,
+              bones.rightPalm,
+              bones.rightFingers,
+              gripReach
             );
             return;
           }
@@ -2100,7 +2180,11 @@ export class RemoteAvatarManager {
           aimBoneInModelSpace(model, bones.rightLeg, -0.1, -0.95, -0.22, 0, 0.35, 0.92, 1);
 
           // Left grip in bike-root space (-X is left, -Z is forward) -> transform into avatar model space
-          _ikGrip.set(-grip.x, grip.y, grip.z + steerShiftZ).applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+          const bikePitchX = bikeRide.pitchX ?? 0;
+          _ikGrip
+            .set(-grip.x, grip.y, grip.z + steerShiftZ)
+            .applyAxisAngle(_ikZAxis, bikeRide.leanZ)
+            .applyAxisAngle(_ikXAxis, bikePitchX);
           entry.root.localToWorld(_ikGrip);
           model.worldToLocal(_ikGrip);
           solveArmToGripInModelSpace(
@@ -2109,11 +2193,17 @@ export class RemoteAvatarManager {
             bones.leftForeArm,
             bones.leftHand,
             _ikGrip,
+            1,
+            bones.leftPalm,
+            bones.leftFingers,
             1
           );
 
           // Right grip in bike-root space (+X is right, -Z is forward)
-          _ikGrip.set(grip.x, grip.y, grip.z - steerShiftZ).applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+          _ikGrip
+            .set(grip.x, grip.y, grip.z - steerShiftZ)
+            .applyAxisAngle(_ikZAxis, bikeRide.leanZ)
+            .applyAxisAngle(_ikXAxis, bikePitchX);
           entry.root.localToWorld(_ikGrip);
           model.worldToLocal(_ikGrip);
           solveArmToGripInModelSpace(
@@ -2122,7 +2212,10 @@ export class RemoteAvatarManager {
             bones.rightForeArm,
             bones.rightHand,
             _ikGrip,
-            -1
+            -1,
+            bones.rightPalm,
+            bones.rightFingers,
+            1
           );
           return;
         }

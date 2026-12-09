@@ -187,29 +187,82 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(BANDUNG_CITY_COLLIDERS.length).toBeGreaterThan(50);
   });
 
-  it('builds the 3D Bandung city map with low draw calls, finite geometry, and clean disposal', () => {
+  it('builds the 3D Bandung city map with cohesive textured archetypes, non-bleeding metric UVs, finite normals, and clean disposal', () => {
     const handle = buildBandungCityMap();
     let meshCount = 0;
     let totalVertices = 0;
+    const meshNames = new Set<string>();
+    const buildingWallMeshes: THREE.Mesh[] = [];
 
     handle.group.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         meshCount += 1;
+        if (obj.name) meshNames.add(obj.name);
+        if (obj.name.startsWith('BandungBuildings_') && obj.name !== 'BandungBuildings_ArchTrim') {
+          buildingWallMeshes.push(obj);
+        }
         const pos = obj.geometry.getAttribute('position');
+        const norm = obj.geometry.getAttribute('normal');
+        const uv = obj.geometry.getAttribute('uv');
         expect(pos).toBeDefined();
+        expect(norm).toBeDefined();
+        expect(uv).toBeDefined();
         totalVertices += pos.count;
         for (let i = 0; i < Math.min(pos.count, 500); i += 1) {
           expect(Number.isFinite(pos.getX(i))).toBe(true);
           expect(Number.isFinite(pos.getY(i))).toBe(true);
           expect(Number.isFinite(pos.getZ(i))).toBe(true);
+          expect(Number.isFinite(uv.getX(i))).toBe(true);
+          expect(Number.isFinite(uv.getY(i))).toBe(true);
+          const nLen = Math.hypot(norm.getX(i), norm.getY(i), norm.getZ(i));
+          expect(nLen).toBeCloseTo(1.0, 2);
         }
       }
     });
 
-    // Roads + sidewalks + markings + instanced buildings + lamps + trees + signs + barriers stay ultra-lightweight
-    expect(meshCount).toBeGreaterThan(8);
+    // Verify all cohesive textured road, curb, ground, building archetype, roof, trim & tree meshes exist
+    for (const requiredName of [
+      'BandungCityBaseGround',
+      'BandungRoadsAsphaltMesh',
+      'BandungJunctionApronsMesh',
+      'BandungSidewalksMesh',
+      'BandungSidewalkCurbsMesh',
+      'BandungBuildings_RUKO',
+      'BandungBuildings_HOUSE',
+      'BandungBuildings_OFFICE',
+      'BandungBuildings_CAMPUS',
+      'BandungBuildings_HOSPITAL',
+      'BandungRoofs_TerracottaHipped',
+      'BandungRoofs_FlatConcrete',
+      'BandungBuildings_ArchTrim',
+      'BandungRoadsideTreePlanters',
+    ]) {
+      expect(meshNames.has(requiredName), `Missing expected mesh ${requiredName}`).toBe(true);
+    }
+
+    // Verify zero cross-band UV bleed on every building wall triangle (each triangle stays strictly in Ground [0..0.5] or Upper [0.5..1.0])
+    expect(buildingWallMeshes.length).toBe(5);
+    for (const wallMesh of buildingWallMeshes) {
+      const uv = wallMesh.geometry.getAttribute('uv');
+      for (let i = 0; i + 2 < uv.count; i += 3) {
+        const v0 = uv.getY(i);
+        const v1 = uv.getY(i + 1);
+        const v2 = uv.getY(i + 2);
+        const minV = Math.min(v0, v1, v2);
+        const maxV = Math.max(v0, v1, v2);
+        const inGroundBand = minV >= 0 && maxV <= 0.5;
+        const inUpperBand = minV >= 0.5 && maxV <= 1.0;
+        expect(
+          inGroundBand || inUpperBand,
+          `${wallMesh.name} triangle ${i / 3} crosses ground/upper UV seam (${minV}..${maxV})`
+        ).toBe(true);
+      }
+    }
+
+    // Roads + sidewalks + curbs + markings + 5 building archetypes + 2 roofs + trim + lamps + trees + signs + barriers stay lightweight
+    expect(meshCount).toBeGreaterThan(14);
     expect(meshCount).toBeLessThan(85);
-    expect(totalVertices).toBeGreaterThan(1000);
+    expect(totalVertices).toBeGreaterThan(5000);
     expect(BANDUNG_ROADS.length).toBeGreaterThanOrEqual(20);
 
     expect(() => handle.dispose()).not.toThrow();

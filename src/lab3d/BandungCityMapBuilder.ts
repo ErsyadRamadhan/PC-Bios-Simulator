@@ -6,8 +6,28 @@ import {
   BANDUNG_ROADBLOCKS,
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
+  type BandungDummyBuilding,
+  type BandungDummyBuildingKind,
   type BandungNodeId,
 } from './BandungRoadNetwork';
+import {
+  createBandungArchTrimTextures,
+  createBandungBarrierTexture,
+  createBandungBuildingFacadeTextures,
+  createBandungFlatRoofDeckTextures,
+  createBandungFoliageTextures,
+  createBandungJunctionAsphaltTextures,
+  createBandungKanstinCurbTextures,
+  createBandungRoadAsphaltTextures,
+  createBandungRoadPaintTexture,
+  createBandungSidewalkPavingTextures,
+  createBandungStreetSignTexture,
+  createBandungTerracottaRoofTextures,
+  createBandungTreeBarkTextures,
+  createBandungUrbanGroundTextures,
+  createPbrMaterialParams,
+  type PbrTexturePair,
+} from './BandungCityTextures';
 import { COURTYARD_UPPER_Y } from './labLayout';
 import { freezeStaticTransforms } from './scenePerfUtils';
 
@@ -16,153 +36,351 @@ export interface BandungCityMapHandle {
   dispose: () => void;
 }
 
-function makeCanvas(w: number, h: number): {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-} | null {
-  if (typeof document === 'undefined' || /jsdom/i.test(navigator.userAgent || '')) return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  return { canvas, ctx };
+interface DynamicMeshBuffer {
+  pos: number[];
+  norm: number[];
+  uv: number[];
+  col: number[];
 }
 
-function createBandungAsphaltTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(256, 256);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-  ctx.fillStyle = '#585a56';
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Subtle tire-wear tracks
-  for (const tx of [56, 200]) {
-    const grad = ctx.createLinearGradient(tx - 28, 0, tx + 28, 0);
-    grad.addColorStop(0, 'rgba(36, 38, 40, 0)');
-    grad.addColorStop(0.5, 'rgba(36, 38, 40, 0.24)');
-    grad.addColorStop(1, 'rgba(36, 38, 40, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(tx - 28, 0, 56, 256);
-  }
-
-  // Deterministic mineral aggregate grain
-  let s = 918273;
-  const rng = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 0xffffffff;
-  };
-  for (let i = 0; i < 6000; i += 1) {
-    const x = Math.floor(rng() * 256);
-    const y = Math.floor(rng() * 256);
-    const v = 64 + Math.floor(rng() * 52);
-    ctx.fillStyle = `rgb(${v + 2}, ${v + 1}, ${v - 2})`;
-    ctx.fillRect(x, y, 1, 1);
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
+function createMeshBuffer(): DynamicMeshBuffer {
+  return { pos: [], norm: [], uv: [], col: [] };
 }
 
-function createDummyBuildingFacadeTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(256, 256);
-  if (!c) return null;
-  const { canvas, ctx } = c;
+function finalizeMeshBuffer(buf: DynamicMeshBuffer): THREE.BufferGeometry | null {
+  if (buf.pos.length === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.norm, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(buf.uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+  return geo;
+}
 
-  ctx.fillStyle = '#e5e2dc';
-  ctx.fillRect(0, 0, 256, 256);
+/**
+ * Appends a single triangle with automatic outward-normal winding verification
+ * (guarantees zero inside-out walls or roof slopes regardless of input vertex order).
+ */
+function pushOrientedTri(
+  buf: DynamicMeshBuffer,
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  c: readonly [number, number, number],
+  uvA: readonly [number, number],
+  uvB: readonly [number, number],
+  uvC: readonly [number, number],
+  expectedNormal: readonly [number, number, number],
+  rgb: readonly [number, number, number]
+): void {
+  const e1x = b[0] - a[0];
+  const e1y = b[1] - a[1];
+  const e1z = b[2] - a[2];
+  const e2x = c[0] - a[0];
+  const e2y = c[1] - a[1];
+  const e2z = c[2] - a[2];
 
-  // Clean horizontal floor slab bands + subtle recessed architectural windows
-  const floors = 4;
-  const floorH = 256 / floors;
-  for (let f = 0; f < floors; f += 1) {
-    const y0 = f * floorH;
-    // Floor cornice shadow line
-    ctx.fillStyle = 'rgba(70, 74, 82, 0.22)';
-    ctx.fillRect(0, y0, 256, 4);
-    // Recessed clean window bays
-    for (let col = 0; col < 4; col += 1) {
-      const wx = 12 + col * 62;
-      const wy = y0 + 16;
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(wx, wy, 42, 30);
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
-      ctx.fillRect(wx + 2, wy + 2, 38, 10);
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(wx, wy, 42, 30);
+  let nx = e1y * e2z - e1z * e2y;
+  let ny = e1z * e2x - e1x * e2z;
+  let nz = e1x * e2y - e1y * e2x;
+  const len = Math.hypot(nx, ny, nz);
+  if (len < 1e-8) return;
+
+  const dot = nx * expectedNormal[0] + ny * expectedNormal[1] + nz * expectedNormal[2];
+  let v1 = b;
+  let v2 = c;
+  let t1 = uvB;
+  let t2 = uvC;
+  if (dot < 0) {
+    v1 = c;
+    v2 = b;
+    t1 = uvC;
+    t2 = uvB;
+    nx = -nx;
+    ny = -ny;
+    nz = -nz;
+  }
+  const invLen = 1 / len;
+  nx *= invLen;
+  ny *= invLen;
+  nz *= invLen;
+
+  buf.pos.push(a[0], a[1], a[2], v1[0], v1[1], v1[2], v2[0], v2[1], v2[2]);
+  buf.norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+  buf.uv.push(uvA[0], uvA[1], t1[0], t1[1], t2[0], t2[1]);
+  buf.col.push(rgb[0], rgb[1], rgb[2], rgb[0], rgb[1], rgb[2], rgb[0], rgb[1], rgb[2]);
+}
+
+function pushOrientedQuad(
+  buf: DynamicMeshBuffer,
+  v0: readonly [number, number, number],
+  v1: readonly [number, number, number],
+  v2: readonly [number, number, number],
+  v3: readonly [number, number, number],
+  uv0: readonly [number, number],
+  uv1: readonly [number, number],
+  uv2: readonly [number, number],
+  uv3: readonly [number, number],
+  expectedNormal: readonly [number, number, number],
+  rgb: readonly [number, number, number]
+): void {
+  pushOrientedTri(buf, v0, v1, v2, uv0, uv1, uv2, expectedNormal, rgb);
+  pushOrientedTri(buf, v0, v2, v3, uv0, uv2, uv3, expectedNormal, rgb);
+}
+
+/**
+ * Appends a world-rotated solid box into `buf` with metric UVs on all 6 faces.
+ */
+function pushMetricBox(
+  buf: DynamicMeshBuffer,
+  cx: number,
+  yBottom: number,
+  cz: number,
+  width: number,
+  height: number,
+  depth: number,
+  rotY: number,
+  uvScale: number,
+  rgb: readonly [number, number, number]
+): void {
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
+  const hw = width * 0.5;
+  const hd = depth * 0.5;
+  const yTop = yBottom + height;
+
+  const toW = (lx: number, y: number, lz: number): [number, number, number] => [
+    cx + lx * cos + lz * sin,
+    y,
+    cz - lx * sin + lz * cos,
+  ];
+  const nToW = (lx: number, ny: number, lz: number): [number, number, number] => [
+    lx * cos + lz * sin,
+    ny,
+    -lx * sin + lz * cos,
+  ];
+
+  const b00 = toW(-hw, yBottom, -hd);
+  const b10 = toW(hw, yBottom, -hd);
+  const b11 = toW(hw, yBottom, hd);
+  const b01 = toW(-hw, yBottom, hd);
+  const t00 = toW(-hw, yTop, -hd);
+  const t10 = toW(hw, yTop, -hd);
+  const t11 = toW(hw, yTop, hd);
+  const t01 = toW(-hw, yTop, hd);
+
+  const uW = Math.max(0.25, width / uvScale);
+  const uD = Math.max(0.25, depth / uvScale);
+  const vH = Math.max(0.15, height / uvScale);
+
+  // +Z, -Z, +X, -X walls
+  pushOrientedQuad(buf, b01, b11, t11, t01, [0, 0], [uW, 0], [uW, vH], [0, vH], nToW(0, 0, 1), rgb);
+  pushOrientedQuad(buf, b10, b00, t00, t10, [0, 0], [uW, 0], [uW, vH], [0, vH], nToW(0, 0, -1), rgb);
+  pushOrientedQuad(buf, b11, b10, t10, t11, [0, 0], [uD, 0], [uD, vH], [0, vH], nToW(1, 0, 0), rgb);
+  pushOrientedQuad(buf, b00, b01, t01, t00, [0, 0], [uD, 0], [uD, vH], [0, vH], nToW(-1, 0, 0), rgb);
+  // Top + Bottom
+  pushOrientedQuad(buf, t01, t11, t10, t00, [0, 0], [uW, 0], [uW, uD], [0, uD], [0, 1, 0], rgb);
+  pushOrientedQuad(buf, b00, b10, b11, b01, [0, 0], [uW, 0], [uW, uD], [0, uD], [0, -1, 0], rgb);
+}
+
+/**
+ * Appends a Bandung building's 4 metric-UV architectural walls into its archetype buffer.
+ * Ground floor maps strictly to UV v in [0.005, 0.495]; each upper floor maps strictly
+ * to UV v in [0.505, 0.995], with integer bay horizontal snapping so windows are never sliced.
+ */
+function appendArchitecturalBuildingWalls(
+  buf: DynamicMeshBuffer,
+  b: BandungDummyBuilding,
+  baseY: number,
+  rgb: readonly [number, number, number]
+): void {
+  const cos = Math.cos(b.rotY);
+  const sin = Math.sin(b.rotY);
+  const hw = b.width * 0.5;
+  const hd = b.depth * 0.5;
+
+  const toW = (lx: number, y: number, lz: number): [number, number, number] => [
+    b.cx + lx * cos + lz * sin,
+    y,
+    b.cz - lx * sin + lz * cos,
+  ];
+  const nToW = (lx: number, lz: number): [number, number, number] => [
+    lx * cos + lz * sin,
+    0,
+    -lx * sin + lz * cos,
+  ];
+
+  // Floor vertical bands: Ground Floor (<= 3.4m) + N equal Upper Floors (~3.2m each)
+  const gfH = Math.min(b.height, 3.4);
+  const remH = Math.max(0, b.height - gfH);
+  const bands: Array<{ y0: number; y1: number; v0: number; v1: number }> = [
+    { y0: baseY, y1: baseY + gfH, v0: 0.005, v1: 0.495 },
+  ];
+  if (remH > 0.35) {
+    const numUpper = Math.max(1, Math.round(remH / 3.2));
+    const upperStep = remH / numUpper;
+    for (let f = 0; f < numUpper; f += 1) {
+      bands.push({
+        y0: baseY + gfH + f * upperStep,
+        y1: baseY + gfH + (f + 1) * upperStep,
+        v0: 0.505,
+        v1: 0.995,
+      });
     }
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
-}
+  const faces: Array<{
+    ax: number;
+    az: number;
+    bx: number;
+    bz: number;
+    nx: number;
+    nz: number;
+    span: number;
+  }> = [
+    { ax: -hw, az: hd, bx: hw, bz: hd, nx: 0, nz: 1, span: b.width },
+    { ax: hw, az: -hd, bx: -hw, bz: -hd, nx: 0, nz: -1, span: b.width },
+    { ax: hw, az: hd, bx: hw, bz: -hd, nx: 1, nz: 0, span: b.depth },
+    { ax: -hw, az: -hd, bx: -hw, bz: hd, nx: -1, nz: 0, span: b.depth },
+  ];
 
-function createStreetSignTexture(
-  title: string,
-  subtitle = 'KOTA BANDUNG',
-  bgColor = '#0b6b3a'
-): THREE.CanvasTexture | null {
-  const c = makeCanvas(512, 160);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-
-  ctx.fillStyle = bgColor;
-  ctx.fillRect(0, 0, 512, 160);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(10, 10, 492, 140);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = 'bold 42px Arial, sans-serif';
-  ctx.fillText(title, 256, 68, 460);
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.font = '600 22px Arial, sans-serif';
-  ctx.fillText(subtitle, 256, 118, 440);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createBarrierStripeTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(256, 64);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(0, 0, 256, 64);
-  ctx.fillStyle = '#dc2626';
-  for (let x = -64; x < 320; x += 48) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + 24, 0);
-    ctx.lineTo(x + 48, 64);
-    ctx.lineTo(x + 24, 64);
-    ctx.closePath();
-    ctx.fill();
+  for (const face of faces) {
+    // Snap horizontal UV to whole architectural bays (0.5 texture = 1 bay = ~3.2m)
+    const uMax = Math.max(1, Math.round(face.span / 3.2)) * 0.5;
+    const wNorm = nToW(face.nx, face.nz);
+    for (const band of bands) {
+      const p0 = toW(face.ax, band.y0, face.az);
+      const p1 = toW(face.bx, band.y0, face.bz);
+      const p2 = toW(face.bx, band.y1, face.bz);
+      const p3 = toW(face.ax, band.y1, face.az);
+      pushOrientedQuad(
+        buf,
+        p0,
+        p1,
+        p2,
+        p3,
+        [0, band.v0],
+        [uMax, band.v0],
+        [uMax, band.v1],
+        [0, band.v1],
+        wNorm,
+        rgb
+      );
+    }
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.repeat.set(3, 1);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+}
+
+/**
+ * Appends a 3D hipped Bandung terracotta genteng roof (for HOUSE & CAMPUS) with eave overhang.
+ * Returns the peak Y height for signboard placement clearance.
+ */
+function appendHippedTerracottaRoof(
+  buf: DynamicMeshBuffer,
+  b: BandungDummyBuilding,
+  baseY: number,
+  rgb: readonly [number, number, number]
+): number {
+  const cos = Math.cos(b.rotY);
+  const sin = Math.sin(b.rotY);
+  const ov = 0.48;
+  const hw = b.width * 0.5 + ov;
+  const hd = b.depth * 0.5 + ov;
+  const eaveY = baseY + b.height;
+  const ridgeH = Math.min(2.9, Math.max(1.2, Math.min(b.width, b.depth) * 0.22));
+  const peakY = eaveY + ridgeH;
+
+  const toW = (lx: number, y: number, lz: number): [number, number, number] => [
+    b.cx + lx * cos + lz * sin,
+    y,
+    b.cz - lx * sin + lz * cos,
+  ];
+  const nToW = (lx: number, ny: number, lz: number): [number, number, number] => [
+    lx * cos + lz * sin,
+    ny,
+    -lx * sin + lz * cos,
+  ];
+
+  // Four eave corners
+  const c00 = toW(-hw, eaveY, -hd);
+  const c10 = toW(hw, eaveY, -hd);
+  const c11 = toW(hw, eaveY, hd);
+  const c01 = toW(-hw, eaveY, hd);
+
+  const tileScale = 3.6;
+  if (hw >= hd) {
+    const ridgeHalf = Math.max(0.25, hw - hd * 0.65);
+    const r0 = toW(-ridgeHalf, peakY, 0);
+    const r1 = toW(ridgeHalf, peakY, 0);
+    const slopeLong = Math.hypot(hd, ridgeH) / tileScale;
+    const slopeEnd = Math.hypot(hw - ridgeHalf, ridgeH) / tileScale;
+    const uLong = (hw * 2) / tileScale;
+    const uRidge = (ridgeHalf * 2) / tileScale;
+    const uPad = (uLong - uRidge) * 0.5;
+    const uEnd = (hd * 2) / tileScale;
+
+    // +Z trapezoid, -Z trapezoid, +X hip triangle, -X hip triangle
+    pushOrientedQuad(buf, c01, c11, r1, r0, [0, 0], [uLong, 0], [uLong - uPad, slopeLong], [uPad, slopeLong], nToW(0, 0.7, 0.7), rgb);
+    pushOrientedQuad(buf, c10, c00, r0, r1, [0, 0], [uLong, 0], [uLong - uPad, slopeLong], [uPad, slopeLong], nToW(0, 0.7, -0.7), rgb);
+    pushOrientedTri(buf, c11, c10, r1, [0, 0], [uEnd, 0], [uEnd * 0.5, slopeEnd], nToW(0.7, 0.7, 0), rgb);
+    pushOrientedTri(buf, c00, c01, r0, [0, 0], [uEnd, 0], [uEnd * 0.5, slopeEnd], nToW(-0.7, 0.7, 0), rgb);
+  } else {
+    const ridgeHalf = Math.max(0.25, hd - hw * 0.65);
+    const r0 = toW(0, peakY, -ridgeHalf);
+    const r1 = toW(0, peakY, ridgeHalf);
+    const slopeLong = Math.hypot(hw, ridgeH) / tileScale;
+    const slopeEnd = Math.hypot(hd - ridgeHalf, ridgeH) / tileScale;
+    const uLong = (hd * 2) / tileScale;
+    const uRidge = (ridgeHalf * 2) / tileScale;
+    const uPad = (uLong - uRidge) * 0.5;
+    const uEnd = (hw * 2) / tileScale;
+
+    // +X trapezoid, -X trapezoid, +Z hip triangle, -Z hip triangle
+    pushOrientedQuad(buf, c11, c10, r0, r1, [0, 0], [uLong, 0], [uLong - uPad, slopeLong], [uPad, slopeLong], nToW(0.7, 0.7, 0), rgb);
+    pushOrientedQuad(buf, c00, c01, r1, r0, [0, 0], [uLong, 0], [uLong - uPad, slopeLong], [uPad, slopeLong], nToW(-0.7, 0.7, 0), rgb);
+    pushOrientedTri(buf, c01, c11, r1, [0, 0], [uEnd, 0], [uEnd * 0.5, slopeEnd], nToW(0, 0.7, 0.7), rgb);
+    pushOrientedTri(buf, c10, c00, r0, [0, 0], [uEnd, 0], [uEnd * 0.5, slopeEnd], nToW(0, 0.7, -0.7), rgb);
+  }
+
+  // Soffit underside closing the eave overhang cleanly
+  pushOrientedQuad(buf, c00, c10, c11, c01, [0, 0], [1, 0], [1, 1], [0, 1], [0, -1, 0], [rgb[0] * 0.65, rgb[1] * 0.65, rgb[2] * 0.65]);
+  return peakY;
+}
+
+/**
+ * Appends a flat commercial/hospital roof deck with raised parapet rim and rooftop utility penthouse.
+ * Returns the top Y height for signboard placement clearance.
+ */
+function appendFlatParapetRoof(
+  buf: DynamicMeshBuffer,
+  b: BandungDummyBuilding,
+  baseY: number,
+  rgb: readonly [number, number, number]
+): number {
+  const roofY = baseY + b.height;
+  const parapetH = b.kind === 'HOSPITAL' ? 0.75 : 0.58;
+  // Main roof parapet slab
+  pushMetricBox(buf, b.cx, roofY, b.cz, b.width + 0.34, parapetH, b.depth + 0.34, b.rotY, 6.0, rgb);
+
+  let topY = roofY + parapetH;
+  // Rooftop HVAC / staircase penthouse mass on taller buildings for authentic Bandung skyline
+  if (b.height >= 10.5 && b.width >= 10 && b.depth >= 10) {
+    const pentW = Math.min(b.width * 0.36, 7.5);
+    const pentD = Math.min(b.depth * 0.34, 6.2);
+    const pentH = b.kind === 'HOSPITAL' ? 2.1 : 1.55;
+    pushMetricBox(
+      buf,
+      b.cx,
+      topY,
+      b.cz,
+      pentW,
+      pentH,
+      pentD,
+      b.rotY,
+      4.5,
+      [rgb[0] * 0.92, rgb[1] * 0.92, rgb[2] * 0.92]
+    );
+    topY += pentH;
+  }
+  return topY;
 }
 
 /**
@@ -179,10 +397,12 @@ function buildSegmentRibbonGeo(
   latMin: number,
   latMax: number,
   y: number,
-  uvLengthScale = 12
+  uvLengthScale = 12,
+  uWidthScale?: number
 ): THREE.BufferGeometry {
   const len = Math.hypot(bx - ax, bz - az);
   const vMax = len / Math.max(0.5, uvLengthScale);
+  const uMax = uWidthScale ? Math.abs(latMax - latMin) / Math.max(0.25, uWidthScale) : 1;
 
   const p0x = ax + normX * latMin;
   const p0z = az + normZ * latMin;
@@ -212,11 +432,11 @@ function buildSegmentRibbonGeo(
   ]);
   const uvs = new Float32Array([
     0, 0,
-    1, vMax,
-    1, 0,
+    uMax, vMax,
+    uMax, 0,
     0, 0,
     0, vMax,
-    1, vMax,
+    uMax, vMax,
   ]);
 
   const geo = new THREE.BufferGeometry();
@@ -227,10 +447,10 @@ function buildSegmentRibbonGeo(
 }
 
 /**
- * Builds a raised 3D box-extruded sidewalk strip (top face + inner road-facing curb skirt)
- * along `(ax, az) -> (bx, bz)` from `latMin` to `latMax`.
+ * Builds separate sidewalk paving top geometry and road-facing kanstin curb skirt geometry
+ * so top paving tiles and black-and-white Bandung curbs each get dedicated metric textures.
  */
-function buildSidewalkStripGeo(
+function buildSidewalkTopAndCurbGeo(
   ax: number,
   az: number,
   bx: number,
@@ -241,8 +461,10 @@ function buildSidewalkStripGeo(
   latMax: number,
   bottomY: number,
   topY: number
-): THREE.BufferGeometry {
-  const top = buildSegmentRibbonGeo(ax, az, bx, bz, normX, normZ, latMin, latMax, topY, 6);
+): { top: THREE.BufferGeometry; curb: THREE.BufferGeometry } {
+  const len = Math.hypot(bx - ax, bz - az);
+  const top = buildSegmentRibbonGeo(ax, az, bx, bz, normX, normZ, latMin, latMax, topY, 4.8, 2.4);
+
   // Curb face on the road-facing edge (whichever of latMin/latMax is closer to 0)
   const curbLat = Math.abs(latMin) < Math.abs(latMax) ? latMin : latMax;
   const sign = curbLat >= 0 ? -1 : 1;
@@ -250,6 +472,7 @@ function buildSidewalkStripGeo(
   const c0z = az + normZ * curbLat;
   const c1x = bx + normX * curbLat;
   const c1z = bz + normZ * curbLat;
+  const uCurb = Math.max(0.5, len / 1.8);
 
   const sidePositions =
     sign > 0
@@ -279,22 +502,45 @@ function buildSidewalkStripGeo(
     nx, 0, nz,
     nx, 0, nz,
   ]);
-  const sideUvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]);
-  const sideGeo = new THREE.BufferGeometry();
-  sideGeo.setAttribute('position', new THREE.BufferAttribute(sidePositions, 3));
-  sideGeo.setAttribute('normal', new THREE.BufferAttribute(sideNormals, 3));
-  sideGeo.setAttribute('uv', new THREE.BufferAttribute(sideUvs, 2));
+  const sideUvs =
+    sign > 0
+      ? new Float32Array([0, 0, uCurb, 0, uCurb, 1, 0, 0, uCurb, 1, 0, 1])
+      : new Float32Array([0, 0, uCurb, 1, uCurb, 0, 0, 0, 0, 1, uCurb, 1]);
 
-  const merged = mergeGeometries([top, sideGeo], false);
-  top.dispose();
-  sideGeo.dispose();
-  return merged ?? new THREE.BufferGeometry();
+  const curb = new THREE.BufferGeometry();
+  curb.setAttribute('position', new THREE.BufferAttribute(sidePositions, 3));
+  curb.setAttribute('normal', new THREE.BufferAttribute(sideNormals, 3));
+  curb.setAttribute('uv', new THREE.BufferAttribute(sideUvs, 2));
+
+  return { top, curb };
+}
+
+/**
+ * Builds a lush 3-lobe layered tropical Bandung tree canopy geometry for single-draw-call instancing.
+ */
+function buildLayeredTreeCanopyGeometry(): THREE.BufferGeometry {
+  const lobes: Array<{ r: number; x: number; y: number; z: number; sx: number; sy: number; sz: number }> = [
+    { r: 1.85, x: 0, y: 0.25, z: 0, sx: 1.2, sy: 0.82, sz: 1.2 },
+    { r: 1.4, x: 1.05, y: -0.15, z: 0.55, sx: 1.1, sy: 0.78, sz: 1.05 },
+    { r: 1.35, x: -0.95, y: -0.1, z: -0.6, sx: 1.08, sy: 0.8, sz: 1.12 },
+  ];
+  const parts: THREE.BufferGeometry[] = [];
+  for (const l of lobes) {
+    const g = new THREE.IcosahedronGeometry(l.r, 1);
+    g.scale(l.sx, l.sy, l.sz);
+    g.translate(l.x, l.y, l.z);
+    parts.push(g.index ? g.toNonIndexed() : g);
+  }
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  return merged ?? new THREE.IcosahedronGeometry(2.0, 1);
 }
 
 /**
  * Builds the real-life scaled Bandung Dago–Dipati Ukur road network, sidewalks,
- * intersection aprons, Indonesian street signs, map boundary roadblocks, streetlights,
- * roadside trees, and clean instanced architectural dummy buildings (< 25 draw calls total).
+ * black-and-white kanstin curbs, intersection aprons, Indonesian street signs,
+ * map boundary roadblocks, streetlights, multi-lobed roadside trees, and
+ * metric-UV cohesive architectural buildings (< 45 draw calls total).
  */
 export function buildBandungCityMap(): BandungCityMapHandle {
   const group = new THREE.Group();
@@ -316,21 +562,34 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     if (t) texs.push(t);
     return t;
   };
+  const trackPair = (pair: PbrTexturePair | null): PbrTexturePair | null => {
+    if (pair) {
+      texs.push(pair.map, pair.bumpMap);
+    }
+    return pair;
+  };
 
   const ROAD_Y = COURTYARD_UPPER_Y; // 1.18m exact match with existing Jl. Dipati Ukur
   const SIDEWALK_Y = COURTYARD_UPPER_Y + 0.08; // 1.26m exact match with existing sidewalks
-  const BASE_GROUND_Y = COURTYARD_UPPER_Y - 0.14; // 1.04m clean backing under roads & dummy blocks
+  const BASE_GROUND_Y = COURTYARD_UPPER_Y - 0.14; // 1.04m clean backing under roads & blocks
 
   // =========================================================================
-  // 1. CITY BASE GROUND SLABS (4 non-overlapping tiles leaving exact cutout
-  //    for existing Kampus Dago y=0 courtyard, -0.5m Lab & -1.4m UNIKOM basement!)
+  // 1. CITY BASE GROUND SLABS (textured Bandung urban concrete/grass parcels,
+  //    4 non-overlapping tiles leaving exact cutout for Kampus Dago & Basement)
   // =========================================================================
+  const groundPair = trackPair(createBandungUrbanGroundTextures());
   const groundMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x626b5c,
-      roughness: 0.96,
-      metalness: 0.0,
-    })
+    new THREE.MeshStandardMaterial(
+      createPbrMaterialParams(
+        {
+          color: groundPair ? 0xffffff : 0x767c6f,
+          roughness: 0.94,
+          metalness: 0.0,
+        },
+        groundPair,
+        0.08
+      )
+    )
   );
   const MAP_MIN_X = -260;
   const MAP_MAX_X = 780;
@@ -342,23 +601,26 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   const CUT_MAX_Z = 84;
 
   const groundSlabs: Array<[number, number, number, number]> = [
-    // South of cutout (UNPAD, Hasanudin, Teuku Umar, southern Dipati Ukur)
     [MAP_MIN_X, MAP_MAX_X, MAP_MIN_Z, CUT_MIN_Z],
-    // North of cutout (Simpang Dago north)
     [MAP_MIN_X, MAP_MAX_X, CUT_MAX_Z, MAP_MAX_Z],
-    // East of cutout (behind UNIKOM & Betuah)
     [MAP_MIN_X, CUT_MIN_X, CUT_MIN_Z, CUT_MAX_Z],
-    // West of cutout (Jl. Ir. H. Juanda & Jl. Raden Patah west)
     [CUT_MAX_X, MAP_MAX_X, CUT_MIN_Z, CUT_MAX_Z],
   ];
   const groundParts: THREE.BufferGeometry[] = [];
   for (const [x0, x1, z0, z1] of groundSlabs) {
     const w = x1 - x0;
     const d = z1 - z0;
-    const g = new THREE.PlaneGeometry(w, d);
-    g.rotateX(-Math.PI / 2);
-    g.translate((x0 + x1) * 0.5, BASE_GROUND_Y, (z0 + z1) * 0.5);
-    groundParts.push(g);
+    const raw = new THREE.PlaneGeometry(w, d);
+    raw.rotateX(-Math.PI / 2);
+    raw.translate((x0 + x1) * 0.5, BASE_GROUND_Y, (z0 + z1) * 0.5);
+    const nonIdx = raw.toNonIndexed();
+    raw.dispose();
+    const pos = nonIdx.getAttribute('position');
+    const uv = nonIdx.getAttribute('uv');
+    for (let i = 0; i < pos.count; i += 1) {
+      uv.setXY(i, pos.getX(i) / 28, pos.getZ(i) / 28);
+    }
+    groundParts.push(nonIdx);
   }
   const mergedGround = mergeGeometries(groundParts, false);
   for (const g of groundParts) g.dispose();
@@ -371,28 +633,72 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   }
 
   // =========================================================================
-  // 2. ROAD ASPHALT RIBBONS, INTERSECTION APRONS, MARKINGS & SIDEWALKS
+  // 2. ROAD ASPHALT RIBBONS, JUNCTION APRONS, MARKINGS, SIDEWALKS & CURBS
   // =========================================================================
-  const asphaltTex = trackTex(createBandungAsphaltTexture());
+  const asphaltPair = trackPair(createBandungRoadAsphaltTextures());
   const asphaltMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: asphaltTex ? 0xffffff : 0x585a56,
-      map: asphaltTex ?? undefined,
-      roughness: 0.88,
-      metalness: 0.04,
-    })
+    new THREE.MeshStandardMaterial(
+      createPbrMaterialParams(
+        {
+          color: asphaltPair ? 0xffffff : 0x63645f,
+          roughness: 0.86,
+          metalness: 0.04,
+        },
+        asphaltPair,
+        0.045
+      )
+    )
   );
+  const junctionPair = trackPair(createBandungJunctionAsphaltTextures());
+  const junctionMat = trackMat(
+    new THREE.MeshStandardMaterial(
+      createPbrMaterialParams(
+        {
+          color: junctionPair ? 0xffffff : 0x63645f,
+          roughness: 0.86,
+          metalness: 0.04,
+        },
+        junctionPair,
+        0.045
+      )
+    )
+  );
+  const sidewalkPair = trackPair(createBandungSidewalkPavingTextures());
   const sidewalkMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xa6a9ad,
-      roughness: 0.9,
-      metalness: 0.02,
-    })
+    new THREE.MeshStandardMaterial(
+      createPbrMaterialParams(
+        {
+          color: sidewalkPair ? 0xffffff : 0xaeb4bc,
+          roughness: 0.9,
+          metalness: 0.02,
+        },
+        sidewalkPair,
+        0.05
+      )
+    )
   );
+  const curbPair = trackPair(createBandungKanstinCurbTextures());
+  const curbMat = trackMat(
+    new THREE.MeshStandardMaterial(
+      createPbrMaterialParams(
+        {
+          color: curbPair ? 0xffffff : 0xc8ccd0,
+          roughness: 0.84,
+          metalness: 0.02,
+        },
+        curbPair,
+        0.03
+      )
+    )
+  );
+
+  const yellowPaintTex = trackTex(createBandungRoadPaintTexture('#f4c430', 101));
+  const whitePaintTex = trackTex(createBandungRoadPaintTexture('#edf1f5', 202));
   const yellowLineMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xf4c430,
-      roughness: 0.65,
+      color: yellowPaintTex ? 0xffffff : 0xf4c430,
+      ...(yellowPaintTex ? { map: yellowPaintTex } : {}),
+      roughness: 0.74,
       metalness: 0.02,
       polygonOffset: true,
       polygonOffsetFactor: -2,
@@ -400,8 +706,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   );
   const whiteLineMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xe8edf2,
-      roughness: 0.65,
+      color: whitePaintTex ? 0xffffff : 0xe8edf2,
+      ...(whitePaintTex ? { map: whitePaintTex } : {}),
+      roughness: 0.74,
       metalness: 0.02,
       polygonOffset: true,
       polygonOffsetFactor: -2,
@@ -422,7 +729,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
 
   const asphaltParts: THREE.BufferGeometry[] = [];
   const apronParts: THREE.BufferGeometry[] = [];
-  const sidewalkParts: THREE.BufferGeometry[] = [];
+  const sidewalkTopParts: THREE.BufferGeometry[] = [];
+  const sidewalkCurbParts: THREE.BufferGeometry[] = [];
   const yellowLineParts: THREE.BufferGeometry[] = [];
   const whiteLineParts: THREE.BufferGeometry[] = [];
 
@@ -455,27 +763,47 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         const sbx = nB.x - dirX * trimB;
         const sbz = nB.z - dirZ * trimB;
         const sw = road.sidewalkWidth;
-        sidewalkParts.push(
-          buildSidewalkStripGeo(sax, saz, sbx, sbz, normX, normZ, hw, hw + sw, ROAD_Y - 0.04, SIDEWALK_Y)
+
+        const leftSw = buildSidewalkTopAndCurbGeo(
+          sax,
+          saz,
+          sbx,
+          sbz,
+          normX,
+          normZ,
+          hw,
+          hw + sw,
+          ROAD_Y - 0.04,
+          SIDEWALK_Y
         );
-        sidewalkParts.push(
-          buildSidewalkStripGeo(sax, saz, sbx, sbz, normX, normZ, -(hw + sw), -hw, ROAD_Y - 0.04, SIDEWALK_Y)
+        const rightSw = buildSidewalkTopAndCurbGeo(
+          sax,
+          saz,
+          sbx,
+          sbz,
+          normX,
+          normZ,
+          -(hw + sw),
+          -hw,
+          ROAD_Y - 0.04,
+          SIDEWALK_Y
         );
+        sidewalkTopParts.push(leftSw.top, rightSw.top);
+        sidewalkCurbParts.push(leftSw.curb, rightSw.curb);
 
         // Lane markings along trimmed segment
         if (road.dividerStyle === 'DOUBLE_YELLOW') {
           yellowLineParts.push(
-            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -0.22, -0.07, ROAD_Y + 0.012, 10)
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -0.22, -0.07, ROAD_Y + 0.012, 8)
           );
           yellowLineParts.push(
-            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, 0.07, 0.22, ROAD_Y + 0.012, 10)
-          );
-          // Crisp white shoulder lines
-          whiteLineParts.push(
-            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, hw - 0.35, hw - 0.2, ROAD_Y + 0.012, 10)
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, 0.07, 0.22, ROAD_Y + 0.012, 8)
           );
           whiteLineParts.push(
-            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -(hw - 0.2), -(hw - 0.35), ROAD_Y + 0.012, 10)
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, hw - 0.35, hw - 0.2, ROAD_Y + 0.012, 8)
+          );
+          whiteLineParts.push(
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -(hw - 0.2), -(hw - 0.35), ROAD_Y + 0.012, 8)
           );
         } else if (road.dividerStyle === 'DASHED_WHITE') {
           const innerLen = Math.hypot(sbx - sax, sbz - saz);
@@ -495,13 +823,20 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     }
   }
 
-  // Smooth intersection asphalt apron discs sealing all curves & T/X/Y junctions (2mm below ribbon -> zero Z-fighting)
+  // Smooth intersection asphalt apron discs with world-space planar XZ UVs (zero radial stretching!)
   for (const nid of nodeHasNewRoad) {
     const n = BANDUNG_NODES[nid];
     const r = (nodeMaxHalfWidth.get(nid) ?? 4.5) * 1.12;
-    const disc = new THREE.CircleGeometry(r, 18);
-    disc.rotateX(-Math.PI / 2);
-    disc.translate(n.x, ROAD_Y - 0.003, n.z);
+    const rawDisc = new THREE.CircleGeometry(r, 20);
+    rawDisc.rotateX(-Math.PI / 2);
+    rawDisc.translate(n.x, ROAD_Y - 0.003, n.z);
+    const disc = rawDisc.toNonIndexed();
+    rawDisc.dispose();
+    const pos = disc.getAttribute('position');
+    const uv = disc.getAttribute('uv');
+    for (let i = 0; i < pos.count; i += 1) {
+      uv.setXY(i, pos.getX(i) / 12, pos.getZ(i) / 12);
+    }
     apronParts.push(disc);
   }
 
@@ -562,67 +897,102 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   };
 
   addMergedMesh(asphaltParts, asphaltMat, 'BandungRoadsAsphaltMesh', true);
-  addMergedMesh(apronParts, asphaltMat, 'BandungJunctionApronsMesh', true);
-  addMergedMesh(sidewalkParts, sidewalkMat, 'BandungSidewalksMesh', true);
+  addMergedMesh(apronParts, junctionMat, 'BandungJunctionApronsMesh', true);
+  addMergedMesh(sidewalkTopParts, sidewalkMat, 'BandungSidewalksMesh', true);
+  addMergedMesh(sidewalkCurbParts, curbMat, 'BandungSidewalkCurbsMesh', true);
   addMergedMesh(yellowLineParts, yellowLineMat, 'BandungYellowMarkingsMesh', false);
   addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false);
 
   // =========================================================================
-  // 3. INSTANCED ARCHITECTURAL DUMMY BUILDINGS (2 DRAW CALLS FOR 250+ BLOCKS!)
+  // 3. COHESIVE METRIC-UV ARCHITECTURAL BUILDINGS (8 DRAW CALLS FOR 450+ BLOCKS!)
+  //    5 Archetype Facade Batches + 2 Roof Batches + 1 Grounding Trim Batch
   // =========================================================================
+  const trimPair = trackPair(createBandungArchTrimTextures());
+  const trimMat = trackMat(
+    new THREE.MeshStandardMaterial(
+      createPbrMaterialParams(
+        {
+          color: 0xffffff,
+          vertexColors: true,
+          roughness: 0.88,
+          metalness: 0.05,
+        },
+        trimPair,
+        0.05
+      )
+    )
+  );
+
   if (BANDUNG_DUMMY_BUILDINGS.length > 0) {
-    const facadeTex = trackTex(createDummyBuildingFacadeTexture());
-    const bodyGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
-    const roofGeo = trackGeo(new THREE.BoxGeometry(1.03, 1, 1.03));
-    const bodyMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        map: facadeTex ?? undefined,
-        roughness: 0.85,
-        metalness: 0.05,
-      })
-    );
-    const roofMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.9,
-        metalness: 0.06,
-      })
-    );
+    const wallBuffers: Record<BandungDummyBuildingKind, DynamicMeshBuffer> = {
+      RUKO: createMeshBuffer(),
+      HOUSE: createMeshBuffer(),
+      OFFICE: createMeshBuffer(),
+      CAMPUS: createMeshBuffer(),
+      HOSPITAL: createMeshBuffer(),
+    };
+    const hippedRoofBuf = createMeshBuffer();
+    const flatRoofBuf = createMeshBuffer();
+    const trimBuf = createMeshBuffer();
 
-    const count = BANDUNG_DUMMY_BUILDINGS.length;
-    const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
-    bodyInst.name = 'BandungDummyBuildingsBody';
-    bodyInst.receiveShadow = true;
-    bodyInst.castShadow = false;
-    bodyInst.frustumCulled = false;
-
-    const roofInst = new THREE.InstancedMesh(roofGeo, roofMat, count);
-    roofInst.name = 'BandungDummyBuildingsRoof';
-    roofInst.receiveShadow = true;
-    roofInst.castShadow = false;
-    roofInst.frustumCulled = false;
-
-    const dummyObj = new THREE.Object3D();
     const tmpColor = new THREE.Color();
+    const white = new THREE.Color(0xffffff);
 
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < BANDUNG_DUMMY_BUILDINGS.length; i += 1) {
       const b = BANDUNG_DUMMY_BUILDINGS[i];
-      dummyObj.position.set(b.cx, BASE_GROUND_Y + b.height * 0.5, b.cz);
-      dummyObj.rotation.set(0, b.rotY, 0);
-      dummyObj.scale.set(b.width, b.height, b.depth);
-      dummyObj.updateMatrix();
-      bodyInst.setMatrixAt(i, dummyObj.matrix);
-      bodyInst.setColorAt(i, tmpColor.setHex(b.colorHex));
 
-      const roofH = b.kind === 'CAMPUS' || b.kind === 'HOSPITAL' ? 0.8 : 0.55;
-      dummyObj.position.set(b.cx, BASE_GROUND_Y + b.height + roofH * 0.5, b.cz);
-      dummyObj.scale.set(b.width, roofH, b.depth);
-      dummyObj.updateMatrix();
-      roofInst.setMatrixAt(i, dummyObj.matrix);
-      roofInst.setColorAt(i, tmpColor.setHex(b.roofHex));
+      // Gentle per-building tint preserves architectural color harmony without muddying windows
+      tmpColor.setHex(b.colorHex).lerp(white, 0.28);
+      const wallRgb: [number, number, number] = [tmpColor.r, tmpColor.g, tmpColor.b];
+      appendArchitecturalBuildingWalls(wallBuffers[b.kind], b, BASE_GROUND_Y, wallRgb);
 
-      // Crisp landmark rooftop identification signboard for major Bandung landmarks
+      // Roof geometry by archetype: 3D hipped terracotta genteng for HOUSE & CAMPUS,
+      // concrete parapet deck + utility penthouse for RUKO, OFFICE, HOSPITAL
+      tmpColor.setHex(b.roofHex).lerp(white, 0.22);
+      const roofRgb: [number, number, number] = [tmpColor.r, tmpColor.g, tmpColor.b];
+      const roofPeakY =
+        b.kind === 'HOUSE' || b.kind === 'CAMPUS'
+          ? appendHippedTerracottaRoof(hippedRoofBuf, b, BASE_GROUND_Y, roofRgb)
+          : appendFlatParapetRoof(flatRoofBuf, b, BASE_GROUND_Y, roofRgb);
+
+      // Ground stone plinth collar anchoring every building firmly to the parcel
+      pushMetricBox(
+        trimBuf,
+        b.cx,
+        BASE_GROUND_Y,
+        b.cz,
+        b.width + 0.24,
+        0.56,
+        b.depth + 0.24,
+        b.rotY,
+        3.0,
+        [0.72, 0.72, 0.7]
+      );
+
+      // Ground-floor projecting canopy / awning ledge for commercial, campus & hospital facades
+      if (b.kind !== 'HOUSE' && b.height >= 4.2) {
+        const gfH = Math.min(b.height, 3.4);
+        const canopyColor: [number, number, number] =
+          b.kind === 'HOSPITAL'
+            ? [0.92, 0.94, 0.96]
+            : b.kind === 'CAMPUS'
+              ? [0.9, 0.87, 0.82]
+              : [0.84, 0.85, 0.86];
+        pushMetricBox(
+          trimBuf,
+          b.cx,
+          BASE_GROUND_Y + gfH - 0.14,
+          b.cz,
+          b.width + 1.12,
+          0.22,
+          b.depth + 1.12,
+          b.rotY,
+          4.0,
+          canopyColor
+        );
+      }
+
+      // Landmark rooftop identification signboard raised cleanly above roof peak
       if (b.label) {
         const bg =
           b.kind === 'HOSPITAL'
@@ -636,47 +1006,135 @@ export function buildBandungCityMap(): BandungCityMapHandle {
             : b.kind === 'CAMPUS'
               ? 'KAMPUS DIPATI UKUR · BANDUNG'
               : 'JL. TEUKU UMAR · DIPATI UKUR';
-        const signTex = trackTex(createStreetSignTexture(b.label, sub, bg));
+        const signTex = trackTex(createBandungStreetSignTexture(b.label, sub, bg));
         const signMat = trackMat(
           new THREE.MeshBasicMaterial({
             color: 0xffffff,
-            map: signTex ?? undefined,
+            ...(signTex ? { map: signTex } : {}),
             side: THREE.DoubleSide,
           })
         );
         const signGeo = trackGeo(new THREE.PlaneGeometry(Math.min(b.width * 0.85, 18), 3.6));
         const signMesh = new THREE.Mesh(signGeo, signMat);
-        signMesh.position.set(b.cx, BASE_GROUND_Y + b.height + 2.8, b.cz);
+        signMesh.name = `BandungLandmarkSign_${b.id}`;
+        signMesh.position.set(b.cx, roofPeakY + 2.4, b.cz);
         signMesh.rotation.y = b.rotY;
         group.add(signMesh);
       }
     }
 
-    bodyInst.instanceMatrix.needsUpdate = true;
-    roofInst.instanceMatrix.needsUpdate = true;
-    if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
-    if (roofInst.instanceColor) roofInst.instanceColor.needsUpdate = true;
-    group.add(bodyInst, roofInst);
+    const kinds: readonly BandungDummyBuildingKind[] = [
+      'RUKO',
+      'HOUSE',
+      'OFFICE',
+      'CAMPUS',
+      'HOSPITAL',
+    ];
+    for (const kind of kinds) {
+      const geo = finalizeMeshBuffer(wallBuffers[kind]);
+      if (!geo) continue;
+      trackGeo(geo);
+      const facadePair = trackPair(createBandungBuildingFacadeTextures(kind));
+      const wallMat = trackMat(
+        new THREE.MeshStandardMaterial(
+          createPbrMaterialParams(
+            {
+              color: 0xffffff,
+              vertexColors: true,
+              roughness: kind === 'OFFICE' || kind === 'HOSPITAL' ? 0.68 : 0.82,
+              metalness: kind === 'OFFICE' ? 0.14 : 0.06,
+            },
+            facadePair,
+            0.065
+          )
+        )
+      );
+      const mesh = new THREE.Mesh(geo, wallMat);
+      mesh.name = `BandungBuildings_${kind}`;
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      group.add(mesh);
+    }
+
+    const hippedRoofGeo = finalizeMeshBuffer(hippedRoofBuf);
+    if (hippedRoofGeo) {
+      trackGeo(hippedRoofGeo);
+      const terracottaPair = trackPair(createBandungTerracottaRoofTextures());
+      const hippedMat = trackMat(
+        new THREE.MeshStandardMaterial(
+          createPbrMaterialParams(
+            {
+              color: 0xffffff,
+              vertexColors: true,
+              roughness: 0.88,
+              metalness: 0.04,
+            },
+            terracottaPair,
+            0.09
+          )
+        )
+      );
+      const mesh = new THREE.Mesh(hippedRoofGeo, hippedMat);
+      mesh.name = 'BandungRoofs_TerracottaHipped';
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      group.add(mesh);
+    }
+
+    const flatRoofGeo = finalizeMeshBuffer(flatRoofBuf);
+    if (flatRoofGeo) {
+      trackGeo(flatRoofGeo);
+      const flatPair = trackPair(createBandungFlatRoofDeckTextures());
+      const flatMat = trackMat(
+        new THREE.MeshStandardMaterial(
+          createPbrMaterialParams(
+            {
+              color: 0xffffff,
+              vertexColors: true,
+              roughness: 0.9,
+              metalness: 0.04,
+            },
+            flatPair,
+            0.06
+          )
+        )
+      );
+      const mesh = new THREE.Mesh(flatRoofGeo, flatMat);
+      mesh.name = 'BandungRoofs_FlatConcrete';
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      group.add(mesh);
+    }
+
+    const trimGeo = finalizeMeshBuffer(trimBuf);
+    if (trimGeo) {
+      trackGeo(trimGeo);
+      const trimMesh = new THREE.Mesh(trimGeo, trimMat);
+      trimMesh.name = 'BandungBuildings_ArchTrim';
+      trimMesh.receiveShadow = true;
+      trimMesh.castShadow = false;
+      group.add(trimMesh);
+    }
   }
 
   // =========================================================================
   // 4. CLOSED OUTER STUB ROADBLOCKS ("BATAS AREA MAP")
   // =========================================================================
-  const barrierTex = trackTex(createBarrierStripeTexture());
+  const barrierTex = trackTex(createBandungBarrierTexture());
   const barrierMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: barrierTex ?? undefined,
-      roughness: 0.72,
+      ...(barrierTex ? { map: barrierTex } : {}),
+      roughness: 0.76,
     })
   );
   const barrierSignTex = trackTex(
-    createStreetSignTexture('BATAS AREA MAP', 'AKSES DITUTUP · BANDUNG LOOP', '#b91c1c')
+    createBandungStreetSignTexture('BATAS AREA MAP', 'AKSES DITUTUP · BANDUNG LOOP', '#b91c1c')
   );
   const barrierSignMat = trackMat(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
-      map: barrierSignTex ?? undefined,
+      ...(barrierSignTex ? { map: barrierSignTex } : {}),
       side: THREE.DoubleSide,
     })
   );
@@ -741,11 +1199,11 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     const distOut = seg.halfWidth + seg.sidewalkWidth * 0.65;
     const signX = n.x + seg.normX * spec.offsetSign * distOut + seg.dirX * (seg.halfWidth + 2.0);
     const signZ = n.z + seg.normZ * spec.offsetSign * distOut + seg.dirZ * (seg.halfWidth + 2.0);
-    const sTex = trackTex(createStreetSignTexture(spec.title, 'BANDUNG', '#0b6b3a'));
+    const sTex = trackTex(createBandungStreetSignTexture(spec.title, 'BANDUNG', '#0b6b3a'));
     const sMat = trackMat(
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
-        map: sTex ?? undefined,
+        ...(sTex ? { map: sTex } : {}),
         side: THREE.DoubleSide,
       })
     );
@@ -758,7 +1216,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   }
 
   // =========================================================================
-  // 6. INSTANCED STREETLAMPS & ROADSIDE BANDUNG TREES (4 DRAW CALLS TOTAL!)
+  // 6. INSTANCED STREETLAMPS & LAYERED TEXTURED BANDUNG TREES (5 DRAW CALLS!)
   // =========================================================================
   const lampTransforms: Array<{ x: number; z: number; rotY: number }> = [];
   const treeTransforms: Array<{ x: number; z: number; scale: number }> = [];
@@ -786,7 +1244,6 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         const lat = seg.halfWidth + seg.sidewalkWidth * 0.72;
         const tx = seg.ax + seg.dirX * d + seg.normX * side * lat;
         const tz = seg.az + seg.dirZ * d + seg.normZ * side * lat;
-        // Skip trees inside Kampus Dago existing courtyard zone
         if (tx >= -102 && tx <= 50 && tz >= -272 && tz <= 84) continue;
         treeTransforms.push({
           x: tx,
@@ -839,37 +1296,88 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   }
 
   if (treeTransforms.length > 0) {
-    const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.24, 3.6, 6));
-    const crownGeo = trackGeo(new THREE.DodecahedronGeometry(2.15, 0));
+    const barkPair = trackPair(createBandungTreeBarkTextures());
+    const foliagePair = trackPair(createBandungFoliageTextures());
+    const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.25, 3.6, 7));
+    const crownGeo = trackGeo(buildLayeredTreeCanopyGeometry());
+    const planterGeo = trackGeo(new THREE.BoxGeometry(1.15, 0.24, 1.15));
+
     const trunkMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x5c4632, roughness: 0.94 })
+      new THREE.MeshStandardMaterial(
+        createPbrMaterialParams(
+          {
+            color: barkPair ? 0xffffff : 0x5c4632,
+            roughness: 0.94,
+          },
+          barkPair,
+          0.07
+        )
+      )
     );
     const crownMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x2f5e2e, roughness: 0.88 })
+      new THREE.MeshStandardMaterial(
+        createPbrMaterialParams(
+          {
+            color: 0xffffff,
+            roughness: 0.88,
+          },
+          foliagePair,
+          0.08
+        )
+      )
     );
+    const planterMat = trackMat(
+      new THREE.MeshStandardMaterial(
+        createPbrMaterialParams(
+          {
+            color: trimPair ? 0xd8dad6 : 0x8d9196,
+            roughness: 0.9,
+          },
+          trimPair,
+          0.04
+        )
+      )
+    );
+
     const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeTransforms.length);
     trunkInst.name = 'BandungRoadsideTreeTrunks';
     trunkInst.frustumCulled = false;
     const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, treeTransforms.length);
     crownInst.name = 'BandungRoadsideTreeCrowns';
     crownInst.frustumCulled = false;
+    const planterInst = new THREE.InstancedMesh(planterGeo, planterMat, treeTransforms.length);
+    planterInst.name = 'BandungRoadsideTreePlanters';
+    planterInst.frustumCulled = false;
+
+    const foliagePalette = [0x6e9958, 0x5e8a4c, 0x7aa662, 0x547d44];
+    const tmpCol = new THREE.Color();
 
     for (let i = 0; i < treeTransforms.length; i += 1) {
       const tt = treeTransforms[i];
+      const yaw = (i * 1.17) % (Math.PI * 2);
+
+      dummy.position.set(tt.x, SIDEWALK_Y + 0.12, tt.z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      planterInst.setMatrixAt(i, dummy.matrix);
+
       dummy.position.set(tt.x, SIDEWALK_Y + 1.8 * tt.scale, tt.z);
-      dummy.rotation.set(0, (i * 1.17) % (Math.PI * 2), 0);
       dummy.scale.setScalar(tt.scale);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(tt.x, SIDEWALK_Y + 4.4 * tt.scale, tt.z);
-      dummy.scale.set(tt.scale * 1.15, tt.scale * 0.88, tt.scale * 1.15);
+      dummy.position.set(tt.x, SIDEWALK_Y + 4.35 * tt.scale, tt.z);
+      dummy.scale.set(tt.scale * 1.08, tt.scale * 0.94, tt.scale * 1.08);
       dummy.updateMatrix();
       crownInst.setMatrixAt(i, dummy.matrix);
+      crownInst.setColorAt(i, tmpCol.setHex(foliagePalette[i % foliagePalette.length]));
     }
+    planterInst.instanceMatrix.needsUpdate = true;
     trunkInst.instanceMatrix.needsUpdate = true;
     crownInst.instanceMatrix.needsUpdate = true;
-    group.add(trunkInst, crownInst);
+    if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
+    group.add(planterInst, trunkInst, crownInst);
   }
 
   freezeStaticTransforms(group);

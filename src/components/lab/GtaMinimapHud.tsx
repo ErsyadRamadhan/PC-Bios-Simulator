@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crosshair,
-  Heart,
   Map as MapIcon,
   Maximize2,
   Minimize2,
@@ -494,25 +493,25 @@ function drawWorldBuilding(
   minZ: number,
   maxX: number,
   maxZ: number,
-  fill: string,
-  stroke = 'rgba(255,255,255,0.14)'
+  fill = '#2c2d30',
+  stroke = '#0b0c0d'
 ) {
   const w = maxX - minX;
   const h = maxZ - minZ;
-  // Subtle 3D extruded architectural drop shadow for pro cartography depth
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-  ctx.fillRect(minX + 1.0, minZ + 1.0, w, h);
+  // Crisp GTA V architectural drop shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fillRect(minX + 0.9, minZ + 0.9, w, h);
   ctx.fillStyle = fill;
   ctx.fillRect(minX, minZ, w, h);
   ctx.strokeStyle = stroke;
-  ctx.lineWidth = 0.55;
+  ctx.lineWidth = 0.7;
   ctx.strokeRect(minX, minZ, w, h);
 }
 
 function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   const sx = DIPATI_UKUR_SHIFT_X;
 
-  // 0. Expanded Real-Life Bandung Dago–Dipati Ukur Dummy City Blocks & Full Road Network
+  // 0. Expanded Real-Life Bandung Dago-Dipati Ukur Monochrome GTA V City Blocks & Road Network
   for (let i = 0; i < BANDUNG_DUMMY_BUILDINGS.length; i += 1) {
     const b = BANDUNG_DUMMY_BUILDINGS[i];
     ctx.save();
@@ -520,18 +519,18 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
     ctx.rotate(-b.rotY);
     ctx.fillStyle =
       b.kind === 'CAMPUS'
-        ? '#263850'
+        ? '#35373a'
         : b.kind === 'HOSPITAL'
-          ? '#3b2c35'
-          : '#232a35';
+          ? '#3a3c3f'
+          : '#262729';
     ctx.fillRect(-b.width * 0.5, -b.depth * 0.5, b.width, b.depth);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = '#0b0c0d';
+    ctx.lineWidth = 0.75;
     ctx.strokeRect(-b.width * 0.5, -b.depth * 0.5, b.width, b.depth);
     ctx.restore();
   }
 
-  // Road dark obsidian casing pass
+  // Pass 1: Heavy black GTA V road outer casing
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (const road of BANDUNG_ROADS) {
@@ -543,12 +542,12 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
       const pi = BANDUNG_NODES[road.nodeIds[i]];
       ctx.lineTo(pi.x, pi.z);
     }
-    ctx.strokeStyle = '#090b0f';
-    ctx.lineWidth = road.width + road.sidewalkWidth * 2 + 1.4;
+    ctx.strokeStyle = '#070809';
+    ctx.lineWidth = road.width + road.sidewalkWidth * 2 + 2.4;
     ctx.stroke();
   }
 
-  // Sidewalk pass
+  // Pass 2: Dark neutral sidewalk/shoulder band
   for (const road of BANDUNG_ROADS) {
     if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
     ctx.beginPath();
@@ -558,12 +557,12 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
       const pi = BANDUNG_NODES[road.nodeIds[i]];
       ctx.lineTo(pi.x, pi.z);
     }
-    ctx.strokeStyle = '#2d333c';
+    ctx.strokeStyle = '#2d2e30';
     ctx.lineWidth = road.width + road.sidewalkWidth * 2;
     ctx.stroke();
   }
 
-  // Primary asphalt pass
+  // Pass 3: Signature GTA V high-contrast light-gray asphalt
   for (const road of BANDUNG_ROADS) {
     if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
     ctx.beginPath();
@@ -573,12 +572,17 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
       const pi = BANDUNG_NODES[road.nodeIds[i]];
       ctx.lineTo(pi.x, pi.z);
     }
-    ctx.strokeStyle = road.category === 'ARTERIAL' ? '#525b68' : '#434b57';
+    ctx.strokeStyle =
+      road.category === 'ARTERIAL'
+        ? '#9e9e9e'
+        : road.category === 'COLLECTOR'
+          ? '#848484'
+          : '#6e6e6e';
     ctx.lineWidth = road.width;
     ctx.stroke();
   }
 
-  // Centerlines on Bandung road network
+  // Pass 4: Subtle GTA V dual-carriageway center median split on major arterials
   for (const road of BANDUNG_ROADS) {
     if (road.isExistingDetailed || road.nodeIds.length < 2 || road.dividerStyle === 'NONE') continue;
     ctx.beginPath();
@@ -588,79 +592,91 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
       const pi = BANDUNG_NODES[road.nodeIds[i]];
       ctx.lineTo(pi.x, pi.z);
     }
-    if (road.dividerStyle === 'DOUBLE_YELLOW') {
-      ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(244, 196, 48, 0.72)';
-      ctx.lineWidth = 0.65;
+    ctx.setLineDash([]);
+    if (road.category === 'ARTERIAL') {
+      ctx.strokeStyle = '#6b6b6b';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
-    } else {
-      ctx.setLineDash([4.0, 4.5]);
-      ctx.strokeStyle = 'rgba(203, 213, 225, 0.58)';
+      ctx.strokeStyle = '#343537';
       ctx.lineWidth = 0.35;
       ctx.stroke();
-      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = 'rgba(52, 53, 55, 0.55)';
+      ctx.lineWidth = 0.32;
+      ctx.stroke();
     }
   }
 
-  // Urban greenery, tree strips & colonial villa garden lots
-  ctx.fillStyle = '#1c2720';
+  // Restrained GTA V urban greenery patches
+  ctx.fillStyle = '#232821';
   ctx.fillRect(-31.8 + sx, -118, 3.2, 158);
   ctx.fillRect(-31.8 + sx, 50 + KAMPUS_DAGO_FRONT_SHIFT_Z, 3.2, 34);
   ctx.fillRect(-25.2, 23, 5.2, 10);
   ctx.fillRect(19.5, 40, 4.5, 16);
-  ctx.fillRect(-30.0 + sx, -268.0, 16.0, 40.0); // Villa Kolonial garden estate opposite Betuah
+  ctx.fillRect(-30.0 + sx, -268.0, 16.0, 40.0);
 
-  // Road curb casings (dark obsidian edge for razor-sharp street readability)
-  ctx.fillStyle = '#090b0f';
-  ctx.fillRect(-45.5 + sx, -282, 14.0, 368);
-  ctx.fillRect(-32.2 + sx, -124.2, 22.8, 10.0); // Jl. Raden Patah casing
-
-  // Primary asphalt roadways: Jl. Dipati Ukur + Jl. Raden Patah East junction + campus paved plazas
-  ctx.fillStyle = '#4c5460';
-  ctx.fillRect(-44.9 + sx, -282, 12.8, 368); // Jl. Dipati Ukur asphalt
-  ctx.fillRect(-32.1 + sx, -123.7, 22.1, 9.0); // Jl. Raden Patah East branch
-  ctx.fillRect(-32.1 + sx, 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, 7.8 - sx, 7.2); // Kampus Dago Gate driveway
-
-  // Secondary concrete plazas & forecourts
-  ctx.fillStyle = '#363d47';
+  // Secondary matte concrete plazas & forecourts (darker than roadways)
+  ctx.fillStyle = '#313336';
   ctx.fillRect(
     -25.0,
     33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
     49.0,
     26.9 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z
-  ); // Lapang Parkir Upper Plaza
-  ctx.fillRect(-13.0, 7.5, 33.6, 26.1 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z); // LUAR LAB Courtyard
-  ctx.fillRect(15.8, 27.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 4.6, 6.0); // Tanjakan slope
-  ctx.fillRect(-29.8 + sx, -14.2, 6.6 - sx, 18.0); // Unikommart apron
-  ctx.fillRect(-29.8 + sx, 3.6, 6.6 - sx, 7.0); // Tempat HIMA apron
-  ctx.fillRect(-29.8 + sx, 19.2, 13.0 - sx, 6.0); // HITS Radio alcove
-  ctx.fillRect(-58.0 + sx, -120.0, 10.8, 94.0); // UNIKOM Gedung front plaza
-  ctx.fillRect(-51.6 + sx, -25.6, 4.4, 5.4); // Warung Nasi SPG apron
-  ctx.fillRect(-29.8 + sx, -145.2, 10.2, 20.0); // Richeese Factory forecourt
-  ctx.fillRect(-29.8 + sx, -161.2, 10.4, 16.0); // Indomaret Dipatiukur 85 forecourt
+  );
+  ctx.fillRect(-13.0, 7.5, 33.6, 26.1 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z);
+  ctx.fillRect(15.8, 27.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 4.6, 6.0);
+  ctx.fillRect(-29.8 + sx, -14.2, 6.6 - sx, 18.0);
+  ctx.fillRect(-29.8 + sx, 3.6, 6.6 - sx, 7.0);
+  ctx.fillRect(-29.8 + sx, 19.2, 13.0 - sx, 6.0);
+  ctx.fillRect(-58.0 + sx, -120.0, 10.8, 94.0);
+  ctx.fillRect(-51.6 + sx, -25.6, 4.4, 5.4);
+  ctx.fillRect(-29.8 + sx, -145.2, 10.2, 20.0);
+  ctx.fillRect(-29.8 + sx, -161.2, 10.4, 16.0);
 
-  // Sidewalks (2.30m wide)
-  ctx.fillStyle = '#2d333c';
+  // Heavy black road curb casings for razor-sharp GTA V silhouette
+  ctx.fillStyle = '#070809';
+  ctx.fillRect(-46.4 + sx, -282, 15.6, 368);
+  ctx.fillRect(-32.4 + sx, -124.8, 23.4, 11.2);
+  ctx.fillRect(-32.4 + sx, 41.2 + KAMPUS_DAGO_FRONT_SHIFT_Z, 8.8 - sx, 8.8);
+
+  // Sidewalks (dark neutral GTA V curb strip)
+  ctx.fillStyle = '#2d2e30';
   ctx.fillRect(-47.2 + sx, -282, 2.3, 366);
   ctx.fillRect(-32.1 + sx, -282, 2.3, 158.3);
   ctx.fillRect(-32.1 + sx, -114.7, 2.3, 156.7 + KAMPUS_DAGO_FRONT_SHIFT_Z);
   ctx.fillRect(-32.1 + sx, 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z, 2.3, 34.8);
 
-  // East sage-green bicycle lane
-  ctx.fillStyle = 'rgba(66, 114, 86, 0.72)';
+  // Signature GTA V light-gray roadways: Jl. Dipati Ukur + Jl. Raden Patah + Kampus Dago driveway
+  ctx.fillStyle = '#9e9e9e';
+  ctx.fillRect(-44.9 + sx, -282, 12.8, 368);
+  ctx.fillStyle = '#848484';
+  ctx.fillRect(-32.1 + sx, -123.7, 22.1, 9.0);
+  ctx.fillStyle = '#6e6e6e';
+  ctx.fillRect(-32.1 + sx, 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, 7.8 - sx, 7.2);
+
+  // Muted subtle bike lane strip
+  ctx.fillStyle = 'rgba(78, 96, 84, 0.35)';
   ctx.fillRect(-34.1 + sx, -280, 1.65, 321.5 + KAMPUS_DAGO_FRONT_SHIFT_Z);
   ctx.fillRect(-34.1 + sx, 50.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, 1.65, 32.0);
 
-  // Zebra crossing stripes in front of UNIKOM Smart Building (z = -65.5)
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+  // Subtle zebra crossing stripes in front of UNIKOM Smart Building (z = -65.5)
+  ctx.fillStyle = 'rgba(235, 235, 235, 0.42)';
   for (let i = 0; i < 12; i += 1) {
     ctx.fillRect(-44.3 + sx + i * 1.0, -67.7, 0.48, 4.4);
   }
 
-  // Dashed centerlines on Jl. Dipati Ukur & Jl. Raden Patah
-  ctx.strokeStyle = 'rgba(203, 213, 225, 0.72)';
-  ctx.lineWidth = 0.28;
-  ctx.setLineDash([2.8, 3.8]);
+  // Subtle GTA V dual-carriageway center median on Jl. Dipati Ukur & Jl. Raden Patah
+  ctx.strokeStyle = '#6b6b6b';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-39.2 + sx, -278);
+  ctx.lineTo(-39.2 + sx, -68.5);
+  ctx.moveTo(-39.2 + sx, -62.5);
+  ctx.lineTo(-39.2 + sx, 84);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#343537';
+  ctx.lineWidth = 0.35;
   ctx.beginPath();
   ctx.moveTo(-39.2 + sx, -278);
   ctx.lineTo(-39.2 + sx, -68.5);
@@ -669,89 +685,92 @@ function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   ctx.moveTo(-31.5 + sx, -119.2);
   ctx.lineTo(-10.5 + sx, -119.2);
   ctx.stroke();
-  ctx.setLineDash([]);
 
-  // Kampus Dago & UNIKOM core buildings
-  drawWorldBuilding(ctx, -7.6, -7.6, 10.2, 7.55, '#1d4ed8', '#93c5fd'); // Lab Komputer UNIKOM
-  drawWorldBuilding(ctx, -11.6, -1.6, -7.6, 4.5, '#2b3340'); // Fotokopi & Kios Kopi
-  drawWorldBuilding(ctx, -23.2, 3.8, -10.2, 11.2, '#0369a1', '#7dd3fc'); // Tempat HIMA
-  drawWorldBuilding(ctx, -23.3, 10.4, -20.2, 19.1, '#0369a1', '#7dd3fc');
-  drawWorldBuilding(ctx, -22.4, 11.2, -9.0, 13.6, '#1e3a8a', '#60a5fa');
-  drawWorldBuilding(ctx, -20.2, 13.6, -13.0, 19.1, '#9d174d', '#f9a8d4'); // Hits Radio
-  drawWorldBuilding(ctx, -16.8, 19.1, -13.0, 25.2, '#9d174d', '#f9a8d4');
-  drawWorldBuilding(ctx, -22.8, 25.2, -16.8, 36.8, '#9d174d', '#f9a8d4');
-  drawWorldBuilding(ctx, -16.8, 25.2, -13.0, 31.8, '#166534', '#86efac'); // Pos Satpam
-  drawWorldBuilding(ctx, -23.2, -13.4, -15.8, 3.6, '#991b1b', '#fca5a5'); // Unikommart
-  drawWorldBuilding(ctx, -25.0, 3.6, -23.3, 10.4, '#2d3f2e', '#65a30d'); // HIMA Pergola
-  drawWorldBuilding(ctx, 24.4, 33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 36.0, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#2b3442', '#60a5fa');
-  drawWorldBuilding(ctx, 23.45, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 27.6, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#38414e');
-  drawWorldBuilding(ctx, 24.2, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 45.2, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#2b3442', '#60a5fa');
-  drawWorldBuilding(ctx, 22.8, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 29.8, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#3c4553');
+  // Kampus Dago & UNIKOM core buildings (disciplined GTA V monochrome charcoal footprints)
+  drawWorldBuilding(ctx, -7.6, -7.6, 10.2, 7.55, '#3a3c3f'); // Lab Komputer UNIKOM
+  drawWorldBuilding(ctx, -11.6, -1.6, -7.6, 4.5, '#2c2d30'); // Fotokopi & Kios Kopi
+  drawWorldBuilding(ctx, -23.2, 3.8, -10.2, 11.2, '#35373a'); // Tempat HIMA
+  drawWorldBuilding(ctx, -23.3, 10.4, -20.2, 19.1, '#35373a');
+  drawWorldBuilding(ctx, -22.4, 11.2, -9.0, 13.6, '#303235');
+  drawWorldBuilding(ctx, -20.2, 13.6, -13.0, 19.1, '#3a3c3f'); // Hits Radio
+  drawWorldBuilding(ctx, -16.8, 19.1, -13.0, 25.2, '#3a3c3f');
+  drawWorldBuilding(ctx, -22.8, 25.2, -16.8, 36.8, '#35373a');
+  drawWorldBuilding(ctx, -16.8, 25.2, -13.0, 31.8, '#2c2d30'); // Pos Satpam
+  drawWorldBuilding(ctx, -23.2, -13.4, -15.8, 3.6, '#3a3c3f'); // Unikommart
+  drawWorldBuilding(ctx, -25.0, 3.6, -23.3, 10.4, '#2a2d28'); // HIMA Pergola
+  drawWorldBuilding(ctx, 24.4, 33.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 36.0, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#35373a');
+  drawWorldBuilding(ctx, 23.45, 44.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 27.6, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#303235');
+  drawWorldBuilding(ctx, 24.2, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 45.2, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#35373a');
+  drawWorldBuilding(ctx, 22.8, 51.5 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, 29.8, 62.6 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z, '#303235');
 
   // South Jl. Dipati Ukur West Ruko Row
   for (let rz = -7; rz <= 74; rz += 11) {
-    drawWorldBuilding(ctx, -58.8 + sx, rz - 4.8, -47.5 + sx, rz + 4.8, '#282f3a');
+    drawWorldBuilding(ctx, -58.8 + sx, rz - 4.8, -47.5 + sx, rz + 4.8, '#2c2d30');
   }
-  drawWorldBuilding(ctx, -75.0 + sx, -25.0, -64.0 + sx, -10.0, '#363f4d');
+  drawWorldBuilding(ctx, -75.0 + sx, -25.0, -64.0 + sx, -10.0, '#303235');
 
   // South Jl. Dipati Ukur East heritage houses & blocks
-  drawWorldBuilding(ctx, -26.0 + sx, 65.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, -13.0 + sx, 81.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, '#282f3a');
-  drawWorldBuilding(ctx, -26.0 + sx, -26.5, -13.0 + sx, -15.0, '#282f3a');
-  drawWorldBuilding(ctx, -29.3 + sx, -66.0, -17.9 + sx, -28.5, '#282f3a');
-  drawWorldBuilding(ctx, -25.5 + sx, -102.0, -5.5 + sx, -70.0, '#343c49');
+  drawWorldBuilding(ctx, -26.0 + sx, 65.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, -13.0 + sx, 81.0 + KAMPUS_DAGO_FRONT_SHIFT_Z, '#2c2d30');
+  drawWorldBuilding(ctx, -26.0 + sx, -26.5, -13.0 + sx, -15.0, '#2c2d30');
+  drawWorldBuilding(ctx, -29.3 + sx, -66.0, -17.9 + sx, -28.5, '#2c2d30');
+  drawWorldBuilding(ctx, -25.5 + sx, -102.0, -5.5 + sx, -70.0, '#323437');
 
   // UNIKOM Complex (Warung SPG + Miracle + Smart Building)
-  drawWorldBuilding(ctx, -61.6 + sx, -25.6, -51.6 + sx, -20.2, '#166534', '#86efac');
-  drawWorldBuilding(ctx, -88.0 + sx, -63.0, -55.0 + sx, -26.0, '#1e3a5f', '#60a5fa');
-  drawWorldBuilding(ctx, -92.0 + sx, -119.0, -55.0 + sx, -64.0, '#1d4ed8', '#93c5fd');
-  drawWorldBuilding(ctx, -31.5 + sx, -74.6, -29.6 + sx, -69.4, '#0b4da2', '#facc15'); // Halte TMB UNIKOM
+  drawWorldBuilding(ctx, -61.6 + sx, -25.6, -51.6 + sx, -20.2, '#35373a');
+  drawWorldBuilding(ctx, -88.0 + sx, -63.0, -55.0 + sx, -26.0, '#3a3c3f');
+  drawWorldBuilding(ctx, -92.0 + sx, -119.0, -55.0 + sx, -64.0, '#3e4044');
+  drawWorldBuilding(ctx, -31.5 + sx, -74.6, -29.6 + sx, -69.4, '#3a3c3f'); // Halte TMB UNIKOM
 
-  // West Side North of Smart Building (1:1 accurate row!)
-  drawWorldBuilding(ctx, -56.0 + sx, -146.2, -47.6 + sx, -142.8, '#7c2d12', '#fdba74'); // Warkop Suka Rasa
-  drawWorldBuilding(ctx, -58.0 + sx, -174.6, -48.0 + sx, -147.2, '#2d3643'); // Kebab Monster / Mixue / Uda Ujang / Aragon
-  drawWorldBuilding(ctx, -58.0 + sx, -194.6, -47.8 + sx, -174.6, '#713f12', '#facc15'); // KABOBS / RedDoorz / NSP
-  drawWorldBuilding(ctx, -56.0 + sx, -211.6, -48.0 + sx, -194.6, '#334155', '#94a3b8'); // REZ / LaundryDay / Kue Pukis
-  drawWorldBuilding(ctx, -58.0 + sx, -234.4, -48.2 + sx, -211.6, '#3f362c', '#d6b88d'); // Heritage 90 & Kios DU
-  drawWorldBuilding(ctx, -66.0 + sx, -244.8, -48.0 + sx, -234.4, '#b91c1c', '#facc15'); // Real 3D Warmindo Betuah (z = -239.6!)
-  drawWorldBuilding(ctx, -58.0 + sx, -268.0, -48.2 + sx, -244.8, '#28323e'); // Akhbar Digital Printing & North strip
+  // West Side North of Smart Building (1:1 accurate row)
+  drawWorldBuilding(ctx, -56.0 + sx, -146.2, -47.6 + sx, -142.8, '#2c2d30');
+  drawWorldBuilding(ctx, -58.0 + sx, -174.6, -48.0 + sx, -147.2, '#2e3033');
+  drawWorldBuilding(ctx, -58.0 + sx, -194.6, -47.8 + sx, -174.6, '#35373a');
+  drawWorldBuilding(ctx, -56.0 + sx, -211.6, -48.0 + sx, -194.6, '#2e3033');
+  drawWorldBuilding(ctx, -58.0 + sx, -234.4, -48.2 + sx, -211.6, '#2c2d30');
+  drawWorldBuilding(ctx, -66.0 + sx, -244.8, -48.0 + sx, -234.4, '#3e4044'); // Warmindo Betuah
+  drawWorldBuilding(ctx, -58.0 + sx, -268.0, -48.2 + sx, -244.8, '#2c2d30');
 
-  // East Side North of Jl. Raden Patah (1:1 accurate row!)
-  drawWorldBuilding(ctx, -19.8 + sx, -145.2, -11.5 + sx, -127.6, '#991b1b', '#fca5a5'); // Richeese Factory
-  drawWorldBuilding(ctx, -19.4 + sx, -161.2, -12.2 + sx, -145.2, '#0369a1', '#fde047'); // Indomaret Dipatiukur 85
-  drawWorldBuilding(ctx, -31.1 + sx, -174.7, -29.6 + sx, -169.3, '#0b4da2', '#38bdf8'); // Halte TMB DU
-  drawWorldBuilding(ctx, -29.8 + sx, -177.7, -17.2 + sx, -161.2, '#2b3440'); // Toko Buku & Kopi
-  drawWorldBuilding(ctx, -29.7 + sx, -194.0, -15.0 + sx, -177.7, '#b45309', '#fdba74'); // TOMORO COFFEE
-  drawWorldBuilding(ctx, -29.7 + sx, -216.0, -15.0 + sx, -194.0, '#0f766e', '#99f6e4'); // Four C's Cafe & THE RARAY Sae
-  drawWorldBuilding(ctx, -25.0 + sx, -228.0, -17.0 + sx, -216.0, '#363d47'); // Colonial Residence Bridge
-  drawWorldBuilding(ctx, -24.5 + sx, -264.0, -15.5 + sx, -232.0, '#475569', '#e2e8f0'); // Villa Kolonial Seberang Betuah
+  // East Side North of Jl. Raden Patah (1:1 accurate row)
+  drawWorldBuilding(ctx, -19.8 + sx, -145.2, -11.5 + sx, -127.6, '#3a3c3f'); // Richeese Factory
+  drawWorldBuilding(ctx, -19.4 + sx, -161.2, -12.2 + sx, -145.2, '#3a3c3f'); // Indomaret Dipatiukur 85
+  drawWorldBuilding(ctx, -31.1 + sx, -174.7, -29.6 + sx, -169.3, '#35373a'); // Halte TMB DU
+  drawWorldBuilding(ctx, -29.8 + sx, -177.7, -17.2 + sx, -161.2, '#2c2d30');
+  drawWorldBuilding(ctx, -29.7 + sx, -194.0, -15.0 + sx, -177.7, '#3a3c3f'); // TOMORO COFFEE
+  drawWorldBuilding(ctx, -29.7 + sx, -216.0, -15.0 + sx, -194.0, '#35373a'); // Four C's Cafe & THE RARAY Sae
+  drawWorldBuilding(ctx, -25.0 + sx, -228.0, -17.0 + sx, -216.0, '#2c2d30');
+  drawWorldBuilding(ctx, -24.5 + sx, -264.0, -15.5 + sx, -232.0, '#323437');
 }
 
 function drawBetuahWorldLayer(ctx: CanvasRenderingContext2D) {
-  ctx.fillStyle = '#1c2720';
+  ctx.fillStyle = '#232821';
   ctx.fillRect(14, -24, 140, 26);
 
-  ctx.fillStyle = '#4c5460';
-  ctx.fillRect(16.0, 9.15, 130.5, 8.85);
-  ctx.fillRect(113.0, -12.0, 28.5, 18.0);
+  // Heavy black outer road casing
+  ctx.fillStyle = '#070809';
+  ctx.fillRect(15.2, 8.2, 132.1, 10.75);
 
-  ctx.fillStyle = '#2d333c';
+  ctx.fillStyle = '#2d2e30';
   ctx.fillRect(16.0, 6.25, 130.5, 2.9);
   ctx.fillRect(16.0, 18.0, 130.5, 2.2);
 
-  ctx.strokeStyle = 'rgba(203, 213, 225, 0.75)';
-  ctx.lineWidth = 0.28;
-  ctx.setLineDash([2.6, 2.8]);
+  // GTA V light-gray road & concrete plaza
+  ctx.fillStyle = '#9e9e9e';
+  ctx.fillRect(16.0, 9.15, 130.5, 8.85);
+  ctx.fillStyle = '#313336';
+  ctx.fillRect(113.0, -12.0, 28.5, 18.0);
+
+  ctx.strokeStyle = '#6b6b6b';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(16.0, 13.55);
   ctx.lineTo(146.5, 13.55);
   ctx.stroke();
-  ctx.setLineDash([]);
 
-  drawWorldBuilding(ctx, 34.8, -6.0, 45.2, 6.0, '#991b1b', '#fca5a5');
-  drawWorldBuilding(ctx, 34.8, -18.0, 45.2, -6.0, '#6b21a8', '#d8b4fe');
-  drawWorldBuilding(ctx, 24.0, -6.0, 34.0, 6.0, '#2b3340');
-  drawWorldBuilding(ctx, 46.0, -6.0, 58.0, 6.0, '#2b3340');
-  drawWorldBuilding(ctx, 118.0, -12.0, 138.0, -4.0, '#1d4ed8', '#93c5fd');
+  drawWorldBuilding(ctx, 34.8, -6.0, 45.2, 6.0, '#3e4044');
+  drawWorldBuilding(ctx, 34.8, -18.0, 45.2, -6.0, '#35373a');
+  drawWorldBuilding(ctx, 24.0, -6.0, 34.0, 6.0, '#2c2d30');
+  drawWorldBuilding(ctx, 46.0, -6.0, 58.0, 6.0, '#2c2d30');
+  drawWorldBuilding(ctx, 118.0, -12.0, 138.0, -4.0, '#3a3c3f');
 }
 
 function drawRadarBlip(
@@ -764,8 +783,8 @@ function drawRadarBlip(
   const half = clamped ? 5.2 : 6.2;
   ctx.save();
   ctx.fillStyle = blip.color;
-  ctx.strokeStyle = '#07090d';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 2.0;
 
   if (blip.shape === 'diamond') {
     ctx.beginPath();
@@ -1052,15 +1071,15 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             ? worldToNorthUpMap(mapCenter.x, mapCenter.z)
             : { mx: mapCenter.x, mz: mapCenter.z };
 
-          // Matte obsidian cartography ground plane
-          ctx.fillStyle = '#11151c';
+          // Authentic GTA V matte dark charcoal atlas ground
+          ctx.fillStyle = '#1b1c1d';
           ctx.fillRect(0, 0, w, h);
 
-          // Restrained survey crosshairs (adaptive 50m / 200m spacing)
+          // Ultra-faint survey ticks so roads & center reticle own the contrast
           const stepWorld = ppm < 0.7 ? 200 : 50;
           const stepPx = stepWorld * ppm;
-          if (stepPx >= 36) {
-            ctx.strokeStyle = 'rgba(226, 232, 240, 0.08)';
+          if (stepPx >= 48) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
             ctx.lineWidth = 1;
             const startX = Math.floor((centerNorthUp.mx - cx / ppm) / stepWorld) * stepWorld;
             const endX = centerNorthUp.mx + cx / ppm;
@@ -1071,10 +1090,10 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               const sx = cx + (gx - centerNorthUp.mx) * ppm;
               for (let gz = startZ; gz <= endZ; gz += stepWorld) {
                 const sy = cy + (gz - centerNorthUp.mz) * ppm;
-                ctx.moveTo(sx - 3.5, sy);
-                ctx.lineTo(sx + 3.5, sy);
-                ctx.moveTo(sx, sy - 3.5);
-                ctx.lineTo(sx, sy + 3.5);
+                ctx.moveTo(sx - 2.5, sy);
+                ctx.lineTo(sx + 2.5, sy);
+                ctx.moveTo(sx, sy - 2.5);
+                ctx.lineTo(sx, sy + 2.5);
               }
             }
             ctx.stroke();
@@ -1110,7 +1129,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             };
           };
 
-          // Live road-snapped GPS route polyline (amber gold with crisp dark casing)
+          // Live road-snapped GTA V purple GPS waypoint route
           if (waypoint) {
             const pts = computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z);
             if (pts.length >= 2) {
@@ -1124,17 +1143,20 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 const pi = toScreen(pts[i].x, pts[i].z);
                 ctx.lineTo(pi.sx, pi.sy);
               }
-              ctx.strokeStyle = 'rgba(8, 10, 14, 0.92)';
-              ctx.lineWidth = 6.5;
+              ctx.strokeStyle = 'rgba(8, 8, 10, 0.92)';
+              ctx.lineWidth = 6.8;
               ctx.stroke();
-              ctx.strokeStyle = '#f59e0b';
-              ctx.lineWidth = 3.0;
+              ctx.strokeStyle = '#9333ea';
+              ctx.lineWidth = 4.2;
+              ctx.stroke();
+              ctx.strokeStyle = '#a855f7';
+              ctx.lineWidth = 2.6;
               ctx.stroke();
 
-              // Subtle moving flow ticks along route (disabled when reduced motion is active)
+              // Subtle moving highlight core along route
               if (!reducedMotion) {
-                ctx.strokeStyle = 'rgba(254, 243, 199, 0.75)';
-                ctx.lineWidth = 1.6;
+                ctx.strokeStyle = 'rgba(216, 180, 254, 0.78)';
+                ctx.lineWidth = 1.4;
                 ctx.setLineDash([6, 14]);
                 ctx.lineDashOffset = -(performance.now() * 0.025);
                 ctx.stroke();
@@ -1249,9 +1271,9 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             ctx.save();
             if (dimmed) ctx.globalAlpha = 0.28;
             ctx.translate(p.sx, p.sy);
-            ctx.fillStyle = isSelected ? '#f59e0b' : item.color;
-            ctx.strokeStyle = '#0b0e14';
-            ctx.lineWidth = 1.8;
+            ctx.fillStyle = isSelected ? '#a855f7' : item.color;
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.0;
             if (item.shape === 'square') {
               ctx.fillRect(-7.5, -7.5, 15, 15);
               ctx.strokeRect(-7.5, -7.5, 15, 15);
@@ -1291,20 +1313,20 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             }
           }
 
-          // Active custom GPS waypoint diamond marker (when not overlapping a selected landmark)
+          // Active custom GPS waypoint diamond marker (GTA V purple)
           if (waypoint && !selectedLegendId) {
             const wp = toScreen(waypoint.x, waypoint.z);
             ctx.save();
             ctx.beginPath();
             ctx.arc(wp.sx, wp.sy, 11 + pulse * 3, 0, Math.PI * 2);
-            ctx.strokeStyle = `rgba(245, 158, 11, ${0.45 + pulse * 0.4})`;
+            ctx.strokeStyle = `rgba(168, 85, 247, ${0.48 + pulse * 0.42})`;
             ctx.lineWidth = 1.6;
             ctx.stroke();
 
             ctx.translate(wp.sx, wp.sy);
             ctx.rotate(Math.PI / 4);
-            ctx.fillStyle = '#f59e0b';
-            ctx.strokeStyle = '#0b0e14';
+            ctx.fillStyle = '#a855f7';
+            ctx.strokeStyle = '#000000';
             ctx.lineWidth = 2;
             ctx.fillRect(-5.5, -5.5, 11, 11);
             ctx.strokeRect(-5.5, -5.5, 11, 11);
@@ -1329,8 +1351,34 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           ctx.closePath();
           ctx.fillStyle = '#ffffff';
           ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = '#0b0e14';
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#000000';
+          ctx.stroke();
+          ctx.restore();
+
+          // Signature GTA V 4-spoke white center crosshair reticle
+          ctx.save();
+          ctx.lineCap = 'butt';
+          const gap = 14;
+          const arm = 46;
+          const drawReticlePath = () => {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - gap);
+            ctx.lineTo(cx, cy - arm);
+            ctx.moveTo(cx, cy + gap);
+            ctx.lineTo(cx, cy + arm);
+            ctx.moveTo(cx - gap, cy);
+            ctx.lineTo(cx - arm, cy);
+            ctx.moveTo(cx + gap, cy);
+            ctx.lineTo(cx + arm, cy);
+          };
+          drawReticlePath();
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+          ctx.lineWidth = 3.4;
+          ctx.stroke();
+          drawReticlePath();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 1.6;
           ctx.stroke();
           ctx.restore();
         }
@@ -1362,11 +1410,11 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     ? expanded
       ? 216
       : isLandscapePhone
-        ? 122
-        : 138
+        ? 126
+        : 144
     : expanded
-      ? 320
-      : 220;
+      ? 328
+      : 236;
   const mapHeight = showTouchControls
     ? expanded
       ? 136
@@ -1374,7 +1422,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
         ? 76
         : 86
     : expanded
-      ? 204
+      ? 198
       : 136;
 
   useEffect(() => {
@@ -1433,11 +1481,11 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           }
 
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.fillStyle = '#14171d';
+          ctx.fillStyle = '#1b1c1d';
           ctx.fillRect(0, 0, mapWidth, mapHeight);
 
           const cx = mapWidth * 0.5;
-          const cy = mapHeight * 0.58;
+          const cy = mapHeight * 0.70;
           const baseScale = showTouchControls ? (expanded ? 1.55 : 1.72) : expanded ? 1.38 : 2.45;
 
           // Heading-up rotated world geometry
@@ -1449,7 +1497,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
 
           drawLabWorldLayer(ctx);
 
-          // Active GPS route line in world space
+          // Active GTA V purple GPS route line in world space
           if (waypoint) {
             const pts = computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z);
             if (pts.length >= 2) {
@@ -1460,27 +1508,30 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               for (let i = 1; i < pts.length; i += 1) {
                 ctx.lineTo(pts[i].x, pts[i].z);
               }
-              ctx.strokeStyle = 'rgba(9, 11, 15, 0.85)';
-              ctx.lineWidth = 4.2 / baseScale;
+              ctx.strokeStyle = 'rgba(8, 8, 10, 0.88)';
+              ctx.lineWidth = 4.8 / baseScale;
               ctx.stroke();
-              ctx.strokeStyle = '#f59e0b';
-              ctx.lineWidth = 2.2 / baseScale;
+              ctx.strokeStyle = '#9333ea';
+              ctx.lineWidth = 3.2 / baseScale;
+              ctx.stroke();
+              ctx.strokeStyle = '#a855f7';
+              ctx.lineWidth = 2.0 / baseScale;
               ctx.stroke();
             }
           }
           ctx.restore();
 
-          // Subtle radial edge vignette so roads taper smoothly into the obsidian frame
+          // Subtle radial edge vignette matching GTA V radar depth
           const vig = ctx.createRadialGradient(
             cx,
             cy,
-            Math.min(mapWidth, mapHeight) * 0.28,
+            Math.min(mapWidth, mapHeight) * 0.3,
             cx,
             cy,
-            Math.max(mapWidth, mapHeight) * 0.72
+            Math.max(mapWidth, mapHeight) * 0.78
           );
           vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-          vig.addColorStop(1, 'rgba(6, 8, 12, 0.55)');
+          vig.addColorStop(1, 'rgba(0, 0, 0, 0.48)');
           ctx.fillStyle = vig;
           ctx.fillRect(0, 0, mapWidth, mapHeight);
 
@@ -1501,7 +1552,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             }
           }
 
-          // Active GPS waypoint diamond blip (edge-clamped when off-radar, clean geometric mark without emoji/star glyph)
+          // Active GPS waypoint diamond blip (GTA V purple)
           if (waypoint) {
             const wLoc = worldToRadarLocal(waypoint.x, waypoint.z, telemetry.x, telemetry.z, telemetry.yaw);
             const rawX = cx + wLoc.right * baseScale;
@@ -1511,7 +1562,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               ctx,
               pos.x,
               pos.y,
-              { x: waypoint.x, z: waypoint.z, label: 'G', color: '#f59e0b', shape: 'diamond' },
+              { x: waypoint.x, z: waypoint.z, label: 'G', color: '#a855f7', shape: 'diamond' },
               pos.clamped
             );
           }
@@ -1553,23 +1604,23 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           ctx.closePath();
           ctx.fill();
 
-          // Center Player Arrow Chevron
+          // Center GTA V White Player Arrow Chevron
           ctx.save();
           ctx.translate(cx, cy);
           ctx.beginPath();
-          ctx.moveTo(0, -7.2);
-          ctx.lineTo(5.6, 6);
-          ctx.lineTo(0, 2.6);
-          ctx.lineTo(-5.6, 6);
+          ctx.moveTo(0, -8.0);
+          ctx.lineTo(6.2, 6.4);
+          ctx.lineTo(0, 2.8);
+          ctx.lineTo(-6.2, 6.4);
           ctx.closePath();
           ctx.fillStyle = '#ffffff';
           ctx.fill();
-          ctx.lineWidth = 1.6;
-          ctx.strokeStyle = '#07090d';
+          ctx.lineWidth = 2.0;
+          ctx.strokeStyle = '#000000';
           ctx.stroke();
           ctx.restore();
 
-          // Orbiting North ('N') Badge along inner rim
+          // Orbiting GTA V Black North ('N') Badge along perimeter rim
           const northDirX = Math.sin(telemetry.yaw);
           const northDirY = -Math.cos(telemetry.yaw);
           const northPos = clampScreenPointToBox(
@@ -1577,20 +1628,20 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             cy,
             cx + northDirX * 500,
             cy + northDirY * 500,
-            10,
-            10,
+            9,
+            9,
             mapWidth,
             mapHeight
           );
           ctx.beginPath();
-          ctx.arc(northPos.x, northPos.y, 6.8, 0, Math.PI * 2);
-          ctx.fillStyle = '#090b0f';
+          ctx.arc(northPos.x, northPos.y, 7.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#000000';
           ctx.fill();
-          ctx.lineWidth = 1.3;
-          ctx.strokeStyle = 'rgba(244, 245, 247, 0.72)';
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
           ctx.stroke();
-          ctx.fillStyle = '#f4f5f7';
-          ctx.font = '800 8.5px "IBM Plex Sans", Arial, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 9px "IBM Plex Sans", Arial, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('N', northPos.x, northPos.y + 0.5);
@@ -1672,14 +1723,23 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             : 'left-4 bottom-4'
         }`}
       >
-        <div className="relative rounded-[2px] bg-[#0a0c10] border border-white/15 shadow-[0_10px_28px_rgba(0,0,0,0.68)] overflow-hidden">
+        {/* Clean borderless floating street/zone caption above the GTA V radar */}
+        <div
+          data-testid="gta-minimap-zone"
+          className="mb-1 px-0.5 text-[10px] app-mono font-bold tracking-[0.08em] uppercase text-white/90 [text-shadow:0_1px_4px_rgba(0,0,0,0.98)] truncate"
+          style={{ maxWidth: mapWidth }}
+        >
+          {zoneLabel}
+        </div>
+
+        <div className="relative rounded-none bg-black border-[2px] border-black shadow-[0_8px_24px_rgba(0,0,0,0.78)] overflow-hidden">
           <button
             type="button"
             onClick={openFullMap}
             data-testid="gta-minimap-open-map-btn"
             title="Buka Peta & Legend (M)"
             aria-label="Buka Peta & Legend"
-            className="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded-[2px] bg-[#0a0c10]/85 hover:bg-white/15 border border-white/15 px-1.5 py-0.5 text-[9px] app-mono font-bold text-[#e2e6ee] hover:text-white transition-colors active:scale-[0.97]"
+            className="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded-[2px] bg-black/65 hover:bg-black/90 border border-white/15 px-1.5 py-0.5 text-[9px] app-mono font-bold text-[#e2e6ee] hover:text-white transition-colors active:scale-[0.97]"
           >
             <MapIcon className="w-2.5 h-2.5 text-[#f59e0b]" aria-hidden="true" />
             <span>M</span>
@@ -1700,11 +1760,8 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 className="block w-full h-full"
               />
 
-              {/* Crisp 1px inner reticle rim */}
-              <div className="pointer-events-none absolute inset-0 border border-white/10" />
-
               {/* Top-right Zoom Trigger */}
-              <div className="pointer-events-none absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-[2px] bg-[#0a0c10]/85 border border-white/15 px-1.5 py-0.5 text-[9px] app-mono font-semibold text-[#cbd5e1] group-hover:text-white">
+              <div className="pointer-events-none absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-[2px] bg-black/65 border border-white/15 px-1.5 py-0.5 text-[9px] app-mono font-semibold text-[#cbd5e1] group-hover:text-white">
                 {expanded ? (
                   <Minimize2 className="w-2.5 h-2.5 text-white/80" aria-hidden="true" />
                 ) : (
@@ -1713,19 +1770,23 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 <span>{showTouchControls ? (expanded ? '1x' : '2x') : 'Z'}</span>
               </div>
 
-              {/* Active GPS Waypoint Distance Chip (only when waypoint is set) */}
+              {/* GTA V Bottom-Left GPS Distance Readout inside radar (only when waypoint is active) */}
               {waypoint && waypointDistM !== null && (
                 <div
                   data-testid="minimap-waypoint-chip"
-                  className="pointer-events-none absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-[2px] bg-[#0a0c10]/88 border border-[#f59e0b]/55 px-1.5 py-0.5 text-[9px] app-mono font-bold text-[#fbbf24] tabular-nums"
+                  className="pointer-events-none absolute bottom-1.5 left-2 inline-flex items-center gap-0.5 text-[13px] font-extrabold tracking-tight text-white tabular-nums [text-shadow:0_1.5px_3px_rgba(0,0,0,0.98),0_0_2px_rgba(0,0,0,0.98)]"
                 >
-                  <Navigation className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
-                  <span>{waypointDistM}m</span>
+                  <span aria-hidden="true">↑</span>
+                  <span>
+                    {waypointDistM >= 1000
+                      ? `${(waypointDistM / 1000).toFixed(2)}km`
+                      : `${waypointDistM}m`}
+                  </span>
                 </div>
               )}
             </div>
 
-            {/* Segmented Open-World Health & Telemetry Bars */}
+            {/* GTA V Bottom Indicator: ONLY Health Bar */}
             {(() => {
               const hpPercent = Math.max(
                 0,
@@ -1734,77 +1795,36 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               const isLowHp = hpPercent <= 25;
               const isMidHp = hpPercent > 25 && hpPercent <= 50;
               const hpFillClass = isLowHp
-                ? 'bg-[#ef4444] motion-safe:animate-pulse'
+                ? 'bg-[#dc2626] motion-safe:animate-pulse'
                 : isMidHp
-                  ? 'bg-[#f59e0b]'
-                  : 'bg-[#22c55e]';
-              const hpTrackClass = isLowHp ? 'bg-[#3f0d12]' : 'bg-[#122a1e]';
-              const hpTextClass = isLowHp
-                ? 'text-[#f87171]'
+                  ? 'bg-[#d99b26]'
+                  : 'bg-[#56a95b]';
+              const hpTrackClass = isLowHp
+                ? 'bg-[#3f1414]'
                 : isMidHp
-                  ? 'text-[#fbbf24]'
-                  : 'text-[#4ade80]';
+                  ? 'bg-[#3a2a10]'
+                  : 'bg-[#1b381e]';
               return (
-                <>
+                <div className="bg-black pt-[2px]" style={{ width: mapWidth }}>
                   <div
-                    className="flex items-center bg-[#06080c] px-[2px] py-[2px]"
-                    style={{ width: mapWidth }}
+                    data-testid="player-health-bar"
+                    role="progressbar"
+                    aria-label="Kesehatan Pemain"
+                    aria-valuemin={0}
+                    aria-valuemax={playerMaxHealth}
+                    aria-valuenow={playerHealth}
+                    title={`HP ${playerHealth}/${playerMaxHealth}`}
+                    className={`relative h-[9px] w-full overflow-hidden ${hpTrackClass}`}
                   >
-                    <div
-                      data-testid="player-health-bar"
-                      role="progressbar"
-                      aria-label="Kesehatan Pemain"
-                      aria-valuemin={0}
-                      aria-valuemax={playerMaxHealth}
-                      aria-valuenow={playerHealth}
-                      title={`HP ${playerHealth}/${playerMaxHealth}`}
-                      className={`relative h-[6px] flex-1 rounded-[1px] overflow-hidden ${hpTrackClass}`}
-                    >
-                      <span
-                        className={`block h-full transition-[width,background-color] duration-150 ${hpFillClass}`}
-                        style={{ width: `${hpPercent}%` }}
-                      />
-                      {/* Hairline tactical segment ticks */}
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0"
-                        style={{
-                          backgroundImage:
-                            'repeating-linear-gradient(to right, transparent 0, transparent calc(20% - 1px), rgba(6,8,12,0.75) calc(20% - 1px), rgba(6,8,12,0.75) 20%)',
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Crisp Street / Zone Strip + Cardinal Heading + Live HP */}
-                  <div
-                    className="flex items-center justify-between gap-1.5 bg-[#0a0c10] px-2 py-[3px] border-t border-white/10"
-                    style={{ width: mapWidth }}
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span
-                        aria-hidden="true"
-                        className="app-mono text-[8.5px] font-bold text-[#94a3b8] shrink-0"
-                      >
-                        {headingCardinal}
-                      </span>
-                      <span
-                        data-testid="gta-minimap-zone"
-                        className="app-mono text-[9.5px] font-bold tracking-wide text-[#f4f5f7] truncate"
-                      >
-                        {zoneLabel}
-                      </span>
-                    </div>
                     <span
-                      data-testid="player-health-value"
-                      className={`inline-flex items-center gap-0.5 shrink-0 app-mono text-[9.5px] font-extrabold tabular-nums ${hpTextClass}`}
-                      title={`Darah: ${playerHealth}/${playerMaxHealth}`}
-                    >
-                      <Heart className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
-                      <span>{playerHealth}</span>
+                      className={`block h-full transition-[width,background-color] duration-150 ${hpFillClass}`}
+                      style={{ width: `${hpPercent}%` }}
+                    />
+                    <span data-testid="player-health-value" className="sr-only">
+                      {playerHealth}
                     </span>
                   </div>
-                </>
+                </div>
               );
             })()}
           </button>
@@ -1816,8 +1836,8 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           data-testid="gta-full-map-modal"
           role="dialog"
           aria-modal="true"
-          aria-label="Peta Kampus UNIKOM & Jl. Dipati Ukur"
-          className="pointer-events-auto fixed inset-0 z-40 app-ui select-none bg-[#11151c] overflow-hidden"
+          aria-label="Peta Dipatiukur District"
+          className="pointer-events-auto fixed inset-0 z-40 app-ui select-none bg-[#1b1c1d] overflow-hidden"
         >
           {/* Full-Bleed HiDPI Interactive Cartographic Canvas */}
           <div
@@ -2173,7 +2193,10 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                   Kamu
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block w-2 h-2 rotate-45 bg-[#f59e0b]" />
+                  <span
+                    className="inline-block w-2 h-2 rotate-45"
+                    style={{ backgroundColor: '#a855f7' }}
+                  />
                   GPS
                 </span>
                 <span className="inline-flex items-center gap-1.5">

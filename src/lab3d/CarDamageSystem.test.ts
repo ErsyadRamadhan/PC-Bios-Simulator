@@ -40,14 +40,22 @@ describe('CarDamageSystem', () => {
     let state = createInitialCarDamageState();
 
     // First heavy frontal hit on left side (-X in outer car space)
+    const midHit = evaluateCarImpact(createInitialCarDamageState(), 8.5, 'FRONT', 0);
+    expect(midHit.applied).toBe(true);
+    expect(midHit.cabinDamage).toBe(0);
+
     const hit1 = evaluateCarImpact(state, 12.5, 'FRONT', -0.45);
     state = hit1.nextState;
     expect(hit1.applied).toBe(true);
     expect(hit1.dentStrength).toBeGreaterThan(0.5);
     expect(hit1.integrityDelta).toBeGreaterThan(0);
-    expect(hit1.cabinDamage).toBeGreaterThan(0);
+    expect(hit1.cabinDamage).toBeGreaterThanOrEqual(1);
+    expect(hit1.cabinDamage).toBeLessThanOrEqual(4);
     expect(state.frontLeftLampBroken).toBe(true);
     expect(state.integrity).toBeLessThan(100);
+
+    const extremeHit = evaluateCarImpact(createInitialCarDamageState(), 25.0, 'FRONT', 0);
+    expect(extremeHit.cabinDamage).toBeLessThanOrEqual(8);
 
     // Repeated heavy frontal hits on right/center should break right lamp, crack windshield, and trigger hood smoke
     state = evaluateCarImpact(state, 12.5, 'FRONT', 0.45).nextState;

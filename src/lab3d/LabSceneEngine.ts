@@ -9159,8 +9159,8 @@ export class LabSceneEngine {
                   }
                 }
                 car.physics.speed *= 0.45;
-                if (trafficRes.hit.speed >= 5.5) {
-                  const cabinJolt = Math.max(4, Math.round(hitDamage * 0.35));
+                if (trafficRes.hit.speed >= 8.5) {
+                  const cabinJolt = Math.round(THREE.MathUtils.clamp(hitDamage * 0.1, 2, 7));
                   lab.applyPlayerDamage(cabinJolt, cause);
                   if (useLabStore.getState().playerWasted) {
                     soundEngine.playWastedSound();

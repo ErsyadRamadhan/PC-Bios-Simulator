@@ -9,6 +9,7 @@ interface GtaLoadingSlide {
   readonly charImage: string;
   readonly charAlt: string;
   readonly charSide: 'left' | 'right';
+  readonly charSizeClass: string;
   readonly bgMotionClass: 'gta-bg-drift-left' | 'gta-bg-drift-right';
   readonly charMotionClass: 'gta-char-drift-right' | 'gta-char-drift-left';
   readonly locationTag: string;
@@ -18,40 +19,69 @@ interface GtaLoadingSlide {
 
 export const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
   {
-    id: 'dipatiukur-biker',
-    bgImage: '/images/loading/gta-unikom-dipatiukur.jpg',
-    charImage: '/images/loading/char-biker-dago.png',
-    charAlt: 'Pengendara Kampus Dago Jl. Dipati Ukur',
-    charSide: 'left',
-    bgMotionClass: 'gta-bg-drift-left',
-    charMotionClass: 'gta-char-drift-right',
-    locationTag: 'JL. DIPATI UKUR · KAMPUS UNIKOM',
-    headline: 'LOOP DAGO - DIPATI UKUR 1:1',
-    tip: 'Jelajahi jaringan jalan asli Bandung dari Simpang Dago, Jl. Ir. H. Juanda, UNIKOM, UNPAD hingga RS Santo Borromeus dengan mobil atau motor.',
-  },
-  {
-    id: 'lab-bios-student',
-    bgImage: '/images/loading/gta-lab-bios.jpg',
-    charImage: '/images/loading/char-mahasiswa-bios.png',
-    charAlt: 'Mahasiswa Lab Hardware Komputer UNIKOM',
+    id: 'unikom-dipatiukur',
+    bgImage: '/images/loading/bg-unikom-dipatiukur.jpg',
+    charImage: '/images/loading/char-unikom-student.png',
+    charAlt: 'Mahasiswa UNIKOM di Jl. Dipati Ukur',
     charSide: 'right',
+    charSizeClass: 'h-[74vh] sm:h-[83vh] max-h-[820px] right-[6%] sm:right-[13%]',
     bgMotionClass: 'gta-bg-drift-right',
     charMotionClass: 'gta-char-drift-left',
+    locationTag: 'JL. DIPATI UKUR · KAMPUS UNIKOM',
+    headline: 'KAMPUS UNIKOM & KORIDOR DIPATI UKUR',
+    tip: 'Jelajahi kawasan asli Jl. Dipati Ukur dari Gedung Miracle, Smart Building, Kampus Dago, hingga jaringan jalan Bandung 1:1.',
+  },
+  {
+    id: 'warmindo-betuah-scoopy',
+    bgImage: '/images/loading/bg-warmindo-betuah.jpg',
+    charImage: '/images/loading/char-scoopy-duo.png',
+    charAlt: 'Mahasiswa UNIKOM boncengan Scoopy depan Warmindo Betuah',
+    charSide: 'left',
+    charSizeClass: 'h-[68vh] sm:h-[78vh] max-h-[780px] left-[3%] sm:left-[9%]',
+    bgMotionClass: 'gta-bg-drift-left',
+    charMotionClass: 'gta-char-drift-right',
+    locationTag: 'WARMINDO BETUAH · AKHBAR PRINT',
+    headline: 'NONGKRONG & MOTORAN DIPATI UKUR',
+    tip: 'Kendarai motor atau mobil keliling Bandung, mampir makan Indomie dan Es Teh di Warmindo Betuah, lalu buka peta penuh dengan tombol M.',
+  },
+  {
+    id: 'kelas-sore-kuliah',
+    bgImage: '/images/loading/bg-kelas-sore.jpg',
+    charImage: '/images/loading/char-kelas-nulis.png',
+    charAlt: 'Mahasiswa mencatat materi di ruang kelas UNIKOM',
+    charSide: 'left',
+    charSizeClass: 'h-[68vh] sm:h-[77vh] max-h-[770px] left-[4%] sm:left-[10%]',
+    bgMotionClass: 'gta-bg-drift-left',
+    charMotionClass: 'gta-char-drift-right',
     locationTag: 'LAB HARDWARE KOMPUTER · PC-01 s/d PC-16',
     headline: 'PRAKTIKUM AMI BIOS & WINDOWS 10',
     tip: 'Colokkan USB SanDisk, atur Boot Priority di AMI BIOS Setup Utility, lalu bagi partisi SSD 256 GB sepenuhnya lewat keyboard.',
   },
   {
-    id: 'warmindo-dago-crew',
-    bgImage: '/images/loading/gta-warmindo-dago.jpg',
-    charImage: '/images/loading/char-warmindo-crew.png',
-    charAlt: 'Mahasiswa Nongkrong Warmindo Betuah Bandung',
+    id: 'parkiran-dago-duo',
+    bgImage: '/images/loading/bg-parkiran-dago.jpg',
+    charImage: '/images/loading/char-duo-cosplay.png',
+    charAlt: 'Duo mahasiswa di parkiran Kampus Dago UNIKOM',
+    charSide: 'right',
+    charSizeClass: 'h-[72vh] sm:h-[81vh] max-h-[810px] right-[4%] sm:right-[10%]',
+    bgMotionClass: 'gta-bg-drift-right',
+    charMotionClass: 'gta-char-drift-left',
+    locationTag: 'PARKIRAN KAMPUS DAGO · HITS RADIO 103.9 FM',
+    headline: 'MULTIPLAYER KAMPUS & STUDIO RADIO',
+    tip: 'Berinteraksi dengan teman satu lab secara real-time, pakai emote 1-4, atau dengarkan siaran langsung Studio Hits Radio 103.9 FM.',
+  },
+  {
+    id: 'kelas-ngantuk',
+    bgImage: '/images/loading/bg-kelas-ngantuk.jpg',
+    charImage: '/images/loading/char-kelas-tidur.png',
+    charAlt: 'Mahasiswa tertidur di kursi ruang kelas UNIKOM',
     charSide: 'left',
+    charSizeClass: 'h-[66vh] sm:h-[75vh] max-h-[750px] left-[3%] sm:left-[9%]',
     bgMotionClass: 'gta-bg-drift-left',
     charMotionClass: 'gta-char-drift-right',
-    locationTag: 'WARMINDO BETUAH · HITS RADIO 103.9 FM',
-    headline: 'KULINER DIPATI UKUR & STUDIO RADIO',
-    tip: 'Pesan Indomie & Es Teh di Warmindo Betuah, ganti playlist Studio Hits Radio 103.9 FM, atau buka peta penuh Bandung dengan tombol M.',
+    locationTag: 'RUANG KELAS · KAMPUS DAGO UNIKOM',
+    headline: 'SIMULASI KELAS & SERVER RACK CISCO',
+    tip: 'Coba papan tulis interaktif, proyektor InFocus yang memantulkan layar PC, hingga konfigurasi VLAN di 42U Server Rack.',
   },
 ] as const;
 
@@ -424,10 +454,8 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
               width={900}
               height={1200}
               data-testid={isActive ? 'gta-loading-char-active' : undefined}
-              className={`absolute bottom-[46px] sm:bottom-[50px] h-[72vh] sm:h-[84vh] max-h-[840px] w-auto object-contain pointer-events-none drop-shadow-[0_14px_30px_rgba(0,0,0,0.78)] ${
-                slide.charSide === 'left'
-                  ? 'left-[4%] sm:left-[12%]'
-                  : 'right-[4%] sm:right-[11%]'
+              className={`absolute bottom-[46px] sm:bottom-[52px] w-auto object-contain object-bottom pointer-events-none drop-shadow-[0_14px_30px_rgba(0,0,0,0.78)] ${
+                slide.charSizeClass
               } ${isActive ? slide.charMotionClass : ''}`}
               draggable={false}
             />

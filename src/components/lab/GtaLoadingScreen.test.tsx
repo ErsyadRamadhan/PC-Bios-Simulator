@@ -101,13 +101,26 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
       />
     );
 
-    expect(GTA_LOADING_SLIDES.length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByTestId('gta-loading-bg-active')).toBeInTheDocument();
+    expect(GTA_LOADING_SLIDES).toHaveLength(5);
+    const bgSet = new Set(GTA_LOADING_SLIDES.map((s) => s.bgImage));
+    const charSet = new Set(GTA_LOADING_SLIDES.map((s) => s.charImage));
+    expect(bgSet.size).toBe(5);
+    expect(charSet.size).toBe(5);
+    for (const slide of GTA_LOADING_SLIDES) {
+      expect(slide.bgImage).toMatch(/^\/images\/loading\/bg-.*\.jpg$/);
+      expect(slide.charImage).toMatch(/^\/images\/loading\/char-.*\.png$/);
+    }
+
+    const firstBgSrc = screen.getByTestId('gta-loading-bg-active').getAttribute('src');
     expect(screen.getByTestId('gta-loading-char-active')).toBeInTheDocument();
     expect(screen.getByTestId('gta-loading-infobox')).toBeInTheDocument();
     expect(screen.getByTestId('gta-v-spinner')).toBeInTheDocument();
     expect(screen.getByText(/Loading Menyiapkan Aset 3D & Lalu Lintas/i)).toBeInTheDocument();
     expect(screen.getByText('(42%)')).toBeInTheDocument();
+
+    const nextBtn = screen.getByTestId('gta-loading-next-btn');
+    fireEvent.click(nextBtn);
+    expect(screen.getByTestId('gta-loading-bg-active').getAttribute('src')).not.toBe(firstBgSrc);
 
     const muteBtn = screen.getByTestId('gta-loading-mute-btn');
     expect(muteBtn.textContent).toContain('Music On');

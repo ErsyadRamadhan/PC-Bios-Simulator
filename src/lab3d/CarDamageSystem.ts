@@ -2,6 +2,14 @@ import * as THREE from 'three';
 
 export type CarDamageZone = 'FRONT' | 'REAR' | 'LEFT' | 'RIGHT';
 
+export type CarLampCorner = 'FL' | 'FR' | 'RL' | 'RR';
+
+export interface CarHoodBounds {
+  minZ: number;
+  maxZ: number;
+  hingeY: number;
+}
+
 export interface CarDamageState {
   integrity: number;
   zoneDamage: Record<CarDamageZone, number>;
@@ -37,6 +45,18 @@ export function createInitialCarDamageState(): CarDamageState {
     hoodOpenRatio: 0,
     hitCount: 0,
   };
+}
+
+export function getNewlyBrokenLampCorners(
+  prev: CarDamageState,
+  next: CarDamageState
+): CarLampCorner[] {
+  const out: CarLampCorner[] = [];
+  if (!prev.frontLeftLampBroken && next.frontLeftLampBroken) out.push('FL');
+  if (!prev.frontRightLampBroken && next.frontRightLampBroken) out.push('FR');
+  if (!prev.rearLeftLampBroken && next.rearLeftLampBroken) out.push('RL');
+  if (!prev.rearRightLampBroken && next.rearRightLampBroken) out.push('RR');
+  return out;
 }
 
 /**
@@ -211,6 +231,32 @@ function deterministicCreaseNoise(x: number, y: number, z: number): number {
 
 const MAX_CUMULATIVE_DENT = 0.42;
 
+function ensureFloat32PositionAttribute(
+  geo: THREE.BufferGeometry
+): THREE.BufferAttribute | undefined {
+  const attr = geo.attributes.position as
+    | THREE.BufferAttribute
+    | THREE.InterleavedBufferAttribute
+    | undefined;
+  if (!attr || attr.count === 0) return undefined;
+  if (
+    attr instanceof THREE.BufferAttribute &&
+    attr.array instanceof Float32Array &&
+    !attr.normalized
+  ) {
+    return attr;
+  }
+  const out = new Float32Array(attr.count * 3);
+  for (let i = 0; i < attr.count; i += 1) {
+    out[i * 3] = attr.getX(i);
+    out[i * 3 + 1] = attr.getY(i);
+    out[i * 3 + 2] = attr.getZ(i);
+  }
+  const fresh = new THREE.BufferAttribute(out, 3, false);
+  geo.setAttribute('position', fresh);
+  return fresh;
+}
+
 /**
  * Real-time 3D vertex crumple deformation ("penyok") on per-car bodywork BufferGeometries.
  * Operates in the GLB `holder` coordinate frame (+Z front, -Z rear, +X left, -X right, y=0 ground).
@@ -278,7 +324,7 @@ export function deformCarBodyGeometry(
 
   for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
     const geo = geometries[gIdx];
-    const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
+    const posAttr = ensureFloat32PositionAttribute(geo);
     if (!posAttr || posAttr.count === 0) continue;
 
     let orig = geo.userData.carOrigPositions as Float32Array | undefined;
@@ -304,8 +350,9 @@ export function deformCarBodyGeometry(
 
       const dx = vx - impX;
       const dy = vy - impY;
+      const effDy = dy * 0.72;
       const dz = vz - impZ;
-      const distSq = dx * dx + dy * dy + dz * dz;
+      const distSq = dx * dx + effDy * effDy + dz * dz;
       if (distSq >= radiusSq) continue;
 
       const dist = Math.sqrt(distSq);
@@ -350,6 +397,7 @@ export function deformCarBodyGeometry(
     if (geoChanged) {
       (posAttr.array as Float32Array).set(dentBase);
       geo.userData.carHoodAppliedAngle = -1;
+      geo.userData.carLampDetachMask = -1;
       posAttr.needsUpdate = true;
       geo.computeVertexNormals();
     }
@@ -371,14 +419,14 @@ export function applyHoodOpenDeformation(
   carHalfWidth = 0.92
 ): number {
   const clampedAngle = THREE.MathUtils.clamp(hoodOpenAngleRad, 0, 0.56);
-  const BIN_COUNT = 12;
+  const SLICE_COUNT = 28;
   let movedCount = 0;
 
   for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
     const geo = geometries[gIdx];
     if (geo.userData.carHoodEligible === false) continue;
 
-    const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
+    const posAttr = ensureFloat32PositionAttribute(geo);
     if (!posAttr || posAttr.count === 0) continue;
 
     const prevApplied = geo.userData.carHoodAppliedAngle as number | undefined;
@@ -410,25 +458,27 @@ export function applyHoodOpenDeformation(
       }
 
       const frontTipZ = Math.max(maxZ, carHalfLength * 0.85);
-      const computedZHinge = Math.max(carHalfLength * 0.26, frontTipZ * 0.26);
-      const zFrontCut = frontTipZ * 0.91;
-      const zSpan = Math.max(0.05, zFrontCut - computedZHinge);
-      const hoodHalfWidth = carHalfWidth * 0.64;
+      const zFrontCut = frontTipZ * 0.94;
+      const hoodHalfWidth = carHalfWidth * 0.66;
+      const centerStripHalfW = hoodHalfWidth * 0.62;
 
       const idxList: number[] = [];
       const wList: number[] = [];
+      let computedZHinge = Math.max(carHalfLength * 0.36, frontTipZ * 0.36);
       let computedYHinge = 0.86;
+      let maxSelZ = -Infinity;
 
       const fillBins = (bins: Float32Array, fallbackY: number): void => {
-        for (let b = 0; b < BIN_COUNT; b += 1) {
+        const len = bins.length;
+        for (let b = 0; b < len; b += 1) {
           if (Number.isFinite(bins[b])) continue;
           let found = fallbackY;
-          for (let d = 1; d < BIN_COUNT; d += 1) {
+          for (let d = 1; d < len; d += 1) {
             if (b - d >= 0 && Number.isFinite(bins[b - d])) {
               found = bins[b - d];
               break;
             }
-            if (b + d < BIN_COUNT && Number.isFinite(bins[b + d])) {
+            if (b + d < len && Number.isFinite(bins[b + d])) {
               found = bins[b + d];
               break;
             }
@@ -438,11 +488,11 @@ export function applyHoodOpenDeformation(
       };
 
       if (geo.index === null) {
-        // Non-indexed path (all batched GLB car meshes): select strictly at triangle granularity
+        // Non-indexed path (all baked GLB car meshes): detect windshield gap strictly in center strip
         const triCount = Math.floor(posAttr.count / 3);
         let frontMaxY = -Infinity;
 
-        // Pass 1: measure true hood crown height strictly ahead of the windshield
+        // Pass 1: measure true hood crown height strictly in center nose region ahead of windshield
         for (let t = 0; t < triCount; t += 1) {
           const b0 = t * 9;
           const x0 = orig[b0];
@@ -465,21 +515,57 @@ export function applyHoodOpenDeformation(
           const ny = ez1 * ex2 - ex1 * ez2;
           const nz = ex1 * ey2 - ey1 * ex2;
           const nLen = Math.hypot(nx, ny, nz);
-          if (nLen <= 1e-8) continue;
-          if (ny / nLen < 0.58) continue;
+          if (nLen <= 1e-8 || ny / nLen < 0.58) continue;
 
           const cx = (x0 + x1 + x2) / 3;
           const cy = (y0 + y1 + y2) / 3;
           const cz = (z0 + z1 + z2) / 3;
-          if (cz >= frontTipZ * 0.42 && cz <= zFrontCut && Math.abs(cx) <= hoodHalfWidth * 0.85) {
+          if (cz >= frontTipZ * 0.58 && cz <= frontTipZ * 0.92 && Math.abs(cx) <= centerStripHalfW) {
             if (cy > frontMaxY) frontMaxY = cy;
           }
         }
 
+        if (!Number.isFinite(frontMaxY)) {
+          for (let t = 0; t < triCount; t += 1) {
+            const b0 = t * 9;
+            const x0 = orig[b0];
+            const y0 = orig[b0 + 1];
+            const z0 = orig[b0 + 2];
+            const x1 = orig[b0 + 3];
+            const y1 = orig[b0 + 4];
+            const z1 = orig[b0 + 5];
+            const x2 = orig[b0 + 6];
+            const y2 = orig[b0 + 7];
+            const z2 = orig[b0 + 8];
+
+            const ex1 = x1 - x0;
+            const ey1 = y1 - y0;
+            const ez1 = z1 - z0;
+            const ex2 = x2 - x0;
+            const ey2 = y2 - y0;
+            const ez2 = z2 - z0;
+            const nx = ey1 * ez2 - ez1 * ey2;
+            const ny = ez1 * ex2 - ex1 * ez2;
+            const nz = ex1 * ey2 - ey1 * ex2;
+            const nLen = Math.hypot(nx, ny, nz);
+            if (nLen <= 1e-8 || ny / nLen < 0.58) continue;
+
+            const cx = (x0 + x1 + x2) / 3;
+            const cy = (y0 + y1 + y2) / 3;
+            const cz = (z0 + z1 + z2) / 3;
+            if (cz >= frontTipZ * 0.42 && cz <= zFrontCut && Math.abs(cx) <= hoodHalfWidth * 0.85) {
+              if (cy > frontMaxY) frontMaxY = cy;
+            }
+          }
+        }
+
         if (Number.isFinite(frontMaxY)) {
-          // Pass 2: build per-Z-slice top-skin envelope so lower panels underneath are strictly excluded
-          const binTopY = new Float32Array(BIN_COUNT);
-          binTopY.fill(-Infinity);
+          // Pass 2: build center-strip windshield-gap detector + per-Z-slice top-skin envelope
+          const searchMinZ = frontTipZ * 0.28;
+          const searchSpan = Math.max(0.1, zFrontCut - searchMinZ);
+          const centerSliceHasTri = new Uint8Array(SLICE_COUNT);
+          const sliceTopY = new Float32Array(SLICE_COUNT);
+          sliceTopY.fill(-Infinity);
 
           for (let t = 0; t < triCount; t += 1) {
             const b0 = t * 9;
@@ -508,25 +594,49 @@ export function applyHoodOpenDeformation(
             const cx = (x0 + x1 + x2) / 3;
             const cy = (y0 + y1 + y2) / 3;
             const cz = (z0 + z1 + z2) / 3;
+            const maxTriY = Math.max(y0, y1, y2);
             if (
-              cz <= computedZHinge ||
+              cz < searchMinZ ||
               cz > zFrontCut ||
               Math.abs(cx) > hoodHalfWidth ||
-              cy > frontMaxY + 0.08
+              maxTriY > frontMaxY + 0.08 ||
+              cy < frontMaxY - 0.28
             ) {
               continue;
             }
-            const bin = Math.min(
-              BIN_COUNT - 1,
-              Math.max(0, Math.floor(((cz - computedZHinge) / zSpan) * BIN_COUNT))
+            const minTriZ = Math.min(z0, z1, z2);
+            const maxTriZ = Math.max(z0, z1, z2);
+            const s0 = Math.max(0, Math.floor(((minTriZ - searchMinZ) / searchSpan) * SLICE_COUNT));
+            const s1 = Math.min(
+              SLICE_COUNT - 1,
+              Math.floor(((maxTriZ - searchMinZ) / searchSpan) * SLICE_COUNT)
             );
-            if (cy > binTopY[bin]) binTopY[bin] = cy;
+            for (let s = s0; s <= s1; s += 1) {
+              if (cy > sliceTopY[s]) sliceTopY[s] = cy;
+              if (Math.abs(cx) <= centerStripHalfW) centerSliceHasTri[s] = 1;
+            }
           }
 
-          fillBins(binTopY, frontMaxY);
-          computedYHinge = binTopY[0];
+          let startSlice = Math.floor(SLICE_COUNT * 0.72);
+          while (startSlice < SLICE_COUNT - 1 && !centerSliceHasTri[startSlice]) {
+            startSlice += 1;
+          }
+          let rearSlice = startSlice;
+          let emptyRun = 0;
+          for (let s = startSlice; s >= 0; s -= 1) {
+            if (centerSliceHasTri[s]) {
+              rearSlice = s;
+              emptyRun = 0;
+            } else {
+              emptyRun += 1;
+              if (emptyRun >= 2) break;
+            }
+          }
+          const detectedRearZ = searchMinZ + (rearSlice / SLICE_COUNT) * searchSpan;
+          fillBins(sliceTopY, frontMaxY);
 
-          // Pass 3: select ONLY upward-facing top-skin hood triangles
+          // Pass 3: select ONLY upward-facing top-skin hood triangles ahead of windshield gap
+          let minSelZ = Infinity;
           for (let t = 0; t < triCount; t += 1) {
             const b0 = t * 9;
             const x0 = orig[b0];
@@ -558,12 +668,13 @@ export function applyHoodOpenDeformation(
             const maxTriZ = Math.max(z0, z1, z2);
             const maxTriAbsX = Math.max(Math.abs(x0), Math.abs(x1), Math.abs(x2));
             const minTriY = Math.min(y0, y1, y2);
+            const maxTriY = Math.max(y0, y1, y2);
 
             if (
-              cz <= computedZHinge ||
-              minTriZ < computedZHinge - 0.06 ||
+              cz < detectedRearZ ||
+              minTriZ < detectedRearZ - 0.04 ||
               cz > zFrontCut ||
-              maxTriZ > frontTipZ * 0.95
+              maxTriZ > frontTipZ * 0.96
             ) {
               continue;
             }
@@ -571,23 +682,48 @@ export function applyHoodOpenDeformation(
               continue;
             }
 
-            const bin = Math.min(
-              BIN_COUNT - 1,
-              Math.max(0, Math.floor(((cz - computedZHinge) / zSpan) * BIN_COUNT))
+            const s = Math.min(
+              SLICE_COUNT - 1,
+              Math.max(0, Math.floor(((cz - searchMinZ) / searchSpan) * SLICE_COUNT))
             );
-            const localTopY = binTopY[bin];
+            const localTopY = sliceTopY[s];
             if (
-              cy < localTopY - 0.065 ||
-              minTriY < localTopY - 0.11 ||
+              cy < localTopY - 0.075 ||
+              minTriY < localTopY - 0.12 ||
               cy < frontMaxY - 0.26 ||
-              cy > frontMaxY + 0.07
+              maxTriY > frontMaxY + 0.08
             ) {
               continue;
             }
 
             const vBase = t * 3;
             idxList.push(vBase, vBase + 1, vBase + 2);
-            wList.push(1, 1, 1);
+            if (minTriZ < minSelZ) minSelZ = minTriZ;
+            if (maxTriZ > maxSelZ) maxSelZ = maxTriZ;
+          }
+
+          if (idxList.length > 0 && Number.isFinite(minSelZ)) {
+            computedZHinge = minSelZ;
+            let hYSum = 0;
+            let hYCnt = 0;
+            for (let k = 0; k < idxList.length; k += 1) {
+              const i3 = idxList[k] * 3;
+              const oz = orig[i3 + 2];
+              if (oz <= minSelZ + 0.08) {
+                hYSum += orig[i3 + 1];
+                hYCnt += 1;
+              }
+            }
+            computedYHinge = hYCnt > 0 ? hYSum / hYCnt : frontMaxY;
+            for (let k = 0; k < idxList.length; k += 1) {
+              const oz = orig[idxList[k] * 3 + 2];
+              wList.push(THREE.MathUtils.clamp((oz - computedZHinge) / 0.06, 0, 1));
+            }
+            geo.userData.carHoodBounds = {
+              minZ: computedZHinge,
+              maxZ: maxSelZ,
+              hingeY: computedYHinge,
+            } satisfies CarHoodBounds;
           }
         }
       } else {
@@ -597,6 +733,8 @@ export function applyHoodOpenDeformation(
         }
         const normAttr = geo.attributes.normal as THREE.BufferAttribute | undefined;
         let frontMaxY = -Infinity;
+        const idxSearchMinZ = Math.max(carHalfLength * 0.36, frontTipZ * 0.36);
+        const zSpan = Math.max(0.05, zFrontCut - idxSearchMinZ);
 
         for (let i = 0; i < posAttr.count; i += 1) {
           const ny = normAttr ? normAttr.getY(i) : 0;
@@ -610,7 +748,7 @@ export function applyHoodOpenDeformation(
         }
 
         if (Number.isFinite(frontMaxY)) {
-          const binTopY = new Float32Array(BIN_COUNT);
+          const binTopY = new Float32Array(SLICE_COUNT);
           binTopY.fill(-Infinity);
 
           for (let i = 0; i < posAttr.count; i += 1) {
@@ -620,7 +758,7 @@ export function applyHoodOpenDeformation(
             const oy = orig[i * 3 + 1];
             const oz = orig[i * 3 + 2];
             if (
-              oz <= computedZHinge ||
+              oz < idxSearchMinZ ||
               oz > zFrontCut ||
               Math.abs(ox) > hoodHalfWidth ||
               oy > frontMaxY + 0.08
@@ -628,14 +766,14 @@ export function applyHoodOpenDeformation(
               continue;
             }
             const bin = Math.min(
-              BIN_COUNT - 1,
-              Math.max(0, Math.floor(((oz - computedZHinge) / zSpan) * BIN_COUNT))
+              SLICE_COUNT - 1,
+              Math.max(0, Math.floor(((oz - idxSearchMinZ) / zSpan) * SLICE_COUNT))
             );
             if (oy > binTopY[bin]) binTopY[bin] = oy;
           }
 
           fillBins(binTopY, frontMaxY);
-          computedYHinge = binTopY[0];
+          let minSelZ = Infinity;
 
           for (let i = 0; i < posAttr.count; i += 1) {
             const ny = normAttr ? normAttr.getY(i) : 0;
@@ -643,19 +781,43 @@ export function applyHoodOpenDeformation(
             const ox = orig[i * 3];
             const oy = orig[i * 3 + 1];
             const oz = orig[i * 3 + 2];
-            if (oz <= computedZHinge || oz > zFrontCut || Math.abs(ox) >= hoodHalfWidth) {
+            if (oz < idxSearchMinZ || oz > zFrontCut || Math.abs(ox) >= hoodHalfWidth) {
               continue;
             }
             const bin = Math.min(
-              BIN_COUNT - 1,
-              Math.max(0, Math.floor(((oz - computedZHinge) / zSpan) * BIN_COUNT))
+              SLICE_COUNT - 1,
+              Math.max(0, Math.floor(((oz - idxSearchMinZ) / zSpan) * SLICE_COUNT))
             );
             const localTopY = binTopY[bin];
             if (oy < localTopY - 0.065 || oy < frontMaxY - 0.26 || oy > frontMaxY + 0.07) {
               continue;
             }
             idxList.push(i);
-            wList.push(1);
+            if (oz < minSelZ) minSelZ = oz;
+            if (oz > maxSelZ) maxSelZ = oz;
+          }
+
+          if (idxList.length > 0 && Number.isFinite(minSelZ)) {
+            computedZHinge = minSelZ;
+            let hYSum = 0;
+            let hYCnt = 0;
+            for (let k = 0; k < idxList.length; k += 1) {
+              const i3 = idxList[k] * 3;
+              if (orig[i3 + 2] <= minSelZ + 0.08) {
+                hYSum += orig[i3 + 1];
+                hYCnt += 1;
+              }
+            }
+            computedYHinge = hYCnt > 0 ? hYSum / hYCnt : frontMaxY;
+            for (let k = 0; k < idxList.length; k += 1) {
+              const oz = orig[idxList[k] * 3 + 2];
+              wList.push(THREE.MathUtils.clamp((oz - computedZHinge) / 0.06, 0, 1));
+            }
+            geo.userData.carHoodBounds = {
+              minZ: computedZHinge,
+              maxZ: maxSelZ,
+              hingeY: computedYHinge,
+            } satisfies CarHoodBounds;
           }
         }
       }
@@ -711,13 +873,116 @@ export function applyHoodOpenDeformation(
 }
 
 /**
+ * Cleanly detaches ("copot") broken headlight/taillight corner triangles on geometries
+ * tagged `carLampCluster = true` so shattered lamps never float in front of a crushed bumper.
+ * Unbroken lamps remain at their exact `dentBase` coordinates; `orig` stays intact for repair.
+ */
+export function applyBrokenLampDetachment(
+  geometries: readonly THREE.BufferGeometry[],
+  damageState: Pick<
+    CarDamageState,
+    'frontLeftLampBroken' | 'frontRightLampBroken' | 'rearLeftLampBroken' | 'rearRightLampBroken'
+  >,
+  carHalfLength = 2.18,
+  _carHalfWidth = 0.92
+): number {
+  const fl = damageState.frontLeftLampBroken;
+  const fr = damageState.frontRightLampBroken;
+  const rl = damageState.rearLeftLampBroken;
+  const rr = damageState.rearRightLampBroken;
+  const mask = (fl ? 1 : 0) | (fr ? 2 : 0) | (rl ? 4 : 0) | (rr ? 8 : 0);
+  const zThresh = carHalfLength * 0.62;
+  const sideX = 0.14;
+  const maxLampY = 1.46;
+  let detachedCount = 0;
+
+  const isCornerBroken = (cx: number, cy: number, cz: number): boolean => {
+    if (cy > maxLampY) return false;
+    if (cz >= zThresh) {
+      return (fl && fr) || (fl && cx > sideX) || (fr && cx < -sideX);
+    }
+    if (cz <= -zThresh) {
+      return (rl && rr) || (rl && cx > sideX) || (rr && cx < -sideX);
+    }
+    return false;
+  };
+
+  for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
+    const geo = geometries[gIdx];
+    if (geo.userData.carLampCluster !== true) continue;
+
+    const posAttr = ensureFloat32PositionAttribute(geo);
+    if (!posAttr || posAttr.count === 0) continue;
+
+    if (geo.userData.carLampDetachMask === mask) continue;
+
+    let orig = geo.userData.carOrigPositions as Float32Array | undefined;
+    if (!orig || orig.length !== posAttr.array.length) {
+      orig = new Float32Array(posAttr.array as ArrayLike<number>);
+      geo.userData.carOrigPositions = orig;
+    }
+    let dentBase = geo.userData.carDentPositions as Float32Array | undefined;
+    if (!dentBase || dentBase.length !== posAttr.array.length) {
+      dentBase = new Float32Array(orig);
+      geo.userData.carDentPositions = dentBase;
+    }
+
+    const arr = posAttr.array as Float32Array;
+    arr.set(dentBase);
+
+    if (mask !== 0) {
+      if (geo.index === null) {
+        const triCount = Math.floor(posAttr.count / 3);
+        for (let t = 0; t < triCount; t += 1) {
+          const b0 = t * 9;
+          const ocx = (orig[b0] + orig[b0 + 3] + orig[b0 + 6]) / 3;
+          const ocy = (orig[b0 + 1] + orig[b0 + 4] + orig[b0 + 7]) / 3;
+          const ocz = (orig[b0 + 2] + orig[b0 + 5] + orig[b0 + 8]) / 3;
+          if (!isCornerBroken(ocx, ocy, ocz)) continue;
+          const rx = ocx * 0.88;
+          const ry = Math.max(0.35, ocy - 0.04);
+          const rz = ocz * 0.88;
+          arr[b0] = rx;
+          arr[b0 + 1] = ry;
+          arr[b0 + 2] = rz;
+          arr[b0 + 3] = rx;
+          arr[b0 + 4] = ry;
+          arr[b0 + 5] = rz;
+          arr[b0 + 6] = rx;
+          arr[b0 + 7] = ry;
+          arr[b0 + 8] = rz;
+          detachedCount += 1;
+        }
+      } else {
+        for (let i = 0; i < posAttr.count; i += 1) {
+          const i3 = i * 3;
+          const ox = orig[i3];
+          const oy = orig[i3 + 1];
+          const oz = orig[i3 + 2];
+          if (!isCornerBroken(ox, oy, oz)) continue;
+          arr[i3] = ox * 0.88;
+          arr[i3 + 1] = Math.max(0.35, oy - 0.04);
+          arr[i3 + 2] = oz * 0.88;
+          detachedCount += 1;
+        }
+      }
+    }
+
+    geo.userData.carLampDetachMask = mask;
+    posAttr.needsUpdate = true;
+  }
+
+  return detachedCount;
+}
+
+/**
  * Restores all deformed car bodywork vertices and hood hinge back to exact original factory positions.
  */
 export function repairCarBodyGeometry(geometries: readonly THREE.BufferGeometry[]): void {
   for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
     const geo = geometries[gIdx];
     const orig = geo.userData.carOrigPositions as Float32Array | undefined;
-    const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
+    const posAttr = ensureFloat32PositionAttribute(geo);
     if (!orig || !posAttr || orig.length !== posAttr.array.length) continue;
     (posAttr.array as Float32Array).set(orig);
     const dentBase = geo.userData.carDentPositions as Float32Array | undefined;
@@ -725,6 +990,7 @@ export function repairCarBodyGeometry(geometries: readonly THREE.BufferGeometry[
       dentBase.set(orig);
     }
     geo.userData.carHoodAppliedAngle = 0;
+    geo.userData.carLampDetachMask = 0;
     posAttr.needsUpdate = true;
     geo.computeVertexNormals();
   }
@@ -732,6 +998,8 @@ export function repairCarBodyGeometry(geometries: readonly THREE.BufferGeometry[
 
 export interface CarCrashEffectsHandle {
   triggerImpactBurst: (zone: CarDamageZone, localOffsetX: number, strength: number) => void;
+  triggerLampDetachBurst: (corners: readonly CarLampCorner[]) => void;
+  syncHoodBounds: (bounds: CarHoodBounds) => void;
   syncDamageVisuals: (state: CarDamageState) => void;
   update: (dtSec: number, carSpeed: number) => number;
   getHoodAngleRad: () => number;
@@ -886,6 +1154,39 @@ export function createCarCrashEffects(
     sparks.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.5 });
   }
 
+  // Lightweight broken headlight/taillight lens & housing shard pool (0 draw calls when intact!)
+  const lampShardGeo = new THREE.BoxGeometry(0.085, 0.048, 0.065);
+  geos.push(lampShardGeo);
+  const frontGlassShardMat = new THREE.MeshStandardMaterial({
+    color: 0xdbeafe,
+    roughness: 0.15,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.78,
+  });
+  const rearLensShardMat = new THREE.MeshStandardMaterial({
+    color: 0xdc2626,
+    roughness: 0.18,
+    metalness: 0.12,
+    transparent: true,
+    opacity: 0.82,
+  });
+  const housingShardMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    roughness: 0.5,
+    metalness: 0.45,
+  });
+  mats.push(frontGlassShardMat, rearLensShardMat, housingShardMat);
+
+  const lampShards: SparkParticle[] = [];
+  for (let i = 0; i < 12; i += 1) {
+    const mesh = new THREE.Mesh(lampShardGeo, i % 3 === 0 ? housingShardMat : frontGlassShardMat);
+    mesh.visible = false;
+    fxGroup.add(mesh);
+    lampShards.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.9 });
+  }
+  let lampShardCursor = 0;
+
   // Soft camera-facing billowing smoke sprites (12 sprites = 24 tris total vs 288 tris for dodecahedrons!)
   const smokeTex = getSharedSmokePuffTexture();
   const smokePuffs: SmokePuff[] = [];
@@ -1016,6 +1317,59 @@ export function createCarCrashEffects(
       }
     },
 
+    triggerLampDetachBurst: (corners) => {
+      if (corners.length === 0) return;
+      const rightSign = -forwardSign;
+      const shardsPerCorner = corners.length > 1 ? 5 : 6;
+      for (let c = 0; c < corners.length; c += 1) {
+        const corner = corners[c];
+        const isFront = corner === 'FL' || corner === 'FR';
+        const isRight = corner === 'FR' || corner === 'RR';
+        const ox = (isRight ? 1 : -1) * rightSign * 0.66;
+        const oy = 0.72;
+        const oz = (isFront ? 1 : -1) * forwardSign * carHalfLength * 0.95;
+        const nx = (isRight ? 1 : -1) * rightSign;
+        const nz = (isFront ? 1 : -1) * forwardSign;
+        const lensMat = isFront ? frontGlassShardMat : rearLensShardMat;
+
+        for (let k = 0; k < shardsPerCorner; k += 1) {
+          const sh = lampShards[lampShardCursor % lampShards.length];
+          lampShardCursor += 1;
+          const a1 = ((lampShardCursor * 67) % 100) / 100 - 0.5;
+          const a2 = ((lampShardCursor * 43) % 100) / 100;
+          sh.mesh.material = k % 3 === 0 ? housingShardMat : lensMat;
+          sh.mesh.position.set(ox + a1 * 0.16, oy + (a2 - 0.35) * 0.16, oz + a1 * 0.1);
+          sh.vx = nx * (1.5 + a2 * 2.4) + a1 * 2.2;
+          sh.vy = 1.4 + a2 * 2.6;
+          sh.vz = nz * (2.2 + a2 * 3.1) + a1 * 1.4;
+          sh.maxLife = 0.65 + a2 * 0.5;
+          sh.life = sh.maxLife;
+          sh.mesh.scale.set(0.85 + a2 * 0.55, 0.75 + a2 * 0.5, 0.8 + a2 * 0.45);
+          sh.mesh.visible = true;
+        }
+      }
+    },
+
+    syncHoodBounds: (bounds) => {
+      if (
+        !Number.isFinite(bounds.minZ) ||
+        !Number.isFinite(bounds.maxZ) ||
+        !Number.isFinite(bounds.hingeY)
+      ) {
+        return;
+      }
+      const hoodLen = Math.max(0.45, bounds.maxZ - bounds.minZ);
+      const zMid = (bounds.minZ + bounds.maxZ) * 0.5;
+      const topY = Math.min(bounds.hingeY - 0.05, 1.05);
+      const floorY = Math.max(0.42, topY - 0.24);
+      const scaleZ = THREE.MathUtils.clamp((hoodLen * 0.78) / Math.max(0.3, carHalfLength * 0.48), 0.55, 1.2);
+      bayFloor.scale.set(1, 1, scaleZ);
+      bayFloor.position.set(0, floorY, forwardSign * zMid);
+      engineBlock.position.set(0, floorY + 0.11, forwardSign * (zMid - hoodLen * 0.04));
+      intakeRail.position.set(0, Math.min(topY - 0.02, floorY + 0.21), forwardSign * (zMid - hoodLen * 0.12));
+      radiator.position.set(0, floorY + 0.09, forwardSign * (bounds.maxZ - 0.14));
+    },
+
     syncDamageVisuals: (state) => {
       crackMesh.visible = state.windshieldCracked && Boolean(crackTex);
       smokeIntensity = state.hoodSmokeIntensity;
@@ -1033,6 +1387,12 @@ export function createCarCrashEffects(
           p.life = 0;
           p.mat.opacity = 0;
           p.sprite.visible = false;
+        }
+      }
+      if (state.hitCount === 0) {
+        for (const sh of lampShards) {
+          sh.life = 0;
+          sh.mesh.visible = false;
         }
       }
     },
@@ -1077,6 +1437,32 @@ export function createCarCrashEffects(
         sp.mesh.rotation.x += dt * 12;
         sp.mesh.rotation.y += dt * 9;
         sp.mesh.scale.setScalar(Math.max(0.15, sp.life / sp.maxLife));
+      }
+
+      // Update detached broken lamp lens & housing shards
+      for (let i = 0; i < lampShards.length; i += 1) {
+        const sh = lampShards[i];
+        if (sh.life <= 0) continue;
+        sh.life -= dt;
+        if (sh.life <= 0) {
+          sh.mesh.visible = false;
+          continue;
+        }
+        sh.vy -= 11.5 * dt;
+        sh.mesh.position.x += sh.vx * dt;
+        sh.mesh.position.y += sh.vy * dt;
+        sh.mesh.position.z += sh.vz * dt;
+        if (sh.mesh.position.y < 0.04) {
+          sh.mesh.position.y = 0.04;
+          sh.vy *= -0.32;
+          sh.vx *= 0.62;
+          sh.vz *= 0.62;
+        }
+        sh.mesh.rotation.x += dt * 10;
+        sh.mesh.rotation.z += dt * 8;
+        if (sh.life < 0.2) {
+          sh.mesh.scale.setScalar(Math.max(0.1, sh.life / 0.2));
+        }
       }
 
       // Emit & animate soft billowing hood smoke when engine/front damaged

@@ -14,6 +14,8 @@ export interface StaticBatchOptions {
   reversible?: boolean;
   /** Minimum meshes per material bucket to bake/merge into root-local space (defaults to 2; set 1 for GLB cars so single-mesh panels are baked too) */
   minBucketSize?: number;
+  /** When true, also normalize/bake transparent materials into root-local space (grouped by material & renderOrder) */
+  includeTransparent?: boolean;
 }
 
 export interface StaticBatchResult {
@@ -265,6 +267,7 @@ export function batchStaticMeshes(
     material: THREE.Material;
     castShadow: boolean;
     receiveShadow: boolean;
+    renderOrder: number;
     needsUv: boolean;
     meshes: THREE.Mesh[];
   }
@@ -272,6 +275,7 @@ export function batchStaticMeshes(
   const buckets = new Map<string, Bucket>();
 
   const includeNamed = Boolean(options.includeNamedMeshes);
+  const includeTransparent = Boolean(options.includeTransparent);
   const walk = (node: THREE.Object3D) => {
     if (excludedSubtreeSet.has(node) || !node.visible) return;
     if (
@@ -287,19 +291,20 @@ export function batchStaticMeshes(
       !node.userData?.noBatch
     ) {
       const mat = node.material;
-      // Skip custom ShaderMaterials (wind sway, water, portal shimmer, etc.) and transparent materials (preserve painter's depth order)
-      if (!(mat instanceof THREE.ShaderMaterial) && !mat.transparent) {
+      // Skip custom ShaderMaterials (wind sway, water, portal shimmer, etc.) and transparent materials unless explicitly requested
+      if (!(mat instanceof THREE.ShaderMaterial) && (includeTransparent || !mat.transparent)) {
         const std = mat as THREE.MeshStandardMaterial;
         const needsUv = Boolean(
           std.map || std.bumpMap || std.normalMap || std.roughnessMap || std.alphaMap || std.emissiveMap
         );
-        const key = `${mat.uuid}|${node.castShadow ? 1 : 0}|${node.receiveShadow ? 1 : 0}`;
+        const key = `${mat.uuid}|${node.castShadow ? 1 : 0}|${node.receiveShadow ? 1 : 0}|${node.renderOrder}`;
         let bucket = buckets.get(key);
         if (!bucket) {
           bucket = {
             material: mat,
             castShadow: node.castShadow,
             receiveShadow: node.receiveShadow,
+            renderOrder: node.renderOrder,
             needsUv,
             meshes: [],
           };
@@ -341,13 +346,15 @@ export function batchStaticMeshes(
       }
     }
 
-    if (prepared.length < 2) {
+    if (prepared.length < minBucketSize) {
       for (const g of prepared) g.dispose();
       continue;
     }
 
-    const merged = mergeGeometries(prepared, false);
-    for (const g of prepared) g.dispose();
+    const merged = prepared.length === 1 ? prepared[0] : mergeGeometries(prepared, false);
+    if (prepared.length > 1) {
+      for (const g of prepared) g.dispose();
+    }
     if (!merged) continue;
 
     merged.computeBoundingBox();
@@ -357,6 +364,7 @@ export function batchStaticMeshes(
     batchMesh.name = `${prefix}-${batchIndex++}`;
     batchMesh.castShadow = bucket.castShadow;
     batchMesh.receiveShadow = bucket.receiveShadow;
+    batchMesh.renderOrder = bucket.renderOrder;
     batchMesh.matrixAutoUpdate = false;
     batchMesh.updateMatrix();
     root.add(batchMesh);

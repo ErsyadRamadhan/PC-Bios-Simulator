@@ -1,21 +1,28 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 import {
+  applyBrokenLampDetachment,
   applyHoodOpenDeformation,
   classifyWorldImpactZone,
   computeClosestPointOnCarObb,
   createInitialCarDamageState,
   deformCarBodyGeometry,
   evaluateCarImpact,
+  getNewlyBrokenLampCorners,
   repairCarBodyGeometry,
 } from './CarDamageSystem';
+import { batchStaticMeshes } from './scenePerfUtils';
 import {
+  CAR_VARIANT_PROFILES,
   createDrivableCarVisual,
   createOpenSourceCarManager,
   damageWorldCarAtPoint,
   findNearestWorldCrashableCar,
   repairWorldCarById,
   updateWorldCrashedCars,
+  type OpenSourceCarVariant,
 } from './OpenSourceCarLoader';
 
 describe('CarDamageSystem', () => {
@@ -230,13 +237,19 @@ describe('CarDamageSystem', () => {
     const grilleBefore = new Float32Array(grilleVerts);
 
     const moved = applyHoodOpenDeformation([paintGeo, grilleGeo], 0.45, 2.1, 0.9);
-    expect(moved).toBe(6); // Exactly the 2 top hood triangles (6 vertices)
+    // The 3 front hood vertices at z = 1.7 lift upward while the 3 rear hinge vertices at z = 0.8 stay pinned (0mm gap)
+    expect(moved).toBe(3);
 
     const pPos = paintGeo.getAttribute('position') as THREE.BufferAttribute;
-    // Top hood vertices (0..5) must lift upward
     let hoodLift = 0;
     for (let i = 0; i < 6; i += 1) {
-      hoodLift = Math.max(hoodLift, pPos.getY(i) - paintBefore[i * 3 + 1]);
+      if (paintBefore[i * 3 + 2] <= 0.82) {
+        // Rear hinge seam must stay 100% attached to the body cowl
+        expect(pPos.getY(i)).toBeCloseTo(paintBefore[i * 3 + 1], 4);
+        expect(pPos.getZ(i)).toBeCloseTo(paintBefore[i * 3 + 2], 4);
+      } else {
+        hoodLift = Math.max(hoodLift, pPos.getY(i) - paintBefore[i * 3 + 1]);
+      }
     }
     expect(hoodLift).toBeGreaterThan(0.25);
 
@@ -379,5 +392,316 @@ describe('CarDamageSystem', () => {
     expect(rearRightMoved).toBeGreaterThan(0);
     expect(frontRightMoved).toBe(0);
     geo.dispose();
+  });
+
+  it('bakes single-mesh quantized opaque and transparent meshes into Float32 root space for denting', () => {
+    const holder = new THREE.Group();
+    const childGroup = new THREE.Group();
+    childGroup.scale.setScalar(2.0);
+    holder.add(childGroup);
+
+    // Normalized Int16Array quantized front bumper quad at local z = 1.0 (holder z = 2.0)
+    const quantize = (v: number) => Math.round(v * 32767);
+    const opaqueGeo = new THREE.BufferGeometry();
+    opaqueGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(
+        new Int16Array([
+          quantize(-0.3), quantize(0.35), quantize(1.0),
+          quantize(0.3), quantize(0.35), quantize(1.0),
+          quantize(0.0), quantize(0.55), quantize(1.0),
+        ]),
+        3,
+        true
+      )
+    );
+    const transGeo = new THREE.BufferGeometry();
+    transGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(
+        new Int16Array([
+          quantize(0.25), quantize(0.35), quantize(1.0),
+          quantize(0.38), quantize(0.35), quantize(1.0),
+          quantize(0.31), quantize(0.45), quantize(1.0),
+        ]),
+        3,
+        true
+      )
+    );
+
+    const opaqueMat = new THREE.MeshStandardMaterial({ color: 0x112233 });
+    const transMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.4,
+    });
+    const opaqueMesh = new THREE.Mesh(opaqueGeo, opaqueMat);
+    opaqueMesh.name = 'SingleOpaquePaint';
+    const transMesh = new THREE.Mesh(transGeo, transMat);
+    transMesh.name = 'SingleTransparentLens';
+    transMesh.renderOrder = 3;
+    childGroup.add(opaqueMesh, transMesh);
+
+    const batch = batchStaticMeshes(holder, {
+      includeNamedMeshes: true,
+      includeTransparent: true,
+      minBucketSize: 1,
+      batchNamePrefix: 'TestCarBatch',
+    });
+
+    expect(batch.mergedGeometries.length).toBe(2);
+    expect(batch.mergedMeshes.find((m) => m.material === transMat)?.renderOrder).toBe(3);
+    for (const g of batch.mergedGeometries) {
+      const pos = g.getAttribute('position') as THREE.BufferAttribute;
+      expect(pos.array).toBeInstanceOf(Float32Array);
+      expect(pos.normalized).toBe(false);
+    }
+
+    const deformed = deformCarBodyGeometry(batch.mergedGeometries, 'FRONT', 0, 0.85, 2.1, 0.9);
+    expect(deformed).toBe(6);
+
+    batch.dispose();
+    opaqueGeo.dispose();
+    transGeo.dispose();
+    opaqueMat.dispose();
+    transMat.dispose();
+  });
+
+  it('detaches only broken corner lamps while preserving intact lamps, mirror blinkers, and roof brake lights', () => {
+    const lampVerts = new Float32Array([
+      // Tri 0: Front-Left headlight (+X, +Z) -> SHOULD DETACH
+      0.55, 0.72, 2.02,   0.72, 0.72, 2.02,   0.64, 0.86, 2.02,
+      // Tri 1: Front-Right headlight (-X, +Z) -> stays intact
+      -0.72, 0.72, 2.02,  -0.55, 0.72, 2.02,  -0.64, 0.86, 2.02,
+      // Tri 2: Rear-Left taillight (+X, -Z) -> stays intact
+      0.55, 0.82, -2.02,  0.72, 0.82, -2.02,  0.64, 0.96, -2.02,
+      // Tri 3: Side-mirror indicator (|z| < 0.62*halfLen) -> stays intact
+      0.88, 1.12, 0.82,   0.94, 1.12, 0.82,   0.91, 1.16, 0.86,
+      // Tri 4: Roof 3rd brake light (y > 1.46) -> stays intact
+      -0.12, 1.54, -1.95, 0.12, 1.54, -1.95,  0.0, 1.58, -1.95,
+    ]);
+    const lampGeo = new THREE.BufferGeometry();
+    lampGeo.setAttribute('position', new THREE.BufferAttribute(lampVerts, 3));
+    lampGeo.userData.carLampCluster = true;
+    const before = new Float32Array(lampVerts);
+
+    const prev = createInitialCarDamageState();
+    const next = { ...prev, frontLeftLampBroken: true };
+    expect(getNewlyBrokenLampCorners(prev, next)).toEqual(['FL']);
+
+    const detached = applyBrokenLampDetachment([lampGeo], next, 2.15, 0.92);
+    expect(detached).toBe(1);
+
+    const pos = lampGeo.getAttribute('position') as THREE.BufferAttribute;
+    // Tri 0 collapsed to a single recessed point (zero area -> no floating lamp)
+    expect(pos.getX(0)).toBeCloseTo(pos.getX(1), 6);
+    expect(pos.getY(0)).toBeCloseTo(pos.getY(1), 6);
+    expect(pos.getZ(0)).toBeCloseTo(pos.getZ(2), 6);
+    expect(pos.getZ(0)).toBeLessThan(before[2]);
+
+    // Tris 1..4 completely untouched
+    for (let i = 3; i < 15; i += 1) {
+      expect(pos.getX(i)).toBeCloseTo(before[i * 3], 6);
+      expect(pos.getY(i)).toBeCloseTo(before[i * 3 + 1], 6);
+      expect(pos.getZ(i)).toBeCloseTo(before[i * 3 + 2], 6);
+    }
+
+    // Repair restores all vertices back to factory coordinates
+    repairCarBodyGeometry([lampGeo]);
+    for (let i = 0; i < 15; i += 1) {
+      expect(pos.getX(i)).toBeCloseTo(before[i * 3], 6);
+      expect(pos.getY(i)).toBeCloseTo(before[i * 3 + 1], 6);
+      expect(pos.getZ(i)).toBeCloseTo(before[i * 3 + 2], 6);
+    }
+    lampGeo.dispose();
+  });
+
+  it('dents body, hinges hood flush (gap < 2mm), and detaches broken lamps on all 4 real vehicle GLBs', async () => {
+    await MeshoptDecoder.ready;
+    const g = globalThis as unknown as {
+      self?: unknown;
+      createImageBitmap?: unknown;
+    };
+    const prevSelf = g.self;
+    const prevCreateImageBitmap = g.createImageBitmap;
+    if (typeof g.self === 'undefined') g.self = globalThis;
+    g.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+
+    const fsMod = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      readFileSync: (p: string) => Uint8Array;
+    };
+    const pathMod = (await import(/* @vite-ignore */ 'node:' + 'path')) as {
+      resolve: (...parts: string[]) => string;
+    };
+    const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd();
+
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const parseGlb = (relPath: string): Promise<{ scene: THREE.Group }> => {
+      const absPath = pathMod.resolve(cwd, relPath);
+      const buf = fsMod.readFileSync(absPath);
+      const copy = new Uint8Array(buf.byteLength);
+      copy.set(buf);
+      return new Promise((resolve, reject) => loader.parse(copy.buffer, '', resolve, reject));
+    };
+
+    const variants: Array<{ variant: OpenSourceCarVariant; file: string }> = [
+      { variant: 'SEDAN', file: 'public/models/vehicles/car-sedan.glb' },
+      { variant: 'HATCHBACK', file: 'public/models/vehicles/car-hatchback.glb' },
+      { variant: 'SUV', file: 'public/models/vehicles/car-suv.glb' },
+      { variant: 'MPV', file: 'public/models/vehicles/car-van.glb' },
+    ];
+
+    const hiddenInteriorPattern = /(InteriorA_Material1|EngineA_Material1|^Q7interior$|^xl6_int_)/i;
+    const lampMeshNamePattern =
+      /(headlight|taillight|breaklight|foglight|revlight|reversinglight|indicator)/i;
+    const lampMatNamePattern =
+      /(light|luz|lens|lamp|indic|fog|break|rev|head|tail|glass\.002|red_glass)/i;
+
+    try {
+      for (const { variant, file } of variants) {
+        const profile = CAR_VARIANT_PROFILES[variant];
+        const gltf = await parseGlb(file);
+        const instance = gltf.scene;
+        const paintNames = new Set(profile.paintMaterialNames);
+        const glassNames = new Set(profile.glassMaterialNames);
+        const paintMat = new THREE.MeshStandardMaterial({ color: 0x2563eb });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x162430 });
+        const lampGlassMat = new THREE.MeshStandardMaterial({ color: 0x162430 });
+        const lampMaterials = new Set<THREE.Material>([lampGlassMat]);
+
+        instance.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          if (hiddenInteriorPattern.test(obj.name || '')) {
+            obj.visible = false;
+            return;
+          }
+          const isLampNamed = lampMeshNamePattern.test(obj.name || '');
+          const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          const origName = origMat?.name || '';
+          if (paintNames.has(origName)) {
+            obj.material = paintMat;
+          } else if (glassNames.has(origName)) {
+            obj.material = isLampNamed ? lampGlassMat : glassMat;
+          } else if (origMat && lampMatNamePattern.test(origName)) {
+            lampMaterials.add(origMat);
+          }
+        });
+
+        const holder = new THREE.Group();
+        instance.rotation.y = profile.alignYaw;
+        holder.add(instance);
+        holder.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(instance);
+        const rawSize = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+        const baseScale = profile.defaultLength / rawSize.z;
+        instance.scale.set(
+          baseScale * profile.widthFactor,
+          baseScale * profile.heightFactor,
+          baseScale
+        );
+        holder.updateMatrixWorld(true);
+        const scaledBox = new THREE.Box3().setFromObject(instance);
+        const scaledSize = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        scaledBox.getSize(scaledSize);
+        scaledBox.getCenter(center);
+        instance.position.set(-center.x, -scaledBox.min.y, -center.z);
+        holder.updateMatrixWorld(true);
+
+        const bodyBatch = batchStaticMeshes(holder, {
+          includeNamedMeshes: true,
+          includeTransparent: true,
+          batchNamePrefix: `TestGLB_${variant}`,
+          minBucketSize: 1,
+        });
+
+        const bodyGeos: THREE.BufferGeometry[] = [];
+        let paintGeo: THREE.BufferGeometry | null = null;
+        for (const bm of bodyBatch.mergedMeshes) {
+          const isPaint = bm.material === paintMat;
+          bm.geometry.userData.carHoodEligible = isPaint;
+          bm.geometry.userData.carLampCluster = lampMaterials.has(bm.material as THREE.Material);
+          if (isPaint) paintGeo = bm.geometry;
+          bodyGeos.push(bm.geometry);
+        }
+
+        expect(paintGeo, `${variant} must produce a baked paint geometry`).not.toBeNull();
+        expect(
+          bodyGeos.some((geo) => geo.userData.carLampCluster === true),
+          `${variant} must tag lamp cluster geometries`
+        ).toBe(true);
+
+        const halfLen = profile.defaultLength * 0.49;
+        const halfW = scaledSize.x * 0.5;
+        const paintPos = paintGeo!.getAttribute('position') as THREE.BufferAttribute;
+        const paintOrigSnapshot = new Float32Array(paintPos.array as Float32Array);
+
+        // 1. Verify visible frontal denting on ALL 4 cars (especially BMW & Ioniq!)
+        const deformed = deformCarBodyGeometry(bodyGeos, 'FRONT', 0.15, 0.9, halfLen, halfW);
+        expect(deformed, `${variant} must visibly dent`).toBeGreaterThan(20);
+        let maxDisp = 0;
+        for (let i = 0; i < paintPos.count; i += 1) {
+          const dx = paintPos.getX(i) - paintOrigSnapshot[i * 3];
+          const dy = paintPos.getY(i) - paintOrigSnapshot[i * 3 + 1];
+          const dz = paintPos.getZ(i) - paintOrigSnapshot[i * 3 + 2];
+          expect(Number.isFinite(dx) && Number.isFinite(dy) && Number.isFinite(dz)).toBe(true);
+          maxDisp = Math.max(maxDisp, Math.hypot(dx, dy, dz));
+        }
+        expect(maxDisp, `${variant} paint dent must be visible`).toBeGreaterThan(0.08);
+        expect(maxDisp).toBeLessThanOrEqual(0.42 + 1e-4);
+
+        // 2. Verify hood opens cleanly around true cowl hinge with < 2mm rear gap (especially BMW & Suzuki!)
+        repairCarBodyGeometry(bodyGeos);
+        const hoodMoved = applyHoodOpenDeformation(bodyGeos, 0.45, halfLen, halfW);
+        expect(hoodMoved, `${variant} hood must select and lift triangles`).toBeGreaterThan(10);
+        const hingeZ = paintGeo!.userData.carHoodZHinge as number;
+        const hoodIndices = paintGeo!.userData.carHoodIndices as Uint32Array;
+        let maxRearGap = 0;
+        let maxFrontLift = 0;
+        for (let k = 0; k < hoodIndices.length; k += 1) {
+          const idx = hoodIndices[k];
+          const oz = paintOrigSnapshot[idx * 3 + 2];
+          const oy = paintOrigSnapshot[idx * 3 + 1];
+          const disp = Math.hypot(paintPos.getY(idx) - oy, paintPos.getZ(idx) - oz);
+          if (oz <= hingeZ + 0.015) {
+            maxRearGap = Math.max(maxRearGap, disp);
+          }
+          maxFrontLift = Math.max(maxFrontLift, paintPos.getY(idx) - oy);
+        }
+        expect(maxRearGap, `${variant} hood rear hinge must not float`).toBeLessThan(0.002);
+        expect(maxFrontLift, `${variant} hood front lip must lift visibly`).toBeGreaterThan(0.2);
+
+        // 3. Verify broken front lamps cleanly detach (copot) and repair restores 100% of vertices
+        const detached = applyBrokenLampDetachment(
+          bodyGeos,
+          {
+            frontLeftLampBroken: true,
+            frontRightLampBroken: true,
+            rearLeftLampBroken: false,
+            rearRightLampBroken: false,
+          },
+          halfLen,
+          halfW
+        );
+        expect(detached, `${variant} broken front lamps must detach`).toBeGreaterThan(0);
+
+        repairCarBodyGeometry(bodyGeos);
+        for (let i = 0; i < paintPos.count; i += 1) {
+          expect(paintPos.getX(i)).toBeCloseTo(paintOrigSnapshot[i * 3], 5);
+          expect(paintPos.getY(i)).toBeCloseTo(paintOrigSnapshot[i * 3 + 1], 5);
+          expect(paintPos.getZ(i)).toBeCloseTo(paintOrigSnapshot[i * 3 + 2], 5);
+        }
+
+        bodyBatch.dispose();
+        paintMat.dispose();
+        glassMat.dispose();
+        lampGlassMat.dispose();
+      }
+    } finally {
+      g.self = prevSelf;
+      g.createImageBitmap = prevCreateImageBitmap;
+    }
   });
 });

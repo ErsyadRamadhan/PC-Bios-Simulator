@@ -3,18 +3,29 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 import {
+  applyBrokenLampDetachment,
   applyHoodOpenDeformation,
   classifyWorldImpactZone,
   createCarCrashEffects,
   createInitialCarDamageState,
   deformCarBodyGeometry,
   evaluateCarImpact,
+  getNewlyBrokenLampCorners,
   repairCarBodyGeometry,
   type CarCrashEffectsHandle,
   type CarDamageState,
   type CarDamageZone,
+  type CarHoodBounds,
   type CarImpactEvaluation,
 } from './CarDamageSystem';
+
+function extractHoodBounds(geos: readonly THREE.BufferGeometry[]): CarHoodBounds | null {
+  for (let i = 0; i < geos.length; i += 1) {
+    const b = geos[i].userData.carHoodBounds as CarHoodBounds | undefined;
+    if (b) return b;
+  }
+  return null;
+}
 
 // Module-level shared GLB template cache so all 4 car managers reuse the same GPU buffers & textures!
 const globalCarTemplatePromises = new Map<CarAssetKey, Promise<THREE.Group | null>>();
@@ -411,9 +422,11 @@ export function damageWorldCarAtPoint(
     entry.halfLength,
     entry.halfWidth
   );
-  const evalRes = evaluateCarImpact(entry.damageState, impactSpeed, hit.zone, hit.localOffsetX);
+  const prevState = entry.damageState;
+  const evalRes = evaluateCarImpact(prevState, impactSpeed, hit.zone, hit.localOffsetX);
   if (!evalRes.applied) return evalRes;
 
+  const newlyBrokenLamps = getNewlyBrokenLampCorners(prevState, evalRes.nextState);
   entry.damageState = evalRes.nextState;
   entry.recordedImpacts.push({
     zone: hit.zone,
@@ -434,12 +447,16 @@ export function damageWorldCarAtPoint(
     entry.halfLength,
     entry.halfWidth
   );
+  applyBrokenLampDetachment(activeGeos, entry.damageState, entry.halfLength, entry.halfWidth);
 
   if (!entry.crashFx) {
     // World carRoot faces +Z forward -> forwardSign = +1
     entry.crashFx = createCarCrashEffects(entry.carRoot, entry.halfLength, 1);
   }
   entry.crashFx.triggerImpactBurst(hit.zone, hit.localOffsetX, evalRes.dentStrength);
+  if (newlyBrokenLamps.length > 0) {
+    entry.crashFx.triggerLampDetachBurst(newlyBrokenLamps);
+  }
   entry.crashFx.syncDamageVisuals(entry.damageState);
   if (entry.damageState.hoodOpenRatio > 0) {
     applyHoodOpenDeformation(
@@ -448,6 +465,8 @@ export function damageWorldCarAtPoint(
       entry.halfLength,
       entry.halfWidth
     );
+    const bounds = extractHoodBounds(activeGeos);
+    if (bounds) entry.crashFx.syncHoodBounds(bounds);
   }
 
   if (entry.headMat) {
@@ -824,6 +843,23 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
           )
         : null;
     const activeTaillightMat = perCarTailMat ?? (slot.isTraffic ? trafficTaillightMat : taillightMat);
+    let lampGlassMat: THREE.MeshStandardMaterial | null = null;
+    const getLampGlassMat = (): THREE.MeshStandardMaterial => {
+      if (!lampGlassMat) {
+        lampGlassMat = trackMat(glassMat.clone());
+        lampGlassMat.name = 'CarLampGlassMat';
+      }
+      return lampGlassMat;
+    };
+    const lampMeshNamePattern =
+      /(headlight|taillight|breaklight|foglight|revlight|reversinglight|indicator)/i;
+    const lampMatNamePattern =
+      /(light|luz|lens|lamp|indic|fog|break|rev|head|tail|glass\.002|red_glass)/i;
+    const wheelOnlyMatPattern =
+      /(BMW_E30_M3_(RIM|TIRE)|Brake_Disc|Brembo_Calipers|^Q7rin$|^llanta$|3DWheel1A|Calliper)/i;
+    const lampMaterials = new Set<THREE.Material>();
+    const wheelOnlyMaterials = new Set<THREE.Material>();
+
     const remapMaterial = (orig: THREE.Material): THREE.Material => {
       const name = orig.name || '';
       if (paintNames.has(name)) return paintMat;
@@ -835,6 +871,26 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
       return sanitizeOriginalCarMat(orig);
     };
 
+    const remapForMesh = (orig: THREE.Material, isLampNamedMesh: boolean): THREE.Material => {
+      const origName = orig.name || '';
+      let mapped = remapMaterial(orig);
+      if (isLampNamedMesh && mapped === glassMat) {
+        mapped = getLampGlassMat();
+      }
+      if (
+        mapped === activeHeadlightMat ||
+        mapped === activeTaillightMat ||
+        mapped === lampGlassMat ||
+        lampMatNamePattern.test(origName)
+      ) {
+        lampMaterials.add(mapped);
+      }
+      if (wheelOnlyMatPattern.test(origName)) {
+        wheelOnlyMaterials.add(mapped);
+      }
+      return mapped;
+    };
+
     // Disable expensive per-triangle shadow-map rasterization on detailed GLB cars (use 2-tri ground contact shadow instead!)
     // Also hide unseen interior/engine submeshes behind opaque tinted glass (~500K+ tris saved across courtyard & street!)
     const hiddenInteriorPattern = /(InteriorA_Material1|EngineA_Material1|^Q7interior$|^xl6_int_)/i;
@@ -844,12 +900,13 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         obj.visible = false;
         return;
       }
+      const isLampNamedMesh = lampMeshNamePattern.test(obj.name || '');
       obj.castShadow = false;
       obj.receiveShadow = true;
       if (Array.isArray(obj.material)) {
-        obj.material = obj.material.map(remapMaterial);
+        obj.material = obj.material.map((m) => remapForMesh(m, isLampNamedMesh));
       } else if (obj.material) {
-        obj.material = remapMaterial(obj.material);
+        obj.material = remapForMesh(obj.material, isLampNamedMesh);
       }
     });
 
@@ -969,6 +1026,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     slot.carRoot.add(holder);
     const bodyBatch = batchStaticMeshes(holder, {
       includeNamedMeshes: true,
+      includeTransparent: true,
       excludeSubtrees: wheelPivots,
       excludeObjects: [shadowQuad],
       batchNamePrefix: 'CarBodyBatch',
@@ -1006,27 +1064,30 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     const crashId = slotToCrashId.get(slot);
     const crashEntry = crashId ? worldCrashableCars.get(crashId) : undefined;
     if (slot.onBodyGeometriesReady || crashEntry) {
-      const mutableBodyGeos = [...bodyBatch.mergedGeometries];
+      const mutableBodyGeos: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < bodyBatch.mergedMeshes.length; i += 1) {
+        const bm = bodyBatch.mergedMeshes[i];
+        const mat = bm.material as THREE.Material;
+        if (wheelOnlyMaterials.has(mat)) continue;
+        // Only primary painted bodywork may hinge open as the hood; grilles, bumpers, lights, trim & underbody stay grounded
+        bm.geometry.userData.carHoodEligible = mat === paintMat;
+        bm.geometry.userData.carLampCluster = lampMaterials.has(mat);
+        mutableBodyGeos.push(bm.geometry);
+      }
       if (mutableBodyGeos.length === 0) {
         holder.traverse((n) => {
           if (n instanceof THREE.Mesh && n !== shadowQuad && !dynamicWheelNodes.has(n)) {
+            const mat = !Array.isArray(n.material) ? n.material : null;
+            if (mat && wheelOnlyMaterials.has(mat)) return;
             const clonedGeo = n.geometry.clone();
+            clonedGeo.userData.carHoodEligible = mat === paintMat;
+            clonedGeo.userData.carLampCluster = Boolean(mat && lampMaterials.has(mat));
             n.geometry = clonedGeo;
             disposableGeometries.add(clonedGeo);
             mutableBodyGeos.push(clonedGeo);
           }
         });
       }
-      // Only primary painted bodywork may hinge open as the hood; grilles, bumpers, lights, trim & underbody stay grounded
-      const bodyGeoSet = new Set(mutableBodyGeos);
-      for (const g of mutableBodyGeos) {
-        g.userData.carHoodEligible = false;
-      }
-      holder.traverse((n) => {
-        if (n instanceof THREE.Mesh && bodyGeoSet.has(n.geometry) && n.material === paintMat) {
-          n.geometry.userData.carHoodEligible = true;
-        }
-      });
       if (slot.onBodyGeometriesReady) {
         slot.onBodyGeometriesReady(mutableBodyGeos);
       }
@@ -1045,6 +1106,12 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
               crashEntry.halfWidth
             );
           }
+          applyBrokenLampDetachment(
+            mutableBodyGeos,
+            crashEntry.damageState,
+            crashEntry.halfLength,
+            crashEntry.halfWidth
+          );
           if (crashEntry.damageState.hoodOpenRatio > 0) {
             applyHoodOpenDeformation(
               mutableBodyGeos,
@@ -1052,6 +1119,8 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
               crashEntry.halfLength,
               crashEntry.halfWidth
             );
+            const bounds = extractHoodBounds(mutableBodyGeos);
+            if (bounds) crashEntry.crashFx?.syncHoodBounds(bounds);
           }
         }
       }
@@ -1332,9 +1401,12 @@ export function createDrivableCarVisual(
     },
     onBodyGeometriesReady: (geos) => {
       glbBodyGeos = geos;
-      // Replay any crash dents & popped hood that occurred before the GLB finished streaming in
+      // Replay any crash dents, broken lamp detachments & popped hood that occurred before the GLB finished streaming in
       for (const imp of recordedImpacts) {
         deformCarBodyGeometry(glbBodyGeos, imp.zone, imp.localOffsetX, imp.dentStrength, halfLen, 0.92);
+      }
+      if (recordedImpacts.length > 0) {
+        applyBrokenLampDetachment(glbBodyGeos, damageState, halfLen, 0.92);
       }
       if (damageState.hoodOpenRatio > 0) {
         applyHoodOpenDeformation(
@@ -1343,6 +1415,8 @@ export function createDrivableCarVisual(
           halfLen,
           0.92
         );
+        const bounds = extractHoodBounds(glbBodyGeos);
+        if (bounds) crashFx.syncHoodBounds(bounds);
       }
     },
   });
@@ -1354,14 +1428,20 @@ export function createDrivableCarVisual(
     impactSpeed: number,
     emitBurst: boolean
   ): CarImpactEvaluation => {
-    const evalRes = evaluateCarImpact(damageState, impactSpeed, zone, localOffsetX);
+    const prevState = damageState;
+    const evalRes = evaluateCarImpact(prevState, impactSpeed, zone, localOffsetX);
     if (!evalRes.applied) return evalRes;
+    const newlyBrokenLamps = getNewlyBrokenLampCorners(prevState, evalRes.nextState);
     damageState = evalRes.nextState;
     recordedImpacts.push({ zone, localOffsetX, dentStrength: evalRes.dentStrength });
     const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
     deformCarBodyGeometry(activeGeos, zone, localOffsetX, evalRes.dentStrength, halfLen, 0.92);
+    applyBrokenLampDetachment(activeGeos, damageState, halfLen, 0.92);
     if (emitBurst) {
       crashFx.triggerImpactBurst(zone, localOffsetX, evalRes.dentStrength);
+      if (newlyBrokenLamps.length > 0) {
+        crashFx.triggerLampDetachBurst(newlyBrokenLamps);
+      }
     }
     crashFx.syncDamageVisuals(damageState);
     if (damageState.hoodOpenRatio > 0) {
@@ -1371,6 +1451,8 @@ export function createDrivableCarVisual(
         halfLen,
         0.92
       );
+      const bounds = extractHoodBounds(activeGeos);
+      if (bounds) crashFx.syncHoodBounds(bounds);
     }
     updateLampVisuals();
     return evalRes;

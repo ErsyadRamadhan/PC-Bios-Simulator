@@ -191,13 +191,13 @@ export function isOnCourtyardL2Footprint(x: number, z: number): boolean {
 export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): number {
   // Expanded real-life Bandung Dago–Dipati Ukur city road network outside the existing Kampus Dago & UNIKOM corridor
   const outsideExistingCorridor =
-    z < -272.0 ||
-    z > 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z ||
+    z < -282.0 ||
+    z > 86.0 + KAMPUS_DAGO_FRONT_SHIFT_Z ||
     x > 47.0 ||
     x < -96.0 ||
     (x > -29.6 + DIPATI_UKUR_SHIFT_X &&
       z < -27.0 &&
-      !(z >= -161.4 && z <= -113.0 && x <= -11.5 + DIPATI_UKUR_SHIFT_X) &&
+      !(z >= -161.4 && z <= -113.0 && x <= 19.2) &&
       !(z >= -71.8 && z <= -59.0 && x <= -11.5 + DIPATI_UKUR_SHIFT_X));
   if (outsideExistingCorridor) {
     const roadSurf = queryBandungRoadSurface(x, z);
@@ -252,12 +252,12 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     const onDipatiSidewalk =
       (x >= -47.2 + DIPATI_UKUR_SHIFT_X &&
         x <= -44.9 + DIPATI_UKUR_SHIFT_X &&
-        z >= -272.0 &&
-        z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z) ||
+        z >= -282.0 &&
+        z <= 86.0 + KAMPUS_DAGO_FRONT_SHIFT_Z) ||
       (x >= -32.1 + DIPATI_UKUR_SHIFT_X &&
         x <= -29.8 + DIPATI_UKUR_SHIFT_X &&
-        z >= -272.0 &&
-        z <= 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z &&
+        z >= -282.0 &&
+        z <= 86.0 + KAMPUS_DAGO_FRONT_SHIFT_Z &&
         (z < -123.7 || z > -114.7) &&
         (z < 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z || z > 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z));
     const onUnikomPlaza =
@@ -315,10 +315,10 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     return COURTYARD_UPPER_Y + 0.08;
   }
 
-  // Jl. Raden Patah East-branching side street & flanking sidewalks SEJAJAR 1:1 with UNIKOM North OUT ramp (center z = -119.2)
+  // Jl. Raden Patah East-branching side street & flanking sidewalks SEJAJAR 1:1 with UNIKOM North OUT ramp (center z = -119.2, extends to x = +19.0!)
   if (
     x > -29.6 + DIPATI_UKUR_SHIFT_X &&
-    x <= -11.5 + DIPATI_UKUR_SHIFT_X &&
+    x <= 19.2 &&
     z >= -125.4 &&
     z <= -113.0
   ) {

@@ -5121,35 +5121,9 @@ export function buildDagoToUnikomStreetCorridor(
 
   // 2) REAL 3D WARMINDO BETUAH LOT (z = -264.2 .. -253.8, center z = -259.0 — EXACT 140m North of UNIKOM Smart Building exit -119.0!)
   //    Left completely open here because the real full 3D Warmindo Betuah venue (BetuahBuilder.ts) mounts directly onto this exact lot in the same seamless world!
+  //    (Old z = -285 end-of-road horizon wall removed so Jl. Dipati Ukur extends seamlessly south into the full Bandung road network!)
   void betuahEmeraldMat;
   void betuahCreamMat;
-
-  // Detailed North end-of-road Bandung commercial corner facade across the far horizon (z = -284, ZERO plain solid monolith!)
-  addBox(northHorizon, 38.0, 10.2, 4.0, -38.5, SW_Y + 5.1, -285.0, creamFacadeMat);
-  addBox(northHorizon, 38.6, 0.82, 4.8, -38.5, SW_Y + 10.6, -285.0, roofRedMat);
-  addBox(northHorizon, 37.4, 0.24, 1.35, -38.5, SW_Y + 3.45, -282.35, unikomBlueMat);
-  for (let hx = -54.0; hx <= -23.0; hx += 6.2) {
-    addBox(northHorizon, 0.48, 10.1, 0.56, hx, SW_Y + 5.05, -282.85, whiteMat);
-    addBox(northHorizon, 4.6, 2.75, 0.16, hx + 3.1, SW_Y + 1.45, -282.92, glassShopMat);
-    addBox(northHorizon, 4.4, 1.75, 0.14, hx + 3.1, SW_Y + 5.45, -282.92, glassShopMat);
-    addBox(northHorizon, 4.4, 1.65, 0.14, hx + 3.1, SW_Y + 8.35, -282.92, glassShopMat);
-    addBox(northHorizon, 4.8, 0.18, 0.9, hx + 3.1, SW_Y + 4.35, -282.55, plainConcreteMat);
-    addBox(northHorizon, 4.8, 0.18, 0.9, hx + 3.1, SW_Y + 7.25, -282.55, plainConcreteMat);
-  }
-  const northEndSignMat = makeSignMat(
-    '#0f172a',
-    '#facc15',
-    'SIMPANG DIPATI UKUR • TUBAGUS ISMAIL',
-    'BANDUNG UTARA • DAGO • UNPAD',
-    '#ffffff',
-    '#fde047',
-    512,
-    128
-  );
-  addBox(northHorizon, 10.6, 1.45, 0.2, -38.5, SW_Y + 4.35, -282.2, darkSlateMat);
-  const northEndSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(10.2, 1.28)), northEndSignMat);
-  northEndSignFace.position.set(-38.5, SW_Y + 4.35, -282.08);
-  northHorizon.add(northEndSignFace);
   streetFurnGroup.add(northHorizon);
 
   // =========================================================================
@@ -5351,25 +5325,7 @@ export function buildDagoToUnikomStreetCorridor(
     }
   }
 
-  // 5D. Distant East horizon backdrop house & terracotta roof at (x = +25.5, z = -119.2) so looking down Jl. Raden Patah has ZERO sky void!
-  const rpHorizonHouse = new THREE.Group();
-  rpHorizonHouse.position.set(25.5, SW_Y, -119.2);
-  addBox(rpHorizonHouse, 7.2, 6.8, 18.0, 0, 3.4, 0, warmFacadeMat, undefined, true);
-  addBox(rpHorizonHouse, 0.16, 2.2, 3.2, -3.65, 2.2, -4.2, glassShopMat);
-  addBox(rpHorizonHouse, 0.16, 2.2, 3.2, -3.65, 2.2, 4.2, glassShopMat);
-  addBox(rpHorizonHouse, 0.16, 1.8, 3.2, -3.65, 5.2, -4.2, glassShopMat);
-  addBox(rpHorizonHouse, 0.16, 1.8, 3.2, -3.65, 5.2, 4.2, glassShopMat);
-  const rpHorizonRoof = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.15, 5.6, 18.6, 4)),
-    roofRedMat
-  );
-  rpHorizonRoof.rotation.x = Math.PI / 2;
-  rpHorizonRoof.rotation.z = Math.PI / 4;
-  rpHorizonRoof.scale.set(1.0, 1, 0.42);
-  rpHorizonRoof.position.set(0, 7.65, 0);
-  rpHorizonHouse.add(rpHorizonRoof);
-  radenPatahGroup.add(rpHorizonHouse);
-
+  // (Old East horizon backdrop house at x = +25.5 removed so Jl. Raden Patah continues seamlessly into the full Bandung road network!)
   streetFurnGroup.add(radenPatahGroup);
 
   staticGroup.add(streetFurnGroup);

@@ -104,7 +104,7 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         [b.cx - hw * cos + hd * sin, b.cz + hw * sin + hd * cos],
       ];
       for (const [px, pz] of corners) {
-        const insideExisting = px >= -102 && px <= 50 && pz >= -272 && pz <= 84;
+        const insideExisting = px >= -102 && px <= 50 && pz >= -282 && pz <= 86;
         expect(insideExisting, `Dummy ${b.id} must not overlap existing Kampus/UNIKOM`).toBe(false);
         const surf = queryBandungRoadSurface(px, pz);
         expect(surf.onRoad, `Dummy ${b.id} must not touch road asphalt`).toBe(false);
@@ -161,8 +161,44 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       }
     }
 
-    // 2. Every closed outer stub roadblock MUST block driving past the map boundary
-    expect(BANDUNG_ROADBLOCKS.length).toBe(6);
+    // 2. Seamless 1.18m ground height & unobstructed driving across all 3 corridor portals
+    const corridorPortals: Array<{ name: string; x: number; z: number; dx: number; dz: number }> = [
+      { name: 'DU_BETUAH_S', x: BANDUNG_NODES.DU_BETUAH_S.x, z: BANDUNG_NODES.DU_BETUAH_S.z, dx: 0, dz: -1 },
+      { name: 'DU_KAMPUS_N', x: BANDUNG_NODES.DU_KAMPUS_N.x, z: BANDUNG_NODES.DU_KAMPUS_N.z, dx: 0, dz: 1 },
+      { name: 'RP_STUB_WEST', x: BANDUNG_NODES.RP_STUB_WEST.x, z: BANDUNG_NODES.RP_STUB_WEST.z, dx: 1, dz: 0 },
+    ];
+    for (const portal of corridorPortals) {
+      for (const offset of [-3, -1, 0, 1, 3]) {
+        const px = portal.x + portal.dx * offset;
+        const pz = portal.z + portal.dz * offset;
+        expect(
+          getCourtyardGroundY(px, pz, COURTYARD_UPPER_Y),
+          `Portal ${portal.name} groundY at offset ${offset}`
+        ).toBeCloseTo(COURTYARD_UPPER_Y, 3);
+      }
+      let curX = portal.x - portal.dx * 3;
+      let curZ = portal.z - portal.dz * 3;
+      for (let step = 0; step < 8; step += 1) {
+        const res = resolvePlayerMovement(
+          curX,
+          curZ,
+          curX + portal.dx * 1.0,
+          curZ + portal.dz * 1.0,
+          0.35,
+          undefined,
+          false,
+          [false, false, false, false],
+          COURTYARD_UPPER_Y
+        );
+        curX = res.x;
+        curZ = res.z;
+      }
+      const distPastPortal = (curX - portal.x) * portal.dx + (curZ - portal.z) * portal.dz;
+      expect(distPastPortal, `Portal ${portal.name} must allow unobstructed driving across junction`).toBeGreaterThan(3.5);
+    }
+
+    // 3. Every closed outer stub roadblock MUST block driving past the map boundary
+    expect(BANDUNG_ROADBLOCKS.length).toBe(7);
     for (const rb of BANDUNG_ROADBLOCKS) {
       let curX = rb.x - rb.dirX * 3.5;
       let curZ = rb.z - rb.dirZ * 3.5;

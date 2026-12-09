@@ -91,12 +91,15 @@ export type BandungNodeId =
   | 'DU_CURVE_N1'
   | 'DU_CURVE_N2'
   | 'SIMPANG_DAGO'
+  | 'TUBAGUS_ISMAIL_END'
   | 'JUANDA_NORTH_END'
   | 'JUANDA_KAMPUS'
   | 'JUANDA_RP'
+  | 'JUANDA_MULTATULI'
   | 'JUANDA_TU'
   | 'JUANDA_BORROMEUS'
   | 'JUANDA_HASANUDIN'
+  | 'JUANDA_SEL_MID'
   | 'SIMPANG_DU_SEL'
   | 'JUANDA_SOUTH_END'
   | 'DU_MULTATULI'
@@ -124,11 +127,15 @@ export type BandungNodeId =
   | 'RP_TEUKU_UMAR'
   | 'TU_MID_W'
   | 'TU_ANGKASA'
+  | 'SURYA_BORROMEUS'
   | 'KYAI_GEDE_N'
+  | 'KYAI_GEDE_MID'
   | 'SURYA_HASANUDIN'
   | 'HASAN_PAGER'
+  | 'PAGER_GUNUNG_MID'
   | 'HASAN_MID'
   | 'HASAN_KYAI_LUHUR'
+  | 'KYAI_LUHUR_MID'
   | 'HASAN_UNPAD'
   | 'UNPAD_INNER_N'
   | 'UNPAD_INNER_E';
@@ -145,26 +152,29 @@ function makeNode(id: BandungNodeId, pt: BandungPoint2D, label?: string): Bandun
 }
 
 export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
-  // Existing detailed Jl. Dipati Ukur & Jl. Raden Patah corridor portals (locked 1:1 to 3D world)
-  DU_KAMPUS_N: makeNode('DU_KAMPUS_N', { x: -41.5, z: 82.0 }),
+  // Existing detailed Jl. Dipati Ukur & Jl. Raden Patah corridor portals (locked 1:1 to 3D asphalt ends!)
+  DU_KAMPUS_N: makeNode('DU_KAMPUS_N', { x: -41.5, z: 86.0 }),
   DU_UNIKOM: makeNode('DU_UNIKOM', { x: -41.5, z: -85.0 }, 'UNIKOM'),
   DU_RP_JUNCTION: makeNode('DU_RP_JUNCTION', { x: -41.5, z: -119.2 }),
-  RP_STUB_WEST: makeNode('RP_STUB_WEST', { x: -14.5, z: -119.2 }),
+  RP_STUB_WEST: makeNode('RP_STUB_WEST', { x: 19.0, z: -119.2 }),
   DU_BETUAH: makeNode('DU_BETUAH', { x: -41.5, z: -239.6 }, 'RM Betuah'),
-  DU_BETUAH_S: makeNode('DU_BETUAH_S', { x: -41.5, z: -268.0 }),
+  DU_BETUAH_S: makeNode('DU_BETUAH_S', { x: -41.5, z: -282.0 }),
 
   // North Simpang Dago curve (clears Kampus Dago back wall x=45.2, z=66 by >6.9m beyond sidewalk!)
-  DU_CURVE_N1: makeNode('DU_CURVE_N1', { x: -25.0, z: 102.0 }),
-  DU_CURVE_N2: makeNode('DU_CURVE_N2', { x: 2.0, z: 118.0 }),
+  DU_CURVE_N1: makeNode('DU_CURVE_N1', { x: -25.0, z: 104.0 }),
+  DU_CURVE_N2: makeNode('DU_CURVE_N2', { x: 2.0, z: 119.0 }),
   SIMPANG_DAGO: makeNode('SIMPANG_DAGO', { x: 42.0, z: 126.0 }, 'Simpang Dago'),
+  TUBAGUS_ISMAIL_END: makeNode('TUBAGUS_ISMAIL_END', { x: -118.0, z: 172.0 }),
   JUANDA_NORTH_END: makeNode('JUANDA_NORTH_END', { x: 31.0, z: 166.0 }),
 
   // West Artery: Jl. Ir. H. Juanda (Dago)
   JUANDA_KAMPUS: makeNode('JUANDA_KAMPUS', { x: 84.0, z: -4.0 }),
   JUANDA_RP: makeNode('JUANDA_RP', pxToGame(64, 220)),
+  JUANDA_MULTATULI: makeNode('JUANDA_MULTATULI', pxToGame(54, 326)),
   JUANDA_TU: makeNode('JUANDA_TU', pxToGame(44, 434), 'Simpang Teuku Umar'),
   JUANDA_BORROMEUS: makeNode('JUANDA_BORROMEUS', pxToGame(30, 576), 'RS Santo Borromeus'),
   JUANDA_HASANUDIN: makeNode('JUANDA_HASANUDIN', pxToGame(24, 652), 'Simpang Hasanudin'),
+  JUANDA_SEL_MID: makeNode('JUANDA_SEL_MID', pxToGame(18, 760)),
   SIMPANG_DU_SEL: makeNode('SIMPANG_DU_SEL', pxToGame(12, 916), 'Simpang Dipati Ukur Selatan'),
   JUANDA_SOUTH_END: makeNode('JUANDA_SOUTH_END', pxToGame(8, 948)),
 
@@ -188,7 +198,7 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   DU_KYAI_GEDE: makeNode('DU_KYAI_GEDE', pxToGame(98, 862)),
 
   // Inner Street Grid (Raden Patah, Multatuli, Tengku Angkasa, Teuku Umar, Surya Kencana, Hasanudin, Kyai Gede, Pager Gunung, Kyai Luhur, UNPAD links)
-  RP_NORTH: makeNode('RP_NORTH', pxToGame(146, 175)),
+  RP_NORTH: makeNode('RP_NORTH', { x: 48.0, z: -178.0 }),
   RP_MULTATULI: makeNode('RP_MULTATULI', pxToGame(138, 326)),
   MULTATULI_ANGKASA: makeNode('MULTATULI_ANGKASA', pxToGame(182, 322)),
   ANGKASA_MID: makeNode('ANGKASA_MID', pxToGame(218, 384)),
@@ -196,11 +206,15 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   RP_TEUKU_UMAR: makeNode('RP_TEUKU_UMAR', pxToGame(122, 436)),
   TU_MID_W: makeNode('TU_MID_W', pxToGame(178, 444)),
   TU_ANGKASA: makeNode('TU_ANGKASA', pxToGame(230, 454)),
+  SURYA_BORROMEUS: makeNode('SURYA_BORROMEUS', pxToGame(116, 576)),
   KYAI_GEDE_N: makeNode('KYAI_GEDE_N', pxToGame(94, 652)),
+  KYAI_GEDE_MID: makeNode('KYAI_GEDE_MID', pxToGame(96, 760)),
   SURYA_HASANUDIN: makeNode('SURYA_HASANUDIN', pxToGame(112, 652)),
   HASAN_PAGER: makeNode('HASAN_PAGER', pxToGame(156, 652)),
+  PAGER_GUNUNG_MID: makeNode('PAGER_GUNUNG_MID', pxToGame(159, 760)),
   HASAN_MID: makeNode('HASAN_MID', pxToGame(180, 652)),
   HASAN_KYAI_LUHUR: makeNode('HASAN_KYAI_LUHUR', pxToGame(204, 652)),
+  KYAI_LUHUR_MID: makeNode('KYAI_LUHUR_MID', pxToGame(212, 742)),
   HASAN_UNPAD: makeNode('HASAN_UNPAD', pxToGame(230, 652)),
   UNPAD_INNER_N: makeNode('UNPAD_INNER_N', pxToGame(178, 520)),
   UNPAD_INNER_E: makeNode('UNPAD_INNER_E', pxToGame(230, 520)),
@@ -295,6 +309,17 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     closedEndNodeId: 'JUANDA_NORTH_END',
   },
   {
+    id: 'tubagus-ismail-east',
+    name: 'JL. TUBAGUS ISMAIL',
+    shortName: 'Jl. Tubagus Ismail',
+    category: 'STUB',
+    width: 10.6,
+    sidewalkWidth: 1.9,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['SIMPANG_DAGO', 'TUBAGUS_ISMAIL_END'],
+    closedEndNodeId: 'TUBAGUS_ISMAIL_END',
+  },
+  {
     id: 'ir-h-juanda',
     name: 'JL. IR. H. JUANDA (DAGO)',
     shortName: 'Jl. Ir. H. Juanda',
@@ -306,9 +331,11 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
       'SIMPANG_DAGO',
       'JUANDA_KAMPUS',
       'JUANDA_RP',
+      'JUANDA_MULTATULI',
       'JUANDA_TU',
       'JUANDA_BORROMEUS',
       'JUANDA_HASANUDIN',
+      'JUANDA_SEL_MID',
       'SIMPANG_DU_SEL',
     ],
   },
@@ -334,6 +361,16 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     nodeIds: ['RP_STUB_WEST', 'RP_NORTH', 'RP_MULTATULI', 'RP_TEUKU_UMAR'],
   },
   {
+    id: 'juanda-raden-patah-north',
+    name: 'JL. DAYANG SUMBI',
+    shortName: 'Jl. Dayang Sumbi',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['JUANDA_RP', 'RP_NORTH'],
+  },
+  {
     id: 'multatuli',
     name: 'JL. MULTATULI',
     shortName: 'Jl. Multatuli',
@@ -341,7 +378,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 8.4,
     sidewalkWidth: 1.6,
     dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['RP_MULTATULI', 'MULTATULI_ANGKASA', 'DU_MULTATULI'],
+    nodeIds: ['JUANDA_MULTATULI', 'RP_MULTATULI', 'MULTATULI_ANGKASA', 'DU_MULTATULI'],
   },
   {
     id: 'tengku-angkasa',
@@ -371,7 +408,17 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 9.0,
     sidewalkWidth: 1.8,
     dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['RP_TEUKU_UMAR', 'SURYA_HASANUDIN'],
+    nodeIds: ['RP_TEUKU_UMAR', 'SURYA_BORROMEUS', 'SURYA_HASANUDIN'],
+  },
+  {
+    id: 'borromeus-cross',
+    name: 'JL. BORROMEUS',
+    shortName: 'Jl. Borromeus',
+    category: 'LOCAL',
+    width: 8.6,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['JUANDA_BORROMEUS', 'SURYA_BORROMEUS'],
   },
   {
     id: 'hasanudin',
@@ -420,7 +467,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 8.4,
     sidewalkWidth: 1.5,
     dividerStyle: 'NONE',
-    nodeIds: ['UNPAD_INNER_N', 'UNPAD_INNER_E'],
+    nodeIds: ['UNPAD_INNER_N', 'UNPAD_INNER_E', 'DU_UNPAD_NE'],
   },
   {
     id: 'kyai-gede-utama',
@@ -430,7 +477,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 8.4,
     sidewalkWidth: 1.6,
     dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['KYAI_GEDE_N', 'DU_KYAI_GEDE'],
+    nodeIds: ['KYAI_GEDE_N', 'KYAI_GEDE_MID', 'DU_KYAI_GEDE'],
   },
   {
     id: 'pager-gunung',
@@ -440,7 +487,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 8.4,
     sidewalkWidth: 1.6,
     dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['HASAN_PAGER', 'DU_PAGER_GUNUNG'],
+    nodeIds: ['HASAN_PAGER', 'PAGER_GUNUNG_MID', 'DU_PAGER_GUNUNG'],
   },
   {
     id: 'kyai-luhur',
@@ -450,7 +497,17 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 8.4,
     sidewalkWidth: 1.6,
     dividerStyle: 'DASHED_WHITE',
-    nodeIds: ['HASAN_KYAI_LUHUR', 'DU_KYAI_LUHUR'],
+    nodeIds: ['HASAN_KYAI_LUHUR', 'KYAI_LUHUR_MID', 'DU_KYAI_LUHUR'],
+  },
+  {
+    id: 'dipati-selatan-cross',
+    name: 'JL. DIPATI UKUR DALAM',
+    shortName: 'Jl. Dipati Ukur Dalam',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['JUANDA_SEL_MID', 'KYAI_GEDE_MID', 'PAGER_GUNUNG_MID', 'KYAI_LUHUR_MID'],
   },
   // Closed outer-edge stubs (bounded with Bandung roadblock barriers)
   {
@@ -815,7 +872,7 @@ function createSeededRng(seed: number): () => number {
 // Existing detailed UNIKOM / Kampus Dago / Dipati Ukur exclusion box (ZERO dummy buildings here!)
 const EXISTING_ZONE_MIN_X = -104;
 const EXISTING_ZONE_MAX_X = 52;
-const EXISTING_ZONE_MIN_Z = -275;
+const EXISTING_ZONE_MIN_Z = -284;
 const EXISTING_ZONE_MAX_Z = 88;
 
 function isPointInsideExistingDetailedZone(x: number, z: number): boolean {

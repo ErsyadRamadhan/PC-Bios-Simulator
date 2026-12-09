@@ -597,8 +597,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   const MAP_MAX_Z = 280;
   const CUT_MIN_X = -102;
   const CUT_MAX_X = 50;
-  const CUT_MIN_Z = -272;
-  const CUT_MAX_Z = 84;
+  const CUT_MIN_Z = -282;
+  const CUT_MAX_Z = 86;
 
   const groundSlabs: Array<[number, number, number, number]> = [
     [MAP_MIN_X, MAP_MAX_X, MAP_MIN_Z, CUT_MIN_Z],
@@ -1244,7 +1244,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         const lat = seg.halfWidth + seg.sidewalkWidth * 0.72;
         const tx = seg.ax + seg.dirX * d + seg.normX * side * lat;
         const tz = seg.az + seg.dirZ * d + seg.normZ * side * lat;
-        if (tx >= -102 && tx <= 50 && tz >= -272 && tz <= 84) continue;
+        if (tx >= -102 && tx <= 50 && tz >= -284 && tz <= 88) continue;
         treeTransforms.push({
           x: tx,
           z: tz,

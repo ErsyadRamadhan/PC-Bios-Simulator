@@ -137,12 +137,15 @@ import {
   MOTORCYCLE_OBB_HALF_WIDTH,
   computeWorldYawFromBikeRoot,
   createInitialMotorcyclePhysics,
+  evaluateBikeTransition,
   evaluateMotorcycleCrash,
   evaluateMotorcyclePlayerHit,
   getRiderSeatOffsets,
   isMotorcyclePositionIndoors,
   stepMotorcyclePhysics,
   validateIncomingBikeHit,
+  type BikeTransitionEvaluation,
+  type BikeTransitionMode,
   type MotorcyclePhysicsState,
   type MotorcyclePlayerHitCandidate,
 } from './DrivableMotorcycleController';
@@ -824,6 +827,17 @@ export class LabSceneEngine {
     lastBraking: boolean;
     lastBoosting: boolean;
     preMountPos: { x: number; z: number };
+    transition: {
+      mode: BikeTransitionMode;
+      elapsedSec: number;
+      durationSec: number;
+      fromTipRad: number;
+      side: 1 | -1;
+      startPlayerX: number;
+      startPlayerZ: number;
+      targetDismountPos?: { x: number; z: number };
+      lastEval: BikeTransitionEvaluation;
+    } | null;
   } | null = null;
   private reParkedBikes: Array<{
     id: string;
@@ -855,6 +869,11 @@ export class LabSceneEngine {
           y: number;
           z: number;
           yaw: number;
+          tipCurrentRad?: number;
+          tipTargetRad?: number;
+          slideVelX?: number;
+          slideVelZ?: number;
+          needsRestSync?: boolean;
         };
       }
     | null = null;
@@ -1944,7 +1963,7 @@ export class LabSceneEngine {
       }
 
       if (labState.interactionMode === 'START' && (this.activeBike || this.activeCar)) {
-        if (this.activeBike) this.dismountMotorcycle();
+        if (this.activeBike) this.dismountMotorcycle({ immediate: true });
         if (this.activeCar) this.dismountCar();
       } else if (labState.interactionMode !== 'ROAMING' && (this.activeBike || this.activeCar)) {
         soundEngine.updateBikeEngine(false, 0, false);
@@ -2336,7 +2355,7 @@ export class LabSceneEngine {
 
   private teleportNearWorkstation(pcId: WorkstationId): void {
     if (this.activeBike) {
-      this.dismountMotorcycle();
+      this.dismountMotorcycle({ immediate: true });
     }
     if (this.activeCar) {
       this.dismountCar();
@@ -4912,7 +4931,7 @@ export class LabSceneEngine {
 
   private syncPlayerToLocation(location: WorldLocation): void {
     if (this.activeBike) {
-      this.dismountMotorcycle();
+      this.dismountMotorcycle({ immediate: true });
     }
     if (this.activeCar) {
       this.dismountCar();
@@ -6916,6 +6935,7 @@ export class LabSceneEngine {
   private mountHoveredMotorcycle(): void {
     const candidate = this.hoveredBikeCandidate;
     if (!candidate || this.activeBike) return;
+    if (this.ragdollTimerSec > 0.55) return;
     const nowMs = performance.now();
     if (nowMs - this.lastBikeToggleMs < 220) return;
     this.lastBikeToggleMs = nowMs;
@@ -6940,6 +6960,7 @@ export class LabSceneEngine {
     let sourceParkedId: string | null = null;
     let visual: DrivableMotorcycleVisualHandle;
     let id = '';
+    let initialTipRad = 0.085;
 
     if (candidate.kind === 'REGISTRY') {
       const entry = candidate.entry;
@@ -6957,6 +6978,7 @@ export class LabSceneEngine {
       setParkedMotorcycleTaken(entry.id, true);
       visual = createDrivableMotorcycleVisual(variant, bodyHex, { active: true });
       this.drivableBikesGroup.add(visual.root);
+      initialTipRad = 0.085;
     } else {
       const entry = candidate.entry;
       const idx = this.reParkedBikes.indexOf(entry);
@@ -6973,14 +6995,33 @@ export class LabSceneEngine {
       id = entry.id;
       visual = entry.visual;
       visual.setActiveState(true);
-      visual.setLean(0);
       visual.setPitch(0);
+      initialTipRad = entry.tipCurrentRad ?? entry.tipTargetRad ?? 0.085;
     }
 
     const preMountPos = { x: this.playerPos.x, z: this.playerPos.z };
     const groundY = getCourtyardGroundY(bikeX, bikeZ, Math.max(0, bikeY));
-    visual.root.position.set(bikeX, groundY, bikeZ);
+    const relX = this.playerPos.x - bikeX;
+    const relZ = this.playerPos.z - bikeZ;
+    const sideDot = relX * Math.cos(bikeYaw) - relZ * Math.sin(bikeYaw);
+    const side: 1 | -1 = Math.abs(sideDot) > 0.08 ? (sideDot >= 0 ? 1 : -1) : -1;
+    const isFallen = Math.abs(initialTipRad) > 0.25;
+    const mode: BikeTransitionMode = isFallen ? 'LIFT_AND_MOUNT' : 'MOUNT';
+    const durationSec = isFallen ? 1.12 : 0.62;
+    const initEval = evaluateBikeTransition({
+      mode,
+      elapsedSec: 0,
+      durationSec,
+      fromTipRad: initialTipRad,
+      side,
+    });
+
+    visual.root.position.set(bikeX, groundY + initEval.bikeLiftY, bikeZ);
     visual.root.rotation.y = bikeYaw;
+    visual.setLean(initEval.bikeLeanRad);
+
+    const physics = createInitialMotorcyclePhysics(bikeYaw);
+    physics.leanZ = initEval.bikeLeanRad;
 
     this.activeBike = {
       id,
@@ -6988,16 +7029,24 @@ export class LabSceneEngine {
       variant,
       bodyHex,
       visual,
-      physics: createInitialMotorcyclePhysics(bikeYaw),
+      physics,
       groundY,
       slopePitchX: 0,
       lastBraking: false,
       lastBoosting: false,
       preMountPos,
+      transition: {
+        mode,
+        elapsedSec: 0,
+        durationSec,
+        fromTipRad: initialTipRad,
+        side,
+        startPlayerX: this.playerPos.x,
+        startPlayerZ: this.playerPos.z,
+        lastEval: initEval,
+      },
     };
     this.hoveredBikeCandidate = null;
-    this.playerPos.set(bikeX, groundY + PLAYER_EYE_HEIGHT, bikeZ);
-    this.yaw = bikeYaw;
     this.localAvatarYaw = bikeYaw;
     this.pitch = THREE.MathUtils.clamp(this.pitch, -0.35, 0.25);
 
@@ -7095,12 +7144,80 @@ export class LabSceneEngine {
     return { x: rx, z: rz, blocked };
   }
 
-  private dismountMotorcycle(options?: { skipSpawnReparked?: boolean; skipBroadcast?: boolean }): void {
+  private dismountMotorcycle(options?: {
+    skipSpawnReparked?: boolean;
+    skipBroadcast?: boolean;
+    immediate?: boolean;
+  }): void {
     const bike = this.activeBike;
     if (!bike) return;
     const nowMs = performance.now();
-    if (!options?.skipSpawnReparked && nowMs - this.lastBikeToggleMs < 220) return;
+    if (!options?.immediate && !options?.skipSpawnReparked && nowMs - this.lastBikeToggleMs < 220) {
+      return;
+    }
     this.lastBikeToggleMs = nowMs;
+
+    const shouldAnimate =
+      !options?.immediate &&
+      !options?.skipSpawnReparked &&
+      !options?.skipBroadcast &&
+      Math.abs(bike.physics.speed) <= 4.5;
+
+    if (shouldAnimate) {
+      if (bike.transition?.mode === 'DISMOUNT') return;
+      const bikeX = bike.visual.root.position.x;
+      const bikeZ = bike.visual.root.position.z;
+      const bikeY = bike.groundY;
+      const bikeYaw = bike.physics.yaw;
+      const lab = useLabStore.getState();
+      const safeSpot = findSafeDismountPosition(
+        bikeX,
+        bikeZ,
+        bikeYaw,
+        bike.preMountPos.x,
+        bike.preMountPos.z,
+        lab.glassDoorOpen,
+        lab.courtyardWcDoorsOpen,
+        bikeY
+      );
+      const relX = safeSpot.x - bikeX;
+      const relZ = safeSpot.z - bikeZ;
+      const sideDot = relX * Math.cos(bikeYaw) - relZ * Math.sin(bikeYaw);
+      const side: 1 | -1 = Math.abs(sideDot) > 0.08 ? (sideDot >= 0 ? 1 : -1) : -1;
+      const durationSec = 0.42;
+      const initEval = evaluateBikeTransition({
+        mode: 'DISMOUNT',
+        elapsedSec: 0,
+        durationSec,
+        fromTipRad: bike.physics.leanZ,
+        side,
+      });
+      bike.transition = {
+        mode: 'DISMOUNT',
+        elapsedSec: 0,
+        durationSec,
+        fromTipRad: bike.physics.leanZ,
+        side,
+        startPlayerX: bikeX,
+        startPlayerZ: bikeZ,
+        targetDismountPos: safeSpot,
+        lastEval: initEval,
+      };
+      soundEngine.updateBikeEngine(false, 0, false);
+      soundEngine.playBikeMount(false);
+      return;
+    }
+
+    this.finalizeDismountMotorcycle(options);
+  }
+
+  private finalizeDismountMotorcycle(options?: {
+    skipSpawnReparked?: boolean;
+    skipBroadcast?: boolean;
+    targetDismountPos?: { x: number; z: number };
+  }): void {
+    const bike = this.activeBike;
+    if (!bike) return;
 
     const bikeX = bike.visual.root.position.x;
     const bikeZ = bike.visual.root.position.z;
@@ -7155,22 +7272,27 @@ export class LabSceneEngine {
       }
     }
 
+    const wasAnimatedDismount = bike.transition?.mode === 'DISMOUNT';
     this.activeBike = null;
     soundEngine.updateBikeEngine(false, 0, false);
-    soundEngine.playBikeMount(false);
+    if (!wasAnimatedDismount) {
+      soundEngine.playBikeMount(false);
+    }
 
     // Place player cleanly on a guaranteed non-colliding walkable spot beside the bike (fallback to pre-mount spot)
     const lab = useLabStore.getState();
-    const safeSpot = findSafeDismountPosition(
-      bikeX,
-      bikeZ,
-      bikeYaw,
-      bike.preMountPos.x,
-      bike.preMountPos.z,
-      lab.glassDoorOpen,
-      lab.courtyardWcDoorsOpen,
-      bikeY
-    );
+    const safeSpot =
+      options?.targetDismountPos ??
+      findSafeDismountPosition(
+        bikeX,
+        bikeZ,
+        bikeYaw,
+        bike.preMountPos.x,
+        bike.preMountPos.z,
+        lab.glassDoorOpen,
+        lab.courtyardWcDoorsOpen,
+        bikeY
+      );
     const groundY = getCourtyardGroundY(safeSpot.x, safeSpot.z, bikeY);
     this.playerPos.set(safeSpot.x, groundY + PLAYER_EYE_HEIGHT, safeSpot.z);
     this.localAvatarYaw = bikeYaw;
@@ -7296,8 +7418,31 @@ export class LabSceneEngine {
       lab.courtyardWcDoorsOpen,
       bikeY
     );
-    const groundY = getCourtyardGroundY(safeSpot.x, safeSpot.z, bikeY);
-    this.playerPos.set(safeSpot.x, groundY + PLAYER_EYE_HEIGHT, safeSpot.z);
+    const throwLen = Math.hypot(options.throwVelX, options.throwVelZ);
+    const throwNormX = throwLen > 0.01 ? options.throwVelX / throwLen : -Math.sin(bikeYaw);
+    const throwNormZ = throwLen > 0.01 ? options.throwVelZ / throwLen : -Math.cos(bikeYaw);
+    const launchSkip = getTakenCarColliderIds();
+    const saddleLaunch = resolvePlayerMovement(
+      bikeX,
+      bikeZ,
+      bikeX + throwNormX * 0.22,
+      bikeZ + throwNormZ * 0.22,
+      undefined,
+      undefined,
+      lab.glassDoorOpen,
+      lab.courtyardWcDoorsOpen,
+      bikeY,
+      launchSkip.size > 0 ? launchSkip : undefined
+    );
+    const launchX = isMotorcyclePositionIndoors(saddleLaunch.x, saddleLaunch.z)
+      ? safeSpot.x
+      : saddleLaunch.x;
+    const launchZ = isMotorcyclePositionIndoors(saddleLaunch.x, saddleLaunch.z)
+      ? safeSpot.z
+      : saddleLaunch.z;
+    const groundY = getCourtyardGroundY(launchX, launchZ, bikeY);
+    this.playerPos.set(launchX, groundY + PLAYER_EYE_HEIGHT, launchZ);
+    this.jumpOffsetY = 0.36;
     this.localAvatarYaw = bikeYaw;
 
     const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
@@ -7325,9 +7470,14 @@ export class LabSceneEngine {
       isCar: options.isCarImpact,
       vehicleX: options.vehicleX ?? bikeX,
       vehicleZ: options.vehicleZ ?? bikeZ,
-      pushOutX: safeSpot.x,
-      pushOutZ: safeSpot.z,
+      pushOutX: launchX,
+      pushOutZ: launchZ,
     });
+    this.verticalVelocity = Math.max(
+      this.verticalVelocity,
+      2.35 + Math.min(1.45, options.impactSpeed * 0.14)
+    );
+    this.ragdollTumblePitch = -0.45;
 
     multiplayerService.broadcastWorldBikeEvent('CRASH', {
       id: worldBikeId,
@@ -7470,7 +7620,130 @@ export class LabSceneEngine {
       this.meleeKnockVelZ = 0;
     }
     if (storeNow.playerWasted) {
-      this.dismountMotorcycle();
+      this.dismountMotorcycle({ immediate: true });
+      return;
+    }
+
+    if (bike.transition) {
+      const tr = bike.transition;
+      tr.elapsedSec += dtSec;
+      const ev = evaluateBikeTransition({
+        mode: tr.mode,
+        elapsedSec: tr.elapsedSec,
+        durationSec: tr.durationSec,
+        fromTipRad: tr.fromTipRad,
+        side: tr.side,
+      });
+      tr.lastEval = ev;
+
+      const bikeX = bike.visual.root.position.x;
+      const bikeZ = bike.visual.root.position.z;
+      const bikeYaw = bike.physics.yaw;
+      bike.physics.speed *= Math.exp(-9 * dtSec);
+      if (Math.abs(bike.physics.speed) < 0.02) bike.physics.speed = 0;
+      bike.physics.leanZ = ev.bikeLeanRad;
+      bike.physics.accelPitchX = 0;
+      bike.physics.steerSmoothed *= Math.exp(-10 * dtSec);
+      bike.lastBraking = false;
+      bike.lastBoosting = false;
+
+      bike.visual.root.position.set(bikeX, bike.groundY + ev.bikeLiftY, bikeZ);
+      bike.visual.root.rotation.y = bikeYaw;
+      bike.visual.setLean(ev.bikeLeanRad);
+      bike.visual.setPitch(bike.slopePitchX);
+      bike.visual.setBraking(false);
+
+      const rightX = Math.cos(bikeYaw);
+      const rightZ = -Math.sin(bikeYaw);
+      let camTargetX = bikeX;
+      let camTargetZ = bikeZ;
+      if (tr.mode === 'DISMOUNT' && tr.targetDismountPos) {
+        const t = ev.overallProgress * ev.overallProgress * (3 - 2 * ev.overallProgress);
+        camTargetX = THREE.MathUtils.lerp(bikeX, tr.targetDismountPos.x, t);
+        camTargetZ = THREE.MathUtils.lerp(bikeZ, tr.targetDismountPos.z, t);
+      } else {
+        const approachT = Math.min(1, ev.overallProgress / 0.35);
+        const approachEase = approachT * approachT * (3 - 2 * approachT);
+        const sideWorldX = bikeX + rightX * ev.riderSideOffset;
+        const sideWorldZ = bikeZ + rightZ * ev.riderSideOffset;
+        camTargetX = THREE.MathUtils.lerp(tr.startPlayerX, sideWorldX, approachEase);
+        camTargetZ = THREE.MathUtils.lerp(tr.startPlayerZ, sideWorldZ, approachEase);
+      }
+
+      this.playerPos.set(camTargetX, bike.groundY + PLAYER_EYE_HEIGHT, camTargetZ);
+      this.localAvatarYaw = bikeYaw;
+
+      if (tr.mode !== 'DISMOUNT') {
+        let yawDiff = ((bikeYaw - this.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+        if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+        this.yaw += yawDiff * (1 - Math.exp(-4.5 * dtSec));
+      }
+
+      const seatOffsets = getRiderSeatOffsets(bike.variant);
+      const seatBlend =
+        ev.phase === 'LIFTING'
+          ? 0
+          : ev.phase === 'MOUNTING'
+            ? ev.phaseProgress
+            : 1 - ev.phaseProgress;
+      const eyeY =
+        bike.groundY +
+        THREE.MathUtils.lerp(PLAYER_EYE_HEIGHT - 0.08 * ev.torsoBend, seatOffsets.eyeHeight, seatBlend) +
+        ev.riderLiftY * 0.55;
+      if (storeNow.cameraMode === 'FPS') {
+        this.camera.position.set(camTargetX, eyeY, camTargetZ);
+        this.camera.rotation.set(this.pitch, this.yaw, ev.bikeLeanRad * 0.14 * seatBlend, 'YXZ');
+        this.lastTppShowLocalAvatar = false;
+        this.lastTppHideFpViewmodel = true;
+        this.lastTppEffectiveDist = 0;
+      } else {
+        this.tppAnchorScratch.set(camTargetX, eyeY + 0.12, camTargetZ);
+        const camResult = this.tppCamera.update({
+          anchorPos: this.tppAnchorScratch,
+          yaw: this.yaw,
+          pitch: this.pitch,
+          roll: ev.bikeLeanRad * 0.08 * seatBlend,
+          cameraMode: 'TPP',
+          tppDistance: Math.max(storeNow.tppDistance, 3.85),
+          tppHeight: Math.max(storeNow.tppHeight, 0.44),
+          tppSmoothness: storeNow.tppSmoothness,
+          dtSec,
+          collision: {
+            location: storeNow.activeLocation,
+            playerInLabRoom: false,
+            glassDoorOpen: storeNow.glassDoorOpen,
+            courtyardWcDoorsOpen: storeNow.courtyardWcDoorsOpen,
+            betuahFloor: storeNow.betuahFloor,
+            betuahInClub: false,
+            betuahWcDoorOpen: storeNow.betuahWcDoorOpen,
+            betuahClubDoorOpen: storeNow.betuahClubDoorOpen,
+          },
+        });
+        this.camera.position.copy(camResult.position);
+        this.camera.rotation.set(camResult.pitch, camResult.yaw, camResult.roll, 'YXZ');
+        this.lastTppShowLocalAvatar = camResult.shouldShowLocalAvatar;
+        this.lastTppHideFpViewmodel = true;
+        this.lastTppEffectiveDist = camResult.effectiveDistance;
+      }
+
+      if (tr.mode === 'DISMOUNT') {
+        soundEngine.updateBikeEngine(false, 0, false);
+      } else {
+        const idleRamp = ev.phase === 'MOUNTING' ? ev.phaseProgress * 0.06 : 0;
+        soundEngine.updateBikeEngine(true, idleRamp, false);
+      }
+
+      if (ev.done) {
+        if (tr.mode === 'DISMOUNT') {
+          this.finalizeDismountMotorcycle({ targetDismountPos: tr.targetDismountPos });
+          return;
+        }
+        bike.transition = null;
+        bike.physics.leanZ = 0;
+        bike.visual.setLean(0);
+        bike.visual.root.position.set(bikeX, bike.groundY, bikeZ);
+        this.playerPos.set(bikeX, bike.groundY + PLAYER_EYE_HEIGHT, bikeZ);
+      }
       return;
     }
     let throttle = this.virtualForward;
@@ -8702,16 +8975,46 @@ export class LabSceneEngine {
             );
         const resolvedLocalCharFloorY =
           ragdollActiveNow && !this.isAirborne ? ragdollGroundY : localCharFloorY;
+        const localBikeTr = ridingBikeNow?.transition ?? null;
+        let localAvatarPosX = broadcastPos.x;
+        let localAvatarPosZ = broadcastPos.z;
+        let localAvatarBikeSideOff = localBikeTr ? localBikeTr.lastEval.riderSideOffset : 0;
+        let localAvatarBikeBackOff = localBikeTr ? localBikeTr.lastEval.riderBackOffset : 0;
+        if (ridingBikeNow && localBikeTr) {
+          const bX = ridingBikeNow.visual.root.position.x;
+          const bZ = ridingBikeNow.visual.root.position.z;
+          const bYaw = ridingBikeNow.physics.yaw;
+          localAvatarPosX = bX;
+          localAvatarPosZ = bZ;
+          if (localBikeTr.mode !== 'DISMOUNT') {
+            const blendIn = Math.min(1, localBikeTr.lastEval.overallProgress / 0.25);
+            const easeIn = blendIn * blendIn * (3 - 2 * blendIn);
+            const startRelX = localBikeTr.startPlayerX - bX;
+            const startRelZ = localBikeTr.startPlayerZ - bZ;
+            const startLocalX = startRelX * Math.cos(bYaw) - startRelZ * Math.sin(bYaw);
+            const startLocalZ = startRelX * Math.sin(bYaw) + startRelZ * Math.cos(bYaw);
+            localAvatarBikeSideOff = THREE.MathUtils.lerp(
+              THREE.MathUtils.clamp(startLocalX, -1.6, 1.6),
+              localBikeTr.lastEval.riderSideOffset,
+              easeIn
+            );
+            localAvatarBikeBackOff = THREE.MathUtils.lerp(
+              THREE.MathUtils.clamp(startLocalZ, -1.6, 1.6),
+              localBikeTr.lastEval.riderBackOffset,
+              easeIn
+            );
+          }
+        }
         this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
           visible: showLocalChar,
           position: {
-            x: broadcastPos.x,
+            x: localAvatarPosX,
             y: resolvedLocalCharFloorY,
-            z: broadcastPos.z,
+            z: localAvatarPosZ,
           },
-          yaw: broadcastYaw,
+          yaw: ridingBikeNow ? ridingBikeNow.physics.yaw : broadcastYaw,
           animationState: animation_state,
           isAirborne: !ridingBikeNow && this.isAirborne && !seatedOnBetuah,
           verticalVelocity: ridingBikeNow ? 0 : this.verticalVelocity,
@@ -8743,7 +9046,20 @@ export class LabSceneEngine {
                 leanZ: ridingBikeNow.physics.leanZ,
                 steer: ridingBikeNow.physics.steerSmoothed,
                 speed: ridingBikeNow.physics.speed,
+                pitchX: ridingBikeNow.slopePitchX + ridingBikeNow.physics.accelPitchX,
+                braking: ridingBikeNow.lastBraking,
+                boosting: ridingBikeNow.lastBoosting,
                 attachVisual: false,
+                mountPhase: localBikeTr ? localBikeTr.lastEval.phase : 'RIDING',
+                mountProgress: localBikeTr ? localBikeTr.lastEval.phaseProgress : 1,
+                mountSide: localBikeTr ? localBikeTr.side : -1,
+                legSwingArc: localBikeTr ? localBikeTr.lastEval.legSwingArc : 0,
+                torsoBend: localBikeTr ? localBikeTr.lastEval.torsoBend : 0,
+                gripReach: localBikeTr ? localBikeTr.lastEval.gripReach : 1,
+                riderSideOffset: localAvatarBikeSideOff,
+                riderBackOffset: localAvatarBikeBackOff,
+                riderYawOffset: localBikeTr ? localBikeTr.lastEval.riderYawOffset : 0,
+                riderLiftY: localBikeTr ? localBikeTr.lastEval.riderLiftY : 0,
               }
             : null,
           emote: ridingBikeNow ? null : lab.activeEmote,
@@ -9836,7 +10152,7 @@ export class LabSceneEngine {
         lab.leaveBetuahSeat();
       }
       if (this.activeBike) {
-        this.dismountMotorcycle();
+        this.dismountMotorcycle({ immediate: true });
       }
       if (this.activeCar) {
         this.dismountCar();
@@ -9899,7 +10215,7 @@ export class LabSceneEngine {
       this.removeReParkedBikeById(record.id);
       // Simultaneous mount tie-break: if another peer won this bike, release local mount cleanly
       if (this.activeBike && this.activeBike.id === record.id && record.riderId !== myId) {
-        this.dismountMotorcycle({ skipSpawnReparked: true, skipBroadcast: true });
+        this.dismountMotorcycle({ skipSpawnReparked: true, skipBroadcast: true, immediate: true });
       }
       if (playSpatialSfx && action === 'MOUNT' && dist < 18) {
         soundEngine.playBikeMount(true, dist);
@@ -10114,7 +10430,7 @@ export class LabSceneEngine {
 
   private respawnPlayerToInitialSpawn(): void {
     if (this.activeBike) {
-      this.dismountMotorcycle();
+      this.dismountMotorcycle({ immediate: true });
     }
     if (this.activeCar) {
       this.dismountCar();

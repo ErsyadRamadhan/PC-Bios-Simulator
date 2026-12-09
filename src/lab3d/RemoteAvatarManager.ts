@@ -7,7 +7,12 @@ import {
   createDrivableMotorcycleVisual,
   type DrivableMotorcycleVisualHandle,
 } from './OpenSourceMotorcycleLoader';
-import { computeTwoBoneIkElbow, getRiderSeatOffsets } from './DrivableMotorcycleController';
+import {
+  computeStandingFootPlant,
+  computeTwoBoneIkElbow,
+  getRiderSeatOffsets,
+  type BikeRideAnimPhase,
+} from './DrivableMotorcycleController';
 import {
   getPlayerEmoteSpec,
   isValidPlayerEmote,
@@ -143,7 +148,18 @@ export interface AvatarBikeRideParams {
   speed: number;
   pitchX?: number;
   braking?: boolean;
+  boosting?: boolean;
   attachVisual?: boolean;
+  mountPhase?: BikeRideAnimPhase;
+  mountProgress?: number;
+  mountSide?: 1 | -1;
+  legSwingArc?: number;
+  torsoBend?: number;
+  gripReach?: number;
+  riderSideOffset?: number;
+  riderBackOffset?: number;
+  riderYawOffset?: number;
+  riderLiftY?: number;
 }
 
 export interface LocalAvatarUpdateParams {
@@ -752,6 +768,7 @@ function aimBoneInModelSpace(
 }
 
 const _ikGrip = new THREE.Vector3();
+const _ikRestGrip = new THREE.Vector3();
 const _ikShoulder = new THREE.Vector3();
 const _ikElbow = new THREE.Vector3();
 const _ikWrist = new THREE.Vector3();
@@ -1806,8 +1823,51 @@ export class RemoteAvatarManager {
       if (bikeRide) {
         const seatOffsets = getRiderSeatOffsets(bikeRide.variant);
         const steer = THREE.MathUtils.clamp(bikeRide.steer, -1, 1);
-        entry.bodyGroup.position.set(0, seatOffsets.saddleOffsetY, seatOffsets.saddleBackZ);
-        entry.bodyGroup.rotation.set((bikeRide.pitchX ?? 0) * 0.65, 0, bikeRide.leanZ);
+        const phase: BikeRideAnimPhase = bikeRide.mountPhase ?? 'RIDING';
+        const mountProgress = THREE.MathUtils.clamp(bikeRide.mountProgress ?? 1, 0, 1);
+        const mountSide: 1 | -1 = bikeRide.mountSide ?? -1;
+        const legSwingArc = THREE.MathUtils.clamp(bikeRide.legSwingArc ?? 0, 0, 1);
+        const torsoBend = THREE.MathUtils.clamp(bikeRide.torsoBend ?? 0, 0, 1);
+        const gripReach = THREE.MathUtils.clamp(bikeRide.gripReach ?? 1, 0, 1);
+        const sideOff = bikeRide.riderSideOffset ?? 0;
+        const backOff = bikeRide.riderBackOffset ?? 0;
+        const yawOff = bikeRide.riderYawOffset ?? 0;
+        const liftY = bikeRide.riderLiftY ?? 0;
+        const speedAbs = Math.abs(bikeRide.speed);
+
+        const seatBlend =
+          phase === 'LIFTING'
+            ? 0
+            : phase === 'MOUNTING'
+              ? mountProgress
+              : phase === 'DISMOUNTING'
+                ? 1 - mountProgress
+                : 1;
+
+        entry.emotePhase += clampedDt;
+        const footPlant = phase === 'RIDING' ? computeStandingFootPlant(speedAbs) : 0;
+        const aeroTuck =
+          phase === 'RIDING'
+            ? THREE.MathUtils.clamp((speedAbs - 5.5) / 13.5, 0, 1) * 0.26 +
+              (bikeRide.boosting ? 0.12 : 0)
+            : 0;
+        const brakeBrace = phase === 'RIDING' && bikeRide.braking ? -0.1 : 0;
+        const engineVibe =
+          phase === 'RIDING'
+            ? Math.sin(entry.emotePhase * (speedAbs < 0.8 ? 18 : 26)) *
+              (speedAbs < 0.8 ? 0.004 : 0.007)
+            : 0;
+
+        const bodyX = sideOff;
+        const bodyY = THREE.MathUtils.lerp(liftY, seatOffsets.saddleOffsetY + liftY, seatBlend);
+        const bodyZ = THREE.MathUtils.lerp(backOff, seatOffsets.saddleBackZ + backOff, seatBlend);
+        const bodyLeanZ = bikeRide.leanZ * seatBlend - footPlant * 0.045;
+        entry.bodyGroup.position.set(bodyX, bodyY, bodyZ);
+        entry.bodyGroup.rotation.set(
+          (bikeRide.pitchX ?? 0) * 0.65 * seatBlend,
+          yawOff,
+          bodyLeanZ
+        );
         entry.labelSprite.position.y = 2.04;
         syncChatBubble();
 
@@ -1820,56 +1880,298 @@ export class RemoteAvatarManager {
           }
           rigged.mixer.update(clampedDt * 0.45);
           const { bones, model } = rigged;
+
+          const grip = seatOffsets.handlebarGrip;
+          const steerShiftZ = steer * 0.055;
+          const bikeLiftOffsetY = Math.min(0.14, Math.abs(bikeRide.leanZ) * 0.11);
+
+          if (phase === 'LIFTING') {
+            if (bones.hips) {
+              bones.hips.position.y = rigged.restHipsY - 0.1 - torsoBend * 0.16;
+              bones.hips.rotation.set(0.14 + torsoBend * 0.24, 0, -mountSide * torsoBend * 0.08);
+            }
+            if (bones.spine) {
+              bones.spine.rotation.set(0.22 + torsoBend * 0.34, -mountSide * 0.12, 0);
+            }
+            if (bones.spine1) {
+              bones.spine1.rotation.set(0.18 + torsoBend * 0.24, -mountSide * 0.08, 0);
+            }
+            if (bones.head) {
+              bones.head.rotation.set(-0.22 - torsoBend * 0.25, -mountSide * 0.15, 0);
+            }
+            entry.root.updateMatrixWorld(true);
+
+            // Braced wide stance with knees flexing as rider heaves fallen bike upright
+            const kneeFwd = 0.26 + torsoBend * 0.38;
+            const shinBack = -0.18 - torsoBend * 0.32;
+            aimBoneInModelSpace(model, bones.leftUpLeg, 0.22, -0.92, kneeFwd, 0, 0.35, 0.92, 1);
+            aimBoneInModelSpace(model, bones.leftLeg, 0.06, -0.96, shinBack, 0, 0.35, 0.92, 1);
+            aimBoneInModelSpace(model, bones.rightUpLeg, -0.22, -0.92, kneeFwd, 0, 0.35, 0.92, 1);
+            aimBoneInModelSpace(model, bones.rightLeg, -0.06, -0.96, shinBack, 0, 0.35, 0.92, 1);
+
+            // Both hands track the rising handlebar/frame grips in bike-root space
+            _ikGrip
+              .set(-grip.x * 0.9, grip.y, grip.z)
+              .applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+            _ikGrip.y = Math.max(0.28, _ikGrip.y + bikeLiftOffsetY);
+            entry.root.localToWorld(_ikGrip);
+            model.worldToLocal(_ikGrip);
+            _ikRestGrip.set(0.24, 0.84, 0.22);
+            _ikGrip.lerpVectors(_ikRestGrip, _ikGrip, gripReach);
+            solveArmToGripInModelSpace(
+              model,
+              bones.leftArm,
+              bones.leftForeArm,
+              bones.leftHand,
+              _ikGrip,
+              1
+            );
+
+            _ikGrip
+              .set(grip.x * 0.9, grip.y, grip.z)
+              .applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+            _ikGrip.y = Math.max(0.28, _ikGrip.y + bikeLiftOffsetY);
+            entry.root.localToWorld(_ikGrip);
+            model.worldToLocal(_ikGrip);
+            _ikRestGrip.set(-0.24, 0.84, 0.22);
+            _ikGrip.lerpVectors(_ikRestGrip, _ikGrip, gripReach);
+            solveArmToGripInModelSpace(
+              model,
+              bones.rightArm,
+              bones.rightForeArm,
+              bones.rightHand,
+              _ikGrip,
+              -1
+            );
+            return;
+          }
+
+          if (phase === 'MOUNTING' || phase === 'DISMOUNTING') {
+            if (bones.hips) {
+              bones.hips.position.y =
+                THREE.MathUtils.lerp(rigged.restHipsY - 0.04, rigged.restHipsY - 0.34, seatBlend) +
+                legSwingArc * 0.06;
+              bones.hips.rotation.set(
+                THREE.MathUtils.lerp(0.06, 0.08, seatBlend) + legSwingArc * 0.08,
+                0,
+                -mountSide * legSwingArc * 0.14
+              );
+            }
+            const pitchTarget = seatOffsets.torsoForwardPitch;
+            if (bones.spine) {
+              bones.spine.rotation.set(
+                THREE.MathUtils.lerp(0.14, pitchTarget * 0.65, seatBlend) + legSwingArc * 0.1,
+                0,
+                0
+              );
+            }
+            if (bones.spine1) {
+              bones.spine1.rotation.set(
+                THREE.MathUtils.lerp(0.08, pitchTarget * 0.45, seatBlend),
+                0,
+                0
+              );
+            }
+            if (bones.head) {
+              bones.head.rotation.set(
+                THREE.MathUtils.lerp(-0.1, -pitchTarget * 0.7, seatBlend),
+                steer * 0.22 * seatBlend,
+                -bikeRide.leanZ * 0.35 * seatBlend
+              );
+            }
+            entry.root.updateMatrixWorld(true);
+
+            const spread = seatOffsets.legSpreadX;
+            const leftIsStanding = mountSide < 0;
+            // Standing leg stays grounded beside the bike then smoothly tucks onto footpeg
+            const standUpX = leftIsStanding
+              ? THREE.MathUtils.lerp(0.16, spread, seatBlend)
+              : THREE.MathUtils.lerp(-0.16, -spread, seatBlend);
+            const standUpY = THREE.MathUtils.lerp(-0.96, -0.3, seatBlend);
+            const standUpZ = THREE.MathUtils.lerp(0.1, 0.9, seatBlend);
+            const standLowX = leftIsStanding ? 0.1 : -0.1;
+            const standLowY = THREE.MathUtils.lerp(-0.98, -0.95, seatBlend);
+            const standLowZ = THREE.MathUtils.lerp(0.04, -0.22, seatBlend);
+
+            // Outer leg swings wide & high over the saddle driven by legSwingArc
+            const swingSign = leftIsStanding ? -1 : 1; // model-space +X is left, -X is right
+            const swingUpX =
+              swingSign * (THREE.MathUtils.lerp(0.16, spread, seatBlend) + legSwingArc * 0.78);
+            const swingUpY = THREE.MathUtils.lerp(-0.92, -0.3, seatBlend) + legSwingArc * 0.56;
+            const swingUpZ = THREE.MathUtils.lerp(0.08, 0.9, seatBlend) - legSwingArc * 0.68;
+            const swingLowX = swingSign * (0.1 + legSwingArc * 0.22);
+            const swingLowY = -0.92 + legSwingArc * 0.14;
+            const swingLowZ = THREE.MathUtils.lerp(-0.06, -0.22, seatBlend) - legSwingArc * 0.62;
+
+            if (leftIsStanding) {
+              aimBoneInModelSpace(model, bones.leftUpLeg, standUpX, standUpY, standUpZ, 0, 0.35, 0.92, 1);
+              aimBoneInModelSpace(model, bones.leftLeg, standLowX, standLowY, standLowZ, 0, 0.35, 0.92, 1);
+              aimBoneInModelSpace(model, bones.rightUpLeg, swingUpX, swingUpY, swingUpZ, 0, 0.35, 0.92, 1);
+              aimBoneInModelSpace(model, bones.rightLeg, swingLowX, swingLowY, swingLowZ, 0, 0.35, 0.92, 1);
+            } else {
+              aimBoneInModelSpace(model, bones.leftUpLeg, swingUpX, swingUpY, swingUpZ, 0, 0.35, 0.92, 1);
+              aimBoneInModelSpace(model, bones.leftLeg, swingLowX, swingLowY, swingLowZ, 0, 0.35, 0.92, 1);
+              aimBoneInModelSpace(model, bones.rightUpLeg, standUpX, standUpY, standUpZ, 0, 0.35, 0.92, 1);
+              aimBoneInModelSpace(model, bones.rightLeg, standLowX, standLowY, standLowZ, 0, 0.35, 0.92, 1);
+            }
+
+            // Smoothly reach arms onto (or release from) handlebar grips
+            _ikGrip
+              .set(-grip.x, grip.y, grip.z + steerShiftZ)
+              .applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+            _ikGrip.y = Math.max(0.32, _ikGrip.y + bikeLiftOffsetY);
+            entry.root.localToWorld(_ikGrip);
+            model.worldToLocal(_ikGrip);
+            _ikRestGrip.set(0.28, 0.86, 0.12);
+            _ikGrip.lerpVectors(_ikRestGrip, _ikGrip, gripReach);
+            solveArmToGripInModelSpace(
+              model,
+              bones.leftArm,
+              bones.leftForeArm,
+              bones.leftHand,
+              _ikGrip,
+              1
+            );
+
+            _ikGrip
+              .set(grip.x, grip.y, grip.z - steerShiftZ)
+              .applyAxisAngle(_ikZAxis, bikeRide.leanZ);
+            _ikGrip.y = Math.max(0.32, _ikGrip.y + bikeLiftOffsetY);
+            entry.root.localToWorld(_ikGrip);
+            model.worldToLocal(_ikGrip);
+            _ikRestGrip.set(-0.28, 0.86, 0.12);
+            _ikGrip.lerpVectors(_ikRestGrip, _ikGrip, gripReach);
+            solveArmToGripInModelSpace(
+              model,
+              bones.rightArm,
+              bones.rightForeArm,
+              bones.rightHand,
+              _ikGrip,
+              -1
+            );
+            return;
+          }
+
+          // Active RIDING pose: left-foot asphalt plant at dead stop, aero tuck & engine micro-vibe at speed
+          const torsoPitch = seatOffsets.torsoForwardPitch + aeroTuck + brakeBrace;
           if (bones.hips) {
-            bones.hips.position.y = rigged.restHipsY - 0.34;
-            bones.hips.rotation.set(0.08, 0, 0);
+            bones.hips.position.y = rigged.restHipsY - 0.34 + engineVibe;
+            bones.hips.rotation.set(0.08 + aeroTuck * 0.18, 0, -footPlant * 0.05);
           }
           if (bones.spine) {
-            bones.spine.rotation.set(seatOffsets.torsoForwardPitch * 0.65, 0, 0);
+            bones.spine.rotation.set(torsoPitch * 0.65, 0, 0);
           }
           if (bones.spine1) {
-            bones.spine1.rotation.set(seatOffsets.torsoForwardPitch * 0.45, 0, 0);
+            bones.spine1.rotation.set(torsoPitch * 0.45, 0, 0);
           }
           if (bones.head) {
-            bones.head.rotation.set(-seatOffsets.torsoForwardPitch * 0.7, steer * 0.22, -bikeRide.leanZ * 0.35);
+            bones.head.rotation.set(
+              -torsoPitch * 0.68,
+              steer * 0.28,
+              -bikeRide.leanZ * 0.38 + footPlant * 0.04
+            );
           }
           entry.root.updateMatrixWorld(true);
 
           const spread = seatOffsets.legSpreadX;
-          aimBoneInModelSpace(model, bones.leftUpLeg, spread, -0.3, 0.9, 0, 0.35, 0.92, 1);
-          aimBoneInModelSpace(model, bones.leftLeg, 0.1, -0.95, -0.22, 0, 0.35, 0.92, 1);
-          aimBoneInModelSpace(model, bones.rightUpLeg, -spread, -0.3, 0.9, 0, 0.35, 0.92, 1);
+          // Left leg plants cleanly onto the asphalt when stopped (0 km/h) and tucks up onto footpeg as speed rises
+          const leftUpX = THREE.MathUtils.lerp(spread, spread + 0.24, footPlant);
+          const leftUpY = THREE.MathUtils.lerp(-0.3, -0.82, footPlant);
+          const leftUpZ = THREE.MathUtils.lerp(0.9, 0.34, footPlant);
+          const leftLowX = THREE.MathUtils.lerp(0.1, 0.12, footPlant);
+          const leftLowY = THREE.MathUtils.lerp(-0.95, -0.98, footPlant);
+          const leftLowZ = THREE.MathUtils.lerp(-0.22, 0.06, footPlant);
+          aimBoneInModelSpace(model, bones.leftUpLeg, leftUpX, leftUpY, leftUpZ, 0, 0.35, 0.92, 1);
+          aimBoneInModelSpace(model, bones.leftLeg, leftLowX, leftLowY, leftLowZ, 0, 0.35, 0.92, 1);
+
+          // Right leg stays on rear brake / footpeg with subtle turn lean-out
+          const turnKneeOut = Math.max(0, -bikeRide.leanZ) * 0.22;
+          aimBoneInModelSpace(
+            model,
+            bones.rightUpLeg,
+            -(spread + turnKneeOut),
+            -0.3,
+            0.9,
+            0,
+            0.35,
+            0.92,
+            1
+          );
           aimBoneInModelSpace(model, bones.rightLeg, -0.1, -0.95, -0.22, 0, 0.35, 0.92, 1);
 
-          const grip = seatOffsets.handlebarGrip;
-          const steerShiftZ = steer * 0.055;
           // Left grip in bike-root space (-X is left, -Z is forward) -> transform into avatar model space
           _ikGrip.set(-grip.x, grip.y, grip.z + steerShiftZ).applyAxisAngle(_ikZAxis, bikeRide.leanZ);
           entry.root.localToWorld(_ikGrip);
           model.worldToLocal(_ikGrip);
-          solveArmToGripInModelSpace(model, bones.leftArm, bones.leftForeArm, bones.leftHand, _ikGrip, 1);
+          solveArmToGripInModelSpace(
+            model,
+            bones.leftArm,
+            bones.leftForeArm,
+            bones.leftHand,
+            _ikGrip,
+            1
+          );
 
           // Right grip in bike-root space (+X is right, -Z is forward)
           _ikGrip.set(grip.x, grip.y, grip.z - steerShiftZ).applyAxisAngle(_ikZAxis, bikeRide.leanZ);
           entry.root.localToWorld(_ikGrip);
           model.worldToLocal(_ikGrip);
-          solveArmToGripInModelSpace(model, bones.rightArm, bones.rightForeArm, bones.rightHand, _ikGrip, -1);
+          solveArmToGripInModelSpace(
+            model,
+            bones.rightArm,
+            bones.rightForeArm,
+            bones.rightHand,
+            _ikGrip,
+            -1
+          );
           return;
         }
 
         const fallback = entry.fallback;
         if (fallback) {
-          fallback.leftArm.rotation.set(-0.92, 0, -0.18);
-          fallback.rightArm.rotation.set(-0.92, 0, 0.18);
-          fallback.leftLeg.rotation.set(-0.88, 0, 0.16);
-          fallback.rightLeg.rotation.set(-0.88, 0, -0.16);
-          entry.bodyGroup.rotation.x = seatOffsets.torsoForwardPitch * 0.6;
+          if (phase === 'LIFTING') {
+            fallback.leftArm.rotation.set(-0.65 - torsoBend * 0.55, 0, -0.12);
+            fallback.rightArm.rotation.set(-0.65 - torsoBend * 0.55, 0, 0.12);
+            fallback.leftLeg.rotation.set(-0.2 - torsoBend * 0.32, 0, 0.14);
+            fallback.rightLeg.rotation.set(-0.2 - torsoBend * 0.32, 0, -0.14);
+            entry.bodyGroup.rotation.x = 0.28 + torsoBend * 0.45;
+          } else if (phase === 'MOUNTING' || phase === 'DISMOUNTING') {
+            const armPitch = THREE.MathUtils.lerp(-0.22, -0.92, gripReach);
+            fallback.leftArm.rotation.set(armPitch, 0, -0.18 * gripReach);
+            fallback.rightArm.rotation.set(armPitch, 0, 0.18 * gripReach);
+            const standPitch = THREE.MathUtils.lerp(-0.08, -0.88, seatBlend);
+            const swingPitch = THREE.MathUtils.lerp(-0.08, -0.88, seatBlend) - legSwingArc * 0.45;
+            if (mountSide < 0) {
+              fallback.leftLeg.rotation.set(standPitch, 0, 0.16 * seatBlend);
+              fallback.rightLeg.rotation.set(swingPitch, 0, -0.16 * seatBlend - legSwingArc * 0.65);
+            } else {
+              fallback.leftLeg.rotation.set(swingPitch, 0, 0.16 * seatBlend + legSwingArc * 0.65);
+              fallback.rightLeg.rotation.set(standPitch, 0, -0.16 * seatBlend);
+            }
+            entry.bodyGroup.rotation.x = seatOffsets.torsoForwardPitch * 0.6 * seatBlend;
+          } else {
+            fallback.leftArm.rotation.set(-0.92 - aeroTuck * 0.22, 0, -0.18);
+            fallback.rightArm.rotation.set(-0.92 - aeroTuck * 0.22, 0, 0.18);
+            fallback.leftLeg.rotation.set(
+              THREE.MathUtils.lerp(-0.88, -0.18, footPlant),
+              0,
+              0.16 + footPlant * 0.16
+            );
+            fallback.rightLeg.rotation.set(-0.88, 0, -0.16);
+            entry.bodyGroup.rotation.x = (seatOffsets.torsoForwardPitch + aeroTuck) * 0.6;
+          }
         }
         return;
       }
 
+      if (entry.bodyGroup.position.x !== 0) {
+        entry.bodyGroup.position.x = 0;
+      }
       if (entry.bodyGroup.position.z !== 0) {
         entry.bodyGroup.position.z = 0;
+      }
+      if (entry.bodyGroup.rotation.y !== 0) {
+        entry.bodyGroup.rotation.y = 0;
       }
 
       if (entry.rigged) {

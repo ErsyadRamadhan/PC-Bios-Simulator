@@ -559,3 +559,154 @@ export function validateIncomingBikeHit(
     riderName,
   };
 }
+
+export type BikeTransitionMode = 'MOUNT' | 'LIFT_AND_MOUNT' | 'DISMOUNT';
+export type BikeRideAnimPhase = 'LIFTING' | 'MOUNTING' | 'RIDING' | 'DISMOUNTING';
+
+export interface BikeTransitionEvaluation {
+  phase: BikeRideAnimPhase;
+  phaseProgress: number;
+  overallProgress: number;
+  done: boolean;
+  bikeLeanRad: number;
+  bikeLiftY: number;
+  riderSideOffset: number;
+  riderBackOffset: number;
+  riderYawOffset: number;
+  riderLiftY: number;
+  legSwingArc: number;
+  torsoBend: number;
+  gripReach: number;
+}
+
+function bikeSmoothstep(x: number): number {
+  const t = THREE.MathUtils.clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Returns 0..1 blend for planting the rider's left foot on the asphalt when stopped or creeping.
+ * 1.0 at dead stop (<= 0.45 m/s), smoothly tucking onto the footpeg across 0.45..2.6 m/s.
+ */
+export function computeStandingFootPlant(speedAbs: number): number {
+  if (!Number.isFinite(speedAbs) || speedAbs <= 0.45) return 1;
+  if (speedAbs >= 2.6) return 0;
+  const t = (speedAbs - 0.45) / (2.6 - 0.45);
+  return 1 - bikeSmoothstep(t);
+}
+
+/**
+ * Pure procedural timeline evaluator for mounting a parked motorcycle, lifting & remounting a
+ * fallen motorcycle, or dismounting onto the kickstand.
+ */
+export function evaluateBikeTransition(params: {
+  mode: BikeTransitionMode;
+  elapsedSec: number;
+  durationSec: number;
+  fromTipRad: number;
+  side: 1 | -1;
+}): BikeTransitionEvaluation {
+  const { mode, elapsedSec, durationSec, fromTipRad, side } = params;
+  const safeDuration = Math.max(0.05, Number.isFinite(durationSec) ? durationSec : 0.62);
+  const safeFromTip = Number.isFinite(fromTipRad) ? fromTipRad : 0;
+  const u = THREE.MathUtils.clamp(
+    (Number.isFinite(elapsedSec) ? elapsedSec : 0) / safeDuration,
+    0,
+    1
+  );
+  const done = u >= 1;
+
+  let phase: BikeRideAnimPhase = 'MOUNTING';
+  let phaseProgress = u;
+  let bikeLeanRad = 0;
+  let riderSideOffset = 0;
+  let riderBackOffset = 0;
+  let riderYawOffset = 0;
+  let riderLiftY = 0;
+  let legSwingArc = 0;
+  let torsoBend = 0;
+  let gripReach = 1;
+
+  if (mode === 'LIFT_AND_MOUNT') {
+    const LIFT_SPLIT = 0.52;
+    const tipSign = safeFromTip !== 0 ? Math.sign(safeFromTip) : side;
+    const endLiftLean = tipSign * 0.045;
+    if (u < LIFT_SPLIT) {
+      phase = 'LIFTING';
+      const p = THREE.MathUtils.clamp(u / LIFT_SPLIT, 0, 1);
+      phaseProgress = p;
+      const liftEase = bikeSmoothstep(Math.pow(p, 1.18));
+      const sp = bikeSmoothstep(p);
+      bikeLeanRad = THREE.MathUtils.lerp(safeFromTip, endLiftLean, liftEase);
+      riderSideOffset = side * THREE.MathUtils.lerp(0.72, 0.58, sp);
+      riderBackOffset = THREE.MathUtils.lerp(-0.08, 0.06, sp);
+      riderYawOffset = -side * THREE.MathUtils.lerp(0.95, 0.62, sp);
+      torsoBend = Math.sin(Math.min(1, p * 1.08) * Math.PI * 0.85) * 0.92 + 0.08 * (1 - p);
+      gripReach = THREE.MathUtils.lerp(0.25, 0.88, bikeSmoothstep(Math.min(1, p * 1.4)));
+      legSwingArc = 0;
+      riderLiftY = 0;
+    } else {
+      phase = 'MOUNTING';
+      const p = THREE.MathUtils.clamp((u - LIFT_SPLIT) / (1 - LIFT_SPLIT), 0, 1);
+      phaseProgress = p;
+      const ep = bikeSmoothstep(p);
+      bikeLeanRad =
+        THREE.MathUtils.lerp(endLiftLean, 0, ep) + Math.sin(p * Math.PI) * (-side * 0.045);
+      riderSideOffset = side * THREE.MathUtils.lerp(0.58, 0, ep);
+      riderBackOffset = THREE.MathUtils.lerp(0.06, 0, ep);
+      riderYawOffset = -side * THREE.MathUtils.lerp(0.62, 0, ep);
+      legSwingArc = Math.sin(p * Math.PI);
+      const settleBounce =
+        p > 0.65 ? Math.sin(((p - 0.65) / 0.35) * Math.PI) * 0.028 : 0;
+      riderLiftY = legSwingArc * 0.075 - settleBounce;
+      torsoBend = THREE.MathUtils.lerp(0.18, 0, ep);
+      gripReach = THREE.MathUtils.lerp(0.88, 1.0, ep);
+    }
+  } else if (mode === 'MOUNT') {
+    phase = 'MOUNTING';
+    const p = u;
+    phaseProgress = p;
+    const ep = bikeSmoothstep(p);
+    bikeLeanRad =
+      THREE.MathUtils.lerp(safeFromTip, 0, ep) + Math.sin(p * Math.PI) * (-side * 0.035);
+    riderSideOffset = side * THREE.MathUtils.lerp(0.66, 0, ep);
+    riderBackOffset = THREE.MathUtils.lerp(0.12, 0, ep);
+    riderYawOffset = -side * THREE.MathUtils.lerp(0.68, 0, ep);
+    legSwingArc = Math.sin(p * Math.PI);
+    const settleBounce = p > 0.68 ? Math.sin(((p - 0.68) / 0.32) * Math.PI) * 0.025 : 0;
+    riderLiftY = legSwingArc * 0.08 - settleBounce;
+    torsoBend = 0;
+    gripReach = bikeSmoothstep((p - 0.18) / 0.72);
+  } else {
+    phase = 'DISMOUNTING';
+    const p = u;
+    phaseProgress = p;
+    const ep = bikeSmoothstep(p);
+    bikeLeanRad = THREE.MathUtils.lerp(safeFromTip, 0.085, ep);
+    riderSideOffset = side * THREE.MathUtils.lerp(0, 0.72, ep);
+    riderBackOffset = THREE.MathUtils.lerp(0, 0.12, ep);
+    riderYawOffset = -side * THREE.MathUtils.lerp(0, 0.45, ep);
+    legSwingArc = Math.sin(p * Math.PI);
+    riderLiftY = legSwingArc * 0.075;
+    torsoBend = 0;
+    gripReach = 1 - bikeSmoothstep(p / 0.48);
+  }
+
+  const bikeLiftY = Math.min(0.14, Math.abs(bikeLeanRad) * 0.11);
+
+  return {
+    phase,
+    phaseProgress,
+    overallProgress: u,
+    done,
+    bikeLeanRad,
+    bikeLiftY,
+    riderSideOffset,
+    riderBackOffset,
+    riderYawOffset,
+    riderLiftY,
+    legSwingArc,
+    torsoBend,
+    gripReach,
+  };
+}

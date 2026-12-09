@@ -11,9 +11,11 @@ import {
   MOTORCYCLE_TRAFFIC_CRASH_MIN_SPEED,
   MOTORCYCLE_WALL_CRASH_MIN_SPEED,
   computeDismountOffset,
+  computeStandingFootPlant,
   computeTwoBoneIkElbow,
   computeWorldYawFromBikeRoot,
   createInitialMotorcyclePhysics,
+  evaluateBikeTransition,
   evaluateMotorcycleCrash,
   evaluateMotorcyclePlayerHit,
   getRiderSeatOffsets,
@@ -759,5 +761,111 @@ describe('DrivableMotorcycleController', () => {
     expect(takenCheck.blocked).toBe(false);
 
     bikeMgr.dispose();
+  });
+
+  it('animates fallen motorcycle lift-and-remount smoothly without snapping or NaNs', () => {
+    const start = evaluateBikeTransition({
+      mode: 'LIFT_AND_MOUNT',
+      elapsedSec: 0,
+      durationSec: 1.12,
+      fromTipRad: 1.24,
+      side: -1,
+    });
+    expect(start.phase).toBe('LIFTING');
+    expect(start.done).toBe(false);
+    expect(start.bikeLeanRad).toBeCloseTo(1.24, 3);
+    expect(start.bikeLiftY).toBeGreaterThan(0.1);
+    expect(start.legSwingArc).toBe(0);
+
+    const midLift = evaluateBikeTransition({
+      mode: 'LIFT_AND_MOUNT',
+      elapsedSec: 0.3,
+      durationSec: 1.12,
+      fromTipRad: 1.24,
+      side: -1,
+    });
+    expect(midLift.phase).toBe('LIFTING');
+    expect(midLift.torsoBend).toBeGreaterThan(0.3);
+    expect(midLift.bikeLeanRad).toBeLessThan(1.2);
+    expect(midLift.bikeLeanRad).toBeGreaterThan(0.1);
+
+    const midSwing = evaluateBikeTransition({
+      mode: 'LIFT_AND_MOUNT',
+      elapsedSec: 0.85,
+      durationSec: 1.12,
+      fromTipRad: 1.24,
+      side: -1,
+    });
+    expect(midSwing.phase).toBe('MOUNTING');
+    expect(Math.abs(midSwing.bikeLeanRad)).toBeLessThan(0.15);
+    expect(midSwing.legSwingArc).toBeGreaterThan(0.5);
+
+    const end = evaluateBikeTransition({
+      mode: 'LIFT_AND_MOUNT',
+      elapsedSec: 1.12,
+      durationSec: 1.12,
+      fromTipRad: 1.24,
+      side: -1,
+    });
+    expect(end.done).toBe(true);
+    expect(end.bikeLeanRad).toBeCloseTo(0, 4);
+    expect(end.riderSideOffset).toBeCloseTo(0, 4);
+    expect(end.gripReach).toBeCloseTo(1, 4);
+    expect(Number.isFinite(end.bikeLiftY)).toBe(true);
+    expect(Number.isFinite(end.riderLiftY)).toBe(true);
+  });
+
+  it('animates upright parked mount, kickstand dismount, and dynamic standing foot plant', () => {
+    const mountMid = evaluateBikeTransition({
+      mode: 'MOUNT',
+      elapsedSec: 0.31,
+      durationSec: 0.62,
+      fromTipRad: 0.085,
+      side: -1,
+    });
+    expect(mountMid.phase).toBe('MOUNTING');
+    expect(mountMid.legSwingArc).toBeGreaterThan(0.95);
+    expect(mountMid.riderSideOffset).toBeLessThan(0);
+
+    const mountEnd = evaluateBikeTransition({
+      mode: 'MOUNT',
+      elapsedSec: 0.62,
+      durationSec: 0.62,
+      fromTipRad: 0.085,
+      side: -1,
+    });
+    expect(mountEnd.done).toBe(true);
+    expect(mountEnd.bikeLeanRad).toBeCloseTo(0, 4);
+    expect(mountEnd.riderSideOffset).toBeCloseTo(0, 4);
+
+    const dismountMid = evaluateBikeTransition({
+      mode: 'DISMOUNT',
+      elapsedSec: 0.21,
+      durationSec: 0.42,
+      fromTipRad: 0,
+      side: -1,
+    });
+    expect(dismountMid.phase).toBe('DISMOUNTING');
+    expect(dismountMid.legSwingArc).toBeGreaterThan(0.95);
+    expect(dismountMid.gripReach).toBeLessThan(0.1);
+
+    const dismountEnd = evaluateBikeTransition({
+      mode: 'DISMOUNT',
+      elapsedSec: 0.42,
+      durationSec: 0.42,
+      fromTipRad: 0,
+      side: -1,
+    });
+    expect(dismountEnd.done).toBe(true);
+    expect(dismountEnd.bikeLeanRad).toBeCloseTo(0.085, 4);
+    expect(Math.abs(dismountEnd.riderSideOffset)).toBeGreaterThan(0.6);
+    expect(dismountEnd.gripReach).toBeCloseTo(0, 4);
+
+    // Left foot plants on asphalt at 0 m/s, transitions smoothly around 1.5 m/s, and tucks at cruising speed
+    expect(computeStandingFootPlant(0)).toBe(1);
+    const midFoot = computeStandingFootPlant(1.5);
+    expect(midFoot).toBeGreaterThan(0.1);
+    expect(midFoot).toBeLessThan(0.9);
+    expect(computeStandingFootPlant(3.2)).toBe(0);
   });
 });

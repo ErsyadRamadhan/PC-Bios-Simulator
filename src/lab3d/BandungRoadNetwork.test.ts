@@ -296,6 +296,32 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       }
     }
 
+    // Verify EVERY triangle on roads, aprons, sidewalks & lane markings is strictly CCW upward-facing (+Y, never backface-culled)
+    for (const flatMeshName of [
+      'BandungRoadsAsphaltMesh',
+      'BandungJunctionApronsMesh',
+      'BandungSidewalksMesh',
+      'BandungYellowMarkingsMesh',
+      'BandungWhiteMarkingsMesh',
+    ]) {
+      const obj = handle.group.getObjectByName(flatMeshName) as THREE.Mesh | undefined;
+      expect(obj, `Expected flat road mesh ${flatMeshName}`).toBeDefined();
+      if (!obj) continue;
+      const pos = obj.geometry.getAttribute('position');
+      let checkedTris = 0;
+      for (let i = 0; i + 2 < pos.count; i += 3) {
+        const e1x = pos.getX(i + 1) - pos.getX(i);
+        const e1z = pos.getZ(i + 1) - pos.getZ(i);
+        const e2x = pos.getX(i + 2) - pos.getX(i);
+        const e2z = pos.getZ(i + 2) - pos.getZ(i);
+        const ny = e1z * e2x - e1x * e2z;
+        if (Math.abs(ny) < 1e-8) continue;
+        expect(ny, `${flatMeshName} triangle ${i / 3} must be CCW upward-facing (+Y)`).toBeGreaterThan(0);
+        checkedTris += 1;
+      }
+      expect(checkedTris, `${flatMeshName} must have non-zero triangles`).toBeGreaterThan(0);
+    }
+
     // Verify Bandung buildings, roofs, and roadside trees cast crisp sunlit shadows
     for (const shadowCasterName of [
       'BandungBuildings_RUKO',

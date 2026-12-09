@@ -413,15 +413,31 @@ function buildSegmentRibbonGeo(
   const p3x = bx + normX * latMin;
   const p3z = bz + normZ * latMin;
 
-  // Two CCW triangles facing +Y
-  const positions = new Float32Array([
-    p0x, y, p0z,
-    p2x, y, p2z,
-    p1x, y, p1z,
-    p0x, y, p0z,
-    p3x, y, p3z,
-    p2x, y, p2z,
-  ]);
+  // Auto-verify geometric cross product so EVERY triangle is strictly CCW facing +Y (never backface-culled!)
+  const e1x = p1x - p0x;
+  const e1z = p1z - p0z;
+  const e2x = p2x - p0x;
+  const e2z = p2z - p0z;
+  const ny = e1z * e2x - e1x * e2z;
+
+  const positions =
+    ny >= 0
+      ? new Float32Array([
+          p0x, y, p0z,
+          p1x, y, p1z,
+          p2x, y, p2z,
+          p0x, y, p0z,
+          p2x, y, p2z,
+          p3x, y, p3z,
+        ])
+      : new Float32Array([
+          p0x, y, p0z,
+          p2x, y, p2z,
+          p1x, y, p1z,
+          p0x, y, p0z,
+          p3x, y, p3z,
+          p2x, y, p2z,
+        ]);
   const normals = new Float32Array([
     0, 1, 0,
     0, 1, 0,
@@ -430,14 +446,24 @@ function buildSegmentRibbonGeo(
     0, 1, 0,
     0, 1, 0,
   ]);
-  const uvs = new Float32Array([
-    0, 0,
-    uMax, vMax,
-    uMax, 0,
-    0, 0,
-    0, vMax,
-    uMax, vMax,
-  ]);
+  const uvs =
+    ny >= 0
+      ? new Float32Array([
+          0, 0,
+          uMax, 0,
+          uMax, vMax,
+          0, 0,
+          uMax, vMax,
+          0, vMax,
+        ])
+      : new Float32Array([
+          0, 0,
+          uMax, vMax,
+          uMax, 0,
+          0, 0,
+          0, vMax,
+          uMax, vMax,
+        ]);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -474,26 +500,36 @@ function buildSidewalkTopAndCurbGeo(
   const c1z = bz + normZ * curbLat;
   const uCurb = Math.max(0.5, len / 1.8);
 
-  const sidePositions =
-    sign > 0
-      ? new Float32Array([
-          c0x, bottomY, c0z,
-          c1x, bottomY, c1z,
-          c1x, topY, c1z,
-          c0x, bottomY, c0z,
-          c1x, topY, c1z,
-          c0x, topY, c0z,
-        ])
-      : new Float32Array([
-          c0x, bottomY, c0z,
-          c1x, topY, c1z,
-          c1x, bottomY, c1z,
-          c0x, bottomY, c0z,
-          c0x, topY, c0z,
-          c1x, topY, c1z,
-        ]);
   const nx = normX * sign;
   const nz = normZ * sign;
+  // Auto-verify curb quad geometric normal aligns with outward (nx, 0, nz)
+  const ce1x = c1x - c0x;
+  const ce1y = 0;
+  const ce1z = c1z - c0z;
+  const ce2x = c1x - c0x;
+  const ce2y = topY - bottomY;
+  const ce2z = c1z - c0z;
+  const cnx = ce1y * ce2z - ce1z * ce2y;
+  const cnz = ce1x * ce2y - ce1y * ce2x;
+  const curbForward = cnx * nx + cnz * nz >= 0;
+
+  const sidePositions = curbForward
+    ? new Float32Array([
+        c0x, bottomY, c0z,
+        c1x, bottomY, c1z,
+        c1x, topY, c1z,
+        c0x, bottomY, c0z,
+        c1x, topY, c1z,
+        c0x, topY, c0z,
+      ])
+    : new Float32Array([
+        c0x, bottomY, c0z,
+        c1x, topY, c1z,
+        c1x, bottomY, c1z,
+        c0x, bottomY, c0z,
+        c0x, topY, c0z,
+        c1x, topY, c1z,
+      ]);
   const sideNormals = new Float32Array([
     nx, 0, nz,
     nx, 0, nz,
@@ -502,10 +538,9 @@ function buildSidewalkTopAndCurbGeo(
     nx, 0, nz,
     nx, 0, nz,
   ]);
-  const sideUvs =
-    sign > 0
-      ? new Float32Array([0, 0, uCurb, 0, uCurb, 1, 0, 0, uCurb, 1, 0, 1])
-      : new Float32Array([0, 0, uCurb, 1, uCurb, 0, 0, 0, 0, 1, uCurb, 1]);
+  const sideUvs = curbForward
+    ? new Float32Array([0, 0, uCurb, 0, uCurb, 1, 0, 0, uCurb, 1, 0, 1])
+    : new Float32Array([0, 0, uCurb, 1, uCurb, 0, 0, 0, 0, 1, uCurb, 1]);
 
   const curb = new THREE.BufferGeometry();
   curb.setAttribute('position', new THREE.BufferAttribute(sidePositions, 3));
@@ -657,6 +692,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
           color: junctionPair ? 0xffffff : 0x63645f,
           roughness: 0.86,
           metalness: 0.04,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
         },
         junctionPair,
         0.045
@@ -748,10 +786,17 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       const normX = -dirZ;
       const normZ = dirX;
       const hw = road.width * 0.5;
+      // Subtle hierarchy Y offset eliminates z-fighting wherever roads intersect
+      const segRoadY =
+        road.category === 'ARTERIAL'
+          ? ROAD_Y
+          : road.category === 'COLLECTOR'
+            ? ROAD_Y - 0.0015
+            : ROAD_Y - 0.003;
 
       // Full continuous asphalt ribbon
       asphaltParts.push(
-        buildSegmentRibbonGeo(nA.x, nA.z, nB.x, nB.z, normX, normZ, -hw, hw, ROAD_Y, 12)
+        buildSegmentRibbonGeo(nA.x, nA.z, nB.x, nB.z, normX, normZ, -hw, hw, segRoadY, 12)
       );
 
       // Clip sidewalks cleanly outside intersection radii so curbs NEVER cross intersecting streets
@@ -791,22 +836,41 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         sidewalkTopParts.push(leftSw.top, rightSw.top);
         sidewalkCurbParts.push(leftSw.curb, rightSw.curb);
 
-        // Lane markings along trimmed segment
+        // Lane markings along trimmed segment (crisp multi-lane Bandung asphalt markings)
+        const markY = ROAD_Y + 0.016;
+        const innerLen = Math.hypot(sbx - sax, sbz - saz);
         if (road.dividerStyle === 'DOUBLE_YELLOW') {
           yellowLineParts.push(
-            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -0.22, -0.07, ROAD_Y + 0.012, 8)
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -0.22, -0.07, markY, 8)
           );
           yellowLineParts.push(
-            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, 0.07, 0.22, ROAD_Y + 0.012, 8)
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, 0.07, 0.22, markY, 8)
           );
           whiteLineParts.push(
-            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, hw - 0.35, hw - 0.2, ROAD_Y + 0.012, 8)
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, hw - 0.35, hw - 0.2, markY, 8)
           );
           whiteLineParts.push(
-            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -(hw - 0.2), -(hw - 0.35), ROAD_Y + 0.012, 8)
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -(hw - 0.35), -(hw - 0.2), markY, 8)
           );
+          // Multi-lane white dashed lane dividers on wide arterial roads (>= 11m)
+          if (road.width >= 11) {
+            const laneLat = hw * 0.5;
+            const dashStep = 6.5;
+            const dashLen = 2.8;
+            for (let d = 1.5; d + dashLen < innerLen - 1.5; d += dashStep) {
+              const d0x = sax + dirX * d;
+              const d0z = saz + dirZ * d;
+              const d1x = sax + dirX * (d + dashLen);
+              const d1z = saz + dirZ * (d + dashLen);
+              whiteLineParts.push(
+                buildSegmentRibbonGeo(d0x, d0z, d1x, d1z, normX, normZ, laneLat - 0.075, laneLat + 0.075, markY, 4)
+              );
+              whiteLineParts.push(
+                buildSegmentRibbonGeo(d0x, d0z, d1x, d1z, normX, normZ, -laneLat - 0.075, -laneLat + 0.075, markY, 4)
+              );
+            }
+          }
         } else if (road.dividerStyle === 'DASHED_WHITE') {
-          const innerLen = Math.hypot(sbx - sax, sbz - saz);
           const dashStep = 6.5;
           const dashLen = 2.8;
           for (let d = 1.5; d + dashLen < innerLen - 1.5; d += dashStep) {
@@ -815,21 +879,34 @@ export function buildBandungCityMap(): BandungCityMapHandle {
             const d1x = sax + dirX * (d + dashLen);
             const d1z = saz + dirZ * (d + dashLen);
             whiteLineParts.push(
-              buildSegmentRibbonGeo(d0x, d0z, d1x, d1z, normX, normZ, -0.09, 0.09, ROAD_Y + 0.012, 4)
+              buildSegmentRibbonGeo(d0x, d0z, d1x, d1z, normX, normZ, -0.09, 0.09, markY, 4)
             );
           }
+          whiteLineParts.push(
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, hw - 0.28, hw - 0.16, markY, 8)
+          );
+          whiteLineParts.push(
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -(hw - 0.28), -(hw - 0.16), markY, 8)
+          );
+        } else if (road.width >= 7.0) {
+          whiteLineParts.push(
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, hw - 0.26, hw - 0.15, markY, 8)
+          );
+          whiteLineParts.push(
+            buildSegmentRibbonGeo(sax, saz, sbx, sbz, normX, normZ, -(hw - 0.26), -(hw - 0.15), markY, 8)
+          );
         }
       }
     }
   }
 
-  // Smooth intersection asphalt apron discs with world-space planar XZ UVs (zero radial stretching!)
+  // Smooth intersection asphalt apron discs with world-space planar XZ UVs (zero radial stretching or z-fighting!)
   for (const nid of nodeHasNewRoad) {
     const n = BANDUNG_NODES[nid];
-    const r = (nodeMaxHalfWidth.get(nid) ?? 4.5) * 1.12;
+    const r = (nodeMaxHalfWidth.get(nid) ?? 4.5) * 1.06;
     const rawDisc = new THREE.CircleGeometry(r, 20);
     rawDisc.rotateX(-Math.PI / 2);
-    rawDisc.translate(n.x, ROAD_Y - 0.003, n.z);
+    rawDisc.translate(n.x, ROAD_Y + 0.0015, n.z);
     const disc = rawDisc.toNonIndexed();
     rawDisc.dispose();
     const pos = disc.getAttribute('position');
@@ -871,7 +948,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
           seg.normZ,
           lat,
           lat + 0.52,
-          ROAD_Y + 0.014,
+          ROAD_Y + 0.016,
           4
         )
       );

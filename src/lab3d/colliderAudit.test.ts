@@ -1,0 +1,332 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { buildLabCourtyard } from './LabCourtyardBuilder';
+import { buildBetuahVenue } from './BetuahBuilder';
+import {
+  BETUAH_ORIGIN,
+  BETUAH_WORLD_ANCHOR,
+  BETUAH_WORLD_ROT_Y,
+} from './betuahLayout';
+import {
+  COURTYARD_UPPER_Y,
+  DIPATI_UKUR_SHIFT_X,
+  LAB_COURTYARD_COLLIDERS,
+  PARKED_CAR_COLLIDER_IDS,
+  getCourtyardGroundY,
+  resolvePlayerMovement,
+  type AabbCollider2D,
+} from './labLayout';
+import {
+  getWorldCrashableCars,
+  resolveCarObbAgainstWorldParkedCars,
+} from './OpenSourceCarLoader';
+import { resolveCarObbVsObb } from './DrivableCarController';
+
+const CELL = 0.25;
+function cellKey(cx: number, cz: number): number {
+  return ((cx + 2048) << 12) | (cz + 2048);
+}
+
+function buildGroundRelativeOccupancyGrid(root: THREE.Object3D): Set<number> {
+  root.updateMatrixWorld(true);
+  const occupied = new Set<number>();
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const norm = new THREE.Vector3();
+
+  root.traverse((obj) => {
+    if (!obj.visible) return;
+    if (!(obj instanceof THREE.Mesh)) return;
+    let p: THREE.Object3D | null = obj.parent;
+    while (p) {
+      if (!p.visible) return;
+      p = p.parent;
+    }
+    const mat = obj.material;
+    if (Array.isArray(mat)) {
+      if (mat.every((m) => m.visible === false || (m.transparent && m.opacity <= 0.05))) return;
+    } else if (mat) {
+      if (mat.visible === false || (mat.transparent && mat.opacity <= 0.05)) return;
+    }
+
+    const geo = obj.geometry;
+    const pos = geo?.getAttribute?.('position');
+    if (!pos) return;
+    const idx = geo.index;
+    const triCount = idx ? idx.count / 3 : pos.count / 3;
+    const matW = obj.matrixWorld;
+
+    for (let t = 0; t < triCount; t += 1) {
+      const i0 = idx ? idx.getX(t * 3) : t * 3;
+      const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+
+      vA.fromBufferAttribute(pos, i0).applyMatrix4(matW);
+      vB.fromBufferAttribute(pos, i1).applyMatrix4(matW);
+      vC.fromBufferAttribute(pos, i2).applyMatrix4(matW);
+
+      const midX = (vA.x + vB.x + vC.x) / 3;
+      const midZ = (vA.z + vB.z + vC.z) / 3;
+      const gY = getCourtyardGroundY(midX, midZ, 0);
+      const bandMinY = gY + 0.28;
+      const bandMaxY = gY + 1.72;
+
+      const minY = Math.min(vA.y, vB.y, vC.y);
+      const maxY = Math.max(vA.y, vB.y, vC.y);
+      if (maxY < bandMinY || minY > bandMaxY) continue;
+
+      e1.subVectors(vB, vA);
+      e2.subVectors(vC, vA);
+      norm.crossVectors(e1, e2);
+      const lenSq = norm.lengthSq();
+      if (lenSq < 1e-10) continue;
+      const absNy = Math.abs(norm.y) / Math.sqrt(lenSq);
+      const spanX = Math.max(vA.x, vB.x, vC.x) - Math.min(vA.x, vB.x, vC.x);
+      const spanZ = Math.max(vA.z, vB.z, vC.z) - Math.min(vA.z, vB.z, vC.z);
+      if (absNy > 0.96 && maxY - minY < 0.06 && (spanX > 2.5 || spanZ > 2.5)) continue;
+
+      const pts: Array<[number, number]> = [];
+      for (const v of [vA, vB, vC]) {
+        if (v.y >= bandMinY && v.y <= bandMaxY) {
+          pts.push([v.x, v.z]);
+        }
+      }
+      for (const [p1, p2] of [
+        [vA, vB],
+        [vB, vC],
+        [vC, vA],
+      ] as const) {
+        for (const planeY of [bandMinY, (bandMinY + bandMaxY) * 0.5, bandMaxY]) {
+          if ((p1.y - planeY) * (p2.y - planeY) < 0) {
+            const frac = (planeY - p1.y) / (p2.y - p1.y);
+            pts.push([p1.x + (p2.x - p1.x) * frac, p1.z + (p2.z - p1.z) * frac]);
+          }
+        }
+      }
+      if (pts.length === 0) continue;
+
+      let pMinX = Infinity;
+      let pMaxX = -Infinity;
+      let pMinZ = Infinity;
+      let pMaxZ = -Infinity;
+      for (const [px, pz] of pts) {
+        if (px < pMinX) pMinX = px;
+        if (px > pMaxX) pMaxX = px;
+        if (pz < pMinZ) pMinZ = pz;
+        if (pz > pMaxZ) pMaxZ = pz;
+      }
+      if (pMaxX - pMinX > 35 || pMaxZ - pMinZ > 35) continue;
+
+      const tMinX = Math.floor(pMinX / CELL);
+      const tMaxX = Math.floor(pMaxX / CELL);
+      const tMinZ = Math.floor(pMinZ / CELL);
+      const tMaxZ = Math.floor(pMaxZ / CELL);
+      for (let cx = tMinX; cx <= tMaxX; cx += 1) {
+        for (let cz = tMinZ; cz <= tMaxZ; cz += 1) {
+          occupied.add(cellKey(cx, cz));
+        }
+      }
+    }
+  });
+
+  return occupied;
+}
+
+function hasAnyRealGeometry(c: AabbCollider2D, occupied: Set<number>): boolean {
+  const x0 = Math.floor(c.minX / CELL);
+  const x1 = Math.floor(c.maxX / CELL);
+  const z0 = Math.floor(c.minZ / CELL);
+  const z1 = Math.floor(c.maxZ / CELL);
+  for (let cx = x0; cx <= x1; cx += 1) {
+    for (let cz = z0; cz <= z1; cz += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        for (let dz = -1; dz <= 1; dz += 1) {
+          if (occupied.has(cellKey(cx + dx, cz + dz))) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+describe('Zero-Invisible-Collider World Audit', () => {
+  it('ensures zero ghost static colliders and complete PARKED_CAR_COLLIDER_IDS coverage across the 3D world', () => {
+    const scene = new THREE.Scene();
+    const handle = buildLabCourtyard(scene, { loadExternalModels: false });
+    handle.setForceAllVisibleForWarmup(true);
+    const betuah = buildBetuahVenue(scene, { embeddedInMainWorld: true });
+    betuah.group.position.set(
+      BETUAH_WORLD_ANCHOR.x,
+      BETUAH_WORLD_ANCHOR.y,
+      BETUAH_WORLD_ANCHOR.z + BETUAH_ORIGIN.x
+    );
+    betuah.group.rotation.y = BETUAH_WORLD_ROT_Y;
+
+    const occupied = buildGroundRelativeOccupancyGrid(scene);
+
+    const ghostIds: string[] = [];
+    for (const c of LAB_COURTYARD_COLLIDERS) {
+      if (c.id === 'dipati-north-end-bound' || c.id === 'dipati-south-end-bound') continue;
+      if (!hasAnyRealGeometry(c, occupied)) {
+        ghostIds.push(c.id);
+      }
+    }
+    expect(ghostIds).toEqual([]);
+
+    // Every parked world car overlapping a static collider must be tracked in PARKED_CAR_COLLIDER_IDS
+    const pos = new THREE.Vector3();
+    const worldCars = getWorldCrashableCars().filter((w) => !w.isTraffic);
+    const missingCarColliderIds: string[] = [];
+    for (const wc of worldCars) {
+      wc.carRoot.updateWorldMatrix(true, false);
+      wc.carRoot.getWorldPosition(pos);
+      for (const c of LAB_COURTYARD_COLLIDERS) {
+        if (PARKED_CAR_COLLIDER_IDS.has(c.id)) continue;
+        if (
+          pos.x >= c.minX - 0.6 &&
+          pos.x <= c.maxX + 0.6 &&
+          pos.z >= c.minZ - 0.6 &&
+          pos.z <= c.maxZ + 0.6
+        ) {
+          missingCarColliderIds.push(`${c.id}:${wc.id}`);
+        }
+      }
+    }
+    expect(missingCarColliderIds).toEqual([]);
+
+    // Culled/hidden ancestor cars and underground basement cars must never block surface vehicles
+    const basementCar = worldCars.find((w) => {
+      w.carRoot.updateWorldMatrix(true, false);
+      w.carRoot.getWorldPosition(pos);
+      return pos.y < -0.5;
+    });
+    if (basementCar) {
+      basementCar.carRoot.getWorldPosition(pos);
+      const surfaceHit = resolveCarObbAgainstWorldParkedCars(
+        { x: pos.x, z: pos.z, yaw: 0, halfWidth: 0.92, halfLength: 2.15 },
+        resolveCarObbVsObb,
+        COURTYARD_UPPER_Y + 0.08
+      );
+      expect(surfaceHit.blocked).toBe(false);
+    }
+
+    betuah.dispose();
+    handle.dispose();
+  });
+
+  it('keeps previously obstructed open passages completely walkable with zero invisible barriers', () => {
+    const sy = COURTYARD_UPPER_Y + 0.08;
+
+    // 1. UNIKOM Smart Building cantilevered porte-cochere driveway (old ghost columns removed)
+    const smartN = resolvePlayerMovement(
+      -54.6 + DIPATI_UKUR_SHIFT_X,
+      -87.0,
+      -54.6 + DIPATI_UKUR_SHIFT_X,
+      -84.0,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      sy
+    );
+    expect(smartN.z).toBeCloseTo(-84.0, 2);
+
+    const smartS = resolvePlayerMovement(
+      -54.6 + DIPATI_UKUR_SHIFT_X,
+      -96.0,
+      -54.6 + DIPATI_UKUR_SHIFT_X,
+      -99.5,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      sy
+    );
+    expect(smartS.z).toBeCloseTo(-99.5, 2);
+
+    // 2. Kampus Dago open parking lot entrance & apron (old invisible west-carlot walls removed)
+    const gateNorth = resolvePlayerMovement(
+      -26.2,
+      43.0,
+      -24.2,
+      43.0,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      COURTYARD_UPPER_Y
+    );
+    expect(gateNorth.x).toBeCloseTo(-24.2, 2);
+
+    const gateSouth = resolvePlayerMovement(
+      -26.2,
+      52.5,
+      -24.9,
+      52.5,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      COURTYARD_UPPER_Y
+    );
+    expect(gateSouth.x).toBeCloseTo(-24.9, 2);
+
+    // 3. REZ Haircut -> LaundryDay -> Kue Pukis open front concrete porch (no 2.6m invisible wall)
+    const rezPorch = resolvePlayerMovement(
+      -49.9 + DIPATI_UKUR_SHIFT_X,
+      -199.5,
+      -49.9 + DIPATI_UKUR_SHIFT_X,
+      -201.5,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      sy
+    );
+    expect(rezPorch.z).toBeCloseTo(-201.5, 2);
+
+    const laundryPorch = resolvePlayerMovement(
+      -49.0 + DIPATI_UKUR_SHIFT_X,
+      -205.0,
+      -49.0 + DIPATI_UKUR_SHIFT_X,
+      -206.7,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      sy
+    );
+    expect(laundryPorch.z).toBeCloseTo(-206.7, 2);
+
+    // 4. Jl. Dipati Ukur North stretch past Warmindo Betuah toward Akhbar Printing (-250..-255)
+    const akhbarRoad = resolvePlayerMovement(
+      -38.5 + DIPATI_UKUR_SHIFT_X,
+      -248.0,
+      -38.5 + DIPATI_UKUR_SHIFT_X,
+      -254.0,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      COURTYARD_UPPER_Y
+    );
+    expect(akhbarRoad.z).toBeCloseTo(-254.0, 2);
+
+    // 5. Akhbar Printing front sidewalk immediately North of Betuah scooters (-246.5)
+    const akhbarSidewalk = resolvePlayerMovement(
+      -46.2 + DIPATI_UKUR_SHIFT_X,
+      -247.5,
+      -46.2 + DIPATI_UKUR_SHIFT_X,
+      -246.2,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      sy
+    );
+    expect(akhbarSidewalk.z).toBeCloseTo(-246.2, 2);
+  });
+});

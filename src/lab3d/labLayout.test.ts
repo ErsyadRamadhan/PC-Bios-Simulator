@@ -1107,8 +1107,8 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(ontoUnikomPlaza).toEqual({ x: -51.5 + sx, z: -85.0 });
     expect(getCourtyardGroundY(-51.5 + sx, -85.0)).toBeCloseTo(COURTYARD_UPPER_Y + 0.08, 3);
 
-    const blockedSmartLobby = resolvePlayerMovement(-53.2 + sx, -85.0, -55.0 + sx, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedSmartLobby.x).toBe(-53.2 + sx);
+    const blockedSmartLobby = resolvePlayerMovement(-56.5 + sx, -85.0, -58.4 + sx, -85.0, PLAYER_RADIUS, LAB_COLLIDERS, true);
+    expect(blockedSmartLobby.x).toBe(-56.5 + sx);
 
     // 3B. Verify roadside gerobak & UNIKOM plaza planter colliders block walking through props
     const blockedGerobak = resolvePlayerMovement(-32.2 + sx, -20.1, -31.0 + sx, -20.1, PLAYER_RADIUS, LAB_COLLIDERS, true);

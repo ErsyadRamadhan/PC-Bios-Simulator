@@ -253,16 +253,26 @@ export function getWorldCrashableCars(): WorldCrashableCarEntry[] {
   return Array.from(worldCrashableCars.values());
 }
 
+function isObjectWorldVisible(obj: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
 /**
  * Resolves a driving car's exact 2D OBB against all visible, non-taken static parked world cars
  * (campus, street, Unikommart, Betuah, Miracle, Angkot) using a 7.5m broadphase distance cull
- * so cars never clip into any parked car regardless of whether it has a static AABB in labLayout.
+ * and optional vertical groundY band so underground/culled cars never act as invisible surface blockers.
  */
 export function resolveCarObbAgainstWorldParkedCars<
   T extends { x: number; z: number; yaw: number; halfWidth: number; halfLength: number }
 >(
   car: T,
-  obbResolver: (a: T, b: T) => { hit: boolean; pushX: number; pushZ: number }
+  obbResolver: (a: T, b: T) => { hit: boolean; pushX: number; pushZ: number },
+  carGroundY?: number
 ): {
   x: number;
   z: number;
@@ -286,12 +296,13 @@ export function resolveCarObbAgainstWorldParkedCars<
   const broadphaseSq = 7.5 * 7.5;
 
   for (const entry of worldCrashableCars.values()) {
-    if (entry.isTraffic || !entry.carRoot.visible) continue;
+    if (entry.isTraffic || !isObjectWorldVisible(entry.carRoot)) continue;
     const parked = parkedCarRegistry.get(entry.id);
     if (parked?.taken) continue;
 
     entry.carRoot.updateWorldMatrix(true, false);
     entry.carRoot.getWorldPosition(_worldCarPos);
+    if (carGroundY !== undefined && Math.abs(carGroundY - _worldCarPos.y) > 1.8) continue;
     const dx = rx - _worldCarPos.x;
     const dz = rz - _worldCarPos.z;
     if (dx * dx + dz * dz > broadphaseSq) continue;

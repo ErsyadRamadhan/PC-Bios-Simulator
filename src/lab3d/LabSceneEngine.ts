@@ -43,6 +43,7 @@ import {
   LECTURER_SEAT_POSE,
   MONITOR_SCREEN_HEIGHT,
   PARKED_BIKE_COLLIDER_IDS,
+  PARKED_CAR_COLLIDER_IDS,
   PLAYER_EYE_HEIGHT,
   PLAYER_RADIUS,
   ROOM_DEPTH,
@@ -5174,7 +5175,8 @@ export class LabSceneEngine {
               undefined,
               glassDoorOpen,
               courtyardWcDoorsOpen,
-              currentGroundY
+              currentGroundY,
+              takenCarsSkip.size > 0 ? takenCarsSkip : undefined
             );
           }
         }
@@ -5219,7 +5221,8 @@ export class LabSceneEngine {
             undefined,
             glassDoorOpen,
             courtyardWcDoorsOpen,
-            currentGroundY
+            currentGroundY,
+            takenCarsSkip.size > 0 ? takenCarsSkip : undefined
           );
           if (npcSolidRes.bumpReaction) {
             this.playSpatialNpcVoice(npcSolidRes.bumpReaction, 'direct');
@@ -5292,6 +5295,7 @@ export class LabSceneEngine {
         performance.now()
       );
       if (idleNpcRes?.blocked) {
+        const idleTakenSkip = getTakenCarColliderIds();
         const clampedIdle = resolvePlayerMovement(
           this.playerPos.x,
           this.playerPos.z,
@@ -5301,7 +5305,8 @@ export class LabSceneEngine {
           undefined,
           glassDoorOpen,
           courtyardWcDoorsOpen,
-          currentGroundY
+          currentGroundY,
+          idleTakenSkip.size > 0 ? idleTakenSkip : undefined
         );
         this.playerPos.x = clampedIdle.x;
         this.playerPos.z = clampedIdle.z;
@@ -6174,7 +6179,7 @@ export class LabSceneEngine {
     const groundY = getCourtyardGroundY(carX, carZ, Math.max(0, carY));
 
     // Gently depenetrate if the parked car was visually placed grazing a curb or planter
-    const mountSkipIds = new Set<string>(PARKED_BIKE_COLLIDER_IDS);
+    const mountSkipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
     for (const cid of getTakenCarColliderIds()) mountSkipIds.add(cid);
     const settled = resolveCarMovement3Circle(
       carX,
@@ -6362,7 +6367,9 @@ export class LabSceneEngine {
     let nextZ = prevZ;
 
     if (intendedDist > 1e-5) {
-      const skipIds = new Set<string>(PARKED_BIKE_COLLIDER_IDS);
+      // Exact 2D OBB SAT handles all parked world cars via resolveCarObbAgainstWorldParkedCars,
+      // so skip coarse static AABB car/bike boxes here to eliminate oversized invisible box corners.
+      const skipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
       for (const cid of getTakenCarColliderIds()) skipIds.add(cid);
 
       const carHalfWidth = metrics.halfWidth;
@@ -6428,7 +6435,8 @@ export class LabSceneEngine {
             halfWidth: carHalfWidth,
             halfLength: carHalfLength,
           },
-          resolveCarObbVsObb
+          resolveCarObbVsObb,
+          car.groundY
         );
         if (worldCarHit.blocked) {
           nextX = worldCarHit.x;
@@ -7288,6 +7296,8 @@ export class LabSceneEngine {
       }
 
       if (hasSlide) {
+        const slideSkip = new Set<string>(PARKED_BIKE_COLLIDER_IDS);
+        for (const cid of getTakenCarColliderIds()) slideSkip.add(cid);
         const nextSlide = resolvePlayerMovement(
           parked.x,
           parked.z,
@@ -7298,7 +7308,7 @@ export class LabSceneEngine {
           lab.glassDoorOpen,
           lab.courtyardWcDoorsOpen,
           parked.y,
-          PARKED_BIKE_COLLIDER_IDS
+          slideSkip
         );
         if (!isMotorcyclePositionIndoors(nextSlide.x, nextSlide.z)) {
           parked.x = nextSlide.x;
@@ -7390,7 +7400,7 @@ export class LabSceneEngine {
 
     let nextX = prevX + step.dx;
     let nextZ = prevZ + step.dz;
-    const bikeSkipIds = new Set<string>(PARKED_BIKE_COLLIDER_IDS);
+    const bikeSkipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
     for (const cid of getTakenCarColliderIds()) bikeSkipIds.add(cid);
 
     let trafficHit:
@@ -7449,7 +7459,8 @@ export class LabSceneEngine {
           halfWidth: MOTORCYCLE_OBB_HALF_WIDTH,
           halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
         },
-        resolveCarObbVsObb
+        resolveCarObbVsObb,
+        bike.groundY
       );
       if (worldCarHit.blocked) {
         nextX = worldCarHit.x;
@@ -8851,7 +8862,7 @@ export class LabSceneEngine {
                 if (shoveMag > 0.1) {
                   const shoveX = (trafficRes.hit.impactVelX / shoveMag) * 0.35;
                   const shoveZ = (trafficRes.hit.impactVelZ / shoveMag) * 0.35;
-                  const skipIds = new Set<string>(PARKED_BIKE_COLLIDER_IDS);
+                  const skipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
                   for (const cid of getTakenCarColliderIds()) skipIds.add(cid);
                   const shoved = resolveCarMovement3Circle(
                     carX,
@@ -9898,6 +9909,7 @@ export class LabSceneEngine {
       lab.setActiveEmote(null);
     }
     // Eject cleanly outside vehicle bumper/fender before launching so character never clips inside car
+    const ragdollTakenSkip = getTakenCarColliderIds();
     const safeEject = resolvePlayerMovement(
       this.playerPos.x,
       this.playerPos.z,
@@ -9907,7 +9919,8 @@ export class LabSceneEngine {
       undefined,
       lab.glassDoorOpen,
       lab.courtyardWcDoorsOpen,
-      Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT)
+      Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT),
+      ragdollTakenSkip.size > 0 ? ragdollTakenSkip : undefined
     );
     this.playerPos.x = safeEject.x;
     this.playerPos.z = safeEject.z;

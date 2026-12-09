@@ -624,9 +624,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'car-teal-atoz', minX: 0.55, maxX: 2.35, minZ: 28.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 32.0 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Continuous South yellow Pembatas Parkir + PARKIR MOTOR row (leaves open SPACE MOTOR bay behind it walkable!)
   { id: 'south-parking-divider-and-bikes', minX: -8.6, maxX: 15.45, minZ: 32.5 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH, maxZ: 35.3 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
-  // Outer expanded perimeter walls — West car lot wall split around open Kampus Dago UNIKOM Main Gate
-  { id: 'courtyard-bound-west-carlot-north', minX: -25.5, maxX: -24.5, minZ: COURTYARD_PARKING_LEDGE_Z, maxZ: 42.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
-  { id: 'courtyard-bound-west-carlot-south', minX: -25.5, maxX: -24.5, minZ: 49.2 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
+  // Outer expanded perimeter walls — Kampus Dago car lot opens seamlessly onto paved front apron (z = 40.4..59.5);
+  // keep West edge bound strictly South of apron & gate shelter (z = 59.5..67.4) so zero invisible wall cuts across the open entrance!
+  { id: 'courtyard-bound-west-carlot-south', minX: -25.5, maxX: -24.5, minZ: 57.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 40.2 + COURTYARD_SOUTH_OFFSET + COURTYARD_PARKING_EXTRA_DEPTH },
   // Kampus Dago UNIKOM Main Gate sidewalk planters, rope-and-post barriers & South corner shelter/scooters (open driveway at z = 41.5..49.4 + kz)
   { id: 'kampus-dago-hero-planter-1', minX: -34.1, maxX: -32.8, minZ: 36.25 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 39.35 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'kampus-dago-hero-planter-2', minX: -34.1, maxX: -32.8, minZ: 46.05 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 49.15 + KAMPUS_DAGO_FRONT_SHIFT_Z },
@@ -702,8 +702,6 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-smart-sidewalk-urn-5', minX: -47.63 + DIPATI_UKUR_SHIFT_X, maxX: -46.41 + DIPATI_UKUR_SHIFT_X, minZ: -110.8, maxZ: -109.6 },
   { id: 'unikom-miracle-col-n', minX: -53.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -44.1, maxZ: -43.4 },
   { id: 'unikom-miracle-col-s', minX: -53.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -49.6, maxZ: -48.9 },
-  { id: 'unikom-smart-col-n', minX: -55.2 + DIPATI_UKUR_SHIFT_X, maxX: -54.0 + DIPATI_UKUR_SHIFT_X, minZ: -85.9, maxZ: -84.5 },
-  { id: 'unikom-smart-col-s', minX: -55.2 + DIPATI_UKUR_SHIFT_X, maxX: -54.0 + DIPATI_UKUR_SHIFT_X, minZ: -98.7, maxZ: -97.3 },
   { id: 'unikom-miracle-bonsai-planter', minX: -52.25 + DIPATI_UKUR_SHIFT_X, maxX: -49.45 + DIPATI_UKUR_SHIFT_X, minZ: -49.85, maxZ: -43.5 },
   { id: 'unikom-miracle-north-chain', minX: -49.05 + DIPATI_UKUR_SHIFT_X, maxX: -48.65 + DIPATI_UKUR_SHIFT_X, minZ: -55.6, maxZ: -51.3 },
   { id: 'unikom-plaza-car-near', minX: -56.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.4 + DIPATI_UKUR_SHIFT_X, minZ: -40.9, maxZ: -34.7 },
@@ -714,7 +712,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -99.1, maxZ: -96.9 },
   { id: 'dipati-forklik-coffee-trike', minX: -33.05 + DIPATI_UKUR_SHIFT_X, maxX: -32.05 + DIPATI_UKUR_SHIFT_X, minZ: -75.15, maxZ: -72.85 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
-  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -251.6, maxZ: -249.1 },
+  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -263.5, maxZ: -261.0 },
   { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -59.0, maxZ: -14.3 },
   // Narrowed Forklik side alley (z = -63.8 .. -59.0): walls, kupat tahu cart, orange stall, parked white hatchback, dead-end wall
@@ -891,22 +889,22 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'rez-scooters', minX: -48.4 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -197.6, maxZ: -195.5 },
   { id: 'rez-glass-front-south', minX: -50.85 + DIPATI_UKUR_SHIFT_X, maxX: -50.45 + DIPATI_UKUR_SHIFT_X, minZ: -197.8, maxZ: -194.7 },
   { id: 'rez-rear-barber-stations', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -200.3, maxZ: -194.7 },
-  { id: 'rez-north-wall', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -200.55, maxZ: -200.25 },
+  { id: 'rez-north-wall', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -50.6 + DIPATI_UKUR_SHIFT_X, minZ: -200.55, maxZ: -200.25 },
   // Walk-in LaundryDay shop (world z = -206.0 .. -200.4; open walk-in center z = -204.8 .. -202.0 up to 3 blue stools)
   { id: 'laundryday-scooter-south', minX: -49.2 + DIPATI_UKUR_SHIFT_X, maxX: -47.6 + DIPATI_UKUR_SHIFT_X, minZ: -201.95, maxZ: -200.65 },
   { id: 'laundryday-stools-and-counter', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -51.45 + DIPATI_UKUR_SHIFT_X, minZ: -205.8, maxZ: -200.6 },
   { id: 'laundryday-gate-north', minX: -50.6 + DIPATI_UKUR_SHIFT_X, maxX: -49.6 + DIPATI_UKUR_SHIFT_X, minZ: -205.85, maxZ: -204.85 },
-  { id: 'laundryday-north-wall', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -206.15, maxZ: -205.85 },
+  { id: 'laundryday-north-wall', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -50.6 + DIPATI_UKUR_SHIFT_X, minZ: -206.15, maxZ: -205.85 },
   // Walk-in Kue Pukis Kota Baru kiosk (world z = -211.6 .. -206.0; open walk-in entry past South end of cart at z = -206.75)
   { id: 'pukis-showcase-cart', minX: -48.9 + DIPATI_UKUR_SHIFT_X, maxX: -47.65 + DIPATI_UKUR_SHIFT_X, minZ: -209.95, maxZ: -207.35 },
   { id: 'pukis-north-steps-and-pillar', minX: -50.6 + DIPATI_UKUR_SHIFT_X, maxX: -47.7 + DIPATI_UKUR_SHIFT_X, minZ: -211.55, maxZ: -210.15 },
   { id: 'pukis-rear-baking-counter', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -211.5, maxZ: -206.1 },
-  { id: 'pukis-north-wall', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -211.75, maxZ: -211.45 },
+  { id: 'pukis-north-wall', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -50.4 + DIPATI_UKUR_SHIFT_X, minZ: -211.75, maxZ: -211.45 },
   { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -234.2, maxZ: -211.6 },
   { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -245.0 },
-  // Parked scooter clusters flanking the open 2.4m central walkway between the 2 orange cones into Warmindo Betuah (-240.8..-238.4)
-  { id: 'betuah-apron-scooters-south', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.35 + DIPATI_UKUR_SHIFT_X, minZ: -238.4, maxZ: -233.8 },
-  { id: 'betuah-apron-scooters-north', minX: -48.0 + DIPATI_UKUR_SHIFT_X, maxX: -45.35 + DIPATI_UKUR_SHIFT_X, minZ: -248.0, maxZ: -240.8 },
+  // Parked scooter clusters matched 1:1 to betuahParking.ts 8 conblock motorcycles (center walkway -241.55..-237.65 wide open, zero road spillover!)
+  { id: 'betuah-apron-scooters-south', minX: -47.55 + DIPATI_UKUR_SHIFT_X, maxX: -45.65 + DIPATI_UKUR_SHIFT_X, minZ: -237.65, maxZ: -233.65 },
+  { id: 'betuah-apron-scooters-north', minX: -47.55 + DIPATI_UKUR_SHIFT_X, maxX: -45.65 + DIPATI_UKUR_SHIFT_X, minZ: -245.35, maxZ: -241.55 },
   // Walkable Jl. Raden Patah East branch bounds SEJAJAR 1:1 with UNIKOM North OUT ramp (z = -123.7 .. -114.7, center -119.2)
   { id: 'raden-patah-north-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -125.6, maxZ: -123.7 },
   { id: 'raden-patah-south-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -112.8 },
@@ -1133,6 +1131,7 @@ export const PARKED_BIKE_COLLIDER_IDS: ReadonlySet<string> = new Set([
   'kabobs-scooters-north',
   'rez-scooters',
   'laundryday-scooter-south',
+  'warung-spg-scoopy',
 ]);
 
 export const PARKED_CAR_COLLIDER_IDS: ReadonlySet<string> = new Set([
@@ -1145,9 +1144,13 @@ export const PARKED_CAR_COLLIDER_IDS: ReadonlySet<string> = new Set([
   'car-gray-mpv',
   'car-yellow-hatchback',
   'car-teal-atoz',
+  'unikom-spg-lot-black-mpv',
   'unikom-plaza-car-near',
   'unikom-plaza-car-red-hatchback',
   'unikom-plaza-car-hyundai',
+  'dipati-parked-sedan-zebra',
+  'forklik-alley-white-hatchback',
+  'richeese-factory-parked-cars',
   'aragon-hiace-van',
   'raden-patah-parked-suv',
   'hits-radio-annex-car-south',

@@ -51,6 +51,10 @@ export interface TrafficAgent {
   isSpeeding?: boolean;
   /** Smoothed open-road throttle multiplier (1.0 normal .. 1.65+ open-road brong surge) */
   speedBurstMultiplier?: number;
+  /** Optional ID in the universal world crash registry so this moving traffic vehicle can be dented/pop hood */
+  crashCarId?: string;
+  /** Optional callback invoked when the traffic vehicle wraps around off-screen to restore factory condition */
+  onWrapRepair?: () => void;
 }
 
 export interface TrafficPlayerInput {
@@ -82,6 +86,8 @@ export interface TrafficHitEvent {
   vehicleZ: number;
   pushOutX: number;
   pushOutZ: number;
+  agentId?: string;
+  crashCarId?: string;
 }
 
 export interface TrafficPassByEvent {
@@ -117,6 +123,7 @@ export interface TrafficCollisionResult {
   z: number;
   blocked: boolean;
   roofY: number | null;
+  hitAgent?: TrafficAgent;
 }
 
 function hashCooldownOffset(id: string): number {
@@ -227,6 +234,7 @@ export function resolvePlayerAgainstTraffic(
   let rz = z;
   let blocked = false;
   let roofY: number | null = null;
+  let hitAgent: TrafficAgent | undefined;
 
   for (let pass = 0; pass < 2; pass += 1) {
     for (let i = 0; i < agents.length; i += 1) {
@@ -259,6 +267,7 @@ export function resolvePlayerAgainstTraffic(
       }
 
       blocked = true;
+      hitAgent = a;
       if (distSq > 1e-8) {
         const dist = Math.sqrt(distSq);
         const push = playerRadius - dist + 0.008;
@@ -279,7 +288,7 @@ export function resolvePlayerAgainstTraffic(
     }
   }
 
-  return { x: rx, z: rz, blocked, roofY };
+  return { x: rx, z: rz, blocked, roofY, hitAgent };
 }
 
 /**
@@ -388,6 +397,8 @@ export function stepStreetTraffic(
           vehicleZ: az,
           pushOutX,
           pushOutZ,
+          agentId: a.id,
+          crashCarId: a.crashCarId,
         };
 
         a.currentSpeed = 0;
@@ -814,6 +825,7 @@ export function stepStreetTraffic(
         a.targetLaneX = a.laneX;
         a.maneuver = 'CRUISE';
         a.lateralVelX = 0;
+        a.onWrapRepair?.();
       }
     }
     a.root.position.z = nextZ;

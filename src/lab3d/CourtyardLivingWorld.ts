@@ -7,7 +7,11 @@ import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
 } from './labLayout';
-import { createOpenSourceCarManager, type OpenSourceCarVariant } from './OpenSourceCarLoader';
+import {
+  createOpenSourceCarManager,
+  repairWorldCarById,
+  type OpenSourceCarVariant,
+} from './OpenSourceCarLoader';
 import {
   createOpenSourceMotorcycleManager,
   type OpenSourceBikeVariant,
@@ -576,6 +580,9 @@ export function buildCourtyardLivingWorld(
       vibPhase: Math.abs(z) * 0.2,
     };
 
+    const crashCarId = `living-traffic-${id}`;
+    agent.crashCarId = crashCarId;
+    agent.onWrapRepair = () => repairWorldCarById(crashCarId);
     trafficCarManager.registerSlot({
       carRoot: pitchGroup,
       fallbackGroup,
@@ -584,6 +591,7 @@ export function buildCourtyardLivingWorld(
       targetLength: 4.15,
       castShadow: false,
       isTraffic: true,
+      crashId: crashCarId,
       onWheelsReady: (pivots) => {
         if (pivots.length > 0) {
           agent.wheels = pivots;
@@ -673,6 +681,9 @@ export function buildCourtyardLivingWorld(
       vibPhase: Math.abs(z) * 0.17,
     };
 
+    const crashCarId = `living-traffic-${name}`;
+    agent.crashCarId = crashCarId;
+    agent.onWrapRepair = () => repairWorldCarById(crashCarId);
     trafficCarManager.registerSlot({
       carRoot: pitchGroup,
       fallbackGroup,
@@ -681,6 +692,7 @@ export function buildCourtyardLivingWorld(
       targetLength: 4.25,
       castShadow: false,
       isTraffic: true,
+      crashId: crashCarId,
       onWheelsReady: (pivots) => {
         if (pivots.length > 0) {
           agent.wheels = pivots;

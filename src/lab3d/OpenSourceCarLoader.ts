@@ -3,11 +3,14 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 import {
+  applyHoodOpenDeformation,
+  classifyWorldImpactZone,
   createCarCrashEffects,
   createInitialCarDamageState,
   deformCarBodyGeometry,
   evaluateCarImpact,
   repairCarBodyGeometry,
+  type CarCrashEffectsHandle,
   type CarDamageState,
   type CarDamageZone,
   type CarImpactEvaluation,
@@ -205,6 +208,199 @@ export function setParkedCarTaken(
   }
 }
 
+export interface WorldCarImpactRecord {
+  zone: CarDamageZone;
+  localOffsetX: number;
+  impactSpeed: number;
+  dentStrength: number;
+}
+
+export interface WorldCrashableCarEntry {
+  id: string;
+  carRoot: THREE.Group;
+  fallbackGroup: THREE.Group;
+  variant: OpenSourceCarVariant;
+  halfLength: number;
+  halfWidth: number;
+  isTraffic: boolean;
+  bodyGeos: THREE.BufferGeometry[];
+  fallbackGeos: THREE.BufferGeometry[];
+  damageState: CarDamageState;
+  recordedImpacts: WorldCarImpactRecord[];
+  crashFx: CarCrashEffectsHandle | null;
+  headMat: THREE.MeshStandardMaterial | null;
+  tailMat: THREE.MeshStandardMaterial | null;
+}
+
+const worldCrashableCars = new Map<string, WorldCrashableCarEntry>();
+const activeDamagedWorldCars = new Set<WorldCrashableCarEntry>();
+let globalCrashCarSeq = 0;
+const _worldCarPos = new THREE.Vector3();
+const _worldCarQuat = new THREE.Quaternion();
+const _worldCarFwd = new THREE.Vector3();
+
+function collectFallbackGeos(group: THREE.Group): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  group.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.geometry instanceof THREE.BufferGeometry) {
+      out.push(obj.geometry);
+    }
+  });
+  return out;
+}
+
+export function getWorldCrashableCars(): WorldCrashableCarEntry[] {
+  return Array.from(worldCrashableCars.values());
+}
+
+export function getParkedCarRecordedImpacts(id: string): WorldCarImpactRecord[] {
+  const entry = worldCrashableCars.get(id);
+  return entry ? [...entry.recordedImpacts] : [];
+}
+
+/**
+ * Finds the nearest visible world car (parked or traffic) within `maxDist` meters of `(worldX, worldZ)`.
+ */
+export function findNearestWorldCrashableCar(
+  worldX: number,
+  worldZ: number,
+  maxDist = 3.0,
+  excludeTaken = true
+): WorldCrashableCarEntry | null {
+  let best: WorldCrashableCarEntry | null = null;
+  let bestDistSq = maxDist * maxDist;
+  for (const entry of worldCrashableCars.values()) {
+    if (excludeTaken && !entry.carRoot.visible) continue;
+    const parked = parkedCarRegistry.get(entry.id);
+    if (excludeTaken && parked?.taken) continue;
+    entry.carRoot.updateWorldMatrix(true, false);
+    entry.carRoot.getWorldPosition(_worldCarPos);
+    const dx = _worldCarPos.x - worldX;
+    const dz = _worldCarPos.z - worldZ;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      best = entry;
+    }
+  }
+  return best;
+}
+
+/**
+ * Applies a real-time 3D crash impact (vertex crumple, popped hood + engine bay, sparks,
+ * billowing smoke, dimmed lamps) to ANY registered parked or traffic car in the world.
+ * Crash FX objects are allocated lazily on first impact so undamaged cars have 0 overhead.
+ */
+export function damageWorldCarAtPoint(
+  id: string,
+  otherWorldX: number,
+  otherWorldZ: number,
+  impactSpeed: number
+): CarImpactEvaluation | null {
+  const entry = worldCrashableCars.get(id);
+  if (!entry) return null;
+
+  entry.carRoot.updateWorldMatrix(true, false);
+  entry.carRoot.getWorldPosition(_worldCarPos);
+  entry.carRoot.getWorldQuaternion(_worldCarQuat);
+  // World carRoot faces local +Z; convert to -Z-forward yaw expected by classifyWorldImpactZone
+  _worldCarFwd.set(0, 0, 1).applyQuaternion(_worldCarQuat);
+  const carYaw = Math.atan2(-_worldCarFwd.x, -_worldCarFwd.z);
+
+  const hit = classifyWorldImpactZone(
+    _worldCarPos.x,
+    _worldCarPos.z,
+    carYaw,
+    otherWorldX,
+    otherWorldZ
+  );
+  const evalRes = evaluateCarImpact(entry.damageState, impactSpeed, hit.zone, hit.localOffsetX);
+  if (!evalRes.applied) return evalRes;
+
+  entry.damageState = evalRes.nextState;
+  entry.recordedImpacts.push({
+    zone: hit.zone,
+    localOffsetX: hit.localOffsetX,
+    impactSpeed,
+    dentStrength: evalRes.dentStrength,
+  });
+
+  if (entry.fallbackGeos.length === 0 && entry.bodyGeos.length === 0) {
+    entry.fallbackGeos = collectFallbackGeos(entry.fallbackGroup);
+  }
+  const activeGeos = entry.bodyGeos.length > 0 ? entry.bodyGeos : entry.fallbackGeos;
+  deformCarBodyGeometry(
+    activeGeos,
+    hit.zone,
+    hit.localOffsetX,
+    evalRes.dentStrength,
+    entry.halfLength,
+    entry.halfWidth
+  );
+
+  if (!entry.crashFx) {
+    // World carRoot faces +Z forward -> forwardSign = +1
+    entry.crashFx = createCarCrashEffects(entry.carRoot, entry.halfLength, 1);
+  }
+  entry.crashFx.triggerImpactBurst(hit.zone, hit.localOffsetX, evalRes.dentStrength);
+  entry.crashFx.syncDamageVisuals(entry.damageState);
+  if (entry.damageState.hoodOpenRatio > 0) {
+    applyHoodOpenDeformation(
+      activeGeos,
+      Math.max(entry.crashFx.getHoodAngleRad(), entry.damageState.hoodOpenRatio * 0.25),
+      entry.halfLength,
+      entry.halfWidth
+    );
+  }
+
+  if (entry.headMat) {
+    const bothFront = entry.damageState.frontLeftLampBroken && entry.damageState.frontRightLampBroken;
+    if (bothFront) entry.headMat.emissiveIntensity = 0.02;
+    else if (entry.damageState.frontLeftLampBroken || entry.damageState.frontRightLampBroken) {
+      entry.headMat.emissiveIntensity = 0.65;
+    }
+  }
+  if (entry.tailMat && entry.damageState.rearLeftLampBroken && entry.damageState.rearRightLampBroken) {
+    entry.tailMat.emissiveIntensity = 0.05;
+  }
+
+  activeDamagedWorldCars.add(entry);
+  return evalRes;
+}
+
+/**
+ * Restores a damaged world/traffic car back to factory pristine condition and removes it from
+ * the active VFX update set (called e.g. when a traffic car wraps around off-screen).
+ */
+export function repairWorldCarById(id: string): void {
+  const entry = worldCrashableCars.get(id);
+  if (!entry) return;
+  if (entry.recordedImpacts.length === 0 && !entry.crashFx) return;
+  entry.damageState = createInitialCarDamageState();
+  entry.recordedImpacts.length = 0;
+  if (entry.bodyGeos.length > 0) repairCarBodyGeometry(entry.bodyGeos);
+  if (entry.fallbackGeos.length > 0) repairCarBodyGeometry(entry.fallbackGeos);
+  entry.crashFx?.syncDamageVisuals(entry.damageState);
+  if (entry.headMat) entry.headMat.emissiveIntensity = entry.isTraffic ? 1.5 : 0.25;
+  activeDamagedWorldCars.delete(entry);
+}
+
+/**
+ * Steps sparks, billowing hood smoke, and spring-open hood flutter ONLY for world cars that
+ * have actually been crashed into (0 CPU cost when no world cars are damaged).
+ */
+export function updateWorldCrashedCars(dtSec: number): void {
+  if (activeDamagedWorldCars.size === 0) return;
+  for (const entry of activeDamagedWorldCars) {
+    if (!entry.crashFx) continue;
+    const hoodAngle = entry.crashFx.update(dtSec, entry.isTraffic ? 4.5 : 0);
+    if (entry.damageState.hoodOpenRatio > 0 || hoodAngle > 0.006) {
+      const activeGeos = entry.bodyGeos.length > 0 ? entry.bodyGeos : entry.fallbackGeos;
+      applyHoodOpenDeformation(activeGeos, hoodAngle, entry.halfLength, entry.halfWidth);
+    }
+  }
+}
+
 export function resetAllParkedCarsTaken(): void {
   takenCarColliderIds.clear();
   extraTakenCollidersByCarId.clear();
@@ -234,6 +430,10 @@ export interface CarGlbSlot {
   drivable?: boolean;
   /** Optional deterministic ID for parked car registry */
   drivableId?: string;
+  /** Optional deterministic ID for universal world crash registry (e.g. traffic agents) */
+  crashId?: string;
+  /** Internal flag: skip universal world crash registry for player-controlled DrivableCarVisualHandle */
+  skipWorldCrashRegistry?: boolean;
   /** Optional static collider ID in labLayout.ts to disable while this car is driven away */
   colliderId?: string;
   /** Optional callback receiving axle-centered wheel pivots extracted from the GLB */
@@ -261,6 +461,8 @@ export interface OpenSourceCarManager {
 export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarManager {
   const slots: CarGlbSlot[] = [];
   const registeredParkedIds: string[] = [];
+  const registeredCrashIds: string[] = [];
+  const slotToCrashId = new Map<CarGlbSlot, string>();
   const disposableMaterials = new Set<THREE.Material>();
   const disposableTextures = new Set<THREE.Texture>();
   const disposableGeometries = new Set<THREE.BufferGeometry>();
@@ -702,7 +904,9 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     if (perCarTailMat) {
       slot.onTaillightMaterialReady?.(perCarTailMat);
     }
-    if (slot.onBodyGeometriesReady) {
+    const crashId = slotToCrashId.get(slot);
+    const crashEntry = crashId ? worldCrashableCars.get(crashId) : undefined;
+    if (slot.onBodyGeometriesReady || crashEntry) {
       const mutableBodyGeos = [...bodyBatch.mergedGeometries];
       if (mutableBodyGeos.length === 0) {
         holder.traverse((n) => {
@@ -714,18 +918,46 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
           }
         });
       }
-      slot.onBodyGeometriesReady(mutableBodyGeos);
+      if (slot.onBodyGeometriesReady) {
+        slot.onBodyGeometriesReady(mutableBodyGeos);
+      }
+      if (crashEntry) {
+        crashEntry.bodyGeos = mutableBodyGeos;
+        if (perCarHeadMat) crashEntry.headMat = perCarHeadMat;
+        if (perCarTailMat) crashEntry.tailMat = perCarTailMat;
+        if (crashEntry.recordedImpacts.length > 0) {
+          for (const imp of crashEntry.recordedImpacts) {
+            deformCarBodyGeometry(
+              mutableBodyGeos,
+              imp.zone,
+              imp.localOffsetX,
+              imp.dentStrength,
+              crashEntry.halfLength,
+              crashEntry.halfWidth
+            );
+          }
+          if (crashEntry.damageState.hoodOpenRatio > 0) {
+            applyHoodOpenDeformation(
+              mutableBodyGeos,
+              crashEntry.damageState.hoodOpenRatio * 0.48,
+              crashEntry.halfLength,
+              crashEntry.halfWidth
+            );
+          }
+        }
+      }
     }
   };
 
   return {
     registerSlot: (slot: CarGlbSlot) => {
       slots.push(slot);
+      const prefix = scopePrefix ?? 'car';
+      let parkedId: string | undefined;
       if (slot.drivable && !slot.isTraffic) {
-        const prefix = scopePrefix ?? 'car';
-        const id = slot.drivableId ?? `${prefix}-${++globalParkedCarSeq}`;
-        parkedCarRegistry.set(id, {
-          id,
+        parkedId = slot.drivableId ?? `${prefix}-${++globalParkedCarSeq}`;
+        parkedCarRegistry.set(parkedId, {
+          id: parkedId,
           carRoot: slot.carRoot,
           variant: slot.variant,
           bodyHex: slot.bodyHex,
@@ -734,7 +966,31 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
           colliderId: slot.colliderId,
           taken: false,
         });
-        registeredParkedIds.push(id);
+        registeredParkedIds.push(parkedId);
+      }
+      if (!slot.skipWorldCrashRegistry) {
+        const crashId =
+          parkedId ?? slot.crashId ?? slot.drivableId ?? `${prefix}-crash-${++globalCrashCarSeq}`;
+        const profile = CAR_VARIANT_PROFILES[slot.variant];
+        const len = slot.targetLength ?? profile.defaultLength;
+        worldCrashableCars.set(crashId, {
+          id: crashId,
+          carRoot: slot.carRoot,
+          fallbackGroup: slot.fallbackGroup,
+          variant: slot.variant,
+          halfLength: len * 0.49,
+          halfWidth: 0.92,
+          isTraffic: Boolean(slot.isTraffic),
+          bodyGeos: [],
+          fallbackGeos: [],
+          damageState: createInitialCarDamageState(),
+          recordedImpacts: [],
+          crashFx: null,
+          headMat: null,
+          tailMat: null,
+        });
+        registeredCrashIds.push(crashId);
+        slotToCrashId.set(slot, crashId);
       }
     },
     startLoading: () => {
@@ -780,6 +1036,16 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         parkedCarRegistry.delete(id);
       }
       registeredParkedIds.length = 0;
+      for (const cid of registeredCrashIds) {
+        const cEntry = worldCrashableCars.get(cid);
+        if (cEntry) {
+          cEntry.crashFx?.dispose();
+          activeDamagedWorldCars.delete(cEntry);
+          worldCrashableCars.delete(cid);
+        }
+      }
+      registeredCrashIds.length = 0;
+      slotToCrashId.clear();
       void disposeSceneMeshes;
       void trackOriginalMaterialAndTextures;
       for (const g of disposableGeometries) g.dispose();
@@ -820,7 +1086,12 @@ export interface DrivableCarVisualHandle {
 export function createDrivableCarVisual(
   variant: OpenSourceCarVariant,
   bodyHex: number,
-  opts?: { active?: boolean; targetLength?: number; heightFactor?: number }
+  opts?: {
+    active?: boolean;
+    targetLength?: number;
+    heightFactor?: number;
+    initialImpacts?: ReadonlyArray<{ zone: CarDamageZone; localOffsetX: number; impactSpeed: number }>;
+  }
 ): DrivableCarVisualHandle {
   const root = new THREE.Group();
   root.name = `DrivableCar_${variant}`;
@@ -938,6 +1209,7 @@ export function createDrivableCarVisual(
     heightFactor: opts?.heightFactor,
     isTraffic: true,
     castShadow: true,
+    skipWorldCrashRegistry: true,
     onWheelsReady: (wheels) => {
       glbWheels = wheels;
     },
@@ -951,13 +1223,56 @@ export function createDrivableCarVisual(
     },
     onBodyGeometriesReady: (geos) => {
       glbBodyGeos = geos;
-      // Replay any crash dents that occurred before the GLB finished streaming in
+      // Replay any crash dents & popped hood that occurred before the GLB finished streaming in
       for (const imp of recordedImpacts) {
         deformCarBodyGeometry(glbBodyGeos, imp.zone, imp.localOffsetX, imp.dentStrength, halfLen, 0.92);
+      }
+      if (damageState.hoodOpenRatio > 0) {
+        applyHoodOpenDeformation(
+          glbBodyGeos,
+          Math.max(crashFx.getHoodAngleRad(), damageState.hoodOpenRatio * 0.48),
+          halfLen,
+          0.92
+        );
       }
     },
   });
   void singleCarManager.startLoading();
+
+  const applyCrashImpactInternal = (
+    zone: CarDamageZone,
+    localOffsetX: number,
+    impactSpeed: number,
+    emitBurst: boolean
+  ): CarImpactEvaluation => {
+    const evalRes = evaluateCarImpact(damageState, impactSpeed, zone, localOffsetX);
+    if (!evalRes.applied) return evalRes;
+    damageState = evalRes.nextState;
+    recordedImpacts.push({ zone, localOffsetX, dentStrength: evalRes.dentStrength });
+    const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
+    deformCarBodyGeometry(activeGeos, zone, localOffsetX, evalRes.dentStrength, halfLen, 0.92);
+    if (emitBurst) {
+      crashFx.triggerImpactBurst(zone, localOffsetX, evalRes.dentStrength);
+    }
+    crashFx.syncDamageVisuals(damageState);
+    if (damageState.hoodOpenRatio > 0) {
+      applyHoodOpenDeformation(
+        activeGeos,
+        Math.max(crashFx.getHoodAngleRad(), damageState.hoodOpenRatio * 0.25),
+        halfLen,
+        0.92
+      );
+    }
+    updateLampVisuals();
+    return evalRes;
+  };
+
+  // Preserve pre-existing dents, popped hood & smoke if mounting an already-crashed parked car
+  if (opts?.initialImpacts && opts.initialImpacts.length > 0) {
+    for (const imp of opts.initialImpacts) {
+      applyCrashImpactInternal(imp.zone, imp.localOffsetX, imp.impactSpeed, false);
+    }
+  }
 
   return {
     root,
@@ -980,20 +1295,14 @@ export function createDrivableCarVisual(
         list[i].rotation.x += deltaRad;
       }
     },
-    applyCrashImpact: (zone, localOffsetX, impactSpeed) => {
-      const evalRes = evaluateCarImpact(damageState, impactSpeed, zone, localOffsetX);
-      if (!evalRes.applied) return evalRes;
-      damageState = evalRes.nextState;
-      recordedImpacts.push({ zone, localOffsetX, dentStrength: evalRes.dentStrength });
-      const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
-      deformCarBodyGeometry(activeGeos, zone, localOffsetX, evalRes.dentStrength, halfLen, 0.92);
-      crashFx.triggerImpactBurst(zone, localOffsetX, evalRes.dentStrength);
-      crashFx.syncDamageVisuals(damageState);
-      updateLampVisuals();
-      return evalRes;
-    },
+    applyCrashImpact: (zone, localOffsetX, impactSpeed) =>
+      applyCrashImpactInternal(zone, localOffsetX, impactSpeed, true),
     updateEffects: (dtSec, carSpeed) => {
-      crashFx.update(dtSec, carSpeed);
+      const hoodAngle = crashFx.update(dtSec, carSpeed);
+      if (damageState.hoodOpenRatio > 0 || hoodAngle > 0.006) {
+        const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
+        applyHoodOpenDeformation(activeGeos, hoodAngle, halfLen, 0.92);
+      }
     },
     getDamageState: () => damageState,
     repair: () => {

@@ -11,6 +11,8 @@ export interface CarDamageState {
   rearRightLampBroken: boolean;
   windshieldCracked: boolean;
   hoodSmokeIntensity: number;
+  /** 0 = closed, 0.42 = unlatched/ajar, 0.85..1.0 = popped open ~27 deg revealing engine bay */
+  hoodOpenRatio: number;
   hitCount: number;
 }
 
@@ -32,6 +34,7 @@ export function createInitialCarDamageState(): CarDamageState {
     rearRightLampBroken: false,
     windshieldCracked: false,
     hoodSmokeIntensity: 0,
+    hoodOpenRatio: 0,
     hitCount: 0,
   };
 }
@@ -90,6 +93,20 @@ export function evaluateCarImpact(
     hoodSmokeIntensity = Math.max(hoodSmokeIntensity, 0.45);
   }
 
+  let hoodOpenRatio = state.hoodOpenRatio;
+  if (zone === 'FRONT') {
+    if (nextZoneDamage.FRONT >= 0.58 || absSpeed >= 9.5) {
+      hoodOpenRatio = Math.max(
+        hoodOpenRatio,
+        Math.min(1, 0.85 + Math.max(0, nextZoneDamage.FRONT - 0.58) * 0.4)
+      );
+    } else if (nextZoneDamage.FRONT >= 0.30 || absSpeed >= 6.0) {
+      hoodOpenRatio = Math.max(hoodOpenRatio, 0.42);
+    }
+  } else if (nextIntegrity <= 32) {
+    hoodOpenRatio = Math.max(hoodOpenRatio, 0.38);
+  }
+
   const cabinDamage =
     absSpeed >= 7.5
       ? Math.round(THREE.MathUtils.clamp((absSpeed - 6.8) * 1.65, 5, 22))
@@ -109,6 +126,7 @@ export function evaluateCarImpact(
       rearRightLampBroken,
       windshieldCracked,
       hoodSmokeIntensity,
+      hoodOpenRatio,
       hitCount: state.hitCount + 1,
     },
   };
@@ -230,12 +248,18 @@ export function deformCarBodyGeometry(
       orig = new Float32Array(posAttr.array as ArrayLike<number>);
       geo.userData.carOrigPositions = orig;
     }
+    let dentBase = geo.userData.carDentPositions as Float32Array | undefined;
+    if (!dentBase || dentBase.length !== posAttr.array.length) {
+      dentBase = new Float32Array(orig);
+      geo.userData.carDentPositions = dentBase;
+    }
 
     let geoChanged = false;
     for (let i = 0; i < posAttr.count; i += 1) {
-      const vx = posAttr.getX(i);
-      const vy = posAttr.getY(i);
-      const vz = posAttr.getZ(i);
+      const i3 = i * 3;
+      const vx = dentBase[i3];
+      const vy = dentBase[i3 + 1];
+      const vz = dentBase[i3 + 2];
 
       // Keep underbody/tire-contact vertices above road height
       if (vy < 0.24) continue;
@@ -261,9 +285,9 @@ export function deformCarBodyGeometry(
       let nz = vz + dirZ * maxStepDent * w + crease * 0.65;
 
       // Strictly clamp cumulative displacement relative to original factory vertex
-      const ox = orig[i * 3];
-      const oy = orig[i * 3 + 1];
-      const oz = orig[i * 3 + 2];
+      const ox = orig[i3];
+      const oy = orig[i3 + 1];
+      const oz = orig[i3 + 2];
       const totalDx = nx - ox;
       const totalDy = ny - oy;
       const totalDz = nz - oz;
@@ -277,12 +301,16 @@ export function deformCarBodyGeometry(
 
       if (ny < 0.22) ny = 0.22;
 
-      posAttr.setXYZ(i, nx, ny, nz);
+      dentBase[i3] = nx;
+      dentBase[i3 + 1] = ny;
+      dentBase[i3 + 2] = nz;
       geoChanged = true;
       deformedCount += 1;
     }
 
     if (geoChanged) {
+      (posAttr.array as Float32Array).set(dentBase);
+      geo.userData.carHoodAppliedAngle = -1;
       posAttr.needsUpdate = true;
       geo.computeVertexNormals();
     }
@@ -292,7 +320,112 @@ export function deformCarBodyGeometry(
 }
 
 /**
- * Restores all deformed car bodywork vertices back to their exact original factory positions.
+ * Hinged pop-open hood deformation ("kap mobil terbuka") in GLB `holder` (+Z forward) space.
+ * Lazily caches hood vertex indices once per geometry and rotates them cleanly around the
+ * windshield-base hinge so spring opening and driving wind flutter run in < 0.05 ms/frame.
+ */
+export function applyHoodOpenDeformation(
+  geometries: readonly THREE.BufferGeometry[],
+  hoodOpenAngleRad: number,
+  carHalfLength = 2.18,
+  carHalfWidth = 0.92
+): number {
+  const clampedAngle = THREE.MathUtils.clamp(hoodOpenAngleRad, 0, 0.56);
+  const zHinge = carHalfLength * 0.24;
+  const yHinge = 0.86;
+  const sideInner = carHalfWidth * 0.56;
+  const sideOuter = carHalfWidth * 0.82;
+  let movedCount = 0;
+
+  for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
+    const geo = geometries[gIdx];
+    const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
+    if (!posAttr || posAttr.count === 0) continue;
+
+    const prevApplied = geo.userData.carHoodAppliedAngle as number | undefined;
+    if (prevApplied !== undefined && Math.abs(prevApplied - clampedAngle) < 0.006) {
+      continue;
+    }
+
+    let orig = geo.userData.carOrigPositions as Float32Array | undefined;
+    if (!orig || orig.length !== posAttr.array.length) {
+      orig = new Float32Array(posAttr.array as ArrayLike<number>);
+      geo.userData.carOrigPositions = orig;
+    }
+    let dentBase = geo.userData.carDentPositions as Float32Array | undefined;
+    if (!dentBase || dentBase.length !== posAttr.array.length) {
+      dentBase = new Float32Array(orig);
+      geo.userData.carDentPositions = dentBase;
+    }
+
+    let hoodIndices = geo.userData.carHoodIndices as Uint32Array | undefined;
+    let hoodWeights = geo.userData.carHoodWeights as Float32Array | undefined;
+    if (!hoodIndices || !hoodWeights) {
+      const idxList: number[] = [];
+      const wList: number[] = [];
+      for (let i = 0; i < posAttr.count; i += 1) {
+        const ox = orig[i * 3];
+        const oy = orig[i * 3 + 1];
+        const oz = orig[i * 3 + 2];
+        if (oz <= zHinge || oy < 0.64 || oy > 1.14) continue;
+        const absX = Math.abs(ox);
+        if (absX >= sideOuter) continue;
+        const sideT =
+          absX <= sideInner
+            ? 1
+            : 1 - (absX - sideInner) / Math.max(0.01, sideOuter - sideInner);
+        const sideW = sideT * sideT * (3 - 2 * sideT);
+        const hingeRamp = THREE.MathUtils.clamp((oz - zHinge) / 0.24, 0, 1);
+        const w = sideW * hingeRamp;
+        if (w > 0.02) {
+          idxList.push(i);
+          wList.push(w);
+        }
+      }
+      hoodIndices = new Uint32Array(idxList);
+      hoodWeights = new Float32Array(wList);
+      geo.userData.carHoodIndices = hoodIndices;
+      geo.userData.carHoodWeights = hoodWeights;
+    }
+
+    if (hoodIndices.length === 0) {
+      geo.userData.carHoodAppliedAngle = clampedAngle;
+      continue;
+    }
+
+    const arr = posAttr.array as Float32Array;
+    for (let k = 0; k < hoodIndices.length; k += 1) {
+      const i3 = hoodIndices[k] * 3;
+      const bx = dentBase[i3];
+      const by = dentBase[i3 + 1];
+      const bz = dentBase[i3 + 2];
+      const ang = clampedAngle * hoodWeights[k];
+      if (ang <= 1e-4) {
+        arr[i3] = bx;
+        arr[i3 + 1] = by;
+        arr[i3 + 2] = bz;
+      } else {
+        const dy = by - yHinge;
+        const dz = bz - zHinge;
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
+        arr[i3] = bx;
+        arr[i3 + 1] = yHinge + dy * cosA + dz * sinA;
+        arr[i3 + 2] = zHinge + dz * cosA - dy * sinA;
+        movedCount += 1;
+      }
+    }
+
+    geo.userData.carHoodAppliedAngle = clampedAngle;
+    posAttr.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+
+  return movedCount;
+}
+
+/**
+ * Restores all deformed car bodywork vertices and hood hinge back to exact original factory positions.
  */
 export function repairCarBodyGeometry(geometries: readonly THREE.BufferGeometry[]): void {
   for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
@@ -301,6 +434,11 @@ export function repairCarBodyGeometry(geometries: readonly THREE.BufferGeometry[
     const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
     if (!orig || !posAttr || orig.length !== posAttr.array.length) continue;
     (posAttr.array as Float32Array).set(orig);
+    const dentBase = geo.userData.carDentPositions as Float32Array | undefined;
+    if (dentBase && dentBase.length === orig.length) {
+      dentBase.set(orig);
+    }
+    geo.userData.carHoodAppliedAngle = 0;
     posAttr.needsUpdate = true;
     geo.computeVertexNormals();
   }
@@ -309,7 +447,8 @@ export function repairCarBodyGeometry(geometries: readonly THREE.BufferGeometry[
 export interface CarCrashEffectsHandle {
   triggerImpactBurst: (zone: CarDamageZone, localOffsetX: number, strength: number) => void;
   syncDamageVisuals: (state: CarDamageState) => void;
-  update: (dtSec: number, carSpeed: number) => void;
+  update: (dtSec: number, carSpeed: number) => number;
+  getHoodAngleRad: () => number;
   dispose: () => void;
 }
 
@@ -436,7 +575,8 @@ function createCrackedWindshieldTexture(): THREE.CanvasTexture | null {
  */
 export function createCarCrashEffects(
   parent: THREE.Group,
-  carHalfLength: number
+  carHalfLength: number,
+  forwardSign: 1 | -1 = -1
 ): CarCrashEffectsHandle {
   const fxGroup = new THREE.Group();
   fxGroup.name = 'CarCrashEffectsGroup';
@@ -492,7 +632,7 @@ export function createCarCrashEffects(
     });
   }
 
-  // Cracked windshield quad (local -Z forward)
+  // Cracked windshield quad (aligned to forwardSign: -1 for player suspensionGroup, +1 for world carRoot)
   const crackTex = createCrackedWindshieldTexture();
   if (crackTex) textures.push(crackTex);
   const crackGeo = new THREE.PlaneGeometry(1.32, 0.58);
@@ -508,39 +648,70 @@ export function createCarCrashEffects(
   mats.push(crackMat);
   const crackMesh = new THREE.Mesh(crackGeo, crackMat);
   crackMesh.name = 'CarCrackedWindshield';
-  crackMesh.position.set(0, 1.12, -carHalfLength * 0.24);
-  crackMesh.rotation.x = -0.68;
+  crackMesh.position.set(0, 1.12, forwardSign * carHalfLength * 0.24);
+  crackMesh.rotation.x = forwardSign === -1 ? -0.68 : 0.68;
   crackMesh.visible = false;
   fxGroup.add(crackMesh);
+
+  // Compact dark engine-bay compartment revealed only when hood pops open (0 draw calls when undamaged!)
+  const engineBayGroup = new THREE.Group();
+  engineBayGroup.name = 'CarEngineBayGroup';
+  engineBayGroup.visible = false;
+  const bayDarkMat = new THREE.MeshStandardMaterial({ color: 0x15181e, roughness: 0.9, metalness: 0.25 });
+  const valveMat = new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.45, metalness: 0.7 });
+  const intakeMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.8 });
+  mats.push(bayDarkMat, valveMat, intakeMat);
+
+  const bayGeo = new THREE.BoxGeometry(1.16, 0.22, carHalfLength * 0.48);
+  const blockGeo = new THREE.BoxGeometry(0.56, 0.24, 0.58);
+  const railGeo = new THREE.BoxGeometry(0.76, 0.08, 0.14);
+  const radGeo = new THREE.BoxGeometry(0.96, 0.26, 0.08);
+  geos.push(bayGeo, blockGeo, railGeo, radGeo);
+
+  const bayFloor = new THREE.Mesh(bayGeo, bayDarkMat);
+  bayFloor.position.set(0, 0.64, forwardSign * carHalfLength * 0.56);
+  const engineBlock = new THREE.Mesh(blockGeo, valveMat);
+  engineBlock.position.set(0, 0.76, forwardSign * carHalfLength * 0.54);
+  const intakeRail = new THREE.Mesh(railGeo, intakeMat);
+  intakeRail.position.set(0, 0.87, forwardSign * carHalfLength * 0.46);
+  const radiator = new THREE.Mesh(radGeo, bayDarkMat);
+  radiator.position.set(0, 0.74, forwardSign * carHalfLength * 0.8);
+  engineBayGroup.add(bayFloor, engineBlock, intakeRail, radiator);
+  fxGroup.add(engineBayGroup);
 
   let smokeIntensity = 0;
   let smokeSpawnAccum = 0;
   let smokeCursor = 0;
+  let targetHoodAngle = 0;
+  let currentHoodAngle = 0;
+  let hoodVel = 0;
+  let flutterClock = 0;
 
   return {
     triggerImpactBurst: (zone, localOffsetX, strength) => {
-      // Convert zone into suspensionGroup (-Z forward, +X right) local origin
+      // Convert zone into parent local space (forwardSign = -1 -> -Z fwd/+X right; forwardSign = +1 -> +Z fwd/-X right)
+      const rightSign = -forwardSign;
       let ox = 0;
       let oy = 0.68;
       let oz = 0;
       let nx = 0;
       let nz = 0;
       if (zone === 'FRONT') {
-        ox = localOffsetX * 0.65;
-        oz = -carHalfLength * 0.96;
-        nz = -1;
+        ox = rightSign * localOffsetX * 0.65;
+        oz = forwardSign * carHalfLength * 0.96;
+        nz = forwardSign;
       } else if (zone === 'REAR') {
-        ox = localOffsetX * 0.65;
-        oz = carHalfLength * 0.96;
-        nz = 1;
+        ox = rightSign * localOffsetX * 0.65;
+        oz = -forwardSign * carHalfLength * 0.96;
+        nz = -forwardSign;
       } else if (zone === 'RIGHT') {
-        ox = 0.92;
-        oz = -localOffsetX * carHalfLength * 0.45;
-        nx = 1;
+        ox = rightSign * 0.92;
+        oz = forwardSign * localOffsetX * carHalfLength * 0.45;
+        nx = rightSign;
       } else {
-        ox = -0.92;
-        oz = -localOffsetX * carHalfLength * 0.45;
-        nx = -1;
+        ox = -rightSign * 0.92;
+        oz = forwardSign * localOffsetX * carHalfLength * 0.45;
+        nx = -rightSign;
       }
 
       const speedScale = 2.4 + strength * 4.5;
@@ -562,6 +733,15 @@ export function createCarCrashEffects(
     syncDamageVisuals: (state) => {
       crackMesh.visible = state.windshieldCracked && Boolean(crackTex);
       smokeIntensity = state.hoodSmokeIntensity;
+      targetHoodAngle = THREE.MathUtils.clamp(state.hoodOpenRatio, 0, 1) * 0.48;
+      engineBayGroup.visible = state.hoodOpenRatio >= 0.14;
+      if (targetHoodAngle <= 0.001) {
+        currentHoodAngle = 0;
+        hoodVel = 0;
+      } else if (currentHoodAngle < targetHoodAngle * 0.5) {
+        // Immediate spring kick so hood pops up visibly on impact
+        hoodVel = Math.max(hoodVel, 2.2);
+      }
       if (smokeIntensity <= 0) {
         for (const p of smokePuffs) {
           p.life = 0;
@@ -573,6 +753,21 @@ export function createCarCrashEffects(
 
     update: (dtSec, carSpeed) => {
       const dt = Math.min(0.08, Math.max(0, dtSec));
+
+      // Animate realistic spring-open hood + wind flutter at driving speed
+      if (targetHoodAngle > 0.001 || currentHoodAngle > 0.001) {
+        flutterClock += dt;
+        const speedNorm = Math.min(1, Math.abs(carSpeed) / 14);
+        const windFlutter =
+          targetHoodAngle > 0.1 && speedNorm > 0.08
+            ? Math.sin(flutterClock * 10.5) * 0.045 * speedNorm + speedNorm * 0.055
+            : 0;
+        const goal = Math.min(0.54, targetHoodAngle + windFlutter);
+        const springForce = (goal - currentHoodAngle) * 42;
+        hoodVel += springForce * dt;
+        hoodVel *= Math.exp(-7.5 * dt);
+        currentHoodAngle = THREE.MathUtils.clamp(currentHoodAngle + hoodVel * dt, 0, 0.56);
+      }
 
       // Update sparks & debris
       for (let i = 0; i < sparks.length; i += 1) {
@@ -608,10 +803,10 @@ export function createCarCrashEffects(
           smokeCursor += 1;
           const jitter = ((smokeCursor * 37) % 100) / 100 - 0.5;
           const heavy = smokeIntensity >= 0.85;
-          puff.sprite.position.set(jitter * 0.42, 0.86, -carHalfLength * 0.62);
+          puff.sprite.position.set(jitter * 0.42, 0.86, forwardSign * carHalfLength * 0.62);
           puff.vx = jitter * 0.36;
           puff.vy = 0.85 + smokeIntensity * 0.55;
-          puff.vz = Math.min(2.8, Math.max(0.12, Math.abs(carSpeed) * 0.28));
+          puff.vz = -forwardSign * Math.min(2.8, Math.max(0.12, Math.abs(carSpeed) * 0.28));
           puff.rotSpeed = (smokeCursor % 2 === 0 ? 1 : -1) * (0.6 + ((smokeCursor * 19) % 50) * 0.01);
           puff.swirlPhase = smokeCursor * 0.97;
           puff.baseScale = 0.34;
@@ -667,7 +862,11 @@ export function createCarCrashEffects(
           p.mat.color.setRGB(gray, gray + 0.01, gray + 0.025);
         }
       }
+
+      return currentHoodAngle;
     },
+
+    getHoodAngleRad: () => currentHoodAngle,
 
     dispose: () => {
       fxGroup.parent?.remove(fxGroup);

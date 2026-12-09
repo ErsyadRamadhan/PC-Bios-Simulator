@@ -1,13 +1,21 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  applyHoodOpenDeformation,
   classifyWorldImpactZone,
   createInitialCarDamageState,
   deformCarBodyGeometry,
   evaluateCarImpact,
   repairCarBodyGeometry,
 } from './CarDamageSystem';
-import { createDrivableCarVisual } from './OpenSourceCarLoader';
+import {
+  createDrivableCarVisual,
+  createOpenSourceCarManager,
+  damageWorldCarAtPoint,
+  findNearestWorldCrashableCar,
+  repairWorldCarById,
+  updateWorldCrashedCars,
+} from './OpenSourceCarLoader';
 
 describe('CarDamageSystem', () => {
   it('ignores gentle low-speed bumps below 3.0 m/s', () => {
@@ -134,6 +142,88 @@ describe('CarDamageSystem', () => {
     const smokeSprites = fxGroup!.children.filter((c) => c instanceof THREE.Sprite);
     expect(smokeSprites.length).toBe(12);
 
+    // Engine bay starts hidden when repaired, reveals on heavy frontal crash with popped hood
+    const engineBay = fxGroup!.getObjectByName('CarEngineBayGroup');
+    expect(engineBay).toBeDefined();
+    expect(engineBay!.visible).toBe(false);
+
+    car.applyCrashImpact('FRONT', 0, 11.5);
+    expect(car.getDamageState().hoodOpenRatio).toBeGreaterThan(0.5);
+    expect(engineBay!.visible).toBe(true);
+    for (let i = 0; i < 8; i += 1) {
+      car.updateEffects(0.033, 8.0);
+    }
+
+    car.repair();
+    expect(car.getDamageState().hoodOpenRatio).toBe(0);
+    expect(engineBay!.visible).toBe(false);
+
     car.dispose();
+  });
+
+  it('pops hood upward around windshield hinge without NaN and restores cleanly on repair', () => {
+    const geo = new THREE.BoxGeometry(1.8, 1.0, 4.2, 6, 4, 10);
+    geo.translate(0, 0.55, 0); // y spans [0.05, 1.05], hood crown around y=0.8..1.05, z > 0.5
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    const before = new Float32Array(pos.array as Float32Array);
+
+    const moved = applyHoodOpenDeformation([geo], 0.45, 2.1, 0.9);
+    expect(moved).toBeGreaterThan(0);
+
+    let maxLiftY = 0;
+    for (let i = 0; i < pos.count; i += 1) {
+      expect(Number.isFinite(pos.getX(i))).toBe(true);
+      expect(Number.isFinite(pos.getY(i))).toBe(true);
+      expect(Number.isFinite(pos.getZ(i))).toBe(true);
+      const lift = pos.getY(i) - before[i * 3 + 1];
+      if (lift > maxLiftY) maxLiftY = lift;
+    }
+    expect(maxLiftY).toBeGreaterThan(0.15);
+
+    repairCarBodyGeometry([geo]);
+    for (let i = 0; i < pos.count; i += 1) {
+      expect(pos.getY(i)).toBeCloseTo(before[i * 3 + 1], 5);
+    }
+    geo.dispose();
+  });
+
+  it('makes ALL world cars (including non-drivable parked & traffic slots) crashable and repairable', () => {
+    const mgr = createOpenSourceCarManager('test-world');
+    const carRoot = new THREE.Group();
+    carRoot.position.set(12, 0, -20);
+    const fbGroup = new THREE.Group();
+    const bodyGeo = new THREE.BoxGeometry(1.8, 0.9, 4.2, 6, 3, 10);
+    bodyGeo.translate(0, 0.55, 0);
+    const bodyMesh = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial());
+    fbGroup.add(bodyMesh);
+    carRoot.add(fbGroup);
+
+    mgr.registerSlot({
+      carRoot,
+      fallbackGroup: fbGroup,
+      variant: 'SUV',
+      bodyHex: 0x334155,
+      isTraffic: true,
+      crashId: 'test-traffic-suv-1',
+    });
+
+    const found = findNearestWorldCrashableCar(12.2, -19.5, 3.0, true);
+    expect(found?.id).toBe('test-traffic-suv-1');
+
+    // Frontal hit (+Z is forward for world carRoot)
+    const impact = damageWorldCarAtPoint('test-traffic-suv-1', 12, -16.5, 11.0);
+    expect(impact?.applied).toBe(true);
+    expect(impact?.nextState.hoodOpenRatio).toBeGreaterThan(0.5);
+    expect(found!.crashFx).not.toBeNull();
+
+    expect(() => updateWorldCrashedCars(0.033)).not.toThrow();
+
+    repairWorldCarById('test-traffic-suv-1');
+    expect(found!.damageState.integrity).toBe(100);
+    expect(found!.damageState.hoodOpenRatio).toBe(0);
+
+    mgr.dispose();
+    bodyGeo.dispose();
+    (bodyMesh.material as THREE.Material).dispose();
   });
 });

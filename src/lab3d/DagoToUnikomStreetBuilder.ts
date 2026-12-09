@@ -5,7 +5,11 @@ import {
   createBotanicalLeafClusterTexture,
   createReflectiveWindowTexture,
 } from './CourtyardVisualAssets';
-import { createOpenSourceCarManager, type OpenSourceCarVariant } from './OpenSourceCarLoader';
+import {
+  createOpenSourceCarManager,
+  repairWorldCarById,
+  type OpenSourceCarVariant,
+} from './OpenSourceCarLoader';
 import {
   createOpenSourceMotorcycleManager,
   createReversibleParkedBikeBatch,
@@ -5719,6 +5723,9 @@ export function buildDagoToUnikomStreetCorridor(
       vibPhase: Math.abs(z) * 0.19,
     };
 
+    const crashCarId = `du-traffic-${name}`;
+    agent.crashCarId = crashCarId;
+    agent.onWrapRepair = () => repairWorldCarById(crashCarId);
     curbsideCarManager.registerSlot({
       carRoot: pitchGroup,
       fallbackGroup,
@@ -5727,6 +5734,7 @@ export function buildDagoToUnikomStreetCorridor(
       targetLength: targetLength ?? (isAngkot ? 4.15 : 4.3),
       castShadow: false,
       isTraffic: true,
+      crashId: crashCarId,
       onWheelsReady: (pivots) => {
         if (pivots.length > 0) {
           agent.wheels = pivots;

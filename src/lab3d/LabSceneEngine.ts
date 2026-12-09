@@ -909,6 +909,8 @@ export class LabSceneEngine {
   private carCrashShakeSec = 0;
   private carCrashShakeAmp = 0;
   private lastRepairCarSeq = 0;
+  private wastedSlowMoScale = 1.0;
+  private wastedElapsedSec = 0;
   private wasRagdollActive = false;
   private readonly lastBikeHitSentByTarget = new Map<string, number>();
   private readonly lastBikeHitReceivedByRider = new Map<string, number>();
@@ -4997,7 +4999,7 @@ export class LabSceneEngine {
       this.ragdollRecoveryGraceSec = Math.max(0, this.ragdollRecoveryGraceSec - dtSec);
     }
 
-    const ragdollSimDt = playerWasted ? dtSec * 0.32 : dtSec;
+    const ragdollSimDt = playerWasted ? dtSec * this.wastedSlowMoScale : dtSec;
     if (playerWasted && this.ragdollTimerSec <= 0) {
       this.ragdollTimerSec = 0.25;
     }
@@ -5463,14 +5465,15 @@ export class LabSceneEngine {
       roll:
         emoteCamRoll +
         ragdollCamRoll +
+        (playerWasted ? THREE.MathUtils.clamp(this.wastedElapsedSec * 0.045, 0, 0.085) : 0) +
         (this.localHitRecoilSec > 0 ? Math.sin(this.localHitRecoilSec * 24) * 0.08 : 0),
       cameraMode: useRagdollCrashCam ? 'TPP' : storeNow.cameraMode,
       tppDistance: playerWasted
-        ? Math.max(storeNow.tppDistance, 4.4)
+        ? Math.max(storeNow.tppDistance, 4.4) + Math.min(1.6, this.wastedElapsedSec * 0.45)
         : useRagdollCrashCam
           ? Math.max(storeNow.tppDistance, 3.25)
           : storeNow.tppDistance,
-      tppHeight: playerWasted ? 1.05 : useRagdollCrashCam ? 0.55 : storeNow.tppHeight,
+      tppHeight: playerWasted ? 1.15 : useRagdollCrashCam ? 0.55 : storeNow.tppHeight,
       tppSmoothness: storeNow.tppSmoothness,
       dtSec,
       collision: {
@@ -7942,12 +7945,24 @@ export class LabSceneEngine {
         showFpEmoteHands,
         activeLocalPunch
       );
-      this.updateBetuahFoods(dtSec);
-      this.updateFallenReParkedBikes(dtSec);
-      for (let i = 0; i < this.reParkedCars.length; i += 1) {
-        this.reParkedCars[i].visual.updateEffects(dtSec, 0);
+      if (lab.playerWasted) {
+        this.wastedSlowMoScale = THREE.MathUtils.lerp(
+          this.wastedSlowMoScale,
+          0.2,
+          Math.min(1, dtSec * 6.5)
+        );
+        this.wastedElapsedSec += dtSec;
+      } else {
+        this.wastedSlowMoScale = 1.0;
+        this.wastedElapsedSec = 0;
       }
-      updateWorldCrashedCars(dtSec);
+      const worldSimDt = dtSec * this.wastedSlowMoScale;
+      this.updateBetuahFoods(worldSimDt);
+      this.updateFallenReParkedBikes(worldSimDt);
+      for (let i = 0; i < this.reParkedCars.length; i += 1) {
+        this.reParkedCars[i].visual.updateEffects(worldSimDt, 0);
+      }
+      updateWorldCrashedCars(worldSimDt);
       if (
         lab.interactionMode === 'ROAMING' ||
         lab.interactionMode === 'WORKSTATION' ||
@@ -8298,7 +8313,7 @@ export class LabSceneEngine {
         const effectiveOutdoorLightBlend = lab.betuahInClub ? 0 : outdoorBlend;
         const tCourtStart = profActive ? performance.now() : 0;
         const trafficRes = this.courtyardHandle?.update(
-          dtSec,
+          worldSimDt,
           nowMs,
           effectiveOutdoorLightBlend,
           lab.glassDoorOpen,

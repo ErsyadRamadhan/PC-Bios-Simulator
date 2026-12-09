@@ -50,6 +50,8 @@ describe('PlayerHealthOverlay & Player Health Store', () => {
     const wastedOverlay = screen.getByTestId('wasted-overlay');
     expect(wastedOverlay).toHaveTextContent('WASTED');
     expect(wastedOverlay).toHaveTextContent('Tertabrak Mobil di Jl. Dipati Ukur');
+    const wastedImg = screen.getByTestId('wasted-banner-img');
+    expect(wastedImg).toHaveAttribute('src', '/images/wasted-banner.png');
   });
 
   it('automatically respawns player at initial Lab spawn with full HP after WASTED delay', () => {

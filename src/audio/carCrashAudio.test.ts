@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAR_CRASH_AUDIO_URLS,
+  WASTED_SOUND_URL,
   findAudioBufferOnsetSec,
   soundEngine,
 } from './soundEngine';
@@ -15,6 +16,7 @@ describe('Open-source CC0 Car Crash Audio', () => {
     for (const url of urls) {
       expect(bundledKeys.has(`/public${url}`)).toBe(true);
     }
+    expect(bundledKeys.has(`/public${WASTED_SOUND_URL}`)).toBe(true);
   });
 
   it('trims leading silence accurately with safe pre-roll so field recordings hit on frame 0', () => {
@@ -42,6 +44,7 @@ describe('Open-source CC0 Car Crash Audio', () => {
       soundEngine.playCarCrashCrunch(0.25);
       soundEngine.playCarCrashCrunch(0.6);
       soundEngine.playCarCrashCrunch(0.95);
+      soundEngine.playWastedSound();
     }).not.toThrow();
   });
 });

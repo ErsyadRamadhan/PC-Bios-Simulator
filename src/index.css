@@ -597,6 +597,41 @@ body,
   animation: damage-vignette-flash 540ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes wasted-gray-desaturate {
+  0% {
+    opacity: 0.2;
+    backdrop-filter: grayscale(0%) contrast(1) brightness(1.18);
+    -webkit-backdrop-filter: grayscale(0%) contrast(1) brightness(1.18);
+  }
+  22% {
+    opacity: 1;
+    backdrop-filter: grayscale(72%) contrast(1.14) brightness(0.92);
+    -webkit-backdrop-filter: grayscale(72%) contrast(1.14) brightness(0.92);
+  }
+  100% {
+    opacity: 1;
+    backdrop-filter: grayscale(100%) contrast(1.18) brightness(0.64);
+    -webkit-backdrop-filter: grayscale(100%) contrast(1.18) brightness(0.64);
+  }
+}
+
+.wasted-gray-desaturate {
+  animation: wasted-gray-desaturate 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes wasted-shock-flash {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.wasted-shock-flash {
+  animation: wasted-shock-flash 280ms ease-out forwards;
+}
+
 @keyframes wasted-backdrop-enter {
   0% {
     opacity: 0;
@@ -607,7 +642,29 @@ body,
 }
 
 .wasted-backdrop-enter {
-  animation: wasted-backdrop-enter 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: wasted-backdrop-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes wasted-png-enter {
+  0% {
+    opacity: 0;
+    transform: scale(1.26);
+    filter: drop-shadow(0 14px 36px rgba(0, 0, 0, 0.95));
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1);
+    filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.88));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.06);
+    filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.92));
+  }
+}
+
+.wasted-png-enter {
+  animation: wasted-png-enter 3400ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
 }
 
 @keyframes wasted-banner-enter {
@@ -650,7 +707,10 @@ body,
   .gta-slide-ken-burns-a,
   .gta-slide-ken-burns-b,
   .damage-vignette-flash,
+  .wasted-gray-desaturate,
+  .wasted-shock-flash,
   .wasted-backdrop-enter,
+  .wasted-png-enter,
   .wasted-banner-enter,
   .respawn-fade-in {
     animation: none;

@@ -158,43 +158,49 @@ export function PlayerHealthOverlay() {
         />
       )}
 
-      {/* 3. Classic GTA V WASTED death screen overlay */}
+      {/* 3. Authentic GTA V WASTED death screen overlay (grayscale slow-mo + PNG banner) */}
       {playerWasted && (
         <div
           data-testid="wasted-overlay"
           role="alertdialog"
           aria-modal="true"
           aria-label="WASTED"
-          className="pointer-events-auto fixed inset-0 z-45 flex items-center justify-center select-none wasted-backdrop-enter"
+          className="pointer-events-auto fixed inset-0 z-45 flex items-center justify-center select-none"
         >
-          {/* Desaturated dark cinematic vignette */}
+          {/* Animated grayscale ("efek abu") cinematic desaturation backdrop */}
           <div
-            className="absolute inset-0 backdrop-grayscale backdrop-brightness-50 bg-[#05070c]/45"
+            aria-hidden="true"
+            className="absolute inset-0 wasted-gray-desaturate bg-[#0b0e14]/38"
             style={{
               backgroundImage:
-                'radial-gradient(ellipse at center, rgba(12,10,16,0.12) 32%, rgba(127,29,29,0.52) 100%)',
+                'radial-gradient(ellipse at center, rgba(16,18,22,0.08) 34%, rgba(6,8,12,0.72) 100%)',
             }}
           />
 
-          {/* Center horizontal translucent GTA banner */}
-          <div className="relative z-10 w-full bg-black/78 border-y border-white/12 py-7 sm:py-9 px-4 flex flex-col items-center text-center shadow-[0_24px_64px_rgba(0,0,0,0.82)]">
-            <h1
-              className="app-display wasted-banner-enter text-5xl sm:text-7xl font-extrabold uppercase text-[#e11d48] tracking-[0.22em] pl-[0.22em]"
-              style={{
-                textShadow:
-                  '0 4px 18px rgba(225,29,72,0.58), 0 3px 0 rgba(0,0,0,0.95), 0 0 36px rgba(159,18,57,0.55)',
-              }}
-            >
-              WASTED
-            </h1>
+          {/* Brief monochrome impact shock flash on lethal hit */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-white/70 wasted-shock-flash"
+          />
+
+          {/* Center horizontal translucent GTA V letterbox banner with crisp transparent PNG */}
+          <div className="relative z-10 w-full bg-black/72 border-y border-white/10 py-6 sm:py-8 px-4 flex flex-col items-center text-center shadow-[0_24px_64px_rgba(0,0,0,0.84)] wasted-backdrop-enter">
+            <img
+              src="/images/wasted-banner.png"
+              alt="WASTED"
+              data-testid="wasted-banner-img"
+              draggable={false}
+              className="wasted-png-enter w-[250px] sm:w-[390px] md:w-[450px] max-w-[82vw] h-auto select-none pointer-events-none"
+            />
+            <span className="sr-only">WASTED</span>
 
             {playerWastedCause && (
-              <p className="mt-2 app-ui text-xs sm:text-sm font-medium text-[#e2e8f0]/90">
+              <p className="mt-2.5 app-ui text-xs sm:text-sm font-medium text-[#e2e8f0]/90">
                 {playerWastedCause}
               </p>
             )}
 
-            <p className="mt-2.5 app-mono text-[11px] sm:text-xs font-semibold text-[#94a3b8] tracking-wide">
+            <p className="mt-2 app-mono text-[11px] sm:text-xs font-semibold text-[#94a3b8] tracking-wide">
               Respawn di Lab UNIKOM dalam {wastedCountdownSec} detik...
             </p>
 

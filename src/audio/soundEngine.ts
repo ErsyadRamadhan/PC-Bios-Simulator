@@ -10,6 +10,8 @@ export const CAR_CRASH_AUDIO_URLS: Readonly<Record<CarCrashClipKey, string>> = {
   metal_dent: '/audio/sfx/car_crash_metal_dent.mp3',
 };
 
+export const WASTED_SOUND_URL = '/audio/sfx/gta_wasted.mp3';
+
 /**
  * Scans PCM samples to locate the first impact transient above `threshold`, backing up by
  * `preRollSec` so real field recordings with quiet lead-in play with 0ms lag on collision.
@@ -49,6 +51,8 @@ class SoundEngine {
   private carCrashSamples: Partial<Record<CarCrashClipKey, { buffer: AudioBuffer; onsetSec: number }>> = {};
   private carCrashPreloadStarted = false;
   private carCrashCursor = 0;
+  private wastedSample: { buffer: AudioBuffer; onsetSec: number } | null = null;
+  private wastedPreloadStarted = false;
 
   private getVolume(): number {
     const { audioMuted, audioVolume } = useLabStore.getState();
@@ -75,6 +79,10 @@ class SoundEngine {
 
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
+    }
+
+    if (!this.wastedPreloadStarted) {
+      this.preloadWastedSound();
     }
 
     return this.ctx;
@@ -1621,14 +1629,66 @@ class SoundEngine {
     noise.stop(now + crackDur + 0.01);
   }
 
+  /** Preloads & decodes the GTA V Wasted death SFX MP3 into RAM for 0ms playback on death. */
+  preloadWastedSound(): void {
+    if (this.wastedPreloadStarted) return;
+    if (
+      typeof window === 'undefined' ||
+      typeof fetch !== 'function' ||
+      /jsdom/i.test(window.navigator?.userAgent ?? '')
+    ) {
+      return;
+    }
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.wastedPreloadStarted = true;
+
+    void fetch(WASTED_SOUND_URL)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((arr) => (arr && this.ctx ? this.ctx.decodeAudioData(arr) : null))
+      .then((decoded) => {
+        if (!decoded) return;
+        const onsetSec = findAudioBufferOnsetSec(decoded.getChannelData(0), decoded.sampleRate, 0.025, 0.015);
+        this.wastedSample = { buffer: decoded, onsetSec };
+      })
+      .catch(() => {
+        // Fallback handled in playWastedSound
+      });
+  }
+
   playWastedSound(): void {
     const ctx = this.ensureContext();
     const vol = this.getVolume();
     if (!ctx || vol <= 0) return;
+    this.preloadWastedSound();
 
     const now = ctx.currentTime;
 
-    // 1. Classic GTA-style low sub-bass impact drop (110Hz -> 36Hz)
+    if (this.wastedSample) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.wastedSample.buffer;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(Math.min(1, 0.88 * vol), now);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now, this.wastedSample.onsetSec);
+      return;
+    }
+
+    // Immediate HTMLAudio fallback in browser if Web Audio buffer is still decoding
+    const isJsdom = typeof window !== 'undefined' && /jsdom/i.test(window.navigator?.userAgent ?? '');
+    if (!isJsdom && typeof Audio === 'function') {
+      try {
+        const el = new Audio(WASTED_SOUND_URL);
+        el.volume = Math.min(1, 0.88 * vol);
+        void el.play().catch(() => {});
+        return;
+      } catch {
+        // Fall through to synthesized drone
+      }
+    }
+
+    // Fallback: Classic GTA-style low sub-bass impact drop (110Hz -> 36Hz)
     const subOsc = ctx.createOscillator();
     const subGain = ctx.createGain();
     subOsc.type = 'sine';

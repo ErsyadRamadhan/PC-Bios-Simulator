@@ -23,3 +23,8 @@ recordings sourced from Freesound.org:
    - Title: "Metal_Crash.wav" by Feedbackdesignz
    - Source: https://freesound.org/people/Feedbackdesignz/sounds/245714/
    - License: CC0 1.0 Universal (Public Domain)
+
+5. gta_wasted.mp3
+   - Title: "GTA V Wasted (Death Sound Effect)"
+   - Source: https://www.myinstants.com/en/instant/gta-v-wasted/
+   - Usage: Fan/educational simulator sound effect

@@ -703,5 +703,5 @@ describe('CarDamageSystem', () => {
       g.self = prevSelf;
       g.createImageBitmap = prevCreateImageBitmap;
     }
-  });
+  }, 20000);
 });

@@ -69,6 +69,7 @@ import type {
 import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
+import { buildBandungCityMap } from './BandungCityMapBuilder';
 import {
   knockDownTrafficMotorcyclist,
   resolveCarObbAgainstTraffic,
@@ -4408,7 +4409,8 @@ export function buildLabCourtyard(
   interactables.push(...dagoToUnikom.interactables);
   const dagoZoneGroup = new THREE.Group();
   dagoZoneGroup.name = 'DagoStreetCullZone';
-  dagoZoneGroup.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup);
+  const bandungCity = buildBandungCityMap();
+  dagoZoneGroup.add(dagoToUnikom.staticGroup, dagoToUnikom.dynamicGroup, bandungCity.group);
   group.add(dagoZoneGroup);
 
   const assetsReady = Promise.all([
@@ -4453,6 +4455,7 @@ export function buildLabCourtyard(
   const dagoStaticBatch = batchStaticMeshes(dagoZoneGroup, {
     excludeSubtrees: [
       dagoToUnikom.dynamicGroup,
+      bandungCity.group,
       ...dagoToUnikom.dynamicSubtrees,
       ...dagoToUnikom.culledBuildingGroups,
     ],
@@ -4532,29 +4535,31 @@ export function buildLabCourtyard(
     //    Stage A (outside gate, x < -31.0): immediately release occluded inner classrooms, radio studio, kiosks & 40+ bikes
     //    Stage B (walled off North past HITS Radio z < 12.0 or South z > 66.0): release 100% of KampusDagoInnerCullZone!
     if (!forceAllVisibleForWarmup && playerTrafficInput) {
-      if (!gateCulledKampusDetails && playerTrafficInput.x < -31.0) {
+      const px = playerTrafficInput.x;
+      const pz = playerTrafficInput.z;
+      const outsideKampusGate = px < -31.0 || px > 54.0 || pz < -18.0 || pz > 74.0;
+      const insideKampusGate = px > -28.5 && px < 50.0 && pz > -15.0 && pz < 70.0;
+      if (!gateCulledKampusDetails && outsideKampusGate) {
         gateCulledKampusDetails = true;
         bikesGroup.visible = false;
         expansions.staticGroup.visible = false;
         expansions.dynamicGroup.visible = false;
-      } else if (gateCulledKampusDetails && playerTrafficInput.x > -28.5) {
+      } else if (gateCulledKampusDetails && insideKampusGate) {
         gateCulledKampusDetails = false;
         bikesGroup.visible = true;
         expansions.staticGroup.visible = true;
         expansions.dynamicGroup.visible = true;
       }
 
-      if (
-        !fullCulledKampusInner &&
-        playerTrafficInput.x < -27.5 &&
-        (playerTrafficInput.z < 12.0 || playerTrafficInput.z > 66.0)
-      ) {
+      const farFromKampusInner =
+        (px < -27.5 && (pz < 12.0 || pz > 66.0)) || px > 58.0 || pz < -28.0 || pz > 82.0;
+      const nearKampusInner =
+        px >= -25.5 && px <= 54.0 && pz >= -22.0 && pz <= 76.0 ||
+        (px < -25.5 && px >= -52.0 && pz > 18.0 && pz < 62.0);
+      if (!fullCulledKampusInner && farFromKampusInner) {
         fullCulledKampusInner = true;
         kampusInnerGroup.visible = false;
-      } else if (
-        fullCulledKampusInner &&
-        (playerTrafficInput.x > -25.5 || (playerTrafficInput.z > 18.0 && playerTrafficInput.z < 62.0))
-      ) {
+      } else if (fullCulledKampusInner && nearKampusInner) {
         fullCulledKampusInner = false;
         kampusInnerGroup.visible = true;
       }
@@ -4580,6 +4585,9 @@ export function buildLabCourtyard(
     let trafficResult: TrafficFrameResult | undefined;
     if (outdoorVisible) {
       windTimeUniform.value = timeSec;
+      if (playerTrafficInput) {
+        skyDomeHandle.mesh.position.set(playerTrafficInput.x, 6, playerTrafficInput.z);
+      }
       skyDomeHandle.update(timeSec);
       livingWorld.update(
         dtSec,
@@ -4667,6 +4675,7 @@ export function buildLabCourtyard(
     bikesLotBatch?.dispose();
     livingWorld.dispose();
     expansions.dispose();
+    bandungCity.dispose();
     dagoToUnikom.dispose();
     skyDomeHandle.dispose();
     driftingLeaves.dispose();

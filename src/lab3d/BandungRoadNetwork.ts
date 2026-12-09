@@ -1,0 +1,1371 @@
+export interface BandungAabb2D {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface BandungPoint2D {
+  x: number;
+  z: number;
+}
+
+// ============================================================================
+// 1:1 REAL-LIFE BANDUNG COORDINATE CALIBRATION
+// Anchored directly to existing UNIKOM Smart Building (-41.5, -85.0) &
+// Warmindo / RM Betuah (-41.5, -239.6) against real Google Maps Web Mercator
+// (375 x 921 px, 154.6m UNIKOM <-> RM Betuah => 1.65104 m/px).
+// ============================================================================
+const ANCHOR_UNIKOM_PX = 158.0;
+const ANCHOR_UNIKOM_PY = 118.0;
+const ANCHOR_BETUAH_PX = 190.0;
+const ANCHOR_BETUAH_PY = 206.0;
+const ANCHOR_DX = ANCHOR_BETUAH_PX - ANCHOR_UNIKOM_PX; // +32 px
+const ANCHOR_DY = ANCHOR_BETUAH_PY - ANCHOR_UNIKOM_PY; // +88 px
+const ANCHOR_DIST_PX = Math.hypot(ANCHOR_DX, ANCHOR_DY);
+
+export const BANDUNG_MAP_SCALE_M_PER_PX = 154.6 / ANCHOR_DIST_PX; // ~1.65104 m/px
+export const BANDUNG_DIPATI_ANGLE_RAD = Math.atan2(ANCHOR_DX, ANCHOR_DY); // ~19.98 deg East of South
+
+// Real Dipati Ukur South unit vector on screenshot (+X east, +Y south) -> maps to Game -Z
+const U_SOUTH_X = ANCHOR_DX / ANCHOR_DIST_PX;
+const U_SOUTH_Y = ANCHOR_DY / ANCHOR_DIST_PX;
+// Real West perpendicular unit vector (right of South) -> maps to Game +X
+const U_WEST_X = -U_SOUTH_Y;
+const U_WEST_Y = U_SOUTH_X;
+
+const ANCHOR_GAME_X = -41.5;
+const ANCHOR_GAME_Z = -85.0;
+
+/**
+ * Converts Google Maps screenshot pixel coordinates (px, py) into 1:1 game world (x, z) meters.
+ */
+export function pxToGame(px: number, py: number): BandungPoint2D {
+  const dx = px - ANCHOR_UNIKOM_PX;
+  const dy = py - ANCHOR_UNIKOM_PY;
+  const southPx = dx * U_SOUTH_X + dy * U_SOUTH_Y;
+  const westPx = dx * U_WEST_X + dy * U_WEST_Y;
+  return {
+    x: Number((ANCHOR_GAME_X + westPx * BANDUNG_MAP_SCALE_M_PER_PX).toFixed(2)),
+    z: Number((ANCHOR_GAME_Z - southPx * BANDUNG_MAP_SCALE_M_PER_PX).toFixed(2)),
+  };
+}
+
+/**
+ * Rigid orthogonal transform from game world (wx, wz) to true real-life North-Up map meters
+ * relative to UNIKOM: +mx = East (right on map), +mz = South (down on map).
+ */
+export function worldToNorthUpMap(wx: number, wz: number): { mx: number; mz: number } {
+  const westM = wx - ANCHOR_GAME_X;
+  const southAlongM = ANCHOR_GAME_Z - wz;
+  return {
+    mx: southAlongM * U_SOUTH_X + westM * U_WEST_X,
+    mz: southAlongM * U_SOUTH_Y + westM * U_WEST_Y,
+  };
+}
+
+/**
+ * Exact inverse of `worldToNorthUpMap`: converts North-Up map meters (mx East, mz South)
+ * back into game world (x, z) meters.
+ */
+export function northUpMapToWorld(mx: number, mz: number): BandungPoint2D {
+  const southAlongM = mx * U_SOUTH_X + mz * U_SOUTH_Y;
+  const westM = mx * U_WEST_X + mz * U_WEST_Y;
+  return {
+    x: ANCHOR_GAME_X + westM,
+    z: ANCHOR_GAME_Z - southAlongM,
+  };
+}
+
+// ============================================================================
+// EXACT JUNCTION NODES & ROAD GRAPH (SINGLE SOURCE OF TRUTH)
+// ============================================================================
+export type BandungNodeId =
+  | 'DU_KAMPUS_N'
+  | 'DU_UNIKOM'
+  | 'DU_RP_JUNCTION'
+  | 'RP_STUB_WEST'
+  | 'DU_BETUAH'
+  | 'DU_BETUAH_S'
+  | 'DU_CURVE_N1'
+  | 'DU_CURVE_N2'
+  | 'SIMPANG_DAGO'
+  | 'JUANDA_NORTH_END'
+  | 'JUANDA_KAMPUS'
+  | 'JUANDA_RP'
+  | 'JUANDA_TU'
+  | 'JUANDA_BORROMEUS'
+  | 'JUANDA_HASANUDIN'
+  | 'SIMPANG_DU_SEL'
+  | 'JUANDA_SOUTH_END'
+  | 'DU_MULTATULI'
+  | 'DU_SEKELOA'
+  | 'SEKELOA_END'
+  | 'DU_MID_CURVE'
+  | 'DU_BEBEK_ALI'
+  | 'DU_UNPAD_NE'
+  | 'DU_UNPAD_SE'
+  | 'DU_HASANUDIN'
+  | 'DU_SINGA'
+  | 'SINGA_END'
+  | 'DU_WASID_N'
+  | 'H_WASID_END'
+  | 'DU_KYAI_LUHUR'
+  | 'DU_H_WASID'
+  | 'PENATA_YUDHA_END'
+  | 'DU_PAGER_GUNUNG'
+  | 'DU_KYAI_GEDE'
+  | 'RP_NORTH'
+  | 'RP_MULTATULI'
+  | 'MULTATULI_ANGKASA'
+  | 'ANGKASA_MID'
+  | 'ANGKASA_BEND'
+  | 'RP_TEUKU_UMAR'
+  | 'TU_MID_W'
+  | 'TU_ANGKASA'
+  | 'KYAI_GEDE_N'
+  | 'SURYA_HASANUDIN'
+  | 'HASAN_PAGER'
+  | 'HASAN_MID'
+  | 'HASAN_KYAI_LUHUR'
+  | 'HASAN_UNPAD'
+  | 'UNPAD_INNER_N'
+  | 'UNPAD_INNER_E';
+
+export interface BandungRoadNode {
+  id: BandungNodeId;
+  x: number;
+  z: number;
+  label?: string;
+}
+
+function makeNode(id: BandungNodeId, pt: BandungPoint2D, label?: string): BandungRoadNode {
+  return label ? { id, x: pt.x, z: pt.z, label } : { id, x: pt.x, z: pt.z };
+}
+
+export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
+  // Existing detailed Jl. Dipati Ukur & Jl. Raden Patah corridor portals (locked 1:1 to 3D world)
+  DU_KAMPUS_N: makeNode('DU_KAMPUS_N', { x: -41.5, z: 82.0 }),
+  DU_UNIKOM: makeNode('DU_UNIKOM', { x: -41.5, z: -85.0 }, 'UNIKOM'),
+  DU_RP_JUNCTION: makeNode('DU_RP_JUNCTION', { x: -41.5, z: -119.2 }),
+  RP_STUB_WEST: makeNode('RP_STUB_WEST', { x: -14.5, z: -119.2 }),
+  DU_BETUAH: makeNode('DU_BETUAH', { x: -41.5, z: -239.6 }, 'RM Betuah'),
+  DU_BETUAH_S: makeNode('DU_BETUAH_S', { x: -41.5, z: -268.0 }),
+
+  // North Simpang Dago curve (clears Kampus Dago back wall x=45.2, z=66 by >6.9m beyond sidewalk!)
+  DU_CURVE_N1: makeNode('DU_CURVE_N1', { x: -25.0, z: 102.0 }),
+  DU_CURVE_N2: makeNode('DU_CURVE_N2', { x: 2.0, z: 118.0 }),
+  SIMPANG_DAGO: makeNode('SIMPANG_DAGO', { x: 42.0, z: 126.0 }, 'Simpang Dago'),
+  JUANDA_NORTH_END: makeNode('JUANDA_NORTH_END', { x: 31.0, z: 166.0 }),
+
+  // West Artery: Jl. Ir. H. Juanda (Dago)
+  JUANDA_KAMPUS: makeNode('JUANDA_KAMPUS', { x: 84.0, z: -4.0 }),
+  JUANDA_RP: makeNode('JUANDA_RP', pxToGame(64, 220)),
+  JUANDA_TU: makeNode('JUANDA_TU', pxToGame(44, 434), 'Simpang Teuku Umar'),
+  JUANDA_BORROMEUS: makeNode('JUANDA_BORROMEUS', pxToGame(30, 576), 'RS Santo Borromeus'),
+  JUANDA_HASANUDIN: makeNode('JUANDA_HASANUDIN', pxToGame(24, 652), 'Simpang Hasanudin'),
+  SIMPANG_DU_SEL: makeNode('SIMPANG_DU_SEL', pxToGame(12, 916), 'Simpang Dipati Ukur Selatan'),
+  JUANDA_SOUTH_END: makeNode('JUANDA_SOUTH_END', pxToGame(8, 948)),
+
+  // East Artery: Jl. Dipati Ukur South -> UNPAD East curve -> SW return to Juanda
+  DU_MULTATULI: makeNode('DU_MULTATULI', pxToGame(214, 285)),
+  DU_SEKELOA: makeNode('DU_SEKELOA', pxToGame(254, 344)),
+  SEKELOA_END: makeNode('SEKELOA_END', pxToGame(294, 306)),
+  DU_MID_CURVE: makeNode('DU_MID_CURVE', pxToGame(298, 404)),
+  DU_BEBEK_ALI: makeNode('DU_BEBEK_ALI', pxToGame(324, 464), 'Bebek Ali Borme'),
+  DU_UNPAD_NE: makeNode('DU_UNPAD_NE', pxToGame(356, 515)),
+  DU_UNPAD_SE: makeNode('DU_UNPAD_SE', pxToGame(358, 594)),
+  DU_HASANUDIN: makeNode('DU_HASANUDIN', pxToGame(314, 650)),
+  DU_SINGA: makeNode('DU_SINGA', pxToGame(274, 710)),
+  SINGA_END: makeNode('SINGA_END', pxToGame(318, 740)),
+  DU_WASID_N: makeNode('DU_WASID_N', pxToGame(252, 740)),
+  H_WASID_END: makeNode('H_WASID_END', pxToGame(276, 796)),
+  DU_KYAI_LUHUR: makeNode('DU_KYAI_LUHUR', pxToGame(216, 774)),
+  DU_H_WASID: makeNode('DU_H_WASID', pxToGame(196, 792)),
+  PENATA_YUDHA_END: makeNode('PENATA_YUDHA_END', pxToGame(230, 860)),
+  DU_PAGER_GUNUNG: makeNode('DU_PAGER_GUNUNG', pxToGame(162, 814)),
+  DU_KYAI_GEDE: makeNode('DU_KYAI_GEDE', pxToGame(98, 862)),
+
+  // Inner Street Grid (Raden Patah, Multatuli, Tengku Angkasa, Teuku Umar, Surya Kencana, Hasanudin, Kyai Gede, Pager Gunung, Kyai Luhur, UNPAD links)
+  RP_NORTH: makeNode('RP_NORTH', pxToGame(146, 175)),
+  RP_MULTATULI: makeNode('RP_MULTATULI', pxToGame(138, 326)),
+  MULTATULI_ANGKASA: makeNode('MULTATULI_ANGKASA', pxToGame(182, 322)),
+  ANGKASA_MID: makeNode('ANGKASA_MID', pxToGame(218, 384)),
+  ANGKASA_BEND: makeNode('ANGKASA_BEND', pxToGame(238, 428)),
+  RP_TEUKU_UMAR: makeNode('RP_TEUKU_UMAR', pxToGame(122, 436)),
+  TU_MID_W: makeNode('TU_MID_W', pxToGame(178, 444)),
+  TU_ANGKASA: makeNode('TU_ANGKASA', pxToGame(230, 454)),
+  KYAI_GEDE_N: makeNode('KYAI_GEDE_N', pxToGame(94, 652)),
+  SURYA_HASANUDIN: makeNode('SURYA_HASANUDIN', pxToGame(112, 652)),
+  HASAN_PAGER: makeNode('HASAN_PAGER', pxToGame(156, 652)),
+  HASAN_MID: makeNode('HASAN_MID', pxToGame(180, 652)),
+  HASAN_KYAI_LUHUR: makeNode('HASAN_KYAI_LUHUR', pxToGame(204, 652)),
+  HASAN_UNPAD: makeNode('HASAN_UNPAD', pxToGame(230, 652)),
+  UNPAD_INNER_N: makeNode('UNPAD_INNER_N', pxToGame(178, 520)),
+  UNPAD_INNER_E: makeNode('UNPAD_INNER_E', pxToGame(230, 520)),
+};
+
+export type BandungRoadCategory = 'ARTERIAL' | 'COLLECTOR' | 'LOCAL' | 'STUB';
+export type BandungDividerStyle = 'DOUBLE_YELLOW' | 'DASHED_WHITE' | 'NONE';
+
+export interface BandungRoadSpec {
+  id: string;
+  name: string;
+  shortName: string;
+  category: BandungRoadCategory;
+  width: number;
+  sidewalkWidth: number;
+  dividerStyle: BandungDividerStyle;
+  nodeIds: readonly BandungNodeId[];
+  /** True for the existing hand-crafted UNIKOM / Kampus Dago corridor (skip duplicate 3D asphalt) */
+  isExistingDetailed?: boolean;
+  /** Node ID at the closed outer map boundary (if this road ends in a map barrier) */
+  closedEndNodeId?: BandungNodeId;
+}
+
+export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
+  {
+    id: 'dipati-ukur-existing',
+    name: 'JL. DIPATI UKUR',
+    shortName: 'Jl. Dipati Ukur',
+    category: 'ARTERIAL',
+    width: 12.8,
+    sidewalkWidth: 2.3,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['DU_KAMPUS_N', 'DU_UNIKOM', 'DU_RP_JUNCTION', 'DU_BETUAH', 'DU_BETUAH_S'],
+    isExistingDetailed: true,
+  },
+  {
+    id: 'raden-patah-existing',
+    name: 'JL. RADEN PATAH',
+    shortName: 'Jl. Raden Patah',
+    category: 'COLLECTOR',
+    width: 9.0,
+    sidewalkWidth: 1.9,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['DU_RP_JUNCTION', 'RP_STUB_WEST'],
+    isExistingDetailed: true,
+  },
+  {
+    id: 'dipati-ukur-north',
+    name: 'JL. DIPATI UKUR',
+    shortName: 'Jl. Dipati Ukur',
+    category: 'ARTERIAL',
+    width: 12.8,
+    sidewalkWidth: 2.2,
+    dividerStyle: 'DOUBLE_YELLOW',
+    nodeIds: ['DU_KAMPUS_N', 'DU_CURVE_N1', 'DU_CURVE_N2', 'SIMPANG_DAGO'],
+  },
+  {
+    id: 'dipati-ukur-south',
+    name: 'JL. DIPATI UKUR',
+    shortName: 'Jl. Dipati Ukur',
+    category: 'ARTERIAL',
+    width: 12.8,
+    sidewalkWidth: 2.2,
+    dividerStyle: 'DOUBLE_YELLOW',
+    nodeIds: [
+      'DU_BETUAH_S',
+      'DU_MULTATULI',
+      'DU_SEKELOA',
+      'DU_MID_CURVE',
+      'DU_BEBEK_ALI',
+      'DU_UNPAD_NE',
+      'DU_UNPAD_SE',
+      'DU_HASANUDIN',
+      'DU_SINGA',
+      'DU_WASID_N',
+      'DU_KYAI_LUHUR',
+      'DU_H_WASID',
+      'DU_PAGER_GUNUNG',
+      'DU_KYAI_GEDE',
+      'SIMPANG_DU_SEL',
+    ],
+  },
+  {
+    id: 'ir-h-juanda-north-cap',
+    name: 'JL. IR. H. JUANDA (DAGO)',
+    shortName: 'Jl. Ir. H. Juanda',
+    category: 'STUB',
+    width: 14.0,
+    sidewalkWidth: 2.3,
+    dividerStyle: 'DOUBLE_YELLOW',
+    nodeIds: ['SIMPANG_DAGO', 'JUANDA_NORTH_END'],
+    closedEndNodeId: 'JUANDA_NORTH_END',
+  },
+  {
+    id: 'ir-h-juanda',
+    name: 'JL. IR. H. JUANDA (DAGO)',
+    shortName: 'Jl. Ir. H. Juanda',
+    category: 'ARTERIAL',
+    width: 14.0,
+    sidewalkWidth: 2.3,
+    dividerStyle: 'DOUBLE_YELLOW',
+    nodeIds: [
+      'SIMPANG_DAGO',
+      'JUANDA_KAMPUS',
+      'JUANDA_RP',
+      'JUANDA_TU',
+      'JUANDA_BORROMEUS',
+      'JUANDA_HASANUDIN',
+      'SIMPANG_DU_SEL',
+    ],
+  },
+  {
+    id: 'ir-h-juanda-south-cap',
+    name: 'JL. IR. H. JUANDA (DAGO)',
+    shortName: 'Jl. Ir. H. Juanda',
+    category: 'STUB',
+    width: 14.0,
+    sidewalkWidth: 2.3,
+    dividerStyle: 'DOUBLE_YELLOW',
+    nodeIds: ['SIMPANG_DU_SEL', 'JUANDA_SOUTH_END'],
+    closedEndNodeId: 'JUANDA_SOUTH_END',
+  },
+  {
+    id: 'raden-patah',
+    name: 'JL. RADEN PATAH',
+    shortName: 'Jl. Raden Patah',
+    category: 'COLLECTOR',
+    width: 9.0,
+    sidewalkWidth: 1.8,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['RP_STUB_WEST', 'RP_NORTH', 'RP_MULTATULI', 'RP_TEUKU_UMAR'],
+  },
+  {
+    id: 'multatuli',
+    name: 'JL. MULTATULI',
+    shortName: 'Jl. Multatuli',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['RP_MULTATULI', 'MULTATULI_ANGKASA', 'DU_MULTATULI'],
+  },
+  {
+    id: 'tengku-angkasa',
+    name: 'JL. TENGKU ANGKASA',
+    shortName: 'Jl. Tengku Angkasa',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['MULTATULI_ANGKASA', 'ANGKASA_MID', 'ANGKASA_BEND', 'TU_ANGKASA'],
+  },
+  {
+    id: 'teuku-umar',
+    name: 'JL. TEUKU UMAR',
+    shortName: 'Jl. Teuku Umar',
+    category: 'COLLECTOR',
+    width: 9.6,
+    sidewalkWidth: 1.8,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['JUANDA_TU', 'RP_TEUKU_UMAR', 'TU_MID_W', 'TU_ANGKASA', 'DU_BEBEK_ALI'],
+  },
+  {
+    id: 'surya-kencana',
+    name: 'JL. SURYA KENCANA',
+    shortName: 'Jl. Surya Kencana',
+    category: 'COLLECTOR',
+    width: 9.0,
+    sidewalkWidth: 1.8,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['RP_TEUKU_UMAR', 'SURYA_HASANUDIN'],
+  },
+  {
+    id: 'hasanudin',
+    name: 'JL. HASANUDIN',
+    shortName: 'Jl. Hasanudin',
+    category: 'COLLECTOR',
+    width: 9.6,
+    sidewalkWidth: 1.8,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: [
+      'JUANDA_HASANUDIN',
+      'KYAI_GEDE_N',
+      'SURYA_HASANUDIN',
+      'HASAN_PAGER',
+      'HASAN_MID',
+      'HASAN_KYAI_LUHUR',
+      'HASAN_UNPAD',
+      'DU_HASANUDIN',
+    ],
+  },
+  {
+    id: 'unpad-west-link',
+    name: 'JL. UNPAD BARAT',
+    shortName: 'Akses UNPAD',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['MULTATULI_ANGKASA', 'TU_MID_W', 'UNPAD_INNER_N', 'HASAN_MID'],
+  },
+  {
+    id: 'unpad-inner-link',
+    name: 'JL. KAMPUS UNPAD',
+    shortName: 'Kampus UNPAD',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['TU_ANGKASA', 'UNPAD_INNER_E', 'HASAN_UNPAD'],
+  },
+  {
+    id: 'unpad-cross',
+    name: 'JL. KAMPUS UNPAD',
+    shortName: 'Kampus UNPAD',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.5,
+    dividerStyle: 'NONE',
+    nodeIds: ['UNPAD_INNER_N', 'UNPAD_INNER_E'],
+  },
+  {
+    id: 'kyai-gede-utama',
+    name: 'JL. KYAI GEDE UTAMA',
+    shortName: 'Jl. Kyai Gede Utama',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['KYAI_GEDE_N', 'DU_KYAI_GEDE'],
+  },
+  {
+    id: 'pager-gunung',
+    name: 'JL. PAGER GUNUNG',
+    shortName: 'Jl. Pager Gunung',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['HASAN_PAGER', 'DU_PAGER_GUNUNG'],
+  },
+  {
+    id: 'kyai-luhur',
+    name: 'JL. KYAI LUHUR',
+    shortName: 'Jl. Kyai Luhur',
+    category: 'LOCAL',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['HASAN_KYAI_LUHUR', 'DU_KYAI_LUHUR'],
+  },
+  // Closed outer-edge stubs (bounded with Bandung roadblock barriers)
+  {
+    id: 'sekeloa-stub',
+    name: 'JL. SEKELOA',
+    shortName: 'Jl. Sekeloa',
+    category: 'STUB',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['DU_SEKELOA', 'SEKELOA_END'],
+    closedEndNodeId: 'SEKELOA_END',
+  },
+  {
+    id: 'singa-perbangsa-stub',
+    name: 'JL. SINGA PERBANGSA',
+    shortName: 'Jl. Singa Perbangsa',
+    category: 'STUB',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['DU_SINGA', 'SINGA_END'],
+    closedEndNodeId: 'SINGA_END',
+  },
+  {
+    id: 'h-wasid-stub',
+    name: 'JL. H. WASID',
+    shortName: 'Jl. H. Wasid',
+    category: 'STUB',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['DU_WASID_N', 'H_WASID_END'],
+    closedEndNodeId: 'H_WASID_END',
+  },
+  {
+    id: 'penata-yudha-stub',
+    name: 'JL. PENATA YUDHA',
+    shortName: 'Jl. Penata Yudha',
+    category: 'STUB',
+    width: 8.4,
+    sidewalkWidth: 1.6,
+    dividerStyle: 'DASHED_WHITE',
+    nodeIds: ['DU_H_WASID', 'PENATA_YUDHA_END'],
+    closedEndNodeId: 'PENATA_YUDHA_END',
+  },
+];
+
+// ============================================================================
+// MAJOR REAL-LIFE BANDUNG LANDMARKS ALONG THE LOOP
+// ============================================================================
+export interface BandungLandmarkSpec {
+  id: string;
+  x: number;
+  z: number;
+  label: string;
+  title: string;
+  subtitle: string;
+  category: 'KAMPUS' | 'KULINER' | 'LAYANAN';
+}
+
+export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
+  {
+    id: 'simpang-dago',
+    x: BANDUNG_NODES.SIMPANG_DAGO.x,
+    z: BANDUNG_NODES.SIMPANG_DAGO.z,
+    label: 'SD',
+    title: 'Simpang Dago',
+    subtitle: 'Persimpangan Jl. Ir. H. Juanda & Jl. Dipati Ukur Utara',
+    category: 'LAYANAN',
+  },
+  {
+    id: 'unpad-dipati-ukur',
+    ...pxToGame(288, 556),
+    label: 'UP',
+    title: 'Universitas Padjadjaran (UNPAD)',
+    subtitle: 'Kampus UNPAD Jl. Dipati Ukur No. 35',
+    category: 'KAMPUS',
+  },
+  {
+    id: 'rs-borromeus',
+    ...pxToGame(74, 574),
+    label: 'RS',
+    title: 'RS Santo Borromeus',
+    subtitle: 'Rumah Sakit Jl. Ir. H. Juanda No. 100',
+    category: 'LAYANAN',
+  },
+  {
+    id: 'bebek-ali-borme',
+    ...pxToGame(276, 444),
+    label: 'BA',
+    title: 'Bebek Ali Borme',
+    subtitle: 'Kuliner Legendaris Jl. Teuku Umar · Dipati Ukur',
+    category: 'KULINER',
+  },
+  {
+    id: 'simpang-du-selatan',
+    x: BANDUNG_NODES.SIMPANG_DU_SEL.x,
+    z: BANDUNG_NODES.SIMPANG_DU_SEL.z,
+    label: 'DS',
+    title: 'Simpang Dipati Ukur Selatan',
+    subtitle: 'Pertemuan Jl. Dipati Ukur & Jl. Ir. H. Juanda Selatan',
+    category: 'LAYANAN',
+  },
+];
+
+// ============================================================================
+// FLATTENED ROAD SEGMENTS + SPATIAL HASH GRID (O(1) QUERIES)
+// ============================================================================
+export interface BandungRoadSegment {
+  roadId: string;
+  roadName: string;
+  category: BandungRoadCategory;
+  width: number;
+  halfWidth: number;
+  sidewalkWidth: number;
+  isExistingDetailed: boolean;
+  fromNodeId: BandungNodeId;
+  toNodeId: BandungNodeId;
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  length: number;
+  dirX: number;
+  dirZ: number;
+  normX: number;
+  normZ: number;
+}
+
+export const BANDUNG_ROAD_SEGMENTS: readonly BandungRoadSegment[] = (() => {
+  const segs: BandungRoadSegment[] = [];
+  for (const road of BANDUNG_ROADS) {
+    for (let i = 0; i + 1 < road.nodeIds.length; i += 1) {
+      const a = BANDUNG_NODES[road.nodeIds[i]];
+      const b = BANDUNG_NODES[road.nodeIds[i + 1]];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const length = Math.hypot(dx, dz);
+      if (length < 1e-4) continue;
+      const dirX = dx / length;
+      const dirZ = dz / length;
+      segs.push({
+        roadId: road.id,
+        roadName: road.name,
+        category: road.category,
+        width: road.width,
+        halfWidth: road.width * 0.5,
+        sidewalkWidth: road.sidewalkWidth,
+        isExistingDetailed: Boolean(road.isExistingDetailed),
+        fromNodeId: a.id,
+        toNodeId: b.id,
+        ax: a.x,
+        az: a.z,
+        bx: b.x,
+        bz: b.z,
+        length,
+        dirX,
+        dirZ,
+        normX: -dirZ,
+        normZ: dirX,
+      });
+    }
+  }
+  return segs;
+})();
+
+function pointToSegmentDistSq(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number
+): { distSq: number; t: number; cx: number; cz: number } {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lenSq = dx * dx + dz * dz;
+  const t = lenSq > 1e-8 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lenSq)) : 0;
+  const cx = ax + dx * t;
+  const cz = az + dz * t;
+  const ex = px - cx;
+  const ez = pz - cz;
+  return { distSq: ex * ex + ez * ez, t, cx, cz };
+}
+
+const SPATIAL_CELL = 40;
+function spatialKey(cx: number, cz: number): string {
+  return `${cx},${cz}`;
+}
+
+const roadSegmentsByCell = new Map<string, BandungRoadSegment[]>();
+for (const seg of BANDUNG_ROAD_SEGMENTS) {
+  const pad = seg.halfWidth + seg.sidewalkWidth + 4.0;
+  const x0 = Math.floor((Math.min(seg.ax, seg.bx) - pad) / SPATIAL_CELL);
+  const x1 = Math.floor((Math.max(seg.ax, seg.bx) + pad) / SPATIAL_CELL);
+  const z0 = Math.floor((Math.min(seg.az, seg.bz) - pad) / SPATIAL_CELL);
+  const z1 = Math.floor((Math.max(seg.az, seg.bz) + pad) / SPATIAL_CELL);
+  for (let cx = x0; cx <= x1; cx += 1) {
+    for (let cz = z0; cz <= z1; cz += 1) {
+      const k = spatialKey(cx, cz);
+      let arr = roadSegmentsByCell.get(k);
+      if (!arr) {
+        arr = [];
+        roadSegmentsByCell.set(k, arr);
+      }
+      arr.push(seg);
+    }
+  }
+}
+
+export interface BandungRoadSurfaceHit {
+  onRoad: boolean;
+  onSidewalk: boolean;
+  roadId: string | null;
+  roadName: string | null;
+  distToCenter: number;
+}
+
+/**
+ * O(1) spatial-hash surface query returning whether (x, z) lies on a Bandung asphalt road
+ * or flanking raised sidewalk, plus the nearest street name.
+ */
+export function queryBandungRoadSurface(x: number, z: number): BandungRoadSurfaceHit {
+  const cx = Math.floor(x / SPATIAL_CELL);
+  const cz = Math.floor(z / SPATIAL_CELL);
+  const list = roadSegmentsByCell.get(spatialKey(cx, cz));
+  if (!list || list.length === 0) {
+    return { onRoad: false, onSidewalk: false, roadId: null, roadName: null, distToCenter: Infinity };
+  }
+
+  let onRoad = false;
+  let onSidewalk = false;
+  let bestDist = Infinity;
+  let bestRoadId: string | null = null;
+  let bestRoadName: string | null = null;
+
+  for (let i = 0; i < list.length; i += 1) {
+    const seg = list[i];
+    const hit = pointToSegmentDistSq(x, z, seg.ax, seg.az, seg.bx, seg.bz);
+    const dist = Math.sqrt(hit.distSq);
+    if (dist <= seg.halfWidth + 0.15) {
+      onRoad = true;
+    } else if (dist <= seg.halfWidth + seg.sidewalkWidth + 0.15) {
+      onSidewalk = true;
+    }
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestRoadId = seg.roadId;
+      bestRoadName = seg.roadName;
+    }
+  }
+
+  return {
+    onRoad,
+    onSidewalk: !onRoad && onSidewalk,
+    roadId: bestDist <= 18 ? bestRoadId : null,
+    roadName: bestDist <= 18 ? bestRoadName : null,
+    distToCenter: bestDist,
+  };
+}
+
+// ============================================================================
+// CLOSED OUTER STUB ROADBLOCKS ("nanti di game hanya segini jalannya/map")
+// ============================================================================
+export interface BandungRoadblockSpec {
+  id: string;
+  roadId: string;
+  roadName: string;
+  nodeId: BandungNodeId;
+  x: number;
+  z: number;
+  dirX: number;
+  dirZ: number;
+  yaw: number;
+  width: number;
+  colliders: readonly BandungAabb2D[];
+}
+
+export const BANDUNG_ROADBLOCKS: readonly BandungRoadblockSpec[] = (() => {
+  const blocks: BandungRoadblockSpec[] = [];
+  for (const road of BANDUNG_ROADS) {
+    if (!road.closedEndNodeId) continue;
+    const endIdx = road.nodeIds.indexOf(road.closedEndNodeId);
+    if (endIdx < 0) continue;
+    const prevIdx = endIdx > 0 ? endIdx - 1 : 1;
+    const endNode = BANDUNG_NODES[road.nodeIds[endIdx]];
+    const prevNode = BANDUNG_NODES[road.nodeIds[prevIdx]];
+    const dx = endNode.x - prevNode.x;
+    const dz = endNode.z - prevNode.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const dirX = dx / len;
+    const dirZ = dz / len;
+    const normX = -dirZ;
+    const normZ = dirX;
+    // Place barrier 3.5m inside the stub endpoint so the asphalt extends cleanly under the barricade
+    const bx = endNode.x - dirX * 3.5;
+    const bz = endNode.z - dirZ * 3.5;
+    const barrierSpan = road.width + road.sidewalkWidth * 2 + 1.0;
+    // Build 2 backing rows of tight overlapping AABBs along the perpendicular barrier line (zero diagonal gap & zero tunneling!)
+    const colliders: BandungAabb2D[] = [];
+    const steps = 5;
+    for (const depthOff of [0, 2.2]) {
+      for (let s = 0; s < steps; s += 1) {
+        const u = (s / (steps - 1) - 0.5) * barrierSpan;
+        const px = bx + dirX * depthOff + normX * u;
+        const pz = bz + dirZ * depthOff + normZ * u;
+        const half = Math.max(1.4, barrierSpan / (steps * 1.45));
+        colliders.push({
+          id: `bandung-roadblock-${road.id}-${depthOff > 0 ? 'b' : 'f'}-${s}`,
+          minX: px - half,
+          maxX: px + half,
+          minZ: pz - half,
+          maxZ: pz + half,
+        });
+      }
+    }
+    blocks.push({
+      id: `roadblock-${road.id}`,
+      roadId: road.id,
+      roadName: road.name,
+      nodeId: endNode.id,
+      x: bx,
+      z: bz,
+      dirX,
+      dirZ,
+      yaw: Math.atan2(normX, normZ),
+      width: barrierSpan,
+      colliders,
+    });
+  }
+  return blocks;
+})();
+
+// ============================================================================
+// DETERMINISTIC ZERO-OVERLAP DUMMY BUILDINGS + LANDMARK COMPLEXES
+// ============================================================================
+export type BandungDummyBuildingKind = 'RUKO' | 'CAMPUS' | 'HOSPITAL' | 'HOUSE' | 'OFFICE';
+
+export interface BandungDummyBuilding {
+  id: string;
+  cx: number;
+  cz: number;
+  width: number;
+  depth: number;
+  height: number;
+  rotY: number;
+  colorHex: number;
+  roofHex: number;
+  kind: BandungDummyBuildingKind;
+  label?: string;
+}
+
+function createSeededRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+}
+
+// Existing detailed UNIKOM / Kampus Dago / Dipati Ukur exclusion box (ZERO dummy buildings here!)
+const EXISTING_ZONE_MIN_X = -104;
+const EXISTING_ZONE_MAX_X = 52;
+const EXISTING_ZONE_MIN_Z = -275;
+const EXISTING_ZONE_MAX_Z = 88;
+
+function isPointInsideExistingDetailedZone(x: number, z: number): boolean {
+  return (
+    x >= EXISTING_ZONE_MIN_X &&
+    x <= EXISTING_ZONE_MAX_X &&
+    z >= EXISTING_ZONE_MIN_Z &&
+    z <= EXISTING_ZONE_MAX_Z
+  );
+}
+
+function getFootprintSamplePoints(
+  cx: number,
+  cz: number,
+  width: number,
+  depth: number,
+  rotY: number
+): Array<[number, number]> {
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
+  const hw = width * 0.5;
+  const hd = depth * 0.5;
+  const localPts: Array<[number, number]> = [
+    [0, 0],
+    [-hw, -hd],
+    [hw, -hd],
+    [hw, hd],
+    [-hw, hd],
+    [0, -hd],
+    [0, hd],
+    [-hw, 0],
+    [hw, 0],
+  ];
+  return localPts.map(([lx, lz]) => [cx + lx * cos + lz * sin, cz - lx * sin + lz * cos]);
+}
+
+function isPointClearOfAllRoads(x: number, z: number, extraMargin: number): boolean {
+  const cx = Math.floor(x / SPATIAL_CELL);
+  const cz = Math.floor(z / SPATIAL_CELL);
+  for (let ox = -1; ox <= 1; ox += 1) {
+    for (let oz = -1; oz <= 1; oz += 1) {
+      const list = roadSegmentsByCell.get(spatialKey(cx + ox, cz + oz));
+      if (!list) continue;
+      for (let i = 0; i < list.length; i += 1) {
+        const seg = list[i];
+        const minClear = seg.halfWidth + seg.sidewalkWidth + extraMargin;
+        const hit = pointToSegmentDistSq(x, z, seg.ax, seg.az, seg.bx, seg.bz);
+        if (hit.distSq < minClear * minClear) return false;
+      }
+    }
+  }
+  return true;
+}
+
+function isFootprintValid(
+  cx: number,
+  cz: number,
+  width: number,
+  depth: number,
+  rotY: number,
+  accepted: readonly BandungDummyBuilding[],
+  roadMargin = 1.6
+): boolean {
+  const pts = getFootprintSamplePoints(cx, cz, width, depth, rotY);
+  for (let i = 0; i < pts.length; i += 1) {
+    const [px, pz] = pts[i];
+    if (isPointInsideExistingDetailedZone(px, pz)) return false;
+    if (!isPointClearOfAllRoads(px, pz, roadMargin)) return false;
+  }
+  const rad = Math.hypot(width * 0.5, depth * 0.5);
+  for (let i = 0; i < accepted.length; i += 1) {
+    const other = accepted[i];
+    const otherRad = Math.hypot(other.width * 0.5, other.depth * 0.5);
+    const minDist = (rad + otherRad) * 0.78 + 2.0;
+    const dx = cx - other.cx;
+    const dz = cz - other.cz;
+    if (dx * dx + dz * dz < minDist * minDist) return false;
+  }
+  return true;
+}
+
+const DUMMY_WALL_PALETTE = [
+  0xd8d2c7, // warm Bandung off-white concrete
+  0xc8c2b7, // weathered limestone
+  0xe2ddd5, // crisp cream plaster
+  0xbec5cc, // cool architectural gray
+  0xd4c3ae, // warm sandstone
+  0xc5bfb6, // muted stucco
+] as const;
+
+const DUMMY_ROOF_PALETTE = [
+  0x57534e, // charcoal flat parapet
+  0x7c4a38, // muted Bandung terracotta tile
+  0x475569, // slate metal roof
+  0x6b4f3d, // warm brown tile
+] as const;
+
+export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
+  const rng = createSeededRng(20261209);
+  const out: BandungDummyBuilding[] = [];
+  let seq = 0;
+
+  // 1. Bespoke Landmark Dummy Complexes (UNPAD Dipati Ukur & RS Santo Borromeus & Bebek Ali Borme)
+  const unpadCenter = pxToGame(288, 556);
+  const unpadCandidates: Array<Omit<BandungDummyBuilding, 'id'>> = [
+    {
+      cx: unpadCenter.x,
+      cz: unpadCenter.z,
+      width: 34,
+      depth: 22,
+      height: 15.5,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xe8e2d5,
+      roofHex: 0x7c3a2d,
+      kind: 'CAMPUS',
+      label: 'UNIVERSITAS PADJADJARAN',
+    },
+    {
+      cx: unpadCenter.x + 12,
+      cz: unpadCenter.z + 44,
+      width: 28,
+      depth: 16,
+      height: 12.5,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xdfd8ca,
+      roofHex: 0x7c3a2d,
+      kind: 'CAMPUS',
+    },
+    {
+      cx: unpadCenter.x - 10,
+      cz: unpadCenter.z - 42,
+      width: 26,
+      depth: 16,
+      height: 11.5,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xdfd8ca,
+      roofHex: 0x7c3a2d,
+      kind: 'CAMPUS',
+    },
+  ];
+  for (const c of unpadCandidates) {
+    if (isFootprintValid(c.cx, c.cz, c.width, c.depth, c.rotY, out, 2.2)) {
+      out.push({ ...c, id: `dummy-unpad-${++seq}` });
+    }
+  }
+
+  const bormeCenter = pxToGame(74, 574);
+  const bormeCandidates: Array<Omit<BandungDummyBuilding, 'id'>> = [
+    {
+      cx: bormeCenter.x,
+      cz: bormeCenter.z,
+      width: 30,
+      depth: 22,
+      height: 18.0,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xf1f5f9,
+      roofHex: 0x475569,
+      kind: 'HOSPITAL',
+      label: 'RS SANTO BORROMEUS',
+    },
+    {
+      cx: bormeCenter.x + 12,
+      cz: bormeCenter.z + 36,
+      width: 24,
+      depth: 16,
+      height: 14.0,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xe2e8f0,
+      roofHex: 0x475569,
+      kind: 'HOSPITAL',
+    },
+  ];
+  for (const c of bormeCandidates) {
+    if (isFootprintValid(c.cx, c.cz, c.width, c.depth, c.rotY, out, 2.2)) {
+      out.push({ ...c, id: `dummy-borromeus-${++seq}` });
+    }
+  }
+
+  const bebekCenter = pxToGame(276, 444);
+  if (
+    isFootprintValid(
+      bebekCenter.x,
+      bebekCenter.z,
+      16,
+      12,
+      -BANDUNG_DIPATI_ANGLE_RAD,
+      out,
+      2.0
+    )
+  ) {
+    out.push({
+      id: `dummy-bebek-ali-${++seq}`,
+      cx: bebekCenter.x,
+      cz: bebekCenter.z,
+      width: 16,
+      depth: 12,
+      height: 7.5,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xe5d3b3,
+      roofHex: 0x9a3412,
+      kind: 'RUKO',
+      label: 'BEBEK ALI BORME',
+    });
+  }
+
+  // 2. Roadside Architectural Dummy Blocks along every non-existing road (both sides!)
+  for (const seg of BANDUNG_ROAD_SEGMENTS) {
+    if (seg.isExistingDetailed) continue;
+    const step = seg.category === 'ARTERIAL' ? 24 : 21;
+    const count = Math.floor(seg.length / step);
+    const rotY = Math.atan2(seg.dirX, seg.dirZ);
+
+    for (let i = 0; i < count; i += 1) {
+      const distAlong = (i + 0.5) * step;
+      if (distAlong < 14 || distAlong > seg.length - 14) continue;
+      const baseX = seg.ax + seg.dirX * distAlong;
+      const baseZ = seg.az + seg.dirZ * distAlong;
+
+      for (const side of [-1, 1] as const) {
+        const isArterial = seg.category === 'ARTERIAL';
+        const w = isArterial ? 11 + rng() * 6 : 9 + rng() * 5;
+        const d = isArterial ? 12 + rng() * 7 : 9 + rng() * 6;
+        const h = isArterial
+          ? 7.5 + rng() * 9.5
+          : seg.category === 'COLLECTOR'
+            ? 6.0 + rng() * 6.5
+            : 4.5 + rng() * 4.5;
+        const offset = seg.halfWidth + seg.sidewalkWidth + w * 0.5 + 3.2;
+        const cx = baseX + seg.normX * side * offset;
+        const cz = baseZ + seg.normZ * side * offset;
+
+        if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
+
+        const colorHex = DUMMY_WALL_PALETTE[Math.floor(rng() * DUMMY_WALL_PALETTE.length)];
+        const roofHex = DUMMY_ROOF_PALETTE[Math.floor(rng() * DUMMY_ROOF_PALETTE.length)];
+        out.push({
+          id: `dummy-road-${++seq}`,
+          cx: Number(cx.toFixed(2)),
+          cz: Number(cz.toFixed(2)),
+          width: Number(w.toFixed(2)),
+          depth: Number(d.toFixed(2)),
+          height: Number(h.toFixed(2)),
+          rotY,
+          colorHex,
+          roofHex,
+          kind: isArterial ? (h > 12 ? 'OFFICE' : 'RUKO') : 'HOUSE',
+        });
+      }
+    }
+  }
+
+  return out;
+})();
+
+// ============================================================================
+// COLLIDERS (ROADBLOCKS + CONSERVATIVE BUILDING AABBs) + SPATIAL HASH
+// ============================================================================
+export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
+  const cols: BandungAabb2D[] = [];
+
+  // 1. All 6 closed outer map roadblock barriers
+  for (const rb of BANDUNG_ROADBLOCKS) {
+    for (const c of rb.colliders) {
+      cols.push(c);
+    }
+  }
+
+  // 2. Conservative inscribed AABBs for every dummy building (verified strictly clear of all roads!)
+  for (const b of BANDUNG_DUMMY_BUILDINGS) {
+    // Use inscribed radius so rotated rectangular buildings NEVER protrude into adjacent diagonal roads
+    const halfInscribed = Math.max(2.0, Math.min(b.width, b.depth) * 0.44);
+    const minX = b.cx - halfInscribed;
+    const maxX = b.cx + halfInscribed;
+    const minZ = b.cz - halfInscribed;
+    const maxZ = b.cz + halfInscribed;
+    const corners: Array<[number, number]> = [
+      [minX, minZ],
+      [maxX, minZ],
+      [maxX, maxZ],
+      [minX, maxZ],
+      [b.cx, b.cz],
+    ];
+    let safe = true;
+    for (const [px, pz] of corners) {
+      if (isPointInsideExistingDetailedZone(px, pz) || !isPointClearOfAllRoads(px, pz, 0.6)) {
+        safe = false;
+        break;
+      }
+    }
+    if (safe) {
+      cols.push({
+        id: `col-${b.id}`,
+        minX,
+        maxX,
+        minZ,
+        maxZ,
+      });
+    }
+  }
+
+  return cols;
+})();
+
+const collidersByCell = new Map<string, BandungAabb2D[]>();
+for (const c of BANDUNG_CITY_COLLIDERS) {
+  const x0 = Math.floor(c.minX / SPATIAL_CELL);
+  const x1 = Math.floor(c.maxX / SPATIAL_CELL);
+  const z0 = Math.floor(c.minZ / SPATIAL_CELL);
+  const z1 = Math.floor(c.maxZ / SPATIAL_CELL);
+  for (let cx = x0; cx <= x1; cx += 1) {
+    for (let cz = z0; cz <= z1; cz += 1) {
+      const k = spatialKey(cx, cz);
+      let arr = collidersByCell.get(k);
+      if (!arr) {
+        arr = [];
+        collidersByCell.set(k, arr);
+      }
+      arr.push(c);
+    }
+  }
+}
+
+/**
+ * O(1) spatial-hash collider query returning only Bandung dummy building & roadblock AABBs
+ * near `(x, z)` within `pad` meters. Returns empty array inside the existing UNIKOM/Lab core.
+ */
+export function queryBandungCollidersNear(x: number, z: number, pad = 24): BandungAabb2D[] {
+  const x0 = Math.floor((x - pad) / SPATIAL_CELL);
+  const x1 = Math.floor((x + pad) / SPATIAL_CELL);
+  const z0 = Math.floor((z - pad) / SPATIAL_CELL);
+  const z1 = Math.floor((z + pad) / SPATIAL_CELL);
+  const seen = new Set<string>();
+  const result: BandungAabb2D[] = [];
+  for (let cx = x0; cx <= x1; cx += 1) {
+    for (let cz = z0; cz <= z1; cz += 1) {
+      const list = collidersByCell.get(spatialKey(cx, cz));
+      if (!list) continue;
+      for (let i = 0; i < list.length; i += 1) {
+        const c = list[i];
+        if (seen.has(c.id)) continue;
+        seen.add(c.id);
+        result.push(c);
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Returns the live Bandung street or district label for HUD telemetry outside the existing UNIKOM corridor.
+ */
+export function getBandungRoadZoneLabel(x: number, z: number): string | null {
+  // Check major landmark proximity first
+  for (const lm of BANDUNG_LANDMARKS) {
+    const dist = Math.hypot(x - lm.x, z - lm.z);
+    if (lm.id === 'simpang-dago' && dist <= 32) return 'SIMPANG DAGO';
+    if (lm.id === 'simpang-du-selatan' && dist <= 32) return 'SIMPANG DIPATI UKUR SELATAN';
+    if (lm.id === 'unpad-dipati-ukur' && dist <= 65) return 'UNIVERSITAS PADJADJARAN · DU';
+    if (lm.id === 'rs-borromeus' && dist <= 52) return 'RS SANTO BORROMEUS · DAGO';
+    if (lm.id === 'bebek-ali-borme' && dist <= 36) return 'BEBEK ALI BORME · TEUKU UMAR';
+  }
+  const surf = queryBandungRoadSurface(x, z);
+  if (surf.roadName) return surf.roadName;
+  return null;
+}
+
+// ============================================================================
+// DIJKSTRA SHORTEST-PATH ROAD ROUTER (TURN-BY-TURN GPS POLYLINE)
+// ============================================================================
+interface GraphEdge {
+  to: BandungNodeId;
+  dist: number;
+}
+
+const roadAdjacency = new Map<BandungNodeId, GraphEdge[]>();
+for (const seg of BANDUNG_ROAD_SEGMENTS) {
+  let aList = roadAdjacency.get(seg.fromNodeId);
+  if (!aList) {
+    aList = [];
+    roadAdjacency.set(seg.fromNodeId, aList);
+  }
+  aList.push({ to: seg.toNodeId, dist: seg.length });
+
+  let bList = roadAdjacency.get(seg.toNodeId);
+  if (!bList) {
+    bList = [];
+    roadAdjacency.set(seg.toNodeId, bList);
+  }
+  bList.push({ to: seg.fromNodeId, dist: seg.length });
+}
+
+function findNearestRoadNode(x: number, z: number): BandungNodeId {
+  let bestId: BandungNodeId = 'DU_UNIKOM';
+  let bestDistSq = Infinity;
+  const allNodes = Object.values(BANDUNG_NODES);
+  for (let i = 0; i < allNodes.length; i += 1) {
+    const n = allNodes[i];
+    const dx = n.x - x;
+    const dz = n.z - z;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestId = n.id;
+    }
+  }
+  return bestId;
+}
+
+function isInsideKampusDagoCourtyard(x: number, z: number): boolean {
+  return x >= -27 && x <= 46 && z >= -15 && z <= 68;
+}
+
+/**
+ * Computes a road-aligned shortest-path GPS polyline between `(startX, startZ)` and `(goalX, goalZ)`
+ * across the entire Bandung Dago–Dipati Ukur road graph using Dijkstra's algorithm.
+ */
+export function findShortestRoadRoute(
+  startX: number,
+  startZ: number,
+  goalX: number,
+  goalZ: number
+): BandungPoint2D[] {
+  const directDist = Math.hypot(goalX - startX, goalZ - startZ);
+  if (directDist < 14) {
+    return [
+      { x: startX, z: startZ },
+      { x: goalX, z: goalZ },
+    ];
+  }
+
+  const roadX = -41.5;
+  const gateZ = 47.6;
+  const startInKampus = isInsideKampusDagoCourtyard(startX, startZ);
+  const goalInKampus = isInsideKampusDagoCourtyard(goalX, goalZ);
+
+  if (startInKampus && goalInKampus) {
+    return [
+      { x: startX, z: startZ },
+      { x: goalX, z: goalZ },
+    ];
+  }
+
+  // Fast direct corridor path when both endpoints are on existing straight Jl. Dipati Ukur
+  const startOnStraightDu =
+    !startInKampus && startX >= -95 && startX <= -15 && startZ >= -268 && startZ <= 82;
+  const goalOnStraightDu =
+    !goalInKampus && goalX >= -95 && goalX <= -15 && goalZ >= -268 && goalZ <= 82;
+
+  if (startInKampus && goalOnStraightDu) {
+    return [
+      { x: startX, z: startZ },
+      { x: Math.min(startX, -18), z: gateZ },
+      { x: roadX, z: gateZ },
+      { x: roadX, z: goalZ },
+      { x: goalX, z: goalZ },
+    ];
+  }
+  if (startOnStraightDu && goalInKampus) {
+    return [
+      { x: startX, z: startZ },
+      { x: roadX, z: startZ },
+      { x: roadX, z: gateZ },
+      { x: Math.min(goalX, -18), z: gateZ },
+      { x: goalX, z: goalZ },
+    ];
+  }
+  if (startOnStraightDu && goalOnStraightDu) {
+    return [
+      { x: startX, z: startZ },
+      { x: roadX, z: startZ },
+      { x: roadX, z: goalZ },
+      { x: goalX, z: goalZ },
+    ];
+  }
+
+  // Full Dijkstra shortest-path across the Bandung road graph
+  const entryX = startInKampus ? roadX : startX;
+  const entryZ = startInKampus ? gateZ : startZ;
+  const exitX = goalInKampus ? roadX : goalX;
+  const exitZ = goalInKampus ? gateZ : goalZ;
+
+  const startNode = findNearestRoadNode(entryX, entryZ);
+  const goalNode = findNearestRoadNode(exitX, exitZ);
+
+  const dist = new Map<BandungNodeId, number>();
+  const prev = new Map<BandungNodeId, BandungNodeId | null>();
+  const unvisited = new Set<BandungNodeId>(Object.keys(BANDUNG_NODES) as BandungNodeId[]);
+
+  for (const id of unvisited) {
+    dist.set(id, Infinity);
+    prev.set(id, null);
+  }
+  dist.set(startNode, 0);
+
+  while (unvisited.size > 0) {
+    let curr: BandungNodeId | null = null;
+    let bestD = Infinity;
+    for (const id of unvisited) {
+      const d = dist.get(id) ?? Infinity;
+      if (d < bestD) {
+        bestD = d;
+        curr = id;
+      }
+    }
+    if (!curr || !Number.isFinite(bestD)) break;
+    if (curr === goalNode) break;
+    unvisited.delete(curr);
+
+    const edges = roadAdjacency.get(curr);
+    if (!edges) continue;
+    for (let i = 0; i < edges.length; i += 1) {
+      const edge = edges[i];
+      if (!unvisited.has(edge.to)) continue;
+      const alt = bestD + edge.dist;
+      if (alt < (dist.get(edge.to) ?? Infinity)) {
+        dist.set(edge.to, alt);
+        prev.set(edge.to, curr);
+      }
+    }
+  }
+
+  const nodePath: BandungNodeId[] = [];
+  let trace: BandungNodeId | null = goalNode;
+  while (trace) {
+    nodePath.push(trace);
+    if (trace === startNode) break;
+    trace = prev.get(trace) ?? null;
+  }
+  nodePath.reverse();
+
+  const pts: BandungPoint2D[] = [{ x: startX, z: startZ }];
+  if (startInKampus) {
+    pts.push({ x: Math.min(startX, -18), z: gateZ }, { x: roadX, z: gateZ });
+  }
+  for (let i = 0; i < nodePath.length; i += 1) {
+    const n = BANDUNG_NODES[nodePath[i]];
+    pts.push({ x: n.x, z: n.z });
+  }
+  if (goalInKampus) {
+    pts.push({ x: roadX, z: gateZ }, { x: Math.min(goalX, -18), z: gateZ });
+  }
+  pts.push({ x: goalX, z: goalZ });
+
+  // Deduplicate consecutive near-identical points
+  const clean: BandungPoint2D[] = [pts[0]];
+  for (let i = 1; i < pts.length; i += 1) {
+    const prevPt = clean[clean.length - 1];
+    if (Math.hypot(pts[i].x - prevPt.x, pts[i].z - prevPt.z) > 0.5 || i === pts.length - 1) {
+      clean.push(pts[i]);
+    }
+  }
+  return clean;
+}

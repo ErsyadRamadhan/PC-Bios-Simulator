@@ -1,4 +1,5 @@
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
+import { queryBandungCollidersNear, queryBandungRoadSurface } from './BandungRoadNetwork';
 
 export const ROOM_WIDTH = 10.4; // X: -5.20 .. +5.20 (4 desk columns with 3 wider walkways; 0 walkway on outer left/right walls)
 export const ROOM_DEPTH = 14.8; // Z: -7.40 .. +7.40
@@ -188,6 +189,21 @@ export function isOnCourtyardL2Footprint(x: number, z: number): boolean {
  * Pass optional currentGroundY to resolve multi-level blue staircase & Pasca Sarjana L2 skybridge/classroom.
  */
 export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): number {
+  // Expanded real-life Bandung Dago–Dipati Ukur city road network outside the existing Kampus Dago & UNIKOM corridor
+  const outsideExistingCorridor =
+    z < -272.0 ||
+    z > 82.0 + KAMPUS_DAGO_FRONT_SHIFT_Z ||
+    x > 47.0 ||
+    x < -96.0 ||
+    (x > -29.6 + DIPATI_UKUR_SHIFT_X &&
+      z < -27.0 &&
+      !(z >= -161.4 && z <= -113.0 && x <= -11.5 + DIPATI_UKUR_SHIFT_X) &&
+      !(z >= -71.8 && z <= -59.0 && x <= -11.5 + DIPATI_UKUR_SHIFT_X));
+  if (outsideExistingCorridor) {
+    const roadSurf = queryBandungRoadSurface(x, z);
+    return roadSurf.onRoad ? COURTYARD_UPPER_Y : COURTYARD_UPPER_Y + 0.08;
+  }
+
   // Expanded Bandung real-life straight street corridor: Kampus Dago UNIKOM -> RIGHT (-Z) down Jl. Dipati Ukur -> Gedung UNIKOM (Miracle + Smart Building)
   // Checked before ROOM_DEPTH cutoff because Jl. Dipati Ukur extends North to z = -116 past the Lab North wall.
   if (x <= -29.6 + DIPATI_UKUR_SHIFT_X) {
@@ -712,8 +728,6 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-gerobak-soto-circlek', minX: -31.05 + DIPATI_UKUR_SHIFT_X, maxX: -29.95 + DIPATI_UKUR_SHIFT_X, minZ: -99.1, maxZ: -96.9 },
   { id: 'dipati-forklik-coffee-trike', minX: -33.05 + DIPATI_UKUR_SHIFT_X, maxX: -32.05 + DIPATI_UKUR_SHIFT_X, minZ: -75.15, maxZ: -72.85 },
   { id: 'dipati-parked-sedan-zebra', minX: -33.95 + DIPATI_UKUR_SHIFT_X, maxX: -32.15 + DIPATI_UKUR_SHIFT_X, minZ: -62.4, maxZ: -58.0 },
-  { id: 'dipati-north-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: -263.5, maxZ: -261.0 },
-  { id: 'dipati-south-end-bound', minX: -56.5 + DIPATI_UKUR_SHIFT_X, maxX: -28.5 + DIPATI_UKUR_SHIFT_X, minZ: 81.5 + KAMPUS_DAGO_FRONT_SHIFT_Z, maxZ: 84.0 + KAMPUS_DAGO_FRONT_SHIFT_Z },
   { id: 'dipati-east-north-of-unikommart', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -28.2 + DIPATI_UKUR_SHIFT_X, minZ: -59.0, maxZ: -14.3 },
   // Narrowed Forklik side alley (z = -63.8 .. -59.0): walls, kupat tahu cart, orange stall, parked white hatchback, dead-end wall
   { id: 'forklik-alley-north-wall', minX: -29.5 + DIPATI_UKUR_SHIFT_X, maxX: -13.9 + DIPATI_UKUR_SHIFT_X, minZ: -64.0, maxZ: -63.6 },
@@ -908,7 +922,6 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Walkable Jl. Raden Patah East branch bounds SEJAJAR 1:1 with UNIKOM North OUT ramp (z = -123.7 .. -114.7, center -119.2)
   { id: 'raden-patah-north-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -125.6, maxZ: -123.7 },
   { id: 'raden-patah-south-curb', minX: -29.8 + DIPATI_UKUR_SHIFT_X, maxX: -11.5 + DIPATI_UKUR_SHIFT_X, minZ: -114.7, maxZ: -112.8 },
-  { id: 'raden-patah-east-stop', minX: -12.2 + DIPATI_UKUR_SHIFT_X, maxX: -11.4 + DIPATI_UKUR_SHIFT_X, minZ: -125.4, maxZ: -113.0 },
   { id: 'raden-patah-parked-suv', minX: -29.9 + DIPATI_UKUR_SHIFT_X, maxX: -25.7 + DIPATI_UKUR_SHIFT_X, minZ: -123.4, maxZ: -121.4 },
   { id: 'hits-radio-annex-building-north', minX: -23.38, maxX: -21.55, minZ: 10.35, maxZ: 13.6 },
   { id: 'hits-radio-annex-building', minX: -23.38, maxX: -20.2, minZ: 13.6, maxZ: 19.15 },
@@ -1232,6 +1245,9 @@ function getActiveCollidersForGround(
           ? [
               ...(glassDoorOpen ? LAB_COLLIDERS_DOOR_OPEN : colliders),
               ...COURTYARD_WC_DOOR_COLLIDERS.filter((_, idx) => !courtyardWcDoorsOpen[idx]),
+              ...(!isInsideLabRoom(currentX, currentZ)
+                ? queryBandungCollidersNear(currentX, currentZ, 28)
+                : []),
             ]
           : colliders;
   if (!ignoreColliderIds || ignoreColliderIds.size === 0) {

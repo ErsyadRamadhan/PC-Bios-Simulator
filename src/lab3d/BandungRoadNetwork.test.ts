@@ -1,0 +1,217 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import {
+  BANDUNG_CITY_COLLIDERS,
+  BANDUNG_DUMMY_BUILDINGS,
+  BANDUNG_LANDMARKS,
+  BANDUNG_NODES,
+  BANDUNG_ROADBLOCKS,
+  BANDUNG_ROADS,
+  BANDUNG_ROAD_SEGMENTS,
+  findShortestRoadRoute,
+  getBandungRoadZoneLabel,
+  northUpMapToWorld,
+  queryBandungCollidersNear,
+  queryBandungRoadSurface,
+  worldToNorthUpMap,
+  type BandungNodeId,
+} from './BandungRoadNetwork';
+import { buildBandungCityMap } from './BandungCityMapBuilder';
+import { COURTYARD_UPPER_Y, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
+
+describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
+  it('maintains 1:1 real-life Bandung scale and exact orthogonal North-Up projection round-trip', () => {
+    const unikom = BANDUNG_NODES.DU_UNIKOM;
+    const betuah = BANDUNG_NODES.DU_BETUAH;
+    expect(Math.hypot(betuah.x - unikom.x, betuah.z - unikom.z)).toBeCloseTo(154.6, 1);
+
+    const simpangDago = BANDUNG_NODES.SIMPANG_DAGO;
+    const simpangSel = BANDUNG_NODES.SIMPANG_DU_SEL;
+    const nsLength = Math.hypot(simpangSel.x - simpangDago.x, simpangSel.z - simpangDago.z);
+    expect(nsLength).toBeGreaterThan(1350);
+    expect(nsLength).toBeLessThan(1650);
+
+    const juandaBorromeus = BANDUNG_NODES.JUANDA_BORROMEUS;
+    const unpadEast = BANDUNG_NODES.DU_UNPAD_SE;
+    const ewWidth = Math.hypot(unpadEast.x - juandaBorromeus.x, unpadEast.z - juandaBorromeus.z);
+    expect(ewWidth).toBeGreaterThan(480);
+    expect(ewWidth).toBeLessThan(660);
+
+    // Exact orthogonal round-trip for every node
+    for (const node of Object.values(BANDUNG_NODES)) {
+      const m = worldToNorthUpMap(node.x, node.z);
+      const back = northUpMapToWorld(m.mx, m.mz);
+      expect(back.x).toBeCloseTo(node.x, 5);
+      expect(back.z).toBeCloseTo(node.z, 5);
+    }
+
+    // Verify true real-life North-Up orientation: Simpang Dago is North (smaller mz) than UNIKOM,
+    // Simpang Selatan is South (larger mz), Jl. Ir. H. Juanda is West (smaller mx) than UNPAD!
+    const mDago = worldToNorthUpMap(simpangDago.x, simpangDago.z);
+    const mUnikom = worldToNorthUpMap(unikom.x, unikom.z);
+    const mSel = worldToNorthUpMap(simpangSel.x, simpangSel.z);
+    const mJuanda = worldToNorthUpMap(juandaBorromeus.x, juandaBorromeus.z);
+    const mUnpad = worldToNorthUpMap(unpadEast.x, unpadEast.z);
+    expect(mDago.mz).toBeLessThan(mUnikom.mz - 150);
+    expect(mSel.mz).toBeGreaterThan(mUnikom.mz + 1000);
+    expect(mJuanda.mx).toBeLessThan(mUnpad.mx - 450);
+  });
+
+  it('connects every intersection node in the Bandung road graph via Dijkstra shortest-path routing', () => {
+    const start = BANDUNG_NODES.DU_UNIKOM;
+    const closedEnds = new Set<BandungNodeId>(BANDUNG_ROADBLOCKS.map((r) => r.nodeId));
+    for (const node of Object.values(BANDUNG_NODES)) {
+      if (closedEnds.has(node.id) || node.id === 'DU_UNIKOM') continue;
+      const route = findShortestRoadRoute(start.x, start.z, node.x, node.z);
+      expect(route.length, `Route to ${node.id} must exist`).toBeGreaterThanOrEqual(2);
+      expect(route[0].x).toBeCloseTo(start.x, 4);
+      expect(route[0].z).toBeCloseTo(start.z, 4);
+      expect(route[route.length - 1].x).toBeCloseTo(node.x, 4);
+      expect(route[route.length - 1].z).toBeCloseTo(node.z, 4);
+    }
+
+    // Verify all 5 major landmarks have valid zone labels
+    for (const lm of BANDUNG_LANDMARKS) {
+      const label = getBandungRoadZoneLabel(lm.x, lm.z);
+      expect(label, `Landmark ${lm.id} must resolve a zone label`).toBeTruthy();
+    }
+  });
+
+  it('keeps Jl. Ir. H. Juanda and all dummy buildings 100% clear of existing Kampus Dago, roads, and sidewalks', () => {
+    // 1. Jl. Ir. H. Juanda must clear Kampus Dago back wall (x = 45.2, z in [-15, 68]) by >= 5m beyond sidewalk
+    const j1 = BANDUNG_NODES.SIMPANG_DAGO;
+    const j2 = BANDUNG_NODES.JUANDA_KAMPUS;
+    for (let z = -14; z <= 68; z += 4) {
+      const t = (z - j1.z) / (j2.z - j1.z);
+      const jx = j1.x + t * (j2.x - j1.x);
+      const edgeClearance = jx - 7.0 - 2.3 - 45.2;
+      expect(edgeClearance, `Juanda clearance at z=${z}`).toBeGreaterThanOrEqual(5.0);
+    }
+
+    // 2. Zero dummy buildings inside existing detailed corridor or overlapping ANY road/sidewalk
+    expect(BANDUNG_DUMMY_BUILDINGS.length).toBeGreaterThan(80);
+    for (const b of BANDUNG_DUMMY_BUILDINGS) {
+      const cos = Math.cos(b.rotY);
+      const sin = Math.sin(b.rotY);
+      const hw = b.width * 0.5;
+      const hd = b.depth * 0.5;
+      const corners: Array<[number, number]> = [
+        [b.cx, b.cz],
+        [b.cx - hw * cos - hd * sin, b.cz + hw * sin - hd * cos],
+        [b.cx + hw * cos - hd * sin, b.cz - hw * sin - hd * cos],
+        [b.cx + hw * cos + hd * sin, b.cz - hw * sin + hd * cos],
+        [b.cx - hw * cos + hd * sin, b.cz + hw * sin + hd * cos],
+      ];
+      for (const [px, pz] of corners) {
+        const insideExisting = px >= -102 && px <= 50 && pz >= -272 && pz <= 84;
+        expect(insideExisting, `Dummy ${b.id} must not overlap existing Kampus/UNIKOM`).toBe(false);
+        const surf = queryBandungRoadSurface(px, pz);
+        expect(surf.onRoad, `Dummy ${b.id} must not touch road asphalt`).toBe(false);
+        expect(surf.onSidewalk, `Dummy ${b.id} must not touch sidewalk`).toBe(false);
+      }
+    }
+
+    // 3. Zero dummy building colliders block ANY drivable road centerline sampled every 4m
+    const roadblockIds = new Set(BANDUNG_ROADBLOCKS.flatMap((rb) => rb.colliders.map((c) => c.id)));
+    for (const seg of BANDUNG_ROAD_SEGMENTS) {
+      if (seg.isExistingDetailed || seg.category === 'STUB') continue;
+      const steps = Math.max(2, Math.ceil(seg.length / 4));
+      for (let i = 1; i < steps; i += 1) {
+        const t = i / steps;
+        const px = seg.ax + (seg.bx - seg.ax) * t;
+        const pz = seg.az + (seg.bz - seg.az) * t;
+        const nearCols = queryBandungCollidersNear(px, pz, 12).filter((c) => !roadblockIds.has(c.id));
+        for (const c of nearCols) {
+          const overlaps =
+            px + 1.0 > c.minX && px - 1.0 < c.maxX && pz + 1.0 > c.minZ && pz - 1.0 < c.maxZ;
+          expect(overlaps, `Building collider ${c.id} blocks ${seg.roadId} at (${px},${pz})`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('provides continuous road ground height (1.18m), unobstructed driving on all streets, and solid outer map roadblocks', () => {
+    // 1. Sample every 6m along every non-stub new road: groundY === COURTYARD_UPPER_Y & unobstructed movement
+    for (const seg of BANDUNG_ROAD_SEGMENTS) {
+      if (seg.isExistingDetailed || seg.category === 'STUB') continue;
+      const steps = Math.max(2, Math.ceil(seg.length / 6));
+      for (let i = 1; i < steps; i += 1) {
+        const t = i / steps;
+        const px = seg.ax + (seg.bx - seg.ax) * t;
+        const pz = seg.az + (seg.bz - seg.az) * t;
+        const gy = getCourtyardGroundY(px, pz, COURTYARD_UPPER_Y);
+        expect(gy, `Ground Y on ${seg.roadId} at (${px.toFixed(1)},${pz.toFixed(1)})`).toBeCloseTo(
+          COURTYARD_UPPER_Y,
+          3
+        );
+        const stepFwd = resolvePlayerMovement(
+          px,
+          pz,
+          px + seg.dirX * 1.5,
+          pz + seg.dirZ * 1.5,
+          0.35,
+          undefined,
+          false,
+          [false, false, false, false],
+          COURTYARD_UPPER_Y
+        );
+        const moved = Math.hypot(stepFwd.x - px, stepFwd.z - pz);
+        expect(moved, `Movement blocked on ${seg.roadId} at (${px.toFixed(1)},${pz.toFixed(1)})`).toBeGreaterThan(1.0);
+      }
+    }
+
+    // 2. Every closed outer stub roadblock MUST block driving past the map boundary
+    expect(BANDUNG_ROADBLOCKS.length).toBe(6);
+    for (const rb of BANDUNG_ROADBLOCKS) {
+      let curX = rb.x - rb.dirX * 3.5;
+      let curZ = rb.z - rb.dirZ * 3.5;
+      for (let step = 0; step < 8; step += 1) {
+        const res = resolvePlayerMovement(
+          curX,
+          curZ,
+          curX + rb.dirX * 0.8,
+          curZ + rb.dirZ * 0.8,
+          0.5,
+          undefined,
+          false,
+          [false, false, false, false],
+          COURTYARD_UPPER_Y
+        );
+        curX = res.x;
+        curZ = res.z;
+      }
+      const distPastBarrier = (curX - rb.x) * rb.dirX + (curZ - rb.z) * rb.dirZ;
+      expect(distPastBarrier, `Roadblock ${rb.id} must block crossing boundary`).toBeLessThan(0.5);
+    }
+
+    expect(BANDUNG_CITY_COLLIDERS.length).toBeGreaterThan(50);
+  });
+
+  it('builds the 3D Bandung city map with low draw calls, finite geometry, and clean disposal', () => {
+    const handle = buildBandungCityMap();
+    let meshCount = 0;
+    let totalVertices = 0;
+
+    handle.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        meshCount += 1;
+        const pos = obj.geometry.getAttribute('position');
+        expect(pos).toBeDefined();
+        totalVertices += pos.count;
+        for (let i = 0; i < Math.min(pos.count, 500); i += 1) {
+          expect(Number.isFinite(pos.getX(i))).toBe(true);
+          expect(Number.isFinite(pos.getY(i))).toBe(true);
+          expect(Number.isFinite(pos.getZ(i))).toBe(true);
+        }
+      }
+    });
+
+    // Roads + sidewalks + markings + instanced buildings + lamps + trees + signs + barriers stay ultra-lightweight
+    expect(meshCount).toBeGreaterThan(8);
+    expect(meshCount).toBeLessThan(85);
+    expect(totalVertices).toBeGreaterThan(1000);
+    expect(BANDUNG_ROADS.length).toBeGreaterThanOrEqual(20);
+
+    expect(() => handle.dispose()).not.toThrow();
+  });
+});

@@ -21,6 +21,16 @@ import {
   DIPATI_UKUR_SHIFT_X,
   KAMPUS_DAGO_FRONT_SHIFT_Z,
 } from '../../lab3d/labLayout';
+import {
+  BANDUNG_DUMMY_BUILDINGS,
+  BANDUNG_LANDMARKS,
+  BANDUNG_NODES,
+  BANDUNG_ROADS,
+  findShortestRoadRoute,
+  getBandungRoadZoneLabel,
+  northUpMapToWorld,
+  worldToNorthUpMap,
+} from '../../lab3d/BandungRoadNetwork';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
 
@@ -262,6 +272,17 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     subtitle: 'Teleport ke Warmindo Betuah & Club',
     category: 'LAYANAN',
   },
+  ...BANDUNG_LANDMARKS.map((lm) => ({
+    id: lm.id,
+    x: lm.x,
+    z: lm.z,
+    label: lm.label,
+    color: CATEGORY_VISUALS[lm.category].color,
+    shape: CATEGORY_VISUALS[lm.category].shape,
+    title: lm.title,
+    subtitle: lm.subtitle,
+    category: lm.category,
+  })),
 ];
 
 const BETUAH_LEGEND_ITEMS: readonly MapLegendItem[] = [
@@ -331,54 +352,7 @@ export function computeGpsRoutePoints(
   wx: number,
   wz: number
 ): Array<{ x: number; z: number }> {
-  const roadX = -38.5 + DIPATI_UKUR_SHIFT_X;
-  const gateZ = 45.6 + KAMPUS_DAGO_FRONT_SHIFT_Z;
-  const streetBoundaryX = -29.6 + DIPATI_UKUR_SHIFT_X;
-  const dist = Math.hypot(wx - px, wz - pz);
-
-  if (dist < 14) {
-    return [
-      { x: px, z: pz },
-      { x: wx, z: wz },
-    ];
-  }
-
-  const playerOnStreet = px <= streetBoundaryX + 6;
-  const targetOnStreet = wx <= streetBoundaryX + 6;
-
-  if (playerOnStreet && targetOnStreet) {
-    return [
-      { x: px, z: pz },
-      { x: roadX, z: pz },
-      { x: roadX, z: wz },
-      { x: wx, z: wz },
-    ];
-  }
-
-  if (!playerOnStreet && targetOnStreet) {
-    return [
-      { x: px, z: pz },
-      { x: Math.min(px, -18), z: gateZ },
-      { x: roadX, z: gateZ },
-      { x: roadX, z: wz },
-      { x: wx, z: wz },
-    ];
-  }
-
-  if (playerOnStreet && !targetOnStreet) {
-    return [
-      { x: px, z: pz },
-      { x: roadX, z: pz },
-      { x: roadX, z: gateZ },
-      { x: Math.min(wx, -18), z: gateZ },
-      { x: wx, z: wz },
-    ];
-  }
-
-  return [
-    { x: px, z: pz },
-    { x: wx, z: wz },
-  ];
+  return findShortestRoadRoute(px, pz, wx, wz);
 }
 
 function getCardinalHeading(yaw: number): string {
@@ -435,13 +409,13 @@ export function getMinimapZoneLabel(
   if (x <= -47.0 + sx && z <= -25.0 && z >= -122.0) {
     return 'GEDUNG UNIKOM · SMART BLDG';
   }
-  if (x <= -29.6 + sx) {
+  if (x <= -29.6 + sx && z >= -270.0 && z <= 86.0) {
     return 'JL. DIPATI UKUR';
   }
   if (x >= -20.5 && x <= -12.8 && z >= 11.8 && z <= 24.6) {
     return 'GEDUNG HITS RADIO 103.9';
   }
-  if (y >= 4.2 && x >= 22.8) {
+  if (y >= 4.2 && x >= 22.8 && x <= 46.0 && z >= 28.0 && z <= 70.0) {
     if (
       x >= 24.2 &&
       x <= 29.9 &&
@@ -452,12 +426,14 @@ export function getMinimapZoneLabel(
     }
     return 'KELAS L2 · PASCA SARJANA';
   }
-  if (z >= 33.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z) {
+  if (x >= -26.0 && x <= 46.0 && z >= 33.4 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z && z <= 68.0) {
     return 'LAPANG PARKIR · KAMPUS DAGO';
   }
   if (x >= -11.8 && x <= -7.4 && z >= -1.8 && z <= 4.6) {
     return 'FOTOKOPI & KIOS KOPI';
   }
+  const bandungZone = getBandungRoadZoneLabel(x, z);
+  if (bandungZone) return bandungZone;
   return 'LUAR LAB · KAMPUS DAGO';
 }
 
@@ -535,6 +511,96 @@ function drawWorldBuilding(
 
 function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
   const sx = DIPATI_UKUR_SHIFT_X;
+
+  // 0. Expanded Real-Life Bandung Dago–Dipati Ukur Dummy City Blocks & Full Road Network
+  for (let i = 0; i < BANDUNG_DUMMY_BUILDINGS.length; i += 1) {
+    const b = BANDUNG_DUMMY_BUILDINGS[i];
+    ctx.save();
+    ctx.translate(b.cx, b.cz);
+    ctx.rotate(-b.rotY);
+    ctx.fillStyle =
+      b.kind === 'CAMPUS'
+        ? '#263850'
+        : b.kind === 'HOSPITAL'
+          ? '#3b2c35'
+          : '#232a35';
+    ctx.fillRect(-b.width * 0.5, -b.depth * 0.5, b.width, b.depth);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 0.7;
+    ctx.strokeRect(-b.width * 0.5, -b.depth * 0.5, b.width, b.depth);
+    ctx.restore();
+  }
+
+  // Road dark obsidian casing pass
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const road of BANDUNG_ROADS) {
+    if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
+    ctx.beginPath();
+    const p0 = BANDUNG_NODES[road.nodeIds[0]];
+    ctx.moveTo(p0.x, p0.z);
+    for (let i = 1; i < road.nodeIds.length; i += 1) {
+      const pi = BANDUNG_NODES[road.nodeIds[i]];
+      ctx.lineTo(pi.x, pi.z);
+    }
+    ctx.strokeStyle = '#090b0f';
+    ctx.lineWidth = road.width + road.sidewalkWidth * 2 + 1.4;
+    ctx.stroke();
+  }
+
+  // Sidewalk pass
+  for (const road of BANDUNG_ROADS) {
+    if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
+    ctx.beginPath();
+    const p0 = BANDUNG_NODES[road.nodeIds[0]];
+    ctx.moveTo(p0.x, p0.z);
+    for (let i = 1; i < road.nodeIds.length; i += 1) {
+      const pi = BANDUNG_NODES[road.nodeIds[i]];
+      ctx.lineTo(pi.x, pi.z);
+    }
+    ctx.strokeStyle = '#2d333c';
+    ctx.lineWidth = road.width + road.sidewalkWidth * 2;
+    ctx.stroke();
+  }
+
+  // Primary asphalt pass
+  for (const road of BANDUNG_ROADS) {
+    if (road.isExistingDetailed || road.nodeIds.length < 2) continue;
+    ctx.beginPath();
+    const p0 = BANDUNG_NODES[road.nodeIds[0]];
+    ctx.moveTo(p0.x, p0.z);
+    for (let i = 1; i < road.nodeIds.length; i += 1) {
+      const pi = BANDUNG_NODES[road.nodeIds[i]];
+      ctx.lineTo(pi.x, pi.z);
+    }
+    ctx.strokeStyle = road.category === 'ARTERIAL' ? '#525b68' : '#434b57';
+    ctx.lineWidth = road.width;
+    ctx.stroke();
+  }
+
+  // Centerlines on Bandung road network
+  for (const road of BANDUNG_ROADS) {
+    if (road.isExistingDetailed || road.nodeIds.length < 2 || road.dividerStyle === 'NONE') continue;
+    ctx.beginPath();
+    const p0 = BANDUNG_NODES[road.nodeIds[0]];
+    ctx.moveTo(p0.x, p0.z);
+    for (let i = 1; i < road.nodeIds.length; i += 1) {
+      const pi = BANDUNG_NODES[road.nodeIds[i]];
+      ctx.lineTo(pi.x, pi.z);
+    }
+    if (road.dividerStyle === 'DOUBLE_YELLOW') {
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(244, 196, 48, 0.72)';
+      ctx.lineWidth = 0.65;
+      ctx.stroke();
+    } else {
+      ctx.setLineDash([4.0, 4.5]);
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.58)';
+      ctx.lineWidth = 0.35;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
 
   // Urban greenery, tree strips & colonial villa garden lots
   ctx.fillStyle = '#1c2720';
@@ -892,7 +958,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
         }
         if (e.key === '-' || e.code === 'NumpadSubtract') {
           e.preventDefault();
-          setMapZoom((z) => Math.max(0.55, +(z - 0.25).toFixed(2)));
+          setMapZoom((z) => Math.max(0.22, +(z - 0.2).toFixed(2)));
           return;
         }
         if (e.code === 'Home' || e.key === '0') {
@@ -944,7 +1010,19 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const majorLandmarkIds = new Set(['lab-pc', 'smart-bldg', 'warmindo-betuah', 'indomaret-85', 'unikommart', 'tomoro-coffee']);
+    const majorLandmarkIds = new Set([
+      'lab-pc',
+      'smart-bldg',
+      'warmindo-betuah',
+      'indomaret-85',
+      'unikommart',
+      'tomoro-coffee',
+      'simpang-dago',
+      'unpad-dipati-ukur',
+      'rs-borromeus',
+      'bebek-ali-borme',
+      'simpang-du-selatan',
+    ]);
 
     const renderFullMap = () => {
       const canvas = fullMapCanvasRef.current;
@@ -969,29 +1047,33 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const cx = w * 0.5;
           const cy = h * 0.5;
-          const basePpm = activeLocation === 'BETUAH' ? 5.2 : 3.4;
+          const basePpm = activeLocation === 'BETUAH' ? 5.2 : 2.2;
           const ppm = basePpm * mapZoom;
           const telemetry = getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 };
+          const isNorthUpBandung = activeLocation !== 'BETUAH';
+          const centerNorthUp = isNorthUpBandung
+            ? worldToNorthUpMap(mapCenter.x, mapCenter.z)
+            : { mx: mapCenter.x, mz: mapCenter.z };
 
           // Matte obsidian cartography ground plane
           ctx.fillStyle = '#11151c';
           ctx.fillRect(0, 0, w, h);
 
-          // Restrained 50m survey crosshairs (no noisy AI grid lines)
-          const stepWorld = 50;
+          // Restrained survey crosshairs (adaptive 50m / 200m spacing)
+          const stepWorld = ppm < 0.7 ? 200 : 50;
           const stepPx = stepWorld * ppm;
-          if (stepPx >= 42) {
+          if (stepPx >= 36) {
             ctx.strokeStyle = 'rgba(226, 232, 240, 0.08)';
             ctx.lineWidth = 1;
-            const startX = Math.floor((mapCenter.x - cx / ppm) / stepWorld) * stepWorld;
-            const endX = mapCenter.x + cx / ppm;
-            const startZ = Math.floor((mapCenter.z - cy / ppm) / stepWorld) * stepWorld;
-            const endZ = mapCenter.z + cy / ppm;
+            const startX = Math.floor((centerNorthUp.mx - cx / ppm) / stepWorld) * stepWorld;
+            const endX = centerNorthUp.mx + cx / ppm;
+            const startZ = Math.floor((centerNorthUp.mz - cy / ppm) / stepWorld) * stepWorld;
+            const endZ = centerNorthUp.mz + cy / ppm;
             ctx.beginPath();
             for (let gx = startX; gx <= endX; gx += stepWorld) {
-              const sx = cx + (gx - mapCenter.x) * ppm;
+              const sx = cx + (gx - centerNorthUp.mx) * ppm;
               for (let gz = startZ; gz <= endZ; gz += stepWorld) {
-                const sy = cy + (gz - mapCenter.z) * ppm;
+                const sy = cy + (gz - centerNorthUp.mz) * ppm;
                 ctx.moveTo(sx - 3.5, sy);
                 ctx.lineTo(sx + 3.5, sy);
                 ctx.moveTo(sx, sy - 3.5);
@@ -1001,22 +1083,35 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             ctx.stroke();
           }
 
-          // Unified architectural vector geometry (North-Up: +X right, +Z down)
+          // Unified architectural vector geometry (True Real-Life North-Up for Bandung City!)
           ctx.save();
           ctx.translate(cx, cy);
           ctx.scale(ppm, ppm);
-          ctx.translate(-mapCenter.x, -mapCenter.z);
-          if (activeLocation === 'BETUAH') {
-            drawBetuahWorldLayer(ctx);
-          } else {
+          ctx.translate(-centerNorthUp.mx, -centerNorthUp.mz);
+          if (isNorthUpBandung) {
+            const o = worldToNorthUpMap(0, 0);
+            const ux = worldToNorthUpMap(1, 0);
+            const uz = worldToNorthUpMap(0, 1);
+            ctx.transform(ux.mx - o.mx, ux.mz - o.mz, uz.mx - o.mx, uz.mz - o.mz, o.mx, o.mz);
             drawLabWorldLayer(ctx);
+          } else {
+            drawBetuahWorldLayer(ctx);
           }
           ctx.restore();
 
-          const toScreen = (wx: number, wz: number) => ({
-            sx: cx + (wx - mapCenter.x) * ppm,
-            sy: cy + (wz - mapCenter.z) * ppm,
-          });
+          const toScreen = (wx: number, wz: number) => {
+            if (isNorthUpBandung) {
+              const mp = worldToNorthUpMap(wx, wz);
+              return {
+                sx: cx + (mp.mx - centerNorthUp.mx) * ppm,
+                sy: cy + (mp.mz - centerNorthUp.mz) * ppm,
+              };
+            }
+            return {
+              sx: cx + (wx - mapCenter.x) * ppm,
+              sy: cy + (wz - mapCenter.z) * ppm,
+            };
+          };
 
           // Live road-snapped GPS route polyline (amber gold with crisp dark casing)
           if (waypoint) {
@@ -1078,49 +1173,42 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           };
 
           if (activeLocation !== 'BETUAH') {
-            const duPos = toScreen(-38.5 + DIPATI_UKUR_SHIFT_X, -58);
-            drawHaloLabel(
-              'JL. DIPATI UKUR',
-              duPos.sx,
-              duPos.sy,
-              '700 11px "IBM Plex Sans", Arial, sans-serif',
-              'rgba(232, 236, 242, 0.9)',
-              -Math.PI / 2
-            );
-            const duNorthPos = toScreen(-38.5 + DIPATI_UKUR_SHIFT_X, -182);
-            drawHaloLabel(
-              'JL. DIPATI UKUR UTARA',
-              duNorthPos.sx,
-              duNorthPos.sy,
-              '700 10px "IBM Plex Sans", Arial, sans-serif',
-              'rgba(232, 236, 242, 0.8)',
-              -Math.PI / 2
-            );
+            const drawRoadLabelBetween = (
+              text: string,
+              a: { x: number; z: number },
+              b: { x: number; z: number },
+              font = '700 9.5px "IBM Plex Sans", Arial, sans-serif',
+              fill = 'rgba(226, 232, 240, 0.88)'
+            ) => {
+              const sa = toScreen(a.x, a.z);
+              const sb = toScreen(b.x, b.z);
+              const midX = (sa.sx + sb.sx) * 0.5;
+              const midY = (sa.sy + sb.sy) * 0.5;
+              let ang = Math.atan2(sb.sy - sa.sy, sb.sx - sa.sx);
+              if (ang > Math.PI * 0.5) ang -= Math.PI;
+              if (ang < -Math.PI * 0.5) ang += Math.PI;
+              drawHaloLabel(text, midX, midY, font, fill, ang);
+            };
 
-            const rpPos = toScreen(-21 + DIPATI_UKUR_SHIFT_X, -119.2);
-            drawHaloLabel(
-              'JL. RADEN PATAH',
-              rpPos.sx,
-              rpPos.sy,
-              '700 9.5px "IBM Plex Sans", Arial, sans-serif',
-              'rgba(203, 213, 225, 0.85)'
-            );
-
-            const districtLabels: Array<[number, number, string]> = [
-              [-74 + DIPATI_UKUR_SHIFT_X, -92, 'UNIKOM SMART BUILDING'],
-              [-71 + DIPATI_UKUR_SHIFT_X, -44, 'GEDUNG MIRACLE'],
-              [4, 22, 'KAMPUS DAGO UNIKOM'],
-            ];
-            for (const [lx, lz, text] of districtLabels) {
-              const p = toScreen(lx, lz);
-              drawHaloLabel(
-                text,
-                p.sx,
-                p.sy,
-                '700 9.5px "IBM Plex Sans", Arial, sans-serif',
-                'rgba(163, 177, 198, 0.85)'
-              );
-            }
+            const majorFont = '700 10.5px "IBM Plex Sans", Arial, sans-serif';
+            const minorFont = '700 9px "IBM Plex Sans", Arial, sans-serif';
+            drawRoadLabelBetween('JL. IR. H. JUANDA (DAGO)', BANDUNG_NODES.JUANDA_RP, BANDUNG_NODES.JUANDA_TU, majorFont);
+            drawRoadLabelBetween('JL. IR. H. JUANDA', BANDUNG_NODES.JUANDA_HASANUDIN, BANDUNG_NODES.SIMPANG_DU_SEL, majorFont);
+            drawRoadLabelBetween('JL. DIPATI UKUR', BANDUNG_NODES.DU_UNIKOM, BANDUNG_NODES.DU_BETUAH, majorFont);
+            drawRoadLabelBetween('JL. DIPATI UKUR', BANDUNG_NODES.DU_KYAI_LUHUR, BANDUNG_NODES.DU_KYAI_GEDE, majorFont);
+            drawRoadLabelBetween('JL. TEUKU UMAR', BANDUNG_NODES.JUANDA_TU, BANDUNG_NODES.RP_TEUKU_UMAR, minorFont);
+            drawRoadLabelBetween('JL. HASANUDIN', BANDUNG_NODES.SURYA_HASANUDIN, BANDUNG_NODES.HASAN_UNPAD, minorFont);
+            drawRoadLabelBetween('JL. RADEN PATAH', BANDUNG_NODES.RP_NORTH, BANDUNG_NODES.RP_TEUKU_UMAR, minorFont);
+            drawRoadLabelBetween('JL. SURYA KENCANA', BANDUNG_NODES.RP_TEUKU_UMAR, BANDUNG_NODES.SURYA_HASANUDIN, minorFont);
+            drawRoadLabelBetween('JL. MULTATULI', BANDUNG_NODES.RP_MULTATULI, BANDUNG_NODES.DU_MULTATULI, minorFont);
+            drawRoadLabelBetween('JL. TENGKU ANGKASA', BANDUNG_NODES.MULTATULI_ANGKASA, BANDUNG_NODES.TU_ANGKASA, minorFont);
+            drawRoadLabelBetween('JL. KYAI GEDE UTAMA', BANDUNG_NODES.KYAI_GEDE_N, BANDUNG_NODES.DU_KYAI_GEDE, minorFont);
+            drawRoadLabelBetween('JL. PAGER GUNUNG', BANDUNG_NODES.HASAN_PAGER, BANDUNG_NODES.DU_PAGER_GUNUNG, minorFont);
+            drawRoadLabelBetween('JL. KYAI LUHUR', BANDUNG_NODES.HASAN_KYAI_LUHUR, BANDUNG_NODES.DU_KYAI_LUHUR, minorFont);
+            drawRoadLabelBetween('JL. SEKELOA', BANDUNG_NODES.DU_SEKELOA, BANDUNG_NODES.SEKELOA_END, minorFont, 'rgba(203, 213, 225, 0.78)');
+            drawRoadLabelBetween('JL. SINGA PERBANGSA', BANDUNG_NODES.DU_SINGA, BANDUNG_NODES.SINGA_END, minorFont, 'rgba(203, 213, 225, 0.78)');
+            drawRoadLabelBetween('JL. H. WASID', BANDUNG_NODES.DU_WASID_N, BANDUNG_NODES.H_WASID_END, minorFont, 'rgba(203, 213, 225, 0.78)');
+            drawRoadLabelBetween('JL. PENATA YUDHA', BANDUNG_NODES.DU_H_WASID, BANDUNG_NODES.PENATA_YUDHA_END, minorFont, 'rgba(203, 213, 225, 0.78)');
           }
 
           // Remote multiplayer player dots
@@ -1192,7 +1280,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             const showLabel =
               isSelected ||
               isHovered ||
-              (!dimmed && (mapZoom >= 1.3 || (mapZoom >= 0.9 && majorLandmarkIds.has(item.id))));
+              (!dimmed && (mapZoom >= 1.1 || (mapZoom >= 0.35 && majorLandmarkIds.has(item.id))));
             if (showLabel) {
               drawHaloLabel(
                 item.title,
@@ -1226,11 +1314,16 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             ctx.restore();
           }
 
-          // Player live directional chevron
+          // Player live directional chevron (rotated accurately to North-Up map orientation!)
           const pp = toScreen(telemetry.x, telemetry.z);
+          const pf = toScreen(
+            telemetry.x - Math.sin(telemetry.yaw) * 4,
+            telemetry.z - Math.cos(telemetry.yaw) * 4
+          );
+          const chevronRot = Math.atan2(pf.sx - pp.sx, -(pf.sy - pp.sy));
           ctx.save();
           ctx.translate(pp.sx, pp.sy);
-          ctx.rotate(-telemetry.yaw);
+          ctx.rotate(chevronRot);
           ctx.beginPath();
           ctx.moveTo(0, -10.5);
           ctx.lineTo(7, 7.2);
@@ -1539,8 +1632,8 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     );
   });
   const liveTelemetry = fullMapOpen ? (getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 }) : null;
-  const fullMapPpm = (activeLocation === 'BETUAH' ? 5.2 : 3.4) * mapZoom;
-  const scaleMeters = fullMapPpm >= 6.5 ? 10 : fullMapPpm >= 3.0 ? 25 : 50;
+  const fullMapPpm = (activeLocation === 'BETUAH' ? 5.2 : 2.2) * mapZoom;
+  const scaleMeters = fullMapPpm >= 5.0 ? 10 : fullMapPpm >= 2.2 ? 25 : fullMapPpm >= 1.0 ? 50 : 200;
   const scaleBarPx = Math.round(scaleMeters * fullMapPpm);
   const activeHoverItem = hoveredLegendId
     ? allLegendItems.find((it) => it.id === hoveredLegendId) ?? null
@@ -1558,11 +1651,16 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     const sy = clientY - rect.top;
     const cx = rect.width * 0.5;
     const cy = rect.height * 0.5;
+    const isNorthUp = activeLocation !== 'BETUAH';
+    const centerM = isNorthUp
+      ? worldToNorthUpMap(mapCenter.x, mapCenter.z)
+      : { mx: mapCenter.x, mz: mapCenter.z };
     let best: MapLegendItem | null = null;
     let bestDist = 16;
     for (const item of allLegendItems) {
-      const ix = cx + (item.x - mapCenter.x) * fullMapPpm;
-      const iy = cy + (item.z - mapCenter.z) * fullMapPpm;
+      const im = isNorthUp ? worldToNorthUpMap(item.x, item.z) : { mx: item.x, mz: item.z };
+      const ix = cx + (im.mx - centerM.mx) * fullMapPpm;
+      const iy = cy + (im.mz - centerM.mz) * fullMapPpm;
       const d = Math.hypot(sx - ix, sy - iy);
       if (d <= bestDist) {
         bestDist = d;
@@ -1775,7 +1873,13 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 }
                 dragRef.current.lastX = e.clientX;
                 dragRef.current.lastY = e.clientY;
-                setMapCenter((c) => ({ x: c.x - dx / fullMapPpm, z: c.z - dy / fullMapPpm }));
+                setMapCenter((c) => {
+                  if (activeLocation !== 'BETUAH') {
+                    const curM = worldToNorthUpMap(c.x, c.z);
+                    return northUpMapToWorld(curM.mx - dx / fullMapPpm, curM.mz - dy / fullMapPpm);
+                  }
+                  return { x: c.x - dx / fullMapPpm, z: c.z - dy / fullMapPpm };
+                });
                 return;
               }
               const hit = findLandmarkAtClientPoint(e.clientX, e.clientY);
@@ -1796,8 +1900,20 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 const rect = fullMapContainerRef.current.getBoundingClientRect();
                 const sx = e.clientX - rect.left;
                 const sy = e.clientY - rect.top;
-                const wx = mapCenter.x + (sx - rect.width * 0.5) / fullMapPpm;
-                const wz = mapCenter.z + (sy - rect.height * 0.5) / fullMapPpm;
+                let wx: number;
+                let wz: number;
+                if (activeLocation !== 'BETUAH') {
+                  const curM = worldToNorthUpMap(mapCenter.x, mapCenter.z);
+                  const wp = northUpMapToWorld(
+                    curM.mx + (sx - rect.width * 0.5) / fullMapPpm,
+                    curM.mz + (sy - rect.height * 0.5) / fullMapPpm
+                  );
+                  wx = wp.x;
+                  wz = wp.z;
+                } else {
+                  wx = mapCenter.x + (sx - rect.width * 0.5) / fullMapPpm;
+                  wz = mapCenter.z + (sy - rect.height * 0.5) / fullMapPpm;
+                }
                 setSelectedLegendId(null);
                 setWaypoint({ x: wx, z: wz, label: 'Titik GPS Kustom' });
               }
@@ -1812,7 +1928,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             onWheel={(e) => {
               e.preventDefault();
               setMapZoom((z) =>
-                Math.max(0.55, Math.min(3.0, +(z + (e.deltaY < 0 ? 0.18 : -0.18)).toFixed(2)))
+                Math.max(0.22, Math.min(3.0, +(z + (e.deltaY < 0 ? 0.16 : -0.16)).toFixed(2)))
               );
             }}
           >
@@ -2105,7 +2221,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             </button>
             <button
               type="button"
-              onClick={() => setMapZoom((z) => Math.max(0.55, +(z - 0.25).toFixed(2)))}
+              onClick={() => setMapZoom((z) => Math.max(0.22, +(z - 0.2).toFixed(2)))}
               aria-label="Perkecil Peta Mobile"
               className="cursor-pointer min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#e8ecf2] active:bg-white/10"
             >
@@ -2167,7 +2283,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               <div className="flex items-center rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)] divide-x divide-white/10">
                 <button
                   type="button"
-                  onClick={() => setMapZoom((z) => Math.max(0.55, +(z - 0.25).toFixed(2)))}
+                  onClick={() => setMapZoom((z) => Math.max(0.22, +(z - 0.2).toFixed(2)))}
                   aria-label="Perkecil Peta"
                   title="Perkecil peta (-)"
                   className="cursor-pointer min-w-[38px] min-h-[38px] inline-flex items-center justify-center text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-white/8 transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b]"
@@ -2207,8 +2323,9 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                       setMapCenter({ x: 75, z: 4 });
                       setMapZoom(0.95);
                     } else {
-                      setMapCenter({ x: -34 + DIPATI_UKUR_SHIFT_X, z: -102 });
-                      setMapZoom(0.62);
+                      // Center on midpoint of the entire Dago–Dipati Ukur Bandung road loop
+                      setMapCenter({ x: 185, z: -580 });
+                      setMapZoom(0.22);
                     }
                     setSelectedLegendId(null);
                   }}

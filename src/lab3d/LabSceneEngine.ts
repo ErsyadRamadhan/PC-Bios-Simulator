@@ -1026,7 +1026,7 @@ export class LabSceneEngine {
     const w = container.clientWidth || 1280;
     const h = container.clientHeight || 720;
     const initFov = computeResponsiveFov(ROAMING_FOV, w / h, 64);
-    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 600);
+    this.camera = new THREE.PerspectiveCamera(initFov, w / h, 0.04, 720);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.copy(this.playerPos);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -4815,12 +4815,19 @@ export class LabSceneEngine {
     if (
       inBetuah ||
       (!insideLabNow &&
-        (this.playerPos.x < -25.5 || this.playerPos.z < -10.5 || this.playerPos.z > 36.0))
+        (this.playerPos.x < -25.5 ||
+          this.playerPos.x > 48.0 ||
+          this.playerPos.z < -10.5 ||
+          this.playerPos.z > 36.0))
     ) {
       this.isOutsideKampusDago = true;
     } else if (
       !inBetuah &&
-      (insideLabNow || (this.playerPos.x > -23.5 && this.playerPos.z > -8.5 && this.playerPos.z < 32.0))
+      (insideLabNow ||
+        (this.playerPos.x > -23.5 &&
+          this.playerPos.x < 44.0 &&
+          this.playerPos.z > -8.5 &&
+          this.playerPos.z < 32.0))
     ) {
       this.isOutsideKampusDago = false;
     }
@@ -4837,8 +4844,12 @@ export class LabSceneEngine {
     }
     const curRenderDistance = useLabStore.getState().renderDistance;
     if (this.betuahHandle) {
-      const betuahShowZ = BETUAH_WORLD_ANCHOR.z + Math.max(70, curRenderDistance + 12);
-      this.betuahHandle.setGeometryVisible(inBetuah || this.playerPos.z < betuahShowZ);
+      const betuahDist = Math.hypot(
+        this.playerPos.x - BETUAH_WORLD_ANCHOR.x,
+        this.playerPos.z - BETUAH_WORLD_ANCHOR.z
+      );
+      const betuahShowDist = Math.max(85, curRenderDistance + 14);
+      this.betuahHandle.setGeometryVisible(inBetuah || betuahDist < betuahShowDist);
     }
     if (!inBetuah) {
       if (this.betuahTvCssObject) {
@@ -4857,7 +4868,7 @@ export class LabSceneEngine {
     }
     this.clubAmbienceActive = false;
     this.lastClubProximity = 0;
-    this.camera.far = 600;
+    this.camera.far = 720;
     this.camera.updateProjectionMatrix();
     this.scene.background = new THREE.Color(0x8cc8f8);
     this.applyRenderDistance(curRenderDistance, false);
@@ -9034,20 +9045,24 @@ export class LabSceneEngine {
           }
         }
       }
-      // Embedded 3D Warmindo Betuah at z = -259.0 (pre-built on loading screen; distance-culled via renderDistance with +14m hysteresis)
-      const betuahShowZ = BETUAH_WORLD_ANCHOR.z + Math.max(70, lab.renderDistance + 12);
-      const betuahHideZ = betuahShowZ + 14;
-      if ((lab.activeLocation === 'BETUAH' || this.playerPos.z < betuahShowZ) && !this.betuahHandle) {
+      // Embedded 3D Warmindo Betuah at z = -239.6 (pre-built on loading screen; 2D radial distance-culled via renderDistance with +16m hysteresis)
+      const betuahDist = Math.hypot(
+        this.playerPos.x - BETUAH_WORLD_ANCHOR.x,
+        this.playerPos.z - BETUAH_WORLD_ANCHOR.z
+      );
+      const betuahShowDist = Math.max(85, lab.renderDistance + 14);
+      const betuahHideDist = betuahShowDist + 16;
+      if ((lab.activeLocation === 'BETUAH' || betuahDist < betuahShowDist) && !this.betuahHandle) {
         this.ensureBetuahBuilt();
       }
       if (this.betuahHandle) {
         const betuahVis = this.betuahHandle.isGeometryVisible();
-        if (!betuahVis && (lab.activeLocation === 'BETUAH' || this.playerPos.z < betuahShowZ)) {
+        if (!betuahVis && (lab.activeLocation === 'BETUAH' || betuahDist < betuahShowDist)) {
           this.betuahHandle.setGeometryVisible(true);
-          this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D VISIBLE (mendekati ujung Utara DU)');
-        } else if (betuahVis && lab.activeLocation !== 'BETUAH' && this.playerPos.z > betuahHideZ) {
+          this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D VISIBLE (mendekati Warmindo Betuah)');
+        } else if (betuahVis && lab.activeLocation !== 'BETUAH' && betuahDist > betuahHideDist) {
           this.betuahHandle.setGeometryVisible(false);
-          this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D CULLED (jauh di Selatan)');
+          this.pushPerfLog('INFO', 'CULL', 'Warmindo Betuah 3D CULLED (jauh dari Betuah)');
         }
       }
       const tBetuahStart = profActive ? performance.now() : 0;
@@ -9056,7 +9071,7 @@ export class LabSceneEngine {
         (this.betuahHandle.isGeometryVisible() || lab.betuahTvPoweredOn || this.lastClubProximity > 0)
       ) {
         const localPlayer = worldToBetuah(this.playerPos.x, this.playerPos.y, this.playerPos.z);
-        const nearBetuahZone = lab.activeLocation === 'BETUAH' || this.playerPos.z < -225;
+        const nearBetuahZone = lab.activeLocation === 'BETUAH' || betuahDist < 42;
         const clubAudioState = nearBetuahZone
           ? getBetuahClubAudioLevel(localPlayer.x, localPlayer.y, localPlayer.z)
           : { active: false, proximity: 0 };

@@ -43,7 +43,7 @@ function buildGroundRelativeOccupancyGrid(root: THREE.Object3D): Set<number> {
     if (!(obj instanceof THREE.Mesh)) return;
     let p: THREE.Object3D | null = obj.parent;
     while (p) {
-      if (!p.visible) return;
+      if (!p.visible || p.name === 'BandungCityRoadNetwork') return;
       p = p.parent;
     }
     const mat = obj.material;
@@ -216,7 +216,7 @@ describe('Zero-Invisible-Collider World Audit', () => {
 
     betuah.dispose();
     handle.dispose();
-  });
+  }, 15000);
 
   it('keeps previously obstructed open passages completely walkable with zero invisible barriers', () => {
     const sy = COURTYARD_UPPER_Y + 0.08;

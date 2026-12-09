@@ -5942,14 +5942,16 @@ export function buildDagoToUnikomStreetCorridor(
     // Distance-cull far building blocks (driven by user renderDistance + 6m hysteresis, plus X-aware occlusion inside Kampus Dago) & parked/moving vehicles
     // Stagger zone wake-up (max 1 newly-visible building zone per frame) to eliminate multi-zone pop-in spikes!
     if (!forceAllVisibleForWarmup && playerPos) {
+      const px = playerPos.x;
       const pz = playerPos.z;
-      const deepInsideKampus = playerPos.x > -24.5;
+      const deepInsideKampus = px > -24.5 && px < 50.0 && pz > -16.0 && pz < 72.0;
       const bldgRadiusZ = Math.max(45, Math.min(220, renderDistance));
+      const farEastWestFromDu = Math.abs(px - -41.5) > bldgRadiusZ + 48;
       let activationsThisFrame = 0;
       for (let i = 0; i < culledBuildingZones.length; i += 1) {
         const zone = culledBuildingZones[i];
         let near: boolean;
-        if (deepInsideKampus && zone.maxZ < 0) {
+        if (farEastWestFromDu || (deepInsideKampus && zone.maxZ < 0)) {
           near = false;
         } else {
           const rad = zone.group.visible ? bldgRadiusZ + 6 : bldgRadiusZ;
@@ -5971,13 +5973,13 @@ export function buildDagoToUnikomStreetCorridor(
         const child = parkedCarsGroup.children[i];
         if (child === radenPatahBikesGroup) continue;
         const limit = child.visible ? maxDistZ + 5 : maxDistZ;
-        const near = Math.abs(child.position.z - pz) <= limit;
+        const near = !farEastWestFromDu && Math.abs(child.position.z - pz) <= limit;
         if (child.visible !== near) child.visible = near;
       }
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         const child = duTrafficGroup.children[i];
         const limit = child.visible ? maxDistZ + 5 : maxDistZ;
-        const near = Math.abs(child.position.z - pz) <= limit;
+        const near = !farEastWestFromDu && Math.abs(child.position.z - pz) <= limit;
         if (child.visible !== near) child.visible = near;
       }
     }

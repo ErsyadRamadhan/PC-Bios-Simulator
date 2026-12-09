@@ -659,6 +659,8 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-spg-lot-guard-booth', minX: -65.65 + DIPATI_UKUR_SHIFT_X, maxX: -63.35 + DIPATI_UKUR_SHIFT_X, minZ: -10.85, maxZ: -8.15 },
   { id: 'unikom-spg-lot-dark-garage', minX: -67.25 + DIPATI_UKUR_SHIFT_X, maxX: -63.45 + DIPATI_UKUR_SHIFT_X, minZ: -17.35, maxZ: -13.25 },
   { id: 'dipati-west-south-ruko', minX: -49.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: 2.0, maxZ: 82.0 },
+  { id: 'dipati-gerobak-batagor-du-papi', minX: -47.2 + DIPATI_UKUR_SHIFT_X, maxX: -45.95 + DIPATI_UKUR_SHIFT_X, minZ: 10.6, maxZ: 12.1 },
+  { id: 'dipati-gerobak-tahu-bulat-basmut', minX: -47.2 + DIPATI_UKUR_SHIFT_X, maxX: -45.95 + DIPATI_UKUR_SHIFT_X, minZ: 22.3, maxZ: 23.9 },
   // Walk-in 3-story Warung Nasi SPG flush against Gedung Miracle (-23.30): open sliding glass doorway z = -20.41 .. -19.33!
   { id: 'warung-spg-north-wall', minX: -63.8 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -23.6, maxZ: -23.2 },
   { id: 'warung-spg-south-wall', minX: -63.8 + DIPATI_UKUR_SHIFT_X, maxX: -47.3 + DIPATI_UKUR_SHIFT_X, minZ: -18.1, maxZ: -17.7 },

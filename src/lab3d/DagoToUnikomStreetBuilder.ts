@@ -20,6 +20,7 @@ import { buildUnikommartAlfamart } from './UnikommartBuilder';
 import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
 import { buildWarungNasiSpg } from './WarungNasiSpgBuilder';
 import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
+import { buildMasjidSouthKiosks } from './MasjidSouthKiosksBuilder';
 import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
@@ -948,9 +949,6 @@ export function buildDagoToUnikomStreetCorridor(
       })
     )
   );
-  const tealAccentMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.52, metalness: 0.12 })
-  );
   const orangeAccentMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.54, metalness: 0.1 })
   );
@@ -1811,10 +1809,10 @@ export function buildDagoToUnikomStreetCorridor(
   const westRukos: BandungShophouseSpec[] = [
     {
       x: -53.2,
-      z: 74.0,
+      z: 77.2,
       w: 11.2,
       h: 7.4,
-      d: 10.6,
+      d: 8.8,
       facing: 'east',
       facadeMat: creamFacadeMat,
       roofMat: roofDarkMat,
@@ -1825,43 +1823,17 @@ export function buildDagoToUnikomStreetCorridor(
       line1: 'CHAMPIONSHIP MOTOR',
       line2: 'BAN MIZZLE • PARTS & SERVIS',
     },
-    {
-      x: -53.0,
-      z: 63.4,
-      w: 10.8,
-      h: 7.2,
-      d: 9.8,
-      facing: 'east',
-      facadeMat: warmFacadeMat,
-      roofMat: roofRedMat,
-      awningMat: orangeAccentMat,
-      shutterIdx: 1,
-      signBg: '#d97706',
-      signBorder: '#1e293b',
-      line1: 'DELTA PHOTO COPY',
-      line2: 'DIGITAL PRINTING • BANNER 24 JAM',
-    },
-    {
-      x: -53.0,
-      z: 13.8,
-      w: 10.8,
-      h: 7.6,
-      d: 9.2,
-      facing: 'east',
-      facadeMat: creamFacadeMat,
-      roofMat: roofBrownMat,
-      awningMat: tealAccentMat,
-      shutterIdx: 2,
-      signBg: '#991b1b',
-      signBorder: '#f8fafc',
-      line1: 'PELITA FOTO COPY',
-      line2: 'CANON DIGITAL COPIER • ATK',
-    },
   ];
   westRukos.forEach((spec) => buildBandungShophouse(westBuildings, spec));
 
-  // 1:1 Photo-matched row of 5 iconic kiosks directly across Jl. Dipati Ukur from Kampus Dago (z = 57.8..18.8)
+  // 1:1 Photo-matched continuous row of 7 real Jl. Dipati Ukur storefronts immediately South of Masjid Baiturrahman (z = 8.8..33.4)
+  // Fotokopi/Notaris Dedeh Aminah + Batagor Du Papi -> Raja Laundry/Es Teh Poci -> Bolu Susu Lembang -> Yulinda/YOMA -> Enggal 3/Tahu Bulat -> WNM -> Warung Lina -> haus!/Neng Laundry
+  const masjidSouthKiosks = buildMasjidSouthKiosks({ swY: SW_Y });
+  westBuildings.add(masjidSouthKiosks.group);
+
+  // 1:1 Photo-matched row of 5 iconic kiosks directly across Jl. Dipati Ukur from Kampus Dago, shifted South by +14.6m (z = 33.4..72.4) so Canon imageRUNNER connects flush to haus!
   const oppositeKiosks = buildKampusDagoOppositeKiosks({ swY: SW_Y });
+  oppositeKiosks.group.position.z = 14.6;
   westBuildings.add(oppositeKiosks.group);
 
   // Dense background Bandung residential terracotta-roofed houses behind the West ruko row
@@ -5532,6 +5504,7 @@ export function buildDagoToUnikomStreetCorridor(
     ...raraySaeFourCs.bikeSlots,
     ...tomoroCoffee.bikeSlots,
     ...(kampusDagoFront.bikeSlots ?? []),
+    ...(masjidSouthKiosks.bikeSlots ?? []),
     ...(oppositeKiosks.bikeSlots ?? []),
   ]) {
     dynamicSubtrees.push(bSlot.bikeRoot);
@@ -5721,7 +5694,8 @@ export function buildDagoToUnikomStreetCorridor(
   // Per-building static batching + Z-distance culling (±105m) so far Dipati Ukur blocks emit 0 draw calls!
   const culledBuildingZones: Array<{ group: THREE.Object3D; minZ: number; maxZ: number; name: string }> = [
     { group: kampusDagoFront.group, minZ: 28, maxZ: 74, name: 'KampusDagoFront' },
-    { group: oppositeKiosks.group, minZ: 15, maxZ: 64, name: 'OppositeKiosks' },
+    { group: masjidSouthKiosks.group, minZ: 7, maxZ: 36, name: 'MasjidSouthKiosks' },
+    { group: oppositeKiosks.group, minZ: 31, maxZ: 76, name: 'OppositeKiosks' },
     { group: hitsRadioAnnex.group, minZ: 13, maxZ: 24, name: 'HitsRadioAnnex' },
     { group: masjidBaiturrahman.group, minZ: 2, maxZ: 19, name: 'MasjidBaiturrahman' },
     { group: unikommart.group, minZ: -16, maxZ: 7, name: 'Unikommart' },
@@ -5780,6 +5754,11 @@ export function buildDagoToUnikomStreetCorridor(
         ...unikomBuildings.miracleExtraBikeSlots.map((s) => s.bikeRoot),
       ],
       'MiracleBikesBatch'
+    );
+    batchBikeSlotsUnder(
+      masjidSouthKiosks.group,
+      (masjidSouthKiosks.bikeSlots ?? []).map((s) => s.bikeRoot),
+      'MasjidSouthBikesBatch'
     );
     batchBikeSlotsUnder(
       oppositeKiosks.group,
@@ -5947,6 +5926,7 @@ export function buildDagoToUnikomStreetCorridor(
     for (const b of perBuildingBatches) b.dispose();
     for (const b of bikeLotBatches) b.dispose();
     kampusDagoFront.dispose();
+    masjidSouthKiosks.dispose();
     oppositeKiosks.dispose();
     unikomBuildings.dispose();
     masjidBaiturrahman.dispose();

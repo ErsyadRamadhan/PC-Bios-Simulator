@@ -3,6 +3,21 @@ import { resolveCarObbVsObb, type CarObb2D } from './DrivableCarController';
 
 export type TrafficVehicleKind = 'CAR' | 'ANGKOT' | 'MOTOR';
 export type TrafficManeuverState = 'CRUISE' | 'AVOID_PLAYER' | 'OVERTAKE';
+export type TrafficRiderState =
+  | 'RIDING'
+  | 'FALLING'
+  | 'DOWN'
+  | 'GETTING_UP'
+  | 'WALKING_TO_BIKE'
+  | 'REMOUNTING';
+
+export interface TrafficRiderRigLimbs {
+  bodyPivot: THREE.Object3D;
+  leftArm: THREE.Object3D;
+  rightArm: THREE.Object3D;
+  leftLeg: THREE.Object3D;
+  rightLeg: THREE.Object3D;
+}
 
 export const DEFAULT_ROAD_MIN_X = -43.0;
 export const DEFAULT_ROAD_MAX_X = -34.0;
@@ -56,6 +71,49 @@ export interface TrafficAgent {
   crashCarId?: string;
   /** Optional callback invoked when the traffic vehicle wraps around off-screen to restore factory condition */
   onWrapRepair?: () => void;
+  /** Seated rider rig mounted inside pitchGroup (hidden while knocked off motorcycle) */
+  seatedRiderGroup?: THREE.Group;
+  /** Articulated dismounted rider rig mounted under root (visible while falling/down/walking/remounting) */
+  riderGroup?: THREE.Group;
+  /** Articulated limb pivots for realistic tumble, get-up, walk-back, and bike-lift animations */
+  riderLimbs?: TrafficRiderRigLimbs;
+  /** Current motorcycle rider knockdown/remount state */
+  riderState?: TrafficRiderState;
+  /** Remaining timer (sec) in current knockdown/remount phase */
+  riderStateTimerSec?: number;
+  /** Brief immunity cooldown (sec) right after remounting so rider can pull away cleanly */
+  knockdownCooldownSec?: number;
+  /** Dismounted rider world X position */
+  riderWorldX?: number;
+  /** Dismounted rider world Z position */
+  riderWorldZ?: number;
+  /** Dismounted rider vertical air height above ground contact hip height (m) */
+  riderAirY?: number;
+  /** Dismounted rider world velocity (m/s) */
+  riderVelX?: number;
+  riderVelY?: number;
+  riderVelZ?: number;
+  /** Dismounted rider world yaw (rad, +Z forward) */
+  riderWorldYaw?: number;
+  /** Dismounted rider body pitch (0 upright .. PI/2 flat on asphalt) */
+  riderPitch?: number;
+  /** Dismounted rider body roll (rad) */
+  riderRoll?: number;
+  /** Bounce counter during airborne tumble */
+  riderBounces?: number;
+  /** Walk cycle phase (rad) while walking back to fallen motorcycle */
+  riderWalkPhase?: number;
+  /** Direction (+1 or -1) the fallen motorcycle tipped onto its side */
+  bikeTipSide?: 1 | -1;
+  /** Current tipped roll angle of motorcycle pitchGroup (rad) */
+  bikeTipRad?: number;
+  /** Current yaw spin offset of fallen motorcycle root (rad) */
+  bikeTipYawOffset?: number;
+  /** Target yaw spin offset when tipped (rad) */
+  bikeTipTargetYaw?: number;
+  /** Residual asphalt slide velocity of tipped motorcycle (world m/s) */
+  bikeSlideVelX?: number;
+  bikeSlideVelZ?: number;
 }
 
 export interface TrafficPlayerInput {
@@ -89,6 +147,7 @@ export interface TrafficHitEvent {
   pushOutZ: number;
   agentId?: string;
   crashCarId?: string;
+  hitAgent?: TrafficAgent;
 }
 
 export interface TrafficPassByEvent {
@@ -134,6 +193,471 @@ function hashCooldownOffset(id: string): number {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0) / 0xffffffff;
+}
+
+const MOTOR_TIP_ANGLE_RAD = 1.36;
+const RIDER_STANDING_HIP_Y = 0.88;
+const RIDER_PRONE_HIP_Y = 0.16;
+
+function smoothstep01(t: number): number {
+  const c = THREE.MathUtils.clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
+}
+
+function wrapAngleDelta(delta: number): number {
+  let a = delta;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function syncDismountedRiderTransform(agent: TrafficAgent, walkBobY = 0): void {
+  const riderGroup = agent.riderGroup;
+  if (!riderGroup) return;
+
+  const rootYaw = agent.root.rotation.y;
+  const dx = (agent.riderWorldX ?? agent.root.position.x) - agent.root.position.x;
+  const dz = (agent.riderWorldZ ?? agent.root.position.z) - agent.root.position.z;
+  const cosY = Math.cos(rootYaw);
+  const sinY = Math.sin(rootYaw);
+
+  // Convert world-space delta into root-local coordinates so bike slide/yaw never drags airborne/standing rider
+  const localX = dx * cosY - dz * sinY;
+  const localZ = dx * sinY + dz * cosY;
+  riderGroup.position.set(localX, 0, localZ);
+  riderGroup.rotation.set(0, (agent.riderWorldYaw ?? rootYaw) - rootYaw, 0);
+
+  const pitch = agent.riderPitch ?? 0;
+  const roll = agent.riderRoll ?? 0;
+  const airY = Math.max(0, agent.riderAirY ?? 0);
+  const groundHipY =
+    RIDER_STANDING_HIP_Y * Math.abs(Math.cos(pitch)) +
+    RIDER_PRONE_HIP_Y * Math.abs(Math.sin(pitch));
+
+  if (agent.riderLimbs) {
+    agent.riderLimbs.bodyPivot.position.y = groundHipY + airY + walkBobY;
+    agent.riderLimbs.bodyPivot.rotation.set(pitch, 0, roll);
+  } else {
+    riderGroup.position.y = airY + walkBobY;
+    riderGroup.rotation.x = pitch;
+    riderGroup.rotation.z = roll;
+  }
+}
+
+export function resetTrafficMotorcyclistToRiding(agent: TrafficAgent): void {
+  agent.riderState = 'RIDING';
+  agent.riderStateTimerSec = 0;
+  agent.riderAirY = 0;
+  agent.riderVelX = 0;
+  agent.riderVelY = 0;
+  agent.riderVelZ = 0;
+  agent.riderPitch = 0;
+  agent.riderRoll = 0;
+  agent.riderBounces = 0;
+  agent.riderWalkPhase = 0;
+  agent.bikeTipRad = 0;
+  agent.bikeTipYawOffset = 0;
+  agent.bikeTipTargetYaw = 0;
+  agent.bikeSlideVelX = 0;
+  agent.bikeSlideVelZ = 0;
+  agent.pitchRad = 0;
+  agent.rollRad = 0;
+
+  if (agent.seatedRiderGroup) {
+    agent.seatedRiderGroup.visible = true;
+  }
+  if (agent.riderGroup) {
+    agent.riderGroup.visible = false;
+    agent.riderGroup.position.set(0, 0, 0);
+    agent.riderGroup.rotation.set(0, 0, 0);
+  }
+  if (agent.riderLimbs) {
+    agent.riderLimbs.bodyPivot.position.set(0, RIDER_STANDING_HIP_Y, 0);
+    agent.riderLimbs.bodyPivot.rotation.set(0, 0, 0);
+    agent.riderLimbs.leftArm.rotation.set(0, 0, 0);
+    agent.riderLimbs.rightArm.rotation.set(0, 0, 0);
+    agent.riderLimbs.leftLeg.rotation.set(0, 0, 0);
+    agent.riderLimbs.rightLeg.rotation.set(0, 0, 0);
+  }
+  if (agent.pitchGroup) {
+    agent.pitchGroup.position.set(0, 0, 0);
+    agent.pitchGroup.rotation.set(0, 0, 0);
+  }
+}
+
+/**
+ * Knocks an NPC motorcycle rider off their traffic bike when hit by a car, motorcycle,
+ * or melee impact. The bike tips onto its side and skids briefly, while the rider launches
+ * through a parabolic tumble, lies stunned on the asphalt, stands up, walks back to the
+ * fallen bike, lifts it upright, remounts, and rides away again.
+ */
+export function knockDownTrafficMotorcyclist(
+  agent: TrafficAgent,
+  impactWorldX: number,
+  impactWorldZ: number,
+  impactSpeed: number,
+  impactVelX = 0,
+  impactVelZ = 0
+): boolean {
+  if (agent.kind !== 'MOTOR') return false;
+  if ((agent.riderState ?? 'RIDING') !== 'RIDING') return false;
+  if ((agent.knockdownCooldownSec ?? 0) > 0) return false;
+  const spd = Number.isFinite(impactSpeed) ? Math.abs(impactSpeed) : 0;
+  if (spd < 2.0) return false;
+
+  const ax = agent.root.position.x;
+  const az = agent.root.position.z;
+  const awayX = ax - impactWorldX;
+  const awayZ = az - impactWorldZ;
+  const awayLen = Math.hypot(awayX, awayZ);
+  const velLen = Math.hypot(impactVelX, impactVelZ);
+
+  // Blend impact travel direction with push-away vector + forward bike momentum
+  let throwDirX = 0;
+  let throwDirZ = 0;
+  if (awayLen > 0.08) {
+    throwDirX += (awayX / awayLen) * 0.65;
+    throwDirZ += (awayZ / awayLen) * 0.65;
+  }
+  if (velLen > 0.25) {
+    throwDirX += (impactVelX / velLen) * 0.72;
+    throwDirZ += (impactVelZ / velLen) * 0.72;
+  }
+  throwDirZ += agent.dirZ * 0.28;
+
+  // Ensure a clean lateral separation so rider lands beside the tipped bike rather than on top of it
+  const sideSign: 1 | -1 =
+    Math.abs(throwDirX) > 0.14
+      ? throwDirX >= 0
+        ? 1
+        : -1
+      : Math.abs(awayX) > 0.04
+        ? awayX >= 0
+          ? 1
+          : -1
+        : agent.dirZ;
+  if (Math.abs(throwDirX) < 0.36) {
+    throwDirX = sideSign * 0.48;
+  }
+
+  const normLen = Math.hypot(throwDirX, throwDirZ) || 1;
+  throwDirX /= normLen;
+  throwDirZ /= normLen;
+
+  const throwSpeed = THREE.MathUtils.clamp(2.5 + spd * 0.42, 2.9, 6.8);
+  const launchVy = THREE.MathUtils.clamp(2.35 + spd * 0.22, 2.45, 4.35);
+
+  // Local tip side: +1 tips top toward local -X, -1 tips toward local +X
+  const bikeTipSide: 1 | -1 = sideSign * agent.dirZ >= 0 ? -1 : 1;
+
+  agent.riderState = 'FALLING';
+  agent.riderStateTimerSec = 0;
+  agent.currentSpeed = 0;
+  agent.lateralVelX = 0;
+  agent.postHitStopSec = 0;
+  agent.blockedTimeSec = 0;
+  agent.maneuver = 'CRUISE';
+  agent.isSpeeding = false;
+
+  agent.riderWorldX = ax + throwDirX * 0.22;
+  agent.riderWorldZ = az + throwDirZ * 0.22;
+  agent.riderAirY = 0.22;
+  agent.riderVelX = throwDirX * throwSpeed;
+  agent.riderVelY = launchVy;
+  agent.riderVelZ = throwDirZ * throwSpeed;
+  agent.riderWorldYaw = Math.atan2(throwDirX, throwDirZ);
+  agent.riderPitch = 0.22;
+  agent.riderRoll = sideSign * 0.16;
+  agent.riderBounces = 0;
+  agent.riderWalkPhase = 0;
+
+  agent.bikeTipSide = bikeTipSide;
+  agent.bikeTipRad = agent.rollRad ?? 0;
+  agent.bikeTipYawOffset = 0;
+  agent.bikeTipTargetYaw = bikeTipSide * THREE.MathUtils.clamp(0.28 + spd * 0.032, 0.28, 0.62);
+  const slideSpeed = THREE.MathUtils.clamp(spd * 0.26, 0.9, 3.2);
+  agent.bikeSlideVelX = throwDirX * slideSpeed * 0.55;
+  agent.bikeSlideVelZ = throwDirZ * slideSpeed * 0.55;
+
+  if (agent.seatedRiderGroup) {
+    agent.seatedRiderGroup.visible = false;
+  }
+  if (agent.riderGroup) {
+    agent.riderGroup.visible = true;
+  }
+  syncDismountedRiderTransform(agent, 0);
+  return true;
+}
+
+function stepDownedMotorcyclist(agent: TrafficAgent, dtSec: number): void {
+  const baseYaw = agent.dirZ === 1 ? 0 : Math.PI;
+  const minRoadX = (agent.roadMinX ?? DEFAULT_ROAD_MIN_X) + agent.halfWidth;
+  const maxRoadX = (agent.roadMaxX ?? DEFAULT_ROAD_MAX_X) - agent.halfWidth;
+  const riderMinX = (agent.roadMinX ?? DEFAULT_ROAD_MIN_X) - 1.35;
+  const riderMaxX = (agent.roadMaxX ?? DEFAULT_ROAD_MAX_X) + 1.35;
+  const tipSide = agent.bikeTipSide ?? 1;
+  const targetTipRad = tipSide * MOTOR_TIP_ANGLE_RAD;
+  const limbs = agent.riderLimbs;
+
+  agent.currentSpeed = 0;
+  agent.lateralVelX = 0;
+
+  // Turn off brake lights while motorcycle is downed on asphalt
+  if (agent.brakeLights) {
+    for (let bl = 0; bl < agent.brakeLights.length; bl += 1) {
+      agent.brakeLights[bl].visible = false;
+    }
+  }
+  if (agent.brakeMaterial) {
+    agent.brakeMaterial.emissiveIntensity = 0.25;
+  }
+
+  // Apply damped asphalt skid to the fallen motorcycle during FALLING / DOWN
+  if (agent.riderState === 'FALLING' || agent.riderState === 'DOWN') {
+    const slideDecay = Math.exp(-5.4 * dtSec);
+    const sx = agent.bikeSlideVelX ?? 0;
+    const sz = agent.bikeSlideVelZ ?? 0;
+    if (Math.abs(sx) > 0.01 || Math.abs(sz) > 0.01) {
+      agent.root.position.x = THREE.MathUtils.clamp(
+        agent.root.position.x + sx * dtSec,
+        minRoadX,
+        maxRoadX
+      );
+      agent.root.position.z = THREE.MathUtils.clamp(
+        agent.root.position.z + sz * dtSec,
+        agent.minZ + 2,
+        agent.maxZ - 2
+      );
+      agent.bikeSlideVelX = sx * slideDecay;
+      agent.bikeSlideVelZ = sz * slideDecay;
+    }
+    const tipLerp = Math.min(1, dtSec * 9.5);
+    agent.bikeTipRad = THREE.MathUtils.lerp(agent.bikeTipRad ?? 0, targetTipRad, tipLerp);
+    agent.bikeTipYawOffset = THREE.MathUtils.lerp(
+      agent.bikeTipYawOffset ?? 0,
+      agent.bikeTipTargetYaw ?? 0,
+      Math.min(1, dtSec * 6.5)
+    );
+  }
+
+  let walkBobY = 0;
+
+  if (agent.riderState === 'FALLING') {
+    const airDrag = Math.exp(-0.95 * dtSec);
+    agent.riderVelX = (agent.riderVelX ?? 0) * airDrag;
+    agent.riderVelZ = (agent.riderVelZ ?? 0) * airDrag;
+    agent.riderVelY = (agent.riderVelY ?? 0) - 13.5 * dtSec;
+
+    agent.riderWorldX = THREE.MathUtils.clamp(
+      (agent.riderWorldX ?? agent.root.position.x) + agent.riderVelX * dtSec,
+      riderMinX,
+      riderMaxX
+    );
+    agent.riderWorldZ = THREE.MathUtils.clamp(
+      (agent.riderWorldZ ?? agent.root.position.z) + agent.riderVelZ * dtSec,
+      agent.minZ + 1,
+      agent.maxZ - 1
+    );
+    agent.riderAirY = (agent.riderAirY ?? 0) + agent.riderVelY * dtSec;
+
+    // Tumble smoothly into horizontal sprawl on asphalt
+    agent.riderPitch = Math.min(Math.PI * 0.495, (agent.riderPitch ?? 0) + dtSec * 3.8);
+    agent.riderRoll = THREE.MathUtils.lerp(agent.riderRoll ?? 0, tipSide * 0.24, Math.min(1, dtSec * 5.5));
+
+    if (limbs) {
+      limbs.leftArm.rotation.set(-2.15, 0, -0.52);
+      limbs.rightArm.rotation.set(-1.95, 0, 0.58);
+      limbs.leftLeg.rotation.set(-0.34, 0, -0.18);
+      limbs.rightLeg.rotation.set(0.38, 0, 0.22);
+    }
+
+    if (agent.riderAirY <= 0) {
+      agent.riderAirY = 0;
+      const bounces = agent.riderBounces ?? 0;
+      if (Math.abs(agent.riderVelY) > 1.75 && bounces < 1) {
+        agent.riderVelY = Math.abs(agent.riderVelY) * 0.28;
+        agent.riderVelX *= 0.45;
+        agent.riderVelZ *= 0.45;
+        agent.riderBounces = bounces + 1;
+      } else {
+        agent.riderVelY = 0;
+        agent.riderVelX *= 0.28;
+        agent.riderVelZ *= 0.28;
+        agent.riderState = 'DOWN';
+        agent.riderStateTimerSec = 2.05;
+      }
+    }
+  } else if (agent.riderState === 'DOWN') {
+    const skidDecay = Math.exp(-8.5 * dtSec);
+    agent.riderVelX = (agent.riderVelX ?? 0) * skidDecay;
+    agent.riderVelZ = (agent.riderVelZ ?? 0) * skidDecay;
+    agent.riderWorldX = THREE.MathUtils.clamp(
+      (agent.riderWorldX ?? agent.root.position.x) + agent.riderVelX * dtSec,
+      riderMinX,
+      riderMaxX
+    );
+    agent.riderWorldZ = THREE.MathUtils.clamp(
+      (agent.riderWorldZ ?? agent.root.position.z) + agent.riderVelZ * dtSec,
+      agent.minZ + 1,
+      agent.maxZ - 1
+    );
+    agent.riderAirY = 0;
+    agent.riderPitch = THREE.MathUtils.lerp(agent.riderPitch ?? Math.PI * 0.495, Math.PI * 0.495, Math.min(1, dtSec * 9));
+    agent.riderRoll = THREE.MathUtils.lerp(agent.riderRoll ?? 0, tipSide * 0.16, Math.min(1, dtSec * 6));
+
+    const groanWave = Math.sin((agent.riderStateTimerSec ?? 0) * 5.2) * 0.08;
+    if (limbs) {
+      limbs.leftArm.rotation.set(-1.35 + groanWave, 0, -0.45);
+      limbs.rightArm.rotation.set(-1.12 - groanWave, 0, 0.52);
+      limbs.leftLeg.rotation.set(0.12, 0, -0.14);
+      limbs.rightLeg.rotation.set(-0.16, 0, 0.18);
+    }
+
+    agent.riderStateTimerSec = Math.max(0, (agent.riderStateTimerSec ?? 0) - dtSec);
+    if (agent.riderStateTimerSec <= 0) {
+      agent.riderState = 'GETTING_UP';
+      agent.riderStateTimerSec = 0.88;
+    }
+  } else if (agent.riderState === 'GETTING_UP') {
+    agent.riderStateTimerSec = Math.max(0, (agent.riderStateTimerSec ?? 0) - dtSec);
+    const p = smoothstep01(1 - agent.riderStateTimerSec / 0.88);
+    agent.riderAirY = 0;
+    agent.riderPitch = (1 - p) * Math.PI * 0.495;
+    agent.riderRoll = (1 - p) * tipSide * 0.16;
+
+    if (limbs) {
+      // Push off asphalt with arms then return smoothly to neutral standing pose
+      const pushArc = Math.sin(p * Math.PI);
+      limbs.leftArm.rotation.set(-0.95 * pushArc, 0, -0.18 * (1 - p));
+      limbs.rightArm.rotation.set(-0.95 * pushArc, 0, 0.18 * (1 - p));
+      limbs.leftLeg.rotation.set(0.32 * pushArc, 0, 0);
+      limbs.rightLeg.rotation.set(-0.24 * pushArc, 0, 0);
+    }
+
+    if (agent.riderStateTimerSec <= 0) {
+      agent.riderState = 'WALKING_TO_BIKE';
+      agent.riderStateTimerSec = 6.0;
+      agent.riderPitch = 0;
+      agent.riderRoll = 0;
+    }
+  } else if (agent.riderState === 'WALKING_TO_BIKE') {
+    agent.riderStateTimerSec = Math.max(0, (agent.riderStateTimerSec ?? 0) - dtSec);
+    agent.riderAirY = 0;
+    agent.riderPitch = 0;
+    agent.riderRoll = 0;
+
+    // Stand point right beside the tipped motorcycle's saddle
+    const rootYaw = baseYaw + (agent.bikeTipYawOffset ?? 0);
+    const localStandX = tipSide * 0.56;
+    const localStandZ = -0.08;
+    const targetX =
+      agent.root.position.x + localStandX * Math.cos(rootYaw) + localStandZ * Math.sin(rootYaw);
+    const targetZ =
+      agent.root.position.z - localStandX * Math.sin(rootYaw) + localStandZ * Math.cos(rootYaw);
+
+    const curX = agent.riderWorldX ?? targetX;
+    const curZ = agent.riderWorldZ ?? targetZ;
+    const toX = targetX - curX;
+    const toZ = targetZ - curZ;
+    const dist = Math.hypot(toX, toZ);
+
+    if (dist <= 0.16 || agent.riderStateTimerSec <= 0) {
+      agent.riderWorldX = targetX;
+      agent.riderWorldZ = targetZ;
+      agent.riderState = 'REMOUNTING';
+      agent.riderStateTimerSec = 0.96;
+    } else {
+      const walkSpeed = 2.25;
+      const step = Math.min(dist, walkSpeed * dtSec);
+      agent.riderWorldX = curX + (toX / dist) * step;
+      agent.riderWorldZ = curZ + (toZ / dist) * step;
+      const desiredYaw = Math.atan2(toX, toZ);
+      const yawDiff = wrapAngleDelta(desiredYaw - (agent.riderWorldYaw ?? desiredYaw));
+      agent.riderWorldYaw = (agent.riderWorldYaw ?? desiredYaw) + yawDiff * Math.min(1, dtSec * 10);
+
+      const walkPhase = (agent.riderWalkPhase ?? 0) + dtSec * 9.5;
+      agent.riderWalkPhase = walkPhase;
+      const swing = Math.sin(walkPhase);
+      walkBobY = Math.abs(swing) * 0.045;
+      if (limbs) {
+        limbs.leftLeg.rotation.set(swing * 0.62, 0, 0);
+        limbs.rightLeg.rotation.set(-swing * 0.62, 0, 0);
+        limbs.leftArm.rotation.set(-swing * 0.48, 0, 0);
+        limbs.rightArm.rotation.set(swing * 0.48, 0, 0);
+      }
+    }
+  } else if (agent.riderState === 'REMOUNTING') {
+    agent.riderStateTimerSec = Math.max(0, (agent.riderStateTimerSec ?? 0) - dtSec);
+    const p = THREE.MathUtils.clamp(1 - agent.riderStateTimerSec / 0.96, 0, 1);
+
+    if (p < 0.55) {
+      // Phase A: lean slightly & lift tipped motorcycle upright
+      const t = smoothstep01(p / 0.55);
+      agent.bikeTipRad = THREE.MathUtils.lerp(targetTipRad, 0, t);
+      agent.bikeTipYawOffset = THREE.MathUtils.lerp(agent.bikeTipTargetYaw ?? 0, 0, t);
+      const faceBikeYaw = Math.atan2(
+        agent.root.position.x - (agent.riderWorldX ?? agent.root.position.x),
+        agent.root.position.z - (agent.riderWorldZ ?? agent.root.position.z)
+      );
+      const yawDiff = wrapAngleDelta(faceBikeYaw - (agent.riderWorldYaw ?? faceBikeYaw));
+      agent.riderWorldYaw = (agent.riderWorldYaw ?? faceBikeYaw) + yawDiff * Math.min(1, dtSec * 10);
+      agent.riderPitch = Math.sin(t * Math.PI) * 0.22;
+      agent.riderRoll = 0;
+      if (limbs) {
+        limbs.leftArm.rotation.set(-0.92 * Math.sin(t * Math.PI * 0.85), 0, 0);
+        limbs.rightArm.rotation.set(-0.92 * Math.sin(t * Math.PI * 0.85), 0, 0);
+        limbs.leftLeg.rotation.set(0.12 * (1 - t), 0, 0);
+        limbs.rightLeg.rotation.set(-0.12 * (1 - t), 0, 0);
+      }
+    } else {
+      // Phase B: swing leg over saddle & settle onto bike
+      const t = smoothstep01((p - 0.55) / 0.45);
+      agent.bikeTipRad = 0;
+      agent.bikeTipYawOffset = 0;
+      agent.riderWorldX = THREE.MathUtils.lerp(
+        agent.riderWorldX ?? agent.root.position.x,
+        agent.root.position.x,
+        Math.min(1, dtSec * 12 + t * 0.35)
+      );
+      agent.riderWorldZ = THREE.MathUtils.lerp(
+        agent.riderWorldZ ?? agent.root.position.z,
+        agent.root.position.z,
+        Math.min(1, dtSec * 12 + t * 0.35)
+      );
+      const yawDiff = wrapAngleDelta(baseYaw - (agent.riderWorldYaw ?? baseYaw));
+      agent.riderWorldYaw = (agent.riderWorldYaw ?? baseYaw) + yawDiff * Math.min(1, dtSec * 12);
+      agent.riderPitch = 0.08 * t;
+      agent.riderAirY = Math.sin(t * Math.PI) * 0.16;
+      if (limbs) {
+        limbs.leftArm.rotation.set(-0.75 * t, 0, 0);
+        limbs.rightArm.rotation.set(-0.75 * t, 0, 0);
+        limbs.leftLeg.rotation.set(-0.65 * Math.sin(t * Math.PI), 0, -0.35 * Math.sin(t * Math.PI));
+        limbs.rightLeg.rotation.set(0.15 * t, 0, 0);
+      }
+    }
+
+    if (agent.riderStateTimerSec <= 0) {
+      resetTrafficMotorcyclistToRiding(agent);
+      agent.knockdownCooldownSec = 2.6;
+      agent.targetLaneX = agent.laneX;
+      agent.maneuver = 'CRUISE';
+      agent.root.rotation.y = baseYaw;
+      return;
+    }
+  }
+
+  // Apply tipped bike root yaw & pitchGroup roll/elevation (flush on asphalt, never underground)
+  const tipRad = agent.bikeTipRad ?? 0;
+  const tipFrac = THREE.MathUtils.clamp(Math.abs(tipRad) / MOTOR_TIP_ANGLE_RAD, 0, 1);
+  agent.root.rotation.y = baseYaw + (agent.bikeTipYawOffset ?? 0);
+  if (agent.pitchGroup) {
+    agent.pitchGroup.rotation.x = 0;
+    agent.pitchGroup.rotation.z = tipRad;
+    agent.pitchGroup.position.y = 0.17 * tipFrac;
+    agent.pitchGroup.position.x = -tipSide * 0.12 * tipFrac;
+  }
+
+  syncDismountedRiderTransform(agent, walkBobY);
 }
 
 /**
@@ -388,8 +912,17 @@ export function stepStreetTraffic(
     if ((a.postHitStopSec ?? 0) > 0) {
       a.postHitStopSec = Math.max(0, (a.postHitStopSec ?? 0) - clampedDt);
     }
+    if ((a.knockdownCooldownSec ?? 0) > 0) {
+      a.knockdownCooldownSec = Math.max(0, (a.knockdownCooldownSec ?? 0) - clampedDt);
+    }
     if (a.targetLaneX === undefined) a.targetLaneX = a.laneX;
     if (a.maneuver === undefined) a.maneuver = 'CRUISE';
+
+    // Downed motorcycle rider physics: fall/tumble, lie stunned, get up, walk back, lift bike & remount
+    if (a.kind === 'MOTOR' && a.riderState && a.riderState !== 'RIDING') {
+      stepDownedMotorcyclist(a, clampedDt);
+      continue;
+    }
 
     let targetSpeed = a.cruiseSpeed;
     let blockedByPlayer = false;
@@ -454,6 +987,7 @@ export function stepStreetTraffic(
           pushOutZ,
           agentId: a.id,
           crashCarId: a.crashCarId,
+          hitAgent: a,
         };
 
         a.currentSpeed = 0;
@@ -880,6 +1414,9 @@ export function stepStreetTraffic(
         a.targetLaneX = a.laneX;
         a.maneuver = 'CRUISE';
         a.lateralVelX = 0;
+        if (a.kind === 'MOTOR') {
+          resetTrafficMotorcyclistToRiding(a);
+        }
         a.onWrapRepair?.();
       }
     }

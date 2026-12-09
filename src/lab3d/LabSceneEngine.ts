@@ -9,6 +9,8 @@ import {
 import { TrafficAudioEngine } from '../audio/trafficAudio';
 import {
   computeVehicleHitDamage,
+  knockDownTrafficMotorcyclist,
+  type TrafficAgent,
   type TrafficHitEvent,
 } from './StreetTrafficSystem';
 import { classifyWorldImpactZone, computeClosestPointOnCarObb } from './CarDamageSystem';
@@ -5810,6 +5812,43 @@ export class LabSceneEngine {
     return true;
   }
 
+  private triggerTrafficMotorKnockdown(
+    agent: TrafficAgent | undefined,
+    impactX: number,
+    impactZ: number,
+    impactSpeed: number,
+    impactVelX = 0,
+    impactVelZ = 0,
+    playCrunch = true
+  ): boolean {
+    if (!agent || agent.kind !== 'MOTOR') return false;
+    const knocked = knockDownTrafficMotorcyclist(
+      agent,
+      impactX,
+      impactZ,
+      impactSpeed,
+      impactVelX,
+      impactVelZ
+    );
+    if (!knocked) return false;
+    if (playCrunch) {
+      soundEngine.playCarCrashCrunch(THREE.MathUtils.clamp(impactSpeed / 12, 0.32, 0.78));
+    }
+    this.playSpatialNpcVoice(
+      {
+        npcId: agent.id,
+        voiceClipId: 'bike_hit_m',
+        voicePitch: 'male',
+        text: 'WOY LIAT JALAN!! Aduh sakit banget!!',
+        x: agent.root.position.x,
+        y: agent.root.position.y + 1.1,
+        z: agent.root.position.z,
+      },
+      'direct'
+    );
+    return true;
+  }
+
   private playSpatialNpcVoice(
     evt: {
       npcId: string;
@@ -6480,6 +6519,18 @@ export class LabSceneEngine {
         Boolean(trafficHit?.blocked) ||
         Boolean(hitWorldParkedCar) ||
         Boolean(hitOtherCar);
+
+      if (trafficHit?.hitAgent?.kind === 'MOTOR' && preSpeed >= 2.2) {
+        this.triggerTrafficMotorKnockdown(
+          trafficHit.hitAgent,
+          nextX,
+          nextZ,
+          Math.max(preSpeed, 4.2),
+          driveFwdX * preSignedSpeed,
+          driveFwdZ * preSignedSpeed,
+          preSpeed < 3.2
+        );
+      }
 
       if (preSpeed >= 3.2 && hardBlocked && nowMs - this.lastCarCrashMs >= 380) {
         const trafficAgent = trafficHit?.hitAgent;
@@ -7478,6 +7529,21 @@ export class LabSceneEngine {
         if (blockedByCar || (intendedDist > 0.01 && actualDist < intendedDist * 0.35)) {
           bike.physics.speed *= 0.25;
         }
+      }
+
+      if (trafficHit?.hitAgent?.kind === 'MOTOR' && preCrashSpeed >= 2.8) {
+        const bikeFwdX = -Math.sin(bike.physics.yaw);
+        const bikeFwdZ = -Math.cos(bike.physics.yaw);
+        const signDir = bike.physics.speed >= 0 ? 1 : -1;
+        this.triggerTrafficMotorKnockdown(
+          trafficHit.hitAgent,
+          nextX,
+          nextZ,
+          preCrashSpeed,
+          bikeFwdX * preCrashSpeed * signDir,
+          bikeFwdZ * preCrashSpeed * signDir,
+          true
+        );
       }
 
       if (preCrashSpeed >= 4.5 && (blockedByCar || (intendedDist > 0.01 && actualDist < intendedDist * 0.35))) {
@@ -8698,6 +8764,17 @@ export class LabSceneEngine {
             ? 'Tertabrak Mobil di Jl. Dipati Ukur'
             : 'Tertabrak Motor di Jl. Dipati Ukur';
           if (this.activeBike) {
+            if (!trafficRes.hit.isCar && trafficRes.hit.hitAgent) {
+              this.triggerTrafficMotorKnockdown(
+                trafficRes.hit.hitAgent,
+                this.activeBike.visual.root.position.x,
+                this.activeBike.visual.root.position.z,
+                Math.max(trafficRes.hit.speed, Math.abs(this.activeBike.physics.speed) + 3.0),
+                -trafficRes.hit.impactVelX,
+                -trafficRes.hit.impactVelZ,
+                false
+              );
+            }
             this.crashOffMotorcycle({
               throwVelX: trafficRes.hit.impactVelX,
               throwVelZ: trafficRes.hit.impactVelZ,
@@ -8709,6 +8786,19 @@ export class LabSceneEngine {
               vehicleZ: trafficRes.hit.vehicleZ,
             });
           } else if (this.activeCar) {
+            if (!trafficRes.hit.isCar && trafficRes.hit.hitAgent) {
+              const carXNow = this.activeCar.visual.root.position.x;
+              const carZNow = this.activeCar.visual.root.position.z;
+              this.triggerTrafficMotorKnockdown(
+                trafficRes.hit.hitAgent,
+                carXNow,
+                carZNow,
+                Math.max(trafficRes.hit.speed, Math.abs(this.activeCar.physics.speed) + 3.5),
+                -trafficRes.hit.impactVelX,
+                -trafficRes.hit.impactVelZ,
+                false
+              );
+            }
             if (nowMs - this.lastCarCrashMs >= 420) {
               const car = this.activeCar;
               const carX = car.visual.root.position.x;
@@ -8791,6 +8881,17 @@ export class LabSceneEngine {
               }
             }
           } else {
+            if (!trafficRes.hit.isCar && trafficRes.hit.hitAgent && trafficRes.hit.speed >= 6.8) {
+              this.triggerTrafficMotorKnockdown(
+                trafficRes.hit.hitAgent,
+                this.playerPos.x,
+                this.playerPos.z,
+                trafficRes.hit.speed,
+                trafficRes.hit.impactVelX * 0.5,
+                trafficRes.hit.impactVelZ * 0.5,
+                false
+              );
+            }
             this.trafficAudio.playImpactCrash(lab.audioVolume, trafficAudioMuted);
             lab.applyPlayerDamage(hitDamage, cause);
             if (useLabStore.getState().playerWasted) {
@@ -9302,7 +9403,32 @@ export class LabSceneEngine {
         const lookX = -Math.sin(this.yaw);
         const lookZ = -Math.cos(this.yaw);
         let punchedCar = false;
-        if (this.reParkedCars.length > 0) {
+        const knockedMotor = this.courtyardHandle?.knockDownTrafficMotorNearPoint?.(
+          this.playerPos.x,
+          this.playerPos.z,
+          lookX,
+          lookZ,
+          5.0,
+          2.65
+        );
+        if (knockedMotor) {
+          soundEngine.playPunchImpact(this.localPunchCombo === 2, 0);
+          soundEngine.playCarCrashCrunch(0.36);
+          this.playSpatialNpcVoice(
+            {
+              npcId: knockedMotor.agentId,
+              voiceClipId: 'bike_hit_m',
+              voicePitch: 'male',
+              text: 'WOY LIAT JALAN!! Aduh sakit banget!!',
+              x: knockedMotor.x,
+              y: knockedMotor.y,
+              z: knockedMotor.z,
+            },
+            'direct'
+          );
+          punchedCar = true;
+        }
+        if (!punchedCar && this.reParkedCars.length > 0) {
           let bestCar: (typeof this.reParkedCars)[number] | null = null;
           let bestDist = 2.65;
           for (let i = 0; i < this.reParkedCars.length; i += 1) {

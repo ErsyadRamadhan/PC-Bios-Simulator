@@ -22,6 +22,7 @@ import {
   stepStreetTraffic,
   type TrafficAgent,
   type TrafficPedestrianInput,
+  type TrafficRiderRigLimbs,
 } from './StreetTrafficSystem';
 import {
   createSeatedTypingClip,
@@ -490,6 +491,113 @@ export function buildCourtyardLivingWorld(
     return rider;
   };
 
+  // Shared geometries for articulated dismounted motorcycle riders (zero per-bike geometry bloat)
+  const dismountPelvisGeo = trackGeo(new THREE.SphereGeometry(0.145, 10, 8));
+  const dismountTorsoGeo = trackGeo(new THREE.CylinderGeometry(0.155, 0.132, 0.44, 10));
+  const dismountChestGeo = trackGeo(new THREE.SphereGeometry(0.15, 10, 8));
+  const dismountNeckGeo = trackGeo(new THREE.CylinderGeometry(0.052, 0.06, 0.12, 8));
+  const dismountUpperArmGeo = trackGeo(new THREE.CylinderGeometry(0.048, 0.041, 0.28, 8));
+  const dismountLowerArmGeo = trackGeo(new THREE.CylinderGeometry(0.041, 0.035, 0.27, 8));
+  const dismountUpperLegGeo = trackGeo(new THREE.CylinderGeometry(0.065, 0.056, 0.42, 8));
+  const dismountLowerLegGeo = trackGeo(new THREE.CylinderGeometry(0.054, 0.043, 0.41, 8));
+  const dismountPackGeo = trackGeo(new THREE.BoxGeometry(0.26, 0.32, 0.13));
+
+  const buildDismountedMotorcycleRider = (
+    jacketIdx: number,
+    helmetIdx: number,
+    hasBackpack: boolean
+  ): { group: THREE.Group; limbs: TrafficRiderRigLimbs } => {
+    const group = new THREE.Group();
+    group.name = 'MotorcycleDismountedRiderRig';
+    group.visible = false;
+
+    // bodyPivot sits at hip height (0.88m when standing, 0.16m when flat on asphalt) so tumble & stand stay flush with y=0
+    const bodyPivot = new THREE.Group();
+    bodyPivot.position.set(0, 0.88, 0);
+    group.add(bodyPivot);
+
+    const jacketMat = riderJacketPalette[jacketIdx % riderJacketPalette.length];
+    const helmetMat = riderHelmetPalette[helmetIdx % riderHelmetPalette.length];
+
+    const pelvis = new THREE.Mesh(dismountPelvisGeo, riderJeansMat);
+    pelvis.scale.set(1.12, 0.85, 0.96);
+    pelvis.position.set(0, 0.0, 0);
+
+    const torso = new THREE.Mesh(dismountTorsoGeo, jacketMat);
+    torso.position.set(0, 0.26, 0);
+
+    const chest = new THREE.Mesh(dismountChestGeo, jacketMat);
+    chest.scale.set(1.22, 0.78, 0.86);
+    chest.position.set(0, 0.48, 0);
+
+    const neck = new THREE.Mesh(dismountNeckGeo, skinMat);
+    neck.position.set(0, 0.59, 0.01);
+
+    const helmet = new THREE.Mesh(riderHelmetGeo, helmetMat);
+    helmet.position.set(0, 0.73, 0.01);
+    const visor = new THREE.Mesh(riderVisorGeo, riderVisorMat);
+    visor.position.set(0, 0.72, 0.01);
+
+    bodyPivot.add(pelvis, torso, chest, neck, helmet, visor);
+
+    if (hasBackpack) {
+      const pack = new THREE.Mesh(dismountPackGeo, riderBackpackMat);
+      pack.position.set(0, 0.29, -0.15);
+      bodyPivot.add(pack);
+    }
+
+    const buildArmPivot = (side: -1 | 1): THREE.Group => {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.2, 0.46, 0);
+      const shoulder = new THREE.Mesh(riderJointGeo, jacketMat);
+      const upper = new THREE.Mesh(dismountUpperArmGeo, jacketMat);
+      upper.position.set(0, -0.14, 0);
+      const elbow = new THREE.Mesh(riderJointGeo, jacketMat);
+      elbow.scale.setScalar(0.84);
+      elbow.position.set(0, -0.28, 0);
+      const lower = new THREE.Mesh(dismountLowerArmGeo, jacketMat);
+      lower.position.set(0, -0.415, 0.01);
+      const hand = new THREE.Mesh(riderHandGeo, riderGloveMat);
+      hand.position.set(0, -0.55, 0.015);
+      armPivot.add(shoulder, upper, elbow, lower, hand);
+      bodyPivot.add(armPivot);
+      return armPivot;
+    };
+
+    const buildLegPivot = (side: -1 | 1): THREE.Group => {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(side * 0.11, -0.04, 0);
+      const upper = new THREE.Mesh(dismountUpperLegGeo, riderJeansMat);
+      upper.position.set(0, -0.21, 0);
+      const knee = new THREE.Mesh(riderJointGeo, riderJeansMat);
+      knee.scale.setScalar(1.08);
+      knee.position.set(0, -0.42, 0);
+      const lower = new THREE.Mesh(dismountLowerLegGeo, riderJeansMat);
+      lower.position.set(0, -0.625, 0);
+      const shoe = new THREE.Mesh(riderShoeGeo, shoeMat);
+      shoe.position.set(0, -0.805, 0.05);
+      legPivot.add(upper, knee, lower, shoe);
+      bodyPivot.add(legPivot);
+      return legPivot;
+    };
+
+    const leftArm = buildArmPivot(-1);
+    const rightArm = buildArmPivot(1);
+    const leftLeg = buildLegPivot(-1);
+    const rightLeg = buildLegPivot(1);
+
+    return {
+      group,
+      limbs: {
+        bodyPivot,
+        leftArm,
+        rightArm,
+        leftLeg,
+        rightLeg,
+      },
+    };
+  };
+
   const addWheelPair = (
     parent: THREE.Group,
     wheels: THREE.Mesh[],
@@ -758,6 +866,14 @@ export function buildCourtyardLivingWorld(
     );
     pitchGroup.add(riderRig);
 
+    // Articulated dismounted rider rig (child of root, shown only when knocked off motorcycle)
+    const dismountedRider = buildDismountedMotorcycleRider(
+      riderIdx,
+      riderIdx + 1,
+      riderIdx % 2 === 0
+    );
+    v.add(dismountedRider.group);
+
     const brakeTail = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(0.16, 0.1, 0.05)),
       brakeGlowMat
@@ -771,6 +887,10 @@ export function buildCourtyardLivingWorld(
       kind: 'MOTOR',
       root: v,
       pitchGroup,
+      seatedRiderGroup: riderRig,
+      riderGroup: dismountedRider.group,
+      riderLimbs: dismountedRider.limbs,
+      riderState: 'RIDING',
       brakeLights: [brakeTail],
       wheels,
       laneX: x,

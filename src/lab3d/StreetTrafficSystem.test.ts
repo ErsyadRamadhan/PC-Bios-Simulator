@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import {
   computeBikeCrashDamage,
   computeVehicleHitDamage,
+  knockDownTrafficMotorcyclist,
   resolvePlayerAgainstTraffic,
   stepStreetTraffic,
   type TrafficAgent,
+  type TrafficRiderState,
 } from './StreetTrafficSystem';
 import { TrafficAudioEngine } from '../audio/trafficAudio';
 import { RemoteAvatarManager } from './RemoteAvatarManager';
@@ -802,5 +804,117 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     // Trailing motorcycle must not overtake blindly into the crossing pedestrian
     expect(motor.maneuver).toBe('CRUISE');
     expect(motor.root.position.z).toBeLessThan(car.root.position.z - car.halfLength);
+  });
+
+  it('knocks an NPC traffic motorcyclist off their bike on impact, tips bike over, gets up, walks back, lifts bike, and remounts smoothly', () => {
+    const seatedRiderGroup = new THREE.Group();
+    const riderGroup = new THREE.Group();
+    riderGroup.visible = false;
+    const bodyPivot = new THREE.Group();
+    const leftArm = new THREE.Group();
+    const rightArm = new THREE.Group();
+    const leftLeg = new THREE.Group();
+    const rightLeg = new THREE.Group();
+    bodyPivot.add(leftArm, rightArm, leftLeg, rightLeg);
+    riderGroup.add(bodyPivot);
+
+    const motor = makeTrafficAgent({
+      id: 'knockdown-motor',
+      kind: 'MOTOR',
+      halfWidth: 0.44,
+      halfLength: 0.98,
+      currentSpeed: 8.2,
+      cruiseSpeed: 8.2,
+      seatedRiderGroup,
+      riderGroup,
+      riderLimbs: { bodyPivot, leftArm, rightArm, leftLeg, rightLeg },
+      riderState: 'RIDING',
+    });
+    motor.pitchGroup!.add(seatedRiderGroup);
+    motor.root.add(riderGroup);
+    motor.root.position.set(-36.5, 0, -20.0);
+
+    // Non-MOTOR vehicles and weak taps below 2.0 m/s must not trigger knockdown
+    const car = makeTrafficAgent({ id: 'non-motor-car', kind: 'CAR' });
+    expect(knockDownTrafficMotorcyclist(car, -36.5, -22, 9.0)).toBe(false);
+    expect(knockDownTrafficMotorcyclist(motor, -36.5, -22, 1.2)).toBe(false);
+
+    // Impact from behind/side knocks rider off
+    const knocked = knockDownTrafficMotorcyclist(motor, -37.2, -21.5, 7.5, 2.4, 6.8);
+    expect(knocked).toBe(true);
+    expect(motor.riderState).toBe('FALLING');
+    expect(seatedRiderGroup.visible).toBe(false);
+    expect(riderGroup.visible).toBe(true);
+    expect(motor.currentSpeed).toBe(0);
+
+    // Duplicate hit while already knocked down is ignored
+    expect(knockDownTrafficMotorcyclist(motor, -37.2, -21.5, 9.0)).toBe(false);
+
+    const visitedStates = new Set<TrafficRiderState>([motor.riderState!]);
+    let maxTipRad = 0;
+    let maxRiderOffset = 0;
+    let sawWalkSwing = false;
+
+    for (let step = 0; step < 360; step += 1) {
+      stepStreetTraffic([motor], 1 / 30);
+      if (motor.riderState) {
+        visitedStates.add(motor.riderState);
+      }
+      maxTipRad = Math.max(maxTipRad, Math.abs(motor.pitchGroup!.rotation.z));
+      maxRiderOffset = Math.max(
+        maxRiderOffset,
+        Math.hypot(riderGroup.position.x, riderGroup.position.z)
+      );
+      if (motor.riderState === 'WALKING_TO_BIKE' && Math.abs(leftLeg.rotation.x) > 0.1) {
+        sawWalkSwing = true;
+      }
+      if (visitedStates.has('REMOUNTING') && motor.riderState === 'RIDING') {
+        break;
+      }
+    }
+
+    // Rider must traverse every phase of fall -> down -> get up -> walk back -> remount -> riding
+    expect(visitedStates.has('FALLING')).toBe(true);
+    expect(visitedStates.has('DOWN')).toBe(true);
+    expect(visitedStates.has('GETTING_UP')).toBe(true);
+    expect(visitedStates.has('WALKING_TO_BIKE')).toBe(true);
+    expect(visitedStates.has('REMOUNTING')).toBe(true);
+    expect(motor.riderState).toBe('RIDING');
+
+    // Bike visibly tipped onto side and rider flew/walked back during incident
+    expect(maxTipRad).toBeGreaterThan(1.1);
+    expect(maxRiderOffset).toBeGreaterThan(0.8);
+    expect(sawWalkSwing).toBe(true);
+
+    // After remounting, bike is upright, seated rider is back, and cooldown protects pull-away
+    expect(Math.abs(motor.pitchGroup!.rotation.z)).toBeLessThan(0.05);
+    expect(seatedRiderGroup.visible).toBe(true);
+    expect(riderGroup.visible).toBe(false);
+    expect(knockDownTrafficMotorcyclist(motor, -36.5, -21.0, 8.0)).toBe(false);
+
+    // Motorcycle resumes cruising forward cleanly after remount
+    const remountedZ = motor.root.position.z;
+    for (let step = 0; step < 45; step += 1) {
+      stepStreetTraffic([motor], 1 / 30);
+    }
+    expect(motor.currentSpeed).toBeGreaterThan(3.0);
+    expect(motor.root.position.z).toBeGreaterThan(remountedZ + 2.0);
+  });
+
+  it('wires both seated and articulated dismounted rider rigs onto every CourtyardLivingWorld traffic motorcycle', () => {
+    const living = buildCourtyardLivingWorld(false);
+    const motors = living.trafficAgents.filter((a) => a.kind === 'MOTOR');
+    expect(motors.length).toBeGreaterThanOrEqual(6);
+    for (const m of motors) {
+      expect(m.seatedRiderGroup).toBeDefined();
+      expect(m.seatedRiderGroup?.visible).toBe(true);
+      expect(m.riderGroup).toBeDefined();
+      expect(m.riderGroup?.visible).toBe(false);
+      expect(m.riderLimbs?.bodyPivot).toBeDefined();
+      expect(m.riderLimbs?.leftLeg).toBeDefined();
+      expect(m.riderLimbs?.rightArm).toBeDefined();
+      expect(m.riderState).toBe('RIDING');
+    }
+    living.dispose();
   });
 });

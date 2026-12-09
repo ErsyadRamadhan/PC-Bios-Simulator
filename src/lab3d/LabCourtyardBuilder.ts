@@ -69,6 +69,7 @@ import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import {
+  knockDownTrafficMotorcyclist,
   resolveCarObbAgainstTraffic,
   resolvePlayerAgainstTraffic,
   stepStreetTraffic,
@@ -108,6 +109,14 @@ export interface LabCourtyardHandle {
     car: CarObb2D,
     carGroundY: number
   ) => TrafficCollisionResult;
+  knockDownTrafficMotorNearPoint?: (
+    worldX: number,
+    worldZ: number,
+    dirX: number,
+    dirZ: number,
+    impactSpeed: number,
+    maxRange?: number
+  ) => { agentId: string; x: number; y: number; z: number } | null;
   getInteractiveNpcs: () => InteractiveNpcSnapshot[];
   interactWithNpc: (npcId: string, ctx: NpcInteractContext) => NpcInteractOutcome | null;
   punchNpc: (
@@ -4685,6 +4694,50 @@ export function buildLabCourtyard(
   ): TrafficCollisionResult =>
     resolveCarObbAgainstTraffic(car, carGroundY, allTrafficAgents);
 
+  const knockDownTrafficMotorNearPoint = (
+    worldX: number,
+    worldZ: number,
+    dirX: number,
+    dirZ: number,
+    impactSpeed: number,
+    maxRange = 2.65
+  ): { agentId: string; x: number; y: number; z: number } | null => {
+    let bestIdx = -1;
+    let bestDist = maxRange;
+    for (let i = 0; i < allTrafficAgents.length; i += 1) {
+      const a = allTrafficAgents[i];
+      if (a.kind !== 'MOTOR' || (a.riderState ?? 'RIDING') !== 'RIDING') continue;
+      const dx = a.root.position.x - worldX;
+      const dz = a.root.position.z - worldZ;
+      const dist = Math.hypot(dx, dz);
+      if (dist < bestDist) {
+        if (dist > 0.35) {
+          const dot = (dx * dirX + dz * dirZ) / dist;
+          if (dot < 0.2) continue;
+        }
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0) return null;
+    const target = allTrafficAgents[bestIdx];
+    const ok = knockDownTrafficMotorcyclist(
+      target,
+      worldX,
+      worldZ,
+      impactSpeed,
+      dirX * impactSpeed,
+      dirZ * impactSpeed
+    );
+    if (!ok) return null;
+    return {
+      agentId: target.id,
+      x: target.root.position.x,
+      y: target.root.position.y + 1.1,
+      z: target.root.position.z,
+    };
+  };
+
   return {
     group,
     interactables,
@@ -4693,6 +4746,7 @@ export function buildLabCourtyard(
     update,
     resolveTrafficCollision,
     resolveCarTrafficCollision,
+    knockDownTrafficMotorNearPoint,
     getInteractiveNpcs: livingWorld.getInteractiveNpcs,
     interactWithNpc: livingWorld.interactWithNpc,
     punchNpc: livingWorld.punchNpc,

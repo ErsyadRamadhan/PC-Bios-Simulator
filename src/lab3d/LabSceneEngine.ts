@@ -103,6 +103,7 @@ import { createHeldLabItems, type HeldLabItemsHandle } from './HeldLabItemModels
 import {
   createFirstPersonEmoteHands,
   type FirstPersonEmoteHandsHandle,
+  type FirstPersonHandsContext,
 } from './FirstPersonEmoteHands';
 import { GameFeelController } from './GameFeelController';
 import {
@@ -118,7 +119,11 @@ import { createSharedLabTextures } from './proceduralTextures';
 import { ProjectorBeamSampler } from './projectorBeamSampler';
 import { isPcMirrorMediaKey } from './youtubeUtils';
 import { buildLabRoom } from './RoomBuilder';
-import { RemoteAvatarManager, computeAvatarFloorY } from './RemoteAvatarManager';
+import {
+  RemoteAvatarManager,
+  computeAvatarFloorY,
+  pickAvatarVariant,
+} from './RemoteAvatarManager';
 import { ThirdPersonCameraController } from './ThirdPersonCameraController';
 import {
   DRIVABLE_BIKE_LABELS,
@@ -1388,7 +1393,10 @@ export class LabSceneEngine {
       this.heldBetuahOrderSlipHandle.group.visible = false;
       this.camera.add(this.heldBetuahOrderSlipHandle.group);
 
-      this.firstPersonEmoteHands = createFirstPersonEmoteHands();
+      const initialFpVariant = pickAvatarVariant(
+        useMultiplayerStore.getState().playerId || 'local-player'
+      );
+      this.firstPersonEmoteHands = createFirstPersonEmoteHands({ variant: initialFpVariant });
       this.camera.add(this.firstPersonEmoteHands.group);
 
       this.roomHandle.applyQuality(useLabStore.getState().graphicsQuality);
@@ -8883,26 +8891,81 @@ export class LabSceneEngine {
       }
 
       this.updateHeldUsbPose(nowMs, lab.heldUsbPcId, lab.heldCabinetItem, lab.heldAcRemote);
-      const showFpEmoteHands =
-        !this.isFlatFocusActive &&
-        !this.lastTppHideFpViewmodel &&
-        (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
-        lab.heldUsbPcId === null &&
-        lab.heldCabinetItem === null &&
-        !lab.heldAcRemote &&
-        lab.heldBetuahFood === null &&
-        lab.heldBetuahOrderSlip === null &&
-        !lab.locatorOpen &&
-        !lab.hardwareModalOpen &&
-        !lab.projectorModalOpen &&
-        !lab.acModalOpen &&
-        !lab.serverCiscoModalOpen &&
-        !lab.betuahDjModalOpen &&
-        !lab.betuahCashierModalOpen &&
-        !lab.betuahFridgeModalOpen &&
-        !lab.betuahOrderSlipModalOpen &&
-        !lab.betuahTvModalOpen &&
-        lab.lecturerModal === null;
+      const mpLocalFp = useMultiplayerStore.getState();
+      const desiredFpVariant = pickAvatarVariant(mpLocalFp.playerId || 'local-player');
+      if (
+        this.firstPersonEmoteHands &&
+        this.firstPersonEmoteHands.getVariant() !== desiredFpVariant
+      ) {
+        this.firstPersonEmoteHands.setVariant(desiredFpVariant);
+      }
+
+      const hasUiModalOpen =
+        lab.locatorOpen ||
+        lab.hardwareModalOpen ||
+        lab.projectorModalOpen ||
+        lab.acModalOpen ||
+        lab.serverCiscoModalOpen ||
+        lab.betuahDjModalOpen ||
+        lab.betuahCashierModalOpen ||
+        lab.betuahFridgeModalOpen ||
+        lab.betuahOrderSlipModalOpen ||
+        lab.betuahTvModalOpen ||
+        lab.lecturerModal !== null;
+      const isFppBike = Boolean(
+        this.activeBike &&
+          lab.cameraMode === 'FPS' &&
+          !this.isFlatFocusActive &&
+          lab.interactionMode === 'ROAMING' &&
+          !hasUiModalOpen &&
+          !lab.playerWasted
+      );
+      const holdingRightItem =
+        !this.activeBike &&
+        !this.activeCar &&
+        (lab.heldUsbPcId !== null ||
+          lab.heldCabinetItem !== null ||
+          lab.heldAcRemote ||
+          lab.heldBetuahFood !== null ||
+          lab.heldBetuahOrderSlip !== null);
+      const showFpHands =
+        isFppBike ||
+        (!this.isFlatFocusActive &&
+          !this.lastTppHideFpViewmodel &&
+          !hasUiModalOpen &&
+          !lab.playerWasted &&
+          !this.activeCar &&
+          (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT'));
+
+      const moveInputMag = Math.min(
+        1,
+        Math.hypot(
+          (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0) + this.virtualStrafe,
+          (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0) + this.virtualForward
+        )
+      );
+      const isSprintingNow =
+        (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) && moveInputMag > 0.1;
+
+      const fpHandsContext: FirstPersonHandsContext = isFppBike && this.activeBike
+        ? {
+            ridingBike: true,
+            bikeSteer: this.activeBike.physics.steerSmoothed,
+            moveSpeedNorm: Math.min(1, Math.abs(this.activeBike.physics.speed) / 14),
+          }
+        : {
+            moveSpeedNorm: isSprintingNow ? moveInputMag : moveInputMag * 0.58,
+            isSprinting: isSprintingNow,
+            isAirborne: this.isAirborne,
+            holdingRightItem,
+            showRoamingHands:
+              lab.interactionMode === 'ROAMING' &&
+              !this.activeBike &&
+              !this.activeCar &&
+              !holdingRightItem &&
+              lab.activeEmote !== 'SIT_CHILL',
+          };
+
       const activeLocalPunch =
         this.localPunchTimerSec > 0 && !lab.playerWasted && !this.activeBike && !this.activeCar
           ? {
@@ -8914,9 +8977,10 @@ export class LabSceneEngine {
       this.firstPersonEmoteHands?.update(
         nowMs,
         dtSec,
-        lab.activeEmote,
-        showFpEmoteHands,
-        activeLocalPunch
+        isFppBike ? null : lab.activeEmote,
+        showFpHands,
+        activeLocalPunch,
+        fpHandsContext
       );
       const feelOut = this.gameFeel.update(dtSec);
       if (lab.playerWasted) {

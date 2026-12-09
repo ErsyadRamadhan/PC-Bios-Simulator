@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { getWorkstationSlot } from './labLayout';
-import { createFirstPersonEmoteHands } from './FirstPersonEmoteHands';
+import {
+  computeCharacterArmAlignTransform,
+  createFirstPersonEmoteHands,
+  filterSkinnedMeshToArmSide,
+} from './FirstPersonEmoteHands';
 import {
   BETUAH_SEATED_EYE_HEIGHT,
   RemoteAvatarManager,
@@ -352,5 +356,168 @@ describe('RemoteAvatarManager realistic human avatars', () => {
     for (let i = 0; i < 14; i += 1) progMgr.update(0.05);
     expect(labelSprite.position.y).toBeCloseTo(1.76, 2);
     progMgr.dispose();
+  });
+
+  it('extracts per-side character arm triangles, aligns A-pose & T-pose skeletons, punches forward (-Z), and supports FPP roaming/held/bike hands', () => {
+    // 1. Verify filterSkinnedMeshToArmSide isolates only requested arm side without mutating source geometry
+    const spineBone = new THREE.Bone();
+    spineBone.name = 'Spine2';
+    const rightHandBone = new THREE.Bone();
+    rightHandBone.name = 'RightHand';
+    const leftHandBone = new THREE.Bone();
+    leftHandBone.name = 'LeftHand';
+    spineBone.add(rightHandBone, leftHandBone);
+
+    const srcGeo = new THREE.BufferGeometry();
+    // 9 vertices -> 3 triangles: tri 0 = Spine2 (torso), tri 1 = RightHand, tri 2 = LeftHand
+    srcGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array(9 * 3), 3)
+    );
+    srcGeo.setAttribute(
+      'skinIndex',
+      new THREE.Uint16BufferAttribute(
+        [
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+          2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0,
+        ],
+        4
+      )
+    );
+    srcGeo.setAttribute(
+      'skinWeight',
+      new THREE.Float32BufferAttribute(
+        [
+          1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+          1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+          1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+        ],
+        4
+      )
+    );
+    srcGeo.setIndex([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+
+    const mat = new THREE.MeshStandardMaterial();
+    const rightMesh = new THREE.SkinnedMesh(srcGeo, mat);
+    rightMesh.bind(new THREE.Skeleton([spineBone, rightHandBone, leftHandBone]));
+    const keptRight = filterSkinnedMeshToArmSide(rightMesh, 'right', false, 0.35);
+    expect(keptRight).toBe(1);
+    expect(rightMesh.geometry).not.toBe(srcGeo);
+    expect(srcGeo.getIndex()!.count).toBe(9); // original template geometry untouched
+
+    const leftMesh = new THREE.SkinnedMesh(srcGeo, mat);
+    leftMesh.bind(new THREE.Skeleton([spineBone, rightHandBone, leftHandBone]));
+    const keptLeft = filterSkinnedMeshToArmSide(leftMesh, 'left', false, 0.35);
+    expect(keptLeft).toBe(1);
+    expect(rightMesh.frustumCulled).toBe(false);
+    srcGeo.dispose();
+    rightMesh.geometry.dispose();
+    leftMesh.geometry.dispose();
+    mat.dispose();
+
+    // 2. Verify computeCharacterArmAlignTransform maps both A-pose and T-pose arms identically to canonical +Y frame
+    const makeMockSkeleton = (aPose: boolean) => {
+      const root = new THREE.Group();
+      const addBone = (name: string, x: number, y: number, z: number) => {
+        const b = new THREE.Bone();
+        b.name = name;
+        b.position.set(x, y, z);
+        root.add(b);
+      };
+      if (aPose) {
+        addBone('RightForeArm', -0.31, 1.258, -0.06);
+        addBone('RightHand', -0.45, 1.069, 0.031);
+        addBone('RightHandIndex1', -0.494, 1.001, 0.096);
+        addBone('RightHandPinky1', -0.495, 0.982, 0.022);
+        addBone('RightHandMiddle3', -0.524, 0.921, 0.103);
+      } else {
+        addBone('RightForeArm', -0.395, 1.454, -0.022);
+        addBone('RightHand', -0.652, 1.446, -0.022);
+        addBone('RightHandIndex1', -0.74, 1.442, -0.005);
+        addBone('RightHandPinky1', -0.729, 1.441, -0.059);
+        addBone('RightHandMiddle3', -0.807, 1.44, -0.022);
+      }
+      return root;
+    };
+
+    for (const aPose of [true, false]) {
+      const skel = makeMockSkeleton(aPose);
+      const align = computeCharacterArmAlignTransform(skel, 'right', 0.098);
+      expect(align).not.toBeNull();
+      const holder = new THREE.Group();
+      holder.position.copy(align!.position);
+      holder.quaternion.copy(align!.quaternion);
+      holder.add(skel);
+      holder.updateMatrixWorld(true);
+
+      const wristWorld = new THREE.Vector3().setFromMatrixPosition(
+        skel.getObjectByName('RightHand')!.matrixWorld
+      );
+      const foreWorld = new THREE.Vector3().setFromMatrixPosition(
+        skel.getObjectByName('RightForeArm')!.matrixWorld
+      );
+      const mid3World = new THREE.Vector3().setFromMatrixPosition(
+        skel.getObjectByName('RightHandMiddle3')!.matrixWorld
+      );
+      expect(wristWorld.x).toBeCloseTo(0, 3);
+      expect(wristWorld.y).toBeCloseTo(0.098, 3);
+      expect(wristWorld.z).toBeCloseTo(0, 3);
+      const armDir = mid3World.sub(foreWorld).normalize();
+      expect(armDir.y).toBeGreaterThan(0.99);
+    }
+
+    // 3. Verify setVariant, forward punch orientation (-X pitch -> fist points forward -Z), roaming, held-item & bike hands
+    const fpHands = createFirstPersonEmoteHands({ variant: 'male', autoLoadGlb: false });
+    expect(fpHands.getVariant()).toBe('male');
+    fpHands.setVariant('female');
+    expect(fpHands.getVariant()).toBe('female');
+
+    const rightArm = fpHands.group.getObjectByName('FPEmoteArm-right')!;
+    const leftArm = fpHands.group.getObjectByName('FPEmoteArm-left')!;
+
+    for (const combo of [0, 1, 2] as const) {
+      fpHands.update(1000, 0.03, null, true, { active: true, progress: 0.34, combo });
+      expect(fpHands.group.visible).toBe(true);
+      expect(rightArm.rotation.x).toBeLessThan(-0.7);
+      expect(leftArm.rotation.x).toBeLessThan(-0.7);
+    }
+
+    // Roaming on foot shows subtle lower-corner hands
+    fpHands.update(1200, 0.05, null, true, null, {
+      showRoamingHands: true,
+      moveSpeedNorm: 0.6,
+      isSprinting: false,
+      isAirborne: false,
+    });
+    expect(fpHands.group.visible).toBe(true);
+    expect(rightArm.visible).toBe(true);
+    expect(leftArm.visible).toBe(true);
+
+    // Holding right-hand item shows right hand only
+    fpHands.update(1300, 0.05, null, true, null, {
+      holdingRightItem: true,
+      moveSpeedNorm: 0.3,
+    });
+    expect(fpHands.group.visible).toBe(true);
+    expect(rightArm.visible).toBe(true);
+    expect(leftArm.visible).toBe(false);
+
+    // Riding motorcycle in FPP shows both hands gripping handlebars
+    fpHands.update(1400, 0.05, null, true, null, {
+      ridingBike: true,
+      bikeSteer: 0.4,
+      moveSpeedNorm: 0.7,
+    });
+    expect(fpHands.group.visible).toBe(true);
+    expect(rightArm.visible).toBe(true);
+    expect(leftArm.visible).toBe(true);
+
+    // Hidden cleanly when visible === false
+    for (let i = 0; i < 20; i += 1) {
+      fpHands.update(1500 + i * 30, 0.05, null, false, null, null);
+    }
+    expect(fpHands.group.visible).toBe(false);
+    fpHands.dispose();
   });
 });

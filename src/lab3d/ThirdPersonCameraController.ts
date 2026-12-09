@@ -24,6 +24,7 @@ import {
   getCourtyardGroundY,
   type AabbCollider2D,
 } from './labLayout';
+import { queryBandungCollidersNear } from './BandungRoadNetwork';
 
 export interface CameraCollisionContext {
   location: WorldLocation;
@@ -433,6 +434,24 @@ export class ThirdPersonCameraController {
           dx,
           dz,
           COURTYARD_WC_DOOR_COLLIDERS[i],
+          CAMERA_COLLISION_PADDING
+        );
+        if (hitT < bestT) bestT = hitT;
+      }
+
+      // Bandung Dago–Dipati Ukur city buildings & outer roadblocks (O(1) spatial hash lookup)
+      const bandungCols = queryBandungCollidersNear(
+        (ox + tx) * 0.5,
+        (oz + tz) * 0.5,
+        Math.hypot(dx, dz) * 0.5 + 14
+      );
+      for (let i = 0; i < bandungCols.length; i += 1) {
+        const hitT = intersectSegmentAabb2D(
+          ox,
+          oz,
+          dx,
+          dz,
+          bandungCols[i],
           CAMERA_COLLISION_PADDING
         );
         if (hitT < bestT) bestT = hitT;

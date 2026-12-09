@@ -17,6 +17,7 @@ import {
   type BandungNodeId,
 } from './BandungRoadNetwork';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
+import { ThirdPersonCameraController } from './ThirdPersonCameraController';
 import { COURTYARD_UPPER_Y, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
 
 describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
@@ -259,6 +260,20 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       }
     }
 
+    // Verify Bandung buildings, roofs, and roadside trees cast crisp sunlit shadows
+    for (const shadowCasterName of [
+      'BandungBuildings_RUKO',
+      'BandungBuildings_HOUSE',
+      'BandungBuildings_CAMPUS',
+      'BandungRoofs_TerracottaHipped',
+      'BandungRoofs_FlatConcrete',
+      'BandungRoadsideTreeTrunks',
+      'BandungRoadsideTreeCrowns',
+    ]) {
+      const obj = handle.group.getObjectByName(shadowCasterName);
+      expect(obj?.castShadow, `${shadowCasterName} must cast shadows`).toBe(true);
+    }
+
     // Roads + sidewalks + curbs + markings + 5 building archetypes + 2 roofs + trim + lamps + trees + signs + barriers stay lightweight
     expect(meshCount).toBeGreaterThan(14);
     expect(meshCount).toBeLessThan(85);
@@ -266,5 +281,66 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(BANDUNG_ROADS.length).toBeGreaterThanOrEqual(20);
 
     expect(() => handle.dispose()).not.toThrow();
+  });
+
+  it('prevents ThirdPersonCameraController from clipping through Bandung city buildings', () => {
+    const buildingCol = BANDUNG_CITY_COLLIDERS.find((c) => c.id.startsWith('col-dummy-'));
+    expect(buildingCol).toBeDefined();
+    if (!buildingCol) return;
+
+    const midX = (buildingCol.minX + buildingCol.maxX) * 0.5;
+    // Place player just south of the building (-Z face) looking north (yaw = 0 -> camera sits behind at +Z inside building!)
+    const playerPos = new THREE.Vector3(midX, COURTYARD_UPPER_Y + 1.65, buildingCol.minZ - 0.8);
+    const tpp = new ThirdPersonCameraController();
+    tpp.snap(playerPos, 0, 0, 'TPP', 5.5);
+
+    let res = tpp.update({
+      anchorPos: playerPos,
+      yaw: 0,
+      pitch: 0,
+      roll: 0,
+      cameraMode: 'TPP',
+      tppDistance: 5.5,
+      tppHeight: 0.6,
+      tppSmoothness: 0.5,
+      dtSec: 0.016,
+      collision: {
+        location: 'LAB',
+        playerInLabRoom: false,
+        glassDoorOpen: true,
+        courtyardWcDoorsOpen: [false, false, false, false],
+        betuahFloor: 1,
+        betuahInClub: false,
+        betuahWcDoorOpen: false,
+        betuahClubDoorOpen: false,
+      },
+    });
+    for (let i = 0; i < 20; i += 1) {
+      res = tpp.update({
+        anchorPos: playerPos,
+        yaw: 0,
+        pitch: 0,
+        roll: 0,
+        cameraMode: 'TPP',
+        tppDistance: 5.5,
+        tppHeight: 0.6,
+        tppSmoothness: 0.5,
+        dtSec: 0.016,
+        collision: {
+          location: 'LAB',
+          playerInLabRoom: false,
+          glassDoorOpen: true,
+          courtyardWcDoorsOpen: [false, false, false, false],
+          betuahFloor: 1,
+          betuahInClub: false,
+          betuahWcDoorOpen: false,
+          betuahClubDoorOpen: false,
+        },
+      });
+    }
+
+    // Camera must be pulled in cleanly before penetrating the building wall
+    expect(res.effectiveDistance).toBeLessThan(2.2);
+    expect(res.position.z).toBeLessThan(buildingCol.minZ + 0.15);
   });
 });

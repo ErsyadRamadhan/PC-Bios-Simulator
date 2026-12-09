@@ -1052,7 +1052,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       const mesh = new THREE.Mesh(geo, wallMat);
       mesh.name = `BandungBuildings_${kind}`;
       mesh.receiveShadow = true;
-      mesh.castShadow = false;
+      mesh.castShadow = true;
       group.add(mesh);
     }
 
@@ -1077,7 +1077,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       const mesh = new THREE.Mesh(hippedRoofGeo, hippedMat);
       mesh.name = 'BandungRoofs_TerracottaHipped';
       mesh.receiveShadow = true;
-      mesh.castShadow = false;
+      mesh.castShadow = true;
       group.add(mesh);
     }
 
@@ -1102,7 +1102,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       const mesh = new THREE.Mesh(flatRoofGeo, flatMat);
       mesh.name = 'BandungRoofs_FlatConcrete';
       mesh.receiveShadow = true;
-      mesh.castShadow = false;
+      mesh.castShadow = true;
       group.add(mesh);
     }
 
@@ -1112,7 +1112,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       const trimMesh = new THREE.Mesh(trimGeo, trimMat);
       trimMesh.name = 'BandungBuildings_ArchTrim';
       trimMesh.receiveShadow = true;
-      trimMesh.castShadow = false;
+      trimMesh.castShadow = true;
       group.add(trimMesh);
     }
   }
@@ -1269,6 +1269,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     );
     const poleInst = new THREE.InstancedMesh(lPoleGeo, poleMat, lampTransforms.length);
     poleInst.name = 'BandungStreetLampPoles';
+    poleInst.castShadow = true;
     poleInst.frustumCulled = false;
     const headInst = new THREE.InstancedMesh(lHeadGeo, lHeadMat, lampTransforms.length);
     headInst.name = 'BandungStreetLampHeads';
@@ -1341,9 +1342,13 @@ export function buildBandungCityMap(): BandungCityMapHandle {
 
     const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeTransforms.length);
     trunkInst.name = 'BandungRoadsideTreeTrunks';
+    trunkInst.castShadow = true;
+    trunkInst.receiveShadow = true;
     trunkInst.frustumCulled = false;
     const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, treeTransforms.length);
     crownInst.name = 'BandungRoadsideTreeCrowns';
+    crownInst.castShadow = true;
+    crownInst.receiveShadow = true;
     crownInst.frustumCulled = false;
     const planterInst = new THREE.InstancedMesh(planterGeo, planterMat, treeTransforms.length);
     planterInst.name = 'BandungRoadsideTreePlanters';

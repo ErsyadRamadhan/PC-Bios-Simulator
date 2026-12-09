@@ -92,6 +92,37 @@ class SoundEngine {
   private engineRevGain: GainNode | null = null;
   private engineMasterFilter: BiquadFilterNode | null = null;
   private engineMasterGain: GainNode | null = null;
+  private masterLimiter: DynamicsCompressorNode | null = null;
+  private masterLimiterCtx: AudioContext | null = null;
+
+  /**
+   * Master headroom safety limiter (-2 dB threshold, 12:1 ratio) preventing
+   * summed engine + crash + horn + foley channels from clipping past 0 dBFS.
+   * Gracefully falls back to `ctx.destination` in headless mocks without compressor support.
+   */
+  private getMasterOutput(ctx: AudioContext): AudioNode {
+    if (this.masterLimiter && this.masterLimiterCtx === ctx) {
+      return this.masterLimiter;
+    }
+    if (typeof ctx.createDynamicsCompressor !== 'function') {
+      return ctx.destination;
+    }
+    try {
+      const comp = ctx.createDynamicsCompressor();
+      const now = ctx.currentTime;
+      comp.threshold.setValueAtTime(-2, now);
+      comp.knee.setValueAtTime(6, now);
+      comp.ratio.setValueAtTime(12, now);
+      comp.attack.setValueAtTime(0.003, now);
+      comp.release.setValueAtTime(0.15, now);
+      comp.connect(ctx.destination);
+      this.masterLimiter = comp;
+      this.masterLimiterCtx = ctx;
+      return comp;
+    } catch {
+      return ctx.destination;
+    }
+  }
 
   private getVolume(): number {
     const { audioMuted, audioVolume } = useLabStore.getState();
@@ -1087,7 +1118,7 @@ class SoundEngine {
       idleGain.connect(masterFilter);
       revGain.connect(masterFilter);
       masterFilter.connect(masterGain);
-      masterGain.connect(ctx.destination);
+      masterGain.connect(this.getMasterOutput(ctx));
 
       idleSrc.start(now, idleSrc.loopStart);
       revSrc.start(now, revSrc.loopStart);
@@ -1402,7 +1433,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, now + playDur);
 
       src.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getMasterOutput(ctx));
       src.start(now, sample.onsetSec, playDur + 0.03);
 
       // Subtle low-end chassis weight punch on medium/heavy crashes
@@ -1416,7 +1447,7 @@ class SoundEngine {
         subGain.gain.linearRampToValueAtTime(0.14 * clamped * vol, now + 0.008);
         subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
         subOsc.connect(subGain);
-        subGain.connect(ctx.destination);
+        subGain.connect(this.getMasterOutput(ctx));
         subOsc.start(now);
         subOsc.stop(now + 0.22);
       }
@@ -1659,7 +1690,7 @@ class SoundEngine {
     osc1.connect(filter);
     osc2.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getMasterOutput(ctx));
 
     osc1.start(now);
     osc2.start(now);
@@ -1927,7 +1958,7 @@ class SoundEngine {
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(Math.min(1, 0.88 * vol), now);
       src.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getMasterOutput(ctx));
       src.start(now, this.wastedSample.onsetSec);
       return;
     }

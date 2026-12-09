@@ -981,7 +981,7 @@ export function buildLabCourtyard(
   courtyardSun.shadow.camera.top = 38;
   courtyardSun.shadow.camera.bottom = -38;
   courtyardSun.shadow.bias = -0.00035;
-  courtyardSun.shadow.normalBias = 0.02;
+  courtyardSun.shadow.normalBias = 0.035;
   courtyardSun.shadow.radius = 2.6;
   group.add(courtyardSun);
   group.add(courtyardSun.target);

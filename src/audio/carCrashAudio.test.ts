@@ -202,4 +202,40 @@ describe('Open-source CC0 Car Crash Audio', () => {
       globalThis.fetch = prevFetch;
     }
   });
+
+  it('routes high-energy vehicle audio through the master DynamicsCompressor safety limiter when supported', () => {
+    const internal = soundEngine as unknown as {
+      ctx: AudioContext | null;
+      masterLimiter: DynamicsCompressorNode | null;
+      masterLimiterCtx: AudioContext | null;
+      getMasterOutput: (ctx: AudioContext) => AudioNode;
+    };
+    const prevLimiter = internal.masterLimiter;
+    const prevLimiterCtx = internal.masterLimiterCtx;
+    const makeParam = () => ({ setValueAtTime: vi.fn() });
+    const mockComp = {
+      threshold: makeParam(),
+      knee: makeParam(),
+      ratio: makeParam(),
+      attack: makeParam(),
+      release: makeParam(),
+      connect: vi.fn(),
+    };
+    const mockCtx = {
+      currentTime: 0,
+      destination: { kind: 'dest' },
+      createDynamicsCompressor: vi.fn(() => mockComp),
+    } as unknown as AudioContext;
+
+    try {
+      const out = internal.getMasterOutput(mockCtx);
+      expect(out).toBe(mockComp);
+      expect(mockComp.threshold.setValueAtTime).toHaveBeenCalledWith(-2, 0);
+      expect(mockComp.ratio.setValueAtTime).toHaveBeenCalledWith(12, 0);
+      expect(mockComp.connect).toHaveBeenCalledWith(mockCtx.destination);
+    } finally {
+      internal.masterLimiter = prevLimiter;
+      internal.masterLimiterCtx = prevLimiterCtx;
+    }
+  });
 });

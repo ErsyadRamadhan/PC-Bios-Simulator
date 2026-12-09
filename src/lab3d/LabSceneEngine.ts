@@ -103,6 +103,7 @@ import {
   createFirstPersonEmoteHands,
   type FirstPersonEmoteHandsHandle,
 } from './FirstPersonEmoteHands';
+import { GameFeelController } from './GameFeelController';
 import {
   createSceneEnvironmentMaps,
   type SceneEnvironmentMaps,
@@ -913,8 +914,10 @@ export class LabSceneEngine {
   private nextReParkedCarSeq = 0;
   private lastCarToggleMs = 0;
   private lastCarCrashMs = 0;
-  private carCrashShakeSec = 0;
-  private carCrashShakeAmp = 0;
+  private readonly gameFeel = new GameFeelController();
+  private webglContextLost = false;
+  private onWebglContextLost: ((e: Event) => void) | null = null;
+  private onWebglContextRestored: (() => void) | null = null;
   private lastRepairCarSeq = 0;
   private wastedSlowMoScale = 1.0;
   private wastedElapsedSec = 0;
@@ -1114,7 +1117,7 @@ export class LabSceneEngine {
       );
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = initQuality !== 'LOW';
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = initQuality !== 'LOW';
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1125,6 +1128,19 @@ export class LabSceneEngine {
       renderer.domElement.style.zIndex = '2';
       renderer.domElement.style.transform = 'translateZ(0)';
       renderer.domElement.style.touchAction = 'none';
+      this.onWebglContextLost = (e: Event) => {
+        e.preventDefault();
+        this.webglContextLost = true;
+      };
+      this.onWebglContextRestored = () => {
+        this.webglContextLost = false;
+        this.shadowDirty = true;
+        if (this.webglRenderer && useLabStore.getState().graphicsQuality !== 'LOW') {
+          this.webglRenderer.shadowMap.needsUpdate = true;
+        }
+      };
+      renderer.domElement.addEventListener('webglcontextlost', this.onWebglContextLost, false);
+      renderer.domElement.addEventListener('webglcontextrestored', this.onWebglContextRestored, false);
       this.container.appendChild(renderer.domElement);
       this.webglRenderer = renderer;
 
@@ -5397,6 +5413,9 @@ export class LabSceneEngine {
           }
           this.jumpLandingStrength = isRagdollActive ? 0 : impactNorm;
           this.jumpLandingTimer = isRagdollActive ? 0 : 0.24;
+          if (!isRagdollActive && impactNorm >= 0.45) {
+            this.gameFeel.trigger('small', impactNorm);
+          }
           if (!isRagdollActive && this.jumpBufferRemainingSec > 0) {
             this.jumpBufferRemainingSec = 0;
             this.jumpPrepRemainingSec = 0.06;
@@ -6626,8 +6645,10 @@ export class LabSceneEngine {
         if (crashEval.applied) {
           this.lastCarCrashMs = nowMs;
           soundEngine.playCarCrashCrunch(crashEval.dentStrength);
-          this.carCrashShakeSec = 0.28;
-          this.carCrashShakeAmp = 0.03 + crashEval.dentStrength * 0.09;
+          this.gameFeel.trigger(
+            crashEval.dentStrength >= 0.55 ? 'large' : 'medium',
+            0.7 + crashEval.dentStrength * 0.5
+          );
           car.physics.speed = -Math.sign(preSignedSpeed || 1) * Math.min(2.6, preSpeed * 0.22);
           if (crashEval.cabinDamage > 0 && !storeNow.playerWasted) {
             storeNow.applyPlayerDamage(crashEval.cabinDamage, 'Benturan Keras di Dalam Mobil');
@@ -6727,8 +6748,10 @@ export class LabSceneEngine {
       -0.24,
       0.24
     );
-    car.slopePitchX = THREE.MathUtils.lerp(car.slopePitchX, targetSlopePitch, Math.min(1, dtSec * 10));
-    car.groundY = THREE.MathUtils.lerp(car.groundY, nextGroundY, Math.min(1, dtSec * 14));
+    const carSlopeAlpha = 1 - Math.exp(-10 * dtSec);
+    const carGroundAlpha = 1 - Math.exp(-14 * dtSec);
+    car.slopePitchX = THREE.MathUtils.lerp(car.slopePitchX, targetSlopePitch, carSlopeAlpha);
+    car.groundY = THREE.MathUtils.lerp(car.groundY, nextGroundY, carGroundAlpha);
 
     car.visual.root.position.set(nextX, car.groundY, nextZ);
     car.visual.root.rotation.y = car.physics.yaw;
@@ -6763,7 +6786,11 @@ export class LabSceneEngine {
     const speedRatio = Math.min(1, Math.abs(car.physics.speed) / metrics.boostTopSpeed);
     const targetFov = baseRoamingFov + speedRatio * (step.boosting ? 9.5 : 5.0);
     if (Math.abs(this.camera.fov - targetFov) > 0.03) {
-      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dtSec * 7));
+      this.camera.fov = THREE.MathUtils.lerp(
+        this.camera.fov,
+        targetFov,
+        1 - Math.exp(-7 * dtSec)
+      );
       this.camera.updateProjectionMatrix();
     }
 
@@ -6807,15 +6834,6 @@ export class LabSceneEngine {
       this.lastTppShowLocalAvatar = false;
       this.lastTppHideFpViewmodel = true;
       this.lastTppEffectiveDist = camResult.effectiveDistance;
-    }
-
-    if (this.carCrashShakeSec > 0) {
-      this.carCrashShakeSec = Math.max(0, this.carCrashShakeSec - dtSec);
-      const decay = this.carCrashShakeSec / 0.28;
-      const amp = this.carCrashShakeAmp * decay;
-      this.camera.position.x += (Math.random() - 0.5) * 2 * amp;
-      this.camera.position.y += (Math.random() - 0.5) * 1.4 * amp;
-      this.camera.position.z += (Math.random() - 0.5) * 2 * amp;
     }
 
     soundEngine.updateCarEngine(true, speedRatio, step.boosting);
@@ -7279,7 +7297,7 @@ export class LabSceneEngine {
   private updateFallenReParkedBikes(dtSec: number): void {
     if (this.reParkedBikes.length === 0) return;
     const lab = useLabStore.getState();
-    const tipAlpha = Math.min(1, dtSec * 8.5);
+    const tipAlpha = 1 - Math.exp(-8.5 * dtSec);
     const slideDamp = Math.exp(-6.5 * dtSec);
 
     for (let i = 0; i < this.reParkedBikes.length; i += 1) {
@@ -8348,18 +8366,25 @@ export class LabSceneEngine {
         showFpEmoteHands,
         activeLocalPunch
       );
+      const feelOut = this.gameFeel.update(dtSec);
       if (lab.playerWasted) {
         this.wastedSlowMoScale = THREE.MathUtils.lerp(
           this.wastedSlowMoScale,
           0.2,
-          Math.min(1, dtSec * 6.5)
+          1 - Math.exp(-6.5 * dtSec)
         );
         this.wastedElapsedSec += dtSec;
       } else {
         this.wastedSlowMoScale = 1.0;
         this.wastedElapsedSec = 0;
       }
-      const worldSimDt = dtSec * this.wastedSlowMoScale;
+      const worldSimDt = dtSec * this.wastedSlowMoScale * feelOut.timeScale;
+      if (lab.interactionMode === 'ROAMING' && feelOut.trauma > 0) {
+        this.camera.position.x += feelOut.offsetX;
+        this.camera.position.y += feelOut.offsetY;
+        this.camera.position.z += feelOut.offsetZ;
+        this.camera.rotation.z += feelOut.rollRad;
+      }
       this.updateBetuahFoods(worldSimDt);
       this.updateFallenReParkedBikes(worldSimDt);
       for (let i = 0; i < this.reParkedCars.length; i += 1) {
@@ -8853,8 +8878,10 @@ export class LabSceneEngine {
               if (crashEval.applied) {
                 this.lastCarCrashMs = nowMs;
                 soundEngine.playCarCrashCrunch(crashEval.dentStrength);
-                this.carCrashShakeSec = 0.3;
-                this.carCrashShakeAmp = 0.04 + crashEval.dentStrength * 0.1;
+                this.gameFeel.trigger(
+                  crashEval.dentStrength >= 0.5 ? 'large' : 'medium',
+                  0.75 + crashEval.dentStrength * 0.5
+                );
                 if (trafficRes.hit.crashCarId) {
                   const contactOnPlayer = computeClosestPointOnCarObb(
                     carX,
@@ -9147,10 +9174,12 @@ export class LabSceneEngine {
         this.webglRenderer.info.reset();
       }
       const tRenderStart = profActive ? performance.now() : 0;
-      if (this.postProcess) {
-        this.postProcess.render(bypassPostForCutout);
-      } else {
-        this.webglRenderer?.render(this.scene, this.camera);
+      if (!this.webglContextLost) {
+        if (this.postProcess) {
+          this.postProcess.render(bypassPostForCutout);
+        } else {
+          this.webglRenderer?.render(this.scene, this.camera);
+        }
       }
       if (profActive) {
         phaseRenderMs = performance.now() - tRenderStart;
@@ -9383,6 +9412,7 @@ export class LabSceneEngine {
     if (hit) {
       const dmg = getPunchDamage(this.localPunchCombo);
       soundEngine.playPunchImpact(this.localPunchCombo === 2, 0);
+      this.gameFeel.trigger('small', this.localPunchCombo === 2 ? 1.2 : 0.8);
       this.remoteAvatars?.triggerRemoteHitRecoil(
         hit.target.playerId,
         this.localPunchCombo === 2
@@ -9417,6 +9447,7 @@ export class LabSceneEngine {
         );
         if (effect) {
           soundEngine.playPunchImpact(this.localPunchCombo === 2, 0);
+          this.gameFeel.trigger('small', this.localPunchCombo === 2 ? 1.2 : 0.8);
           lab.recordMeleeHitFeedback(effect.displayName, dmg, this.localPunchCombo);
           this.playSpatialNpcVoice(effect, 'direct');
           if (effect.counterDamage > 0 && !lab.playerWasted) {
@@ -9917,6 +9948,7 @@ export class LabSceneEngine {
     this.ragdollImpactJolt = 0;
     this.ragdollFaceDown = false;
     this.ragdollFovKick = 0;
+    this.gameFeel.reset();
   }
 
   private triggerVehicleRagdoll(hit: TrafficHitEvent): void {
@@ -9961,6 +9993,7 @@ export class LabSceneEngine {
     this.ragdollSeed = ((Math.abs(hit.vehicleZ * 13.7 + hit.speed * 7.3)) % 100) + 1;
     this.ragdollFaceDown = Math.floor(this.ragdollSeed) % 2 === 0;
     this.ragdollFovKick = hit.isCar ? 6.2 : 4.2;
+    this.gameFeel.trigger('large', hit.isCar ? 1.15 : 0.85);
     this.jumpPrepRemainingSec = 0;
     this.jumpBufferRemainingSec = 0;
     this.jumpLandingTimer = 0;
@@ -10052,6 +10085,14 @@ export class LabSceneEngine {
     this.postProcess?.dispose();
     this.sceneEnvs?.dispose();
     this.scene.environment = null;
+    if (this.webglRenderer) {
+      if (this.onWebglContextLost) {
+        this.webglRenderer.domElement.removeEventListener('webglcontextlost', this.onWebglContextLost, false);
+      }
+      if (this.onWebglContextRestored) {
+        this.webglRenderer.domElement.removeEventListener('webglcontextrestored', this.onWebglContextRestored, false);
+      }
+    }
     this.webglRenderer?.dispose();
 
     if (this.webglRenderer?.domElement.parentElement) {

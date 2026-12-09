@@ -213,6 +213,7 @@ export interface TrafficCollisionResult {
   blocked: boolean;
   roofY: number | null;
   hitAgent?: TrafficAgent;
+  hitAgents?: TrafficAgent[];
 }
 
 function hashCooldownOffset(id: string): number {
@@ -887,6 +888,7 @@ export function resolveCarObbAgainstTraffic(
   let rz = car.z;
   let blocked = false;
   let hitAgent: TrafficAgent | undefined;
+  const hitAgents: TrafficAgent[] = [];
 
   for (let pass = 0; pass < 2; pass += 1) {
     let anyPush = false;
@@ -920,12 +922,15 @@ export function resolveCarObbAgainstTraffic(
         blocked = true;
         anyPush = true;
         hitAgent = a;
+        if (!hitAgents.includes(a)) {
+          hitAgents.push(a);
+        }
       }
     }
     if (!anyPush) break;
   }
 
-  return { x: rx, z: rz, blocked, roofY: null, hitAgent };
+  return { x: rx, z: rz, blocked, roofY: null, hitAgent, hitAgents };
 }
 
 /**
@@ -1663,7 +1668,14 @@ export function stepStreetTraffic(
         );
         if (!sat.hit) continue;
 
-        const impactSpeed = a.currentSpeed;
+        const obsSpd = obs.speed ?? 0;
+        const obsVx = -Math.sin(obs.yaw) * obsSpd;
+        const obsVz = -Math.cos(obs.yaw) * obsSpd;
+        const relImpactSpeed = Math.hypot(
+          (a.lateralVelX ?? 0) - obsVx,
+          a.dirZ * a.currentSpeed - obsVz
+        );
+        const impactSpeed = Math.max(a.currentSpeed, relImpactSpeed);
         const contactX = obs.x + (nextX - obs.x) * 0.5;
         const contactZ = obs.z + (nextZ - obs.z) * 0.5;
 

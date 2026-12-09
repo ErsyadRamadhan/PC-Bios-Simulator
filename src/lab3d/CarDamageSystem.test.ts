@@ -306,21 +306,48 @@ describe('CarDamageSystem', () => {
     const found = findNearestWorldCrashableCar(12.2, -19.5, 3.0, true);
     expect(found?.id).toBe('test-traffic-suv-1');
 
-    // Frontal hit (+Z is forward for world carRoot)
-    const impact = damageWorldCarAtPoint('test-traffic-suv-1', 12, -16.5, 11.0);
+    // Frontal hit (+Z is forward for world carRoot) with per-car cooldown (nowMs)
+    const impact = damageWorldCarAtPoint('test-traffic-suv-1', 12, -16.5, 11.0, 1000);
     expect(impact?.applied).toBe(true);
     expect(impact?.nextState.hoodOpenRatio).toBeGreaterThan(0.5);
     expect(found!.crashFx).not.toBeNull();
+
+    // Same car throttled within 240ms cooldown, but a second traffic car 50ms later dents immediately
+    expect(damageWorldCarAtPoint('test-traffic-suv-1', 12, -16.5, 11.0, 1120)).toBeNull();
+
+    const carRoot2 = new THREE.Group();
+    carRoot2.position.set(16, 0, -20);
+    const fbGroup2 = new THREE.Group();
+    const bodyGeo2 = new THREE.BoxGeometry(1.8, 0.9, 4.2, 6, 3, 10);
+    bodyGeo2.translate(0, 0.55, 0);
+    const bodyMesh2 = new THREE.Mesh(bodyGeo2, new THREE.MeshBasicMaterial());
+    fbGroup2.add(bodyMesh2);
+    carRoot2.add(fbGroup2);
+    mgr.registerSlot({
+      carRoot: carRoot2,
+      fallbackGroup: fbGroup2,
+      variant: 'SEDAN',
+      bodyHex: 0xf1f5f9,
+      isTraffic: true,
+      crashId: 'test-traffic-sedan-2',
+    });
+    const impact2 = damageWorldCarAtPoint('test-traffic-sedan-2', 16, -16.5, 9.5, 1050);
+    expect(impact2?.applied).toBe(true);
+    expect(impact2?.nextState.integrity).toBeLessThan(100);
 
     expect(() => updateWorldCrashedCars(0.033)).not.toThrow();
 
     repairWorldCarById('test-traffic-suv-1');
     expect(found!.damageState.integrity).toBe(100);
     expect(found!.damageState.hoodOpenRatio).toBe(0);
+    // Cooldown resets on repair so immediate re-impact succeeds
+    expect(damageWorldCarAtPoint('test-traffic-suv-1', 12, -16.5, 9.5, 1130)?.applied).toBe(true);
 
     mgr.dispose();
     bodyGeo.dispose();
     (bodyMesh.material as THREE.Material).dispose();
+    bodyGeo2.dispose();
+    (bodyMesh2.material as THREE.Material).dispose();
   });
 
   it('keeps front undamaged (no hood pop, no hood smoke, no windshield crack, 0 front vertex dent) on repeated heavy REAR crashes', () => {

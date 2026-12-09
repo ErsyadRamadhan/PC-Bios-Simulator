@@ -4,6 +4,7 @@ import {
   computeBikeCrashDamage,
   computeVehicleHitDamage,
   knockDownTrafficMotorcyclist,
+  resolveCarObbAgainstTraffic,
   resolvePlayerAgainstTraffic,
   stepStreetTraffic,
   type TrafficAgent,
@@ -1062,5 +1063,74 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
 
     expect(sawHit).toBe(true);
     expect(npcCar.currentSpeed).toBe(0);
+  });
+
+  it('reports all collided traffic agents in multi-car pile-ups and uses relative closing speed for slow-traffic bumps', () => {
+    const carA = makeTrafficAgent({
+      id: 'pileup-a',
+      kind: 'CAR',
+      laneX: -37.2,
+      dirZ: 1,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+    });
+    carA.root.position.set(-37.2, 1.18, -20.0);
+
+    const carB = makeTrafficAgent({
+      id: 'pileup-b',
+      kind: 'CAR',
+      laneX: -39.4,
+      dirZ: -1,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+    });
+    carB.root.position.set(-39.4, 1.18, -20.0);
+
+    // Player car wedges between carA and carB simultaneously
+    const res = resolveCarObbAgainstTraffic(
+      { x: -38.3, z: -20.0, yaw: 0, halfWidth: 0.95, halfLength: 2.2 },
+      1.18,
+      [carA, carB]
+    );
+    expect(res.blocked).toBe(true);
+    expect(res.hitAgents?.map((a) => a.id).sort()).toEqual(['pileup-a', 'pileup-b']);
+
+    // Slow traffic car (1.6 m/s south) hitting oncoming player car (6.5 m/s north) -> relative closing speed ~8.1 m/s
+    const slowTraffic = makeTrafficAgent({
+      id: 'slow-traffic-headon',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 1.6,
+      currentSpeed: 1.6,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+      crashCarId: 'crash-slow-traffic-headon',
+    });
+    slowTraffic.root.position.set(-36.5, 1.18, -14.2);
+
+    const oncomingPlayer: TrafficVehicleObstacle = {
+      id: 'active-player-oncoming',
+      x: -36.5,
+      z: -10.0,
+      y: 1.18,
+      yaw: 0, // facing -Z (North, straight into south-bound traffic!)
+      halfWidth: 0.92,
+      halfLength: 2.18,
+      isCar: true,
+      isPlayerOccupied: true,
+      speed: 6.5,
+    };
+
+    const stepRes = stepStreetTraffic(
+      [slowTraffic],
+      1 / 15,
+      { x: oncomingPlayer.x, groundY: 1.18, z: oncomingPlayer.z, isRagdoll: false, inVehicle: true },
+      undefined,
+      [oncomingPlayer]
+    );
+    expect(stepRes.hit).not.toBeNull();
+    expect(stepRes.hit?.crashCarId).toBe('crash-slow-traffic-headon');
+    expect(stepRes.hit?.speed).toBeGreaterThanOrEqual(6.5);
   });
 });

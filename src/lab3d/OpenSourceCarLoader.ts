@@ -241,6 +241,7 @@ export interface WorldCrashableCarEntry {
   crashFx: CarCrashEffectsHandle | null;
   headMat: THREE.MeshStandardMaterial | null;
   tailMat: THREE.MeshStandardMaterial | null;
+  lastImpactMs: number;
 }
 
 const worldCrashableCars = new Map<string, WorldCrashableCarEntry>();
@@ -376,7 +377,7 @@ export function findNearestWorldCrashableCar(
   let best: WorldCrashableCarEntry | null = null;
   let bestDistSq = maxDist * maxDist;
   for (const entry of worldCrashableCars.values()) {
-    if (excludeTaken && !entry.carRoot.visible) continue;
+    if (excludeTaken && !isObjectWorldVisible(entry.carRoot)) continue;
     const parked = parkedCarRegistry.get(entry.id);
     if (excludeTaken && parked?.taken) continue;
     entry.carRoot.updateWorldMatrix(true, false);
@@ -401,10 +402,14 @@ export function damageWorldCarAtPoint(
   id: string,
   otherWorldX: number,
   otherWorldZ: number,
-  impactSpeed: number
+  impactSpeed: number,
+  nowMs?: number
 ): CarImpactEvaluation | null {
   const entry = worldCrashableCars.get(id);
   if (!entry) return null;
+  if (nowMs !== undefined && entry.lastImpactMs > 0 && nowMs - entry.lastImpactMs < 240) {
+    return null;
+  }
 
   entry.carRoot.updateWorldMatrix(true, false);
   entry.carRoot.getWorldPosition(_worldCarPos);
@@ -425,6 +430,9 @@ export function damageWorldCarAtPoint(
   const prevState = entry.damageState;
   const evalRes = evaluateCarImpact(prevState, impactSpeed, hit.zone, hit.localOffsetX);
   if (!evalRes.applied) return evalRes;
+  if (nowMs !== undefined) {
+    entry.lastImpactMs = nowMs;
+  }
 
   const newlyBrokenLamps = getNewlyBrokenLampCorners(prevState, evalRes.nextState);
   entry.damageState = evalRes.nextState;
@@ -494,6 +502,7 @@ export function repairWorldCarById(id: string): void {
   if (entry.recordedImpacts.length === 0 && !entry.crashFx) return;
   entry.damageState = createInitialCarDamageState();
   entry.recordedImpacts.length = 0;
+  entry.lastImpactMs = 0;
   if (entry.bodyGeos.length > 0) repairCarBodyGeometry(entry.bodyGeos);
   if (entry.fallbackGeos.length > 0) repairCarBodyGeometry(entry.fallbackGeos);
   entry.crashFx?.syncDamageVisuals(entry.damageState);
@@ -1166,6 +1175,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
           crashFx: null,
           headMat: null,
           tailMat: null,
+          lastImpactMs: 0,
         });
         registeredCrashIds.push(crashId);
         slotToCrashId.set(slot, crashId);

@@ -12,6 +12,26 @@ export const CAR_CRASH_AUDIO_URLS: Readonly<Record<CarCrashClipKey, string>> = {
 
 export const WASTED_SOUND_URL = '/audio/sfx/gta_wasted.mp3';
 
+export type VehicleEngineClipKey = 'car_idle' | 'car_rev' | 'bike_idle' | 'bike_rev';
+
+/** Verified CC0 1.0 Public Domain real car & motorcycle engine loops (see public/audio/sfx/CREDITS.txt). */
+export const VEHICLE_ENGINE_AUDIO_URLS: Readonly<Record<VehicleEngineClipKey, string>> = {
+  car_idle: '/audio/sfx/car_engine_idle.mp3',
+  car_rev: '/audio/sfx/car_engine_rev.mp3',
+  bike_idle: '/audio/sfx/bike_engine_idle.mp3',
+  bike_rev: '/audio/sfx/bike_engine_rev.mp3',
+};
+
+/** Exact periodic loop specs baked with 0.18s wrap padding on both ends so Web Audio loops with 0ms MP3 gap. */
+const VEHICLE_ENGINE_LOOP_SPEC: Readonly<
+  Record<VehicleEngineClipKey, { padSec: number; periodSec: number }>
+> = {
+  car_idle: { padSec: 0.18, periodSec: 2.4 },
+  car_rev: { padSec: 0.18, periodSec: 2.1 },
+  bike_idle: { padSec: 0.18, periodSec: 2.4 },
+  bike_rev: { padSec: 0.18, periodSec: 2.4 },
+};
+
 /**
  * Scans PCM samples to locate the first real impact transient above `max(threshold, peak * 0.25)`,
  * backing up by `preRollSec` so field recordings with quiet lead-in play with 0ms lag on collision.
@@ -63,6 +83,15 @@ class SoundEngine {
   private carCrashCursor = 0;
   private wastedSample: { buffer: AudioBuffer; onsetSec: number } | null = null;
   private wastedPreloadStarted = false;
+  private engineSamples: Partial<Record<VehicleEngineClipKey, AudioBuffer>> = {};
+  private enginePreloadStarted = false;
+  private engineSampleMode: 'car' | 'bike' | null = null;
+  private engineIdleSrc: AudioBufferSourceNode | null = null;
+  private engineRevSrc: AudioBufferSourceNode | null = null;
+  private engineIdleGain: GainNode | null = null;
+  private engineRevGain: GainNode | null = null;
+  private engineMasterFilter: BiquadFilterNode | null = null;
+  private engineMasterGain: GainNode | null = null;
 
   private getVolume(): number {
     const { audioMuted, audioVolume } = useLabStore.getState();
@@ -96,6 +125,9 @@ class SoundEngine {
     }
     if (!this.carCrashPreloadStarted) {
       this.preloadCarCrashSamples(this.ctx);
+    }
+    if (!this.enginePreloadStarted) {
+      this.preloadVehicleEngineSamples(this.ctx);
     }
 
     return this.ctx;
@@ -902,6 +934,211 @@ class SoundEngine {
       }
       this.bikeEngineGain = null;
     }
+    this.stopEngineSampleNodes();
+  }
+
+  private stopEngineSampleNodes(): void {
+    const stopSrc = (src: AudioBufferSourceNode | null) => {
+      if (!src) return;
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {
+        // ignore
+      }
+    };
+    stopSrc(this.engineIdleSrc);
+    stopSrc(this.engineRevSrc);
+    this.engineIdleSrc = null;
+    this.engineRevSrc = null;
+
+    for (const node of [
+      this.engineIdleGain,
+      this.engineRevGain,
+      this.engineMasterFilter,
+      this.engineMasterGain,
+    ]) {
+      if (!node) continue;
+      try {
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.engineIdleGain = null;
+    this.engineRevGain = null;
+    this.engineMasterFilter = null;
+    this.engineMasterGain = null;
+    this.engineSampleMode = null;
+  }
+
+  /** Preloads & decodes open-source CC0 real car & motorcycle engine loops into RAM for 0-gap playback. */
+  preloadVehicleEngineSamples(existingCtx?: AudioContext): void {
+    if (this.enginePreloadStarted) return;
+    if (
+      typeof window === 'undefined' ||
+      typeof fetch !== 'function' ||
+      /jsdom/i.test(window.navigator?.userAgent ?? '')
+    ) {
+      return;
+    }
+    const ctx = existingCtx ?? this.ctx;
+    if (!ctx) return;
+    this.enginePreloadStarted = true;
+
+    const entries = Object.entries(VEHICLE_ENGINE_AUDIO_URLS) as Array<[VehicleEngineClipKey, string]>;
+    for (const [key, url] of entries) {
+      void fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((arr) => (arr && this.ctx ? this.ctx.decodeAudioData(arr) : null))
+        .then((decoded) => {
+          if (!decoded) return;
+          this.engineSamples[key] = decoded;
+        })
+        .catch(() => {
+          // Graceful fallback to synthesized Web Audio oscillators if offline
+        });
+    }
+  }
+
+  /**
+   * Dual-layer crossfaded real-recording RPM engine (CC0 idle + rev loops with dynamic lowpass filter
+   * and smooth multi-gear pitch cadence). Returns true when real open-source samples are active.
+   */
+  private updateSampledVehicleEngine(
+    mode: 'car' | 'bike',
+    ctx: AudioContext,
+    vol: number,
+    speedRatio: number,
+    boosting: boolean
+  ): boolean {
+    const idleKey: VehicleEngineClipKey = mode === 'car' ? 'car_idle' : 'bike_idle';
+    const revKey: VehicleEngineClipKey = mode === 'car' ? 'car_rev' : 'bike_rev';
+    const idleBuf = this.engineSamples[idleKey];
+    const revBuf = this.engineSamples[revKey];
+    if (!idleBuf || !revBuf) return false;
+
+    // Tear down any legacy fallback oscillator nodes once real open-source samples are ready
+    if (this.bikeEngineOsc || this.bikeEngineSubOsc) {
+      try {
+        this.bikeEngineOsc?.stop();
+        this.bikeEngineOsc?.disconnect();
+        this.bikeEngineSubOsc?.stop();
+        this.bikeEngineSubOsc?.disconnect();
+        this.bikeEngineFilter?.disconnect();
+        this.bikeEngineGain?.disconnect();
+      } catch {
+        // ignore
+      }
+      this.bikeEngineOsc = null;
+      this.bikeEngineSubOsc = null;
+      this.bikeEngineFilter = null;
+      this.bikeEngineGain = null;
+    }
+
+    const now = ctx.currentTime;
+    if (
+      this.engineSampleMode !== mode ||
+      !this.engineIdleSrc ||
+      !this.engineRevSrc ||
+      !this.engineIdleGain ||
+      !this.engineRevGain ||
+      !this.engineMasterFilter ||
+      !this.engineMasterGain
+    ) {
+      this.stopEngineSampleNodes();
+
+      const idleSpec = VEHICLE_ENGINE_LOOP_SPEC[idleKey];
+      const revSpec = VEHICLE_ENGINE_LOOP_SPEC[revKey];
+
+      const idleSrc = ctx.createBufferSource();
+      idleSrc.buffer = idleBuf;
+      idleSrc.loop = true;
+      idleSrc.loopStart = Math.min(idleSpec.padSec, Math.max(0, idleBuf.duration * 0.1));
+      idleSrc.loopEnd = Math.min(
+        Math.max(idleSrc.loopStart + 0.2, idleBuf.duration - 0.02),
+        idleSrc.loopStart + idleSpec.periodSec
+      );
+
+      const revSrc = ctx.createBufferSource();
+      revSrc.buffer = revBuf;
+      revSrc.loop = true;
+      revSrc.loopStart = Math.min(revSpec.padSec, Math.max(0, revBuf.duration * 0.1));
+      revSrc.loopEnd = Math.min(
+        Math.max(revSrc.loopStart + 0.2, revBuf.duration - 0.02),
+        revSrc.loopStart + revSpec.periodSec
+      );
+
+      const idleGain = ctx.createGain();
+      const revGain = ctx.createGain();
+      const masterFilter = ctx.createBiquadFilter();
+      const masterGain = ctx.createGain();
+
+      masterFilter.type = 'lowpass';
+      masterFilter.frequency.setValueAtTime(mode === 'car' ? 1200 : 1500, now);
+      masterFilter.Q.setValueAtTime(0.85, now);
+
+      idleGain.gain.setValueAtTime(0.9, now);
+      revGain.gain.setValueAtTime(0.001, now);
+      masterGain.gain.setValueAtTime(0.001, now);
+
+      idleSrc.connect(idleGain);
+      revSrc.connect(revGain);
+      idleGain.connect(masterFilter);
+      revGain.connect(masterFilter);
+      masterFilter.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      idleSrc.start(now, idleSrc.loopStart);
+      revSrc.start(now, revSrc.loopStart);
+
+      this.engineIdleSrc = idleSrc;
+      this.engineRevSrc = revSrc;
+      this.engineIdleGain = idleGain;
+      this.engineRevGain = revGain;
+      this.engineMasterFilter = masterFilter;
+      this.engineMasterGain = masterGain;
+      this.engineSampleMode = mode;
+    }
+
+    const clampedRatio = Math.min(1, Math.max(0, speedRatio));
+    // Subtle multi-gear cadence on cars so acceleration breathes realistically across gears
+    let rpm = clampedRatio;
+    if (mode === 'car' && clampedRatio > 0.06) {
+      const gearBand = (clampedRatio * 3.1) % 1;
+      rpm = Math.min(1, clampedRatio * 0.72 + gearBand * 0.28 + (boosting ? 0.14 : 0));
+    } else if (boosting) {
+      rpm = Math.min(1, clampedRatio * 0.92 + 0.18);
+    }
+
+    const revMix = Math.min(1, Math.max(0, (rpm - (mode === 'car' ? 0.08 : 0.06)) / 0.72));
+    const idleWeight = Math.cos(revMix * Math.PI * 0.5) * 0.92 + 0.15;
+    const revWeight = Math.sin(revMix * Math.PI * 0.5) * (boosting ? 1.18 : 0.96);
+
+    const idleRate =
+      mode === 'car'
+        ? 0.9 + rpm * (boosting ? 0.54 : 0.42)
+        : 0.92 + rpm * (boosting ? 0.62 : 0.48);
+    const revRate =
+      mode === 'car'
+        ? 0.74 + rpm * (boosting ? 0.9 : 0.7)
+        : 0.8 + rpm * (boosting ? 0.96 : 0.76);
+    const filterFreq =
+      mode === 'car'
+        ? 1150 + rpm * (boosting ? 4600 : 3200)
+        : 1450 + rpm * (boosting ? 5200 : 3800);
+    const targetMasterGain =
+      (mode === 'car'
+        ? 0.14 + rpm * (boosting ? 0.14 : 0.1)
+        : 0.15 + rpm * (boosting ? 0.15 : 0.11)) * vol;
+
+    this.engineIdleSrc.playbackRate.setTargetAtTime(idleRate, now, 0.065);
+    this.engineRevSrc.playbackRate.setTargetAtTime(revRate, now, 0.065);
+    this.engineIdleGain.gain.setTargetAtTime(idleWeight, now, 0.07);
+    this.engineRevGain.gain.setTargetAtTime(revWeight, now, 0.07);
+    this.engineMasterFilter.frequency.setTargetAtTime(filterFreq, now, 0.08);
+    this.engineMasterGain.gain.setTargetAtTime(targetMasterGain, now, 0.07);
+    return true;
   }
 
   updateBikeEngine(active: boolean, speedRatio: number, boosting: boolean): void {
@@ -913,6 +1150,10 @@ class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx) {
       this.stopBikeEngineNodes();
+      return;
+    }
+
+    if (this.updateSampledVehicleEngine('bike', ctx, vol, speedRatio, boosting)) {
       return;
     }
 
@@ -960,7 +1201,7 @@ class SoundEngine {
     this.bikeEngineGain.gain.setTargetAtTime(targetGain, now, 0.07);
   }
 
-  /** Smooth, deep 4-cylinder/V6 automotive engine purr + turbo whine for drivable cars. */
+  /** Smooth, deep 4-cylinder/V6 automotive engine purr + turbo load for drivable cars. */
   updateCarEngine(active: boolean, speedRatio: number, boosting: boolean): void {
     const vol = this.getVolume();
     if (!active || vol <= 0) {
@@ -970,6 +1211,10 @@ class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx) {
       this.stopBikeEngineNodes();
+      return;
+    }
+
+    if (this.updateSampledVehicleEngine('car', ctx, vol, speedRatio, boosting)) {
       return;
     }
 

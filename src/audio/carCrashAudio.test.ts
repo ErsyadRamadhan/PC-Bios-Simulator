@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   CAR_CRASH_AUDIO_URLS,
+  VEHICLE_ENGINE_AUDIO_URLS,
   WASTED_SOUND_URL,
   findAudioBufferOnsetSec,
   soundEngine,
@@ -17,6 +18,12 @@ describe('Open-source CC0 Car Crash Audio', () => {
       expect(bundledKeys.has(`/public${url}`)).toBe(true);
     }
     expect(bundledKeys.has(`/public${WASTED_SOUND_URL}`)).toBe(true);
+
+    const engineUrls = Object.values(VEHICLE_ENGINE_AUDIO_URLS);
+    expect(engineUrls.length).toBe(4);
+    for (const url of engineUrls) {
+      expect(bundledKeys.has(`/public${url}`)).toBe(true);
+    }
   });
 
   it('trims leading silence accurately with safe pre-roll so field recordings hit on frame 0', () => {
@@ -48,15 +55,19 @@ describe('Open-source CC0 Car Crash Audio', () => {
     }).not.toThrow();
   });
 
-  it('preloads crash and wasted audio in a real browser userAgent without infinite ensureContext recursion', () => {
+  it('preloads crash, wasted, and engine audio in a real browser userAgent without infinite ensureContext recursion and drives dual-layer engine loops cleanly', () => {
     const internal = soundEngine as unknown as {
       ctx: AudioContext | null;
       carCrashPreloadStarted: boolean;
       wastedPreloadStarted: boolean;
+      enginePreloadStarted: boolean;
+      engineSamples: Record<string, AudioBuffer>;
     };
     const prevCtx = internal.ctx;
     const prevCrashStarted = internal.carCrashPreloadStarted;
     const prevWastedStarted = internal.wastedPreloadStarted;
+    const prevEngineStarted = internal.enginePreloadStarted;
+    const prevEngineSamples = { ...internal.engineSamples };
     const prevAudioContext = window.AudioContext;
     const prevFetch = globalThis.fetch;
 
@@ -67,6 +78,14 @@ describe('Open-source CC0 Car Crash Audio', () => {
       exponentialRampToValueAtTime: vi.fn(),
       setTargetAtTime: vi.fn(),
     });
+
+    const createdSources: Array<{
+      loop: boolean;
+      loopStart: number;
+      loopEnd: number;
+      start: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+    }> = [];
 
     class StubAudioContext {
       state: AudioContextState = 'running';
@@ -79,29 +98,41 @@ describe('Open-source CC0 Car Crash Audio', () => {
         type: 'sine',
         frequency: makeParam(),
         connect: vi.fn(),
+        disconnect: vi.fn(),
         start: vi.fn(),
         stop: vi.fn(),
       }));
       createGain = vi.fn(() => ({
         gain: makeParam(),
         connect: vi.fn(),
+        disconnect: vi.fn(),
       }));
       createBiquadFilter = vi.fn(() => ({
         type: 'lowpass',
         frequency: makeParam(),
         Q: makeParam(),
         connect: vi.fn(),
+        disconnect: vi.fn(),
       }));
       createBuffer = vi.fn((_ch: number, len: number) => ({
+        duration: len / 44100,
         getChannelData: () => new Float32Array(len),
       }));
-      createBufferSource = vi.fn(() => ({
-        buffer: null,
-        playbackRate: makeParam(),
-        connect: vi.fn(),
-        start: vi.fn(),
-        stop: vi.fn(),
-      }));
+      createBufferSource = vi.fn(() => {
+        const src = {
+          buffer: null,
+          loop: false,
+          loopStart: 0,
+          loopEnd: 0,
+          playbackRate: makeParam(),
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn(),
+        };
+        createdSources.push(src);
+        return src;
+      });
     }
 
     const fetchMock = vi.fn().mockResolvedValue({
@@ -119,6 +150,8 @@ describe('Open-source CC0 Car Crash Audio', () => {
       internal.ctx = null;
       internal.carCrashPreloadStarted = false;
       internal.wastedPreloadStarted = false;
+      internal.enginePreloadStarted = false;
+      internal.engineSamples = {};
       (window as unknown as { AudioContext: unknown }).AudioContext = StubAudioContext;
       globalThis.fetch = fetchMock as unknown as typeof fetch;
 
@@ -127,15 +160,44 @@ describe('Open-source CC0 Car Crash Audio', () => {
         soundEngine.playCarCrashCrunch(0.8);
       }).not.toThrow();
 
-      // 4 car crash MP3s + 1 GTA wasted MP3 = 5 fetches, triggered exactly once
-      expect(fetchMock).toHaveBeenCalledTimes(5);
+      // 4 car crash MP3s + 1 GTA wasted MP3 + 4 vehicle engine loops = 9 fetches, triggered once
+      expect(fetchMock).toHaveBeenCalledTimes(9);
       expect(internal.carCrashPreloadStarted).toBe(true);
       expect(internal.wastedPreloadStarted).toBe(true);
+      expect(internal.enginePreloadStarted).toBe(true);
+
+      // Inject decoded engine loop buffers and verify dual-layer gapless looping for both car & motorcycle
+      const fakeBuf = { duration: 2.76 } as AudioBuffer;
+      internal.engineSamples = {
+        car_idle: fakeBuf,
+        car_rev: { duration: 2.46 } as AudioBuffer,
+        bike_idle: fakeBuf,
+        bike_rev: fakeBuf,
+      };
+      createdSources.length = 0;
+
+      soundEngine.updateCarEngine(true, 0.55, true);
+      expect(createdSources.length).toBe(2);
+      expect(createdSources[0].loop).toBe(true);
+      expect(createdSources[0].loopStart).toBeCloseTo(0.18, 2);
+      expect(createdSources[0].loopEnd).toBeGreaterThan(2.0);
+
+      soundEngine.updateBikeEngine(true, 0.72, false);
+      expect(createdSources.length).toBe(4);
+      expect(createdSources[2].loop).toBe(true);
+      expect(createdSources[3].loop).toBe(true);
+
+      soundEngine.updateBikeEngine(false, 0, false);
+      expect(createdSources[2].stop).toHaveBeenCalled();
+      expect(createdSources[3].stop).toHaveBeenCalled();
     } finally {
+      soundEngine.updateCarEngine(false, 0, false);
       uaSpy.mockRestore();
       internal.ctx = prevCtx;
       internal.carCrashPreloadStarted = prevCrashStarted;
       internal.wastedPreloadStarted = prevWastedStarted;
+      internal.enginePreloadStarted = prevEngineStarted;
+      internal.engineSamples = prevEngineSamples;
       (window as unknown as { AudioContext: unknown }).AudioContext = prevAudioContext;
       globalThis.fetch = prevFetch;
     }

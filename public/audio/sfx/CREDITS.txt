@@ -28,3 +28,21 @@ recordings sourced from Freesound.org:
    - Title: "GTA V Wasted (Death Sound Effect)"
    - Source: https://www.myinstants.com/en/instant/gta-v-wasted/
    - Usage: Fan/educational simulator sound effect
+
+Open-Source Vehicle Engine Loops (CC0 1.0 Universal - Public Domain)
+====================================================================
+
+6. car_engine_idle.mp3
+   - Title: "Vehicle_Car_Peugeot_308_Idle_Exterior_Loop_Mono_02.wav" by Nox_Sound
+   - Source: https://freesound.org/people/Nox_Sound/sounds/522225/
+   - License: CC0 1.0 Universal (Public Domain)
+
+7. car_engine_rev.mp3
+   - Title: "Car Acceleration Inside Car.wav" by alexftw123
+   - Source: https://freesound.org/people/alexftw123/sounds/152661/
+   - License: CC0 1.0 Universal (Public Domain)
+
+8. bike_engine_idle.mp3 & bike_engine_rev.mp3
+   - Title: "Royal Enfield Engine interceptor 650cc start on off idle close perspective" by Singular_Estudio
+   - Source: https://freesound.org/people/Singular_Estudio/sounds/544617/
+   - License: CC0 1.0 Universal (Public Domain)

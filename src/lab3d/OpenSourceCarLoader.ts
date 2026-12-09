@@ -253,6 +253,71 @@ export function getWorldCrashableCars(): WorldCrashableCarEntry[] {
   return Array.from(worldCrashableCars.values());
 }
 
+/**
+ * Resolves a driving car's exact 2D OBB against all visible, non-taken static parked world cars
+ * (campus, street, Unikommart, Betuah, Miracle, Angkot) using a 7.5m broadphase distance cull
+ * so cars never clip into any parked car regardless of whether it has a static AABB in labLayout.
+ */
+export function resolveCarObbAgainstWorldParkedCars<
+  T extends { x: number; z: number; yaw: number; halfWidth: number; halfLength: number }
+>(
+  car: T,
+  obbResolver: (a: T, b: T) => { hit: boolean; pushX: number; pushZ: number }
+): {
+  x: number;
+  z: number;
+  blocked: boolean;
+  hitCarId: string | null;
+  hitCarX: number;
+  hitCarZ: number;
+} {
+  let rx = car.x;
+  let rz = car.z;
+  let blocked = false;
+  let hitCarId: string | null = null;
+  let hitCarX = 0;
+  let hitCarZ = 0;
+  const broadphaseSq = 7.5 * 7.5;
+
+  for (const entry of worldCrashableCars.values()) {
+    if (entry.isTraffic || !entry.carRoot.visible) continue;
+    const parked = parkedCarRegistry.get(entry.id);
+    if (parked?.taken) continue;
+
+    entry.carRoot.updateWorldMatrix(true, false);
+    entry.carRoot.getWorldPosition(_worldCarPos);
+    const dx = rx - _worldCarPos.x;
+    const dz = rz - _worldCarPos.z;
+    if (dx * dx + dz * dz > broadphaseSq) continue;
+
+    entry.carRoot.getWorldQuaternion(_worldCarQuat);
+    _worldCarFwd.set(0, 0, 1).applyQuaternion(_worldCarQuat);
+    const otherYaw = Math.atan2(-_worldCarFwd.x, -_worldCarFwd.z);
+
+    const res = obbResolver(
+      { ...car, x: rx, z: rz },
+      {
+        ...car,
+        x: _worldCarPos.x,
+        z: _worldCarPos.z,
+        yaw: otherYaw,
+        halfWidth: entry.halfWidth,
+        halfLength: entry.halfLength,
+      }
+    );
+    if (res.hit) {
+      rx += res.pushX;
+      rz += res.pushZ;
+      blocked = true;
+      hitCarId = entry.id;
+      hitCarX = _worldCarPos.x;
+      hitCarZ = _worldCarPos.z;
+    }
+  }
+
+  return { x: rx, z: rz, blocked, hitCarId, hitCarX, hitCarZ };
+}
+
 export function getParkedCarRecordedImpacts(id: string): WorldCarImpactRecord[] {
   const entry = worldCrashableCars.get(id);
   return entry ? [...entry.recordedImpacts] : [];

@@ -39,8 +39,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   SEDAN: {
     halfWidth: 0.9,
     halfLength: 2.18,
-    spineOffset: 1.18,
-    spineRadius: 0.74,
+    spineOffset: 1.36,
+    spineRadius: 0.82,
     wheelRadius: 0.33,
     topSpeed: 16.5,
     boostTopSpeed: 25.0,
@@ -58,8 +58,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   HATCHBACK: {
     halfWidth: 0.9,
     halfLength: 2.08,
-    spineOffset: 1.12,
-    spineRadius: 0.72,
+    spineOffset: 1.26,
+    spineRadius: 0.82,
     wheelRadius: 0.34,
     topSpeed: 17.0,
     boostTopSpeed: 25.5,
@@ -77,8 +77,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   SUV: {
     halfWidth: 0.96,
     halfLength: 2.32,
-    spineOffset: 1.26,
-    spineRadius: 0.78,
+    spineOffset: 1.5,
+    spineRadius: 0.82,
     wheelRadius: 0.38,
     topSpeed: 15.8,
     boostTopSpeed: 23.5,
@@ -96,8 +96,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   MPV: {
     halfWidth: 0.91,
     halfLength: 2.22,
-    spineOffset: 1.2,
-    spineRadius: 0.75,
+    spineOffset: 1.4,
+    spineRadius: 0.82,
     wheelRadius: 0.34,
     topSpeed: 15.2,
     boostTopSpeed: 22.5,
@@ -115,8 +115,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   VAN: {
     halfWidth: 0.93,
     halfLength: 2.28,
-    spineOffset: 1.24,
-    spineRadius: 0.76,
+    spineOffset: 1.46,
+    spineRadius: 0.82,
     wheelRadius: 0.35,
     topSpeed: 14.5,
     boostTopSpeed: 21.0,
@@ -337,10 +337,116 @@ export interface CarCollisionMoveResult {
   hitIndoorWall: boolean;
 }
 
+export interface CarObb2D {
+  x: number;
+  z: number;
+  /** Driving yaw in radians where forward = (-sin(yaw), -cos(yaw)), right = (cos(yaw), -sin(yaw)) */
+  yaw: number;
+  halfWidth: number;
+  halfLength: number;
+}
+
+export interface CarObbCollisionResult {
+  hit: boolean;
+  pushX: number;
+  pushZ: number;
+  overlap: number;
+}
+
 /**
- * 3-circle spine collision resolver using true 2D Circle-vs-AABB Minimum Translation Vector (MTV)
- * depenetration so a car slides smoothly along parallel walls/curbs/adjacent cars and NEVER
- * deadlocks forward or reverse, while still solidly blocking walls, buildings, and indoor rooms.
+ * Exact 4-axis 2D Separating Axis Theorem (SAT) Oriented Bounding Box collision solver.
+ * Returns the minimum translation vector pushing `a` cleanly flush outside `b` with zero
+ * nose/door/corner penetration.
+ */
+export function resolveCarObbVsObb(a: CarObb2D, b: CarObb2D): CarObbCollisionResult {
+  const dx = a.x - b.x;
+  const dz = a.z - b.z;
+  const maxR = a.halfLength + a.halfWidth + b.halfLength + b.halfWidth;
+  if (dx * dx + dz * dz >= maxR * maxR) {
+    return { hit: false, pushX: 0, pushZ: 0, overlap: 0 };
+  }
+
+  const aCos = Math.cos(a.yaw);
+  const aSin = Math.sin(a.yaw);
+  const aRx = aCos;
+  const aRz = -aSin;
+  const aFx = -aSin;
+  const aFz = -aCos;
+
+  const bCos = Math.cos(b.yaw);
+  const bSin = Math.sin(b.yaw);
+  const bRx = bCos;
+  const bRz = -bSin;
+  const bFx = -bSin;
+  const bFz = -bCos;
+
+  let minOverlap = Infinity;
+  let bestAxisX = 0;
+  let bestAxisZ = 0;
+
+  const axes: Array<[number, number]> = [
+    [aRx, aRz],
+    [aFx, aFz],
+    [bRx, bRz],
+    [bFx, bFz],
+  ];
+
+  for (let i = 0; i < 4; i += 1) {
+    const ax = axes[i][0];
+    const az = axes[i][1];
+    const distProj = Math.abs(dx * ax + dz * az);
+    const aProj =
+      a.halfWidth * Math.abs(aRx * ax + aRz * az) +
+      a.halfLength * Math.abs(aFx * ax + aFz * az);
+    const bProj =
+      b.halfWidth * Math.abs(bRx * ax + bRz * az) +
+      b.halfLength * Math.abs(bFx * ax + bFz * az);
+    const overlap = aProj + bProj - distProj;
+    if (overlap <= 0) {
+      return { hit: false, pushX: 0, pushZ: 0, overlap: 0 };
+    }
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      bestAxisX = ax;
+      bestAxisZ = az;
+    }
+  }
+
+  // Ensure push vector points from b -> a
+  if (dx * bestAxisX + dz * bestAxisZ < 0) {
+    bestAxisX = -bestAxisX;
+    bestAxisZ = -bestAxisZ;
+  }
+
+  const pushMag = minOverlap + 0.004;
+  return {
+    hit: true,
+    pushX: bestAxisX * pushMag,
+    pushZ: bestAxisZ * pushMag,
+    overlap: minOverlap,
+  };
+}
+
+export function resolveCarObbVsAabb(
+  car: CarObb2D,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number
+): CarObbCollisionResult {
+  return resolveCarObbVsObb(car, {
+    x: (minX + maxX) * 0.5,
+    z: (minZ + maxZ) * 0.5,
+    yaw: 0,
+    halfWidth: (maxX - minX) * 0.5,
+    halfLength: (maxZ - minZ) * 0.5,
+  });
+}
+
+/**
+ * Full-size 2D OBB-vs-AABB SAT car collision resolver matching exact bumper length & body width.
+ * Slides smoothly along parallel walls/curbs without deadlocking forward or reverse, while
+ * solidly blocking walls, buildings, and indoor rooms with zero bumper clipping.
  */
 export function resolveCarMovement3Circle(
   prevX: number,
@@ -352,13 +458,15 @@ export function resolveCarMovement3Circle(
   groundY: number,
   glassDoorOpen: boolean,
   wcDoorsOpen: readonly boolean[],
-  skipColliderIds?: ReadonlySet<string>
+  skipColliderIds?: ReadonlySet<string>,
+  targetLength?: number
 ): CarCollisionMoveResult {
   const m = getCarMetrics(variant);
   const fwdX = -Math.sin(yaw);
   const fwdZ = -Math.cos(yaw);
-  const r = m.spineRadius;
-  const rSq = r * r;
+  const halfWidth = m.halfWidth * 0.92;
+  const halfLength = (targetLength ? targetLength * 0.49 : m.halfLength) * 0.98;
+  const boundR = Math.hypot(halfWidth, halfLength);
 
   let curX = candX;
   let curZ = candZ;
@@ -373,63 +481,40 @@ export function resolveCarMovement3Circle(
     curZ
   );
 
-  const offsets = [0, m.spineOffset, -m.spineOffset];
   for (let pass = 0; pass < 3; pass += 1) {
     let anyPush = false;
-    for (let i = 0; i < offsets.length; i += 1) {
-      const off = offsets[i];
-      let cx = curX + fwdX * off;
-      let cz = curZ + fwdZ * off;
-      for (let j = 0; j < activeColliders.length; j += 1) {
-        const c = activeColliders[j];
-        if (cx + r <= c.minX || cx - r >= c.maxX || cz + r <= c.minZ || cz - r >= c.maxZ) {
-          continue;
-        }
-        const qx = Math.max(c.minX, Math.min(cx, c.maxX));
-        const qz = Math.max(c.minZ, Math.min(cz, c.maxZ));
-        const dx = cx - qx;
-        const dz = cz - qz;
-        const distSq = dx * dx + dz * dz;
-        if (distSq >= rSq) continue;
-
+    for (let j = 0; j < activeColliders.length; j += 1) {
+      const c = activeColliders[j];
+      if (
+        curX + boundR <= c.minX ||
+        curX - boundR >= c.maxX ||
+        curZ + boundR <= c.minZ ||
+        curZ - boundR >= c.maxZ
+      ) {
+        continue;
+      }
+      const res = resolveCarObbVsAabb(
+        { x: curX, z: curZ, yaw, halfWidth, halfLength },
+        c.minX,
+        c.maxX,
+        c.minZ,
+        c.maxZ
+      );
+      if (res.hit) {
         blocked = true;
         anyPush = true;
-        if (distSq > 1e-8) {
-          const dist = Math.sqrt(distSq);
-          const push = r - dist;
-          const px = (dx / dist) * push;
-          const pz = (dz / dist) * push;
-          curX += px;
-          curZ += pz;
-          cx += px;
-          cz += pz;
-        } else {
-          // Circle center is strictly inside the AABB: push out along the shortest escape face
-          const dLeft = cx - c.minX;
-          const dRight = c.maxX - cx;
-          const dTop = cz - c.minZ;
-          const dBottom = c.maxZ - cz;
-          const minFace = Math.min(dLeft, dRight, dTop, dBottom);
-          let px = 0;
-          let pz = 0;
-          if (minFace === dLeft) px = -(dLeft + r);
-          else if (minFace === dRight) px = dRight + r;
-          else if (minFace === dTop) pz = -(dTop + r);
-          else pz = dBottom + r;
-          curX += px;
-          curZ += pz;
-          cx += px;
-          cz += pz;
-        }
+        curX += res.pushX;
+        curZ += res.pushZ;
       }
     }
     if (!anyPush) break;
   }
 
+  const indoorCheckOff = halfLength * 0.85;
   const hitIndoorWall =
     isMotorcyclePositionIndoors(curX, curZ) ||
-    isMotorcyclePositionIndoors(curX + fwdX * m.spineOffset, curZ + fwdZ * m.spineOffset) ||
-    isMotorcyclePositionIndoors(curX - fwdX * m.spineOffset, curZ - fwdZ * m.spineOffset);
+    isMotorcyclePositionIndoors(curX + fwdX * indoorCheckOff, curZ + fwdZ * indoorCheckOff) ||
+    isMotorcyclePositionIndoors(curX - fwdX * indoorCheckOff, curZ - fwdZ * indoorCheckOff);
 
   if (hitIndoorWall) {
     return { x: prevX, z: prevZ, blocked: true, hitIndoorWall: true };

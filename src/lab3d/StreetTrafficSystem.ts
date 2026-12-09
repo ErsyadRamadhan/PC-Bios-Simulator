@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { resolveCarObbVsObb, type CarObb2D } from './DrivableCarController';
 
 export type TrafficVehicleKind = 'CAR' | 'ANGKOT' | 'MOTOR';
 export type TrafficManeuverState = 'CRUISE' | 'AVOID_PLAYER' | 'OVERTAKE';
@@ -289,6 +290,60 @@ export function resolvePlayerAgainstTraffic(
   }
 
   return { x: rx, z: rz, blocked, roofY, hitAgent };
+}
+
+/**
+ * Exact 2D OBB-vs-OBB SAT collision resolver between a player-driven car and all moving
+ * Jl. Dipati Ukur traffic vehicles so bumpers, trunks, and doors stop 100% flush with zero clipping.
+ */
+export function resolveCarObbAgainstTraffic(
+  car: CarObb2D,
+  carGroundY: number,
+  agents: readonly TrafficAgent[]
+): TrafficCollisionResult {
+  let rx = car.x;
+  let rz = car.z;
+  let blocked = false;
+  let hitAgent: TrafficAgent | undefined;
+
+  for (let pass = 0; pass < 2; pass += 1) {
+    let anyPush = false;
+    for (let i = 0; i < agents.length; i += 1) {
+      const a = agents[i];
+      const baseY = a.root.position.y;
+      if (Math.abs(carGroundY - baseY) > 1.8) continue;
+
+      const ax = a.root.position.x;
+      const az = a.root.position.z;
+      const dx = rx - ax;
+      const dz = rz - az;
+      const maxDist = car.halfLength + a.halfLength + 1.5;
+      if (dx * dx + dz * dz > maxDist * maxDist) continue;
+
+      // Traffic agent root faces local +Z -> convert to -Z-forward yaw (+PI)
+      const agentYaw = a.root.rotation.y + Math.PI;
+      const res = resolveCarObbVsObb(
+        { ...car, x: rx, z: rz },
+        {
+          x: ax,
+          z: az,
+          yaw: agentYaw,
+          halfWidth: a.halfWidth,
+          halfLength: a.halfLength,
+        }
+      );
+      if (res.hit) {
+        rx += res.pushX;
+        rz += res.pushZ;
+        blocked = true;
+        anyPush = true;
+        hitAgent = a;
+      }
+    }
+    if (!anyPush) break;
+  }
+
+  return { x: rx, z: rz, blocked, roofY: null, hitAgent };
 }
 
 /**

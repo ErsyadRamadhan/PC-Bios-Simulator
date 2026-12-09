@@ -8,6 +8,7 @@ import {
   findSafeCarDismountPosition,
   getCarMetrics,
   resolveCarMovement3Circle,
+  resolveCarObbVsObb,
   stepCarPhysics,
 } from './DrivableCarController';
 import {
@@ -176,9 +177,9 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     expect(campusCar!.carRoot.visible).toBe(true);
     expect(getTakenCarColliderIds().has('car-black-accord')).toBe(false);
 
-    // Spatially matched street/Unikommart parked-car colliders are automatically skipped when mounted
-    const unikommartHits = findOverlappingParkedCarColliderIds(-27.4, 1.0, 0.38, 1.65);
-    expect(unikommartHits).toContain('unikommart-parked-suv');
+    // Spatially matched street/Unikommart parked-car colliders are automatically skipped when mounted (tight 0.35m pad)
+    const unikommartHits = findOverlappingParkedCarColliderIds(-27.4, 1.0, 0.38, 0.35);
+    expect(unikommartHits).toEqual(['unikommart-parked-suv']);
     setParkedCarTaken(campusCar!.id, true, unikommartHits);
     expect(getTakenCarColliderIds().has('unikommart-parked-suv')).toBe(true);
     setParkedCarTaken(campusCar!.id, false);
@@ -230,5 +231,28 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     );
     expect(rev.hitIndoorWall).toBe(false);
     expect(rev.z).toBeGreaterThan(startZ + 0.35);
+  });
+
+  it('resolves exact 2D OBB car-vs-car collisions solidly with zero bumper-into-door clipping', () => {
+    const bmw = getCarMetrics('SEDAN'); // halfLength=2.18, halfWidth=0.90
+    const xl6 = getCarMetrics('MPV'); // halfLength=2.22, halfWidth=0.91
+
+    // Nose-to-side T-bone: BMW facing -Z (yaw=0) ramming into side of XL6 facing +X (yaw=-PI/2)
+    // True flush contact center distance = bmw.halfLength (2.18) + xl6.halfWidth (0.91) = 3.09m
+    const tBone = resolveCarObbVsObb(
+      { x: 0, z: 2.15, yaw: 0, halfWidth: bmw.halfWidth, halfLength: bmw.halfLength },
+      { x: 0, z: 0, yaw: -Math.PI / 2, halfWidth: xl6.halfWidth, halfLength: xl6.halfLength }
+    );
+    expect(tBone.hit).toBe(true);
+    const resolvedZ = 2.15 + tBone.pushZ;
+    expect(resolvedZ).toBeGreaterThanOrEqual(bmw.halfLength + xl6.halfWidth - 0.01);
+
+    // Head-on bumper-to-bumper: true flush contact distance = 2.18 + 2.22 = 4.40m
+    const headOn = resolveCarObbVsObb(
+      { x: 0, z: 3.4, yaw: 0, halfWidth: bmw.halfWidth, halfLength: bmw.halfLength },
+      { x: 0, z: 0, yaw: Math.PI, halfWidth: xl6.halfWidth, halfLength: xl6.halfLength }
+    );
+    expect(headOn.hit).toBe(true);
+    expect(3.4 + headOn.pushZ).toBeGreaterThanOrEqual(bmw.halfLength + xl6.halfLength - 0.01);
   });
 });

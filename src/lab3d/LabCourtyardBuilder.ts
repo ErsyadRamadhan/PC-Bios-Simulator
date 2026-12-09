@@ -69,12 +69,14 @@ import type { PlayerEmoteId } from '../multiplayer/types';
 import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import {
+  resolveCarObbAgainstTraffic,
   resolvePlayerAgainstTraffic,
   stepStreetTraffic,
   type TrafficCollisionResult,
   type TrafficFrameResult,
   type TrafficPlayerInput,
 } from './StreetTrafficSystem';
+import type { CarObb2D } from './DrivableCarController';
 
 export interface LabCourtyardOptions {
   loadExternalModels?: boolean;
@@ -101,6 +103,10 @@ export interface LabCourtyardHandle {
     z: number,
     playerRadius: number,
     playerGroundY: number
+  ) => TrafficCollisionResult;
+  resolveCarTrafficCollision?: (
+    car: CarObb2D,
+    carGroundY: number
   ) => TrafficCollisionResult;
   getInteractiveNpcs: () => InteractiveNpcSnapshot[];
   interactWithNpc: (npcId: string, ctx: NpcInteractContext) => NpcInteractOutcome | null;
@@ -4673,6 +4679,12 @@ export function buildLabCourtyard(
   ): TrafficCollisionResult =>
     resolvePlayerAgainstTraffic(x, z, playerRadius, playerGroundY, allTrafficAgents);
 
+  const resolveCarTrafficCollision = (
+    car: CarObb2D,
+    carGroundY: number
+  ): TrafficCollisionResult =>
+    resolveCarObbAgainstTraffic(car, carGroundY, allTrafficAgents);
+
   return {
     group,
     interactables,
@@ -4680,6 +4692,7 @@ export function buildLabCourtyard(
     setForceAllVisibleForWarmup,
     update,
     resolveTrafficCollision,
+    resolveCarTrafficCollision,
     getInteractiveNpcs: livingWorld.getInteractiveNpcs,
     interactWithNpc: livingWorld.interactWithNpc,
     punchNpc: livingWorld.punchNpc,

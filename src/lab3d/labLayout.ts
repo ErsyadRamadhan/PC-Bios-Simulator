@@ -1264,7 +1264,7 @@ export function findOverlappingParkedCarColliderIds(
   x: number,
   z: number,
   groundY = 0,
-  pad = 1.6
+  pad = 0.35
 ): string[] {
   const active = getActiveLabColliders(false, [false, false, false, false], groundY, undefined, x, z);
   const matched: string[] = [];

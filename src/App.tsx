@@ -53,6 +53,7 @@ export function App() {
   const [betuahTvMountEl, setBetuahTvMountEl] = useState<HTMLDivElement | null>(null);
   const [operatorBarHeightPx, setOperatorBarHeightPx] = useState(36);
   const [mobileKeyboardHeightPx, setMobileKeyboardHeightPx] = useState(0);
+  const [engineInitError, setEngineInitError] = useState<string | null>(null);
   const voiceAutoJoinedRef = useRef(false);
   const prevMpConnRef = useRef(useMultiplayerStore.getState().connectionState);
 
@@ -128,52 +129,78 @@ export function App() {
     const el = containerRef.current;
     if (!el) return;
 
-    const engine = new LabSceneEngine(el);
-    engineRef.current = engine;
-    setScreenMountEl(engine.screenMountEl);
-    setProjectorMountEl(engine.projectorMountEl);
-    setBetuahTvMountEl(engine.betuahTvMountEl);
-
     const isJsdomRuntime =
       typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+
+    let cancelled = false;
+    let engine: LabSceneEngine | null = null;
+    let raf1 = 0;
+    let raf2 = 0;
+    let safetyTimeoutId = 0;
     let stopTimer: (() => void) | null = null;
     let unsubPreload: (() => void) | null = null;
 
-    if (!isJsdomRuntime) {
-      let timerDone = false;
-      let preloadState = {
-        stage: 'Mengompilasi Shader & Render GPU Semua Zona',
-        detail: 'Menyiapkan seluruh peta Lab, Jl. Dipati Ukur & Warmindo Betuah...',
-        done: false,
-      };
-      const syncLoading = (timerProgress?: ReturnType<typeof useLabStore.getState>['sceneLoadProgress']) => {
-        if (timerDone && preloadState.done) {
-          useLabStore.getState().setSceneLoadProgress({
-            ready: true,
-            percent: 100,
-            stage: 'Siap Masuk Simulasi',
-            detail: 'Selamat datang di Lab UNIKOM Bandung',
-          });
-          return;
-        }
-        if (timerDone && !preloadState.done) {
-          useLabStore.getState().setSceneLoadProgress({
-            ready: false,
-            percent: 97,
-            stage: preloadState.stage,
-            detail: preloadState.detail,
-          });
-          return;
-        }
-        if (timerProgress) {
-          useLabStore.getState().setSceneLoadProgress(timerProgress);
-        }
-      };
+    let timerDone = false;
+    let preloadState = {
+      stage: 'Mengompilasi Shader & Render GPU Semua Zona',
+      detail: 'Menyiapkan seluruh peta Lab, Jl. Dipati Ukur & Warmindo Betuah...',
+      done: false,
+    };
 
-      unsubPreload = engine.onPreloadProgress((next) => {
-        preloadState = next;
-        syncLoading();
-      });
+    const syncLoading = (
+      timerProgress?: ReturnType<typeof useLabStore.getState>['sceneLoadProgress']
+    ) => {
+      if (cancelled) return;
+      if (timerDone && preloadState.done) {
+        useLabStore.getState().setSceneLoadProgress({
+          ready: true,
+          percent: 100,
+          stage: 'Siap Masuk Simulasi',
+          detail: 'Selamat datang di Lab UNIKOM Bandung',
+        });
+        return;
+      }
+      if (timerDone && !preloadState.done) {
+        useLabStore.getState().setSceneLoadProgress({
+          ready: false,
+          percent: 97,
+          stage: preloadState.stage,
+          detail: preloadState.detail,
+        });
+        return;
+      }
+      if (timerProgress) {
+        useLabStore.getState().setSceneLoadProgress(timerProgress);
+      }
+    };
+
+    const mountEngine = () => {
+      if (cancelled) return;
+      try {
+        engine = new LabSceneEngine(el);
+        engineRef.current = engine;
+        setScreenMountEl(engine.screenMountEl);
+        setProjectorMountEl(engine.projectorMountEl);
+        setBetuahTvMountEl(engine.betuahTvMountEl);
+        setEngineInitError(null);
+        if (!isJsdomRuntime) {
+          unsubPreload = engine.onPreloadProgress((next) => {
+            preloadState = next;
+            syncLoading();
+          });
+        }
+      } catch (err) {
+        console.error('[LAB-UNIKOM] LabSceneEngine init failed:', err);
+        setEngineInitError(
+          err instanceof Error ? err.message : 'Gagal menginisialisasi WebGL 3D.'
+        );
+      }
+    };
+
+    if (isJsdomRuntime) {
+      mountEngine();
+    } else {
+      // Paint GTA loading screen immediately BEFORE synchronous 3D world build runs (eliminates blank #0a1628 freeze)
       stopTimer = startFixedIntroLoadingTimer((progress) => {
         if (progress.ready) {
           timerDone = true;
@@ -182,12 +209,27 @@ export function App() {
           syncLoading(progress);
         }
       });
+      // Safety cap so a slow/stalled external model can never trap the loading screen at 97%
+      safetyTimeoutId = window.setTimeout(() => {
+        if (!preloadState.done) {
+          preloadState = { ...preloadState, done: true };
+          timerDone = true;
+          syncLoading();
+        }
+      }, 16000);
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(mountEngine);
+      });
     }
 
     return () => {
+      cancelled = true;
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      if (safetyTimeoutId) window.clearTimeout(safetyTimeoutId);
       stopTimer?.();
       unsubPreload?.();
-      engine.dispose();
+      engine?.dispose();
       engineRef.current = null;
       setScreenMountEl(null);
       setProjectorMountEl(null);
@@ -860,6 +902,26 @@ export function App() {
   return (
     <main className="w-screen h-dvh relative overflow-clip bg-[var(--surface-canvas)]" data-testid="lab-root">
       <div ref={containerRef} className="w-full h-full relative" />
+      {engineInitError && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1628]/95 text-slate-100 p-6">
+          <div className="max-w-md w-full rounded-md border border-white/15 bg-[#0f1f3a] p-6 shadow-2xl space-y-3">
+            <div className="text-xs font-mono uppercase tracking-widest text-amber-400">
+              LAB-UNIKOM · WebGL 3D
+            </div>
+            <h1 className="text-base font-bold text-white">Gagal Memuat Render 3D</h1>
+            <p className="text-xs font-mono text-slate-300 bg-black/35 p-3 rounded border border-white/10 break-words">
+              {engineInitError}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded bg-[#2563eb] hover:bg-[#1d4ed8] text-xs font-semibold text-white cursor-pointer"
+            >
+              Muat Ulang Simulasi
+            </button>
+          </div>
+        </div>
+      )}
 
       {screenMountEl &&
         focusedWorkstationId &&

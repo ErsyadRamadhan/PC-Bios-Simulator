@@ -130,6 +130,25 @@ function betuahIdmSafeMediaPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), betuahIdmSafeMediaPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('three')) return 'vendor-three';
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          if (
+            id.includes('react') ||
+            id.includes('zustand') ||
+            id.includes('lucide-react')
+          ) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     watch: {
       ignored: ['**/public/audio/club/**', '**/public/videos/tv/**'],

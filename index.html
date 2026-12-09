@@ -16,10 +16,64 @@
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      />
+    </noscript>
+    <style>
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: radial-gradient(circle at 50% 38%, #102445 0%, #0a1628 70%);
+        color: #f1f5f9;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        text-align: center;
+        padding: 24px;
+      }
+      #boot-splash .boot-ring {
+        width: 40px;
+        height: 40px;
+        border-radius: 9999px;
+        border: 3px solid rgba(255, 255, 255, 0.14);
+        border-top-color: #3b82f6;
+        animation: boot-spin 0.85s linear infinite;
+      }
+      #boot-splash .boot-title {
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      #boot-splash .boot-sub {
+        font-size: 12px;
+        color: #94a3b8;
+        letter-spacing: 0.04em;
+      }
+    </style>
   </head>
   <body class="bg-[#0a1628] text-[#0b1d3a] antialiased selection:bg-[#0046A8] selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-splash">
+        <div class="boot-ring" aria-hidden="true"></div>
+        <div class="boot-title">LAB-UNIKOM</div>
+        <div class="boot-sub">Memuat Simulator 3D Bandung &amp; BIOS...</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

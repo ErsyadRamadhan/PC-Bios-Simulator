@@ -3,12 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
+import { GTA_BLIP_SPRITE_IDS, getGtaBlipUrl } from './gtaBlipSprites';
 import {
   GtaMinimapHud,
   computeGpsRoutePoints,
   getMinimapZoneLabel,
+  projectTiltedRadarPoint,
   worldToRadarLocal,
 } from './GtaMinimapHud';
+
+const mapBlipAssets = import.meta.glob('/public/images/map-blips/*.png');
 
 describe('GtaMinimapHud', () => {
   beforeEach(() => {
@@ -260,5 +264,53 @@ describe('GtaMinimapHud', () => {
     expect(screen.queryByTestId('gta-map-legend')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Buka Daftar Lokasi' }));
     expect(screen.getByTestId('gta-map-legend')).toBeInTheDocument();
+  });
+
+  it('projects tilted GTA V 3D radar points accurately and ships all 17 open-source FiveM blip PNGs', () => {
+    const cx = 118;
+    const cy = 95.2;
+
+    // Flat mode (expanded radar): identity
+    expect(projectTiltedRadarPoint(140, 60, cx, cy, false)).toEqual({ x: 140, y: 60, scale: 1 });
+
+    // Player arrow origin stays locked at (cx, cy)
+    const origin = projectTiltedRadarPoint(cx, cy, cx, cy, true);
+    expect(origin.x).toBeCloseTo(cx, 5);
+    expect(origin.y).toBeCloseTo(cy, 5);
+    expect(origin.scale).toBeCloseTo(1, 5);
+
+    // Horizon (above cy) narrows (scale < 1), foreground (below cy) widens (scale > 1)
+    const ahead = projectTiltedRadarPoint(cx + 30, cy - 45, cx, cy, true);
+    const behind = projectTiltedRadarPoint(cx + 30, cy + 25, cx, cy, true);
+    expect(ahead.scale).toBeLessThan(1);
+    expect(behind.scale).toBeGreaterThan(1);
+    expect(behind.x - cx).toBeGreaterThan(ahead.x - cx);
+
+    // Every FiveM GTA V blip PNG sprite exists in public/images/map-blips/
+    expect(GTA_BLIP_SPRITE_IDS).toHaveLength(17);
+    for (const id of GTA_BLIP_SPRITE_IDS) {
+      expect(getGtaBlipUrl(id)).toBe(`/images/map-blips/${id}.png`);
+      expect(mapBlipAssets[`/public/images/map-blips/${id}.png`]).toBeDefined();
+    }
+
+    // Full Map legend renders real PNG sprite <img> tags with explicit width & height
+    useLabStore.setState({
+      interactionMode: 'ROAMING',
+      activeLocation: 'LAB',
+      locatorOpen: false,
+      chatOpen: false,
+    });
+    render(
+      <GtaMinimapHud getPlayerTelemetry={() => ({ x: 0, y: 1.66, z: 0, yaw: 0 })} />
+    );
+    fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
+    const legend = screen.getByTestId('gta-map-legend');
+    const imgs = legend.querySelectorAll('img');
+    expect(imgs.length).toBeGreaterThanOrEqual(10);
+    for (const img of imgs) {
+      expect(img.getAttribute('src')).toMatch(/^\/images\/map-blips\/radar_.*\.png$/);
+      expect(img.getAttribute('width')).toBeTruthy();
+      expect(img.getAttribute('height')).toBeTruthy();
+    }
   });
 });

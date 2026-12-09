@@ -46,3 +46,15 @@ Open-Source Vehicle Engine Loops (CC0 1.0 Universal - Public Domain)
    - Title: "Royal Enfield Engine interceptor 650cc start on off idle close perspective" by Singular_Estudio
    - Source: https://freesound.org/people/Singular_Estudio/sounds/544617/
    - License: CC0 1.0 Universal (Public Domain)
+
+Open-Source GTA V Loading Screen References & Theme Audio
+=========================================================
+
+9. gta_loading_theme.mp3
+   - Title: "Melody With Bass 2.wav" by DirtyArchives (Chill Hip-Hop Loop)
+   - Source: https://freesound.org/people/DirtyArchives/sounds/440039/
+   - License: CC0 1.0 Universal (Public Domain)
+
+10. GTA V Loading Screen Layout & Parallax Architecture References:
+   - bt0r/fivem-gta-loading (Dual-layer opposing character & background parallax): https://github.com/bt0r/fivem-gta-loading
+   - 0ct0b3r92/fivem-loadingscreen (GTA V Online infobox & bottom loader bar): https://github.com/0ct0b3r92/fivem-loadingscreen

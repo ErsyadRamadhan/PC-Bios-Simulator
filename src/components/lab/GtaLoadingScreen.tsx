@@ -1,35 +1,57 @@
-import { useEffect, useState } from 'react';
-import type { SceneLoadProgress } from '../../store/useLabStore';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLabStore, type SceneLoadProgress } from '../../store/useLabStore';
+
+export const GTA_LOADING_THEME_URL = '/audio/sfx/gta_loading_theme.mp3';
 
 interface GtaLoadingSlide {
-  readonly image: string;
+  readonly id: string;
+  readonly bgImage: string;
+  readonly charImage: string;
+  readonly charAlt: string;
+  readonly charSide: 'left' | 'right';
+  readonly bgMotionClass: 'gta-bg-drift-left' | 'gta-bg-drift-right';
+  readonly charMotionClass: 'gta-char-drift-right' | 'gta-char-drift-left';
   readonly locationTag: string;
   readonly headline: string;
   readonly tip: string;
-  readonly motionClass: 'gta-slide-ken-burns-a' | 'gta-slide-ken-burns-b';
 }
 
-const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
+export const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
   {
-    image: '/images/loading/gta-unikom-dipatiukur.jpg',
-    locationTag: 'JL. DIPATI UKUR · KAMPUS UNIKOM BANDUNG',
-    headline: 'KAMPUS DAGO KE GEDUNG BARU UNIKOM',
-    tip: 'Keluar lewat Gerbang Utama Barat di Lapang Parkir menuju Jl. Dipati Ukur lurus 70m ke Gedung UNIKOM (Miracle & Smart Building 16 Lantai).',
-    motionClass: 'gta-slide-ken-burns-a',
+    id: 'dipatiukur-biker',
+    bgImage: '/images/loading/gta-unikom-dipatiukur.jpg',
+    charImage: '/images/loading/char-biker-dago.png',
+    charAlt: 'Pengendara Kampus Dago Jl. Dipati Ukur',
+    charSide: 'left',
+    bgMotionClass: 'gta-bg-drift-left',
+    charMotionClass: 'gta-char-drift-right',
+    locationTag: 'JL. DIPATI UKUR · KAMPUS UNIKOM',
+    headline: 'LOOP DAGO — DIPATI UKUR 1:1',
+    tip: 'Jelajahi jaringan jalan asli Bandung dari Simpang Dago, Jl. Ir. H. Juanda, UNIKOM, UNPAD hingga RS Santo Borromeus dengan mobil atau motor.',
   },
   {
-    image: '/images/loading/gta-lab-bios.jpg',
-    locationTag: 'LAB HARDWARE KOMPUTER · PC-01 S/D PC-16',
-    headline: 'PRAKTIKUM AMI BIOS & INSTALASI OS',
-    tip: 'Colokkan USB SanDisk, nyalakan CPU, lalu atur Boot Priority di AMI BIOS Setup Utility sebelum membagi partisi SSD 256 GB.',
-    motionClass: 'gta-slide-ken-burns-b',
+    id: 'lab-bios-student',
+    bgImage: '/images/loading/gta-lab-bios.jpg',
+    charImage: '/images/loading/char-mahasiswa-bios.png',
+    charAlt: 'Mahasiswa Lab Hardware Komputer UNIKOM',
+    charSide: 'right',
+    bgMotionClass: 'gta-bg-drift-right',
+    charMotionClass: 'gta-char-drift-left',
+    locationTag: 'LAB HARDWARE KOMPUTER · PC-01 — PC-16',
+    headline: 'PRAKTIKUM AMI BIOS & WINDOWS 10',
+    tip: 'Colokkan USB SanDisk, atur Boot Priority di AMI BIOS Setup Utility, lalu bagi partisi SSD 256 GB sepenuhnya lewat keyboard.',
   },
   {
-    image: '/images/loading/gta-warmindo-dago.jpg',
-    locationTag: 'SIMPANG DAGO · WARMINDO BETUAH & HITS RADIO',
-    headline: 'KULINER BANDUNG & STUDIO 103.9 FM',
-    tip: 'Mampir ke Studio Hits Radio 103.9 FM untuk ganti musik siaran, fotokopi & beli kopi di ujung Lorong, atau nongkrong di Warmindo Betuah.',
-    motionClass: 'gta-slide-ken-burns-a',
+    id: 'warmindo-dago-crew',
+    bgImage: '/images/loading/gta-warmindo-dago.jpg',
+    charImage: '/images/loading/char-warmindo-crew.png',
+    charAlt: 'Mahasiswa Nongkrong Warmindo Betuah Bandung',
+    charSide: 'left',
+    bgMotionClass: 'gta-bg-drift-left',
+    charMotionClass: 'gta-char-drift-right',
+    locationTag: 'WARMINDO BETUAH · HITS RADIO 103.9 FM',
+    headline: 'KULINER DIPATI UKUR & STUDIO RADIO',
+    tip: 'Pesan Indomie & Es Teh di Warmindo Betuah, ganti playlist Studio Hits Radio 103.9 FM, atau buka peta penuh Bandung dengan tombol M.',
   },
 ] as const;
 
@@ -108,14 +130,156 @@ export interface GtaLoadingScreenProps {
 }
 
 /**
- * Full-bleed GTA V-style cinematic loading screen featuring slow Ken Burns key art slides,
- * crisp Bandung/UNIKOM location & gameplay tips in the bottom-left, and the iconic rotating
- * circular loading ring + stage telemetry in the bottom-right.
+ * Iconic GTA V 12-tick segmented radial spinner (pure white with tapered opacity trail).
+ */
+function GtaVSpinner() {
+  const ticks = Array.from({ length: 12 }, (_, idx) => {
+    const angle = idx * 30;
+    const opacity = 0.16 + ((idx + 1) / 12) * 0.84;
+    return (
+      <rect
+        key={angle}
+        x="10.7"
+        y="1.6"
+        width="2.6"
+        height="6.2"
+        rx="1.2"
+        fill="#FFFFFF"
+        fillOpacity={opacity.toFixed(2)}
+        transform={`rotate(${angle} 12 12)`}
+      />
+    );
+  });
+
+  return (
+    <svg
+      className="size-[22px] sm:size-[24px] shrink-0 gta-v-spinner-spin"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      data-testid="gta-v-spinner"
+    >
+      {ticks}
+    </svg>
+  );
+}
+
+/**
+ * Authentic GTA V-styled bottom-left crest logo ("UNIKOM" + classic green ribbon "V" badge).
+ */
+function GtaVUnikomCrest() {
+  return (
+    <div
+      className="pointer-events-none select-none drop-shadow-[0_6px_18px_rgba(0,0,0,0.92)]"
+      aria-hidden="true"
+    >
+      <svg className="w-[168px] sm:w-[214px] h-auto" viewBox="0 0 240 108" fill="none">
+        {/* Bold stroked GTA-style title stack */}
+        <text
+          x="6"
+          y="34"
+          fill="#FFFFFF"
+          stroke="#000000"
+          strokeWidth="6"
+          paintOrder="stroke"
+          fontFamily="Impact, 'Arial Narrow', 'Helvetica Neue', sans-serif"
+          fontSize="30"
+          fontWeight="900"
+          letterSpacing="1.5"
+        >
+          LAB UNIKOM
+        </text>
+        <text
+          x="8"
+          y="63"
+          fill="#FFFFFF"
+          stroke="#000000"
+          strokeWidth="6"
+          paintOrder="stroke"
+          fontFamily="Impact, 'Arial Narrow', 'Helvetica Neue', sans-serif"
+          fontSize="26"
+          fontWeight="900"
+          letterSpacing="2"
+        >
+          BANDUNG
+        </text>
+        {/* Classic GTA V green currency-ribbon V emblem on right */}
+        <g transform="translate(154, 18)">
+          <path
+            d="M4 6 L27 6 L41 56 L55 6 L78 6 L50 82 L32 82 Z"
+            fill="#4B8B3B"
+            stroke="#000000"
+            strokeWidth="5"
+            strokeLinejoin="miter"
+          />
+          <path
+            d="M11 11 L24 11 L41 68 L58 11 L71 11 L48 77 L34 77 Z"
+            fill="none"
+            stroke="#A3D977"
+            strokeWidth="1.6"
+            opacity="0.7"
+          />
+          <rect
+            x="9"
+            y="34"
+            width="64"
+            height="17"
+            fill="#14181F"
+            stroke="#000000"
+            strokeWidth="3"
+          />
+          <text
+            x="41"
+            y="46.5"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="'Helvetica Neue', Arial, sans-serif"
+            fontSize="11"
+            fontWeight="800"
+            letterSpacing="2.2"
+          >
+            BIOS
+          </text>
+        </g>
+        <text
+          x="8"
+          y="84"
+          fill="#D4D4D8"
+          stroke="#000000"
+          strokeWidth="3.5"
+          paintOrder="stroke"
+          fontFamily="'Helvetica Neue', Arial, sans-serif"
+          fontSize="10.5"
+          fontWeight="700"
+          letterSpacing="2.8"
+        >
+          DAGO · DIPATI UKUR
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Authentic GTA V Story Mode / Online loading screen modeled on open-source FiveM
+ * vanilla GTA V loading screen architecture (`bt0r/fivem-gta-loading` dual-layer
+ * opposing character/background parallax + `0ct0b3r92/fivem-loadingscreen` infobox
+ * and pure-black bottom status bar with white segmented spinner).
  */
 export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
-  const [slideIndex, setSlideIndex] = useState(() => Math.floor(Math.random() * GTA_LOADING_SLIDES.length));
+  const [slideIndex, setSlideIndex] = useState(() =>
+    Math.floor(Math.random() * GTA_LOADING_SLIDES.length)
+  );
   const [fadingOut, setFadingOut] = useState(false);
   const [mounted, setMounted] = useState(!progress.ready);
+  const globalMuted = useLabStore((s) => s.audioMuted);
+  const globalVolume = useLabStore((s) => s.audioVolume);
+  const [musicMuted, setMusicMuted] = useState(globalMuted);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const cycleNextSlide = useCallback(() => {
+    setSlideIndex((prev) => (prev + 1) % GTA_LOADING_SLIDES.length);
+  }, []);
 
   useEffect(() => {
     if (!progress.ready) {
@@ -134,11 +298,75 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
 
   useEffect(() => {
     if (!mounted) return;
-    const id = window.setInterval(() => {
-      setSlideIndex((prev) => (prev + 1) % GTA_LOADING_SLIDES.length);
-    }, 2400);
+    const id = window.setInterval(cycleNextSlide, 2400);
     return () => window.clearInterval(id);
+  }, [mounted, cycleNextSlide]);
+
+  // Keyboard shortcuts while loading: M = toggle loading theme music, Space = next art slide
+  useEffect(() => {
+    if (!mounted) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'KeyM') {
+        setMusicMuted((prev) => !prev);
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        cycleNextSlide();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mounted, cycleNextSlide]);
+
+  // Open-source CC0 chill hip-hop loading theme playback (jsdom & autoplay safe)
+  useEffect(() => {
+    if (!mounted) return;
+    const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (isJsdom || typeof Audio !== 'function') return;
+
+    const audio = new Audio(GTA_LOADING_THEME_URL);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = musicMuted || globalMuted ? 0 : Math.min(0.45, Math.max(0.08, globalVolume * 0.42));
+    audioRef.current = audio;
+
+    const tryPlay = () => {
+      if (!audioRef.current) return;
+      const p = audioRef.current.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // Browser autoplay policy may wait for first gesture; unlock silently on interaction
+        });
+      }
+    };
+    tryPlay();
+
+    const onUnlock = () => tryPlay();
+    window.addEventListener('pointerdown', onUnlock, { once: true });
+    window.addEventListener('keydown', onUnlock, { once: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', onUnlock);
+      window.removeEventListener('keydown', onUnlock);
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {
+        // Ignore teardown errors
+      }
+      audioRef.current = null;
+    };
   }, [mounted]);
+
+  // Keep loading music volume in sync with mute toggle and smooth fade-out
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const targetVol =
+      fadingOut || musicMuted || globalMuted
+        ? 0
+        : Math.min(0.45, Math.max(0.08, globalVolume * 0.42));
+    audio.volume = targetVol;
+  }, [musicMuted, globalMuted, globalVolume, fadingOut]);
 
   if (!mounted) return null;
 
@@ -147,157 +375,156 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-[#05080f] overflow-hidden select-none app-ui transition-opacity duration-400 ${
+      className={`fixed inset-0 z-50 bg-black overflow-hidden select-none transition-opacity duration-400 ${
         fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
+      style={{ fontFamily: "'Helvetica Neue', Helvetica, 'IBM Plex Sans', Arial, sans-serif" }}
       data-testid="scene-loading-overlay"
       role="status"
       aria-live="polite"
     >
-      {/* Full-bleed crossfading GTA V key-art slides with slow Ken Burns pan & zoom */}
+      {/* LAYER 1: Full-bleed GTA V background artworks drifting in one direction */}
       {GTA_LOADING_SLIDES.map((slide, idx) => {
         const isActive = idx === slideIndex;
         return (
           <div
-            key={slide.image}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-out ${
-              isActive ? 'opacity-100' : 'opacity-0'
+            key={slide.id}
+            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
+              isActive ? 'opacity-100 z-10' : 'opacity-0 z-0'
             }`}
             aria-hidden={!isActive}
           >
+            {/* Background cityscape layer */}
             <img
-              src={slide.image}
+              src={slide.bgImage}
               alt={slide.headline}
-              className={`w-full h-full object-cover object-center ${
-                isActive ? slide.motionClass : ''
+              data-testid={isActive ? 'gta-loading-bg-active' : undefined}
+              className={`absolute inset-0 w-full h-full object-cover object-center ${
+                isActive ? slide.bgMotionClass : ''
               }`}
+              draggable={false}
+            />
+
+            {/* Subtle GTA V contrast vignette between background and character cutout */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0.04) 36%, rgba(0,0,0,0.62) 100%)',
+              }}
+            />
+
+            {/* LAYER 2: Foreground transparent-PNG GTA V character drifting in the OPPOSITE direction */}
+            <img
+              src={slide.charImage}
+              alt={slide.charAlt}
+              data-testid={isActive ? 'gta-loading-char-active' : undefined}
+              className={`absolute bottom-[46px] sm:bottom-[50px] h-[72vh] sm:h-[84vh] max-h-[840px] w-auto object-contain pointer-events-none drop-shadow-[0_14px_30px_rgba(0,0,0,0.78)] ${
+                slide.charSide === 'left'
+                  ? 'left-[4%] sm:left-[12%]'
+                  : 'right-[4%] sm:right-[11%]'
+              } ${isActive ? slide.charMotionClass : ''}`}
               draggable={false}
             />
           </div>
         );
       })}
 
-      {/* Classic GTA V cinematic edge vignette & bottom gradient for razor-sharp typography */}
+      {/* Classic GTA V cinematic top edge shadow & subtle bottom fade into black footer bar */}
       <div
-        className="absolute inset-0 pointer-events-none"
+        className="absolute inset-x-0 top-0 h-20 z-20 pointer-events-none"
         style={{
-          background:
-            'linear-gradient(180deg, rgba(4,7,14,0.58) 0%, rgba(4,7,14,0.08) 32%, rgba(4,7,14,0.18) 58%, rgba(4,7,14,0.92) 100%)',
+          background: 'linear-gradient(180deg, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0) 100%)',
         }}
       />
       <div
-        className="absolute inset-0 pointer-events-none"
+        className="absolute inset-x-0 bottom-[48px] sm:bottom-[54px] h-40 z-20 pointer-events-none"
         style={{
-          background:
-            'radial-gradient(ellipse at center, transparent 48%, rgba(3,6,12,0.68) 100%)',
+          background: 'linear-gradient(0deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0) 100%)',
         }}
       />
 
-      {/* Top-left subtle GTA-inspired title crest */}
+      {/* TOP-RIGHT: Sharp 0px GTA V Online Infobox Card (modeled on 0ct0b3r92/fivem-loadingscreen) */}
       <div
-        className="absolute top-5 left-5 sm:top-8 sm:left-10 flex items-center gap-3"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        className="absolute top-6 right-5 sm:top-10 sm:right-10 z-30 w-[min(370px,calc(100vw-2.5rem))] bg-black/78 border-t-2 border-white/90 px-4 py-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.65)]"
+        style={{ marginTop: 'env(safe-area-inset-top)' }}
+        data-testid="gta-loading-infobox"
       >
-        <div className="w-1 h-9 bg-[#FACC15] shadow-[0_0_12px_rgba(250,204,21,0.55)]" />
-        <div className="leading-none">
-          <div className="app-display text-[19px] sm:text-[23px] font-black tracking-[0.08em] uppercase text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-            LAB UNIKOM <span className="text-[#FACC15]">BANDUNG</span>
-          </div>
-          <div className="app-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.22em] uppercase text-white/75 mt-1">
-            DAGO · DIPATI UKUR · OPEN-WORLD SIMULATOR
-          </div>
+        <div className="text-[10px] font-bold tracking-[0.2em] uppercase text-white/65">
+          {activeSlide.locationTag}
         </div>
+        <div className="mt-1 text-[16px] sm:text-[18px] font-bold tracking-[0.04em] uppercase text-white leading-snug">
+          {activeSlide.headline}
+        </div>
+        <p className="mt-1.5 text-[12.5px] sm:text-[13px] leading-relaxed text-white/85">
+          {activeSlide.tip}
+        </p>
       </div>
 
-      {/* Top-right slide indicator dots */}
-      <div
-        className="absolute top-6 right-5 sm:top-9 sm:right-10 flex items-center gap-2"
-        aria-hidden="true"
-      >
-        {GTA_LOADING_SLIDES.map((s, idx) => (
-          <span
-            key={s.image}
-            className={`h-1 rounded-full transition-all duration-300 ${
-              idx === slideIndex ? 'w-7 bg-[#FACC15]' : 'w-2 bg-white/35'
-            }`}
-          />
-        ))}
+      {/* BOTTOM-LEFT (above footer bar): Classic GTA V Crest Emblem (like bt0r/fivem-gta-loading) */}
+      <div className="absolute left-4 sm:left-8 bottom-[60px] sm:bottom-[68px] z-30">
+        <GtaVUnikomCrest />
       </div>
 
-      {/* Bottom HUD Bar: GTA V Corner Tip (Left) + Iconic Loading Spinner & Progress (Right) */}
+      {/* BOTTOM SOLID BLACK GTA V FOOTER BAR */}
       <div
-        className="absolute inset-x-0 bottom-0 px-5 sm:px-10 pb-6 sm:pb-9 flex flex-col sm:flex-row sm:items-end justify-between gap-5"
-        style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+        className="absolute inset-x-0 bottom-0 z-40 h-[48px] sm:h-[54px] bg-black/95 border-t border-white/15 px-4 sm:px-8 flex items-center justify-between gap-4"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {/* Bottom-Left Location & Gameplay Tip */}
-        <div className="max-w-[560px] space-y-1.5 border-l-[3px] border-[#FACC15] pl-3.5 sm:pl-4">
-          <div className="app-mono text-[10.5px] sm:text-[11px] font-bold tracking-[0.16em] uppercase text-[#FACC15] drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-            {activeSlide.locationTag}
-          </div>
-          <div className="app-display text-[17px] sm:text-[21px] font-extrabold tracking-[0.03em] uppercase text-white leading-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
-            {activeSlide.headline}
-          </div>
-          <p className="text-[12.5px] sm:text-[13.5px] text-white/88 leading-relaxed drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)] text-pretty">
-            {activeSlide.tip}
-          </p>
-        </div>
-
-        {/* Bottom-Right Iconic GTA V Circular Spinner + Stage Status */}
-        <div className="flex items-center gap-3.5 self-end shrink-0">
-          <div className="text-right leading-tight">
-            <div className="app-display text-[14px] sm:text-[16px] font-bold tracking-[0.06em] uppercase text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-              {progress.stage}
-            </div>
-            <div className="app-mono text-[11px] sm:text-[11.5px] text-white/75 mt-0.5 tabular-nums">
-              {progress.detail} · <span className="text-[#FACC15] font-bold">{clampedPercent}%</span>
-            </div>
-          </div>
-
-          {/* Iconic GTA V segmented circular loading ring */}
-          <div className="relative size-10 sm:size-11 shrink-0" aria-hidden="true">
-            <svg
-              className="size-full animate-spin"
-              style={{ animationDuration: '1.15s' }}
-              viewBox="0 0 44 44"
-              fill="none"
-            >
-              <circle
-                cx="22"
-                cy="22"
-                r="17"
-                stroke="rgba(255,255,255,0.22)"
-                strokeWidth="3.5"
-              />
-              <circle
-                cx="22"
-                cy="22"
-                r="17"
-                stroke="#FACC15"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                strokeDasharray="68 42"
-              />
-            </svg>
-            <span className="absolute inset-0 flex items-center justify-center app-mono text-[9.5px] font-bold text-white tabular-nums">
-              {clampedPercent}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Razor-thin full-width GTA V bottom-edge progress bar */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={clampedPercent}
-        aria-label="Progres pemuatan aset 3D dan kompilasi shader"
-      >
+        {/* Ultra-subtle hairline white GTA V loading progress strip along top of footer bar */}
         <div
-          className="h-full bg-gradient-to-r from-[#0B66E4] via-[#38BDF8] to-[#FACC15] transition-[width] duration-300 ease-out shadow-[0_0_10px_rgba(250,204,21,0.75)]"
-          style={{ width: `${clampedPercent}%` }}
-        />
+          className="absolute inset-x-0 top-0 h-[2px] bg-white/10"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={clampedPercent}
+          aria-label="Progres pemuatan aset 3D dan kompilasi shader"
+        >
+          <div
+            className="h-full bg-white/90 transition-[width] duration-200 ease-out"
+            style={{ width: `${clampedPercent}%` }}
+          />
+        </div>
+
+        {/* Bottom-Left: GTA V PC-style compact keycap controls + stage detail */}
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMusicMuted((prev) => !prev)}
+            data-testid="gta-loading-mute-btn"
+            className="flex items-center gap-1.5 text-[11.5px] sm:text-[12.5px] font-medium text-white/85 hover:text-white transition-colors shrink-0"
+          >
+            <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold bg-white text-black leading-none">
+              M
+            </span>
+            <span>{musicMuted || globalMuted ? 'Music Off' : 'Music On'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={cycleNextSlide}
+            data-testid="gta-loading-next-btn"
+            className="hidden sm:flex items-center gap-1.5 text-[12.5px] font-medium text-white/75 hover:text-white transition-colors shrink-0"
+          >
+            <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold bg-white text-black leading-none">
+              SPACE
+            </span>
+            <span>Next Art</span>
+          </button>
+
+          <span className="hidden lg:inline-block text-[12px] text-white/50 truncate border-l border-white/15 pl-3">
+            {progress.detail}
+          </span>
+        </div>
+
+        {/* Bottom-Right: Iconic GTA V "Loading ... (XX%)" + pure-white 12-tick spinning wheel */}
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="text-[13px] sm:text-[15px] font-semibold tracking-[0.015em] text-white tabular-nums">
+            <span>Loading {progress.stage}</span>{' '}
+            <span className="text-white/75">({clampedPercent}%)</span>
+          </div>
+          <GtaVSpinner />
+        </div>
       </div>
     </div>
   );

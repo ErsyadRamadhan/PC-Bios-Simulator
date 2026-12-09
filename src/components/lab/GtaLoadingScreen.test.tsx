@@ -1,6 +1,7 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  GTA_LOADING_SLIDES,
   GtaLoadingScreen,
   INTRO_LOADING_DURATION_MS,
   getFixedLoadingStage,
@@ -86,5 +87,31 @@ describe('GtaLoadingScreen fixed 5-second intro loading', () => {
     expect(screen.queryByTestId('scene-loading-overlay')).not.toBeInTheDocument();
 
     stopTimer();
+  });
+
+  it('renders authentic GTA V dual-layer parallax (background + transparent character), infobox, white spinner, and music toggle', () => {
+    render(
+      <GtaLoadingScreen
+        progress={{
+          ready: false,
+          percent: 42,
+          stage: 'Menyiapkan Aset 3D & Lalu Lintas',
+          detail: 'Memuat kendaraan, NPC, dan gedung UNIKOM',
+        }}
+      />
+    );
+
+    expect(GTA_LOADING_SLIDES.length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByTestId('gta-loading-bg-active')).toBeInTheDocument();
+    expect(screen.getByTestId('gta-loading-char-active')).toBeInTheDocument();
+    expect(screen.getByTestId('gta-loading-infobox')).toBeInTheDocument();
+    expect(screen.getByTestId('gta-v-spinner')).toBeInTheDocument();
+    expect(screen.getByText(/Loading Menyiapkan Aset 3D & Lalu Lintas/i)).toBeInTheDocument();
+    expect(screen.getByText('(42%)')).toBeInTheDocument();
+
+    const muteBtn = screen.getByTestId('gta-loading-mute-btn');
+    expect(muteBtn.textContent).toContain('Music On');
+    fireEvent.click(muteBtn);
+    expect(muteBtn.textContent).toContain('Music Off');
   });
 });

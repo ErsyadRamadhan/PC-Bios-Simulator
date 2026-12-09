@@ -697,6 +697,76 @@ body,
   animation: respawn-fade-in 520ms ease-out forwards;
 }
 
+/* Authentic GTA V Loading Screen: dual-layer opposing parallax (inspired by bt0r/fivem-gta-loading) */
+@keyframes gta-bg-drift-left {
+  0% {
+    transform: translate3d(2.5%, 0%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-2.5%, -0.8%, 0) scale(1.13);
+  }
+}
+
+@keyframes gta-bg-drift-right {
+  0% {
+    transform: translate3d(-2.5%, 0%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(2.5%, -0.8%, 0) scale(1.13);
+  }
+}
+
+@keyframes gta-char-drift-right {
+  0% {
+    transform: translate3d(-3.5%, 1.2%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(4.5%, 0%, 0) scale(1.07);
+  }
+}
+
+@keyframes gta-char-drift-left {
+  0% {
+    transform: translate3d(3.5%, 1.2%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-4.5%, 0%, 0) scale(1.07);
+  }
+}
+
+@keyframes gta-v-spinner-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.gta-bg-drift-left {
+  animation: gta-bg-drift-left 14s linear forwards;
+  will-change: transform;
+}
+
+.gta-bg-drift-right {
+  animation: gta-bg-drift-right 14s linear forwards;
+  will-change: transform;
+}
+
+.gta-char-drift-right {
+  animation: gta-char-drift-right 14s linear forwards;
+  will-change: transform;
+}
+
+.gta-char-drift-left {
+  animation: gta-char-drift-left 14s linear forwards;
+  will-change: transform;
+}
+
+.gta-v-spinner-spin {
+  animation: gta-v-spinner-spin 0.96s steps(12, end) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .focus-bar-enter,
   .normal-hud-enter,
@@ -706,6 +776,11 @@ body,
   .portal-warp-flash,
   .gta-slide-ken-burns-a,
   .gta-slide-ken-burns-b,
+  .gta-bg-drift-left,
+  .gta-bg-drift-right,
+  .gta-char-drift-right,
+  .gta-char-drift-left,
+  .gta-v-spinner-spin,
   .damage-vignette-flash,
   .wasted-gray-desaturate,
   .wasted-shock-flash,

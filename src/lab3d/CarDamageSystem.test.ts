@@ -161,11 +161,14 @@ describe('CarDamageSystem', () => {
     car.dispose();
   });
 
-  it('pops hood upward around windshield hinge without NaN and restores cleanly on repair', () => {
+  it('pops hood upward around windshield hinge without lifting lower body, front bumper, or sides', () => {
     const geo = new THREE.BoxGeometry(1.8, 1.0, 4.2, 6, 4, 10);
-    geo.translate(0, 0.55, 0); // y spans [0.05, 1.05], hood crown around y=0.8..1.05, z > 0.5
+    geo.translate(0, 0.55, 0); // y spans [0.05, 1.05], top hood face at y=1.05
     const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    const norm = geo.getAttribute('normal') as THREE.BufferAttribute;
     const before = new Float32Array(pos.array as Float32Array);
+    const beforeNormY = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i += 1) beforeNormY[i] = norm.getY(i);
 
     const moved = applyHoodOpenDeformation([geo], 0.45, 2.1, 0.9);
     expect(moved).toBeGreaterThan(0);
@@ -177,6 +180,10 @@ describe('CarDamageSystem', () => {
       expect(Number.isFinite(pos.getZ(i))).toBe(true);
       const lift = pos.getY(i) - before[i * 3 + 1];
       if (lift > maxLiftY) maxLiftY = lift;
+      // Lower body, bottom floor, vertical front nose, and side fenders MUST stay 100% stationary
+      if (before[i * 3 + 1] < 0.95 || beforeNormY[i] < 0.5) {
+        expect(Math.abs(lift)).toBe(0);
+      }
     }
     expect(maxLiftY).toBeGreaterThan(0.15);
 
@@ -185,6 +192,73 @@ describe('CarDamageSystem', () => {
       expect(pos.getY(i)).toBeCloseTo(before[i * 3 + 1], 5);
     }
     geo.dispose();
+  });
+
+  it('on non-indexed GLB-style paint + grille meshes, lifts ONLY top hood triangles while lower body & grille stay grounded', () => {
+    // Non-indexed paint mesh with:
+    // 1) Top hood quad at y = 1.08 (z = 0.8..1.7, x = -0.4..0.4, upward normal +Y)
+    // 2) Lower bumper shelf right underneath at y = 0.72 (upward normal +Y, MUST NOT LIFT)
+    // 3) Underbody chassis floor at y = 0.30 (upward normal +Y, MUST NOT LIFT)
+    // 4) Vertical front nose/grille face at z = 2.0 (forward normal +Z, MUST NOT LIFT)
+    const paintVerts = new Float32Array([
+      // Tri 0 & 1: top hood skin (CCW looking from +Y -> normal = (0, +1, 0))
+      -0.4, 1.08, 0.8,   -0.4, 1.08, 1.7,   0.4, 1.08, 1.7,
+      -0.4, 1.08, 0.8,    0.4, 1.08, 1.7,   0.4, 1.08, 0.8,
+      // Tri 2 & 3: lower panel underneath hood at y = 0.72
+      -0.4, 0.72, 0.8,   -0.4, 0.72, 1.7,   0.4, 0.72, 1.7,
+      -0.4, 0.72, 0.8,    0.4, 0.72, 1.7,   0.4, 0.72, 0.8,
+      // Tri 4 & 5: underbody floor at y = 0.30
+      -0.5, 0.30, 0.7,   -0.5, 0.30, 1.8,   0.5, 0.30, 1.8,
+      -0.5, 0.30, 0.7,    0.5, 0.30, 1.8,   0.5, 0.30, 0.7,
+      // Tri 6 & 7: vertical front fascia at z = 2.0 (normal = (0, 0, +1))
+      -0.5, 0.45, 2.0,    0.5, 0.45, 2.0,   0.5, 1.02, 2.0,
+      -0.5, 0.45, 2.0,    0.5, 1.02, 2.0,  -0.5, 1.02, 2.0,
+    ]);
+    const paintGeo = new THREE.BufferGeometry();
+    paintGeo.setAttribute('position', new THREE.BufferAttribute(paintVerts, 3));
+    paintGeo.userData.carHoodEligible = true;
+    const paintBefore = new Float32Array(paintVerts);
+
+    // Separate non-paint grille geometry (carHoodEligible = false) sitting right at hood height
+    const grilleVerts = new Float32Array([
+      -0.4, 1.05, 0.9,   -0.4, 1.05, 1.6,   0.4, 1.05, 1.6,
+    ]);
+    const grilleGeo = new THREE.BufferGeometry();
+    grilleGeo.setAttribute('position', new THREE.BufferAttribute(grilleVerts, 3));
+    grilleGeo.userData.carHoodEligible = false;
+    const grilleBefore = new Float32Array(grilleVerts);
+
+    const moved = applyHoodOpenDeformation([paintGeo, grilleGeo], 0.45, 2.1, 0.9);
+    expect(moved).toBe(6); // Exactly the 2 top hood triangles (6 vertices)
+
+    const pPos = paintGeo.getAttribute('position') as THREE.BufferAttribute;
+    // Top hood vertices (0..5) must lift upward
+    let hoodLift = 0;
+    for (let i = 0; i < 6; i += 1) {
+      hoodLift = Math.max(hoodLift, pPos.getY(i) - paintBefore[i * 3 + 1]);
+    }
+    expect(hoodLift).toBeGreaterThan(0.25);
+
+    // Lower body (6..11), underbody (12..17), and vertical front nose (18..23) MUST NOT move at all
+    for (let i = 6; i < 24; i += 1) {
+      expect(pPos.getX(i)).toBe(paintBefore[i * 3]);
+      expect(pPos.getY(i)).toBe(paintBefore[i * 3 + 1]);
+      expect(pPos.getZ(i)).toBe(paintBefore[i * 3 + 2]);
+    }
+
+    // Non-paint grille geometry MUST NOT move at all
+    const gPos = grilleGeo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < 3; i += 1) {
+      expect(gPos.getY(i)).toBe(grilleBefore[i * 3 + 1]);
+    }
+
+    repairCarBodyGeometry([paintGeo, grilleGeo]);
+    for (let i = 0; i < 24; i += 1) {
+      expect(pPos.getY(i)).toBeCloseTo(paintBefore[i * 3 + 1], 5);
+    }
+
+    paintGeo.dispose();
+    grilleGeo.dispose();
   });
 
   it('makes ALL world cars (including non-drivable parked & traffic slots) crashable and repairable', () => {

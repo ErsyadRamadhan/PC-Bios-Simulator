@@ -606,6 +606,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         roughness: 0.2,
         metalness: 0.48,
         envMapIntensity: 1.4,
+        side: THREE.DoubleSide,
       })
     );
     paintMatCache.set(hex, mat);
@@ -983,6 +984,16 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
           }
         });
       }
+      // Only primary painted bodywork may hinge open as the hood; grilles, bumpers, lights, trim & underbody stay grounded
+      const bodyGeoSet = new Set(mutableBodyGeos);
+      for (const g of mutableBodyGeos) {
+        g.userData.carHoodEligible = false;
+      }
+      holder.traverse((n) => {
+        if (n instanceof THREE.Mesh && bodyGeoSet.has(n.geometry) && n.material === paintMat) {
+          n.geometry.userData.carHoodEligible = true;
+        }
+      });
       if (slot.onBodyGeometriesReady) {
         slot.onBodyGeometriesReady(mutableBodyGeos);
       }

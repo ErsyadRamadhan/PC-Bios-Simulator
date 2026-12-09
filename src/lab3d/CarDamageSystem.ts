@@ -202,7 +202,7 @@ export function deformCarBodyGeometry(
     impY = 0.62;
     impZ = carHalfLength * 0.96;
     dirX = clampedOffX * 0.18;
-    dirY = 0.14;
+    dirY = 0.02;
     dirZ = -1;
   } else if (zone === 'REAR') {
     impX = -clampedOffX * carHalfWidth * 0.72;
@@ -276,8 +276,8 @@ export function deformCarBodyGeometry(
 
       const crease = deterministicCreaseNoise(vx, vy, vz) * 0.024 * clampedStrength * falloff;
       const hoodBuckleY =
-        zone === 'FRONT' && vy > 0.72 && vz > carHalfLength * 0.2
-          ? w * 0.075 * clampedStrength
+        zone === 'FRONT' && vy > 0.82 && vz > carHalfLength * 0.26 && vz < carHalfLength * 0.88
+          ? w * 0.045 * clampedStrength
           : 0;
 
       let nx = vx + dirX * maxStepDent * w + crease * 0.65;
@@ -299,6 +299,7 @@ export function deformCarBodyGeometry(
         nz = oz + totalDz * scale;
       }
 
+      if (vy < 0.38 && ny > vy) ny = vy;
       if (ny < 0.22) ny = 0.22;
 
       dentBase[i3] = nx;
@@ -321,8 +322,9 @@ export function deformCarBodyGeometry(
 
 /**
  * Hinged pop-open hood deformation ("kap mobil terbuka") in GLB `holder` (+Z forward) space.
- * Lazily caches hood vertex indices once per geometry and rotates them cleanly around the
- * windshield-base hinge so spring opening and driving wind flutter run in < 0.05 ms/frame.
+ * Selects ONLY upward-facing top-skin hood triangles/vertices on painted bodywork (strictly
+ * excluding grilles, front bumpers, headlights, fenders, and lower chassis/underbody) and
+ * rotates them rigidly around the car's auto-calibrated windshield-base hood hinge.
  */
 export function applyHoodOpenDeformation(
   geometries: readonly THREE.BufferGeometry[],
@@ -331,14 +333,13 @@ export function applyHoodOpenDeformation(
   carHalfWidth = 0.92
 ): number {
   const clampedAngle = THREE.MathUtils.clamp(hoodOpenAngleRad, 0, 0.56);
-  const zHinge = carHalfLength * 0.24;
-  const yHinge = 0.86;
-  const sideInner = carHalfWidth * 0.56;
-  const sideOuter = carHalfWidth * 0.82;
+  const BIN_COUNT = 12;
   let movedCount = 0;
 
   for (let gIdx = 0; gIdx < geometries.length; gIdx += 1) {
     const geo = geometries[gIdx];
+    if (geo.userData.carHoodEligible === false) continue;
+
     const posAttr = geo.attributes.position as THREE.BufferAttribute | undefined;
     if (!posAttr || posAttr.count === 0) continue;
 
@@ -360,32 +361,275 @@ export function applyHoodOpenDeformation(
 
     let hoodIndices = geo.userData.carHoodIndices as Uint32Array | undefined;
     let hoodWeights = geo.userData.carHoodWeights as Float32Array | undefined;
-    if (!hoodIndices || !hoodWeights) {
+    let yHinge = geo.userData.carHoodYHinge as number | undefined;
+    let zHinge = geo.userData.carHoodZHinge as number | undefined;
+
+    if (!hoodIndices || !hoodWeights || yHinge === undefined || zHinge === undefined) {
+      let maxZ = -Infinity;
+      for (let i = 0; i < posAttr.count; i += 1) {
+        const oz = orig[i * 3 + 2];
+        if (oz > maxZ) maxZ = oz;
+      }
+
+      const frontTipZ = Math.max(maxZ, carHalfLength * 0.85);
+      const computedZHinge = Math.max(carHalfLength * 0.26, frontTipZ * 0.26);
+      const zFrontCut = frontTipZ * 0.91;
+      const zSpan = Math.max(0.05, zFrontCut - computedZHinge);
+      const hoodHalfWidth = carHalfWidth * 0.64;
+
       const idxList: number[] = [];
       const wList: number[] = [];
-      for (let i = 0; i < posAttr.count; i += 1) {
-        const ox = orig[i * 3];
-        const oy = orig[i * 3 + 1];
-        const oz = orig[i * 3 + 2];
-        if (oz <= zHinge || oy < 0.64 || oy > 1.14) continue;
-        const absX = Math.abs(ox);
-        if (absX >= sideOuter) continue;
-        const sideT =
-          absX <= sideInner
-            ? 1
-            : 1 - (absX - sideInner) / Math.max(0.01, sideOuter - sideInner);
-        const sideW = sideT * sideT * (3 - 2 * sideT);
-        const hingeRamp = THREE.MathUtils.clamp((oz - zHinge) / 0.24, 0, 1);
-        const w = sideW * hingeRamp;
-        if (w > 0.02) {
-          idxList.push(i);
-          wList.push(w);
+      let computedYHinge = 0.86;
+
+      const fillBins = (bins: Float32Array, fallbackY: number): void => {
+        for (let b = 0; b < BIN_COUNT; b += 1) {
+          if (Number.isFinite(bins[b])) continue;
+          let found = fallbackY;
+          for (let d = 1; d < BIN_COUNT; d += 1) {
+            if (b - d >= 0 && Number.isFinite(bins[b - d])) {
+              found = bins[b - d];
+              break;
+            }
+            if (b + d < BIN_COUNT && Number.isFinite(bins[b + d])) {
+              found = bins[b + d];
+              break;
+            }
+          }
+          bins[b] = found;
+        }
+      };
+
+      if (geo.index === null) {
+        // Non-indexed path (all batched GLB car meshes): select strictly at triangle granularity
+        const triCount = Math.floor(posAttr.count / 3);
+        let frontMaxY = -Infinity;
+
+        // Pass 1: measure true hood crown height strictly ahead of the windshield
+        for (let t = 0; t < triCount; t += 1) {
+          const b0 = t * 9;
+          const x0 = orig[b0];
+          const y0 = orig[b0 + 1];
+          const z0 = orig[b0 + 2];
+          const x1 = orig[b0 + 3];
+          const y1 = orig[b0 + 4];
+          const z1 = orig[b0 + 5];
+          const x2 = orig[b0 + 6];
+          const y2 = orig[b0 + 7];
+          const z2 = orig[b0 + 8];
+
+          const ex1 = x1 - x0;
+          const ey1 = y1 - y0;
+          const ez1 = z1 - z0;
+          const ex2 = x2 - x0;
+          const ey2 = y2 - y0;
+          const ez2 = z2 - z0;
+          const nx = ey1 * ez2 - ez1 * ey2;
+          const ny = ez1 * ex2 - ex1 * ez2;
+          const nz = ex1 * ey2 - ey1 * ex2;
+          const nLen = Math.hypot(nx, ny, nz);
+          if (nLen <= 1e-8) continue;
+          if (ny / nLen < 0.58) continue;
+
+          const cx = (x0 + x1 + x2) / 3;
+          const cy = (y0 + y1 + y2) / 3;
+          const cz = (z0 + z1 + z2) / 3;
+          if (cz >= frontTipZ * 0.42 && cz <= zFrontCut && Math.abs(cx) <= hoodHalfWidth * 0.85) {
+            if (cy > frontMaxY) frontMaxY = cy;
+          }
+        }
+
+        if (Number.isFinite(frontMaxY)) {
+          // Pass 2: build per-Z-slice top-skin envelope so lower panels underneath are strictly excluded
+          const binTopY = new Float32Array(BIN_COUNT);
+          binTopY.fill(-Infinity);
+
+          for (let t = 0; t < triCount; t += 1) {
+            const b0 = t * 9;
+            const x0 = orig[b0];
+            const y0 = orig[b0 + 1];
+            const z0 = orig[b0 + 2];
+            const x1 = orig[b0 + 3];
+            const y1 = orig[b0 + 4];
+            const z1 = orig[b0 + 5];
+            const x2 = orig[b0 + 6];
+            const y2 = orig[b0 + 7];
+            const z2 = orig[b0 + 8];
+
+            const ex1 = x1 - x0;
+            const ey1 = y1 - y0;
+            const ez1 = z1 - z0;
+            const ex2 = x2 - x0;
+            const ey2 = y2 - y0;
+            const ez2 = z2 - z0;
+            const nx = ey1 * ez2 - ez1 * ey2;
+            const ny = ez1 * ex2 - ex1 * ez2;
+            const nz = ex1 * ey2 - ey1 * ex2;
+            const nLen = Math.hypot(nx, ny, nz);
+            if (nLen <= 1e-8 || ny / nLen < 0.58) continue;
+
+            const cx = (x0 + x1 + x2) / 3;
+            const cy = (y0 + y1 + y2) / 3;
+            const cz = (z0 + z1 + z2) / 3;
+            if (
+              cz <= computedZHinge ||
+              cz > zFrontCut ||
+              Math.abs(cx) > hoodHalfWidth ||
+              cy > frontMaxY + 0.08
+            ) {
+              continue;
+            }
+            const bin = Math.min(
+              BIN_COUNT - 1,
+              Math.max(0, Math.floor(((cz - computedZHinge) / zSpan) * BIN_COUNT))
+            );
+            if (cy > binTopY[bin]) binTopY[bin] = cy;
+          }
+
+          fillBins(binTopY, frontMaxY);
+          computedYHinge = binTopY[0];
+
+          // Pass 3: select ONLY upward-facing top-skin hood triangles
+          for (let t = 0; t < triCount; t += 1) {
+            const b0 = t * 9;
+            const x0 = orig[b0];
+            const y0 = orig[b0 + 1];
+            const z0 = orig[b0 + 2];
+            const x1 = orig[b0 + 3];
+            const y1 = orig[b0 + 4];
+            const z1 = orig[b0 + 5];
+            const x2 = orig[b0 + 6];
+            const y2 = orig[b0 + 7];
+            const z2 = orig[b0 + 8];
+
+            const ex1 = x1 - x0;
+            const ey1 = y1 - y0;
+            const ez1 = z1 - z0;
+            const ex2 = x2 - x0;
+            const ey2 = y2 - y0;
+            const ez2 = z2 - z0;
+            const nx = ey1 * ez2 - ez1 * ey2;
+            const ny = ez1 * ex2 - ex1 * ez2;
+            const nz = ex1 * ey2 - ey1 * ex2;
+            const nLen = Math.hypot(nx, ny, nz);
+            if (nLen <= 1e-8 || ny / nLen < 0.58) continue;
+
+            const cx = (x0 + x1 + x2) / 3;
+            const cy = (y0 + y1 + y2) / 3;
+            const cz = (z0 + z1 + z2) / 3;
+            const minTriZ = Math.min(z0, z1, z2);
+            const maxTriZ = Math.max(z0, z1, z2);
+            const maxTriAbsX = Math.max(Math.abs(x0), Math.abs(x1), Math.abs(x2));
+            const minTriY = Math.min(y0, y1, y2);
+
+            if (
+              cz <= computedZHinge ||
+              minTriZ < computedZHinge - 0.06 ||
+              cz > zFrontCut ||
+              maxTriZ > frontTipZ * 0.95
+            ) {
+              continue;
+            }
+            if (Math.abs(cx) >= hoodHalfWidth || maxTriAbsX > hoodHalfWidth + 0.08) {
+              continue;
+            }
+
+            const bin = Math.min(
+              BIN_COUNT - 1,
+              Math.max(0, Math.floor(((cz - computedZHinge) / zSpan) * BIN_COUNT))
+            );
+            const localTopY = binTopY[bin];
+            if (
+              cy < localTopY - 0.065 ||
+              minTriY < localTopY - 0.11 ||
+              cy < frontMaxY - 0.26 ||
+              cy > frontMaxY + 0.07
+            ) {
+              continue;
+            }
+
+            const vBase = t * 3;
+            idxList.push(vBase, vBase + 1, vBase + 2);
+            wList.push(1, 1, 1);
+          }
+        }
+      } else {
+        // Indexed path (fallback meshes & unit test geometries): require upward vertex normals + top-skin envelope
+        if (!geo.attributes.normal) {
+          geo.computeVertexNormals();
+        }
+        const normAttr = geo.attributes.normal as THREE.BufferAttribute | undefined;
+        let frontMaxY = -Infinity;
+
+        for (let i = 0; i < posAttr.count; i += 1) {
+          const ny = normAttr ? normAttr.getY(i) : 0;
+          if (ny < 0.58) continue;
+          const ox = orig[i * 3];
+          const oy = orig[i * 3 + 1];
+          const oz = orig[i * 3 + 2];
+          if (oz >= frontTipZ * 0.42 && oz <= zFrontCut && Math.abs(ox) <= hoodHalfWidth * 0.85) {
+            if (oy > frontMaxY) frontMaxY = oy;
+          }
+        }
+
+        if (Number.isFinite(frontMaxY)) {
+          const binTopY = new Float32Array(BIN_COUNT);
+          binTopY.fill(-Infinity);
+
+          for (let i = 0; i < posAttr.count; i += 1) {
+            const ny = normAttr ? normAttr.getY(i) : 0;
+            if (ny < 0.58) continue;
+            const ox = orig[i * 3];
+            const oy = orig[i * 3 + 1];
+            const oz = orig[i * 3 + 2];
+            if (
+              oz <= computedZHinge ||
+              oz > zFrontCut ||
+              Math.abs(ox) > hoodHalfWidth ||
+              oy > frontMaxY + 0.08
+            ) {
+              continue;
+            }
+            const bin = Math.min(
+              BIN_COUNT - 1,
+              Math.max(0, Math.floor(((oz - computedZHinge) / zSpan) * BIN_COUNT))
+            );
+            if (oy > binTopY[bin]) binTopY[bin] = oy;
+          }
+
+          fillBins(binTopY, frontMaxY);
+          computedYHinge = binTopY[0];
+
+          for (let i = 0; i < posAttr.count; i += 1) {
+            const ny = normAttr ? normAttr.getY(i) : 0;
+            if (ny < 0.58) continue;
+            const ox = orig[i * 3];
+            const oy = orig[i * 3 + 1];
+            const oz = orig[i * 3 + 2];
+            if (oz <= computedZHinge || oz > zFrontCut || Math.abs(ox) >= hoodHalfWidth) {
+              continue;
+            }
+            const bin = Math.min(
+              BIN_COUNT - 1,
+              Math.max(0, Math.floor(((oz - computedZHinge) / zSpan) * BIN_COUNT))
+            );
+            const localTopY = binTopY[bin];
+            if (oy < localTopY - 0.065 || oy < frontMaxY - 0.26 || oy > frontMaxY + 0.07) {
+              continue;
+            }
+            idxList.push(i);
+            wList.push(1);
+          }
         }
       }
+
       hoodIndices = new Uint32Array(idxList);
       hoodWeights = new Float32Array(wList);
+      yHinge = computedYHinge;
+      zHinge = computedZHinge;
       geo.userData.carHoodIndices = hoodIndices;
       geo.userData.carHoodWeights = hoodWeights;
+      geo.userData.carHoodYHinge = yHinge;
+      geo.userData.carHoodZHinge = zHinge;
     }
 
     if (hoodIndices.length === 0) {
@@ -394,6 +638,7 @@ export function applyHoodOpenDeformation(
     }
 
     const arr = posAttr.array as Float32Array;
+    let geoMoved = 0;
     for (let k = 0; k < hoodIndices.length; k += 1) {
       const i3 = hoodIndices[k] * 3;
       const bx = dentBase[i3];
@@ -412,13 +657,16 @@ export function applyHoodOpenDeformation(
         arr[i3] = bx;
         arr[i3 + 1] = yHinge + dy * cosA + dz * sinA;
         arr[i3 + 2] = zHinge + dz * cosA - dy * sinA;
-        movedCount += 1;
+        geoMoved += 1;
       }
     }
 
+    movedCount += geoMoved;
     geo.userData.carHoodAppliedAngle = clampedAngle;
     posAttr.needsUpdate = true;
-    geo.computeVertexNormals();
+    if (geoMoved > 0) {
+      geo.computeVertexNormals();
+    }
   }
 
   return movedCount;

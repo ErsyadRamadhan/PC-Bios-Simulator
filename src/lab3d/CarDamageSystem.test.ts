@@ -128,6 +128,12 @@ describe('CarDamageSystem', () => {
     const directMeshes = suspensionGroup.children.filter((c) => c instanceof THREE.Mesh);
     expect(directMeshes.length).toBe(0);
 
+    // Verify hood smoke uses lightweight soft THREE.Sprite puffs (zero blocky dodecahedrons)
+    const fxGroup = suspensionGroup.getObjectByName('CarCrashEffectsGroup');
+    expect(fxGroup).toBeDefined();
+    const smokeSprites = fxGroup!.children.filter((c) => c instanceof THREE.Sprite);
+    expect(smokeSprites.length).toBe(12);
+
     car.dispose();
   });
 });

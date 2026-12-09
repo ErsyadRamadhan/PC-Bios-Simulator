@@ -323,12 +323,70 @@ interface SparkParticle {
 }
 
 interface SmokePuff {
-  mesh: THREE.Mesh;
-  vy: number;
+  sprite: THREE.Sprite;
+  mat: THREE.SpriteMaterial;
   vx: number;
+  vy: number;
   vz: number;
+  rotSpeed: number;
+  swirlPhase: number;
+  baseScale: number;
+  maxScale: number;
+  maxOpacity: number;
+  heavy: boolean;
   life: number;
   maxLife: number;
+}
+
+let sharedSmokePuffTex: THREE.CanvasTexture | null | undefined;
+
+/**
+ * Generates and caches a single 128x128 soft volumetric cloud-puff CanvasTexture shared
+ * across all cars so engine smoke looks organic and wispy with near-zero GPU/memory cost.
+ */
+function getSharedSmokePuffTexture(): THREE.CanvasTexture | null {
+  if (sharedSmokePuffTex !== undefined) return sharedSmokePuffTex;
+  if (typeof document === 'undefined' || /jsdom/i.test(navigator.userAgent || '')) {
+    sharedSmokePuffTex = null;
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    sharedSmokePuffTex = null;
+    return null;
+  }
+
+  ctx.clearRect(0, 0, 128, 128);
+  // 7 overlapping off-center soft radial lobes produce a natural billowing smoke cloud
+  const lobes: Array<[number, number, number, number]> = [
+    [64, 64, 46, 0.42],
+    [48, 56, 36, 0.34],
+    [80, 58, 34, 0.32],
+    [56, 76, 35, 0.30],
+    [76, 74, 32, 0.28],
+    [62, 46, 30, 0.26],
+    [64, 64, 58, 0.16],
+  ];
+  for (const [lx, ly, r, alpha] of lobes) {
+    const grad = ctx.createRadialGradient(lx, ly, r * 0.08, lx, ly, r);
+    grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+    grad.addColorStop(0.45, `rgba(248, 250, 252, ${alpha * 0.62})`);
+    grad.addColorStop(0.8, `rgba(235, 240, 245, ${alpha * 0.18})`);
+    grad.addColorStop(1, 'rgba(235, 240, 245, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  sharedSmokePuffTex = tex;
+  return tex;
 }
 
 function createCrackedWindshieldTexture(): THREE.CanvasTexture | null {
@@ -402,22 +460,36 @@ export function createCarCrashEffects(
     sparks.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.5 });
   }
 
-  const smokeGeo = new THREE.DodecahedronGeometry(0.18, 0);
-  geos.push(smokeGeo);
-  const smokeMat = new THREE.MeshLambertMaterial({
-    color: 0xd1d5db,
-    transparent: true,
-    opacity: 0.45,
-    depthWrite: false,
-  });
-  mats.push(smokeMat);
-
+  // Soft camera-facing billowing smoke sprites (12 sprites = 24 tris total vs 288 tris for dodecahedrons!)
+  const smokeTex = getSharedSmokePuffTexture();
   const smokePuffs: SmokePuff[] = [];
-  for (let i = 0; i < 8; i += 1) {
-    const mesh = new THREE.Mesh(smokeGeo, smokeMat);
-    mesh.visible = false;
-    fxGroup.add(mesh);
-    smokePuffs.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1.2 });
+  for (let i = 0; i < 12; i += 1) {
+    const mat = new THREE.SpriteMaterial({
+      map: smokeTex ?? undefined,
+      color: 0xe5e7eb,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    mats.push(mat);
+    const sprite = new THREE.Sprite(mat);
+    sprite.visible = false;
+    fxGroup.add(sprite);
+    smokePuffs.push({
+      sprite,
+      mat,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      rotSpeed: 0,
+      swirlPhase: i * 1.13,
+      baseScale: 0.34,
+      maxScale: 1.4,
+      maxOpacity: 0.44,
+      heavy: false,
+      life: 0,
+      maxLife: 1.3,
+    });
   }
 
   // Cracked windshield quad (local -Z forward)
@@ -490,17 +562,11 @@ export function createCarCrashEffects(
     syncDamageVisuals: (state) => {
       crackMesh.visible = state.windshieldCracked && Boolean(crackTex);
       smokeIntensity = state.hoodSmokeIntensity;
-      if (smokeIntensity >= 0.85) {
-        smokeMat.color.setHex(0x3f434a);
-        smokeMat.opacity = 0.58;
-      } else if (smokeIntensity > 0) {
-        smokeMat.color.setHex(0xd1d5db);
-        smokeMat.opacity = 0.42;
-      }
       if (smokeIntensity <= 0) {
         for (const p of smokePuffs) {
           p.life = 0;
-          p.mesh.visible = false;
+          p.mat.opacity = 0;
+          p.sprite.visible = false;
         }
       }
     },
@@ -532,23 +598,33 @@ export function createCarCrashEffects(
         sp.mesh.scale.setScalar(Math.max(0.15, sp.life / sp.maxLife));
       }
 
-      // Emit & animate hood smoke when engine/front damaged
+      // Emit & animate soft billowing hood smoke when engine/front damaged
       if (smokeIntensity > 0) {
-        const spawnInterval = smokeIntensity >= 0.85 ? 0.14 : 0.28;
+        const spawnInterval = smokeIntensity >= 0.85 ? 0.11 : 0.21;
         smokeSpawnAccum += dt;
         if (smokeSpawnAccum >= spawnInterval) {
           smokeSpawnAccum = 0;
           const puff = smokePuffs[smokeCursor % smokePuffs.length];
           smokeCursor += 1;
           const jitter = ((smokeCursor * 37) % 100) / 100 - 0.5;
-          puff.mesh.position.set(jitter * 0.45, 0.92, -carHalfLength * 0.64);
-          puff.vx = jitter * 0.45;
-          puff.vy = 0.95 + smokeIntensity * 0.65;
-          puff.vz = Math.min(2.6, Math.max(0.15, Math.abs(carSpeed) * 0.25));
-          puff.maxLife = 1.05 + smokeIntensity * 0.45;
+          const heavy = smokeIntensity >= 0.85;
+          puff.sprite.position.set(jitter * 0.42, 0.86, -carHalfLength * 0.62);
+          puff.vx = jitter * 0.36;
+          puff.vy = 0.85 + smokeIntensity * 0.55;
+          puff.vz = Math.min(2.8, Math.max(0.12, Math.abs(carSpeed) * 0.28));
+          puff.rotSpeed = (smokeCursor % 2 === 0 ? 1 : -1) * (0.6 + ((smokeCursor * 19) % 50) * 0.01);
+          puff.swirlPhase = smokeCursor * 0.97;
+          puff.baseScale = 0.34;
+          puff.maxScale = 1.35 + smokeIntensity * 0.45;
+          puff.maxOpacity = heavy ? 0.64 : 0.44;
+          puff.heavy = heavy;
+          puff.maxLife = 1.25 + smokeIntensity * 0.45;
           puff.life = puff.maxLife;
-          puff.mesh.scale.setScalar(0.45);
-          puff.mesh.visible = true;
+          puff.mat.rotation = ((smokeCursor * 53) % 628) / 100;
+          puff.mat.color.setHex(heavy ? 0x2f343c : 0xe5e7eb);
+          puff.mat.opacity = 0;
+          puff.sprite.scale.set(puff.baseScale, puff.baseScale, 1);
+          puff.sprite.visible = true;
         }
       }
 
@@ -557,15 +633,39 @@ export function createCarCrashEffects(
         if (p.life <= 0) continue;
         p.life -= dt;
         if (p.life <= 0) {
-          p.mesh.visible = false;
+          p.mat.opacity = 0;
+          p.sprite.visible = false;
           continue;
         }
-        p.mesh.position.x += p.vx * dt;
-        p.mesh.position.y += p.vy * dt;
-        p.mesh.position.z += p.vz * dt;
         const progress = 1 - p.life / p.maxLife;
-        p.mesh.scale.setScalar(0.45 + progress * 1.65);
-        p.mesh.rotation.y += dt * 1.4;
+        // Organic upward buoyancy deceleration + soft wind swirl
+        p.vy *= Math.max(0.5, 1 - 0.55 * dt);
+        const swirlX = Math.sin(progress * 5.2 + p.swirlPhase) * 0.22;
+        p.sprite.position.x += (p.vx + swirlX) * dt;
+        p.sprite.position.y += p.vy * dt;
+        p.sprite.position.z += p.vz * dt;
+
+        // Smooth ease-out expansion & slow curl rotation
+        const easeOut = 1 - (1 - progress) * (1 - progress);
+        const s = p.baseScale + (p.maxScale - p.baseScale) * easeOut;
+        p.sprite.scale.set(s, s * 0.94, 1);
+        p.mat.rotation += p.rotSpeed * dt;
+
+        // Smooth fade-in (0..0.16) and dissolve fade-out (0.42..1.0) so puffs never pop
+        let alphaFactor = 1;
+        if (progress < 0.16) {
+          alphaFactor = progress / 0.16;
+        } else if (progress > 0.42) {
+          const fadeT = (progress - 0.42) / 0.58;
+          alphaFactor = (1 - fadeT) * (1 - fadeT);
+        }
+        p.mat.opacity = p.maxOpacity * alphaFactor;
+
+        // Heavy oil smoke gently lightens from dark soot core to wispy gray as it disperses
+        if (p.heavy) {
+          const gray = 0.18 + progress * 0.2;
+          p.mat.color.setRGB(gray, gray + 0.01, gray + 0.025);
+        }
       }
     },
 

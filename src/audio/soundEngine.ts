@@ -13,8 +13,9 @@ export const CAR_CRASH_AUDIO_URLS: Readonly<Record<CarCrashClipKey, string>> = {
 export const WASTED_SOUND_URL = '/audio/sfx/gta_wasted.mp3';
 
 /**
- * Scans PCM samples to locate the first impact transient above `threshold`, backing up by
- * `preRollSec` so real field recordings with quiet lead-in play with 0ms lag on collision.
+ * Scans PCM samples to locate the first real impact transient above `max(threshold, peak * 0.25)`,
+ * backing up by `preRollSec` so field recordings with quiet lead-in play with 0ms lag on collision.
+ * If the clip already hits within 30ms of the start, returns 0 for instant attack.
  */
 export function findAudioBufferOnsetSec(
   channelData: Float32Array,
@@ -23,9 +24,18 @@ export function findAudioBufferOnsetSec(
   preRollSec = 0.01
 ): number {
   if (!Number.isFinite(sampleRate) || sampleRate <= 0 || channelData.length === 0) return 0;
+  let peak = 0;
   for (let i = 0; i < channelData.length; i += 1) {
-    if (Math.abs(channelData[i]) >= threshold) {
-      return Math.max(0, i / sampleRate - preRollSec);
+    const a = Math.abs(channelData[i]);
+    if (a > peak) peak = a;
+  }
+  const effectiveThreshold = Math.max(threshold, peak * 0.25);
+  if (effectiveThreshold <= 0) return 0;
+  for (let i = 0; i < channelData.length; i += 1) {
+    if (Math.abs(channelData[i]) >= effectiveThreshold) {
+      const hitSec = i / sampleRate;
+      if (hitSec <= 0.03) return 0;
+      return Math.max(0, hitSec - preRollSec);
     }
   }
   return 0;
@@ -83,6 +93,9 @@ class SoundEngine {
 
     if (!this.wastedPreloadStarted) {
       this.preloadWastedSound();
+    }
+    if (!this.carCrashPreloadStarted) {
+      this.preloadCarCrashSamples();
     }
 
     return this.ctx;
@@ -1137,8 +1150,7 @@ class SoundEngine {
       const targetGain = Math.min(1.15, 0.55 + clamped * 0.55) * vol;
 
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(targetGain, now + 0.008);
+      gain.gain.setValueAtTime(targetGain, now);
       if (playDur > 0.3) {
         gain.gain.setValueAtTime(targetGain, now + playDur - 0.24);
       }

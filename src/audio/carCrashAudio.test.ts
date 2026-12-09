@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CAR_CRASH_AUDIO_URLS,
   WASTED_SOUND_URL,
@@ -46,5 +46,98 @@ describe('Open-source CC0 Car Crash Audio', () => {
       soundEngine.playCarCrashCrunch(0.95);
       soundEngine.playWastedSound();
     }).not.toThrow();
+  });
+
+  it('preloads crash and wasted audio in a real browser userAgent without infinite ensureContext recursion', () => {
+    const internal = soundEngine as unknown as {
+      ctx: AudioContext | null;
+      carCrashPreloadStarted: boolean;
+      wastedPreloadStarted: boolean;
+    };
+    const prevCtx = internal.ctx;
+    const prevCrashStarted = internal.carCrashPreloadStarted;
+    const prevWastedStarted = internal.wastedPreloadStarted;
+    const prevAudioContext = window.AudioContext;
+    const prevFetch = globalThis.fetch;
+
+    const makeParam = () => ({
+      value: 0,
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+      setTargetAtTime: vi.fn(),
+    });
+
+    class StubAudioContext {
+      state: AudioContextState = 'running';
+      currentTime = 0;
+      sampleRate = 44100;
+      destination = {} as AudioDestinationNode;
+      resume = vi.fn().mockResolvedValue(undefined);
+      decodeAudioData = vi.fn().mockResolvedValue(null);
+      createOscillator = vi.fn(() => ({
+        type: 'sine',
+        frequency: makeParam(),
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      }));
+      createGain = vi.fn(() => ({
+        gain: makeParam(),
+        connect: vi.fn(),
+      }));
+      createBiquadFilter = vi.fn(() => ({
+        type: 'lowpass',
+        frequency: makeParam(),
+        Q: makeParam(),
+        connect: vi.fn(),
+      }));
+      createBuffer = vi.fn((_ch: number, len: number) => ({
+        getChannelData: () => new Float32Array(len),
+      }));
+      createBufferSource = vi.fn(() => ({
+        buffer: null,
+        playbackRate: makeParam(),
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      }));
+    }
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(0),
+    });
+
+    const uaSpy = vi
+      .spyOn(window.navigator, 'userAgent', 'get')
+      .mockReturnValue(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+      );
+
+    try {
+      internal.ctx = null;
+      internal.carCrashPreloadStarted = false;
+      internal.wastedPreloadStarted = false;
+      (window as unknown as { AudioContext: unknown }).AudioContext = StubAudioContext;
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      expect(() => {
+        soundEngine.playPowerClick(true);
+        soundEngine.playCarCrashCrunch(0.8);
+      }).not.toThrow();
+
+      // 4 car crash MP3s + 1 GTA wasted MP3 = 5 fetches, triggered exactly once
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+      expect(internal.carCrashPreloadStarted).toBe(true);
+      expect(internal.wastedPreloadStarted).toBe(true);
+    } finally {
+      uaSpy.mockRestore();
+      internal.ctx = prevCtx;
+      internal.carCrashPreloadStarted = prevCrashStarted;
+      internal.wastedPreloadStarted = prevWastedStarted;
+      (window as unknown as { AudioContext: unknown }).AudioContext = prevAudioContext;
+      globalThis.fetch = prevFetch;
+    }
   });
 });

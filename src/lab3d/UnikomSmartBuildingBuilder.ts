@@ -1074,7 +1074,7 @@ export function buildUnikomSmartBuilding(
       color: 0xffffff,
       map: cofferedSoffitTex ?? undefined,
       emissive: new THREE.Color(0xfff5de),
-      emissiveMap: cofferedSoffitTex ?? undefined,
+      emissiveMap: cofferedSoffitTex ?? null,
       emissiveIntensity: 0.52,
       roughness: 0.4,
     })

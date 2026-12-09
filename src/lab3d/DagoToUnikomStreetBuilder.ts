@@ -1008,11 +1008,11 @@ export function buildDagoToUnikomStreetCorridor(
     return trackMat(
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        map: tex ?? undefined,
+        map: tex ?? null,
         roughness: 0.44,
         metalness: 0.08,
         emissive: emissiveBoost > 0 ? new THREE.Color(0xffffff) : new THREE.Color(0x000000),
-        emissiveMap: emissiveBoost > 0 ? (tex ?? undefined) : undefined,
+        emissiveMap: emissiveBoost > 0 ? (tex ?? null) : null,
         emissiveIntensity: emissiveBoost,
       })
     );

@@ -767,7 +767,7 @@ export function buildBetuahDipatiUkurStreetscape(
       color: 0xffffff,
       map: roundLogoTex ?? undefined,
       emissive: 0xfff5d6,
-      emissiveMap: roundLogoTex ?? undefined,
+      emissiveMap: roundLogoTex ?? null,
       emissiveIntensity: 0.2,
       roughness: 0.36,
       metalness: 0.08,
@@ -1543,7 +1543,7 @@ export function buildBetuahDipatiUkurStreetscape(
       color: 0xffffff,
       map: minimarketSignTex ?? undefined,
       emissive: 0xffffff,
-      emissiveMap: minimarketSignTex ?? undefined,
+      emissiveMap: minimarketSignTex ?? null,
       emissiveIntensity: 0.28,
       roughness: 0.36,
     })

@@ -92,10 +92,10 @@ class SoundEngine {
     }
 
     if (!this.wastedPreloadStarted) {
-      this.preloadWastedSound();
+      this.preloadWastedSound(this.ctx);
     }
     if (!this.carCrashPreloadStarted) {
-      this.preloadCarCrashSamples();
+      this.preloadCarCrashSamples(this.ctx);
     }
 
     return this.ctx;
@@ -1076,7 +1076,7 @@ class SoundEngine {
   }
 
   /** Preloads & decodes open-source CC0 car crash MP3 recordings into RAM for 0ms impact playback. */
-  preloadCarCrashSamples(): void {
+  preloadCarCrashSamples(existingCtx?: AudioContext): void {
     if (this.carCrashPreloadStarted) return;
     if (
       typeof window === 'undefined' ||
@@ -1085,7 +1085,7 @@ class SoundEngine {
     ) {
       return;
     }
-    const ctx = this.ensureContext();
+    const ctx = existingCtx ?? this.ctx;
     if (!ctx) return;
     this.carCrashPreloadStarted = true;
 
@@ -1642,7 +1642,7 @@ class SoundEngine {
   }
 
   /** Preloads & decodes the GTA V Wasted death SFX MP3 into RAM for 0ms playback on death. */
-  preloadWastedSound(): void {
+  preloadWastedSound(existingCtx?: AudioContext): void {
     if (this.wastedPreloadStarted) return;
     if (
       typeof window === 'undefined' ||
@@ -1651,7 +1651,7 @@ class SoundEngine {
     ) {
       return;
     }
-    const ctx = this.ctx;
+    const ctx = existingCtx ?? this.ctx;
     if (!ctx) return;
     this.wastedPreloadStarted = true;
 

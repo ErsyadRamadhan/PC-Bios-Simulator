@@ -262,7 +262,7 @@ export function buildTomoroCoffeeBuilding(options: TomoroCoffeeOptions): TomoroC
         color: map ? 0xffffff : 0xc76450,
         map: map ?? undefined,
         emissive: 0xc76450,
-        emissiveMap: map ?? undefined,
+        emissiveMap: map ?? null,
         emissiveIntensity: 0.22,
         roughness: 0.42,
       })

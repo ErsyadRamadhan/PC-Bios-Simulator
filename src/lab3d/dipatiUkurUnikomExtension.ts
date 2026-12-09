@@ -735,7 +735,7 @@ export function buildDipatiUkurUnikomExtension(
       color: 0xffffff,
       map: unikomRoofSignTex ?? undefined,
       emissive: 0x3b82f6,
-      emissiveMap: unikomRoofSignTex ?? undefined,
+      emissiveMap: unikomRoofSignTex ?? null,
       emissiveIntensity: 0.28,
       roughness: 0.3,
     })

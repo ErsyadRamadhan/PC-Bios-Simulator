@@ -158,6 +158,7 @@ export interface ParkedCarEntry {
 
 const parkedCarRegistry = new Map<string, ParkedCarEntry>();
 const takenCarColliderIds = new Set<string>();
+const extraTakenCollidersByCarId = new Map<string, string[]>();
 let globalParkedCarSeq = 0;
 
 export function getParkedCars(): ParkedCarEntry[] {
@@ -172,7 +173,11 @@ export function getTakenCarColliderIds(): ReadonlySet<string> {
   return takenCarColliderIds;
 }
 
-export function setParkedCarTaken(id: string, taken: boolean): void {
+export function setParkedCarTaken(
+  id: string,
+  taken: boolean,
+  extraColliderIds?: readonly string[]
+): void {
   const entry = parkedCarRegistry.get(id);
   if (!entry) return;
   entry.taken = taken;
@@ -181,10 +186,28 @@ export function setParkedCarTaken(id: string, taken: boolean): void {
     if (taken) takenCarColliderIds.add(entry.colliderId);
     else takenCarColliderIds.delete(entry.colliderId);
   }
+  if (taken) {
+    if (extraColliderIds && extraColliderIds.length > 0) {
+      const unique = Array.from(new Set(extraColliderIds));
+      extraTakenCollidersByCarId.set(id, unique);
+      for (const cid of unique) {
+        takenCarColliderIds.add(cid);
+      }
+    }
+  } else {
+    const prevExtra = extraTakenCollidersByCarId.get(id);
+    if (prevExtra) {
+      for (const cid of prevExtra) {
+        takenCarColliderIds.delete(cid);
+      }
+      extraTakenCollidersByCarId.delete(id);
+    }
+  }
 }
 
 export function resetAllParkedCarsTaken(): void {
   takenCarColliderIds.clear();
+  extraTakenCollidersByCarId.clear();
   for (const entry of parkedCarRegistry.values()) {
     entry.taken = false;
     entry.carRoot.visible = true;
@@ -215,6 +238,8 @@ export interface CarGlbSlot {
   colliderId?: string;
   /** Optional callback receiving axle-centered wheel pivots extracted from the GLB */
   onWheelsReady?: (wheels: THREE.Object3D[]) => void;
+  /** Optional callback receiving dedicated per-car GLB headlight material for dynamic/crash lighting */
+  onHeadlightMaterialReady?: (mat: THREE.MeshStandardMaterial) => void;
   /** Optional callback receiving dedicated per-car GLB taillight material for dynamic braking glow */
   onTaillightMaterialReady?: (mat: THREE.MeshStandardMaterial) => void;
   /** Optional callback receiving mutable per-car batched bodywork geometries for real-time denting */
@@ -474,7 +499,18 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     const rimNames = new Set(profile.rimMaterialNames);
     const darkNames = new Set(profile.darkTrimMaterialNames);
 
-    const activeHeadlightMat = slot.isTraffic ? trafficHeadlightMat : headlightMat;
+    const perCarHeadMat = slot.onHeadlightMaterialReady
+      ? trackMat(
+          new THREE.MeshStandardMaterial({
+            color: 0xf8fafc,
+            emissive: 0xfff8dc,
+            emissiveIntensity: slot.isTraffic ? 1.5 : 0.25,
+            roughness: 0.14,
+            metalness: 0.12,
+          })
+        )
+      : null;
+    const activeHeadlightMat = perCarHeadMat ?? (slot.isTraffic ? trafficHeadlightMat : headlightMat);
     const perCarTailMat =
       slot.isTraffic && slot.onTaillightMaterialReady
         ? trackMat(
@@ -660,6 +696,9 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     } else {
       freezeStaticTransforms(holder);
     }
+    if (perCarHeadMat) {
+      slot.onHeadlightMaterialReady?.(perCarHeadMat);
+    }
     if (perCarTailMat) {
       slot.onTaillightMaterialReady?.(perCarTailMat);
     }
@@ -732,6 +771,11 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         const entry = parkedCarRegistry.get(id);
         if (entry?.colliderId) {
           takenCarColliderIds.delete(entry.colliderId);
+        }
+        const extraIds = extraTakenCollidersByCarId.get(id);
+        if (extraIds) {
+          for (const cid of extraIds) takenCarColliderIds.delete(cid);
+          extraTakenCollidersByCarId.delete(id);
         }
         parkedCarRegistry.delete(id);
       }
@@ -837,36 +881,26 @@ export function createDrivableCarVisual(
     fallbackGroup.add(wMesh);
     fallbackWheels.push(wMesh);
   }
+  // Fallback-only headlight/taillight strips (mounted inside fallbackGroup so they detach cleanly once GLB loads — zero floating lamps!)
+  const fbHeadMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
+  const fbTailMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+  const lampGeo = trackGeo(new THREE.BoxGeometry(0.3, 0.08, 0.03));
+  const fbHlLeft = new THREE.Mesh(lampGeo, fbHeadMat);
+  fbHlLeft.position.set(0.58, 0.62, len * 0.47);
+  const fbHlRight = new THREE.Mesh(lampGeo, fbHeadMat);
+  fbHlRight.position.set(-0.58, 0.62, len * 0.47);
+  const fbTlLeft = new THREE.Mesh(lampGeo, fbTailMat);
+  fbTlLeft.position.set(0.58, 0.68, -len * 0.47);
+  const fbTlRight = new THREE.Mesh(lampGeo, fbTailMat);
+  fbTlRight.position.set(-0.58, 0.68, -len * 0.47);
+  fallbackGroup.add(fbHlLeft, fbHlRight, fbTlLeft, fbTlRight);
   carRoot.add(fallbackGroup);
-
-  // Individual LED headlights & brake taillights so frontal/rear crashes can shatter individual lamps
-  const headLampLeftMat = trackMat(
-    new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: opts?.active ? 0.92 : 0 })
-  );
-  const headLampRightMat = trackMat(
-    new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: opts?.active ? 0.92 : 0 })
-  );
-  const tailLampLeftMat = trackMat(
-    new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: opts?.active ? 0.55 : 0 })
-  );
-  const tailLampRightMat = trackMat(
-    new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: opts?.active ? 0.55 : 0 })
-  );
-  const lampGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.08, 0.04));
-  const hlLeft = new THREE.Mesh(lampGeo, headLampLeftMat);
-  hlLeft.position.set(-0.62, 0.64, -halfLen);
-  const hlRight = new THREE.Mesh(lampGeo, headLampRightMat);
-  hlRight.position.set(0.62, 0.64, -halfLen);
-  const tlLeft = new THREE.Mesh(lampGeo, tailLampLeftMat);
-  tlLeft.position.set(-0.62, 0.72, halfLen);
-  const tlRight = new THREE.Mesh(lampGeo, tailLampRightMat);
-  tlRight.position.set(0.62, 0.72, halfLen);
-  suspensionGroup.add(hlLeft, hlRight, tlLeft, tlRight);
 
   const crashFx = createCarCrashEffects(suspensionGroup, halfLen);
 
   let glbWheels: THREE.Object3D[] = [];
   let glbBodyGeos: THREE.BufferGeometry[] = [];
+  let glbHeadMat: THREE.MeshStandardMaterial | null = null;
   let glbTailMat: THREE.MeshStandardMaterial | null = null;
   let isActive = Boolean(opts?.active);
   let isBraking = false;
@@ -874,17 +908,25 @@ export function createDrivableCarVisual(
   const recordedImpacts: Array<{ zone: CarDamageZone; localOffsetX: number; dentStrength: number }> = [];
 
   const updateLampVisuals = () => {
-    headLampLeftMat.opacity = isActive && !damageState.frontLeftLampBroken ? 0.92 : 0;
-    headLampRightMat.opacity = isActive && !damageState.frontRightLampBroken ? 0.92 : 0;
-    const tailOpacity = isActive ? (isBraking ? 0.98 : 0.45) : 0;
-    tailLampLeftMat.opacity = damageState.rearLeftLampBroken ? 0 : tailOpacity;
-    tailLampRightMat.opacity = damageState.rearRightLampBroken ? 0 : tailOpacity;
+    fbHlLeft.visible = isActive && !damageState.frontLeftLampBroken;
+    fbHlRight.visible = isActive && !damageState.frontRightLampBroken;
+    fbTlLeft.visible = isActive && !damageState.rearLeftLampBroken;
+    fbTlRight.visible = isActive && !damageState.rearRightLampBroken;
+    if (glbHeadMat) {
+      const bothFrontBroken = damageState.frontLeftLampBroken && damageState.frontRightLampBroken;
+      const oneFrontBroken = damageState.frontLeftLampBroken || damageState.frontRightLampBroken;
+      glbHeadMat.emissiveIntensity =
+        !isActive || bothFrontBroken ? 0.02 : oneFrontBroken ? 0.75 : 1.85;
+    }
     if (glbTailMat) {
       const bothRearBroken = damageState.rearLeftLampBroken && damageState.rearRightLampBroken;
+      const oneRearBroken = damageState.rearLeftLampBroken || damageState.rearRightLampBroken;
+      const baseTail = isBraking ? 3.8 : 0.65;
       glbTailMat.emissiveIntensity =
-        isActive && !bothRearBroken ? (isBraking ? 3.8 : 0.6) : 0.05;
+        !isActive || bothRearBroken ? 0.05 : oneRearBroken ? baseTail * 0.5 : baseTail;
     }
   };
+  updateLampVisuals();
 
   const singleCarManager = createOpenSourceCarManager();
   singleCarManager.registerSlot({
@@ -898,6 +940,10 @@ export function createDrivableCarVisual(
     castShadow: true,
     onWheelsReady: (wheels) => {
       glbWheels = wheels;
+    },
+    onHeadlightMaterialReady: (mat) => {
+      glbHeadMat = mat;
+      updateLampVisuals();
     },
     onTaillightMaterialReady: (mat) => {
       glbTailMat = mat;

@@ -1135,6 +1135,30 @@ export const PARKED_BIKE_COLLIDER_IDS: ReadonlySet<string> = new Set([
   'laundryday-scooter-south',
 ]);
 
+export const PARKED_CAR_COLLIDER_IDS: ReadonlySet<string> = new Set([
+  'hits-radio-alcove-brio',
+  'car-white-mpv',
+  'car-black-accord',
+  'car-silver-suv',
+  'car-black-suv',
+  'car-sw-shelter-row',
+  'car-gray-mpv',
+  'car-yellow-hatchback',
+  'car-teal-atoz',
+  'unikom-plaza-car-near',
+  'unikom-plaza-car-red-hatchback',
+  'unikom-plaza-car-hyundai',
+  'aragon-hiace-van',
+  'raden-patah-parked-suv',
+  'hits-radio-annex-car-south',
+  'unikommart-parked-suv',
+  'unikommart-parked-xpander',
+  'unikommart-parked-avanza',
+  'unikommart-parked-whitesuv',
+  'basement-car-1',
+  'basement-car-2',
+]);
+
 function colliderPenetration(x: number, z: number, radius: number, c: AabbCollider2D): number {
   const ox = Math.min(x + radius - c.minX, c.maxX - (x - radius));
   if (ox <= 0) return 0;
@@ -1211,6 +1235,52 @@ function getActiveCollidersForGround(
     return base;
   }
   return base.filter((c) => !ignoreColliderIds.has(c.id));
+}
+
+export function getActiveLabColliders(
+  glassDoorOpen = false,
+  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+  currentGroundY = 0,
+  ignoreColliderIds?: ReadonlySet<string>,
+  currentX = 0,
+  currentZ = 0
+): readonly AabbCollider2D[] {
+  return getActiveCollidersForGround(
+    LAB_COLLIDERS,
+    glassDoorOpen,
+    courtyardWcDoorsOpen,
+    currentGroundY,
+    ignoreColliderIds,
+    currentX,
+    currentZ
+  );
+}
+
+/**
+ * Finds static parked-car collider IDs overlapping a mounted drivable car's footprint
+ * so no street/Unikommart/Betuah/campus car can ever spawn trapped inside its own static AABB.
+ */
+export function findOverlappingParkedCarColliderIds(
+  x: number,
+  z: number,
+  groundY = 0,
+  pad = 1.6
+): string[] {
+  const active = getActiveLabColliders(false, [false, false, false, false], groundY, undefined, x, z);
+  const matched: string[] = [];
+  for (let i = 0; i < active.length; i += 1) {
+    const c = active[i];
+    if (!PARKED_CAR_COLLIDER_IDS.has(c.id)) continue;
+    if (
+      x >= c.minX - pad &&
+      x <= c.maxX + pad &&
+      z >= c.minZ - pad &&
+      z <= c.maxZ + pad
+    ) {
+      matched.push(c.id);
+    }
+  }
+  return matched;
 }
 
 /**

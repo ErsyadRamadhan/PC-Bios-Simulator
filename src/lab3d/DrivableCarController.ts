@@ -3,6 +3,7 @@ import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import { isMotorcyclePositionIndoors } from './DrivableMotorcycleController';
 import {
   PLAYER_RADIUS,
+  getActiveLabColliders,
   resolvePlayerMovement,
 } from './labLayout';
 
@@ -38,8 +39,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   SEDAN: {
     halfWidth: 0.9,
     halfLength: 2.18,
-    spineOffset: 1.28,
-    spineRadius: 0.84,
+    spineOffset: 1.18,
+    spineRadius: 0.74,
     wheelRadius: 0.33,
     topSpeed: 16.5,
     boostTopSpeed: 25.0,
@@ -57,8 +58,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   HATCHBACK: {
     halfWidth: 0.9,
     halfLength: 2.08,
-    spineOffset: 1.2,
-    spineRadius: 0.84,
+    spineOffset: 1.12,
+    spineRadius: 0.72,
     wheelRadius: 0.34,
     topSpeed: 17.0,
     boostTopSpeed: 25.5,
@@ -76,8 +77,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   SUV: {
     halfWidth: 0.96,
     halfLength: 2.32,
-    spineOffset: 1.38,
-    spineRadius: 0.88,
+    spineOffset: 1.26,
+    spineRadius: 0.78,
     wheelRadius: 0.38,
     topSpeed: 15.8,
     boostTopSpeed: 23.5,
@@ -95,8 +96,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   MPV: {
     halfWidth: 0.91,
     halfLength: 2.22,
-    spineOffset: 1.32,
-    spineRadius: 0.85,
+    spineOffset: 1.2,
+    spineRadius: 0.75,
     wheelRadius: 0.34,
     topSpeed: 15.2,
     boostTopSpeed: 22.5,
@@ -114,8 +115,8 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   VAN: {
     halfWidth: 0.93,
     halfLength: 2.28,
-    spineOffset: 1.35,
-    spineRadius: 0.86,
+    spineOffset: 1.24,
+    spineRadius: 0.76,
     wheelRadius: 0.35,
     topSpeed: 14.5,
     boostTopSpeed: 21.0,
@@ -268,11 +269,11 @@ export function stepCarPhysics(
   const steerAlpha = 1 - Math.exp(-10.5 * dt);
   const steerSmoothed = state.steerSmoothed + (steer - state.steerSmoothed) * steerAlpha;
 
-  // Ackerman-like velocity-dependent yaw rate: zero spin-in-place at rest!
+  // Ackerman-like velocity-dependent yaw rate: zero spin-in-place at rest, responsive low-speed parking
   const absSpeed = Math.abs(speed);
   let yaw = state.yaw;
-  if (absSpeed > 0.25) {
-    const ramp = THREE.MathUtils.clamp((absSpeed - 0.25) / 2.8, 0, 1);
+  if (absSpeed > 0.08) {
+    const ramp = THREE.MathUtils.clamp((absSpeed - 0.08) / 1.8, 0, 1);
     const highSpeedTaper = 1 / (1 + Math.max(0, absSpeed - 9.0) * 0.055);
     const revSign = speed >= 0 ? 1 : -1;
     const yawRate = metrics.maxSteerRate * ramp * highSpeedTaper * steerSmoothed * revSign;
@@ -337,8 +338,9 @@ export interface CarCollisionMoveResult {
 }
 
 /**
- * 3-circle spine collision resolver (front bumper, center cabin, rear trunk) so a 4.3m car
- * can never clip its nose, sides, or trunk into walls, buildings, or indoor rooms.
+ * 3-circle spine collision resolver using true 2D Circle-vs-AABB Minimum Translation Vector (MTV)
+ * depenetration so a car slides smoothly along parallel walls/curbs/adjacent cars and NEVER
+ * deadlocks forward or reverse, while still solidly blocking walls, buildings, and indoor rooms.
  */
 export function resolveCarMovement3Circle(
   prevX: number,
@@ -355,39 +357,73 @@ export function resolveCarMovement3Circle(
   const m = getCarMetrics(variant);
   const fwdX = -Math.sin(yaw);
   const fwdZ = -Math.cos(yaw);
+  const r = m.spineRadius;
+  const rSq = r * r;
 
   let curX = candX;
   let curZ = candZ;
   let blocked = false;
 
+  const activeColliders = getActiveLabColliders(
+    glassDoorOpen,
+    wcDoorsOpen,
+    groundY,
+    skipColliderIds,
+    curX,
+    curZ
+  );
+
   const offsets = [0, m.spineOffset, -m.spineOffset];
-  for (let pass = 0; pass < 2; pass += 1) {
+  for (let pass = 0; pass < 3; pass += 1) {
+    let anyPush = false;
     for (let i = 0; i < offsets.length; i += 1) {
       const off = offsets[i];
-      const pStartX = prevX + fwdX * off;
-      const pStartZ = prevZ + fwdZ * off;
-      const pEndX = curX + fwdX * off;
-      const pEndZ = curZ + fwdZ * off;
-      const res = resolvePlayerMovement(
-        pStartX,
-        pStartZ,
-        pEndX,
-        pEndZ,
-        m.spineRadius,
-        undefined,
-        glassDoorOpen,
-        wcDoorsOpen,
-        groundY,
-        skipColliderIds
-      );
-      const corrX = res.x - pEndX;
-      const corrZ = res.z - pEndZ;
-      if (Math.abs(corrX) > 1e-4 || Math.abs(corrZ) > 1e-4) {
-        curX += corrX;
-        curZ += corrZ;
+      let cx = curX + fwdX * off;
+      let cz = curZ + fwdZ * off;
+      for (let j = 0; j < activeColliders.length; j += 1) {
+        const c = activeColliders[j];
+        if (cx + r <= c.minX || cx - r >= c.maxX || cz + r <= c.minZ || cz - r >= c.maxZ) {
+          continue;
+        }
+        const qx = Math.max(c.minX, Math.min(cx, c.maxX));
+        const qz = Math.max(c.minZ, Math.min(cz, c.maxZ));
+        const dx = cx - qx;
+        const dz = cz - qz;
+        const distSq = dx * dx + dz * dz;
+        if (distSq >= rSq) continue;
+
         blocked = true;
+        anyPush = true;
+        if (distSq > 1e-8) {
+          const dist = Math.sqrt(distSq);
+          const push = r - dist;
+          const px = (dx / dist) * push;
+          const pz = (dz / dist) * push;
+          curX += px;
+          curZ += pz;
+          cx += px;
+          cz += pz;
+        } else {
+          // Circle center is strictly inside the AABB: push out along the shortest escape face
+          const dLeft = cx - c.minX;
+          const dRight = c.maxX - cx;
+          const dTop = cz - c.minZ;
+          const dBottom = c.maxZ - cz;
+          const minFace = Math.min(dLeft, dRight, dTop, dBottom);
+          let px = 0;
+          let pz = 0;
+          if (minFace === dLeft) px = -(dLeft + r);
+          else if (minFace === dRight) px = dRight + r;
+          else if (minFace === dTop) pz = -(dTop + r);
+          else pz = dBottom + r;
+          curX += px;
+          curZ += pz;
+          cx += px;
+          cz += pz;
+        }
       }
     }
+    if (!anyPush) break;
   }
 
   const hitIndoorWall =

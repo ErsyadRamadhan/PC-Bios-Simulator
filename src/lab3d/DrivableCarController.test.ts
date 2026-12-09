@@ -17,6 +17,7 @@ import {
   resetAllParkedCarsTaken,
   setParkedCarTaken,
 } from './OpenSourceCarLoader';
+import { PARKED_BIKE_COLLIDER_IDS, findOverlappingParkedCarColliderIds } from './labLayout';
 import { buildLabCourtyard } from './LabCourtyardBuilder';
 
 describe('DrivableCarController & OpenSourceCarLoader audit', () => {
@@ -175,6 +176,14 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     expect(campusCar!.carRoot.visible).toBe(true);
     expect(getTakenCarColliderIds().has('car-black-accord')).toBe(false);
 
+    // Spatially matched street/Unikommart parked-car colliders are automatically skipped when mounted
+    const unikommartHits = findOverlappingParkedCarColliderIds(-27.4, 1.0, 0.38, 1.65);
+    expect(unikommartHits).toContain('unikommart-parked-suv');
+    setParkedCarTaken(campusCar!.id, true, unikommartHits);
+    expect(getTakenCarColliderIds().has('unikommart-parked-suv')).toBe(true);
+    setParkedCarTaken(campusCar!.id, false);
+    expect(getTakenCarColliderIds().has('unikommart-parked-suv')).toBe(false);
+
     // Visual factory creates & disposes cleanly in JSDOM
     const vis = createDrivableCarVisual('SUV', 0x525860, { active: true });
     vis.setBraking(true);
@@ -184,5 +193,42 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     vis.dispose();
 
     courtyard.dispose();
+  });
+
+  it('never deadlocks forward or reverse when grazing a parallel side wall/curb', () => {
+    // East Tembok wall is at minX=20.45..21.0, z=7.4..36.8.
+    // Place a sedan facing -Z (yaw=0) grazing the west face of East Tembok (x=19.85, z=25.0).
+    const startX = 19.85;
+    const startZ = 25.0;
+
+    const fwd = resolveCarMovement3Circle(
+      startX,
+      startZ,
+      startX,
+      startZ - 0.5,
+      0,
+      'SEDAN',
+      0,
+      false,
+      [false, false, false, false],
+      PARKED_BIKE_COLLIDER_IDS
+    );
+    expect(fwd.hitIndoorWall).toBe(false);
+    expect(fwd.z).toBeLessThan(startZ - 0.35);
+
+    const rev = resolveCarMovement3Circle(
+      startX,
+      startZ,
+      startX,
+      startZ + 0.5,
+      0,
+      'SEDAN',
+      0,
+      false,
+      [false, false, false, false],
+      PARKED_BIKE_COLLIDER_IDS
+    );
+    expect(rev.hitIndoorWall).toBe(false);
+    expect(rev.z).toBeGreaterThan(startZ + 0.35);
   });
 });

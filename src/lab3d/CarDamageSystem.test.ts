@@ -122,6 +122,12 @@ describe('CarDamageSystem', () => {
     expect(car.getDamageState().windshieldCracked).toBe(false);
     expect(car.getDamageState().hoodSmokeIntensity).toBe(0);
 
+    // Verify zero detached floating lamp meshes directly on suspensionGroup (only carRoot + CarCrashEffectsGroup)
+    const suspensionGroup = car.root.children[0];
+    expect(suspensionGroup).toBeDefined();
+    const directMeshes = suspensionGroup.children.filter((c) => c instanceof THREE.Mesh);
+    expect(directMeshes.length).toBe(0);
+
     car.dispose();
   });
 });

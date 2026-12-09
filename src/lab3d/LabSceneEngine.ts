@@ -45,6 +45,7 @@ import {
   PLAYER_RADIUS,
   ROOM_DEPTH,
   SPAWN_POSE,
+  findOverlappingParkedCarColliderIds,
   findSafeDismountPosition,
   getCourtyardGroundY,
   getWorkstationSlot,
@@ -6087,7 +6088,9 @@ export class LabSceneEngine {
       heightFactor = entry.heightFactor;
       sourceParkedId = entry.id;
       id = entry.id;
-      setParkedCarTaken(entry.id, true);
+      const mountGroundY = getCourtyardGroundY(carX, carZ, Math.max(0, carY));
+      const extraColliderIds = findOverlappingParkedCarColliderIds(carX, carZ, mountGroundY, 1.65);
+      setParkedCarTaken(entry.id, true, extraColliderIds);
       visual = createDrivableCarVisual(variant, bodyHex, {
         active: true,
         targetLength,
@@ -6117,6 +6120,27 @@ export class LabSceneEngine {
 
     const preMountPos = { x: this.playerPos.x, z: this.playerPos.z };
     const groundY = getCourtyardGroundY(carX, carZ, Math.max(0, carY));
+
+    // Gently depenetrate if the parked car was visually placed grazing a curb or planter
+    const mountSkipIds = new Set<string>(PARKED_BIKE_COLLIDER_IDS);
+    for (const cid of getTakenCarColliderIds()) mountSkipIds.add(cid);
+    const settled = resolveCarMovement3Circle(
+      carX,
+      carZ,
+      carX,
+      carZ,
+      carYaw,
+      variant,
+      groundY,
+      lab.glassDoorOpen,
+      lab.courtyardWcDoorsOpen,
+      mountSkipIds
+    );
+    if (!settled.hitIndoorWall && Math.hypot(settled.x - carX, settled.z - carZ) <= 0.45) {
+      carX = settled.x;
+      carZ = settled.z;
+    }
+
     visual.root.position.set(carX, groundY, carZ);
     visual.root.rotation.y = carYaw;
 
@@ -6316,7 +6340,7 @@ export class LabSceneEngine {
         const dxC = nextX - pc.x;
         const dzC = nextZ - pc.z;
         const distC = Math.hypot(dxC, dzC);
-        const minDist = 2.65;
+        const minDist = 2.15;
         if (distC > 1e-4 && distC < minDist) {
           const push = minDist - distC;
           nextX += (dxC / distC) * push;
@@ -6332,11 +6356,16 @@ export class LabSceneEngine {
         nextZ = prevZ;
       }
 
-      const actualDist = Math.hypot(nextX - prevX, nextZ - prevZ);
+      const driveFwdX = -Math.sin(car.physics.yaw);
+      const driveFwdZ = -Math.cos(car.physics.yaw);
+      const moveDotFwd = (nextX - prevX) * driveFwdX + (nextZ - prevZ) * driveFwdZ;
+      const signedIntended = step.dx * driveFwdX + step.dz * driveFwdZ;
+      const blockedAlongTravel =
+        Math.abs(signedIntended) > 0.008 &&
+        moveDotFwd * Math.sign(signedIntended) < Math.abs(signedIntended) * 0.45;
       const hardBlocked =
-        moveRes.blocked ||
+        blockedAlongTravel ||
         Boolean(trafficHit?.blocked) ||
-        (intendedDist > 0.01 && actualDist < intendedDist * 0.48) ||
         Boolean(hitOtherCar);
 
       if (preSpeed >= 3.2 && hardBlocked && nowMs - this.lastCarCrashMs >= 380) {
@@ -6376,7 +6405,7 @@ export class LabSceneEngine {
         }
       } else if (moveRes.hitIndoorWall) {
         car.physics.speed *= 0.15;
-      } else if (intendedDist > 0.01 && actualDist < intendedDist * 0.35) {
+      } else if (blockedAlongTravel) {
         if (preSpeed > 6.5) {
           this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
         }

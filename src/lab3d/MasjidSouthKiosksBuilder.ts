@@ -332,20 +332,20 @@ export function buildMasjidSouthKiosks(
   const frontX = -47.2;
 
   // =========================================================================
-  // UNIT 1A: FOTOKOPI / SOCCER CELL + NOTARIS DEDEH AMINAH, S.H. + BATAGOR DU PAPI (z = 8.80..11.10)
+  // UNIT 1A: FOTOKOPI / SOCCER CELL + NOTARIS DEDEH AMINAH, S.H. + BATAGOR DU PAPI (z = 8.80..11.00)
   // =========================================================================
   const unit1a = new THREE.Group();
   unit1a.name = 'KiosNotarisSoccerCellBatagor';
-  const z1a = 9.95;
+  const z1a = 9.9;
 
   // Main shell + recessed open photocopy counter interior
-  addBox(unit1a, 9.0, 3.6, 2.3, frontX - 4.5, SW_Y + 1.8, z1a, batakoMat);
-  addBox(unit1a, 1.4, 2.5, 1.9, frontX - 0.65, SW_Y + 1.25, z1a, darkInteriorMat);
+  addBox(unit1a, 9.0, 3.6, 2.2, frontX - 4.5, SW_Y + 1.8, z1a, batakoMat);
+  addBox(unit1a, 1.4, 2.5, 1.8, frontX - 0.65, SW_Y + 1.25, z1a, darkInteriorMat);
   // Glass display counter inside shopfront
-  addBox(unit1a, 0.52, 0.92, 1.65, frontX - 0.35, SW_Y + 0.46, z1a, glassMat);
-  addBox(unit1a, 0.54, 0.06, 1.68, frontX - 0.35, SW_Y + 0.94, z1a, silverPoleMat);
+  addBox(unit1a, 0.52, 0.92, 1.55, frontX - 0.35, SW_Y + 0.46, z1a, glassMat);
+  addBox(unit1a, 0.54, 0.06, 1.58, frontX - 0.35, SW_Y + 0.94, z1a, silverPoleMat);
   // Sloped corrugated zinc awning + steel posts
-  const awning1a = addBox(unit1a, 1.85, 0.08, 2.3, frontX + 0.85, SW_Y + 2.75, z1a, zincRoofMat);
+  const awning1a = addBox(unit1a, 1.85, 0.08, 2.2, frontX + 0.85, SW_Y + 2.75, z1a, zincRoofMat);
   awning1a.rotation.z = -0.14;
   addBox(unit1a, 0.06, 2.68, 0.06, frontX + 1.65, SW_Y + 1.34, 8.95, steelDarkMat);
 
@@ -359,9 +359,9 @@ export function buildMasjidSouthKiosks(
     ctx.fillText('gopay  •  PHOTOCOPY & ATK', w * 0.5, 76);
   });
   const gopayCopyMat = makeStdMat({ color: 0xffffff, roughness: 0.55 }, gopayCopyTex);
-  addEastPlane(unit1a, 2.15, 0.52, frontX + 1.68, SW_Y + 2.38, z1a, gopayCopyMat);
+  addEastPlane(unit1a, 2.05, 0.52, frontX + 1.68, SW_Y + 2.38, z1a, gopayCopyMat);
   // Protruding cyan GoPay badge
-  addBox(unit1a, 0.42, 0.46, 0.1, frontX + 1.68, SW_Y + 2.65, 10.65, gopayBlueMat);
+  addBox(unit1a, 0.42, 0.46, 0.1, frontX + 1.68, SW_Y + 2.65, 10.55, gopayBlueMat);
 
   // Protruding red vertical VIVAN / SOCCER CELL lightbox near Masjid Baiturrahman border
   const vivanTex = makeCanvasTexture(textures, 192, 384, (ctx, w, h) => {
@@ -378,8 +378,8 @@ export function buildMasjidSouthKiosks(
     ctx.fillText('SOCCER CELL', w * 0.5, h - 28);
   });
   const vivanMat = makeStdMat({ color: 0xffffff, roughness: 0.38 }, vivanTex);
-  addBox(unit1a, 0.68, 1.25, 0.14, frontX + 0.72, SW_Y + 4.15, 9.55, vivanRedMat);
-  addEastPlane(unit1a, 0.68, 1.22, frontX + 1.07, SW_Y + 4.15, 9.55, vivanMat);
+  addBox(unit1a, 0.68, 1.25, 0.14, frontX + 0.72, SW_Y + 4.15, 9.5, vivanRedMat);
+  addEastPlane(unit1a, 0.68, 1.22, frontX + 1.07, SW_Y + 4.15, 9.5, vivanMat);
 
   // Stacked white vertical NOTARIS & PPAT DEDEH AMINAH, S.H. signboard (Photo 2 centerpiece!)
   const notarisFallbackTex = makeCanvasTexture(textures, 512, 512, (ctx, w, h) => {
@@ -401,23 +401,23 @@ export function buildMasjidSouthKiosks(
   });
   const notarisMat = makeStdMat({ color: 0xffffff, roughness: 0.48 }, notarisFallbackTex);
   signBinder.bind('/textures/unikom/brands/notaris_dedeh_sign.jpg', notarisMat);
-  addBox(unit1a, 0.14, 1.85, 1.38, frontX + 1.18, SW_Y + 4.48, 10.65, steelDarkMat);
-  addEastPlane(unit1a, 1.34, 1.8, frontX + 1.26, SW_Y + 4.48, 10.65, notarisMat);
-  addBox(unit1a, 0.08, 2.2, 0.08, frontX + 1.15, SW_Y + 3.55, 10.65, steelDarkMat);
+  addBox(unit1a, 0.14, 1.85, 1.38, frontX + 1.18, SW_Y + 4.48, 10.55, steelDarkMat);
+  addEastPlane(unit1a, 1.34, 1.8, frontX + 1.26, SW_Y + 4.48, 10.55, notarisMat);
+  addBox(unit1a, 0.08, 2.2, 0.08, frontX + 1.15, SW_Y + 3.55, 10.55, steelDarkMat);
 
   // Small Indonesian red-white flag leaning from awning pole
   const flag1 = new THREE.Group();
-  flag1.position.set(frontX + 1.55, SW_Y + 2.95, 10.55);
+  flag1.position.set(frontX + 1.55, SW_Y + 2.95, 10.45);
   flag1.rotation.z = -0.28;
   addBox(flag1, 0.03, 1.15, 0.03, 0, 0.55, 0, silverPoleMat);
   addBox(flag1, 0.02, 0.24, 0.52, 0, 0.98, 0.26, redFlagMat);
   addBox(flag1, 0.02, 0.24, 0.52, 0, 0.74, 0.26, whiteFlagMat);
   unit1a.add(flag1);
 
-  // Street Cart: BATAGOR DU PAPI parked neatly on apron (x = -46.15, z = 11.35)
+  // Street Cart: BATAGOR DU PAPI parked neatly on apron (x = -46.05, z = 11.10)
   const batagorCart = new THREE.Group();
   batagorCart.name = 'GerobakBatagorDuPapi';
-  batagorCart.position.set(frontX + 1.15, SW_Y, 11.25);
+  batagorCart.position.set(frontX + 1.15, SW_Y, 11.1);
   const batagorSignTex = makeCanvasTexture(textures, 512, 256, (ctx, w, h) => {
     ctx.fillStyle = '#241913';
     ctx.fillRect(0, 0, w, h);
@@ -456,19 +456,19 @@ export function buildMasjidSouthKiosks(
   unit1a.add(batagorCart);
 
   // Parked scooter right beside Batagor cart / Fotokopi
-  addParkedScooter(unit1a, frontX + 1.55, 9.65, 0.62, 0x1e293b, 'MAXI');
+  addParkedScooter(unit1a, frontX + 1.55, 9.6, 0.62, 0x1e293b, 'MAXI');
   group.add(unit1a);
 
   // =========================================================================
-  // UNIT 1B: RAJA LAUNDRY + TEH CAP POCI ES TEH BOOTH (z = 11.10..13.00)
+  // UNIT 1B: RAJA LAUNDRY + TEH CAP POCI ES TEH BOOTH (z = 11.00..12.80)
   // =========================================================================
   const unit1b = new THREE.Group();
   unit1b.name = 'KiosRajaLaundryEsTehPoci';
-  const z1b = 12.05;
+  const z1b = 11.9;
 
-  addBox(unit1b, 9.0, 4.6, 1.9, frontX - 4.5, SW_Y + 2.3, z1b, batakoMat);
+  addBox(unit1b, 9.0, 4.6, 1.8, frontX - 4.5, SW_Y + 2.3, z1b, batakoMat);
   // Closed green rolling shutter with white street graffiti
-  addBox(unit1b, 0.14, 2.55, 1.75, frontX + 0.02, SW_Y + 1.28, z1b, shutterGreenMat);
+  addBox(unit1b, 0.14, 2.55, 1.65, frontX + 0.02, SW_Y + 1.28, z1b, shutterGreenMat);
 
   // Sky-blue Raja Laundry / GoPay banner mounted above shutter
   const rajaFallbackTex = makeCanvasTexture(textures, 512, 256, (ctx, w, h) => {
@@ -486,15 +486,15 @@ export function buildMasjidSouthKiosks(
   });
   const rajaMat = makeStdMat({ color: 0xffffff, roughness: 0.52 }, rajaFallbackTex);
   signBinder.bind('/textures/unikom/brands/raja_laundry_banner.jpg', rajaMat);
-  addEastPlane(unit1b, 1.85, 0.92, frontX + 0.14, SW_Y + 3.25, z1b, rajaMat);
+  addEastPlane(unit1b, 1.75, 0.92, frontX + 0.14, SW_Y + 3.25, z1b, rajaMat);
 
   // Jutting orange/yellow TEH Cap POCI — Es Teh beverage booth
   const pociBooth = new THREE.Group();
   pociBooth.name = 'BoothEsTehPoci';
-  pociBooth.position.set(frontX + 0.72, SW_Y, 11.95);
-  addBox(pociBooth, 0.76, 0.96, 1.18, 0, 0.48, 0, pociOrangeMat);
-  addBox(pociBooth, 0.82, 0.05, 1.22, 0, 0.98, 0, whiteWallMat);
-  for (const pz of [-0.54, 0.54]) {
+  pociBooth.position.set(frontX + 0.72, SW_Y, 11.85);
+  addBox(pociBooth, 0.76, 0.96, 1.12, 0, 0.48, 0, pociOrangeMat);
+  addBox(pociBooth, 0.82, 0.05, 1.16, 0, 0.98, 0, whiteWallMat);
+  for (const pz of [-0.52, 0.52]) {
     addBox(pociBooth, 0.05, 1.05, 0.05, 0.34, 1.48, pz, redPlasticMat);
   }
   const pociFallbackTex = makeCanvasTexture(textures, 512, 256, (ctx, w, h) => {
@@ -513,41 +513,41 @@ export function buildMasjidSouthKiosks(
   });
   const pociHeaderMat = makeStdMat({ color: 0xffffff, roughness: 0.42 }, pociFallbackTex);
   signBinder.bind('/textures/unikom/brands/es_teh_poci_sign.jpg', pociHeaderMat);
-  addBox(pociBooth, 0.82, 0.48, 1.24, 0, 2.02, 0, pociOrangeMat);
-  addEastPlane(pociBooth, 1.2, 0.46, 0.42, 2.02, 0, pociHeaderMat);
+  addBox(pociBooth, 0.82, 0.48, 1.18, 0, 2.02, 0, pociOrangeMat);
+  addEastPlane(pociBooth, 1.14, 0.46, 0.42, 2.02, 0, pociHeaderMat);
   // Green 3kg LPG cylinder + red plastic stool beside booth
   const lpgPoci = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 0.36, 12)),
     greenGasMat
   );
-  lpgPoci.position.set(0.18, 0.18, -0.72);
+  lpgPoci.position.set(0.18, 0.18, -0.68);
   pociBooth.add(lpgPoci);
-  addBox(pociBooth, 0.28, 0.38, 0.28, 0.86, 0.19, 0.62, redPlasticMat);
+  addBox(pociBooth, 0.28, 0.38, 0.28, 0.86, 0.19, 0.58, redPlasticMat);
   unit1b.add(pociBooth);
 
   group.add(unit1b);
 
   // =========================================================================
-  // UNIT 2: BOLU SUSU LEMBANG (z = 13.00..15.80, Photo 3 right)
+  // UNIT 2: BOLU SUSU LEMBANG (z = 12.80..15.30, Photo 3 right)
   // =========================================================================
   const unit2 = new THREE.Group();
   unit2.name = 'KiosBoluSusuLembang';
-  const z2 = 14.4;
+  const z2 = 14.05;
 
   // Narrow 2-story cream/white building with terracotta tiled gable roof
-  addBox(unit2, 9.0, 6.2, 2.8, frontX - 4.5, SW_Y + 3.1, z2, creamPlasterMat);
-  addBox(unit2, 9.2, 0.22, 2.84, frontX - 4.4, SW_Y + 6.22, z2, whiteWallMat);
-  const boluRoof = addBox(unit2, 4.2, 0.9, 2.75, frontX - 2.6, SW_Y + 6.68, z2, terracottaRoofMat);
+  addBox(unit2, 9.0, 6.2, 2.5, frontX - 4.5, SW_Y + 3.1, z2, creamPlasterMat);
+  addBox(unit2, 9.2, 0.22, 2.54, frontX - 4.4, SW_Y + 6.22, z2, whiteWallMat);
+  const boluRoof = addBox(unit2, 4.2, 0.9, 2.46, frontX - 2.6, SW_Y + 6.68, z2, terracottaRoofMat);
   boluRoof.rotation.z = -0.18;
   // L2 cornice ledge & dark wooden multi-pane window
-  addBox(unit2, 0.55, 0.16, 2.84, frontX + 0.24, SW_Y + 5.75, z2, creamPlasterMat);
-  addBox(unit2, 0.16, 1.45, 1.5, frontX + 0.02, SW_Y + 4.72, z2, darkWoodMat);
-  addBox(unit2, 0.12, 1.25, 1.3, frontX + 0.06, SW_Y + 4.72, z2, darkInteriorMat);
+  addBox(unit2, 0.55, 0.16, 2.54, frontX + 0.24, SW_Y + 5.75, z2, creamPlasterMat);
+  addBox(unit2, 0.16, 1.45, 1.38, frontX + 0.02, SW_Y + 4.72, z2, darkWoodMat);
+  addBox(unit2, 0.12, 1.25, 1.2, frontX + 0.06, SW_Y + 4.72, z2, darkInteriorMat);
 
   // Ground floor recessed glass storefront + door
-  addBox(unit2, 1.2, 2.55, 2.25, frontX - 0.55, SW_Y + 1.28, z2, darkInteriorMat);
-  addBox(unit2, 0.08, 2.45, 1.1, frontX - 0.05, SW_Y + 1.24, z2 + 0.52, glassMat);
-  addBox(unit2, 0.08, 2.45, 0.95, frontX - 0.05, SW_Y + 1.24, z2 - 0.52, whiteWallMat);
+  addBox(unit2, 1.2, 2.55, 2.05, frontX - 0.55, SW_Y + 1.28, z2, darkInteriorMat);
+  addBox(unit2, 0.08, 2.45, 0.98, frontX - 0.05, SW_Y + 1.24, z2 + 0.48, glassMat);
+  addBox(unit2, 0.08, 2.45, 0.88, frontX - 0.05, SW_Y + 1.24, z2 - 0.48, whiteWallMat);
 
   // Iconic pitched white & navy BOLU SUSU LEMBANG arch fascia + Grand Opening banner
   const boluFallbackTex = makeCanvasTexture(textures, 512, 384, (ctx, w, h) => {
@@ -571,38 +571,38 @@ export function buildMasjidSouthKiosks(
   });
   const boluMat = makeStdMat({ color: 0xffffff, roughness: 0.4 }, boluFallbackTex);
   signBinder.bind('/textures/unikom/brands/bolu_susu_lembang_arch.jpg', boluMat);
-  addBox(unit2, 0.26, 1.72, 2.74, frontX + 0.16, SW_Y + 3.12, z2, navyBlueMat);
-  addEastPlane(unit2, 2.7, 1.68, frontX + 0.31, SW_Y + 3.12, z2, boluMat);
+  addBox(unit2, 0.26, 1.72, 2.46, frontX + 0.16, SW_Y + 3.12, z2, navyBlueMat);
+  addEastPlane(unit2, 2.42, 1.68, frontX + 0.31, SW_Y + 3.12, z2, boluMat);
 
   // Protruding vertical white/navy BOLU SUSU LEMBANG lightbox on North edge
-  addBox(unit2, 0.68, 1.35, 0.16, frontX + 0.58, SW_Y + 4.45, 13.08, whiteWallMat);
-  addBox(unit2, 0.62, 1.24, 0.18, frontX + 0.58, SW_Y + 4.45, 13.08, navyBlueMat);
+  addBox(unit2, 0.68, 1.35, 0.16, frontX + 0.58, SW_Y + 4.45, 12.88, whiteWallMat);
+  addBox(unit2, 0.62, 1.24, 0.18, frontX + 0.58, SW_Y + 4.45, 12.88, navyBlueMat);
   group.add(unit2);
 
   // =========================================================================
-  // UNIT 3: YULINDA PHOTOCOPY & YOMA COMPUTER & FOTOCOPY (z = 15.80..20.40, Photo 3 left)
+  // UNIT 3: YULINDA PHOTOCOPY & YOMA COMPUTER & FOTOCOPY (z = 15.30..19.50, Photo 3 left)
   // =========================================================================
   const unit3 = new THREE.Group();
   unit3.name = 'KiosYulindaYomaPhotocopy';
-  const z3 = 18.1;
+  const z3 = 17.4;
 
   // 2-story weathered mustard-yellow stucco facade + terracotta gable roof + rusty corrugated overhang
-  addBox(unit3, 9.0, 5.5, 4.6, frontX - 4.5, SW_Y + 2.75, z3, yomaYellowWallMat);
-  const yomaRoof = addBox(unit3, 6.2, 1.15, 4.64, frontX - 3.6, SW_Y + 6.02, z3, terracottaRoofMat);
+  addBox(unit3, 9.0, 5.5, 4.2, frontX - 4.5, SW_Y + 2.75, z3, yomaYellowWallMat);
+  const yomaRoof = addBox(unit3, 6.2, 1.15, 4.24, frontX - 3.6, SW_Y + 6.02, z3, terracottaRoofMat);
   yomaRoof.rotation.z = -0.22;
-  const yomaOverhang = addBox(unit3, 1.2, 0.1, 4.64, frontX + 0.45, SW_Y + 5.15, z3, zincRoofMat);
+  const yomaOverhang = addBox(unit3, 1.2, 0.1, 4.24, frontX + 0.45, SW_Y + 5.15, z3, zincRoofMat);
   yomaOverhang.rotation.z = -0.2;
 
   // L2 blue-framed windows (with Samsung decal on South/left window)
-  addBox(unit3, 0.16, 1.32, 1.55, frontX + 0.02, SW_Y + 4.18, 16.95, frameBlueMat);
-  addBox(unit3, 0.12, 1.12, 1.35, frontX + 0.06, SW_Y + 4.18, 16.95, darkInteriorMat);
-  addBox(unit3, 0.16, 1.32, 1.65, frontX + 0.02, SW_Y + 4.18, 19.25, frameBlueMat);
-  addBox(unit3, 0.12, 1.12, 1.45, frontX + 0.06, SW_Y + 4.18, 19.25, darkInteriorMat);
+  addBox(unit3, 0.16, 1.32, 1.45, frontX + 0.02, SW_Y + 4.18, 16.35, frameBlueMat);
+  addBox(unit3, 0.12, 1.12, 1.25, frontX + 0.06, SW_Y + 4.18, 16.35, darkInteriorMat);
+  addBox(unit3, 0.16, 1.32, 1.52, frontX + 0.02, SW_Y + 4.18, 18.45, frameBlueMat);
+  addBox(unit3, 0.12, 1.12, 1.32, frontX + 0.06, SW_Y + 4.18, 18.45, darkInteriorMat);
 
   // Recessed twin ground-floor photocopy bays + interior display showcases
-  addBox(unit3, 1.4, 2.48, 4.1, frontX - 0.65, SW_Y + 1.24, z3, darkInteriorMat);
-  addBox(unit3, 0.52, 0.92, 1.65, frontX - 0.32, SW_Y + 0.46, 17.0, glassMat);
-  addBox(unit3, 0.52, 0.92, 1.65, frontX - 0.32, SW_Y + 0.46, 19.15, glassMat);
+  addBox(unit3, 1.4, 2.48, 3.75, frontX - 0.65, SW_Y + 1.24, z3, darkInteriorMat);
+  addBox(unit3, 0.52, 0.92, 1.52, frontX - 0.32, SW_Y + 0.46, 16.4, glassMat);
+  addBox(unit3, 0.52, 0.92, 1.52, frontX - 0.32, SW_Y + 0.46, 18.4, glassMat);
 
   // Split vinyl banner: YOMA Computer & Fotocopy (South/left) + YULINDA PHOTOCOPY (North/right)
   const yomaYulindaFallbackTex = makeCanvasTexture(textures, 1024, 384, (ctx, w, h) => {
@@ -633,23 +633,23 @@ export function buildMasjidSouthKiosks(
   });
   const yomaYulindaMat = makeStdMat({ color: 0xffffff, roughness: 0.58 }, yomaYulindaFallbackTex);
   signBinder.bind('/textures/unikom/brands/yoma_yulinda_banners.jpg', yomaYulindaMat);
-  addEastPlane(unit3, 4.45, 1.18, frontX + 0.16, SW_Y + 2.68, z3, yomaYulindaMat);
+  addEastPlane(unit3, 4.08, 1.18, frontX + 0.16, SW_Y + 2.68, z3, yomaYulindaMat);
 
   // Parked scooters in front of Yulinda & YOMA (Photo 3 foreground)
-  addParkedScooter(unit3, frontX + 1.45, 16.85, 0.75, 0x18181b, 'MATIC');
-  addParkedScooter(unit3, frontX + 1.52, 19.35, 0.58, 0xe2e8f0, 'SCOOPY_RETRO');
+  addParkedScooter(unit3, frontX + 1.45, 16.3, 0.75, 0x18181b, 'MATIC');
+  addParkedScooter(unit3, frontX + 1.52, 18.55, 0.58, 0xe2e8f0, 'SCOOPY_RETRO');
   group.add(unit3);
 
   // =========================================================================
-  // UNIT 4: WARUNG ENGGAL 3 (GGSP) + ALLEY TREE + GEROBAK TAHU BULAT BASMUT (z = 20.40..24.00)
+  // UNIT 4: WARUNG ENGGAL 3 (GGSP) + ALLEY TREE + GEROBAK TAHU BULAT BASMUT (z = 19.50..22.90)
   // =========================================================================
   const unit4 = new THREE.Group();
   unit4.name = 'KiosEnggalTahuBulat';
 
-  // North bay: Warung Enggal 3 (z = 20.40..22.40)
-  addBox(unit4, 9.0, 4.3, 2.0, frontX - 4.5, SW_Y + 2.15, 21.4, batakoMat);
-  addBox(unit4, 0.14, 2.45, 1.85, frontX + 0.02, SW_Y + 1.22, 21.4, shutterGreenMat);
-  const enggalAwning = addBox(unit4, 1.55, 0.08, 2.05, frontX + 0.72, SW_Y + 2.82, 21.4, zincRoofMat);
+  // North bay: Warung Enggal 3 (z = 19.50..21.40)
+  addBox(unit4, 9.0, 4.3, 1.9, frontX - 4.5, SW_Y + 2.15, 20.45, batakoMat);
+  addBox(unit4, 0.14, 2.45, 1.75, frontX + 0.02, SW_Y + 1.22, 20.45, shutterGreenMat);
+  const enggalAwning = addBox(unit4, 1.55, 0.08, 1.94, frontX + 0.72, SW_Y + 2.82, 20.45, zincRoofMat);
   enggalAwning.rotation.z = -0.15;
 
   const enggalFallbackTex = makeCanvasTexture(textures, 768, 288, (ctx, w, h) => {
@@ -672,20 +672,20 @@ export function buildMasjidSouthKiosks(
   });
   const enggalMat = makeStdMat({ color: 0xffffff, roughness: 0.56 }, enggalFallbackTex);
   signBinder.bind('/textures/unikom/brands/ggsp_enggal3_banner.jpg', enggalMat);
-  addEastPlane(unit4, 2.0, 0.88, frontX + 1.48, SW_Y + 2.38, 21.4, enggalMat);
+  addEastPlane(unit4, 1.88, 0.88, frontX + 1.48, SW_Y + 2.38, 20.45, enggalMat);
 
   // Tall blue vertical pole signboard beside alley edge
-  addBox(unit4, 0.08, 4.4, 0.08, frontX + 1.22, SW_Y + 2.2, 22.38, steelDarkMat);
-  addBox(unit4, 0.62, 1.55, 0.12, frontX + 1.22, SW_Y + 3.65, 22.38, frameBlueMat);
+  addBox(unit4, 0.08, 4.4, 0.08, frontX + 1.22, SW_Y + 2.2, 21.38, steelDarkMat);
+  addBox(unit4, 0.62, 1.55, 0.12, frontX + 1.22, SW_Y + 3.65, 21.38, frameBlueMat);
 
-  // South alley gap (z = 22.40..24.00): recessed Bandung valley houses + leafy street tree
-  addBox(unit4, 3.2, 3.6, 1.6, frontX - 7.4, SW_Y + 1.8, 23.2, creamPlasterMat);
-  addBox(unit4, 3.4, 0.7, 1.65, frontX - 7.4, SW_Y + 3.9, 23.2, terracottaRoofMat);
+  // South alley gap (z = 21.40..22.90): recessed Bandung valley houses + leafy street tree
+  addBox(unit4, 3.2, 3.6, 1.5, frontX - 7.4, SW_Y + 1.8, 22.15, creamPlasterMat);
+  addBox(unit4, 3.4, 0.7, 1.55, frontX - 7.4, SW_Y + 3.9, 22.15, terracottaRoofMat);
   const treeTrunk = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.18, 0.24, 4.2, 8)),
     darkWoodMat
   );
-  treeTrunk.position.set(frontX - 0.55, SW_Y + 2.1, 22.85);
+  treeTrunk.position.set(frontX - 0.55, SW_Y + 2.1, 21.85);
   treeTrunk.rotation.x = -0.14;
   unit4.add(treeTrunk);
   const alleyLeafTex = createBotanicalLeafClusterTexture();
@@ -693,19 +693,19 @@ export function buildMasjidSouthKiosks(
   const alleyLeafMat = trackMat(createBotanicalFoliageMaterial(alleyLeafTex, 0x4b7d3b, 0.86));
   const alleyLeafGeo = trackGeo(createCrossedBotanicalCardGeometry(2.35));
   for (const [lx, ly, lz] of [
-    [frontX - 0.3, SW_Y + 4.7, 22.75],
-    [frontX + 0.35, SW_Y + 5.15, 23.35],
-    [frontX - 0.8, SW_Y + 5.35, 22.25],
+    [frontX - 0.3, SW_Y + 4.7, 21.75],
+    [frontX + 0.35, SW_Y + 5.15, 22.3],
+    [frontX - 0.8, SW_Y + 5.35, 21.35],
   ]) {
     const crown = new THREE.Mesh(alleyLeafGeo, alleyLeafMat);
     crown.position.set(lx, ly, lz);
     unit4.add(crown);
   }
 
-  // Street Cart: TAHU BULAT / BASMUT parked in front of alley (x = -46.15, z = 23.1)
+  // Street Cart: TAHU BULAT / BASMUT parked in front of alley (x = -46.05, z = 22.10)
   const tahuCart = new THREE.Group();
   tahuCart.name = 'GerobakTahuBulatBasmut';
-  tahuCart.position.set(frontX + 1.15, SW_Y, 23.1);
+  tahuCart.position.set(frontX + 1.15, SW_Y, 22.1);
   const tahuTex = makeCanvasTexture(textures, 512, 256, (ctx, w, h) => {
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(0, 0, w, h);
@@ -749,20 +749,20 @@ export function buildMasjidSouthKiosks(
   group.add(unit4);
 
   // =========================================================================
-  // UNIT 5: WNM — WARUNG NASI & MIE (z = 24.00..27.20, Photo 4 left)
+  // UNIT 5: WNM — WARUNG NASI & MIE (z = 22.90..25.95, Photo 4 left)
   // =========================================================================
   const unit5 = new THREE.Group();
   unit5.name = 'KiosWnmWarungNasiMie';
-  const z5 = 25.6;
+  const z5 = 24.425;
 
   // Ground floor cream modern eatery + L2 mustard-yellow ribbed metal cladding
-  addBox(unit5, 9.0, 3.1, 3.2, frontX - 4.5, SW_Y + 1.55, z5, creamPlasterMat);
-  addBox(unit5, 9.0, 2.9, 3.2, frontX - 4.5, SW_Y + 4.55, z5, wnmYellowCladMat);
+  addBox(unit5, 9.0, 3.1, 3.05, frontX - 4.5, SW_Y + 1.55, z5, creamPlasterMat);
+  addBox(unit5, 9.0, 2.9, 3.05, frontX - 4.5, SW_Y + 4.55, z5, wnmYellowCladMat);
   // Open doorway (North half) + decorative white roster/breeze-block wall (South half)
-  addBox(unit5, 1.3, 2.45, 1.35, frontX - 0.6, SW_Y + 1.22, 24.85, darkInteriorMat);
-  addBox(unit5, 0.18, 1.35, 1.35, frontX + 0.04, SW_Y + 0.68, 26.35, rosterBlockMat);
-  addBox(unit5, 0.14, 1.15, 1.35, frontX - 0.04, SW_Y + 1.95, 26.35, glassMat);
-  const wnmAwning = addBox(unit5, 1.15, 0.08, 3.24, frontX + 0.55, SW_Y + 2.92, z5, whiteWallMat);
+  addBox(unit5, 1.3, 2.45, 1.3, frontX - 0.6, SW_Y + 1.22, 23.7, darkInteriorMat);
+  addBox(unit5, 0.18, 1.35, 1.3, frontX + 0.04, SW_Y + 0.68, 25.15, rosterBlockMat);
+  addBox(unit5, 0.14, 1.15, 1.3, frontX - 0.04, SW_Y + 1.95, 25.15, glassMat);
+  const wnmAwning = addBox(unit5, 1.15, 0.08, 3.08, frontX + 0.55, SW_Y + 2.92, z5, whiteWallMat);
   wnmAwning.rotation.z = -0.1;
 
   // Crisp white rectangular WNM WARUNG NASI & MIE signboard
@@ -779,8 +779,8 @@ export function buildMasjidSouthKiosks(
   });
   const wnmMat = makeStdMat({ color: 0xffffff, roughness: 0.42 }, wnmFallbackTex);
   signBinder.bind('/textures/unikom/brands/wnm_signboard.jpg', wnmMat);
-  addBox(unit5, 0.16, 1.55, 2.55, frontX + 0.16, SW_Y + 3.88, z5, whiteWallMat);
-  addEastPlane(unit5, 2.52, 1.52, frontX + 0.25, SW_Y + 3.88, z5, wnmMat);
+  addBox(unit5, 0.16, 1.55, 2.45, frontX + 0.16, SW_Y + 3.88, z5, whiteWallMat);
+  addEastPlane(unit5, 2.42, 1.52, frontX + 0.25, SW_Y + 3.88, z5, wnmMat);
 
   // Standing vertical WNM menu board on sidewalk
   const wnmMenuTex = makeCanvasTexture(textures, 256, 512, (ctx, w, h) => {
@@ -797,18 +797,18 @@ export function buildMasjidSouthKiosks(
     ctx.fillText('Mie Kimci 15K', w * 0.5, 366);
   });
   const wnmMenuMat = makeStdMat({ color: 0xffffff, roughness: 0.5 }, wnmMenuTex);
-  addBox(unit5, 0.08, 1.55, 0.62, frontX + 0.45, SW_Y + 0.78, 25.7, whiteWallMat);
-  addEastPlane(unit5, 0.6, 1.52, frontX + 0.5, SW_Y + 0.78, 25.7, wnmMenuMat);
+  addBox(unit5, 0.08, 1.55, 0.62, frontX + 0.45, SW_Y + 0.78, 24.55, whiteWallMat);
+  addEastPlane(unit5, 0.6, 1.52, frontX + 0.5, SW_Y + 0.78, 24.55, wnmMenuMat);
 
-  addParkedScooter(unit5, frontX + 1.48, 25.55, 0.72, 0x111827, 'MAXI');
+  addParkedScooter(unit5, frontX + 1.48, 24.4, 0.72, 0x111827, 'MAXI');
   group.add(unit5);
 
   // =========================================================================
-  // UNIT 6: WARUNG LINA — GUDANG GARAM DE LUXE + GAS & GALON (z = 27.20..29.20, Photo 5)
+  // UNIT 6: WARUNG LINA — GUDANG GARAM DE LUXE + GAS & GALON (z = 25.95..27.95, Photo 5)
   // =========================================================================
   const unit6 = new THREE.Group();
   unit6.name = 'KiosWarungLina';
-  const z6 = 28.2;
+  const z6 = 26.95;
 
   addBox(unit6, 9.0, 4.4, 2.0, frontX - 4.5, SW_Y + 2.2, z6, batakoMat);
   addBox(unit6, 1.1, 2.35, 1.45, frontX - 0.5, SW_Y + 1.18, z6, darkInteriorMat);
@@ -845,7 +845,7 @@ export function buildMasjidSouthKiosks(
   for (let row = 0; row < 2; row += 1) {
     for (let col = 0; col < 3; col += 1) {
       const cyl = new THREE.Mesh(gasGeo, pinkGasMat);
-      cyl.position.set(frontX + 0.38, SW_Y + 0.21 + row * 0.42, 28.58 + col * 0.24);
+      cyl.position.set(frontX + 0.38, SW_Y + 0.21 + row * 0.42, 27.32 + col * 0.24);
       unit6.add(cyl);
     }
   }
@@ -853,37 +853,38 @@ export function buildMasjidSouthKiosks(
   for (let row = 0; row < 2; row += 1) {
     for (let col = 0; col < 2; col += 1) {
       const galon = new THREE.Mesh(galonGeo, aquaBlueMat);
-      galon.position.set(frontX + 0.38, SW_Y + 0.22 + row * 0.44, 27.45 + col * 0.26);
+      galon.position.set(frontX + 0.38, SW_Y + 0.22 + row * 0.44, 26.2 + col * 0.26);
       unit6.add(galon);
     }
   }
   // Vertical Indonesian red-white flagpole on North edge
-  addBox(unit6, 0.04, 4.2, 0.04, frontX + 0.92, SW_Y + 2.1, 27.26, silverPoleMat);
-  addBox(unit6, 0.02, 0.55, 0.32, frontX + 0.92, SW_Y + 3.85, 27.44, redFlagMat);
-  addBox(unit6, 0.02, 0.55, 0.32, frontX + 0.92, SW_Y + 3.3, 27.44, whiteFlagMat);
+  addBox(unit6, 0.04, 4.2, 0.04, frontX + 0.92, SW_Y + 2.1, 26.02, silverPoleMat);
+  addBox(unit6, 0.02, 0.55, 0.32, frontX + 0.92, SW_Y + 3.85, 26.2, redFlagMat);
+  addBox(unit6, 0.02, 0.55, 0.32, frontX + 0.92, SW_Y + 3.3, 26.2, whiteFlagMat);
 
   group.add(unit6);
 
   // =========================================================================
-  // UNIT 7: haus! (BUKA 24 HOUR / DINE IN) + L2 AYAM GORENG NENG LON & NENG LAUNDRY (z = 29.20..33.40)
+  // UNIT 7: haus! (BUKA 24 HOUR / DINE IN) + L2 AYAM GORENG NENG LON & NENG LAUNDRY
+  //         (z = 27.95..32.35, exact center z = 30.15 dead-center across HITS UNIKOM RADIO 103.9 FM!)
   // =========================================================================
   const unit7 = new THREE.Group();
   unit7.name = 'KiosHausNengLaundry';
-  const z7 = 31.3;
+  const z7 = 30.15;
 
   // 2-story clean cream-white shopfront with curved corrugated metal arch canopy
-  addBox(unit7, 9.0, 5.9, 4.2, frontX - 4.5, SW_Y + 2.95, z7, whiteWallMat);
+  addBox(unit7, 9.0, 5.9, 4.4, frontX - 4.5, SW_Y + 2.95, z7, whiteWallMat);
   // Open bright L1 haus! dine-in interior + pink-trimmed service counter
-  addBox(unit7, 2.2, 2.65, 3.6, frontX - 1.05, SW_Y + 1.32, z7, warmInteriorMat);
-  addBox(unit7, 0.45, 0.96, 2.8, frontX - 1.65, SW_Y + 0.48, z7, whiteWallMat);
-  addBox(unit7, 0.48, 0.14, 2.82, frontX - 1.65, SW_Y + 0.92, z7, hausPinkMat);
+  addBox(unit7, 2.2, 2.65, 3.8, frontX - 1.05, SW_Y + 1.32, z7, warmInteriorMat);
+  addBox(unit7, 0.45, 0.96, 2.95, frontX - 1.65, SW_Y + 0.48, z7, whiteWallMat);
+  addBox(unit7, 0.48, 0.14, 2.98, frontX - 1.65, SW_Y + 0.92, z7, hausPinkMat);
 
   // L2 recessed balcony + dark railing
-  addBox(unit7, 1.15, 2.15, 3.7, frontX - 0.55, SW_Y + 4.35, z7, darkInteriorMat);
-  addBox(unit7, 0.06, 0.92, 3.9, frontX + 0.14, SW_Y + 3.78, z7, steelDarkMat);
-  // Curved arched corrugated roof over L2
+  addBox(unit7, 1.15, 2.15, 3.9, frontX - 0.55, SW_Y + 4.35, z7, darkInteriorMat);
+  addBox(unit7, 0.06, 0.92, 4.1, frontX + 0.14, SW_Y + 3.78, z7, steelDarkMat);
+  // Curved arched corrugated roof over L2 (exact 4.40m span matching z = 27.95..32.35)
   const archRoof = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(2.35, 2.35, 5.2, 14, 1, true, -Math.PI * 0.34, Math.PI * 0.68)),
+    trackGeo(new THREE.CylinderGeometry(2.2, 2.2, 5.2, 14, 1, true, -Math.PI * 0.34, Math.PI * 0.68)),
     zincRoofMat
   );
   archRoof.rotation.z = Math.PI / 2;
@@ -910,7 +911,7 @@ export function buildMasjidSouthKiosks(
   });
   const nengMat = makeStdMat({ color: 0xffffff, roughness: 0.5 }, nengFallbackTex);
   signBinder.bind('/textures/unikom/brands/neng_laundry_aygor.jpg', nengMat);
-  addEastPlane(unit7, 3.85, 1.72, frontX + 0.16, SW_Y + 4.82, z7, nengMat);
+  addEastPlane(unit7, 4.05, 1.72, frontX + 0.16, SW_Y + 4.82, z7, nengMat);
 
   // L1 Magenta/pink haus! fascia + Buka 24 Hour / Tersedia DINE IN banner
   const hausFallbackTex = makeCanvasTexture(textures, 768, 256, (ctx, w, h) => {
@@ -934,18 +935,18 @@ export function buildMasjidSouthKiosks(
   });
   const hausMat = makeStdMat({ color: 0xffffff, roughness: 0.42 }, hausFallbackTex);
   signBinder.bind('/textures/unikom/brands/haus_banner.jpg', hausMat);
-  addBox(unit7, 0.24, 1.24, 4.12, frontX + 0.24, SW_Y + 2.95, z7, hausPinkMat);
-  addEastPlane(unit7, 4.04, 1.12, frontX + 0.37, SW_Y + 2.92, z7, hausMat);
+  addBox(unit7, 0.24, 1.24, 4.32, frontX + 0.24, SW_Y + 2.95, z7, hausPinkMat);
+  addEastPlane(unit7, 4.24, 1.12, frontX + 0.37, SW_Y + 2.92, z7, hausMat);
   // Decorative red-white gathered cloth valance ("rumbai merah putih") beneath haus! fascia
   for (let i = 0; i < 6; i += 1) {
-    const vz = 29.55 + i * 0.7;
-    addBox(unit7, 0.08, 0.22, 0.62, frontX + 0.32, SW_Y + 2.24, vz, i % 2 === 0 ? whiteFlagMat : redFlagMat);
+    const vz = 28.3 + i * 0.74;
+    addBox(unit7, 0.08, 0.22, 0.64, frontX + 0.32, SW_Y + 2.24, vz, i % 2 === 0 ? whiteFlagMat : redFlagMat);
   }
 
   // Tall silver street pole on North edge with pink haus! lightbox + yellow Neng Laundry lightbox (Photo 6 right!)
   const hausPylon = new THREE.Group();
   hausPylon.name = 'PylonHausNengLaundry';
-  hausPylon.position.set(frontX + 1.55, SW_Y, 29.45);
+  hausPylon.position.set(frontX + 1.55, SW_Y, 28.2);
   const pole = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.06, 0.07, 5.6, 10)),
     silverPoleMat
@@ -962,8 +963,8 @@ export function buildMasjidSouthKiosks(
     ctx.fillText('haus!', w * 0.5, 86);
   });
   const hausLogoMat = makeStdMat({ color: 0xffffff, roughness: 0.32 }, hausLogoTex);
-  addBox(hausPylon, 0.16, 0.66, 1.18, 0, 5.15, -0.42, hausPinkMat);
-  addEastPlane(hausPylon, 1.14, 0.62, 0.09, 5.15, -0.42, hausLogoMat);
+  addBox(hausPylon, 0.16, 0.66, 1.18, 0, 5.15, 0.42, hausPinkMat);
+  addEastPlane(hausPylon, 1.14, 0.62, 0.09, 5.15, 0.42, hausLogoMat);
 
   const nengBoxTex = makeCanvasTexture(textures, 256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#fef3c7';
@@ -981,13 +982,13 @@ export function buildMasjidSouthKiosks(
     ctx.stroke();
   });
   const nengBoxMat = makeStdMat({ color: 0xffffff, roughness: 0.38 }, nengBoxTex);
-  addBox(hausPylon, 0.18, 0.84, 0.72, 0, 3.65, -0.25, creamPlasterMat);
-  addEastPlane(hausPylon, 0.68, 0.8, 0.1, 3.65, -0.25, nengBoxMat);
+  addBox(hausPylon, 0.18, 0.84, 0.72, 0, 3.65, 0.25, creamPlasterMat);
+  addEastPlane(hausPylon, 0.68, 0.8, 0.1, 3.65, 0.25, nengBoxMat);
   unit7.add(hausPylon);
 
   // Two parked scooters in front of haus! (Photo 6 foreground)
-  addParkedScooter(unit7, frontX + 1.48, 32.35, 0.72, 0x1e293b, 'MATIC');
-  addParkedScooter(unit7, frontX + 1.12, 30.75, 0.55, 0xf8fafc, 'SCOOPY_RETRO');
+  addParkedScooter(unit7, frontX + 1.48, 31.35, 0.72, 0x1e293b, 'MATIC');
+  addParkedScooter(unit7, frontX + 1.12, 29.65, 0.55, 0xf8fafc, 'SCOOPY_RETRO');
   group.add(unit7);
 
   return {

@@ -1809,10 +1809,10 @@ export function buildDagoToUnikomStreetCorridor(
   const westRukos: BandungShophouseSpec[] = [
     {
       x: -53.2,
-      z: 77.2,
+      z: 76.4,
       w: 11.2,
       h: 7.4,
-      d: 8.8,
+      d: 9.2,
       facing: 'east',
       facadeMat: creamFacadeMat,
       roofMat: roofDarkMat,
@@ -1826,14 +1826,14 @@ export function buildDagoToUnikomStreetCorridor(
   ];
   westRukos.forEach((spec) => buildBandungShophouse(westBuildings, spec));
 
-  // 1:1 Photo-matched continuous row of 7 real Jl. Dipati Ukur storefronts immediately South of Masjid Baiturrahman (z = 8.8..33.4)
-  // Fotokopi/Notaris Dedeh Aminah + Batagor Du Papi -> Raja Laundry/Es Teh Poci -> Bolu Susu Lembang -> Yulinda/YOMA -> Enggal 3/Tahu Bulat -> WNM -> Warung Lina -> haus!/Neng Laundry
+  // 1:1 Photo-matched continuous row of 7 real Jl. Dipati Ukur storefronts immediately South of Masjid Baiturrahman (z = 8.80..32.35)
+  // Aligns haus! (z = 27.95..32.35, center z = 30.15) dead-center across from HITS UNIKOM RADIO 103.9 FM!
   const masjidSouthKiosks = buildMasjidSouthKiosks({ swY: SW_Y });
   westBuildings.add(masjidSouthKiosks.group);
 
-  // 1:1 Photo-matched row of 5 iconic kiosks directly across Jl. Dipati Ukur from Kampus Dago, shifted South by +14.6m (z = 33.4..72.4) so Canon imageRUNNER connects flush to haus!
+  // 1:1 Photo-matched row of 5 iconic kiosks directly across Jl. Dipati Ukur from Kampus Dago, shifted South by +13.55m (z = 32.35..71.35) so Canon imageRUNNER connects flush to haus!
   const oppositeKiosks = buildKampusDagoOppositeKiosks({ swY: SW_Y });
-  oppositeKiosks.group.position.z = 14.6;
+  oppositeKiosks.group.position.z = 13.55;
   westBuildings.add(oppositeKiosks.group);
 
   // Dense background Bandung residential terracotta-roofed houses behind the West ruko row
@@ -5694,8 +5694,8 @@ export function buildDagoToUnikomStreetCorridor(
   // Per-building static batching + Z-distance culling (±105m) so far Dipati Ukur blocks emit 0 draw calls!
   const culledBuildingZones: Array<{ group: THREE.Object3D; minZ: number; maxZ: number; name: string }> = [
     { group: kampusDagoFront.group, minZ: 28, maxZ: 74, name: 'KampusDagoFront' },
-    { group: masjidSouthKiosks.group, minZ: 7, maxZ: 36, name: 'MasjidSouthKiosks' },
-    { group: oppositeKiosks.group, minZ: 31, maxZ: 76, name: 'OppositeKiosks' },
+    { group: masjidSouthKiosks.group, minZ: 7, maxZ: 35, name: 'MasjidSouthKiosks' },
+    { group: oppositeKiosks.group, minZ: 30, maxZ: 75, name: 'OppositeKiosks' },
     { group: hitsRadioAnnex.group, minZ: 13, maxZ: 24, name: 'HitsRadioAnnex' },
     { group: masjidBaiturrahman.group, minZ: 2, maxZ: 19, name: 'MasjidBaiturrahman' },
     { group: unikommart.group, minZ: -16, maxZ: 7, name: 'Unikommart' },

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyHoodOpenDeformation,
   classifyWorldImpactZone,
+  computeClosestPointOnCarObb,
   createInitialCarDamageState,
   deformCarBodyGeometry,
   evaluateCarImpact,
@@ -299,5 +300,84 @@ describe('CarDamageSystem', () => {
     mgr.dispose();
     bodyGeo.dispose();
     (bodyMesh.material as THREE.Material).dispose();
+  });
+
+  it('keeps front undamaged (no hood pop, no hood smoke, no windshield crack, 0 front vertex dent) on repeated heavy REAR crashes', () => {
+    let state = createInitialCarDamageState();
+    for (let i = 0; i < 4; i += 1) {
+      state = evaluateCarImpact(state, 13.0, 'REAR', 0).nextState;
+    }
+    expect(state.zoneDamage.REAR).toBeGreaterThan(0.8);
+    expect(state.zoneDamage.FRONT).toBe(0);
+    expect(state.rearLeftLampBroken).toBe(true);
+    expect(state.rearRightLampBroken).toBe(true);
+    expect(state.frontLeftLampBroken).toBe(false);
+    expect(state.frontRightLampBroken).toBe(false);
+    expect(state.windshieldCracked).toBe(false);
+    expect(state.hoodSmokeIntensity).toBe(0);
+    expect(state.hoodOpenRatio).toBe(0);
+
+    const geo = new THREE.BoxGeometry(1.8, 1.2, 4.2, 6, 4, 10);
+    geo.translate(0, 0.7, 0);
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    const before = new Float32Array(pos.array as Float32Array);
+
+    const deformed = deformCarBodyGeometry([geo], 'REAR', 0, 0.9, 2.1, 0.9);
+    expect(deformed).toBeGreaterThan(0);
+
+    let rearMoved = 0;
+    let frontMoved = 0;
+    for (let i = 0; i < pos.count; i += 1) {
+      const origZ = before[i * 3 + 2];
+      const moved =
+        Math.hypot(
+          pos.getX(i) - before[i * 3],
+          pos.getY(i) - before[i * 3 + 1],
+          pos.getZ(i) - origZ
+        ) > 1e-4;
+      if (origZ < -1.0 && moved) rearMoved += 1;
+      if (origZ > 0.5 && moved) frontMoved += 1;
+    }
+    expect(rearMoved).toBeGreaterThan(0);
+    expect(frontMoved).toBe(0);
+    geo.dispose();
+  });
+
+  it('localizes angled rear-end and rear-right T-bone impacts accurately using OBB contact points', () => {
+    // Target car parked at (0, 0) facing -Z (yaw = 0, halfLen = 2.15, halfWidth = 0.92)
+    // Player car at (0.6, 4.3) facing -Z (yaw = 0), rear-ending target car's rear bumper
+    const contactOnPlayer = computeClosestPointOnCarObb(0.6, 4.3, 0, 2.15, 0.92, 0, 0);
+    const contactOnTarget = computeClosestPointOnCarObb(0, 0, 0, 2.15, 0.92, 0.6, 4.3);
+
+    const targetHit = classifyWorldImpactZone(0, 0, 0, contactOnPlayer.x, contactOnPlayer.z, 2.15, 0.92);
+    const playerHit = classifyWorldImpactZone(0.6, 4.3, 0, contactOnTarget.x, contactOnTarget.z, 2.15, 0.92);
+    expect(targetHit.zone).toBe('REAR');
+    expect(playerHit.zone).toBe('FRONT');
+
+    // Player T-boning target car's REAR-RIGHT quarter panel (x = +3.1, z = +1.9 -> behind center on right side)
+    const tboneContact = computeClosestPointOnCarObb(3.1, 1.9, Math.PI / 2, 2.15, 0.92, 0, 0);
+    const tboneHit = classifyWorldImpactZone(0, 0, 0, tboneContact.x, tboneContact.z, 2.15, 0.92);
+    expect(tboneHit.zone).toBe('RIGHT');
+    expect(tboneHit.localOffsetX).toBeLessThan(-0.4); // Rear portion of the right side!
+
+    const geo = new THREE.BoxGeometry(1.8, 1.2, 4.2, 6, 4, 10);
+    geo.translate(0, 0.7, 0);
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+    const before = new Float32Array(pos.array as Float32Array);
+    deformCarBodyGeometry([geo], tboneHit.zone, tboneHit.localOffsetX, 0.85, 2.1, 0.9);
+
+    let rearRightMoved = 0;
+    let frontRightMoved = 0;
+    for (let i = 0; i < pos.count; i += 1) {
+      const ox = before[i * 3];
+      const oz = before[i * 3 + 2];
+      const moved =
+        Math.hypot(pos.getX(i) - ox, pos.getY(i) - before[i * 3 + 1], pos.getZ(i) - oz) > 1e-4;
+      if (ox < -0.5 && oz < -0.6 && moved) rearRightMoved += 1;
+      if (ox < -0.5 && oz > 0.8 && moved) frontRightMoved += 1;
+    }
+    expect(rearRightMoved).toBeGreaterThan(0);
+    expect(frontRightMoved).toBe(0);
+    geo.dispose();
   });
 });

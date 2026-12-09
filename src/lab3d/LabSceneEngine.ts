@@ -11,7 +11,7 @@ import {
   computeVehicleHitDamage,
   type TrafficHitEvent,
 } from './StreetTrafficSystem';
-import { classifyWorldImpactZone } from './CarDamageSystem';
+import { classifyWorldImpactZone, computeClosestPointOnCarObb } from './CarDamageSystem';
 import {
   MELEE_SWING_COOLDOWN_MS,
   MELEE_SWING_DURATION_SEC,
@@ -6331,7 +6331,14 @@ export class LabSceneEngine {
 
       let hitIndoorWall = false;
       let trafficHit: ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>> | undefined;
-      let hitWorldParkedCar: { id: string; x: number; z: number } | null = null;
+      let hitWorldParkedCar: {
+        id: string;
+        x: number;
+        z: number;
+        yaw: number;
+        halfLength: number;
+        halfWidth: number;
+      } | null = null;
       let hitOtherCar: (typeof this.reParkedCars)[number] | null = null;
 
       // 2-pass combined exact 2D OBB SAT solver across walls, traffic, static parked cars, and re-parked cars
@@ -6390,6 +6397,9 @@ export class LabSceneEngine {
               id: worldCarHit.hitCarId,
               x: worldCarHit.hitCarX,
               z: worldCarHit.hitCarZ,
+              yaw: worldCarHit.hitCarYaw,
+              halfLength: worldCarHit.hitCarHalfLength,
+              halfWidth: worldCarHit.hitCarHalfWidth,
             };
           }
         }
@@ -6443,20 +6453,73 @@ export class LabSceneEngine {
         Boolean(hitOtherCar);
 
       if (preSpeed >= 3.2 && hardBlocked && nowMs - this.lastCarCrashMs >= 380) {
-        const hitInfo = hitOtherCar
-          ? classifyWorldImpactZone(nextX, nextZ, car.physics.yaw, hitOtherCar.x, hitOtherCar.z)
-          : hitWorldParkedCar
-            ? classifyWorldImpactZone(
-                nextX,
-                nextZ,
-                car.physics.yaw,
-                hitWorldParkedCar.x,
-                hitWorldParkedCar.z
-              )
-            : {
-                zone: (preSignedSpeed >= 0 ? 'FRONT' : 'REAR') as 'FRONT' | 'REAR',
-                localOffsetX: THREE.MathUtils.clamp(-car.physics.steerSmoothed * 0.55, -0.7, 0.7),
+        const trafficAgent = trafficHit?.hitAgent;
+        const targetObb = hitOtherCar
+          ? (() => {
+              const pm = getCarMetrics(hitOtherCar.variant);
+              return {
+                x: hitOtherCar.x,
+                z: hitOtherCar.z,
+                yaw: hitOtherCar.yaw,
+                halfLength: hitOtherCar.targetLength ? hitOtherCar.targetLength * 0.49 : pm.halfLength,
+                halfWidth: pm.halfWidth,
               };
+            })()
+          : hitWorldParkedCar
+            ? {
+                x: hitWorldParkedCar.x,
+                z: hitWorldParkedCar.z,
+                yaw: hitWorldParkedCar.yaw,
+                halfLength: hitWorldParkedCar.halfLength,
+                halfWidth: hitWorldParkedCar.halfWidth,
+              }
+            : trafficAgent
+              ? {
+                  x: trafficAgent.root.position.x,
+                  z: trafficAgent.root.position.z,
+                  yaw: trafficAgent.root.rotation.y + Math.PI,
+                  halfLength: trafficAgent.halfLength,
+                  halfWidth: trafficAgent.halfWidth,
+                }
+              : null;
+
+        const contactOnPlayer = targetObb
+          ? computeClosestPointOnCarObb(
+              nextX,
+              nextZ,
+              car.physics.yaw,
+              carHalfLength,
+              carHalfWidth,
+              targetObb.x,
+              targetObb.z
+            )
+          : null;
+        const contactOnTarget = targetObb
+          ? computeClosestPointOnCarObb(
+              targetObb.x,
+              targetObb.z,
+              targetObb.yaw,
+              targetObb.halfLength,
+              targetObb.halfWidth,
+              nextX,
+              nextZ
+            )
+          : null;
+
+        const hitInfo = contactOnTarget
+          ? classifyWorldImpactZone(
+              nextX,
+              nextZ,
+              car.physics.yaw,
+              contactOnTarget.x,
+              contactOnTarget.z,
+              carHalfLength,
+              carHalfWidth
+            )
+          : {
+              zone: (preSignedSpeed >= 0 ? 'FRONT' : 'REAR') as 'FRONT' | 'REAR',
+              localOffsetX: THREE.MathUtils.clamp(-car.physics.steerSmoothed * 0.55, -0.7, 0.7),
+            };
         const crashEval = car.visual.applyCrashImpact(hitInfo.zone, hitInfo.localOffsetX, preSpeed);
         if (crashEval.applied) {
           this.lastCarCrashMs = nowMs;
@@ -6470,37 +6533,39 @@ export class LabSceneEngine {
               soundEngine.playWastedSound();
             }
           }
-          if (hitOtherCar) {
+          if (hitOtherCar && contactOnPlayer && targetObb) {
             const otherHit = classifyWorldImpactZone(
               hitOtherCar.x,
               hitOtherCar.z,
               hitOtherCar.yaw,
-              nextX,
-              nextZ
+              contactOnPlayer.x,
+              contactOnPlayer.z,
+              targetObb.halfLength,
+              targetObb.halfWidth
             );
             hitOtherCar.visual.applyCrashImpact(
               otherHit.zone,
               otherHit.localOffsetX,
               preSpeed * 0.85
             );
-          } else if (hitWorldParkedCar) {
-            damageWorldCarAtPoint(hitWorldParkedCar.id, nextX, nextZ, preSpeed);
-          } else if (trafficHit?.hitAgent?.crashCarId) {
+          } else if (hitWorldParkedCar && contactOnPlayer) {
+            damageWorldCarAtPoint(hitWorldParkedCar.id, contactOnPlayer.x, contactOnPlayer.z, preSpeed);
+          } else if (trafficAgent?.crashCarId && contactOnPlayer) {
             damageWorldCarAtPoint(
-              trafficHit.hitAgent.crashCarId,
-              nextX,
-              nextZ,
+              trafficAgent.crashCarId,
+              contactOnPlayer.x,
+              contactOnPlayer.z,
               Math.max(preSpeed, 7.5)
             );
-            trafficHit.hitAgent.postHitStopSec = 3.2;
-            trafficHit.hitAgent.currentSpeed *= 0.2;
+            trafficAgent.postHitStopSec = 3.2;
+            trafficAgent.currentSpeed *= 0.2;
           } else {
             const probeDir = Math.sign(preSignedSpeed || 1);
-            const probeX = nextX + driveFwdX * 1.45 * probeDir;
-            const probeZ = nextZ + driveFwdZ * 1.45 * probeDir;
-            const rammedWorldCar = findNearestWorldCrashableCar(probeX, probeZ, 2.85, true);
+            const bumperX = nextX + driveFwdX * carHalfLength * probeDir;
+            const bumperZ = nextZ + driveFwdZ * carHalfLength * probeDir;
+            const rammedWorldCar = findNearestWorldCrashableCar(bumperX, bumperZ, 2.85, true);
             if (rammedWorldCar) {
-              damageWorldCarAtPoint(rammedWorldCar.id, nextX, nextZ, preSpeed);
+              damageWorldCarAtPoint(rammedWorldCar.id, bumperX, bumperZ, preSpeed);
             }
           }
         }
@@ -8478,12 +8543,16 @@ export class LabSceneEngine {
               const car = this.activeCar;
               const carX = car.visual.root.position.x;
               const carZ = car.visual.root.position.z;
+              const carMetrics = getCarMetrics(car.variant);
+              const carHalfLen = car.targetLength ? car.targetLength * 0.49 : carMetrics.halfLength;
               const hitInfo = classifyWorldImpactZone(
                 carX,
                 carZ,
                 car.physics.yaw,
                 trafficRes.hit.vehicleX,
-                trafficRes.hit.vehicleZ
+                trafficRes.hit.vehicleZ,
+                carHalfLen,
+                carMetrics.halfWidth
               );
               const impactSpd = Math.max(
                 trafficRes.hit.speed,
@@ -8500,7 +8569,21 @@ export class LabSceneEngine {
                 this.carCrashShakeSec = 0.3;
                 this.carCrashShakeAmp = 0.04 + crashEval.dentStrength * 0.1;
                 if (trafficRes.hit.crashCarId) {
-                  damageWorldCarAtPoint(trafficRes.hit.crashCarId, carX, carZ, impactSpd);
+                  const contactOnPlayer = computeClosestPointOnCarObb(
+                    carX,
+                    carZ,
+                    car.physics.yaw,
+                    carHalfLen,
+                    carMetrics.halfWidth,
+                    trafficRes.hit.vehicleX,
+                    trafficRes.hit.vehicleZ
+                  );
+                  damageWorldCarAtPoint(
+                    trafficRes.hit.crashCarId,
+                    contactOnPlayer.x,
+                    contactOnPlayer.z,
+                    impactSpd
+                  );
                 }
 
                 // Subtle lateral shove without throwing player out through car roof

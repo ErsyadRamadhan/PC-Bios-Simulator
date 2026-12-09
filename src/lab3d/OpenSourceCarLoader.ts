@@ -270,6 +270,9 @@ export function resolveCarObbAgainstWorldParkedCars<
   hitCarId: string | null;
   hitCarX: number;
   hitCarZ: number;
+  hitCarYaw: number;
+  hitCarHalfLength: number;
+  hitCarHalfWidth: number;
 } {
   let rx = car.x;
   let rz = car.z;
@@ -277,6 +280,9 @@ export function resolveCarObbAgainstWorldParkedCars<
   let hitCarId: string | null = null;
   let hitCarX = 0;
   let hitCarZ = 0;
+  let hitCarYaw = 0;
+  let hitCarHalfLength = 2.15;
+  let hitCarHalfWidth = 0.92;
   const broadphaseSq = 7.5 * 7.5;
 
   for (const entry of worldCrashableCars.values()) {
@@ -312,10 +318,23 @@ export function resolveCarObbAgainstWorldParkedCars<
       hitCarId = entry.id;
       hitCarX = _worldCarPos.x;
       hitCarZ = _worldCarPos.z;
+      hitCarYaw = otherYaw;
+      hitCarHalfLength = entry.halfLength;
+      hitCarHalfWidth = entry.halfWidth;
     }
   }
 
-  return { x: rx, z: rz, blocked, hitCarId, hitCarX, hitCarZ };
+  return {
+    x: rx,
+    z: rz,
+    blocked,
+    hitCarId,
+    hitCarX,
+    hitCarZ,
+    hitCarYaw,
+    hitCarHalfLength,
+    hitCarHalfWidth,
+  };
 }
 
 export function getParkedCarRecordedImpacts(id: string): WorldCarImpactRecord[] {
@@ -377,7 +396,9 @@ export function damageWorldCarAtPoint(
     _worldCarPos.z,
     carYaw,
     otherWorldX,
-    otherWorldZ
+    otherWorldZ,
+    entry.halfLength,
+    entry.halfWidth
   );
   const evalRes = evaluateCarImpact(entry.damageState, impactSpeed, hit.zone, hit.localOffsetX);
   if (!evalRes.applied) return evalRes;
@@ -940,6 +961,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
       excludeSubtrees: wheelPivots,
       excludeObjects: [shadowQuad],
       batchNamePrefix: 'CarBodyBatch',
+      minBucketSize: 1,
     });
     for (const g of bodyBatch.mergedGeometries) {
       disposableGeometries.add(g);

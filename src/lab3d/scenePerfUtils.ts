@@ -12,6 +12,8 @@ export interface StaticBatchOptions {
   includeNamedMeshes?: boolean;
   /** When true, tracks detached source meshes so `unbatch()` can restore them on demand (e.g. parked bike lots) */
   reversible?: boolean;
+  /** Minimum meshes per material bucket to bake/merge into root-local space (defaults to 2; set 1 for GLB cars so single-mesh panels are baked too) */
+  minBucketSize?: number;
 }
 
 export interface StaticBatchResult {
@@ -322,8 +324,9 @@ export function batchStaticMeshes(
   let sourceMeshCount = 0;
   let batchIndex = 0;
 
+  const minBucketSize = Math.max(1, options.minBucketSize ?? 2);
   for (const bucket of buckets.values()) {
-    if (bucket.meshes.length < 2) continue;
+    if (bucket.meshes.length < minBucketSize) continue;
 
     const prepared: THREE.BufferGeometry[] = [];
     const mergedSourceMeshes: THREE.Mesh[] = [];

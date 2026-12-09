@@ -83,13 +83,18 @@ export function evaluateCarImpact(
     if (localOffsetX >= -0.25) rearRightLampBroken = true;
   }
 
-  const windshieldCracked =
-    state.windshieldCracked || nextZoneDamage.FRONT >= 0.45 || nextIntegrity <= 52;
+  const windshieldCracked = state.windshieldCracked || nextZoneDamage.FRONT >= 0.45;
 
   let hoodSmokeIntensity = state.hoodSmokeIntensity;
-  if (nextIntegrity <= 28 || nextZoneDamage.FRONT >= 0.85) {
+  if (
+    nextZoneDamage.FRONT >= 0.85 ||
+    (nextZoneDamage.FRONT >= 0.45 && nextIntegrity <= 28)
+  ) {
     hoodSmokeIntensity = Math.max(hoodSmokeIntensity, 1.0);
-  } else if (nextIntegrity <= 58 || nextZoneDamage.FRONT >= 0.55) {
+  } else if (
+    nextZoneDamage.FRONT >= 0.55 ||
+    (nextZoneDamage.FRONT >= 0.3 && nextIntegrity <= 50)
+  ) {
     hoodSmokeIntensity = Math.max(hoodSmokeIntensity, 0.45);
   }
 
@@ -100,11 +105,9 @@ export function evaluateCarImpact(
         hoodOpenRatio,
         Math.min(1, 0.85 + Math.max(0, nextZoneDamage.FRONT - 0.58) * 0.4)
       );
-    } else if (nextZoneDamage.FRONT >= 0.30 || absSpeed >= 6.0) {
+    } else if (nextZoneDamage.FRONT >= 0.3 || absSpeed >= 6.0) {
       hoodOpenRatio = Math.max(hoodOpenRatio, 0.42);
     }
-  } else if (nextIntegrity <= 32) {
-    hoodOpenRatio = Math.max(hoodOpenRatio, 0.38);
   }
 
   const cabinDamage =
@@ -133,15 +136,47 @@ export function evaluateCarImpact(
 }
 
 /**
+ * Computes the closest world-space point on a car's 2D OBB hull (`-Z` forward at `carYaw = 0`)
+ * to an external target point `(targetX, targetZ)` for accurate bumper/side contact localization.
+ */
+export function computeClosestPointOnCarObb(
+  carX: number,
+  carZ: number,
+  carYaw: number,
+  halfLength: number,
+  halfWidth: number,
+  targetX: number,
+  targetZ: number
+): { x: number; z: number } {
+  const dx = targetX - carX;
+  const dz = targetZ - carZ;
+  const fwdX = -Math.sin(carYaw);
+  const fwdZ = -Math.cos(carYaw);
+  const rightX = Math.cos(carYaw);
+  const rightZ = -Math.sin(carYaw);
+
+  const clampedFwd = THREE.MathUtils.clamp(dx * fwdX + dz * fwdZ, -halfLength, halfLength);
+  const clampedRight = THREE.MathUtils.clamp(dx * rightX + dz * rightZ, -halfWidth, halfWidth);
+  return {
+    x: carX + fwdX * clampedFwd + rightX * clampedRight,
+    z: carZ + fwdZ * clampedFwd + rightZ * clampedRight,
+  };
+}
+
+/**
  * Classifies an impact against another world point `(otherX, otherZ)` into the car's
- * FRONT / REAR / LEFT / RIGHT zone and lateral offset (-1 left .. +1 right).
+ * FRONT / REAR / LEFT / RIGHT zone and signed offset along the hit face:
+ * - For FRONT/REAR: lateral offset (-1 left .. +1 right).
+ * - For LEFT/RIGHT: longitudinal offset (-1 rear .. +1 front).
  */
 export function classifyWorldImpactZone(
   carX: number,
   carZ: number,
   carYaw: number,
   otherX: number,
-  otherZ: number
+  otherZ: number,
+  carHalfLength = 2.15,
+  carHalfWidth = 0.92
 ): { zone: CarDamageZone; localOffsetX: number } {
   const dx = otherX - carX;
   const dz = otherZ - carZ;
@@ -152,17 +187,20 @@ export function classifyWorldImpactZone(
 
   const forwardProj = dx * fwdX + dz * fwdZ;
   const rightProj = dx * rightX + dz * rightZ;
-  const localOffsetX = THREE.MathUtils.clamp(rightProj / 1.1, -1, 1);
+  const safeHalfLen = Math.max(0.5, carHalfLength);
+  const safeHalfWid = Math.max(0.4, carHalfWidth);
+  const normFwd = Math.abs(forwardProj) / safeHalfLen;
+  const normSide = Math.abs(rightProj) / safeHalfWid;
 
-  if (Math.abs(forwardProj) >= Math.abs(rightProj) * 0.85) {
+  if (normFwd >= normSide) {
     return {
       zone: forwardProj >= 0 ? 'FRONT' : 'REAR',
-      localOffsetX,
+      localOffsetX: THREE.MathUtils.clamp(rightProj / safeHalfWid, -0.95, 0.95),
     };
   }
   return {
     zone: rightProj >= 0 ? 'RIGHT' : 'LEFT',
-    localOffsetX,
+    localOffsetX: THREE.MathUtils.clamp(forwardProj / safeHalfLen, -0.9, 0.9),
   };
 }
 
@@ -214,14 +252,14 @@ export function deformCarBodyGeometry(
   } else if (zone === 'LEFT') {
     impX = carHalfWidth * 0.96;
     impY = 0.72;
-    impZ = clampedOffX * carHalfLength * 0.48;
+    impZ = clampedOffX * carHalfLength * 0.78;
     dirX = -1;
     dirY = 0.08;
     dirZ = 0;
   } else {
     impX = -carHalfWidth * 0.96;
     impY = 0.72;
-    impZ = clampedOffX * carHalfLength * 0.48;
+    impZ = clampedOffX * carHalfLength * 0.78;
     dirX = 1;
     dirY = 0.08;
     dirZ = 0;
@@ -954,11 +992,11 @@ export function createCarCrashEffects(
         nz = -forwardSign;
       } else if (zone === 'RIGHT') {
         ox = rightSign * 0.92;
-        oz = forwardSign * localOffsetX * carHalfLength * 0.45;
+        oz = forwardSign * localOffsetX * carHalfLength * 0.75;
         nx = rightSign;
       } else {
         ox = -rightSign * 0.92;
-        oz = forwardSign * localOffsetX * carHalfLength * 0.45;
+        oz = forwardSign * localOffsetX * carHalfLength * 0.75;
         nx = -rightSign;
       }
 

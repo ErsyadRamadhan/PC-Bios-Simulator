@@ -26,7 +26,7 @@ export const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
     bgMotionClass: 'gta-bg-drift-left',
     charMotionClass: 'gta-char-drift-right',
     locationTag: 'JL. DIPATI UKUR · KAMPUS UNIKOM',
-    headline: 'LOOP DAGO — DIPATI UKUR 1:1',
+    headline: 'LOOP DAGO - DIPATI UKUR 1:1',
     tip: 'Jelajahi jaringan jalan asli Bandung dari Simpang Dago, Jl. Ir. H. Juanda, UNIKOM, UNPAD hingga RS Santo Borromeus dengan mobil atau motor.',
   },
   {
@@ -37,7 +37,7 @@ export const GTA_LOADING_SLIDES: readonly GtaLoadingSlide[] = [
     charSide: 'right',
     bgMotionClass: 'gta-bg-drift-right',
     charMotionClass: 'gta-char-drift-left',
-    locationTag: 'LAB HARDWARE KOMPUTER · PC-01 — PC-16',
+    locationTag: 'LAB HARDWARE KOMPUTER · PC-01 s/d PC-16',
     headline: 'PRAKTIKUM AMI BIOS & WINDOWS 10',
     tip: 'Colokkan USB SanDisk, atur Boot Priority di AMI BIOS Setup Utility, lalu bagi partisi SSD 256 GB sepenuhnya lewat keyboard.',
   },
@@ -398,6 +398,9 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
             <img
               src={slide.bgImage}
               alt={slide.headline}
+              width={1920}
+              height={1080}
+              fetchPriority={idx === 0 ? 'high' : 'auto'}
               data-testid={isActive ? 'gta-loading-bg-active' : undefined}
               className={`absolute inset-0 w-full h-full object-cover object-center ${
                 isActive ? slide.bgMotionClass : ''
@@ -418,6 +421,8 @@ export function GtaLoadingScreen({ progress }: GtaLoadingScreenProps) {
             <img
               src={slide.charImage}
               alt={slide.charAlt}
+              width={900}
+              height={1200}
               data-testid={isActive ? 'gta-loading-char-active' : undefined}
               className={`absolute bottom-[46px] sm:bottom-[50px] h-[72vh] sm:h-[84vh] max-h-[840px] w-auto object-contain pointer-events-none drop-shadow-[0_14px_30px_rgba(0,0,0,0.78)] ${
                 slide.charSide === 'left'

@@ -155,7 +155,7 @@ export function BetuahTvControlModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1D3D]/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+      className="fixed inset-0 z-40 bg-[#0A1D3D]/72 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
       data-testid="betuah-tv-modal"
       role="dialog"
       aria-modal="true"

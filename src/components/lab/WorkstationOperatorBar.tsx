@@ -222,7 +222,7 @@ export function WorkstationOperatorBar({ onBottomBarHeightChange }: WorkstationO
           <span
             className={`size-2 rounded-full transition-colors duration-120 ${
               isPoweredOn
-                ? 'bg-[#0E9F6E] shadow-[0_0_6px_rgba(14,159,110,0.6)]'
+                ? 'bg-[#0E9F6E]'
                 : darkShell
                   ? 'bg-[#4B648E]'
                   : 'bg-[#9BBCE8]'

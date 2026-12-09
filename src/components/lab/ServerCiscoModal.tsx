@@ -246,7 +246,7 @@ export function ServerCiscoModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#071124]/75 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-4 app-ui backdrop-fade-enter"
+      className="fixed inset-0 z-40 bg-[#071124]/82 flex items-center justify-center p-2.5 sm:p-4 app-ui backdrop-fade-enter"
       data-testid="server-cisco-modal"
       role="dialog"
       aria-modal="true"
@@ -351,7 +351,7 @@ export function ServerCiscoModal() {
             <div className="flex flex-col h-full min-h-[380px] gap-2.5">
               {/* Quick Cisco IOS Command Chips */}
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="app-mono text-[10.5px] text-[#64748B] mr-1">Perintah Cepat:</span>
+                <span className="app-mono text-[10.5px] text-[#94A3B8] mr-1">Perintah Cepat:</span>
                 {QUICK_CLI_COMMANDS.map((q) => (
                   <button
                     key={q.label}
@@ -411,7 +411,7 @@ export function ServerCiscoModal() {
                   data-testid="cisco-cli-input"
                   autoComplete="off"
                   spellCheck={false}
-                  className="flex-1 bg-transparent app-mono text-[12.5px] text-white placeholder:text-[#475569] focus:outline-none min-w-0"
+                  className="flex-1 bg-transparent app-mono text-[12.5px] text-white placeholder:text-[#94A3B8] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8] rounded-[2px] min-w-0"
                 />
                 <Button
                   type="submit"
@@ -792,7 +792,7 @@ export function ServerCiscoModal() {
 
         {/* Footer */}
         <div className="px-4 py-2 bg-[#0F172A] border-t border-[#1E293B] flex items-center justify-between gap-2 shrink-0">
-          <span className="app-mono text-[11px] text-[#64748B]">
+          <span className="app-mono text-[11px] text-[#94A3B8]">
             Perubahan port langsung memengaruhi lampu LED Rack 42U &amp; koneksi jaringan lab · ESC untuk tutup
           </span>
           <Button

@@ -101,7 +101,7 @@ export function BetuahOrderSlipModal() {
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#0A1D3D]/65 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-4 app-ui backdrop-fade-enter"
+      className="fixed inset-0 z-40 bg-[#0A1D3D]/72 flex items-center justify-center p-2.5 sm:p-4 app-ui backdrop-fade-enter"
       data-testid="betuah-order-slip-modal"
       role="dialog"
       aria-modal="true"
@@ -159,7 +159,7 @@ export function BetuahOrderSlipModal() {
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Tulis nama kamu..."
                 data-testid="order-slip-name-input"
-                className="w-full rounded-[2px] border-b-2 border-[#64748B] bg-white/90 px-2.5 py-1.5 text-[13px] font-semibold text-[#1D4ED8] placeholder:text-[#94A3B8] placeholder:font-normal focus:outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-[2px] border-b-2 border-[#64748B] bg-white/90 px-2.5 py-1.5 text-[13px] font-semibold text-[#1D4ED8] placeholder:text-[#64748B] placeholder:font-normal focus:outline-none focus:border-[#1D4ED8]"
               />
             </div>
 
@@ -262,7 +262,7 @@ export function BetuahOrderSlipModal() {
                           <span
                             data-testid={`order-slip-qty-${menu.id}`}
                             className={`w-6 text-center app-mono font-bold text-[13px] ${
-                              qty > 0 ? 'text-[#1D4ED8]' : 'text-[#94A3B8]'
+                              qty > 0 ? 'text-[#1D4ED8]' : 'text-[#64748B]'
                             }`}
                           >
                             {qty}
@@ -321,7 +321,7 @@ export function BetuahOrderSlipModal() {
               onChange={(e) => setNote(e.target.value)}
               placeholder="Contoh: Pedas, telur setengah matang, es sedikit..."
               data-testid="order-slip-note-input"
-              className="w-full rounded-[2px] border border-[#94A3B8] bg-white px-2.5 py-1.5 text-[12.5px] text-[#1D4ED8] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1D4ED8]"
+              className="w-full rounded-[2px] border border-[#94A3B8] bg-white px-2.5 py-1.5 text-[12.5px] text-[#1D4ED8] placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8]"
             />
           </div>
 

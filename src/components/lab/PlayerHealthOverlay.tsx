@@ -150,7 +150,7 @@ export function PlayerHealthOverlay() {
         <div
           data-testid="player-low-health-vignette"
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-20 animate-pulse"
+          className="pointer-events-none fixed inset-0 z-20 motion-safe:animate-pulse"
           style={{
             background:
               'radial-gradient(ellipse at center, rgba(185,28,28,0) 58%, rgba(153,27,27,0.34) 100%)',
@@ -188,6 +188,8 @@ export function PlayerHealthOverlay() {
             <img
               src="/images/wasted-banner.png"
               alt="WASTED"
+              width={900}
+              height={260}
               data-testid="wasted-banner-img"
               draggable={false}
               className="wasted-png-enter w-[250px] sm:w-[390px] md:w-[450px] max-w-[82vw] h-auto select-none pointer-events-none"
@@ -209,7 +211,7 @@ export function PlayerHealthOverlay() {
                 type="button"
                 data-testid="wasted-respawn-btn"
                 onClick={() => respawnPlayerAtInitialSpawn()}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-[3px] bg-[#1e293b]/90 hover:bg-[#334155] border border-white/20 px-3.5 py-1.5 app-mono text-[11px] font-bold text-[#f8fafc] transition-colors"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-[3px] bg-[#1e293b]/90 hover:bg-[#334155] border border-white/20 px-3.5 py-1.5 app-mono text-[11px] font-bold text-[#f8fafc] transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[#f87171]" aria-hidden="true" />
                 <span>Respawn Sekarang (Spasi)</span>

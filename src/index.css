@@ -65,12 +65,29 @@
   --transition-base: 160ms var(--ease-out-snappy);
 }
 
+a[href],
+summary,
+label[for],
 button:not(:disabled),
 select:not(:disabled),
+input[type='checkbox']:not(:disabled),
+input[type='radio']:not(:disabled),
 input[type='range']:not(:disabled),
 [role='button']:not([aria-disabled='true']),
 [role='switch']:not(:disabled) {
   cursor: pointer;
+}
+
+a[href]:focus-visible,
+button:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible,
+[role='switch']:focus-visible {
+  outline: 2px solid #0b66e4;
+  outline-offset: 2px;
 }
 
 button:disabled,
@@ -787,7 +804,11 @@ body,
   .wasted-backdrop-enter,
   .wasted-png-enter,
   .wasted-banner-enter,
-  .respawn-fade-in {
+  .respawn-fade-in,
+  .dos-cursor,
+  .dos-underscore-cursor,
+  .win-progress-bar::after,
+  .animate-pulse {
     animation: none;
   }
 }

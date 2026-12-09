@@ -141,7 +141,7 @@ export function ClubDjModal() {
                   aria-hidden="true"
                 />
                 <span>{musicPlaying ? 'Sedang diputar' : 'Dijeda'}</span>
-                <span className="text-[#4B5563]" aria-hidden="true">
+                <span className="text-[#9CA3AF]" aria-hidden="true">
                   ·
                 </span>
                 <span className="text-[#9CA3AF]">Tersinkron ke semua player</span>

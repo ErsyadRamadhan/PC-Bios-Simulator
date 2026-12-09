@@ -150,8 +150,8 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
     { label: 'Lab/PC', ms: snapshot.phases.labMs, color: 'bg-blue-400' },
     { label: 'Courtyard', ms: snapshot.phases.courtyardMs, color: 'bg-emerald-400' },
     { label: 'Betuah', ms: snapshot.phases.betuahMs, color: 'bg-amber-400' },
-    { label: 'WebGL', ms: snapshot.phases.renderMs, color: 'bg-violet-400' },
-    { label: 'CSS3D', ms: snapshot.phases.css3dMs, color: 'bg-pink-400' },
+    { label: 'WebGL', ms: snapshot.phases.renderMs, color: 'bg-sky-300' },
+    { label: 'CSS3D', ms: snapshot.phases.css3dMs, color: 'bg-orange-400' },
   ];
   const maxPhaseScale = Math.max(16.7, snapshot.avgFrameMs, snapshot.phases.totalCpuMs);
 
@@ -159,7 +159,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
     <aside
       data-testid="perf-stats-overlay"
       aria-label="Performance Stats & Profiler Logs"
-      className="fixed left-2.5 top-[58px] z-40 w-[348px] max-w-[calc(100vw-1.25rem)] max-h-[calc(100dvh-210px)] flex flex-col rounded-[4px] bg-[#08101e]/92 backdrop-blur-sm border border-sky-400/40 text-slate-100 shadow-[0_12px_30px_rgba(2,8,23,0.65)] font-mono text-[11px] leading-tight pointer-events-auto select-text"
+      className="fixed left-2.5 top-[58px] z-40 w-[348px] max-w-[calc(100vw-1.25rem)] max-h-[calc(100dvh-210px)] flex flex-col rounded-[4px] bg-[#08101e]/96 border border-sky-400/40 text-slate-100 shadow-[0_12px_30px_rgba(2,8,23,0.65)] font-mono text-[11px] leading-tight pointer-events-auto select-text"
     >
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-slate-700/80 bg-[#0d192e]/95 shrink-0">
@@ -181,42 +181,47 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
           <button
             type="button"
             title={paused ? 'Lanjutkan update' : 'Pause update'}
+            aria-label={paused ? 'Lanjutkan update' : 'Pause update'}
             onClick={() => setPaused((p) => !p)}
-            className="p-1 rounded hover:bg-slate-700/80 text-slate-300 hover:text-white cursor-pointer"
+            className="p-1 rounded-[2px] hover:bg-slate-700/80 text-slate-300 hover:text-white active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
           >
-            {paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+            {paused ? <Play className="w-3 h-3" aria-hidden="true" /> : <Pause className="w-3 h-3" aria-hidden="true" />}
           </button>
           <button
             type="button"
             title="Scan objek 3D terberat sekarang"
+            aria-label="Scan objek 3D terberat sekarang"
             onClick={handleForceScan}
-            className="p-1 rounded hover:bg-slate-700/80 text-slate-300 hover:text-sky-300 cursor-pointer"
+            className="p-1 rounded-[2px] hover:bg-slate-700/80 text-slate-300 hover:text-sky-300 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
           >
-            <RefreshCw className="w-3 h-3" />
+            <RefreshCw className="w-3 h-3" aria-hidden="true" />
           </button>
           <button
             type="button"
             title="Salin laporan perf & logs ke clipboard"
+            aria-label="Salin laporan perf & logs ke clipboard"
             onClick={handleCopyReport}
-            className="p-1 rounded hover:bg-slate-700/80 text-slate-300 hover:text-emerald-300 cursor-pointer"
+            className="p-1 rounded-[2px] hover:bg-slate-700/80 text-slate-300 hover:text-emerald-300 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
           >
-            {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+            {copied ? <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
           </button>
           <button
             type="button"
             title={compact ? 'Tampilkan detail lengkap' : 'Mode ringkas'}
+            aria-label={compact ? 'Tampilkan detail lengkap' : 'Mode ringkas'}
             onClick={() => setCompact((c) => !c)}
-            className="p-1 rounded hover:bg-slate-700/80 text-slate-300 hover:text-white cursor-pointer"
+            className="p-1 rounded-[2px] hover:bg-slate-700/80 text-slate-300 hover:text-white active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
           >
-            {compact ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+            {compact ? <ChevronDown className="w-3 h-3" aria-hidden="true" /> : <ChevronUp className="w-3 h-3" aria-hidden="true" />}
           </button>
           <button
             type="button"
             title="Tutup Perf Stats (F3)"
+            aria-label="Tutup Perf Stats (F3)"
             onClick={() => setPerfStatsOpen(false)}
-            className="p-1 rounded hover:bg-rose-500/30 text-slate-300 hover:text-rose-200 cursor-pointer"
+            className="p-1 rounded-[2px] hover:bg-rose-500/30 text-slate-300 hover:text-rose-200 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
           >
-            <X className="w-3 h-3" />
+            <X className="w-3 h-3" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -325,9 +330,9 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
                 return (
                   <div key={row.label} className="flex items-center gap-1.5 text-[10px]">
                     <span className="w-[62px] text-slate-300 shrink-0">{row.label}</span>
-                    <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="flex-1 h-2 rounded-[2px] bg-slate-800 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${row.color}`}
+                        className={`h-full rounded-[2px] ${row.color}`}
                         style={{ width: `${Math.max(row.ms > 0.05 ? 3 : 0, pct)}%` }}
                       />
                     </div>
@@ -368,7 +373,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
             </div>
             <div className="rounded-[3px] bg-slate-950/70 border border-slate-800 divide-y divide-slate-800/80">
               {snapshot.heavyGroups.length === 0 ? (
-                <div className="px-2 py-1.5 text-[10px] text-slate-500">
+                <div className="px-2 py-1.5 text-[10px] text-slate-400">
                   Klik tombol Scan untuk analisis mesh...
                 </div>
               ) : (
@@ -402,7 +407,7 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
                     key={tab}
                     type="button"
                     onClick={() => setLogFilter(tab)}
-                    className={`px-1.5 py-0.5 rounded-[2px] text-[9px] font-semibold cursor-pointer ${
+                    className={`px-1.5 py-0.5 rounded-[2px] text-[9px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer ${
                       logFilter === tab
                         ? 'bg-sky-500/30 text-sky-200 border border-sky-400/50'
                         : 'bg-slate-800/80 text-slate-400 border border-slate-700 hover:text-slate-200'
@@ -415,10 +420,11 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
               <button
                 type="button"
                 title="Bersihkan logs"
+                aria-label="Bersihkan logs"
                 onClick={handleClearLogs}
-                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-[2px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-[9px] cursor-pointer"
+                className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-[2px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-[9px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer"
               >
-                <Trash2 className="w-2.5 h-2.5" />
+                <Trash2 className="w-2.5 h-2.5" aria-hidden="true" />
                 Clear
               </button>
             </div>
@@ -427,13 +433,13 @@ export const PerfStatsOverlay: React.FC<PerfStatsOverlayProps> = ({
               className="max-h-[135px] overflow-y-auto rounded-[3px] bg-slate-950/85 border border-slate-800 p-1.5 space-y-1 text-[9.5px]"
             >
               {filteredLogs.length === 0 ? (
-                <div className="text-slate-500 py-1 text-center">
-                  Belum ada log {logFilter === 'ALL' ? '' : logFilter} — berjalan lancar!
+                <div className="text-slate-400 py-1 text-center">
+                  Belum ada log {logFilter === 'ALL' ? '' : logFilter}, performa berjalan normal.
                 </div>
               ) : (
                 filteredLogs.map((log) => (
                   <div key={log.id} className="leading-snug break-words">
-                    <span className="text-slate-500 mr-1">{log.timeStr}</span>
+                    <span className="text-slate-400 mr-1">{log.timeStr}</span>
                     <span
                       className={`inline-block px-1 rounded-[2px] border text-[8.5px] font-bold mr-1 ${getLogLevelClass(log.level)}`}
                     >

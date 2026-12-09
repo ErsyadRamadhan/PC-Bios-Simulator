@@ -1746,7 +1746,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               const isLowHp = hpPercent <= 25;
               const isMidHp = hpPercent > 25 && hpPercent <= 50;
               const hpFillClass = isLowHp
-                ? 'bg-[#ef4444] animate-pulse'
+                ? 'bg-[#ef4444] motion-safe:animate-pulse'
                 : isMidHp
                   ? 'bg-[#f59e0b]'
                   : 'bg-[#22c55e]';

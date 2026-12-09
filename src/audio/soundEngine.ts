@@ -906,6 +906,117 @@ class SoundEngine {
     this.bikeEngineGain.gain.setTargetAtTime(targetGain, now, 0.07);
   }
 
+  /** Smooth, deep 4-cylinder/V6 automotive engine purr + turbo whine for drivable cars. */
+  updateCarEngine(active: boolean, speedRatio: number, boosting: boolean): void {
+    const vol = this.getVolume();
+    if (!active || vol <= 0) {
+      this.stopBikeEngineNodes();
+      return;
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      this.stopBikeEngineNodes();
+      return;
+    }
+
+    const now = ctx.currentTime;
+    const clampedRatio = Math.min(1, Math.max(0, speedRatio));
+    if (!this.bikeEngineOsc || !this.bikeEngineSubOsc || !this.bikeEngineFilter || !this.bikeEngineGain) {
+      const osc = ctx.createOscillator();
+      const subOsc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      subOsc.type = 'triangle';
+      osc.frequency.setValueAtTime(34, now);
+      subOsc.frequency.setValueAtTime(68, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(175, now);
+      filter.Q.setValueAtTime(1.4, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+
+      osc.connect(filter);
+      subOsc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      subOsc.start(now);
+
+      this.bikeEngineOsc = osc;
+      this.bikeEngineSubOsc = subOsc;
+      this.bikeEngineFilter = filter;
+      this.bikeEngineGain = gain;
+    }
+
+    const targetFreq = 32 + clampedRatio * (boosting ? 72 : 52);
+    const targetFilter = 165 + clampedRatio * (boosting ? 360 : 230);
+    const targetGain = (0.022 + clampedRatio * (boosting ? 0.042 : 0.03)) * vol;
+
+    this.bikeEngineOsc.frequency.setTargetAtTime(targetFreq, now, 0.08);
+    this.bikeEngineSubOsc.frequency.setTargetAtTime(targetFreq * 2.0, now, 0.08);
+    this.bikeEngineFilter.frequency.setTargetAtTime(targetFilter, now, 0.09);
+    this.bikeEngineGain.gain.setTargetAtTime(targetGain, now, 0.09);
+  }
+
+  /** Classic dual-tone automotive car horn (410Hz + 515Hz). */
+  playCarHorn(): void {
+    const vol = this.getVolume();
+    if (vol <= 0) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const dur = 0.28;
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 920;
+    filter.Q.value = 0.9;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11 * vol, now + 0.018);
+    gain.gain.setValueAtTime(0.1 * vol, now + dur - 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    for (const freq of [410, 515]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.connect(filter);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+  }
+
+  /** Crisp solid car door shut thud when entering or exiting a drivable car. */
+  playCarDoor(entering: boolean): void {
+    const vol = this.getVolume();
+    if (vol <= 0) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(entering ? 128 : 112, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18 * vol, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
   private stopRemoteBikeEngineNodes(): void {
     if (this.remoteBikeOsc) {
       try {

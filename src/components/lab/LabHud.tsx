@@ -1299,9 +1299,19 @@ export function LabHud({
                       </span>
                       <span className="text-[9.5px] text-[#94a3b8] uppercase">km/h</span>
                     </span>
-                    <span className="app-mono text-[9.5px] font-semibold text-[#94a3b8] truncate max-w-[90px]">
-                      {ridingMotorcycle.label}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {ridingMotorcycle.gear && (
+                        <span
+                          data-testid="car-gear-readout"
+                          className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-[2px] bg-white/12 border border-white/20 app-mono text-[10px] font-bold text-[#fbbf24]"
+                        >
+                          {ridingMotorcycle.gear}
+                        </span>
+                      )}
+                      <span className="app-mono text-[9.5px] font-semibold text-[#94a3b8] truncate max-w-[110px]">
+                        {ridingMotorcycle.label}
+                      </span>
+                    </div>
                   </div>
                   <div className="mt-1.5 h-1.5 w-full rounded-[1px] bg-white/10 overflow-hidden">
                     <div
@@ -1327,7 +1337,11 @@ export function LabHud({
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => soundEngine.playBikeHorn()}
+                    onClick={() =>
+                      ridingMotorcycle.vehicleKind === 'CAR'
+                        ? soundEngine.playCarHorn()
+                        : soundEngine.playBikeHorn()
+                    }
                     data-testid="motorcycle-horn-btn"
                     className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-white/8 hover:!bg-white/15 !border-white/15 !text-[#e2e6ee]"
                   >
@@ -1340,7 +1354,7 @@ export function LabHud({
                     data-testid="motorcycle-dismount-btn"
                     className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-[#2563eb] hover:!bg-[#1d4ed8]"
                   >
-                    <span>Turun</span>
+                    <span>{ridingMotorcycle.vehicleKind === 'CAR' ? 'Keluar' : 'Turun'}</span>
                     {!showTouchControls && <Kbd className="!bg-white/15 !border-white/30 !text-white">E</Kbd>}
                   </Button>
                 </div>

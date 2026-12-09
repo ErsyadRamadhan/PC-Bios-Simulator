@@ -319,6 +319,7 @@ export type InteractablePart =
   | 'BETUAH_TABLE'
   | 'BETUAH_PLACED_FOOD'
   | 'PARKED_MOTORCYCLE'
+  | 'PARKED_CAR'
   | 'CAMPUS_NPC';
 
 export interface ActiveNpcDialog {
@@ -332,10 +333,12 @@ export interface ActiveNpcDialog {
 }
 
 export interface RidingMotorcycleHudState {
-  variant: BikeVariantId;
+  variant: BikeVariantId | 'SEDAN' | 'SUV' | 'MPV' | 'HATCHBACK' | 'VAN';
+  vehicleKind?: 'MOTORCYCLE' | 'CAR';
   label: string;
   speedKmh: number;
   boosting: boolean;
+  gear?: string;
 }
 export type GraphicsQuality = 'LOW' | 'MEDIUM' | 'HIGH' | 'ULTRA';
 export type TouchControlsMode = 'AUTO' | 'ON' | 'OFF';

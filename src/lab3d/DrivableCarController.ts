@@ -1,0 +1,456 @@
+import * as THREE from 'three';
+import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
+import { isMotorcyclePositionIndoors } from './DrivableMotorcycleController';
+import {
+  PLAYER_RADIUS,
+  resolvePlayerMovement,
+} from './labLayout';
+
+export const DRIVABLE_CAR_LABELS: Record<OpenSourceCarVariant, string> = {
+  SEDAN: 'BMW M3 E30 Sedan',
+  HATCHBACK: 'Hyundai Ioniq 5 N',
+  SUV: 'Audi Q7 V12 SUV',
+  MPV: 'Suzuki XL7 MPV',
+  VAN: 'Minivan Dipati Ukur',
+};
+
+export interface CarSpecMetrics {
+  halfWidth: number;
+  halfLength: number;
+  spineOffset: number;
+  spineRadius: number;
+  wheelRadius: number;
+  topSpeed: number;
+  boostTopSpeed: number;
+  reverseMaxSpeed: number;
+  accelRate: number;
+  boostAccelRate: number;
+  brakeRate: number;
+  handbrakeRate: number;
+  maxSteerRate: number;
+  hoodEyeHeight: number;
+  hoodForwardOffset: number;
+  chaseDist: number;
+  chaseHeight: number;
+}
+
+const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
+  SEDAN: {
+    halfWidth: 0.9,
+    halfLength: 2.18,
+    spineOffset: 1.28,
+    spineRadius: 0.84,
+    wheelRadius: 0.33,
+    topSpeed: 16.5,
+    boostTopSpeed: 25.0,
+    reverseMaxSpeed: -4.8,
+    accelRate: 9.2,
+    boostAccelRate: 14.2,
+    brakeRate: 19.5,
+    handbrakeRate: 26.0,
+    maxSteerRate: 2.05,
+    hoodEyeHeight: 1.24,
+    hoodForwardOffset: 0.42,
+    chaseDist: 5.6,
+    chaseHeight: 2.05,
+  },
+  HATCHBACK: {
+    halfWidth: 0.9,
+    halfLength: 2.08,
+    spineOffset: 1.2,
+    spineRadius: 0.84,
+    wheelRadius: 0.34,
+    topSpeed: 17.0,
+    boostTopSpeed: 25.5,
+    reverseMaxSpeed: -4.8,
+    accelRate: 10.2,
+    boostAccelRate: 15.2,
+    brakeRate: 20.5,
+    handbrakeRate: 27.0,
+    maxSteerRate: 2.18,
+    hoodEyeHeight: 1.28,
+    hoodForwardOffset: 0.4,
+    chaseDist: 5.4,
+    chaseHeight: 2.08,
+  },
+  SUV: {
+    halfWidth: 0.96,
+    halfLength: 2.32,
+    spineOffset: 1.38,
+    spineRadius: 0.88,
+    wheelRadius: 0.38,
+    topSpeed: 15.8,
+    boostTopSpeed: 23.5,
+    reverseMaxSpeed: -4.4,
+    accelRate: 8.6,
+    boostAccelRate: 13.0,
+    brakeRate: 18.0,
+    handbrakeRate: 24.5,
+    maxSteerRate: 1.88,
+    hoodEyeHeight: 1.46,
+    hoodForwardOffset: 0.45,
+    chaseDist: 6.1,
+    chaseHeight: 2.32,
+  },
+  MPV: {
+    halfWidth: 0.91,
+    halfLength: 2.22,
+    spineOffset: 1.32,
+    spineRadius: 0.85,
+    wheelRadius: 0.34,
+    topSpeed: 15.2,
+    boostTopSpeed: 22.5,
+    reverseMaxSpeed: -4.5,
+    accelRate: 8.2,
+    boostAccelRate: 12.6,
+    brakeRate: 18.5,
+    handbrakeRate: 25.0,
+    maxSteerRate: 1.98,
+    hoodEyeHeight: 1.38,
+    hoodForwardOffset: 0.44,
+    chaseDist: 5.8,
+    chaseHeight: 2.2,
+  },
+  VAN: {
+    halfWidth: 0.93,
+    halfLength: 2.28,
+    spineOffset: 1.35,
+    spineRadius: 0.86,
+    wheelRadius: 0.35,
+    topSpeed: 14.5,
+    boostTopSpeed: 21.0,
+    reverseMaxSpeed: -4.2,
+    accelRate: 7.6,
+    boostAccelRate: 11.8,
+    brakeRate: 17.5,
+    handbrakeRate: 24.0,
+    maxSteerRate: 1.86,
+    hoodEyeHeight: 1.48,
+    hoodForwardOffset: 0.46,
+    chaseDist: 6.0,
+    chaseHeight: 2.32,
+  },
+};
+
+export function getCarMetrics(variant: OpenSourceCarVariant): CarSpecMetrics {
+  return CAR_METRICS[variant] ?? CAR_METRICS.SEDAN;
+}
+
+export interface CarPhysicsState {
+  yaw: number;
+  speed: number;
+  steerSmoothed: number;
+  bodyRollZ: number;
+  accelPitchX: number;
+  wheelSpinRad: number;
+}
+
+export interface CarControlInput {
+  /** +1 forward (W/Up), -1 brake/reverse (S/Down) */
+  throttle: number;
+  /** +1 left (A/Left), -1 right (D/Right) */
+  steer: number;
+  /** Shift turbo boost */
+  boost: boolean;
+  /** Space handbrake */
+  handbrake: boolean;
+}
+
+export interface CarStepResult {
+  dx: number;
+  dz: number;
+  speed: number;
+  yaw: number;
+  steerSmoothed: number;
+  bodyRollZ: number;
+  accelPitchX: number;
+  wheelDeltaRad: number;
+  isBraking: boolean;
+  boosting: boolean;
+  speedKmh: number;
+  gear: string;
+}
+
+export function createInitialCarPhysics(yaw: number): CarPhysicsState {
+  return {
+    yaw,
+    speed: 0,
+    steerSmoothed: 0,
+    bodyRollZ: 0,
+    accelPitchX: 0,
+    wheelSpinRad: 0,
+  };
+}
+
+export function computeCarGear(speed: number): string {
+  if (speed < -0.25) return 'R';
+  if (Math.abs(speed) <= 0.25) return 'N';
+  const kmh = Math.abs(speed) * 3.6;
+  if (kmh < 18) return '1';
+  if (kmh < 34) return '2';
+  if (kmh < 52) return '3';
+  if (kmh < 70) return '4';
+  return '5';
+}
+
+/**
+ * Realistic arcade-sim car physics step.
+ * Forward vector matches Three.js camera/avatar convention:
+ *   forward = (-sin(yaw), 0, -cos(yaw))
+ * Positive `steer` turns left (increases yaw when moving forward, decreases yaw when reversing).
+ * Cornering body roll tilts OUTWARD (opposite to motorcycles leaning inward).
+ */
+export function stepCarPhysics(
+  state: CarPhysicsState,
+  input: CarControlInput,
+  variant: OpenSourceCarVariant,
+  dtSec: number
+): CarStepResult {
+  const dt = Math.min(Math.max(dtSec, 0), 0.1);
+  const metrics = getCarMetrics(variant);
+  const throttle = THREE.MathUtils.clamp(input.throttle, -1, 1);
+  const steer = THREE.MathUtils.clamp(input.steer, -1, 1);
+  const boosting = Boolean(input.boost && throttle > 0.15 && !input.handbrake);
+
+  const topSpeed = boosting ? metrics.boostTopSpeed : metrics.topSpeed;
+  const accelRate = boosting ? metrics.boostAccelRate : metrics.accelRate;
+  const coastDrag = 2.6;
+  const reverseAccel = 5.6;
+
+  let speed = state.speed;
+  let isBraking = false;
+  let targetAccelPitch = 0;
+
+  if (input.handbrake) {
+    isBraking = Math.abs(speed) > 0.15 || throttle < -0.1;
+    const decel = metrics.handbrakeRate * dt;
+    if (Math.abs(speed) <= decel) {
+      speed = 0;
+    } else {
+      speed -= Math.sign(speed) * decel;
+    }
+    if (speed > 0.6) {
+      targetAccelPitch = -0.038;
+    }
+  } else if (throttle > 0.05) {
+    if (speed < -0.1) {
+      isBraking = true;
+      speed = Math.min(0, speed + metrics.brakeRate * dt);
+    } else {
+      const target = topSpeed * throttle;
+      if (speed < target) {
+        speed = Math.min(target, speed + accelRate * throttle * dt);
+        targetAccelPitch = boosting ? 0.032 : 0.018;
+      } else {
+        speed = Math.max(target, speed - coastDrag * 1.4 * dt);
+      }
+    }
+  } else if (throttle < -0.05) {
+    if (speed > 0.2) {
+      isBraking = true;
+      speed = Math.max(0, speed - metrics.brakeRate * Math.abs(throttle) * dt);
+      targetAccelPitch = -0.036;
+    } else {
+      const targetRev = metrics.reverseMaxSpeed * Math.abs(throttle);
+      speed = Math.max(targetRev, speed - reverseAccel * Math.abs(throttle) * dt);
+      isBraking = true;
+    }
+  } else {
+    const drag = (coastDrag + 0.025 * speed * speed) * dt;
+    if (Math.abs(speed) <= drag) {
+      speed = 0;
+    } else {
+      speed -= Math.sign(speed) * drag;
+    }
+  }
+
+  // Smooth steering wheel response
+  const steerAlpha = 1 - Math.exp(-10.5 * dt);
+  const steerSmoothed = state.steerSmoothed + (steer - state.steerSmoothed) * steerAlpha;
+
+  // Ackerman-like velocity-dependent yaw rate: zero spin-in-place at rest!
+  const absSpeed = Math.abs(speed);
+  let yaw = state.yaw;
+  if (absSpeed > 0.25) {
+    const ramp = THREE.MathUtils.clamp((absSpeed - 0.25) / 2.8, 0, 1);
+    const highSpeedTaper = 1 / (1 + Math.max(0, absSpeed - 9.0) * 0.055);
+    const revSign = speed >= 0 ? 1 : -1;
+    const yawRate = metrics.maxSteerRate * ramp * highSpeedTaper * steerSmoothed * revSign;
+    yaw += yawRate * dt;
+  }
+
+  // Outward cornering body roll (negative rollZ when turning left in -Z-forward space)
+  const lateralG = THREE.MathUtils.clamp((absSpeed / 12.0) * steerSmoothed, -1, 1);
+  const targetRollZ = -lateralG * 0.052;
+  const suspAlpha = 1 - Math.exp(-8.5 * dt);
+  const bodyRollZ = state.bodyRollZ + (targetRollZ - state.bodyRollZ) * suspAlpha;
+  const accelPitchX = state.accelPitchX + (targetAccelPitch - state.accelPitchX) * suspAlpha;
+
+  const dist = speed * dt;
+  const dx = -Math.sin(yaw) * dist;
+  const dz = -Math.cos(yaw) * dist;
+  const wheelDeltaRad = dist / metrics.wheelRadius;
+
+  state.yaw = yaw;
+  state.speed = speed;
+  state.steerSmoothed = steerSmoothed;
+  state.bodyRollZ = bodyRollZ;
+  state.accelPitchX = accelPitchX;
+  state.wheelSpinRad += wheelDeltaRad;
+
+  return {
+    dx,
+    dz,
+    speed,
+    yaw,
+    steerSmoothed,
+    bodyRollZ,
+    accelPitchX,
+    wheelDeltaRad,
+    isBraking,
+    boosting,
+    speedKmh: Math.round(absSpeed * 3.6),
+    gear: computeCarGear(speed),
+  };
+}
+
+const _carQuat = new THREE.Quaternion();
+const _carFwd = new THREE.Vector3();
+
+/**
+ * Extracts world-space driving yaw from a parked carRoot (which faces local +Z).
+ * Driving forward vector is (-sin(yaw), 0, -cos(yaw)), so matching parked +Z gives:
+ *   yaw = atan2(-fwd.x, -fwd.z).
+ */
+export function computeWorldYawFromCarRoot(carRoot: THREE.Object3D): number {
+  carRoot.updateWorldMatrix(true, false);
+  carRoot.getWorldQuaternion(_carQuat);
+  _carFwd.set(0, 0, 1).applyQuaternion(_carQuat);
+  return Math.atan2(-_carFwd.x, -_carFwd.z);
+}
+
+export interface CarCollisionMoveResult {
+  x: number;
+  z: number;
+  blocked: boolean;
+  hitIndoorWall: boolean;
+}
+
+/**
+ * 3-circle spine collision resolver (front bumper, center cabin, rear trunk) so a 4.3m car
+ * can never clip its nose, sides, or trunk into walls, buildings, or indoor rooms.
+ */
+export function resolveCarMovement3Circle(
+  prevX: number,
+  prevZ: number,
+  candX: number,
+  candZ: number,
+  yaw: number,
+  variant: OpenSourceCarVariant,
+  groundY: number,
+  glassDoorOpen: boolean,
+  wcDoorsOpen: readonly boolean[],
+  skipColliderIds?: ReadonlySet<string>
+): CarCollisionMoveResult {
+  const m = getCarMetrics(variant);
+  const fwdX = -Math.sin(yaw);
+  const fwdZ = -Math.cos(yaw);
+
+  let curX = candX;
+  let curZ = candZ;
+  let blocked = false;
+
+  const offsets = [0, m.spineOffset, -m.spineOffset];
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = 0; i < offsets.length; i += 1) {
+      const off = offsets[i];
+      const pStartX = prevX + fwdX * off;
+      const pStartZ = prevZ + fwdZ * off;
+      const pEndX = curX + fwdX * off;
+      const pEndZ = curZ + fwdZ * off;
+      const res = resolvePlayerMovement(
+        pStartX,
+        pStartZ,
+        pEndX,
+        pEndZ,
+        m.spineRadius,
+        undefined,
+        glassDoorOpen,
+        wcDoorsOpen,
+        groundY,
+        skipColliderIds
+      );
+      const corrX = res.x - pEndX;
+      const corrZ = res.z - pEndZ;
+      if (Math.abs(corrX) > 1e-4 || Math.abs(corrZ) > 1e-4) {
+        curX += corrX;
+        curZ += corrZ;
+        blocked = true;
+      }
+    }
+  }
+
+  const hitIndoorWall =
+    isMotorcyclePositionIndoors(curX, curZ) ||
+    isMotorcyclePositionIndoors(curX + fwdX * m.spineOffset, curZ + fwdZ * m.spineOffset) ||
+    isMotorcyclePositionIndoors(curX - fwdX * m.spineOffset, curZ - fwdZ * m.spineOffset);
+
+  if (hitIndoorWall) {
+    return { x: prevX, z: prevZ, blocked: true, hitIndoorWall: true };
+  }
+
+  return { x: curX, z: curZ, blocked, hitIndoorWall: false };
+}
+
+/**
+ * Finds a guaranteed walkable, wall-free dismount position outside the car's driver door
+ * (fallback: passenger door, rear, front, diagonals, then pre-mount spot).
+ */
+export function findSafeCarDismountPosition(
+  carX: number,
+  carZ: number,
+  carYaw: number,
+  fallbackX: number,
+  fallbackZ: number,
+  glassDoorOpen: boolean,
+  wcDoorsOpen: readonly boolean[],
+  groundY: number,
+  skipColliderIds?: ReadonlySet<string>
+): { x: number; z: number } {
+  const fwdX = -Math.sin(carYaw);
+  const fwdZ = -Math.cos(carYaw);
+  const rightX = Math.cos(carYaw);
+  const rightZ = -Math.sin(carYaw);
+
+  // Driver side (Indonesian right-hand drive -> right door first, then left door, rear, front)
+  const candidates: Array<[number, number]> = [
+    [carX + rightX * 1.68, carZ + rightZ * 1.68],
+    [carX - rightX * 1.68, carZ - rightZ * 1.68],
+    [carX - fwdX * 2.85, carZ - fwdZ * 2.85],
+    [carX + fwdX * 2.85, carZ + fwdZ * 2.85],
+    [carX + rightX * 1.75 - fwdX * 1.5, carZ + rightZ * 1.75 - fwdZ * 1.5],
+    [carX - rightX * 1.75 - fwdX * 1.5, carZ - rightZ * 1.75 - fwdZ * 1.5],
+    [fallbackX, fallbackZ],
+  ];
+
+  for (const [cx, cz] of candidates) {
+    if (isMotorcyclePositionIndoors(cx, cz)) continue;
+    const res = resolvePlayerMovement(
+      cx,
+      cz,
+      cx,
+      cz,
+      PLAYER_RADIUS,
+      undefined,
+      glassDoorOpen,
+      wcDoorsOpen,
+      groundY,
+      skipColliderIds
+    );
+    if (Math.hypot(res.x - cx, res.z - cz) < 0.08) {
+      return { x: res.x, z: res.z };
+    }
+  }
+
+  return { x: fallbackX, z: fallbackZ };
+}

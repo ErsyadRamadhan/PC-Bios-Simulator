@@ -3318,12 +3318,22 @@ export function buildLabCourtyard(
       plateCode: 'D 1148 UDN',
     },
   ];
-  const carManager = createOpenSourceCarManager();
+  const carManager = createOpenSourceCarManager('courtyard');
   const mapCarVariant = (archetype: CampusCarSpec['archetype']): OpenSourceCarVariant => {
     if (archetype === 'SEDAN_CLASSIC') return 'SEDAN';
     if (archetype === 'SUV') return 'SUV';
     if (archetype === 'MPV') return 'MPV';
     return 'HATCHBACK';
+  };
+  const campusCarColliderMap: Record<string, string> = {
+    'white-mpv': 'car-white-mpv',
+    'black-accord': 'car-black-accord',
+    'silver-brv': 'car-silver-suv',
+    'black-rush': 'car-black-suv',
+    'black-sw-suv': 'car-sw-shelter-row',
+    'gray-mpv': 'car-gray-mpv',
+    'yellow-agya': 'car-yellow-hatchback',
+    'teal-atoz': 'car-teal-atoz',
   };
   for (const carSpec of carSpecs) {
     const elevatedSpec: CampusCarSpec = {
@@ -3344,6 +3354,9 @@ export function buildLabCourtyard(
         heightFactor: carSpec.boxyCityCar ? 1.24 : undefined,
         rimStyle: carSpec.rimStyle,
         castShadow: !carSpec.optional,
+        drivable: true,
+        drivableId: `courtyard-car-${carSpec.id}`,
+        colliderId: campusCarColliderMap[carSpec.id],
       });
     }
     if (carSpec.optional) {

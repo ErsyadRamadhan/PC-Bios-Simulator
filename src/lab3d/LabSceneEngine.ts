@@ -141,6 +141,25 @@ import {
   findMeleeNpcTarget,
   type NpcVoicePitch,
 } from './NpcInteractionSystem';
+import {
+  createDrivableCarVisual,
+  getParkedCars,
+  getTakenCarColliderIds,
+  setParkedCarTaken,
+  type DrivableCarVisualHandle,
+  type OpenSourceCarVariant,
+  type ParkedCarEntry,
+} from './OpenSourceCarLoader';
+import {
+  DRIVABLE_CAR_LABELS,
+  computeWorldYawFromCarRoot,
+  createInitialCarPhysics,
+  findSafeCarDismountPosition,
+  getCarMetrics,
+  resolveCarMovement3Circle,
+  stepCarPhysics,
+  type CarPhysicsState,
+} from './DrivableCarController';
 import { npcVoiceEngine } from '../audio/npcVoiceEngine';
 import {
   getRemoteBetuahSeatOccupant,
@@ -264,6 +283,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   BETUAH_TABLE: 3,
   BETUAH_CHAIR: 4,
   PARKED_MOTORCYCLE: 2,
+  PARKED_CAR: 2,
   CAMPUS_NPC: 2,
   MONITOR: 5,
   WHITEBOARD: 5,
@@ -831,6 +851,54 @@ export class LabSceneEngine {
   private lastBikeToggleMs = 0;
   private nextReParkedBikeSeq = 0;
   private lastBikeHornBroadcastMs = 0;
+  private readonly drivableCarsGroup = new THREE.Group();
+  private activeCar: {
+    id: string;
+    sourceParkedId: string | null;
+    variant: OpenSourceCarVariant;
+    bodyHex: number;
+    targetLength?: number;
+    heightFactor?: number;
+    visual: DrivableCarVisualHandle;
+    physics: CarPhysicsState;
+    groundY: number;
+    slopePitchX: number;
+    preMountPos: { x: number; z: number };
+  } | null = null;
+  private reParkedCars: Array<{
+    id: string;
+    sourceParkedId: string | null;
+    variant: OpenSourceCarVariant;
+    bodyHex: number;
+    targetLength?: number;
+    heightFactor?: number;
+    visual: DrivableCarVisualHandle;
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+  }> = [];
+  private hoveredCarCandidate:
+    | { kind: 'REGISTRY'; entry: ParkedCarEntry }
+    | {
+        kind: 'REPARKED';
+        entry: {
+          id: string;
+          sourceParkedId: string | null;
+          variant: OpenSourceCarVariant;
+          bodyHex: number;
+          targetLength?: number;
+          heightFactor?: number;
+          visual: DrivableCarVisualHandle;
+          x: number;
+          y: number;
+          z: number;
+          yaw: number;
+        };
+      }
+    | null = null;
+  private nextReParkedCarSeq = 0;
+  private lastCarToggleMs = 0;
   private wasRagdollActive = false;
   private readonly lastBikeHitSentByTarget = new Map<string, number>();
   private readonly lastBikeHitReceivedByRider = new Map<string, number>();
@@ -1199,6 +1267,8 @@ export class LabSceneEngine {
       this.applyLocationVisibility(useLabStore.getState().activeLocation);
       this.drivableBikesGroup.name = 'DrivableMotorcyclesGroup';
       this.scene.add(this.drivableBikesGroup);
+      this.drivableCarsGroup.name = 'DrivableCarsGroup';
+      this.scene.add(this.drivableCarsGroup);
       this.reconcileSyncedWorldBikes();
       this.remoteAvatars = new RemoteAvatarManager(this.scene);
 
@@ -1818,6 +1888,8 @@ export class LabSceneEngine {
         this.lastDismountBikeSeq = labState.dismountMotorcycleSeq;
         if (this.activeBike) {
           this.dismountMotorcycle();
+        } else if (this.activeCar) {
+          this.dismountCar();
         }
       }
 
@@ -1826,10 +1898,12 @@ export class LabSceneEngine {
         this.respawnPlayerToInitialSpawn();
       }
 
-      if (labState.interactionMode === 'START' && this.activeBike) {
-        this.dismountMotorcycle();
-      } else if (labState.interactionMode !== 'ROAMING' && this.activeBike) {
+      if (labState.interactionMode === 'START' && (this.activeBike || this.activeCar)) {
+        if (this.activeBike) this.dismountMotorcycle();
+        if (this.activeCar) this.dismountCar();
+      } else if (labState.interactionMode !== 'ROAMING' && (this.activeBike || this.activeCar)) {
         soundEngine.updateBikeEngine(false, 0, false);
+        soundEngine.updateCarEngine(false, 0, false);
       }
 
       if (labState.interactionMode === 'TRANSITIONING' && prevMode !== 'TRANSITIONING') {
@@ -2218,6 +2292,9 @@ export class LabSceneEngine {
   private teleportNearWorkstation(pcId: WorkstationId): void {
     if (this.activeBike) {
       this.dismountMotorcycle();
+    }
+    if (this.activeCar) {
+      this.dismountCar();
     }
     const slot = getWorkstationSlot(pcId);
     this.playerPos.set(slot.approachPos.x, slot.approachPos.y, slot.approachPos.z);
@@ -3602,6 +3679,10 @@ export class LabSceneEngine {
       this.mountHoveredMotorcycle();
       return;
     }
+    if (part === 'PARKED_CAR') {
+      this.mountHoveredCar();
+      return;
+    }
     if (part === 'CAMPUS_NPC') {
       this.interactWithHoveredNpc();
       return;
@@ -4294,6 +4375,29 @@ export class LabSceneEngine {
       return;
     }
 
+    if (this.activeCar) {
+      if (code === 'KeyE' && !e.repeat) {
+        e.preventDefault();
+        this.dismountCar();
+        return;
+      }
+      if (code === 'KeyH' && !e.repeat) {
+        e.preventDefault();
+        soundEngine.playCarHorn();
+        const nowMs = performance.now();
+        const hornReaction = this.courtyardHandle?.notifyNpcHorn?.(this.playerPos, nowMs);
+        if (hornReaction) {
+          this.playSpatialNpcVoice(hornReaction, 'direct');
+        }
+        return;
+      }
+      if (code === 'Space') {
+        e.preventDefault();
+        this.keys.add(code);
+        return;
+      }
+    }
+
     if (this.activeBike) {
       if (code === 'KeyE' && !e.repeat) {
         e.preventDefault();
@@ -4749,6 +4853,9 @@ export class LabSceneEngine {
     if (this.activeBike) {
       this.dismountMotorcycle();
     }
+    if (this.activeCar) {
+      this.dismountCar();
+    }
     const betuahWorldSpawn = betuahToWorld(
       BETUAH_SPAWN_POSE.x,
       BETUAH_SPAWN_POSE.y,
@@ -4837,6 +4944,10 @@ export class LabSceneEngine {
 
     if (this.activeBike) {
       this.updateMotorcycleDriving(dtSec);
+      return;
+    }
+    if (this.activeCar) {
+      this.updateCarDriving(dtSec);
       return;
     }
 
@@ -4994,6 +5105,7 @@ export class LabSceneEngine {
         const currentGroundY = Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT);
         const prevX = this.playerPos.x;
         const prevZ = this.playerPos.z;
+        const takenCarsSkip = getTakenCarColliderIds();
         const resolvedStatic = resolvePlayerMovement(
           prevX,
           prevZ,
@@ -5003,7 +5115,8 @@ export class LabSceneEngine {
           undefined,
           glassDoorOpen,
           courtyardWcDoorsOpen,
-          currentGroundY
+          currentGroundY,
+          takenCarsSkip.size > 0 ? takenCarsSkip : undefined
         );
         const trafficHitRes = this.courtyardHandle?.resolveTrafficCollision(
           resolvedStatic.x,
@@ -5032,6 +5145,28 @@ export class LabSceneEngine {
               glassDoorOpen,
               courtyardWcDoorsOpen,
               currentGroundY
+            );
+          }
+        }
+        if (!this.activeBike && !this.activeCar && this.reParkedCars.length > 0) {
+          const carRes = this.resolveReParkedCarCollision(
+            resolved.x,
+            resolved.z,
+            currentGroundY + this.jumpOffsetY,
+            PLAYER_RADIUS
+          );
+          if (carRes.blocked) {
+            resolved = resolvePlayerMovement(
+              resolved.x,
+              resolved.z,
+              carRes.x,
+              carRes.z,
+              undefined,
+              undefined,
+              glassDoorOpen,
+              courtyardWcDoorsOpen,
+              currentGroundY,
+              takenCarsSkip.size > 0 ? takenCarsSkip : undefined
             );
           }
         }
@@ -5446,7 +5581,7 @@ export class LabSceneEngine {
       }
       this.hoveredBetuahSeatPose = null;
       this.hoveredBetuahFan = null;
-      if (this.tryHoverNearbyMotorcycle(storeNow)) {
+      if (this.tryHoverNearbyMotorcycle(storeNow) || this.tryHoverNearbyCar(storeNow)) {
         return;
       }
       storeNow.setHoveredTarget(null);
@@ -5456,7 +5591,7 @@ export class LabSceneEngine {
     // Skip all Lab & Kampus Dago interactable raycasts when strictly out on Jl. Dipati Ukur
     if (this.isOutsideKampusDago && this.playerPos.x < -28.0) {
       storeNow.setNearExitPortal(false);
-      if (this.tryHoverNearbyMotorcycle(storeNow)) {
+      if (this.tryHoverNearbyMotorcycle(storeNow) || this.tryHoverNearbyCar(storeNow)) {
         return;
       }
       storeNow.setHoveredTarget(null);
@@ -5604,7 +5739,7 @@ export class LabSceneEngine {
       if (this.tryHoverNearbyNpc(storeNow)) {
         return;
       }
-      if (this.tryHoverNearbyMotorcycle(storeNow)) {
+      if (this.tryHoverNearbyMotorcycle(storeNow) || this.tryHoverNearbyCar(storeNow)) {
         return;
       }
       this.hoveredNpcId = null;
@@ -5710,7 +5845,7 @@ export class LabSceneEngine {
   }
 
   private tryHoverNearbyMotorcycle(storeNow: ReturnType<typeof useLabStore.getState>): boolean {
-    if (this.activeBike) {
+    if (this.activeBike || this.activeCar) {
       this.hoveredBikeCandidate = null;
       return false;
     }
@@ -5780,6 +5915,515 @@ export class LabSceneEngine {
       return true;
     }
     return false;
+  }
+
+  private tryHoverNearbyCar(storeNow: ReturnType<typeof useLabStore.getState>): boolean {
+    if (this.activeBike || this.activeCar) {
+      this.hoveredCarCandidate = null;
+      return false;
+    }
+    const px = this.playerPos.x;
+    const py = this.playerPos.y - PLAYER_EYE_HEIGHT;
+    const pz = this.playerPos.z;
+    this.camera.getWorldDirection(this._bikeLookDir);
+    const lookX = this._bikeLookDir.x;
+    const lookZ = this._bikeLookDir.z;
+    const lookLen = Math.hypot(lookX, lookZ) || 1;
+    const nLookX = lookX / lookLen;
+    const nLookZ = lookZ / lookLen;
+
+    let bestScore = Infinity;
+    let bestCandidate: LabSceneEngine['hoveredCarCandidate'] = null;
+    let bestVariant: OpenSourceCarVariant | null = null;
+    const maxDist = 3.7;
+    const maxDistSq = maxDist * maxDist;
+
+    const parkedCars = getParkedCars();
+    for (let i = 0; i < parkedCars.length; i += 1) {
+      const entry = parkedCars[i];
+      if (entry.taken || !this.isObjectChainVisible(entry.carRoot)) continue;
+      entry.carRoot.getWorldPosition(this._bikeWorldPos);
+      const dx = this._bikeWorldPos.x - px;
+      const dz = this._bikeWorldPos.z - pz;
+      const distSq = dx * dx + dz * dz;
+      if (distSq > maxDistSq || Math.abs(this._bikeWorldPos.y - py) > 2.2) continue;
+      const dist = Math.sqrt(distSq);
+      const invD = dist > 0.01 ? 1 / dist : 0;
+      const dot = (dx * invD) * nLookX + (dz * invD) * nLookZ;
+      if (dist > 2.0 && dot < 0.28) continue;
+      const score = dist - dot * 0.85;
+      if (score < bestScore) {
+        bestScore = score;
+        bestCandidate = { kind: 'REGISTRY', entry };
+        bestVariant = entry.variant;
+      }
+    }
+
+    for (let i = 0; i < this.reParkedCars.length; i += 1) {
+      const entry = this.reParkedCars[i];
+      const dx = entry.x - px;
+      const dz = entry.z - pz;
+      const distSq = dx * dx + dz * dz;
+      if (distSq > maxDistSq || Math.abs(entry.y - py) > 2.2) continue;
+      const dist = Math.sqrt(distSq);
+      const invD = dist > 0.01 ? 1 / dist : 0;
+      const dot = (dx * invD) * nLookX + (dz * invD) * nLookZ;
+      if (dist > 2.0 && dot < 0.28) continue;
+      const score = dist - dot * 0.85;
+      if (score < bestScore) {
+        bestScore = score;
+        bestCandidate = { kind: 'REPARKED', entry };
+        bestVariant = entry.variant;
+      }
+    }
+
+    this.hoveredCarCandidate = bestCandidate;
+    if (bestCandidate && bestVariant) {
+      storeNow.setHoveredTarget({
+        pcId: null,
+        part: 'PARKED_CAR',
+        actionHint: `[Klik / E] Kemudikan ${DRIVABLE_CAR_LABELS[bestVariant]}`,
+      });
+      return true;
+    }
+    return false;
+  }
+
+  private resolveReParkedCarCollision(
+    x: number,
+    z: number,
+    groundY: number,
+    radius: number
+  ): { x: number; z: number; blocked: boolean } {
+    let rx = x;
+    let rz = z;
+    let blocked = false;
+    for (let i = 0; i < this.reParkedCars.length; i += 1) {
+      const entry = this.reParkedCars[i];
+      if (Math.abs(entry.y - groundY) > 1.8) continue;
+      const m = getCarMetrics(entry.variant);
+      const fwdX = -Math.sin(entry.yaw);
+      const fwdZ = -Math.cos(entry.yaw);
+      const minDist = radius + m.spineRadius;
+      const minDistSq = minDist * minDist;
+      for (const off of [0, m.spineOffset, -m.spineOffset]) {
+        const cx = entry.x + fwdX * off;
+        const cz = entry.z + fwdZ * off;
+        const dx = rx - cx;
+        const dz = rz - cz;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < minDistSq) {
+          blocked = true;
+          if (distSq > 1e-8) {
+            const dist = Math.sqrt(distSq);
+            const push = minDist - dist;
+            rx += (dx / dist) * push;
+            rz += (dz / dist) * push;
+          } else {
+            rx += minDist;
+          }
+        }
+      }
+    }
+    return { x: rx, z: rz, blocked };
+  }
+
+  private mountHoveredCar(): void {
+    const candidate = this.hoveredCarCandidate;
+    if (!candidate || this.activeCar || this.activeBike) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastCarToggleMs < 240) return;
+    this.lastCarToggleMs = nowMs;
+
+    const lab = useLabStore.getState();
+    if (lab.activeEmote) {
+      lab.setActiveEmote(null);
+    }
+    this.isAirborne = false;
+    this.verticalVelocity = 0;
+    this.jumpOffsetY = 0;
+    this.resetRagdollState();
+
+    let carX = 0;
+    let carY = 0;
+    let carZ = 0;
+    let carYaw = this.yaw;
+    let variant: OpenSourceCarVariant = 'SEDAN';
+    let bodyHex = 0x101318;
+    let targetLength: number | undefined;
+    let heightFactor: number | undefined;
+    let sourceParkedId: string | null = null;
+    let visual: DrivableCarVisualHandle;
+    let id = '';
+
+    if (candidate.kind === 'REGISTRY') {
+      const entry = candidate.entry;
+      if (entry.taken) return;
+      entry.carRoot.getWorldPosition(this._bikeWorldPos);
+      carX = this._bikeWorldPos.x;
+      carY = this._bikeWorldPos.y;
+      carZ = this._bikeWorldPos.z;
+      carYaw = computeWorldYawFromCarRoot(entry.carRoot);
+      variant = entry.variant;
+      bodyHex = entry.bodyHex;
+      targetLength = entry.targetLength;
+      heightFactor = entry.heightFactor;
+      sourceParkedId = entry.id;
+      id = entry.id;
+      setParkedCarTaken(entry.id, true);
+      visual = createDrivableCarVisual(variant, bodyHex, {
+        active: true,
+        targetLength,
+        heightFactor,
+      });
+      this.drivableCarsGroup.add(visual.root);
+    } else {
+      const entry = candidate.entry;
+      const idx = this.reParkedCars.indexOf(entry);
+      if (idx >= 0) {
+        this.reParkedCars.splice(idx, 1);
+      }
+      carX = entry.x;
+      carY = entry.y;
+      carZ = entry.z;
+      carYaw = entry.yaw;
+      variant = entry.variant;
+      bodyHex = entry.bodyHex;
+      targetLength = entry.targetLength;
+      heightFactor = entry.heightFactor;
+      sourceParkedId = entry.sourceParkedId;
+      id = entry.id;
+      visual = entry.visual;
+      visual.setActiveState(true);
+      visual.setSuspension(0, 0);
+    }
+
+    const preMountPos = { x: this.playerPos.x, z: this.playerPos.z };
+    const groundY = getCourtyardGroundY(carX, carZ, Math.max(0, carY));
+    visual.root.position.set(carX, groundY, carZ);
+    visual.root.rotation.y = carYaw;
+
+    this.activeCar = {
+      id,
+      sourceParkedId,
+      variant,
+      bodyHex,
+      targetLength,
+      heightFactor,
+      visual,
+      physics: createInitialCarPhysics(carYaw),
+      groundY,
+      slopePitchX: 0,
+      preMountPos,
+    };
+    this.hoveredCarCandidate = null;
+    this.playerPos.set(carX, groundY + PLAYER_EYE_HEIGHT, carZ);
+    this.yaw = carYaw;
+    this.localAvatarYaw = carYaw;
+    this.pitch = THREE.MathUtils.clamp(this.pitch, -0.25, 0.22);
+
+    lab.setHoveredTarget(null);
+    lab.setRidingMotorcycle({
+      variant,
+      vehicleKind: 'CAR',
+      label: DRIVABLE_CAR_LABELS[variant],
+      speedKmh: 0,
+      boosting: false,
+      gear: 'N',
+    });
+    this.lastBikeHudSig = `CAR|${variant}|0|0|N`;
+    this.lastBikeHudPushMs = nowMs;
+    soundEngine.playCarDoor(true);
+    soundEngine.updateCarEngine(true, 0, false);
+  }
+
+  private dismountCar(options?: { skipSpawnReparked?: boolean }): void {
+    const car = this.activeCar;
+    if (!car) return;
+    const nowMs = performance.now();
+    if (!options?.skipSpawnReparked && nowMs - this.lastCarToggleMs < 240) return;
+    this.lastCarToggleMs = nowMs;
+
+    const carX = car.visual.root.position.x;
+    const carZ = car.visual.root.position.z;
+    const carY = car.groundY;
+    const carYaw = car.physics.yaw;
+    const worldCarId = car.id || `reparked-car-${++this.nextReParkedCarSeq}`;
+
+    if (options?.skipSpawnReparked) {
+      car.visual.dispose();
+    } else {
+      car.visual.setActiveState(false);
+      car.visual.setBraking(false);
+      car.visual.setSuspension(0, 0);
+      car.visual.root.position.set(carX, carY, carZ);
+      car.visual.root.rotation.y = carYaw;
+
+      this.reParkedCars.push({
+        id: worldCarId,
+        sourceParkedId: car.sourceParkedId,
+        variant: car.variant,
+        bodyHex: car.bodyHex,
+        targetLength: car.targetLength,
+        heightFactor: car.heightFactor,
+        visual: car.visual,
+        x: carX,
+        y: carY,
+        z: carZ,
+        yaw: carYaw,
+      });
+      if (this.reParkedCars.length > 10) {
+        const oldest = this.reParkedCars.shift();
+        if (oldest) {
+          oldest.visual.dispose();
+          if (oldest.sourceParkedId) {
+            setParkedCarTaken(oldest.sourceParkedId, false);
+          }
+        }
+      }
+    }
+
+    this.activeCar = null;
+    soundEngine.updateCarEngine(false, 0, false);
+    soundEngine.playCarDoor(false);
+
+    const lab = useLabStore.getState();
+    const skipIds = new Set<string>(PARKED_BIKE_COLLIDER_IDS);
+    for (const cid of getTakenCarColliderIds()) skipIds.add(cid);
+    const safeSpot = findSafeCarDismountPosition(
+      carX,
+      carZ,
+      carYaw,
+      car.preMountPos.x,
+      car.preMountPos.z,
+      lab.glassDoorOpen,
+      lab.courtyardWcDoorsOpen,
+      carY,
+      skipIds
+    );
+    const groundY = getCourtyardGroundY(safeSpot.x, safeSpot.z, carY);
+    this.playerPos.set(safeSpot.x, groundY + PLAYER_EYE_HEIGHT, safeSpot.z);
+    this.localAvatarYaw = carYaw;
+    lab.setRidingMotorcycle(null);
+  }
+
+  private updateCarDriving(dtSec: number): void {
+    const car = this.activeCar;
+    if (!car) return;
+    const storeNow = useLabStore.getState();
+    if (storeNow.playerWasted) {
+      this.dismountCar();
+      return;
+    }
+
+    let throttle = this.virtualForward;
+    let steer = -this.virtualStrafe;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle += 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) throttle -= 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) steer += 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) steer -= 1;
+
+    const boost =
+      this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint;
+    const handbrake = this.keys.has('Space');
+
+    const step = stepCarPhysics(
+      car.physics,
+      { throttle, steer, boost, handbrake },
+      car.variant,
+      dtSec
+    );
+
+    const prevX = car.visual.root.position.x;
+    const prevZ = car.visual.root.position.z;
+    const intendedDist = Math.hypot(step.dx, step.dz);
+    let nextX = prevX;
+    let nextZ = prevZ;
+
+    if (intendedDist > 1e-5) {
+      const skipIds = new Set<string>(PARKED_BIKE_COLLIDER_IDS);
+      for (const cid of getTakenCarColliderIds()) skipIds.add(cid);
+
+      const moveRes = resolveCarMovement3Circle(
+        prevX,
+        prevZ,
+        prevX + step.dx,
+        prevZ + step.dz,
+        car.physics.yaw,
+        car.variant,
+        car.groundY,
+        storeNow.glassDoorOpen,
+        storeNow.courtyardWcDoorsOpen,
+        skipIds
+      );
+      const trafficHit = this.courtyardHandle?.resolveTrafficCollision(
+        moveRes.x,
+        moveRes.z,
+        1.05,
+        car.groundY
+      );
+      nextX = trafficHit ? trafficHit.x : moveRes.x;
+      nextZ = trafficHit ? trafficHit.z : moveRes.z;
+
+      const preSpeed = Math.abs(car.physics.speed);
+      if (moveRes.hitIndoorWall) {
+        nextX = prevX;
+        nextZ = prevZ;
+        car.physics.speed *= 0.15;
+      } else {
+        const actualDist = Math.hypot(nextX - prevX, nextZ - prevZ);
+        if (intendedDist > 0.01 && actualDist < intendedDist * 0.35) {
+          if (preSpeed > 6.5) {
+            this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
+          }
+          car.physics.speed *= 0.25;
+        }
+      }
+
+      // Solid NPC interaction at low speed vs knockdown at >= 2.8 m/s
+      if (Math.abs(car.physics.speed) < 2.8 && this.courtyardHandle) {
+        const npcSolid = this.courtyardHandle.resolveNpcCollision?.(
+          nextX,
+          nextZ,
+          1.05,
+          car.groundY,
+          Math.abs(car.physics.speed),
+          performance.now()
+        );
+        if (npcSolid?.blocked && !isMotorcyclePositionIndoors(npcSolid.x, npcSolid.z)) {
+          nextX = npcSolid.x;
+          nextZ = npcSolid.z;
+          car.physics.speed *= 0.85;
+          if (npcSolid.bumpReaction) {
+            this.playSpatialNpcVoice(npcSolid.bumpReaction, 'direct');
+          }
+        }
+      } else if (Math.abs(car.physics.speed) >= 2.8 && this.courtyardHandle) {
+        const npcCarHit = this.courtyardHandle.checkMotorcycleNpcHit?.(
+          nextX,
+          car.groundY,
+          nextZ,
+          car.physics.yaw,
+          car.physics.speed,
+          performance.now()
+        );
+        if (npcCarHit) {
+          this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
+          storeNow.recordMeleeHitFeedback(npcCarHit.displayName, npcCarHit.damageApplied, 2);
+          this.playSpatialNpcVoice(npcCarHit, 'direct');
+          car.physics.speed *= 0.86;
+        }
+      }
+    }
+
+    const nextGroundY = getCourtyardGroundY(nextX, nextZ, car.groundY);
+    const fwdX = -Math.sin(car.physics.yaw);
+    const fwdZ = -Math.cos(car.physics.yaw);
+    const frontGroundY = getCourtyardGroundY(nextX + fwdX * 1.4, nextZ + fwdZ * 1.4, nextGroundY);
+    const rearGroundY = getCourtyardGroundY(nextX - fwdX * 1.4, nextZ - fwdZ * 1.4, nextGroundY);
+    const targetSlopePitch = THREE.MathUtils.clamp(
+      Math.atan2(frontGroundY - rearGroundY, 2.8),
+      -0.24,
+      0.24
+    );
+    car.slopePitchX = THREE.MathUtils.lerp(car.slopePitchX, targetSlopePitch, Math.min(1, dtSec * 10));
+    car.groundY = THREE.MathUtils.lerp(car.groundY, nextGroundY, Math.min(1, dtSec * 14));
+
+    car.visual.root.position.set(nextX, car.groundY, nextZ);
+    car.visual.root.rotation.y = car.physics.yaw;
+    car.visual.setSuspension(car.slopePitchX + car.physics.accelPitchX, car.physics.bodyRollZ);
+    car.visual.setBraking(step.isBraking);
+    car.visual.spinWheels(step.wheelDeltaRad);
+
+    this.playerPos.set(nextX, car.groundY + PLAYER_EYE_HEIGHT, nextZ);
+    this.localAvatarYaw = car.physics.yaw;
+
+    // Seamless Betuah <-> Lab zone tracking
+    if (isInsideSeamlessBetuahZone(nextX, nextZ)) {
+      if (storeNow.activeLocation !== 'BETUAH') {
+        storeNow.setActiveLocationZone('BETUAH');
+      }
+    } else if (
+      storeNow.activeLocation === 'BETUAH' &&
+      (nextX > -44.6 + DIPATI_UKUR_SHIFT_X || nextZ > BETUAH_WORLD_ANCHOR.z + 14.0)
+    ) {
+      storeNow.setActiveLocationZone('LAB');
+    }
+
+    // Gentle chase-cam auto-align behind car when moving & player isn't actively panning mouse
+    const nowMs = performance.now();
+    if (Math.abs(car.physics.speed) > 1.0 && nowMs - this.lastMouseMoveMs > 1100) {
+      let yawDiff = ((car.physics.yaw - this.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      this.yaw += yawDiff * (1 - Math.exp(-3.8 * dtSec));
+    }
+
+    const metrics = getCarMetrics(car.variant);
+    const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
+    const speedRatio = Math.min(1, Math.abs(car.physics.speed) / metrics.boostTopSpeed);
+    const targetFov = baseRoamingFov + speedRatio * (step.boosting ? 9.5 : 5.0);
+    if (Math.abs(this.camera.fov - targetFov) > 0.03) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dtSec * 7));
+      this.camera.updateProjectionMatrix();
+    }
+
+    if (storeNow.cameraMode === 'FPS') {
+      // Clean hood/windshield cockpit perspective so car roof/pillars never obstruct view
+      this.camera.position.set(
+        nextX + fwdX * metrics.hoodForwardOffset,
+        car.groundY + metrics.hoodEyeHeight,
+        nextZ + fwdZ * metrics.hoodForwardOffset
+      );
+      this.camera.rotation.set(this.pitch, this.yaw, car.physics.bodyRollZ * 0.3, 'YXZ');
+      this.lastTppShowLocalAvatar = false;
+      this.lastTppHideFpViewmodel = true;
+      this.lastTppEffectiveDist = 0;
+    } else {
+      this.tppAnchorScratch.set(nextX, car.groundY + metrics.chaseHeight - 0.55, nextZ);
+      const camResult = this.tppCamera.update({
+        anchorPos: this.tppAnchorScratch,
+        yaw: this.yaw,
+        pitch: this.pitch,
+        roll: car.physics.bodyRollZ * 0.2,
+        cameraMode: 'TPP',
+        tppDistance: Math.max(storeNow.tppDistance, metrics.chaseDist),
+        tppHeight: Math.max(storeNow.tppHeight, 0.72),
+        tppSmoothness: storeNow.tppSmoothness,
+        dtSec,
+        collision: {
+          location: storeNow.activeLocation,
+          playerInLabRoom: false,
+          glassDoorOpen: storeNow.glassDoorOpen,
+          courtyardWcDoorsOpen: storeNow.courtyardWcDoorsOpen,
+          betuahFloor: storeNow.betuahFloor,
+          betuahInClub: false,
+          betuahWcDoorOpen: storeNow.betuahWcDoorOpen,
+          betuahClubDoorOpen: storeNow.betuahClubDoorOpen,
+        },
+      });
+      this.camera.position.copy(camResult.position);
+      this.camera.rotation.set(camResult.pitch, camResult.yaw, camResult.roll, 'YXZ');
+      // Driver sits inside tinted car cabin (never floating on top of car roof!)
+      this.lastTppShowLocalAvatar = false;
+      this.lastTppHideFpViewmodel = true;
+      this.lastTppEffectiveDist = camResult.effectiveDistance;
+    }
+
+    soundEngine.updateCarEngine(true, speedRatio, step.boosting);
+
+    const hudSig = `CAR|${car.variant}|${step.speedKmh}|${step.boosting ? 1 : 0}|${step.gear}`;
+    if (hudSig !== this.lastBikeHudSig && nowMs - this.lastBikeHudPushMs >= 95) {
+      this.lastBikeHudSig = hudSig;
+      this.lastBikeHudPushMs = nowMs;
+      storeNow.setRidingMotorcycle({
+        variant: car.variant,
+        vehicleKind: 'CAR',
+        label: DRIVABLE_CAR_LABELS[car.variant],
+        speedKmh: step.speedKmh,
+        boosting: step.boosting,
+        gear: step.gear,
+      });
+    }
   }
 
   private mountHoveredMotorcycle(): void {
@@ -7095,7 +7739,7 @@ export class LabSceneEngine {
         !lab.betuahTvModalOpen &&
         lab.lecturerModal === null;
       const activeLocalPunch =
-        this.localPunchTimerSec > 0 && !lab.playerWasted && !this.activeBike
+        this.localPunchTimerSec > 0 && !lab.playerWasted && !this.activeBike && !this.activeCar
           ? {
               active: true,
               progress: 1 - this.localPunchTimerSec / MELEE_SWING_DURATION_SEC,
@@ -8120,6 +8764,9 @@ export class LabSceneEngine {
       if (this.activeBike) {
         this.dismountMotorcycle();
       }
+      if (this.activeCar) {
+        this.dismountCar();
+      }
       soundEngine.playWastedSound();
       this.triggerVehicleRagdoll({
         impactVelX: validation.dirX * 3.1,
@@ -8395,6 +9042,9 @@ export class LabSceneEngine {
     if (this.activeBike) {
       this.dismountMotorcycle();
     }
+    if (this.activeCar) {
+      this.dismountCar();
+    }
     this.keys.clear();
     this.clearVirtualMove();
     this.dragLookActive = false;
@@ -8522,6 +9172,15 @@ export class LabSceneEngine {
       this.activeBike.visual.dispose();
       this.activeBike = null;
     }
+    if (this.activeCar) {
+      this.activeCar.visual.dispose();
+      this.activeCar = null;
+    }
+    for (const parked of this.reParkedCars) {
+      parked.visual.dispose();
+    }
+    this.reParkedCars = [];
+    this.drivableCarsGroup.parent?.remove(this.drivableCarsGroup);
     for (const parked of this.reParkedBikes) {
       parked.visual.dispose();
     }

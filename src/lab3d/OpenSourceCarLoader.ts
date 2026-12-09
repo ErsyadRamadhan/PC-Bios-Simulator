@@ -135,6 +135,52 @@ export const CAR_VARIANT_PROFILES: Record<OpenSourceCarVariant, CarAssetProfile>
   },
 };
 
+export interface ParkedCarEntry {
+  id: string;
+  carRoot: THREE.Group;
+  variant: OpenSourceCarVariant;
+  bodyHex: number;
+  targetLength?: number;
+  heightFactor?: number;
+  colliderId?: string;
+  taken: boolean;
+}
+
+const parkedCarRegistry = new Map<string, ParkedCarEntry>();
+const takenCarColliderIds = new Set<string>();
+let globalParkedCarSeq = 0;
+
+export function getParkedCars(): ParkedCarEntry[] {
+  return Array.from(parkedCarRegistry.values());
+}
+
+export function getParkedCarById(id: string): ParkedCarEntry | undefined {
+  return parkedCarRegistry.get(id);
+}
+
+export function getTakenCarColliderIds(): ReadonlySet<string> {
+  return takenCarColliderIds;
+}
+
+export function setParkedCarTaken(id: string, taken: boolean): void {
+  const entry = parkedCarRegistry.get(id);
+  if (!entry) return;
+  entry.taken = taken;
+  entry.carRoot.visible = !taken;
+  if (entry.colliderId) {
+    if (taken) takenCarColliderIds.add(entry.colliderId);
+    else takenCarColliderIds.delete(entry.colliderId);
+  }
+}
+
+export function resetAllParkedCarsTaken(): void {
+  takenCarColliderIds.clear();
+  for (const entry of parkedCarRegistry.values()) {
+    entry.taken = false;
+    entry.carRoot.visible = true;
+  }
+}
+
 export interface CarGlbSlot {
   /** Root car container positioned & rotated in world space (facing +Z locally) */
   carRoot: THREE.Group;
@@ -151,6 +197,12 @@ export interface CarGlbSlot {
   castShadow?: boolean;
   /** Moving street traffic vehicles receive bright LED headlights/taillights */
   isTraffic?: boolean;
+  /** Mark this parked car as mountable & drivable by the player */
+  drivable?: boolean;
+  /** Optional deterministic ID for parked car registry */
+  drivableId?: string;
+  /** Optional static collider ID in labLayout.ts to disable while this car is driven away */
+  colliderId?: string;
   /** Optional callback receiving axle-centered wheel pivots extracted from the GLB */
   onWheelsReady?: (wheels: THREE.Object3D[]) => void;
   /** Optional callback receiving dedicated per-car GLB taillight material for dynamic braking glow */
@@ -169,8 +221,9 @@ export interface OpenSourceCarManager {
  * materials to automotive clearcoat PBR, detaches procedural fallbacks, and freezes
  * static transforms for zero per-frame CPU cost.
  */
-export function createOpenSourceCarManager(): OpenSourceCarManager {
+export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarManager {
   const slots: CarGlbSlot[] = [];
+  const registeredParkedIds: string[] = [];
   const disposableMaterials = new Set<THREE.Material>();
   const disposableTextures = new Set<THREE.Texture>();
   const disposableGeometries = new Set<THREE.BufferGeometry>();
@@ -603,6 +656,21 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
   return {
     registerSlot: (slot: CarGlbSlot) => {
       slots.push(slot);
+      if (slot.drivable && !slot.isTraffic) {
+        const prefix = scopePrefix ?? 'car';
+        const id = slot.drivableId ?? `${prefix}-${++globalParkedCarSeq}`;
+        parkedCarRegistry.set(id, {
+          id,
+          carRoot: slot.carRoot,
+          variant: slot.variant,
+          bodyHex: slot.bodyHex,
+          targetLength: slot.targetLength,
+          heightFactor: slot.heightFactor,
+          colliderId: slot.colliderId,
+          taken: false,
+        });
+        registeredParkedIds.push(id);
+      }
     },
     startLoading: () => {
       if (started || disposed || slots.length === 0) return Promise.resolve();
@@ -634,6 +702,14 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
     },
     dispose: () => {
       disposed = true;
+      for (const id of registeredParkedIds) {
+        const entry = parkedCarRegistry.get(id);
+        if (entry?.colliderId) {
+          takenCarColliderIds.delete(entry.colliderId);
+        }
+        parkedCarRegistry.delete(id);
+      }
+      registeredParkedIds.length = 0;
       void disposeSceneMeshes;
       void trackOriginalMaterialAndTextures;
       for (const g of disposableGeometries) g.dispose();
@@ -644,6 +720,162 @@ export function createOpenSourceCarManager(): OpenSourceCarManager {
       disposableMaterials.clear();
       paintMatCache.clear();
       sanitizedOrigMatCache.clear();
+    },
+  };
+}
+
+export interface DrivableCarVisualHandle {
+  root: THREE.Group;
+  setActiveState: (active: boolean) => void;
+  setBraking: (braking: boolean) => void;
+  setSuspension: (pitchX: number, rollZ: number) => void;
+  spinWheels: (deltaRad: number) => void;
+  dispose: () => void;
+}
+
+/**
+ * Builds a drivable 3D car visual facing local -Z (matching Three.js player & motorcycle
+ * forward vector `(-sin(yaw), 0, -cos(yaw))`), mounting the shared realistic GLB model
+ * asynchronously with spinning wheels, LED headlights, dynamic brake taillights, and suspension pitch/roll.
+ */
+export function createDrivableCarVisual(
+  variant: OpenSourceCarVariant,
+  bodyHex: number,
+  opts?: { active?: boolean; targetLength?: number; heightFactor?: number }
+): DrivableCarVisualHandle {
+  const root = new THREE.Group();
+  root.name = `DrivableCar_${variant}`;
+
+  const suspensionGroup = new THREE.Group();
+  suspensionGroup.name = 'CarSuspensionPivot';
+  root.add(suspensionGroup);
+
+  // Inner carRoot faces local +Z as expected by OpenSourceCarManager; rotating PI aligns it to local -Z!
+  const carRoot = new THREE.Group();
+  carRoot.rotation.y = Math.PI;
+  suspensionGroup.add(carRoot);
+
+  const localGeos: THREE.BufferGeometry[] = [];
+  const localMats: THREE.Material[] = [];
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    localGeos.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    localMats.push(m);
+    return m;
+  };
+
+  // Instant sleek procedural fallback until shared GLB mounts
+  const fallbackGroup = new THREE.Group();
+  const profile = CAR_VARIANT_PROFILES[variant];
+  const len = opts?.targetLength ?? profile.defaultLength;
+  const bodyMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.24, metalness: 0.45 })
+  );
+  const cabinMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x162430, roughness: 0.14, metalness: 0.25 })
+  );
+  const wheelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.9 }));
+
+  const chassis = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.78, 0.56, len * 0.94)), bodyMat);
+  chassis.position.set(0, 0.54, 0);
+  const cabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.52, 0.48, len * 0.52)), cabinMat);
+  cabin.position.set(0, 1.02, -0.15);
+  fallbackGroup.add(chassis, cabin);
+
+  const fallbackWheels: THREE.Object3D[] = [];
+  const wGeo = trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14));
+  wGeo.rotateZ(Math.PI / 2);
+  for (const [wx, wz] of [
+    [-0.84, len * 0.3],
+    [0.84, len * 0.3],
+    [-0.84, -len * 0.3],
+    [0.84, -len * 0.3],
+  ]) {
+    const wMesh = new THREE.Mesh(wGeo, wheelMat);
+    wMesh.position.set(wx, 0.34, wz);
+    fallbackGroup.add(wMesh);
+    fallbackWheels.push(wMesh);
+  }
+  carRoot.add(fallbackGroup);
+
+  // Subtle LED headlight & brake-light glow strips attached to suspensionGroup (-Z is front, +Z is rear)
+  const headLampMat = trackMat(
+    new THREE.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: opts?.active ? 0.92 : 0 })
+  );
+  const tailLampMat = trackMat(
+    new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: opts?.active ? 0.55 : 0 })
+  );
+  const lampGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.08, 0.04));
+  const halfLen = len * 0.49;
+  for (const lx of [-0.62, 0.62]) {
+    const hl = new THREE.Mesh(lampGeo, headLampMat);
+    hl.position.set(lx, 0.64, -halfLen);
+    const tl = new THREE.Mesh(lampGeo, tailLampMat);
+    tl.position.set(lx, 0.72, halfLen);
+    suspensionGroup.add(hl, tl);
+  }
+
+  let glbWheels: THREE.Object3D[] = [];
+  let glbTailMat: THREE.MeshStandardMaterial | null = null;
+  let isActive = Boolean(opts?.active);
+  let isBraking = false;
+
+  const updateLampVisuals = () => {
+    headLampMat.opacity = isActive ? 0.92 : 0;
+    tailLampMat.opacity = isActive ? (isBraking ? 0.98 : 0.45) : 0;
+    if (glbTailMat) {
+      glbTailMat.emissiveIntensity = isActive ? (isBraking ? 3.8 : 0.6) : 0.05;
+    }
+  };
+
+  const singleCarManager = createOpenSourceCarManager();
+  singleCarManager.registerSlot({
+    carRoot,
+    fallbackGroup,
+    variant,
+    bodyHex,
+    targetLength: opts?.targetLength,
+    heightFactor: opts?.heightFactor,
+    isTraffic: true,
+    castShadow: true,
+    onWheelsReady: (wheels) => {
+      glbWheels = wheels;
+    },
+    onTaillightMaterialReady: (mat) => {
+      glbTailMat = mat;
+      updateLampVisuals();
+    },
+  });
+  void singleCarManager.startLoading();
+
+  return {
+    root,
+    setActiveState: (active: boolean) => {
+      isActive = active;
+      updateLampVisuals();
+    },
+    setBraking: (braking: boolean) => {
+      if (isBraking === braking) return;
+      isBraking = braking;
+      updateLampVisuals();
+    },
+    setSuspension: (pitchX: number, rollZ: number) => {
+      suspensionGroup.rotation.x = pitchX;
+      suspensionGroup.rotation.z = rollZ;
+    },
+    spinWheels: (deltaRad: number) => {
+      const list = glbWheels.length > 0 ? glbWheels : fallbackWheels;
+      for (let i = 0; i < list.length; i += 1) {
+        list[i].rotation.x += deltaRad;
+      }
+    },
+    dispose: () => {
+      root.parent?.remove(root);
+      singleCarManager.dispose();
+      for (const g of localGeos) g.dispose();
+      for (const m of localMats) m.dispose();
     },
   };
 }

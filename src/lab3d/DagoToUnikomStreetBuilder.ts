@@ -5418,6 +5418,7 @@ export function buildDagoToUnikomStreetCorridor(
       bodyHex: ps.bodyHex,
       targetLength: ps.targetLength,
       castShadow: false,
+      drivable: true,
     });
   }
   const dynamicSubtrees: THREE.Object3D[] = [
@@ -5431,6 +5432,7 @@ export function buildDagoToUnikomStreetCorridor(
     bodyHex: 0xd4d8de,
     targetLength: 4.35,
     castShadow: false,
+    drivable: true,
   });
   for (const extraCar of unikommart.extraCarSlots) {
     dynamicSubtrees.push(extraCar.carRoot);
@@ -5441,6 +5443,7 @@ export function buildDagoToUnikomStreetCorridor(
       bodyHex: extraCar.bodyHex,
       targetLength: extraCar.targetLength,
       castShadow: false,
+      drivable: true,
     });
   }
   for (const mCar of unikomBuildings.miracleCarSlots) {
@@ -5469,6 +5472,7 @@ export function buildDagoToUnikomStreetCorridor(
       bodyHex: rCar.bodyHex,
       targetLength: rCar.targetLength,
       castShadow: false,
+      drivable: true,
     });
   }
   const curbsideBikeManager = createOpenSourceMotorcycleManager('street');

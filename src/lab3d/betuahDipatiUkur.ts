@@ -1092,6 +1092,8 @@ export function buildBetuahDipatiUkurStreetscape(
     heightFactor: 1.08,
     rimStyle: 'SILVER_ALLOY',
     castShadow: false,
+    drivable: true,
+    drivableId: 'betuah-parked-van',
   });
   streetGroup.add(vanGroup);
 
@@ -1128,6 +1130,8 @@ export function buildBetuahDipatiUkurStreetscape(
     targetLength: 4.25,
     rimStyle: 'SILVER_ALLOY',
     castShadow: false,
+    drivable: true,
+    drivableId: 'betuah-parked-suv',
   });
   streetGroup.add(suvGroup);
 

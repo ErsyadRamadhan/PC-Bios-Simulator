@@ -1591,10 +1591,11 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       expect(PARKED_BIKE_COLLIDER_IDS.has(id)).toBe(true);
     }
 
-    // 6. Halte TMB bench solid while East sidewalk West of it (x = -31.2 + sx) stays clear
+    // 6. Former Halte TMB footprint on East sidewalk is completely clear (no invisible leftover collider)
+    expect(LAB_COLLIDERS.some((c) => c.id === 'dipati-halte-tmb-bench')).toBe(false);
     expect(
-      resolvePlayerMovement(-31.2 + sx, -172.0, -30.0 + sx, -172.0, PLAYER_RADIUS, LAB_COLLIDERS, true).x
-    ).toBe(-31.2 + sx);
+      resolvePlayerMovement(-31.2 + sx, -172.0, -30.3 + sx, -172.0, PLAYER_RADIUS, LAB_COLLIDERS, true)
+    ).toEqual({ x: -30.3 + sx, z: -172.0 });
     expect(
       resolvePlayerMovement(-31.2 + sx, -175.0, -31.2 + sx, -169.0, PLAYER_RADIUS, LAB_COLLIDERS, true)
     ).toEqual({ x: -31.2 + sx, z: -169.0 });

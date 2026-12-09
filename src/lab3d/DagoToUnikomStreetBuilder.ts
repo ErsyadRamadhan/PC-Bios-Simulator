@@ -1607,30 +1607,6 @@ export function buildDagoToUnikomStreetCorridor(
   for (let i = 0; i < 14; i += 1) {
     addBox(roadGroup, 0.44, 0.01, 4.4, -44.28 + i * 0.89, Y + 0.008, -72.8, whiteLineMat);
   }
-  const zonaSignMat = makeSignMat(
-    '#b91c1c',
-    '#ffffff',
-    'ZONA SELAMAT KAMPUS',
-    'UNIKOM • KURANGI KECEPATAN',
-    '#ffffff',
-    '#fde047',
-    512,
-    140
-  );
-  for (const [zx, zz] of [
-    [-31.78, -58.5],
-    [-45.22, -124.5],
-  ] as const) {
-    const zp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.04, 3.35, 8)), silverPoleMat);
-    zp.position.set(zx, SW_Y + 1.675, zz);
-    roadGroup.add(zp);
-    const zBoard = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.95, 0.34, 0.05)),
-      [darkSlateMat, darkSlateMat, darkSlateMat, darkSlateMat, zonaSignMat, zonaSignMat]
-    );
-    zBoard.position.set(zx, SW_Y + 3.25, zz);
-    roadGroup.add(zBoard);
-  }
 
   staticGroup.add(roadGroup);
 
@@ -4472,29 +4448,9 @@ export function buildDagoToUnikomStreetCorridor(
   }
   streetFurnGroup.add(streetNameGroup);
 
-  // 3) Titik Jemput Ojol, Tong Sampah Pemkot Bandung (Organik/Anorganik), Bangku Trotoar & Bollards
+  // 3) Tong Sampah Pemkot Bandung (Organik/Anorganik), Bangku Trotoar & Bollards
   const indoVibesGroup = new THREE.Group();
   indoVibesGroup.name = 'DipatiUkurIndonesianStreetVibes';
-
-  // Titik Jemput Ojol green sign + parked green ojol scooter on East sidewalk (-31.65, -30.5)
-  const ojolPost = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.028, 0.032, 2.35, 8)), silverPoleMat);
-  ojolPost.position.set(-31.65, SW_Y + 1.175, -30.5);
-  indoVibesGroup.add(ojolPost);
-  const ojolSignMat = makeSignMat(
-    '#16a34a',
-    '#ffffff',
-    'TITIK JEMPUT OJOL',
-    'GOJEK • GRAB • MAXIM',
-    '#ffffff',
-    '#dcfce7',
-    512,
-    160
-  );
-  addBox(indoVibesGroup, 0.05, 0.44, 0.96, -31.65, SW_Y + 2.25, -30.5, darkSlateMat);
-  const ojolFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.92, 0.4)), ojolSignMat);
-  ojolFace.position.set(-31.68, SW_Y + 2.25, -30.5);
-  ojolFace.rotation.y = -Math.PI / 2;
-  indoVibesGroup.add(ojolFace);
 
   // Twin Pemkot Bandung organic (green) + anorganic (yellow) street trash bins (clear of Forklik wide IN driveway!)
   for (const [bx, bz] of [
@@ -5015,34 +4971,7 @@ export function buildDagoToUnikomStreetCorridor(
     subFg: '#fde68a',
   });
 
-  // 2) Halte Trans Metro Bandung (TMB) Bus Shelter at z = -172 (matching Google Maps bus stop icon!)
-  const tmbHalte = new THREE.Group();
-  tmbHalte.name = 'DipatiUkurHalteTMB';
-  tmbHalte.position.set(-30.35, SW_Y, -172.0);
-  addBox(tmbHalte, 1.55, 0.14, 5.4, 0, 2.52, 0, unikomBlueMat);
-  addBox(tmbHalte, 1.62, 0.08, 5.5, 0, 2.62, 0, silverPoleMat);
-  for (const pz of [-2.45, 0, 2.45]) {
-    addBox(tmbHalte, 0.1, 2.48, 0.1, 0.56, 1.24, pz, silverPoleMat);
-  }
-  addBox(tmbHalte, 0.08, 1.72, 4.9, 0.58, 1.38, 0, glassShopMat);
-  addBox(tmbHalte, 0.44, 0.08, 3.8, 0.25, 0.48, 0, silverPoleMat);
-  addBox(tmbHalte, 0.08, 0.48, 0.08, 0.25, 0.24, -1.6, darkSlateMat);
-  addBox(tmbHalte, 0.08, 0.48, 0.08, 0.25, 0.24, 1.6, darkSlateMat);
-  const tmbSignMat = makeSignMat(
-    '#0369a1',
-    '#e0f2fe',
-    'HALTE TMB • DIPATI UKUR',
-    'TRANS METRO BANDUNG • KORIDOR 3',
-    '#ffffff',
-    '#bae6fd',
-    512,
-    112
-  );
-  const tmbSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.6, 0.52)), tmbSignMat);
-  tmbSignFace.position.set(-0.79, 2.52, 0);
-  tmbSignFace.rotation.y = -Math.PI / 2;
-  tmbHalte.add(tmbSignFace);
-  // Detailed recessed 2-story Bandung bookstore/ATK shophouse behind Halte TMB (no plain solid box!)
+  // 2) Detailed recessed 2-story Bandung bookstore/ATK shophouse at z = -172 (no plain solid box!)
   addBandungShophouse('EAST', -172.0, 11.4, 8.2, sageFacadeMat, roofDarkMat, unikomBlueMat, rollingDoorMats[2], {
     bg: '#0f172a',
     border: '#38bdf8',
@@ -5051,7 +4980,6 @@ export function buildDagoToUnikomStreetCorridor(
     fg: '#ffffff',
     subFg: '#bae6fd',
   });
-  northHorizon.add(tmbHalte);
 
   // 3) 1:1 Photo-detailed TOMORO COFFEE & iron-gated side alley directly across from KABOBS (z = -177.7 .. -194.0)
   const tomoroCoffee = buildTomoroCoffeeBuilding({ groundY: SW_Y });
@@ -5422,7 +5350,6 @@ export function buildDagoToUnikomStreetCorridor(
     { x: -26.5, y: Y + 0.02, z: -115.1, rotY: -Math.PI * 0.28, variant: 'SCOOPY_RETRO', bodyHex: 0x991b1b },
     { x: -24.8, y: Y + 0.02, z: -115.0, rotY: -Math.PI * 0.35, variant: 'MAXI', bodyHex: 0x334155 },
     { x: -28.6, y: Y + 0.02, z: -123.3, rotY: Math.PI * 0.68, variant: 'MATIC', bodyHex: 0x111827 },
-    { x: -30.85, y: SW_Y + 0.02, z: -29.85, rotY: -0.25, variant: 'MATIC', bodyHex: 0x16a34a },
     // 6 parked Bandung scooters lined up behind the rear-left pipe rail of UnikomNorthParkingGapLot (Photo 1 & 2)
     { x: -65.2, y: SW_Y + 0.02, z: -5.8, rotY: Math.PI * 0.5 + 0.12, variant: 'MATIC', bodyHex: 0x1f2937 },
     { x: -65.1, y: SW_Y + 0.02, z: -4.7, rotY: Math.PI * 0.5 - 0.08, variant: 'SCOOPY_RETRO', bodyHex: 0xb91c1c },
@@ -5706,7 +5633,6 @@ export function buildDagoToUnikomStreetCorridor(
     { group: radenPatahGroup, minZ: -128, maxZ: -110, name: 'JlRadenPatah' },
     { group: richeeseFactory.group, minZ: -146, maxZ: -124, name: 'RicheeseFactory' },
     { group: indomaretDipatiUkur.group, minZ: -163, maxZ: -144, name: 'IndomaretDipatiUkur' },
-    { group: tmbHalte, minZ: -178, maxZ: -166, name: 'HalteTMB' },
     { group: tomoroCoffee.group, minZ: -194.5, maxZ: -177.2, name: 'TomoroCoffee' },
     { group: raraySaeFourCs.group, minZ: -216.5, maxZ: -193.5, name: 'RaraySaeFourCs' },
     { group: betuahOppositeEstate.group, minZ: -268.5, maxZ: -227.5, name: 'BetuahOppositeEstate' },

@@ -776,8 +776,6 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'indomaret-du-scooters-north', minX: -25.8 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -157.8, maxZ: -153.8 },
   { id: 'indomaret-du-scooters-south', minX: -25.0 + DIPATI_UKUR_SHIFT_X, maxX: -22.6 + DIPATI_UKUR_SHIFT_X, minZ: -151.0, maxZ: -146.4 },
   { id: 'indomaret-du-scooters-pole', minX: -28.3 + DIPATI_UKUR_SHIFT_X, maxX: -26.7 + DIPATI_UKUR_SHIFT_X, minZ: -148.0, maxZ: -145.8 },
-  // Halte Trans Metro Bandung (TMB) shelter bench & glass backwall on East sidewalk (leaves 1.85m sidewalk West of it clear)
-  { id: 'dipati-halte-tmb-bench', minX: -30.35 + DIPATI_UKUR_SHIFT_X, maxX: -29.72 + DIPATI_UKUR_SHIFT_X, minZ: -174.55, maxZ: -169.45 },
   // 32 Jl. Dipati Ukur roadside Angsana tree trunks (tight ±0.34m AABBs keeping sidewalks walkable around every trunk)
   ...([
     74 + KAMPUS_DAGO_FRONT_SHIFT_Z,

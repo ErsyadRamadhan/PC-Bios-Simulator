@@ -816,7 +816,6 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const playerHealth = useLabStore((s) => s.playerHealth);
   const playerMaxHealth = useLabStore((s) => s.playerMaxHealth);
   const playerWasted = useLabStore((s) => s.playerWasted);
-  const mpConn = useMultiplayerStore((s) => s.connectionState);
 
   const [expanded, setExpanded] = useState(false);
   const [fullMapOpen, setFullMapOpen] = useState(false);
@@ -871,9 +870,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   }, [activeLocation, betuahFloor, betuahInClub, getPlayerTelemetry]);
 
   const [zoneLabel, setZoneLabel] = useState<string>(initialZoneLabel);
-  const [elevatedBarActive, setElevatedBarActive] = useState(false);
   const lastZoneLabelRef = useRef<string>(initialZoneLabel);
-  const lastElevatedRef = useRef<boolean>(false);
   const lastHeadingRef = useRef<string>('U');
   const lastWpDistRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1416,15 +1413,6 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
         setWaypointDistM(nextWpDist);
       }
 
-      const isElevated =
-        lab.activeLocation === 'BETUAH'
-          ? lab.betuahFloor >= 2 || telemetry.y >= 2.8
-          : telemetry.y >= 2.2 || telemetry.x <= -29.6 + DIPATI_UKUR_SHIFT_X;
-      if (isElevated !== lastElevatedRef.current) {
-        lastElevatedRef.current = isElevated;
-        setElevatedBarActive(isElevated);
-      }
-
       if (canvas && canvas2dSupportedRef.current) {
         let ctx: CanvasRenderingContext2D | null = null;
         try {
@@ -1759,7 +1747,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               return (
                 <>
                   <div
-                    className="flex items-center gap-[2px] bg-[#06080c] px-[2px] py-[2px]"
+                    className="flex items-center bg-[#06080c] px-[2px] py-[2px]"
                     style={{ width: mapWidth }}
                   >
                     <div
@@ -1770,7 +1758,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                       aria-valuemax={playerMaxHealth}
                       aria-valuenow={playerHealth}
                       title={`HP ${playerHealth}/${playerMaxHealth}`}
-                      className={`relative h-[6px] flex-[2] rounded-[1px] overflow-hidden ${hpTrackClass}`}
+                      className={`relative h-[6px] flex-1 rounded-[1px] overflow-hidden ${hpTrackClass}`}
                     >
                       <span
                         className={`block h-full transition-[width,background-color] duration-150 ${hpFillClass}`}
@@ -1786,19 +1774,6 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                         }}
                       />
                     </div>
-                    <span
-                      aria-hidden="true"
-                      className={`h-[6px] flex-1 rounded-[1px] ${
-                        mpConn === 'connected' ? 'bg-[#38bdf8]' : 'bg-[#374151]'
-                      }`}
-                      title={mpConn === 'connected' ? 'Online' : 'Lokal'}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className={`h-[6px] flex-1 rounded-[1px] ${
-                        elevatedBarActive ? 'bg-[#f59e0b]' : 'bg-[#64748b]'
-                      }`}
-                    />
                   </div>
 
                   {/* Crisp Street / Zone Strip + Cardinal Heading + Live HP */}

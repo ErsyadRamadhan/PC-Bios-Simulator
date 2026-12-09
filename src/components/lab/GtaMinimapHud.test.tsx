@@ -228,4 +228,37 @@ describe('GtaMinimapHud', () => {
     await user.click(screen.getByTestId('gta-map-clear-waypoint-btn'));
     expect(screen.queryByTestId('gta-map-clear-waypoint-btn')).not.toBeInTheDocument();
   });
+
+  it('supports instant location search with genuine empty-state recovery and collapsible directory drawer', async () => {
+    const user = userEvent.setup();
+    useLabStore.setState({
+      interactionMode: 'ROAMING',
+      activeLocation: 'LAB',
+      locatorOpen: false,
+      chatOpen: false,
+    });
+
+    render(
+      <GtaMinimapHud getPlayerTelemetry={() => ({ x: -38.5, y: 1.66, z: -42.0, yaw: 0 })} />
+    );
+
+    fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
+    const searchInput = screen.getByLabelText('Cari lokasi di peta');
+    await user.type(searchInput, 'Indomaret');
+    expect(screen.getByRole('button', { name: /Indomaret Dipatiukur 85/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /TOMORO COFFEE/i })).not.toBeInTheDocument();
+
+    // Non-matching query displays actionable empty state
+    await user.clear(searchInput);
+    await user.type(searchInput, 'LokasiTidakAdaXYZ');
+    expect(screen.getByText(/Tidak ada lokasi cocok/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Tampilkan Semua Lokasi/i }));
+    expect(screen.getByRole('button', { name: /TOMORO COFFEE/i })).toBeInTheDocument();
+
+    // Collapsing & reopening directory drawer works cleanly
+    await user.click(screen.getByRole('button', { name: 'Sembunyikan Daftar Lokasi' }));
+    expect(screen.queryByTestId('gta-map-legend')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Buka Daftar Lokasi' }));
+    expect(screen.getByTestId('gta-map-legend')).toBeInTheDocument();
+  });
 });

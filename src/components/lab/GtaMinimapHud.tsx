@@ -7,7 +7,11 @@ import {
   Minimize2,
   Minus,
   Navigation,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
+  Scan,
+  Search,
   X,
 } from 'lucide-react';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
@@ -62,14 +66,22 @@ const LEGEND_CATEGORY_TABS: readonly { value: LegendCategory; label: string }[] 
   { value: 'LAYANAN', label: 'Layanan' },
 ];
 
+const CATEGORY_VISUALS: Readonly<
+  Record<Exclude<LegendCategory, 'ALL'>, { color: string; shape: RadarBlip['shape']; label: string }>
+> = {
+  KAMPUS: { color: '#1d4ed8', shape: 'square', label: 'Kampus' },
+  KULINER: { color: '#b45309', shape: 'circle', label: 'Kuliner' },
+  LAYANAN: { color: '#0f766e', shape: 'diamond', label: 'Layanan' },
+};
+
 const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
   {
     id: 'lab-pc',
     x: 0,
     z: 0,
     label: 'PC',
-    color: '#2563eb',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KAMPUS.color,
+    shape: CATEGORY_VISUALS.KAMPUS.shape,
     title: 'Lab Komputer UNIKOM',
     subtitle: 'Ruang praktikum BIOS & Windows 10',
     category: 'KAMPUS',
@@ -79,8 +91,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -68.0 + DIPATI_UKUR_SHIFT_X,
     z: -85.0,
     label: 'U',
-    color: '#1d4ed8',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KAMPUS.color,
+    shape: CATEGORY_VISUALS.KAMPUS.shape,
     title: 'UNIKOM Smart Building',
     subtitle: 'Gedung Baru UNIKOM Jl. Dipati Ukur',
     category: 'KAMPUS',
@@ -90,8 +102,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -60.0 + DIPATI_UKUR_SHIFT_X,
     z: -40.0,
     label: 'M',
-    color: '#3b82f6',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KAMPUS.color,
+    shape: CATEGORY_VISUALS.KAMPUS.shape,
     title: 'Gedung Miracle & BNI',
     subtitle: 'Bank BNI UNIKOM, ATM 24 Jam & UTV',
     category: 'KAMPUS',
@@ -101,8 +113,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -16.7,
     z: 7.5,
     label: 'HM',
-    color: '#0284c7',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KAMPUS.color,
+    shape: CATEGORY_VISUALS.KAMPUS.shape,
     title: 'Tempat HIMA UNIKOM',
     subtitle: 'Sekretariat Himpunan Mahasiswa',
     category: 'KAMPUS',
@@ -112,8 +124,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: 29.0,
     z: 48.0,
     label: 'K',
-    color: '#475569',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KAMPUS.color,
+    shape: CATEGORY_VISUALS.KAMPUS.shape,
     title: 'Kelas & WC Kampus Dago',
     subtitle: 'Ruang Kelas L2 & Toilet',
     category: 'KAMPUS',
@@ -123,8 +135,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -54.0 + DIPATI_UKUR_SHIFT_X,
     z: -239.6,
     label: 'W',
-    color: '#dc2626',
-    shape: 'circle',
+    color: CATEGORY_VISUALS.KULINER.color,
+    shape: CATEGORY_VISUALS.KULINER.shape,
     title: 'Warmindo Betuah',
     subtitle: 'Indomie, Kopi & Betuah Night Club',
     category: 'KULINER',
@@ -134,8 +146,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -54.0 + DIPATI_UKUR_SHIFT_X,
     z: -21.0,
     label: 'S',
-    color: '#15803d',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KULINER.color,
+    shape: CATEGORY_VISUALS.KULINER.shape,
     title: 'Warung Nasi SPG',
     subtitle: 'Kuliner & Nasi Telor Lantai 2',
     category: 'KULINER',
@@ -145,8 +157,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -22.0 + DIPATI_UKUR_SHIFT_X,
     z: -135.2,
     label: 'RF',
-    color: '#b91c1c',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KULINER.color,
+    shape: CATEGORY_VISUALS.KULINER.shape,
     title: 'Richeese Factory',
     subtitle: 'Ayam Pedas & Drive-In Dipati Ukur',
     category: 'KULINER',
@@ -156,8 +168,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -23.0 + DIPATI_UKUR_SHIFT_X,
     z: -185.0,
     label: 'TC',
-    color: '#d97706',
-    shape: 'circle',
+    color: CATEGORY_VISUALS.KULINER.color,
+    shape: CATEGORY_VISUALS.KULINER.shape,
     title: 'TOMORO COFFEE',
     subtitle: 'Kopi, Carport & Meenie Box',
     category: 'KULINER',
@@ -167,8 +179,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -23.0 + DIPATI_UKUR_SHIFT_X,
     z: -204.0,
     label: '4C',
-    color: '#0f766e',
-    shape: 'circle',
+    color: CATEGORY_VISUALS.KULINER.color,
+    shape: CATEGORY_VISUALS.KULINER.shape,
     title: "Four C's Cafe & RaraySae",
     subtitle: 'Kafe Teras & Studio Kecantikan',
     category: 'KULINER',
@@ -178,8 +190,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -51.0 + DIPATI_UKUR_SHIFT_X,
     z: -195.0,
     label: 'KB',
-    color: '#ca8a04',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KULINER.color,
+    shape: CATEGORY_VISUALS.KULINER.shape,
     title: 'KABOBS, REZ & LaundryDay',
     subtitle: 'Kebab, Barber, Laundry & Kue Pukis',
     category: 'KULINER',
@@ -189,8 +201,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -22.0 + DIPATI_UKUR_SHIFT_X,
     z: -153.2,
     label: 'ID',
-    color: '#0369a1',
-    shape: 'square',
+    color: CATEGORY_VISUALS.LAYANAN.color,
+    shape: CATEGORY_VISUALS.LAYANAN.shape,
     title: 'Indomaret Dipatiukur 85',
     subtitle: 'Point Coffee, ATM BCA & Yummy Choice',
     category: 'LAYANAN',
@@ -200,8 +212,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -23.9,
     z: -4.3,
     label: 'A',
-    color: '#dc2626',
-    shape: 'square',
+    color: CATEGORY_VISUALS.LAYANAN.color,
+    shape: CATEGORY_VISUALS.LAYANAN.shape,
     title: 'Unikommart (Alfamart)',
     subtitle: 'Minimarket & Gazebo Nongkrong',
     category: 'LAYANAN',
@@ -211,8 +223,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -30.5 + DIPATI_UKUR_SHIFT_X,
     z: -72.0,
     label: 'H',
-    color: '#0891b2',
-    shape: 'circle',
+    color: CATEGORY_VISUALS.LAYANAN.color,
+    shape: CATEGORY_VISUALS.LAYANAN.shape,
     title: 'Halte TMB UNIKOM',
     subtitle: 'Trans Metro Bandung Koridor DU',
     category: 'LAYANAN',
@@ -222,8 +234,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -31.2 + DIPATI_UKUR_SHIFT_X,
     z: -30.5,
     label: 'G',
-    color: '#16a34a',
-    shape: 'circle',
+    color: CATEGORY_VISUALS.LAYANAN.color,
+    shape: CATEGORY_VISUALS.LAYANAN.shape,
     title: 'Titik Jemput Ojol',
     subtitle: 'Pangkalan Gojek / Grab / Maxim',
     category: 'LAYANAN',
@@ -233,8 +245,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -16.6,
     z: 18.2,
     label: 'R',
-    color: '#ea580c',
-    shape: 'circle',
+    color: CATEGORY_VISUALS.LAYANAN.color,
+    shape: CATEGORY_VISUALS.LAYANAN.shape,
     title: 'Gedung Hits Radio 103.9',
     subtitle: 'Studio Radio Bandung',
     category: 'LAYANAN',
@@ -244,8 +256,8 @@ const LAB_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: -11.4,
     z: 32.8,
     label: 'B',
-    color: '#a855f7',
-    shape: 'diamond',
+    color: CATEGORY_VISUALS.LAYANAN.color,
+    shape: CATEGORY_VISUALS.LAYANAN.shape,
     title: 'Portal Warmindo Betuah',
     subtitle: 'Teleport ke Warmindo Betuah & Club',
     category: 'LAYANAN',
@@ -258,8 +270,8 @@ const BETUAH_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: 40.0,
     z: 6.0,
     label: 'L',
-    color: '#a855f7',
-    shape: 'diamond',
+    color: CATEGORY_VISUALS.LAYANAN.color,
+    shape: CATEGORY_VISUALS.LAYANAN.shape,
     title: 'Portal Kembali ke Lab',
     subtitle: 'Kembali ke Kampus Dago UNIKOM',
     category: 'LAYANAN',
@@ -268,9 +280,9 @@ const BETUAH_LEGEND_ITEMS: readonly MapLegendItem[] = [
     id: 'betuah-kasir',
     x: 36.2,
     z: 1.0,
-    label: '$',
-    color: '#eab308',
-    shape: 'circle',
+    label: 'K',
+    color: CATEGORY_VISUALS.KULINER.color,
+    shape: CATEGORY_VISUALS.KULINER.shape,
     title: 'Kasir Warmindo Betuah',
     subtitle: 'Pesan Indomie, Es Teh & Kopi',
     category: 'KULINER',
@@ -280,8 +292,8 @@ const BETUAH_LEGEND_ITEMS: readonly MapLegendItem[] = [
     x: 127.0,
     z: -2.0,
     label: 'U',
-    color: '#1d4ed8',
-    shape: 'square',
+    color: CATEGORY_VISUALS.KAMPUS.color,
+    shape: CATEGORY_VISUALS.KAMPUS.shape,
     title: 'Plaza Gedung UNIKOM',
     subtitle: 'Area seberang Warmindo Betuah',
     category: 'KAMPUS',
@@ -450,20 +462,20 @@ export function getMinimapZoneLabel(
 }
 
 const LAB_MAP_BLIPS: readonly RadarBlip[] = [
-  { x: 0, z: 0, label: 'PC', color: '#2563eb', shape: 'square', clampToEdge: true },
-  { x: -11.4, z: 32.8, label: 'B', color: '#a855f7', shape: 'diamond' },
-  { x: -16.6, z: 18.2, label: 'R', color: '#ea580c', shape: 'circle' },
-  { x: -20.5, z: -4.3, label: 'M', color: '#dc2626', shape: 'square' },
-  { x: -68.0 + DIPATI_UKUR_SHIFT_X, z: -85.0, label: 'U', color: '#1d4ed8', shape: 'square', clampToEdge: true },
-  { x: -22.0 + DIPATI_UKUR_SHIFT_X, z: -153.2, label: 'ID', color: '#0369a1', shape: 'square' },
-  { x: -23.0 + DIPATI_UKUR_SHIFT_X, z: -185.0, label: 'TC', color: '#d97706', shape: 'circle' },
-  { x: -54.0 + DIPATI_UKUR_SHIFT_X, z: -239.6, label: 'W', color: '#dc2626', shape: 'circle', clampToEdge: true },
+  { x: 0, z: 0, label: 'PC', color: CATEGORY_VISUALS.KAMPUS.color, shape: 'square', clampToEdge: true },
+  { x: -11.4, z: 32.8, label: 'B', color: CATEGORY_VISUALS.LAYANAN.color, shape: 'diamond' },
+  { x: -16.6, z: 18.2, label: 'R', color: CATEGORY_VISUALS.LAYANAN.color, shape: 'diamond' },
+  { x: -20.5, z: -4.3, label: 'A', color: CATEGORY_VISUALS.LAYANAN.color, shape: 'diamond' },
+  { x: -68.0 + DIPATI_UKUR_SHIFT_X, z: -85.0, label: 'U', color: CATEGORY_VISUALS.KAMPUS.color, shape: 'square', clampToEdge: true },
+  { x: -22.0 + DIPATI_UKUR_SHIFT_X, z: -153.2, label: 'ID', color: CATEGORY_VISUALS.LAYANAN.color, shape: 'diamond' },
+  { x: -23.0 + DIPATI_UKUR_SHIFT_X, z: -185.0, label: 'TC', color: CATEGORY_VISUALS.KULINER.color, shape: 'circle' },
+  { x: -54.0 + DIPATI_UKUR_SHIFT_X, z: -239.6, label: 'W', color: CATEGORY_VISUALS.KULINER.color, shape: 'circle', clampToEdge: true },
 ];
 
 const BETUAH_MAP_BLIPS: readonly RadarBlip[] = [
-  { x: 40.0, z: 6.0, label: 'L', color: '#a855f7', shape: 'diamond', clampToEdge: true },
-  { x: 36.2, z: 1.0, label: '$', color: '#eab308', shape: 'circle' },
-  { x: 127.0, z: -2.0, label: 'U', color: '#1d4ed8', shape: 'square', clampToEdge: true },
+  { x: 40.0, z: 6.0, label: 'L', color: CATEGORY_VISUALS.LAYANAN.color, shape: 'diamond', clampToEdge: true },
+  { x: 36.2, z: 1.0, label: 'K', color: CATEGORY_VISUALS.KULINER.color, shape: 'circle' },
+  { x: 127.0, z: -2.0, label: 'U', color: CATEGORY_VISUALS.KAMPUS.color, shape: 'square', clampToEdge: true },
 ];
 
 function clampScreenPointToBox(
@@ -745,11 +757,16 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const [mapZoom, setMapZoom] = useState(1.15);
   const [mapCenter, setMapCenter] = useState<{ x: number; z: number }>({ x: -35, z: -20 });
   const [selectedLegendId, setSelectedLegendId] = useState<string | null>(null);
+  const [hoveredLegendId, setHoveredLegendId] = useState<string | null>(null);
   const [legendCategory, setLegendCategory] = useState<LegendCategory>('ALL');
+  const [legendSearch, setLegendSearch] = useState('');
+  const [legendDrawerOpen, setLegendDrawerOpen] = useState(true);
   const [waypoint, setWaypoint] = useState<ActiveWaypoint | null>(null);
   const [headingCardinal, setHeadingCardinal] = useState<string>('U');
   const [waypointDistM, setWaypointDistM] = useState<number | null>(null);
+  const [mapViewportSize, setMapViewportSize] = useState<{ w: number; h: number }>({ w: 960, h: 640 });
 
+  const fullMapContainerRef = useRef<HTMLDivElement | null>(null);
   const fullMapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const dragRef = useRef<{ active: boolean; moved: boolean; startX: number; startY: number; lastX: number; lastY: number }>({
     active: false,
@@ -867,6 +884,25 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
         toggleFullMap();
         return;
       }
+      if (fullMapOpen) {
+        if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
+          e.preventDefault();
+          setMapZoom((z) => Math.min(3.0, +(z + 0.25).toFixed(2)));
+          return;
+        }
+        if (e.key === '-' || e.code === 'NumpadSubtract') {
+          e.preventDefault();
+          setMapZoom((z) => Math.max(0.55, +(z - 0.25).toFixed(2)));
+          return;
+        }
+        if (e.code === 'Home' || e.key === '0') {
+          e.preventDefault();
+          const t = getPlayerTelemetry();
+          if (t) setMapCenter({ x: t.x, z: t.z });
+          setMapZoom(1.15);
+          return;
+        }
+      }
       if (e.code === 'KeyZ' && !fullMapOpen) {
         e.preventDefault();
         toggleExpanded();
@@ -874,13 +910,41 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [betuahTvPoweredOn, fullMapOpen, interactionMode, toggleExpanded, toggleFullMap, visible]);
+  }, [betuahTvPoweredOn, fullMapOpen, getPlayerTelemetry, interactionMode, toggleExpanded, toggleFullMap, visible]);
 
-  // Render interactive North-Up Tactical Full Map Canvas when fullMapOpen is active
+  // Measure full-bleed map viewport dynamically so HiDPI canvas rendering and pointer hit-testing stay 1:1 exact
+  useEffect(() => {
+    if (!visible || !fullMapOpen) return;
+    const container = fullMapContainerRef.current;
+    if (!container) return;
+
+    const updateSize = () => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width >= 100 && rect.height >= 100) {
+        setMapViewportSize({ w: Math.round(rect.width), h: Math.round(rect.height) });
+      }
+    };
+    updateSize();
+
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(updateSize);
+      ro.observe(container);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, [fullMapOpen, visible]);
+
+  // Render full-bleed HiDPI North-Up Cartographic Atlas when fullMapOpen is active
   useEffect(() => {
     if (!visible || !fullMapOpen) return;
     let rafId = 0;
     const legendItems = activeLocation === 'BETUAH' ? BETUAH_LEGEND_ITEMS : LAB_LEGEND_ITEMS;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const majorLandmarkIds = new Set(['lab-pc', 'smart-bldg', 'warmindo-betuah', 'indomaret-85', 'unikommart', 'tomoro-coffee']);
 
     const renderFullMap = () => {
       const canvas = fullMapCanvasRef.current;
@@ -892,41 +956,61 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           canvas2dSupportedRef.current = false;
         }
         if (ctx) {
-          const w = canvas.width;
-          const h = canvas.height;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = Math.max(320, mapViewportSize.w);
+          const h = Math.max(240, mapViewportSize.h);
+          const targetW = Math.round(w * dpr);
+          const targetH = Math.round(h * dpr);
+          if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+          }
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const cx = w * 0.5;
           const cy = h * 0.5;
-          const basePpm = activeLocation === 'BETUAH' ? 4.8 : 3.2;
+          const basePpm = activeLocation === 'BETUAH' ? 5.2 : 3.4;
           const ppm = basePpm * mapZoom;
           const telemetry = getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 };
 
-          ctx.fillStyle = '#13161b';
+          // Matte obsidian cartography ground plane
+          ctx.fillStyle = '#11151c';
           ctx.fillRect(0, 0, w, h);
 
-          // Subtle topographic coordinate grid
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-          ctx.lineWidth = 1;
-          const gridStepPx = Math.max(28, 25 * ppm);
-          const offX = ((cx - mapCenter.x * ppm) % gridStepPx + gridStepPx) % gridStepPx;
-          const offY = ((cy - mapCenter.z * ppm) % gridStepPx + gridStepPx) % gridStepPx;
-          ctx.beginPath();
-          for (let gx = offX; gx < w; gx += gridStepPx) {
-            ctx.moveTo(gx, 0);
-            ctx.lineTo(gx, h);
+          // Restrained 50m survey crosshairs (no noisy AI grid lines)
+          const stepWorld = 50;
+          const stepPx = stepWorld * ppm;
+          if (stepPx >= 42) {
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.08)';
+            ctx.lineWidth = 1;
+            const startX = Math.floor((mapCenter.x - cx / ppm) / stepWorld) * stepWorld;
+            const endX = mapCenter.x + cx / ppm;
+            const startZ = Math.floor((mapCenter.z - cy / ppm) / stepWorld) * stepWorld;
+            const endZ = mapCenter.z + cy / ppm;
+            ctx.beginPath();
+            for (let gx = startX; gx <= endX; gx += stepWorld) {
+              const sx = cx + (gx - mapCenter.x) * ppm;
+              for (let gz = startZ; gz <= endZ; gz += stepWorld) {
+                const sy = cy + (gz - mapCenter.z) * ppm;
+                ctx.moveTo(sx - 3.5, sy);
+                ctx.lineTo(sx + 3.5, sy);
+                ctx.moveTo(sx, sy - 3.5);
+                ctx.lineTo(sx, sy + 3.5);
+              }
+            }
+            ctx.stroke();
           }
-          for (let gy = offY; gy < h; gy += gridStepPx) {
-            ctx.moveTo(0, gy);
-            ctx.lineTo(w, gy);
-          }
-          ctx.stroke();
 
-          // Unified world geometry layer (North-Up: +X right, +Z down)
+          // Unified architectural vector geometry (North-Up: +X right, +Z down)
           ctx.save();
           ctx.translate(cx, cy);
           ctx.scale(ppm, ppm);
           ctx.translate(-mapCenter.x, -mapCenter.z);
-          drawLabWorldLayer(ctx);
-          void drawBetuahWorldLayer;
+          if (activeLocation === 'BETUAH') {
+            drawBetuahWorldLayer(ctx);
+          } else {
+            drawLabWorldLayer(ctx);
+          }
           ctx.restore();
 
           const toScreen = (wx: number, wz: number) => ({
@@ -934,7 +1018,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             sy: cy + (wz - mapCenter.z) * ppm,
           });
 
-          // Live GPS Waypoint route polyline (road-snapped amber-gold path with dark casing)
+          // Live road-snapped GPS route polyline (amber gold with crisp dark casing)
           if (waypoint) {
             const pts = computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z);
             if (pts.length >= 2) {
@@ -948,45 +1032,96 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 const pi = toScreen(pts[i].x, pts[i].z);
                 ctx.lineTo(pi.sx, pi.sy);
               }
-              ctx.strokeStyle = 'rgba(9, 11, 15, 0.85)';
-              ctx.lineWidth = 5.5;
+              ctx.strokeStyle = 'rgba(8, 10, 14, 0.92)';
+              ctx.lineWidth = 6.5;
               ctx.stroke();
               ctx.strokeStyle = '#f59e0b';
-              ctx.lineWidth = 2.8;
+              ctx.lineWidth = 3.0;
               ctx.stroke();
+
+              // Subtle moving flow ticks along route (disabled when reduced motion is active)
+              if (!reducedMotion) {
+                ctx.strokeStyle = 'rgba(254, 243, 199, 0.75)';
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([6, 14]);
+                ctx.lineDashOffset = -(performance.now() * 0.025);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
               ctx.restore();
             }
           }
 
-          // Crisp street & district cartography labels
-          ctx.save();
-          ctx.font = '800 10.5px "IBM Plex Sans", Arial, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          const duPos = toScreen(-38.5 + DIPATI_UKUR_SHIFT_X, -45);
-          ctx.save();
-          ctx.translate(duPos.sx, duPos.sy);
-          ctx.rotate(-Math.PI / 2);
-          ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
-          ctx.fillText('JL. DIPATI UKUR', 0, 0);
-          ctx.restore();
+          // Crisp street & district cartography typography with dark halo casing
+          const drawHaloLabel = (
+            text: string,
+            sx: number,
+            sy: number,
+            font: string,
+            fill: string,
+            rotateRad = 0,
+            align: CanvasTextAlign = 'center'
+          ) => {
+            ctx.save();
+            ctx.translate(sx, sy);
+            if (rotateRad !== 0) ctx.rotate(rotateRad);
+            ctx.font = font;
+            ctx.textAlign = align;
+            ctx.textBaseline = 'middle';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 3.2;
+            ctx.strokeStyle = 'rgba(11, 14, 20, 0.92)';
+            ctx.strokeText(text, 0, 0);
+            ctx.fillStyle = fill;
+            ctx.fillText(text, 0, 0);
+            ctx.restore();
+          };
 
-          const rpPos = toScreen(-21 + DIPATI_UKUR_SHIFT_X, -119.2);
-          ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
-          ctx.font = '700 9px "IBM Plex Sans", Arial, sans-serif';
-          ctx.fillText('JL. RADEN PATAH', rpPos.sx, rpPos.sy);
+          if (activeLocation !== 'BETUAH') {
+            const duPos = toScreen(-38.5 + DIPATI_UKUR_SHIFT_X, -58);
+            drawHaloLabel(
+              'JL. DIPATI UKUR',
+              duPos.sx,
+              duPos.sy,
+              '700 11px "IBM Plex Sans", Arial, sans-serif',
+              'rgba(232, 236, 242, 0.9)',
+              -Math.PI / 2
+            );
+            const duNorthPos = toScreen(-38.5 + DIPATI_UKUR_SHIFT_X, -182);
+            drawHaloLabel(
+              'JL. DIPATI UKUR UTARA',
+              duNorthPos.sx,
+              duNorthPos.sy,
+              '700 10px "IBM Plex Sans", Arial, sans-serif',
+              'rgba(232, 236, 242, 0.8)',
+              -Math.PI / 2
+            );
 
-          const labels: Array<[number, number, string]> = [
-            [-71 + DIPATI_UKUR_SHIFT_X, -92, 'SMART BUILDING'],
-            [-71 + DIPATI_UKUR_SHIFT_X, -44, 'GEDUNG MIRACLE'],
-            [-60 + DIPATI_UKUR_SHIFT_X, -239.6, 'WARMINDO BETUAH'],
-            [0, 18, 'KAMPUS DAGO'],
-          ];
-          for (const [lx, lz, text] of labels) {
-            const p = toScreen(lx, lz);
-            ctx.fillText(text, p.sx, p.sy);
+            const rpPos = toScreen(-21 + DIPATI_UKUR_SHIFT_X, -119.2);
+            drawHaloLabel(
+              'JL. RADEN PATAH',
+              rpPos.sx,
+              rpPos.sy,
+              '700 9.5px "IBM Plex Sans", Arial, sans-serif',
+              'rgba(203, 213, 225, 0.85)'
+            );
+
+            const districtLabels: Array<[number, number, string]> = [
+              [-74 + DIPATI_UKUR_SHIFT_X, -92, 'UNIKOM SMART BUILDING'],
+              [-71 + DIPATI_UKUR_SHIFT_X, -44, 'GEDUNG MIRACLE'],
+              [4, 22, 'KAMPUS DAGO UNIKOM'],
+            ];
+            for (const [lx, lz, text] of districtLabels) {
+              const p = toScreen(lx, lz);
+              drawHaloLabel(
+                text,
+                p.sx,
+                p.sy,
+                '700 9.5px "IBM Plex Sans", Arial, sans-serif',
+                'rgba(163, 177, 198, 0.85)'
+              );
+            }
           }
-          ctx.restore();
 
           // Remote multiplayer player dots
           const mp = useMultiplayerStore.getState();
@@ -994,60 +1129,97 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             if (remote.player_id === mp.playerId) continue;
             const rp = toScreen(remote.position.x, remote.position.z);
             ctx.beginPath();
-            ctx.arc(rp.sx, rp.sy, 4.8, 0, Math.PI * 2);
+            ctx.arc(rp.sx, rp.sy, 5, 0, Math.PI * 2);
             ctx.fillStyle = remote.avatar_color || '#38bdf8';
             ctx.fill();
-            ctx.lineWidth = 1.6;
-            ctx.strokeStyle = '#090b0f';
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = '#0b0e14';
             ctx.stroke();
           }
 
-          // Landmark blips + subtle amber focus ring on selected item
-          const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006);
+          // Landmark markers with disciplined 3-category palette + zoom-adaptive labels + focus ring
+          const pulse = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(performance.now() * 0.005);
+          const visibleIds = new Set(
+            legendItems
+              .filter((it) => legendCategory === 'ALL' || it.category === legendCategory)
+              .map((it) => it.id)
+          );
+
           for (const item of legendItems) {
             const p = toScreen(item.x, item.z);
-            if (selectedLegendId === item.id) {
+            const isSelected = selectedLegendId === item.id;
+            const isHovered = hoveredLegendId === item.id;
+            const dimmed = !visibleIds.has(item.id) && !isSelected && !isHovered;
+
+            if (isSelected || isHovered) {
               ctx.beginPath();
-              ctx.arc(p.sx, p.sy, 13 + pulse * 4, 0, Math.PI * 2);
-              ctx.strokeStyle = `rgba(245, 158, 11, ${0.5 + pulse * 0.45})`;
-              ctx.lineWidth = 2.2;
+              ctx.arc(p.sx, p.sy, isSelected ? 14 + pulse * 3.5 : 13.5, 0, Math.PI * 2);
+              ctx.strokeStyle = isSelected
+                ? `rgba(245, 158, 11, ${0.55 + pulse * 0.4})`
+                : 'rgba(232, 236, 242, 0.65)';
+              ctx.lineWidth = isSelected ? 2.2 : 1.5;
               ctx.stroke();
             }
+
             ctx.save();
+            if (dimmed) ctx.globalAlpha = 0.28;
             ctx.translate(p.sx, p.sy);
-            ctx.fillStyle = item.color;
-            ctx.strokeStyle = '#090b0f';
+            ctx.fillStyle = isSelected ? '#f59e0b' : item.color;
+            ctx.strokeStyle = '#0b0e14';
             ctx.lineWidth = 1.8;
             if (item.shape === 'square') {
               ctx.fillRect(-7.5, -7.5, 15, 15);
               ctx.strokeRect(-7.5, -7.5, 15, 15);
             } else if (item.shape === 'diamond') {
               ctx.rotate(Math.PI / 4);
-              ctx.fillRect(-6.5, -6.5, 13, 13);
-              ctx.strokeRect(-6.5, -6.5, 13, 13);
+              ctx.fillRect(-6.2, -6.2, 12.4, 12.4);
+              ctx.strokeRect(-6.2, -6.2, 12.4, 12.4);
               ctx.rotate(-Math.PI / 4);
             } else {
               ctx.beginPath();
-              ctx.arc(0, 0, 8, 0, Math.PI * 2);
+              ctx.arc(0, 0, 7.8, 0, Math.PI * 2);
               ctx.fill();
               ctx.stroke();
             }
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '800 8.5px "IBM Plex Sans", Arial, sans-serif';
+            ctx.fillStyle = isSelected ? '#0e1218' : '#ffffff';
+            ctx.font = '800 8px "IBM Plex Sans", Arial, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(item.label, 0, 0.5);
             ctx.restore();
+
+            // Zoom-adaptive cartographic text labels beside pins
+            const showLabel =
+              isSelected ||
+              isHovered ||
+              (!dimmed && (mapZoom >= 1.3 || (mapZoom >= 0.9 && majorLandmarkIds.has(item.id))));
+            if (showLabel) {
+              drawHaloLabel(
+                item.title,
+                p.sx + 13,
+                p.sy,
+                `${isSelected || isHovered ? '700 10.5px' : '600 9.5px'} "IBM Plex Sans", Arial, sans-serif`,
+                isSelected ? '#fbbf24' : '#e8ecf2',
+                0,
+                'left'
+              );
+            }
           }
 
-          // Active GPS waypoint diamond marker
-          if (waypoint) {
+          // Active custom GPS waypoint diamond marker (when not overlapping a selected landmark)
+          if (waypoint && !selectedLegendId) {
             const wp = toScreen(waypoint.x, waypoint.z);
             ctx.save();
+            ctx.beginPath();
+            ctx.arc(wp.sx, wp.sy, 11 + pulse * 3, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(245, 158, 11, ${0.45 + pulse * 0.4})`;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
             ctx.translate(wp.sx, wp.sy);
             ctx.rotate(Math.PI / 4);
             ctx.fillStyle = '#f59e0b';
-            ctx.strokeStyle = '#090b0f';
+            ctx.strokeStyle = '#0b0e14';
             ctx.lineWidth = 2;
             ctx.fillRect(-5.5, -5.5, 11, 11);
             ctx.strokeRect(-5.5, -5.5, 11, 11);
@@ -1060,47 +1232,17 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           ctx.translate(pp.sx, pp.sy);
           ctx.rotate(-telemetry.yaw);
           ctx.beginPath();
-          ctx.moveTo(0, -10);
-          ctx.lineTo(6.8, 7);
+          ctx.moveTo(0, -10.5);
+          ctx.lineTo(7, 7.2);
           ctx.lineTo(0, 3.2);
-          ctx.lineTo(-6.8, 7);
+          ctx.lineTo(-7, 7.2);
           ctx.closePath();
           ctx.fillStyle = '#ffffff';
           ctx.fill();
           ctx.lineWidth = 2;
-          ctx.strokeStyle = '#090b0f';
+          ctx.strokeStyle = '#0b0e14';
           ctx.stroke();
           ctx.restore();
-
-          // Fixed North Compass badge + crisp 25m scale bar
-          ctx.beginPath();
-          ctx.arc(w - 24, 24, 12, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(10, 12, 16, 0.9)';
-          ctx.fill();
-          ctx.lineWidth = 1.4;
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-          ctx.stroke();
-          ctx.fillStyle = '#f4f5f7';
-          ctx.font = '800 10.5px "IBM Plex Sans", Arial, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('N', w - 24, 24.5);
-
-          const scalePx = Math.round(25 * ppm);
-          const sbX = w - 20 - scalePx;
-          const sbY = h - 18;
-          ctx.strokeStyle = 'rgba(244, 245, 247, 0.72)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(sbX, sbY - 4);
-          ctx.lineTo(sbX, sbY);
-          ctx.lineTo(sbX + scalePx, sbY);
-          ctx.lineTo(sbX + scalePx, sbY - 4);
-          ctx.stroke();
-          ctx.fillStyle = 'rgba(244, 245, 247, 0.75)';
-          ctx.font = '700 9.5px "IBM Plex Mono", monospace';
-          ctx.textAlign = 'right';
-          ctx.fillText('25m', sbX + scalePx, sbY - 8);
         }
       }
       rafId = window.requestAnimationFrame(renderFullMap);
@@ -1110,7 +1252,21 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [activeLocation, fullMapOpen, getPlayerTelemetry, mapCenter.x, mapCenter.z, mapZoom, selectedLegendId, visible, waypoint]);
+  }, [
+    activeLocation,
+    fullMapOpen,
+    getPlayerTelemetry,
+    hoveredLegendId,
+    legendCategory,
+    mapCenter.x,
+    mapCenter.z,
+    mapViewportSize.h,
+    mapViewportSize.w,
+    mapZoom,
+    selectedLegendId,
+    visible,
+    waypoint,
+  ]);
 
   const mapWidth = showTouchControls
     ? expanded
@@ -1264,7 +1420,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             }
           }
 
-          // Active GPS waypoint diamond blip (edge-clamped when off-radar)
+          // Active GPS waypoint diamond blip (edge-clamped when off-radar, clean geometric mark without emoji/star glyph)
           if (waypoint) {
             const wLoc = worldToRadarLocal(waypoint.x, waypoint.z, telemetry.x, telemetry.z, telemetry.yaw);
             const rawX = cx + wLoc.right * baseScale;
@@ -1274,7 +1430,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               ctx,
               pos.x,
               pos.y,
-              { x: waypoint.x, z: waypoint.z, label: '★', color: '#f59e0b', shape: 'diamond' },
+              { x: waypoint.x, z: waypoint.z, label: 'G', color: '#f59e0b', shape: 'diamond' },
               pos.clamped
             );
           }
@@ -1372,11 +1528,49 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   if (!visible) return null;
 
   const allLegendItems = activeLocation === 'BETUAH' ? BETUAH_LEGEND_ITEMS : LAB_LEGEND_ITEMS;
-  const filteredLegendItems =
-    legendCategory === 'ALL'
-      ? allLegendItems
-      : allLegendItems.filter((it) => it.category === legendCategory);
+  const normalizedSearch = legendSearch.trim().toLowerCase();
+  const filteredLegendItems = allLegendItems.filter((it) => {
+    if (legendCategory !== 'ALL' && it.category !== legendCategory) return false;
+    if (!normalizedSearch) return true;
+    return (
+      it.title.toLowerCase().includes(normalizedSearch) ||
+      it.subtitle.toLowerCase().includes(normalizedSearch) ||
+      it.label.toLowerCase().includes(normalizedSearch)
+    );
+  });
   const liveTelemetry = fullMapOpen ? (getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 }) : null;
+  const fullMapPpm = (activeLocation === 'BETUAH' ? 5.2 : 3.4) * mapZoom;
+  const scaleMeters = fullMapPpm >= 6.5 ? 10 : fullMapPpm >= 3.0 ? 25 : 50;
+  const scaleBarPx = Math.round(scaleMeters * fullMapPpm);
+  const activeHoverItem = hoveredLegendId
+    ? allLegendItems.find((it) => it.id === hoveredLegendId) ?? null
+    : null;
+  const activeWaypointDist =
+    waypoint && liveTelemetry
+      ? Math.round(Math.hypot(waypoint.x - liveTelemetry.x, waypoint.z - liveTelemetry.z))
+      : waypointDistM;
+
+  const findLandmarkAtClientPoint = (clientX: number, clientY: number): MapLegendItem | null => {
+    const container = fullMapContainerRef.current;
+    if (!container) return null;
+    const rect = container.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const cx = rect.width * 0.5;
+    const cy = rect.height * 0.5;
+    let best: MapLegendItem | null = null;
+    let bestDist = 16;
+    for (const item of allLegendItems) {
+      const ix = cx + (item.x - mapCenter.x) * fullMapPpm;
+      const iy = cy + (item.z - mapCenter.z) * fullMapPpm;
+      const d = Math.hypot(sx - ix, sy - iy);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = item;
+      }
+    }
+    return best;
+  };
 
   return (
     <>
@@ -1550,26 +1744,126 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           role="dialog"
           aria-modal="true"
           aria-label="Peta Kampus UNIKOM & Jl. Dipati Ukur"
-          className="pointer-events-auto fixed inset-0 z-40 app-ui select-none bg-[#05070a]/90 backdrop-blur-[2px] p-3 sm:p-6 flex items-center justify-center"
+          className="pointer-events-auto fixed inset-0 z-40 app-ui select-none bg-[#11151c] overflow-hidden"
         >
-          <div className="w-full max-w-5xl h-[86vh] max-h-[690px] flex flex-col rounded-[2px] bg-[#0a0c10] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] overflow-hidden">
-            {/* Top Header Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#07090d] border-b border-white/12">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="inline-flex items-center gap-1.5 text-[#f4f5f7] app-display font-bold tracking-wider text-xs uppercase">
-                  <MapIcon className="w-4 h-4 text-[#f59e0b]" aria-hidden="true" />
-                  <span>
-                    {activeLocation === 'BETUAH' ? 'PETA · WARMINDO BETUAH' : 'PETA · JL. DIPATI UKUR & UNIKOM'}
-                  </span>
-                </div>
-                <span className="hidden sm:inline-block h-3.5 w-[1px] bg-white/15" />
-                <span className="app-mono text-[11px] font-semibold text-[#94a3b8] truncate">
-                  {zoneLabel}
-                </span>
-              </div>
+          {/* Full-Bleed HiDPI Interactive Cartographic Canvas */}
+          <div
+            ref={fullMapContainerRef}
+            className={`absolute inset-0 touch-none ${
+              activeHoverItem ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
+            }`}
+            onPointerDown={(e) => {
+              if (e.button !== 0 && e.pointerType === 'mouse') return;
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              dragRef.current = {
+                active: true,
+                moved: false,
+                startX: e.clientX,
+                startY: e.clientY,
+                lastX: e.clientX,
+                lastY: e.clientY,
+              };
+            }}
+            onPointerMove={(e) => {
+              if (dragRef.current.active) {
+                const dx = e.clientX - dragRef.current.lastX;
+                const dy = e.clientY - dragRef.current.lastY;
+                if (
+                  Math.hypot(e.clientX - dragRef.current.startX, e.clientY - dragRef.current.startY) > 5
+                ) {
+                  dragRef.current.moved = true;
+                }
+                dragRef.current.lastX = e.clientX;
+                dragRef.current.lastY = e.clientY;
+                setMapCenter((c) => ({ x: c.x - dx / fullMapPpm, z: c.z - dy / fullMapPpm }));
+                return;
+              }
+              const hit = findLandmarkAtClientPoint(e.clientX, e.clientY);
+              setHoveredLegendId(hit ? hit.id : null);
+            }}
+            onPointerUp={(e) => {
+              const wasClick = dragRef.current.active && !dragRef.current.moved;
+              dragRef.current.active = false;
+              if (wasClick && fullMapContainerRef.current) {
+                const hit = findLandmarkAtClientPoint(e.clientX, e.clientY);
+                if (hit) {
+                  setSelectedLegendId(hit.id);
+                  setMapCenter({ x: hit.x, z: hit.z });
+                  setMapZoom((z) => Math.max(z, 1.35));
+                  setWaypoint({ x: hit.x, z: hit.z, label: hit.title });
+                  return;
+                }
+                const rect = fullMapContainerRef.current.getBoundingClientRect();
+                const sx = e.clientX - rect.left;
+                const sy = e.clientY - rect.top;
+                const wx = mapCenter.x + (sx - rect.width * 0.5) / fullMapPpm;
+                const wz = mapCenter.z + (sy - rect.height * 0.5) / fullMapPpm;
+                setSelectedLegendId(null);
+                setWaypoint({ x: wx, z: wz, label: 'Titik GPS Kustom' });
+              }
+            }}
+            onPointerCancel={() => {
+              dragRef.current.active = false;
+            }}
+            onPointerLeave={() => {
+              dragRef.current.active = false;
+              setHoveredLegendId(null);
+            }}
+            onWheel={(e) => {
+              e.preventDefault();
+              setMapZoom((z) =>
+                Math.max(0.55, Math.min(3.0, +(z + (e.deltaY < 0 ? 0.18 : -0.18)).toFixed(2)))
+              );
+            }}
+          >
+            <canvas
+              ref={fullMapCanvasRef}
+              width={mapViewportSize.w}
+              height={mapViewportSize.h}
+              className="block w-full h-full"
+            />
+          </div>
 
-              <div className="flex items-center gap-1.5">
-                {waypoint && (
+          {/* Top Bar: Architectural Title Strip (Left) + Active Route & Close Controls (Right) */}
+          <header className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2">
+            <div className="pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)]">
+              <MapIcon className="w-4 h-4 text-[#f59e0b] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="app-display text-xs sm:text-[13px] font-bold tracking-[0.06em] text-[#e8ecf2] leading-tight uppercase">
+                  {activeLocation === 'BETUAH' ? 'Peta Warmindo Betuah' : 'Peta Dipati Ukur & UNIKOM'}
+                </h2>
+                <div className="flex items-center gap-2 mt-0.5 text-[11px] app-mono text-[#a3b1c6] tabular-nums">
+                  <span className="truncate max-w-[180px] sm:max-w-[260px] text-[#e8ecf2] font-medium">
+                    {zoneLabel}
+                  </span>
+                  {liveTelemetry && (
+                    <>
+                      <span aria-hidden="true" className="text-white/25">/</span>
+                      <span>
+                        X {Math.round(liveTelemetry.x)} Z {Math.round(liveTelemetry.z)}
+                      </span>
+                      <span aria-hidden="true" className="text-white/25">/</span>
+                      <span>Arah {headingCardinal}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="pointer-events-auto flex items-center gap-2">
+              {waypoint && (
+                <div className="flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-[2px] bg-[#0e1218] border border-[#f59e0b]/55 shadow-[0_8px_24px_rgba(4,6,10,0.55)]">
+                  <Navigation className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <div className="text-[11px] leading-tight">
+                    <div className="font-semibold text-[#e8ecf2] max-w-[160px] truncate">
+                      {waypoint.label}
+                    </div>
+                    {activeWaypointDist !== null && (
+                      <div className="app-mono text-[10px] text-[#fbbf24] tabular-nums">
+                        {activeWaypointDist} m
+                      </div>
+                    )}
+                  </div>
                   <button
                     type="button"
                     data-testid="gta-map-clear-waypoint-btn"
@@ -1577,157 +1871,114 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                       setWaypoint(null);
                       setSelectedLegendId(null);
                     }}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#f59e0b]/15 hover:bg-[#f59e0b]/25 border border-[#f59e0b]/45 text-[10px] app-mono font-bold text-[#fbbf24] transition-colors active:scale-[0.97]"
+                    className="cursor-pointer ml-1 inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-[2px] bg-[#1a212d] hover:bg-[#252f40] border border-white/15 text-[11px] font-semibold text-[#e8ecf2] transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
                   >
-                    <X className="w-3 h-3" aria-hidden="true" />
+                    <X className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>Hapus GPS</span>
                   </button>
-                )}
+                </div>
+              )}
+
+              {!legendDrawerOpen && (
                 <button
                   type="button"
-                  onClick={() => setMapZoom((z) => Math.max(0.6, +(z - 0.25).toFixed(2)))}
-                  aria-label="Perkecil Peta"
-                  className="p-1.5 rounded-[2px] bg-white/5 hover:bg-white/12 border border-white/12 text-[#cbd5e1] hover:text-white transition-colors active:scale-[0.97]"
+                  onClick={() => setLegendDrawerOpen(true)}
+                  aria-label="Buka Daftar Lokasi"
+                  className="cursor-pointer inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-[2px] bg-[#0e1218] hover:bg-[#18202c] border border-white/15 text-xs font-semibold text-[#e8ecf2] shadow-[0_8px_24px_rgba(4,6,10,0.55)] transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
                 >
-                  <Minus className="w-3.5 h-3.5" />
+                  <PanelLeftOpen className="w-4 h-4 text-[#a3b1c6]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Daftar Lokasi</span>
                 </button>
-                <span className="app-mono text-[11px] tabular-nums text-[#94a3b8] w-11 text-center">
-                  {Math.round(mapZoom * 100)}%
-                </span>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setFullMapOpen(false)}
+                aria-label="Tutup Peta"
+                className="cursor-pointer inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-[2px] bg-[#0e1218] hover:bg-[#1a2230] border border-white/20 text-xs font-semibold text-[#e8ecf2] shadow-[0_8px_24px_rgba(4,6,10,0.55)] transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+              >
+                <span>Tutup</span>
+                <kbd className="app-mono text-[10px] px-1.5 py-0.5 rounded-[2px] bg-[#1a2230] border border-white/15 text-[#a3b1c6]">
+                  M / ESC
+                </kbd>
+              </button>
+            </div>
+          </header>
+
+          {/* Left Collapsible Directory Drawer (Desktop Side Panel / Mobile Bottom Sheet) */}
+          {legendDrawerOpen && (
+            <aside
+              data-testid="gta-map-legend"
+              aria-label="Daftar Lokasi Peta"
+              className="pointer-events-auto absolute z-20 left-3 right-3 bottom-3 max-h-[45%] md:right-auto md:top-[76px] md:bottom-4 md:max-h-none md:w-[308px] flex flex-col rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_12px_32px_rgba(4,6,10,0.65)] overflow-hidden"
+            >
+              {/* Drawer Header */}
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/10">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-xs font-bold text-[#e8ecf2] tracking-[0.04em] uppercase">
+                    Lokasi
+                  </span>
+                  <span className="app-mono text-[11px] tabular-nums text-[#a3b1c6]">
+                    {filteredLegendItems.length}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setMapZoom((z) => Math.min(2.8, +(z + 0.25).toFixed(2)))}
-                  aria-label="Perbesar Peta"
-                  className="p-1.5 rounded-[2px] bg-white/5 hover:bg-white/12 border border-white/12 text-[#cbd5e1] hover:text-white transition-colors active:scale-[0.97]"
+                  onClick={() => setLegendDrawerOpen(false)}
+                  aria-label="Sembunyikan Daftar Lokasi"
+                  title="Sembunyikan daftar lokasi"
+                  className="cursor-pointer p-1.5 rounded-[2px] text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-white/8 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const t = getPlayerTelemetry();
-                    if (t) setMapCenter({ x: t.x, z: t.z });
-                    setMapZoom(1.15);
-                    setSelectedLegendId(null);
-                  }}
-                  title="Fokus ke Posisi Pemain"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-white/5 hover:bg-white/12 border border-white/12 text-[10px] app-mono font-semibold text-[#e2e6ee] transition-colors active:scale-[0.97]"
-                >
-                  <Crosshair className="w-3 h-3 text-[#f59e0b]" />
-                  <span>FOKUS</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFullMapOpen(false)}
-                  aria-label="Tutup Peta"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[2px] bg-[#dc2626] hover:bg-[#ef4444] text-[10px] app-mono font-bold text-white transition-colors active:scale-[0.97]"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>M / ESC</span>
+                  <PanelLeftClose className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </div>
-            </div>
 
-            {/* Main Split: Interactive Vector Map + Legend Sidebar */}
-            <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-              <div
-                className="relative flex-1 min-h-[260px] bg-[#13161b] overflow-hidden cursor-grab active:cursor-grabbing"
-                onMouseDown={(e) => {
-                  dragRef.current = {
-                    active: true,
-                    moved: false,
-                    startX: e.clientX,
-                    startY: e.clientY,
-                    lastX: e.clientX,
-                    lastY: e.clientY,
-                  };
-                }}
-                onMouseMove={(e) => {
-                  if (!dragRef.current.active) return;
-                  const dx = e.clientX - dragRef.current.lastX;
-                  const dy = e.clientY - dragRef.current.lastY;
-                  if (
-                    Math.hypot(e.clientX - dragRef.current.startX, e.clientY - dragRef.current.startY) > 5
-                  ) {
-                    dragRef.current.moved = true;
-                  }
-                  dragRef.current.lastX = e.clientX;
-                  dragRef.current.lastY = e.clientY;
-                  const ppm = (activeLocation === 'BETUAH' ? 4.8 : 3.2) * mapZoom;
-                  setMapCenter((c) => ({ x: c.x - dx / ppm, z: c.z - dy / ppm }));
-                }}
-                onMouseUp={(e) => {
-                  const wasClick = dragRef.current.active && !dragRef.current.moved;
-                  dragRef.current.active = false;
-                  if (wasClick && fullMapCanvasRef.current) {
-                    const rect = fullMapCanvasRef.current.getBoundingClientRect();
-                    const scaleX = fullMapCanvasRef.current.width / Math.max(1, rect.width);
-                    const scaleY = fullMapCanvasRef.current.height / Math.max(1, rect.height);
-                    const sx = (e.clientX - rect.left) * scaleX;
-                    const sy = (e.clientY - rect.top) * scaleY;
-                    const ppm = (activeLocation === 'BETUAH' ? 4.8 : 3.2) * mapZoom;
-                    const wx = mapCenter.x + (sx - fullMapCanvasRef.current.width * 0.5) / ppm;
-                    const wz = mapCenter.z + (sy - fullMapCanvasRef.current.height * 0.5) / ppm;
-                    setSelectedLegendId(null);
-                    setWaypoint({ x: wx, z: wz, label: 'Titik GPS' });
-                  }
-                }}
-                onMouseLeave={() => {
-                  dragRef.current.active = false;
-                }}
-                onWheel={(e) => {
-                  e.preventDefault();
-                  setMapZoom((z) =>
-                    Math.max(0.6, Math.min(2.8, +(z + (e.deltaY < 0 ? 0.18 : -0.18)).toFixed(2)))
-                  );
-                }}
-              >
-                <canvas
-                  ref={fullMapCanvasRef}
-                  width={760}
-                  height={560}
-                  className="block w-full h-full object-cover"
-                />
-                <div className="pointer-events-none absolute bottom-2.5 left-3 flex flex-wrap items-center gap-2">
-                  <span className="px-2 py-1 rounded-[2px] bg-[#07090d]/88 border border-white/10 text-[10px] app-mono text-[#94a3b8]">
-                    Drag geser · Scroll zoom · Klik peta pasang GPS
-                  </span>
-                  {liveTelemetry && (
-                    <span className="px-2 py-1 rounded-[2px] bg-[#07090d]/88 border border-white/10 text-[10px] app-mono text-[#cbd5e1] tabular-nums">
-                      X {Math.round(liveTelemetry.x)} · Z {Math.round(liveTelemetry.z)}
-                    </span>
+              {/* Search Input + Category Segmented Filter */}
+              <div className="p-2.5 space-y-2 border-b border-white/10 bg-[#121720]">
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#a3b1c6]"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={legendSearch}
+                    onChange={(e) => setLegendSearch(e.target.value)}
+                    placeholder="Cari gedung, kafe, halte..."
+                    aria-label="Cari lokasi di peta"
+                    className="w-full min-h-[36px] pl-8 pr-7 py-1.5 rounded-[2px] bg-[#0b0f15] border border-white/14 text-xs text-[#e8ecf2] placeholder:text-[#94a3b8] focus-visible:outline-none focus-visible:border-[#f59e0b] focus-visible:ring-1 focus-visible:ring-[#f59e0b]"
+                  />
+                  {legendSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setLegendSearch('')}
+                      aria-label="Hapus pencarian"
+                      className="cursor-pointer absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-[2px] text-[#a3b1c6] hover:text-[#e8ecf2]"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
                   )}
                 </div>
-              </div>
 
-              {/* Legend Panel */}
-              <div
-                data-testid="gta-map-legend"
-                className="w-full md:w-76 shrink-0 bg-[#080a0e] border-t md:border-t-0 md:border-l border-white/12 flex flex-col min-h-0 max-h-[44%] md:max-h-none"
-              >
-                <div className="px-3.5 py-2 bg-[#0c0f15] border-b border-white/10 flex items-center justify-between">
-                  <span className="text-[11px] app-display font-bold tracking-[0.14em] text-[#f4f5f7] uppercase">
-                    LEGEND
-                  </span>
-                  <span className="app-mono text-[10px] tabular-nums text-[#64748b]">
-                    {filteredLegendItems.length} LOKASI
-                  </span>
-                </div>
-
-                {/* Category Filter Bar */}
                 {activeLocation !== 'BETUAH' && (
-                  <div className="px-2.5 py-1.5 border-b border-white/10 flex items-center gap-1 bg-[#090c11]">
+                  <div
+                    role="group"
+                    aria-label="Filter kategori lokasi"
+                    className="grid grid-cols-4 gap-1"
+                  >
                     {LEGEND_CATEGORY_TABS.map((tab) => {
                       const active = legendCategory === tab.value;
                       return (
                         <button
                           key={tab.value}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => setLegendCategory(tab.value)}
-                          className={`flex-1 py-1 rounded-[2px] text-[10px] font-semibold transition-colors ${
+                          className={`cursor-pointer min-h-[32px] py-1 px-1.5 rounded-[2px] text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] ${
                             active
-                              ? 'bg-white/14 text-white'
-                              : 'text-[#8b95a5] hover:text-white hover:bg-white/6'
+                              ? 'bg-[#f59e0b] text-[#0e1218]'
+                              : 'bg-[#171e2a] text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-[#1f2837]'
                           }`}
                         >
                           {tab.label}
@@ -1736,25 +1987,31 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                     })}
                   </div>
                 )}
+              </div>
 
-                {/* Player & Waypoint Key */}
-                <div className="px-3.5 py-1.5 border-b border-white/10 flex items-center justify-between text-[10px] app-mono text-[#94a3b8] bg-[#0a0d13]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block w-2.5 h-2.5 bg-white [clip-path:polygon(50%_0%,100%_100%,50%_75%,0%_100%)]" />
-                    Posisi Kamu
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block w-2 h-2 rotate-45 bg-[#f59e0b]" />
-                    GPS
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#38bdf8] border border-black" />
-                    Pemain
-                  </span>
-                </div>
-
-                <div className="flex-1 overflow-y-auto divide-y divide-white/6">
-                  {filteredLegendItems.map((item) => {
+              {/* Scrollable Directory List with Genuine Empty State */}
+              <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06]">
+                {filteredLegendItems.length === 0 ? (
+                  <div className="px-4 py-8 text-center space-y-2.5">
+                    <p className="text-xs font-medium text-[#e8ecf2]">
+                      Tidak ada lokasi cocok untuk "{legendSearch.trim()}".
+                    </p>
+                    <p className="text-[11px] text-[#a3b1c6]">
+                      Coba kata kunci lain atau tampilkan semua kategori.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLegendSearch('');
+                        setLegendCategory('ALL');
+                      }}
+                      className="cursor-pointer inline-flex items-center justify-center min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#1a2230] hover:bg-[#242f42] border border-white/15 text-xs font-semibold text-[#e8ecf2] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+                    >
+                      Tampilkan Semua Lokasi
+                    </button>
+                  </div>
+                ) : (
+                  filteredLegendItems.map((item) => {
                     const isSelected = selectedLegendId === item.id;
                     const distM = liveTelemetry
                       ? Math.round(Math.hypot(item.x - liveTelemetry.x, item.z - liveTelemetry.z))
@@ -1764,49 +2021,203 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                         key={item.id}
                         type="button"
                         aria-pressed={isSelected}
+                        onMouseEnter={() => setHoveredLegendId(item.id)}
+                        onMouseLeave={() =>
+                          setHoveredLegendId((prev) => (prev === item.id ? null : prev))
+                        }
                         onClick={() => {
                           setSelectedLegendId(item.id);
                           setMapCenter({ x: item.x, z: item.z });
                           setMapZoom((z) => Math.max(z, 1.35));
                           setWaypoint({ x: item.x, z: item.z, label: item.title });
                         }}
-                        className={`w-full text-left px-3.5 py-2 flex items-center gap-2.5 transition-colors ${
-                          isSelected
-                            ? 'bg-white/10 border-l-2 border-[#f59e0b]'
-                            : 'hover:bg-white/5 border-l-2 border-transparent'
+                        className={`cursor-pointer w-full min-h-[48px] text-left px-3.5 py-2.5 flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b] ${
+                          isSelected ? 'bg-[#1a212e]' : 'hover:bg-[#141a24]'
                         }`}
                       >
                         <span
-                          className={`w-5 h-5 shrink-0 inline-flex items-center justify-center text-[8.5px] font-extrabold text-white border border-black/70 ${
+                          className={`w-5 h-5 shrink-0 inline-flex items-center justify-center text-[8.5px] font-extrabold border border-[#0b0e14] ${
                             item.shape === 'circle'
                               ? 'rounded-full'
                               : item.shape === 'diamond'
                                 ? 'rotate-45 rounded-[2px]'
                                 : 'rounded-[2px]'
                           }`}
-                          style={{ backgroundColor: item.color }}
+                          style={{
+                            backgroundColor: isSelected ? '#f59e0b' : item.color,
+                            color: isSelected ? '#0e1218' : '#ffffff',
+                          }}
                         >
                           <span className={item.shape === 'diamond' ? '-rotate-45' : ''}>
                             {item.label}
                           </span>
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="text-[11px] font-bold text-[#f4f5f7] truncate">
+                          <div
+                            className={`text-xs font-semibold truncate ${
+                              isSelected ? 'text-[#fbbf24]' : 'text-[#e8ecf2]'
+                            }`}
+                          >
                             {item.title}
                           </div>
-                          <div className="text-[9.5px] text-[#8b95a5] truncate">
+                          <div className="text-[11px] text-[#a3b1c6] truncate mt-0.5">
                             {item.subtitle}
                           </div>
                         </div>
                         {distM !== null && (
-                          <span className="app-mono text-[10px] font-semibold tabular-nums text-[#cbd5e1] shrink-0">
+                          <span className="app-mono text-[11px] font-medium tabular-nums text-[#a3b1c6] shrink-0">
                             {distM}m
                           </span>
                         )}
                       </button>
                     );
-                  })}
+                  })
+                )}
+              </div>
+
+              {/* Compact Symbol Key Footer */}
+              <div className="px-3.5 py-2 border-t border-white/10 bg-[#0b0f15] flex items-center justify-between text-[11px] text-[#a3b1c6]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2.5 h-2.5 bg-white [clip-path:polygon(50%_0%,100%_100%,50%_75%,0%_100%)]" />
+                  Kamu
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2 h-2 rotate-45 bg-[#f59e0b]" />
+                  GPS
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#38bdf8] border border-[#0b0e14]" />
+                  Pemain
+                </span>
+              </div>
+            </aside>
+          )}
+
+          {/* Mobile-only Compact Map Zoom & Recenter Controls (avoids bottom directory drawer) */}
+          <div className="pointer-events-auto md:hidden absolute top-[76px] right-3 z-20 flex flex-col rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)] divide-y divide-white/10">
+            <button
+              type="button"
+              onClick={() => setMapZoom((z) => Math.min(3.0, +(z + 0.25).toFixed(2)))}
+              aria-label="Perbesar Peta Mobile"
+              className="cursor-pointer min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#e8ecf2] active:bg-white/10"
+            >
+              <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMapZoom((z) => Math.max(0.55, +(z - 0.25).toFixed(2)))}
+              aria-label="Perkecil Peta Mobile"
+              className="cursor-pointer min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#e8ecf2] active:bg-white/10"
+            >
+              <Minus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const t = getPlayerTelemetry();
+                if (t) setMapCenter({ x: t.x, z: t.z });
+                setMapZoom(1.15);
+                setSelectedLegendId(null);
+              }}
+              aria-label="Pusatkan Peta ke Posisi Saya"
+              className="cursor-pointer min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#f59e0b] active:bg-white/10"
+            >
+              <Crosshair className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Bottom-Right Map Instrument Bar: Scale, Compass, Zoom & Camera Actions */}
+          <div className="pointer-events-none hidden md:flex flex-col items-end gap-2 absolute bottom-4 right-4 z-20">
+            {/* Hover Pin Readout (only shown when hovering a landmark pin) */}
+            {activeHoverItem && liveTelemetry && (
+              <div className="px-3 py-2 rounded-[2px] bg-[#0e1218] border border-white/15 shadow-[0_8px_24px_rgba(4,6,10,0.55)] text-right">
+                <div className="text-xs font-semibold text-[#e8ecf2]">{activeHoverItem.title}</div>
+                <div className="text-[11px] text-[#a3b1c6] mt-0.5">
+                  {CATEGORY_VISUALS[activeHoverItem.category].label} ·{' '}
+                  <span className="app-mono tabular-nums text-[#fbbf24]">
+                    {Math.round(
+                      Math.hypot(activeHoverItem.x - liveTelemetry.x, activeHoverItem.z - liveTelemetry.z)
+                    )}
+                    m
+                  </span>
                 </div>
+              </div>
+            )}
+
+            <div className="pointer-events-auto flex items-center gap-2">
+              {/* Dynamic Cartographic Scale & North Indicator */}
+              <div className="flex items-center gap-3 px-3 min-h-[38px] rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)]">
+                <span className="app-mono text-[11px] font-bold text-[#e8ecf2]" title="Utara di atas">
+                  U ↑
+                </span>
+                <span aria-hidden="true" className="h-3.5 w-[1px] bg-white/15" />
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-1.5 border-x border-b border-[#e8ecf2]/80"
+                    style={{ width: Math.max(36, Math.min(130, scaleBarPx)) }}
+                  />
+                  <span className="app-mono text-[11px] tabular-nums text-[#a3b1c6]">
+                    {scaleMeters}m
+                  </span>
+                </div>
+              </div>
+
+              {/* Zoom & View Toolbar */}
+              <div className="flex items-center rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)] divide-x divide-white/10">
+                <button
+                  type="button"
+                  onClick={() => setMapZoom((z) => Math.max(0.55, +(z - 0.25).toFixed(2)))}
+                  aria-label="Perkecil Peta"
+                  title="Perkecil peta (-)"
+                  className="cursor-pointer min-w-[38px] min-h-[38px] inline-flex items-center justify-center text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-white/8 transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b]"
+                >
+                  <Minus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+                <span className="app-mono text-[11px] tabular-nums text-[#e8ecf2] px-2.5 min-w-[48px] text-center">
+                  {Math.round(mapZoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMapZoom((z) => Math.min(3.0, +(z + 0.25).toFixed(2)))}
+                  aria-label="Perbesar Peta"
+                  title="Perbesar peta (+)"
+                  className="cursor-pointer min-w-[38px] min-h-[38px] inline-flex items-center justify-center text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-white/8 transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b]"
+                >
+                  <Plus className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const t = getPlayerTelemetry();
+                    if (t) setMapCenter({ x: t.x, z: t.z });
+                    setMapZoom(1.15);
+                    setSelectedLegendId(null);
+                  }}
+                  title="Pusatkan ke posisi pemain (Home)"
+                  className="cursor-pointer min-h-[38px] px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#e8ecf2] hover:bg-white/8 transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b]"
+                >
+                  <Crosshair className="w-3.5 h-3.5 text-[#f59e0b]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Posisi Saya</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeLocation === 'BETUAH') {
+                      setMapCenter({ x: 75, z: 4 });
+                      setMapZoom(0.95);
+                    } else {
+                      setMapCenter({ x: -34 + DIPATI_UKUR_SHIFT_X, z: -102 });
+                      setMapZoom(0.62);
+                    }
+                    setSelectedLegendId(null);
+                  }}
+                  title="Tampilkan seluruh koridor peta"
+                  className="cursor-pointer min-h-[38px] px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-white/8 transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b]"
+                >
+                  <Scan className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Seluruh Peta</span>
+                </button>
               </div>
             </div>
           </div>

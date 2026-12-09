@@ -56,9 +56,102 @@ export interface ParkedMotorcycleEntry {
 
 let nextParkedBikeSeq = 0;
 const parkedMotorcycleRegistry = new Map<string, ParkedMotorcycleEntry>();
+const _parkedBikePos = new THREE.Vector3();
+const _parkedBikeQuat = new THREE.Quaternion();
+const _parkedBikeFwd = new THREE.Vector3();
+
+function isObjectWorldVisible(obj: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
 
 export function getParkedMotorcycles(): ParkedMotorcycleEntry[] {
   return Array.from(parkedMotorcycleRegistry.values());
+}
+
+/**
+ * Resolves a driving car or motorcycle's exact 2D OBB against all visible, non-taken
+ * static parked NPC motorcycles (Kampus Dago, Betuah, Jl. Dipati Ukur, Raden Patah)
+ * using a 5.5m broadphase distance cull and optional vertical groundY band.
+ */
+export function resolveCarObbAgainstWorldParkedMotorcycles<
+  T extends { x: number; z: number; yaw: number; halfWidth: number; halfLength: number }
+>(
+  vehicle: T,
+  obbResolver: (a: T, b: T) => { hit: boolean; pushX: number; pushZ: number },
+  vehicleGroundY?: number,
+  bikeHalfWidth = 0.36,
+  bikeHalfLength = 0.86
+): {
+  x: number;
+  z: number;
+  blocked: boolean;
+  hitBikeId: string | null;
+  hitBikeX: number;
+  hitBikeZ: number;
+  hitBikeYaw: number;
+} {
+  let rx = vehicle.x;
+  let rz = vehicle.z;
+  let blocked = false;
+  let hitBikeId: string | null = null;
+  let hitBikeX = 0;
+  let hitBikeZ = 0;
+  let hitBikeYaw = 0;
+  const broadphaseSq = 5.5 * 5.5;
+
+  for (const entry of parkedMotorcycleRegistry.values()) {
+    if (entry.taken || !isObjectWorldVisible(entry.bikeRoot)) continue;
+
+    entry.bikeRoot.updateWorldMatrix(true, false);
+    entry.bikeRoot.getWorldPosition(_parkedBikePos);
+    if (vehicleGroundY !== undefined && Math.abs(vehicleGroundY - _parkedBikePos.y) > 1.8) {
+      continue;
+    }
+    const dx = rx - _parkedBikePos.x;
+    const dz = rz - _parkedBikePos.z;
+    if (dx * dx + dz * dz > broadphaseSq) continue;
+
+    // Parked bikeRoot faces local +Z -> convert to -Z-forward driving yaw
+    entry.bikeRoot.getWorldQuaternion(_parkedBikeQuat);
+    _parkedBikeFwd.set(0, 0, 1).applyQuaternion(_parkedBikeQuat);
+    const bikeYaw = Math.atan2(-_parkedBikeFwd.x, -_parkedBikeFwd.z);
+
+    const res = obbResolver(
+      { ...vehicle, x: rx, z: rz },
+      {
+        ...vehicle,
+        x: _parkedBikePos.x,
+        z: _parkedBikePos.z,
+        yaw: bikeYaw,
+        halfWidth: bikeHalfWidth,
+        halfLength: bikeHalfLength,
+      }
+    );
+    if (res.hit) {
+      rx += res.pushX;
+      rz += res.pushZ;
+      blocked = true;
+      hitBikeId = entry.id;
+      hitBikeX = _parkedBikePos.x;
+      hitBikeZ = _parkedBikePos.z;
+      hitBikeYaw = bikeYaw;
+    }
+  }
+
+  return {
+    x: rx,
+    z: rz,
+    blocked,
+    hitBikeId,
+    hitBikeX,
+    hitBikeZ,
+    hitBikeYaw,
+  };
 }
 
 export function getParkedMotorcycleById(id: string): ParkedMotorcycleEntry | undefined {

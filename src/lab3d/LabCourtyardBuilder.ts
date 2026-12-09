@@ -78,6 +78,7 @@ import {
   type TrafficCollisionResult,
   type TrafficFrameResult,
   type TrafficPlayerInput,
+  type TrafficVehicleObstacle,
 } from './StreetTrafficSystem';
 import type { CarObb2D } from './DrivableCarController';
 
@@ -99,7 +100,8 @@ export interface LabCourtyardHandle {
     courtyardWcDoorsOpen?: readonly boolean[],
     hitsRadioStation?: number,
     playerTrafficInput?: TrafficPlayerInput,
-    renderDistance?: number
+    renderDistance?: number,
+    vehicleObstacles?: readonly TrafficVehicleObstacle[]
   ) => TrafficFrameResult | undefined;
   resolveTrafficCollision: (
     x: number,
@@ -4520,7 +4522,8 @@ export function buildLabCourtyard(
     courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
     hitsRadioStation = 0,
     playerTrafficInput?: TrafficPlayerInput,
-    renderDistance = 100
+    renderDistance = 100,
+    vehicleObstacles?: readonly TrafficVehicleObstacle[]
   ): TrafficFrameResult | undefined => {
     const blend = THREE.MathUtils.clamp(outdoorBlend, 0, 1);
     const timeSec = nowMs * 0.001;
@@ -4603,7 +4606,13 @@ export function buildLabCourtyard(
       }
       dagoToUnikom.update(dtSec, timeSec, outdoorVisible, false, playerTrafficInput, renderDistance);
       const crossingPeds = livingWorld.getRoadCrossingPedestrians();
-      trafficResult = stepStreetTraffic(allTrafficAgents, dtSec, playerTrafficInput, crossingPeds);
+      trafficResult = stepStreetTraffic(
+        allTrafficAgents,
+        dtSec,
+        playerTrafficInput,
+        crossingPeds,
+        vehicleObstacles
+      );
       if (blend >= 0.05 && kampusInnerGroup.visible) {
         driftingLeaves.update(dtSec, timeSec);
         betuahPortal.update(timeSec, 1.0);

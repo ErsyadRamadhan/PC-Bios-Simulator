@@ -121,6 +121,34 @@ export interface TrafficPlayerInput {
   groundY: number;
   z: number;
   isRagdoll: boolean;
+  /** True when the player is currently driving a car or riding a motorcycle (handled via full vehicle OBB) */
+  inVehicle?: boolean;
+}
+
+export interface TrafficVehicleObstacle {
+  id: string;
+  x: number;
+  z: number;
+  y: number;
+  /** Driving yaw in radians where forward = (-sin(yaw), -cos(yaw)) */
+  yaw: number;
+  halfWidth: number;
+  halfLength: number;
+  isCar: boolean;
+  /** True when local player is currently inside/riding this vehicle */
+  isPlayerOccupied?: boolean;
+  /** Current scalar speed (m/s) if moving */
+  speed?: number;
+}
+
+export interface TrafficObstacleImpactEvent {
+  obstacleId: string;
+  isPlayerOccupied: boolean;
+  isCarObstacle: boolean;
+  agent: TrafficAgent;
+  impactSpeed: number;
+  contactX: number;
+  contactZ: number;
 }
 
 export interface TrafficPedestrianInput {
@@ -176,6 +204,7 @@ export interface TrafficFrameResult {
   nearestCar: NearestVehicleAudioSample | null;
   nearestMotor: NearestVehicleAudioSample | null;
   passBy: TrafficPassByEvent | null;
+  obstacleImpacts?: TrafficObstacleImpactEvent[];
 }
 
 export interface TrafficCollisionResult {
@@ -660,10 +689,21 @@ function stepDownedMotorcyclist(agent: TrafficAgent, dtSec: number): void {
   syncDismountedRiderTransform(agent, walkBobY);
 }
 
+function computeObbAabbHalfExtents(
+  obs: Pick<TrafficVehicleObstacle, 'yaw' | 'halfWidth' | 'halfLength'>
+): { halfX: number; halfZ: number } {
+  const cY = Math.abs(Math.cos(obs.yaw));
+  const sY = Math.abs(Math.sin(obs.yaw));
+  return {
+    halfX: obs.halfWidth * cY + obs.halfLength * sY,
+    halfZ: obs.halfLength * cY + obs.halfWidth * sY,
+  };
+}
+
 /**
  * Checks whether a candidate lateral position `candidateX` is safely inside road
- * curbs and free of same-direction, oncoming, or player collisions over the
- * requested longitudinal window `[ -checkBackZ, +checkFrontZ ]` along `self.dirZ`.
+ * curbs and free of same-direction, oncoming, pedestrian, parked-vehicle, or player
+ * collisions over the requested longitudinal window `[ -checkBackZ, +checkFrontZ ]` along `self.dirZ`.
  */
 function isLaneCorridorClear(
   agents: readonly TrafficAgent[],
@@ -673,7 +713,8 @@ function isLaneCorridorClear(
   checkFrontZ: number,
   player?: TrafficPlayerInput,
   requireClearOfPlayer = false,
-  pedestrians?: readonly TrafficPedestrianInput[]
+  pedestrians?: readonly TrafficPedestrianInput[],
+  vehicleObstacles?: readonly TrafficVehicleObstacle[]
 ): boolean {
   const self = agents[selfIndex];
   const minRoadX = (self.roadMinX ?? DEFAULT_ROAD_MIN_X) + self.halfWidth;
@@ -707,6 +748,23 @@ function isLaneCorridorClear(
         Math.abs(ped.x - candidateX) < self.halfWidth + pedR + 0.65
       ) {
         return false;
+      }
+    }
+  }
+
+  if (vehicleObstacles && vehicleObstacles.length > 0) {
+    const selfY = self.root.position.y;
+    for (let v = 0; v < vehicleObstacles.length; v += 1) {
+      const obs = vehicleObstacles[v];
+      if (Math.abs(obs.y - selfY) > 1.8) continue;
+      const { halfX, halfZ } = computeObbAabbHalfExtents(obs);
+      if (Math.abs(obs.x - candidateX) < self.halfWidth + halfX + 0.36) {
+        let obsForward = (obs.z - az) * self.dirZ;
+        if (obsForward > loopLen * 0.5) obsForward -= loopLen;
+        if (obsForward < -loopLen * 0.5) obsForward += loopLen;
+        if (obsForward > -(checkBackZ + halfZ) && obsForward < checkFrontZ + halfZ) {
+          return false;
+        }
       }
     }
   }
@@ -883,17 +941,19 @@ export function stepStreetTraffic(
   agents: readonly TrafficAgent[],
   dtSec: number,
   player?: TrafficPlayerInput,
-  pedestrians?: readonly TrafficPedestrianInput[]
+  pedestrians?: readonly TrafficPedestrianInput[],
+  vehicleObstacles?: readonly TrafficVehicleObstacle[]
 ): TrafficFrameResult {
   const clampedDt = Math.min(0.08, Math.max(0, dtSec));
   const horns: TrafficHornEvent[] = [];
+  const obstacleImpacts: TrafficObstacleImpactEvent[] = [];
   let hit: TrafficHitEvent | null = null;
   let nearestCar: NearestVehicleAudioSample | null = null;
   let nearestMotor: NearestVehicleAudioSample | null = null;
   let passBy: TrafficPassByEvent | null = null;
 
   const playerOnRoad = Boolean(player && player.groundY < 1.55);
-  const canTriggerNewHit = Boolean(playerOnRoad && player && !player.isRagdoll);
+  const canTriggerNewHit = Boolean(playerOnRoad && player && !player.isRagdoll && !player.inVehicle);
 
   for (let i = 0; i < agents.length; i += 1) {
     const a = agents[i];
@@ -927,13 +987,15 @@ export function stepStreetTraffic(
     let targetSpeed = a.cruiseSpeed;
     let blockedByPlayer = false;
     let blockedByPedestrian = false;
+    let blockedByObstacle = false;
     let blockedByTraffic = false;
+    let minObstacleBumperGap = Infinity;
 
     const az = a.root.position.z;
     const ax = a.root.position.x;
 
-    // 1. Check if player (standing or ragdolled) is in front of or in contact with this vehicle
-    if (playerOnRoad && player) {
+    // 1. Check if on-foot player (standing or ragdolled) is in front of or in contact with this vehicle
+    if (playerOnRoad && player && !player.inVehicle) {
       const lateralDist = Math.abs(player.x - ax);
       const forwardDist = (player.z - az) * a.dirZ;
       const inHitHull =
@@ -1067,7 +1129,9 @@ export function stepStreetTraffic(
                   a.halfLength + 1.8,
                   a.halfLength + 9.0,
                   player,
-                  true
+                  true,
+                  pedestrians,
+                  vehicleObstacles
                 )
               ) {
                 a.maneuver = 'AVOID_PLAYER';
@@ -1122,10 +1186,6 @@ export function stepStreetTraffic(
       blockedByPlayer = true;
     }
 
-    if (!blockedByPlayer) {
-      a.blockedTimeSec = Math.max(0, a.blockedTimeSec - clampedDt * 1.6);
-    }
-
     // 1B. Yield smoothly & brake for crossing campus/street pedestrians ahead in lane
     if (pedestrians && pedestrians.length > 0) {
       for (let pIdx = 0; pIdx < pedestrians.length; pIdx += 1) {
@@ -1163,19 +1223,128 @@ export function stepStreetTraffic(
       }
     }
 
-    // While passing beside the player in AVOID_PLAYER mode, keep cautious realistic passing speed
+    // 1C. Yield smoothly, brake, honk & adaptively swerve around parked/occupied player cars & motorcycles
+    if (vehicleObstacles && vehicleObstacles.length > 0) {
+      const selfY = a.root.position.y;
+      const roadCenterX =
+        ((a.roadMinX ?? DEFAULT_ROAD_MIN_X) + (a.roadMaxX ?? DEFAULT_ROAD_MAX_X)) * 0.5;
+      const ownSideSign = a.laneX >= roadCenterX ? 1 : -1;
+
+      for (let vIdx = 0; vIdx < vehicleObstacles.length; vIdx += 1) {
+        const obs = vehicleObstacles[vIdx];
+        if (Math.abs(obs.y - selfY) > 1.8) continue;
+        const { halfX, halfZ } = computeObbAabbHalfExtents(obs);
+        const latDist = Math.abs(obs.x - ax);
+        const fwdDist = (obs.z - az) * a.dirZ;
+        const bumperGap = fwdDist - a.halfLength - halfZ;
+
+        if (
+          latDist < a.halfWidth + halfX + 0.42 &&
+          bumperGap > -2.0 &&
+          bumperGap < 15.0 + a.currentSpeed * 0.85
+        ) {
+          if (bumperGap < minObstacleBumperGap) {
+            minObstacleBumperGap = bumperGap;
+          }
+          blockedByObstacle = true;
+          if (bumperGap < 7.5) {
+            a.blockedTimeSec += clampedDt;
+          }
+
+          if (bumperGap <= 1.6) {
+            targetSpeed = 0;
+            if (bumperGap <= 0.45 && a.currentSpeed < 2.2) {
+              a.currentSpeed = 0;
+            }
+          } else {
+            const yieldRatio = THREE.MathUtils.clamp((bumperGap - 1.6) / 9.5, 0, 1);
+            targetSpeed = Math.min(targetSpeed, a.cruiseSpeed * yieldRatio * 0.68);
+          }
+
+          const nearPlayerForHorn =
+            obs.isPlayerOccupied ||
+            (player ? Math.hypot(player.x - ax, player.z - az) < 32 : false);
+          if (bumperGap < 7.5 && nearPlayerForHorn && a.hornCooldownSec <= 0) {
+            horns.push({
+              x: ax,
+              z: az,
+              isMotorcycle: a.kind === 'MOTOR',
+              urgent: bumperGap < 2.5 && a.currentSpeed > 2.0,
+            });
+            a.hornCooldownSec = 2.1 + hashCooldownOffset(a.id) * 1.4;
+          }
+
+          const swervePatienceSec = a.kind === 'MOTOR' ? 0.95 : 1.75;
+          if (
+            a.maneuver === 'CRUISE' &&
+            a.blockedTimeSec >= swervePatienceSec &&
+            bumperGap > 0.55
+          ) {
+            const passOffset = halfX + a.halfWidth + 0.72;
+            const candRight = obs.x + passOffset;
+            const candLeft = obs.x - passOffset;
+            const scoreCandidate = (cx: number): number => {
+              const onOwnSide = (cx - roadCenterX) * ownSideSign >= 0 ? 0 : 3.2;
+              return onOwnSide + Math.abs(cx - ax);
+            };
+            const orderedCands =
+              scoreCandidate(candRight) <= scoreCandidate(candLeft)
+                ? [candRight, candLeft]
+                : [candLeft, candRight];
+
+            for (const candX of orderedCands) {
+              if (
+                isLaneCorridorClear(
+                  agents,
+                  i,
+                  candX,
+                  a.halfLength + 1.8,
+                  a.halfLength + halfZ + 8.5,
+                  player,
+                  !player?.inVehicle,
+                  pedestrians,
+                  vehicleObstacles
+                )
+              ) {
+                a.maneuver = 'AVOID_PLAYER';
+                a.targetLaneX = candX;
+                a.maneuverHoldSec = 1.9;
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (!blockedByPlayer && !blockedByObstacle) {
+      a.blockedTimeSec = Math.max(0, a.blockedTimeSec - clampedDt * 1.6);
+    }
+
+    // While passing beside the player or parked vehicle in AVOID_PLAYER mode, keep cautious passing speed
     if (a.maneuver === 'AVOID_PLAYER') {
       targetSpeed = Math.min(targetSpeed, a.kind === 'MOTOR' ? 5.6 : 4.1);
       const passedPlayer =
         !playerOnRoad ||
         !player ||
+        player.inVehicle ||
         (player.z - az) * a.dirZ < -(a.halfLength + 1.8) ||
         Math.hypot(player.x - ax, player.z - az) > 12.0;
 
       if (
         passedPlayer &&
         (a.maneuverHoldSec ?? 0) <= 0 &&
-        isLaneCorridorClear(agents, i, a.laneX, a.halfLength + 2.2, a.halfLength + 6.5, player, true)
+        isLaneCorridorClear(
+          agents,
+          i,
+          a.laneX,
+          a.halfLength + 2.2,
+          a.halfLength + 6.5,
+          player,
+          !player?.inVehicle,
+          pedestrians,
+          vehicleObstacles
+        )
       ) {
         a.maneuver = 'CRUISE';
         a.targetLaneX = a.laneX;
@@ -1243,6 +1412,7 @@ export function stepStreetTraffic(
     const openRoadClear =
       !blockedByPlayer &&
       !blockedByPedestrian &&
+      !blockedByObstacle &&
       !blockedByTraffic &&
       a.maneuver !== 'AVOID_PLAYER' &&
       minAheadBumperGap > openRoadThreshold &&
@@ -1261,7 +1431,13 @@ export function stepStreetTraffic(
     const prevBurst = a.speedBurstMultiplier ?? 1.0;
     a.speedBurstMultiplier =
       prevBurst + (desiredBurst - prevBurst) * Math.min(1, clampedDt * (openRoadClear ? 1.4 : 3.2));
-    if (!blockedByPlayer && !blockedByPedestrian && !blockedByTraffic && a.maneuver !== 'AVOID_PLAYER') {
+    if (
+      !blockedByPlayer &&
+      !blockedByPedestrian &&
+      !blockedByObstacle &&
+      !blockedByTraffic &&
+      a.maneuver !== 'AVOID_PLAYER'
+    ) {
       targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * a.speedBurstMultiplier);
     }
     a.isSpeeding = openRoadClear && a.speedBurstMultiplier > 1.15;
@@ -1272,6 +1448,7 @@ export function stepStreetTraffic(
       a.kind === 'MOTOR' &&
       !blockedByPlayer &&
       !blockedByPedestrian &&
+      !blockedByObstacle &&
       a.maneuver === 'CRUISE' &&
       (a.overtakeCooldownSec ?? 0) <= 0 &&
       leadBlockingVehicle &&
@@ -1298,8 +1475,9 @@ export function stepStreetTraffic(
             a.halfLength + 2.4,
             b.halfLength + 11.5,
             player,
-            true,
-            pedestrians
+            !player?.inVehicle,
+            pedestrians,
+            vehicleObstacles
           )
         ) {
           a.maneuver = 'OVERTAKE';
@@ -1312,7 +1490,7 @@ export function stepStreetTraffic(
 
     if (a.maneuver === 'OVERTAKE') {
       // Sporty overtake throttle surge while clear ahead
-      if (!blockedByPlayer && !blockedByPedestrian && !blockedByTraffic) {
+      if (!blockedByPlayer && !blockedByPedestrian && !blockedByObstacle && !blockedByTraffic) {
         targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * 1.24);
       }
       // Once hold window completes & home lane is clear, merge smoothly back into home lane
@@ -1325,8 +1503,9 @@ export function stepStreetTraffic(
           a.halfLength + 2.6,
           a.halfLength + 6.5,
           player,
-          true,
-          pedestrians
+          !player?.inVehicle,
+          pedestrians,
+          vehicleObstacles
         )
       ) {
         a.maneuver = 'CRUISE';
@@ -1362,7 +1541,7 @@ export function stepStreetTraffic(
     // 4. Smooth acceleration / emergency braking physics
     const isBraking = targetSpeed < a.currentSpeed - 0.15;
     const rate = isBraking
-      ? blockedByPlayer || blockedByPedestrian
+      ? blockedByPlayer || blockedByPedestrian || blockedByObstacle
         ? 15.5
         : 11.5
       : a.hasKnalpotBrong && a.isSpeeding
@@ -1378,10 +1557,17 @@ export function stepStreetTraffic(
       a.currentSpeed = Math.max(targetSpeed, a.currentSpeed - rate * clampedDt);
     }
 
-    // Hard solid bumper clamp: never advance closer than 1.25m behind the vehicle ahead
+    // Hard solid bumper clamp: never advance closer than 1.25m behind traffic ahead,
+    // and never creep closer than 0.65m behind a parked/occupied vehicle obstacle when slow
     let stepDist = a.currentSpeed * clampedDt;
     if (minAheadBumperGap < 1.25 + stepDist) {
       stepDist = Math.max(0, minAheadBumperGap - 1.25);
+      if (stepDist <= 1e-4) {
+        a.currentSpeed = 0;
+      }
+    }
+    if (minObstacleBumperGap < 0.65 + stepDist && a.currentSpeed < 2.2) {
+      stepDist = Math.max(0, minObstacleBumperGap - 0.65);
       if (stepDist <= 1e-4) {
         a.currentSpeed = 0;
       }
@@ -1404,12 +1590,28 @@ export function stepStreetTraffic(
           break;
         }
       }
+      if (!destOccupied && vehicleObstacles && vehicleObstacles.length > 0) {
+        const selfY = a.root.position.y;
+        for (let v = 0; v < vehicleObstacles.length; v += 1) {
+          const obs = vehicleObstacles[v];
+          if (Math.abs(obs.y - selfY) > 1.8) continue;
+          const { halfX, halfZ } = computeObbAabbHalfExtents(obs);
+          if (
+            Math.abs(obs.x - a.laneX) <= a.halfWidth + halfX + 0.5 &&
+            Math.abs(obs.z - wrapDest) <= a.halfLength + halfZ + 3.0
+          ) {
+            destOccupied = true;
+            break;
+          }
+        }
+      }
       if (destOccupied) {
         nextZ = az;
         a.currentSpeed = 0;
         stepDist = 0;
       } else {
         nextZ = wrapDest;
+        nextX = a.laneX;
         a.root.position.x = a.laneX;
         a.targetLaneX = a.laneX;
         a.maneuver = 'CRUISE';
@@ -1432,6 +1634,123 @@ export function stepStreetTraffic(
     );
     a.root.rotation.y = baseYaw + steerYaw;
 
+    // 4B. HARD ZERO-CLIPPING 2D OBB-vs-OBB SAT CLAMP against all parked/occupied player vehicles
+    if (vehicleObstacles && vehicleObstacles.length > 0) {
+      const selfY = a.root.position.y;
+      const agentYaw = a.root.rotation.y + Math.PI;
+      const minRoadX = (a.roadMinX ?? DEFAULT_ROAD_MIN_X) + a.halfWidth;
+      const maxRoadX = (a.roadMaxX ?? DEFAULT_ROAD_MAX_X) - a.halfWidth;
+
+      for (let vIdx = 0; vIdx < vehicleObstacles.length; vIdx += 1) {
+        const obs = vehicleObstacles[vIdx];
+        if (Math.abs(obs.y - selfY) > 1.8) continue;
+        const obsObb: CarObb2D = {
+          x: obs.x,
+          z: obs.z,
+          yaw: obs.yaw,
+          halfWidth: obs.halfWidth,
+          halfLength: obs.halfLength,
+        };
+        const sat = resolveCarObbVsObb(
+          {
+            x: nextX,
+            z: nextZ,
+            yaw: agentYaw,
+            halfWidth: a.halfWidth,
+            halfLength: a.halfLength,
+          },
+          obsObb
+        );
+        if (!sat.hit) continue;
+
+        const impactSpeed = a.currentSpeed;
+        const contactX = obs.x + (nextX - obs.x) * 0.5;
+        const contactZ = obs.z + (nextZ - obs.z) * 0.5;
+
+        if (impactSpeed >= 2.2) {
+          obstacleImpacts.push({
+            obstacleId: obs.id,
+            isPlayerOccupied: Boolean(obs.isPlayerOccupied),
+            isCarObstacle: obs.isCar,
+            agent: a,
+            impactSpeed,
+            contactX,
+            contactZ,
+          });
+          if (obs.isPlayerOccupied && !hit) {
+            const isCarAgent = a.kind !== 'MOTOR';
+            const sideDelta = obs.x - ax;
+            const sideSign = Math.abs(sideDelta) > 0.06 ? Math.sign(sideDelta) : a.dirZ;
+            const forwardThrow =
+              (isCarAgent
+                ? THREE.MathUtils.clamp(impactSpeed * 0.68, 2.4, 5.6)
+                : THREE.MathUtils.clamp(impactSpeed * 0.52, 1.9, 4.2)) * a.dirZ;
+            const lateralThrow =
+              sideSign *
+              (isCarAgent
+                ? THREE.MathUtils.clamp(0.95 + impactSpeed * 0.16, 1.0, 2.1)
+                : THREE.MathUtils.clamp(0.85 + impactSpeed * 0.14, 0.9, 1.8));
+            hit = {
+              impactVelX: lateralThrow,
+              impactVelZ: forwardThrow,
+              speed: impactSpeed,
+              isCar: isCarAgent,
+              vehicleX: ax,
+              vehicleZ: az,
+              pushOutX: obs.x,
+              pushOutZ: obs.z,
+              agentId: a.id,
+              crashCarId: a.crashCarId,
+              hitAgent: a,
+            };
+          }
+        }
+
+        // Revert to previous frame pose if it was clear of obstacle; else depenetrate cleanly outside OBB
+        const prevSat = resolveCarObbVsObb(
+          {
+            x: ax,
+            z: az,
+            yaw: baseYaw + Math.PI,
+            halfWidth: a.halfWidth,
+            halfLength: a.halfLength,
+          },
+          obsObb
+        );
+        if (!prevSat.hit) {
+          nextX = ax;
+          nextZ = az;
+          a.root.rotation.y = baseYaw;
+        } else {
+          nextX = THREE.MathUtils.clamp(nextX + sat.pushX, minRoadX, maxRoadX);
+          nextZ += sat.pushZ;
+          const recheck = resolveCarObbVsObb(
+            {
+              x: nextX,
+              z: nextZ,
+              yaw: agentYaw,
+              halfWidth: a.halfWidth,
+              halfLength: a.halfLength,
+            },
+            obsObb
+          );
+          if (recheck.hit) {
+            const pushDirZ = Math.sign(az - obs.z) || -a.dirZ;
+            nextZ += pushDirZ * (recheck.overlap + 0.02);
+          }
+        }
+
+        a.currentSpeed = 0;
+        a.lateralVelX = 0;
+        a.postHitStopSec = Math.max(a.postHitStopSec ?? 0, 1.8);
+        a.targetLaneX = nextX;
+        blockedByObstacle = true;
+        stepDist = 0;
+        a.root.position.x = nextX;
+        a.root.position.z = nextZ;
+      }
+    }
+
     // Spin wheels proportionally to real rolled distance
     if (a.wheels && a.wheels.length > 0 && stepDist > 1e-5) {
       const wheelRadius = a.kind === 'MOTOR' ? 0.26 : 0.32;
@@ -1446,7 +1765,8 @@ export function stepStreetTraffic(
     if (a.pitchGroup) {
       const accelDelta = targetSpeed - a.currentSpeed;
       const targetPitch =
-        isBraking || ((blockedByPlayer || blockedByPedestrian) && a.currentSpeed > 0.2)
+        isBraking ||
+        ((blockedByPlayer || blockedByPedestrian || blockedByObstacle) && a.currentSpeed > 0.2)
           ? 0.046
           : accelDelta > 1.2
             ? -0.036
@@ -1468,10 +1788,14 @@ export function stepStreetTraffic(
         Math.sin(a.vibPhase) * (a.currentSpeed < 0.4 ? 0.004 : 0.0024);
     }
 
-    // Illuminate brake taillights when braking or held stopped/creeping for pedestrian/player/traffic
+    // Illuminate brake taillights when braking or held stopped/creeping for pedestrian/player/obstacle/traffic
     const brakeLit =
       isBraking ||
-      ((blockedByPlayer || blockedByPedestrian || blockedByTraffic || (a.postHitStopSec ?? 0) > 0) &&
+      ((blockedByPlayer ||
+        blockedByPedestrian ||
+        blockedByObstacle ||
+        blockedByTraffic ||
+        (a.postHitStopSec ?? 0) > 0) &&
         (a.currentSpeed < 0.85 || targetSpeed < 0.6));
     if (a.brakeLights) {
       for (let bl = 0; bl < a.brakeLights.length; bl += 1) {
@@ -1545,7 +1869,7 @@ export function stepStreetTraffic(
     }
   }
 
-  return { horns, hit, nearestCar, nearestMotor, passBy };
+  return { horns, hit, nearestCar, nearestMotor, passBy, obstacleImpacts };
 }
 
 /**

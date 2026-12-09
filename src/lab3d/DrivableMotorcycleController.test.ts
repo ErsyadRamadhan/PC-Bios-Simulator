@@ -33,6 +33,7 @@ import {
   createReversibleParkedBikeBatch,
   getParkedMotorcycleById,
   getParkedMotorcycles,
+  resolveCarObbAgainstWorldParkedMotorcycles,
   setParkedMotorcycleTaken,
   type OpenSourceBikeVariant,
 } from './OpenSourceMotorcycleLoader';
@@ -691,5 +692,72 @@ describe('DrivableMotorcycleController', () => {
     );
     expect(trafficRes.blocked).toBe(true);
     expect(trafficRes.z).toBeLessThanOrEqual(-30 - 2.15 - MOTORCYCLE_OBB_HALF_LENGTH + 0.01);
+  });
+
+  it('blocks both player cars and player motorcycles from clipping into static parked NPC motorcycles', () => {
+    const bikeMgr = createOpenSourceMotorcycleManager('test-static-parked-bike-obb');
+    const bikeRoot = new THREE.Group();
+    bikeRoot.position.set(18, 0, -22);
+    bikeRoot.rotation.y = Math.PI / 6;
+    const fb = new THREE.Group();
+    bikeRoot.add(fb);
+    bikeMgr.registerSlot({
+      bikeRoot,
+      fallbackGroup: fb,
+      variant: 'MATIC',
+      bodyHex: 0x1e3a8a,
+    });
+
+    // 1. Player car OBB overlapping static parked NPC motorcycle -> cleanly pushed out
+    const carHit = resolveCarObbAgainstWorldParkedMotorcycles(
+      { x: 18.5, z: -22.2, yaw: 0, halfWidth: 0.92, halfLength: 2.18 },
+      resolveCarObbVsObb,
+      0
+    );
+    expect(carHit.blocked).toBe(true);
+    expect(carHit.hitBikeId).toBeTruthy();
+    const carRecheck = resolveCarObbAgainstWorldParkedMotorcycles(
+      { x: carHit.x, z: carHit.z, yaw: 0, halfWidth: 0.92, halfLength: 2.18 },
+      resolveCarObbVsObb,
+      0
+    );
+    expect(carRecheck.blocked).toBe(false);
+
+    // 2. Player motorcycle OBB overlapping static parked NPC motorcycle -> cleanly pushed out
+    const bikeHit = resolveCarObbAgainstWorldParkedMotorcycles(
+      {
+        x: 18.2,
+        z: -22.1,
+        yaw: 0,
+        halfWidth: MOTORCYCLE_OBB_HALF_WIDTH,
+        halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
+      },
+      resolveCarObbVsObb,
+      0
+    );
+    expect(bikeHit.blocked).toBe(true);
+    const bikeRecheck = resolveCarObbAgainstWorldParkedMotorcycles(
+      {
+        x: bikeHit.x,
+        z: bikeHit.z,
+        yaw: 0,
+        halfWidth: MOTORCYCLE_OBB_HALF_WIDTH,
+        halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
+      },
+      resolveCarObbVsObb,
+      0
+    );
+    expect(bikeRecheck.blocked).toBe(false);
+
+    // 3. Taken or hidden parked motorcycle is skipped (no invisible wall)
+    setParkedMotorcycleTaken(carHit.hitBikeId!, true);
+    const takenCheck = resolveCarObbAgainstWorldParkedMotorcycles(
+      { x: 18.0, z: -22.0, yaw: 0, halfWidth: 0.92, halfLength: 2.18 },
+      resolveCarObbVsObb,
+      0
+    );
+    expect(takenCheck.blocked).toBe(false);
+
+    bikeMgr.dispose();
   });
 });

@@ -8,7 +8,9 @@ import {
   stepStreetTraffic,
   type TrafficAgent,
   type TrafficRiderState,
+  type TrafficVehicleObstacle,
 } from './StreetTrafficSystem';
+import { resolveCarObbVsObb } from './DrivableCarController';
 import { TrafficAudioEngine } from '../audio/trafficAudio';
 import { RemoteAvatarManager } from './RemoteAvatarManager';
 import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
@@ -916,5 +918,149 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
       expect(m.riderState).toBe('RIDING');
     }
     living.dispose();
+  });
+
+  it('prevents moving NPC cars and motorcycles from clipping through parked player cars and motorcycles', () => {
+    // 1. Unoccupied player car parked directly in an NPC lane -> NPC car & motor brake cleanly and maintain ZERO OBB overlap
+    const npcCar = makeTrafficAgent({
+      id: 'npc-car-vs-parked-car',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 8.5,
+      currentSpeed: 8.5,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+    });
+    npcCar.root.position.set(-36.5, 1.18, -28);
+
+    const npcMotor = makeTrafficAgent({
+      id: 'npc-motor-vs-parked-bike',
+      kind: 'MOTOR',
+      laneX: -40.5,
+      dirZ: -1,
+      cruiseSpeed: 9.0,
+      currentSpeed: 9.0,
+      halfWidth: 0.36,
+      halfLength: 0.92,
+    });
+    npcMotor.root.position.set(-40.5, 1.18, 22);
+
+    const obstacles: TrafficVehicleObstacle[] = [
+      {
+        id: 'player-parked-car-1',
+        x: -36.5,
+        z: -12,
+        y: 1.18,
+        yaw: 0.25,
+        halfWidth: 0.92,
+        halfLength: 2.18,
+        isCar: true,
+        isPlayerOccupied: false,
+      },
+      {
+        id: 'player-parked-bike-1',
+        x: -40.5,
+        z: 6,
+        y: 1.18,
+        yaw: 0.4,
+        halfWidth: 0.38,
+        halfLength: 0.88,
+        isCar: false,
+        isPlayerOccupied: false,
+      },
+    ];
+
+    let carEverSwerved = false;
+    for (let step = 0; step < 140; step += 1) {
+      stepStreetTraffic([npcCar, npcMotor], 1 / 30, undefined, undefined, obstacles);
+      for (const agent of [npcCar, npcMotor]) {
+        const agentYaw = agent.root.rotation.y + Math.PI;
+        for (const obs of obstacles) {
+          const sat = resolveCarObbVsObb(
+            {
+              x: agent.root.position.x,
+              z: agent.root.position.z,
+              yaw: agentYaw,
+              halfWidth: agent.halfWidth,
+              halfLength: agent.halfLength,
+            },
+            {
+              x: obs.x,
+              z: obs.z,
+              yaw: obs.yaw,
+              halfWidth: obs.halfWidth,
+              halfLength: obs.halfLength,
+            }
+          );
+          expect(sat.hit, `${agent.id} clipped into ${obs.id} on step ${step}`).toBe(false);
+        }
+      }
+      if (npcCar.maneuver === 'AVOID_PLAYER') {
+        carEverSwerved = true;
+      }
+    }
+    expect(carEverSwerved).toBe(true);
+  });
+
+  it('stops moving NPC traffic cleanly outside a stopped/angled player-occupied car OBB with zero penetration', () => {
+    // Fast NPC car right behind a perpendicular (90-deg) player-occupied car -> hits without penetrating inside hull
+    const npcCar = makeTrafficAgent({
+      id: 'npc-car-vs-occupied-car',
+      kind: 'CAR',
+      laneX: -36.5,
+      dirZ: 1,
+      cruiseSpeed: 9.5,
+      currentSpeed: 9.5,
+      halfWidth: 0.92,
+      halfLength: 2.15,
+    });
+    npcCar.root.position.set(-36.5, 1.18, -13.4);
+
+    const occupiedCar: TrafficVehicleObstacle = {
+      id: 'active-player-car',
+      x: -36.5,
+      z: -10.0,
+      y: 1.18,
+      yaw: Math.PI / 2, // perpendicular across lane
+      halfWidth: 0.92,
+      halfLength: 2.18,
+      isCar: true,
+      isPlayerOccupied: true,
+      speed: 0,
+    };
+
+    let sawHit = false;
+    for (let step = 0; step < 30; step += 1) {
+      const res = stepStreetTraffic(
+        [npcCar],
+        1 / 30,
+        { x: occupiedCar.x, groundY: 1.18, z: occupiedCar.z, isRagdoll: false, inVehicle: true },
+        undefined,
+        [occupiedCar]
+      );
+      if (res.hit) sawHit = true;
+
+      const sat = resolveCarObbVsObb(
+        {
+          x: npcCar.root.position.x,
+          z: npcCar.root.position.z,
+          yaw: npcCar.root.rotation.y + Math.PI,
+          halfWidth: npcCar.halfWidth,
+          halfLength: npcCar.halfLength,
+        },
+        {
+          x: occupiedCar.x,
+          z: occupiedCar.z,
+          yaw: occupiedCar.yaw,
+          halfWidth: occupiedCar.halfWidth,
+          halfLength: occupiedCar.halfLength,
+        }
+      );
+      expect(sat.hit, `NPC car penetrated occupied player car on step ${step}`).toBe(false);
+    }
+
+    expect(sawHit).toBe(true);
+    expect(npcCar.currentSpeed).toBe(0);
   });
 });

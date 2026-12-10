@@ -5700,9 +5700,13 @@ export function buildDagoToUnikomStreetCorridor(
   const culledBuildingGroups: THREE.Object3D[] = culledBuildingZones.map((z) => z.group);
   const perBuildingBatches: StaticBatchResult[] = [];
   for (const zone of culledBuildingZones) {
+    const excludeList =
+      zone.group === unikomBuildings.group
+        ? [...dynamicSubtrees, unikomBuildings.basementGroup]
+        : dynamicSubtrees;
     perBuildingBatches.push(
       batchStaticMeshes(zone.group, {
-        excludeSubtrees: dynamicSubtrees,
+        excludeSubtrees: excludeList,
         excludeObjects: interactables,
         batchNamePrefix: `${zone.name}Batch`,
         // Merge color/roughness/metalness-only material variants into shared draw calls (identical shading)
@@ -5710,6 +5714,15 @@ export function buildDagoToUnikomStreetCorridor(
       })
     );
   }
+  // Batch underground B1 Smart Basement separately so occlusion culling hides 100% of underground draw calls outside ramps/B1
+  perBuildingBatches.push(
+    batchStaticMeshes(unikomBuildings.basementGroup, {
+      excludeSubtrees: dynamicSubtrees,
+      excludeObjects: interactables,
+      batchNamePrefix: 'UnikomSmartBasementBatch',
+      mergeByColor: true,
+    })
+  );
 
   // Group multi-material parked GLB motorcycles per building reversibly so taking any bike removes it cleanly
   const bikeLotBatches: ReversibleParkedBikeBatch[] = [];
@@ -5820,13 +5833,16 @@ export function buildDagoToUnikomStreetCorridor(
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         duTrafficGroup.children[i].visible = true;
       }
-      // Shader warmup must still see the underground B1 cars
+      // Shader warmup must still see the underground B1 garage & cars
+      unikomBuildings.basementGroup.visible = true;
       if (basementParkedCarsGroup) basementParkedCarsGroup.visible = true;
     } else {
       // Immediately re-cull far building zones & vehicles after warmup so opening the Lab door never wakes up all 15+ blocks in 1 frame
       for (const zone of culledBuildingZones) {
         zone.group.visible = zone.maxZ >= 0 && zone.minZ <= 80;
       }
+      unikomBuildings.basementGroup.visible = false;
+      if (basementParkedCarsGroup) basementParkedCarsGroup.visible = false;
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
         const child = parkedCarsGroup.children[i];
         if (child === radenPatahBikesGroup) continue;
@@ -5915,20 +5931,26 @@ export function buildDagoToUnikomStreetCorridor(
         const near = !farEastWestFromDu && Math.abs(child.position.z - pz) <= limit;
         if (child.visible !== near) child.visible = near;
       }
-      // Occlusion cull: underground B1 parked cars are only visible through the South IN ramp, North OUT ramp,
-      // Miracle courtyard mossy steps, or from inside B1 — hide them from the Jl. Dipati Ukur roadway & East side.
-      if (basementParkedCarsGroup) {
-        const nearB1 = isNearUnikomBasementOpenings(
-          px,
-          pz,
-          DIPATI_UKUR_SHIFT_X,
-          basementParkedCarsGroup.visible ? 1.5 : 0
-        );
-        if (basementParkedCarsGroup.visible !== nearB1) basementParkedCarsGroup.visible = nearB1;
+      // Occlusion cull: underground B1 garage + parked cars + 3 PointLights are only visible through the South IN ramp,
+      // North OUT ramp, Miracle courtyard mossy steps, or from inside B1 — hide them from Jl. Dipati Ukur roadway & East side.
+      const nearB1 = isNearUnikomBasementOpenings(
+        px,
+        pz,
+        DIPATI_UKUR_SHIFT_X,
+        unikomBuildings.basementGroup.visible ? 5.5 : 3.5
+      );
+      if (unikomBuildings.basementGroup.visible !== nearB1) {
+        unikomBuildings.basementGroup.visible = nearB1;
+      }
+      if (basementParkedCarsGroup && basementParkedCarsGroup.visible !== nearB1) {
+        basementParkedCarsGroup.visible = nearB1;
       }
     }
+    const basementLightsActive =
+      unikomBuildings.group.visible &&
+      (forceAllVisibleForWarmup || !playerPos || unikomBuildings.basementGroup.visible);
     for (let i = 0; i < unikomBuildings.basementLights.length; i += 1) {
-      unikomBuildings.basementLights[i].intensity = unikomBuildings.group.visible
+      unikomBuildings.basementLights[i].intensity = basementLightsActive
         ? basementLightBaseIntensities[i]
         : 0;
     }

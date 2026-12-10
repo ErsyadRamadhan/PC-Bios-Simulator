@@ -28,6 +28,7 @@ export interface UnikomSmartBuildingOptions {
 
 export interface UnikomSmartBuildingHandle {
   group: THREE.Group;
+  basementGroup: THREE.Group;
   basementLight: THREE.PointLight;
   basementLights: THREE.PointLight[];
   smartBasementCarSlots: SmartBasementCarSlot[];
@@ -3712,6 +3713,7 @@ export function buildUnikomSmartBuilding(
 
   return {
     group: smartGroup,
+    basementGroup: smartBasement.group,
     basementLight: bmLight,
     basementLights: smartBasement.basementLights,
     smartBasementCarSlots: smartBasement.carSlots,

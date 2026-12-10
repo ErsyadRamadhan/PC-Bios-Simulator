@@ -756,8 +756,8 @@ export class LabSceneEngine {
   private shadowDirty = true;
   private lastShadowUpdateMs = 0;
   private shadowBurstUntilMs = 0;
-  private lastShadowStateSig = '';
-  private lastDoorShadowSig = '';
+  private lastShadowStateMask = -1;
+  private lastDoorShadowMask = -1;
   private lastShadowPlayerX = 0;
   private lastShadowPlayerY = 0;
   private lastShadowPlayerZ = 0;
@@ -9863,15 +9863,30 @@ export class LabSceneEngine {
         // Smart shadow-map scheduling: only trigger a short burst on actual hinged door swings,
         // while outdoor/light/camera state flips trigger a single shadowDirty update (zero 6-frame shadow storm!).
         if (this.webglRenderer && lab.graphicsQuality !== 'LOW') {
-          const doorShadowSig = `${lab.glassDoorOpen ? 1 : 0}${lab.cabinetDoorOpen ? 1 : 0}${lab.serverRackDoorOpen ? 1 : 0}${lab.courtyardWcDoorsOpen.map((o) => (o ? 1 : 0)).join('')}`;
-          if (doorShadowSig !== this.lastDoorShadowSig) {
-            this.lastDoorShadowSig = doorShadowSig;
+          const wc = lab.courtyardWcDoorsOpen;
+          const doorShadowMask =
+            (lab.glassDoorOpen ? 1 : 0) |
+            (lab.cabinetDoorOpen ? 2 : 0) |
+            (lab.serverRackDoorOpen ? 4 : 0) |
+            (wc[0] ? 8 : 0) |
+            (wc[1] ? 16 : 0) |
+            (wc[2] ? 32 : 0) |
+            (wc[3] ? 64 : 0);
+          if (doorShadowMask !== this.lastDoorShadowMask) {
+            this.lastDoorShadowMask = doorShadowMask;
             this.shadowDirty = true;
             this.shadowBurstUntilMs = nowMs + 650;
           }
-          const shadowStateSig = `${lab.mainPowerOn ? 1 : 0}${lab.ceilingLightsOn ? 1 : 0}|${lab.graphicsQuality}|${lab.cameraMode}|${outdoorBlend >= 0.05 ? 1 : 0}`;
-          if (shadowStateSig !== this.lastShadowStateSig) {
-            this.lastShadowStateSig = shadowStateSig;
+          const qualBits =
+            lab.graphicsQuality === 'ULTRA' ? 3 : lab.graphicsQuality === 'HIGH' ? 2 : 1;
+          const shadowStateMask =
+            (lab.mainPowerOn ? 1 : 0) |
+            (lab.ceilingLightsOn ? 2 : 0) |
+            (qualBits << 2) |
+            (lab.cameraMode === 'TPP' ? 16 : 0) |
+            (outdoorBlend >= 0.05 ? 32 : 0);
+          if (shadowStateMask !== this.lastShadowStateMask) {
+            this.lastShadowStateMask = shadowStateMask;
             this.shadowDirty = true;
           }
           // Catch async GLB trees/motorcycles finishing load in courtyard

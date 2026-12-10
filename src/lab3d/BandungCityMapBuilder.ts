@@ -1189,7 +1189,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       const trimMesh = new THREE.Mesh(trimGeo, trimMat);
       trimMesh.name = 'BandungBuildings_ArchTrim';
       trimMesh.receiveShadow = true;
-      trimMesh.castShadow = true;
+      trimMesh.castShadow = false;
       group.add(trimMesh);
     }
   }
@@ -1346,11 +1346,11 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     );
     const poleInst = new THREE.InstancedMesh(lPoleGeo, poleMat, lampTransforms.length);
     poleInst.name = 'BandungStreetLampPoles';
-    poleInst.castShadow = true;
-    poleInst.frustumCulled = false;
+    poleInst.castShadow = false;
+    poleInst.frustumCulled = true;
     const headInst = new THREE.InstancedMesh(lHeadGeo, lHeadMat, lampTransforms.length);
     headInst.name = 'BandungStreetLampHeads';
-    headInst.frustumCulled = false;
+    headInst.frustumCulled = true;
 
     for (let i = 0; i < lampTransforms.length; i += 1) {
       const lt = lampTransforms[i];
@@ -1370,6 +1370,8 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     }
     poleInst.instanceMatrix.needsUpdate = true;
     headInst.instanceMatrix.needsUpdate = true;
+    if (typeof poleInst.computeBoundingSphere === 'function') poleInst.computeBoundingSphere();
+    if (typeof headInst.computeBoundingSphere === 'function') headInst.computeBoundingSphere();
     group.add(poleInst, headInst);
   }
 
@@ -1421,15 +1423,15 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     trunkInst.name = 'BandungRoadsideTreeTrunks';
     trunkInst.castShadow = true;
     trunkInst.receiveShadow = true;
-    trunkInst.frustumCulled = false;
+    trunkInst.frustumCulled = true;
     const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, treeTransforms.length);
     crownInst.name = 'BandungRoadsideTreeCrowns';
     crownInst.castShadow = true;
     crownInst.receiveShadow = true;
-    crownInst.frustumCulled = false;
+    crownInst.frustumCulled = true;
     const planterInst = new THREE.InstancedMesh(planterGeo, planterMat, treeTransforms.length);
     planterInst.name = 'BandungRoadsideTreePlanters';
-    planterInst.frustumCulled = false;
+    planterInst.frustumCulled = true;
 
     const foliagePalette = [0x6e9958, 0x5e8a4c, 0x7aa662, 0x547d44];
     const tmpCol = new THREE.Color();
@@ -1459,6 +1461,9 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     trunkInst.instanceMatrix.needsUpdate = true;
     crownInst.instanceMatrix.needsUpdate = true;
     if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
+    if (typeof planterInst.computeBoundingSphere === 'function') planterInst.computeBoundingSphere();
+    if (typeof trunkInst.computeBoundingSphere === 'function') trunkInst.computeBoundingSphere();
+    if (typeof crownInst.computeBoundingSphere === 'function') crownInst.computeBoundingSphere();
     group.add(planterInst, trunkInst, crownInst);
   }
 

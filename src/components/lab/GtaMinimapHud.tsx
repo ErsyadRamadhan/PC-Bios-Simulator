@@ -638,12 +638,22 @@ function drawWorldBuilding(
   ctx.strokeRect(minX, minZ, w, h);
 }
 
-function drawLabWorldLayer(ctx: CanvasRenderingContext2D) {
+function drawLabWorldLayer(
+  ctx: CanvasRenderingContext2D,
+  cull?: { x: number; z: number; radius: number }
+) {
   const sx = DIPATI_UKUR_SHIFT_X;
 
   // 0. Expanded Real-Life Bandung Dago-Dipati Ukur Monochrome GTA V City Blocks & Road Network
   for (let i = 0; i < BANDUNG_DUMMY_BUILDINGS.length; i += 1) {
     const b = BANDUNG_DUMMY_BUILDINGS[i];
+    if (
+      cull &&
+      (Math.abs(b.cx - cull.x) > cull.radius + b.width ||
+        Math.abs(b.cz - cull.z) > cull.radius + b.depth)
+    ) {
+      continue;
+    }
     ctx.save();
     ctx.translate(b.cx, b.cz);
     ctx.rotate(-b.rotY);
@@ -1212,14 +1222,30 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
       'simpang-du-selatan',
     ]);
 
+    let cachedFullCtx: CanvasRenderingContext2D | null = null;
+    let lastFullDrawMs = -Infinity;
+    let hasFullRenderedOnce = false;
+
     const renderFullMap = () => {
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const minIntervalMs = reducedMotion ? 250 : 32;
+      if (hasFullRenderedOnce && nowMs - lastFullDrawMs < minIntervalMs) {
+        rafId = window.requestAnimationFrame(renderFullMap);
+        return;
+      }
+      lastFullDrawMs = nowMs;
+      hasFullRenderedOnce = true;
+
       const canvas = fullMapCanvasRef.current;
       if (canvas && canvas2dSupportedRef.current) {
-        let ctx: CanvasRenderingContext2D | null = null;
-        try {
-          ctx = canvas.getContext('2d');
-        } catch {
-          canvas2dSupportedRef.current = false;
+        let ctx: CanvasRenderingContext2D | null = cachedFullCtx;
+        if (!ctx) {
+          try {
+            ctx = canvas.getContext('2d');
+            cachedFullCtx = ctx;
+          } catch {
+            canvas2dSupportedRef.current = false;
+          }
         }
         if (ctx) {
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1544,8 +1570,34 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   useEffect(() => {
     if (!visible) return;
     let rafId = 0;
+    let cachedCtx: CanvasRenderingContext2D | null = null;
+    let cachedOctx: CanvasRenderingContext2D | null = null;
+    let hasRenderedOnce = false;
+    let lastDrawMs = -Infinity;
+    let lastDrawX = NaN;
+    let lastDrawZ = NaN;
+    let lastDrawYaw = NaN;
+    let lastDrawLoc = '';
+    let lastRouteX = NaN;
+    let lastRouteZ = NaN;
+    let lastRouteWpKey = '';
+    let cachedRoutePts: { x: number; z: number }[] | null = null;
+    let cachedSmoothWorldPts: { x: number; y: number }[] | null = null;
 
     const renderRadarFrame = () => {
+      // Skip compact radar work completely while the full-screen map covers it
+      if (fullMapOpenRef.current && hasRenderedOnce) {
+        rafId = window.requestAnimationFrame(renderRadarFrame);
+        return;
+      }
+
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      // Cap radar redraws to ~30Hz while moving (imperceptibly smooth on a compact HUD radar)
+      if (hasRenderedOnce && nowMs - lastDrawMs < 32) {
+        rafId = window.requestAnimationFrame(renderRadarFrame);
+        return;
+      }
+
       const canvas = canvasRef.current;
       const telemetry = getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 };
       const lab = useLabStore.getState();
@@ -1569,9 +1621,26 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
         setHeadingCardinal(nextHeading);
       }
 
-      const activeRoutePts = waypoint
-        ? computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z)
-        : null;
+      const wpKey = waypoint ? `${waypoint.x.toFixed(2)},${waypoint.z.toFixed(2)}` : '';
+      if (!waypoint) {
+        cachedRoutePts = null;
+        cachedSmoothWorldPts = null;
+        lastRouteWpKey = '';
+      } else if (
+        wpKey !== lastRouteWpKey ||
+        !Number.isFinite(lastRouteX) ||
+        Math.hypot(telemetry.x - lastRouteX, telemetry.z - lastRouteZ) >= 1.5
+      ) {
+        lastRouteWpKey = wpKey;
+        lastRouteX = telemetry.x;
+        lastRouteZ = telemetry.z;
+        cachedRoutePts = computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z);
+        cachedSmoothWorldPts =
+          cachedRoutePts && cachedRoutePts.length >= 2
+            ? roundGpsRouteCorners(cachedRoutePts, 6.5).map((pt) => ({ x: pt.x, y: pt.z }))
+            : null;
+      }
+      const activeRoutePts = cachedRoutePts;
 
       // Auto-clear GTA V waypoint when player arrives within 10m while roaming
       if (waypoint && !fullMapOpenRef.current) {
@@ -1598,12 +1667,36 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
         setWaypointTurn(nextWpTurn);
       }
 
+      const movedEnough =
+        !hasRenderedOnce ||
+        Math.abs(telemetry.x - lastDrawX) >= 0.08 ||
+        Math.abs(telemetry.z - lastDrawZ) >= 0.08 ||
+        Math.abs(telemetry.yaw - lastDrawYaw) >= 0.006 ||
+        lab.activeLocation !== lastDrawLoc;
+      const mpHasPeers = useMultiplayerStore.getState().players.length > 1;
+      const mpHeartbeatDue = mpHasPeers && nowMs - lastDrawMs >= 250;
+
+      if (!movedEnough && !mpHeartbeatDue) {
+        rafId = window.requestAnimationFrame(renderRadarFrame);
+        return;
+      }
+
+      lastDrawMs = nowMs;
+      lastDrawX = telemetry.x;
+      lastDrawZ = telemetry.z;
+      lastDrawYaw = telemetry.yaw;
+      lastDrawLoc = lab.activeLocation;
+      hasRenderedOnce = true;
+
       if (canvas && canvas2dSupportedRef.current) {
-        let ctx: CanvasRenderingContext2D | null = null;
-        try {
-          ctx = canvas.getContext('2d');
-        } catch {
-          ctx = null;
+        let ctx: CanvasRenderingContext2D | null = cachedCtx;
+        if (!ctx) {
+          try {
+            ctx = canvas.getContext('2d');
+            cachedCtx = ctx;
+          } catch {
+            ctx = null;
+          }
         }
         if (!ctx) {
           canvas2dSupportedRef.current = false;
@@ -1625,6 +1718,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           const cy = mapHeight * 0.70;
           const tilted = !expanded;
           const baseScale = showTouchControls ? (expanded ? 1.55 : 1.72) : expanded ? 1.38 : 2.45;
+          const radarCullRadius = (Math.hypot(mapWidth, mapHeight) / baseScale) * 0.9;
 
           // Layer 1: Heading-up rotated world geometry + GTA V purple GPS route (tilted via CSS when compact)
           ctx.save();
@@ -1633,23 +1727,22 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           ctx.scale(baseScale, baseScale);
           ctx.translate(-telemetry.x, -telemetry.z);
 
-          drawLabWorldLayer(ctx);
+          drawLabWorldLayer(ctx, { x: telemetry.x, z: telemetry.z, radius: radarCullRadius });
 
           // Active GTA V bold luminous purple GPS ribbon in world space (fills ~45% of road width)
-          if (waypoint && activeRoutePts && activeRoutePts.length >= 2) {
-            const smoothPts = roundGpsRouteCorners(activeRoutePts, 6.5);
-            const worldPts = smoothPts.map((pt) => ({ x: pt.x, y: pt.z }));
+          if (waypoint && cachedSmoothWorldPts && cachedSmoothWorldPts.length >= 2) {
             const worldRibbonWidth = expanded ? 3.8 : 4.6;
-            drawGtaPurpleGpsRibbon(ctx, worldPts, worldRibbonWidth, true);
+            drawGtaPurpleGpsRibbon(ctx, cachedSmoothWorldPts, worldRibbonWidth, true);
           }
           ctx.restore();
 
           // Layer 2: Crisp un-skewed GTA V blip sprites, player arrow & N badge on overlay canvas
           const overlayCanvas = overlayCanvasRef.current;
-          let octx: CanvasRenderingContext2D | null = null;
-          if (overlayCanvas) {
+          let octx: CanvasRenderingContext2D | null = cachedOctx;
+          if (!octx && overlayCanvas) {
             try {
               octx = overlayCanvas.getContext('2d');
+              cachedOctx = octx;
             } catch {
               octx = null;
             }

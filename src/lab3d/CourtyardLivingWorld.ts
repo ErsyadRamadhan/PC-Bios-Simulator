@@ -183,6 +183,7 @@ interface RealisticNpcSlot {
   pauseTimerSec: number;
   crossingCommitted: boolean;
   mixer: THREE.AnimationMixer | null;
+  animAccumSec: number;
   riggedModel: THREE.Object3D | null;
   idleAction: THREE.AnimationAction | null;
   walkAction: THREE.AnimationAction | null;
@@ -1336,6 +1337,7 @@ export function buildCourtyardLivingWorld(
       pauseTimerSec: spec.crossing ? (spec.timeOffset % 2.4) : 0,
       crossingCommitted: false,
       mixer: null,
+      animAccumSec: (npcSlots.length * 0.007) % 0.033,
       riggedModel: null,
       idleAction: null,
       walkAction: null,
@@ -3408,7 +3410,19 @@ export function buildCourtyardLivingWorld(
       }
 
       if (slot.mixer) {
-        slot.mixer.update(clampedDt);
+        if (playerDistSq <= 400) {
+          // <= 20m: full 60Hz crisp skeletal animation
+          slot.mixer.update(clampedDt);
+          slot.animAccumSec = 0;
+        } else {
+          // Distance-LOD skeletal throttling: 30Hz (20-36m), 15Hz (>36m) with accumulated dt
+          const stepInterval = playerDistSq <= 1296 ? 1 / 30 : 1 / 15;
+          slot.animAccumSec += clampedDt;
+          if (slot.animAccumSec >= stepInterval) {
+            slot.mixer.update(slot.animAccumSec);
+            slot.animAccumSec = 0;
+          }
+        }
       }
 
       // Knockback velocity slide

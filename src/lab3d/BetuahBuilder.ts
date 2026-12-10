@@ -4787,12 +4787,14 @@ export function buildBetuahVenue(
   // Batch static opaque Betuah meshes in WebGL runtime (keeps jsdom structural node-count tests intact
   // while collapsing ~2,500+ static Betuah geometries into ~30-50 GPU-batched draw calls in browsers).
   const betuahStaticBatches: StaticBatchResult[] = [];
+  let betuahColorBatchAccumSec = 0.5;
   if (!isJsdomEnv) {
     betuahStaticBatches.push(
       batchStaticMeshes(group, {
         excludeSubtrees: dynamicBetuahSubtrees,
         excludeObjects: interactables,
         batchNamePrefix: 'BetuahStaticBatch',
+        mergeByColor: true,
       })
     );
   }
@@ -4842,6 +4844,16 @@ export function buildBetuahVenue(
         inBetuah = true,
         floor = 1,
       } = state;
+
+      if (betuahStaticBatches.length > 0) {
+        betuahColorBatchAccumSec += dtSec;
+        if (betuahColorBatchAccumSec >= 0.5) {
+          betuahColorBatchAccumSec = 0;
+          for (let i = 0; i < betuahStaticBatches.length; i += 1) {
+            betuahStaticBatches[i].refreshChangedMaterials();
+          }
+        }
+      }
 
       // Update stair-gated club music first so leaving Betuah immediately cuts sound to zero
       clubAudio.update({

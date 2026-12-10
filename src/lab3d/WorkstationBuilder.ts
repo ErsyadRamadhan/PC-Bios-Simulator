@@ -763,6 +763,7 @@ export function buildAllWorkstations(
       batchStaticMeshes(rig.chairGroup, {
         excludeObjects: interactableMeshes,
         batchNamePrefix: `ChairStaticBatch-${rig.pcId}`,
+        mergeByColor: true,
       })
     );
     dynamicWorkstationSubtrees.push(
@@ -779,6 +780,7 @@ export function buildAllWorkstations(
       excludeSubtrees: dynamicWorkstationSubtrees,
       excludeObjects: excludedWorkstationObjects,
       batchNamePrefix: 'WorkstationFieldStaticBatch',
+      mergeByColor: true,
     })
   );
   freezeStaticTransforms(fieldGroup, dynamicWorkstationSubtrees);

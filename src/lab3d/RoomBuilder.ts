@@ -2111,6 +2111,7 @@ export function buildLabRoom(
       ...roomInteractables,
     ],
     batchNamePrefix: 'LabRoomStaticBatch',
+    mergeByColor: true,
   });
   freezeStaticTransforms(group, dynamicRoomSubtrees);
 

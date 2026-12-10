@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
+import { FusedOutputFinishPass } from './PostProcessingPipeline';
+import { buildBandungCityMap } from './BandungCityMapBuilder';
+import { isNearUnikomBasementOpenings } from './UnikomSmartBasementBuilder';
+import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
+import { DIPATI_UKUR_SHIFT_X } from './labLayout';
 import { createAtmosphericSkyDome } from './GraphicsEnvironment';
 
 describe('scenePerfUtils', () => {
@@ -239,6 +244,54 @@ describe('scenePerfUtils', () => {
       // Idempotent
       expect(res.refreshChangedMaterials()).toBe(0);
       res.dispose();
+    });
+  });
+
+  describe('High-FPS rendering & culling optimizations', () => {
+    it('constructs single-pass FusedOutputFinishPass with tone-mapping and filmic uniforms', () => {
+      const pass = new FusedOutputFinishPass();
+      expect(pass.isOutputPass).toBe(true);
+      expect(pass.uniforms.toneMappingExposure.value).toBe(1);
+      expect(pass.uniforms.uSharpenAmount.value).toBeGreaterThan(0);
+      expect(pass.material.fragmentShader).toContain('#include <tonemapping_pars_fragment>');
+      expect(pass.material.fragmentShader).toContain('#include <colorspace_pars_fragment>');
+      pass.dispose();
+    });
+
+    it('enables frustum culling on BandungCityMapBuilder InstancedMeshes and disables far roof/pole shadow casting', () => {
+      const city = buildBandungCityMap();
+      const instancedNames: string[] = [];
+      city.group.traverse((obj) => {
+        if (obj instanceof THREE.InstancedMesh) {
+          instancedNames.push(obj.name);
+          expect(obj.frustumCulled).toBe(true);
+          expect(obj.boundingSphere).not.toBeNull();
+        }
+        if (
+          obj instanceof THREE.Mesh &&
+          (obj.name === 'BandungBuildings_ArchTrim' || obj.name === 'BandungStreetLampPoles')
+        ) {
+          expect(obj.castShadow).toBe(false);
+        }
+      });
+      expect(instancedNames.length).toBeGreaterThan(0);
+      city.dispose();
+    });
+
+    it('exposes UnikomBuildingsHandle.basementGroup and occlusion-culls B1 from Jl. Dipati Ukur roadway', () => {
+      const unikom = buildUnikomCampusBuildings({ groundY: 0.12 });
+      expect(unikom.basementGroup).toBeInstanceOf(THREE.Group);
+      expect(unikom.basementLights.length).toBe(3);
+
+      // Far East sidewalk / roadway across from Smart Building lobby -> occluded (hidden)
+      expect(isNearUnikomBasementOpenings(-35.0 + DIPATI_UKUR_SHIFT_X, -88.0, DIPATI_UKUR_SHIFT_X, 3.5)).toBe(false);
+      // South IN ramp mouth -> visible
+      expect(isNearUnikomBasementOpenings(-48.0 + DIPATI_UKUR_SHIFT_X, -62.0, DIPATI_UKUR_SHIFT_X, 3.5)).toBe(true);
+      // North OUT ramp mouth -> visible
+      expect(isNearUnikomBasementOpenings(-48.0 + DIPATI_UKUR_SHIFT_X, -117.0, DIPATI_UKUR_SHIFT_X, 3.5)).toBe(true);
+      // Inside B1 garage -> visible
+      expect(isNearUnikomBasementOpenings(-72.0 + DIPATI_UKUR_SHIFT_X, -90.0, DIPATI_UKUR_SHIFT_X, 3.5)).toBe(true);
+      unikom.dispose();
     });
   });
 });

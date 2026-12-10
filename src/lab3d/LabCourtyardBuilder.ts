@@ -4453,6 +4453,7 @@ export function buildLabCourtyard(
   const expansionsStaticBatch = batchStaticMeshes(expansions.staticGroup, {
     excludeObjects: interactables,
     batchNamePrefix: 'ExpansionsStaticBatch',
+    mergeByColor: true,
   });
   const dagoStaticBatch = batchStaticMeshes(dagoZoneGroup, {
     excludeSubtrees: [
@@ -4482,6 +4483,7 @@ export function buildLabCourtyard(
     excludeSubtrees: dynamicCourtyardSubtrees,
     excludeObjects: interactables,
     batchNamePrefix: 'CourtyardStaticBatch',
+    mergeByColor: true,
   });
   freezeStaticTransforms(expansions.staticGroup, []);
   freezeStaticTransforms(dagoZoneGroup, [dagoToUnikom.dynamicGroup, ...dagoToUnikom.dynamicSubtrees]);
@@ -4611,6 +4613,8 @@ export function buildLabCourtyard(
       if (lastDagoColorBatchCheckSec < 0 || Math.abs(timeSec - lastDagoColorBatchCheckSec) >= 0.5) {
         lastDagoColorBatchCheckSec = timeSec;
         dagoStaticBatch.refreshChangedMaterials();
+        expansionsStaticBatch.refreshChangedMaterials();
+        courtyardStaticBatch.refreshChangedMaterials();
       }
       const crossingPeds = livingWorld.getRoadCrossingPedestrians();
       trafficResult = stepStreetTraffic(

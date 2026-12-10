@@ -2,93 +2,214 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { GraphicsQuality } from '../store/useLabStore';
 
 export type PostProcessSceneMode = 'LAB' | 'COURTYARD' | 'BETUAH' | 'CLUB';
 
-const CinematicFinishShader = {
-  uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
-    uResolution: { value: new THREE.Vector2(1280, 720) },
-    uVignetteStrength: { value: 0.12 },
-    uSaturation: { value: 1.2 },
-    uVibrance: { value: 0.28 },
-    uContrast: { value: 1.08 },
-    uSharpenAmount: { value: 0.14 },
-    uWarmth: { value: 0.022 },
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+const FUSED_VERTEX_SHADER = /* glsl */ `
+  precision highp float;
+
+  uniform mat4 modelViewMatrix;
+  uniform mat4 projectionMatrix;
+
+  attribute vec3 position;
+  attribute vec2 uv;
+
+  varying vec2 vUv;
+
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const FUSED_FRAGMENT_SHADER = /* glsl */ `
+  precision highp float;
+
+  uniform sampler2D tDiffuse;
+  uniform vec2 uResolution;
+  uniform float uVignetteStrength;
+  uniform float uSaturation;
+  uniform float uVibrance;
+  uniform float uContrast;
+  uniform float uSharpenAmount;
+  uniform float uWarmth;
+
+  #include <tonemapping_pars_fragment>
+  #include <colorspace_pars_fragment>
+
+  varying vec2 vUv;
+
+  vec3 safeHdr(vec3 c) {
+    return vec3(
+      (c.r >= 0.0 && c.r <= 12.0) ? c.r : 0.0,
+      (c.g >= 0.0 && c.g <= 12.0) ? c.g : 0.0,
+      (c.b >= 0.0 && c.b <= 12.0) ? c.b : 0.0
+    );
+  }
+
+  vec3 applyOutput(vec3 hdr) {
+    vec3 c = hdr;
+
+    #ifdef LINEAR_TONE_MAPPING
+      c = LinearToneMapping(c);
+    #elif defined(REINHARD_TONE_MAPPING)
+      c = ReinhardToneMapping(c);
+    #elif defined(CINEON_TONE_MAPPING)
+      c = CineonToneMapping(c);
+    #elif defined(ACES_FILMIC_TONE_MAPPING)
+      c = ACESFilmicToneMapping(c);
+    #elif defined(AGX_TONE_MAPPING)
+      c = AgXToneMapping(c);
+    #elif defined(NEUTRAL_TONE_MAPPING)
+      c = NeutralToneMapping(c);
+    #elif defined(CUSTOM_TONE_MAPPING)
+      c = CustomToneMapping(c);
+    #endif
+
+    #ifdef SRGB_TRANSFER
+      c = sRGBTransferOETF(vec4(c, 1.0)).rgb;
+    #endif
+
+    return clamp(c, 0.0, 1.0);
+  }
+
+  void main() {
+    vec4 base = texture2D(tDiffuse, vUv);
+    vec3 col = applyOutput(safeHdr(base.rgb));
+
+    // Contrast-adaptive micro-sharpen using a single tone-mapped 4-tap neighbor average
+    if (uSharpenAmount > 0.001) {
+      vec2 texel = 1.0 / max(uResolution, vec2(1.0));
+      vec3 n = safeHdr(texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb);
+      vec3 s = safeHdr(texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb);
+      vec3 e = safeHdr(texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb);
+      vec3 w = safeHdr(texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb);
+      vec3 blur = applyOutput((n + s + e + w) * 0.25);
+      vec3 detail = clamp(col - blur, vec3(-0.08), vec3(0.08));
+      col += detail * uSharpenAmount;
     }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform vec2 uResolution;
-    uniform float uVignetteStrength;
-    uniform float uSaturation;
-    uniform float uVibrance;
-    uniform float uContrast;
-    uniform float uSharpenAmount;
-    uniform float uWarmth;
-    varying vec2 vUv;
 
-    vec3 safeRgb(vec3 c) {
-      return vec3(
-        (c.r >= 0.0 && c.r <= 4.0) ? c.r : 0.0,
-        (c.g >= 0.0 && c.g <= 4.0) ? c.g : 0.0,
-        (c.b >= 0.0 && c.b <= 4.0) ? c.b : 0.0
-      );
-    }
+    // Filmic subtle contrast S-curve around mid-gray (eliminates milky washed-out haze)
+    col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
 
-    void main() {
-      vec4 base = texture2D(tDiffuse, vUv);
-      vec3 col = safeRgb(base.rgb);
+    // Rich global saturation + selective vibrance (vivid reds, yellows, foliage greens & tropical sky)
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    float maxC = max(col.r, max(col.g, col.b));
+    float minC = min(col.r, min(col.g, col.b));
+    float sat = maxC - minC;
+    col = mix(vec3(luma), col, uSaturation + uVibrance * (1.0 - sat));
 
-      // Subtle contrast-adaptive micro-sharpen for crisp foliage, masonry & UI text clarity
-      if (uSharpenAmount > 0.001) {
-        vec2 texel = 1.0 / max(uResolution, vec2(1.0));
-        vec3 n = safeRgb(texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb);
-        vec3 s = safeRgb(texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb);
-        vec3 e = safeRgb(texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb);
-        vec3 w = safeRgb(texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb);
-        vec3 blur = (n + s + e + w) * 0.25;
-        vec3 detail = col - blur;
-        // Clamp detail to avoid haloing on high-contrast edges
-        detail = clamp(detail, vec3(-0.08), vec3(0.08));
-        col += detail * uSharpenAmount;
+    // Gentle warm sunlit highlights / neutral-deep shadows split-tone (keeps dark green foliage & bark earthy)
+    float hiWeight = smoothstep(0.45, 0.95, luma);
+    float shWeight = 1.0 - smoothstep(0.05, 0.5, luma);
+    col += vec3(uWarmth, uWarmth * 0.45, -uWarmth * 0.4) * hiWeight;
+    col += vec3(0.0, 0.0, uWarmth * 0.14) * shWeight;
+
+    // Soft optical lens vignette
+    vec2 centered = vUv * 2.0 - 1.0;
+    float distSq = dot(centered, centered);
+    float vig = 1.0 - smoothstep(0.45, 1.85, distSq) * uVignetteStrength;
+    col *= vig;
+
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), base.a);
+  }
+`;
+
+/**
+ * Single-pass fused OutputPass + CinematicFinishShader:
+ * Performs Three.js tone mapping (AgX/ACES/etc.), sRGB transfer, micro-sharpen, filmic color grade,
+ * and vignette in ONE fullscreen pass, eliminating an entire HalfFloat render-target ping-pong every frame.
+ */
+export class FusedOutputFinishPass extends Pass {
+  readonly isOutputPass = true;
+  readonly uniforms: {
+    tDiffuse: { value: THREE.Texture | null };
+    toneMappingExposure: { value: number };
+    uResolution: { value: THREE.Vector2 };
+    uVignetteStrength: { value: number };
+    uSaturation: { value: number };
+    uVibrance: { value: number };
+    uContrast: { value: number };
+    uSharpenAmount: { value: number };
+    uWarmth: { value: number };
+  };
+  readonly material: THREE.RawShaderMaterial;
+  private readonly _fsQuad: FullScreenQuad;
+  private _outputColorSpace: string | null = null;
+  private _toneMapping: THREE.ToneMapping | null = null;
+
+  constructor() {
+    super();
+    this.uniforms = {
+      tDiffuse: { value: null },
+      toneMappingExposure: { value: 1 },
+      uResolution: { value: new THREE.Vector2(1280, 720) },
+      uVignetteStrength: { value: 0.12 },
+      uSaturation: { value: 1.2 },
+      uVibrance: { value: 0.28 },
+      uContrast: { value: 1.08 },
+      uSharpenAmount: { value: 0.14 },
+      uWarmth: { value: 0.022 },
+    };
+    this.material = new THREE.RawShaderMaterial({
+      name: 'FusedOutputFinishShader',
+      uniforms: this.uniforms,
+      vertexShader: FUSED_VERTEX_SHADER,
+      fragmentShader: FUSED_FRAGMENT_SHADER,
+    });
+    this._fsQuad = new FullScreenQuad(this.material);
+  }
+
+  override render(
+    renderer: THREE.WebGLRenderer,
+    writeBuffer: THREE.WebGLRenderTarget,
+    readBuffer: THREE.WebGLRenderTarget
+  ): void {
+    this.uniforms.tDiffuse.value = readBuffer.texture;
+    this.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
+
+    if (
+      this._outputColorSpace !== renderer.outputColorSpace ||
+      this._toneMapping !== renderer.toneMapping
+    ) {
+      this._outputColorSpace = renderer.outputColorSpace;
+      this._toneMapping = renderer.toneMapping;
+
+      const defines: Record<string, string> = {};
+      if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace as THREE.ColorSpace) === THREE.SRGBTransfer) {
+        defines.SRGB_TRANSFER = '';
       }
+      if (this._toneMapping === THREE.LinearToneMapping) defines.LINEAR_TONE_MAPPING = '';
+      else if (this._toneMapping === THREE.ReinhardToneMapping) defines.REINHARD_TONE_MAPPING = '';
+      else if (this._toneMapping === THREE.CineonToneMapping) defines.CINEON_TONE_MAPPING = '';
+      else if (this._toneMapping === THREE.ACESFilmicToneMapping) defines.ACES_FILMIC_TONE_MAPPING = '';
+      else if (this._toneMapping === THREE.AgXToneMapping) defines.AGX_TONE_MAPPING = '';
+      else if (this._toneMapping === THREE.NeutralToneMapping) defines.NEUTRAL_TONE_MAPPING = '';
+      else if (this._toneMapping === THREE.CustomToneMapping) defines.CUSTOM_TONE_MAPPING = '';
 
-      // Filmic subtle contrast S-curve around mid-gray (eliminates milky washed-out haze)
-      col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
-
-      // Rich global saturation + selective vibrance (vivid reds, yellows, foliage greens & tropical sky)
-      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      float maxC = max(col.r, max(col.g, col.b));
-      float minC = min(col.r, min(col.g, col.b));
-      float sat = maxC - minC;
-      col = mix(vec3(luma), col, uSaturation + uVibrance * (1.0 - sat));
-
-      // Gentle warm sunlit highlights / neutral-deep shadows split-tone (keeps dark green foliage & bark earthy)
-      float hiWeight = smoothstep(0.45, 0.95, luma);
-      float shWeight = 1.0 - smoothstep(0.05, 0.5, luma);
-      col += vec3(uWarmth, uWarmth * 0.45, -uWarmth * 0.4) * hiWeight;
-      col += vec3(0.0, 0.0, uWarmth * 0.14) * shWeight;
-
-      // Soft optical lens vignette
-      vec2 centered = vUv * 2.0 - 1.0;
-      float distSq = dot(centered, centered);
-      float vig = 1.0 - smoothstep(0.45, 1.85, distSq) * uVignetteStrength;
-      col *= vig;
-
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), base.a);
+      this.material.defines = defines;
+      this.material.needsUpdate = true;
     }
-  `,
-};
+
+    if (this.renderToScreen) {
+      renderer.setRenderTarget(null);
+      this._fsQuad.render(renderer);
+    } else {
+      renderer.setRenderTarget(writeBuffer);
+      if (this.clear) {
+        renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+      }
+      this._fsQuad.render(renderer);
+    }
+  }
+
+  override dispose(): void {
+    this.material.dispose();
+    this._fsQuad.dispose();
+  }
+}
 
 export interface PostProcessingHandle {
   isActive: () => boolean;
@@ -100,7 +221,7 @@ export interface PostProcessingHandle {
 }
 
 /**
- * Cinematic WebGL2 MSAA EffectComposer (Selective Bloom + ACES Output + Filmic Micro-Sharpen/Grade).
+ * Cinematic WebGL2 MSAA EffectComposer (Selective Bloom + Fused AgX Output/Micro-Sharpen/Grade).
  * Automatically bypasses cleanly on LOW quality or whenever hardware CSS3D alpha cutouts (YouTube/TV) are active.
  */
 export function createPostProcessingPipeline(
@@ -163,12 +284,10 @@ export function createPostProcessingPipeline(
       `;
       bloomInternals.blendMaterial.needsUpdate = true;
     }
-    const outputPass = new OutputPass();
-    const finishPass = new ShaderPass(CinematicFinishShader);
+    const finishPass = new FusedOutputFinishPass();
 
     composer.addPass(renderPass);
     composer.addPass(bloomPass);
-    composer.addPass(outputPass);
     composer.addPass(finishPass);
 
     let enabled = initialQuality !== 'LOW';
@@ -272,7 +391,6 @@ export function createPostProcessingPipeline(
       dispose: () => {
         setCssFallback(false);
         bloomPass.dispose();
-        outputPass.dispose();
         finishPass.dispose();
         composer.dispose();
         renderTarget.dispose();

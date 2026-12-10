@@ -6853,8 +6853,10 @@ export class LabSceneEngine {
         car.physics.speed *= 0.25;
       }
 
-      // Solid NPC interaction at low speed vs knockdown at >= 2.8 m/s
-      if (Math.abs(car.physics.speed) < 2.8 && this.courtyardHandle) {
+      // Solid NPC interaction at low speed vs exact OBB 4-zone knockdown at >= 2.2 m/s
+      const carHalfWidthNpc = metrics.halfWidth;
+      const carHalfLengthNpc = car.targetLength ? car.targetLength * 0.49 : metrics.halfLength;
+      if (Math.abs(car.physics.speed) < 2.2 && this.courtyardHandle) {
         const npcSolid = this.courtyardHandle.resolveNpcCollision?.(
           nextX,
           nextZ,
@@ -6872,14 +6874,17 @@ export class LabSceneEngine {
             this.playSpatialNpcVoice(npcSolid.bumpReaction, 'direct');
           }
         }
-      } else if (Math.abs(car.physics.speed) >= 2.8 && this.courtyardHandle) {
+      } else if (Math.abs(car.physics.speed) >= 2.2 && this.courtyardHandle) {
         const npcCarHit = this.courtyardHandle.checkMotorcycleNpcHit?.(
           nextX,
           car.groundY,
           nextZ,
           car.physics.yaw,
           car.physics.speed,
-          nowMs
+          nowMs,
+          carHalfWidthNpc,
+          carHalfLengthNpc,
+          true
         );
         if (npcCarHit) {
           this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);
@@ -8093,7 +8098,7 @@ export class LabSceneEngine {
     );
 
     if (intendedDist > 1e-5) {
-      if (Math.abs(bike.physics.speed) < 3.2) {
+      if (Math.abs(bike.physics.speed) < 2.2) {
         const bikeNpcSolid = this.courtyardHandle?.resolveNpcCollision?.(
           nextX,
           nextZ,
@@ -8370,15 +8375,18 @@ export class LabSceneEngine {
       }
     }
 
-    // Check motorcycle collision against campus/street NPCs
-    if (Math.abs(bike.physics.speed) >= 3.2 && !storeNow.playerWasted && this.courtyardHandle) {
+    // Check motorcycle collision against campus/street NPCs using exact OBB bounds
+    if (Math.abs(bike.physics.speed) >= 2.2 && !storeNow.playerWasted && this.courtyardHandle) {
       const npcBikeHit = this.courtyardHandle.checkMotorcycleNpcHit?.(
         nextX,
         bike.groundY,
         nextZ,
         bike.physics.yaw,
         bike.physics.speed,
-        performance.now()
+        performance.now(),
+        MOTORCYCLE_OBB_HALF_WIDTH,
+        MOTORCYCLE_OBB_HALF_LENGTH,
+        false
       );
       if (npcBikeHit) {
         this.trafficAudio.playImpactCrash(storeNow.audioVolume, storeNow.audioMuted);

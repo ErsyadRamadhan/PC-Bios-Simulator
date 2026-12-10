@@ -145,7 +145,10 @@ export interface LabCourtyardHandle {
     bikeZ: number,
     bikeYaw: number,
     bikeSpeed: number,
-    nowMs: number
+    nowMs: number,
+    vehicleHalfWidth?: number,
+    vehicleHalfLength?: number,
+    isCar?: boolean
   ) => NpcHitEffect | null;
   resolveNpcCollision: (
     x: number,

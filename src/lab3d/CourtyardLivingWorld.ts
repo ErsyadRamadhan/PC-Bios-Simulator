@@ -7,7 +7,22 @@ import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
   PLAYER_EYE_HEIGHT,
+  getCourtyardGroundY,
 } from './labLayout';
+import {
+  applyNpcMultiBoneRagdollPose,
+  checkVehicleObbVsNpc,
+  createNpcRagdollSpringState,
+  createNpcRagdollState,
+  evaluateNpcVehicleImpact,
+  extractNpcRagdollBoneRig,
+  resetNpcRagdollSpringState,
+  stepNpcRagdollBody,
+  type NpcRagdollBoneRig,
+  type NpcRagdollSpringState,
+  type NpcRagdollState,
+  type NpcVehicleImpactResult,
+} from './NpcVehicleRagdoll';
 import {
   createOpenSourceCarManager,
   repairWorldCarById,
@@ -80,7 +95,10 @@ export interface LivingWorldHandle {
     bikeZ: number,
     bikeYaw: number,
     bikeSpeed: number,
-    nowMs: number
+    nowMs: number,
+    vehicleHalfWidth?: number,
+    vehicleHalfLength?: number,
+    isCar?: boolean
   ) => NpcHitEffect | null;
   resolveNpcCollision: (
     x: number,
@@ -192,6 +210,9 @@ interface RealisticNpcSlot {
   headBone: THREE.Object3D | null;
   rightArmBone: THREE.Object3D | null;
   leftArmBone: THREE.Object3D | null;
+  ragdollRig: NpcRagdollBoneRig | null;
+  ragdollSpring: NpcRagdollSpringState;
+  ragdoll: NpcRagdollState | null;
   homeX: number;
   homeY: number;
   homeZ: number;
@@ -1351,6 +1372,9 @@ export function buildCourtyardLivingWorld(
       headBone: null,
       rightArmBone: null,
       leftArmBone: null,
+      ragdollRig: null,
+      ragdollSpring: createNpcRagdollSpringState(),
+      ragdoll: null,
       homeX: spec.x,
       homeY: spec.y,
       homeZ: spec.z,
@@ -2460,6 +2484,7 @@ export function buildCourtyardLivingWorld(
       cloned.getObjectByName('RightArm') ?? cloned.getObjectByName('mixamorigRightArm') ?? null;
     slot.leftArmBone =
       cloned.getObjectByName('LeftArm') ?? cloned.getObjectByName('mixamorigLeftArm') ?? null;
+    slot.ragdollRig = extractNpcRagdollBoneRig(cloned, tpl.restHipsY);
   };
 
   const isJsdom =
@@ -2925,37 +2950,114 @@ export function buildCourtyardLivingWorld(
     }
   };
 
+  const alertNearbyBystanders = (cx: number, cz: number, excludeName: string) => {
+    let alerted = 0;
+    for (let i = 0; i < npcSlots.length && alerted < 3; i += 1) {
+      const other = npcSlots[i];
+      if (
+        other.name === excludeName ||
+        !other.root.visible ||
+        other.mood !== 'CALM' ||
+        other.behavior === 'SEATED_BENCH'
+      ) {
+        continue;
+      }
+      const dx = other.root.position.x - cx;
+      const dz = other.root.position.z - cz;
+      const distSq = dx * dx + dz * dz;
+      if (distSq > 6.5 * 6.5 || distSq < 0.01) continue;
+      other.mood = other.persona.role === 'SATPAM' ? 'HOSTILE_WARNING' : 'STARTLED';
+      other.stateTimerSec = 2.1;
+      other.gestureTimerSec = 0.9;
+      other.crossingCommitted = false;
+      alerted += 1;
+    }
+  };
+
+  const triggerNpcVehicleRagdoll = (
+    slot: RealisticNpcSlot,
+    impact: NpcVehicleImpactResult,
+    fromVehicle = true
+  ) => {
+    slot.mood = 'KNOCKED_DOWN';
+    slot.stateTimerSec = Math.max(2.4, impact.ragdollDurationSec);
+    slot.crossingCommitted = false;
+    slot.gestureTimerSec = 0;
+    slot.knockVelX = 0;
+    slot.knockVelZ = 0;
+
+    if (!isMotorcyclePositionIndoors(impact.pushOutX, impact.pushOutZ)) {
+      slot.root.position.x = impact.pushOutX;
+      slot.root.position.z = impact.pushOutZ;
+    }
+
+    slot.ragdoll = createNpcRagdollState(impact, fromVehicle);
+    resetNpcRagdollSpringState(slot.ragdollSpring);
+
+    const launchSpeed = Math.hypot(impact.impactVelX, impact.impactVelZ);
+    if (launchSpeed > 0.05) {
+      slot.root.rotation.y = Math.atan2(-impact.impactVelX, -impact.impactVelZ);
+    }
+    switchNpcClip(slot, 'idle', 0.06);
+
+    if (fromVehicle && impact.impactIntensity >= 0.45) {
+      alertNearbyBystanders(slot.root.position.x, slot.root.position.z, slot.name);
+    }
+  };
+
   const applyHitToHumanSlot = (
     slot: RealisticNpcSlot,
     damage: number,
     dirX: number,
     dirZ: number,
     isBikeHit: boolean,
-    heavy: boolean
+    heavy: boolean,
+    vehicleImpact?: NpcVehicleImpactResult
   ): NpcHitEffect => {
     const outcome = computeNpcHitOutcome(slot.persona, slot.hp, damage, isBikeHit);
     slot.hp = outcome.nextHp;
-    slot.mood = outcome.nextMood;
+    const forceVehicleKnockdown = Boolean(vehicleImpact?.shouldRagdoll);
+    const knockedDown = forceVehicleKnockdown || outcome.knockedDown;
+    slot.mood = knockedDown ? 'KNOCKED_DOWN' : outcome.nextMood;
 
-    const pushSpeed = isBikeHit ? 5.6 : heavy ? 4.2 : 2.6;
-    if (slot.behavior !== 'SEATED_BENCH') {
-      slot.knockVelX = dirX * pushSpeed;
-      slot.knockVelZ = dirZ * pushSpeed;
-    }
-
-    if (outcome.knockedDown) {
-      slot.stateTimerSec = 7.5;
-      switchNpcClip(slot, 'idle', 0.15);
-    } else if (outcome.nextMood === 'FLEEING') {
-      slot.stateTimerSec = 4.6;
-      slot.fleeDirX = dirX;
-      slot.fleeDirZ = dirZ;
+    if (forceVehicleKnockdown && vehicleImpact) {
+      triggerNpcVehicleRagdoll(slot, vehicleImpact, true);
+    } else {
+      const pushSpeed = isBikeHit ? 5.6 : heavy ? 4.2 : 2.6;
       if (slot.behavior !== 'SEATED_BENCH') {
-        switchNpcClip(slot, 'walk', 1.65);
+        slot.knockVelX = dirX * pushSpeed;
+        slot.knockVelZ = dirZ * pushSpeed;
       }
-    } else if (outcome.nextMood === 'HOSTILE_WARNING') {
-      slot.stateTimerSec = 4.5;
-      slot.gestureTimerSec = 1.8;
+
+      if (knockedDown) {
+        const meleeImpact: NpcVehicleImpactResult = {
+          hitZone: 'FRONT_CENTER',
+          shouldRagdoll: true,
+          impactVelX: dirX * (heavy ? 3.2 : 2.2),
+          impactVelZ: dirZ * (heavy ? 3.2 : 2.2),
+          pushOutX: slot.root.position.x,
+          pushOutZ: slot.root.position.z,
+          launchUpVel: heavy ? 1.65 : 1.15,
+          ragdollDurationSec: 5.5,
+          impactIntensity: heavy ? 0.45 : 0.3,
+          spinRate: (dirX >= 0 ? 1 : -1) * 1.4,
+          pitchRate: -3.2,
+          rollRate: (dirX >= 0 ? -1 : 1) * 1.4,
+          faceDown: false,
+          damage,
+        };
+        triggerNpcVehicleRagdoll(slot, meleeImpact, false);
+      } else if (outcome.nextMood === 'FLEEING') {
+        slot.stateTimerSec = 4.6;
+        slot.fleeDirX = dirX;
+        slot.fleeDirZ = dirZ;
+        if (slot.behavior !== 'SEATED_BENCH') {
+          switchNpcClip(slot, 'walk', 1.65);
+        }
+      } else if (outcome.nextMood === 'HOSTILE_WARNING') {
+        slot.stateTimerSec = 4.5;
+        slot.gestureTimerSec = 1.8;
+      }
     }
 
     showBubbleOnHuman(slot, outcome.line, outcome.tone, 4.6);
@@ -2974,10 +3076,12 @@ export function buildCourtyardLivingWorld(
       tone: outcome.tone,
       damageApplied: Math.max(0, Math.round(damage)),
       remainingHp: outcome.nextHp,
-      knockedDown: outcome.knockedDown,
-      counterDamage: outcome.counterDamage,
+      knockedDown,
+      counterDamage: forceVehicleKnockdown ? 0 : outcome.counterDamage,
       counterCause:
-        outcome.counterDamage > 0 ? `Didorong ${slot.persona.displayName} (Satpam)` : '',
+        !forceVehicleKnockdown && outcome.counterDamage > 0
+          ? `Didorong ${slot.persona.displayName} (Satpam)`
+          : '',
       x: slot.root.position.x,
       y: slot.root.position.y,
       z: slot.root.position.z,
@@ -3152,13 +3256,18 @@ export function buildCourtyardLivingWorld(
     bikeZ: number,
     bikeYaw: number,
     bikeSpeed: number,
-    nowMs: number
+    nowMs: number,
+    vehicleHalfWidth = 0.48,
+    vehicleHalfLength = 1.05,
+    isCar = false
   ): NpcHitEffect | null => {
     const absSpeed = Math.abs(bikeSpeed);
-    if (absSpeed < 3.2) return null;
+    if (absSpeed < 2.2) return null;
     const travelSign = bikeSpeed >= 0 ? 1 : -1;
     const fwdX = -Math.sin(bikeYaw) * travelSign;
     const fwdZ = -Math.cos(bikeYaw) * travelSign;
+    const broadRad = vehicleHalfLength + vehicleHalfWidth + NPC_HUMAN_RADIUS + 0.5;
+    const broadRadSq = broadRad * broadRad;
 
     for (let i = 0; i < npcSlots.length; i += 1) {
       const s = npcSlots[i];
@@ -3166,19 +3275,56 @@ export function buildCourtyardLivingWorld(
         continue;
       }
       if (nowMs < s.hitCooldownUntilMs) continue;
-      if (Math.abs(s.root.position.y - bikeY) > 1.6) continue;
+      if (Math.abs(s.root.position.y - bikeY) > 1.7) continue;
 
       const dx = s.root.position.x - bikeX;
       const dz = s.root.position.z - bikeZ;
-      if (dx * dx + dz * dz > 1.15 * 1.15) continue;
+      if (dx * dx + dz * dz > broadRadSq) continue;
 
-      s.hitCooldownUntilMs = nowMs + 1500;
-      const len = Math.hypot(dx, dz) || 1;
-      const dirX = fwdX * 0.7 + (dx / len) * 0.3;
-      const dirZ = fwdZ * 0.7 + (dz / len) * 0.3;
-      const dLen = Math.hypot(dirX, dirZ) || 1;
-      const dmg = Math.round(THREE.MathUtils.clamp((absSpeed - 2.4) * 7.0, 25, 85));
-      return applyHitToHumanSlot(s, dmg, dirX / dLen, dirZ / dLen, true, true);
+      const obb = checkVehicleObbVsNpc(
+        s.root.position.x,
+        s.root.position.z,
+        NPC_HUMAN_RADIUS + 0.08,
+        bikeX,
+        bikeZ,
+        fwdX,
+        fwdZ,
+        vehicleHalfWidth,
+        vehicleHalfLength
+      );
+      if (!obb.hit) continue;
+
+      const impact = evaluateNpcVehicleImpact({
+        npcX: s.root.position.x,
+        npcZ: s.root.position.z,
+        vehicleX: bikeX,
+        vehicleZ: bikeZ,
+        fwdX,
+        fwdZ,
+        halfWidth: vehicleHalfWidth,
+        halfLength: vehicleHalfLength,
+        speed: absSpeed,
+        isCar,
+      });
+
+      if (impact.hitZone === 'REAR_CLIP') continue;
+
+      s.hitCooldownUntilMs = nowMs + 1600;
+      const vLen = Math.hypot(impact.impactVelX, impact.impactVelZ);
+      const dirX = vLen > 0.05 ? impact.impactVelX / vLen : fwdX;
+      const dirZ = vLen > 0.05 ? impact.impactVelZ / vLen : fwdZ;
+
+      if (impact.shouldRagdoll) {
+        return applyHitToHumanSlot(s, impact.damage, dirX, dirZ, true, true, impact);
+      }
+
+      // Gentle low-speed side brush (2.2-3.0 m/s): shove sideways cleanly & startle without flying
+      const sideSign = obb.localSide >= 0 ? 1 : -1;
+      s.knockVelX = obb.rightX * sideSign * 2.1;
+      s.knockVelZ = obb.rightZ * sideSign * 2.1;
+      s.mood = s.persona.role === 'SATPAM' ? 'HOSTILE_WARNING' : 'STARTLED';
+      s.stateTimerSec = 1.9;
+      return applyHitToHumanSlot(s, 8, obb.rightX * sideSign, obb.rightZ * sideSign, false, false);
     }
 
     return null;
@@ -3278,21 +3424,36 @@ export function buildCourtyardLivingWorld(
         slot.root.position.z = res.z;
       }
 
-      if (res.hitAgent && res.impactSpeed >= 2.6 && nowMs >= slot.hitCooldownUntilMs) {
-        slot.hitCooldownUntilMs = nowMs + 2200;
-        const shove = THREE.MathUtils.clamp(1.1 + res.impactSpeed * 0.42, 1.4, 5.2);
-        slot.knockVelX = res.pushDirX * shove;
-        slot.knockVelZ = res.pushDirZ * shove + res.hitAgent.dirZ * res.impactSpeed * 0.24;
+      if (res.hitAgent && res.impactSpeed >= 2.2 && nowMs >= slot.hitCooldownUntilMs) {
+        const agent = res.hitAgent;
+        const impact = evaluateNpcVehicleImpact({
+          npcX: slot.root.position.x,
+          npcZ: slot.root.position.z,
+          vehicleX: agent.root.position.x,
+          vehicleZ: agent.root.position.z,
+          fwdX: 0,
+          fwdZ: agent.dirZ,
+          halfWidth: agent.halfWidth,
+          halfLength: agent.halfLength,
+          speed: res.impactSpeed,
+          isCar: agent.kind !== 'MOTOR',
+          lateralVelX: agent.lateralVelX ?? 0,
+          lateralVelZ: 0,
+        });
 
-        if (res.impactSpeed >= 5.0) {
-          slot.mood = 'KNOCKED_DOWN';
-          slot.stateTimerSec = 4.2;
-          slot.crossingCommitted = false;
+        if (impact.hitZone === 'REAR_CLIP') continue;
+
+        slot.hitCooldownUntilMs = nowMs + 2400;
+        if (impact.shouldRagdoll) {
+          triggerNpcVehicleRagdoll(slot, impact, true);
         } else {
+          const shove = THREE.MathUtils.clamp(1.1 + res.impactSpeed * 0.36, 1.3, 3.2);
+          slot.knockVelX = res.pushDirX * shove;
+          slot.knockVelZ = res.pushDirZ * shove;
           slot.mood = 'STARTLED';
           slot.stateTimerSec = 1.9;
+          slot.gestureTimerSec = 0;
         }
-        slot.gestureTimerSec = 0;
 
         const picked = pickNpcDialogueLine(
           slot.persona,
@@ -3409,7 +3570,7 @@ export function buildCourtyardLivingWorld(
         }
       }
 
-      if (slot.mixer) {
+      if (slot.mixer && slot.mood !== 'KNOCKED_DOWN') {
         if (playerDistSq <= 400) {
           // <= 20m: full 60Hz crisp skeletal animation
           slot.mixer.update(clampedDt);
@@ -3425,7 +3586,119 @@ export function buildCourtyardLivingWorld(
         }
       }
 
-      // Knockback velocity slide
+      // Full 3D airborne ballistic + bounce + multi-bone spring ragdoll + GTA stand-up choreography
+      if (slot.mood === 'KNOCKED_DOWN') {
+        if (slot.ragdoll) {
+          const groundY = getCourtyardGroundY(
+            slot.root.position.x,
+            slot.root.position.z,
+            slot.homeY
+          );
+          const stepRes = stepNpcRagdollBody(
+            slot.ragdoll,
+            slot.root.position,
+            clampedDt,
+            (cx, cz) => !isMotorcyclePositionIndoors(cx, cz)
+          );
+          slot.root.position.y = groundY + slot.ragdoll.offsetY;
+          slot.stateTimerSec = Math.max(0, slot.ragdoll.totalSec - slot.ragdoll.elapsedSec);
+
+          if (slot.ragdollRig && slot.riggedModel) {
+            if (slot.mixer && slot.ragdoll.standUpBlend > 0.35) {
+              slot.mixer.update(
+                clampedDt * THREE.MathUtils.smoothstep(slot.ragdoll.standUpBlend, 0.4, 0.95)
+              );
+            }
+            applyNpcMultiBoneRagdollPose(
+              slot.ragdollRig,
+              slot.ragdollSpring,
+              slot.ragdoll,
+              slot.riggedModel,
+              slot.root,
+              groundY,
+              clampedDt
+            );
+          } else {
+            // Smooth fallback capsule tumble & stand-up (jsdom / pre-GLB mount)
+            const standUp = slot.ragdoll.standUpBlend;
+            const liePitch = slot.ragdoll.faceDown ? Math.PI * 0.47 : -Math.PI * 0.47;
+            slot.root.rotation.x = slot.ragdoll.airborne
+              ? slot.ragdoll.tumblePitch
+              : THREE.MathUtils.lerp(liePitch, 0, THREE.MathUtils.smoothstep(standUp, 0.1, 0.92));
+            slot.root.rotation.z = slot.ragdoll.airborne
+              ? slot.ragdoll.tumbleRoll
+              : THREE.MathUtils.lerp(slot.ragdoll.tumbleRoll * 0.5, 0, standUp);
+          }
+
+          if (stepRes.done) {
+            const wasVehicleHit = slot.ragdoll.fromVehicle;
+            const fleeSideX = slot.root.position.x >= -39.0 + DIPATI_UKUR_SHIFT_X ? 1 : -1;
+            slot.ragdoll = null;
+            resetNpcRagdollSpringState(slot.ragdollSpring);
+            if (slot.riggedModel) {
+              slot.riggedModel.position.y = 0;
+              slot.riggedModel.rotation.set(0, 0, 0);
+            }
+            if (slot.ragdollRig?.hips) {
+              slot.ragdollRig.hips.position.y = slot.ragdollRig.restHipsY;
+            }
+            slot.root.rotation.x = 0;
+            slot.root.rotation.z = 0;
+            slot.root.position.y = groundY;
+            slot.hp = 100;
+            if (wasVehicleHit && slot.behavior !== 'SEATED_BENCH') {
+              // Step hurriedly off the roadway onto the sidewalk after getting back up
+              slot.mood = 'FLEEING';
+              slot.stateTimerSec = 2.4;
+              slot.fleeDirX = fleeSideX;
+              slot.fleeDirZ = 0;
+              slot.returningHome = slot.behavior === 'STANDING_IDLE';
+              switchNpcClip(slot, 'walk', 1.45);
+            } else {
+              slot.mood = 'CALM';
+              slot.returningHome = slot.behavior === 'STANDING_IDLE';
+              switchNpcClip(
+                slot,
+                slot.behavior === 'SEATED_BENCH'
+                  ? 'seated'
+                  : slot.behavior === 'PATROL_WALK'
+                    ? 'walk'
+                    : 'idle'
+              );
+            }
+          }
+          continue;
+        }
+
+        // Legacy fallback if KNOCKED_DOWN was set externally without ragdoll state
+        slot.stateTimerSec = Math.max(0, slot.stateTimerSec - clampedDt);
+        slot.root.rotation.x = THREE.MathUtils.lerp(
+          slot.root.rotation.x,
+          -Math.PI * 0.45,
+          Math.min(1, clampedDt * 9)
+        );
+        slot.root.position.y = THREE.MathUtils.lerp(
+          slot.root.position.y,
+          slot.homeY + 0.14,
+          Math.min(1, clampedDt * 9)
+        );
+        if (slot.stateTimerSec <= 0) {
+          slot.hp = 100;
+          slot.mood = 'CALM';
+          slot.returningHome = slot.behavior === 'STANDING_IDLE';
+          switchNpcClip(
+            slot,
+            slot.behavior === 'SEATED_BENCH'
+              ? 'seated'
+              : slot.behavior === 'PATROL_WALK'
+                ? 'walk'
+                : 'idle'
+          );
+        }
+        continue;
+      }
+
+      // Knockback velocity slide (non-ragdoll light bumps)
       if (Math.abs(slot.knockVelX) > 0.03 || Math.abs(slot.knockVelZ) > 0.03) {
         const candX = slot.root.position.x + slot.knockVelX * clampedDt;
         const candZ = slot.root.position.z + slot.knockVelZ * clampedDt;
@@ -3445,19 +3718,7 @@ export function buildCourtyardLivingWorld(
       if (slot.stateTimerSec > 0) {
         slot.stateTimerSec = Math.max(0, slot.stateTimerSec - clampedDt);
         if (slot.stateTimerSec <= 0) {
-          if (slot.mood === 'KNOCKED_DOWN') {
-            slot.hp = 100;
-            slot.mood = 'CALM';
-            slot.returningHome = slot.behavior === 'STANDING_IDLE';
-            switchNpcClip(
-              slot,
-              slot.behavior === 'SEATED_BENCH'
-                ? 'seated'
-                : slot.behavior === 'PATROL_WALK'
-                  ? 'walk'
-                  : 'idle'
-            );
-          } else if (slot.mood === 'FLEEING') {
+          if (slot.mood === 'FLEEING') {
             slot.mood = 'CALM';
             slot.returningHome = slot.behavior === 'STANDING_IDLE';
             if (slot.behavior === 'PATROL_WALK') {
@@ -3478,21 +3739,14 @@ export function buildCourtyardLivingWorld(
         slot.gestureTimerSec = Math.max(0, slot.gestureTimerSec - clampedDt);
       }
 
-      // Knocked-down tilt vs upright recovery
-      if (slot.mood === 'KNOCKED_DOWN') {
-        slot.root.rotation.x = THREE.MathUtils.lerp(
-          slot.root.rotation.x,
-          -Math.PI * 0.45,
-          Math.min(1, clampedDt * 9)
-        );
-        slot.root.position.y = THREE.MathUtils.lerp(
-          slot.root.position.y,
-          slot.homeY + 0.14,
-          Math.min(1, clampedDt * 9)
-        );
-        continue;
-      } else if (Math.abs(slot.root.rotation.x) > 0.005 || Math.abs(slot.root.position.y - slot.homeY) > 0.005) {
+      // Smoothly restore upright posture if returning from any residual tilt
+      if (
+        Math.abs(slot.root.rotation.x) > 0.005 ||
+        Math.abs(slot.root.rotation.z) > 0.005 ||
+        Math.abs(slot.root.position.y - slot.homeY) > 0.005
+      ) {
         slot.root.rotation.x = THREE.MathUtils.lerp(slot.root.rotation.x, 0, Math.min(1, clampedDt * 8));
+        slot.root.rotation.z = THREE.MathUtils.lerp(slot.root.rotation.z, 0, Math.min(1, clampedDt * 8));
         slot.root.position.y = THREE.MathUtils.lerp(slot.root.position.y, slot.homeY, Math.min(1, clampedDt * 8));
       }
 

@@ -3988,12 +3988,28 @@ export function buildCourtyardLivingWorld(
                 slot.rightArmBone.rotation.z -= 0.62;
               }
             } else if (stoppedBlocker) {
-              // Smoothly sidestep around front or rear bumper of a stopped car instead of clipping through its doors
-              const frontZ = stoppedBlocker.root.position.z + stoppedBlocker.dirZ * (stoppedBlocker.halfLength + 0.72);
-              const rearZ = stoppedBlocker.root.position.z - stoppedBlocker.dirZ * (stoppedBlocker.halfLength + 0.72);
-              const detourZ =
-                Math.abs(frontZ - curZ) <= Math.abs(rearZ - curZ) ? frontZ : rearZ;
-              const clampedDetourZ = THREE.MathUtils.clamp(detourZ, c.z - 2.8, c.z + 2.8);
+              // Smoothly sidestep around the unblocked front or rear bumper of a stopped car so pedestrians never freeze on the asphalt
+              const frontZ = stoppedBlocker.root.position.z + stoppedBlocker.dirZ * (stoppedBlocker.halfLength + 0.78);
+              const rearZ = stoppedBlocker.root.position.z - stoppedBlocker.dirZ * (stoppedBlocker.halfLength + 0.78);
+              let frontBlocked = false;
+              let rearBlocked = false;
+              for (let t = 0; t < activeTraffic.length; t += 1) {
+                const other = activeTraffic[t];
+                if (other === stoppedBlocker || other.currentSpeed > 1.2) continue;
+                if (Math.abs(other.root.position.x - nx) >= other.halfWidth + NPC_HUMAN_RADIUS + 0.34) continue;
+                const zClearance = other.halfLength + NPC_HUMAN_RADIUS + 0.32;
+                if (Math.abs(other.root.position.z - frontZ) < zClearance) frontBlocked = true;
+                if (Math.abs(other.root.position.z - rearZ) < zClearance) rearBlocked = true;
+              }
+              let detourZ: number;
+              if (!frontBlocked && rearBlocked) {
+                detourZ = frontZ;
+              } else if (frontBlocked && !rearBlocked) {
+                detourZ = rearZ;
+              } else {
+                detourZ = Math.abs(frontZ - curZ) <= Math.abs(rearZ - curZ) ? frontZ : rearZ;
+              }
+              const clampedDetourZ = THREE.MathUtils.clamp(detourZ, c.z - 4.8, c.z + 4.8);
               const dzDetour = clampedDetourZ - curZ;
               if (Math.abs(dzDetour) > 0.08) {
                 switchNpcClip(slot, 'walk', 0.92);
@@ -4005,7 +4021,15 @@ export function buildCourtyardLivingWorld(
                   Math.min(1, clampedDt * 8)
                 );
               } else {
-                switchNpcClip(slot, 'idle', 0.9);
+                // Still inside blocker's Z span at the clamp edge — nudge out toward the nearer bumper instead of idling on the asphalt
+                const nudgeDir = curZ >= stoppedBlocker.root.position.z ? 1 : -1;
+                switchNpcClip(slot, 'walk', 0.92);
+                slot.root.position.z = curZ + nudgeDir * crossSpeed * clampedDt;
+                slot.root.rotation.y = lerpAngle(
+                  slot.root.rotation.y,
+                  nudgeDir >= 0 ? 0 : Math.PI,
+                  Math.min(1, clampedDt * 8)
+                );
               }
             } else {
               switchNpcClip(slot, 'walk', THREE.MathUtils.clamp(crossSpeed / 1.32, 0.85, 1.35));

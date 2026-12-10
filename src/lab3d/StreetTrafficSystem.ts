@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { resolveCarObbVsObb, type CarObb2D } from './DrivableCarController';
 
 export type TrafficVehicleKind = 'CAR' | 'ANGKOT' | 'MOTOR';
-export type TrafficManeuverState = 'CRUISE' | 'AVOID_PLAYER' | 'OVERTAKE';
+export type TrafficManeuverState =
+  | 'CRUISE'
+  | 'AVOID_PLAYER'
+  | 'OVERTAKE'
+  | 'JAM_BYPASS'
+  | 'JAM_BACKUP';
 export type TrafficDriverStyle = 'NORMAL' | 'RECKLESS';
 export type TrafficRiderState =
   | 'RIDING'
@@ -56,6 +61,14 @@ export interface TrafficAgent {
   maneuverHoldSec?: number;
   /** Cooldown (sec) between consecutive overtake maneuvers */
   overtakeCooldownSec?: number;
+  /** Accumulated congestion/jam duration (sec) while stuck behind stopped traffic or obstacles */
+  jamTimeSec?: number;
+  /** Throttle cooldown (sec) between multi-lane jam corridor scans */
+  jamSearchCooldownSec?: number;
+  /** Remaining duration (sec) for a 3-point reverse pull-out when bumper-to-bumper stuck */
+  jamBackupTimerSec?: number;
+  /** Target bypass X lane remembered during JAM_BACKUP before pulling out into JAM_BYPASS */
+  jamBypassTargetX?: number;
   /** Optional drivable asphalt bounds (defaults to Jl. Dipati Ukur [-43.0, -34.0]) */
   roadMinX?: number;
   roadMaxX?: number;
@@ -885,17 +898,29 @@ function isLaneCorridorClear(
   player?: TrafficPlayerInput,
   requireClearOfPlayer = false,
   pedestrians?: readonly TrafficPedestrianInput[],
-  vehicleObstacles?: readonly TrafficVehicleObstacle[]
+  vehicleObstacles?: readonly TrafficVehicleObstacle[],
+  extraOpts?: {
+    latPad?: number;
+    shoulderAllowance?: number;
+    checkSideSwipeFromX?: number;
+  }
 ): boolean {
   const self = agents[selfIndex];
-  const minRoadX = (self.roadMinX ?? DEFAULT_ROAD_MIN_X) + self.halfWidth;
-  const maxRoadX = (self.roadMaxX ?? DEFAULT_ROAD_MAX_X) - self.halfWidth;
+  const latPad = extraOpts?.latPad ?? 0.36;
+  const shoulderAllowance = extraOpts?.shoulderAllowance ?? 0;
+  const sideSwipeFromX = extraOpts?.checkSideSwipeFromX;
+  const minRoadX = (self.roadMinX ?? DEFAULT_ROAD_MIN_X) + self.halfWidth - shoulderAllowance;
+  const maxRoadX = (self.roadMaxX ?? DEFAULT_ROAD_MAX_X) - self.halfWidth + shoulderAllowance;
   if (candidateX < minRoadX || candidateX > maxRoadX) {
     return false;
   }
 
   const az = self.root.position.z;
   const loopLen = Math.max(20, self.maxZ - self.minZ);
+  const sweepMinX =
+    sideSwipeFromX !== undefined ? Math.min(sideSwipeFromX, candidateX) : candidateX;
+  const sweepMaxX =
+    sideSwipeFromX !== undefined ? Math.max(sideSwipeFromX, candidateX) : candidateX;
 
   if (requireClearOfPlayer && player && player.groundY < 1.55) {
     const pForward = (player.z - az) * self.dirZ;
@@ -929,13 +954,21 @@ function isLaneCorridorClear(
       const obs = vehicleObstacles[v];
       if (Math.abs(obs.y - selfY) > 1.8) continue;
       const { halfX, halfZ } = computeObbAabbHalfExtents(obs);
-      if (Math.abs(obs.x - candidateX) < self.halfWidth + halfX + 0.36) {
-        let obsForward = (obs.z - az) * self.dirZ;
-        if (obsForward > loopLen * 0.5) obsForward -= loopLen;
-        if (obsForward < -loopLen * 0.5) obsForward += loopLen;
+      let obsForward = (obs.z - az) * self.dirZ;
+      if (obsForward > loopLen * 0.5) obsForward -= loopLen;
+      if (obsForward < -loopLen * 0.5) obsForward += loopLen;
+      if (Math.abs(obs.x - candidateX) < self.halfWidth + halfX + latPad) {
         if (obsForward > -(checkBackZ + halfZ) && obsForward < checkFrontZ + halfZ) {
           return false;
         }
+      }
+      if (
+        sideSwipeFromX !== undefined &&
+        Math.abs(obsForward) < self.halfLength + halfZ - 0.05 &&
+        obs.x + halfX > sweepMinX - self.halfWidth - 0.12 &&
+        obs.x - halfX < sweepMaxX + self.halfWidth + 0.12
+      ) {
+        return false;
       }
     }
   }
@@ -945,18 +978,27 @@ function isLaneCorridorClear(
     const other = agents[j];
     const otherX = other.root.position.x;
     const otherTargetX = other.targetLaneX ?? other.laneX;
-    const minLatClear = self.halfWidth + other.halfWidth + 0.36;
+    const minLatClear = self.halfWidth + other.halfWidth + latPad;
+
+    let forwardDelta = (other.root.position.z - az) * self.dirZ;
+    // Wrap signed delta to [-loopLen/2, +loopLen/2]
+    if (forwardDelta > loopLen * 0.5) forwardDelta -= loopLen;
+    if (forwardDelta < -loopLen * 0.5) forwardDelta += loopLen;
+
+    if (
+      sideSwipeFromX !== undefined &&
+      Math.abs(forwardDelta) < self.halfLength + other.halfLength - 0.05 &&
+      otherX + other.halfWidth > sweepMinX - self.halfWidth - 0.12 &&
+      otherX - other.halfWidth < sweepMaxX + self.halfWidth + 0.12
+    ) {
+      return false;
+    }
 
     // Check against both other's current X and where other is actively steering
     const overlapsLat =
       Math.abs(otherX - candidateX) < minLatClear ||
       Math.abs(otherTargetX - candidateX) < minLatClear;
     if (!overlapsLat) continue;
-
-    let forwardDelta = (other.root.position.z - az) * self.dirZ;
-    // Wrap signed delta to [-loopLen/2, +loopLen/2]
-    if (forwardDelta > loopLen * 0.5) forwardDelta -= loopLen;
-    if (forwardDelta < -loopLen * 0.5) forwardDelta += loopLen;
 
     const backMargin = checkBackZ + other.halfLength;
     const frontMargin =
@@ -970,6 +1012,181 @@ function isLaneCorridorClear(
   }
 
   return true;
+}
+
+function isReverseCorridorClear(
+  agents: readonly TrafficAgent[],
+  selfIndex: number,
+  backDist: number,
+  player?: TrafficPlayerInput,
+  pedestrians?: readonly TrafficPedestrianInput[],
+  vehicleObstacles?: readonly TrafficVehicleObstacle[]
+): boolean {
+  const self = agents[selfIndex];
+  const ax = self.root.position.x;
+  const az = self.root.position.z;
+  const loopLen = Math.max(20, self.maxZ - self.minZ);
+
+  if (player && !player.inVehicle && player.groundY < 1.55) {
+    const pBack = -(player.z - az) * self.dirZ;
+    if (
+      pBack > self.halfLength - 0.2 &&
+      pBack < self.halfLength + backDist + 0.6 &&
+      Math.abs(player.x - ax) < self.halfWidth + 0.65
+    ) {
+      return false;
+    }
+  }
+
+  if (pedestrians && pedestrians.length > 0) {
+    for (let k = 0; k < pedestrians.length; k += 1) {
+      const ped = pedestrians[k];
+      const pedR = ped.radius ?? 0.36;
+      const pBack = -(ped.z - az) * self.dirZ;
+      if (
+        pBack > self.halfLength - 0.2 &&
+        pBack < self.halfLength + backDist + pedR + 0.45 &&
+        Math.abs(ped.x - ax) < self.halfWidth + pedR + 0.4
+      ) {
+        return false;
+      }
+    }
+  }
+
+  if (vehicleObstacles && vehicleObstacles.length > 0) {
+    const selfY = self.root.position.y;
+    for (let v = 0; v < vehicleObstacles.length; v += 1) {
+      const obs = vehicleObstacles[v];
+      if (Math.abs(obs.y - selfY) > 1.8) continue;
+      const { halfX, halfZ } = computeObbAabbHalfExtents(obs);
+      if (Math.abs(obs.x - ax) >= self.halfWidth + halfX + 0.3) continue;
+      let backDelta = -(obs.z - az) * self.dirZ;
+      if (backDelta > loopLen * 0.5) backDelta -= loopLen;
+      if (backDelta < -loopLen * 0.5) backDelta += loopLen;
+      if (backDelta > self.halfLength - 0.2 && backDelta < self.halfLength + halfZ + backDist) {
+        return false;
+      }
+    }
+  }
+
+  for (let j = 0; j < agents.length; j += 1) {
+    if (j === selfIndex) continue;
+    const other = agents[j];
+    if (Math.abs(other.root.position.x - ax) >= self.halfWidth + other.halfWidth + 0.3) continue;
+    let backDelta = -(other.root.position.z - az) * self.dirZ;
+    if (backDelta > loopLen * 0.5) backDelta -= loopLen;
+    if (backDelta < -loopLen * 0.5) backDelta += loopLen;
+    if (
+      backDelta > self.halfLength - 0.2 &&
+      backDelta < self.halfLength + other.halfLength + backDist
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export interface SmartJamBypassOptions {
+  player?: TrafficPlayerInput;
+  pedestrians?: readonly TrafficPedestrianInput[];
+  vehicleObstacles?: readonly TrafficVehicleObstacle[];
+  allowOppositeLane: boolean;
+  tightPass?: boolean;
+  allowShoulderEdge?: boolean;
+  extraBlockerX?: number;
+  extraBlockerHalfWidth?: number;
+}
+
+/**
+ * Full-road multi-corridor scanner for congested traffic NPCs: sweeps across the entire drivable
+ * street width (plus optional opposite-lane borrowing when oncoming traffic is clear, tight gaps,
+ * and curbside shoulder edge for gridlocked streets) and returns the safest, shortest open X lane.
+ */
+export function findSmartJamBypassLaneX(
+  agents: readonly TrafficAgent[],
+  selfIndex: number,
+  options: SmartJamBypassOptions
+): number | null {
+  const self = agents[selfIndex];
+  const ax = self.root.position.x;
+  const roadMin = self.roadMinX ?? DEFAULT_ROAD_MIN_X;
+  const roadMax = self.roadMaxX ?? DEFAULT_ROAD_MAX_X;
+  const roadCenterX = (roadMin + roadMax) * 0.5;
+  const ownSideSign = self.laneX >= roadCenterX ? 1 : -1;
+  const latPad = options.tightPass ? 0.2 : 0.36;
+  const shoulderAllowance = options.allowShoulderEdge
+    ? self.kind === 'MOTOR'
+      ? 0.52
+      : 0.4
+    : 0;
+
+  const baseMinX = roadMin + self.halfWidth;
+  const baseMaxX = roadMax - self.halfWidth;
+  const scanMinX = baseMinX - shoulderAllowance;
+  const scanMaxX = baseMaxX + shoulderAllowance;
+  if (scanMaxX < scanMinX) return null;
+
+  const candidates: number[] = [];
+  if (options.extraBlockerX !== undefined) {
+    const bHalfW = options.extraBlockerHalfWidth ?? 0.92;
+    const edgeOff = bHalfW + self.halfWidth + latPad + 0.16;
+    candidates.push(options.extraBlockerX + edgeOff, options.extraBlockerX - edgeOff);
+  }
+  const step = 0.45;
+  for (let cx = scanMinX; cx <= scanMaxX + 1e-4; cx += step) {
+    candidates.push(Math.min(scanMaxX, cx));
+  }
+  candidates.push(scanMaxX);
+
+  const checkBackZ = self.halfLength + (options.tightPass ? 1.2 : 1.8);
+  const checkFrontZ = self.halfLength + (options.tightPass ? 7.5 : 10.5);
+
+  let bestX: number | null = null;
+  let bestScore = Infinity;
+
+  for (let cIdx = 0; cIdx < candidates.length; cIdx += 1) {
+    const candX = candidates[cIdx];
+    if (candX < scanMinX || candX > scanMaxX) continue;
+    if (Math.abs(candX - ax) < 0.65) continue;
+
+    const sideSigned = (candX - roadCenterX) * ownSideSign;
+    if (!options.allowOppositeLane && sideSigned < -0.25) continue;
+
+    const clear = isLaneCorridorClear(
+      agents,
+      selfIndex,
+      candX,
+      checkBackZ,
+      checkFrontZ,
+      options.player,
+      Boolean(options.player && !options.player.inVehicle),
+      options.pedestrians,
+      options.vehicleObstacles,
+      {
+        latPad,
+        shoulderAllowance,
+        checkSideSwipeFromX: ax,
+      }
+    );
+    if (!clear) continue;
+
+    const onShoulder = candX < baseMinX - 0.02 || candX > baseMaxX + 0.02;
+    const lanePenalty = onShoulder
+      ? 4.2
+      : sideSigned >= 0.25
+        ? 0
+        : sideSigned >= -0.25
+          ? 1.2
+          : 3.2;
+    const score = lanePenalty + Math.abs(candX - ax) * 0.55;
+    if (score < bestScore) {
+      bestScore = score;
+      bestX = candX;
+    }
+  }
+
+  return bestX;
 }
 
 /**
@@ -1348,6 +1565,9 @@ export function stepStreetTraffic(
     if ((a.recklessCooldownSec ?? 0) > 0) {
       a.recklessCooldownSec = Math.max(0, (a.recklessCooldownSec ?? 0) - clampedDt);
     }
+    if ((a.jamSearchCooldownSec ?? 0) > 0) {
+      a.jamSearchCooldownSec = Math.max(0, (a.jamSearchCooldownSec ?? 0) - clampedDt);
+    }
     if (a.targetLaneX === undefined) a.targetLaneX = a.laneX;
     if (a.maneuver === undefined) a.maneuver = 'CRUISE';
     if (a.driverStyle === undefined) a.driverStyle = 'NORMAL';
@@ -1404,6 +1624,8 @@ export function stepStreetTraffic(
     let urgentHazard = false;
     let minObstacleBumperGap = Infinity;
     let minHazardBumperGap = Infinity;
+    let primaryBlockerX: number | undefined;
+    let primaryBlockerHalfW: number | undefined;
 
     const az = a.root.position.z;
     const ax = a.root.position.x;
@@ -1684,6 +1906,8 @@ export function stepStreetTraffic(
         ) {
           if (bumperGap < minObstacleBumperGap) {
             minObstacleBumperGap = bumperGap;
+            primaryBlockerX = obs.x;
+            primaryBlockerHalfW = halfX;
           }
           const obsHazardGap = Math.max(0.05, bumperGap - 0.5);
           if (obsHazardGap < minHazardBumperGap) {
@@ -2020,19 +2244,181 @@ export function stepStreetTraffic(
       }
     }
 
+    // 2B. Smart Traffic Jam-Break AI: detect stuck/crawling congestion and route around jams cleanly
+    if (primaryBlockerX === undefined && leadBlockingVehicle && blockedByTraffic) {
+      primaryBlockerX = leadBlockingVehicle.root.position.x;
+      primaryBlockerHalfW = leadBlockingVehicle.halfWidth;
+    } else if (primaryBlockerX === undefined && blockedByPlayer && player) {
+      primaryBlockerX = player.x;
+      primaryBlockerHalfW = 0.45;
+    }
+
+    let leadWaitingForPed = false;
+    if (leadBlockingVehicle && pedestrians && pedestrians.length > 0) {
+      const leadX = leadBlockingVehicle.root.position.x;
+      const leadZ = leadBlockingVehicle.root.position.z;
+      for (let pIdx = 0; pIdx < pedestrians.length; pIdx += 1) {
+        const ped = pedestrians[pIdx];
+        const pedFwd = (ped.z - leadZ) * a.dirZ;
+        if (
+          pedFwd > 0 &&
+          pedFwd < leadBlockingVehicle.halfLength + 6.5 &&
+          Math.abs(ped.x - leadX) < leadBlockingVehicle.halfWidth + 0.9
+        ) {
+          leadWaitingForPed = true;
+          break;
+        }
+      }
+    }
+
+    const isStuckInJam =
+      (blockedByTraffic || blockedByObstacle || blockedByPlayer) &&
+      !blockedByPedestrian &&
+      (a.postHitStopSec ?? 0) <= 0 &&
+      a.maneuver !== 'JAM_BACKUP' &&
+      a.currentSpeed < 1.35;
+
+    if (isStuckInJam) {
+      a.jamTimeSec = (a.jamTimeSec ?? 0) + clampedDt * (leadWaitingForPed ? 0.3 : 1.0);
+    } else if (!blockedByTraffic && !blockedByObstacle && !blockedByPlayer && a.currentSpeed >= 2.2) {
+      a.jamTimeSec = Math.max(0, (a.jamTimeSec ?? 0) - clampedDt * 2.4);
+    }
+
+    const jamPatienceSec =
+      a.maneuver === 'JAM_BYPASS' || a.maneuver === 'AVOID_PLAYER'
+        ? 1.1
+        : a.kind === 'MOTOR'
+          ? 0.75
+          : 1.35;
+    const jamElapsed = a.jamTimeSec ?? 0;
+
+    if (
+      isStuckInJam &&
+      jamElapsed >= jamPatienceSec &&
+      (a.jamSearchCooldownSec ?? 0) <= 0
+    ) {
+      const allowOpposite = jamElapsed >= (a.kind === 'MOTOR' ? 1.15 : 1.85);
+      const bypassX = findSmartJamBypassLaneX(agents, i, {
+        player,
+        pedestrians,
+        vehicleObstacles,
+        allowOppositeLane: allowOpposite,
+        tightPass: jamElapsed >= 2.6,
+        allowShoulderEdge: jamElapsed >= 4.2,
+        extraBlockerX: primaryBlockerX,
+        extraBlockerHalfWidth: primaryBlockerHalfW,
+      });
+
+      if (bypassX !== null) {
+        const frontGap = Math.min(minAheadBumperGap, minObstacleBumperGap);
+        if (
+          frontGap < 0.95 &&
+          isReverseCorridorClear(agents, i, 2.0, player, pedestrians, vehicleObstacles)
+        ) {
+          a.maneuver = 'JAM_BACKUP';
+          a.jamBypassTargetX = bypassX;
+          a.jamBackupTimerSec = 0.75;
+          a.targetLaneX = ax;
+          a.jamTimeSec = 0;
+        } else {
+          a.maneuver = 'JAM_BYPASS';
+          a.targetLaneX = bypassX;
+          a.maneuverHoldSec = a.kind === 'MOTOR' ? 1.9 : 2.4;
+          a.jamTimeSec = 0;
+        }
+        if (
+          a.hornCooldownSec <= 0 &&
+          player &&
+          Math.hypot(player.x - ax, player.z - az) < 30
+        ) {
+          horns.push({
+            x: ax,
+            z: az,
+            isMotorcycle: a.kind === 'MOTOR',
+            urgent: false,
+          });
+          a.hornCooldownSec = 2.2 + hashCooldownOffset(a.id) * 1.2;
+        }
+      } else {
+        a.jamSearchCooldownSec = 0.35;
+      }
+    }
+
+    // Active JAM_BYPASS passing & clean merge-back once clear of congestion
+    if (a.maneuver === 'JAM_BYPASS') {
+      const latToBypass = Math.abs((a.targetLaneX ?? ax) - ax);
+      const frontGap = Math.min(minAheadBumperGap, minObstacleBumperGap);
+      if (!blockedByPlayer && !blockedByPedestrian && !blockedByObstacle && !blockedByTraffic) {
+        targetSpeed = Math.max(targetSpeed, a.kind === 'MOTOR' ? 6.2 : 4.6);
+      } else if (latToBypass < 0.75 && frontGap > 1.35) {
+        targetSpeed = Math.max(targetSpeed, a.kind === 'MOTOR' ? 4.4 : 3.2);
+      } else if (latToBypass >= 0.75 && frontGap > 0.65 && !blockedByPedestrian) {
+        targetSpeed = Math.max(targetSpeed, 1.5);
+      }
+
+      if (
+        (a.maneuverHoldSec ?? 0) <= 0 &&
+        isLaneCorridorClear(
+          agents,
+          i,
+          a.laneX,
+          a.halfLength + 2.2,
+          a.halfLength + 7.0,
+          player,
+          !player?.inVehicle,
+          pedestrians,
+          vehicleObstacles
+        )
+      ) {
+        a.maneuver = 'CRUISE';
+        a.targetLaneX = a.laneX;
+      }
+    }
+
+    // Oncoming head-on safety whenever any vehicle is temporarily outside its home lane
+    if (
+      a.maneuver === 'JAM_BYPASS' ||
+      a.maneuver === 'OVERTAKE' ||
+      a.maneuver === 'AVOID_PLAYER'
+    ) {
+      for (let j = 0; j < agents.length; j += 1) {
+        if (i === j) continue;
+        const b = agents[j];
+        if (b.dirZ === a.dirZ) continue;
+        if (Math.abs(b.root.position.x - ax) >= a.halfWidth + b.halfWidth + 0.35) continue;
+        let oncomingFwd = (b.root.position.z - az) * a.dirZ;
+        if (oncomingFwd > loopLen * 0.5) oncomingFwd -= loopLen;
+        if (oncomingFwd < -loopLen * 0.5) oncomingFwd += loopLen;
+        if (oncomingFwd > 0 && oncomingFwd < 22) {
+          a.targetLaneX = a.laneX;
+          if (oncomingFwd < 12) {
+            targetSpeed = Math.min(targetSpeed, Math.max(0.4, (oncomingFwd - 3.0) * 0.35));
+            urgentHazard = true;
+          }
+          break;
+        }
+      }
+    }
+
     // 3. Smooth lateral steering (X) + heading yaw + realistic motorcycle banking / car roll
     const desiredX = a.targetLaneX ?? a.laneX;
     const latErr = desiredX - ax;
     const maxLatSpeed =
       a.kind === 'MOTOR'
-        ? a.maneuver === 'OVERTAKE'
+        ? a.maneuver === 'OVERTAKE' || a.maneuver === 'JAM_BYPASS'
           ? 3.8
           : 3.1
         : isReckless
           ? 3.55
-          : 2.25;
+          : a.maneuver === 'JAM_BYPASS'
+            ? 2.6
+            : 2.25;
     const canSteerNow =
-      a.currentSpeed > 0.35 || a.maneuver === 'AVOID_PLAYER' || a.maneuver === 'OVERTAKE';
+      a.maneuver !== 'JAM_BACKUP' &&
+      (a.currentSpeed > 0.35 ||
+        a.maneuver === 'AVOID_PLAYER' ||
+        a.maneuver === 'OVERTAKE' ||
+        a.maneuver === 'JAM_BYPASS');
     let nextX = ax;
     if (canSteerNow && Math.abs(latErr) > 0.004) {
       const desiredLatVel = THREE.MathUtils.clamp(latErr * 3.4, -maxLatSpeed, maxLatSpeed);
@@ -2136,16 +2522,40 @@ export function stepStreetTraffic(
     // Hard solid bumper clamp: never advance closer than 1.25m behind traffic ahead,
     // and never creep closer than 0.65m behind a parked/occupied vehicle obstacle when slow
     let stepDist = a.currentSpeed * clampedDt;
-    if (minAheadBumperGap < 1.25 + stepDist) {
-      stepDist = Math.max(0, minAheadBumperGap - 1.25);
-      if (stepDist <= 1e-4) {
+    if (a.maneuver === 'JAM_BACKUP') {
+      const frontGapNow = Math.min(minAheadBumperGap, minObstacleBumperGap);
+      const rearClear = isReverseCorridorClear(
+        agents,
+        i,
+        1.0,
+        player,
+        pedestrians,
+        vehicleObstacles
+      );
+      a.jamBackupTimerSec = Math.max(0, (a.jamBackupTimerSec ?? 0) - clampedDt);
+      if (rearClear && a.jamBackupTimerSec > 0 && frontGapNow < 1.55) {
+        stepDist = -1.65 * clampedDt;
         a.currentSpeed = 0;
+      } else {
+        a.maneuver = 'JAM_BYPASS';
+        a.targetLaneX = a.jamBypassTargetX ?? a.laneX;
+        a.maneuverHoldSec = a.kind === 'MOTOR' ? 1.9 : 2.4;
+        a.jamBackupTimerSec = 0;
+        a.currentSpeed = 0;
+        stepDist = 0;
       }
-    }
-    if (minObstacleBumperGap < 0.65 + stepDist && a.currentSpeed < 2.2) {
-      stepDist = Math.max(0, minObstacleBumperGap - 0.65);
-      if (stepDist <= 1e-4) {
-        a.currentSpeed = 0;
+    } else {
+      if (minAheadBumperGap < 1.25 + stepDist) {
+        stepDist = Math.max(0, minAheadBumperGap - 1.25);
+        if (stepDist <= 1e-4) {
+          a.currentSpeed = 0;
+        }
+      }
+      if (minObstacleBumperGap < 0.65 + stepDist && a.currentSpeed < 2.2) {
+        stepDist = Math.max(0, minObstacleBumperGap - 0.65);
+        if (stepDist <= 1e-4) {
+          a.currentSpeed = 0;
+        }
       }
     }
 
@@ -2192,6 +2602,9 @@ export function stepStreetTraffic(
         a.targetLaneX = a.laneX;
         a.maneuver = 'CRUISE';
         a.lateralVelX = 0;
+        a.jamTimeSec = 0;
+        a.jamBackupTimerSec = 0;
+        a.jamBypassTargetX = undefined;
         a.brakeHoldActive = false;
         a.brakeReactionSec = 0;
         a.brakePressure = 0;
@@ -2347,7 +2760,7 @@ export function stepStreetTraffic(
 
         a.currentSpeed = 0;
         a.lateralVelX = 0;
-        a.postHitStopSec = Math.max(a.postHitStopSec ?? 0, 1.8);
+        a.postHitStopSec = Math.max(a.postHitStopSec ?? 0, impactSpeed >= 2.2 ? 1.4 : 0.45);
         a.targetLaneX = nextX;
         blockedByObstacle = true;
         stepDist = 0;
@@ -2356,8 +2769,8 @@ export function stepStreetTraffic(
       }
     }
 
-    // Spin wheels proportionally to real rolled distance
-    if (a.wheels && a.wheels.length > 0 && stepDist > 1e-5) {
+    // Spin wheels proportionally to real rolled distance (forward or reverse during JAM_BACKUP)
+    if (a.wheels && a.wheels.length > 0 && Math.abs(stepDist) > 1e-5) {
       const wheelRadius = a.kind === 'MOTOR' ? 0.24 : 0.33;
       const spin = stepDist / wheelRadius;
       for (let w = 0; w < a.wheels.length; w += 1) {

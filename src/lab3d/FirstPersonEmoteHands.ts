@@ -10,6 +10,8 @@ export interface FirstPersonPunchState {
   combo: PunchComboStep;
 }
 
+export type FirstPersonHeldItemKind = 'USB' | 'TOOL' | 'AC_REMOTE' | 'FOOD' | 'ORDER_SLIP';
+
 export interface FirstPersonHandsContext {
   /** Normalized horizontal movement speed (0 = idle, ~0.55 = walk, 1.0 = sprint) */
   moveSpeedNorm?: number;
@@ -19,6 +21,18 @@ export interface FirstPersonHandsContext {
   isAirborne?: boolean;
   /** True when player is actively holding a right-hand item (USB, tool, AC remote, Betuah food) */
   holdingRightItem?: boolean;
+  /** Specific item kind for tailored finger grip & wrist alignment */
+  heldItemKind?: FirstPersonHeldItemKind | null;
+  /** Synchronized vertical bob offset from held item so hand & item stay locked as one unit */
+  heldItemBobY?: number;
+  /** Synchronized horizontal walk sway offset from held item */
+  heldItemSwayX?: number;
+  /** Synchronized forward lunge offset (e.g. plugging USB / pressing AC remote) */
+  heldItemLungeZ?: number;
+  /** Smooth camera yaw look-sway inertia (-0.03..+0.03) */
+  lookSwayX?: number;
+  /** Smooth camera pitch look-sway inertia (-0.03..+0.03) */
+  lookSwayY?: number;
   /** True when riding a motorcycle in FPP so both character hands grip the handlebars */
   ridingBike?: boolean;
   /** Motorcycle steering angle (-1..+1) for FPP handlebar hand tracking */
@@ -255,7 +269,8 @@ const _tmpQuat = new THREE.Quaternion();
 
 function buildCharacterArmSkinRig(
   templateScene: THREE.Group,
-  side: 'left' | 'right'
+  side: 'left' | 'right',
+  variant: AvatarVariant
 ): CharacterArmSkinRig | null {
   const cloned = cloneSkinned(templateScene) as THREE.Group;
   const ownedGeometries: THREE.BufferGeometry[] = [];
@@ -283,12 +298,8 @@ function buildCharacterArmSkinRig(
       return;
     }
 
-    const kept = filterSkinnedMeshToArmSide(
-      skinned,
-      side,
-      isTop,
-      isTop ? 0.55 : 0.35
-    );
+    // Keep full upper-arm + forearm + hand sleeve continuity (0.25 threshold eliminates cut-off sleeve gaps)
+    const kept = filterSkinnedMeshToArmSide(skinned, side, true, 0.25);
     if (kept <= 0) {
       skinned.visible = false;
       return;
@@ -299,6 +310,13 @@ function buildCharacterArmSkinRig(
     skinned.castShadow = false;
     skinned.receiveShadow = true;
     skinned.frustumCulled = false;
+    const mats = Array.isArray(skinned.material) ? skinned.material : [skinned.material];
+    for (let i = 0; i < mats.length; i += 1) {
+      const std = mats[i] as THREE.MeshStandardMaterial | undefined;
+      if (std && typeof std.envMapIntensity === 'number') {
+        std.envMapIntensity = 1.0;
+      }
+    }
   });
 
   if (keptTotalTris <= 0) {
@@ -314,7 +332,8 @@ function buildCharacterArmSkinRig(
 
   const holder = new THREE.Group();
   holder.name = `FPCharacterArm-${side}`;
-  holder.scale.setScalar(0.94);
+  // Exact 1:1 TPP character scale matching RemoteAvatarManager (targetHeight 1.70m male / 1.60m female)
+  holder.scale.setScalar(variant === 'female' ? 0.9 : 0.907);
 
   const alignGroup = new THREE.Group();
   alignGroup.position.copy(align.position);
@@ -424,7 +443,7 @@ export function createFirstPersonEmoteHands(
     const sign = side === 'right' ? 1 : -1;
     const armRoot = new THREE.Group();
     armRoot.name = `FPEmoteArm-${side}`;
-    armRoot.scale.setScalar(0.84);
+    armRoot.scale.setScalar(1.0);
 
     const fallbackGroup = new THREE.Group();
     fallbackGroup.name = `FPFallbackArm-${side}`;
@@ -524,8 +543,8 @@ export function createFirstPersonEmoteHands(
       if (disposed || gen !== loadGeneration || !templateScene) return;
 
       detachCharacterArms();
-      const rightSkin = buildCharacterArmSkinRig(templateScene, 'right');
-      const leftSkin = buildCharacterArmSkinRig(templateScene, 'left');
+      const rightSkin = buildCharacterArmSkinRig(templateScene, 'right', variant);
+      const leftSkin = buildCharacterArmSkinRig(templateScene, 'left', variant);
       if (!rightSkin || !leftSkin) {
         rightSkin?.ownedGeometries.forEach((g) => g.dispose());
         leftSkin?.ownedGeometries.forEach((g) => g.dispose());
@@ -610,6 +629,8 @@ export function createFirstPersonEmoteHands(
     context?: FirstPersonHandsContext | null
   ) => {
     const safeDt = Math.min(0.05, Math.max(0.001, dtSec));
+    const swayLookX = THREE.MathUtils.clamp(context?.lookSwayX ?? 0, -0.03, 0.03);
+    const swayLookY = THREE.MathUtils.clamp(context?.lookSwayY ?? 0, -0.03, 0.03);
 
     // Priority 1: Melee Punches (forward-pointing -Z boxing jab / cross / hook with clenched character fists)
     if (visible && punch?.active) {
@@ -631,9 +652,9 @@ export function createFirstPersonEmoteHands(
       if (punch.combo === 0) {
         // Left Jab punching forward along -Z
         left.armRoot.position.set(
-          -0.21 + strike * 0.13,
-          -0.19 + strike * 0.08 - dropY,
-          -0.44 - strike * 0.32
+          -0.22 + strike * 0.14 + swayLookX,
+          -0.2 + strike * 0.08 - dropY + swayLookY,
+          -0.46 - strike * 0.34
         );
         left.armRoot.rotation.set(
           -1.22 - strike * 0.24,
@@ -643,15 +664,19 @@ export function createFirstPersonEmoteHands(
         applyWristFlex(left, 0.14, 0, 0.08);
 
         // Right boxing guard
-        right.armRoot.position.set(0.24, -0.24 - dropY, -0.45 + strike * 0.04);
+        right.armRoot.position.set(
+          0.25 + swayLookX,
+          -0.25 - dropY + swayLookY,
+          -0.47 + strike * 0.04
+        );
         right.armRoot.rotation.set(-0.88, -0.24, 0.22);
         applyWristFlex(right, 0.12, 0, -0.08);
       } else if (punch.combo === 1) {
         // Right Cross punching forward along -Z
         right.armRoot.position.set(
-          0.22 - strike * 0.15,
-          -0.18 + strike * 0.09 - dropY,
-          -0.44 - strike * 0.36
+          0.23 - strike * 0.15 + swayLookX,
+          -0.19 + strike * 0.09 - dropY + swayLookY,
+          -0.46 - strike * 0.38
         );
         right.armRoot.rotation.set(
           -1.24 - strike * 0.26,
@@ -661,7 +686,11 @@ export function createFirstPersonEmoteHands(
         applyWristFlex(right, 0.16, 0, -0.1);
 
         // Left boxing guard
-        left.armRoot.position.set(-0.24, -0.24 - dropY, -0.45 + strike * 0.04);
+        left.armRoot.position.set(
+          -0.25 + swayLookX,
+          -0.25 - dropY + swayLookY,
+          -0.47 + strike * 0.04
+        );
         left.armRoot.rotation.set(-0.88, 0.24, -0.22);
         applyWristFlex(left, 0.12, 0, 0.08);
       } else {
@@ -671,9 +700,9 @@ export function createFirstPersonEmoteHands(
             ? THREE.MathUtils.smoothstep(p, 0, 0.22)
             : 1 - THREE.MathUtils.smoothstep(p, 0.22, 0.45);
         right.armRoot.position.set(
-          0.26 + windup * 0.14 - strike * 0.34,
-          -0.16 + strike * 0.1 - dropY,
-          -0.42 + windup * 0.05 - strike * 0.3
+          0.27 + windup * 0.14 - strike * 0.35 + swayLookX,
+          -0.17 + strike * 0.1 - dropY + swayLookY,
+          -0.44 + windup * 0.05 - strike * 0.32
         );
         right.armRoot.rotation.set(
           -1.18 - strike * 0.2,
@@ -682,7 +711,11 @@ export function createFirstPersonEmoteHands(
         );
         applyWristFlex(right, 0.18, 0.18 * strike, -0.16);
 
-        left.armRoot.position.set(-0.25, -0.23 - dropY, -0.44 + strike * 0.05);
+        left.armRoot.position.set(
+          -0.26 + swayLookX,
+          -0.24 - dropY + swayLookY,
+          -0.46 + strike * 0.05
+        );
         left.armRoot.rotation.set(-0.92, 0.28, -0.26);
         applyWristFlex(left, 0.12, 0, 0.1);
       }
@@ -786,22 +819,63 @@ export function createFirstPersonEmoteHands(
       return;
     }
 
-    // Priority 4: Holding an item in FPP (right character hand naturally gripping held item)
+    // Priority 4: Holding an item in FPP (1:1 TPP right hand locked to item bob, sway & tailored grip)
     if (visible && context?.holdingRightItem) {
       group.visible = true;
       right.armRoot.visible = true;
       left.armRoot.visible = false;
-      applyFingerCurl(right, 0.72);
 
       const moveSpeed = THREE.MathUtils.clamp(context.moveSpeedNorm ?? 0, 0, 1);
-      const bob =
+      const fallbackBob =
         Math.sin(nowMs * (moveSpeed > 0.1 ? 0.0085 : 0.0038)) *
         (moveSpeed > 0.1 ? 0.007 : 0.0032);
-      const swayX = moveSpeed > 0.1 ? Math.cos(nowMs * 0.00425) * 0.005 : 0;
+      const fallbackSwayX = moveSpeed > 0.1 ? Math.cos(nowMs * 0.00425) * 0.005 : 0;
+      const bob = context.heldItemBobY ?? fallbackBob;
+      const swayX = context.heldItemSwayX ?? fallbackSwayX;
+      const lungeZ = context.heldItemLungeZ ?? 0;
+      const kind = context.heldItemKind ?? 'USB';
 
-      right.armRoot.position.set(0.205 + swayX, -0.245 + bob, -0.375);
-      right.armRoot.rotation.set(-0.98, -0.26, 0.24);
-      applyWristFlex(right, 0.12, -0.06, -0.1);
+      if (kind === 'FOOD') {
+        // Flat supportive palm cradle directly beneath Warmindo Betuah bowl/plate
+        applyFingerCurl(right, 0.28);
+        right.armRoot.position.set(
+          0.22 + swayX + swayLookX,
+          -0.265 + bob + swayLookY,
+          -0.4 + lungeZ
+        );
+        right.armRoot.rotation.set(-1.32, -0.2, -0.92);
+        applyWristFlex(right, -0.14, 0.08, 0.06);
+      } else if (kind === 'AC_REMOTE') {
+        // Thumb-ready remote control grip
+        applyFingerCurl(right, 0.68);
+        right.armRoot.position.set(
+          0.22 + swayX + swayLookX,
+          -0.245 + bob + swayLookY,
+          -0.385 + lungeZ
+        );
+        right.armRoot.rotation.set(-1.05, -0.22, 0.18);
+        applyWristFlex(right, 0.08, -0.05, -0.08);
+      } else if (kind === 'ORDER_SLIP') {
+        // Light pinch holding Betuah order slip
+        applyFingerCurl(right, 0.48);
+        right.armRoot.position.set(
+          0.2 + swayX + swayLookX,
+          -0.25 + bob + swayLookY,
+          -0.37 + lungeZ
+        );
+        right.armRoot.rotation.set(-0.92, -0.24, 0.16);
+        applyWristFlex(right, 0.1, -0.04, -0.06);
+      } else {
+        // Firm technician grip for SanDisk USB / screwdriver / marker / LAN cable
+        applyFingerCurl(right, 0.74);
+        right.armRoot.position.set(
+          0.21 + swayX + swayLookX,
+          -0.245 + bob + swayLookY,
+          -0.375 + lungeZ
+        );
+        right.armRoot.rotation.set(-1.02, -0.24, 0.22);
+        applyWristFlex(right, 0.12, -0.06, -0.1);
+      }
       return;
     }
 

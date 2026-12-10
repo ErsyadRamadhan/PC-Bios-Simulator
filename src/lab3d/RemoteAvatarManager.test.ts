@@ -8,6 +8,7 @@ import {
 } from './FirstPersonEmoteHands';
 import {
   BETUAH_SEATED_EYE_HEIGHT,
+  buildAvatarArmMaskIndices,
   RemoteAvatarManager,
   computeAvatarFloorY,
   createSeatedTypingClip,
@@ -518,6 +519,92 @@ describe('RemoteAvatarManager realistic human avatars', () => {
       fpHands.update(1500 + i * 30, 0.05, null, false, null, null);
     }
     expect(fpHands.group.visible).toBe(false);
+    fpHands.dispose();
+  });
+
+  it('supports True-FPP headless arm-masking on real male & female GLBs and 1:1 TPP item grips with look-sway', async () => {
+    const g = globalThis as unknown as Record<string, unknown>;
+    if (typeof g.self === 'undefined') g.self = globalThis;
+    if (!g.createImageBitmap) {
+      g.createImageBitmap = async () => ({ width: 1, height: 1, close: () => undefined });
+    }
+    const urlObj = (g.URL ?? URL) as unknown as Record<string, unknown>;
+    if (typeof urlObj.createObjectURL !== 'function') urlObj.createObjectURL = () => 'blob:mock';
+    if (typeof urlObj.revokeObjectURL !== 'function') urlObj.revokeObjectURL = () => undefined;
+
+    const fsMod = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      readFileSync: (p: string) => Uint8Array;
+    };
+    const pathMod = (await import(/* @vite-ignore */ 'node:' + 'path')) as {
+      resolve: (...p: string[]) => string;
+    };
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+    const cwd = (globalThis as unknown as { process: { cwd: () => string } }).process.cwd();
+    const loader = new GLTFLoader();
+
+    for (const file of ['public/models/avatars/technician-male.glb', 'public/models/avatars/technician-female.glb']) {
+      const buf = fsMod.readFileSync(pathMod.resolve(cwd, file));
+      const copy = new Uint8Array(buf.byteLength);
+      copy.set(buf);
+      const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) =>
+        loader.parse(copy.buffer, '', resolve, reject)
+      );
+      let checkedTop = false;
+      gltf.scene.traverse((obj) => {
+        const sk = obj as THREE.SkinnedMesh;
+        if (!sk.isSkinnedMesh || !/^Wolf3D_(Body|Outfit_Top)$/i.test(sk.name)) return;
+        const masks = buildAvatarArmMaskIndices(sk, 0.35);
+        expect(masks).not.toBeNull();
+        expect(masks!.noRightIndex.count).toBeLessThan(masks!.fullIndex.count);
+        expect(masks!.noBothIndex.count).toBeLessThan(masks!.noRightIndex.count);
+        if (/Outfit_Top/i.test(sk.name)) {
+          checkedTop = true;
+          expect(masks!.noBothIndex.count / 3).toBeGreaterThan(900);
+        }
+      });
+      expect(checkedTop).toBe(true);
+    }
+
+    // Headless FPP never flashes boxy fallback rig before GLB loads
+    const scene = new THREE.Scene();
+    const mgr = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    mgr.updateLocalAvatar({
+      playerId: 'local-fpp-test',
+      avatarColor: '#0B66E4',
+      visible: true,
+      hideHead: true,
+      armMask: 'noRight',
+      position: { x: 0, y: 0, z: 0 },
+      yaw: 0,
+      animationState: 'idle',
+      isAirborne: false,
+      verticalVelocity: 0,
+      emote: null,
+      dtSec: 0.016,
+    });
+    expect(mgr.isLocalAvatarRigged()).toBe(false);
+    const localNode = scene.getObjectByName('local-player-avatar')!;
+    expect(localNode.visible).toBe(false);
+    mgr.dispose();
+
+    // 1:1 TPP scale + tailored item grips + synchronized bob & look-sway
+    const fpHands = createFirstPersonEmoteHands({ variant: 'male', autoLoadGlb: false });
+    const rightArm = fpHands.group.getObjectByName('FPEmoteArm-right')!;
+    expect(rightArm.scale.x).toBeCloseTo(1.0, 4);
+
+    for (const kind of ['USB', 'TOOL', 'AC_REMOTE', 'FOOD', 'ORDER_SLIP'] as const) {
+      fpHands.update(2000, 0.016, null, true, null, {
+        holdingRightItem: true,
+        heldItemKind: kind,
+        heldItemBobY: 0.005,
+        heldItemSwayX: -0.004,
+        heldItemLungeZ: -0.02,
+        lookSwayX: 0.015,
+        lookSwayY: -0.01,
+      });
+      expect(fpHands.group.visible).toBe(true);
+      expect(rightArm.visible).toBe(true);
+    }
     fpHands.dispose();
   });
 });

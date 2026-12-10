@@ -106,6 +106,7 @@ import {
   createFirstPersonEmoteHands,
   type FirstPersonEmoteHandsHandle,
   type FirstPersonHandsContext,
+  type FirstPersonHeldItemKind,
 } from './FirstPersonEmoteHands';
 import { GameFeelController } from './GameFeelController';
 import {
@@ -134,6 +135,7 @@ import {
   RemoteAvatarManager,
   computeAvatarFloorY,
   pickAvatarVariant,
+  type LocalAvatarArmMask,
 } from './RemoteAvatarManager';
 import { ThirdPersonCameraController } from './ThirdPersonCameraController';
 import {
@@ -687,6 +689,13 @@ export class LabSceneEngine {
   private heldBetuahFoodHandle: HeldBetuahFoodHandle | null = null;
   private heldBetuahOrderSlipHandle: HeldBetuahOrderSlipHandle | null = null;
   private firstPersonEmoteHands: FirstPersonEmoteHandsHandle | null = null;
+  private prevFpCamYaw: number = SPAWN_POSE.yaw;
+  private prevFpCamPitch: number = SPAWN_POSE.pitch;
+  private fpLookSwayX = 0;
+  private fpLookSwayY = 0;
+  private lastHeldItemBobY = 0;
+  private lastHeldItemSwayX = 0;
+  private lastHeldItemLungeZ = 0;
   private readonly tppCamera = new ThirdPersonCameraController();
   private readonly tppAnchorScratch = new THREE.Vector3();
   private emoteCamOffsetY = 0;
@@ -8659,10 +8668,11 @@ export class LabSceneEngine {
       this.yaw += yawDiff * (1 - Math.exp(-3.4 * dtSec));
     }
 
-    // Subtle speed-reactive FOV boost
+    // Subtle speed-reactive FOV boost (+6 deg in FPP so rider's real TPP hands on handlebars & road stay cleanly framed)
     const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
     const speedRatio = Math.min(1, Math.abs(bike.physics.speed) / MOTORCYCLE_BOOST_TOP_SPEED);
-    const targetFov = baseRoamingFov + speedRatio * (step.boosting ? 8.0 : 4.2);
+    const fppBikeFovBonus = storeNow.cameraMode === 'FPS' ? 6.0 : 0;
+    const targetFov = baseRoamingFov + fppBikeFovBonus + speedRatio * (step.boosting ? 8.0 : 4.2);
     if (Math.abs(this.camera.fov - targetFov) > 0.03) {
       this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dtSec * 7));
       this.camera.updateProjectionMatrix();
@@ -8670,7 +8680,12 @@ export class LabSceneEngine {
 
     const seatOffsets = getRiderSeatOffsets(bike.variant);
     if (storeNow.cameraMode === 'FPS') {
-      this.camera.position.set(nextX, bike.groundY + seatOffsets.eyeHeight, nextZ);
+      const eyeBackOff = Math.max(0.02, seatOffsets.saddleBackZ - 0.14);
+      this.camera.position.set(
+        nextX - fwdX * eyeBackOff,
+        bike.groundY + seatOffsets.eyeHeight - 0.04,
+        nextZ - fwdZ * eyeBackOff
+      );
       this.camera.rotation.set(this.pitch, this.yaw, bike.physics.leanZ * 0.22, 'YXZ');
       this.lastTppShowLocalAvatar = false;
       this.lastTppHideFpViewmodel = true;
@@ -8796,13 +8811,25 @@ export class LabSceneEngine {
       lab.interactionMode === 'START' ||
       lab.interactionMode === 'PAUSED';
 
+    this.lastHeldItemBobY = 0;
+    this.lastHeldItemSwayX = 0;
+    this.lastHeldItemLungeZ = 0;
+
     if (this.heldUsbHandle) {
       const shouldShowUsb = (heldUsbPcId !== null || nowMs < this.plugAnimUntilMs) && !activeUiBlocked;
       this.heldUsbHandle.group.visible = shouldShowUsb;
       if (shouldShowUsb) {
         const bob = Math.sin(nowMs * 0.0042) * 0.0045;
         const lungeT = nowMs < this.plugAnimUntilMs ? (this.plugAnimUntilMs - nowMs) / 180 : 0;
-        this.heldUsbHandle.group.position.set(0.18, -0.15 + bob, -0.34 - lungeT * 0.055);
+        const lungeZ = -lungeT * 0.055;
+        this.lastHeldItemBobY = bob;
+        this.lastHeldItemSwayX = 0;
+        this.lastHeldItemLungeZ = lungeZ;
+        this.heldUsbHandle.group.position.set(
+          0.18 + this.fpLookSwayX,
+          -0.15 + bob + this.fpLookSwayY,
+          -0.34 + lungeZ
+        );
       }
     }
 
@@ -8812,7 +8839,13 @@ export class LabSceneEngine {
       this.heldCabinetHandle.setItem(shouldShowItem ? heldCabinetItem : null);
       if (shouldShowItem) {
         const bob = Math.sin(nowMs * 0.0042) * 0.0045;
-        this.heldCabinetHandle.group.position.set(0.18, -0.15 + bob, -0.34);
+        this.lastHeldItemBobY = bob;
+        this.lastHeldItemSwayX = 0;
+        this.heldCabinetHandle.group.position.set(
+          0.18 + this.fpLookSwayX,
+          -0.15 + bob + this.fpLookSwayY,
+          -0.34
+        );
       }
     }
 
@@ -8836,10 +8869,15 @@ export class LabSceneEngine {
             Math.hypot(this.virtualForward, this.virtualStrafe) > 0.08);
         const bob = Math.sin(nowMs * (isWalking ? 0.0085 : 0.0038)) * (isWalking ? 0.0075 : 0.0035);
         const swayX = isWalking ? Math.cos(nowMs * 0.00425) * 0.005 : 0;
+        const bobY = bob - equipDrop + pressT * 0.022;
+        const lungeZ = -pressT * 0.048;
+        this.lastHeldItemBobY = bobY;
+        this.lastHeldItemSwayX = swayX;
+        this.lastHeldItemLungeZ = lungeZ;
         this.heldAcRemoteHandle.group.position.set(
-          0.17 + swayX,
-          -0.14 + bob - equipDrop + pressT * 0.022,
-          -0.31 - pressT * 0.048
+          0.17 + swayX + this.fpLookSwayX,
+          -0.14 + bobY + this.fpLookSwayY,
+          -0.31 + lungeZ
         );
         this.heldAcRemoteHandle.group.rotation.set(
           -0.34 - pressT * 0.24 - equipDrop * 1.4,
@@ -8882,10 +8920,16 @@ export class LabSceneEngine {
             ? Math.sin(((this.foodEatAnimUntilMs - nowMs) / 420) * Math.PI)
             : 0;
         const isDrink = Boolean(getBetuahMenuItem(lab.heldBetuahFood)?.isDrink);
+        const bobY = bob + eatT * 0.11;
+        const swayTotalX = swayX - eatT * 0.14;
+        const lungeZ = eatT * 0.12;
+        this.lastHeldItemBobY = bobY;
+        this.lastHeldItemSwayX = swayTotalX;
+        this.lastHeldItemLungeZ = lungeZ;
         this.heldBetuahFoodHandle.group.position.set(
-          0.21 + swayX - eatT * 0.14,
-          (isDrink ? -0.22 : -0.19) + bob + eatT * 0.11,
-          -0.38 + eatT * 0.12
+          0.21 + swayTotalX + this.fpLookSwayX,
+          (isDrink ? -0.22 : -0.19) + bobY + this.fpLookSwayY,
+          -0.38 + lungeZ
         );
         this.heldBetuahFoodHandle.group.rotation.set(
           0.12 + eatT * (isDrink ? 0.42 : 0.25),
@@ -8920,9 +8964,11 @@ export class LabSceneEngine {
             Math.hypot(this.virtualForward, this.virtualStrafe) > 0.08);
         const bob = Math.sin(nowMs * (isWalking ? 0.0085 : 0.0036)) * (isWalking ? 0.007 : 0.003);
         const swayX = isWalking ? Math.cos(nowMs * 0.00425) * 0.005 : 0;
+        this.lastHeldItemBobY = bob;
+        this.lastHeldItemSwayX = swayX;
         this.heldBetuahOrderSlipHandle.group.position.set(
-          0.17 + swayX,
-          -0.18 + bob,
+          0.17 + swayX + this.fpLookSwayX,
+          -0.18 + bob + this.fpLookSwayY,
           -0.34
         );
         this.heldBetuahOrderSlipHandle.group.rotation.set(
@@ -9152,6 +9198,19 @@ export class LabSceneEngine {
         this.lastTppEffectiveDist = 0;
       }
 
+      // Smooth mouse look-sway inertia so FPP character hands & held items lag organically like AAA FPS
+      let rawYawDelta = this.yaw - this.prevFpCamYaw;
+      if (rawYawDelta > Math.PI) rawYawDelta -= Math.PI * 2;
+      else if (rawYawDelta < -Math.PI) rawYawDelta += Math.PI * 2;
+      const rawPitchDelta = this.pitch - this.prevFpCamPitch;
+      this.prevFpCamYaw = this.yaw;
+      this.prevFpCamPitch = this.pitch;
+      const swayDamp = 1 - Math.exp(-12 * dtSec);
+      const targetSwayX = THREE.MathUtils.clamp(-rawYawDelta * 0.32, -0.024, 0.024);
+      const targetSwayY = THREE.MathUtils.clamp(-rawPitchDelta * 0.28, -0.022, 0.022);
+      this.fpLookSwayX = THREE.MathUtils.lerp(this.fpLookSwayX, targetSwayX, swayDamp);
+      this.fpLookSwayY = THREE.MathUtils.lerp(this.fpLookSwayY, targetSwayY, swayDamp);
+
       this.updateHeldUsbPose(nowMs, lab.heldUsbPcId, lab.heldCabinetItem, lab.heldAcRemote);
       const mpLocalFp = useMultiplayerStore.getState();
       const desiredFpVariant = pickAvatarVariant(mpLocalFp.playerId || 'local-player');
@@ -9174,6 +9233,7 @@ export class LabSceneEngine {
         lab.betuahOrderSlipModalOpen ||
         lab.betuahTvModalOpen ||
         lab.lecturerModal !== null;
+      const localRiggedReady = Boolean(this.remoteAvatars?.isLocalAvatarRigged());
       const isFppBike = Boolean(
         this.activeBike &&
           lab.cameraMode === 'FPS' &&
@@ -9182,6 +9242,7 @@ export class LabSceneEngine {
           !hasUiModalOpen &&
           !lab.playerWasted
       );
+      const useTrueFppBikeBody = isFppBike && localRiggedReady;
       const holdingRightItem =
         !this.activeBike &&
         !this.activeCar &&
@@ -9190,9 +9251,22 @@ export class LabSceneEngine {
           lab.heldAcRemote ||
           lab.heldBetuahFood !== null ||
           lab.heldBetuahOrderSlip !== null);
+      const heldItemKind: FirstPersonHeldItemKind | null =
+        lab.heldUsbPcId !== null
+          ? 'USB'
+          : lab.heldAcRemote
+            ? 'AC_REMOTE'
+            : lab.heldCabinetItem !== null
+              ? 'TOOL'
+              : lab.heldBetuahFood !== null
+                ? 'FOOD'
+                : lab.heldBetuahOrderSlip !== null
+                  ? 'ORDER_SLIP'
+                  : null;
       const showFpHands =
-        isFppBike ||
-        (!this.isFlatFocusActive &&
+        (isFppBike && !useTrueFppBikeBody) ||
+        (!isFppBike &&
+          !this.isFlatFocusActive &&
           !this.lastTppHideFpViewmodel &&
           !hasUiModalOpen &&
           !lab.playerWasted &&
@@ -9209,24 +9283,33 @@ export class LabSceneEngine {
       const isSprintingNow =
         (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) && moveInputMag > 0.1;
 
-      const fpHandsContext: FirstPersonHandsContext = isFppBike && this.activeBike
-        ? {
-            ridingBike: true,
-            bikeSteer: this.activeBike.physics.steerSmoothed,
-            moveSpeedNorm: Math.min(1, Math.abs(this.activeBike.physics.speed) / 14),
-          }
-        : {
-            moveSpeedNorm: isSprintingNow ? moveInputMag : moveInputMag * 0.58,
-            isSprinting: isSprintingNow,
-            isAirborne: this.isAirborne,
-            holdingRightItem,
-            showRoamingHands:
-              lab.interactionMode === 'ROAMING' &&
-              !this.activeBike &&
-              !this.activeCar &&
-              !holdingRightItem &&
-              lab.activeEmote !== 'SIT_CHILL',
-          };
+      const fpHandsContext: FirstPersonHandsContext =
+        isFppBike && !useTrueFppBikeBody && this.activeBike
+          ? {
+              ridingBike: true,
+              bikeSteer: this.activeBike.physics.steerSmoothed,
+              moveSpeedNorm: Math.min(1, Math.abs(this.activeBike.physics.speed) / 14),
+            }
+          : {
+              moveSpeedNorm: isSprintingNow ? moveInputMag : moveInputMag * 0.58,
+              isSprinting: isSprintingNow,
+              isAirborne: this.isAirborne,
+              holdingRightItem,
+              heldItemKind,
+              heldItemBobY: this.lastHeldItemBobY,
+              heldItemSwayX: this.lastHeldItemSwayX,
+              heldItemLungeZ: this.lastHeldItemLungeZ,
+              lookSwayX: this.fpLookSwayX,
+              lookSwayY: this.fpLookSwayY,
+              // Once True-FPP headless TPP body is loaded, real TPP arms render on the body (no floating stubs)
+              showRoamingHands:
+                !localRiggedReady &&
+                lab.interactionMode === 'ROAMING' &&
+                !this.activeBike &&
+                !this.activeCar &&
+                !holdingRightItem &&
+                lab.activeEmote !== 'SIT_CHILL',
+            };
 
       const activeLocalPunch =
         this.localPunchTimerSec > 0 && !lab.playerWasted && !this.activeBike && !this.activeCar
@@ -9439,11 +9522,32 @@ export class LabSceneEngine {
           }
         }
 
-        // Update local player 3D character for TPP (reuses preloaded RPM rig & calibrated emotes)
+        // Update local player 3D character for TPP AND True First-Person headless mode (FPP)
         const mpLocal = useMultiplayerStore.getState();
-        const showLocalChar =
+        const showLocalFppHeadless =
           (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
-          this.lastTppShowLocalAvatar;
+          lab.cameraMode === 'FPS' &&
+          !this.lastTppShowLocalAvatar &&
+          !this.activeCar &&
+          !this.isFlatFocusActive &&
+          !hasUiModalOpen &&
+          !lab.playerWasted &&
+          !(this.ragdollTimerSec > 0 && !ridingBikeNow);
+        const showLocalChar =
+          ((lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
+            this.lastTppShowLocalAvatar) ||
+          showLocalFppHeadless;
+        const localFppArmMask: LocalAvatarArmMask = !showLocalFppHeadless
+          ? 'full'
+          : ridingBikeNow
+            ? 'full'
+            : activeLocalPunch?.active || lab.activeEmote === 'DANCE'
+              ? 'noBoth'
+              : holdingRightItem ||
+                  lab.activeEmote === 'WAVE' ||
+                  lab.activeEmote === 'RAISE_HAND'
+                ? 'noRight'
+                : 'full';
         const localCharFloorY = ridingBikeNow
           ? ridingBikeNow.groundY
           : seatedOnBetuah && lab.betuahSeatPose
@@ -9498,10 +9602,17 @@ export class LabSceneEngine {
             );
           }
         }
+        if (showLocalFppHeadless && !ridingBikeNow) {
+          // Shift headless FPP torso 11cm behind camera eye along facing yaw so looking straight down never clips collar
+          localAvatarPosX += Math.sin(broadcastYaw) * 0.11;
+          localAvatarPosZ += Math.cos(broadcastYaw) * 0.11;
+        }
         this.remoteAvatars?.updateLocalAvatar({
           playerId: mpLocal.playerId || 'local-player',
           avatarColor: mpLocal.avatarColor || '#0B66E4',
           visible: showLocalChar,
+          hideHead: showLocalFppHeadless,
+          armMask: localFppArmMask,
           position: {
             x: localAvatarPosX,
             y: resolvedLocalCharFloorY,

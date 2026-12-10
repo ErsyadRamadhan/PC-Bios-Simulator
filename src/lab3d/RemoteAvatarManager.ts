@@ -163,10 +163,112 @@ export interface AvatarBikeRideParams {
   riderLiftY?: number;
 }
 
+export type LocalAvatarArmMask = 'full' | 'noRight' | 'noBoth';
+
+const LOCAL_FPP_HEAD_MESH_PATTERN =
+  /^(EyeLeft|EyeRight|Wolf3D_Head|Wolf3D_Teeth|Wolf3D_Beard|Wolf3D_Hair|Wolf3D_Glasses|Wolf3D_Headwear|Mesh)$/i;
+
+/**
+ * Precomputes zero-allocation index buffers for the local player's skinned body/outfit meshes
+ * so True-FPP mode can hide the right arm (when holding an item or waving) or both arms
+ * (when boxing/dancing) while keeping the full realistic TPP torso and legs visible below.
+ */
+export function buildAvatarArmMaskIndices(
+  mesh: THREE.SkinnedMesh,
+  weightThreshold = 0.35
+): {
+  fullIndex: THREE.BufferAttribute;
+  noRightIndex: THREE.BufferAttribute;
+  noBothIndex: THREE.BufferAttribute;
+} | null {
+  const skeleton = mesh.skeleton;
+  const geo = mesh.geometry;
+  if (!skeleton || !geo) return null;
+  const fullIndex = geo.getIndex();
+  const skinIndex = geo.getAttribute('skinIndex') as
+    | THREE.BufferAttribute
+    | THREE.InterleavedBufferAttribute
+    | undefined;
+  const skinWeight = geo.getAttribute('skinWeight') as
+    | THREE.BufferAttribute
+    | THREE.InterleavedBufferAttribute
+    | undefined;
+  if (!fullIndex || !skinIndex || !skinWeight) return null;
+
+  const rightJoints = new Set<number>();
+  const leftJoints = new Set<number>();
+  for (let i = 0; i < skeleton.bones.length; i += 1) {
+    const name = skeleton.bones[i].name;
+    if (/^Right(Arm|ForeArm|Hand)/.test(name)) rightJoints.add(i);
+    else if (/^Left(Arm|ForeArm|Hand)/.test(name)) leftJoints.add(i);
+  }
+  if (rightJoints.size === 0 && leftJoints.size === 0) return null;
+
+  const hasJointWeight = (v: number, set: Set<number>): boolean => {
+    let sum = 0;
+    if (set.has(skinIndex.getX(v))) sum += skinWeight.getX(v);
+    if (set.has(skinIndex.getY(v))) sum += skinWeight.getY(v);
+    if (set.has(skinIndex.getZ(v))) sum += skinWeight.getZ(v);
+    if (set.has(skinIndex.getW(v))) sum += skinWeight.getW(v);
+    return sum >= weightThreshold;
+  };
+
+  const noRightArr: number[] = [];
+  const noBothArr: number[] = [];
+  for (let i = 0; i < fullIndex.count; i += 3) {
+    const a = fullIndex.getX(i);
+    const b = fullIndex.getX(i + 1);
+    const c = fullIndex.getX(i + 2);
+    const isRight =
+      hasJointWeight(a, rightJoints) ||
+      hasJointWeight(b, rightJoints) ||
+      hasJointWeight(c, rightJoints);
+    if (!isRight) {
+      noRightArr.push(a, b, c);
+      const isLeft =
+        hasJointWeight(a, leftJoints) ||
+        hasJointWeight(b, leftJoints) ||
+        hasJointWeight(c, leftJoints);
+      if (!isLeft) {
+        noBothArr.push(a, b, c);
+      }
+    }
+  }
+
+  const maxVert = geo.getAttribute('position')?.count ?? 0;
+  const makeIdx = (arr: number[]): THREE.BufferAttribute =>
+    maxVert > 65535
+      ? new THREE.Uint32BufferAttribute(arr, 1)
+      : new THREE.Uint16BufferAttribute(arr, 1);
+
+  return {
+    fullIndex,
+    noRightIndex: makeIdx(noRightArr),
+    noBothIndex: makeIdx(noBothArr),
+  };
+}
+
+interface LocalFppMaskState {
+  headMeshes: THREE.Object3D[];
+  armMeshes: Array<{
+    mesh: THREE.SkinnedMesh;
+    clonedGeo: THREE.BufferGeometry;
+    fullIndex: THREE.BufferAttribute;
+    noRightIndex: THREE.BufferAttribute;
+    noBothIndex: THREE.BufferAttribute;
+  }>;
+  appliedHideHead: boolean;
+  appliedArmMask: LocalAvatarArmMask;
+}
+
 export interface LocalAvatarUpdateParams {
   playerId: string;
   avatarColor: string;
   visible: boolean;
+  /** True in First-Person mode to hide head/hair/glasses while keeping full TPP torso/arms/legs visible */
+  hideHead?: boolean;
+  /** Masks right or both arms on the local headless FPP body when camera-space FPP hands are active */
+  armMask?: LocalAvatarArmMask;
   position: { x: number; y: number; z: number };
   yaw: number;
   animationState: AnimationState;
@@ -253,6 +355,7 @@ interface AvatarEntry {
   contactShadowMesh: THREE.Mesh;
   fallback: FallbackRig | null;
   rigged: RiggedAvatarInstance | null;
+  localFppMask?: LocalFppMaskState | null;
   bikeRide: AvatarBikeRideParams | null;
   bikeVisual: DrivableMotorcycleVisualHandle | null;
   bikeVisualSig: string;
@@ -1787,9 +1890,62 @@ export class RemoteAvatarManager {
     return targets;
   }
 
+  public isLocalAvatarRigged(): boolean {
+    return Boolean(this.localAvatar?.rigged);
+  }
+
+  private ensureLocalFppMask(entry: AvatarEntry): LocalFppMaskState | null {
+    if (!entry.rigged) return null;
+    if (entry.localFppMask) return entry.localFppMask;
+
+    const headMeshes: THREE.Object3D[] = [];
+    const armMeshes: LocalFppMaskState['armMeshes'] = [];
+    entry.rigged.model.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if (LOCAL_FPP_HEAD_MESH_PATTERN.test(mesh.name || '')) {
+        headMeshes.push(mesh);
+        return;
+      }
+      const skinned = obj as THREE.SkinnedMesh;
+      if (skinned.isSkinnedMesh && /^Wolf3D_(Body|Outfit_Top)$/i.test(skinned.name || '')) {
+        const clonedGeo = skinned.geometry.clone();
+        skinned.geometry = clonedGeo;
+        const indices = buildAvatarArmMaskIndices(skinned, 0.35);
+        if (indices) {
+          armMeshes.push({
+            mesh: skinned,
+            clonedGeo,
+            fullIndex: indices.fullIndex,
+            noRightIndex: indices.noRightIndex,
+            noBothIndex: indices.noBothIndex,
+          });
+        } else {
+          armMeshes.push({
+            mesh: skinned,
+            clonedGeo,
+            fullIndex: clonedGeo.getIndex()!,
+            noRightIndex: clonedGeo.getIndex()!,
+            noBothIndex: clonedGeo.getIndex()!,
+          });
+        }
+      }
+    });
+
+    const maskState: LocalFppMaskState = {
+      headMeshes,
+      armMeshes,
+      appliedHideHead: false,
+      appliedArmMask: 'full',
+    };
+    entry.localFppMask = maskState;
+    return maskState;
+  }
+
   /**
-   * Synchronizes and animates the local player's 3D character mesh for Third-Person Perspective (TPP),
-   * reusing the exact same preloaded RPM templates, animation clips, and calibrated emotes.
+   * Synchronizes and animates the local player's 3D character mesh for Third-Person Perspective (TPP)
+   * and True First-Person headless body mode (FPP), reusing the exact same preloaded RPM templates,
+   * animation clips, 2-bone motorcycle handlebar IK, and calibrated emotes.
    */
   public updateLocalAvatar(params: LocalAvatarUpdateParams): void {
     if (this.disposed) return;
@@ -1803,7 +1959,7 @@ export class RemoteAvatarManager {
       const entry = this.createAvatar(effectiveId, params.avatarColor || '#0B66E4');
       entry.root.name = 'local-player-avatar';
       entry.labelSprite.visible = false;
-      // Hide floor ring on the local player character so TPP looks clean and cinematic
+      // Hide floor ring on the local player character so TPP/FPP looks clean and cinematic
       entry.floorRingMat.visible = false;
       entry.currentYaw = params.yaw;
       entry.targetYaw = params.yaw;
@@ -1813,7 +1969,38 @@ export class RemoteAvatarManager {
     }
 
     const entry = this.localAvatar;
-    entry.root.visible = params.visible;
+    const hideHead = Boolean(params.hideHead);
+    const armMask: LocalAvatarArmMask = params.armMask ?? 'full';
+    // Never show boxy fallback rig in True-FPP headless mode; wait until realistic GLB avatar is attached
+    const effectiveVisible = params.visible && (!hideHead || Boolean(entry.rigged));
+    entry.root.visible = effectiveVisible;
+
+    if (entry.rigged && (hideHead || entry.localFppMask)) {
+      const fppMask = this.ensureLocalFppMask(entry);
+      if (fppMask) {
+        if (fppMask.appliedHideHead !== hideHead) {
+          for (let i = 0; i < fppMask.headMeshes.length; i += 1) {
+            fppMask.headMeshes[i].visible = !hideHead;
+          }
+          fppMask.appliedHideHead = hideHead;
+        }
+        if (fppMask.appliedArmMask !== armMask) {
+          for (let i = 0; i < fppMask.armMeshes.length; i += 1) {
+            const am = fppMask.armMeshes[i];
+            if (!am.fullIndex) continue;
+            am.mesh.geometry.setIndex(
+              armMask === 'noBoth'
+                ? am.noBothIndex
+                : armMask === 'noRight'
+                  ? am.noRightIndex
+                  : am.fullIndex
+            );
+          }
+          fppMask.appliedArmMask = armMask;
+        }
+      }
+    }
+
     entry.targetPos.set(params.position.x, params.position.y, params.position.z);
     entry.root.position.set(params.position.x, params.position.y, params.position.z);
     entry.targetYaw = params.yaw;
@@ -1828,7 +2015,7 @@ export class RemoteAvatarManager {
     }
     entry.root.userData.activeEmote = entry.emote;
 
-    if (!params.visible) return;
+    if (!effectiveVisible) return;
     const clampedDt = Math.min(params.dtSec, 0.1);
     const alpha = 1 - Math.exp(-16 * clampedDt);
     this.animateAvatarEntry(
@@ -3327,6 +3514,12 @@ export class RemoteAvatarManager {
       entry.bikeVisual.dispose();
       entry.bikeVisual = null;
       entry.bikeVisualSig = '';
+    }
+    if (entry.localFppMask) {
+      for (let i = 0; i < entry.localFppMask.armMeshes.length; i += 1) {
+        entry.localFppMask.armMeshes[i].clonedGeo.dispose();
+      }
+      entry.localFppMask = null;
     }
     if (entry.rigged) {
       entry.rigged.mixer.stopAllAction();

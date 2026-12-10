@@ -25,10 +25,15 @@ import {
   BANDUNG_LANDMARKS,
   BANDUNG_NODES,
   BANDUNG_ROADS,
+  computeGpsTurnDirection,
+  computeRouteLengthMeters,
   findShortestRoadRoute,
   getBandungRoadZoneLabel,
   northUpMapToWorld,
+  roundGpsRouteCorners,
+  snapPointToRoadSegment,
   worldToNorthUpMap,
+  type GpsTurnDirection,
 } from '../../lab3d/BandungRoadNetwork';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
@@ -866,6 +871,65 @@ function drawBetuahWorldLayer(ctx: CanvasRenderingContext2D) {
   drawWorldBuilding(ctx, 118.0, -12.0, 138.0, -4.0, '#3a3c3f');
 }
 
+const GPS_TURN_ARROWS: Readonly<Record<GpsTurnDirection, string>> = {
+  STRAIGHT: '↑',
+  SLIGHT_LEFT: '↖',
+  LEFT: '↰',
+  SLIGHT_RIGHT: '↗',
+  RIGHT: '↱',
+  UTURN: '↶',
+};
+
+/**
+ * Renders the signature GTA V luminous solid purple GPS route ribbon (4-pass:
+ * soft violet underglow -> crisp dark ink casing -> vivid #a63cff GTA V purple ->
+ * glossy #dc9cff lavender inner sheen).
+ */
+function drawGtaPurpleGpsRibbon(
+  ctx: CanvasRenderingContext2D,
+  pts: ReadonlyArray<{ x: number; y: number }>,
+  coreWidth: number,
+  drawGlow = true
+) {
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([]);
+
+  const tracePath = () => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i += 1) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+  };
+
+  if (drawGlow) {
+    tracePath();
+    ctx.strokeStyle = 'rgba(164, 58, 255, 0.30)';
+    ctx.lineWidth = coreWidth * 2.1;
+    ctx.stroke();
+  }
+
+  tracePath();
+  ctx.strokeStyle = 'rgba(14, 4, 24, 0.94)';
+  ctx.lineWidth = coreWidth * 1.44;
+  ctx.stroke();
+
+  tracePath();
+  ctx.strokeStyle = '#a63cff';
+  ctx.lineWidth = coreWidth;
+  ctx.stroke();
+
+  tracePath();
+  ctx.strokeStyle = '#dc9cff';
+  ctx.lineWidth = Math.max(1.0, coreWidth * 0.38);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawRadarBlip(
   ctx: CanvasRenderingContext2D,
   bx: number,
@@ -914,6 +978,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const [waypoint, setWaypoint] = useState<ActiveWaypoint | null>(null);
   const [headingCardinal, setHeadingCardinal] = useState<string>('U');
   const [waypointDistM, setWaypointDistM] = useState<number | null>(null);
+  const [waypointTurn, setWaypointTurn] = useState<GpsTurnDirection>('STRAIGHT');
   const [mapViewportSize, setMapViewportSize] = useState<{ w: number; h: number }>({ w: 960, h: 640 });
 
   const fullMapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -958,6 +1023,9 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const lastZoneLabelRef = useRef<string>(initialZoneLabel);
   const lastHeadingRef = useRef<string>('U');
   const lastWpDistRef = useRef<number | null>(null);
+  const lastWpTurnRef = useRef<GpsTurnDirection>('STRAIGHT');
+  const fullMapOpenRef = useRef<boolean>(false);
+  fullMapOpenRef.current = fullMapOpen;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const canvas2dSupportedRef = useRef<boolean>(true);
@@ -1200,40 +1268,17 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             };
           };
 
-          // Live road-snapped GTA V purple GPS waypoint route
+          // Live road-snapped GTA V luminous purple GPS waypoint route (smooth Bezier turns)
           if (waypoint) {
-            const pts = computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z);
-            if (pts.length >= 2) {
-              ctx.save();
-              ctx.lineCap = 'round';
-              ctx.lineJoin = 'round';
-              ctx.beginPath();
-              const p0 = toScreen(pts[0].x, pts[0].z);
-              ctx.moveTo(p0.sx, p0.sy);
-              for (let i = 1; i < pts.length; i += 1) {
-                const pi = toScreen(pts[i].x, pts[i].z);
-                ctx.lineTo(pi.sx, pi.sy);
-              }
-              ctx.strokeStyle = 'rgba(8, 8, 10, 0.92)';
-              ctx.lineWidth = 6.8;
-              ctx.stroke();
-              ctx.strokeStyle = '#9333ea';
-              ctx.lineWidth = 4.2;
-              ctx.stroke();
-              ctx.strokeStyle = '#a855f7';
-              ctx.lineWidth = 2.6;
-              ctx.stroke();
-
-              // Subtle moving highlight core along route
-              if (!reducedMotion) {
-                ctx.strokeStyle = 'rgba(216, 180, 254, 0.78)';
-                ctx.lineWidth = 1.4;
-                ctx.setLineDash([6, 14]);
-                ctx.lineDashOffset = -(performance.now() * 0.025);
-                ctx.stroke();
-                ctx.setLineDash([]);
-              }
-              ctx.restore();
+            const rawPts = computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z);
+            const smoothPts = roundGpsRouteCorners(rawPts, 6.5);
+            if (smoothPts.length >= 2) {
+              const screenPts = smoothPts.map((pt) => {
+                const s = toScreen(pt.x, pt.z);
+                return { x: s.sx, y: s.sy };
+              });
+              const ribbonWidth = Math.max(4.4, Math.min(11.0, ppm * 4.2));
+              drawGtaPurpleGpsRibbon(ctx, screenPts, ribbonWidth, true);
             }
           }
 
@@ -1360,20 +1405,26 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             }
           }
 
-          // Active custom GPS waypoint sprite (authentic GTA V radar_waypoint tinted purple)
-          if (waypoint && !selectedLegendId) {
+          // Active GTA V purple GPS waypoint beacon (pulsing violet halo + purple waypoint sprite)
+          if (waypoint) {
             const wp = toScreen(waypoint.x, waypoint.z);
             ctx.save();
             ctx.beginPath();
-            ctx.arc(wp.sx, wp.sy, 12 + pulse * 3, 0, Math.PI * 2);
-            ctx.strokeStyle = `rgba(192, 98, 255, ${0.48 + pulse * 0.42})`;
-            ctx.lineWidth = 1.6;
+            ctx.arc(wp.sx, wp.sy, 14 + pulse * 4.5, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(180, 76, 255, ${0.42 + pulse * 0.45})`;
+            ctx.lineWidth = 2.0;
             ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(wp.sx, wp.sy, 8.5 + pulse * 1.5, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(166, 60, 255, ${0.16 + pulse * 0.14})`;
+            ctx.fill();
             ctx.restore();
-            drawGtaBlipSprite(ctx, 'radar_waypoint', wp.sx, wp.sy, 22, {
-              tintColor: '#c062ff',
-              fallback: { label: '', color: '#a855f7', shape: 'diamond' },
-            });
+            if (!selectedLegendId) {
+              drawGtaBlipSprite(ctx, 'radar_waypoint', wp.sx, wp.sy, 24, {
+                tintColor: '#c062ff',
+                fallback: { label: '', color: '#a63cff', shape: 'diamond' },
+              });
+            }
           }
 
           // Player live directional cursor (authentic GTA V radar_centre rotated to heading)
@@ -1485,12 +1536,33 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
         setHeadingCardinal(nextHeading);
       }
 
-      const nextWpDist = waypoint
-        ? Math.round(Math.hypot(waypoint.x - telemetry.x, waypoint.z - telemetry.z))
+      const activeRoutePts = waypoint
+        ? computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z)
+        : null;
+
+      // Auto-clear GTA V waypoint when player arrives within 10m while roaming
+      if (waypoint && !fullMapOpenRef.current) {
+        const directDist = Math.hypot(waypoint.x - telemetry.x, waypoint.z - telemetry.z);
+        if (directDist <= 10) {
+          setWaypoint(null);
+          setSelectedLegendId(null);
+        }
+      }
+
+      const nextWpDist = activeRoutePts
+        ? Math.round(computeRouteLengthMeters(activeRoutePts))
         : null;
       if (nextWpDist !== lastWpDistRef.current) {
         lastWpDistRef.current = nextWpDist;
         setWaypointDistM(nextWpDist);
+      }
+
+      const nextWpTurn: GpsTurnDirection = activeRoutePts
+        ? computeGpsTurnDirection(activeRoutePts, telemetry.yaw)
+        : 'STRAIGHT';
+      if (nextWpTurn !== lastWpTurnRef.current) {
+        lastWpTurnRef.current = nextWpTurn;
+        setWaypointTurn(nextWpTurn);
       }
 
       if (canvas && canvas2dSupportedRef.current) {
@@ -1530,27 +1602,12 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
 
           drawLabWorldLayer(ctx);
 
-          // Active GTA V purple GPS route line in world space
-          if (waypoint) {
-            const pts = computeGpsRoutePoints(telemetry.x, telemetry.z, waypoint.x, waypoint.z);
-            if (pts.length >= 2) {
-              ctx.lineCap = 'round';
-              ctx.lineJoin = 'round';
-              ctx.beginPath();
-              ctx.moveTo(pts[0].x, pts[0].z);
-              for (let i = 1; i < pts.length; i += 1) {
-                ctx.lineTo(pts[i].x, pts[i].z);
-              }
-              ctx.strokeStyle = 'rgba(8, 8, 10, 0.88)';
-              ctx.lineWidth = 4.8 / baseScale;
-              ctx.stroke();
-              ctx.strokeStyle = '#9333ea';
-              ctx.lineWidth = 3.2 / baseScale;
-              ctx.stroke();
-              ctx.strokeStyle = '#a855f7';
-              ctx.lineWidth = 2.0 / baseScale;
-              ctx.stroke();
-            }
+          // Active GTA V bold luminous purple GPS ribbon in world space (fills ~45% of road width)
+          if (waypoint && activeRoutePts && activeRoutePts.length >= 2) {
+            const smoothPts = roundGpsRouteCorners(activeRoutePts, 6.5);
+            const worldPts = smoothPts.map((pt) => ({ x: pt.x, y: pt.z }));
+            const worldRibbonWidth = expanded ? 3.8 : 4.6;
+            drawGtaPurpleGpsRibbon(ctx, worldPts, worldRibbonWidth, true);
           }
           ctx.restore();
 
@@ -1728,8 +1785,92 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     : null;
   const activeWaypointDist =
     waypoint && liveTelemetry
-      ? Math.round(Math.hypot(waypoint.x - liveTelemetry.x, waypoint.z - liveTelemetry.z))
+      ? Math.round(
+          computeRouteLengthMeters(
+            computeGpsRoutePoints(liveTelemetry.x, liveTelemetry.z, waypoint.x, waypoint.z)
+          )
+        )
       : waypointDistM;
+
+  const clientPointToWorld = (clientX: number, clientY: number): { wx: number; wz: number } | null => {
+    const container = fullMapContainerRef.current;
+    if (!container) return null;
+    const rect = container.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    if (activeLocation !== 'BETUAH') {
+      const curM = worldToNorthUpMap(mapCenter.x, mapCenter.z);
+      const wp = northUpMapToWorld(
+        curM.mx + (sx - rect.width * 0.5) / fullMapPpm,
+        curM.mz + (sy - rect.height * 0.5) / fullMapPpm
+      );
+      return { wx: wp.x, wz: wp.z };
+    }
+    return {
+      wx: mapCenter.x + (sx - rect.width * 0.5) / fullMapPpm,
+      wz: mapCenter.z + (sy - rect.height * 0.5) / fullMapPpm,
+    };
+  };
+
+  const isClientNearActiveWaypoint = (clientX: number, clientY: number): boolean => {
+    if (!waypoint || !fullMapContainerRef.current) return false;
+    const rect = fullMapContainerRef.current.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const cx = rect.width * 0.5;
+    const cy = rect.height * 0.5;
+    const isNorthUp = activeLocation !== 'BETUAH';
+    const centerM = isNorthUp
+      ? worldToNorthUpMap(mapCenter.x, mapCenter.z)
+      : { mx: mapCenter.x, mz: mapCenter.z };
+    const wm = isNorthUp ? worldToNorthUpMap(waypoint.x, waypoint.z) : { mx: waypoint.x, mz: waypoint.z };
+    const wScreenX = cx + (wm.mx - centerM.mx) * fullMapPpm;
+    const wScreenY = cy + (wm.mz - centerM.mz) * fullMapPpm;
+    return Math.hypot(sx - wScreenX, sy - wScreenY) <= 18;
+  };
+
+  const placeOrToggleCustomWaypointAtClient = (clientX: number, clientY: number) => {
+    if (isClientNearActiveWaypoint(clientX, clientY)) {
+      setWaypoint(null);
+      setSelectedLegendId(null);
+      return;
+    }
+    const hit = findLandmarkAtClientPoint(clientX, clientY);
+    if (hit) {
+      setSelectedLegendId(hit.id);
+      setMapCenter({ x: hit.x, z: hit.z });
+      setMapZoom((z) => Math.max(z, 1.35));
+      setWaypoint({ x: hit.x, z: hit.z, label: hit.title });
+      return;
+    }
+    const worldPt = clientPointToWorld(clientX, clientY);
+    if (!worldPt) return;
+
+    let finalX = worldPt.wx;
+    let finalZ = worldPt.wz;
+    let label = getMinimapZoneLabel(
+      activeLocation,
+      finalX,
+      1.66,
+      finalZ,
+      betuahFloor,
+      betuahInClub
+    );
+
+    if (activeLocation !== 'BETUAH') {
+      const roadSnap = snapPointToRoadSegment(finalX, finalZ);
+      if (roadSnap && roadSnap.distToSegment <= 14) {
+        finalX = roadSnap.projX;
+        finalZ = roadSnap.projZ;
+        if (roadSnap.seg.roadName) {
+          label = roadSnap.seg.roadName;
+        }
+      }
+    }
+
+    setSelectedLegendId(null);
+    setWaypoint({ x: finalX, z: finalZ, label: label || 'Titik GPS Kustom' });
+  };
 
   const findLandmarkAtClientPoint = (clientX: number, clientY: number): MapLegendItem | null => {
     const container = fullMapContainerRef.current;
@@ -1833,13 +1974,19 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 <span>{showTouchControls ? (expanded ? '1x' : '2x') : 'Z'}</span>
               </div>
 
-              {/* GTA V Bottom-Left GPS Distance Readout inside radar (only when waypoint is active) */}
+              {/* GTA V Bottom-Left Turn-by-Turn Arrow & GPS Road Distance Readout inside radar */}
               {waypoint && waypointDistM !== null && (
                 <div
                   data-testid="minimap-waypoint-chip"
-                  className="pointer-events-none absolute bottom-1.5 left-2 inline-flex items-center gap-0.5 text-[13px] font-extrabold tracking-tight text-white tabular-nums [text-shadow:0_1.5px_3px_rgba(0,0,0,0.98),0_0_2px_rgba(0,0,0,0.98)]"
+                  className="pointer-events-none absolute bottom-1.5 left-2 inline-flex items-center gap-1 text-[13px] font-extrabold tracking-tight text-white tabular-nums [text-shadow:0_1.5px_3px_rgba(0,0,0,0.98),0_0_2px_rgba(0,0,0,0.98)]"
                 >
-                  <span aria-hidden="true">↑</span>
+                  <span
+                    aria-hidden="true"
+                    data-testid="minimap-waypoint-turn"
+                    className="text-[#e9d5ff]"
+                  >
+                    {GPS_TURN_ARROWS[waypointTurn]}
+                  </span>
                   <span>
                     {waypointDistM >= 1000
                       ? `${(waypointDistM / 1000).toFixed(2)}km`
@@ -1947,34 +2094,12 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               const wasClick = dragRef.current.active && !dragRef.current.moved;
               dragRef.current.active = false;
               if (wasClick && fullMapContainerRef.current) {
-                const hit = findLandmarkAtClientPoint(e.clientX, e.clientY);
-                if (hit) {
-                  setSelectedLegendId(hit.id);
-                  setMapCenter({ x: hit.x, z: hit.z });
-                  setMapZoom((z) => Math.max(z, 1.35));
-                  setWaypoint({ x: hit.x, z: hit.z, label: hit.title });
-                  return;
-                }
-                const rect = fullMapContainerRef.current.getBoundingClientRect();
-                const sx = e.clientX - rect.left;
-                const sy = e.clientY - rect.top;
-                let wx: number;
-                let wz: number;
-                if (activeLocation !== 'BETUAH') {
-                  const curM = worldToNorthUpMap(mapCenter.x, mapCenter.z);
-                  const wp = northUpMapToWorld(
-                    curM.mx + (sx - rect.width * 0.5) / fullMapPpm,
-                    curM.mz + (sy - rect.height * 0.5) / fullMapPpm
-                  );
-                  wx = wp.x;
-                  wz = wp.z;
-                } else {
-                  wx = mapCenter.x + (sx - rect.width * 0.5) / fullMapPpm;
-                  wz = mapCenter.z + (sy - rect.height * 0.5) / fullMapPpm;
-                }
-                setSelectedLegendId(null);
-                setWaypoint({ x: wx, z: wz, label: 'Titik GPS Kustom' });
+                placeOrToggleCustomWaypointAtClient(e.clientX, e.clientY);
               }
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              placeOrToggleCustomWaypointAtClient(e.clientX, e.clientY);
             }}
             onPointerCancel={() => {
               dragRef.current.active = false;
@@ -2026,15 +2151,17 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
 
             <div className="pointer-events-auto flex items-center gap-2">
               {waypoint && (
-                <div className="flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-[2px] bg-[#0e1218] border border-[#f59e0b]/55 shadow-[0_8px_24px_rgba(4,6,10,0.55)]">
-                  <Navigation className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <div className="flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-[2px] bg-[#120b1a] border border-[#b44cff]/65 shadow-[0_8px_24px_rgba(4,6,10,0.65)]">
+                  <Navigation className="w-3.5 h-3.5 text-[#c062ff] shrink-0" strokeWidth={2} aria-hidden="true" />
                   <div className="text-[11px] leading-tight">
-                    <div className="font-semibold text-[#e8ecf2] max-w-[160px] truncate">
+                    <div className="font-semibold text-[#f3e8ff] max-w-[168px] truncate">
                       {waypoint.label}
                     </div>
                     {activeWaypointDist !== null && (
-                      <div className="app-mono text-[10px] text-[#fbbf24] tabular-nums">
-                        {activeWaypointDist} m
+                      <div className="app-mono text-[10px] text-[#d8b4fe] tabular-nums">
+                        {activeWaypointDist >= 1000
+                          ? `${(activeWaypointDist / 1000).toFixed(2)} km`
+                          : `${activeWaypointDist} m`}
                       </div>
                     )}
                   </div>
@@ -2045,7 +2172,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                       setWaypoint(null);
                       setSelectedLegendId(null);
                     }}
-                    className="cursor-pointer ml-1 inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-[2px] bg-[#1a212d] hover:bg-[#252f40] border border-white/15 text-[11px] font-semibold text-[#e8ecf2] transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+                    className="cursor-pointer ml-1 inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-[2px] bg-[#241236] hover:bg-[#341a4f] border border-[#c062ff]/35 text-[11px] font-semibold text-[#f3e8ff] transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c062ff]"
                   >
                     <X className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>Hapus GPS</span>

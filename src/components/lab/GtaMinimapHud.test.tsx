@@ -313,4 +313,38 @@ describe('GtaMinimapHud', () => {
       expect(img.getAttribute('height')).toBeTruthy();
     }
   });
+
+  it('displays dynamic turn arrow & road distance on minimap and toggles custom waypoints via right-click on full map', async () => {
+    const user = userEvent.setup();
+    useLabStore.setState({
+      interactionMode: 'ROAMING',
+      activeLocation: 'LAB',
+      locatorOpen: false,
+      chatOpen: false,
+    });
+
+    render(
+      <GtaMinimapHud getPlayerTelemetry={() => ({ x: -38.5, y: 1.66, z: -42.0, yaw: 0 })} />
+    );
+
+    fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
+    const modal = screen.getByTestId('gta-full-map-modal');
+    const canvas = modal.querySelector('canvas')!;
+    const canvasContainer = canvas.parentElement!;
+
+    // Right-click on full map places a road-snapped custom waypoint with a real zone/street label
+    fireEvent.contextMenu(canvasContainer, { clientX: 520, clientY: 220 });
+    expect(screen.getByTestId('gta-map-clear-waypoint-btn')).toBeInTheDocument();
+
+    // Closing map shows live turn arrow glyph and road distance on minimap chip
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    const turnEl = screen.getByTestId('minimap-waypoint-turn');
+    expect(['↑', '↖', '↰', '↗', '↱', '↶']).toContain(turnEl.textContent);
+    expect(screen.getByTestId('minimap-waypoint-chip')).toHaveTextContent(/\d+(m|\.\d+km)/);
+
+    // Reopen and clear via clear button
+    fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
+    await user.click(screen.getByTestId('gta-map-clear-waypoint-btn'));
+    expect(screen.queryByTestId('gta-map-clear-waypoint-btn')).not.toBeInTheDocument();
+  });
 });

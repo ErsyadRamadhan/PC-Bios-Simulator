@@ -1264,21 +1264,56 @@ for (const seg of BANDUNG_ROAD_SEGMENTS) {
   bList.push({ to: seg.fromNodeId, dist: seg.length });
 }
 
-function findNearestRoadNode(x: number, z: number): BandungNodeId {
-  let bestId: BandungNodeId = 'DU_UNIKOM';
-  let bestDistSq = Infinity;
-  const allNodes = Object.values(BANDUNG_NODES);
-  for (let i = 0; i < allNodes.length; i += 1) {
-    const n = allNodes[i];
-    const dx = n.x - x;
-    const dz = n.z - z;
-    const dSq = dx * dx + dz * dz;
-    if (dSq < bestDistSq) {
-      bestDistSq = dSq;
-      bestId = n.id;
+export interface RoadSegmentSnap {
+  seg: (typeof BANDUNG_ROAD_SEGMENTS)[number];
+  projX: number;
+  projZ: number;
+  t: number;
+  distToSegment: number;
+  distToFrom: number;
+  distToTo: number;
+}
+
+/**
+ * Projects an arbitrary world point `(x, z)` onto the nearest road centerline segment
+ * in `BANDUNG_ROAD_SEGMENTS`, preferring active non-STUB streets so GPS routes never
+ * backtrack to distant intersections or cut diagonally across city blocks.
+ */
+export function snapPointToRoadSegment(x: number, z: number): RoadSegmentSnap | null {
+  let best: RoadSegmentSnap | null = null;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < BANDUNG_ROAD_SEGMENTS.length; i += 1) {
+    const seg = BANDUNG_ROAD_SEGMENTS[i];
+    const abx = seg.bx - seg.ax;
+    const abz = seg.bz - seg.az;
+    const lenSq = abx * abx + abz * abz;
+    if (lenSq < 1e-6) continue;
+
+    const rawT = ((x - seg.ax) * abx + (z - seg.az) * abz) / lenSq;
+    const t = Math.max(0, Math.min(1, rawT));
+    const projX = seg.ax + abx * t;
+    const projZ = seg.az + abz * t;
+    const distToSegment = Math.hypot(x - projX, z - projZ);
+    const stubPenalty = seg.category === 'STUB' ? 14 : 0;
+    const score = distToSegment + stubPenalty;
+
+    if (score < bestScore) {
+      bestScore = score;
+      const len = Math.sqrt(lenSq);
+      best = {
+        seg,
+        projX,
+        projZ,
+        t,
+        distToSegment,
+        distToFrom: t * len,
+        distToTo: (1 - t) * len,
+      };
     }
   }
-  return bestId;
+
+  return best;
 }
 
 function isInsideKampusDagoCourtyard(x: number, z: number): boolean {
@@ -1287,7 +1322,8 @@ function isInsideKampusDagoCourtyard(x: number, z: number): boolean {
 
 /**
  * Computes a road-aligned shortest-path GPS polyline between `(startX, startZ)` and `(goalX, goalZ)`
- * across the entire Bandung Dago–Dipati Ukur road graph using Dijkstra's algorithm.
+ * across the entire Bandung Dago–Dipati Ukur road graph using segment-projected Dijkstra routing
+ * (zero backwards backtracking to distant intersections or diagonal cuts across buildings).
  */
 export function findShortestRoadRoute(
   startX: number,
@@ -1348,81 +1384,266 @@ export function findShortestRoadRoute(
     ];
   }
 
-  // Full Dijkstra shortest-path across the Bandung road graph
+  // Full segment-projected Dijkstra shortest-path across the Bandung road graph
   const entryX = startInKampus ? roadX : startX;
   const entryZ = startInKampus ? gateZ : startZ;
   const exitX = goalInKampus ? roadX : goalX;
   const exitZ = goalInKampus ? gateZ : goalZ;
 
-  const startNode = findNearestRoadNode(entryX, entryZ);
-  const goalNode = findNearestRoadNode(exitX, exitZ);
-
-  const dist = new Map<BandungNodeId, number>();
-  const prev = new Map<BandungNodeId, BandungNodeId | null>();
-  const unvisited = new Set<BandungNodeId>(Object.keys(BANDUNG_NODES) as BandungNodeId[]);
-
-  for (const id of unvisited) {
-    dist.set(id, Infinity);
-    prev.set(id, null);
+  const startSnap = snapPointToRoadSegment(entryX, entryZ);
+  const goalSnap = snapPointToRoadSegment(exitX, exitZ);
+  if (!startSnap || !goalSnap) {
+    return [
+      { x: startX, z: startZ },
+      { x: goalX, z: goalZ },
+    ];
   }
-  dist.set(startNode, 0);
-
-  while (unvisited.size > 0) {
-    let curr: BandungNodeId | null = null;
-    let bestD = Infinity;
-    for (const id of unvisited) {
-      const d = dist.get(id) ?? Infinity;
-      if (d < bestD) {
-        bestD = d;
-        curr = id;
-      }
-    }
-    if (!curr || !Number.isFinite(bestD)) break;
-    if (curr === goalNode) break;
-    unvisited.delete(curr);
-
-    const edges = roadAdjacency.get(curr);
-    if (!edges) continue;
-    for (let i = 0; i < edges.length; i += 1) {
-      const edge = edges[i];
-      if (!unvisited.has(edge.to)) continue;
-      const alt = bestD + edge.dist;
-      if (alt < (dist.get(edge.to) ?? Infinity)) {
-        dist.set(edge.to, alt);
-        prev.set(edge.to, curr);
-      }
-    }
-  }
-
-  const nodePath: BandungNodeId[] = [];
-  let trace: BandungNodeId | null = goalNode;
-  while (trace) {
-    nodePath.push(trace);
-    if (trace === startNode) break;
-    trace = prev.get(trace) ?? null;
-  }
-  nodePath.reverse();
 
   const pts: BandungPoint2D[] = [{ x: startX, z: startZ }];
   if (startInKampus) {
     pts.push({ x: Math.min(startX, -18), z: gateZ }, { x: roadX, z: gateZ });
   }
-  for (let i = 0; i < nodePath.length; i += 1) {
-    const n = BANDUNG_NODES[nodePath[i]];
-    pts.push({ x: n.x, z: n.z });
+
+  // Same road segment -> route directly along centerline with zero backtracking
+  if (startSnap.seg === goalSnap.seg) {
+    pts.push(
+      { x: startSnap.projX, z: startSnap.projZ },
+      { x: goalSnap.projX, z: goalSnap.projZ }
+    );
+  } else {
+    const dist = new Map<BandungNodeId, number>();
+    const prev = new Map<BandungNodeId, BandungNodeId | null>();
+    const unvisited = new Set<BandungNodeId>(Object.keys(BANDUNG_NODES) as BandungNodeId[]);
+
+    for (const id of unvisited) {
+      dist.set(id, Infinity);
+      prev.set(id, null);
+    }
+
+    // Seed BOTH endpoints of the starting road segment with exact along-segment distances
+    const sFrom = startSnap.seg.fromNodeId;
+    const sTo = startSnap.seg.toNodeId;
+    dist.set(sFrom, Math.min(dist.get(sFrom) ?? Infinity, startSnap.distToFrom));
+    dist.set(sTo, Math.min(dist.get(sTo) ?? Infinity, startSnap.distToTo));
+
+    while (unvisited.size > 0) {
+      let curr: BandungNodeId | null = null;
+      let bestD = Infinity;
+      for (const id of unvisited) {
+        const d = dist.get(id) ?? Infinity;
+        if (d < bestD) {
+          bestD = d;
+          curr = id;
+        }
+      }
+      if (!curr || !Number.isFinite(bestD)) break;
+      unvisited.delete(curr);
+
+      const edges = roadAdjacency.get(curr);
+      if (!edges) continue;
+      for (let i = 0; i < edges.length; i += 1) {
+        const edge = edges[i];
+        if (!unvisited.has(edge.to)) continue;
+        const alt = bestD + edge.dist;
+        if (alt < (dist.get(edge.to) ?? Infinity)) {
+          dist.set(edge.to, alt);
+          prev.set(edge.to, curr);
+        }
+      }
+    }
+
+    // Pick whichever endpoint of the destination segment minimizes total road distance
+    const gFrom = goalSnap.seg.fromNodeId;
+    const gTo = goalSnap.seg.toNodeId;
+    const costViaFrom = (dist.get(gFrom) ?? Infinity) + goalSnap.distToFrom;
+    const costViaTo = (dist.get(gTo) ?? Infinity) + goalSnap.distToTo;
+    const bestGoalNode = costViaFrom <= costViaTo ? gFrom : gTo;
+
+    const nodePath: BandungNodeId[] = [];
+    let trace: BandungNodeId | null = bestGoalNode;
+    while (trace) {
+      nodePath.push(trace);
+      trace = prev.get(trace) ?? null;
+    }
+    nodePath.reverse();
+
+    pts.push({ x: startSnap.projX, z: startSnap.projZ });
+    for (let i = 0; i < nodePath.length; i += 1) {
+      const n = BANDUNG_NODES[nodePath[i]];
+      pts.push({ x: n.x, z: n.z });
+    }
+    pts.push({ x: goalSnap.projX, z: goalSnap.projZ });
   }
+
   if (goalInKampus) {
     pts.push({ x: roadX, z: gateZ }, { x: Math.min(goalX, -18), z: gateZ });
   }
   pts.push({ x: goalX, z: goalZ });
 
-  // Deduplicate consecutive near-identical points
+  // Deduplicate consecutive near-identical points while preserving exact start & goal
   const clean: BandungPoint2D[] = [pts[0]];
   for (let i = 1; i < pts.length; i += 1) {
     const prevPt = clean[clean.length - 1];
-    if (Math.hypot(pts[i].x - prevPt.x, pts[i].z - prevPt.z) > 0.5 || i === pts.length - 1) {
+    const isLast = i === pts.length - 1;
+    if (isLast) {
+      if (Math.hypot(pts[i].x - prevPt.x, pts[i].z - prevPt.z) < 0.15 && clean.length > 1) {
+        clean[clean.length - 1] = pts[i];
+      } else {
+        clean.push(pts[i]);
+      }
+    } else if (Math.hypot(pts[i].x - prevPt.x, pts[i].z - prevPt.z) > 0.5) {
       clean.push(pts[i]);
     }
   }
   return clean;
+}
+
+/**
+ * Smooths interior intersection vertices of a GPS route polyline with quadratic Bezier
+ * corner fillets so turns curve naturally inside road junctions like GTA V's purple GPS ribbon.
+ */
+export function roundGpsRouteCorners(
+  pts: readonly BandungPoint2D[],
+  cornerRadius = 6.5
+): BandungPoint2D[] {
+  if (pts.length <= 2) return pts.slice();
+
+  const out: BandungPoint2D[] = [{ x: pts[0].x, z: pts[0].z }];
+  const steps = 4;
+
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const next = pts[i + 1];
+
+    const v1x = prev.x - curr.x;
+    const v1z = prev.z - curr.z;
+    const v2x = next.x - curr.x;
+    const v2z = next.z - curr.z;
+    const len1 = Math.hypot(v1x, v1z);
+    const len2 = Math.hypot(v2x, v2z);
+
+    if (len1 < 1.2 || len2 < 1.2) {
+      out.push({ x: curr.x, z: curr.z });
+      continue;
+    }
+
+    const u1x = v1x / len1;
+    const u1z = v1z / len1;
+    const u2x = v2x / len2;
+    const u2z = v2z / len2;
+    const cosAngle = -(u1x * u2x + u1z * u2z);
+
+    // Nearly straight joint -> no rounding needed
+    if (cosAngle > 0.96) {
+      out.push({ x: curr.x, z: curr.z });
+      continue;
+    }
+
+    const r = Math.min(cornerRadius, len1 * 0.38, len2 * 0.38);
+    const pStartX = curr.x + u1x * r;
+    const pStartZ = curr.z + u1z * r;
+    const pEndX = curr.x + u2x * r;
+    const pEndZ = curr.z + u2z * r;
+
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const mt = 1 - t;
+      out.push({
+        x: mt * mt * pStartX + 2 * mt * t * curr.x + t * t * pEndX,
+        z: mt * mt * pStartZ + 2 * mt * t * curr.z + t * t * pEndZ,
+      });
+    }
+  }
+
+  out.push({ x: pts[pts.length - 1].x, z: pts[pts.length - 1].z });
+  return out;
+}
+
+/**
+ * Computes the exact road-following length (in meters) along a GPS polyline.
+ */
+export function computeRouteLengthMeters(pts: readonly BandungPoint2D[]): number {
+  let total = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+  }
+  return total;
+}
+
+export type GpsTurnDirection =
+  | 'STRAIGHT'
+  | 'SLIGHT_LEFT'
+  | 'LEFT'
+  | 'SLIGHT_RIGHT'
+  | 'RIGHT'
+  | 'UTURN';
+
+/**
+ * Computes the upcoming GTA V turn-by-turn arrow direction along a GPS polyline
+ * given the player's current heading yaw (`forward = (-sin(yaw), -cos(yaw))`).
+ */
+export function computeGpsTurnDirection(
+  pts: readonly BandungPoint2D[],
+  playerYaw: number
+): GpsTurnDirection {
+  if (pts.length < 2) return 'STRAIGHT';
+
+  const fwdX = -Math.sin(playerYaw);
+  const fwdZ = -Math.cos(playerYaw);
+
+  // Determine initial route tangent over the first >= 4m segment
+  let startSegIdx = 0;
+  let dir0x = 0;
+  let dir0z = 0;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const dx = pts[i + 1].x - pts[i].x;
+    const dz = pts[i + 1].z - pts[i].z;
+    const len = Math.hypot(dx, dz);
+    if (len >= 1.5) {
+      dir0x = dx / len;
+      dir0z = dz / len;
+      startSegIdx = i;
+      break;
+    }
+  }
+  if (dir0x === 0 && dir0z === 0) return 'STRAIGHT';
+
+  // If player is facing strongly opposite the GPS route direction -> U-turn
+  const alignDot = fwdX * dir0x + fwdZ * dir0z;
+  if (alignDot < -0.64) {
+    return 'UTURN';
+  }
+
+  // Scan up to 55m ahead for the first significant road turn (> 24 deg)
+  let scanned = 0;
+  let prevDx = dir0x;
+  let prevDz = dir0z;
+
+  for (let i = startSegIdx; i < pts.length - 1 && scanned < 55; i += 1) {
+    const dx = pts[i + 1].x - pts[i].x;
+    const dz = pts[i + 1].z - pts[i].z;
+    const len = Math.hypot(dx, dz);
+    if (len < 1.2) continue;
+
+    const nx = dx / len;
+    const nz = dz / len;
+    if (i > startSegIdx) {
+      const dot = Math.max(-1, Math.min(1, prevDx * nx + prevDz * nz));
+      const angleDeg = (Math.acos(dot) * 180) / Math.PI;
+      if (angleDeg >= 24) {
+        // In Three.js XZ (North = -Z, East = +X): forward (0,-1) -> left (-1,0) gives cross = -1
+        const cross = prevDx * nz - prevDz * nx;
+        if (cross < 0) {
+          return angleDeg >= 52 ? 'LEFT' : 'SLIGHT_LEFT';
+        }
+        return angleDeg >= 52 ? 'RIGHT' : 'SLIGHT_RIGHT';
+      }
+    }
+    prevDx = nx;
+    prevDz = nz;
+    scanned += len;
+  }
+
+  return 'STRAIGHT';
 }

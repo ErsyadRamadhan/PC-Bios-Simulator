@@ -8,11 +8,15 @@ import {
   BANDUNG_ROADBLOCKS,
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
+  computeGpsTurnDirection,
+  computeRouteLengthMeters,
   findShortestRoadRoute,
   getBandungRoadZoneLabel,
   northUpMapToWorld,
   queryBandungCollidersNear,
   queryBandungRoadSurface,
+  roundGpsRouteCorners,
+  snapPointToRoadSegment,
   worldToNorthUpMap,
   type BandungNodeId,
 } from './BandungRoadNetwork';
@@ -404,5 +408,63 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     // Camera must be pulled in cleanly before penetrating the building wall
     expect(res.effectiveDistance).toBeLessThan(2.2);
     expect(res.position.z).toBeLessThan(buildingCol.minZ + 0.15);
+  });
+
+  it('snaps mid-segment GPS endpoints without backtracking, rounds 90-degree corners, and computes accurate road length & turn arrows', () => {
+    // 1. Mid-segment points on Jl. Ir. H. Juanda between JUANDA_BORROMEUS and JUANDA_HASANUDIN
+    const bor = BANDUNG_NODES.JUANDA_BORROMEUS;
+    const has = BANDUNG_NODES.JUANDA_HASANUDIN;
+    const p1 = { x: bor.x + (has.x - bor.x) * 0.25, z: bor.z + (has.z - bor.z) * 0.25 };
+    const p2 = { x: bor.x + (has.x - bor.x) * 0.75, z: bor.z + (has.z - bor.z) * 0.75 };
+
+    const snap1 = snapPointToRoadSegment(p1.x + 2, p1.z);
+    expect(snap1).not.toBeNull();
+    expect(snap1!.distToSegment).toBeLessThan(3);
+
+    const sameSegRoute = findShortestRoadRoute(p1.x, p1.z, p2.x, p2.z);
+    const directDist = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+    const routeLen = computeRouteLengthMeters(sameSegRoute);
+    // Must go straight along the segment without backtracking to endpoints
+    expect(routeLen).toBeCloseTo(directDist, 1);
+    expect(sameSegRoute[0]).toEqual(p1);
+    expect(sameSegRoute[sameSegRoute.length - 1]).toEqual(p2);
+
+    // 2. Bezier corner rounding preserves exact start/end while adding smooth curve vertices
+    const sharpL = [
+      { x: 0, z: 0 },
+      { x: 0, z: -40 },
+      { x: -40, z: -40 },
+    ];
+    const rounded = roundGpsRouteCorners(sharpL, 6.5);
+    expect(rounded.length).toBeGreaterThan(sharpL.length);
+    expect(rounded[0]).toEqual(sharpL[0]);
+    expect(rounded[rounded.length - 1]).toEqual(sharpL[sharpL.length - 1]);
+    // Mid-curve point must be smoothly inset inside the 90-deg corner (not at exact (0, -40))
+    expect(rounded.some((pt) => pt.x < -0.5 && pt.x > -6.5 && pt.z < -33.5 && pt.z > -40)).toBe(true);
+
+    // 3. Turn-by-turn arrow detection (Three.js yaw = 0 faces North -Z, left is -X, right is +X)
+    expect(computeGpsTurnDirection([{ x: 0, z: 0 }, { x: 0, z: -50 }], 0)).toBe('STRAIGHT');
+    expect(
+      computeGpsTurnDirection(
+        [
+          { x: 0, z: 0 },
+          { x: 0, z: -25 },
+          { x: -30, z: -25 },
+        ],
+        0
+      )
+    ).toBe('LEFT');
+    expect(
+      computeGpsTurnDirection(
+        [
+          { x: 0, z: 0 },
+          { x: 0, z: -25 },
+          { x: 30, z: -25 },
+        ],
+        0
+      )
+    ).toBe('RIGHT');
+    // Facing South (yaw = PI) while route heads North (-Z) -> UTURN
+    expect(computeGpsTurnDirection([{ x: 0, z: 0 }, { x: 0, z: -50 }], Math.PI)).toBe('UTURN');
   });
 });

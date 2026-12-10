@@ -69,12 +69,44 @@ export const UNIKOM_BASEMENT_STAIR_BOUNDS = {
   midLandingMaxSx: -84.0,
   maxSx: -79.8,
   topLandingMaxSx: -78.2,
-  lowerMinZ: -100.8,
-  lowerMaxZ: -98.2,
-  upperMinZ: -104.4,
-  upperMaxZ: -101.6,
+  lowerMinZ: -115.0,
+  lowerMaxZ: -112.4,
+  upperMinZ: -118.6,
+  upperMaxZ: -115.8,
   // Mid-landing exactly halfway (2 x 12 risers of 16.4cm over 35cm treads)
   midOffsetY: -1.97,
+} as const;
+/** Depth of B1's primary ceiling beams below the slab soffit (camera / clearance reference). */
+export const UNIKOM_BASEMENT_MAIN_BEAM_DEPTH = 0.75;
+/**
+ * B1 floor plan (user's hand-drawn "denah basement"), in street space (sx = worldX - DIPATI_UKUR_SHIFT_X).
+ * Plan top = West (canteen side), plan left = South (entry), plan right = North (exit).
+ * Single source of truth for the 3D build, colliders, and any map/minimap labelling.
+ */
+export const UNIKOM_BASEMENT_PLAN = {
+  /** LIFT 4 & LIFT 5 core on the West wall, South of the canteen (doors face East into the hall) */
+  liftLobby: { minSx: -86.0, maxSx: -82.4, minZ: -83.1, maxZ: -73.5 },
+  /** UNIKOM canteen room BEYOND the hall's West wall; doorway in the wall between doorMinZ..doorMaxZ */
+  canteen: { minSx: -94.0, maxSx: -86.0, minZ: -118.6, maxZ: -83.3, doorMinZ: -92.55, doorMaxZ: -86.95 },
+  /** South-wall core between the Miracle steps and the entry ramp: single lift (West part) + room (East part) */
+  southCore: { minSx: -75.5, maxSx: -69.6, minZ: -68.4, maxZ: -64.4, splitSx: -72.6 },
+  /** Single lift core beside the exit */
+  northLift: { minSx: -74.7, maxSx: -71.9, minZ: -112.0, maxZ: -108.2 },
+  /** Free-standing wall block ("tembok") in the pedestrian zone in front of the canteen */
+  wallBlock: { minSx: -82.35, maxSx: -81.05, minZ: -99.05, maxZ: -97.75 },
+  /** Rope-and-cone line separating the pedestrian zone (West) from the vehicle area */
+  ropeLine: { sx: -78.6, minZ: -112.4, maxZ: -78.1 },
+  /** Two-lane boom gate at the South end of the rope line (lanes run East-West) */
+  laneGate: { boomSx: -77.9, eastSx: -74.8, minZ: -84.9, maxZ: -78.1 },
+  /** Marked two-way central cross-aisle (arrow East in the South lane, arrow West in the North lane) */
+  centralLanes: { minSx: -77.4, maxSx: -63.6, minZ: -95.9, maxZ: -86.1, midZ: -91.0 },
+  /** Entry boom gate across the entry lane, with a ticket machine on each side */
+  entryGate: { z: -80.3, westSx: -67.05, eastSx: -63.55 },
+  /** One-way driving lanes: entry lane along the East side, exit lane along the West side */
+  eastLaneSx: -65.3,
+  westLaneSx: -76.2,
+  /** Car parking row nose-in against the East wall */
+  parkingRow: { sx: -61.15, halfLen: 2.2, zs: [-83.1, -85.8, -88.5, -91.2, -93.9, -96.6, -99.3, -102.0, -104.7, -107.4] },
 } as const;
 /** Shared Gedung Miracle Underpass Tunnel, Open-Air Inner Courtyard & Curved Mossy Stepped Ramp bounds (sx = worldX - DIPATI_UKUR_SHIFT_X). */
 export const MIRACLE_COURTYARD_FLOOR_OFFSET = -1.75;
@@ -409,6 +441,17 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     // The hall strip East of the landing's retaining wall (z > -66.2) belongs to the exterior ramp, not the hall floor
     const inLandingStrip = sx >= southInner.minSx && z > southInner.topZ;
     if (inBasementHall && !inLandingStrip && belowGrade) {
+      return bmFloorY;
+    }
+    // UNIKOM canteen room beyond the hall's West wall (same floor level as B1)
+    const canteenPlan = UNIKOM_BASEMENT_PLAN.canteen;
+    if (
+      belowGrade &&
+      sx >= canteenPlan.minSx - 0.3 &&
+      sx < UNIKOM_BASEMENT_MIN_SX &&
+      z >= canteenPlan.minZ - 0.3 &&
+      z <= canteenPlan.maxZ + 0.2
+    ) {
       return bmFloorY;
     }
     // Curved 2-tone stone/concrete retaining wall centerline separating widened Ramp #1 (South) and wide Ramp #2 (North)
@@ -1515,7 +1558,8 @@ export function findOverlappingParkedCarColliderIds(
  */
 export const LAB_BASEMENT_COLLIDERS: readonly AabbCollider2D[] = [
   // Outer structural perimeter walls of full 27.4m x 54.4m UNIKOM Smart Building B1 Basement
-  { id: 'basement-west-wall', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -85.8 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: -64.2 },
+  // West wall is solid only behind the LIFT 4/5 core; North of it the wall is the canteen storefront (see below)
+  { id: 'basement-west-wall', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -85.8 + DIPATI_UKUR_SHIFT_X, minZ: -83.3, maxZ: -64.2 },
   { id: 'basement-north-wall', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -67.8 + DIPATI_UKUR_SHIFT_X, minZ: -119.1, maxZ: -118.6 },
   // South perimeter wall of Smart Building B1 split cleanly around the 3.6m Curved Mossy Stepped Ramp portal (sx = -79.4..-75.8)!
   { id: 'basement-south-wall-far-west', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -79.4 + DIPATI_UKUR_SHIFT_X, minZ: -64.6, maxZ: -64.15 },
@@ -1579,31 +1623,39 @@ export const LAB_BASEMENT_COLLIDERS: readonly AabbCollider2D[] = [
     maxZ: cz + 0.4,
   })),
   // Glass-fronted walk-in UNIKOM Canteen (open 2.8m entrance at z = -76.0..-73.2!)
-  { id: 'basement-canteen-front-south', minX: -80.2 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -73.2, maxZ: -70.8 },
-  { id: 'basement-canteen-front-north', minX: -80.2 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -86.6, maxZ: -76.0 },
-  { id: 'basement-canteen-wall-south', minX: -86.0 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -71.05, maxZ: -70.65 },
-  { id: 'basement-canteen-wall-north', minX: -86.0 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -86.8, maxZ: -86.4 },
-  { id: 'basement-canteen-rear-counter', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -84.2 + DIPATI_UKUR_SHIFT_X, minZ: -86.4, maxZ: -71.0 },
-  // Marble Elevator Lobby core (LIFT 4 & LIFT 5 recessed at sx = -80.6 so lobby alcove is walkable!)
-  { id: 'basement-lift-lobby-core', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -80.6 + DIPATI_UKUR_SHIFT_X, minZ: -97.6, maxZ: -88.0 },
-  // Lift niche South return wall & North pilaster (5.10m niche, z = -95.25..-90.15)
-  { id: 'basement-lift-niche-return-s', minX: -80.9 + DIPATI_UKUR_SHIFT_X, maxX: -79.6 + DIPATI_UKUR_SHIFT_X, minZ: -90.2, maxZ: -89.85 },
-  { id: 'basement-lift-niche-pilaster-n', minX: -80.9 + DIPATI_UKUR_SHIFT_X, maxX: -80.2 + DIPATI_UKUR_SHIFT_X, minZ: -95.8, maxZ: -95.2 },
-  // Walkable Two-Tone Tiled Switchback Staircase outer walls & center handrail spine
-  { id: 'basement-stair-wall-south', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -98.2, maxZ: -97.85 },
-  { id: 'basement-stair-wall-north', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -104.75, maxZ: -104.4 },
-  { id: 'basement-stair-center-rail', minX: -84.0 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -101.55, maxZ: -100.85 },
+  { id: 'basement-canteen-front-south', minX: -86.2 + DIPATI_UKUR_SHIFT_X, maxX: -85.8 + DIPATI_UKUR_SHIFT_X, minZ: UNIKOM_BASEMENT_PLAN.canteen.doorMaxZ, maxZ: -83.3 },
+  { id: 'basement-canteen-front-north', minX: -86.2 + DIPATI_UKUR_SHIFT_X, maxX: -85.8 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: UNIKOM_BASEMENT_PLAN.canteen.doorMinZ },
+  { id: 'basement-canteen-wall-south', minX: -94.2 + DIPATI_UKUR_SHIFT_X, maxX: -85.8 + DIPATI_UKUR_SHIFT_X, minZ: -83.5, maxZ: -83.1 },
+  { id: 'basement-canteen-wall-north', minX: -94.2 + DIPATI_UKUR_SHIFT_X, maxX: -85.8 + DIPATI_UKUR_SHIFT_X, minZ: -119.1, maxZ: -118.6 },
+  { id: 'basement-canteen-wall-west', minX: -94.4 + DIPATI_UKUR_SHIFT_X, maxX: -93.9 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: -83.3 },
+  { id: 'basement-canteen-rear-counter', minX: -93.95 + DIPATI_UKUR_SHIFT_X, maxX: -92.45 + DIPATI_UKUR_SHIFT_X, minZ: -118.6, maxZ: -83.5 },
+  // LIFT 4 & LIFT 5 core on the West wall South of the canteen (doors face East; apron in front stays walkable)
+  { id: 'basement-lift-lobby-core', minX: -86.0 + DIPATI_UKUR_SHIFT_X, maxX: -82.35 + DIPATI_UKUR_SHIFT_X, minZ: -83.3, maxZ: -73.4 },
+  // Lift niche South return wall & North pilaster (5.10m niche, z = -80.75..-75.65)
+  { id: 'basement-lift-niche-return-s', minX: -82.65 + DIPATI_UKUR_SHIFT_X, maxX: -81.35 + DIPATI_UKUR_SHIFT_X, minZ: -75.7, maxZ: -75.35 },
+  { id: 'basement-lift-niche-pilaster-n', minX: -82.65 + DIPATI_UKUR_SHIFT_X, maxX: -81.95 + DIPATI_UKUR_SHIFT_X, minZ: -81.3, maxZ: -80.7 },
+  // South-wall core (single lift + room), North lift core beside the exit, free-standing wall block
+  { id: 'basement-south-core', minX: UNIKOM_BASEMENT_PLAN.southCore.minSx + DIPATI_UKUR_SHIFT_X, maxX: UNIKOM_BASEMENT_PLAN.southCore.maxSx + DIPATI_UKUR_SHIFT_X, minZ: UNIKOM_BASEMENT_PLAN.southCore.minZ, maxZ: -64.2 },
+  { id: 'basement-north-lift-core', minX: UNIKOM_BASEMENT_PLAN.northLift.minSx + DIPATI_UKUR_SHIFT_X, maxX: UNIKOM_BASEMENT_PLAN.northLift.maxSx + DIPATI_UKUR_SHIFT_X, minZ: UNIKOM_BASEMENT_PLAN.northLift.minZ, maxZ: UNIKOM_BASEMENT_PLAN.northLift.maxZ },
+  { id: 'basement-wall-block', minX: UNIKOM_BASEMENT_PLAN.wallBlock.minSx + DIPATI_UKUR_SHIFT_X, maxX: UNIKOM_BASEMENT_PLAN.wallBlock.maxSx + DIPATI_UKUR_SHIFT_X, minZ: UNIKOM_BASEMENT_PLAN.wallBlock.minZ, maxZ: UNIKOM_BASEMENT_PLAN.wallBlock.maxZ },
+  // Entry gate ticket machines & lane-gate boom posts (booms and ropes themselves never block)
+  { id: 'basement-entry-gate-machine-w', minX: -67.3 + DIPATI_UKUR_SHIFT_X, maxX: -66.8 + DIPATI_UKUR_SHIFT_X, minZ: -80.55, maxZ: -80.05 },
+  { id: 'basement-entry-gate-machine-e', minX: -63.8 + DIPATI_UKUR_SHIFT_X, maxX: -63.3 + DIPATI_UKUR_SHIFT_X, minZ: -80.55, maxZ: -80.05 },
+  { id: 'basement-lane-gate-post-s', minX: -78.1 + DIPATI_UKUR_SHIFT_X, maxX: -77.7 + DIPATI_UKUR_SHIFT_X, minZ: -78.3, maxZ: -77.9 },
+  { id: 'basement-lane-gate-post-m', minX: -78.1 + DIPATI_UKUR_SHIFT_X, maxX: -77.7 + DIPATI_UKUR_SHIFT_X, minZ: -81.7, maxZ: -81.3 },
+  { id: 'basement-lane-gate-post-n', minX: -78.1 + DIPATI_UKUR_SHIFT_X, maxX: -77.7 + DIPATI_UKUR_SHIFT_X, minZ: -85.1, maxZ: -84.7 },
+  // Walkable Two-Tone Tiled Switchback Staircase in the North-West corner: outer walls & center handrail spine
+  { id: 'basement-stair-wall-south', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -112.4, maxZ: -112.05 },
+  { id: 'basement-stair-wall-north', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -118.95, maxZ: -118.6 },
+  { id: 'basement-stair-center-rail', minX: -84.0 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -115.75, maxZ: -115.05 },
   // 10 Drivable & Crashable B1 Parked Cars (strictly inside sx = -85.4..-68.3, zero overlap with surface colliders!)
-  { id: 'basement-car-1', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -81.4, maxZ: -79.4 },
-  { id: 'basement-car-2', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -84.1, maxZ: -82.1 },
-  { id: 'basement-car-3', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -89.2, maxZ: -87.2 },
-  { id: 'basement-car-4', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -100.0, maxZ: -98.0 },
-  { id: 'basement-car-5', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -102.6, maxZ: -100.6 },
-  { id: 'basement-car-6', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -107.4, maxZ: -105.4 },
-  { id: 'basement-car-7', minX: -85.4 + DIPATI_UKUR_SHIFT_X, maxX: -81.0 + DIPATI_UKUR_SHIFT_X, minZ: -108.2, maxZ: -106.2 },
-  { id: 'basement-car-8', minX: -85.4 + DIPATI_UKUR_SHIFT_X, maxX: -81.0 + DIPATI_UKUR_SHIFT_X, minZ: -111.1, maxZ: -109.1 },
-  { id: 'basement-car-9', minX: -85.4 + DIPATI_UKUR_SHIFT_X, maxX: -81.0 + DIPATI_UKUR_SHIFT_X, minZ: -114.0, maxZ: -112.0 },
-  { id: 'basement-car-10', minX: -85.4 + DIPATI_UKUR_SHIFT_X, maxX: -81.0 + DIPATI_UKUR_SHIFT_X, minZ: -116.9, maxZ: -114.9 },
+  ...UNIKOM_BASEMENT_PLAN.parkingRow.zs.map((bz, idx) => ({
+    id: `basement-car-${idx + 1}`,
+    minX: UNIKOM_BASEMENT_PLAN.parkingRow.sx - UNIKOM_BASEMENT_PLAN.parkingRow.halfLen + DIPATI_UKUR_SHIFT_X,
+    maxX: UNIKOM_BASEMENT_PLAN.parkingRow.sx + UNIKOM_BASEMENT_PLAN.parkingRow.halfLen + DIPATI_UKUR_SHIFT_X,
+    minZ: bz - 1.0,
+    maxZ: bz + 1.0,
+  })),
 ];
 
 export function resolvePlayerMovement(

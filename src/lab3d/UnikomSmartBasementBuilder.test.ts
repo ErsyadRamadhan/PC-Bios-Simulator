@@ -12,6 +12,7 @@ import {
   PARKED_CAR_COLLIDER_IDS,
   UNIKOM_BASEMENT_CEIL_OFFSET,
   UNIKOM_BASEMENT_FLOOR_OFFSET,
+  UNIKOM_BASEMENT_PLAN,
   UNIKOM_BASEMENT_RAMP_LANDING_OFFSET,
   UNIKOM_BASEMENT_STAIR_BOUNDS,
   getCourtyardGroundY,
@@ -21,6 +22,7 @@ import {
 } from './labLayout';
 import { resolveCarMovement3Circle } from './DrivableCarController';
 import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
+import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { getMinimapZoneLabel } from '../components/lab/GtaMinimapHud';
 
 describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', () => {
@@ -51,6 +53,65 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     expect(near(-79.0, -55)).toBe(true);
     expect(near(-70.5, -92)).toBe(true);
     expect(near(-55.0, -119)).toBe(true);
+  });
+
+  it('keeps B1 at full height inside the WHOLE street world (no ground slab or other zone cutting through it)', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const bmFloorY = swY + UNIKOM_BASEMENT_FLOOR_OFFSET;
+    const street = buildDagoToUnikomStreetCorridor({ loadExternalModels: false });
+    street.staticGroup.updateMatrixWorld(true);
+    street.dynamicGroup.updateMatrixWorld(true);
+    const meshes: THREE.Mesh[] = [];
+    for (const root of [street.staticGroup, street.dynamicGroup]) {
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.side = THREE.DoubleSide;
+        meshes.push(m);
+      });
+    }
+    const ray = new THREE.Raycaster();
+    const clearAbove = (sx: number, z: number, fromH: number): number => {
+      ray.set(new THREE.Vector3(sx + DIPATI_UKUR_SHIFT_X, bmFloorY + fromH, z), new THREE.Vector3(0, 1, 0));
+      ray.far = 10;
+      const hit = ray.intersectObjects(meshes, false)[0];
+      return hit ? hit.point.y - bmFloorY : Infinity;
+    };
+    // Open slab bays across the hall, North and South of z = -76.8 where the street's ground skirt used to start
+    for (const [sx, z] of [
+      [-62.0, -80.5],
+      [-75.0, -93.5],
+      [-80.5, -100.0],
+      [-78.5, -108.0],
+      [-70.5, -74.0],
+      [-64.0, -116.5],
+    ] as const) {
+      expect(clearAbove(sx, z, 2.0), `clear height at sx=${sx} z=${z}`).toBeGreaterThan(4.2);
+    }
+    // Nothing anywhere over the parking & driving floor hangs below 2.8m
+    let minClear = Infinity;
+    const nl = UNIKOM_BASEMENT_PLAN.northLift;
+    for (let sx = -78.0; sx <= -60.0; sx += 1.7) {
+      for (let z = -111.0; z <= -76.0; z += 2.3) {
+        // Skip the lift core beside the exit (its door header is a wall feature, not something over the floor)
+        if (sx > nl.minSx - 0.4 && sx < nl.maxSx + 0.4 && z > nl.minZ - 0.4 && z < nl.maxZ + 0.4) continue;
+        minClear = Math.min(minClear, clearAbove(sx, z, 2.0));
+      }
+    }
+    expect(minClear).toBeGreaterThanOrEqual(2.8);
+    // Canteen room beyond the West wall: 3.2m dropped ceiling, and its doorway is a real opening
+    const ct = UNIKOM_BASEMENT_PLAN.canteen;
+    expect(clearAbove(-90.0, -100.0, 0.1)).toBeGreaterThan(3.1);
+    expect(clearAbove(-90.0, -100.0, 0.1)).toBeLessThan(3.3);
+    const doorZ = (ct.doorMinZ + ct.doorMaxZ) * 0.5;
+    ray.set(new THREE.Vector3(-83.0 + DIPATI_UKUR_SHIFT_X, bmFloorY + 1.2, doorZ), new THREE.Vector3(-1, 0, 0));
+    ray.far = 30;
+    const throughDoor = ray.intersectObjects(meshes, false)[0];
+    expect(throughDoor.distance).toBeGreaterThan(8.0); // sees past the wall line into the canteen (rear counter)
+    ray.set(new THREE.Vector3(-83.0 + DIPATI_UKUR_SHIFT_X, bmFloorY + 2.9, -100.0), new THREE.Vector3(-1, 0, 0));
+    const intoFascia = ray.intersectObjects(meshes, false)[0];
+    expect(intoFascia.distance).toBeLessThan(3.3); // blind/fascia band above the glazing is on the wall line
+    street.dispose();
   });
 
   it('gives B1 its real-life scale: 4.30m to the slab, >= 3.5m under beams, nothing from the building above hanging lower', () => {
@@ -113,7 +174,7 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
       const sizeZ = b.max.z - b.min.z;
       const sizeY = b.max.y - b.min.y;
       // Portal piers / headers / recess panels are >= 2.4m in one dimension and sit on the lift wall plane
-      if (b.max.x < -80.5 && b.min.x > -80.9 && (sizeY >= 2.4 || sizeZ >= 2.2) && sizeY < 3.2 && sizeZ <= 2.31) {
+      if (b.max.x < -82.25 && b.min.x > -82.65 && (sizeY >= 2.4 || sizeZ >= 2.2) && sizeY < 3.2 && sizeZ <= 2.31) {
         darkBoxes.push(b);
       }
       // 1.00m wide door leaf panel
@@ -121,7 +182,7 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     });
     const south = new THREE.Box3();
     const north = new THREE.Box3();
-    for (const b of darkBoxes) (b.getCenter(new THREE.Vector3()).z > -92.7 ? south : north).union(b);
+    for (const b of darkBoxes) (b.getCenter(new THREE.Vector3()).z > -78.2 ? south : north).union(b);
     for (const portal of [south, north]) {
       expect(portal.max.z - portal.min.z).toBeCloseTo(2.3, 2);
       expect(portal.max.y - bmFloorY).toBeCloseTo(3.05, 2);
@@ -136,17 +197,20 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     expect(ids.has('basement-lift-niche-return-s')).toBe(true);
     expect(ids.has('basement-lift-niche-pilaster-n')).toBe(true);
     const alongApron = resolvePlayerMovement(
-      -80.0 + DIPATI_UKUR_SHIFT_X,
-      -90.8,
-      -80.0 + DIPATI_UKUR_SHIFT_X,
-      -94.6,
+      -81.75 + DIPATI_UKUR_SHIFT_X,
+      -76.3,
+      -81.75 + DIPATI_UKUR_SHIFT_X,
+      -80.1,
       0.3,
       undefined,
       true,
       [false, false, false, false],
       bmFloorY
     );
-    expect(alongApron.z).toBeCloseTo(-94.6, 2);
+    expect(alongApron.z).toBeCloseTo(-80.1, 2);
+    // Plan position: lift core on the West wall, South of the canteen
+    expect(south.max.z).toBeLessThan(UNIKOM_BASEMENT_PLAN.liftLobby.maxZ);
+    expect(north.min.z).toBeGreaterThan(UNIKOM_BASEMENT_PLAN.canteen.maxZ);
     handle.dispose();
   });
 
@@ -185,7 +249,8 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     // Every basement car slot sits cleanly west of surface facade and has matching PARKED_CAR_COLLIDER_IDS entry
     for (let i = 0; i < handle.carSlots.length; i += 1) {
       const slot = handle.carSlots[i];
-      expect(slot.carRoot.position.x).toBeLessThanOrEqual(-68.0);
+      expect(slot.carRoot.position.x).toBeCloseTo(UNIKOM_BASEMENT_PLAN.parkingRow.sx, 4);
+      expect(slot.carRoot.position.z).toBeCloseTo(UNIKOM_BASEMENT_PLAN.parkingRow.zs[i], 4);
       expect(slot.carRoot.position.y).toBeCloseTo(swY + UNIKOM_BASEMENT_FLOOR_OFFSET, 4);
       expect(PARKED_CAR_COLLIDER_IDS.has(`basement-car-${i + 1}`)).toBe(true);
     }
@@ -217,10 +282,12 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     }
     expect(curY).toBeCloseTo(bmFloorY, 3);
 
-    // 2. Drive continuously North along East Spine (-63.4, z = -68 -> -109.5) with zero invisible walls
+    // 2. Drive North: down the interior ramp at sx = -63.4, then along the East entry lane (plan) through the
+    //    entry boom gate and past the East-wall parking row, with zero invisible walls
     let spineY = swY + getUnikomSouthInnerRampOffset(-68.0);
     for (let z = -68.0; z >= -109.5; z -= 2.5) {
-      const wx = -63.4 + DIPATI_UKUR_SHIFT_X;
+      const laneSx = z > -75.5 ? -63.4 : UNIKOM_BASEMENT_PLAN.eastLaneSx;
+      const wx = laneSx + DIPATI_UKUR_SHIFT_X;
       const gy = getCourtyardGroundY(wx, z, spineY);
       expect(gy).toBeCloseTo(swY + getUnikomSouthInnerRampOffset(z), 3);
       spineY = gy;
@@ -235,7 +302,7 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
         true,
         [false, false, false, false]
       );
-      expect(carMove.blocked).toBe(false);
+      expect(carMove.blocked, `East lane blocked at z=${z}`).toBe(false);
     }
 
     // 2b. The landing/interior ramp is retained: nobody can step off its West edge into the lower hall
@@ -250,14 +317,15 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     expect(walkWest(-66.0, swY + UNIKOM_BASEMENT_RAMP_LANDING_OFFSET)).toBeGreaterThan(-65.2 + DIPATI_UKUR_SHIFT_X);
     expect(walkWest(-71.0, swY + getUnikomSouthInnerRampOffset(-71.0))).toBeGreaterThan(-65.7 + DIPATI_UKUR_SHIFT_X);
 
-    // 3. Cross Mid Cross-Aisle (-63.4 -> -76.4 at z = -93.0) with zero blocks
-    for (let sx = -63.4; sx >= -76.4; sx -= 1.5) {
+    // 3. Cross the marked central cross-aisle (East lane -> West lane, North lane heading West) with zero blocks
+    const crossZ = (UNIKOM_BASEMENT_PLAN.centralLanes.minZ + UNIKOM_BASEMENT_PLAN.centralLanes.midZ) * 0.5;
+    for (let sx = UNIKOM_BASEMENT_PLAN.eastLaneSx; sx >= UNIKOM_BASEMENT_PLAN.westLaneSx; sx -= 1.5) {
       const wx = sx + DIPATI_UKUR_SHIFT_X;
       const carMove = resolveCarMovement3Circle(
         wx,
-        -93.0,
+        crossZ,
         wx - 1.0,
-        -93.0,
+        crossZ,
         Math.PI / 2,
         'SEDAN',
         bmFloorY,
@@ -269,7 +337,7 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
 
     // 4. Drive North along West Spine (-76.4, z = -74 -> -114.5) and turn East out through B1 Exit Gate onto North OUT ramp
     for (let z = -74.0; z >= -114.5; z -= 2.5) {
-      const wx = -76.4 + DIPATI_UKUR_SHIFT_X;
+      const wx = UNIKOM_BASEMENT_PLAN.westLaneSx + DIPATI_UKUR_SHIFT_X;
       const carMove = resolveCarMovement3Circle(
         wx,
         z,
@@ -338,12 +406,17 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     const swY = COURTYARD_UPPER_Y + 0.08;
     const bmFloorY = swY + UNIKOM_BASEMENT_FLOOR_OFFSET;
     const sb = UNIKOM_BASEMENT_STAIR_BOUNDS;
+    const lowerZ = (sb.lowerMinZ + sb.lowerMaxZ) * 0.5;
+    const upperZ = (sb.upperMinZ + sb.upperMaxZ) * 0.5;
+    // Plan: the stairs sit in the North-West corner, in front of the canteen wall
+    expect(sb.upperMinZ).toBeLessThan(-118);
+    expect(sb.minSx).toBeLessThan(-85);
 
-    // Lower flight: climb West at z = -99.5 (10 equal steps from maxSx to midLandingMaxSx)
+    // Lower flight: climb West at the lower flight centreline (10 equal steps from maxSx to midLandingMaxSx)
     let y = bmFloorY;
     for (let i = 0; i <= 10; i += 1) {
       const sx = sb.maxSx - (i / 10) * (sb.maxSx - sb.midLandingMaxSx);
-      const nextY = getCourtyardGroundY(sx + DIPATI_UKUR_SHIFT_X, -99.5, y);
+      const nextY = getCourtyardGroundY(sx + DIPATI_UKUR_SHIFT_X, lowerZ, y);
       expect(nextY).toBeGreaterThanOrEqual(y - 0.01);
       y = nextY;
     }
@@ -352,22 +425,22 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     // Mid-landing: walk North at sx = -84.8 from z = -99.5 to z = -103.0
     const midRes = resolvePlayerMovement(
       -84.8 + DIPATI_UKUR_SHIFT_X,
-      -99.5,
+      lowerZ,
       -84.8 + DIPATI_UKUR_SHIFT_X,
-      -103.0,
+      upperZ,
       0.3,
       undefined,
       true,
       [false, false, false, false],
       y
     );
-    expect(midRes.z).toBeCloseTo(-103.0, 2);
+    expect(midRes.z).toBeCloseTo(upperZ, 2);
     expect(getCourtyardGroundY(midRes.x, midRes.z, y)).toBeCloseTo(swY + sb.midOffsetY, 2);
 
     // Upper flight: climb East at z = -103.0 up to ground floor SW_Y (10 equal steps)
     for (let i = 0; i <= 10; i += 1) {
       const sx = sb.midLandingMaxSx + (i / 10) * (sb.maxSx - sb.midLandingMaxSx);
-      const nextY = getCourtyardGroundY(sx + DIPATI_UKUR_SHIFT_X, -103.0, y);
+      const nextY = getCourtyardGroundY(sx + DIPATI_UKUR_SHIFT_X, upperZ, y);
       expect(nextY).toBeGreaterThanOrEqual(y - 0.01);
       y = nextY;
     }
@@ -378,19 +451,31 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     const swY = COURTYARD_UPPER_Y + 0.08;
     const bmFloorY = swY + UNIKOM_BASEMENT_FLOOR_OFFSET;
 
-    // Walk directly through UNIKOM Canteen open wood-slat doorway (z = -74.6, sx = -78.5 -> -81.0)
-    const enterCanteen = resolvePlayerMovement(
-      -78.5 + DIPATI_UKUR_SHIFT_X,
-      -74.6,
-      -81.0 + DIPATI_UKUR_SHIFT_X,
-      -74.6,
-      0.3,
-      undefined,
-      true,
-      [false, false, false, false],
-      bmFloorY
-    );
-    expect(enterCanteen.x).toBeCloseTo(-81.0 + DIPATI_UKUR_SHIFT_X, 2);
+    // Walk from the hall through the canteen doorway in the West wall into the canteen room beyond it
+    const ct = UNIKOM_BASEMENT_PLAN.canteen;
+    const doorZ = (ct.doorMinZ + ct.doorMaxZ) * 0.5;
+    let px = -83.5 + DIPATI_UKUR_SHIFT_X;
+    for (let i = 0; i < 60; i += 1) {
+      px = resolvePlayerMovement(px, doorZ, px - 0.1, doorZ, 0.24, undefined, true, [false, false, false, false], bmFloorY).x;
+    }
+    expect(px).toBeLessThan(-89.0 + DIPATI_UKUR_SHIFT_X);
+    expect(getCourtyardGroundY(px, doorZ, bmFloorY)).toBeCloseTo(bmFloorY, 3);
+    // ...but the storefront beside the doorway and the canteen's far wall are solid
+    let blockedX = -83.5 + DIPATI_UKUR_SHIFT_X;
+    for (let i = 0; i < 60; i += 1) {
+      blockedX = resolvePlayerMovement(blockedX, -100.0, blockedX - 0.1, -100.0, 0.24, undefined, true, [false, false, false, false], bmFloorY).x;
+    }
+    expect(blockedX).toBeGreaterThan(-85.8 + DIPATI_UKUR_SHIFT_X);
+    for (let i = 0; i < 80; i += 1) {
+      px = resolvePlayerMovement(px, doorZ, px - 0.1, doorZ, 0.24, undefined, true, [false, false, false, false], bmFloorY).x;
+    }
+    expect(px).toBeGreaterThan(ct.minSx + DIPATI_UKUR_SHIFT_X);
+
+    // Plan cores are solid: South-wall lift/room core, North lift core, free-standing wall block
+    const planIds = new Set(LAB_BASEMENT_COLLIDERS.map((c) => c.id));
+    for (const id of ['basement-south-core', 'basement-north-lift-core', 'basement-wall-block', 'basement-canteen-wall-west']) {
+      expect(planIds.has(id), id).toBe(true);
+    }
 
     // Verify all 10 basement car colliders exist in LAB_BASEMENT_COLLIDERS
     const bmIds = new Set(LAB_BASEMENT_COLLIDERS.map((c) => c.id));
@@ -402,12 +487,7 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     expect(getMinimapZoneLabel('LAB', -70.0 + DIPATI_UKUR_SHIFT_X, bmFloorY + 1.66, -82.0, 1, false)).toBe(
       'BASEMENT B1 · SMART BLDG'
     );
-    expect(getMinimapZoneLabel('LAB', -82.0 + DIPATI_UKUR_SHIFT_X, bmFloorY + 1.66, -78.0, 1, false)).toBe(
-      'UNIKOM CANTEEN · B1'
-    );
-    expect(getMinimapZoneLabel('LAB', -81.0 + DIPATI_UKUR_SHIFT_X, bmFloorY + 1.66, -93.0, 1, false)).toBe(
-      'LIFT & TANGGA B1 · UNIKOM'
-    );
+    // (Canteen / lift / stairs map labels follow UNIKOM_BASEMENT_PLAN and are owned by the HUD module.)
     expect(getMinimapZoneLabel('LAB', -54.0 + DIPATI_UKUR_SHIFT_X, swY + 1.66, -90.0, 1, false)).toBe(
       'GEDUNG UNIKOM · SMART BLDG'
     );

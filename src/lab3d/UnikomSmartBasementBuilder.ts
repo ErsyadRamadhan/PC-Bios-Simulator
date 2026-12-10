@@ -5,8 +5,10 @@ import {
   UNIKOM_BASEMENT_FLOOR_OFFSET,
   UNIKOM_BASEMENT_MAX_SX,
   UNIKOM_BASEMENT_MAX_Z,
+  UNIKOM_BASEMENT_MAIN_BEAM_DEPTH,
   UNIKOM_BASEMENT_MIN_SX,
   UNIKOM_BASEMENT_MIN_Z,
+  UNIKOM_BASEMENT_PLAN,
   UNIKOM_BASEMENT_RAMP_LANDING_OFFSET,
   UNIKOM_BASEMENT_SOUTH_INNER_RAMP,
   UNIKOM_BASEMENT_STAIR_BOUNDS,
@@ -617,7 +619,8 @@ export function buildUnikomSmartBasement(
   // Real-life proportions measured from the reference photos (Brio roof 1.49m ≈ top of the gray dado band):
   // gray dado 1.42m, 4.30m floor-to-slab, deep primary beams 0.75m (≈3.55m clear) and 0.60m secondary beams.
   const grayBandH = 1.42;
-  const mainBeamD = 0.75;
+  const mainBeamD = UNIKOM_BASEMENT_MAIN_BEAM_DEPTH;
+  const plan = UNIKOM_BASEMENT_PLAN;
   const secondaryBeamD = 0.6;
   const beamSoffitY = bmCeilY - mainBeamD;
   const landingY = SW_Y + UNIKOM_BASEMENT_RAMP_LANDING_OFFSET;
@@ -1034,8 +1037,12 @@ export function buildUnikomSmartBasement(
     addBox(parent, w, upperH, d, x, bmFloorY + grayBandH + upperH * 0.5, z, whiteWallMat);
   };
 
-  // West perimeter wall (full 54.4m)
-  addTwoToneWall(group, 0.3, hallD, UNIKOM_BASEMENT_MIN_SX, hallCenterZ);
+  // West perimeter wall: solid only behind the LIFT 4/5 core (z = -64.4..-83.3). North of it the wall line is the
+  // UNIKOM canteen storefront (floor plan: canteen room lies beyond the West wall, lift core in the South-West).
+  {
+    const solidLen = UNIKOM_BASEMENT_MAX_Z - plan.canteen.maxZ;
+    addTwoToneWall(group, 0.3, solidLen, UNIKOM_BASEMENT_MIN_SX, UNIKOM_BASEMENT_MAX_Z - solidLen * 0.5);
+  }
   // North perimeter wall (sx = -86.0..-68.0, leaving North OUT ramp throat open East of -68.0!)
   addTwoToneWall(group, 18.0, 0.3, -77.0, UNIKOM_BASEMENT_MIN_Z);
   // South perimeter wall West of South IN ramp split cleanly around the 3.6m Miracle Mossy Stepped Ramp portal (sx = -79.4..-75.8)!
@@ -1334,8 +1341,8 @@ export function buildUnikomSmartBasement(
   };
   mountColumnSign(-73.2, -78.0, 'east', blueB1Mat);
   mountColumnSign(-73.2, -85.5, 'west', blueB1Mat);
-  mountColumnSign(-73.2, -112.0, 'south', blueB1Mat);
-  mountColumnSign(-73.2, -112.0, 'west', blueKeluarMat);
+  mountColumnSign(-73.2, -104.0, 'south', blueB1Mat);
+  mountColumnSign(-73.2, -104.0, 'west', blueKeluarMat);
   mountColumnSign(-67.8, -112.0, 'south', blueKeluarMat);
 
   // =========================================================================
@@ -1343,76 +1350,104 @@ export function buildUnikomSmartBasement(
   // =========================================================================
   const canteenGroup = new THREE.Group();
   canteenGroup.name = 'UnikomBasementCanteen';
-  // Warm cream tiled canteen interior floor (sx = -85.8..-80.0, z = -86.5..-70.9)
-  addBox(canteenGroup, 5.8, 0.04, 15.6, -82.9, bmFloorY + 0.02, -78.7, canteenInteriorFloorMat);
-  // South & North canteen partition walls
-  addBox(canteenGroup, 5.8, bmWallH, 0.24, -82.9, bmWallMidY, -70.9, whiteWallMat);
-  addBox(canteenGroup, 5.8, bmWallH, 0.24, -82.9, bmWallMidY, -86.5, whiteWallMat);
-  // Bright luminous rear clerestory daylight backdrop + colorful food stall counter & menu fascia
-  addBox(canteenGroup, 0.14, 1.4, 15.2, -85.72, bmFloorY + 2.15, -78.7, canteenBackGlowMat);
-  addBox(canteenGroup, 1.45, 0.96, 15.2, -84.95, bmFloorY + 0.48, -78.7, darkWoodMat);
-  const menuPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(14.8, 0.68)), canteenMenuMat);
-  menuPlane.position.set(-84.22, bmFloorY + 2.42, -78.7);
-  menuPlane.rotation.y = Math.PI / 2;
-  canteenGroup.add(menuPlane);
+  // Floor plan ("denah basement"): the canteen is a long room BEYOND the hall's West wall (sx = -94..-86,
+  // z = -118.6..-83.3). Its glazed storefront IS the hall's West wall line, with one wide doorway.
+  const ct = plan.canteen;
+  const ctFrontX = UNIKOM_BASEMENT_MIN_SX;
+  const ctW = ctFrontX - ct.minSx; // 8.0m deep
+  const ctLen = ct.maxZ - ct.minZ; // 35.3m long
+  const ctMidX = (ct.minSx + ctFrontX) * 0.5;
+  const ctMidZ = (ct.minZ + ct.maxZ) * 0.5;
+  const ctCeilH = 3.2; // dropped ceiling inside the canteen
+  // Structural floor + warm cream tile finish, dropped ceiling, outer walls (West, South, North)
+  addBox(canteenGroup, ctW + 0.3, 0.16, ctLen + 0.3, ctMidX - 0.15, bmFloorY - 0.08, ctMidZ, floorMat);
+  addBox(canteenGroup, ctW - 0.1, 0.04, ctLen - 0.1, ctMidX, bmFloorY + 0.02, ctMidZ, canteenInteriorFloorMat);
+  addBox(canteenGroup, ctW, 0.1, ctLen, ctMidX, bmFloorY + ctCeilH + 0.05, ctMidZ, ceilMat);
+  // Structural roof slab level with the hall's ceiling slab (closes the room from above)
+  addBox(canteenGroup, ctW + 0.3, 0.18, ctLen + 0.3, ctMidX - 0.15, bmCeilY + 0.09, ctMidZ, ceilMat);
+  addBox(canteenGroup, 0.3, bmWallH, ctLen + 0.3, ct.minSx - 0.15, bmWallMidY, ctMidZ, whiteWallMat);
+  addBox(canteenGroup, ctW + 0.3, bmWallH, 0.3, ctMidX - 0.15, bmWallMidY, ct.maxZ, whiteWallMat);
+  addBox(canteenGroup, ctW + 0.3, bmWallH, 0.3, ctMidX - 0.15, bmWallMidY, ct.minZ - 0.1, whiteWallMat);
+  // Bright rear backdrop + food stall counter & menu fascia along the far (West) wall
+  addBox(canteenGroup, 0.14, 1.4, ctLen - 0.4, ct.minSx + 0.1, bmFloorY + 2.15, ctMidZ, canteenBackGlowMat);
+  addBox(canteenGroup, 1.45, 0.96, ctLen - 0.4, ct.minSx + 0.8, bmFloorY + 0.48, ctMidZ, darkWoodMat);
+  const menuSpan = (ctLen - 0.8) / 3;
+  for (let m = 0; m < 3; m += 1) {
+    const menuPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(menuSpan - 0.3, 0.68)), canteenMenuMat);
+    menuPlane.position.set(ct.minSx + 1.56, bmFloorY + 2.42, ct.maxZ - 0.4 - (m + 0.5) * menuSpan);
+    menuPlane.rotation.y = Math.PI / 2;
+    canteenGroup.add(menuPlane);
+  }
+  // Recessed LED strips in the dropped ceiling
+  for (let lz = ct.maxZ - 3.0; lz > ct.minZ + 2.0; lz -= 5.6) {
+    addBox(canteenGroup, 4.6, 0.03, 0.16, ctMidX, bmFloorY + ctCeilH - 0.015, lz, ledStripMat);
+  }
 
-  // Warm teak wood-slat accent entrance portal + glowing "UNIKOM — canteen —" sign (z = -73.0..-76.4)
-  addBox(canteenGroup, 0.26, bmWallH, 0.42, -80.0, bmWallMidY, -73.0, warmWoodMat);
-  addBox(canteenGroup, 0.26, bmWallH, 0.42, -80.0, bmWallMidY, -76.2, warmWoodMat);
   // Storefront proportions from the reference photo (same facade plane, Toyota Rush 1.70m in front):
   // 2.30m glazing, ~0.60m light slatted blind band, then a tall dark wood fascia up to the slab.
   const canteenGlassH = 2.3;
   const canteenBlindH = 0.6;
   const canteenDoorH = 2.45;
   const canteenHeaderH = bmWallH - canteenDoorH;
-  addBox(canteenGroup, 0.28, canteenHeaderH, 3.62, -80.0, bmCeilY - canteenHeaderH * 0.5, -74.6, warmWoodMat);
+  const ctDoorMidZ = (ct.doorMinZ + ct.doorMaxZ) * 0.5;
+  const ctDoorW = ct.doorMaxZ - ct.doorMinZ; // 5.6m wide doorway (plan)
+  // Warm teak wood-slat entrance portal + glowing "UNIKOM — canteen —" sign over the doorway
+  addBox(canteenGroup, 0.26, bmWallH, 0.42, ctFrontX, bmWallMidY, ct.doorMaxZ, warmWoodMat);
+  addBox(canteenGroup, 0.26, bmWallH, 0.42, ctFrontX, bmWallMidY, ct.doorMinZ, warmWoodMat);
+  addBox(canteenGroup, 0.28, canteenHeaderH, ctDoorW + 0.42, ctFrontX, bmCeilY - canteenHeaderH * 0.5, ctDoorMidZ, warmWoodMat);
   const canteenSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.32, 0.88)), canteenSignMat);
-  canteenSignFace.position.set(-79.84, bmFloorY + canteenDoorH + 0.62, -74.6);
+  canteenSignFace.position.set(ctFrontX + 0.16, bmFloorY + canteenDoorH + 0.62, ctDoorMidZ);
   canteenSignFace.rotation.y = Math.PI / 2;
   canteenGroup.add(canteenSignFace);
 
-  // Light slatted blind band + dark horizontal wood-louver fascia spanning the rest of the canteen storefront
+  // Glazed bays: South of the doorway (up to the lift core) and North of it (up to the corner stairwell)
+  const ctStairWallZ = UNIKOM_BASEMENT_STAIR_BOUNDS.lowerMaxZ + 0.3; // solid wall behind the North-West stairs
+  const ctBays: ReadonlyArray<readonly [number, number]> = [
+    [ct.maxZ - 0.15, ct.doorMaxZ + 0.21],
+    [ct.doorMinZ - 0.21, ctStairWallZ],
+  ];
   const canteenFasciaH = bmWallH - canteenGlassH - canteenBlindH;
-  for (const [fz, fSpan] of [
-    [-81.35, 10.3],
-    [-71.95, 2.1],
-  ] as const) {
-    addBox(canteenGroup, 0.2, canteenBlindH, fSpan, -80.0, bmFloorY + canteenGlassH + canteenBlindH * 0.5, fz, warmWoodMat);
-    addBox(canteenGroup, 0.24, canteenFasciaH, fSpan, -80.0, bmCeilY - canteenFasciaH * 0.5, fz, darkWoodMat);
-  }
-
-  // Aluminum-mullioned storefront glazing + twin horizontal frosted privacy stripes (Photos 8 & 9!)
   const addCanteenGlassBay = (zCenter: number, spanZ: number) => {
     const glassH = canteenGlassH;
     const glassY = bmFloorY + glassH * 0.5;
-    addBox(canteenGroup, 0.06, glassH, spanZ, -80.0, glassY, zCenter, canteenGlassMat);
-    addBox(canteenGroup, 0.09, 0.08, spanZ, -80.0, bmFloorY + 0.04, zCenter, silverPipeMat);
-    addBox(canteenGroup, 0.09, 0.08, spanZ, -80.0, bmFloorY + glassH, zCenter, silverPipeMat);
-    // Frosted white horizontal stripes
-    addBox(canteenGroup, 0.075, 0.09, spanZ, -80.0, bmFloorY + 0.88, zCenter, frostedStripeMat);
-    addBox(canteenGroup, 0.075, 0.09, spanZ, -80.0, bmFloorY + 1.18, zCenter, frostedStripeMat);
+    // Light slatted blind band + dark horizontal wood-louver fascia above the glazing
+    addBox(canteenGroup, 0.2, canteenBlindH, spanZ, ctFrontX, bmFloorY + canteenGlassH + canteenBlindH * 0.5, zCenter, warmWoodMat);
+    addBox(canteenGroup, 0.24, canteenFasciaH, spanZ, ctFrontX, bmCeilY - canteenFasciaH * 0.5, zCenter, darkWoodMat);
+    // Aluminum-mullioned storefront glazing + twin horizontal frosted privacy stripes (Photos 8 & 9!)
+    addBox(canteenGroup, 0.06, glassH, spanZ, ctFrontX, glassY, zCenter, canteenGlassMat);
+    addBox(canteenGroup, 0.09, 0.08, spanZ, ctFrontX, bmFloorY + 0.04, zCenter, silverPipeMat);
+    addBox(canteenGroup, 0.09, 0.08, spanZ, ctFrontX, bmFloorY + glassH, zCenter, silverPipeMat);
+    addBox(canteenGroup, 0.075, 0.09, spanZ, ctFrontX, bmFloorY + 0.88, zCenter, frostedStripeMat);
+    addBox(canteenGroup, 0.075, 0.09, spanZ, ctFrontX, bmFloorY + 1.18, zCenter, frostedStripeMat);
     const mullions = Math.max(2, Math.round(spanZ / 1.45));
     for (let i = 0; i <= mullions; i += 1) {
       const mz = zCenter - spanZ * 0.5 + (i / mullions) * spanZ;
-      addBox(canteenGroup, 0.09, glassH, 0.06, -80.0, glassY, mz, silverPipeMat);
+      addBox(canteenGroup, 0.09, glassH, 0.06, ctFrontX, glassY, mz, silverPipeMat);
     }
   };
-  addCanteenGlassBay(-71.95, 1.9);
-  addCanteenGlassBay(-81.35, 10.1);
-
-  // 5 Wooden communal dining tables with slatted benches visible through storefront glass (Photo 8)
-  for (const tz of [-72.2, -77.2, -79.8, -82.4, -85.0]) {
-    addBox(canteenGroup, 1.55, 0.07, 0.78, -82.1, bmFloorY + 0.76, tz, warmWoodMat);
-    addBox(canteenGroup, 0.08, 0.74, 0.68, -82.75, bmFloorY + 0.37, tz, darkMetalMat);
-    addBox(canteenGroup, 0.08, 0.74, 0.68, -81.45, bmFloorY + 0.37, tz, darkMetalMat);
-    for (const dz of [-0.56, 0.56]) {
-      addBox(canteenGroup, 1.45, 0.06, 0.28, -82.1, bmFloorY + 0.44, tz + dz, darkWoodMat);
-      addBox(canteenGroup, 0.06, 0.42, 0.24, -82.68, bmFloorY + 0.21, tz + dz, darkMetalMat);
-      addBox(canteenGroup, 0.06, 0.42, 0.24, -81.52, bmFloorY + 0.21, tz + dz, darkMetalMat);
-    }
+  for (const [zA, zB] of ctBays) addCanteenGlassBay((zA + zB) * 0.5, Math.abs(zA - zB));
+  // Solid two-tone wall behind the corner stairwell
+  {
+    const solidLen = ctStairWallZ - UNIKOM_BASEMENT_MIN_Z;
+    addTwoToneWall(canteenGroup, 0.3, solidLen, ctFrontX, UNIKOM_BASEMENT_MIN_Z + solidLen * 0.5);
   }
 
-  // Exterior pedestrian safety traffic cones & belt stanchions fronting UNIKOM Canteen (Photos 3, 8, 9)
+  // Wooden communal dining tables with slatted benches visible through the storefront glass (Photo 8)
+  const addCanteenTable = (tx: number, tz: number) => {
+    addBox(canteenGroup, 1.55, 0.07, 0.78, tx, bmFloorY + 0.76, tz, warmWoodMat);
+    addBox(canteenGroup, 0.08, 0.74, 0.68, tx - 0.65, bmFloorY + 0.37, tz, darkMetalMat);
+    addBox(canteenGroup, 0.08, 0.74, 0.68, tx + 0.65, bmFloorY + 0.37, tz, darkMetalMat);
+    for (const dz of [-0.56, 0.56]) {
+      addBox(canteenGroup, 1.45, 0.06, 0.28, tx, bmFloorY + 0.44, tz + dz, darkWoodMat);
+      addBox(canteenGroup, 0.06, 0.42, 0.24, tx - 0.58, bmFloorY + 0.21, tz + dz, darkMetalMat);
+      addBox(canteenGroup, 0.06, 0.42, 0.24, tx + 0.58, bmFloorY + 0.21, tz + dz, darkMetalMat);
+    }
+  };
+  addCanteenTable(ctFrontX - 2.3, ct.maxZ - 1.9);
+  for (let tz = ct.doorMinZ - 2.4; tz > ct.minZ + 1.6; tz -= 2.7) addCanteenTable(ctFrontX - 2.3, tz);
+  for (let tz = ct.doorMinZ - 3.75; tz > ct.minZ + 1.6; tz -= 5.4) addCanteenTable(ctFrontX - 4.9, tz);
+
+  // Orange traffic cone helper (rope line, exit gate)
   const coneGeo = trackGeo(new THREE.ConeGeometry(0.14, 0.6, 10));
   const coneCollarGeo = trackGeo(new THREE.CylinderGeometry(0.068, 0.096, 0.12, 10));
   const addTrafficCone = (parent: THREE.Object3D, x: number, z: number) => {
@@ -1426,9 +1461,6 @@ export function buildUnikomSmartBasement(
     cg.add(body, collar);
     parent.add(cg);
   };
-  for (const cz of [-72.6, -74.6, -76.8, -84.2]) {
-    addTrafficCone(canteenGroup, -78.85, cz);
-  }
   group.add(canteenGroup);
 
   // =========================================================================
@@ -1531,7 +1563,17 @@ export function buildUnikomSmartBasement(
   addBox(liftLobbyGroup, 0.08, 0.12, 0.14, -80.68, bmFloorY + 1.44, liftNicheMidZ, valveBlueMat);
   // Small red/white fire-safety notice above the call panel
   addBox(liftLobbyGroup, 0.03, 0.16, 0.16, -80.715, bmFloorY + 1.72, liftNicheMidZ, hydrantRedMat);
+  // Floor plan: the LIFT 4 / LIFT 5 core sits on the West wall SOUTH of the canteen (z = -83.1..-73.5), doors facing East.
+  // The lobby was modelled around z = -92.7 / wall plane sx = -80.85; move the whole group into its plan position.
+  liftLobbyGroup.position.set(plan.liftLobby.maxSx - 0.2 - -80.85, 0, (plan.liftLobby.minZ + plan.liftLobby.maxZ) * 0.5 - -92.8);
   group.add(liftLobbyGroup);
+  // Close the shaft volume behind the lift wall at both ends
+  {
+    const coreDepth = plan.liftLobby.maxSx - 0.2 - UNIKOM_BASEMENT_MIN_SX;
+    for (const cz of [plan.liftLobby.maxZ, plan.liftLobby.minZ]) {
+      addBox(group, coreDepth, bmWallH, 0.24, UNIKOM_BASEMENT_MIN_SX + coreDepth * 0.5, bmWallMidY, cz, creamMarbleMat);
+    }
+  }
 
   // =========================================================================
   // 9. ZONE C: WALKABLE TWO-TONE TILED SWITCHBACK STAIRCASE (Photos 9, 11, 14)
@@ -1542,8 +1584,8 @@ export function buildUnikomSmartBasement(
   const midLandingY = SW_Y + sb.midOffsetY;
 
   // Outer stairwell enclosure walls (South & North)
-  addBox(stairGroup, 6.0, bmWallH, 0.22, -82.8, bmWallMidY, -98.05, whiteWallMat);
-  addBox(stairGroup, 6.0, bmWallH, 0.22, -82.8, bmWallMidY, -104.58, whiteWallMat);
+  addBox(stairGroup, 6.0, bmWallH, 0.22, -82.8, bmWallMidY, sb.lowerMaxZ + 0.15, whiteWallMat);
+  addBox(stairGroup, 6.0, bmWallH, 0.22, -82.8, bmWallMidY, sb.upperMinZ - 0.18, whiteWallMat);
 
   // Lower Flight (12 steps climbing West from sx = -79.8 -> -84.0, z = -100.8..-98.2)
   const lowerSteps = 12;
@@ -1614,13 +1656,13 @@ export function buildUnikomSmartBasement(
     }
   };
   addHandrailRun(
-    new THREE.Vector3(sb.maxSx, bmFloorY, -100.95),
-    new THREE.Vector3(sb.midLandingMaxSx, midLandingY, -100.95),
+    new THREE.Vector3(sb.maxSx, bmFloorY, sb.lowerMinZ - 0.15),
+    new THREE.Vector3(sb.midLandingMaxSx, midLandingY, sb.lowerMinZ - 0.15),
     4
   );
   addHandrailRun(
-    new THREE.Vector3(sb.midLandingMaxSx, midLandingY, -101.45),
-    new THREE.Vector3(sb.maxSx, SW_Y, -101.45),
+    new THREE.Vector3(sb.midLandingMaxSx, midLandingY, sb.upperMaxZ + 0.15),
+    new THREE.Vector3(sb.maxSx, SW_Y, sb.upperMaxZ + 0.15),
     4
   );
   group.add(stairGroup);
@@ -1698,37 +1740,46 @@ export function buildUnikomSmartBasement(
     bodyHex: number;
     targetLength: number;
   }> = [
-    // Central Island bays (6 cars facing East/West into clear driving spines)
-    { sx: -70.5, z: -80.4, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0xf1f5f9, targetLength: 4.35 },
-    { sx: -70.5, z: -83.1, rotY: -Math.PI / 2, variant: 'HATCHBACK', bodyHex: 0x374151, targetLength: 4.05 },
-    { sx: -70.5, z: -88.2, rotY: Math.PI / 2, variant: 'SEDAN', bodyHex: 0x1e3a8a, targetLength: 4.25 },
-    { sx: -70.5, z: -99.0, rotY: -Math.PI / 2, variant: 'MPV', bodyHex: 0xcbd5e1, targetLength: 4.32 },
-    { sx: -70.5, z: -101.6, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0x111827, targetLength: 4.38 },
-    { sx: -70.5, z: -106.4, rotY: Math.PI / 2, variant: 'HATCHBACK', bodyHex: 0x1d4ed8, targetLength: 4.02 },
-    // North-West Perimeter bays (4 cars nose-out facing East toward West driving spine)
-    { sx: -83.2, z: -107.2, rotY: Math.PI / 2, variant: 'MPV', bodyHex: 0xe2e8f0, targetLength: 4.32 },
-    { sx: -83.2, z: -110.1, rotY: Math.PI / 2, variant: 'SEDAN', bodyHex: 0x18181b, targetLength: 4.25 },
-    { sx: -83.2, z: -113.0, rotY: Math.PI / 2, variant: 'SUV', bodyHex: 0x94a3b8, targetLength: 4.36 },
-    { sx: -83.2, z: -115.9, rotY: Math.PI / 2, variant: 'HATCHBACK', bodyHex: 0x991b1b, targetLength: 4.04 },
+    // East-wall row from the floor plan: 10 bays at 2.7m pitch, cars along X with the nose (or tail) at the wall
+    ...(
+      [
+        ['SUV', 0xf1f5f9, 4.35, 1],
+        ['HATCHBACK', 0x374151, 4.05, -1],
+        ['SEDAN', 0x1e3a8a, 4.25, 1],
+        ['MPV', 0xcbd5e1, 4.32, 1],
+        ['SUV', 0x111827, 4.38, -1],
+        ['HATCHBACK', 0x1d4ed8, 4.02, 1],
+        ['MPV', 0xe2e8f0, 4.32, 1],
+        ['SEDAN', 0x18181b, 4.25, -1],
+        ['SUV', 0x94a3b8, 4.36, 1],
+        ['HATCHBACK', 0x991b1b, 4.04, 1],
+      ] as const
+    ).map(([variant, bodyHex, targetLength, dir], i) => ({
+      sx: plan.parkingRow.sx,
+      z: plan.parkingRow.zs[i],
+      rotY: (dir * Math.PI) / 2,
+      variant,
+      bodyHex,
+      targetLength,
+    })),
   ];
 
   // Painted yellow bay stripes & rubber black-yellow wheel stoppers
   const stopperGeo = trackGeo(new THREE.BoxGeometry(0.16, 0.13, 1.55));
   for (const bs of baySpecs) {
-    addBox(group, 4.6, 0.012, 0.09, bs.sx, bmFloorY + 0.008, bs.z - 1.32, paintYellowMat);
-    addBox(group, 4.6, 0.012, 0.09, bs.sx, bmFloorY + 0.008, bs.z + 1.32, paintYellowMat);
-    const stopX = bs.sx < -76.0 ? bs.sx - 1.85 : bs.rotY > 0 ? bs.sx - 1.75 : bs.sx + 1.75;
+    addBox(group, 4.5, 0.012, 0.09, bs.sx + 0.05, bmFloorY + 0.008, bs.z - 1.35, paintYellowMat);
+    addBox(group, 4.5, 0.012, 0.09, bs.sx + 0.05, bmFloorY + 0.008, bs.z + 1.35, paintYellowMat);
     const stopper = new THREE.Mesh(stopperGeo, hazardHorizMat);
-    stopper.position.set(stopX, bmFloorY + 0.065, bs.z);
+    stopper.position.set(bs.sx + 1.72, bmFloorY + 0.065, bs.z);
     group.add(stopper);
   }
-  // White directional driving lane dashes along East & West spines
+  // White directional driving lane dashes: entry lane along the East side, exit lane along the West side
   for (let lz = -72.0; lz >= -109.0; lz -= 4.2) {
-    // East spine dashes start past the interior South IN ramp foot (z = -74.0)
-    if (lz < southRamp.bottomZ - 1.0) {
-      addBox(group, 0.12, 0.012, 1.8, -63.4, bmFloorY + 0.008, lz, paintWhiteMat);
+    // East lane dashes start past the interior South IN ramp foot (z = -74.0) and skip the entry gate
+    if (lz < southRamp.bottomZ - 1.0 && Math.abs(lz - plan.entryGate.z) > 1.6) {
+      addBox(group, 0.12, 0.012, 1.8, plan.eastLaneSx, bmFloorY + 0.008, lz, paintWhiteMat);
     }
-    addBox(group, 0.12, 0.012, 1.8, -76.4, bmFloorY + 0.008, lz, paintWhiteMat);
+    addBox(group, 0.12, 0.012, 1.8, plan.westLaneSx, bmFloorY + 0.008, lz, paintWhiteMat);
   }
 
   // Build lightweight fallback silhouettes wrapped in carRoot for OpenSourceCarLoader GLB upgrade
@@ -1778,6 +1829,163 @@ export function buildUnikomSmartBasement(
       targetLength: spec.targetLength,
     });
   }
+
+  // =========================================================================
+  // 12B. FLOOR-PLAN ELEMENTS ("denah basement"): South-wall lift + room, North lift, wall block, rope-and-cone
+  //      line, two-lane boom gate, entry boom gate, marked two-way central cross-aisle, generator room sign
+  // =========================================================================
+  const planGroup = new THREE.Group();
+  planGroup.name = 'UnikomBasementPlanElements';
+  const liftPlainTex = trackTex(createLiftHeaderTexture('LIFT', false));
+  const liftPlainMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: liftPlainTex ?? undefined,
+      emissive: new THREE.Color(0x93c5fd),
+      emissiveMap: liftPlainTex ?? null,
+      emissiveIntensity: 0.78,
+      roughness: 0.25,
+    })
+  );
+  const gensetTex = trackTex(createLiftHeaderTexture('R. GENSET', false));
+  const gensetMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: gensetTex ?? undefined, roughness: 0.4 })
+  );
+  /** Single lift front (1.9m x 2.6m dark marble surround, 1.0m x 2.1m steel doors, small LIFT plate). */
+  const addSingleLiftFront = (cx: number, cz: number, facing: 'north' | 'west') => {
+    const g = new THREE.Group();
+    g.position.set(cx, bmFloorY, cz);
+    // Local frame: front faces local +Z, width along local X
+    g.rotation.y = facing === 'north' ? Math.PI : -Math.PI / 2;
+    addBox(g, 0.45, 2.3, 0.12, -0.725, 1.15, 0.06, darkMarbleMat);
+    addBox(g, 0.45, 2.3, 0.12, 0.725, 1.15, 0.06, darkMarbleMat);
+    addBox(g, 1.9, 0.3, 0.12, 0, 2.45, 0.06, darkMarbleMat);
+    addBox(g, 1.0, 2.1, 0.04, 0, 1.05, 0.03, liftDoorSteelMat);
+    addBox(g, 0.02, 2.1, 0.05, 0, 1.05, 0.035, darkMetalMat);
+    addBox(g, 1.0, 0.2, 0.05, 0, 2.2, 0.03, liftDoorSteelMat);
+    const plate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.34, 0.12)), liftPlainMat);
+    plate.position.set(0, 2.45, 0.125);
+    g.add(plate);
+    // Call button panel beside the door
+    addBox(g, 0.14, 0.3, 0.04, 1.12, 1.25, 0.02, liftDoorSteelMat);
+    planGroup.add(g);
+  };
+
+  // South-wall core between the Miracle steps and the entry ramp: single lift (West) + room (East)
+  {
+    const sc = plan.southCore;
+    const southFace = UNIKOM_BASEMENT_MAX_Z - 0.15;
+    const depth = southFace - sc.minZ;
+    const midZ = (southFace + sc.minZ) * 0.5;
+    const liftW = sc.splitSx - sc.minSx;
+    addBox(planGroup, liftW, bmWallH, depth, (sc.minSx + sc.splitSx) * 0.5, bmWallMidY, midZ, creamMarbleMat);
+    addSingleLiftFront((sc.minSx + sc.splitSx) * 0.5, sc.minZ, 'north');
+    addTwoToneWall(planGroup, sc.maxSx - sc.splitSx, depth, (sc.splitSx + sc.maxSx) * 0.5, midZ);
+    // Blue-gray room door on the North face
+    const roomMidX = (sc.splitSx + sc.maxSx) * 0.5;
+    addBox(planGroup, 0.92, 1.88, 0.08, roomMidX, bmFloorY + 0.94, sc.minZ - 0.02, darkMetalMat);
+    addBox(planGroup, 0.84, 1.8, 0.06, roomMidX, bmFloorY + 0.92, sc.minZ - 0.05, utilityDoorMat);
+  }
+
+  // Single lift core beside the exit (absorbs the column at sx = -73.2, z = -112), door facing West
+  {
+    const nl = plan.northLift;
+    addBox(
+      planGroup,
+      nl.maxSx - nl.minSx,
+      bmWallH,
+      nl.maxZ - nl.minZ,
+      (nl.minSx + nl.maxSx) * 0.5,
+      bmWallMidY,
+      (nl.minZ + nl.maxZ) * 0.5,
+      creamMarbleMat
+    );
+    addSingleLiftFront(nl.minSx, (nl.minZ + nl.maxZ) * 0.5, 'west');
+  }
+
+  // Free-standing wall block ("tembok") in front of the canteen
+  {
+    const wb = plan.wallBlock;
+    addTwoToneWall(planGroup, wb.maxSx - wb.minSx, wb.maxZ - wb.minZ, (wb.minSx + wb.maxSx) * 0.5, (wb.minZ + wb.maxZ) * 0.5);
+  }
+
+  // Rope-and-cone line ("tali dan cone") separating the pedestrian zone from the vehicle area
+  {
+    const rl = plan.ropeLine;
+    const len = rl.maxZ - rl.minZ;
+    const cones = 13;
+    for (let i = 0; i < cones; i += 1) addTrafficCone(planGroup, rl.sx, rl.maxZ - (i / (cones - 1)) * len);
+    addBox(planGroup, 0.025, 0.025, len, rl.sx, bmFloorY + 0.56, (rl.minZ + rl.maxZ) * 0.5, paintYellowMat);
+  }
+
+  // Two-lane boom gate at the South end of the rope line (plan: red bar on two posts, three lane lines)
+  {
+    const lg = plan.laneGate;
+    const midZ = (lg.minZ + lg.maxZ) * 0.5;
+    for (const pz of [lg.maxZ, midZ, lg.minZ]) {
+      addBox(planGroup, 0.4, 1.06, 0.4, lg.boomSx, bmFloorY + 0.53, pz, gateYellowMat);
+      addBox(planGroup, 0.43, 0.12, 0.43, lg.boomSx, bmFloorY + 1.12, pz, darkMetalMat);
+      addBox(planGroup, lg.eastSx - lg.boomSx - 0.2, 0.012, 0.1, (lg.boomSx + 0.2 + lg.eastSx) * 0.5, bmFloorY + 0.008, pz, paintYellowMat);
+    }
+    const armLen = (lg.maxZ - lg.minZ) * 0.5 - 0.3;
+    addBox(planGroup, 0.08, 0.09, armLen, lg.boomSx, bmFloorY + 0.95, lg.maxZ - 0.2 - armLen * 0.5, boomArmMat);
+    addBox(planGroup, 0.08, 0.09, armLen, lg.boomSx, bmFloorY + 0.95, lg.minZ + 0.2 + armLen * 0.5, boomArmMat);
+  }
+
+  // Entry boom gate across the entry lane: a ticket machine on each side, both arms raised
+  {
+    const eg = plan.entryGate;
+    for (const [mx, dir] of [
+      [eg.westSx, 1],
+      [eg.eastSx, -1],
+    ] as const) {
+      addBox(planGroup, 0.42, 1.06, 0.42, mx, bmFloorY + 0.53, eg.z, gateYellowMat);
+      addBox(planGroup, 0.45, 0.14, 0.45, mx, bmFloorY + 1.08, eg.z, darkMetalMat);
+      const arm = addBox(planGroup, 1.55, 0.09, 0.08, mx + dir * 0.34, bmFloorY + 1.72, eg.z, boomArmMat);
+      arm.rotation.z = dir * 1.16;
+    }
+  }
+
+  // Marked two-way central cross-aisle (plan: rectangle split in two with opposite arrows)
+  {
+    const cl = plan.centralLanes;
+    const lenX = cl.maxSx - cl.minSx;
+    const lenZ = cl.maxZ - cl.minZ;
+    const midX = (cl.minSx + cl.maxSx) * 0.5;
+    const y = bmFloorY + 0.008;
+    addBox(planGroup, lenX, 0.012, 0.12, midX, y, cl.maxZ, paintWhiteMat);
+    addBox(planGroup, lenX, 0.012, 0.12, midX, y, cl.minZ, paintWhiteMat);
+    addBox(planGroup, 0.12, 0.012, lenZ, cl.minSx, y, (cl.minZ + cl.maxZ) * 0.5, paintWhiteMat);
+    addBox(planGroup, 0.12, 0.012, lenZ, cl.maxSx, y, (cl.minZ + cl.maxZ) * 0.5, paintWhiteMat);
+    addBox(planGroup, lenX, 0.012, 0.1, midX, y, cl.midZ, paintYellowMat);
+    const arrowShape = new THREE.Shape();
+    arrowShape.moveTo(-2.0, -0.3);
+    arrowShape.lineTo(0.6, -0.3);
+    arrowShape.lineTo(0.6, -0.8);
+    arrowShape.lineTo(2.0, 0);
+    arrowShape.lineTo(0.6, 0.8);
+    arrowShape.lineTo(0.6, 0.3);
+    arrowShape.lineTo(-2.0, 0.3);
+    arrowShape.closePath();
+    const arrowGeo = trackGeo(new THREE.ShapeGeometry(arrowShape));
+    arrowGeo.rotateX(-Math.PI / 2);
+    // South lane: traffic heads East (plan "down"); North lane: traffic heads West (plan "up")
+    const southArrow = new THREE.Mesh(arrowGeo, paintWhiteMat);
+    southArrow.position.set(midX, bmFloorY + 0.012, (cl.maxZ + cl.midZ) * 0.5);
+    const northArrow = new THREE.Mesh(arrowGeo, paintWhiteMat);
+    northArrow.position.set(midX, bmFloorY + 0.012, (cl.minZ + cl.midZ) * 0.5);
+    northArrow.rotation.y = Math.PI;
+    planGroup.add(southArrow, northArrow);
+  }
+
+  // Generator room ("ruang genset") behind the East wall beside the entry: name plate above its door
+  {
+    const plate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.86, 0.3)), gensetMat);
+    plate.position.set(-58.84, utilDoorBaseY + 2.08, -69.5);
+    plate.rotation.y = -Math.PI / 2;
+    planGroup.add(plate);
+  }
+  group.add(planGroup);
 
   // =========================================================================
   // 13. PERFORMANCE-BUDGETED 3-ZONE INTERIOR POINT LIGHTS (Zero Shadows = 60 FPS)

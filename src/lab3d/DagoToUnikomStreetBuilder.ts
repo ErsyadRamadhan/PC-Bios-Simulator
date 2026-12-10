@@ -1070,11 +1070,18 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 57.8, 0.14, 136.5, -76.1, Y - 0.16, 21.75, plainConcreteMat);
   addBox(roadGroup, 25.8, 0.14, 9.5, -60.1, Y - 0.16, -51.25, plainConcreteMat);
   addBox(roadGroup, 18.8, 0.14, 9.5, -95.6, Y - 0.16, -51.25, plainConcreteMat);
-  addBox(roadGroup, 57.8, 0.14, 35.2, -76.1, Y - 0.16, -94.4, plainConcreteMat);
+  // z = -112.0..-76.8: split around the underground B1 hall (sx = -86.3..-58.3) and the canteen room beyond its West
+  // wall (sx = -94.5..-86.3, z <= -83.1). As one 57.8m slab it cut straight through B1 at 3.6m above the parking
+  // floor (2.3m before the floor was lowered), hiding the real ceiling, beams and lights.
+  addBox(roadGroup, 10.5, 0.14, 35.2, -99.75, Y - 0.16, -94.4, plainConcreteMat);
+  addBox(roadGroup, 8.2, 0.14, 6.3, -90.4, Y - 0.16, -79.95, plainConcreteMat);
+  addBox(roadGroup, 11.1, 0.14, 35.2, -52.75, Y - 0.16, -94.4, plainConcreteMat);
   addBox(roadGroup, 10.8, 0.14, 3.5, -52.6, Y - 0.16, -113.75, plainConcreteMat);
-  addBox(roadGroup, 36.0, 0.14, 3.5, -87.0, Y - 0.16, -113.75, plainConcreteMat);
+  addBox(roadGroup, 10.5, 0.14, 3.5, -99.75, Y - 0.16, -113.75, plainConcreteMat);
   addBox(roadGroup, 57.8, 0.14, 160.4, -76.1, Y - 0.16, -204.8, plainConcreteMat);
-  addBox(roadGroup, 36.0, 0.14, 9.1, -87.0, Y - 0.16, -120.05, plainConcreteMat);
+  // z = -124.6..-115.5: full width only North of the B1 North wall (z < -119.0); West strip beside the canteen
+  addBox(roadGroup, 36.0, 0.14, 5.6, -87.0, Y - 0.16, -121.8, plainConcreteMat);
+  addBox(roadGroup, 10.5, 0.14, 3.5, -99.75, Y - 0.16, -117.25, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 274.5, -5.9, Y - 0.16, -147.75, plainConcreteMat);
   addBox(roadGroup, 47.8, 0.14, 25.0, -5.9, Y - 0.16, 75.5, plainConcreteMat);
 

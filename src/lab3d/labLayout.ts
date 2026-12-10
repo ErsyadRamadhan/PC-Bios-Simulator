@@ -33,6 +33,26 @@ export const UNIKOM_BASEMENT_STAIR_BOUNDS = {
   upperMaxZ: -101.6,
   midOffsetY: -1.25,
 } as const;
+/** Shared Gedung Miracle Underpass Tunnel, Open-Air Inner Courtyard & Curved Mossy Stepped Ramp bounds (sx = worldX - DIPATI_UKUR_SHIFT_X). */
+export const MIRACLE_COURTYARD_FLOOR_OFFSET = -1.75;
+export const MIRACLE_UNDERPASS_BOUNDS = {
+  minSx: -74.4,
+  maxSx: -60.15,
+  minZ: -61.1,
+  maxZ: -56.2,
+} as const;
+export const MIRACLE_COURTYARD_BOUNDS = {
+  minSx: -86.0,
+  maxSx: -73.8,
+  minZ: -63.8,
+  maxZ: -47.2,
+} as const;
+export const MIRACLE_MOSSY_RAMP_BOUNDS = {
+  minSx: -79.4,
+  maxSx: -75.8,
+  minZ: -64.4,
+  maxZ: -60.4,
+} as const;
 export const COURTYARD_PARKING_EXTRA_DEPTH = 17.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
 export const COURTYARD_EAST_BUILDING_OFFSET = 2.6;
 export const COURTYARD_EAST_WING_Z_OFFSET = 15.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
@@ -265,6 +285,48 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
           t * (0 - UNIKOM_BASEMENT_STAIR_BOUNDS.midOffsetY)
         );
       }
+    }
+    // Curved Mossy Stepped Concrete Ramp connecting Miracle Inner Courtyard (SW_Y - 1.75) down into Smart Building B1 (SW_Y - 2.65)
+    if (
+      sx >= MIRACLE_MOSSY_RAMP_BOUNDS.minSx &&
+      sx <= MIRACLE_MOSSY_RAMP_BOUNDS.maxSx &&
+      z >= MIRACLE_MOSSY_RAMP_BOUNDS.minZ &&
+      z <= MIRACLE_MOSSY_RAMP_BOUNDS.maxZ &&
+      currentGroundY < COURTYARD_UPPER_Y - 1.25
+    ) {
+      const tRamp = Math.max(
+        0,
+        Math.min(
+          1,
+          (MIRACLE_MOSSY_RAMP_BOUNDS.maxZ - z) /
+            (MIRACLE_MOSSY_RAMP_BOUNDS.maxZ - MIRACLE_MOSSY_RAMP_BOUNDS.minZ)
+        )
+      );
+      return (
+        swY +
+        MIRACLE_COURTYARD_FLOOR_OFFSET +
+        tRamp * (UNIKOM_BASEMENT_FLOOR_OFFSET - MIRACLE_COURTYARD_FLOOR_OFFSET)
+      );
+    }
+    // Miracle Underpass Tunnel & Sunlit Open-Air Miracle Inner Courtyard (y = SW_Y - 1.75m)
+    const inMiracleUnderpass =
+      sx >= MIRACLE_UNDERPASS_BOUNDS.minSx &&
+      sx <= MIRACLE_UNDERPASS_BOUNDS.maxSx + 0.15 &&
+      z >= MIRACLE_UNDERPASS_BOUNDS.minZ - 0.1 &&
+      z <= MIRACLE_UNDERPASS_BOUNDS.maxZ + 0.1;
+    const inMiracleCourtyard =
+      sx >= MIRACLE_COURTYARD_BOUNDS.minSx &&
+      sx <= MIRACLE_COURTYARD_BOUNDS.maxSx &&
+      z >= MIRACLE_COURTYARD_BOUNDS.minZ - 0.1 &&
+      z <= MIRACLE_COURTYARD_BOUNDS.maxZ + 0.1;
+    const atMiracleGateThreshold =
+      sx >= -62.0 && sx <= -60.0 && z >= -61.1 && z <= -56.2;
+    if (
+      ((inMiracleUnderpass || inMiracleCourtyard) &&
+        currentGroundY < COURTYARD_UPPER_Y - 1.25) ||
+      atMiracleGateThreshold
+    ) {
+      return swY + MIRACLE_COURTYARD_FLOOR_OFFSET;
     }
     // Deep 3D UNIKOM Smart Building Underground B1 Basement Parking Hall floor (full 27.4m x 54.4m footprint)
     const inBasementHall =
@@ -765,7 +827,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'dipati-indrive-gantry-pillar-e', minX: -31.0 + DIPATI_UKUR_SHIFT_X, maxX: -29.3 + DIPATI_UKUR_SHIFT_X, minZ: -136.8, maxZ: -135.2 },
   { id: 'unikom-monument-sign', minX: -48.55 + DIPATI_UKUR_SHIFT_X, maxX: -47.75 + DIPATI_UKUR_SHIFT_X, minZ: -59.95, maxZ: -59.15 },
   { id: 'unikom-miracle-green-wall', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -51.0 + DIPATI_UKUR_SHIFT_X, minZ: -56.05, maxZ: -55.45 },
-  { id: 'unikom-miracle-basement-gate', minX: -60.6 + DIPATI_UKUR_SHIFT_X, maxX: -59.95 + DIPATI_UKUR_SHIFT_X, minZ: -61.15, maxZ: -56.0 },
+  { id: 'unikom-miracle-basement-gate', minX: -60.6 + DIPATI_UKUR_SHIFT_X, maxX: -59.95 + DIPATI_UKUR_SHIFT_X, minZ: -58.75, maxZ: -56.0 },
   { id: 'unikom-basement-planter-divider-mid', minX: -56.0 + DIPATI_UKUR_SHIFT_X, maxX: -53.2 + DIPATI_UKUR_SHIFT_X, minZ: -60.75, maxZ: -60.25 },
   { id: 'unikom-basement-planter-divider', minX: -59.8 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -61.55, maxZ: -61.05 },
   { id: 'unikom-basement-ramp-wall-n', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -49.2 + DIPATI_UKUR_SHIFT_X, minZ: -66.55, maxZ: -66.2 },
@@ -1307,7 +1369,7 @@ function getActiveCollidersForGround(
     currentGroundY < COURTYARD_UPPER_Y - 1.35 &&
     currentX < -46.0 + DIPATI_UKUR_SHIFT_X &&
     currentZ >= -124.0 &&
-    currentZ <= -55.0;
+    currentZ <= -46.0;
   const base =
     colliders === LAB_COLLIDERS && currentGroundY >= 3.0
       ? LAB_COURTYARD_L2_COLLIDERS
@@ -1382,7 +1444,20 @@ export const LAB_BASEMENT_COLLIDERS: readonly AabbCollider2D[] = [
   // Outer structural perimeter walls of full 27.4m x 54.4m UNIKOM Smart Building B1 Basement
   { id: 'basement-west-wall', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -85.8 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: -64.2 },
   { id: 'basement-north-wall', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -67.8 + DIPATI_UKUR_SHIFT_X, minZ: -119.1, maxZ: -118.6 },
-  { id: 'basement-south-wall-west', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -66.6 + DIPATI_UKUR_SHIFT_X, minZ: -64.6, maxZ: -64.15 },
+  // South perimeter wall of Smart Building B1 split cleanly around the 3.6m Curved Mossy Stepped Ramp portal (sx = -79.4..-75.8)!
+  { id: 'basement-south-wall-far-west', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -79.4 + DIPATI_UKUR_SHIFT_X, minZ: -64.6, maxZ: -64.15 },
+  { id: 'basement-south-wall-mid', minX: -75.8 + DIPATI_UKUR_SHIFT_X, maxX: -66.6 + DIPATI_UKUR_SHIFT_X, minZ: -64.6, maxZ: -64.15 },
+  // Gedung Miracle Underpass Tunnel, Sunlit Inner Courtyard & Curved Mossy Stepped Ramp colliders (y = SW_Y - 1.75 .. -2.65)
+  { id: 'basement-miracle-gate-south', minX: -60.45 + DIPATI_UKUR_SHIFT_X, maxX: -59.95 + DIPATI_UKUR_SHIFT_X, minZ: -58.75, maxZ: -56.0 },
+  { id: 'basement-miracle-underpass-south', minX: -74.2 + DIPATI_UKUR_SHIFT_X, maxX: -60.0 + DIPATI_UKUR_SHIFT_X, minZ: -56.45, maxZ: -55.95 },
+  { id: 'basement-miracle-underpass-north', minX: -74.2 + DIPATI_UKUR_SHIFT_X, maxX: -60.0 + DIPATI_UKUR_SHIFT_X, minZ: -61.45, maxZ: -60.95 },
+  { id: 'basement-miracle-underpass-bench', minX: -64.4 + DIPATI_UKUR_SHIFT_X, maxX: -61.2 + DIPATI_UKUR_SHIFT_X, minZ: -57.05, maxZ: -56.3 },
+  { id: 'basement-miracle-courtyard-west', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -85.6 + DIPATI_UKUR_SHIFT_X, minZ: -64.4, maxZ: -47.0 },
+  { id: 'basement-miracle-courtyard-south', minX: -86.2 + DIPATI_UKUR_SHIFT_X, maxX: -73.6 + DIPATI_UKUR_SHIFT_X, minZ: -47.4, maxZ: -46.9 },
+  { id: 'basement-miracle-courtyard-east', minX: -74.2 + DIPATI_UKUR_SHIFT_X, maxX: -73.6 + DIPATI_UKUR_SHIFT_X, minZ: -56.2, maxZ: -47.0 },
+  { id: 'basement-miracle-courtyard-north-east', minX: -75.8 + DIPATI_UKUR_SHIFT_X, maxX: -73.8 + DIPATI_UKUR_SHIFT_X, minZ: -64.4, maxZ: -60.95 },
+  { id: 'basement-miracle-mossy-parapet-w', minX: -79.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.35 + DIPATI_UKUR_SHIFT_X, minZ: -64.4, maxZ: -60.2 },
+  { id: 'basement-miracle-mossy-parapet-e', minX: -75.85 + DIPATI_UKUR_SHIFT_X, maxX: -75.4 + DIPATI_UKUR_SHIFT_X, minZ: -64.4, maxZ: -60.2 },
   { id: 'basement-east-wall-lightwell', minX: -58.95 + DIPATI_UKUR_SHIFT_X, maxX: -58.4 + DIPATI_UKUR_SHIFT_X, minZ: -112.5, maxZ: -66.45 },
   // South IN ramp retaining side walls & curved guide wall
   { id: 'basement-south-ramp-south-wall', minX: -65.9 + DIPATI_UKUR_SHIFT_X, maxX: -49.5 + DIPATI_UKUR_SHIFT_X, minZ: -62.2, maxZ: -61.65 },

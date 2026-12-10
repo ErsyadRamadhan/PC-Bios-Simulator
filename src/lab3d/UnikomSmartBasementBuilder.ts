@@ -925,8 +925,11 @@ export function buildUnikomSmartBasement(
   addTwoToneWall(group, 0.3, hallD, UNIKOM_BASEMENT_MIN_SX, hallCenterZ);
   // North perimeter wall (sx = -86.0..-68.0, leaving North OUT ramp throat open East of -68.0!)
   addTwoToneWall(group, 18.0, 0.3, -77.0, UNIKOM_BASEMENT_MIN_Z);
-  // South perimeter wall West of South IN ramp (sx = -86.0..-66.6, keeping South IN ramp throat wide open!)
-  addTwoToneWall(group, 19.4, 0.3, -76.3, UNIKOM_BASEMENT_MAX_Z);
+  // South perimeter wall West of South IN ramp split cleanly around the 3.6m Miracle Mossy Stepped Ramp portal (sx = -79.4..-75.8)!
+  addTwoToneWall(group, 6.6, 0.3, -82.7, UNIKOM_BASEMENT_MAX_Z);
+  addTwoToneWall(group, 9.2, 0.3, -71.2, UNIKOM_BASEMENT_MAX_Z);
+  // Concrete header lintel above the 3.6m mossy ramp walkway opening (y = SW_Y - 0.55 .. bmCeilY)
+  addBox(group, 3.64, bmCeilY - (SW_Y - 0.55), 0.34, -77.6, (bmCeilY + SW_Y - 0.55) * 0.5, UNIKOM_BASEMENT_MAX_Z, whiteWallMat);
   // East perimeter wall: North section (-112.5..-86.0) solid two-tone; South section (-86.0..-72.0) opens to Rock Cliff Lightwell; South corner (-72.0..-66.45) solid pier
   addTwoToneWall(group, 0.3, 26.5, UNIKOM_BASEMENT_MAX_SX, -99.25);
   addTwoToneWall(group, 0.3, 5.55, UNIKOM_BASEMENT_MAX_SX, -69.225);

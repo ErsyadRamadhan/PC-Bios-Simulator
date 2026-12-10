@@ -426,7 +426,7 @@ export class ThirdPersonCameraController {
         oy < COURTYARD_UPPER_Y - 0.05 &&
         ox < -46.0 + DIPATI_UKUR_SHIFT_X &&
         oz >= -124.0 &&
-        oz <= -55.0;
+        oz <= -46.0;
       const baseColliders = inUnikomBasement
         ? LAB_BASEMENT_CAMERA_COLLIDERS
         : ctx.glassDoorOpen
@@ -477,17 +477,25 @@ export class ThirdPersonCameraController {
         }
       }
 
-      // Lab classroom & UNIKOM B1 basement ceiling clamp
+      // Lab classroom, UNIKOM B1 basement, and Miracle underpass ceiling clamp (open-air Miracle courtyard stays uncapped!)
       if (ctx.playerInLabRoom && dy > 1e-6) {
         const maxCeilY = LAB_FLOOR_Y + ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
         if (oy < maxCeilY && ty > maxCeilY) {
           bestT = Math.min(bestT, (maxCeilY - oy) / dy);
         }
-      } else if (inUnikomBasement && ox <= -58.2 + DIPATI_UKUR_SHIFT_X && dy > 1e-6) {
-        const maxBmCeilY =
-          COURTYARD_UPPER_Y + 0.08 + UNIKOM_BASEMENT_CEIL_OFFSET - CAMERA_CEILING_CLEARANCE;
-        if (oy < maxBmCeilY && ty > maxBmCeilY) {
-          bestT = Math.min(bestT, (maxBmCeilY - oy) / dy);
+      } else if (inUnikomBasement && dy > 1e-6) {
+        const underSmartB1 = ox <= -58.2 + DIPATI_UKUR_SHIFT_X && oz <= -64.2;
+        const underMiracleTunnel =
+          ox >= -74.4 + DIPATI_UKUR_SHIFT_X &&
+          ox <= -60.0 + DIPATI_UKUR_SHIFT_X &&
+          oz >= -61.3 &&
+          oz <= -56.0;
+        if (underSmartB1 || underMiracleTunnel) {
+          const ceilOffset = underMiracleTunnel ? 1.12 : UNIKOM_BASEMENT_CEIL_OFFSET;
+          const maxBmCeilY = COURTYARD_UPPER_Y + 0.08 + ceilOffset - CAMERA_CEILING_CLEARANCE;
+          if (oy < maxBmCeilY && ty > maxBmCeilY) {
+            bestT = Math.min(bestT, (maxBmCeilY - oy) / dy);
+          }
         }
       }
 
@@ -618,22 +626,30 @@ export class ThirdPersonCameraController {
 
   private clampFinalVerticalBounds(pos: THREE.Vector3, ctx: CameraCollisionContext): void {
     if (ctx.location === 'LAB') {
-      const inUnikomBasement =
+      const inUnikomUnderground =
         pos.x <= -58.2 + DIPATI_UKUR_SHIFT_X &&
         pos.z >= -119.0 &&
-        pos.z <= -64.0 &&
+        pos.z <= -46.5 &&
         pos.y < COURTYARD_UPPER_Y + 0.55;
       const minY =
-        getCourtyardGroundY(pos.x, pos.z, inUnikomBasement ? pos.y - 1.5 : 0) +
+        getCourtyardGroundY(pos.x, pos.z, inUnikomUnderground ? pos.y - 1.5 : 0) +
         CAMERA_GROUND_CLEARANCE;
       if (pos.y < minY) pos.y = minY;
       if (ctx.playerInLabRoom) {
         const maxY = LAB_FLOOR_Y + ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
         if (pos.y > maxY) pos.y = maxY;
-      } else if (inUnikomBasement) {
-        const maxBmY =
-          COURTYARD_UPPER_Y + 0.08 + UNIKOM_BASEMENT_CEIL_OFFSET - CAMERA_CEILING_CLEARANCE;
-        if (pos.y > maxBmY) pos.y = maxBmY;
+      } else if (inUnikomUnderground) {
+        const underSmartB1 = pos.z <= -64.2;
+        const underMiracleTunnel =
+          pos.x >= -74.4 + DIPATI_UKUR_SHIFT_X &&
+          pos.x <= -60.0 + DIPATI_UKUR_SHIFT_X &&
+          pos.z >= -61.3 &&
+          pos.z <= -56.0;
+        if (underSmartB1 || underMiracleTunnel) {
+          const ceilOffset = underMiracleTunnel ? 1.12 : UNIKOM_BASEMENT_CEIL_OFFSET;
+          const maxBmY = COURTYARD_UPPER_Y + 0.08 + ceilOffset - CAMERA_CEILING_CLEARANCE;
+          if (pos.y > maxBmY) pos.y = maxBmY;
+        }
       }
     } else {
       const lp = worldToBetuah(pos.x, pos.y, pos.z);

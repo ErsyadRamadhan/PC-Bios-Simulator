@@ -504,6 +504,12 @@ export function getMinimapZoneLabel(
   if (x >= -29.8 + sx && x <= -13.2 && z >= -11.8 && z <= 3.4) {
     return 'UNIKOMMART (ALFAMART)';
   }
+  if (x <= -60.0 + sx && z >= -64.0 && z <= -46.5 && y < COURTYARD_UPPER_Y + 0.5) {
+    if (x >= -74.2 + sx && z >= -61.2 && z <= -56.0) {
+      return 'LORONG BAWAH · MIRACLE';
+    }
+    return 'PELATARAN MIRACLE · UNIKOM';
+  }
   if (x <= -56.0 + sx && z >= -122.0 && z <= -60.0 && y < COURTYARD_UPPER_Y + 0.5) {
     if (x <= -78.0 + sx && z >= -87.0 && z <= -70.5) {
       return 'UNIKOM CANTEEN · B1';

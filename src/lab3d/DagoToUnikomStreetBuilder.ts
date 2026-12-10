@@ -1062,7 +1062,10 @@ export function buildDagoToUnikomStreetCorridor(
   // Split earth/urban ground skirts strictly OUTSIDE Lab (-8..+7.5), Lower Courtyard (z: 7.5..62.5, x > -25.5),
   // South UNIKOM basement IN pit (x <= -47.2, z = -76.8..-56.0), AND North UNIKOM basement OUT pit + left-curve pocket (z = -112.0..-124.6)!
   addBox(roadGroup, 17.4, 0.14, 374.0, -38.5, Y - 0.16, -97.0, plainConcreteMat);
-  addBox(roadGroup, 57.8, 0.14, 146.0, -76.1, Y - 0.16, 17.0, plainConcreteMat);
+  // Split around sunken open-air Miracle Inner Courtyard (sx = -86.2..-73.0, z = -56.0..-46.5) so ZERO waist-high slab clips across courtyard!
+  addBox(roadGroup, 57.8, 0.14, 136.5, -76.1, Y - 0.16, 21.75, plainConcreteMat);
+  addBox(roadGroup, 25.8, 0.14, 9.5, -60.1, Y - 0.16, -51.25, plainConcreteMat);
+  addBox(roadGroup, 18.8, 0.14, 9.5, -95.6, Y - 0.16, -51.25, plainConcreteMat);
   addBox(roadGroup, 57.8, 0.14, 35.2, -76.1, Y - 0.16, -94.4, plainConcreteMat);
   addBox(roadGroup, 10.8, 0.14, 3.5, -52.6, Y - 0.16, -113.75, plainConcreteMat);
   addBox(roadGroup, 36.0, 0.14, 3.5, -87.0, Y - 0.16, -113.75, plainConcreteMat);

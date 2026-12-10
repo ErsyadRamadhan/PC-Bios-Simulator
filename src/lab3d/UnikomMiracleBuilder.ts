@@ -7,6 +7,7 @@ import {
 } from './CourtyardVisualAssets';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+import { buildUnikomMiracleCourtyard } from './UnikomMiracleCourtyardBuilder';
 
 const MIRACLE_UTV_POSTER_URL = '/textures/unikom/poster_utv_billboard.jpg';
 const MIRACLE_SOUTH_UNIKOM_POSTER_URL = '/textures/unikom/poster_unikom_billboard.jpg';
@@ -3167,8 +3168,9 @@ export function buildUnikomMiracleBuilding(
   greenTileWallGroup.add(greenWallCol);
   landscapeGroup.add(greenTileWallGroup);
 
-  // 7C-2. Ramp #1 — Full-Width Miracle Gated Concrete Basement Driveway + Silver Wrought-Iron Double Gate + Basement Stairs
-  const gateCenterZ = -59.45; // Full 4.84m opening spanning -57.03 .. -61.87 (zero solid wall on right!)
+  // 7C-2. Ramp #1 — Photo-Matched White Wrought-Iron Double Gate (South leaf closed with scrollwork filigree,
+  //       North leaf swung open inward so players walk straight into the Miracle Underpass & Inner Courtyard!)
+  const gateCenterZ = -59.45; // Local center (with position.z = +0.8 -> world center -58.65, span -61.07..-56.23)
   const ironGateGroup = new THREE.Group();
   ironGateGroup.name = 'UnikomMiracleBasementIronGate';
   const gateX = -60.15;
@@ -3177,140 +3179,74 @@ export function buildUnikomMiracleBuilding(
   const gateMidY = (gateBotY + gateTopY) * 0.5;
   const gateH = gateTopY - gateBotY;
   const gateW = 4.84;
-
-  // Perimeter frame, center double-leaf meeting stiles, and horizontal rails
-  addBox(ironGateGroup, 0.055, gateH, 0.06, gateX, gateMidY, gateCenterZ - gateW * 0.5, wroughtIronGateMat);
-  addBox(ironGateGroup, 0.055, gateH, 0.06, gateX, gateMidY, gateCenterZ + gateW * 0.5, wroughtIronGateMat);
-  addBox(ironGateGroup, 0.055, gateH, 0.045, gateX, gateMidY, gateCenterZ - 0.03, wroughtIronGateMat);
-  addBox(ironGateGroup, 0.055, gateH, 0.045, gateX, gateMidY, gateCenterZ + 0.03, wroughtIronGateMat);
-  addBox(ironGateGroup, 0.055, 0.06, gateW, gateX, gateTopY - 0.03, gateCenterZ, wroughtIronGateMat);
-  addBox(ironGateGroup, 0.055, 0.06, gateW, gateX, gateMidY, gateCenterZ, wroughtIronGateMat);
-  addBox(ironGateGroup, 0.055, 0.06, gateW, gateX, gateBotY + 0.04, gateCenterZ, wroughtIronGateMat);
-
-  // 36 closely spaced vertical silver-grey steel picket bars across full 4.84m gate width
-  const picketCount = 36;
-  for (let i = 1; i < picketCount; i += 1) {
-    const pz = gateCenterZ - gateW * 0.5 + (i * gateW) / picketCount;
-    if (Math.abs(pz - gateCenterZ) < 0.05) continue;
-    addBox(ironGateGroup, 0.024, gateH - 0.1, 0.024, gateX, gateMidY, pz, wroughtIronGateMat);
-  }
-
-  // Ornate wrought-iron center diamond & scrollwork filigree medallion (Photo 3 signature motif!)
-  const emblemOuter = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.32, 0.022, 8, 20)),
-    wroughtIronGateMat
+  const leafW = gateW * 0.5; // 2.42m per leaf
+  const whiteGateMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xedece6, roughness: 0.42, metalness: 0.25 })
   );
-  emblemOuter.position.set(gateX + 0.02, gateMidY, gateCenterZ);
-  emblemOuter.rotation.y = Math.PI / 2;
-  const emblemInner = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.18, 0.018, 8, 16)),
-    wroughtIronGateMat
-  );
-  emblemInner.position.set(gateX + 0.02, gateMidY, gateCenterZ);
-  emblemInner.rotation.y = Math.PI / 2;
-  ironGateGroup.add(emblemOuter, emblemInner);
-  for (const angle of [Math.PI / 4, -Math.PI / 4]) {
-    const diagBar = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.03, 0.72, 0.024)),
-      wroughtIronGateMat
+
+  // Helper: Builds one wrought-iron leaf centered at local z = 0..leafW from hinge
+  const buildIronGateLeaf = (parent: THREE.Object3D, dirSign: 1 | -1) => {
+    const midZ = dirSign * leafW * 0.5;
+    // Outer frame stiles & top/mid/bottom horizontal rails + 2-row square upper lattice grid (Photo 1!)
+    addBox(parent, 0.055, gateH, 0.06, 0, gateMidY, 0, whiteGateMat);
+    addBox(parent, 0.055, gateH, 0.055, 0, gateMidY, dirSign * leafW, whiteGateMat);
+    addBox(parent, 0.055, 0.06, leafW, 0, gateTopY - 0.03, midZ, whiteGateMat);
+    addBox(parent, 0.055, 0.045, leafW, 0, gateTopY - 0.34, midZ, whiteGateMat);
+    addBox(parent, 0.055, 0.045, leafW, 0, gateTopY - 0.64, midZ, whiteGateMat);
+    addBox(parent, 0.055, 0.06, leafW, 0, gateBotY + 0.04, midZ, whiteGateMat);
+    // Vertical closely-spaced picket bars
+    const pickets = 16;
+    for (let i = 1; i < pickets; i += 1) {
+      const pz = dirSign * ((i * leafW) / pickets);
+      addBox(parent, 0.024, gateH - 0.08, 0.024, 0, gateMidY, pz, whiteGateMat);
+    }
+    // Ornate white scrollwork filigree arch along lower rail (Photo 1!)
+    const scrollCenter = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.24, 0.024, 7, 16)),
+      whiteGateMat
     );
-    diagBar.position.set(gateX + 0.02, gateMidY, gateCenterZ);
-    diagBar.rotation.x = angle;
-    ironGateGroup.add(diagBar);
-  }
-  for (const dz of [-0.46, 0.46]) {
-    const sideScroll = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.13, 0.016, 6, 14)),
-      wroughtIronGateMat
-    );
-    sideScroll.position.set(gateX + 0.02, gateMidY, gateCenterZ + dz);
-    sideScroll.rotation.y = Math.PI / 2;
-    ironGateGroup.add(sideScroll);
-  }
+    scrollCenter.position.set(0.02, gateBotY + 0.32, midZ);
+    scrollCenter.rotation.y = Math.PI / 2;
+    parent.add(scrollCenter);
+    for (const dz of [-0.36, 0.36]) {
+      const sideCurl = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.14, 0.02, 6, 14)),
+        whiteGateMat
+      );
+      sideCurl.position.set(0.02, gateBotY + 0.2, midZ + dz);
+      sideCurl.rotation.y = Math.PI / 2;
+      parent.add(sideCurl);
+    }
+  };
+
+  // Closed South leaf (z = -58.65 .. -56.23 world -> preserves Photo 1 gate view & blocks at z = -58.35)
+  const southLeafPivot = new THREE.Group();
+  southLeafPivot.position.set(gateX, 0, gateCenterZ + leafW);
+  buildIronGateLeaf(southLeafPivot, -1);
+  ironGateGroup.add(southLeafPivot);
+
+  // Open North leaf (hinged at North pier z = -61.07 world, swung 102° inward leaving 2.35m walk-in passage!)
+  const northLeafPivot = new THREE.Group();
+  northLeafPivot.position.set(gateX, 0, gateCenterZ - leafW);
+  northLeafPivot.rotation.y = -1.78;
+  buildIronGateLeaf(northLeafPivot, 1);
+  ironGateGroup.add(northLeafPivot);
 
   // Upper horizontal transom security grille right beneath the white concrete garage lintel (SW_Y + 0.78..1.12)
-  addBox(ironGateGroup, 0.045, 0.04, gateW + 0.1, gateX, SW_Y + 0.95, gateCenterZ, wroughtIronGateMat);
-  addBox(ironGateGroup, 0.045, 0.04, gateW + 0.1, gateX, SW_Y + 1.11, gateCenterZ, wroughtIronGateMat);
+  addBox(ironGateGroup, 0.045, 0.04, gateW + 0.1, gateX, SW_Y + 0.95, gateCenterZ, whiteGateMat);
+  addBox(ironGateGroup, 0.045, 0.04, gateW + 0.1, gateX, SW_Y + 1.11, gateCenterZ, whiteGateMat);
   for (let i = 0; i <= 24; i += 1) {
     const tz = gateCenterZ - gateW * 0.5 + (i * gateW) / 24;
-    addBox(ironGateGroup, 0.024, 0.34, 0.024, gateX, SW_Y + 0.95, tz, wroughtIronGateMat);
+    addBox(ironGateGroup, 0.024, 0.34, 0.024, gateX, SW_Y + 0.95, tz, whiteGateMat);
   }
+  void wroughtIronGateMat;
+  void basementCheckeredMat;
   ironGateGroup.position.z = 0.8;
   landscapeGroup.add(ironGateGroup);
 
-  // Bright White-Walled Campus Corridor ("Lorong Tembok Putih") visible behind the locked Silver Iron Gate
-  const behindGateGroup = new THREE.Group();
-  behindGateGroup.name = 'UnikomMiracleWhiteCorridorBehindGate';
-  const corridorWhiteWallMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xf4f6f8,
-      map: whitePlasterTex?.map ?? undefined,
-      roughness: 0.76,
-      metalness: 0.02,
-      emissive: 0xdce4ee,
-      emissiveIntensity: 0.28,
-    })
-  );
-  const corridorWhiteCeilMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.72,
-      metalness: 0.02,
-      emissive: 0xe5ecf5,
-      emissiveIntensity: 0.34,
-    })
-  );
-  const corridorBaseboardMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1,
-      roughness: 0.52,
-      metalness: 0.04,
-      emissive: 0x94a3b8,
-      emissiveIntensity: 0.14,
-    })
-  );
-  const corridorDoorWoodMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x7c5a43,
-      roughness: 0.62,
-      metalness: 0.04,
-      emissive: 0x3b281c,
-      emissiveIntensity: 0.18,
-    })
-  );
-
-  // Continuous square-tiled checkered ceramic corridor floor running 13.4m straight inward behind locked gate (x = -60.1..-73.5)
-  for (let seg = 0; seg < 5; seg += 1) {
-    addBox(behindGateGroup, 2.7, 0.14, 5.0, -61.45 - seg * 2.7, SW_Y - 1.82, gateCenterZ, basementCheckeredMat);
-  }
-  // Crisp bright white painted side walls, far end wall & white concrete ceiling (strictly inside Miracle wing x = -60.1..-73.6, z = gateCenterZ ± 2.5)
-  const corrLen = 13.5;
-  const corrMidX = -60.15 - corrLen * 0.5; // -66.9
-  const corrH = 2.95;
-  const corrMidY = SW_Y - 1.75 + corrH * 0.5; // SW_Y - 0.275
-  addBox(behindGateGroup, corrLen, corrH, 0.18, corrMidX, corrMidY, gateCenterZ + 2.48, corridorWhiteWallMat);
-  addBox(behindGateGroup, corrLen, corrH, 0.18, corrMidX, corrMidY, gateCenterZ - 2.48, corridorWhiteWallMat);
-  addBox(behindGateGroup, 0.22, corrH, 5.04, -73.6, corrMidY, gateCenterZ, corridorWhiteWallMat);
-  addBox(behindGateGroup, corrLen, 0.14, 5.04, corrMidX, SW_Y + 1.12, gateCenterZ, corridorWhiteCeilMat);
-
-  // Subtle grey ceramic baseboards ("plint") + white architectural wall pilasters along both hallway sides
-  for (const side of [-1, 1] as const) {
-    addBox(behindGateGroup, corrLen - 0.1, 0.14, 0.05, corrMidX, SW_Y - 1.68, gateCenterZ + side * 2.38, corridorBaseboardMat);
-    for (const px of [-62.6, -66.2, -69.8]) {
-      addBox(behindGateGroup, 0.34, corrH - 0.06, 0.22, px, corrMidY, gateCenterZ + side * 2.34, corridorWhiteCeilMat);
-    }
-  }
-  // 3 Clean glowing cool-white LED ceiling strip lamps illuminating the white corridor
-  for (const lx of [-62.2, -66.2, -70.2]) {
-    addBox(behindGateGroup, 0.22, 0.06, 2.2, lx, SW_Y + 1.03, gateCenterZ, tunnelLightMat);
-  }
-  // Subtle framed campus hallway double door at the far end of the white corridor (x = -73.45)
-  addBox(behindGateGroup, 0.1, 2.26, 1.88, -73.46, SW_Y - 0.62, gateCenterZ, corridorBaseboardMat);
-  addBox(behindGateGroup, 0.12, 2.16, 1.72, -73.44, SW_Y - 0.67, gateCenterZ, corridorDoorWoodMat);
-  addBox(behindGateGroup, 0.14, 2.16, 0.04, -73.42, SW_Y - 0.67, gateCenterZ, corridorBaseboardMat);
-
-  behindGateGroup.position.set(0, 0, 0.8);
-  landscapeGroup.add(behindGateGroup);
+  // 1:1 Photo-Matched Miracle Underpass Tunnel, Sunlit Open-Air Inner Courtyard & Curved Mossy Stepped Ramp into B1
+  const miracleCourtyard = buildUnikomMiracleCourtyard({ groundY: SW_Y });
+  landscapeGroup.add(miracleCourtyard.group);
 
   // 7C-3. Sweeping Concave 2-Tone Curved Retaining Wall & Planter (exact Image 2 + Image 4 geometry!)
   //       Starts at (-48.45, -59.75) leaving a wide 2.7m Ramp #1 on its left AND a 6.0m wide Ramp #2 on its right,
@@ -3944,6 +3880,7 @@ export function buildUnikomMiracleBuilding(
 
   const dispose = () => {
     disposed = true;
+    miracleCourtyard.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

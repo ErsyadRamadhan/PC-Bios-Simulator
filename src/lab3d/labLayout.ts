@@ -784,6 +784,8 @@ export interface AabbCollider2D {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** Optional world-space top surface Y for low climbable props (benches, curbs, scooters, cars) */
+  topY?: number;
 }
 
 export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
@@ -802,7 +804,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   // Light Blue "Tempat HIMA UNIKOM" building flush South of Unikommart (z = 3.8..11.2, opens South onto Lorong HIMA)
   { id: 'old-terracotta-building', minX: -23.2, maxX: -10.2, minZ: 3.8, maxZ: 11.2 },
   // Concrete bench in front of Tempat HIMA UNIKOM
-  { id: 'hima-front-bench', minX: -17.0, maxX: -15.2, minZ: 11.18, maxZ: 11.66 },
+  { id: 'hima-front-bench', minX: -17.0, maxX: -15.2, minZ: 11.18, maxZ: 11.66, topY: 0.5 },
   // Open LORONG rear Fotokopi & Kios Kopi Kampus enclosure + counter + photocopier
   { id: 'lorong-kios-north-wall', minX: -11.8, maxX: -7.5, minZ: -1.85, maxZ: -1.45 },
   { id: 'lorong-kios-west-wall', minX: -11.8, maxX: -11.45, minZ: -1.6, maxZ: 4.2 },
@@ -1658,6 +1660,58 @@ export const LAB_BASEMENT_COLLIDERS: readonly AabbCollider2D[] = [
   })),
 ];
 
+function resolveColliderClimbTopY(c: AabbCollider2D, refGroundY: number): number | undefined {
+  if (c.topY !== undefined) return c.topY;
+  if (PARKED_BIKE_COLLIDER_IDS.has(c.id)) {
+    const base = getCourtyardGroundY((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5, refGroundY);
+    return base + 1.05;
+  }
+  if (PARKED_CAR_COLLIDER_IDS.has(c.id)) {
+    const base = getCourtyardGroundY((c.minX + c.maxX) * 0.5, (c.minZ + c.maxZ) * 0.5, refGroundY);
+    return base + 1.48;
+  }
+  return undefined;
+}
+
+/**
+ * Returns the highest climbable top surface Y (bench, scooter, parked car roof) overlapping the
+ * player circle when the player's feet are high enough to land/stand on top of it, or null.
+ */
+export function getClimbableSurfaceY(
+  x: number,
+  z: number,
+  radius: number = PLAYER_RADIUS,
+  playerFeetY = 0,
+  glassDoorOpen = false,
+  courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
+  currentGroundY = 0,
+  ignoreColliderIds?: ReadonlySet<string>
+): number | null {
+  const activeColliders = getActiveCollidersForGround(
+    LAB_COLLIDERS,
+    glassDoorOpen,
+    courtyardWcDoorsOpen,
+    currentGroundY,
+    ignoreColliderIds,
+    x,
+    z
+  );
+  let bestTopY: number | null = null;
+  for (let i = 0; i < activeColliders.length; i += 1) {
+    const c = activeColliders[i];
+    const topY = resolveColliderClimbTopY(c, currentGroundY);
+    if (topY === undefined || playerFeetY < topY - 0.34) continue;
+    const closestX = Math.max(c.minX, Math.min(x, c.maxX));
+    const closestZ = Math.max(c.minZ, Math.min(z, c.maxZ));
+    const dx = x - closestX;
+    const dz = z - closestZ;
+    if (dx * dx + dz * dz < radius * radius) {
+      bestTopY = bestTopY === null ? topY : Math.max(bestTopY, topY);
+    }
+  }
+  return bestTopY;
+}
+
 export function resolvePlayerMovement(
   currentX: number,
   currentZ: number,
@@ -1668,9 +1722,10 @@ export function resolvePlayerMovement(
   glassDoorOpen = false,
   courtyardWcDoorsOpen: readonly boolean[] = [false, false, false, false],
   currentGroundY = 0,
-  ignoreColliderIds?: ReadonlySet<string>
+  ignoreColliderIds?: ReadonlySet<string>,
+  playerFeetY?: number
 ): { x: number; z: number } {
-  const activeColliders = getActiveCollidersForGround(
+  const rawActiveColliders = getActiveCollidersForGround(
     colliders,
     glassDoorOpen,
     courtyardWcDoorsOpen,
@@ -1679,6 +1734,13 @@ export function resolvePlayerMovement(
     currentX,
     currentZ
   );
+  const activeColliders =
+    playerFeetY !== undefined
+      ? rawActiveColliders.filter((c) => {
+          const topY = resolveColliderClimbTopY(c, currentGroundY);
+          return topY === undefined || playerFeetY < topY - 0.3;
+        })
+      : rawActiveColliders;
   let nextX = currentX;
   let nextZ = currentZ;
 

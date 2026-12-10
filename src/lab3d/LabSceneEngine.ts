@@ -51,6 +51,7 @@ import {
   SPAWN_POSE,
   findOverlappingParkedCarColliderIds,
   findSafeDismountPosition,
+  getClimbableSurfaceY,
   getCourtyardGroundY,
   getWorkstationSlot,
   isInsideLabRoom,
@@ -117,6 +118,15 @@ import {
   type PostProcessingHandle,
 } from './PostProcessingPipeline';
 import { createSharedLabTextures } from './proceduralTextures';
+import {
+  JUMP_LANDING_SEC,
+  JUMP_PREP_SEC,
+  createInitialPlayerJumpState,
+  reconcilePlayerGroundSurface,
+  releasePlayerJump,
+  requestPlayerJump,
+  stepPlayerJumpPhysics,
+} from './PlayerJumpPhysics';
 import { ProjectorBeamSampler } from './projectorBeamSampler';
 import { isPcMirrorMediaKey } from './youtubeUtils';
 import { buildLabRoom } from './RoomBuilder';
@@ -679,18 +689,59 @@ export class LabSceneEngine {
   private readonly tppCamera = new ThirdPersonCameraController();
   private readonly tppAnchorScratch = new THREE.Vector3();
   private emoteCamOffsetY = 0;
-  private verticalVelocity = 0;
-  private jumpOffsetY = 0;
-  private isAirborne = false;
+  private readonly jumpState = createInitialPlayerJumpState();
+  private get verticalVelocity(): number {
+    return this.jumpState.verticalVelocity;
+  }
+  private set verticalVelocity(v: number) {
+    this.jumpState.verticalVelocity = v;
+  }
+  private get jumpOffsetY(): number {
+    return this.jumpState.jumpOffsetY;
+  }
+  private set jumpOffsetY(v: number) {
+    this.jumpState.jumpOffsetY = v;
+  }
+  private get isAirborne(): boolean {
+    return this.jumpState.isAirborne;
+  }
+  private set isAirborne(v: boolean) {
+    this.jumpState.isAirborne = v;
+  }
   private airVelX = 0;
   private airVelZ = 0;
   private lastGroundVelX = 0;
   private lastGroundVelZ = 0;
-  private jumpPrepRemainingSec = 0;
-  private jumpBufferRemainingSec = 0;
-  private jumpLandingTimer = 0;
-  private jumpLandingStrength = 0;
-  private jumpAirSpeedNorm = 0;
+  private get jumpPrepRemainingSec(): number {
+    return this.jumpState.jumpPrepRemainingSec;
+  }
+  private set jumpPrepRemainingSec(v: number) {
+    this.jumpState.jumpPrepRemainingSec = v;
+  }
+  private get jumpBufferRemainingSec(): number {
+    return this.jumpState.jumpBufferRemainingSec;
+  }
+  private set jumpBufferRemainingSec(v: number) {
+    this.jumpState.jumpBufferRemainingSec = v;
+  }
+  private get jumpLandingTimer(): number {
+    return this.jumpState.jumpLandingTimer;
+  }
+  private set jumpLandingTimer(v: number) {
+    this.jumpState.jumpLandingTimer = v;
+  }
+  private get jumpLandingStrength(): number {
+    return this.jumpState.jumpLandingStrength;
+  }
+  private set jumpLandingStrength(v: number) {
+    this.jumpState.jumpLandingStrength = v;
+  }
+  private get jumpAirSpeedNorm(): number {
+    return this.jumpState.jumpAirSpeedNorm;
+  }
+  private set jumpAirSpeedNorm(v: number) {
+    this.jumpState.jumpAirSpeedNorm = v;
+  }
   private static readonly RAGDOLL_STANDUP_DURATION_SEC = 1.25;
   private ragdollTimerSec = 0;
   private ragdollTotalSec = 3.05;
@@ -4527,19 +4578,11 @@ export class LabSceneEngine {
     if (code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       if (this.ragdollTimerSec > 0) return;
-      if (!this.isAirborne && this.jumpPrepRemainingSec <= 0) {
-        if (lab.activeEmote === 'SIT_CHILL') {
-          lab.setActiveEmote(null);
-        }
-        // Brief 65ms athletic crouch anticipation before launching off the ground
-        this.jumpPrepRemainingSec = 0.065;
-        this.jumpLandingTimer = 0;
-        this.jumpLandingStrength = 0;
-        this.resetRagdollState();
-      } else if (this.isAirborne) {
-        // Buffer jump press right before touchdown so consecutive hops feel crisp
-        this.jumpBufferRemainingSec = 0.13;
+      if (lab.activeEmote === 'SIT_CHILL') {
+        lab.setActiveEmote(null);
       }
+      const groundSpd = Math.hypot(this.lastGroundVelX, this.lastGroundVelZ);
+      requestPlayerJump(this.jumpState, false, groundSpd);
       return;
     }
 
@@ -4654,7 +4697,28 @@ export class LabSceneEngine {
 
   private onKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.code);
+    if (e.code === 'Space') {
+      releasePlayerJump(this.jumpState);
+    }
   };
+
+  public triggerVirtualJump(): void {
+    const lab = useLabStore.getState();
+    if (
+      lab.interactionMode !== 'ROAMING' ||
+      lab.playerWasted ||
+      this.activeCar ||
+      this.activeBike ||
+      this.ragdollTimerSec > 0
+    ) {
+      return;
+    }
+    if (lab.activeEmote === 'SIT_CHILL') {
+      lab.setActiveEmote(null);
+    }
+    const groundSpd = Math.hypot(this.lastGroundVelX, this.lastGroundVelZ);
+    requestPlayerJump(this.jumpState, false, groundSpd);
+  }
 
   private pushPerfLog(level: PerfLogLevel, tag: string, message: string): void {
     if (!this.perfProfilerEnabled && !this.perfHudEl) return;
@@ -5203,6 +5267,7 @@ export class LabSceneEngine {
         }
       } else {
         const currentGroundY = Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT);
+        const currentFeetY = currentGroundY + this.jumpOffsetY;
         const prevX = this.playerPos.x;
         const prevZ = this.playerPos.z;
         const takenCarsSkip = getTakenCarColliderIds();
@@ -5216,24 +5281,27 @@ export class LabSceneEngine {
           glassDoorOpen,
           courtyardWcDoorsOpen,
           currentGroundY,
-          takenCarsSkip.size > 0 ? takenCarsSkip : undefined
+          takenCarsSkip.size > 0 ? takenCarsSkip : undefined,
+          isRagdollActive ? undefined : currentFeetY
         );
         const trafficHitRes = this.courtyardHandle?.resolveTrafficCollision(
           resolvedStatic.x,
           resolvedStatic.z,
           PLAYER_RADIUS,
-          currentGroundY + this.jumpOffsetY
+          currentFeetY
         );
         let resolved = trafficHitRes
           ? { x: trafficHitRes.x, z: trafficHitRes.z }
           : resolvedStatic;
+        let reParkedBikeRoofY: number | null = null;
         if (!this.activeBike && this.reParkedBikes.length > 0) {
           const bikeRes = this.resolveReParkedBikeCollision(
             resolved.x,
             resolved.z,
-            currentGroundY + this.jumpOffsetY,
+            currentFeetY,
             PLAYER_RADIUS
           );
+          reParkedBikeRoofY = bikeRes.roofY;
           if (bikeRes.blocked) {
             resolved = resolvePlayerMovement(
               resolved.x,
@@ -5245,17 +5313,20 @@ export class LabSceneEngine {
               glassDoorOpen,
               courtyardWcDoorsOpen,
               currentGroundY,
-              takenCarsSkip.size > 0 ? takenCarsSkip : undefined
+              takenCarsSkip.size > 0 ? takenCarsSkip : undefined,
+              isRagdollActive ? undefined : currentFeetY
             );
           }
         }
+        let reParkedCarRoofY: number | null = null;
         if (!this.activeBike && !this.activeCar && this.reParkedCars.length > 0) {
           const carRes = this.resolveReParkedCarCollision(
             resolved.x,
             resolved.z,
-            currentGroundY + this.jumpOffsetY,
+            currentFeetY,
             PLAYER_RADIUS
           );
+          reParkedCarRoofY = carRes.roofY;
           if (carRes.blocked) {
             resolved = resolvePlayerMovement(
               resolved.x,
@@ -5267,7 +5338,8 @@ export class LabSceneEngine {
               glassDoorOpen,
               courtyardWcDoorsOpen,
               currentGroundY,
-              takenCarsSkip.size > 0 ? takenCarsSkip : undefined
+              takenCarsSkip.size > 0 ? takenCarsSkip : undefined,
+              isRagdollActive ? undefined : currentFeetY
             );
           }
         }
@@ -5276,7 +5348,7 @@ export class LabSceneEngine {
           resolved.x,
           resolved.z,
           PLAYER_RADIUS,
-          currentGroundY + this.jumpOffsetY,
+          currentFeetY,
           approxPlayerSpeed,
           performance.now(),
           'FOOT'
@@ -5292,7 +5364,8 @@ export class LabSceneEngine {
             glassDoorOpen,
             courtyardWcDoorsOpen,
             currentGroundY,
-            takenCarsSkip.size > 0 ? takenCarsSkip : undefined
+            takenCarsSkip.size > 0 ? takenCarsSkip : undefined,
+            isRagdollActive ? undefined : currentFeetY
           );
           if (npcSolidRes.bumpReaction) {
             this.playSpatialNpcVoice(npcSolidRes.bumpReaction, 'direct');
@@ -5307,16 +5380,51 @@ export class LabSceneEngine {
           this.ragdollVelZ *= -0.25;
         }
         let groundFloorY = getCourtyardGroundY(resolved.x, resolved.z, currentGroundY);
-        if (!isRagdollActive && trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
-          groundFloorY = Math.max(groundFloorY, trafficHitRes.roofY);
+        if (!isRagdollActive) {
+          if (trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
+            groundFloorY = Math.max(groundFloorY, trafficHitRes.roofY);
+          }
+          if (reParkedCarRoofY !== null) {
+            groundFloorY = Math.max(groundFloorY, reParkedCarRoofY);
+          }
+          if (reParkedBikeRoofY !== null) {
+            groundFloorY = Math.max(groundFloorY, reParkedBikeRoofY);
+          }
+          const climbableY = getClimbableSurfaceY(
+            resolved.x,
+            resolved.z,
+            PLAYER_RADIUS,
+            currentFeetY,
+            glassDoorOpen,
+            courtyardWcDoorsOpen,
+            currentGroundY,
+            takenCarsSkip.size > 0 ? takenCarsSkip : undefined
+          );
+          if (climbableY !== null) {
+            groundFloorY = Math.max(groundFloorY, climbableY);
+          }
         }
-        const targetEyeY = groundFloorY + PLAYER_EYE_HEIGHT;
-        const smoothY = THREE.MathUtils.lerp(
-          this.playerPos.y,
-          targetEyeY,
-          Math.min(1, dtSec * (isRagdollActive ? 30 : 18))
+        const surfaceRec = reconcilePlayerGroundSurface(
+          this.jumpState,
+          currentGroundY,
+          groundFloorY,
+          this.lastGroundVelX,
+          this.lastGroundVelZ,
+          isRagdollActive
         );
-        this.playerPos.set(resolved.x, smoothY, resolved.z);
+        if (surfaceRec.enteredLedgeFall) {
+          this.airVelX = surfaceRec.airVelX ?? 0;
+          this.airVelZ = surfaceRec.airVelZ ?? 0;
+        }
+        const targetEyeY = surfaceRec.snappedSurfaceY + PLAYER_EYE_HEIGHT;
+        const nextEyeY = this.isAirborne
+          ? targetEyeY
+          : THREE.MathUtils.lerp(
+              this.playerPos.y,
+              targetEyeY,
+              Math.min(1, dtSec * (isRagdollActive ? 30 : 18))
+            );
+        this.playerPos.set(resolved.x, nextEyeY, resolved.z);
         const labActions = useLabStore.getState();
         labActions.setPlayerInLabRoom(isInsideLabRoom(resolved.x, resolved.z));
 
@@ -5346,11 +5454,13 @@ export class LabSceneEngine {
     } else if (!isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z)) {
       // Keep smoothly settling vertical ground height & solid traffic push-out even when standing still
       const currentGroundY = Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT);
+      const currentFeetY = currentGroundY + this.jumpOffsetY;
+      const idleTakenSkip = getTakenCarColliderIds();
       const trafficHitRes = this.courtyardHandle?.resolveTrafficCollision(
         this.playerPos.x,
         this.playerPos.z,
         PLAYER_RADIUS,
-        currentGroundY + this.jumpOffsetY
+        currentFeetY
       );
       if (trafficHitRes?.blocked) {
         this.playerPos.x = trafficHitRes.x;
@@ -5360,13 +5470,12 @@ export class LabSceneEngine {
         this.playerPos.x,
         this.playerPos.z,
         PLAYER_RADIUS,
-        currentGroundY + this.jumpOffsetY,
+        currentFeetY,
         0,
         performance.now(),
         'FOOT'
       );
       if (idleNpcRes?.blocked) {
-        const idleTakenSkip = getTakenCarColliderIds();
         const clampedIdle = resolvePlayerMovement(
           this.playerPos.x,
           this.playerPos.z,
@@ -5377,17 +5486,69 @@ export class LabSceneEngine {
           glassDoorOpen,
           courtyardWcDoorsOpen,
           currentGroundY,
-          idleTakenSkip.size > 0 ? idleTakenSkip : undefined
+          idleTakenSkip.size > 0 ? idleTakenSkip : undefined,
+          isRagdollActive ? undefined : currentFeetY
         );
         this.playerPos.x = clampedIdle.x;
         this.playerPos.z = clampedIdle.z;
       }
       let groundFloorY = getCourtyardGroundY(this.playerPos.x, this.playerPos.z, currentGroundY);
-      if (!isRagdollActive && trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
-        groundFloorY = Math.max(groundFloorY, trafficHitRes.roofY);
+      if (!isRagdollActive) {
+        if (trafficHitRes?.roofY !== null && trafficHitRes?.roofY !== undefined) {
+          groundFloorY = Math.max(groundFloorY, trafficHitRes.roofY);
+        }
+        if (!this.activeBike && !this.activeCar && this.reParkedCars.length > 0) {
+          const idleCarRes = this.resolveReParkedCarCollision(
+            this.playerPos.x,
+            this.playerPos.z,
+            currentFeetY,
+            PLAYER_RADIUS
+          );
+          if (idleCarRes.roofY !== null) {
+            groundFloorY = Math.max(groundFloorY, idleCarRes.roofY);
+          }
+        }
+        if (!this.activeBike && this.reParkedBikes.length > 0) {
+          const idleBikeRes = this.resolveReParkedBikeCollision(
+            this.playerPos.x,
+            this.playerPos.z,
+            currentFeetY,
+            PLAYER_RADIUS
+          );
+          if (idleBikeRes.roofY !== null) {
+            groundFloorY = Math.max(groundFloorY, idleBikeRes.roofY);
+          }
+        }
+        const idleClimbableY = getClimbableSurfaceY(
+          this.playerPos.x,
+          this.playerPos.z,
+          PLAYER_RADIUS,
+          currentFeetY,
+          glassDoorOpen,
+          courtyardWcDoorsOpen,
+          currentGroundY,
+          idleTakenSkip.size > 0 ? idleTakenSkip : undefined
+        );
+        if (idleClimbableY !== null) {
+          groundFloorY = Math.max(groundFloorY, idleClimbableY);
+        }
       }
-      const targetEyeY = groundFloorY + PLAYER_EYE_HEIGHT;
-      if (Math.abs(this.playerPos.y - targetEyeY) > 0.001) {
+      const idleRec = reconcilePlayerGroundSurface(
+        this.jumpState,
+        currentGroundY,
+        groundFloorY,
+        0,
+        0,
+        isRagdollActive
+      );
+      if (idleRec.enteredLedgeFall) {
+        this.airVelX = 0;
+        this.airVelZ = 0;
+      }
+      const targetEyeY = idleRec.snappedSurfaceY + PLAYER_EYE_HEIGHT;
+      if (this.isAirborne) {
+        this.playerPos.y = targetEyeY;
+      } else if (Math.abs(this.playerPos.y - targetEyeY) > 0.001) {
         this.playerPos.y = THREE.MathUtils.lerp(
           this.playerPos.y,
           targetEyeY,
@@ -5396,73 +5557,54 @@ export class LabSceneEngine {
       }
     }
 
-    // Realistic human jump physics: brief crouch anticipation -> athletic launch -> asymmetric gravity -> damped landing cushion
-    if (this.jumpBufferRemainingSec > 0) {
-      this.jumpBufferRemainingSec = Math.max(0, this.jumpBufferRemainingSec - dtSec);
-    }
-    if (this.jumpLandingTimer > 0) {
-      this.jumpLandingTimer = Math.max(0, this.jumpLandingTimer - dtSec);
-      if (this.jumpLandingTimer === 0) {
-        this.jumpLandingStrength = 0;
-      }
-    }
-    if (!this.isAirborne && this.jumpPrepRemainingSec > 0) {
-      this.jumpPrepRemainingSec = Math.max(0, this.jumpPrepRemainingSec - dtSec);
-      if (this.jumpPrepRemainingSec === 0) {
-        const horizSpeed = Math.hypot(this.lastGroundVelX, this.lastGroundVelZ);
-        const runFactor = THREE.MathUtils.clamp(horizSpeed / 5.0, 0, 1);
-        this.verticalVelocity = 4.65 + runFactor * 0.45;
-        this.airVelX = this.lastGroundVelX * 1.05;
-        this.airVelZ = this.lastGroundVelZ * 1.05;
-        this.jumpAirSpeedNorm = runFactor;
-        this.isAirborne = true;
-      }
-    } else if (this.isAirborne) {
-      // Asymmetric gravity: snappy lift, brief natural apex hang-time, heavier grounded descent
-      const gravity =
-        Math.abs(this.verticalVelocity) <= 0.85
-          ? 12.6
-          : this.verticalVelocity > 0
-            ? 16.2
-            : 22.8;
-      this.verticalVelocity -= gravity * dtSec;
-      this.jumpOffsetY += this.verticalVelocity * dtSec;
-      if (this.jumpOffsetY <= 0) {
-        if (isRagdollActive && this.ragdollBounceCount === 0 && this.verticalVelocity < -2.1) {
-          // Grounded primary asphalt impact bounce scaled by fall speed so slow bumps stay close and reckless hits skid farther
-          const fallSpeed = Math.abs(this.verticalVelocity);
-          const bounceRetention = THREE.MathUtils.clamp(0.52 + (fallSpeed - 2.1) * 0.045, 0.52, 0.72);
-          this.jumpOffsetY = 0.01;
-          this.verticalVelocity = THREE.MathUtils.clamp(fallSpeed * 0.28, 0.82, 1.75);
-          this.ragdollBounceCount = 1;
-          this.ragdollImpactJolt = THREE.MathUtils.clamp(0.55 + (fallSpeed - 2.1) * 0.08, 0.55, 0.92);
-          this.ragdollVelX *= bounceRetention;
-          this.ragdollVelZ *= bounceRetention;
-          this.ragdollPitchRate *= -0.45;
-          this.ragdollRollRate *= -0.6;
-        } else {
-          const impactNorm = THREE.MathUtils.clamp(Math.abs(this.verticalVelocity) / 6.2, 0.35, 1);
-          this.jumpOffsetY = 0;
-          this.verticalVelocity = 0;
-          this.isAirborne = false;
-          this.airVelX = 0;
-          this.airVelZ = 0;
-          this.jumpAirSpeedNorm = 0;
-          if (isRagdollActive) {
-            this.ragdollBounceCount = Math.max(this.ragdollBounceCount, 2);
-            this.ragdollImpactJolt = Math.max(this.ragdollImpactJolt, 0.35);
-            this.ragdollVelX *= 0.65;
-            this.ragdollVelZ *= 0.65;
-            this.ragdollPitchRate *= 0.25;
-          }
-          this.jumpLandingStrength = isRagdollActive ? 0 : impactNorm;
-          this.jumpLandingTimer = isRagdollActive ? 0 : 0.24;
-          if (!isRagdollActive && impactNorm >= 0.45) {
-            this.gameFeel.trigger('small', impactNorm);
-          }
-          if (!isRagdollActive && this.jumpBufferRemainingSec > 0) {
-            this.jumpBufferRemainingSec = 0;
-            this.jumpPrepRemainingSec = 0.06;
+    // Realistic human jump physics: snappy crouch anticipation -> athletic variable-height launch -> asymmetric gravity -> damped landing
+    const jumpStep = stepPlayerJumpPhysics(
+      this.jumpState,
+      dtSec,
+      Math.hypot(this.lastGroundVelX, this.lastGroundVelZ),
+      isRagdollActive,
+      this.ragdollBounceCount
+    );
+    if (jumpStep.justTookOff) {
+      this.airVelX = this.lastGroundVelX * 1.08;
+      this.airVelZ = this.lastGroundVelZ * 1.08;
+    } else if (jumpStep.ragdollBounced) {
+      const bounceRetention = THREE.MathUtils.clamp(
+        0.52 + (jumpStep.fallSpeed - 2.1) * 0.045,
+        0.52,
+        0.72
+      );
+      this.ragdollBounceCount = 1;
+      this.ragdollImpactJolt = THREE.MathUtils.clamp(
+        0.55 + (jumpStep.fallSpeed - 2.1) * 0.08,
+        0.55,
+        0.92
+      );
+      this.ragdollVelX *= bounceRetention;
+      this.ragdollVelZ *= bounceRetention;
+      this.ragdollPitchRate *= -0.45;
+      this.ragdollRollRate *= -0.6;
+    } else if (jumpStep.justLanded) {
+      this.airVelX = 0;
+      this.airVelZ = 0;
+      if (isRagdollActive) {
+        this.ragdollBounceCount = Math.max(this.ragdollBounceCount, 2);
+        this.ragdollImpactJolt = Math.max(this.ragdollImpactJolt, 0.35);
+        this.ragdollVelX *= 0.65;
+        this.ragdollVelZ *= 0.65;
+        this.ragdollPitchRate *= 0.25;
+      } else {
+        if (jumpStep.impactNorm >= 0.42) {
+          this.gameFeel.trigger(
+            jumpStep.fallDamage > 0 ? 'medium' : 'small',
+            jumpStep.impactNorm
+          );
+        }
+        if (jumpStep.fallDamage > 0 && !playerWasted) {
+          const labDrop = useLabStore.getState();
+          labDrop.applyPlayerDamage(jumpStep.fallDamage, 'Terjatuh dari Ketinggian');
+          if (useLabStore.getState().playerWasted) {
+            soundEngine.playWastedSound();
           }
         }
       }
@@ -5516,11 +5658,11 @@ export class LabSceneEngine {
 
     const jumpPrepFactor =
       this.jumpPrepRemainingSec > 0
-        ? Math.sin(((0.065 - this.jumpPrepRemainingSec) / 0.065) * Math.PI)
+        ? Math.sin(((JUMP_PREP_SEC - this.jumpPrepRemainingSec) / JUMP_PREP_SEC) * Math.PI)
         : 0;
     const jumpLandingFactor =
       this.jumpLandingTimer > 0
-        ? Math.sin((this.jumpLandingTimer / 0.24) * Math.PI) * this.jumpLandingStrength
+        ? Math.sin((this.jumpLandingTimer / JUMP_LANDING_SEC) * Math.PI) * this.jumpLandingStrength
         : 0;
     const isMovingOnGround = Math.hypot(this.lastGroundVelX, this.lastGroundVelZ) > 0.5;
     const jumpBodyDipY = -(
@@ -6144,13 +6286,15 @@ export class LabSceneEngine {
     z: number,
     groundY: number,
     radius: number
-  ): { x: number; z: number; blocked: boolean } {
+  ): { x: number; z: number; blocked: boolean; roofY: number | null } {
     let rx = x;
     let rz = z;
     let blocked = false;
+    let roofY: number | null = null;
     for (let i = 0; i < this.reParkedCars.length; i += 1) {
       const entry = this.reParkedCars[i];
-      if (Math.abs(entry.y - groundY) > 1.8) continue;
+      if (Math.abs(entry.y - groundY) > 2.2) continue;
+      const vehicleTopY = entry.y + 1.48;
       const m = getCarMetrics(entry.variant);
       const fwdX = -Math.sin(entry.yaw);
       const fwdZ = -Math.cos(entry.yaw);
@@ -6163,6 +6307,10 @@ export class LabSceneEngine {
         const dz = rz - cz;
         const distSq = dx * dx + dz * dz;
         if (distSq < minDistSq) {
+          if (groundY >= vehicleTopY - 0.34) {
+            roofY = roofY === null ? vehicleTopY : Math.max(roofY, vehicleTopY);
+            break;
+          }
           blocked = true;
           if (distSq > 1e-8) {
             const dist = Math.sqrt(distSq);
@@ -6175,7 +6323,7 @@ export class LabSceneEngine {
         }
       }
     }
-    return { x: rx, z: rz, blocked };
+    return { x: rx, z: rz, blocked, roofY };
   }
 
   private mountHoveredCar(): void {
@@ -7366,15 +7514,17 @@ export class LabSceneEngine {
     z: number,
     groundY: number,
     radius: number
-  ): { x: number; z: number; blocked: boolean } {
+  ): { x: number; z: number; blocked: boolean; roofY: number | null } {
     let rx = x;
     let rz = z;
     let blocked = false;
+    let roofY: number | null = null;
     const minDist = radius + 0.38;
     const minDistSq = minDist * minDist;
     for (let i = 0; i < this.reParkedBikes.length; i += 1) {
       const entry = this.reParkedBikes[i];
-      if (Math.abs(entry.y - groundY) > 1.25) continue;
+      if (Math.abs(entry.y - groundY) > 1.65) continue;
+      const vehicleTopY = entry.y + 1.05;
       const fwdX = -Math.sin(entry.yaw);
       const fwdZ = -Math.cos(entry.yaw);
       for (const off of [-0.44, 0.44]) {
@@ -7384,6 +7534,10 @@ export class LabSceneEngine {
         const dz = rz - cz;
         const distSq = dx * dx + dz * dz;
         if (distSq < minDistSq) {
+          if (groundY >= vehicleTopY - 0.34) {
+            roofY = roofY === null ? vehicleTopY : Math.max(roofY, vehicleTopY);
+            break;
+          }
           blocked = true;
           if (distSq > 1e-8) {
             const dist = Math.sqrt(distSq);
@@ -7396,7 +7550,7 @@ export class LabSceneEngine {
         }
       }
     }
-    return { x: rx, z: rz, blocked };
+    return { x: rx, z: rz, blocked, roofY };
   }
 
   private dismountMotorcycle(options?: {
@@ -9292,11 +9446,11 @@ export class LabSceneEngine {
           : this.playerPos.y - PLAYER_EYE_HEIGHT + this.jumpOffsetY;
         const jumpPrepNow =
           this.jumpPrepRemainingSec > 0
-            ? Math.sin(((0.065 - this.jumpPrepRemainingSec) / 0.065) * Math.PI)
+            ? Math.sin(((JUMP_PREP_SEC - this.jumpPrepRemainingSec) / JUMP_PREP_SEC) * Math.PI)
             : 0;
         const jumpLandingNow =
           this.jumpLandingTimer > 0
-            ? Math.sin((this.jumpLandingTimer / 0.24) * Math.PI) * this.jumpLandingStrength
+            ? Math.sin((this.jumpLandingTimer / JUMP_LANDING_SEC) * Math.PI) * this.jumpLandingStrength
             : 0;
         const ragdollActiveNow = !ridingBikeNow && this.ragdollTimerSec > 0;
         const ragdollElapsedNow = this.ragdollTotalSec - this.ragdollTimerSec;

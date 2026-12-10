@@ -1,3 +1,10 @@
+import {
+  OSM_DU_ANCHOR_NODE_IDS,
+  OSM_DU_BUILDING_ROWS,
+  OSM_DU_INTERVAL_REAL_M,
+  OSM_DU_KIND_CODES,
+} from './bandungOsmDipatiUkurData';
+
 export interface BandungAabb2D {
   id: string;
   minX: number;
@@ -859,7 +866,35 @@ export interface BandungDummyBuilding {
   roofHex: number;
   kind: BandungDummyBuildingKind;
   label?: string;
+  /** 'OSM' = real footprint (position, size, orientation) from OpenStreetMap; undefined = procedural filler */
+  source?: 'OSM';
 }
+
+/** Game node chain of the whole Jl. Dipati Ukur centreline, North (Simpang Dago) -> South (Juanda South). */
+const DIPATI_UKUR_FULL_NODE_CHAIN: readonly BandungNodeId[] = [
+  'SIMPANG_DAGO',
+  'DU_CURVE_N2',
+  'DU_CURVE_N1',
+  'DU_KAMPUS_N',
+  'DU_UNIKOM',
+  'DU_RP_JUNCTION',
+  'DU_BETUAH',
+  'DU_BETUAH_S',
+  'DU_MULTATULI',
+  'DU_SEKELOA',
+  'DU_MID_CURVE',
+  'DU_BEBEK_ALI',
+  'DU_UNPAD_NE',
+  'DU_UNPAD_SE',
+  'DU_HASANUDIN',
+  'DU_SINGA',
+  'DU_WASID_N',
+  'DU_KYAI_LUHUR',
+  'DU_H_WASID',
+  'DU_PAGER_GUNUNG',
+  'DU_KYAI_GEDE',
+  'SIMPANG_DU_SEL',
+];
 
 function createSeededRng(seed: number): () => number {
   let s = seed >>> 0;
@@ -1078,7 +1113,82 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
     });
   }
 
-  // 2. Roadside Architectural Dummy Blocks along every non-existing road (both sides!)
+  // 2. REAL building footprints along Jl. Dipati Ukur from OpenStreetMap (© OpenStreetMap contributors, ODbL).
+  //    Rows are road-relative (junction interval + fraction + lateral offset), so each real building keeps its
+  //    real order, frontage width, depth, side of the road and orientation while following the game's own road.
+  {
+    const chain = DIPATI_UKUR_FULL_NODE_CHAIN.map((id) => BANDUNG_NODES[id]);
+    const chainS: number[] = [0];
+    for (let i = 1; i < chain.length; i += 1) {
+      chainS.push(chainS[i - 1] + Math.hypot(chain[i].x - chain[i - 1].x, chain[i].z - chain[i - 1].z));
+    }
+    const anchorS = OSM_DU_ANCHOR_NODE_IDS.map((id) => chainS[DIPATI_UKUR_FULL_NODE_CHAIN.indexOf(id)]);
+    const anchorsOk =
+      anchorS.every((s) => Number.isFinite(s)) && anchorS.every((s, i) => i === 0 || s > anchorS[i - 1]);
+    const frontClear = 6.4 + 2.2 + 0.9; // half road + sidewalk + margin: real setbacks never sit on the game sidewalk
+    // Front rows first so a pushed-back front building wins over the one behind it
+    const order = OSM_DU_BUILDING_ROWS.map((_, i) => i).sort(
+      (p, q) => Math.abs(OSM_DU_BUILDING_ROWS[p][2]) - Math.abs(OSM_DU_BUILDING_ROWS[q][2])
+    );
+    for (const idx of anchorsOk ? order : []) {
+      const [iv, frac, off, alongReal, perp, delta, height, kindCode, seed] = OSM_DU_BUILDING_ROWS[idx];
+      const s0 = anchorS[iv];
+      const s1 = anchorS[iv + 1];
+      const realLen = OSM_DU_INTERVAL_REAL_M[iv];
+      if (!(s1 > s0) || !(realLen > 0)) continue;
+      const station = s0 + frac * (s1 - s0);
+      let segI = 0;
+      while (segI + 2 < chainS.length && station >= chainS[segI + 1]) segI += 1;
+      const a = chain[segI];
+      const b = chain[segI + 1];
+      const segLen = chainS[segI + 1] - chainS[segI];
+      if (segLen < 1e-3) continue;
+      const dirX = (b.x - a.x) / segLen;
+      const dirZ = (b.z - a.z) / segLen;
+      const t = (station - chainS[segI]) / segLen;
+      // Left of travel in game space (heading South = -Z puts UNIKOM's side at -X)
+      const leftX = dirZ;
+      const leftZ = -dirX;
+      const along = alongReal * ((s1 - s0) / realLen);
+      const lateral = Math.sign(off || 1) * Math.max(Math.abs(off), frontClear + perp * 0.5);
+      const cx = a.x + (b.x - a.x) * t + leftX * lateral;
+      const cz = a.z + (b.z - a.z) * t + leftZ * lateral;
+      const rotY = Math.atan2(dirX, dirZ) + delta;
+      const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
+      let ok = true;
+      for (let p = 0; p < pts.length && ok; p += 1) {
+        if (isPointInsideExistingDetailedZone(pts[p][0], pts[p][1])) ok = false;
+        else if (!isPointClearOfAllRoads(pts[p][0], pts[p][1], 0.7)) ok = false;
+      }
+      if (!ok) continue;
+      // Reject overlaps with landmarks / already placed real buildings (neighbours may touch, never interpenetrate)
+      const myMin = Math.min(perp, along);
+      for (let o = 0; o < out.length && ok; o += 1) {
+        const other = out[o];
+        const lim = (myMin + Math.min(other.width, other.depth)) * 0.45;
+        const dx = cx - other.cx;
+        const dz = cz - other.cz;
+        if (dx * dx + dz * dz < lim * lim) ok = false;
+      }
+      if (!ok) continue;
+      const kind = OSM_DU_KIND_CODES[kindCode] ?? 'RUKO';
+      out.push({
+        id: `osm-du-${idx + 1}`,
+        cx: Number(cx.toFixed(2)),
+        cz: Number(cz.toFixed(2)),
+        width: Number(perp.toFixed(2)),
+        depth: Number(along.toFixed(2)),
+        height,
+        rotY,
+        colorHex: DUMMY_WALL_PALETTE[seed % DUMMY_WALL_PALETTE.length],
+        roofHex: DUMMY_ROOF_PALETTE[(seed >> 3) % DUMMY_ROOF_PALETTE.length],
+        kind,
+        source: 'OSM',
+      });
+    }
+  }
+
+  // 3. Procedural filler blocks along every non-existing road (both sides), only where no real footprint exists
   for (const seg of BANDUNG_ROAD_SEGMENTS) {
     if (seg.isExistingDetailed) continue;
     const step = seg.category === 'ARTERIAL' ? 24 : 21;

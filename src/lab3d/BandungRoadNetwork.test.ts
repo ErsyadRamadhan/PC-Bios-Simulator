@@ -93,6 +93,27 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       expect(edgeClearance, `Juanda clearance at z=${z}`).toBeGreaterThanOrEqual(5.0);
     }
 
+    // 1b. Real OpenStreetMap footprints line Jl. Dipati Ukur beyond the hand-built corridor on BOTH ends and BOTH sides,
+    //     keep real-world sizes, and never replace the corridor itself
+    const osm = BANDUNG_DUMMY_BUILDINGS.filter((b) => b.source === 'OSM');
+    expect(osm.length).toBeGreaterThanOrEqual(60);
+    expect(osm.filter((b) => b.cz > 88).length).toBeGreaterThanOrEqual(3);
+    expect(osm.filter((b) => b.cz < -284).length).toBeGreaterThanOrEqual(50);
+    const justSouthOfBetuah = osm.filter((b) => b.cz < -284 && b.cz > -380);
+    expect(justSouthOfBetuah.some((b) => b.cx < -41.5)).toBe(true);
+    expect(justSouthOfBetuah.some((b) => b.cx > -41.5)).toBe(true);
+    for (const b of osm) {
+      expect(b.width).toBeGreaterThanOrEqual(3.5);
+      expect(b.depth).toBeGreaterThanOrEqual(3);
+      expect(b.width).toBeLessThanOrEqual(90);
+      expect(b.depth).toBeLessThanOrEqual(90);
+      expect(b.height).toBeGreaterThanOrEqual(4);
+      expect(b.height).toBeLessThanOrEqual(60);
+      expect(b.label).toBeUndefined();
+    }
+    // Procedural filler still covers roads without OSM data
+    expect(BANDUNG_DUMMY_BUILDINGS.filter((b) => b.source !== 'OSM').length).toBeGreaterThan(80);
+
     // 2. Zero dummy buildings inside existing detailed corridor or overlapping ANY road/sidewalk
     expect(BANDUNG_DUMMY_BUILDINGS.length).toBeGreaterThan(80);
     for (const b of BANDUNG_DUMMY_BUILDINGS) {

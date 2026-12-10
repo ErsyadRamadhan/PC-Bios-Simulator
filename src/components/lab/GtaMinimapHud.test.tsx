@@ -1,6 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  COURTYARD_UPPER_Y,
+  DIPATI_UKUR_SHIFT_X,
+  UNIKOM_BASEMENT_FLOOR_OFFSET,
+  UNIKOM_BASEMENT_PLAN,
+  UNIKOM_BASEMENT_STAIR_BOUNDS,
+} from '../../lab3d/labLayout';
 import { useMultiplayerStore } from '../../multiplayer/useMultiplayerStore';
 import { useLabStore } from '../../store';
 import { GTA_BLIP_SPRITE_IDS, getGtaBlipUrl } from './gtaBlipSprites';
@@ -66,6 +73,50 @@ describe('GtaMinimapHud', () => {
     expect(getMinimapZoneLabel('LAB', -22.0, 1.66, -135.0, 1, false)).toBe('RICHEESE FACTORY');
     expect(getMinimapZoneLabel('LAB', -23.0, 1.66, -185.0, 1, false)).toBe('TOMORO COFFEE');
     expect(getMinimapZoneLabel('LAB', -23.0, 1.66, -204.0, 1, false)).toBe("FOUR C'S & RARAYSAE");
+  });
+
+  it('labels B1 canteen, lift 4/5 and stairs from the shared basement floor plan', () => {
+    const eyeY = COURTYARD_UPPER_Y + 0.08 + UNIKOM_BASEMENT_FLOOR_OFFSET + 1.58;
+    const surfaceEyeY = COURTYARD_UPPER_Y + 0.08 + 1.58;
+    const labelAt = (planX: number, z: number, y = eyeY) =>
+      getMinimapZoneLabel('LAB', planX + DIPATI_UKUR_SHIFT_X, y, z, 1, false);
+    const mid = (a: number, b: number) => (a + b) / 2;
+    const { canteen, liftLobby, ropeLine, wallBlock, centralLanes } = UNIKOM_BASEMENT_PLAN;
+    const stair = UNIKOM_BASEMENT_STAIR_BOUNDS;
+
+    // Canteen room behind the hall's West wall, including just inside its doorway
+    expect(labelAt(mid(canteen.minSx, canteen.maxSx), mid(canteen.minZ, canteen.maxZ))).toBe(
+      'UNIKOM CANTEEN · B1'
+    );
+    expect(labelAt(canteen.maxSx - 0.3, mid(canteen.doorMinZ, canteen.doorMaxZ))).toBe(
+      'UNIKOM CANTEEN · B1'
+    );
+
+    // Lift 4/5 core and the apron in front of it, up to the rope line
+    expect(labelAt(mid(liftLobby.maxSx, ropeLine.sx), mid(liftLobby.minZ, liftLobby.maxZ))).toBe(
+      'LIFT 4 & 5 · B1'
+    );
+    expect(labelAt(ropeLine.sx + 0.5, mid(liftLobby.minZ, liftLobby.maxZ))).toBe(
+      'BASEMENT B1 · SMART BLDG'
+    );
+
+    // Stairs in the North-West corner
+    expect(labelAt(mid(stair.minSx, stair.maxSx), mid(stair.lowerMinZ, stair.lowerMaxZ))).toBe(
+      'TANGGA · B1'
+    );
+
+    // The old hand-written zones no longer claim the wrong rooms
+    expect(labelAt(mid(wallBlock.minSx, wallBlock.maxSx) + 2, mid(wallBlock.minZ, wallBlock.maxZ))).toBe(
+      'BASEMENT B1 · SMART BLDG'
+    );
+    expect(labelAt(mid(centralLanes.minSx, centralLanes.maxSx), centralLanes.midZ)).toBe(
+      'BASEMENT B1 · SMART BLDG'
+    );
+
+    // Street level above the same footprint keeps the surface label
+    expect(labelAt(mid(liftLobby.maxSx, ropeLine.sx), mid(liftLobby.minZ, liftLobby.maxZ), surfaceEyeY)).toBe(
+      'GEDUNG UNIKOM · SMART BLDG'
+    );
   });
 
   it('renders in ROAMING mode, toggles zoom on click or KeyZ, and hides in WORKSTATION or chatOpen', async () => {

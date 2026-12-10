@@ -20,6 +20,8 @@ import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
   KAMPUS_DAGO_FRONT_SHIFT_Z,
+  UNIKOM_BASEMENT_PLAN,
+  UNIKOM_BASEMENT_STAIR_BOUNDS,
 } from '../../lab3d/labLayout';
 import {
   BANDUNG_DUMMY_BUILDINGS,
@@ -512,11 +514,24 @@ export function getMinimapZoneLabel(
     return 'PELATARAN MIRACLE · UNIKOM';
   }
   if (x <= -56.0 + sx && z >= -122.0 && z <= -60.0 && y < COURTYARD_UPPER_Y + 0.5) {
-    if (x <= -78.0 + sx && z >= -87.0 && z <= -70.5) {
+    // B1 sub-zones follow the shared floor plan (street space: planX = worldX - DIPATI_UKUR_SHIFT_X)
+    const planX = x - sx;
+    const { canteen, liftLobby, ropeLine } = UNIKOM_BASEMENT_PLAN;
+    const stair = UNIKOM_BASEMENT_STAIR_BOUNDS;
+    if (planX >= canteen.minSx && planX <= canteen.maxSx && z >= canteen.minZ && z <= canteen.maxZ) {
       return 'UNIKOM CANTEEN · B1';
     }
-    if (x <= -78.0 + sx && z >= -105.0 && z < -87.0) {
-      return 'LIFT & TANGGA B1 · UNIKOM';
+    // Lift 4/5 core plus its apron, out to the rope line of the pedestrian zone
+    if (planX >= liftLobby.minSx && planX <= ropeLine.sx && z >= liftLobby.minZ && z <= liftLobby.maxZ) {
+      return 'LIFT 4 & 5 · B1';
+    }
+    if (
+      planX >= stair.minSx &&
+      planX <= stair.topLandingMaxSx &&
+      z >= stair.upperMinZ &&
+      z <= stair.lowerMaxZ
+    ) {
+      return 'TANGGA · B1';
     }
     return 'BASEMENT B1 · SMART BLDG';
   }

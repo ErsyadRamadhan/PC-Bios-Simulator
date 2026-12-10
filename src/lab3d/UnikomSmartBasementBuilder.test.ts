@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { buildUnikomSmartBasement } from './UnikomSmartBasementBuilder';
+import {
+  UNIKOM_BASEMENT_PARKED_CARS_GROUP_NAME,
+  buildUnikomSmartBasement,
+  isNearUnikomBasementOpenings,
+} from './UnikomSmartBasementBuilder';
 import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
@@ -15,6 +19,35 @@ import { resolveCarMovement3Circle } from './DrivableCarController';
 import { getMinimapZoneLabel } from '../components/lab/GtaMinimapHud';
 
 describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', () => {
+  it('groups the 10 underground parked cars in one cullable container and only reveals them near a B1 opening', () => {
+    const handle = buildUnikomSmartBasement({ groundY: -0.14 });
+    const container = handle.group.getObjectByName(UNIKOM_BASEMENT_PARKED_CARS_GROUP_NAME)!;
+    expect(container).toBeDefined();
+    expect(handle.carSlots).toHaveLength(10);
+    for (const slot of handle.carSlots) {
+      expect(slot.carRoot.parent).toBe(container);
+      // carRoot.visible stays reserved for the drivable "taken" flag
+      expect(slot.carRoot.visible).toBe(true);
+    }
+    handle.dispose();
+
+    const s = DIPATI_UKUR_SHIFT_X;
+    const near = (sx: number, z: number) => isNearUnikomBasementOpenings(sx + s, z, s);
+    // Hidden: Jl. Dipati Ukur roadway facing UNIKOM, East sidewalk, lobby plaza above B1, far North/South
+    expect(near(-38.5, -62)).toBe(false);
+    expect(near(-38.5, -92)).toBe(false);
+    expect(near(-30.5, -92)).toBe(false);
+    expect(near(-52.0, -92)).toBe(false);
+    expect(near(-45.5, -150)).toBe(false);
+    expect(near(-45.5, -20)).toBe(false);
+    // Visible: South IN ramp mouth, Miracle underpass & courtyard, inside B1 hall, North OUT ramp
+    expect(near(-50.0, -63)).toBe(true);
+    expect(near(-66.0, -58.6)).toBe(true);
+    expect(near(-79.0, -55)).toBe(true);
+    expect(near(-70.5, -92)).toBe(true);
+    expect(near(-55.0, -119)).toBe(true);
+  });
+
   it('builds all photo-matched B1 architectural zones, 10 GLB car slots, and stays strictly underground', () => {
     const swY = -0.14;
     const handle = buildUnikomSmartBasement({ groundY: swY });

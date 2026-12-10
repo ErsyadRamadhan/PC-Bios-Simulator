@@ -10,6 +10,26 @@ import {
   UNIKOM_BASEMENT_STAIR_BOUNDS,
 } from './labLayout';
 
+/** Name of the container holding the 10 underground B1 parked car slots (culled by the street builder when far away). */
+export const UNIKOM_BASEMENT_PARKED_CARS_GROUP_NAME = 'UnikomBasementParkedCars';
+
+/**
+ * True when the player (world x/z) is close enough to one of B1's three openings — South IN ramp, North OUT ramp,
+ * or the Miracle courtyard mossy steps — or inside B1 itself, so the underground parked cars may be in view.
+ * Everywhere else (Jl. Dipati Ukur roadway & East side) they are fully occluded by the street slab and podium.
+ * `margin` adds hysteresis so the toggle never flickers at the boundary.
+ */
+export function isNearUnikomBasementOpenings(worldX: number, worldZ: number, shiftX: number, margin = 0): boolean {
+  const sx = worldX - shiftX;
+  if (sx < -95.0 - margin || worldZ < -130.0 - margin || worldZ > -42.0 + margin) return false;
+  // South band: South IN ramp mouth (sx -47..-61), Miracle underpass/courtyard & mossy steps, South B1 throat
+  if (worldZ >= -70.0 - margin) return sx <= -44.0 + margin;
+  // North band: North OUT ramp mouth (z -116..-123) and North B1 exit lanes
+  if (worldZ <= -112.0 + margin) return sx <= -44.0 + margin;
+  // Middle band: only from inside B1 itself (East wall sx = -58.6); the lobby plaza above is solid podium/facade
+  return sx <= -58.0 + margin;
+}
+
 export interface SmartBasementCarSlot {
   carRoot: THREE.Group;
   fallbackGroup: THREE.Group;
@@ -1477,6 +1497,13 @@ export function buildUnikomSmartBasement(
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.18, metalness: 0.55 })
   );
 
+  // Dedicated container for the underground parked cars so the street builder can cull them as one unit while the
+  // player is nowhere near a B1 opening (they are fully occluded underground). carRoot.visible stays reserved for
+  // the drivable "taken" state in OpenSourceCarLoader.
+  const parkedCarsGroup = new THREE.Group();
+  parkedCarsGroup.name = UNIKOM_BASEMENT_PARKED_CARS_GROUP_NAME;
+  group.add(parkedCarsGroup);
+
   for (let i = 0; i < baySpecs.length; i += 1) {
     const spec = baySpecs[i];
     const carRoot = new THREE.Group();
@@ -1499,7 +1526,7 @@ export function buildUnikomSmartBasement(
       }
     }
     carRoot.add(fallbackGroup);
-    group.add(carRoot);
+    parkedCarsGroup.add(carRoot);
 
     carSlots.push({
       carRoot,

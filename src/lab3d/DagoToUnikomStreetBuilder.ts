@@ -18,6 +18,10 @@ import {
 import { stepStreetTraffic, type TrafficAgent } from './StreetTrafficSystem';
 import { buildUnikommartAlfamart } from './UnikommartBuilder';
 import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
+import {
+  UNIKOM_BASEMENT_PARKED_CARS_GROUP_NAME,
+  isNearUnikomBasementOpenings,
+} from './UnikomSmartBasementBuilder';
 import { buildWarungNasiSpg } from './WarungNasiSpgBuilder';
 import { buildMasjidBaiturrahman } from './MasjidBaiturrahmanBuilder';
 import { buildMasjidSouthKiosks } from './MasjidSouthKiosksBuilder';
@@ -2280,6 +2284,8 @@ export function buildDagoToUnikomStreetCorridor(
     return base;
   });
   staticGroup.add(unikomBuildings.group);
+  // Underground B1 parked cars (10 GLB cars ≈ 150 draw calls / ≈ 490K tris) are only toggled on near a B1 opening
+  const basementParkedCarsGroup = unikomBuildings.group.getObjectByName(UNIKOM_BASEMENT_PARKED_CARS_GROUP_NAME) ?? null;
 
   // =========================================================================
   // 7. EAST SIDE ALONG KAMPUS DAGO CORRIDOR (z = +73 South & z = -12..-104 North, x > -29.8)
@@ -5781,6 +5787,8 @@ export function buildDagoToUnikomStreetCorridor(
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         duTrafficGroup.children[i].visible = true;
       }
+      // Shader warmup must still see the underground B1 cars
+      if (basementParkedCarsGroup) basementParkedCarsGroup.visible = true;
     } else {
       // Immediately re-cull far building zones & vehicles after warmup so opening the Lab door never wakes up all 15+ blocks in 1 frame
       for (const zone of culledBuildingZones) {
@@ -5873,6 +5881,17 @@ export function buildDagoToUnikomStreetCorridor(
         const limit = child.visible ? maxDistZ + 5 : maxDistZ;
         const near = !farEastWestFromDu && Math.abs(child.position.z - pz) <= limit;
         if (child.visible !== near) child.visible = near;
+      }
+      // Occlusion cull: underground B1 parked cars are only visible through the South IN ramp, North OUT ramp,
+      // Miracle courtyard mossy steps, or from inside B1 — hide them from the Jl. Dipati Ukur roadway & East side.
+      if (basementParkedCarsGroup) {
+        const nearB1 = isNearUnikomBasementOpenings(
+          px,
+          pz,
+          DIPATI_UKUR_SHIFT_X,
+          basementParkedCarsGroup.visible ? 1.5 : 0
+        );
+        if (basementParkedCarsGroup.visible !== nearB1) basementParkedCarsGroup.visible = nearB1;
       }
     }
     for (let i = 0; i < unikomBuildings.basementLights.length; i += 1) {

@@ -784,7 +784,47 @@ body,
   animation: gta-v-spinner-spin 0.96s steps(12, end) infinite;
 }
 
+/* Area name reveal (bottom-right HUD): fade/slide in, hold, fade out */
+@keyframes location-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  9% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  86% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+.location-reveal {
+  animation: location-reveal 3600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes location-reveal-rule {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.location-reveal-rule {
+  transform-origin: right center;
+  animation: location-reveal-rule 520ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .location-reveal,
+  .location-reveal-rule,
   .focus-bar-enter,
   .normal-hud-enter,
   .modal-panel-enter,

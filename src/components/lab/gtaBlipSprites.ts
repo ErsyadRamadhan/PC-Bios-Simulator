@@ -34,8 +34,32 @@ export interface BlipSpriteDrawOptions {
 const spriteImageCache = new Map<GtaBlipSpriteId, HTMLImageElement>();
 const tintedSpriteCache = new Map<string, HTMLCanvasElement>();
 
+/**
+ * Internal sprite IDs map to the project's own map icon set in /public/images/map-icons
+ * (original glyphs + Lucide ISC paths, see LICENSE.md there). White glyph areas are tinted at runtime.
+ */
+export const MAP_ICON_FILES: Readonly<Record<GtaBlipSpriteId, string>> = {
+  radar_centre: 'player',
+  radar_north: 'north',
+  radar_waypoint: 'waypoint',
+  radar_laptop: 'laptop',
+  radar_office: 'office',
+  radar_biker_clubhouse: 'community',
+  radar_pizza_this: 'food',
+  radar_bar: 'coffee',
+  radar_barber: 'barber',
+  radar_crim_holdups: 'store',
+  radar_bus: 'bus',
+  radar_gang_bike: 'bike',
+  radar_music_studio: 'radio',
+  radar_bat_club_property: 'portal',
+  radar_hospital: 'hospital',
+  radar_safehouse: 'home',
+  radar_level: 'dot',
+};
+
 export function getGtaBlipUrl(spriteId: GtaBlipSpriteId): string {
-  return `/images/map-blips/${spriteId}.png`;
+  return `/images/map-icons/${MAP_ICON_FILES[spriteId]}.svg`;
 }
 
 function isBrowserImageSupported(): boolean {
@@ -84,7 +108,7 @@ function getTintedSpriteCanvas(
   const octx = off.getContext('2d');
   if (!octx) return img;
 
-  // Draw crisp GTA V sprite, multiply tint onto white interior (preserving pure black outline), then mask by alpha
+  // Draw map icon, multiply tint onto white glyph (preserving the dark keyline), then mask by alpha
   octx.clearRect(0, 0, 64, 64);
   octx.drawImage(img, 0, 0, 64, 64);
   octx.globalCompositeOperation = 'multiply';

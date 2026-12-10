@@ -44,6 +44,7 @@ import {
   preloadGtaBlipSprites,
   type GtaBlipSpriteId,
 } from './gtaBlipSprites';
+import { LocationRevealCard } from './LocationRevealCard';
 
 export const RADAR_TILT_PERSPECTIVE_PX = 340;
 export const RADAR_TILT_DEG = 22;
@@ -1037,6 +1038,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
 
   const [zoneLabel, setZoneLabel] = useState<string>(initialZoneLabel);
   const lastZoneLabelRef = useRef<string>(initialZoneLabel);
+  const revealedZoneRef = useRef<string | null>(null);
   const lastHeadingRef = useRef<string>('U');
   const lastWpDistRef = useRef<number | null>(null);
   const lastWpTurnRef = useRef<GpsTurnDirection>('STRAIGHT');
@@ -2056,6 +2058,13 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           </button>
         </div>
       </aside>
+
+      {/* Desktop area-name announcement; touch layouts already show the zone caption above the radar */}
+      <LocationRevealCard
+        zoneLabel={zoneLabel}
+        suppressed={fullMapOpen || showTouchControls}
+        lastRevealedRef={revealedZoneRef}
+      />
 
       {fullMapOpen && (
         <div

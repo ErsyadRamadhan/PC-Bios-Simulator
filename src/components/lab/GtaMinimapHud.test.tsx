@@ -12,7 +12,7 @@ import {
   worldToRadarLocal,
 } from './GtaMinimapHud';
 
-const mapBlipAssets = import.meta.glob('/public/images/map-blips/*.png');
+const mapIconAssets = import.meta.glob('/public/images/map-icons/*.svg');
 
 describe('GtaMinimapHud', () => {
   beforeEach(() => {
@@ -266,7 +266,7 @@ describe('GtaMinimapHud', () => {
     expect(screen.getByTestId('gta-map-legend')).toBeInTheDocument();
   });
 
-  it('projects tilted GTA V 3D radar points accurately and ships all 17 open-source FiveM blip PNGs', () => {
+  it('projects tilted GTA V 3D radar points accurately and resolves all 17 sprite IDs to project-owned map icons', () => {
     const cx = 118;
     const cy = 95.2;
 
@@ -286,14 +286,15 @@ describe('GtaMinimapHud', () => {
     expect(behind.scale).toBeGreaterThan(1);
     expect(behind.x - cx).toBeGreaterThan(ahead.x - cx);
 
-    // Every FiveM GTA V blip PNG sprite exists in public/images/map-blips/
+    // Every sprite ID resolves to an existing project-owned SVG in public/images/map-icons/
     expect(GTA_BLIP_SPRITE_IDS).toHaveLength(17);
     for (const id of GTA_BLIP_SPRITE_IDS) {
-      expect(getGtaBlipUrl(id)).toBe(`/images/map-blips/${id}.png`);
-      expect(mapBlipAssets[`/public/images/map-blips/${id}.png`]).toBeDefined();
+      const url = getGtaBlipUrl(id);
+      expect(url).toMatch(/^\/images\/map-icons\/[a-z-]+\.svg$/);
+      expect(mapIconAssets[`/public${url}`]).toBeDefined();
     }
 
-    // Full Map legend renders real PNG sprite <img> tags with explicit width & height
+    // Full Map legend renders map icon <img> tags with explicit width & height
     useLabStore.setState({
       interactionMode: 'ROAMING',
       activeLocation: 'LAB',
@@ -308,7 +309,7 @@ describe('GtaMinimapHud', () => {
     const imgs = legend.querySelectorAll('img');
     expect(imgs.length).toBeGreaterThanOrEqual(10);
     for (const img of imgs) {
-      expect(img.getAttribute('src')).toMatch(/^\/images\/map-blips\/radar_.*\.png$/);
+      expect(img.getAttribute('src')).toMatch(/^\/images\/map-icons\/[a-z-]+\.svg$/);
       expect(img.getAttribute('width')).toBeTruthy();
       expect(img.getAttribute('height')).toBeTruthy();
     }

@@ -3,6 +3,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { batchStaticMeshes, freezeStaticTransforms } from './scenePerfUtils';
 import {
+  circularizeWheelPivotGeometries,
+  splitMergedFourCarWheels,
+} from './VehicleWheelRig';
+import {
   applyBrokenLampDetachment,
   applyHoodOpenDeformation,
   classifyWorldImpactZone,
@@ -592,6 +596,8 @@ export interface CarGlbSlot {
   colliderId?: string;
   /** Optional callback receiving axle-centered wheel pivots extracted from the GLB */
   onWheelsReady?: (wheels: THREE.Object3D[]) => void;
+  /** Optional callback receiving front wheel steering parent pivots (for turning wheels left/right) */
+  onFrontSteerPivotsReady?: (steerPivots: THREE.Object3D[]) => void;
   /** Optional callback receiving dedicated per-car GLB headlight material for dynamic/crash lighting */
   onHeadlightMaterialReady?: (mat: THREE.MeshStandardMaterial) => void;
   /** Optional callback receiving dedicated per-car GLB taillight material for dynamic braking glow */
@@ -996,14 +1002,20 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     shadowQuad.receiveShadow = false;
     holder.add(shadowQuad);
 
-    // Extract axle-centered wheel pivots for moving traffic GLBs before freezing static bodywork
-    const wheelPivots: THREE.Object3D[] = [];
+    // Extract axle-centered wheel pivots (and front steering parent pivots) before freezing static bodywork
+    const wheelSpinPivots: THREE.Object3D[] = [];
+    const frontSteerPivots: THREE.Object3D[] = [];
+    const frontSteerSet = new Set<THREE.Object3D>();
+    const wheelRootPivots: THREE.Object3D[] = [];
+    const splitSpinPivotSet = new Set<THREE.Object3D>();
     const dynamicWheelNodes = new Set<THREE.Object3D>();
-    if (slot.onWheelsReady) {
+    if (slot.onWheelsReady || slot.onFrontSteerPivotsReady) {
       holder.updateMatrixWorld(true);
       const wheelTargets: THREE.Object3D[] = [];
-      const wheelGroupPattern = /^(Q7wheel\d+|wheel_rf\d*|BMW_E30_M3_(RIM|TIRE).*)$/i;
-      const bodyTrimExcludePattern = /(xl6_ext|xl6_int|console|dash|seat|door|boot|bumper|body|chassis|mirror|caliper|disc|dummy)/i;
+      const wheelGroupPattern =
+        /^(Q7wheel\d+|wheel_rf(\.?\d+)?|BMW_E30_M3_(RIM|TIRE).*|Brake_disc.*)$/i;
+      const bodyTrimExcludePattern =
+        /(xl6_ext|xl6_int|console|dash|seat|door|boot|bumper|body|chassis|mirror|caliper|dummy)/i;
       const collectWheelTargets = (node: THREE.Object3D) => {
         const name = node.name || '';
         if (name && !bodyTrimExcludePattern.test(name)) {
@@ -1029,30 +1041,74 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         const maxDim = Math.max(wSize.x, wSize.y, wSize.z);
         const wCenter = new THREE.Vector3();
         wBox.getCenter(wCenter);
+
+        // Merged 4-wheel car mesh (e.g. Hyundai Ioniq 5 N `Wheel1A`): split by quadrant into 4 independent axle pivots
+        if (
+          wt instanceof THREE.Mesh &&
+          /wheel/i.test(wt.name || '') &&
+          wSize.x > 1.0 &&
+          wSize.z > 1.2
+        ) {
+          const splitRes = splitMergedFourCarWheels(wt, holder);
+          for (const g of splitRes.createdGeometries) disposableGeometries.add(g);
+          for (const sp of splitRes.spinPivots) {
+            wheelSpinPivots.push(sp);
+            splitSpinPivotSet.add(sp);
+            dynamicWheelNodes.add(sp);
+            sp.traverse((child) => dynamicWheelNodes.add(child));
+          }
+          for (const st of splitRes.frontSteerPivots) {
+            frontSteerPivots.push(st);
+            frontSteerSet.add(st);
+            dynamicWheelNodes.add(st);
+          }
+          for (const rp of splitRes.rootPivots) {
+            wheelRootPivots.push(rp);
+            dynamicWheelNodes.add(rp);
+          }
+          continue;
+        }
+
         // Only accept true wheel-sized assemblies positioned on left/right axles at axle height
         if (
           !Number.isFinite(wCenter.x) ||
           !Number.isFinite(wCenter.y) ||
           !Number.isFinite(wCenter.z) ||
-          maxDim < 0.35 ||
+          maxDim < 0.25 ||
           maxDim > 0.98 ||
           wCenter.y > 0.62 ||
           Math.abs(wCenter.x) < 0.35
         ) {
           continue;
         }
-        // Merge concentric wheel parts (e.g. separate RIM + TIRE sibling nodes) onto the same axle pivot
-        let pivot = wheelPivots.find((p) => p.position.distanceTo(wCenter) < 0.16);
-        if (!pivot) {
-          pivot = new THREE.Group();
-          pivot.name = `${wt.name}_Pivot`;
-          pivot.position.copy(wCenter);
-          holder.add(pivot);
+        // Merge concentric wheel parts (e.g. separate RIM + TIRE + Brake_disc sibling nodes) onto the same axle pivot
+        let spinPivot = wheelSpinPivots.find((p) => {
+          const host = p.parent && frontSteerSet.has(p.parent) ? p.parent : p;
+          return host.position.distanceTo(wCenter) < 0.16;
+        });
+        if (!spinPivot) {
+          spinPivot = new THREE.Group();
+          spinPivot.name = `${wt.name}_SpinPivot`;
+          if (wCenter.z > 0.1) {
+            const steerPivot = new THREE.Group();
+            steerPivot.name = `${wt.name}_SteerPivot`;
+            steerPivot.position.copy(wCenter);
+            steerPivot.add(spinPivot);
+            holder.add(steerPivot);
+            frontSteerPivots.push(steerPivot);
+            frontSteerSet.add(steerPivot);
+            wheelRootPivots.push(steerPivot);
+            dynamicWheelNodes.add(steerPivot);
+          } else {
+            spinPivot.position.copy(wCenter);
+            holder.add(spinPivot);
+            wheelRootPivots.push(spinPivot);
+          }
           holder.updateMatrixWorld(true);
-          wheelPivots.push(pivot);
-          dynamicWheelNodes.add(pivot);
+          wheelSpinPivots.push(spinPivot);
+          dynamicWheelNodes.add(spinPivot);
         }
-        pivot.attach(wt);
+        spinPivot.attach(wt);
         wt.traverse((child) => dynamicWheelNodes.add(child));
       }
     }
@@ -1065,7 +1121,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     const bodyBatch = batchStaticMeshes(holder, {
       includeNamedMeshes: true,
       includeTransparent: true,
-      excludeSubtrees: wheelPivots,
+      excludeSubtrees: wheelRootPivots,
       excludeObjects: [shadowQuad],
       batchNamePrefix: 'CarBodyBatch',
       minBucketSize: 1,
@@ -1073,14 +1129,23 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     for (const g of bodyBatch.mergedGeometries) {
       disposableGeometries.add(g);
     }
-    if (wheelPivots.length > 0) {
-      for (const pivot of wheelPivots) {
-        const wBatch = batchStaticMeshes(pivot, {
+    if (wheelSpinPivots.length > 0) {
+      for (const spinPivot of wheelSpinPivots) {
+        const wBatch = batchStaticMeshes(spinPivot, {
           includeNamedMeshes: true,
           batchNamePrefix: 'CarWheelBatch',
+          minBucketSize: 1,
         });
         for (const g of wBatch.mergedGeometries) {
           disposableGeometries.add(g);
+        }
+        for (const m of wBatch.mergedMeshes) {
+          dynamicWheelNodes.add(m);
+        }
+        if (!splitSpinPivotSet.has(spinPivot)) {
+          const host =
+            spinPivot.parent && frontSteerSet.has(spinPivot.parent) ? spinPivot.parent : spinPivot;
+          circularizeWheelPivotGeometries(spinPivot, host);
         }
       }
       holder.updateMatrixWorld(true);
@@ -1089,7 +1154,10 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         n.updateMatrix();
         n.matrixAutoUpdate = false;
       });
-      slot.onWheelsReady?.(wheelPivots);
+      slot.onWheelsReady?.(wheelSpinPivots);
+      if (frontSteerPivots.length > 0) {
+        slot.onFrontSteerPivotsReady?.(frontSteerPivots);
+      }
     } else {
       freezeStaticTransforms(holder);
     }
@@ -1290,6 +1358,7 @@ export interface DrivableCarVisualHandle {
   setBraking: (braking: boolean) => void;
   setSuspension: (pitchX: number, rollZ: number) => void;
   spinWheels: (deltaRad: number) => void;
+  setSteerAngle: (steerRad: number) => void;
   applyCrashImpact: (
     zone: CarDamageZone,
     localOffsetX: number,
@@ -1363,6 +1432,7 @@ export function createDrivableCarVisual(
   const fallbackBodyGeos: THREE.BufferGeometry[] = [chassisGeo, cabinGeo];
 
   const fallbackWheels: THREE.Object3D[] = [];
+  const fallbackFrontSteerPivots: THREE.Object3D[] = [];
   const wGeo = trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14));
   wGeo.rotateZ(Math.PI / 2);
   for (const [wx, wz] of [
@@ -1372,8 +1442,16 @@ export function createDrivableCarVisual(
     [0.84, -len * 0.3],
   ]) {
     const wMesh = new THREE.Mesh(wGeo, wheelMat);
-    wMesh.position.set(wx, 0.34, wz);
-    fallbackGroup.add(wMesh);
+    if (wz > 0) {
+      const steerPivot = new THREE.Group();
+      steerPivot.position.set(wx, 0.34, wz);
+      steerPivot.add(wMesh);
+      fallbackGroup.add(steerPivot);
+      fallbackFrontSteerPivots.push(steerPivot);
+    } else {
+      wMesh.position.set(wx, 0.34, wz);
+      fallbackGroup.add(wMesh);
+    }
     fallbackWheels.push(wMesh);
   }
   // Fallback-only headlight/taillight strips (mounted inside fallbackGroup so they detach cleanly once GLB loads — zero floating lamps!)
@@ -1394,6 +1472,7 @@ export function createDrivableCarVisual(
   const crashFx = createCarCrashEffects(suspensionGroup, halfLen);
 
   let glbWheels: THREE.Object3D[] = [];
+  let glbFrontSteerPivots: THREE.Object3D[] = [];
   let glbBodyGeos: THREE.BufferGeometry[] = [];
   let glbHeadMat: THREE.MeshStandardMaterial | null = null;
   let glbTailMat: THREE.MeshStandardMaterial | null = null;
@@ -1436,6 +1515,9 @@ export function createDrivableCarVisual(
     skipWorldCrashRegistry: true,
     onWheelsReady: (wheels) => {
       glbWheels = wheels;
+    },
+    onFrontSteerPivotsReady: (steerPivots) => {
+      glbFrontSteerPivots = steerPivots;
     },
     onHeadlightMaterialReady: (mat) => {
       glbHeadMat = mat;
@@ -1527,9 +1609,18 @@ export function createDrivableCarVisual(
       suspensionGroup.rotation.z = rollZ;
     },
     spinWheels: (deltaRad: number) => {
+      if (!Number.isFinite(deltaRad) || Math.abs(deltaRad) < 1e-6) return;
       const list = glbWheels.length > 0 ? glbWheels : fallbackWheels;
       for (let i = 0; i < list.length; i += 1) {
         list[i].rotation.x += deltaRad;
+      }
+    },
+    setSteerAngle: (steerRad: number) => {
+      const clamped = Number.isFinite(steerRad) ? THREE.MathUtils.clamp(steerRad, -0.55, 0.55) : 0;
+      const list =
+        glbFrontSteerPivots.length > 0 ? glbFrontSteerPivots : fallbackFrontSteerPivots;
+      for (let i = 0; i < list.length; i += 1) {
+        list[i].rotation.y = clamped;
       }
     },
     applyCrashImpact: (zone, localOffsetX, impactSpeed) =>

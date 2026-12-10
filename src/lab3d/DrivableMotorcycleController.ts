@@ -115,6 +115,18 @@ export function getRiderSeatOffsets(variant: OpenSourceBikeVariant): RiderSeatOf
   return RIDER_SEAT_OFFSETS[variant] ?? RIDER_SEAT_OFFSETS.MATIC;
 }
 
+const MOTORCYCLE_WHEEL_RADII: Record<OpenSourceBikeVariant, number> = {
+  MATIC: 0.21,
+  MAXI: 0.22,
+  SCOOPY_RETRO: 0.19,
+  SPORT: 0.27,
+  STREET: 0.26,
+};
+
+export function getMotorcycleWheelRadius(variant: OpenSourceBikeVariant): number {
+  return MOTORCYCLE_WHEEL_RADII[variant] ?? 0.24;
+}
+
 export interface MotorcyclePhysicsState {
   yaw: number;
   speed: number;
@@ -142,6 +154,7 @@ export interface MotorcycleStepResult {
   leanZ: number;
   accelPitchX: number;
   steerSmoothed: number;
+  wheelDeltaRad: number;
   isBraking: boolean;
   speedKmh: number;
   boosting: boolean;
@@ -262,8 +275,10 @@ export function stepMotorcyclePhysics(
   const pitchAlpha = 1 - Math.exp(-8 * dt);
   const accelPitchX = state.accelPitchX + (targetAccelPitch - state.accelPitchX) * pitchAlpha;
 
-  const dx = -Math.sin(yaw) * speed * dt;
-  const dz = -Math.cos(yaw) * speed * dt;
+  const dist = speed * dt;
+  const dx = -Math.sin(yaw) * dist;
+  const dz = -Math.cos(yaw) * dist;
+  const wheelDeltaRad = dist / 0.24;
 
   state.yaw = yaw;
   state.speed = speed;
@@ -279,6 +294,7 @@ export function stepMotorcyclePhysics(
     leanZ,
     accelPitchX,
     steerSmoothed,
+    wheelDeltaRad,
     isBraking,
     speedKmh: Math.round(Math.abs(speed) * 3.6),
     boosting: boosting && speed > MOTORCYCLE_NORMAL_TOP_SPEED * 0.75,

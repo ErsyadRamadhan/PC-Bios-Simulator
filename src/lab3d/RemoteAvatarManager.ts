@@ -10,6 +10,7 @@ import {
 import {
   computeStandingFootPlant,
   computeTwoBoneIkElbow,
+  getMotorcycleWheelRadius,
   getRiderSeatOffsets,
   type BikeRideAnimPhase,
 } from './DrivableMotorcycleController';
@@ -1867,6 +1868,11 @@ export class RemoteAvatarManager {
         entry.bikeVisual.setBraking(
           typeof bikeRide.braking === 'boolean' ? bikeRide.braking : bikeRide.speed < -0.1
         );
+        if (Math.abs(bikeRide.speed) > 0.05) {
+          entry.bikeVisual.spinWheels(
+            (bikeRide.speed * clampedDt) / getMotorcycleWheelRadius(bikeRide.variant)
+          );
+        }
       }
 
       const syncChatBubble = () => {

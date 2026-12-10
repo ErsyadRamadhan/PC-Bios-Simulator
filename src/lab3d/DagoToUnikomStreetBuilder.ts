@@ -5654,6 +5654,11 @@ export function buildDagoToUnikomStreetCorridor(
           agent.wheels = pivots;
         }
       },
+      onFrontSteerPivotsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.frontSteerPivots = pivots;
+        }
+      },
       onTaillightMaterialReady: (mat) => {
         agent.brakeMaterial = mat;
         agent.brakeLights = [];

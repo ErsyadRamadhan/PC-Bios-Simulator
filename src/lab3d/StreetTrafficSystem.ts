@@ -31,6 +31,7 @@ export interface TrafficAgent {
   brakeLights?: THREE.Object3D[];
   brakeMaterial?: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
   wheels?: THREE.Object3D[];
+  frontSteerPivots?: THREE.Object3D[];
   laneX: number;
   dirZ: 1 | -1;
   minZ: number;
@@ -2357,10 +2358,21 @@ export function stepStreetTraffic(
 
     // Spin wheels proportionally to real rolled distance
     if (a.wheels && a.wheels.length > 0 && stepDist > 1e-5) {
-      const wheelRadius = a.kind === 'MOTOR' ? 0.26 : 0.32;
+      const wheelRadius = a.kind === 'MOTOR' ? 0.24 : 0.33;
       const spin = stepDist / wheelRadius;
       for (let w = 0; w < a.wheels.length; w += 1) {
         a.wheels[w].rotation.x += spin;
+      }
+    }
+    // Steer front car wheels subtly during lane changes & swerves
+    if (a.frontSteerPivots && a.frontSteerPivots.length > 0) {
+      const targetSteer = THREE.MathUtils.clamp(
+        ((latVel * a.dirZ) / Math.max(2.5, a.currentSpeed)) * 0.85,
+        -0.35,
+        0.35
+      );
+      for (let w = 0; w < a.frontSteerPivots.length; w += 1) {
+        a.frontSteerPivots[w].rotation.y = targetSteer;
       }
     }
 

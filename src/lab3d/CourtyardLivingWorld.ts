@@ -734,6 +734,11 @@ export function buildCourtyardLivingWorld(
           agent.wheels = pivots;
         }
       },
+      onFrontSteerPivotsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.frontSteerPivots = pivots;
+        }
+      },
       onTaillightMaterialReady: (mat) => {
         agent.brakeMaterial = mat;
         agent.brakeLights = [];
@@ -833,6 +838,11 @@ export function buildCourtyardLivingWorld(
       onWheelsReady: (pivots) => {
         if (pivots.length > 0) {
           agent.wheels = pivots;
+        }
+      },
+      onFrontSteerPivotsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.frontSteerPivots = pivots;
         }
       },
       onTaillightMaterialReady: (mat) => {
@@ -947,6 +957,11 @@ export function buildCourtyardLivingWorld(
       leanZ: 0,
       isTraffic: true,
       castShadow: false,
+      onWheelsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.wheels = pivots;
+        }
+      },
       onMounted: ({ bikeBounds, tailMat }) => {
         if (tailMat) {
           agent.brakeMaterial = tailMat;

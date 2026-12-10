@@ -7,6 +7,7 @@ import {
   type ExpandMultiMaterialResult,
   type StaticBatchResult,
 } from './scenePerfUtils';
+import { extractMotorcycleWheels } from './VehicleWheelRig';
 
 // Module-level shared GLB template cache so all motorcycle managers reuse the same GPU buffers & textures
 const globalBikeTemplatePromises = new Map<BikeAssetKey, Promise<THREE.Group | null>>();
@@ -308,6 +309,7 @@ export interface DrivableMotorcycleVisualHandle {
   setBraking: (braking: boolean) => void;
   setLean: (leanZ: number) => void;
   setPitch: (pitchX: number) => void;
+  spinWheels: (deltaRad: number) => void;
   dispose: () => void;
 }
 
@@ -438,6 +440,8 @@ export interface MotorcycleGlbSlot {
   isTraffic?: boolean;
   /** Optional callback invoked once the GLB mounts with local bounds and any dedicated taillight material */
   onMounted?: (info: { bikeBounds: THREE.Box3; tailMat: THREE.MeshStandardMaterial | null }) => void;
+  /** Optional callback receiving axle-centered front & rear wheel pivots extracted from the motorcycle GLB */
+  onWheelsReady?: (wheels: THREE.Object3D[]) => void;
 }
 
 export interface OpenSourceMotorcycleManager {
@@ -660,26 +664,62 @@ export function createOpenSourceMotorcycleManager(scopePrefix?: string): OpenSou
             scaleGroup.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
 
             holder.add(scaleGroup);
+            holder.updateMatrixWorld(true);
+
+            // Extract front & rear spinning wheels ONLY for moving traffic bikes (static parked bikes stay 100% static batched)
+            let wheelPivots: THREE.Object3D[] = [];
+            const dynamicWheelNodes = new Set<THREE.Object3D>();
+            if (slot.onWheelsReady) {
+              const wheelRes = extractMotorcycleWheels(holder);
+              wheelPivots = wheelRes.wheelPivots;
+              for (const g of wheelRes.createdGeometries) {
+                disposableGeometries.push(g);
+              }
+              for (const wp of wheelPivots) {
+                dynamicWheelNodes.add(wp);
+                wp.traverse((child) => dynamicWheelNodes.add(child));
+              }
+            }
+
             holder.rotation.z = slot.leanZ ?? (slot.isTraffic ? 0 : 0.085);
             holder.updateMatrixWorld(true);
             const localBounds = slot.onMounted ? new THREE.Box3().setFromObject(holder) : null;
             const bikeBatch = batchStaticMeshes(holder, {
               includeNamedMeshes: true,
+              excludeSubtrees: wheelPivots,
               batchNamePrefix: 'BikeBatch',
             });
             for (const g of bikeBatch.mergedGeometries) {
               disposableGeometries.push(g);
             }
+            for (const wp of wheelPivots) {
+              const wBatch = batchStaticMeshes(wp, {
+                includeNamedMeshes: true,
+                batchNamePrefix: 'BikeWheelBatch',
+              });
+              for (const g of wBatch.mergedGeometries) {
+                disposableGeometries.push(g);
+              }
+              for (const m of wBatch.mergedMeshes) {
+                dynamicWheelNodes.add(m);
+              }
+            }
             slot.bikeRoot.add(holder);
             // Detach procedural fallback subtree once the GLB mounts so Three.js skips traversing it
             slot.fallbackGroup.visible = false;
             slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
-            // Freeze static parked bike transforms to avoid redundant per-frame matrix updates
+            // Freeze static body transforms while leaving spinning wheel pivots dynamic
             holder.updateMatrixWorld(true);
             holder.traverse((n) => {
+              if (wheelPivots.length > 0 && (n === holder || dynamicWheelNodes.has(n))) {
+                return;
+              }
               n.updateMatrix();
               n.matrixAutoUpdate = false;
             });
+            if (wheelPivots.length > 0 && slot.onWheelsReady) {
+              slot.onWheelsReady(wheelPivots);
+            }
             if (localBounds && slot.onMounted) {
               slot.onMounted({ bikeBounds: localBounds, tailMat: dedicatedTailMat });
             }
@@ -781,6 +821,8 @@ export function createDrivableMotorcycleVisual(
   let activeState = isActiveInit;
   let brakingState = false;
   let fallbackGroup: THREE.Group | null = null;
+  let glbWheels: THREE.Object3D[] = [];
+  const fallbackWheels: THREE.Object3D[] = [];
 
   const refreshLights = (): void => {
     for (let i = 0; i < glbHeadMats.length; i += 1) {
@@ -936,13 +978,29 @@ export function createDrivableMotorcycleVisual(
 
     holder.add(scaleGroup);
     holder.updateMatrixWorld(true);
+    const wheelRes = extractMotorcycleWheels(holder);
+    for (const g of wheelRes.createdGeometries) {
+      disposableGeos.push(g);
+    }
+    const wheelPivots = wheelRes.wheelPivots;
     const bikeBatch = batchStaticMeshes(holder, {
       includeNamedMeshes: true,
+      excludeSubtrees: wheelPivots,
       batchNamePrefix: 'DrivableBikeBatch',
     });
     for (const g of bikeBatch.mergedGeometries) {
       disposableGeos.push(g);
     }
+    for (const wp of wheelPivots) {
+      const wBatch = batchStaticMeshes(wp, {
+        includeNamedMeshes: true,
+        batchNamePrefix: 'DrivableBikeWheelBatch',
+      });
+      for (const g of wBatch.mergedGeometries) {
+        disposableGeos.push(g);
+      }
+    }
+    glbWheels = wheelPivots;
 
     visualGroup.add(holder);
     if (fallbackGroup) {
@@ -986,6 +1044,7 @@ export function createDrivableMotorcycleVisual(
     const fbRearWheel = new THREE.Mesh(fbWheelGeo, fbTireMat);
     fbRearWheel.position.set(0, 0.27, -0.56);
     fallbackGroup.add(fbRearWheel);
+    fallbackWheels.push(fbFrontWheel, fbRearWheel);
     visualGroup.add(fallbackGroup);
 
     const isRealBrowser =
@@ -1016,6 +1075,13 @@ export function createDrivableMotorcycleVisual(
     },
     setPitch: (pitchX) => {
       pitchPivot.rotation.x = pitchX;
+    },
+    spinWheels: (deltaRad) => {
+      if (!Number.isFinite(deltaRad) || Math.abs(deltaRad) < 1e-6) return;
+      const list = glbWheels.length > 0 ? glbWheels : fallbackWheels;
+      for (let i = 0; i < list.length; i += 1) {
+        list[i].rotation.x += deltaRad;
+      }
     },
     dispose: () => {
       disposed = true;

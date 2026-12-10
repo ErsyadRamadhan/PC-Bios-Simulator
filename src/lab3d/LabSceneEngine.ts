@@ -156,6 +156,7 @@ import {
   evaluateBikeTransition,
   evaluateMotorcycleCrash,
   evaluateMotorcyclePlayerHit,
+  getMotorcycleWheelRadius,
   getRiderSeatOffsets,
   isMotorcyclePositionIndoors,
   stepMotorcyclePhysics,
@@ -7237,7 +7238,9 @@ export class LabSceneEngine {
     car.visual.root.rotation.y = car.physics.yaw;
     car.visual.setSuspension(car.slopePitchX + car.physics.accelPitchX, car.physics.bodyRollZ);
     car.visual.setBraking(step.isBraking);
-    car.visual.spinWheels(step.wheelDeltaRad);
+    const actualCarFwdDist = (nextX - prevX) * fwdX + (nextZ - prevZ) * fwdZ;
+    car.visual.spinWheels(actualCarFwdDist / getCarMetrics(car.variant).wheelRadius);
+    car.visual.setSteerAngle(car.physics.steerSmoothed * 0.42);
     car.visual.updateEffects(dtSec, car.physics.speed);
 
     this.playerPos.set(nextX, car.groundY + PLAYER_EYE_HEIGHT, nextZ);
@@ -8538,6 +8541,8 @@ export class LabSceneEngine {
     bike.visual.setLean(bike.physics.leanZ);
     bike.visual.setPitch(bike.slopePitchX + bike.physics.accelPitchX);
     bike.visual.setBraking(step.isBraking);
+    const actualBikeFwdDist = (nextX - prevX) * fwdX + (nextZ - prevZ) * fwdZ;
+    bike.visual.spinWheels(actualBikeFwdDist / getMotorcycleWheelRadius(bike.variant));
     bike.lastBraking = step.isBraking;
     bike.lastBoosting = step.boosting;
 

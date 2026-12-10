@@ -179,6 +179,33 @@ export interface TrafficHornEvent {
   urgent: boolean;
 }
 
+export type TrafficHitZone = 'FRONT_CENTER' | 'FRONT_CORNER' | 'SIDE_SWIPE' | 'REAR_CLIP';
+
+export interface PlayerVehicleImpactInput {
+  playerX: number;
+  playerZ: number;
+  vehicleX: number;
+  vehicleZ: number;
+  dirZ: 1 | -1;
+  halfWidth: number;
+  halfLength: number;
+  speed: number;
+  lateralVelX?: number;
+  isCar: boolean;
+}
+
+export interface PlayerVehicleImpactResult {
+  hitZone: TrafficHitZone;
+  shouldRagdoll: boolean;
+  impactVelX: number;
+  impactVelZ: number;
+  pushOutX: number;
+  pushOutZ: number;
+  launchUpVel: number;
+  ragdollDurationSec: number;
+  impactIntensity: number;
+}
+
 export interface TrafficHitEvent {
   impactVelX: number;
   impactVelZ: number;
@@ -188,9 +215,115 @@ export interface TrafficHitEvent {
   vehicleZ: number;
   pushOutX: number;
   pushOutZ: number;
+  hitZone?: TrafficHitZone;
+  launchUpVel?: number;
+  ragdollDurationSec?: number;
+  impactIntensity?: number;
   agentId?: string;
   crashCarId?: string;
   hitAgent?: TrafficAgent;
+}
+
+/**
+ * Classifies player-vs-moving-vehicle contact into 4 physical zones (FRONT_CENTER,
+ * FRONT_CORNER, SIDE_SWIPE, REAR_CLIP) and computes non-teleporting eject coordinates
+ * plus speed-scaled knockback vectors (near/medium/far).
+ */
+export function evaluatePlayerVehicleImpact(
+  input: PlayerVehicleImpactInput
+): PlayerVehicleImpactResult {
+  const {
+    playerX,
+    playerZ,
+    vehicleX,
+    vehicleZ,
+    dirZ,
+    halfWidth,
+    halfLength,
+    speed,
+    lateralVelX = 0,
+    isCar,
+  } = input;
+
+  const signedSide = playerX - vehicleX;
+  const absSide = Math.abs(signedSide);
+  const signedForward = (playerZ - vehicleZ) * dirZ;
+  const sideSign = absSide > 0.06 ? Math.sign(signedSide) : dirZ;
+  const vehicleScale = isCar ? 1.0 : 0.72;
+  const lateralClosing = Math.max(0, lateralVelX * sideSign);
+
+  // 1. Rear contact: vehicle is moving away from the player — never teleport to front bumper or ragdoll forward
+  if (signedForward <= -halfLength * 0.65) {
+    return {
+      hitZone: 'REAR_CLIP',
+      shouldRagdoll: false,
+      impactVelX: 0,
+      impactVelZ: 0,
+      pushOutX: playerX,
+      pushOutZ: vehicleZ - dirZ * (halfLength + 0.48),
+      launchUpVel: 0,
+      ragdollDurationSec: 0,
+      impactIntensity: 0,
+    };
+  }
+
+  // 2. Side flank contact: push strictly outside struck left/right side & launch sideways (preserve Z)
+  if (absSide >= halfWidth * 0.58 && signedForward < halfLength * 0.68) {
+    const effectiveSideSpeed = speed + lateralClosing * 1.4;
+    const shouldRagdoll = effectiveSideSpeed >= 3.2;
+    const tSide = THREE.MathUtils.clamp((effectiveSideSpeed - 3.2) / 11.8, 0, 1);
+    const lateralMag = (2.2 + tSide * 4.2) * vehicleScale;
+    const forwardMag = (0.35 + tSide * 1.15) * vehicleScale;
+    return {
+      hitZone: 'SIDE_SWIPE',
+      shouldRagdoll,
+      impactVelX: shouldRagdoll ? sideSign * lateralMag : 0,
+      impactVelZ: shouldRagdoll ? dirZ * forwardMag : 0,
+      pushOutX: vehicleX + sideSign * (halfWidth + 0.48),
+      pushOutZ: playerZ,
+      launchUpVel: shouldRagdoll ? (1.45 + tSide * 1.45) * (isCar ? 1.0 : 0.82) : 0,
+      ragdollDurationSec: shouldRagdoll ? (1.65 + tSide * 0.85) * (isCar ? 1.0 : 0.9) : 0,
+      impactIntensity: shouldRagdoll ? THREE.MathUtils.clamp(0.22 + tSide * 0.52, 0.2, 0.78) : 0,
+    };
+  }
+
+  // 3. Front-left / front-right corner clip: diagonal eject & glance away from struck corner
+  if (absSide >= halfWidth * 0.58) {
+    const shouldRagdoll = speed >= 2.2;
+    const t = THREE.MathUtils.clamp((speed - 2.2) / 13.8, 0, 1);
+    const tCurve = t * 0.65 + t * t * 0.35;
+    const totalSpeed = (2.4 + tCurve * 8.4) * vehicleScale;
+    return {
+      hitZone: 'FRONT_CORNER',
+      shouldRagdoll,
+      impactVelX: shouldRagdoll ? sideSign * totalSpeed * 0.65 : 0,
+      impactVelZ: shouldRagdoll ? dirZ * totalSpeed * 0.76 : 0,
+      pushOutX: vehicleX + sideSign * (halfWidth + 0.44),
+      pushOutZ: vehicleZ + dirZ * (halfLength + 0.36),
+      launchUpVel: shouldRagdoll ? (1.85 + tCurve * 2.75) * (isCar ? 1.0 : 0.82) : 0,
+      ragdollDurationSec: shouldRagdoll ? (2.05 + tCurve * 1.35) * (isCar ? 1.0 : 0.88) : 0,
+      impactIntensity: shouldRagdoll ? THREE.MathUtils.clamp(0.32 + tCurve * 0.6, 0.3, 0.92) : 0,
+    };
+  }
+
+  // 4. Direct front center strike: speed-scaled near/medium/far forward launch
+  const shouldRagdoll = speed >= 2.2;
+  const t = THREE.MathUtils.clamp((speed - 2.2) / 13.8, 0, 1);
+  const tCurve = t * 0.6 + t * t * 0.4;
+  const forwardMag = (2.2 + tCurve * 11.0) * vehicleScale;
+  const offCenterNorm = THREE.MathUtils.clamp(absSide / Math.max(0.25, halfWidth), 0, 1);
+  const lateralMag = (0.35 + offCenterNorm * 1.15 + tCurve * 0.7) * vehicleScale;
+  return {
+    hitZone: 'FRONT_CENTER',
+    shouldRagdoll,
+    impactVelX: shouldRagdoll ? sideSign * lateralMag : 0,
+    impactVelZ: shouldRagdoll ? dirZ * forwardMag : 0,
+    pushOutX: playerX + sideSign * 0.14,
+    pushOutZ: vehicleZ + dirZ * (halfLength + 0.54),
+    launchUpVel: shouldRagdoll ? (1.7 + tCurve * 3.75) * (isCar ? 1.0 : 0.8) : 0,
+    ragdollDurationSec: shouldRagdoll ? (2.0 + tCurve * 1.65) * (isCar ? 1.0 : 0.88) : 0,
+    impactIntensity: shouldRagdoll ? THREE.MathUtils.clamp(0.3 + tCurve * 0.7, 0.3, 1.0) : 0,
+  };
 }
 
 export interface TrafficPassByEvent {
@@ -1290,43 +1423,44 @@ export function stepStreetTraffic(
         lateralDist < a.halfWidth + 0.95 &&
         forwardDist > -(a.halfLength + 0.5) &&
         forwardDist < 12.0 + a.currentSpeed * 0.85;
+      const isBehindRear = forwardDist <= -(a.halfLength * 0.65);
       const shouldHardStopContact =
-        inContactZone && (!canTriggerNewHit || a.currentSpeed < 2.2);
+        inContactZone && !isBehindRear && (!canTriggerNewHit || a.currentSpeed < 2.2);
 
       // Physical hit check when vehicle carries momentum into a standing player
-      if (canTriggerNewHit && !hit && a.currentSpeed >= 2.2 && inHitHull) {
+      const evalImpact: PlayerVehicleImpactResult | null =
+        canTriggerNewHit && !hit && a.currentSpeed >= 2.2 && inHitHull
+          ? evaluatePlayerVehicleImpact({
+              playerX: player.x,
+              playerZ: player.z,
+              vehicleX: ax,
+              vehicleZ: az,
+              dirZ: a.dirZ,
+              halfWidth: a.halfWidth,
+              halfLength: a.halfLength,
+              speed: a.currentSpeed,
+              lateralVelX: a.lateralVelX,
+              isCar: a.kind !== 'MOTOR',
+            })
+          : null;
+
+      if (evalImpact?.shouldRagdoll) {
         const speed = a.currentSpeed;
         const isCar = a.kind !== 'MOTOR';
-        const sideDelta = player.x - ax;
-        const sideSign = Math.abs(sideDelta) > 0.06 ? Math.sign(sideDelta) : a.dirZ;
-
-        // Grounded realistic street-impact velocities (~2.2m - 4.8m tumble instead of 18m cannonball)
-        const forwardThrow =
-          (isCar
-            ? THREE.MathUtils.clamp(speed * 0.68, 2.4, 5.6)
-            : THREE.MathUtils.clamp(speed * 0.52, 1.9, 4.2)) * a.dirZ;
-        const lateralThrow =
-          sideSign *
-          (isCar
-            ? THREE.MathUtils.clamp(0.95 + speed * 0.16, 1.0, 2.1)
-            : THREE.MathUtils.clamp(0.85 + speed * 0.14, 0.9, 1.8));
-
-        // Eject player cleanly outside front bumper / side fender so body never clips inside car
-        const pushOutZ = az + a.dirZ * (a.halfLength + 0.54);
-        const pushOutX =
-          lateralDist > a.halfWidth * 0.65
-            ? ax + sideSign * (a.halfWidth + 0.48)
-            : player.x + sideSign * 0.18;
 
         hit = {
-          impactVelX: lateralThrow,
-          impactVelZ: forwardThrow,
+          impactVelX: evalImpact.impactVelX,
+          impactVelZ: evalImpact.impactVelZ,
           speed,
           isCar,
           vehicleX: ax,
           vehicleZ: az,
-          pushOutX,
-          pushOutZ,
+          pushOutX: evalImpact.pushOutX,
+          pushOutZ: evalImpact.pushOutZ,
+          hitZone: evalImpact.hitZone,
+          launchUpVel: evalImpact.launchUpVel,
+          ragdollDurationSec: evalImpact.ragdollDurationSec,
+          impactIntensity: evalImpact.impactIntensity,
           agentId: a.id,
           crashCarId: a.crashCarId,
           hitAgent: a,
@@ -1348,10 +1482,14 @@ export function stepStreetTraffic(
           });
           a.hornCooldownSec = 2.0;
         }
-      } else if (shouldHardStopContact || ragdollAheadCone) {
+      } else if (
+        shouldHardStopContact ||
+        ragdollAheadCone ||
+        (evalImpact && !evalImpact.shouldRagdoll && evalImpact.hitZone === 'SIDE_SWIPE')
+      ) {
         blockedByPlayer = true;
         targetSpeed = 0;
-        if (shouldHardStopContact) {
+        if (shouldHardStopContact || evalImpact?.hitZone === 'SIDE_SWIPE') {
           a.currentSpeed = 0;
           a.lateralVelX = 0;
           if (Math.sign((a.targetLaneX ?? ax) - ax) === Math.sign(player.x - ax)) {
@@ -1364,7 +1502,7 @@ export function stepStreetTraffic(
             a.targetLaneX = ax;
           }
         }
-      } else if (canTriggerNewHit) {
+      } else if (canTriggerNewHit && !isBehindRear) {
         const playerInForwardCone =
           lateralDist < a.halfWidth + 0.62 &&
           forwardDist > a.halfLength * 0.35 &&
@@ -2356,12 +2494,34 @@ export function stepStreetTraffic(
  * Computes player HP damage from a moving street vehicle impact.
  * Cars/Angkots deal 30–85 HP based on impact speed; motorcycles deal 18–55 HP.
  */
-export function computeVehicleHitDamage(hit: Pick<TrafficHitEvent, 'isCar' | 'speed'>): number {
+export function computeVehicleHitDamage(
+  hit: Pick<TrafficHitEvent, 'isCar' | 'speed' | 'hitZone'>
+): number {
   const speed = Math.max(0, Number.isFinite(hit.speed) ? hit.speed : 0);
+  const zoneMult =
+    hit.hitZone === 'SIDE_SWIPE'
+      ? 0.58
+      : hit.hitZone === 'FRONT_CORNER'
+        ? 0.82
+        : 1.0;
   if (hit.isCar) {
-    return Math.round(THREE.MathUtils.clamp(32 + speed * 3.8, 30, 85));
+    const base = THREE.MathUtils.clamp(32 + speed * 3.8, 30, 85);
+    if (hit.hitZone === 'SIDE_SWIPE') {
+      return Math.round(THREE.MathUtils.clamp(base * zoneMult, 14, 52));
+    }
+    if (hit.hitZone === 'FRONT_CORNER') {
+      return Math.round(THREE.MathUtils.clamp(base * zoneMult, 22, 72));
+    }
+    return Math.round(base);
   }
-  return Math.round(THREE.MathUtils.clamp(18 + speed * 2.5, 18, 55));
+  const base = THREE.MathUtils.clamp(18 + speed * 2.5, 18, 55);
+  if (hit.hitZone === 'SIDE_SWIPE') {
+    return Math.round(THREE.MathUtils.clamp(base * zoneMult, 10, 34));
+  }
+  if (hit.hitZone === 'FRONT_CORNER') {
+    return Math.round(THREE.MathUtils.clamp(base * zoneMult, 14, 46));
+  }
+  return Math.round(base);
 }
 
 /**

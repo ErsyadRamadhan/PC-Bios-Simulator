@@ -4,6 +4,7 @@ import {
   computeBikeCrashDamage,
   computeVehicleHitDamage,
   evaluateCorridorOpenness,
+  evaluatePlayerVehicleImpact,
   knockDownTrafficMotorcyclist,
   resolveCarObbAgainstTraffic,
   resolveNpcAgainstTraffic,
@@ -134,8 +135,9 @@ describe('StreetTrafficSystem', () => {
     });
 
     expect(res.hit).not.toBeNull();
-    expect(res.hit!.impactVelZ).toBeGreaterThan(0);
-    expect(res.hit!.impactVelZ).toBeLessThanOrEqual(5.6);
+    expect(res.hit!.hitZone).toBe('FRONT_CENTER');
+    expect(res.hit!.impactVelZ).toBeGreaterThan(5.0);
+    expect(res.hit!.impactVelZ).toBeLessThan(8.5);
     expect(Math.abs(res.hit!.impactVelX)).toBeLessThanOrEqual(2.1);
     expect(res.hit!.speed).toBeGreaterThanOrEqual(2.2);
     expect(res.hit!.pushOutZ).toBeGreaterThan(car.halfLength);
@@ -159,7 +161,9 @@ describe('StreetTrafficSystem', () => {
     });
     expect(mRes.hit).not.toBeNull();
     expect(mRes.hit!.isCar).toBe(false);
-    expect(mRes.hit!.impactVelZ).toBeLessThanOrEqual(4.2);
+    expect(mRes.hit!.hitZone).toBe('FRONT_CENTER');
+    expect(mRes.hit!.impactVelZ).toBeGreaterThan(3.5);
+    expect(mRes.hit!.impactVelZ).toBeLessThan(res.hit!.impactVelZ);
   });
 
   it('swerves left or right around a persistently blocking player within road curbs and merges back to lane', () => {
@@ -1332,5 +1336,224 @@ describe('Articulated Motorcycle Riders & Unikommart Staff Anatomy', () => {
     }
     expect(congestedCar.driverStyle).toBe('NORMAL');
     expect(congestedCar.currentSpeed).toBeLessThan(congestedCar.cruiseSpeed);
+  });
+
+  it('launches sideways without teleporting to front bumper on left/right SIDE_SWIPE and ignores REAR_CLIP', () => {
+    const car = makeTrafficAgent({
+      id: 'side-car',
+      dirZ: 1,
+      currentSpeed: 8.5,
+      cruiseSpeed: 8.5,
+      halfWidth: 1.0,
+      halfLength: 2.2,
+    });
+    car.root.position.set(-36.5, 0, 10.0);
+
+    // Left-side (-X) collision: must eject to -X keeping player Z, and launch strictly LEFT (never forward)
+    const leftRes = stepStreetTraffic([car], 1 / 60, {
+      x: -36.5 - 1.32,
+      groundY: 0,
+      z: 10.2,
+      isRagdoll: false,
+    });
+    expect(leftRes.hit).not.toBeNull();
+    expect(leftRes.hit!.hitZone).toBe('SIDE_SWIPE');
+    expect(leftRes.hit!.pushOutX).toBeLessThan(-36.5 - car.halfWidth - 0.34);
+    expect(leftRes.hit!.pushOutZ).toBeCloseTo(10.2, 4);
+    expect(leftRes.hit!.impactVelX).toBeLessThan(-2.5);
+    expect(Math.abs(leftRes.hit!.impactVelX)).toBeGreaterThan(
+      Math.abs(leftRes.hit!.impactVelZ) * 3.0
+    );
+
+    // Right-side (+X) collision: must eject to +X keeping player Z, and launch strictly RIGHT
+    const rightCar = makeTrafficAgent({
+      id: 'side-car-right',
+      dirZ: -1,
+      currentSpeed: 8.5,
+      cruiseSpeed: 8.5,
+      halfWidth: 1.0,
+      halfLength: 2.2,
+    });
+    rightCar.root.position.set(-41.0, 0, 10.0);
+    const rightRes = stepStreetTraffic([rightCar], 1 / 60, {
+      x: -41.0 + 1.32,
+      groundY: 0,
+      z: 9.9,
+      isRagdoll: false,
+    });
+    expect(rightRes.hit).not.toBeNull();
+    expect(rightRes.hit!.hitZone).toBe('SIDE_SWIPE');
+    expect(rightRes.hit!.pushOutX).toBeGreaterThan(-41.0 + rightCar.halfWidth + 0.34);
+    expect(rightRes.hit!.pushOutZ).toBeCloseTo(9.9, 4);
+    expect(rightRes.hit!.impactVelX).toBeGreaterThan(2.5);
+    expect(Math.abs(rightRes.hit!.impactVelX)).toBeGreaterThan(
+      Math.abs(rightRes.hit!.impactVelZ) * 3.0
+    );
+
+    // Slow crawling side brush (< 3.2 m/s) should NOT trigger dramatic ragdoll flying
+    const slowSideCar = makeTrafficAgent({
+      id: 'slow-side-car',
+      dirZ: 1,
+      currentSpeed: 2.6,
+      cruiseSpeed: 2.6,
+      halfWidth: 1.0,
+      halfLength: 2.2,
+    });
+    slowSideCar.root.position.set(-36.5, 0, 10.0);
+    const slowSideRes = stepStreetTraffic([slowSideCar], 1 / 60, {
+      x: -36.5 - 1.3,
+      groundY: 0,
+      z: 10.0,
+      isRagdoll: false,
+    });
+    expect(slowSideRes.hit).toBeNull();
+
+    // Rear bumper contact while vehicle moves away must NOT teleport or trigger forward ragdoll
+    const rearCar = makeTrafficAgent({
+      id: 'rear-car',
+      dirZ: 1,
+      currentSpeed: 8.0,
+      cruiseSpeed: 8.0,
+      halfWidth: 1.0,
+      halfLength: 2.2,
+    });
+    rearCar.root.position.set(-36.5, 0, 10.0);
+    const rearRes = stepStreetTraffic([rearCar], 1 / 60, {
+      x: -36.5,
+      groundY: 0,
+      z: 10.0 - 2.1,
+      isRagdoll: false,
+    });
+    expect(rearRes.hit).toBeNull();
+  });
+
+  it('scales front knockback distance cleanly from near (slow) to medium to far (reckless) and angles FRONT_CORNER diagonally', () => {
+    const simulateTravelDist = (vx: number, vz: number, vyInit: number): number => {
+      let x = 0;
+      let z = 0;
+      let y = 0.08;
+      let vy = vyInit;
+      let rvx = vx;
+      let rvz = vz;
+      let airborne = true;
+      let bounced = false;
+      const dt = 1 / 60;
+      for (let i = 0; i < 240; i += 1) {
+        const gSpd = Math.hypot(rvx, rvz);
+        const dragRate = gSpd > 3.5 ? 5.4 : 7.6;
+        const damp = y <= 0.02 ? Math.exp(-dragRate * dt) : Math.exp(-1.15 * dt);
+        rvx *= damp;
+        rvz *= damp;
+        x += rvx * dt;
+        z += rvz * dt;
+        if (airborne) {
+          const grav = Math.abs(vy) <= 0.85 ? 12.6 : vy > 0 ? 16.2 : 22.8;
+          vy -= grav * dt;
+          y += vy * dt;
+          if (y <= 0) {
+            if (!bounced && vy < -2.1) {
+              const fallSpeed = Math.abs(vy);
+              const retention = THREE.MathUtils.clamp(0.52 + (fallSpeed - 2.1) * 0.045, 0.52, 0.72);
+              y = 0.01;
+              vy = THREE.MathUtils.clamp(fallSpeed * 0.28, 0.82, 1.75);
+              rvx *= retention;
+              rvz *= retention;
+              bounced = true;
+            } else {
+              y = 0;
+              vy = 0;
+              airborne = false;
+            }
+          }
+        }
+      }
+      return Math.hypot(x, z);
+    };
+
+    const slowFront = evaluatePlayerVehicleImpact({
+      playerX: -36.5,
+      playerZ: 2.0,
+      vehicleX: -36.5,
+      vehicleZ: 0,
+      dirZ: 1,
+      halfWidth: 1.0,
+      halfLength: 2.2,
+      speed: 2.8,
+      isCar: true,
+    });
+    const medFront = evaluatePlayerVehicleImpact({
+      playerX: -36.5,
+      playerZ: 2.0,
+      vehicleX: -36.5,
+      vehicleZ: 0,
+      dirZ: 1,
+      halfWidth: 1.0,
+      halfLength: 2.2,
+      speed: 7.5,
+      isCar: true,
+    });
+    const fastFront = evaluatePlayerVehicleImpact({
+      playerX: -36.5,
+      playerZ: 2.0,
+      vehicleX: -36.5,
+      vehicleZ: 0,
+      dirZ: 1,
+      halfWidth: 1.0,
+      halfLength: 2.2,
+      speed: 15.0,
+      isCar: true,
+    });
+
+    expect(slowFront.hitZone).toBe('FRONT_CENTER');
+    expect(medFront.hitZone).toBe('FRONT_CENTER');
+    expect(fastFront.hitZone).toBe('FRONT_CENTER');
+    expect(medFront.impactVelZ).toBeGreaterThan(slowFront.impactVelZ);
+    expect(fastFront.impactVelZ).toBeGreaterThan(medFront.impactVelZ);
+    expect(medFront.launchUpVel).toBeGreaterThan(slowFront.launchUpVel);
+    expect(fastFront.launchUpVel).toBeGreaterThan(medFront.launchUpVel);
+    expect(fastFront.ragdollDurationSec).toBeGreaterThan(slowFront.ragdollDurationSec);
+
+    const slowDist = simulateTravelDist(
+      slowFront.impactVelX,
+      slowFront.impactVelZ,
+      slowFront.launchUpVel
+    );
+    const medDist = simulateTravelDist(
+      medFront.impactVelX,
+      medFront.impactVelZ,
+      medFront.launchUpVel
+    );
+    const fastDist = simulateTravelDist(
+      fastFront.impactVelX,
+      fastFront.impactVelZ,
+      fastFront.launchUpVel
+    );
+    expect(slowDist).toBeLessThan(1.8);
+    expect(medDist).toBeGreaterThan(2.0);
+    expect(medDist).toBeLessThan(5.0);
+    expect(fastDist).toBeGreaterThan(5.5);
+
+    // Front-left corner clip ejects diagonally outside corner and launches forward + left
+    const cornerLeft = evaluatePlayerVehicleImpact({
+      playerX: -36.5 - 0.95,
+      playerZ: 1.95,
+      vehicleX: -36.5,
+      vehicleZ: 0,
+      dirZ: 1,
+      halfWidth: 1.0,
+      halfLength: 2.2,
+      speed: 9.0,
+      isCar: true,
+    });
+    expect(cornerLeft.hitZone).toBe('FRONT_CORNER');
+    expect(cornerLeft.pushOutX).toBeLessThan(-36.5 - 1.0);
+    expect(cornerLeft.pushOutZ).toBeGreaterThan(2.2);
+    expect(cornerLeft.impactVelX).toBeLessThan(-2.0);
+    expect(cornerLeft.impactVelZ).toBeGreaterThan(2.5);
+
+    // Side swipe deals strictly less HP damage than a direct front-center strike at the same speed
+    const frontDmg = computeVehicleHitDamage({ isCar: true, speed: 9.0, hitZone: 'FRONT_CENTER' });
+    const sideDmg = computeVehicleHitDamage({ isCar: true, speed: 9.0, hitZone: 'SIDE_SWIPE' });
+    expect(sideDmg).toBeLessThan(frontDmg);
   });
 });

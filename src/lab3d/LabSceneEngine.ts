@@ -90,6 +90,7 @@ import {
   type PerfSnapshot,
   type PerfZoneStatus,
 } from './perfProfiler';
+import { installInvisibleDirectLightSkip } from './lightLoopPatch';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
 import {
@@ -216,6 +217,9 @@ import {
   type WorldBikeEventAction,
   type WorldBikeEventPayload,
 } from '../multiplayer/types';
+
+// Patch three.js light loop before any material compiles: skip zero-contribution point/spot lights per fragment.
+installInvisibleDirectLightSkip();
 
 const CSS3D_SCREEN_SCALE = 0.0004; // 1280px * 0.0004 = 0.512m, 720px * 0.0004 = 0.288m
 const PROJECTOR_CSS_WIDTH = 800;

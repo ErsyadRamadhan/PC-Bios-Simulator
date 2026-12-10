@@ -397,7 +397,26 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
 
     const horizon = street.staticGroup.getObjectByName('DipatiUkurNorthHorizonVista');
     expect(horizon).toBeDefined();
-    expect(street.staticGroup.getObjectByName('DipatiUkurInDriveOverheadBillboard')).toBeDefined();
+    const bando = street.staticGroup.getObjectByName('DipatiUkurInDriveOverheadBillboard');
+    expect(bando).toBeDefined();
+    // Photo-measured bando: 12.1m x 5.65m framed board (2:1 poster) hanging ~6.2m clear above the street,
+    // i.e. clearance ≈ 1.1–1.25x the board height, and offset toward the East pillar
+    let frameBox: THREE.Box3 | null = null;
+    bando!.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const b = new THREE.Box3().setFromObject(m);
+      if (Math.abs(b.max.x - b.min.x - 12.1) < 0.02 && Math.abs(b.max.y - b.min.y - 5.65) < 0.02) frameBox = b;
+    });
+    expect(frameBox).not.toBeNull();
+    const fb = frameBox as unknown as THREE.Box3;
+    const bandoClear = fb.min.y - (COURTYARD_UPPER_Y + 0.08);
+    expect(bandoClear).toBeGreaterThanOrEqual(6.0);
+    expect(bandoClear).toBeLessThanOrEqual(6.5);
+    expect(bandoClear / 5.65).toBeGreaterThan(1.05);
+    const westGap = fb.min.x - (-46.85 + 0.81 + DIPATI_UKUR_SHIFT_X);
+    const eastGap = -30.15 - 0.81 + DIPATI_UKUR_SHIFT_X - fb.max.x;
+    expect(westGap).toBeGreaterThan(eastGap + 1.0);
     const richeeseObj = street.staticGroup.getObjectByName('DipatiUkurRicheeseFactory');
     expect(richeeseObj).toBeDefined();
     const richeeseBox = new THREE.Box3().setFromObject(richeeseObj!);

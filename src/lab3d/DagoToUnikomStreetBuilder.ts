@@ -4513,19 +4513,26 @@ export function buildDagoToUnikomStreetCorridor(
   );
 
   // Twin Silver-Grey ACP Gantry Columns (West sidewalk x = -46.85, East sidewalk x = -30.15)
+  // Scale reference (user's annotated Street View, pedestrians 1.68m & Avanza 1.69m at the pillar feet):
+  // board ≈ 11.8m x 5.4m (2.07:1, matches), pillar span ≈ 1.25x the board width (matches), but the clear height
+  // under the board is ≈ 1.16–1.23x the board height (≈ 6.2m), not 5.5m -> the whole board sits 0.7m higher,
+  // and the board hugs the East pillar (≈ 2.6m gap on the West / Harald side).
+  const bandoLift = 0.7;
+  const bandoCenterY = SW_Y + 8.35 + bandoLift;
+  const bandoCenterX = -37.5;
   for (const px of [-46.85, -30.15]) {
     addBox(inDriveGantry, 1.56, 3.2, 1.36, px, SW_Y + 1.6, gantryZ, gantryPostBaseMat, undefined, true);
-    addBox(inDriveGantry, 1.62, 8.15, 1.42, px, SW_Y + 7.25, gantryZ, gantryAcpMat, undefined, true);
+    addBox(inDriveGantry, 1.62, 8.15 + bandoLift, 1.42, px, SW_Y + 7.25 + bandoLift * 0.5, gantryZ, gantryAcpMat, undefined, true);
     for (const sy of [3.3, 5.1, 6.9, 8.7, 10.5]) {
       addBox(inDriveGantry, 1.66, 0.04, 1.46, px, SW_Y + sy, gantryZ, darkSlateMat);
     }
   }
   // Upper silver-grey ACP bridge spanning across Jl. Dipati Ukur (matched to 2:1 real inDrive poster!)
-  addBox(inDriveGantry, 18.4, 5.65, 1.12, -38.5, SW_Y + 8.35, gantryZ, gantryAcpMat, undefined, true);
+  addBox(inDriveGantry, 18.4, 5.65, 1.12, -38.5, bandoCenterY, gantryZ, gantryAcpMat, undefined, true);
   // Subtle dark steel side bracing truss on East edge
-  addBox(inDriveGantry, 0.16, 5.4, 1.24, -31.15, SW_Y + 8.35, gantryZ, darkSlateMat);
-  addBox(inDriveGantry, 1.35, 0.14, 1.24, -30.45, SW_Y + 9.75, gantryZ, darkSlateMat);
-  addBox(inDriveGantry, 1.35, 0.14, 1.24, -30.45, SW_Y + 6.95, gantryZ, darkSlateMat);
+  addBox(inDriveGantry, 0.16, 5.4, 1.24, -31.15, bandoCenterY, gantryZ, darkSlateMat);
+  addBox(inDriveGantry, 1.35, 0.14, 1.24, -30.45, bandoCenterY + 1.4, gantryZ, darkSlateMat);
+  addBox(inDriveGantry, 1.35, 0.14, 1.24, -30.45, bandoCenterY - 1.4, gantryZ, darkSlateMat);
 
   // Main giant overhead billboard artwork: "SETUJU HARGANYA / inDrive ADIL RASANYA" (1024x512 procedural canvas)
   const inDriveTex = (() => {
@@ -4645,10 +4652,29 @@ export function buildDagoToUnikomStreetCorridor(
     })
   );
   // Main billboard frame + South-facing display plane (2:1 real poster_indrive_billboard.jpg!)
-  addBox(inDriveGantry, 12.1, 5.65, 0.22, -38.1, SW_Y + 8.35, gantryZ + 0.56, darkSlateMat, undefined, true);
+  addBox(inDriveGantry, 12.1, 5.65, 0.22, bandoCenterX, bandoCenterY, gantryZ + 0.56, darkSlateMat, undefined, true);
   const inDriveFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.8, 5.4)), inDriveFaceMat);
-  inDriveFace.position.set(-38.1, SW_Y + 8.35, gantryZ + 0.69);
+  inDriveFace.position.set(bandoCenterX, bandoCenterY, gantryZ + 0.69);
   inDriveGantry.add(inDriveFace);
+
+  // The real poster is die-cut: the lime inDrive arrow sticks out ~1.0m below the board and ~1.6m past its East
+  // edge (covering the East pillar). Built as flat lime cut-outs in front of the frame, traced from the photo.
+  const inDriveArrowMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb4dc19, roughness: 0.42, side: THREE.DoubleSide })
+  );
+  const addArrowCutout = (pts: ReadonlyArray<readonly [number, number]>) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i += 1) shape.lineTo(pts[i][0], pts[i][1]);
+    shape.closePath();
+    const cut = new THREE.Mesh(trackGeo(new THREE.ShapeGeometry(shape)), inDriveArrowMat);
+    cut.position.set(bandoCenterX, bandoCenterY, gantryZ + 0.76);
+    inDriveGantry.add(cut);
+  };
+  // Lower-left arrow tip, lower-right notch fin, and the right-pointing arrowhead past the East edge
+  addArrowCutout([[-0.44, -2.66], [1.78, -2.66], [0.47, -3.8]]);
+  addArrowCutout([[2.94, -2.66], [6.4, -2.66], [4.63, -3.74]]);
+  addArrowCutout([[5.86, -0.8], [7.55, -1.7], [6.4, -2.7], [5.86, -2.7]]);
 
   // Opposite North-facing (-Z) back side of overhead bando billboard (2:1 real poster_bando_back.jpg!)
   const bandoBackFallbackMat = makeSignMat(
@@ -4661,17 +4687,17 @@ export function buildDagoToUnikomStreetCorridor(
     512,
     256
   );
-  addBox(inDriveGantry, 12.1, 5.65, 0.22, -38.1, SW_Y + 8.35, gantryZ - 0.56, darkSlateMat, undefined, true);
+  addBox(inDriveGantry, 12.1, 5.65, 0.22, bandoCenterX, bandoCenterY, gantryZ - 0.56, darkSlateMat, undefined, true);
   const bandoBackFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(11.8, 5.4)), bandoBackFallbackMat);
-  bandoBackFace.position.set(-38.1, SW_Y + 8.35, gantryZ - 0.69);
+  bandoBackFace.position.set(bandoCenterX, bandoCenterY, gantryZ - 0.69);
   bandoBackFace.rotation.y = Math.PI;
   inDriveGantry.add(bandoBackFace);
 
   // 3 angled black billboard floodlight arms across top of gantry
-  for (const fx of [-42.2, -38.1, -34.0]) {
-    const arm = addBox(inDriveGantry, 0.08, 0.08, 1.35, fx, SW_Y + 11.45, gantryZ + 1.05, darkSlateMat);
+  for (const fx of [bandoCenterX - 4.1, bandoCenterX, bandoCenterX + 4.1]) {
+    const arm = addBox(inDriveGantry, 0.08, 0.08, 1.35, fx, bandoCenterY + 3.1, gantryZ + 1.05, darkSlateMat);
     arm.rotation.x = 0.25;
-    addBox(inDriveGantry, 0.42, 0.14, 0.26, fx, SW_Y + 11.28, gantryZ + 1.68, darkSlateMat);
+    addBox(inDriveGantry, 0.42, 0.14, 0.26, fx, bandoCenterY + 2.93, gantryZ + 1.68, darkSlateMat);
   }
 
   // West Gantry Pillar Mounted Signs (facing South toward UNIKOM — Photos 1, 4, 5!)

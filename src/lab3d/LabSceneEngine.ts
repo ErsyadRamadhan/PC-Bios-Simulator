@@ -178,10 +178,12 @@ import {
   DRIVABLE_CAR_LABELS,
   computeWorldYawFromCarRoot,
   createInitialCarPhysics,
+  evaluateCarWallCrash,
   findSafeCarDismountPosition,
   getCarMetrics,
   resolveCarMovement3Circle,
   resolveCarObbVsObb,
+  shouldAllowCarCrashCooldown,
   stepCarPhysics,
   type CarPhysicsState,
 } from './DrivableCarController';
@@ -921,6 +923,7 @@ export class LabSceneEngine {
     y: number;
     z: number;
     yaw: number;
+    lastImpactMs?: number;
   }> = [];
   private hoveredCarCandidate:
     | { kind: 'REGISTRY'; entry: ParkedCarEntry }
@@ -944,6 +947,7 @@ export class LabSceneEngine {
   private nextReParkedCarSeq = 0;
   private lastCarToggleMs = 0;
   private lastCarCrashMs = 0;
+  private lastCarCrashSpeed = 0;
   private readonly trafficObstaclesScratch: TrafficVehicleObstacle[] = [];
   private readonly gameFeel = new GameFeelController();
   private webglContextLost = false;
@@ -6451,24 +6455,32 @@ export class LabSceneEngine {
       nextZ = prevZ + step.dz;
 
       let hitIndoorWall = false;
+      let wallBlocked = false;
+      let wallPushX = 0;
+      let wallPushZ = 0;
       let trafficHit: ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>> | undefined;
       type HitTrafficAgent = NonNullable<
         ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>>['hitAgent']
       >;
       const hitTrafficAgents: HitTrafficAgent[] = [];
-      let hitWorldParkedCar: {
+      type HitWorldParkedCar = {
         id: string;
         x: number;
         z: number;
         yaw: number;
         halfLength: number;
         halfWidth: number;
-      } | null = null;
+      };
+      const hitWorldParkedCars: HitWorldParkedCar[] = [];
+      let hitWorldParkedCar: HitWorldParkedCar | null = null;
+      const hitOtherCars: Array<(typeof this.reParkedCars)[number]> = [];
       let hitOtherCar: (typeof this.reParkedCars)[number] | null = null;
       let hitParkedBike = false;
 
       // 2-pass combined exact 2D OBB SAT solver across walls, traffic, static parked cars/bikes, and re-parked cars/bikes
       for (let solverPass = 0; solverPass < 2; solverPass += 1) {
+        const beforeWallX = nextX;
+        const beforeWallZ = nextZ;
         const moveRes = resolveCarMovement3Circle(
           prevX,
           prevZ,
@@ -6484,6 +6496,11 @@ export class LabSceneEngine {
         );
         nextX = moveRes.x;
         nextZ = moveRes.z;
+        if (moveRes.blocked || moveRes.hitIndoorWall) {
+          wallBlocked = true;
+          wallPushX += moveRes.x - beforeWallX;
+          wallPushZ += moveRes.z - beforeWallZ;
+        }
         if (moveRes.hitIndoorWall) {
           hitIndoorWall = true;
           break;
@@ -6525,8 +6542,14 @@ export class LabSceneEngine {
         if (worldCarHit.blocked) {
           nextX = worldCarHit.x;
           nextZ = worldCarHit.z;
-          if (worldCarHit.hitCarId) {
-            hitWorldParkedCar = {
+          for (const hc of worldCarHit.hitCars) {
+            if (!hitWorldParkedCars.some((e) => e.id === hc.id)) {
+              hitWorldParkedCars.push(hc);
+            }
+            hitWorldParkedCar = hc;
+          }
+          if (worldCarHit.hitCars.length === 0 && worldCarHit.hitCarId) {
+            const fallbackHit: HitWorldParkedCar = {
               id: worldCarHit.hitCarId,
               x: worldCarHit.hitCarX,
               z: worldCarHit.hitCarZ,
@@ -6534,6 +6557,10 @@ export class LabSceneEngine {
               halfLength: worldCarHit.hitCarHalfLength,
               halfWidth: worldCarHit.hitCarHalfWidth,
             };
+            if (!hitWorldParkedCars.some((e) => e.id === fallbackHit.id)) {
+              hitWorldParkedCars.push(fallbackHit);
+            }
+            hitWorldParkedCar = fallbackHit;
           }
         }
 
@@ -6562,6 +6589,9 @@ export class LabSceneEngine {
             nextX += obbRes.pushX;
             nextZ += obbRes.pushZ;
             hitOtherCar = pc;
+            if (!hitOtherCars.includes(pc)) {
+              hitOtherCars.push(pc);
+            }
           }
         }
 
@@ -6620,17 +6650,25 @@ export class LabSceneEngine {
 
       const driveFwdX = -Math.sin(car.physics.yaw);
       const driveFwdZ = -Math.cos(car.physics.yaw);
-      const moveDotFwd = (nextX - prevX) * driveFwdX + (nextZ - prevZ) * driveFwdZ;
-      const signedIntended = step.dx * driveFwdX + step.dz * driveFwdZ;
-      const blockedAlongTravel =
-        Math.abs(signedIntended) > 0.008 &&
-        moveDotFwd * Math.sign(signedIntended) < Math.abs(signedIntended) * 0.45;
-      const hardBlocked =
-        blockedAlongTravel ||
+      const wallEval = evaluateCarWallCrash({
+        preSignedSpeed,
+        driveFwdX,
+        driveFwdZ,
+        intendedDx: step.dx,
+        intendedDz: step.dz,
+        actualDx: nextX - prevX,
+        actualDz: nextZ - prevZ,
+        wallBlocked,
+        wallPushX,
+        wallPushZ,
+      });
+      const blockedAlongTravel = wallEval.blockedAlongTravel;
+      const anyVehicleHit =
         Boolean(trafficHit?.blocked) ||
-        Boolean(hitWorldParkedCar) ||
-        Boolean(hitOtherCar) ||
+        hitWorldParkedCars.length > 0 ||
+        hitOtherCars.length > 0 ||
         hitParkedBike;
+      const hardBlocked = wallEval.wallCrashTriggered || anyVehicleHit;
 
       for (const ta of hitTrafficAgents) {
         if (ta.kind === 'MOTOR' && (preSpeed >= 2.2 || ta.currentSpeed >= 2.2)) {
@@ -6654,9 +6692,13 @@ export class LabSceneEngine {
         );
         if (relSpd > maxTrafficRelSpeed) maxTrafficRelSpeed = relSpd;
       }
-      const effectiveImpactSpeed = Math.max(preSpeed, maxTrafficRelSpeed);
+      const effectiveImpactSpeed = anyVehicleHit
+        ? Math.max(preSpeed, maxTrafficRelSpeed)
+        : blockedAlongTravel
+          ? preSpeed
+          : wallEval.wallNormalSpeed;
 
-      if (effectiveImpactSpeed >= 3.0 && hardBlocked) {
+      if (effectiveImpactSpeed >= 2.4 && hardBlocked) {
         const trafficAgent = trafficHit?.hitAgent ?? hitTrafficAgents[0];
         const targetObb = hitOtherCar
           ? (() => {
@@ -6712,7 +6754,14 @@ export class LabSceneEngine {
 
         let playerCrashPlayed = false;
         let playerCrashApplied = false;
-        if (nowMs - this.lastCarCrashMs >= 380) {
+        if (
+          shouldAllowCarCrashCooldown(
+            nowMs,
+            this.lastCarCrashMs,
+            this.lastCarCrashSpeed,
+            effectiveImpactSpeed
+          )
+        ) {
           const hitInfo = contactOnTarget
             ? classifyWorldImpactZone(
                 nextX,
@@ -6723,10 +6772,20 @@ export class LabSceneEngine {
                 carHalfLength,
                 carHalfWidth
               )
-            : {
-                zone: (preSignedSpeed >= 0 ? 'FRONT' : 'REAR') as 'FRONT' | 'REAR',
-                localOffsetX: THREE.MathUtils.clamp(-car.physics.steerSmoothed * 0.55, -0.7, 0.7),
-              };
+            : wallBlocked
+              ? classifyWorldImpactZone(
+                  nextX,
+                  nextZ,
+                  car.physics.yaw,
+                  nextX + wallEval.wallContactDirX * 3.0,
+                  nextZ + wallEval.wallContactDirZ * 3.0,
+                  carHalfLength,
+                  carHalfWidth
+                )
+              : {
+                  zone: (preSignedSpeed >= 0 ? 'FRONT' : 'REAR') as 'FRONT' | 'REAR',
+                  localOffsetX: THREE.MathUtils.clamp(-car.physics.steerSmoothed * 0.55, -0.7, 0.7),
+                };
           const crashEval = car.visual.applyCrashImpact(
             hitInfo.zone,
             hitInfo.localOffsetX,
@@ -6736,6 +6795,7 @@ export class LabSceneEngine {
             playerCrashApplied = true;
             playerCrashPlayed = true;
             this.lastCarCrashMs = nowMs;
+            this.lastCarCrashSpeed = effectiveImpactSpeed;
             soundEngine.playCarCrashCrunch(crashEval.dentStrength);
             this.gameFeel.trigger(
               crashEval.dentStrength >= 0.55 ? 'large' : 'medium',
@@ -6751,48 +6811,59 @@ export class LabSceneEngine {
           }
         }
 
-        // Independently damage EVERY collided vehicle (never drop traffic cars behind an else-if or player cooldown!)
+        // Independently damage EVERY collided vehicle (never drop re-parked, parked, or traffic cars behind player cooldown!)
         let damagedAnyVehicle = false;
-        if (hitOtherCar && playerCrashApplied) {
-          const pm = getCarMetrics(hitOtherCar.variant);
-          const otherHalfLen = hitOtherCar.targetLength ? hitOtherCar.targetLength * 0.49 : pm.halfLength;
+        for (const otherCar of hitOtherCars) {
+          if (otherCar.lastImpactMs && nowMs - otherCar.lastImpactMs < 220) {
+            damagedAnyVehicle = true;
+            continue;
+          }
+          const pm = getCarMetrics(otherCar.variant);
+          const otherHalfLen = otherCar.targetLength ? otherCar.targetLength * 0.49 : pm.halfLength;
           const otherContact = computeClosestPointOnCarObb(
             nextX,
             nextZ,
             car.physics.yaw,
             carHalfLength,
             carHalfWidth,
-            hitOtherCar.x,
-            hitOtherCar.z
+            otherCar.x,
+            otherCar.z
           );
           const otherHit = classifyWorldImpactZone(
-            hitOtherCar.x,
-            hitOtherCar.z,
-            hitOtherCar.yaw,
+            otherCar.x,
+            otherCar.z,
+            otherCar.yaw,
             otherContact.x,
             otherContact.z,
             otherHalfLen,
             pm.halfWidth
           );
-          hitOtherCar.visual.applyCrashImpact(
+          const otherDent = otherCar.visual.applyCrashImpact(
             otherHit.zone,
             otherHit.localOffsetX,
-            effectiveImpactSpeed * 0.85
+            Math.max(effectiveImpactSpeed * 0.88, 2.8)
           );
+          if (otherDent.applied) {
+            otherCar.lastImpactMs = nowMs;
+            if (!playerCrashPlayed) {
+              soundEngine.playCarCrashCrunch(otherDent.dentStrength);
+              playerCrashPlayed = true;
+            }
+          }
           damagedAnyVehicle = true;
         }
-        if (hitWorldParkedCar) {
+        for (const parkedCar of hitWorldParkedCars) {
           const parkedContact = computeClosestPointOnCarObb(
             nextX,
             nextZ,
             car.physics.yaw,
             carHalfLength,
             carHalfWidth,
-            hitWorldParkedCar.x,
-            hitWorldParkedCar.z
+            parkedCar.x,
+            parkedCar.z
           );
           const dent = damageWorldCarAtPoint(
-            hitWorldParkedCar.id,
+            parkedCar.id,
             parkedContact.x,
             parkedContact.z,
             effectiveImpactSpeed,
@@ -6834,7 +6905,7 @@ export class LabSceneEngine {
           ta.currentSpeed *= 0.2;
           damagedAnyVehicle = true;
         }
-        if (!damagedAnyVehicle && playerCrashApplied) {
+        if (!damagedAnyVehicle && (playerCrashApplied || wallBlocked)) {
           const probeDir = Math.sign(preSignedSpeed || 1);
           const bumperX = nextX + driveFwdX * carHalfLength * probeDir;
           const bumperZ = nextZ + driveFwdZ * carHalfLength * probeDir;
@@ -6940,24 +7011,37 @@ export class LabSceneEngine {
               impactSpd,
               nowMs
             );
-            if (dent?.applied) {
-              if (nowMs - this.lastCarCrashMs >= 380) {
-                const hitInfo = classifyWorldImpactZone(
-                  prevX,
-                  prevZ,
-                  car.physics.yaw,
-                  ta.root.position.x,
-                  ta.root.position.z,
-                  carHalfLength,
-                  carHalfWidth
-                );
-                car.visual.applyCrashImpact(hitInfo.zone, hitInfo.localOffsetX, impactSpd);
+            let playerDented = false;
+            let bestStrength = dent?.applied ? dent.dentStrength : 0;
+            if (
+              shouldAllowCarCrashCooldown(nowMs, this.lastCarCrashMs, this.lastCarCrashSpeed, impactSpd)
+            ) {
+              const hitInfo = classifyWorldImpactZone(
+                prevX,
+                prevZ,
+                car.physics.yaw,
+                ta.root.position.x,
+                ta.root.position.z,
+                carHalfLength,
+                carHalfWidth
+              );
+              const playerEval = car.visual.applyCrashImpact(
+                hitInfo.zone,
+                hitInfo.localOffsetX,
+                impactSpd
+              );
+              if (playerEval.applied) {
                 this.lastCarCrashMs = nowMs;
+                this.lastCarCrashSpeed = impactSpd;
+                playerDented = true;
+                bestStrength = Math.max(bestStrength, playerEval.dentStrength);
               }
-              soundEngine.playCarCrashCrunch(dent.dentStrength);
+            }
+            if (dent?.applied || playerDented) {
+              soundEngine.playCarCrashCrunch(bestStrength || 0.45);
               this.gameFeel.trigger(
-                dent.dentStrength >= 0.5 ? 'large' : 'medium',
-                0.7 + dent.dentStrength * 0.45
+                bestStrength >= 0.5 ? 'large' : 'medium',
+                0.7 + bestStrength * 0.45
               );
             }
             ta.postHitStopSec = Math.max(ta.postHitStopSec ?? 0, 2.8);
@@ -9735,7 +9819,9 @@ export class LabSceneEngine {
               );
               trafficCarDented = Boolean(tDent?.applied);
             }
-            if (nowMs - this.lastCarCrashMs >= 420) {
+            if (
+              shouldAllowCarCrashCooldown(nowMs, this.lastCarCrashMs, this.lastCarCrashSpeed, impactSpd)
+            ) {
               const hitInfo = classifyWorldImpactZone(
                 carX,
                 carZ,
@@ -9752,6 +9838,7 @@ export class LabSceneEngine {
               );
               if (crashEval.applied) {
                 this.lastCarCrashMs = nowMs;
+                this.lastCarCrashSpeed = impactSpd;
                 soundEngine.playCarCrashCrunch(crashEval.dentStrength);
                 this.gameFeel.trigger(
                   crashEval.dentStrength >= 0.5 ? 'large' : 'medium',

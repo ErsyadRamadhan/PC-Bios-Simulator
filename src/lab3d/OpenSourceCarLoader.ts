@@ -295,6 +295,14 @@ export function resolveCarObbAgainstWorldParkedCars<
   hitCarYaw: number;
   hitCarHalfLength: number;
   hitCarHalfWidth: number;
+  hitCars: Array<{
+    id: string;
+    x: number;
+    z: number;
+    yaw: number;
+    halfLength: number;
+    halfWidth: number;
+  }>;
 } {
   let rx = car.x;
   let rz = car.z;
@@ -305,6 +313,15 @@ export function resolveCarObbAgainstWorldParkedCars<
   let hitCarYaw = 0;
   let hitCarHalfLength = 2.15;
   let hitCarHalfWidth = 0.92;
+  const hitCars: Array<{
+    id: string;
+    x: number;
+    z: number;
+    yaw: number;
+    halfLength: number;
+    halfWidth: number;
+  }> = [];
+  const seenHitIds = new Set<string>();
   const broadphaseSq = 7.5 * 7.5;
 
   for (const entry of worldCrashableCars.values()) {
@@ -344,6 +361,17 @@ export function resolveCarObbAgainstWorldParkedCars<
       hitCarYaw = otherYaw;
       hitCarHalfLength = entry.halfLength;
       hitCarHalfWidth = entry.halfWidth;
+      if (!seenHitIds.has(entry.id)) {
+        seenHitIds.add(entry.id);
+        hitCars.push({
+          id: entry.id,
+          x: _worldCarPos.x,
+          z: _worldCarPos.z,
+          yaw: otherYaw,
+          halfLength: entry.halfLength,
+          halfWidth: entry.halfWidth,
+        });
+      }
     }
   }
 
@@ -357,6 +385,7 @@ export function resolveCarObbAgainstWorldParkedCars<
     hitCarYaw,
     hitCarHalfLength,
     hitCarHalfWidth,
+    hitCars,
   };
 }
 
@@ -1074,6 +1103,7 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     const crashEntry = crashId ? worldCrashableCars.get(crashId) : undefined;
     if (slot.onBodyGeometriesReady || crashEntry) {
       const mutableBodyGeos: THREE.BufferGeometry[] = [];
+      const batchedMeshSet = new Set<THREE.Object3D>(bodyBatch.mergedMeshes);
       for (let i = 0; i < bodyBatch.mergedMeshes.length; i += 1) {
         const bm = bodyBatch.mergedMeshes[i];
         const mat = bm.material as THREE.Material;
@@ -1083,25 +1113,31 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         bm.geometry.userData.carLampCluster = lampMaterials.has(mat);
         mutableBodyGeos.push(bm.geometry);
       }
-      if (mutableBodyGeos.length === 0) {
-        holder.traverse((n) => {
-          if (n instanceof THREE.Mesh && n !== shadowQuad && !dynamicWheelNodes.has(n)) {
-            const mat = !Array.isArray(n.material) ? n.material : null;
-            if (mat && wheelOnlyMaterials.has(mat)) return;
-            const clonedGeo = n.geometry.clone();
-            clonedGeo.userData.carHoodEligible = mat === paintMat;
-            clonedGeo.userData.carLampCluster = Boolean(mat && lampMaterials.has(mat));
-            n.geometry = clonedGeo;
-            disposableGeometries.add(clonedGeo);
-            mutableBodyGeos.push(clonedGeo);
-          }
-        });
-      }
+      // Also include any unbatched non-wheel/non-shadow meshes (e.g. multi-material panels) so no car part is skipped by dents
+      holder.traverse((n) => {
+        if (
+          n instanceof THREE.Mesh &&
+          n !== shadowQuad &&
+          !batchedMeshSet.has(n) &&
+          !dynamicWheelNodes.has(n)
+        ) {
+          const mat = !Array.isArray(n.material) ? n.material : null;
+          if (mat && wheelOnlyMaterials.has(mat)) return;
+          const clonedGeo = n.geometry.clone();
+          clonedGeo.userData.carHoodEligible = mat === paintMat;
+          clonedGeo.userData.carLampCluster = Boolean(mat && lampMaterials.has(mat));
+          n.geometry = clonedGeo;
+          disposableGeometries.add(clonedGeo);
+          mutableBodyGeos.push(clonedGeo);
+        }
+      });
       if (slot.onBodyGeometriesReady) {
         slot.onBodyGeometriesReady(mutableBodyGeos);
       }
       if (crashEntry) {
         crashEntry.bodyGeos = mutableBodyGeos;
+        crashEntry.halfLength = Math.max(1.2, scaledSize.z * 0.5);
+        crashEntry.halfWidth = Math.max(0.65, scaledSize.x * 0.5);
         if (perCarHeadMat) crashEntry.headMat = perCarHeadMat;
         if (perCarTailMat) crashEntry.tailMat = perCarTailMat;
         if (crashEntry.recordedImpacts.length > 0) {

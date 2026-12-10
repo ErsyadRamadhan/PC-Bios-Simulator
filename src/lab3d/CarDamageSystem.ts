@@ -70,7 +70,7 @@ export function evaluateCarImpact(
   localOffsetX = 0
 ): CarImpactEvaluation {
   const absSpeed = Math.abs(impactSpeed);
-  if (!Number.isFinite(absSpeed) || absSpeed < 3.0) {
+  if (!Number.isFinite(absSpeed) || absSpeed < 2.4) {
     return {
       applied: false,
       integrityDelta: 0,
@@ -80,8 +80,8 @@ export function evaluateCarImpact(
     };
   }
 
-  const dentStrength = THREE.MathUtils.clamp((absSpeed - 2.6) / 14.5, 0.22, 1.0);
-  const integrityDelta = Math.round(THREE.MathUtils.clamp((absSpeed - 2.4) * 2.15, 4, 38));
+  const dentStrength = THREE.MathUtils.clamp((absSpeed - 2.0) / 15.0, 0.18, 1.0);
+  const integrityDelta = Math.round(THREE.MathUtils.clamp((absSpeed - 1.9) * 2.1, 3, 38));
   const nextIntegrity = Math.max(0, state.integrity - integrityDelta);
 
   const zoneDelta = THREE.MathUtils.clamp(dentStrength * 0.58, 0.14, 0.65);

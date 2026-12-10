@@ -21,9 +21,15 @@ import {
   damageWorldCarAtPoint,
   findNearestWorldCrashableCar,
   repairWorldCarById,
+  resolveCarObbAgainstWorldParkedCars,
   updateWorldCrashedCars,
   type OpenSourceCarVariant,
 } from './OpenSourceCarLoader';
+import {
+  evaluateCarWallCrash,
+  resolveCarObbVsObb,
+  shouldAllowCarCrashCooldown,
+} from './DrivableCarController';
 
 describe('CarDamageSystem', () => {
   it('ignores gentle low-speed bumps below 3.0 m/s', () => {
@@ -739,4 +745,107 @@ describe('CarDamageSystem', () => {
       g.createImageBitmap = prevCreateImageBitmap;
     }
   }, 20000);
+
+  it('reliably triggers wall crashes at 240Hz micro-dt and 45-deg angled wall slams without false-crashing shallow scrapes', () => {
+    // 1. 240Hz micro-dt head-on hit (speed = 2.6 m/s, dt = 0.0025s -> signedIntended = 0.0065m < old 0.008 bug!)
+    const microDtHit = evaluateCarWallCrash({
+      preSignedSpeed: 2.6,
+      driveFwdX: 0,
+      driveFwdZ: -1,
+      intendedDx: 0,
+      intendedDz: -0.0065,
+      actualDx: 0,
+      actualDz: 0,
+      wallBlocked: true,
+      wallPushX: 0,
+      wallPushZ: 0.0065,
+    });
+    expect(microDtHit.blockedAlongTravel).toBe(true);
+    expect(microDtHit.wallCrashTriggered).toBe(true);
+
+    // 2. 45-degree angled wall slam at 10 m/s sliding along an East wall (push normal -X)
+    const invSqrt2 = Math.SQRT1_2;
+    const angledSlam = evaluateCarWallCrash({
+      preSignedSpeed: 10.0,
+      driveFwdX: invSqrt2,
+      driveFwdZ: -invSqrt2,
+      intendedDx: 0.12 * invSqrt2,
+      intendedDz: -0.12 * invSqrt2,
+      actualDx: 0,
+      actualDz: -0.12 * invSqrt2, // slides along Z -> moveDotFwd = 0.5 > 0.45 so old code missed this!
+      wallBlocked: true,
+      wallPushX: -0.12 * invSqrt2,
+      wallPushZ: 0,
+    });
+    expect(angledSlam.wallNormalSpeed).toBeCloseTo(10.0 * invSqrt2, 2);
+    expect(angledSlam.wallCrashTriggered).toBe(true);
+    expect(angledSlam.wallContactDirX).toBeCloseTo(1, 3);
+    expect(angledSlam.wallContactDirZ).toBeCloseTo(0, 3);
+
+    // 3. Shallow 5-degree parallel scrape at 10 m/s -> normal closing speed ~0.87 m/s < 2.4 -> no false crash
+    const rad5 = (5 * Math.PI) / 180;
+    const shallowScrape = evaluateCarWallCrash({
+      preSignedSpeed: 10.0,
+      driveFwdX: Math.sin(rad5),
+      driveFwdZ: -Math.cos(rad5),
+      intendedDx: 0.16 * Math.sin(rad5),
+      intendedDz: -0.16 * Math.cos(rad5),
+      actualDx: 0,
+      actualDz: -0.16 * Math.cos(rad5),
+      wallBlocked: true,
+      wallPushX: -0.16 * Math.sin(rad5),
+      wallPushZ: 0,
+    });
+    expect(shallowScrape.wallNormalSpeed).toBeLessThan(1.5);
+    expect(shallowScrape.wallCrashTriggered).toBe(false);
+  });
+
+  it('prevents light grazes from swallowing major crashes via smart cooldown and applies gentle dents at 2.5 m/s', () => {
+    expect(shouldAllowCarCrashCooldown(1100, 1000, 10, 10)).toBe(false);
+    expect(shouldAllowCarCrashCooldown(1205, 1000, 10, 10)).toBe(true);
+    // Major 14 m/s crash 110ms after a 3 m/s curb graze MUST trigger!
+    expect(shouldAllowCarCrashCooldown(1110, 1000, 3.0, 14.0)).toBe(true);
+
+    const firmBump = evaluateCarImpact(createInitialCarDamageState(), 2.5, 'FRONT', 0);
+    expect(firmBump.applied).toBe(true);
+    expect(firmBump.dentStrength).toBeGreaterThanOrEqual(0.18);
+    expect(firmBump.cabinDamage).toBe(0);
+  });
+
+  it('returns ALL collided parked cars in hitCars when a driving car hits two adjacent parked cars', () => {
+    const mgr = createOpenSourceCarManager('multi-hit-test');
+    const rootA = new THREE.Group();
+    rootA.position.set(500, 0, 500);
+    const fbA = new THREE.Group();
+    const rootB = new THREE.Group();
+    rootB.position.set(502.2, 0, 500);
+    const fbB = new THREE.Group();
+
+    mgr.registerSlot({
+      carRoot: rootA,
+      fallbackGroup: fbA,
+      variant: 'SEDAN',
+      bodyHex: 0xffffff,
+      crashId: 'multi-hit-a',
+    });
+    mgr.registerSlot({
+      carRoot: rootB,
+      fallbackGroup: fbB,
+      variant: 'SUV',
+      bodyHex: 0x334155,
+      crashId: 'multi-hit-b',
+    });
+
+    const res = resolveCarObbAgainstWorldParkedCars(
+      { x: 501.1, z: 500, yaw: 0, halfWidth: 0.95, halfLength: 2.15 },
+      resolveCarObbVsObb,
+      0
+    );
+    expect(res.blocked).toBe(true);
+    const ids = res.hitCars.map((c) => c.id);
+    expect(ids).toContain('multi-hit-a');
+    expect(ids).toContain('multi-hit-b');
+
+    mgr.dispose();
+  });
 });

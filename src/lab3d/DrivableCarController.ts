@@ -575,3 +575,94 @@ export function findSafeCarDismountPosition(
 
   return { x: fallbackX, z: fallbackZ };
 }
+
+export interface CarWallCrashInput {
+  preSignedSpeed: number;
+  driveFwdX: number;
+  driveFwdZ: number;
+  intendedDx: number;
+  intendedDz: number;
+  actualDx: number;
+  actualDz: number;
+  wallBlocked: boolean;
+  wallPushX: number;
+  wallPushZ: number;
+}
+
+export interface CarWallCrashResult {
+  blockedAlongTravel: boolean;
+  wallNormalSpeed: number;
+  wallCrashTriggered: boolean;
+  wallContactDirX: number;
+  wallContactDirZ: number;
+}
+
+/**
+ * Frame-rate-independent wall/pillar/building crash detector (works from 30Hz up to 240Hz+).
+ * Computes both longitudinal blockage and exact normal closing speed into angled walls, plus
+ * the contact direction vector so side-slams dent the struck door instead of blindly denting FRONT.
+ */
+export function evaluateCarWallCrash(input: CarWallCrashInput): CarWallCrashResult {
+  const {
+    preSignedSpeed,
+    driveFwdX,
+    driveFwdZ,
+    intendedDx,
+    intendedDz,
+    actualDx,
+    actualDz,
+    wallBlocked,
+    wallPushX,
+    wallPushZ,
+  } = input;
+
+  const signedIntended = intendedDx * driveFwdX + intendedDz * driveFwdZ;
+  const moveDotFwd = actualDx * driveFwdX + actualDz * driveFwdZ;
+  const blockedAlongTravel =
+    Math.abs(signedIntended) > 1e-4 &&
+    moveDotFwd * Math.sign(signedIntended) < Math.abs(signedIntended) * 0.45;
+
+  const pushLen = Math.hypot(wallPushX, wallPushZ);
+  let wallNormalSpeed = 0;
+  let wallContactDirX = driveFwdX * Math.sign(preSignedSpeed || 1);
+  let wallContactDirZ = driveFwdZ * Math.sign(preSignedSpeed || 1);
+
+  if (wallBlocked && pushLen > 1e-4) {
+    const wnx = wallPushX / pushLen;
+    const wnz = wallPushZ / pushLen;
+    const vx = driveFwdX * preSignedSpeed;
+    const vz = driveFwdZ * preSignedSpeed;
+    wallNormalSpeed = Math.max(0, -(vx * wnx + vz * wnz));
+    wallContactDirX = -wnx;
+    wallContactDirZ = -wnz;
+  }
+
+  const wallCrashTriggered =
+    (blockedAlongTravel && Math.abs(preSignedSpeed) >= 2.4) ||
+    (wallBlocked && wallNormalSpeed >= 2.4);
+
+  return {
+    blockedAlongTravel,
+    wallNormalSpeed,
+    wallCrashTriggered,
+    wallContactDirX,
+    wallContactDirZ,
+  };
+}
+
+/**
+ * Smart crash cooldown: prevents same-frame / micro-bounce spam while ensuring a light graze
+ * can never swallow a major high-speed impact >= 90ms later.
+ */
+export function shouldAllowCarCrashCooldown(
+  nowMs: number,
+  lastCrashMs: number,
+  lastCrashSpeed: number,
+  impactSpeed: number
+): boolean {
+  if (lastCrashMs <= 0) return true;
+  const elapsed = nowMs - lastCrashMs;
+  if (elapsed >= 200) return true;
+  if (elapsed >= 90 && impactSpeed >= lastCrashSpeed * 1.35) return true;
+  return false;
+}

@@ -3194,11 +3194,11 @@ export function buildUnikomMiracleBuilding(
     addBox(parent, 0.055, 0.045, leafW, 0, gateTopY - 0.34, midZ, whiteGateMat);
     addBox(parent, 0.055, 0.045, leafW, 0, gateTopY - 0.64, midZ, whiteGateMat);
     addBox(parent, 0.055, 0.06, leafW, 0, gateBotY + 0.04, midZ, whiteGateMat);
-    // Vertical closely-spaced picket bars
-    const pickets = 16;
+    // Vertical picket bars: ~0.20m on-center, 40mm square hollow tube (Photo 1 gate: ~24 bars across the 4.84m opening)
+    const pickets = 12;
     for (let i = 1; i < pickets; i += 1) {
       const pz = dirSign * ((i * leafW) / pickets);
-      addBox(parent, 0.024, gateH - 0.08, 0.024, 0, gateMidY, pz, whiteGateMat);
+      addBox(parent, 0.04, gateH - 0.08, 0.04, 0, gateMidY, pz, whiteGateMat);
     }
     // Ornate white scrollwork filigree arch along lower rail (Photo 1!)
     const scrollCenter = new THREE.Mesh(
@@ -3225,10 +3225,12 @@ export function buildUnikomMiracleBuilding(
   buildIronGateLeaf(southLeafPivot, -1);
   ironGateGroup.add(southLeafPivot);
 
-  // Open North leaf (hinged at North pier z = -61.07 world, swung 102° inward leaving 2.35m walk-in passage!)
+  // Open North leaf (hinged at North pier z = -61.07 world, swung ~77° inward leaving a 2.35m walk-in passage).
+  // 77° (not 102°) keeps the 2.42m leaf inside the underpass: its tip stays ~0.5m off the North wall and clear of the
+  // Listrik Pintar box at sx = -62.2 instead of piercing through the wall.
   const northLeafPivot = new THREE.Group();
   northLeafPivot.position.set(gateX, 0, gateCenterZ - leafW);
-  northLeafPivot.rotation.y = -1.78;
+  northLeafPivot.rotation.y = -1.35;
   buildIronGateLeaf(northLeafPivot, 1);
   ironGateGroup.add(northLeafPivot);
 
@@ -3237,7 +3239,7 @@ export function buildUnikomMiracleBuilding(
   addBox(ironGateGroup, 0.045, 0.04, gateW + 0.1, gateX, SW_Y + 1.11, gateCenterZ, whiteGateMat);
   for (let i = 0; i <= 24; i += 1) {
     const tz = gateCenterZ - gateW * 0.5 + (i * gateW) / 24;
-    addBox(ironGateGroup, 0.024, 0.34, 0.024, gateX, SW_Y + 0.95, tz, whiteGateMat);
+    addBox(ironGateGroup, 0.04, 0.34, 0.04, gateX, SW_Y + 0.95, tz, whiteGateMat);
   }
   void wroughtIronGateMat;
   void basementCheckeredMat;

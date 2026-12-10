@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildUnikomMiracleCourtyard } from './UnikomMiracleCourtyardBuilder';
+import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
 import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
@@ -36,6 +37,53 @@ describe('UnikomMiracleCourtyardBuilder (1:1 Miracle Underpass, Inner Courtyard 
     expect(box.min.y).toBeLessThan(swY - 2.6);
 
     handle.dispose();
+  });
+
+  it('keeps the underpass on real-life human scale: 1.35m paving module, ribbed ceiling >= 2.5m clear, gate leaf inside walls', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const mcFloorY = swY + MIRACLE_COURTYARD_FLOOR_OFFSET;
+    const handle = buildUnikomMiracleCourtyard({ groundY: swY });
+    const underpass = handle.group.getObjectByName('UnikomMiracleUnderpassTunnel')!;
+    underpass.updateMatrixWorld(true);
+
+    // Floor slab UVs: 1 UV unit == 1.35m paving module across the 5.1m slab width (~3.8 modules)
+    const floor = underpass.children.find(
+      (c) => (c as THREE.Mesh).isMesh && Math.abs(new THREE.Box3().setFromObject(c).max.y - mcFloorY) < 0.01
+    ) as THREE.Mesh;
+    expect(floor).toBeDefined();
+    floor.geometry.computeBoundingBox();
+    const uv = floor.geometry.getAttribute('uv');
+    let vMin = Infinity;
+    let vMax = -Infinity;
+    for (let i = 0; i < uv.count; i += 1) {
+      vMin = Math.min(vMin, uv.getY(i));
+      vMax = Math.max(vMax, uv.getY(i));
+    }
+    const slabDepth = floor.geometry.boundingBox!.max.z - floor.geometry.boundingBox!.min.z;
+    expect((vMax - vMin) * 1.35).toBeCloseTo(slabDepth, 2);
+
+    // Every ceiling-mounted element leaves >= 2.5m headroom over the 1.6–1.7m students (structure >= 2.6m)
+    let lowestCeilingBottom = Infinity;
+    underpass.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      const b = new THREE.Box3().setFromObject(o);
+      // Ceiling members span >= 1m (joists, girders, tube fittings); small wall plaques are excluded
+      const span = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+      if (b.min.y > mcFloorY + 2.3 && span >= 1.0) lowestCeilingBottom = Math.min(lowestCeilingBottom, b.min.y);
+    });
+    expect(lowestCeilingBottom - mcFloorY).toBeGreaterThanOrEqual(2.5);
+    expect(lowestCeilingBottom - mcFloorY).toBeLessThan(2.9);
+    handle.dispose();
+
+    // Open North gate leaf swings inward but never pierces the underpass North wall (z = -61.1)
+    const campus = buildUnikomCampusBuildings({ groundY: swY });
+    campus.group.updateMatrixWorld(true);
+    const gate = campus.group.getObjectByName('UnikomMiracleBasementIronGate')!;
+    expect(gate).toBeDefined();
+    const northLeaf = gate.children.find((c) => Math.abs(c.rotation.y) > 0.5)!;
+    const leafBox = new THREE.Box3().setFromObject(northLeaf);
+    expect(leafBox.min.z).toBeGreaterThanOrEqual(-61.12);
+    campus.dispose();
   });
 
   it('allows walking continuously from Ramp #1 through open North gate leaf into Miracle Courtyard and down Mossy Ramp into Smart Building B1', () => {

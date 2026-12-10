@@ -63,11 +63,45 @@ function configureClampTex(canvas: HTMLCanvasElement): THREE.CanvasTexture {
 }
 
 /**
+ * Real-life Miracle paving module (measured against students ~1.65–1.70m and the 0.56m-pitch UNIKOM bench
+ * in the reference photos): one 0.30m cream ceramic tile strip + ~1.05m crazy-paving slate panel = 1.35m.
+ */
+const MIRACLE_PAVING_MODULE_M = 1.35;
+const MIRACLE_PAVING_STRIP_M = 0.3;
+const MIRACLE_PAVING_BAND_FRAC = MIRACLE_PAVING_STRIP_M / MIRACLE_PAVING_MODULE_M;
+
+/**
+ * Writes world-space planar UVs (1 UV unit = 1 paving module) onto a floor slab so every slab shares one
+ * continuous, undistorted 1.35m grid. `phaseX`/`phaseZ` are world positions where a tile strip is centered.
+ */
+function applyWorldPavingUv(
+  geo: THREE.BufferGeometry,
+  posX: number,
+  posZ: number,
+  phaseX: number,
+  phaseZ: number
+): void {
+  const pos = geo.getAttribute('position');
+  const uv = geo.getAttribute('uv');
+  if (!pos || !uv) return;
+  const m = MIRACLE_PAVING_MODULE_M;
+  const halfBand = MIRACLE_PAVING_BAND_FRAC * 0.5;
+  for (let i = 0; i < pos.count; i += 1) {
+    const wx = pos.getX(i) + posX;
+    const wz = pos.getZ(i) + posZ;
+    // Canvas band sits at u = 0..band (left) and v = 1-band..1 (top, flipY) of each cell
+    uv.setXY(i, (wx - phaseX) / m + halfBand, (wz - phaseZ) / m + 1 - halfBand);
+  }
+  uv.needsUpdate = true;
+}
+
+/**
  * Signature UNIKOM Miracle paving (Photos 1, 2, 3, 9, 10, 11, 12, 15):
  * Cream-white ceramic tile bands with dark-charcoal square corner intersections
  * framing square panels of dark gray-black irregular crazy-paving natural slate stone.
+ * One canvas cell = one 1.35m real-world module (UVs come from applyWorldPavingUv).
  */
-function createUnikomCheckeredSlateTexture(repX: number, repY: number): THREE.CanvasTexture | null {
+function createUnikomCheckeredSlateTexture(): THREE.CanvasTexture | null {
   const c = makeCanvas(512, 512);
   if (!c) return null;
   const { canvas, ctx } = c;
@@ -77,16 +111,16 @@ function createUnikomCheckeredSlateTexture(repX: number, repY: number): THREE.Ca
   ctx.fillStyle = '#383b3f';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Cream-white ceramic tile border strips (left & top band of repeating 512x512 cell)
-  const band = 74;
+  // Cream-white 30x30cm ceramic tile border strips (left & top band of repeating 512x512 cell)
+  const band = Math.round(512 * MIRACLE_PAVING_BAND_FRAC);
   ctx.fillStyle = '#ddd7ce';
   ctx.fillRect(0, 0, band, 512);
   ctx.fillRect(0, 0, 512, band);
 
-  // Subtle tile grout lines along cream bands
+  // Subtle tile grout lines along cream bands (square 30cm tiles)
   ctx.strokeStyle = 'rgba(72, 74, 78, 0.45)';
   ctx.lineWidth = 2;
-  for (let p = band; p <= 512; p += 73) {
+  for (let p = band; p <= 512; p += band) {
     ctx.beginPath();
     ctx.moveTo(0, p);
     ctx.lineTo(band, p);
@@ -140,7 +174,7 @@ function createUnikomCheckeredSlateTexture(repX: number, repY: number): THREE.Ca
     ctx.fillStyle = `rgba(${v}, ${v + 2}, ${v}, 0.12)`;
     ctx.fillRect(rng() * 512, rng() * 512, 2.5, 2.5);
   }
-  return configureRepeatTex(canvas, repX, repY);
+  return configureRepeatTex(canvas, 1, 1);
 }
 
 /** Glossy turquoise fiberglass seat back with yellow "UNIKOM" stencil text (Photo 3). */
@@ -464,8 +498,8 @@ export function buildUnikomMiracleCourtyard(
   // =========================================================================
   // 1. PROCEDURAL PBR TEXTURES & MATERIALS
   // =========================================================================
-  const underpassFloorTex = trackTex(createUnikomCheckeredSlateTexture(6.2, 2.2));
-  const courtyardFloorTex = trackTex(createUnikomCheckeredSlateTexture(5.4, 7.4));
+  // One shared 1.35m-module paving texture; per-slab world UVs keep the grid continuous from the gate through the courtyard
+  const pavingFloorTex = trackTex(createUnikomCheckeredSlateTexture());
   const seatTex = trackTex(createTurquoiseSeatTextTexture());
   const listrikTex = trackTex(createListrikPintarBoxTexture());
   const plnBlueDoorTex = trackTex(createPlnBlueDoorTexture());
@@ -477,7 +511,7 @@ export function buildUnikomMiracleCourtyard(
   const underpassFloorMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: underpassFloorTex ?? undefined,
+      map: pavingFloorTex ?? undefined,
       roughness: 0.72,
       metalness: 0.04,
     })
@@ -485,7 +519,7 @@ export function buildUnikomMiracleCourtyard(
   const courtyardFloorMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: courtyardFloorTex ?? undefined,
+      map: pavingFloorTex ?? undefined,
       roughness: 0.74,
       metalness: 0.04,
     })
@@ -605,6 +639,14 @@ export function buildUnikomMiracleCourtyard(
       metalness: 0.02,
     })
   );
+  const fluorescentTubeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      emissive: 0xf1f5f9,
+      emissiveIntensity: 0.9,
+      roughness: 0.3,
+    })
+  );
   const ledRedMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xef4444,
@@ -626,16 +668,32 @@ export function buildUnikomMiracleCourtyard(
   const underpassGroup = new THREE.Group();
   underpassGroup.name = 'UnikomMiracleUnderpassTunnel';
 
-  // Signature UNIKOM checkered slate + cream-tile floor
-  addBox(underpassGroup, underLen + 0.3, 0.14, underW + 0.2, underMidX, mcFloorY - 0.07, underMidZ, underpassFloorMat);
+  // Signature UNIKOM checkered slate + cream-tile floor on the real 1.35m module (Photos 2, 3, 9):
+  // a lengthwise tile strip runs down the passage centerline and a cross strip sits just inside the gate.
+  const pavingPhaseX = ub.maxSx - 0.15 - MIRACLE_PAVING_STRIP_M * 0.5;
+  const pavingPhaseZ = underMidZ;
+  const underFloor = addBox(underpassGroup, underLen + 0.3, 0.14, underW + 0.2, underMidX, mcFloorY - 0.07, underMidZ, underpassFloorMat);
+  applyWorldPavingUv(underFloor.geometry, underMidX, underMidZ, pavingPhaseX, pavingPhaseZ);
 
-  // Crisp white ceiling slab + coffered transverse architectural concrete ribs (Photos 1, 2, 9!)
+  // Crisp white ceiling slab (soffit 2.87m above passage floor)
   addBox(underpassGroup, underLen + 0.2, 0.14, underW + 0.3, underMidX, underCeilY + 0.07, underMidZ, whiteStuccoMat);
-  for (let rx = ub.maxSx - 0.9; rx >= ub.minSx + 0.4; rx -= 1.45) {
-    addBox(underpassGroup, 0.34, 0.24, underW, rx, underCeilY - 0.12, underMidZ, warmWhiteTrimMat);
+  // Ribbed one-way ceiling as photographed (Photos 1, 2, 9): slim LONGITUDINAL joists ~0.98m apart converging toward the gate,
+  // carried by deeper TRANSVERSE girders on a ~4.2m structural grid (aligned with the South-wall pilaster at sx = -66.8).
+  // Girder soffit stays at 2.63m clear (unchanged headroom & camera ceiling clamp).
+  const joistDepth = 0.2;
+  const girderDepth = 0.24;
+  for (const jz of [-1.47, -0.49, 0.49, 1.47]) {
+    addBox(underpassGroup, underLen, joistDepth, 0.16, underMidX, underCeilY - joistDepth * 0.5, underMidZ + jz, warmWhiteTrimMat);
   }
-  // Longitudinal ceiling tie beam along center
-  addBox(underpassGroup, underLen, 0.22, 0.34, underMidX, underCeilY - 0.11, underMidZ, whiteStuccoMat);
+  const girderXs = [-62.6, -66.8, -71.0, ub.minSx + 0.18];
+  for (const gx of girderXs) {
+    addBox(underpassGroup, 0.3, girderDepth, underW, gx, underCeilY - girderDepth * 0.5, underMidZ, whiteStuccoMat);
+  }
+  // Surface-mounted 1.2m fluorescent tube fittings under the interior girders (Photo 9: tube on the cross beam)
+  for (const gx of girderXs.slice(0, 3)) {
+    addBox(underpassGroup, 0.08, 0.035, 1.22, gx, underCeilY - girderDepth - 0.02, underMidZ, warmWhiteTrimMat);
+    addBox(underpassGroup, 0.045, 0.03, 1.18, gx, underCeilY - girderDepth - 0.05, underMidZ, fluorescentTubeMat);
+  }
 
   // Matte white South & North side walls + pilasters + small blue KAMPUS DAGO UNIKOM plaque
   addBox(underpassGroup, underLen, underH, 0.22, underMidX, underMidY, ub.maxZ + 0.08, whiteStuccoMat);
@@ -729,8 +787,11 @@ export function buildUnikomMiracleCourtyard(
   courtyardGroup.name = 'UnikomMiracleInnerCourtyard';
 
   // Continuous checkered crazy-paving slate + cream-tile courtyard floor (notched cleanly around mossy ramp)
-  addBox(courtyardGroup, courtW, 0.14, 13.2, courtMidX, mcFloorY - 0.07, -53.8, courtyardFloorMat);
-  addBox(courtyardGroup, 6.6, 0.14, 3.6, -82.7, mcFloorY - 0.07, -62.2, courtyardFloorMat);
+  // Same world-aligned 1.35m grid as the underpass so the strips run continuously out of the passage (Photo 10)
+  const courtFloorA = addBox(courtyardGroup, courtW, 0.14, 13.2, courtMidX, mcFloorY - 0.07, -53.8, courtyardFloorMat);
+  applyWorldPavingUv(courtFloorA.geometry, courtMidX, -53.8, pavingPhaseX, pavingPhaseZ);
+  const courtFloorB = addBox(courtyardGroup, 6.6, 0.14, 3.6, -82.7, mcFloorY - 0.07, -62.2, courtyardFloorMat);
+  applyWorldPavingUv(courtFloorB.geometry, -82.7, -62.2, pavingPhaseX, pavingPhaseZ);
 
   // Helper: Stacked Beige Split-AC Outdoor Condenser Units (Photos 8, 10, 11, 14, 15)
   const addAcUnit = (parent: THREE.Object3D, x: number, y: number, z: number, rotY = 0) => {
@@ -792,12 +853,17 @@ export function buildUnikomMiracleCourtyard(
     addBox(westFacadeGroup, 0.75, 0.24, courtD + 0.2, cb.minSx + 0.35, mcFloorY + fy, courtMidZ, warmWhiteTrimMat);
   }
   // 2 Wide Ground-Floor Aluminum-Framed Glass Office Storefronts with frosted privacy stripes (Photo 11!)
+  // Real-life height measured against the students walking past (Photo 11): 2.10m glass door + transom = 2.40m
+  // storefront, with plain white stucco wall above it up to the first-floor ledge.
+  const storeH = 2.4;
   for (const gz of [-59.4, -53.8]) {
-    addBox(westFacadeGroup, 0.12, 2.85, 4.4, cb.minSx + 0.24, mcFloorY + 1.44, gz, glassOfficeMat);
-    addBox(westFacadeGroup, 0.16, 0.1, 4.5, cb.minSx + 0.26, mcFloorY + 2.88, gz, warmWhiteTrimMat);
+    addBox(westFacadeGroup, 0.12, storeH, 4.4, cb.minSx + 0.24, mcFloorY + storeH * 0.5 + 0.015, gz, glassOfficeMat);
+    addBox(westFacadeGroup, 0.16, 0.1, 4.5, cb.minSx + 0.26, mcFloorY + storeH + 0.03, gz, warmWhiteTrimMat);
+    // Transom bar over the 2.10m door leaves
+    addBox(westFacadeGroup, 0.15, 0.06, 4.36, cb.minSx + 0.27, mcFloorY + 2.1, gz, silverAluMat);
     addBox(westFacadeGroup, 0.14, 0.32, 4.32, cb.minSx + 0.28, mcFloorY + 1.24, gz, frostedBandMat);
     for (const mz of [-2.18, -0.72, 0.72, 2.18]) {
-      addBox(westFacadeGroup, 0.16, 2.86, 0.07, cb.minSx + 0.28, mcFloorY + 1.44, gz + mz, silverAluMat);
+      addBox(westFacadeGroup, 0.16, storeH + 0.01, 0.07, cb.minSx + 0.28, mcFloorY + storeH * 0.5 + 0.015, gz + mz, silverAluMat);
     }
     // Blue UNIKOM round sticker on glass door panel
     const sticker = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.11, 12)), royalBlueBalconyMat);
@@ -806,7 +872,8 @@ export function buildUnikomMiracleCourtyard(
     westFacadeGroup.add(sticker);
   }
   // Dark tinted window bay on South-West corner + lush planter bed below it (Photo 11 left!)
-  addBox(westFacadeGroup, 0.14, 2.55, 3.6, cb.minSx + 0.24, mcFloorY + 1.46, -49.2, darkGlassMat);
+  // Head height aligned with the storefronts (2.42m), sill hidden behind the planter bed
+  addBox(westFacadeGroup, 0.14, 2.235, 3.6, cb.minSx + 0.24, mcFloorY + 1.3, -49.2, darkGlassMat);
   addPlanterStrip(westFacadeGroup, cb.minSx + 0.56, -51.4, cb.minSx + 0.56, -47.6, 8);
   // Stacked pairs of beige AC outdoor units beside the glass storefronts (Photo 11!)
   addAcUnit(westFacadeGroup, cb.minSx + 0.36, mcFloorY + 1.98, -51.6, Math.PI / 2);

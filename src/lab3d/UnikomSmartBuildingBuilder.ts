@@ -6,6 +6,10 @@ import {
   createCrossedBotanicalCardGeometry,
 } from './CourtyardVisualAssets';
 import { buildUnikomNorthNeighborBlock } from './UnikomNorthNeighborBuilder';
+import {
+  buildUnikomSmartBasement,
+  type SmartBasementCarSlot,
+} from './UnikomSmartBasementBuilder';
 
 const UNIKOM_NORTH_BILLBOARD_POSTER_URL = '/textures/unikom/poster_unikom_billboard.jpg';
 const UNIKOM_LION_MODEL_URL = '/models/unikom/lion-statue.glb';
@@ -19,6 +23,8 @@ export interface UnikomSmartBuildingOptions {
 export interface UnikomSmartBuildingHandle {
   group: THREE.Group;
   basementLight: THREE.PointLight;
+  basementLights: THREE.PointLight[];
+  smartBasementCarSlots: SmartBasementCarSlot[];
   update: (timeSec: number) => void;
   dispose: () => void;
 }
@@ -314,27 +320,7 @@ function createFineBonsaiFoliageTexture(): THREE.CanvasTexture | null {
   return configureRepeatTex(canvas, 2.4, 2.4, true);
 }
 
-/**
- * Yellow & black diagonal hazard stripes for underground basement parking columns & boom barrier arm.
- */
-function createBasementHazardTexture(): THREE.CanvasTexture | null {
-  const c = makeCanvas(256, 256);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-  ctx.fillStyle = '#eab308';
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = '#18181b';
-  for (let i = -256; i < 512; i += 64) {
-    ctx.beginPath();
-    ctx.moveTo(i, 256);
-    ctx.lineTo(i + 32, 256);
-    ctx.lineTo(i + 288, 0);
-    ctx.lineTo(i + 256, 0);
-    ctx.closePath();
-    ctx.fill();
-  }
-  return configureRepeatTex(canvas, 1.0, 1.0, true);
-}
+  // (Basement hazard stripes moved into UnikomSmartBasementBuilder.ts)
 
 /**
  * Vertically panel-seamed weathered travertine/grey concrete fascia for the bowed porte-cochere
@@ -769,39 +755,7 @@ function createLobbyMedallionTexture(): THREE.CanvasTexture | null {
   return configureClampTex(canvas);
 }
 
-/**
- * Helper for Image 4 right-side adjacent Bandung kiosk/shop signboards.
- */
-function createSmallSignTexture(
-  bg: string,
-  border: string,
-  line1: string,
-  line2: string,
-  c1 = '#ffffff',
-  c2 = '#fde047'
-): THREE.CanvasTexture | null {
-  const c = makeCanvas(512, 192);
-  if (!c) return null;
-  const { canvas, ctx } = c;
-
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 512, 192);
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(6, 6, 500, 180);
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = c1;
-  ctx.font = '900 44px "Segoe UI", Arial, sans-serif';
-  ctx.fillText(line1, 256, 72);
-
-  ctx.fillStyle = c2;
-  ctx.font = '800 28px Arial, sans-serif';
-  ctx.fillText(line2, 256, 134);
-
-  return configureClampTex(canvas);
-}
+  // (Basement sign textures moved into UnikomSmartBasementBuilder.ts)
 
 /**
  * Builds a smooth curved ribbon wall BufferGeometry bowing along +X across Z
@@ -969,7 +923,6 @@ export function buildUnikomSmartBuilding(
   const lobbyDrivewayTex = trackTex(createCurvedLobbyDrivewayTexture());
   const lobbyMedallionTex = trackTex(createLobbyMedallionTexture());
   const fineBonsaiTex = trackTex(createFineBonsaiFoliageTexture());
-  const basementHazardTex = trackTex(createBasementHazardTexture());
   const northBillboardTex = trackTex(createNorthUnikomBillboardTexture());
   const outTotemPanelSouthTex = trackTex(createOutTotemPanelTexture('right'));
   const outTotemPanelNorthTex = trackTex(createOutTotemPanelTexture('left'));
@@ -1199,13 +1152,13 @@ export function buildUnikomSmartBuilding(
       ctx.fillStyle = 'rgba(28, 30, 34, 0.28)';
       ctx.fillRect(x, 0, 3, 512);
     }
-    // Rich deep undercroft shadow darkening gradient entering the lowered underground portal (x = 420..820)
-    const shadeGrad = ctx.createLinearGradient(420, 0, 820, 0);
-    shadeGrad.addColorStop(0, 'rgba(8, 10, 14, 0)');
-    shadeGrad.addColorStop(0.45, 'rgba(8, 10, 14, 0.54)');
-    shadeGrad.addColorStop(1, 'rgba(8, 10, 14, 0.88)');
+    // Gentle shaded transition into the lit B1 Exit Gate hall (no opaque pitch-black dead-end!)
+    const shadeGrad = ctx.createLinearGradient(460, 0, 960, 0);
+    shadeGrad.addColorStop(0, 'rgba(14, 18, 24, 0)');
+    shadeGrad.addColorStop(0.5, 'rgba(14, 18, 24, 0.22)');
+    shadeGrad.addColorStop(1, 'rgba(14, 18, 24, 0.36)');
     ctx.fillStyle = shadeGrad;
-    ctx.fillRect(420, 0, 604, 512);
+    ctx.fillRect(460, 0, 564, 512);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -1254,9 +1207,6 @@ export function buildUnikomSmartBuilding(
   const bonsaiDarkMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0x86ab6a, 0.84));
   const bonsaiMidMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0x9ec47c, 0.82));
   const bonsaiLightMat = trackMat(createBotanicalFoliageMaterial(smartBotanicalLeafTex, 0xb6da8f, 0.8));
-  const basementConcreteMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.92, metalness: 0.04 })
-  );
   const rampRetainConcreteMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x9fa5ab, roughness: 0.91, metalness: 0.02 })
   );
@@ -1285,14 +1235,6 @@ export function buildUnikomSmartBuilding(
   const basementCeilingMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 0.94 })
   );
-  const basementHazardMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: basementHazardTex ?? undefined,
-      roughness: 0.55,
-      metalness: 0.08,
-    })
-  );
   const basementLampMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xf1f5f9,
@@ -1300,12 +1242,6 @@ export function buildUnikomSmartBuilding(
       emissiveIntensity: 1.25,
       roughness: 0.25,
     })
-  );
-  const basementPaintLineMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78 })
-  );
-  const basementYellowLineMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 })
   );
   const bougainvilleaMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xde6f58, roughness: 0.72 })
@@ -1988,115 +1924,15 @@ export function buildUnikomSmartBuilding(
   smartGroup.add(lobbyDrivewayGroup);
 
   // =========================================================================
-  // 2C. FULL 3D UNDERGROUND BASEMENT PARKING GARAGE (`UnikomSmartBasementGarage`)
-  //     Directly underneath Smart Building's South wing (x = -60.0..-75.5, z = -64.4..-76.2, floor at SW_Y - 2.65m!)
-  //     Connected seamlessly to Miracle's wide descending vehicle ramp (z = -62.08..-64.85)!
+  // 2C. FULL 1:1 3D UNDERGROUND B1 BASEMENT PARKING GARAGE (`UnikomSmartBasementGarage`)
+  //     Spans full 27.4m x 54.4m underneath Smart Building (sx = -86.0..-58.6, z = -118.8..-64.4),
+  //     connecting South IN ramp seamlessly through B1 hall (UNIKOM Canteen, Marble Lift Lobby,
+  //     Walkable Tiled Staircase, Rock Cliff Lightwell, Exit Barrier Gate Booth & 10 GLB cars)
+  //     directly out onto the North OUT ramp!
   // =========================================================================
-  const basementGarageGroup = new THREE.Group();
-  basementGarageGroup.name = 'UnikomSmartBasementGarage';
-  const bmFloorY = SW_Y - 2.65;
-  const bmCeilY = SW_Y + 0.36;
-  const bmWallMidY = (bmFloorY + bmCeilY) * 0.5;
-  const bmWallH = bmCeilY - bmFloorY;
-
-  // Poured dark-concrete basement garage floor slab & dim structural ceiling
-  addBox(basementGarageGroup, 15.6, 0.16, 12.0, -67.7, bmFloorY - 0.08, -70.4, basementConcreteMat);
-  addBox(basementGarageGroup, 15.6, 0.22, 12.0, -67.7, bmCeilY + 0.11, -70.4, basementCeilingMat);
-  // Concrete perimeter walls (East wall x = -60.0 from z = -66.45..-76.3 so z = -64.4..-66.45 stays OPEN for the widened 4.62m ramp portal!)
-  addBox(basementGarageGroup, 0.28, bmWallH, 9.85, -60.0, bmWallMidY, -71.375, basementWallMat);
-  addBox(basementGarageGroup, 0.28, bmWallH, 12.2, -75.5, bmWallMidY, -70.4, basementWallMat);
-  addBox(basementGarageGroup, 15.8, bmWallH, 0.28, -67.7, bmWallMidY, -76.3, basementWallMat);
-
-  // Structural concrete drop beams & 6 columns with yellow-and-black diagonal hazard corner guards
-  for (const bx of [-63.2, -68.0, -72.8]) {
-    addBox(basementGarageGroup, 0.42, 0.34, 11.8, bx, bmCeilY - 0.15, -70.4, basementWallMat);
-  }
-  for (const [cx, cz] of [
-    [-60.5, -68.4],
-    [-64.8, -68.4],
-    [-69.6, -68.4],
-    [-64.8, -71.6],
-    [-69.6, -71.6],
-    [-64.8, -75.6],
-  ] as const) {
-    addBox(basementGarageGroup, 0.52, bmWallH, 0.52, cx, bmWallMidY, cz, basementWallMat);
-    addBox(basementGarageGroup, 0.56, 1.05, 0.56, cx, bmFloorY + 0.62, cz, basementHazardMat);
-  }
-
-  // Painted white car parking bay stripes (6 full-size stalls along West wall + 2 along North wall) & yellow directional entry arrows!
-  for (const pz of [-68.2, -70.6, -73.0, -75.4]) {
-    addBox(basementGarageGroup, 5.1, 0.014, 0.1, -72.6, bmFloorY + 0.01, pz, basementPaintLineMat);
-  }
-  addBox(basementGarageGroup, 0.1, 0.014, 7.6, -70.05, bmFloorY + 0.01, -71.8, basementPaintLineMat);
-  // Yellow painted driving lane center dashes (recessed around the right-hand curve!)
-  for (const az of [-68.4, -70.8, -73.2, -75.2]) {
-    addBox(basementGarageGroup, 0.12, 0.014, 1.4, -65.2, bmFloorY + 0.01, az, basementYellowLineMat);
-  }
-  addBox(basementGarageGroup, 0.18, 0.014, 1.8, -62.8, bmFloorY + 0.01, -68.6, basementYellowLineMat);
-
-  // Automatic yellow-black parking barrier boom gate & compact ticket dispenser kiosk positioned past the 90° right turn (hidden from street view!)
-  addBox(basementGarageGroup, 0.34, 1.12, 0.38, -61.3, bmFloorY + 0.56, -68.5, unikomBlueMat);
-  addBox(basementGarageGroup, 0.06, 0.32, 0.24, -61.49, bmFloorY + 0.88, -68.5, basementLampMat);
-  const boomArm = addBox(basementGarageGroup, 2.35, 0.08, 0.08, -62.55, bmFloorY + 1.72, -68.5, basementHazardMat);
-  boomArm.rotation.z = 0.68;
-
-  // Illuminated interior basement sign ("PARKIR BASEMENT UNIKOM • MAKS 10 KM/JAM") mounted on North wall
-  const bmSignTex = trackTex(
-    createSmallSignTexture('#0f172a', '#facc15', 'PARKIR BASEMENT UNIKOM', 'MAKS 10 KM/JAM • TINGGI MAKS 2.2M', '#facc15', '#e2e8f0')
-  );
-  const bmSignMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: bmSignTex ?? undefined,
-      emissive: 0x334155,
-      emissiveIntensity: 0.4,
-      roughness: 0.4,
-    })
-  );
-  addBox(basementGarageGroup, 3.2, 0.82, 0.08, -67.5, bmFloorY + 2.35, -76.08, darkMetalMat);
-  const bmSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.08, 0.72)), bmSignMat);
-  bmSignFace.position.set(-67.5, bmFloorY + 2.35, -76.02);
-  basementGarageGroup.add(bmSignFace);
-
-  // Dim underground lighting: 6 cool-white glowing fluorescent ceiling strips + 1 subtle PointLight recessed past the right turn!
-  for (const [lx, lz] of [
-    [-62.6, -69.2],
-    [-67.6, -69.2],
-    [-72.4, -69.2],
-    [-62.6, -73.6],
-    [-67.6, -73.6],
-    [-72.4, -73.6],
-  ] as const) {
-    addBox(basementGarageGroup, 1.6, 0.06, 0.22, lx, bmCeilY - 0.06, lz, basementLampMat);
-  }
-  const bmLight = new THREE.PointLight(0xdbeafe, 1.5, 16, 2);
-  bmLight.name = 'UnikomSmartBasementLight';
-  bmLight.position.set(-67.2, bmCeilY - 0.35, -71.2);
-
-  // 2 neatly parked basement cars tucked inside deep West stalls (leaving wide 4.8m maneuvering aisle completely clear!)
-  const addBasementParkedCar = (cx: number, cz: number, colorHex: number) => {
-    const car = new THREE.Group();
-    car.position.set(cx, bmFloorY, cz);
-    const bodyMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.34, metalness: 0.38 })
-    );
-    addBox(car, 4.15, 0.62, 1.72, 0, 0.56, 0, bodyMat);
-    addBox(car, 2.05, 0.52, 1.5, -0.15, 1.1, 0, bodyMat);
-    addBox(car, 1.85, 0.42, 1.54, -0.15, 1.1, 0, sideTowerGlassMat);
-    for (const wx of [-1.25, 1.25]) {
-      for (const wz of [-0.82, 0.82]) {
-        const wheel = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10)), darkMetalMat);
-        wheel.rotation.x = Math.PI / 2;
-        wheel.position.set(wx, 0.31, wz);
-        car.add(wheel);
-      }
-    }
-    basementGarageGroup.add(car);
-  };
-  addBasementParkedCar(-72.4, -66.5, 0xcbd5e1);
-  addBasementParkedCar(-72.4, -71.7, 0x1e293b);
-
-  smartGroup.add(basementGarageGroup);
+  const smartBasement = buildUnikomSmartBasement({ groundY: SW_Y });
+  smartGroup.add(smartBasement.group);
+  const bmLight = smartBasement.basementLight;
 
   // =========================================================================
   // 3. POLISHED JET-BLACK GRANITE GROUND PODIUM (54.4m continuous & level: z = -64.4 .. -118.8, y = SW_Y + 0.44 .. SW_Y + 8.10!)
@@ -3467,11 +3303,10 @@ export function buildUnikomSmartBuilding(
   addBox(exitGateGroup, 0.11, gateH + 0.55, 0.11, gateW * 0.5 + 0.05, -0.22, 0, rampRetainConcreteMat);
   northExitGroup.add(exitGateGroup);
 
-  // Underground Dark Shadowed Basement Undercroft STRICTLY UNDERNEATH Smart Building (x = -58.2..-68.0, z = -112.2..-118.8, y = SW_Y - 2.68 .. SW_Y + 0.40)
-  // ZERO above-ground black box sticking out North past z = -118.8 — keeps z = -118.8..-122.4 100% OPEN TO BLUE SKY!
+  // Open ceiling soffit strictly underneath Smart Building North OUT ramp throat (x = -58.2..-68.0, z = -112.2..-118.8)
+  // West end at x = -68.0 stays 100% OPEN so vehicles drive seamlessly out of B1 Exit Gate onto the North OUT ramp!
   addBox(northExitGroup, 9.8, 0.14, 6.6, -63.1, SW_Y + 0.34, -115.5, basementCeilingMat);
-  addBox(northExitGroup, 0.28, 3.1, 6.64, -68.0, SW_Y - 1.13, -115.5, basementWallMat);
-  // Subtle recessed interior ceiling light far back inside left-curved underground undercroft
+  // Subtle recessed interior ceiling light inside North exit ramp undercroft
   addBox(northExitGroup, 1.2, 0.05, 0.2, -65.5, SW_Y + 0.22, -115.2, basementLampMat);
 
   // ONE Single Continuous Smooth Curved 2-Tone Left Retaining Wall running unbroken from sidewalk (-48.2) past Lion (-53.4) curving LEFT under building (-68.0) — ZERO choppy overlapping boxes!
@@ -3830,6 +3665,7 @@ export function buildUnikomSmartBuilding(
 
   const dispose = () => {
     disposed = true;
+    smartBasement.dispose();
     northNeighbor.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
@@ -3839,6 +3675,8 @@ export function buildUnikomSmartBuilding(
   return {
     group: smartGroup,
     basementLight: bmLight,
+    basementLights: smartBasement.basementLights,
+    smartBasementCarSlots: smartBasement.carSlots,
     update: updateSmartFlags,
     dispose,
   };

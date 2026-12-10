@@ -5,6 +5,7 @@ import {
   type MiracleCarSlot,
 } from './UnikomMiracleBuilder';
 import { buildUnikomSmartBuilding } from './UnikomSmartBuildingBuilder';
+import type { SmartBasementCarSlot } from './UnikomSmartBasementBuilder';
 
 export interface UnikomBuildingsOptions {
   groundY: number;
@@ -17,6 +18,8 @@ export interface UnikomBuildingsHandle {
   miracleGroup: THREE.Group;
   smartBuildingGroup: THREE.Group;
   basementLight: THREE.PointLight;
+  basementLights: THREE.PointLight[];
+  smartBasementCarSlots: SmartBasementCarSlot[];
   miracleCarSlots: MiracleCarSlot[];
   miracleBikeSlots: MiracleBikeSlot[];
   miracleExtraBikeSlots: MiracleBikeSlot[];
@@ -53,6 +56,8 @@ export function buildUnikomCampusBuildings(
     miracleGroup: miracleHandle.group,
     smartBuildingGroup: smartHandle.group,
     basementLight: smartHandle.basementLight,
+    basementLights: smartHandle.basementLights,
+    smartBasementCarSlots: smartHandle.smartBasementCarSlots,
     miracleCarSlots: miracleHandle.carSlots,
     miracleBikeSlots: miracleHandle.bikeSlots,
     miracleExtraBikeSlots: miracleHandle.extraBikeSlots,

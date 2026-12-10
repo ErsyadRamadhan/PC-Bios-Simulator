@@ -2270,8 +2270,12 @@ export function buildDagoToUnikomStreetCorridor(
     grassMat,
   });
   unikomBuildings.group.position.x = DIPATI_UKUR_SHIFT_X;
-  unikomBuildings.basementLight.position.x += DIPATI_UKUR_SHIFT_X;
-  unikomBuildings.basementLight.intensity = 0;
+  const basementLightBaseIntensities = unikomBuildings.basementLights.map((light) => {
+    light.position.x += DIPATI_UKUR_SHIFT_X;
+    const base = light.intensity;
+    light.intensity = 0;
+    return base;
+  });
   staticGroup.add(unikomBuildings.group);
 
   // =========================================================================
@@ -5317,6 +5321,18 @@ export function buildDagoToUnikomStreetCorridor(
       castShadow: false,
     });
   }
+  for (const bCar of unikomBuildings.smartBasementCarSlots) {
+    dynamicSubtrees.push(bCar.carRoot);
+    curbsideCarManager.registerSlot({
+      carRoot: bCar.carRoot,
+      fallbackGroup: bCar.fallbackGroup,
+      variant: bCar.variant,
+      bodyHex: bCar.bodyHex,
+      targetLength: bCar.targetLength,
+      castShadow: false,
+      drivable: true,
+    });
+  }
   for (const rCar of [
     ...oppositeSmartBlock.carSlots,
     ...richeeseFactory.carSlots,
@@ -5787,7 +5803,9 @@ export function buildDagoToUnikomStreetCorridor(
     renderDistance = 100
   ) => {
     if (!active) {
-      unikomBuildings.basementLight.intensity = 0;
+      for (let i = 0; i < unikomBuildings.basementLights.length; i += 1) {
+        unikomBuildings.basementLights[i].intensity = 0;
+      }
       return;
     }
     const clampedDt = Math.min(dtSec, 0.05);
@@ -5844,7 +5862,11 @@ export function buildDagoToUnikomStreetCorridor(
         if (child.visible !== near) child.visible = near;
       }
     }
-    unikomBuildings.basementLight.intensity = unikomBuildings.group.visible ? 1.5 : 0;
+    for (let i = 0; i < unikomBuildings.basementLights.length; i += 1) {
+      unikomBuildings.basementLights[i].intensity = unikomBuildings.group.visible
+        ? basementLightBaseIntensities[i]
+        : 0;
+    }
   };
 
   const dispose = () => {
@@ -5881,7 +5903,7 @@ export function buildDagoToUnikomStreetCorridor(
     dynamicGroup,
     dynamicSubtrees,
     culledBuildingGroups,
-    persistentLights: [unikomBuildings.basementLight],
+    persistentLights: [...unikomBuildings.basementLights],
     interactables,
     trafficAgents,
     assetsReady,

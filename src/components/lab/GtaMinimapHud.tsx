@@ -17,6 +17,7 @@ import { useMobileLayout } from '../../hooks/useMobileLayout';
 import type { WorldLocation } from '../../lab3d/betuahLayout';
 import {
   COURTYARD_RAMP_AND_CLASS_SHIFT_Z,
+  COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
   KAMPUS_DAGO_FRONT_SHIFT_Z,
 } from '../../lab3d/labLayout';
@@ -502,6 +503,15 @@ export function getMinimapZoneLabel(
   }
   if (x >= -29.8 + sx && x <= -13.2 && z >= -11.8 && z <= 3.4) {
     return 'UNIKOMMART (ALFAMART)';
+  }
+  if (x <= -56.0 + sx && z >= -122.0 && z <= -60.0 && y < COURTYARD_UPPER_Y + 0.5) {
+    if (x <= -78.0 + sx && z >= -87.0 && z <= -70.5) {
+      return 'UNIKOM CANTEEN · B1';
+    }
+    if (x <= -78.0 + sx && z >= -105.0 && z < -87.0) {
+      return 'LIFT & TANGGA B1 · UNIKOM';
+    }
+    return 'BASEMENT B1 · SMART BLDG';
   }
   if (x <= -47.0 + sx && z <= -25.0 && z >= -122.0) {
     return 'GEDUNG UNIKOM · SMART BLDG';

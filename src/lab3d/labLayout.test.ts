@@ -1225,11 +1225,11 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(insideBasementGarage).toEqual({ x: -66.0 + sx, z: -70.0 });
     expect(getCourtyardGroundY(-66.0 + sx, -70.0, basementFloorY)).toBeCloseTo(basementFloorY, 3);
 
-    // Underground West concrete wall stops player cleanly
+    // Underground West concrete wall stops player cleanly (expanded 27.4m B1 basement hall ends at sx = -85.8)
     const blockedBasementWest = resolvePlayerMovement(
-      -74.5 + sx,
+      -85.0 + sx,
       -69.0,
-      -75.8 + sx,
+      -86.2 + sx,
       -69.0,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
@@ -1237,7 +1237,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       [false, false, false, false],
       basementFloorY
     );
-    expect(blockedBasementWest.x).toBeGreaterThan(-75.2 + sx);
+    expect(blockedBasementWest.x).toBeGreaterThan(-85.8 + sx);
 
     // 3F. Walk smoothly along the 1-car-wide S-curved UNIKOM Smart Building lobby driveway (South entry -> Porte-Cochere -> North exit)
     const lobbySouthEntry = resolvePlayerMovement(-46.5 + sx, -66.9, -51.6 + sx, -67.35, PLAYER_RADIUS, LAB_COLLIDERS, true);
@@ -1479,12 +1479,12 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       resolvePlayerMovement(-1.6, 9.4, -1.6, 10.3, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, LAB_FLOOR_Y).z
     ).toBe(9.4);
 
-    // UNIKOM Smart Building basement colliders still work cleanly at underground depth
+    // UNIKOM Smart Building B1 basement perimeter wall colliders work cleanly at underground depth
     const sx = DIPATI_UKUR_SHIFT_X;
     const basementY = getCourtyardGroundY(-60.5 + sx, -63.15);
     expect(
-      resolvePlayerMovement(-74.5 + sx, -69.0, -75.8 + sx, -69.0, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, basementY).x
-    ).toBeGreaterThan(-75.2 + sx);
+      resolvePlayerMovement(-85.0 + sx, -69.0, -86.2 + sx, -69.0, PLAYER_RADIUS, LAB_COLLIDERS, true, wcClosed, basementY).x
+    ).toBeGreaterThan(-85.8 + sx);
   });
 
   it('keeps courtyard props, L2 classroom furniture, Warung SPG interior, SPG lot, Indomaret/Richeese forecourts, Halte TMB, and Angsana trees solid while keeping walkways clear', () => {

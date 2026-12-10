@@ -15,6 +15,24 @@ export const COURTYARD_SOUTH_OFFSET = 7.0;
 export const COURTYARD_RAMP_AND_CLASS_SHIFT_Z = 3.2;
 export const KAMPUS_DAGO_FRONT_SHIFT_Z = 2.0;
 export const DIPATI_UKUR_SHIFT_X = -3.0;
+/** Shared UNIKOM Smart Building B1 Underground Basement Parking coordinates (sx = worldX - DIPATI_UKUR_SHIFT_X). */
+export const UNIKOM_BASEMENT_FLOOR_OFFSET = -2.65;
+export const UNIKOM_BASEMENT_CEIL_OFFSET = 0.36;
+export const UNIKOM_BASEMENT_MIN_SX = -86.0;
+export const UNIKOM_BASEMENT_MAX_SX = -58.6;
+export const UNIKOM_BASEMENT_MIN_Z = -118.8;
+export const UNIKOM_BASEMENT_MAX_Z = -64.4;
+export const UNIKOM_BASEMENT_STAIR_BOUNDS = {
+  minSx: -85.7,
+  midLandingMaxSx: -84.0,
+  maxSx: -79.8,
+  topLandingMaxSx: -78.2,
+  lowerMinZ: -100.8,
+  lowerMaxZ: -98.2,
+  upperMinZ: -104.4,
+  upperMaxZ: -101.6,
+  midOffsetY: -1.25,
+} as const;
 export const COURTYARD_PARKING_EXTRA_DEPTH = 17.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
 export const COURTYARD_EAST_BUILDING_OFFSET = 2.6;
 export const COURTYARD_EAST_WING_Z_OFFSET = 15.0 + COURTYARD_RAMP_AND_CLASS_SHIFT_Z;
@@ -208,15 +226,60 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
   // Checked before ROOM_DEPTH cutoff because Jl. Dipati Ukur extends North to z = -116 past the Lab North wall.
   if (x <= -29.6 + DIPATI_UKUR_SHIFT_X) {
     const sx = x - DIPATI_UKUR_SHIFT_X;
-    // Deep 3D UNIKOM Smart Building Underground Basement Parking Garage floor (active once player descended Ramp #2 below surface!)
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const bmFloorY = swY + UNIKOM_BASEMENT_FLOOR_OFFSET;
+    // B1 Walkable Two-Tone Tiled Switchback Staircase (lower flight -> West mid-landing -> upper flight -> Ground Lobby landing)
     if (
-      sx >= -75.5 &&
-      sx <= -60.1 &&
-      z >= -76.2 &&
-      z <= -61.45 &&
-      (z >= -66.45 || currentGroundY < COURTYARD_UPPER_Y - 1.2)
+      sx >= UNIKOM_BASEMENT_STAIR_BOUNDS.minSx - 0.15 &&
+      sx <= UNIKOM_BASEMENT_STAIR_BOUNDS.maxSx + 0.2 &&
+      z >= UNIKOM_BASEMENT_STAIR_BOUNDS.upperMinZ - 0.1 &&
+      z <= UNIKOM_BASEMENT_STAIR_BOUNDS.lowerMaxZ + 0.1 &&
+      currentGroundY < COURTYARD_UPPER_Y + 0.25
     ) {
-      return COURTYARD_UPPER_Y + 0.08 - 2.65;
+      if (sx <= UNIKOM_BASEMENT_STAIR_BOUNDS.midLandingMaxSx) {
+        return swY + UNIKOM_BASEMENT_STAIR_BOUNDS.midOffsetY;
+      }
+      if (z >= UNIKOM_BASEMENT_STAIR_BOUNDS.lowerMinZ) {
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            (UNIKOM_BASEMENT_STAIR_BOUNDS.maxSx - sx) /
+              (UNIKOM_BASEMENT_STAIR_BOUNDS.maxSx - UNIKOM_BASEMENT_STAIR_BOUNDS.midLandingMaxSx)
+          )
+        );
+        return bmFloorY + t * (UNIKOM_BASEMENT_STAIR_BOUNDS.midOffsetY - UNIKOM_BASEMENT_FLOOR_OFFSET);
+      }
+      if (z <= UNIKOM_BASEMENT_STAIR_BOUNDS.upperMaxZ) {
+        const t = Math.max(
+          0,
+          Math.min(
+            1,
+            (sx - UNIKOM_BASEMENT_STAIR_BOUNDS.midLandingMaxSx) /
+              (UNIKOM_BASEMENT_STAIR_BOUNDS.maxSx - UNIKOM_BASEMENT_STAIR_BOUNDS.midLandingMaxSx)
+          )
+        );
+        return (
+          swY +
+          UNIKOM_BASEMENT_STAIR_BOUNDS.midOffsetY +
+          t * (0 - UNIKOM_BASEMENT_STAIR_BOUNDS.midOffsetY)
+        );
+      }
+    }
+    // Deep 3D UNIKOM Smart Building Underground B1 Basement Parking Hall floor (full 27.4m x 54.4m footprint)
+    const inBasementHall =
+      sx >= UNIKOM_BASEMENT_MIN_SX &&
+      sx <= UNIKOM_BASEMENT_MAX_SX &&
+      z >= UNIKOM_BASEMENT_MIN_Z &&
+      z <= UNIKOM_BASEMENT_MAX_Z;
+    const atSouthRampBottom = sx >= -66.0 && sx <= -59.5 && z >= -66.6 && z <= -61.45;
+    const atNorthRampBottom = sx >= -68.5 && sx <= -58.0 && z >= -118.8 && z <= -112.5;
+    if (
+      (inBasementHall && currentGroundY < COURTYARD_UPPER_Y - 1.35) ||
+      atSouthRampBottom ||
+      (atNorthRampBottom && currentGroundY < COURTYARD_UPPER_Y - 1.35)
+    ) {
+      return bmFloorY;
     }
     // Curved 2-tone stone/concrete retaining wall centerline separating widened Ramp #1 (South) and wide Ramp #2 (North)
     const uDiv = Math.max(0, Math.min(1, (-47.6 - sx) / 11.9));
@@ -225,13 +288,13 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
     // Ramp #1: Widened walkable Miracle right-side descending concrete basement ramp to recessed silver wrought-iron double gate (-1.75m)
     if (sx >= -60.4 && sx <= -47.2 && z > zDivider && z <= -56.0) {
       const t = Math.max(0, Math.min(1, (-47.2 - sx) / 12.95));
-      return COURTYARD_UPPER_Y + 0.08 - t * 1.75;
+      return swY - t * 1.75;
     }
     // Ramp #2: Walkable wide curved grooved concrete basement vehicle ramp funneling (-59.60..-66.55 -> -61.45..-66.20) down -2.65m!
     const zNorthRamp = -66.55 + Math.max(0, Math.min(1, (-47.15 - sx) / 12.7)) * 0.35;
     if (sx >= -60.2 && sx <= -47.2 && z >= zNorthRamp && z <= zDivider) {
       const t = Math.max(0, Math.min(1, (-47.15 - sx) / 12.7));
-      return COURTYARD_UPPER_Y + 0.08 - t * 2.65;
+      return swY - t * 2.65;
     }
     // North Basement OUT Ramp (widened right side -122.15 with generous pillar clearance, underground descent curving LEFT/+Z beneath Smart Building!)
     if (sx >= -68.0 && sx <= -47.2) {
@@ -243,10 +306,10 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       const zOutSouth = -116.25 + curveEase * 3.25;
       const zOutNorth = -122.15 + curveNorthEase * 3.45;
       if (z >= zOutNorth && z <= zOutSouth) {
-        if (sx >= -48.2) return COURTYARD_UPPER_Y + 0.08;
+        if (sx >= -48.2) return swY;
         const rampSlopeT = Math.max(0, Math.min(1, (-48.2 - sx) / 9.8));
         const smoothSlope = rampSlopeT * rampSlopeT * (3 - 2 * rampSlopeT);
-        return COURTYARD_UPPER_Y + 0.08 - smoothSlope * 2.625;
+        return swY - smoothSlope * 2.65;
       }
     }
     const onDipatiSidewalk =
@@ -689,9 +752,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     maxZ: -21.76,
   })),
   { id: 'warung-spg-kasir', minX: -61.95 + DIPATI_UKUR_SHIFT_X, maxX: -60.75 + DIPATI_UKUR_SHIFT_X, minZ: -22.86, maxZ: -22.14 },
-  { id: 'unikom-smart-building-front', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.6 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: -66.45 },
+  { id: 'unikom-smart-building-front', minX: -58.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.6 + DIPATI_UKUR_SHIFT_X, minZ: -115.6, maxZ: -66.45 },
   { id: 'unikom-smart-inner-garden-s', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -77.4, maxZ: -66.55 },
-  { id: 'unikom-smart-inner-garden-n', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -117.6, maxZ: -105.8 },
+  { id: 'unikom-smart-inner-garden-n', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -56.0 + DIPATI_UKUR_SHIFT_X, minZ: -115.6, maxZ: -105.8 },
   { id: 'unikom-miracle-building-front', minX: -59.6 + DIPATI_UKUR_SHIFT_X, maxX: -57.4 + DIPATI_UKUR_SHIFT_X, minZ: -56.0, maxZ: -23.2 },
   { id: 'unikom-miracle-bni-atm-kiosk', minX: -57.8 + DIPATI_UKUR_SHIFT_X, maxX: -52.2 + DIPATI_UKUR_SHIFT_X, minZ: -27.3, maxZ: -23.35 },
   // North of UNIKOM Smart Building (shifted -1.4m North): walkable Gang Kecil (z = -126.5..-124.5), 3-story Harald Barbershop & Eatery, Cuanki cart & inDrive gantry pillars
@@ -1173,6 +1236,14 @@ export const PARKED_CAR_COLLIDER_IDS: ReadonlySet<string> = new Set([
   'unikommart-parked-whitesuv',
   'basement-car-1',
   'basement-car-2',
+  'basement-car-3',
+  'basement-car-4',
+  'basement-car-5',
+  'basement-car-6',
+  'basement-car-7',
+  'basement-car-8',
+  'basement-car-9',
+  'basement-car-10',
 ]);
 
 function colliderPenetration(x: number, z: number, radius: number, c: AabbCollider2D): number {
@@ -1233,9 +1304,10 @@ function getActiveCollidersForGround(
   currentZ = 0
 ): readonly AabbCollider2D[] {
   const inUnikomBasement =
-    currentGroundY < COURTYARD_UPPER_Y - 1.9 &&
-    currentX < -45.0 + DIPATI_UKUR_SHIFT_X &&
-    currentZ < -50.0;
+    currentGroundY < COURTYARD_UPPER_Y - 1.35 &&
+    currentX < -46.0 + DIPATI_UKUR_SHIFT_X &&
+    currentZ >= -124.0 &&
+    currentZ <= -55.0;
   const base =
     colliders === LAB_COLLIDERS && currentGroundY >= 3.0
       ? LAB_COURTYARD_L2_COLLIDERS
@@ -1307,15 +1379,68 @@ export function findOverlappingParkedCarColliderIds(
  * When currentGroundY >= 3.0m on the UNIKOM East wing, switches automatically to L2 skybridge & classroom colliders.
  */
 export const LAB_BASEMENT_COLLIDERS: readonly AabbCollider2D[] = [
-  { id: 'basement-west-wall', minX: -76.0 + DIPATI_UKUR_SHIFT_X, maxX: -75.2 + DIPATI_UKUR_SHIFT_X, minZ: -76.6, maxZ: -61.8 },
-  { id: 'basement-north-wall', minX: -76.0 + DIPATI_UKUR_SHIFT_X, maxX: -59.5 + DIPATI_UKUR_SHIFT_X, minZ: -76.6, maxZ: -76.0 },
-  { id: 'basement-south-wall', minX: -76.0 + DIPATI_UKUR_SHIFT_X, maxX: -49.5 + DIPATI_UKUR_SHIFT_X, minZ: -62.2, maxZ: -61.75 },
-  { id: 'basement-curve-outer-sw', minX: -63.6 + DIPATI_UKUR_SHIFT_X, maxX: -59.8 + DIPATI_UKUR_SHIFT_X, minZ: -62.6, maxZ: -61.95 },
-  { id: 'basement-east-wall-north', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -59.6 + DIPATI_UKUR_SHIFT_X, minZ: -76.4, maxZ: -65.6 },
-  { id: 'basement-ramp-wall-north', minX: -60.2 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -66.05, maxZ: -65.55 },
-  { id: 'basement-ticket-kiosk', minX: -61.6 + DIPATI_UKUR_SHIFT_X, maxX: -61.0 + DIPATI_UKUR_SHIFT_X, minZ: -65.05, maxZ: -64.45 },
-  { id: 'basement-car-1', minX: -74.6 + DIPATI_UKUR_SHIFT_X, maxX: -70.2 + DIPATI_UKUR_SHIFT_X, minZ: -67.5, maxZ: -65.5 },
-  { id: 'basement-car-2', minX: -74.6 + DIPATI_UKUR_SHIFT_X, maxX: -70.2 + DIPATI_UKUR_SHIFT_X, minZ: -72.7, maxZ: -70.7 },
+  // Outer structural perimeter walls of full 27.4m x 54.4m UNIKOM Smart Building B1 Basement
+  { id: 'basement-west-wall', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -85.8 + DIPATI_UKUR_SHIFT_X, minZ: -119.0, maxZ: -64.2 },
+  { id: 'basement-north-wall', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -67.8 + DIPATI_UKUR_SHIFT_X, minZ: -119.1, maxZ: -118.6 },
+  { id: 'basement-south-wall-west', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -66.6 + DIPATI_UKUR_SHIFT_X, minZ: -64.6, maxZ: -64.15 },
+  { id: 'basement-east-wall-lightwell', minX: -58.95 + DIPATI_UKUR_SHIFT_X, maxX: -58.4 + DIPATI_UKUR_SHIFT_X, minZ: -112.5, maxZ: -66.45 },
+  // South IN ramp retaining side walls & curved guide wall
+  { id: 'basement-south-ramp-south-wall', minX: -65.9 + DIPATI_UKUR_SHIFT_X, maxX: -49.5 + DIPATI_UKUR_SHIFT_X, minZ: -62.2, maxZ: -61.65 },
+  { id: 'basement-south-ramp-north-wall', minX: -59.7 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -66.65, maxZ: -66.15 },
+  // Low gray concrete divider parapets (South IN ramp separator + North Exit viewing parapet)
+  { id: 'basement-south-ramp-parapet', minX: -66.9 + DIPATI_UKUR_SHIFT_X, maxX: -66.4 + DIPATI_UKUR_SHIFT_X, minZ: -72.8, maxZ: -69.2 },
+  { id: 'basement-north-exit-parapet', minX: -73.0 + DIPATI_UKUR_SHIFT_X, maxX: -61.8 + DIPATI_UKUR_SHIFT_X, minZ: -112.45, maxZ: -111.95 },
+  // North OUT ramp retaining walls & structural cantilever pillars (keeps z = -116.5..-113.2 exit drive lane open!)
+  { id: 'basement-north-ramp-north-wall', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -122.45, maxZ: -121.9 },
+  { id: 'basement-north-ramp-south-outer', minX: -58.2 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -116.35, maxZ: -115.8 },
+  { id: 'basement-north-ramp-pillar-front', minX: -58.96 + DIPATI_UKUR_SHIFT_X, maxX: -58.14 + DIPATI_UKUR_SHIFT_X, minZ: -118.06, maxZ: -117.24 },
+  { id: 'basement-north-ramp-pillar-rear', minX: -63.0 + DIPATI_UKUR_SHIFT_X, maxX: -62.2 + DIPATI_UKUR_SHIFT_X, minZ: -118.95, maxZ: -118.15 },
+  // B1 Exit Gate Booth: secondary lane closed barrier + attendant desk (main lane z = -116.4..-113.0 clear!)
+  { id: 'basement-exit-gate-booth', minX: -71.8 + DIPATI_UKUR_SHIFT_X, maxX: -68.6 + DIPATI_UKUR_SHIFT_X, minZ: -118.6, maxZ: -116.75 },
+  // Central structural column grid (0.78m x 0.78m two-tone pillars with yellow-black corner guards)
+  ...([
+    [-67.8, -70.5],
+    [-67.8, -78.0],
+    [-67.8, -85.5],
+    [-67.8, -96.5],
+    [-67.8, -104.0],
+    [-67.8, -112.0],
+    [-73.2, -70.5],
+    [-73.2, -78.0],
+    [-73.2, -85.5],
+    [-73.2, -96.5],
+    [-73.2, -104.0],
+    [-73.2, -112.0],
+  ] as const).map(([cx, cz], idx) => ({
+    id: `basement-col-${idx + 1}`,
+    minX: cx - 0.4 + DIPATI_UKUR_SHIFT_X,
+    maxX: cx + 0.4 + DIPATI_UKUR_SHIFT_X,
+    minZ: cz - 0.4,
+    maxZ: cz + 0.4,
+  })),
+  // Glass-fronted walk-in UNIKOM Canteen (open 2.8m entrance at z = -76.0..-73.2!)
+  { id: 'basement-canteen-front-south', minX: -80.2 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -73.2, maxZ: -70.8 },
+  { id: 'basement-canteen-front-north', minX: -80.2 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -86.6, maxZ: -76.0 },
+  { id: 'basement-canteen-wall-south', minX: -86.0 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -71.05, maxZ: -70.65 },
+  { id: 'basement-canteen-wall-north', minX: -86.0 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -86.8, maxZ: -86.4 },
+  { id: 'basement-canteen-rear-counter', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -84.2 + DIPATI_UKUR_SHIFT_X, minZ: -86.4, maxZ: -71.0 },
+  // Marble Elevator Lobby core (LIFT 4 & LIFT 5 recessed at sx = -80.6 so lobby alcove is walkable!)
+  { id: 'basement-lift-lobby-core', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -80.6 + DIPATI_UKUR_SHIFT_X, minZ: -97.6, maxZ: -88.0 },
+  // Walkable Two-Tone Tiled Switchback Staircase outer walls & center handrail spine
+  { id: 'basement-stair-wall-south', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -98.2, maxZ: -97.85 },
+  { id: 'basement-stair-wall-north', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -104.75, maxZ: -104.4 },
+  { id: 'basement-stair-center-rail', minX: -84.0 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -101.55, maxZ: -100.85 },
+  // 10 Drivable & Crashable B1 Parked Cars (strictly inside sx = -85.4..-68.3, zero overlap with surface colliders!)
+  { id: 'basement-car-1', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -81.4, maxZ: -79.4 },
+  { id: 'basement-car-2', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -84.1, maxZ: -82.1 },
+  { id: 'basement-car-3', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -89.2, maxZ: -87.2 },
+  { id: 'basement-car-4', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -100.0, maxZ: -98.0 },
+  { id: 'basement-car-5', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -102.6, maxZ: -100.6 },
+  { id: 'basement-car-6', minX: -72.7 + DIPATI_UKUR_SHIFT_X, maxX: -68.3 + DIPATI_UKUR_SHIFT_X, minZ: -107.4, maxZ: -105.4 },
+  { id: 'basement-car-7', minX: -85.4 + DIPATI_UKUR_SHIFT_X, maxX: -81.0 + DIPATI_UKUR_SHIFT_X, minZ: -108.2, maxZ: -106.2 },
+  { id: 'basement-car-8', minX: -85.4 + DIPATI_UKUR_SHIFT_X, maxX: -81.0 + DIPATI_UKUR_SHIFT_X, minZ: -111.1, maxZ: -109.1 },
+  { id: 'basement-car-9', minX: -85.4 + DIPATI_UKUR_SHIFT_X, maxX: -81.0 + DIPATI_UKUR_SHIFT_X, minZ: -114.0, maxZ: -112.0 },
+  { id: 'basement-car-10', minX: -85.4 + DIPATI_UKUR_SHIFT_X, maxX: -81.0 + DIPATI_UKUR_SHIFT_X, minZ: -116.9, maxZ: -114.9 },
 ];
 
 export function resolvePlayerMovement(

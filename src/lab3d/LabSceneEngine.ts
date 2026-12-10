@@ -5190,7 +5190,7 @@ export class LabSceneEngine {
           labActions.setActiveLocationZone('BETUAH');
         }
       } else {
-        const currentGroundY = Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT);
+        const currentGroundY = Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT);
         const prevX = this.playerPos.x;
         const prevZ = this.playerPos.z;
         const takenCarsSkip = getTakenCarColliderIds();
@@ -5333,7 +5333,7 @@ export class LabSceneEngine {
       }
     } else if (!isInsideSeamlessBetuahZone(this.playerPos.x, this.playerPos.z)) {
       // Keep smoothly settling vertical ground height & solid traffic push-out even when standing still
-      const currentGroundY = Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT);
+      const currentGroundY = Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT);
       const trafficHitRes = this.courtyardHandle?.resolveTrafficCollision(
         this.playerPos.x,
         this.playerPos.z,
@@ -6206,7 +6206,7 @@ export class LabSceneEngine {
       heightFactor = entry.heightFactor;
       sourceParkedId = entry.id;
       id = entry.id;
-      const mountGroundY = getCourtyardGroundY(carX, carZ, Math.max(0, carY));
+      const mountGroundY = getCourtyardGroundY(carX, carZ, carY);
       const extraColliderIds = findOverlappingParkedCarColliderIds(carX, carZ, mountGroundY, 0.35);
       const preExistingImpacts = getParkedCarRecordedImpacts(entry.id);
       setParkedCarTaken(entry.id, true, extraColliderIds);
@@ -6239,7 +6239,7 @@ export class LabSceneEngine {
     }
 
     const preMountPos = { x: this.playerPos.x, z: this.playerPos.z };
-    const groundY = getCourtyardGroundY(carX, carZ, Math.max(0, carY));
+    const groundY = getCourtyardGroundY(carX, carZ, carY);
 
     // Gently depenetrate if the parked car was visually placed grazing a curb or planter
     const mountSkipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
@@ -6529,6 +6529,7 @@ export class LabSceneEngine {
 
         for (let i = 0; i < this.reParkedCars.length; i += 1) {
           const pc = this.reParkedCars[i];
+          if (Math.abs(pc.y - car.groundY) > 1.8) continue;
           const pcMetrics = getCarMetrics(pc.variant);
           const pcHalfLength = pc.targetLength ? pc.targetLength * 0.49 : pcMetrics.halfLength;
           const obbRes = resolveCarObbVsObb(
@@ -9473,7 +9474,7 @@ export class LabSceneEngine {
           lab.hitsRadioStation,
           {
             x: this.playerPos.x,
-            groundY: Math.max(LAB_FLOOR_Y, this.playerPos.y - PLAYER_EYE_HEIGHT),
+            groundY: Math.max(-4.5, this.playerPos.y - PLAYER_EYE_HEIGHT),
             z: this.playerPos.z,
             isRagdoll: this.ragdollTimerSec > 0 || lab.playerWasted,
             inVehicle: Boolean(this.activeCar || this.activeBike),

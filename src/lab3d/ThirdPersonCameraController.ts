@@ -16,11 +16,15 @@ import {
   type WorldLocation,
 } from './betuahLayout';
 import {
+  COURTYARD_UPPER_Y,
   COURTYARD_WC_DOOR_COLLIDERS,
+  DIPATI_UKUR_SHIFT_X,
+  LAB_BASEMENT_COLLIDERS,
   LAB_COLLIDERS,
   LAB_COLLIDERS_DOOR_OPEN,
   LAB_FLOOR_Y,
   ROOM_HEIGHT,
+  UNIKOM_BASEMENT_CEIL_OFFSET,
   getCourtyardGroundY,
   type AabbCollider2D,
 } from './labLayout';
@@ -101,6 +105,13 @@ const LAB_CAMERA_COLLIDERS: readonly AabbCollider2D[] = LAB_COLLIDERS.filter(
 );
 const LAB_CAMERA_COLLIDERS_DOOR_OPEN: readonly AabbCollider2D[] = LAB_COLLIDERS_DOOR_OPEN.filter(
   (c) => !isLowFurnitureCollider(c.id)
+);
+const LAB_BASEMENT_CAMERA_COLLIDERS: readonly AabbCollider2D[] = LAB_BASEMENT_COLLIDERS.filter(
+  (c) =>
+    !isLowFurnitureCollider(c.id) &&
+    !c.id.startsWith('basement-car-') &&
+    !c.id.includes('parapet') &&
+    !c.id.includes('stair-center-rail')
 );
 
 /**
@@ -411,9 +422,16 @@ export class ThirdPersonCameraController {
     let bestT = 1;
 
     if (ctx.location === 'LAB') {
-      const baseColliders = ctx.glassDoorOpen
-        ? LAB_CAMERA_COLLIDERS_DOOR_OPEN
-        : LAB_CAMERA_COLLIDERS;
+      const inUnikomBasement =
+        oy < COURTYARD_UPPER_Y - 0.05 &&
+        ox < -46.0 + DIPATI_UKUR_SHIFT_X &&
+        oz >= -124.0 &&
+        oz <= -55.0;
+      const baseColliders = inUnikomBasement
+        ? LAB_BASEMENT_CAMERA_COLLIDERS
+        : ctx.glassDoorOpen
+          ? LAB_CAMERA_COLLIDERS_DOOR_OPEN
+          : LAB_CAMERA_COLLIDERS;
       for (let i = 0; i < baseColliders.length; i += 1) {
         const hitT = intersectSegmentAabb2D(
           ox,
@@ -425,53 +443,62 @@ export class ThirdPersonCameraController {
         );
         if (hitT < bestT) bestT = hitT;
       }
-      // Also respect closed UNIKOM Courtyard WC doors
-      for (let i = 0; i < COURTYARD_WC_DOOR_COLLIDERS.length; i += 1) {
-        if (ctx.courtyardWcDoorsOpen[i]) continue;
-        const hitT = intersectSegmentAabb2D(
-          ox,
-          oz,
-          dx,
-          dz,
-          COURTYARD_WC_DOOR_COLLIDERS[i],
-          CAMERA_COLLISION_PADDING
+      if (!inUnikomBasement) {
+        // Also respect closed UNIKOM Courtyard WC doors
+        for (let i = 0; i < COURTYARD_WC_DOOR_COLLIDERS.length; i += 1) {
+          if (ctx.courtyardWcDoorsOpen[i]) continue;
+          const hitT = intersectSegmentAabb2D(
+            ox,
+            oz,
+            dx,
+            dz,
+            COURTYARD_WC_DOOR_COLLIDERS[i],
+            CAMERA_COLLISION_PADDING
+          );
+          if (hitT < bestT) bestT = hitT;
+        }
+
+        // Bandung Dago–Dipati Ukur city buildings & outer roadblocks (O(1) spatial hash lookup)
+        const bandungCols = queryBandungCollidersNear(
+          (ox + tx) * 0.5,
+          (oz + tz) * 0.5,
+          Math.hypot(dx, dz) * 0.5 + 14
         );
-        if (hitT < bestT) bestT = hitT;
+        for (let i = 0; i < bandungCols.length; i += 1) {
+          const hitT = intersectSegmentAabb2D(
+            ox,
+            oz,
+            dx,
+            dz,
+            bandungCols[i],
+            CAMERA_COLLISION_PADDING
+          );
+          if (hitT < bestT) bestT = hitT;
+        }
       }
 
-      // Bandung Dago–Dipati Ukur city buildings & outer roadblocks (O(1) spatial hash lookup)
-      const bandungCols = queryBandungCollidersNear(
-        (ox + tx) * 0.5,
-        (oz + tz) * 0.5,
-        Math.hypot(dx, dz) * 0.5 + 14
-      );
-      for (let i = 0; i < bandungCols.length; i += 1) {
-        const hitT = intersectSegmentAabb2D(
-          ox,
-          oz,
-          dx,
-          dz,
-          bandungCols[i],
-          CAMERA_COLLISION_PADDING
-        );
-        if (hitT < bestT) bestT = hitT;
-      }
-
-      // Lab classroom ceiling clamp
+      // Lab classroom & UNIKOM B1 basement ceiling clamp
       if (ctx.playerInLabRoom && dy > 1e-6) {
         const maxCeilY = LAB_FLOOR_Y + ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
         if (oy < maxCeilY && ty > maxCeilY) {
           bestT = Math.min(bestT, (maxCeilY - oy) / dy);
         }
+      } else if (inUnikomBasement && ox <= -58.2 + DIPATI_UKUR_SHIFT_X && dy > 1e-6) {
+        const maxBmCeilY =
+          COURTYARD_UPPER_Y + 0.08 + UNIKOM_BASEMENT_CEIL_OFFSET - CAMERA_CEILING_CLEARANCE;
+        if (oy < maxBmCeilY && ty > maxBmCeilY) {
+          bestT = Math.min(bestT, (maxBmCeilY - oy) / dy);
+        }
       }
 
-      // Ground/Tanjakan floor clearance sample along the ray
+      // Ground/Tanjakan/Basement floor clearance sample along the ray
+      const sampleRefGroundY = inUnikomBasement ? oy - 1.5 : 0;
       for (let s = 1; s <= 4; s += 1) {
         const frac = (s / 4) * bestT;
         const sx = ox + dx * frac;
         const sy = oy + dy * frac;
         const sz = oz + dz * frac;
-        const minGroundY = getCourtyardGroundY(sx, sz) + CAMERA_GROUND_CLEARANCE;
+        const minGroundY = getCourtyardGroundY(sx, sz, sampleRefGroundY) + CAMERA_GROUND_CLEARANCE;
         if (sy < minGroundY && dy < -1e-6) {
           const groundT = Math.max(0, (minGroundY - oy) / dy);
           if (groundT < bestT) bestT = groundT;
@@ -591,11 +618,22 @@ export class ThirdPersonCameraController {
 
   private clampFinalVerticalBounds(pos: THREE.Vector3, ctx: CameraCollisionContext): void {
     if (ctx.location === 'LAB') {
-      const minY = getCourtyardGroundY(pos.x, pos.z) + CAMERA_GROUND_CLEARANCE;
+      const inUnikomBasement =
+        pos.x <= -58.2 + DIPATI_UKUR_SHIFT_X &&
+        pos.z >= -119.0 &&
+        pos.z <= -64.0 &&
+        pos.y < COURTYARD_UPPER_Y + 0.55;
+      const minY =
+        getCourtyardGroundY(pos.x, pos.z, inUnikomBasement ? pos.y - 1.5 : 0) +
+        CAMERA_GROUND_CLEARANCE;
       if (pos.y < minY) pos.y = minY;
       if (ctx.playerInLabRoom) {
         const maxY = LAB_FLOOR_Y + ROOM_HEIGHT - CAMERA_CEILING_CLEARANCE;
         if (pos.y > maxY) pos.y = maxY;
+      } else if (inUnikomBasement) {
+        const maxBmY =
+          COURTYARD_UPPER_Y + 0.08 + UNIKOM_BASEMENT_CEIL_OFFSET - CAMERA_CEILING_CLEARANCE;
+        if (pos.y > maxBmY) pos.y = maxBmY;
       }
     } else {
       const lp = worldToBetuah(pos.x, pos.y, pos.z);

@@ -4762,7 +4762,8 @@ export class LabSceneEngine {
       },
       {
         name: 'Warmindo Betuah',
-        visible: Boolean(this.betuahHandle?.group.visible),
+        // Distance culling hides Betuah's children via setGeometryVisible; the root group itself stays visible.
+        visible: Boolean(this.betuahHandle?.group.visible && this.betuahHandle.isGeometryVisible()),
         detail: this.betuahHandle
           ? this.perfBetuahBuildMs !== null
             ? `${this.perfBetuahBuildMs.toFixed(0)}ms`

@@ -1050,13 +1050,13 @@ export function buildDagoToUnikomStreetCorridor(
 
   // =========================================================================
   // 3. STRAIGHT JL. DIPATI UKUR ROADWAY, SIDEWALKS, KANSTIN & ZEBRA CROSSINGS
-  //    (x = -38.5 center, z = -120 .. +86 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â turning RIGHT (-Z) from Kampus Dago gate goes ~72m straight to UNIKOM!)
+  //    (x = -38.5 center, z = -120 .. +86 — turning RIGHT (-Z) from Kampus Dago gate goes ~72m straight to UNIKOM!)
   // =========================================================================
   const roadGroup = new THREE.Group();
   roadGroup.name = 'JlDipatiUkurStraightCorridor';
   roadGroup.position.x = DIPATI_UKUR_SHIFT_X;
 
-  // Main straight Jl. Dipati Ukur asphalt (1:1 human-calibrated 12.80m wide: x = -44.90..-32.10, z = -282..+86 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â 140m North past UNIKOM to Rumah Makan Betuah!)
+  // Main straight Jl. Dipati Ukur asphalt (1:1 human-calibrated 12.80m wide: x = -44.90..-32.10, z = -282..+86 — 140m North past UNIKOM to Rumah Makan Betuah!)
   addBox(roadGroup, 12.8, 0.16, 368.0, -38.5, Y - 0.08, -98.0, asphaltMat, 'JlDipatiUkurAsphaltDeck');
 
   // Split earth/urban ground skirts strictly OUTSIDE Lab (-8..+7.5), Lower Courtyard (z: 7.5..62.5, x > -25.5),
@@ -1381,7 +1381,7 @@ export function buildDagoToUnikomStreetCorridor(
   addBox(roadGroup, 0.3, 0.014, 154.3 + KZ, -30.95, SW_Y + 0.008, -37.15 + KZ * 0.5, tactileYellowMat);
   addBox(roadGroup, 0.3, 0.014, 32.0, -30.95, SW_Y + 0.008, 66.6 + KZ, tactileYellowMat);
 
-  // Roadside steel drainage grates (selokan Bandung) every 14m ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â skip UNIKOM entrance drop-curb, Warmindo Betuah lot & Jl. Raden Patah junction mouth!
+  // Roadside steel drainage grates (selokan Bandung) every 14m — skip UNIKOM entrance drop-curb, Warmindo Betuah lot & Jl. Raden Patah junction mouth!
   for (let gz = -270; gz <= 78; gz += 14) {
     if (gz >= 40 + KZ && gz <= 51 + KZ) continue;
     if (!(gz >= -124.5 && gz <= -114.0)) {
@@ -1800,7 +1800,7 @@ export function buildDagoToUnikomStreetCorridor(
       signBg: '#1e293b',
       signBorder: '#facc15',
       line1: 'CHAMPIONSHIP MOTOR',
-      line2: 'BAN MIZZLE ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ PARTS & SERVIS',
+      line2: 'BAN MIZZLE • PARTS & SERVIS',
     },
   ];
   westRukos.forEach((spec) => buildBandungShophouse(westBuildings, spec));
@@ -2265,7 +2265,7 @@ export function buildDagoToUnikomStreetCorridor(
 
   // =========================================================================
   // 6. MASSIVE UNIKOM GEDUNG COMPLEX ON RIGHT/WEST SIDE OF JL. DIPATI UKUR
-  //    (z = -26 .. -106, x = -47.2 .. -94 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â 1:1 photo-matched Miracle + Smart Building)
+  //    (z = -26 .. -106, x = -47.2 .. -94 — 1:1 photo-matched Miracle + Smart Building)
   // =========================================================================
   const unikomBuildings = buildUnikomCampusBuildings({
     groundY: SW_Y,
@@ -2310,12 +2310,12 @@ export function buildDagoToUnikomStreetCorridor(
   const heritageHouses = buildDipatiUkurHeritageHouses({ groundY: SW_Y });
   eastBuildings.add(heritageHouses.group);
 
-  // 1:1 Photo-matched "BADAN GIZI NASIONAL ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â SPPG LEBAK GEDE" (Jl. Dipatiukur No. 93A) directly across from UNIKOM Miracle "NO SMOKING" bay!
+  // 1:1 Photo-matched "BADAN GIZI NASIONAL — SPPG LEBAK GEDE" (Jl. Dipatiukur No. 93A) directly across from UNIKOM Miracle "NO SMOKING" bay!
   const sppgLebakGede = buildSppgLebakGedeBuilding({ groundY: SW_Y });
   eastBuildings.add(sppgLebakGede.group);
 
   // 1:1 Photo-matched Opposite Smart Building Commercial Block (Jl. Dipati Ukur No. 89-93, z = -104.2 .. -67.2):
-  // Bhinneka Shuttle Blue Diagonal Building + Circle K & K-Korner Pylon + CAFE & BILLIARD / FÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³rklik 3-Story Glass Pavilion + Gerobaks!
+  // Bhinneka Shuttle Blue Diagonal Building + Circle K & K-Korner Pylon + CAFE & BILLIARD / Fórklik 3-Story Glass Pavilion + Gerobaks!
   // Keeps exact root name 'DipatiUkurOppositeWhiteHall' for labLayout.test.ts!
   const oppositeSmartBlock = buildDipatiUkurOppositeSmartBlock({ groundY: SW_Y });
   oppositeSmartBlock.group.position.x = DIPATI_UKUR_SHIFT_X;
@@ -2610,11 +2610,11 @@ export function buildDagoToUnikomStreetCorridor(
 
   // =========================================================================
   // 2 PHOTO-EXACT 1:1 BANDUNG GEROBAKS DIRECTLY ACROSS FROM WARUNG NASI SPG (East sidewalk z = -25..-19):
-  //   1) "SATE SOTO AYAM S SURAMADU ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â CAK MAMMAT" (z = -20.1, weathered blue/silver tarp + wraparound spanduk + grill + fan + stools)
+  //   1) "SATE SOTO AYAM S SURAMADU — CAK MAMMAT" (z = -20.1, weathered blue/silver tarp + wraparound spanduk + grill + fan + stools)
   //   2) "HOKIEE BASO TAHU IKAN BATAGOR" (z = -24.1, wood + 3 brushed zinc panels + open glass etalase + batagor/siomay + dandang + recycled banner roof)
   // =========================================================================
 
-  // --- GEROBAK 1: SATE SOTO AYAM S SURAMADU ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â CAK MAMMAT (x = -31.15, z = -20.1) ---
+  // --- GEROBAK 1: SATE SOTO AYAM S SURAMADU — CAK MAMMAT (x = -31.15, z = -20.1) ---
   const cakMammatGroup = new THREE.Group();
   cakMammatGroup.name = 'DipatiUkurGerobakCakMammat';
   cakMammatGroup.position.set(-31.15 + DIPATI_UKUR_SHIFT_X, SW_Y, -20.1);
@@ -2707,12 +2707,12 @@ export function buildDagoToUnikomStreetCorridor(
     ctx.textAlign = 'left';
     ctx.fillStyle = '#18181b';
     ctx.font = '900 30px system-ui, sans-serif';
-    ctx.fillText('ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ SATE AYAM + ASIN PEDAS', 22, 232);
-    ctx.fillText('ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ SATE SAPI', 22, 274);
+    ctx.fillText('• SATE AYAM + ASIN PEDAS', 22, 232);
+    ctx.fillText('• SATE SAPI', 22, 274);
 
     // Right menu items
-    ctx.fillText('ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ SATE KAMBING', 692, 232);
-    ctx.fillText('ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ SOTO AYAM', 692, 278);
+    ctx.fillText('• SATE KAMBING', 692, 232);
+    ctx.fillText('• SOTO AYAM', 692, 278);
 
     // Center tilted soft coral-red "TERIMA PESANAN" oval badge
     ctx.save();
@@ -3165,7 +3165,7 @@ export function buildDagoToUnikomStreetCorridor(
     ctx.font = '600 16px system-ui, sans-serif';
     ctx.fillStyle = '#334155';
     ctx.fillText('Jl. Wastukencana No. 27, Babakan Ciamis', 0, 20);
-    ctx.fillText('Sabtu ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ 09.00 - 11.30 WIB', 0, 58);
+    ctx.fillText('Sabtu • 09.00 - 11.30 WIB', 0, 58);
     ctx.restore();
     return trackTex(configureTex(canvas, 1, 1, false));
   })();
@@ -3699,7 +3699,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Right (South) graffiti wall flush against SPPG North edge (z = -59.05) + fat pillar + yellow "Iga & Gepuk" board
   addBox(alleyGroup, 0.88, 2.85, 0.72, -28.9, SW_Y + 1.425, -59.38, alleyPlainConcreteMat, undefined, true);
   addBox(alleyGroup, 14.0, 2.55, 0.24, -21.4, SW_Y + 1.275, -59.1, graffitiWallMat, undefined, true);
-  const igaMat = makeSignMat('#facc15', '#7c2d12', 'Iga & Gepuk', 'BAKAR ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ GORENG', '#b91c1c', '#1f2937', 384, 192);
+  const igaMat = makeSignMat('#facc15', '#7c2d12', 'Iga & Gepuk', 'BAKAR • GORENG', '#b91c1c', '#1f2937', 384, 192);
   addBox(alleyGroup, 0.08, 1.12, 1.12, -29.38, SW_Y + 2.95, -59.62, darkSlateMat);
   const igaFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.06, 1.06)), igaMat);
   igaFace.position.set(-29.43, SW_Y + 2.95, -59.62);
@@ -4213,7 +4213,7 @@ export function buildDagoToUnikomStreetCorridor(
     })
   );
 
-  // Main weathered dark-grey galvanized steel utility pole (-46.35, -137.15) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ZERO bright white paint or zebra bands!
+  // Main weathered dark-grey galvanized steel utility pole (-46.35, -137.15) — ZERO bright white paint or zebra bands!
   const mainNspPole = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.095, 0.125, 9.2, 10)),
     weatheredNspPoleMat
@@ -4424,14 +4424,14 @@ export function buildDagoToUnikomStreetCorridor(
     new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.1 })
   );
 
-  // 1) Plang Nama Jalan Hijau Khas Indonesia ("JL. DIPATI UKUR / KEC. COBLONG ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ BANDUNG")
+  // 1) Plang Nama Jalan Hijau Khas Indonesia ("JL. DIPATI UKUR / KEC. COBLONG • BANDUNG")
   const streetNameGroup = new THREE.Group();
   streetNameGroup.name = 'DipatiUkurStreetNameSigns';
   const streetNameMat = makeSignMat(
     '#15803d',
     '#ffffff',
     'JL. DIPATI UKUR',
-    'KEC. COBLONG ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ BANDUNG',
+    'KEC. COBLONG • BANDUNG',
     '#ffffff',
     '#dcfce7',
     512,
@@ -4492,7 +4492,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Distant North Jl. Dipati Ukur Horizon Vista (eliminates empty void past z = -120; overhead billboard + muted building silhouettes)
   const northHorizon = new THREE.Group();
   northHorizon.name = 'DipatiUkurNorthHorizonVista';
-  // 1:1 Overhead Bando / Gantry Billboard spanning Jl. Dipati Ukur right North of Harald Barbershop (z = -136.0 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â shifted -1.4m North with Harald!)
+  // 1:1 Overhead Bando / Gantry Billboard spanning Jl. Dipati Ukur right North of Harald Barbershop (z = -136.0 — shifted -1.4m North with Harald!)
   const inDriveGantry = new THREE.Group();
   inDriveGantry.name = 'DipatiUkurInDriveOverheadBillboard';
   const gantryZ = -136.0;
@@ -4668,7 +4668,7 @@ export function buildDagoToUnikomStreetCorridor(
     addBox(inDriveGantry, 0.42, 0.14, 0.26, fx, SW_Y + 11.28, gantryZ + 1.68, darkSlateMat);
   }
 
-  // West Gantry Pillar Mounted Signs (facing South toward UNIKOM ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â Photos 1, 4, 5!)
+  // West Gantry Pillar Mounted Signs (facing South toward UNIKOM — Photos 1, 4, 5!)
   // 1) Upper blue quote board: "Pacarmu mungkin gak setia, tapi tukang cukur selalu ada untuk kamu!"
   const haraldQuoteTex = (() => {
     const res = makeCanvas(512, 256);
@@ -4697,7 +4697,7 @@ export function buildDagoToUnikomStreetCorridor(
   quoteFace.position.set(-46.85, SW_Y + 6.55, gantryZ + 0.92);
   inDriveGantry.add(quoteFace);
 
-  // 2) Lower royal-blue framed "H / HARALD BARBERSHOP ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ Jl. Dipatiukur No. 100, Bandung"
+  // 2) Lower royal-blue framed "H / HARALD BARBERSHOP • Jl. Dipatiukur No. 100, Bandung"
   const haraldPillarTex = (() => {
     const res = makeCanvas(512, 384);
     if (!res) return null;
@@ -4836,7 +4836,7 @@ export function buildDagoToUnikomStreetCorridor(
 
   northHorizon.add(inDriveGantry);
 
-  // Distant North Jl. Dipati Ukur Horizon Vista past Halte TMB (z = -182 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â keeps Richeese & Indomaret forecourts 100% unobstructed!)
+  // Distant North Jl. Dipati Ukur Horizon Vista past Halte TMB (z = -182 — keeps Richeese & Indomaret forecourts 100% unobstructed!)
   // 1:1 Realistic 2-Story Richeese Factory Jl. Dipati Ukur shifted -4.2m North (z = -143.2..-125.7, center -134.45) DEAD-FRONT SEJAJAR with Harald Barbershop (-136.3..-131.0)!
   const richeeseFactory = buildRicheeseFactoryBuilding({ groundY: SW_Y });
   richeeseFactory.group.position.z = -4.2;
@@ -4972,8 +4972,8 @@ export function buildDagoToUnikomStreetCorridor(
   addBandungShophouse('EAST', -163.8, 5.0, 7.8, warmFacadeMat, roofRedMat, orangeAccentMat, rollingDoorMats[3], {
     bg: '#7c2d12',
     border: '#fbbf24',
-    title: 'KOPI DIPATI ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ WARKOP BANDUNG',
-    sub: 'ES KOPI SUSU ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ ROTI BAKAR',
+    title: 'KOPI DIPATI • WARKOP BANDUNG',
+    sub: 'ES KOPI SUSU • ROTI BAKAR',
     fg: '#fef3c7',
     subFg: '#fde68a',
   });
@@ -4982,8 +4982,8 @@ export function buildDagoToUnikomStreetCorridor(
   addBandungShophouse('EAST', -172.0, 11.4, 8.2, sageFacadeMat, roofDarkMat, unikomBlueMat, rollingDoorMats[2], {
     bg: '#0f172a',
     border: '#38bdf8',
-    title: 'TOKO BUKU & ATK UNPAD ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ DU',
-    sub: 'BUKU KULIAH ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ ALAT TULIS ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ FOTOKOPI',
+    title: 'TOKO BUKU & ATK UNPAD • DU',
+    sub: 'BUKU KULIAH • ALAT TULIS • FOTOKOPI',
     fg: '#ffffff',
     subFg: '#bae6fd',
   });
@@ -5017,16 +5017,16 @@ export function buildDagoToUnikomStreetCorridor(
     bg: '#14532d',
     border: '#86efac',
     title: 'WARUNG NASI & ES KELAPA DU',
-    sub: 'NASI TIMBEL ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ AYAM BAKAR ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ ES KELAPA MUDA',
+    sub: 'NASI TIMBEL • AYAM BAKAR • ES KELAPA MUDA',
     fg: '#ffffff',
     subFg: '#fef08a',
   });
 
-  // --- WEST SIDE (x = -47.2 .. -59.5, facing East ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â 1:1 PHOTO-EXACT ROW FROM WARKOP SUKA RASA TO WARMINDO BETUAH & AKHBAR PRINTING!) ---
+  // --- WEST SIDE (x = -47.2 .. -59.5, facing East — 1:1 PHOTO-EXACT ROW FROM WARKOP SUKA RASA TO WARMINDO BETUAH & AKHBAR PRINTING!) ---
   const northToBetuahRow = buildDipatiUkurNorthToBetuahRow({ groundY: SW_Y });
   northHorizon.add(northToBetuahRow.group);
 
-  // 2) REAL 3D WARMINDO BETUAH LOT (z = -264.2 .. -253.8, center z = -259.0 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â EXACT 140m North of UNIKOM Smart Building exit -119.0!)
+  // 2) REAL 3D WARMINDO BETUAH LOT (z = -264.2 .. -253.8, center z = -259.0 — EXACT 140m North of UNIKOM Smart Building exit -119.0!)
   //    Left completely open here because the real full 3D Warmindo Betuah venue (BetuahBuilder.ts) mounts directly onto this exact lot in the same seamless world!
   //    (Old z = -285 end-of-road horizon wall removed so Jl. Dipati Ukur extends seamlessly south into the full Bandung road network!)
   void betuahEmeraldMat;
@@ -5041,7 +5041,7 @@ export function buildDagoToUnikomStreetCorridor(
   const radenPatahGroup = new THREE.Group();
   radenPatahGroup.name = 'DipatiUkurJlRadenPatahBranch';
 
-  // 1) Green Indonesian Street-Name Sign ("JL. RADEN PATAH / KEC. COBLONG ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ BANDUNG") on North-West corner (z = -124.6)
+  // 1) Green Indonesian Street-Name Sign ("JL. RADEN PATAH / KEC. COBLONG • BANDUNG") on North-West corner (z = -124.6)
   const rpSignPole = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.032, 0.038, 2.7, 8)),
     silverPoleMat
@@ -5052,7 +5052,7 @@ export function buildDagoToUnikomStreetCorridor(
     '#15803d',
     '#ffffff',
     'JL. RADEN PATAH',
-    'KEC. COBLONG ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ BANDUNG',
+    'KEC. COBLONG • BANDUNG',
     '#ffffff',
     '#dcfce7',
     512,
@@ -5123,7 +5123,7 @@ export function buildDagoToUnikomStreetCorridor(
     '#14532d',
     '#f59e0b',
     'DIMSUM RAOS',
-    'DIMSUM MENTAI ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ KHAS BANDUNG',
+    'DIMSUM MENTAI • KHAS BANDUNG',
     '#fbbf24',
     '#fef3c7',
     384,
@@ -5163,7 +5163,7 @@ export function buildDagoToUnikomStreetCorridor(
     '#1d4ed8',
     '#93c5fd',
     'NASI KUNING',
-    'AYAM GORENG ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ LONTONG SAYUR',
+    'AYAM GORENG • LONTONG SAYUR',
     '#ffffff',
     '#fde047',
     384,
@@ -5185,7 +5185,7 @@ export function buildDagoToUnikomStreetCorridor(
     '#fef3c7',
     '#b45309',
     'TELOR GULUNG',
-    'SOSIS ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ SEMPOL ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¢ BANDUNG',
+    'SOSIS • SEMPOL • BANDUNG',
     '#9a3412',
     '#1f2937',
     384,
@@ -5637,7 +5637,7 @@ export function buildDagoToUnikomStreetCorridor(
   // Warmindo Betuah is mounted directly in the same seamless 3D world at z = -259.0 (no separate portal hitbox needed).
   const interactables: THREE.Object3D[] = [];
 
-  // Per-building static batching + Z-distance culling (ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±105m) so far Dipati Ukur blocks emit 0 draw calls!
+  // Per-building static batching + Z-distance culling (±105m) so far Dipati Ukur blocks emit 0 draw calls!
   const culledBuildingZones: Array<{ group: THREE.Object3D; minZ: number; maxZ: number; name: string }> = [
     { group: kampusDagoFront.group, minZ: 28, maxZ: 74, name: 'KampusDagoFront' },
     { group: masjidSouthKiosks.group, minZ: 7, maxZ: 35, name: 'MasjidSouthKiosks' },
@@ -5666,7 +5666,7 @@ export function buildDagoToUnikomStreetCorridor(
         excludeSubtrees: dynamicSubtrees,
         excludeObjects: interactables,
         batchNamePrefix: `${zone.name}Batch`,
-        // Merge color-only material variants into shared vertex-colored draw calls (pixel-identical result)
+        // Merge color/roughness/metalness-only material variants into shared draw calls (identical shading)
         mergeByColor: true,
       })
     );

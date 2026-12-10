@@ -607,7 +607,7 @@ export function buildLabCourtyard(
     '#0046a8',
     '#ffffff',
     'LAB HARDWARE & JARINGAN',
-    'UNIVERSITAS KOMPUTER INDONESIA ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· UNIKOM'
+    'UNIVERSITAS KOMPUTER INDONESIA · UNIKOM'
   );
   const satpamGateSignTex = makeSignTex(
     '#0b3b8c',
@@ -650,7 +650,7 @@ export function buildLabCourtyard(
     '#0f172a',
     '#f97316',
     'GEDUNG HITS RADIO',
-    '103.9 FM BANDUNG ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· KAMPUS UNIKOM',
+    '103.9 FM BANDUNG · KAMPUS UNIKOM',
     '#e2e8f0'
   );
 
@@ -1649,7 +1649,7 @@ export function buildLabCourtyard(
   addBox(himaSubGroup, 1.7, 0.46, 0.36, -16.1, 0.23, 11.42, darkAluMat);
   oldBldgGroup.add(himaSubGroup);
 
-  // LORONG concrete floor strip between LAB (-7.6) and Tempat HIMA (-10.2) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â opens into Fotokopi, Kios Kopi & Lorong HIMA!
+  // LORONG concrete floor strip between LAB (-7.6) and Tempat HIMA (-10.2) — opens into Fotokopi, Kios Kopi & Lorong HIMA!
   addBox(oldBldgGroup, 2.75, 0.05, 8.2, -8.9, 0.025, 7.8, concreteMat, false, true);
   oldBldgGroup.add(roofSlopeFront, roofSlopeBack, ridgeCap);
   group.add(oldBldgGroup);
@@ -1918,7 +1918,7 @@ export function buildLabCourtyard(
   bucket.position.set(-16.5, 0.17, 24.5);
   satpamGroup.add(bucket);
 
-  // 2) Iconic White 2-Leg Metal Signboard: "UNIVERSITAS KOMPUTER INDONESIA ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â BEBAS NARKOBA" (Image 3 center!)
+  // 2) Iconic White 2-Leg Metal Signboard: "UNIVERSITAS KOMPUTER INDONESIA — BEBAS NARKOBA" (Image 3 center!)
   const narkobaSignGroup = new THREE.Group();
   narkobaSignGroup.name = 'UnikomBebasNarkobaSign';
   narkobaSignGroup.position.set(-16.15, 0, 27.5);
@@ -3193,7 +3193,7 @@ export function buildLabCourtyard(
     southRoofsGroup.add(slopeN, slopeS, ridge);
   }
   southWallGroup.add(southRoofsGroup);
-  // Continuous yellow South PEMBATAS PARKIR turning 90ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â° West from SE corner (15.35, 32.6 + P = 49.6) across PARKIR MOTOR!
+  // Continuous yellow South PEMBATAS PARKIR turning 90° West from SE corner (15.35, 32.6 + P = 49.6) across PARKIR MOTOR!
   addRopeDividerSegment(southWallGroup, [
     [15.35, 32.6],
     [11.8, 32.6],
@@ -3400,7 +3400,7 @@ export function buildLabCourtyard(
 
   // Distant treeline strictly behind the 8.8m South concrete perimeter wall (z >= 75.5).
   // West street / Unikommart / HITS Radio / Kampus Dago frontage already has its own full-3D roadside trees
-  // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â never spawn floating trunkless backdrop foliage clouds over Jl. Dipati Ukur or Unikommart!
+  // — never spawn floating trunkless backdrop foliage clouds over Jl. Dipati Ukur or Unikommart!
   const backdropTrees: Array<[number, number, number]> = [
     [-21, 48.3 + S + P, 4.6],
     [-12, 48.8 + S + P, 4.6],
@@ -4463,7 +4463,7 @@ export function buildLabCourtyard(
     ],
     excludeObjects: interactables,
     batchNamePrefix: 'DagoStreetStaticBatch',
-    // Merge color-only material variants into shared vertex-colored draw calls (pixel-identical result)
+    // Merge color/roughness/metalness-only material variants into shared draw calls (identical shading)
     mergeByColor: true,
   });
   let lastDagoColorBatchCheckSec = -1;
@@ -4575,7 +4575,7 @@ export function buildLabCourtyard(
     wcInteriorLight.intensity = kampusInnerGroup.visible ? 1.35 : 0;
     const wantSunShadow = qualityAllowsShadows && blend >= 0.05;
     if (wantSunShadow && playerTrafficInput) {
-      // Snap shadow camera center to a 16m grid around player (frustum ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â±38m gives >=22m crisp shadows in every direction with 2.5x fewer rebuilds)
+      // Snap shadow camera center to a 16m grid around player (frustum ±38m gives >=22m crisp shadows in every direction with 2.5x fewer rebuilds)
       const snapX = Math.round(playerTrafficInput.x / 16) * 16;
       const snapZ = Math.round(playerTrafficInput.z / 16) * 16;
       if (snapX !== lastSnappedSunX || snapZ !== lastSnappedSunZ) {

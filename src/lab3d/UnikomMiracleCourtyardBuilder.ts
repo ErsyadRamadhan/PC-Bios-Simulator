@@ -846,21 +846,26 @@ export function buildUnikomMiracleCourtyard(
   // 3A. WEST GLASS OFFICE FACADE + 4-STORY WHITE ACADEMIC BUILDING (Photo 11 & 14: sx = -85.8)
   const westFacadeGroup = new THREE.Group();
   westFacadeGroup.name = 'UnikomMiracleWestGlassFacade';
-  const westH = 15.8;
+  // Levels measured by perspective from the annotated reference photo (students 1.68m, camera eye 1.55m on the
+  // photo's horizon row): storefront glass 2.6m, projecting canopy soffit 4.2m, canopy fascia top 5.0m,
+  // then ~3.6m upper floors.
+  const westH = 16.4;
   addBox(westFacadeGroup, 0.4, westH, courtD + 0.4, cb.minSx, mcFloorY + westH * 0.5, courtMidZ, whiteStuccoMat);
-  // Horizontal floor cornice ledges across 4 stories
-  for (const fy of [3.2, 6.8, 10.4, 14.0]) {
+  // Tall ground-floor projecting concrete canopy slab with deep white fascia (soffit 4.20m, top 5.00m, 1.2m deep)
+  addBox(westFacadeGroup, 1.2, 0.8, courtD, cb.minSx + 0.8, mcFloorY + 4.6, courtMidZ, whiteStuccoMat);
+  addBox(westFacadeGroup, 1.24, 0.08, courtD + 0.04, cb.minSx + 0.8, mcFloorY + 5.04, courtMidZ, warmWhiteTrimMat);
+  // Horizontal floor cornice ledges between the upper stories
+  for (const fy of [8.1, 11.7, 15.3]) {
     addBox(westFacadeGroup, 0.75, 0.24, courtD + 0.2, cb.minSx + 0.35, mcFloorY + fy, courtMidZ, warmWhiteTrimMat);
   }
   // 2 Wide Ground-Floor Aluminum-Framed Glass Office Storefronts with frosted privacy stripes (Photo 11!)
-  // Real-life height measured against the students walking past (Photo 11): 2.10m glass door + transom = 2.40m
-  // storefront, with plain white stucco wall above it up to the first-floor ledge.
-  const storeH = 2.4;
+  // 2.30m glass door leaves + transom = 2.60m storefront, plain white stucco wall above up to the canopy soffit.
+  const storeH = 2.6;
   for (const gz of [-59.4, -53.8]) {
     addBox(westFacadeGroup, 0.12, storeH, 4.4, cb.minSx + 0.24, mcFloorY + storeH * 0.5 + 0.015, gz, glassOfficeMat);
     addBox(westFacadeGroup, 0.16, 0.1, 4.5, cb.minSx + 0.26, mcFloorY + storeH + 0.03, gz, warmWhiteTrimMat);
-    // Transom bar over the 2.10m door leaves
-    addBox(westFacadeGroup, 0.15, 0.06, 4.36, cb.minSx + 0.27, mcFloorY + 2.1, gz, silverAluMat);
+    // Transom bar over the 2.30m door leaves
+    addBox(westFacadeGroup, 0.15, 0.06, 4.36, cb.minSx + 0.27, mcFloorY + 2.3, gz, silverAluMat);
     addBox(westFacadeGroup, 0.14, 0.32, 4.32, cb.minSx + 0.28, mcFloorY + 1.24, gz, frostedBandMat);
     for (const mz of [-2.18, -0.72, 0.72, 2.18]) {
       addBox(westFacadeGroup, 0.16, storeH + 0.01, 0.07, cb.minSx + 0.28, mcFloorY + storeH * 0.5 + 0.015, gz + mz, silverAluMat);
@@ -872,15 +877,15 @@ export function buildUnikomMiracleCourtyard(
     westFacadeGroup.add(sticker);
   }
   // Dark tinted window bay on South-West corner + lush planter bed below it (Photo 11 left!)
-  // Head height aligned with the storefronts (2.42m), sill hidden behind the planter bed
-  addBox(westFacadeGroup, 0.14, 2.235, 3.6, cb.minSx + 0.24, mcFloorY + 1.3, -49.2, darkGlassMat);
+  // Head height aligned with the storefronts (2.62m), sill hidden behind the planter bed
+  addBox(westFacadeGroup, 0.14, 2.435, 3.6, cb.minSx + 0.24, mcFloorY + 1.4, -49.2, darkGlassMat);
   addPlanterStrip(westFacadeGroup, cb.minSx + 0.56, -51.4, cb.minSx + 0.56, -47.6, 8);
   // Stacked pairs of beige AC outdoor units beside the glass storefronts (Photo 11!)
   addAcUnit(westFacadeGroup, cb.minSx + 0.36, mcFloorY + 1.98, -51.6, Math.PI / 2);
   addAcUnit(westFacadeGroup, cb.minSx + 0.36, mcFloorY + 1.05, -51.6, Math.PI / 2);
   addAcUnit(westFacadeGroup, cb.minSx + 0.36, mcFloorY + 1.05, -56.6, Math.PI / 2);
   // Upper-story dark aluminum windows + dark iron pipe railings + AC condensers (Photos 8, 11, 14)
-  for (const wy of [5.0, 8.6, 12.2]) {
+  for (const wy of [6.3, 9.9, 13.5]) {
     for (const wz of [-59.4, -53.8, -49.2]) {
       addBox(westFacadeGroup, 0.12, 2.1, 3.6, cb.minSx + 0.24, mcFloorY + wy, wz, darkGlassMat);
       addBox(westFacadeGroup, 0.16, 2.16, 0.07, cb.minSx + 0.26, mcFloorY + wy, wz, silverAluMat);
@@ -899,19 +904,50 @@ export function buildUnikomMiracleCourtyard(
   addBox(southWingGroup, 11.8, 0.05, 3.6, courtMidX, mcFloorY + 0.025, cb.maxZ + 1.6, mintTileMat);
   addBox(southWingGroup, 12.2, 16.2, 0.4, courtMidX, mcFloorY + 8.1, cb.maxZ + 3.4, whiteStuccoMat);
   addBox(southWingGroup, 12.0, 0.28, 3.8, courtMidX, mcFloorY + 3.25, cb.maxZ + 1.6, whiteStuccoMat);
-  for (const colX of [-76.8, -82.6]) {
+  // Dark-brown square columns carry the lounge front under the white tower (Photo 10: none under the blue wing)
+  for (const colX of [-78.0, -84.0]) {
     addBox(southWingGroup, 0.44, 3.2, 0.44, colX, mcFloorY + 1.6, cb.maxZ + 0.1, darkWoodMat);
   }
   // Turquoise-green UNIKOM waiting chairs inside shaded South lounge (Photos 10 & 15)
   addTurquoiseBench(southWingGroup, -79.8, cb.maxZ + 1.35, 0, 5);
-  // Iconic 4-Story Stacked Open-Air Campus Corridors with ROYAL-BLUE Balcony Parapets (Photos 10, 14, 15!)
+  // Real-life composition above the lounge (annotated reference photos): the ROYAL-BLUE open balcony corridors
+  // form a narrow ~4.0m bay on the EAST side (sx -77.8..-73.8); the remaining ~8.0m to the West building is a
+  // solid white tower with ribbed pilasters and tall narrow windows.
+  const blueMinSx = -77.8;
+  const blueW = cb.maxSx - blueMinSx; // 4.0m
+  const blueMidX = (blueMinSx + cb.maxSx) * 0.5;
   for (let floor = 1; floor <= 3; floor += 1) {
     const by = mcFloorY + 3.2 + (floor - 1) * 3.4;
     // Royal-blue horizontal balcony parapet band
-    addBox(southWingGroup, 11.8, 1.05, 0.24, courtMidX, by + 0.52, cb.maxZ + 0.15, royalBlueBalconyMat);
+    addBox(southWingGroup, blueW - 0.1, 1.05, 0.24, blueMidX, by + 0.52, cb.maxZ + 0.15, royalBlueBalconyMat);
     // White coping cap + corridor floor soffit
-    addBox(southWingGroup, 11.9, 0.12, 0.32, courtMidX, by + 1.08, cb.maxZ + 0.15, warmWhiteTrimMat);
-    addBox(southWingGroup, 11.8, 0.22, 3.2, courtMidX, by + 3.2, cb.maxZ + 1.65, whiteStuccoMat);
+    addBox(southWingGroup, blueW, 0.12, 0.32, blueMidX, by + 1.08, cb.maxZ + 0.15, warmWhiteTrimMat);
+    addBox(southWingGroup, blueW - 0.1, 0.22, 3.2, blueMidX, by + 3.2, cb.maxZ + 1.65, whiteStuccoMat);
+  }
+  // White tower face (sx -85.8..-77.8) rising from the lounge canopy to the roofline
+  const towerMinSx = cb.minSx + 0.2;
+  const towerW = blueMinSx - towerMinSx; // 8.0m
+  const towerMidX = (towerMinSx + blueMinSx) * 0.5;
+  const towerBaseY = mcFloorY + 3.39;
+  const towerH = 16.2 - 3.39;
+  addBox(southWingGroup, towerW, towerH, 0.3, towerMidX, towerBaseY + towerH * 0.5, cb.maxZ + 0.3, whiteStuccoMat);
+  // Projecting white pier separating the tower from the blue balcony bay (Photo 15 right edge of the balconies)
+  addBox(southWingGroup, 0.5, towerH, 0.55, blueMinSx - 0.25, towerBaseY + towerH * 0.5, cb.maxZ + 0.2, warmWhiteTrimMat);
+  for (let fl = 0; fl < 4; fl += 1) {
+    // Floor-line band (same 3.4m rhythm as the blue balcony floors)
+    addBox(southWingGroup, towerW, 0.18, 0.4, towerMidX, towerBaseY + fl * 3.4 + 0.09, cb.maxZ + 0.12, warmWhiteTrimMat);
+    if (fl === 3) break; // top band; parapet zone above stays blank
+    const wy = towerBaseY + 1.55 + fl * 3.4;
+    // Two tall narrow dark windows per floor flanked by vertical ribbed pilasters (Photo 10)
+    for (const wx of [towerMidX - 1.3, towerMidX + 1.3]) {
+      addBox(southWingGroup, 0.7, 2.1, 0.1, wx, wy, cb.maxZ + 0.13, darkGlassMat);
+      addBox(southWingGroup, 0.86, 0.1, 0.16, wx, wy - 1.1, cb.maxZ + 0.11, warmWhiteTrimMat);
+    }
+    for (const px of [towerMidX - 2.4, towerMidX, towerMidX + 2.4]) {
+      addBox(southWingGroup, 0.24, 3.0, 0.12, px, towerBaseY + fl * 3.4 + 0.18 + 1.5, cb.maxZ + 0.1, warmWhiteTrimMat);
+    }
+    // Split-AC condenser beside the windows, fan facing the courtyard (North, -Z)
+    addAcUnit(southWingGroup, towerMidX + 3.1, wy - 0.6, cb.maxZ + 0.02, Math.PI);
   }
   // Wooden-framed campus MADING UNIKOM bulletin board + green planter + stacked AC units on East courtyard wall (Photos 10 & 15!)
   addBox(southWingGroup, 0.12, 1.48, 2.25, cb.maxSx - 0.08, mcFloorY + 1.68, -51.4, darkWoodMat);

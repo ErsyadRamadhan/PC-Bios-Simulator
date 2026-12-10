@@ -73,6 +73,39 @@ describe('UnikomMiracleCourtyardBuilder (1:1 Miracle Underpass, Inner Courtyard 
     });
     expect(lowestCeilingBottom - mcFloorY).toBeGreaterThanOrEqual(2.5);
     expect(lowestCeilingBottom - mcFloorY).toBeLessThan(2.9);
+
+    // Courtyard buildings measured against the students in the annotated photos:
+    // West storefront glass 2.6m, projecting canopy soffit >= 4.0m, blue balcony bay only ~4.0m wide (East side)
+    const courtyard = handle.group.getObjectByName('UnikomMiracleInnerCourtyard')!;
+    courtyard.updateMatrixWorld(true);
+    const west = courtyard.getObjectByName('UnikomMiracleWestGlassFacade')!;
+    let glassH = 0;
+    let canopySoffit = Infinity;
+    west.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const b = new THREE.Box3().setFromObject(m);
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (mat.transparent && mat.color.getHex() === 0x94b8c8) glassH = Math.max(glassH, b.max.y - b.min.y);
+      if (b.max.x - b.min.x > 1.0 && b.max.z - b.min.z > 10 && b.min.y > mcFloorY + 3.0) {
+        canopySoffit = Math.min(canopySoffit, b.min.y - mcFloorY);
+      }
+    });
+    expect(glassH).toBeCloseTo(2.6, 2);
+    expect(canopySoffit).toBeGreaterThanOrEqual(4.0);
+    expect(canopySoffit).toBeLessThanOrEqual(4.4);
+    const south = courtyard.getObjectByName('UnikomMiracleSouthBlueBalconyWing')!;
+    let blueMaxW = 0;
+    south.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      if ((m.material as THREE.MeshStandardMaterial).color?.getHex() === 0x1e56b5) {
+        const b = new THREE.Box3().setFromObject(m);
+        blueMaxW = Math.max(blueMaxW, b.max.x - b.min.x);
+      }
+    });
+    expect(blueMaxW).toBeGreaterThan(3.5);
+    expect(blueMaxW).toBeLessThanOrEqual(4.1);
     handle.dispose();
 
     // Open North gate leaf swings inward but never pierces the underpass North wall (z = -61.1)

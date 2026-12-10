@@ -49,6 +49,42 @@ describe('perfProfiler', () => {
     expect(results[1].shadowCasters).toBe(1);
   });
 
+  it('counts only meshes inside the camera frustum when a camera is given', () => {
+    const root = new THREE.Group();
+    root.name = 'LabCourtyardGroup';
+
+    const ahead = new THREE.Group();
+    ahead.name = 'AheadBlock';
+    const aheadMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    aheadMesh.position.set(0, 0, -10);
+    ahead.add(aheadMesh);
+
+    const behind = new THREE.Group();
+    behind.name = 'BehindBlock';
+    const behindMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    behindMesh.position.set(0, 0, 10);
+    behind.add(behindMesh);
+
+    const sky = new THREE.Group();
+    sky.name = 'SkyNoCull';
+    const skyMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    skyMesh.position.set(0, 0, 50);
+    skyMesh.frustumCulled = false;
+    sky.add(skyMesh);
+
+    root.add(ahead, behind, sky);
+    root.updateMatrixWorld(true);
+
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 100);
+    camera.position.set(0, 0, 0); // looks down -Z
+
+    const all = scanHeaviestSceneGroups([{ label: 'Courtyard', object: root }], 5);
+    expect(all.map((g) => g.name).sort()).toEqual(['AheadBlock', 'BehindBlock', 'SkyNoCull']);
+
+    const inView = scanHeaviestSceneGroups([{ label: 'Courtyard', object: root }], 5, camera);
+    expect(inView.map((g) => g.name).sort()).toEqual(['AheadBlock', 'SkyNoCull']);
+  });
+
   it('classifies bottlenecks accurately across smooth, draw-call, triangle, CPU, and GPU regimes', () => {
     expect(
       classifyPerfBottleneck({ avgFrameMs: 16.5, totalCpuMs: 6, calls: 140, triangles: 120_000 })

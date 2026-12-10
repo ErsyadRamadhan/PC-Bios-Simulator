@@ -113,8 +113,12 @@ const EXPANDABLE_CONTAINER_NAMES = new Set([
   'LabRoomGroup',
 ]);
 
+const scanFrustum = new THREE.Frustum();
+const scanViewProjection = new THREE.Matrix4();
+
 function accumulateSubtreeStats(
-  root: THREE.Object3D
+  root: THREE.Object3D,
+  frustum: THREE.Frustum | null
 ): { meshes: number; triangles: number; shadowCasters: number } {
   let meshes = 0;
   let triangles = 0;
@@ -125,7 +129,16 @@ function accumulateSubtreeStats(
     const obj = stack.pop()!;
     if (!obj.visible) continue;
 
-    if ((obj as THREE.InstancedMesh).isInstancedMesh) {
+    // Mirror WebGLRenderer culling: frustum-culled meshes outside the camera view emit no draw call.
+    const outsideView =
+      frustum !== null &&
+      (obj as THREE.Mesh).isMesh === true &&
+      obj.frustumCulled &&
+      !frustum.intersectsObject(obj);
+
+    if (outsideView) {
+      // Not counted, but children may still be in view.
+    } else if ((obj as THREE.InstancedMesh).isInstancedMesh) {
       const im = obj as THREE.InstancedMesh;
       const count = Math.max(0, im.count ?? 0);
       if (count > 0) {
@@ -152,11 +165,21 @@ function accumulateSubtreeStats(
 /**
  * Scans visible scene subtrees and aggregates mesh count, triangle count,
  * and shadow-caster count per named subsystem so bottlenecks stand out clearly.
+ * When `camera` is given, only meshes inside its view frustum are counted (matching
+ * what the renderer actually draws); otherwise every `visible` mesh is counted.
  */
 export function scanHeaviestSceneGroups(
   roots: Array<{ label: string; object: THREE.Object3D | null | undefined }>,
-  limit = 6
+  limit = 6,
+  camera?: THREE.Camera | null
 ): PerfHeavyGroupEntry[] {
+  let frustum: THREE.Frustum | null = null;
+  if (camera) {
+    camera.updateMatrixWorld();
+    scanViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    scanFrustum.setFromProjectionMatrix(scanViewProjection);
+    frustum = scanFrustum;
+  }
   const buckets = new Map<string, PerfHeavyGroupEntry>();
 
   const recordBucket = (
@@ -194,14 +217,14 @@ export function scanHeaviestSceneGroups(
           inspectNode(child, child.name || fallbackLabel, depth + 1);
         } else {
           const childLabel = child.name?.trim() ? child.name : fallbackLabel;
-          recordBucket(childLabel, accumulateSubtreeStats(child));
+          recordBucket(childLabel, accumulateSubtreeStats(child, frustum));
         }
       }
       return;
     }
 
     const label = obj.name?.trim() ? obj.name : fallbackLabel;
-    recordBucket(label, accumulateSubtreeStats(obj));
+    recordBucket(label, accumulateSubtreeStats(obj, frustum));
   };
 
   for (const r of roots) {

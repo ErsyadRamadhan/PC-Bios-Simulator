@@ -4687,7 +4687,8 @@ export class LabSceneEngine {
         { label: 'Courtyard', object: this.courtyardHandle?.group },
         { label: 'WarmindoBetuah', object: this.betuahHandle?.group },
       ],
-      6
+      6,
+      this.camera
     );
     this.perfHeavyGroups = groups;
     this.lastPerfHeavyScanMs = performance.now();

@@ -10,12 +10,17 @@ import {
   DIPATI_UKUR_SHIFT_X,
   LAB_BASEMENT_COLLIDERS,
   PARKED_CAR_COLLIDER_IDS,
+  UNIKOM_BASEMENT_CEIL_OFFSET,
   UNIKOM_BASEMENT_FLOOR_OFFSET,
+  UNIKOM_BASEMENT_RAMP_LANDING_OFFSET,
   UNIKOM_BASEMENT_STAIR_BOUNDS,
   getCourtyardGroundY,
+  getUnikomNorthInnerRampOffset,
+  getUnikomSouthInnerRampOffset,
   resolvePlayerMovement,
 } from './labLayout';
 import { resolveCarMovement3Circle } from './DrivableCarController';
+import { buildUnikomCampusBuildings } from './UnikomBuildingsBuilder';
 import { getMinimapZoneLabel } from '../components/lab/GtaMinimapHud';
 
 describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', () => {
@@ -46,6 +51,50 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     expect(near(-79.0, -55)).toBe(true);
     expect(near(-70.5, -92)).toBe(true);
     expect(near(-55.0, -119)).toBe(true);
+  });
+
+  it('gives B1 its real-life scale: 4.30m to the slab, >= 3.5m under beams, nothing from the building above hanging lower', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const bmFloorY = swY + UNIKOM_BASEMENT_FLOOR_OFFSET;
+    // Whole campus (basement + Smart Building above it) so intruding podium geometry is caught too
+    const campus = buildUnikomCampusBuildings({ groundY: swY });
+    campus.group.updateMatrixWorld(true);
+    const meshes: THREE.Mesh[] = [];
+    campus.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      (m.material as THREE.Material).side = THREE.DoubleSide;
+      meshes.push(m);
+    });
+    const ray = new THREE.Raycaster();
+    const clearAbove = (sx: number, z: number): number => {
+      // Start above car roofs / parapets (2.0m) so only overhead structure is measured
+      ray.set(new THREE.Vector3(sx, bmFloorY + 2.0, z), new THREE.Vector3(0, 1, 0));
+      ray.far = 8;
+      const hit = ray.intersectObjects(meshes, false)[0];
+      return hit ? hit.point.y - bmFloorY : Infinity;
+    };
+    // Open slab bays (between beams, pipes & signs) on both driving spines and the mid cross-aisle
+    for (const [sx, z] of [
+      [-62.0, -80.5],
+      [-62.0, -100.0],
+      [-75.0, -93.5],
+      [-78.5, -108.0],
+    ] as const) {
+      expect(clearAbove(sx, z)).toBeCloseTo(4.3, 1);
+    }
+    // Under a primary beam on a column line
+    expect(clearAbove(-70.5, -78.0)).toBeGreaterThanOrEqual(3.5);
+    expect(clearAbove(-70.5, -78.0)).toBeLessThan(3.7);
+    // Nothing anywhere over the parking & driving floor (East of the canteen / lift / stair cores) hangs too low
+    let minClear = Infinity;
+    for (let sx = -78.0; sx <= -60.0; sx += 1.7) {
+      for (let z = -110.0; z <= -76.0; z += 2.3) {
+        minClear = Math.min(minClear, clearAbove(sx, z));
+      }
+    }
+    expect(minClear).toBeGreaterThanOrEqual(2.8);
+    campus.dispose();
   });
 
   it('builds all photo-matched B1 architectural zones, 10 GLB car slots, and stays strictly underground', () => {
@@ -95,20 +144,33 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     const swY = COURTYARD_UPPER_Y + 0.08;
     const bmFloorY = swY + UNIKOM_BASEMENT_FLOOR_OFFSET;
 
-    // 1. Descend South IN ramp smoothly from sidewalk (-47.2) to B1 floor (-62.5)
+    // 1. Descend exterior South IN ramp smoothly from sidewalk (-47.2) to its landing (-62.5) at SW_Y - 2.65m
     let curY = swY;
     for (let sx = -47.5; sx >= -62.5; sx -= 1.0) {
       const nextY = getCourtyardGroundY(sx + DIPATI_UKUR_SHIFT_X, -63.8, curY);
       expect(Math.abs(nextY - curY)).toBeLessThanOrEqual(0.35);
       curY = nextY;
     }
+    expect(curY).toBeCloseTo(swY + UNIKOM_BASEMENT_RAMP_LANDING_OFFSET, 3);
+
+    // 1b. Turn North and descend the interior grooved ramp beside the lightwell (z = -66.2 -> -74.0, <= 17% slope)
+    //     down to the real-life-depth B1 floor (4.30m below the slab)
+    expect(UNIKOM_BASEMENT_CEIL_OFFSET - UNIKOM_BASEMENT_FLOOR_OFFSET).toBeCloseTo(4.3, 2);
+    for (let z = -64.0; z >= -75.0; z -= 0.5) {
+      const nextY = getCourtyardGroundY(-63.4 + DIPATI_UKUR_SHIFT_X, z, curY);
+      expect(nextY).toBeLessThanOrEqual(curY + 1e-6);
+      expect(curY - nextY).toBeLessThanOrEqual(0.5 * 0.17 + 1e-6);
+      curY = nextY;
+    }
     expect(curY).toBeCloseTo(bmFloorY, 3);
 
     // 2. Drive continuously North along East Spine (-63.4, z = -68 -> -109.5) with zero invisible walls
+    let spineY = swY + getUnikomSouthInnerRampOffset(-68.0);
     for (let z = -68.0; z >= -109.5; z -= 2.5) {
       const wx = -63.4 + DIPATI_UKUR_SHIFT_X;
-      const gy = getCourtyardGroundY(wx, z, bmFloorY);
-      expect(gy).toBeCloseTo(bmFloorY, 3);
+      const gy = getCourtyardGroundY(wx, z, spineY);
+      expect(gy).toBeCloseTo(swY + getUnikomSouthInnerRampOffset(z), 3);
+      spineY = gy;
       const carMove = resolveCarMovement3Circle(
         wx,
         z,
@@ -116,12 +178,24 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
         z - 1.2,
         0,
         'SUV',
-        bmFloorY,
+        gy,
         true,
         [false, false, false, false]
       );
       expect(carMove.blocked).toBe(false);
     }
+
+    // 2b. The landing/interior ramp is retained: nobody can step off its West edge into the lower hall
+    //     (walked in small per-frame steps, like real movement)
+    const walkWest = (z: number, groundY: number): number => {
+      let px = -64.0 + DIPATI_UKUR_SHIFT_X;
+      for (let i = 0; i < 40; i += 1) {
+        px = resolvePlayerMovement(px, z, px - 0.1, z, 0.3, undefined, true, [false, false, false, false], groundY).x;
+      }
+      return px;
+    };
+    expect(walkWest(-66.0, swY + UNIKOM_BASEMENT_RAMP_LANDING_OFFSET)).toBeGreaterThan(-65.2 + DIPATI_UKUR_SHIFT_X);
+    expect(walkWest(-71.0, swY + getUnikomSouthInnerRampOffset(-71.0))).toBeGreaterThan(-65.7 + DIPATI_UKUR_SHIFT_X);
 
     // 3. Cross Mid Cross-Aisle (-63.4 -> -76.4 at z = -93.0) with zero blocks
     for (let sx = -63.4; sx >= -76.4; sx -= 1.5) {
@@ -157,15 +231,17 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
       expect(carMove.blocked).toBe(false);
     }
 
-    // 5. Pass through open B1 Exit Gate lane (z = -114.8, sx = -74 -> -66) & ascend North OUT ramp (-66 -> -47.5)
+    // 5. Pass through open B1 Exit Gate lane (z = -115.4 lane line, sx = -74 -> -66) & ascend North OUT ramp (-66 -> -47.5)
+    //    (the tunnel's curved South wall now has real colliders, so the path keeps to the lane instead of grazing it)
+    const exitLaneZ = -115.4;
     let exitY = bmFloorY;
-    for (let sx = -74.0; sx <= -66.0; sx += 1.0) {
+    for (let sx = -74.0; sx <= -67.0; sx += 1.0) {
       const wx = sx + DIPATI_UKUR_SHIFT_X;
       const carMove = resolveCarMovement3Circle(
         wx,
-        -114.8,
+        exitLaneZ,
         wx + 0.9,
-        -114.8,
+        exitLaneZ,
         -Math.PI / 2,
         'SUV',
         exitY,
@@ -173,9 +249,24 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
         [false, false, false, false]
       );
       expect(carMove.blocked).toBe(false);
-      exitY = getCourtyardGroundY(wx, -114.8, exitY);
+      exitY = getCourtyardGroundY(wx, exitLaneZ, exitY);
     }
-    expect(exitY).toBeCloseTo(bmFloorY, 3);
+    // Past the gate (sx = -68) the tunnel floor already starts rising toward the exterior ramp
+    expect(exitY).toBeCloseTo(swY + getUnikomNorthInnerRampOffset(-67.0), 3);
+    expect(exitY).toBeGreaterThan(bmFloorY);
+    // Driving straight on instead of following the lane's left curve now hits the tunnel's curved South wall
+    const intoCurvedWall = resolveCarMovement3Circle(
+      -66.0 + DIPATI_UKUR_SHIFT_X,
+      exitLaneZ,
+      -65.1 + DIPATI_UKUR_SHIFT_X,
+      exitLaneZ,
+      -Math.PI / 2,
+      'SUV',
+      exitY,
+      true,
+      [false, false, false, false]
+    );
+    expect(intoCurvedWall.blocked).toBe(true);
 
     // Follow North OUT ramp centerline smoothly back up to street level SW_Y
     for (let sx = -66.0; sx <= -47.5; sx += 1.0) {

@@ -988,13 +988,13 @@ export function buildUnikomMiracleCourtyard(
   const rampW = mr.maxSx - mr.minSx; // 3.6m
   const rampMidX = (mr.minSx + mr.maxSx) * 0.5; // -77.6
   const rampLenZ = mr.maxZ - mr.minZ; // 4.0m
-  const rampMidZ = (mr.minZ + mr.maxZ) * 0.5; // -62.4
 
   const mossyRampGroup = new THREE.Group();
   mossyRampGroup.name = 'UnikomMiracleMossySteppedRamp';
 
-  // 7 weathered mossy concrete stepped treads descending North (-Z) into Smart Building B1
-  const steps = 7;
+  // 13 weathered mossy concrete stepped treads descending North (-Z) into Smart Building B1
+  // (B1 floor is 2.19m below the courtyard at real-life scale: 16.8cm risers on 30.8cm treads)
+  const steps = 13;
   const stepD = rampLenZ / steps;
   const totalDrop = mcFloorY - bmFloorY; // 0.90m
   for (let i = 0; i < steps; i += 1) {
@@ -1014,8 +1014,27 @@ export function buildUnikomMiracleCourtyard(
   }
 
   // Crisp white low stepped concrete side parapets framing the mossy ramp (Photo 12 & 15!)
-  addBox(mossyRampGroup, 0.28, 1.35, rampLenZ + 0.3, mr.minSx - 0.14, mcFloorY + 0.18, rampMidZ, whiteStuccoMat);
-  addBox(mossyRampGroup, 0.28, 1.35, rampLenZ + 0.3, mr.maxSx + 0.14, mcFloorY + 0.18, rampMidZ, whiteStuccoMat);
+  // 3 stepped segments following the 2.19m descent; each is solid down to the B1 floor so the stair pit has closed sides.
+  const parapetZ0 = mr.maxZ + 0.15;
+  const parapetSegLen = (rampLenZ + 0.3) / 3;
+  const parapetBotY = bmFloorY - 0.1;
+  for (let s = 0; s < 3; s += 1) {
+    const segMaxZ = parapetZ0 - s * parapetSegLen;
+    const dropAtTop = Math.max(0, Math.min(1, (mr.maxZ - segMaxZ) / rampLenZ)) * totalDrop;
+    const segTopY = mcFloorY - dropAtTop + 0.855;
+    for (const px of [mr.minSx - 0.14, mr.maxSx + 0.14]) {
+      addBox(
+        mossyRampGroup,
+        0.28,
+        segTopY - parapetBotY,
+        parapetSegLen,
+        px,
+        (segTopY + parapetBotY) * 0.5,
+        segMaxZ - parapetSegLen * 0.5,
+        whiteStuccoMat
+      );
+    }
+  }
   // Raised white planter retaining bed East of mossy ramp overflowing with tropical dracaena/pandan foliage (Photo 12!)
   addBox(mossyRampGroup, 1.8, 1.25, 3.2, mr.maxSx + 1.05, mcFloorY + 0.15, -62.6, whiteStuccoMat);
   for (let i = 0; i < 12; i += 1) {

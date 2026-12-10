@@ -48,8 +48,10 @@ import {
   POS_SATPAM_PORTAL_POSE,
   ROOM_DEPTH,
   SPAWN_POSE,
+  UNIKOM_BASEMENT_FLOOR_OFFSET,
   WORKSTATION_SLOTS,
   getCourtyardGroundY,
+  getUnikomSouthInnerRampOffset,
   getWorkstationSlot,
   isInsideLabRoom,
   resolvePlayerMovement,
@@ -1214,7 +1216,7 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     const insideBasementGarage = resolvePlayerMovement(
       -60.5 + sx,
       -63.15,
-      -66.0 + sx,
+      -63.0 + sx,
       -70.0,
       PLAYER_RADIUS,
       LAB_COLLIDERS,
@@ -1222,8 +1224,15 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       [false, false, false, false],
       basementFloorY
     );
-    expect(insideBasementGarage).toEqual({ x: -66.0 + sx, z: -70.0 });
-    expect(getCourtyardGroundY(-66.0 + sx, -70.0, basementFloorY)).toBeCloseTo(basementFloorY, 3);
+    expect(insideBasementGarage).toEqual({ x: -63.0 + sx, z: -70.0 });
+    // The ramp landing (-2.65m) continues as an interior grooved ramp down to the real-life-depth B1 floor (-3.94m)
+    const innerRampY = getCourtyardGroundY(-63.0 + sx, -70.0, basementFloorY);
+    expect(innerRampY).toBeCloseTo(COURTYARD_UPPER_Y + 0.08 + getUnikomSouthInnerRampOffset(-70.0), 3);
+    expect(innerRampY).toBeLessThan(basementFloorY);
+    expect(getCourtyardGroundY(-63.0 + sx, -78.0, innerRampY)).toBeCloseTo(
+      COURTYARD_UPPER_Y + 0.08 + UNIKOM_BASEMENT_FLOOR_OFFSET,
+      3
+    );
 
     // Underground West concrete wall stops player cleanly (expanded 27.4m B1 basement hall ends at sx = -85.8)
     const blockedBasementWest = resolvePlayerMovement(

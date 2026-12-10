@@ -16,8 +16,48 @@ export const COURTYARD_RAMP_AND_CLASS_SHIFT_Z = 3.2;
 export const KAMPUS_DAGO_FRONT_SHIFT_Z = 2.0;
 export const DIPATI_UKUR_SHIFT_X = -3.0;
 /** Shared UNIKOM Smart Building B1 Underground Basement Parking coordinates (sx = worldX - DIPATI_UKUR_SHIFT_X). */
-export const UNIKOM_BASEMENT_FLOOR_OFFSET = -2.65;
+// Real-life B1 clear height measured from reference photos (Honda Brio 1.49m, Toyota Rush 1.70m, people ~1.68m):
+// ~4.30m floor-to-slab with ~0.75m deep beams (≈3.55m clear under beams). Slab soffit stays at SW_Y + 0.36.
+export const UNIKOM_BASEMENT_FLOOR_OFFSET = -3.94;
 export const UNIKOM_BASEMENT_CEIL_OFFSET = 0.36;
+/**
+ * Level of the exterior ramp bottoms (South IN landing & North OUT canopy entry). The exterior ramps keep their
+ * original 2.65m descent; the remaining 1.29m down to the B1 floor happens INSIDE the building (as in real life,
+ * where the grooved ramp keeps descending beside the rock lightwell).
+ */
+export const UNIKOM_BASEMENT_RAMP_LANDING_OFFSET = -2.65;
+/** Interior South IN ramp: descends North from the landing (topZ) beside the lightwell down to the B1 floor (bottomZ). */
+export const UNIKOM_BASEMENT_SOUTH_INNER_RAMP = {
+  minSx: -65.95,
+  maxSx: -58.6,
+  topZ: -66.2,
+  bottomZ: -74.0,
+} as const;
+/** Interior North OUT tunnel: rises East from the B1 floor (bottomSx, past the exit gate) to the landing level (topSx). */
+export const UNIKOM_BASEMENT_NORTH_INNER_RAMP = {
+  bottomSx: -68.0,
+  topSx: -58.0,
+} as const;
+
+/** Offset from SW_Y of the interior South IN ramp surface at world z (clamped to landing / B1 floor). */
+export function getUnikomSouthInnerRampOffset(z: number): number {
+  const r = UNIKOM_BASEMENT_SOUTH_INNER_RAMP;
+  const t = Math.max(0, Math.min(1, (r.topZ - z) / (r.topZ - r.bottomZ)));
+  return (
+    UNIKOM_BASEMENT_RAMP_LANDING_OFFSET +
+    t * (UNIKOM_BASEMENT_FLOOR_OFFSET - UNIKOM_BASEMENT_RAMP_LANDING_OFFSET)
+  );
+}
+
+/** Offset from SW_Y of the interior North OUT tunnel floor at street-space sx (clamped to B1 floor / landing). */
+export function getUnikomNorthInnerRampOffset(sx: number): number {
+  const r = UNIKOM_BASEMENT_NORTH_INNER_RAMP;
+  const t = Math.max(0, Math.min(1, (r.topSx - sx) / (r.topSx - r.bottomSx)));
+  return (
+    UNIKOM_BASEMENT_RAMP_LANDING_OFFSET +
+    t * (UNIKOM_BASEMENT_FLOOR_OFFSET - UNIKOM_BASEMENT_RAMP_LANDING_OFFSET)
+  );
+}
 export const UNIKOM_BASEMENT_MIN_SX = -86.0;
 export const UNIKOM_BASEMENT_MAX_SX = -58.6;
 export const UNIKOM_BASEMENT_MIN_Z = -118.8;
@@ -31,7 +71,8 @@ export const UNIKOM_BASEMENT_STAIR_BOUNDS = {
   lowerMaxZ: -98.2,
   upperMinZ: -104.4,
   upperMaxZ: -101.6,
-  midOffsetY: -1.25,
+  // Mid-landing exactly halfway (2 x 12 risers of 16.4cm over 35cm treads)
+  midOffsetY: -1.97,
 } as const;
 /** Shared Gedung Miracle Underpass Tunnel, Open-Air Inner Courtyard & Curved Mossy Stepped Ramp bounds (sx = worldX - DIPATI_UKUR_SHIFT_X). */
 export const MIRACLE_COURTYARD_FLOOR_OFFSET = -1.75;
@@ -334,13 +375,38 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       sx <= UNIKOM_BASEMENT_MAX_SX &&
       z >= UNIKOM_BASEMENT_MIN_Z &&
       z <= UNIKOM_BASEMENT_MAX_Z;
-    const atSouthRampBottom = sx >= -66.0 && sx <= -59.5 && z >= -66.6 && z <= -61.45;
-    const atNorthRampBottom = sx >= -68.5 && sx <= -58.0 && z >= -118.8 && z <= -112.5;
+    const belowGrade = currentGroundY < COURTYARD_UPPER_Y - 1.35;
+    // North OUT tunnel lane (curving between its two retaining walls): rises East from the B1 floor at the exit gate
+    // (sx = -68) up to the exterior ramp's landing level at the canopy entry (sx = -58)
+    if (belowGrade && sx >= -68.0 && sx <= -58.0) {
+      const tOutIn = Math.max(0, Math.min(1, (-47.15 - sx) / 20.85));
+      const curveTIn = Math.max(0, Math.min(1, (tOutIn - 0.4) / 0.6));
+      const curveNorthTIn = Math.max(0, Math.min(1, (tOutIn - 0.52) / 0.48));
+      const zOutSouthIn = -116.25 + curveTIn * curveTIn * (3 - 2 * curveTIn) * 3.25;
+      const zOutNorthIn = -122.15 + curveNorthTIn * curveNorthTIn * (3 - 2 * curveNorthTIn) * 3.45;
+      if (z >= zOutNorthIn && z <= zOutSouthIn) {
+        return swY + getUnikomNorthInnerRampOffset(sx);
+      }
+    }
+    // South IN: exterior ramp landing (sx = -66..-59.5 at -2.65m), then the interior grooved ramp descending North
+    // beside the rock lightwell (z = -66.2 -> -74.0) down to the B1 floor
+    const southInner = UNIKOM_BASEMENT_SOUTH_INNER_RAMP;
+    const atSouthRampBottom = sx >= -66.0 && sx <= -59.5 && z > southInner.topZ && z <= -61.45;
+    if (atSouthRampBottom) {
+      return swY + UNIKOM_BASEMENT_RAMP_LANDING_OFFSET;
+    }
     if (
-      (inBasementHall && currentGroundY < COURTYARD_UPPER_Y - 1.35) ||
-      atSouthRampBottom ||
-      (atNorthRampBottom && currentGroundY < COURTYARD_UPPER_Y - 1.35)
+      belowGrade &&
+      sx >= southInner.minSx &&
+      sx <= southInner.maxSx &&
+      z <= southInner.topZ &&
+      z >= southInner.bottomZ
     ) {
+      return swY + getUnikomSouthInnerRampOffset(z);
+    }
+    // The hall strip East of the landing's retaining wall (z > -66.2) belongs to the exterior ramp, not the hall floor
+    const inLandingStrip = sx >= southInner.minSx && z > southInner.topZ;
+    if (inBasementHall && !inLandingStrip && belowGrade) {
       return bmFloorY;
     }
     // Curved 2-tone stone/concrete retaining wall centerline separating widened Ramp #1 (South) and wide Ramp #2 (North)
@@ -371,7 +437,12 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
         if (sx >= -48.2) return swY;
         const rampSlopeT = Math.max(0, Math.min(1, (-48.2 - sx) / 9.8));
         const smoothSlope = rampSlopeT * rampSlopeT * (3 - 2 * rampSlopeT);
-        return swY - smoothSlope * 2.65;
+        // Exterior descent (2.65m) + interior tunnel continuation down to the B1 floor West of the canopy entry
+        return (
+          swY -
+          smoothSlope * 2.65 +
+          (getUnikomNorthInnerRampOffset(sx) - UNIKOM_BASEMENT_RAMP_LANDING_OFFSET)
+        );
       }
     }
     const onDipatiSidewalk =
@@ -1447,6 +1518,13 @@ export const LAB_BASEMENT_COLLIDERS: readonly AabbCollider2D[] = [
   // South perimeter wall of Smart Building B1 split cleanly around the 3.6m Curved Mossy Stepped Ramp portal (sx = -79.4..-75.8)!
   { id: 'basement-south-wall-far-west', minX: -86.3 + DIPATI_UKUR_SHIFT_X, maxX: -79.4 + DIPATI_UKUR_SHIFT_X, minZ: -64.6, maxZ: -64.15 },
   { id: 'basement-south-wall-mid', minX: -75.8 + DIPATI_UKUR_SHIFT_X, maxX: -66.6 + DIPATI_UKUR_SHIFT_X, minZ: -64.6, maxZ: -64.15 },
+  // Retaining walls between the South IN landing/interior ramp (up to 1.29m higher) and the B1 hall floor:
+  // South wall closure + curved continuation wall (-65.0,-64.82 -> -65.9,-69.2) approximated by stepped AABBs
+  { id: 'basement-south-wall-east-closure', minX: -66.6 + DIPATI_UKUR_SHIFT_X, maxX: -64.85 + DIPATI_UKUR_SHIFT_X, minZ: -64.6, maxZ: -64.15 },
+  { id: 'basement-south-ramp-curve-1', minX: -65.95 + DIPATI_UKUR_SHIFT_X, maxX: -64.9 + DIPATI_UKUR_SHIFT_X, minZ: -65.6, maxZ: -64.6 },
+  { id: 'basement-south-ramp-curve-2', minX: -65.95 + DIPATI_UKUR_SHIFT_X, maxX: -65.15 + DIPATI_UKUR_SHIFT_X, minZ: -66.6, maxZ: -65.6 },
+  { id: 'basement-south-ramp-curve-3', minX: -65.95 + DIPATI_UKUR_SHIFT_X, maxX: -65.4 + DIPATI_UKUR_SHIFT_X, minZ: -67.9, maxZ: -66.6 },
+  { id: 'basement-south-ramp-curve-4', minX: -66.2 + DIPATI_UKUR_SHIFT_X, maxX: -65.6 + DIPATI_UKUR_SHIFT_X, minZ: -69.3, maxZ: -67.9 },
   // Gedung Miracle Underpass Tunnel, Sunlit Inner Courtyard & Curved Mossy Stepped Ramp colliders (y = SW_Y - 1.75 .. -2.65)
   { id: 'basement-miracle-gate-south', minX: -60.45 + DIPATI_UKUR_SHIFT_X, maxX: -59.95 + DIPATI_UKUR_SHIFT_X, minZ: -58.75, maxZ: -56.0 },
   { id: 'basement-miracle-underpass-south', minX: -74.2 + DIPATI_UKUR_SHIFT_X, maxX: -60.0 + DIPATI_UKUR_SHIFT_X, minZ: -56.45, maxZ: -55.95 },
@@ -1463,7 +1541,12 @@ export const LAB_BASEMENT_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'basement-south-ramp-south-wall', minX: -65.9 + DIPATI_UKUR_SHIFT_X, maxX: -49.5 + DIPATI_UKUR_SHIFT_X, minZ: -62.2, maxZ: -61.65 },
   { id: 'basement-south-ramp-north-wall', minX: -59.7 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -66.65, maxZ: -66.15 },
   // Low gray concrete divider parapets (South IN ramp separator + North Exit viewing parapet)
-  { id: 'basement-south-ramp-parapet', minX: -66.9 + DIPATI_UKUR_SHIFT_X, maxX: -66.4 + DIPATI_UKUR_SHIFT_X, minZ: -72.8, maxZ: -69.2 },
+  { id: 'basement-south-ramp-parapet', minX: -66.2 + DIPATI_UKUR_SHIFT_X, maxX: -65.7 + DIPATI_UKUR_SHIFT_X, minZ: -74.3, maxZ: -69.2 },
+  // North OUT tunnel inner curved South wall (-58.2,-115.75 -> -68.0,-113.0): full-height wall between tunnel ramp & hall
+  { id: 'basement-north-tunnel-curve-1', minX: -60.6 + DIPATI_UKUR_SHIFT_X, maxX: -58.2 + DIPATI_UKUR_SHIFT_X, minZ: -115.5, maxZ: -114.95 },
+  { id: 'basement-north-tunnel-curve-2', minX: -63.05 + DIPATI_UKUR_SHIFT_X, maxX: -60.6 + DIPATI_UKUR_SHIFT_X, minZ: -114.9, maxZ: -114.3 },
+  { id: 'basement-north-tunnel-curve-3', minX: -65.5 + DIPATI_UKUR_SHIFT_X, maxX: -63.05 + DIPATI_UKUR_SHIFT_X, minZ: -114.2, maxZ: -113.6 },
+  { id: 'basement-north-tunnel-curve-4', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -65.5 + DIPATI_UKUR_SHIFT_X, minZ: -113.5, maxZ: -112.85 },
   { id: 'basement-north-exit-parapet', minX: -73.0 + DIPATI_UKUR_SHIFT_X, maxX: -61.8 + DIPATI_UKUR_SHIFT_X, minZ: -112.45, maxZ: -111.95 },
   // North OUT ramp retaining walls & structural cantilever pillars (keeps z = -116.5..-113.2 exit drive lane open!)
   { id: 'basement-north-ramp-north-wall', minX: -68.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.2 + DIPATI_UKUR_SHIFT_X, minZ: -122.45, maxZ: -121.9 },

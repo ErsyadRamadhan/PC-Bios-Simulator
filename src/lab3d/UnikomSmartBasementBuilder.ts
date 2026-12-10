@@ -7,7 +7,10 @@ import {
   UNIKOM_BASEMENT_MAX_Z,
   UNIKOM_BASEMENT_MIN_SX,
   UNIKOM_BASEMENT_MIN_Z,
+  UNIKOM_BASEMENT_RAMP_LANDING_OFFSET,
+  UNIKOM_BASEMENT_SOUTH_INNER_RAMP,
   UNIKOM_BASEMENT_STAIR_BOUNDS,
+  getUnikomSouthInnerRampOffset,
 } from './labLayout';
 
 /** Name of the container holding the 10 underground B1 parked car slots (culled by the street builder when far away). */
@@ -94,6 +97,43 @@ function configureClampTex(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
+}
+
+/** Weathered broom-finished ramp concrete with diagonal chevron traction grooves (~25cm pitch, reference ramp photos). */
+function createGroovedRampTexture(repX: number, repY: number): THREE.CanvasTexture | null {
+  const c = makeCanvas(256, 256);
+  if (!c) return null;
+  const { canvas, ctx } = c;
+  const rng = createRng(7433);
+  ctx.fillStyle = '#7d7f80';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i += 1) {
+    const v = 96 + Math.floor(rng() * 56);
+    ctx.fillStyle = `rgba(${v}, ${v + 1}, ${v + 2}, 0.2)`;
+    ctx.fillRect(rng() * 256, rng() * 256, 2 + rng() * 4, 2 + rng() * 4);
+  }
+  // Tileable chevron grooves: 8 V-shaped grooves per tile (tile = 2m -> 25cm pitch)
+  ctx.strokeStyle = 'rgba(38, 40, 42, 0.78)';
+  ctx.lineWidth = 5;
+  for (let g = -1; g <= 9; g += 1) {
+    const y0 = g * 32;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.lineTo(128, y0 + 32);
+    ctx.lineTo(256, y0);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(176, 178, 180, 0.22)';
+  ctx.lineWidth = 1.5;
+  for (let g = -1; g <= 9; g += 1) {
+    const y0 = g * 32 + 4;
+    ctx.beginPath();
+    ctx.moveTo(0, y0);
+    ctx.lineTo(128, y0 + 32);
+    ctx.lineTo(256, y0);
+    ctx.stroke();
+  }
+  return configureRepeatTex(canvas, repX, repY);
 }
 
 /** Glossy dark-gray epoxy/concrete B1 floor with pour seams, subtle mottled wear & tire sheen (Photos 3–6, 8–9). */
@@ -574,7 +614,15 @@ export function buildUnikomSmartBasement(
   const bmCeilY = SW_Y + UNIKOM_BASEMENT_CEIL_OFFSET;
   const bmWallH = bmCeilY - bmFloorY;
   const bmWallMidY = (bmFloorY + bmCeilY) * 0.5;
-  const grayBandH = 1.18;
+  // Real-life proportions measured from the reference photos (Brio roof 1.49m ≈ top of the gray dado band):
+  // gray dado 1.42m, 4.30m floor-to-slab, deep primary beams 0.75m (≈3.55m clear) and 0.60m secondary beams.
+  const grayBandH = 1.42;
+  const mainBeamD = 0.75;
+  const secondaryBeamD = 0.6;
+  const beamSoffitY = bmCeilY - mainBeamD;
+  const landingY = SW_Y + UNIKOM_BASEMENT_RAMP_LANDING_OFFSET;
+  const southRamp = UNIKOM_BASEMENT_SOUTH_INNER_RAMP;
+  const southRampY = (z: number): number => SW_Y + getUnikomSouthInnerRampOffset(z);
 
   const group = new THREE.Group();
   group.name = 'UnikomSmartBasementGarage';
@@ -615,10 +663,47 @@ export function buildUnikomSmartBasement(
     return mesh;
   };
 
+  /** Box spanning z0..z1 whose top face slopes linearly from topAtZ0 to topAtZ1 (world Y), flat bottom at botY. */
+  const addSlopedBlock = (
+    parent: THREE.Object3D,
+    w: number,
+    x: number,
+    z0: number,
+    z1: number,
+    botY: number | readonly [number, number],
+    topAtZ0: number,
+    topAtZ1: number,
+    mat: THREE.Material,
+    name?: string
+  ): THREE.Mesh => {
+    const len = Math.abs(z1 - z0);
+    const geo = trackGeo(new THREE.BoxGeometry(w, 1, len));
+    const pos = geo.getAttribute('position');
+    const zMid = (z0 + z1) * 0.5;
+    const botAtZ0 = typeof botY === 'number' ? botY : botY[0];
+    const botAtZ1 = typeof botY === 'number' ? botY : botY[1];
+    for (let i = 0; i < pos.count; i += 1) {
+      const worldZ = pos.getZ(i) + zMid;
+      const atZ0 = Math.abs(worldZ - z0) < Math.abs(worldZ - z1);
+      pos.setY(i, pos.getY(i) > 0 ? (atZ0 ? topAtZ0 : topAtZ1) : atZ0 ? botAtZ0 : botAtZ1);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, 0, zMid);
+    if (name) mesh.name = name;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+
   // =========================================================================
   // 1. PROCEDURAL PBR TEXTURES & MATERIALS
   // =========================================================================
   const floorTex = trackTex(createBasementFloorTexture());
+  const groovedRampTex = trackTex(createGroovedRampTexture(3.6, 3.9));
   const hazardVertTex = trackTex(createHazardStripeTexture(1, 4));
   const hazardHorizTex = trackTex(createHazardStripeTexture(4, 1));
   const trenchDrainTex = trackTex(createTrenchDrainTexture());
@@ -644,6 +729,14 @@ export function buildUnikomSmartBasement(
       map: floorTex ?? undefined,
       roughness: 0.32,
       metalness: 0.08,
+    })
+  );
+  const groovedRampMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: groovedRampTex ?? undefined,
+      roughness: 0.9,
+      metalness: 0.02,
     })
   );
   const ceilMat = trackMat(
@@ -948,32 +1041,89 @@ export function buildUnikomSmartBasement(
   // South perimeter wall West of South IN ramp split cleanly around the 3.6m Miracle Mossy Stepped Ramp portal (sx = -79.4..-75.8)!
   addTwoToneWall(group, 6.6, 0.3, -82.7, UNIKOM_BASEMENT_MAX_Z);
   addTwoToneWall(group, 9.2, 0.3, -71.2, UNIKOM_BASEMENT_MAX_Z);
+  // Closure up to the curved South IN retaining wall (sx = -66.6..-64.9): the landing behind it is 1.29m above the hall floor
+  addTwoToneWall(group, 1.7, 0.3, -65.75, UNIKOM_BASEMENT_MAX_Z);
   // Concrete header lintel above the 3.6m mossy ramp walkway opening (y = SW_Y - 0.55 .. bmCeilY)
   addBox(group, 3.64, bmCeilY - (SW_Y - 0.55), 0.34, -77.6, (bmCeilY + SW_Y - 0.55) * 0.5, UNIKOM_BASEMENT_MAX_Z, whiteWallMat);
   // East perimeter wall: North section (-112.5..-86.0) solid two-tone; South section (-86.0..-72.0) opens to Rock Cliff Lightwell; South corner (-72.0..-66.45) solid pier
   addTwoToneWall(group, 0.3, 26.5, UNIKOM_BASEMENT_MAX_SX, -99.25);
   addTwoToneWall(group, 0.3, 5.55, UNIKOM_BASEMENT_MAX_SX, -69.225);
 
-  // Small blue-gray utility door + wooden crate prop on South-East pier at bottom of South IN ramp (Photos 2 & 3!)
-  addBox(group, 0.08, 1.88, 0.92, -58.78, bmFloorY + 0.94, -69.5, darkMetalMat);
-  addBox(group, 0.06, 1.8, 0.84, -58.82, bmFloorY + 0.92, -69.5, utilityDoorMat, 'UnikomBasementUtilityDoor');
-  addBox(group, 0.56, 0.44, 0.62, -59.15, bmFloorY + 0.22, -68.55, woodCrateMat);
+  // Small blue-gray utility door + wooden crate prop on South-East pier beside the interior South IN ramp (Photos 2 & 3!)
+  // (door sill sits on the ramp surface at its own z)
+  const utilDoorBaseY = southRampY(-69.5 - 0.46);
+  addBox(group, 0.08, 1.88, 0.92, -58.78, utilDoorBaseY + 0.94, -69.5, darkMetalMat);
+  addBox(group, 0.06, 1.8, 0.84, -58.82, utilDoorBaseY + 0.92, -69.5, utilityDoorMat, 'UnikomBasementUtilityDoor');
+  // Crate base at its downhill edge so it never floats above the slope
+  addBox(group, 0.56, 0.44, 0.62, -59.15, southRampY(-68.86) + 0.22, -68.55, woodCrateMat);
+
+  // Interior South IN ramp (real-life: the grooved ramp keeps descending inside the building beside the rock
+  // lightwell): 7.8m run from the exterior ramp landing (-2.65m) down to the B1 floor = 16.5% slope.
+  const rampW = southRamp.maxSx - (southRamp.minSx + 0.05);
+  addSlopedBlock(
+    group,
+    rampW,
+    (southRamp.minSx + 0.05 + southRamp.maxSx) * 0.5,
+    southRamp.bottomZ,
+    southRamp.topZ,
+    bmFloorY + 0.002,
+    bmFloorY + 0.012,
+    landingY + 0.015,
+    groovedRampMat,
+    'UnikomBasementSouthInnerRamp'
+  );
 
   // =========================================================================
   // 3. STAINLESS LINEAR TRENCH DRAIN GRATES & LOW GRAY DIVIDER PARAPETS (Photos 2, 3, 5)
   // =========================================================================
   const drainGroup = new THREE.Group();
   drainGroup.name = 'UnikomBasementTrenchDrain';
-  // South IN ramp bottom trench drain (flush at bmFloorY + 0.012, safely below -2.60 sightline threshold)
-  addBox(drainGroup, 5.2, 0.024, 0.34, -62.7, bmFloorY + 0.012, -66.5, drainGrateMat);
-  // North OUT ramp bottom trench drain
+  // South IN trench drain across the landing right where the interior ramp begins (Photo 3: drain across the grooved ramp)
+  addBox(drainGroup, 5.2, 0.024, 0.34, -62.7, landingY + 0.028, southRamp.topZ + 0.2, drainGrateMat);
+  // North OUT tunnel foot trench drain (B1 floor level, just past the exit gate)
   addBox(drainGroup, 0.34, 0.024, 5.3, -67.85, bmFloorY + 0.012, -115.85, drainGrateMat);
   group.add(drainGroup);
 
-  // Low gray concrete divider parapets (h = 0.86m)
-  // South IN ramp separator (starts at z = -69.2 flush with UnikomSmartBasementCurveContinuation end!)
-  addBox(group, 0.36, 0.86, 3.6, -66.65, bmFloorY + 0.43, -71.0, grayWallMat);
-  addBox(group, 0.4, 0.06, 3.64, -66.65, bmFloorY + 0.88, -71.0, whiteWallMat);
+  // Low gray concrete divider parapets (0.86m above the adjacent driving surface)
+  // South IN ramp retaining parapet along the ramp's West edge: top follows the ramp slope, base on the hall floor
+  const parapetX = southRamp.minSx;
+  addSlopedBlock(
+    group,
+    0.36,
+    parapetX,
+    southRamp.bottomZ,
+    southRamp.topZ,
+    bmFloorY,
+    bmFloorY + 0.86,
+    landingY + 0.86,
+    grayWallMat
+  );
+  addSlopedBlock(
+    group,
+    0.4,
+    parapetX,
+    southRamp.bottomZ,
+    southRamp.topZ,
+    [bmFloorY + 0.86, landingY + 0.86],
+    bmFloorY + 0.92,
+    landingY + 0.92,
+    whiteWallMat
+  );
+  // Level end stub past the ramp foot
+  addBox(group, 0.36, 0.86, 0.3, parapetX, bmFloorY + 0.43, southRamp.bottomZ - 0.15, grayWallMat);
+  addBox(group, 0.4, 0.06, 0.34, parapetX, bmFloorY + 0.89, southRamp.bottomZ - 0.15, whiteWallMat);
+  // East side: raised gray curb between the ramp and the lightwell planter (z = -72.0 -> ramp foot)
+  addSlopedBlock(
+    group,
+    0.32,
+    -58.6,
+    southRamp.bottomZ,
+    -72.0,
+    bmFloorY,
+    bmFloorY + 0.86,
+    southRampY(-72.0) + 0.86,
+    grayWallMat
+  );
   // North Exit viewing parapet (Photo 5: open above y = bmFloorY + 0.90 so yellow exit gates & sunlit OUT ramp are visible!)
   addBox(group, 11.2, 0.88, 0.36, -67.4, bmFloorY + 0.44, -112.2, grayWallMat);
   addBox(group, 11.24, 0.06, 0.4, -67.4, bmFloorY + 0.9, -112.2, whiteWallMat);
@@ -1019,11 +1169,15 @@ export function buildUnikomSmartBasement(
   }
 
   // Structural concrete ceiling drop-beam grid (Photos 3, 4, 5, 6, 10)
+  // Deep primary beams on the column lines (0.75m -> 3.55m clear) + shallower secondary beams, as in the reference photos
   for (const bz of [-70.5, -78.0, -85.5, -96.5, -104.0, -112.0]) {
-    addBox(group, hallW - 0.6, 0.32, 0.4, hallCenterX, bmCeilY - 0.16, bz, whiteWallMat);
+    addBox(group, hallW - 0.6, mainBeamD, 0.5, hallCenterX, bmCeilY - mainBeamD * 0.5, bz, whiteWallMat);
   }
-  for (const bx of [-60.2, -67.8, -73.2, -80.0]) {
-    addBox(group, 0.38, 0.3, ceilD - 0.4, bx, bmCeilY - 0.15, ceilCenterZ, whiteWallMat);
+  for (const bx of [-67.8, -73.2]) {
+    addBox(group, 0.5, mainBeamD, ceilD - 0.4, bx, bmCeilY - mainBeamD * 0.5, ceilCenterZ, whiteWallMat);
+  }
+  for (const bx of [-60.2, -80.0]) {
+    addBox(group, 0.4, secondaryBeamD, ceilD - 0.4, bx, bmCeilY - secondaryBeamD * 0.5, ceilCenterZ, whiteWallMat);
   }
 
   // =========================================================================
@@ -1033,19 +1187,23 @@ export function buildUnikomSmartBasement(
   pipeMainGeo.rotateX(Math.PI / 2);
   const pipeBranchGeo = trackGeo(new THREE.CylinderGeometry(0.026, 0.026, 22.0, 6));
   pipeBranchGeo.rotateZ(Math.PI / 2);
-  const rodGeo = trackGeo(new THREE.CylinderGeometry(0.009, 0.009, 0.32, 5));
+  // All services hang BELOW the deep beams (Photo: sprinkler mains & hangers run under the beam soffits)
+  const pipeMainY = beamSoffitY - 0.16;
+  const pipeBranchY = beamSoffitY - 0.07;
+  const rodLen = bmCeilY - pipeMainY;
+  const rodGeo = trackGeo(new THREE.CylinderGeometry(0.009, 0.009, rodLen, 5));
   const flangeGeo = trackGeo(new THREE.CylinderGeometry(0.095, 0.095, 0.04, 10));
   flangeGeo.rotateX(Math.PI / 2);
 
   for (const px of [-63.8, -76.4]) {
     const mainPipe = new THREE.Mesh(pipeMainGeo, silverPipeMat);
-    mainPipe.position.set(px, bmCeilY - 0.24, -92.5);
+    mainPipe.position.set(px, pipeMainY, -92.5);
     group.add(mainPipe);
     for (let pz = -72.0; pz >= -114.0; pz -= 6.0) {
       const rod = new THREE.Mesh(rodGeo, darkMetalMat);
-      rod.position.set(px, bmCeilY - 0.08, pz);
+      rod.position.set(px, pipeMainY + rodLen * 0.5, pz);
       const flange = new THREE.Mesh(flangeGeo, silverPipeMat);
-      flange.position.set(px, bmCeilY - 0.24, pz);
+      flange.position.set(px, pipeMainY, pz);
       group.add(rod, flange);
     }
   }
@@ -1057,21 +1215,22 @@ export function buildUnikomSmartBasement(
     [-76.4, -106.5],
   ] as const) {
     const wheel = new THREE.Mesh(valveWheelGeo, valveBlueMat);
-    wheel.position.set(vx + 0.12, bmCeilY - 0.24, vz);
+    wheel.position.set(vx + 0.12, pipeMainY, vz);
     wheel.rotation.y = Math.PI / 2;
     group.add(wheel);
   }
   // Transverse branch sprinkler lines
   for (const bz of [-74.2, -82.0, -91.5, -100.5, -108.5]) {
     const br = new THREE.Mesh(pipeBranchGeo, silverPipeMat);
-    br.position.set(-71.2, bmCeilY - 0.16, bz);
+    br.position.set(-71.2, pipeBranchY, bz);
     group.add(br);
   }
 
-  // Galvanized rectangular HVAC ductwork along West/North-West upper wall (Photo 4)
-  addBox(group, 0.72, 0.36, 46.0, -85.3, bmCeilY - 0.36, -91.8, hvacDuctMat);
+  // Galvanized rectangular HVAC ductwork along West/North-West upper wall, slung under the beams (Photo 4)
+  const ductY = beamSoffitY - 0.22;
+  addBox(group, 0.72, 0.36, 46.0, -85.3, ductY, -91.8, hvacDuctMat);
   for (let dz = -70.0; dz >= -114.0; dz -= 4.0) {
-    addBox(group, 0.78, 0.42, 0.06, -85.3, bmCeilY - 0.36, dz, darkMetalMat);
+    addBox(group, 0.78, 0.42, 0.06, -85.3, ductY, dz, darkMetalMat);
   }
 
   // Ceiling LED tube batten fixtures across every aisle bay
@@ -1094,15 +1253,18 @@ export function buildUnikomSmartBasement(
   // Glowing red "[⛔] NO SMOKING AREA [⛔]" ceiling sign (Photos 8, 9, 10)
   const noSmokingGroup = new THREE.Group();
   noSmokingGroup.name = 'UnikomBasementNoSmokingSign';
-  noSmokingGroup.position.set(-76.2, bmCeilY - 0.56, -88.5);
+  // Measured from the reference photo against the people below it: sign spans ≈2.9m..3.5m above the floor
+  const nsCenterY = bmFloorY + 3.2;
+  const nsRodLen = bmCeilY - (nsCenterY + 0.31);
+  noSmokingGroup.position.set(-76.2, nsCenterY, -88.5);
   addBox(noSmokingGroup, 1.92, 0.62, 0.14, 0, 0, 0, darkMetalMat);
   const nsFront = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.86, 0.56)), noSmokingSignMat);
   nsFront.position.z = 0.075;
   const nsBack = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.86, 0.56)), noSmokingSignMat);
   nsBack.position.z = -0.075;
   nsBack.rotation.y = Math.PI;
-  addBox(noSmokingGroup, 0.025, 0.36, 0.025, -0.72, 0.44, 0, silverPipeMat);
-  addBox(noSmokingGroup, 0.025, 0.36, 0.025, 0.72, 0.44, 0, silverPipeMat);
+  addBox(noSmokingGroup, 0.025, nsRodLen, 0.025, -0.72, 0.31 + nsRodLen * 0.5, 0, silverPipeMat);
+  addBox(noSmokingGroup, 0.025, nsRodLen, 0.025, 0.72, 0.31 + nsRodLen * 0.5, 0, silverPipeMat);
   noSmokingGroup.add(nsFront, nsBack);
   group.add(noSmokingGroup);
 
@@ -1112,14 +1274,16 @@ export function buildUnikomSmartBasement(
     [-66.2, -108.0],
   ] as const) {
     const ne = new THREE.Group();
-    ne.position.set(nx, bmCeilY - 0.52, nz);
+    const neCenterY = bmFloorY + 3.15;
+    const neRodLen = bmCeilY - (neCenterY + 0.27);
+    ne.position.set(nx, neCenterY, nz);
     addBox(ne, 0.54, 0.54, 0.12, 0, 0, 0, darkMetalMat);
     const f1 = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.5, 0.5)), noEntrySignMat);
     f1.position.z = 0.064;
     const f2 = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.5, 0.5)), noEntrySignMat);
     f2.position.z = -0.064;
     f2.rotation.y = Math.PI;
-    addBox(ne, 0.022, 0.32, 0.022, 0, 0.4, 0, silverPipeMat);
+    addBox(ne, 0.022, neRodLen, 0.022, 0, 0.27 + neRodLen * 0.5, 0, silverPipeMat);
     ne.add(f1, f2);
     group.add(ne);
   }
@@ -1153,7 +1317,7 @@ export function buildUnikomSmartBasement(
   ) => {
     const plane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 0.68)), mat);
     const off = 0.405;
-    const py = bmFloorY + 1.82;
+    const py = bmFloorY + 2.05;
     if (faceDir === 'east') {
       plane.position.set(cx + off, py, cz);
       plane.rotation.y = Math.PI / 2;
@@ -1195,19 +1359,31 @@ export function buildUnikomSmartBasement(
   // Warm teak wood-slat accent entrance portal + glowing "UNIKOM — canteen —" sign (z = -73.0..-76.4)
   addBox(canteenGroup, 0.26, bmWallH, 0.42, -80.0, bmWallMidY, -73.0, warmWoodMat);
   addBox(canteenGroup, 0.26, bmWallH, 0.42, -80.0, bmWallMidY, -76.2, warmWoodMat);
-  addBox(canteenGroup, 0.28, 0.96, 3.62, -80.0, bmCeilY - 0.48, -74.6, warmWoodMat);
+  // Storefront proportions from the reference photo (same facade plane, Toyota Rush 1.70m in front):
+  // 2.30m glazing, ~0.60m light slatted blind band, then a tall dark wood fascia up to the slab.
+  const canteenGlassH = 2.3;
+  const canteenBlindH = 0.6;
+  const canteenDoorH = 2.45;
+  const canteenHeaderH = bmWallH - canteenDoorH;
+  addBox(canteenGroup, 0.28, canteenHeaderH, 3.62, -80.0, bmCeilY - canteenHeaderH * 0.5, -74.6, warmWoodMat);
   const canteenSignFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.32, 0.88)), canteenSignMat);
-  canteenSignFace.position.set(-79.84, bmCeilY - 0.48, -74.6);
+  canteenSignFace.position.set(-79.84, bmFloorY + canteenDoorH + 0.62, -74.6);
   canteenSignFace.rotation.y = Math.PI / 2;
   canteenGroup.add(canteenSignFace);
 
-  // Dark horizontal wood-louver transom spanning the rest of the canteen storefront
-  addBox(canteenGroup, 0.24, 0.72, 10.3, -80.0, bmCeilY - 0.36, -81.35, darkWoodMat);
-  addBox(canteenGroup, 0.24, 0.72, 2.1, -80.0, bmCeilY - 0.36, -71.95, darkWoodMat);
+  // Light slatted blind band + dark horizontal wood-louver fascia spanning the rest of the canteen storefront
+  const canteenFasciaH = bmWallH - canteenGlassH - canteenBlindH;
+  for (const [fz, fSpan] of [
+    [-81.35, 10.3],
+    [-71.95, 2.1],
+  ] as const) {
+    addBox(canteenGroup, 0.2, canteenBlindH, fSpan, -80.0, bmFloorY + canteenGlassH + canteenBlindH * 0.5, fz, warmWoodMat);
+    addBox(canteenGroup, 0.24, canteenFasciaH, fSpan, -80.0, bmCeilY - canteenFasciaH * 0.5, fz, darkWoodMat);
+  }
 
   // Aluminum-mullioned storefront glazing + twin horizontal frosted privacy stripes (Photos 8 & 9!)
   const addCanteenGlassBay = (zCenter: number, spanZ: number) => {
-    const glassH = bmWallH - 0.74;
+    const glassH = canteenGlassH;
     const glassY = bmFloorY + glassH * 0.5;
     addBox(canteenGroup, 0.06, glassH, spanZ, -80.0, glassY, zCenter, canteenGlassMat);
     addBox(canteenGroup, 0.09, 0.08, spanZ, -80.0, bmFloorY + 0.04, zCenter, silverPipeMat);
@@ -1333,8 +1509,8 @@ export function buildUnikomSmartBasement(
   addBox(stairGroup, midW, 0.18, 0.22, midX, midLandingY - 0.09, sb.upperMinZ + 0.11, stairBorderTileMat);
   addBox(stairGroup, midW, 0.18, 0.22, midX, midLandingY - 0.09, sb.lowerMaxZ - 0.11, stairBorderTileMat);
 
-  // Upper Flight (11 steps climbing East from sx = -84.0 -> -79.8, z = -104.4..-101.6)
-  const upperSteps = 11;
+  // Upper Flight (12 steps climbing East from sx = -84.0 -> -79.8, z = -104.4..-101.6; 16.4cm risers like the lower flight)
+  const upperSteps = 12;
   const upperStepW = lowerSpanX / upperSteps;
   const upperRise = (SW_Y - midLandingY) / upperSteps;
   const upperCenterZ = (sb.upperMinZ + sb.upperMaxZ) * 0.5;
@@ -1406,7 +1582,8 @@ export function buildUnikomSmartBasement(
   const bushGeo = trackGeo(new THREE.IcosahedronGeometry(0.36, 1));
   for (let i = 0; i < 14; i += 1) {
     const rz = -72.8 - i * 0.96;
-    const ry = bmFloorY + 0.65 + (i % 3) * 0.68;
+    // Ledges & shrubs climb the full ~4m cliff (Photo: planted rock tiers rise well above head height)
+    const ry = bmFloorY + 0.7 + (i % 4) * 0.84;
     const ledge = new THREE.Mesh(boulderGeo, rockCliffMat);
     ledge.position.set(-57.58, ry, rz);
     ledge.scale.set(0.7, 0.55, 1.35 + cliffRng() * 0.5);
@@ -1485,7 +1662,10 @@ export function buildUnikomSmartBasement(
   }
   // White directional driving lane dashes along East & West spines
   for (let lz = -72.0; lz >= -109.0; lz -= 4.2) {
-    addBox(group, 0.12, 0.012, 1.8, -63.4, bmFloorY + 0.008, lz, paintWhiteMat);
+    // East spine dashes start past the interior South IN ramp foot (z = -74.0)
+    if (lz < southRamp.bottomZ - 1.0) {
+      addBox(group, 0.12, 0.012, 1.8, -63.4, bmFloorY + 0.008, lz, paintWhiteMat);
+    }
     addBox(group, 0.12, 0.012, 1.8, -76.4, bmFloorY + 0.008, lz, paintWhiteMat);
   }
 
@@ -1542,15 +1722,15 @@ export function buildUnikomSmartBasement(
   // =========================================================================
   const lightSouth = new THREE.PointLight(0xeef6ff, 1.85, 28, 1.7);
   lightSouth.name = 'UnikomSmartBasementLight';
-  lightSouth.position.set(-69.5, bmCeilY - 0.45, -77.5);
+  lightSouth.position.set(-69.5, beamSoffitY - 0.2, -77.5);
 
   const lightMid = new THREE.PointLight(0xfff4e0, 1.65, 24, 1.7);
   lightMid.name = 'UnikomSmartBasementLightMid';
-  lightMid.position.set(-74.5, bmCeilY - 0.45, -94.0);
+  lightMid.position.set(-74.5, beamSoffitY - 0.2, -94.0);
 
   const lightNorth = new THREE.PointLight(0xe0f2fe, 1.75, 24, 1.7);
   lightNorth.name = 'UnikomSmartBasementLightNorth';
-  lightNorth.position.set(-70.5, bmCeilY - 0.45, -112.0);
+  lightNorth.position.set(-70.5, beamSoffitY - 0.2, -112.0);
 
   const basementLights = [lightSouth, lightMid, lightNorth];
 

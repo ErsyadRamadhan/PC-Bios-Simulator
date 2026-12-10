@@ -10,6 +10,12 @@ import {
   buildUnikomSmartBasement,
   type SmartBasementCarSlot,
 } from './UnikomSmartBasementBuilder';
+import {
+  UNIKOM_BASEMENT_FLOOR_OFFSET,
+  UNIKOM_BASEMENT_RAMP_LANDING_OFFSET,
+  getUnikomNorthInnerRampOffset,
+  getUnikomSouthInnerRampOffset,
+} from './labLayout';
 
 const UNIKOM_NORTH_BILLBOARD_POSTER_URL = '/textures/unikom/poster_unikom_billboard.jpg';
 const UNIKOM_LION_MODEL_URL = '/models/unikom/lion-statue.glb';
@@ -1588,7 +1594,8 @@ export function buildUnikomSmartBuilding(
     new THREE.Vector3(-65.9, SW_Y, -69.2)
   );
   const contLowerMesh = new THREE.Mesh(
-    buildSmoothSmartWallRibbon(contCurve, 12, 0.19, () => SW_Y - 2.68, () => SW_Y - 1.25, 2.4, 2.0),
+    // Retains the landing/interior ramp above the deeper B1 hall floor (-3.94m): the wall base goes down to the hall floor
+    buildSmoothSmartWallRibbon(contCurve, 12, 0.19, () => SW_Y + UNIKOM_BASEMENT_FLOOR_OFFSET - 0.03, () => SW_Y - 1.25, 2.4, 2.0),
     rampRetainConcreteMat
   );
   contLowerMesh.castShadow = true;
@@ -1614,13 +1621,16 @@ export function buildUnikomSmartBuilding(
     smartCurveContGroup.add(lightBox);
   }
   // Curved inner right-hand concrete guide curb turning North around cantilevered corner
+  // (base follows the interior ramp which keeps descending North of z = -66.2)
+  const innerCurbBotY = SW_Y + getUnikomSouthInnerRampOffset(-68.05) - 0.05;
+  const innerCurbTopY = SW_Y - 2.025;
   const innerCurb = addBox(
     smartCurveContGroup,
     0.26,
-    0.65,
+    innerCurbTopY - innerCurbBotY,
     1.7,
     -59.68,
-    SW_Y - 2.35,
+    (innerCurbTopY + innerCurbBotY) * 0.5,
     -67.15,
     rampRetainConcreteMat
   );
@@ -1631,7 +1641,7 @@ export function buildUnikomSmartBuilding(
   const drainPipeGroup = new THREE.Group();
   drainPipeGroup.name = 'UnikomSmartBasementDrainPipe';
   // Sturdy matte off-white inner concrete corner column flush at right edge of wide 4.62m tunnel throat
-  addBox(drainPipeGroup, 0.64, 2.98, 0.64, -59.55, SW_Y - 1.17, -66.35, innerColumnWhiteMat, undefined, true);
+  addBox(drainPipeGroup, 0.64, 3.14, 0.64, -59.55, SW_Y - 1.25, -66.35, innerColumnWhiteMat, undefined, true);
   // Thick matte black PVC L-shaped drainage elbow clearly visible hugging the front/inner corner of the white column
   const pipeVert = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.105, 0.105, 1.56, 12)),
@@ -1953,7 +1963,9 @@ export function buildUnikomSmartBuilding(
     true
   );
   // Ground-level black-granite skirt along z = -66.45..-115.6 (leaves both South IN & North OUT ramp portals cleanly cantilevered open!)
-  addBox(smartGroup, 22.0, 0.46, 49.15, eastFaceX - 11.0, SW_Y + 0.21, -91.025, blackGraniteMat, undefined, true);
+  // Only the 0.4m facade strip is built: as a full 22m-deep slab its underside (SW_Y - 0.02) hung 0.38m BELOW the B1
+  // ceiling slab (SW_Y + 0.36) across the whole basement hall, hiding the real ceiling, lights and sprinkler pipes.
+  addBox(smartGroup, 0.4, 0.46, 49.15, eastFaceX - 0.2, SW_Y + 0.21, -91.025, blackGraniteMat, undefined, true);
   // Crisp matte white concrete underside soffit covering the widened cantilevered South corner (strictly z = -64.47..-66.43, zero overlap with Miracle ceiling!)
   addBox(smartGroup, 3.8, 0.14, 1.96, -59.9, SW_Y + 0.42, -65.45, crispWhiteTrimMat);
   // Level crisp matte white underside soffit & sleek projecting transfer beam stub under North corner (beam bottom SW_Y + 0.21 -> 2.835m clearance above basement floor!)
@@ -2935,7 +2947,7 @@ export function buildUnikomSmartBuilding(
       upperCliffCurve,
       32,
       0.36,
-      () => SW_Y - 2.75,
+      () => SW_Y + UNIKOM_BASEMENT_FLOOR_OFFSET - 0.1,
       (t) => SW_Y + 3.22 + Math.min(1, t / 0.16) * 0.6 - Math.sin(t * Math.PI) * 0.16,
       7.2,
       2.4
@@ -2947,7 +2959,19 @@ export function buildUnikomSmartBuilding(
   gardenGroup.add(upperCliffWallMesh);
 
   // Below-ground curved rear cliff foundation (x = -67.5) sealing deep underground pocket behind curved OUT ramp without obstructing the ramp lane!
-  addBox(gardenGroup, 1.4, 2.8, 5.8, -67.5, SW_Y - 1.35, -121.6, cliffRockMat, undefined, true);
+  // (extends down to the deeper B1 floor level at the tunnel foot)
+  addBox(
+    gardenGroup,
+    1.4,
+    0.05 - (UNIKOM_BASEMENT_FLOOR_OFFSET - 0.1),
+    5.8,
+    -67.5,
+    SW_Y + (0.05 + UNIKOM_BASEMENT_FLOOR_OFFSET - 0.1) * 0.5,
+    -121.6,
+    cliffRockMat,
+    undefined,
+    true
+  );
 
   // Embedded organic volcanic rock outcrops hugging the curved cliff face directly (grounded inside curve — ZERO floating oval pebbles!)
   const cliffSculptRng = createRng(8341);
@@ -3232,7 +3256,9 @@ export function buildUnikomSmartBuilding(
     // reaching full basement depth SW_Y - 2.625 right at the canopy entry (x = -58.00) -> 2.67m-2.835m vertical clearance under canopy/beam!
     const rampSlopeT = Math.max(0, Math.min(1, (t - 0.05) / 0.47));
     const smoothSlope = rampSlopeT * rampSlopeT * (3 - 2 * rampSlopeT);
-    const ry = SW_Y + 0.025 - smoothSlope * 2.65;
+    // Exterior descent (2.65m to the canopy entry at x = -58) + interior tunnel continuation down to the B1 floor at x = -68
+    const ry =
+      SW_Y + 0.025 - smoothSlope * 2.65 + (getUnikomNorthInnerRampOffset(rx) - UNIKOM_BASEMENT_RAMP_LANDING_OFFSET);
     const curveT = Math.max(0, Math.min(1, (t - 0.4) / 0.6));
     const curveEase = curveT * curveT * (3 - 2 * curveT);
     const curveNorthT = Math.max(0, Math.min(1, (t - 0.52) / 0.48));
@@ -3272,10 +3298,13 @@ export function buildUnikomSmartBuilding(
   }
 
   // Front Prominent Square Two-Tone Structural Concrete Pillar standing inside the lowered basement portal (exact center position x=-58.55, z=-117.65, touching soffit at SW_Y + 0.42 with ZERO gap!)
-  addBox(northExitGroup, 0.78, 1.35, 0.78, -58.55, SW_Y - 1.975, -117.65, rampRetainConcreteMat, undefined, true);
+  // (pillar bases reach down to the interior tunnel floor, which keeps descending West of x = -58)
+  const frontPillarBotY = SW_Y + getUnikomNorthInnerRampOffset(-58.95) - 0.04;
+  addBox(northExitGroup, 0.78, SW_Y - 1.3 - frontPillarBotY, 0.78, -58.55, (SW_Y - 1.3 + frontPillarBotY) * 0.5, -117.65, rampRetainConcreteMat, undefined, true);
   addBox(northExitGroup, 0.78, 1.72, 0.78, -58.55, SW_Y - 0.44, -117.65, innerColumnWhiteMat, undefined, true);
   // 2nd Rear Square Off-White Structural Concrete Pillar supporting rear North corner of cantilevered podium (exact reference photo!)
-  addBox(northExitGroup, 0.76, 3.07, 0.76, -62.6, SW_Y - 1.115, -118.55, innerColumnWhiteMat, undefined, true);
+  const rearPillarBotY = SW_Y + getUnikomNorthInnerRampOffset(-63.0) - 0.04;
+  addBox(northExitGroup, 0.76, SW_Y + 0.42 - rearPillarBotY, 0.76, -62.6, (SW_Y + 0.42 + rearPillarBotY) * 0.5, -118.55, innerColumnWhiteMat, undefined, true);
   // Iconic Grey Steel Wire-Mesh Security Gate ("pagar besi kawat abu-abu") aligned smoothly along the curved stone retaining curb!
   const exitGateGroup = new THREE.Group();
   exitGateGroup.name = 'UnikomSmartNorthExitWireGate';
@@ -3322,7 +3351,7 @@ export function buildUnikomSmartBuilding(
       southFullLeftCurve,
       26,
       0.2,
-      () => SW_Y - 2.75,
+      () => SW_Y + UNIKOM_BASEMENT_FLOOR_OFFSET - 0.1,
       () => SW_Y - 0.85,
       6.0,
       1.2
@@ -3390,7 +3419,7 @@ export function buildUnikomSmartBuilding(
       northFullRetainCurve,
       32,
       0.28,
-      () => SW_Y - 2.75,
+      () => SW_Y + UNIKOM_BASEMENT_FLOOR_OFFSET - 0.1,
       northRetainTopY,
       7.2,
       1.4

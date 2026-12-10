@@ -3608,7 +3608,10 @@ export function buildUnikomMiracleBuilding(
   basementTunnelGroup.add(rightCurveGroup);
 
   // Deep concrete basement transition floor & rear South wall behind the right-turn curve
-  addBox(basementTunnelGroup, 15.2, 0.16, 2.84, -67.6, SW_Y - 2.73, -63.5, tunnelFloorMat);
+  // West part stops at the Smart Building B1 South wall (z = -64.25): the B1 hall floor behind it is now 1.29m lower,
+  // so this slab must not poke through the wall as a ledge. East part (under the ramp landing) keeps its full depth.
+  addBox(basementTunnelGroup, 9.2, 0.16, 2.17, -70.6, SW_Y - 2.73, -63.165, tunnelFloorMat);
+  addBox(basementTunnelGroup, 6.0, 0.16, 2.84, -63.0, SW_Y - 2.73, -63.5, tunnelFloorMat);
   addBox(basementTunnelGroup, 11.8, 3.2, 0.22, -69.3, SW_Y - 1.15, -62.08, tunnelDarkMat);
   addBox(basementTunnelGroup, 0.28, 3.2, 2.88, -75.2, SW_Y - 1.15, -63.5, tunnelDarkMat);
   addBox(basementTunnelGroup, 14.8, 0.2, 2.38, -67.85, SW_Y + 0.48, -63.25, tunnelDarkMat);

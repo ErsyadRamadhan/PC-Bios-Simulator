@@ -186,7 +186,8 @@ describe('UnikomMiracleCourtyardBuilder (1:1 Miracle Underpass, Inner Courtyard 
       expect(moved.z).toBeCloseTo(z - 0.5, 2);
       const nextY = getCourtyardGroundY(moved.x, moved.z, curY);
       expect(nextY).toBeLessThanOrEqual(curY + 0.01);
-      expect(Math.abs(nextY - curY)).toBeLessThanOrEqual(0.2);
+      // 13 real-scale steps: 2.19m over 4.0m (0.27m per 0.5m walked)
+      expect(Math.abs(nextY - curY)).toBeLessThanOrEqual(0.3);
       curY = nextY;
     }
     expect(curY).toBeCloseTo(bmFloorY, 3);

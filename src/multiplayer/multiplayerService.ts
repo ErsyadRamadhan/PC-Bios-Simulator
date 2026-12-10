@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient, getSupabaseConfig } from './supabaseClient';
+import { PLAYER_EYE_HEIGHT } from '../lab3d/labLayout';
 import {
   sanitizeChatMessage,
   sanitizeChatText,
@@ -678,7 +679,7 @@ class MultiplayerService {
         const fallbackPose = lastRemote
           ? {
               x: lastRemote.position.x,
-              y: Math.max(-0.5, lastRemote.position.y - 1.66),
+              y: Math.max(-0.5, lastRemote.position.y - PLAYER_EYE_HEIGHT),
               z: lastRemote.position.z,
               yaw: lastRemote.rotation.yaw,
             }
@@ -854,7 +855,7 @@ class MultiplayerService {
       const fallbackPose = lastRemote
         ? {
             x: lastRemote.position.x,
-            y: Math.max(-0.5, lastRemote.position.y - 1.66),
+            y: Math.max(-0.5, lastRemote.position.y - PLAYER_EYE_HEIGHT),
             z: lastRemote.position.z,
             yaw: lastRemote.rotation.yaw,
           }

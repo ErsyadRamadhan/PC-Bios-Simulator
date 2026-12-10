@@ -881,6 +881,54 @@ describe('betuahLayout', () => {
     handle.dispose();
   });
 
+  it('never teleports across floors when a step overshoots a stair-shaft wall (any frame step up to 0.3m)', () => {
+    const landingEyeY = PLAYER_EYE_HEIGHT + BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY;
+    for (const step of [0.05, 0.12, 0.18, 0.25, 0.3]) {
+      // Stand on the club corner mid-landing and keep pushing into its East wall, North wall and the NE corner
+      for (const [dx, dz] of [
+        [step, 0],
+        [0, -step],
+        [step, -step],
+      ]) {
+        let x = 45.9;
+        let y = landingEyeY;
+        let z = -16.25;
+        for (let i = 0; i < 40; i += 1) {
+          const m = resolveBetuahMovement(x, y, z, dx, dz, false, undefined, true);
+          x = m.x;
+          y = m.y;
+          z = m.z;
+        }
+        expect(y).toBeCloseTo(landingEyeY, 3);
+        expect(x).toBeLessThanOrEqual(BETUAH_CLUB_MID_LANDING_BOUNDS.maxX);
+        expect(z).toBeGreaterThanOrEqual(BETUAH_CLUB_MID_LANDING_BOUNDS.minZ);
+      }
+    }
+
+    // Seeded random walk through L2 -> club shaft -> club floor: every single step stays continuous
+    let seed = 20261210;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    let x = 44.95;
+    let y = PLAYER_EYE_HEIGHT + BETUAH_L2_FLOOR_Y;
+    let z: number = BETUAH_CLUB_DOOR_BOUNDS.centerZ;
+    let heading = 0;
+    for (let i = 0; i < 6000; i += 1) {
+      if (i % 9 === 0) heading = rand() * Math.PI * 2;
+      const step = 0.04 + rand() * 0.26;
+      const dx = Math.cos(heading) * step;
+      const dz = Math.sin(heading) * step;
+      const m = resolveBetuahMovement(x, y, z, dx, dz, true, undefined, true);
+      expect(Math.hypot(m.x - x, m.z - z)).toBeLessThanOrEqual(step + 0.75);
+      expect(Math.abs(m.y - y)).toBeLessThanOrEqual(0.6 + step * 1.2);
+      x = m.x;
+      y = m.y;
+      z = m.z;
+    }
+  });
+
   it('grants exclusive VIP club door key privilege to username Ersyad (case-insensitive)', () => {
     expect(isBetuahClubKeyHolder('Ersyad')).toBe(true);
     expect(isBetuahClubKeyHolder('ersyad')).toBe(true);

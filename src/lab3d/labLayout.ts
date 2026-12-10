@@ -5,8 +5,10 @@ export const ROOM_WIDTH = 10.4; // X: -5.20 .. +5.20 (4 desk columns with 3 wide
 export const ROOM_DEPTH = 14.8; // Z: -7.40 .. +7.40
 export const ROOM_HEIGHT = 3.2;
 
-export const PLAYER_EYE_HEIGHT = 1.66;
-export const PLAYER_RADIUS = 0.3;
+// Real-life scale for the 1.60-1.70 m avatars: eye line ~1.58 m, shoulder half-width ~0.24 m (was 1.66 / 0.30,
+// i.e. a ~1.78 m person with a 0.6 m wide body that scraped 0.9 m door frames).
+export const PLAYER_EYE_HEIGHT = 1.58;
+export const PLAYER_RADIUS = 0.24;
 
 // Two-level UNIKOM campus outdoor elevation matching the top-down courtyard floor plan:
 // Lower LUAR LAB (Lab, Lorong, Old Kelas, Gedung Hits Radio, Pos Satpam, 3 triangle trees, Tembok East bike row, lower bike strip) at y = 0,

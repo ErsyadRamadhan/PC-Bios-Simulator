@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { getWorkstationSlot } from './labLayout';
+import { getWorkstationSlot, PLAYER_EYE_HEIGHT } from './labLayout';
 import {
   computeCharacterArmAlignTransform,
   createFirstPersonEmoteHands,
@@ -224,8 +224,8 @@ describe('RemoteAvatarManager realistic human avatars', () => {
     expect(computeAvatarFloorY(3.34 + BETUAH_SEATED_EYE_HEIGHT, 'seated', null)).toBeCloseTo(3.34, 3);
     expect(computeAvatarFloorY(BETUAH_SEATED_EYE_HEIGHT, 'seated', null)).toBeCloseTo(0, 3);
     expect(computeAvatarFloorY(1.24, 'seated', null)).toBeCloseTo(0, 3);
-    expect(computeAvatarFloorY(3.34 + 1.66, 'idle', null)).toBeCloseTo(3.34, 3);
-    expect(computeAvatarFloorY(1.66 - 0.14, 'walk', null)).toBeCloseTo(-0.14, 3);
+    expect(computeAvatarFloorY(3.34 + PLAYER_EYE_HEIGHT, 'idle', null)).toBeCloseTo(3.34, 3);
+    expect(computeAvatarFloorY(PLAYER_EYE_HEIGHT - 0.14, 'walk', null)).toBeCloseTo(-0.14, 3);
 
     // 2. Live Realtime peer seated on Betuah L2 spawns at y = 3.34 even if DB player list only has someone else
     const scene = new THREE.Scene();

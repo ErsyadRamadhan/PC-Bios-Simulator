@@ -349,6 +349,12 @@ export const TPP_DISTANCE_MIN = 1.6;
 export const TPP_DISTANCE_MAX = 5.5;
 export const TPP_HEIGHT_MIN = 0.05;
 export const TPP_HEIGHT_MAX = 1.1;
+// Close over-the-shoulder chase camera (open-world action style): ~3 m behind, lens ~0.3 m above the eye line.
+export const TPP_DISTANCE_DEFAULT = 3.0;
+export const TPP_HEIGHT_DEFAULT = 0.4;
+/** Factory defaults before settings v2 (wide 3.75 m follow cam); migrated only when the player never changed them. */
+const LEGACY_TPP_DISTANCE_DEFAULT = 3.75;
+const LEGACY_TPP_HEIGHT_DEFAULT = 0.56;
 export const TPP_SMOOTHNESS_MIN = 0.2;
 export const TPP_SMOOTHNESS_MAX = 2.0;
 export const RENDER_DISTANCE_MIN = 50;
@@ -784,8 +790,8 @@ export const useLabStore = create<LabStore>()(
       activeNpcDialog: null,
 
       cameraMode: 'FPS',
-      tppDistance: 3.75,
-      tppHeight: 0.56,
+      tppDistance: TPP_DISTANCE_DEFAULT,
+      tppHeight: TPP_HEIGHT_DEFAULT,
       tppSmoothness: 1.0,
       mouseSensitivity: 1.0,
       moveSpeed: 1.0,
@@ -2237,7 +2243,21 @@ export const useLabStore = create<LabStore>()(
     }),
     {
       name: LAB_SETTINGS_STORAGE_KEY,
-      version: 1,
+      version: 2,
+      migrate: (persisted, fromVersion) => {
+        const saved = (persisted ?? {}) as Partial<LabStore>;
+        // v1 -> v2: move untouched legacy camera defaults to the new close chase-cam defaults; keep custom values.
+        if (
+          fromVersion < 2 &&
+          saved.tppDistance === LEGACY_TPP_DISTANCE_DEFAULT &&
+          saved.tppHeight === LEGACY_TPP_HEIGHT_DEFAULT
+        ) {
+          saved.tppDistance = TPP_DISTANCE_DEFAULT;
+          saved.tppHeight = TPP_HEIGHT_DEFAULT;
+        }
+        // Missing keys fall back to the in-memory defaults through persist's shallow merge
+        return saved as LabStore;
+      },
       partialize: (s) => ({
         cameraMode: s.cameraMode,
         tppDistance: s.tppDistance,

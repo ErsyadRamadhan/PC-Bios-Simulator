@@ -577,8 +577,13 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
     expect(intoKelasAisle).toEqual({ x: 19.0, z: 18.0 + S + EWZ });
 
     // West curb of Tanjakan blocks sideways drop-off onto lower parkir motor strip
-    const blockedRampCurb = resolvePlayerMovement(16.4, 23.5 + S + R, 15.2, 23.5 + S + R, PLAYER_RADIUS, LAB_COLLIDERS, true);
-    expect(blockedRampCurb.x).toBe(16.4);
+    // (walked in real per-frame steps: the curb is 0.37m thick, so a single 1.2m teleport step is not a valid probe)
+    let curbX = 16.4;
+    for (let i = 0; i < 12; i += 1) {
+      curbX = resolvePlayerMovement(curbX, 23.5 + S + R, curbX - 0.1, 23.5 + S + R, PLAYER_RADIUS, LAB_COLLIDERS, true).x;
+    }
+    expect(curbX).toBeGreaterThanOrEqual(15.82 + PLAYER_RADIUS - 0.1);
+    expect(curbX).toBeLessThanOrEqual(16.4);
 
     // Old ramp zone (x = 12.5) is closed by the shifted 90-degree vertical South retaining wall
     const blockedOldRampZone = resolvePlayerMovement(12.5, 25.8 + S + L + R, 12.5, 26.8 + S + L + R, PLAYER_RADIUS, LAB_COLLIDERS, true);

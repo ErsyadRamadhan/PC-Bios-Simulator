@@ -68,8 +68,12 @@ export interface CameraUpdateResult {
 const CAMERA_COLLISION_PADDING = 0.22;
 const CAMERA_GROUND_CLEARANCE = 0.24;
 const CAMERA_CEILING_CLEARANCE = 0.22;
-const SHOULDER_RIGHT_OFFSET = 0.26;
+// Over-the-right-shoulder framing: the avatar sits slightly left of screen center so the reticle stays unobstructed.
+const SHOULDER_RIGHT_OFFSET = 0.36;
 const MIN_AVATAR_VISIBLE_DIST = 0.52;
+// Enclosed rooms (Lab classroom, Betuah L2, club) use a tighter boom so the camera is not constantly
+// shoved into the avatar's back by the walls.
+const INTERIOR_DISTANCE_SCALE = 0.8;
 
 /**
  * Colliders that represent low furniture (desks, chairs, low bikes, benches, wheel-stops)
@@ -233,6 +237,7 @@ export class ThirdPersonCameraController {
   private smoothedPitch = 0;
   private modeBlend = 0; // 0 = FPS, 1 = TPP
   private currentDistance = 0;
+  private interiorBlend = 0; // 0 = open world boom, 1 = tighter enclosed-room boom
   private initialized = false;
   // Stationary collision cache so idle TPP frames skip redundant AABB ray sweeps
   private lastColKey = '';
@@ -339,7 +344,16 @@ export class ThirdPersonCameraController {
     const backY = -sinP;
     const backZ = cosY * cosP;
 
-    const targetDist = input.tppDistance * blend;
+    const inEnclosedRoom =
+      input.collision.location === 'LAB'
+        ? input.collision.playerInLabRoom
+        : input.collision.betuahInClub || input.collision.betuahFloor === 2;
+    // Ease the boom length over ~0.4 s so walking through a doorway never pops the camera
+    const interiorTarget = inEnclosedRoom ? 1 : 0;
+    this.interiorBlend += (interiorTarget - this.interiorBlend) * (1 - Math.exp(-6 * dt));
+    if (Math.abs(interiorTarget - this.interiorBlend) < 0.002) this.interiorBlend = interiorTarget;
+    const targetDist =
+      input.tppDistance * (1 - (1 - INTERIOR_DISTANCE_SCALE) * this.interiorBlend) * blend;
     const lateralRightX = cosY * shoulderOffset * 0.55;
     const lateralRightZ = -sinY * shoulderOffset * 0.55;
 

@@ -494,4 +494,40 @@ describe('ThirdPersonCameraController & TPP Mode Integration', () => {
       BETUAH_WORLD_ANCHOR.y + BETUAH_CLUB_BOUNDS.ceilingY - 0.2
     );
   });
+
+  it('uses a tighter boom in enclosed rooms and frames the avatar over the right shoulder', () => {
+    const settle = (collision: CameraCollisionContext, anchor: THREE.Vector3) => {
+      const ctrl = new ThirdPersonCameraController();
+      ctrl.snap(anchor, 0, 0, 'TPP', 3.0);
+      let res = ctrl.update({
+        anchorPos: anchor, yaw: 0, pitch: 0, roll: 0, cameraMode: 'TPP',
+        tppDistance: 3.0, tppHeight: 0.4, tppSmoothness: 1.0, dtSec: 0.016, collision,
+      });
+      for (let i = 0; i < 240; i += 1) {
+        res = ctrl.update({
+          anchorPos: anchor, yaw: 0, pitch: 0, roll: 0, cameraMode: 'TPP',
+          tppDistance: 3.0, tppHeight: 0.4, tppSmoothness: 1.0, dtSec: 0.016, collision,
+        });
+      }
+      return res.position.clone();
+    };
+
+    // Open courtyard far from any wall: full 3.0m boom. yaw = 0 looks down -Z, so "behind" is +Z and "right" is +X.
+    const outdoorAnchor = new THREE.Vector3(8.0, 1.18 + PLAYER_EYE_HEIGHT, 46.0);
+    const outdoor = settle(makeLabCollision({ playerInLabRoom: false }), outdoorAnchor);
+    const outdoorBack = outdoor.z - outdoorAnchor.z;
+    expect(outdoorBack).toBeGreaterThan(2.7);
+    expect(outdoorBack).toBeLessThanOrEqual(3.0 + 1e-6);
+    // Camera sits right of the avatar, so the avatar renders left of the reticle
+    expect(outdoor.x - outdoorAnchor.x).toBeGreaterThan(0.3);
+    expect(outdoor.x - outdoorAnchor.x).toBeLessThan(0.45);
+    // Lens ends up ~0.3m above the eye line at level pitch
+    expect(outdoor.y - outdoorAnchor.y).toBeGreaterThan(0.25);
+    expect(outdoor.y - outdoorAnchor.y).toBeLessThan(0.45);
+
+    // Lab classroom centre (walls > 2.4m away behind the player): boom eases to 80%
+    const labAnchor = new THREE.Vector3(0, SPAWN_POSE.y, 0);
+    const indoor = settle(makeLabCollision({ playerInLabRoom: true }), labAnchor);
+    expect(indoor.z - labAnchor.z).toBeCloseTo(3.0 * 0.8, 1);
+  });
 });

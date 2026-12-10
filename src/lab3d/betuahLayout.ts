@@ -1143,6 +1143,32 @@ export interface BetuahMoveResult {
   clubProximity?: number;
 }
 
+// A single walking step may be nudged by collider clamps and may climb one stair tread, but never more than this.
+const BETUAH_MOVE_MAX_SNAP = 0.75;
+const BETUAH_MOVE_MAX_RISE = 0.6;
+const BETUAH_MOVE_RISE_PER_METER = 1.2;
+
+function isContinuousBetuahStep(
+  curX: number,
+  curY: number,
+  curZ: number,
+  stepLen: number,
+  next: BetuahMoveResult
+): boolean {
+  return (
+    Math.hypot(next.x - curX, next.z - curZ) <= stepLen + BETUAH_MOVE_MAX_SNAP &&
+    Math.abs(next.y - curY) <= BETUAH_MOVE_MAX_RISE + stepLen * BETUAH_MOVE_RISE_PER_METER
+  );
+}
+
+/**
+ * Resolves one walking step inside Warmindo Betuah (L1, stairs, L2, club shaft, club floor).
+ *
+ * Stair flights and landings are picked by the *target* footprint, so a step that overshoots a walled edge
+ * (large dt at low FPS, or a slimmer body radius) used to match no stair zone and fall through to the L1 hall
+ * resolver, teleporting the player across floors. A step is therefore only accepted when it is continuous;
+ * otherwise the player slides along the wall (X-only, then Z-only) or stays put.
+ */
 export function resolveBetuahMovement(
   curX: number,
   curY: number,
@@ -1152,6 +1178,34 @@ export function resolveBetuahMovement(
   wcDoorOpen: boolean,
   radius = PLAYER_RADIUS,
   clubDoorOpen = false
+): BetuahMoveResult {
+  const next = resolveBetuahZoneStep(curX, curY, curZ, dx, dz, wcDoorOpen, radius, clubDoorOpen);
+  const stepLen = Math.hypot(dx, dz);
+  if (isContinuousBetuahStep(curX, curY, curZ, stepLen, next)) return next;
+
+  // If even standing still is "discontinuous", the incoming pose is being normalised (spawn, portal, floor
+  // hand-off): keep the original behaviour instead of trapping the player.
+  const stay = resolveBetuahZoneStep(curX, curY, curZ, 0, 0, wcDoorOpen, radius, clubDoorOpen);
+  if (!isContinuousBetuahStep(curX, curY, curZ, 0, stay)) return next;
+
+  if (dx !== 0 && dz !== 0) {
+    const slideX = resolveBetuahZoneStep(curX, curY, curZ, dx, 0, wcDoorOpen, radius, clubDoorOpen);
+    if (isContinuousBetuahStep(curX, curY, curZ, Math.abs(dx), slideX)) return slideX;
+    const slideZ = resolveBetuahZoneStep(curX, curY, curZ, 0, dz, wcDoorOpen, radius, clubDoorOpen);
+    if (isContinuousBetuahStep(curX, curY, curZ, Math.abs(dz), slideZ)) return slideZ;
+  }
+  return stay;
+}
+
+function resolveBetuahZoneStep(
+  curX: number,
+  curY: number,
+  curZ: number,
+  dx: number,
+  dz: number,
+  wcDoorOpen: boolean,
+  radius: number,
+  clubDoorOpen: boolean
 ): BetuahMoveResult {
   const curFloorHeight = Math.max(0, curY - PLAYER_EYE_HEIGHT);
   const nearUpperFloor = curFloorHeight >= BETUAH_L2_FLOOR_Y * 0.55;

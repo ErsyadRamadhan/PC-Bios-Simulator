@@ -6,6 +6,7 @@ import {
   COURTYARD_SOUTH_OFFSET,
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
+  PLAYER_EYE_HEIGHT,
 } from './labLayout';
 import {
   createOpenSourceCarManager,
@@ -3024,7 +3025,7 @@ export function buildCourtyardLivingWorld(
         s.root.position.x - playerPos.x,
         s.root.position.z - playerPos.z
       );
-      if (d > 7.5 || Math.abs(s.root.position.y - (playerPos.y - 1.66)) > 2.4) continue;
+      if (d > 7.5 || Math.abs(s.root.position.y - (playerPos.y - PLAYER_EYE_HEIGHT)) > 2.4) continue;
 
       const picked = pickNpcDialogueLine(s.persona, trigger, ctx, s.talkCount, false);
       s.mood = 'TALKING';
@@ -3102,7 +3103,7 @@ export function buildCourtyardLivingWorld(
         s.root.position.x - playerPos.x,
         s.root.position.z - playerPos.z
       );
-      if (d > 11.5 || Math.abs(s.root.position.y - (playerPos.y - 1.66)) > 2.6) continue;
+      if (d > 11.5 || Math.abs(s.root.position.y - (playerPos.y - PLAYER_EYE_HEIGHT)) > 2.6) continue;
 
       const picked = pickNpcDialogueLine(s.persona, 'HORN', ctx, s.talkCount, false);
       s.mood = s.persona.role === 'SATPAM' ? 'HOSTILE_WARNING' : 'STARTLED';

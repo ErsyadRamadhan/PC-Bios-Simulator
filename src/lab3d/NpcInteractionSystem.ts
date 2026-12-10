@@ -1,3 +1,5 @@
+import { PLAYER_EYE_HEIGHT } from './labLayout';
+
 export type NpcRole =
   | 'SATPAM'
   | 'CAT'
@@ -948,7 +950,7 @@ export function findMeleeNpcTarget(
     const dz = npc.z - playerPos.z;
     const distSq = dx * dx + dz * dz;
     if (distSq > maxRangeSq) continue;
-    if (Math.abs(npc.y - (playerPos.y - 1.66)) > 1.7) continue;
+    if (Math.abs(npc.y - (playerPos.y - PLAYER_EYE_HEIGHT)) > 1.7) continue;
 
     const dist = Math.sqrt(distSq);
     const invD = dist > 0.001 ? 1 / dist : 0;

@@ -1436,39 +1436,101 @@ export function buildUnikomSmartBasement(
   // =========================================================================
   const liftLobbyGroup = new THREE.Group();
   liftLobbyGroup.name = 'UnikomBasementLiftLobby';
-  // Glossy beige marble lobby alcove floor & walls (sx = -80.8..-79.6, z = -97.6..-88.0)
-  addBox(liftLobbyGroup, 1.5, 0.03, 9.6, -80.15, bmFloorY + 0.015, -92.8, creamMarbleMat);
+  // Dimensions measured from the annotated reference photo (2.10m lift door & ~1.6m passengers as scale):
+  // the two dark-marble portals (2.30m wide x 3.05m tall, 0.50m apart) fill a 5.10m niche between a South
+  // return wall and a North pilaster; cream marble runs full height above them.
+  const liftNicheMidZ = -92.7;
+  const liftNicheW = 5.1;
+  const liftPortalW = 2.3;
+  const liftPortalH = 3.05;
+  const liftRecessW = 1.5;
+  const liftRecessH = 2.5;
+  const liftFrameW = 1.3;
+  const liftFrameH = 2.3;
+  const liftDoorW = 1.0;
+  const liftDoorH = 2.1;
+  // Slightly raised glossy marble apron in front of the lifts with a dark curb edge (sx = -80.9..-79.4)
+  addBox(liftLobbyGroup, 1.5, 0.05, liftNicheW, -80.15, bmFloorY + 0.025, liftNicheMidZ, creamMarbleMat);
+  addBox(liftLobbyGroup, 0.08, 0.05, liftNicheW, -79.38, bmFloorY + 0.025, liftNicheMidZ, darkMarbleMat);
+  // Cream marble core wall (full 9.6m), South return wall (photo left) & North pilaster (photo right)
   addBox(liftLobbyGroup, 0.24, bmWallH, 9.6, -80.85, bmWallMidY, -92.8, creamMarbleMat);
-  addBox(liftLobbyGroup, 1.2, bmWallH, 0.24, -80.25, bmWallMidY, -88.0, creamMarbleMat);
-  addBox(liftLobbyGroup, 1.2, bmWallH, 0.24, -80.25, bmWallMidY, -97.6, creamMarbleMat);
+  addBox(liftLobbyGroup, 1.2, bmWallH, 0.24, -80.25, bmWallMidY, liftNicheMidZ + liftNicheW * 0.5 + 0.12, creamMarbleMat);
+  addBox(liftLobbyGroup, 0.6, bmWallH, 0.5, -80.55, bmWallMidY, liftNicheMidZ - liftNicheW * 0.5 - 0.25, creamMarbleMat);
 
-  // Twin recessed Dark-Brown Emperador Marble elevator portals (LIFT 4 & LIFT 5)
+  // Twin recessed Dark-Brown Emperador Marble elevator portals (LIFT 4 South/left, LIFT 5 North/right)
+  const liftOffsetZ = (liftNicheW - liftPortalW) * 0.5; // 1.40m -> portals flush with both niche edges, 0.50m apart
   const liftSpecs: ReadonlyArray<{ z: number; headerMat: THREE.Material }> = [
-    { z: -90.6, headerMat: lift4Mat },
-    { z: -94.8, headerMat: lift5Mat },
+    { z: liftNicheMidZ + liftOffsetZ, headerMat: lift4Mat },
+    { z: liftNicheMidZ - liftOffsetZ, headerMat: lift5Mat },
   ];
+  const liftPostW = (liftPortalW - liftRecessW) * 0.5;
   for (const ls of liftSpecs) {
-    // Dark brown emperador marble portal surround
-    addBox(liftLobbyGroup, 0.24, 2.38, 0.28, -80.72, bmFloorY + 1.19, ls.z - 0.92, darkMarbleMat);
-    addBox(liftLobbyGroup, 0.24, 2.38, 0.28, -80.72, bmFloorY + 1.19, ls.z + 0.92, darkMarbleMat);
-    addBox(liftLobbyGroup, 0.24, 0.34, 2.12, -80.72, bmFloorY + 2.38, ls.z, darkMarbleMat);
-    // Brushed stainless steel double elevator doors + crisp center seam
-    addBox(liftLobbyGroup, 0.08, 2.2, 1.56, -80.76, bmFloorY + 1.1, ls.z, liftDoorSteelMat);
-    addBox(liftLobbyGroup, 0.1, 2.2, 0.03, -80.74, bmFloorY + 1.1, ls.z, darkMetalMat);
-    // Glowing blue "LIFT 4" / "LIFT 5" transom plate
-    const hPlate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.92, 0.3)), ls.headerMat);
-    hPlate.position.set(-80.58, bmFloorY + 2.66, ls.z);
+    // Dark brown emperador marble portal surround: two piers + tall header carrying the lift signs
+    for (const side of [-1, 1]) {
+      addBox(
+        liftLobbyGroup,
+        0.26,
+        liftRecessH,
+        liftPostW,
+        -80.72,
+        bmFloorY + liftRecessH * 0.5,
+        ls.z + side * (liftRecessW + liftPostW) * 0.5,
+        darkMarbleMat
+      );
+    }
+    addBox(
+      liftLobbyGroup,
+      0.26,
+      liftPortalH - liftRecessH,
+      liftPortalW,
+      -80.72,
+      bmFloorY + (liftPortalH + liftRecessH) * 0.5,
+      ls.z,
+      darkMarbleMat
+    );
+    // Dark recess reveal behind the stainless frame
+    addBox(liftLobbyGroup, 0.06, liftRecessH, liftRecessW, -80.75, bmFloorY + liftRecessH * 0.5, ls.z, darkMarbleMat);
+    // Brushed stainless steel door frame (jambs + head) around the 1.00m x 2.10m centre-opening doors
+    const jambW = (liftFrameW - liftDoorW) * 0.5;
+    for (const side of [-1, 1]) {
+      addBox(
+        liftLobbyGroup,
+        0.08,
+        liftFrameH,
+        jambW,
+        -80.69,
+        bmFloorY + liftFrameH * 0.5,
+        ls.z + side * (liftDoorW + jambW) * 0.5,
+        liftDoorSteelMat
+      );
+    }
+    addBox(
+      liftLobbyGroup,
+      0.08,
+      liftFrameH - liftDoorH,
+      liftDoorW,
+      -80.69,
+      bmFloorY + (liftFrameH + liftDoorH) * 0.5,
+      ls.z,
+      liftDoorSteelMat
+    );
+    addBox(liftLobbyGroup, 0.04, liftDoorH, liftDoorW, -80.71, bmFloorY + liftDoorH * 0.5, ls.z, liftDoorSteelMat);
+    addBox(liftLobbyGroup, 0.05, liftDoorH, 0.02, -80.705, bmFloorY + liftDoorH * 0.5, ls.z, darkMetalMat);
+    // Small blue "LIFT 4" / "LIFT 5" plate with the green "LIFT TURUN" plate right below it, on the marble header
+    const hPlate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.34, 0.11)), ls.headerMat);
+    hPlate.position.set(-80.585, bmFloorY + 2.86, ls.z);
     hPlate.rotation.y = Math.PI / 2;
     liftLobbyGroup.add(hPlate);
-    // Glowing green "↓ LIFT TURUN" indicator beside door
-    const turunPlate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.56, 0.2)), liftTurunMat);
-    turunPlate.position.set(-80.58, bmFloorY + 2.1, ls.z + 1.38);
+    const turunPlate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.42, 0.15)), liftTurunMat);
+    turunPlate.position.set(-80.585, bmFloorY + 2.66, ls.z);
     turunPlate.rotation.y = Math.PI / 2;
     liftLobbyGroup.add(turunPlate);
   }
-  // Central brushed-steel elevator call panel between LIFT 4 & LIFT 5
-  addBox(liftLobbyGroup, 0.06, 0.56, 0.22, -80.7, bmFloorY + 1.24, -92.7, liftDoorSteelMat);
-  addBox(liftLobbyGroup, 0.08, 0.12, 0.14, -80.68, bmFloorY + 1.4, -92.7, valveBlueMat);
+  // Central brushed-steel elevator call panel on the cream marble strip between LIFT 4 & LIFT 5 (centre 1.28m)
+  addBox(liftLobbyGroup, 0.06, 0.56, 0.22, -80.7, bmFloorY + 1.28, liftNicheMidZ, liftDoorSteelMat);
+  addBox(liftLobbyGroup, 0.08, 0.12, 0.14, -80.68, bmFloorY + 1.44, liftNicheMidZ, valveBlueMat);
+  // Small red/white fire-safety notice above the call panel
+  addBox(liftLobbyGroup, 0.03, 0.16, 0.16, -80.715, bmFloorY + 1.72, liftNicheMidZ, hydrantRedMat);
   group.add(liftLobbyGroup);
 
   // =========================================================================

@@ -97,6 +97,59 @@ describe('UnikomSmartBasementBuilder (1:1 UNIKOM Smart Building B1 Parking)', ()
     campus.dispose();
   });
 
+  it('builds the B1 lift lobby at the measured photo scale: two 2.3m x 3.05m marble portals filling a 5.1m niche', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const bmFloorY = swY + UNIKOM_BASEMENT_FLOOR_OFFSET;
+    const handle = buildUnikomSmartBasement({ groundY: swY });
+    handle.group.updateMatrixWorld(true);
+    const lobby = handle.group.getObjectByName('UnikomBasementLiftLobby')!;
+    // Dark emperador marble = portals; collect their combined extents per lift (South = LIFT 4, North = LIFT 5)
+    const darkBoxes: THREE.Box3[] = [];
+    let steelDoorMaxH = 0;
+    lobby.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const b = new THREE.Box3().setFromObject(m);
+      const sizeZ = b.max.z - b.min.z;
+      const sizeY = b.max.y - b.min.y;
+      // Portal piers / headers / recess panels are >= 2.4m in one dimension and sit on the lift wall plane
+      if (b.max.x < -80.5 && b.min.x > -80.9 && (sizeY >= 2.4 || sizeZ >= 2.2) && sizeY < 3.2 && sizeZ <= 2.31) {
+        darkBoxes.push(b);
+      }
+      // 1.00m wide door leaf panel
+      if (Math.abs(sizeZ - 1.0) < 0.01 && sizeY > 2.0 && sizeY < 2.2) steelDoorMaxH = Math.max(steelDoorMaxH, sizeY);
+    });
+    const south = new THREE.Box3();
+    const north = new THREE.Box3();
+    for (const b of darkBoxes) (b.getCenter(new THREE.Vector3()).z > -92.7 ? south : north).union(b);
+    for (const portal of [south, north]) {
+      expect(portal.max.z - portal.min.z).toBeCloseTo(2.3, 2);
+      expect(portal.max.y - bmFloorY).toBeCloseTo(3.05, 2);
+    }
+    // 0.50m cream marble strip (call panel) between the portals; together they span the 5.10m niche
+    expect(south.min.z - north.max.z).toBeCloseTo(0.5, 2);
+    expect(south.max.z - north.min.z).toBeCloseTo(5.1, 2);
+    expect(steelDoorMaxH).toBeCloseTo(2.1, 2);
+
+    // Niche return wall & pilaster are solid; the apron in front of both lifts stays walkable
+    const ids = new Set(LAB_BASEMENT_COLLIDERS.map((c) => c.id));
+    expect(ids.has('basement-lift-niche-return-s')).toBe(true);
+    expect(ids.has('basement-lift-niche-pilaster-n')).toBe(true);
+    const alongApron = resolvePlayerMovement(
+      -80.0 + DIPATI_UKUR_SHIFT_X,
+      -90.8,
+      -80.0 + DIPATI_UKUR_SHIFT_X,
+      -94.6,
+      0.3,
+      undefined,
+      true,
+      [false, false, false, false],
+      bmFloorY
+    );
+    expect(alongApron.z).toBeCloseTo(-94.6, 2);
+    handle.dispose();
+  });
+
   it('builds all photo-matched B1 architectural zones, 10 GLB car slots, and stays strictly underground', () => {
     const swY = -0.14;
     const handle = buildUnikomSmartBasement({ groundY: swY });

@@ -1584,6 +1584,9 @@ export const LAB_BASEMENT_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'basement-canteen-rear-counter', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -84.2 + DIPATI_UKUR_SHIFT_X, minZ: -86.4, maxZ: -71.0 },
   // Marble Elevator Lobby core (LIFT 4 & LIFT 5 recessed at sx = -80.6 so lobby alcove is walkable!)
   { id: 'basement-lift-lobby-core', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -80.6 + DIPATI_UKUR_SHIFT_X, minZ: -97.6, maxZ: -88.0 },
+  // Lift niche South return wall & North pilaster (5.10m niche, z = -95.25..-90.15)
+  { id: 'basement-lift-niche-return-s', minX: -80.9 + DIPATI_UKUR_SHIFT_X, maxX: -79.6 + DIPATI_UKUR_SHIFT_X, minZ: -90.2, maxZ: -89.85 },
+  { id: 'basement-lift-niche-pilaster-n', minX: -80.9 + DIPATI_UKUR_SHIFT_X, maxX: -80.2 + DIPATI_UKUR_SHIFT_X, minZ: -95.8, maxZ: -95.2 },
   // Walkable Two-Tone Tiled Switchback Staircase outer walls & center handrail spine
   { id: 'basement-stair-wall-south', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -98.2, maxZ: -97.85 },
   { id: 'basement-stair-wall-north', minX: -85.8 + DIPATI_UKUR_SHIFT_X, maxX: -79.8 + DIPATI_UKUR_SHIFT_X, minZ: -104.75, maxZ: -104.4 },

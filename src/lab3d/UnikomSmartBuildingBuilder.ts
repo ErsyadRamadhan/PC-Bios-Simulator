@@ -1434,7 +1434,12 @@ export function buildUnikomSmartBuilding(
   // =========================================================================
   const smartCenterZ = -91.6;
   const eastFaceX = -58.2; // 11.0m grand setback from sidewalk (-47.2), flush with Miracle wing!
-  const baseH = 8.1; // Tall double-height polished jet-black granite podium aligned with Miracle Lantai 3 base (Photos 1 & 4!)
+  // Black granite podium height measured from the user's Street View scale references (people 1.68m at the lobby door,
+  // corrected for the upward camera pitch): white belt-course at ~6.1m, porte-cochere soffit ~5.4m, lobby glazing
+  // ~4.7m. The earlier 8.1m podium was ~2m too tall for the people and doors in front of it.
+  const baseH = 6.1;
+  /** Rescales a podium-zone height that was authored against the original 8.1m podium. */
+  const podY = (v: number): number => (v * baseH) / 8.1;
   const upperFloors = 8;
   const upperFloorH = 3.45; // Matches Miracle's 3.45m story cadence so lowest Smart Building upper floor aligns 1:1 with Miracle Lantai 3!
   const mainTowerTopY = baseH + upperFloors * upperFloorH; // 35.70m (+ sleek canopy -> ~38.1m!)
@@ -1976,31 +1981,33 @@ export function buildUnikomSmartBuilding(
 
   // 3 Tall narrow full-height sea-green glass slits under EACH white side tower (level & symmetric South + North!)
   for (const wz of [-65.6, -67.3, -69.0, -114.2, -115.9, -117.6]) {
-    addBox(smartGroup, 0.22, 6.85, 1.15, eastFaceX + 0.04, SW_Y + 3.85, wz, emeraldLobbyGlassMat);
-    addBox(smartGroup, 0.25, 0.09, 1.19, eastFaceX + 0.06, SW_Y + 4.85, wz, darkMetalMat);
+    addBox(smartGroup, 0.22, podY(6.85), 1.15, eastFaceX + 0.04, SW_Y + podY(3.85), wz, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.25, 0.09, 1.19, eastFaceX + 0.06, SW_Y + podY(4.85), wz, darkMetalMat);
   }
   // 2 Full-height sea-green glass slits wrapping onto the North-facing granite return wall facing the Eagle cliff (z = -118.84)
   for (const nx of [-59.2, -60.6]) {
-    addBox(smartGroup, 0.88, 6.8, 0.14, nx, SW_Y + 3.92, -118.84, emeraldLobbyGlassMat);
-    addBox(smartGroup, 0.92, 0.08, 0.17, nx, SW_Y + 4.85, -118.85, darkMetalMat);
+    addBox(smartGroup, 0.88, podY(6.8), 0.14, nx, SW_Y + podY(3.92), -118.84, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.92, 0.08, 0.17, nx, SW_Y + podY(4.85), -118.85, darkMetalMat);
   }
   // Photo 5 & 6 exact South-facing black-granite return wall (z = -64.40) facing PIQIE & Ramp #2:
   // 3 tall sea-green glass slits projecting 2.0m forward past recessed PIQIE (scaled cleanly to 8.1m granite podium!)
   for (const sx of [-58.95, -60.2, -61.45]) {
-    addBox(smartGroup, 0.92, 6.8, 0.18, sx, SW_Y + 3.92, -64.36, emeraldLobbyGlassMat);
-    addBox(smartGroup, 0.96, 0.08, 0.21, sx, SW_Y + 4.85, -64.35, darkMetalMat);
+    addBox(smartGroup, 0.92, podY(6.8), 0.18, sx, SW_Y + podY(3.92), -64.36, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.96, 0.08, 0.21, sx, SW_Y + podY(4.85), -64.35, darkMetalMat);
   }
   // 3 Wide double-height sea-green glass bays under EACH broad flat glass wing
   for (const wz of [-72.6, -76.6, -80.6, -102.6, -106.6, -110.6]) {
-    addBox(smartGroup, 0.22, 6.55, 2.95, eastFaceX + 0.04, SW_Y + 3.7, wz, emeraldLobbyGlassMat);
-    addBox(smartGroup, 0.25, 0.09, 3.0, eastFaceX + 0.06, SW_Y + 4.65, wz, darkMetalMat);
+    addBox(smartGroup, 0.22, podY(6.55), 2.95, eastFaceX + 0.04, SW_Y + podY(3.7), wz, emeraldLobbyGlassMat);
+    addBox(smartGroup, 0.25, 0.09, 3.0, eastFaceX + 0.06, SW_Y + podY(4.65), wz, darkMetalMat);
   }
 
   // Wide recessed main lobby glazing + warm illuminated reception backdrop + silver automatic sliding doors
-  addBox(smartGroup, 0.28, 6.65, 14.8, eastFaceX + 0.04, SW_Y + 3.325, smartCenterZ, darkLobbyInteriorMat);
-  addBox(smartGroup, 0.24, 6.45, 14.4, eastFaceX + 0.08, SW_Y + 3.25, smartCenterZ, emeraldLobbyGlassMat);
+  // Lobby glass measured at ~4.7m against the people walking through the 2.7m door portal; granite header above it.
+  const lobbyGlassH = 4.7;
+  addBox(smartGroup, 0.28, lobbyGlassH + 0.15, 14.8, eastFaceX + 0.04, SW_Y + (lobbyGlassH + 0.15) * 0.5, smartCenterZ, darkLobbyInteriorMat);
+  addBox(smartGroup, 0.24, lobbyGlassH, 14.4, eastFaceX + 0.08, SW_Y + lobbyGlassH * 0.5 + 0.02, smartCenterZ, emeraldLobbyGlassMat);
   // Warm glowing reception ceiling panels visible behind glass doors
-  addBox(smartGroup, 0.18, 0.34, 11.8, eastFaceX + 0.14, SW_Y + 6.1, smartCenterZ, lobbyWarmGlowMat);
+  addBox(smartGroup, 0.18, 0.34, 11.8, eastFaceX + 0.14, SW_Y + lobbyGlassH - 0.4, smartCenterZ, lobbyWarmGlowMat);
   // Silver aluminum automatic double sliding glass entrance doors (h = 2.65m, w = 5.8m)
   addBox(smartGroup, 0.16, 2.78, 5.8, eastFaceX + 0.16, SW_Y + 1.39, smartCenterZ, silverAluMat);
   addBox(smartGroup, 0.2, 2.6, 5.45, eastFaceX + 0.18, SW_Y + 1.32, smartCenterZ, darkLobbyInteriorMat);
@@ -2028,7 +2035,7 @@ export function buildUnikomSmartBuilding(
 
   const porteSlabGeo = trackGeo(
     new THREE.ExtrudeGeometry(porteShape, {
-      depth: 0.94,
+      depth: 0.62,
       bevelEnabled: true,
       bevelThickness: 0.04,
       bevelSize: 0.04,
@@ -2038,7 +2045,9 @@ export function buildUnikomSmartBuilding(
   porteSlabGeo.rotateX(-Math.PI / 2);
   porteSlabGeo.rotateY(-Math.PI / 2);
   const porteSlab = new THREE.Mesh(porteSlabGeo, porteFasciaMat);
-  porteSlab.position.set(eastFaceX - 0.05, SW_Y + 6.53, smartCenterZ);
+  // Soffit at ~5.4m (measured), slab + lips finishing level with the white belt-course above the 6.1m podium
+  const porteSoffitY = 5.4;
+  porteSlab.position.set(eastFaceX - 0.05, SW_Y + porteSoffitY + 0.155, smartCenterZ);
   porteSlab.castShadow = true;
   porteSlab.receiveShadow = true;
   porteGroup.add(porteSlab);
@@ -2056,9 +2065,9 @@ export function buildUnikomSmartBuilding(
   porteLipGeo.rotateX(-Math.PI / 2);
   porteLipGeo.rotateY(-Math.PI / 2);
   const porteTopLip = new THREE.Mesh(porteLipGeo, crispWhiteTrimMat);
-  porteTopLip.position.set(eastFaceX - 0.05, SW_Y + 7.49, smartCenterZ);
+  porteTopLip.position.set(eastFaceX - 0.05, SW_Y + porteSoffitY + 0.795, smartCenterZ);
   const porteBotLip = new THREE.Mesh(porteLipGeo, warmStoneMat);
-  porteBotLip.position.set(eastFaceX - 0.05, SW_Y + 6.41, smartCenterZ);
+  porteBotLip.position.set(eastFaceX - 0.05, SW_Y + porteSoffitY + 0.035, smartCenterZ);
   porteGroup.add(porteTopLip, porteBotLip);
 
   // Bright backlit high-density Coffered Waffle-Grid Ceiling underside (cleanly below porteBotLip bevel so soffit is visible!)
@@ -2070,7 +2079,7 @@ export function buildUnikomSmartBuilding(
   cofferGeo.rotateX(Math.PI / 2);
   cofferGeo.rotateY(Math.PI / 2);
   const cofferCeiling = new THREE.Mesh(cofferGeo, cofferedSoffitMat);
-  cofferCeiling.position.set(eastFaceX - 0.05, SW_Y + 6.375, smartCenterZ);
+  cofferCeiling.position.set(eastFaceX - 0.05, SW_Y + porteSoffitY, smartCenterZ);
   porteGroup.add(cofferCeiling);
   smartGroup.add(porteGroup);
 

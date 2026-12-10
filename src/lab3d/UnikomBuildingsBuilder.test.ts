@@ -17,6 +17,29 @@ import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, getCourtyardGroundY } from './labLayout';
 
 describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
+  it('keeps the Smart Building ground storey at the measured human scale: 6.1m podium, ~5.4m porte-cochere soffit', () => {
+    const swY = -0.14;
+    const handle = buildUnikomCampusBuildings({ groundY: swY });
+    handle.group.updateMatrixWorld(true);
+
+    // Black granite podium top (white belt-course starts here) measured ~6.1m against people at the lobby door
+    const podium = handle.group.getObjectByName('UnikomSmartBuildingGraniteBase')!;
+    const podiumBox = new THREE.Box3().setFromObject(podium);
+    expect(podiumBox.max.y - swY).toBeCloseTo(6.1, 2);
+
+    // Porte-cochere: soffit ~5.4m above the plaza, and the whole canopy finishes within the belt-course band
+    const porte = handle.group.getObjectByName('UnikomSmartPorteCochere')!;
+    const porteBox = new THREE.Box3().setFromObject(porte);
+    expect(porteBox.min.y - swY).toBeGreaterThanOrEqual(5.3);
+    expect(porteBox.min.y - swY).toBeLessThanOrEqual(5.5);
+    expect(porteBox.max.y - swY).toBeLessThanOrEqual(6.1 + 0.54);
+
+    // Building still has its 8 upper storeys above the podium (overall height just follows the lower podium)
+    const smartBox = new THREE.Box3().setFromObject(handle.smartBuildingGroup);
+    expect(smartBox.max.y - swY).toBeGreaterThan(6.1 + 8 * 3.45);
+    handle.dispose();
+  });
+
   it('builds 1:1 Gedung Miracle and Gedung Baru Smart Building landmarks on the West side of Jl. Dipati Ukur', () => {
     const handle = buildUnikomCampusBuildings({ groundY: -0.14 });
 

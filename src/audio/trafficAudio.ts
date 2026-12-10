@@ -10,9 +10,17 @@ export interface NearestVehicleAudioInput {
   isReckless?: boolean;
 }
 
+export interface NearestEmergencyAudioInput {
+  dist: number;
+  role: 'AMBULANCE' | 'POLICE';
+  approachNorm?: number;
+  sirenActive: boolean;
+}
+
 export interface TrafficAudioUpdateParams {
   nearestCar: NearestVehicleAudioInput | null;
   nearestMotor: NearestVehicleAudioInput | null;
+  nearestEmergency?: NearestEmergencyAudioInput | null;
   volume: number;
   muted: boolean;
   /** 0 = inside closed Lab, 1 = fully outdoors (controls Bandung street ambience & indoor muffling) */
@@ -67,6 +75,13 @@ export class TrafficAudioEngine {
   private brongOscB: OscillatorNode | null = null;
   private brongCrackleLfo: OscillatorNode | null = null;
   private brongCrackleGain: GainNode | null = null;
+
+  // Spatial Doppler Indonesian Ambulance 118 & Polisi Patwal siren bus
+  private sirenGain: GainNode | null = null;
+  private sirenFilter: BiquadFilterNode | null = null;
+  private sirenOscA: OscillatorNode | null = null;
+  private sirenOscB: OscillatorNode | null = null;
+  private sirenPhaseSec = 0;
 
   // Living Bandung outdoor street environment ambience nodes
   private envMasterFilter: BiquadFilterNode | null = null;
@@ -340,6 +355,38 @@ export class TrafficAudioEngine {
         envWindFilter.connect(envWindGain);
         envWindGain.connect(envMasterFilter);
 
+        // -------------------------------------------------------------------
+        // 3B. SPATIAL DOPPLER EMERGENCY SIREN BUS (AMBULANCE 118 & POLISI)
+        // -------------------------------------------------------------------
+        const sirenFilter = ctx.createBiquadFilter();
+        sirenFilter.type = 'lowpass';
+        sirenFilter.frequency.value = 1650;
+        sirenFilter.Q.value = 1.35;
+        const sirenGain = ctx.createGain();
+        sirenGain.gain.value = 0;
+
+        const sirenOscA = ctx.createOscillator();
+        sirenOscA.type = 'sawtooth';
+        sirenOscA.frequency.value = 720;
+        const sirenOscB = ctx.createOscillator();
+        sirenOscB.type = 'triangle';
+        sirenOscB.frequency.value = 360;
+
+        const sirenMixA = ctx.createGain();
+        sirenMixA.gain.value = 0.72;
+        const sirenMixB = ctx.createGain();
+        sirenMixB.gain.value = 0.28;
+
+        sirenOscA.connect(sirenMixA);
+        sirenOscB.connect(sirenMixB);
+        sirenMixA.connect(sirenFilter);
+        sirenMixB.connect(sirenFilter);
+        sirenFilter.connect(sirenGain);
+        sirenGain.connect(masterGain);
+
+        sirenOscA.start();
+        sirenOscB.start();
+
         envCitySrc.start();
         envWindSrc.start();
         envWindLfo.start();
@@ -377,6 +424,10 @@ export class TrafficAudioEngine {
         this.envWindGain = envWindGain;
         this.envWindSrc = envWindSrc;
         this.envWindLfo = envWindLfo;
+        this.sirenGain = sirenGain;
+        this.sirenFilter = sirenFilter;
+        this.sirenOscA = sirenOscA;
+        this.sirenOscB = sirenOscB;
       } catch {
         return false;
       }
@@ -509,6 +560,9 @@ export class TrafficAudioEngine {
       params.nearestMotor && params.nearestMotor.hasKnalpotBrong
         ? this.proximityAttenuation(params.nearestMotor.dist, 48)
         : 0;
+    const sirenAtten = params.nearestEmergency?.sirenActive
+      ? this.proximityAttenuation(params.nearestEmergency.dist, 72)
+      : 0;
     const outdoorBlend = Math.max(0, Math.min(1, params.outdoorBlend ?? 0));
     const streetProximity = Math.max(0, Math.min(1, params.streetProximity ?? 0.65));
     const dtSec = Math.min(0.1, Math.max(0, params.dtSec ?? 0.016));
@@ -517,7 +571,11 @@ export class TrafficAudioEngine {
     const active =
       !params.muted &&
       params.volume > 0.01 &&
-      (carAtten > 0.005 || motorAtten > 0.005 || brongAtten > 0.005 || hasEnvAmbience);
+      (carAtten > 0.005 ||
+        motorAtten > 0.005 ||
+        brongAtten > 0.005 ||
+        sirenAtten > 0.004 ||
+        hasEnvAmbience);
 
     if (!active) {
       if (this.ctx && this.masterGain) {
@@ -637,6 +695,41 @@ export class TrafficAudioEngine {
         this.brongCrackleGain.gain.setTargetAtTime(14 + sp * 18 * speedingBoost, now, 0.07);
       } else {
         this.brongGain.gain.setTargetAtTime(0, now, 0.07);
+      }
+    }
+
+    // 2C. Spatial Doppler Indonesian Ambulance 118 & Polisi Patwal siren
+    if (this.sirenGain && this.sirenFilter && this.sirenOscA && this.sirenOscB) {
+      if (sirenAtten > 0.004 && params.nearestEmergency?.sirenActive) {
+        this.sirenPhaseSec += dtSec;
+        const doppler = 1 + (params.nearestEmergency.approachNorm ?? 0) * 0.085;
+        const outdoorFactor = 0.24 + 0.76 * outdoorBlend;
+
+        if (params.nearestEmergency.role === 'AMBULANCE') {
+          const sweepRate = params.nearestEmergency.dist < 18 ? 2.4 : 0.48;
+          const wave = 0.5 - 0.5 * Math.cos(this.sirenPhaseSec * Math.PI * 2 * sweepRate);
+          const freq = (620 + wave * 520) * doppler;
+          this.sirenOscA.frequency.setTargetAtTime(freq, now, 0.03);
+          this.sirenOscB.frequency.setTargetAtTime(freq * 0.5, now, 0.03);
+          this.sirenFilter.frequency.setTargetAtTime(950 + outdoorBlend * 1450, now, 0.08);
+          this.sirenGain.gain.setTargetAtTime(sirenAtten * outdoorFactor * 0.068, now, 0.06);
+        } else {
+          const cyc = this.sirenPhaseSec % 6.0;
+          let freq: number;
+          if (cyc < 4.4) {
+            const hi = Math.floor(this.sirenPhaseSec * 2.15) % 2 === 0;
+            freq = (hi ? 915 : 675) * doppler;
+          } else {
+            const yelp = 0.5 - 0.5 * Math.cos(this.sirenPhaseSec * Math.PI * 2 * 3.8);
+            freq = (650 + yelp * 470) * doppler;
+          }
+          this.sirenOscA.frequency.setTargetAtTime(freq, now, 0.025);
+          this.sirenOscB.frequency.setTargetAtTime(freq * 1.5, now, 0.025);
+          this.sirenFilter.frequency.setTargetAtTime(1050 + outdoorBlend * 1550, now, 0.08);
+          this.sirenGain.gain.setTargetAtTime(sirenAtten * outdoorFactor * 0.064, now, 0.06);
+        }
+      } else {
+        this.sirenGain.gain.setTargetAtTime(0, now, 0.08);
       }
     }
 
@@ -1026,6 +1119,8 @@ export class TrafficAudioEngine {
     stopSafe(this.envCitySrc);
     stopSafe(this.envWindSrc);
     stopSafe(this.envWindLfo);
+    stopSafe(this.sirenOscA);
+    stopSafe(this.sirenOscB);
 
     this.ctx?.close().catch(() => {});
     this.ctx = null;
@@ -1061,5 +1156,9 @@ export class TrafficAudioEngine {
     this.envWindGain = null;
     this.envWindSrc = null;
     this.envWindLfo = null;
+    this.sirenGain = null;
+    this.sirenFilter = null;
+    this.sirenOscA = null;
+    this.sirenOscB = null;
   }
 }

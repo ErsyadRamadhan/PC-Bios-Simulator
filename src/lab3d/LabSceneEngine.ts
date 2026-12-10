@@ -9959,6 +9959,7 @@ export class LabSceneEngine {
         this.trafficAudio.update({
           nearestCar: trafficRes?.nearestCar ?? null,
           nearestMotor: trafficRes?.nearestMotor ?? null,
+          nearestEmergency: trafficRes?.nearestEmergency ?? null,
           volume: lab.audioVolume,
           muted: trafficAudioMuted,
           outdoorBlend: effectiveOutdoorAudio,
@@ -10007,9 +10008,14 @@ export class LabSceneEngine {
           this.ragdollRecoveryGraceSec <= 0
         ) {
           const hitDamage = computeVehicleHitDamage(trafficRes.hit);
-          const cause = trafficRes.hit.isCar
-            ? 'Tertabrak Mobil di Jl. Dipati Ukur'
-            : 'Tertabrak Motor di Jl. Dipati Ukur';
+          const cause =
+            trafficRes.hit.emergencyRole === 'AMBULANCE'
+              ? 'Tertabrak Mobil Ambulans di Jl. Dipati Ukur'
+              : trafficRes.hit.emergencyRole === 'POLICE'
+                ? 'Tertabrak Mobil Polisi di Jl. Dipati Ukur'
+                : trafficRes.hit.isCar
+                  ? 'Tertabrak Mobil di Jl. Dipati Ukur'
+                  : 'Tertabrak Motor di Jl. Dipati Ukur';
           if (this.activeBike) {
             const bikeXNow = this.activeBike.visual.root.position.x;
             const bikeZNow = this.activeBike.visual.root.position.z;

@@ -28,6 +28,29 @@ export interface TrafficRiderRigLimbs {
 export const DEFAULT_ROAD_MIN_X = -43.0;
 export const DEFAULT_ROAD_MAX_X = -34.0;
 
+export type TrafficEmergencyRole = 'AMBULANCE' | 'POLICE';
+
+export interface TrafficEmergencyLightRig {
+  leftLensMat: THREE.MeshStandardMaterial;
+  rightLensMat: THREE.MeshStandardMaterial;
+  centerLensMat?: THREE.MeshStandardMaterial;
+  leftHalo?: THREE.Mesh;
+  rightHalo?: THREE.Mesh;
+  groundGlow?: THREE.Mesh;
+  groundGlowMat?: THREE.MeshBasicMaterial;
+}
+
+export interface NearestEmergencyAudioSample {
+  dist: number;
+  role: TrafficEmergencyRole;
+  approachNorm: number;
+  sirenActive: boolean;
+}
+
+function isTrafficAgentInactive(agent: TrafficAgent): boolean {
+  return agent.emergencyActive === false;
+}
+
 export interface TrafficAgent {
   id: string;
   kind: TrafficVehicleKind;
@@ -143,6 +166,20 @@ export interface TrafficAgent {
   brakeHoldActive?: boolean;
   /** Cooldown (sec) between emergency tire screech audio events */
   screechCooldownSec?: number;
+  /** Optional Indonesian emergency service role (Ambulance 118 or Polrestabes Polisi Patroli) */
+  emergencyRole?: TrafficEmergencyRole;
+  /** False while an intermittent emergency vehicle is parked off-map on standby */
+  emergencyActive?: boolean;
+  /** Countdown (sec) until an off-map emergency vehicle dispatches onto Jl. Dipati Ukur */
+  emergencyStandbySec?: number;
+  /** True when running Code 3 (full flashing strobe lightbar + siren + priority bypass) */
+  emergencySirenActive?: boolean;
+  /** Accumulated strobe animation phase */
+  emergencyFlashPhase?: number;
+  /** Total dispatches completed so far (first dispatch is guaranteed Code 3) */
+  emergencyDispatchCount?: number;
+  /** Emissive strobe lightbar + zero-cost additive halo/ground-glow references */
+  emergencyLightRig?: TrafficEmergencyLightRig;
 }
 
 export interface TrafficPlayerInput {
@@ -236,6 +273,7 @@ export interface TrafficHitEvent {
   agentId?: string;
   crashCarId?: string;
   hitAgent?: TrafficAgent;
+  emergencyRole?: TrafficEmergencyRole;
 }
 
 /**
@@ -385,6 +423,7 @@ export interface TrafficFrameResult {
   hit: TrafficHitEvent | null;
   nearestCar: NearestVehicleAudioSample | null;
   nearestMotor: NearestVehicleAudioSample | null;
+  nearestEmergency?: NearestEmergencyAudioSample | null;
   passBy: TrafficPassByEvent | null;
   obstacleImpacts?: TrafficObstacleImpactEvent[];
   brakeScreeches?: TrafficBrakeScreechEvent[];
@@ -976,6 +1015,7 @@ function isLaneCorridorClear(
   for (let j = 0; j < agents.length; j += 1) {
     if (j === selfIndex) continue;
     const other = agents[j];
+    if (isTrafficAgentInactive(other)) continue;
     const otherX = other.root.position.x;
     const otherTargetX = other.targetLaneX ?? other.laneX;
     const minLatClear = self.halfWidth + other.halfWidth + latPad;
@@ -1072,6 +1112,7 @@ function isReverseCorridorClear(
   for (let j = 0; j < agents.length; j += 1) {
     if (j === selfIndex) continue;
     const other = agents[j];
+    if (isTrafficAgentInactive(other)) continue;
     if (Math.abs(other.root.position.x - ax) >= self.halfWidth + other.halfWidth + 0.3) continue;
     let backDelta = -(other.root.position.z - az) * self.dirZ;
     if (backDelta > loopLen * 0.5) backDelta -= loopLen;
@@ -1212,6 +1253,7 @@ export function evaluateCorridorOpenness(
   for (let j = 0; j < agents.length; j += 1) {
     if (j === selfIndex) continue;
     const other = agents[j];
+    if (isTrafficAgentInactive(other)) continue;
     const ox = other.root.position.x;
     if (ox < minRoadX - 1.0 || ox > maxRoadX + 1.0) continue;
 
@@ -1285,6 +1327,7 @@ export function resolveNpcAgainstTraffic(
     let anyPush = false;
     for (let i = 0; i < agents.length; i += 1) {
       const a = agents[i];
+      if (isTrafficAgentInactive(a)) continue;
       const baseY = a.root.position.y;
       if (Math.abs(npcGroundY - baseY) > 1.85) continue;
 
@@ -1393,6 +1436,7 @@ export function resolvePlayerAgainstTraffic(
   for (let pass = 0; pass < 2; pass += 1) {
     for (let i = 0; i < agents.length; i += 1) {
       const a = agents[i];
+      if (isTrafficAgentInactive(a)) continue;
       const ax = a.root.position.x;
       const az = a.root.position.z;
       const baseY = a.root.position.y;
@@ -1464,6 +1508,7 @@ export function resolveCarObbAgainstTraffic(
     let anyPush = false;
     for (let i = 0; i < agents.length; i += 1) {
       const a = agents[i];
+      if (isTrafficAgentInactive(a)) continue;
       const baseY = a.root.position.y;
       if (Math.abs(carGroundY - baseY) > 1.8) continue;
 
@@ -1526,21 +1571,93 @@ export function stepStreetTraffic(
   let hit: TrafficHitEvent | null = null;
   let nearestCar: NearestVehicleAudioSample | null = null;
   let nearestMotor: NearestVehicleAudioSample | null = null;
+  let nearestEmergency: NearestEmergencyAudioSample | null = null;
   let passBy: TrafficPassByEvent | null = null;
 
   const playerOnRoad = Boolean(player && player.groundY < 1.55);
   const canTriggerNewHit = Boolean(playerOnRoad && player && !player.isRagdoll && !player.inVehicle);
 
-  // Track how many reckless ("ugal-ugalan") cars are currently active across the road corridor (cap at 1)
+  // Track how many reckless ("ugal-ugalan") cars and emergency vehicles are currently active (cap at 1 each)
   let activeRecklessCount = 0;
+  let activeEmergencyCount = 0;
   for (let r = 0; r < agents.length; r += 1) {
-    if (agents[r].kind === 'CAR' && agents[r].driverStyle === 'RECKLESS') {
+    const ra = agents[r];
+    if (ra.emergencyRole && ra.emergencyActive !== false) {
+      activeEmergencyCount += 1;
+    }
+    if (!isTrafficAgentInactive(ra) && ra.kind === 'CAR' && ra.driverStyle === 'RECKLESS') {
       activeRecklessCount += 1;
     }
   }
 
   for (let i = 0; i < agents.length; i += 1) {
     const a = agents[i];
+
+    // Intermittent emergency vehicle standby & dispatch lifecycle (Ambulance 118 / Polisi Patroli)
+    if (a.emergencyRole && a.emergencyActive === false) {
+      a.root.visible = false;
+      a.currentSpeed = 0;
+      a.lateralVelX = 0;
+      a.root.position.z = a.minZ - 85;
+      a.emergencyStandbySec = Math.max(0, (a.emergencyStandbySec ?? 30) - clampedDt);
+      if (a.emergencyStandbySec <= 0 && activeEmergencyCount === 0) {
+        const spawnZ = a.dirZ === 1 ? a.minZ : a.maxZ;
+        let spawnClear = true;
+        for (let j = 0; j < agents.length; j += 1) {
+          if (i === j) continue;
+          const b = agents[j];
+          if (isTrafficAgentInactive(b) || b.dirZ !== a.dirZ) continue;
+          if (Math.abs(b.root.position.x - a.laneX) > a.halfWidth + b.halfWidth + 0.5) continue;
+          if (Math.abs(b.root.position.z - spawnZ) < a.halfLength + b.halfLength + 6.0) {
+            spawnClear = false;
+            break;
+          }
+        }
+        if (spawnClear && vehicleObstacles && vehicleObstacles.length > 0) {
+          const selfY = a.root.position.y;
+          for (let v = 0; v < vehicleObstacles.length; v += 1) {
+            const obs = vehicleObstacles[v];
+            if (Math.abs(obs.y - selfY) > 1.8) continue;
+            const { halfX, halfZ } = computeObbAabbHalfExtents(obs);
+            if (
+              Math.abs(obs.x - a.laneX) <= a.halfWidth + halfX + 0.55 &&
+              Math.abs(obs.z - spawnZ) <= a.halfLength + halfZ + 6.0
+            ) {
+              spawnClear = false;
+              break;
+            }
+          }
+        }
+        if (spawnClear) {
+          a.emergencyActive = true;
+          activeEmergencyCount += 1;
+          a.emergencyDispatchCount = (a.emergencyDispatchCount ?? 0) + 1;
+          const code3Roll = hashCooldownOffset(
+            `${a.id}:em:${a.emergencyDispatchCount}:${Math.floor(a.vibPhase)}`
+          );
+          a.emergencySirenActive =
+            a.emergencyDispatchCount === 1
+              ? true
+              : code3Roll < (a.emergencyRole === 'AMBULANCE' ? 0.72 : 0.58);
+          a.root.position.x = a.laneX;
+          a.root.position.z = spawnZ;
+          a.root.rotation.y = a.dirZ === 1 ? 0 : Math.PI;
+          a.targetLaneX = a.laneX;
+          a.maneuver = 'CRUISE';
+          a.lateralVelX = 0;
+          a.jamTimeSec = 0;
+          a.jamBackupTimerSec = 0;
+          a.jamBypassTargetX = undefined;
+          a.brakeHoldActive = false;
+          a.brakeReactionSec = 0;
+          a.brakePressure = 0;
+          a.currentSpeed = a.emergencySirenActive ? a.cruiseSpeed * 0.85 : 6.4;
+          a.root.visible = true;
+          a.onWrapRepair?.();
+        }
+      }
+      continue;
+    }
     if (a.hornCooldownSec > 0) {
       a.hornCooldownSec = Math.max(0, a.hornCooldownSec - clampedDt);
     }
@@ -1581,8 +1698,8 @@ export function stepStreetTraffic(
     const roadOpenness =
       a.kind === 'CAR' ? evaluateCorridorOpenness(agents, i, pedestrians, vehicleObstacles) : 1.0;
 
-    // Manage road-condition-driven reckless ("ugal-ugalan") mode lifecycle for regular cars
-    if (a.kind === 'CAR') {
+    // Manage road-condition-driven reckless ("ugal-ugalan") mode lifecycle for regular civilian cars
+    if (a.kind === 'CAR' && !a.emergencyRole) {
       const personality = hashCooldownOffset(a.id);
       if (a.driverStyle === 'RECKLESS') {
         const currentTimer = a.recklessTimerSec ?? 18;
@@ -1614,9 +1731,10 @@ export function stepStreetTraffic(
       }
     }
 
-    const isReckless = a.kind === 'CAR' && a.driverStyle === 'RECKLESS';
+    const isReckless = a.kind === 'CAR' && !a.emergencyRole && a.driverStyle === 'RECKLESS';
+    const isCode3Emergency = Boolean(a.emergencyRole && a.emergencySirenActive);
 
-    let targetSpeed = a.cruiseSpeed;
+    let targetSpeed = a.emergencyRole && !a.emergencySirenActive ? Math.min(a.cruiseSpeed, 6.6) : a.cruiseSpeed;
     let blockedByPlayer = false;
     let blockedByPedestrian = false;
     let blockedByObstacle = false;
@@ -1687,6 +1805,7 @@ export function stepStreetTraffic(
           agentId: a.id,
           crashCarId: a.crashCarId,
           hitAgent: a,
+          emergencyRole: a.emergencyRole,
         };
 
         a.currentSpeed = 0;
@@ -2030,6 +2149,7 @@ export function stepStreetTraffic(
     for (let j = 0; j < agents.length; j += 1) {
       if (i === j) continue;
       const b = agents[j];
+      if (isTrafficAgentInactive(b)) continue;
       if (b.dirZ !== a.dirZ) continue;
       if (Math.abs(b.root.position.x - ax) > a.halfWidth + b.halfWidth + 0.35) continue;
 
@@ -2120,15 +2240,19 @@ export function stepStreetTraffic(
     const desiredBurst =
       recklessBurst > 0
         ? recklessBurst + organicWave
-        : openRoadClear
-          ? (a.kind === 'MOTOR'
-              ? a.hasKnalpotBrong
-                ? 1.44 + personality * 0.22
-                : 1.24 + personality * 0.16
-              : a.kind === 'CAR'
-                ? 1.22 + personality * 0.18
-                : 1.12 + personality * 0.1) + organicWave
-          : 1.0;
+        : a.emergencyRole
+          ? isCode3Emergency && openRoadClear
+            ? 1.12
+            : 1.0
+          : openRoadClear
+            ? (a.kind === 'MOTOR'
+                ? a.hasKnalpotBrong
+                  ? 1.44 + personality * 0.22
+                  : 1.24 + personality * 0.16
+                : a.kind === 'CAR'
+                  ? 1.22 + personality * 0.18
+                  : 1.12 + personality * 0.1) + organicWave
+            : 1.0;
     const prevBurst = a.speedBurstMultiplier ?? 1.0;
     a.speedBurstMultiplier =
       prevBurst +
@@ -2139,7 +2263,8 @@ export function stepStreetTraffic(
       !blockedByPedestrian &&
       !blockedByObstacle &&
       !blockedByTraffic &&
-      a.maneuver !== 'AVOID_PLAYER'
+      a.maneuver !== 'AVOID_PLAYER' &&
+      !(a.emergencyRole && !isCode3Emergency)
     ) {
       targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * a.speedBurstMultiplier);
     }
@@ -2169,9 +2294,15 @@ export function stepStreetTraffic(
       leadBlockingVehicle.blockedTimeSec === 0 &&
       !leadBlockingVehicle.brakeHoldActive &&
       leadBlockingVehicle.currentSpeed < a.cruiseSpeed * 1.45;
+    const canEmergencyOvertake =
+      isCode3Emergency &&
+      leadBlockingVehicle !== null &&
+      leadBumperGap > 1.2 &&
+      leadBumperGap < 22.0 &&
+      leadBlockingVehicle.currentSpeed < a.cruiseSpeed - 1.2;
 
     if (
-      (canMotorOvertake || canRecklessCarOvertake) &&
+      (canMotorOvertake || canRecklessCarOvertake || canEmergencyOvertake) &&
       !blockedByPlayer &&
       !blockedByPedestrian &&
       !blockedByObstacle &&
@@ -2182,8 +2313,8 @@ export function stepStreetTraffic(
       const b = leadBlockingVehicle;
       // Classic Bandung overtake: prefer center-line split/adjacent lane first, then outer curbside shoulder
       const innerSign = a.dirZ === 1 ? -1 : 1;
-      const latPad = isReckless ? 0.85 : 0.66;
-      const outerPad = isReckless ? 0.82 : 0.62;
+      const latPad = isReckless || canEmergencyOvertake ? 0.85 : 0.66;
+      const outerPad = isReckless || canEmergencyOvertake ? 0.82 : 0.62;
       const passInner = b.root.position.x + innerSign * (b.halfWidth + a.halfWidth + latPad);
       const passOuter = b.root.position.x - innerSign * (b.halfWidth + a.halfWidth + outerPad);
 
@@ -2193,8 +2324,8 @@ export function stepStreetTraffic(
             agents,
             i,
             candX,
-            a.halfLength + (isReckless ? 3.2 : 2.4),
-            b.halfLength + (isReckless ? 15.5 : 11.5),
+            a.halfLength + (isReckless || canEmergencyOvertake ? 3.2 : 2.4),
+            b.halfLength + (isReckless || canEmergencyOvertake ? 15.5 : 11.5),
             player,
             !player?.inVehicle,
             pedestrians,
@@ -2203,7 +2334,7 @@ export function stepStreetTraffic(
         ) {
           a.maneuver = 'OVERTAKE';
           a.targetLaneX = candX;
-          a.maneuverHoldSec = isReckless ? 2.2 : 2.0;
+          a.maneuverHoldSec = isReckless || canEmergencyOvertake ? 2.2 : 2.0;
           if (isReckless && a.hornCooldownSec <= 0) {
             horns.push({
               x: ax,
@@ -2284,8 +2415,9 @@ export function stepStreetTraffic(
       a.jamTimeSec = Math.max(0, (a.jamTimeSec ?? 0) - clampedDt * 2.4);
     }
 
-    const jamPatienceSec =
-      a.maneuver === 'JAM_BYPASS' || a.maneuver === 'AVOID_PLAYER'
+    const jamPatienceSec = isCode3Emergency
+      ? 0.42
+      : a.maneuver === 'JAM_BYPASS' || a.maneuver === 'AVOID_PLAYER'
         ? 1.1
         : a.kind === 'MOTOR'
           ? 0.75
@@ -2297,7 +2429,9 @@ export function stepStreetTraffic(
       jamElapsed >= jamPatienceSec &&
       (a.jamSearchCooldownSec ?? 0) <= 0
     ) {
-      const allowOpposite = jamElapsed >= (a.kind === 'MOTOR' ? 1.15 : 1.85);
+      const allowOpposite = isCode3Emergency
+        ? jamElapsed >= 0.65
+        : jamElapsed >= (a.kind === 'MOTOR' ? 1.15 : 1.85);
       const bypassX = findSmartJamBypassLaneX(agents, i, {
         player,
         pedestrians,
@@ -2375,6 +2509,49 @@ export function stepStreetTraffic(
       }
     }
 
+    // 2C. Civilian traffic yields toward curbside when a Code 3 Ambulance/Polisi approaches from behind
+    if (!a.emergencyRole && activeEmergencyCount > 0) {
+      const roadMin = a.roadMinX ?? DEFAULT_ROAD_MIN_X;
+      const roadMax = a.roadMaxX ?? DEFAULT_ROAD_MAX_X;
+      const roadCenterX = (roadMin + roadMax) * 0.5;
+      const curbSign = a.laneX >= roadCenterX ? 1 : -1;
+      for (let j = 0; j < agents.length; j += 1) {
+        if (i === j) continue;
+        const em = agents[j];
+        if (!em.emergencyRole || em.emergencyActive === false || !em.emergencySirenActive) continue;
+        if (em.dirZ !== a.dirZ) continue;
+        const behindDist = (az - em.root.position.z) * a.dirZ;
+        if (behindDist <= 1.5 || behindDist >= 28.0) continue;
+        if (Math.abs(em.root.position.x - ax) >= a.halfWidth + em.halfWidth + 1.35) continue;
+        const yieldX = THREE.MathUtils.clamp(
+          a.laneX + curbSign * 0.9,
+          roadMin + a.halfWidth + 0.08,
+          roadMax - a.halfWidth - 0.08
+        );
+        if (
+          a.maneuver === 'CRUISE' &&
+          Math.abs(yieldX - ax) > 0.25 &&
+          isLaneCorridorClear(
+            agents,
+            i,
+            yieldX,
+            a.halfLength + 1.5,
+            a.halfLength + 6.0,
+            player,
+            !player?.inVehicle,
+            pedestrians,
+            vehicleObstacles
+          )
+        ) {
+          a.maneuver = 'AVOID_PLAYER';
+          a.targetLaneX = yieldX;
+          a.maneuverHoldSec = 1.8;
+        }
+        targetSpeed = Math.min(targetSpeed, 3.2);
+        break;
+      }
+    }
+
     // Oncoming head-on safety whenever any vehicle is temporarily outside its home lane
     if (
       a.maneuver === 'JAM_BYPASS' ||
@@ -2384,6 +2561,7 @@ export function stepStreetTraffic(
       for (let j = 0; j < agents.length; j += 1) {
         if (i === j) continue;
         const b = agents[j];
+        if (isTrafficAgentInactive(b)) continue;
         if (b.dirZ === a.dirZ) continue;
         if (Math.abs(b.root.position.x - ax) >= a.halfWidth + b.halfWidth + 0.35) continue;
         let oncomingFwd = (b.root.position.z - az) * a.dirZ;
@@ -2564,11 +2742,47 @@ export function stepStreetTraffic(
     const wantsWrap =
       (a.dirZ === 1 && nextZ > a.maxZ) || (a.dirZ === -1 && nextZ < a.minZ);
     if (wantsWrap) {
+      if (a.emergencyRole) {
+        // Retire emergency vehicle off-map for an organic intermittent cooldown before next dispatch
+        a.emergencyActive = false;
+        a.emergencySirenActive = false;
+        a.currentSpeed = 0;
+        a.lateralVelX = 0;
+        a.root.visible = false;
+        a.root.position.x = a.laneX;
+        a.root.position.z = a.minZ - 85;
+        a.targetLaneX = a.laneX;
+        a.maneuver = 'CRUISE';
+        a.jamTimeSec = 0;
+        a.jamBackupTimerSec = 0;
+        a.jamBypassTargetX = undefined;
+        a.brakeHoldActive = false;
+        a.brakeReactionSec = 0;
+        a.brakePressure = 0;
+        activeEmergencyCount = Math.max(0, activeEmergencyCount - 1);
+        const waitRoll = hashCooldownOffset(
+          `${a.id}:wait:${a.emergencyDispatchCount ?? 1}:${Math.floor(a.vibPhase)}`
+        );
+        a.emergencyStandbySec = 28 + waitRoll * 36;
+        if (a.emergencyLightRig) {
+          a.emergencyLightRig.leftLensMat.emissiveIntensity = 0.25;
+          a.emergencyLightRig.rightLensMat.emissiveIntensity = 0.25;
+          if (a.emergencyLightRig.centerLensMat) {
+            a.emergencyLightRig.centerLensMat.emissiveIntensity = 0.2;
+          }
+          if (a.emergencyLightRig.leftHalo) a.emergencyLightRig.leftHalo.visible = false;
+          if (a.emergencyLightRig.rightHalo) a.emergencyLightRig.rightHalo.visible = false;
+          if (a.emergencyLightRig.groundGlow) a.emergencyLightRig.groundGlow.visible = false;
+        }
+        a.onWrapRepair?.();
+        continue;
+      }
       const wrapDest = a.dirZ === 1 ? a.minZ : a.maxZ;
       let destOccupied = false;
       for (let j = 0; j < agents.length; j += 1) {
         if (i === j) continue;
         const b = agents[j];
+        if (isTrafficAgentInactive(b)) continue;
         if (b.dirZ !== a.dirZ) continue;
         if (Math.abs(b.root.position.x - a.laneX) > a.halfWidth + b.halfWidth + 0.35) continue;
         if (Math.abs(b.root.position.z - wrapDest) < a.halfLength + b.halfLength + 3.0) {
@@ -2839,6 +3053,46 @@ export function stepStreetTraffic(
       a.brakeMaterial.emissiveIntensity = brakeLit ? 3.8 : 0.45;
     }
 
+    // Animate roof strobe lightbar & zero-cost additive halos for active Ambulance / Polisi vehicles
+    if (a.emergencyRole && a.emergencyLightRig) {
+      const rig = a.emergencyLightRig;
+      a.emergencyFlashPhase =
+        (a.emergencyFlashPhase ?? 0) + clampedDt * (isCode3Emergency ? 9.5 : 4.0);
+      const cyc = a.emergencyFlashPhase % 2.0;
+      const leftOn = isCode3Emergency
+        ? cyc < 0.22 || (cyc >= 0.34 && cyc < 0.56)
+        : cyc < 0.9;
+      const rightOn = isCode3Emergency
+        ? (cyc >= 1.0 && cyc < 1.22) || (cyc >= 1.34 && cyc < 1.56)
+        : cyc >= 1.0 && cyc < 1.9;
+      const centerOn =
+        isCode3Emergency && ((cyc >= 0.62 && cyc < 0.78) || (cyc >= 1.62 && cyc < 1.78));
+
+      rig.leftLensMat.emissiveIntensity = leftOn ? (isCode3Emergency ? 7.6 : 2.2) : 0.32;
+      rig.rightLensMat.emissiveIntensity = rightOn ? (isCode3Emergency ? 7.6 : 2.2) : 0.32;
+      if (rig.centerLensMat) {
+        rig.centerLensMat.emissiveIntensity = centerOn ? 6.8 : 0.25;
+      }
+      if (rig.leftHalo) rig.leftHalo.visible = Boolean(isCode3Emergency && leftOn);
+      if (rig.rightHalo) rig.rightHalo.visible = Boolean(isCode3Emergency && rightOn);
+      if (rig.groundGlow && rig.groundGlowMat) {
+        const showGlow = Boolean(isCode3Emergency && (leftOn || rightOn));
+        rig.groundGlow.visible = showGlow;
+        if (showGlow) {
+          rig.groundGlowMat.color.setHex(
+            a.emergencyRole === 'POLICE'
+              ? leftOn
+                ? 0x2563eb
+                : 0xef4444
+              : leftOn
+                ? 0xef4444
+                : 0xffffff
+          );
+          rig.groundGlowMat.opacity = 0.24;
+        }
+      }
+    }
+
     // 5. Track closest car/angkot & closest motorcycle with Doppler approach speed + pass-by whoosh
     if (player) {
       const dxP = player.x - nextX;
@@ -2909,10 +3163,29 @@ export function stepStreetTraffic(
           };
         }
       }
+      if (a.emergencyRole && isCode3Emergency && dist < 74) {
+        if (!nearestEmergency || dist < nearestEmergency.dist) {
+          nearestEmergency = {
+            dist,
+            role: a.emergencyRole,
+            approachNorm,
+            sirenActive: true,
+          };
+        }
+      }
     }
   }
 
-  return { horns, hit, nearestCar, nearestMotor, passBy, obstacleImpacts, brakeScreeches };
+  return {
+    horns,
+    hit,
+    nearestCar,
+    nearestMotor,
+    nearestEmergency,
+    passBy,
+    obstacleImpacts,
+    brakeScreeches,
+  };
 }
 
 /**

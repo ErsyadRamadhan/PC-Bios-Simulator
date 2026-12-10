@@ -604,6 +604,15 @@ export interface CarGlbSlot {
   onTaillightMaterialReady?: (mat: THREE.MeshStandardMaterial) => void;
   /** Optional callback receiving mutable per-car batched bodywork geometries for real-time denting */
   onBodyGeometriesReady?: (geometries: THREE.BufferGeometry[]) => void;
+  /** Optional callback receiving actual normalized GLB roof/door surface measurements for flush attachments */
+  onBodyProfileReady?: (profile: CarBodySurfaceProfile) => void;
+}
+
+export interface CarBodySurfaceProfile {
+  size: THREE.Vector3;
+  roofY: number;
+  roofZ: number;
+  doorOuterX: number;
 }
 
 export interface OpenSourceCarManager {
@@ -1166,6 +1175,60 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     }
     if (perCarTailMat) {
       slot.onTaillightMaterialReady?.(perCarTailMat);
+    }
+    if (slot.onBodyProfileReady) {
+      holder.updateMatrixWorld(true);
+      const invHolderWorld = holder.matrixWorld.clone().invert();
+      const meshToHolder = new THREE.Matrix4();
+      const tmpV = new THREE.Vector3();
+      let maxRoofY = -Infinity;
+      let maxDoorX = -Infinity;
+      const roofPointsZ: Array<{ y: number; z: number }> = [];
+      const doorYMin = scaledSize.y * 0.34;
+      const doorYMax = scaledSize.y * 0.62;
+      const doorZMax = scaledSize.z * 0.25;
+
+      holder.traverse((n) => {
+        if (!(n instanceof THREE.Mesh) || n === shadowQuad || dynamicWheelNodes.has(n)) return;
+        const pos = n.geometry.getAttribute('position');
+        if (!pos) return;
+        meshToHolder.multiplyMatrices(invHolderWorld, n.matrixWorld);
+        for (let vi = 0; vi < pos.count; vi += 1) {
+          tmpV.fromBufferAttribute(pos, vi).applyMatrix4(meshToHolder);
+          const ax = Math.abs(tmpV.x);
+          const az = Math.abs(tmpV.z);
+          if (ax < 0.38 && az < 0.65) {
+            if (tmpV.y > maxRoofY) maxRoofY = tmpV.y;
+            roofPointsZ.push({ y: tmpV.y, z: tmpV.z });
+          }
+          if (tmpV.y >= doorYMin && tmpV.y <= doorYMax && az < doorZMax) {
+            if (ax > maxDoorX) maxDoorX = ax;
+          }
+        }
+      });
+
+      const resolvedRoofY = maxRoofY > 0.5 ? maxRoofY : scaledSize.y;
+      let sumRoofZ = 0;
+      let roofZCount = 0;
+      for (let ri = 0; ri < roofPointsZ.length; ri += 1) {
+        if (roofPointsZ[ri].y >= resolvedRoofY - 0.05) {
+          sumRoofZ += roofPointsZ[ri].z;
+          roofZCount += 1;
+        }
+      }
+      const resolvedRoofZ =
+        roofZCount > 0 ? THREE.MathUtils.clamp(sumRoofZ / roofZCount, -0.55, 0.35) : -0.12;
+      const resolvedDoorX =
+        maxDoorX > 0.4
+          ? THREE.MathUtils.clamp(maxDoorX, scaledSize.x * 0.43, scaledSize.x * 0.505)
+          : scaledSize.x * 0.48;
+
+      slot.onBodyProfileReady({
+        size: scaledSize.clone(),
+        roofY: resolvedRoofY,
+        roofZ: resolvedRoofZ,
+        doorOuterX: resolvedDoorX,
+      });
     }
     const crashId = slotToCrashId.get(slot);
     const crashEntry = crashId ? worldCrashableCars.get(crashId) : undefined;

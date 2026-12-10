@@ -39,6 +39,8 @@ import {
   resolveNpcAgainstTraffic,
   stepStreetTraffic,
   type TrafficAgent,
+  type TrafficEmergencyLightRig,
+  type TrafficEmergencyRole,
   type TrafficPedestrianInput,
   type TrafficRiderRigLimbs,
 } from './StreetTrafficSystem';
@@ -314,6 +316,7 @@ export function buildCourtyardLivingWorld(
   let disposed = false;
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
   const loadedTemplates: THREE.Group[] = [];
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
@@ -323,6 +326,10 @@ export function buildCourtyardLivingWorld(
   const trackMat = <T extends THREE.Material>(m: T): T => {
     materials.push(m);
     return m;
+  };
+  const trackTex = <T extends THREE.Texture>(t: T): T => {
+    textures.push(t);
+    return t;
   };
 
   // Shared vehicle & prop materials
@@ -984,6 +991,413 @@ export function buildCourtyardLivingWorld(
     trafficAgents.push(agent);
   };
 
+  const createCanvasTex = (
+    width: number,
+    height: number,
+    draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void
+  ): THREE.CanvasTexture | null => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    draw(ctx, width, height);
+    const tex = trackTex(new THREE.CanvasTexture(canvas));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const ambulanceSideTex = createCanvasTex(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, w, 18);
+    ctx.fillRect(0, h - 22, w, 22);
+    // Bold PMI red cross on left
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(46, 30, 22, 64);
+    ctx.fillRect(25, 51, 64, 22);
+    // Crisp AMBULANS + 118 BANDUNG lettering
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = 'bold 42px Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('AMBULANS', 112, 54);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.fillText('118 BANDUNG', 114, 90);
+  });
+
+  const ambulanceSignTex = createCanvasTex(256, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, w - 6, h - 6);
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'bold 34px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('AMBULANS', w / 2, h / 2 + 1);
+  });
+
+  const policeSideTex = createCanvasTex(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 0, w, 24);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, h - 26, w, 26);
+    // Gold-yellow Polantas diagonal chevron accent
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(16, 24);
+    ctx.lineTo(54, 24);
+    ctx.lineTo(84, h - 26);
+    ctx.lineTo(46, h - 26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = 'bold 46px Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('POLISI', 108, 54);
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 19px Arial, sans-serif';
+    ctx.fillText('PATROLI BANDUNG', 110, 88);
+  });
+
+  const policeSignTex = createCanvasTex(256, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(3, 3, w - 6, h - 6);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 36px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('POLISI', w / 2, h / 2 + 1);
+  });
+
+  const strobeHaloTex = createCanvasTex(64, 64, (ctx, w, h) => {
+    const grad = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  });
+
+  const buildEmergencyTrafficVehicle = (
+    role: TrafficEmergencyRole,
+    name: string,
+    x: number,
+    z: number,
+    dirZ: 1 | -1,
+    speed: number,
+    initialStandbySec: number
+  ) => {
+    const isAmbulance = role === 'AMBULANCE';
+    const v = new THREE.Group();
+    v.name = name;
+    v.position.set(x, streetSurfaceY, z);
+    v.rotation.y = dirZ === 1 ? 0 : Math.PI;
+    v.visible = false;
+    const pitchGroup = new THREE.Group();
+    v.add(pitchGroup);
+
+    const fallbackGroup = new THREE.Group();
+    const wheels: THREE.Mesh[] = [];
+    const bodyLen = isAmbulance ? 4.3 : 4.1;
+    const lower = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(1.76, isAmbulance ? 1.45 : 0.68, bodyLen)),
+      carWhiteMat
+    );
+    lower.position.set(0, isAmbulance ? 1.05 : 0.62, 0);
+    fallbackGroup.add(lower);
+    if (!isAmbulance) {
+      const cabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.52, 0.56, 2.15)), carWhiteMat);
+      cabin.position.set(0, 1.2, -0.16);
+      const glass = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.56, 0.44, 1.9)), glassMat);
+      glass.position.set(0, 1.2, -0.16);
+      fallbackGroup.add(cabin, glass);
+    }
+    addWheelPair(fallbackGroup, wheels, 0.85, 1.3);
+    addWheelPair(fallbackGroup, wheels, 0.85, -1.25);
+    pitchGroup.add(fallbackGroup);
+
+    const brakeLights: THREE.Object3D[] = [];
+    for (const lx of [-0.58, 0.58]) {
+      const bl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 0.14, 0.06)), brakeGlowMat);
+      bl.position.set(lx, 0.68, -(bodyLen * 0.5 + 0.02));
+      bl.visible = false;
+      fallbackGroup.add(bl);
+      brakeLights.push(bl);
+    }
+
+    // Persistent Indonesian emergency roof strobe lightbar + flush livery decals + zero-cost additive glow
+    const liveryGroup = new THREE.Group();
+    liveryGroup.name = `${name}_EmergencyLivery`;
+
+    const roofBarGroup = new THREE.Group();
+    roofBarGroup.position.set(0, isAmbulance ? 1.78 : 1.38, -0.05);
+    const leftColorHex = isAmbulance ? 0xef4444 : 0x2563eb;
+    const rightColorHex = 0xef4444;
+
+    const leftLensMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: leftColorHex,
+        emissive: leftColorHex,
+        emissiveIntensity: 0.35,
+        roughness: 0.18,
+        metalness: 0.1,
+      })
+    );
+    const rightLensMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: rightColorHex,
+        emissive: rightColorHex,
+        emissiveIntensity: 0.35,
+        roughness: 0.18,
+        metalness: 0.1,
+      })
+    );
+    const centerLensMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.25,
+        roughness: 0.16,
+        metalness: 0.1,
+      })
+    );
+
+    // Low-profile mounting brackets resting flush on the roof
+    for (const fx of [-0.46, 0.46]) {
+      const foot = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.12, 0.045, 0.22)), darkMetalMat);
+      foot.position.set(fx, 0.022, 0);
+      roofBarGroup.add(foot);
+    }
+    const barRail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.06, 0.03, 0.24)), darkMetalMat);
+    barRail.position.set(0, 0.048, 0);
+    roofBarGroup.add(barRail);
+
+    const centerPod = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 0.088, 0.23)), darkMetalMat);
+    centerPod.position.set(0, 0.095, 0);
+    roofBarGroup.add(centerPod);
+
+    const centerFlash = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.04, 0.24)), centerLensMat);
+    centerFlash.position.set(0, 0.105, 0);
+    roofBarGroup.add(centerFlash);
+
+    const signTex = isAmbulance ? ambulanceSignTex : policeSignTex;
+    if (signTex) {
+      const signMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          map: signTex,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+        })
+      );
+      const signGeo = trackGeo(new THREE.PlaneGeometry(0.32, 0.078));
+      const frontSign = new THREE.Mesh(signGeo, signMat);
+      frontSign.position.set(0, 0.098, 0.122);
+      const rearSign = new THREE.Mesh(signGeo, signMat);
+      rearSign.position.set(0, 0.098, -0.122);
+      rearSign.rotation.y = Math.PI;
+      roofBarGroup.add(frontSign, rearSign);
+    }
+
+    const lensGeo = trackGeo(new THREE.BoxGeometry(0.36, 0.086, 0.21));
+    const leftLens = new THREE.Mesh(lensGeo, leftLensMat);
+    leftLens.position.set(-0.34, 0.096, 0);
+    const rightLens = new THREE.Mesh(lensGeo, rightLensMat);
+    rightLens.position.set(0.34, 0.096, 0);
+    roofBarGroup.add(leftLens, rightLens);
+
+    let leftHalo: THREE.Mesh | undefined;
+    let rightHalo: THREE.Mesh | undefined;
+    let groundGlow: THREE.Mesh | undefined;
+    let groundGlowMat: THREE.MeshBasicMaterial | undefined;
+
+    if (strobeHaloTex) {
+      const haloGeo = trackGeo(new THREE.PlaneGeometry(0.75, 0.75));
+      const leftHaloMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          map: strobeHaloTex,
+          color: leftColorHex,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      const rightHaloMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          map: strobeHaloTex,
+          color: rightColorHex,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      leftHalo = new THREE.Mesh(haloGeo, leftHaloMat);
+      leftHalo.position.set(-0.34, 0.12, 0);
+      leftHalo.visible = false;
+      const leftHaloCross = new THREE.Mesh(haloGeo, leftHaloMat);
+      leftHaloCross.rotation.y = Math.PI * 0.5;
+      leftHalo.add(leftHaloCross);
+
+      rightHalo = new THREE.Mesh(haloGeo, rightHaloMat);
+      rightHalo.position.set(0.34, 0.12, 0);
+      rightHalo.visible = false;
+      const rightHaloCross = new THREE.Mesh(haloGeo, rightHaloMat);
+      rightHaloCross.rotation.y = Math.PI * 0.5;
+      rightHalo.add(rightHaloCross);
+
+      roofBarGroup.add(leftHalo, rightHalo);
+
+      groundGlowMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          map: strobeHaloTex,
+          color: leftColorHex,
+          transparent: true,
+          opacity: 0.24,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const groundGlowGeo = trackGeo(new THREE.PlaneGeometry(3.0, 3.8));
+      groundGlowGeo.rotateX(-Math.PI / 2);
+      groundGlow = new THREE.Mesh(groundGlowGeo, groundGlowMat);
+      groundGlow.position.set(0, 0.045, 0);
+      groundGlow.visible = false;
+      liveryGroup.add(groundGlow);
+    }
+
+    liveryGroup.add(roofBarGroup);
+
+    // Side door livery panels (snapped flush to actual GLB doorOuterX on mount)
+    const sideTex = isAmbulance ? ambulanceSideTex : policeSideTex;
+    let leftStripe: THREE.Mesh | undefined;
+    let rightStripe: THREE.Mesh | undefined;
+    if (sideTex) {
+      const sideMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: sideTex,
+          roughness: 0.32,
+          metalness: 0.12,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+        })
+      );
+      const stripeGeo = trackGeo(new THREE.PlaneGeometry(1.72, 0.34));
+      leftStripe = new THREE.Mesh(stripeGeo, sideMat);
+      leftStripe.position.set(0.88, 0.72, -0.04);
+      leftStripe.rotation.y = Math.PI / 2;
+      rightStripe = new THREE.Mesh(stripeGeo, sideMat);
+      rightStripe.position.set(-0.88, 0.72, -0.04);
+      rightStripe.rotation.y = -Math.PI / 2;
+      liveryGroup.add(leftStripe, rightStripe);
+    }
+
+    // Front grille mini-strobe LEDs
+    const grilleLedGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.042, 0.03));
+    const grilleLeftLed = new THREE.Mesh(grilleLedGeo, leftLensMat);
+    grilleLeftLed.position.set(-0.22, 0.54, bodyLen * 0.49);
+    const grilleRightLed = new THREE.Mesh(grilleLedGeo, rightLensMat);
+    grilleRightLed.position.set(0.22, 0.54, bodyLen * 0.49);
+    liveryGroup.add(grilleLeftLed, grilleRightLed);
+
+    pitchGroup.add(liveryGroup);
+
+    const emergencyLightRig: TrafficEmergencyLightRig = {
+      leftLensMat,
+      rightLensMat,
+      centerLensMat,
+      leftHalo,
+      rightHalo,
+      groundGlow,
+      groundGlowMat,
+    };
+
+    const agent: TrafficAgent = {
+      id: name,
+      kind: 'CAR',
+      root: v,
+      pitchGroup,
+      brakeLights,
+      wheels,
+      laneX: x,
+      dirZ,
+      minZ: DIPATI_UKUR_TRAFFIC_MIN_Z,
+      maxZ: DIPATI_UKUR_TRAFFIC_MAX_Z,
+      roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
+      roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
+      cruiseSpeed: speed,
+      currentSpeed: 0,
+      halfWidth: 0.92,
+      halfLength: isAmbulance ? 2.28 : 2.18,
+      hornCooldownSec: 0,
+      blockedTimeSec: 0,
+      pitchRad: 0,
+      vibPhase: isAmbulance ? 1.3 : 4.7,
+      emergencyRole: role,
+      emergencyActive: false,
+      emergencyStandbySec: initialStandbySec,
+      emergencySirenActive: false,
+      emergencyFlashPhase: 0,
+      emergencyDispatchCount: 0,
+      emergencyLightRig,
+    };
+
+    const crashCarId = `living-traffic-${name}`;
+    agent.crashCarId = crashCarId;
+    agent.onWrapRepair = () => repairWorldCarById(crashCarId);
+    trafficCarManager.registerSlot({
+      carRoot: pitchGroup,
+      fallbackGroup,
+      variant: isAmbulance ? 'VAN' : 'SEDAN',
+      bodyHex: isAmbulance ? 0xf8fafc : 0xf1f5f9,
+      targetLength: isAmbulance ? 4.55 : 4.38,
+      heightFactor: isAmbulance ? 1.18 : 1.0,
+      castShadow: false,
+      isTraffic: true,
+      crashId: crashCarId,
+      onWheelsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.wheels = pivots;
+        }
+      },
+      onFrontSteerPivotsReady: (pivots) => {
+        if (pivots.length > 0) {
+          agent.frontSteerPivots = pivots;
+        }
+      },
+      onTaillightMaterialReady: (mat) => {
+        agent.brakeMaterial = mat;
+        agent.brakeLights = [];
+      },
+      onBodyProfileReady: (profile) => {
+        roofBarGroup.position.set(0, profile.roofY - 0.012, profile.roofZ);
+        if (leftStripe && rightStripe) {
+          const stripeY = profile.size.y * (isAmbulance ? 0.44 : 0.46);
+          leftStripe.position.set(profile.doorOuterX + 0.014, stripeY, -0.04);
+          rightStripe.position.set(-(profile.doorOuterX + 0.014), stripeY, -0.04);
+        }
+        grilleLeftLed.position.set(-0.22, profile.size.y * 0.34, profile.size.z * 0.492);
+        grilleRightLed.position.set(0.22, profile.size.y * 0.34, profile.size.z * 0.492);
+      },
+    });
+
+    trafficGroup.add(v);
+    trafficAgents.push(agent);
+  };
+
   // Widened 12.8m Jl. Dipati Ukur lanes shifted by DIPATI_UKUR_SHIFT_X (-3.0m), spanning end-to-end (-279..+84)
   buildBandungAngkot('WestTrafficAngkotSouth', -36.8 + DIPATI_UKUR_SHIFT_X, 22.0, 1, 5.4);
   buildTrafficCar('WestTrafficSedanWhite', -36.8 + DIPATI_UKUR_SHIFT_X, -110.0, 1, 5.8, carWhiteMat, 'SEDAN', 0xf1f5f9);
@@ -997,6 +1411,26 @@ export function buildCourtyardLivingWorld(
   buildTrafficMotor('WestTrafficMotorFastNorth', -41.8 + DIPATI_UKUR_SHIFT_X, -255.0, -1, 8.8, carBlueMat, 'SPORT', 0x0284c7, true);
   buildTrafficMotor('WestTrafficMotorWestLane', -43.5 + DIPATI_UKUR_SHIFT_X, 12.0, -1, 7.4, carRedMat, 'SCOOPY_RETRO', 0xfef3c7);
   buildTrafficMotor('WestTrafficMotorWestStreet', -43.5 + DIPATI_UKUR_SHIFT_X, -135.0, -1, 7.8, carBlueMat, 'STREET', 0x0f172a);
+
+  // Occasional Indonesian Emergency Vehicles (Ambulance 118 & Polisi Patroli Bandung) on staggered dispatch cooldowns
+  buildEmergencyTrafficVehicle(
+    'AMBULANCE',
+    'WestTrafficAmbulance',
+    -36.8 + DIPATI_UKUR_SHIFT_X,
+    DIPATI_UKUR_TRAFFIC_MIN_Z - 85,
+    1,
+    10.6,
+    10.0
+  );
+  buildEmergencyTrafficVehicle(
+    'POLICE',
+    'WestTrafficPolicePatrol',
+    -41.8 + DIPATI_UKUR_SHIFT_X,
+    DIPATI_UKUR_TRAFFIC_MIN_Z - 85,
+    -1,
+    10.2,
+    42.0
+  );
 
   group.add(trafficGroup);
 
@@ -3546,7 +3980,8 @@ export function buildCourtyardLivingWorld(
       const pz = playerPos.z;
       for (let i = 0; i < trafficAgents.length; i += 1) {
         const agent = trafficAgents[i];
-        const near = Math.abs(agent.root.position.z - pz) <= trafficCullZ;
+        const near =
+          agent.emergencyActive !== false && Math.abs(agent.root.position.z - pz) <= trafficCullZ;
         if (agent.root.visible !== near) {
           agent.root.visible = near;
         }
@@ -3919,6 +4354,7 @@ export function buildCourtyardLivingWorld(
           let nearbyApproachingCar = false;
           for (let t = 0; t < activeTraffic.length; t += 1) {
             const v = activeTraffic[t];
+            if (v.emergencyActive === false) continue;
             const vx = v.root.position.x;
             const vz = v.root.position.z;
             const fwdToCross = (c.z - vz) * v.dirZ;
@@ -3951,6 +4387,7 @@ export function buildCourtyardLivingWorld(
             let stoppedBlocker: TrafficAgent | null = null;
             for (let t = 0; t < activeTraffic.length; t += 1) {
               const v = activeTraffic[t];
+              if (v.emergencyActive === false) continue;
               const vx = v.root.position.x;
               const vz = v.root.position.z;
               const stepAheadOfNpc = (vx - curX) * c.dir;
@@ -3995,7 +4432,7 @@ export function buildCourtyardLivingWorld(
               let rearBlocked = false;
               for (let t = 0; t < activeTraffic.length; t += 1) {
                 const other = activeTraffic[t];
-                if (other === stoppedBlocker || other.currentSpeed > 1.2) continue;
+                if (other === stoppedBlocker || other.emergencyActive === false || other.currentSpeed > 1.2) continue;
                 if (Math.abs(other.root.position.x - nx) >= other.halfWidth + NPC_HUMAN_RADIUS + 0.34) continue;
                 const zClearance = other.halfLength + NPC_HUMAN_RADIUS + 0.32;
                 if (Math.abs(other.root.position.z - frontZ) < zClearance) frontBlocked = true;
@@ -4207,6 +4644,7 @@ export function buildCourtyardLivingWorld(
     }
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
+    textures.forEach((t) => t.dispose());
   };
 
   return {

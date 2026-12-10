@@ -130,4 +130,115 @@ describe('scenePerfUtils', () => {
     res.dispose();
     mat.dispose();
   });
+
+  describe('mergeByColor', () => {
+    const makeColorScene = () => {
+      const root = new THREE.Group();
+      const red = new THREE.MeshStandardMaterial({ color: 0xcc3322, roughness: 0.8, metalness: 0.05 });
+      const blue = new THREE.MeshStandardMaterial({ color: 0x2244aa, roughness: 0.8, metalness: 0.05 });
+      const shinyBlue = new THREE.MeshStandardMaterial({ color: 0x2244aa, roughness: 0.2, metalness: 0.05 });
+      const glowing = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.8, metalness: 0.05, emissive: 0xffee88 });
+      const glowing2 = new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 0.8, metalness: 0.05, emissive: 0xffee88 });
+      const wind = new THREE.MeshStandardMaterial({ color: 0x336622, roughness: 0.8, metalness: 0.05 });
+      wind.onBeforeCompile = () => undefined;
+      const wind2 = new THREE.MeshStandardMaterial({ color: 0x447733, roughness: 0.8, metalness: 0.05 });
+      wind2.onBeforeCompile = () => undefined;
+      const add = (mat: THREE.Material, x: number) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+        m.position.set(x, 0.5, 0);
+        root.add(m);
+        return m;
+      };
+      const redMesh = add(red, 0);
+      const blueMesh = add(blue, 2);
+      const shinyMesh = add(shinyBlue, 4);
+      const glowMeshes = [add(glowing, 6), add(glowing2, 8)];
+      const windMeshes = [add(wind, 10), add(wind2, 12)];
+      return { root, red, blue, shinyBlue, redMesh, blueMesh, shinyMesh, glowMeshes, windMeshes };
+    };
+
+    it('is off by default: single-mesh color variants stay separate draw calls', () => {
+      const s = makeColorScene();
+      const res = batchStaticMeshes(s.root, { batchNamePrefix: 'Off' });
+      expect(res.batchCount).toBe(0);
+      expect(res.colorGroupCount).toBe(0);
+      expect(s.redMesh.parent).toBe(s.root);
+      expect(s.blueMesh.parent).toBe(s.root);
+      res.dispose();
+    });
+
+    it('merges color-only variants into one vertex-colored draw call with identical linear colors', () => {
+      const s = makeColorScene();
+      const res = batchStaticMeshes(s.root, { batchNamePrefix: 'Color', mergeByColor: true });
+
+      // red + blue + shinyBlue (differ only in color/roughness) -> 1 group; emissive & custom-shader materials stay out
+      expect(res.colorGroupCount).toBe(1);
+      expect(res.batchCount).toBe(1);
+      expect(s.redMesh.parent).toBeNull();
+      expect(s.blueMesh.parent).toBeNull();
+      expect(s.shinyMesh.parent).toBeNull();
+      for (const m of [...s.glowMeshes, ...s.windMeshes]) expect(m.parent).toBe(s.root);
+
+      const batch = res.mergedMeshes[0];
+      const mat = batch.material as THREE.MeshStandardMaterial;
+      expect(mat.vertexColors).toBe(true);
+      expect(mat.color.getHex()).toBe(0xffffff);
+      expect(mat.roughness).toBe(1);
+      expect(mat.metalness).toBe(1);
+      expect(mat).not.toBe(s.red);
+
+      // Per-vertex color == each source's linear color; per-vertex rmAttr == each source's roughness/metalness
+      const colors = batch.geometry.getAttribute('color');
+      const rm = batch.geometry.getAttribute('rmAttr');
+      const vertsPerBox = 36;
+      expect(colors.count).toBe(vertsPerBox * 3);
+      const found = new Set<string>();
+      for (const i of [0, vertsPerBox, vertsPerBox * 2]) {
+        found.add(
+          `${colors.getX(i).toFixed(5)},${colors.getY(i).toFixed(5)},${colors.getZ(i).toFixed(5)}|${rm.getX(i).toFixed(3)},${rm.getY(i).toFixed(3)}`
+        );
+      }
+      for (const src of [s.red, s.blue, s.shinyBlue]) {
+        expect(
+          found.has(
+            `${src.color.r.toFixed(5)},${src.color.g.toFixed(5)},${src.color.b.toFixed(5)}|${src.roughness.toFixed(3)},${src.metalness.toFixed(3)}`
+          )
+        ).toBe(true);
+      }
+
+      // Shader patch multiplies three.js roughness/metalness factors (incl. any map texel) by the per-vertex values
+      const shader = {
+        vertexShader: THREE.ShaderLib.standard.vertexShader,
+        fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+        uniforms: {},
+      } as unknown as THREE.WebGLProgramParametersWithUniforms;
+      mat.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+      expect(shader.vertexShader).toContain('vDdRM = rmAttr;');
+      expect(shader.fragmentShader).toContain('roughnessFactor *= vDdRM.x;');
+      expect(shader.fragmentShader).toContain('metalnessFactor *= vDdRM.y;');
+      expect(mat.customProgramCacheKey()).toBe('dd-vertex-roughness-metalness-v1');
+      res.dispose();
+    });
+
+    it('reverts a color group to the original meshes when a source material changes later (async texture)', () => {
+      const s = makeColorScene();
+      const res = batchStaticMeshes(s.root, { batchNamePrefix: 'Async', mergeByColor: true });
+      expect(res.refreshChangedMaterials()).toBe(0);
+      const batch = res.mergedMeshes[0];
+
+      // Simulate an async poster texture arriving after batching
+      s.blue.map = new THREE.Texture();
+      s.blue.color.setHex(0xffffff);
+      s.blue.needsUpdate = true;
+
+      expect(res.refreshChangedMaterials()).toBe(1);
+      expect(batch.parent).toBeNull();
+      expect(s.redMesh.parent).toBe(s.root);
+      expect(s.blueMesh.parent).toBe(s.root);
+      expect(res.mergedMeshes).not.toContain(batch);
+      // Idempotent
+      expect(res.refreshChangedMaterials()).toBe(0);
+      res.dispose();
+    });
+  });
 });

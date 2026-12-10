@@ -16,6 +16,15 @@ export interface StaticBatchOptions {
   minBucketSize?: number;
   /** When true, also normalize/bake transparent materials into root-local space (grouped by material & renderOrder) */
   includeTransparent?: boolean;
+  /**
+   * Opt-in: additionally merge opaque materials that are identical in every property EXCEPT `color` into one draw call.
+   * Each source mesh's linear `material.color` is baked into a per-vertex `color` attribute and the batch uses a white
+   * clone with `vertexColors: true`, so the shaded result is identical (diffuse = white * map * vColor).
+   * Excluded: ShaderMaterials, transparent, vertex-colored, emissive, custom onBeforeCompile/customProgramCacheKey.
+   * Source materials that change later (async texture, color, version bump) are detected by `refreshChangedMaterials()`
+   * and their group is reverted to the original individual meshes.
+   */
+  mergeByColor?: boolean;
 }
 
 export interface StaticBatchResult {
@@ -23,8 +32,95 @@ export interface StaticBatchResult {
   mergedGeometries: THREE.BufferGeometry[];
   sourceMeshCount: number;
   batchCount: number;
+  /** Number of draw calls produced by `mergeByColor` color groups (subset of batchCount) */
+  colorGroupCount: number;
   unbatch?: () => void;
+  /**
+   * Reverts any `mergeByColor` group whose source materials changed since batching (version, color, map or emissive),
+   * restoring the original meshes so async-loaded posters/textures always show. Returns the number of reverted groups.
+   */
+  refreshChangedMaterials: () => number;
   dispose: () => void;
+}
+
+const DEFAULT_ON_BEFORE_COMPILE = THREE.Material.prototype.onBeforeCompile;
+const DEFAULT_PROGRAM_CACHE_KEY = THREE.Material.prototype.customProgramCacheKey;
+const COLOR_SIGNATURE_SKIP_KEYS = new Set(['uuid', 'name', 'id', 'version', 'userData', '_listeners', 'color']);
+/** MeshStandard/Physical: roughness & metalness are also baked per-vertex (see applyVertexRoughMetalPatch) */
+const PBR_FACTOR_SKIP_KEYS = new Set(['roughness', 'metalness']);
+const VERTEX_RM_PROGRAM_KEY = 'dd-vertex-roughness-metalness-v1';
+
+/**
+ * Patches a MeshStandard/Physical batch material (roughness = metalness = 1) so the fragment shader multiplies
+ * three.js' roughnessFactor / metalnessFactor (which already include any roughness/metalness map texel) by the
+ * per-vertex `rmAttr` (x = source roughness, y = source metalness) — mathematically identical to the source materials.
+ */
+function applyVertexRoughMetalPatch(mat: THREE.MeshStandardMaterial): void {
+  mat.roughness = 1;
+  mat.metalness = 1;
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute vec2 rmAttr;\nvarying vec2 vDdRM;\n${shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n\tvDdRM = rmAttr;'
+    )}`;
+    shader.fragmentShader = `varying vec2 vDdRM;\n${shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor *= vDdRM.x;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor *= vDdRM.y;')}`;
+  };
+  mat.customProgramCacheKey = () => VERTEX_RM_PROGRAM_KEY;
+}
+
+function signatureValue(v: unknown, depth = 0): string {
+  if (v === null || v === undefined) return '_';
+  const t = typeof v;
+  if (t === 'number' || t === 'boolean' || t === 'string') return String(v);
+  if (t === 'function') return 'fn';
+  if (v instanceof THREE.Texture) return `tex:${v.uuid}`;
+  if (v instanceof THREE.Color) return `c:${v.getHexString()}`;
+  if (v instanceof THREE.Vector2 || v instanceof THREE.Vector3 || v instanceof THREE.Vector4) {
+    return `v:${v.toArray().join(',')}`;
+  }
+  if (v instanceof THREE.Euler) return `e:${v.x},${v.y},${v.z},${v.order}`;
+  if (v instanceof THREE.Matrix3 || v instanceof THREE.Matrix4) return `m:${v.elements.join(',')}`;
+  if (depth > 2) return '?';
+  if (Array.isArray(v)) return `[${v.map((x) => signatureValue(x, depth + 1)).join(';')}]`;
+  if (t === 'object') {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o)
+      .sort()
+      .map((k) => `${k}:${signatureValue(o[k], depth + 1)}`)
+      .join(';')}}`;
+  }
+  return '?';
+}
+
+/**
+ * Returns a signature covering every material property except `color` (and, for MeshStandard/Physical, `roughness`
+ * and `metalness`, which are baked per-vertex), or null when the material must never be color-merged
+ * (shader, transparent, vertex colors, emissive output, custom shader hooks).
+ */
+export function colorAgnosticMaterialSignature(mat: THREE.Material): string | null {
+  if (mat instanceof THREE.ShaderMaterial) return null;
+  if (mat.transparent || mat.vertexColors) return null;
+  if (mat.onBeforeCompile !== DEFAULT_ON_BEFORE_COMPILE) return null;
+  if (mat.customProgramCacheKey !== DEFAULT_PROGRAM_CACHE_KEY) return null;
+  const withColor = mat as THREE.Material & {
+    color?: THREE.Color;
+    emissive?: THREE.Color;
+    emissiveMap?: THREE.Texture | null;
+  };
+  if (!(withColor.color instanceof THREE.Color)) return null;
+  if (withColor.emissive instanceof THREE.Color && withColor.emissive.getHex() !== 0) return null;
+  if (withColor.emissiveMap) return null;
+  const parts: string[] = [mat.type];
+  const rec = mat as unknown as Record<string, unknown>;
+  const isStandard = Boolean((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial);
+  for (const k of Object.keys(rec).sort()) {
+    if (COLOR_SIGNATURE_SKIP_KEYS.has(k)) continue;
+    if (isStandard && PBR_FACTOR_SKIP_KEYS.has(k)) continue;
+    parts.push(`${k}=${signatureValue(rec[k])}`);
+  }
+  return parts.join('|');
 }
 
 function toFloat32Attribute(
@@ -329,6 +425,27 @@ export function batchStaticMeshes(
   let sourceMeshCount = 0;
   let batchIndex = 0;
 
+  // mergeByColor: pull buckets whose materials differ ONLY by `color` into shared color groups (>= 2 materials each)
+  const colorGroups: Bucket[][] = [];
+  if (options.mergeByColor) {
+    const bySignature = new Map<string, Bucket[]>();
+    for (const bucket of buckets.values()) {
+      const sig = colorAgnosticMaterialSignature(bucket.material);
+      if (!sig) continue;
+      const gk = `${sig}#${bucket.castShadow ? 1 : 0}${bucket.receiveShadow ? 1 : 0}|${bucket.renderOrder}`;
+      const arr = bySignature.get(gk);
+      if (arr) arr.push(bucket);
+      else bySignature.set(gk, [bucket]);
+    }
+    for (const group of bySignature.values()) {
+      if (group.length < 2) continue;
+      colorGroups.push(group);
+      for (const b of group) {
+        buckets.delete(`${b.material.uuid}|${b.castShadow ? 1 : 0}|${b.receiveShadow ? 1 : 0}|${b.renderOrder}`);
+      }
+    }
+  }
+
   const minBucketSize = Math.max(1, options.minBucketSize ?? 2);
   for (const bucket of buckets.values()) {
     if (bucket.meshes.length < minBucketSize) continue;
@@ -383,11 +500,161 @@ export function batchStaticMeshes(
     sourceMeshCount += mergedSourceMeshes.length;
   }
 
+  // ---- mergeByColor groups: bake linear material.color into a per-vertex `color` attribute ----
+  interface ColorGroupRecord {
+    batchMesh: THREE.Mesh;
+    geometry: THREE.BufferGeometry;
+    material: THREE.Material;
+    sources: Array<{ mesh: THREE.Mesh; parent: THREE.Object3D }>;
+    snapshots: Array<{
+      mat: THREE.Material;
+      version: number;
+      colorHex: number;
+      map: THREE.Texture | null;
+      emissiveHex: number;
+      roughness: number;
+      metalness: number;
+    }>;
+    reverted: boolean;
+  }
+  const colorRecords: ColorGroupRecord[] = [];
+  for (let g = 0; g < colorGroups.length; g += 1) {
+    const group = colorGroups[g];
+    const base = group[0];
+    const prepared: THREE.BufferGeometry[] = [];
+    const sources: Array<{ mesh: THREE.Mesh; parent: THREE.Object3D }> = [];
+    const bakeRoughMetal = Boolean((base.material as THREE.MeshStandardMaterial).isMeshStandardMaterial);
+    for (const bucket of group) {
+      const c = (bucket.material as THREE.MeshStandardMaterial).color;
+      const srcStd = bucket.material as THREE.MeshStandardMaterial;
+      for (const mesh of bucket.meshes) {
+        relMatrix.multiplyMatrices(invRootMatrix, mesh.matrixWorld);
+        const norm = normalizeGeometryForMerge(mesh.geometry, relMatrix, base.needsUv);
+        if (!norm || !mesh.parent) {
+          norm?.dispose();
+          continue;
+        }
+        const count = norm.getAttribute('position').count;
+        const colors = new Float32Array(count * 3);
+        for (let i = 0; i < count; i += 1) {
+          // material.color is already in the linear working color space; vertex colors are consumed as linear too
+          colors[i * 3] = c.r;
+          colors[i * 3 + 1] = c.g;
+          colors[i * 3 + 2] = c.b;
+        }
+        norm.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        if (bakeRoughMetal) {
+          const rm = new Float32Array(count * 2);
+          for (let i = 0; i < count; i += 1) {
+            rm[i * 2] = srcStd.roughness;
+            rm[i * 2 + 1] = srcStd.metalness;
+          }
+          norm.setAttribute('rmAttr', new THREE.BufferAttribute(rm, 2));
+        }
+        prepared.push(norm);
+        sources.push({ mesh, parent: mesh.parent });
+      }
+    }
+    if (prepared.length < 2) {
+      for (const p of prepared) p.dispose();
+      continue;
+    }
+    const merged = mergeGeometries(prepared, false);
+    for (const p of prepared) p.dispose();
+    if (!merged) continue;
+    merged.computeBoundingBox();
+    merged.computeBoundingSphere();
+
+    const batchMat = base.material.clone() as THREE.MeshStandardMaterial;
+    batchMat.color.setRGB(1, 1, 1);
+    batchMat.vertexColors = true;
+    batchMat.name = `${base.material.name || 'ColorMerged'}#vc`;
+    if (bakeRoughMetal) applyVertexRoughMetalPatch(batchMat);
+    batchMat.needsUpdate = true;
+
+    const batchMesh = new THREE.Mesh(merged, batchMat);
+    batchMesh.name = `${prefix}-${batchIndex++}`;
+    batchMesh.castShadow = base.castShadow;
+    batchMesh.receiveShadow = base.receiveShadow;
+    batchMesh.renderOrder = base.renderOrder;
+    batchMesh.matrixAutoUpdate = false;
+    batchMesh.updateMatrix();
+    // Profiling aid: how many draw calls this one color-merged batch replaces (per-material batching otherwise)
+    batchMesh.userData.colorMergedDrawsReplaced = group.reduce(
+      (sum, b) => sum + (b.meshes.length >= minBucketSize ? 1 : b.meshes.length),
+      0
+    );
+    root.add(batchMesh);
+    for (const s of sources) s.parent.remove(s.mesh);
+
+    colorRecords.push({
+      batchMesh,
+      geometry: merged,
+      material: batchMat,
+      sources,
+      snapshots: group.map((b) => {
+        const m = b.material as THREE.MeshStandardMaterial;
+        return {
+          mat: b.material,
+          version: b.material.version,
+          colorHex: m.color.getHex(),
+          map: m.map ?? null,
+          emissiveHex: m.emissive instanceof THREE.Color ? m.emissive.getHex() : 0,
+          roughness: typeof m.roughness === 'number' ? m.roughness : 0,
+          metalness: typeof m.metalness === 'number' ? m.metalness : 0,
+        };
+      }),
+      reverted: false,
+    });
+    mergedMeshes.push(batchMesh);
+    mergedGeometries.push(merged);
+    sourceMeshCount += sources.length;
+  }
+
+  const revertColorRecord = (rec: ColorGroupRecord) => {
+    if (rec.reverted) return;
+    rec.reverted = true;
+    rec.batchMesh.parent?.remove(rec.batchMesh);
+    rec.geometry.dispose();
+    rec.material.dispose();
+    const mi = mergedMeshes.indexOf(rec.batchMesh);
+    if (mi >= 0) mergedMeshes.splice(mi, 1);
+    const gi = mergedGeometries.indexOf(rec.geometry);
+    if (gi >= 0) mergedGeometries.splice(gi, 1);
+    for (const s of rec.sources) s.parent.add(s.mesh);
+  };
+
+  const refreshChangedMaterials = (): number => {
+    let reverted = 0;
+    for (let r = 0; r < colorRecords.length; r += 1) {
+      const rec = colorRecords[r];
+      if (rec.reverted) continue;
+      let changed = false;
+      for (let s = 0; s < rec.snapshots.length && !changed; s += 1) {
+        const snap = rec.snapshots[s];
+        const m = snap.mat as THREE.MeshStandardMaterial;
+        changed =
+          m.version !== snap.version ||
+          m.color.getHex() !== snap.colorHex ||
+          (m.map ?? null) !== snap.map ||
+          (m.emissive instanceof THREE.Color ? m.emissive.getHex() : 0) !== snap.emissiveHex ||
+          (typeof m.roughness === 'number' ? m.roughness : 0) !== snap.roughness ||
+          (typeof m.metalness === 'number' ? m.metalness : 0) !== snap.metalness;
+      }
+      if (changed) {
+        revertColorRecord(rec);
+        reverted += 1;
+      }
+    }
+    return reverted;
+  };
+
   let unbatched = false;
   const unbatch = options.reversible
     ? () => {
         if (unbatched) return;
         unbatched = true;
+        for (const rec of colorRecords) revertColorRecord(rec);
         for (let i = 0; i < mergedMeshes.length; i += 1) {
           const bm = mergedMeshes[i];
           bm.parent?.remove(bm);
@@ -410,13 +677,18 @@ export function batchStaticMeshes(
     mergedGeometries,
     sourceMeshCount,
     batchCount: mergedMeshes.length,
+    colorGroupCount: colorRecords.length,
     unbatch,
+    refreshChangedMaterials,
     dispose: () => {
       for (let i = 0; i < mergedGeometries.length; i += 1) {
         mergedGeometries[i].dispose();
       }
       mergedGeometries.length = 0;
       detachedSources.length = 0;
+      for (const rec of colorRecords) {
+        if (!rec.reverted) rec.material.dispose();
+      }
     },
   };
 }

@@ -66,7 +66,11 @@ export interface DagoToUnikomStreetHandle {
   interactables: THREE.Object3D[];
   trafficAgents: TrafficAgent[];
   assetsReady: Promise<void>;
-  setForceAllVisibleForWarmup: (forceAll: boolean) => void;
+  /**
+   * `forceAll = true` shows every zone for shader warmup. `false` returns to distance culling and immediately shows
+   * the zones and vehicles around `focus` (the player's position); without `focus` it uses the Kampus Dago gate.
+   */
+  setForceAllVisibleForWarmup: (forceAll: boolean, focus?: { x: number; z: number }) => void;
   update: (
     dtSec: number,
     timeSec: number,
@@ -5919,7 +5923,7 @@ export function buildDagoToUnikomStreetCorridor(
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
   let forceAllVisibleForWarmup = false;
-  const setForceAllVisibleForWarmup = (forceAll: boolean) => {
+  const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }) => {
     forceAllVisibleForWarmup = forceAll;
     if (forceAll) {
       for (const zone of culledBuildingZones) {
@@ -5936,19 +5940,22 @@ export function buildDagoToUnikomStreetCorridor(
       if (basementParkedCarsGroup) basementParkedCarsGroup.visible = true;
     } else {
       // Immediately re-cull far building zones & vehicles after warmup so opening the Lab door never wakes up all 15+ blocks in 1 frame
+      // Centred on the player's spawn (focus) so the room they wake up in is already there on the first frame
+      const focusZ = focus ? focus.z : 40;
+      const vehicleZ = focus ? focus.z : 6;
       for (const zone of culledBuildingZones) {
-        zone.group.visible = zone.maxZ >= 0 && zone.minZ <= 80;
+        zone.group.visible = zone.maxZ >= focusZ - 40 && zone.minZ <= focusZ + 40;
       }
       unikomBuildings.basementGroup.visible = false;
       if (basementParkedCarsGroup) basementParkedCarsGroup.visible = false;
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
         const child = parkedCarsGroup.children[i];
         if (child === radenPatahBikesGroup) continue;
-        child.visible = Math.abs(child.position.z - 6) <= 75;
+        child.visible = Math.abs(child.position.z - vehicleZ) <= 75;
       }
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         const child = duTrafficGroup.children[i];
-        child.visible = Math.abs(child.position.z - 6) <= 75;
+        child.visible = Math.abs(child.position.z - vehicleZ) <= 75;
       }
     }
   };

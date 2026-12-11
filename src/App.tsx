@@ -607,7 +607,9 @@ export function App() {
         if (chatOpen) return;
         if (interactionMode === 'ROAMING' || interactionMode === 'PAUSED' || interactionMode === 'START') {
           const st = useLabStore.getState();
-          const insideLab = st.activeLocation === 'LAB' && st.playerInLabRoom;
+          // Desk map: inside the Lab while roaming, or from the main menu (the player spawns in the kost)
+          const insideLab =
+            st.activeLocation === 'LAB' && (st.playerInLabRoom || st.interactionMode === 'START');
           if (!insideLab && !st.locatorOpen) return;
           e.preventDefault();
           const nextOpen = insideLab ? !st.locatorOpen : false;

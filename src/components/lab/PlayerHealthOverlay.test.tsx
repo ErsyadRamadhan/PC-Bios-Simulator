@@ -6,6 +6,7 @@ import {
   useLabStore,
 } from '../../store';
 import { PlayerHealthOverlay } from './PlayerHealthOverlay';
+import { WORLD_SPAWN_IN_LAB_ROOM } from '../../lab3d/worldSpawn';
 
 describe('PlayerHealthOverlay & Player Health Store', () => {
   beforeEach(() => {
@@ -76,7 +77,9 @@ describe('PlayerHealthOverlay & Player Health Store', () => {
     expect(state.playerWasted).toBe(false);
     expect(state.playerHealth).toBe(PLAYER_MAX_HEALTH);
     expect(state.activeLocation).toBe('LAB');
-    expect(state.playerInLabRoom).toBe(true);
+    // Respawn is the kost room now, not the Lab classroom
+    expect(state.playerInLabRoom).toBe(WORLD_SPAWN_IN_LAB_ROOM);
+    expect(WORLD_SPAWN_IN_LAB_ROOM).toBe(false);
     expect(state.playerRespawnSeq).toBe(prevRespawnSeq + 1);
     expect(screen.queryByTestId('wasted-overlay')).not.toBeInTheDocument();
   });
@@ -100,7 +103,7 @@ describe('PlayerHealthOverlay & Player Health Store', () => {
 
     expect(useLabStore.getState().playerWasted).toBe(false);
     expect(useLabStore.getState().playerHealth).toBe(PLAYER_MAX_HEALTH);
-    expect(useLabStore.getState().playerInLabRoom).toBe(true);
+    expect(useLabStore.getState().playerInLabRoom).toBe(WORLD_SPAWN_IN_LAB_ROOM);
   });
 
   it('shows crosshair hitmarker & combat badge when landing a melee punch and displays attacker name on WASTED', () => {

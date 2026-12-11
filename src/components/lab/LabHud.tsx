@@ -1790,7 +1790,8 @@ export function LabHud({
         </div>
       )}
 
-      {locatorOpen && insideLabRoom && (
+      {/* The store only lets locatorOpen be true where the desk map is allowed (inside the Lab, or the main menu) */}
+      {locatorOpen && (
         <div
           className="fixed inset-0 z-40 bg-[#0A1628]/78 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
           data-testid="workstation-locator-modal"

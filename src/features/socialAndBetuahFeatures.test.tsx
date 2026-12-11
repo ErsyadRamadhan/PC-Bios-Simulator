@@ -143,6 +143,8 @@ describe('Reply Chat, InFocus PC Mirror, 3D Emotes (1-4), and Warmindo Betuah Ca
 
     // Whiteboard Digit1 must select marker color and NOT trigger RAISE_HAND emote
     act(() => {
+      // The whiteboard is only reachable inside the Lab (the player spawns in the kost now)
+      useLabStore.getState().setPlayerInLabRoom(true);
       useLabStore.getState().focusWhiteboard();
       useLabStore.getState().finishTransitionToWhiteboard();
     });

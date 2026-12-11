@@ -92,6 +92,7 @@ import {
   type PerfZoneStatus,
 } from './perfProfiler';
 import { installInvisibleDirectLightSkip } from './lightLoopPatch';
+import { WORLD_SPAWN_POSE } from './worldSpawn';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
 import {
@@ -689,8 +690,8 @@ export class LabSceneEngine {
   private heldBetuahFoodHandle: HeldBetuahFoodHandle | null = null;
   private heldBetuahOrderSlipHandle: HeldBetuahOrderSlipHandle | null = null;
   private firstPersonEmoteHands: FirstPersonEmoteHandsHandle | null = null;
-  private prevFpCamYaw: number = SPAWN_POSE.yaw;
-  private prevFpCamPitch: number = SPAWN_POSE.pitch;
+  private prevFpCamYaw: number = WORLD_SPAWN_POSE.yaw;
+  private prevFpCamPitch: number = WORLD_SPAWN_POSE.pitch;
   private fpLookSwayX = 0;
   private fpLookSwayY = 0;
   private lastHeldItemBobY = 0;
@@ -778,7 +779,7 @@ export class LabSceneEngine {
   private meleeKnockVelX = 0;
   private meleeKnockVelZ = 0;
   private readonly lastPunchReceivedByAttacker = new Map<string, number>();
-  private localAvatarYaw: number = SPAWN_POSE.yaw;
+  private localAvatarYaw: number = WORLD_SPAWN_POSE.yaw;
   private lastTppShowLocalAvatar = false;
   private lastTppHideFpViewmodel = false;
   private lastTppEffectiveDist = 0;
@@ -861,9 +862,9 @@ export class LabSceneEngine {
   private disposed = false;
 
   // Player state in roaming mode
-  private playerPos = new THREE.Vector3(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z);
-  private yaw: number = SPAWN_POSE.yaw;
-  private pitch: number = SPAWN_POSE.pitch;
+  private playerPos = new THREE.Vector3(WORLD_SPAWN_POSE.x, WORLD_SPAWN_POSE.y, WORLD_SPAWN_POSE.z);
+  private yaw: number = WORLD_SPAWN_POSE.yaw;
+  private pitch: number = WORLD_SPAWN_POSE.pitch;
   private savedRoomPose: { pos: THREE.Vector3; yaw: number; pitch: number } = {
     pos: new THREE.Vector3(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z),
     yaw: SPAWN_POSE.yaw,
@@ -1662,7 +1663,8 @@ export class LabSceneEngine {
         if (this.roomHandle) this.roomHandle.setGeometryVisible(prevRoomGeomVis);
         if (this.workstations) this.workstations.group.visible = prevWorkstationsVis;
         if (this.courtyardHandle) {
-          this.courtyardHandle.setForceAllVisibleForWarmup(false);
+          // Wake the building zones around the spawn, not the old Lab gate, so the kost room is there on frame one
+          this.courtyardHandle.setForceAllVisibleForWarmup(false, this.playerPos);
           this.courtyardHandle.group.visible = prevCourtyardVis;
         }
         if (this.betuahHandle) this.betuahHandle.setGeometryVisible(prevBetuahGeomVis);
@@ -1972,10 +1974,10 @@ export class LabSceneEngine {
         this.dragLookPointerId = null;
       }
       if (labState.interactionMode === 'START' && prevMode !== 'START') {
-        this.playerPos.set(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z);
-        this.yaw = SPAWN_POSE.yaw;
-        this.pitch = SPAWN_POSE.pitch;
-        this.localAvatarYaw = SPAWN_POSE.yaw;
+        this.playerPos.set(WORLD_SPAWN_POSE.x, WORLD_SPAWN_POSE.y, WORLD_SPAWN_POSE.z);
+        this.yaw = WORLD_SPAWN_POSE.yaw;
+        this.pitch = WORLD_SPAWN_POSE.pitch;
+        this.localAvatarYaw = WORLD_SPAWN_POSE.yaw;
         this.verticalVelocity = 0;
         this.jumpOffsetY = 0;
         this.isAirborne = false;
@@ -2931,6 +2933,14 @@ export class LabSceneEngine {
       this.webglRenderer.domElement.style.opacity = '1';
     }
     this.exitPointerLock();
+
+    // A desk picked from the main menu while the player is still in the kost (or anywhere outside the Lab):
+    // arrive beside the desk first, so the camera never flies across the district and leaving the PC stands the
+    // player up in the Lab instead of sending them back to where they were.
+    if (!isInsideLabRoom(this.playerPos.x, this.playerPos.z)) {
+      this.teleportNearWorkstation(pcId);
+      this.applyLocationVisibility(useLabStore.getState().activeLocation);
+    }
 
     this.savedRoomPose.pos.copy(this.playerPos);
     this.savedRoomPose.yaw = this.yaw;
@@ -11152,10 +11162,10 @@ export class LabSceneEngine {
     this.dragLookPointerId = null;
     this.focusTransition = null;
     this.isFlatFocusActive = false;
-    this.playerPos.set(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z);
-    this.yaw = SPAWN_POSE.yaw;
-    this.pitch = SPAWN_POSE.pitch;
-    this.localAvatarYaw = SPAWN_POSE.yaw;
+    this.playerPos.set(WORLD_SPAWN_POSE.x, WORLD_SPAWN_POSE.y, WORLD_SPAWN_POSE.z);
+    this.yaw = WORLD_SPAWN_POSE.yaw;
+    this.pitch = WORLD_SPAWN_POSE.pitch;
+    this.localAvatarYaw = WORLD_SPAWN_POSE.yaw;
     this.verticalVelocity = 0;
     this.jumpOffsetY = 0;
     this.isAirborne = false;
@@ -11173,6 +11183,8 @@ export class LabSceneEngine {
     this.resetRagdollState();
     this.ragdollRecoveryGraceSec = 1.5;
     this.applyLocationVisibility('LAB');
+    // Respawn can be hundreds of metres away: show the zones around the spawn now instead of one per frame
+    this.courtyardHandle?.setForceAllVisibleForWarmup(false, this.playerPos);
     const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
     if (Math.abs(this.camera.fov - baseRoamingFov) > 0.05) {
       this.camera.fov = baseRoamingFov;

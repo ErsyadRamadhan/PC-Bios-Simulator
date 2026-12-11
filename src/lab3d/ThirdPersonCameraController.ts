@@ -19,16 +19,19 @@ import {
   COURTYARD_UPPER_Y,
   COURTYARD_WC_DOOR_COLLIDERS,
   DIPATI_UKUR_SHIFT_X,
+  KOST_NSP_SPAWN_POSE,
   LAB_BASEMENT_COLLIDERS,
   LAB_COLLIDERS,
   LAB_COLLIDERS_DOOR_OPEN,
   LAB_FLOOR_Y,
+  PLAYER_EYE_HEIGHT,
   ROOM_HEIGHT,
   UNIKOM_BASEMENT_CEIL_OFFSET,
   getCourtyardGroundY,
   type AabbCollider2D,
 } from './labLayout';
 import { queryBandungCollidersNear } from './BandungRoadNetwork';
+import { KOST_NSP_PLAN, isOnKostNspFloorSx } from './kostNspLayout';
 
 export interface CameraCollisionContext {
   location: WorldLocation;
@@ -74,6 +77,9 @@ const MIN_AVATAR_VISIBLE_DIST = 0.52;
 // Enclosed rooms (Lab classroom, Betuah L2, club) use a tighter boom so the camera is not constantly
 // shoved into the avatar's back by the walls.
 const INTERIOR_DISTANCE_SCALE = 0.8;
+// Kost Premium NSP ground floor (the spawn room): keep the lens under its 2.75 m ceiling
+const KOST_NSP_CAMERA_MAX_Y =
+  KOST_NSP_SPAWN_POSE.y - PLAYER_EYE_HEIGHT + KOST_NSP_PLAN.ceilingH - CAMERA_CEILING_CLEARANCE;
 
 /**
  * Colliders that represent low furniture (desks, chairs, low bikes, benches, wheel-stops)
@@ -99,6 +105,8 @@ function isLowFurnitureCollider(id: string): boolean {
     id.startsWith('kampus-dago-hero-planter-') ||
     id.startsWith('kampus-dago-barrier-') ||
     id === 'hits-radio-sidewalk-rope-barrier' ||
+    id === 'kost-nsp-room03-bed' ||
+    id === 'kost-nsp-room03-desk' ||
     id.startsWith('unikom-smart-sidewalk-urn-')
   );
 }
@@ -511,6 +519,13 @@ export class ThirdPersonCameraController {
             bestT = Math.min(bestT, (maxBmCeilY - oy) / dy);
           }
         }
+      } else if (
+        dy > 1e-6 &&
+        oy < KOST_NSP_CAMERA_MAX_Y &&
+        ty > KOST_NSP_CAMERA_MAX_Y &&
+        isOnKostNspFloorSx(ox - DIPATI_UKUR_SHIFT_X, oz)
+      ) {
+        bestT = Math.min(bestT, (KOST_NSP_CAMERA_MAX_Y - oy) / dy);
       }
 
       // Ground/Tanjakan/Basement floor clearance sample along the ray
@@ -664,6 +679,12 @@ export class ThirdPersonCameraController {
           const maxBmY = COURTYARD_UPPER_Y + 0.08 + ceilOffset - CAMERA_CEILING_CLEARANCE;
           if (pos.y > maxBmY) pos.y = maxBmY;
         }
+      } else if (
+        pos.y > KOST_NSP_CAMERA_MAX_Y &&
+        pos.y < KOST_NSP_CAMERA_MAX_Y + 0.8 &&
+        isOnKostNspFloorSx(pos.x - DIPATI_UKUR_SHIFT_X, pos.z)
+      ) {
+        pos.y = KOST_NSP_CAMERA_MAX_Y;
       }
     } else {
       const lp = worldToBetuah(pos.x, pos.y, pos.z);

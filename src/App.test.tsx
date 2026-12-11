@@ -502,6 +502,8 @@ describe('3D PC Laboratory & Diegetic Simulator Integration', () => {
 
     act(() => {
       useLabStore.getState().startRoaming();
+      // The player spawns in the kost now; the whiteboard is only offered once they are inside the Lab
+      useLabStore.getState().setPlayerInLabRoom(true);
     });
 
     await user.click(screen.getByTestId('open-whiteboard-btn'));

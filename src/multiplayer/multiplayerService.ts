@@ -1,6 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient, getSupabaseConfig } from './supabaseClient';
 import { PLAYER_EYE_HEIGHT } from '../lab3d/labLayout';
+import { WORLD_SPAWN_POSE } from '../lab3d/worldSpawn';
 import {
   sanitizeChatMessage,
   sanitizeChatText,
@@ -117,8 +118,15 @@ class MultiplayerService {
   private chatSendTimestamps: number[] = [];
   private serverClockOffsetMs = 0;
 
-  private latestPosition: PlayerPosition = { x: 0, y: 1.66, z: 5.9 };
-  private latestRotation: PlayerRotation = { yaw: 0, pitch: -0.06 };
+  private latestPosition: PlayerPosition = {
+    x: WORLD_SPAWN_POSE.x,
+    y: WORLD_SPAWN_POSE.y,
+    z: WORLD_SPAWN_POSE.z,
+  };
+  private latestRotation: PlayerRotation = {
+    yaw: WORLD_SPAWN_POSE.yaw,
+    pitch: WORLD_SPAWN_POSE.pitch,
+  };
   private latestAnimation: AnimationState = 'idle';
   private latestSeatedPcId: WorkstationId | null = null;
   private latestEmote: PlayerEmoteId | null = null;

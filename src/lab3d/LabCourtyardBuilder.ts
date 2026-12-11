@@ -92,7 +92,8 @@ export interface LabCourtyardHandle {
   group: THREE.Group;
   interactables: THREE.Object3D[];
   assetsReady: Promise<void>;
-  setForceAllVisibleForWarmup: (forceAll: boolean) => void;
+  /** See DagoToUnikomStreetHandle.setForceAllVisibleForWarmup: `focus` is the player's position after warmup / respawn. */
+  setForceAllVisibleForWarmup: (forceAll: boolean, focus?: { x: number; z: number }) => void;
   update: (
     dtSec: number,
     nowMs: number,
@@ -4508,9 +4509,9 @@ export function buildLabCourtyard(
   let fullCulledKampusInner = false;
   let forceAllVisibleForWarmup = false;
 
-  const setForceAllVisibleForWarmup = (forceAll: boolean) => {
+  const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }) => {
     forceAllVisibleForWarmup = forceAll;
-    dagoToUnikom.setForceAllVisibleForWarmup(forceAll);
+    dagoToUnikom.setForceAllVisibleForWarmup(forceAll, focus);
     if (forceAll) {
       dagoZoneGroup.visible = true;
       kampusInnerGroup.visible = true;

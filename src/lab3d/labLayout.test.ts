@@ -754,7 +754,11 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
 
     useLabStore.getState().resetLabSession();
     useLabStore.getState().startRoaming();
-    expect(useLabStore.getState().playerInLabRoom).toBe(true);
+    // The player wakes up in the kost, so lab tools start disabled until they walk into the Lab
+    expect(useLabStore.getState().playerInLabRoom).toBe(false);
+    useLabStore.getState().setLocatorOpen(true);
+    expect(useLabStore.getState().locatorOpen).toBe(false);
+    useLabStore.getState().setPlayerInLabRoom(true);
 
     // Allowed inside Lab room
     useLabStore.getState().setLocatorOpen(true);

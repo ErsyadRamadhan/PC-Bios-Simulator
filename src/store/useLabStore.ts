@@ -22,6 +22,7 @@ import {
   getRemoteLecturerSeatOccupant,
   getRemoteWorkstationSeatOccupant,
 } from '../lab3d/seatOccupancy';
+import { WORLD_SPAWN_IN_LAB_ROOM } from '../lab3d/worldSpawn';
 import {
   BETUAH_TV_CHANNELS,
   sanitizeDirectVideoUrl,
@@ -733,7 +734,7 @@ export const useLabStore = create<LabStore>()(
       sharedPartitionChallenge: null,
       partitionCompletedByPc: {},
       activeLocation: 'LAB',
-      playerInLabRoom: true,
+      playerInLabRoom: WORLD_SPAWN_IN_LAB_ROOM,
       perfStatsOpen: false,
       locationChangeSeq: 0,
       nearExitPortal: false,
@@ -859,6 +860,8 @@ export const useLabStore = create<LabStore>()(
           }
           return {
             interactionMode: 'TRANSITIONING',
+            // Operating a desk puts the player in the Lab (the engine moves them there when they were outside)
+            playerInLabRoom: true,
             focusedWorkstationId: pcId,
             isSpectating: false,
             whiteboardFocused: false,
@@ -877,6 +880,7 @@ export const useLabStore = create<LabStore>()(
       spectateWorkstation: (pcId) =>
         set({
           interactionMode: 'TRANSITIONING',
+          playerInLabRoom: true,
           focusedWorkstationId: pcId,
           isSpectating: true,
           whiteboardFocused: false,
@@ -1349,7 +1353,10 @@ export const useLabStore = create<LabStore>()(
 
       setLocatorOpen: (open) =>
         set((s) => {
-          if (open && (s.activeLocation !== 'LAB' || !s.playerInLabRoom)) {
+          // The main menu's "Pilih Meja PC" picks a desk before entering the world, wherever the spawn is;
+          // while roaming the desk map still only opens inside the Lab classroom.
+          const fromMainMenu = s.interactionMode === 'START' && s.activeLocation === 'LAB';
+          if (open && !fromMainMenu && (s.activeLocation !== 'LAB' || !s.playerInLabRoom)) {
             return s.locatorOpen ? { locatorOpen: false } : s;
           }
           return { locatorOpen: open };
@@ -2052,7 +2059,7 @@ export const useLabStore = create<LabStore>()(
           playerWastedCause: null,
           lastDamageAmount: 0,
           activeLocation: 'LAB',
-          playerInLabRoom: true,
+          playerInLabRoom: WORLD_SPAWN_IN_LAB_ROOM,
           betuahInClub: false,
           betuahFloor: 1,
           betuahSeatPose: null,
@@ -2173,7 +2180,7 @@ export const useLabStore = create<LabStore>()(
           glassDoorOpen: false,
           glassDoorLocked: false,
           serverRackDoorOpen: false,
-          playerInLabRoom: true,
+          playerInLabRoom: WORLD_SPAWN_IN_LAB_ROOM,
           labNetworkOnline: true,
           serverCiscoModalOpen: false,
           ciscoSwitchConfig: createDefaultCiscoSwitchConfig(),

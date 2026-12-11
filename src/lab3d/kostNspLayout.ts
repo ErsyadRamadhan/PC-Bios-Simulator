@@ -92,10 +92,10 @@ const R = KOST_NSP_SPAWN_ROOM;
 /** Solid parts. Closed rooms are whole blocks; only the corridor, the stair hall front and room 03 are open. */
 export const KOST_NSP_COLLIDERS_SX: readonly KostNspColliderSx[] = [
   // South row (rooms 06-10 + entrance-side wall): one block from the corridor to the outer wall
-  { id: 'south-rooms', minSx: P.westSx, maxSx: P.eastSx, minZ: KOST_NSP_Z.corridorMax, maxZ: KOST_NSP_Z.southWall },
+  { id: 'south-rooms', minSx: P.westSx - P.wallT, maxSx: P.eastSx + P.wallT, minZ: KOST_NSP_Z.corridorMax, maxZ: KOST_NSP_Z.southWall },
   // North row either side of the player's room
-  { id: 'north-rooms-east', minSx: R.eastSx, maxSx: P.eastSx, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin },
-  { id: 'north-rooms-west', minSx: P.westSx, maxSx: R.westSx, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin },
+  { id: 'north-rooms-east', minSx: R.eastSx, maxSx: P.eastSx + P.wallT, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin },
+  { id: 'north-rooms-west', minSx: P.westSx - P.wallT, maxSx: R.westSx, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin },
   // Player's room: back wall, and the corridor wall either side of the door
   { id: 'room03-back-wall', minSx: R.westSx, maxSx: R.eastSx, minZ: KOST_NSP_Z.northWall - HALF_T, maxZ: KOST_NSP_Z.northWall + HALF_T },
   { id: 'room03-front-wall-west', minSx: R.westSx, maxSx: KOST_NSP_SPAWN_DOOR.westSx, minZ: KOST_NSP_Z.corridorMin - HALF_T, maxZ: KOST_NSP_Z.corridorMin + HALF_T },
@@ -104,7 +104,7 @@ export const KOST_NSP_COLLIDERS_SX: readonly KostNspColliderSx[] = [
   { id: 'room03-desk', ...boundsOf(R.desk) },
   { id: 'room03-wardrobe', ...boundsOf(R.wardrobe) },
   // Stair up to the second floor at the West end of the corridor (gated, not climbable) + back wall
-  { id: 'stair-hall', minSx: P.westSx, maxSx: P.roomsWestSx + 0.2, minZ: KOST_NSP_Z.corridorMin, maxZ: KOST_NSP_Z.corridorMax },
+  { id: 'stair-hall', minSx: P.westSx - P.wallT, maxSx: P.roomsWestSx + 0.2, minZ: KOST_NSP_Z.corridorMin, maxZ: KOST_NSP_Z.corridorMax },
   // South wall of the gang between the old stair-tower collider and the kost entrance
   { id: 'gang-south-wall', minSx: P.eastSx, maxSx: -52.0, minZ: KOST_NSP_Z.corridorMax - 0.05, maxZ: KOST_NSP_Z.corridorMax + 0.2 },
 ];

@@ -6,6 +6,7 @@ import {
   createCrossedBotanicalCardGeometry,
 } from './CourtyardVisualAssets';
 import { buildUnikomNorthNeighborBlock } from './UnikomNorthNeighborBuilder';
+import { buildKostNsp } from './KostNspBuilder';
 import {
   buildUnikomSmartBasement,
   type SmartBasementCarSlot,
@@ -3700,12 +3701,17 @@ export function buildUnikomSmartBuilding(
   const northNeighbor = buildUnikomNorthNeighborBlock({ groundY: SW_Y });
   northNeighbor.group.position.z = -1.4;
   gardenGroup.add(northNeighbor.group);
+
+  // Kost Premium NSP behind the gang beside Harald Barbershop: the player's wake-up room + corridor out to the street
+  const kostNsp = buildKostNsp({ groundY: SW_Y });
+  gardenGroup.add(kostNsp.group);
   smartGroup.add(gardenGroup);
 
   const dispose = () => {
     disposed = true;
     smartBasement.dispose();
     northNeighbor.dispose();
+    kostNsp.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

@@ -1926,16 +1926,6 @@ export function buildUnikomNorthNeighborBlock(
       side: THREE.DoubleSide,
     })
   );
-  const nspScallopMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: trackTex(createNspGangScallopedAwningTexture()) ?? undefined,
-      transparent: true,
-      alphaTest: 0.3,
-      roughness: 0.78,
-      side: THREE.DoubleSide,
-    })
-  );
   const riverStoneWallMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1943,9 +1933,6 @@ export function buildUnikomNorthNeighborBlock(
       roughness: 0.94,
       metalness: 0.02,
     })
-  );
-  const kampungRoofMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x8b442a, roughness: 0.86, metalness: 0.04 })
   );
   const stoolWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9c7b5c, roughness: 0.82 }));
 
@@ -2010,20 +1997,25 @@ export function buildUnikomNorthNeighborBlock(
   const warkopSukaRasa = buildWarkopSukaRasaBuilding({ groundY: SW_Y });
   nspGangGroup.add(warkopSukaRasa.group);
 
-  // Deep Bandung kampung house & cozy dimly lit warung vista at back of gang (x = -55.8 .. -58.2, Photo 2!)
-  addBox(nspGangGroup, 2.4, 5.2, 2.2, -57.1, SW_Y + 2.6, -138.35, weatheredWallMat, true);
-  addBox(nspGangGroup, 0.14, 1.35, 0.82, -55.88, SW_Y + 3.45, -138.35, darkCharcoalMat);
-  const backHouseRoof = addBox(nspGangGroup, 2.8, 0.16, 2.6, -56.9, SW_Y + 4.95, -138.35, kampungRoofMat);
-  backHouseRoof.rotation.z = -0.32;
-  // Projecting dark shop awning + scalloped white trim ("kanopi bergelombang putih") & warm glowing glass drink cabinet (Photo 2!)
-  const gangAwning = addBox(nspGangGroup, 1.15, 0.08, 1.95, -55.45, SW_Y + 2.38, -138.35, darkCharcoalMat);
-  gangAwning.rotation.z = -0.22;
-  const scallopTrim = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.9, 0.34)), nspScallopMat);
-  scallopTrim.position.set(-54.88, SW_Y + 2.18, -138.35);
+  // (The end of the gang is open: it leads straight into Kost Premium NSP, built by KostNspBuilder.ts at sx <= -56.0.
+  //  The kampung-house / warung vista that used to close it stood exactly in that doorway.)
+  // The scalloped white awning trim of that warung now hangs over the kost entrance instead
+  const nspScallopMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: trackTex(createNspGangScallopedAwningTexture()) ?? undefined,
+      transparent: true,
+      alphaTest: 0.3,
+      roughness: 0.78,
+      side: THREE.DoubleSide,
+    })
+  );
+  const gangAwning = addBox(nspGangGroup, 0.7, 0.06, 1.75, -55.5, SW_Y + 2.52, -138.35, darkCharcoalMat);
+  gangAwning.rotation.z = -0.12;
+  const scallopTrim = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.75, 0.3)), nspScallopMat);
+  scallopTrim.position.set(-55.14, SW_Y + 2.33, -138.35);
   scallopTrim.rotation.y = Math.PI / 2;
   nspGangGroup.add(scallopTrim);
-  addBox(nspGangGroup, 0.12, 2.1, 1.85, -55.86, SW_Y + 1.05, -138.35, darkCharcoalMat);
-  addBox(nspGangGroup, 0.45, 1.18, 0.56, -55.62, SW_Y + 0.62, -138.48, warmGlowMat);
   // Thin black overhead kampung cables crossing behind the archway
   for (const wy of [2.75, 3.12, 3.48]) {
     addBox(nspGangGroup, 0.02, 0.02, 1.85, -49.1, SW_Y + wy, -138.35, darkCharcoalMat);

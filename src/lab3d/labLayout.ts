@@ -6,7 +6,7 @@ import {
   queryBandungRoadSurface,
 } from './BandungRoadNetwork';
 import { isOnAkhbarGadaiLot } from './akhbarToGadaiLayout';
-import { KOST_NSP_SPAWN_SX } from './kostNspLayout';
+import { KOST_NSP_COLLIDERS_SX, KOST_NSP_SPAWN_SX, isOnKostNspFloorSx } from './kostNspLayout';
 
 export const ROOM_WIDTH = 10.4; // X: -5.20 .. +5.20 (4 desk columns with 3 wider walkways; 0 walkway on outer left/right walls)
 export const ROOM_DEPTH = 14.8; // Z: -7.40 .. +7.40
@@ -551,7 +551,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       onRezHaircut ||
       onLaundryDay ||
       onKuePukis ||
-      isOnAkhbarGadaiLot(x, z)
+      isOnAkhbarGadaiLot(x, z) ||
+      isOnKostNspFloorSx(sx, z)
     )
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
@@ -1098,7 +1099,15 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   })),
   // West shophouses split cleanly around walk-in Warkop Suka Rasa (-146.2..-143.05) & real 3D Warmindo Betuah (-265.6..-252.4)
   { id: 'dipati-west-nsp-stairs', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -48.0 + DIPATI_UKUR_SHIFT_X, minZ: -140.05, maxZ: -136.6 },
-  { id: 'dipati-west-nsp-gang-back', minX: -56.4 + DIPATI_UKUR_SHIFT_X, maxX: -55.4 + DIPATI_UKUR_SHIFT_X, minZ: -141.9, maxZ: -139.8 },
+  // Kost Premium NSP at the end of the gang (replaces the old dead-end collider): closed rooms, corridor walls,
+  // the player's room 03 with its furniture, the gated stair. Plan: kostNspLayout.ts.
+  ...KOST_NSP_COLLIDERS_SX.map((c) => ({
+    id: `kost-nsp-${c.id}`,
+    minX: c.minSx + DIPATI_UKUR_SHIFT_X,
+    maxX: c.maxSx + DIPATI_UKUR_SHIFT_X,
+    minZ: c.minZ,
+    maxZ: c.maxZ,
+  })),
   // Walk-in Warkop Suka Rasa (world z = -146.23 .. -143.03; center dining aisle z = -145.20 .. -144.06 open)
   { id: 'warkop-suka-rasa-stair-gate', minX: -55.8 + DIPATI_UKUR_SHIFT_X, maxX: -47.7 + DIPATI_UKUR_SHIFT_X, minZ: -143.05, maxZ: -141.65 },
   { id: 'warkop-suka-rasa-rear-counter', minX: -55.8 + DIPATI_UKUR_SHIFT_X, maxX: -53.55 + DIPATI_UKUR_SHIFT_X, minZ: -146.3, maxZ: -143.0 },

@@ -3,6 +3,7 @@ import {
   KOST_NSP_PLAN as P,
   KOST_NSP_SPAWN_DOOR as DOOR,
   KOST_NSP_SPAWN_ROOM as ROOM,
+  KOST_NSP_STAIR as S,
   KOST_NSP_Z as Z,
   kostNspRoomSx,
 } from './kostNspLayout';
@@ -26,12 +27,13 @@ function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: Can
 }
 
 /**
- * Kost Premium NSP: two-storey, twenty-room boarding house behind the gang beside Harald Barbershop.
+ * Kost Premium NSP on Lantai 2 & Lantai 3 directly above Harald Barbershop & Eatery
+ * (sx = -67.5 .. -51.45, world z = -127.72 .. -136.18, plus Stair Lobby z = -136.18 .. -140.04).
  *
- * Ground floor: entrance at the end of the gang, a straight tiled corridor, ten numbered room doors, and the
- * player's furnished room 03 with its door open. The second floor (rooms 11-20) is the outer shell only: its stair
- * at the West end of the corridor is closed off by a folding gate.
- * See kostNspLayout.ts for the plan; every wall here has a matching collider there.
+ * - Lantai 2 (Y = SW_Y + 5.10): 10 numbered rooms (01-10), Room 03 open & furnished for player wake-up,
+ *   tiled central corridor opening East onto Harald's Floor 2 Front Balcony and North into the Stair Lobby.
+ * - Lantai 3 (Y = SW_Y + 8.50): 10 numbered rooms (11-20), tiled central corridor opening East onto Harald's
+ *   Floor 3 Front Balcony and North into the top Stair Lobby, plus roof parapet & orange water tank.
  */
 export function buildKostNsp(options: { groundY: number }): KostNspHandle {
   const Y0 = options.groundY;
@@ -51,7 +53,8 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
     return m;
   };
 
-  const wallMat = flat(0xf1ece0, 0.88);
+  // Match Harald Barbershop exterior white stucco (0xedece8) seamlessly
+  const wallMat = flat(0xedece8, 0.82);
   const wallBaseMat = flat(0x6f7478, 0.9);
   const corridorWallMat = flat(0xf5f1e8, 0.86);
   const roomWallMat = flat(0xf3efe2, 0.86);
@@ -102,6 +105,7 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
   });
   materials.push(windowGlassMat);
 
+  /** Places a box in street space using offsets relative to `Y0` (sidewalk height). */
   const span = (
     parent: THREE.Object3D,
     x0: number,
@@ -123,7 +127,7 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
   };
 
   // ---------------------------------------------------------------------------------------------
-  // One small sign sheet: door numbers 01-10, entrance sign, house rules board, second-floor sign
+  // Single compact sign sheet: room numbers 01-20, welcome sign, house rules board, L2 & L3 signs
   // ---------------------------------------------------------------------------------------------
   const SHEET_W = 1024;
   const SHEET_H = 512;
@@ -167,8 +171,12 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
     sheet.ctx.fillStyle = '#888888';
     sheet.ctx.fillRect(0, 0, SHEET_W, SHEET_H);
   }
-  const numberRect = (n: number): readonly [number, number, number, number] => [((n - 1) % 10) * 100 + 4, 4, 92, 56];
-  for (let n = 1; n <= 10; n += 1) {
+  const numberRect = (n: number): readonly [number, number, number, number] => {
+    const row = n <= 10 ? 0 : 1;
+    const col = (n - 1) % 10;
+    return [col * 100 + 4, row * 64 + 4, 92, 56];
+  };
+  for (let n = 1; n <= 20; n += 1) {
     const [x, y, w, h] = numberRect(n);
     drawAt(x, y, w, h, (ctx, cw, ch) => {
       ctx.fillStyle = '#f4f1e6';
@@ -183,7 +191,7 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
       ctx.fillText(String(n).padStart(2, '0'), cw / 2, ch / 2 + 2);
     });
   }
-  const ENTRANCE_SIGN: readonly [number, number, number, number] = [4, 70, 560, 200];
+  const ENTRANCE_SIGN: readonly [number, number, number, number] = [4, 136, 480, 170];
   drawAt(...ENTRANCE_SIGN, (ctx, w, h) => {
     ctx.fillStyle = '#fbfaf5';
     ctx.fillRect(0, 0, w, h);
@@ -193,29 +201,29 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#1f2937';
-    ctx.font = `900 44px ${SANS}`;
-    ctx.fillText('KOST PREMIUM', w / 2, 52);
+    ctx.font = `900 38px ${SANS}`;
+    ctx.fillText('KOST PREMIUM', w / 2, 42);
     ctx.fillStyle = '#c62828';
-    ctx.font = `900 96px ${SANS}`;
-    ctx.fillText('NSP', w / 2, 128);
+    ctx.font = `900 76px ${SANS}`;
+    ctx.fillText('NSP', w / 2, 102);
     ctx.fillStyle = '#374151';
-    ctx.font = `700 22px ${SANS}`;
-    ctx.fillText('20 KAMAR  •  LANTAI 1 & 2', w / 2, 180);
+    ctx.font = `700 20px ${SANS}`;
+    ctx.fillText('LANTAI 2 & 3  •  ATAS HARALD', w / 2, 148);
   });
-  const RULES_BOARD: readonly [number, number, number, number] = [572, 70, 300, 400];
+  const RULES_BOARD: readonly [number, number, number, number] = [500, 136, 280, 360];
   drawAt(...RULES_BOARD, (ctx, w, h) => {
     ctx.fillStyle = '#fdfcf6';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#1f4e8c';
-    ctx.fillRect(0, 0, w, 58);
+    ctx.fillRect(0, 0, w, 52);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff';
-    ctx.font = `900 28px ${SANS}`;
-    ctx.fillText('TATA TERTIB KOST', w / 2, 30);
+    ctx.font = `900 24px ${SANS}`;
+    ctx.fillText('TATA TERTIB KOST', w / 2, 26);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#1f2937';
-    ctx.font = `700 19px ${SANS}`;
+    ctx.font = `700 18px ${SANS}`;
     const rules = [
       '1. Tamu lapor penjaga',
       '2. Jam malam 22.00',
@@ -225,19 +233,27 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
       '6. Sandal di rak sepatu',
       '7. Dilarang berisik',
     ];
-    rules.forEach((line, i) => ctx.fillText(line, 20, 96 + i * 42));
+    rules.forEach((line, i) => ctx.fillText(line, 18, 86 + i * 38));
   });
-  const FLOOR2_SIGN: readonly [number, number, number, number] = [4, 280, 420, 110];
+  const FLOOR2_SIGN: readonly [number, number, number, number] = [4, 320, 420, 88];
   drawAt(...FLOOR2_SIGN, (ctx, w, h) => {
     ctx.fillStyle = '#1f4e8c';
     ctx.fillRect(0, 0, w, h);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff';
-    ctx.font = `900 42px ${SANS}`;
-    ctx.fillText('LANTAI 2', w / 2, 36);
-    ctx.font = `700 26px ${SANS}`;
-    ctx.fillText('KAMAR 11 - 20', w / 2, 80);
+    ctx.font = `900 34px ${SANS}`;
+    ctx.fillText('LANTAI 2  •  KAMAR 01-10', w / 2, h / 2);
+  });
+  const FLOOR3_SIGN: readonly [number, number, number, number] = [4, 418, 420, 88];
+  drawAt(...FLOOR3_SIGN, (ctx, w, h) => {
+    ctx.fillStyle = '#1f4e8c';
+    ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 34px ${SANS}`;
+    ctx.fillText('LANTAI 3  •  KAMAR 11-20', w / 2, h / 2);
   });
   if (sheet) {
     const tex = new THREE.CanvasTexture(sheet.canvas);
@@ -250,24 +266,40 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
   }
 
   const T = P.wallT;
-  const H1 = P.ceilingH;
-  const TOP = P.storeys * P.storeyH;
-  const FLOOR = 0.02;
+  const Y2 = P.floor2Offset; // +5.10m above sidewalk
+  const Y3 = P.floor3Offset; // +8.50m above sidewalk
+  const H_CEIL = P.ceilingH; // 3.10m clear ceiling
+  const Y_TOP = Y3 + P.storeyH; // +11.90m roof top
 
   // =============================================================================================
-  // FLOOR SLAB, UPPER FLOOR SLAB, ROOF
+  // 1. STRUCTURAL SUPPORT PILOTIS UNDER WEST OVERHANG (sx = -67.5 .. -62.4, y = 0 .. Y2)
   // =============================================================================================
-  span(group, P.westSx, P.eastSx, -0.2, FLOOR, Z.northWall, Z.southWall, floorTileMat);
-  span(group, P.westSx, P.eastSx, H1, P.storeyH, Z.northWall, Z.southWall, ceilingMat);
-  span(group, P.westSx - 0.25, P.eastSx + 0.25, TOP, TOP + 0.18, Z.northWall - 0.25, Z.southWall + 0.25, roofMat);
-  // Parapet
-  for (const z of [Z.northWall - 0.18, Z.southWall + 0.18]) {
-    span(group, P.westSx - 0.25, P.eastSx + 0.25, TOP + 0.18, TOP + 0.75, z - 0.07, z + 0.07, wallMat);
+  for (const px of [P.westSx + 0.35, -64.8]) {
+    for (const pz of [Z.northWall + 0.35, Z.southWall - 0.35]) {
+      span(group, px - 0.24, px + 0.24, 0, Y2 - 0.14, pz - 0.24, pz + 0.24, wallMat);
+    }
   }
-  for (const x of [P.westSx - 0.18, P.eastSx + 0.18]) {
-    span(group, x - 0.07, x + 0.07, TOP + 0.18, TOP + 0.75, Z.northWall - 0.25, Z.southWall + 0.25, wallMat);
+  // Underside soffit beam closing the West overhang cleanly above ground
+  span(group, P.westSx, -62.35, Y2 - 0.26, Y2 - 0.08, Z.northWall, Z.southWall, wallMat);
+
+  // =============================================================================================
+  // 2. FLOOR SLABS, CEILING SLABS, ROOF & ORANGE WATER TANK
+  // =============================================================================================
+  // Lantai 2 main floor slab & stair lobby floor slab (flush at Y2 = +5.10)
+  span(group, P.westSx, P.eastSx, Y2 - 0.14, Y2, Z.northWall, Z.southWall, floorTileMat);
+  span(group, P.roomsEastSx, P.eastSx, Y2 - 0.14, Y2, S.landingSouthZ - 0.05, Z.northWall, floorTileMat);
+  // Lantai 3 floor slab / Lantai 2 ceiling (Y2 + 3.10 .. Y3 = +8.50)
+  span(group, P.westSx, P.eastSx, Y2 + H_CEIL, Y3, Z.northWall, Z.southWall, ceilingMat);
+  span(group, P.westSx, P.eastSx, Y3 - 0.02, Y3, Z.northWall, Z.southWall, floorTileMat);
+  span(group, P.roomsEastSx, P.eastSx, Y2 + H_CEIL, Y3, S.landingSouthZ - 0.05, Z.northWall, floorTileMat);
+  // Lantai 3 ceiling & roof slab
+  span(group, P.westSx - 0.2, P.eastSx, Y3 + H_CEIL, Y_TOP, Z.northWall - 0.15, Z.southWall + 0.15, roofMat);
+  // Roof parapet along West, North & South behind Harald's silver ACP front parapet
+  for (const z of [Z.northWall - 0.12, Z.southWall + 0.12]) {
+    span(group, P.westSx - 0.2, -62.2, Y_TOP, Y_TOP + 0.65, z - 0.07, z + 0.07, wallMat);
   }
-  // Orange roof water tank on a steel stand
+  span(group, P.westSx - 0.2, P.westSx - 0.06, Y_TOP, Y_TOP + 0.65, Z.northWall - 0.15, Z.southWall + 0.15, wallMat);
+  // Orange roof water tank on steel stand
   {
     const tx = P.westSx + 2.2;
     const tz = P.corridorZ;
@@ -277,269 +309,254 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
       [-0.5, 0.5],
       [0.5, 0.5],
     ] as const) {
-      span(group, tx + dx - 0.04, tx + dx + 0.04, TOP + 0.18, TOP + 1.5, tz + dz - 0.04, tz + dz + 0.04, steelMat);
+      span(group, tx + dx - 0.04, tx + dx + 0.04, Y_TOP, Y_TOP + 1.35, tz + dz - 0.04, tz + dz + 0.04, steelMat);
     }
-    span(group, tx - 0.6, tx + 0.6, TOP + 1.5, TOP + 1.56, tz - 0.6, tz + 0.6, steelMat);
+    span(group, tx - 0.6, tx + 0.6, Y_TOP + 1.35, Y_TOP + 1.41, tz - 0.6, tz + 0.6, steelMat);
     const tank = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.55, 0.6, 1.25, 16)), tankMat);
-    tank.position.set(tx, Y0 + TOP + 2.2, tz);
+    tank.position.set(tx, Y0 + Y_TOP + 2.04, tz);
     group.add(tank);
     const cap = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.2, 0.5, 0.25, 16)), tankMat);
-    cap.position.set(tx, Y0 + TOP + 2.95, tz);
+    cap.position.set(tx, Y0 + Y_TOP + 2.79, tz);
     group.add(cap);
   }
 
   // =============================================================================================
-  // OUTER WALLS (both storeys) WITH ONE WINDOW PER ROOM
+  // 3. OUTER WALLS (LANTAI 2 & LANTAI 3) WITH ONE WINDOW & AC CONDENSER PER ROOM
   // =============================================================================================
   const SILL = 1.0;
-  const HEAD = 2.15;
+  const HEAD = 2.2;
   const WIN_W = 1.2;
-  /** Long outer wall on one side; `side` -1 = North (-Z), +1 = South (+Z). */
   const buildLongWall = (side: -1 | 1) => {
     const zFace = side === -1 ? Z.northWall : Z.southWall;
-    const zIn = zFace - side * 0; // inner face on the plan line
+    const zIn = zFace;
     const zOut = zFace + side * T;
-    for (let storey = 0; storey < P.storeys; storey += 1) {
-      const yb = storey * P.storeyH;
+    for (const storey of [0, 1] as const) {
+      const yb = storey === 0 ? Y2 : Y3;
       const yt = yb + P.storeyH;
-      // Stair hall and entrance-side stretches have no windows
+      // West stub wall beside last room
       span(group, P.westSx, P.roomsWestSx, yb, yt, zIn, zOut, wallMat);
-      span(group, P.roomsEastSx, P.eastSx, yb, yt, zIn, zOut, wallMat);
+      // South cross-hallway outer wall (North side stays open at sx = roomsEastSx..eastSx into Stair Lobby!)
+      if (side === 1) {
+        span(group, P.roomsEastSx, P.eastSx, yb, yt, zIn, zOut, wallMat);
+      }
       for (let i = 0; i < P.roomsPerSide; i += 1) {
         const { east, west } = kostNspRoomSx(i);
         const isSpawnWindow = storey === 0 && side === P.spawnRoom.side && i === P.spawnRoom.index;
         const wc = isSpawnWindow ? (ROOM.desk.minSx + ROOM.desk.maxSx) / 2 : (east + west) / 2;
         const w0 = wc - WIN_W / 2;
         const w1 = wc + WIN_W / 2;
-        // Wall around the window opening
         span(group, west, w0, yb, yt, zIn, zOut, wallMat);
         span(group, w1, east, yb, yt, zIn, zOut, wallMat);
         span(group, w0, w1, yb, yb + SILL, zIn, zOut, wallMat);
         span(group, w0, w1, yb + HEAD, yt, zIn, zOut, wallMat);
-        // White frame, mullion, sill
         const zMid = (zIn + zOut) / 2;
         span(group, w0, w1, yb + SILL - 0.04, yb + SILL + 0.03, zMid - 0.11, zMid + 0.11, whiteMat);
         span(group, wc - 0.025, wc + 0.025, yb + SILL, yb + HEAD, zMid - 0.04, zMid + 0.04, whiteMat);
         span(group, w0, w1, yb + HEAD - 0.05, yb + HEAD, zMid - 0.04, zMid + 0.04, whiteMat);
         if (isSpawnWindow) {
-          // Real see-through window with the curtains drawn half open
           span(group, w0, w1, yb + SILL, yb + HEAD, zMid - 0.012, zMid + 0.012, windowGlassMat);
           const zCurtain = zIn - side * 0.07;
-          span(group, w0 - 0.06, w0 + 0.3, yb + SILL - 0.08, yb + HEAD + 0.1, zCurtain - 0.025, zCurtain + 0.025, curtainAMat);
-          span(group, w1 - 0.3, w1 + 0.06, yb + SILL - 0.08, yb + HEAD + 0.1, zCurtain - 0.025, zCurtain + 0.025, curtainAMat);
+          span(group, w0 - 0.06, w0 + 0.28, yb + SILL - 0.08, yb + HEAD + 0.1, zCurtain - 0.025, zCurtain + 0.025, curtainAMat);
+          span(group, w1 - 0.28, w1 + 0.06, yb + SILL - 0.08, yb + HEAD + 0.1, zCurtain - 0.025, zCurtain + 0.025, curtainAMat);
           span(group, w0 - 0.1, w1 + 0.1, yb + HEAD + 0.1, yb + HEAD + 0.14, zCurtain - 0.02, zCurtain + 0.02, steelMat);
         } else {
-          // Closed rooms: dark glass with a curtain behind it
           span(group, w0, w1, yb + SILL, yb + HEAD, zMid - 0.02, zMid + 0.02, darkGlassMat);
           const curtain = (i + storey + (side === 1 ? 1 : 0)) % 2 === 0 ? curtainAMat : curtainBMat;
           span(group, w0 + 0.05, wc - 0.05, yb + SILL + 0.03, yb + HEAD - 0.06, zMid + side * 0.021, zMid + side * 0.035, curtain);
         }
-        // Air-conditioner condenser on a bracket under each window (outside)
+        // Split-AC outdoor condenser mounted under each window
         const zAc = zOut + side * 0.2;
         span(group, w1 - 0.78, w1 - 0.02, yb + 0.32, yb + 0.86, zAc - 0.16, zAc + 0.16, whiteMat);
         span(group, w1 - 0.62, w1 - 0.18, yb + 0.4, yb + 0.78, zAc + side * 0.161, zAc + side * 0.17, steelMat);
         span(group, w1 - 0.74, w1 - 0.06, yb + 0.27, yb + 0.32, zAc - 0.18, zAc + 0.18, steelMat);
       }
     }
-    // Dark painted base course
-    span(group, P.westSx, P.eastSx, 0, 0.45, zOut - side * 0.005, zOut + side * 0.02, wallBaseMat);
   };
   buildLongWall(-1);
   buildLongWall(1);
 
-  // West (back) wall, solid; East wall with the entrance opening at the end of the gang
-  span(group, P.westSx - T, P.westSx, 0, TOP, Z.northWall - T, Z.southWall + T, wallMat);
-  const ENTRY_H = 2.4;
-  span(group, P.eastSx, P.eastSx + T, 0, TOP, Z.northWall - T, Z.corridorMin, wallMat);
-  span(group, P.eastSx, P.eastSx + T, 0, TOP, Z.corridorMax, Z.southWall + T, wallMat);
-  span(group, P.eastSx, P.eastSx + T, ENTRY_H, TOP, Z.corridorMin, Z.corridorMax, wallMat);
-  // Second-floor corridor window above the entrance
-  span(group, P.eastSx + T, P.eastSx + T + 0.03, P.storeyH + 1.0, P.storeyH + 2.1, P.corridorZ - 0.6, P.corridorZ + 0.6, darkGlassMat);
-  span(group, P.eastSx + T, P.eastSx + T + 0.05, P.storeyH + 0.95, P.storeyH + 1.0, P.corridorZ - 0.66, P.corridorZ + 0.66, whiteMat);
-  // Steel entrance frame, folded-back sliding gate, sign above the opening
-  for (const z of [Z.corridorMin + 0.03, Z.corridorMax - 0.03]) {
-    span(group, P.eastSx - 0.02, P.eastSx + T + 0.04, 0, ENTRY_H, z - 0.04, z + 0.04, steelMat);
+  // West rear wall (solid across both Lantai 2 & Lantai 3, with hallway windows at corridorZ)
+  for (const yb of [Y2, Y3]) {
+    span(group, P.westSx - T, P.westSx, yb, yb + P.storeyH, Z.northWall - T, Z.corridorMin, wallMat);
+    span(group, P.westSx - T, P.westSx, yb, yb + P.storeyH, Z.corridorMax, Z.southWall + T, wallMat);
+    span(group, P.westSx - T, P.westSx, yb, yb + SILL, Z.corridorMin, Z.corridorMax, wallMat);
+    span(group, P.westSx - T, P.westSx, yb + HEAD, yb + P.storeyH, Z.corridorMin, Z.corridorMax, wallMat);
+    span(group, P.westSx - T / 2 - 0.015, P.westSx - T / 2 + 0.015, yb + SILL, yb + HEAD, Z.corridorMin + 0.12, Z.corridorMax - 0.12, windowGlassMat);
   }
-  span(group, P.eastSx - 0.02, P.eastSx + T + 0.04, ENTRY_H - 0.06, ENTRY_H, Z.corridorMin, Z.corridorMax, steelMat);
-  for (let i = 0; i < 5; i += 1) {
-    const z = Z.corridorMin + 0.1 + i * 0.05;
-    span(group, P.eastSx - 0.3 - i * 0.02, P.eastSx - 0.27 - i * 0.02, 0.05, ENTRY_H - 0.1, z - 0.012, z + 0.012, steelMat);
-  }
-  signPlane(group, ENTRANCE_SIGN, 1.5, 0.535, P.eastSx + T + 0.03, ENTRY_H + 0.45, P.corridorZ, Math.PI / 2);
-  span(group, P.eastSx + T, P.eastSx + T + 0.025, ENTRY_H + 0.16, ENTRY_H + 0.74, P.corridorZ - 0.78, P.corridorZ + 0.78, steelMat);
-  // Doormat outside
-  span(group, P.eastSx + 0.25, P.eastSx + 0.95, FLOOR - 0.02, FLOOR + 0.012, P.corridorZ - 0.5, P.corridorZ + 0.5, rugMat);
+
+  // Stair Lobby West enclosure wall (roomsEastSx, z = northZ .. northWall) across Lantai 2 & Lantai 3
+  span(group, P.roomsEastSx - T, P.roomsEastSx, Y2, Y_TOP, S.northZ, Z.northWall, corridorWallMat);
+  // South divider wall on roomsEastSx closing off Room 01 & Room 06 from the Cross-Hallway
+  span(group, P.roomsEastSx - T / 2, P.roomsEastSx + T / 2, Y2, Y_TOP, Z.northWall, Z.corridorMin, corridorWallMat);
+  span(group, P.roomsEastSx - T / 2, P.roomsEastSx + T / 2, Y2, Y_TOP, Z.corridorMax, Z.southWall, corridorWallMat);
 
   // =============================================================================================
-  // CORRIDOR: walls, numbered doors, skirting, ceiling lamps, foyer furniture, gated stair
+  // 4. CORRIDORS ON BOTH LANTAI 2 (ROOMS 01-10) & LANTAI 3 (ROOMS 11-20)
   // =============================================================================================
-  /** Corridor wall on one side with a door per room. */
-  const buildCorridorWall = (side: -1 | 1) => {
-    const zLine = side === -1 ? Z.corridorMin : Z.corridorMax;
-    const z0 = zLine - T / 2;
-    const z1 = zLine + T / 2;
-    // Foyer stretch and stair-hall stretch
-    span(group, P.roomsEastSx, P.eastSx, FLOOR, H1, z0, z1, corridorWallMat);
-    span(group, P.westSx, P.roomsWestSx, FLOOR, H1, z0, z1, corridorWallMat);
-    for (let i = 0; i < P.roomsPerSide; i += 1) {
-      const { east, west } = kostNspRoomSx(i);
-      const dEast = east - 0.35;
-      const dWest = dEast - P.doorW;
-      const isSpawnDoor = side === P.spawnRoom.side && i === P.spawnRoom.index;
-      const number = side === -1 ? i + 1 : P.roomsPerSide + i + 1;
-      span(group, dEast, east, FLOOR, H1, z0, z1, corridorWallMat);
-      span(group, west, dWest, FLOOR, H1, z0, z1, corridorWallMat);
-      span(group, dWest, dEast, P.doorH, H1, z0, z1, corridorWallMat);
-      // Door frame
-      span(group, dEast - 0.03, dEast + 0.04, FLOOR, P.doorH + 0.05, z0 - 0.02, z1 + 0.02, doorFrameMat);
-      span(group, dWest - 0.04, dWest + 0.03, FLOOR, P.doorH + 0.05, z0 - 0.02, z1 + 0.02, doorFrameMat);
-      span(group, dWest - 0.04, dEast + 0.04, P.doorH, P.doorH + 0.06, z0 - 0.02, z1 + 0.02, doorFrameMat);
-      const zCorr = zLine - side * (T / 2 + 0.012);
-      if (isSpawnDoor) {
-        // Open door leaf, swung into the room against the East wall
-        span(group, dEast - 0.06, dEast - 0.02, FLOOR, P.doorH, zLine + side * 0.06, zLine + side * (0.06 + P.doorW - 0.04), doorWoodMat);
-        span(group, dEast - 0.1, dEast - 0.06, 0.98, 1.06, zLine + side * 0.78, zLine + side * 0.86, alumMat);
-      } else {
-        // Closed leaf with lever handle
-        span(group, dWest + 0.03, dEast - 0.03, FLOOR, P.doorH, zLine - 0.022, zLine + 0.022, doorWoodMat);
-        span(group, dWest + 0.07, dWest + 0.2, 0.99, 1.03, zCorr - side * 0.03, zCorr, alumMat);
+  const buildFloorCorridor = (storey: 0 | 1) => {
+    const yb = storey === 0 ? Y2 : Y3;
+    const yt = yb + H_CEIL;
+    const roomNumOffset = storey === 0 ? 0 : 10;
+
+    for (const side of [-1, 1] as const) {
+      const zLine = side === -1 ? Z.corridorMin : Z.corridorMax;
+      const z0 = zLine - T / 2;
+      const z1 = zLine + T / 2;
+      span(group, P.westSx, P.roomsWestSx, yb, yt, z0, z1, corridorWallMat);
+      for (let i = 0; i < P.roomsPerSide; i += 1) {
+        const { east, west } = kostNspRoomSx(i);
+        const dEast = east - 0.35;
+        const dWest = dEast - P.doorW;
+        const isSpawnDoor = storey === 0 && side === P.spawnRoom.side && i === P.spawnRoom.index;
+        const number = roomNumOffset + (side === -1 ? i + 1 : P.roomsPerSide + i + 1);
+        span(group, dEast, east, yb, yt, z0, z1, corridorWallMat);
+        span(group, west, dWest, yb, yt, z0, z1, corridorWallMat);
+        span(group, dWest, dEast, yb + P.doorH, yt, z0, z1, corridorWallMat);
+        // Door frame
+        span(group, dEast - 0.03, dEast + 0.04, yb, yb + P.doorH + 0.05, z0 - 0.02, z1 + 0.02, doorFrameMat);
+        span(group, dWest - 0.04, dWest + 0.03, yb, yb + P.doorH + 0.05, z0 - 0.02, z1 + 0.02, doorFrameMat);
+        span(group, dWest - 0.04, dEast + 0.04, yb + P.doorH, yb + P.doorH + 0.06, z0 - 0.02, z1 + 0.02, doorFrameMat);
+        const zCorr = zLine - side * (T / 2 + 0.012);
+        if (isSpawnDoor) {
+          // Open door leaf swung inside Room 03 against East wall
+          span(group, dEast - 0.06, dEast - 0.02, yb, yb + P.doorH, zLine + side * 0.06, zLine + side * (0.06 + P.doorW - 0.04), doorWoodMat);
+          span(group, dEast - 0.1, dEast - 0.06, yb + 0.98, yb + 1.06, zLine + side * 0.78, zLine + side * 0.86, alumMat);
+        } else {
+          span(group, dWest + 0.03, dEast - 0.03, yb, yb + P.doorH, zLine - 0.022, zLine + 0.022, doorWoodMat);
+          span(group, dWest + 0.07, dWest + 0.2, yb + 0.99, yb + 1.03, zCorr - side * 0.03, zCorr, alumMat);
+        }
+        signPlane(group, numberRect(number), 0.23, 0.14, dEast + 0.18, yb + 1.62, zCorr, side === -1 ? 0 : Math.PI);
       }
-      // Number plate beside the door (corridor side)
-      signPlane(group, numberRect(number), 0.23, 0.14, dEast + 0.19, 1.62, zCorr, side === -1 ? 0 : Math.PI);
+      const zSk = zLine - side * (T / 2 + 0.008);
+      span(group, P.westSx, P.roomsEastSx, yb, yb + 0.1, zSk - 0.008, zSk + 0.008, skirtingMat);
     }
-    // Skirting on the corridor face
-    const zSk = zLine - side * (T / 2 + 0.008);
-    span(group, P.westSx, P.eastSx, FLOOR, FLOOR + 0.1, zSk - 0.008, zSk + 0.008, skirtingMat);
-  };
-  buildCorridorWall(-1);
-  buildCorridorWall(1);
 
-  for (let x = P.eastSx - 1.4; x > P.roomsWestSx; x -= 3.0) {
-    span(group, x - 0.3, x + 0.3, H1 - 0.035, H1 - 0.005, P.corridorZ - 0.12, P.corridorZ + 0.12, lampMat);
-  }
-  // Foyer: shoe rack with a few pairs, house-rules board, fire extinguisher
-  {
-    const zr = Z.corridorMax - T / 2;
-    span(group, P.eastSx - 1.75, P.eastSx - 0.55, FLOOR, FLOOR + 0.04, zr - 0.3, zr - 0.02, steelMat);
-    span(group, P.eastSx - 1.75, P.eastSx - 0.55, 0.36, 0.4, zr - 0.3, zr - 0.02, steelMat);
-    span(group, P.eastSx - 1.75, P.eastSx - 0.55, 0.7, 0.74, zr - 0.3, zr - 0.02, steelMat);
-    for (const x of [P.eastSx - 1.75, P.eastSx - 0.58]) span(group, x, x + 0.03, FLOOR, 0.74, zr - 0.3, zr - 0.02, steelMat);
-    const shoeMats = [steelMat, whiteMat, redMat, bagMat, doorWoodMat];
-    for (let i = 0; i < 5; i += 1) {
-      const x = P.eastSx - 1.62 + i * 0.22;
-      span(group, x, x + 0.1, 0.4, 0.5, zr - 0.27, zr - 0.05, shoeMats[i % shoeMats.length]);
-      if (i % 2 === 0) span(group, x, x + 0.1, 0.06, 0.16, zr - 0.27, zr - 0.05, shoeMats[(i + 2) % shoeMats.length]);
+    // Warm LED corridor ceiling lamps
+    for (let x = P.roomsEastSx - 0.8; x > P.roomsWestSx; x -= 2.8) {
+      span(group, x - 0.28, x + 0.28, yt - 0.035, yt - 0.005, P.corridorZ - 0.12, P.corridorZ + 0.12, lampMat);
     }
-    const zb = Z.corridorMin + T / 2 + 0.012;
-    signPlane(group, RULES_BOARD, 0.6, 0.8, P.eastSx - 1.05, 1.55, zb, 0);
-    span(group, P.eastSx - 1.37, P.eastSx - 0.73, 1.13, 1.97, zb - 0.011, zb - 0.004, doorFrameMat);
+    // Cross-hallway ceiling lamp
+    span(group, -52.5, -52.1, yt - 0.035, yt - 0.005, -134.5, -134.1, lampMat);
+
+    // Floor directory sign facing the Stair Lobby
+    signPlane(
+      group,
+      storey === 0 ? FLOOR2_SIGN : FLOOR3_SIGN,
+      1.1,
+      0.24,
+      P.roomsEastSx + 0.02,
+      yb + 2.38,
+      -135.0,
+      Math.PI / 2
+    );
+  };
+  buildFloorCorridor(0);
+  buildFloorCorridor(1);
+
+  // Lantai 2 Stair Lobby Foyer props: welcome sign, shoe rack, house rules board, fire extinguisher
+  {
+    const yb = Y2;
+    signPlane(group, ENTRANCE_SIGN, 1.25, 0.44, P.roomsEastSx + 0.02, yb + 2.35, -137.3, Math.PI / 2);
+    signPlane(group, RULES_BOARD, 0.58, 0.75, P.roomsEastSx + 0.02, yb + 1.5, -135.2, Math.PI / 2);
+    // Shoe rack along West wall of Cross-Hallway
+    span(group, P.roomsEastSx + 0.04, P.roomsEastSx + 0.34, yb, yb + 0.04, -134.3, -133.2, steelMat);
+    span(group, P.roomsEastSx + 0.04, P.roomsEastSx + 0.34, yb + 0.36, yb + 0.4, -134.3, -133.2, steelMat);
+    span(group, P.roomsEastSx + 0.04, P.roomsEastSx + 0.34, yb + 0.7, yb + 0.74, -134.3, -133.2, steelMat);
+    const shoeMats = [steelMat, whiteMat, redMat, bagMat, doorWoodMat];
+    for (let i = 0; i < 4; i += 1) {
+      const sz = -134.15 + i * 0.24;
+      span(group, P.roomsEastSx + 0.07, P.roomsEastSx + 0.3, yb + 0.4, yb + 0.5, sz, sz + 0.11, shoeMats[i % shoeMats.length]);
+    }
     const ext = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.065, 0.065, 0.42, 10)), redMat);
-    ext.position.set(P.eastSx - 0.28, Y0 + 0.95, Z.corridorMin + T / 2 + 0.09);
+    ext.position.set(P.roomsEastSx + 0.14, Y0 + yb + 0.95, -136.05);
     group.add(ext);
   }
-  // Stair to the second floor behind a folding steel gate at the West end
-  {
-    const gx = P.roomsWestSx + 0.15;
-    for (let i = 0; i <= 12; i += 1) {
-      const z = Z.corridorMin + T / 2 + 0.05 + (i * (2 * P.corridorHalfW - T - 0.1)) / 12;
-      span(group, gx - 0.012, gx + 0.012, FLOOR, 2.3, z - 0.012, z + 0.012, steelMat);
-    }
-    for (const y of [0.2, 1.2, 2.25]) {
-      span(group, gx - 0.015, gx + 0.015, y, y + 0.04, Z.corridorMin + T / 2, Z.corridorMax - T / 2, steelMat);
-    }
-    const steps = 9;
-    for (let s = 0; s < steps; s += 1) {
-      const x1 = P.roomsWestSx - 0.15 - s * 0.2;
-      span(group, x1 - 0.2, x1, FLOOR, FLOOR + (s + 1) * 0.19, Z.corridorMin + T / 2, Z.corridorMax - T / 2, wallBaseMat);
-    }
-    signPlane(group, FLOOR2_SIGN, 0.95, 0.25, gx + 0.03, 2.5, P.corridorZ, Math.PI / 2);
-    span(group, gx - 0.02, gx + 0.02, 2.3, H1, Z.corridorMin + T / 2, Z.corridorMax - T / 2, corridorWallMat);
-  }
 
   // =============================================================================================
-  // ROOM 03: the player's room
+  // 5. ROOM 03 ON LANTAI 2: THE PLAYER'S FURNISHED WAKE-UP ROOM
   // =============================================================================================
   const room = new THREE.Group();
   room.name = 'KostNspRoom03';
   group.add(room);
   {
+    const yb = Y2;
+    const yt = Y2 + H_CEIL;
     const zBack = ROOM.minZ;
     const zFront = ROOM.maxZ - T / 2;
     // Timber-look floor, side walls, ceiling lamp
-    span(room, ROOM.westSx, ROOM.eastSx, FLOOR, FLOOR + 0.012, zBack, zFront, roomFloorMat);
-    span(room, ROOM.westSx - T / 2, ROOM.westSx + T / 2, FLOOR, H1, zBack, zFront, roomWallMat);
-    span(room, ROOM.eastSx - T / 2, ROOM.eastSx + T / 2, FLOOR, H1, zBack, zFront, roomWallMat);
+    span(room, ROOM.westSx, ROOM.eastSx, yb, yb + 0.012, zBack, zFront, roomFloorMat);
+    span(room, ROOM.westSx - T / 2, ROOM.westSx + T / 2, yb, yt, zBack, zFront, roomWallMat);
+    span(room, ROOM.eastSx - T / 2, ROOM.eastSx + T / 2, yb, yt, zBack, zFront, roomWallMat);
     const cx = (ROOM.westSx + ROOM.eastSx) / 2;
     const cz = (zBack + zFront) / 2;
-    span(room, cx - 0.22, cx + 0.22, H1 - 0.05, H1 - 0.005, cz - 0.22, cz + 0.22, lampMat);
+    span(room, cx - 0.22, cx + 0.22, yt - 0.05, yt - 0.005, cz - 0.22, cz + 0.22, lampMat);
 
-    // Bed against the West wall: frame, mattress, pillow, folded blanket
+    // Bed against the West wall
     const B = ROOM.bed;
-    span(room, B.minSx, B.maxSx, FLOOR, 0.3, B.minZ, B.maxZ, bedWoodMat);
-    span(room, B.minSx, B.maxSx, 0.3, 0.85, B.minZ, B.minZ + 0.06, bedWoodMat);
-    span(room, B.minSx + 0.03, B.maxSx - 0.03, 0.3, 0.5, B.minZ + 0.07, B.maxZ - 0.03, mattressMat);
-    span(room, B.minSx + 0.15, B.maxSx - 0.15, 0.5, 0.62, B.minZ + 0.12, B.minZ + 0.52, pillowMat);
-    span(room, B.minSx + 0.03, B.maxSx - 0.03, 0.5, 0.56, B.minZ + 0.75, B.maxZ - 0.05, blanketMat);
-    span(room, B.minSx + 0.03, B.maxSx - 0.03, 0.56, 0.6, B.minZ + 0.75, B.minZ + 1.0, pillowMat);
+    span(room, B.minSx, B.maxSx, yb, yb + 0.3, B.minZ, B.maxZ, bedWoodMat);
+    span(room, B.minSx, B.maxSx, yb + 0.3, yb + 0.85, B.minZ, B.minZ + 0.06, bedWoodMat);
+    span(room, B.minSx + 0.03, B.maxSx - 0.03, yb + 0.3, yb + 0.5, B.minZ + 0.07, B.maxZ - 0.03, mattressMat);
+    span(room, B.minSx + 0.15, B.maxSx - 0.15, yb + 0.5, yb + 0.62, B.minZ + 0.12, B.minZ + 0.52, pillowMat);
+    span(room, B.minSx + 0.03, B.maxSx - 0.03, yb + 0.5, yb + 0.56, B.minZ + 0.75, B.maxZ - 0.05, blanketMat);
+    span(room, B.minSx + 0.03, B.maxSx - 0.03, yb + 0.56, yb + 0.6, B.minZ + 0.75, B.minZ + 1.0, pillowMat);
 
-    // Desk under the window with laptop, books, mug; chair pulled out
+    // Desk under the real North window with laptop, books, mug & chair
     const D = ROOM.desk;
-    span(room, D.minSx, D.maxSx, 0.72, 0.76, D.minZ, D.maxZ, deskMat);
+    span(room, D.minSx, D.maxSx, yb + 0.72, yb + 0.76, D.minZ, D.maxZ, deskMat);
     for (const x of [D.minSx + 0.03, D.maxSx - 0.07]) {
-      span(room, x, x + 0.04, FLOOR, 0.72, D.minZ + 0.03, D.maxZ - 0.03, deskMat);
+      span(room, x, x + 0.04, yb, yb + 0.72, D.minZ + 0.03, D.maxZ - 0.03, deskMat);
     }
     const lx = (D.minSx + D.maxSx) / 2;
-    span(room, lx - 0.17, lx + 0.17, 0.76, 0.775, D.minZ + 0.22, D.minZ + 0.45, laptopMat);
-    const lid = span(room, lx - 0.17, lx + 0.17, 0.775, 0.99, D.minZ + 0.2, D.minZ + 0.215, laptopMat);
+    span(room, lx - 0.17, lx + 0.17, yb + 0.76, yb + 0.775, D.minZ + 0.22, D.minZ + 0.45, laptopMat);
+    const lid = span(room, lx - 0.17, lx + 0.17, yb + 0.775, yb + 0.99, D.minZ + 0.2, D.minZ + 0.215, laptopMat);
     lid.rotation.x = -0.18;
-    const screen = span(room, lx - 0.15, lx + 0.15, 0.79, 0.975, D.minZ + 0.218, D.minZ + 0.222, screenMat);
+    const screen = span(room, lx - 0.15, lx + 0.15, yb + 0.79, yb + 0.975, D.minZ + 0.218, D.minZ + 0.222, screenMat);
     screen.rotation.x = -0.18;
-    span(room, D.minSx + 0.08, D.minSx + 0.3, 0.76, 0.84, D.minZ + 0.1, D.minZ + 0.42, blanketMat);
-    span(room, D.minSx + 0.1, D.minSx + 0.3, 0.84, 0.88, D.minZ + 0.12, D.minZ + 0.4, redMat);
+    span(room, D.minSx + 0.08, D.minSx + 0.3, yb + 0.76, yb + 0.84, D.minZ + 0.1, D.minZ + 0.42, blanketMat);
+    span(room, D.minSx + 0.1, D.minSx + 0.3, yb + 0.84, yb + 0.88, D.minZ + 0.12, D.minZ + 0.4, redMat);
     const mug = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10)), whiteMat);
-    mug.position.set(D.maxSx - 0.16, Y0 + 0.805, D.minZ + 0.36);
+    mug.position.set(D.maxSx - 0.16, Y0 + yb + 0.805, D.minZ + 0.36);
     room.add(mug);
     const chairZ = D.maxZ + 0.32;
-    span(room, lx - 0.2, lx + 0.2, 0.43, 0.47, chairZ - 0.2, chairZ + 0.2, doorWoodMat);
-    span(room, lx - 0.2, lx + 0.2, 0.47, 0.88, chairZ + 0.17, chairZ + 0.2, doorWoodMat);
+    span(room, lx - 0.2, lx + 0.2, yb + 0.43, yb + 0.47, chairZ - 0.2, chairZ + 0.2, doorWoodMat);
+    span(room, lx - 0.2, lx + 0.2, yb + 0.47, yb + 0.88, chairZ + 0.17, chairZ + 0.2, doorWoodMat);
     for (const [dx, dz] of [
       [-0.17, -0.17],
       [0.17, -0.17],
       [-0.17, 0.17],
       [0.17, 0.17],
     ] as const) {
-      span(room, lx + dx - 0.02, lx + dx + 0.02, FLOOR, 0.43, chairZ + dz - 0.02, chairZ + dz + 0.02, steelMat);
+      span(room, lx + dx - 0.02, lx + dx + 0.02, yb, yb + 0.43, chairZ + dz - 0.02, chairZ + dz + 0.02, steelMat);
     }
 
-    // Two-door wardrobe on the East wall, wall mirror beside it
+    // Two-door wardrobe on East wall + wall mirror
     const W = ROOM.wardrobe;
-    span(room, W.minSx, W.maxSx, FLOOR, 1.9, W.minZ, W.maxZ, bedWoodMat);
-    span(room, W.minSx - 0.008, W.minSx, 0.08, 1.86, (W.minZ + W.maxZ) / 2 - 0.006, (W.minZ + W.maxZ) / 2 + 0.006, doorFrameMat);
+    span(room, W.minSx, W.maxSx, yb, yb + 1.9, W.minZ, W.maxZ, bedWoodMat);
+    span(room, W.minSx - 0.008, W.minSx, yb + 0.08, yb + 1.86, (W.minZ + W.maxZ) / 2 - 0.006, (W.minZ + W.maxZ) / 2 + 0.006, doorFrameMat);
     for (const dz of [-0.06, 0.06]) {
-      span(room, W.minSx - 0.03, W.minSx, 0.95, 1.1, (W.minZ + W.maxZ) / 2 + dz - 0.01, (W.minZ + W.maxZ) / 2 + dz + 0.01, alumMat);
+      span(room, W.minSx - 0.03, W.minSx, yb + 0.95, yb + 1.1, (W.minZ + W.maxZ) / 2 + dz - 0.01, (W.minZ + W.maxZ) / 2 + dz + 0.01, alumMat);
     }
-    span(room, W.minSx + 0.05, W.maxSx - 0.05, 1.9, 2.12, W.minZ + 0.1, W.maxZ - 0.35, bagMat);
-    span(room, ROOM.eastSx - T / 2 - 0.02, ROOM.eastSx - T / 2, 0.9, 1.75, W.maxZ + 0.12, W.maxZ + 0.52, mirrorMat);
+    span(room, W.minSx + 0.05, W.maxSx - 0.05, yb + 1.9, yb + 2.12, W.minZ + 0.1, W.maxZ - 0.3, bagMat);
+    span(room, ROOM.eastSx - T / 2 - 0.02, ROOM.eastSx - T / 2, yb + 0.9, yb + 1.75, W.maxZ + 0.12, W.maxZ + 0.52, mirrorMat);
 
-    // Split air conditioner above the window, wall hook with a jacket, rug, backpack, sandals, bin
+    // Split AC above North window, wall hook with jacket, rug, backpack, sandals, bin
     const acX = (D.minSx + D.maxSx) / 2;
-    span(room, acX - 0.42, acX + 0.42, 2.3, 2.58, zBack + 0.01, zBack + 0.2, whiteMat);
-    span(room, acX - 0.38, acX + 0.38, 2.3, 2.33, zBack + 0.16, zBack + 0.205, alumMat);
+    span(room, acX - 0.42, acX + 0.42, yb + 2.4, yb + 2.68, zBack + 0.01, zBack + 0.2, whiteMat);
+    span(room, acX - 0.38, acX + 0.38, yb + 2.4, yb + 2.43, zBack + 0.16, zBack + 0.205, alumMat);
     const hookZ = B.maxZ + 0.35;
-    span(room, ROOM.westSx + T / 2, ROOM.westSx + T / 2 + 0.04, 1.68, 1.72, hookZ - 0.2, hookZ + 0.2, doorFrameMat);
-    span(room, ROOM.westSx + T / 2 + 0.02, ROOM.westSx + T / 2 + 0.1, 1.0, 1.68, hookZ - 0.17, hookZ + 0.12, bagMat);
-    span(room, cx - 0.55, cx + 0.65, FLOOR + 0.012, FLOOR + 0.022, cz - 0.35, cz + 0.45, rugMat);
-    span(room, B.maxSx + 0.08, B.maxSx + 0.4, FLOOR, 0.46, B.maxZ - 0.55, B.maxZ - 0.3, bagMat);
-    span(room, B.maxSx + 0.12, B.maxSx + 0.36, 0.12, 0.34, B.maxZ - 0.3, B.maxZ - 0.25, steelMat);
+    span(room, ROOM.westSx + T / 2, ROOM.westSx + T / 2 + 0.04, yb + 1.68, yb + 1.72, hookZ - 0.2, hookZ + 0.2, doorFrameMat);
+    span(room, ROOM.westSx + T / 2 + 0.02, ROOM.westSx + T / 2 + 0.1, yb + 1.0, yb + 1.68, hookZ - 0.17, hookZ + 0.12, bagMat);
+    span(room, cx - 0.5, cx + 0.55, yb + 0.012, yb + 0.022, cz - 0.25, cz + 0.45, rugMat);
+    span(room, B.maxSx + 0.08, B.maxSx + 0.38, yb, yb + 0.46, B.maxZ - 0.55, B.maxZ - 0.3, bagMat);
     for (const dx of [0, 0.13]) {
-      span(room, DOOR.westSx - 0.42 + dx, DOOR.westSx - 0.32 + dx, FLOOR, FLOOR + 0.035, zFront - 0.42, zFront - 0.16, blanketMat);
+      span(room, DOOR.westSx - 0.42 + dx, DOOR.westSx - 0.32 + dx, yb, yb + 0.035, zFront - 0.42, zFront - 0.16, blanketMat);
     }
     const bin = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.13, 0.1, 0.3, 10)), wallBaseMat);
-    bin.position.set(D.maxSx + 0.22, Y0 + 0.17, zBack + 0.25);
+    bin.position.set(D.maxSx + 0.22, Y0 + yb + 0.17, zBack + 0.25);
     room.add(bin);
     // Skirting
-    span(room, ROOM.westSx + T / 2, ROOM.westSx + T / 2 + 0.014, FLOOR, FLOOR + 0.1, B.maxZ, zFront, skirtingMat);
-    span(room, ROOM.eastSx - T / 2 - 0.014, ROOM.eastSx - T / 2, FLOOR, FLOOR + 0.1, zBack, W.minZ, skirtingMat);
+    span(room, ROOM.westSx + T / 2, ROOM.westSx + T / 2 + 0.014, yb, yb + 0.1, B.maxZ, zFront, skirtingMat);
+    span(room, ROOM.eastSx - T / 2 - 0.014, ROOM.eastSx - T / 2, yb, yb + 0.1, zBack, W.minZ, skirtingMat);
   }
 
   const dispose = () => {

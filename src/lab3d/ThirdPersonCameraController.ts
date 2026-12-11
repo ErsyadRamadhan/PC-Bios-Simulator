@@ -19,7 +19,9 @@ import {
   COURTYARD_UPPER_Y,
   COURTYARD_WC_DOOR_COLLIDERS,
   DIPATI_UKUR_SHIFT_X,
-  KOST_NSP_SPAWN_POSE,
+  KOST_NSP_L2_COLLIDERS,
+  KOST_NSP_L3_COLLIDERS,
+  KOST_NSP_STAIR_COLLIDERS,
   LAB_BASEMENT_COLLIDERS,
   LAB_COLLIDERS,
   LAB_COLLIDERS_DOOR_OPEN,
@@ -31,7 +33,7 @@ import {
   type AabbCollider2D,
 } from './labLayout';
 import { queryBandungCollidersNear } from './BandungRoadNetwork';
-import { KOST_NSP_PLAN, isOnKostNspFloorSx } from './kostNspLayout';
+import { KOST_NSP_PLAN, isInKostNspFootprintSx } from './kostNspLayout';
 
 export interface CameraCollisionContext {
   location: WorldLocation;
@@ -77,9 +79,12 @@ const MIN_AVATAR_VISIBLE_DIST = 0.52;
 // Enclosed rooms (Lab classroom, Betuah L2, club) use a tighter boom so the camera is not constantly
 // shoved into the avatar's back by the walls.
 const INTERIOR_DISTANCE_SCALE = 0.8;
-// Kost Premium NSP ground floor (the spawn room): keep the lens under its 2.75 m ceiling
-const KOST_NSP_CAMERA_MAX_Y =
-  KOST_NSP_SPAWN_POSE.y - PLAYER_EYE_HEIGHT + KOST_NSP_PLAN.ceilingH - CAMERA_CEILING_CLEARANCE;
+// Kost Premium NSP Lantai 2 & Lantai 3 ceiling clamps above Harald Barbershop
+const KOST_NSP_SW_Y = COURTYARD_UPPER_Y + 0.08;
+const KOST_NSP_L2_CAMERA_MAX_Y =
+  KOST_NSP_SW_Y + KOST_NSP_PLAN.floor2Offset + KOST_NSP_PLAN.ceilingH - CAMERA_CEILING_CLEARANCE;
+const KOST_NSP_L3_CAMERA_MAX_Y =
+  KOST_NSP_SW_Y + KOST_NSP_PLAN.floor3Offset + KOST_NSP_PLAN.ceilingH - CAMERA_CEILING_CLEARANCE;
 
 /**
  * Colliders that represent low furniture (desks, chairs, low bikes, benches, wheel-stops)
@@ -124,6 +129,15 @@ const LAB_BASEMENT_CAMERA_COLLIDERS: readonly AabbCollider2D[] = LAB_BASEMENT_CO
     !c.id.startsWith('basement-car-') &&
     !c.id.includes('parapet') &&
     !c.id.includes('stair-center-rail')
+);
+const KOST_NSP_L2_CAMERA_COLLIDERS: readonly AabbCollider2D[] = KOST_NSP_L2_COLLIDERS.filter(
+  (c) => !isLowFurnitureCollider(c.id)
+);
+const KOST_NSP_L3_CAMERA_COLLIDERS: readonly AabbCollider2D[] = KOST_NSP_L3_COLLIDERS.filter(
+  (c) => !isLowFurnitureCollider(c.id)
+);
+const KOST_NSP_STAIR_CAMERA_COLLIDERS: readonly AabbCollider2D[] = KOST_NSP_STAIR_COLLIDERS.filter(
+  (c) => !isLowFurnitureCollider(c.id)
 );
 
 /**
@@ -449,11 +463,22 @@ export class ThirdPersonCameraController {
         ox < -46.0 + DIPATI_UKUR_SHIFT_X &&
         oz >= -124.0 &&
         oz <= -46.0;
+      const anchorFeetY = oy - PLAYER_EYE_HEIGHT;
+      const inKostNspUpper =
+        !inUnikomBasement &&
+        anchorFeetY >= KOST_NSP_SW_Y + 1.2 &&
+        isInKostNspFootprintSx(ox - DIPATI_UKUR_SHIFT_X, oz);
       const baseColliders = inUnikomBasement
         ? LAB_BASEMENT_CAMERA_COLLIDERS
-        : ctx.glassDoorOpen
-          ? LAB_CAMERA_COLLIDERS_DOOR_OPEN
-          : LAB_CAMERA_COLLIDERS;
+        : inKostNspUpper
+          ? anchorFeetY >= KOST_NSP_SW_Y + 7.6
+            ? KOST_NSP_L3_CAMERA_COLLIDERS
+            : anchorFeetY >= KOST_NSP_SW_Y + 4.2 && anchorFeetY < KOST_NSP_SW_Y + 6.2
+              ? KOST_NSP_L2_CAMERA_COLLIDERS
+              : KOST_NSP_STAIR_CAMERA_COLLIDERS
+          : ctx.glassDoorOpen
+            ? LAB_CAMERA_COLLIDERS_DOOR_OPEN
+            : LAB_CAMERA_COLLIDERS;
       for (let i = 0; i < baseColliders.length; i += 1) {
         const hitT = intersectSegmentAabb2D(
           ox,
@@ -465,7 +490,7 @@ export class ThirdPersonCameraController {
         );
         if (hitT < bestT) bestT = hitT;
       }
-      if (!inUnikomBasement) {
+      if (!inUnikomBasement && !inKostNspUpper) {
         // Also respect closed UNIKOM Courtyard WC doors
         for (let i = 0; i < COURTYARD_WC_DOOR_COLLIDERS.length; i += 1) {
           if (ctx.courtyardWcDoorsOpen[i]) continue;
@@ -519,17 +544,16 @@ export class ThirdPersonCameraController {
             bestT = Math.min(bestT, (maxBmCeilY - oy) / dy);
           }
         }
-      } else if (
-        dy > 1e-6 &&
-        oy < KOST_NSP_CAMERA_MAX_Y &&
-        ty > KOST_NSP_CAMERA_MAX_Y &&
-        isOnKostNspFloorSx(ox - DIPATI_UKUR_SHIFT_X, oz)
-      ) {
-        bestT = Math.min(bestT, (KOST_NSP_CAMERA_MAX_Y - oy) / dy);
+      } else if (inKostNspUpper && dy > 1e-6) {
+        const kostCeilY =
+          anchorFeetY >= KOST_NSP_SW_Y + 7.6 ? KOST_NSP_L3_CAMERA_MAX_Y : KOST_NSP_L2_CAMERA_MAX_Y;
+        if (oy < kostCeilY && ty > kostCeilY) {
+          bestT = Math.min(bestT, (kostCeilY - oy) / dy);
+        }
       }
 
-      // Ground/Tanjakan/Basement floor clearance sample along the ray
-      const sampleRefGroundY = inUnikomBasement ? oy - 1.5 : 0;
+      // Ground/Tanjakan/Basement/Kost upper-floor clearance sample along the ray
+      const sampleRefGroundY = inUnikomBasement ? oy - 1.5 : inKostNspUpper ? anchorFeetY : 0;
       for (let s = 1; s <= 4; s += 1) {
         const frac = (s / 4) * bestT;
         const sx = ox + dx * frac;
@@ -679,12 +703,12 @@ export class ThirdPersonCameraController {
           const maxBmY = COURTYARD_UPPER_Y + 0.08 + ceilOffset - CAMERA_CEILING_CLEARANCE;
           if (pos.y > maxBmY) pos.y = maxBmY;
         }
-      } else if (
-        pos.y > KOST_NSP_CAMERA_MAX_Y &&
-        pos.y < KOST_NSP_CAMERA_MAX_Y + 0.8 &&
-        isOnKostNspFloorSx(pos.x - DIPATI_UKUR_SHIFT_X, pos.z)
-      ) {
-        pos.y = KOST_NSP_CAMERA_MAX_Y;
+      } else if (isInKostNspFootprintSx(pos.x - DIPATI_UKUR_SHIFT_X, pos.z)) {
+        if (pos.y > KOST_NSP_L2_CAMERA_MAX_Y && pos.y < KOST_NSP_L2_CAMERA_MAX_Y + 0.85) {
+          pos.y = KOST_NSP_L2_CAMERA_MAX_Y;
+        } else if (pos.y > KOST_NSP_L3_CAMERA_MAX_Y && pos.y < KOST_NSP_L3_CAMERA_MAX_Y + 0.85) {
+          pos.y = KOST_NSP_L3_CAMERA_MAX_Y;
+        }
       }
     } else {
       const lp = worldToBetuah(pos.x, pos.y, pos.z);

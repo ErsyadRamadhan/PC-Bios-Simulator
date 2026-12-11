@@ -1395,8 +1395,10 @@ export function buildUnikomNorthNeighborBlock(
   addBox(group, 2.6, 0.12, 8.85, -48.5, SW_Y - 0.06, -130.5, concreteFloorMat);
 
   // Main 3-story structural mass (x = -62.4..-49.8, z = -126.1..-134.9, h = 14.1m)
-  // Set back wall slightly at x = -51.45 on Floors 2 & 3 to form authentic recessed open balconies
-  addBox(group, 11.0, 14.1, 8.8, -56.9, SW_Y + 7.05, -130.5, whiteStuccoMat, true);
+  // Ground floor (y = 0..4.95) is solid for Harald Barbershop & Eatery; Floors 2 & 3 (y = 4.95..11.75) are hollow
+  // for Kost Premium NSP Lantai 2 & 3, capped by the top parapet mass (y = 11.75..14.1).
+  addBox(group, 11.0, 4.95, 8.8, -56.9, SW_Y + 2.475, -130.5, whiteStuccoMat, true);
+  addBox(group, 11.0, 2.35, 8.8, -56.9, SW_Y + 12.925, -130.5, whiteStuccoMat, true);
   // Side wing walls bounding South (-126.15) & North (-134.85) edges out to x = -49.75
   addBox(group, 1.85, 14.1, 0.28, -50.62, SW_Y + 7.05, -126.24, whiteStuccoMat, true);
   addBox(group, 1.85, 14.1, 0.28, -50.62, SW_Y + 7.05, -134.76, whiteStuccoMat, true);
@@ -1421,11 +1423,16 @@ export function buildUnikomNorthNeighborBlock(
     for (const lz of [-127.9, -131.05, -133.65]) {
       addBox(group, 0.32, 0.04, 0.32, -50.45, SW_Y + floorY + 3.12, lz, warmGlowMat);
     }
-    // Recessed beige-tiled gallery wall
-    addBox(group, 0.12, 3.05, 8.4, -51.4, SW_Y + floorY + 1.65, -130.5, beigeTileWallMat);
+    // Recessed beige-tiled gallery wall split cleanly around the open center Kost NSP balcony portal
+    // (local z = -131.43 .. -129.67 => world z = -132.83 .. -131.07, aligned with Kost NSP central corridor!)
+    addBox(group, 0.12, 3.05, 3.37, -51.4, SW_Y + floorY + 1.65, -127.985, beigeTileWallMat);
+    addBox(group, 0.12, 3.05, 3.27, -51.4, SW_Y + floorY + 1.65, -133.065, beigeTileWallMat);
+    // Open balcony portal lintel & dark frame above doorway (y = floorY + 2.35 .. floorY + 3.18)
+    addBox(group, 0.14, 0.85, 1.78, -51.4, SW_Y + floorY + 2.76, -130.55, beigeTileWallMat);
+    addBox(group, 0.16, 0.08, 1.8, -51.38, SW_Y + floorY + 2.32, -130.55, darkMetalMat);
 
-    // 3 Balcony bays: sliding glass windows + concrete sunhoods
-    const bayCenters = floorY > 7 ? [-127.9, -131.05, -133.65] : [-131.05, -133.65];
+    // Side balcony bays: sliding glass windows + concrete sunhoods (center bay is the open Kost balcony portal)
+    const bayCenters = floorY > 7 ? [-127.9, -133.65] : [-133.65];
     for (const bz of bayCenters) {
       const bayW = bz < -132.5 ? 1.65 : 2.35;
       addBox(group, 0.08, 1.55, bayW, -51.32, SW_Y + floorY + 1.58, bz, crispWhiteMat);
@@ -1829,8 +1836,12 @@ export function buildUnikomNorthNeighborBlock(
 
   // Concrete apron beneath Realme open bay, Kost NSP tower & North gang entrance (x = -49.8..-47.2, z = -134.9..-140.4)
   addBox(nspGroup, 2.6, 0.12, 5.55, -48.5, SW_Y - 0.06, -137.65, concreteFloorMat);
-  // Concrete back building extension wall behind Realme bay & NSP staircase tower (x = -54.5..-49.8, z = -134.9..-138.7)
-  addBox(nspGroup, 4.7, 14.1, 3.8, -52.15, SW_Y + 7.05, -136.8, whiteStuccoMat, true);
+  // Concrete back building extension behind Realme bay & NSP staircase tower (x = -54.5..-49.8, z = -134.9..-138.7)
+  // Ground floor (y = 0..4.95) is solid for Realme shopfront; Floors 2 & 3 are hollow for the Kost NSP Stair Lobby!
+  addBox(nspGroup, 4.7, 4.95, 3.8, -52.15, SW_Y + 2.475, -136.8, whiteStuccoMat, true);
+  addBox(nspGroup, 4.7, 2.35, 3.8, -52.15, SW_Y + 12.925, -136.8, whiteStuccoMat, true);
+  addBox(nspGroup, 4.7, 6.8, 0.18, -52.15, SW_Y + 8.35, -138.61, whiteStuccoMat, true);
+  addBox(nspGroup, 0.22, 6.8, 3.8, -54.39, SW_Y + 8.35, -136.8, whiteStuccoMat, true);
   addBox(nspGroup, 4.8, 2.45, 3.85, -52.1, SW_Y + 12.92, -136.8, silverAcpMat, true);
 
   // Open 1.40m bay between Harald Barbershop (-134.85) & NSP staircase (-136.26): visible yellow/white "realme 11 Pro" poster + glass shopfront below (Photos 1, 2, 3!)
@@ -1853,39 +1864,64 @@ export function buildUnikomNorthNeighborBlock(
   ] as const) {
     addBox(nspStairSubGroup, 0.09, 12.0, 0.09, cx, SW_Y + 6.0, cz, darkCharcoalMat, true);
   }
-  // Alternating zig-zag stepped flights across 3 stories (open stairs visible from below, stepped jagged outer stringers!)
-  for (let level = 0; level < 3; level += 1) {
-    const baseY = SW_Y + level * 3.45;
-    const goNorth = level % 2 === 0;
-    const stepsPerFlight = 9;
-    for (let s = 0; s < stepsPerFlight; s += 1) {
-      const t = s / (stepsPerFlight - 1);
-      const sz = goNorth
-        ? THREE.MathUtils.lerp(-135.2, -137.1, t)
-        : THREE.MathUtils.lerp(-137.1, -135.2, t);
-      const sy = baseY + 0.32 + t * 2.95;
-      addBox(nspStairSubGroup, 1.44, 0.06, 0.24, -48.92, sy, sz, darkCharcoalMat, true);
-      // Stepped outer jagged steel stringer profile on East face (Photo 3 & 4 trademark!)
-      addBox(nspStairSubGroup, 0.08, 0.34, 0.26, -48.2, sy - 0.14, sz, darkMetalMat);
+  // Walkable 2-lane matte-black steel switchback staircase matching KOST_NSP_STAIR 1:1
+  // (localZ = worldZ + 2.68: southZ -134.67 -> midZ -136.52 -> northZ -137.36; landing southZ -133.47)
+  const addStairFlight = (
+    sxCenter: number,
+    width: number,
+    zStart: number,
+    zEnd: number,
+    yStart: number,
+    yEnd: number,
+    steps: number,
+    withOuterStringer: boolean
+  ) => {
+    for (let s = 0; s < steps; s += 1) {
+      const t = (s + 0.5) / steps;
+      const sz = THREE.MathUtils.lerp(zStart, zEnd, t);
+      const sy = SW_Y + THREE.MathUtils.lerp(yStart, yEnd, t);
+      addBox(nspStairSubGroup, width, 0.06, 0.22, sxCenter, sy, sz, darkCharcoalMat, true);
+      if (withOuterStringer) {
+        addBox(nspStairSubGroup, 0.08, 0.26, 0.24, -48.2, sy - 0.11, sz, darkMetalMat);
+      }
     }
-    // Horizontal intermediate floor landing slab & fascia channel
-    addBox(nspStairSubGroup, 1.58, 0.14, 2.48, -48.92, baseY + 3.38, -136.18, darkMetalMat, true);
-  }
+  };
+  // Flight 1A (Ground 0.0 -> Mid-Landing 1 +2.55, East lane) & Mid-Landing 1
+  addStairFlight(-48.88, 1.32, -134.67, -136.52, 0.0, 2.55, 11, true);
+  addBox(nspStairSubGroup, 3.16, 0.12, 0.88, -49.78, SW_Y + 2.49, -136.94, darkMetalMat, true);
+  // Flight 1B (Mid-Landing 1 +2.55 -> Lantai 2 +5.10, West lane) & Lantai 2 Landing
+  addStairFlight(-50.5, 1.66, -136.52, -134.52, 2.55, 5.1, 11, false);
+  addBox(nspStairSubGroup, 4.98, 0.12, 1.12, -50.69, SW_Y + 5.04, -134.0, darkMetalMat, true);
+  // Flight 2A (Lantai 2 +5.10 -> Mid-Landing 2 +6.80, East lane) & Mid-Landing 2
+  addStairFlight(-48.88, 1.32, -134.67, -136.52, 5.1, 6.8, 9, true);
+  addBox(nspStairSubGroup, 3.16, 0.12, 0.88, -49.78, SW_Y + 6.74, -136.94, darkMetalMat, true);
+  // Flight 2B (Mid-Landing 2 +6.80 -> Lantai 3 +8.50, West lane) & Lantai 3 Landing
+  addStairFlight(-50.5, 1.66, -136.52, -134.52, 6.8, 8.5, 9, false);
+  addBox(nspStairSubGroup, 4.98, 0.12, 1.12, -50.69, SW_Y + 8.44, -134.0, darkMetalMat, true);
+  // Center vertical divider rail separating East & West stair lanes
+  addBox(nspStairSubGroup, 0.06, 9.6, 0.06, -49.6, SW_Y + 5.0, -136.52, darkCharcoalMat);
+  addBox(nspStairSubGroup, 0.06, 9.6, 0.06, -49.6, SW_Y + 5.0, -134.67, darkCharcoalMat);
+  // Lantai 3 East lane safety guard bar at top of Flight 2A
+  addBox(nspStairSubGroup, 1.36, 0.95, 0.06, -48.88, SW_Y + 8.98, -134.65, darkCharcoalMat);
 
-  // Full-height vertical matte-black iron security bar cage enclosing East, North & South faces (y = 2.35..11.8m)
+  // Full-height vertical matte-black iron security bar cage enclosing East & North faces (y = 2.35..11.8m),
+  // with South face open on Lantai 2 (y = 5.10..8.35m) so players walk cleanly onto Flight 2A.
   for (const ty of [2.4, 4.15, 5.95, 7.75, 9.55, 11.75]) {
     addBox(nspStairSubGroup, 0.05, 0.06, 2.44, -48.16, SW_Y + ty, -136.18, darkCharcoalMat);
     addBox(nspStairSubGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -137.4, darkCharcoalMat);
-    addBox(nspStairSubGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -134.96, darkCharcoalMat);
+    if (ty < 5.0 || ty > 8.4) {
+      addBox(nspStairSubGroup, 1.54, 0.06, 0.05, -48.92, SW_Y + ty, -134.96, darkCharcoalMat);
+    }
   }
-  // Vertical iron cage bars on East face (open below y = 2.35m for stair entry)
+  // Vertical iron cage bars on East face (open below y = 2.35m for ground stair entry)
   for (let bz = -137.32; bz <= -135.04; bz += 0.18) {
     addBox(nspStairSubGroup, 0.024, 9.4, 0.024, -48.16, SW_Y + 7.08, bz, darkCharcoalMat);
   }
-  // Vertical iron cage bars on North & South faces
+  // Vertical iron cage bars on North face (full height) & South face (below L2 and above L3)
   for (let bx = -49.58; bx <= -48.26; bx += 0.22) {
     addBox(nspStairSubGroup, 0.024, 9.4, 0.024, bx, SW_Y + 7.08, -137.4, darkCharcoalMat);
-    addBox(nspStairSubGroup, 0.024, 9.4, 0.024, bx, SW_Y + 7.08, -134.96, darkCharcoalMat);
+    addBox(nspStairSubGroup, 0.024, 2.55, 0.024, bx, SW_Y + 3.68, -134.96, darkCharcoalMat);
+    addBox(nspStairSubGroup, 0.024, 3.3, 0.024, bx, SW_Y + 10.1, -134.96, darkCharcoalMat);
   }
 
   // 2 Stacked White AC Outdoor Condensers tucked inside the Floor 2 steel cage (Photo 4!)
@@ -1933,6 +1969,9 @@ export function buildUnikomNorthNeighborBlock(
       roughness: 0.94,
       metalness: 0.02,
     })
+  );
+  const kampungRoofMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x8b442a, roughness: 0.86, metalness: 0.04 })
   );
   const stoolWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9c7b5c, roughness: 0.82 }));
 
@@ -1997,9 +2036,7 @@ export function buildUnikomNorthNeighborBlock(
   const warkopSukaRasa = buildWarkopSukaRasaBuilding({ groundY: SW_Y });
   nspGangGroup.add(warkopSukaRasa.group);
 
-  // (The end of the gang is open: it leads straight into Kost Premium NSP, built by KostNspBuilder.ts at sx <= -56.0.
-  //  The kampung-house / warung vista that used to close it stood exactly in that doorway.)
-  // The scalloped white awning trim of that warung now hangs over the kost entrance instead
+  // Deep Bandung kampung house & cozy dimly lit warung vista at back of gang (x = -55.8 .. -58.2, Photo 2!)
   const nspScallopMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -2010,12 +2047,19 @@ export function buildUnikomNorthNeighborBlock(
       side: THREE.DoubleSide,
     })
   );
-  const gangAwning = addBox(nspGangGroup, 0.7, 0.06, 1.75, -55.5, SW_Y + 2.52, -138.35, darkCharcoalMat);
-  gangAwning.rotation.z = -0.12;
-  const scallopTrim = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.75, 0.3)), nspScallopMat);
-  scallopTrim.position.set(-55.14, SW_Y + 2.33, -138.35);
+  addBox(nspGangGroup, 2.4, 5.2, 2.2, -57.1, SW_Y + 2.6, -138.35, weatheredWallMat, true);
+  addBox(nspGangGroup, 0.14, 1.35, 0.82, -55.88, SW_Y + 3.45, -138.35, darkCharcoalMat);
+  const backHouseRoof = addBox(nspGangGroup, 2.8, 0.16, 2.6, -56.9, SW_Y + 4.95, -138.35, kampungRoofMat);
+  backHouseRoof.rotation.z = -0.32;
+  // Projecting dark shop awning + scalloped white trim ("kanopi bergelombang putih") & warm glowing glass drink cabinet (Photo 2!)
+  const gangAwning = addBox(nspGangGroup, 1.15, 0.08, 1.95, -55.45, SW_Y + 2.38, -138.35, darkCharcoalMat);
+  gangAwning.rotation.z = -0.22;
+  const scallopTrim = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.9, 0.34)), nspScallopMat);
+  scallopTrim.position.set(-54.88, SW_Y + 2.18, -138.35);
   scallopTrim.rotation.y = Math.PI / 2;
   nspGangGroup.add(scallopTrim);
+  addBox(nspGangGroup, 0.12, 2.1, 1.85, -55.86, SW_Y + 1.05, -138.35, darkCharcoalMat);
+  addBox(nspGangGroup, 0.45, 1.18, 0.56, -55.62, SW_Y + 0.62, -138.48, warmGlowMat);
   // Thin black overhead kampung cables crossing behind the archway
   for (const wy of [2.75, 3.12, 3.48]) {
     addBox(nspGangGroup, 0.02, 0.02, 1.85, -49.1, SW_Y + wy, -138.35, darkCharcoalMat);

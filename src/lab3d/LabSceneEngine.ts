@@ -9964,6 +9964,7 @@ export class LabSceneEngine {
           muted: trafficAudioMuted,
           outdoorBlend: effectiveOutdoorAudio,
           streetProximity,
+          trafficDensity: trafficRes?.trafficDensity?.level,
           dtSec,
         });
         if (trafficRes?.passBy) {

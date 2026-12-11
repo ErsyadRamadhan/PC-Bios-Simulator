@@ -47,8 +47,32 @@ export interface NearestEmergencyAudioSample {
   sirenActive: boolean;
 }
 
-function isTrafficAgentInactive(agent: TrafficAgent): boolean {
-  return agent.emergencyActive === false;
+export type TrafficDensityPhase = 'LIGHT' | 'NORMAL' | 'HEAVY';
+
+export interface TrafficDensityState {
+  /** 0.0 (lengang/sepi) .. 1.0 (jam sibuk padat merayap) */
+  level: number;
+  phase: TrafficDensityPhase;
+}
+
+/**
+ * Smooth organic Jl. Dipati Ukur traffic density wave (~132s main rhythm + secondary harmonic):
+ * starts normal (~0.47), swells into heavy "padat merayap" rush-hour waves, and eases into lighter lulls.
+ */
+export function evaluateTrafficDensityWave(elapsedSec: number): TrafficDensityState {
+  const t = Math.max(0, Number.isFinite(elapsedSec) ? elapsedSec : 0);
+  const raw =
+    0.52 +
+    0.36 * Math.sin((t - 8) * ((Math.PI * 2) / 132)) +
+    0.14 * Math.sin(t * ((Math.PI * 2) / 290) + 0.65);
+  const level = THREE.MathUtils.clamp(raw, 0, 1);
+  const phase: TrafficDensityPhase =
+    level >= 0.66 ? 'HEAVY' : level <= 0.32 ? 'LIGHT' : 'NORMAL';
+  return { level, phase };
+}
+
+export function isTrafficAgentInactive(agent: TrafficAgent): boolean {
+  return agent.emergencyActive === false || agent.poolActive === false;
 }
 
 export interface TrafficAgent {
@@ -180,6 +204,12 @@ export interface TrafficAgent {
   emergencyDispatchCount?: number;
   /** Emissive strobe lightbar + zero-cost additive halo/ground-glow references */
   emergencyLightRig?: TrafficEmergencyLightRig;
+  /** True for extra rush-hour commuter vehicles that dynamically enter during heavy traffic waves */
+  isRushHourPool?: boolean;
+  /** False while a rush-hour pool vehicle is retired off-map during lighter traffic */
+  poolActive?: boolean;
+  /** Staggered traffic density level (0.50..0.82) at which this rush-hour vehicle enters the street */
+  poolDensityThreshold?: number;
 }
 
 export interface TrafficPlayerInput {
@@ -427,6 +457,7 @@ export interface TrafficFrameResult {
   passBy: TrafficPassByEvent | null;
   obstacleImpacts?: TrafficObstacleImpactEvent[];
   brakeScreeches?: TrafficBrakeScreechEvent[];
+  trafficDensity?: TrafficDensityState;
 }
 
 export interface TrafficCollisionResult {
@@ -1562,9 +1593,16 @@ export function stepStreetTraffic(
   dtSec: number,
   player?: TrafficPlayerInput,
   pedestrians?: readonly TrafficPedestrianInput[],
-  vehicleObstacles?: readonly TrafficVehicleObstacle[]
+  vehicleObstacles?: readonly TrafficVehicleObstacle[],
+  trafficDensityLevel?: number
 ): TrafficFrameResult {
   const clampedDt = Math.min(0.08, Math.max(0, dtSec));
+  const effectiveDensity = THREE.MathUtils.clamp(trafficDensityLevel ?? 0.45, 0, 1);
+  const trafficDensity: TrafficDensityState = {
+    level: effectiveDensity,
+    phase: effectiveDensity >= 0.66 ? 'HEAVY' : effectiveDensity <= 0.32 ? 'LIGHT' : 'NORMAL',
+  };
+  const heavyFactor = THREE.MathUtils.clamp((effectiveDensity - 0.58) / 0.42, 0, 1);
   const horns: TrafficHornEvent[] = [];
   const obstacleImpacts: TrafficObstacleImpactEvent[] = [];
   const brakeScreeches: TrafficBrakeScreechEvent[] = [];
@@ -1658,6 +1696,78 @@ export function stepStreetTraffic(
       }
       continue;
     }
+
+    // Dynamic rush-hour surge pool: spawn off-screen (>=58m from player) when traffic swells
+    if (a.isRushHourPool && a.poolActive === false) {
+      a.root.visible = false;
+      a.currentSpeed = 0;
+      a.lateralVelX = 0;
+      a.root.position.z = a.minZ - 85;
+      const threshold = a.poolDensityThreshold ?? 0.62;
+      if (effectiveDensity >= threshold) {
+        const entryZ = a.dirZ === 1 ? a.minZ : a.maxZ;
+        let spawnZ = entryZ;
+        let spawnAllowed = true;
+        if (player) {
+          const upstreamZ = THREE.MathUtils.clamp(
+            player.z - a.dirZ * 74,
+            a.minZ + 2,
+            a.maxZ - 2
+          );
+          if (Math.abs(upstreamZ - player.z) >= 62) {
+            spawnZ = upstreamZ;
+          } else if (Math.abs(entryZ - player.z) < 58) {
+            spawnAllowed = false;
+          }
+        }
+        if (spawnAllowed) {
+          let spawnClear = true;
+          for (let j = 0; j < agents.length; j += 1) {
+            if (i === j) continue;
+            const b = agents[j];
+            if (isTrafficAgentInactive(b) || b.dirZ !== a.dirZ) continue;
+            if (Math.abs(b.root.position.x - a.laneX) > a.halfWidth + b.halfWidth + 0.55) continue;
+            if (Math.abs(b.root.position.z - spawnZ) < a.halfLength + b.halfLength + 7.5) {
+              spawnClear = false;
+              break;
+            }
+          }
+          if (spawnClear && vehicleObstacles && vehicleObstacles.length > 0) {
+            const selfY = a.root.position.y;
+            for (let v = 0; v < vehicleObstacles.length; v += 1) {
+              const obs = vehicleObstacles[v];
+              if (Math.abs(obs.y - selfY) > 1.8) continue;
+              const { halfX, halfZ } = computeObbAabbHalfExtents(obs);
+              if (
+                Math.abs(obs.x - a.laneX) <= a.halfWidth + halfX + 0.55 &&
+                Math.abs(obs.z - spawnZ) <= a.halfLength + halfZ + 7.5
+              ) {
+                spawnClear = false;
+                break;
+              }
+            }
+          }
+          if (spawnClear) {
+            a.poolActive = true;
+            a.root.position.set(a.laneX, a.root.position.y, spawnZ);
+            a.root.rotation.y = a.dirZ === 1 ? 0 : Math.PI;
+            a.targetLaneX = a.laneX;
+            a.maneuver = 'CRUISE';
+            a.lateralVelX = 0;
+            a.jamTimeSec = 0;
+            a.jamBackupTimerSec = 0;
+            a.jamBypassTargetX = undefined;
+            a.brakeHoldActive = false;
+            a.brakeReactionSec = 0;
+            a.brakePressure = 0;
+            a.currentSpeed = a.cruiseSpeed * (a.kind === 'MOTOR' ? 0.85 : 0.72);
+            a.root.visible = true;
+            a.onWrapRepair?.();
+          }
+        }
+      }
+      continue;
+    }
     if (a.hornCooldownSec > 0) {
       a.hornCooldownSec = Math.max(0, a.hornCooldownSec - clampedDt);
     }
@@ -1703,8 +1813,8 @@ export function stepStreetTraffic(
       const personality = hashCooldownOffset(a.id);
       if (a.driverStyle === 'RECKLESS') {
         const currentTimer = a.recklessTimerSec ?? 18;
-        // Congestion drains reckless temperament 2.5x faster so jammed roads calm the driver down
-        const drainRate = roadOpenness < 0.35 ? 2.5 : 1.0;
+        // Congestion or heavy rush-hour drains reckless temperament 2.5x faster so jammed roads calm the driver down
+        const drainRate = roadOpenness < 0.35 || heavyFactor > 0.35 ? 2.5 : 1.0;
         a.recklessTimerSec = Math.max(0, currentTimer - clampedDt * drainRate);
         if (a.recklessTimerSec <= 0) {
           a.driverStyle = 'NORMAL';
@@ -1713,6 +1823,7 @@ export function stepStreetTraffic(
         }
       } else if (
         activeRecklessCount === 0 &&
+        heavyFactor <= 0.35 &&
         (a.recklessCooldownSec ?? 0) <= 0 &&
         roadOpenness >= 0.65 &&
         a.currentSpeed >= a.cruiseSpeed * 0.7 &&
@@ -1734,7 +1845,15 @@ export function stepStreetTraffic(
     const isReckless = a.kind === 'CAR' && !a.emergencyRole && a.driverStyle === 'RECKLESS';
     const isCode3Emergency = Boolean(a.emergencyRole && a.emergencySirenActive);
 
-    let targetSpeed = a.emergencyRole && !a.emergencySirenActive ? Math.min(a.cruiseSpeed, 6.6) : a.cruiseSpeed;
+    const densitySpeedScale = a.emergencyRole
+      ? 1.0
+      : a.kind === 'MOTOR'
+        ? 1 - heavyFactor * 0.2
+        : 1 - heavyFactor * 0.38;
+    let targetSpeed =
+      a.emergencyRole && !a.emergencySirenActive
+        ? Math.min(a.cruiseSpeed, 6.6)
+        : a.cruiseSpeed * densitySpeedScale;
     let blockedByPlayer = false;
     let blockedByPedestrian = false;
     let blockedByObstacle = false;
@@ -2161,7 +2280,7 @@ export function stepStreetTraffic(
       }
       const safeFollowGap = isReckless
         ? 2.3 + a.currentSpeed * 0.36
-        : 4.0 + a.currentSpeed * 0.62;
+        : (4.0 - heavyFactor * 1.1) + a.currentSpeed * (0.62 - heavyFactor * 0.14);
 
       if (bumperGap > 0.2 && bumperGap < (isReckless ? 18.5 : 14.5) && bumperGap < leadBumperGap) {
         leadBumperGap = bumperGap;
@@ -2225,9 +2344,30 @@ export function stepStreetTraffic(
       !blockedByObstacle &&
       !blockedByTraffic &&
       a.maneuver !== 'AVOID_PLAYER' &&
+      (a.emergencyRole || a.kind === 'MOTOR' || heavyFactor <= 0.35) &&
       minAheadBumperGap > openRoadThreshold &&
       !playerCloseAhead;
     const personality = hashCooldownOffset(a.id);
+    if (
+      heavyFactor >= 0.45 &&
+      blockedByTraffic &&
+      !a.emergencyRole &&
+      a.currentSpeed < 1.2 &&
+      a.hornCooldownSec <= 0 &&
+      player &&
+      Math.hypot(player.x - ax, player.z - az) < 26
+    ) {
+      const rushHonkRoll = hashCooldownOffset(`${a.id}:rh:${Math.floor(a.vibPhase * 0.25)}`);
+      if (rushHonkRoll < 0.18) {
+        horns.push({
+          x: ax,
+          z: az,
+          isMotorcycle: a.kind === 'MOTOR',
+          urgent: false,
+        });
+      }
+      a.hornCooldownSec = 5.5 + personality * 4.0;
+    }
     const organicWave = Math.sin(a.vibPhase * 0.045 + personality * 6.28) * 0.06;
     const recklessBurst =
       isReckless && !blockedByPlayer && !blockedByPedestrian && !blockedByObstacle && !blockedByTraffic
@@ -2266,7 +2406,7 @@ export function stepStreetTraffic(
       a.maneuver !== 'AVOID_PLAYER' &&
       !(a.emergencyRole && !isCode3Emergency)
     ) {
-      targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * a.speedBurstMultiplier);
+      targetSpeed = Math.max(targetSpeed, a.cruiseSpeed * densitySpeedScale * a.speedBurstMultiplier);
     }
     a.isSpeeding =
       (openRoadClear || (isReckless && roadOpenness >= 0.35 && !blockedByTraffic)) &&
@@ -2777,6 +2917,24 @@ export function stepStreetTraffic(
         a.onWrapRepair?.();
         continue;
       }
+      if (a.isRushHourPool && effectiveDensity < (a.poolDensityThreshold ?? 0.62) - 0.12) {
+        // Gracefully retire rush-hour vehicle off-map at the far end of the street once traffic eases
+        a.poolActive = false;
+        a.currentSpeed = 0;
+        a.lateralVelX = 0;
+        a.root.visible = false;
+        a.root.position.set(a.laneX, a.root.position.y, a.minZ - 85);
+        a.targetLaneX = a.laneX;
+        a.maneuver = 'CRUISE';
+        a.jamTimeSec = 0;
+        a.jamBackupTimerSec = 0;
+        a.jamBypassTargetX = undefined;
+        a.brakeHoldActive = false;
+        a.brakeReactionSec = 0;
+        a.brakePressure = 0;
+        a.onWrapRepair?.();
+        continue;
+      }
       const wrapDest = a.dirZ === 1 ? a.minZ : a.maxZ;
       let destOccupied = false;
       for (let j = 0; j < agents.length; j += 1) {
@@ -3185,6 +3343,7 @@ export function stepStreetTraffic(
     passBy,
     obstacleImpacts,
     brakeScreeches,
+    trafficDensity,
   };
 }
 

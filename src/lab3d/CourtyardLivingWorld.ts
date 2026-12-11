@@ -36,6 +36,7 @@ import { getRiderSeatOffsets } from './DrivableMotorcycleController';
 import {
   DEFAULT_ROAD_MAX_X,
   DEFAULT_ROAD_MIN_X,
+  isTrafficAgentInactive,
   resolveNpcAgainstTraffic,
   stepStreetTraffic,
   type TrafficAgent,
@@ -655,11 +656,20 @@ export function buildCourtyardLivingWorld(
   const DIPATI_UKUR_TRAFFIC_MIN_Z = -279;
   const DIPATI_UKUR_TRAFFIC_MAX_Z = 84;
 
-  const buildBandungAngkot = (id: string, x: number, z: number, dirZ: 1 | -1, speed: number) => {
+  const buildBandungAngkot = (
+    id: string,
+    x: number,
+    z: number,
+    dirZ: 1 | -1,
+    speed: number,
+    rushHourThreshold?: number
+  ) => {
     const v = new THREE.Group();
     v.name = id;
-    v.position.set(x, streetSurfaceY, z);
+    const isPool = rushHourThreshold !== undefined;
+    v.position.set(x, streetSurfaceY, isPool ? DIPATI_UKUR_TRAFFIC_MIN_Z - 85 : z);
     v.rotation.y = dirZ === 1 ? 0 : Math.PI;
+    if (isPool) v.visible = false;
     const pitchGroup = new THREE.Group();
     v.add(pitchGroup);
 
@@ -715,13 +725,20 @@ export function buildCourtyardLivingWorld(
       roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
       roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
-      currentSpeed: speed,
+      currentSpeed: isPool ? 0 : speed,
       halfWidth: 0.9,
       halfLength: 2.15,
       hornCooldownSec: 0,
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.2,
+      ...(isPool
+        ? {
+            isRushHourPool: true,
+            poolActive: false,
+            poolDensityThreshold: rushHourThreshold,
+          }
+        : {}),
     };
 
     const crashCarId = `living-traffic-${id}`;
@@ -764,12 +781,15 @@ export function buildCourtyardLivingWorld(
     speed: number,
     bodyMat: THREE.Material,
     variant: OpenSourceCarVariant,
-    bodyHex: number
+    bodyHex: number,
+    rushHourThreshold?: number
   ) => {
     const v = new THREE.Group();
     v.name = name;
-    v.position.set(x, streetSurfaceY, z);
+    const isPool = rushHourThreshold !== undefined;
+    v.position.set(x, streetSurfaceY, isPool ? DIPATI_UKUR_TRAFFIC_MIN_Z - 85 : z);
     v.rotation.y = dirZ === 1 ? 0 : Math.PI;
+    if (isPool) v.visible = false;
     const pitchGroup = new THREE.Group();
     v.add(pitchGroup);
 
@@ -821,13 +841,20 @@ export function buildCourtyardLivingWorld(
       roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
       roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
-      currentSpeed: speed,
+      currentSpeed: isPool ? 0 : speed,
       halfWidth: 0.92,
       halfLength: 2.15,
       hornCooldownSec: 0,
       blockedTimeSec: 0,
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.17,
+      ...(isPool
+        ? {
+            isRushHourPool: true,
+            poolActive: false,
+            poolDensityThreshold: rushHourThreshold,
+          }
+        : {}),
     };
 
     const crashCarId = `living-traffic-${name}`;
@@ -871,12 +898,15 @@ export function buildCourtyardLivingWorld(
     bikeMat: THREE.Material,
     variant: OpenSourceBikeVariant,
     bodyHex: number,
-    hasKnalpotBrong = false
+    hasKnalpotBrong = false,
+    rushHourThreshold?: number
   ) => {
     const v = new THREE.Group();
     v.name = name;
-    v.position.set(x, streetSurfaceY, z);
+    const isPool = rushHourThreshold !== undefined;
+    v.position.set(x, streetSurfaceY, isPool ? DIPATI_UKUR_TRAFFIC_MIN_Z - 85 : z);
     v.rotation.y = dirZ === 1 ? 0 : Math.PI;
+    if (isPool) v.visible = false;
     const pitchGroup = new THREE.Group();
     v.add(pitchGroup);
 
@@ -946,7 +976,7 @@ export function buildCourtyardLivingWorld(
       roadMinX: -44.45 + DIPATI_UKUR_SHIFT_X,
       roadMaxX: -34.05 + DIPATI_UKUR_SHIFT_X,
       cruiseSpeed: speed,
-      currentSpeed: speed,
+      currentSpeed: isPool ? 0 : speed,
       halfWidth: 0.44,
       halfLength: 0.98,
       hornCooldownSec: 0,
@@ -954,6 +984,13 @@ export function buildCourtyardLivingWorld(
       pitchRad: 0,
       vibPhase: Math.abs(z) * 0.25,
       hasKnalpotBrong,
+      ...(isPool
+        ? {
+            isRushHourPool: true,
+            poolActive: false,
+            poolDensityThreshold: rushHourThreshold,
+          }
+        : {}),
     };
 
     trafficBikeManager.registerSlot({
@@ -1431,6 +1468,19 @@ export function buildCourtyardLivingWorld(
     10.2,
     42.0
   );
+
+  // Dynamic Rush-Hour Surge Pool (10 staggered Bandung commuter vehicles entering off-screen when traffic swells)
+  buildBandungAngkot('RushHourAngkotSouth1', -36.8 + DIPATI_UKUR_SHIFT_X, -200, 1, 5.2, 0.52);
+  buildTrafficCar('RushHourSuvSouth1', -36.8 + DIPATI_UKUR_SHIFT_X, -150, 1, 5.5, carSilverMat, 'SUV', 0x1e293b, 0.58);
+  buildTrafficMotor('RushHourMotorSouth1', -34.8 + DIPATI_UKUR_SHIFT_X, -120, 1, 7.8, carRedMat, 'MATIC', 0xb91c1c, false, 0.55);
+  buildTrafficCar('RushHourHatchSouth2', -36.8 + DIPATI_UKUR_SHIFT_X, -90, 1, 5.6, carBlueMat, 'HATCHBACK', 0x2563eb, 0.68);
+  buildTrafficMotor('RushHourMotorSouth2', -34.8 + DIPATI_UKUR_SHIFT_X, -60, 1, 7.4, carWhiteMat, 'SCOOPY_RETRO', 0xfde68a, false, 0.74);
+
+  buildBandungAngkot('RushHourAngkotNorth1', -41.8 + DIPATI_UKUR_SHIFT_X, 60, -1, 5.1, 0.54);
+  buildTrafficCar('RushHourSedanNorth1', -41.8 + DIPATI_UKUR_SHIFT_X, 30, -1, 5.6, carSilverMat, 'SEDAN', 0xcbd5e1, 0.62);
+  buildTrafficMotor('RushHourMotorNorth1', -43.5 + DIPATI_UKUR_SHIFT_X, 15, -1, 7.9, carBlueMat, 'STREET', 0x0f172a, false, 0.56);
+  buildTrafficCar('RushHourMpvNorth2', -41.8 + DIPATI_UKUR_SHIFT_X, -10, -1, 5.5, carSilverMat, 'MPV', 0x475569, 0.70);
+  buildTrafficMotor('RushHourMotorNorth2', -43.5 + DIPATI_UKUR_SHIFT_X, -40, -1, 8.4, carRedMat, 'SPORT', 0xea580c, true, 0.78);
 
   group.add(trafficGroup);
 
@@ -3981,7 +4031,7 @@ export function buildCourtyardLivingWorld(
       for (let i = 0; i < trafficAgents.length; i += 1) {
         const agent = trafficAgents[i];
         const near =
-          agent.emergencyActive !== false && Math.abs(agent.root.position.z - pz) <= trafficCullZ;
+          !isTrafficAgentInactive(agent) && Math.abs(agent.root.position.z - pz) <= trafficCullZ;
         if (agent.root.visible !== near) {
           agent.root.visible = near;
         }
@@ -4354,7 +4404,7 @@ export function buildCourtyardLivingWorld(
           let nearbyApproachingCar = false;
           for (let t = 0; t < activeTraffic.length; t += 1) {
             const v = activeTraffic[t];
-            if (v.emergencyActive === false) continue;
+            if (isTrafficAgentInactive(v)) continue;
             const vx = v.root.position.x;
             const vz = v.root.position.z;
             const fwdToCross = (c.z - vz) * v.dirZ;
@@ -4387,7 +4437,7 @@ export function buildCourtyardLivingWorld(
             let stoppedBlocker: TrafficAgent | null = null;
             for (let t = 0; t < activeTraffic.length; t += 1) {
               const v = activeTraffic[t];
-              if (v.emergencyActive === false) continue;
+              if (isTrafficAgentInactive(v)) continue;
               const vx = v.root.position.x;
               const vz = v.root.position.z;
               const stepAheadOfNpc = (vx - curX) * c.dir;
@@ -4432,7 +4482,7 @@ export function buildCourtyardLivingWorld(
               let rearBlocked = false;
               for (let t = 0; t < activeTraffic.length; t += 1) {
                 const other = activeTraffic[t];
-                if (other === stoppedBlocker || other.emergencyActive === false || other.currentSpeed > 1.2) continue;
+                if (other === stoppedBlocker || isTrafficAgentInactive(other) || other.currentSpeed > 1.2) continue;
                 if (Math.abs(other.root.position.x - nx) >= other.halfWidth + NPC_HUMAN_RADIUS + 0.34) continue;
                 const zClearance = other.halfLength + NPC_HUMAN_RADIUS + 0.32;
                 if (Math.abs(other.root.position.z - frontZ) < zClearance) frontBlocked = true;

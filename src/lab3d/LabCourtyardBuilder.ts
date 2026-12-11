@@ -71,6 +71,7 @@ import { buildCourtyardExpansions } from './CourtyardExpansions';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
 import {
+  evaluateTrafficDensityWave,
   knockDownTrafficMotorcyclist,
   resolveCarObbAgainstTraffic,
   resolvePlayerAgainstTraffic,
@@ -4620,12 +4621,14 @@ export function buildLabCourtyard(
         courtyardStaticBatch.refreshChangedMaterials();
       }
       const crossingPeds = livingWorld.getRoadCrossingPedestrians();
+      const densityWave = evaluateTrafficDensityWave(timeSec);
       trafficResult = stepStreetTraffic(
         allTrafficAgents,
         dtSec,
         playerTrafficInput,
         crossingPeds,
-        vehicleObstacles
+        vehicleObstacles,
+        densityWave.level
       );
       // Post-step zero-clipping NPC-vs-traffic pass so cars advancing this frame never overlap any pedestrian
       livingWorld.resolveNpcsAgainstTraffic(allTrafficAgents);

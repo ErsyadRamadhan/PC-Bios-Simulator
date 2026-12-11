@@ -27,6 +27,8 @@ export interface TrafficAudioUpdateParams {
   outdoorBlend?: number;
   /** 0 = courtyard back, 1 = right alongside Jl. Dipati Ukur asphalt */
   streetProximity?: number;
+  /** 0 = lengang .. 1 = jam sibuk padat merayap */
+  trafficDensity?: number;
   /** Elapsed frame delta (seconds) for organic bird chirps & distant city accents */
   dtSec?: number;
 }
@@ -737,7 +739,8 @@ export class TrafficAudioEngine {
     if (this.envMasterFilter && this.envCityGain && this.envWindGain) {
       const envCutoff = 260 + outdoorBlend * 2200;
       this.envMasterFilter.frequency.setTargetAtTime(envCutoff, now, 0.16);
-      const cityLevel = outdoorBlend * (0.032 + streetProximity * 0.048);
+      const densityBoost = 0.85 + Math.max(0, Math.min(1, params.trafficDensity ?? 0.45)) * 0.55;
+      const cityLevel = outdoorBlend * (0.032 + streetProximity * 0.048) * densityBoost;
       const windLevel = outdoorBlend * (0.024 + (1 - streetProximity * 0.35) * 0.022);
       this.envCityGain.gain.setTargetAtTime(cityLevel, now, 0.16);
       this.envWindGain.gain.setTargetAtTime(windLevel, now, 0.18);

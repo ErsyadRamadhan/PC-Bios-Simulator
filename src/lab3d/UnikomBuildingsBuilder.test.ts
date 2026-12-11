@@ -8,6 +8,7 @@ import { buildHitsUnikomRadioBuilding } from './HitsUnikomRadioBuildingBuilder';
 import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
+import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
@@ -1003,5 +1004,39 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(bounds.min.x).toBeGreaterThanOrEqual(-32.05);
 
     expect(() => building.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 photo-detailed row from Akhbar Print through Dokter Gigi, Baso Aci Tulang Muda, Gadai Elektronik, OXVA, Martabak Pecenongan 78, and ITHB / Kampus Harapan Bangsa', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const row = buildAkhbarToIthbRow({ groundY: swY });
+    row.group.updateMatrixWorld(true);
+
+    expect(row.cullZones).toHaveLength(3);
+    expect(row.carSlots).toHaveLength(6);
+    expect(row.bikeSlots.length).toBeGreaterThanOrEqual(12);
+
+    for (const name of [
+      'DokterGigiHasiana',
+      'BasoAciTulangMuda',
+      'EsTelerSultan88',
+      'GadaiElektronik',
+      'TokoPlastikOxva',
+      'TokoSetiaAqua',
+      'WartegDuBahari',
+      'MartabakMertua',
+      'WarungDisny',
+      'MartabakPecenongan78',
+      'IthbNeoclassicalMain',
+      'IthbGreenGlassTower',
+    ]) {
+      expect(row.group.getObjectByName(name), `Expected building group ${name}`).toBeDefined();
+    }
+
+    const bounds = new THREE.Box3().setFromObject(row.group);
+    // Starts cleanly south of Akhbar Print (-252.8) with zero overlap, ends cleanly north of Jl. Multatuli (-375.7)
+    expect(bounds.max.z).toBeLessThanOrEqual(-252.7);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-372.5);
+
+    expect(() => row.dispose()).not.toThrow();
   });
 });

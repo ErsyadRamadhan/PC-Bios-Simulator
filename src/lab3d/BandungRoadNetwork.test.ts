@@ -16,6 +16,7 @@ import {
   computeRouteLengthMeters,
   findShortestRoadRoute,
   getBandungRoadZoneLabel,
+  isPointInsideAkhbarToIthbStrip,
   isPointInsideBorromeusCompound,
   isPointInsideMonjuCompound,
   isPointInsideUnpadCompound,
@@ -616,5 +617,25 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(names.has('BandungStreetSignPoles')).toBe(true);
     expect(meshCount).toBeLessThan(85);
     city.dispose();
+  });
+
+  it('registers ITHB landmark, excludes OSM/filler blocks from the detailed Akhbar-to-ITHB frontage strip, and emits non-road-blocking building colliders', () => {
+    const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'ithb-dipati-ukur');
+    expect(lm).toBeDefined();
+    expect(lm?.label).toBe('IH');
+    expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('ITHB');
+
+    // Zero OSM or procedural filler buildings may overlap the detailed Akhbar-to-ITHB front strip
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => isPointInsideAkhbarToIthbStrip(b.cx, b.cz));
+    expect(intruders).toEqual([]);
+
+    // Solid building colliders exist for the Akhbar-to-ITHB strip and never block any road
+    const stripCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-akhbar-ithb-'));
+    expect(stripCols.length).toBeGreaterThanOrEqual(9);
+    for (const c of stripCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must not overlap road`).toBe(false);
+    }
   });
 });

@@ -159,7 +159,6 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   const whiteWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: 0.84 }));
   const creamWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf1e7d0, roughness: 0.82 }));
   const warmInteriorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdfd3be, roughness: 0.86 }));
-  const darkInteriorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.9 }));
   const concreteFloorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9ea2a6, roughness: 0.9 }));
   const darkConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4b5058, roughness: 0.88 }));
   const darkSteelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.58, metalness: 0.42 }));
@@ -404,21 +403,27 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   group.add(rezHeritageKiosGroup);
 
   // =========================================================================
-  // SEGMENT 4: AKHBAR DIGITAL PRINTING & ADJACENT SHOPFRONTS NORTH OF WARMINDO BETUAH (world z = -244.8 .. -281.0)
+  // SEGMENT 4: AKHBAR DIGITAL PRINTING NORTH OF WARMINDO BETUAH (world z = -244.8 .. -252.8)
   // =========================================================================
   const akhbarPrintingGroup = new THREE.Group();
   akhbarPrintingGroup.name = 'DipatiUkurNorthAkhbarPrinting';
   akhbarPrintingGroup.position.z = 19.4;
 
-  addBox(akhbarPrintingGroup, 6.8, 0.12, 14.3, -50.6, SW_Y - 0.06, -271.35, concreteFloorMat);
-  addBox(akhbarPrintingGroup, 6.4, 5.2, 14.2, -55.8, SW_Y + 2.6, -271.35, whiteWallMat);
-  addBox(akhbarPrintingGroup, 11.4, 0.36, 14.4, -53.2, SW_Y + 5.38, -271.35, darkSteelMat);
+  addBox(akhbarPrintingGroup, 6.8, 0.12, 8.0, -50.6, SW_Y - 0.06, -268.2, concreteFloorMat);
+  addBox(akhbarPrintingGroup, 6.4, 5.2, 7.9, -55.8, SW_Y + 2.6, -268.2, whiteWallMat);
+  addBox(akhbarPrintingGroup, 11.4, 0.36, 8.0, -53.2, SW_Y + 5.38, -268.2, darkSteelMat);
 
   // 4A. Akhbar Digital Printing (-264.2 .. -272.2): white/green corrugated upper fascia + bright yellow banner + recessed glass print shop
-  addBox(akhbarPrintingGroup, 0.18, 2.05, 8.0, -48.25, SW_Y + 4.18, -268.2, acpWhiteMat, true);
+  addBox(akhbarPrintingGroup, 0.18, 2.05, 7.95, -48.25, SW_Y + 4.18, -268.2, acpWhiteMat, true);
   addBox(akhbarPrintingGroup, 0.14, 3.1, 7.6, -50.4, SW_Y + 1.58, -268.2, glassMat);
+  for (const mz of [-264.6, -266.8, -269.6, -271.8]) {
+    addBox(akhbarPrintingGroup, 0.16, 3.12, 0.09, -50.35, SW_Y + 1.58, mz, acpWhiteMat);
+  }
+  addBox(akhbarPrintingGroup, 0.16, 0.11, 7.6, -50.35, SW_Y + 2.48, -268.2, acpWhiteMat);
   addBox(akhbarPrintingGroup, 0.16, 3.1, 7.6, -52.6, SW_Y + 1.58, -268.2, warmInteriorMat);
   addBox(akhbarPrintingGroup, 0.9, 0.92, 3.6, -51.6, SW_Y + 0.46, -268.2, whiteWallMat);
+  addBox(akhbarPrintingGroup, 0.65, 1.35, 1.6, -51.9, SW_Y + 0.68, -265.4, acpGreyMat);
+  addBox(akhbarPrintingGroup, 0.65, 1.35, 1.6, -51.9, SW_Y + 0.68, -270.8, acpGreyMat);
   addBox(akhbarPrintingGroup, 0.18, 0.6, 3.2, -52.45, SW_Y + 2.4, -268.2, warmGlowMat);
   const akhbarBannerMat = makeBannerMat(768, 224, (ctx, w, h) => {
     ctx.fillStyle = '#f3e34c';
@@ -443,23 +448,8 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   });
   addBox(akhbarPrintingGroup, 0.22, 1.52, 7.8, -48.12, SW_Y + 3.45, -268.2, hannaraYellowMat, true);
   addSignPlane(akhbarPrintingGroup, 7.65, 1.44, -47.99, SW_Y + 3.45, -268.2, akhbarBannerMat);
-
-  // 4B. Adjacent White-Framed Glass Shopfront (-272.2 .. -278.5, Photo 8 far-right!)
-  addBox(akhbarPrintingGroup, 0.22, 2.05, 6.2, -48.25, SW_Y + 4.18, -275.3, akhbarGreenCorrugMat, true);
-  addBox(akhbarPrintingGroup, 0.14, 3.1, 5.8, -49.2, SW_Y + 1.58, -275.3, glassMat);
-  for (const mz of [-272.4, -274.3, -276.2, -278.1]) {
-    addBox(akhbarPrintingGroup, 0.16, 3.15, 0.1, -49.18, SW_Y + 1.58, mz, acpWhiteMat);
-  }
-  addBox(akhbarPrintingGroup, 0.16, 0.12, 5.8, -49.18, SW_Y + 2.48, -275.3, acpWhiteMat);
-
-  // 4C. Far-North Bandung commercial horizon continuation (local -278.5 .. -300.4 -> world -259.1 .. -281.0, behind walk bound)
-  addBox(akhbarPrintingGroup, 6.8, 0.12, 21.9, -50.6, SW_Y - 0.06, -289.45, concreteFloorMat);
-  addBox(akhbarPrintingGroup, 6.4, 6.8, 21.8, -55.4, SW_Y + 3.4, -289.45, creamWallMat);
-  addBox(akhbarPrintingGroup, 5.6, 0.36, 21.9, -51.0, SW_Y + 3.5, -289.45, darkConcreteMat);
-  addBox(akhbarPrintingGroup, 5.8, 0.44, 21.9, -50.9, SW_Y + 6.95, -289.45, darkSteelMat);
-  addBox(akhbarPrintingGroup, 0.14, 2.8, 20.6, -50.6, SW_Y + 1.45, -289.45, glassMat);
-  addBox(akhbarPrintingGroup, 0.14, 2.4, 20.6, -51.6, SW_Y + 5.05, -289.45, darkInteriorMat);
-  addBox(akhbarPrintingGroup, 0.22, 1.15, 21.2, -48.35, SW_Y + 3.55, -289.45, acpGreyMat);
+  // Green corrugated top accent trim connecting cleanly into Dokter Gigi next door
+  addBox(akhbarPrintingGroup, 0.2, 0.42, 7.95, -48.2, SW_Y + 5.02, -268.2, akhbarGreenCorrugMat);
 
   group.add(akhbarPrintingGroup);
 
@@ -546,14 +536,14 @@ export function buildDipatiUkurNorthToBetuahRow(options: { groundY: number }): D
   addBikeSlot(rezHeritageKiosGroup, -48.45, -201.35, -Math.PI / 2 + 0.14, 'MATIC', 0x1e2024, 0.08);
 
   // Scooters in front of Akhbar Printing (Photo 8 right)
-  addBikeSlot(akhbarPrintingGroup, -47.55, -267.4, -Math.PI / 2 + 0.16, 'MATIC', 0x1d4ed8, 0.08);
-  addBikeSlot(akhbarPrintingGroup, -47.55, -273.6, -Math.PI / 2 - 0.1, 'MAXI', 0x18181b, -0.07);
+  addBikeSlot(akhbarPrintingGroup, -47.55, -266.2, -Math.PI / 2 + 0.16, 'MATIC', 0x1d4ed8, 0.08);
+  addBikeSlot(akhbarPrintingGroup, -47.55, -270.4, -Math.PI / 2 - 0.1, 'MAXI', 0x18181b, -0.07);
 
   const cullZones: NorthToBetuahCullZone[] = [
     { group: rukoStrip1Group, minZ: -175.5, maxZ: -147.0, name: 'DipatiUkurNorthRukoStrip1' },
     { group: kabobsRedDoorzGroup, minZ: -195.5, maxZ: -174.0, name: 'DipatiUkurNorthKabobsRedDoorz' },
     { group: rezHeritageKiosGroup, minZ: -235.0, maxZ: -194.0, name: 'DipatiUkurNorthRezHeritageKios' },
-    { group: akhbarPrintingGroup, minZ: -282.0, maxZ: -244.5, name: 'DipatiUkurNorthAkhbarPrinting' },
+    { group: akhbarPrintingGroup, minZ: -253.5, maxZ: -244.5, name: 'DipatiUkurNorthAkhbarPrinting' },
   ];
 
   const dispose = () => {

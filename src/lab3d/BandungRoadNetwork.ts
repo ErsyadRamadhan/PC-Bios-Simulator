@@ -587,6 +587,15 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
     category: 'LAYANAN',
   },
   {
+    id: 'ithb-dipati-ukur',
+    x: -54.0,
+    z: -336.0,
+    label: 'IH',
+    title: 'Institut Teknologi Harapan Bangsa (ITHB)',
+    subtitle: 'Kampus ITHB · Jl. Dipati Ukur No. 80-84',
+    category: 'KAMPUS',
+  },
+  {
     id: 'unpad-dipati-ukur',
     ...pxToGame(303, 553),
     label: 'UP',
@@ -1004,6 +1013,31 @@ export const MONJU_COMPOUND_BOUNDS_PX = {
 
 export const MONJU_CENTER_POS: BandungPoint2D = pxToGame(407, 555);
 export const MONJU_SOUTH_POOL_POS: BandungPoint2D = pxToGame(407, 626);
+
+/**
+ * True when `(x, z)` lies inside the 1:1 photo-detailed Jl. Dipati Ukur front building corridor
+ * stretching from Dokter Gigi / Baso Aci Tulang Muda (south of Akhbar Print, z = -252.8)
+ * through OXVA / Martabak Pecenongan 78 and ITHB / Kampus Harapan Bangsa (z = -370.5).
+ * Capped to lateral depth <= 28.5m so deeper back-row residential OSM blocks remain intact.
+ */
+export function isPointInsideAkhbarToIthbStrip(x: number, z: number): boolean {
+  if (z > -252.5 || z < -371.5) return false;
+  if (z >= -282.5) {
+    return x >= -74.0 && x <= -47.0;
+  }
+  const a = BANDUNG_NODES.DU_BETUAH_S;
+  const b = BANDUNG_NODES.DU_MULTATULI;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const dirX = dx / len;
+  const dirZ = dz / len;
+  const leftX = dirZ;
+  const leftZ = -dirX;
+  const along = (x - a.x) * dirX + (z - a.z) * dirZ;
+  const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
+  return along >= -0.5 && along <= 89.5 && lat >= 6.0 && lat <= 28.5;
+}
 
 export function isPointInsideMonjuCompound(x: number, z: number): boolean {
   const { mx, mz } = worldToNorthUpMap(x, z);
@@ -1511,7 +1545,12 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       const cx = a.x + (b.x - a.x) * t + leftX * lateral;
       const cz = a.z + (b.z - a.z) * t + leftZ * lateral;
       const rotY = Math.atan2(dirX, dirZ) + delta;
-      if (isPointInsideUnpadCompound(cx, cz) || isPointInsideMonjuCompound(cx, cz)) continue;
+      if (
+        isPointInsideUnpadCompound(cx, cz) ||
+        isPointInsideMonjuCompound(cx, cz) ||
+        isPointInsideAkhbarToIthbStrip(cx, cz)
+      )
+        continue;
       const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
       let ok = true;
       for (let p = 0; p < pts.length && ok; p += 1) {
@@ -1575,7 +1614,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         if (
           isPointInsideBorromeusCompound(cx, cz) ||
           isPointInsideUnpadCompound(cx, cz) ||
-          isPointInsideMonjuCompound(cx, cz)
+          isPointInsideMonjuCompound(cx, cz) ||
+          isPointInsideAkhbarToIthbStrip(cx, cz)
         )
           continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
@@ -1694,6 +1734,57 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     }
   }
 
+  // 4. Solid building colliders for the 1:1 detailed Akhbar-to-ITHB strip (Es Teler 88 -> Gadai -> OXVA -> Pecenongan 78 -> ITHB)
+  //    Leaves sidewalks and ITHB's diamond-paved front parking forecourt 100% open & walkable!
+  {
+    const pushSafeAabb = (id: string, minX: number, maxX: number, minZ: number, maxZ: number) => {
+      const cx = (minX + maxX) * 0.5;
+      const cz = (minZ + maxZ) * 0.5;
+      const pts: Array<[number, number]> = [
+        [minX, minZ],
+        [maxX, minZ],
+        [maxX, maxZ],
+        [minX, maxZ],
+        [cx, cz],
+      ];
+      if (pts.every(([px, pz]) => isPointClearOfAllRoads(px, pz, 0.6))) {
+        cols.push({ id, minX, maxX, minZ, maxZ });
+      }
+    };
+
+    // Es Teler 88 & Gadai Elektronik recessed main shells (z = -270.8 .. -281.8)
+    pushSafeAabb('col-akhbar-ithb-es-gadai', -59.5, -51.8, -281.8, -270.8);
+
+    // Segment 2 along DU_BETUAH_S -> DU_MULTATULI
+    const a = BANDUNG_NODES.DU_BETUAH_S;
+    const b = BANDUNG_NODES.DU_MULTATULI;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const dirX = dx / len;
+    const dirZ = dz / len;
+    const leftX = dirZ;
+    const leftZ = -dirX;
+
+    // Ruko row (Toko Plastik/OXVA -> Toko Setia -> Warteg DU -> Martabak Mertua -> Warung Disny -> Pecenongan 78)
+    for (let i = 0; i < 4; i += 1) {
+      const along = 4.5 + i * 9.0;
+      const lat = 15.6;
+      const cx = a.x + dirX * along + leftX * lat;
+      const cz = a.z + dirZ * along + leftZ * lat;
+      pushSafeAabb(`col-akhbar-ithb-ruko-${i}`, cx - 4.0, cx + 4.0, cz - 4.2, cz + 4.2);
+    }
+
+    // ITHB Neoclassical Main Building & Kampus Harapan Bangsa Green-Glass Tower (behind diamond forecourt!)
+    for (let i = 0; i < 6; i += 1) {
+      const along = 40.5 + i * 8.6;
+      const lat = 20.6;
+      const cx = a.x + dirX * along + leftX * lat;
+      const cz = a.z + dirZ * along + leftZ * lat;
+      pushSafeAabb(`col-akhbar-ithb-campus-${i}`, cx - 4.4, cx + 4.4, cz - 4.2, cz + 4.2);
+    }
+  }
+
   return cols;
 })();
 
@@ -1750,6 +1841,7 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
   for (const lm of BANDUNG_LANDMARKS) {
     const dist = Math.hypot(x - lm.x, z - lm.z);
     if (lm.id === 'simpang-dago' && dist <= 32) return 'SIMPANG DAGO';
+    if (lm.id === 'ithb-dipati-ukur' && dist <= 44) return 'ITHB · JL. DIPATI UKUR';
     if (lm.id === 'simpang-du-selatan' && dist <= 32) return 'SIMPANG DIPATI UKUR SELATAN';
     if (lm.id === 'unpad-dipati-ukur' && dist <= 65) return 'UNIVERSITAS PADJADJARAN · DU';
     if (lm.id === 'monumen-perjuangan' && dist <= 72) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';

@@ -784,6 +784,33 @@ function drawLabWorldLayer(
     ctx.restore();
   }
 
+  // 1:1 Detailed Akhbar-to-ITHB Jl. Dipati Ukur strip footprints (Dokter Gigi -> Gadai -> OXVA -> Pecenongan 78 -> ITHB Campus)
+  if (!cull || (Math.abs(-54 - cull.x) <= cull.radius + 32 && Math.abs(-312 - cull.z) <= cull.radius + 70)) {
+    // Segment 1 straight row (Dokter Gigi, Baso Aci Tulang Muda, Es Teler 88, Gadai Elektronik)
+    drawWorldBuilding(ctx, -58.8, -281.8, -51.2, -252.8, '#2c2e31');
+    // Segment 2 angled row along DU_BETUAH_S -> DU_MULTATULI (OXVA -> Pecenongan 78 + ITHB Neoclassical & Green Glass Tower)
+    ctx.save();
+    ctx.translate(-50.1, -282.0);
+    ctx.rotate(0.07815);
+    // Ruko strip (OXVA -> Martabak Pecenongan 78)
+    ctx.fillStyle = '#2c2e31';
+    ctx.fillRect(-12.2, -36.0, 9.8, 36.0);
+    ctx.strokeStyle = '#0b0c0d';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(-12.2, -36.0, 9.8, 36.0);
+    // ITHB diamond-paved forecourt
+    ctx.fillStyle = '#232528';
+    ctx.fillRect(-8.4, -88.0, 8.2, 52.0);
+    // ITHB Neoclassical Main Building & Kampus Harapan Bangsa Green-Glass Tower
+    ctx.fillStyle = '#383b3f';
+    ctx.fillRect(-21.2, -68.0, 13.0, 31.8);
+    ctx.strokeRect(-21.2, -68.0, 13.0, 31.8);
+    ctx.fillStyle = '#313d3c';
+    ctx.fillRect(-21.2, -88.0, 13.2, 20.0);
+    ctx.strokeRect(-21.2, -88.0, 13.2, 20.0);
+    ctx.restore();
+  }
+
   // Pass 1: Heavy black GTA V road outer casing
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

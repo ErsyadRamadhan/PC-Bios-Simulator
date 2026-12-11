@@ -8,6 +8,9 @@ import {
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  MONJU_CENTER_POS,
+  MONJU_COMPOUND_ZONES,
+  MONJU_SOUTH_POOL_POS,
   UNPAD_COMPOUND_ZONES,
   UNPAD_FOUNTAIN_POS,
   pxToGame,
@@ -631,7 +634,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       )
     )
   );
-  const MAP_MIN_X = -260;
+  const MAP_MIN_X = -340;
   const MAP_MAX_X = 780;
   const MAP_MIN_Z = -1380;
   const MAP_MAX_Z = 280;
@@ -1030,7 +1033,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
 
     const compoundPavingParts: THREE.BufferGeometry[] = [];
     const compoundGardenParts: THREE.BufferGeometry[] = [];
-    for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES]) {
+    for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, MONJU_COMPOUND_ZONES]) {
       for (let i = 0; i < zones.length; i += 1) {
         const zone = zones[i];
         if (zone.kind === 'PARKING') {
@@ -1083,6 +1086,13 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       const sBay = pxToGame(px + 2, 616.5);
       whiteLineParts.push(
         buildOrientedGroundSlab(sBay.x, sBay.z, 0.14, 4.6, bormeRot, SIDEWALK_Y - 0.004, 2)
+      );
+    }
+    // Painted parking stall ticks along Monju east perimeter driveway
+    for (let py = 514; py <= 586; py += 2.8) {
+      const eBay = pxToGame(443.2, py);
+      whiteLineParts.push(
+        buildOrientedGroundSlab(eBay.x, eBay.z, 4.6, 0.14, bormeRot, SIDEWALK_Y - 0.004, 2)
       );
     }
 
@@ -1140,6 +1150,115 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       })
     );
     addMergedMesh(fountainParts, fountainMat, 'BandungUnpadFountain', true);
+
+    // Monumen Perjuangan Rakyat Jawa Barat (MONJU) + Taman 1 Reflecting Pool
+    // Single vertex-colored merged mesh (1 draw call for entire sculptural monument + amphitheater + pool!)
+    {
+      const colorizePart = (
+        raw: THREE.BufferGeometry,
+        rgb: readonly [number, number, number]
+      ): THREE.BufferGeometry => {
+        const geo = raw.toNonIndexed();
+        raw.dispose();
+        const count = geo.getAttribute('position').count;
+        const col = new Float32Array(count * 3);
+        for (let i = 0; i < count; i += 1) {
+          col[i * 3] = rgb[0];
+          col[i * 3 + 1] = rgb[1];
+          col[i * 3 + 2] = rgb[2];
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        return geo;
+      };
+
+      const addMonjuCyl = (
+        cx: number,
+        cz: number,
+        rTop: number,
+        rBot: number,
+        h: number,
+        seg: number,
+        yOff: number,
+        rgb: readonly [number, number, number]
+      ): THREE.BufferGeometry => {
+        const raw = new THREE.CylinderGeometry(rTop, rBot, h, seg);
+        raw.translate(cx, SIDEWALK_Y + yOff, cz);
+        return colorizePart(raw, rgb);
+      };
+
+      const monjuParts: THREE.BufferGeometry[] = [
+        // 1. Outer radial amphitheater fan apron (r = 44m)
+        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 44.0, 44.5, 0.24, 36, 0.08, [0.42, 0.42, 0.43]),
+        // 2. Three stepped concentric circular concrete amphitheater rings
+        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 30.0, 30.6, 0.72, 36, 0.46, [0.64, 0.63, 0.61]),
+        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 26.0, 26.5, 1.32, 36, 0.76, [0.7, 0.69, 0.67]),
+        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 22.5, 23.0, 1.92, 36, 1.06, [0.76, 0.75, 0.73]),
+        // 3. Dark basalt inner ceremonial court
+        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 18.5, 18.8, 2.04, 36, 1.12, [0.22, 0.24, 0.27]),
+        // 4. Taman 1 south circular reflecting fountain pool
+        addMonjuCyl(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 17.0, 17.4, 0.18, 32, 0.06, [0.48, 0.48, 0.49]),
+        addMonjuCyl(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 9.2, 9.5, 0.58, 28, 0.34, [0.78, 0.79, 0.8]),
+        addMonjuCyl(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 8.1, 8.1, 0.54, 28, 0.38, [0.16, 0.38, 0.25]),
+        addMonjuCyl(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 2.2, 2.5, 0.78, 18, 0.48, [0.74, 0.76, 0.78]),
+      ];
+
+      // 5. Iconic 5 curved white bamboo-shoot monument blades arranged around the dark basalt court
+      const northYaw = -BANDUNG_DIPATI_ANGLE_RAD;
+      const bladeSpecs: ReadonlyArray<{
+        centerDeg: number;
+        spanDeg: number;
+        radius: number;
+        peakHeight: number;
+        thickness: number;
+      }> = [
+        // Central North primary bamboo-shoot arch (tallest ~17.5m)
+        { centerDeg: 0, spanDeg: 58, radius: 9.8, peakHeight: 17.5, thickness: 2.35 },
+        // Mid-West & Mid-East flanking blades (~13.5m)
+        { centerDeg: -95, spanDeg: 48, radius: 9.4, peakHeight: 13.5, thickness: 2.05 },
+        { centerDeg: 95, spanDeg: 48, radius: 9.4, peakHeight: 13.5, thickness: 2.05 },
+        // Lower SW & SE crescent blades (~9.0m)
+        { centerDeg: -146, spanDeg: 42, radius: 9.6, peakHeight: 9.0, thickness: 1.75 },
+        { centerDeg: 146, spanDeg: 42, radius: 9.6, peakHeight: 9.0, thickness: 1.75 },
+      ];
+
+      const bladeBaseY = SIDEWALK_Y + 2.1;
+      for (const blade of bladeSpecs) {
+        const segs = 5;
+        const arcRad = (blade.spanDeg * Math.PI) / 180;
+        const chordW = (2 * blade.radius * Math.sin(arcRad / (2 * segs))) * 1.12;
+        for (let s = 0; s < segs; s += 1) {
+          const t = (s + 0.5) / segs - 0.5; // -0.4 .. +0.4
+          const profile = 0.62 + 0.38 * Math.cos(t * Math.PI * 1.6);
+          const h = blade.peakHeight * profile;
+          const ang = northYaw + ((blade.centerDeg * Math.PI) / 180) + t * arcRad;
+          const bx = MONJU_CENTER_POS.x + Math.sin(ang) * blade.radius;
+          const bz = MONJU_CENTER_POS.z + Math.cos(ang) * blade.radius;
+
+          // Tapered curved white architectural blade segment
+          const slab = new THREE.BoxGeometry(chordW, h, blade.thickness);
+          slab.rotateX(-0.08); // Subtle inward bamboo-shoot lean
+          slab.rotateY(ang);
+          slab.translate(bx, bladeBaseY + h * 0.5, bz);
+          monjuParts.push(colorizePart(slab, [0.93, 0.94, 0.96]));
+
+          // Grounding architectural plinth rib at base of each blade
+          const plinth = new THREE.BoxGeometry(chordW * 1.06, 1.35, blade.thickness * 1.28);
+          plinth.rotateY(ang);
+          plinth.translate(bx, bladeBaseY + 0.68, bz);
+          monjuParts.push(colorizePart(plinth, [0.81, 0.83, 0.86]));
+        }
+      }
+
+      const monjuMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          vertexColors: true,
+          roughness: 0.72,
+          metalness: 0.06,
+        })
+      );
+      addMergedMesh(monjuParts, monjuMat, 'BandungMonjuMonument', true);
+    }
   }
 
   addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false);
@@ -1484,6 +1603,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     { nodeId: 'RP_TEUKU_UMAR', title: 'JL. SURYA KENCANA', offsetSign: -1 },
   ];
 
+  const signPolePositions: Array<{ x: number; z: number }> = [];
   for (const spec of intersectionSigns) {
     const n = BANDUNG_NODES[spec.nodeId];
     const seg = BANDUNG_ROAD_SEGMENTS.find(
@@ -1501,12 +1621,26 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         side: THREE.DoubleSide,
       })
     );
-    const pole = new THREE.Mesh(signPoleGeo, poleMat);
-    pole.position.set(signX, SIDEWALK_Y + 1.8, signZ);
+    signPolePositions.push({ x: signX, z: signZ });
     const board = new THREE.Mesh(streetSignBoardGeo, sMat);
     board.position.set(signX, SIDEWALK_Y + 3.45, signZ);
     board.rotation.y = Math.atan2(seg.normX, seg.normZ);
-    group.add(pole, board);
+    group.add(board);
+  }
+  if (signPolePositions.length > 0) {
+    const signPoleInst = new THREE.InstancedMesh(signPoleGeo, poleMat, signPolePositions.length);
+    signPoleInst.name = 'BandungStreetSignPoles';
+    const poleDummy = new THREE.Object3D();
+    for (let i = 0; i < signPolePositions.length; i += 1) {
+      poleDummy.position.set(signPolePositions[i].x, SIDEWALK_Y + 1.8, signPolePositions[i].z);
+      poleDummy.rotation.set(0, 0, 0);
+      poleDummy.scale.set(1, 1, 1);
+      poleDummy.updateMatrix();
+      signPoleInst.setMatrixAt(i, poleDummy.matrix);
+    }
+    signPoleInst.instanceMatrix.needsUpdate = true;
+    if (typeof signPoleInst.computeBoundingSphere === 'function') signPoleInst.computeBoundingSphere();
+    group.add(signPoleInst);
   }
 
   // =========================================================================
@@ -1605,6 +1739,45 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     [316, 596, 1.1],
     [316, 572, 1.06],
     [316, 584, 1.08],
+  ] as const) {
+    const pt = pxToGame(px, py);
+    treeTransforms.push({ x: pt.x, z: pt.z, scale: sc });
+  }
+
+  // Lush Monumen Perjuangan & Taman 1 canopy (north garden arc, amphitheater flanks, east belt & Taman 1)
+  for (const [px, py, sc] of [
+    [380, 492, 1.12],
+    [396, 491, 1.08],
+    [416, 491, 1.08],
+    [434, 492, 1.14],
+    [378, 514, 1.18],
+    [386, 510, 1.16],
+    [418, 511, 1.14],
+    [429, 516, 1.18],
+    [375, 528, 1.2],
+    [388, 526, 1.16],
+    [402, 525, 1.14],
+    [416, 526, 1.18],
+    [431, 530, 1.2],
+    [374, 540, 1.16],
+    [434, 542, 1.18],
+    [452, 508, 1.22],
+    [453, 524, 1.22],
+    [453, 542, 1.22],
+    [453, 560, 1.18],
+    [451, 578, 1.2],
+    [445, 592, 1.22],
+    [426, 616, 1.22],
+    [433, 632, 1.16],
+    [432, 648, 1.18],
+    [430, 664, 1.16],
+    [383, 622, 1.12],
+    [382, 636, 1.14],
+    [384, 650, 1.16],
+    [386, 664, 1.18],
+    [396, 658, 1.12],
+    [418, 658, 1.12],
+    [372, 612, 1.08],
   ] as const) {
     const pt = pxToGame(px, py);
     treeTransforms.push({ x: pt.x, z: pt.z, scale: sc });

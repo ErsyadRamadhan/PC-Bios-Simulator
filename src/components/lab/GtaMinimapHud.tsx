@@ -29,6 +29,9 @@ import {
   BANDUNG_NODES,
   BANDUNG_ROADS,
   BORROMEUS_COMPOUND_ZONES,
+  MONJU_CENTER_POS,
+  MONJU_COMPOUND_ZONES,
+  MONJU_SOUTH_POOL_POS,
   UNPAD_COMPOUND_ZONES,
   UNPAD_FOUNTAIN_POS,
   computeGpsTurnDirection,
@@ -648,8 +651,8 @@ function drawLabWorldLayer(
   const sx = DIPATI_UKUR_SHIFT_X;
 
   // 0. Expanded Real-Life Bandung Dago-Dipati Ukur Monochrome GTA V City Blocks & Road Network
-  // Subtle RS Santo Borromeus & UNPAD Kampus Dipati Ukur satellite site plans (parking aprons & lawns)
-  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES]) {
+  // Subtle RS Santo Borromeus, UNPAD & Monumen Perjuangan satellite site plans (parking aprons & lawns)
+  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES, MONJU_COMPOUND_ZONES]) {
     for (let i = 0; i < zones.length; i += 1) {
       const z = zones[i];
       if (
@@ -684,6 +687,74 @@ function drawLabWorldLayer(
     ctx.fill();
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Iconic Monumen Perjuangan circular amphitheater + 5-blade monument silhouette on 2D map
+  if (
+    !cull ||
+    (Math.abs(MONJU_CENTER_POS.x - cull.x) <= cull.radius + 48 &&
+      Math.abs(MONJU_CENTER_POS.z - cull.z) <= cull.radius + 48)
+  ) {
+    ctx.save();
+    // Outer amphitheater apron
+    ctx.beginPath();
+    ctx.arc(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 43.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#26282b';
+    ctx.fill();
+    // Stepped circular concrete amphitheater rings
+    ctx.beginPath();
+    ctx.arc(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 29.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#3c3f44';
+    ctx.fill();
+    ctx.strokeStyle = '#52565c';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    // Dark basalt inner ceremonial court
+    ctx.beginPath();
+    ctx.arc(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 18.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#181a1d';
+    ctx.fill();
+    // 5 curved white bamboo-shoot blade arcs
+    ctx.strokeStyle = '#d1d5db';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    for (const [startDeg, endDeg] of [
+      [58, 122],
+      [152, 200],
+      [-20, 28],
+      [212, 252],
+      [-72, -32],
+    ] as const) {
+      ctx.beginPath();
+      ctx.arc(
+        MONJU_CENTER_POS.x,
+        MONJU_CENTER_POS.z,
+        10.2,
+        (startDeg * Math.PI) / 180,
+        (endDeg * Math.PI) / 180
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Taman 1 Monumen Perjuangan circular green reflecting fountain pool on 2D map
+  if (
+    !cull ||
+    (Math.abs(MONJU_SOUTH_POOL_POS.x - cull.x) <= cull.radius + 20 &&
+      Math.abs(MONJU_SOUTH_POOL_POS.z - cull.z) <= cull.radius + 20)
+  ) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 16.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#282a2d';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 8.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#1f4433';
+    ctx.fill();
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
     ctx.restore();
   }

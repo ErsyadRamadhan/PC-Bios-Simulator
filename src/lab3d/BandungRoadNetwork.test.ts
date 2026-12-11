@@ -9,12 +9,15 @@ import {
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  MONJU_CENTER_POS,
+  MONJU_COMPOUND_ZONES,
   UNPAD_COMPOUND_ZONES,
   computeGpsTurnDirection,
   computeRouteLengthMeters,
   findShortestRoadRoute,
   getBandungRoadZoneLabel,
   isPointInsideBorromeusCompound,
+  isPointInsideMonjuCompound,
   isPointInsideUnpadCompound,
   northUpMapToWorld,
   queryBandungCollidersNear,
@@ -571,6 +574,47 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     expect(names.has('BandungCompoundPaving')).toBe(true);
     expect(names.has('BandungCompoundGardens')).toBe(true);
     expect(names.has('BandungUnpadFountain')).toBe(true);
+    city.dispose();
+  });
+
+  it('maps Monumen Perjuangan (MONJU) & Taman 1 satellite compound with landmark, zone label, 3 flanking buildings, solid podium collider, zero filler intrusion, and single merged monument mesh', () => {
+    const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'monumen-perjuangan');
+    expect(lm).toBeDefined();
+    expect(lm?.label).toBe('MP');
+    expect(getBandungRoadZoneLabel(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z)).toContain(
+      'MONUMEN PERJUANGAN'
+    );
+
+    const monjuBuildings = BANDUNG_DUMMY_BUILDINGS.filter((b) => b.id.startsWith('monju-'));
+    expect(monjuBuildings.length).toBe(3);
+    for (const b of monjuBuildings) {
+      expect(isPointInsideMonjuCompound(b.cx, b.cz)).toBe(true);
+      const surf = queryBandungRoadSurface(b.cx, b.cz);
+      expect(surf.onRoad, `${b.id} must not overlap any road`).toBe(false);
+    }
+
+    // Zero random procedural or OSM buildings may intrude inside Monju & Taman 1 grounds
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter(
+      (b) => !b.id.startsWith('monju-') && isPointInsideMonjuCompound(b.cx, b.cz)
+    );
+    expect(intruders).toEqual([]);
+
+    // Solid monument core podium collider exists around MONJU_CENTER_POS
+    const coreCol = BANDUNG_CITY_COLLIDERS.find((c) => c.id === 'col-monju-monument-core');
+    expect(coreCol).toBeDefined();
+
+    // Compound site zones & 3D merged monument + instanced street sign poles exist cleanly
+    expect(MONJU_COMPOUND_ZONES.length).toBe(7);
+    const city = buildBandungCityMap();
+    const names = new Set<string>();
+    let meshCount = 0;
+    city.group.traverse((obj) => {
+      if (obj.name) names.add(obj.name);
+      if ((obj as THREE.Mesh).isMesh) meshCount += 1;
+    });
+    expect(names.has('BandungMonjuMonument')).toBe(true);
+    expect(names.has('BandungStreetSignPoles')).toBe(true);
+    expect(meshCount).toBeLessThan(85);
     city.dispose();
   });
 });

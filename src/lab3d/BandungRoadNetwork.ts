@@ -595,6 +595,14 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
     category: 'KAMPUS',
   },
   {
+    id: 'monumen-perjuangan',
+    ...pxToGame(407, 555),
+    label: 'MP',
+    title: 'Monumen Perjuangan (MONJU)',
+    subtitle: 'Monumen Perjuangan Rakyat Jawa Barat · Jl. Dipati Ukur',
+    category: 'LAYANAN',
+  },
+  {
     id: 'rs-borromeus',
     ...pxToGame(74, 602),
     label: 'RS',
@@ -983,6 +991,64 @@ export const UNPAD_COMPOUND_ZONES: readonly BorromeusCompoundZone[] = (() => {
   ];
 })();
 
+// ============================================================================
+// MONUMEN PERJUANGAN RAKYAT JAWA BARAT (MONJU) & TAMAN 1 SATELLITE COMPOUND
+// Directly east across Jl. Dipati Ukur from UNPAD (aligned 1:1 with crosswalk py=555)
+// ============================================================================
+export const MONJU_COMPOUND_BOUNDS_PX = {
+  minPx: 310,
+  maxPx: 458,
+  minPy: 486,
+  maxPy: 676,
+} as const;
+
+export const MONJU_CENTER_POS: BandungPoint2D = pxToGame(407, 555);
+export const MONJU_SOUTH_POOL_POS: BandungPoint2D = pxToGame(407, 626);
+
+export function isPointInsideMonjuCompound(x: number, z: number): boolean {
+  const { mx, mz } = worldToNorthUpMap(x, z);
+  const px = ANCHOR_UNIKOM_PX + mx / BANDUNG_MAP_SCALE_M_PER_PX;
+  const py = ANCHOR_UNIKOM_PY + mz / BANDUNG_MAP_SCALE_M_PER_PX;
+  if (py < MONJU_COMPOUND_BOUNDS_PX.minPy || py > MONJU_COMPOUND_BOUNDS_PX.maxPy) {
+    return false;
+  }
+  const westLimitPx =
+    py < 515
+      ? 324 + 32 * ((py - 464) / 51) + 6.0
+      : py <= 594
+        ? 363.5
+        : py <= 650
+          ? 358 - 44 * ((py - 594) / 56) + 6.5
+          : 314 - 40 * ((py - 650) / 60) + 6.5;
+  return px >= westLimitPx && px <= MONJU_COMPOUND_BOUNDS_PX.maxPx;
+}
+
+export const MONJU_COMPOUND_ZONES: readonly BorromeusCompoundZone[] = (() => {
+  const rotY = -BANDUNG_DIPATI_ANGLE_RAD;
+  const mk = (
+    id: string,
+    kind: 'PARKING' | 'GARDEN',
+    px: number,
+    py: number,
+    width: number,
+    depth: number
+  ): BorromeusCompoundZone => {
+    const pt = pxToGame(px, py);
+    return { id, kind, cx: pt.x, cz: pt.z, width, depth, rotY };
+  };
+  return [
+    // Grand north parking plaza, east perimeter parking driveway, south concourse & Taman 1 central promenade
+    mk('monju-north-plaza', 'PARKING', 408, 497, 124, 28),
+    mk('monju-east-drive', 'PARKING', 445, 548, 22, 144),
+    mk('monju-south-concourse', 'PARKING', 407, 602, 110, 36),
+    mk('monju-taman1-axis', 'PARKING', 407, 654, 36, 42),
+    // Elliptical north park garden & Taman 1 twin shaded lawns flanking the fountain pool
+    mk('monju-north-garden', 'GARDEN', 407, 524, 96, 44),
+    mk('monju-taman1-west-lawn', 'GARDEN', 382, 646, 30, 62),
+    mk('monju-taman1-east-lawn', 'GARDEN', 432, 646, 30, 62),
+  ];
+})();
+
 /** Game node chain of the whole Jl. Dipati Ukur centreline, North (Simpang Dago) -> South (Juanda South). */
 const DIPATI_UKUR_FULL_NODE_CHAIN: readonly BandungNodeId[] = [
   'SIMPANG_DAGO',
@@ -1309,6 +1375,74 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
     }
   }
 
+  // Monumen Perjuangan & Taman 1 flanking structures (1:1 satellite layout)
+  const monjuBuildings: readonly BandungDummyBuilding[] = [
+    // North park terracotta gazebo at apex of elliptical garden
+    {
+      id: 'monju-north-gazebo',
+      ...(() => {
+        const pt = pxToGame(404, 509);
+        return { cx: pt.x, cz: pt.z };
+      })(),
+      width: 9,
+      depth: 9,
+      height: 5.2,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xebe4d8,
+      roofHex: 0x9a4b34,
+      kind: 'CAMPUS',
+      roofStyle: 'HIPPED',
+    },
+    // SW institutional square hipped building with central skylight west of Taman 1
+    {
+      id: 'monju-sw-office',
+      ...(() => {
+        const pt = pxToGame(354, 642);
+        return { cx: pt.x, cz: pt.z };
+      })(),
+      width: 30,
+      depth: 28,
+      height: 10.5,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xe8e4dc,
+      roofHex: 0x7c746d,
+      kind: 'OFFICE',
+      roofStyle: 'HIPPED',
+    },
+    // SW brown-roofed institutional hall directly south of monju-sw-office
+    {
+      id: 'monju-sw-hall',
+      ...(() => {
+        const pt = pxToGame(353, 665);
+        return { cx: pt.x, cz: pt.z };
+      })(),
+      width: 32,
+      depth: 16,
+      height: 9.5,
+      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
+      colorHex: 0xe5dfd5,
+      roofHex: 0x5c4742,
+      kind: 'OFFICE',
+      roofStyle: 'HIPPED',
+    },
+  ];
+  for (const b of monjuBuildings) {
+    const pts = getFootprintSamplePoints(b.cx, b.cz, b.width, b.depth, b.rotY);
+    let clear = true;
+    for (let p = 0; p < pts.length; p += 1) {
+      if (
+        isPointInsideExistingDetailedZone(pts[p][0], pts[p][1]) ||
+        !isPointClearOfAllRoads(pts[p][0], pts[p][1], 1.4)
+      ) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) {
+      out.push(b);
+    }
+  }
+
   const bebekCenter = pxToGame(276, 444);
   if (
     isFootprintValid(
@@ -1377,7 +1511,7 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       const cx = a.x + (b.x - a.x) * t + leftX * lateral;
       const cz = a.z + (b.z - a.z) * t + leftZ * lateral;
       const rotY = Math.atan2(dirX, dirZ) + delta;
-      if (isPointInsideUnpadCompound(cx, cz)) continue;
+      if (isPointInsideUnpadCompound(cx, cz) || isPointInsideMonjuCompound(cx, cz)) continue;
       const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
       let ok = true;
       for (let p = 0; p < pts.length && ok; p += 1) {
@@ -1438,7 +1572,12 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         const cx = baseX + seg.normX * side * offset;
         const cz = baseZ + seg.normZ * side * offset;
 
-        if (isPointInsideBorromeusCompound(cx, cz) || isPointInsideUnpadCompound(cx, cz)) continue;
+        if (
+          isPointInsideBorromeusCompound(cx, cz) ||
+          isPointInsideUnpadCompound(cx, cz) ||
+          isPointInsideMonjuCompound(cx, cz)
+        )
+          continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
 
         const colorHex = DUMMY_WALL_PALETTE[Math.floor(rng() * DUMMY_WALL_PALETTE.length)];
@@ -1525,6 +1664,36 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     }
   }
 
+  // 3. Solid monument core podium collider at Monumen Perjuangan center (verified clear of all roads)
+  {
+    const halfCore = 16.5;
+    const minX = MONJU_CENTER_POS.x - halfCore;
+    const maxX = MONJU_CENTER_POS.x + halfCore;
+    const minZ = MONJU_CENTER_POS.z - halfCore;
+    const maxZ = MONJU_CENTER_POS.z + halfCore;
+    const corners: Array<[number, number]> = [
+      [minX, minZ],
+      [maxX, minZ],
+      [maxX, maxZ],
+      [minX, maxZ],
+      [MONJU_CENTER_POS.x, MONJU_CENTER_POS.z],
+    ];
+    if (
+      corners.every(
+        ([px, pz]) =>
+          !isPointInsideExistingDetailedZone(px, pz) && isPointClearOfAllRoads(px, pz, 0.6)
+      )
+    ) {
+      cols.push({
+        id: 'col-monju-monument-core',
+        minX,
+        maxX,
+        minZ,
+        maxZ,
+      });
+    }
+  }
+
   return cols;
 })();
 
@@ -1583,9 +1752,13 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
     if (lm.id === 'simpang-dago' && dist <= 32) return 'SIMPANG DAGO';
     if (lm.id === 'simpang-du-selatan' && dist <= 32) return 'SIMPANG DIPATI UKUR SELATAN';
     if (lm.id === 'unpad-dipati-ukur' && dist <= 65) return 'UNIVERSITAS PADJADJARAN · DU';
+    if (lm.id === 'monumen-perjuangan' && dist <= 72) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';
     if (lm.id === 'rs-borromeus' && dist <= 52) return 'RS SANTO BORROMEUS · DAGO';
     if (lm.id === 'bebek-ali-borme' && dist <= 36) return 'BEBEK ALI BORME · TEUKU UMAR';
   }
+  if (isPointInsideMonjuCompound(x, z)) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';
+  if (isPointInsideUnpadCompound(x, z)) return 'UNIVERSITAS PADJADJARAN · DU';
+  if (isPointInsideBorromeusCompound(x, z)) return 'RS SANTO BORROMEUS · DAGO';
   const surf = queryBandungRoadSurface(x, z);
   if (surf.roadName) return surf.roadName;
   return null;

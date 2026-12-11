@@ -48,6 +48,7 @@ import {
 } from './KampusDagoFrontAndKiosksBuilder';
 import {
   batchStaticMeshes,
+  splitMultiMaterialMeshes,
   type StaticBatchResult,
 } from './scenePerfUtils';
 
@@ -5478,6 +5479,9 @@ export function buildDagoToUnikomStreetCorridor(
   const helmetVisorMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.16, metalness: 0.55, side: THREE.DoubleSide })
   );
+  // The curbside bike lot hangs at z = 0 with its bikes at world positions, so it needs its own z range for culling
+  let curbsideBikesMinZ = Infinity;
+  let curbsideBikesMaxZ = -Infinity;
   for (const bs of radenPatahBikeSpecs) {
     const bikeRoot = new THREE.Group();
     bikeRoot.position.set(bs.x, bs.y, bs.z);
@@ -5503,6 +5507,8 @@ export function buildDagoToUnikomStreetCorridor(
       bikeRoot.add(helmetGrp);
     }
     radenPatahBikesGroup.add(bikeRoot);
+    curbsideBikesMinZ = Math.min(curbsideBikesMinZ, bs.z);
+    curbsideBikesMaxZ = Math.max(curbsideBikesMaxZ, bs.z);
     curbsideBikeManager.registerSlot({
       bikeRoot,
       fallbackGroup,
@@ -5727,6 +5733,8 @@ export function buildDagoToUnikomStreetCorridor(
     { group: masjidSouthKiosks.group, minZ: 7, maxZ: 35, name: 'MasjidSouthKiosks' },
     { group: oppositeKiosks.group, minZ: 30, maxZ: 75, name: 'OppositeKiosks' },
     { group: hitsRadioAnnex.group, minZ: 13, maxZ: 24, name: 'HitsRadioAnnex' },
+    // HITS Radio main station (z = 22.8 .. 33.8) used to stay drawn from anywhere on the street: ~73 draw calls even 500m away
+    { group: hitsRadioMain.group, minZ: 22, maxZ: 34.5, name: 'HitsRadioMain' },
     { group: masjidBaiturrahman.group, minZ: 2, maxZ: 19, name: 'MasjidBaiturrahman' },
     { group: unikommart.group, minZ: -16, maxZ: 7, name: 'Unikommart' },
     { group: warungSpg.group, minZ: -25, maxZ: -11, name: 'WarungSpg' },
@@ -5749,6 +5757,8 @@ export function buildDagoToUnikomStreetCorridor(
   ];
   const culledBuildingGroups: THREE.Object3D[] = culledBuildingZones.map((z) => z.group);
   const perBuildingBatches: StaticBatchResult[] = [];
+  // Extruded 3D channel letters carry [face, side] material arrays, which the batcher skips: split them first
+  splitMultiMaterialMeshes(hitsRadioMain.group, dynamicSubtrees);
   for (const zone of culledBuildingZones) {
     const excludeList =
       zone.group === unikomBuildings.group
@@ -5761,6 +5771,9 @@ export function buildDagoToUnikomStreetCorridor(
         batchNamePrefix: `${zone.name}Batch`,
         // Merge color/roughness/metalness-only material variants into shared draw calls (identical shading)
         mergeByColor: true,
+        // Window glass, see-through signs and decals of one building share a draw call per material as well
+        includeTransparent: true,
+        transparentGlassRenderOrder: 2,
       })
     );
   }
@@ -6009,6 +6022,11 @@ export function buildDagoToUnikomStreetCorridor(
         const limit = child.visible ? maxDistZ + 5 : maxDistZ;
         const near = !farEastWestFromDu && Math.abs(child.position.z - pz) <= limit;
         if (child.visible !== near) child.visible = near;
+      }
+      {
+        const limit = radenPatahBikesGroup.visible ? maxDistZ + 5 : maxDistZ;
+        const near = !farEastWestFromDu && pz >= curbsideBikesMinZ - limit && pz <= curbsideBikesMaxZ + limit;
+        if (radenPatahBikesGroup.visible !== near) radenPatahBikesGroup.visible = near;
       }
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         const child = duTrafficGroup.children[i];

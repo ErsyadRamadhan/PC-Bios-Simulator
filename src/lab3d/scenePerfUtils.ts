@@ -17,6 +17,13 @@ export interface StaticBatchOptions {
   /** When true, also normalize/bake transparent materials into root-local space (grouped by material & renderOrder) */
   includeTransparent?: boolean;
   /**
+   * With `includeTransparent`: render order given to merged batches of untextured transparent materials (window
+   * glass). A merged batch is depth-sorted as ONE object by its centre, so glass from the far side of a building
+   * could otherwise be drawn before a see-through poster or decal that sits behind the near glass and hide it.
+   * Drawing glass after the other transparent objects keeps everything behind it visible.
+   */
+  transparentGlassRenderOrder?: number;
+  /**
    * Opt-in: additionally merge opaque materials that are identical in every property EXCEPT `color` into one draw call.
    * Each source mesh's linear `material.color` is baked into a per-vertex `color` attribute and the batch uses a white
    * clone with `vertexColors: true`, so the shaded result is identical (diffuse = white * map * vColor).
@@ -342,6 +349,86 @@ export function expandMultiMaterialMeshes(root: THREE.Object3D): ExpandMultiMate
 }
 
 /**
+ * Replaces every unnamed multi-material leaf mesh under `root` (e.g. extruded 3D letters with separate face and
+ * side materials) by one single-material mesh per material, at the same place in the scene graph. The result looks
+ * identical but can then be merged by `batchStaticMeshes`, which skips multi-material meshes.
+ * Returns the number of meshes that were split.
+ */
+export function splitMultiMaterialMeshes(root: THREE.Object3D, excludeSubtrees: Iterable<THREE.Object3D> = []): number {
+  const excluded = new Set<THREE.Object3D>(excludeSubtrees);
+  const targets: THREE.Mesh[] = [];
+  const walk = (node: THREE.Object3D) => {
+    if (excluded.has(node)) return;
+    if (
+      node instanceof THREE.Mesh &&
+      !(node instanceof THREE.InstancedMesh) &&
+      !(node instanceof THREE.SkinnedMesh) &&
+      Array.isArray(node.material) &&
+      !node.name &&
+      node.children.length === 0 &&
+      !node.userData?.part &&
+      !node.userData?.noBatch
+    ) {
+      targets.push(node);
+      return;
+    }
+    for (let i = 0; i < node.children.length; i += 1) walk(node.children[i]);
+  };
+  walk(root);
+
+  let split = 0;
+  for (const mesh of targets) {
+    const materials = mesh.material as THREE.Material[];
+    const parent = mesh.parent;
+    const flat = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+    const groups = flat.groups;
+    if (!parent || groups.length === 0) {
+      if (flat !== mesh.geometry) flat.dispose();
+      continue;
+    }
+    const attrNames = Object.keys(flat.attributes);
+    const byMaterial = new Map<number, Array<{ start: number; count: number }>>();
+    for (const g of groups) {
+      const idx = g.materialIndex ?? 0;
+      const list = byMaterial.get(idx);
+      if (list) list.push({ start: g.start, count: g.count });
+      else byMaterial.set(idx, [{ start: g.start, count: g.count }]);
+    }
+    for (const [materialIndex, ranges] of byMaterial) {
+      const material = materials[materialIndex];
+      if (!material) continue;
+      const total = ranges.reduce((sum, r) => sum + r.count, 0);
+      const part = new THREE.BufferGeometry();
+      for (const name of attrNames) {
+        const src = toFloat32Attribute(flat.getAttribute(name));
+        const out = new Float32Array(total * src.itemSize);
+        let offset = 0;
+        for (const r of ranges) {
+          const slice = (src.array as Float32Array).subarray(r.start * src.itemSize, (r.start + r.count) * src.itemSize);
+          out.set(slice, offset);
+          offset += slice.length;
+        }
+        part.setAttribute(name, new THREE.BufferAttribute(out, src.itemSize));
+      }
+      const piece = new THREE.Mesh(part, material);
+      piece.position.copy(mesh.position);
+      piece.quaternion.copy(mesh.quaternion);
+      piece.scale.copy(mesh.scale);
+      piece.castShadow = mesh.castShadow;
+      piece.receiveShadow = mesh.receiveShadow;
+      piece.renderOrder = mesh.renderOrder;
+      piece.visible = mesh.visible;
+      piece.frustumCulled = mesh.frustumCulled;
+      parent.add(piece);
+    }
+    parent.remove(mesh);
+    if (flat !== mesh.geometry) flat.dispose();
+    split += 1;
+  }
+  return split;
+}
+
+/**
  * Merges static unnamed leaf meshes sharing the same Material & shadow flags inside `root`
  * into single GPU-batched draw calls using BufferGeometryUtils.mergeGeometries.
  * Preserves all named objects, interactables, dynamic subtrees, SkinnedMeshes, InstancedMeshes,
@@ -482,6 +569,14 @@ export function batchStaticMeshes(
     batchMesh.castShadow = bucket.castShadow;
     batchMesh.receiveShadow = bucket.receiveShadow;
     batchMesh.renderOrder = bucket.renderOrder;
+    if (
+      options.transparentGlassRenderOrder !== undefined &&
+      bucket.material.transparent &&
+      !bucket.needsUv &&
+      bucket.renderOrder === 0
+    ) {
+      batchMesh.renderOrder = options.transparentGlassRenderOrder;
+    }
     batchMesh.matrixAutoUpdate = false;
     batchMesh.updateMatrix();
     root.add(batchMesh);

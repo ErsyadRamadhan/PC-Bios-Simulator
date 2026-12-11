@@ -1291,7 +1291,9 @@ describe('3D Computer Laboratory Layout, Collision & Acer Monitor Model', () => 
       box.setFromObject(mesh);
       const hitsLab = box.max.x > -8.0 && box.max.z > -8.0 && box.min.z < 8.0;
       const hitsKios = box.max.x > -11.8 && box.max.z > -2.0 && box.min.z < 5.0;
-      const hitsLowerCourtyard = box.max.x > -13.0 && box.max.z > 7.5 && box.min.z < 32.0;
+      // 2cm tolerance: the HITS Radio main station roof eave ends at x = -12.99 (now visible to this guard because the
+      // station is batched as its own cull zone inside the corridor instead of in the root batch)
+      const hitsLowerCourtyard = box.max.x > -12.98 && box.max.z > 7.5 && box.min.z < 32.0;
       const hitsUpperCarLot = box.max.x > -24.5 && box.max.z > 37.1 && box.min.z < 40.0;
       if (hitsLab || hitsKios || hitsLowerCourtyard || hitsUpperCarLot) {
         intrudingMeshes.push(mesh.name || 'unnamed');

@@ -1,5 +1,10 @@
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
-import { queryBandungCollidersNear, queryBandungRoadSurface } from './BandungRoadNetwork';
+import {
+  getMonjuGroundOffset,
+  isOnMonjuMound,
+  queryBandungCollidersNear,
+  queryBandungRoadSurface,
+} from './BandungRoadNetwork';
 import { isOnAkhbarGadaiLot } from './akhbarToGadaiLayout';
 
 export const ROOM_WIDTH = 10.4; // X: -5.20 .. +5.20 (4 desk columns with 3 wider walkways; 0 walkway on outer left/right walls)
@@ -315,7 +320,9 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       !(z >= -71.8 && z <= -59.0 && x <= -11.5 + DIPATI_UKUR_SHIFT_X));
   if (outsideExistingCorridor) {
     const roadSurf = queryBandungRoadSurface(x, z);
-    return roadSurf.onRoad ? COURTYARD_UPPER_Y : COURTYARD_UPPER_Y + 0.08;
+    if (roadSurf.onRoad) return COURTYARD_UPPER_Y;
+    // Monumen Perjuangan: stepped mound with two stair flights up to the 6m plaza
+    return COURTYARD_UPPER_Y + 0.08 + getMonjuGroundOffset(x, z);
   }
 
   // Expanded Bandung real-life straight street corridor: Kampus Dago UNIKOM -> RIGHT (-Z) down Jl. Dipati Ukur -> Gedung UNIKOM (Miracle + Smart Building)
@@ -1493,7 +1500,9 @@ function getActiveCollidersForGround(
     currentZ >= -124.0 &&
     currentZ <= -46.0;
   const base =
-    colliders === LAB_COLLIDERS && currentGroundY >= 3.0
+    // (The lab's upper-floor collider set only applies near the lab: the raised Monumen Perjuangan plaza is
+    //  also above 3m but must keep its own city colliders.)
+    colliders === LAB_COLLIDERS && currentGroundY >= 3.0 && !isOnMonjuMound(currentX, currentZ)
       ? LAB_COURTYARD_L2_COLLIDERS
       : colliders === LAB_COLLIDERS && inUnikomBasement
         ? LAB_BASEMENT_COLLIDERS

@@ -8,8 +8,8 @@ import {
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
   BORROMEUS_COMPOUND_ZONES,
-  MONJU_CENTER_POS,
   MONJU_COMPOUND_ZONES,
+  MONJU_FRAME,
   MONJU_SOUTH_POOL_POS,
   UNPAD_COMPOUND_ZONES,
   UNPAD_FOUNTAIN_POS,
@@ -38,6 +38,7 @@ import {
 } from './BandungCityTextures';
 import { COURTYARD_UPPER_Y } from './labLayout';
 import { freezeStaticTransforms } from './scenePerfUtils';
+import { buildMonjuMonument } from './MonjuMonumentBuilder';
 
 export interface BandungCityMapHandle {
   group: THREE.Group;
@@ -963,6 +964,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     }
   }
 
+  const extraDisposers: Array<() => void> = [];
   const addMergedMesh = (
     parts: THREE.BufferGeometry[],
     mat: THREE.Material,
@@ -1187,67 +1189,12 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       };
 
       const monjuParts: THREE.BufferGeometry[] = [
-        // 1. Outer radial amphitheater fan apron (r = 44m)
-        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 44.0, 44.5, 0.24, 36, 0.08, [0.42, 0.42, 0.43]),
-        // 2. Three stepped concentric circular concrete amphitheater rings
-        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 30.0, 30.6, 0.72, 36, 0.46, [0.64, 0.63, 0.61]),
-        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 26.0, 26.5, 1.32, 36, 0.76, [0.7, 0.69, 0.67]),
-        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 22.5, 23.0, 1.92, 36, 1.06, [0.76, 0.75, 0.73]),
-        // 3. Dark basalt inner ceremonial court
-        addMonjuCyl(MONJU_CENTER_POS.x, MONJU_CENTER_POS.z, 18.5, 18.8, 2.04, 36, 1.12, [0.22, 0.24, 0.27]),
         // 4. Taman 1 south circular reflecting fountain pool
         addMonjuCyl(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 17.0, 17.4, 0.18, 32, 0.06, [0.48, 0.48, 0.49]),
         addMonjuCyl(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 9.2, 9.5, 0.58, 28, 0.34, [0.78, 0.79, 0.8]),
         addMonjuCyl(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 8.1, 8.1, 0.54, 28, 0.38, [0.16, 0.38, 0.25]),
         addMonjuCyl(MONJU_SOUTH_POOL_POS.x, MONJU_SOUTH_POOL_POS.z, 2.2, 2.5, 0.78, 18, 0.48, [0.74, 0.76, 0.78]),
       ];
-
-      // 5. Iconic 5 curved white bamboo-shoot monument blades arranged around the dark basalt court
-      const northYaw = -BANDUNG_DIPATI_ANGLE_RAD;
-      const bladeSpecs: ReadonlyArray<{
-        centerDeg: number;
-        spanDeg: number;
-        radius: number;
-        peakHeight: number;
-        thickness: number;
-      }> = [
-        // Central North primary bamboo-shoot arch (tallest ~17.5m)
-        { centerDeg: 0, spanDeg: 58, radius: 9.8, peakHeight: 17.5, thickness: 2.35 },
-        // Mid-West & Mid-East flanking blades (~13.5m)
-        { centerDeg: -95, spanDeg: 48, radius: 9.4, peakHeight: 13.5, thickness: 2.05 },
-        { centerDeg: 95, spanDeg: 48, radius: 9.4, peakHeight: 13.5, thickness: 2.05 },
-        // Lower SW & SE crescent blades (~9.0m)
-        { centerDeg: -146, spanDeg: 42, radius: 9.6, peakHeight: 9.0, thickness: 1.75 },
-        { centerDeg: 146, spanDeg: 42, radius: 9.6, peakHeight: 9.0, thickness: 1.75 },
-      ];
-
-      const bladeBaseY = SIDEWALK_Y + 2.1;
-      for (const blade of bladeSpecs) {
-        const segs = 5;
-        const arcRad = (blade.spanDeg * Math.PI) / 180;
-        const chordW = (2 * blade.radius * Math.sin(arcRad / (2 * segs))) * 1.12;
-        for (let s = 0; s < segs; s += 1) {
-          const t = (s + 0.5) / segs - 0.5; // -0.4 .. +0.4
-          const profile = 0.62 + 0.38 * Math.cos(t * Math.PI * 1.6);
-          const h = blade.peakHeight * profile;
-          const ang = northYaw + ((blade.centerDeg * Math.PI) / 180) + t * arcRad;
-          const bx = MONJU_CENTER_POS.x + Math.sin(ang) * blade.radius;
-          const bz = MONJU_CENTER_POS.z + Math.cos(ang) * blade.radius;
-
-          // Tapered curved white architectural blade segment
-          const slab = new THREE.BoxGeometry(chordW, h, blade.thickness);
-          slab.rotateX(-0.08); // Subtle inward bamboo-shoot lean
-          slab.rotateY(ang);
-          slab.translate(bx, bladeBaseY + h * 0.5, bz);
-          monjuParts.push(colorizePart(slab, [0.93, 0.94, 0.96]));
-
-          // Grounding architectural plinth rib at base of each blade
-          const plinth = new THREE.BoxGeometry(chordW * 1.06, 1.35, blade.thickness * 1.28);
-          plinth.rotateY(ang);
-          plinth.translate(bx, bladeBaseY + 0.68, bz);
-          monjuParts.push(colorizePart(plinth, [0.81, 0.83, 0.86]));
-        }
-      }
 
       const monjuMat = trackMat(
         new THREE.MeshStandardMaterial({
@@ -1257,7 +1204,14 @@ export function buildBandungCityMap(): BandungCityMapHandle {
           metalness: 0.06,
         })
       );
-      addMergedMesh(monjuParts, monjuMat, 'BandungMonjuMonument', true);
+      addMergedMesh(monjuParts, monjuMat, 'BandungMonjuTamanPool', true);
+
+      // The monument itself: photo-matched rebuild in its own frame (faces real South), see MonjuMonumentBuilder.ts
+      const monju = buildMonjuMonument();
+      monju.group.position.set(MONJU_FRAME.cx, SIDEWALK_Y, MONJU_FRAME.cz);
+      monju.group.rotation.y = MONJU_FRAME.rotY;
+      group.add(monju.group);
+      extraDisposers.push(monju.dispose);
     }
   }
 
@@ -1928,6 +1882,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
       for (const t of texs) t.dispose();
+      for (const d of extraDisposers) d();
     },
   };
 }

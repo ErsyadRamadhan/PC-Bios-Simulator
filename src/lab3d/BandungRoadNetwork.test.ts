@@ -602,9 +602,10 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     );
     expect(intruders).toEqual([]);
 
-    // Solid monument core podium collider exists around MONJU_CENTER_POS
-    const coreCol = BANDUNG_CITY_COLLIDERS.find((c) => c.id === 'col-monju-monument-core');
-    expect(coreCol).toBeDefined();
+    // The monument's walls (wings, blades, Garuda wall, museum ring) are solid; the mound itself is walkable
+    const monjuCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-monju-'));
+    expect(monjuCols.length).toBeGreaterThan(100);
+    expect(monjuCols.some((c) => c.id.startsWith('col-monju-garuda-wall-'))).toBe(true);
 
     // Compound site zones & 3D merged monument + instanced street sign poles exist cleanly
     expect(MONJU_COMPOUND_ZONES.length).toBe(7);

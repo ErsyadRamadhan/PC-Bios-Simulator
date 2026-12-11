@@ -5,6 +5,7 @@ import {
   OSM_DU_KIND_CODES,
 } from './bandungOsmDipatiUkurData';
 import { AKHBAR_GADAI_COLLIDERS } from './akhbarToGadaiLayout';
+import { MONJU_COLLIDER_SQUARES, MONJU_PLAN, monjuLocalGroundOffset } from './monjuLayout';
 
 export interface BandungAabb2D {
   id: string;
@@ -1042,6 +1043,44 @@ export const MONJU_SOUTH_POOL_POS: BandungPoint2D = pxToGame(407, 626);
 export function isPointInsideAkhbarToIthbStrip(x: number, z: number): boolean {
   if (z > -252.5 || z < -371.5) return false;
   if (z >= -282.5) {
+/**
+ * Monument frame of MONJU in game space: plaza centre plus the unit vectors of real East and real South.
+ * The monument faces real South (towards Gedung Sate); `rotY` turns a builder frame with +X = East, +Z = South.
+ */
+export const MONJU_FRAME = {
+  cx: MONJU_CENTER_POS.x,
+  cz: MONJU_CENTER_POS.z,
+  eastX: -Math.cos(BANDUNG_DIPATI_ANGLE_RAD),
+  eastZ: -Math.sin(BANDUNG_DIPATI_ANGLE_RAD),
+  southX: Math.sin(BANDUNG_DIPATI_ANGLE_RAD),
+  southZ: -Math.cos(BANDUNG_DIPATI_ANGLE_RAD),
+  rotY: Math.PI - BANDUNG_DIPATI_ANGLE_RAD,
+} as const;
+
+/** World (x, z) -> metres East / South of the MONJU plaza centre. */
+export function worldToMonjuLocal(x: number, z: number): { e: number; s: number } {
+  const dx = x - MONJU_FRAME.cx;
+  const dz = z - MONJU_FRAME.cz;
+  return {
+    e: dx * MONJU_FRAME.eastX + dz * MONJU_FRAME.eastZ,
+    s: dx * MONJU_FRAME.southX + dz * MONJU_FRAME.southZ,
+  };
+}
+
+/** True on the stepped MONJU mound (plaza, stairs, terrace, museum ring). */
+export function isOnMonjuMound(x: number, z: number): boolean {
+  const dx = x - MONJU_FRAME.cx;
+  const dz = z - MONJU_FRAME.cz;
+  return dx * dx + dz * dz <= (MONJU_PLAN.lowerStairR + 1.5) * (MONJU_PLAN.lowerStairR + 1.5);
+}
+
+/** Walkable height above the sidewalk datum on the MONJU mound (0 everywhere else). */
+export function getMonjuGroundOffset(x: number, z: number): number {
+  if (!isOnMonjuMound(x, z)) return 0;
+  const { e, s } = worldToMonjuLocal(x, z);
+  return monjuLocalGroundOffset(e, s);
+}
+
     return x >= -74.0 && x <= -47.0;
   }
   const a = BANDUNG_NODES.DU_BETUAH_S;
@@ -1767,34 +1806,18 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     }
   }
 
-  // 3. Solid monument core podium collider at Monumen Perjuangan center (verified clear of all roads)
-  {
-    const halfCore = 16.5;
-    const minX = MONJU_CENTER_POS.x - halfCore;
-    const maxX = MONJU_CENTER_POS.x + halfCore;
-    const minZ = MONJU_CENTER_POS.z - halfCore;
-    const maxZ = MONJU_CENTER_POS.z + halfCore;
-    const corners: Array<[number, number]> = [
-      [minX, minZ],
-      [maxX, minZ],
-      [maxX, maxZ],
-      [minX, maxZ],
-      [MONJU_CENTER_POS.x, MONJU_CENTER_POS.z],
-    ];
-    if (
-      corners.every(
-        ([px, pz]) =>
-          !isPointInsideExistingDetailedZone(px, pz) && isPointClearOfAllRoads(px, pz, 0.6)
-      )
-    ) {
-      cols.push({
-        id: 'col-monju-monument-core',
-        minX,
-        maxX,
-        minZ,
-        maxZ,
-      });
-    }
+  // 3. Monumen Perjuangan: wing walls, blades, Garuda wall, museum ring and stair cheeks as small squares
+  //    (the mound itself is walkable: see getMonjuGroundOffset)
+  for (const sq of MONJU_COLLIDER_SQUARES) {
+    const wx = MONJU_FRAME.cx + sq.e * MONJU_FRAME.eastX + sq.s * MONJU_FRAME.southX;
+    const wz = MONJU_FRAME.cz + sq.e * MONJU_FRAME.eastZ + sq.s * MONJU_FRAME.southZ;
+    cols.push({
+      id: `col-monju-${sq.id}`,
+      minX: wx - sq.half,
+      maxX: wx + sq.half,
+      minZ: wz - sq.half,
+      maxZ: wz + sq.half,
+    });
   }
 
   // 4. Solid building colliders for the 1:1 detailed Akhbar-to-ITHB strip (Es Teler 88 -> Gadai -> OXVA -> Pecenongan 78 -> ITHB)

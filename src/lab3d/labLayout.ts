@@ -6,6 +6,7 @@ import {
   queryBandungRoadSurface,
 } from './BandungRoadNetwork';
 import { isOnAkhbarGadaiLot } from './akhbarToGadaiLayout';
+import { KOST_NSP_SPAWN_SX } from './kostNspLayout';
 
 export const ROOM_WIDTH = 10.4; // X: -5.20 .. +5.20 (4 desk columns with 3 wider walkways; 0 walkway on outer left/right walls)
 export const ROOM_DEPTH = 14.8; // Z: -7.40 .. +7.40
@@ -686,6 +687,19 @@ export const SPAWN_POSE = {
   z: 5.9,
   yaw: 0,
   pitch: -0.06,
+} as const;
+
+/**
+ * Wake-up pose inside room 03 of Kost Premium NSP (behind the gang beside Harald Barbershop), facing the room door.
+ * The room, corridor and gang are at sidewalk level, so the way out to Jl. Dipati Ukur is one continuous walk.
+ * World coordinates; plan and colliders live in kostNspLayout.ts.
+ */
+export const KOST_NSP_SPAWN_POSE = {
+  x: KOST_NSP_SPAWN_SX.sx + DIPATI_UKUR_SHIFT_X,
+  y: COURTYARD_UPPER_Y + 0.08 + PLAYER_EYE_HEIGHT,
+  z: KOST_NSP_SPAWN_SX.z,
+  yaw: KOST_NSP_SPAWN_SX.yawFacingDoor,
+  pitch: -0.04,
 } as const;
 
 export const DESK_WIDTH = 1.4;

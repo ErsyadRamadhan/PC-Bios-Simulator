@@ -28,6 +28,7 @@ import {
   BANDUNG_LANDMARKS,
   BANDUNG_NODES,
   BANDUNG_ROADS,
+  BORROMEUS_COMPOUND_ZONES,
   computeGpsTurnDirection,
   computeRouteLengthMeters,
   findShortestRoadRoute,
@@ -645,6 +646,24 @@ function drawLabWorldLayer(
   const sx = DIPATI_UKUR_SHIFT_X;
 
   // 0. Expanded Real-Life Bandung Dago-Dipati Ukur Monochrome GTA V City Blocks & Road Network
+  // Subtle RS Santo Borromeus hospital compound site plan (parking aprons & inner gardens)
+  for (let i = 0; i < BORROMEUS_COMPOUND_ZONES.length; i += 1) {
+    const z = BORROMEUS_COMPOUND_ZONES[i];
+    if (
+      cull &&
+      (Math.abs(z.cx - cull.x) > cull.radius + z.width ||
+        Math.abs(z.cz - cull.z) > cull.radius + z.depth)
+    ) {
+      continue;
+    }
+    ctx.save();
+    ctx.translate(z.cx, z.cz);
+    ctx.rotate(-z.rotY);
+    ctx.fillStyle = z.kind === 'PARKING' ? '#1e2022' : '#232924';
+    ctx.fillRect(-z.width * 0.5, -z.depth * 0.5, z.width, z.depth);
+    ctx.restore();
+  }
+
   for (let i = 0; i < BANDUNG_DUMMY_BUILDINGS.length; i += 1) {
     const b = BANDUNG_DUMMY_BUILDINGS[i];
     if (

@@ -179,7 +179,7 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   JUANDA_RP: makeNode('JUANDA_RP', pxToGame(64, 220)),
   JUANDA_MULTATULI: makeNode('JUANDA_MULTATULI', pxToGame(54, 326)),
   JUANDA_TU: makeNode('JUANDA_TU', pxToGame(44, 434), 'Simpang Teuku Umar'),
-  JUANDA_BORROMEUS: makeNode('JUANDA_BORROMEUS', pxToGame(30, 576), 'RS Santo Borromeus'),
+  JUANDA_BORROMEUS: makeNode('JUANDA_BORROMEUS', pxToGame(34, 544), 'RS Santo Borromeus'),
   JUANDA_HASANUDIN: makeNode('JUANDA_HASANUDIN', pxToGame(24, 652), 'Simpang Hasanudin'),
   JUANDA_SEL_MID: makeNode('JUANDA_SEL_MID', pxToGame(18, 760)),
   SIMPANG_DU_SEL: makeNode('SIMPANG_DU_SEL', pxToGame(12, 916), 'Simpang Dipati Ukur Selatan'),
@@ -213,7 +213,7 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
   RP_TEUKU_UMAR: makeNode('RP_TEUKU_UMAR', pxToGame(122, 436)),
   TU_MID_W: makeNode('TU_MID_W', pxToGame(178, 444)),
   TU_ANGKASA: makeNode('TU_ANGKASA', pxToGame(230, 454)),
-  SURYA_BORROMEUS: makeNode('SURYA_BORROMEUS', pxToGame(116, 576)),
+  SURYA_BORROMEUS: makeNode('SURYA_BORROMEUS', pxToGame(117, 544)),
   KYAI_GEDE_N: makeNode('KYAI_GEDE_N', pxToGame(94, 652)),
   KYAI_GEDE_MID: makeNode('KYAI_GEDE_MID', pxToGame(96, 760)),
   SURYA_HASANUDIN: makeNode('SURYA_HASANUDIN', pxToGame(112, 652)),
@@ -596,7 +596,7 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
   },
   {
     id: 'rs-borromeus',
-    ...pxToGame(74, 574),
+    ...pxToGame(74, 602),
     label: 'RS',
     title: 'RS Santo Borromeus',
     subtitle: 'Rumah Sakit Jl. Ir. H. Juanda No. 100',
@@ -865,10 +865,70 @@ export interface BandungDummyBuilding {
   colorHex: number;
   roofHex: number;
   kind: BandungDummyBuildingKind;
+  /** Optional explicit roof archetype override (e.g. heritage maroon hipped roofs on RS Santo Borromeus) */
+  roofStyle?: 'HIPPED' | 'FLAT';
   label?: string;
   /** 'OSM' = real footprint (position, size, orientation) from OpenStreetMap; undefined = procedural filler */
   source?: 'OSM';
 }
+
+// ============================================================================
+// RS SANTO BORROMEUS SATELLITE COMPOUND MAPPING (Jl. Ir. H. Juanda x Jl. Hasanudin x Jl. Surya Kencana)
+// ============================================================================
+export const BORROMEUS_COMPOUND_BOUNDS_PX = {
+  minPx: 32,
+  maxPx: 112,
+  minPy: 546,
+  maxPy: 649,
+} as const;
+
+export function isPointInsideBorromeusCompound(x: number, z: number): boolean {
+  const { mx, mz } = worldToNorthUpMap(x, z);
+  const px = ANCHOR_UNIKOM_PX + mx / BANDUNG_MAP_SCALE_M_PER_PX;
+  const py = ANCHOR_UNIKOM_PY + mz / BANDUNG_MAP_SCALE_M_PER_PX;
+  return (
+    px >= BORROMEUS_COMPOUND_BOUNDS_PX.minPx &&
+    px <= BORROMEUS_COMPOUND_BOUNDS_PX.maxPx &&
+    py >= BORROMEUS_COMPOUND_BOUNDS_PX.minPy &&
+    py <= BORROMEUS_COMPOUND_BOUNDS_PX.maxPy
+  );
+}
+
+export interface BorromeusCompoundZone {
+  id: string;
+  kind: 'PARKING' | 'GARDEN';
+  cx: number;
+  cz: number;
+  width: number;
+  depth: number;
+  rotY: number;
+}
+
+export const BORROMEUS_COMPOUND_ZONES: readonly BorromeusCompoundZone[] = (() => {
+  const rotY = -BANDUNG_DIPATI_ANGLE_RAD;
+  const mk = (
+    id: string,
+    kind: 'PARKING' | 'GARDEN',
+    px: number,
+    py: number,
+    width: number,
+    depth: number
+  ): BorromeusCompoundZone => {
+    const pt = pxToGame(px, py);
+    return { id, kind, cx: pt.x, cz: pt.z, width, depth, rotY };
+  };
+  return [
+    // Paved internal hospital parking & circulation aprons
+    mk('borromeus-west-drive', 'PARKING', 42.5, 597.5, 17.5, 144),
+    mk('borromeus-south-forecourt', 'PARKING', 69.5, 639.8, 98, 15.5),
+    mk('borromeus-east-drive', 'PARKING', 98.5, 598.0, 10.5, 138),
+    mk('borromeus-central-parking', 'PARKING', 49.5, 610.0, 16, 36),
+    // Inner courtyard gardens & lush Surya Kencana east tree belt
+    mk('borromeus-north-garden', 'GARDEN', 58.0, 556.0, 34, 14),
+    mk('borromeus-inner-courtyard', 'GARDEN', 78.5, 581.5, 50, 16),
+    mk('borromeus-east-trees-strip', 'GARDEN', 104.2, 597.5, 8.5, 144),
+  ];
+})();
 
 /** Game node chain of the whole Jl. Dipati Ukur centreline, North (Simpang Dago) -> South (Juanda South). */
 const DIPATI_UKUR_FULL_NODE_CHAIN: readonly BandungNodeId[] = [
@@ -1054,35 +1114,94 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
     }
   }
 
-  const bormeCenter = pxToGame(74, 574);
-  const bormeCandidates: Array<Omit<BandungDummyBuilding, 'id'>> = [
-    {
-      cx: bormeCenter.x,
-      cz: bormeCenter.z,
-      width: 30,
-      depth: 22,
-      height: 18.0,
-      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
-      colorHex: 0xf1f5f9,
-      roofHex: 0x475569,
+  // RS Santo Borromeus — 1:1 Google Maps Satellite Floorplan Blockout (10 wings/pavilions)
+  const bormeRotY = -BANDUNG_DIPATI_ANGLE_RAD;
+  const mkBorme = (
+    id: string,
+    px: number,
+    py: number,
+    width: number,
+    depth: number,
+    height: number,
+    roofStyle: 'HIPPED' | 'FLAT',
+    colorHex: number,
+    roofHex: number,
+    label?: string
+  ): BandungDummyBuilding => {
+    const pt = pxToGame(px, py);
+    return {
+      id,
+      cx: pt.x,
+      cz: pt.z,
+      width,
+      depth,
+      height,
+      rotY: bormeRotY,
+      colorHex,
+      roofHex,
       kind: 'HOSPITAL',
-      label: 'RS SANTO BORROMEUS',
-    },
-    {
-      cx: bormeCenter.x + 12,
-      cz: bormeCenter.z + 36,
-      width: 24,
-      depth: 16,
-      height: 14.0,
-      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
-      colorHex: 0xe2e8f0,
-      roofHex: 0x475569,
-      kind: 'HOSPITAL',
-    },
+      roofStyle,
+      ...(label ? { label } : {}),
+    };
+  };
+  const bormeBuildings: readonly BandungDummyBuilding[] = [
+    // 1. NE Glazed Skylight Atrium & North Entry Pavilion
+    mkBorme('borromeus-north-atrium', 78, 555, 24, 10, 9.5, 'FLAT', 0xeef2f6, 0x94a3b8),
+    // 2. Gedung Yosef / Maria Modern North Tower (flat concrete deck + twin recessed terracotta roofs)
+    mkBorme('borromeus-yosef-tower', 74, 569, 72, 22, 22.0, 'FLAT', 0xf1f5f9, 0x64748b),
+    // 3. SW Terracotta Annex Pavilion tucked under North Tower
+    mkBorme('borromeus-nw-pavilion', 56, 581, 14, 11, 8.5, 'HIPPED', 0xebe6dc, 0x7c3a2d),
+    // 4. Borromeus Children Medical Center (wide mid-west maroon-brown hipped wing)
+    mkBorme(
+      'borromeus-children-center',
+      59,
+      593,
+      48,
+      19,
+      14.5,
+      'HIPPED',
+      0xf1f5f9,
+      0x5c342e,
+      'BORROMEUS CHILDREN MEDICAL CENTER'
+    ),
+    // 5. Central Elevator / Skybridge Connector Core
+    mkBorme('borromeus-central-connector', 77, 592, 8, 15, 16.0, 'FLAT', 0xe2e8f0, 0x64748b),
+    // 6. Mid-East Heritage Wing (Gedung Carolus)
+    mkBorme('borromeus-mid-east-wing', 89, 594, 24, 18, 12.5, 'HIPPED', 0xece8e0, 0x5c342e),
+    // 7. Saint Borromeus Hospital Central Core (Gedung Lukas)
+    mkBorme('borromeus-central-hospital', 67, 609, 38, 18, 16.5, 'HIPPED', 0xf1f5f9, 0x5c342e),
+    // 8. East Chapel & Nursing Wing
+    mkBorme('borromeus-chapel-east', 91, 609, 21, 13, 10.5, 'HIPPED', 0xeee9df, 0x6b3a30),
+    // 9. Iconic Heritage Main South Building facing Jl. Hasanudin (maroon hipped roof + 3 rooftop lightwells)
+    mkBorme(
+      'borromeus-main-heritage-south',
+      71,
+      628,
+      76,
+      23,
+      14.0,
+      'HIPPED',
+      0xf4f1ea,
+      0x5c342e,
+      'RS SANTO BORROMEUS'
+    ),
+    // 10. SW Corner Pos Satpam / Gatehouse near Jl. Juanda x Jl. Hasanudin
+    mkBorme('borromeus-sw-gatehouse', 39, 640, 11, 7, 4.6, 'FLAT', 0xe5e7eb, 0x64748b),
   ];
-  for (const c of bormeCandidates) {
-    if (isFootprintValid(c.cx, c.cz, c.width, c.depth, c.rotY, out, 2.2)) {
-      out.push({ ...c, id: `dummy-borromeus-${++seq}` });
+  for (const b of bormeBuildings) {
+    const pts = getFootprintSamplePoints(b.cx, b.cz, b.width, b.depth, b.rotY);
+    let clear = true;
+    for (let p = 0; p < pts.length; p += 1) {
+      if (
+        isPointInsideExistingDetailedZone(pts[p][0], pts[p][1]) ||
+        !isPointClearOfAllRoads(pts[p][0], pts[p][1], 1.4)
+      ) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) {
+      out.push(b);
     }
   }
 
@@ -1214,6 +1333,7 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         const cx = baseX + seg.normX * side * offset;
         const cz = baseZ + seg.normZ * side * offset;
 
+        if (isPointInsideBorromeusCompound(cx, cz)) continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
 
         const colorHex = DUMMY_WALL_PALETTE[Math.floor(rng() * DUMMY_WALL_PALETTE.length)];
@@ -1250,36 +1370,53 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
     }
   }
 
-  // 2. Conservative inscribed AABBs for every dummy building (verified strictly clear of all roads!)
+  // 2. Conservative inscribed AABBs for every dummy building (tiled along long axis for elongated wings, verified strictly clear of all roads!)
   for (const b of BANDUNG_DUMMY_BUILDINGS) {
-    // Use inscribed radius so rotated rectangular buildings NEVER protrude into adjacent diagonal roads
-    const halfInscribed = Math.max(2.0, Math.min(b.width, b.depth) * 0.44);
-    const minX = b.cx - halfInscribed;
-    const maxX = b.cx + halfInscribed;
-    const minZ = b.cz - halfInscribed;
-    const maxZ = b.cz + halfInscribed;
-    const corners: Array<[number, number]> = [
-      [minX, minZ],
-      [maxX, minZ],
-      [maxX, maxZ],
-      [minX, maxZ],
-      [b.cx, b.cz],
-    ];
-    let safe = true;
-    for (const [px, pz] of corners) {
-      if (isPointInsideExistingDetailedZone(px, pz) || !isPointClearOfAllRoads(px, pz, 0.6)) {
-        safe = false;
-        break;
+    const shortDim = Math.min(b.width, b.depth);
+    const longDim = Math.max(b.width, b.depth);
+    const halfInscribed = Math.max(2.0, shortDim * 0.44);
+    const aspect = shortDim > 0.1 ? longDim / shortDim : 1;
+    const tileCount = aspect >= 1.6 ? Math.min(5, Math.max(2, Math.round(aspect))) : 1;
+    const cos = Math.cos(b.rotY);
+    const sin = Math.sin(b.rotY);
+    const alongWidth = b.width >= b.depth;
+    const span = Math.max(0, longDim - shortDim);
+
+    for (let ti = 0; ti < tileCount; ti += 1) {
+      const frac = tileCount === 1 ? 0 : ti / (tileCount - 1) - 0.5;
+      const offsetLocal = frac * span;
+      const lx = alongWidth ? offsetLocal : 0;
+      const lz = alongWidth ? 0 : offsetLocal;
+      const tcx = b.cx + lx * cos + lz * sin;
+      const tcz = b.cz - lx * sin + lz * cos;
+
+      const minX = tcx - halfInscribed;
+      const maxX = tcx + halfInscribed;
+      const minZ = tcz - halfInscribed;
+      const maxZ = tcz + halfInscribed;
+      const corners: Array<[number, number]> = [
+        [minX, minZ],
+        [maxX, minZ],
+        [maxX, maxZ],
+        [minX, maxZ],
+        [tcx, tcz],
+      ];
+      let safe = true;
+      for (const [px, pz] of corners) {
+        if (isPointInsideExistingDetailedZone(px, pz) || !isPointClearOfAllRoads(px, pz, 0.6)) {
+          safe = false;
+          break;
+        }
       }
-    }
-    if (safe) {
-      cols.push({
-        id: `col-${b.id}`,
-        minX,
-        maxX,
-        minZ,
-        maxZ,
-      });
+      if (safe) {
+        cols.push({
+          id: tileCount === 1 ? `col-${b.id}` : `col-${b.id}-${ti}`,
+          minX,
+          maxX,
+          minZ,
+          maxZ,
+        });
+      }
     }
   }
 

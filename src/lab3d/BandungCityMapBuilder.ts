@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  BANDUNG_DIPATI_ANGLE_RAD,
   BANDUNG_DUMMY_BUILDINGS,
   BANDUNG_NODES,
   BANDUNG_ROADBLOCKS,
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
+  BORROMEUS_COMPOUND_ZONES,
+  pxToGame,
   type BandungDummyBuilding,
   type BandungDummyBuildingKind,
   type BandungNodeId,
@@ -978,6 +981,108 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   addMergedMesh(sidewalkTopParts, sidewalkMat, 'BandungSidewalksMesh', true);
   addMergedMesh(sidewalkCurbParts, curbMat, 'BandungSidewalkCurbsMesh', true);
   addMergedMesh(yellowLineParts, yellowLineMat, 'BandungYellowMarkingsMesh', false);
+
+  // RS Santo Borromeus satellite site plan: paved parking/driveways + painted bays + inner courtyard gardens
+  {
+    const buildOrientedGroundSlab = (
+      cx: number,
+      cz: number,
+      width: number,
+      depth: number,
+      rotY: number,
+      y: number,
+      uvScale: number
+    ): THREE.BufferGeometry => {
+      const cos = Math.cos(rotY);
+      const sin = Math.sin(rotY);
+      const hw = width * 0.5;
+      const hd = depth * 0.5;
+      const toW = (lx: number, lz: number): [number, number] => [
+        cx + lx * cos + lz * sin,
+        cz - lx * sin + lz * cos,
+      ];
+      const [x0, z0] = toW(-hw, -hd);
+      const [x1, z1] = toW(hw, -hd);
+      const [x2, z2] = toW(hw, hd);
+      const [x3, z3] = toW(-hw, hd);
+      const uW = Math.max(0.5, width / uvScale);
+      const uD = Math.max(0.5, depth / uvScale);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(
+          [x0, y, z0, x3, y, z3, x2, y, z2, x0, y, z0, x2, y, z2, x1, y, z1],
+          3
+        )
+      );
+      geo.setAttribute(
+        'normal',
+        new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)
+      );
+      geo.setAttribute(
+        'uv',
+        new THREE.Float32BufferAttribute([0, 0, 0, uD, uW, uD, 0, 0, uW, uD, uW, 0], 2)
+      );
+      return geo;
+    };
+
+    const bormePavingParts: THREE.BufferGeometry[] = [];
+    const bormeGardenParts: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < BORROMEUS_COMPOUND_ZONES.length; i += 1) {
+      const zone = BORROMEUS_COMPOUND_ZONES[i];
+      if (zone.kind === 'PARKING') {
+        bormePavingParts.push(
+          buildOrientedGroundSlab(
+            zone.cx,
+            zone.cz,
+            zone.width,
+            zone.depth,
+            zone.rotY,
+            SIDEWALK_Y - 0.012,
+            10
+          )
+        );
+      } else {
+        bormeGardenParts.push(
+          buildOrientedGroundSlab(
+            zone.cx,
+            zone.cz,
+            zone.width,
+            zone.depth,
+            zone.rotY,
+            SIDEWALK_Y - 0.006,
+            8
+          )
+        );
+      }
+    }
+
+    // Crisp painted white parking bay lines along the West Juanda parking corridor & South Hasanudin forecourt
+    const bormeRot = -BANDUNG_DIPATI_ANGLE_RAD;
+    for (let py = 556; py <= 634; py += 2.6) {
+      const bay = pxToGame(40.2, py);
+      whiteLineParts.push(
+        buildOrientedGroundSlab(bay.x, bay.z, 4.6, 0.14, bormeRot, SIDEWALK_Y - 0.004, 2)
+      );
+    }
+    for (let px = 48; px <= 94; px += 2.6) {
+      const bay = pxToGame(px, 641.2);
+      whiteLineParts.push(
+        buildOrientedGroundSlab(bay.x, bay.z, 0.14, 4.6, bormeRot, SIDEWALK_Y - 0.004, 2)
+      );
+    }
+
+    addMergedMesh(bormePavingParts, asphaltMat, 'BandungBorromeusCompoundPaving', true);
+    const bormeGardenMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x4b6b3c,
+        roughness: 0.94,
+        metalness: 0.0,
+      })
+    );
+    addMergedMesh(bormeGardenParts, bormeGardenMat, 'BandungBorromeusCourtyardGardens', true);
+  }
+
   addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false);
 
   // =========================================================================
@@ -1023,14 +1128,67 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       const wallRgb: [number, number, number] = [tmpColor.r, tmpColor.g, tmpColor.b];
       appendArchitecturalBuildingWalls(wallBuffers[b.kind], b, BASE_GROUND_Y, wallRgb);
 
-      // Roof geometry by archetype: 3D hipped terracotta genteng for HOUSE & CAMPUS,
-      // concrete parapet deck + utility penthouse for RUKO, OFFICE, HOSPITAL
+      // Roof geometry by archetype (honoring explicit per-building roofStyle for RS Santo Borromeus)
       tmpColor.setHex(b.roofHex).lerp(white, 0.22);
       const roofRgb: [number, number, number] = [tmpColor.r, tmpColor.g, tmpColor.b];
-      const roofPeakY =
-        b.kind === 'HOUSE' || b.kind === 'CAMPUS'
-          ? appendHippedTerracottaRoof(hippedRoofBuf, b, BASE_GROUND_Y, roofRgb)
-          : appendFlatParapetRoof(flatRoofBuf, b, BASE_GROUND_Y, roofRgb);
+      const useHipped = b.roofStyle
+        ? b.roofStyle === 'HIPPED'
+        : b.kind === 'HOUSE' || b.kind === 'CAMPUS';
+      const roofPeakY = useHipped
+        ? appendHippedTerracottaRoof(hippedRoofBuf, b, BASE_GROUND_Y, roofRgb)
+        : appendFlatParapetRoof(flatRoofBuf, b, BASE_GROUND_Y, roofRgb);
+
+      // Signature RS Santo Borromeus satellite rooftop accents (merged into existing buffers = 0 extra draw calls!)
+      if (b.id === 'borromeus-yosef-tower') {
+        const cos = Math.cos(b.rotY);
+        const sin = Math.sin(b.rotY);
+        const insetRgb: [number, number, number] = [0.76, 0.39, 0.27];
+        for (const lx of [-18.5, 18.5]) {
+          appendHippedTerracottaRoof(
+            hippedRoofBuf,
+            {
+              ...b,
+              cx: b.cx + lx * cos,
+              cz: b.cz - lx * sin,
+              width: 24,
+              depth: 11,
+              height: b.height + 0.15,
+            },
+            BASE_GROUND_Y,
+            insetRgb
+          );
+        }
+      } else if (b.id === 'borromeus-main-heritage-south') {
+        const cos = Math.cos(b.rotY);
+        const sin = Math.sin(b.rotY);
+        const lightwellRgb: [number, number, number] = [0.92, 0.93, 0.94];
+        pushMetricBox(
+          trimBuf,
+          b.cx,
+          BASE_GROUND_Y + b.height + 0.4,
+          b.cz,
+          12,
+          2.6,
+          10,
+          b.rotY,
+          4.0,
+          lightwellRgb
+        );
+        for (const lx of [-24.5, 24.5]) {
+          pushMetricBox(
+            trimBuf,
+            b.cx + lx * cos,
+            BASE_GROUND_Y + b.height + 0.3,
+            b.cz - lx * sin,
+            7,
+            2.1,
+            6,
+            b.rotY,
+            4.0,
+            lightwellRgb
+          );
+        }
+      }
 
       // Ground stone plinth collar anchoring every building firmly to the parcel
       pushMetricBox(
@@ -1329,6 +1487,31 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         });
       }
     }
+  }
+
+  // Lush Bandung shade canopy lining RS Santo Borromeus east Surya Kencana border & south/north courtyard edges
+  for (let py = 553; py <= 642; py += 6.5) {
+    const eastTree = pxToGame(104.2, py);
+    treeTransforms.push({
+      x: eastTree.x,
+      z: eastTree.z,
+      scale: 1.08 + ((Math.abs(Math.round(py * 7)) % 5) * 0.06),
+    });
+  }
+  for (const [px, py] of [
+    [47, 556],
+    [56, 555],
+    [65, 557],
+    [70, 581],
+    [82, 582],
+    [92, 581],
+    [48, 643],
+    [64, 643],
+    [84, 643],
+    [96, 643],
+  ] as const) {
+    const pt = pxToGame(px, py);
+    treeTransforms.push({ x: pt.x, z: pt.z, scale: 0.96 });
   }
 
   const dummy = new THREE.Object3D();

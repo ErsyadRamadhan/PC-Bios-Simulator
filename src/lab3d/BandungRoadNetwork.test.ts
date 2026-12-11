@@ -8,10 +8,12 @@ import {
   BANDUNG_ROADBLOCKS,
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
+  BORROMEUS_COMPOUND_ZONES,
   computeGpsTurnDirection,
   computeRouteLengthMeters,
   findShortestRoadRoute,
   getBandungRoadZoneLabel,
+  isPointInsideBorromeusCompound,
   northUpMapToWorld,
   queryBandungCollidersNear,
   queryBandungRoadSurface,
@@ -487,5 +489,45 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     ).toBe('RIGHT');
     // Facing South (yaw = PI) while route heads North (-Z) -> UTURN
     expect(computeGpsTurnDirection([{ x: 0, z: 0 }, { x: 0, z: -50 }], Math.PI)).toBe('UTURN');
+  });
+
+  it('maps the full 10-building RS Santo Borromeus satellite compound with tiled colliders, zero filler intrusion, and site paving/garden meshes', () => {
+    const bormeBuildings = BANDUNG_DUMMY_BUILDINGS.filter((b) => b.id.startsWith('borromeus-'));
+    expect(bormeBuildings.length).toBe(10);
+    for (const b of bormeBuildings) {
+      expect(b.kind).toBe('HOSPITAL');
+      expect(isPointInsideBorromeusCompound(b.cx, b.cz)).toBe(true);
+    }
+
+    // Verify iconic landmarks & roof styles match the satellite photo
+    const southMain = bormeBuildings.find((b) => b.id === 'borromeus-main-heritage-south');
+    const childrenCenter = bormeBuildings.find((b) => b.id === 'borromeus-children-center');
+    const yosefTower = bormeBuildings.find((b) => b.id === 'borromeus-yosef-tower');
+    expect(southMain?.roofStyle).toBe('HIPPED');
+    expect(childrenCenter?.roofStyle).toBe('HIPPED');
+    expect(yosefTower?.roofStyle).toBe('FLAT');
+
+    // Zero procedural filler road buildings may spawn inside the Borromeus hospital grounds
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter(
+      (b) => !b.id.startsWith('borromeus-') && isPointInsideBorromeusCompound(b.cx, b.cz)
+    );
+    expect(intruders).toEqual([]);
+
+    // Elongated 76m South Main Building emits multiple tiled colliders covering its full width
+    const southCols = BANDUNG_CITY_COLLIDERS.filter((c) =>
+      c.id.startsWith('col-borromeus-main-heritage-south')
+    );
+    expect(southCols.length).toBeGreaterThanOrEqual(3);
+
+    // Compound site zones & 3D meshes exist cleanly
+    expect(BORROMEUS_COMPOUND_ZONES.length).toBeGreaterThanOrEqual(7);
+    const city = buildBandungCityMap();
+    const names = new Set<string>();
+    city.group.traverse((obj) => {
+      if (obj.name) names.add(obj.name);
+    });
+    expect(names.has('BandungBorromeusCompoundPaving')).toBe(true);
+    expect(names.has('BandungBorromeusCourtyardGardens')).toBe(true);
+    city.dispose();
   });
 });

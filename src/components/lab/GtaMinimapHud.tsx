@@ -844,6 +844,25 @@ function drawLabWorldLayer(
     ctx.strokeRect(-20.8, -104.0, 14.4, 47.5);
     ctx.restore();
   }
+  // 1:1 Zero Scale + Pasteur Trans Glass Arcade + Jl. Sekeloa Corner Warung footprints
+  if (!cull || (Math.abs(-78 - cull.x) <= cull.radius + 36 && Math.abs(-508 - cull.z) <= cull.radius + 45)) {
+    ctx.save();
+    ctx.translate(-42.5, -373.62);
+    ctx.rotate(-0.24704);
+    ctx.fillStyle = '#232528';
+    ctx.fillRect(-6.8, -145.6, 6.6, 41.1);
+    // Zero Scale + Pasteur Trans 2-story dark-blue glass arcade
+    ctx.fillStyle = '#303842';
+    ctx.fillRect(-18.6, -136.0, 12.6, 31.5);
+    ctx.strokeStyle = '#0b0c0d';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(-18.6, -136.0, 12.6, 31.5);
+    // South corner Warung Sekeloa
+    ctx.fillStyle = '#2c2e31';
+    ctx.fillRect(-9.2, -165.8, 5.8, 6.2);
+    ctx.strokeRect(-9.2, -165.8, 5.8, 6.2);
+    ctx.restore();
+  }
 
   // Pass 1: Heavy black GTA V road outer casing
   ctx.lineCap = 'round';

@@ -21,6 +21,7 @@ import {
   isPointInsideIthbToMakaroniStrip,
   isPointInsideMonjuCompound,
   isPointInsideNeoHotelStrip,
+  isPointInsideNeoToSekeloaStrip,
   isPointInsideUnpadCompound,
   northUpMapToWorld,
   queryBandungCollidersNear,
@@ -672,6 +673,24 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     const hotelCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-neo-hotel-'));
     expect(hotelCols.length).toBe(5);
     for (const c of hotelCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must not overlap road`).toBe(false);
+    }
+  });
+
+  it('registers Simpang Sekeloa landmark, excludes OSM/filler blocks from the Zero Scale -> Pasteur Trans -> Sekeloa strip, and emits non-road-blocking colliders', () => {
+    const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'sekeloa-dipati-ukur');
+    expect(lm).toBeDefined();
+    expect(lm?.label).toBe('SK');
+    expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('SEKELOA');
+
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => isPointInsideNeoToSekeloaStrip(b.cx, b.cz));
+    expect(intruders).toEqual([]);
+
+    const stripCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-neo-sekeloa-'));
+    expect(stripCols.length).toBe(4);
+    for (const c of stripCols) {
       const midX = (c.minX + c.maxX) * 0.5;
       const midZ = (c.minZ + c.maxZ) * 0.5;
       expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must not overlap road`).toBe(false);

@@ -189,8 +189,8 @@ export const BANDUNG_NODES: Readonly<Record<BandungNodeId, BandungRoadNode>> = {
 
   // East Artery: Jl. Dipati Ukur South -> UNPAD East curve -> SW return to Juanda
   DU_MULTATULI: makeNode('DU_MULTATULI', pxToGame(214, 285)),
-  DU_SEKELOA: makeNode('DU_SEKELOA', pxToGame(254, 344)),
-  SEKELOA_END: makeNode('SEKELOA_END', pxToGame(294, 306)),
+  DU_SEKELOA: makeNode('DU_SEKELOA', { x: -71.74, z: -524.74 }),
+  SEKELOA_END: makeNode('SEKELOA_END', { x: -155.25, z: -488.34 }),
   DU_MID_CURVE: makeNode('DU_MID_CURVE', pxToGame(298, 404)),
   DU_BEBEK_ALI: makeNode('DU_BEBEK_ALI', pxToGame(324, 464), 'Bebek Ali Borme'),
   DU_UNPAD_NE: makeNode('DU_UNPAD_NE', pxToGame(356, 515)),
@@ -616,6 +616,15 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
     category: 'LAYANAN',
   },
   {
+    id: 'sekeloa-dipati-ukur',
+    x: -75.5,
+    z: -498.5,
+    label: 'SK',
+    title: 'Simpang Sekeloa · Pasteur Trans',
+    subtitle: 'Pasteur Trans, Baraya Travel, Sincere Cafe & Jl. Sekeloa',
+    category: 'LAYANAN',
+  },
+  {
     id: 'unpad-dipati-ukur',
     ...pxToGame(303, 553),
     label: 'UP',
@@ -1035,15 +1044,6 @@ export const MONJU_CENTER_POS: BandungPoint2D = pxToGame(407, 555);
 export const MONJU_SOUTH_POOL_POS: BandungPoint2D = pxToGame(407, 626);
 
 /**
- * True when `(x, z)` lies inside the 1:1 photo-detailed Jl. Dipati Ukur front building corridor
- * stretching from Dokter Gigi / Baso Aci Tulang Muda (south of Akhbar Print, z = -252.8)
- * through OXVA / Martabak Pecenongan 78 and ITHB / Kampus Harapan Bangsa (z = -370.5).
- * Capped to lateral depth <= 28.5m so deeper back-row residential OSM blocks remain intact.
- */
-export function isPointInsideAkhbarToIthbStrip(x: number, z: number): boolean {
-  if (z > -252.5 || z < -371.5) return false;
-  if (z >= -282.5) {
-/**
  * Monument frame of MONJU in game space: plaza centre plus the unit vectors of real East and real South.
  * The monument faces real South (towards Gedung Sate); `rotY` turns a builder frame with +X = East, +Z = South.
  */
@@ -1081,6 +1081,15 @@ export function getMonjuGroundOffset(x: number, z: number): number {
   return monjuLocalGroundOffset(e, s);
 }
 
+/**
+ * True when `(x, z)` lies inside the 1:1 photo-detailed Jl. Dipati Ukur front building corridor
+ * stretching from Dokter Gigi / Baso Aci Tulang Muda (south of Akhbar Print, z = -252.8)
+ * through OXVA / Martabak Pecenongan 78 and ITHB / Kampus Harapan Bangsa (z = -370.5).
+ * Capped to lateral depth <= 28.5m so deeper back-row residential OSM blocks remain intact.
+ */
+export function isPointInsideAkhbarToIthbStrip(x: number, z: number): boolean {
+  if (z > -252.5 || z < -371.5) return false;
+  if (z >= -282.5) {
     return x >= -74.0 && x <= -47.0;
   }
   const a = BANDUNG_NODES.DU_BETUAH_S;
@@ -1135,6 +1144,29 @@ export function isPointInsideNeoHotelStrip(x: number, z: number): boolean {
   const along = (x - a.x) * dirX + (z - a.z) * dirZ;
   const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
   return along >= 55.5 && along <= 106.5 && lat >= 6.0 && lat <= 29.0;
+}
+
+/**
+ * True when `(x, z)` lies inside the 1:1 photo-detailed strip from Zero Scale & Pasteur Trans Glass Arcade
+ * through the Queen Juice / Es Teler Queen 99 / Cakwe Odading street carts & Jl. Sekeloa corner warung.
+ */
+export function isPointInsideNeoToSekeloaStrip(x: number, z: number): boolean {
+  if (z > -468.0 || z < -548.0) return false;
+  const a = BANDUNG_NODES.DU_MULTATULI;
+  const b = BANDUNG_NODES.DU_SEKELOA;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const dirX = dx / len;
+  const dirZ = dz / len;
+  const leftX = dirZ;
+  const leftZ = -dirX;
+  const along = (x - a.x) * dirX + (z - a.z) * dirZ;
+  const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
+  return (
+    (along >= 104.0 && along <= 147.0 && lat >= 6.0 && lat <= 29.0) ||
+    (along >= 158.0 && along <= 168.0 && lat >= 7.5 && lat <= 24.0)
+  );
 }
 
 export function isPointInsideMonjuCompound(x: number, z: number): boolean {
@@ -1648,7 +1680,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         isPointInsideMonjuCompound(cx, cz) ||
         isPointInsideAkhbarToIthbStrip(cx, cz) ||
         isPointInsideIthbToMakaroniStrip(cx, cz) ||
-        isPointInsideNeoHotelStrip(cx, cz)
+        isPointInsideNeoHotelStrip(cx, cz) ||
+        isPointInsideNeoToSekeloaStrip(cx, cz)
       )
         continue;
       const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
@@ -1717,7 +1750,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
           isPointInsideMonjuCompound(cx, cz) ||
           isPointInsideAkhbarToIthbStrip(cx, cz) ||
           isPointInsideIthbToMakaroniStrip(cx, cz) ||
-          isPointInsideNeoHotelStrip(cx, cz)
+          isPointInsideNeoHotelStrip(cx, cz) ||
+          isPointInsideNeoToSekeloaStrip(cx, cz)
         )
           continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
@@ -1897,6 +1931,15 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const cz = m.z + mDirZ * along + mLeftZ * lat;
       pushSafeAabb(`col-neo-hotel-${i}`, cx - 4.6, cx + 4.6, cz - 4.6, cz + 4.6);
     }
+
+    // 7. Zero Scale + Pasteur Trans Glass Arcade solid building colliders (along = 107.5..133.3m, safely clear of Jl. Sekeloa)
+    for (let i = 0; i < 4; i += 1) {
+      const along = 107.5 + i * 8.6;
+      const lat = 17.5;
+      const cx = m.x + mDirX * along + mLeftX * lat;
+      const cz = m.z + mDirZ * along + mLeftZ * lat;
+      pushSafeAabb(`col-neo-sekeloa-${i}`, cx - 4.1, cx + 4.1, cz - 4.1, cz + 4.1);
+    }
   }
 
   return cols;
@@ -1958,6 +2001,7 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
     if (lm.id === 'ithb-dipati-ukur' && dist <= 44) return 'ITHB · JL. DIPATI UKUR';
     if (lm.id === 'makaroni-ngehe-du' && dist <= 24) return 'MAKARONI NGEHE · JL. DIPATI UKUR';
     if (lm.id === 'hotel-neo-du' && dist <= 28) return 'HOTEL NEO · JL. DIPATI UKUR';
+    if (lm.id === 'sekeloa-dipati-ukur' && dist <= 26) return 'SIMPANG SEKELOA · JL. DIPATI UKUR';
     if (lm.id === 'simpang-du-selatan' && dist <= 32) return 'SIMPANG DIPATI UKUR SELATAN';
     if (lm.id === 'unpad-dipati-ukur' && dist <= 65) return 'UNIVERSITAS PADJADJARAN · DU';
     if (lm.id === 'monumen-perjuangan' && dist <= 72) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';

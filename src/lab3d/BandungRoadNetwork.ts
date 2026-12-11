@@ -606,6 +606,15 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
     category: 'KULINER',
   },
   {
+    id: 'hotel-neo-du',
+    x: -68.8,
+    z: -451.6,
+    label: 'NH',
+    title: 'Hotel NEO Dipatiukur',
+    subtitle: 'Hotel NEO by ASTON · Jl. Dipati Ukur No. 72-74',
+    category: 'LAYANAN',
+  },
+  {
     id: 'unpad-dipati-ukur',
     ...pxToGame(303, 553),
     label: 'UP',
@@ -1067,6 +1076,26 @@ export function isPointInsideIthbToMakaroniStrip(x: number, z: number): boolean 
   const along = (x - a.x) * dirX + (z - a.z) * dirZ;
   const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
   return along >= -4.5 && along <= 58.0 && lat >= 6.0 && lat <= 28.5;
+}
+
+/**
+ * True when `(x, z)` lies inside the 1:1 photo-detailed Hotel NEO Dipatiukur (by ASTON) lot
+ * immediately South of Makaroni Ngehe along DU_MULTATULI -> DU_SEKELOA (Jl. Dipati Ukur No. 72-74).
+ */
+export function isPointInsideNeoHotelStrip(x: number, z: number): boolean {
+  if (z > -422.0 || z < -484.0) return false;
+  const a = BANDUNG_NODES.DU_MULTATULI;
+  const b = BANDUNG_NODES.DU_SEKELOA;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const dirX = dx / len;
+  const dirZ = dz / len;
+  const leftX = dirZ;
+  const leftZ = -dirX;
+  const along = (x - a.x) * dirX + (z - a.z) * dirZ;
+  const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
+  return along >= 55.5 && along <= 106.5 && lat >= 6.0 && lat <= 29.0;
 }
 
 export function isPointInsideMonjuCompound(x: number, z: number): boolean {
@@ -1579,7 +1608,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         isPointInsideUnpadCompound(cx, cz) ||
         isPointInsideMonjuCompound(cx, cz) ||
         isPointInsideAkhbarToIthbStrip(cx, cz) ||
-        isPointInsideIthbToMakaroniStrip(cx, cz)
+        isPointInsideIthbToMakaroniStrip(cx, cz) ||
+        isPointInsideNeoHotelStrip(cx, cz)
       )
         continue;
       const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
@@ -1647,7 +1677,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
           isPointInsideUnpadCompound(cx, cz) ||
           isPointInsideMonjuCompound(cx, cz) ||
           isPointInsideAkhbarToIthbStrip(cx, cz) ||
-          isPointInsideIthbToMakaroniStrip(cx, cz)
+          isPointInsideIthbToMakaroniStrip(cx, cz) ||
+          isPointInsideNeoHotelStrip(cx, cz)
         )
           continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
@@ -1834,6 +1865,15 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const cz = m.z + mDirZ * along + mLeftZ * lat;
       pushSafeAabb(`col-ithb-makaroni-${i}`, cx - 4.4, cx + 4.4, cz - 4.4, cz + 4.4);
     }
+
+    // 6. Hotel NEO Dipatiukur (by ASTON) solid building colliders behind parking forecourt (along = 60..101m)
+    for (let i = 0; i < 5; i += 1) {
+      const along = 60.5 + i * 10.0;
+      const lat = 19.0;
+      const cx = m.x + mDirX * along + mLeftX * lat;
+      const cz = m.z + mDirZ * along + mLeftZ * lat;
+      pushSafeAabb(`col-neo-hotel-${i}`, cx - 4.6, cx + 4.6, cz - 4.6, cz + 4.6);
+    }
   }
 
   return cols;
@@ -1893,7 +1933,8 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
     const dist = Math.hypot(x - lm.x, z - lm.z);
     if (lm.id === 'simpang-dago' && dist <= 32) return 'SIMPANG DAGO';
     if (lm.id === 'ithb-dipati-ukur' && dist <= 44) return 'ITHB · JL. DIPATI UKUR';
-    if (lm.id === 'makaroni-ngehe-du' && dist <= 40) return 'MAKARONI NGEHE · JL. DIPATI UKUR';
+    if (lm.id === 'makaroni-ngehe-du' && dist <= 24) return 'MAKARONI NGEHE · JL. DIPATI UKUR';
+    if (lm.id === 'hotel-neo-du' && dist <= 28) return 'HOTEL NEO · JL. DIPATI UKUR';
     if (lm.id === 'simpang-du-selatan' && dist <= 32) return 'SIMPANG DIPATI UKUR SELATAN';
     if (lm.id === 'unpad-dipati-ukur' && dist <= 65) return 'UNIVERSITAS PADJADJARAN · DU';
     if (lm.id === 'monumen-perjuangan' && dist <= 72) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';

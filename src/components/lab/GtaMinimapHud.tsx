@@ -830,6 +830,20 @@ function drawLabWorldLayer(
     ctx.strokeRect(-15.8, -56.5, 9.8, 34.0);
     ctx.restore();
   }
+  // 1:1 Hotel NEO Dipatiukur (by ASTON) footprint & parking forecourt immediately South of Makaroni Ngehe
+  if (!cull || (Math.abs(-68 - cull.x) <= cull.radius + 36 && Math.abs(-452 - cull.z) <= cull.radius + 42)) {
+    ctx.save();
+    ctx.translate(-42.5, -373.62);
+    ctx.rotate(-0.24704);
+    ctx.fillStyle = '#232528';
+    ctx.fillRect(-6.8, -104.5, 6.6, 48.0);
+    ctx.fillStyle = '#383c42';
+    ctx.fillRect(-20.8, -104.0, 14.4, 47.5);
+    ctx.strokeStyle = '#0b0c0d';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(-20.8, -104.0, 14.4, 47.5);
+    ctx.restore();
+  }
 
   // Pass 1: Heavy black GTA V road outer casing
   ctx.lineCap = 'round';

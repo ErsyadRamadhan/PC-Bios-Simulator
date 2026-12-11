@@ -10,6 +10,7 @@ import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuil
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
 import { buildIthbToMakaroniNgeheRow } from './IthbToMakaroniNgeheBuilder';
+import { buildNeoHotelDipatiUkur } from './NeoHotelDipatiUkurBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
@@ -1065,5 +1066,29 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     expect(bounds.min.z).toBeGreaterThanOrEqual(-435.0);
 
     expect(() => row.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 photo-detailed Hotel NEO Dipatiukur (by ASTON) with retail arcade, basement ramp, monolith pylon, 5-story lattice facade, and GLB vehicles', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const hotel = buildNeoHotelDipatiUkur({ groundY: swY });
+    hotel.group.updateMatrixWorld(true);
+
+    expect(hotel.cullZones).toHaveLength(1);
+    expect(hotel.carSlots).toHaveLength(5);
+    expect(hotel.bikeSlots.length).toBeGreaterThanOrEqual(7);
+
+    for (const name of [
+      'NeoHotelRetailArcade',
+      'NeoHotelMainEntranceAndPylon',
+      'NeoHotelUpperFacade',
+    ]) {
+      expect(hotel.group.getObjectByName(name), `Expected hotel group ${name}`).toBeDefined();
+    }
+
+    const bounds = new THREE.Box3().setFromObject(hotel.group);
+    expect(bounds.max.z).toBeLessThanOrEqual(-422.0);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-482.0);
+
+    expect(() => hotel.dispose()).not.toThrow();
   });
 });

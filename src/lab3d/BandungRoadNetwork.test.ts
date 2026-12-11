@@ -20,6 +20,7 @@ import {
   isPointInsideBorromeusCompound,
   isPointInsideIthbToMakaroniStrip,
   isPointInsideMonjuCompound,
+  isPointInsideNeoHotelStrip,
   isPointInsideUnpadCompound,
   northUpMapToWorld,
   queryBandungCollidersNear,
@@ -652,6 +653,24 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     const stripCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-ithb-makaroni-'));
     expect(stripCols.length).toBe(6);
     for (const c of stripCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must not overlap road`).toBe(false);
+    }
+  });
+
+  it('registers Hotel NEO Dipatiukur landmark, excludes OSM/filler blocks from the Hotel NEO lot, and emits non-road-blocking building colliders', () => {
+    const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'hotel-neo-du');
+    expect(lm).toBeDefined();
+    expect(lm?.label).toBe('NH');
+    expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('HOTEL NEO');
+
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => isPointInsideNeoHotelStrip(b.cx, b.cz));
+    expect(intruders).toEqual([]);
+
+    const hotelCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-neo-hotel-'));
+    expect(hotelCols.length).toBe(5);
+    for (const c of hotelCols) {
       const midX = (c.minX + c.maxX) * 0.5;
       const midZ = (c.minZ + c.maxZ) * 0.5;
       expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must not overlap road`).toBe(false);

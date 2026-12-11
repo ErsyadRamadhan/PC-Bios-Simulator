@@ -102,6 +102,10 @@ export interface TrafficAgent {
   lateralVelX?: number;
   /** Smoothed body roll / motorcycle lean angle (radians) */
   rollRad?: number;
+  /** Smoothed lane-change heading yaw offset (radians) so NPC turns never snap */
+  steerYawRad?: number;
+  /** Smoothed front wheel steer angle (radians) for fluid NPC wheel turning */
+  wheelSteerRad?: number;
   /** Active AI maneuver mode */
   maneuver?: TrafficManeuverState;
   /** Remaining hold time (sec) before attempting to merge back into home lane */
@@ -2739,9 +2743,11 @@ export function stepStreetTraffic(
         a.maneuver === 'JAM_BYPASS');
     let nextX = ax;
     if (canSteerNow && Math.abs(latErr) > 0.004) {
-      const desiredLatVel = THREE.MathUtils.clamp(latErr * 3.4, -maxLatSpeed, maxLatSpeed);
+      const steerGain = a.kind === 'MOTOR' ? 3.4 : 2.6;
+      const steerAccel = a.kind === 'MOTOR' ? 8.5 : 6.4;
+      const desiredLatVel = THREE.MathUtils.clamp(latErr * steerGain, -maxLatSpeed, maxLatSpeed);
       const prevLatVel = a.lateralVelX ?? 0;
-      const smoothLatVel = prevLatVel + (desiredLatVel - prevLatVel) * Math.min(1, clampedDt * 8.5);
+      const smoothLatVel = prevLatVel + (desiredLatVel - prevLatVel) * (1 - Math.exp(-steerAccel * clampedDt));
       const stepX = smoothLatVel * clampedDt;
       nextX = Math.abs(stepX) >= Math.abs(latErr) ? desiredX : ax + stepX;
       a.lateralVelX = clampedDt > 1e-5 ? (nextX - ax) / clampedDt : 0;
@@ -2974,6 +2980,8 @@ export function stepStreetTraffic(
         a.targetLaneX = a.laneX;
         a.maneuver = 'CRUISE';
         a.lateralVelX = 0;
+        a.steerYawRad = 0;
+        a.wheelSteerRad = 0;
         a.jamTimeSec = 0;
         a.jamBackupTimerSec = 0;
         a.jamBypassTargetX = undefined;
@@ -3007,15 +3015,19 @@ export function stepStreetTraffic(
     }
     a.root.position.z = nextZ;
 
-    // Orient heading yaw cleanly along actual velocity vector (for both dirZ = +1 and -1)
+    // Orient heading yaw smoothly along velocity vector (zero abrupt 1-frame snapping)
     const baseYaw = a.dirZ === 1 ? 0 : Math.PI;
     const latVel = a.lateralVelX ?? 0;
-    const steerYaw = THREE.MathUtils.clamp(
+    const targetSteerYaw = THREE.MathUtils.clamp(
       Math.atan2(latVel, Math.max(2.2, a.currentSpeed)) * a.dirZ,
       -0.34,
       0.34
     );
-    a.root.rotation.y = baseYaw + steerYaw;
+    const prevSteerYaw = a.steerYawRad ?? 0;
+    const smoothSteerYaw =
+      prevSteerYaw + (targetSteerYaw - prevSteerYaw) * (1 - Math.exp(-7.5 * clampedDt));
+    a.steerYawRad = smoothSteerYaw;
+    a.root.rotation.y = baseYaw + smoothSteerYaw;
 
     // 4B. HARD ZERO-CLIPPING 2D OBB-vs-OBB SAT CLAMP against all parked/occupied player vehicles
     if (vehicleObstacles && vehicleObstacles.length > 0) {
@@ -3149,15 +3161,19 @@ export function stepStreetTraffic(
         a.wheels[w].rotation.x += spin;
       }
     }
-    // Steer front car wheels subtly during lane changes & swerves
+    // Steer front car wheels smoothly during lane changes & swerves
     if (a.frontSteerPivots && a.frontSteerPivots.length > 0) {
       const targetSteer = THREE.MathUtils.clamp(
         ((latVel * a.dirZ) / Math.max(2.5, a.currentSpeed)) * 0.85,
         -0.35,
         0.35
       );
+      const prevWheelSteer = a.wheelSteerRad ?? 0;
+      const smoothWheelSteer =
+        prevWheelSteer + (targetSteer - prevWheelSteer) * (1 - Math.exp(-9.0 * clampedDt));
+      a.wheelSteerRad = smoothWheelSteer;
       for (let w = 0; w < a.frontSteerPivots.length; w += 1) {
-        a.frontSteerPivots[w].rotation.y = targetSteer;
+        a.frontSteerPivots[w].rotation.y = smoothWheelSteer;
       }
     }
 

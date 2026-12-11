@@ -255,4 +255,102 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     expect(headOn.hit).toBe(true);
     expect(3.4 + headOn.pushZ).toBeGreaterThanOrEqual(bmw.halfLength + xl6.halfLength - 0.01);
   });
+
+  it('delivers fluid progressive steering, yaw inertia, lateral tire slip drift, and speed-tapered visible front wheel lock', () => {
+    // 1. At standstill: front wheels turn visibly while yaw remains strictly 0 (zero spin-in-place)
+    const parked = createInitialCarPhysics(0);
+    let parkedRes = stepCarPhysics(
+      parked,
+      { throttle: 0, steer: 1, boost: false, handbrake: false },
+      'SEDAN',
+      0.05
+    );
+    for (let i = 0; i < 8; i += 1) {
+      parkedRes = stepCarPhysics(
+        parked,
+        { throttle: 0, steer: 1, boost: false, handbrake: false },
+        'SEDAN',
+        0.05
+      );
+    }
+    expect(parkedRes.yaw).toBe(0);
+    expect(parkedRes.visualSteerAngle).toBeGreaterThan(0.35);
+
+    // 2. Progressive turn-in + natural caster self-centering when releasing steer
+    const car = createInitialCarPhysics(0);
+    for (let i = 0; i < 35; i += 1) {
+      stepCarPhysics(car, { throttle: 1, steer: 0, boost: false, handbrake: false }, 'SEDAN', 0.05);
+    }
+    const tapStep = stepCarPhysics(
+      car,
+      { throttle: 1, steer: 1, boost: false, handbrake: false },
+      'SEDAN',
+      0.03
+    );
+    const sustainedCar = createInitialCarPhysics(0);
+    sustainedCar.speed = car.speed;
+    let sustainedStep = tapStep;
+    for (let i = 0; i < 12; i += 1) {
+      sustainedStep = stepCarPhysics(
+        sustainedCar,
+        { throttle: 1, steer: 1, boost: false, handbrake: false },
+        'SEDAN',
+        0.03
+      );
+    }
+    // Initial tap turns gently rather than snapping instantly to full lock
+    expect(Math.abs(tapStep.yaw)).toBeLessThan(Math.abs(sustainedStep.yaw) * 0.25);
+    // High-speed front wheel visual lock tapers below standstill lock
+    expect(Math.abs(sustainedStep.visualSteerAngle)).toBeLessThan(parkedRes.visualSteerAngle);
+
+    // Releasing steer self-centers steering smoothly back toward 0
+    for (let i = 0; i < 20; i += 1) {
+      stepCarPhysics(
+        sustainedCar,
+        { throttle: 1, steer: 0, boost: false, handbrake: false },
+        'SEDAN',
+        0.05
+      );
+    }
+    expect(Math.abs(sustainedCar.steerSmoothed)).toBeLessThan(0.05);
+
+    // 3. Handbrake cornering produces controlled lateral tire slip & drift, then settles cleanly
+    const drifter = createInitialCarPhysics(0);
+    for (let i = 0; i < 40; i += 1) {
+      stepCarPhysics(
+        drifter,
+        { throttle: 1, steer: 0, boost: false, handbrake: false },
+        'SEDAN',
+        0.05
+      );
+    }
+    let sawDrift = false;
+    let maxAbsSlip = 0;
+    let maxAbsLat = 0;
+    for (let i = 0; i < 14; i += 1) {
+      const r = stepCarPhysics(
+        drifter,
+        { throttle: 0.4, steer: 1, boost: false, handbrake: true },
+        'SEDAN',
+        0.04
+      );
+      if (r.isDrifting) sawDrift = true;
+      maxAbsSlip = Math.max(maxAbsSlip, Math.abs(r.slipAngleRad));
+      maxAbsLat = Math.max(maxAbsLat, Math.abs(r.lateralVel));
+    }
+    expect(sawDrift).toBe(true);
+    expect(maxAbsSlip).toBeGreaterThan(0.08);
+    expect(maxAbsLat).toBeGreaterThan(0.8);
+
+    // Straightening out without handbrake settles lateral slip smoothly back to near 0
+    for (let i = 0; i < 30; i += 1) {
+      stepCarPhysics(
+        drifter,
+        { throttle: 1, steer: 0, boost: false, handbrake: false },
+        'SEDAN',
+        0.05
+      );
+    }
+    expect(Math.abs(drifter.lateralVel)).toBeLessThan(0.15);
+  });
 });

@@ -144,6 +144,14 @@ export interface CarPhysicsState {
   bodyRollZ: number;
   accelPitchX: number;
   wheelSpinRad: number;
+  /** Smoothed angular yaw velocity (rad/s) for natural turn-in & straightening inertia */
+  yawVel: number;
+  /** Car-local lateral tire slip velocity (m/s, +right / -left) for fluid cornering & drift */
+  lateralVel: number;
+  /** Current slip/drift angle (rad) between car heading and velocity vector */
+  slipAngleRad: number;
+  /** Speed-tapered visible front wheel steer angle (rad, up to ±0.52) */
+  visualSteerAngle: number;
 }
 
 export interface CarControlInput {
@@ -170,6 +178,10 @@ export interface CarStepResult {
   boosting: boolean;
   speedKmh: number;
   gear: string;
+  lateralVel: number;
+  slipAngleRad: number;
+  visualSteerAngle: number;
+  isDrifting: boolean;
 }
 
 export function createInitialCarPhysics(yaw: number): CarPhysicsState {
@@ -180,6 +192,10 @@ export function createInitialCarPhysics(yaw: number): CarPhysicsState {
     bodyRollZ: 0,
     accelPitchX: 0,
     wheelSpinRad: 0,
+    yawVel: 0,
+    lateralVel: 0,
+    slipAngleRad: 0,
+    visualSteerAngle: 0,
   };
 }
 
@@ -222,9 +238,26 @@ export function stepCarPhysics(
   let isBraking = false;
   let targetAccelPitch = 0;
 
+  // Asymmetric progressive steering wheel response:
+  // - Smooth non-twitchy turn-in on A/D press
+  // - Crisp counter-steer when reversing direction
+  // - Natural speed-assisted caster self-centering when released
+  const prevSteer = state.steerSmoothed;
+  const steerRate =
+    Math.abs(steer) <= 0.05
+      ? 6.8 + Math.min(Math.abs(state.speed), 15) * 0.28
+      : steer * prevSteer < -0.05
+        ? 11.5
+        : THREE.MathUtils.lerp(8.2, 5.8, THREE.MathUtils.clamp(Math.abs(state.speed) / 22, 0, 1));
+  const steerAlpha = 1 - Math.exp(-steerRate * dt);
+  const steerSmoothed = prevSteer + (steer - prevSteer) * steerAlpha;
+  const steerMag = Math.abs(steerSmoothed);
+  const progressiveSteer = Math.sign(steerSmoothed) * (steerMag * 0.52 + steerMag * steerMag * 0.48);
+
   if (input.handbrake) {
     isBraking = Math.abs(speed) > 0.15 || throttle < -0.1;
-    const decel = metrics.handbrakeRate * dt;
+    const isCornerHandbrake = Math.abs(speed) > 3.5 && Math.abs(steerSmoothed) > 0.12;
+    const decel = metrics.handbrakeRate * (isCornerHandbrake ? 0.54 : 1.0) * dt;
     if (Math.abs(speed) <= decel) {
       speed = 0;
     } else {
@@ -265,32 +298,72 @@ export function stepCarPhysics(
     }
   }
 
-  // Smooth steering wheel response
-  const steerAlpha = 1 - Math.exp(-10.5 * dt);
-  const steerSmoothed = state.steerSmoothed + (steer - state.steerSmoothed) * steerAlpha;
-
-  // Ackerman-like velocity-dependent yaw rate: zero spin-in-place at rest, responsive low-speed parking
-  const absSpeed = Math.abs(speed);
-  let yaw = state.yaw;
-  if (absSpeed > 0.08) {
-    const ramp = THREE.MathUtils.clamp((absSpeed - 0.08) / 1.8, 0, 1);
-    const highSpeedTaper = 1 / (1 + Math.max(0, absSpeed - 9.0) * 0.055);
+  // Ackerman-like velocity-dependent yaw rate + rotational inertia (zero spin-in-place at rest)
+  let absSpeed = Math.abs(speed);
+  let targetYawRate = 0;
+  if (absSpeed > 0.06) {
+    const ramp = Math.pow(THREE.MathUtils.clamp((absSpeed - 0.06) / 1.45, 0, 1), 0.72);
+    const highSpeedTaper = 1 / (1 + Math.max(0, absSpeed - 7.5) * 0.065);
+    const driftYawBoost = input.handbrake && absSpeed > 3.5 ? 1.32 : 1.0;
     const revSign = speed >= 0 ? 1 : -1;
-    const yawRate = metrics.maxSteerRate * ramp * highSpeedTaper * steerSmoothed * revSign;
-    yaw += yawRate * dt;
+    targetYawRate =
+      metrics.maxSteerRate * ramp * highSpeedTaper * driftYawBoost * progressiveSteer * revSign;
   }
 
-  // Outward cornering body roll (negative rollZ when turning left in -Z-forward space)
-  const lateralG = THREE.MathUtils.clamp((absSpeed / 12.0) * steerSmoothed, -1, 1);
-  const targetRollZ = -lateralG * 0.052;
-  const suspAlpha = 1 - Math.exp(-8.5 * dt);
+  const prevYawVel = state.yawVel ?? 0;
+  const yawAlpha = 1 - Math.exp(-(absSpeed <= 0.06 ? 24.0 : input.handbrake ? 7.5 : 11.5) * dt);
+  const yawVel = absSpeed <= 0.06 ? 0 : prevYawVel + (targetYawRate - prevYawVel) * yawAlpha;
+  const dYaw = yawVel * dt;
+  const yaw = state.yaw + dYaw;
+
+  // Lateral tire slip velocity for fluid, weighted cornering & controllable handbrake drift
+  const prevLatVel = state.lateralVel ?? 0;
+  let lateralVel = prevLatVel - speed * dYaw * (input.handbrake ? 0.92 : 0.4);
+  const gripRate =
+    input.handbrake && absSpeed > 3.0 ? 2.6 : Math.max(5.8, 8.8 - absSpeed * 0.1);
+  lateralVel *= Math.exp(-gripRate * dt);
+  if (absSpeed <= 0.15) {
+    lateralVel = 0;
+  } else {
+    const maxLat = Math.min(absSpeed * 0.65, 8.5);
+    lateralVel = THREE.MathUtils.clamp(lateralVel, -maxLat, maxLat);
+  }
+
+  // Subtle cornering tire scrub speed bleed during hard high-speed turns/drifts
+  if (absSpeed > 3.5 && Math.abs(lateralVel) > 0.35) {
+    const cornerScrub = Math.abs(lateralVel) * (input.handbrake ? 0.38 : 0.18) * dt;
+    speed = Math.sign(speed) * Math.max(0, absSpeed - cornerScrub);
+    absSpeed = Math.abs(speed);
+  }
+
+  const slipAngleRad =
+    absSpeed > 1.2 ? THREE.MathUtils.clamp(Math.atan2(lateralVel, absSpeed), -0.45, 0.45) : 0;
+  const isDrifting =
+    absSpeed > 4.2 &&
+    (Math.abs(slipAngleRad) > 0.11 || (input.handbrake && Math.abs(lateralVel) > 1.1));
+
+  // Dynamic outward cornering body roll (negative rollZ when turning left in -Z-forward space)
+  const lateralG = THREE.MathUtils.clamp(
+    ((yawVel * absSpeed) / 14.0) * (speed >= 0 ? 1 : -1) + (absSpeed / 14.0) * steerSmoothed * 0.45,
+    -1.2,
+    1.2
+  );
+  const targetRollZ = -lateralG * 0.068;
+  const suspAlpha = 1 - Math.exp(-7.8 * dt);
   const bodyRollZ = state.bodyRollZ + (targetRollZ - state.bodyRollZ) * suspAlpha;
   const accelPitchX = state.accelPitchX + (targetAccelPitch - state.accelPitchX) * suspAlpha;
 
-  const dist = speed * dt;
-  const dx = -Math.sin(yaw) * dist;
-  const dz = -Math.cos(yaw) * dist;
-  const wheelDeltaRad = dist / metrics.wheelRadius;
+  // Speed-tapered visible front wheel lock (deep 30° lock at parking speed, steady 16° at highway speed)
+  const maxWheelSteer = THREE.MathUtils.lerp(0.52, 0.28, THREE.MathUtils.clamp(absSpeed / 22.0, 0, 1));
+  const visualSteerAngle = steerSmoothed * maxWheelSteer;
+
+  const fwdX = -Math.sin(yaw);
+  const fwdZ = -Math.cos(yaw);
+  const rightX = Math.cos(yaw);
+  const rightZ = -Math.sin(yaw);
+  const dx = (fwdX * speed + rightX * lateralVel) * dt;
+  const dz = (fwdZ * speed + rightZ * lateralVel) * dt;
+  const wheelDeltaRad = (speed * dt) / metrics.wheelRadius;
 
   state.yaw = yaw;
   state.speed = speed;
@@ -298,6 +371,10 @@ export function stepCarPhysics(
   state.bodyRollZ = bodyRollZ;
   state.accelPitchX = accelPitchX;
   state.wheelSpinRad += wheelDeltaRad;
+  state.yawVel = yawVel;
+  state.lateralVel = lateralVel;
+  state.slipAngleRad = slipAngleRad;
+  state.visualSteerAngle = visualSteerAngle;
 
   return {
     dx,
@@ -312,6 +389,10 @@ export function stepCarPhysics(
     boosting,
     speedKmh: Math.round(absSpeed * 3.6),
     gear: computeCarGear(speed),
+    lateralVel,
+    slipAngleRad,
+    visualSteerAngle,
+    isDrifting,
   };
 }
 

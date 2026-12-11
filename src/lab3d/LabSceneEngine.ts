@@ -958,6 +958,7 @@ export class LabSceneEngine {
   private lastBikeToggleMs = 0;
   private nextReParkedBikeSeq = 0;
   private lastBikeHornBroadcastMs = 0;
+  private carDriftScreechCooldownSec = 0;
   private readonly drivableCarsGroup = new THREE.Group();
   private activeCar: {
     id: string;
@@ -7249,8 +7250,22 @@ export class LabSceneEngine {
     car.visual.setBraking(step.isBraking);
     const actualCarFwdDist = (nextX - prevX) * fwdX + (nextZ - prevZ) * fwdZ;
     car.visual.spinWheels(actualCarFwdDist / getCarMetrics(car.variant).wheelRadius);
-    car.visual.setSteerAngle(car.physics.steerSmoothed * 0.42);
+    car.visual.setSteerAngle(step.visualSteerAngle);
     car.visual.updateEffects(dtSec, car.physics.speed);
+
+    if (this.carDriftScreechCooldownSec > 0) {
+      this.carDriftScreechCooldownSec = Math.max(0, this.carDriftScreechCooldownSec - dtSec);
+    }
+    if (step.isDrifting && this.carDriftScreechCooldownSec <= 0) {
+      this.trafficAudio.playBrakeScreech(
+        2.2,
+        THREE.MathUtils.clamp(Math.abs(step.slipAngleRad) * 2.2, 0.35, 0.9),
+        false,
+        storeNow.audioVolume,
+        storeNow.audioMuted
+      );
+      this.carDriftScreechCooldownSec = 0.55;
+    }
 
     this.playerPos.set(nextX, car.groundY + PLAYER_EYE_HEIGHT, nextZ);
     this.localAvatarYaw = car.physics.yaw;
@@ -7267,15 +7282,22 @@ export class LabSceneEngine {
       storeNow.setActiveLocationZone('LAB');
     }
 
-    // Gentle chase-cam auto-align behind car when moving & player isn't actively panning mouse
-    if (Math.abs(car.physics.speed) > 1.0 && nowMs - this.lastMouseMoveMs > 1100) {
-      let yawDiff = ((car.physics.yaw - this.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
-      if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-      this.yaw += yawDiff * (1 - Math.exp(-3.8 * dtSec));
-    }
-
     const baseRoamingFov = computeResponsiveFov(ROAMING_FOV, this.camera.aspect || 16 / 9, 64);
     const speedRatio = Math.min(1, Math.abs(car.physics.speed) / metrics.boostTopSpeed);
+
+    // Fluid chase-cam auto-align behind car while driving forward (with subtle apex slip follow)
+    const shouldAlignCam =
+      car.physics.speed > 0.55 &&
+      ((Math.abs(steer) > 0.05 && nowMs - this.lastMouseMoveMs > 550) ||
+        nowMs - this.lastMouseMoveMs > 850);
+    if (shouldAlignCam) {
+      const targetCamYaw = car.physics.yaw - step.slipAngleRad * 0.35;
+      let yawDiff = ((targetCamYaw - this.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      const camFollowRate = 4.2 + speedRatio * 3.2;
+      this.yaw += yawDiff * (1 - Math.exp(-camFollowRate * dtSec));
+    }
+
     const targetFov = baseRoamingFov + speedRatio * (step.boosting ? 9.5 : 5.0);
     if (Math.abs(this.camera.fov - targetFov) > 0.03) {
       this.camera.fov = THREE.MathUtils.lerp(

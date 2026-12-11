@@ -474,7 +474,7 @@ export const BANDUNG_ROADS: readonly BandungRoadSpec[] = [
     width: 8.4,
     sidewalkWidth: 1.5,
     dividerStyle: 'NONE',
-    nodeIds: ['UNPAD_INNER_N', 'UNPAD_INNER_E', 'DU_UNPAD_NE'],
+    nodeIds: ['UNPAD_INNER_N', 'UNPAD_INNER_E'],
   },
   {
     id: 'kyai-gede-utama',
@@ -588,7 +588,7 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
   },
   {
     id: 'unpad-dipati-ukur',
-    ...pxToGame(288, 556),
+    ...pxToGame(303, 553),
     label: 'UP',
     title: 'Universitas Padjadjaran (UNPAD)',
     subtitle: 'Kampus UNPAD Jl. Dipati Ukur No. 35',
@@ -930,6 +930,59 @@ export const BORROMEUS_COMPOUND_ZONES: readonly BorromeusCompoundZone[] = (() =>
   ];
 })();
 
+// ============================================================================
+// UNIVERSITAS PADJADJARAN (UNPAD) KAMPUS DIPATI UKUR SATELLITE COMPOUND MAPPING
+// ============================================================================
+export const UNPAD_COMPOUND_BOUNDS_PX = {
+  minPx: 234,
+  maxPx: 352,
+  minPy: 462,
+  maxPy: 648,
+} as const;
+
+export const UNPAD_FOUNTAIN_POS: BandungPoint2D = pxToGame(325, 555);
+
+export function isPointInsideUnpadCompound(x: number, z: number): boolean {
+  const { mx, mz } = worldToNorthUpMap(x, z);
+  const px = ANCHOR_UNIKOM_PX + mx / BANDUNG_MAP_SCALE_M_PER_PX;
+  const py = ANCHOR_UNIKOM_PY + mz / BANDUNG_MAP_SCALE_M_PER_PX;
+  if (py < UNPAD_COMPOUND_BOUNDS_PX.minPy || py > UNPAD_COMPOUND_BOUNDS_PX.maxPy) {
+    return false;
+  }
+  const eastLimitPx =
+    py < 515
+      ? 324 + 32 * ((py - 464) / 51) - 5.5
+      : py <= 594
+        ? 352.0
+        : 358 - 44 * ((py - 594) / 56) - 5.5;
+  return px >= UNPAD_COMPOUND_BOUNDS_PX.minPx && px <= eastLimitPx;
+}
+
+export const UNPAD_COMPOUND_ZONES: readonly BorromeusCompoundZone[] = (() => {
+  const rotY = -BANDUNG_DIPATI_ANGLE_RAD;
+  const mk = (
+    id: string,
+    kind: 'PARKING' | 'GARDEN',
+    px: number,
+    py: number,
+    width: number,
+    depth: number
+  ): BorromeusCompoundZone => {
+    const pt = pxToGame(px, py);
+    return { id, kind, cx: pt.x, cz: pt.z, width, depth, rotY };
+  };
+  return [
+    // Paved campus parking plazas & internal circulation spine
+    mk('unpad-north-parking', 'PARKING', 302, 496, 50, 38),
+    mk('unpad-fountain-plaza', 'PARKING', 326, 555, 36, 20),
+    mk('unpad-south-parking', 'PARKING', 307, 614, 34, 34),
+    mk('unpad-inner-spine-drive', 'PARKING', 286, 575, 14, 105),
+    // Twin lush green front lawns along Jl. Dipati Ukur
+    mk('unpad-north-lawn', 'GARDEN', 326, 531, 36, 38),
+    mk('unpad-south-lawn', 'GARDEN', 325, 579, 34, 36),
+  ];
+})();
+
 /** Game node chain of the whole Jl. Dipati Ukur centreline, North (Simpang Dago) -> South (Juanda South). */
 const DIPATI_UKUR_FULL_NODE_CHAIN: readonly BandungNodeId[] = [
   'SIMPANG_DAGO',
@@ -1070,47 +1123,98 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
   const out: BandungDummyBuilding[] = [];
   let seq = 0;
 
-  // 1. Bespoke Landmark Dummy Complexes (UNPAD Dipati Ukur & RS Santo Borromeus & Bebek Ali Borme)
-  const unpadCenter = pxToGame(288, 556);
-  const unpadCandidates: Array<Omit<BandungDummyBuilding, 'id'>> = [
-    {
-      cx: unpadCenter.x,
-      cz: unpadCenter.z,
-      width: 34,
-      depth: 22,
-      height: 15.5,
-      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
-      colorHex: 0xe8e2d5,
-      roofHex: 0x7c3a2d,
+  // 1. Bespoke Landmark Satellite Complexes (UNPAD Dipati Ukur & RS Santo Borromeus & Bebek Ali Borme)
+  const unpadBaseRotY = -BANDUNG_DIPATI_ANGLE_RAD;
+  const mkUnpad = (
+    id: string,
+    px: number,
+    py: number,
+    width: number,
+    depth: number,
+    height: number,
+    roofStyle: 'HIPPED' | 'FLAT',
+    colorHex: number,
+    roofHex: number,
+    rotOffset = 0,
+    label?: string
+  ): BandungDummyBuilding => {
+    const pt = pxToGame(px, py);
+    return {
+      id,
+      cx: pt.x,
+      cz: pt.z,
+      width,
+      depth,
+      height,
+      rotY: unpadBaseRotY + rotOffset,
+      colorHex,
+      roofHex,
       kind: 'CAMPUS',
-      label: 'UNIVERSITAS PADJADJARAN',
-    },
-    {
-      cx: unpadCenter.x + 12,
-      cz: unpadCenter.z + 44,
-      width: 28,
-      depth: 16,
-      height: 12.5,
-      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
-      colorHex: 0xdfd8ca,
-      roofHex: 0x7c3a2d,
-      kind: 'CAMPUS',
-    },
-    {
-      cx: unpadCenter.x - 10,
-      cz: unpadCenter.z - 42,
-      width: 26,
-      depth: 16,
-      height: 11.5,
-      rotY: -BANDUNG_DIPATI_ANGLE_RAD,
-      colorHex: 0xdfd8ca,
-      roofHex: 0x7c3a2d,
-      kind: 'CAMPUS',
-    },
+      roofStyle,
+      ...(label ? { label } : {}),
+    };
+  };
+  const unpadBuildings: readonly BandungDummyBuilding[] = [
+    // 1-2. NW angled dark-brown heritage hall & adjacent flat-roof annex
+    mkUnpad('unpad-nw-angled-hall', 256, 474, 28, 16, 10.5, 'HIPPED', 0xe6dfd3, 0x4b3835, -0.36),
+    mkUnpad('unpad-nw-kiosk', 274, 479, 12, 10, 6.5, 'FLAT', 0xe5e7eb, 0x8b929a, -0.36),
+    // 3. Large dark-maroon north multipurpose hall
+    mkUnpad('unpad-north-gym-hall', 264, 496, 48, 23, 12.5, 'HIPPED', 0xe8e2d7, 0x6b2e28),
+    // 4-5. Upper-west colonial wing & square concrete flat-roof academic block
+    mkUnpad('unpad-west-upper-block', 247, 532, 24, 48, 11.5, 'HIPPED', 0xe5e0d6, 0x4c4443),
+    mkUnpad('unpad-mid-west-flat', 272, 524, 22, 22, 13.5, 'FLAT', 0xe4e7eb, 0x8b929a),
+    // 6-9. Iconic T-shaped Main UNPAD Front Building (North Wing, Center Pavilion, South Wing, Rear Cross Wing)
+    mkUnpad('unpad-main-north-wing', 301, 531, 16, 42, 12.5, 'HIPPED', 0xede8dd, 0x6e625b),
+    mkUnpad(
+      'unpad-main-center-pavilion',
+      303,
+      553,
+      22,
+      15,
+      14.5,
+      'HIPPED',
+      0xf2ede4,
+      0x6d6864,
+      0,
+      'UNIVERSITAS PADJADJARAN'
+    ),
+    mkUnpad('unpad-main-south-wing', 301, 577, 16, 44, 12.5, 'HIPPED', 0xede8dd, 0x735b52),
+    mkUnpad('unpad-main-rear-cross', 276, 553, 30, 18, 13.0, 'HIPPED', 0xebe5da, 0x4f3834),
+    // 10. Signature long slender orange-terracotta west wing
+    mkUnpad('unpad-west-long-terracotta', 243, 594, 14, 74, 9.5, 'HIPPED', 0xeae1d3, 0xa65336),
+    // 11-13. Mid-south academic wings & light-grey modern curved annex
+    mkUnpad('unpad-mid-south-a', 271, 573, 20, 16, 10.5, 'HIPPED', 0xe6dfd4, 0x523e3a),
+    mkUnpad('unpad-mid-south-b', 269, 588, 26, 17, 11.5, 'HIPPED', 0xe9e3d9, 0x554440),
+    mkUnpad('unpad-curved-annex', 272, 605, 26, 16, 12.0, 'FLAT', 0xe5e8ec, 0x9ca3af),
+    // 14. Iconic diagonal Graha Sanusi Hardjadinata Auditorium at south end
+    mkUnpad(
+      'unpad-graha-sanusi',
+      275,
+      625,
+      46,
+      28,
+      15.5,
+      'HIPPED',
+      0xebe6dd,
+      0x453533,
+      0.42,
+      'GRAHA SANUSI UNPAD'
+    ),
   ];
-  for (const c of unpadCandidates) {
-    if (isFootprintValid(c.cx, c.cz, c.width, c.depth, c.rotY, out, 2.2)) {
-      out.push({ ...c, id: `dummy-unpad-${++seq}` });
+  for (const b of unpadBuildings) {
+    const pts = getFootprintSamplePoints(b.cx, b.cz, b.width, b.depth, b.rotY);
+    let clear = true;
+    for (let p = 0; p < pts.length; p += 1) {
+      if (
+        isPointInsideExistingDetailedZone(pts[p][0], pts[p][1]) ||
+        !isPointClearOfAllRoads(pts[p][0], pts[p][1], 1.4)
+      ) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) {
+      out.push(b);
     }
   }
 
@@ -1273,6 +1377,7 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       const cx = a.x + (b.x - a.x) * t + leftX * lateral;
       const cz = a.z + (b.z - a.z) * t + leftZ * lateral;
       const rotY = Math.atan2(dirX, dirZ) + delta;
+      if (isPointInsideUnpadCompound(cx, cz)) continue;
       const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
       let ok = true;
       for (let p = 0; p < pts.length && ok; p += 1) {
@@ -1333,7 +1438,7 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         const cx = baseX + seg.normX * side * offset;
         const cz = baseZ + seg.normZ * side * offset;
 
-        if (isPointInsideBorromeusCompound(cx, cz)) continue;
+        if (isPointInsideBorromeusCompound(cx, cz) || isPointInsideUnpadCompound(cx, cz)) continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
 
         const colorHex = DUMMY_WALL_PALETTE[Math.floor(rng() * DUMMY_WALL_PALETTE.length)];

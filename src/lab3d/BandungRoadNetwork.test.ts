@@ -9,11 +9,13 @@ import {
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  UNPAD_COMPOUND_ZONES,
   computeGpsTurnDirection,
   computeRouteLengthMeters,
   findShortestRoadRoute,
   getBandungRoadZoneLabel,
   isPointInsideBorromeusCompound,
+  isPointInsideUnpadCompound,
   northUpMapToWorld,
   queryBandungCollidersNear,
   queryBandungRoadSurface,
@@ -526,8 +528,49 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     city.group.traverse((obj) => {
       if (obj.name) names.add(obj.name);
     });
-    expect(names.has('BandungBorromeusCompoundPaving')).toBe(true);
-    expect(names.has('BandungBorromeusCourtyardGardens')).toBe(true);
+    expect(names.has('BandungCompoundPaving')).toBe(true);
+    expect(names.has('BandungCompoundGardens')).toBe(true);
+    city.dispose();
+  });
+
+  it('maps the full 14-building UNPAD Kampus Dipati Ukur satellite compound with tiled colliders, zero filler intrusion, lawns, and front fountain', () => {
+    const unpadBuildings = BANDUNG_DUMMY_BUILDINGS.filter((b) => b.id.startsWith('unpad-'));
+    expect(unpadBuildings.length).toBe(14);
+    for (const b of unpadBuildings) {
+      expect(b.kind).toBe('CAMPUS');
+      expect(isPointInsideUnpadCompound(b.cx, b.cz)).toBe(true);
+    }
+
+    // Iconic UNPAD wings & roof styles match satellite photo
+    const mainPavilion = unpadBuildings.find((b) => b.id === 'unpad-main-center-pavilion');
+    const westTerracotta = unpadBuildings.find((b) => b.id === 'unpad-west-long-terracotta');
+    const grahaSanusi = unpadBuildings.find((b) => b.id === 'unpad-graha-sanusi');
+    expect(mainPavilion?.label).toBe('UNIVERSITAS PADJADJARAN');
+    expect(westTerracotta?.roofStyle).toBe('HIPPED');
+    expect(grahaSanusi?.label).toBe('GRAHA SANUSI UNPAD');
+
+    // Zero random procedural or OSM buildings may intrude inside the UNPAD campus grounds
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter(
+      (b) => !b.id.startsWith('unpad-') && isPointInsideUnpadCompound(b.cx, b.cz)
+    );
+    expect(intruders).toEqual([]);
+
+    // Elongated UNPAD wings emit multiple tiled colliders
+    const terracottaCols = BANDUNG_CITY_COLLIDERS.filter((c) =>
+      c.id.startsWith('col-unpad-west-long-terracotta')
+    );
+    expect(terracottaCols.length).toBeGreaterThanOrEqual(4);
+
+    // Site zones & 3D compound meshes (paving, twin lawns, circular fountain) exist cleanly
+    expect(UNPAD_COMPOUND_ZONES.length).toBeGreaterThanOrEqual(6);
+    const city = buildBandungCityMap();
+    const names = new Set<string>();
+    city.group.traverse((obj) => {
+      if (obj.name) names.add(obj.name);
+    });
+    expect(names.has('BandungCompoundPaving')).toBe(true);
+    expect(names.has('BandungCompoundGardens')).toBe(true);
+    expect(names.has('BandungUnpadFountain')).toBe(true);
     city.dispose();
   });
 });

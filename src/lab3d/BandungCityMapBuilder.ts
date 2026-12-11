@@ -8,6 +8,8 @@ import {
   BANDUNG_ROADS,
   BANDUNG_ROAD_SEGMENTS,
   BORROMEUS_COMPOUND_ZONES,
+  UNPAD_COMPOUND_ZONES,
+  UNPAD_FOUNTAIN_POS,
   pxToGame,
   type BandungDummyBuilding,
   type BandungDummyBuildingKind,
@@ -1026,38 +1028,40 @@ export function buildBandungCityMap(): BandungCityMapHandle {
       return geo;
     };
 
-    const bormePavingParts: THREE.BufferGeometry[] = [];
-    const bormeGardenParts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < BORROMEUS_COMPOUND_ZONES.length; i += 1) {
-      const zone = BORROMEUS_COMPOUND_ZONES[i];
-      if (zone.kind === 'PARKING') {
-        bormePavingParts.push(
-          buildOrientedGroundSlab(
-            zone.cx,
-            zone.cz,
-            zone.width,
-            zone.depth,
-            zone.rotY,
-            SIDEWALK_Y - 0.012,
-            10
-          )
-        );
-      } else {
-        bormeGardenParts.push(
-          buildOrientedGroundSlab(
-            zone.cx,
-            zone.cz,
-            zone.width,
-            zone.depth,
-            zone.rotY,
-            SIDEWALK_Y - 0.006,
-            8
-          )
-        );
+    const compoundPavingParts: THREE.BufferGeometry[] = [];
+    const compoundGardenParts: THREE.BufferGeometry[] = [];
+    for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES]) {
+      for (let i = 0; i < zones.length; i += 1) {
+        const zone = zones[i];
+        if (zone.kind === 'PARKING') {
+          compoundPavingParts.push(
+            buildOrientedGroundSlab(
+              zone.cx,
+              zone.cz,
+              zone.width,
+              zone.depth,
+              zone.rotY,
+              SIDEWALK_Y - 0.012,
+              10
+            )
+          );
+        } else {
+          compoundGardenParts.push(
+            buildOrientedGroundSlab(
+              zone.cx,
+              zone.cz,
+              zone.width,
+              zone.depth,
+              zone.rotY,
+              SIDEWALK_Y - 0.006,
+              8
+            )
+          );
+        }
       }
     }
 
-    // Crisp painted white parking bay lines along the West Juanda parking corridor & South Hasanudin forecourt
+    // Crisp painted white parking bay lines for Borromeus (West/South) & UNPAD (North/South plazas)
     const bormeRot = -BANDUNG_DIPATI_ANGLE_RAD;
     for (let py = 556; py <= 634; py += 2.6) {
       const bay = pxToGame(40.2, py);
@@ -1071,16 +1075,71 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         buildOrientedGroundSlab(bay.x, bay.z, 0.14, 4.6, bormeRot, SIDEWALK_Y - 0.004, 2)
       );
     }
+    for (let px = 290; px <= 316; px += 3.2) {
+      const nBay = pxToGame(px, 488.5);
+      whiteLineParts.push(
+        buildOrientedGroundSlab(nBay.x, nBay.z, 0.14, 4.6, bormeRot, SIDEWALK_Y - 0.004, 2)
+      );
+      const sBay = pxToGame(px + 2, 616.5);
+      whiteLineParts.push(
+        buildOrientedGroundSlab(sBay.x, sBay.z, 0.14, 4.6, bormeRot, SIDEWALK_Y - 0.004, 2)
+      );
+    }
 
-    addMergedMesh(bormePavingParts, asphaltMat, 'BandungBorromeusCompoundPaving', true);
-    const bormeGardenMat = trackMat(
+    // Merge UNPAD fountain green lawn island directly into compoundGardenParts (0 extra draw calls)
+    const fIslandRaw = new THREE.CylinderGeometry(9.0, 9.3, 0.14, 24);
+    fIslandRaw.translate(UNPAD_FOUNTAIN_POS.x, SIDEWALK_Y + 0.07, UNPAD_FOUNTAIN_POS.z);
+    const fIslandGeo = fIslandRaw.toNonIndexed();
+    fIslandRaw.dispose();
+    compoundGardenParts.push(fIslandGeo);
+
+    addMergedMesh(compoundPavingParts, asphaltMat, 'BandungCompoundPaving', true);
+    const compoundGardenMat = trackMat(
       new THREE.MeshStandardMaterial({
         color: 0x4b6b3c,
         roughness: 0.94,
         metalness: 0.0,
       })
     );
-    addMergedMesh(bormeGardenParts, bormeGardenMat, 'BandungBorromeusCourtyardGardens', true);
+    addMergedMesh(compoundGardenParts, compoundGardenMat, 'BandungCompoundGardens', true);
+
+    // Iconic UNPAD circular front fountain (single vertex-colored merged mesh = 1 draw call!)
+    const makeColoredCyl = (
+      rTop: number,
+      rBot: number,
+      h: number,
+      seg: number,
+      y: number,
+      rgb: readonly [number, number, number]
+    ): THREE.BufferGeometry => {
+      const raw = new THREE.CylinderGeometry(rTop, rBot, h, seg);
+      raw.translate(UNPAD_FOUNTAIN_POS.x, SIDEWALK_Y + y, UNPAD_FOUNTAIN_POS.z);
+      const geo = raw.toNonIndexed();
+      raw.dispose();
+      const count = geo.getAttribute('position').count;
+      const col = new Float32Array(count * 3);
+      for (let i = 0; i < count; i += 1) {
+        col[i * 3] = rgb[0];
+        col[i * 3 + 1] = rgb[1];
+        col[i * 3 + 2] = rgb[2];
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      return geo;
+    };
+    const fountainParts = [
+      makeColoredCyl(5.8, 6.1, 0.56, 24, 0.34, [0.85, 0.87, 0.89]),
+      makeColoredCyl(5.2, 5.2, 0.52, 24, 0.37, [0.13, 0.55, 0.66]),
+      makeColoredCyl(1.05, 1.55, 1.85, 16, 1.05, [0.85, 0.87, 0.89]),
+    ];
+    const fountainMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.45,
+        metalness: 0.12,
+      })
+    );
+    addMergedMesh(fountainParts, fountainMat, 'BandungUnpadFountain', true);
   }
 
   addMergedMesh(whiteLineParts, whiteLineMat, 'BandungWhiteMarkingsMesh', false);
@@ -1512,6 +1571,43 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   ] as const) {
     const pt = pxToGame(px, py);
     treeTransforms.push({ x: pt.x, z: pt.z, scale: 0.96 });
+  }
+
+  // Lush UNPAD Kampus Dipati Ukur canopy framing north parking arc, twin front lawns, spine & Graha Sanusi
+  for (const [px, py, sc] of [
+    [304, 480, 1.12],
+    [314, 485, 1.16],
+    [323, 492, 1.18],
+    [331, 502, 1.15],
+    [336, 513, 1.12],
+    [340, 524, 1.14],
+    [341, 536, 1.12],
+    [341, 546, 1.08],
+    [340, 566, 1.14],
+    [338, 578, 1.18],
+    [334, 590, 1.16],
+    [326, 601, 1.14],
+    [318, 610, 1.12],
+    [312, 622, 1.1],
+    [304, 634, 1.14],
+    [292, 640, 1.12],
+    [278, 642, 1.1],
+    [262, 642, 1.08],
+    [290, 514, 1.06],
+    [302, 512, 1.08],
+    [314, 513, 1.08],
+    [324, 514, 1.06],
+    [290, 536, 1.02],
+    [290, 566, 1.04],
+    [290, 586, 1.06],
+    [295, 598, 1.08],
+    [306, 600, 1.1],
+    [316, 596, 1.1],
+    [316, 572, 1.06],
+    [316, 584, 1.08],
+  ] as const) {
+    const pt = pxToGame(px, py);
+    treeTransforms.push({ x: pt.x, z: pt.z, scale: sc });
   }
 
   const dummy = new THREE.Object3D();

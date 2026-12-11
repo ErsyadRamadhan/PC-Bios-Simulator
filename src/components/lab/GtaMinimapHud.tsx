@@ -29,6 +29,8 @@ import {
   BANDUNG_NODES,
   BANDUNG_ROADS,
   BORROMEUS_COMPOUND_ZONES,
+  UNPAD_COMPOUND_ZONES,
+  UNPAD_FOUNTAIN_POS,
   computeGpsTurnDirection,
   computeRouteLengthMeters,
   findShortestRoadRoute,
@@ -646,21 +648,43 @@ function drawLabWorldLayer(
   const sx = DIPATI_UKUR_SHIFT_X;
 
   // 0. Expanded Real-Life Bandung Dago-Dipati Ukur Monochrome GTA V City Blocks & Road Network
-  // Subtle RS Santo Borromeus hospital compound site plan (parking aprons & inner gardens)
-  for (let i = 0; i < BORROMEUS_COMPOUND_ZONES.length; i += 1) {
-    const z = BORROMEUS_COMPOUND_ZONES[i];
-    if (
-      cull &&
-      (Math.abs(z.cx - cull.x) > cull.radius + z.width ||
-        Math.abs(z.cz - cull.z) > cull.radius + z.depth)
-    ) {
-      continue;
+  // Subtle RS Santo Borromeus & UNPAD Kampus Dipati Ukur satellite site plans (parking aprons & lawns)
+  for (const zones of [BORROMEUS_COMPOUND_ZONES, UNPAD_COMPOUND_ZONES]) {
+    for (let i = 0; i < zones.length; i += 1) {
+      const z = zones[i];
+      if (
+        cull &&
+        (Math.abs(z.cx - cull.x) > cull.radius + z.width ||
+          Math.abs(z.cz - cull.z) > cull.radius + z.depth)
+      ) {
+        continue;
+      }
+      ctx.save();
+      ctx.translate(z.cx, z.cz);
+      ctx.rotate(-z.rotY);
+      ctx.fillStyle = z.kind === 'PARKING' ? '#1e2022' : '#232924';
+      ctx.fillRect(-z.width * 0.5, -z.depth * 0.5, z.width, z.depth);
+      ctx.restore();
     }
+  }
+  // Iconic UNPAD circular front fountain roundabout on 2D map
+  if (
+    !cull ||
+    (Math.abs(UNPAD_FOUNTAIN_POS.x - cull.x) <= cull.radius + 14 &&
+      Math.abs(UNPAD_FOUNTAIN_POS.z - cull.z) <= cull.radius + 14)
+  ) {
     ctx.save();
-    ctx.translate(z.cx, z.cz);
-    ctx.rotate(-z.rotY);
-    ctx.fillStyle = z.kind === 'PARKING' ? '#1e2022' : '#232924';
-    ctx.fillRect(-z.width * 0.5, -z.depth * 0.5, z.width, z.depth);
+    ctx.beginPath();
+    ctx.arc(UNPAD_FOUNTAIN_POS.x, UNPAD_FOUNTAIN_POS.z, 8.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#252c26';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(UNPAD_FOUNTAIN_POS.x, UNPAD_FOUNTAIN_POS.z, 5.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#2a4552';
+    ctx.fill();
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
     ctx.restore();
   }
 

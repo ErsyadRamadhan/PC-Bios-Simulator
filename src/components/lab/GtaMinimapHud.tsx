@@ -810,6 +810,26 @@ function drawLabWorldLayer(
     ctx.strokeRect(-21.2, -88.0, 13.2, 20.0);
     ctx.restore();
   }
+  // 1:1 Continuation footprints: ITHB South End -> Indomaret 80A -> Vilour 76A -> Makaroni Ngehe 76
+  if (!cull || (Math.abs(-54 - cull.x) <= cull.radius + 36 && Math.abs(-400 - cull.z) <= cull.radius + 46)) {
+    ctx.save();
+    ctx.translate(-42.5, -373.62);
+    ctx.rotate(-0.24704);
+    // Forecourt aprons
+    ctx.fillStyle = '#232528';
+    ctx.fillRect(-6.5, -56.5, 6.2, 60.0);
+    // ITHB South Wing + Warmindo + Indomaret 80A
+    ctx.fillStyle = '#34373b';
+    ctx.fillRect(-16.2, -22.5, 10.2, 26.0);
+    ctx.strokeStyle = '#0b0c0d';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(-16.2, -22.5, 10.2, 26.0);
+    // Vilour Red-Brick Building (76A) + Apotek Nusa Indah / Gokil Zone / Makaroni Ngehe (76)
+    ctx.fillStyle = '#2c2e31';
+    ctx.fillRect(-15.8, -56.5, 9.8, 34.0);
+    ctx.strokeRect(-15.8, -56.5, 9.8, 34.0);
+    ctx.restore();
+  }
 
   // Pass 1: Heavy black GTA V road outer casing
   ctx.lineCap = 'round';

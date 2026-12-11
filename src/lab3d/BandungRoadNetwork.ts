@@ -597,6 +597,15 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
     category: 'KAMPUS',
   },
   {
+    id: 'makaroni-ngehe-du',
+    x: -60.0,
+    z: -420.8,
+    label: 'MN',
+    title: 'Makaroni Ngehe · Dipati Ukur',
+    subtitle: 'Makaroni Ngehe, Vilour & Indomaret 80A · Jl. Dipati Ukur No. 76-80A',
+    category: 'KULINER',
+  },
+  {
     id: 'unpad-dipati-ukur',
     ...pxToGame(303, 553),
     label: 'UP',
@@ -1038,6 +1047,26 @@ export function isPointInsideAkhbarToIthbStrip(x: number, z: number): boolean {
   const along = (x - a.x) * dirX + (z - a.z) * dirZ;
   const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
   return along >= -0.5 && along <= 89.5 && lat >= 6.0 && lat <= 28.5;
+}
+
+/**
+ * True when `(x, z)` lies inside the 1:1 photo-detailed Jl. Dipati Ukur continuation
+ * from ITHB South End / Warmindo Gede MiMilik / Indomaret 80A through Vilour 76A and Makaroni Ngehe 76.
+ */
+export function isPointInsideIthbToMakaroniStrip(x: number, z: number): boolean {
+  if (z > -367.5 || z < -436.0) return false;
+  const a = BANDUNG_NODES.DU_MULTATULI;
+  const b = BANDUNG_NODES.DU_SEKELOA;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const dirX = dx / len;
+  const dirZ = dz / len;
+  const leftX = dirZ;
+  const leftZ = -dirX;
+  const along = (x - a.x) * dirX + (z - a.z) * dirZ;
+  const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
+  return along >= -4.5 && along <= 58.0 && lat >= 6.0 && lat <= 28.5;
 }
 
 export function isPointInsideMonjuCompound(x: number, z: number): boolean {
@@ -1549,7 +1578,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       if (
         isPointInsideUnpadCompound(cx, cz) ||
         isPointInsideMonjuCompound(cx, cz) ||
-        isPointInsideAkhbarToIthbStrip(cx, cz)
+        isPointInsideAkhbarToIthbStrip(cx, cz) ||
+        isPointInsideIthbToMakaroniStrip(cx, cz)
       )
         continue;
       const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
@@ -1616,7 +1646,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
           isPointInsideBorromeusCompound(cx, cz) ||
           isPointInsideUnpadCompound(cx, cz) ||
           isPointInsideMonjuCompound(cx, cz) ||
-          isPointInsideAkhbarToIthbStrip(cx, cz)
+          isPointInsideAkhbarToIthbStrip(cx, cz) ||
+          isPointInsideIthbToMakaroniStrip(cx, cz)
         )
           continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
@@ -1785,6 +1816,24 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const cz = a.z + dirZ * along + leftZ * lat;
       pushSafeAabb(`col-akhbar-ithb-campus-${i}`, cx - 4.4, cx + 4.4, cz - 4.2, cz + 4.2);
     }
+
+    // 5. Continuation ITHB South End -> Indomaret 80A -> Vilour 76A -> Makaroni Ngehe 76 (DU_MULTATULI -> DU_SEKELOA)
+    const m = BANDUNG_NODES.DU_MULTATULI;
+    const s = BANDUNG_NODES.DU_SEKELOA;
+    const mdx = s.x - m.x;
+    const mdz = s.z - m.z;
+    const mlen = Math.hypot(mdx, mdz) || 1;
+    const mDirX = mdx / mlen;
+    const mDirZ = mdz / mlen;
+    const mLeftX = mDirZ;
+    const mLeftZ = -mDirX;
+    for (let i = 0; i < 6; i += 1) {
+      const along = 1.5 + i * 10.2;
+      const lat = 17.5;
+      const cx = m.x + mDirX * along + mLeftX * lat;
+      const cz = m.z + mDirZ * along + mLeftZ * lat;
+      pushSafeAabb(`col-ithb-makaroni-${i}`, cx - 4.4, cx + 4.4, cz - 4.4, cz + 4.4);
+    }
   }
 
   return cols;
@@ -1844,6 +1893,7 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
     const dist = Math.hypot(x - lm.x, z - lm.z);
     if (lm.id === 'simpang-dago' && dist <= 32) return 'SIMPANG DAGO';
     if (lm.id === 'ithb-dipati-ukur' && dist <= 44) return 'ITHB · JL. DIPATI UKUR';
+    if (lm.id === 'makaroni-ngehe-du' && dist <= 40) return 'MAKARONI NGEHE · JL. DIPATI UKUR';
     if (lm.id === 'simpang-du-selatan' && dist <= 32) return 'SIMPANG DIPATI UKUR SELATAN';
     if (lm.id === 'unpad-dipati-ukur' && dist <= 65) return 'UNIVERSITAS PADJADJARAN · DU';
     if (lm.id === 'monumen-perjuangan' && dist <= 72) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';

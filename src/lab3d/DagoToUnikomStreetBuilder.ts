@@ -34,6 +34,7 @@ import { buildRicheeseFactoryBuilding } from './RicheeseFactoryBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
+import { buildIthbToMakaroniNgeheRow } from './IthbToMakaroniNgeheBuilder';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
 import { buildTomoroCoffeeBuilding } from './TomoroCoffeeBuilder';
@@ -5075,6 +5076,10 @@ export function buildDagoToUnikomStreetCorridor(
   const akhbarToIthbRow = buildAkhbarToIthbRow({ groundY: SW_Y });
   staticGroup.add(akhbarToIthbRow.group);
 
+  // --- WORLD-SPACE CONTINUATION FROM ITHB SOUTH END TO INDOMARET 80A, VILOUR 76A & MAKARONI NGEHE (world z = -370 .. -432) ---
+  const ithbToMakaroniRow = buildIthbToMakaroniNgeheRow({ groundY: SW_Y });
+  staticGroup.add(ithbToMakaroniRow.group);
+
   // 2) REAL 3D WARMINDO BETUAH LOT (z = -264.2 .. -253.8, center z = -259.0 — EXACT 140m North of UNIKOM Smart Building exit -119.0!)
   //    Left completely open here because the real full 3D Warmindo Betuah venue (BetuahBuilder.ts) mounts directly onto this exact lot in the same seamless world!
   //    (Old z = -285 end-of-road horizon wall removed so Jl. Dipati Ukur extends seamlessly south into the full Bandung road network!)
@@ -5392,6 +5397,7 @@ export function buildDagoToUnikomStreetCorridor(
     ...hitsRadioMain.carSlots,
     ...northToBetuahRow.carSlots,
     ...akhbarToIthbRow.carSlots,
+    ...ithbToMakaroniRow.carSlots,
   ]) {
     dynamicSubtrees.push(rCar.carRoot);
     curbsideCarManager.registerSlot({
@@ -5498,6 +5504,7 @@ export function buildDagoToUnikomStreetCorridor(
     ...indomaretDipatiUkur.bikeSlots,
     ...northToBetuahRow.bikeSlots,
     ...akhbarToIthbRow.bikeSlots,
+    ...ithbToMakaroniRow.bikeSlots,
     ...raraySaeFourCs.bikeSlots,
     ...tomoroCoffee.bikeSlots,
     ...(kampusDagoFront.bikeSlots ?? []),
@@ -5714,6 +5721,7 @@ export function buildDagoToUnikomStreetCorridor(
     { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
     ...northToBetuahRow.cullZones,
     ...akhbarToIthbRow.cullZones,
+    ...ithbToMakaroniRow.cullZones,
   ];
   const culledBuildingGroups: THREE.Object3D[] = culledBuildingZones.map((z) => z.group);
   const perBuildingBatches: StaticBatchResult[] = [];
@@ -5818,6 +5826,13 @@ export function buildDagoToUnikomStreetCorridor(
       batchBikeSlotsUnder(
         cz.group,
         akhbarToIthbRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
+        `${cz.name}BikesBatch`
+      );
+    }
+    for (const cz of ithbToMakaroniRow.cullZones) {
+      batchBikeSlotsUnder(
+        cz.group,
+        ithbToMakaroniRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
         `${cz.name}BikesBatch`
       );
     }
@@ -5999,6 +6014,7 @@ export function buildDagoToUnikomStreetCorridor(
     indomaretDipatiUkur.dispose();
     northToBetuahRow.dispose();
     akhbarToIthbRow.dispose();
+    ithbToMakaroniRow.dispose();
     tomoroCoffee.dispose();
     raraySaeFourCs.dispose();
     betuahOppositeEstate.dispose();

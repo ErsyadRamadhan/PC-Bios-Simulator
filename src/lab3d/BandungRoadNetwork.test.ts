@@ -18,6 +18,7 @@ import {
   getBandungRoadZoneLabel,
   isPointInsideAkhbarToIthbStrip,
   isPointInsideBorromeusCompound,
+  isPointInsideIthbToMakaroniStrip,
   isPointInsideMonjuCompound,
   isPointInsideUnpadCompound,
   northUpMapToWorld,
@@ -632,6 +633,24 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
     // Solid building colliders exist for the Akhbar-to-ITHB strip and never block any road
     const stripCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-akhbar-ithb-'));
     expect(stripCols.length).toBeGreaterThanOrEqual(9);
+    for (const c of stripCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must not overlap road`).toBe(false);
+    }
+  });
+
+  it('registers Makaroni Ngehe landmark, excludes OSM/filler blocks from the ITHB-to-Makaroni Ngehe frontage strip, and emits non-road-blocking colliders', () => {
+    const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'makaroni-ngehe-du');
+    expect(lm).toBeDefined();
+    expect(lm?.label).toBe('MN');
+    expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('MAKARONI NGEHE');
+
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => isPointInsideIthbToMakaroniStrip(b.cx, b.cz));
+    expect(intruders).toEqual([]);
+
+    const stripCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-ithb-makaroni-'));
+    expect(stripCols.length).toBe(6);
     for (const c of stripCols) {
       const midX = (c.minX + c.maxX) * 0.5;
       const midZ = (c.minZ + c.maxZ) * 0.5;

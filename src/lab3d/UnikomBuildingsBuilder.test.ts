@@ -9,6 +9,7 @@ import { buildHitsUnikomRadioMainStation } from './HitsUnikomRadioMainBuilder';
 import { buildDipatiUkurOppositeSmartBlock } from './DipatiUkurOppositeSmartBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
+import { buildIthbToMakaroniNgeheRow } from './IthbToMakaroniNgeheBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
@@ -1036,6 +1037,32 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     // Starts cleanly south of Akhbar Print (-252.8) with zero overlap, ends cleanly north of Jl. Multatuli (-375.7)
     expect(bounds.max.z).toBeLessThanOrEqual(-252.7);
     expect(bounds.min.z).toBeGreaterThanOrEqual(-372.5);
+
+    expect(() => row.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 photo-detailed continuation from ITHB South End through Indomaret 80A, Vilour 76A, Apotek Nusa Indah, Gokil Zone, and Makaroni Ngehe', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const row = buildIthbToMakaroniNgeheRow({ groundY: swY });
+    row.group.updateMatrixWorld(true);
+
+    expect(row.cullZones).toHaveLength(2);
+    expect(row.carSlots).toHaveLength(4);
+    expect(row.bikeSlots.length).toBeGreaterThanOrEqual(12);
+
+    for (const name of [
+      'IthbSouthEndWing',
+      'WarmindoGedeMiMilik',
+      'IndomaretUniKapau80A',
+      'VilourRedBrickBuilding',
+      'ApotekGokilMakaroniNgehe',
+    ]) {
+      expect(row.group.getObjectByName(name), `Expected building group ${name}`).toBeDefined();
+    }
+
+    const bounds = new THREE.Box3().setFromObject(row.group);
+    expect(bounds.max.z).toBeLessThanOrEqual(-368.0);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-435.0);
 
     expect(() => row.dispose()).not.toThrow();
   });

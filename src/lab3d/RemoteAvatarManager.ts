@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { getWorkstationSlot, LAB_FLOOR_Y, PLAYER_EYE_HEIGHT } from './labLayout';
+import { shareClonedSkeletons } from './skinnedCloneUtils';
 import type { WorkstationId } from '../store/workstationRegistry';
 import {
   createDrivableMotorcycleVisual,
@@ -1252,6 +1253,8 @@ export class RemoteAvatarManager {
     entry.bodyGroup.rotation.set(0, 0, 0);
 
     const model = cloneSkinned(template.scene);
+    // One skeleton per avatar instead of one per skinned mesh
+    shareClonedSkeletons(model);
     const holder = new THREE.Group();
     // Ready Player Me GLB models face +Z while LAB-UNIKOM player yaw=0 faces -Z
     holder.rotation.y = Math.PI;

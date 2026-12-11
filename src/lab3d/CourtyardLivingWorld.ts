@@ -34,6 +34,12 @@ import {
 } from './OpenSourceMotorcycleLoader';
 import { getRiderSeatOffsets } from './DrivableMotorcycleController';
 import {
+  collectCharacterDetailLod,
+  shareClonedSkeletons,
+  updateCharacterDetailLod,
+  type CharacterDetailLod,
+} from './skinnedCloneUtils';
+import {
   DEFAULT_ROAD_MAX_X,
   DEFAULT_ROAD_MIN_X,
   isTrafficAgentInactive,
@@ -214,6 +220,7 @@ interface RealisticNpcSlot {
   rightArmBone: THREE.Object3D | null;
   leftArmBone: THREE.Object3D | null;
   ragdollRig: NpcRagdollBoneRig | null;
+  detailLod: CharacterDetailLod | null;
   ragdollSpring: NpcRagdollSpringState;
   ragdoll: NpcRagdollState | null;
   homeX: number;
@@ -1872,6 +1879,7 @@ export function buildCourtyardLivingWorld(
       rightArmBone: null,
       leftArmBone: null,
       ragdollRig: null,
+      detailLod: null,
       ragdollSpring: createNpcRagdollSpringState(),
       ragdoll: null,
       homeX: spec.x,
@@ -2888,6 +2896,8 @@ export function buildCourtyardLivingWorld(
   const mountRealisticNpc = (slot: RealisticNpcSlot, tpl: PreparedNpcTemplate) => {
     if (disposed || slot.riggedModel) return;
     const cloned = cloneSkinned(tpl.scene);
+    // One skeleton per NPC instead of one per skinned mesh (10x fewer bone-matrix passes & bone-texture uploads)
+    shareClonedSkeletons(cloned);
 
     // Subtle realistic clothing tinting while keeping sculpted face, hair, skin & shading textures intact!
     cloned.traverse((obj) => {
@@ -2984,6 +2994,7 @@ export function buildCourtyardLivingWorld(
     slot.leftArmBone =
       cloned.getObjectByName('LeftArm') ?? cloned.getObjectByName('mixamorigLeftArm') ?? null;
     slot.ragdollRig = extractNpcRagdollBoneRig(cloned, tpl.restHipsY);
+    slot.detailLod = collectCharacterDetailLod(cloned);
   };
 
   const isJsdom =
@@ -4056,6 +4067,8 @@ export function buildCourtyardLivingWorld(
           slot.root.visible = near;
         }
         if (!near) continue;
+        // Eyeballs / teeth are sub-pixel at range: skip their draw calls until the player is close enough to see them
+        if (slot.detailLod) updateCharacterDetailLod(slot.detailLod, Math.sqrt(playerDistSq));
       }
 
       // Diegetic voice wave indicator animation & fade-out

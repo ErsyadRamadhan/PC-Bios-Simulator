@@ -1,5 +1,6 @@
 import { WORKSTATION_IDS, type WorkstationId } from '../store/workstationRegistry';
 import { queryBandungCollidersNear, queryBandungRoadSurface } from './BandungRoadNetwork';
+import { isOnAkhbarGadaiLot } from './akhbarToGadaiLayout';
 
 export const ROOM_WIDTH = 10.4; // X: -5.20 .. +5.20 (4 desk columns with 3 wider walkways; 0 walkway on outer left/right walls)
 export const ROOM_DEPTH = 14.8; // Z: -7.40 .. +7.40
@@ -541,7 +542,8 @@ export function getCourtyardGroundY(x: number, z: number, currentGroundY = 0): n
       onKabobsForecourt ||
       onRezHaircut ||
       onLaundryDay ||
-      onKuePukis
+      onKuePukis ||
+      isOnAkhbarGadaiLot(x, z)
     )
       ? COURTYARD_UPPER_Y + 0.08
       : COURTYARD_UPPER_Y;
@@ -1066,7 +1068,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
     minZ: tz - 0.34,
     maxZ: tz + 0.34,
   })),
-  ...([70, -172, -213.5, -221.5, -226.5, -253.5, -268.0] as const).map((tz, idx) => ({
+  ...([70, -172, -213.5, -221.5, -226.5] as const).map((tz, idx) => ({
     id: `dipati-west-tree-${idx}`,
     minX: -46.65 - 0.34 + DIPATI_UKUR_SHIFT_X,
     maxX: -46.65 + 0.34 + DIPATI_UKUR_SHIFT_X,
@@ -1158,7 +1160,9 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'pukis-rear-baking-counter', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -52.8 + DIPATI_UKUR_SHIFT_X, minZ: -211.5, maxZ: -206.1 },
   { id: 'pukis-north-wall', minX: -55.6 + DIPATI_UKUR_SHIFT_X, maxX: -50.4 + DIPATI_UKUR_SHIFT_X, minZ: -211.75, maxZ: -211.45 },
   { id: 'dipati-west-north-of-harald-south', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -234.2, maxZ: -211.6 },
-  { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -271.0, maxZ: -245.0 },
+  // Ends at the South wall of Akhbar Printing (z = -252.8); the Dokter Gigi -> Gadai row beyond it has its own
+  // per-wall colliders (akhbarToGadaiLayout.ts) so its forecourt, dining terrace and shop are walkable.
+  { id: 'dipati-west-north-of-harald-north', minX: -52.0 + DIPATI_UKUR_SHIFT_X, maxX: -47.2 + DIPATI_UKUR_SHIFT_X, minZ: -252.8, maxZ: -245.0 },
   // Parked scooter clusters matched 1:1 to betuahParking.ts 8 conblock motorcycles (center walkway -241.55..-237.65 wide open, zero road spillover!)
   { id: 'betuah-apron-scooters-south', minX: -47.55 + DIPATI_UKUR_SHIFT_X, maxX: -45.65 + DIPATI_UKUR_SHIFT_X, minZ: -237.65, maxZ: -233.65 },
   { id: 'betuah-apron-scooters-north', minX: -47.55 + DIPATI_UKUR_SHIFT_X, maxX: -45.65 + DIPATI_UKUR_SHIFT_X, minZ: -245.35, maxZ: -241.55 },

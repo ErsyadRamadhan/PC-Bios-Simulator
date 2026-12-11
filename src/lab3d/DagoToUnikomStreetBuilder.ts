@@ -3928,7 +3928,8 @@ export function buildDagoToUnikomStreetCorridor(
   }
 
   // Lighter shade trees tucked cleanly at West sidewalk edge (leaves opposite kiosks, Smart Building, Harald Barbershop, inDrive gantry & real 3D Warmindo Betuah [-231..-249] completely clear!)
-  const westSideTrees: number[] = [70, -172, -213.5, -221.5, -226.5, -253.5, -268.0];
+  // (No generic trees at z = -253.5 / -268.0: the photo-matched Dokter Gigi -> Gadai row has its one real tree)
+  const westSideTrees: number[] = [70, -172, -213.5, -221.5, -226.5];
   westSideTrees.forEach((tz, i) => addRealisticBandungTree(-46.65, tz, 40 + i, false));
 
   const canopyInst = new THREE.InstancedMesh(mergedCardGeo, botanicalLeafMat, leafInstances.length);
@@ -4157,8 +4158,11 @@ export function buildDagoToUnikomStreetCorridor(
   streetFurnGroup.add(forklikPoleCluster);
   // West-side utility poles & overhead power/fiber line: stops cleanly at Harald (-137.15) with ZERO poles/cables
   // along Gedung UNIKOM's sidewalk (-137 .. -25), then resumes again from Warung Nasi SPG (-24.5) going South.
+  // South of Akhbar the two poles stand where the photos of the Dokter Gigi -> Gadai row show them: at the corner
+  // where the Baso Aci fascia steps out (z = -265.35) and at the Gadai Elektronik sign cluster (z = -275.65).
   addCatenaryRun([
-    [-46.35, -270.0],
+    [-46.95, -275.65],
+    [-46.92, -265.35],
     [-46.35, -248.0],
     [-46.35, -222.0],
     [-46.35, -196.0],
@@ -4319,7 +4323,8 @@ export function buildDagoToUnikomStreetCorridor(
       const crossCurve = new THREE.QuadraticBezierCurve3(
         new THREE.Vector3(-30.55, SW_Y + yH, tz),
         new THREE.Vector3(-38.45, SW_Y + yH - sag, tz),
-        new THREE.Vector3(-46.35, SW_Y + yH, tz)
+        // At the South end the wire lands on the Baso Aci corner pole (the old z = -270 West pole stood in its planter)
+        tz === -270.0 ? new THREE.Vector3(-46.92, SW_Y + yH, -265.35) : new THREE.Vector3(-46.35, SW_Y + yH, tz)
       );
       streetFurnGroup.add(
         new THREE.Mesh(trackGeo(new THREE.TubeGeometry(crossCurve, 10, 0.018, 4, false)), cableBlackMat)

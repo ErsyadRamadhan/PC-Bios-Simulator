@@ -6,6 +6,7 @@ import type {
 } from './DipatiUkurNorthToBetuahBuilder';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
+import { buildAkhbarToGadaiZone } from './AkhbarToGadaiRowBuilder';
 
 export interface AkhbarToIthbHandle {
   group: THREE.Group;
@@ -16,8 +17,6 @@ export interface AkhbarToIthbHandle {
 }
 
 const BRAND_URLS = {
-  basoAciCheesy: '/textures/unikom/brands/baso_aci_cheesy_mania.jpg',
-  esTeler88: '/textures/unikom/brands/es_teler_88_wrap.jpg',
   tokoPlastik86: '/textures/unikom/brands/toko_plastik_du86_banner.jpg',
   wartegDu: '/textures/unikom/brands/warteg_du_bahari_fascia.jpg',
   martabakMertua: '/textures/unikom/brands/martabak_mertua_banner.jpg',
@@ -59,6 +58,7 @@ function makeTex(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, repeat = f
  *
  * Mounted directly in WORLD SPACE (zero DIPATI_UKUR_SHIFT_X offset) in 3 distance-culled static-batched zones:
  *  1. AkhbarToGadaiRow (z = -252.8 .. -282.0): Dokter Gigi -> Baso Aci Tulang Muda -> Es Teler 88 -> Gadai Elektronik
+ *     (built by AkhbarToGadaiRowBuilder.ts)
  *  2. OxvaToPecenonganRow (z = -282.0 .. -318.0): Toko Plastik DU 86 / OXVA -> Toko Setia -> Warteg DU Bahari -> Martabak Mertua -> Warung Disny -> Martabak Pecenongan 78
  *  3. IthbCampusComplex (z = -318.0 .. -370.5): ITHB Neoclassical Main Building + ATM BCA + Kampus Harapan Bangsa Green-Glass Tower
  */
@@ -203,7 +203,6 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
   // =========================================================================
   const whiteWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xeae7e0, roughness: 0.84 }));
   const creamWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf1e8d6, roughness: 0.82 }));
-  const ochreWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd9b87a, roughness: 0.84 }));
   const stoneWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c5b58, roughness: 0.92 }));
   const darkInteriorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.92 }));
   const warmInteriorMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe5dac5, roughness: 0.85 }));
@@ -216,18 +215,15 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
   const darkWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.78 }));
   const orangeConeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.52 }));
   const redPlasticMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.48 }));
-  const tealPlasticMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.48 }));
   const greenBinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.62 }));
   const oliveBinMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5f6b45, roughness: 0.7 }));
   const limeWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7bc26d, roughness: 0.78 }));
-  const yellowSignMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5 }));
   const navyPylonMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e3264, roughness: 0.38, metalness: 0.22 }));
   const ithbTaupeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc2bfb7, roughness: 0.78 }));
   const ithbPlinthMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x56595e, roughness: 0.84 }));
   const trunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.94 }));
   const leafDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x245224, roughness: 0.8 }));
   const leafMidMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b7631, roughness: 0.76 }));
-  const leafBurgundyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5a2330, roughness: 0.78 }));
   const shopGlassMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x1e2c3b,
@@ -263,11 +259,8 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
       { roughness: 0.58 }
     );
 
-  const greenCorrugMat = makeCorrugMat('#1d7a46');
-  const redCorrugMat = makeCorrugMat('#b92b27');
   const blueCorrugMat = makeCorrugMat('#1d5e96');
   const greyTinRoofMat = makeCorrugMat('#9ca3af');
-  const whiteTinRoofMat = makeCorrugMat('#d8dce0');
 
   // Terracotta genteng roof for Toko Setia
   const gentengMat = makeBannerMat(
@@ -387,308 +380,12 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
 
   // =========================================================================
   // ZONE 1: AKHBAR TO GADAI ELEKTRONIK (world z = -252.8 .. -282.0, straight)
+  // Photo-matched rebuild lives in AkhbarToGadaiRowBuilder.ts (plan + colliders: akhbarToGadaiLayout.ts)
   // =========================================================================
-  const zone1 = new THREE.Group();
-  zone1.name = 'AkhbarToGadaiRow';
-  zone1.position.set(-50.2, SW_Y, -252.8);
+  const akhbarToGadai = buildAkhbarToGadaiZone({ groundY: SW_Y });
+  const zone1 = akhbarToGadai.group;
   group.add(zone1);
-
-  // Continuous paving apron along Zone 1 (localZ: 0 .. -29.2)
-  addBox(zone1, 8.2, 0.1, 29.16, -4.1, -0.05, -14.6, concreteApronMat);
-
-  // 1. DOKTER GIGI Drg. Hasiana Tatian, Sp.KG (localZ: 0.0 .. -6.2, Photo 1 left)
-  const dokterGigi = new THREE.Group();
-  dokterGigi.name = 'DokterGigiHasiana';
-  addBox(dokterGigi, 7.6, 5.2, 6.16, -5.8, 2.6, -3.1, creamWallMat, true);
-  addBox(dokterGigi, 0.24, 2.1, 6.16, -1.9, 4.18, -3.1, greenCorrugMat, true);
-  addBox(dokterGigi, 8.6, 0.3, 6.16, -5.2, 5.32, -3.1, darkSteelMat);
-  // White-framed glass door & window bay
-  addBox(dokterGigi, 0.14, 2.9, 5.6, -2.02, 1.48, -3.1, shopGlassMat);
-  for (const mz of [-0.4, -2.1, -3.9, -5.7]) {
-    addBox(dokterGigi, 0.16, 2.95, 0.1, -1.98, 1.48, mz, whiteTrimMat);
-  }
-  addBox(dokterGigi, 0.16, 0.12, 5.6, -1.98, 2.45, -3.1, whiteTrimMat);
-  // Wall plaque & standing backlit lightbox sign
-  const dentistSignMat = makeBannerMat(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '900 32px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('DOKTER GIGI', w / 2, 54);
-      ctx.font = '700 20px Arial, sans-serif';
-      ctx.fillText('Drg. Hasiana T. Sp.KG', w / 2, 90);
-      ctx.font = '600 16px Arial, sans-serif';
-      ctx.fillStyle = '#334155';
-      ctx.fillText('Spesialis Konservasi Gigi', w / 2, 122);
-      ctx.fillText('PRAKTEK SENIN - SABTU', w / 2, 162);
-      ctx.fillText('08.00-11.00 | 14.00-18.00', w / 2, 194);
-      ctx.fillText('Jl. Dipatiukur No. 88A', w / 2, 228);
-    },
-    { doubleSide: true }
-  );
-  addSignPlane(dokterGigi, 1.45, 1.25, -1.75, 3.25, -5.2, dentistSignMat);
-  addCyl(dokterGigi, 0.04, 0.04, 2.9, 6, -0.55, 1.45, -4.1, darkSteelMat);
-  addBox(dokterGigi, 0.22, 1.05, 1.15, -0.55, 2.45, -4.1, darkSteelMat);
-  addSignPlane(dokterGigi, 1.08, 0.98, -0.43, 2.45, -4.1, dentistSignMat);
-  // Roadside tree, white bench & orange cone
-  addShadeTree(dokterGigi, -0.75, -3.3, 0.95);
-  addBox(dokterGigi, 0.52, 0.45, 1.35, -0.55, 0.23, -3.7, whiteTrimMat);
-  addCyl(dokterGigi, 0.06, 0.18, 0.56, 8, -0.35, 0.28, -2.5, orangeConeMat);
-  zone1.add(dokterGigi);
-  addBikeSlot(zone1, -0.95, -1.35, -Math.PI / 2 + 0.2, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(zone1, -0.95, -5.25, -Math.PI / 2 - 0.14, 'SCOOPY_RETRO', 0xe2e8f0, -0.07);
-
-  // 2. BASO ACI TULANG MUDA (localZ: -6.2 .. -17.4, Photos 1 & 2)
-  const basoAci = new THREE.Group();
-  basoAci.name = 'BasoAciTulangMuda';
-  addBox(basoAci, 6.2, 5.2, 11.15, -6.5, 2.6, -11.8, warmInteriorMat, true);
-  addBox(basoAci, 8.6, 0.3, 11.2, -5.3, 5.32, -11.8, darkSteelMat);
-  // Signature crimson-red corrugated upper fascia wrapping forward over semi-outdoor terrace
-  addBox(basoAci, 0.24, 2.15, 5.0, -1.9, 4.18, -8.7, redCorrugMat, true);
-  addBox(basoAci, 0.24, 2.25, 6.2, -1.35, 4.18, -14.3, redCorrugMat, true);
-  // Raised white slogan banner "BASO ACI KUAH CIKRUH NO 1 DI BANDUNG"
-  const basoSloganMat = makeBannerMat(512, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#b92b27';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 34px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('BASO ACI KUAH CIKRUH', w / 2, 66);
-    ctx.fillText('NO 1 DI BANDUNG', w / 2, 118);
-  });
-  addSignPlane(basoAci, 4.4, 1.15, -1.76, 4.2, -8.7, basoSloganMat);
-  // Iconic round bowl logo "BASO ACI TULANG MUDA"
-  const basoLogoMat = makeBannerMat(
-    256,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#7f1d1d';
-      ctx.fillRect(0, 0, w, h);
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 118, 0, Math.PI * 2);
-      ctx.fillStyle = '#dc2626';
-      ctx.fill();
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = '#fbbf24';
-      ctx.stroke();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2 + 12, 54, 0, Math.PI);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 24px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('BASO ACI', w / 2, 185);
-      ctx.font = '900 20px Arial, sans-serif';
-      ctx.fillText('TULANG MUDA', w / 2, 214);
-    },
-    { doubleSide: true }
-  );
-  const logoDisc = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.82, 0.82, 0.14, 20)), basoLogoMat);
-  logoDisc.rotation.z = Math.PI / 2;
-  logoDisc.position.set(-1.18, 4.25, -15.0);
-  basoAci.add(logoDisc);
-  // Projecting round lightbox on pole
-  addCyl(basoAci, 0.05, 0.05, 3.5, 8, -0.75, 1.75, -15.3, darkSteelMat);
-  const projDisc = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.55, 0.55, 0.24, 18)), basoLogoMat);
-  projDisc.rotation.x = Math.PI / 2;
-  projDisc.position.set(-0.75, 2.75, -15.3);
-  basoAci.add(projDisc);
-  // Semi-outdoor dining terrace with black steel railings, tables & stools
-  addBox(basoAci, 2.4, 0.12, 5.4, -2.55, 0.12, -13.6, tileFloorMat);
-  addBox(basoAci, 0.08, 0.95, 5.2, -1.42, 0.55, -13.6, darkSteelMat);
-  for (const tz of [-12.0, -13.6, -15.2]) {
-    addBox(basoAci, 0.85, 0.72, 1.15, -2.45, 0.42, tz, darkWoodMat);
-  }
-  // Wheeled green trash bin + orange traffic cone
-  addBox(basoAci, 0.72, 1.05, 1.25, -0.72, 0.54, -14.1, greenBinMat, true);
-  addCyl(basoAci, 0.06, 0.18, 0.56, 8, -0.52, 0.28, -11.4, orangeConeMat);
-  // Giant "NEW CHEESY MANIA" poster + fenced flowerbed on right corner (Photo 2)
-  const cheesyMat = makeImgBannerMat(BRAND_URLS.basoAciCheesy, 384, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 0, w, 60);
-    ctx.fillStyle = '#fef08a';
-    ctx.font = '900 44px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CHEESY', w / 2, 128);
-    ctx.fillText('MANIA', w / 2, 176);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 18px Arial, sans-serif';
-    ctx.fillText('Baso Aci Tulang Muda', w / 2, 212);
-    ctx.fillStyle = '#fef9c3';
-    ctx.fillRect(28, 236, w - 56, 240);
-    ctx.fillStyle = '#b91c1c';
-    ctx.font = '900 28px Arial, sans-serif';
-    ctx.fillText('BASO KEJU 30K', w / 2, 320);
-    ctx.fillText('KEJU AROMA 12K', w / 2, 380);
-    ctx.fillText('TAHU KEJU 15K', w / 2, 440);
-  });
-  addBox(basoAci, 0.12, 2.25, 1.85, -0.82, 2.38, -16.45, darkSteelMat, true);
-  addSignPlane(basoAci, 1.78, 2.18, -0.74, 2.38, -16.45, cheesyMat);
-  // Fenced planter bed under poster
-  addBox(basoAci, 0.85, 0.55, 1.9, -0.82, 0.28, -16.45, darkSteelMat);
-  for (let i = 0; i < 4; i += 1) {
-    const bush = new THREE.Mesh(
-      trackGeo(new THREE.DodecahedronGeometry(0.42, 0)),
-      i % 2 === 0 ? leafMidMat : leafBurgundyMat
-    );
-    bush.position.set(-0.78, 0.72, -15.8 - i * 0.44);
-    basoAci.add(bush);
-  }
-  zone1.add(basoAci);
-  addBikeSlot(zone1, -1.15, -7.2, -Math.PI / 2 + 0.18, 'MATIC', 0x991b1b, 0.08);
-  addBikeSlot(zone1, -1.15, -8.4, -Math.PI / 2 + 0.12, 'SCOOPY_RETRO', 0xfef3c7, -0.07);
-  addBikeSlot(zone1, -1.15, -9.6, -Math.PI / 2 + 0.22, 'MAXI', 0x1e293b, 0.08);
-
-  // 3. KIOS ES TELER SULTAN 88 / ES TEH JUMBO 5.000 + DIRGAHAYU STAIRS (localZ: -17.4 .. -21.8, Photos 2 & 3)
-  const esTeler = new THREE.Group();
-  esTeler.name = 'EsTelerSultan88';
-  // 2-story pale-cream annex behind kiosk with external steel stairs + Dirgahayu bunting
-  addBox(esTeler, 5.2, 6.4, 4.3, -7.4, 3.2, -19.6, creamWallMat, true);
-  const stairsBeam = addBox(esTeler, 0.22, 0.26, 4.1, -3.6, 3.7, -19.5, darkSteelMat);
-  stairsBeam.rotation.x = 0.52;
-  // Red-and-white Dirgahayu RI banner draped along staircase
-  const dirgahayuMat = makeBannerMat(384, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 0, w, h * 0.55);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, h * 0.55, w, h * 0.45);
-    ctx.fillStyle = '#b91c1c';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('DIRGAHAYU REPUBLIK INDONESIA', w / 2, 56);
-  });
-  addSignPlane(esTeler, 3.8, 0.65, -2.55, 3.65, -19.5, dirgahayuMat);
-  // Compact roadside beverage kiosk with pitched white tin roof & yellow awning
-  addBox(esTeler, 1.9, 2.2, 2.8, -1.95, 1.1, -19.3, woodMat, true);
-  const kioskRoof = addBox(esTeler, 2.6, 0.12, 3.1, -1.75, 2.38, -19.3, whiteTinRoofMat, true);
-  kioskRoof.rotation.z = -0.18;
-  const awning = addBox(esTeler, 1.15, 0.06, 2.75, -0.78, 2.02, -19.3, yellowSignMat);
-  awning.rotation.z = -0.16;
-  const esWrapMat = makeImgBannerMat(BRAND_URLS.esTeler88, 512, 288, (ctx, w, h) => {
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(w * 0.5, 0, w * 0.5, h);
-    ctx.fillStyle = '#dc2626';
-    ctx.font = '900 32px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('ES TELLER 88', w * 0.25, 110);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText('ES TEH JUMBO', w * 0.75, 100);
-    ctx.font = '900 44px Arial, sans-serif';
-    ctx.fillText('5.000', w * 0.75, 165);
-  });
-  addSignPlane(esTeler, 2.68, 1.25, -0.98, 0.78, -19.3, esWrapMat);
-  // Standing green A-frame sign "SEGAR JUMBO 5.000 / SEDANG 3.000" + stools
-  const segarSignMat = makeBannerMat(
-    192,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#15803d';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(5, 5, w - 10, h - 10);
-      ctx.fillStyle = '#15803d';
-      ctx.font = '900 34px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('SEGAR', w / 2, 54);
-      ctx.font = '900 28px Arial, sans-serif';
-      ctx.fillText('JUMBO 5.000', w / 2, 128);
-      ctx.fillText('SEDANG 3.000', w / 2, 198);
-    },
-    { doubleSide: true }
-  );
-  addBox(esTeler, 0.08, 1.05, 0.72, -0.55, 0.54, -18.55, whiteTrimMat);
-  addSignPlane(esTeler, 0.68, 1.0, -0.5, 0.54, -18.55, segarSignMat);
-  addBox(esTeler, 0.36, 0.45, 0.36, -0.55, 0.23, -20.5, tealPlasticMat);
-  zone1.add(esTeler);
-
-  // 4. GADAI ELEKTRONIK "BUNGA 5% TANPA BIAYA ADMIN" (localZ: -21.8 .. -29.2, Photos 3, 4, 6)
-  const gadai = new THREE.Group();
-  gadai.name = 'GadaiElektronik';
-  // Recessed 2-story ochre building set back behind stone-paved entry driveway
-  addBox(gadai, 5.6, 6.8, 7.3, -7.8, 3.4, -25.5, ochreWallMat, true);
-  addBox(gadai, 6.2, 0.35, 7.4, -7.6, 6.9, -25.5, darkSteelMat);
-  addBox(gadai, 0.14, 2.3, 4.6, -4.98, 4.9, -25.5, shopGlassMat);
-  addBox(gadai, 0.16, 2.6, 4.2, -4.98, 1.35, -25.5, darkInteriorMat);
-  // Left recessed alley wall + overhead canopy over driveway
-  addBox(gadai, 4.8, 3.1, 0.25, -3.2, 1.55, -22.2, stoneWallMat);
-  addBox(gadai, 4.4, 0.18, 6.4, -3.1, 3.05, -25.4, darkSteelMat);
-  // Rooftop yellow billboard "GADAI ELEKTRONIK"
-  const gadaiMainMat = makeBannerMat(
-    512,
-    256,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#e5db48';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#111827';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(6, 6, w - 12, h - 12);
-      ctx.fillStyle = '#c83228';
-      ctx.font = '900 84px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('GADAI', w / 2, 92);
-      ctx.fillStyle = '#111827';
-      ctx.font = '800 32px Arial, sans-serif';
-      ctx.fillText('ELEKTRONIK', w / 2, 134);
-      ctx.fillStyle = '#dc2626';
-      ctx.font = '900 44px Arial, sans-serif';
-      ctx.fillText('BUNGA 5%', w / 2, 188);
-      ctx.fillStyle = '#111827';
-      ctx.font = '800 24px Arial, sans-serif';
-      ctx.fillText('TANPA BIAYA ADMIN  →', w / 2, 232);
-    },
-    { doubleSide: true }
-  );
-  addBox(gadai, 0.18, 2.2, 3.8, -5.0, 8.0, -25.8, yellowSignMat);
-  addSignPlane(gadai, 3.7, 2.1, -4.88, 8.0, -25.8, gadaiMainMat);
-  // Huge projecting yellow signboard on left corner + blue "I ELEKTRONIK" sign below
-  addCyl(gadai, 0.07, 0.08, 5.2, 8, -0.95, 2.6, -22.3, darkSteelMat);
-  addBox(gadai, 0.2, 1.9, 2.6, -0.95, 4.2, -22.3, yellowSignMat, true);
-  addSignPlane(gadai, 2.52, 1.82, -0.83, 4.2, -22.3, gadaiMainMat);
-  const blueElekMat = makeBannerMat(256, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '900 76px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('I', w / 2, 106);
-    ctx.font = '800 30px Arial, sans-serif';
-    ctx.fillText('ELEKTRONIK', w / 2, 162);
-  });
-  addBox(gadai, 0.18, 1.15, 1.55, -0.95, 2.62, -22.3, navyPylonMat);
-  addSignPlane(gadai, 1.48, 1.08, -0.84, 2.62, -22.3, blueElekMat);
-  // Overhead yellow banner "BUNGA 5% TANPA BIAYA ADMIN"
-  const bungaBannerMat = makeBannerMat(512, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#dc2626';
-    ctx.font = '900 52px Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('BUNGA 5%', w / 2, 68);
-    ctx.fillStyle = '#111827';
-    ctx.font = '800 26px Arial, sans-serif';
-    ctx.fillText('TANPA BIAYA ADMIN', w / 2, 108);
-  });
-  addSignPlane(gadai, 5.4, 0.95, -0.92, 2.95, -25.4, bungaBannerMat);
-  // Sidewalk yellow A-frame standee + stone right boundary pillar
-  addBox(gadai, 0.08, 1.25, 0.65, -0.75, 0.64, -27.8, yellowSignMat);
-  addSignPlane(gadai, 0.6, 1.18, -0.7, 0.64, -27.8, gadaiMainMat);
-  addBox(gadai, 0.72, 2.45, 0.72, -1.1, 1.23, -28.85, stoneWallMat, true);
-  zone1.add(gadai);
-  addBikeSlot(zone1, -2.5, -24.1, -Math.PI / 2 + 0.3, 'MATIC', 0x18181b, 0.08);
-  addBikeSlot(zone1, -3.4, -26.2, -Math.PI / 2 - 0.12, 'STREET', 0x1e293b, -0.07);
+  bikeSlots.push(...akhbarToGadai.bikeSlots);
 
   // =========================================================================
   // ZONE 2: TOKO PLASTIK DU 86 / OXVA TO MARTABAK PECENONGAN 78 (s = 0 .. -36.0)
@@ -1290,6 +987,7 @@ export function buildAkhbarToIthbRow(options: { groundY: number }): AkhbarToIthb
 
   const dispose = () => {
     disposed = true;
+    akhbarToGadai.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());

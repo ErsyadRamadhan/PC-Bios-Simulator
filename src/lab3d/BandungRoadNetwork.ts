@@ -4,6 +4,7 @@ import {
   OSM_DU_INTERVAL_REAL_M,
   OSM_DU_KIND_CODES,
 } from './bandungOsmDipatiUkurData';
+import { AKHBAR_GADAI_COLLIDERS } from './akhbarToGadaiLayout';
 
 export interface BandungAabb2D {
   id: string;
@@ -1752,8 +1753,9 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       }
     };
 
-    // Es Teler 88 & Gadai Elektronik recessed main shells (z = -270.8 .. -281.8)
-    pushSafeAabb('col-akhbar-ithb-es-gadai', -59.5, -51.8, -281.8, -270.8);
+    // Dokter Gigi -> Baso Aci -> juice kiosk + stair building -> Gadai Elektronik (z = -252.8 .. -282.0):
+    // per-wall colliders from the shared plan, so the Baso Aci dining floor and the Gadai shop stay walk-in.
+    cols.push(...AKHBAR_GADAI_COLLIDERS);
 
     // Segment 2 along DU_BETUAH_S -> DU_MULTATULI
     const a = BANDUNG_NODES.DU_BETUAH_S;

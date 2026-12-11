@@ -22,6 +22,7 @@ import {
   isPointInsideMonjuCompound,
   isPointInsideNeoHotelStrip,
   isPointInsideNeoToSekeloaStrip,
+  isPointInsideSekeloaToRizkiEyeStrip,
   isPointInsideUnpadCompound,
   northUpMapToWorld,
   queryBandungCollidersNear,
@@ -690,6 +691,26 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
 
     const stripCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-neo-sekeloa-'));
     expect(stripCols.length).toBe(4);
+    for (const c of stripCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must not overlap road`).toBe(false);
+    }
+  });
+
+  it('registers Graha 68 / Optik Rizki Eye+ landmark, excludes OSM/filler blocks from the Sekeloa -> Optik Rizki Eye strip, and emits 7 non-road-blocking colliders', () => {
+    const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'optik-rizki-eye-du');
+    expect(lm).toBeDefined();
+    expect(lm?.label).toBe('RE');
+    expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('OPTIK RIZKI EYE');
+
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter((b) =>
+      isPointInsideSekeloaToRizkiEyeStrip(b.cx, b.cz)
+    );
+    expect(intruders).toEqual([]);
+
+    const stripCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-sekeloa-rizki-'));
+    expect(stripCols.length).toBe(7);
     for (const c of stripCols) {
       const midX = (c.minX + c.maxX) * 0.5;
       const midZ = (c.minZ + c.maxZ) * 0.5;

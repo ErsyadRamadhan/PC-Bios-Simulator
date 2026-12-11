@@ -12,6 +12,7 @@ import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
 import { buildIthbToMakaroniNgeheRow } from './IthbToMakaroniNgeheBuilder';
 import { buildNeoHotelDipatiUkur } from './NeoHotelDipatiUkurBuilder';
 import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
+import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
@@ -1113,6 +1114,32 @@ describe('UnikomBuildingsBuilder (1:1 Gedung Baru & Gedung Miracle)', () => {
     const bounds = new THREE.Box3().setFromObject(row.group);
     expect(bounds.max.z).toBeLessThanOrEqual(-470.0);
     expect(bounds.min.z).toBeGreaterThanOrEqual(-545.0);
+
+    expect(() => row.dispose()).not.toThrow();
+  });
+
+  it('builds 1:1 photo-detailed Jl. Sekeloa to Graha 68 (Orins), Vapeboss 24J & Optik Rizki Eye+ row', () => {
+    const swY = COURTYARD_UPPER_Y + 0.08;
+    const row = buildSekeloaToRizkiEyeRow({ groundY: swY });
+    row.group.updateMatrixWorld(true);
+
+    expect(row.cullZones).toHaveLength(1);
+    expect(row.carSlots).toHaveLength(1);
+    expect(row.bikeSlots.length).toBeGreaterThanOrEqual(10);
+
+    for (const name of [
+      'ServiceHpDokterGadgetRow',
+      'DBestoAndJawaraRow',
+      'PrintCopyAndYakinikuNokiRow',
+      'Graha68OrinsComplex',
+      'VapebossOptikRizkiEyeBlock',
+    ]) {
+      expect(row.group.getObjectByName(name), `Expected group ${name}`).toBeDefined();
+    }
+
+    const bounds = new THREE.Box3().setFromObject(row.group);
+    expect(bounds.max.z).toBeLessThanOrEqual(-528.0);
+    expect(bounds.min.z).toBeGreaterThanOrEqual(-600.0);
 
     expect(() => row.dispose()).not.toThrow();
   });

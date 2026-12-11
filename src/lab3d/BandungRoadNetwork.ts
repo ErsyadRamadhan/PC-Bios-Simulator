@@ -625,6 +625,15 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
     category: 'LAYANAN',
   },
   {
+    id: 'optik-rizki-eye-du',
+    x: -100.31,
+    z: -576.62,
+    label: 'RE',
+    title: 'Graha 68 · Optik Rizki Eye+',
+    subtitle: "d'BestO, Martabak Orins, Vapeboss 24J & Optik Rizki Eye+ · Jl. Dipati Ukur No. 68",
+    category: 'LAYANAN',
+  },
+  {
     id: 'unpad-dipati-ukur',
     ...pxToGame(303, 553),
     label: 'UP',
@@ -1169,6 +1178,27 @@ export function isPointInsideNeoToSekeloaStrip(x: number, z: number): boolean {
   );
 }
 
+/**
+ * True when `(x, z)` lies inside the 1:1 photo-detailed strip from Jl. Sekeloa south corner
+ * through Service HP Disini, d'BestO, Jawara Group, Epson/Canon Photo Copy, Yakiniku Noki,
+ * Graha 68 (Martabak Orins / Cloud Laundry), Vapeboss 24 Jam & Optik Rizki Eye+.
+ */
+export function isPointInsideSekeloaToRizkiEyeStrip(x: number, z: number): boolean {
+  if (z > -526.0 || z < -604.0) return false;
+  const a = BANDUNG_NODES.DU_SEKELOA;
+  const b = BANDUNG_NODES.DU_MID_CURVE;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const dirX = dx / len;
+  const dirZ = dz / len;
+  const leftX = dirZ;
+  const leftZ = -dirX;
+  const along = (x - a.x) * dirX + (z - a.z) * dirZ;
+  const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
+  return along >= 15.5 && along <= 77.5 && lat >= 6.0 && lat <= 29.0;
+}
+
 export function isPointInsideMonjuCompound(x: number, z: number): boolean {
   const { mx, mz } = worldToNorthUpMap(x, z);
   const px = ANCHOR_UNIKOM_PX + mx / BANDUNG_MAP_SCALE_M_PER_PX;
@@ -1681,7 +1711,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         isPointInsideAkhbarToIthbStrip(cx, cz) ||
         isPointInsideIthbToMakaroniStrip(cx, cz) ||
         isPointInsideNeoHotelStrip(cx, cz) ||
-        isPointInsideNeoToSekeloaStrip(cx, cz)
+        isPointInsideNeoToSekeloaStrip(cx, cz) ||
+        isPointInsideSekeloaToRizkiEyeStrip(cx, cz)
       )
         continue;
       const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
@@ -1751,7 +1782,8 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
           isPointInsideAkhbarToIthbStrip(cx, cz) ||
           isPointInsideIthbToMakaroniStrip(cx, cz) ||
           isPointInsideNeoHotelStrip(cx, cz) ||
-          isPointInsideNeoToSekeloaStrip(cx, cz)
+          isPointInsideNeoToSekeloaStrip(cx, cz) ||
+          isPointInsideSekeloaToRizkiEyeStrip(cx, cz)
         )
           continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
@@ -1940,6 +1972,24 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       const cz = m.z + mDirZ * along + mLeftZ * lat;
       pushSafeAabb(`col-neo-sekeloa-${i}`, cx - 4.1, cx + 4.1, cz - 4.1, cz + 4.1);
     }
+
+    // 8. Jl. Sekeloa south corner -> Service HP -> d'BestO -> Graha 68 -> Vapeboss -> Optik Rizki Eye+ solid building colliders
+    const sk = BANDUNG_NODES.DU_SEKELOA;
+    const mc = BANDUNG_NODES.DU_MID_CURVE;
+    const sdx = mc.x - sk.x;
+    const sdz = mc.z - sk.z;
+    const slen = Math.hypot(sdx, sdz) || 1;
+    const sDirX = sdx / slen;
+    const sDirZ = sdz / slen;
+    const sLeftX = sDirZ;
+    const sLeftZ = -sDirX;
+    for (let i = 0; i < 7; i += 1) {
+      const along = 20.0 + i * 8.5;
+      const lat = 17.0;
+      const cx = sk.x + sDirX * along + sLeftX * lat;
+      const cz = sk.z + sDirZ * along + sLeftZ * lat;
+      pushSafeAabb(`col-sekeloa-rizki-${i}`, cx - 4.1, cx + 4.1, cz - 4.1, cz + 4.1);
+    }
   }
 
   return cols;
@@ -2002,6 +2052,7 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
     if (lm.id === 'makaroni-ngehe-du' && dist <= 24) return 'MAKARONI NGEHE · JL. DIPATI UKUR';
     if (lm.id === 'hotel-neo-du' && dist <= 28) return 'HOTEL NEO · JL. DIPATI UKUR';
     if (lm.id === 'sekeloa-dipati-ukur' && dist <= 26) return 'SIMPANG SEKELOA · JL. DIPATI UKUR';
+    if (lm.id === 'optik-rizki-eye-du' && dist <= 26) return 'GRAHA 68 · OPTIK RIZKI EYE+';
     if (lm.id === 'simpang-du-selatan' && dist <= 32) return 'SIMPANG DIPATI UKUR SELATAN';
     if (lm.id === 'unpad-dipati-ukur' && dist <= 65) return 'UNIVERSITAS PADJADJARAN · DU';
     if (lm.id === 'monumen-perjuangan' && dist <= 72) return 'MONUMEN PERJUANGAN · JL. DIPATI UKUR';

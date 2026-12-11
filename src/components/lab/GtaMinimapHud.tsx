@@ -863,6 +863,28 @@ function drawLabWorldLayer(
     ctx.strokeRect(-9.2, -165.8, 5.8, 6.2);
     ctx.restore();
   }
+  // 1:1 Jl. Sekeloa -> Service HP -> d'BestO -> Print/Copy -> Graha 68 (Orins) -> Vapeboss & Optik Rizki Eye+
+  if (!cull || (Math.abs(-96 - cull.x) <= cull.radius + 42 && Math.abs(-566 - cull.z) <= cull.radius + 48)) {
+    ctx.save();
+    ctx.translate(-79.96, -522.2);
+    ctx.rotate(-0.29933);
+    ctx.fillStyle = '#232528';
+    ctx.fillRect(-6.6, -74.5, 6.4, 57.5);
+    ctx.strokeStyle = '#0b0c0d';
+    ctx.lineWidth = 0.75;
+    for (const [rx, rz, rw, rd, fill] of [
+      [-15.5, -27.5, 9.5, 10.0, '#2e3136'],
+      [-16.5, -38.5, 10.5, 11.0, '#34373c'],
+      [-16.8, -49.5, 10.8, 11.0, '#2f3439'],
+      [-18.8, -62.5, 12.6, 13.0, '#383d46'],
+      [-18.2, -73.8, 12.0, 11.3, '#333840'],
+    ] as const) {
+      ctx.fillStyle = fill;
+      ctx.fillRect(rx, rz, rw, rd);
+      ctx.strokeRect(rx, rz, rw, rd);
+    }
+    ctx.restore();
+  }
 
   // Pass 1: Heavy black GTA V road outer casing
   ctx.lineCap = 'round';

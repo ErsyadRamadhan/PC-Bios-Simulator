@@ -90,6 +90,16 @@ describe('VehicleSpeedometerHud', () => {
     fireEvent.click(screen.getByTestId('motorcycle-dismount-btn'));
     expect(onDismount).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('motorcycle-dismount-btn').textContent).toContain('Keluar');
+
+    // Transparent smoked cluster check: radial scrim gradient inside SVG dial, zero solid black disk or blur bloat
+    expect(hud.firstElementChild?.className).toContain('bg-transparent');
+    expect(hud.innerHTML).not.toContain('backdrop-blur');
+    const radialGrad = hud.querySelector('radialGradient');
+    expect(radialGrad).toBeTruthy();
+
+    // Car integrity progressbar semantics
+    const integrityBar = screen.getByRole('progressbar', { name: 'Integritas bodi mobil' });
+    expect(integrityBar.getAttribute('aria-valuenow')).toBe('54');
   });
 
   it('renders motorcycle speedometer without car-only gear or body integrity bars and shifts cleanly on touch devices', () => {
@@ -118,6 +128,9 @@ describe('VehicleSpeedometerHud', () => {
     expect(screen.queryByTestId('car-gear-readout')).toBeNull();
     expect(screen.queryByTestId('car-integrity-readout')).toBeNull();
     expect(screen.queryByTestId('car-repair-btn')).toBeNull();
-    expect(screen.getByTestId('motorcycle-dismount-btn').textContent).toContain('Turun');
+    const dismountBtn = screen.getByTestId('motorcycle-dismount-btn');
+    expect(dismountBtn.textContent).toContain('Turun');
+    expect(dismountBtn.className).toContain('min-h-[40px]');
+    expect(dismountBtn.querySelector('kbd')).toBeNull();
   });
 });

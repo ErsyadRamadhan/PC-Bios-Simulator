@@ -142,6 +142,62 @@ const CAR_METRICS: Record<OpenSourceCarVariant, CarSpecMetrics> = {
   },
 };
 
+export const VEHICLE_GRAVITY = 22.0; // m/s^2 crisp arcade-realistic gravity for car/bike drop-offs
+export const VEHICLE_DROP_THRESHOLD = 0.12; // meters drop below current wheels to go airborne
+
+export interface VehicleVerticalStepResult {
+  groundY: number;
+  verticalVelocity: number;
+  isAirborne: boolean;
+  landed: boolean;
+  landingImpactSpeed: number;
+}
+
+/**
+ * Steps vertical elevation & real gravity fall physics for cars and motorcycles driving off
+ * higher roads/ledges onto lower ground surfaces (no invisible ledge wall or hovercraft lerp).
+ */
+export function stepVehicleVerticalPhysics(
+  currentGroundY: number,
+  targetGroundY: number,
+  currentVy: number,
+  dtSec: number,
+  followRate = 16
+): VehicleVerticalStepResult {
+  const dt = Math.min(Math.max(dtSec, 0), 0.1);
+  const wasAirborne = currentVy < -1e-4 || currentGroundY - targetGroundY > VEHICLE_DROP_THRESHOLD;
+
+  if (wasAirborne) {
+    const nextVy = Math.max(-28, currentVy - VEHICLE_GRAVITY * dt);
+    const nextY = currentGroundY + nextVy * dt;
+    if (nextY <= targetGroundY) {
+      return {
+        groundY: targetGroundY,
+        verticalVelocity: 0,
+        isAirborne: false,
+        landed: true,
+        landingImpactSpeed: Math.abs(nextVy),
+      };
+    }
+    return {
+      groundY: nextY,
+      verticalVelocity: nextVy,
+      isAirborne: true,
+      landed: false,
+      landingImpactSpeed: 0,
+    };
+  }
+
+  const alpha = 1 - Math.exp(-followRate * dt);
+  return {
+    groundY: THREE.MathUtils.lerp(currentGroundY, targetGroundY, alpha),
+    verticalVelocity: 0,
+    isAirborne: false,
+    landed: false,
+    landingImpactSpeed: 0,
+  };
+}
+
 export function getCarMetrics(variant: OpenSourceCarVariant): CarSpecMetrics {
   return CAR_METRICS[variant] ?? CAR_METRICS.SEDAN;
 }

@@ -963,6 +963,8 @@ export interface AabbCollider2D {
   maxZ: number;
   /** Optional world-space top surface Y for low climbable props (benches, curbs, scooters, cars) */
   topY?: number;
+  /** Optional world-space top Y of a retaining wall/ledge: solid from below (groundY < maxY), passable from above (groundY >= maxY) so players & vehicles can drop down cleanly */
+  maxY?: number;
 }
 
 export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
@@ -1011,7 +1013,7 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'unikom-narkoba-sign-leg-n', minX: -16.25, maxX: -16.05, minZ: 33.36, maxZ: 33.5 },
   { id: 'unikom-narkoba-sign-leg-s', minX: -16.25, maxX: -16.05, minZ: 35.5, maxZ: 35.64 },
   { id: 'hits-radio-main-building', minX: -22.85, maxX: -16.8, minZ: 25.15, maxZ: 36.9 },
-  { id: 'hits-radio-rear-retaining-wall', minX: -20.3, maxX: -16.8, minZ: 31.8, maxZ: 36.9 },
+  { id: 'hits-radio-rear-retaining-wall', minX: -20.3, maxX: -16.8, minZ: 31.8, maxZ: 36.9, maxY: COURTYARD_UPPER_Y - 0.14 },
   { id: 'satpam-corner-palm', minX: -16.6, maxX: -15.9, minZ: 24.95 + COURTYARD_SOUTH_OFFSET, maxZ: 25.65 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-bollards', minX: -14.2, maxX: -13.2, minZ: 15.2 + COURTYARD_SOUTH_OFFSET, maxZ: 16.7 + COURTYARD_SOUTH_OFFSET },
   { id: 'pos-satpam-bike', minX: -10.55, maxX: -9.35, minZ: 19.7 + COURTYARD_SOUTH_OFFSET, maxZ: 21.15 + COURTYARD_SOUTH_OFFSET },
@@ -1020,11 +1022,12 @@ export const LAB_COURTYARD_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'satpam-portal-post-e', minX: -10.58, maxX: -10.15, minZ: 25.3 + COURTYARD_SOUTH_OFFSET, maxZ: 26.05 + COURTYARD_SOUTH_OFFSET },
   { id: 'satpam-portal-back', minX: -12.6, maxX: -10.2, minZ: 26.05 + COURTYARD_SOUTH_OFFSET, maxZ: 26.45 + COURTYARD_SOUTH_OFFSET },
   // Tanjakan West retaining curb & vertical 1.18m South retaining wall separating LUAR LAB from LAPANG PARKIR
-  { id: 'courtyard-tanjakan-west-curb', minX: 15.45, maxX: 15.82, minZ: COURTYARD_EAST_RAMP_MIN_Z, maxZ: COURTYARD_PARKING_LEDGE_Z },
-  { id: 'courtyard-kampus-gap-west-cheek', minX: -25.4, maxX: -24.95, minZ: 36.9, maxZ: COURTYARD_PARKING_LEDGE_Z },
-  { id: 'courtyard-retaining-satpam', minX: -25.5, maxX: -12.6, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15 },
+  // Tagged with maxY so solid when down in lower courtyard (y=0), but passable from above (y=1.18) so players & vehicles can drop down cleanly!
+  { id: 'courtyard-tanjakan-west-curb', minX: 15.45, maxX: 15.82, minZ: COURTYARD_EAST_RAMP_MIN_Z, maxZ: COURTYARD_PARKING_LEDGE_Z, maxY: COURTYARD_UPPER_Y - 0.14 },
+  { id: 'courtyard-kampus-gap-west-cheek', minX: -25.4, maxX: -24.95, minZ: 36.9, maxZ: COURTYARD_PARKING_LEDGE_Z, maxY: COURTYARD_UPPER_Y - 0.14 },
+  { id: 'courtyard-retaining-satpam', minX: -25.5, maxX: -12.6, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15, maxY: COURTYARD_UPPER_Y - 0.14 },
   // Direct vertical 1.18m South retaining wall behind lower motorcycle row (extends across x = -12.6..15.82 right to Tanjakan West curb!)
-  { id: 'courtyard-retaining-south-drop', minX: -12.6, maxX: 15.82, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15 },
+  { id: 'courtyard-retaining-south-drop', minX: -12.6, maxX: 15.82, minZ: COURTYARD_PARKING_LEDGE_Z - 0.35, maxZ: COURTYARD_PARKING_LEDGE_Z + 0.15, maxY: COURTYARD_UPPER_Y - 0.14 },
   // East TEMBOK perimeter wall running continuously from Lab East corner to top of Tanjakan (x = 20.6) + LUAR LAB East bike row
   { id: 'courtyard-back-east-connector', minX: 10.2, maxX: 21.0, minZ: 7.2, maxZ: 8.1 },
   { id: 'courtyard-tembok-east', minX: 20.45, maxX: 21.0, minZ: 7.4, maxZ: COURTYARD_SOUTH_RAMP_MAX_Z + 0.25 },
@@ -1676,7 +1679,7 @@ function getActiveCollidersForGround(
     colliders === LAB_COLLIDERS &&
     currentGroundY >= swY + 1.2 &&
     isInKostNspFootprintSx(currentX - DIPATI_UKUR_SHIFT_X, currentZ);
-  const base = inKostNspUpper
+  const base: readonly AabbCollider2D[] = inKostNspUpper
     ? currentGroundY >= swY + 7.6
       ? KOST_NSP_L3_COLLIDERS
       : currentGroundY >= swY + 4.2 && currentGroundY < swY + 6.2
@@ -1697,10 +1700,25 @@ function getActiveCollidersForGround(
                 : []),
             ]
           : colliders;
-  if (!ignoreColliderIds || ignoreColliderIds.size === 0) {
+  const hasIgnore = Boolean(ignoreColliderIds && ignoreColliderIds.size > 0);
+  let needsFilter = hasIgnore;
+  if (!needsFilter) {
+    for (let i = 0; i < base.length; i += 1) {
+      const my = base[i].maxY;
+      if (my !== undefined && currentGroundY >= my) {
+        needsFilter = true;
+        break;
+      }
+    }
+  }
+  if (!needsFilter) {
     return base;
   }
-  return base.filter((c) => !ignoreColliderIds.has(c.id));
+  return base.filter(
+    (c) =>
+      (!hasIgnore || !ignoreColliderIds!.has(c.id)) &&
+      (c.maxY === undefined || currentGroundY < c.maxY)
+  );
 }
 
 export function getActiveLabColliders(

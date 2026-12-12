@@ -209,6 +209,7 @@ import {
   resolveMotorcycleMovementObb,
   shouldAllowCarCrashCooldown,
   stepCarPhysics,
+  stepVehicleVerticalPhysics,
   type CarPhysicsState,
 } from './DrivableCarController';
 import { npcVoiceEngine } from '../audio/npcVoiceEngine';
@@ -914,6 +915,7 @@ export class LabSceneEngine {
     visual: DrivableMotorcycleVisualHandle;
     physics: MotorcyclePhysicsState;
     groundY: number;
+    verticalVelocity: number;
     slopePitchX: number;
     lastBraking: boolean;
     lastBoosting: boolean;
@@ -989,6 +991,7 @@ export class LabSceneEngine {
     visual: DrivableCarVisualHandle;
     physics: CarPhysicsState;
     groundY: number;
+    verticalVelocity: number;
     slopePitchX: number;
     preMountPos: { x: number; z: number };
   } | null = null;
@@ -6700,6 +6703,7 @@ export class LabSceneEngine {
       visual,
       physics: createInitialCarPhysics(carYaw),
       groundY,
+      verticalVelocity: 0,
       slopePitchX: 0,
       preMountPos,
     };
@@ -7539,19 +7543,29 @@ export class LabSceneEngine {
     }
 
     const nextGroundY = getCourtyardGroundY(nextX, nextZ, car.groundY);
+    const carVert = stepVehicleVerticalPhysics(
+      car.groundY,
+      nextGroundY,
+      car.verticalVelocity,
+      dtSec,
+      14
+    );
+    car.groundY = carVert.groundY;
+    car.verticalVelocity = carVert.verticalVelocity;
+
     const fwdX = -Math.sin(car.physics.yaw);
     const fwdZ = -Math.cos(car.physics.yaw);
     const frontGroundY = getCourtyardGroundY(nextX + fwdX * 1.4, nextZ + fwdZ * 1.4, nextGroundY);
     const rearGroundY = getCourtyardGroundY(nextX - fwdX * 1.4, nextZ - fwdZ * 1.4, nextGroundY);
-    const targetSlopePitch = THREE.MathUtils.clamp(
-      Math.atan2(frontGroundY - rearGroundY, 2.8),
-      -0.24,
-      0.24
-    );
+    const targetSlopePitch = carVert.isAirborne
+      ? THREE.MathUtils.clamp(car.verticalVelocity * 0.026, -0.22, 0.14)
+      : THREE.MathUtils.clamp(Math.atan2(frontGroundY - rearGroundY, 2.8), -0.24, 0.24);
     const carSlopeAlpha = 1 - Math.exp(-10 * dtSec);
-    const carGroundAlpha = 1 - Math.exp(-14 * dtSec);
     car.slopePitchX = THREE.MathUtils.lerp(car.slopePitchX, targetSlopePitch, carSlopeAlpha);
-    car.groundY = THREE.MathUtils.lerp(car.groundY, nextGroundY, carGroundAlpha);
+    if (carVert.landed && carVert.landingImpactSpeed >= 3.0) {
+      car.slopePitchX = Math.max(-0.22, car.slopePitchX - Math.min(0.14, carVert.landingImpactSpeed * 0.016));
+      this.gameFeel.trigger('small', Math.min(0.75, carVert.landingImpactSpeed * 0.08));
+    }
 
     car.visual.root.position.set(nextX, car.groundY, nextZ);
     car.visual.root.rotation.y = car.physics.yaw;
@@ -7777,6 +7791,7 @@ export class LabSceneEngine {
       visual,
       physics,
       groundY,
+      verticalVelocity: 0,
       slopePitchX: 0,
       lastBraking: false,
       lastBoosting: false,
@@ -8853,20 +8868,34 @@ export class LabSceneEngine {
       }
     }
 
-    // Follow outdoor terrain elevation & estimate slope pitch along bike axis
+    // Follow outdoor terrain elevation & apply real gravity when riding off higher ledges onto lower roads
     const targetGroundY = getCourtyardGroundY(nextX, nextZ, bike.groundY);
-    bike.groundY = THREE.MathUtils.lerp(bike.groundY, targetGroundY, Math.min(1, dtSec * 18));
+    const bikeVert = stepVehicleVerticalPhysics(
+      bike.groundY,
+      targetGroundY,
+      bike.verticalVelocity,
+      dtSec,
+      18
+    );
+    bike.groundY = bikeVert.groundY;
+    bike.verticalVelocity = bikeVert.verticalVelocity;
 
     const fwdX = -Math.sin(bike.physics.yaw);
     const fwdZ = -Math.cos(bike.physics.yaw);
     const frontY = getCourtyardGroundY(nextX + fwdX * 0.85, nextZ + fwdZ * 0.85, bike.groundY);
     const backY = getCourtyardGroundY(nextX - fwdX * 0.85, nextZ - fwdZ * 0.85, bike.groundY);
-    const targetSlopePitch = THREE.MathUtils.clamp(Math.atan2(frontY - backY, 1.7), -0.26, 0.26);
+    const targetSlopePitch = bikeVert.isAirborne
+      ? THREE.MathUtils.clamp(bike.verticalVelocity * 0.03, -0.24, 0.16)
+      : THREE.MathUtils.clamp(Math.atan2(frontY - backY, 1.7), -0.26, 0.26);
     bike.slopePitchX = THREE.MathUtils.lerp(
       bike.slopePitchX,
       targetSlopePitch,
       Math.min(1, dtSec * 10)
     );
+    if (bikeVert.landed && bikeVert.landingImpactSpeed >= 3.0) {
+      bike.slopePitchX = Math.max(-0.24, bike.slopePitchX - Math.min(0.15, bikeVert.landingImpactSpeed * 0.018));
+      this.gameFeel.trigger('small', Math.min(0.7, bikeVert.landingImpactSpeed * 0.075));
+    }
 
     bike.visual.root.position.set(nextX, bike.groundY, nextZ);
     bike.visual.root.rotation.y = bike.physics.yaw;

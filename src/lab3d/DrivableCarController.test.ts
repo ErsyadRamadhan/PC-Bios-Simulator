@@ -15,6 +15,7 @@ import {
   resolveCarMovement3Circle,
   resolveCarObbVsObb,
   stepCarPhysics,
+  stepVehicleVerticalPhysics,
 } from './DrivableCarController';
 import {
   createDrivableCarVisual,
@@ -23,7 +24,13 @@ import {
   resetAllParkedCarsTaken,
   setParkedCarTaken,
 } from './OpenSourceCarLoader';
-import { PARKED_BIKE_COLLIDER_IDS, findOverlappingParkedCarColliderIds } from './labLayout';
+import {
+  COURTYARD_PARKING_LEDGE_Z,
+  COURTYARD_UPPER_Y,
+  PARKED_BIKE_COLLIDER_IDS,
+  findOverlappingParkedCarColliderIds,
+  getActiveLabColliders,
+} from './labLayout';
 import { buildLabCourtyard } from './LabCourtyardBuilder';
 
 describe('DrivableCarController & OpenSourceCarLoader audit', () => {
@@ -391,5 +398,45 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
     // Hands-off straight throttle on left-damaged car drifts left (+yaw) and reaches lower speed
     expect(wreckedCar.yaw).toBeGreaterThan(0.08);
     expect(wreckedCar.speed).toBeLessThan(cleanCar.speed - 0.5);
+  });
+
+  it('allows players & vehicles on higher retaining ledges to drop down cleanly with real gravity while keeping walls solid from below', () => {
+    // From lower courtyard (y = 0), retaining drop wall MUST be solid
+    const lowColliders = getActiveLabColliders(false, [false, false, false, false], 0, undefined, 0, COURTYARD_PARKING_LEDGE_Z);
+    expect(lowColliders.some((c) => c.id === 'courtyard-retaining-south-drop')).toBe(true);
+
+    // From upper parking lot (y = COURTYARD_UPPER_Y = 1.18m), retaining wall MUST NOT act as an invisible fence
+    const highColliders = getActiveLabColliders(
+      false,
+      [false, false, false, false],
+      COURTYARD_UPPER_Y,
+      undefined,
+      0,
+      COURTYARD_PARKING_LEDGE_Z
+    );
+    expect(highColliders.some((c) => c.id === 'courtyard-retaining-south-drop')).toBe(false);
+
+    // Real gravity fall physics when a car/bike drives off a 1.18m ledge onto 0.0m lower ground
+    let y = COURTYARD_UPPER_Y;
+    let vy = 0;
+    let wentAirborne = false;
+    let landed = false;
+    let impactSpeed = 0;
+    for (let step = 0; step < 30; step += 1) {
+      const res = stepVehicleVerticalPhysics(y, 0, vy, 0.02);
+      y = res.groundY;
+      vy = res.verticalVelocity;
+      if (res.isAirborne) wentAirborne = true;
+      if (res.landed) {
+        landed = true;
+        impactSpeed = res.landingImpactSpeed;
+        break;
+      }
+    }
+    expect(wentAirborne).toBe(true);
+    expect(landed).toBe(true);
+    expect(y).toBeCloseTo(0, 5);
+    expect(vy).toBe(0);
+    expect(impactSpeed).toBeGreaterThan(4.0);
   });
 });

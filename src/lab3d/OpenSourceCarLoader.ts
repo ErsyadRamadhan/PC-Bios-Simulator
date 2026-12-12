@@ -11,6 +11,7 @@ import {
   applyCarWheelDamageVisuals,
   applyHoodOpenDeformation,
   classifyWorldImpactZone,
+  computeDeformedCarObb,
   createCarCrashEffects,
   createInitialCarDamageState,
   deformCarBodyGeometry,
@@ -347,16 +348,24 @@ export function resolveCarObbAgainstWorldParkedCars<
     entry.carRoot.getWorldQuaternion(_worldCarQuat);
     _worldCarFwd.set(0, 0, 1).applyQuaternion(_worldCarQuat);
     const otherYaw = Math.atan2(-_worldCarFwd.x, -_worldCarFwd.z);
+    const otherObb = computeDeformedCarObb(
+      _worldCarPos.x,
+      _worldCarPos.z,
+      otherYaw,
+      entry.halfWidth,
+      entry.halfLength,
+      entry.damageState
+    );
 
     const res = obbResolver(
       { ...car, x: rx, z: rz },
       {
         ...car,
-        x: _worldCarPos.x,
-        z: _worldCarPos.z,
-        yaw: otherYaw,
-        halfWidth: entry.halfWidth,
-        halfLength: entry.halfLength,
+        x: otherObb.x,
+        z: otherObb.z,
+        yaw: otherObb.yaw,
+        halfWidth: otherObb.halfWidth,
+        halfLength: otherObb.halfLength,
       }
     );
     if (res.hit) {
@@ -364,20 +373,20 @@ export function resolveCarObbAgainstWorldParkedCars<
       rz += res.pushZ;
       blocked = true;
       hitCarId = entry.id;
-      hitCarX = _worldCarPos.x;
-      hitCarZ = _worldCarPos.z;
-      hitCarYaw = otherYaw;
-      hitCarHalfLength = entry.halfLength;
-      hitCarHalfWidth = entry.halfWidth;
+      hitCarX = otherObb.x;
+      hitCarZ = otherObb.z;
+      hitCarYaw = otherObb.yaw;
+      hitCarHalfLength = otherObb.halfLength;
+      hitCarHalfWidth = otherObb.halfWidth;
       if (!seenHitIds.has(entry.id)) {
         seenHitIds.add(entry.id);
         hitCars.push({
           id: entry.id,
-          x: _worldCarPos.x,
-          z: _worldCarPos.z,
-          yaw: otherYaw,
-          halfLength: entry.halfLength,
-          halfWidth: entry.halfWidth,
+          x: otherObb.x,
+          z: otherObb.z,
+          yaw: otherObb.yaw,
+          halfLength: otherObb.halfLength,
+          halfWidth: otherObb.halfWidth,
         });
       }
     }
@@ -400,6 +409,10 @@ export function resolveCarObbAgainstWorldParkedCars<
 export function getParkedCarRecordedImpacts(id: string): WorldCarImpactRecord[] {
   const entry = worldCrashableCars.get(id);
   return entry ? [...entry.recordedImpacts] : [];
+}
+
+export function getWorldCarDamageState(id: string): CarDamageState | null {
+  return worldCrashableCars.get(id)?.damageState ?? null;
 }
 
 /**
@@ -1298,8 +1311,8 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
         crashEntry.bodyGeos = mutableBodyGeos;
         crashEntry.wheels = wheelSpinPivots;
         crashEntry.frontSteerPivots = frontSteerPivots;
-        crashEntry.halfLength = Math.max(1.2, scaledSize.z * 0.5);
-        crashEntry.halfWidth = Math.max(0.65, scaledSize.x * 0.5);
+        crashEntry.halfLength = Math.max(1.2, scaledSize.z * 0.485);
+        crashEntry.halfWidth = Math.max(0.65, Math.min(0.92, scaledSize.x * 0.46));
         if (perCarHeadMat) crashEntry.headMat = perCarHeadMat;
         if (perCarTailMat) crashEntry.tailMat = perCarTailMat;
         if (crashEntry.recordedImpacts.length > 0) {

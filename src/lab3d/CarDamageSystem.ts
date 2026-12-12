@@ -207,6 +207,69 @@ export function evaluateCarImpact(
   };
 }
 
+export interface DeformedCarObb {
+  x: number;
+  z: number;
+  yaw: number;
+  halfWidth: number;
+  halfLength: number;
+}
+
+export const CAR_BODY_WIDTH_FIT = 0.88;
+export const CAR_BODY_LENGTH_FIT = 0.95;
+export const MAX_FRONT_HITBOX_INSET = 0.34;
+export const MAX_REAR_HITBOX_INSET = 0.3;
+export const MAX_SIDE_HITBOX_INSET = 0.18;
+
+/**
+ * Computes a tight, contact-accurate 2D car OBB that trims empty mirror/corner air padding
+ * and dynamically shrinks & shifts the box inward on whichever side(s) (FRONT/REAR/LEFT/RIGHT)
+ * have been crumpled by crash damage.
+ */
+export function computeDeformedCarObb(
+  x: number,
+  z: number,
+  yaw: number,
+  baseHalfWidth: number,
+  baseHalfLength: number,
+  damageState?: CarDamageState | null,
+  applyBodyFit = true
+): DeformedCarObb {
+  const fitW = applyBodyFit ? baseHalfWidth * CAR_BODY_WIDTH_FIT : baseHalfWidth;
+  const fitL = applyBodyFit ? baseHalfLength * CAR_BODY_LENGTH_FIT : baseHalfLength;
+
+  const zd = damageState?.zoneDamage;
+  if (!zd) {
+    return { x, z, yaw, halfWidth: fitW, halfLength: fitL };
+  }
+
+  const frontInset = THREE.MathUtils.clamp(zd.FRONT ?? 0, 0, 1) * MAX_FRONT_HITBOX_INSET;
+  const rearInset = THREE.MathUtils.clamp(zd.REAR ?? 0, 0, 1) * MAX_REAR_HITBOX_INSET;
+  const leftInset = THREE.MathUtils.clamp(zd.LEFT ?? 0, 0, 1) * MAX_SIDE_HITBOX_INSET;
+  const rightInset = THREE.MathUtils.clamp(zd.RIGHT ?? 0, 0, 1) * MAX_SIDE_HITBOX_INSET;
+
+  const halfLength = Math.max(1.05, fitL - (frontInset + rearInset) * 0.5);
+  const halfWidth = Math.max(0.52, fitW - (leftInset + rightInset) * 0.5);
+
+  const fwdShift = (rearInset - frontInset) * 0.5;
+  const rightShift = (leftInset - rightInset) * 0.5;
+
+  const sinY = Math.sin(yaw);
+  const cosY = Math.cos(yaw);
+  const fwdX = -sinY;
+  const fwdZ = -cosY;
+  const rightX = cosY;
+  const rightZ = -sinY;
+
+  return {
+    x: x + fwdX * fwdShift + rightX * rightShift,
+    z: z + fwdZ * fwdShift + rightZ * rightShift,
+    yaw,
+    halfWidth,
+    halfLength,
+  };
+}
+
 /**
  * Computes realistic driving handling impairment (alignment pull, bent-rim shimmy, axle drag,
  * grip loss, and damaged-suspension chassis lean) from the car's current crash damage state.

@@ -3,18 +3,28 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 import {
+  CAR_BODY_LENGTH_FIT,
+  CAR_BODY_WIDTH_FIT,
+  MAX_FRONT_HITBOX_INSET,
+  MAX_REAR_HITBOX_INSET,
+  MAX_SIDE_HITBOX_INSET,
   applyBrokenLampDetachment,
   applyCarWheelDamageVisuals,
   applyHoodOpenDeformation,
   classifyWorldImpactZone,
   computeCarHandlingImpairment,
   computeClosestPointOnCarObb,
+  computeDeformedCarObb,
   createInitialCarDamageState,
   deformCarBodyGeometry,
   evaluateCarImpact,
   getNewlyBrokenLampCorners,
   repairCarBodyGeometry,
 } from './CarDamageSystem';
+import {
+  MOTORCYCLE_OBB_HALF_LENGTH,
+  MOTORCYCLE_OBB_HALF_WIDTH,
+} from './DrivableMotorcycleController';
 import { batchStaticMeshes } from './scenePerfUtils';
 import {
   CAR_VARIANT_PROFILES,
@@ -1092,5 +1102,74 @@ describe('CarDamageSystem', () => {
       living.dispose();
       street.dispose();
     }
+  });
+
+  it('trims mirror/air padding and dynamically shrinks & shifts car OBB on crumpled sides', () => {
+    const baseW = 0.9;
+    const baseL = 2.18;
+    const intact = createInitialCarDamageState();
+
+    // Undamaged car: trimmed to real metal body (no mirror/corner air gap), centered on car origin
+    const obbIntact = computeDeformedCarObb(10, -20, 0, baseW, baseL, intact);
+    expect(obbIntact.x).toBeCloseTo(10, 5);
+    expect(obbIntact.z).toBeCloseTo(-20, 5);
+    expect(obbIntact.halfWidth).toBeCloseTo(baseW * CAR_BODY_WIDTH_FIT, 5);
+    expect(obbIntact.halfLength).toBeCloseTo(baseL * CAR_BODY_LENGTH_FIT, 5);
+
+    // Front crumpled 100% (yaw = 0 -> forward is -Z): ONLY front edge moves inward (+Z), rear edge stays pinned!
+    const frontCrumpled = {
+      ...intact,
+      zoneDamage: { FRONT: 1, REAR: 0, LEFT: 0, RIGHT: 0 },
+    };
+    const obbFront = computeDeformedCarObb(10, -20, 0, baseW, baseL, frontCrumpled);
+    const intactFrontZ = obbIntact.z - obbIntact.halfLength;
+    const intactRearZ = obbIntact.z + obbIntact.halfLength;
+    const frontCrumpledFrontZ = obbFront.z - obbFront.halfLength;
+    const frontCrumpledRearZ = obbFront.z + obbFront.halfLength;
+    expect(frontCrumpledFrontZ - intactFrontZ).toBeCloseTo(MAX_FRONT_HITBOX_INSET, 5);
+    expect(frontCrumpledRearZ).toBeCloseTo(intactRearZ, 5);
+
+    // Rear crumpled 100%: ONLY rear edge moves inward (-Z), front edge stays pinned!
+    const rearCrumpled = {
+      ...intact,
+      zoneDamage: { FRONT: 0, REAR: 1, LEFT: 0, RIGHT: 0 },
+    };
+    const obbRear = computeDeformedCarObb(10, -20, 0, baseW, baseL, rearCrumpled);
+    expect(obbRear.z - obbRear.halfLength).toBeCloseTo(intactFrontZ, 5);
+    expect(intactRearZ - (obbRear.z + obbRear.halfLength)).toBeCloseTo(MAX_REAR_HITBOX_INSET, 5);
+
+    // Left crumpled 100% (yaw = 0 -> left is -X, right is +X): ONLY left edge moves inward (+X), right edge stays pinned!
+    const leftCrumpled = {
+      ...intact,
+      zoneDamage: { FRONT: 0, REAR: 0, LEFT: 1, RIGHT: 0 },
+    };
+    const obbLeft = computeDeformedCarObb(10, -20, 0, baseW, baseL, leftCrumpled);
+    const intactLeftX = obbIntact.x - obbIntact.halfWidth;
+    const intactRightX = obbIntact.x + obbIntact.halfWidth;
+    expect(obbLeft.x - obbLeft.halfWidth - intactLeftX).toBeCloseTo(MAX_SIDE_HITBOX_INSET, 5);
+    expect(obbLeft.x + obbLeft.halfWidth).toBeCloseTo(intactRightX, 5);
+
+    // A second vehicle sitting in the newly crumpled front void must NOT falsely collide with the crumpled car
+    const probeZ = intactFrontZ - 0.5 + 0.15; // 15cm inside old intact bumper, still outside crumpled bumper
+    const intactHit = resolveCarObbVsObb(obbIntact, {
+      x: 10,
+      z: probeZ,
+      yaw: 0,
+      halfWidth: 0.5,
+      halfLength: 0.5,
+    });
+    const crumpledHit = resolveCarObbVsObb(obbFront, {
+      x: 10,
+      z: probeZ,
+      yaw: 0,
+      halfWidth: 0.5,
+      halfLength: 0.5,
+    });
+    expect(intactHit.hit).toBe(true);
+    expect(crumpledHit.hit).toBe(false);
+
+    // Tight motorcycle OBB matches true chassis width/length (no phantom wide air box)
+    expect(MOTORCYCLE_OBB_HALF_WIDTH).toBeLessThanOrEqual(0.3);
+    expect(MOTORCYCLE_OBB_HALF_LENGTH).toBeLessThanOrEqual(0.8);
   });
 });

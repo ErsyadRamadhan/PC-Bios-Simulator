@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { computeDeformedCarObb } from './CarDamageSystem';
 import { resolveCarObbVsObb, type CarObb2D } from './DrivableCarController';
+import { getWorldCarDamageState } from './OpenSourceCarLoader';
 
 export type TrafficVehicleKind = 'CAR' | 'ANGKOT' | 'MOTOR';
 export type TrafficManeuverState =
@@ -1528,6 +1530,19 @@ export function resolvePlayerAgainstTraffic(
  * Exact 2D OBB-vs-OBB SAT collision resolver between a player-driven car and all moving
  * Jl. Dipati Ukur traffic vehicles so bumpers, trunks, and doors stop 100% flush with zero clipping.
  */
+function getTrafficAgentObb(
+  a: TrafficAgent,
+  x: number,
+  z: number,
+  yaw: number
+): CarObb2D {
+  if (a.kind === 'MOTOR') {
+    return { x, z, yaw, halfWidth: a.halfWidth, halfLength: a.halfLength };
+  }
+  const damageState = a.crashCarId ? getWorldCarDamageState(a.crashCarId) : null;
+  return computeDeformedCarObb(x, z, yaw, a.halfWidth, a.halfLength, damageState, false);
+}
+
 export function resolveCarObbAgainstTraffic(
   car: CarObb2D,
   carGroundY: number,
@@ -1556,16 +1571,8 @@ export function resolveCarObbAgainstTraffic(
 
       // Traffic agent root faces local +Z -> convert to -Z-forward yaw (+PI)
       const agentYaw = a.root.rotation.y + Math.PI;
-      const res = resolveCarObbVsObb(
-        { ...car, x: rx, z: rz },
-        {
-          x: ax,
-          z: az,
-          yaw: agentYaw,
-          halfWidth: a.halfWidth,
-          halfLength: a.halfLength,
-        }
-      );
+      const agentObb = getTrafficAgentObb(a, ax, az, agentYaw);
+      const res = resolveCarObbVsObb({ ...car, x: rx, z: rz }, agentObb);
       if (res.hit) {
         rx += res.pushX;
         rz += res.pushZ;
@@ -3047,13 +3054,7 @@ export function stepStreetTraffic(
           halfLength: obs.halfLength,
         };
         const sat = resolveCarObbVsObb(
-          {
-            x: nextX,
-            z: nextZ,
-            yaw: agentYaw,
-            halfWidth: a.halfWidth,
-            halfLength: a.halfLength,
-          },
+          getTrafficAgentObb(a, nextX, nextZ, agentYaw),
           obsObb
         );
         if (!sat.hit) continue;
@@ -3110,13 +3111,7 @@ export function stepStreetTraffic(
 
         // Revert to previous frame pose if it was clear of obstacle; else depenetrate cleanly outside OBB
         const prevSat = resolveCarObbVsObb(
-          {
-            x: ax,
-            z: az,
-            yaw: baseYaw + Math.PI,
-            halfWidth: a.halfWidth,
-            halfLength: a.halfLength,
-          },
+          getTrafficAgentObb(a, ax, az, baseYaw + Math.PI),
           obsObb
         );
         if (!prevSat.hit) {
@@ -3127,13 +3122,7 @@ export function stepStreetTraffic(
           nextX = THREE.MathUtils.clamp(nextX + sat.pushX, minRoadX, maxRoadX);
           nextZ += sat.pushZ;
           const recheck = resolveCarObbVsObb(
-            {
-              x: nextX,
-              z: nextZ,
-              yaw: agentYaw,
-              halfWidth: a.halfWidth,
-              halfLength: a.halfLength,
-            },
+            getTrafficAgentObb(a, nextX, nextZ, agentYaw),
             obsObb
           );
           if (recheck.hit) {

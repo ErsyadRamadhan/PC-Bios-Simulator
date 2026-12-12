@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
-import type { CarHandlingImpairment } from './CarDamageSystem';
-import { isMotorcyclePositionIndoors } from './DrivableMotorcycleController';
+import {
+  computeDeformedCarObb,
+  type CarDamageState,
+  type CarHandlingImpairment,
+} from './CarDamageSystem';
+import {
+  MOTORCYCLE_OBB_HALF_LENGTH,
+  MOTORCYCLE_OBB_HALF_WIDTH,
+  isMotorcyclePositionIndoors,
+} from './DrivableMotorcycleController';
 import {
   PLAYER_RADIUS,
   getActiveLabColliders,
@@ -563,13 +571,96 @@ export function resolveCarMovement3Circle(
   glassDoorOpen: boolean,
   wcDoorsOpen: readonly boolean[],
   skipColliderIds?: ReadonlySet<string>,
-  targetLength?: number
+  targetLength?: number,
+  damageState?: CarDamageState | null
 ): CarCollisionMoveResult {
   const m = getCarMetrics(variant);
   const fwdX = -Math.sin(yaw);
   const fwdZ = -Math.cos(yaw);
-  const halfWidth = m.halfWidth * 0.92;
-  const halfLength = (targetLength ? targetLength * 0.49 : m.halfLength) * 0.98;
+  const baseHalfLength = targetLength ? targetLength * 0.49 : m.halfLength;
+  const obb = computeDeformedCarObb(candX, candZ, yaw, m.halfWidth, baseHalfLength, damageState);
+  const offsetX = obb.x - candX;
+  const offsetZ = obb.z - candZ;
+  const halfWidth = obb.halfWidth;
+  const halfLength = obb.halfLength;
+  const boundR = Math.hypot(halfWidth, halfLength);
+
+  let curX = candX;
+  let curZ = candZ;
+  let blocked = false;
+
+  const activeColliders = getActiveLabColliders(
+    glassDoorOpen,
+    wcDoorsOpen,
+    groundY,
+    skipColliderIds,
+    curX,
+    curZ
+  );
+
+  for (let pass = 0; pass < 3; pass += 1) {
+    let anyPush = false;
+    for (let j = 0; j < activeColliders.length; j += 1) {
+      const c = activeColliders[j];
+      const boxX = curX + offsetX;
+      const boxZ = curZ + offsetZ;
+      if (
+        boxX + boundR <= c.minX ||
+        boxX - boundR >= c.maxX ||
+        boxZ + boundR <= c.minZ ||
+        boxZ - boundR >= c.maxZ
+      ) {
+        continue;
+      }
+      const res = resolveCarObbVsAabb(
+        { x: boxX, z: boxZ, yaw, halfWidth, halfLength },
+        c.minX,
+        c.maxX,
+        c.minZ,
+        c.maxZ
+      );
+      if (res.hit) {
+        blocked = true;
+        anyPush = true;
+        curX += res.pushX;
+        curZ += res.pushZ;
+      }
+    }
+    if (!anyPush) break;
+  }
+
+  const indoorCheckOff = halfLength * 0.85;
+  const checkCenterX = curX + offsetX;
+  const checkCenterZ = curZ + offsetZ;
+  const hitIndoorWall =
+    isMotorcyclePositionIndoors(checkCenterX, checkCenterZ) ||
+    isMotorcyclePositionIndoors(checkCenterX + fwdX * indoorCheckOff, checkCenterZ + fwdZ * indoorCheckOff) ||
+    isMotorcyclePositionIndoors(checkCenterX - fwdX * indoorCheckOff, checkCenterZ - fwdZ * indoorCheckOff);
+
+  if (hitIndoorWall) {
+    return { x: prevX, z: prevZ, blocked: true, hitIndoorWall: true };
+  }
+
+  return { x: curX, z: curZ, blocked, hitIndoorWall: false };
+}
+
+/**
+ * Exact 2D OBB-vs-AABB SAT collision resolver for motorcycles against static world walls/pillars/curbs,
+ * replacing oversized circular player-radius collision so narrow bikes don't hit invisible air.
+ */
+export function resolveMotorcycleMovementObb(
+  prevX: number,
+  prevZ: number,
+  candX: number,
+  candZ: number,
+  yaw: number,
+  groundY: number,
+  glassDoorOpen: boolean,
+  wcDoorsOpen: readonly boolean[],
+  skipColliderIds?: ReadonlySet<string>
+): CarCollisionMoveResult {
+  const halfWidth = MOTORCYCLE_OBB_HALF_WIDTH;
+  const halfLength = MOTORCYCLE_OBB_HALF_LENGTH;
   const boundR = Math.hypot(halfWidth, halfLength);
 
   let curX = candX;
@@ -614,7 +705,9 @@ export function resolveCarMovement3Circle(
     if (!anyPush) break;
   }
 
-  const indoorCheckOff = halfLength * 0.85;
+  const fwdX = -Math.sin(yaw);
+  const fwdZ = -Math.cos(yaw);
+  const indoorCheckOff = halfLength * 0.8;
   const hitIndoorWall =
     isMotorcyclePositionIndoors(curX, curZ) ||
     isMotorcyclePositionIndoors(curX + fwdX * indoorCheckOff, curZ + fwdZ * indoorCheckOff) ||

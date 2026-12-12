@@ -85,8 +85,8 @@ export function resolveCarObbAgainstWorldParkedMotorcycles<
   vehicle: T,
   obbResolver: (a: T, b: T) => { hit: boolean; pushX: number; pushZ: number },
   vehicleGroundY?: number,
-  bikeHalfWidth = 0.36,
-  bikeHalfLength = 0.86
+  bikeHalfWidth = 0.28,
+  bikeHalfLength = 0.76
 ): {
   x: number;
   z: number;

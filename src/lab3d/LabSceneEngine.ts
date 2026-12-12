@@ -18,6 +18,7 @@ import {
   classifyWorldImpactZone,
   computeCarHandlingImpairment,
   computeClosestPointOnCarObb,
+  computeDeformedCarObb,
 } from './CarDamageSystem';
 import {
   MELEE_SWING_COOLDOWN_MS,
@@ -205,6 +206,7 @@ import {
   getCarMetrics,
   resolveCarMovement3Circle,
   resolveCarObbVsObb,
+  resolveMotorcycleMovementObb,
   shouldAllowCarCrashCooldown,
   stepCarPhysics,
   type CarPhysicsState,
@@ -6864,8 +6866,20 @@ export class LabSceneEngine {
       const skipIds = new Set<string>([...PARKED_BIKE_COLLIDER_IDS, ...PARKED_CAR_COLLIDER_IDS]);
       for (const cid of getTakenCarColliderIds()) skipIds.add(cid);
 
-      const carHalfWidth = metrics.halfWidth;
-      const carHalfLength = car.targetLength ? car.targetLength * 0.49 : metrics.halfLength;
+      const baseCarHalfLength = car.targetLength ? car.targetLength * 0.49 : metrics.halfLength;
+      const carDamageState = car.visual.getDamageState();
+      const carObbLocal = computeDeformedCarObb(
+        0,
+        0,
+        car.physics.yaw,
+        metrics.halfWidth,
+        baseCarHalfLength,
+        carDamageState
+      );
+      const carOffX = carObbLocal.x;
+      const carOffZ = carObbLocal.z;
+      const carHalfWidth = carObbLocal.halfWidth;
+      const carHalfLength = carObbLocal.halfLength;
       nextX = prevX + step.dx;
       nextZ = prevZ + step.dz;
 
@@ -6873,6 +6887,8 @@ export class LabSceneEngine {
       let wallBlocked = false;
       let wallPushX = 0;
       let wallPushZ = 0;
+      let vehPushX = 0;
+      let vehPushZ = 0;
       let trafficHit: ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>> | undefined;
       type HitTrafficAgent = NonNullable<
         ReturnType<NonNullable<LabCourtyardHandle['resolveCarTrafficCollision']>>['hitAgent']
@@ -6907,7 +6923,8 @@ export class LabSceneEngine {
           storeNow.glassDoorOpen,
           storeNow.courtyardWcDoorsOpen,
           skipIds,
-          car.targetLength
+          car.targetLength,
+          carDamageState
         );
         nextX = moveRes.x;
         nextZ = moveRes.z;
@@ -6921,10 +6938,12 @@ export class LabSceneEngine {
           break;
         }
 
+        const beforeTrafficX = nextX;
+        const beforeTrafficZ = nextZ;
         const tHit = this.courtyardHandle?.resolveCarTrafficCollision?.(
           {
-            x: nextX,
-            z: nextZ,
+            x: nextX + carOffX,
+            z: nextZ + carOffZ,
             yaw: car.physics.yaw,
             halfWidth: carHalfWidth,
             halfLength: carHalfLength,
@@ -6932,8 +6951,10 @@ export class LabSceneEngine {
           car.groundY
         );
         if (tHit?.blocked) {
-          nextX = tHit.x;
-          nextZ = tHit.z;
+          nextX = tHit.x - carOffX;
+          nextZ = tHit.z - carOffZ;
+          vehPushX += nextX - beforeTrafficX;
+          vehPushZ += nextZ - beforeTrafficZ;
           trafficHit = tHit;
           const agentsHit = tHit.hitAgents ?? (tHit.hitAgent ? [tHit.hitAgent] : []);
           for (const ag of agentsHit) {
@@ -6943,10 +6964,12 @@ export class LabSceneEngine {
           }
         }
 
+        const beforeWorldCarX = nextX;
+        const beforeWorldCarZ = nextZ;
         const worldCarHit = resolveCarObbAgainstWorldParkedCars(
           {
-            x: nextX,
-            z: nextZ,
+            x: nextX + carOffX,
+            z: nextZ + carOffZ,
             yaw: car.physics.yaw,
             halfWidth: carHalfWidth,
             halfLength: carHalfLength,
@@ -6955,8 +6978,10 @@ export class LabSceneEngine {
           car.groundY
         );
         if (worldCarHit.blocked) {
-          nextX = worldCarHit.x;
-          nextZ = worldCarHit.z;
+          nextX = worldCarHit.x - carOffX;
+          nextZ = worldCarHit.z - carOffZ;
+          vehPushX += nextX - beforeWorldCarX;
+          vehPushZ += nextZ - beforeWorldCarZ;
           for (const hc of worldCarHit.hitCars) {
             if (!hitWorldParkedCars.some((e) => e.id === hc.id)) {
               hitWorldParkedCars.push(hc);
@@ -6983,26 +7008,30 @@ export class LabSceneEngine {
           const pc = this.reParkedCars[i];
           if (Math.abs(pc.y - car.groundY) > 1.8) continue;
           const pcMetrics = getCarMetrics(pc.variant);
-          const pcHalfLength = pc.targetLength ? pc.targetLength * 0.49 : pcMetrics.halfLength;
+          const pcBaseHalfLength = pc.targetLength ? pc.targetLength * 0.49 : pcMetrics.halfLength;
+          const pcObb = computeDeformedCarObb(
+            pc.x,
+            pc.z,
+            pc.yaw,
+            pcMetrics.halfWidth,
+            pcBaseHalfLength,
+            pc.visual.getDamageState()
+          );
           const obbRes = resolveCarObbVsObb(
             {
-              x: nextX,
-              z: nextZ,
+              x: nextX + carOffX,
+              z: nextZ + carOffZ,
               yaw: car.physics.yaw,
               halfWidth: carHalfWidth,
               halfLength: carHalfLength,
             },
-            {
-              x: pc.x,
-              z: pc.z,
-              yaw: pc.yaw,
-              halfWidth: pcMetrics.halfWidth,
-              halfLength: pcHalfLength,
-            }
+            pcObb
           );
           if (obbRes.hit) {
             nextX += obbRes.pushX;
             nextZ += obbRes.pushZ;
+            vehPushX += obbRes.pushX;
+            vehPushZ += obbRes.pushZ;
             hitOtherCar = pc;
             if (!hitOtherCars.includes(pc)) {
               hitOtherCars.push(pc);
@@ -7010,10 +7039,12 @@ export class LabSceneEngine {
           }
         }
 
+        const beforeWorldBikeX = nextX;
+        const beforeWorldBikeZ = nextZ;
         const worldBikeHit = resolveCarObbAgainstWorldParkedMotorcycles(
           {
-            x: nextX,
-            z: nextZ,
+            x: nextX + carOffX,
+            z: nextZ + carOffZ,
             yaw: car.physics.yaw,
             halfWidth: carHalfWidth,
             halfLength: carHalfLength,
@@ -7022,8 +7053,10 @@ export class LabSceneEngine {
           car.groundY
         );
         if (worldBikeHit.blocked) {
-          nextX = worldBikeHit.x;
-          nextZ = worldBikeHit.z;
+          nextX = worldBikeHit.x - carOffX;
+          nextZ = worldBikeHit.z - carOffZ;
+          vehPushX += nextX - beforeWorldBikeX;
+          vehPushZ += nextZ - beforeWorldBikeZ;
           hitParkedBike = true;
         }
 
@@ -7034,8 +7067,8 @@ export class LabSceneEngine {
           }
           const bikeObbRes = resolveCarObbVsObb(
             {
-              x: nextX,
-              z: nextZ,
+              x: nextX + carOffX,
+              z: nextZ + carOffZ,
               yaw: car.physics.yaw,
               halfWidth: carHalfWidth,
               halfLength: carHalfLength,
@@ -7051,6 +7084,8 @@ export class LabSceneEngine {
           if (bikeObbRes.hit) {
             nextX += bikeObbRes.pushX;
             nextZ += bikeObbRes.pushZ;
+            vehPushX += bikeObbRes.pushX;
+            vehPushZ += bikeObbRes.pushZ;
             hitParkedBike = true;
           }
         }
@@ -7107,11 +7142,35 @@ export class LabSceneEngine {
         );
         if (relSpd > maxTrafficRelSpeed) maxTrafficRelSpeed = relSpd;
       }
-      const effectiveImpactSpeed = anyVehicleHit
-        ? Math.max(preSpeed, maxTrafficRelSpeed)
-        : blockedAlongTravel
-          ? preSpeed
-          : wallEval.wallNormalSpeed;
+      const vehPushMag = Math.hypot(vehPushX, vehPushZ);
+      const vehClosingSpeed =
+        vehPushMag > 1e-4
+          ? Math.max(
+              0,
+              -(
+                driveFwdX * preSignedSpeed * (vehPushX / vehPushMag) +
+                driveFwdZ * preSignedSpeed * (vehPushZ / vehPushMag)
+              )
+            )
+          : preSpeed;
+      const isParallelVehicleGraze =
+        anyVehicleHit &&
+        !wallEval.wallCrashTriggered &&
+        !blockedAlongTravel &&
+        vehPushMag < 0.045 &&
+        vehClosingSpeed < 2.2 &&
+        maxTrafficRelSpeed < 3.5;
+      const effectiveImpactSpeed = isParallelVehicleGraze
+        ? 0
+        : anyVehicleHit
+          ? Math.max(
+              vehClosingSpeed,
+              blockedAlongTravel ? preSpeed : 0,
+              maxTrafficRelSpeed * (vehPushMag >= 0.045 || blockedAlongTravel ? 1 : 0.45)
+            )
+          : blockedAlongTravel
+            ? preSpeed
+            : wallEval.wallNormalSpeed;
 
       if (effectiveImpactSpeed >= 2.4 && hardBlocked) {
         const trafficAgent = trafficHit?.hitAgent ?? hitTrafficAgents[0];
@@ -7320,15 +7379,8 @@ export class LabSceneEngine {
           ta.currentSpeed *= 0.2;
           damagedAnyVehicle = true;
         }
-        if (!damagedAnyVehicle && (playerCrashApplied || wallBlocked)) {
-          const probeDir = Math.sign(preSignedSpeed || 1);
-          const bumperX = nextX + driveFwdX * carHalfLength * probeDir;
-          const bumperZ = nextZ + driveFwdZ * carHalfLength * probeDir;
-          const rammedWorldCar = findNearestWorldCrashableCar(bumperX, bumperZ, 2.85, true);
-          if (rammedWorldCar) {
-            damageWorldCarAtPoint(rammedWorldCar.id, bumperX, bumperZ, effectiveImpactSpeed, nowMs);
-          }
-        }
+        void damagedAnyVehicle;
+        void playerCrashApplied;
         void contactOnPlayer;
       } else if (hitIndoorWall) {
         car.physics.speed *= 0.15;
@@ -7381,16 +7433,17 @@ export class LabSceneEngine {
       }
     } else {
       // Stationary/parked car safety depenetration against moving street traffic
-      const carHalfWidth = metrics.halfWidth;
-      const carHalfLength = car.targetLength ? car.targetLength * 0.49 : metrics.halfLength;
+      const baseIdleHalfLength = car.targetLength ? car.targetLength * 0.49 : metrics.halfLength;
+      const idleObb = computeDeformedCarObb(
+        prevX,
+        prevZ,
+        car.physics.yaw,
+        metrics.halfWidth,
+        baseIdleHalfLength,
+        car.visual.getDamageState()
+      );
       const idleTrafficHit = this.courtyardHandle?.resolveCarTrafficCollision?.(
-        {
-          x: prevX,
-          z: prevZ,
-          yaw: car.physics.yaw,
-          halfWidth: carHalfWidth,
-          halfLength: carHalfLength,
-        },
+        idleObb,
         car.groundY
       );
       if (idleTrafficHit?.blocked) {
@@ -7410,11 +7463,11 @@ export class LabSceneEngine {
           }
           if (ta.crashCarId && ta.currentSpeed >= 2.0) {
             const contactOnPlayer = computeClosestPointOnCarObb(
-              prevX,
-              prevZ,
+              idleObb.x,
+              idleObb.z,
               car.physics.yaw,
-              carHalfLength,
-              carHalfWidth,
+              idleObb.halfLength,
+              idleObb.halfWidth,
               ta.root.position.x,
               ta.root.position.z
             );
@@ -7432,13 +7485,13 @@ export class LabSceneEngine {
               shouldAllowCarCrashCooldown(nowMs, this.lastCarCrashMs, this.lastCarCrashSpeed, impactSpd)
             ) {
               const hitInfo = classifyWorldImpactZone(
-                prevX,
-                prevZ,
+                idleObb.x,
+                idleObb.z,
                 car.physics.yaw,
                 ta.root.position.x,
                 ta.root.position.z,
-                carHalfLength,
-                carHalfWidth
+                idleObb.halfLength,
+                idleObb.halfWidth
               );
               const playerEval = car.visual.applyCrashImpact(
                 hitInfo.zone,
@@ -8485,26 +8538,28 @@ export class LabSceneEngine {
     } | null = null;
     let hitOtherCar: (typeof this.reParkedCars)[number] | null = null;
     let hitParkedBike = false;
+    let bikeTrafficPushMag = 0;
 
     // 2-pass exact 2D OBB SAT collision solver across walls, moving traffic, parked world cars/bikes, and re-parked cars/bikes
     for (let solverPass = 0; solverPass < 2; solverPass += 1) {
       if (intendedDist > 1e-5 || solverPass > 0) {
-        const resolvedStatic = resolvePlayerMovement(
+        const resolvedStatic = resolveMotorcycleMovementObb(
           prevX,
           prevZ,
           nextX,
           nextZ,
-          0.44,
-          undefined,
+          bike.physics.yaw,
+          bike.groundY,
           storeNow.glassDoorOpen,
           storeNow.courtyardWcDoorsOpen,
-          bike.groundY,
           bikeSkipIds
         );
         nextX = resolvedStatic.x;
         nextZ = resolvedStatic.z;
       }
 
+      const beforeBikeTrafficX = nextX;
+      const beforeBikeTrafficZ = nextZ;
       const tHit = this.courtyardHandle?.resolveCarTrafficCollision?.(
         {
           x: nextX,
@@ -8518,6 +8573,10 @@ export class LabSceneEngine {
       if (tHit?.blocked) {
         nextX = tHit.x;
         nextZ = tHit.z;
+        bikeTrafficPushMag = Math.max(
+          bikeTrafficPushMag,
+          Math.hypot(nextX - beforeBikeTrafficX, nextZ - beforeBikeTrafficZ)
+        );
         trafficHit = tHit;
       }
 
@@ -8551,7 +8610,15 @@ export class LabSceneEngine {
         const pc = this.reParkedCars[i];
         if (Math.abs(pc.y - bike.groundY) > 1.8) continue;
         const pcMetrics = getCarMetrics(pc.variant);
-        const pcHalfLength = pc.targetLength ? pc.targetLength * 0.49 : pcMetrics.halfLength;
+        const pcBaseHalfLength = pc.targetLength ? pc.targetLength * 0.49 : pcMetrics.halfLength;
+        const pcObb = computeDeformedCarObb(
+          pc.x,
+          pc.z,
+          pc.yaw,
+          pcMetrics.halfWidth,
+          pcBaseHalfLength,
+          pc.visual.getDamageState()
+        );
         const obbRes = resolveCarObbVsObb(
           {
             x: nextX,
@@ -8560,13 +8627,7 @@ export class LabSceneEngine {
             halfWidth: MOTORCYCLE_OBB_HALF_WIDTH,
             halfLength: MOTORCYCLE_OBB_HALF_LENGTH,
           },
-          {
-            x: pc.x,
-            z: pc.z,
-            yaw: pc.yaw,
-            halfWidth: pcMetrics.halfWidth,
-            halfLength: pcHalfLength,
-          }
+          pcObb
         );
         if (obbRes.hit) {
           nextX += obbRes.pushX;
@@ -8753,32 +8814,16 @@ export class LabSceneEngine {
           if (dent.applied) {
             soundEngine.playCarCrashCrunch(dent.dentStrength * 0.85);
           }
-        } else {
-          const bikeFwdX = -Math.sin(bike.physics.yaw);
-          const bikeFwdZ = -Math.cos(bike.physics.yaw);
-          const noseX = nextX + bikeFwdX * MOTORCYCLE_OBB_HALF_LENGTH;
-          const noseZ = nextZ + bikeFwdZ * MOTORCYCLE_OBB_HALF_LENGTH;
-          const hitWorldCar = findNearestWorldCrashableCar(noseX, noseZ, 2.45, true);
-          if (hitWorldCar) {
-            const dent = damageWorldCarAtPoint(
-              hitWorldCar.id,
-              noseX,
-              noseZ,
-              preCrashSpeed * 0.75,
-              bikeNowMs
-            );
-            if (dent?.applied) {
-              soundEngine.playCarCrashCrunch(dent.dentStrength * 0.85);
-            }
-          }
         }
       }
 
+      const bikeBlockedRatio =
+        intendedDist > 0.02 ? THREE.MathUtils.clamp(1 - actualDist / intendedDist, 0, 1) : 0;
       const crash = evaluateMotorcycleCrash({
         preCrashSpeed,
         intendedDist,
         actualDist,
-        hitTraffic: Boolean(trafficHit?.blocked),
+        hitTraffic: Boolean(trafficHit?.blocked && (bikeTrafficPushMag >= 0.04 || bikeBlockedRatio >= 0.35)),
         hitIndoorWall,
       });
       if (crash.shouldFallOff && !storeNow.playerWasted) {
@@ -10124,14 +10169,22 @@ export class LabSceneEngine {
         if (this.activeCar) {
           const ac = this.activeCar;
           const m = getCarMetrics(ac.variant);
+          const acObb = computeDeformedCarObb(
+            ac.visual.root.position.x,
+            ac.visual.root.position.z,
+            ac.physics.yaw,
+            m.halfWidth,
+            ac.targetLength ? ac.targetLength * 0.49 : m.halfLength,
+            ac.visual.getDamageState()
+          );
           trafficObstacles.push({
             id: ac.id,
-            x: ac.visual.root.position.x,
-            z: ac.visual.root.position.z,
+            x: acObb.x,
+            z: acObb.z,
             y: ac.groundY,
-            yaw: ac.physics.yaw,
-            halfWidth: m.halfWidth,
-            halfLength: ac.targetLength ? ac.targetLength * 0.49 : m.halfLength,
+            yaw: acObb.yaw,
+            halfWidth: acObb.halfWidth,
+            halfLength: acObb.halfLength,
             isCar: true,
             isPlayerOccupied: true,
             speed: ac.physics.speed,
@@ -10154,14 +10207,22 @@ export class LabSceneEngine {
         for (let i = 0; i < this.reParkedCars.length; i += 1) {
           const pc = this.reParkedCars[i];
           const pm = getCarMetrics(pc.variant);
+          const pcObb = computeDeformedCarObb(
+            pc.x,
+            pc.z,
+            pc.yaw,
+            pm.halfWidth,
+            pc.targetLength ? pc.targetLength * 0.49 : pm.halfLength,
+            pc.visual.getDamageState()
+          );
           trafficObstacles.push({
             id: pc.id,
-            x: pc.x,
-            z: pc.z,
+            x: pcObb.x,
+            z: pcObb.z,
             y: pc.y,
-            yaw: pc.yaw,
-            halfWidth: pm.halfWidth,
-            halfLength: pc.targetLength ? pc.targetLength * 0.49 : pm.halfLength,
+            yaw: pcObb.yaw,
+            halfWidth: pcObb.halfWidth,
+            halfLength: pcObb.halfLength,
             isCar: true,
             isPlayerOccupied: false,
             speed: 0,

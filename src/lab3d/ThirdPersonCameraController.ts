@@ -3,6 +3,9 @@ import type { CameraMode } from '../store/useLabStore';
 import {
   BETUAH_BOUNDS,
   BETUAH_CLUB_BOUNDS,
+  BETUAH_CLUB_MID_LANDING_BOUNDS,
+  BETUAH_CLUB_STAIR_LOWER_BOUNDS,
+  BETUAH_CLUB_STAIR_UPPER_BOUNDS,
   BETUAH_CLUB_VESTIBULE_BOUNDS,
   BETUAH_L1_HEIGHT,
   BETUAH_L2_BOUNDS,
@@ -115,6 +118,34 @@ function isLowFurnitureCollider(id: string): boolean {
     id.startsWith('unikom-smart-sidewalk-urn-')
   );
 }
+
+// Physical ceiling underside & interior wall AABBs for Warmindo Betuah Underground Club + Stairwell
+const BETUAH_CLUB_CEIL_UNDERSIDE_Y = 3.08;
+const BETUAH_CLUB_INTERIOR_WALLS: readonly AabbCollider2D[] = [
+  // East walls flanking the Club Lower Stair portal (z in [-16.85, -15.65])
+  {
+    id: 'club-east-wall-south',
+    minX: BETUAH_CLUB_BOUNDS.maxX,
+    maxX: BETUAH_CLUB_VESTIBULE_BOUNDS.maxX + 0.1,
+    minZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ,
+    maxZ: BETUAH_CLUB_BOUNDS.maxZ + 0.1,
+  },
+  {
+    id: 'club-east-wall-north',
+    minX: BETUAH_CLUB_BOUNDS.maxX,
+    maxX: BETUAH_CLUB_VESTIBULE_BOUNDS.maxX + 0.1,
+    minZ: BETUAH_CLUB_BOUNDS.minZ - 0.1,
+    maxZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ,
+  },
+  // L2/Club separator pillar West of Upper Stair (x in [45.05, 45.32], z in [-15.65, -13.22])
+  {
+    id: 'club-stair-west-pillar',
+    minX: BETUAH_CLUB_BOUNDS.maxX,
+    maxX: BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX,
+    minZ: BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomZ,
+    maxZ: BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ,
+  },
+];
 
 // Pre-filtered camera-blocking colliders computed once at module load (avoids per-frame string checks)
 const LAB_CAMERA_COLLIDERS: readonly AabbCollider2D[] = LAB_COLLIDERS.filter(
@@ -575,7 +606,14 @@ export class ThirdPersonCameraController {
       const pad = CAMERA_COLLISION_PADDING;
 
       if (ctx.betuahInClub) {
-        const onClubStairs = lo.x > BETUAH_CLUB_BOUNDS.maxX - 0.15;
+        const clubSouthInnerZ = BETUAH_CLUB_BOUNDS.maxZ - 0.03;
+        const inLowerStairCorridor =
+          lo.z >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ &&
+          lo.z <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ &&
+          lo.x >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX - 0.2;
+        const onClubStairs = inLowerStairCorridor && lo.x > BETUAH_CLUB_BOUNDS.maxX - 0.15;
+        const canLookEastIntoStairs = inLowerStairCorridor && ldx > 1e-6;
+        const clubCeilY = BETUAH_CLUB_CEIL_UNDERSIDE_Y - CAMERA_CEILING_CLEARANCE;
         bestT = Math.min(
           bestT,
           clampSegmentInsideRoom(
@@ -586,59 +624,122 @@ export class ThirdPersonCameraController {
             ldy,
             ldz,
             BETUAH_CLUB_BOUNDS.minX + pad,
-            (onClubStairs ? BETUAH_CLUB_VESTIBULE_BOUNDS.maxX : BETUAH_CLUB_BOUNDS.maxX) - pad,
+            (canLookEastIntoStairs ? BETUAH_CLUB_VESTIBULE_BOUNDS.maxX : BETUAH_CLUB_BOUNDS.maxX) -
+              pad,
             CAMERA_GROUND_CLEARANCE,
-            (onClubStairs ? BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT : BETUAH_CLUB_BOUNDS.ceilingY) -
-              CAMERA_CEILING_CLEARANCE,
-            BETUAH_CLUB_BOUNDS.minZ + pad,
-            (onClubStairs ? BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ : BETUAH_CLUB_BOUNDS.maxZ) - pad
+            (onClubStairs && lo.x >= BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX
+              ? BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE
+              : clubCeilY),
+            (onClubStairs && canLookEastIntoStairs
+              ? BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ
+              : BETUAH_CLUB_BOUNDS.minZ) + pad,
+            (onClubStairs && canLookEastIntoStairs
+              ? BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ
+              : clubSouthInnerZ) - pad
           )
         );
-      } else if (ctx.betuahFloor === 2) {
-        let maxX = BETUAH_L2_BOUNDS.maxX - pad;
-        if (
-          lo.z >= BETUAH_L2_WC_BOUNDS.minZ - 0.2 &&
-          lo.z <= BETUAH_L2_WC_BOUNDS.maxZ + 0.2 &&
-          (ctx.betuahWcDoorOpen || lo.x > BETUAH_L2_BOUNDS.maxX - 0.2)
-        ) {
-          maxX = BETUAH_L2_WC_BOUNDS.maxX - pad;
-        } else if (
-          lo.z >= BETUAH_L2_DISHWASH_BOUNDS.minZ - 0.2 &&
-          lo.z <= BETUAH_L2_DISHWASH_BOUNDS.maxZ + 0.2
-        ) {
-          maxX = BETUAH_L2_DISHWASH_BOUNDS.maxX - pad;
-        } else if (
-          ctx.betuahClubDoorOpen &&
-          lo.z >= BETUAH_CLUB_VESTIBULE_BOUNDS.minZ - 0.2 &&
-          lo.z <= BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ + 0.2
-        ) {
-          maxX = BETUAH_CLUB_VESTIBULE_BOUNDS.maxX - pad;
+        if (inLowerStairCorridor) {
+          for (const w of BETUAH_CLUB_INTERIOR_WALLS) {
+            bestT = Math.min(bestT, intersectSegmentAabb2D(lo.x, lo.z, ldx, ldz, w, pad));
+          }
         }
+      } else if (ctx.betuahFloor === 2) {
+        const inClubStairwell =
+          lo.z < BETUAH_L2_DISHWASH_BOUNDS.minZ &&
+          (lo.x > BETUAH_L2_BOUNDS.maxX - 0.05 ||
+            (lo.y < BETUAH_L2_FLOOR_Y + 0.3 &&
+              lo.z >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ - 0.08 &&
+              lo.z <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.08 &&
+              lo.x >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX - 0.1));
 
-        const nearStairOpening = lo.x >= 39.1 && lo.x <= 45.2 && lo.z >= -7.2;
-        const maxZ = nearStairOpening ? BETUAH_STAIR_BOUNDS.maxZ + 0.8 : BETUAH_L2_BOUNDS.maxZ - pad;
-        const minY =
-          lo.x >= 39.1 && lo.z >= -6.4
-            ? Math.min(lo.y - 0.4, BETUAH_L2_FLOOR_Y) + CAMERA_GROUND_CLEARANCE
-            : BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE;
+        if (inClubStairwell) {
+          const inVestibule = lo.z >= BETUAH_CLUB_VESTIBULE_BOUNDS.minZ - 0.05;
+          const inMidOrLower = lo.z < BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomZ;
+          const minX =
+            inVestibule && ctx.betuahClubDoorOpen
+              ? BETUAH_L2_BOUNDS.minX + pad
+              : inMidOrLower && lo.z <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ
+                ? (lo.x < BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX || ldx < -1e-6
+                    ? BETUAH_CLUB_BOUNDS.minX + pad
+                    : BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX + pad)
+                : BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX + pad;
+          const maxX = BETUAH_CLUB_VESTIBULE_BOUNDS.maxX - pad;
+          const minZ = BETUAH_CLUB_MID_LANDING_BOUNDS.minZ + pad;
+          const maxZ =
+            inMidOrLower && lo.x < BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX
+              ? BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - pad
+              : BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ - pad;
+          const maxY =
+            (lo.x < BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX
+              ? BETUAH_CLUB_CEIL_UNDERSIDE_Y
+              : BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT) - CAMERA_CEILING_CLEARANCE;
 
-        bestT = Math.min(
-          bestT,
-          clampSegmentInsideRoom(
-            lo.x,
-            lo.y,
-            lo.z,
-            ldx,
-            ldy,
-            ldz,
-            BETUAH_L2_BOUNDS.minX + pad,
-            maxX,
-            minY,
-            BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE,
-            BETUAH_L2_BOUNDS.minZ + pad,
-            maxZ
-          )
-        );
+          bestT = Math.min(
+            bestT,
+            clampSegmentInsideRoom(
+              lo.x,
+              lo.y,
+              lo.z,
+              ldx,
+              ldy,
+              ldz,
+              minX,
+              maxX,
+              CAMERA_GROUND_CLEARANCE,
+              maxY,
+              minZ,
+              maxZ
+            )
+          );
+          for (const w of BETUAH_CLUB_INTERIOR_WALLS) {
+            bestT = Math.min(bestT, intersectSegmentAabb2D(lo.x, lo.z, ldx, ldz, w, pad));
+          }
+        } else {
+          let maxX = BETUAH_L2_BOUNDS.maxX - pad;
+          if (
+            lo.z >= BETUAH_L2_WC_BOUNDS.minZ - 0.2 &&
+            lo.z <= BETUAH_L2_WC_BOUNDS.maxZ + 0.2 &&
+            (ctx.betuahWcDoorOpen || lo.x > BETUAH_L2_BOUNDS.maxX - 0.2)
+          ) {
+            maxX = BETUAH_L2_WC_BOUNDS.maxX - pad;
+          } else if (
+            lo.z >= BETUAH_L2_DISHWASH_BOUNDS.minZ - 0.2 &&
+            lo.z <= BETUAH_L2_DISHWASH_BOUNDS.maxZ + 0.2
+          ) {
+            maxX = BETUAH_L2_DISHWASH_BOUNDS.maxX - pad;
+          } else if (
+            ctx.betuahClubDoorOpen &&
+            lo.z >= BETUAH_CLUB_VESTIBULE_BOUNDS.minZ - 0.2 &&
+            lo.z <= BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ + 0.2
+          ) {
+            maxX = BETUAH_CLUB_VESTIBULE_BOUNDS.maxX - pad;
+          }
+
+          const nearStairOpening = lo.x >= 39.1 && lo.x <= 45.2 && lo.z >= -7.2;
+          const maxZ = nearStairOpening ? BETUAH_STAIR_BOUNDS.maxZ + 0.8 : BETUAH_L2_BOUNDS.maxZ - pad;
+          const minY =
+            lo.x >= 39.1 && lo.z >= -6.4
+              ? Math.min(lo.y - 0.4, BETUAH_L2_FLOOR_Y) + CAMERA_GROUND_CLEARANCE
+              : BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE;
+
+          bestT = Math.min(
+            bestT,
+            clampSegmentInsideRoom(
+              lo.x,
+              lo.y,
+              lo.z,
+              ldx,
+              ldy,
+              ldz,
+              BETUAH_L2_BOUNDS.minX + pad,
+              maxX,
+              minY,
+              BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE,
+              BETUAH_L2_BOUNDS.minZ + pad,
+              maxZ
+            )
+          );
+        }
       } else {
         // Betuah L1 + rear stairwell + open front parking street
         const insideStorefront = lo.z <= BETUAH_BOUNDS.maxZ + 0.15;
@@ -714,18 +815,31 @@ export class ThirdPersonCameraController {
       const lp = worldToBetuah(pos.x, pos.y, pos.z);
       let localY = lp.y;
       if (ctx.betuahInClub) {
-        const onClubStairs = lp.x > BETUAH_CLUB_BOUNDS.maxX - 0.15;
+        const onClubStairs =
+          lp.x >= BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX &&
+          lp.z >= BETUAH_CLUB_MID_LANDING_BOUNDS.minZ &&
+          lp.z <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ;
         const minLocalY = CAMERA_GROUND_CLEARANCE;
         const maxLocalY =
-          (onClubStairs ? BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT : BETUAH_CLUB_BOUNDS.ceilingY) -
-          CAMERA_CEILING_CLEARANCE;
+          (onClubStairs
+            ? BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT
+            : BETUAH_CLUB_CEIL_UNDERSIDE_Y) - CAMERA_CEILING_CLEARANCE;
         localY = Math.max(minLocalY, Math.min(maxLocalY, localY));
       } else if (ctx.betuahFloor === 2) {
+        const inClubStairwell =
+          lp.z < BETUAH_L2_DISHWASH_BOUNDS.minZ &&
+          (lp.x > BETUAH_L2_BOUNDS.maxX - 0.05 ||
+            (lp.z >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ - 0.08 &&
+              lp.z <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.08 &&
+              lp.x >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX - 0.1));
         const minLocalY =
-          lp.z > BETUAH_L2_BOUNDS.maxZ - 0.2
+          inClubStairwell || lp.z > BETUAH_L2_BOUNDS.maxZ - 0.2
             ? CAMERA_GROUND_CLEARANCE
             : BETUAH_L2_FLOOR_Y + CAMERA_GROUND_CLEARANCE;
-        const maxLocalY = BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT - CAMERA_CEILING_CLEARANCE;
+        const maxLocalY =
+          (inClubStairwell && lp.x < BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX
+            ? BETUAH_CLUB_CEIL_UNDERSIDE_Y
+            : BETUAH_L2_FLOOR_Y + BETUAH_L2_HEIGHT) - CAMERA_CEILING_CLEARANCE;
         localY = Math.max(minLocalY, Math.min(maxLocalY, localY));
       } else {
         const minLocalY = (lp.z > 9.1 ? -0.14 : 0) + CAMERA_GROUND_CLEARANCE;

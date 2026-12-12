@@ -9,14 +9,16 @@ import { BetuahClubAudioEngine } from './betuahClubAudio';
 import { BETUAH_BACKDROP_TEXTURE_URL, BETUAH_EXTERIOR_TREE_MODELS } from './betuahExterior';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { useLabStore } from '../store/useLabStore';
-import { PLAYER_EYE_HEIGHT, GLASS_DOOR_BOUNDS, POS_SATPAM_PORTAL_POSE } from './labLayout';
+import { PLAYER_EYE_HEIGHT, PLAYER_RADIUS, GLASS_DOOR_BOUNDS, POS_SATPAM_PORTAL_POSE } from './labLayout';
 import {
   BETUAH_BOUNDS,
   BETUAH_CLUB_BOUNDS,
   BETUAH_CLUB_DOOR_BOUNDS,
   BETUAH_CLUB_MID_LANDING_BOUNDS,
   BETUAH_CLUB_STAGE_BOUNDS,
+  BETUAH_CLUB_STAIR_LOWER_BOUNDS,
   BETUAH_CLUB_STAIR_UPPER_BOUNDS,
+  BETUAH_CLUB_VESTIBULE_BOUNDS,
   BETUAH_ENTRANCE_BOUNDS,
   BETUAH_L1_ETALASE_FRONT,
   BETUAH_L1_ETALASE_SIDE,
@@ -41,9 +43,11 @@ import {
   getBetuahStairElevation,
   isBetuahClubKeyHolder,
   isInsideLabPortalThreshold,
+  isInsideSeamlessBetuahZone,
   isNearBetuahEntrance,
   isNearLabExitDoor,
   resolveBetuahMovement,
+  betuahToWorld,
 } from './betuahLayout';
 
 describe('betuahLayout', () => {
@@ -1776,5 +1780,73 @@ describe('betuahLayout', () => {
     expect(new THREE.Box3().setFromObject(photoFoliage).min.y).toBeLessThanOrEqual(-1.0);
 
     handle.dispose();
+  });
+
+  it('prevents clipping or phasing through any Betuah Club stairwell guard, corner or perimeter wall', () => {
+    // 1. Club stairwell annex remains inside seamless Betuah zone all the way to its East & North walls
+    const stairwellPts = [
+      { x: 46.25, z: BETUAH_CLUB_VESTIBULE_BOUNDS.minZ + 0.3 }, // Vestibule East side
+      { x: 46.25, z: -14.4 }, // Upper Stair East side
+      { x: 46.25, z: -16.25 }, // Mid-landing NE corner
+      { x: 44.2, z: -16.25 }, // Lower Stair
+    ];
+    for (const pt of stairwellPts) {
+      const w = betuahToWorld(pt.x, 0, pt.z);
+      expect(isInsideSeamlessBetuahZone(w.x, w.z)).toBe(true);
+    }
+    const outsideAnnex = betuahToWorld(46.85, 0, -14.4);
+    expect(isInsideSeamlessBetuahZone(outsideAnnex.x, outsideAnnex.z)).toBe(false);
+
+    // 2. Pushing hard laterally / diagonally into Upper Stair East & West walls never clips past PLAYER_RADIUS
+    let ux = 45.85;
+    let uy = PLAYER_EYE_HEIGHT + 2.3;
+    let uz = -14.4;
+    for (let i = 0; i < 20; i += 1) {
+      const step = resolveBetuahMovement(ux, uy, uz, 0.35, -0.05, true, PLAYER_RADIUS, true);
+      ux = step.x;
+      uy = step.y;
+      uz = step.z;
+      expect(ux).toBeLessThanOrEqual(BETUAH_CLUB_STAIR_UPPER_BOUNDS.maxX - PLAYER_RADIUS + 1e-4);
+    }
+    for (let i = 0; i < 20; i += 1) {
+      const step = resolveBetuahMovement(ux, uy, uz, -0.35, 0.05, true, PLAYER_RADIUS, true);
+      ux = step.x;
+      uy = step.y;
+      uz = step.z;
+      expect(ux).toBeGreaterThanOrEqual(BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX + PLAYER_RADIUS - 1e-4);
+    }
+
+    // 3. Pushing diagonally into Lower Stair North/South balustrade walls at mid-flight never leaks to Club floor
+    for (const dzPush of [-0.45, 0.45]) {
+      let lx = 44.2;
+      let ly = PLAYER_EYE_HEIGHT + 0.55;
+      let lz = dzPush < 0 ? BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ + 0.26 : BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - 0.26;
+      for (let i = 0; i < 12; i += 1) {
+        const res = resolveBetuahMovement(lx, ly, lz, -0.06, dzPush, true, PLAYER_RADIUS, true);
+        lx = res.x;
+        ly = res.y;
+        lz = res.z;
+        expect(lz).toBeGreaterThanOrEqual(BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ + PLAYER_RADIUS - 1e-4);
+        expect(lz).toBeLessThanOrEqual(BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - PLAYER_RADIUS + 1e-4);
+      }
+    }
+
+    // 4. Club floor low-FPS steps cannot tunnel laterally through under-stair enclosure
+    const floorNorth = resolveBetuahMovement(44.2, PLAYER_EYE_HEIGHT, -15.29, 0, -0.65, true, PLAYER_RADIUS, true);
+    expect(floorNorth.z).toBeGreaterThanOrEqual(BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.12 + PLAYER_RADIUS - 1e-4);
+
+    // 5. Jumping mid-air in Club (including off DJ stage, curFloorHeight >= 1.0) stays bounded inside Club walls
+    const jumpSouth = resolveBetuahMovement(
+      BETUAH_CLUB_STAGE_BOUNDS.minX + 1.0,
+      PLAYER_EYE_HEIGHT + 1.25,
+      BETUAH_CLUB_BOUNDS.maxZ - 0.35,
+      0,
+      0.45,
+      true,
+      PLAYER_RADIUS,
+      true
+    );
+    expect(jumpSouth.inClub).toBe(true);
+    expect(jumpSouth.z).toBeLessThanOrEqual(BETUAH_CLUB_BOUNDS.maxZ - 0.03 - PLAYER_RADIUS + 1e-4);
   });
 });

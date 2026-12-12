@@ -59,7 +59,11 @@ export function isInsideSeamlessBetuahZone(wx: number, wz: number): boolean {
   const b = worldToBetuah(wx, BETUAH_WORLD_ANCHOR.y, wz);
   const inMainBuilding = b.x >= 34.4 && b.x <= 45.6 && b.z >= -18.5 && b.z <= 6.2;
   const inEastAnnex = b.x >= 45.0 && b.x <= 50.6 && b.z >= -12.4 && b.z <= -5.0;
-  return inMainBuilding || inEastAnnex;
+  // Underground Club Stairwell Annex extends behind L2 East wall (x in [45.2, 46.55], z in [-16.85, -12.12]).
+  // Keep outer bound right inside the exterior annex shell (x <= 46.60) so players on the stairs stay in
+  // Betuah collision instead of dropping out to courtyard collision and clipping through stairwell walls.
+  const inClubStairwell = b.x >= 45.0 && b.x <= 46.6 && b.z >= -16.92 && b.z <= -12.06;
+  return inMainBuilding || inEastAnnex || inClubStairwell;
 }
 
 export const BETUAH_WIDTH = 10.4;
@@ -690,22 +694,15 @@ export const BETUAH_CLUB_COLLIDERS: readonly AabbCollider2D[] = [
   { id: 'club-vip-booth-1', minX: 36.0, maxX: 38.9, minZ: -17.85, maxZ: -16.15 },
   // VIP lounge sofa booth 2 (North-Center, leaves wide landing clearance East of x = 42.2)
   { id: 'club-vip-booth-2', minX: 39.5, maxX: 42.2, minZ: -17.85, maxZ: -16.15 },
-  // Thin side balustrade guards flanking lower stair flight so West stair mouth stays 100% open at 60/144 FPS
-  {
-    id: 'club-stair-lower-south-guard',
-    minX: BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX + 0.14,
-    maxX: BETUAH_CLUB_BOUNDS.maxX,
-    minZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - 0.02,
-    maxZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.12,
-  },
-  {
-    id: 'club-stair-lower-north-guard',
-    minX: BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX + 0.14,
-    maxX: BETUAH_CLUB_BOUNDS.maxX,
-    minZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ - 0.12,
-    maxZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ + 0.02,
-  },
-];
+    // Single solid under-stair block enclosure prevents slipping/tunneling laterally through the narrow guard rails into under-stairs
+    {
+      id: 'club-stair-lower-enclosure',
+      minX: BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX + 0.14,
+      maxX: BETUAH_CLUB_BOUNDS.maxX,
+      minZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ - 0.12,
+      maxZ: BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.12,
+    },
+  ];
 
 // Floor-level stage riser lips (only block walking straight into the 0.44m riser from the dancefloor;
 // players climb smoothly via North/South stage stairs and can step down anywhere off the stage).
@@ -1105,7 +1102,7 @@ function clampL2Bounds(
 
   let px = Math.max(pxMin, Math.min(pxMax, x));
   if (alreadyInsideClubVestibule && !clubDoorOpen) {
-    px = Math.max(BETUAH_CLUB_VESTIBULE_BOUNDS.minX + radius * 0.5, px);
+    px = Math.max(BETUAH_CLUB_VESTIBULE_BOUNDS.minX + radius, px);
   }
   let pz: number;
 
@@ -1212,26 +1209,29 @@ function resolveBetuahZoneStep(
   const targetX = curX + dx;
   const targetZ = curZ + dz;
 
+  const onClubVestibule = isOnClubVestibuleFootprint(curX, curZ);
+  const onClubUpperStair = isOnClubUpperStairFootprint(curX, curZ);
+  const onClubMidLanding = isOnClubMidLandingFootprint(curX, curZ);
+  const onClubLowerStair = isOnClubLowerStairFootprint(curX, curZ);
+
   // Club Zone C2: Corner mid-landing between upper and lower descending flights (y = 1.24)
   const canUseClubMidLanding =
     curFloorHeight >= BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY - 0.55 &&
     curFloorHeight <= BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY + 0.65 &&
-    (isOnClubUpperStairFootprint(curX, curZ) ||
-      isOnClubMidLandingFootprint(curX, curZ) ||
-      isOnClubLowerStairFootprint(curX, curZ));
+    (onClubUpperStair || onClubMidLanding || onClubLowerStair);
 
   if (
     canUseClubMidLanding &&
     targetX >= BETUAH_CLUB_MID_LANDING_BOUNDS.minX - 0.02 &&
     targetZ <= BETUAH_CLUB_MID_LANDING_BOUNDS.maxZ &&
-    isOnClubMidLandingFootprint(targetX, targetZ)
+    (isOnClubMidLandingFootprint(targetX, targetZ) || onClubMidLanding || onClubLowerStair)
   ) {
     const midX = Math.max(
       BETUAH_CLUB_MID_LANDING_BOUNDS.minX - 0.04,
-      Math.min(BETUAH_CLUB_MID_LANDING_BOUNDS.maxX - radius * 0.45, targetX)
+      Math.min(BETUAH_CLUB_MID_LANDING_BOUNDS.maxX - radius, targetX)
     );
     const midZ = Math.max(
-      BETUAH_CLUB_MID_LANDING_BOUNDS.minZ + radius * 0.45,
+      BETUAH_CLUB_MID_LANDING_BOUNDS.minZ + radius,
       Math.min(BETUAH_CLUB_MID_LANDING_BOUNDS.maxZ + 0.04, targetZ)
     );
     const eyeY = PLAYER_EYE_HEIGHT + BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY;
@@ -1249,19 +1249,23 @@ function resolveBetuahZoneStep(
   // Club Zone C1: Upper descending flight North (-Z) from dark vestibule (z = -13.22, y = 3.34) to mid-landing (z = -15.65, y = 1.24)
   const canUseClubUpperStair =
     curFloorHeight >= BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY - 0.35 &&
-    (isOnClubVestibuleFootprint(curX, curZ) ||
-      isOnClubUpperStairFootprint(curX, curZ) ||
-      isOnClubMidLandingFootprint(curX, curZ));
+    (onClubVestibule ||
+      onClubUpperStair ||
+      onClubMidLanding ||
+      (onClubLowerStair && curX >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.topX - 0.2));
 
   if (
     canUseClubUpperStair &&
     targetZ <= BETUAH_CLUB_STAIR_UPPER_BOUNDS.topZ &&
     targetZ > BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomZ &&
-    isOnClubUpperStairFootprint(targetX, targetZ)
+    (isOnClubUpperStairFootprint(targetX, targetZ) ||
+      onClubUpperStair ||
+      onClubMidLanding ||
+      (onClubVestibule && targetX >= BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX - 0.25))
   ) {
     const stairX = Math.max(
-      BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX + radius * 0.45,
-      Math.min(BETUAH_CLUB_STAIR_UPPER_BOUNDS.maxX - radius * 0.45, targetX)
+      BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX + radius,
+      Math.min(BETUAH_CLUB_STAIR_UPPER_BOUNDS.maxX - radius, targetX)
     );
     const stairZ = Math.max(
       BETUAH_CLUB_STAIR_UPPER_BOUNDS.bottomZ - 0.04,
@@ -1283,8 +1287,8 @@ function resolveBetuahZoneStep(
   // Club Zone C3: Lower descending flight West (-X) from mid-landing (x = 45.32, y = 1.24) to Club floor (x = 43.1, y = 0)
   const canUseClubLowerStair =
     curFloorHeight <= BETUAH_CLUB_MID_LANDING_BOUNDS.elevationY + 0.5 &&
-    (isOnClubMidLandingFootprint(curX, curZ) ||
-      isOnClubLowerStairFootprint(curX, curZ) ||
+    (onClubMidLanding ||
+      onClubLowerStair ||
       (curFloorHeight <= 0.35 &&
         curX <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX + 0.3 &&
         curZ >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ - 0.06 &&
@@ -1294,15 +1298,17 @@ function resolveBetuahZoneStep(
     canUseClubLowerStair &&
     targetX >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX - 0.12 &&
     targetX < BETUAH_CLUB_STAIR_LOWER_BOUNDS.topX + 0.02 &&
-    isOnClubLowerStairFootprint(targetX, targetZ)
+    (isOnClubLowerStairFootprint(targetX, targetZ) ||
+      (onClubLowerStair && curX >= BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX) ||
+      (onClubMidLanding && targetZ <= BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ + 0.06))
   ) {
     const stairX = Math.max(
       BETUAH_CLUB_STAIR_LOWER_BOUNDS.bottomX - 0.14,
       Math.min(BETUAH_CLUB_STAIR_LOWER_BOUNDS.topX + 0.02, targetX)
     );
     const stairZ = Math.max(
-      BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ + radius * 0.45,
-      Math.min(BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - radius * 0.45, targetZ)
+      BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ + radius,
+      Math.min(BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - radius, targetZ)
     );
     const elev = getBetuahClubLowerStairElevation(stairX);
     const eyeY = PLAYER_EYE_HEIGHT + elev;
@@ -1318,8 +1324,13 @@ function resolveBetuahZoneStep(
     };
   }
 
-  // Club Zone C4: Underground Club main floor + walkable elevated DJ stage (z <= -6.2, y = 0..0.44)
-  if (curFloorHeight < 1.0 && curZ <= BETUAH_CLUB_BOUNDS.maxZ + 0.15) {
+  // Club Zone C4: Underground Club main floor + walkable elevated DJ stage (z <= -6.15, below L2 floor)
+  // Keep jumping club guests (curFloorHeight in [1.0, 1.8]) in Club collision rather than falling through to L1.
+  if (
+    !nearUpperFloor &&
+    curZ <= BETUAH_CLUB_BOUNDS.maxZ + 0.22 &&
+    curX <= BETUAH_CLUB_BOUNDS.maxX + 0.15
+  ) {
     const activeClubColliders =
       curFloorHeight < 0.22 ? BETUAH_CLUB_FLOOR_WITH_STAGE_LIPS : BETUAH_CLUB_COLLIDERS;
     const c = clampPlayerAgainstColliders(targetX, targetZ, activeClubColliders, radius);
@@ -1329,7 +1340,8 @@ function resolveBetuahZoneStep(
     );
     const pz = Math.max(
       BETUAH_CLUB_BOUNDS.minZ + radius,
-      Math.min(BETUAH_CLUB_BOUNDS.maxZ - radius, c.z)
+      // ClubSouthWall inner face sits at clubMaxZ - 0.08 = BETUAH_CLUB_BOUNDS.maxZ - 0.03 (-6.38).
+      Math.min(BETUAH_CLUB_BOUNDS.maxZ - 0.03 - radius, c.z)
     );
     const stageElev = getBetuahClubStageElevation(px, pz);
     const eyeY = PLAYER_EYE_HEIGHT + stageElev;

@@ -12,6 +12,10 @@ import {
 import {
   BETUAH_BOUNDS,
   BETUAH_CLUB_BOUNDS,
+  BETUAH_CLUB_MID_LANDING_BOUNDS,
+  BETUAH_CLUB_STAIR_LOWER_BOUNDS,
+  BETUAH_CLUB_STAIR_UPPER_BOUNDS,
+  BETUAH_CLUB_VESTIBULE_BOUNDS,
   BETUAH_L1_HEIGHT,
   BETUAH_L2_FLOOR_Y,
   BETUAH_L2_HEIGHT,
@@ -529,5 +533,93 @@ describe('ThirdPersonCameraController & TPP Mode Integration', () => {
     const labAnchor = new THREE.Vector3(0, SPAWN_POSE.y, 0);
     const indoor = settle(makeLabCollision({ playerInLabRoom: true }), labAnchor);
     expect(indoor.z - labAnchor.z).toBeCloseTo(3.0 * 0.8, 1);
+  });
+
+  it('keeps TPP camera strictly inside Betuah Club walls, ceiling & descending stairwell shaft', () => {
+    const sampleClubCam = (
+      bx: number,
+      by: number,
+      bz: number,
+      yaw: number,
+      pitch: number,
+      collision: Partial<CameraCollisionContext>
+    ) => {
+      const ctrl = new ThirdPersonCameraController();
+      const w = betuahToWorld(bx, by, bz);
+      const anchor = new THREE.Vector3(w.x, w.y, w.z);
+      ctrl.snap(anchor, yaw, pitch, 'TPP', 3.0);
+      let res = ctrl.update({
+        anchorPos: anchor,
+        yaw,
+        pitch,
+        roll: 0,
+        cameraMode: 'TPP',
+        tppDistance: 3.0,
+        tppHeight: 0.4,
+        tppSmoothness: 1.0,
+        dtSec: 0.016,
+        collision: makeLabCollision({ location: 'BETUAH', playerInLabRoom: false, ...collision }),
+      });
+      for (let i = 0; i < 90; i += 1) {
+        res = ctrl.update({
+          anchorPos: anchor,
+          yaw,
+          pitch,
+          roll: 0,
+          cameraMode: 'TPP',
+          tppDistance: 3.0,
+          tppHeight: 0.4,
+          tppSmoothness: 1.0,
+          dtSec: 0.016,
+          collision: makeLabCollision({ location: 'BETUAH', playerInLabRoom: false, ...collision }),
+        });
+      }
+      return worldToBetuah(res.position.x, res.position.y, res.position.z);
+    };
+
+    // 1. Standing on bottom of lower stairs (inClub = true, bx = 44.95) & looking North-West/South-West must
+    //    NOT let camera punch East past ClubEastWallSouth (z > -15.65) or above ClubCeiling (y > 3.08).
+    for (const yaw of [-Math.PI / 2, -Math.PI / 3, (-2 * Math.PI) / 3, 0, Math.PI]) {
+      const camLocal = sampleClubCam(44.95, 0.95 + PLAYER_EYE_HEIGHT, -16.25, yaw, 0.35, {
+        betuahFloor: 1,
+        betuahInClub: true,
+        betuahClubDoorOpen: true,
+      });
+      expect(camLocal.y).toBeLessThanOrEqual(3.08 - 0.2);
+      if (camLocal.x > BETUAH_CLUB_BOUNDS.maxX - 0.15) {
+        expect(camLocal.z).toBeGreaterThanOrEqual(BETUAH_CLUB_STAIR_LOWER_BOUNDS.minZ + 0.18);
+        expect(camLocal.z).toBeLessThanOrEqual(BETUAH_CLUB_STAIR_LOWER_BOUNDS.maxZ - 0.18);
+      }
+    }
+
+    // 2. Standing near ClubSouthWall (-6.62) never pushes camera past visual inner face (-6.38)
+    const southCam = sampleClubCam(40.0, PLAYER_EYE_HEIGHT, -6.65, Math.PI / 2, -0.05, {
+      betuahFloor: 1,
+      betuahInClub: true,
+    });
+    expect(southCam.z).toBeLessThanOrEqual(BETUAH_CLUB_BOUNDS.maxZ - 0.03 - 0.18);
+
+    // 3. Upper Club Stair (betuahFloor = 2, !betuahInClub) stays enclosed in [minX, maxX] and below L2 floor
+    for (const yaw of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
+      const upperCam = sampleClubCam(45.9, 2.28 + PLAYER_EYE_HEIGHT, -14.4, yaw, -0.08, {
+        betuahFloor: 2,
+        betuahInClub: false,
+        betuahClubDoorOpen: true,
+      });
+      expect(upperCam.x).toBeGreaterThanOrEqual(BETUAH_CLUB_STAIR_UPPER_BOUNDS.minX + 0.18);
+      expect(upperCam.x).toBeLessThanOrEqual(BETUAH_CLUB_STAIR_UPPER_BOUNDS.maxX - 0.18);
+      expect(upperCam.z).toBeGreaterThanOrEqual(BETUAH_CLUB_MID_LANDING_BOUNDS.minZ + 0.18);
+      expect(upperCam.z).toBeLessThanOrEqual(BETUAH_CLUB_VESTIBULE_BOUNDS.maxZ - 0.18);
+    }
+
+    // 4. Club Mid-Landing (y = 1.24) camera descends cleanly below BETUAH_L2_FLOOR_Y and stays North-East bounded
+    const midCam = sampleClubCam(45.9, 1.24 + PLAYER_EYE_HEIGHT, -16.25, -Math.PI / 4, -0.05, {
+      betuahFloor: 2,
+      betuahInClub: false,
+      betuahClubDoorOpen: true,
+    });
+    expect(midCam.y).toBeLessThan(BETUAH_L2_FLOOR_Y);
+    expect(midCam.x).toBeLessThanOrEqual(BETUAH_CLUB_MID_LANDING_BOUNDS.maxX - 0.18);
+    expect(midCam.z).toBeGreaterThanOrEqual(BETUAH_CLUB_MID_LANDING_BOUNDS.minZ + 0.18);
   });
 });

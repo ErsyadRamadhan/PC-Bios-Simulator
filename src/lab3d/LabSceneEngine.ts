@@ -10662,8 +10662,13 @@ export class LabSceneEngine {
         this.playerPos.x - BETUAH_WORLD_ANCHOR.x,
         this.playerPos.z - BETUAH_WORLD_ANCHOR.z
       );
-      const betuahShowDist = Math.max(85, lab.renderDistance + 14);
-      const betuahHideDist = betuahShowDist + 16;
+      const betuahShowDist =
+        lab.graphicsQuality === 'LOW'
+          ? Math.min(Math.max(48, lab.renderDistance * 0.58), 64)
+          : lab.graphicsQuality === 'MEDIUM'
+            ? Math.min(Math.max(68, lab.renderDistance * 0.82), 90)
+            : Math.max(85, lab.renderDistance + 14);
+      const betuahHideDist = betuahShowDist + (lab.graphicsQuality === 'LOW' ? 12 : 16);
       if ((lab.activeLocation === 'BETUAH' || betuahDist < betuahShowDist) && !this.betuahHandle) {
         this.ensureBetuahBuilt();
       }

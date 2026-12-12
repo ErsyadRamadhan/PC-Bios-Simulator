@@ -4471,6 +4471,8 @@ export function buildLabCourtyard(
     batchNamePrefix: 'DagoStreetStaticBatch',
     // Merge color/roughness/metalness-only material variants into shared draw calls (identical shading)
     mergeByColor: true,
+    includeTransparent: true,
+    transparentGlassRenderOrder: 2,
   });
   let lastDagoColorBatchCheckSec = -1;
   const dynamicCourtyardSubtrees: THREE.Object3D[] = [
@@ -4687,6 +4689,7 @@ export function buildLabCourtyard(
   const applyQuality = (quality: GraphicsQuality) => {
     currentQuality = quality;
     skyDomeHandle.setQuality(quality);
+    bandungCity.applyQuality(quality);
     dagoToUnikom.applyQuality(quality);
     livingWorld.applyQuality(quality);
     if (quality === 'LOW') {

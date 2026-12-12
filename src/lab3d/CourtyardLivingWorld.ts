@@ -4024,6 +4024,11 @@ export function buildCourtyardLivingWorld(
   const applyQuality = (quality: GraphicsQuality) => {
     currentQuality = quality;
   };
+  // Pre-allocated scratch buffers for zero-GC nearest-NPC culling cap on LOW/MEDIUM
+  const npcCandidateOrder: Array<{ idx: number; distSq: number; priority: boolean }> = npcSlots.map(
+    (_, idx) => ({ idx, distSq: Infinity, priority: false })
+  );
+  const npcAllowedMask = new Uint8Array(npcSlots.length);
 
   const update = (
     dtSec: number,
@@ -4045,9 +4050,9 @@ export function buildCourtyardLivingWorld(
     }
     const trafficCullZ =
       currentQuality === 'LOW'
-        ? Math.min(Math.max(45, renderDistance), 48)
+        ? Math.min(Math.max(36, renderDistance * 0.45), 40)
         : currentQuality === 'MEDIUM'
-          ? Math.min(Math.max(55, renderDistance), 72)
+          ? Math.min(Math.max(52, renderDistance * 0.72), 68)
           : Math.max(55, renderDistance);
     if (playerPos) {
       const pz = playerPos.z;
@@ -4064,11 +4069,42 @@ export function buildCourtyardLivingWorld(
     // 2) Update all realistic rigged human NPC skeletal animations, interactive AI, bubbles & patrols
     const npcRadius =
       currentQuality === 'LOW'
-        ? Math.min(26, Math.max(20, renderDistance * 0.4))
+        ? Math.min(22, Math.max(18, renderDistance * 0.34))
         : currentQuality === 'MEDIUM'
-          ? Math.min(38, Math.max(24, renderDistance * 0.45))
+          ? Math.min(34, Math.max(24, renderDistance * 0.42))
           : Math.min(60, Math.max(28, renderDistance * 0.5));
     const npcCullDistSq = npcRadius * npcRadius;
+    const maxVisibleNpcs =
+      currentQuality === 'LOW' ? 6 : currentQuality === 'MEDIUM' ? 12 : npcSlots.length;
+    const applyNpcCap = Boolean(playerPos) && maxVisibleNpcs < npcSlots.length;
+    if (applyNpcCap && playerPos) {
+      npcAllowedMask.fill(0);
+      for (let i = 0; i < npcSlots.length; i += 1) {
+        const slot = npcSlots[i];
+        const dx = playerPos.x - slot.root.position.x;
+        const dz = playerPos.z - slot.root.position.z;
+        const distSq = dx * dx + dz * dz;
+        const entry = npcCandidateOrder[i];
+        entry.idx = i;
+        entry.distSq = distSq;
+        entry.priority =
+          (slot.bubble !== null && slot.bubble.timerSec > 0) ||
+          slot.mood === 'KNOCKED_DOWN' ||
+          distSq <= 30.25;
+      }
+      npcCandidateOrder.sort((a, b) =>
+        a.priority !== b.priority ? (a.priority ? -1 : 1) : a.distSq - b.distSq
+      );
+      let shown = 0;
+      for (let i = 0; i < npcCandidateOrder.length; i += 1) {
+        const entry = npcCandidateOrder[i];
+        if (entry.distSq > npcCullDistSq) continue;
+        if (shown < maxVisibleNpcs || entry.priority) {
+          npcAllowedMask[entry.idx] = 1;
+          shown += 1;
+        }
+      }
+    }
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     for (let i = 0; i < npcSlots.length; i += 1) {
       const slot = npcSlots[i];
@@ -4079,7 +4115,7 @@ export function buildCourtyardLivingWorld(
         dxToPlayer = playerPos.x - slot.root.position.x;
         dzToPlayer = playerPos.z - slot.root.position.z;
         playerDistSq = dxToPlayer * dxToPlayer + dzToPlayer * dzToPlayer;
-        const near = playerDistSq <= npcCullDistSq;
+        const near = playerDistSq <= npcCullDistSq && (!applyNpcCap || npcAllowedMask[i] === 1);
         if (slot.root.visible !== near) {
           slot.root.visible = near;
         }

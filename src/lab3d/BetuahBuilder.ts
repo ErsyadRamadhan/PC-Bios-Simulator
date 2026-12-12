@@ -4795,6 +4795,8 @@ export function buildBetuahVenue(
         excludeObjects: interactables,
         batchNamePrefix: 'BetuahStaticBatch',
         mergeByColor: true,
+        includeTransparent: true,
+        transparentGlassRenderOrder: 2,
       })
     );
   }

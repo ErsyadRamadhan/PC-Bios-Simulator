@@ -5774,6 +5774,7 @@ export function buildDagoToUnikomStreetCorridor(
   const perBuildingBatches: StaticBatchResult[] = [];
   // Extruded 3D channel letters carry [face, side] material arrays, which the batcher skips: split them first
   splitMultiMaterialMeshes(hitsRadioMain.group, dynamicSubtrees);
+  splitMultiMaterialMeshes(unikomBuildings.group, [...dynamicSubtrees, unikomBuildings.basementGroup]);
   for (const zone of culledBuildingZones) {
     const excludeList =
       zone.group === unikomBuildings.group
@@ -6051,9 +6052,9 @@ export function buildDagoToUnikomStreetCorridor(
       const rawBldgRadiusZ = Math.max(45, Math.min(220, renderDistance));
       const bldgRadiusZ =
         currentQuality === 'LOW'
-          ? Math.min(rawBldgRadiusZ, 68)
+          ? Math.min(rawBldgRadiusZ, 48)
           : currentQuality === 'MEDIUM'
-            ? Math.min(rawBldgRadiusZ, 95)
+            ? Math.min(rawBldgRadiusZ, 76)
             : rawBldgRadiusZ;
       const farEastWestFromDu = Math.abs(px - -41.5) > bldgRadiusZ + 48;
       let activationsThisFrame = 0;
@@ -6079,18 +6080,20 @@ export function buildDagoToUnikomStreetCorridor(
       }
       // Interior Unikommart GLB shelf props only render when player is near Unikommart
       const martHyst = unikommart.interiorAssetsGroup.visible ? 3 : 0;
+      const martRadZ = currentQuality === 'LOW' ? 20 : 28;
+      const martRadX = currentQuality === 'LOW' ? 18 : 24;
       const nearUnikommartInterior =
-        Math.abs(pz - UNIKOMMART_CENTER_Z) <= 28 + martHyst &&
-        Math.abs(px - UNIKOMMART_CENTER_X) <= 24 + martHyst;
+        Math.abs(pz - UNIKOMMART_CENTER_Z) <= martRadZ + martHyst &&
+        Math.abs(px - UNIKOMMART_CENTER_X) <= martRadX + martHyst;
       if (unikommart.interiorAssetsGroup.visible !== nearUnikommartInterior) {
         unikommart.interiorAssetsGroup.visible = nearUnikommartInterior;
       }
 
       const maxDistZ =
         currentQuality === 'LOW'
-          ? Math.min(Math.round(bldgRadiusZ * 0.7), 44)
+          ? Math.min(Math.round(bldgRadiusZ * 0.72), 34)
           : currentQuality === 'MEDIUM'
-            ? Math.min(Math.round(bldgRadiusZ * 0.78), 68)
+            ? Math.min(Math.round(bldgRadiusZ * 0.78), 58)
             : Math.round(bldgRadiusZ * 0.85);
       for (let i = 0; i < zoneParkedCarRefs.length; i += 1) {
         const ref = zoneParkedCarRefs[i];

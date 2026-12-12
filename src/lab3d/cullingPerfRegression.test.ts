@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { buildBandungCityMap } from './BandungCityMapBuilder';
 import { buildLabCourtyard } from './LabCourtyardBuilder';
 import { batchStaticMeshes } from './scenePerfUtils';
 import { buildDipatiUkurStreetProps } from './StreetPropsLoader';
@@ -95,5 +96,100 @@ describe('culling and batching performance regressions', () => {
     expect(() => handle.setQuality('MEDIUM')).not.toThrow();
     expect(() => handle.setQuality('HIGH')).not.toThrow();
     handle.dispose();
+  });
+
+  it('keeps BandungCityMapBuilder tree canopy polygon count low and scales instances on LOW quality', () => {
+    const cityMap = buildBandungCityMap();
+    try {
+      const crowns = cityMap.group.getObjectByName('BandungRoadsideTreeCrowns') as THREE.InstancedMesh | undefined;
+      const planters = cityMap.group.getObjectByName('BandungRoadsideTreePlanters') as THREE.InstancedMesh | undefined;
+      expect(crowns).toBeInstanceOf(THREE.InstancedMesh);
+      expect(planters).toBeInstanceOf(THREE.InstancedMesh);
+
+      const posAttr = crowns!.geometry.getAttribute('position');
+      const trisPerTree = crowns!.geometry.index
+        ? crowns!.geometry.index.count / 3
+        : posAttr.count / 3;
+      const fullCount = crowns!.count;
+      expect(trisPerTree).toBeLessThanOrEqual(70);
+      expect(trisPerTree * fullCount).toBeLessThan(40_000);
+
+      cityMap.applyQuality('LOW');
+      expect(crowns!.count).toBeLessThan(fullCount);
+      expect(crowns!.count).toBeGreaterThanOrEqual(120);
+      expect(planters!.visible).toBe(false);
+      expect(crowns!.castShadow).toBe(false);
+
+      cityMap.applyQuality('HIGH');
+      expect(crowns!.count).toBe(fullCount);
+      expect(planters!.visible).toBe(true);
+      expect(crowns!.castShadow).toBe(true);
+    } finally {
+      cityMap.dispose();
+    }
+  });
+
+  it('caps simultaneous visible rigged NPCs on LOW at Unikommart/Miracle (-45.2, -14.1) and culls far corridor zones', () => {
+    const scene = new THREE.Scene();
+    const courtyard = buildLabCourtyard(scene, { loadExternalModels: false });
+    try {
+      const livingWorld = courtyard.group.getObjectByName('CourtyardLivingWorld');
+      expect(livingWorld).toBeTruthy();
+
+      const countVisibleNpcs = (): number => {
+        let count = 0;
+        for (const child of livingWorld!.children) {
+          if (child.name.startsWith('Npc') && !child.name.startsWith('NpcKucing') && child.visible) {
+            count += 1;
+          }
+        }
+        return count;
+      };
+
+      courtyard.applyQuality('LOW');
+      // Step several frames so staggered zone wake-up settles for nearby zones
+      for (let f = 0; f < 10; f += 1) {
+        courtyard.update(
+          0.016,
+          1000 + f * 0.016,
+          1.0,
+          true,
+          [false, false, false, false],
+          0,
+          { x: -45.2, groundY: 1.26, z: -14.1, isRagdoll: false, inVehicle: false },
+          100
+        );
+      }
+
+      const visibleNpcsLow = countVisibleNpcs();
+      expect(visibleNpcsLow).toBeGreaterThanOrEqual(1);
+      expect(visibleNpcsLow).toBeLessThanOrEqual(6);
+
+      // Far corridor zones (> 60m away from z=-14.1) must stay culled on LOW
+      const richeeseZone = courtyard.group.getObjectByName('RicheeseFactoryBatch-0')?.parent;
+      const tomoroZone = courtyard.group.getObjectByName('TomoroCoffeeBatch-0')?.parent;
+      const betuahOppZone = courtyard.group.getObjectByName('BetuahOppositeEstateBatch-0')?.parent;
+      const unikomZone = courtyard.group.getObjectByName('UnikomBuildingsBatch-0')?.parent;
+      expect(richeeseZone?.visible).toBe(false);
+      expect(tomoroZone?.visible).toBe(false);
+      expect(betuahOppZone?.visible).toBe(false);
+      expect(unikomZone?.visible).toBe(true);
+
+      // Switching to HIGH restores full nearby NPC crowd (> 6 at Unikommart/Miracle)
+      courtyard.applyQuality('HIGH');
+      courtyard.update(
+        0.016,
+        1010,
+        1.0,
+        true,
+        [false, false, false, false],
+        0,
+        { x: -45.2, groundY: 1.26, z: -14.1, isRagdoll: false, inVehicle: false },
+        100
+      );
+      expect(countVisibleNpcs()).toBeGreaterThan(6);
+    } finally {
+      courtyard.dispose();
+    }
   });
 });

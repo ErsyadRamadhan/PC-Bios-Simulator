@@ -36,12 +36,14 @@ import {
   createPbrMaterialParams,
   type PbrTexturePair,
 } from './BandungCityTextures';
+import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y } from './labLayout';
 import { freezeStaticTransforms } from './scenePerfUtils';
 import { buildMonjuMonument } from './MonjuMonumentBuilder';
 
 export interface BandungCityMapHandle {
   group: THREE.Group;
+  applyQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;
 }
 
@@ -570,14 +572,14 @@ function buildLayeredTreeCanopyGeometry(): THREE.BufferGeometry {
   ];
   const parts: THREE.BufferGeometry[] = [];
   for (const l of lobes) {
-    const g = new THREE.IcosahedronGeometry(l.r, 1);
+    const g = new THREE.IcosahedronGeometry(l.r, 0);
     g.scale(l.sx, l.sy, l.sz);
     g.translate(l.x, l.y, l.z);
     parts.push(g.index ? g.toNonIndexed() : g);
   }
   const merged = mergeGeometries(parts, false);
   for (const p of parts) p.dispose();
-  return merged ?? new THREE.IcosahedronGeometry(2.0, 1);
+  return merged ?? new THREE.IcosahedronGeometry(2.0, 0);
 }
 
 /**
@@ -1782,10 +1784,34 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     group.add(poleInst, headInst);
   }
 
+  let treeTrunkInst: THREE.InstancedMesh | null = null;
+  let treeCrownInst: THREE.InstancedMesh | null = null;
+  let treePlanterInst: THREE.InstancedMesh | null = null;
+  let totalTreeCount = 0;
+  let nearLowTreeCount = 0;
+
   if (treeTransforms.length > 0) {
+    // Sort closest to Jl. Dipati Ukur center (-41.5, -80) first so LOW quality can cap instance count cleanly
+    const duCenterX = -41.5;
+    const duCenterZ = -80;
+    treeTransforms.sort((a, b) => {
+      const da = (a.x - duCenterX) * (a.x - duCenterX) + (a.z - duCenterZ) * (a.z - duCenterZ);
+      const db = (b.x - duCenterX) * (b.x - duCenterX) + (b.z - duCenterZ) * (b.z - duCenterZ);
+      return da - db;
+    });
+    totalTreeCount = treeTransforms.length;
+    const nearRadiusSq = 195 * 195;
+    let nearCount = 0;
+    for (let i = 0; i < totalTreeCount; i += 1) {
+      const dx = treeTransforms[i].x - duCenterX;
+      const dz = treeTransforms[i].z - duCenterZ;
+      if (dx * dx + dz * dz <= nearRadiusSq) nearCount += 1;
+    }
+    nearLowTreeCount = Math.min(totalTreeCount, Math.max(120, nearCount));
+
     const barkPair = trackPair(createBandungTreeBarkTextures());
     const foliagePair = trackPair(createBandungFoliageTextures());
-    const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.25, 3.6, 7));
+    const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.25, 3.6, 5));
     const crownGeo = trackGeo(buildLayeredTreeCanopyGeometry());
     const planterGeo = trackGeo(new THREE.BoxGeometry(1.15, 0.24, 1.15));
 
@@ -1871,13 +1897,40 @@ export function buildBandungCityMap(): BandungCityMapHandle {
     if (typeof planterInst.computeBoundingSphere === 'function') planterInst.computeBoundingSphere();
     if (typeof trunkInst.computeBoundingSphere === 'function') trunkInst.computeBoundingSphere();
     if (typeof crownInst.computeBoundingSphere === 'function') crownInst.computeBoundingSphere();
+    treeTrunkInst = trunkInst;
+    treeCrownInst = crownInst;
+    treePlanterInst = planterInst;
     group.add(planterInst, trunkInst, crownInst);
   }
 
   freezeStaticTransforms(group);
 
+  const applyQuality = (quality: GraphicsQuality): void => {
+    if (!treeTrunkInst || !treeCrownInst || !treePlanterInst) return;
+    if (quality === 'LOW') {
+      treeCrownInst.count = nearLowTreeCount;
+      treeTrunkInst.count = nearLowTreeCount;
+      treePlanterInst.visible = false;
+      treeCrownInst.castShadow = false;
+      treeTrunkInst.castShadow = false;
+    } else if (quality === 'MEDIUM') {
+      treeCrownInst.count = totalTreeCount;
+      treeTrunkInst.count = totalTreeCount;
+      treePlanterInst.visible = true;
+      treeCrownInst.castShadow = false;
+      treeTrunkInst.castShadow = false;
+    } else {
+      treeCrownInst.count = totalTreeCount;
+      treeTrunkInst.count = totalTreeCount;
+      treePlanterInst.visible = true;
+      treeCrownInst.castShadow = true;
+      treeTrunkInst.castShadow = true;
+    }
+  };
+
   return {
     group,
+    applyQuality,
     dispose: () => {
       group.parent?.remove(group);
       for (const g of geos) g.dispose();

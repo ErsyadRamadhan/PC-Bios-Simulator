@@ -228,6 +228,8 @@ export function createReversibleParkedBikeBatch(
       includeNamedMeshes: true,
       batchNamePrefix: prefix,
       reversible: true,
+      mergeByColor: true,
+      includeTransparent: true,
     });
     freezeStaticTransforms(container);
   };
@@ -460,6 +462,7 @@ export function createOpenSourceMotorcycleManager(scopePrefix?: string): OpenSou
   let localSeq = 0;
   const disposableMaterials: THREE.Material[] = [];
   const disposableGeometries: THREE.BufferGeometry[] = [];
+  const disposableBatches: StaticBatchResult[] = [];
   const paintMatCache = new Map<number, THREE.MeshStandardMaterial>();
   const texturedAuxCache = new Map<string, THREE.Material>();
   let started = false;
@@ -688,18 +691,20 @@ export function createOpenSourceMotorcycleManager(scopePrefix?: string): OpenSou
               includeNamedMeshes: true,
               excludeSubtrees: wheelPivots,
               batchNamePrefix: 'BikeBatch',
+              mergeByColor: true,
+              includeTransparent: true,
+              excludeFromColorMergeMaterials: dedicatedTailMat
+                ? new Set<THREE.Material>([dedicatedTailMat])
+                : undefined,
             });
-            for (const g of bikeBatch.mergedGeometries) {
-              disposableGeometries.push(g);
-            }
+            disposableBatches.push(bikeBatch);
             for (const wp of wheelPivots) {
               const wBatch = batchStaticMeshes(wp, {
                 includeNamedMeshes: true,
                 batchNamePrefix: 'BikeWheelBatch',
+                mergeByColor: true,
               });
-              for (const g of wBatch.mergedGeometries) {
-                disposableGeometries.push(g);
-              }
+              disposableBatches.push(wBatch);
               for (const m of wBatch.mergedMeshes) {
                 dynamicWheelNodes.add(m);
               }
@@ -754,6 +759,8 @@ export function createOpenSourceMotorcycleManager(scopePrefix?: string): OpenSou
         parkedMotorcycleRegistry.delete(id);
       }
       registeredParkedIds.length = 0;
+      disposableBatches.forEach((b) => b.dispose());
+      disposableBatches.length = 0;
       disposableGeometries.forEach((g) => g.dispose());
       disposableMaterials.forEach((m) => m.dispose());
       paintMatCache.clear();
@@ -816,6 +823,7 @@ export function createDrivableMotorcycleVisual(
   const profile = VARIANT_PROFILES[variant];
   const glbHeadMats: THREE.MeshStandardMaterial[] = [];
   const glbTailMats: THREE.MeshStandardMaterial[] = [];
+  const disposableBatches: StaticBatchResult[] = [];
 
   let disposed = false;
   let activeState = isActiveInit;
@@ -987,18 +995,18 @@ export function createDrivableMotorcycleVisual(
       includeNamedMeshes: true,
       excludeSubtrees: wheelPivots,
       batchNamePrefix: 'DrivableBikeBatch',
+      mergeByColor: true,
+      includeTransparent: true,
+      excludeFromColorMergeMaterials: new Set<THREE.Material>([...glbTailMats, ...glbHeadMats]),
     });
-    for (const g of bikeBatch.mergedGeometries) {
-      disposableGeos.push(g);
-    }
+    disposableBatches.push(bikeBatch);
     for (const wp of wheelPivots) {
       const wBatch = batchStaticMeshes(wp, {
         includeNamedMeshes: true,
         batchNamePrefix: 'DrivableBikeWheelBatch',
+        mergeByColor: true,
       });
-      for (const g of wBatch.mergedGeometries) {
-        disposableGeos.push(g);
-      }
+      disposableBatches.push(wBatch);
     }
     glbWheels = wheelPivots;
 
@@ -1086,6 +1094,8 @@ export function createDrivableMotorcycleVisual(
     dispose: () => {
       disposed = true;
       root.parent?.remove(root);
+      disposableBatches.forEach((b) => b.dispose());
+      disposableBatches.length = 0;
       disposableGeos.forEach((g) => g.dispose());
       disposableMats.forEach((m) => m.dispose());
     },

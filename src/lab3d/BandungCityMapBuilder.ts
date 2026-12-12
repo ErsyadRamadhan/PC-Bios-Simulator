@@ -609,6 +609,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
   const trackPair = (pair: PbrTexturePair | null): PbrTexturePair | null => {
     if (pair) {
       texs.push(pair.map, pair.bumpMap);
+      if (pair.roughnessMap) texs.push(pair.roughnessMap);
     }
     return pair;
   };
@@ -1408,7 +1409,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
             {
               color: 0xffffff,
               vertexColors: true,
-              roughness: kind === 'OFFICE' || kind === 'HOSPITAL' ? 0.68 : 0.82,
+              roughness: facadePair?.roughnessMap ? 1.0 : kind === 'OFFICE' || kind === 'HOSPITAL' ? 0.68 : 0.82,
               metalness: kind === 'OFFICE' ? 0.14 : 0.06,
             },
             facadePair,

@@ -4,6 +4,7 @@ import type { BandungDummyBuildingKind } from './BandungRoadNetwork';
 export interface PbrTexturePair {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
+  roughnessMap?: THREE.CanvasTexture;
 }
 
 function createRng(seed: number): () => number {
@@ -58,6 +59,7 @@ export function createPbrMaterialParams(
     map: pair.map,
     bumpMap: pair.bumpMap,
     bumpScale,
+    ...(pair.roughnessMap ? { roughnessMap: pair.roughnessMap } : {}),
   };
 }
 
@@ -497,6 +499,7 @@ function drawPlasterWeathering(
 function drawGlazedWindow(
   ctx: CanvasRenderingContext2D,
   bctx: CanvasRenderingContext2D,
+  rctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
@@ -515,6 +518,9 @@ function drawGlazedWindow(
 
   ctx.fillStyle = frameHex;
   ctx.fillRect(x, y, w, h);
+  // Semi-gloss painted aluminum / timber window frame
+  rctx.fillStyle = '#686868';
+  rctx.fillRect(x, y, w, h);
 
   // Reflective interior-to-sky glass gradient
   const pad = 5;
@@ -530,6 +536,9 @@ function drawGlazedWindow(
   ctx.fillRect(gx, gy, gw, gh);
   bctx.fillStyle = '#222222';
   bctx.fillRect(gx, gy, gw, gh);
+  // Glossy glass pane (~0.14 roughness) so outdoorEnvMap sky reflections pop cleanly against matte walls
+  rctx.fillStyle = '#242424';
+  rctx.fillRect(gx, gy, gw, gh);
 
   // Diagonal soft sky reflection sheen
   ctx.fillStyle = 'rgba(226, 240, 255, 0.16)';
@@ -548,15 +557,18 @@ function drawGlazedWindow(
   // Mullions
   ctx.fillStyle = frameHex;
   bctx.fillStyle = '#929292';
+  rctx.fillStyle = '#686868';
   for (let i = 1; i < panesX; i += 1) {
     const mx = gx + (gw * i) / panesX - 2;
     ctx.fillRect(mx, gy, 4, gh);
     bctx.fillRect(mx, gy, 4, gh);
+    rctx.fillRect(mx, gy, 4, gh);
   }
   for (let j = 1; j < panesY; j += 1) {
     const my = gy + (gh * j) / panesY - 2;
     ctx.fillRect(gx, my, gw, 4);
     bctx.fillRect(gx, my, gw, 4);
+    rctx.fillRect(gx, my, gw, 4);
   }
 
   // Concrete sill ledge below window
@@ -566,6 +578,8 @@ function drawGlazedWindow(
   ctx.fillRect(x - 4, y + h + 6, w + 8, 4);
   bctx.fillStyle = '#dedede';
   bctx.fillRect(x - 4, y + h, w + 8, 6);
+  rctx.fillStyle = '#e8e8e8';
+  rctx.fillRect(x - 4, y + h, w + 8, 6);
 }
 
 function drawAcOutdoorUnit(
@@ -601,10 +615,12 @@ export function createBandungBuildingFacadeTextures(
 ): PbrTexturePair | null {
   const diff = makeCanvas(512, 512);
   const bump = makeCanvas(512, 512);
-  if (!diff || !bump) return null;
+  const rough = makeCanvas(512, 512);
+  if (!diff || !bump || !rough) return null;
 
   const { ctx } = diff;
   const { ctx: bctx } = bump;
+  const { ctx: rctx } = rough;
   const seedMap: Record<BandungDummyBuildingKind, number> = {
     RUKO: 1011,
     HOUSE: 2022,
@@ -627,6 +643,9 @@ export function createBandungBuildingFacadeTextures(
   ctx.fillRect(0, 0, 512, 512);
   bctx.fillStyle = '#9a9a9a';
   bctx.fillRect(0, 0, 512, 512);
+  // Matte plaster / concrete base roughness (~0.91); glass & metal regions override below
+  rctx.fillStyle = '#e8e8e8';
+  rctx.fillRect(0, 0, 512, 512);
 
   drawPlasterWeathering(ctx, bctx, rng, 0, 0, 512, 512);
 
@@ -658,7 +677,7 @@ export function createBandungBuildingFacadeTextures(
     for (let bay = 0; bay < 2; bay += 1) {
       const bx = bay * 256;
       // Aluminum sliding windows with balcony rail
-      drawGlazedWindow(ctx, bctx, bx + 34, 48, 188, 114, '#334155', '#64839e', '#354b60', 3, 2);
+      drawGlazedWindow(ctx, bctx, rctx, bx + 34, 48, 188, 114, '#334155', '#64839e', '#354b60', 3, 2);
       // Balcony parapet railing bar
       ctx.fillStyle = '#475569';
       ctx.fillRect(bx + 28, 174, 200, 6);
@@ -688,9 +707,11 @@ export function createBandungBuildingFacadeTextures(
     bctx.fillStyle = '#d6d6d6';
     bctx.fillRect(16, 260, 480, 42);
 
-    // Bay 0: Indonesian corrugated rolling-door / folding-gate shutter
+    // Bay 0: Indonesian corrugated rolling-door / folding-gate shutter (semi-gloss painted steel)
     ctx.fillStyle = '#6c7a89';
     ctx.fillRect(24, 314, 216, 184);
+    rctx.fillStyle = '#888888';
+    rctx.fillRect(24, 314, 216, 184);
     for (let sy = 318; sy < 496; sy += 10) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
       ctx.fillRect(24, sy, 216, 3);
@@ -705,7 +726,7 @@ export function createBandungBuildingFacadeTextures(
     ctx.fillRect(130, 314, 4, 184);
 
     // Bay 1: Glass shopfront with aluminum door & warm interior glow
-    drawGlazedWindow(ctx, bctx, 274, 320, 214, 174, '#334155', '#4b657d', '#2b3e50', 3, 1);
+    drawGlazedWindow(ctx, bctx, rctx, 274, 320, 214, 174, '#334155', '#4b657d', '#2b3e50', 3, 1);
     ctx.fillStyle = 'rgba(253, 224, 155, 0.18)';
     ctx.fillRect(282, 355, 198, 128);
     // Ground sidewalk step plinth
@@ -730,7 +751,7 @@ export function createBandungBuildingFacadeTextures(
       ctx.fillRect(bx + 36, 44, 184, 12);
       ctx.fillStyle = 'rgba(20, 16, 12, 0.25)';
       ctx.fillRect(bx + 36, 56, 184, 6);
-      drawGlazedWindow(ctx, bctx, bx + 44, 64, 168, 120, '#5c3d2e', '#6b859c', '#3b4e61', 2, 2);
+      drawGlazedWindow(ctx, bctx, rctx, bx + 44, 64, 168, 120, '#5c3d2e', '#6b859c', '#3b4e61', 2, 2);
     }
 
     // ---- GROUND FLOOR (y = 256..511): Batu Alam Wainscot + Teak Door + Roster Vents ----
@@ -769,7 +790,7 @@ export function createBandungBuildingFacadeTextures(
     }
 
     // Bay 1: Living-room casement window
-    drawGlazedWindow(ctx, bctx, 292, 316, 176, 118, '#5c3d2e', '#6f8aa3', '#384c5e', 3, 2);
+    drawGlazedWindow(ctx, bctx, rctx, 292, 316, 176, 118, '#5c3d2e', '#6f8aa3', '#384c5e', 3, 2);
   } else if (kind === 'OFFICE') {
     // ---- UPPER FLOOR (y = 0..255): Modern Bandung Curtain Wall + Vertical Concrete Fins ----
     // Precast spandrel horizontal bands
@@ -781,8 +802,8 @@ export function createBandungBuildingFacadeTextures(
     bctx.fillRect(0, 214, 512, 42);
 
     // Continuous tinted architectural ribbon glazing across 2 bays
-    drawGlazedWindow(ctx, bctx, 18, 40, 220, 168, '#263547', '#5a82a6', '#253c52', 4, 2);
-    drawGlazedWindow(ctx, bctx, 274, 40, 220, 168, '#263547', '#5a82a6', '#253c52', 4, 2);
+    drawGlazedWindow(ctx, bctx, rctx, 18, 40, 220, 168, '#263547', '#5a82a6', '#253c52', 4, 2);
+    drawGlazedWindow(ctx, bctx, rctx, 274, 40, 220, 168, '#263547', '#5a82a6', '#253c52', 4, 2);
     drawPilasters(0, 256, '#cbd3dc', 20);
 
     // ---- GROUND FLOOR (y = 256..511): Granite-Clad Lobby + Tall Glazing ----
@@ -797,8 +818,8 @@ export function createBandungBuildingFacadeTextures(
       ctx.lineTo(512, y);
       ctx.stroke();
     }
-    drawGlazedWindow(ctx, bctx, 28, 304, 204, 196, '#1e293b', '#4d6f8c', '#1e3042', 3, 2);
-    drawGlazedWindow(ctx, bctx, 280, 304, 204, 196, '#1e293b', '#4d6f8c', '#1e3042', 3, 2);
+    drawGlazedWindow(ctx, bctx, rctx, 28, 304, 204, 196, '#1e293b', '#4d6f8c', '#1e3042', 3, 2);
+    drawGlazedWindow(ctx, bctx, rctx, 280, 304, 204, 196, '#1e293b', '#4d6f8c', '#1e3042', 3, 2);
     // Brushed aluminum canopy fascia
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(0, 260, 512, 26);
@@ -819,7 +840,7 @@ export function createBandungBuildingFacadeTextures(
 
     for (let bay = 0; bay < 2; bay += 1) {
       const bx = bay * 256;
-      drawGlazedWindow(ctx, bctx, bx + 32, 52, 192, 148, '#473a32', '#647f96', '#334657', 4, 2);
+      drawGlazedWindow(ctx, bctx, rctx, bx + 32, 52, 192, 148, '#473a32', '#647f96', '#334657', 4, 2);
       // Vertical concrete brise-soleil sun-shading fins
       ctx.fillStyle = '#e6dfd2';
       bctx.fillStyle = '#e4e4e4';
@@ -841,7 +862,7 @@ export function createBandungBuildingFacadeTextures(
       bctx.fillStyle = '#282828';
       bctx.fillRect(bx + 32, 296, 192, 174);
       // Interior glazed lecture-hall doors
-      drawGlazedWindow(ctx, bctx, bx + 54, 326, 148, 138, '#5a3d2b', '#4e677d', '#243442', 3, 2);
+      drawGlazedWindow(ctx, bctx, rctx, bx + 54, 326, 148, 138, '#5a3d2b', '#4e677d', '#243442', 3, 2);
       // Upper arch lintel trim
       ctx.fillStyle = '#d9d2c5';
       ctx.fillRect(bx + 26, 270, 204, 28);
@@ -863,7 +884,7 @@ export function createBandungBuildingFacadeTextures(
 
     for (let bay = 0; bay < 2; bay += 1) {
       const bx = bay * 256;
-      drawGlazedWindow(ctx, bctx, bx + 26, 48, 204, 146, '#475569', '#7aa1bf', '#3f617a', 4, 2);
+      drawGlazedWindow(ctx, bctx, rctx, bx + 26, 48, 204, 146, '#475569', '#7aa1bf', '#3f617a', 4, 2);
       // Horizontal precast sun-louver blade
       ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(bx + 22, 42, 212, 10);
@@ -877,8 +898,8 @@ export function createBandungBuildingFacadeTextures(
     ctx.fillRect(0, 266, 512, 16);
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 282, 512, 18);
-    drawGlazedWindow(ctx, bctx, 28, 312, 204, 184, '#334155', '#6b94b2', '#2c4457', 3, 2);
-    drawGlazedWindow(ctx, bctx, 280, 312, 204, 184, '#334155', '#6b94b2', '#2c4457', 3, 2);
+    drawGlazedWindow(ctx, bctx, rctx, 28, 312, 204, 184, '#334155', '#6b94b2', '#2c4457', 3, 2);
+    drawGlazedWindow(ctx, bctx, rctx, 280, 312, 204, 184, '#334155', '#6b94b2', '#2c4457', 3, 2);
     ctx.fillStyle = '#64748b';
     ctx.fillRect(0, 494, 512, 18);
   }

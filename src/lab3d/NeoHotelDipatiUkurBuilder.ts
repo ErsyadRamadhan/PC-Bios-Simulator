@@ -4,6 +4,7 @@ import type {
   NorthToBetuahCarSlot,
   NorthToBetuahCullZone,
 } from './DipatiUkurNorthToBetuahBuilder';
+import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -115,6 +116,8 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     return mesh;
   };
 
+  const signAtlas = createSignAtlas(2048, 2048);
+
   const addSignPlane = (
     parent: THREE.Object3D,
     w: number,
@@ -122,10 +125,13 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     x: number,
     y: number,
     z: number,
-    mat: THREE.Material,
+    matOrTile: THREE.Material | SignAtlasTile,
     rotY = Math.PI / 2
   ): THREE.Mesh => {
-    const mesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, h)), mat);
+    const mesh =
+      'u0' in matOrTile
+        ? signAtlas.createSignMesh(w, h, matOrTile, trackGeo)
+        : new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, h)), matOrTile);
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotY;
     parent.add(mesh);
@@ -338,7 +344,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   addBox(retailArcade, 1.2, 0.28, 26.4, -5.9, 0.14, -69.85, darkGraniteMat);
 
   // 1A. Citrus Spa side banner on left seam + Lemper Purnama + stepped annex entrance (-56.5 .. -62.0, Photo 2)
-  const citrusMat = makeBannerMat(256, 160, (ctx, w, h) => {
+  const citrusMat = signAtlas.addTile(256, 160, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#84cc16';
@@ -355,7 +361,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   addBox(retailArcade, 2.6, 1.5, 0.14, -4.4, 2.55, -56.65, whiteConcreteMat);
   addSignPlane(retailArcade, 2.5, 1.4, -4.4, 2.55, -56.56, citrusMat, 0);
   // Lemper Purnama storefront (-57.2 .. -60.0) + stepped glass entrance (-60.0 .. -62.0)
-  const lemperMat = makeBannerMat(384, 96, (ctx, w, h) => {
+  const lemperMat = signAtlas.addTile(384, 96, (ctx, w, h) => {
     ctx.fillStyle = '#e7e5d8';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#365314';
@@ -370,7 +376,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
 
   // 1B. BOTTLE UNION Wine & Spirit Shop (-62.0 .. -66.2, Photos 2 & 3)
   addBox(retailArcade, 0.25, 3.5, 4.2, -6.28, 1.85, -64.1, blackMarbleMat);
-  const bottleMat = makeBannerMat(384, 128, (ctx, w, h) => {
+  const bottleMat = signAtlas.addTile(384, 128, (ctx, w, h) => {
     ctx.fillStyle = '#141416';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#e11d48';
@@ -387,7 +393,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
 
   // 1C. IMPORTIR LAPTOP (-66.2 .. -70.6, Photos 3 & 4)
   addBox(retailArcade, 0.25, 3.5, 4.4, -6.28, 1.85, -68.4, blackMarbleMat);
-  const laptopMat = makeBannerMat(384, 128, (ctx, w, h) => {
+  const laptopMat = signAtlas.addTile(384, 128, (ctx, w, h) => {
     ctx.fillStyle = '#eab308';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#18181b';
@@ -406,19 +412,14 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
 
   // 1D. PSTORE (-70.6 .. -74.6, Photos 3 & 4)
   addBox(retailArcade, 0.25, 3.5, 4.0, -6.28, 1.85, -72.6, blackMarbleMat);
-  const pstoreMat = makeBannerMat(
-    384,
-    128,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#111318';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#e0e7ff';
-      ctx.font = '900 68px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('PSTORE', w / 2, 88);
-    },
-    { emissiveHex: 0x93c5fd, emissiveIntensity: 0.35 }
-  );
+  const pstoreMat = signAtlas.addTile(384, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#111318';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#e0e7ff';
+    ctx.font = '900 68px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PSTORE', w / 2, 88);
+  });
   addSignPlane(retailArcade, 3.4, 0.98, -6.14, 3.12, -72.6, pstoreMat);
   addBox(retailArcade, 0.14, 2.35, 3.2, -6.2, 1.35, -72.6, tintedGlassMat);
   // Twin white AC outdoor units on left pillar
@@ -427,7 +428,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
 
   // 1E. VAPORISE (-74.6 .. -78.6, Photos 3 & 4)
   addBox(retailArcade, 0.25, 3.5, 4.0, -6.28, 1.85, -76.6, blackMarbleMat);
-  const vaporiseMat = makeBannerMat(384, 128, (ctx, w, h) => {
+  const vaporiseMat = signAtlas.addTile(384, 128, (ctx, w, h) => {
     ctx.fillStyle = '#14161a';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#ffffff';
@@ -443,7 +444,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   // 1F. TIANLALA Fruit Tea & Ice Cream (-78.6 .. -83.2, Photos 1 & 4)
   addBox(retailArcade, 0.25, 3.5, 4.6, -6.28, 1.85, -80.9, yellowSignBoxMat);
   addBox(retailArcade, 0.14, 2.35, 3.8, -6.18, 1.35, -80.9, tintedGlassMat);
-  const tianlalaMat = makeBannerMat(512, 160, (ctx, w, h) => {
+  const tianlalaMat = signAtlas.addTile(512, 160, (ctx, w, h) => {
     ctx.fillStyle = '#facc15';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#18181b';
@@ -523,7 +524,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   mainEntrance.add(mirrorDisc);
 
   // 2B. Towering Dark-Charcoal NEO Hotel Monolith Pylon with Red Oval Logo & "IN >>" (Photos 5-6!)
-  const neoPylonMat = makeBannerMat(
+  const neoPylonMat = signAtlas.addTile(
     320,
     768,
     (ctx, w, h) => {
@@ -572,7 +573,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   addBox(mainEntrance, 0.42, 4.8, 1.9, -1.65, 3.05, -84.6, darkSteelMat, true);
   addSignPlane(mainEntrance, 1.82, 4.68, -1.42, 3.05, -84.6, neoPylonMat);
   // Blue hotel event promo banner next to pylon ("Happy Hour 25K / Saturday Movie Night 20K")
-  const eventMat = makeBannerMat(256, 384, (ctx, w, h) => {
+  const eventMat = signAtlas.addTile(256, 384, (ctx, w, h) => {
     ctx.fillStyle = '#1e3a8a';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#f97316';
@@ -595,7 +596,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   rampSlope.rotation.z = 0.22;
   addBox(mainEntrance, 0.18, 2.8, 3.9, -12.2, 1.2, -89.2, blackMarbleMat);
   // Yellow/black clearance bar "SLOWDOWN 2.4m" + mezzanine glass above ramp
-  const slowMat = makeBannerMat(384, 64, (ctx, w, h) => {
+  const slowMat = signAtlas.addTile(384, 64, (ctx, w, h) => {
     ctx.fillStyle = '#eab308';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#111827';
@@ -617,24 +618,19 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   addBox(mainEntrance, 0.04, 0.95, 0.9, -4.15, 5.55, -92.7, neoBrownFlagMat);
 
   // Iconic bold metallic-white "NEO / HOTEL" canopy signage
-  const neoLogoMat = makeBannerMat(
-    512,
-    192,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#bec3c9';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#f8fafc';
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 4;
-      ctx.font = '800 92px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.strokeText('NEO', w / 2, 104);
-      ctx.fillText('NEO', w / 2, 104);
-      ctx.font = '700 38px Arial, sans-serif';
-      ctx.fillText('H O T E L', w / 2, 158);
-    },
-    { emissiveHex: 0xffffff, emissiveIntensity: 0.25 }
-  );
+  const neoLogoMat = signAtlas.addTile(512, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#bec3c9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 4;
+    ctx.font = '800 92px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeText('NEO', w / 2, 104);
+    ctx.fillText('NEO', w / 2, 104);
+    ctx.font = '700 38px Arial, sans-serif';
+    ctx.fillText('H O T E L', w / 2, 158);
+  });
   addSignPlane(mainEntrance, 4.6, 1.28, -4.22, 4.35, -96.5, neoLogoMat);
 
   // Wide dark-granite lobby steps + polished black granite columns + full-height dark reflective lobby glass
@@ -650,7 +646,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
 
   // Right boundary: silver corrugated flank wall & dark-purple "BACK TO THE 80s" party billboard (Photos 6-7)
   addBox(mainEntrance, 5.2, 12.5, 0.25, -8.5, 6.25, -104.35, silverAlumMat);
-  const partyMat = makeBannerMat(256, 320, (ctx, w, h) => {
+  const partyMat = signAtlas.addTile(256, 320, (ctx, w, h) => {
     ctx.fillStyle = '#1e1b4b';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#ec4899';
@@ -724,6 +720,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
   }
 
   zone.add(upperFacade);
+  signAtlas.finalize();
 
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone, minZ: -480.0, maxZ: -424.0, name: 'NeoHotelDipatiUkurZone' },
@@ -733,6 +730,7 @@ export function buildNeoHotelDipatiUkur(options: { groundY: number }): NeoHotelH
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
+    signAtlas.dispose();
   };
 
   return { group, carSlots, bikeSlots, cullZones, dispose };

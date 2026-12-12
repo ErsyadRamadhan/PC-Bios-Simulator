@@ -134,7 +134,32 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
+          if (!id.includes('node_modules')) {
+            if (
+              id.includes('BandungCityMapBuilder') ||
+              id.includes('BandungCityTextures') ||
+              id.includes('bandungOsmDipatiUkurData') ||
+              id.includes('BandungRoadNetwork') ||
+              id.includes('DagoToUnikomStreetBuilder') ||
+              id.includes('DipatiUkur') ||
+              id.includes('NeoHotelDipatiUkurBuilder') ||
+              id.includes('NeoToSekeloaRowBuilder') ||
+              id.includes('SekeloaToRizkiEyeRowBuilder') ||
+              id.includes('WarungNasiSpgBuilder') ||
+              id.includes('UnikomSmartBuildingBuilder') ||
+              id.includes('UnikomSmartBasementBuilder') ||
+              id.includes('UnikomMiracleBuilder') ||
+              id.includes('UnikommartBuilder') ||
+              id.includes('UnikomNorthNeighborBuilder') ||
+              id.includes('KostNspBuilder') ||
+              id.includes('BetuahBuilder') ||
+              id.includes('LabCourtyardBuilder') ||
+              id.includes('CourtyardLivingWorld')
+            ) {
+              return 'world-builders';
+            }
+            return undefined;
+          }
           if (id.includes('three')) return 'vendor-three';
           if (id.includes('@supabase')) return 'vendor-supabase';
           if (

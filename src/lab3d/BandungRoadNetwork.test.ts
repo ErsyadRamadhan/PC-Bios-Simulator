@@ -34,6 +34,11 @@ import {
 } from './BandungRoadNetwork';
 import { buildBandungCityMap } from './BandungCityMapBuilder';
 import { ThirdPersonCameraController } from './ThirdPersonCameraController';
+import { createBandungBuildingFacadeTextures, createPbrMaterialParams } from './BandungCityTextures';
+import { buildNeoHotelDipatiUkur } from './NeoHotelDipatiUkurBuilder';
+import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
+import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
+import { createSignAtlas } from './signAtlas';
 import { COURTYARD_UPPER_Y, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
 
 describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
@@ -715,6 +720,80 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
       const midX = (c.minX + c.maxX) * 0.5;
       const midZ = (c.minZ + c.maxZ) * 0.5;
       expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must not overlap road`).toBe(false);
+    }
+  });
+
+  it('packs 35+ street banner tiles into createSignAtlas without overflow and keeps row material counts bounded', () => {
+    const atlas = createSignAtlas(2048, 2048);
+    const tiles = Array.from({ length: 36 }, (_, idx) =>
+      atlas.addTile(
+        512,
+        160,
+        (ctx, w, h) => {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+        },
+        { doubleSide: idx % 5 === 0 }
+      )
+    );
+    expect(atlas.getTileCount()).toBe(36);
+    expect(atlas.hasOverflowed()).toBe(false);
+
+    const uniqueMaterials = new Set<THREE.Material>();
+    for (const tile of tiles) {
+      expect(tile.u0).toBeGreaterThanOrEqual(0);
+      expect(tile.u1).toBeLessThanOrEqual(1);
+      expect(tile.v0).toBeGreaterThanOrEqual(0);
+      expect(tile.v1).toBeLessThanOrEqual(1);
+      expect(tile.u1).toBeGreaterThan(tile.u0);
+      expect(tile.v1).toBeGreaterThan(tile.v0);
+      const mesh = atlas.createSignMesh(2, 1, tile);
+      uniqueMaterials.add(mesh.material as THREE.Material);
+      mesh.geometry.dispose();
+    }
+    expect(uniqueMaterials.size).toBeLessThanOrEqual(2);
+    atlas.finalize();
+    atlas.dispose();
+
+    const sekeloa = buildSekeloaToRizkiEyeRow({ groundY: 0 });
+    const neoRow = buildNeoToSekeloaRow({ groundY: 0 });
+    const neoHotel = buildNeoHotelDipatiUkur({ groundY: 0 });
+    const countMats = (root: THREE.Object3D) => {
+      const mats = new Set<THREE.Material>();
+      const canvasTexs = new Set<THREE.Texture>();
+      root.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mat = (obj as THREE.Mesh).material;
+          const list = Array.isArray(mat) ? mat : mat ? [mat] : [];
+          for (const m of list) {
+            mats.add(m);
+            const std = m as THREE.MeshStandardMaterial;
+            if (std.map instanceof THREE.CanvasTexture) {
+              canvasTexs.add(std.map);
+            }
+          }
+        }
+      });
+      return { mats: mats.size, canvasTexs: canvasTexs.size };
+    };
+    expect(countMats(sekeloa.group).mats).toBeLessThanOrEqual(52);
+    expect(countMats(neoRow.group).mats).toBeLessThanOrEqual(36);
+    expect(countMats(neoHotel.group).mats).toBeLessThanOrEqual(38);
+    sekeloa.dispose();
+    neoRow.dispose();
+    neoHotel.dispose();
+
+    for (const kind of ['RUKO', 'HOUSE', 'OFFICE', 'CAMPUS', 'HOSPITAL'] as const) {
+      const pair = createBandungBuildingFacadeTextures(kind);
+      const params = createPbrMaterialParams({ color: 0xe8e0d5 }, pair);
+      expect('roughnessMap' in params && params.roughnessMap === undefined).toBe(false);
+      expect('map' in params && params.map === undefined).toBe(false);
+      if (pair) {
+        expect(pair.roughnessMap).toBeTruthy();
+        pair.map.dispose();
+        pair.bumpMap?.dispose();
+        pair.roughnessMap?.dispose();
+      }
     }
   });
 });

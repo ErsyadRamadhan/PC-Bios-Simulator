@@ -4,6 +4,7 @@ import type {
   NorthToBetuahCarSlot,
   NorthToBetuahCullZone,
 } from './DipatiUkurNorthToBetuahBuilder';
+import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -113,6 +114,8 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     return mesh;
   };
 
+  const signAtlas = createSignAtlas(2048, 2048);
+
   const addSignPlane = (
     parent: THREE.Object3D,
     w: number,
@@ -120,10 +123,13 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     x: number,
     y: number,
     z: number,
-    mat: THREE.Material,
+    matOrTile: THREE.Material | SignAtlasTile,
     rotY = Math.PI / 2
   ): THREE.Mesh => {
-    const mesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, h)), mat);
+    const mesh =
+      'u0' in matOrTile
+        ? signAtlas.createSignMesh(w, h, matOrTile, trackGeo)
+        : new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, h)), matOrTile);
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotY;
     parent.add(mesh);
@@ -310,7 +316,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBox(zeroScale, 11.2, 7.6, 6.95, -10.8, 7.4, -108.0, silverCorrugMat, true);
   addBox(zeroScale, 0.22, 2.2, 7.0, -5.1, 10.2, -108.0, silverCorrugMat);
   // Square black "ZERO SCALE" plaque
-  const zeroPlaqueMat = makeBannerMat(128, 128, (ctx, w, h) => {
+  const zeroPlaqueMat = signAtlas.addTile(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#111827';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#f8fafc';
@@ -390,7 +396,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   }
 
   // Tenant Bay 1: mj maujual carousell (-111.5 .. -115.2, Photos 2-3)
-  const maujualMat = makeBannerMat(384, 128, (ctx, w, h) => {
+  const maujualMat = signAtlas.addTile(384, 128, (ctx, w, h) => {
     ctx.fillStyle = '#0f1114';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#16a34a';
@@ -414,7 +420,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBox(glassArcade, 0.16, 2.5, 3.2, -6.38, 1.4, -113.4, creamShutterMat);
 
   // Tenant Bay 2: BUBBLE POP LAUNDRY Rp 6.500 (-115.2 .. -118.6, Photos 2-3)
-  const bubblePopMat = makeBannerMat(384, 192, (ctx, w, h) => {
+  const bubblePopMat = signAtlas.addTile(384, 192, (ctx, w, h) => {
     ctx.fillStyle = '#0284c7';
     ctx.fillRect(0, 0, w, h * 0.45);
     ctx.fillStyle = '#f8fafc';
@@ -435,7 +441,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
 
   // Tenant Bay 3: SINCERE CAKE & DESSERT CAFE (-118.6 .. -121.8, Photos 2-3)
   addBox(glassArcade, 0.25, 1.45, 3.1, -6.2, 3.2, -120.2, champagneMat);
-  const sincereMat = makeBannerMat(384, 160, (ctx, w, h) => {
+  const sincereMat = signAtlas.addTile(384, 160, (ctx, w, h) => {
     ctx.fillStyle = '#d9d0be';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#786c58';
@@ -450,7 +456,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBox(glassArcade, 0.08, 0.95, 0.52, -5.2, 0.65, -121.4, whiteConcreteMat);
 
   // Tenant Bay 4: BEEF & BEER STORE (-121.8 .. -125.2, Photos 2-4)
-  const beefBeerMat = makeBannerMat(384, 144, (ctx, w, h) => {
+  const beefBeerMat = signAtlas.addTile(384, 144, (ctx, w, h) => {
     ctx.fillStyle = '#1c1a19';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#9ca3af';
@@ -468,7 +474,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBox(glassArcade, 0.16, 2.45, 3.0, -6.38, 1.38, -123.5, creamShutterMat);
 
   // Tenant Bay 5: BARAYA TRAVEL & BARAYA PAKET (-125.2 .. -128.6, Photo 4)
-  const barayaMat = makeBannerMat(384, 144, (ctx, w, h) => {
+  const barayaMat = signAtlas.addTile(384, 144, (ctx, w, h) => {
     ctx.fillStyle = '#172554';
     ctx.fillRect(0, 0, w, h * 0.78);
     ctx.fillStyle = '#f8fafc';
@@ -486,7 +492,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBox(glassArcade, 0.14, 2.45, 3.0, -6.38, 1.38, -126.9, shopGlassMat);
 
   // Tenant Bay 6: PASTEUR TRANS Shuttle Bandung - Jabodetabek (-128.6 .. -132.0, Photo 4)
-  const pasteurMat = makeBannerMat(384, 144, (ctx, w, h) => {
+  const pasteurMat = signAtlas.addTile(384, 144, (ctx, w, h) => {
     ctx.fillStyle = '#4c1d95';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#f8fafc';
@@ -504,7 +510,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBox(glassArcade, 0.14, 2.45, 3.0, -6.38, 1.38, -130.3, shopGlassMat);
 
   // Tenant Bay 7: iCOLOR & LUXIA JEWELRY (-132.0 .. -136.0, Photo 4)
-  const luxiaMat = makeBannerMat(384, 144, (ctx, w, h) => {
+  const luxiaMat = signAtlas.addTile(384, 144, (ctx, w, h) => {
     ctx.fillStyle = '#27272a';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#e4e4e7';
@@ -543,7 +549,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     { y: 3.55, h: 1.05, bg: '#f1f5f9', fg: '#0284c7', title: 'BUBBLE POP', sub: 'LAUNDRY' },
   ];
   for (const ss of stackSigns) {
-    const sMat = makeBannerMat(
+    const sMat = signAtlas.addTile(
       256,
       192,
       (ctx, w, h) => {
@@ -565,7 +571,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   // 3B. Street-Food Gerobak Cart Row under Corrugated Tin Awning (-137.0 .. -145.6, Photos 5-7)
   addBox(sekeloaCorner, 3.2, 0.1, 8.8, -2.5, 2.75, -141.3, silverCorrugMat, true);
   // Colorful upper vinyl valances ("BERRY JUICE 26.500", "Es Teler Queen 99 10K", "18.000")
-  const esTeler99Mat = makeBannerMat(512, 192, (ctx, w, h) => {
+  const esTeler99Mat = signAtlas.addTile(512, 192, (ctx, w, h) => {
     ctx.fillStyle = '#eab308';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#15803d';
@@ -577,7 +583,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     ctx.fillText('HARGA MULAI 10K • NAGIH', w / 2, 136);
   });
   addSignPlane(sekeloaCorner, 3.2, 1.08, -0.95, 2.25, -140.8, esTeler99Mat);
-  const berryMat = makeBannerMat(256, 128, (ctx, w, h) => {
+  const berryMat = signAtlas.addTile(256, 128, (ctx, w, h) => {
     ctx.fillStyle = '#7e22ce';
     ctx.fillRect(0, 0, w * 0.55, h);
     ctx.fillStyle = '#eab308';
@@ -601,7 +607,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   wheel1.position.set(-1.68, 0.44, -141.3);
   sekeloaCorner.add(wheel1);
   // Cart 3: CAKWE ODADING SAYANG GrabCar Hemat green wrap + spoked wheel
-  const cakweMat = makeBannerMat(384, 160, (ctx, w, h) => {
+  const cakweMat = signAtlas.addTile(384, 160, (ctx, w, h) => {
     ctx.fillStyle = '#16a34a';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#ffffff';
@@ -653,7 +659,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     sekeloaCorner.add(crown);
   });
   // Dishub Kota Bandung orange/black road barriers neatly parked along the south curb edge (Photo 9)
-  const dishubMat = makeBannerMat(
+  const dishubMat = signAtlas.addTile(
     256,
     128,
     (ctx, w, h) => {
@@ -674,6 +680,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
   addBox(sekeloaCorner, 0.45, 0.88, 1.35, -2.05, 0.44, -162.4, darkSteelMat, true);
 
   zone.add(sekeloaCorner);
+  signAtlas.finalize();
 
   const cullZones: NorthToBetuahCullZone[] = [
     { group: zone, minZ: -545.0, maxZ: -470.0, name: 'NeoToSekeloaZone' },
@@ -683,6 +690,7 @@ export function buildNeoToSekeloaRow(options: { groundY: number }): NeoToSekeloa
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
+    signAtlas.dispose();
   };
 
   return { group, carSlots, bikeSlots, cullZones, dispose };

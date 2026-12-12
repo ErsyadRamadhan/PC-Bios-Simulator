@@ -4,6 +4,7 @@ import type {
   NorthToBetuahCarSlot,
   NorthToBetuahCullZone,
 } from './DipatiUkurNorthToBetuahBuilder';
+import { createSignAtlas, type SignAtlasTile } from './signAtlas';
 import type { OpenSourceCarVariant } from './OpenSourceCarLoader';
 import type { OpenSourceBikeVariant } from './OpenSourceMotorcycleLoader';
 
@@ -129,6 +130,8 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     return mesh;
   };
 
+  const signAtlas = createSignAtlas(2048, 2048);
+
   const addSignPlane = (
     parent: THREE.Object3D,
     w: number,
@@ -136,10 +139,13 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     x: number,
     y: number,
     z: number,
-    mat: THREE.Material,
+    matOrTile: THREE.Material | SignAtlasTile,
     rotY = Math.PI / 2
   ): THREE.Mesh => {
-    const mesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, h)), mat);
+    const mesh =
+      'u0' in matOrTile
+        ? signAtlas.createSignMesh(w, h, matOrTile, trackGeo)
+        : new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, h)), matOrTile);
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotY;
     parent.add(mesh);
@@ -464,7 +470,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   shpAwning.rotation.z = -0.18;
 
   // Left bay (-17.5 .. -21.5): small kiosk + oil banner + graffiti rolling shutter
-  const oilBannerMat = makeBannerMat(384, 144, (ctx, w, h) => {
+  const oilBannerMat = signAtlas.addTile(384, 144, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#15803d';
@@ -492,7 +498,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addCyl(serviceHp, 0.04, 0.04, 2.7, 6, -4.3, 1.35, -27.3, darkSteelMat);
 
   // Big crisp white/green-bordered "SERVICE HP DISINI" + "Dokter Gadget" banner (Photo 1!)
-  const serviceHpBannerMat = makeBannerMat(768, 224, (ctx, w, h) => {
+  const serviceHpBannerMat = signAtlas.addTile(768, 224, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
     // Green border frame around main white section
@@ -558,40 +564,35 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addCyl(dbestoJawara, 0.07, 0.07, 5.7, 8, -4.45, 2.85, -32.6, redPaintMat, true);
 
   // d'BestO red/orange/yellow horizontal fascia sign (Photos 3-4)
-  const dbestoFasciaMat = makeBannerMat(
-    512,
-    160,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(0, 0, w, h * 0.36);
-      ctx.fillStyle = '#ea580c';
-      ctx.fillRect(0, h * 0.36, w, h * 0.32);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(0, h * 0.68, w, h * 0.32);
-      ctx.fillStyle = '#fef9c3';
-      ctx.font = '700 18px Arial, sans-serif';
-      ctx.fillText('DIPATIUKUR', 18, 28);
-      // Central yellow pill with red border & d'BestO
-      ctx.fillStyle = '#facc15';
-      ctx.strokeStyle = '#991b1b';
-      ctx.lineWidth = 8;
-      ctx.fillRect(148, 28, 216, 98);
-      ctx.strokeRect(148, 28, 216, 98);
-      ctx.fillStyle = '#dc2626';
-      ctx.font = 'italic 900 44px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText("d'BestO", w / 2, 88);
-      ctx.fillStyle = '#18181b';
-      ctx.font = '700 16px Arial, sans-serif';
-      ctx.fillText('chicken & burger', w / 2, 114);
-    },
-    { emissive: 0x3b1206, emissiveIntensity: 0.25 }
-  );
+  const dbestoFasciaMat = signAtlas.addTile(512, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, w, h * 0.36);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(0, h * 0.36, w, h * 0.32);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, h * 0.68, w, h * 0.32);
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = '700 18px Arial, sans-serif';
+    ctx.fillText('DIPATIUKUR', 18, 28);
+    // Central yellow pill with red border & d'BestO
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#991b1b';
+    ctx.lineWidth = 8;
+    ctx.fillRect(148, 28, 216, 98);
+    ctx.strokeRect(148, 28, 216, 98);
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'italic 900 44px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText("d'BestO", w / 2, 88);
+    ctx.fillStyle = '#18181b';
+    ctx.font = '700 16px Arial, sans-serif';
+    ctx.fillText('chicken & burger', w / 2, 114);
+  });
   addBox(dbestoJawara, 0.26, 1.32, 5.1, -4.45, 3.82, -30.1, redPaintMat, true);
   addSignPlane(dbestoJawara, 5.02, 1.24, -4.3, 3.82, -30.1, dbestoFasciaMat);
 
   // Double scalloped red & yellow striped awning valances
-  const scallopedAwningMat = makeBannerMat(
+  const scallopedAwningMat = signAtlas.addTile(
     512,
     96,
     (ctx, w, h) => {
@@ -608,7 +609,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addSignPlane(dbestoJawara, 4.75, 0.48, -4.85, 2.52, -30.1, scallopedAwningMat);
 
   // Iconic tall dark-oval d'BestO backlit pole sign at right corner (-32.6, y = 5.4m, Photos 5-6)
-  const dbestoOvalMat = makeBannerMat(
+  const dbestoOvalMat = signAtlas.addTile(
     256,
     144,
     (ctx, w, h) => {
@@ -625,14 +626,14 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
       ctx.font = '700 18px Arial, sans-serif';
       ctx.fillText('chicken & burger', w / 2, 114);
     },
-    { emissive: 0x331105, emissiveIntensity: 0.3, doubleSide: true }
+    { doubleSide: true }
   );
   addBox(dbestoJawara, 0.36, 1.15, 2.05, -4.45, 5.4, -32.6, matteBlackMat, true);
   addSignPlane(dbestoJawara, 1.92, 1.04, -4.25, 5.4, -32.6, dbestoOvalMat);
   addSignPlane(dbestoJawara, 1.92, 1.04, -4.65, 5.4, -32.6, dbestoOvalMat, -Math.PI / 2);
 
   // Vertical red PAKET HEMAT menu lightbox on right post (-32.55, y = 1.95m)
-  const dbestoMenuMat = makeBannerMat(160, 320, (ctx, w, h) => {
+  const dbestoMenuMat = signAtlas.addTile(160, 320, (ctx, w, h) => {
     ctx.fillStyle = '#b91c1c';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#fef08a';
@@ -653,7 +654,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   // Front-left Red-Framed BAKSO Gerobak Cart + spoked wheels + 3kg LPG cylinder (Photos 3-4!)
   addBox(dbestoJawara, 0.85, 1.52, 1.45, -2.55, 0.96, -28.5, redPaintMat, true);
   addBox(dbestoJawara, 0.78, 0.66, 1.32, -2.52, 1.28, -28.5, shopGlassMat);
-  const baksoHeaderMat = makeBannerMat(256, 64, (ctx, w, h) => {
+  const baksoHeaderMat = signAtlas.addTile(256, 64, (ctx, w, h) => {
     ctx.fillStyle = '#15803d';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#fef08a';
@@ -680,7 +681,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addBox(dbestoJawara, 0.45, 4.8, 0.45, -5.0, 2.4, -38.35, creamWallMat, true);
 
   // Massive Jawara Group red/yellow/green fascia banner (Photos 3-6)
-  const jawaraMat = makeBannerMat(640, 256, (ctx, w, h) => {
+  const jawaraMat = signAtlas.addTile(640, 256, (ctx, w, h) => {
     ctx.fillStyle = '#b91c1c';
     ctx.fillRect(0, 0, w, h * 0.62);
     ctx.fillStyle = '#facc15';
@@ -774,7 +775,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addBox(printYakiniku, 0.35, 1.85, 3.1, -6.32, 5.2, -40.6, darkWoodMat);
   addBox(printYakiniku, 0.14, 1.45, 2.7, -6.18, 5.2, -40.6, shopGlassMat);
   // Weathered white hanging upper vinyl banner
-  const oldPrintBannerMat = makeBannerMat(384, 128, (ctx, w, h) => {
+  const oldPrintBannerMat = signAtlas.addTile(384, 128, (ctx, w, h) => {
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#475569';
@@ -786,7 +787,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addSignPlane(printYakiniku, 4.0, 1.15, -5.82, 3.95, -40.6, oldPrintBannerMat);
 
   // Ground floor EPSON COPY COLOUR + twin Canon NP PHOTO COPY signs
-  const canonEpsonMat = makeBannerMat(512, 144, (ctx, w, h) => {
+  const canonEpsonMat = signAtlas.addTile(512, 144, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
     // Left EPSON black/white panel
@@ -820,7 +821,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   // Bay B (-42.7 .. -45.5): Narrow cobalt-blue rolling shutter + upper promo & yellow 70% banner
   addBox(printYakiniku, 10.0, 6.2, 2.8, -11.4, 3.1, -44.1, creamWallMat, true);
   addBox(printYakiniku, 0.22, 2.85, 2.5, -6.32, 1.425, -44.1, cobaltShutterMat);
-  const promo70Mat = makeBannerMat(
+  const promo70Mat = signAtlas.addTile(
     192,
     256,
     (ctx, w, h) => {
@@ -841,7 +842,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   // Bay C (-45.5 .. -49.5): Yakiniku Noki + Red/White BIKIN KUNCI Booth (Photo 6 & 7!)
   addBox(printYakiniku, 10.2, 5.8, 4.0, -11.4, 2.9, -47.5, darkGreyWallMat, true);
   addBox(printYakiniku, 1.4, 3.0, 3.4, -6.5, 1.5, -47.2, darkInteriorMat);
-  const yakinikuMat = makeBannerMat(512, 176, (ctx, w, h) => {
+  const yakinikuMat = signAtlas.addTile(512, 176, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
     // Dark sakura corner branches
@@ -884,7 +885,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   });
   addBox(printYakiniku, 1.55, 2.38, 1.55, -4.4, 1.19, -48.65, bikinKunciBodyMat, true);
   addBox(printYakiniku, 1.58, 0.84, 1.24, -4.36, 1.52, -48.65, shopGlassMat);
-  const bikinKunciSignMat = makeBannerMat(256, 72, (ctx, w, h) => {
+  const bikinKunciSignMat = signAtlas.addTile(256, 72, (ctx, w, h) => {
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#18181b';
@@ -925,7 +926,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addBox(graha68, 0.58, 0.42, 13.0, -6.15, 7.58, -56.0, royalBlueMat);
   // Iconic stepped triangular blue-trimmed central gable parapet with GRAHA 68 crest (Photo 7!)
   addBox(graha68, 0.48, 1.35, 4.6, -6.35, 8.28, -56.0, whiteStuccoMat, true);
-  const gableCrestMat = makeBannerMat(256, 128, (ctx, w, h) => {
+  const gableCrestMat = signAtlas.addTile(256, 128, (ctx, w, h) => {
     ctx.fillStyle = '#e8edf2';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#1d4ed8';
@@ -977,7 +978,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   graha68.add(orinsDisc);
 
   // Ground Bay 1 (-49.5 .. -53.2): WARMINDO ANAK MEDAN
-  const warmindoMedanMat = makeBannerMat(384, 192, (ctx, w, h) => {
+  const warmindoMedanMat = signAtlas.addTile(384, 192, (ctx, w, h) => {
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#ffffff';
@@ -1001,42 +1002,37 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addBox(graha68, 0.34, 0.44, 0.34, -5.0, 0.22, -52.7, redPlasticMat);
 
   // Ground Bay 2 (-53.2 .. -58.2): MARTABAK PIZZA ORINS Outlet #115 (Signature Magenta Fascia, Photo 7!)
-  const orinsMagentaMat = makeBannerMat(
-    640,
-    240,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#be185d';
-      ctx.fillRect(0, 0, w, h);
-      // Corrugated vertical ribs texture
-      for (let x = 0; x < w; x += 14) {
-        ctx.fillStyle = 'rgba(0,0,0,0.12)';
-        ctx.fillRect(x, 0, 4, h);
-      }
-      ctx.fillStyle = '#fde047';
-      ctx.font = '900 58px Arial, sans-serif';
-      ctx.fillText('MARTABAK', 34, 82);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 54px Arial, sans-serif';
-      ctx.fillText('PIZZA ORINS', 34, 144);
-      ctx.fillStyle = '#fce7f3';
-      ctx.font = '700 22px Arial, sans-serif';
-      ctx.fillText('Outlet #115  Dipati Ukur - Bandung', 36, 198);
-      // Chef mascot badge right
-      ctx.fillStyle = '#ea580c';
-      ctx.beginPath();
-      ctx.arc(544, 118, 60, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fef08a';
-      ctx.font = 'italic 900 32px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Orins', 544, 130);
-    },
-    { emissive: 0x3b0720, emissiveIntensity: 0.22 }
-  );
+  const orinsMagentaMat = signAtlas.addTile(640, 240, (ctx, w, h) => {
+    ctx.fillStyle = '#be185d';
+    ctx.fillRect(0, 0, w, h);
+    // Corrugated vertical ribs texture
+    for (let x = 0; x < w; x += 14) {
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(x, 0, 4, h);
+    }
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 58px Arial, sans-serif';
+    ctx.fillText('MARTABAK', 34, 82);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 54px Arial, sans-serif';
+    ctx.fillText('PIZZA ORINS', 34, 144);
+    ctx.fillStyle = '#fce7f3';
+    ctx.font = '700 22px Arial, sans-serif';
+    ctx.fillText('Outlet #115  Dipati Ukur - Bandung', 36, 198);
+    // Chef mascot badge right
+    ctx.fillStyle = '#ea580c';
+    ctx.beginPath();
+    ctx.arc(544, 118, 60, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'italic 900 32px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Orins', 544, 130);
+  });
   addBox(graha68, 0.34, 2.0, 4.95, -5.62, 3.45, -55.85, matteBlackMat, true);
   addSignPlane(graha68, 4.88, 1.92, -5.43, 3.45, -55.85, orinsMagentaMat);
   // Green/cream JAPAN SERIES hanging valance below Orins
-  const japanSeriesMat = makeBannerMat(512, 96, (ctx, w, h) => {
+  const japanSeriesMat = signAtlas.addTile(512, 96, (ctx, w, h) => {
     ctx.fillStyle = '#bef264';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#fef9c3';
@@ -1052,7 +1048,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addBox(graha68, 0.22, 2.15, 4.4, -6.22, 1.08, -55.85, maroonShutterMat);
 
   // Ground Bay 3 (-58.2 .. -62.5): WARUNX KD
-  const warunxKdMat = makeBannerMat(512, 192, (ctx, w, h) => {
+  const warunxKdMat = signAtlas.addTile(512, 192, (ctx, w, h) => {
     ctx.fillStyle = '#c2410c';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#18181b';
@@ -1070,7 +1066,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addBox(graha68, 0.2, 2.05, 3.6, -6.22, 1.025, -60.35, darkGreyWallMat);
 
   // 2nd Floor of Graha 68: D.U. 68 MUSIK (left), TELAH HADIR (center), CLOUD LAUNDRY EXPRESS (right)
-  const du68MusikMat = makeBannerMat(256, 112, (ctx, w, h) => {
+  const du68MusikMat = signAtlas.addTile(256, 112, (ctx, w, h) => {
     ctx.fillStyle = '#475569';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#e2e8f0';
@@ -1080,7 +1076,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   });
   addSignPlane(graha68, 3.3, 1.25, -6.02, 6.2, -51.65, du68MusikMat);
 
-  const cloudLaundryMat = makeBannerMat(384, 288, (ctx, w, h) => {
+  const cloudLaundryMat = signAtlas.addTile(384, 288, (ctx, w, h) => {
     ctx.fillStyle = '#dbeafe';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#1d4ed8';
@@ -1098,7 +1094,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   });
   addBox(graha68, 0.24, 2.35, 3.8, -5.98, 6.55, -60.35, whiteStuccoMat, true);
   addSignPlane(graha68, 3.72, 2.28, -5.84, 6.55, -60.35, cloudLaundryMat);
-  const fourHourMat = makeBannerMat(320, 96, (ctx, w, h) => {
+  const fourHourMat = signAtlas.addTile(320, 96, (ctx, w, h) => {
     ctx.fillStyle = '#1d4ed8';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#ffffff';
@@ -1190,7 +1186,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     },
   ];
   for (const sb of stackBlades) {
-    const bMat = makeBannerMat(256, 176, sb.draw, { doubleSide: true });
+    const bMat = signAtlas.addTile(256, 176, sb.draw, { doubleSide: true });
     addBox(vapebossRizki, sb.w, sb.h, 0.24, -3.55 + sb.w * 0.45, sb.y, -63.35, darkSteelMat, true);
     addSignPlane(vapebossRizki, sb.w - 0.08, sb.h - 0.08, -3.55 + sb.w * 0.45, sb.y, -63.22, bMat, 0);
     addSignPlane(vapebossRizki, sb.w - 0.08, sb.h - 0.08, -3.55 + sb.w * 0.45, sb.y, -63.48, bMat, Math.PI);
@@ -1213,29 +1209,24 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     addBox(vapebossRizki, 0.14, 2.58, 0.08, -5.95, 1.35, mz, matteBlackMat);
   }
   // Matte-black VAPEBOSS fascia with white serif text + vapor cloud emblem + "vape like a boss"
-  const vapebossMat = makeBannerMat(
-    512,
-    176,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#141619';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 54px Georgia, serif';
-      ctx.fillText('VAPE', 26, 86);
-      ctx.fillText('SS', 392, 86);
-      // Stylized white vapor cloud center emblem
-      ctx.beginPath();
-      ctx.arc(276, 74, 34, 0, Math.PI * 2);
-      ctx.arc(248, 80, 22, 0, Math.PI * 2);
-      ctx.arc(304, 80, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(268, 22, 16, 32);
-      ctx.font = 'italic 700 32px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('"vape like a boss"', w / 2, 146);
-    },
-    { emissive: 0x1e293b, emissiveIntensity: 0.25 }
-  );
+  const vapebossMat = signAtlas.addTile(512, 176, (ctx, w, h) => {
+    ctx.fillStyle = '#141619';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 54px Georgia, serif';
+    ctx.fillText('VAPE', 26, 86);
+    ctx.fillText('SS', 392, 86);
+    // Stylized white vapor cloud center emblem
+    ctx.beginPath();
+    ctx.arc(276, 74, 34, 0, Math.PI * 2);
+    ctx.arc(248, 80, 22, 0, Math.PI * 2);
+    ctx.arc(304, 80, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(268, 22, 16, 32);
+    ctx.font = 'italic 700 32px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('"vape like a boss"', w / 2, 146);
+  });
   addBox(vapebossRizki, 0.34, 1.25, 4.25, -5.85, 3.22, -66.95, matteBlackMat, true);
   addSignPlane(vapebossRizki, 4.18, 1.18, -5.66, 3.22, -66.95, vapebossMat);
   // Glowing red circular "BUKA 24 jam" badge at top-right of Vapeboss
@@ -1263,49 +1254,44 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   vapebossRizki.add(buka24Disc);
 
   // Ground Right (-69.1 .. -73.4): Optik Rizki Eye+ (Photos 8-9!)
-  const rizkiFasciaMat = makeBannerMat(
-    512,
-    160,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(0, 0, w, h * 0.78);
-      ctx.fillStyle = '#2563eb';
-      ctx.fillRect(0, h * 0.78, w, h * 0.22);
-      // Iconic stylized blue eye logo left
-      ctx.strokeStyle = '#1e3a8a';
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.ellipse(66, 62, 42, 24, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(66, 62, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(66, 62, 7, 0, Math.PI * 2);
-      ctx.fill();
-      // Text
-      ctx.fillStyle = '#1e3a8a';
-      ctx.font = '900 42px Arial, sans-serif';
-      ctx.fillText('Optik Rizki Eye+', 124, 72);
-      ctx.fillStyle = '#0284c7';
-      ctx.font = '700 20px Arial, sans-serif';
-      ctx.fillText('SOLUSI MATA KELUARGA ANDA', 128, 108);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 17px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('PERIKSA MATA GRATIS MENGGUNAKAN KOMPUTER', w / 2, 148);
-    },
-    { emissive: 0x0c1929, emissiveIntensity: 0.18 }
-  );
+  const rizkiFasciaMat = signAtlas.addTile(512, 160, (ctx, w, h) => {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, w, h * 0.78);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(0, h * 0.78, w, h * 0.22);
+    // Iconic stylized blue eye logo left
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.ellipse(66, 62, 42, 24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(66, 62, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(66, 62, 7, 0, Math.PI * 2);
+    ctx.fill();
+    // Text
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '900 42px Arial, sans-serif';
+    ctx.fillText('Optik Rizki Eye+', 124, 72);
+    ctx.fillStyle = '#0284c7';
+    ctx.font = '700 20px Arial, sans-serif';
+    ctx.fillText('SOLUSI MATA KELUARGA ANDA', 128, 108);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 17px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PERIKSA MATA GRATIS MENGGUNAKAN KOMPUTER', w / 2, 148);
+  });
   addBox(vapebossRizki, 0.3, 1.25, 4.3, -5.85, 3.22, -71.25, whiteStuccoMat, true);
   addSignPlane(vapebossRizki, 4.22, 1.18, -5.68, 3.22, -71.25, rizkiFasciaMat);
   // Grey metal folding doors with signature pink/white graffiti tags
   addBox(vapebossRizki, 0.24, 2.55, 4.15, -6.15, 1.32, -71.25, rizkiDoorMat);
 
   // 2nd Floor above Vapeboss & Optik Rizki Eye+: DISEWAKAN (left) & RGB RUMAH GADAI BANDUNG (right, Photos 8-9!)
-  const disewakanMat = makeBannerMat(256, 128, (ctx, w, h) => {
+  const disewakanMat = signAtlas.addTile(256, 128, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#dc2626';
@@ -1318,7 +1304,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   });
   addSignPlane(vapebossRizki, 2.2, 1.1, -5.95, 5.95, -66.8, disewakanMat);
 
-  const rgbGadaiMat = makeBannerMat(384, 224, (ctx, w, h) => {
+  const rgbGadaiMat = signAtlas.addTile(384, 224, (ctx, w, h) => {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#1d4ed8';
@@ -1354,7 +1340,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   brace2.rotation.z = -0.72;
 
   // Lower pole-mounted VAPEBOSS | BUKA 24 JAM + OPTIK Rizki eye+ vertical lightboxes (Photo 9)
-  const trussVapeMat = makeBannerMat(
+  const trussVapeMat = signAtlas.addTile(
     224,
     224,
     (ctx, w, h) => {
@@ -1376,7 +1362,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addSignPlane(vapebossRizki, 1.28, 1.28, -4.25, 4.55, -73.63, trussVapeMat, 0);
   addSignPlane(vapebossRizki, 1.28, 1.28, -4.25, 4.55, -73.87, trussVapeMat, Math.PI);
 
-  const trussRizkiMat = makeBannerMat(
+  const trussRizkiMat = signAtlas.addTile(
     224,
     224,
     (ctx, w, h) => {
@@ -1400,7 +1386,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   addSignPlane(vapebossRizki, 1.28, 1.18, -4.25, 3.15, -73.87, trussRizkiMat, Math.PI);
 
   // Sidewalk blue "BELI KACAMATA GRATIS LENSA" promo stand + wood-and-glass street cart (-74.2, Photo 9)
-  const promoEyeMat = makeBannerMat(160, 256, (ctx, w, h) => {
+  const promoEyeMat = signAtlas.addTile(160, 256, (ctx, w, h) => {
     ctx.fillStyle = '#dbeafe';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#1d4ed8';
@@ -1427,6 +1413,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
   vapebossRizki.add(rizkiCartWheel);
 
   zone.add(vapebossRizki);
+  signAtlas.finalize();
 
   // 5 parked Bandung scooters lined up nose-in along Vapeboss & Optik Rizki Eye+ (Photos 8-9!)
   addBikeSlot(-3.45, -67.8, -Math.PI / 2 + 0.14, 'MATIC', 0x18181b, 0.08);
@@ -1443,6 +1430,7 @@ export function buildSekeloaToRizkiEyeRow(options: { groundY: number }): Sekeloa
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
+    signAtlas.dispose();
   };
 
   return { group, carSlots, bikeSlots, cullZones, dispose };

@@ -1,37 +1,78 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { soundEngine } from './audio/soundEngine';
-import { AcControlModal } from './components/lab/AcControlModal';
-import { BetuahCashierModal } from './components/lab/BetuahCashierModal';
-import { BetuahFridgeModal } from './components/lab/BetuahFridgeModal';
-import { BetuahOrderSlipModal } from './components/lab/BetuahOrderSlipModal';
-import { BetuahTvControlModal } from './components/lab/BetuahTvControlModal';
-import { BetuahTvScreenSurface } from './components/lab/BetuahTvScreenSurface';
-import { ClubDjModal } from './components/lab/ClubDjModal';
 import { startFixedIntroLoadingTimer } from './components/lab/GtaLoadingScreen';
-import { GtaMinimapHud } from './components/lab/GtaMinimapHud';
-import { PlayerHealthOverlay } from './components/lab/PlayerHealthOverlay';
-import { PerfStatsOverlay } from './components/lab/PerfStatsOverlay';
-import { LabChatPanel } from './components/lab/LabChatPanel';
 import { LabHud } from './components/lab/LabHud';
-import {
-  AttendanceBookModal,
-  LecturerLaptopModal,
-  LecturerSeatBar,
-} from './components/lab/LecturerDeskModals';
-import { MobilePcKeyboard } from './components/lab/MobilePcKeyboard';
-import { MobilePcRecommendationModal } from './components/lab/MobilePcRecommendationModal';
 import { MobileTouchControls } from './components/lab/MobileTouchControls';
 import { MonitorDisplaySurface } from './components/lab/MonitorDisplaySurface';
+import { PlayerHealthOverlay } from './components/lab/PlayerHealthOverlay';
 import { ProjectorControlModal } from './components/lab/ProjectorControlModal';
 import { ProjectorScreenSurface } from './components/lab/ProjectorScreenSurface';
-import { ServerCiscoModal } from './components/lab/ServerCiscoModal';
 import { WhiteboardToolbar } from './components/lab/WhiteboardToolbar';
 import { PartitionQuestionPopup } from './components/lab/PartitionQuestionPopup';
 import { WorkstationOperatorBar } from './components/lab/WorkstationOperatorBar';
-import { HardwareBenchPanel } from './components/shell/HardwareBenchPanel';
-import { LabSceneEngine } from './lab3d/LabSceneEngine';
+import type { LabSceneEngine } from './lab3d/LabSceneEngine';
 import { multiplayerService } from './multiplayer/multiplayerService';
+
+const AcControlModal = lazy(() =>
+  import('./components/lab/AcControlModal').then((m) => ({ default: m.AcControlModal }))
+);
+const BetuahCashierModal = lazy(() =>
+  import('./components/lab/BetuahCashierModal').then((m) => ({ default: m.BetuahCashierModal }))
+);
+const BetuahFridgeModal = lazy(() =>
+  import('./components/lab/BetuahFridgeModal').then((m) => ({ default: m.BetuahFridgeModal }))
+);
+const BetuahOrderSlipModal = lazy(() =>
+  import('./components/lab/BetuahOrderSlipModal').then((m) => ({
+    default: m.BetuahOrderSlipModal,
+  }))
+);
+const BetuahTvControlModal = lazy(() =>
+  import('./components/lab/BetuahTvControlModal').then((m) => ({
+    default: m.BetuahTvControlModal,
+  }))
+);
+const BetuahTvScreenSurface = lazy(() =>
+  import('./components/lab/BetuahTvScreenSurface').then((m) => ({
+    default: m.BetuahTvScreenSurface,
+  }))
+);
+const ClubDjModal = lazy(() =>
+  import('./components/lab/ClubDjModal').then((m) => ({ default: m.ClubDjModal }))
+);
+const GtaMinimapHud = lazy(() =>
+  import('./components/lab/GtaMinimapHud').then((m) => ({ default: m.GtaMinimapHud }))
+);
+const PerfStatsOverlay = lazy(() =>
+  import('./components/lab/PerfStatsOverlay').then((m) => ({ default: m.PerfStatsOverlay }))
+);
+const LabChatPanel = lazy(() =>
+  import('./components/lab/LabChatPanel').then((m) => ({ default: m.LabChatPanel }))
+);
+const AttendanceBookModal = lazy(() =>
+  import('./components/lab/LecturerDeskModals').then((m) => ({ default: m.AttendanceBookModal }))
+);
+const LecturerLaptopModal = lazy(() =>
+  import('./components/lab/LecturerDeskModals').then((m) => ({ default: m.LecturerLaptopModal }))
+);
+const LecturerSeatBar = lazy(() =>
+  import('./components/lab/LecturerDeskModals').then((m) => ({ default: m.LecturerSeatBar }))
+);
+const MobilePcKeyboard = lazy(() =>
+  import('./components/lab/MobilePcKeyboard').then((m) => ({ default: m.MobilePcKeyboard }))
+);
+const MobilePcRecommendationModal = lazy(() =>
+  import('./components/lab/MobilePcRecommendationModal').then((m) => ({
+    default: m.MobilePcRecommendationModal,
+  }))
+);
+const ServerCiscoModal = lazy(() =>
+  import('./components/lab/ServerCiscoModal').then((m) => ({ default: m.ServerCiscoModal }))
+);
+const HardwareBenchPanel = lazy(() =>
+  import('./components/shell/HardwareBenchPanel').then((m) => ({ default: m.HardwareBenchPanel }))
+);
 import { useMultiplayerStore } from './multiplayer/useMultiplayerStore';
 import { useVoiceStore } from './multiplayer/useVoiceStore';
 import { voiceChatService } from './multiplayer/voiceChatService';
@@ -174,10 +215,12 @@ export function App() {
       }
     };
 
-    const mountEngine = () => {
+    const mountEngine = async () => {
       if (cancelled) return;
       try {
-        engine = new LabSceneEngine(el);
+        const { LabSceneEngine: EngineClass } = await import('./lab3d/LabSceneEngine');
+        if (cancelled) return;
+        engine = new EngineClass(el);
         engineRef.current = engine;
         setScreenMountEl(engine.screenMountEl);
         setProjectorMountEl(engine.projectorMountEl);
@@ -197,30 +240,107 @@ export function App() {
       }
     };
 
+    let jsdomScreenEl: HTMLDivElement | null = null;
+    let jsdomProjectorEl: HTMLDivElement | null = null;
+    let jsdomBetuahTvEl: HTMLDivElement | null = null;
     if (isJsdomRuntime) {
-      mountEngine();
-    } else {
-      // Paint GTA loading screen immediately BEFORE synchronous 3D world build runs (eliminates blank #0a1628 freeze)
-      stopTimer = startFixedIntroLoadingTimer((progress) => {
-        if (progress.ready) {
-          timerDone = true;
-          syncLoading();
-        } else {
-          syncLoading(progress);
+      // jsdom has no WebGL; mirror headless LabSceneEngine mount elements & instant transitions synchronously for tests
+      jsdomScreenEl = document.createElement('div');
+      jsdomScreenEl.style.width = '100%';
+      jsdomScreenEl.style.height = '100%';
+      jsdomProjectorEl = document.createElement('div');
+      jsdomProjectorEl.style.width = '800px';
+      jsdomProjectorEl.style.height = '450px';
+      jsdomBetuahTvEl = document.createElement('div');
+      jsdomBetuahTvEl.style.width = '800px';
+      jsdomBetuahTvEl.style.height = '450px';
+      el.appendChild(jsdomScreenEl);
+      el.appendChild(jsdomProjectorEl);
+      el.appendChild(jsdomBetuahTvEl);
+      setScreenMountEl(jsdomScreenEl);
+      setProjectorMountEl(jsdomProjectorEl);
+      setBetuahTvMountEl(jsdomBetuahTvEl);
+      setEngineInitError(null);
+
+      let prevMode = useLabStore.getState().interactionMode;
+      const unsubJsdom = useLabStore.subscribe((s) => {
+        const wasMode = prevMode;
+        prevMode = s.interactionMode;
+        if (s.interactionMode !== 'TRANSITIONING') return;
+        if (
+          wasMode === 'WORKSTATION' ||
+          wasMode === 'WHITEBOARD' ||
+          wasMode === 'LECTURER_SEAT' ||
+          wasMode === 'BETUAH_SEAT'
+        ) {
+          s.finishTransitionToRoaming();
+        } else if (s.focusedWorkstationId) {
+          s.finishTransitionToWorkstation();
+        } else if (s.whiteboardFocused) {
+          s.finishTransitionToWhiteboard();
+        } else if (s.lecturerSeated) {
+          s.finishTransitionToLecturerSeat();
+        } else if (s.betuahSeatPose) {
+          s.finishTransitionToBetuahSeat();
         }
       });
-      // Safety cap so a slow/stalled external model can never trap the loading screen at 97%
-      safetyTimeoutId = window.setTimeout(() => {
-        if (!preloadState.done) {
-          preloadState = { ...preloadState, done: true };
-          timerDone = true;
-          syncLoading();
+
+      const onJsdomKeyDown = (e: KeyboardEvent) => {
+        if (e.key.toLowerCase() !== 'e' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const activeEl = document.activeElement;
+        if (
+          activeEl instanceof HTMLElement &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.tagName === 'SELECT' ||
+            activeEl.isContentEditable)
+        ) {
+          return;
         }
-      }, 16000);
-      raf1 = window.requestAnimationFrame(() => {
-        raf2 = window.requestAnimationFrame(mountEngine);
-      });
+        const st = useLabStore.getState();
+        if (!st.projectorModalOpen && st.hoveredTarget?.part === 'PROJECTOR') {
+          e.preventDefault();
+          st.setProjectorModalOpen(true);
+        }
+      };
+      window.addEventListener('keydown', onJsdomKeyDown);
+
+      return () => {
+        cancelled = true;
+        unsubJsdom();
+        window.removeEventListener('keydown', onJsdomKeyDown);
+        jsdomScreenEl?.remove();
+        jsdomProjectorEl?.remove();
+        jsdomBetuahTvEl?.remove();
+        setScreenMountEl(null);
+        setProjectorMountEl(null);
+        setBetuahTvMountEl(null);
+        soundEngine.dispose();
+      };
     }
+
+    // Paint GTA loading screen immediately BEFORE dynamic 3D world build runs (eliminates blank #0a1628 freeze)
+    stopTimer = startFixedIntroLoadingTimer((progress) => {
+      if (progress.ready) {
+        timerDone = true;
+        syncLoading();
+      } else {
+        syncLoading(progress);
+      }
+    });
+    // Safety cap so a slow/stalled external model can never trap the loading screen at 97%
+    safetyTimeoutId = window.setTimeout(() => {
+      if (!preloadState.done) {
+        preloadState = { ...preloadState, done: true };
+        timerDone = true;
+        syncLoading();
+      }
+    }, 16000);
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        void mountEngine();
+      });
+    });
 
     return () => {
       cancelled = true;
@@ -937,16 +1057,24 @@ export function App() {
       {interactionMode === 'WORKSTATION' && focusedWorkstationId && (
         <WorkstationProvider pcId={focusedWorkstationId}>
           <WorkstationOperatorBar onBottomBarHeightChange={setOperatorBarHeightPx} />
-          <MobilePcKeyboard
-            bottomOffsetPx={Math.max(36, operatorBarHeightPx)}
-            onHeightChange={setMobileKeyboardHeightPx}
-          />
+          <Suspense fallback={null}>
+            <MobilePcKeyboard
+              bottomOffsetPx={Math.max(36, operatorBarHeightPx)}
+              onHeightChange={setMobileKeyboardHeightPx}
+            />
+          </Suspense>
           <PartitionQuestionPopup />
         </WorkstationProvider>
       )}
 
       {projectorMountEl && createPortal(<ProjectorScreenSurface />, projectorMountEl)}
-      {betuahTvMountEl && createPortal(<BetuahTvScreenSurface />, betuahTvMountEl)}
+      {betuahTvMountEl &&
+        createPortal(
+          <Suspense fallback={null}>
+            <BetuahTvScreenSurface />
+          </Suspense>,
+          betuahTvMountEl
+        )}
 
       {interactionMode === 'WHITEBOARD' && (
         <WhiteboardToolbar
@@ -956,44 +1084,54 @@ export function App() {
       )}
 
       <ProjectorControlModal />
-      <AcControlModal />
-      <ServerCiscoModal />
-      <ClubDjModal />
-      <BetuahCashierModal />
-      <BetuahFridgeModal />
-      <BetuahOrderSlipModal />
-      <BetuahTvControlModal />
-      <LecturerSeatBar />
-      <AttendanceBookModal />
-      <LecturerLaptopModal />
+      <Suspense fallback={null}>
+        <AcControlModal />
+        <ServerCiscoModal />
+        <ClubDjModal />
+        <BetuahCashierModal />
+        <BetuahFridgeModal />
+        <BetuahOrderSlipModal />
+        <BetuahTvControlModal />
+        <LecturerSeatBar />
+        <AttendanceBookModal />
+        <LecturerLaptopModal />
+      </Suspense>
 
       <MobileTouchControls
         onMove={handleMobileMove}
         onInteract={handleMobileInteract}
         onPunch={handleMobilePunch}
       />
-      <GtaMinimapHud getPlayerTelemetry={getPlayerMapTelemetry} />
+      <Suspense fallback={null}>
+        <GtaMinimapHud getPlayerTelemetry={getPlayerMapTelemetry} />
+      </Suspense>
       <PlayerHealthOverlay />
-      <PerfStatsOverlay
-        getPerfSnapshot={getPerfSnapshot}
-        onSetProfilerEnabled={handleSetPerfProfilerEnabled}
-        onForceScan={handleForcePerfScan}
-        onClearLogs={handleClearPerfLogs}
-      />
+      <Suspense fallback={null}>
+        <PerfStatsOverlay
+          getPerfSnapshot={getPerfSnapshot}
+          onSetProfilerEnabled={handleSetPerfProfilerEnabled}
+          onForceScan={handleForcePerfScan}
+          onClearLogs={handleClearPerfLogs}
+        />
+      </Suspense>
       <LabHud
         onRequestPointerLock={() => engineRef.current?.requestPointerLock()}
         onEatBetuahFood={() => engineRef.current?.eatHeldBetuahFood()}
         onTossBetuahFood={() => engineRef.current?.tossHeldBetuahFood()}
         onPlaceBetuahFood={() => engineRef.current?.placeOrDropHeldBetuahFood()}
       />
-      <LabChatPanel onBeforeOpen={handleBeforeChatOpen} />
-      <MobilePcRecommendationModal />
+      <Suspense fallback={null}>
+        <LabChatPanel onBeforeOpen={handleBeforeChatOpen} />
+        <MobilePcRecommendationModal />
+      </Suspense>
 
       <WorkstationProvider pcId={activePcId}>
-        <HardwareBenchPanel
-          open={hardwareModalOpen}
-          onClose={() => setHardwareModalOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <HardwareBenchPanel
+            open={hardwareModalOpen}
+            onClose={() => setHardwareModalOpen(false)}
+          />
+        </Suspense>
       </WorkstationProvider>
     </main>
   );

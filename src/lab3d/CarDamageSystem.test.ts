@@ -60,8 +60,12 @@ describe('CarDamageSystem', () => {
     expect(state.frontLeftLampBroken).toBe(true);
     expect(state.integrity).toBeLessThan(100);
 
+    const moderateHit = evaluateCarImpact(createInitialCarDamageState(), 10.8, 'FRONT', 0);
+    expect(moderateHit.applied).toBe(true);
+    expect(moderateHit.cabinDamage).toBe(0);
+
     const extremeHit = evaluateCarImpact(createInitialCarDamageState(), 25.0, 'FRONT', 0);
-    expect(extremeHit.cabinDamage).toBeLessThanOrEqual(8);
+    expect(extremeHit.cabinDamage).toBeLessThanOrEqual(4);
 
     // Repeated heavy frontal hits on right/center should break right lamp, crack windshield, and trigger hood smoke
     state = evaluateCarImpact(state, 12.5, 'FRONT', 0.45).nextState;

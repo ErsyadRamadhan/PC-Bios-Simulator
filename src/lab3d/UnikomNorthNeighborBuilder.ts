@@ -1533,16 +1533,16 @@ export function buildUnikomNorthNeighborBlock(
     const brace = addBox(group, 1.1, 0.04, 0.04, -49.25, SW_Y + 11.15, tz, darkMetalMat);
     brace.rotation.z = 0.42;
   }
-  // 2 compact split-AC outdoor condensers mounted 0.00m FLUSH on Floor 3 balcony wall (-51.33) with steel L-brackets
-  for (const acz of [-128.4, -131.6]) {
-    addBox(group, 0.32, 0.52, 0.72, -51.17, SW_Y + 10.65, acz, acBodyMat);
-    const acf = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.48)), acFrontMat);
-    acf.position.set(-51.005, SW_Y + 10.65, acz);
+  // 2 compact split-AC outdoor condensers mounted cleanly ABOVE Floor 3 concrete window sunhoods (y = 10.81..11.33, 0.00m FLUSH on wall -51.33, zero clipping!)
+  for (const acz of [-128.62, -130.82]) {
+    addBox(group, 0.32, 0.48, 0.72, -51.17, SW_Y + 11.09, acz, acBodyMat);
+    const acf = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.44)), acFrontMat);
+    acf.position.set(-51.005, SW_Y + 11.09, acz);
     acf.rotation.y = Math.PI / 2;
     group.add(acf);
     for (const bz of [acz - 0.24, acz + 0.24]) {
-      addBox(group, 0.34, 0.04, 0.04, -51.16, SW_Y + 10.37, bz, darkMetalMat);
-      addBox(group, 0.03, 0.22, 0.05, -51.315, SW_Y + 10.28, bz, darkMetalMat);
+      addBox(group, 0.32, 0.04, 0.05, -51.17, SW_Y + 10.83, bz, darkMetalMat);
+      addBox(group, 0.03, 0.16, 0.05, -51.315, SW_Y + 10.89, bz, darkMetalMat);
     }
   }
 

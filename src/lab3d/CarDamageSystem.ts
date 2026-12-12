@@ -131,8 +131,8 @@ export function evaluateCarImpact(
   }
 
   const cabinDamage =
-    absSpeed >= 10.5
-      ? Math.round(THREE.MathUtils.clamp((absSpeed - 9.5) * 0.55, 1, 8))
+    absSpeed >= 12.0
+      ? Math.round(THREE.MathUtils.clamp((absSpeed - 10.5) * 0.28, 1, 4))
       : 0;
 
   return {

@@ -6601,21 +6601,25 @@ export class LabSceneEngine {
     const car = this.activeCar;
     if (!car) return;
     const storeNow = useLabStore.getState();
-    if (storeNow.playerWasted) {
-      this.dismountCar();
-      return;
+    const isWasted = storeNow.playerWasted;
+
+    // When WASTED inside a car, keep the driver inside the cabin (do NOT eject onto the road)
+    // and smoothly brake the wrecked vehicle to a halt until the player respawns.
+    let throttle = 0;
+    let steer = 0;
+    let boost = false;
+    let handbrake = isWasted;
+    if (!isWasted) {
+      throttle = this.virtualForward;
+      steer = -this.virtualStrafe;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle += 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) throttle -= 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) steer += 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) steer -= 1;
+      boost =
+        this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint;
+      handbrake = this.keys.has('Space');
     }
-
-    let throttle = this.virtualForward;
-    let steer = -this.virtualStrafe;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle += 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) throttle -= 1;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) steer += 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) steer -= 1;
-
-    const boost =
-      this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint;
-    const handbrake = this.keys.has('Space');
 
     const step = stepCarPhysics(
       car.physics,
@@ -7384,7 +7388,7 @@ export class LabSceneEngine {
       this.lastTppEffectiveDist = camResult.effectiveDistance;
     }
 
-    soundEngine.updateCarEngine(true, speedRatio, step.boosting);
+    soundEngine.updateCarEngine(!isWasted, isWasted ? 0 : speedRatio, !isWasted && step.boosting);
 
     const carIntegrity = car.visual.getDamageState().integrity;
     const hudSig = `CAR|${car.variant}|${step.speedKmh}|${step.boosting ? 1 : 0}|${step.gear}|${carIntegrity}`;
@@ -10899,20 +10903,19 @@ export class LabSceneEngine {
       if (this.activeBike) {
         this.dismountMotorcycle({ immediate: true });
       }
-      if (this.activeCar) {
-        this.dismountCar();
-      }
       soundEngine.playWastedSound();
-      this.triggerVehicleRagdoll({
-        impactVelX: validation.dirX * 3.1,
-        impactVelZ: validation.dirZ * 3.1,
-        speed: 4.5,
-        isCar: false,
-        vehicleX: payload.attacker_pos.x,
-        vehicleZ: payload.attacker_pos.z,
-        pushOutX: this.playerPos.x,
-        pushOutZ: this.playerPos.z,
-      });
+      if (!this.activeCar) {
+        this.triggerVehicleRagdoll({
+          impactVelX: validation.dirX * 3.1,
+          impactVelZ: validation.dirZ * 3.1,
+          speed: 4.5,
+          isCar: false,
+          vehicleX: payload.attacker_pos.x,
+          vehicleZ: payload.attacker_pos.z,
+          pushOutX: this.playerPos.x,
+          pushOutZ: this.playerPos.z,
+        });
+      }
     } else if (!this.activeBike && lab.interactionMode === 'ROAMING') {
       const knockStrength = validation.isHeavy ? 5.2 : 2.8;
       this.meleeKnockVelX = validation.dirX * knockStrength;

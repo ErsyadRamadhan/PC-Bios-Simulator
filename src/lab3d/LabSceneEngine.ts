@@ -30,6 +30,7 @@ import {
   type BetuahFoodItemId,
   type BetuahSeatPose,
   type InteractablePart,
+  type KostBedPose,
   type PlacedBetuahFoodItem,
 } from '../store/useLabStore';
 import {
@@ -49,6 +50,7 @@ import {
   PLAYER_RADIUS,
   ROOM_DEPTH,
   SPAWN_POSE,
+  findNearestKostNspBed,
   findOverlappingParkedCarColliderIds,
   findSafeDismountPosition,
   getClimbableSurfaceY,
@@ -331,6 +333,7 @@ const PART_PRIORITY: Record<InteractablePart, number> = {
   PARKED_MOTORCYCLE: 2,
   PARKED_CAR: 2,
   CAMPUS_NPC: 2,
+  KOST_BED: 4,
   MONITOR: 5,
   WHITEBOARD: 5,
   TOWER: 6,
@@ -570,6 +573,8 @@ function buildRoomInteractableHint(
         ? `Kursi sudah diduduki ${occ.username} (tidak bisa duduk di situ)`
         : '[Klik / E] Duduk di Kursi';
     }
+    case 'KOST_BED':
+      return '[Klik / E] Tidur di Kasur';
     case 'BETUAH_ORDER_PAD':
       return lab.heldBetuahOrderSlip
         ? '[Klik / E] Buka & Edit Kertas Pesanan Bergaris'
@@ -1031,6 +1036,9 @@ export class LabSceneEngine {
   private readonly lastBikeHitReceivedByRider = new Map<string, number>();
   private hoveredNpcId: string | null = null;
   private lastNotifiedEmote: PlayerEmoteId | null = null;
+  private hoveredKostBedPose: KostBedPose | null = null;
+  private lastKostBedPose: KostBedPose | null = null;
+  private kostSleepHealAccumSec = 0;
 
   // Camera transition state
   private transition: {
@@ -1042,7 +1050,9 @@ export class LabSceneEngine {
       | 'TO_LECTURER'
       | 'FROM_LECTURER'
       | 'TO_BETUAH_SEAT'
-      | 'FROM_BETUAH_SEAT';
+      | 'FROM_BETUAH_SEAT'
+      | 'TO_KOST_SLEEP'
+      | 'FROM_KOST_SLEEP';
     pcId: WorkstationId | null;
     startTime: number;
     durationMs: number;
@@ -2078,6 +2088,10 @@ export class LabSceneEngine {
           this.beginTransitionToBetuahSeat(labState.betuahSeatPose);
         } else if (!labState.betuahSeatPose && prevMode === 'BETUAH_SEAT') {
           this.beginTransitionFromBetuahSeat();
+        } else if (labState.kostBedPose && prevMode !== 'KOST_SLEEP') {
+          this.beginTransitionToKostSleep(labState.kostBedPose);
+        } else if (!labState.kostBedPose && prevMode === 'KOST_SLEEP') {
+          this.beginTransitionFromKostSleep();
         }
       }
 
@@ -2929,6 +2943,121 @@ export class LabSceneEngine {
     };
   }
 
+  private beginTransitionToKostSleep(pose: KostBedPose): void {
+    this.keys.clear();
+    this.clearVirtualMove();
+    this.dragLookActive = false;
+    this.dragLookPointerId = null;
+    this.container.style.cursor = '';
+    this.kostSleepHealAccumSec = 0;
+
+    this.savedRoomPose = {
+      pos: this.playerPos.clone(),
+      yaw: this.yaw,
+      pitch: this.pitch,
+    };
+    this.lastKostBedPose = pose;
+
+    const targetPitch = 0.48;
+    const toPos = new THREE.Vector3(pose.pillowX, pose.pillowY, pose.pillowZ);
+    const toQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(targetPitch, pose.yaw, 0, 'YXZ')
+    );
+
+    this.yaw = pose.yaw;
+    this.pitch = targetPitch;
+    this.playerPos.copy(toPos);
+
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: pose.x, y: pose.y, z: pose.z },
+      rotation: { yaw: pose.yaw, pitch: targetPitch },
+      animation_state: 'sleeping',
+      seated_pc_id: null,
+    });
+
+    const roamingFov = this.getResponsiveRoamingFov();
+    if (!this.webglRenderer) {
+      this.camera.position.copy(toPos);
+      this.camera.quaternion.copy(toQuat);
+      this.camera.fov = roamingFov;
+      this.camera.updateProjectionMatrix();
+      useLabStore.getState().finishTransitionToKostSleep();
+      return;
+    }
+
+    this.transition = {
+      kind: 'TO_KOST_SLEEP',
+      pcId: null,
+      startTime: performance.now(),
+      durationMs: 360,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      fromFov: this.camera.fov,
+      toPos,
+      toQuat,
+      toFov: roamingFov,
+    };
+  }
+
+  private beginTransitionFromKostSleep(): void {
+    this.keys.clear();
+    this.clearVirtualMove();
+    this.dragLookActive = false;
+    this.dragLookPointerId = null;
+    this.container.style.cursor = '';
+    this.kostSleepHealAccumSec = 0;
+
+    const bed = this.lastKostBedPose;
+    const savedValid =
+      bed !== null &&
+      Number.isFinite(this.savedRoomPose.pos.x) &&
+      Math.hypot(this.savedRoomPose.pos.x - bed.x, this.savedRoomPose.pos.z - bed.z) <= 3.5;
+    const toPos = savedValid
+      ? this.savedRoomPose.pos.clone()
+      : bed
+        ? new THREE.Vector3(bed.wakeX, bed.wakeY, bed.wakeZ)
+        : this.savedRoomPose.pos.clone();
+    const wakeYaw = savedValid ? this.savedRoomPose.yaw : (bed?.wakeYaw ?? this.yaw);
+    const wakePitch = -0.04;
+    const toQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(wakePitch, wakeYaw, 0, 'YXZ')
+    );
+
+    this.yaw = wakeYaw;
+    this.pitch = wakePitch;
+    this.playerPos.copy(toPos);
+
+    multiplayerService.forceBroadcastPlayerState({
+      position: { x: toPos.x, y: toPos.y, z: toPos.z },
+      rotation: { yaw: wakeYaw, pitch: wakePitch },
+      animation_state: 'idle',
+      seated_pc_id: null,
+    });
+
+    const roamingFov = this.getResponsiveRoamingFov();
+    if (!this.webglRenderer) {
+      this.camera.position.copy(toPos);
+      this.camera.quaternion.copy(toQuat);
+      this.camera.fov = roamingFov;
+      this.camera.updateProjectionMatrix();
+      useLabStore.getState().finishTransitionToRoaming();
+      return;
+    }
+
+    this.transition = {
+      kind: 'FROM_KOST_SLEEP',
+      pcId: null,
+      startTime: performance.now(),
+      durationMs: 280,
+      fromPos: this.camera.position.clone(),
+      fromQuat: this.camera.quaternion.clone(),
+      fromFov: this.camera.fov,
+      toPos,
+      toQuat,
+      toFov: roamingFov,
+    };
+  }
+
   private beginTransitionToWorkstation(pcId: WorkstationId): void {
     this.keys.clear();
     this.clearVirtualMove();
@@ -3186,7 +3315,13 @@ export class LabSceneEngine {
     this.camera.aspect = aspect;
     const lab = useLabStore.getState();
     if (!this.transition && !this.focusTransition && !this.isFlatFocusActive) {
-      if (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT' || lab.interactionMode === 'START' || lab.interactionMode === 'PAUSED') {
+      if (
+        lab.interactionMode === 'ROAMING' ||
+        lab.interactionMode === 'BETUAH_SEAT' ||
+        lab.interactionMode === 'KOST_SLEEP' ||
+        lab.interactionMode === 'START' ||
+        lab.interactionMode === 'PAUSED'
+      ) {
         this.camera.fov = computeResponsiveFov(ROAMING_FOV, aspect, 64);
       } else if (lab.interactionMode === 'WORKSTATION') {
         this.camera.fov = computeResponsiveFov(OPERATOR_FOV, aspect, 56);
@@ -3240,7 +3375,9 @@ export class LabSceneEngine {
       lecturerModal,
     } = useLabStore.getState();
     if (
-      (interactionMode !== 'ROAMING' && interactionMode !== 'BETUAH_SEAT') ||
+      (interactionMode !== 'ROAMING' &&
+        interactionMode !== 'BETUAH_SEAT' &&
+        interactionMode !== 'KOST_SLEEP') ||
       !pointerLocked ||
       hardwareModalOpen ||
       locatorOpen ||
@@ -3265,7 +3402,12 @@ export class LabSceneEngine {
 
   private onContainerContextMenu = (e: MouseEvent) => {
     const mode = useLabStore.getState().interactionMode;
-    if (mode === 'WHITEBOARD' || mode === 'ROAMING' || mode === 'BETUAH_SEAT') {
+    if (
+      mode === 'WHITEBOARD' ||
+      mode === 'ROAMING' ||
+      mode === 'BETUAH_SEAT' ||
+      mode === 'KOST_SLEEP'
+    ) {
       e.preventDefault();
     }
   };
@@ -3324,7 +3466,9 @@ export class LabSceneEngine {
 
     // Roaming or Betuah Seat mode: lock pointer on mouse, or multi-touch drag-look + tap-to-interact on touch
     if (
-      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
+      (lab.interactionMode === 'ROAMING' ||
+        lab.interactionMode === 'BETUAH_SEAT' ||
+        lab.interactionMode === 'KOST_SLEEP') &&
       !lab.locatorOpen &&
       !lab.hardwareModalOpen &&
       !lab.projectorModalOpen &&
@@ -3489,7 +3633,9 @@ export class LabSceneEngine {
     if (
       this.dragLookActive &&
       (this.dragLookPointerId === null || e.pointerId === this.dragLookPointerId) &&
-      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
+      (lab.interactionMode === 'ROAMING' ||
+        lab.interactionMode === 'BETUAH_SEAT' ||
+        lab.interactionMode === 'KOST_SLEEP') &&
       !lab.pointerLocked &&
       !lab.locatorOpen &&
       !lab.hardwareModalOpen &&
@@ -4113,6 +4259,12 @@ export class LabSceneEngine {
       lab.sitAtBetuahChair(this.hoveredBetuahSeatPose);
       return;
     }
+    if (part === 'KOST_BED') {
+      if (!this.hoveredKostBedPose) return;
+      soundEngine.playKeyPress();
+      lab.lieOnKostBed(this.hoveredKostBedPose);
+      return;
+    }
     if (part === 'BETUAH_ORDER_PAD') {
       soundEngine.playKeyPress();
       this.exitPointerLock();
@@ -4324,7 +4476,9 @@ export class LabSceneEngine {
     // 2. Third-Person Camera zoom in/out with mouse wheel
     if (
       lab.cameraMode === 'TPP' &&
-      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')
+      (lab.interactionMode === 'ROAMING' ||
+        lab.interactionMode === 'BETUAH_SEAT' ||
+        lab.interactionMode === 'KOST_SLEEP')
     ) {
       e.preventDefault();
       const zoomDelta = e.deltaY > 0 ? 0.25 : -0.25;
@@ -4360,7 +4514,9 @@ export class LabSceneEngine {
       !e.ctrlKey &&
       !e.metaKey &&
       !e.altKey &&
-      (lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT')
+      (lab.interactionMode === 'ROAMING' ||
+        lab.interactionMode === 'BETUAH_SEAT' ||
+        lab.interactionMode === 'KOST_SLEEP')
     ) {
       e.preventDefault();
       soundEngine.playKeyPress();
@@ -4527,6 +4683,27 @@ export class LabSceneEngine {
         e.preventDefault();
         soundEngine.playKeyPress();
         lab.leaveBetuahSeat();
+      }
+      return;
+    }
+
+    if (lab.interactionMode === 'KOST_SLEEP') {
+      if (inTextInput) return;
+      if (
+        code === 'KeyE' ||
+        code === 'Space' ||
+        code === 'KeyW' ||
+        code === 'KeyA' ||
+        code === 'KeyS' ||
+        code === 'KeyD' ||
+        code === 'ArrowUp' ||
+        code === 'ArrowDown' ||
+        code === 'ArrowLeft' ||
+        code === 'ArrowRight'
+      ) {
+        e.preventDefault();
+        soundEngine.playKeyPress();
+        lab.leaveKostBed();
       }
       return;
     }
@@ -5890,7 +6067,11 @@ export class LabSceneEngine {
     // Skip all Lab & Kampus Dago interactable raycasts when strictly out on Jl. Dipati Ukur
     if (this.isOutsideKampusDago && this.playerPos.x < -28.0) {
       storeNow.setNearExitPortal(false);
-      if (this.tryHoverNearbyMotorcycle(storeNow) || this.tryHoverNearbyCar(storeNow)) {
+      if (
+        this.tryHoverNearbyKostBed(storeNow) ||
+        this.tryHoverNearbyMotorcycle(storeNow) ||
+        this.tryHoverNearbyCar(storeNow)
+      ) {
         return;
       }
       storeNow.setHoveredTarget(null);
@@ -6044,6 +6225,37 @@ export class LabSceneEngine {
       this.hoveredNpcId = null;
       useLabStore.getState().setHoveredTarget(null);
     }
+  }
+
+  private tryHoverNearbyKostBed(storeNow: ReturnType<typeof useLabStore.getState>): boolean {
+    if (
+      this.activeCar ||
+      this.activeBike ||
+      storeNow.playerWasted ||
+      this.ragdollTimerSec > 0 ||
+      storeNow.activeLocation !== 'LAB'
+    ) {
+      this.hoveredKostBedPose = null;
+      return false;
+    }
+    const bed = findNearestKostNspBed(
+      this.playerPos.x,
+      this.playerPos.y - PLAYER_EYE_HEIGHT,
+      this.playerPos.z,
+      1.65
+    );
+    if (!bed) {
+      this.hoveredKostBedPose = null;
+      return false;
+    }
+    this.hoveredKostBedPose = bed;
+    const roomLabel = String(bed.roomNumber).padStart(2, '0');
+    storeNow.setHoveredTarget({
+      pcId: null,
+      part: 'KOST_BED',
+      actionHint: `[Klik / E] Tidur di Kasur (Kamar ${roomLabel})`,
+    });
+    return true;
   }
 
   private tryHoverNearbyNpc(storeNow: ReturnType<typeof useLabStore.getState>): boolean {
@@ -8831,6 +9043,8 @@ export class LabSceneEngine {
         useLabStore.getState().finishTransitionToLecturerSeat();
       } else if (done.kind === 'TO_BETUAH_SEAT') {
         useLabStore.getState().finishTransitionToBetuahSeat();
+      } else if (done.kind === 'TO_KOST_SLEEP') {
+        useLabStore.getState().finishTransitionToKostSleep();
       } else {
         useLabStore.getState().finishTransitionToRoaming();
       }
@@ -9237,6 +9451,57 @@ export class LabSceneEngine {
         this.lastTppShowLocalAvatar = camResult.shouldShowLocalAvatar;
         this.lastTppHideFpViewmodel = camResult.shouldHideFirstPersonViewmodel;
         this.lastTppEffectiveDist = camResult.effectiveDistance;
+      } else if (lab.interactionMode === 'KOST_SLEEP' && lab.kostBedPose) {
+        const pose = lab.kostBedPose;
+        const nowSec = nowMs * 0.001;
+        const breath = Math.sin(nowSec * 1.45) * 0.012;
+        const breathRoll = Math.sin(nowSec * 1.45) * 0.008;
+        if (lab.cameraMode === 'FPS') {
+          this.pitch = THREE.MathUtils.clamp(this.pitch, -0.12, 1.18);
+          this.camera.position.set(pose.pillowX, pose.pillowY + breath, pose.pillowZ);
+          this.camera.rotation.set(this.pitch, this.yaw, breathRoll, 'YXZ');
+          this.lastTppShowLocalAvatar = false;
+          this.lastTppHideFpViewmodel = true;
+          this.lastTppEffectiveDist = 0;
+        } else {
+          this.tppAnchorScratch.set(pose.x, pose.y + 0.55, pose.z);
+          const camResult = this.tppCamera.update({
+            anchorPos: this.tppAnchorScratch,
+            yaw: this.yaw,
+            pitch: this.pitch,
+            roll: 0,
+            cameraMode: lab.cameraMode,
+            tppDistance: lab.tppDistance,
+            tppHeight: lab.tppHeight,
+            tppSmoothness: lab.tppSmoothness,
+            dtSec,
+            collision: {
+              location: lab.activeLocation,
+              playerInLabRoom: lab.playerInLabRoom,
+              glassDoorOpen: lab.glassDoorOpen,
+              courtyardWcDoorsOpen: lab.courtyardWcDoorsOpen,
+              betuahFloor: lab.betuahFloor,
+              betuahInClub: lab.betuahInClub,
+              betuahWcDoorOpen: lab.betuahWcDoorOpen,
+              betuahClubDoorOpen: lab.betuahClubDoorOpen,
+            },
+          });
+          this.camera.position.copy(camResult.position);
+          this.camera.rotation.set(camResult.pitch, camResult.yaw, camResult.roll, 'YXZ');
+          this.lastTppShowLocalAvatar = camResult.shouldShowLocalAvatar;
+          this.lastTppHideFpViewmodel = true;
+          this.lastTppEffectiveDist = camResult.effectiveDistance;
+        }
+        // Passive health recovery while resting on Kost bed (+12 HP/sec)
+        if (lab.playerHealth < lab.playerMaxHealth && !lab.playerWasted) {
+          this.kostSleepHealAccumSec += dtSec;
+          while (this.kostSleepHealAccumSec >= 0.5) {
+            this.kostSleepHealAccumSec -= 0.5;
+            lab.healPlayer(6);
+          }
+        } else {
+          this.kostSleepHealAccumSec = 0;
+        }
       } else if (lab.interactionMode === 'WORKSTATION' && this.focusTransition) {
         this.lastTppShowLocalAvatar = false;
         this.lastTppHideFpViewmodel = false;
@@ -9417,7 +9682,8 @@ export class LabSceneEngine {
         lab.interactionMode === 'WORKSTATION' ||
         lab.interactionMode === 'WHITEBOARD' ||
         lab.interactionMode === 'LECTURER_SEAT' ||
-        lab.interactionMode === 'BETUAH_SEAT'
+        lab.interactionMode === 'BETUAH_SEAT' ||
+        lab.interactionMode === 'KOST_SLEEP'
       ) {
         const isMoving =
           lab.interactionMode === 'ROAMING' &&
@@ -9437,6 +9703,8 @@ export class LabSceneEngine {
         const animation_state =
           ridingBikeNow
             ? 'seated'
+            : lab.interactionMode === 'KOST_SLEEP'
+            ? 'sleeping'
             : lab.interactionMode === 'WORKSTATION'
             ? lab.isSpectating
               ? 'idle'
@@ -9452,9 +9720,16 @@ export class LabSceneEngine {
             : 'idle';
 
         const seatedOnBetuah = lab.interactionMode === 'BETUAH_SEAT' && lab.betuahSeatPose !== null;
+        const sleepingOnKostBed = lab.interactionMode === 'KOST_SLEEP' && lab.kostBedPose !== null;
         const seatedAtLecturer = lab.interactionMode === 'LECTURER_SEAT';
         const broadcastPos =
-          seatedOnBetuah && lab.betuahSeatPose
+          sleepingOnKostBed && lab.kostBedPose
+            ? {
+                x: lab.kostBedPose.x,
+                y: lab.kostBedPose.y,
+                z: lab.kostBedPose.z,
+              }
+            : seatedOnBetuah && lab.betuahSeatPose
             ? {
                 x: lab.betuahSeatPose.x,
                 y: lab.betuahSeatPose.y,
@@ -9474,6 +9749,8 @@ export class LabSceneEngine {
         const broadcastYaw =
           ridingBikeNow
             ? ridingBikeNow.physics.yaw
+            : sleepingOnKostBed && lab.kostBedPose
+            ? lab.kostBedPose.yaw
             : seatedOnBetuah && lab.betuahSeatPose
             ? lab.betuahSeatPose.yaw
             : seatedAtLecturer
@@ -9594,7 +9871,9 @@ export class LabSceneEngine {
           !lab.playerWasted &&
           !(this.ragdollTimerSec > 0 && !ridingBikeNow);
         const showLocalChar =
-          ((lab.interactionMode === 'ROAMING' || lab.interactionMode === 'BETUAH_SEAT') &&
+          ((lab.interactionMode === 'ROAMING' ||
+            lab.interactionMode === 'BETUAH_SEAT' ||
+            lab.interactionMode === 'KOST_SLEEP') &&
             this.lastTppShowLocalAvatar) ||
           showLocalFppHeadless;
         const localFppArmMask: LocalAvatarArmMask = !showLocalFppHeadless
@@ -9610,6 +9889,8 @@ export class LabSceneEngine {
                 : 'full';
         const localCharFloorY = ridingBikeNow
           ? ridingBikeNow.groundY
+          : sleepingOnKostBed && lab.kostBedPose
+          ? lab.kostBedPose.y
           : seatedOnBetuah && lab.betuahSeatPose
           ? computeAvatarFloorY(lab.betuahSeatPose.y, 'seated', null)
           : this.playerPos.y - PLAYER_EYE_HEIGHT + this.jumpOffsetY;
@@ -10898,6 +11179,8 @@ export class LabSceneEngine {
     if (postLab.playerWasted) {
       if (lab.interactionMode === 'BETUAH_SEAT') {
         lab.leaveBetuahSeat();
+      } else if (lab.interactionMode === 'KOST_SLEEP') {
+        lab.leaveKostBed();
       }
       if (this.activeBike) {
         this.dismountMotorcycle({ immediate: true });

@@ -42,6 +42,7 @@ export function computeAvatarFloorY(
   anim: AnimationState,
   seatedPcId: WorkstationId | null
 ): number {
+  if (anim === 'sleeping') return posY;
   const eyeOffset = anim === 'seated' && !seatedPcId ? BETUAH_SEATED_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
   const raw = posY - eyeOffset;
   if (raw >= LAB_FLOOR_Y - 0.08 && raw <= LAB_FLOOR_Y + 0.14) return LAB_FLOOR_Y; // Sunken Lab / Lecturer chair (-0.50m)
@@ -289,7 +290,7 @@ export interface LocalAvatarUpdateParams {
 interface VariantAssetUrls {
   modelUrl: string;
   targetHeight: number;
-  clips: Record<Exclude<AnimationState, 'seated'>, string>;
+  clips: Record<Exclude<AnimationState, 'seated' | 'sleeping'>, string>;
 }
 
 interface PreparedAvatarTemplate {
@@ -1153,6 +1154,7 @@ export class RemoteAvatarManager {
     const extractFirstClip = (gltf: GLTF, fallbackName: string): THREE.AnimationClip =>
       gltf.animations[0] ?? new THREE.AnimationClip(fallbackName, 1, []);
 
+    const idleClip = sanitizeRpmClip(extractFirstClip(idleGltf, `${variant}_idle`), restHipsY);
     const prepared: PreparedAvatarTemplate = {
       variant,
       scene: templateScene,
@@ -1160,11 +1162,12 @@ export class RemoteAvatarManager {
       groundOffsetY,
       restHipsY,
       clips: {
-        idle: sanitizeRpmClip(extractFirstClip(idleGltf, `${variant}_idle`), restHipsY),
+        idle: idleClip,
         walk: sanitizeRpmClip(extractFirstClip(walkGltf, `${variant}_walk`), restHipsY),
         sprint: sanitizeRpmClip(extractFirstClip(sprintGltf, `${variant}_sprint`), restHipsY),
         whiteboard: sanitizeRpmClip(extractFirstClip(wbGltf, `${variant}_whiteboard`), restHipsY),
         seated: createSeatedTypingClip(restHipsY, variant),
+        sleeping: idleClip,
       },
     };
 
@@ -1270,6 +1273,7 @@ export class RemoteAvatarManager {
       sprint: mixer.clipAction(template.clips.sprint),
       seated: mixer.clipAction(template.clips.seated),
       whiteboard: mixer.clipAction(template.clips.whiteboard),
+      sleeping: mixer.clipAction(template.clips.idle),
     };
 
     const initialState = entry.animationState;
@@ -2472,6 +2476,26 @@ export class RemoteAvatarManager {
         const danceHalf = Math.sin(t * 3.6);
         const danceBounce = Math.abs(danceGroove);
 
+        const isSleeping = entry.animationState === 'sleeping';
+        if (isSleeping) {
+          if (rigged.activeState !== 'idle') {
+            rigged.actions[rigged.activeState]?.fadeOut(0.12);
+            rigged.actions.idle?.reset().fadeIn(0.12).play();
+            rigged.activeState = 'idle';
+          }
+          rigged.mixer.update(clampedDt * 0.25);
+          const breath = Math.sin(t * 1.45);
+          entry.bodyGroup.position.set(0, 0.11 + breath * 0.008, -0.8);
+          entry.bodyGroup.rotation.set(Math.PI / 2, 0, 0);
+          const { bones } = rigged;
+          if (bones.spine1) bones.spine1.rotation.set(breath * 0.025, 0, 0);
+          if (bones.spine2) bones.spine2.rotation.set(breath * 0.02, 0, 0);
+          if (bones.head) bones.head.rotation.set(0.06, 0.08, 0.05);
+          if (bones.leftArm) bones.leftArm.rotation.set(0.08, 0, -0.14);
+          if (bones.rightArm) bones.rightArm.rotation.set(0.08, 0, 0.14);
+          return;
+        }
+
         const ragdollActive = Boolean(ragdoll?.active && !isSeated);
         if (ragdollActive && ragdoll) {
           const sp = entry.ragdollSpring;
@@ -3317,7 +3341,16 @@ export class RemoteAvatarManager {
       entry.bodyGroup.rotation.y *= 1 - alpha;
 
       // Fallback rig faces -Z, so +X rotation swings downward limbs forward (-Z) and up (+Y)
-      if (ragdoll?.active && !isSeated) {
+      if (entry.animationState === 'sleeping') {
+        entry.animPhase += clampedDt * 1.45;
+        const breath = Math.sin(entry.animPhase);
+        entry.bodyGroup.position.set(0, 0.11 + breath * 0.008, -0.8);
+        entry.bodyGroup.rotation.set(Math.PI / 2, 0, 0);
+        fallback.leftArm.rotation.set(0.08, 0, -0.12);
+        fallback.rightArm.rotation.set(0.08, 0, 0.12);
+        fallback.leftLeg.rotation.set(0.04, 0, 0.04);
+        fallback.rightLeg.rotation.set(0.04, 0, -0.04);
+      } else if (ragdoll?.active && !isSeated) {
         const sp = entry.ragdollSpring;
         sp.activeTime += clampedDt;
         const standUp = THREE.MathUtils.clamp(ragdoll.standUpBlend, 0, 1);
@@ -3486,7 +3519,7 @@ export class RemoteAvatarManager {
         fallback.rightArm.rotation.x *= 1 - alpha;
         fallback.leftLeg.rotation.x *= 1 - alpha;
         fallback.rightLeg.rotation.x *= 1 - alpha;
-        entry.bodyGroup.rotation.x *= 1 - alpha;
+        entry.bodyGroup.rotation.x = 0;
         entry.bodyGroup.position.y += Math.sin(entry.animPhase) * 0.004;
       }
 

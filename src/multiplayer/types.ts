@@ -12,7 +12,7 @@ import type { BetuahFanId, WhiteboardTool } from '../store/useLabStore';
 import type { BetuahTvMode } from '../lab3d/betuahTvChannels';
 import type { WorkstationId } from '../store/workstationRegistry';
 
-export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard';
+export type AnimationState = 'idle' | 'walk' | 'sprint' | 'seated' | 'whiteboard' | 'sleeping';
 
 export type PunchComboStep = 0 | 1 | 2;
 

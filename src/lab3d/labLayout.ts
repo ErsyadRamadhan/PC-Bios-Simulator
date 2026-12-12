@@ -7,6 +7,7 @@ import {
 } from './BandungRoadNetwork';
 import { isOnAkhbarGadaiLot } from './akhbarToGadaiLayout';
 import {
+  KOST_NSP_BED_POSES_SX,
   KOST_NSP_L2_COLLIDERS_SX,
   KOST_NSP_L3_COLLIDERS_SX,
   KOST_NSP_PLAN,
@@ -750,6 +751,85 @@ export function getKostNspSpawnPoseForPlayer(
 ): KostNspSpawnPose {
   const idx = selectKostRoomIndexForPlayer(playerId, occupiedRoomNumbers);
   return KOST_NSP_SPAWN_POSES[idx] ?? KOST_NSP_SPAWN_POSES[0];
+}
+
+export interface KostBedPose {
+  readonly roomNumber: number;
+  readonly storey: 0 | 1;
+  readonly floorY: number;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  /** World-space mattress center X, top Y, center Z (avatar root & TPP orbit anchor) */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** World-space pillow eye position for FPP lying-down view */
+  readonly pillowX: number;
+  readonly pillowY: number;
+  readonly pillowZ: number;
+  /** Yaw facing from pillow toward the foot of the bed */
+  readonly yaw: number;
+  /** Safe standing wake-up pose inside the same room */
+  readonly wakeX: number;
+  readonly wakeY: number;
+  readonly wakeZ: number;
+  readonly wakeYaw: number;
+}
+
+/**
+ * World-space interactive sleep poses for all 22 beds in Kost Premium NSP (Lantai 2: 01-11, Lantai 3: 12-22).
+ */
+export const KOST_NSP_BED_POSES: readonly KostBedPose[] = KOST_NSP_BED_POSES_SX.map((b) => {
+  const floorY = COURTYARD_UPPER_Y + 0.08 + b.floorOffset;
+  const mattressTopY = floorY + 0.5;
+  return {
+    roomNumber: b.roomNumber,
+    storey: b.storey,
+    floorY,
+    minX: b.minSx + DIPATI_UKUR_SHIFT_X,
+    maxX: b.maxSx + DIPATI_UKUR_SHIFT_X,
+    minZ: b.minZ,
+    maxZ: b.maxZ,
+    x: b.centerSx + DIPATI_UKUR_SHIFT_X,
+    y: mattressTopY,
+    z: b.centerZ,
+    pillowX: b.pillowSx + DIPATI_UKUR_SHIFT_X,
+    pillowY: mattressTopY + 0.24,
+    pillowZ: b.pillowZ,
+    yaw: b.yaw,
+    wakeX: b.wakeSx + DIPATI_UKUR_SHIFT_X,
+    wakeY: floorY + PLAYER_EYE_HEIGHT,
+    wakeZ: b.wakeZ,
+    wakeYaw: b.wakeYaw,
+  };
+});
+
+/**
+ * Finds the nearest Kost Premium NSP bed within `maxEdgeDist` meters horizontally on the same storey
+ * (`|groundY - bed.floorY| <= 1.25`), returning `null` when outside Kost NSP or on a different floor.
+ */
+export function findNearestKostNspBed(
+  worldX: number,
+  groundY: number,
+  worldZ: number,
+  maxEdgeDist = 1.65
+): KostBedPose | null {
+  let best: KostBedPose | null = null;
+  let bestDistSq = maxEdgeDist * maxEdgeDist;
+  for (let i = 0; i < KOST_NSP_BED_POSES.length; i += 1) {
+    const bed = KOST_NSP_BED_POSES[i];
+    if (Math.abs(groundY - bed.floorY) > 1.25) continue;
+    const dx = Math.max(bed.minX - worldX, 0, worldX - bed.maxX);
+    const dz = Math.max(bed.minZ - worldZ, 0, worldZ - bed.maxZ);
+    const dSq = dx * dx + dz * dz;
+    if (dSq <= bestDistSq) {
+      bestDistSq = dSq;
+      best = bed;
+    }
+  }
+  return best;
 }
 
 export const KOST_NSP_L2_COLLIDERS: readonly AabbCollider2D[] = KOST_NSP_L2_COLLIDERS_SX.map((c) => ({

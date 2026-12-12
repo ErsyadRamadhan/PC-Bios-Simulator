@@ -1251,7 +1251,9 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   });
 
   const visible =
-    (interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
+    (interactionMode === 'ROAMING' ||
+      interactionMode === 'BETUAH_SEAT' ||
+      interactionMode === 'KOST_SLEEP') &&
     !playerWasted &&
     !locatorOpen &&
     !chatOpen &&

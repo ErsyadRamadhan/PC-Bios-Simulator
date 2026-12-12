@@ -254,6 +254,74 @@ function buildAllKostNspRooms(): readonly KostNspRoomDef[] {
 /** All 22 accessible Kost Premium NSP rooms across Lantai 2 (01-11) & Lantai 3 (12-22). */
 export const KOST_NSP_ROOMS: readonly KostNspRoomDef[] = buildAllKostNspRooms();
 
+export interface KostNspBedPoseSx {
+  readonly roomNumber: number;
+  readonly storey: 0 | 1;
+  readonly floorOffset: number;
+  readonly minSx: number;
+  readonly maxSx: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly centerSx: number;
+  readonly centerZ: number;
+  readonly pillowSx: number;
+  readonly pillowZ: number;
+  /** Yaw facing from pillow toward the foot of the bed (matches Three.js camera & avatar yaw). */
+  readonly yaw: number;
+  /** Safe standing wake-up fallback inside the same room (clear of bed collider). */
+  readonly wakeSx: number;
+  readonly wakeZ: number;
+  readonly wakeYaw: number;
+}
+
+/**
+ * Exact supine bed sleep poses for all 22 Kost Premium NSP rooms, matching KostNspBuilder's
+ * headboard/pillow/blanket orientation 1:1.
+ */
+export const KOST_NSP_BED_POSES_SX: readonly KostNspBedPoseSx[] = KOST_NSP_ROOMS.map((r) => {
+  const B = r.bed;
+  const bedW = B.maxSx - B.minSx;
+  const bedD = B.maxZ - B.minZ;
+  const centerSx = (B.minSx + B.maxSx) / 2;
+  const centerZ = (B.minZ + B.maxZ) / 2;
+
+  let pillowSx = centerSx;
+  let pillowZ = centerZ;
+  let yaw = Math.PI;
+
+  if (bedD >= bedW) {
+    const headAtMinZ = r.kind !== 'south';
+    if (headAtMinZ) {
+      pillowZ = B.minZ + 0.34;
+      yaw = Math.PI;
+    } else {
+      pillowZ = B.maxZ - 0.34;
+      yaw = 0;
+    }
+  } else {
+    pillowSx = B.maxSx - 0.34;
+    yaw = Math.PI / 2;
+  }
+
+  return {
+    roomNumber: r.number,
+    storey: r.storey,
+    floorOffset: r.floorOffset,
+    minSx: B.minSx,
+    maxSx: B.maxSx,
+    minZ: B.minZ,
+    maxZ: B.maxZ,
+    centerSx,
+    centerZ,
+    pillowSx,
+    pillowZ,
+    yaw,
+    wakeSx: r.spawn.sx,
+    wakeZ: r.spawn.z,
+    wakeYaw: r.spawn.yawFacingDoor,
+  };
+});
+
 const DEFAULT_SPAWN_ROOM_DEF = KOST_NSP_ROOMS.find((r) => r.number === P.spawnRoom.number)!;
 const SPAWN_SX = kostNspRoomSx(P.spawnRoom.index);
 

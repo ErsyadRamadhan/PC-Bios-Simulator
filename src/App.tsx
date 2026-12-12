@@ -271,7 +271,8 @@ export function App() {
           wasMode === 'WORKSTATION' ||
           wasMode === 'WHITEBOARD' ||
           wasMode === 'LECTURER_SEAT' ||
-          wasMode === 'BETUAH_SEAT'
+          wasMode === 'BETUAH_SEAT' ||
+          wasMode === 'KOST_SLEEP'
         ) {
           s.finishTransitionToRoaming();
         } else if (s.focusedWorkstationId) {
@@ -282,6 +283,8 @@ export function App() {
           s.finishTransitionToLecturerSeat();
         } else if (s.betuahSeatPose) {
           s.finishTransitionToBetuahSeat();
+        } else if (s.kostBedPose) {
+          s.finishTransitionToKostSleep();
         }
       });
 
@@ -714,6 +717,7 @@ export function App() {
         lecturerModal === null &&
         (interactionMode === 'ROAMING' ||
           interactionMode === 'BETUAH_SEAT' ||
+          interactionMode === 'KOST_SLEEP' ||
           interactionMode === 'LECTURER_SEAT')
       ) {
         e.preventDefault();
@@ -818,6 +822,12 @@ export function App() {
       if (interactionMode === 'BETUAH_SEAT') {
         e.preventDefault();
         leaveBetuahSeat();
+        return;
+      }
+
+      if (interactionMode === 'KOST_SLEEP') {
+        e.preventDefault();
+        useLabStore.getState().leaveKostBed();
         return;
       }
 

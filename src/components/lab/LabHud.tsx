@@ -359,6 +359,10 @@ export function LabHud({
   const setBetuahOrderSlipModalOpen = useLabStore((s) => s.setBetuahOrderSlipModalOpen);
   const discardBetuahOrderSlip = useLabStore((s) => s.discardBetuahOrderSlip);
   const leaveBetuahSeat = useLabStore((s) => s.leaveBetuahSeat);
+  const kostBedPose = useLabStore((s) => s.kostBedPose);
+  const leaveKostBed = useLabStore((s) => s.leaveKostBed);
+  const playerHealth = useLabStore((s) => s.playerHealth);
+  const playerMaxHealth = useLabStore((s) => s.playerMaxHealth);
   const consumeBetuahFoodBite = useLabStore((s) => s.consumeBetuahFoodBite);
   const eatPlacedBetuahFood = useLabStore((s) => s.eatPlacedBetuahFood);
   const clearHeldBetuahFood = useLabStore((s) => s.clearHeldBetuahFood);
@@ -586,8 +590,22 @@ export function LabHud({
           </div>
         )}
 
-      {/* 1. First-Person Roaming & Betuah Seat Telemetry HUD */}
-      {(interactionMode === 'ROAMING' || interactionMode === 'BETUAH_SEAT') &&
+      {/* Subtle peaceful rest edge vignette while sleeping on Kost Premium NSP bed */}
+      {interactionMode === 'KOST_SLEEP' && kostBedPose && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[9] transition-opacity duration-500"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(6,10,18,0) 48%, rgba(6,10,18,0.44) 100%)',
+          }}
+        />
+      )}
+
+      {/* 1. First-Person Roaming, Betuah Seat & Kost Sleep Telemetry HUD */}
+      {(interactionMode === 'ROAMING' ||
+        interactionMode === 'BETUAH_SEAT' ||
+        interactionMode === 'KOST_SLEEP') &&
         !locatorOpen &&
         !projectorModalOpen &&
         !acModalOpen &&
@@ -1186,7 +1204,35 @@ export function LabHud({
               </div>
             )}
 
-            {interactionMode === 'BETUAH_SEAT' ? (
+            {interactionMode === 'KOST_SLEEP' && kostBedPose ? (
+              <div
+                data-testid="kost-sleep-hud"
+                className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/88 border border-white/15 border-l-[3px] border-l-[#60a5fa] px-3 sm:px-3.5 py-1.5 text-[11.5px] font-medium text-[#f4f5f7] shadow-[0_10px_28px_rgba(0,0,0,0.6)] modal-panel-enter"
+              >
+                <span className="app-mono font-bold text-[#93c5fd]">
+                  Tidur · Kamar {String(kostBedPose.roomNumber).padStart(2, '0')} (Lantai{' '}
+                  {kostBedPose.storey === 0 ? 2 : 3})
+                </span>
+                <span className="app-mono text-[11px] text-[#cbd5e1] tabular-nums">
+                  {playerHealth < playerMaxHealth
+                    ? `Memulihkan HP (${playerHealth}/${playerMaxHealth})`
+                    : `Energi Penuh · HP ${playerHealth}`}
+                </span>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    soundEngine.playKeyPress();
+                    leaveKostBed();
+                  }}
+                  data-testid="kost-wake-btn"
+                  title="Bangun dari kasur (E / Space / ESC)"
+                  className="min-h-[40px] sm:min-h-0 !rounded-[2px]"
+                >
+                  Bangun
+                </Button>
+              </div>
+            ) : interactionMode === 'BETUAH_SEAT' ? (
               <div
                 data-testid="betuah-seat-hud"
                 className={`pointer-events-auto inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/88 border border-white/15 border-l-[3px] px-3 sm:px-3.5 py-1.5 text-[11.5px] font-medium text-[#f4f5f7] shadow-[0_10px_28px_rgba(0,0,0,0.6)] modal-panel-enter ${

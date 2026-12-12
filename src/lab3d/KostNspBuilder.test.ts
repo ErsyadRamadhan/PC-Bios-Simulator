@@ -20,6 +20,7 @@ import {
 import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
+  KOST_NSP_BED_POSES,
   KOST_NSP_L2_COLLIDERS,
   KOST_NSP_L3_COLLIDERS,
   KOST_NSP_SPAWN_POSE,
@@ -27,10 +28,13 @@ import {
   LAB_COLLIDERS,
   PLAYER_EYE_HEIGHT,
   PLAYER_RADIUS,
+  findNearestKostNspBed,
   getCourtyardGroundY,
   resolvePlayerMovement,
 } from './labLayout';
 import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
+import { useLabStore } from '../store/useLabStore';
+import { RemoteAvatarManager } from './RemoteAvatarManager';
 
 const SW_Y = COURTYARD_UPPER_Y + 0.08;
 const L2_Y = SW_Y + P.floor2Offset;
@@ -353,4 +357,108 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
     expect(flightHits.length).toBe(0);
     street.dispose();
   }, 120000);
+
+  it('supports sleep mode on all 22 Kost Premium NSP beds with strict L2/L3 isolation, HP recovery, and supine avatar pose', () => {
+    expect(KOST_NSP_BED_POSES).toHaveLength(22);
+
+    for (const bed of KOST_NSP_BED_POSES) {
+      const expectedFloorY = bed.storey === 0 ? L2_Y : L3_Y;
+      const floorColliders = bed.storey === 0 ? KOST_NSP_L2_COLLIDERS : KOST_NSP_L3_COLLIDERS;
+      expect(bed.floorY).toBeCloseTo(expectedFloorY, 5);
+      expect(bed.y).toBeCloseTo(expectedFloorY + 0.5, 5);
+      expect(bed.pillowY).toBeCloseTo(expectedFloorY + 0.74, 5);
+
+      // Mattress center & pillow lie strictly inside the room's bed footprint
+      expect(bed.x).toBeGreaterThan(bed.minX);
+      expect(bed.x).toBeLessThan(bed.maxX);
+      expect(bed.z).toBeGreaterThan(bed.minZ);
+      expect(bed.z).toBeLessThan(bed.maxZ);
+      expect(bed.pillowX).toBeGreaterThan(bed.minX);
+      expect(bed.pillowX).toBeLessThan(bed.maxX);
+      expect(bed.pillowZ).toBeGreaterThan(bed.minZ);
+      expect(bed.pillowZ).toBeLessThan(bed.maxZ);
+
+      // Wake position is clear of every wall & furniture collider on that floor
+      for (const c of floorColliders) {
+        const dx = Math.max(c.minX - bed.wakeX, 0, bed.wakeX - c.maxX);
+        const dz = Math.max(c.minZ - bed.wakeZ, 0, bed.wakeZ - c.maxZ);
+        expect(Math.hypot(dx, dz), `room ${bed.roomNumber} wake vs ${c.id}`).toBeGreaterThanOrEqual(0.5);
+      }
+
+      // Proximity lookup finds this exact bed from its standing room position
+      const nearest = findNearestKostNspBed(bed.wakeX, expectedFloorY, bed.wakeZ, 1.85);
+      expect(nearest?.roomNumber).toBe(bed.roomNumber);
+    }
+
+    // Strict storey isolation: standing in L2 Room 03 must never pick L3 Room 14 directly above
+    const room03 = KOST_NSP_BED_POSES.find((b) => b.roomNumber === 3)!;
+    const room14 = KOST_NSP_BED_POSES.find((b) => b.roomNumber === 14)!;
+    expect(findNearestKostNspBed(room03.wakeX, L2_Y, room03.wakeZ)?.roomNumber).toBe(3);
+    expect(findNearestKostNspBed(room14.wakeX, L3_Y, room14.wakeZ)?.roomNumber).toBe(14);
+    expect(findNearestKostNspBed(room03.wakeX, SW_Y, room03.wakeZ)).toBeNull();
+    expect(findNearestKostNspBed(0, 0, 0)).toBeNull();
+
+    // Store sleep lifecycle + HP recovery
+    const store = useLabStore.getState();
+    store.respawnPlayerAtInitialSpawn();
+    store.startRoaming();
+    store.applyPlayerDamage(35, 'Test');
+    expect(useLabStore.getState().playerHealth).toBe(65);
+
+    store.lieOnKostBed(room03);
+    expect(useLabStore.getState().interactionMode).toBe('TRANSITIONING');
+    expect(useLabStore.getState().kostBedPose?.roomNumber).toBe(3);
+
+    store.finishTransitionToKostSleep();
+    expect(useLabStore.getState().interactionMode).toBe('KOST_SLEEP');
+
+    store.healPlayer(35);
+    expect(useLabStore.getState().playerHealth).toBe(100);
+
+    store.leaveKostBed();
+    expect(useLabStore.getState().interactionMode).toBe('TRANSITIONING');
+    expect(useLabStore.getState().kostBedPose).toBeNull();
+
+    store.finishTransitionToRoaming();
+    expect(useLabStore.getState().interactionMode).toBe('ROAMING');
+
+    // RemoteAvatarManager supine sleeping pose & upright wake-up restoration
+    const scene = new THREE.Scene();
+    const avatarMgr = new RemoteAvatarManager(scene, { autoLoadAssets: false });
+    try {
+      avatarMgr.updateLocalAvatar({
+        playerId: 'sleep-tester',
+        avatarColor: '#0B66E4',
+        visible: true,
+        position: { x: room03.x, y: room03.y, z: room03.z },
+        yaw: room03.yaw,
+        animationState: 'sleeping',
+        isAirborne: false,
+        verticalVelocity: 0,
+        emote: null,
+        dtSec: 0.05,
+      });
+      const localEntry = (
+        avatarMgr as unknown as { localAvatar: { bodyGroup: THREE.Group } | null }
+      ).localAvatar;
+      expect(localEntry).not.toBeNull();
+      expect(localEntry!.bodyGroup.rotation.x).toBeCloseTo(Math.PI / 2, 2);
+
+      avatarMgr.updateLocalAvatar({
+        playerId: 'sleep-tester',
+        avatarColor: '#0B66E4',
+        visible: true,
+        position: { x: room03.wakeX, y: L2_Y, z: room03.wakeZ },
+        yaw: room03.wakeYaw,
+        animationState: 'idle',
+        isAirborne: false,
+        verticalVelocity: 0,
+        emote: null,
+        dtSec: 0.05,
+      });
+      expect(localEntry!.bodyGroup.rotation.x).toBeCloseTo(0, 3);
+    } finally {
+      avatarMgr.dispose();
+    }
+  });
 });

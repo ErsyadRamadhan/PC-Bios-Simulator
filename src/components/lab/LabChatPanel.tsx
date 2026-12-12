@@ -237,7 +237,9 @@ export function LabChatPanel({ onBeforeOpen }: LabChatPanelProps = {}) {
 
     if (
       otherModalOpen ||
-      (interactionMode !== 'ROAMING' && interactionMode !== 'BETUAH_SEAT')
+      (interactionMode !== 'ROAMING' &&
+        interactionMode !== 'BETUAH_SEAT' &&
+        interactionMode !== 'KOST_SLEEP')
     ) {
       return null;
     }

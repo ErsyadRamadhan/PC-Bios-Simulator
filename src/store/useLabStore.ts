@@ -23,6 +23,7 @@ import {
   getRemoteWorkstationSeatOccupant,
 } from '../lab3d/seatOccupancy';
 import { WORLD_SPAWN_IN_LAB_ROOM } from '../lab3d/worldSpawn';
+import type { KostBedPose } from '../lab3d/labLayout';
 import {
   BETUAH_TV_CHANNELS,
   sanitizeDirectVideoUrl,
@@ -35,7 +36,7 @@ import type {
   VoiceSpatialMode,
 } from '../multiplayer/types';
 
-export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool };
+export type { WhiteboardBrushSize, WhiteboardColor, WhiteboardTool, KostBedPose };
 
 export type CabinetItemId = 'SPARE_USB' | 'SCREWDRIVER' | 'MARKER' | 'LAN_CABLE';
 
@@ -269,6 +270,7 @@ export type LabInteractionMode =
   | 'WHITEBOARD'
   | 'LECTURER_SEAT'
   | 'BETUAH_SEAT'
+  | 'KOST_SLEEP'
   | 'PAUSED';
 export type InteractablePart =
   | 'MONITOR'
@@ -321,7 +323,8 @@ export type InteractablePart =
   | 'BETUAH_PLACED_FOOD'
   | 'PARKED_MOTORCYCLE'
   | 'PARKED_CAR'
-  | 'CAMPUS_NPC';
+  | 'CAMPUS_NPC'
+  | 'KOST_BED';
 
 export interface ActiveNpcDialog {
   npcId: string;
@@ -463,6 +466,7 @@ export interface LabStoreState extends LabSettings {
   betuahTvStartedAt: number | null;
   betuahFansOn: Record<BetuahFanId, boolean>;
   betuahSeatPose: BetuahSeatPose | null;
+  kostBedPose: KostBedPose | null;
   betuahCashierModalOpen: boolean;
   betuahFridgeModalOpen: boolean;
   betuahOrderSlipModalOpen: boolean;
@@ -626,6 +630,9 @@ export interface LabStoreActions {
   sitAtBetuahChair: (pose: BetuahSeatPose) => void;
   finishTransitionToBetuahSeat: () => void;
   leaveBetuahSeat: () => void;
+  lieOnKostBed: (pose: KostBedPose) => void;
+  finishTransitionToKostSleep: () => void;
+  leaveKostBed: () => void;
   notifySeatBlocked: (message: string) => void;
   setBetuahCashierModalOpen: (open: boolean) => void;
   setBetuahFridgeModalOpen: (open: boolean) => void;
@@ -763,6 +770,7 @@ export const useLabStore = create<LabStore>()(
       betuahTvStartedAt: null,
       betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
       betuahSeatPose: null,
+      kostBedPose: null,
       betuahCashierModalOpen: false,
       betuahFridgeModalOpen: false,
       betuahOrderSlipModalOpen: false,
@@ -815,6 +823,7 @@ export const useLabStore = create<LabStore>()(
           whiteboardFocused: false,
           lecturerSeated: false,
           betuahSeatPose: null,
+          kostBedPose: null,
           isFocusMode: false,
           locatorOpen: false,
           hardwareModalOpen: false,
@@ -1331,6 +1340,7 @@ export const useLabStore = create<LabStore>()(
           whiteboardFocused: false,
           lecturerSeated: false,
           betuahSeatPose: null,
+          kostBedPose: null,
           lecturerModal: null,
           isFocusMode: false,
           hardwareModalOpen: false,
@@ -1386,6 +1396,7 @@ export const useLabStore = create<LabStore>()(
           betuahInClub: false,
           betuahDjModalOpen: false,
           betuahSeatPose: null,
+          kostBedPose: null,
           interactionMode: 'ROAMING',
           focusedWorkstationId: null,
           isSpectating: false,
@@ -1564,6 +1575,7 @@ export const useLabStore = create<LabStore>()(
             whiteboardFocused: false,
             lecturerSeated: false,
             betuahSeatPose: pose,
+            kostBedPose: null,
             betuahFloor: pose.floor,
             isFocusMode: false,
             hoveredTarget: null,
@@ -1585,6 +1597,44 @@ export const useLabStore = create<LabStore>()(
         set({
           interactionMode: 'TRANSITIONING',
           betuahSeatPose: null,
+          hoveredTarget: null,
+        }),
+
+      lieOnKostBed: (pose) =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          focusedWorkstationId: null,
+          isSpectating: false,
+          whiteboardFocused: false,
+          lecturerSeated: false,
+          betuahSeatPose: null,
+          kostBedPose: pose,
+          isFocusMode: false,
+          hoveredTarget: null,
+          activeEmote: null,
+          locatorOpen: false,
+          hardwareModalOpen: false,
+          projectorModalOpen: false,
+          acModalOpen: false,
+          serverCiscoModalOpen: false,
+          betuahDjModalOpen: false,
+          betuahCashierModalOpen: false,
+          betuahFridgeModalOpen: false,
+          betuahOrderSlipModalOpen: false,
+          betuahTvModalOpen: false,
+          lecturerModal: null,
+        }),
+
+      finishTransitionToKostSleep: () => {
+        if (get().kostBedPose !== null) {
+          set({ interactionMode: 'KOST_SLEEP' });
+        }
+      },
+
+      leaveKostBed: () =>
+        set({
+          interactionMode: 'TRANSITIONING',
+          kostBedPose: null,
           hoveredTarget: null,
         }),
 
@@ -2034,6 +2084,7 @@ export const useLabStore = create<LabStore>()(
               betuahTvModalOpen: false,
               betuahDjModalOpen: false,
               lecturerModal: null,
+              kostBedPose: null,
               interactionMode: 'ROAMING',
             };
           }
@@ -2063,6 +2114,7 @@ export const useLabStore = create<LabStore>()(
           betuahInClub: false,
           betuahFloor: 1,
           betuahSeatPose: null,
+          kostBedPose: null,
           nearExitPortal: false,
           ridingMotorcycle: null,
           activeEmote: null,
@@ -2219,6 +2271,7 @@ export const useLabStore = create<LabStore>()(
           betuahTvStartedAt: null,
           betuahFansOn: { ...DEFAULT_BETUAH_FANS_ON },
           betuahSeatPose: null,
+          kostBedPose: null,
           betuahCashierModalOpen: false,
           betuahFridgeModalOpen: false,
           betuahOrderSlipModalOpen: false,

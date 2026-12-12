@@ -4048,12 +4048,8 @@ export function buildCourtyardLivingWorld(
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt, undefined, getRoadCrossingPedestrians());
     }
-    const trafficCullZ =
-      currentQuality === 'LOW'
-        ? Math.min(Math.max(36, renderDistance * 0.45), 40)
-        : currentQuality === 'MEDIUM'
-          ? Math.min(Math.max(52, renderDistance * 0.72), 68)
-          : Math.max(55, renderDistance);
+    // Keep oncoming moving traffic visible far ahead on every quality tier so cars never pop in suddenly
+    const trafficCullZ = Math.max(72, renderDistance);
     if (playerPos) {
       const pz = playerPos.z;
       for (let i = 0; i < trafficAgents.length; i += 1) {

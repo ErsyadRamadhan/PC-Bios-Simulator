@@ -1215,6 +1215,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const betuahOrderSlipModalOpen = useLabStore((s) => s.betuahOrderSlipModalOpen);
   const betuahTvModalOpen = useLabStore((s) => s.betuahTvModalOpen);
   const lecturerModal = useLabStore((s) => s.lecturerModal);
+  const ridingVehicle = useLabStore((s) => s.ridingMotorcycle !== null);
 
   const activeLocation = useLabStore((s) => s.activeLocation);
   const betuahFloor = useLabStore((s) => s.betuahFloor);
@@ -2390,6 +2391,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
         zoneLabel={zoneLabel}
         suppressed={fullMapOpen || showTouchControls}
         lastRevealedRef={revealedZoneRef}
+        elevatedForVehicle={ridingVehicle}
       />
 
       {fullMapOpen && (

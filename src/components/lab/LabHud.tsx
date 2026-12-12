@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { GtaLoadingScreen } from './GtaLoadingScreen';
+import { VehicleSpeedometerHud } from './VehicleSpeedometerHud';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { getBetuahTableByNumber, isBetuahClubKeyHolder } from '../../lab3d/betuahLayout';
 import { BETUAH_TV_CHANNELS } from '../../lab3d/betuahTvChannels';
@@ -1283,120 +1284,17 @@ export function LabHud({
                   Berdiri
                 </Button>
               </div>
-            ) : ridingMotorcycle ? (
-              <div
-                data-testid="motorcycle-riding-hud"
-                className="pointer-events-auto self-end inline-flex flex-wrap items-center gap-3 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/88 border border-white/15 px-3.5 py-2 text-[11px] font-medium text-[#f4f5f7] shadow-[0_12px_32px_rgba(0,0,0,0.68)] modal-panel-enter"
-              >
-                <div className="flex flex-col min-w-[104px]">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span
-                      data-testid="motorcycle-speed-readout"
-                      className={`inline-flex items-baseline gap-1 app-mono font-extrabold tabular-nums ${
-                        ridingMotorcycle.boosting ? 'text-[#fbbf24]' : 'text-white'
-                      }`}
-                    >
-                      <span className="text-[22px] leading-none tracking-tight">
-                        {ridingMotorcycle.speedKmh}
-                      </span>
-                      <span className="text-[9.5px] text-[#94a3b8] uppercase">km/h</span>
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {ridingMotorcycle.gear && (
-                        <span
-                          data-testid="car-gear-readout"
-                          className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-[2px] bg-white/12 border border-white/20 app-mono text-[10px] font-bold text-[#fbbf24]"
-                        >
-                          {ridingMotorcycle.gear}
-                        </span>
-                      )}
-                      <span className="app-mono text-[9.5px] font-semibold text-[#94a3b8] truncate max-w-[110px]">
-                        {ridingMotorcycle.label}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="mt-1.5 h-1.5 w-full rounded-[1px] bg-white/10 overflow-hidden">
-                    <div
-                      className={`h-full transition-[width,background-color] duration-100 ${
-                        ridingMotorcycle.boosting ? 'bg-[#f59e0b]' : 'bg-[#22c55e]'
-                      }`}
-                      style={{
-                        width: `${Math.min(100, Math.max(6, Math.round((ridingMotorcycle.speedKmh / 90) * 100)))}%`,
-                      }}
-                    />
-                  </div>
-                  {ridingMotorcycle.vehicleKind === 'CAR' && (() => {
-                    const integrity = Math.max(0, Math.min(100, Math.round(ridingMotorcycle.integrity ?? 100)));
-                    const barColor =
-                      integrity >= 60
-                        ? 'bg-[#22c55e]'
-                        : integrity >= 30
-                          ? 'bg-[#f59e0b]'
-                          : 'bg-[#ef4444]';
-                    const textColor =
-                      integrity >= 60
-                        ? 'text-[#cbd5e1]'
-                        : integrity >= 30
-                          ? 'text-[#fbbf24]'
-                          : 'text-[#f87171]';
-                    return (
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <span
-                          data-testid="car-integrity-readout"
-                          className={`app-mono text-[9.5px] font-bold tabular-nums whitespace-nowrap ${textColor}`}
-                        >
-                          Bodi {integrity}%
-                        </span>
-                        <div className="h-1 flex-1 rounded-[1px] bg-white/10 overflow-hidden">
-                          <div
-                            className={`h-full transition-[width,background-color] duration-150 ${barColor}`}
-                            style={{ width: `${integrity}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-                <div className="flex items-center gap-1.5 border-l border-white/10 pl-2.5">
-                  {ridingMotorcycle.vehicleKind === 'CAR' && (ridingMotorcycle.integrity ?? 100) < 100 && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => requestRepairCar()}
-                      data-testid="car-repair-btn"
-                      className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-[#f59e0b]/20 hover:!bg-[#f59e0b]/30 !border-[#f59e0b]/45 !text-[#fde68a]"
-                    >
-                      <span>Perbaiki</span>
-                      {!showTouchControls && <Kbd className="!bg-white/15 !border-white/30 !text-white">R</Kbd>}
-                    </Button>
-                  )}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() =>
-                      ridingMotorcycle.vehicleKind === 'CAR'
-                        ? soundEngine.playCarHorn()
-                        : soundEngine.playBikeHorn()
-                    }
-                    data-testid="motorcycle-horn-btn"
-                    className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-white/8 hover:!bg-white/15 !border-white/15 !text-[#e2e6ee]"
-                  >
-                    Klakson
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => requestDismountMotorcycle()}
-                    data-testid="motorcycle-dismount-btn"
-                    className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-[#2563eb] hover:!bg-[#1d4ed8]"
-                  >
-                    <span>{ridingMotorcycle.vehicleKind === 'CAR' ? 'Keluar' : 'Turun'}</span>
-                    {!showTouchControls && <Kbd className="!bg-white/15 !border-white/30 !text-white">E</Kbd>}
-                  </Button>
-                </div>
-              </div>
             ) : null}
           </div>
+
+          {ridingMotorcycle && interactionMode === 'ROAMING' && (
+            <VehicleSpeedometerHud
+              vehicle={ridingMotorcycle}
+              showTouchControls={showTouchControls}
+              onRepairCar={() => requestRepairCar()}
+              onDismount={() => requestDismountMotorcycle()}
+            />
+          )}
         </div>
       )}
 

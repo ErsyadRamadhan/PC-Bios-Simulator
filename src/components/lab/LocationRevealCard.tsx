@@ -15,6 +15,8 @@ export interface LocationRevealCardProps {
    * does not re-announce the area the player is already in.
    */
   lastRevealedRef: MutableRefObject<string | null>;
+  /** Elevates above the bottom-right vehicle speedometer when driving a car or riding a motorcycle. */
+  elevatedForVehicle?: boolean;
 }
 
 interface RevealState {
@@ -32,7 +34,12 @@ export function splitZoneLabel(label: string): { title: string; detail: string |
  * Bottom-right area name announcement shown when the player enters a new zone.
  * Purely presentational: driven by the minimap's zone label.
  */
-export function LocationRevealCard({ zoneLabel, suppressed, lastRevealedRef }: LocationRevealCardProps) {
+export function LocationRevealCard({
+  zoneLabel,
+  suppressed,
+  lastRevealedRef,
+  elevatedForVehicle = false,
+}: LocationRevealCardProps) {
   const [reveal, setReveal] = useState<RevealState | null>(null);
 
   useEffect(() => {
@@ -58,7 +65,9 @@ export function LocationRevealCard({ zoneLabel, suppressed, lastRevealedRef }: L
       data-testid="location-reveal"
       role="status"
       aria-live="polite"
-      className="location-reveal pointer-events-none fixed right-6 bottom-6 z-15 max-w-[min(440px,calc(100vw-320px))] app-ui select-none text-right [text-shadow:0_1px_2px_rgba(0,0,0,0.9),0_0_14px_rgba(0,0,0,0.55)]"
+      className={`location-reveal pointer-events-none fixed right-6 z-15 max-w-[min(440px,calc(100vw-320px))] app-ui select-none text-right [text-shadow:0_1px_2px_rgba(0,0,0,0.9),0_0_14px_rgba(0,0,0,0.55)] transition-[bottom] duration-150 ${
+        elevatedForVehicle ? 'bottom-[264px]' : 'bottom-6'
+      }`}
     >
       <div
         data-testid="location-reveal-title"

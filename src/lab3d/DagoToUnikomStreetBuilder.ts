@@ -6115,9 +6115,11 @@ export function buildDagoToUnikomStreetCorridor(
         const near = !farEastWestFromDu && pz >= curbsideBikesMinZ - limit && pz <= curbsideBikesMaxZ + limit;
         if (radenPatahBikesGroup.visible !== near) radenPatahBikesGroup.visible = near;
       }
+      // Keep moving street traffic visible far ahead on every quality tier so oncoming cars never pop in suddenly
+      const trafficMaxDistZ = Math.max(72, rawBldgRadiusZ);
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         const child = duTrafficGroup.children[i];
-        const limit = child.visible ? maxDistZ + 5 : maxDistZ;
+        const limit = child.visible ? trafficMaxDistZ + 6 : trafficMaxDistZ;
         const near = !farEastWestFromDu && Math.abs(child.position.z - pz) <= limit;
         if (child.visible !== near) child.visible = near;
       }

@@ -199,6 +199,7 @@ export function setParkedCarTaken(
   const entry = parkedCarRegistry.get(id);
   if (!entry) return;
   entry.taken = taken;
+  entry.carRoot.userData.isParkedCarTaken = taken;
   entry.carRoot.visible = !taken;
   if (entry.colliderId) {
     if (taken) takenCarColliderIds.add(entry.colliderId);
@@ -1127,6 +1128,11 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
     slot.fallbackGroup.visible = false;
     slot.fallbackGroup.parent?.remove(slot.fallbackGroup);
     slot.carRoot.add(holder);
+    const preservedCarMats = new Set<THREE.Material>([
+      paintMat,
+      ...wheelOnlyMaterials,
+      ...lampMaterials,
+    ]);
     const bodyBatch = batchStaticMeshes(holder, {
       includeNamedMeshes: true,
       includeTransparent: true,
@@ -1134,9 +1140,15 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
       excludeObjects: [shadowQuad],
       batchNamePrefix: 'CarBodyBatch',
       minBucketSize: 1,
+      mergeByColor: true,
+      excludeFromColorMergeMaterials: preservedCarMats,
     });
     for (const g of bodyBatch.mergedGeometries) {
       disposableGeometries.add(g);
+    }
+    for (const bm of bodyBatch.mergedMeshes) {
+      const m = bm.material as THREE.Material;
+      if (m.name?.endsWith('#vc')) disposableMaterials.add(m);
     }
     if (wheelSpinPivots.length > 0) {
       for (const spinPivot of wheelSpinPivots) {
@@ -1144,11 +1156,14 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
           includeNamedMeshes: true,
           batchNamePrefix: 'CarWheelBatch',
           minBucketSize: 1,
+          mergeByColor: true,
         });
         for (const g of wBatch.mergedGeometries) {
           disposableGeometries.add(g);
         }
         for (const m of wBatch.mergedMeshes) {
+          const mat = m.material as THREE.Material;
+          if (mat.name?.endsWith('#vc')) disposableMaterials.add(mat);
           dynamicWheelNodes.add(m);
         }
         if (!splitSpinPivotSet.has(spinPivot)) {

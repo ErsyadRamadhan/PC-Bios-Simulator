@@ -1560,10 +1560,7 @@ export class LabSceneEngine {
         false
       );
       try {
-        const prevRoomGeomVis = !this.isOutsideKampusDago;
-        const prevWorkstationsVis = this.workstations?.group.visible ?? true;
         const prevCourtyardVis = this.courtyardHandle?.group.visible ?? true;
-        const prevBetuahGeomVis = this.betuahHandle?.isGeometryVisible() ?? false;
         const prevEnvMap = this.scene.environment;
         const savedCamPos = this.camera.position.clone();
         const savedCamQuat = this.camera.quaternion.clone();
@@ -1662,14 +1659,13 @@ export class LabSceneEngine {
           this.scene.environment = prevEnvMap ?? this.sceneEnvs.indoorEnvMap;
         }
         this.postProcess?.setMode(useLabStore.getState().activeLocation === 'BETUAH' ? 'BETUAH' : 'LAB');
-        if (this.roomHandle) this.roomHandle.setGeometryVisible(prevRoomGeomVis);
-        if (this.workstations) this.workstations.group.visible = prevWorkstationsVis;
         if (this.courtyardHandle) {
           // Wake the building zones around the spawn, not the old Lab gate, so the kost room is there on frame one
           this.courtyardHandle.setForceAllVisibleForWarmup(false, this.playerPos);
           this.courtyardHandle.group.visible = prevCourtyardVis;
         }
-        if (this.betuahHandle) this.betuahHandle.setGeometryVisible(prevBetuahGeomVis);
+        // Deterministically sync Lab + 36 PC + Betuah visibility with live playerPos so async warmup never leaves far zones stuck ON
+        this.applyLocationVisibility(useLabStore.getState().activeLocation);
         this.shadowDirty = true;
         this.pushPerfLog('INFO', 'WARMUP', 'Pre-render & kompilasi shader seluruh zona selesai saat loading screen');
       } catch {
@@ -1943,6 +1939,7 @@ export class LabSceneEngine {
         this.roomHandle?.applyQuality(labState.graphicsQuality);
         this.courtyardHandle?.applyQuality(labState.graphicsQuality);
         this.postProcess?.applyQuality(labState.graphicsQuality);
+        this.applyRenderDistance(labState.renderDistance, labState.betuahInClub);
         if (this.webglRenderer) {
           const wantShadowMap = labState.graphicsQuality !== 'LOW';
           if (this.webglRenderer.shadowMap.enabled !== wantShadowMap) {
@@ -4845,7 +4842,7 @@ export class LabSceneEngine {
     const zones: PerfZoneStatus[] = [
       {
         name: 'Lab + 36 PC',
-        visible: Boolean(this.roomHandle?.group.visible),
+        visible: Boolean(this.roomHandle?.group.visible && this.roomHandle.isGeometryVisible()),
       },
       {
         name: 'Kampus Dago',
@@ -4946,6 +4943,13 @@ export class LabSceneEngine {
     } else {
       this.scene.fog.near = clamped * 0.55;
       this.scene.fog.far = clamped * 1.48;
+    }
+    const quality = useLabStore.getState().graphicsQuality;
+    const qualityFarCap = quality === 'LOW' ? 220 : quality === 'MEDIUM' ? 320 : 560;
+    const desiredFar = inClub ? 85 : Math.max(190, Math.min(qualityFarCap, clamped * 2.1 + 40));
+    if (Math.abs(this.camera.far - desiredFar) > 1) {
+      this.camera.far = desiredFar;
+      this.camera.updateProjectionMatrix();
     }
   }
 
@@ -10451,7 +10455,7 @@ export class LabSceneEngine {
           this.betuahTvCutoutMesh?.visible ||
           this.isFlatFocusActive
       );
-      this.perfLastBypassPost = bypassPostForCutout;
+      this.perfLastBypassPost = bypassPostForCutout || !(this.postProcess?.isActive() ?? false);
       if (profActive && this.webglRenderer) {
         this.webglRenderer.info.reset();
       }

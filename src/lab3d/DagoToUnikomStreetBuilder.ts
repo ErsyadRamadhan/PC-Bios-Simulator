@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { GraphicsQuality } from '../store/useLabStore';
 import { COURTYARD_UPPER_Y, DIPATI_UKUR_SHIFT_X, KAMPUS_DAGO_FRONT_SHIFT_Z } from './labLayout';
 import {
   attachFoliageWindSway,
@@ -72,6 +73,7 @@ export interface DagoToUnikomStreetHandle {
    * the zones and vehicles around `focus` (the player's position); without `focus` it uses the Kampus Dago gate.
    */
   setForceAllVisibleForWarmup: (forceAll: boolean, focus?: { x: number; z: number }) => void;
+  applyQuality: (quality: GraphicsQuality) => void;
   update: (
     dtSec: number,
     timeSec: number,
@@ -5380,8 +5382,10 @@ export function buildDagoToUnikomStreetCorridor(
     castShadow: false,
     drivable: true,
   });
+  const zoneParkedCarRoots: THREE.Object3D[] = [];
   for (const extraCar of unikommart.extraCarSlots) {
     dynamicSubtrees.push(extraCar.carRoot);
+    zoneParkedCarRoots.push(extraCar.carRoot);
     curbsideCarManager.registerSlot({
       carRoot: extraCar.carRoot,
       fallbackGroup: extraCar.fallbackGroup,
@@ -5394,6 +5398,7 @@ export function buildDagoToUnikomStreetCorridor(
   }
   for (const mCar of unikomBuildings.miracleCarSlots) {
     dynamicSubtrees.push(mCar.carRoot);
+    zoneParkedCarRoots.push(mCar.carRoot);
     curbsideCarManager.registerSlot({
       carRoot: mCar.carRoot,
       fallbackGroup: mCar.fallbackGroup,
@@ -5428,6 +5433,7 @@ export function buildDagoToUnikomStreetCorridor(
     ...sekeloaToRizkiEyeRow.carSlots,
   ]) {
     dynamicSubtrees.push(rCar.carRoot);
+    zoneParkedCarRoots.push(rCar.carRoot);
     curbsideCarManager.registerSlot({
       carRoot: rCar.carRoot,
       fallbackGroup: rCar.fallbackGroup,
@@ -5928,12 +5934,35 @@ export function buildDagoToUnikomStreetCorridor(
   // =========================================================================
   // 12. PER-FRAME UPDATE & CLEAN DISPOSAL
   // =========================================================================
+  // Pre-compute world Z for zone-hosted parked cars so they distance-cull independently of large building blocks
+  staticGroup.updateMatrixWorld(true);
+  const tmpCarWorldPos = new THREE.Vector3();
+  const zoneParkedCarRefs: Array<{ root: THREE.Object3D; worldZ: number }> = zoneParkedCarRoots.map(
+    (root) => {
+      root.getWorldPosition(tmpCarWorldPos);
+      return { root, worldZ: tmpCarWorldPos.z };
+    }
+  );
+  const UNIKOMMART_CENTER_X = -33.5 + DIPATI_UKUR_SHIFT_X;
+  const UNIKOMMART_CENTER_Z = -4.5;
+
+  let currentQuality: GraphicsQuality = 'HIGH';
+  const applyQuality = (quality: GraphicsQuality) => {
+    currentQuality = quality;
+    glbStreetProps.setQuality(quality);
+  };
+
   let forceAllVisibleForWarmup = false;
   const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }) => {
     forceAllVisibleForWarmup = forceAll;
     if (forceAll) {
       for (const zone of culledBuildingZones) {
         zone.group.visible = true;
+      }
+      unikommart.interiorAssetsGroup.visible = true;
+      for (let i = 0; i < zoneParkedCarRefs.length; i += 1) {
+        const ref = zoneParkedCarRefs[i];
+        if (!ref.root.userData.isParkedCarTaken) ref.root.visible = true;
       }
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
         parkedCarsGroup.children[i].visible = true;
@@ -5952,16 +5981,27 @@ export function buildDagoToUnikomStreetCorridor(
       for (const zone of culledBuildingZones) {
         zone.group.visible = zone.maxZ >= focusZ - 40 && zone.minZ <= focusZ + 40;
       }
+      unikommart.interiorAssetsGroup.visible = Boolean(
+        focus &&
+          Math.abs(focus.z - UNIKOMMART_CENTER_Z) <= 30 &&
+          Math.abs(focus.x - UNIKOMMART_CENTER_X) <= 26
+      );
+      const carInitLimit = currentQuality === 'LOW' ? 44 : currentQuality === 'MEDIUM' ? 68 : 75;
+      for (let i = 0; i < zoneParkedCarRefs.length; i += 1) {
+        const ref = zoneParkedCarRefs[i];
+        ref.root.visible =
+          !ref.root.userData.isParkedCarTaken && Math.abs(ref.worldZ - vehicleZ) <= carInitLimit;
+      }
       unikomBuildings.basementGroup.visible = false;
       if (basementParkedCarsGroup) basementParkedCarsGroup.visible = false;
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
         const child = parkedCarsGroup.children[i];
         if (child === radenPatahBikesGroup) continue;
-        child.visible = Math.abs(child.position.z - vehicleZ) <= 75;
+        child.visible = Math.abs(child.position.z - vehicleZ) <= carInitLimit;
       }
       for (let i = 0; i < duTrafficGroup.children.length; i += 1) {
         const child = duTrafficGroup.children[i];
-        child.visible = Math.abs(child.position.z - vehicleZ) <= 75;
+        child.visible = Math.abs(child.position.z - vehicleZ) <= carInitLimit;
       }
     }
   };
@@ -5984,8 +6024,11 @@ export function buildDagoToUnikomStreetCorridor(
     }
     const clampedDt = Math.min(dtSec, 0.05);
     const safeTimeSec = typeof timeSec === 'number' && Number.isFinite(timeSec) ? timeSec : 0;
-    // Every ~0.5s: un-merge any color-merged batch whose source material changed (async poster/texture loads)
-    if (lastColorBatchCheckSec < 0 || Math.abs(safeTimeSec - lastColorBatchCheckSec) >= 0.5) {
+    // Check for async poster/texture loads during initial ~25s (every 2s) so settled batches incur 0 periodic overhead
+    if (
+      safeTimeSec <= 25 &&
+      (lastColorBatchCheckSec < 0 || Math.abs(safeTimeSec - lastColorBatchCheckSec) >= 2.0)
+    ) {
       lastColorBatchCheckSec = safeTimeSec;
       for (let i = 0; i < perBuildingBatches.length; i += 1) {
         perBuildingBatches[i].refreshChangedMaterials();
@@ -5999,13 +6042,19 @@ export function buildDagoToUnikomStreetCorridor(
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt);
     }
-    // Distance-cull far building blocks (driven by user renderDistance + 6m hysteresis, plus X-aware occlusion inside Kampus Dago) & parked/moving vehicles
+    // Distance-cull far building blocks (driven by user renderDistance + quality tier + 6m hysteresis, plus X-aware occlusion inside Kampus Dago) & parked/moving vehicles
     // Stagger zone wake-up (max 1 newly-visible building zone per frame) to eliminate multi-zone pop-in spikes!
     if (!forceAllVisibleForWarmup && playerPos) {
       const px = playerPos.x;
       const pz = playerPos.z;
       const deepInsideKampus = px > -24.5 && px < 50.0 && pz > -16.0 && pz < 72.0;
-      const bldgRadiusZ = Math.max(45, Math.min(220, renderDistance));
+      const rawBldgRadiusZ = Math.max(45, Math.min(220, renderDistance));
+      const bldgRadiusZ =
+        currentQuality === 'LOW'
+          ? Math.min(rawBldgRadiusZ, 68)
+          : currentQuality === 'MEDIUM'
+            ? Math.min(rawBldgRadiusZ, 95)
+            : rawBldgRadiusZ;
       const farEastWestFromDu = Math.abs(px - -41.5) > bldgRadiusZ + 48;
       let activationsThisFrame = 0;
       for (let i = 0; i < culledBuildingZones.length; i += 1) {
@@ -6028,10 +6077,32 @@ export function buildDagoToUnikomStreetCorridor(
           }
         }
       }
-      const maxDistZ = Math.round(bldgRadiusZ * 0.85);
+      // Interior Unikommart GLB shelf props only render when player is near Unikommart
+      const martHyst = unikommart.interiorAssetsGroup.visible ? 3 : 0;
+      const nearUnikommartInterior =
+        Math.abs(pz - UNIKOMMART_CENTER_Z) <= 28 + martHyst &&
+        Math.abs(px - UNIKOMMART_CENTER_X) <= 24 + martHyst;
+      if (unikommart.interiorAssetsGroup.visible !== nearUnikommartInterior) {
+        unikommart.interiorAssetsGroup.visible = nearUnikommartInterior;
+      }
+
+      const maxDistZ =
+        currentQuality === 'LOW'
+          ? Math.min(Math.round(bldgRadiusZ * 0.7), 44)
+          : currentQuality === 'MEDIUM'
+            ? Math.min(Math.round(bldgRadiusZ * 0.78), 68)
+            : Math.round(bldgRadiusZ * 0.85);
+      for (let i = 0; i < zoneParkedCarRefs.length; i += 1) {
+        const ref = zoneParkedCarRefs[i];
+        if (ref.root.userData.isParkedCarTaken) continue;
+        const limit = ref.root.visible ? maxDistZ + 5 : maxDistZ;
+        const near = !farEastWestFromDu && Math.abs(ref.worldZ - pz) <= limit;
+        if (ref.root.visible !== near) ref.root.visible = near;
+      }
       for (let i = 0; i < parkedCarsGroup.children.length; i += 1) {
         const child = parkedCarsGroup.children[i];
         if (child === radenPatahBikesGroup) continue;
+        if (child.userData.isParkedCarTaken) continue;
         const limit = child.visible ? maxDistZ + 5 : maxDistZ;
         const near = !farEastWestFromDu && Math.abs(child.position.z - pz) <= limit;
         if (child.visible !== near) child.visible = near;
@@ -6117,6 +6188,7 @@ export function buildDagoToUnikomStreetCorridor(
     trafficAgents,
     assetsReady,
     setForceAllVisibleForWarmup,
+    applyQuality,
     update,
     dispose,
   };

@@ -4504,10 +4504,48 @@ export function buildLabCourtyard(
   // =========================================================================
   // 13. UPDATE, QUALITY SCALING & CLEAN DISPOSAL
   // =========================================================================
+  let currentQuality: GraphicsQuality = 'HIGH';
   let qualityAllowsShadows = true;
   let gateCulledKampusDetails = false;
   let fullCulledKampusInner = false;
   let forceAllVisibleForWarmup = false;
+
+  const syncKampusInnerCulling = (px: number, pz: number, forceEvaluate = false) => {
+    const outsideKampusGate = px < -31.0 || px > 54.0 || pz < -18.0 || pz > 74.0;
+    const insideKampusGate = px > -28.5 && px < 50.0 && pz > -15.0 && pz < 70.0;
+    if (forceEvaluate) {
+      gateCulledKampusDetails = outsideKampusGate;
+    } else if (!gateCulledKampusDetails && outsideKampusGate) {
+      gateCulledKampusDetails = true;
+    } else if (gateCulledKampusDetails && insideKampusGate) {
+      gateCulledKampusDetails = false;
+    }
+    const wantGateDetails = !gateCulledKampusDetails;
+    if (bikesGroup.visible !== wantGateDetails) bikesGroup.visible = wantGateDetails;
+    if (expansions.staticGroup.visible !== wantGateDetails) {
+      expansions.staticGroup.visible = wantGateDetails;
+    }
+    if (expansions.dynamicGroup.visible !== wantGateDetails) {
+      expansions.dynamicGroup.visible = wantGateDetails;
+    }
+
+    const farFromKampusInner =
+      (px < -27.5 && (pz < 12.0 || pz > 66.0)) || px > 58.0 || pz < -28.0 || pz > 82.0;
+    const nearKampusInner =
+      (px >= -25.5 && px <= 54.0 && pz >= -22.0 && pz <= 76.0) ||
+      (px < -25.5 && px >= -52.0 && pz > 18.0 && pz < 62.0);
+    if (forceEvaluate) {
+      fullCulledKampusInner = farFromKampusInner;
+    } else if (!fullCulledKampusInner && farFromKampusInner) {
+      fullCulledKampusInner = true;
+    } else if (fullCulledKampusInner && nearKampusInner) {
+      fullCulledKampusInner = false;
+    }
+    const wantKampusInner = !fullCulledKampusInner;
+    if (kampusInnerGroup.visible !== wantKampusInner) {
+      kampusInnerGroup.visible = wantKampusInner;
+    }
+  };
 
   const setForceAllVisibleForWarmup = (forceAll: boolean, focus?: { x: number; z: number }) => {
     forceAllVisibleForWarmup = forceAll;
@@ -4520,7 +4558,16 @@ export function buildLabCourtyard(
       expansions.staticGroup.visible = true;
       expansions.dynamicGroup.visible = true;
     } else {
-      dagoZoneGroup.visible = false;
+      dagoZoneGroup.visible = Boolean(
+        focus && (focus.x < -20 || focus.z < -10 || focus.z > 20)
+      );
+      if (focus) {
+        syncKampusInnerCulling(focus.x, focus.z, true);
+      } else {
+        gateCulledKampusDetails = false;
+        fullCulledKampusInner = false;
+      }
+      lowQualityOptionalGroup.visible = currentQuality !== 'LOW';
     }
   };
 
@@ -4548,34 +4595,7 @@ export function buildLabCourtyard(
     //    Stage A (outside gate, x < -31.0): immediately release occluded inner classrooms, radio studio, kiosks & 40+ bikes
     //    Stage B (walled off North past HITS Radio z < 12.0 or South z > 66.0): release 100% of KampusDagoInnerCullZone!
     if (!forceAllVisibleForWarmup && playerTrafficInput) {
-      const px = playerTrafficInput.x;
-      const pz = playerTrafficInput.z;
-      const outsideKampusGate = px < -31.0 || px > 54.0 || pz < -18.0 || pz > 74.0;
-      const insideKampusGate = px > -28.5 && px < 50.0 && pz > -15.0 && pz < 70.0;
-      if (!gateCulledKampusDetails && outsideKampusGate) {
-        gateCulledKampusDetails = true;
-        bikesGroup.visible = false;
-        expansions.staticGroup.visible = false;
-        expansions.dynamicGroup.visible = false;
-      } else if (gateCulledKampusDetails && insideKampusGate) {
-        gateCulledKampusDetails = false;
-        bikesGroup.visible = true;
-        expansions.staticGroup.visible = true;
-        expansions.dynamicGroup.visible = true;
-      }
-
-      const farFromKampusInner =
-        (px < -27.5 && (pz < 12.0 || pz > 66.0)) || px > 58.0 || pz < -28.0 || pz > 82.0;
-      const nearKampusInner =
-        px >= -25.5 && px <= 54.0 && pz >= -22.0 && pz <= 76.0 ||
-        (px < -25.5 && px >= -52.0 && pz > 18.0 && pz < 62.0);
-      if (!fullCulledKampusInner && farFromKampusInner) {
-        fullCulledKampusInner = true;
-        kampusInnerGroup.visible = false;
-      } else if (fullCulledKampusInner && nearKampusInner) {
-        fullCulledKampusInner = false;
-        kampusInnerGroup.visible = true;
-      }
+      syncKampusInnerCulling(playerTrafficInput.x, playerTrafficInput.z, false);
     }
 
     // Keep courtyardSun.castShadow invariant (controlled only by applyQuality) so NUM_DIR_LIGHT_SHADOWS never flips on door open!
@@ -4623,13 +4643,15 @@ export function buildLabCourtyard(
       }
       const crossingPeds = livingWorld.getRoadCrossingPedestrians();
       const densityWave = evaluateTrafficDensityWave(timeSec);
+      const effectiveDensity =
+        currentQuality === 'LOW' ? Math.min(densityWave.level, 0.35) : densityWave.level;
       trafficResult = stepStreetTraffic(
         allTrafficAgents,
         dtSec,
         playerTrafficInput,
         crossingPeds,
         vehicleObstacles,
-        densityWave.level
+        effectiveDensity
       );
       // Post-step zero-clipping NPC-vs-traffic pass so cars advancing this frame never overlap any pedestrian
       livingWorld.resolveNpcsAgainstTraffic(allTrafficAgents);
@@ -4663,7 +4685,10 @@ export function buildLabCourtyard(
   };
 
   const applyQuality = (quality: GraphicsQuality) => {
+    currentQuality = quality;
     skyDomeHandle.setQuality(quality);
+    dagoToUnikom.applyQuality(quality);
+    livingWorld.applyQuality(quality);
     if (quality === 'LOW') {
       qualityAllowsShadows = false;
       courtyardSun.castShadow = false;

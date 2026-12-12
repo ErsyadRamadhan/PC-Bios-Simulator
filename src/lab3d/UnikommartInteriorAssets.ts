@@ -49,8 +49,15 @@ export interface UnikommartPropPlacement {
   tintHex?: number;
 }
 
+interface NormalizedTemplatePart {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material | THREE.Material[];
+}
+
 interface NormalizedTemplate {
-  group: THREE.Group;
+  parts: NormalizedTemplatePart[];
+  /** Axis-aligned bounds of the unrotated normalized template (centered at origin, height === 1.0m) */
+  unitBox: THREE.Box3;
   /** Bounding size of the unrotated normalized template (with height === 1.0m) */
   unitSize: THREE.Vector3;
 }
@@ -126,19 +133,38 @@ function loadAssetTemplate(key: UnikommartAssetKey): Promise<NormalizedTemplate 
           box.getSize(size);
           box.getCenter(center);
 
-          // Normalize template: centered on XYZ origin, unit height = 1.0m
+          // Normalize template: centered on XYZ origin, unit height = 1.0m, baked into shared part geometries
           const h = Math.max(size.y, 0.001);
-          const wrapper = new THREE.Group();
-          wrapper.name = `UnikommartTemplate_${key}`;
-          root.position.set(-center.x, -center.y, -center.z);
-          wrapper.scale.setScalar(1 / h);
-          wrapper.add(root);
+          const normMatrix = new THREE.Matrix4()
+            .makeScale(1 / h, 1 / h, 1 / h)
+            .multiply(new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z));
 
-          const normalized = new THREE.Group();
-          normalized.add(wrapper);
-          normalized.updateMatrixWorld(true);
+          const parts: NormalizedTemplatePart[] = [];
+          const unitBox = new THREE.Box3();
+          const meshMatrix = new THREE.Matrix4();
+          root.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (!mesh.isMesh || !mesh.geometry || !mesh.material) return;
+            const geo = mesh.geometry.clone();
+            meshMatrix.multiplyMatrices(normMatrix, mesh.matrixWorld);
+            geo.applyMatrix4(meshMatrix);
+            geo.computeBoundingBox();
+            geo.computeBoundingSphere();
+            if (geo.boundingBox && !geo.boundingBox.isEmpty()) {
+              unitBox.union(geo.boundingBox);
+            }
+            parts.push({ geometry: geo, material: mesh.material });
+          });
+
+          if (parts.length === 0 || unitBox.isEmpty()) {
+            parts.forEach((p) => p.geometry.dispose());
+            resolve(null);
+            return;
+          }
+
           resolve({
-            group: normalized,
+            parts,
+            unitBox,
             unitSize: new THREE.Vector3(size.x / h, 1.0, size.z / h),
           });
         },
@@ -164,7 +190,7 @@ export function createUnikommartInteriorAssetLoader(
 ): UnikommartInteriorAssetLoader {
   let disposed = false;
   let started = false;
-  const clonedMaterials: THREE.Material[] = [];
+  const ownedInstancedMeshes: THREE.InstancedMesh[] = [];
 
   const startLoading = async (): Promise<void> => {
     if (started || disposed || placements.length === 0) return;
@@ -182,56 +208,68 @@ export function createUnikommartInteriorAssetLoader(
     }
     if (templates.size === 0) return;
 
-    const instBox = new THREE.Box3();
+    const byAsset = new Map<UnikommartAssetKey, UnikommartPropPlacement[]>();
     for (let i = 0; i < placements.length; i += 1) {
       const p = placements[i];
-      const tpl = templates.get(p.asset);
-      if (!tpl) continue;
+      if (!templates.has(p.asset)) continue;
+      const arr = byAsset.get(p.asset);
+      if (arr) arr.push(p);
+      else byAsset.set(p.asset, [p]);
+    }
 
-      const instance = tpl.group.clone(true);
-      instance.name = `UnikommartGlb_${p.asset}_${i}`;
-      const boundedScale = computeBoundedPropScale(tpl.unitSize, {
-        targetHeight: p.targetHeight,
-        maxWidth: p.maxWidth,
-        maxDepth: p.maxDepth,
-        rotX: p.rotX,
-        rotY: p.rotY,
-        rotZ: p.rotZ,
-      });
-      instance.scale.setScalar(boundedScale);
-      if (p.rotY) instance.rotation.y = p.rotY;
-      if (p.rotX) instance.rotation.x = p.rotX;
-      if (p.rotZ) instance.rotation.z = p.rotZ;
+    const dummy = new THREE.Object3D();
+    const rotBox = new THREE.Box3();
+    const tmpColor = new THREE.Color();
 
-      // Measure post-rotation & post-scale bounds so bottom rests 100% flush on y = p.y
-      instance.position.set(0, 0, 0);
-      instance.updateMatrixWorld(true);
-      instBox.setFromObject(instance);
-      const liftY = Number.isFinite(instBox.min.y) ? -instBox.min.y : 0;
-      instance.position.set(p.x, p.y + liftY, p.z);
+    for (const [assetKey, items] of byAsset.entries()) {
+      const tpl = templates.get(assetKey);
+      if (!tpl || items.length === 0) continue;
 
-      instance.traverse((obj) => {
-        const mesh = obj as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        mesh.castShadow = false;
-        mesh.receiveShadow = true;
-        if (p.tintHex !== undefined) {
-          const tint = new THREE.Color(p.tintHex);
-          const applyTint = (mat: THREE.Material): THREE.Material => {
-            const cloned = mat.clone();
-            clonedMaterials.push(cloned);
-            if ('color' in cloned && cloned.color instanceof THREE.Color) {
-              cloned.color.multiply(tint);
-            }
-            return cloned;
-          };
-          mesh.material = Array.isArray(mesh.material)
-            ? mesh.material.map(applyTint)
-            : applyTint(mesh.material);
+      const hasAnyTint = items.some((item) => item.tintHex !== undefined);
+      const matrices: THREE.Matrix4[] = new Array(items.length);
+
+      for (let i = 0; i < items.length; i += 1) {
+        const p = items[i];
+        const boundedScale = computeBoundedPropScale(tpl.unitSize, {
+          targetHeight: p.targetHeight,
+          maxWidth: p.maxWidth,
+          maxDepth: p.maxDepth,
+          rotX: p.rotX,
+          rotY: p.rotY,
+          rotZ: p.rotZ,
+        });
+        dummy.position.set(0, 0, 0);
+        dummy.rotation.set(p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0);
+        dummy.scale.setScalar(boundedScale);
+        dummy.updateMatrix();
+
+        // Measure post-rotation & post-scale bounds so bottom rests 100% flush on y = p.y
+        rotBox.copy(tpl.unitBox).applyMatrix4(dummy.matrix);
+        const liftY = Number.isFinite(rotBox.min.y) ? -rotBox.min.y : 0;
+        dummy.position.set(p.x, p.y + liftY, p.z);
+        dummy.updateMatrix();
+        matrices[i] = dummy.matrix.clone();
+      }
+
+      for (let partIdx = 0; partIdx < tpl.parts.length; partIdx += 1) {
+        const part = tpl.parts[partIdx];
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, items.length);
+        inst.name = `UnikommartGlbInst_${assetKey}_${partIdx}`;
+        inst.castShadow = false;
+        inst.receiveShadow = true;
+        inst.frustumCulled = true;
+        for (let i = 0; i < items.length; i += 1) {
+          inst.setMatrixAt(i, matrices[i]);
+          if (hasAnyTint) {
+            inst.setColorAt(i, tmpColor.setHex(items[i].tintHex ?? 0xffffff));
+          }
         }
-      });
-
-      targetGroup.add(instance);
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+        targetGroup.add(inst);
+        ownedInstancedMeshes.push(inst);
+      }
     }
 
     targetGroup.updateMatrixWorld(true);
@@ -240,10 +278,11 @@ export function createUnikommartInteriorAssetLoader(
 
   const dispose = () => {
     disposed = true;
-    for (const mat of clonedMaterials) {
-      mat.dispose();
+    for (const inst of ownedInstancedMeshes) {
+      inst.parent?.remove(inst);
+      inst.dispose();
     }
-    clonedMaterials.length = 0;
+    ownedInstancedMeshes.length = 0;
   };
 
   return { startLoading, dispose };

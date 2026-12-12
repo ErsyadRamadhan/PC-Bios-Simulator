@@ -32,6 +32,8 @@ export interface StaticBatchOptions {
    * and their group is reverted to the original individual meshes.
    */
   mergeByColor?: boolean;
+  /** Optional materials to keep in their own per-material buckets instead of merging into vertex-color batches */
+  excludeFromColorMergeMaterials?: ReadonlySet<THREE.Material>;
 }
 
 export interface StaticBatchResult {
@@ -516,7 +518,9 @@ export function batchStaticMeshes(
   const colorGroups: Bucket[][] = [];
   if (options.mergeByColor) {
     const bySignature = new Map<string, Bucket[]>();
+    const skipColorMerge = options.excludeFromColorMergeMaterials;
     for (const bucket of buckets.values()) {
+      if (skipColorMerge?.has(bucket.material)) continue;
       const sig = colorAgnosticMaterialSignature(bucket.material);
       if (!sig) continue;
       const gk = `${sig}#${bucket.castShadow ? 1 : 0}${bucket.receiveShadow ? 1 : 0}|${bucket.renderOrder}`;

@@ -59,6 +59,7 @@ export interface LabRoomHandle {
   updateProjectorBeam: (state: ProjectorBeamState) => void;
   applyQuality: (quality: GraphicsQuality) => void;
   setGeometryVisible: (visible: boolean) => void;
+  isGeometryVisible: () => boolean;
   updateRealtimeClock: (now?: Date) => void;
   dispose: () => void;
 }
@@ -2176,6 +2177,7 @@ export function buildLabRoom(
     updateProjectorBeam,
     applyQuality,
     setGeometryVisible,
+    isGeometryVisible: () => geometryVisible,
     updateRealtimeClock,
     dispose: () => {
       scene.remove(group);

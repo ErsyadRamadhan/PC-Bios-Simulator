@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { GraphicsQuality } from '../store/useLabStore';
 
 export type StreetPropKind =
   | 'convex_mirror'
@@ -83,8 +85,15 @@ export interface StreetPropsHandle {
   group: THREE.Group;
   placements: StreetPropPlacement[];
   ready: Promise<void>;
+  setQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;
 }
+
+const LOW_QUALITY_HIDDEN_PROP_KINDS = new Set<StreetPropKind>([
+  'potted_plants',
+  'planter_box',
+  'ac_outdoor',
+]);
 
 interface ExtractedPart {
   geometry: THREE.BufferGeometry;
@@ -160,12 +169,49 @@ function extractNormalizedParts(root: THREE.Object3D, spec: StreetPropSpec): Ext
     .makeScale(scaleFactor, scaleFactor, scaleFactor)
     .multiply(new THREE.Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z));
 
+  const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
   for (const part of rawParts) {
     part.geometry.applyMatrix4(normalizeMatrix);
-    part.geometry.computeBoundingSphere();
+    const list = byMaterial.get(part.material);
+    if (list) list.push(part.geometry);
+    else byMaterial.set(part.material, [part.geometry]);
   }
 
-  return rawParts;
+  const mergedParts: ExtractedPart[] = [];
+  for (const [material, geos] of byMaterial.entries()) {
+    if (geos.length === 1) {
+      geos[0].computeBoundingSphere();
+      mergedParts.push({ geometry: geos[0], material });
+      continue;
+    }
+    // Normalize index & attribute sets so mergeGeometries succeeds across multi-part GLB sub-meshes
+    const hasNormal = geos.every((g) => Boolean(g.getAttribute('normal')));
+    const hasUv = geos.every((g) => Boolean(g.getAttribute('uv')));
+    const normalized: THREE.BufferGeometry[] = [];
+    for (const src of geos) {
+      const g = src.index ? src.toNonIndexed() : src.clone();
+      for (const attrName of Object.keys(g.attributes)) {
+        if (
+          attrName !== 'position' &&
+          !(attrName === 'normal' && hasNormal) &&
+          !(attrName === 'uv' && hasUv)
+        ) {
+          g.deleteAttribute(attrName);
+        }
+      }
+      g.clearGroups();
+      normalized.push(g);
+      src.dispose();
+    }
+    const merged = mergeGeometries(normalized, false);
+    for (const g of normalized) g.dispose();
+    if (merged) {
+      merged.computeBoundingSphere();
+      mergedParts.push({ geometry: merged, material });
+    }
+  }
+
+  return mergedParts;
 }
 
 /**
@@ -311,7 +357,16 @@ export function buildDipatiUkurStreetProps(options: {
   const placements = buildDipatiUkurStreetPropPlacements(options.groundY, options.shiftX);
   const ownedGeos: THREE.BufferGeometry[] = [];
   const ownedInstanced: THREE.InstancedMesh[] = [];
+  const optionalLowQualityMeshes: THREE.InstancedMesh[] = [];
+  let currentQuality: GraphicsQuality = 'HIGH';
   let disposed = false;
+
+  const syncQualityVisibility = () => {
+    const showOptional = currentQuality !== 'LOW';
+    for (let i = 0; i < optionalLowQualityMeshes.length; i += 1) {
+      optionalLowQualityMeshes[i].visible = showOptional;
+    }
+  };
 
   const isJsdom =
     typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
@@ -355,6 +410,10 @@ export function buildDipatiUkurStreetProps(options: {
               inst.instanceMatrix.needsUpdate = true;
               inst.computeBoundingSphere();
               inst.frustumCulled = true;
+              if (LOW_QUALITY_HIDDEN_PROP_KINDS.has(kind)) {
+                optionalLowQualityMeshes.push(inst);
+                inst.visible = currentQuality !== 'LOW';
+              }
               group.add(inst);
               ownedInstanced.push(inst);
             }
@@ -366,6 +425,11 @@ export function buildDipatiUkurStreetProps(options: {
         })
       ).then(() => undefined);
 
+  const setQuality = (quality: GraphicsQuality) => {
+    currentQuality = quality;
+    syncQualityVisibility();
+  };
+
   const dispose = () => {
     disposed = true;
     for (const inst of ownedInstanced) {
@@ -375,8 +439,9 @@ export function buildDipatiUkurStreetProps(options: {
       geo.dispose();
     }
     ownedInstanced.length = 0;
+    optionalLowQualityMeshes.length = 0;
     ownedGeos.length = 0;
   };
 
-  return { group, placements, ready, dispose };
+  return { group, placements, ready, setQuality, dispose };
 }

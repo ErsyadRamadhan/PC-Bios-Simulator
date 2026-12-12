@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { GraphicsQuality } from '../store/useLabStore';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
@@ -120,6 +121,7 @@ export interface LivingWorldHandle {
   ) => NpcCollisionResult & { bumpReaction?: NpcInteractOutcome };
   getRoadCrossingPedestrians: () => TrafficPedestrianInput[];
   resolveNpcsAgainstTraffic: (agents: readonly TrafficAgent[], nowMs?: number) => void;
+  applyQuality: (quality: GraphicsQuality) => void;
   update: (
     dtSec: number,
     timeSec: number,
@@ -4018,6 +4020,11 @@ export function buildCourtyardLivingWorld(
     return out;
   };
 
+  let currentQuality: GraphicsQuality = 'HIGH';
+  const applyQuality = (quality: GraphicsQuality) => {
+    currentQuality = quality;
+  };
+
   const update = (
     dtSec: number,
     timeSec: number,
@@ -4032,11 +4039,16 @@ export function buildCourtyardLivingWorld(
     const clampedDt = Math.min(0.1, Math.max(0, dtSec));
     const activeTraffic = externalTrafficAgents ?? trafficAgents;
 
-    // 1) Advance Jl. Dipati Ukur street traffic when running standalone + distance-cull far traffic vehicles by renderDistance
+    // 1) Advance Jl. Dipati Ukur street traffic when running standalone + distance-cull far traffic vehicles by renderDistance & quality
     if (stepOwnTraffic) {
       stepStreetTraffic(trafficAgents, clampedDt, undefined, getRoadCrossingPedestrians());
     }
-    const trafficCullZ = Math.max(55, renderDistance);
+    const trafficCullZ =
+      currentQuality === 'LOW'
+        ? Math.min(Math.max(45, renderDistance), 48)
+        : currentQuality === 'MEDIUM'
+          ? Math.min(Math.max(55, renderDistance), 72)
+          : Math.max(55, renderDistance);
     if (playerPos) {
       const pz = playerPos.z;
       for (let i = 0; i < trafficAgents.length; i += 1) {
@@ -4050,7 +4062,12 @@ export function buildCourtyardLivingWorld(
     }
 
     // 2) Update all realistic rigged human NPC skeletal animations, interactive AI, bubbles & patrols
-    const npcRadius = Math.min(60, Math.max(28, renderDistance * 0.5));
+    const npcRadius =
+      currentQuality === 'LOW'
+        ? Math.min(26, Math.max(20, renderDistance * 0.4))
+        : currentQuality === 'MEDIUM'
+          ? Math.min(38, Math.max(24, renderDistance * 0.45))
+          : Math.min(60, Math.max(28, renderDistance * 0.5));
     const npcCullDistSq = npcRadius * npcRadius;
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     for (let i = 0; i < npcSlots.length; i += 1) {
@@ -4723,6 +4740,7 @@ export function buildCourtyardLivingWorld(
     resolveNpcCollision,
     getRoadCrossingPedestrians,
     resolveNpcsAgainstTraffic,
+    applyQuality,
     update,
     dispose,
   };

@@ -16,6 +16,7 @@ import {
   computeGpsRoutePoints,
   getMinimapZoneLabel,
   projectTiltedRadarPoint,
+  stepSmoothMapCamera,
   worldToRadarLocal,
 } from './GtaMinimapHud';
 
@@ -398,5 +399,43 @@ describe('GtaMinimapHud', () => {
     fireEvent.keyDown(window, { key: 'm', code: 'KeyM' });
     await user.click(screen.getByTestId('gta-map-clear-waypoint-btn'));
     expect(screen.queryByTestId('gta-map-clear-waypoint-btn')).not.toBeInTheDocument();
+  });
+
+  it('smoothly eases map zoom, flies to targets, and glides with kinetic inertia on drag release', () => {
+    const cam = {
+      x: 0,
+      z: 0,
+      targetX: 100,
+      targetZ: -80,
+      zoom: 1.0,
+      targetZoom: 2.0,
+      velX: 0,
+      velZ: 0,
+    };
+
+    // Single 16ms frame moves smoothly toward target without snapping abruptly
+    const moving1 = stepSmoothMapCamera(cam, 0.016, false);
+    expect(moving1).toBe(true);
+    expect(cam.zoom).toBeGreaterThan(1.1);
+    expect(cam.zoom).toBeLessThan(1.35);
+    expect(cam.x).toBeGreaterThan(10);
+    expect(cam.x).toBeLessThan(35);
+
+    // After ~1.2s of 60fps frames, camera settles cleanly on exact target
+    for (let i = 0; i < 75; i += 1) {
+      stepSmoothMapCamera(cam, 0.016, false);
+    }
+    expect(cam.zoom).toBeCloseTo(2.0, 2);
+    expect(cam.x).toBeCloseTo(100, 1);
+    expect(cam.z).toBeCloseTo(-80, 1);
+
+    // Kinetic flick inertia glides forward and smoothly decays to zero
+    cam.velX = 120;
+    const xBeforeGlide = cam.x;
+    for (let i = 0; i < 60; i += 1) {
+      stepSmoothMapCamera(cam, 0.016, false);
+    }
+    expect(cam.x).toBeGreaterThan(xBeforeGlide + 10);
+    expect(Math.abs(cam.velX)).toBeLessThan(2.5);
   });
 });

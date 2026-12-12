@@ -58,6 +58,67 @@ export const RADAR_TILT_PERSPECTIVE_PX = 340;
 export const RADAR_TILT_DEG = 22;
 export const RADAR_TILT_SCALE = 1.22;
 
+export interface SmoothMapCameraState {
+  x: number;
+  z: number;
+  targetX: number;
+  targetZ: number;
+  zoom: number;
+  targetZoom: number;
+  velX: number;
+  velZ: number;
+}
+
+/**
+ * Advances the full-screen map camera at 60fps with exponential zoom/pan damping
+ * and kinetic drag inertia. Returns true while the camera is still in motion.
+ */
+export function stepSmoothMapCamera(
+  cam: SmoothMapCameraState,
+  dtSec: number,
+  isDragging: boolean
+): boolean {
+  const dt = Math.min(Math.max(dtSec, 0.001), 0.05);
+  let moving = false;
+
+  if (!isDragging && (Math.abs(cam.velX) > 0.05 || Math.abs(cam.velZ) > 0.05)) {
+    cam.targetX += cam.velX * dt;
+    cam.targetZ += cam.velZ * dt;
+    const friction = Math.exp(-7.5 * dt);
+    cam.velX *= friction;
+    cam.velZ *= friction;
+    if (Math.abs(cam.velX) <= 0.05) cam.velX = 0;
+    if (Math.abs(cam.velZ) <= 0.05) cam.velZ = 0;
+    moving = true;
+  }
+
+  const zoomAlpha = 1 - Math.exp(-13 * dt);
+  const panAlpha = isDragging ? 1 - Math.exp(-36 * dt) : 1 - Math.exp(-13 * dt);
+
+  const dzoom = cam.targetZoom - cam.zoom;
+  if (Math.abs(dzoom) > 0.0008) {
+    cam.zoom += dzoom * zoomAlpha;
+    moving = true;
+  } else if (cam.zoom !== cam.targetZoom) {
+    cam.zoom = cam.targetZoom;
+    moving = true;
+  }
+
+  const dx = cam.targetX - cam.x;
+  const dz = cam.targetZ - cam.z;
+  if (Math.hypot(dx, dz) > 0.03) {
+    cam.x += dx * panAlpha;
+    cam.z += dz * panAlpha;
+    moving = true;
+  } else if (cam.x !== cam.targetX || cam.z !== cam.targetZ) {
+    cam.x = cam.targetX;
+    cam.z = cam.targetZ;
+    moving = true;
+  }
+
+  return moving;
+}
+
 export function projectTiltedRadarPoint(
   x: number,
   y: number,
@@ -1228,7 +1289,6 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const [expanded, setExpanded] = useState(false);
   const [fullMapOpen, setFullMapOpen] = useState(false);
   const [mapZoom, setMapZoom] = useState(1.15);
-  const [mapCenter, setMapCenter] = useState<{ x: number; z: number }>({ x: -35, z: -20 });
   const [selectedLegendId, setSelectedLegendId] = useState<string | null>(null);
   const [hoveredLegendId, setHoveredLegendId] = useState<string | null>(null);
   const [legendCategory, setLegendCategory] = useState<LegendCategory>('ALL');
@@ -1242,14 +1302,70 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
 
   const fullMapContainerRef = useRef<HTMLDivElement | null>(null);
   const fullMapCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const dragRef = useRef<{ active: boolean; moved: boolean; startX: number; startY: number; lastX: number; lastY: number }>({
+  const mapCamRef = useRef<SmoothMapCameraState>({
+    x: -35,
+    z: -20,
+    targetX: -35,
+    targetZ: -20,
+    zoom: 1.15,
+    targetZoom: 1.15,
+    velX: 0,
+    velZ: 0,
+  });
+  const lastUiZoomPctRef = useRef<number>(115);
+  const dragRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    lastMoveMs: number;
+  }>({
     active: false,
     moved: false,
     startX: 0,
     startY: 0,
     lastX: 0,
     lastY: 0,
+    lastMoveMs: 0,
   });
+
+  const snapMapCamera = useCallback((x: number, z: number, zoom?: number) => {
+    const cam = mapCamRef.current;
+    cam.x = x;
+    cam.z = z;
+    cam.targetX = x;
+    cam.targetZ = z;
+    cam.velX = 0;
+    cam.velZ = 0;
+    if (zoom !== undefined) {
+      const clamped = Math.max(0.22, Math.min(3.0, zoom));
+      cam.zoom = clamped;
+      cam.targetZoom = clamped;
+      const pct = Math.round(clamped * 100);
+      lastUiZoomPctRef.current = pct;
+      setMapZoom(clamped);
+    }
+  }, []);
+
+  const flyMapCameraTo = useCallback((x: number, z: number, zoom?: number) => {
+    const cam = mapCamRef.current;
+    cam.targetX = x;
+    cam.targetZ = z;
+    cam.velX = 0;
+    cam.velZ = 0;
+    if (zoom !== undefined) {
+      cam.targetZoom = Math.max(0.22, Math.min(3.0, zoom));
+    }
+  }, []);
+
+  const nudgeMapZoom = useCallback((multiplier: number) => {
+    const cam = mapCamRef.current;
+    cam.velX = 0;
+    cam.velZ = 0;
+    cam.targetZoom = Math.max(0.22, Math.min(3.0, cam.targetZoom * multiplier));
+  }, []);
 
   const visible =
     (interactionMode === 'ROAMING' ||
@@ -1310,20 +1426,20 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
   const openFullMap = useCallback(() => {
     const t = getPlayerTelemetry();
     if (t) {
-      setMapCenter({ x: t.x, z: t.z });
+      snapMapCamera(t.x, t.z);
     }
     setSelectedLegendId(null);
     setFullMapOpen(true);
     if (typeof document !== 'undefined' && document.pointerLockElement) {
       document.exitPointerLock?.();
     }
-  }, [getPlayerTelemetry]);
+  }, [getPlayerTelemetry, snapMapCamera]);
 
   const toggleFullMap = useCallback(() => {
     setFullMapOpen((prev) => {
       if (!prev) {
         const t = getPlayerTelemetry();
-        if (t) setMapCenter({ x: t.x, z: t.z });
+        if (t) snapMapCamera(t.x, t.z);
         setSelectedLegendId(null);
         if (typeof document !== 'undefined' && document.pointerLockElement) {
           document.exitPointerLock?.();
@@ -1332,7 +1448,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
       }
       return false;
     });
-  }, [getPlayerTelemetry]);
+  }, [getPlayerTelemetry, snapMapCamera]);
 
   useEffect(() => {
     if (!visible && fullMapOpen) {
@@ -1370,19 +1486,19 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
       if (fullMapOpen) {
         if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
           e.preventDefault();
-          setMapZoom((z) => Math.min(3.0, +(z + 0.25).toFixed(2)));
+          nudgeMapZoom(1.25);
           return;
         }
         if (e.key === '-' || e.code === 'NumpadSubtract') {
           e.preventDefault();
-          setMapZoom((z) => Math.max(0.22, +(z - 0.2).toFixed(2)));
+          nudgeMapZoom(0.8);
           return;
         }
         if (e.code === 'Home' || e.key === '0') {
           e.preventDefault();
           const t = getPlayerTelemetry();
-          if (t) setMapCenter({ x: t.x, z: t.z });
-          setMapZoom(1.15);
+          if (t) flyMapCameraTo(t.x, t.z, 1.15);
+          else nudgeMapZoom(1.15 / Math.max(0.22, mapCamRef.current.targetZoom));
           return;
         }
       }
@@ -1418,6 +1534,51 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     return () => window.removeEventListener('resize', updateSize);
   }, [fullMapOpen, visible]);
 
+  useEffect(() => {
+    if (!visible || !fullMapOpen) return;
+    const container = fullMapContainerRef.current;
+    if (!container) return;
+
+    const handleNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const cam = mapCamRef.current;
+      cam.velX = 0;
+      cam.velZ = 0;
+      const deltaPx = e.deltaMode === 1 ? e.deltaY * 28 : e.deltaMode === 2 ? e.deltaY * 240 : e.deltaY;
+      const clampedDelta = Math.max(-180, Math.min(180, deltaPx));
+      const factor = Math.exp(-clampedDelta * 0.0022);
+      const prevTargetZoom = cam.targetZoom;
+      const nextTargetZoom = Math.max(0.22, Math.min(3.0, prevTargetZoom * factor));
+      if (Math.abs(nextTargetZoom - prevTargetZoom) < 1e-5) return;
+
+      const rect = container.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const offsetX = e.clientX - rect.left - rect.width * 0.5;
+        const offsetY = e.clientY - rect.top - rect.height * 0.5;
+        const basePpm = activeLocation === 'BETUAH' ? 5.2 : 2.2;
+        const prevPpm = basePpm * prevTargetZoom;
+        const nextPpm = basePpm * nextTargetZoom;
+        const shiftMx = offsetX * (1 / prevPpm - 1 / nextPpm);
+        const shiftMz = offsetY * (1 / prevPpm - 1 / nextPpm);
+        if (activeLocation !== 'BETUAH') {
+          const curM = worldToNorthUpMap(cam.targetX, cam.targetZ);
+          const shifted = northUpMapToWorld(curM.mx + shiftMx, curM.mz + shiftMz);
+          cam.targetX = shifted.x;
+          cam.targetZ = shifted.z;
+        } else {
+          cam.targetX += shiftMx;
+          cam.targetZ += shiftMz;
+        }
+      }
+      cam.targetZoom = nextTargetZoom;
+    };
+
+    container.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, [activeLocation, fullMapOpen, visible]);
+
   // Render full-bleed HiDPI North-Up Cartographic Atlas when fullMapOpen is active
   useEffect(() => {
     if (!visible || !fullMapOpen) return;
@@ -1443,11 +1604,34 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
 
     let cachedFullCtx: CanvasRenderingContext2D | null = null;
     let lastFullDrawMs = -Infinity;
+    let lastStepMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     let hasFullRenderedOnce = false;
 
     const renderFullMap = () => {
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const minIntervalMs = reducedMotion ? 250 : 32;
+      const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - lastStepMs) / 1000));
+      lastStepMs = nowMs;
+
+      const cam = mapCamRef.current;
+      const camMoving = reducedMotion
+        ? (() => {
+            cam.x = cam.targetX;
+            cam.z = cam.targetZ;
+            cam.zoom = cam.targetZoom;
+            cam.velX = 0;
+            cam.velZ = 0;
+            return false;
+          })()
+        : stepSmoothMapCamera(cam, dtSec, dragRef.current.active);
+
+      const roundedPct = Math.round(cam.zoom * 100);
+      if (roundedPct !== lastUiZoomPctRef.current) {
+        lastUiZoomPctRef.current = roundedPct;
+        setMapZoom(cam.zoom);
+      }
+
+      // True 60fps while camera is smoothly panning/zooming/gliding; throttle to ~30fps when idle
+      const minIntervalMs = camMoving || dragRef.current.active ? 0 : reducedMotion ? 250 : 32;
       if (hasFullRenderedOnce && nowMs - lastFullDrawMs < minIntervalMs) {
         rafId = window.requestAnimationFrame(renderFullMap);
         return;
@@ -1481,12 +1665,13 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           const cx = w * 0.5;
           const cy = h * 0.5;
           const basePpm = activeLocation === 'BETUAH' ? 5.2 : 2.2;
-          const ppm = basePpm * mapZoom;
+          const activeZoom = cam.zoom;
+          const ppm = basePpm * activeZoom;
           const telemetry = getPlayerTelemetry() ?? { x: 0, y: 1.66, z: 0, yaw: 0 };
           const isNorthUpBandung = activeLocation !== 'BETUAH';
           const centerNorthUp = isNorthUpBandung
-            ? worldToNorthUpMap(mapCenter.x, mapCenter.z)
-            : { mx: mapCenter.x, mz: mapCenter.z };
+            ? worldToNorthUpMap(cam.x, cam.z)
+            : { mx: cam.x, mz: cam.z };
 
           // Authentic GTA V matte dark charcoal atlas ground
           ctx.fillStyle = '#1b1c1d';
@@ -1541,8 +1726,8 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               };
             }
             return {
-              sx: cx + (wx - mapCenter.x) * ppm,
-              sy: cy + (wz - mapCenter.z) * ppm,
+              sx: cx + (wx - cam.x) * ppm,
+              sy: cy + (wz - cam.z) * ppm,
             };
           };
 
@@ -1669,7 +1854,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             const showLabel =
               isSelected ||
               isHovered ||
-              (!dimmed && (mapZoom >= 1.1 || (mapZoom >= 0.35 && majorLandmarkIds.has(item.id))));
+              (!dimmed && (activeZoom >= 1.1 || (activeZoom >= 0.35 && majorLandmarkIds.has(item.id))));
             if (showLabel) {
               drawHaloLabel(
                 item.title,
@@ -1757,11 +1942,8 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     getPlayerTelemetry,
     hoveredLegendId,
     legendCategory,
-    mapCenter.x,
-    mapCenter.z,
     mapViewportSize.h,
     mapViewportSize.w,
-    mapZoom,
     selectedLegendId,
     visible,
     waypoint,
@@ -2143,17 +2325,19 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     const rect = container.getBoundingClientRect();
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
+    const cam = mapCamRef.current;
+    const livePpm = (activeLocation === 'BETUAH' ? 5.2 : 2.2) * cam.zoom;
     if (activeLocation !== 'BETUAH') {
-      const curM = worldToNorthUpMap(mapCenter.x, mapCenter.z);
+      const curM = worldToNorthUpMap(cam.x, cam.z);
       const wp = northUpMapToWorld(
-        curM.mx + (sx - rect.width * 0.5) / fullMapPpm,
-        curM.mz + (sy - rect.height * 0.5) / fullMapPpm
+        curM.mx + (sx - rect.width * 0.5) / livePpm,
+        curM.mz + (sy - rect.height * 0.5) / livePpm
       );
       return { wx: wp.x, wz: wp.z };
     }
     return {
-      wx: mapCenter.x + (sx - rect.width * 0.5) / fullMapPpm,
-      wz: mapCenter.z + (sy - rect.height * 0.5) / fullMapPpm,
+      wx: cam.x + (sx - rect.width * 0.5) / livePpm,
+      wz: cam.z + (sy - rect.height * 0.5) / livePpm,
     };
   };
 
@@ -2164,13 +2348,15 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     const sy = clientY - rect.top;
     const cx = rect.width * 0.5;
     const cy = rect.height * 0.5;
+    const cam = mapCamRef.current;
+    const livePpm = (activeLocation === 'BETUAH' ? 5.2 : 2.2) * cam.zoom;
     const isNorthUp = activeLocation !== 'BETUAH';
     const centerM = isNorthUp
-      ? worldToNorthUpMap(mapCenter.x, mapCenter.z)
-      : { mx: mapCenter.x, mz: mapCenter.z };
+      ? worldToNorthUpMap(cam.x, cam.z)
+      : { mx: cam.x, mz: cam.z };
     const wm = isNorthUp ? worldToNorthUpMap(waypoint.x, waypoint.z) : { mx: waypoint.x, mz: waypoint.z };
-    const wScreenX = cx + (wm.mx - centerM.mx) * fullMapPpm;
-    const wScreenY = cy + (wm.mz - centerM.mz) * fullMapPpm;
+    const wScreenX = cx + (wm.mx - centerM.mx) * livePpm;
+    const wScreenY = cy + (wm.mz - centerM.mz) * livePpm;
     return Math.hypot(sx - wScreenX, sy - wScreenY) <= 18;
   };
 
@@ -2183,8 +2369,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     const hit = findLandmarkAtClientPoint(clientX, clientY);
     if (hit) {
       setSelectedLegendId(hit.id);
-      setMapCenter({ x: hit.x, z: hit.z });
-      setMapZoom((z) => Math.max(z, 1.35));
+      flyMapCameraTo(hit.x, hit.z, Math.max(mapCamRef.current.targetZoom, 1.35));
       setWaypoint({ x: hit.x, z: hit.z, label: hit.title });
       return;
     }
@@ -2225,16 +2410,18 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
     const sy = clientY - rect.top;
     const cx = rect.width * 0.5;
     const cy = rect.height * 0.5;
+    const cam = mapCamRef.current;
+    const livePpm = (activeLocation === 'BETUAH' ? 5.2 : 2.2) * cam.zoom;
     const isNorthUp = activeLocation !== 'BETUAH';
     const centerM = isNorthUp
-      ? worldToNorthUpMap(mapCenter.x, mapCenter.z)
-      : { mx: mapCenter.x, mz: mapCenter.z };
+      ? worldToNorthUpMap(cam.x, cam.z)
+      : { mx: cam.x, mz: cam.z };
     let best: MapLegendItem | null = null;
     let bestDist = 16;
     for (const item of allLegendItems) {
       const im = isNorthUp ? worldToNorthUpMap(item.x, item.z) : { mx: item.x, mz: item.z };
-      const ix = cx + (im.mx - centerM.mx) * fullMapPpm;
-      const iy = cy + (im.mz - centerM.mz) * fullMapPpm;
+      const ix = cx + (im.mx - centerM.mx) * livePpm;
+      const iy = cy + (im.mz - centerM.mz) * livePpm;
       const d = Math.hypot(sx - ix, sy - iy);
       if (d <= bestDist) {
         bestDist = d;
@@ -2411,6 +2598,9 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             onPointerDown={(e) => {
               if (e.button !== 0 && e.pointerType === 'mouse') return;
               e.currentTarget.setPointerCapture?.(e.pointerId);
+              const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+              mapCamRef.current.velX = 0;
+              mapCamRef.current.velZ = 0;
               dragRef.current = {
                 active: true,
                 moved: false,
@@ -2418,10 +2608,13 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 startY: e.clientY,
                 lastX: e.clientX,
                 lastY: e.clientY,
+                lastMoveMs: nowMs,
               };
             }}
             onPointerMove={(e) => {
               if (dragRef.current.active) {
+                const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+                const dtDrag = Math.max(0.004, Math.min(0.05, (nowMs - dragRef.current.lastMoveMs) / 1000));
                 const dx = e.clientX - dragRef.current.lastX;
                 const dy = e.clientY - dragRef.current.lastY;
                 if (
@@ -2431,13 +2624,25 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 }
                 dragRef.current.lastX = e.clientX;
                 dragRef.current.lastY = e.clientY;
-                setMapCenter((c) => {
-                  if (activeLocation !== 'BETUAH') {
-                    const curM = worldToNorthUpMap(c.x, c.z);
-                    return northUpMapToWorld(curM.mx - dx / fullMapPpm, curM.mz - dy / fullMapPpm);
-                  }
-                  return { x: c.x - dx / fullMapPpm, z: c.z - dy / fullMapPpm };
-                });
+                dragRef.current.lastMoveMs = nowMs;
+
+                const cam = mapCamRef.current;
+                const livePpm = (activeLocation === 'BETUAH' ? 5.2 : 2.2) * cam.zoom;
+                let worldDx = -dx / livePpm;
+                let worldDz = -dy / livePpm;
+                if (activeLocation !== 'BETUAH') {
+                  const curM = worldToNorthUpMap(cam.targetX, cam.targetZ);
+                  const nextW = northUpMapToWorld(curM.mx - dx / livePpm, curM.mz - dy / livePpm);
+                  worldDx = nextW.x - cam.targetX;
+                  worldDz = nextW.z - cam.targetZ;
+                }
+                cam.targetX += worldDx;
+                cam.targetZ += worldDz;
+                // Exponentially smooth flick velocity for silky kinetic glide on release
+                const instVx = worldDx / dtDrag;
+                const instVz = worldDz / dtDrag;
+                cam.velX = cam.velX * 0.45 + instVx * 0.55;
+                cam.velZ = cam.velZ * 0.45 + instVz * 0.55;
                 return;
               }
               const hit = findLandmarkAtClientPoint(e.clientX, e.clientY);
@@ -2445,6 +2650,11 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             }}
             onPointerUp={(e) => {
               const wasClick = dragRef.current.active && !dragRef.current.moved;
+              const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+              if (nowMs - dragRef.current.lastMoveMs > 80) {
+                mapCamRef.current.velX = 0;
+                mapCamRef.current.velZ = 0;
+              }
               dragRef.current.active = false;
               if (wasClick && fullMapContainerRef.current) {
                 placeOrToggleCustomWaypointAtClient(e.clientX, e.clientY);
@@ -2460,12 +2670,6 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             onPointerLeave={() => {
               dragRef.current.active = false;
               setHoveredLegendId(null);
-            }}
-            onWheel={(e) => {
-              e.preventDefault();
-              setMapZoom((z) =>
-                Math.max(0.22, Math.min(3.0, +(z + (e.deltaY < 0 ? 0.16 : -0.16)).toFixed(2)))
-              );
             }}
           >
             <canvas
@@ -2559,39 +2763,44 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             </div>
           </header>
 
-          {/* Left Collapsible Directory Drawer (Desktop Side Panel / Mobile Bottom Sheet) */}
+          {/* Left Collapsible Pro Cartographic Legend Drawer (Desktop Side Panel / Mobile Bottom Sheet) */}
           {legendDrawerOpen && (
             <aside
               data-testid="gta-map-legend"
               aria-label="Daftar Lokasi Peta"
-              className="pointer-events-auto absolute z-20 left-3 right-3 bottom-3 max-h-[45%] md:right-auto md:top-[76px] md:bottom-4 md:max-h-none md:w-[308px] flex flex-col rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_12px_32px_rgba(4,6,10,0.65)] overflow-hidden"
+              className="pointer-events-auto absolute z-20 left-3 right-3 bottom-3 max-h-[45%] md:right-auto md:top-[76px] md:bottom-4 md:max-h-none md:w-[314px] flex flex-col rounded-[2px] bg-[#0a0d12]/94 border border-white/14 border-t-[3px] border-t-[#f59e0b] shadow-[0_18px_48px_rgba(0,0,0,0.78)] overflow-hidden"
             >
               {/* Drawer Header */}
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-white/10">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xs font-bold text-[#e8ecf2] tracking-[0.04em] uppercase">
-                    Lokasi
-                  </span>
-                  <span className="app-mono text-[11px] tabular-nums text-[#a3b1c6]">
-                    {filteredLegendItems.length}
-                  </span>
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#0e131b] border-b border-white/10">
+                <div>
+                  <div className="app-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#fbbf24] leading-none">
+                    Direktori Distrik
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="app-display text-[13px] font-bold text-[#f4f5f7] tracking-[0.06em] uppercase leading-none">
+                      Lokasi
+                    </span>
+                    <span className="app-mono text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-[1px] bg-white/[0.06] border border-white/10 text-[#cbd5e1] leading-none">
+                      {filteredLegendItems.length}
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLegendDrawerOpen(false)}
                   aria-label="Sembunyikan Daftar Lokasi"
                   title="Sembunyikan daftar lokasi"
-                  className="cursor-pointer p-1.5 rounded-[2px] text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-white/8 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+                  className="cursor-pointer size-8 inline-flex items-center justify-center rounded-[2px] bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-[#94a3b8] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
                 >
                   <PanelLeftClose className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </div>
 
               {/* Search Input + Category Segmented Filter */}
-              <div className="p-2.5 space-y-2 border-b border-white/10 bg-[#121720]">
+              <div className="p-2.5 space-y-2 border-b border-white/10 bg-[#0d1118]">
                 <div className="relative">
                   <Search
-                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#a3b1c6]"
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94a3b8]"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
@@ -2601,14 +2810,14 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                     onChange={(e) => setLegendSearch(e.target.value)}
                     placeholder="Cari gedung, kafe, halte..."
                     aria-label="Cari lokasi di peta"
-                    className="w-full min-h-[36px] pl-8 pr-7 py-1.5 rounded-[2px] bg-[#0b0f15] border border-white/14 text-xs text-[#e8ecf2] placeholder:text-[#94a3b8] focus-visible:outline-none focus-visible:border-[#f59e0b] focus-visible:ring-1 focus-visible:ring-[#f59e0b]"
+                    className="w-full min-h-[34px] pl-8 pr-7 py-1.5 rounded-[2px] bg-[#05070b] border border-white/12 text-[12px] text-[#f4f5f7] placeholder:text-[#64748b] focus-visible:outline-none focus-visible:border-[#f59e0b] focus-visible:ring-1 focus-visible:ring-[#f59e0b]"
                   />
                   {legendSearch && (
                     <button
                       type="button"
                       onClick={() => setLegendSearch('')}
                       aria-label="Hapus pencarian"
-                      className="cursor-pointer absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-[2px] text-[#a3b1c6] hover:text-[#e8ecf2]"
+                      className="cursor-pointer absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-[2px] text-[#94a3b8] hover:text-white"
                     >
                       <X className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                     </button>
@@ -2619,7 +2828,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                   <div
                     role="group"
                     aria-label="Filter kategori lokasi"
-                    className="grid grid-cols-4 gap-1"
+                    className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[2px] bg-[#05070b] border border-white/10"
                   >
                     {LEGEND_CATEGORY_TABS.map((tab) => {
                       const active = legendCategory === tab.value;
@@ -2629,10 +2838,10 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setLegendCategory(tab.value)}
-                          className={`cursor-pointer min-h-[32px] py-1 px-1.5 rounded-[2px] text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] ${
+                          className={`cursor-pointer min-h-[28px] py-1 px-1 rounded-[1px] app-mono text-[10px] font-bold uppercase tracking-[0.04em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] ${
                             active
-                              ? 'bg-[#f59e0b] text-[#0e1218]'
-                              : 'bg-[#171e2a] text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-[#1f2837]'
+                              ? 'bg-[#f59e0b] text-[#090c11]'
+                              : 'text-[#94a3b8] hover:text-white hover:bg-white/[0.06]'
                           }`}
                         >
                           {tab.label}
@@ -2643,14 +2852,14 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 )}
               </div>
 
-              {/* Scrollable Directory List with Genuine Empty State */}
-              <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06]">
+              {/* Scrollable Directory List with Dark Scrollbar & Genuine Empty State */}
+              <div className="flex-1 overflow-y-auto app-scroll-dark divide-y divide-white/[0.05]">
                 {filteredLegendItems.length === 0 ? (
                   <div className="px-4 py-8 text-center space-y-2.5">
                     <p className="text-xs font-medium text-[#e8ecf2]">
                       Tidak ada lokasi cocok untuk "{legendSearch.trim()}".
                     </p>
-                    <p className="text-[11px] text-[#a3b1c6]">
+                    <p className="text-[11px] text-[#94a3b8]">
                       Coba kata kunci lain atau tampilkan semua kategori.
                     </p>
                     <button
@@ -2659,7 +2868,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                         setLegendSearch('');
                         setLegendCategory('ALL');
                       }}
-                      className="cursor-pointer inline-flex items-center justify-center min-h-[36px] px-3 py-1.5 rounded-[2px] bg-[#1a2230] hover:bg-[#242f42] border border-white/15 text-xs font-semibold text-[#e8ecf2] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
+                      className="cursor-pointer inline-flex items-center justify-center min-h-[34px] px-3 py-1.5 rounded-[2px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-[#f4f5f7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b]"
                     >
                       Tampilkan Semua Lokasi
                     </button>
@@ -2667,9 +2876,19 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 ) : (
                   filteredLegendItems.map((item) => {
                     const isSelected = selectedLegendId === item.id;
+                    const isActiveGps =
+                      waypoint !== null &&
+                      Math.abs(waypoint.x - item.x) < 1 &&
+                      Math.abs(waypoint.z - item.z) < 1;
                     const distM = liveTelemetry
                       ? Math.round(Math.hypot(item.x - liveTelemetry.x, item.z - liveTelemetry.z))
                       : null;
+                    const distLabel =
+                      distM === null
+                        ? null
+                        : distM >= 1000
+                          ? `${(distM / 1000).toFixed(1)}km`
+                          : `${distM}m`;
                     return (
                       <button
                         key={item.id}
@@ -2681,39 +2900,53 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                         }
                         onClick={() => {
                           setSelectedLegendId(item.id);
-                          setMapCenter({ x: item.x, z: item.z });
-                          setMapZoom((z) => Math.max(z, 1.35));
+                          flyMapCameraTo(item.x, item.z, Math.max(mapCamRef.current.targetZoom, 1.35));
                           setWaypoint({ x: item.x, z: item.z, label: item.title });
                         }}
-                        className={`cursor-pointer w-full min-h-[48px] text-left px-3.5 py-2.5 flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b] ${
-                          isSelected ? 'bg-[#1a212e]' : 'hover:bg-[#141a24]'
+                        className={`cursor-pointer w-full min-h-[46px] text-left pl-3 pr-3.5 py-2 flex items-center gap-2.5 border-l-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b] ${
+                          isSelected
+                            ? 'bg-[#f59e0b]/[0.1] border-l-[#f59e0b]'
+                            : isActiveGps
+                              ? 'bg-[#b44cff]/[0.08] border-l-[#c062ff]'
+                              : 'border-l-transparent hover:bg-white/[0.05] hover:border-l-white/25'
                         }`}
                       >
-                        <span className="w-6 h-6 shrink-0 inline-flex items-center justify-center">
+                        <span className="size-7 shrink-0 rounded-[2px] bg-[#05070b] border border-white/10 inline-flex items-center justify-center">
                           <img
                             src={getGtaBlipUrl(item.sprite)}
                             alt=""
-                            width={20}
-                            height={20}
+                            width={18}
+                            height={18}
                             draggable={false}
-                            className="w-5 h-5 object-contain select-none"
+                            className="w-[18px] h-[18px] object-contain select-none"
                           />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div
-                            className={`text-xs font-semibold truncate ${
-                              isSelected ? 'text-[#fbbf24]' : 'text-[#e8ecf2]'
-                            }`}
-                          >
-                            {item.title}
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`text-[12px] font-semibold truncate leading-tight ${
+                                isSelected ? 'text-[#fbbf24]' : 'text-[#f4f5f7]'
+                              }`}
+                            >
+                              {item.title}
+                            </span>
+                            {isActiveGps && (
+                              <span className="shrink-0 app-mono text-[8.5px] font-bold uppercase tracking-[0.08em] px-1 py-0.5 rounded-[1px] bg-[#b44cff]/25 border border-[#c062ff]/60 text-[#e9d5ff] leading-none">
+                                GPS
+                              </span>
+                            )}
                           </div>
-                          <div className="text-[11px] text-[#a3b1c6] truncate mt-0.5">
+                          <div className="text-[10.5px] text-[#8b95a5] truncate mt-0.5 leading-tight">
                             {item.subtitle}
                           </div>
                         </div>
-                        {distM !== null && (
-                          <span className="app-mono text-[11px] font-medium tabular-nums text-[#a3b1c6] shrink-0">
-                            {distM}m
+                        {distLabel !== null && (
+                          <span
+                            className={`app-mono text-[10.5px] font-bold tabular-nums shrink-0 ${
+                              isSelected ? 'text-[#fbbf24]' : 'text-[#94a3b8]'
+                            }`}
+                          >
+                            {distLabel}
                           </span>
                         )}
                       </button>
@@ -2723,37 +2956,39 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               </div>
 
               {/* Compact GTA V Symbol Key Footer */}
-              <div className="px-3.5 py-2 border-t border-white/10 bg-[#0b0f15] flex items-center justify-between text-[11px] text-[#a3b1c6]">
+              <div className="px-3.5 py-2 border-t border-white/10 bg-[#070a0f] flex items-center justify-between app-mono text-[10px] uppercase tracking-[0.06em] text-[#94a3b8]">
                 <span className="inline-flex items-center gap-1.5">
                   <img
                     src={getGtaBlipUrl('radar_centre')}
                     alt=""
-                    width={14}
-                    height={14}
+                    width={13}
+                    height={13}
                     draggable={false}
-                    className="w-3.5 h-3.5 object-contain select-none"
+                    className="w-[13px] h-[13px] object-contain select-none"
                   />
                   Kamu
                 </span>
+                <span className="w-px h-3 bg-white/10" aria-hidden="true" />
                 <span className="inline-flex items-center gap-1.5">
                   <img
                     src={getGtaBlipUrl('radar_waypoint')}
                     alt=""
-                    width={14}
-                    height={14}
+                    width={13}
+                    height={13}
                     draggable={false}
-                    className="w-3.5 h-3.5 object-contain select-none"
+                    className="w-[13px] h-[13px] object-contain select-none"
                   />
                   GPS
                 </span>
+                <span className="w-px h-3 bg-white/10" aria-hidden="true" />
                 <span className="inline-flex items-center gap-1.5">
                   <img
                     src={getGtaBlipUrl('radar_level')}
                     alt=""
-                    width={14}
-                    height={14}
+                    width={13}
+                    height={13}
                     draggable={false}
-                    className="w-3.5 h-3.5 object-contain select-none"
+                    className="w-[13px] h-[13px] object-contain select-none"
                   />
                   Pemain
                 </span>
@@ -2762,10 +2997,10 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
           )}
 
           {/* Mobile-only Compact Map Zoom & Recenter Controls (avoids bottom directory drawer) */}
-          <div className="pointer-events-auto md:hidden absolute top-[76px] right-3 z-20 flex flex-col rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)] divide-y divide-white/10">
+          <div className="pointer-events-auto md:hidden absolute top-[76px] right-3 z-20 flex flex-col rounded-[2px] bg-[#0a0d12]/92 border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)] divide-y divide-white/10">
             <button
               type="button"
-              onClick={() => setMapZoom((z) => Math.min(3.0, +(z + 0.25).toFixed(2)))}
+              onClick={() => nudgeMapZoom(1.25)}
               aria-label="Perbesar Peta Mobile"
               className="cursor-pointer min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#e8ecf2] active:bg-white/10"
             >
@@ -2773,7 +3008,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             </button>
             <button
               type="button"
-              onClick={() => setMapZoom((z) => Math.max(0.22, +(z - 0.2).toFixed(2)))}
+              onClick={() => nudgeMapZoom(0.8)}
               aria-label="Perkecil Peta Mobile"
               className="cursor-pointer min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[#e8ecf2] active:bg-white/10"
             >
@@ -2783,8 +3018,8 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               type="button"
               onClick={() => {
                 const t = getPlayerTelemetry();
-                if (t) setMapCenter({ x: t.x, z: t.z });
-                setMapZoom(1.15);
+                if (t) flyMapCameraTo(t.x, t.z, 1.15);
+                else nudgeMapZoom(1.15 / Math.max(0.22, mapCamRef.current.targetZoom));
                 setSelectedLegendId(null);
               }}
               aria-label="Pusatkan Peta ke Posisi Saya"
@@ -2794,30 +3029,28 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
             </button>
           </div>
 
-          {/* GTA V Bottom Keybind Legend Strip (Desktop) */}
-          <div className="pointer-events-none hidden lg:flex items-center gap-4 absolute bottom-4 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-[2px] bg-black/82 border border-white/12 text-[11px] text-[#e2e8f0] shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
+          {/* Compact Bottom Keybind Hint Strip (Desktop, cleanly clear of both Legend Drawer & Right Scale Bar) */}
+          <div
+            className={`pointer-events-none hidden xl:flex items-center gap-3 absolute bottom-4 z-20 px-3 py-1.5 rounded-[2px] bg-[#0a0d12]/88 border border-white/12 text-[10.5px] text-[#cbd5e1] shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-[left] duration-150 ${
+              legendDrawerOpen ? 'left-[338px]' : 'left-4'
+            }`}
+          >
             <span className="inline-flex items-center gap-1.5">
               <span>Zoom</span>
-              <kbd className="app-mono text-[10px] font-bold px-1.5 py-0.5 bg-white text-black leading-none">
+              <kbd className="app-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded-[1px] bg-white/12 border border-white/20 text-white leading-none">
                 SCROLL
               </kbd>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span>Geser</span>
-              <kbd className="app-mono text-[10px] font-bold px-1.5 py-0.5 bg-white text-black leading-none">
+              <kbd className="app-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded-[1px] bg-white/12 border border-white/20 text-white leading-none">
                 DRAG
               </kbd>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span>Waypoint GPS</span>
-              <kbd className="app-mono text-[10px] font-bold px-1.5 py-0.5 bg-white text-black leading-none">
+              <span>GPS</span>
+              <kbd className="app-mono text-[9.5px] font-bold px-1.5 py-0.5 rounded-[1px] bg-white/12 border border-white/20 text-white leading-none">
                 KLIK
-              </kbd>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span>Tutup</span>
-              <kbd className="app-mono text-[10px] font-bold px-1.5 py-0.5 bg-white text-black leading-none">
-                M / ESC
               </kbd>
             </span>
           </div>
@@ -2860,10 +3093,10 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
               </div>
 
               {/* Zoom & View Toolbar */}
-              <div className="flex items-center rounded-[2px] bg-[#0e1218] border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)] divide-x divide-white/10">
+              <div className="flex items-center rounded-[2px] bg-[#0a0d12]/94 border border-white/14 shadow-[0_8px_24px_rgba(4,6,10,0.55)] divide-x divide-white/10">
                 <button
                   type="button"
-                  onClick={() => setMapZoom((z) => Math.max(0.22, +(z - 0.2).toFixed(2)))}
+                  onClick={() => nudgeMapZoom(0.8)}
                   aria-label="Perkecil Peta"
                   title="Perkecil peta (-)"
                   className="cursor-pointer min-w-[38px] min-h-[38px] inline-flex items-center justify-center text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-white/8 transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b]"
@@ -2875,7 +3108,7 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setMapZoom((z) => Math.min(3.0, +(z + 0.25).toFixed(2)))}
+                  onClick={() => nudgeMapZoom(1.25)}
                   aria-label="Perbesar Peta"
                   title="Perbesar peta (+)"
                   className="cursor-pointer min-w-[38px] min-h-[38px] inline-flex items-center justify-center text-[#a3b1c6] hover:text-[#e8ecf2] hover:bg-white/8 transition-colors active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#f59e0b]"
@@ -2886,8 +3119,8 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                   type="button"
                   onClick={() => {
                     const t = getPlayerTelemetry();
-                    if (t) setMapCenter({ x: t.x, z: t.z });
-                    setMapZoom(1.15);
+                    if (t) flyMapCameraTo(t.x, t.z, 1.15);
+                    else nudgeMapZoom(1.15 / Math.max(0.22, mapCamRef.current.targetZoom));
                     setSelectedLegendId(null);
                   }}
                   title="Pusatkan ke posisi pemain (Home)"
@@ -2900,12 +3133,10 @@ export function GtaMinimapHud({ getPlayerTelemetry }: GtaMinimapHudProps) {
                   type="button"
                   onClick={() => {
                     if (activeLocation === 'BETUAH') {
-                      setMapCenter({ x: 75, z: 4 });
-                      setMapZoom(0.95);
+                      flyMapCameraTo(75, 4, 0.95);
                     } else {
-                      // Center on midpoint of the entire Dago–Dipati Ukur Bandung road loop
-                      setMapCenter({ x: 185, z: -580 });
-                      setMapZoom(0.22);
+                      // Smoothly fly out to the entire Dago–Dipati Ukur Bandung road loop
+                      flyMapCameraTo(185, -580, 0.22);
                     }
                     setSelectedLegendId(null);
                   }}

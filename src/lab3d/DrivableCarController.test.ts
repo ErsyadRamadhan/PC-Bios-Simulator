@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  computeCarHandlingImpairment,
+  createInitialCarDamageState,
+  evaluateCarImpact,
+} from './CarDamageSystem';
+import {
   DRIVABLE_CAR_LABELS,
   computeCarGear,
   computeWorldYawFromCarRoot,
@@ -352,5 +357,39 @@ describe('DrivableCarController & OpenSourceCarLoader audit', () => {
       );
     }
     expect(Math.abs(drifter.lateralVel)).toBeLessThan(0.15);
+  });
+
+  it('pulls steering off-center and reduces top speed when wheels are damaged, while undamaged cars drive straight', () => {
+    const cleanCar = createInitialCarPhysics(0);
+    const cleanImp = computeCarHandlingImpairment(createInitialCarDamageState());
+    for (let i = 0; i < 40; i += 1) {
+      stepCarPhysics(
+        cleanCar,
+        { throttle: 1, steer: 0, boost: false, handbrake: false },
+        'SEDAN',
+        0.05,
+        cleanImp
+      );
+    }
+    expect(cleanCar.yaw).toBe(0);
+
+    let dmgState = createInitialCarDamageState();
+    dmgState = evaluateCarImpact(dmgState, 13.0, 'FRONT', -0.75).nextState;
+    dmgState = evaluateCarImpact(dmgState, 12.5, 'LEFT', 0.7).nextState;
+    const wreckedImp = computeCarHandlingImpairment(dmgState);
+
+    const wreckedCar = createInitialCarPhysics(0);
+    for (let i = 0; i < 40; i += 1) {
+      stepCarPhysics(
+        wreckedCar,
+        { throttle: 1, steer: 0, boost: false, handbrake: false },
+        'SEDAN',
+        0.05,
+        wreckedImp
+      );
+    }
+    // Hands-off straight throttle on left-damaged car drifts left (+yaw) and reaches lower speed
+    expect(wreckedCar.yaw).toBeGreaterThan(0.08);
+    expect(wreckedCar.speed).toBeLessThan(cleanCar.speed - 0.5);
   });
 });

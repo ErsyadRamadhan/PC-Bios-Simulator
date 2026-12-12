@@ -4,6 +4,27 @@ export type CarDamageZone = 'FRONT' | 'REAR' | 'LEFT' | 'RIGHT';
 
 export type CarLampCorner = 'FL' | 'FR' | 'RL' | 'RR';
 
+export type CarWheelCorner = 'FL' | 'FR' | 'RL' | 'RR';
+
+export interface CarHandlingImpairment {
+  /** Constant steering drift pull (+left, -right) from bent wheel alignment */
+  steerPull: number;
+  /** Speed-dependent bent-rim steering/chassis wobble amplitude (0..1) */
+  wheelWobble: number;
+  /** Top speed multiplier (0.56..1.0) from bent-axle drag & engine wear */
+  topSpeedScale: number;
+  /** Acceleration multiplier (0.60..1.0) */
+  accelScale: number;
+  /** Cornering lateral tire grip multiplier (0.70..1.0) */
+  gripScale: number;
+  /** Persistent damaged-suspension chassis lean roll (rad) */
+  staticRollZ: number;
+  /** Persistent damaged-suspension front/rear sag pitch (rad) */
+  staticPitchX: number;
+  /** Worst individual wheel damage severity (0..1) */
+  maxWheelDamage: number;
+}
+
 export interface CarHoodBounds {
   minZ: number;
   maxZ: number;
@@ -13,6 +34,7 @@ export interface CarHoodBounds {
 export interface CarDamageState {
   integrity: number;
   zoneDamage: Record<CarDamageZone, number>;
+  wheelDamage: Record<CarWheelCorner, number>;
   frontLeftLampBroken: boolean;
   frontRightLampBroken: boolean;
   rearLeftLampBroken: boolean;
@@ -36,6 +58,7 @@ export function createInitialCarDamageState(): CarDamageState {
   return {
     integrity: 100,
     zoneDamage: { FRONT: 0, REAR: 0, LEFT: 0, RIGHT: 0 },
+    wheelDamage: { FL: 0, FR: 0, RL: 0, RR: 0 },
     frontLeftLampBroken: false,
     frontRightLampBroken: false,
     rearLeftLampBroken: false,
@@ -90,6 +113,34 @@ export function evaluateCarImpact(
     [zone]: Math.min(1, state.zoneDamage[zone] + zoneDelta),
   };
 
+  const nextWheelDamage: Record<CarWheelCorner, number> = {
+    ...(state.wheelDamage ?? { FL: 0, FR: 0, RL: 0, RR: 0 }),
+  };
+  if (absSpeed >= 4.2 || nextZoneDamage[zone] >= 0.32) {
+    const baseWheelDelta = THREE.MathUtils.clamp((dentStrength - 0.14) * 0.62, 0.08, 0.55);
+    if (zone === 'FRONT') {
+      const leftW = THREE.MathUtils.clamp(0.78 - localOffsetX * 0.72, 0.18, 1.0);
+      const rightW = THREE.MathUtils.clamp(0.78 + localOffsetX * 0.72, 0.18, 1.0);
+      nextWheelDamage.FL = Math.min(1, nextWheelDamage.FL + baseWheelDelta * leftW);
+      nextWheelDamage.FR = Math.min(1, nextWheelDamage.FR + baseWheelDelta * rightW);
+    } else if (zone === 'REAR') {
+      const leftW = THREE.MathUtils.clamp(0.78 - localOffsetX * 0.72, 0.18, 1.0);
+      const rightW = THREE.MathUtils.clamp(0.78 + localOffsetX * 0.72, 0.18, 1.0);
+      nextWheelDamage.RL = Math.min(1, nextWheelDamage.RL + baseWheelDelta * 0.85 * leftW);
+      nextWheelDamage.RR = Math.min(1, nextWheelDamage.RR + baseWheelDelta * 0.85 * rightW);
+    } else if (zone === 'LEFT') {
+      const frontW = THREE.MathUtils.clamp(0.72 + localOffsetX * 0.65, 0.2, 1.0);
+      const rearW = THREE.MathUtils.clamp(0.72 - localOffsetX * 0.65, 0.2, 1.0);
+      nextWheelDamage.FL = Math.min(1, nextWheelDamage.FL + baseWheelDelta * 1.15 * frontW);
+      nextWheelDamage.RL = Math.min(1, nextWheelDamage.RL + baseWheelDelta * 1.15 * rearW);
+    } else {
+      const frontW = THREE.MathUtils.clamp(0.72 + localOffsetX * 0.65, 0.2, 1.0);
+      const rearW = THREE.MathUtils.clamp(0.72 - localOffsetX * 0.65, 0.2, 1.0);
+      nextWheelDamage.FR = Math.min(1, nextWheelDamage.FR + baseWheelDelta * 1.15 * frontW);
+      nextWheelDamage.RR = Math.min(1, nextWheelDamage.RR + baseWheelDelta * 1.15 * rearW);
+    }
+  }
+
   let frontLeftLampBroken = state.frontLeftLampBroken;
   let frontRightLampBroken = state.frontRightLampBroken;
   let rearLeftLampBroken = state.rearLeftLampBroken;
@@ -143,6 +194,7 @@ export function evaluateCarImpact(
     nextState: {
       integrity: nextIntegrity,
       zoneDamage: nextZoneDamage,
+      wheelDamage: nextWheelDamage,
       frontLeftLampBroken,
       frontRightLampBroken,
       rearLeftLampBroken,
@@ -153,6 +205,103 @@ export function evaluateCarImpact(
       hitCount: state.hitCount + 1,
     },
   };
+}
+
+/**
+ * Computes realistic driving handling impairment (alignment pull, bent-rim shimmy, axle drag,
+ * grip loss, and damaged-suspension chassis lean) from the car's current crash damage state.
+ */
+export function computeCarHandlingImpairment(state: CarDamageState): CarHandlingImpairment {
+  const wd = state.wheelDamage ?? { FL: 0, FR: 0, RL: 0, RR: 0 };
+  const fl = THREE.MathUtils.clamp(wd.FL ?? 0, 0, 1);
+  const fr = THREE.MathUtils.clamp(wd.FR ?? 0, 0, 1);
+  const rl = THREE.MathUtils.clamp(wd.RL ?? 0, 0, 1);
+  const rr = THREE.MathUtils.clamp(wd.RR ?? 0, 0, 1);
+
+  const frontMax = Math.max(fl, fr);
+  const allMax = Math.max(fl, fr, rl, rr);
+  const avgWheel = (fl + fr + rl + rr) * 0.25;
+
+  const rawDiff = fl - fr + (rl - rr) * 0.4;
+  const symBias = Math.abs(rawDiff) < 0.08 && frontMax > 0.25 ? 0.22 * frontMax : 0;
+  const steerPull = THREE.MathUtils.clamp((rawDiff + symBias) * 0.34, -0.36, 0.36);
+  const wheelWobble = THREE.MathUtils.clamp(frontMax * 0.7 + allMax * 0.3, 0, 1);
+
+  const integrityLoss = 1 - THREE.MathUtils.clamp(state.integrity / 100, 0, 1);
+  const topSpeedScale = THREE.MathUtils.clamp(1 - avgWheel * 0.26 - integrityLoss * 0.16, 0.56, 1.0);
+  const accelScale = THREE.MathUtils.clamp(1 - avgWheel * 0.24 - integrityLoss * 0.14, 0.6, 1.0);
+  const gripScale = THREE.MathUtils.clamp(1 - allMax * 0.26, 0.7, 1.0);
+
+  const staticRollZ = THREE.MathUtils.clamp((fl + rl - (fr + rr)) * 0.032, -0.065, 0.065);
+  const staticPitchX = THREE.MathUtils.clamp(-(fl + fr - (rl + rr)) * 0.022, -0.045, 0.045);
+
+  return {
+    steerPull,
+    wheelWobble,
+    topSpeedScale,
+    accelScale,
+    gripScale,
+    staticRollZ,
+    staticPitchX,
+    maxWheelDamage: allMax,
+  };
+}
+
+/**
+ * Applies visible 3D axle shift, camber tilt, toe skew, and rolling bent-rim wobble to
+ * extracted car wheel pivots in GLB `holder` space (+Z front, +X left), and restores exact
+ * factory alignment when `wheelDamage` is zero (repaired).
+ */
+export function applyCarWheelDamageVisuals(
+  spinPivots: readonly THREE.Object3D[],
+  frontSteerPivots: readonly THREE.Object3D[],
+  state: Pick<CarDamageState, 'wheelDamage'>,
+  baseSteerAngle = 0
+): void {
+  if (spinPivots.length === 0) return;
+  const frontSet = new Set<THREE.Object3D>(frontSteerPivots);
+  const wd = state.wheelDamage ?? { FL: 0, FR: 0, RL: 0, RR: 0 };
+
+  for (let i = 0; i < spinPivots.length; i += 1) {
+    const spinPivot = spinPivots[i];
+    const isFront = Boolean(spinPivot.parent && frontSet.has(spinPivot.parent));
+    const hostPivot = isFront ? spinPivot.parent! : spinPivot;
+
+    let basePos = hostPivot.userData.wheelBasePos as THREE.Vector3 | undefined;
+    if (!basePos) {
+      basePos = hostPivot.position.clone();
+      hostPivot.userData.wheelBasePos = basePos;
+    }
+
+    const corner: CarWheelCorner =
+      basePos.z >= 0 ? (basePos.x >= 0 ? 'FL' : 'FR') : basePos.x >= 0 ? 'RL' : 'RR';
+    const dmg = THREE.MathUtils.clamp(wd[corner] ?? 0, 0, 1);
+
+    // Intrinsic YZX order spins local axle X first, then applies camber Z and toe/steer Y cleanly
+    hostPivot.rotation.order = 'YZX';
+
+    if (dmg <= 0.001) {
+      hostPivot.position.copy(basePos);
+      hostPivot.rotation.y = isFront ? baseSteerAngle : 0;
+      hostPivot.rotation.z = 0;
+      continue;
+    }
+
+    const sideSign = basePos.x >= 0 ? 1 : -1;
+    const endSign = basePos.z >= 0 ? 1 : -1;
+    const spinAngle = spinPivot.rotation.x;
+    const wobbleAmp = dmg * 0.075;
+    const wobbleZ = Math.sin(spinAngle) * wobbleAmp;
+    const wobbleY = Math.cos(spinAngle) * wobbleAmp * 0.75;
+
+    hostPivot.position.set(
+      basePos.x - sideSign * dmg * 0.085,
+      basePos.y + dmg * 0.028,
+      basePos.z - endSign * dmg * 0.11
+    );
+    hostPivot.rotation.y = (isFront ? baseSteerAngle : 0) - sideSign * endSign * dmg * 0.22 + wobbleY;
+    hostPivot.rotation.z = sideSign * dmg * 0.24 + wobbleZ;
+  }
 }
 
 /**

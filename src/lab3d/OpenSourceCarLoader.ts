@@ -8,6 +8,7 @@ import {
 } from './VehicleWheelRig';
 import {
   applyBrokenLampDetachment,
+  applyCarWheelDamageVisuals,
   applyHoodOpenDeformation,
   classifyWorldImpactZone,
   createCarCrashEffects,
@@ -241,6 +242,8 @@ export interface WorldCrashableCarEntry {
   isTraffic: boolean;
   bodyGeos: THREE.BufferGeometry[];
   fallbackGeos: THREE.BufferGeometry[];
+  wheels: THREE.Object3D[];
+  frontSteerPivots: THREE.Object3D[];
   damageState: CarDamageState;
   recordedImpacts: WorldCarImpactRecord[];
   crashFx: CarCrashEffectsHandle | null;
@@ -490,6 +493,9 @@ export function damageWorldCarAtPoint(
     entry.halfWidth
   );
   applyBrokenLampDetachment(activeGeos, entry.damageState, entry.halfLength, entry.halfWidth);
+  if (entry.wheels.length > 0) {
+    applyCarWheelDamageVisuals(entry.wheels, entry.frontSteerPivots, entry.damageState, 0);
+  }
 
   if (!entry.crashFx) {
     // World carRoot faces +Z forward -> forwardSign = +1
@@ -539,6 +545,9 @@ export function repairWorldCarById(id: string): void {
   entry.lastImpactMs = 0;
   if (entry.bodyGeos.length > 0) repairCarBodyGeometry(entry.bodyGeos);
   if (entry.fallbackGeos.length > 0) repairCarBodyGeometry(entry.fallbackGeos);
+  if (entry.wheels.length > 0) {
+    applyCarWheelDamageVisuals(entry.wheels, entry.frontSteerPivots, entry.damageState, 0);
+  }
   entry.crashFx?.syncDamageVisuals(entry.damageState);
   if (entry.headMat) entry.headMat.emissiveIntensity = entry.isTraffic ? 1.5 : 0.25;
   activeDamagedWorldCars.delete(entry);
@@ -556,6 +565,9 @@ export function updateWorldCrashedCars(dtSec: number): void {
     if (entry.damageState.hoodOpenRatio > 0 || hoodAngle > 0.006) {
       const activeGeos = entry.bodyGeos.length > 0 ? entry.bodyGeos : entry.fallbackGeos;
       applyHoodOpenDeformation(activeGeos, hoodAngle, entry.halfLength, entry.halfWidth);
+    }
+    if (entry.wheels.length > 0) {
+      applyCarWheelDamageVisuals(entry.wheels, entry.frontSteerPivots, entry.damageState, 0);
     }
   }
 }
@@ -1284,6 +1296,8 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
       }
       if (crashEntry) {
         crashEntry.bodyGeos = mutableBodyGeos;
+        crashEntry.wheels = wheelSpinPivots;
+        crashEntry.frontSteerPivots = frontSteerPivots;
         crashEntry.halfLength = Math.max(1.2, scaledSize.z * 0.5);
         crashEntry.halfWidth = Math.max(0.65, scaledSize.x * 0.5);
         if (perCarHeadMat) crashEntry.headMat = perCarHeadMat;
@@ -1305,6 +1319,14 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
             crashEntry.halfLength,
             crashEntry.halfWidth
           );
+          if (wheelSpinPivots.length > 0) {
+            applyCarWheelDamageVisuals(
+              wheelSpinPivots,
+              frontSteerPivots,
+              crashEntry.damageState,
+              0
+            );
+          }
           if (crashEntry.damageState.hoodOpenRatio > 0) {
             applyHoodOpenDeformation(
               mutableBodyGeos,
@@ -1354,6 +1376,8 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
           isTraffic: Boolean(slot.isTraffic),
           bodyGeos: [],
           fallbackGeos: [],
+          wheels: [],
+          frontSteerPivots: [],
           damageState: createInitialCarDamageState(),
           recordedImpacts: [],
           crashFx: null,
@@ -1558,8 +1582,15 @@ export function createDrivableCarVisual(
   let glbTailMat: THREE.MeshStandardMaterial | null = null;
   let isActive = Boolean(opts?.active);
   let isBraking = false;
+  let lastSteerAngle = 0;
   let damageState: CarDamageState = createInitialCarDamageState();
   const recordedImpacts: Array<{ zone: CarDamageZone; localOffsetX: number; dentStrength: number }> = [];
+
+  const syncWheelDamageVisuals = () => {
+    const activeWheels = glbWheels.length > 0 ? glbWheels : fallbackWheels;
+    const activeFront = glbFrontSteerPivots.length > 0 ? glbFrontSteerPivots : fallbackFrontSteerPivots;
+    applyCarWheelDamageVisuals(activeWheels, activeFront, damageState, lastSteerAngle);
+  };
 
   const updateLampVisuals = () => {
     fbHlLeft.visible = isActive && !damageState.frontLeftLampBroken;
@@ -1595,9 +1626,11 @@ export function createDrivableCarVisual(
     skipWorldCrashRegistry: true,
     onWheelsReady: (wheels) => {
       glbWheels = wheels;
+      syncWheelDamageVisuals();
     },
     onFrontSteerPivotsReady: (steerPivots) => {
       glbFrontSteerPivots = steerPivots;
+      syncWheelDamageVisuals();
     },
     onHeadlightMaterialReady: (mat) => {
       glbHeadMat = mat;
@@ -1645,6 +1678,7 @@ export function createDrivableCarVisual(
     const activeGeos = glbBodyGeos.length > 0 ? glbBodyGeos : fallbackBodyGeos;
     deformCarBodyGeometry(activeGeos, zone, localOffsetX, evalRes.dentStrength, halfLen, 0.92);
     applyBrokenLampDetachment(activeGeos, damageState, halfLen, 0.92);
+    syncWheelDamageVisuals();
     if (emitBurst) {
       crashFx.triggerImpactBurst(zone, localOffsetX, evalRes.dentStrength);
       if (newlyBrokenLamps.length > 0) {
@@ -1694,14 +1728,11 @@ export function createDrivableCarVisual(
       for (let i = 0; i < list.length; i += 1) {
         list[i].rotation.x += deltaRad;
       }
+      syncWheelDamageVisuals();
     },
     setSteerAngle: (steerRad: number) => {
-      const clamped = Number.isFinite(steerRad) ? THREE.MathUtils.clamp(steerRad, -0.55, 0.55) : 0;
-      const list =
-        glbFrontSteerPivots.length > 0 ? glbFrontSteerPivots : fallbackFrontSteerPivots;
-      for (let i = 0; i < list.length; i += 1) {
-        list[i].rotation.y = clamped;
-      }
+      lastSteerAngle = Number.isFinite(steerRad) ? THREE.MathUtils.clamp(steerRad, -0.55, 0.55) : 0;
+      syncWheelDamageVisuals();
     },
     applyCrashImpact: (zone, localOffsetX, impactSpeed) =>
       applyCrashImpactInternal(zone, localOffsetX, impactSpeed, true),
@@ -1719,6 +1750,10 @@ export function createDrivableCarVisual(
       repairCarBodyGeometry(fallbackBodyGeos);
       if (glbBodyGeos.length > 0) {
         repairCarBodyGeometry(glbBodyGeos);
+      }
+      applyCarWheelDamageVisuals(fallbackWheels, fallbackFrontSteerPivots, damageState, lastSteerAngle);
+      if (glbWheels.length > 0) {
+        applyCarWheelDamageVisuals(glbWheels, glbFrontSteerPivots, damageState, lastSteerAngle);
       }
       crashFx.syncDamageVisuals(damageState);
       updateLampVisuals();

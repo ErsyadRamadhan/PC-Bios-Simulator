@@ -14,7 +14,11 @@ import {
   type TrafficHitEvent,
   type TrafficVehicleObstacle,
 } from './StreetTrafficSystem';
-import { classifyWorldImpactZone, computeClosestPointOnCarObb } from './CarDamageSystem';
+import {
+  classifyWorldImpactZone,
+  computeCarHandlingImpairment,
+  computeClosestPointOnCarObb,
+} from './CarDamageSystem';
 import {
   MELEE_SWING_COOLDOWN_MS,
   MELEE_SWING_DURATION_SEC,
@@ -6833,14 +6837,16 @@ export class LabSceneEngine {
       handbrake = this.keys.has('Space');
     }
 
+    const damageNow = car.visual.getDamageState();
+    const handlingImpairment = computeCarHandlingImpairment(damageNow);
     const step = stepCarPhysics(
       car.physics,
       { throttle, steer, boost, handbrake },
       car.variant,
-      dtSec
+      dtSec,
+      handlingImpairment
     );
     const metrics = getCarMetrics(car.variant);
-    const damageNow = car.visual.getDamageState();
     if (damageNow.integrity < 30 && car.physics.speed > metrics.topSpeed * 0.78) {
       car.physics.speed = metrics.topSpeed * 0.78;
     }

@@ -4,8 +4,10 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { describe, expect, it } from 'vitest';
 import {
   applyBrokenLampDetachment,
+  applyCarWheelDamageVisuals,
   applyHoodOpenDeformation,
   classifyWorldImpactZone,
+  computeCarHandlingImpairment,
   computeClosestPointOnCarObb,
   createInitialCarDamageState,
   deformCarBodyGeometry,
@@ -184,6 +186,73 @@ describe('CarDamageSystem', () => {
     expect(crashedBayScaleZ).toBeLessThan(bayFloor.scale.z * 0.72);
     expect(engineBlock.rotation.x).toBeCloseTo(0, 5);
     expect(radiator.rotation.x).toBeCloseTo(0, 5);
+
+    car.dispose();
+  });
+
+  it('bends, shifts, tilts, and wobbles damaged wheels with directional steering pull and restores alignment on repair', () => {
+    // 1. Directional wheel damage & handling impairment math
+    let leftWreck = createInitialCarDamageState();
+    leftWreck = evaluateCarImpact(leftWreck, 12.5, 'FRONT', -0.7).nextState;
+    leftWreck = evaluateCarImpact(leftWreck, 12.5, 'LEFT', 0.6).nextState;
+    expect(leftWreck.wheelDamage.FL).toBeGreaterThan(0.5);
+    expect(leftWreck.wheelDamage.FL).toBeGreaterThan(leftWreck.wheelDamage.FR);
+
+    const leftImp = computeCarHandlingImpairment(leftWreck);
+    expect(leftImp.steerPull).toBeGreaterThan(0.08); // pulls left (+yaw)
+    expect(leftImp.wheelWobble).toBeGreaterThan(0.4);
+    expect(leftImp.topSpeedScale).toBeLessThan(0.95);
+    expect(leftImp.staticRollZ).toBeGreaterThan(0.01); // leans left side down
+
+    let rightWreck = createInitialCarDamageState();
+    rightWreck = evaluateCarImpact(rightWreck, 12.5, 'RIGHT', 0.6).nextState;
+    const rightImp = computeCarHandlingImpairment(rightWreck);
+    expect(rightImp.steerPull).toBeLessThan(-0.05); // pulls right (-yaw)
+    expect(rightImp.staticRollZ).toBeLessThan(-0.005);
+
+    // Gentle low-speed tap (< 4.2 m/s) must NOT bend wheel alignment
+    const gentleTap = evaluateCarImpact(createInitialCarDamageState(), 3.2, 'FRONT', -0.5).nextState;
+    expect(gentleTap.wheelDamage.FL).toBe(0);
+    expect(gentleTap.wheelDamage.FR).toBe(0);
+
+    // 2. Visual 3D wheel shift, camber tilt, toe skew, rolling wobble, and repair reset on drivable car
+    const car = createDrivableCarVisual('SEDAN', 0xdc2626);
+    const suspension = car.root.children[0];
+    const carRoot = suspension.children[0];
+    const fallbackGroup = carRoot.children[0];
+    const frontLeftSteerPivot = fallbackGroup.children.find(
+      (c) => c instanceof THREE.Group && c.position.z > 0 && c.position.x > 0
+    ) as THREE.Group;
+    expect(frontLeftSteerPivot).toBeDefined();
+    const origPos = frontLeftSteerPivot.position.clone();
+
+    car.applyCrashImpact('FRONT', -0.75, 13.0);
+    car.applyCrashImpact('LEFT', 0.7, 12.0);
+    car.setSteerAngle(0);
+
+    // Axle shifted inward (-X) & backward (-Z in +Z-front holder), with visible camber & toe
+    expect(frontLeftSteerPivot.position.x).toBeLessThan(origPos.x - 0.03);
+    expect(frontLeftSteerPivot.position.z).toBeLessThan(origPos.z - 0.04);
+    expect(Math.abs(frontLeftSteerPivot.rotation.z)).toBeGreaterThan(0.1);
+    expect(Math.abs(frontLeftSteerPivot.rotation.y)).toBeGreaterThan(0.08);
+
+    // Spinning the damaged wheel produces bent-rim wobble variation
+    const zBeforeSpin = frontLeftSteerPivot.rotation.z;
+    car.spinWheels(Math.PI * 0.5);
+    const zAfterQuarterTurn = frontLeftSteerPivot.rotation.z;
+    expect(Math.abs(zAfterQuarterTurn - zBeforeSpin)).toBeGreaterThan(0.02);
+
+    // Repair restores exact factory wheel position & zero camber/toe
+    car.repair();
+    car.setSteerAngle(0);
+    expect(frontLeftSteerPivot.position.x).toBeCloseTo(origPos.x, 5);
+    expect(frontLeftSteerPivot.position.y).toBeCloseTo(origPos.y, 5);
+    expect(frontLeftSteerPivot.position.z).toBeCloseTo(origPos.z, 5);
+    expect(frontLeftSteerPivot.rotation.z).toBeCloseTo(0, 5);
+    expect(frontLeftSteerPivot.rotation.y).toBeCloseTo(0, 5);
+
+    // Direct helper safety check on empty pivot array
+    expect(() => applyCarWheelDamageVisuals([], [], createInitialCarDamageState(), 0)).not.toThrow();
 
     car.dispose();
   });

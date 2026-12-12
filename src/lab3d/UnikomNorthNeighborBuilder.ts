@@ -1410,12 +1410,19 @@ export function buildUnikomNorthNeighborBlock(
   }
   addBox(group, 0.18, 0.12, 8.92, -49.64, SW_Y + 11.72, -130.5, darkMetalMat);
 
-  // 4 Vertical white concrete architectural pilasters framing the 3 facade bays
-  for (const pz of [-126.28, -129.58, -132.55, -134.72]) {
-    addBox(group, 0.38, 11.75, 0.34, -49.74, SW_Y + 5.88, pz, crispWhiteMat, true);
+  // Vertical white concrete architectural pilasters framing the 3 front bedroom bays (with twin columns between Bay 2 & Bay 3 — Photos 1 & 2!)
+  for (const pz of [-126.28, -129.58, -132.4, -132.72, -134.72]) {
+    const colW = pz === -132.4 || pz === -132.72 ? 0.2 : 0.34;
+    addBox(group, 0.38, 11.75, colW, -49.74, SW_Y + 5.88, pz, crispWhiteMat, true);
   }
 
-  // Floors 2 & 3 Recessed Balcony Slabs, Beige Tiled Walls, Sliding Windows & Steel Railings
+  // Floors 2 & 3 Recessed Balcony Slabs, Solid Front-Bedroom Tiled Walls, 3 Windowed Bedroom Bays & Steel Railings (Photos 1, 2, 3!)
+  const stoneAccentMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.88, metalness: 0.04 })
+  );
+  const windowCurtainMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.92 })
+  );
   for (const floorY of [4.95, 8.35]) {
     // Balcony concrete floor slab extending to front plane
     addBox(group, 1.85, 0.28, 8.6, -50.6, SW_Y + floorY, -130.5, crispWhiteMat);
@@ -1423,21 +1430,29 @@ export function buildUnikomNorthNeighborBlock(
     for (const lz of [-127.9, -131.05, -133.65]) {
       addBox(group, 0.32, 0.04, 0.32, -50.45, SW_Y + floorY + 3.12, lz, warmGlowMat);
     }
-    // Recessed beige-tiled gallery wall split cleanly around the open center Kost NSP balcony portal
-    // (local z = -131.43 .. -129.67 => world z = -132.83 .. -131.07, aligned with Kost NSP central corridor!)
-    addBox(group, 0.12, 3.05, 3.37, -51.4, SW_Y + floorY + 1.65, -127.985, beigeTileWallMat);
-    addBox(group, 0.12, 3.05, 3.27, -51.4, SW_Y + floorY + 1.65, -133.065, beigeTileWallMat);
-    // Open balcony portal lintel & dark frame above doorway (y = floorY + 2.35 .. floorY + 3.18)
-    addBox(group, 0.14, 0.85, 1.78, -51.4, SW_Y + floorY + 2.76, -130.55, beigeTileWallMat);
-    addBox(group, 0.16, 0.08, 1.8, -51.38, SW_Y + floorY + 2.32, -130.55, darkMetalMat);
+    // Continuous solid recessed beige-tiled front bedroom wall across all 3 bays (NO fake corridor portal in the middle!)
+    addBox(group, 0.14, 3.12, 8.5, -51.4, SW_Y + floorY + 1.65, -130.5, beigeTileWallMat);
 
-    // Side balcony bays: sliding glass windows + concrete sunhoods (center bay is the open Kost balcony portal)
-    const bayCenters = floorY > 7 ? [-127.9, -133.65] : [-133.65];
-    for (const bz of bayCenters) {
-      const bayW = bz < -132.5 ? 1.65 : 2.35;
-      addBox(group, 0.08, 1.55, bayW, -51.32, SW_Y + floorY + 1.58, bz, crispWhiteMat);
-      addBox(group, 0.1, 1.38, bayW - 0.16, -51.28, SW_Y + floorY + 1.58, bz, glassPaneMat);
-      addBox(group, 0.38, 0.12, bayW + 0.16, -51.14, SW_Y + floorY + 2.42, bz, crispWhiteMat);
+    // Dark-grey grooved stone accent cladding on North side of Bay 2 & Bay 3 (Photos 1, 2, 3!)
+    addBox(group, 0.16, 3.08, 0.86, -51.37, SW_Y + floorY + 1.64, -131.92, stoneAccentMat);
+    addBox(group, 0.16, 3.08, 0.56, -51.37, SW_Y + floorY + 1.64, -134.4, stoneAccentMat);
+
+    // Real front bedroom sliding windows + concrete rain sunhoods in ALL 3 bays on both Lantai 2 & Lantai 3:
+    // Bay 1 (South, twin windows), Bay 2 (Center, double sliding window), Bay 3 (North, sliding window)
+    const bedroomWindows: Array<{ z: number; w: number }> = [
+      { z: -127.22, w: 1.05 },
+      { z: -128.62, w: 1.05 },
+      { z: -130.82, w: 1.38 },
+      { z: -133.52, w: 1.24 },
+    ];
+    for (const win of bedroomWindows) {
+      addBox(group, 0.08, 1.56, win.w, -51.31, SW_Y + floorY + 1.56, win.z, crispWhiteMat);
+      addBox(group, 0.05, 1.38, win.w - 0.16, -51.32, SW_Y + floorY + 1.56, win.z, windowCurtainMat);
+      addBox(group, 0.09, 1.38, win.w - 0.16, -51.27, SW_Y + floorY + 1.56, win.z, glassPaneMat);
+      // Center vertical window sash mullion
+      addBox(group, 0.1, 1.42, 0.05, -51.27, SW_Y + floorY + 1.56, win.z, crispWhiteMat);
+      // Concrete rain sunhood above window
+      addBox(group, 0.36, 0.12, win.w + 0.14, -51.14, SW_Y + floorY + 2.4, win.z, crispWhiteMat);
     }
 
     // Dark-grey vertical-bar steel balcony railings (all 3 bays on Floor 3; Center/Right on Floor 2)
@@ -1837,18 +1852,24 @@ export function buildUnikomNorthNeighborBlock(
   // Concrete apron beneath Realme open bay, Kost NSP tower & North gang entrance (x = -49.8..-47.2, z = -134.9..-140.4)
   addBox(nspGroup, 2.6, 0.12, 5.55, -48.5, SW_Y - 0.06, -137.65, concreteFloorMat);
   // Concrete back building extension behind Realme bay & NSP staircase tower:
-  // Split strictly OUTSIDE the hollow West stair shaft (sx = -51.40..-49.60, localZ = -138.7..-135.8) so
-  // Flight 1B (Mid-Landing 1 -> Lantai 2) & Mid-Landing 1 are 100% clear with ZERO concrete clipping!
-  // 1) Solid ground block West of the stair shaft (sx = -54.50..-51.42, localZ = -138.7..-134.9)
-  addBox(nspGroup, 3.08, 4.95, 3.8, -52.96, SW_Y + 2.475, -136.8, whiteStuccoMat, true);
-  // 2) Ground-floor Realme shopfront block strictly SOUTH of the stair shaft (sx = -51.42..-49.74, localZ = -135.80..-134.90)
-  addBox(nspGroup, 1.68, 4.95, 0.9, -50.58, SW_Y + 2.475, -135.35, whiteStuccoMat, true);
-  // 3) Full-height West enclosure wall along the West edge of the stair shaft (sx = -51.46, localZ = -138.7..-135.8)
-  addBox(nspGroup, 0.16, 6.8, 2.9, -51.46, SW_Y + 8.35, -137.25, whiteStuccoMat, true);
-  addBox(nspGroup, 4.7, 2.35, 3.8, -52.15, SW_Y + 12.925, -136.8, whiteStuccoMat, true);
-  addBox(nspGroup, 4.7, 6.8, 0.18, -52.15, SW_Y + 8.35, -138.61, whiteStuccoMat, true);
-  addBox(nspGroup, 0.22, 6.8, 3.8, -54.39, SW_Y + 8.35, -136.8, whiteStuccoMat, true);
-  addBox(nspGroup, 4.8, 2.45, 3.85, -52.1, SW_Y + 12.92, -136.8, silverAcpMat, true);
+  // Leaves BOTH the hollow West stair shaft (sx = -51.40..-49.60, localZ = -138.7..-136.05) AND
+  // the North Lorong Kecil access corridor (sx = -55.65..-51.45, localZ = -136.05..-134.76, y = 4.95..11.75) 100% open!
+  // 1) Solid ground block West of the stair shaft (sx = -55.85..-51.42, localZ = -138.7..-134.9)
+  addBox(nspGroup, 4.43, 4.95, 3.8, -53.635, SW_Y + 2.475, -136.8, whiteStuccoMat, true);
+  // 2) Ground-floor Realme shopfront block strictly SOUTH of the stair shaft (sx = -51.42..-49.74, localZ = -136.05..-134.90)
+  addBox(nspGroup, 1.68, 4.95, 1.15, -50.58, SW_Y + 2.475, -135.475, whiteStuccoMat, true);
+  // 3) Upper West enclosure wall strictly North of the Lorong Kecil (sx = -51.46, localZ = -138.70..-136.05)
+  addBox(nspGroup, 0.16, 6.8, 2.65, -51.46, SW_Y + 8.35, -137.375, whiteStuccoMat, true);
+  // 4) Parapet cap & North/West outer shells strictly outside the Lorong Kecil (x = -55.76)
+  addBox(nspGroup, 6.0, 2.35, 3.8, -52.8, SW_Y + 12.925, -136.8, whiteStuccoMat, true);
+  addBox(nspGroup, 6.0, 6.8, 0.18, -52.8, SW_Y + 8.35, -138.61, whiteStuccoMat, true);
+  addBox(nspGroup, 0.22, 6.8, 3.8, -55.76, SW_Y + 8.35, -136.8, whiteStuccoMat, true);
+  addBox(nspGroup, 6.1, 2.45, 3.85, -52.75, SW_Y + 12.92, -136.8, silverAcpMat, true);
+  // Photo 1 architectural doorway framing around the open Lorong Kecil mouth on Lantai 2 & Lantai 3
+  for (const ly of [5.1, 8.5]) {
+    addBox(nspGroup, 0.34, 0.12, 1.32, -51.28, SW_Y + ly + 2.38, -135.4, crispWhiteMat);
+    addBox(nspGroup, 0.16, 2.55, 0.16, -51.36, SW_Y + ly + 1.28, -134.82, stoneAccentMat);
+  }
 
   // Open 1.40m bay between Harald Barbershop (-134.85) & NSP staircase (-136.26): visible yellow/white "realme 11 Pro" poster + glass shopfront below (Photos 1, 2, 3!)
   addBox(nspGroup, 0.14, 3.15, 1.32, -49.74, SW_Y + 1.58, -135.56, darkCharcoalMat);
@@ -1893,28 +1914,28 @@ export function buildUnikomNorthNeighborBlock(
     }
   };
   // Flight 1A (Ground 0.0 -> Mid-Landing 1 +2.55, East lane) & Mid-Landing 1
-  addStairFlight(-48.88, 1.32, -134.67, -136.52, 0.0, 2.55, 11, true);
+  addStairFlight(-48.88, 1.32, -134.87, -136.52, 0.0, 2.55, 11, true);
   addBox(nspStairSubGroup, 3.16, 0.12, 0.88, -49.78, SW_Y + 2.49, -136.94, darkMetalMat, true);
-  // Flight 1B (Mid-Landing 1 +2.55 -> Lantai 2 +5.10, West lane) & Lantai 2 Landing
-  addStairFlight(-50.5, 1.66, -136.52, -134.52, 2.55, 5.1, 11, false);
-  addBox(nspStairSubGroup, 4.98, 0.12, 1.12, -50.69, SW_Y + 5.04, -134.0, darkMetalMat, true);
+  // Flight 1B (Mid-Landing 1 +2.55 -> Lantai 2 +5.10, West lane) & Lantai 2 Landing (flush with Lorong Kecil!)
+  addStairFlight(-50.5, 1.66, -136.52, -134.77, 2.55, 5.1, 11, false);
+  addBox(nspStairSubGroup, 3.28, 0.12, 1.34, -49.82, SW_Y + 5.04, -134.12, darkMetalMat, true);
   // Flight 2A (Lantai 2 +5.10 -> Mid-Landing 2 +6.80, East lane) & Mid-Landing 2
-  addStairFlight(-48.88, 1.32, -134.67, -136.52, 5.1, 6.8, 9, true);
+  addStairFlight(-48.88, 1.32, -134.87, -136.52, 5.1, 6.8, 9, true);
   addBox(nspStairSubGroup, 3.16, 0.12, 0.88, -49.78, SW_Y + 6.74, -136.94, darkMetalMat, true);
-  // Flight 2B (Mid-Landing 2 +6.80 -> Lantai 3 +8.50, West lane) & Lantai 3 Landing
-  addStairFlight(-50.5, 1.66, -136.52, -134.52, 6.8, 8.5, 9, false);
-  addBox(nspStairSubGroup, 4.98, 0.12, 1.12, -50.69, SW_Y + 8.44, -134.0, darkMetalMat, true);
+  // Flight 2B (Mid-Landing 2 +6.80 -> Lantai 3 +8.50, West lane) & Lantai 3 Landing (flush with Lorong Kecil!)
+  addStairFlight(-50.5, 1.66, -136.52, -134.77, 6.8, 8.5, 9, false);
+  addBox(nspStairSubGroup, 3.28, 0.12, 1.34, -49.82, SW_Y + 8.44, -134.12, darkMetalMat, true);
   // Center vertical divider rail separating East & West stair lanes
   addBox(nspStairSubGroup, 0.06, 9.6, 0.06, -49.6, SW_Y + 5.0, -136.52, darkCharcoalMat);
-  addBox(nspStairSubGroup, 0.06, 9.6, 0.06, -49.6, SW_Y + 5.0, -134.67, darkCharcoalMat);
+  addBox(nspStairSubGroup, 0.06, 9.6, 0.06, -49.6, SW_Y + 5.0, -134.77, darkCharcoalMat);
   // Lantai 3 East lane safety guard bar at top of Flight 2A
-  addBox(nspStairSubGroup, 1.36, 0.95, 0.06, -48.88, SW_Y + 8.98, -134.65, darkCharcoalMat);
-  // South-edge safety railings on Lantai 2 & Lantai 3 stair landings (sx = -51.45..-48.20, localZ = -133.47 -> worldZ = -136.15)
+  addBox(nspStairSubGroup, 1.36, 0.95, 0.06, -48.88, SW_Y + 8.98, -134.82, darkCharcoalMat);
+  // South-edge safety railings on Lantai 2 & Lantai 3 stair landings (sx = -51.45..-48.20, localZ = -133.48 -> worldZ = -136.16)
   for (const ly of [5.1, 8.5]) {
-    addBox(nspStairSubGroup, 3.28, 0.05, 0.05, -49.82, SW_Y + ly + 0.98, -133.47, darkCharcoalMat);
-    addBox(nspStairSubGroup, 3.28, 0.04, 0.04, -49.82, SW_Y + ly + 0.52, -133.47, darkCharcoalMat);
+    addBox(nspStairSubGroup, 3.28, 0.05, 0.05, -49.82, SW_Y + ly + 0.98, -133.48, darkCharcoalMat);
+    addBox(nspStairSubGroup, 3.28, 0.04, 0.04, -49.82, SW_Y + ly + 0.52, -133.48, darkCharcoalMat);
     for (let rx = -51.4; rx <= -48.2; rx += 0.53) {
-      addBox(nspStairSubGroup, 0.04, 0.98, 0.04, rx, SW_Y + ly + 0.49, -133.47, darkCharcoalMat);
+      addBox(nspStairSubGroup, 0.04, 0.98, 0.04, rx, SW_Y + ly + 0.49, -133.48, darkCharcoalMat);
     }
   }
 

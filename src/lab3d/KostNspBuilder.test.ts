@@ -84,7 +84,7 @@ const doorMidSx = (KOST_NSP_SPAWN_DOOR.eastSx + KOST_NSP_SPAWN_DOOR.westSx) / 2;
 
 describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not in the gang)', () => {
   it('places 20 rooms across Lantai 2 & 3 above Harald Barbershop, restores the gang dead-end, and spawns safely in Room 03 Lantai 2', () => {
-    expect(P.roomsPerSide * 2 * P.storeys).toBe(20);
+    expect((P.roomsPerSide * 2 + 3) * P.storeys).toBe(22);
     expect(P.roomsEastSx - P.roomsPerSide * P.roomW).toBeCloseTo(P.roomsWestSx, 6);
 
     const R = KOST_NSP_SPAWN_ROOM;
@@ -110,28 +110,16 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
     expect(isInKostNspFootprintSx(-80, P.corridorZ)).toBe(false);
   });
 
-  it('lets the player walk from Room 03 Lantai 2 out onto the Harald Front Balcony, down the black steel switchback stairs to Jl. Dipati Ukur, and back up to Lantai 2 & Lantai 3', () => {
-    // 1. Walk from Room 03 (Lantai 2) -> Corridor -> Harald Floor 2 Front Balcony overlooking Jl. Dipati Ukur
-    const toBalconyL2 = walk(
+  it('lets the player walk from Room 03 Lantai 2 through the interior hallway and North Lorong Kecil beside the stairs down to Jl. Dipati Ukur, and back up to Lantai 2 & Lantai 3', () => {
+    // 1. Walk from Room 03 (Lantai 2) -> Corridor -> Interior N-S Hallway -> North Lorong Kecil -> Stair Landing -> Down Flight 1B -> Mid-Landing 1 -> Down Flight 1A -> Jl. Dipati Ukur sidewalk!
+    const downToStreet = walk(
       [
         [spawnSx, KOST_NSP_SPAWN_POSE.z],
         [doorMidSx, KOST_NSP_SPAWN_POSE.z + 0.5],
         [doorMidSx, P.corridorZ],
-        [-52.3, P.corridorZ],
-        [-50.5, P.corridorZ],
-      ],
-      L2_Y
-    );
-    expect(toBalconyL2.reached, `balcony L2 stopped at sx ${toBalconyL2.sx.toFixed(2)}, z ${toBalconyL2.z.toFixed(2)}`).toBe(true);
-    expect(toBalconyL2.groundY).toBeCloseTo(L2_Y, 4);
-
-    // 2. Walk from Floor 2 Balcony -> Cross-Hallway -> Stair Lobby -> Down Flight 1B -> Mid-Landing 1 -> Down Flight 1A -> Jl. Dipati Ukur sidewalk!
-    const downToStreet = walk(
-      [
-        [-50.5, P.corridorZ],
-        [-52.3, P.corridorZ],
-        [-52.3, -136.7],
-        [-50.5, -136.7],
+        [-54.9, P.corridorZ],
+        [-54.9, -136.8],
+        [-50.5, -136.8],
         [-50.5, S.midZ - 0.35],
         [-48.88, S.midZ - 0.35],
         [-48.88, -137.15],
@@ -145,21 +133,21 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
     ).toBe(true);
     expect(downToStreet.groundY).toBeCloseTo(SW_Y, 4);
 
-    // 3. Walk back UP from Jl. Dipati Ukur sidewalk -> Flight 1A -> Mid 1 -> Flight 1B -> L2 Landing -> Flight 2A -> Mid 2 -> Flight 2B -> Lantai 3 Corridor & Balcony!
+    // 2. Walk back UP from Jl. Dipati Ukur sidewalk -> Flight 1A -> Mid 1 -> Flight 1B -> L2 Landing -> Flight 2A -> Mid 2 -> Flight 2B -> L3 Landing -> L3 Lorong Kecil -> L3 Corridor!
     const upToL3 = walk(
       [
         [-46.0, -137.15],
         [-48.88, -137.15],
         [-48.88, S.midZ - 0.35],
         [-50.5, S.midZ - 0.35],
-        [-50.5, -136.7],
-        [-48.88, -136.7],
+        [-50.5, -136.8],
+        [-48.88, -136.8],
         [-48.88, S.midZ - 0.35],
         [-50.5, S.midZ - 0.35],
-        [-50.5, -136.7],
-        [-52.3, -136.7],
-        [-52.3, P.corridorZ],
-        [-50.5, P.corridorZ],
+        [-50.5, -136.8],
+        [-54.9, -136.8],
+        [-54.9, P.corridorZ],
+        [-58.0, P.corridorZ],
       ],
       SW_Y
     );
@@ -170,27 +158,27 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
     expect(upToL3.groundY).toBeCloseTo(L3_Y, 4);
   });
 
-  it('keeps Harald Barbershop solid on Ground Floor, and keeps closed rooms, furniture & balcony railings solid on Lantai 2 & 3', () => {
+  it('keeps Harald Barbershop solid on Ground Floor, and keeps all 3 front bedrooms, closed rooms, furniture & North lorong wall solid on Lantai 2 & 3', () => {
     const blocked = (from: readonly [number, number], to: readonly [number, number], y = L2_Y) =>
       walk([from, to], y).reached === false;
     const R = KOST_NSP_SPAWN_ROOM;
     // Ground floor: Harald Barbershop front wall stays solid, and kampung gang stops at restored back wall
     expect(blocked([-48.5, -131.0], [-52.0, -131.0], SW_Y)).toBe(true);
     expect(blocked([-52.0, -140.9], [-58.0, -140.9], SW_Y)).toBe(true);
-    // Lantai 2 closed rooms, walls, furniture & balcony railing
-    expect(blocked([-56.0, P.corridorZ], [-56.0, Z.corridorMax + 1.5], L2_Y)).toBe(true);
-    expect(blocked([-56.0, P.corridorZ], [-56.0, Z.corridorMin - 1.5], L2_Y)).toBe(true);
+    // Lantai 2 closed back rooms, furniture & 3 solid front bedrooms (Bay 2 is a real bedroom, NOT an open balcony portal!)
+    expect(blocked([-58.0, P.corridorZ], [-58.0, Z.corridorMax + 1.5], L2_Y)).toBe(true);
+    expect(blocked([-58.0, P.corridorZ], [-58.0, Z.corridorMin - 1.5], L2_Y)).toBe(true);
     expect(blocked([spawnSx, KOST_NSP_SPAWN_POSE.z], [R.bed.minSx + 0.3, KOST_NSP_SPAWN_POSE.z], L2_Y)).toBe(true);
-    expect(blocked([-50.5, P.corridorZ], [-48.5, P.corridorZ], L2_Y)).toBe(true);
-    // Lantai 3 balcony railing & closed rooms
-    expect(blocked([-50.5, P.corridorZ], [-48.5, P.corridorZ], L3_Y)).toBe(true);
-    expect(blocked([-56.0, P.corridorZ], [-56.0, Z.corridorMin - 1.5], L3_Y)).toBe(true);
+    expect(blocked([-54.9, P.corridorZ], [-50.5, P.corridorZ], L2_Y)).toBe(true);
+    // Lantai 3 solid front bedrooms & closed rooms
+    expect(blocked([-54.9, P.corridorZ], [-50.5, P.corridorZ], L3_Y)).toBe(true);
+    expect(blocked([-58.0, P.corridorZ], [-58.0, Z.corridorMin - 1.5], L3_Y)).toBe(true);
 
-    // Walking straight North in the Cross-Hallway stops cleanly at stair-lobby-north and NEVER drops to ground
+    // Walking straight North in the Interior N-S Hallway stops cleanly at stair-lobby-north and NEVER drops to ground
     const northL2 = walk(
       [
-        [-52.3, P.corridorZ],
-        [-52.3, -138.5],
+        [-54.9, P.corridorZ],
+        [-54.9, -138.5],
       ],
       L2_Y
     );
@@ -200,8 +188,8 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
 
     const northL3 = walk(
       [
-        [-52.3, P.corridorZ],
-        [-52.3, -138.5],
+        [-54.9, P.corridorZ],
+        [-54.9, -138.5],
       ],
       L3_Y
     );
@@ -271,8 +259,10 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
     for (const [sx, z, fy] of [
       [spawnSx, KOST_NSP_SPAWN_POSE.z, L2_Y],
       [doorMidSx, P.corridorZ, L2_Y],
-      [-55.0, P.corridorZ, L2_Y],
-      [-55.0, P.corridorZ, L3_Y],
+      [-58.0, P.corridorZ, L2_Y],
+      [-58.0, P.corridorZ, L3_Y],
+      [-53.0, -136.8, L2_Y],
+      [-53.0, -136.8, L3_Y],
     ] as const) {
       const { floor, head } = probe(sx, z, fy);
       expect(floor, `floor at ${sx},${z}`).toBeGreaterThanOrEqual(-0.05);
@@ -298,20 +288,19 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
       if (!m.isMesh) return;
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.side = THREE.DoubleSide;
     });
-    // Sight line from L2 corridor reaches cleanly out onto Harald's Floor 2 front balcony (past gallery wall -51.45)
-    ray.set(new THREE.Vector3(toX(-60.0), L2_Y + 1.4, P.corridorZ), new THREE.Vector3(1, 0, 0));
-    const balconySightL2 = ray.intersectObject(street.staticGroup, true)[0];
-    expect(balconySightL2 === undefined || balconySightL2.point.x > toX(-50.5)).toBe(true);
-    // Sight line from L3 corridor looks straight out over the Harald Barbershop sign to Jl. Dipati Ukur
-    ray.set(new THREE.Vector3(toX(-60.0), L3_Y + 1.4, P.corridorZ), new THREE.Vector3(1, 0, 0));
-    const balconySightL3 = ray.intersectObject(street.staticGroup, true)[0];
-    expect(balconySightL3 === undefined || balconySightL3.point.x > toX(-49.0)).toBe(true);
-    // Flight 1B (West stair lane, sx = -50.5, z = -139.2..-137.2, y = SW_Y + 2.55..5.10) must be completely clear of solid white stucco walls
-    const flightDir = new THREE.Vector3(0, -2.55, -2.0).normalize();
+    // Sight line straight East down the North Lorong Kecil (z = -136.8, sx = -55.2 -> -49.0) on BOTH Lantai 2 & Lantai 3 must be 100% open to the stairs!
+    ray.set(new THREE.Vector3(toX(-55.2), L2_Y + 1.4, -136.8), new THREE.Vector3(1, 0, 0));
+    const lorongSightL2 = ray.intersectObject(street.staticGroup, true)[0];
+    expect(lorongSightL2 === undefined || lorongSightL2.point.x > toX(-49.0)).toBe(true);
+    ray.set(new THREE.Vector3(toX(-55.2), L3_Y + 1.4, -136.8), new THREE.Vector3(1, 0, 0));
+    const lorongSightL3 = ray.intersectObject(street.staticGroup, true)[0];
+    expect(lorongSightL3 === undefined || lorongSightL3.point.x > toX(-49.0)).toBe(true);
+    // Flight 1B (West stair lane, sx = -50.5, z = -139.2..-137.45, y = SW_Y + 2.55..5.10) must be completely clear of solid white stucco walls
+    const flightDir = new THREE.Vector3(0, -2.55, -1.75).normalize();
     ray.set(new THREE.Vector3(toX(-50.5), L2_Y + 0.9, S.westSouthZ - 0.1), flightDir);
     const flightHits = ray
       .intersectObject(street.staticGroup, true)
-      .filter((h) => h.distance < 2.9 && h.point.z > S.midZ + 0.08);
+      .filter((h) => h.distance < 2.8 && h.point.z > S.midZ + 0.08);
     expect(flightHits.length).toBe(0);
     street.dispose();
   }, 120000);

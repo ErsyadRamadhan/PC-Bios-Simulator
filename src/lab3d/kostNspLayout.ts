@@ -10,15 +10,16 @@ export const KOST_NSP_PLAN = {
   /** Centre line of the central corridor on Lantai 2 & Lantai 3 (aligned to Harald's center balcony bay). */
   corridorZ: -131.95,
   corridorHalfW: 0.88,
-  /** Front balcony railing plane, balcony gallery wall, room east/west edges, rear wall (sx). */
+  /** Front balcony railing plane, front room East window wall, front room West door wall, back rooms East/West edges, rear wall (sx). */
   balconyEastSx: -49.85,
   eastSx: -51.45,
-  roomsEastSx: -53.2,
-  roomsWestSx: -67.2,
+  frontRoomsWestSx: -54.15,
+  roomsEastSx: -55.65,
+  roomsWestSx: -66.85,
   westSx: -67.5,
   roomW: 2.8,
   roomD: 3.35,
-  roomsPerSide: 5,
+  roomsPerSide: 4,
   storeys: 2,
   storeyH: 3.4,
   ceilingH: 3.1,
@@ -51,15 +52,15 @@ export const KOST_NSP_STAIR = {
   dividerMinSx: -49.66,
   dividerMaxSx: -49.54,
   /** South foot of East lane (Ground -> Mid 1 & L2 -> Mid 2). */
-  southZ: -137.35,
-  /** South top of West lane (Mid 1 -> L2 & Mid 2 -> L3). */
-  westSouthZ: -137.2,
+  southZ: -137.55,
+  /** South top of West lane (Mid 1 -> L2 & Mid 2 -> L3) — North edge of the 1.29m Lorong Kecil. */
+  westSouthZ: -137.45,
   /** Mid-landing edge where East & West lanes connect in a U-turn. */
   midZ: -139.2,
   /** North outer edge of stair cage. */
   northZ: -140.04,
-  /** Floor-landing South edge connecting into the Cross-Hallway. */
-  landingSouthZ: -136.15,
+  /** Floor-landing South edge flush with Harald Barbershop North wall — South edge of the Lorong Kecil. */
+  landingSouthZ: -136.16,
   mid1Offset: 2.55,
   mid2Offset: 6.8,
 } as const;
@@ -131,32 +132,27 @@ function boundsOf(b: { minSx: number; maxSx: number; minZ: number; maxZ: number 
   return { minSx: b.minSx, maxSx: b.maxSx, minZ: b.minZ, maxZ: b.maxZ };
 }
 
-/** Shared perimeter colliders for Lantai 2 & Lantai 3 (balcony railing, gallery wall around open center portal, stair lobby). */
+/** Shared perimeter colliders for Lantai 2 & Lantai 3 (3 solid front bedrooms facing Harald balconies, North lorong kecil & stair shaft). */
 const UPPER_SHELL_COLLIDERS_SX: readonly KostNspColliderSx[] = [
   // West back wall of the Kost building
   { id: 'west-wall', minSx: P.westSx - P.wallT, maxSx: P.westSx, minZ: KOST_NSP_Z.northWall - P.wallT, maxZ: KOST_NSP_Z.southWall + P.wallT },
-  // South outer wall (under rooms & across cross-hallway to balcony)
-  { id: 'south-outer-wall', minSx: P.westSx - P.wallT, maxSx: P.balconyEastSx + 0.2, minZ: KOST_NSP_Z.southWall, maxZ: KOST_NSP_Z.southWall + 0.22 },
-  // Front balcony steel railing overlooking Harald Barbershop & Jl. Dipati Ukur
-  { id: 'balcony-railing', minSx: P.balconyEastSx, maxSx: P.balconyEastSx + 0.2, minZ: KOST_NSP_Z.northWall - 0.15, maxZ: KOST_NSP_Z.southWall + 0.15 },
-  // Gallery wall at eastSx (-51.45) split cleanly around the open center balcony portal (corridorMin .. corridorMax)
-  { id: 'gallery-wall-south', minSx: P.eastSx - HALF_T, maxSx: P.eastSx + HALF_T, minZ: KOST_NSP_Z.corridorMax, maxZ: KOST_NSP_Z.southWall + 0.1 },
-  { id: 'gallery-wall-north', minSx: P.eastSx - HALF_T, maxSx: P.eastSx + HALF_T, minZ: KOST_NSP_Z.northWall - 0.1, maxZ: KOST_NSP_Z.corridorMin },
-  // North balcony end rail so player cannot step off the North edge of Harald's balcony into empty air
-  { id: 'balcony-north-end', minSx: P.eastSx, maxSx: P.balconyEastSx + 0.2, minZ: KOST_NSP_Z.northWall - 0.2, maxZ: KOST_NSP_Z.northWall + 0.04 },
-  // Stair lobby West wall (continuing roomsEastSx North to the stair tower back wall)
-  { id: 'stair-lobby-west', minSx: P.roomsEastSx - 0.22, maxSx: P.roomsEastSx, minZ: S.northZ - 0.15, maxZ: KOST_NSP_Z.northWall + 0.05 },
-  // Stair lobby North wall closing the Cross-Hallway end west of the West stair lane so player cannot walk into void
+  // South outer wall (under rooms & across interior N-S hallway)
+  { id: 'south-outer-wall', minSx: P.westSx - P.wallT, maxSx: P.eastSx + 0.15, minZ: KOST_NSP_Z.southWall, maxZ: KOST_NSP_Z.southWall + 0.22 },
+  // Solid 3 front bedrooms behind Harald Barbershop's 3 windowed facade bays (sx = -54.15..-51.45, z = -136.18..-127.72)
+  { id: 'front-rooms', minSx: P.frontRoomsWestSx, maxSx: P.eastSx + 0.15, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.southWall + 0.1 },
+  // Stair lobby / Lorong Kecil West end wall (continuing roomsEastSx North to the Lorong Kecil North wall)
+  { id: 'stair-lobby-west', minSx: P.roomsEastSx - 0.22, maxSx: P.roomsEastSx, minZ: S.westSouthZ - 0.2, maxZ: KOST_NSP_Z.northWall + 0.05 },
+  // Lorong Kecil North wall from interior N-S hallway East to the West stair lane edge
   { id: 'stair-lobby-north', minSx: P.roomsEastSx - 0.22, maxSx: S.westMinSx + 0.02, minZ: S.westSouthZ - 0.18, maxZ: S.westSouthZ + 0.02 },
   // Stair shaft North cage wall
-  { id: 'stair-shaft-north', minSx: P.roomsEastSx - 0.2, maxSx: S.eastMaxSx + 0.18, minZ: S.northZ - 0.2, maxZ: S.northZ },
+  { id: 'stair-shaft-north', minSx: S.westMinSx - 0.2, maxSx: S.eastMaxSx + 0.18, minZ: S.northZ - 0.2, maxZ: S.northZ },
   // Stair shaft East iron cage wall
   { id: 'stair-shaft-east', minSx: S.eastMaxSx, maxSx: S.eastMaxSx + 0.2, minZ: S.northZ - 0.15, maxZ: S.landingSouthZ + 0.15 },
-  // South edge of stair landing East of the cross-hallway (closes gap between stair landing and Harald balcony)
+  // South safety railing of stair landing East of the Lorong Kecil mouth
   { id: 'stair-landing-south', minSx: P.eastSx, maxSx: S.eastMaxSx + 0.18, minZ: S.landingSouthZ - 0.06, maxZ: S.landingSouthZ + 0.14 },
   // Center divider handrail between East stair lane & West stair lane (extends flush to landing edge)
   { id: 'stair-center-divider', minSx: S.dividerMinSx, maxSx: S.dividerMaxSx, minZ: S.midZ, maxZ: S.westSouthZ + 0.02 },
-  // West wall of the West stair lane north of the landing opening
+  // West wall of the West stair lane north of the Lorong Kecil opening
   { id: 'stair-west-wall', minSx: S.westMinSx - 0.18, maxSx: S.westMinSx, minZ: S.northZ, maxZ: S.westSouthZ + 0.02 },
 ];
 
@@ -188,12 +184,12 @@ export const KOST_NSP_L3_COLLIDERS_SX: readonly KostNspColliderSx[] = [
 
 /** Mid-staircase colliders: tight shaft cage + center divider keeping player cleanly in-lane while climbing/descending. */
 export const KOST_NSP_STAIR_COLLIDERS_SX: readonly KostNspColliderSx[] = [
-  { id: 'stair-mid-north', minSx: P.roomsEastSx - 0.2, maxSx: S.eastMaxSx + 0.18, minZ: S.northZ - 0.2, maxZ: S.northZ },
+  { id: 'stair-mid-north', minSx: S.westMinSx - 0.2, maxSx: S.eastMaxSx + 0.18, minZ: S.northZ - 0.2, maxZ: S.northZ },
   { id: 'stair-mid-east', minSx: S.eastMaxSx, maxSx: S.eastMaxSx + 0.2, minZ: S.northZ - 0.15, maxZ: S.landingSouthZ + 0.15 },
   { id: 'stair-mid-west-shaft', minSx: S.westMinSx - 0.2, maxSx: S.westMinSx, minZ: S.northZ - 0.15, maxZ: S.westSouthZ + 0.02 },
   { id: 'stair-mid-lobby-north', minSx: P.roomsEastSx - 0.22, maxSx: S.westMinSx + 0.02, minZ: S.westSouthZ - 0.18, maxZ: S.westSouthZ + 0.02 },
   { id: 'stair-mid-lobby-west', minSx: P.roomsEastSx - 0.22, maxSx: P.roomsEastSx, minZ: S.westSouthZ, maxZ: S.landingSouthZ + 0.2 },
-  { id: 'stair-mid-south', minSx: P.eastSx, maxSx: S.eastMaxSx + 0.18, minZ: S.landingSouthZ - 0.06, maxZ: S.landingSouthZ + 0.14 },
+  { id: 'stair-mid-south', minSx: P.frontRoomsWestSx, maxSx: S.eastMaxSx + 0.18, minZ: S.landingSouthZ - 0.06, maxZ: S.landingSouthZ + 0.14 },
   { id: 'stair-mid-divider', minSx: S.dividerMinSx, maxSx: S.dividerMaxSx, minZ: S.midZ, maxZ: S.westSouthZ + 0.02 },
 ];
 

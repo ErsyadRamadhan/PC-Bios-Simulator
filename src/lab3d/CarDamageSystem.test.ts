@@ -88,7 +88,7 @@ describe('CarDamageSystem', () => {
     expect(classifyWorldImpactZone(0, 0, 0, -3, 0).zone).toBe('LEFT');
   });
 
-  it('deforms car body vertices inward with bounded cumulative dent, preserves underbody, avoids NaN, and repairs cleanly', () => {
+  it('deforms outer lower bumper & body vertices cohesively, keeps central cabin floorpan intact, avoids NaN, and repairs cleanly', () => {
     const geo = new THREE.BoxGeometry(1.8, 1.3, 4.2, 6, 4, 10);
     geo.translate(0, 0.75, 0); // y spans [0.10, 1.40]
     const pos = geo.getAttribute('position') as THREE.BufferAttribute;
@@ -102,6 +102,8 @@ describe('CarDamageSystem', () => {
     expect(geo.userData.carOrigPositions).toBeInstanceOf(Float32Array);
 
     let movedCount = 0;
+    let lowerFrontMoved = 0;
+    let maxLowerFrontDisp = 0;
     let maxDisp = 0;
     for (let i = 0; i < pos.count; i += 1) {
       const ox = snapshotBefore[i * 3];
@@ -114,18 +116,27 @@ describe('CarDamageSystem', () => {
       expect(Number.isFinite(nx)).toBe(true);
       expect(Number.isFinite(ny)).toBe(true);
       expect(Number.isFinite(nz)).toBe(true);
+      expect(ny).toBeGreaterThanOrEqual(Math.min(oy, 0.07) - 1e-4);
 
       const disp = Math.hypot(nx - ox, ny - oy, nz - oz);
       if (disp > 1e-4) movedCount += 1;
       if (disp > maxDisp) maxDisp = disp;
 
-      // Underbody vertices (y < 0.24) must remain untouched
-      if (oy < 0.24) {
+      // Outer lower front bumper/chin apron (y < 0.24, front overhang) MUST crumple inward cohesively
+      if (oy < 0.24 && oz > 2.1 * 0.55) {
+        if (disp > 0.05) lowerFrontMoved += 1;
+        if (disp > maxLowerFrontDisp) maxLowerFrontDisp = disp;
+      }
+
+      // Central passenger safety-cell floorpan under seats must remain untouched
+      if (oy < 0.24 && Math.abs(oz) < 2.1 * 0.35 && Math.abs(ox) < 0.9 * 0.5) {
         expect(disp).toBeLessThan(1e-6);
       }
     }
 
     expect(movedCount).toBeGreaterThan(0);
+    expect(lowerFrontMoved).toBeGreaterThan(0);
+    expect(maxLowerFrontDisp).toBeGreaterThan(0.15);
     expect(maxDisp).toBeLessThanOrEqual(0.42 + 1e-4);
 
     // Repair must restore every single vertex to exact original coordinates
@@ -137,6 +148,44 @@ describe('CarDamageSystem', () => {
     }
 
     geo.dispose();
+  });
+
+  it('compresses and shifts engine bay & radiator backward on heavy frontal crashes and resets cleanly on repair', () => {
+    const car = createDrivableCarVisual('SEDAN', 0xdc2626);
+    const fxGroup = car.root.getObjectByName('CarCrashEffectsGroup')!;
+    const engineBay = fxGroup.getObjectByName('CarEngineBayGroup')!;
+    const bayFloor = engineBay.getObjectByName('CarEngineBayFloor') as THREE.Mesh;
+    const engineBlock = engineBay.getObjectByName('CarEngineBlock') as THREE.Mesh;
+    const intakeRail = engineBay.getObjectByName('CarEngineIntakeRail') as THREE.Mesh;
+    const radiator = engineBay.getObjectByName('CarEngineRadiator') as THREE.Mesh;
+
+    expect(bayFloor).toBeDefined();
+    expect(engineBlock).toBeDefined();
+    expect(intakeRail).toBeDefined();
+    expect(radiator).toBeDefined();
+
+    // Heavy frontal impacts: drivable car faces -Z (forwardSign = -1), so pushing backward moves toward +Z
+    car.applyCrashImpact('FRONT', 0.25, 13.5);
+    car.applyCrashImpact('FRONT', 0.25, 13.5);
+    expect(engineBay.visible).toBe(true);
+    const crashedRadZ = radiator.position.z;
+    const crashedBlockZ = engineBlock.position.z;
+    const crashedBlockY = engineBlock.position.y;
+    const crashedBayScaleZ = bayFloor.scale.z;
+    expect(Math.abs(engineBlock.rotation.x)).toBeGreaterThan(0.08);
+    expect(Math.abs(radiator.rotation.x)).toBeGreaterThan(0.18);
+
+    // Repair must restore engine bay cleanly to calibrated pristine factory pose
+    car.repair();
+    expect(engineBay.visible).toBe(false);
+    expect(crashedRadZ).toBeGreaterThan(radiator.position.z + 0.28);
+    expect(crashedBlockZ).toBeGreaterThan(engineBlock.position.z + 0.14);
+    expect(crashedBlockY).toBeLessThan(engineBlock.position.y - 0.04);
+    expect(crashedBayScaleZ).toBeLessThan(bayFloor.scale.z * 0.72);
+    expect(engineBlock.rotation.x).toBeCloseTo(0, 5);
+    expect(radiator.rotation.x).toBeCloseTo(0, 5);
+
+    car.dispose();
   });
 
   it('supports applyCrashImpact, updateEffects, getDamageState, and repair on createDrivableCarVisual', () => {
@@ -686,19 +735,32 @@ describe('CarDamageSystem', () => {
         const paintPos = paintGeo!.getAttribute('position') as THREE.BufferAttribute;
         const paintOrigSnapshot = new Float32Array(paintPos.array as Float32Array);
 
-        // 1. Verify visible frontal denting on ALL 4 cars (especially BMW & Ioniq!)
+        // 1. Verify visible frontal denting on ALL 4 cars (including lower front bumper/apron on BMW, Ioniq, SUV, MPV!)
         const deformed = deformCarBodyGeometry(bodyGeos, 'FRONT', 0.15, 0.9, halfLen, halfW);
         expect(deformed, `${variant} must visibly dent`).toBeGreaterThan(20);
         let maxDisp = 0;
+        let hasLowFrontVert = false;
+        let maxLowFrontDisp = 0;
         for (let i = 0; i < paintPos.count; i += 1) {
-          const dx = paintPos.getX(i) - paintOrigSnapshot[i * 3];
-          const dy = paintPos.getY(i) - paintOrigSnapshot[i * 3 + 1];
-          const dz = paintPos.getZ(i) - paintOrigSnapshot[i * 3 + 2];
+          const ox = paintOrigSnapshot[i * 3];
+          const oy = paintOrigSnapshot[i * 3 + 1];
+          const oz = paintOrigSnapshot[i * 3 + 2];
+          const dx = paintPos.getX(i) - ox;
+          const dy = paintPos.getY(i) - oy;
+          const dz = paintPos.getZ(i) - oz;
           expect(Number.isFinite(dx) && Number.isFinite(dy) && Number.isFinite(dz)).toBe(true);
-          maxDisp = Math.max(maxDisp, Math.hypot(dx, dy, dz));
+          const d = Math.hypot(dx, dy, dz);
+          maxDisp = Math.max(maxDisp, d);
+          if (oy < 0.26 && oz > halfLen * 0.65) {
+            hasLowFrontVert = true;
+            maxLowFrontDisp = Math.max(maxLowFrontDisp, d);
+          }
         }
         expect(maxDisp, `${variant} paint dent must be visible`).toBeGreaterThan(0.08);
         expect(maxDisp).toBeLessThanOrEqual(0.42 + 1e-4);
+        if (hasLowFrontVert) {
+          expect(maxLowFrontDisp, `${variant} lower front apron must crumple cohesively`).toBeGreaterThan(0.04);
+        }
 
         // 2. Verify hood opens cleanly around true cowl hinge with < 2mm rear gap (especially BMW & Suzuki!)
         repairCarBodyGeometry(bodyGeos);

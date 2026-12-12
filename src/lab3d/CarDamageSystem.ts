@@ -283,10 +283,10 @@ export function deformCarBodyGeometry(
 
   if (zone === 'FRONT') {
     impX = -clampedOffX * carHalfWidth * 0.72;
-    impY = 0.62;
+    impY = 0.58;
     impZ = carHalfLength * 0.96;
     dirX = clampedOffX * 0.18;
-    dirY = 0.02;
+    dirY = 0.04;
     dirZ = -1;
   } else if (zone === 'REAR') {
     impX = -clampedOffX * carHalfWidth * 0.72;
@@ -341,16 +341,26 @@ export function deformCarBodyGeometry(
     let geoChanged = false;
     for (let i = 0; i < posAttr.count; i += 1) {
       const i3 = i * 3;
+      const ox = orig[i3];
+      const oy = orig[i3 + 1];
+      const oz = orig[i3 + 2];
+
+      // Protect ONLY the central passenger safety-cell floorpan under the seats;
+      // outer lower front/rear bumper lips, chin spoilers, lower aprons, diffusers & outer rocker sills
+      // MUST crumple inward cohesively with the bodywork above them instead of jutting out!
+      const isCentralCabinFloor =
+        oy < 0.24 &&
+        Math.abs(oz) < carHalfLength * 0.38 &&
+        Math.abs(ox) < carHalfWidth * 0.56;
+      if (isCentralCabinFloor) continue;
+
       const vx = dentBase[i3];
       const vy = dentBase[i3 + 1];
       const vz = dentBase[i3 + 2];
 
-      // Keep underbody/tire-contact vertices above road height
-      if (vy < 0.24) continue;
-
       const dx = vx - impX;
       const dy = vy - impY;
-      const effDy = dy * 0.72;
+      const effDy = dy * 0.65;
       const dz = vz - impZ;
       const distSq = dx * dx + effDy * effDy + dz * dz;
       if (distSq >= radiusSq) continue;
@@ -359,20 +369,34 @@ export function deformCarBodyGeometry(
       const falloff = 1 - dist / radius;
       const w = falloff * falloff;
 
-      const crease = deterministicCreaseNoise(vx, vy, vz) * 0.024 * clampedStrength * falloff;
+      // Smooth structural stiffness transition from central floorpan to outer crumple overhangs
+      let structuralScale = 1.0;
+      if (oy < 0.26) {
+        const absOzRatio = Math.abs(oz) / Math.max(0.5, carHalfLength);
+        const absOxRatio = Math.abs(ox) / Math.max(0.4, carHalfWidth);
+        if (absOzRatio >= 0.48 || absOxRatio >= 0.68) {
+          structuralScale = 0.94;
+        } else {
+          const zT = (absOzRatio - 0.38) / 0.1;
+          const xT = (absOxRatio - 0.56) / 0.12;
+          const edgeT = THREE.MathUtils.clamp(Math.max(zT, xT), 0, 1);
+          structuralScale = THREE.MathUtils.lerp(0.55, 0.94, edgeT);
+        }
+      }
+
+      const stepDent = maxStepDent * w * structuralScale;
+      const crease =
+        deterministicCreaseNoise(vx, vy, vz) * 0.024 * clampedStrength * falloff * structuralScale;
       const hoodBuckleY =
         zone === 'FRONT' && vy > 0.82 && vz > carHalfLength * 0.26 && vz < carHalfLength * 0.88
           ? w * 0.045 * clampedStrength
           : 0;
 
-      let nx = vx + dirX * maxStepDent * w + crease * 0.65;
-      let ny = vy + dirY * maxStepDent * w + hoodBuckleY + crease * 0.45;
-      let nz = vz + dirZ * maxStepDent * w + crease * 0.65;
+      let nx = vx + dirX * stepDent + crease * 0.65;
+      let ny = vy + dirY * stepDent + hoodBuckleY + crease * 0.45;
+      let nz = vz + dirZ * stepDent + crease * 0.65;
 
       // Strictly clamp cumulative displacement relative to original factory vertex
-      const ox = orig[i3];
-      const oy = orig[i3 + 1];
-      const oz = orig[i3 + 2];
       const totalDx = nx - ox;
       const totalDy = ny - oy;
       const totalDz = nz - oz;
@@ -384,8 +408,10 @@ export function deformCarBodyGeometry(
         nz = oz + totalDz * scale;
       }
 
-      if (vy < 0.38 && ny > vy) ny = vy;
-      if (ny < 0.22) ny = 0.22;
+      // Preserve realistic road ground clearance without artificially lifting low chin spoilers
+      const minGroundY = Math.min(oy, 0.07);
+      if (ny < minGroundY) ny = minGroundY;
+      if (oy < 0.34 && ny > oy + 0.055) ny = oy + 0.055;
 
       dentBase[i3] = nx;
       dentBase[i3 + 1] = ny;
@@ -1249,22 +1275,82 @@ export function createCarCrashEffects(
   const intakeMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.8 });
   mats.push(bayDarkMat, valveMat, intakeMat);
 
-  const bayGeo = new THREE.BoxGeometry(1.16, 0.22, carHalfLength * 0.48);
+  const bayGeo = new THREE.BoxGeometry(1.04, 0.22, carHalfLength * 0.48);
   const blockGeo = new THREE.BoxGeometry(0.56, 0.24, 0.58);
   const railGeo = new THREE.BoxGeometry(0.76, 0.08, 0.14);
-  const radGeo = new THREE.BoxGeometry(0.96, 0.26, 0.08);
+  const radGeo = new THREE.BoxGeometry(0.86, 0.26, 0.08);
   geos.push(bayGeo, blockGeo, railGeo, radGeo);
 
+  let bayBaseFloorY = 0.64;
+  let bayBaseScaleZ = 1.0;
+  let bayBaseMidZ = carHalfLength * 0.56;
+  let engineBaseZ = carHalfLength * 0.54;
+  let intakeBaseY = 0.87;
+  let intakeBaseZ = carHalfLength * 0.46;
+  let radiatorBaseZ = carHalfLength * 0.8;
+  let frontCrushRatio = 0;
+  let frontImpactBiasX = 0;
+
   const bayFloor = new THREE.Mesh(bayGeo, bayDarkMat);
-  bayFloor.position.set(0, 0.64, forwardSign * carHalfLength * 0.56);
+  bayFloor.name = 'CarEngineBayFloor';
   const engineBlock = new THREE.Mesh(blockGeo, valveMat);
-  engineBlock.position.set(0, 0.76, forwardSign * carHalfLength * 0.54);
+  engineBlock.name = 'CarEngineBlock';
   const intakeRail = new THREE.Mesh(railGeo, intakeMat);
-  intakeRail.position.set(0, 0.87, forwardSign * carHalfLength * 0.46);
+  intakeRail.name = 'CarEngineIntakeRail';
   const radiator = new THREE.Mesh(radGeo, bayDarkMat);
-  radiator.position.set(0, 0.74, forwardSign * carHalfLength * 0.8);
+  radiator.name = 'CarEngineRadiator';
   engineBayGroup.add(bayFloor, engineBlock, intakeRail, radiator);
   fxGroup.add(engineBayGroup);
+
+  const applyEngineBayCrushLayout = () => {
+    const crush = THREE.MathUtils.clamp(frontCrushRatio, 0, 1);
+    const rightSign = -forwardSign;
+    const bias = Math.abs(frontImpactBiasX) > 0.08 ? frontImpactBiasX : 0.32;
+
+    bayFloor.scale.set(1, 1, bayBaseScaleZ * (1 - crush * 0.42));
+    bayFloor.position.set(
+      0,
+      bayBaseFloorY - crush * 0.03,
+      forwardSign * (bayBaseMidZ - crush * 0.22)
+    );
+    bayFloor.rotation.set(-forwardSign * crush * 0.09, 0, 0);
+
+    const radPushBack = crush > 0.001 ? 0.06 + crush * 0.34 : 0;
+    radiator.scale.set(1 - crush * 0.08, 1, 1 - crush * 0.28);
+    radiator.position.set(
+      -rightSign * frontImpactBiasX * crush * 0.06,
+      bayBaseFloorY + 0.09 - crush * 0.05,
+      forwardSign * (radiatorBaseZ - radPushBack)
+    );
+    radiator.rotation.set(
+      forwardSign * crush * 0.34,
+      -rightSign * frontImpactBiasX * crush * 0.28,
+      rightSign * bias * crush * 0.08
+    );
+
+    engineBlock.position.set(
+      -rightSign * frontImpactBiasX * crush * 0.04,
+      bayBaseFloorY + 0.11 - crush * 0.065,
+      forwardSign * (engineBaseZ - crush * 0.2)
+    );
+    engineBlock.rotation.set(
+      forwardSign * crush * 0.16,
+      -rightSign * frontImpactBiasX * crush * 0.1,
+      rightSign * bias * crush * 0.14
+    );
+
+    intakeRail.position.set(
+      -rightSign * frontImpactBiasX * crush * 0.05,
+      intakeBaseY - crush * 0.075,
+      forwardSign * (intakeBaseZ - crush * 0.21)
+    );
+    intakeRail.rotation.set(
+      forwardSign * crush * 0.18,
+      -rightSign * frontImpactBiasX * crush * 0.12,
+      rightSign * bias * crush * 0.16
+    );
+  };
+  applyEngineBayCrushLayout();
 
   let smokeIntensity = 0;
   let smokeSpawnAccum = 0;
@@ -1284,6 +1370,7 @@ export function createCarCrashEffects(
       let nx = 0;
       let nz = 0;
       if (zone === 'FRONT') {
+        frontImpactBiasX = THREE.MathUtils.clamp(localOffsetX, -0.85, 0.85);
         ox = rightSign * localOffsetX * 0.65;
         oz = forwardSign * carHalfLength * 0.96;
         nz = forwardSign;
@@ -1361,13 +1448,14 @@ export function createCarCrashEffects(
       const hoodLen = Math.max(0.45, bounds.maxZ - bounds.minZ);
       const zMid = (bounds.minZ + bounds.maxZ) * 0.5;
       const topY = Math.min(bounds.hingeY - 0.05, 1.05);
-      const floorY = Math.max(0.42, topY - 0.24);
-      const scaleZ = THREE.MathUtils.clamp((hoodLen * 0.78) / Math.max(0.3, carHalfLength * 0.48), 0.55, 1.2);
-      bayFloor.scale.set(1, 1, scaleZ);
-      bayFloor.position.set(0, floorY, forwardSign * zMid);
-      engineBlock.position.set(0, floorY + 0.11, forwardSign * (zMid - hoodLen * 0.04));
-      intakeRail.position.set(0, Math.min(topY - 0.02, floorY + 0.21), forwardSign * (zMid - hoodLen * 0.12));
-      radiator.position.set(0, floorY + 0.09, forwardSign * (bounds.maxZ - 0.14));
+      bayBaseFloorY = Math.max(0.42, topY - 0.24);
+      bayBaseScaleZ = THREE.MathUtils.clamp((hoodLen * 0.78) / Math.max(0.3, carHalfLength * 0.48), 0.55, 1.2);
+      bayBaseMidZ = zMid;
+      engineBaseZ = zMid - hoodLen * 0.04;
+      intakeBaseY = Math.min(topY - 0.02, bayBaseFloorY + 0.21);
+      intakeBaseZ = zMid - hoodLen * 0.12;
+      radiatorBaseZ = bounds.maxZ - 0.14;
+      applyEngineBayCrushLayout();
     },
 
     syncDamageVisuals: (state) => {
@@ -1375,6 +1463,11 @@ export function createCarCrashEffects(
       smokeIntensity = state.hoodSmokeIntensity;
       targetHoodAngle = THREE.MathUtils.clamp(state.hoodOpenRatio, 0, 1) * 0.48;
       engineBayGroup.visible = state.hoodOpenRatio >= 0.14;
+      frontCrushRatio = state.hitCount === 0 ? 0 : THREE.MathUtils.clamp(state.zoneDamage.FRONT, 0, 1);
+      if (state.hitCount === 0 || frontCrushRatio <= 0.001) {
+        frontImpactBiasX = 0;
+      }
+      applyEngineBayCrushLayout();
       if (targetHoodAngle <= 0.001) {
         currentHoodAngle = 0;
         hoodVel = 0;
@@ -1475,7 +1568,11 @@ export function createCarCrashEffects(
           smokeCursor += 1;
           const jitter = ((smokeCursor * 37) % 100) / 100 - 0.5;
           const heavy = smokeIntensity >= 0.85;
-          puff.sprite.position.set(jitter * 0.42, 0.86, forwardSign * carHalfLength * 0.62);
+          puff.sprite.position.set(
+            jitter * 0.42,
+            0.84,
+            forwardSign * (engineBaseZ - frontCrushRatio * 0.22)
+          );
           puff.vx = jitter * 0.36;
           puff.vy = 0.85 + smokeIntensity * 0.55;
           puff.vz = -forwardSign * Math.min(2.8, Math.max(0.12, Math.abs(carSpeed) * 0.28));

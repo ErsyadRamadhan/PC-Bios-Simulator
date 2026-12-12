@@ -14,7 +14,12 @@ import {
   resolvePlayerMovement,
 } from './labLayout';
 import { ThirdPersonCameraController, type CameraCollisionContext } from './ThirdPersonCameraController';
-import { WORLD_SPAWN_IN_LAB_ROOM, WORLD_SPAWN_POSE } from './worldSpawn';
+import {
+  WORLD_SPAWN_IN_LAB_ROOM,
+  WORLD_SPAWN_POSE,
+  WORLD_SPAWN_POSES,
+  getWorldSpawnPoseForPlayer,
+} from './worldSpawn';
 
 describe('world spawn (Kost Premium NSP, room 03)', () => {
   it('is the kost room pose, standing on its floor inside the room, facing the door', () => {
@@ -123,4 +128,72 @@ describe('world spawn (Kost Premium NSP, room 03)', () => {
 
     street.dispose();
   }, 60000);
+
+  it('assigns distinct Kost rooms across Lantai 2 & Lantai 3 per playerId and avoids occupied rooms', () => {
+    expect(WORLD_SPAWN_POSES).toHaveLength(22);
+
+    const uniqueRooms = new Set<number>();
+    const storeys = new Set<number>();
+    for (let i = 0; i < 60; i += 1) {
+      const pose = getWorldSpawnPoseForPlayer(`player-uuid-${i}-test`);
+      uniqueRooms.add(pose.roomNumber);
+      storeys.add(pose.storey);
+    }
+    // Distribution covers both Lantai 2 & Lantai 3 and many distinct rooms (not everyone in Room 03)
+    expect(storeys.has(0)).toBe(true);
+    expect(storeys.has(1)).toBe(true);
+    expect(uniqueRooms.size).toBeGreaterThanOrEqual(15);
+
+    // Deterministic for the same playerId
+    const a1 = getWorldSpawnPoseForPlayer('player-alpha-123');
+    const a2 = getWorldSpawnPoseForPlayer('player-alpha-123');
+    expect(a1).toEqual(a2);
+
+    // 22 simultaneous players with occupiedRoomNumbers tracking get 22 strictly distinct rooms
+    const occupied = new Set<number>();
+    for (let i = 0; i < 22; i += 1) {
+      const pose = getWorldSpawnPoseForPlayer(`same-prefix-${i}`, occupied);
+      expect(occupied.has(pose.roomNumber)).toBe(false);
+      occupied.add(pose.roomNumber);
+    }
+    expect(occupied.size).toBe(22);
+
+    // TPP camera stays below ceiling in sample rooms across North, South, and Front orientations on L2 & L3
+    const collision: CameraCollisionContext = {
+      location: 'LAB',
+      playerInLabRoom: false,
+      glassDoorOpen: false,
+      courtyardWcDoorsOpen: [false, false, false, false],
+      betuahFloor: 1,
+      betuahInClub: false,
+      betuahWcDoorOpen: false,
+      betuahClubDoorOpen: false,
+    };
+    for (const roomNum of [1, 6, 10, 11, 14, 20, 22]) {
+      const pose = WORLD_SPAWN_POSES.find((p) => p.roomNumber === roomNum)!;
+      const anchor = new THREE.Vector3(pose.x, pose.y, pose.z);
+      const floorY = pose.y - PLAYER_EYE_HEIGHT;
+      const ctrl = new ThirdPersonCameraController();
+      ctrl.snap(anchor, pose.yaw, pose.pitch, 'TPP', 3.0);
+      let pos = anchor;
+      for (let i = 0; i < 90; i += 1) {
+        pos = ctrl.update({
+          anchorPos: anchor,
+          yaw: pose.yaw,
+          pitch: pose.pitch,
+          roll: 0,
+          cameraMode: 'TPP',
+          tppDistance: 3.0,
+          tppHeight: 0.4,
+          tppSmoothness: 1.0,
+          dtSec: 0.016,
+          collision,
+        }).position;
+      }
+      expect(pos.y, `room ${roomNum} camera ceiling`).toBeLessThanOrEqual(
+        floorY + KOST_NSP_PLAN.ceilingH - 0.18
+      );
+      expect(pos.y, `room ${roomNum} camera floor`).toBeGreaterThan(floorY + 0.2);
+    }
+  });
 });

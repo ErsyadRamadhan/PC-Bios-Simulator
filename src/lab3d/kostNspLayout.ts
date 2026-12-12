@@ -3,6 +3,9 @@
  * (world z = -127.5 .. -140.1, sx = -67.5 .. -49.74), reached from Jl. Dipati Ukur via the
  * walkable 2-lane matte-black steel switchback staircase tower (`UnikomNorthKostNspTower`).
  *
+ * All 22 rooms (Lantai 2: Kamar 01-11, Lantai 3: Kamar 12-22) are open, furnished, walkable,
+ * and act as distinct per-player spawn points.
+ *
  * Coordinates are "street x" (sx = world x - DIPATI_UKUR_SHIFT_X) and world z, like the rest of the corridor
  * builders. Pure data: shared by the 3D builder, the colliders, the ground query and the spawn pose.
  */
@@ -29,7 +32,7 @@ export const KOST_NSP_PLAN = {
   wallT: 0.15,
   doorW: 0.9,
   doorH: 2.05,
-  /** The player's room: room 03 on Lantai 2 (North -Z side, index 2 from East cross-hallway). */
+  /** Default fallback room: room 03 on Lantai 2 (North -Z side, index 2 from East cross-hallway). */
   spawnRoom: { index: 2, side: -1 as const, number: 3 },
 } as const;
 
@@ -65,56 +68,256 @@ export const KOST_NSP_STAIR = {
   mid2Offset: 6.8,
 } as const;
 
-/** East / West sx bounds of room `index` (0 = next to the East cross-hallway). */
+/** East / West sx bounds of back-corridor room `index` (0 = next to the East cross-hallway). */
 export function kostNspRoomSx(index: number): { east: number; west: number } {
   const east = P.roomsEastSx - index * P.roomW;
   return { east, west: east - P.roomW };
 }
 
+export interface KostNspBoxSx {
+  minSx: number;
+  maxSx: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export type KostNspRoomKind = 'north' | 'south' | 'front';
+
+export interface KostNspRoomDef {
+  number: number;
+  storey: 0 | 1;
+  floorOffset: number;
+  kind: KostNspRoomKind;
+  westSx: number;
+  eastSx: number;
+  minZ: number;
+  maxZ: number;
+  door:
+    | { wall: 'south' | 'north'; westSx: number; eastSx: number; z: number }
+    | { wall: 'west'; sx: number; minZ: number; maxZ: number };
+  bed: KostNspBoxSx;
+  desk: KostNspBoxSx;
+  wardrobe: KostNspBoxSx;
+  /** True when the room uses a compact bedside nightstand instead of a full desk + chair. */
+  compactNightstand?: boolean;
+  spawn: {
+    sx: number;
+    z: number;
+    yawFacingDoor: number;
+  };
+}
+
+/** Z partition boundaries separating the 3 front windowed bedrooms (Bay 3 North, Bay 2 Center, Bay 1 South). */
+export const KOST_NSP_FRONT_PARTITIONS_Z = [-133.96, -130.98] as const;
+
+function buildAllKostNspRooms(): readonly KostNspRoomDef[] {
+  const rooms: KostNspRoomDef[] = [];
+  for (const storey of [0, 1] as const) {
+    const floorOffset = storey === 0 ? P.floor2Offset : P.floor3Offset;
+    const baseNum = storey === 0 ? 0 : 11;
+
+    // 1. North back row (Rooms 01-04 on L2, 12-15 on L3)
+    for (let i = 0; i < P.roomsPerSide; i += 1) {
+      const { east, west } = kostNspRoomSx(i);
+      const minZ = KOST_NSP_Z.northWall;
+      const maxZ = KOST_NSP_Z.corridorMin;
+      const dEast = east - 0.35;
+      const dWest = dEast - P.doorW;
+      rooms.push({
+        number: baseNum + i + 1,
+        storey,
+        floorOffset,
+        kind: 'north',
+        westSx: west,
+        eastSx: east,
+        minZ,
+        maxZ,
+        door: { wall: 'south', westSx: dWest, eastSx: dEast, z: maxZ },
+        bed: { minSx: west + 0.1, maxSx: west + 1.05, minZ: minZ + 0.12, maxZ: minZ + 2.12 },
+        desk: { minSx: west + 1.2, maxSx: west + 2.2, minZ: minZ + 0.1, maxZ: minZ + 0.65 },
+        wardrobe: { minSx: east - 0.55, maxSx: east - 0.1, minZ: minZ + 0.65, maxZ: minZ + 1.6 },
+        spawn: {
+          sx: west + 1.65,
+          z: minZ + 2.13,
+          yawFacingDoor: Math.PI,
+        },
+      });
+    }
+
+    // 2. South back row (Rooms 05-08 on L2, 16-19 on L3)
+    for (let i = 0; i < P.roomsPerSide; i += 1) {
+      const { east, west } = kostNspRoomSx(i);
+      const minZ = KOST_NSP_Z.corridorMax;
+      const maxZ = KOST_NSP_Z.southWall;
+      const dEast = east - 0.35;
+      const dWest = dEast - P.doorW;
+      rooms.push({
+        number: baseNum + P.roomsPerSide + i + 1,
+        storey,
+        floorOffset,
+        kind: 'south',
+        westSx: west,
+        eastSx: east,
+        minZ,
+        maxZ,
+        door: { wall: 'north', westSx: dWest, eastSx: dEast, z: minZ },
+        bed: { minSx: west + 0.1, maxSx: west + 1.05, minZ: maxZ - 2.12, maxZ: maxZ - 0.12 },
+        desk: { minSx: west + 1.2, maxSx: west + 2.2, minZ: maxZ - 0.65, maxZ: maxZ - 0.1 },
+        wardrobe: { minSx: east - 0.55, maxSx: east - 0.1, minZ: maxZ - 1.6, maxZ: maxZ - 0.65 },
+        spawn: {
+          sx: west + 1.65,
+          z: maxZ - 2.13,
+          yawFacingDoor: 0,
+        },
+      });
+    }
+
+    // 3. East front windowed bedrooms behind Harald Barbershop's 3 balcony bays (Rooms 09-11 on L2, 20-22 on L3)
+    const frontSpecs: ReadonlyArray<{
+      number: number;
+      minZ: number;
+      maxZ: number;
+      doorZ: number;
+      bed: KostNspBoxSx;
+      desk: KostNspBoxSx;
+      wardrobe: KostNspBoxSx;
+      compactNightstand?: boolean;
+      spawnSx: number;
+    }> = [
+      // South Bay 1 (Rooms 09 & 20)
+      {
+        number: baseNum + 9,
+        minZ: KOST_NSP_FRONT_PARTITIONS_Z[1],
+        maxZ: KOST_NSP_Z.southWall,
+        doorZ: -129.3,
+        bed: { minSx: -53.45, maxSx: -51.55, minZ: -128.62, maxZ: -127.82 },
+        desk: { minSx: -52.85, maxSx: -51.85, minZ: -130.86, maxZ: -130.36 },
+        wardrobe: { minSx: -54.02, maxSx: -53.55, minZ: -130.86, maxZ: -130.08 },
+        spawnSx: -52.85,
+      },
+      // Center Bay 2 (Rooms 10 & 21)
+      {
+        number: baseNum + 10,
+        minZ: KOST_NSP_FRONT_PARTITIONS_Z[0],
+        maxZ: KOST_NSP_FRONT_PARTITIONS_Z[1],
+        doorZ: -132.4,
+        bed: { minSx: -53.45, maxSx: -51.55, minZ: -131.82, maxZ: -131.08 },
+        desk: { minSx: -52.85, maxSx: -51.85, minZ: -133.84, maxZ: -133.34 },
+        wardrobe: { minSx: -54.02, maxSx: -53.55, minZ: -133.84, maxZ: -133.1 },
+        spawnSx: -52.85,
+      },
+      // North Bay 3 (Rooms 11 & 22)
+      {
+        number: baseNum + 11,
+        minZ: KOST_NSP_Z.northWall,
+        maxZ: KOST_NSP_FRONT_PARTITIONS_Z[0],
+        doorZ: -135.0,
+        bed: { minSx: -52.42, maxSx: -51.56, minZ: -135.95, maxZ: -134.15 },
+        desk: { minSx: -53.25, maxSx: -52.65, minZ: -136.06, maxZ: -135.62 },
+        wardrobe: { minSx: -53.98, maxSx: -53.52, minZ: -134.48, maxZ: -134.06 },
+        compactNightstand: true,
+        spawnSx: -53.15,
+      },
+    ];
+
+    for (const fs of frontSpecs) {
+      rooms.push({
+        number: fs.number,
+        storey,
+        floorOffset,
+        kind: 'front',
+        westSx: P.frontRoomsWestSx,
+        eastSx: P.eastSx,
+        minZ: fs.minZ,
+        maxZ: fs.maxZ,
+        door: {
+          wall: 'west',
+          sx: P.frontRoomsWestSx,
+          minZ: fs.doorZ - P.doorW / 2,
+          maxZ: fs.doorZ + P.doorW / 2,
+        },
+        bed: fs.bed,
+        desk: fs.desk,
+        wardrobe: fs.wardrobe,
+        compactNightstand: fs.compactNightstand,
+        spawn: {
+          sx: fs.spawnSx,
+          z: fs.doorZ,
+          yawFacingDoor: Math.PI / 2,
+        },
+      });
+    }
+  }
+  return rooms;
+}
+
+/** All 22 accessible Kost Premium NSP rooms across Lantai 2 (01-11) & Lantai 3 (12-22). */
+export const KOST_NSP_ROOMS: readonly KostNspRoomDef[] = buildAllKostNspRooms();
+
+const DEFAULT_SPAWN_ROOM_DEF = KOST_NSP_ROOMS.find((r) => r.number === P.spawnRoom.number)!;
 const SPAWN_SX = kostNspRoomSx(P.spawnRoom.index);
 
-/** Door of the player's room 03: in the corridor wall, at the East end of the room. */
+/** Door of default Room 03: in the corridor wall, at the East end of the room. */
 export const KOST_NSP_SPAWN_DOOR = {
   eastSx: SPAWN_SX.east - 0.35,
   westSx: SPAWN_SX.east - 0.35 - P.doorW,
   z: KOST_NSP_Z.corridorMin,
 } as const;
 
-/** Furniture footprints of the player's room 03 (sx / z bounds), used for both geometry and colliders. */
+/** Furniture footprints of default Room 03 (sx / z bounds), preserved for backwards compatibility. */
 export const KOST_NSP_SPAWN_ROOM = {
-  eastSx: SPAWN_SX.east,
-  westSx: SPAWN_SX.west,
-  minZ: KOST_NSP_Z.northWall,
-  maxZ: KOST_NSP_Z.corridorMin,
-  bed: {
-    minSx: SPAWN_SX.west + 0.1,
-    maxSx: SPAWN_SX.west + 1.05,
-    minZ: KOST_NSP_Z.northWall + 0.12,
-    maxZ: KOST_NSP_Z.northWall + 2.12,
-  },
-  desk: {
-    minSx: SPAWN_SX.west + 1.2,
-    maxSx: SPAWN_SX.west + 2.2,
-    minZ: KOST_NSP_Z.northWall + 0.1,
-    maxZ: KOST_NSP_Z.northWall + 0.65,
-  },
-  wardrobe: {
-    minSx: SPAWN_SX.east - 0.55,
-    maxSx: SPAWN_SX.east - 0.1,
-    minZ: KOST_NSP_Z.northWall + 0.65,
-    maxZ: KOST_NSP_Z.northWall + 1.6,
-  },
+  eastSx: DEFAULT_SPAWN_ROOM_DEF.eastSx,
+  westSx: DEFAULT_SPAWN_ROOM_DEF.westSx,
+  minZ: DEFAULT_SPAWN_ROOM_DEF.minZ,
+  maxZ: DEFAULT_SPAWN_ROOM_DEF.maxZ,
+  bed: DEFAULT_SPAWN_ROOM_DEF.bed,
+  desk: DEFAULT_SPAWN_ROOM_DEF.desk,
+  wardrobe: DEFAULT_SPAWN_ROOM_DEF.wardrobe,
 } as const;
 
 /**
- * Where the player wakes up: standing on the rug in the middle of room 03 on Lantai 2, facing the open door (+Z).
+ * Default wake-up pose: standing on the rug in the middle of Room 03 on Lantai 2, facing the open door (+Z).
  * `yawFacingDoor` assumes yaw 0 looks along -Z (three.js camera default), so +Z is PI.
  */
 export const KOST_NSP_SPAWN_SX = {
-  sx: SPAWN_SX.west + 1.65,
-  z: KOST_NSP_Z.northWall + 2.13,
-  yawFacingDoor: Math.PI,
+  sx: DEFAULT_SPAWN_ROOM_DEF.spawn.sx,
+  z: DEFAULT_SPAWN_ROOM_DEF.spawn.z,
+  yawFacingDoor: DEFAULT_SPAWN_ROOM_DEF.spawn.yawFacingDoor,
 } as const;
+
+/**
+ * Deterministically assigns a unique Kost room index (0..21 across Lantai 2 & Lantai 3) for `playerId`.
+ * When `occupiedRoomNumbers` is supplied, linearly probes for the first unoccupied room so up to 22
+ * simultaneous players never spawn stacked inside the same room.
+ */
+export function selectKostRoomIndexForPlayer(
+  playerId?: string,
+  occupiedRoomNumbers?: Iterable<number>
+): number {
+  const total = KOST_NSP_ROOMS.length;
+  const defaultIdx = Math.max(0, KOST_NSP_ROOMS.findIndex((r) => r.number === P.spawnRoom.number));
+  let startIdx = defaultIdx;
+  if (playerId && playerId.trim().length > 0) {
+    // FNV-1a 32-bit hash for uniform distribution across all 22 Kost rooms
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < playerId.length; i += 1) {
+      hash ^= playerId.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    startIdx = hash % total;
+  }
+  if (!occupiedRoomNumbers) {
+    return startIdx;
+  }
+  const occupied = new Set<number>(occupiedRoomNumbers);
+  for (let offset = 0; offset < total; offset += 1) {
+    const idx = (startIdx + offset) % total;
+    if (!occupied.has(KOST_NSP_ROOMS[idx].number)) {
+      return idx;
+    }
+  }
+  return startIdx;
+}
 
 export interface KostNspColliderSx {
   id: string;
@@ -125,21 +328,30 @@ export interface KostNspColliderSx {
 }
 
 const HALF_T = P.wallT / 2 + 0.03;
-const R = KOST_NSP_SPAWN_ROOM;
 const S = KOST_NSP_STAIR;
 
-function boundsOf(b: { minSx: number; maxSx: number; minZ: number; maxZ: number }) {
+function boundsOf(b: KostNspBoxSx): KostNspBoxSx {
   return { minSx: b.minSx, maxSx: b.maxSx, minZ: b.minZ, maxZ: b.maxZ };
 }
 
-/** Shared perimeter colliders for Lantai 2 & Lantai 3 (3 solid front bedrooms facing Harald balconies, North lorong kecil & stair shaft). */
+/** Shared perimeter colliders for Lantai 2 & Lantai 3 (open to all 22 rooms, North Lorong Kecil & stair shaft). */
 const UPPER_SHELL_COLLIDERS_SX: readonly KostNspColliderSx[] = [
   // West back wall of the Kost building
   { id: 'west-wall', minSx: P.westSx - P.wallT, maxSx: P.westSx, minZ: KOST_NSP_Z.northWall - P.wallT, maxZ: KOST_NSP_Z.southWall + P.wallT },
-  // South outer wall (under rooms & across interior N-S hallway)
+  // South outer wall (under back rooms, interior N-S hallway & South front bedroom)
   { id: 'south-outer-wall', minSx: P.westSx - P.wallT, maxSx: P.eastSx + 0.15, minZ: KOST_NSP_Z.southWall, maxZ: KOST_NSP_Z.southWall + 0.22 },
-  // Solid 3 front bedrooms behind Harald Barbershop's 3 windowed facade bays (sx = -54.15..-51.45, z = -136.18..-127.72)
-  { id: 'front-rooms', minSx: P.frontRoomsWestSx, maxSx: P.eastSx + 0.15, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.southWall + 0.1 },
+  // East exterior window wall of the 3 front bedrooms (blocks walking out through windows onto Harald balcony)
+  { id: 'east-outer-wall', minSx: P.eastSx, maxSx: P.eastSx + 0.18, minZ: KOST_NSP_Z.northWall - 0.05, maxZ: KOST_NSP_Z.southWall + 0.05 },
+  // North outer wall behind back rooms (West to roomsEastSx; leaves Lorong Kecil opening roomsEastSx..frontRoomsWestSx open!)
+  { id: 'north-outer-wall-rooms', minSx: P.westSx - P.wallT, maxSx: P.roomsEastSx + HALF_T, minZ: KOST_NSP_Z.northWall - 0.22, maxZ: KOST_NSP_Z.northWall + HALF_T },
+  // North outer wall of North front bedroom (South wall of the Lorong Kecil)
+  { id: 'north-outer-wall-front', minSx: P.frontRoomsWestSx - HALF_T, maxSx: P.eastSx + 0.15, minZ: KOST_NSP_Z.northWall - HALF_T, maxZ: KOST_NSP_Z.northWall + HALF_T },
+  // End walls closing back rooms off from the interior N-S hallway at roomsEastSx
+  { id: 'back-north-east-end', minSx: P.roomsEastSx - HALF_T, maxSx: P.roomsEastSx + HALF_T, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin + HALF_T },
+  { id: 'back-south-east-end', minSx: P.roomsEastSx - HALF_T, maxSx: P.roomsEastSx + HALF_T, minZ: KOST_NSP_Z.corridorMax - HALF_T, maxZ: KOST_NSP_Z.southWall },
+  // West stub walls between roomsWestSx and westSx along corridor
+  { id: 'corridor-west-stub-n', minSx: P.westSx - P.wallT, maxSx: P.roomsWestSx, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin + HALF_T },
+  { id: 'corridor-west-stub-s', minSx: P.westSx - P.wallT, maxSx: P.roomsWestSx, minZ: KOST_NSP_Z.corridorMax - HALF_T, maxZ: KOST_NSP_Z.southWall },
   // Stair lobby / Lorong Kecil West end wall (continuing roomsEastSx North to the Lorong Kecil North wall)
   { id: 'stair-lobby-west', minSx: P.roomsEastSx - 0.22, maxSx: P.roomsEastSx, minZ: S.westSouthZ - 0.2, maxZ: KOST_NSP_Z.northWall + 0.05 },
   // Lorong Kecil North wall from interior N-S hallway East to the West stair lane edge
@@ -156,31 +368,101 @@ const UPPER_SHELL_COLLIDERS_SX: readonly KostNspColliderSx[] = [
   { id: 'stair-west-wall', minSx: S.westMinSx - 0.18, maxSx: S.westMinSx, minZ: S.northZ, maxZ: S.westSouthZ + 0.02 },
 ];
 
-/** Lantai 2 colliders: South rooms 06-10 solid, North rooms 01-02 & 04-05 solid, Room 03 open & furnished. */
-export const KOST_NSP_L2_COLLIDERS_SX: readonly KostNspColliderSx[] = [
-  ...UPPER_SHELL_COLLIDERS_SX,
-  // South row (rooms 06-10): solid block from corridor to south wall
-  { id: 'south-rooms', minSx: P.westSx - P.wallT, maxSx: P.roomsEastSx, minZ: KOST_NSP_Z.corridorMax, maxZ: KOST_NSP_Z.southWall },
-  // North row either side of Room 03
-  { id: 'north-rooms-east', minSx: R.eastSx, maxSx: P.roomsEastSx, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin },
-  { id: 'north-rooms-west', minSx: P.westSx - P.wallT, maxSx: R.westSx, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin },
-  // Room 03 back wall, corridor wall either side of the open door, and furniture
-  { id: 'room03-back-wall', minSx: R.westSx, maxSx: R.eastSx, minZ: KOST_NSP_Z.northWall - HALF_T, maxZ: KOST_NSP_Z.northWall + HALF_T },
-  { id: 'room03-front-wall-west', minSx: R.westSx, maxSx: KOST_NSP_SPAWN_DOOR.westSx, minZ: KOST_NSP_Z.corridorMin - HALF_T, maxZ: KOST_NSP_Z.corridorMin + HALF_T },
-  { id: 'room03-front-wall-east', minSx: KOST_NSP_SPAWN_DOOR.eastSx, maxSx: R.eastSx, minZ: KOST_NSP_Z.corridorMin - HALF_T, maxZ: KOST_NSP_Z.corridorMin + HALF_T },
-  { id: 'room03-bed', ...boundsOf(R.bed) },
-  { id: 'room03-desk', ...boundsOf(R.desk) },
-  { id: 'room03-wardrobe', ...boundsOf(R.wardrobe) },
-];
+function buildFloorRoomColliders(storey: 0 | 1): KostNspColliderSx[] {
+  const out: KostNspColliderSx[] = [...UPPER_SHELL_COLLIDERS_SX];
+  const floorRooms = KOST_NSP_ROOMS.filter((r) => r.storey === storey);
+  const tag = storey === 0 ? 'l2' : 'l3';
 
-/** Lantai 3 colliders: all 10 rooms (11-20) closed solid blocks, open corridor & balcony, East lane guard rail. */
-export const KOST_NSP_L3_COLLIDERS_SX: readonly KostNspColliderSx[] = [
-  ...UPPER_SHELL_COLLIDERS_SX,
-  { id: 'l3-south-rooms', minSx: P.westSx - P.wallT, maxSx: P.roomsEastSx, minZ: KOST_NSP_Z.corridorMax, maxZ: KOST_NSP_Z.southWall },
-  { id: 'l3-north-rooms', minSx: P.westSx - P.wallT, maxSx: P.roomsEastSx, minZ: KOST_NSP_Z.northWall, maxZ: KOST_NSP_Z.corridorMin },
-  // Guard rail across East stair lane on Lantai 3 so player only descends via West lane (Flight 2B)
-  { id: 'l3-east-lane-guard', minSx: S.eastMinSx - 0.1, maxSx: S.eastMaxSx + 0.1, minZ: S.southZ - 0.12, maxZ: S.southZ + 0.08 },
-];
+  // Interior partition walls between adjacent back-row rooms (3 partitions per side)
+  for (let i = 1; i < P.roomsPerSide; i += 1) {
+    const px = P.roomsEastSx - i * P.roomW;
+    out.push({
+      id: `${tag}-part-north-${i}`,
+      minSx: px - HALF_T,
+      maxSx: px + HALF_T,
+      minZ: KOST_NSP_Z.northWall,
+      maxZ: KOST_NSP_Z.corridorMin,
+    });
+    out.push({
+      id: `${tag}-part-south-${i}`,
+      minSx: px - HALF_T,
+      maxSx: px + HALF_T,
+      minZ: KOST_NSP_Z.corridorMax,
+      maxZ: KOST_NSP_Z.southWall,
+    });
+  }
+
+  // Interior partition walls between the 3 East front bedrooms
+  for (let i = 0; i < KOST_NSP_FRONT_PARTITIONS_Z.length; i += 1) {
+    const pz = KOST_NSP_FRONT_PARTITIONS_Z[i];
+    out.push({
+      id: `${tag}-part-front-${i}`,
+      minSx: P.frontRoomsWestSx,
+      maxSx: P.eastSx,
+      minZ: pz - HALF_T,
+      maxZ: pz + HALF_T,
+    });
+  }
+
+  // Per-room doorway wall segments (leaving exact 0.90m open doorway) + furniture colliders
+  for (const r of floorRooms) {
+    const rId = `room${String(r.number).padStart(2, '0')}`;
+    if (r.door.wall === 'west') {
+      const xLine = r.door.sx;
+      out.push({
+        id: `${rId}-door-wall-north`,
+        minSx: xLine - HALF_T,
+        maxSx: xLine + HALF_T,
+        minZ: r.minZ,
+        maxZ: r.door.minZ,
+      });
+      out.push({
+        id: `${rId}-door-wall-south`,
+        minSx: xLine - HALF_T,
+        maxSx: xLine + HALF_T,
+        minZ: r.door.maxZ,
+        maxZ: r.maxZ,
+      });
+    } else {
+      const zLine = r.door.z;
+      out.push({
+        id: `${rId}-front-wall-west`,
+        minSx: r.westSx,
+        maxSx: r.door.westSx,
+        minZ: zLine - HALF_T,
+        maxZ: zLine + HALF_T,
+      });
+      out.push({
+        id: `${rId}-front-wall-east`,
+        minSx: r.door.eastSx,
+        maxSx: r.eastSx,
+        minZ: zLine - HALF_T,
+        maxZ: zLine + HALF_T,
+      });
+    }
+    out.push({ id: `${rId}-bed`, ...boundsOf(r.bed) });
+    out.push({ id: `${rId}-desk`, ...boundsOf(r.desk) });
+    out.push({ id: `${rId}-wardrobe`, ...boundsOf(r.wardrobe) });
+  }
+
+  if (storey === 1) {
+    // Guard rail across East stair lane on Lantai 3 so player only descends via West lane (Flight 2B)
+    out.push({
+      id: 'l3-east-lane-guard',
+      minSx: S.eastMinSx - 0.1,
+      maxSx: S.eastMaxSx + 0.1,
+      minZ: S.southZ - 0.12,
+      maxZ: S.southZ + 0.08,
+    });
+  }
+  return out;
+}
+
+/** Lantai 2 colliders: all 11 rooms (01-11) open, furnished, and walkable. */
+export const KOST_NSP_L2_COLLIDERS_SX: readonly KostNspColliderSx[] = buildFloorRoomColliders(0);
+
+/** Lantai 3 colliders: all 11 rooms (12-22) open, furnished, and walkable, plus East lane guard rail. */
+export const KOST_NSP_L3_COLLIDERS_SX: readonly KostNspColliderSx[] = buildFloorRoomColliders(1);
 
 /** Mid-staircase colliders: tight shaft cage + center divider keeping player cleanly in-lane while climbing/descending. */
 export const KOST_NSP_STAIR_COLLIDERS_SX: readonly KostNspColliderSx[] = [

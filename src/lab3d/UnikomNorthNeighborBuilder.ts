@@ -1430,8 +1430,15 @@ export function buildUnikomNorthNeighborBlock(
     for (const lz of [-127.9, -131.05, -133.65]) {
       addBox(group, 0.32, 0.04, 0.32, -50.45, SW_Y + floorY + 3.12, lz, warmGlowMat);
     }
-    // Continuous solid recessed beige-tiled front bedroom wall across all 3 bays (NO fake corridor portal in the middle!)
-    addBox(group, 0.14, 3.12, 8.5, -51.4, SW_Y + floorY + 1.65, -130.5, beigeTileWallMat);
+    // Pierced beige-tiled front bedroom wall with REAL transparent window openings in all 3 front bedroom bays!
+    const wallMinZ = -134.75;
+    const wallMaxZ = -126.25;
+    const sillY = floorY + 0.87;
+    const headY = floorY + 2.25;
+    const wallTopY = floorY + 3.21;
+    const wallBotY = floorY + 0.09;
+    addBox(group, 0.14, sillY - wallBotY, wallMaxZ - wallMinZ, -51.4, SW_Y + (wallBotY + sillY) * 0.5, (wallMinZ + wallMaxZ) * 0.5, beigeTileWallMat);
+    addBox(group, 0.14, wallTopY - headY, wallMaxZ - wallMinZ, -51.4, SW_Y + (headY + wallTopY) * 0.5, (wallMinZ + wallMaxZ) * 0.5, beigeTileWallMat);
 
     // Dark-grey grooved stone accent cladding on North side of Bay 2 & Bay 3 (Photos 1, 2, 3!)
     addBox(group, 0.16, 3.08, 0.86, -51.37, SW_Y + floorY + 1.64, -131.92, stoneAccentMat);
@@ -1440,20 +1447,55 @@ export function buildUnikomNorthNeighborBlock(
     // Real front bedroom sliding windows + concrete rain sunhoods in ALL 3 bays on both Lantai 2 & Lantai 3:
     // Bay 1 (South, twin windows), Bay 2 (Center, double sliding window), Bay 3 (North, sliding window)
     const bedroomWindows: Array<{ z: number; w: number }> = [
-      { z: -127.22, w: 1.05 },
-      { z: -128.62, w: 1.05 },
-      { z: -130.82, w: 1.38 },
       { z: -133.52, w: 1.24 },
+      { z: -130.82, w: 1.38 },
+      { z: -128.62, w: 1.05 },
+      { z: -127.22, w: 1.05 },
     ];
+    let pierCursorZ = wallMinZ;
     for (const win of bedroomWindows) {
-      addBox(group, 0.08, 1.56, win.w, -51.31, SW_Y + floorY + 1.56, win.z, crispWhiteMat);
-      addBox(group, 0.05, 1.38, win.w - 0.16, -51.32, SW_Y + floorY + 1.56, win.z, windowCurtainMat);
-      addBox(group, 0.09, 1.38, win.w - 0.16, -51.27, SW_Y + floorY + 1.56, win.z, glassPaneMat);
-      // Center vertical window sash mullion
-      addBox(group, 0.1, 1.42, 0.05, -51.27, SW_Y + floorY + 1.56, win.z, crispWhiteMat);
+      const openHalfW = (win.w - 0.16) * 0.5;
+      const openMinZ = win.z - openHalfW;
+      const openMaxZ = win.z + openHalfW;
+      if (openMinZ > pierCursorZ + 0.01) {
+        addBox(
+          group,
+          0.14,
+          headY - sillY,
+          openMinZ - pierCursorZ,
+          -51.4,
+          SW_Y + (sillY + headY) * 0.5,
+          (pierCursorZ + openMinZ) * 0.5,
+          beigeTileWallMat
+        );
+      }
+      pierCursorZ = openMaxZ;
+
+      // Perimeter window frame bars (hollow so players inside front rooms see cleanly out to Jl. Dipati Ukur!)
+      const frameY = SW_Y + (sillY + headY) * 0.5;
+      addBox(group, 0.12, 0.09, win.w, -51.34, SW_Y + sillY - 0.045, win.z, crispWhiteMat);
+      addBox(group, 0.12, 0.09, win.w, -51.34, SW_Y + headY + 0.045, win.z, crispWhiteMat);
+      addBox(group, 0.12, headY - sillY + 0.18, 0.08, -51.34, frameY, openMinZ - 0.04, crispWhiteMat);
+      addBox(group, 0.12, headY - sillY + 0.18, 0.08, -51.34, frameY, openMaxZ + 0.04, crispWhiteMat);
+      // Transparent glass pane + center vertical sash mullion
+      addBox(group, 0.04, headY - sillY, win.w - 0.16, -51.32, frameY, win.z, glassPaneMat);
+      addBox(group, 0.09, headY - sillY + 0.04, 0.05, -51.31, frameY, win.z, crispWhiteMat);
       // Concrete rain sunhood above window
       addBox(group, 0.36, 0.12, win.w + 0.14, -51.14, SW_Y + floorY + 2.4, win.z, crispWhiteMat);
     }
+    if (wallMaxZ > pierCursorZ + 0.01) {
+      addBox(
+        group,
+        0.14,
+        headY - sillY,
+        wallMaxZ - pierCursorZ,
+        -51.4,
+        SW_Y + (sillY + headY) * 0.5,
+        (pierCursorZ + wallMaxZ) * 0.5,
+        beigeTileWallMat
+      );
+    }
+    void windowCurtainMat;
 
     // Dark-grey vertical-bar steel balcony railings (all 3 bays on Floor 3; Center/Right on Floor 2)
     const railBays: Array<[number, number]> =
@@ -1491,13 +1533,17 @@ export function buildUnikomNorthNeighborBlock(
     const brace = addBox(group, 1.1, 0.04, 0.04, -49.25, SW_Y + 11.15, tz, darkMetalMat);
     brace.rotation.z = 0.42;
   }
-  // 2 compact split-AC outdoor condensers mounted under Floor 3 balcony ceiling soffit (Photo 1)
+  // 2 compact split-AC outdoor condensers mounted 0.00m FLUSH on Floor 3 balcony wall (-51.33) with steel L-brackets
   for (const acz of [-128.4, -131.6]) {
-    addBox(group, 0.32, 0.52, 0.72, -51.1, SW_Y + 10.65, acz, acBodyMat);
+    addBox(group, 0.32, 0.52, 0.72, -51.17, SW_Y + 10.65, acz, acBodyMat);
     const acf = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.48)), acFrontMat);
-    acf.position.set(-50.93, SW_Y + 10.65, acz);
+    acf.position.set(-51.005, SW_Y + 10.65, acz);
     acf.rotation.y = Math.PI / 2;
     group.add(acf);
+    for (const bz of [acz - 0.24, acz + 0.24]) {
+      addBox(group, 0.34, 0.04, 0.04, -51.16, SW_Y + 10.37, bz, darkMetalMat);
+      addBox(group, 0.03, 0.22, 0.05, -51.315, SW_Y + 10.28, bz, darkMetalMat);
+    }
   }
 
   // =========================================================================
@@ -1959,14 +2005,19 @@ export function buildUnikomNorthNeighborBlock(
     addBox(nspStairSubGroup, 0.024, 3.3, 0.024, bx, SW_Y + 10.1, -134.96, darkCharcoalMat);
   }
 
-  // 2 Stacked White AC Outdoor Condensers mounted against outer East cage clear of walkable mid-landings (Photo 4!)
-  for (const acY of [3.25, 4.08]) {
-    addBox(nspStairSubGroup, 0.32, 0.54, 0.68, -48.36, SW_Y + acY, -137.02, acBodyMat);
+  // 2 Stacked White AC Outdoor Condensers mounted 0.00m FLUSH on the solid concrete North wall of the Realme/Harald base block (localZ = -136.05), cleanly under Flight 1B!
+  for (const acY of [2.85, 3.68]) {
+    addBox(nspGroup, 0.68, 0.54, 0.32, -50.35, SW_Y + acY, -136.21, acBodyMat);
     const nspAcFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.64, 0.5)), acFrontMat);
-    nspAcFace.position.set(-48.19, SW_Y + acY, -137.02);
-    nspAcFace.rotation.y = Math.PI / 2;
-    nspStairSubGroup.add(nspAcFace);
+    nspAcFace.position.set(-50.35, SW_Y + acY, -136.375);
+    nspAcFace.rotation.y = Math.PI;
+    nspGroup.add(nspAcFace);
+    for (const bx of [-50.56, -50.14]) {
+      addBox(nspGroup, 0.04, 0.04, 0.34, bx, SW_Y + acY - 0.29, -136.22, darkMetalMat);
+      addBox(nspGroup, 0.05, 0.24, 0.03, bx, SW_Y + acY - 0.39, -136.065, darkMetalMat);
+    }
   }
+  addBox(nspGroup, 0.05, 1.75, 0.05, -49.96, SW_Y + 3.45, -136.08, darkCharcoalMat);
 
   // Empty rectangular cantilevered steel roof truss frame jutting from top of NSP staircase (Photos 1, 2, 5!)
   addBox(nspStairSubGroup, 1.95, 0.06, 2.55, -48.95, SW_Y + 12.15, -136.18, darkMetalMat);

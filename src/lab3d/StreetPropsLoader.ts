@@ -325,17 +325,17 @@ export function buildDipatiUkurStreetPropPlacements(groundY: number, shiftX: num
     list.push({ kind: 'bollard_u', x, y: swY, z, rotY });
   }
 
-  // 6. Wall-mounted AC outdoor units on upper ruko facades along Jl. Dipati Ukur
+  // 6. Wall-mounted AC outdoor units strictly FLUSH against verified solid West & East ruko walls (zero midair floating!)
   const acUnits: Array<[number, number, number, number]> = [
-    [westWallX - 0.12, swY + 3.6, -138.0, Math.PI / 2],
-    [westWallX - 0.12, swY + 3.6, -152.0, Math.PI / 2],
-    [westWallX - 0.12, swY + 3.6, -176.0, Math.PI / 2],
-    [westWallX - 0.12, swY + 3.6, -202.0, Math.PI / 2],
-    [eastWallX + 0.12, swY + 3.7, -50.0, -Math.PI / 2],
-    [eastWallX + 0.12, swY + 3.7, -80.0, -Math.PI / 2],
-    [eastWallX + 0.12, swY + 3.7, -150.0, -Math.PI / 2],
-    [eastWallX + 0.12, swY + 3.7, -182.0, -Math.PI / 2],
-    [eastWallX + 0.12, swY + 3.7, -212.0, -Math.PI / 2],
+    [-47.5 + 0.12 + shiftX, swY + 3.6, -148.4, Math.PI / 2],
+    [-47.2 + 0.12 + shiftX, swY + 3.6, -216.0, Math.PI / 2],
+    [-47.2 + 0.12 + shiftX, swY + 3.6, -228.0, Math.PI / 2],
+    [-47.2 + 0.12 + shiftX, swY + 3.6, 14.0, Math.PI / 2],
+    [-29.8 - 0.12 + shiftX, swY + 3.7, -48.0, -Math.PI / 2],
+    [-29.8 - 0.12 + shiftX, swY + 3.7, -84.0, -Math.PI / 2],
+    [-29.8 - 0.12 + shiftX, swY + 3.7, -172.0, -Math.PI / 2],
+    [-29.8 - 0.12 + shiftX, swY + 3.7, -196.0, -Math.PI / 2],
+    [-29.8 - 0.12 + shiftX, swY + 3.7, -216.0, -Math.PI / 2],
   ];
   for (const [x, y, z, rotY] of acUnits) {
     list.push({ kind: 'ac_outdoor', x, y, z, rotY, scale: 0.9 });

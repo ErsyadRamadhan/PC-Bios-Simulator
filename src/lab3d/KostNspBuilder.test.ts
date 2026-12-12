@@ -4,6 +4,7 @@ import { buildKostNsp } from './KostNspBuilder';
 import {
   KOST_NSP_L2_COLLIDERS_SX,
   KOST_NSP_PLAN as P,
+  KOST_NSP_ROOMS,
   KOST_NSP_SPAWN_DOOR,
   KOST_NSP_SPAWN_ROOM,
   KOST_NSP_STAIR as S,
@@ -20,7 +21,9 @@ import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
   KOST_NSP_L2_COLLIDERS,
+  KOST_NSP_L3_COLLIDERS,
   KOST_NSP_SPAWN_POSE,
+  KOST_NSP_SPAWN_POSES,
   LAB_COLLIDERS,
   PLAYER_EYE_HEIGHT,
   PLAYER_RADIUS,
@@ -158,21 +161,64 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
     expect(upToL3.groundY).toBeCloseTo(L3_Y, 4);
   });
 
-  it('keeps Harald Barbershop solid on Ground Floor, and keeps all 3 front bedrooms, closed rooms, furniture & North lorong wall solid on Lantai 2 & 3', () => {
+  it('lets players walk out of ALL 22 Kost rooms (Lantai 2: 01-11 & Lantai 3: 12-22) cleanly down to Jl. Dipati Ukur with >= 0.55m spawn clearance', () => {
+    expect(KOST_NSP_ROOMS).toHaveLength(22);
+    expect(KOST_NSP_SPAWN_POSES).toHaveLength(22);
+
+    for (const room of KOST_NSP_ROOMS) {
+      const floorY = room.storey === 0 ? L2_Y : L3_Y;
+      const floorColliders = room.storey === 0 ? KOST_NSP_L2_COLLIDERS : KOST_NSP_L3_COLLIDERS;
+      const sx = room.spawn.sx;
+      const sz = room.spawn.z;
+      const wx = toX(sx);
+
+      // Every room spawn has exact ground Y and >= 0.55m clearance from every wall and piece of furniture
+      expect(getCourtyardGroundY(wx, sz, floorY)).toBeCloseTo(floorY, 5);
+      for (const c of floorColliders) {
+        const dx = Math.max(c.minX - wx, 0, wx - c.maxX);
+        const dz = Math.max(c.minZ - sz, 0, sz - c.maxZ);
+        expect(Math.hypot(dx, dz), `room ${room.number} vs ${c.id}`).toBeGreaterThanOrEqual(0.55);
+      }
+
+      // Walk out through the room's open door into the corridor/hallway -> North Lorong Kecil -> down stairs to Jl. Dipati Ukur
+      const route: Array<readonly [number, number]> = [[sx, sz]];
+      if (room.door.wall === 'west') {
+        const dMidZ = (room.door.minZ + room.door.maxZ) / 2;
+        route.push([-54.9, dMidZ]);
+      } else {
+        const dMidX = (room.door.westSx + room.door.eastSx) / 2;
+        const innerZ = room.door.wall === 'south' ? room.door.z - 0.55 : room.door.z + 0.55;
+        route.push([dMidX, innerZ], [dMidX, P.corridorZ], [-54.9, P.corridorZ]);
+      }
+      route.push([-54.9, -136.8], [-50.5, -136.8]);
+      if (room.storey === 1) {
+        // Lantai 3 -> Flight 2B -> Mid 2 -> Flight 2A -> L2 Landing
+        route.push([-50.5, S.midZ - 0.35], [-48.88, S.midZ - 0.35], [-48.88, -136.8], [-50.5, -136.8]);
+      }
+      // Lantai 2 -> Flight 1B -> Mid 1 -> Flight 1A -> Jl. Dipati Ukur sidewalk
+      route.push([-50.5, S.midZ - 0.35], [-48.88, S.midZ - 0.35], [-48.88, -137.15], [-46.0, -137.15]);
+
+      const res = walk(route, floorY);
+      expect(
+        res.reached,
+        `Room ${room.number} (L${room.storey + 2}) walkout stopped at sx ${res.sx.toFixed(2)}, z ${res.z.toFixed(2)}, y ${res.groundY.toFixed(2)}`
+      ).toBe(true);
+      expect(res.groundY).toBeCloseTo(SW_Y, 4);
+    }
+  });
+
+  it('keeps Harald Barbershop solid on Ground Floor, and keeps outer walls, partition walls, furniture & North lorong wall solid on Lantai 2 & 3', () => {
     const blocked = (from: readonly [number, number], to: readonly [number, number], y = L2_Y) =>
       walk([from, to], y).reached === false;
     const R = KOST_NSP_SPAWN_ROOM;
     // Ground floor: Harald Barbershop front wall stays solid, and kampung gang stops at restored back wall
     expect(blocked([-48.5, -131.0], [-52.0, -131.0], SW_Y)).toBe(true);
     expect(blocked([-52.0, -140.9], [-58.0, -140.9], SW_Y)).toBe(true);
-    // Lantai 2 closed back rooms, furniture & 3 solid front bedrooms (Bay 2 is a real bedroom, NOT an open balcony portal!)
-    expect(blocked([-58.0, P.corridorZ], [-58.0, Z.corridorMax + 1.5], L2_Y)).toBe(true);
-    expect(blocked([-58.0, P.corridorZ], [-58.0, Z.corridorMin - 1.5], L2_Y)).toBe(true);
+    // Lantai 2 & 3 furniture, partition walls between adjacent rooms, and East exterior window wall stay solid
     expect(blocked([spawnSx, KOST_NSP_SPAWN_POSE.z], [R.bed.minSx + 0.3, KOST_NSP_SPAWN_POSE.z], L2_Y)).toBe(true);
-    expect(blocked([-54.9, P.corridorZ], [-50.5, P.corridorZ], L2_Y)).toBe(true);
-    // Lantai 3 solid front bedrooms & closed rooms
-    expect(blocked([-54.9, P.corridorZ], [-50.5, P.corridorZ], L3_Y)).toBe(true);
-    expect(blocked([-58.0, P.corridorZ], [-58.0, Z.corridorMin - 1.5], L3_Y)).toBe(true);
+    expect(blocked([spawnSx, KOST_NSP_SPAWN_POSE.z], [R.eastSx + 0.8, KOST_NSP_SPAWN_POSE.z], L2_Y)).toBe(true);
+    expect(blocked([-52.85, -132.4], [-50.2, -132.4], L2_Y)).toBe(true);
+    expect(blocked([-52.85, -132.4], [-50.2, -132.4], L3_Y)).toBe(true);
 
     // Walking straight North in the Interior N-S Hallway stops cleanly at stair-lobby-north and NEVER drops to ground
     const northL2 = walk(
@@ -238,7 +284,10 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
   it('builds Lantai 2 & 3 above Harald Barbershop with matching floors, ceilings, transparent Room 03 window, and full street integration', () => {
     const kost = buildKostNsp({ groundY: SW_Y });
     kost.group.updateMatrixWorld(true);
+    expect(kost.group.getObjectByName('KostNspRoom01')).toBeDefined();
     expect(kost.group.getObjectByName('KostNspRoom03')).toBeDefined();
+    expect(kost.group.getObjectByName('KostNspRoom11')).toBeDefined();
+    expect(kost.group.getObjectByName('KostNspRoom22')).toBeDefined();
     kost.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) (m.material as THREE.Material).side = THREE.DoubleSide;

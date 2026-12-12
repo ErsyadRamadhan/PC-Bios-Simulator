@@ -92,7 +92,7 @@ import {
   type PerfZoneStatus,
 } from './perfProfiler';
 import { installInvisibleDirectLightSkip } from './lightLoopPatch';
-import { WORLD_SPAWN_POSE } from './worldSpawn';
+import { getLocalPlayerSpawnPose } from './worldSpawn';
 import { BETUAH_TV_CHANNELS } from './betuahTvChannels';
 import { createAcRemoteModel, type AcRemoteModelHandle } from './AcRemoteModel';
 import {
@@ -692,8 +692,9 @@ export class LabSceneEngine {
   private heldBetuahFoodHandle: HeldBetuahFoodHandle | null = null;
   private heldBetuahOrderSlipHandle: HeldBetuahOrderSlipHandle | null = null;
   private firstPersonEmoteHands: FirstPersonEmoteHandsHandle | null = null;
-  private prevFpCamYaw: number = WORLD_SPAWN_POSE.yaw;
-  private prevFpCamPitch: number = WORLD_SPAWN_POSE.pitch;
+  private readonly localSpawnPose = getLocalPlayerSpawnPose();
+  private prevFpCamYaw: number = this.localSpawnPose.yaw;
+  private prevFpCamPitch: number = this.localSpawnPose.pitch;
   private fpLookSwayX = 0;
   private fpLookSwayY = 0;
   private lastHeldItemBobY = 0;
@@ -781,7 +782,7 @@ export class LabSceneEngine {
   private meleeKnockVelX = 0;
   private meleeKnockVelZ = 0;
   private readonly lastPunchReceivedByAttacker = new Map<string, number>();
-  private localAvatarYaw: number = WORLD_SPAWN_POSE.yaw;
+  private localAvatarYaw: number = this.localSpawnPose.yaw;
   private lastTppShowLocalAvatar = false;
   private lastTppHideFpViewmodel = false;
   private lastTppEffectiveDist = 0;
@@ -863,10 +864,14 @@ export class LabSceneEngine {
   private rafId: number | null = null;
   private disposed = false;
 
-  // Player state in roaming mode
-  private playerPos = new THREE.Vector3(WORLD_SPAWN_POSE.x, WORLD_SPAWN_POSE.y, WORLD_SPAWN_POSE.z);
-  private yaw: number = WORLD_SPAWN_POSE.yaw;
-  private pitch: number = WORLD_SPAWN_POSE.pitch;
+  // Player state in roaming mode (each player wakes up in their own assigned Kost Premium NSP room)
+  private playerPos = new THREE.Vector3(
+    this.localSpawnPose.x,
+    this.localSpawnPose.y,
+    this.localSpawnPose.z
+  );
+  private yaw: number = this.localSpawnPose.yaw;
+  private pitch: number = this.localSpawnPose.pitch;
   private savedRoomPose: { pos: THREE.Vector3; yaw: number; pitch: number } = {
     pos: new THREE.Vector3(SPAWN_POSE.x, SPAWN_POSE.y, SPAWN_POSE.z),
     yaw: SPAWN_POSE.yaw,
@@ -1973,10 +1978,14 @@ export class LabSceneEngine {
         this.dragLookPointerId = null;
       }
       if (labState.interactionMode === 'START' && prevMode !== 'START') {
-        this.playerPos.set(WORLD_SPAWN_POSE.x, WORLD_SPAWN_POSE.y, WORLD_SPAWN_POSE.z);
-        this.yaw = WORLD_SPAWN_POSE.yaw;
-        this.pitch = WORLD_SPAWN_POSE.pitch;
-        this.localAvatarYaw = WORLD_SPAWN_POSE.yaw;
+        this.playerPos.set(
+          this.localSpawnPose.x,
+          this.localSpawnPose.y,
+          this.localSpawnPose.z
+        );
+        this.yaw = this.localSpawnPose.yaw;
+        this.pitch = this.localSpawnPose.pitch;
+        this.localAvatarYaw = this.localSpawnPose.yaw;
         this.verticalVelocity = 0;
         this.jumpOffsetY = 0;
         this.isAirborne = false;
@@ -11177,10 +11186,14 @@ export class LabSceneEngine {
     this.dragLookPointerId = null;
     this.focusTransition = null;
     this.isFlatFocusActive = false;
-    this.playerPos.set(WORLD_SPAWN_POSE.x, WORLD_SPAWN_POSE.y, WORLD_SPAWN_POSE.z);
-    this.yaw = WORLD_SPAWN_POSE.yaw;
-    this.pitch = WORLD_SPAWN_POSE.pitch;
-    this.localAvatarYaw = WORLD_SPAWN_POSE.yaw;
+    this.playerPos.set(
+      this.localSpawnPose.x,
+      this.localSpawnPose.y,
+      this.localSpawnPose.z
+    );
+    this.yaw = this.localSpawnPose.yaw;
+    this.pitch = this.localSpawnPose.pitch;
+    this.localAvatarYaw = this.localSpawnPose.yaw;
     this.verticalVelocity = 0;
     this.jumpOffsetY = 0;
     this.isAirborne = false;

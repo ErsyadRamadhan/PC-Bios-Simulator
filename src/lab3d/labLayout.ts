@@ -10,10 +10,12 @@ import {
   KOST_NSP_L2_COLLIDERS_SX,
   KOST_NSP_L3_COLLIDERS_SX,
   KOST_NSP_PLAN,
+  KOST_NSP_ROOMS,
   KOST_NSP_SPAWN_SX,
   KOST_NSP_STAIR_COLLIDERS_SX,
   getKostNspGroundY,
   isInKostNspFootprintSx,
+  selectKostRoomIndexForPlayer,
 } from './kostNspLayout';
 
 export const ROOM_WIDTH = 10.4; // X: -5.20 .. +5.20 (4 desk columns with 3 wider walkways; 0 walkway on outer left/right walls)
@@ -702,10 +704,33 @@ export const SPAWN_POSE = {
   pitch: -0.06,
 } as const;
 
+export interface KostNspSpawnPose {
+  readonly roomNumber: number;
+  readonly storey: 0 | 1;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly pitch: number;
+}
+
 /**
- * Wake-up pose inside room 03 on Lantai 2 of Kost Premium NSP directly above Harald Barbershop,
- * facing the open room door (+Z). Players walk out to the corridor / front balcony or down the
- * black steel switchback staircase to Jl. Dipati Ukur sidewalk.
+ * Wake-up poses for ALL 22 accessible rooms across Lantai 2 (01-11) & Lantai 3 (12-22) of Kost Premium NSP,
+ * each facing straight out its open doorway.
+ */
+export const KOST_NSP_SPAWN_POSES: readonly KostNspSpawnPose[] = KOST_NSP_ROOMS.map((room) => ({
+  roomNumber: room.number,
+  storey: room.storey,
+  x: room.spawn.sx + DIPATI_UKUR_SHIFT_X,
+  y: COURTYARD_UPPER_Y + 0.08 + room.floorOffset + PLAYER_EYE_HEIGHT,
+  z: room.spawn.z,
+  yaw: room.spawn.yawFacingDoor,
+  pitch: -0.04,
+}));
+
+/**
+ * Default fallback wake-up pose inside Room 03 on Lantai 2 of Kost Premium NSP directly above Harald Barbershop,
+ * facing the open room door (+Z).
  */
 export const KOST_NSP_SPAWN_POSE = {
   x: KOST_NSP_SPAWN_SX.sx + DIPATI_UKUR_SHIFT_X,
@@ -714,6 +739,18 @@ export const KOST_NSP_SPAWN_POSE = {
   yaw: KOST_NSP_SPAWN_SX.yawFacingDoor,
   pitch: -0.04,
 } as const;
+
+/**
+ * Returns the distinct Kost Premium NSP room spawn pose assigned to `playerId` (across all 22 rooms on Lantai 2 & 3).
+ * Optionally skips `occupiedRoomNumbers` so simultaneous multiplayer players never spawn in the same room.
+ */
+export function getKostNspSpawnPoseForPlayer(
+  playerId?: string,
+  occupiedRoomNumbers?: Iterable<number>
+): KostNspSpawnPose {
+  const idx = selectKostRoomIndexForPlayer(playerId, occupiedRoomNumbers);
+  return KOST_NSP_SPAWN_POSES[idx] ?? KOST_NSP_SPAWN_POSES[0];
+}
 
 export const KOST_NSP_L2_COLLIDERS: readonly AabbCollider2D[] = KOST_NSP_L2_COLLIDERS_SX.map((c) => ({
   id: `kost-nsp-${c.id}`,

@@ -1836,9 +1836,15 @@ export function buildUnikomNorthNeighborBlock(
 
   // Concrete apron beneath Realme open bay, Kost NSP tower & North gang entrance (x = -49.8..-47.2, z = -134.9..-140.4)
   addBox(nspGroup, 2.6, 0.12, 5.55, -48.5, SW_Y - 0.06, -137.65, concreteFloorMat);
-  // Concrete back building extension behind Realme bay & NSP staircase tower (x = -54.5..-49.8, z = -134.9..-138.7)
-  // Ground floor (y = 0..4.95) is solid for Realme shopfront; Floors 2 & 3 are hollow for the Kost NSP Stair Lobby!
-  addBox(nspGroup, 4.7, 4.95, 3.8, -52.15, SW_Y + 2.475, -136.8, whiteStuccoMat, true);
+  // Concrete back building extension behind Realme bay & NSP staircase tower:
+  // Split strictly OUTSIDE the hollow West stair shaft (sx = -51.40..-49.60, localZ = -138.7..-135.8) so
+  // Flight 1B (Mid-Landing 1 -> Lantai 2) & Mid-Landing 1 are 100% clear with ZERO concrete clipping!
+  // 1) Solid ground block West of the stair shaft (sx = -54.50..-51.42, localZ = -138.7..-134.9)
+  addBox(nspGroup, 3.08, 4.95, 3.8, -52.96, SW_Y + 2.475, -136.8, whiteStuccoMat, true);
+  // 2) Ground-floor Realme shopfront block strictly SOUTH of the stair shaft (sx = -51.42..-49.74, localZ = -135.80..-134.90)
+  addBox(nspGroup, 1.68, 4.95, 0.9, -50.58, SW_Y + 2.475, -135.35, whiteStuccoMat, true);
+  // 3) Full-height West enclosure wall along the West edge of the stair shaft (sx = -51.46, localZ = -138.7..-135.8)
+  addBox(nspGroup, 0.16, 6.8, 2.9, -51.46, SW_Y + 8.35, -137.25, whiteStuccoMat, true);
   addBox(nspGroup, 4.7, 2.35, 3.8, -52.15, SW_Y + 12.925, -136.8, whiteStuccoMat, true);
   addBox(nspGroup, 4.7, 6.8, 0.18, -52.15, SW_Y + 8.35, -138.61, whiteStuccoMat, true);
   addBox(nspGroup, 0.22, 6.8, 3.8, -54.39, SW_Y + 8.35, -136.8, whiteStuccoMat, true);
@@ -1903,6 +1909,14 @@ export function buildUnikomNorthNeighborBlock(
   addBox(nspStairSubGroup, 0.06, 9.6, 0.06, -49.6, SW_Y + 5.0, -134.67, darkCharcoalMat);
   // Lantai 3 East lane safety guard bar at top of Flight 2A
   addBox(nspStairSubGroup, 1.36, 0.95, 0.06, -48.88, SW_Y + 8.98, -134.65, darkCharcoalMat);
+  // South-edge safety railings on Lantai 2 & Lantai 3 stair landings (sx = -51.45..-48.20, localZ = -133.47 -> worldZ = -136.15)
+  for (const ly of [5.1, 8.5]) {
+    addBox(nspStairSubGroup, 3.28, 0.05, 0.05, -49.82, SW_Y + ly + 0.98, -133.47, darkCharcoalMat);
+    addBox(nspStairSubGroup, 3.28, 0.04, 0.04, -49.82, SW_Y + ly + 0.52, -133.47, darkCharcoalMat);
+    for (let rx = -51.4; rx <= -48.2; rx += 0.53) {
+      addBox(nspStairSubGroup, 0.04, 0.98, 0.04, rx, SW_Y + ly + 0.49, -133.47, darkCharcoalMat);
+    }
+  }
 
   // Full-height vertical matte-black iron security bar cage enclosing East & North faces (y = 2.35..11.8m),
   // with South face open on Lantai 2 (y = 5.10..8.35m) so players walk cleanly onto Flight 2A.
@@ -1924,11 +1938,11 @@ export function buildUnikomNorthNeighborBlock(
     addBox(nspStairSubGroup, 0.024, 3.3, 0.024, bx, SW_Y + 10.1, -134.96, darkCharcoalMat);
   }
 
-  // 2 Stacked White AC Outdoor Condensers tucked inside the Floor 2 steel cage (Photo 4!)
-  for (const acY of [5.35, 6.22]) {
-    addBox(nspStairSubGroup, 0.36, 0.56, 0.72, -49.32, SW_Y + acY, -136.98, acBodyMat);
-    const nspAcFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.68, 0.52)), acFrontMat);
-    nspAcFace.position.set(-49.13, SW_Y + acY, -136.98);
+  // 2 Stacked White AC Outdoor Condensers mounted against outer East cage clear of walkable mid-landings (Photo 4!)
+  for (const acY of [3.25, 4.08]) {
+    addBox(nspStairSubGroup, 0.32, 0.54, 0.68, -48.36, SW_Y + acY, -137.02, acBodyMat);
+    const nspAcFace = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.64, 0.5)), acFrontMat);
+    nspAcFace.position.set(-48.19, SW_Y + acY, -137.02);
     nspAcFace.rotation.y = Math.PI / 2;
     nspStairSubGroup.add(nspAcFace);
   }

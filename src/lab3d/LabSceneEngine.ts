@@ -123,12 +123,14 @@ import { createSharedLabTextures } from './proceduralTextures';
 import {
   JUMP_LANDING_SEC,
   JUMP_PREP_SEC,
+  LEDGE_FALL_THRESHOLD,
   createInitialPlayerJumpState,
   reconcilePlayerGroundSurface,
   releasePlayerJump,
   requestPlayerJump,
   stepPlayerJumpPhysics,
 } from './PlayerJumpPhysics';
+import { isOnKostNspStairSx } from './kostNspLayout';
 import { ProjectorBeamSampler } from './projectorBeamSampler';
 import { isPcMirrorMediaKey } from './youtubeUtils';
 import { buildLabRoom } from './RoomBuilder';
@@ -5425,13 +5427,17 @@ export class LabSceneEngine {
             groundFloorY = Math.max(groundFloorY, climbableY);
           }
         }
+        const onKostStair =
+          isOnKostNspStairSx(resolved.x - DIPATI_UKUR_SHIFT_X, resolved.z) ||
+          isOnKostNspStairSx(prevX - DIPATI_UKUR_SHIFT_X, prevZ);
         const surfaceRec = reconcilePlayerGroundSurface(
           this.jumpState,
           currentGroundY,
           groundFloorY,
           this.lastGroundVelX,
           this.lastGroundVelZ,
-          isRagdollActive
+          isRagdollActive,
+          onKostStair ? 0.95 : LEDGE_FALL_THRESHOLD
         );
         if (surfaceRec.enteredLedgeFall) {
           this.airVelX = surfaceRec.airVelX ?? 0;
@@ -5443,7 +5449,7 @@ export class LabSceneEngine {
           : THREE.MathUtils.lerp(
               this.playerPos.y,
               targetEyeY,
-              Math.min(1, dtSec * (isRagdollActive ? 30 : 18))
+              Math.min(1, dtSec * (isRagdollActive ? 30 : onKostStair ? 28 : 18))
             );
         this.playerPos.set(resolved.x, nextEyeY, resolved.z);
         const labActions = useLabStore.getState();
@@ -5554,13 +5560,18 @@ export class LabSceneEngine {
           groundFloorY = Math.max(groundFloorY, idleClimbableY);
         }
       }
+      const onKostStairIdle = isOnKostNspStairSx(
+        this.playerPos.x - DIPATI_UKUR_SHIFT_X,
+        this.playerPos.z
+      );
       const idleRec = reconcilePlayerGroundSurface(
         this.jumpState,
         currentGroundY,
         groundFloorY,
         0,
         0,
-        isRagdollActive
+        isRagdollActive,
+        onKostStairIdle ? 0.95 : LEDGE_FALL_THRESHOLD
       );
       if (idleRec.enteredLedgeFall) {
         this.airVelX = 0;

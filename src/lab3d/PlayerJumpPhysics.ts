@@ -123,7 +123,8 @@ export function reconcilePlayerGroundSurface(
   nextSurfaceY: number,
   groundVelX: number,
   groundVelZ: number,
-  isRagdoll: boolean
+  isRagdoll: boolean,
+  ledgeFallThreshold = LEDGE_FALL_THRESHOLD
 ): {
   enteredLedgeFall: boolean;
   snappedSurfaceY: number;
@@ -136,7 +137,7 @@ export function reconcilePlayerGroundSurface(
     return { enteredLedgeFall: false, snappedSurfaceY: nextSurfaceY };
   }
 
-  if (!isRagdoll && prevSurfaceY - nextSurfaceY > LEDGE_FALL_THRESHOLD) {
+  if (!isRagdoll && prevSurfaceY - nextSurfaceY > ledgeFallThreshold) {
     state.isAirborne = true;
     state.jumpOffsetY = prevSurfaceY - nextSurfaceY;
     state.verticalVelocity = 0;

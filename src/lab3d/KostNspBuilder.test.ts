@@ -9,7 +9,13 @@ import {
   KOST_NSP_STAIR as S,
   KOST_NSP_Z as Z,
   isInKostNspFootprintSx,
+  isOnKostNspStairSx,
 } from './kostNspLayout';
+import {
+  LEDGE_FALL_THRESHOLD,
+  createInitialPlayerJumpState,
+  reconcilePlayerGroundSurface,
+} from './PlayerJumpPhysics';
 import {
   COURTYARD_UPPER_Y,
   DIPATI_UKUR_SHIFT_X,
@@ -179,6 +185,66 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
     // Lantai 3 balcony railing & closed rooms
     expect(blocked([-50.5, P.corridorZ], [-48.5, P.corridorZ], L3_Y)).toBe(true);
     expect(blocked([-56.0, P.corridorZ], [-56.0, Z.corridorMin - 1.5], L3_Y)).toBe(true);
+
+    // Walking straight North in the Cross-Hallway stops cleanly at stair-lobby-north and NEVER drops to ground
+    const northL2 = walk(
+      [
+        [-52.3, P.corridorZ],
+        [-52.3, -138.5],
+      ],
+      L2_Y
+    );
+    expect(northL2.reached).toBe(false);
+    expect(northL2.z).toBeGreaterThanOrEqual(S.westSouthZ + 0.15);
+    expect(northL2.groundY).toBeCloseTo(L2_Y, 4);
+
+    const northL3 = walk(
+      [
+        [-52.3, P.corridorZ],
+        [-52.3, -138.5],
+      ],
+      L3_Y
+    );
+    expect(northL3.reached).toBe(false);
+    expect(northL3.z).toBeGreaterThanOrEqual(S.westSouthZ + 0.15);
+    expect(northL3.groundY).toBeCloseTo(L3_Y, 4);
+
+    // Sprinting down Flight 1B & Flight 1A in 0.30m steps with stair-aware ledge threshold never triggers false airborne ledge fall
+    const jumpState = createInitialPlayerJumpState();
+    let prevY = L2_Y;
+    for (let z = S.westSouthZ; z >= S.midZ; z -= 0.3) {
+      const nextY = getCourtyardGroundY(toX(-50.5), z, prevY);
+      const onStair = isOnKostNspStairSx(-50.5, z);
+      const rec = reconcilePlayerGroundSurface(
+        jumpState,
+        prevY,
+        nextY,
+        0,
+        -5.0,
+        false,
+        onStair ? 0.95 : LEDGE_FALL_THRESHOLD
+      );
+      expect(rec.enteredLedgeFall).toBe(false);
+      expect(jumpState.isAirborne).toBe(false);
+      prevY = rec.snappedSurfaceY;
+    }
+    for (const z of [S.midZ, -138.9, -138.6, -138.3, -138.0, -137.7, -137.4, S.southZ]) {
+      const nextY = getCourtyardGroundY(toX(-48.88), z, prevY);
+      const onStair = isOnKostNspStairSx(-48.88, z);
+      const rec = reconcilePlayerGroundSurface(
+        jumpState,
+        prevY,
+        nextY,
+        0,
+        5.0,
+        false,
+        onStair ? 0.95 : LEDGE_FALL_THRESHOLD
+      );
+      expect(rec.enteredLedgeFall).toBe(false);
+      expect(jumpState.isAirborne).toBe(false);
+      prevY = rec.snappedSurfaceY;
+    }
+    expect(prevY).toBeCloseTo(SW_Y, 4);
   });
 
   it('builds Lantai 2 & 3 above Harald Barbershop with matching floors, ceilings, transparent Room 03 window, and full street integration', () => {
@@ -240,6 +306,13 @@ describe('Kost Premium NSP on Lantai 2 & Lantai 3 above Harald Barbershop (not i
     ray.set(new THREE.Vector3(toX(-60.0), L3_Y + 1.4, P.corridorZ), new THREE.Vector3(1, 0, 0));
     const balconySightL3 = ray.intersectObject(street.staticGroup, true)[0];
     expect(balconySightL3 === undefined || balconySightL3.point.x > toX(-49.0)).toBe(true);
+    // Flight 1B (West stair lane, sx = -50.5, z = -139.2..-137.2, y = SW_Y + 2.55..5.10) must be completely clear of solid white stucco walls
+    const flightDir = new THREE.Vector3(0, -2.55, -2.0).normalize();
+    ray.set(new THREE.Vector3(toX(-50.5), L2_Y + 0.9, S.westSouthZ - 0.1), flightDir);
+    const flightHits = ray
+      .intersectObject(street.staticGroup, true)
+      .filter((h) => h.distance < 2.9 && h.point.z > S.midZ + 0.08);
+    expect(flightHits.length).toBe(0);
     street.dispose();
   }, 120000);
 });

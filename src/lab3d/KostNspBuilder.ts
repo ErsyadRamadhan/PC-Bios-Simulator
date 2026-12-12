@@ -285,13 +285,13 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
   // =============================================================================================
   // 2. FLOOR SLABS, CEILING SLABS, ROOF & ORANGE WATER TANK
   // =============================================================================================
-  // Lantai 2 main floor slab & stair lobby floor slab (flush at Y2 = +5.10)
+  // Lantai 2 main floor slab & stair lobby floor slab (flush at Y2 = +5.10, extends seamlessly to stair landing)
   span(group, P.westSx, P.eastSx, Y2 - 0.14, Y2, Z.northWall, Z.southWall, floorTileMat);
-  span(group, P.roomsEastSx, P.eastSx, Y2 - 0.14, Y2, S.landingSouthZ - 0.05, Z.northWall, floorTileMat);
+  span(group, P.roomsEastSx, P.eastSx, Y2 - 0.14, Y2, S.westSouthZ - 0.04, Z.northWall, floorTileMat);
   // Lantai 3 floor slab / Lantai 2 ceiling (Y2 + 3.10 .. Y3 = +8.50)
   span(group, P.westSx, P.eastSx, Y2 + H_CEIL, Y3, Z.northWall, Z.southWall, ceilingMat);
   span(group, P.westSx, P.eastSx, Y3 - 0.02, Y3, Z.northWall, Z.southWall, floorTileMat);
-  span(group, P.roomsEastSx, P.eastSx, Y2 + H_CEIL, Y3, S.landingSouthZ - 0.05, Z.northWall, floorTileMat);
+  span(group, P.roomsEastSx, P.eastSx, Y2 + H_CEIL, Y3, S.westSouthZ - 0.04, Z.northWall, floorTileMat);
   // Lantai 3 ceiling & roof slab
   span(group, P.westSx - 0.2, P.eastSx, Y3 + H_CEIL, Y_TOP, Z.northWall - 0.15, Z.southWall + 0.15, roofMat);
   // Roof parapet along West, North & South behind Harald's silver ACP front parapet
@@ -384,8 +384,9 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
     span(group, P.westSx - T / 2 - 0.015, P.westSx - T / 2 + 0.015, yb + SILL, yb + HEAD, Z.corridorMin + 0.12, Z.corridorMax - 0.12, windowGlassMat);
   }
 
-  // Stair Lobby West enclosure wall (roomsEastSx, z = northZ .. northWall) across Lantai 2 & Lantai 3
-  span(group, P.roomsEastSx - T, P.roomsEastSx, Y2, Y_TOP, S.northZ, Z.northWall, corridorWallMat);
+  // Stair Lobby West enclosure wall (roomsEastSx, z = westSouthZ .. northWall) & solid North wall closing Cross-Hallway end
+  span(group, P.roomsEastSx - T, P.roomsEastSx, Y2, Y_TOP, S.westSouthZ - T, Z.northWall, corridorWallMat);
+  span(group, P.roomsEastSx - T, S.westMinSx, Y2, Y_TOP, S.westSouthZ - T, S.westSouthZ, corridorWallMat);
   // South divider wall on roomsEastSx closing off Room 01 & Room 06 from the Cross-Hallway
   span(group, P.roomsEastSx - T / 2, P.roomsEastSx + T / 2, Y2, Y_TOP, Z.northWall, Z.corridorMin, corridorWallMat);
   span(group, P.roomsEastSx - T / 2, P.roomsEastSx + T / 2, Y2, Y_TOP, Z.corridorMax, Z.southWall, corridorWallMat);
@@ -453,10 +454,10 @@ export function buildKostNsp(options: { groundY: number }): KostNspHandle {
   buildFloorCorridor(0);
   buildFloorCorridor(1);
 
-  // Lantai 2 Stair Lobby Foyer props: welcome sign, shoe rack, house rules board, fire extinguisher
+  // Lantai 2 Stair Lobby Foyer props: welcome sign on North wall guiding player right to stairs, shoe rack, house rules board, fire extinguisher
   {
     const yb = Y2;
-    signPlane(group, ENTRANCE_SIGN, 1.25, 0.44, P.roomsEastSx + 0.02, yb + 2.35, -137.3, Math.PI / 2);
+    signPlane(group, ENTRANCE_SIGN, 1.25, 0.44, (P.roomsEastSx + S.westMinSx) * 0.5, yb + 2.35, S.westSouthZ + 0.02, 0);
     signPlane(group, RULES_BOARD, 0.58, 0.75, P.roomsEastSx + 0.02, yb + 1.5, -135.2, Math.PI / 2);
     // Shoe rack along West wall of Cross-Hallway
     span(group, P.roomsEastSx + 0.04, P.roomsEastSx + 0.34, yb, yb + 0.04, -134.3, -133.2, steelMat);

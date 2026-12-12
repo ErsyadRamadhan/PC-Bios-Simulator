@@ -146,16 +146,18 @@ const UPPER_SHELL_COLLIDERS_SX: readonly KostNspColliderSx[] = [
   { id: 'balcony-north-end', minSx: P.eastSx, maxSx: P.balconyEastSx + 0.2, minZ: KOST_NSP_Z.northWall - 0.2, maxZ: KOST_NSP_Z.northWall + 0.04 },
   // Stair lobby West wall (continuing roomsEastSx North to the stair tower back wall)
   { id: 'stair-lobby-west', minSx: P.roomsEastSx - 0.22, maxSx: P.roomsEastSx, minZ: S.northZ - 0.15, maxZ: KOST_NSP_Z.northWall + 0.05 },
+  // Stair lobby North wall closing the Cross-Hallway end west of the West stair lane so player cannot walk into void
+  { id: 'stair-lobby-north', minSx: P.roomsEastSx - 0.22, maxSx: S.westMinSx + 0.02, minZ: S.westSouthZ - 0.18, maxZ: S.westSouthZ + 0.02 },
   // Stair shaft North cage wall
   { id: 'stair-shaft-north', minSx: P.roomsEastSx - 0.2, maxSx: S.eastMaxSx + 0.18, minZ: S.northZ - 0.2, maxZ: S.northZ },
   // Stair shaft East iron cage wall
   { id: 'stair-shaft-east', minSx: S.eastMaxSx, maxSx: S.eastMaxSx + 0.2, minZ: S.northZ - 0.15, maxZ: S.landingSouthZ + 0.15 },
   // South edge of stair landing East of the cross-hallway (closes gap between stair landing and Harald balcony)
   { id: 'stair-landing-south', minSx: P.eastSx, maxSx: S.eastMaxSx + 0.18, minZ: S.landingSouthZ - 0.06, maxZ: S.landingSouthZ + 0.14 },
-  // Center divider handrail between East stair lane & West stair lane
-  { id: 'stair-center-divider', minSx: S.dividerMinSx, maxSx: S.dividerMaxSx, minZ: S.midZ, maxZ: S.southZ + 0.05 },
+  // Center divider handrail between East stair lane & West stair lane (extends flush to landing edge)
+  { id: 'stair-center-divider', minSx: S.dividerMinSx, maxSx: S.dividerMaxSx, minZ: S.midZ, maxZ: S.westSouthZ + 0.02 },
   // West wall of the West stair lane north of the landing opening
-  { id: 'stair-west-wall', minSx: S.westMinSx - 0.18, maxSx: S.westMinSx, minZ: S.northZ, maxZ: S.westSouthZ },
+  { id: 'stair-west-wall', minSx: S.westMinSx - 0.18, maxSx: S.westMinSx, minZ: S.northZ, maxZ: S.westSouthZ + 0.02 },
 ];
 
 /** Lantai 2 colliders: South rooms 06-10 solid, North rooms 01-02 & 04-05 solid, Room 03 open & furnished. */
@@ -188,10 +190,11 @@ export const KOST_NSP_L3_COLLIDERS_SX: readonly KostNspColliderSx[] = [
 export const KOST_NSP_STAIR_COLLIDERS_SX: readonly KostNspColliderSx[] = [
   { id: 'stair-mid-north', minSx: P.roomsEastSx - 0.2, maxSx: S.eastMaxSx + 0.18, minZ: S.northZ - 0.2, maxZ: S.northZ },
   { id: 'stair-mid-east', minSx: S.eastMaxSx, maxSx: S.eastMaxSx + 0.2, minZ: S.northZ - 0.15, maxZ: S.landingSouthZ + 0.15 },
-  { id: 'stair-mid-west-shaft', minSx: S.westMinSx - 0.2, maxSx: S.westMinSx, minZ: S.northZ - 0.15, maxZ: S.westSouthZ },
+  { id: 'stair-mid-west-shaft', minSx: S.westMinSx - 0.2, maxSx: S.westMinSx, minZ: S.northZ - 0.15, maxZ: S.westSouthZ + 0.02 },
+  { id: 'stair-mid-lobby-north', minSx: P.roomsEastSx - 0.22, maxSx: S.westMinSx + 0.02, minZ: S.westSouthZ - 0.18, maxZ: S.westSouthZ + 0.02 },
   { id: 'stair-mid-lobby-west', minSx: P.roomsEastSx - 0.22, maxSx: P.roomsEastSx, minZ: S.westSouthZ, maxZ: S.landingSouthZ + 0.2 },
   { id: 'stair-mid-south', minSx: P.eastSx, maxSx: S.eastMaxSx + 0.18, minZ: S.landingSouthZ - 0.06, maxZ: S.landingSouthZ + 0.14 },
-  { id: 'stair-mid-divider', minSx: S.dividerMinSx, maxSx: S.dividerMaxSx, minZ: S.midZ, maxZ: S.southZ + 0.05 },
+  { id: 'stair-mid-divider', minSx: S.dividerMinSx, maxSx: S.dividerMaxSx, minZ: S.midZ, maxZ: S.westSouthZ + 0.02 },
 ];
 
 /** Backwards-compatible alias pointing to the Lantai 2 (spawn floor) collider list. */
@@ -200,6 +203,16 @@ export const KOST_NSP_COLLIDERS_SX = KOST_NSP_L2_COLLIDERS_SX;
 /** True anywhere inside the Kost Premium NSP horizontal footprint (building, balconies & black steel stair tower). */
 export function isInKostNspFootprintSx(sx: number, z: number): boolean {
   return sx >= P.westSx - 0.5 && sx <= -47.9 && z >= -140.4 && z <= -127.2;
+}
+
+/** True inside the 2-lane Kost Premium NSP steel switchback staircase shaft & transition threshold. */
+export function isOnKostNspStairSx(sx: number, z: number): boolean {
+  return (
+    sx >= S.westMinSx - 0.2 &&
+    sx <= S.eastMaxSx + 0.2 &&
+    z >= S.northZ - 0.15 &&
+    z <= S.westSouthZ + 0.25
+  );
 }
 
 /** True on the Kost Premium NSP upper floor slabs (corridors, rooms, balconies, stair landing). */
@@ -257,9 +270,10 @@ export function getKostNspGroundY(
   }
 
   // 2. Stair landing connecting West/East stair lanes to Cross-Hallway (z = -137.20 .. -136.15)
-  if (sx >= P.roomsEastSx - 0.15 && sx <= S.eastMaxSx + 0.1 && z > S.westSouthZ && z <= S.landingSouthZ + 0.08) {
-    if (currentGroundY >= swY + 6.8) return yL3;
+  if (sx >= P.roomsEastSx - 0.18 && sx <= S.eastMaxSx + 0.15 && z > S.westSouthZ && z <= S.landingSouthZ + 0.12) {
+    if (currentGroundY >= swY + 6.6) return yL3;
     if (currentGroundY >= swY + 3.2) return yL2;
+    if (currentGroundY >= swY + 1.5 && sx < S.dividerMinSx) return yL2;
     return null;
   }
 

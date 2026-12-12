@@ -95,3 +95,14 @@ This directory contains ready-made open-source `.glb` / `.gltf` 3D models and an
 - Food & Beverage Files: `soda.glb`, `carton.glb`, `cup.glb`, `chinese.glb`, `chocolate.glb`, `cookie.glb`, `bread.glb`, `donut.glb`, `croissant.glb`, `popsicle.glb`
 - Source: [`shorepine/kenney`](https://github.com/shorepine/kenney/tree/main/3d) (`3d/furniture/` & `3d/food/`)
 - License: CC0 1.0 Universal (Kenney.nl)
+
+## Jl. Dipati Ukur Street Props (`public/models/street/`)
+- Source: Free Game 3D Assets (https://3d.freegameui.net/en/models)
+  - `town-convex-traffic-mirror.glb` (Town Convex Traffic Mirror)
+  - `town-fire-safety-street-kit.glb` (Town Fire Safety Street Kit — hydrant subset)
+  - `town-sidewalk-standalone-bench.glb` (Town Sidewalk Standalone Bench)
+  - `building-hvac-service-kit.glb` (Building Hvac Service Kit — wall AC outdoor unit subset)
+  - `town-alley-potted-plant-cluster.glb` (Town Alley Potted Plant Cluster)
+  - `town-bollard-car-stop-kit.glb` (Town Bollard Car Stop Kit)
+- Optimization: Compressed with `@gltf-transform/cli` (Meshopt geometry + 512px WebP PBR textures)
+- License: CC0 1.0 Universal (Public Domain)

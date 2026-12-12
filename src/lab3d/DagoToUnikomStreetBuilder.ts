@@ -38,6 +38,7 @@ import { buildIthbToMakaroniNgeheRow } from './IthbToMakaroniNgeheBuilder';
 import { buildNeoHotelDipatiUkur } from './NeoHotelDipatiUkurBuilder';
 import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
 import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
+import { buildDipatiUkurStreetProps } from './StreetPropsLoader';
 import { buildBetuahOppositeEstate } from './BetuahOppositeEstateBuilder';
 import { buildRaraySaeFourCsBuilding } from './RaraySaeFourCsBuilder';
 import { buildTomoroCoffeeBuilding } from './TomoroCoffeeBuilder';
@@ -5100,6 +5101,10 @@ export function buildDagoToUnikomStreetCorridor(
   const sekeloaToRizkiEyeRow = buildSekeloaToRizkiEyeRow({ groundY: SW_Y });
   staticGroup.add(sekeloaToRizkiEyeRow.group);
 
+  // --- GPU-INSTANCED CC0 PBR STREET PROPS (convex mirrors, fire hydrants, benches, potted plants, bollards, AC outdoor units) ---
+  const glbStreetProps = buildDipatiUkurStreetProps({ groundY: SW_Y, shiftX: DIPATI_UKUR_SHIFT_X });
+  dynamicGroup.add(glbStreetProps.group);
+
   // 2) REAL 3D WARMINDO BETUAH LOT (z = -264.2 .. -253.8, center z = -259.0 — EXACT 140m North of UNIKOM Smart Building exit -119.0!)
   //    Left completely open here because the real full 3D Warmindo Betuah venue (BetuahBuilder.ts) mounts directly onto this exact lot in the same seamless world!
   //    (Old z = -285 end-of-road horizon wall removed so Jl. Dipati Ukur extends seamlessly south into the full Bandung road network!)
@@ -5916,6 +5921,7 @@ export function buildDagoToUnikomStreetCorridor(
         curbsideCarManager.startLoading(),
         bikesReadyPromise,
         unikommart.startLoadingInteriorAssets(),
+        glbStreetProps.ready,
       ]).then(() => undefined)
     : Promise.resolve();
 
@@ -6088,6 +6094,7 @@ export function buildDagoToUnikomStreetCorridor(
     neoHotel.dispose();
     neoToSekeloaRow.dispose();
     sekeloaToRizkiEyeRow.dispose();
+    glbStreetProps.dispose();
     tomoroCoffee.dispose();
     raraySaeFourCs.dispose();
     betuahOppositeEstate.dispose();

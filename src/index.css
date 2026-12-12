@@ -478,6 +478,33 @@ body,
   background-clip: content-box;
 }
 
+.app-scroll-dark {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+}
+
+.app-scroll-dark::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.app-scroll-dark::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.app-scroll-dark::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 2px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.app-scroll-dark::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.55);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
 @keyframes focus-bar-in {
   from {
     opacity: 0;

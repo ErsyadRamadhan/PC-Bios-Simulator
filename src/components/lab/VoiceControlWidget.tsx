@@ -238,9 +238,13 @@ export function VoiceControlWidget({
                   ? 'Bisukan mikrofon voice chat'
                   : 'Nyalakan mikrofon voice chat'
         }
-        className={`relative min-h-[34px] sm:min-h-0 ${
+        className={`relative ${
+          isGameHud
+            ? 'min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !text-[11px] !shadow-none'
+            : 'min-h-[34px] sm:min-h-0'
+        } ${
           isGameHud && primaryVariant === 'secondary'
-            ? '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none'
+            ? '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#cbd5e1] hover:!text-white'
             : ''
         } ${
           isTransmitting && (localSpeaking || pttActive)
@@ -285,15 +289,27 @@ export function VoiceControlWidget({
         data-testid="voice-settings-toggle-btn"
         aria-expanded={settingsOpen}
         aria-label="Pengaturan Voice Chat"
-        className={`min-h-[34px] sm:min-h-0 px-1.5 ${
-          isGameHud && !settingsOpen
-            ? '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none'
+        className={`${
+          isGameHud
+            ? 'min-h-[30px] sm:h-[26px] !px-1.5 !rounded-[2px] !shadow-none'
+            : 'min-h-[34px] sm:min-h-0 px-1.5'
+        } ${
+          isGameHud
+            ? settingsOpen
+              ? '!bg-[#f59e0b]/20 !border-[#f59e0b]/55 !text-[#fde68a]'
+              : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#94a3b8] hover:!text-white'
             : ''
         }`}
       >
         <SlidersHorizontal
           className={`w-3.5 h-3.5 ${
-            settingsOpen ? 'text-white' : isGameHud ? 'text-[#cbd5e1]' : 'text-[#0046A8]'
+            settingsOpen
+              ? isGameHud
+                ? 'text-[#fbbf24]'
+                : 'text-white'
+              : isGameHud
+                ? 'text-[#94a3b8]'
+                : 'text-[#0046A8]'
           }`}
           aria-hidden="true"
         />

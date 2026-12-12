@@ -104,6 +104,7 @@ export interface SegmentedControlProps<T extends string | number> {
   options: readonly SegmentedOption<T>[];
   onChange: (value: T) => void;
   ariaLabel?: string;
+  tone?: 'light' | 'dark';
 }
 
 export function SegmentedControl<T extends string | number>({
@@ -111,12 +112,18 @@ export function SegmentedControl<T extends string | number>({
   options,
   onChange,
   ariaLabel,
+  tone = 'light',
 }: SegmentedControlProps<T>) {
+  const isDark = tone === 'dark';
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex items-center p-0.5 rounded-[2px] bg-[#EAF2FF] border border-[#BDD3F0] gap-0.5"
+      className={`inline-flex items-center p-0.5 rounded-[2px] border gap-0.5 ${
+        isDark
+          ? 'bg-[#05070b] border-white/12'
+          : 'bg-[#EAF2FF] border-[#BDD3F0]'
+      }`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -127,10 +134,14 @@ export function SegmentedControl<T extends string | number>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className={`px-2.5 h-6.5 text-[11.5px] font-medium rounded-[2px] cursor-pointer transition-[background-color,color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B66E4] ${
-              active
-                ? 'bg-[#0046A8] text-white shadow-[0_1px_2px_rgba(0,43,107,0.25)]'
-                : 'text-[#334E73] hover:text-[#0046A8] hover:bg-white/80'
+            className={`px-2.5 h-6.5 text-[11px] rounded-[2px] cursor-pointer transition-[background-color,color] duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 ${
+              isDark
+                ? active
+                  ? 'bg-[#f59e0b] text-[#090c11] font-bold focus-visible:ring-[#fbbf24]'
+                  : 'text-[#94a3b8] font-medium hover:text-white hover:bg-white/[0.06] focus-visible:ring-[#fbbf24]'
+                : active
+                  ? 'bg-[#0046A8] text-white font-medium shadow-[0_1px_2px_rgba(0,43,107,0.25)] focus-visible:ring-[#0B66E4]'
+                  : 'text-[#334E73] font-medium hover:text-[#0046A8] hover:bg-white/80 focus-visible:ring-[#0B66E4]'
             }`}
           >
             {opt.label}
@@ -174,6 +185,7 @@ export interface SliderFieldProps {
   onChange: (value: number) => void;
   rightSlot?: ReactNode;
   dataTestId?: string;
+  tone?: 'light' | 'dark';
 }
 
 export function SliderField({
@@ -186,14 +198,24 @@ export function SliderField({
   onChange,
   rightSlot,
   dataTestId,
+  tone = 'light',
 }: SliderFieldProps) {
+  const isDark = tone === 'dark';
   return (
-    <label className="block space-y-2">
+    <label className="block space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12.5px] text-[#0B1D3A] font-medium">{label}</span>
+        <span className={`text-[12px] font-medium ${isDark ? 'text-[#e2e8f0]' : 'text-[#0B1D3A]'}`}>
+          {label}
+        </span>
         <div className="flex items-center gap-2">
           {rightSlot}
-          <span className="text-[11.5px] app-mono font-semibold text-[#0046A8]">{valueLabel}</span>
+          <span
+            className={`text-[11px] app-mono font-bold tabular-nums ${
+              isDark ? 'text-[#fbbf24]' : 'text-[#0046A8]'
+            }`}
+          >
+            {valueLabel}
+          </span>
         </div>
       </div>
       <input
@@ -204,7 +226,11 @@ export function SliderField({
         value={value}
         data-testid={dataTestId}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="app-slider"
+        className={
+          isDark
+            ? 'w-full h-1.5 rounded-[1px] bg-white/12 accent-[#f59e0b] cursor-pointer'
+            : 'app-slider'
+        }
       />
     </label>
   );

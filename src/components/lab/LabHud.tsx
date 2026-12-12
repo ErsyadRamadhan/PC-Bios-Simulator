@@ -812,225 +812,251 @@ export function LabHud({
               )}
             </div>
 
-            {/* Top-Right Low-Profile Obsidian Game Action Rail */}
-            <div className="pointer-events-auto flex flex-wrap items-center gap-0.5 rounded-[2px] bg-[#0a0d12]/78 border border-white/12 p-1 shadow-[0_8px_24px_rgba(0,0,0,0.48)]">
+            {/* Top-Right Pro Open-World Tactical Action Cluster */}
+            <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5">
               {!pointerLocked && !isTouchDevice && !showTouchControls && (
-                <Button
-                  variant="primary"
-                  size="sm"
+                <button
+                  type="button"
                   onClick={onRequestPointerLock}
-                  className="!rounded-[2px] !bg-[#2563eb] hover:!bg-[#1d4ed8] !border-[#3b82f6]/50 !text-white"
+                  data-testid="lock-cursor-btn"
+                  title="Klik untuk mengunci kursor mouse (WASD + Mouse)"
+                  className="h-[34px] px-2.5 rounded-[2px] bg-[#0a0d12]/88 hover:bg-[#f59e0b]/20 border border-[#f59e0b]/55 text-[#fde68a] hover:text-white app-mono text-[10.5px] font-bold uppercase tracking-[0.06em] inline-flex items-center gap-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.48)] transition-colors cursor-pointer"
                 >
-                  <Lock className="w-3 h-3" aria-hidden="true" />
-                  Kunci Kursor
-                </Button>
+                  <Lock className="w-3 h-3 text-[#fbbf24]" aria-hidden="true" />
+                  <span>Kunci Kursor</span>
+                </button>
               )}
-              {activeLocation === 'BETUAH' && !nearExitPortal ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => teleportToLocation('LAB')}
-                  data-testid="hud-back-to-lab-btn"
-                  title="Kembali ke Lab UNIKOM"
-                  className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none"
-                >
-                  <MapPin className="w-3.5 h-3.5 text-[#60a5fa]" aria-hidden="true" />
-                  <span>Kembali ke Lab</span>
-                </Button>
-              ) : insideLabRoom ? (
-                <>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={focusWhiteboard}
-                    data-testid="open-whiteboard-btn"
-                    title="Buka Papan Tulis"
-                    className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none"
-                  >
-                    <PenTool className="w-3.5 h-3.5 text-[#cbd5e1]" aria-hidden="true" />
-                    <span className="hidden min-[440px]:inline">Papan Tulis</span>
-                    <span className="min-[440px]:hidden">Papan</span>
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setLocatorOpen(true)}
-                    data-testid="toggle-locator-btn"
-                    title="Denah PC (Tab)"
-                    className="min-h-[34px] sm:min-h-0 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none"
-                  >
-                    <Grid2x2 className="w-3.5 h-3.5 text-[#cbd5e1]" aria-hidden="true" />
-                    <span>Denah PC</span>
-                  </Button>
-                </>
-              ) : null}
-              <Button
-                variant={cameraMode === 'TPP' ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => {
-                  soundEngine.playKeyPress();
-                  toggleCameraMode();
-                }}
-                data-testid="toggle-camera-mode-btn"
-                title={`Mode Kamera: ${cameraMode} (C)`}
-                aria-pressed={cameraMode === 'TPP'}
-                aria-label={`Ubah mode kamera (saat ini ${cameraMode})`}
-                className={`min-h-[34px] sm:min-h-0 !rounded-[2px] !shadow-none ${
-                  cameraMode === 'TPP'
-                    ? '!bg-[#2563eb] !border-[#3b82f6]/50 !text-white'
-                    : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white'
-                }`}
+
+              <div
+                data-testid="top-right-hud-rail"
+                className="flex flex-wrap items-center gap-0.5 rounded-[2px] bg-[#090c11]/86 border border-white/12 p-1 shadow-[0_8px_24px_rgba(0,0,0,0.52)]"
               >
-                <Camera
-                  className={`w-3.5 h-3.5 ${
-                    cameraMode === 'TPP' ? 'text-white' : 'text-[#cbd5e1]'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>{cameraMode}</span>
-              </Button>
-              <div className="relative">
+                {activeLocation === 'BETUAH' && !nearExitPortal ? (
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => teleportToLocation('LAB')}
+                      data-testid="hud-back-to-lab-btn"
+                      title="Kembali ke Lab UNIKOM"
+                      className="min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none !text-[11px]"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-[#fbbf24]" aria-hidden="true" />
+                      <span>Ke Lab</span>
+                    </Button>
+                    <span className="hidden sm:block w-px h-4 bg-white/10 mx-0.5" aria-hidden="true" />
+                  </>
+                ) : insideLabRoom ? (
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={focusWhiteboard}
+                      data-testid="open-whiteboard-btn"
+                      title="Buka Papan Tulis"
+                      className="min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none !text-[11px]"
+                    >
+                      <PenTool className="w-3.5 h-3.5 text-[#94a3b8]" aria-hidden="true" />
+                      <span className="hidden min-[440px]:inline">Papan</span>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setLocatorOpen(true)}
+                      data-testid="toggle-locator-btn"
+                      title="Denah PC (Tab)"
+                      className="min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white !shadow-none !text-[11px]"
+                    >
+                      <Grid2x2 className="w-3.5 h-3.5 text-[#94a3b8]" aria-hidden="true" />
+                      <span>Denah</span>
+                    </Button>
+                    <span className="hidden sm:block w-px h-4 bg-white/10 mx-0.5" aria-hidden="true" />
+                  </>
+                ) : null}
+
+                {/* Group 1: View & Avatar */}
                 <Button
-                  variant={emoteMenuOpen || activeEmote !== null ? 'primary' : 'secondary'}
+                  variant={cameraMode === 'TPP' ? 'primary' : 'secondary'}
                   size="sm"
                   onClick={() => {
                     soundEngine.playKeyPress();
-                    const nextOpen = !emoteMenuOpen;
-                    if (nextOpen) setOnlineListOpen(false);
-                    setEmoteMenuOpen(nextOpen);
+                    toggleCameraMode();
                   }}
-                  data-testid="toggle-emote-btn"
-                  title="Emote Avatar (1-4)"
-                  aria-expanded={emoteMenuOpen}
-                  aria-label="Pilih emote avatar 3D"
-                  className={`min-h-[34px] sm:min-h-0 !rounded-[2px] !shadow-none ${
-                    emoteMenuOpen || activeEmote !== null
-                      ? '!bg-[#2563eb] !border-[#3b82f6]/50 !text-white'
-                      : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white'
+                  data-testid="toggle-camera-mode-btn"
+                  title={`Mode Kamera: ${cameraMode} (C)`}
+                  aria-pressed={cameraMode === 'TPP'}
+                  aria-label={`Ubah mode kamera (saat ini ${cameraMode})`}
+                  className={`min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !shadow-none app-mono !text-[10.5px] !font-bold tracking-[0.04em] ${
+                    cameraMode === 'TPP'
+                      ? '!bg-[#f59e0b]/20 !border-[#f59e0b]/55 !text-[#fde68a]'
+                      : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#cbd5e1] hover:!text-white'
                   }`}
                 >
-                  <Hand
+                  <Camera
                     className={`w-3.5 h-3.5 ${
-                      emoteMenuOpen || activeEmote !== null ? 'text-white' : 'text-[#cbd5e1]'
+                      cameraMode === 'TPP' ? 'text-[#fbbf24]' : 'text-[#94a3b8]'
                     }`}
                     aria-hidden="true"
                   />
-                  <span>{activeEmoteSpec ? activeEmoteSpec.shortTag : 'Emote'}</span>
+                  <span>{cameraMode}</span>
                 </Button>
 
-                {emoteMenuOpen && (
-                  <div
-                    data-testid="emote-picker-bar"
-                    className="absolute right-0 top-full mt-1.5 z-30 w-64 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/96 border border-white/15 shadow-[0_14px_36px_rgba(0,0,0,0.72)] overflow-hidden modal-panel-enter"
+                <div className="relative">
+                  <Button
+                    variant={emoteMenuOpen || activeEmote !== null ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => {
+                      soundEngine.playKeyPress();
+                      const nextOpen = !emoteMenuOpen;
+                      if (nextOpen) setOnlineListOpen(false);
+                      setEmoteMenuOpen(nextOpen);
+                    }}
+                    data-testid="toggle-emote-btn"
+                    title="Emote Avatar (1-4)"
+                    aria-expanded={emoteMenuOpen}
+                    aria-label="Pilih emote avatar 3D"
+                    className={`min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !shadow-none !text-[11px] ${
+                      emoteMenuOpen || activeEmote !== null
+                        ? '!bg-[#f59e0b]/20 !border-[#f59e0b]/55 !text-[#fde68a]'
+                        : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#cbd5e1] hover:!text-white'
+                    }`}
                   >
-                    <div className="bg-[#0e131b] border-b border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#f4f5f7] flex items-center justify-between">
-                      <span>Emote &amp; Aksi Avatar</span>
-                      <span className="app-mono text-[10px] text-[#94a3b8]">Tombol 1-4</span>
-                    </div>
-                    <div className="p-2 space-y-1">
-                      {PLAYER_EMOTES.map((item) => {
-                        const isSelected = activeEmote === item.id;
-                        return (
+                    <Hand
+                      className={`w-3.5 h-3.5 ${
+                        emoteMenuOpen || activeEmote !== null ? 'text-[#fbbf24]' : 'text-[#94a3b8]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{activeEmoteSpec ? activeEmoteSpec.shortTag : 'Emote'}</span>
+                  </Button>
+
+                  {emoteMenuOpen && (
+                    <div
+                      data-testid="emote-picker-bar"
+                      className="absolute right-0 top-full mt-1.5 z-30 w-64 max-w-[calc(100vw-1.5rem)] rounded-[2px] bg-[#0a0d12]/96 border border-white/14 border-t-2 border-t-[#f59e0b] shadow-[0_14px_36px_rgba(0,0,0,0.78)] overflow-hidden modal-panel-enter"
+                    >
+                      <div className="bg-[#0e131b] border-b border-white/10 px-3 py-1.5 text-[11px] font-semibold text-[#f4f5f7] flex items-center justify-between">
+                        <span>Emote &amp; Aksi Avatar</span>
+                        <span className="app-mono text-[10px] text-[#94a3b8]">Tombol 1-4</span>
+                      </div>
+                      <div className="p-2 space-y-1">
+                        {PLAYER_EMOTES.map((item) => {
+                          const isSelected = activeEmote === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              data-testid={`emote-btn-${item.id}`}
+                              aria-pressed={isSelected}
+                              onClick={() => {
+                                soundEngine.playKeyPress();
+                                toggleEmote(item.id);
+                              }}
+                              className={`w-full flex items-center justify-between gap-2 rounded-[2px] border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#f59e0b]/20 border-[#f59e0b]/60 text-[#fde68a]'
+                                  : 'bg-white/[0.04] border-white/8 text-[#f4f5f7] hover:border-white/20 hover:bg-white/[0.08]'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-[12px] font-semibold leading-tight">
+                                  {item.label}
+                                </div>
+                                <div
+                                  className={`text-[10.5px] leading-tight mt-0.5 ${
+                                    isSelected ? 'text-[#fef3c7]/80' : 'text-[#8b95a5]'
+                                  }`}
+                                >
+                                  {item.description}
+                                </div>
+                              </div>
+                              <Kbd className="!bg-white/10 !border-white/20 !text-white shrink-0">
+                                {item.key}
+                              </Kbd>
+                            </button>
+                          );
+                        })}
+                        {activeEmote && (
                           <button
-                            key={item.id}
                             type="button"
-                            data-testid={`emote-btn-${item.id}`}
-                            aria-pressed={isSelected}
+                            data-testid="emote-stop-btn"
                             onClick={() => {
                               soundEngine.playKeyPress();
-                              toggleEmote(item.id);
+                              setActiveEmote(null);
                             }}
-                            className={`w-full flex items-center justify-between gap-2 rounded-[2px] border px-2.5 py-2 text-left transition-colors cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#2563eb] border-[#3b82f6]/60 text-white'
-                                : 'bg-white/5 border-white/8 text-[#f4f5f7] hover:border-white/20 hover:bg-white/10'
-                            }`}
+                            className="w-full rounded-[2px] border border-[#ef4444]/40 bg-[#dc2626]/20 hover:bg-[#dc2626]/30 px-2.5 py-1.5 text-[11px] font-semibold text-[#fca5a5] cursor-pointer transition-colors"
                           >
-                            <div className="min-w-0">
-                              <div className="text-[12px] font-semibold leading-tight">
-                                {item.label}
-                              </div>
-                              <div
-                                className={`text-[10.5px] leading-tight mt-0.5 ${
-                                  isSelected ? 'text-[#dbeafe]' : 'text-[#8b95a5]'
-                                }`}
-                              >
-                                {item.description}
-                              </div>
-                            </div>
-                            <Kbd className="!bg-white/10 !border-white/20 !text-white shrink-0">
-                              {item.key}
-                            </Kbd>
+                            Hentikan Emote
                           </button>
-                        );
-                      })}
-                      {activeEmote && (
-                        <button
-                          type="button"
-                          data-testid="emote-stop-btn"
-                          onClick={() => {
-                            soundEngine.playKeyPress();
-                            setActiveEmote(null);
-                          }}
-                          className="w-full rounded-[2px] border border-[#ef4444]/40 bg-[#dc2626]/20 hover:bg-[#dc2626]/30 px-2.5 py-1.5 text-[11px] font-semibold text-[#fca5a5] cursor-pointer transition-colors"
-                        >
-                          Hentikan Emote
-                        </button>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-              <VoiceControlWidget
-                hudTheme="game"
-                onBeforeOpen={() => {
-                  setEmoteMenuOpen(false);
-                  setOnlineListOpen(false);
-                }}
-              />
-              <Button
-                variant={chatOpen ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={toggleChat}
-                data-testid="toggle-chat-btn"
-                title="Obrolan Lab (T)"
-                aria-expanded={chatOpen}
-                aria-label={
-                  unreadChatCount > 0
-                    ? `Buka obrolan (${unreadChatCount} pesan belum dibaca)`
-                    : 'Buka obrolan lab'
-                }
-                className={`relative min-h-[34px] sm:min-h-0 !rounded-[2px] !shadow-none ${
-                  chatOpen
-                    ? '!bg-[#2563eb] !border-[#3b82f6]/50 !text-white'
-                    : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#d4dae4] hover:!text-white'
-                }`}
-              >
-                <MessageSquare
-                  className={`w-3.5 h-3.5 ${chatOpen ? 'text-white' : 'text-[#cbd5e1]'}`}
-                  aria-hidden="true"
+                  )}
+                </div>
+
+                <span className="hidden sm:block w-px h-4 bg-white/10 mx-0.5" aria-hidden="true" />
+
+                {/* Group 2: Comms (Voice & Chat) */}
+                <VoiceControlWidget
+                  hudTheme="game"
+                  onBeforeOpen={() => {
+                    setEmoteMenuOpen(false);
+                    setOnlineListOpen(false);
+                  }}
                 />
-                <span>Chat</span>
-                {unreadChatCount > 0 && !chatOpen && (
-                  <span
-                    data-testid="chat-unread-badge"
-                    className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-[2px] bg-[#dc2626] text-white app-mono text-[10px] font-bold leading-none tabular-nums"
-                  >
-                    {unreadChatCount > 99 ? '99+' : unreadChatCount}
-                  </span>
-                )}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={pauseLab}
-                data-testid="pause-lab-btn"
-                title="Menu & Pengaturan (ESC)"
-                className="min-h-[34px] sm:min-h-0 !rounded-[2px] !text-[#d4dae4] hover:!text-white hover:!bg-white/10"
-              >
-                <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Menu</span>
-              </Button>
+                <Button
+                  variant={chatOpen ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={toggleChat}
+                  data-testid="toggle-chat-btn"
+                  title="Obrolan Distrik (T)"
+                  aria-expanded={chatOpen}
+                  aria-label={
+                    unreadChatCount > 0
+                      ? `Buka obrolan (${unreadChatCount} pesan belum dibaca)`
+                      : 'Buka obrolan lab'
+                  }
+                  className={`relative min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !shadow-none !text-[11px] ${
+                    chatOpen
+                      ? '!bg-[#f59e0b]/20 !border-[#f59e0b]/55 !text-[#fde68a]'
+                      : '!bg-transparent hover:!bg-white/10 !border-transparent !text-[#cbd5e1] hover:!text-white'
+                  }`}
+                >
+                  <MessageSquare
+                    className={`w-3.5 h-3.5 ${chatOpen ? 'text-[#fbbf24]' : 'text-[#94a3b8]'}`}
+                    aria-hidden="true"
+                  />
+                  <span>Chat</span>
+                  {unreadChatCount > 0 && !chatOpen && (
+                    <span
+                      data-testid="chat-unread-badge"
+                      className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-[2px] bg-[#dc2626] text-white app-mono text-[10px] font-bold leading-none tabular-nums"
+                    >
+                      {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                    </span>
+                  )}
+                </Button>
+
+                <span className="hidden sm:block w-px h-4 bg-white/10 mx-0.5" aria-hidden="true" />
+
+                {/* Group 3: System Pause / Settings */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={pauseLab}
+                  data-testid="pause-lab-btn"
+                  title="Jeda & Pengaturan (ESC)"
+                  className="min-h-[30px] sm:h-[26px] !px-2 !rounded-[2px] !text-[#e2e8f0] hover:!text-white hover:!bg-white/10 !text-[11px]"
+                >
+                  <Pause className="w-3.5 h-3.5 text-[#fbbf24]" aria-hidden="true" />
+                  <span>Menu</span>
+                  {!showTouchControls && (
+                    <span className="hidden md:inline-block app-mono text-[9px] text-[#94a3b8] border border-white/15 bg-white/[0.04] px-1 rounded-[1px] leading-tight">
+                      ESC
+                    </span>
+                  )}
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -1458,7 +1484,7 @@ export function LabHud({
 
       {interactionMode === 'PAUSED' && !locatorOpen && (
         <div
-          className="fixed inset-0 z-30 bg-[#0A1628]/75 flex items-center justify-center p-3 sm:p-4 app-ui backdrop-fade-enter"
+          className="fixed inset-0 z-30 bg-[#05070c]/82 flex items-center justify-center p-3 sm:p-5 app-ui backdrop-fade-enter"
           data-testid="lab-pause-menu"
           role="dialog"
           aria-modal="true"
@@ -1467,37 +1493,58 @@ export function LabHud({
             if (e.target === e.currentTarget) handleResume();
           }}
         >
-          <div className="w-full max-w-[430px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[4px] bg-white border border-[#8EB6E8] text-[#0B1D3A] shadow-[var(--shadow-lg)] modal-panel-enter overflow-hidden">
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-[#0e131b] text-white border-b-2 border-[#f59e0b] shrink-0">
-              <div className="flex items-center gap-2.5">
-                <SlidersHorizontal className="w-4 h-4 text-[#fbbf24]" aria-hidden="true" />
-                <h2 id="pause-modal-title" className="app-display text-[15px] font-bold text-white">
-                  Pengaturan · Dipatiukur District
-                </h2>
+          <div className="w-full max-w-[500px] max-h-[calc(100dvh-1.5rem)] flex flex-col rounded-[2px] bg-[#0a0d12]/96 border border-white/14 border-t-[3px] border-t-[#f59e0b] text-[#f4f5f7] shadow-[0_24px_64px_rgba(0,0,0,0.85)] modal-panel-enter overflow-hidden">
+            {/* Pause Header */}
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 bg-[#0e131b] border-b border-white/10 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-8 rounded-[2px] bg-[#f59e0b]/15 border border-[#f59e0b]/45 flex items-center justify-center shrink-0">
+                  <SlidersHorizontal className="w-4 h-4 text-[#fbbf24]" aria-hidden="true" />
+                </div>
+                <div>
+                  <div className="app-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#fbbf24] leading-none">
+                    Dipatiukur District
+                  </div>
+                  <h2
+                    id="pause-modal-title"
+                    className="app-display text-[16px] font-bold uppercase tracking-[0.04em] text-white mt-1 leading-none"
+                  >
+                    Jeda &amp; Pengaturan
+                  </h2>
+                </div>
               </div>
-              <Button
-                variant="icon"
-                size="sm"
-                onClick={handleResume}
-                aria-label="Tutup menu"
-                className="text-white hover:bg-white/15 hover:text-white border-transparent hover:border-white/30 size-9 sm:size-7"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </Button>
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline-block app-mono text-[9.5px] text-[#94a3b8] border border-white/15 bg-white/[0.04] px-1.5 py-0.5 rounded-[2px]">
+                  ESC
+                </span>
+                <button
+                  type="button"
+                  onClick={handleResume}
+                  aria-label="Tutup menu"
+                  className="size-8 rounded-[2px] bg-white/[0.05] hover:bg-white/[0.12] border border-white/12 text-[#cbd5e1] hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto app-scroll flex-1 min-h-0">
-              <div className="space-y-3 pb-3 border-b border-[#D6E4F7]">
-                <div className="app-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#0046A8]">
-                  Pengaturan Kamera (FPS / TPP)
+            {/* Settings Body */}
+            <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto app-scroll-dark flex-1 min-h-0">
+              {/* Section 1: Camera & Controls */}
+              <section className="rounded-[2px] bg-[#0e131b]/85 border border-white/8 p-3.5 space-y-3">
+                <div className="flex items-center gap-2 pb-2 border-b border-white/8">
+                  <span className="w-1 h-3.5 bg-[#f59e0b] rounded-[1px]" aria-hidden="true" />
+                  <h3 className="app-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#cbd5e1]">
+                    Kamera &amp; Kontrol
+                  </h3>
                 </div>
 
                 <div
                   className="flex flex-wrap items-center justify-between gap-2"
                   data-testid="settings-camera-mode"
                 >
-                  <span className="text-[12.5px] text-[#0B1D3A] font-medium">Mode Kamera</span>
+                  <span className="text-[12px] text-[#e2e8f0] font-medium">Mode Kamera</span>
                   <SegmentedControl
+                    tone="dark"
                     value={cameraMode}
                     options={CAMERA_MODE_OPTIONS}
                     onChange={(mode) => updateSettings({ cameraMode: mode })}
@@ -1506,6 +1553,7 @@ export function LabHud({
                 </div>
 
                 <SliderField
+                  tone="dark"
                   label="Sensitivitas Kamera"
                   valueLabel={`${mouseSensitivity.toFixed(1)}x`}
                   min={0.2}
@@ -1518,6 +1566,7 @@ export function LabHud({
                 {cameraMode === 'TPP' && (
                   <>
                     <SliderField
+                      tone="dark"
                       label="Jarak Kamera TPP"
                       valueLabel={`${tppDistance.toFixed(1)}m`}
                       min={TPP_DISTANCE_MIN}
@@ -1528,6 +1577,7 @@ export function LabHud({
                     />
 
                     <SliderField
+                      tone="dark"
                       label="Tinggi Kamera TPP"
                       valueLabel={`${tppHeight.toFixed(2)}m`}
                       min={TPP_HEIGHT_MIN}
@@ -1538,6 +1588,7 @@ export function LabHud({
                     />
 
                     <SliderField
+                      tone="dark"
                       label="Kehalusan Kamera TPP"
                       valueLabel={`${tppSmoothness.toFixed(1)}x`}
                       min={TPP_SMOOTHNESS_MIN}
@@ -1548,109 +1599,137 @@ export function LabHud({
                     />
                   </>
                 )}
-              </div>
 
-              <SliderField
-                label="Kecepatan Jalan"
-                valueLabel={`${moveSpeed.toFixed(1)}x`}
-                min={0.5}
-                max={2.0}
-                step={0.1}
-                value={moveSpeed}
-                onChange={(v) => updateSettings({ moveSpeed: v })}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-[12.5px] text-[#0B1D3A] font-medium">Kualitas Grafis</span>
-                <SegmentedControl
-                  value={graphicsQuality}
-                  options={QUALITY_OPTIONS}
-                  onChange={(q) => updateSettings({ graphicsQuality: q })}
-                  ariaLabel="Kualitas Grafis"
+                <SliderField
+                  tone="dark"
+                  label="Kecepatan Jalan"
+                  valueLabel={`${moveSpeed.toFixed(1)}x`}
+                  min={0.5}
+                  max={2.0}
+                  step={0.1}
+                  value={moveSpeed}
+                  onChange={(v) => updateSettings({ moveSpeed: v })}
                 />
-              </div>
 
-              <SliderField
-                label="Jarak Render"
-                valueLabel={`${renderDistance} m`}
-                min={RENDER_DISTANCE_MIN}
-                max={RENDER_DISTANCE_MAX}
-                step={10}
-                value={renderDistance}
-                onChange={(v) => updateSettings({ renderDistance: v })}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                <span className="text-[12.5px] text-[#0B1D3A] font-medium">
-                  Overlay Performa (F3)
-                </span>
-                <Button
-                  variant={perfStatsOpen ? 'primary' : 'secondary'}
-                  size="xs"
-                  onClick={() => {
-                    soundEngine.playKeyPress();
-                    togglePerfStatsOpen();
-                  }}
-                  data-testid="toggle-perf-stats-btn"
-                  aria-pressed={perfStatsOpen}
-                  aria-label="Toggle Performance Stats & Logs (F3)"
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 pt-0.5"
+                  data-testid="touch-controls-setting"
                 >
-                  <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{perfStatsOpen ? 'Aktif' : 'Nonaktif'}</span>
-                </Button>
-              </div>
-
-              <div
-                className="flex flex-wrap items-center justify-between gap-2 pt-0.5"
-                data-testid="touch-controls-setting"
-              >
-                <span className="text-[12.5px] text-[#0B1D3A] font-medium">
-                  Kontrol Sentuh (Mobile)
-                </span>
-                <SegmentedControl
-                  value={touchControlsMode}
-                  options={TOUCH_MODE_OPTIONS}
-                  onChange={(mode) => updateSettings({ touchControlsMode: mode })}
-                  ariaLabel="Kontrol Sentuh Mobile"
-                />
-              </div>
-
-              <SliderField
-                label="Volume Suara"
-                valueLabel={audioMuted ? 'Bisu' : `${Math.round(audioVolume * 100)}%`}
-                min={0}
-                max={1}
-                step={0.05}
-                value={audioVolume}
-                onChange={(v) => updateSettings({ audioVolume: v, audioMuted: false })}
-                rightSlot={
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => updateSettings({ audioMuted: !audioMuted })}
-                    aria-label={audioMuted ? 'Nyalakan suara' : 'Bisukan suara'}
-                  >
-                    {audioMuted ? (
-                      <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
-                    ) : (
-                      <Volume2 className="w-3.5 h-3.5 text-[#0E9F6E]" aria-hidden="true" />
-                    )}
-                    <span>{audioMuted ? 'Bisu' : 'Bisukan'}</span>
-                  </Button>
-                }
-              />
-
-              <div className="pt-3 mt-1 border-t border-[#D6E4F7] space-y-3">
-                <div className="app-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#0046A8]">
-                  Pengaturan Voice Chat 3D
+                  <span className="text-[12px] text-[#e2e8f0] font-medium">
+                    Kontrol Sentuh (Mobile)
+                  </span>
+                  <SegmentedControl
+                    tone="dark"
+                    value={touchControlsMode}
+                    options={TOUCH_MODE_OPTIONS}
+                    onChange={(mode) => updateSettings({ touchControlsMode: mode })}
+                    ariaLabel="Kontrol Sentuh Mobile"
+                  />
                 </div>
+              </section>
+
+              {/* Section 2: Graphics & Performance */}
+              <section className="rounded-[2px] bg-[#0e131b]/85 border border-white/8 p-3.5 space-y-3">
+                <div className="flex items-center gap-2 pb-2 border-b border-white/8">
+                  <span className="w-1 h-3.5 bg-[#f59e0b] rounded-[1px]" aria-hidden="true" />
+                  <h3 className="app-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#cbd5e1]">
+                    Grafis &amp; Performa
+                  </h3>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12px] text-[#e2e8f0] font-medium">Kualitas Grafis</span>
+                  <SegmentedControl
+                    tone="dark"
+                    value={graphicsQuality}
+                    options={QUALITY_OPTIONS}
+                    onChange={(q) => updateSettings({ graphicsQuality: q })}
+                    ariaLabel="Kualitas Grafis"
+                  />
+                </div>
+
+                <SliderField
+                  tone="dark"
+                  label="Jarak Render"
+                  valueLabel={`${renderDistance} m`}
+                  min={RENDER_DISTANCE_MIN}
+                  max={RENDER_DISTANCE_MAX}
+                  step={10}
+                  value={renderDistance}
+                  onChange={(v) => updateSettings({ renderDistance: v })}
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <span className="text-[12px] text-[#e2e8f0] font-medium">
+                    Overlay Performa (F3)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playKeyPress();
+                      togglePerfStatsOpen();
+                    }}
+                    data-testid="toggle-perf-stats-btn"
+                    aria-pressed={perfStatsOpen}
+                    aria-label="Toggle Performance Stats & Logs (F3)"
+                    className={`h-7 px-2.5 rounded-[2px] border app-mono text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      perfStatsOpen
+                        ? 'bg-[#f59e0b] border-[#fbbf24] text-[#090c11]'
+                        : 'bg-[#05070b] border-white/15 text-[#cbd5e1] hover:border-white/30 hover:text-white'
+                    }`}
+                  >
+                    <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{perfStatsOpen ? 'Aktif' : 'Nonaktif'}</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Section 3: Audio & Voice Chat 3D */}
+              <section className="rounded-[2px] bg-[#0e131b]/85 border border-white/8 p-3.5 space-y-3">
+                <div className="flex items-center gap-2 pb-2 border-b border-white/8">
+                  <span className="w-1 h-3.5 bg-[#f59e0b] rounded-[1px]" aria-hidden="true" />
+                  <h3 className="app-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#cbd5e1]">
+                    Audio &amp; Voice Chat 3D
+                  </h3>
+                </div>
+
+                <SliderField
+                  tone="dark"
+                  label="Volume Suara"
+                  valueLabel={audioMuted ? 'Bisu' : `${Math.round(audioVolume * 100)}%`}
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={audioVolume}
+                  onChange={(v) => updateSettings({ audioVolume: v, audioMuted: false })}
+                  rightSlot={
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({ audioMuted: !audioMuted })}
+                      aria-label={audioMuted ? 'Nyalakan suara' : 'Bisukan suara'}
+                      className={`h-6 px-2 rounded-[2px] border app-mono text-[10px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                        audioMuted
+                          ? 'bg-[#dc2626]/20 border-[#ef4444]/50 text-[#fca5a5]'
+                          : 'bg-[#05070b] border-white/14 text-[#cbd5e1] hover:text-white'
+                      }`}
+                    >
+                      {audioMuted ? (
+                        <VolumeX className="w-3 h-3 text-[#f87171]" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="w-3 h-3 text-[#22c55e]" aria-hidden="true" />
+                      )}
+                      <span>{audioMuted ? 'Bisu' : 'Bisukan'}</span>
+                    </button>
+                  }
+                />
 
                 <div
                   className="flex flex-wrap items-center justify-between gap-2"
                   data-testid="pause-voice-input-mode"
                 >
-                  <span className="text-[12.5px] text-[#0B1D3A] font-medium">Mode Input Voice</span>
+                  <span className="text-[12px] text-[#e2e8f0] font-medium">Mode Input Voice</span>
                   <SegmentedControl
+                    tone="dark"
                     value={voiceInputMode}
                     options={VOICE_INPUT_MODE_OPTIONS}
                     onChange={(mode) => updateSettings({ voiceInputMode: mode })}
@@ -1662,8 +1741,9 @@ export function LabHud({
                   className="flex flex-wrap items-center justify-between gap-2"
                   data-testid="pause-voice-spatial-mode"
                 >
-                  <span className="text-[12.5px] text-[#0B1D3A] font-medium">Jangkauan Voice</span>
+                  <span className="text-[12px] text-[#e2e8f0] font-medium">Jangkauan Voice</span>
                   <SegmentedControl
+                    tone="dark"
                     value={voiceSpatialMode}
                     options={VOICE_SPATIAL_MODE_OPTIONS}
                     onChange={(mode) => updateSettings({ voiceSpatialMode: mode })}
@@ -1672,6 +1752,7 @@ export function LabHud({
                 </div>
 
                 <SliderField
+                  tone="dark"
                   label="Volume Voice Chat"
                   valueLabel={voiceDeafened ? 'Deafen' : `${Math.round(voiceVolume * 100)}%`}
                   min={0}
@@ -1680,53 +1761,57 @@ export function LabHud({
                   value={voiceVolume}
                   onChange={(v) => updateSettings({ voiceVolume: v, voiceDeafened: false })}
                   rightSlot={
-                    <Button
-                      variant={voiceDeafened ? 'destructiveSolid' : 'secondary'}
-                      size="xs"
+                    <button
+                      type="button"
                       data-testid="pause-voice-deafen-btn"
                       onClick={() => updateSettings({ voiceDeafened: !voiceDeafened })}
                       aria-label={voiceDeafened ? 'Matikan deafen voice' : 'Aktifkan deafen voice'}
+                      className={`h-6 px-2 rounded-[2px] border app-mono text-[10px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                        voiceDeafened
+                          ? 'bg-[#dc2626] border-[#ef4444] text-white'
+                          : 'bg-[#05070b] border-white/14 text-[#cbd5e1] hover:text-white'
+                      }`}
                     >
                       {voiceDeafened ? (
-                        <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                        <VolumeX className="w-3 h-3" aria-hidden="true" />
                       ) : (
-                        <Volume2 className="w-3.5 h-3.5 text-[#0E9F6E]" aria-hidden="true" />
+                        <Volume2 className="w-3 h-3 text-[#22c55e]" aria-hidden="true" />
                       )}
                       <span>{voiceDeafened ? 'Deafen' : 'Dengar'}</span>
-                    </Button>
+                    </button>
                   }
                 />
-              </div>
+              </section>
             </div>
 
-            <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-[#F4F8FF] border-t border-[#D6E4F7] space-y-2.5 shrink-0">
+            {/* Pause Footer */}
+            <div className="px-4 sm:px-5 py-3.5 bg-[#070a0f] border-t border-white/10 space-y-2.5 shrink-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="primary"
-                  size="md"
+                <button
+                  type="button"
                   onClick={handleResume}
-                  className="flex-1 min-h-[42px] sm:min-h-0"
+                  data-testid="pause-resume-btn"
+                  className="flex-1 min-h-[38px] px-4 rounded-[2px] bg-[#f59e0b] hover:bg-[#fbbf24] active:bg-[#d97706] text-[#090c11] app-display text-[13px] font-extrabold uppercase tracking-[0.06em] transition-colors cursor-pointer"
                 >
                   Lanjutkan Simulasi
-                </Button>
+                </button>
                 {insideLabRoom && (
-                  <Button
-                    variant="secondary"
-                    size="md"
+                  <button
+                    type="button"
                     onClick={() => setLocatorOpen(true)}
-                    className="min-h-[42px] sm:min-h-0"
+                    className="min-h-[38px] px-3.5 rounded-[2px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[#e2e8f0] hover:text-white app-mono text-[11px] font-bold uppercase tracking-[0.04em] transition-colors cursor-pointer"
                   >
                     Buka Denah PC
-                  </Button>
+                  </button>
                 )}
               </div>
 
               <div
                 data-testid="pause-reset-pc-safety"
-                className="rounded-[2px] border border-[#BDD3F0] bg-[#EAF2FF] px-3 py-2 text-[11px] text-[#334E73] leading-relaxed"
+                className="rounded-[2px] border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-[#94a3b8] leading-relaxed"
               >
                 Reset pabrik tersedia terpisah di tiap meja lewat tombol{' '}
-                <span className="app-mono font-semibold text-[#0046A8]">Reset PC</span> agar
+                <span className="app-mono font-semibold text-[#fbbf24]">Reset PC</span> agar
                 pekerjaan praktikan lain tetap aman.
               </div>
             </div>

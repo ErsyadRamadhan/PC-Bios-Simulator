@@ -1246,7 +1246,9 @@ export function createOpenSourceCarManager(scopePrefix?: string): OpenSourceCarM
       });
     }
     const crashId = slotToCrashId.get(slot);
-    const crashEntry = crashId ? worldCrashableCars.get(crashId) : undefined;
+    const rawCrashEntry = crashId ? worldCrashableCars.get(crashId) : undefined;
+    const crashEntry =
+      rawCrashEntry && rawCrashEntry.carRoot === slot.carRoot ? rawCrashEntry : undefined;
     if (slot.onBodyGeometriesReady || crashEntry) {
       const mutableBodyGeos: THREE.BufferGeometry[] = [];
       const batchedMeshSet = new Set<THREE.Object3D>(bodyBatch.mergedMeshes);

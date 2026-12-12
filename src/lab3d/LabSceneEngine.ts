@@ -9847,7 +9847,7 @@ export class LabSceneEngine {
             halfLength: ac.targetLength ? ac.targetLength * 0.49 : m.halfLength,
             isCar: true,
             isPlayerOccupied: true,
-            speed: Math.abs(ac.physics.speed),
+            speed: ac.physics.speed,
           });
         } else if (this.activeBike) {
           const ab = this.activeBike;
@@ -9921,7 +9921,6 @@ export class LabSceneEngine {
               // Ensure additional traffic cars piling into an occupied player car also take crash damage
               if (
                 imp.agent.crashCarId &&
-                imp.agent.crashCarId !== trafficRes.hit?.crashCarId &&
                 imp.impactSpeed >= 2.2
               ) {
                 const dent = damageWorldCarAtPoint(
@@ -10207,8 +10206,8 @@ export class LabSceneEngine {
                   }
                 }
                 car.physics.speed *= 0.45;
-                if (trafficRes.hit.speed >= 8.5) {
-                  const cabinJolt = Math.round(THREE.MathUtils.clamp(hitDamage * 0.1, 2, 7));
+                if (trafficRes.hit.speed >= 12.0) {
+                  const cabinJolt = Math.round(THREE.MathUtils.clamp(hitDamage * 0.05, 1, 3));
                   lab.applyPlayerDamage(cabinJolt, cause);
                   if (useLabStore.getState().playerWasted) {
                     soundEngine.playWastedSound();

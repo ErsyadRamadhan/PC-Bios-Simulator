@@ -5698,7 +5698,7 @@ export function buildDagoToUnikomStreetCorridor(
       vibPhase: Math.abs(z) * 0.19,
     };
 
-    const crashCarId = `du-traffic-${name}`;
+    const crashCarId = `du-traffic-${id}`;
     agent.crashCarId = crashCarId;
     agent.onWrapRepair = () => repairWorldCarById(crashCarId);
     curbsideCarManager.registerSlot({

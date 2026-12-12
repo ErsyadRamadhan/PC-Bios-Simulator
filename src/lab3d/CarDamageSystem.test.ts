@@ -20,11 +20,14 @@ import {
   createOpenSourceCarManager,
   damageWorldCarAtPoint,
   findNearestWorldCrashableCar,
+  getWorldCrashableCars,
   repairWorldCarById,
   resolveCarObbAgainstWorldParkedCars,
   updateWorldCrashedCars,
   type OpenSourceCarVariant,
 } from './OpenSourceCarLoader';
+import { buildDagoToUnikomStreetCorridor } from './DagoToUnikomStreetBuilder';
+import { buildCourtyardLivingWorld } from './CourtyardLivingWorld';
 import {
   evaluateCarWallCrash,
   resolveCarObbVsObb,
@@ -851,5 +854,112 @@ describe('CarDamageSystem', () => {
     expect(ids).toContain('multi-hit-b');
 
     mgr.dispose();
+  });
+
+  it('assigns unique, non-colliding crashCarId entries and dents EVERY Dipati Ukur & LivingWorld traffic car (including red BMW DuTrafficSedanNorthFar)', () => {
+    const street = buildDagoToUnikomStreetCorridor({ loadExternalModels: false });
+    const living = buildCourtyardLivingWorld(false);
+    try {
+      const streetCars = street.trafficAgents.filter((a) => a.kind !== 'MOTOR');
+      const livingCars = living.trafficAgents.filter((a) => a.kind !== 'MOTOR');
+      expect(streetCars.length).toBeGreaterThanOrEqual(7);
+      expect(livingCars.length).toBeGreaterThan(0);
+
+      const redBmw = streetCars.find((a) => a.id === 'DuTrafficSedanNorthFar');
+      expect(redBmw).toBeDefined();
+      expect(redBmw!.crashCarId).toBe('du-traffic-DuTrafficSedanNorthFar');
+
+      const allTrafficCars = [...streetCars, ...livingCars];
+      const seenIds = new Set<string>();
+      const crashMap = new Map(getWorldCrashableCars().map((e) => [e.id, e]));
+
+      for (const agent of allTrafficCars) {
+        expect(agent.crashCarId, `Missing crashCarId for ${agent.id}`).toBeTruthy();
+        expect(agent.crashCarId!).toContain(agent.id);
+        expect(seenIds.has(agent.crashCarId!), `Duplicate crashCarId ${agent.crashCarId}`).toBe(false);
+        seenIds.add(agent.crashCarId!);
+
+        const entry = crashMap.get(agent.crashCarId!);
+        expect(entry, `Missing worldCrashableCars entry for ${agent.crashCarId}`).toBeDefined();
+        expect(agent.pitchGroup, `Missing pitchGroup for ${agent.id}`).toBeDefined();
+        expect(entry!.carRoot).toBe(agent.pitchGroup);
+      }
+
+      // Snapshot fallback vertex positions of every Dipati Ukur traffic car before denting
+      const snapshotCarVerts = (root: THREE.Object3D): Float32Array[] => {
+        const out: Float32Array[] = [];
+        root.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            const pos = obj.geometry.getAttribute('position');
+            if (pos) out.push(new Float32Array(pos.array as ArrayLike<number>));
+          }
+        });
+        return out;
+      };
+      const countChangedVerts = (before: Float32Array[], root: THREE.Object3D): number => {
+        const after = snapshotCarVerts(root);
+        let changed = 0;
+        for (let i = 0; i < Math.min(before.length, after.length); i += 1) {
+          for (let j = 0; j < Math.min(before[i].length, after[i].length); j += 3) {
+            if (
+              Math.abs(before[i][j] - after[i][j]) > 1e-4 ||
+              Math.abs(before[i][j + 1] - after[i][j + 1]) > 1e-4 ||
+              Math.abs(before[i][j + 2] - after[i][j + 2]) > 1e-4
+            ) {
+              changed += 1;
+            }
+          }
+        }
+        return changed;
+      };
+
+      const beforeByAgent = new Map(streetCars.map((a) => [a.id, snapshotCarVerts(a.pitchGroup!)]));
+      const wp = new THREE.Vector3();
+
+      // Hit red BMW DuTrafficSedanNorthFar first and assert ONLY it deforms (no sibling overwrite)
+      redBmw!.pitchGroup!.updateWorldMatrix(true, false);
+      redBmw!.pitchGroup!.getWorldPosition(wp);
+      const redRes = damageWorldCarAtPoint(
+        redBmw!.crashCarId!,
+        wp.x,
+        wp.z + redBmw!.dirZ * 2.4,
+        11.5,
+        2000
+      );
+      expect(redRes?.applied).toBe(true);
+      expect(redRes?.nextState.integrity).toBeLessThan(100);
+      expect(countChangedVerts(beforeByAgent.get(redBmw!.id)!, redBmw!.pitchGroup!)).toBeGreaterThan(0);
+
+      for (const sibling of streetCars) {
+        if (sibling.id === redBmw!.id) continue;
+        expect(
+          countChangedVerts(beforeByAgent.get(sibling.id)!, sibling.pitchGroup!),
+          `Sibling ${sibling.id} mutated when only red BMW was hit`
+        ).toBe(0);
+      }
+
+      // Now verify every remaining Dipati Ukur traffic car dents independently
+      for (const agent of streetCars) {
+        if (agent.id === redBmw!.id) continue;
+        agent.pitchGroup!.updateWorldMatrix(true, false);
+        agent.pitchGroup!.getWorldPosition(wp);
+        const res = damageWorldCarAtPoint(
+          agent.crashCarId!,
+          wp.x,
+          wp.z + agent.dirZ * 2.4,
+          11.0,
+          2500
+        );
+        expect(res?.applied, `Failed to dent ${agent.id}`).toBe(true);
+        expect(res?.nextState.integrity).toBeLessThan(100);
+        expect(
+          countChangedVerts(beforeByAgent.get(agent.id)!, agent.pitchGroup!),
+          `0 vertices deformed on ${agent.id}`
+        ).toBeGreaterThan(0);
+      }
+    } finally {
+      living.dispose();
+      street.dispose();
+    }
   });
 });

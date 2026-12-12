@@ -24,6 +24,7 @@ import {
   isPointInsideNeoToSekeloaStrip,
   isPointInsideSekeloaToRizkiEyeStrip,
   isPointInsideUnpadCompound,
+  isPointInsideYamahaOppositeStrip,
   northUpMapToWorld,
   queryBandungCollidersNear,
   queryBandungRoadSurface,
@@ -38,6 +39,8 @@ import { createBandungBuildingFacadeTextures, createPbrMaterialParams } from './
 import { buildNeoHotelDipatiUkur } from './NeoHotelDipatiUkurBuilder';
 import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
 import { buildSekeloaToRizkiEyeRow } from './SekeloaToRizkiEyeRowBuilder';
+import { buildYamahaSentraAnugrahRow } from './YamahaSentraAnugrahBuilder';
+import { buildBrotherChangRow } from './BrotherChangDipatiUkurBuilder';
 import { createSignAtlas } from './signAtlas';
 import { COURTYARD_UPPER_Y, getCourtyardGroundY, resolvePlayerMovement } from './labLayout';
 
@@ -795,5 +798,78 @@ describe('BandungRoadNetwork & BandungCityMapBuilder', () => {
         pair.roughnessMap?.dispose();
       }
     }
+  });
+
+  it('builds Yamaha Sentra Anugrah Motor & Classic White Villa directly East opposite Martabak Pecenongan 78 without OSM overlap or road-blocking colliders', () => {
+    const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'yamaha-sentra-du');
+    expect(lm).toBeDefined();
+    expect(lm?.label).toBe('YM');
+    expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('YAMAHA');
+
+    const intruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => isPointInsideYamahaOppositeStrip(b.cx, b.cz));
+    expect(intruders).toEqual([]);
+
+    // Oversized OSM campus dummy blocks (e.g. osm-du-82 behind Pecenongan & OXVA) must also never intrude by corner/edge
+    const akhbarCornerIntruders = BANDUNG_DUMMY_BUILDINGS.filter((b) => {
+      const cos = Math.cos(b.rotY);
+      const sin = Math.sin(b.rotY);
+      const hw = b.width * 0.5;
+      const hd = b.depth * 0.5;
+      const pts: Array<[number, number]> = [
+        [0, 0],
+        [-hw, -hd],
+        [hw, -hd],
+        [hw, hd],
+        [-hw, hd],
+      ];
+      return pts.some(([lx, lz]) =>
+        isPointInsideAkhbarToIthbStrip(b.cx + lx * cos + lz * sin, b.cz - lx * sin + lz * cos)
+      );
+    });
+    expect(akhbarCornerIntruders).toEqual([]);
+
+    const yamahaCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-yamaha-du-'));
+    expect(yamahaCols.length).toBeGreaterThanOrEqual(8);
+    for (const c of yamahaCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must stay clear of road`).toBe(false);
+    }
+
+    const handle = buildYamahaSentraAnugrahRow({ groundY: 0 });
+    expect(handle.group.getObjectByName('YamahaSentraAnugrahMotor')).toBeTruthy();
+    expect(handle.group.getObjectByName('YamahaSouthDrivewayAndWhiteVilla')).toBeTruthy();
+    expect(handle.group.getObjectByName('YamahaLeftPosSatpamAndPoles')).toBeTruthy();
+    expect(handle.carSlots.length).toBe(1);
+    expect(handle.carSlots[0].variant).toBe('HATCHBACK');
+    expect(handle.bikeSlots.length).toBe(7);
+    expect(handle.cullZones.length).toBe(1);
+    for (const bs of handle.bikeSlots) {
+      expect(bs.bikeRoot.parent).toBe(handle.cullZones[0].group);
+    }
+    handle.dispose();
+  });
+
+  it('builds Brother Chang (No. 73) directly East across from ITHB with BRIKFAST wing, hedged lot, 5 car slots, and non-road-blocking colliders', () => {
+    const lm = BANDUNG_LANDMARKS.find((item) => item.id === 'brother-chang-du');
+    expect(lm).toBeDefined();
+    expect(lm?.label).toBe('BC');
+    expect(getBandungRoadZoneLabel(lm!.x, lm!.z)).toContain('BROTHER CHANG');
+
+    const bcCols = BANDUNG_CITY_COLLIDERS.filter((c) => c.id.startsWith('col-brother-chang-'));
+    expect(bcCols.length).toBeGreaterThanOrEqual(5);
+    for (const c of bcCols) {
+      const midX = (c.minX + c.maxX) * 0.5;
+      const midZ = (c.minZ + c.maxZ) * 0.5;
+      expect(queryBandungRoadSurface(midX, midZ).onRoad, `${c.id} must stay clear of road`).toBe(false);
+    }
+
+    const handle = buildBrotherChangRow({ groundY: 0 });
+    expect(handle.group.getObjectByName('BrotherChangDrivewayAndBrikfast')).toBeTruthy();
+    expect(handle.group.getObjectByName('BrotherChangMainRestaurant')).toBeTruthy();
+    expect(handle.group.getObjectByName('BrotherChangSouthGardenHouse')).toBeTruthy();
+    expect(handle.carSlots.length).toBe(5);
+    expect(handle.cullZones.length).toBe(1);
+    handle.dispose();
   });
 });

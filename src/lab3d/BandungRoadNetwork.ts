@@ -589,6 +589,24 @@ export const BANDUNG_LANDMARKS: readonly BandungLandmarkSpec[] = [
     category: 'LAYANAN',
   },
   {
+    id: 'yamaha-sentra-du',
+    x: -24.0,
+    z: -313.5,
+    label: 'YM',
+    title: 'Yamaha Sentra Anugrah Motor',
+    subtitle: 'Dealer & Service Yamaha · Depan Martabak Pecenongan 78',
+    category: 'LAYANAN',
+  },
+  {
+    id: 'brother-chang-du',
+    x: -22.5,
+    z: -339.0,
+    label: 'BC',
+    title: 'Brother Chang · Dipati Ukur 73',
+    subtitle: 'Cafe & Dimsum No Pork No Lard · Depan ITHB',
+    category: 'KULINER',
+  },
+  {
     id: 'ithb-dipati-ukur',
     x: -54.0,
     z: -336.0,
@@ -1116,6 +1134,26 @@ export function isPointInsideAkhbarToIthbStrip(x: number, z: number): boolean {
 }
 
 /**
+ * True when `(x, z)` lies inside the 1:1 photo-detailed East-side frontage opposite Pecenongan & ITHB
+ * along DU_BETUAH_S -> DU_MULTATULI (Classic White Villa -> Black Gable -> Yamaha -> NO PORK LARD -> Brother Chang 73).
+ */
+export function isPointInsideYamahaOppositeStrip(x: number, z: number): boolean {
+  if (z > -280.0 || z < -360.5) return false;
+  const a = BANDUNG_NODES.DU_BETUAH_S;
+  const b = BANDUNG_NODES.DU_MULTATULI;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const dirX = dx / len;
+  const dirZ = dz / len;
+  const leftX = dirZ;
+  const leftZ = -dirX;
+  const along = (x - a.x) * dirX + (z - a.z) * dirZ;
+  const lat = (x - a.x) * leftX + (z - a.z) * leftZ;
+  return along >= 0.5 && along <= 76.0 && lat >= -38.0 && lat <= -8.0;
+}
+
+/**
  * True when `(x, z)` lies inside the 1:1 photo-detailed Jl. Dipati Ukur continuation
  * from ITHB South End / Warmindo Gede MiMilik / Indomaret 80A through Vilour 76A and Makaroni Ngehe 76.
  */
@@ -1292,6 +1330,22 @@ function isPointInsideExistingDetailedZone(x: number, z: number): boolean {
   );
 }
 
+/** True when `(x, z)` lies inside any 1:1 detailed strip or satellite compound where dummy blocks must not intrude. */
+function isPointInsideExcludedDetailZone(x: number, z: number): boolean {
+  return (
+    isPointInsideExistingDetailedZone(x, z) ||
+    isPointInsideBorromeusCompound(x, z) ||
+    isPointInsideUnpadCompound(x, z) ||
+    isPointInsideMonjuCompound(x, z) ||
+    isPointInsideAkhbarToIthbStrip(x, z) ||
+    isPointInsideYamahaOppositeStrip(x, z) ||
+    isPointInsideIthbToMakaroniStrip(x, z) ||
+    isPointInsideNeoHotelStrip(x, z) ||
+    isPointInsideNeoToSekeloaStrip(x, z) ||
+    isPointInsideSekeloaToRizkiEyeStrip(x, z)
+  );
+}
+
 function getFootprintSamplePoints(
   cx: number,
   cz: number,
@@ -1347,7 +1401,7 @@ function isFootprintValid(
   const pts = getFootprintSamplePoints(cx, cz, width, depth, rotY);
   for (let i = 0; i < pts.length; i += 1) {
     const [px, pz] = pts[i];
-    if (isPointInsideExistingDetailedZone(px, pz)) return false;
+    if (isPointInsideExcludedDetailZone(px, pz)) return false;
     if (!isPointClearOfAllRoads(px, pz, roadMargin)) return false;
   }
   const rad = Math.hypot(width * 0.5, depth * 0.5);
@@ -1705,20 +1759,10 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
       const cx = a.x + (b.x - a.x) * t + leftX * lateral;
       const cz = a.z + (b.z - a.z) * t + leftZ * lateral;
       const rotY = Math.atan2(dirX, dirZ) + delta;
-      if (
-        isPointInsideUnpadCompound(cx, cz) ||
-        isPointInsideMonjuCompound(cx, cz) ||
-        isPointInsideAkhbarToIthbStrip(cx, cz) ||
-        isPointInsideIthbToMakaroniStrip(cx, cz) ||
-        isPointInsideNeoHotelStrip(cx, cz) ||
-        isPointInsideNeoToSekeloaStrip(cx, cz) ||
-        isPointInsideSekeloaToRizkiEyeStrip(cx, cz)
-      )
-        continue;
       const pts = getFootprintSamplePoints(cx, cz, perp, along, rotY);
       let ok = true;
       for (let p = 0; p < pts.length && ok; p += 1) {
-        if (isPointInsideExistingDetailedZone(pts[p][0], pts[p][1])) ok = false;
+        if (isPointInsideExcludedDetailZone(pts[p][0], pts[p][1])) ok = false;
         else if (!isPointClearOfAllRoads(pts[p][0], pts[p][1], 0.7)) ok = false;
       }
       if (!ok) continue;
@@ -1775,17 +1819,7 @@ export const BANDUNG_DUMMY_BUILDINGS: readonly BandungDummyBuilding[] = (() => {
         const cx = baseX + seg.normX * side * offset;
         const cz = baseZ + seg.normZ * side * offset;
 
-        if (
-          isPointInsideBorromeusCompound(cx, cz) ||
-          isPointInsideUnpadCompound(cx, cz) ||
-          isPointInsideMonjuCompound(cx, cz) ||
-          isPointInsideAkhbarToIthbStrip(cx, cz) ||
-          isPointInsideIthbToMakaroniStrip(cx, cz) ||
-          isPointInsideNeoHotelStrip(cx, cz) ||
-          isPointInsideNeoToSekeloaStrip(cx, cz) ||
-          isPointInsideSekeloaToRizkiEyeStrip(cx, cz)
-        )
-          continue;
+        if (isPointInsideExcludedDetailZone(cx, cz)) continue;
         if (!isFootprintValid(cx, cz, w, d, rotY, out, 1.8)) continue;
 
         const colorHex = DUMMY_WALL_PALETTE[Math.floor(rng() * DUMMY_WALL_PALETTE.length)];
@@ -1937,6 +1971,55 @@ export const BANDUNG_CITY_COLLIDERS: readonly BandungAabb2D[] = (() => {
       pushSafeAabb(`col-akhbar-ithb-campus-${i}`, cx - 4.4, cx + 4.4, cz - 4.2, cz + 4.2);
     }
 
+    // 4B. East-side Yamaha Sentra Anugrah Motor, Classic White Villa & Pos Satpam directly across from Martabak Pecenongan 78
+    //     (-left = East; leaves conblock forecourt apron lat in [-8.6, -14.2] & Red Car driveway walkable/drivable!)
+    for (let i = 0; i < 2; i += 1) {
+      const along = 5.8 + i * 7.2;
+      const eastDist = 18.8;
+      const cx = a.x + dirX * along - leftX * eastDist;
+      const cz = a.z + dirZ * along - leftZ * eastDist;
+      pushSafeAabb(`col-yamaha-du-villa-${i}`, cx - 4.6, cx + 4.6, cz - 3.6, cz + 3.6);
+    }
+    for (let i = 0; i < 3; i += 1) {
+      const along = 23.0 + i * 7.2;
+      const eastDist = 19.6;
+      const cx = a.x + dirX * along - leftX * eastDist;
+      const cz = a.z + dirZ * along - leftZ * eastDist;
+      pushSafeAabb(`col-yamaha-du-showroom-${i}`, cx - 4.8, cx + 4.8, cz - 3.6, cz + 3.6);
+    }
+    for (const [idx, pickupAlong] of [32.65, 35.15].entries()) {
+      const eastDist = 11.4;
+      const cx = a.x + dirX * pickupAlong - leftX * eastDist;
+      const cz = a.z + dirZ * pickupAlong - leftZ * eastDist;
+      pushSafeAabb(`col-yamaha-du-pickup-${idx}`, cx - 1.4, cx + 1.4, cz - 0.72, cz + 0.72);
+    }
+    {
+      const cx = a.x + dirX * 43.9 - leftX * 10.65;
+      const cz = a.z + dirZ * 43.9 - leftZ * 10.65;
+      pushSafeAabb('col-yamaha-du-pos-satpam', cx - 1.25, cx + 1.25, cz - 1.65, cz + 1.65);
+    }
+
+    // 4C. East-side Brother Chang (Jl. Dipati Ukur 73) & South garden house directly across from ITHB
+    for (let i = 0; i < 2; i += 1) {
+      const along = 52.5 + i * 7.2;
+      const eastDist = 20.5;
+      const cx = a.x + dirX * along - leftX * eastDist;
+      const cz = a.z + dirZ * along - leftZ * eastDist;
+      pushSafeAabb(`col-brother-chang-main-${i}`, cx - 4.8, cx + 4.8, cz - 3.6, cz + 3.6);
+    }
+    for (let i = 0; i < 2; i += 1) {
+      const along = 54.0 + i * 6.8;
+      const eastDist = 9.85;
+      const cx = a.x + dirX * along - leftX * eastDist;
+      const cz = a.z + dirZ * along - leftZ * eastDist;
+      pushSafeAabb(`col-brother-chang-hedge-${i}`, cx - 0.35, cx + 0.35, cz - 3.2, cz + 3.2);
+    }
+    {
+      const cx = a.x + dirX * 70.0 - leftX * 20.2;
+      const cz = a.z + dirZ * 70.0 - leftZ * 20.2;
+      pushSafeAabb('col-brother-chang-south-house', cx - 4.8, cx + 4.8, cz - 4.2, cz + 4.2);
+    }
+
     // 5. Continuation ITHB South End -> Indomaret 80A -> Vilour 76A -> Makaroni Ngehe 76 (DU_MULTATULI -> DU_SEKELOA)
     const m = BANDUNG_NODES.DU_MULTATULI;
     const s = BANDUNG_NODES.DU_SEKELOA;
@@ -2048,6 +2131,8 @@ export function getBandungRoadZoneLabel(x: number, z: number): string | null {
   for (const lm of BANDUNG_LANDMARKS) {
     const dist = Math.hypot(x - lm.x, z - lm.z);
     if (lm.id === 'simpang-dago' && dist <= 32) return 'SIMPANG DAGO';
+    if (lm.id === 'yamaha-sentra-du' && dist <= 22) return 'YAMAHA SENTRA ANUGRAH · JL. DIPATI UKUR';
+    if (lm.id === 'brother-chang-du' && dist <= 22) return 'BROTHER CHANG · JL. DIPATI UKUR';
     if (lm.id === 'ithb-dipati-ukur' && dist <= 44) return 'ITHB · JL. DIPATI UKUR';
     if (lm.id === 'makaroni-ngehe-du' && dist <= 24) return 'MAKARONI NGEHE · JL. DIPATI UKUR';
     if (lm.id === 'hotel-neo-du' && dist <= 28) return 'HOTEL NEO · JL. DIPATI UKUR';

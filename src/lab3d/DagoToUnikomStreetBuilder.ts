@@ -35,6 +35,8 @@ import { buildRicheeseFactoryBuilding } from './RicheeseFactoryBuilder';
 import { buildIndomaretDipatiUkurBuilding } from './IndomaretDipatiUkurBuilder';
 import { buildDipatiUkurNorthToBetuahRow } from './DipatiUkurNorthToBetuahBuilder';
 import { buildAkhbarToIthbRow } from './AkhbarToIthbRowBuilder';
+import { buildYamahaSentraAnugrahRow } from './YamahaSentraAnugrahBuilder';
+import { buildBrotherChangRow } from './BrotherChangDipatiUkurBuilder';
 import { buildIthbToMakaroniNgeheRow } from './IthbToMakaroniNgeheBuilder';
 import { buildNeoHotelDipatiUkur } from './NeoHotelDipatiUkurBuilder';
 import { buildNeoToSekeloaRow } from './NeoToSekeloaRowBuilder';
@@ -5087,6 +5089,14 @@ export function buildDagoToUnikomStreetCorridor(
   const akhbarToIthbRow = buildAkhbarToIthbRow({ groundY: SW_Y });
   staticGroup.add(akhbarToIthbRow.group);
 
+  // --- WORLD-SPACE EAST-SIDE YAMAHA SENTRA ANUGRAH MOTOR & CLASSIC WHITE VILLA DIRECTLY ACROSS FROM MARTABAK PECENONGAN 78 ---
+  const yamahaSentraRow = buildYamahaSentraAnugrahRow({ groundY: SW_Y });
+  staticGroup.add(yamahaSentraRow.group);
+
+  // --- WORLD-SPACE EAST-SIDE BROTHER CHANG (NO. 73) & GARDEN HOUSE DIRECTLY ACROSS FROM ITHB ---
+  const brotherChangRow = buildBrotherChangRow({ groundY: SW_Y });
+  staticGroup.add(brotherChangRow.group);
+
   // --- WORLD-SPACE CONTINUATION FROM ITHB SOUTH END TO INDOMARET 80A, VILOUR 76A & MAKARONI NGEHE (world z = -370 .. -432) ---
   const ithbToMakaroniRow = buildIthbToMakaroniNgeheRow({ groundY: SW_Y });
   staticGroup.add(ithbToMakaroniRow.group);
@@ -5427,6 +5437,8 @@ export function buildDagoToUnikomStreetCorridor(
     ...hitsRadioMain.carSlots,
     ...northToBetuahRow.carSlots,
     ...akhbarToIthbRow.carSlots,
+    ...yamahaSentraRow.carSlots,
+    ...brotherChangRow.carSlots,
     ...ithbToMakaroniRow.carSlots,
     ...neoHotel.carSlots,
     ...neoToSekeloaRow.carSlots,
@@ -5543,6 +5555,8 @@ export function buildDagoToUnikomStreetCorridor(
     ...indomaretDipatiUkur.bikeSlots,
     ...northToBetuahRow.bikeSlots,
     ...akhbarToIthbRow.bikeSlots,
+    ...yamahaSentraRow.bikeSlots,
+    ...brotherChangRow.bikeSlots,
     ...ithbToMakaroniRow.bikeSlots,
     ...neoHotel.bikeSlots,
     ...neoToSekeloaRow.bikeSlots,
@@ -5765,6 +5779,8 @@ export function buildDagoToUnikomStreetCorridor(
     { group: unikomBuildings.group, minZ: -141, maxZ: -22, name: 'UnikomBuildings' },
     ...northToBetuahRow.cullZones,
     ...akhbarToIthbRow.cullZones,
+    ...yamahaSentraRow.cullZones,
+    ...brotherChangRow.cullZones,
     ...ithbToMakaroniRow.cullZones,
     ...neoHotel.cullZones,
     ...neoToSekeloaRow.cullZones,
@@ -5879,6 +5895,13 @@ export function buildDagoToUnikomStreetCorridor(
       batchBikeSlotsUnder(
         cz.group,
         akhbarToIthbRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
+        `${cz.name}BikesBatch`
+      );
+    }
+    for (const cz of yamahaSentraRow.cullZones) {
+      batchBikeSlotsUnder(
+        cz.group,
+        yamahaSentraRow.bikeSlots.filter((s) => s.bikeRoot.parent === cz.group).map((s) => s.bikeRoot),
         `${cz.name}BikesBatch`
       );
     }
@@ -6166,6 +6189,8 @@ export function buildDagoToUnikomStreetCorridor(
     indomaretDipatiUkur.dispose();
     northToBetuahRow.dispose();
     akhbarToIthbRow.dispose();
+    yamahaSentraRow.dispose();
+    brotherChangRow.dispose();
     ithbToMakaroniRow.dispose();
     neoHotel.dispose();
     neoToSekeloaRow.dispose();

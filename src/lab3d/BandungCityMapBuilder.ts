@@ -13,6 +13,7 @@ import {
   MONJU_SOUTH_POOL_POS,
   UNPAD_COMPOUND_ZONES,
   UNPAD_FOUNTAIN_POS,
+  isPointInsideYamahaOppositeStrip,
   pxToGame,
   type BandungDummyBuilding,
   type BandungDummyBuildingKind,
@@ -1629,7 +1630,7 @@ export function buildBandungCityMap(): BandungCityMapHandle {
         const lat = seg.halfWidth + seg.sidewalkWidth * 0.72;
         const tx = seg.ax + seg.dirX * d + seg.normX * side * lat;
         const tz = seg.az + seg.dirZ * d + seg.normZ * side * lat;
-        if (tx >= -102 && tx <= 50 && tz >= -284 && tz <= 88) continue;
+        if ((tx >= -102 && tx <= 50 && tz >= -284 && tz <= 88) || isPointInsideYamahaOppositeStrip(tx, tz)) continue;
         treeTransforms.push({
           x: tx,
           z: tz,
